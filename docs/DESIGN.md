@@ -12,6 +12,7 @@ This is the living design guide for Zone Control. Read it before working on game
 | [design/balance-testing.md](design/balance-testing.md) | How to use the headless runner: metrics, targets, sample sizes, workflow |
 | [design/research-notes.md](design/research-notes.md) | What we know about the original Zone Control mods, and every source this guide uses |
 | [visuals/art-direction.md](visuals/art-direction.md) | The art bible: the recommended "Night Board" direction, palettes, per-element specs, effects, UI look, and what the look needs from the renderer |
+| [visuals/performance.md](visuals/performance.md) | Rendering performance playbook: frame budget, instancing, fog, particles, post-processing costs, how to measure honestly. Applies to raw WebGL2 and three.js |
 
 ## How to read the labels
 
@@ -105,6 +106,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 Add one line per change: date, what changed, why, and who decided.
 
 - 2026-11-28: Added the art bible (visuals/art-direction.md) recommending the "Night Board" direction, with a palette and shape sheet. Added visual decisions V1 to V4. Noted that the build's team colors differ from visual-style.md. No game code changed. (Art direction research thread.)
+- 2026-11-28: Added visuals/performance.md, a rendering performance playbook with a frame budget (8 ms CPU, about 6.6 ms GPU, 30 draw calls) for 800+ units. All figures are estimates until measured; no game code changed. (Research thread, at Noah's request.)
 - 2026-11-28: Game build stages 1 to 3 merged. Unit names in code are Trooper, Raider, Brute, Sniper, Howitzer (guide updated to match); Howitzer supply 4. Took D8 (first extra bunker 300), D10 (builder 35, bunker 150), D19 (rocks off by default, `MAP.rocks`). Added D25 (replacement builder) and D26 (armor formula) as build-thread judgments. (Build thread.)
 - 2026-11-28: Added Noah's fourth brief (two casted pro matches: tanks and range decide games, nukes saved for tank fights, builder sniping, outward expansion, 25 to 40 minute games). Added D22 to D24; updated D2, D3, D11, D16; updated balance.md and ai.md. Spec stays the baseline.
 - 2026-11-28: Added Noah's third brief (observed matches: bunker HP 50,000, open map, army sizes, 43 to 49 minute games). Revised D4 to a 0.15 nuke structure multiplier; added D18 to D21. Spec stays the baseline.
