@@ -15,10 +15,10 @@ Standard duel set (20 supply each side, at upgrade level 0 and at level 5):
 | Duel | Expected |
 | --- | --- |
 | Same type vs same type | 50% win rate over seeds; checks for side bias |
-| Striker vs Trooper | Striker wins with 40% to 70% left |
-| Warden vs Striker | Warden wins with 40% to 70% left |
-| Marksman vs Warden | Marksman wins with 40% to 70% left |
-| Trooper vs Marksman | Trooper wins if D7 is adopted, else record |
+| Raider vs Trooper | Raider wins with 40% to 70% left |
+| Brute vs Raider | Brute wins with 40% to 70% left |
+| Sniper vs Brute | Sniper wins with 40% to 70% left |
+| Trooper vs Sniper | Trooper wins if D7 is adopted, else record |
 | Howitzer (3) + Troopers vs Troopers, clumped | Howitzer side wins |
 | Howitzer (3) + Troopers vs Troopers, spread | Close fight |
 | Weapons +3 vs armor +3 (same type) | Close to 50%, since they should be equal value |

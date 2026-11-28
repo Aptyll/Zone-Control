@@ -71,9 +71,9 @@ Rules for hints:
 
 **[Judgment]**
 
-- Hovering a ring shows "This ring spawns: [shape] Warden" with its one-line role.
+- Hovering a ring shows "This ring spawns: [shape] Brute" with its one-line role.
 - Placing a bunker shows a ghost preview with the unit shape it will spawn, and turns red where placement is not allowed, with the reason.
-- When a counter hit lands, show the counter spark. On a player's first counter win, a one-time tip: "Wardens beat Strikers."
+- When a counter hit lands, show the counter spark. On a player's first counter win, a one-time tip: "Brutes beat Raiders."
 - Defeat screen explains what happened in one sentence ("Orange took your last bunker at 12:40") and gives one tip based on stats (for example, "You never built a second bunker. Try one around minute 3.").
 
 ## Measuring it

@@ -9,19 +9,19 @@ Written 2026-11-28 for Noah's question: "choose either low poly by ourselves wit
 Why this one:
 
 1. **It is the only option that gives real low-poly 3D without building an engine.** Lighting, a tilted camera, depth sorting, instancing, bloom, and model loading all exist and are documented. Raw WebGL2 can do all of it, but every one of those has to be written and maintained by us.
-2. **It does not lock in the art direction.** three.js can draw the current flat neon look (an orthographic camera looking straight down at flat shapes) and a low-poly look with the same code path. The art direction thread can still land either way.
+2. **It matches the art direction guide.** [art-direction.md](art-direction.md) recommends "Night Board": low-poly pieces under one light with a fixed tilted camera and bloom on effects (its Step B). That needs exactly what three.js provides. three.js can also draw a flat top-down look with the same code path, so decision V1 can still go either way.
 3. **800 units is a small load for it.** Five instanced draw calls cover every unit. Script cost was 0.4 ms per frame at 800 units and 0.8 ms at 5,000 [Measured, see caveats]. A 60 fps frame has 16.7 ms.
 4. **The cost is acceptable.** About 137 KB gzipped added to the download [Measured]. That is the price of roughly one medium image.
 5. **It has a path to WebGPU later** through its second renderer, without us rewriting scene code. We do not need WebGPU now.
 
 What would change this recommendation:
 
-- **If the art direction thread decides the game stays strictly flat 2D**, PixiJS is the better fit: its drawing model is closest to the current Canvas 2D code, so the swap is the smallest. three.js would still work, it would just be more tool than needed.
+- **If Noah decides (V1) that the game stays strictly flat 2D**, PixiJS is the better fit: its drawing model is closest to the current Canvas 2D code, so the swap is the smallest. three.js would still work, it would just be more tool than needed.
 - **If Noah's laptop numbers from the benchmark page disagree with the reasoning here**, trust the laptop. See "What I could not measure".
 
 ## Assumptions
 
-- The game code was not on GitHub when this was written (only `main` with docs, and the design guide branch). I could not read the Canvas 2D renderer. The swap estimate relies on the build thread's statement that the simulation is separate from rendering. **This is the largest uncertainty in the effort estimate.**
+- The benchmarks were run before the game code reached `main`, so they use a stand-in simulation, not the real game. The swap plan below was written afterwards against the real renderer at commit `4571dbf`.
 - Targets are from the spec: 800 units at 60 fps on a mid-range laptop, fog of war, nuke and particle effects, fixed top-down or slightly tilted camera.
 - "Mid-range laptop" is taken to mean integrated graphics from the last five or so years. Noah has not named a specific machine.
 - Agents write most of the code. That lowers the cost of boilerplate but not the cost of debugging graphics bugs nobody can see in a headless test.
@@ -32,7 +32,7 @@ What would change this recommendation:
 | --- | --- | --- | --- | --- | --- |
 | Stay on Canvas 2D | Flat shapes. Glow only through pre-drawn sprites. No shaders, so no bloom, no heat distortion on the nuke, no lighting. | Yes, with sprites [Measured script cost 0.9 ms]. Little headroom for heavy particles. | 0 | None | None |
 | PixiJS 8 | Polished 2D: sprites, additive glow, bloom and other filters, very large particle counts. No 3D. | Yes, easily [Measured 0.4 ms] | about 158 KB with the default import | Low | Low. Sprites and shapes map closely to Canvas 2D calls. |
-| **three.js** | **Low-poly 3D or flat 2D. Lighting, tilt, bloom, shader effects.** | **Yes, easily [Measured 0.4 ms]** | **about 137 KB** | **Medium** | **Medium. Needs a camera, ground-plane picking, and meshes for each unit.** |
+| **three.js** | **Low-poly 3D or flat 2D. Lighting, tilt, bloom, shader effects.** | **Yes, easily [Measured 0.4 ms]** | **about 137 KB** | **Medium** | **Medium. About 1,100 lines of drawing code to re-create, plus a new camera mapping. Details below.** |
 | Raw WebGL2, our own renderer | Anything, in principle | Yes, the fastest [Measured 0.1 ms] | about 2 KB | High. Batching, shader management, post-processing, context loss, and debugging tools are all ours to write. | High |
 | Babylon.js | Same class as three.js, with more built in (physics, GUI, inspector) | Yes [not benchmarked] | about 350 KB for a minimal scene | Medium | Medium |
 | WebGPU directly | Anything | Yes | small | Highest. Newer API, and a WebGL2 fallback is still needed for older browsers. | High |
@@ -74,23 +74,34 @@ What does not transfer: Canvas 2D's numbers (its drawing was also done in softwa
 
 ## How to swap it in
 
-This is a plan for the build thread, not something this doc changed. [Judgment]
+A plan for the build thread. This doc changed no game code. Based on reading `src/render/` and `src/game.ts` at commit `4571dbf`.
 
-1. **Put the renderer behind one interface.** Something like `init(canvas)`, `render(state, alpha)`, `resize(w, h)`, `screenToWorld(x, y)`, `dispose()`. The simulation and input code only talk to this. The Canvas 2D renderer becomes the first implementation.
-2. **Add the three.js renderer as a second implementation** behind a setting or URL flag. Ship both until the new one draws everything.
-3. **Keep the HUD and minimap out of it.** HTML for panels and buttons, a small Canvas 2D for the minimap. Text is where WebGL renderers are weakest and HTML is strongest, and it keeps the onboarding UI easy to change.
-4. **Picking stays simple.** With a fixed camera, a click is a ray hitting the ground plane, which gives a world position. Unit selection then uses the simulation's own positions, exactly as now. No per-mesh hit testing.
-5. **The headless balance runner is unaffected**, since it does not render.
+What the code looks like today:
 
-Order of work that shows progress early: ground and rings, then units, then bunkers and crystals, then fog, then effects, then bloom.
+- The simulation (`src/sim/`) does not import anything from rendering. That part of the separation is real, and the headless balance runner is unaffected by any renderer change.
+- Rendering is about 1,100 lines of Canvas 2D calls in `renderer.ts`, `drawUnits.ts`, `effects.ts`, and `shapes.ts`. The minimap (`minimap.ts`) and HUD (`ui/hud.ts`, HTML) are separate and can stay as they are.
+- There is no renderer interface yet. `Game.render()` calls about ten `draw...` methods in order and hands the raw 2D context (`r.ctx`) to `drawUnits`, `drawProjectiles`, the effects system, and its own selection box code.
+- Input and HUD turn screen positions into world positions through `Camera` (`sx`, `sy`, `wx`, `wy`, `bounds`), which assumes a straight top-down view. Nine call sites outside rendering use it.
+
+Steps:
+
+1. **Introduce one interface** that `Game` talks to, for example `render(frame)`, `resize()`, `screenToWorld(x, y)`, `worldToScreen(x, y)`, `viewBounds()`, `dispose()`. Move the body of `Game.render()` behind it and stop passing `ctx` around. The Canvas 2D renderer becomes the first implementation. This step changes no pixels and is safe to merge on its own.
+2. **Route input and HUD through `screenToWorld` and `viewBounds`** instead of the camera's linear math. With a tilted camera, a click becomes a ray hitting the ground plane, and the visible area becomes a trapezoid. Unit selection keeps using simulation positions, so no per-mesh hit testing is needed. Box selection of a tilted view should test units' screen positions.
+3. **Add the three.js renderer as a second implementation** behind a URL flag. Ship both until the new one draws everything.
+4. **Keep the HUD, minimap, and floating text out of WebGL.** Text is where WebGL renderers are weakest and HTML is strongest, and it keeps the onboarding UI easy to change.
+5. **Remove the Canvas 2D world renderer** only after Noah has compared both in real matches.
+
+Order of work inside step 3 that shows progress early: ground and rings, then units, then structures and crystals, then fog, then effects, then bloom.
+
+My estimate is that step 1 and 2 are small, and step 3 is the bulk: several focused sessions, not an afternoon. That is a guess from line counts, not from doing it.
 
 ## Technique notes for three.js
 
-Brief, because a sibling thread covers performance in depth. [Judgment unless tagged]
+Brief, because [performance.md](performance.md) covers this in depth and takes precedence where the two differ. [Judgment unless tagged]
 
 - **Units:** one `InstancedMesh` per unit type, team color through per-instance color. Write position and rotation straight into the instance matrix array each frame. Do not create one object per unit. This is what the benchmark did. [Measured]
 - **Models:** build the low-poly shapes in code from a few primitives per unit. No art pipeline or model files are needed to start, and silhouettes can follow the shape table in `design/visual-style.md` (long barrel, big body, and so on).
-- **Camera:** orthographic, or perspective with a narrow field of view, pitched roughly 55 to 65 degrees. A wide perspective makes far units smaller than near ones, which works against pillar 1 (readable in one glance). The exact angle is an art direction call.
+- **Camera:** orthographic, or perspective with a narrow field of view, pitched about 60 degrees as proposed in decision V2. A wide perspective makes far units smaller than near ones, which works against pillar 1 (readable in one glance). The exact angle is an art direction call.
 - **Shading:** flat-shaded, mostly unlit or one fixed light, with team color kept bright. Skip real-time shadow maps and use a soft dark blob under each unit, drawn as one more instanced layer.
 - **Health bars, selection rings, projectiles, particles:** one instanced quad layer each, facing the camera. The 2,000 particle cap in the visual style guide is far below what this can handle.
 - **Fog of war:** a small texture (one texel per map cell or finer) updated at simulation rate, sampled with smoothing in the ground and unit shaders. Hidden enemies are simply not submitted.
@@ -100,6 +111,6 @@ Brief, because a sibling thread covers performance in depth. [Judgment unless ta
 ## Reflection
 
 - The size and script-cost numbers are solid. The frame rate question on real integrated graphics is open, and I would rather say that than quote software-renderer numbers. The benchmark page exists to close it.
-- I recommended three.js partly because it keeps both art directions open. If I had known the art direction was settled on flat 2D, I would have recommended PixiJS. That dependency on the sibling thread is real.
+- The recommendation depends on decision V1. The art direction guide recommends low-poly Night Board, which three.js fits. If Noah picks flat 2D instead, PixiJS is the better tool.
 - I did not benchmark Babylon.js or a hand-written WebGPU path, only measured Babylon's size. I do not think either would change the answer, but that is judgment.
-- The swap estimate was made without reading the renderer it replaces.
+- The benchmarks used a stand-in simulation. The real game's per-frame cost (visibility checks, interpolation, effects) sits on top of these numbers. [performance.md](performance.md) describes the stress scene that should replace my benchmark once the renderer interface exists.
