@@ -186,7 +186,8 @@ export const WATCHTOWER = {
 export const NUKE = {
   cooldown: 90,
   firstReady: 180, // nobody can nuke before 3:00, so a single early nuke cannot end a match
-  structureMult: 0.5, // nukes deal half damage to structures (a full-health bunker survives one)
+  // Share of nuke damage dealt to structures. Spec is 1.0; 0.15 keeps the original mod's ratio (D4, pending Noah).
+  structureMult: 0.15,
   warning: 3,
   damage: 7500,
   radius: 14,
