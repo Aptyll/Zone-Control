@@ -113,6 +113,9 @@ export const COMBAT = {
   // Armor upgrades and shield auras reduce damage by percentage so cheap units never deal zero:
   // damage taken = max(minDamage, raw - baseArmor) / (1 + armorScale * (armorLevels + auraArmor))
   armorScale: 0.1,
+  // Unit weapons deal this share of damage to structures. Not in the spec: a 5,000 hp bunker otherwise falls to an
+  // early blob in seconds and matches end in under 5 minutes (D27). The original bunker had 50,000 hp.
+  structureDamageMult: 0.1,
   structureTargetBias: true, // units prefer units over structures
   separationStrength: 0.45,
   slowFactor: 0.6, // speed multiplier while slowed
@@ -157,7 +160,7 @@ export const BUILD = {
   bunkerSpacing: 14, // min distance between bunker centers (any owner)
   structGap: 1, // min empty gap between structures
   buildRange: 2.5, // builder must be this close to the footprint edge
-  repairRate: 40, // hp per second
+  repairRate: 15, // hp per second
   autoRepairRadius: 8,
   constructionStartHpFrac: 0.1,
   howitzerCost: 200,
@@ -166,6 +169,8 @@ export const BUILD = {
   builderTime: 8,
   // If a player has bunkers but no builder, a free replacement walks out of a bunker after this delay.
   replacementBuilderDelay: 60,
+  /** A builder that cannot make progress toward an unplaced site for this long gives up and is refunded. */
+  stuckGiveUpSeconds: 6,
 };
 
 export const SUPPLY = {
@@ -186,7 +191,7 @@ export const WATCHTOWER = {
 export const NUKE = {
   cooldown: 90,
   firstReady: 180, // nobody can nuke before 3:00, so a single early nuke cannot end a match
-  // Share of nuke damage dealt to structures. Spec is 1.0; 0.15 keeps the original mod's ratio (D4, pending Noah).
+  // Share of nuke damage dealt to structures: 15%, the original mod's ratio (D4, decided by Noah 2026-11-28).
   structureMult: 0.15,
   warning: 3,
   damage: 7500,
@@ -276,15 +281,29 @@ export interface AIParams {
   useHowitzers: boolean;
   useTowers: boolean;
   reactionDelay: number; // seconds of hesitation before reacting to threats
+  graceSeconds: number; // no attacks on the human before this time (D9)
+  expandSupplyGate: number; // no new bunkers below this much supply used (D23)
+  gatherDistance: number; // how far toward the center the army waits before attacking
+  reachBase: number; // enemy bunkers farther than this from all our bunkers are not attacked...
+  reachPerMinute: number; // ...but the reach grows every minute so games always end
 }
 
+/**
+ * How the AI answers attacks on its bunkers. A threat smaller than fullDefendShare of the AI's
+ * army value gets a detachment worth detachRatio times the threat; a bigger one recalls everyone.
+ */
+export const AI_DEFEND = {
+  detachRatio: 1.6,
+  fullDefendShare: 0.5,
+};
+
 export const AI: Record<Difficulty, AIParams> = {
-  easy: { thinkInterval: 2.5, retreatRatio: 0.4, attackArmyMin: 6, saveRatio: 0.1, nukeMinValue: 40,
-    crystalGrabbers: 1, useHowitzers: false, useTowers: false, reactionDelay: 3 },
-  normal: { thinkInterval: 1.2, retreatRatio: 0.6, attackArmyMin: 12, saveRatio: 0.5, nukeMinValue: 22,
-    crystalGrabbers: 3, useHowitzers: true, useTowers: true, reactionDelay: 1 },
-  hard: { thinkInterval: 0.6, retreatRatio: 0.6, attackArmyMin: 18, saveRatio: 0.6, nukeMinValue: 16,
-    crystalGrabbers: 4, useHowitzers: true, useTowers: true, reactionDelay: 0 },
+  easy: { thinkInterval: 2.5, retreatRatio: 0.4, attackArmyMin: 20, saveRatio: 0.4, nukeMinValue: 40,
+    crystalGrabbers: 1, useHowitzers: false, useTowers: false, reactionDelay: 3, graceSeconds: 90, expandSupplyGate: 40, gatherDistance: 40, reachBase: 100, reachPerMinute: 8 },
+  normal: { thinkInterval: 1.2, retreatRatio: 0.6, attackArmyMin: 30, saveRatio: 1, nukeMinValue: 22,
+    crystalGrabbers: 3, useHowitzers: true, useTowers: true, reactionDelay: 1, graceSeconds: 0, expandSupplyGate: 40, gatherDistance: 55, reachBase: 90, reachPerMinute: 8 },
+  hard: { thinkInterval: 0.6, retreatRatio: 0.6, attackArmyMin: 35, saveRatio: 1, nukeMinValue: 16,
+    crystalGrabbers: 4, useHowitzers: true, useTowers: true, reactionDelay: 0, graceSeconds: 0, expandSupplyGate: 30, gatherDistance: 60, reachBase: 90, reachPerMinute: 9 },
 };
 
 // ---------------- Players ----------------
