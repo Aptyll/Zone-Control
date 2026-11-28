@@ -109,6 +109,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 Add one line per change: date, what changed, why, and who decided.
 
 - 2026-11-28: Added the media capture tool (`npm run capture`, scripts/capture/, visuals/capture.md). It boots the real game headlessly at 1920x1080 on a virtual clock and records deterministic stills, MP4s and GIFs, so every visual change can be compared against the last one. No game code changed. (Capture thread, at Noah's request.)
+- 2026-11-28: Added the "neon vector" concept style (docs/visuals/concepts/neon-vector/, scene in concepts/neon-vector/) so Noah can pick V1 from pictures: 4 stills, an MP4 and a GIF. Not a decision. No game code changed. (Neon vector concept thread.)
 - 2026-11-28: Added `visuals/rendering-tech.md` (renderer comparison and benchmark; recommends three.js) and visual decision V5. Canvas 2D stays the baseline until Noah decides. (Research thread, at Noah's request.)
 - 2026-11-28: Added the art direction guide (visuals/art-direction.md) recommending the "Night Board" direction, with a palette and shape sheet. Added visual decisions V1 to V4. Noted that the build's team colors differ from visual-style.md. No game code changed. (Art direction research thread.)
 - 2026-11-28: Added visuals/performance.md, a rendering performance playbook with a frame budget (8 ms CPU, about 6.6 ms GPU, 30 draw calls) for 800+ units. All figures are estimates until measured; no game code changed. (Research thread, at Noah's request.)
