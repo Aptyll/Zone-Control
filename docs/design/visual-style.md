@@ -12,7 +12,7 @@ Visual appeal is one of the project's two standing priorities. This doc sets the
 
 ## Overall look
 
-> A fuller art bible with a recommended direction ("Night Board"), palettes and per-element specs is in [../visuals/art-direction.md](../visuals/art-direction.md). It is a proposal until Noah decides V1 in [../DESIGN.md](../DESIGN.md). The principles in this file apply either way.
+> A fuller art direction guide with a recommended direction ("Night Board"), palettes and per-element specs is in [../visuals/art-direction.md](../visuals/art-direction.md). It is a proposal until Noah decides V1 in [../DESIGN.md](../DESIGN.md). The principles in this file apply either way.
 
 **[Judgment, consistent with the build thread's chosen direction]** Neon on dark. Flat vector shapes with soft glow, on a deep blue-black ground. Think clean "tactical display" rather than realistic terrain. This is cheap to render at 800 units and scales to any screen.
 
