@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "headless": "tsx tools/headless.ts"
+    "headless": "tsx tools/headless.ts",
+    "capture": "node scripts/capture/capture.cjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
