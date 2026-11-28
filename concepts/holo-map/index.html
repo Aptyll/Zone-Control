@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Zone Control: holo-map concept</title>
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <div id="hud">
+    <div id="pops"></div>
+    <section class="panel roster" id="roster"></section>
+    <section class="clock">
+      <div class="clock-time" id="clock">14:32</div>
+      <div class="clock-sub">MATCH TIME</div>
+    </section>
+    <section class="alert" id="alert">
+      <div class="alert-icon"></div>
+      <div>
+        <div class="alert-title">STRIKE INBOUND</div>
+        <div class="alert-sub">Move units out of the red circle</div>
+      </div>
+      <div class="alert-count" id="alertCount">2</div>
+    </section>
+    <section class="panel resources">
+      <div class="res"><span class="gem"></span><span class="res-num mineral" id="minerals">1,284</span></div>
+      <div class="res"><span class="supply-icon"></span><span class="res-num" id="supply">112<small>/140</small></span></div>
+    </section>
+    <section class="panel minimap"><canvas id="minimap" width="440" height="440"></canvas><div class="mm-label">TACTICAL OVERVIEW</div></section>
+    <section class="panel selection" id="selection"></section>
+    <section class="panel commands">
+      <div class="cmd"><kbd>1</kbd><span>Army</span></div>
+      <div class="cmd"><kbd>2</kbd><span>Bunkers</span></div>
+      <div class="cmd"><kbd>3</kbd><span>Builder</span></div>
+      <div class="cmd"><kbd>4</kbd><span>Upgrades</span></div>
+      <div class="cmd wide hint"><kbd>A</kbd><span>+ click to attack-move</span></div>
+    </section>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

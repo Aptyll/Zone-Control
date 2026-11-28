@@ -112,6 +112,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-11-28: Added the "sci-fi holo-map" concept (docs/visuals/concepts/holo-map/): a real-time three.js war-room table scene with 5 stills, an MP4 and a GIF, for Noah to compare art styles. Standalone code in concepts/holo-map/; no game code changed. Not a decision; V1 to V4 stay open. (Concept art thread.)
 - 2026-11-28: Added the "bright toy diorama" style concept (visuals/concepts/toy-diorama/, scene code in concepts/toy-diorama/): four stills, a 13 s clip and a GIF for Noah to compare against other styles. A pitch only; V1 stays open. (Concept art thread.)
 - 2026-11-28: Added a rendered Night Board concept (concepts/night-board/, a standalone three.js scene with a small visual battle sim) and its screenshots, MP4 and GIF in visuals/concepts/night-board/, so Noah can choose V1 from pictures. It shows V2 (tilt), V3 (territory tint) and V4 (team colors) as proposed, not decided. No game code changed. (Night Board concept thread.)
 - 2026-11-28: Done-criteria check on the tile map. 800 units fighting: 55 to 60 fps with 1.7 to 3.7 ms of JS per frame in headless Chromium on a 4-core cloud VM (not a laptop; GPU compositing not measured). All 26 hotkeys and 3 mouse controls pass `tools/hotkeys.cjs`. Full browser match reached the right winner with no console errors. Start camera now frames the start bunker above the HUD. (Build thread.)
