@@ -123,7 +123,7 @@ class Session {
    * Records an MP4. Each video frame is: run perFrame in the page, advance one 1/30 s
    * frame, then screenshot. The sim speed multiplier (game.speed) gives time-lapses.
    */
-  async video(name, seconds, perFrame) {
+  async video(name, seconds, perFrame, stillsAt = {}) {
     const file = path.join(args.out, 'video', `${name}.mp4`);
     const ff = spawn('ffmpeg', [
       '-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'png', '-i', '-',
@@ -134,6 +134,10 @@ class Session {
     for (let i = 0; i < total; i++) {
       await this.frames(1, perFrame);
       const buf = await this.page.screenshot({ type: 'png', animations: 'disabled' });
+      if (stillsAt[i]) {
+        fs.writeFileSync(path.join(args.out, 'stills', `${stillsAt[i]}.png`), buf);
+        log('still', `stills/${stillsAt[i]}.png`);
+      }
       if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once('drain', r));
       if (i % (FPS * 5) === 0) log(`  ${name}: frame ${i}/${total}`);
     }
@@ -283,6 +287,28 @@ const scenes = {
     const mp4 = await s.video('army-march-across-rings', secs(16), follow);
     await s.shot('09-army-marching');
     makeGif(mp4, 'army-march-across-rings', 4, Math.min(6, secs(16)));
+  },
+
+  async nuke(s) {
+    await s.open();
+    await setupBattle(s);
+    await s.ev(() => window.__zc.fastForward(17));
+    // Scenario setup: the real first nuke unlocks at 3:00, so make it ready now, then call it
+    // on the center fight exactly as the builder's N + click does.
+    const ok = await s.ev(() => {
+      const zc = window.__zc;
+      const g = zc.g;
+      g.hud.disableHints();
+      g.world.players[0].nukeReadyTick = 0;
+      zc.camera(100, 100, 10);
+      return g.commandNuke(102, 96);
+    });
+    if (!ok) throw new Error('nuke launch refused');
+    const hold = (zc) => zc.camera(100, 100, 10);
+    // Launch is frame 0; detonation lands 3 s (90 frames) later.
+    const stills = { 60: '11-nuke-warning', 94: '12-nuke-blast', 130: '13-nuke-aftermath' };
+    const mp4 = await s.video('nuke-center', secs(9), hold, args.quick ? {} : stills);
+    makeGif(mp4, 'nuke-center', 1.5, Math.min(5.5, secs(9)));
   },
 
   async end(s) {

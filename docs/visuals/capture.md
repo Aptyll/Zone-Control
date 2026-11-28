@@ -17,7 +17,7 @@ npm run capture -- --seed 7 --out /tmp/media  # another seed or folder
 npm run capture -- --quick                    # 3 second clips, to check the tool itself
 ```
 
-Scenes: `start`, `opening`, `builder`, `upgrades`, `battle`, `march`, `end`.
+Scenes: `start`, `opening`, `builder`, `upgrades`, `battle`, `march`, `nuke`, `end`.
 
 ## Output
 
@@ -33,8 +33,10 @@ Scenes: `start`, `opening`, `builder`, `upgrades`, `battle`, `march`, `end`.
 | `stills/08-battle-closeup.png` | The same fight at high zoom |
 | `stills/09-army-marching.png` | Your selected army in transit |
 | `stills/10-end-screen-victory.png` | The real victory screen with the stats table |
+| `stills/11-nuke-warning.png`, `12-nuke-blast.png`, `13-nuke-aftermath.png` | A nuke called on the center fight (frames taken from the nuke video) |
 | `video/big-fight-center.mp4` | 18 s, the four-way center fight, real time |
 | `video/army-march-across-rings.mp4` | 16 s, your army crossing the rings at 2x speed, camera following |
+| `video/nuke-center.mp4` | 9 s, nuke launch, 3 s warning, blast and aftermath |
 | `gif/*.gif` | 6 s loops cut from each MP4, shrunk until under 8 MB |
 
 ## How it works
@@ -47,5 +49,7 @@ Scenes: `start`, `opening`, `builder`, `upgrades`, `battle`, `march`, `end`.
 ## Known gaps
 
 - No AI opponents yet, so the scripted armies attack-move into the center on cue rather than playing a real match. Once the AI lands, add an AI-vs-AI spectator scene.
-- No nuke shot: nukes are not implemented yet (`Renderer.drawNukes` is empty). Add a scene when they are.
+- The nuke scene makes the human's nuke ready early (the real first nuke unlocks at 3:00) so it can land on the center fight.
+- Fog of war is on, so the captures show what the human player sees. Enemy armies far from the human's units are hidden.
+- HUD notices are removed by real `setTimeout` timers, so in videos they disappear sooner than they would in play. Everything drawn on the canvas follows the virtual clock.
 - Audio is not recorded.
