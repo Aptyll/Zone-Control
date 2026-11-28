@@ -1,0 +1,84 @@
+# AI design
+
+**[Spec]** Three difficulty levels. Each AI rallies toward its target, attack-moves at the weakest reachable enemy bunker, retreats when its local army value is under 60% of the enemy's, buys a bunker in the innermost ring it can hold or else the cheapest upgrade, nukes large enemy clumps or low bunkers but never its own army, and grabs crystals with a few idle units. No vision or income cheats at normal difficulty.
+
+Tags are explained in [../DESIGN.md](../DESIGN.md).
+
+## Goals
+
+1. **Fun to play against, not optimal.** [Judgment] The AI exists to create good fights for the human. It should be readable: a player should be able to guess what it will do next.
+2. **Fair.** [Spec] It only knows what its units and structures can see, plus what it explored before (last seen positions, which may be stale).
+3. **Owner-neutral.** [Judgment] The AI scores targets the same way whether they belong to the human or another AI. Three AIs ganging up on the human is the fastest way to make a new player quit. Distance and weakness should decide targets, not ownership.
+4. **Cheap to run.** [Spec + Judgment] AI decisions run on a slower clock than the 30 Hz simulation (see difficulty table) and use the same spatial hash and flow fields as everything else.
+
+## Army value
+
+**[Judgment, from the Lanchester model in balance.md]** Value of one unit:
+
+```
+value = sqrt(DPS x HP) x sqrt(weaponMult x armorMult) x hpFraction
+```
+
+where `weaponMult = 1 + 0.10 x weaponLevel`, `armorMult = 1 + 0.10 x armorLevel`, and `hpFraction` is current HP over max HP. Local army value is the sum over units within a radius (suggest 15 units) of the fight center.
+
+Note on the 60% rule: it compares sums of value, which is linear. In square-law strength terms, 60% value means `0.6² = 36%` strength, so an AI at 60% value is losing badly. That makes the spec threshold a reasonable "this fight is lost" signal. Include counter multipliers when composition is lopsided (for example, Wardens facing mostly Strikers count 1.5x).
+
+## Behaviors
+
+### Target selection
+
+**[Judgment]** Score each known enemy bunker:
+
+```
+score = (1 - hpFraction) x 2 + 1 / (1 + pathDistance / 50) - threatNearTarget / ownArmyValue
+```
+
+Pick the highest score, but keep the current target for at least 20 seconds unless it dies or becomes clearly unreachable (hysteresis avoids flip-flopping armies). "Reachable" means the flow field reaches it and the AI's army can get there in under about 60 seconds.
+
+### Retreat with hysteresis
+
+**[Judgment]**
+
+- Retreat when local value is below 60% of nearby enemy value **[Spec]**.
+- Re-engage only when above 90%, or when reinforcements bring the army to at least 1.2x its value at the moment of retreat.
+- Commit to any decision for at least 4 seconds.
+
+Without hysteresis, armies oscillate at the threshold and look broken.
+
+### Spending
+
+**[Spec + Judgment]**
+
+1. If minerals cover a bunker and there is a buildable spot in a ring the AI "holds" (its army value near the spot is above 1.2x the visible enemy value there), buy the bunker in the innermost such ring.
+2. If at supply cap with fewer than 2 depots per 3 bunkers, buy a depot.
+3. Otherwise buy the cheapest upgrade among the unit types it currently has, keeping weapons and armor levels within one of each other.
+4. Keep a small reserve (about 50) so the builder can react.
+
+### Nuke
+
+**[Spec + Judgment]** Evaluate nuke targets every 2 seconds: sum enemy unit value plus enemy structure damage within the radius, minus 3x the value of its own units in the radius plus the radius over 3 seconds of their current movement. Fire only if the result is high and its own value in the area is zero. Never target its own army.
+
+### Crystals
+
+**[Spec]** Send 2 to 4 idle units (prefer Strikers, which are fast) to the nearest visible crystal not near a known enemy army.
+
+## Difficulty levels
+
+**[Judgment]** Difficulty changes decision quality and speed, not stats. Normal and below never cheat.
+
+| Setting | Easy | Normal | Hard |
+| --- | --- | --- | --- |
+| Decision interval | 2.0 s | 1.0 s | 0.5 s |
+| Retreat threshold | 0.45 (fights too long) | 0.60 [Spec] | 0.65 (cautious, but re-engages smarter) |
+| Upgrades | Random among affordable | Keeps levels even | Prioritizes the unit types it has most of |
+| Bunker placement | Outer and second ring only for the first 8 minutes | Innermost holdable | Innermost holdable, contests center early |
+| Nuke | Not at the human before 6:00, misses moving targets | Spec rules | Leads moving targets |
+| Grace period | No attacks on the human for 90 s (D9) | None | None |
+| Focus fire | No | No | Attack-moves at the weakest group |
+| Vision and income | Fair | Fair | Fair |
+
+If a harder level is ever needed and fair play cannot reach it, add it as a separate, clearly labeled "Brutal" level with an income bonus, rather than making Hard secretly cheat.
+
+## Testing the AI
+
+See [balance-testing.md](balance-testing.md). AI changes need the same before-and-after runs as balance changes, because the AI is the only player in headless tests. A balance problem and an AI problem look the same in the numbers, so change one at a time.
