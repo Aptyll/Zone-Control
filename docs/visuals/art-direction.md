@@ -8,6 +8,8 @@ Written 2026-11-28 by the art direction research thread. No game code was change
 
 The sheet above is a flat 2D sketch of the colors, silhouettes and layering. It is not a render of the game, and it has not been tested in motion.
 
+A rendered 3D concept of this direction, with stills, an MP4 and a GIF, is in [concepts/night-board/](concepts/night-board/README.md) (code in `concepts/night-board/` at the repo root).
+
 ## 1. Assumptions
 
 - The game on `main` renders with Canvas 2D at 5 to 32 pixels per world unit, 14 by default (`src/render/camera.ts`). A Trooper is 1 world unit wide, so it is about 14 pixels on screen by default and 5 pixels at full zoom out. Every choice below is made for that size.
