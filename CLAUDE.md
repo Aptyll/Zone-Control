@@ -1,0 +1,19 @@
+# Zone Control: notes for agents
+
+Zone Control is a top-down browser RTS (TypeScript, Vite, Canvas 2D). One human against three AI opponents. Bunkers spawn units for free; kills pay minerals; destroy every enemy bunker to win.
+
+## Read before you change gameplay, balance, visuals, UI, or AI
+
+**[docs/DESIGN.md](docs/DESIGN.md)** is the living design guide. It holds the design pillars, the balance model and targets, the visual style guide, the new-player onboarding plan, the AI design, the headless balance testing method, and the open decisions that are waiting on Noah.
+
+Short version of the rules it sets:
+
+1. **The spec is the baseline.** Noah's original build spec is summarized in `docs/DESIGN.md`. Do not silently drift from it. If you think it is wrong, add the change to the open decisions list and keep the spec value until Noah decides.
+2. **All tuning lives in one config file** (`src/config.ts` in the game branch). No magic numbers in systems code.
+3. **New players and visuals come first.** These are the project's standing priorities. Every feature should be understandable without reading text, and should look good in a still screenshot.
+4. **Change balance with evidence.** Run the headless AI-vs-AI runner before and after a balance change (method in `docs/design/balance-testing.md`) and put the numbers in your PR.
+5. **Keep the guide alive.** If you make a design decision, learn something from a playtest, or Noah answers an open question, update the relevant doc in the same PR and add a line to the changelog at the bottom of `docs/DESIGN.md`.
+
+## Writing style for this project
+
+Noah prefers: no em dashes, honesty about uncertainty, stating assumptions before working, and a short reflection after finishing.

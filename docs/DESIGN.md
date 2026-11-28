@@ -1,0 +1,96 @@
+# Zone Control design guide
+
+This is the living design guide for Zone Control. Read it before working on gameplay, balance, visuals, UI, onboarding, or AI. Update it when you make or learn something that the next agent would otherwise have to rediscover.
+
+| Doc | What it covers |
+| --- | --- |
+| This file | Pillars, the spec baseline, how decisions get made, open decisions, changelog |
+| [design/balance.md](design/balance.md) | Combat math, unit roles, counters, economy, supply, upgrades, nuke, pacing, recommended config values |
+| [design/visual-style.md](design/visual-style.md) | Palette, team colors, unit shapes, map look, effects ("juice") and their limits, sound, HUD |
+| [design/onboarding.md](design/onboarding.md) | The first minute, contextual hints, how to measure whether new players get it |
+| [design/ai.md](design/ai.md) | AI behaviors, army value, retreat logic, difficulty levels without cheating |
+| [design/balance-testing.md](design/balance-testing.md) | How to use the headless runner: metrics, targets, sample sizes, workflow |
+| [design/research-notes.md](design/research-notes.md) | What we know about the original Zone Control mods, and every source this guide uses |
+
+## How to read the labels
+
+Every recommendation in these docs carries one of these tags, so you know how much weight it can bear.
+
+- **[Spec]** Noah's build spec. This is the baseline. Change it only when Noah decides.
+- **[Researched]** Backed by a cited source (see `design/research-notes.md`). The source may be about other games, so the transfer to Zone Control can still be wrong.
+- **[Original ZC]** What the original StarCraft II Zone Control mods do, from Noah's research and the mod listings. Where Noah's brief gives a confidence tag, it is kept: [H] stated in a source, [M] one source or one game, [L] inference.
+- **[Judgment]** The guide author's own reasoning or a starting value picked to fill a gap. Treat it as a hypothesis to test, not a fact.
+- **[Measured]** A number from the headless runner or a playtest. Include date and commit. None yet, because the game is still being built.
+
+## Assumptions this guide was written under
+
+Written 2026-11-28, while the first build was in progress on another branch and no game code was on `main` yet.
+
+- Unit names follow the build thread: **Trooper** (spec Marine), **Striker** (Reaper), **Warden** (Marauder), **Marksman** (Ghost), **Howitzer** (Siege tank). Supply is 1 per infantry unit and 3 per Howitzer, with a hard cap of 200 per player. If the code changes names, update this guide.
+- Config key names are not quoted here because the config file did not exist yet. Match the concepts to whatever `src/config.ts` uses.
+- Attack cooldowns, unit radii, ring sizes, nuke radius, bounties above Trooper, and upgrade costs were not in the spec. The values proposed in `design/balance.md` are **[Judgment]** starting points derived from the formulas there, not tested numbers.
+
+## Design pillars
+
+These decide close calls. When two goals conflict, the higher pillar wins.
+
+1. **Readable in one glance.** [Spec + Researched] A new player should understand the game in one minute, and anyone should be able to tell who is winning a fight from a still screenshot. Riot's clarity guidelines and the "desaturate a screenshot" test are the standard (see `design/visual-style.md`).
+2. **Attention goes to the army, not the base.** [Spec] Units are free and constant. Every system should push decisions toward where to fight, when to retreat, and where to expand. Avoid anything that asks for busywork (manual production, micro-managing builders).
+3. **Map control is power.** [Spec] Inner rings spawn stronger units and are contested by everyone. The center should be the obvious goal and the obvious danger.
+4. **Fights are big, fast, and feel great.** [Spec + Researched] Large blobs, quick resolution, strong but brief feedback. Juice supports clarity and never hides it.
+5. **A lead is an advantage, not a win.** [Researched] Snowball is natural in this genre (Lanchester's square law favors the bigger blob). Keep earned paths back for a player who is behind, but let a clearly winning player finish the game. See "Snowball and comeback" in `design/balance.md`.
+6. **Everything tunable, everything testable.** [Spec] All numbers in one config file. The simulation runs headless so balance claims come with data.
+
+## Spec baseline (summary)
+
+The full spec is Noah's first message in the "Build Zone Control browser RTS" thread. Key numbers, all **[Spec]**:
+
+- 200 x 200 square map, four concentric rings. Outer ring spawns Troopers, second Strikers, third Wardens, center Marksmen. Crystals: blue 50, red 100, purple 250. One central watchtower. Fog of war with explored areas dimmed.
+- Units: Trooper 50 hp / 6 dmg / range 5 / speed 3 / every 2 s. Striker 60 / 8 / 4 / 5 / 3 s. Warden 125 / 12 / 6 / 3 / 4 s, slows. Marksman 100 / 25 / 9 / 3 / 5 s. Howitzer 200 / 40 splash / 12 / 2, built for 200.
+- Counters: Marksman 1.5x vs Warden, Warden 1.5x vs Striker, Striker 1.5x vs Trooper. Trooper bounty 2, scaling with tier.
+- Bunkers 5,000 hp, do not shoot. Bunker 300 minerals, +50 per bunker owned. Depot 100 (+10 supply). Sensor tower 150. Shield tower 150. Second builder 100.
+- Supply cap starts at 50, +5 per bunker; bunkers pause at the cap.
+- Nuke: 90 s cooldown, 3 s warning visible to all, 7,500 damage at center falling linearly to zero, hits everything, kills pay bounty.
+- Upgrades: weapons and armor per unit type to level 10, bunker health, six one-time researches.
+- AI: three difficulties, no vision or income cheats at normal.
+- Done when: full match vs 3 AI has a correct winner; 800 units at 60 fps; all hotkeys work; headless AI-vs-AI match lasts 15 to 25 simulated minutes; no console errors.
+
+## Open decisions for Noah
+
+These are places where research, the original mods, or the math point away from the spec. The spec value stays in the game until Noah decides. Keep this list current: when an item is decided, move it to the changelog with the answer.
+
+| # | Question | Spec baseline | Alternative and why | Guide's recommendation |
+| --- | --- | --- | --- | --- |
+| D1 | Free for all, or teams? | 1 human vs 3 AI, FFA | [Original ZC] Zone Control CE is mainly a team game (2v2v2v2, 3v3v3v3, 4v4; allies at cross spawns). | Keep FFA for v1. Add a 2v2 mode (human + AI ally) later; it is a gentler first game for new players because an ally absorbs pressure. Noah's brief [L] suggests even the solo version should use allies. |
+| D2 | Match length | 15 to 25 simulated minutes | [Original ZC] CE hosts can cap games at 60, 75, or 90 minutes. Casted pro games typically run 25 to 40 minutes, long ones past an hour (medium); two other observed matches ended near 43 and 49; one narrated league game took about 22 [M]. | Keep 15 to 25 for single player vs AI: browser sessions are short and a new player should finish a first match. Bunker HP (D18) is the main dial if Noah wants longer games. |
+| D3 | Nuke: cooldown or purchase? | Free, 90 s cooldown | [Original ZC] Bought, 3,500 minerals after a 2019 patch. Pro players save nukes for tank fights and counter by sniping the builder carrying it (medium); each team appeared to have two (low). | See D4 first. Either way, add a structure damage multiplier. If kept free, delay the first nuke to 3:00. |
+| D4 | Can one nuke kill a bunker? | Yes: 7,500 at center beats 5,000 hp | [Original ZC, high] The original bunker shows 50,000 hp, so a 7,500 nuke does at most 15% of a bunker. Nukes there hit armies, not bases. [Judgment] With the spec numbers, a free nuke every 90 s deletes a full-health bunker, and every player starts with one. | Structures take 15% of nuke damage (1,125 max vs a 5,000 bunker), keeping the original ratio. |
+| D5 | Upgrade level cap | 10 per stat | [Original ZC] CE default is 30, host range 20 to 99. ZC2 used 15. Ultra used 100. | Keep 10 for short matches. Revisit together with D2. |
+| D6 | Bunker retiring (sell or remove) | Not in spec | [Original ZC] CE lets a player retire a bunker; it takes several seconds and can be cancelled. Lets you move production to a better ring. | Add later, with a partial refund (for example 50%). Low priority. |
+| D7 | Close the counter loop? | Marksman > Warden > Striker > Trooper, nothing beats Marksman | [Judgment] An open chain makes the top tier strictly best. A loop gives outer-ring bunkers a late-game job. | Add Trooper 1.5x vs Marksman (cheap swarm beats expensive sniper). |
+| D8 | Bunker price formula | "300, rises 50 per bunker owned" | Ambiguous: does the first extra bunker cost 300 or 350? | `cost = 300 + 50 x (owned - 1)`, so the first purchase is 300. |
+| D9 | Opening grace period | None | [Original ZC] CE hosts can set a 1 to 3 minute cease fire. | On Easy only, AIs do not attack the human for the first 90 s. Gives new players time to read the hints. |
+| D10 | Rewards for killing bunkers and builders | Not in spec | [Original ZC] Killing an enemy builder pays 35 and players call it "huge"; CE pays for killing bases. | Builder 35, bunker 150. Helps the game end on time. |
+| D11 | Howitzer limits | None | [Original ZC] CE patched tanks repeatedly (structure damage cut, upgraded splash area cut by 20%) and a "Tankless Control" variant exists, which suggests tanks frustrate players. In casted pro games tanks decide the late game and both were won by the side with more tanks and range (high). | Watch the Howitzer share of kills in testing (target under 20%). If it is higher, cut splash radius first. |
+| D13 | Upgrades vs new bunkers: which is the main mineral sink? | Not stated; guide prices a bunker at 2 to 3 income minutes and targets a second bunker around 3 to 4 minutes | [Original ZC, M] A strong player stays on one bunker for 5 to 6 minutes and prefers upgrades because "they can kill bunkers but they can't kill your upgrades". Noah calls upgrades vs production the core tension. | Keep that tension: permanent upgrades vs killable production. Test whether the AI ever reaches a 5 to 6 minute second bunker; do not force it until Noah picks a target. |
+| D14 | Mercenary upgrade for bunkers | Not in spec | [Original ZC, H] Mercenary bunkers or upgrades make units stronger without adding supply or production. Gives a late-game sink when bunker space runs out. | Add after v1 as a per-bunker upgrade. Low priority. |
+| D15 | Sentry turrets | Not in spec | [Original ZC, H, confirmed again by the tutorial] The builder can drop temporary high-HP sentry turrets, used to distract and help kill; a research doubles their duration from 60 s to 120 s. | Leave out of v1 to keep the builder menu short for new players. Revisit with D16. |
+| D16 | More upgrade types | Weapons and armor per unit type, bunker health | [Original ZC] Pro games show five tracks: armor, damage, range, regen, speed (medium); the tutorial also lists building armor, building regen, bunker capacity (high). Late games become a range race (18 to 23 vs 7, called "range cheesing"). | Add regen and speed first, since they support retreat-and-reengage play. If range is added, cap it (for example +3) so fights stay on screen. |
+| D17 | Trooper (Marine) kill bounty | 2 | [Original ZC, M] One video shows 5 per Marine kill. | Keep 2 until income is measured; bounty and prices should be tuned together in income minutes (balance.md section 4). |
+| D18 | Bunker HP | 5,000 | [Original ZC, high] The tutorial shows 50,000. Combined with the 7,500 nuke, that makes bunkers durable and games long (43 to 49 min observed). | Keep 5,000 for the 15 to 25 minute target, with the D4 nuke multiplier. Raise it only together with D2. |
+| D19 | Chokepoints and obstacles | Not in spec (the build thread added a few rocks by default) | [Original ZC, medium] An open grid of tiles with no chokepoints; a crystal pillar row borders the inner area (blocking unknown). | Keep the map open, as in the original; open ground keeps fights large and readable. If rocks stay, keep them small and outside the center. |
+| D20 | Supply cap and depots | Cap 50, +5 per bunker, +10 per depot, hard cap 200 | [Original ZC] Observed caps were 50 at 10:00, 60 at 20:00, 80 to 105 at 40:00. Depots seem to be a late purchase. | Keep the spec. Expect real armies of 50 to 120, well under 200. Check this in headless runs. |
+| D21 | Sensor tower and watchtower value | Sensor 150; watchtower gives wide vision | [Original ZC, medium/low] Sensor towers are standard from about 10:00; by mid game their overlap covers most of the map, so the watchtower matters little. | Keep the spec, but give the watchtower something beyond vision only if testing shows nobody contests it. |
+| D22 | How Howitzers are made and priced | Builder builds one for 200 | [Original ZC, medium] Tanks come from a tank bunker type and cost about 1,500, against about 250 for a second bunker. | Keep the builder purchase, but raise the price toward 3 to 5 bunkers' worth (for example 600 to 900) if testing shows Howitzer spam. Watch Howitzer kill share. |
+| D23 | Where the AI expands | "Buys a bunker in the innermost ring it can hold" | [Original ZC, low to medium] Strong players expand outward in their own lane, behind what they hold, and hold the center with army, later shield towers and tanks. Expanding before about 40 supply was punished. | Keep the spec rule on Hard for pressure, but on Easy and Normal prefer safe spots behind the army. Add the 40-supply expansion gate. |
+| D24 | Second bunker price | 300 | [Original ZC, medium] Appears to be 250, and early upgrade levels 50. | Keep 300; it is close. Re-derive from measured income. |
+| D12 | Map control reward modes | Crystals plus watchtower | [Original ZC] CE has lobby options for "Mineral Shards / Tower Control / Zone Control" rewards. | Keep the spec. Note as a future option. |
+
+## Changelog
+
+Add one line per change: date, what changed, why, and who decided.
+
+- 2026-11-28: Added Noah's fourth brief (two casted pro matches: tanks and range decide games, nukes saved for tank fights, builder sniping, outward expansion, 25 to 40 minute games). Added D22 to D24; updated D2, D3, D11, D16; updated balance.md and ai.md. Spec stays the baseline.
+- 2026-11-28: Added Noah's third brief (observed matches: bunker HP 50,000, open map, army sizes, 43 to 49 minute games). Revised D4 to a 0.15 nuke structure multiplier; added D18 to D21. Spec stays the baseline.
+- 2026-11-28: Added Noah's full ZC4/CE research brief to research-notes.md with its H/M/L confidence tags; added open decisions D13 to D17. Spec stays the baseline.
+- 2026-11-28: First version of the guide written from research and the spec. Open decisions D1 to D12 recorded. (Guide author, at Noah's request.)
