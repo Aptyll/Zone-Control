@@ -1,5 +1,8 @@
 // Spawns about 800 units (200 per player) fighting near the center and reports frame stats.
 // Usage: NODE_PATH=$(npm root -g) node tools/perf800.cjs [url] [out.png]
+// On a machine without a GPU (most cloud containers) the game picks the Canvas 2D renderer by itself.
+// Add &renderer=three to force three.js; there the fps is software rasterizing and says nothing about a real GPU,
+// so compare frameMs minus simMs (script time spent rendering) instead.
 const { chromium } = require('playwright');
 (async () => {
   const url = process.argv[2] || 'http://localhost:5173/?autostart=normal&debug&nofog';

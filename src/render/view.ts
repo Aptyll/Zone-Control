@@ -96,11 +96,30 @@ export class Canvas2DView implements WorldView {
 }
 
 /**
+ * True when WebGL2 is missing or runs on a software rasterizer (no GPU acceleration).
+ * Canvas 2D is the faster choice there.
+ */
+function webglIsSlowOrMissing(): boolean {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    if (!gl) return true;
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return /swiftshader|llvmpipe|software/i.test(name);
+  } catch {
+    return true;
+  }
+}
+
+/**
  * Picks the renderer. three.js is the default (Noah's decision V5, 2026-11-28).
- * `?renderer=2d` forces Canvas 2D, and it is also the fallback when WebGL2 is unavailable.
+ * Canvas 2D is used when the browser has no GPU-accelerated WebGL2, or when forced.
+ * `?renderer=2d` forces Canvas 2D and `?renderer=three` forces three.js even on software WebGL.
  */
 export function createView(canvas: HTMLCanvasElement, world: World, choice: string | null): WorldView {
-  if (choice !== '2d') {
+  const useThree = choice === 'three' || (choice !== '2d' && !webglIsSlowOrMissing());
+  if (useThree) {
     try {
       return new ThreeView(canvas, world);
     } catch (err) {

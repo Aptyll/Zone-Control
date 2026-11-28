@@ -16,7 +16,7 @@ Short version of the rules it sets:
 
 ## Rendering
 
-The world is drawn by the three.js renderer in `src/render/three/` (default) or the Canvas 2D renderer in `src/render/renderer.ts` (`?renderer=2d`). Both sit behind `WorldView` in `src/render/view.ts`, and the simulation imports neither.
+The world is drawn by the three.js renderer in `src/render/three/` (default) or the Canvas 2D renderer in `src/render/renderer.ts` (`?renderer=2d`, and automatic on machines without GPU-accelerated WebGL2, which includes most headless test containers; use `?renderer=three` there to see the real look). Both sit behind `WorldView` in `src/render/view.ts`, and the simulation imports neither.
 
 - Art style numbers for three.js live in `src/render/three/style.ts`, unit shapes in `src/render/three/models.ts`. Do not put style numbers anywhere else.
 - A new world object must be added to both renderers. A new text or dashed-line overlay only needs adding to `Renderer`, because the three.js view reuses those passes.

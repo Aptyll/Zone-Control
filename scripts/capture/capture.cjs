@@ -29,7 +29,7 @@ function parseArgs(argv) {
     if (k === '--seed') (a.seed = Number(v)), i++;
     else if (k === '--out') (a.out = path.resolve(v)), i++;
     else if (k === '--only') (a.only = v.split(',')), i++;
-    else if (k === '--renderer') (a.renderer = v), i++; // '2d' forces the Canvas 2D renderer
+    else if (k === '--renderer') (a.renderer = v), i++; // 'three' (default) or '2d'
     else if (k === '--gif-width') (a.gifWidth = Number(v)), i++;
     else if (k === '--quick') a.quick = true; // shorter videos, for checking the tool itself
     else if (k === '--help' || k === '-h') {
@@ -82,7 +82,8 @@ class Session {
     page.on('console', (m) => m.type() === 'error' && this.errors.push(`console: ${m.text()}`));
     const q = new URLSearchParams({ seed: String(args.seed) });
     if (autostart) q.set('autostart', 'normal');
-    if (args.renderer) q.set('renderer', args.renderer);
+    // headless Chromium has no GPU, where the game would pick Canvas 2D on its own; captures show three.js unless asked
+    q.set('renderer', args.renderer || 'three');
     await page.goto(`${this.baseUrl}?${q}`);
     await page.waitForFunction(() => !!window.game && !!window.__zc);
     await page.evaluate(() => document.fonts.ready);
