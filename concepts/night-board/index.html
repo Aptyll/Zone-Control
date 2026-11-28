@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Zone Control: Night Board concept</title>
+<script type="importmap">
+{ "imports": {
+  "three": "./node_modules/three/build/three.module.js",
+  "three/addons/": "./node_modules/three/examples/jsm/"
+} }
+</script>
+<style>
+  :root {
+    --panel: rgba(13, 17, 23, 0.86);
+    --line: rgba(255, 255, 255, 0.10);
+    --text: #E6EAF2;
+    --dim: #8B95A8;
+    --gold: #FFD54A;
+    --danger: #FF3B3B;
+    --you: #4DB3FF;
+  }
+  html, body { margin: 0; height: 100%; background: #06080C; overflow: hidden; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: var(--text); }
+  canvas#view { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  #hud { position: fixed; inset: 0; pointer-events: none; font-variant-numeric: tabular-nums; }
+  .panel { position: absolute; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+  .num { font-size: 20px; font-weight: 650; letter-spacing: 0.2px; }
+  .gold { color: var(--gold); }
+  .gold-dim { color: rgba(255, 213, 74, 0.6); }
+  .sub { font-size: 13px; color: var(--dim); }
+  .res { left: 16px; top: 16px; display: flex; gap: 22px; padding: 10px 16px; }
+  .stat { display: flex; align-items: center; gap: 8px; }
+  .top-center { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .clock { position: relative; padding: 8px 18px; font-size: 18px; font-weight: 600; }
+  .alert { opacity: 0; display: flex; align-items: center; gap: 10px; padding: 9px 18px; border-radius: 999px; background: rgba(40, 6, 8, 0.9); border: 1px solid rgba(255, 59, 59, 0.7); color: #FFD9D9; font-size: 15px; font-weight: 600; letter-spacing: 0.3px; }
+  .alert.on { opacity: 1; }
+  .alert b { color: #fff; font-size: 17px; }
+  .alert .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--danger); box-shadow: 0 0 10px var(--danger); }
+  .players { right: 16px; top: 16px; padding: 8px 12px; display: flex; flex-direction: column; gap: 5px; min-width: 150px; }
+  .pl { display: flex; align-items: center; gap: 9px; font-size: 14px; color: var(--dim); }
+  .pl.you { color: var(--text); font-weight: 600; }
+  .pl .sw { width: 12px; height: 12px; border-radius: 3px; }
+  .pl .pn { flex: 1; }
+  .pl .pb { display: flex; align-items: center; gap: 4px; font-size: 13px; }
+  .minimap { left: 16px; bottom: 16px; padding: 6px; }
+  .minimap canvas { width: 212px; height: 212px; display: block; border-radius: 4px; }
+  .selection { left: 50%; transform: translateX(-50%); bottom: 16px; padding: 10px 16px 12px; min-width: 380px; }
+  .sel-h { font-size: 13px; color: var(--dim); margin-bottom: 8px; }
+  .sel-h .num { color: var(--text); font-size: 18px; margin-right: 4px; }
+  .sel-row { display: flex; gap: 10px; }
+  .sel-i { position: relative; width: 66px; height: 66px; border-radius: 6px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .sel-i .c { position: absolute; right: 5px; top: 3px; font-size: 13px; font-weight: 650; }
+  .sel-i .n { font-size: 11px; color: var(--dim); margin-top: 2px; }
+  .commands { right: 16px; bottom: 16px; padding: 8px; display: grid; grid-template-columns: repeat(3, 64px); gap: 6px; }
+  .btn { position: relative; width: 64px; height: 64px; border-radius: 6px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.035); display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; }
+  .btn .kc { position: absolute; left: 4px; top: 4px; font-size: 11px; font-weight: 700; color: #C9D1DF; border: 1px solid rgba(255, 255, 255, 0.22); border-bottom-width: 2px; border-radius: 3px; padding: 0 4px; line-height: 14px; }
+  .btn .bl { display: none; }
+  .btn .cost { font-size: 13px; font-weight: 650; color: var(--gold); margin-top: 1px; }
+  .btn .cost.dim { color: var(--dim); font-weight: 500; font-size: 11px; }
+  .btn .cost.red { color: var(--danger); font-size: 11px; letter-spacing: 0.5px; }
+  .btn.poor { opacity: 0.45; }
+  .btn.poor .cost { color: var(--danger); }
+  .btn.nuke { border-color: rgba(255, 59, 59, 0.45); }
+  .btn.nuke.cool .cost { color: var(--dim); font-size: 12px; }
+  .btn .sweep { position: absolute; inset: 0; }
+  #floaters { position: absolute; inset: 0; }
+  .plus { position: absolute; transform: translate(-50%, -100%); color: var(--gold); font-weight: 750; font-size: 16px; text-shadow: 0 1px 0 #000, 0 0 6px rgba(0, 0, 0, 0.8); }
+  .nukenum { position: absolute; transform: translate(-50%, -50%); font-size: 64px; font-weight: 800; color: #fff; text-shadow: 0 0 18px rgba(255, 59, 59, 0.95), 0 0 4px #ff3b3b, 0 2px 0 #3a0000; }
+  .hidden-hud #hud { display: none; }
+  #help { position: fixed; left: 50%; bottom: 120px; transform: translateX(-50%); font-size: 12px; color: var(--dim); background: var(--panel); padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line); }
+  .capture #help { display: none; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud"></div>
+<div id="help">Drag to pan, wheel to zoom. Keys 1 to 5: overview, battle, nuke, impact, 800 units. R restarts.</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

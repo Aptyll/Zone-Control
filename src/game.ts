@@ -62,8 +62,8 @@ export class Game {
 
   resetCamera(): void {
     const [hx, hy] = startPositions()[this.human];
-    this.cam.x = hx + 16;
-    this.cam.y = hy - 10;
+    this.cam.x = hx + 14;
+    this.cam.y = hy + 3; // bunker sits just above the bottom HUD panels
     this.cam.zoom = 14;
   }
 
