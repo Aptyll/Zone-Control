@@ -1,0 +1,14 @@
+{
+  "name": "zone-control-concept-hybrid",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Standalone concept scene for the hybrid art direction. Not part of the game build.",
+  "type": "module",
+  "scripts": {
+    "serve": "node serve.mjs",
+    "capture": "node capture.mjs"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  }
+}
