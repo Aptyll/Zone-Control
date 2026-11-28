@@ -10,6 +10,7 @@ This is the living design guide for Zone Control. Read it before working on game
 | [design/onboarding.md](design/onboarding.md) | The first minute, contextual hints, how to measure whether new players get it |
 | [design/ai.md](design/ai.md) | AI behaviors, army value, retreat logic, difficulty levels without cheating |
 | [design/balance-testing.md](design/balance-testing.md) | How to use the headless runner: metrics, targets, sample sizes, workflow |
+| [visuals/rendering-tech.md](visuals/rendering-tech.md) | Which renderer to use (Canvas 2D, PixiJS, three.js, raw WebGL2, Babylon.js, WebGPU), with benchmark numbers and a swap plan |
 | [design/research-notes.md](design/research-notes.md) | What we know about the original Zone Control mods, and every source this guide uses |
 
 ## How to read the labels
@@ -84,12 +85,14 @@ These are places where research, the original mods, or the math point away from 
 | D22 | How Howitzers are made and priced | Builder builds one for 200 | [Original ZC, medium] Tanks come from a tank bunker type and cost about 1,500, against about 250 for a second bunker. | Keep the builder purchase, but raise the price toward 3 to 5 bunkers' worth (for example 600 to 900) if testing shows Howitzer spam. Watch Howitzer kill share. |
 | D23 | Where the AI expands | "Buys a bunker in the innermost ring it can hold" | [Original ZC, low to medium] Strong players expand outward in their own lane, behind what they hold, and hold the center with army, later shield towers and tanks. Expanding before about 40 supply was punished. | Keep the spec rule on Hard for pressure, but on Easy and Normal prefer safe spots behind the army. Add the 40-supply expansion gate. |
 | D24 | Second bunker price | 300 | [Original ZC, medium] Appears to be 250, and early upgrade levels 50. | Keep 300; it is close. Re-derive from measured income. |
+| D25 | Which renderer draws the game world | Canvas 2D | [Measured + Judgment] Canvas 2D reaches 800 units but has no shaders, so no bloom, lighting, or low-poly 3D. Noah asked to choose between a custom WebGL renderer, three.js, or similar. | Move to three.js with instanced low-poly meshes, HUD stays HTML, Canvas 2D kept as fallback during the move. PixiJS instead if the look stays strictly flat 2D. See `visuals/rendering-tech.md`. |
 | D12 | Map control reward modes | Crystals plus watchtower | [Original ZC] CE has lobby options for "Mineral Shards / Tower Control / Zone Control" rewards. | Keep the spec. Note as a future option. |
 
 ## Changelog
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-11-28: Added `visuals/rendering-tech.md` (renderer comparison and benchmark; recommends three.js) and open decision D25. Canvas 2D stays the baseline until Noah decides. (Research thread, at Noah's request.)
 - 2026-11-28: Added Noah's fourth brief (two casted pro matches: tanks and range decide games, nukes saved for tank fights, builder sniping, outward expansion, 25 to 40 minute games). Added D22 to D24; updated D2, D3, D11, D16; updated balance.md and ai.md. Spec stays the baseline.
 - 2026-11-28: Added Noah's third brief (observed matches: bunker HP 50,000, open map, army sizes, 43 to 49 minute games). Revised D4 to a 0.15 nuke structure multiplier; added D18 to D21. Spec stays the baseline.
 - 2026-11-28: Added Noah's full ZC4/CE research brief to research-notes.md with its H/M/L confidence tags; added open decisions D13 to D17. Spec stays the baseline.
