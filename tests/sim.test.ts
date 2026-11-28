@@ -192,10 +192,10 @@ describe('builder and economy', () => {
     const p = w.players[0];
     p.minerals = 1000;
     const b = builderOf(w, 0);
-    expect(w.structCost(0, ST.Bunker)).toBe(350); // owns one already
+    expect(w.structCost(0, ST.Bunker)).toBe(300); // D8: first extra bunker costs the base price
     expect(w.issueBuild(0, b.id, ST.Bunker, 40, 150)).toBe(true);
-    expect(p.minerals).toBe(650);
-    expect(w.structCost(0, ST.Bunker)).toBe(400); // pending bunker counts
+    expect(p.minerals).toBe(700);
+    expect(w.structCost(0, ST.Bunker)).toBe(350); // pending bunker counts
     run(w, 35);
     const nb = w.structures.find((s) => s.owner === 0 && s.alive && s.x === 40 && s.y === 150)!;
     expect(nb).toBeTruthy();

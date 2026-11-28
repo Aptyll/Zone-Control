@@ -1175,7 +1175,7 @@ export class World {
       const u = this.units[i];
       if (u.alive && u.owner === player && u.order === Order.Build && u.buildSite < 0 && u.buildType === ST.Bunker) pending++;
     }
-    return STRUCT_STATS[ST.Bunker].cost + BUILD.bunkerCostStep * (this.players[player].bunkerCount + pending);
+    return STRUCT_STATS[ST.Bunker].cost + BUILD.bunkerCostStep * Math.max(0, this.players[player].bunkerCount + pending - 1);
   }
 
   /** Seconds until the player's nuke is ready (0 = ready). */

@@ -26,7 +26,7 @@ Every recommendation in these docs carries one of these tags, so you know how mu
 
 Written 2026-11-28, while the first build was in progress on another branch and no game code was on `main` yet.
 
-- Unit names follow the build thread: **Trooper** (spec Marine), **Striker** (Reaper), **Warden** (Marauder), **Marksman** (Ghost), **Howitzer** (Siege tank). Supply is 1 per infantry unit and 3 per Howitzer, with a hard cap of 200 per player. If the code changes names, update this guide.
+- Unit names follow the build thread: **Trooper** (spec Marine), **Raider** (Reaper), **Brute** (Marauder), **Sniper** (Ghost), **Howitzer** (Siege tank). Supply is 1 per infantry unit and 4 per Howitzer, with a hard cap of 200 per player. If the code changes names, update this guide.
 - Config key names are not quoted here because the config file did not exist yet. Match the concepts to whatever `src/config.ts` uses.
 - Attack cooldowns, unit radii, ring sizes, nuke radius, bounties above Trooper, and upgrade costs were not in the spec. The values proposed in `design/balance.md` are **[Judgment]** starting points derived from the formulas there, not tested numbers.
 
@@ -45,9 +45,9 @@ These decide close calls. When two goals conflict, the higher pillar wins.
 
 The full spec is Noah's first message in the "Build Zone Control browser RTS" thread. Key numbers, all **[Spec]**:
 
-- 200 x 200 square map, four concentric rings. Outer ring spawns Troopers, second Strikers, third Wardens, center Marksmen. Crystals: blue 50, red 100, purple 250. One central watchtower. Fog of war with explored areas dimmed.
-- Units: Trooper 50 hp / 6 dmg / range 5 / speed 3 / every 2 s. Striker 60 / 8 / 4 / 5 / 3 s. Warden 125 / 12 / 6 / 3 / 4 s, slows. Marksman 100 / 25 / 9 / 3 / 5 s. Howitzer 200 / 40 splash / 12 / 2, built for 200.
-- Counters: Marksman 1.5x vs Warden, Warden 1.5x vs Striker, Striker 1.5x vs Trooper. Trooper bounty 2, scaling with tier.
+- 200 x 200 square map, four concentric rings. Outer ring spawns Troopers, second Raiders, third Brutes, center Snipers. Crystals: blue 50, red 100, purple 250. One central watchtower. Fog of war with explored areas dimmed.
+- Units: Trooper 50 hp / 6 dmg / range 5 / speed 3 / every 2 s. Raider 60 / 8 / 4 / 5 / 3 s. Brute 125 / 12 / 6 / 3 / 4 s, slows. Sniper 100 / 25 / 9 / 3 / 5 s. Howitzer 200 / 40 splash / 12 / 2, built for 200.
+- Counters: Sniper 1.5x vs Brute, Brute 1.5x vs Raider, Raider 1.5x vs Trooper. Trooper bounty 2, scaling with tier.
 - Bunkers 5,000 hp, do not shoot. Bunker 300 minerals, +50 per bunker owned. Depot 100 (+10 supply). Sensor tower 150. Shield tower 150. Second builder 100.
 - Supply cap starts at 50, +5 per bunker; bunkers pause at the cap.
 - Nuke: 90 s cooldown, 3 s warning visible to all, 7,500 damage at center falling linearly to zero, hits everything, kills pay bounty.
@@ -67,7 +67,7 @@ These are places where research, the original mods, or the math point away from 
 | D4 | Can one nuke kill a bunker? | Yes: 7,500 at center beats 5,000 hp | [Original ZC, high] The original bunker shows 50,000 hp, so a 7,500 nuke does at most 15% of a bunker. Nukes there hit armies, not bases. [Judgment] With the spec numbers, a free nuke every 90 s deletes a full-health bunker, and every player starts with one. | Structures take 15% of nuke damage (1,125 max vs a 5,000 bunker), keeping the original ratio. |
 | D5 | Upgrade level cap | 10 per stat | [Original ZC] CE default is 30, host range 20 to 99. ZC2 used 15. Ultra used 100. | Keep 10 for short matches. Revisit together with D2. |
 | D6 | Bunker retiring (sell or remove) | Not in spec | [Original ZC] CE lets a player retire a bunker; it takes several seconds and can be cancelled. Lets you move production to a better ring. | Add later, with a partial refund (for example 50%). Low priority. |
-| D7 | Close the counter loop? | Marksman > Warden > Striker > Trooper, nothing beats Marksman | [Judgment] An open chain makes the top tier strictly best. A loop gives outer-ring bunkers a late-game job. | Add Trooper 1.5x vs Marksman (cheap swarm beats expensive sniper). |
+| D7 | Close the counter loop? | Sniper > Brute > Raider > Trooper, nothing beats Sniper | [Judgment] An open chain makes the top tier strictly best. A loop gives outer-ring bunkers a late-game job. | Add Trooper 1.5x vs Sniper (cheap swarm beats expensive sniper). |
 | D8 | Bunker price formula | "300, rises 50 per bunker owned" | Ambiguous: does the first extra bunker cost 300 or 350? | `cost = 300 + 50 x (owned - 1)`, so the first purchase is 300. |
 | D9 | Opening grace period | None | [Original ZC] CE hosts can set a 1 to 3 minute cease fire. | On Easy only, AIs do not attack the human for the first 90 s. Gives new players time to read the hints. |
 | D10 | Rewards for killing bunkers and builders | Not in spec | [Original ZC] Killing an enemy builder pays 35 and players call it "huge"; CE pays for killing bases. | Builder 35, bunker 150. Helps the game end on time. |
@@ -84,12 +84,15 @@ These are places where research, the original mods, or the math point away from 
 | D22 | How Howitzers are made and priced | Builder builds one for 200 | [Original ZC, medium] Tanks come from a tank bunker type and cost about 1,500, against about 250 for a second bunker. | Keep the builder purchase, but raise the price toward 3 to 5 bunkers' worth (for example 600 to 900) if testing shows Howitzer spam. Watch Howitzer kill share. |
 | D23 | Where the AI expands | "Buys a bunker in the innermost ring it can hold" | [Original ZC, low to medium] Strong players expand outward in their own lane, behind what they hold, and hold the center with army, later shield towers and tanks. Expanding before about 40 supply was punished. | Keep the spec rule on Hard for pressure, but on Easy and Normal prefer safe spots behind the army. Add the 40-supply expansion gate. |
 | D24 | Second bunker price | 300 | [Original ZC, medium] Appears to be 250, and early upgrade levels 50. | Keep 300; it is close. Re-derive from measured income. |
+| D25 | Replacement builder | Not in spec | [Judgment, build thread] Without a builder a player can never build, repair, or nuke again, which can soft-lock a match. | In the build: a player with bunkers but no builder gets a free one from a bunker after 60 s (config `BUILD.replacementBuilderDelay`). |
+| D26 | How armor upgrades reduce damage | "Weapons and armor levels", formula not given | [Judgment, from this guide's balance notes] Flat per-hit armor would zero out 6-damage Troopers at high levels. | In the build: base armor is flat, armor levels and shield aura reduce damage by percentage: taken = max(0.5, raw - base) / (1 + 0.1 x levels). |
 | D12 | Map control reward modes | Crystals plus watchtower | [Original ZC] CE has lobby options for "Mineral Shards / Tower Control / Zone Control" rewards. | Keep the spec. Note as a future option. |
 
 ## Changelog
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-11-28: Game build stages 1 to 3 merged. Unit names in code are Trooper, Raider, Brute, Sniper, Howitzer (guide updated to match); Howitzer supply 4. Took D8 (first extra bunker 300), D10 (builder 35, bunker 150), D19 (rocks off by default, `MAP.rocks`). Added D25 (replacement builder) and D26 (armor formula) as build-thread judgments. (Build thread.)
 - 2026-11-28: Added Noah's fourth brief (two casted pro matches: tanks and range decide games, nukes saved for tank fights, builder sniping, outward expansion, 25 to 40 minute games). Added D22 to D24; updated D2, D3, D11, D16; updated balance.md and ai.md. Spec stays the baseline.
 - 2026-11-28: Added Noah's third brief (observed matches: bunker HP 50,000, open map, army sizes, 43 to 49 minute games). Revised D4 to a 0.15 nuke structure multiplier; added D18 to D21. Spec stays the baseline.
 - 2026-11-28: Added Noah's full ZC4/CE research brief to research-notes.md with its H/M/L confidence tags; added open decisions D13 to D17. Spec stays the baseline.

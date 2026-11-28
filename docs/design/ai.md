@@ -21,7 +21,7 @@ value = sqrt(DPS x HP) x sqrt(weaponMult x armorMult) x hpFraction
 
 where `weaponMult = 1 + 0.10 x weaponLevel`, `armorMult = 1 + 0.10 x armorLevel`, and `hpFraction` is current HP over max HP. Local army value is the sum over units within a radius (suggest 15 units) of the fight center.
 
-Note on the 60% rule: it compares sums of value, which is linear. In square-law strength terms, 60% value means `0.6² = 36%` strength, so an AI at 60% value is losing badly. That makes the spec threshold a reasonable "this fight is lost" signal. Include counter multipliers when composition is lopsided (for example, Wardens facing mostly Strikers count 1.5x).
+Note on the 60% rule: it compares sums of value, which is linear. In square-law strength terms, 60% value means `0.6² = 36%` strength, so an AI at 60% value is losing badly. That makes the spec threshold a reasonable "this fight is lost" signal. Include counter multipliers when composition is lopsided (for example, Brutes facing mostly Raiders count 1.5x).
 
 ## Behaviors
 
@@ -68,11 +68,11 @@ Without hysteresis, armies oscillate at the threshold and look broken.
 - **Upgrade early, do not bank.** Spend early minerals on cheap upgrades (speed and armor first, if those tracks exist); banking at low levels was called a "really bad build".
 - **Notice the leader.** Being far ahead draws everyone onto you. On Normal and Hard, add a target-score bonus against the player with the most bunkers (owner-neutral: it applies equally to the human and AIs). This is the natural anti-snowball of the original.
 - **Do not be first to die.** When an AI is the weakest player, it should defend and trade efficiently rather than attack.
-- **Kill Howitzers before they set up.** Prefer fast units (Strikers) against Howitzers that are moving or unprotected by a shield tower.
+- **Kill Howitzers before they set up.** Prefer fast units (Raiders) against Howitzers that are moving or unprotected by a shield tower.
 
 ### Crystals
 
-**[Spec]** Send 2 to 4 idle units (prefer Strikers, which are fast) to the nearest visible crystal not near a known enemy army.
+**[Spec]** Send 2 to 4 idle units (prefer Raiders, which are fast) to the nearest visible crystal not near a known enemy army.
 
 ## Difficulty levels
 
