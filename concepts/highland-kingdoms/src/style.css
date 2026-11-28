@@ -1,0 +1,13 @@
+html, body { margin: 0; height: 100%; background: #15120f; overflow: hidden; }
+#view { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+/* soft, dark vignette: draws the eye to the middle of the board */
+#vignette { position: fixed; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 75% 70% at 50% 52%, rgba(0,0,0,0) 55%, rgba(10,8,6,.55) 100%); }
+/* the burned-in concept label (not a HUD) */
+#label { position: fixed; top: 0; left: 0; right: 0; height: 54px; display: flex; align-items: center; gap: 16px;
+  padding: 0 28px; color: #e9dcc0; font-family: 'Cinzel', serif; letter-spacing: .14em;
+  background: linear-gradient(rgba(14,11,8,.78), rgba(14,11,8,0)); text-shadow: 0 1px 2px #000; }
+#label .concept { font-weight: 700; font-size: 21px; }
+#label .sep { width: 1px; height: 20px; background: rgba(233,220,192,.45); }
+#label .shot { font-weight: 500; font-size: 17px; color: #c9b892; letter-spacing: .1em; }
+body.nolabel #label { display: none; }
