@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zone Control concept: fantasy grass board</title>
+<script type="importmap">
+{ "imports": {
+  "three": "./node_modules/three/build/three.module.js",
+  "three/addons/": "./node_modules/three/examples/jsm/"
+} }
+</script>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #171b18; }
+  #view { position: fixed; inset: 0; }
+  #view canvas { display: block; width: 100%; height: 100%; }
+  #label {
+    position: fixed; top: 0; left: 0; right: 0; height: 44px;
+    display: flex; align-items: center; gap: 14px; padding: 0 22px;
+    background: linear-gradient(rgba(14, 16, 14, 0.82), rgba(14, 16, 14, 0.55));
+    border-bottom: 1px solid rgba(214, 196, 150, 0.22);
+    font: 600 15px/1 Georgia, "Times New Roman", serif; letter-spacing: 0.06em;
+    color: #e4dcc6; pointer-events: none;
+  }
+  #label .concept { text-transform: uppercase; letter-spacing: 0.16em; color: #cdbb8a; }
+  #label .dot { width: 5px; height: 5px; border-radius: 50%; background: #8a7a54; }
+  #label .shot { color: #e9e3d2; font-weight: 400; font-style: italic; }
+  #label .note { margin-left: auto; font: 400 12px/1 Georgia, serif; color: #a8a08a; letter-spacing: 0.04em; }
+  body.nolabel #label { display: none; }
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="label"><span class="concept">Fantasy grass board</span><span class="dot"></span><span class="shot" id="shotName">Overview</span><span class="note" id="shotNote">Zone Control environment concept</span></div>
+<script type="module" src="./scene.js"></script>
+</body>
+</html>
