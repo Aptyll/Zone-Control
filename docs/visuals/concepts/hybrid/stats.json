@@ -1,0 +1,50 @@
+{
+  "overview": {
+    "units": 218,
+    "calls": 53,
+    "worldPlusPost": 48,
+    "triangles": 77766,
+    "time": 7.3999999999999835,
+    "sceneOnly": 30
+  },
+  "battle": {
+    "units": 219,
+    "calls": 46,
+    "worldPlusPost": 41,
+    "triangles": 76814,
+    "time": 5.799999999999989,
+    "sceneOnly": 23
+  },
+  "nuke": {
+    "units": 219,
+    "calls": 49,
+    "worldPlusPost": 45,
+    "triangles": 77795,
+    "time": 8.366666666666648,
+    "sceneOnly": 27
+  },
+  "impact": {
+    "units": 209,
+    "calls": 48,
+    "worldPlusPost": 44,
+    "triangles": 74507,
+    "time": 9.399999999999977,
+    "sceneOnly": 26
+  },
+  "stress": {
+    "units": 820,
+    "calls": 47,
+    "worldPlusPost": 43,
+    "triangles": 245590,
+    "time": 5.199999999999991,
+    "sceneOnly": 25
+  },
+  "hud": {
+    "units": 219,
+    "calls": 45,
+    "worldPlusPost": 41,
+    "triangles": 76242,
+    "time": 5.399999999999991,
+    "sceneOnly": 23
+  }
+}
