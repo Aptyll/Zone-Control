@@ -5,6 +5,7 @@ import {
 import type { Game } from '../game';
 import { TEAM } from '../render/palette';
 import { unitIcon } from '../render/shapes';
+import { startTutorial, tutorialDone } from '../tutorial';
 
 type NoticeKind = 'info' | 'good' | 'warn' | 'bad' | 'big';
 
@@ -134,7 +135,9 @@ export class Hud {
   // ------------------------------------------------------------------ screens
 
   showStart(): void {
+    this.g.endScenario();
     this.endShown = false;
+    const fresh = !tutorialDone();
     const o = this.el.overlay;
     o.className = 'screen';
     const unitRows = [0, 1, 2, 3].map((ring) => {
@@ -160,6 +163,10 @@ export class Hud {
             <p class="small">The ring a bunker stands in decides what it spawns. Inner rings are stronger but contested by everyone.</p>
             ${unitRows}
           </div>
+        </div>
+        <div class="tut-entry ${fresh ? 'fresh' : ''}">
+          <div class="tut-entry-text"><b>${fresh ? 'New here?' : 'Tutorial'}</b>Play a guided 3 minute match and learn every control by doing it.</div>
+          <button id="tut-btn" class="${fresh ? 'big-btn' : 'ghost-btn'}">${fresh ? 'Start tutorial' : 'Replay tutorial'}</button>
         </div>
         <h3>Difficulty</h3>
         <div class="diff">
@@ -188,6 +195,10 @@ export class Hud {
       this.difficulty = saved;
       o.querySelectorAll<HTMLButtonElement>('.diff button').forEach((x) => x.classList.toggle('sel', x.dataset.d === saved));
     }
+    document.getElementById('tut-btn')!.addEventListener('click', () => {
+      this.g.audio?.click();
+      startTutorial(this.g);
+    });
     document.getElementById('start-btn')!.addEventListener('click', () => {
       try {
         localStorage.setItem('zc-difficulty', this.difficulty);
@@ -405,7 +416,7 @@ export class Hud {
   }
 
   private updateHint(): void {
-    if (this.hintsOff || !this.g.playing) {
+    if (this.hintsOff || !this.g.playing || this.g.scenario?.hidesTips) {
       this.el.hint.classList.add('hidden');
       return;
     }
@@ -447,7 +458,7 @@ export class Hud {
     this.upgradesOpen = !this.upgradesOpen;
     this.el.upgrades.classList.toggle('hidden', !this.upgradesOpen);
     if (this.upgradesOpen) {
-      this.hint('upgrades');
+      this.g.action('upgrades');
       this.renderUpgrades();
     }
     this.g.audio?.click();
@@ -541,7 +552,7 @@ export class Hud {
         return;
       }
       g.input.setMode({ kind: 'build', struct: b.struct! });
-      if (b.struct === ST.Bunker) this.hint('placed');
+      if (b.struct === ST.Bunker) this.g.action('placed');
     } else if (b.kind === 'unit') {
       const builder = g.selectedBuilders()[0];
       if (builder === undefined) return;

@@ -1,0 +1,212 @@
+import { NUKE, RING_NAMES, RING_SPAWN, ST, STRUCT_STATS, TUTORIAL, UNIT_STATS, UT } from '../config';
+import { ringAt } from '../sim/map';
+import type { Anchor, StepCtx } from './director';
+import {
+  ENEMY, centroid, countCombat, firstUnit, launchTrainingNuke, newBunkerOrdered, placeCrystal, spawnDefenders,
+  spawnSquad, topUpMinerals,
+} from './setup';
+
+/**
+ * One tutorial step. Text uses tokens that the UI turns into pictures:
+ * {1} {A} {Q} ... a keycap, {LMB} left mouse button, {RMB} right mouse button.
+ * Keep each prompt to one short sentence of action plus at most one sentence of why.
+ */
+export interface StepDef {
+  id: string;
+  text: string | ((c: StepCtx) => string);
+  /** Sub-actions shown as a small checklist, for steps with two parts. */
+  tasks?: Array<{ label: string; done: (c: StepCtx) => boolean }>;
+  /** Extra line shown when the player is stuck on a precondition (for example, nothing selected). */
+  nudge?: (c: StepCtx) => string | null;
+  anchors?: (c: StepCtx) => Anchor[];
+  enter?: (c: StepCtx) => void;
+  tick?: (c: StepCtx, dt: number) => void;
+  done: (c: StepCtx) => boolean;
+  success?: (c: StepCtx) => string;
+}
+
+const selectArmyFirst = (c: StepCtx) => (c.host.selectionHasArmy() ? null : 'Press {1} first to select your army.');
+
+function armyAnchor(c: StepCtx): Anchor[] {
+  const a = centroid(c.world, c.tw.human);
+  return a ? [{ kind: 'point', x: a.x, y: a.y, r: 3.5, tone: 'go' }] : [];
+}
+
+function enemyAnchor(c: StepCtx): Anchor[] {
+  const e = centroid(c.world, ENEMY);
+  return e ? [{ kind: 'point', x: e.x, y: e.y, r: 3, tone: 'enemy', label: 'Enemies' }] : [];
+}
+
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+export const STEPS: StepDef[] = [
+  {
+    id: 'select',
+    text: 'These are your soldiers. Press {1} to select your whole army.',
+    anchors: armyAnchor,
+    done: (c) => c.host.selectionHasArmy(),
+    success: () => 'Army selected. Your bunker keeps adding soldiers for free.',
+  },
+  {
+    id: 'move',
+    text: '{RMB} Right-click the ground to move there.',
+    nudge: selectArmyFirst,
+    anchors: () => [{ kind: 'point', x: TUTORIAL.moveSpot[0], y: TUTORIAL.moveSpot[1], r: 2.5, tone: 'go', label: 'Right-click here' }],
+    done: (c) => c.acted('move'),
+    success: () => 'Moving out.',
+  },
+  {
+    id: 'attack',
+    text: 'Enemies! Press {A}, then {LMB} left-click near them. Your units fight everything on the way.',
+    nudge: selectArmyFirst,
+    enter: (c) => spawnSquad(c.world, c.tw),
+    anchors: enemyAnchor,
+    done: (c) => c.acted('attack') || countCombat(c.world, ENEMY) === 0,
+    success: () => 'Attack-move is your main order. Use it whenever enemies might be near.',
+  },
+  {
+    id: 'fight',
+    text: 'Win the fight. Every kill pays minerals.',
+    enter: (c) => {
+      c.mem.mineralsAtFight = c.world.players[c.tw.human].stats.mineralsEarned;
+    },
+    anchors: (c) => [...enemyAnchor(c), { kind: 'hud', selector: '#resources' }],
+    done: (c) => countCombat(c.world, ENEMY) === 0,
+    success: (c) => {
+      const earned = c.world.players[c.tw.human].stats.mineralsEarned - c.mem.mineralsAtFight;
+      return earned > 0 ? `+${earned} minerals from kills. Watch the counter at the top right.` : 'Enemies down.';
+    },
+  },
+  {
+    id: 'crystal',
+    text: 'Crystals are free minerals. Move your army onto the glowing crystal.',
+    nudge: selectArmyFirst,
+    enter: (c) => {
+      c.mem.crystal = placeCrystal(c.world);
+    },
+    anchors: (c) => {
+      const cr = c.world.crystals[c.mem.crystal];
+      return cr ? [{ kind: 'point', x: cr.x, y: cr.y, r: 2, tone: 'go', label: 'Crystal' }] : [];
+    },
+    done: (c) => c.saw('crystal'),
+    success: () => 'Crystal collected. They grow back, so check on them.',
+  },
+  {
+    id: 'rally',
+    text: 'Press {2} to select your bunker, then {RMB} right-click the ground. New soldiers will walk there.',
+    tasks: [
+      { label: '{2} Select bunker', done: (c) => c.host.bunkersSelected() || c.acted('bunkers') },
+      { label: '{RMB} Set rally point', done: (c) => c.acted('rally') },
+    ],
+    anchors: (c) => {
+      const b = c.world.structById(c.tw.homeBunker);
+      return b?.alive ? [{ kind: 'point', x: b.x, y: b.y, r: b.half + 1, tone: 'go' }] : [];
+    },
+    done: (c) => c.acted('rally'),
+    success: () => 'Rally point set. Fresh soldiers now join the front by themselves.',
+  },
+  {
+    id: 'builder',
+    text: 'Press {3} to select your Builder.',
+    anchors: (c) => {
+      const b = firstUnit(c.world, c.tw.human, UT.Builder);
+      return b ? [{ kind: 'point', x: b.x, y: b.y, r: 1.6, tone: 'go' }] : [];
+    },
+    done: (c) => c.host.selectionHasBuilder(),
+    success: () => 'The Builder makes bunkers and towers. Keep it safe.',
+  },
+  {
+    id: 'build',
+    text: `Press {B}, then {LMB} click inside the glowing square to build a bunker. Inner rings spawn stronger units.`,
+    nudge: (c) => (c.host.selectionHasBuilder() || c.host.inputMode() === 'build' ? null : 'Press {3} first to select your Builder.'),
+    tasks: [
+      { label: '{B} Bunker', done: (c) => c.host.inputMode() === 'build' || c.acted('placed') || !!newBunkerOrdered(c.world, c.tw.human, c.tw.homeBunker) },
+      { label: '{LMB} Place it', done: (c) => !!newBunkerOrdered(c.world, c.tw.human, c.tw.homeBunker) },
+    ],
+    enter: (c) => {
+      const added = topUpMinerals(c.world, c.tw.human, c.world.structCost(c.tw.human, ST.Bunker));
+      if (added > 0) c.host.notice(`Training funds: +${added} minerals`, 'good');
+    },
+    anchors: (c) => {
+      const [x, y] = TUTORIAL.buildSpot;
+      const ring = ringAt(x, y);
+      // while placing, the game's own ghost already names the ring, so drop our label
+      const label = c.host.inputMode() === 'build' ? undefined : `${RING_NAMES[ring]}: ${UNIT_STATS[RING_SPAWN[ring]].plural}`;
+      return [{ kind: 'zone', x, y, half: STRUCT_STATS[ST.Bunker].size / 2 + 1.5, label }];
+    },
+    done: (c) => !!newBunkerOrdered(c.world, c.tw.human, c.tw.homeBunker),
+    success: (c) => {
+      const at = newBunkerOrdered(c.world, c.tw.human, c.tw.homeBunker);
+      const ring = at ? ringAt(at.x, at.y) : 0;
+      return `Your Builder is on the way. A bunker in the ${RING_NAMES[ring].toLowerCase()} spawns ${UNIT_STATS[RING_SPAWN[ring]].plural}.`;
+    },
+  },
+  {
+    id: 'upgrades',
+    text: 'Press {4} to open the upgrades.',
+    done: (c) => c.host.upgradesOpen(),
+    success: () => 'Each column is one unit type.',
+  },
+  {
+    id: 'upgrade-buy',
+    text: 'Each column is a unit. The top row is weapons, the row below is armor. Press {Q} to upgrade Trooper weapons.',
+    nudge: (c) => (c.host.upgradesOpen() ? null : 'Press {4} to open the upgrades again.'),
+    enter: (c) => {
+      const cost = c.world.upgradeCostFor(c.tw.human, 'w0');
+      const added = cost > 0 ? topUpMinerals(c.world, c.tw.human, cost) : 0;
+      if (added > 0) c.host.notice(`Training funds: +${added} minerals`, 'good');
+    },
+    anchors: () => [{ kind: 'hud', selector: '#upgrades [data-up="w0"]' }],
+    done: (c) => c.saw('upgrade'),
+    success: () => 'Upgrades are permanent and apply to every unit, even ones not born yet.',
+  },
+  {
+    id: 'nuke',
+    text: (c) => (c.mem.nukeAt
+      ? 'Nuke incoming! Move your army out of the red circle before it hits.'
+      : 'Stay sharp. Something is coming...'),
+    nudge: (c) => (c.mem.nukeAt && !c.host.selectionHasArmy() ? 'Press {1}, then {RMB} right-click outside the circle.' : null),
+    enter: (c) => {
+      c.host.closeUpgrades();
+      c.mem.nukeAt = null;
+      c.mem.nukeFailed = false;
+      c.mem.blastTick = -1;
+      c.mem.lostToNuke = 0;
+    },
+    tick: (c) => {
+      if (c.mem.nukeAt || c.mem.nukeFailed || c.t < TUTORIAL.nukeDelay) return;
+      c.mem.nukeAt = launchTrainingNuke(c.world, c.tw);
+      if (!c.mem.nukeAt) c.mem.nukeFailed = true;
+    },
+    anchors: (c) => (c.mem.nukeAt && !c.saw('nukeBlast')
+      ? [{ kind: 'point', x: c.mem.nukeAt.x, y: c.mem.nukeAt.y, r: NUKE.radius, tone: 'danger', label: 'Get out!' }]
+      : []),
+    done: (c) => c.saw('nukeBlast') || c.mem.nukeFailed,
+    success: (c) => {
+      const lost = c.mem.lostToNuke;
+      const head = lost === 0 ? 'Every unit escaped!' : `${plural(lost, 'unit was', 'units were')} caught.`;
+      return `${head} Nukes hit everything, yours too. Your Builder can launch one with {N} after 3:00.`;
+    },
+  },
+  {
+    id: 'destroy',
+    text: 'Last step: destroy the enemy bunker. Select your army {1}, press {A}, then {LMB} click the bunker.',
+    nudge: selectArmyFirst,
+    enter: (c) => {
+      const eb = c.world.structById(c.tw.enemyBunker);
+      if (eb?.alive) {
+        eb.maxHp = TUTORIAL.enemyBunkerHp;
+        eb.hp = TUTORIAL.enemyBunkerHp;
+      }
+      spawnDefenders(c.world, c.tw);
+    },
+    anchors: (c) => {
+      const eb = c.world.structById(c.tw.enemyBunker);
+      return eb?.alive ? [{ kind: 'point', x: eb.x, y: eb.y, r: eb.half + 1.5, tone: 'enemy', label: 'Enemy bunker' }] : [];
+    },
+    done: (c) => !c.world.structById(c.tw.enemyBunker)?.alive,
+    success: () => 'Bunker destroyed! In a real match, destroy every enemy bunker to win.',
+  },
+];
