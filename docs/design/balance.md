@@ -23,19 +23,19 @@ The spec gives damage but not attack speed. Proposed cooldowns **[Judgment]** ar
 | Unit | Role (one line, for players) | Cooldown (s) | DPS | Time to kill same unit (s) | L = sqrt(DPS x HP) | L per supply | L per bunker second |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Trooper | Cheap swarm, fast to replace | 0.60 | 10.0 | 4.8 | 22.4 | 22.4 | 11.2 |
-| Striker | Fast raider, hunts Troopers and crystals | 0.60 | 13.3 | 4.2 | 28.3 | 28.3 | 9.4 |
-| Warden | Tank line, slows what it hits | 1.10 | 10.9 | 11.0 | 36.9 | 36.9 | 9.2 |
-| Marksman | Long-range sniper, deletes Wardens | 1.30 | 19.2 | 3.9 | 43.9 | 43.9 | 8.8 |
+| Raider | Fast raider, hunts Troopers and crystals | 0.60 | 13.3 | 4.2 | 28.3 | 28.3 | 9.4 |
+| Brute | Tank line, slows what it hits | 1.10 | 10.9 | 11.0 | 36.9 | 36.9 | 9.2 |
+| Sniper | Long-range sniper, deletes Brutes | 1.30 | 19.2 | 3.9 | 43.9 | 43.9 | 8.8 |
 | Howitzer | Slow splash artillery, breaks blobs | 2.00 | 20.0 single target | 8.0 | 63.2 | 21.1 | built, not spawned |
 
 "Time to kill" counts whole shots (`(ceil(HP / damage) - 1) x cooldown`), since the first shot lands at time zero. Computed by script, not measured.
 
 The key consequence of these numbers **[Judgment]**:
 
-- **Outer rings win on flow, inner rings win on supply.** A Trooper bunker produces the most combat value per second. A Marksman bunker produces the most per supply slot. One bunker filling 55 supply with Troopers hits the cap in about 110 seconds, so supply becomes the limit early. From then on, inner rings are where power comes from. That is the spec's intent ("stronger units require map control") expressed in numbers.
+- **Outer rings win on flow, inner rings win on supply.** A Trooper bunker produces the most combat value per second. A Sniper bunker produces the most per supply slot. One bunker filling 55 supply with Troopers hits the cap in about 110 seconds, so supply becomes the limit early. From then on, inner rings are where power comes from. That is the spec's intent ("stronger units require map control") expressed in numbers.
 - **Keep this shape when tuning.** Target per-supply value ratios of about 1.0 : 1.25 : 1.6 : 2.0 from outer to center. If the center becomes better on both flow and supply, every game collapses into a center fight in minute two.
 
-Recommended unit collision radii **[Judgment]**: Trooper 0.5, Striker 0.5, Warden 0.75, Marksman 0.55, Howitzer 1.1. Bigger units read as tougher and spread out blobs a little.
+Recommended unit collision radii **[Judgment]**: Trooper 0.5, Raider 0.5, Brute 0.75, Sniper 0.55, Howitzer 1.1. Bigger units read as tougher and spread out blobs a little.
 
 **[Original ZC, high]** In casted pro games, tanks decide the late game: both studied games went to the side with more tanks and more range. Tanks there cost about 1,500 vs about 250 for a bunker [medium]. The spec's 200-mineral Howitzer is relatively much cheaper, so watch for Howitzer spam (D11, D22). Counterplay seen in the original: snipe tanks with fast units before they set up, nuke the push, catch them away from shield towers.
 
@@ -45,18 +45,18 @@ Store damage as a float and never round it. Rounding creates breakpoints where o
 
 ## 3. Counters
 
-**[Spec]** Marksman 1.5x vs Warden, Warden 1.5x vs Striker, Striker 1.5x vs Trooper.
+**[Spec]** Sniper 1.5x vs Brute, Brute 1.5x vs Raider, Raider 1.5x vs Trooper.
 
 Matchup times (one shooter vs one target, with multiplier, by script):
 
 | Attacker vs target | Time to kill (s) | Reverse (s) |
 | --- | --- | --- |
-| Striker vs Trooper | 2.4 | 5.4 |
-| Warden vs Striker | 3.3 | 9.0 |
-| Marksman vs Warden | 3.9 | 8.8 |
-| Trooper vs Marksman (no multiplier) | 9.6 | 1.3 |
+| Raider vs Trooper | 2.4 | 5.4 |
+| Brute vs Raider | 3.3 | 9.0 |
+| Sniper vs Brute | 3.9 | 8.8 |
+| Trooper vs Sniper (no multiplier) | 9.6 | 1.3 |
 
-The last row shows the gap behind open decision D7: nothing counters the Marksman. **[Judgment]** Recommendation: Trooper 1.5x vs Marksman, which closes the loop and gives outer-ring bunkers a late-game purpose.
+The last row shows the gap behind open decision D7: nothing counters the Sniper. **[Judgment]** Recommendation: Trooper 1.5x vs Sniper, which closes the loop and gives outer-ring bunkers a late-game purpose.
 
 Target for counters **[Judgment]**: in an equal-supply duel, the countering side should win with 40% to 70% of its units left. Below 40% the counter is meaningless. Above 70% the counter becomes a hard counter and fights get decided by army composition before anyone moves.
 
@@ -73,9 +73,9 @@ Make counters visible **[Researched, see visual-style.md]**: players cannot use 
 | Kill | Bounty |
 | --- | --- |
 | Trooper | 2 [Spec] (one original-game video shows 5 [M], see D17) |
-| Striker | 3 |
-| Warden | 4 |
-| Marksman | 5 |
+| Raider | 3 |
+| Brute | 4 |
+| Sniper | 5 |
 | Howitzer | 20 (10% of its cost) |
 | Builder | 35 [Original ZC] |
 | Bunker | 150 (proposed, see D10) |
@@ -134,9 +134,9 @@ These give weapons and armor equal value under the square law, so neither is a t
 | Unit type | Base | Step | Total for 10 levels |
 | --- | --- | --- | --- |
 | Trooper | 50 | 25 | 1,625 |
-| Striker | 60 | 30 | 1,950 |
-| Warden | 75 | 35 | 2,325 |
-| Marksman | 90 | 45 | 2,925 |
+| Raider | 60 | 30 | 1,950 |
+| Brute | 75 | 35 | 2,325 |
+| Sniper | 90 | 45 | 2,925 |
 | Howitzer | 100 | 50 | 3,250 |
 | Bunker health | 100 | 50 | 3,250 |
 
@@ -154,10 +154,10 @@ Linear rather than exponential so the last levels stay reachable in a 20 minute 
 
 | Research | Effect | Cost |
 | --- | --- | --- |
-| Stim | Trooper and Warden attack cooldown x 0.67 | 300 |
+| Stim | Trooper and Brute attack cooldown x 0.67 | 300 |
 | Combat shield | Trooper +10 HP | 200 |
-| Nitro packs | Striker speed +30% | 200 |
-| Stronger slow | Warden slow from 30% to 50%, 1.5 s | 250 |
+| Nitro packs | Raider speed +30% | 200 |
+| Stronger slow | Brute slow from 30% to 50%, 1.5 s | 250 |
 | Siege range | Howitzer range +2 | 300 |
 | Splash radius | Howitzer splash radius +25% | 300 (watch this one, see D11) |
 
@@ -193,7 +193,7 @@ How Zone Control already handles this **[Judgment]**:
 | Supply cap 200 | Comeback | The leader stops growing. |
 | FFA third parties | Comeback | Two players fighting are both weaker for the third. |
 | Splash and nuke vs blobs | Comeback | Big clumped armies are the best nuke targets. |
-| Higher bounty for higher tiers | Comeback | Killing the leader's Marksmen pays more than they earn killing Troopers. |
+| Higher bounty for higher tiers | Comeback | Killing the leader's Snipers pays more than they earn killing Troopers. |
 | Leader draws attacks | Comeback | [Original ZC, medium] In casted pro games, being far ahead on score draws everyone onto you. Works vs AI only if the AI notices the leader (ai.md). |
 | Elimination kills the loser's units | Ends games | A player with no bunkers is out, which keeps matches on time. |
 
@@ -208,9 +208,9 @@ FFA kingmaking (one player's choice decides who wins between two others) is not 
 | Zone | Half-width range | Area (square units) | Share of map |
 | --- | --- | --- | --- |
 | Outer ring (Troopers) | 70 to 100 | 20,400 | 51% |
-| Second ring (Strikers) | 45 to 70 | 11,500 | 29% |
-| Third ring (Wardens) | 22 to 45 | 6,164 | 15% |
-| Center (Marksmen) | 0 to 22 | 1,936 | 5% |
+| Second ring (Raiders) | 45 to 70 | 11,500 | 29% |
+| Third ring (Brutes) | 22 to 45 | 6,164 | 15% |
+| Center (Snipers) | 0 to 22 | 1,936 | 5% |
 
 **[Original ZC, medium]** The original map is an open grid of tiles with no chokepoints, and fights happen on top of bunkers: early at the outer/second ring boundary, later near the center (D19).
 

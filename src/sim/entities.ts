@@ -1,0 +1,181 @@
+import type { StructType, UnitType } from '../config';
+import type { FlowField } from './flowfield';
+
+export const Order = {
+  Idle: 0,
+  Move: 1,
+  AttackMove: 2,
+  AttackUnit: 3,
+  AttackStruct: 4,
+  Build: 5, // builder walking to a site or constructing
+  Repair: 6,
+  Channel: 7, // builder producing a unit in place
+} as const;
+export type OrderType = (typeof Order)[keyof typeof Order];
+
+export class Unit {
+  readonly id: number;
+  alive = false;
+  owner = 0;
+  type: UnitType = 0;
+  x = 0;
+  y = 0;
+  px = 0; // previous tick position (render interpolation)
+  py = 0;
+  vx = 0;
+  vy = 0;
+  facing = 0;
+  hp = 0;
+  radius = 0.5;
+  cooldown = 0; // ticks until next shot
+  slowUntil = 0; // tick
+  slowFactor = 1;
+
+  order: OrderType = Order.Idle;
+  goalX = 0;
+  goalY = 0;
+  field: FlowField | null = null;
+  group = 0; // order group id for arrival propagation
+  groupSize = 1;
+  arrived = false;
+  anchorX = 0; // idle post for leashing
+  anchorY = 0;
+  target = -1; // unit id or structure id depending on targetIsStruct
+  targetIsStruct = false;
+  forcedTarget = false; // explicitly ordered target (not auto acquired)
+  acquirePhase = 0;
+  lastHitTick = -9999;
+  stuckTicks = 0;
+
+  // Builder state
+  buildType = -1; // StructType for Build order, or UnitType for Channel order
+  buildSite = -1; // structure id under construction
+  channelLeft = 0; // ticks remaining for Channel
+  task = 0; // AI bookkeeping (0 none, 1 crystal grabber)
+
+  constructor(id: number) {
+    this.id = id;
+  }
+}
+
+export class Structure {
+  readonly id: number;
+  alive = true;
+  owner: number;
+  type: StructType;
+  x: number; // center
+  y: number;
+  half: number;
+  hp: number;
+  maxHp: number;
+  built: boolean;
+  progress = 0; // 0..1 while under construction
+  spawnTimer = 0; // ticks until next spawn
+  ring = 0;
+  lastHitTick = -9999;
+  spawnCount = 0;
+  lastKiller = -1;
+
+  constructor(id: number, owner: number, type: StructType, x: number, y: number, half: number, maxHp: number, built: boolean) {
+    this.id = id;
+    this.owner = owner;
+    this.type = type;
+    this.x = x;
+    this.y = y;
+    this.half = half;
+    this.maxHp = maxHp;
+    this.hp = maxHp;
+    this.built = built;
+  }
+}
+
+export class Projectile {
+  alive = false;
+  owner = 0;
+  srcType: UnitType = 0;
+  x = 0;
+  y = 0;
+  px = 0;
+  py = 0;
+  tx = 0; // aim point
+  ty = 0;
+  target = -1;
+  targetIsStruct = false;
+  speed = 50;
+  damage = 0;
+  splash = 0;
+}
+
+export interface Crystal {
+  x: number;
+  y: number;
+  kind: number;
+  present: boolean;
+  respawnAt: number; // tick
+}
+
+export interface NukeStrike {
+  owner: number;
+  x: number;
+  y: number;
+  detonateTick: number;
+  launchTick: number;
+}
+
+export interface PlayerStats {
+  kills: number;
+  losses: number;
+  mineralsEarned: number;
+  crystalsCollected: number;
+  unitsSpawned: number;
+  bunkersBuilt: number;
+  bunkersLost: number;
+  structuresDestroyed: number;
+  nukes: number;
+  peakArmy: number;
+}
+
+export class Player {
+  readonly id: number;
+  minerals = 0;
+  alive = true;
+  eliminatedTick = -1;
+  supplyUsed = 0;
+  supplyCap = 0;
+  bunkerCount = 0; // completed + under construction
+  upgrades: Record<string, number> = {};
+  rallyX = -1;
+  rallyY = -1;
+  nukeReadyTick = 0;
+  noBuilderSince = -1;
+  isAI = false;
+  stats: PlayerStats = {
+    kills: 0, losses: 0, mineralsEarned: 0, crystalsCollected: 0, unitsSpawned: 0,
+    bunkersBuilt: 1, bunkersLost: 0, structuresDestroyed: 0, nukes: 0, peakArmy: 0,
+  };
+
+  constructor(id: number) {
+    this.id = id;
+  }
+
+  level(id: string): number {
+    return this.upgrades[id] ?? 0;
+  }
+}
+
+/** Events emitted by the simulation for rendering, audio, and UI (never read back by the sim). */
+export type SimEvent =
+  | { t: 'shot'; owner: number; type: UnitType; x: number; y: number; tx: number; ty: number }
+  | { t: 'hit'; x: number; y: number; splash: number; owner: number }
+  | { t: 'death'; owner: number; type: UnitType; x: number; y: number; killer: number; bounty: number }
+  | { t: 'structDeath'; owner: number; type: StructType; x: number; y: number; killer: number; bounty: number; size: number }
+  | { t: 'crystal'; owner: number; x: number; y: number; value: number; kind: number }
+  | { t: 'spawn'; owner: number; type: UnitType; x: number; y: number }
+  | { t: 'built'; owner: number; type: StructType; x: number; y: number }
+  | { t: 'upgrade'; owner: number; id: string; level: number }
+  | { t: 'nukeLaunch'; owner: number; x: number; y: number }
+  | { t: 'nukeBlast'; owner: number; x: number; y: number }
+  | { t: 'eliminated'; player: number; by: number }
+  | { t: 'gameOver'; winner: number }
+  | { t: 'underAttack'; owner: number; x: number; y: number }
+  | { t: 'error'; owner: number; msg: string };

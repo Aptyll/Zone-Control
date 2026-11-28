@@ -59,9 +59,9 @@ Rules:
 | Unit | Shape | Size (diameter, world units) | Role cue |
 | --- | --- | --- | --- |
 | Trooper | Small circle with a short barrel line | 1.0 | Small and many |
-| Striker | Sharp triangle pointing where it moves | 1.0 | Speed, aggression |
-| Warden | Rounded square, thick outline | 1.5 | Heavy, tough |
-| Marksman | Diamond with a long thin barrel | 1.1 | Long range |
+| Raider | Sharp triangle pointing where it moves | 1.0 | Speed, aggression |
+| Brute | Rounded square, thick outline | 1.5 | Heavy, tough |
+| Sniper | Diamond with a long thin barrel | 1.1 | Long range |
 | Howitzer | Hexagon with a turret that rotates to its target | 2.2 | Artillery |
 | Builder | Small rounded "wrench" shape with a pulsing outline | 1.2 | Utility, precious |
 | Bunker | Large octagon with the ring's unit shape inside it | 5.0 | Shows what it spawns |
@@ -74,9 +74,9 @@ Salience order, from loudest to quietest **[Judgment, following Riot's hierarchy
 
 1. Nuke warning marker (pulsing red circle, countdown, siren). Must be the loudest thing on screen and on the minimap.
 2. Your own bunker under attack (red edge flash on the screen side toward it, minimap ping, alert sound).
-3. High-damage projectiles: Marksman tracer, Howitzer shell arc and impact ring.
+3. High-damage projectiles: Sniper tracer, Howitzer shell arc and impact ring.
 4. Unit deaths.
-5. Routine shots from Troopers, Strikers, Wardens.
+5. Routine shots from Troopers, Raiders, Brutes.
 6. Ambient: crystal glow, spawn pulses, ground watermark.
 
 Specific effects **[Judgment, with technique from Researched sources]**:
@@ -90,7 +90,7 @@ Specific effects **[Judgment, with technique from Researched sources]**:
 | Spawn | Thin expanding ring at the bunker. Dimmed when the bunker is paused at supply cap. |
 | Orders | Move: blue expanding circle at the click. Attack-move: red. Rally: dashed line from bunkers to the rally flag while bunkers are selected. |
 | Screen shake | Only for nukes and for losing your own bunker. Eased offset that decays to zero (out-cubic), not random jitter. Option to turn it off. |
-| Slow | Wardens' targets get a blue ice tint and a short trail. |
+| Slow | Brutes' targets get a blue ice tint and a short trail. |
 | Health bars | Units only when damaged. Bunkers always. Your bar is blue, enemies' bars are their team color. |
 
 Performance budget **[Judgment]**: particles and floating text come from pools, capped at 2,000 particles and 64 floating texts. When the cap is hit, drop the lowest-salience effects first. At 800 units, routine shot effects can be simplified (short lines instead of projectiles) before anything else is cut.
