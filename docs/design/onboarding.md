@@ -60,7 +60,7 @@ Rules for hints:
 
 ## Interactive tutorial (built)
 
-**[Judgment, built 2026-11-28]** Noah's view, from the original community: it shrank because new players had no tutorial and got kicked or flamed. The tutorial lets a new player learn every control alone, before anyone can judge them. It is offered from the start screen (highlighted as "New here?" until finished once, see D27) and can be replayed any time.
+**[Judgment, built 2026-11-28]** Noah's view, from the original community: it shrank because new players had no tutorial and got kicked or flamed. The tutorial lets a new player learn every control alone, before anyone can judge them. It is offered from the start screen (highlighted as "New here?" until finished once, see D29) and can be replayed any time.
 
 **Shape.** One guided match, about 3 to 5 minutes for a new player (a scripted bot finishes in about 1.5 minutes). The player keeps their normal corner, starts with 8 Troopers, and faces one scripted opponent whose bunker never spawns on its own. The other two players are removed. No AI runs; every enemy unit is placed by a step.
 
@@ -77,7 +77,7 @@ Rules for hints:
 | 9 | Press 4 to open the upgrades | Panel open | |
 | 10 | Press Q to upgrade Trooper weapons | An upgrade is bought | Minerals topped up; the Q cell glows |
 | 11 | Nuke incoming! Move out of the red circle | The nuke detonates | Enemy launches a real nuke with a 6 s warning (real ones give 3 s), aimed just past the army's biggest clump and never within blast range of the player's buildings |
-| 12 | Destroy the enemy bunker | Training bunker destroyed | Bunker drops to 1,500 hp; 4 defenders appear |
+| 12 | Destroy the enemy bunker | Training bunker destroyed | Bunker drops to 400 hp (units deal 10% damage to buildings, so this takes about as long as a short fight); 4 defenders appear |
 
 Then a finish card recaps the controls and offers "Play a real match" (starts on Easy) or "Main menu".
 

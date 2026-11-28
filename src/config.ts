@@ -328,7 +328,7 @@ export const TUTORIAL = {
   crystalSpot: [26, 148] as const, // a blue crystal placed for the crystal lesson
   buildSpot: [46, 156] as const, // suggested bunker spot, inside the second ring
   enemyBunker: [76, 124] as const, // the training bunker destroyed in the last step
-  enemyBunkerHp: 1500, // low so the final push is quick
+  enemyBunkerHp: 400, // low so the final push is quick (units deal COMBAT.structureDamageMult to buildings)
   defenders: 4, // Troopers guarding the training bunker in the last step
   nukeDelay: 1.5, // seconds into the nuke step before the training nuke launches
   nukeWarning: 6, // seconds of warning for the training nuke (real nukes give NUKE.warning)
