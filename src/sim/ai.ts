@@ -1,6 +1,6 @@
 import {
   AI_DEFEND,
-  AI, BUILD, CRYSTALS, MAP, NUKE, RING_SPAWN, SIM_HZ, ST, STRUCT_STATS, START, SUPPLY, UNIT_STATS, UPGRADES, UT,
+  AI, BUILD, CRYSTALS, MAP, NUKE, RING_SPAWN, SIM_HZ, ST, STRUCT_STATS, SUPPLY, UNIT_STATS, UPGRADES, UT,
   type AIParams, type Difficulty, type StructType, type UnitType,
 } from '../config';
 import { Order, type Structure, type Unit } from './entities';
@@ -52,7 +52,7 @@ export class AIController {
     this.player = player;
     this.difficulty = difficulty;
     this.p = AI[difficulty];
-    this.home = startPositions(START.cornerInset)[player];
+    this.home = startPositions()[player];
     // stagger AIs so they don't all think on the same tick
     this.nextThink = 10 + player * 7;
   }
@@ -105,7 +105,7 @@ export class AIController {
       seenOwners.add(s.owner);
       out.push({ id: s.id, x: s.x, y: s.y, owner: s.owner, hpFrac: vis === 1 ? s.hp / s.maxHp : 1 });
     }
-    const corners = startPositions(START.cornerInset);
+    const corners = startPositions();
     for (const pl of w.players) {
       if (pl.id === this.player || !pl.alive || seenOwners.has(pl.id)) continue;
       const [x, y] = corners[pl.id];

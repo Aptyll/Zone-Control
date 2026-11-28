@@ -1,4 +1,4 @@
-import { MAP } from '../config';
+import { MAP, START, TILE } from '../config';
 
 export interface Rock {
   x: number;
@@ -14,14 +14,65 @@ export interface CrystalSite {
 
 const C = MAP.size / 2;
 
-/** Ring index for a world position: 0 outer, 1 second, 2 third, 3 center zone. */
+/** Tile column or row index (0..tiles-1) for a world coordinate. */
+export function tileIndex(v: number): number {
+  return Math.max(0, Math.min(MAP.tiles - 1, Math.floor(v / TILE)));
+}
+
+/** Ring of a tile: its distance in tiles from the nearest map edge (0 outer .. 3 center). */
+export function tileRing(col: number, row: number): number {
+  const n = MAP.tiles - 1;
+  return Math.min(col, row, n - col, n - row);
+}
+
+/** Ring index for a world position: 0 outer, 1 second, 2 third, 3 center zone. Decided by the tile. */
 export function ringAt(x: number, y: number): number {
-  const d = Math.max(Math.abs(x - C), Math.abs(y - C));
-  const r = MAP.ringOuterHalf;
-  if (d < r[3]) return 3;
-  if (d < r[2]) return 2;
-  if (d < r[1]) return 1;
-  return 0;
+  return tileRing(tileIndex(x), tileIndex(y));
+}
+
+/** Half-size of each ring's outer boundary measured from the map center, derived from the tiles. */
+export const RING_HALF: number[] = [0, 1, 2, 3].map((r) => MAP.size / 2 - r * TILE);
+
+/** Corner bay tiles in player order: 0 bottom left, 1 top left, 2 top right, 3 bottom right. */
+const BAY_CORNERS: Array<[number, number]> = [
+  [0, 1], // [column side, row side]: 0 = low edge, 1 = high edge
+  [0, 0],
+  [1, 0],
+  [1, 1],
+];
+
+/** World rectangle [x0, y0, x1, y1] of a player's upgrade bay. */
+export function bayRect(player: number): [number, number, number, number] {
+  const w = MAP.bayTiles * TILE;
+  const [cx, cy] = BAY_CORNERS[player];
+  const x0 = cx ? MAP.size - w : 0;
+  const y0 = cy ? MAP.size - w : 0;
+  return [x0, y0, x0 + w, y0 + w];
+}
+
+/** Which player's upgrade bay contains this point, or -1 if it is on the playfield. */
+export function bayAt(x: number, y: number): number {
+  if (MAP.bayTiles <= 0) return -1;
+  for (let p = 0; p < 4; p++) {
+    const [x0, y0, x1, y1] = bayRect(p);
+    if (x >= x0 && x < x1 && y >= y0 && y < y1) return p;
+  }
+  return -1;
+}
+
+/** True if a square footprint overlaps any upgrade bay. */
+export function overlapsBay(x: number, y: number, half: number): boolean {
+  if (MAP.bayTiles <= 0) return false;
+  for (let p = 0; p < 4; p++) {
+    const [x0, y0, x1, y1] = bayRect(p);
+    if (x + half > x0 && x - half < x1 && y + half > y0 && y - half < y1) return true;
+  }
+  return false;
+}
+
+/** True if a square footprint lies entirely inside one tile. */
+export function withinOneTile(x: number, y: number, half: number): boolean {
+  return tileIndex(x - half) === tileIndex(x + half - 1e-6) && tileIndex(y - half) === tileIndex(y + half - 1e-6);
 }
 
 /** Mirror an offset (dx, dy) from the map center into all 8 symmetric positions, deduplicated. */
@@ -50,11 +101,12 @@ const ROCK_BLOBS: Array<Array<[number, number, number]>> = [
   [[21, 48, 2.2]], // ring boundary pillar
 ];
 
+// Offsets from the map center (tile rings sit at 25, 50 and 75 from the center).
 const CRYSTAL_OCTANT: Array<[number, number, number]> = [
-  [20, 86, 0], [5, 75, 0], [44, 79, 0], // blue in the outer ring
-  [15, 58, 1], [36, 51, 1], // red in the second ring
-  [20, 37, 1], // red in the third ring
-  [0, 12, 2], // purple in the center zone
+  [20, 88, 0], [5, 79, 0], [46, 82, 0], // blue in the outer ring
+  [16, 63, 1], [40, 56, 1], // red in the second ring
+  [23, 42, 1], // red in the third ring
+  [0, 15, 2], // purple in the center zone
 ];
 
 export interface MapData {
@@ -87,6 +139,10 @@ export function buildMap(): MapData {
     for (let cx = 0; cx < flowW; cx++) {
       const px = (cx + 0.5) * cs;
       const py = (cy + 0.5) * cs;
+      if (bayAt(px, py) >= 0) {
+        staticBlocked[cy * flowW + cx] = 1;
+        continue;
+      }
       for (const b of blockers) {
         const dx = px - b.x;
         const dy = py - b.y;
@@ -101,13 +157,17 @@ export function buildMap(): MapData {
   return { rocks, crystalSites, staticBlocked, flowW, center: C };
 }
 
-/** Corner start positions, clockwise from bottom left (player 0 is the human). */
-export function startPositions(inset: number): Array<[number, number]> {
-  const s = MAP.size;
-  return [
-    [inset, s - inset],
-    [inset, inset],
-    [s - inset, inset],
-    [s - inset, s - inset],
-  ];
+/**
+ * Starting bunker positions (tile centers) in player order. Player 0's tile comes from config;
+ * each next player's is rotated a quarter turn clockwise around the map center.
+ */
+export function startPositions(): Array<[number, number]> {
+  const n = MAP.tiles - 1;
+  const out: Array<[number, number]> = [];
+  let [c, r] = START.tile;
+  for (let p = 0; p < 4; p++) {
+    out.push([(c + 0.5) * TILE, (r + 0.5) * TILE]);
+    [c, r] = [n - r, c];
+  }
+  return out;
 }
