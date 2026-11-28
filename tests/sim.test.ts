@@ -277,3 +277,59 @@ describe('builder and economy', () => {
     expect(w.players[0].minerals).toBe(3 * 150);
   });
 });
+
+describe('upgrades', () => {
+  it('weapon upgrades raise damage and costs rise per level', () => {
+    const w = quietWorld();
+    w.players[0].minerals = 10000;
+    const c0 = w.upgradeCostFor(0, 'w0');
+    expect(w.issueUpgrade(0, 'w0')).toBe(true);
+    expect(w.upgradeCostFor(0, 'w0')).toBeGreaterThan(c0);
+    expect(w.unitDamage(0, UT.Trooper)).toBe(7);
+    for (let i = 0; i < 20; i++) w.issueUpgrade(0, 'w0');
+    expect(w.players[0].level('w0')).toBe(10);
+    expect(w.upgradeCostFor(0, 'w0')).toBe(-1);
+  });
+
+  it('armor upgrades reduce damage by percentage, never to zero', () => {
+    const w = quietWorld();
+    w.players[1].minerals = 100000;
+    for (let i = 0; i < 10; i++) w.issueUpgrade(1, 'a0');
+    const t = w.spawnUnit(1, UT.Trooper, 100, 60)!;
+    w.damageUnit(t, 6, 0, UT.Trooper);
+    expect(50 - t.hp).toBeCloseTo(3); // 6 / (1 + 0.1 * 10)
+  });
+
+  it('research applies instantly to existing units', () => {
+    const w = quietWorld();
+    w.players[0].minerals = 10000;
+    const t = w.spawnUnit(0, UT.Trooper, 100, 60)!;
+    const r = w.spawnUnit(0, UT.Raider, 100, 70)!;
+    w.issueUpgrade(0, 'combatShield');
+    expect(t.hp).toBe(70);
+    expect(w.maxHp(0, UT.Trooper)).toBe(70);
+    w.issueUpgrade(0, 'nitro');
+    expect(w.unitSpeed(0, UT.Raider)).toBeCloseTo(6.5);
+    w.issueUpgrade(0, 'stim');
+    expect(w.unitCooldownTicks(0, UT.Trooper)).toBe(Math.round(0.6 * 30 / 1.5));
+    w.issueUpgrade(0, 'siegeRange');
+    expect(w.unitRange(0, UT.Howitzer)).toBe(15);
+    expect(w.issueUpgrade(0, 'stim')).toBe(false); // one-time
+    void r;
+  });
+
+  it('bunker plating raises existing bunker health', () => {
+    const w = quietWorld();
+    w.players[0].minerals = 10000;
+    const b = w.structures[0];
+    w.issueUpgrade(0, 'bunkerHp');
+    expect(b.maxHp).toBe(5500);
+    expect(b.hp).toBe(5500);
+  });
+
+  it('cannot buy without minerals', () => {
+    const w = quietWorld();
+    expect(w.issueUpgrade(0, 'w0')).toBe(false);
+    expect(w.players[0].level('w0')).toBe(0);
+  });
+});

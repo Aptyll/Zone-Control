@@ -1,6 +1,7 @@
 import {
   BUILD, COMBAT, COUNTERS, COUNTER_MULT, CRYSTALS, CRYSTAL_PICKUP_RADIUS, DT, LIMITS, MAP, MAX_PLAYERS, RING_SPAWN,
-  SHIELD, SIM_HZ, START, ST, STRUCT_STATS, SUPPLY, UNIT_STATS, UT, type Difficulty, type StructType, type UnitType,
+  SHIELD, SIM_HZ, START, ST, STRUCT_STATS, SUPPLY, UNIT_STATS, UPGRADES, UPGRADE_EFFECTS, UT, upgradeCost,
+  type Difficulty, type StructType, type UnitType,
 } from '../config';
 import { Order, Player, Projectile, Structure, Unit, type Crystal, type NukeStrike, type SimEvent } from './entities';
 import { FlowFieldCache, type FlowField } from './flowfield';
@@ -91,6 +92,7 @@ export class World {
       p.minerals = START.minerals;
       p.isAI = i !== 0 || opts.humanPlayer === false;
       this.players.push(p);
+      this.recomputeDerived(i);
       this.rallyGroup.push(this.nextGroup++);
       const [x, y] = starts[i];
       const b = this.addStructure(i, ST.Bunker, x, y, true);
@@ -173,34 +175,74 @@ export class World {
 
   // ------------------------------------------------------------------ unit stats with upgrades
 
-  maxHp(_owner: number, type: UnitType): number {
-    return UNIT_STATS[type].hp;
+  /**
+   * Per-player derived unit stats, recomputed only when that player buys an upgrade,
+   * so hot loops never do string lookups.
+   */
+  private derived: Array<{
+    hp: number[]; damage: number[]; range: number[]; speed: number[]; cooldown: number[];
+    splash: number[]; acquire: number[]; armorLevels: number[]; slow: number; bunkerHp: number;
+  }> = [];
+
+  private recomputeDerived(owner: number): void {
+    const p = this.players[owner];
+    const E = UPGRADE_EFFECTS;
+    const d = {
+      hp: [] as number[], damage: [] as number[], range: [] as number[], speed: [] as number[], cooldown: [] as number[],
+      splash: [] as number[], acquire: [] as number[], armorLevels: [] as number[], slow: COMBAT.slowFactor, bunkerHp: 0,
+    };
+    for (let t = 0; t < UNIT_STATS.length; t++) {
+      const st = UNIT_STATS[t];
+      let hp = st.hp;
+      let speed = st.speed;
+      let cd = st.cooldown;
+      let range = st.range;
+      let splash = st.splash;
+      if (t === UT.Trooper && p.level('combatShield')) hp += E.combatShieldHp;
+      if (t === UT.Raider && p.level('nitro')) speed *= E.nitroSpeed;
+      if ((t === UT.Trooper || t === UT.Brute) && p.level('stim')) cd /= E.stimAttackSpeed;
+      if (t === UT.Howitzer && p.level('siegeRange')) range += E.siegeRangeBonus;
+      if (t === UT.Howitzer && p.level('splash')) splash += E.splashBonus;
+      d.hp.push(hp);
+      d.damage.push(st.damage + st.weaponPerLevel * p.level(`w${t}`));
+      d.range.push(range);
+      d.speed.push(speed);
+      d.cooldown.push(Math.max(1, Math.round(cd * SIM_HZ)));
+      d.splash.push(splash);
+      d.acquire.push(Math.max(COMBAT.acquireMin, range + COMBAT.acquireExtra));
+      d.armorLevels.push(st.armorPerLevel * p.level(`a${t}`));
+    }
+    if (p.level('slow')) d.slow = COMBAT.slowFactorUpgraded;
+    d.bunkerHp = E.bunkerHpPerLevel * p.level('bunkerHp');
+    this.derived[owner] = d;
+  }
+
+  maxHp(owner: number, type: UnitType): number {
+    return this.derived[owner].hp[type];
   }
   unitDamage(owner: number, type: UnitType): number {
-    const st = UNIT_STATS[type];
-    return st.damage + st.weaponPerLevel * this.players[owner].level(`w${type}`);
+    return this.derived[owner].damage[type];
   }
   unitArmor(owner: number, type: UnitType): number {
-    const st = UNIT_STATS[type];
-    return st.armor + st.armorPerLevel * this.players[owner].level(`a${type}`);
+    return UNIT_STATS[type].armor + this.derived[owner].armorLevels[type];
   }
-  unitRange(_owner: number, type: UnitType): number {
-    return UNIT_STATS[type].range;
+  unitRange(owner: number, type: UnitType): number {
+    return this.derived[owner].range[type];
   }
-  unitSpeed(_owner: number, type: UnitType): number {
-    return UNIT_STATS[type].speed;
+  unitSpeed(owner: number, type: UnitType): number {
+    return this.derived[owner].speed[type];
   }
-  unitCooldownTicks(_owner: number, type: UnitType): number {
-    return Math.max(1, Math.round(UNIT_STATS[type].cooldown * SIM_HZ));
+  unitCooldownTicks(owner: number, type: UnitType): number {
+    return this.derived[owner].cooldown[type];
   }
-  unitSplash(_owner: number, type: UnitType): number {
-    return UNIT_STATS[type].splash;
+  unitSplash(owner: number, type: UnitType): number {
+    return this.derived[owner].splash[type];
   }
-  structMaxHp(_owner: number, type: StructType): number {
-    return STRUCT_STATS[type].hp;
+  structMaxHp(owner: number, type: StructType): number {
+    return STRUCT_STATS[type].hp + (type === ST.Bunker ? this.derived[owner].bunkerHp : 0);
   }
   acquireRadius(owner: number, type: UnitType): number {
-    return Math.max(COMBAT.acquireMin, this.unitRange(owner, type) + COMBAT.acquireExtra);
+    return this.derived[owner].acquire[type];
   }
 
   // ------------------------------------------------------------------ units
@@ -1020,7 +1062,7 @@ export class World {
   damageUnit(v: Unit, base: number, attacker: number, srcType: UnitType): void {
     const mult = counterTable[srcType][v.type];
     const st = UNIT_STATS[v.type];
-    const levels = this.players[v.owner].level(`a${v.type}`) * st.armorPerLevel + this.auraArmor(v.owner, v.x, v.y);
+    const levels = this.derived[v.owner].armorLevels[v.type] + this.auraArmor(v.owner, v.x, v.y);
     const dmg = Math.max(COMBAT.minDamage, base * mult - st.armor) / (1 + COMBAT.armorScale * levels);
     v.hp -= dmg;
     v.lastHitTick = this.tick;
@@ -1031,8 +1073,8 @@ export class World {
     if (v.hp <= 0) this.killUnit(v, attacker);
   }
 
-  bruteSlowFactor(_owner: number): number {
-    return COMBAT.slowFactor;
+  bruteSlowFactor(owner: number): number {
+    return this.derived[owner].slow;
   }
 
   damageStruct(s: Structure, base: number, attacker: number): void {
@@ -1158,13 +1200,48 @@ export class World {
     return true;
   }
 
-  issueUpgrade(_player: number, _id: string): boolean {
-    return false;
+  issueUpgrade(player: number, id: string): boolean {
+    const p = this.players[player];
+    const def = UPGRADES.find((u) => u.id === id);
+    if (!p.alive || !def) return false;
+    const lvl = p.level(id);
+    if (lvl >= def.maxLevel) return false;
+    const cost = upgradeCost(def, lvl);
+    if (p.minerals < cost) {
+      this.events.push({ t: 'error', owner: player, msg: `Not enough minerals (${cost} needed)` });
+      return false;
+    }
+    p.minerals -= cost;
+    p.upgrades[id] = lvl + 1;
+    const oldBunkerBonus = this.derived[player].bunkerHp;
+    const oldTrooperHp = this.derived[player].hp[UT.Trooper];
+    this.recomputeDerived(player);
+    // health upgrades apply instantly to existing units and bunkers
+    const hpGain = this.derived[player].hp[UT.Trooper] - oldTrooperHp;
+    if (hpGain > 0) {
+      for (let i = 0; i < this.unitHigh; i++) {
+        const u = this.units[i];
+        if (u.alive && u.owner === player && u.type === UT.Trooper) u.hp += hpGain;
+      }
+    }
+    const bunkerGain = this.derived[player].bunkerHp - oldBunkerBonus;
+    if (bunkerGain > 0) {
+      for (const s of this.structures) {
+        if (!s.alive || s.owner !== player || s.type !== ST.Bunker) continue;
+        s.maxHp += bunkerGain;
+        s.hp += bunkerGain;
+      }
+    }
+    this.events.push({ t: 'upgrade', owner: player, id, level: lvl + 1 });
+    return true;
   }
 
   /** Current price of an upgrade for a player, or -1 if maxed / unknown. */
-  upgradeCostFor(_player: number, _id: string): number {
-    return -1;
+  upgradeCostFor(player: number, id: string): number {
+    const def = UPGRADES.find((u) => u.id === id);
+    if (!def) return -1;
+    const lvl = this.players[player].level(id);
+    return lvl >= def.maxLevel ? -1 : upgradeCost(def, lvl);
   }
 
   structCost(player: number, type: StructType): number {
