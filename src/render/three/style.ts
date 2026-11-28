@@ -16,8 +16,8 @@ export const STYLE3D = {
 
   background: GROUND.void,
   ground: {
-    /** Tile fill colors are the palette's ring colors times this. Above 1 lifts the board so fog can dim it. */
-    brightness: 2.1,
+    /** Tile fill colors are GROUND.ring from palette.ts times this. Leave at 1 unless the whole board needs lifting. */
+    brightness: 1.0,
     /** Half-width of the groove between tiles, world units, and how dark it is (0 black, 1 none). */
     grooveWidth: 0.45,
     grooveShade: 0.2,
