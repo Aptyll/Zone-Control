@@ -111,6 +111,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-11-28: Added a rendered Night Board concept (concepts/night-board/, a standalone three.js scene with a small visual battle sim) and its screenshots, MP4 and GIF in visuals/concepts/night-board/, so Noah can choose V1 from pictures. It shows V2 (tilt), V3 (territory tint) and V4 (team colors) as proposed, not decided. No game code changed. (Night Board concept thread.)
 - 2026-11-28: Map reworked to Noah's 8 x 8 tile grid with corner upgrade bays (D29). Ring now comes from the tile. Crystal sites rescaled to the new ring sizes. Headless, normal, seeds 1 to 12: 12 of 12 finished, 9 in 15 to 25 min, 3 at 12 to 14 min; wins by seat 3/5/2/2. (Noah's correction; details are build-thread defaults.)
 - 2026-11-28: Stage 7 (AI opponents) merged. Took D27 (structures take 10% of unit damage) and D28 (AI reach, gather, and defense detachments) as build-thread judgments, with 12-seed headless numbers. Fixed a fog rounding bias that let two corners see map features a cell sooner. (Build thread.)
 - 2026-11-28: D4 decided by Noah: structures take 15% of nuke damage (`NUKE.structureMult = 0.15`). First nuke unlocks at 3:00 (`NUKE.firstReady`). (Noah, via the build thread.)
