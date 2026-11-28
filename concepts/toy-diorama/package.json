@@ -1,0 +1,14 @@
+{
+  "name": "zone-control-concept-toy-diorama",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Standalone concept scene for the bright toy diorama art style. Not game code.",
+  "scripts": {
+    "stills": "node tools/capture.mjs stills out",
+    "video": "node tools/capture.mjs video out/frames 390"
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  }
+}
