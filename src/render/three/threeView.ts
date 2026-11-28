@@ -47,7 +47,6 @@ export class ThreeView implements WorldView {
   private overlay: Renderer;
   private flat = new Camera();
   private ky: number;
-  private kz: number;
 
   private ground: ReturnType<typeof createGround>;
   private labelCanvas: HTMLCanvasElement;
@@ -87,7 +86,6 @@ export class ThreeView implements WorldView {
 
     const pitch = (S.pitchDeg * Math.PI) / 180;
     this.ky = Math.sin(pitch);
-    this.kz = Math.cos(pitch);
     this.cam3.up.set(0, 0, -1);
 
     this.team = PLAYER_COLORS.map((c) => rgb(c));
@@ -210,7 +208,7 @@ export class ThreeView implements WorldView {
     }
   }
 
-  /** Paints the ring labels once into a map-sized texture so they sit on the board, under units and fog. */
+  /** Paints the bay artwork and ring labels once into a map-sized texture so they sit on the board, under units and fog. */
   private paintLabels(): void {
     const painter = new Renderer(this.labelCanvas, this.world, true);
     const cam = new Camera();
@@ -219,6 +217,7 @@ export class ThreeView implements WorldView {
     cam.zoom = LABEL_TEX / MAP.size;
     painter.clear();
     painter.beginFrame();
+    painter.drawBays(cam);
     painter.drawRingLabels(cam);
     this.labelTex.needsUpdate = true;
   }
@@ -232,7 +231,7 @@ export class ThreeView implements WorldView {
     c.top = hh;
     c.bottom = -hh;
     const dist = 1500;
-    c.position.set(cam.x, dist * this.ky, cam.y + dist * this.kz);
+    c.position.set(cam.x, dist * this.ky, cam.y + dist * Math.sqrt(1 - this.ky * this.ky));
     c.lookAt(cam.x, 0, cam.y);
     c.updateProjectionMatrix();
     this.ground.setPixelSize(1 / cam.zoom);

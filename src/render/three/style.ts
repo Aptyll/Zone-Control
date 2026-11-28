@@ -15,20 +15,28 @@ export const STYLE3D = {
   pitchDeg: 60,
 
   background: GROUND.void,
-  /** Board fill colors are the palette's ring colors times this. Above 1 lifts the board so fog can dim it. */
-  groundBrightness: 1.9,
-  /** Random lightness change per large ground triangle, as a fraction. 0 turns facets off. */
-  groundFacet: 0.035,
-  groundFacetSize: 9,
+  ground: {
+    /** Tile fill colors are the palette's ring colors times this. Above 1 lifts the board so fog can dim it. */
+    brightness: 2.1,
+    /** Half-width of the groove between tiles, world units, and how dark it is (0 black, 1 none). */
+    grooveWidth: 0.45,
+    grooveShade: 0.2,
+    /** Lit and shaded rims that make each tile read as a raised slab. */
+    bevelWidth: 0.7,
+    bevelStrength: 0.4,
+    /** Random lightness difference between tiles, as a fraction. */
+    tileVariation: 0.09,
+    subGridAlpha: 0.028,
+  },
 
   light: {
     /** Direction the key light comes from (x east, y up, z south). */
     from: [-0.45, 1, 0.55] as [number, number, number],
     color: '#fff1dc',
-    intensity: 2.6,
+    intensity: 3.1,
     sky: '#aebfff',
     ground: '#2a2238',
-    ambient: 1.5,
+    ambient: 1.15,
   },
 
   shadow: { alpha: 0.42, scale: 1.25, offsetX: 0.18, offsetZ: -0.1 },
@@ -59,7 +67,7 @@ export const STYLE3D = {
   /** Models are drawn this much larger than the simulation radius, for presence at normal zoom. */
   unitScale: 1.2,
   /** Fog dims the board instead of hiding it. Opacity of the fog sheet in each state. */
-  fog: { color: '#05080f', explored: 0.4, unexplored: 0.7 },
+  fog: { color: '#05080f', explored: 0.38, unexplored: 0.62 },
   tracer: { width: 0.2, length: 1.6, height: 0.8, shellSize: 0.5 },
   particleScale: 1.3,
   /** Mark a nuke leaves on the ground. */

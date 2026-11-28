@@ -2,6 +2,20 @@
 
 Written 2026-11-28 for Noah's question: "choose either low poly by ourselves with WebGL, or three.js, or something." Tags are explained in [../DESIGN.md](../DESIGN.md).
 
+## Status: decided and built
+
+Noah chose three.js on 2026-11-28 (decision V5). The renderer is in the game and is the default.
+
+- **Where it lives.** `src/render/view.ts` holds the `WorldView` interface and picks the renderer. `src/render/three/` holds the three.js renderer. The Canvas 2D renderer is unchanged in `src/render/renderer.ts` and is used when the URL has `?renderer=2d` or when WebGL2 cannot start.
+- **To change the art style, edit two files:** `src/render/three/style.ts` (camera tilt, light, board, fog, shadows, sizes, effect strengths) and `src/render/three/models.ts` (the shape of each unit, built in code). Colors still come from `src/render/palette.ts` and `PLAYER_COLORS` in config.
+- **How it is put together.** WebGL draws the board, structures, units, shadows, fog, particles, tracers and health bars. Each of those is one instanced draw call, about 20 in total. A transparent Canvas 2D layer on top reuses the original `Renderer` for text and dashed-line overlays (nuke warning, build placement, builder plans, order markers, floating numbers, selection box). That layer is squashed vertically to lie on the tilted ground, so an overlay added to `Renderer` shows up in both renderers. If you add a new world object (a new structure type, a new unit), add it to `threeView.ts` and `models.ts` as well as `renderer.ts`.
+- **Input needs no special cases.** The camera is orthographic, so screen-to-world stays linear. `Camera.ky` carries the tilt, and all input goes through `Camera.wx` and `Camera.wy` as before. `tests/camera.test.ts` covers this.
+- **The map comes from the simulation.** The board shader reads `MAP.tiles`, `MAP.bayTiles`, `TILE` and `RING_HALF`. Bay artwork and ring labels are painted once by the Canvas 2D code into a texture, so both renderers show the same markings.
+- **Not done yet:** bloom, and any measurement on a real GPU. In the test container the browser renders in software, so only script time is known: about 1.7 ms per frame for rendering at roughly 530 units, close to the Canvas 2D renderer's 1.6 ms in the same test. [Measured 2026-11-28, software rendering, so GPU cost unknown]
+- **Capture either renderer** with `npm run capture -- --renderer 2d` or without the flag for three.js.
+
+The sections below are the original comparison, kept as the record of why.
+
 ## Recommendation
 
 **Move the game's world rendering to three.js (WebGL2 renderer), with units drawn as instanced low-poly meshes. Keep the HUD in HTML and keep the Canvas 2D renderer as a fallback until the new one has caught up.** [Judgment, backed by the measurements below]

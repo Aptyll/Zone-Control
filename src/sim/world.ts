@@ -6,7 +6,7 @@ import {
 import { Order, Player, Projectile, Structure, Unit, type Crystal, type NukeStrike, type SimEvent } from './entities';
 import { FlowFieldCache, type FlowField } from './flowfield';
 import { Fog } from './fog';
-import { buildMap, ringAt, startPositions, type MapData } from './map';
+import { bayAt, bayRect, buildMap, overlapsBay, ringAt, startPositions, withinOneTile, type MapData } from './map';
 import { Rng } from './rng';
 import { SpatialHash } from './spatial';
 
@@ -86,7 +86,7 @@ export class World {
       }
     });
 
-    const starts = startPositions(START.cornerInset);
+    const starts = startPositions();
     for (let i = 0; i < MAX_PLAYERS; i++) {
       const p = new Player(i);
       p.minerals = START.minerals;
@@ -1399,6 +1399,8 @@ export class World {
     const half = STRUCT_STATS[type].size / 2;
     const gap = BUILD.structGap;
     if (x - half < 1 || y - half < 1 || x + half > MAP.size - 1 || y + half > MAP.size - 1) return 'Too close to the map edge';
+    if (overlapsBay(x, y, half + 0.5)) return 'Upgrade bays are off limits';
+    if (type === ST.Bunker && MAP.bunkerWithinTile && !withinOneTile(x, y, half)) return 'A bunker must fit inside one tile';
     const c = MAP.size / 2;
     if (Math.max(Math.abs(x - c), Math.abs(y - c)) < half + 4) return 'Too close to the watchtower';
     for (const r of this.map.rocks) {
@@ -1530,10 +1532,40 @@ export class World {
           pushOutOfRect(u, s.x, s.y, s.half);
         }
       }
+      // upgrade bays are cut out of the playfield
+      if (bayAt(u.x, u.y) >= 0 || bayAt(u.x - u.radius, u.y - u.radius) >= 0 || bayAt(u.x + u.radius, u.y + u.radius) >= 0 ||
+        bayAt(u.x - u.radius, u.y + u.radius) >= 0 || bayAt(u.x + u.radius, u.y - u.radius) >= 0) {
+        for (let p = 0; p < 4; p++) pushOutOfBay(u, bayRect(p));
+      }
       u.x = clamp(u.x, u.radius, MAP.size - u.radius);
       u.y = clamp(u.y, u.radius, MAP.size - u.radius);
     }
   }
+}
+
+/** Pushes a unit out of a corner rectangle along the shorter way back onto the playfield. */
+function pushOutOfBay(u: Unit, r: [number, number, number, number]): void {
+  const [x0, y0, x1, y1] = r;
+  if (x1 <= x0) return;
+  const rad = u.radius;
+  if (u.x + rad <= x0 || u.x - rad >= x1 || u.y + rad <= y0 || u.y - rad >= y1) return;
+  // the bay touches two map edges; only its two inner sides lead back to the playfield
+  const outs: Array<[number, number]> = [];
+  if (x0 > 0) outs.push([x0 - rad, u.y]);
+  if (x1 < MAP.size) outs.push([x1 + rad, u.y]);
+  if (y0 > 0) outs.push([u.x, y0 - rad]);
+  if (y1 < MAP.size) outs.push([u.x, y1 + rad]);
+  let best = outs[0];
+  let bd = Infinity;
+  for (const o of outs) {
+    const d = Math.abs(o[0] - u.x) + Math.abs(o[1] - u.y);
+    if (d < bd) {
+      bd = d;
+      best = o;
+    }
+  }
+  u.x = best[0];
+  u.y = best[1];
 }
 
 function pushOutOfRect(u: Unit, sx: number, sy: number, half: number): void {

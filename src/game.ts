@@ -1,4 +1,4 @@
-import { DT, SIM_HZ, ST, START, STRUCT_STATS, UT, type Difficulty } from './config';
+import { DT, SIM_HZ, ST, STRUCT_STATS, UT, type Difficulty } from './config';
 import { Camera } from './render/camera';
 import { Effects } from './render/effects';
 import { Minimap, type MinimapView } from './render/minimap';
@@ -61,7 +61,7 @@ export class Game {
   }
 
   resetCamera(): void {
-    const [hx, hy] = startPositions(START.cornerInset)[this.human];
+    const [hx, hy] = startPositions()[this.human];
     this.cam.x = hx + 16;
     this.cam.y = hy - 10;
     this.cam.zoom = 14;
@@ -186,7 +186,11 @@ export class Game {
         }
         break;
       case 'shot':
-        if (this.onScreen(ev.x, ev.y) && this.isVisibleAt(ev.x, ev.y)) this.audio?.shot(ev.type);
+        if (this.onScreen(ev.x, ev.y) && this.isVisibleAt(ev.x, ev.y)) {
+          this.audio?.shot(ev.type);
+          // muzzle flash; only the GPU renderer draws flashes cheaply enough for every shot
+          if (this.view.name === 'three') fx.flash(ev.x, ev.y, ev.type === UT.Howitzer ? 2.2 : 0.9, 0.09, TEAM_LIGHT[ev.owner]);
+        }
         break;
       case 'crystal':
         if (ev.owner === me) {

@@ -1,9 +1,9 @@
 import {
-  BUILD, CRYSTALS, MAP, NUKE, RING_NAMES, RING_SPAWN, SENSOR, SHIELD, SIM_HZ, ST, STRUCT_STATS, UNIT_STATS, UT, type StructType,
+  BUILD, CRYSTALS, MAP, NUKE, RING_NAMES, RING_SPAWN, SENSOR, SHIELD, SIM_HZ, ST, STRUCT_STATS, TILE, UNIT_STATS, UT, type StructType,
 } from '../config';
 import { Order } from '../sim/entities';
 import { World } from '../sim/world';
-import { ringAt } from '../sim/map';
+import { RING_HALF, bayRect, ringAt } from '../sim/map';
 import type { Structure } from '../sim/entities';
 import { WATCHTOWER_RADIUS } from '../sim/map';
 import type { Game } from '../game';
@@ -88,30 +88,36 @@ export class Renderer {
     const z = cam.zoom;
     // ring fills, outermost first
     for (let i = 0; i < 4; i++) {
-      const h = MAP.ringOuterHalf[i];
+      const h = RING_HALF[i];
       ctx.fillStyle = GROUND.ring[i];
       ctx.fillRect(cam.sx(c - h), cam.sy(c - h), 2 * h * z, 2 * h * z);
     }
-    // grid
+    // tiles: faint sub grid, then brighter tile borders so the 8x8 tile layout reads at a glance
     const b = cam.bounds(1);
+    const gridLines = (step: number) => {
+      ctx.beginPath();
+      for (let x = Math.max(0, Math.ceil(b.x0 / step) * step); x <= Math.min(MAP.size, b.x1); x += step) {
+        const sx = Math.round(cam.sx(x)) + 0.5;
+        ctx.moveTo(sx, cam.sy(Math.max(0, b.y0)));
+        ctx.lineTo(sx, cam.sy(Math.min(MAP.size, b.y1)));
+      }
+      for (let y = Math.max(0, Math.ceil(b.y0 / step) * step); y <= Math.min(MAP.size, b.y1); y += step) {
+        const sy = Math.round(cam.sy(y)) + 0.5;
+        ctx.moveTo(cam.sx(Math.max(0, b.x0)), sy);
+        ctx.lineTo(cam.sx(Math.min(MAP.size, b.x1)), sy);
+      }
+      ctx.stroke();
+    };
     ctx.strokeStyle = GROUND.grid;
     ctx.lineWidth = 1;
-    ctx.beginPath();
-    const step = 10;
-    for (let x = Math.max(0, Math.ceil(b.x0 / step) * step); x <= Math.min(MAP.size, b.x1); x += step) {
-      const sx = Math.round(cam.sx(x)) + 0.5;
-      ctx.moveTo(sx, cam.sy(Math.max(0, b.y0)));
-      ctx.lineTo(sx, cam.sy(Math.min(MAP.size, b.y1)));
-    }
-    for (let y = Math.max(0, Math.ceil(b.y0 / step) * step); y <= Math.min(MAP.size, b.y1); y += step) {
-      const sy = Math.round(cam.sy(y)) + 0.5;
-      ctx.moveTo(cam.sx(Math.max(0, b.x0)), sy);
-      ctx.lineTo(cam.sx(Math.min(MAP.size, b.x1)), sy);
-    }
-    ctx.stroke();
+    gridLines(TILE / 5);
+    ctx.strokeStyle = rgba('#ffffff', 0.14);
+    ctx.lineWidth = Math.max(1, 0.15 * z);
+    gridLines(TILE);
+    this.drawBays(cam);
     // glowing ring boundaries
     for (let i = 0; i < 4; i++) {
-      const h = MAP.ringOuterHalf[i];
+      const h = RING_HALF[i];
       const x = cam.sx(c - h);
       const y = cam.sy(c - h);
       const s = 2 * h * z;
@@ -125,6 +131,49 @@ export class Renderer {
     this.drawRingLabels(cam);
   }
 
+  /** Corner upgrade bays: cut out of the playfield, tinted with the owner's color. */
+  drawBays(cam: Camera): void {
+    const ctx = this.ctx;
+    const z = cam.zoom;
+    for (let p = 0; p < 4; p++) {
+      const [x0, y0, x1, y1] = bayRect(p);
+      if (x1 <= x0) continue;
+      const sx = cam.sx(x0);
+      const sy = cam.sy(y0);
+      const w = (x1 - x0) * z;
+      const h = (y1 - y0) * z;
+      if (sx > cam.w || sy > cam.h || sx + w < 0 || sy + h < 0) continue;
+      ctx.fillStyle = GROUND.void;
+      ctx.fillRect(sx, sy, w, h);
+      ctx.fillStyle = rgba(TEAM[p], 0.07);
+      ctx.fillRect(sx, sy, w, h);
+      // hazard stripes mark it as off limits
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(sx, sy, w, h);
+      ctx.clip();
+      ctx.strokeStyle = rgba(TEAM[p], 0.08);
+      ctx.lineWidth = Math.max(2, 0.8 * z);
+      for (let d = -h; d < w; d += 3 * z) {
+        ctx.beginPath();
+        ctx.moveTo(sx + d, sy + h);
+        ctx.lineTo(sx + d + h, sy);
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.strokeStyle = rgba(TEAM[p], 0.6);
+      ctx.lineWidth = Math.max(1, 0.2 * z);
+      ctx.strokeRect(sx + 0.5, sy + 0.5, w - 1, h - 1);
+      if (z >= 5) {
+        ctx.fillStyle = rgba(TEAM[p], 0.75);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = `700 ${Math.max(10, Math.min(20, 1.4 * z))}px Rajdhani, "Segoe UI", system-ui, sans-serif`;
+        ctx.fillText('UPGRADE BAY', sx + w / 2, sy + h / 2);
+      }
+    }
+  }
+
   drawRingLabels(cam: Camera): void {
     const ctx = this.ctx;
     const z = cam.zoom;
@@ -136,14 +185,14 @@ export class Renderer {
     const size = Math.max(10, Math.min(22, 1.5 * z));
     ctx.font = `600 ${size}px Rajdhani, "Segoe UI", system-ui, sans-serif`;
     for (let i = 0; i < 4; i++) {
-      const outer = MAP.ringOuterHalf[i];
-      const inner = i < 3 ? MAP.ringOuterHalf[i + 1] : 0;
-      const mid = i < 3 ? (outer + inner) / 2 : 16.5;
+      const outer = RING_HALF[i];
+      const inner = i < 3 ? RING_HALF[i + 1] : 0;
+      const mid = i < 3 ? (outer + inner) / 2 : TILE / 2;
       const label = `${RING_NAMES[i].toUpperCase()}  ·  ${UNIT_STATS[RING_SPAWN[i]].plural.toUpperCase()}`;
       ctx.fillStyle = rgba(GROUND.ringLine[i], alpha);
       // label on all four sides of each ring band
       // outer ring labels sit off-center so they don't overlap the edge chokepoint rocks
-      const o = i === 0 ? 42 : 0;
+      const o = 0;
       const spots: Array<[number, number, number]> = i < 3
         ? [[c - o, c - mid, 0], [c + o, c + mid, 0], [c - mid, c + o, -Math.PI / 2], [c + mid, c - o, Math.PI / 2]]
         : [[c, c - mid, 0], [c, c + mid, 0]];

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { ST, UT } from '../src/config';
+import { ST, TILE, UT } from '../src/config';
 import { Order } from '../src/sim/entities';
 import { World } from '../src/sim/world';
+import { bayAt, ringAt, startPositions } from '../src/sim/map';
 
 function aliveOf(w: World, owner: number): number[] {
   const out: number[] = [];
@@ -194,11 +195,11 @@ describe('builder and economy', () => {
     w.fog.explored[0].fill(1);
     const b = builderOf(w, 0);
     expect(w.structCost(0, ST.Bunker)).toBe(300); // D8: first extra bunker costs the base price
-    expect(w.issueBuild(0, b.id, ST.Bunker, 40, 150)).toBe(true);
+    expect(w.issueBuild(0, b.id, ST.Bunker, 37, 162)).toBe(true);
     expect(p.minerals).toBe(700);
     expect(w.structCost(0, ST.Bunker)).toBe(350); // pending bunker counts
     run(w, 35);
-    const nb = w.structures.find((s) => s.owner === 0 && s.alive && s.x === 40 && s.y === 150)!;
+    const nb = w.structures.find((s) => s.owner === 0 && s.alive && s.x === 37 && s.y === 162)!;
     expect(nb).toBeTruthy();
     expect(nb.built).toBe(true);
     expect(nb.ring).toBe(1);
@@ -207,6 +208,39 @@ describe('builder and economy', () => {
     let raiders = 0;
     for (let i = 0; i < w.unitHigh; i++) if (w.units[i].alive && w.units[i].owner === 0 && w.units[i].type === UT.Raider) raiders++;
     expect(raiders).toBeGreaterThan(0);
+  });
+
+  it('the tile under a bunker decides its ring; bunkers must fit in one tile and bays are off limits', () => {
+    const w = new World({ humanPlayer: false });
+    w.fog.explored[0].fill(1);
+    const T = TILE;
+    expect(ringAt(T * 0.5 + T, T * 7.5)).toBe(0); // outer tile next to the bottom-left bay
+    expect(ringAt(T * 1.5, T * 6.5)).toBe(1);
+    expect(ringAt(T * 2.5, T * 5.5)).toBe(2);
+    expect(ringAt(T * 3.5, T * 4.5)).toBe(3);
+    expect(w.placementError(0, ST.Bunker, T * 2 + 1, T * 6.5)).toMatch(/one tile/); // straddles two tiles
+    expect(w.placementError(0, ST.Bunker, T * 0.5, T * 7.5)).toMatch(/bay/i);
+    expect(w.placementError(0, ST.Depot, T * 0.5, T * 7.5)).toMatch(/bay/i);
+    // units cannot walk into an upgrade bay
+    const u = w.spawnUnit(0, UT.Trooper, T + 3, T * 7.5)!;
+    w.issue({ t: 'move', player: 0, units: [u.id], x: T * 0.3, y: T * 7.5, attack: false });
+    for (let i = 0; i < 6 * 30; i++) {
+      w.step();
+      expect(bayAt(u.x, u.y)).toBe(-1);
+    }
+  });
+
+  it('start bunkers are rotations of each other and sit in the outer ring', () => {
+    const s = startPositions();
+    const c = 100;
+    for (let p = 0; p < 4; p++) {
+      const [x, y] = s[p];
+      const [nx, ny] = s[(p + 1) % 4];
+      // a quarter turn clockwise on screen (y down): (dx, dy) -> (-dy, dx)
+      expect(nx - c).toBeCloseTo(-(y - c));
+      expect(ny - c).toBeCloseTo(x - c);
+      expect(ringAt(x, y)).toBe(0);
+    }
   });
 
   it('rejects placement on top of another building or too close to a bunker', () => {

@@ -1,6 +1,6 @@
 # Zone Control: notes for agents
 
-Zone Control is a top-down browser RTS (TypeScript, Vite, Canvas 2D). One human against three AI opponents. Bunkers spawn units for free; kills pay minerals; destroy every enemy bunker to win.
+Zone Control is a top-down browser RTS (TypeScript, Vite, three.js for the world, HTML for the HUD, Canvas 2D kept as a fallback renderer). One human against three AI opponents. Bunkers spawn units for free; kills pay minerals; destroy every enemy bunker to win.
 
 ## Read before you change gameplay, balance, visuals, UI, or AI
 
@@ -13,6 +13,15 @@ Short version of the rules it sets:
 3. **New players and visuals come first.** These are the project's standing priorities. Every feature should be understandable without reading text, and should look good in a still screenshot.
 4. **Change balance with evidence.** Run the headless AI-vs-AI runner before and after a balance change (method in `docs/design/balance-testing.md`) and put the numbers in your PR.
 5. **Keep the guide alive.** If you make a design decision, learn something from a playtest, or Noah answers an open question, update the relevant doc in the same PR and add a line to the changelog at the bottom of `docs/DESIGN.md`.
+
+## Rendering
+
+The world is drawn by the three.js renderer in `src/render/three/` (default) or the Canvas 2D renderer in `src/render/renderer.ts` (`?renderer=2d`). Both sit behind `WorldView` in `src/render/view.ts`, and the simulation imports neither.
+
+- Art style numbers for three.js live in `src/render/three/style.ts`, unit shapes in `src/render/three/models.ts`. Do not put style numbers anywhere else.
+- A new world object must be added to both renderers. A new text or dashed-line overlay only needs adding to `Renderer`, because the three.js view reuses those passes.
+- Never create one three.js object per unit. Add instances to an existing layer (see `layers.ts`).
+- Read `docs/visuals/rendering-tech.md` first.
 
 ## Writing style for this project
 
