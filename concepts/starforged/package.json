@@ -1,0 +1,17 @@
+{
+  "name": "zone-control-concept-starforged",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Standalone concept scene for the Starforged art style (painterly stylized sci-fi). Not game code.",
+  "scripts": {
+    "dev": "vite",
+    "shots": "node render.mjs"
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.0"
+  }
+}
