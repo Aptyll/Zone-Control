@@ -462,7 +462,52 @@ export class Renderer {
     ctx.drawImage(this.fogCanvas, cam.sx(0), cam.sy(0), MAP.size * cam.zoom, MAP.size * cam.zoom);
   }
 
-  drawNukes(_cam: Camera, _world: World): void {}
+  /** Nuke warning markers are visible to everyone, through fog. */
+  drawNukes(cam: Camera, world: World): void {
+    const ctx = this.ctx;
+    const z = cam.zoom;
+    for (const n of world.nukes) {
+      const sx = cam.sx(n.x);
+      const sy = cam.sy(n.y);
+      const r = NUKE.radius * z;
+      const left = (n.detonateTick - world.tick) / SIM_HZ;
+      const frac = 1 - left / NUKE.warning;
+      const pulse = 0.5 + 0.5 * Math.sin(this.time * 16);
+      ctx.save();
+      ctx.fillStyle = `rgba(255,40,40,${0.08 + 0.12 * pulse + 0.15 * frac})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(255,80,80,${0.7 + 0.3 * pulse})`;
+      ctx.lineWidth = Math.max(2, 0.2 * z);
+      ctx.setLineDash([0.8 * z, 0.5 * z]);
+      ctx.lineDashOffset = -this.time * 20;
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // shrinking ring shows the countdown
+      ctx.strokeStyle = 'rgba(255,220,200,0.9)';
+      ctx.lineWidth = Math.max(1.5, 0.12 * z);
+      ctx.beginPath();
+      ctx.arc(sx, sy, r * (1 - frac), 0, Math.PI * 2);
+      ctx.stroke();
+      // hazard symbol
+      ctx.fillStyle = `rgba(255,90,90,${0.6 + 0.4 * pulse})`;
+      for (let k = 0; k < 3; k++) {
+        const a = -Math.PI / 2 + (k * Math.PI * 2) / 3;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.arc(sx, sy, r * 0.28, a - 0.5, a + 0.5);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.font = `800 ${Math.max(16, Math.round(1.6 * z))}px Orbitron, Rajdhani, system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#fff';
+      ctx.fillText(left.toFixed(1), sx, sy + r * 0.45);
+      ctx.restore();
+    }
+  }
 
   /** Mode overlays: placement ghost for buildings, nuke targeting reticle. */
   drawOverlay(cam: Camera, game: Game): void {

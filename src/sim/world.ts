@@ -1,6 +1,6 @@
 import {
   BUILD, COMBAT, COUNTERS, COUNTER_MULT, CRYSTALS, CRYSTAL_PICKUP_RADIUS, DT, LIMITS, MAP, MAX_PLAYERS, RING_SPAWN,
-  SHIELD, SIM_HZ, START, ST, STRUCT_STATS, SUPPLY, UNIT_STATS, UPGRADES, UPGRADE_EFFECTS, UT, upgradeCost,
+  NUKE, SHIELD, SIM_HZ, START, ST, STRUCT_STATS, SUPPLY, UNIT_STATS, UPGRADES, UPGRADE_EFFECTS, UT, upgradeCost,
   type Difficulty, type StructType, type UnitType,
 } from '../config';
 import { Order, Player, Projectile, Structure, Unit, type Crystal, type NukeStrike, type SimEvent } from './entities';
@@ -93,6 +93,7 @@ export class World {
       p.isAI = i !== 0 || opts.humanPlayer === false;
       this.players.push(p);
       this.recomputeDerived(i);
+      p.nukeReadyTick = Math.round(NUKE.firstReady * SIM_HZ);
       this.rallyGroup.push(this.nextGroup++);
       const [x, y] = starts[i];
       const b = this.addStructure(i, ST.Bunker, x, y, true);
@@ -442,6 +443,7 @@ export class World {
     this.updateUnits();
     this.resolveCollisions();
     this.updateProjectiles();
+    this.updateNukes();
     this.updateCrystals();
     if (this.tick % 3 === 0) this.updateFog();
     this.updateBuilderReplacement();
@@ -1177,8 +1179,64 @@ export class World {
     return true;
   }
 
-  issueNuke(_player: number, _x: number, _y: number): boolean {
-    return false;
+  issueNuke(player: number, x: number, y: number): boolean {
+    const p = this.players[player];
+    if (!p.alive) return false;
+    let hasBuilder = false;
+    for (let i = 0; i < this.unitHigh; i++) {
+      const u = this.units[i];
+      if (u.alive && u.owner === player && u.type === UT.Builder) {
+        hasBuilder = true;
+        break;
+      }
+    }
+    if (!hasBuilder) {
+      this.events.push({ t: 'error', owner: player, msg: 'You need a builder to call a nuke' });
+      return false;
+    }
+    if (this.tick < p.nukeReadyTick) {
+      this.events.push({ t: 'error', owner: player, msg: `Nuke ready in ${Math.ceil((p.nukeReadyTick - this.tick) / SIM_HZ)}s` });
+      return false;
+    }
+    x = clamp(x, 0, MAP.size);
+    y = clamp(y, 0, MAP.size);
+    this.nukes.push({ owner: player, x, y, launchTick: this.tick, detonateTick: this.tick + Math.round(NUKE.warning * SIM_HZ) });
+    p.nukeReadyTick = this.tick + Math.round(NUKE.cooldown * SIM_HZ);
+    p.stats.nukes++;
+    this.events.push({ t: 'nukeLaunch', owner: player, x, y });
+    return true;
+  }
+
+  private updateNukes(): void {
+    for (let k = this.nukes.length - 1; k >= 0; k--) {
+      const n = this.nukes[k];
+      if (this.tick < n.detonateTick) continue;
+      this.nukes.splice(k, 1);
+      this.detonate(n.owner, n.x, n.y);
+    }
+  }
+
+  /** 7,500 damage at the center, falling linearly to zero at the edge. Hits everything, including the caster. */
+  detonate(owner: number, x: number, y: number): void {
+    const R = NUKE.radius;
+    this.events.push({ t: 'nukeBlast', owner, x, y });
+    for (let i = 0; i < this.unitHigh; i++) {
+      const u = this.units[i];
+      if (!u.alive) continue;
+      const d = Math.hypot(u.x - x, u.y - y);
+      if (d >= R) continue;
+      u.hp -= NUKE.damage * (1 - d / R);
+      u.lastHitTick = this.tick;
+      if (u.hp <= 0) this.killUnit(u, owner);
+    }
+    for (const s of this.structures) {
+      if (!s.alive) continue;
+      const d = this.distToStruct(s, x, y);
+      if (d >= R) continue;
+      s.hp -= NUKE.damage * (1 - d / R) * NUKE.structureMult;
+      s.lastHitTick = this.tick;
+      if (s.hp <= 0) this.destroyStruct(s, owner);
+    }
   }
 
   issueProduce(player: number, builder: number, unitType: UnitType): boolean {
@@ -1263,8 +1321,8 @@ export class World {
   }
 
   /** Seconds until the player's nuke is ready (0 = ready). */
-  nukeCooldownLeft(_player: number): number {
-    return 0;
+  nukeCooldownLeft(player: number): number {
+    return Math.max(0, (this.players[player].nukeReadyTick - this.tick) / SIM_HZ);
   }
 
   /** Placement check for a structure footprint centred at (x, y). Returns an error message or ''. */

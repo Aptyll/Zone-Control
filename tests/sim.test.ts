@@ -383,3 +383,40 @@ describe('fog of war', () => {
     expect(w.structVisibilityFor(0, enemyBunker)).toBe(2);
   });
 });
+
+describe('nuke', () => {
+  it('has a warning, damages everything with linear falloff, pays bounty, and goes on cooldown', () => {
+    const w = quietWorld();
+    w.spawnUnit(0, UT.Builder, 20, 20);
+    w.tick = 180 * 30; // past the first-nuke delay
+    w.players[0].nukeReadyTick = 0;
+    const own = w.spawnUnit(0, UT.Brute, 100, 60)!;
+    const enemyNear = w.spawnUnit(1, UT.Trooper, 101, 60)!;
+    const enemyEdge = w.spawnUnit(1, UT.Howitzer, 100 + 12.6, 60)!; // 90% of radius: 750 damage
+    const enemyOut = w.spawnUnit(1, UT.Trooper, 100 + 15, 60)!;
+    own.cooldown = enemyNear.cooldown = enemyEdge.cooldown = enemyOut.cooldown = 1e9;
+    expect(w.issueNuke(0, 100, 60)).toBe(true);
+    expect(w.issueNuke(0, 100, 60)).toBe(false); // cooldown
+    expect(w.nukeCooldownLeft(0)).toBeGreaterThan(89);
+    run(w, 2.9);
+    expect(own.alive && enemyNear.alive).toBe(true); // still warning
+    run(w, 0.2);
+    expect(own.alive).toBe(false); // hits your own units too
+    expect(enemyNear.alive).toBe(false);
+    expect(enemyEdge.alive).toBe(false);
+    expect(enemyOut.alive).toBe(true);
+    expect(w.players[0].minerals).toBe(2 + 15); // bounty for enemy kills only
+  });
+
+  it('cannot be used before the first-nuke delay', () => {
+    const w = new World({ humanPlayer: false });
+    expect(w.issueNuke(0, 100, 100)).toBe(false);
+  });
+
+  it('structures take the configured share of nuke damage', () => {
+    const w = quietWorld();
+    const b = w.structures[1];
+    w.detonate(0, b.x, b.y);
+    expect(b.hp).toBeCloseTo(5000 - 7500 * 0.15);
+  });
+});
