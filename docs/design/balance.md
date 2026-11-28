@@ -70,7 +70,7 @@ Make counters visible **[Researched, see visual-style.md]**: players cannot use 
 
 | Kill | Bounty |
 | --- | --- |
-| Trooper | 2 [Spec] |
+| Trooper | 2 [Spec] (one original-game video shows 5 [M], see D17) |
 | Striker | 3 |
 | Warden | 4 |
 | Marksman | 5 |
@@ -139,7 +139,9 @@ These give weapons and armor equal value under the square law, so neither is a t
 
 Linear rather than exponential so the last levels stay reachable in a 20 minute match. A full set for one unit type (weapons and armor) costs about 3,000 to 6,000, so players have to choose what to invest in. That choice is good for depth.
 
-**[Original ZC]** League players open with several cheap upgrade levels before saving for a bunker ("five five three two two"). That suggests early levels should be cheap enough to buy in the first minute. Check this in testing: a player should be able to buy their first level within about 60 seconds.
+**[Original ZC, M]** A strong league player opens with upgrades across five types to 5/5/3/2/2 before a second bunker at about 6 minutes, and prefers upgrades over a fourth bunker because "they can kill bunkers but they can't kill your upgrades". So in the original, early levels are cheap enough to buy many in the first minutes, and upgrades are the main mineral sink. The costs above are probably too expensive for that style. If Noah wants that tension (D13), lower `base` so the first three levels of a type cost about one income minute together.
+
+**[Judgment]** The permanence point matters for snowball: upgrades cannot be destroyed, bunkers can. A player who loses bunkers keeps their upgrades, which is a built-in comeback mechanic. Keep it.
 
 ### One-time research starting values
 
@@ -213,7 +215,7 @@ The center is small on purpose. It should fit only a few bunkers, which makes it
 | Moment | Target |
 | --- | --- |
 | First fight between two players | 1:00 to 2:30 |
-| First extra bunker for a typical AI | 2:30 to 4:30 |
+| First extra bunker for a typical AI | 2:30 to 4:30 ([Original ZC, M]: a strong player waited until about 6:00; see D13) |
 | First bunker in the third ring or center | 5:00 to 9:00 |
 | First elimination | 8:00 to 14:00 |
 | Winner decided | 15:00 to 25:00 (median near 20:00) |

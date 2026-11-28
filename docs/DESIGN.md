@@ -18,7 +18,7 @@ Every recommendation in these docs carries one of these tags, so you know how mu
 
 - **[Spec]** Noah's build spec. This is the baseline. Change it only when Noah decides.
 - **[Researched]** Backed by a cited source (see `design/research-notes.md`). The source may be about other games, so the transfer to Zone Control can still be wrong.
-- **[Original ZC]** What the original StarCraft II Zone Control mods do, from Noah's research and the mod listings.
+- **[Original ZC]** What the original StarCraft II Zone Control mods do, from Noah's research and the mod listings. Where Noah's brief gives a confidence tag, it is kept: [H] stated in a source, [M] one source or one game, [L] inference.
 - **[Judgment]** The guide author's own reasoning or a starting value picked to fill a gap. Treat it as a hypothesis to test, not a fact.
 - **[Measured]** A number from the headless runner or a playtest. Include date and commit. None yet, because the game is still being built.
 
@@ -61,8 +61,8 @@ These are places where research, the original mods, or the math point away from 
 
 | # | Question | Spec baseline | Alternative and why | Guide's recommendation |
 | --- | --- | --- | --- | --- |
-| D1 | Free for all, or teams? | 1 human vs 3 AI, FFA | [Original ZC] Zone Control CE is mainly a team game (2v2v2v2, 3v3v3v3, 4v4; allies at cross spawns). | Keep FFA for v1. Add a 2v2 mode (human + AI ally) later; it is a gentler first game for new players because an ally absorbs pressure. |
-| D2 | Match length | 15 to 25 simulated minutes | [Original ZC] CE lets hosts cap games at 60, 75, or 90 minutes, which suggests much longer games. | Keep 15 to 25 for single player vs AI. Browser sessions are short and a new player should finish a first match. |
+| D1 | Free for all, or teams? | 1 human vs 3 AI, FFA | [Original ZC] Zone Control CE is mainly a team game (2v2v2v2, 3v3v3v3, 4v4; allies at cross spawns). | Keep FFA for v1. Add a 2v2 mode (human + AI ally) later; it is a gentler first game for new players because an ally absorbs pressure. Noah's brief [L] suggests even the solo version should use allies. |
+| D2 | Match length | 15 to 25 simulated minutes | [Original ZC] CE lets hosts cap games at 60, 75, or 90 minutes; Noah expects 20 to 60+ minutes. One narrated league game took about 22 minutes [M]. | Keep 15 to 25 for single player vs AI. Browser sessions are short and a new player should finish a first match. |
 | D3 | Nuke: cooldown or purchase? | Free, 90 s cooldown | [Original ZC] Bought, 3,500 minerals after a 2019 patch. | See D4 first. Either way, add a structure damage multiplier. If kept free, delay the first nuke to 3:00. |
 | D4 | Can one nuke kill a bunker? | Yes: 7,500 at center beats 5,000 hp | [Judgment] A free nuke every 90 s that deletes a full-health bunker makes early elimination likely, since every player starts with one bunker. | Nuke deals 50% to structures (3,750 max). Two nukes or a nuke plus an army still kill a bunker. |
 | D5 | Upgrade level cap | 10 per stat | [Original ZC] CE default is 30, host range 20 to 99. ZC2 used 15. Ultra used 100. | Keep 10 for short matches. Revisit together with D2. |
@@ -72,10 +72,16 @@ These are places where research, the original mods, or the math point away from 
 | D9 | Opening grace period | None | [Original ZC] CE hosts can set a 1 to 3 minute cease fire. | On Easy only, AIs do not attack the human for the first 90 s. Gives new players time to read the hints. |
 | D10 | Rewards for killing bunkers and builders | Not in spec | [Original ZC] Killing an enemy builder pays 35 and players call it "huge"; CE pays for killing bases. | Builder 35, bunker 150. Helps the game end on time. |
 | D11 | Howitzer limits | None | [Original ZC] CE patched tanks repeatedly (structure damage cut, upgraded splash area cut by 20%) and a "Tankless Control" variant exists, which suggests tanks frustrate players. | Watch the Howitzer share of kills in testing (target under 20%). If it is higher, cut splash radius first. |
+| D13 | Upgrades vs new bunkers: which is the main mineral sink? | Not stated; guide prices a bunker at 2 to 3 income minutes and targets a second bunker around 3 to 4 minutes | [Original ZC, M] A strong player stays on one bunker for 5 to 6 minutes and prefers upgrades because "they can kill bunkers but they can't kill your upgrades". Noah calls upgrades vs production the core tension. | Keep that tension: permanent upgrades vs killable production. Test whether the AI ever reaches a 5 to 6 minute second bunker; do not force it until Noah picks a target. |
+| D14 | Mercenary upgrade for bunkers | Not in spec | [Original ZC, H] Mercenary bunkers or upgrades make units stronger without adding supply or production. Gives a late-game sink when bunker space runs out. | Add after v1 as a per-bunker upgrade. Low priority. |
+| D15 | Sentry turrets | Not in spec | [Original ZC, H] The builder can build high-HP sentry turrets, used to distract and help kill; a research doubles their duration from 60 s to 120 s. | Leave out of v1 to keep the builder menu short for new players. Revisit with D16. |
+| D16 | More upgrade types | Weapons, armor, bunker health | [Original ZC, M] Also health, health regeneration, movement speed, bunker capacity. Regen and speed make hit-and-run retreats viable. | Consider regen and speed first, since they support the retreat-and-reengage play the spec wants. |
+| D17 | Trooper (Marine) kill bounty | 2 | [Original ZC, M] One video shows 5 per Marine kill. | Keep 2 until income is measured; bounty and prices should be tuned together in income minutes (balance.md section 4). |
 | D12 | Map control reward modes | Crystals plus watchtower | [Original ZC] CE has lobby options for "Mineral Shards / Tower Control / Zone Control" rewards. | Keep the spec. Note as a future option. |
 
 ## Changelog
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-11-28: Added Noah's full ZC4/CE research brief to research-notes.md with its H/M/L confidence tags; added open decisions D13 to D17. Spec stays the baseline.
 - 2026-11-28: First version of the guide written from research and the spec. Open decisions D1 to D12 recorded. (Guide author, at Noah's request.)
