@@ -16,7 +16,6 @@ export class Fog {
   towerHolders: boolean[] = [false, false, false, false];
   /** Completed sensor towers per player. */
   sensors: Structure[][] = [[], [], [], []];
-  private discs = new Map<number, Int16Array>();
   version = 0;
 
   constructor() {
@@ -29,38 +28,33 @@ export class Fog {
     }
   }
 
-  /** Offsets (dx, dy pairs) of all cells within radius r (in cells), cached per radius. */
-  private disc(rCells: number): Int16Array {
-    const key = Math.round(rCells * 4);
-    let d = this.discs.get(key);
-    if (d) return d;
-    const pts: number[] = [];
-    const r = key / 4;
-    const ri = Math.ceil(r);
-    for (let dy = -ri; dy <= ri; dy++) {
-      for (let dx = -ri; dx <= ri; dx++) {
-        if (dx * dx + dy * dy <= r * r) pts.push(dx, dy);
-      }
-    }
-    d = Int16Array.from(pts);
-    this.discs.set(key, d);
-    return d;
-  }
-
+  /**
+   * Marks every cell whose center lies within `radius` of (x, y). Testing exact positions against
+   * cell centers keeps vision mirror-symmetric, so no corner of the map sees farther than another.
+   */
   private stamp(p: number, x: number, y: number, radius: number): void {
     const vis = this.visible[p];
     const exp = this.explored[p];
     const w = this.w;
-    const cx = (x / this.cell) | 0;
-    const cy = (y / this.cell) | 0;
-    const d = this.disc(radius / this.cell);
-    for (let i = 0; i < d.length; i += 2) {
-      const x2 = cx + d[i];
-      const y2 = cy + d[i + 1];
-      if (x2 < 0 || y2 < 0 || x2 >= w || y2 >= w) continue;
-      const c = y2 * w + x2;
-      vis[c] = 1;
-      exp[c] = 1;
+    const cs = this.cell;
+    // half a cell of slack so a target exactly at sight range is seen even if its cell center is not
+    const rc = radius / cs + 0.5;
+    const r2 = rc * rc;
+    const fx = x / cs - 0.5; // position in cell-center coordinates
+    const fy = y / cs - 0.5;
+    const x0 = Math.max(0, Math.ceil(fx - rc));
+    const x1 = Math.min(w - 1, Math.floor(fx + rc));
+    const y0 = Math.max(0, Math.ceil(fy - rc));
+    const y1 = Math.min(w - 1, Math.floor(fy + rc));
+    for (let cy = y0; cy <= y1; cy++) {
+      const dy2 = (cy - fy) ** 2;
+      if (dy2 > r2) continue;
+      const row = cy * w;
+      for (let cx = x0; cx <= x1; cx++) {
+        if ((cx - fx) ** 2 + dy2 > r2) continue;
+        vis[row + cx] = 1;
+        exp[row + cx] = 1;
+      }
     }
   }
 
@@ -95,18 +89,29 @@ export class Fog {
     }
   }
 
+  /**
+   * A point exactly on a cell boundary counts as inside both neighboring cells. Map features sit on
+   * whole coordinates, so without this a feature is seen one cell sooner from one side of the map.
+   */
+  private test(grid: Uint8Array, x: number, y: number): boolean {
+    const fx = x / this.cell;
+    const fy = y / this.cell;
+    const cx = fx | 0;
+    const cy = fy | 0;
+    const w = this.w;
+    const ok = (gx: number, gy: number) => gx >= 0 && gy >= 0 && gx < w && gy < w && grid[gy * w + gx] === 1;
+    if (ok(cx, cy)) return true;
+    const ex = fx === cx && cx > 0;
+    const ey = fy === cy && cy > 0;
+    return (ex && ok(cx - 1, cy)) || (ey && ok(cx, cy - 1)) || (ex && ey && ok(cx - 1, cy - 1));
+  }
+
   isVisible(p: number, x: number, y: number): boolean {
-    const cx = (x / this.cell) | 0;
-    const cy = (y / this.cell) | 0;
-    if (cx < 0 || cy < 0 || cx >= this.w || cy >= this.w) return false;
-    return this.visible[p][cy * this.w + cx] === 1;
+    return this.test(this.visible[p], x, y);
   }
 
   isExplored(p: number, x: number, y: number): boolean {
-    const cx = (x / this.cell) | 0;
-    const cy = (y / this.cell) | 0;
-    if (cx < 0 || cy < 0 || cx >= this.w || cy >= this.w) return false;
-    return this.explored[p][cy * this.w + cx] === 1;
+    return this.test(this.explored[p], x, y);
   }
 
   footprintVisible(p: number, s: Structure): boolean {

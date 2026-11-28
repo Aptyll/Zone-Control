@@ -7,6 +7,7 @@ import { TEAM, TEAM_LIGHT } from './render/palette';
 import { Renderer } from './render/renderer';
 import { Input } from './input/input';
 import { World } from './sim/world';
+import { AIController } from './sim/ai';
 import { startPositions } from './sim/map';
 import type { Hud } from './ui/hud';
 import type { Sfx } from './audio/sfx';
@@ -39,6 +40,8 @@ export class Game {
   frameMs = 0;
   simMs = 0;
   options: GameOptions;
+  /** One controller per computer player (players whose isAI flag is set when the match starts). */
+  ais: AIController[] = [];
 
   constructor(canvas: HTMLCanvasElement, minimapCanvas: HTMLCanvasElement, options: GameOptions) {
     this.options = options;
@@ -53,7 +56,9 @@ export class Game {
 
   private createWorld(): World {
     const d = this.options.difficulty;
-    return new World({ seed: this.options.seed, difficulties: [d, d, d, d], humanPlayer: true });
+    const w = new World({ seed: this.options.seed, difficulties: [d, d, d, d], humanPlayer: true });
+    this.ais = w.players.filter((p) => p.isAI).map((p) => new AIController(p.id, d));
+    return w;
   }
 
   resetCamera(): void {
@@ -110,6 +115,7 @@ export class Game {
       const s0 = performance.now();
       let steps = 0;
       while (this.acc >= DT && steps < 8) {
+        for (const ai of this.ais) ai.update(this.world);
         this.world.step();
         this.afterStep();
         this.acc -= DT;
