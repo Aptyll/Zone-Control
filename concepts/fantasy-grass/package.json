@@ -1,0 +1,14 @@
+{
+  "name": "zone-control-concept-fantasy-grass",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Standalone environment concept: fantasy grass board tiles on the 8x8 map. Not game code.",
+  "scripts": {
+    "stills": "node tools/capture.mjs stills out",
+    "video": "node tools/capture.mjs video out/frames 240"
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  }
+}
