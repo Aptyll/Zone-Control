@@ -102,6 +102,7 @@ describe('tutorial setup', () => {
     expect(army(w, ENEMY).length).toBe(0);
     expect(builderId(w)).toBeGreaterThanOrEqual(0);
     expect(w.events.length).toBe(0);
+    expect(w.structVisibilityFor(0, w.structById(tw.enemyBunker)!)).toBeGreaterThan(0);
   });
 
   it('the training bunker never spawns units on its own', () => {

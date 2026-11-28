@@ -34,6 +34,9 @@ export function setupTutorialWorld(w: World, human = 0): TutorialWorld {
   const [ex, ey] = TUTORIAL.enemyBunker;
   const eb = w.addStructure(ENEMY, ST.Bunker, ex, ey, true);
   eb.spawnTimer = 1e9; // the training bunker never spawns; the tutorial scripts every enemy unit
+  // Show where the training bunker is from the start (drawn as a remembered building under fog), so the last
+  // step points at a bunker the player can see instead of an empty circle.
+  w.fog.known[human].add(eb.id);
   // The opponent needs a living builder to launch the training nuke. Park it in a far corner, out of the way.
   w.spawnUnit(ENEMY, UT.Builder, 8, 8);
 
