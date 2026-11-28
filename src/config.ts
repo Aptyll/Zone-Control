@@ -6,9 +6,16 @@ export const DT = 1 / SIM_HZ;
 
 export const MAP = {
   size: 200,
-  // Half-size of each ring boundary measured from the map center (Chebyshev distance).
-  // Ring 0 (outer): 70..100, ring 1: 45..70, ring 2: 20..45, ring 3 (center zone): 0..20.
-  ringOuterHalf: [100, 70, 45, 20] as const,
+  // The map is a grid of square tiles (Noah, 2026-11-28: "an 8x8 grid with the corners cut out
+  // for an upgrade bay, and tiles that determine the unit spawn"). A tile's ring is its distance
+  // in tiles from the map edge: 0 outer, 1 second, 2 third, 3 center (the middle 2x2 tiles).
+  // A bunker spawns the unit of the ring of the tile it stands on.
+  tiles: 8,
+  // Each corner tile (bayTiles x bayTiles) is a player's upgrade bay: cut out of the playfield,
+  // so nothing can be built there and units cannot enter it.
+  bayTiles: 1,
+  // A bunker must sit entirely inside one tile, so its unit type is never ambiguous.
+  bunkerWithinTile: true,
   flowCell: 2, // flow field and pathing grid cell size
   fogCell: 2, // fog of war grid cell size
   hashCell: 6, // spatial hash cell size for units
@@ -16,6 +23,9 @@ export const MAP = {
   // The original map is an open grid with no chokepoints, so rock obstacles are off by default.
   rocks: false,
 };
+
+/** Side length of one tile in world units. */
+export const TILE = MAP.size / MAP.tiles;
 
 export const RING_NAMES = ['Outer ring', 'Second ring', 'Third ring', 'Center zone'] as const;
 
@@ -208,8 +218,10 @@ export const CRYSTAL_PICKUP_RADIUS = 1.6;
 
 export const START = {
   minerals: 0,
-  // Distance of the starting bunker from the map corner.
-  cornerInset: 16,
+  // Player 0's starting bunker tile (column, row), next to its upgrade bay in the bottom-left
+  // corner. Other players get this tile rotated a quarter turn clockwise each, so every start
+  // is the same distance from both neighbours.
+  tile: [1, 7] as [number, number],
 };
 
 // ---------------- Upgrades ----------------
