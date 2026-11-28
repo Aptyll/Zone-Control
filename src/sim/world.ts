@@ -1,10 +1,12 @@
 import {
   BUILD, COMBAT, COUNTERS, COUNTER_MULT, CRYSTALS, CRYSTAL_PICKUP_RADIUS, DT, LIMITS, MAP, MAX_PLAYERS, RING_SPAWN,
-  SHIELD, SIM_HZ, START, ST, STRUCT_STATS, SUPPLY, UNIT_STATS, UT, type Difficulty, type StructType, type UnitType,
+  NUKE, SHIELD, SIM_HZ, START, ST, STRUCT_STATS, SUPPLY, UNIT_STATS, UPGRADES, UPGRADE_EFFECTS, UT, upgradeCost,
+  type Difficulty, type StructType, type UnitType,
 } from '../config';
 import { Order, Player, Projectile, Structure, Unit, type Crystal, type NukeStrike, type SimEvent } from './entities';
 import { FlowFieldCache, type FlowField } from './flowfield';
-import { buildMap, ringAt, startPositions, type MapData } from './map';
+import { Fog } from './fog';
+import { bayAt, bayRect, buildMap, overlapsBay, ringAt, startPositions, withinOneTile, type MapData } from './map';
 import { Rng } from './rng';
 import { SpatialHash } from './spatial';
 
@@ -55,8 +57,7 @@ export class World {
   private freeUnits: number[] = [];
   private qbuf: Int32Array;
   readonly rallyGroup: number[] = [];
-  /** Fog of war (stage 5). Null means everything is visible. */
-  fog: { isVisible(player: number, x: number, y: number): boolean; isExplored(player: number, x: number, y: number): boolean } | null = null;
+  readonly fog = new Fog();
   readonly nukes: NukeStrike[] = [];
   readonly crystals: Crystal[] = [];
   /** Completed shield towers per player, rebuilt when structures change. */
@@ -85,12 +86,14 @@ export class World {
       }
     });
 
-    const starts = startPositions(START.cornerInset);
+    const starts = startPositions();
     for (let i = 0; i < MAX_PLAYERS; i++) {
       const p = new Player(i);
       p.minerals = START.minerals;
       p.isAI = i !== 0 || opts.humanPlayer === false;
       this.players.push(p);
+      this.recomputeDerived(i);
+      p.nukeReadyTick = Math.round(NUKE.firstReady * SIM_HZ);
       this.rallyGroup.push(this.nextGroup++);
       const [x, y] = starts[i];
       const b = this.addStructure(i, ST.Bunker, x, y, true);
@@ -103,6 +106,11 @@ export class World {
     for (const c of this.map.crystalSites) this.crystals.push({ x: c.x, y: c.y, kind: c.kind, present: true, respawnAt: 0 });
     this.recountPlayers();
     this.rebuildBlocked();
+    this.updateFog();
+  }
+
+  private updateFog(): void {
+    this.fog.update(this.units, this.unitHigh, this.structures, this.players.map((p) => p.alive));
   }
 
   get time(): number {
@@ -173,34 +181,74 @@ export class World {
 
   // ------------------------------------------------------------------ unit stats with upgrades
 
-  maxHp(_owner: number, type: UnitType): number {
-    return UNIT_STATS[type].hp;
+  /**
+   * Per-player derived unit stats, recomputed only when that player buys an upgrade,
+   * so hot loops never do string lookups.
+   */
+  private derived: Array<{
+    hp: number[]; damage: number[]; range: number[]; speed: number[]; cooldown: number[];
+    splash: number[]; acquire: number[]; armorLevels: number[]; slow: number; bunkerHp: number;
+  }> = [];
+
+  private recomputeDerived(owner: number): void {
+    const p = this.players[owner];
+    const E = UPGRADE_EFFECTS;
+    const d = {
+      hp: [] as number[], damage: [] as number[], range: [] as number[], speed: [] as number[], cooldown: [] as number[],
+      splash: [] as number[], acquire: [] as number[], armorLevels: [] as number[], slow: COMBAT.slowFactor, bunkerHp: 0,
+    };
+    for (let t = 0; t < UNIT_STATS.length; t++) {
+      const st = UNIT_STATS[t];
+      let hp = st.hp;
+      let speed = st.speed;
+      let cd = st.cooldown;
+      let range = st.range;
+      let splash = st.splash;
+      if (t === UT.Trooper && p.level('combatShield')) hp += E.combatShieldHp;
+      if (t === UT.Raider && p.level('nitro')) speed *= E.nitroSpeed;
+      if ((t === UT.Trooper || t === UT.Brute) && p.level('stim')) cd /= E.stimAttackSpeed;
+      if (t === UT.Howitzer && p.level('siegeRange')) range += E.siegeRangeBonus;
+      if (t === UT.Howitzer && p.level('splash')) splash += E.splashBonus;
+      d.hp.push(hp);
+      d.damage.push(st.damage + st.weaponPerLevel * p.level(`w${t}`));
+      d.range.push(range);
+      d.speed.push(speed);
+      d.cooldown.push(Math.max(1, Math.round(cd * SIM_HZ)));
+      d.splash.push(splash);
+      d.acquire.push(Math.max(COMBAT.acquireMin, range + COMBAT.acquireExtra));
+      d.armorLevels.push(st.armorPerLevel * p.level(`a${t}`));
+    }
+    if (p.level('slow')) d.slow = COMBAT.slowFactorUpgraded;
+    d.bunkerHp = E.bunkerHpPerLevel * p.level('bunkerHp');
+    this.derived[owner] = d;
+  }
+
+  maxHp(owner: number, type: UnitType): number {
+    return this.derived[owner].hp[type];
   }
   unitDamage(owner: number, type: UnitType): number {
-    const st = UNIT_STATS[type];
-    return st.damage + st.weaponPerLevel * this.players[owner].level(`w${type}`);
+    return this.derived[owner].damage[type];
   }
   unitArmor(owner: number, type: UnitType): number {
-    const st = UNIT_STATS[type];
-    return st.armor + st.armorPerLevel * this.players[owner].level(`a${type}`);
+    return UNIT_STATS[type].armor + this.derived[owner].armorLevels[type];
   }
-  unitRange(_owner: number, type: UnitType): number {
-    return UNIT_STATS[type].range;
+  unitRange(owner: number, type: UnitType): number {
+    return this.derived[owner].range[type];
   }
-  unitSpeed(_owner: number, type: UnitType): number {
-    return UNIT_STATS[type].speed;
+  unitSpeed(owner: number, type: UnitType): number {
+    return this.derived[owner].speed[type];
   }
-  unitCooldownTicks(_owner: number, type: UnitType): number {
-    return Math.max(1, Math.round(UNIT_STATS[type].cooldown * SIM_HZ));
+  unitCooldownTicks(owner: number, type: UnitType): number {
+    return this.derived[owner].cooldown[type];
   }
-  unitSplash(_owner: number, type: UnitType): number {
-    return UNIT_STATS[type].splash;
+  unitSplash(owner: number, type: UnitType): number {
+    return this.derived[owner].splash[type];
   }
-  structMaxHp(_owner: number, type: StructType): number {
-    return STRUCT_STATS[type].hp;
+  structMaxHp(owner: number, type: StructType): number {
+    return STRUCT_STATS[type].hp + (type === ST.Bunker ? this.derived[owner].bunkerHp : 0);
   }
   acquireRadius(owner: number, type: UnitType): number {
-    return Math.max(COMBAT.acquireMin, this.unitRange(owner, type) + COMBAT.acquireExtra);
+    return this.derived[owner].acquire[type];
   }
 
   // ------------------------------------------------------------------ units
@@ -395,7 +443,9 @@ export class World {
     this.updateUnits();
     this.resolveCollisions();
     this.updateProjectiles();
+    this.updateNukes();
     this.updateCrystals();
+    if (this.tick % 3 === 0) this.updateFog();
     this.updateBuilderReplacement();
     this.checkElimination();
   }
@@ -548,19 +598,48 @@ export class World {
     }
   }
 
+  /**
+   * Picks a standing point just outside a footprint that is in build range and on open ground,
+   * nearest to the builder. Avoids aiming into narrow slots between buildings or map edges.
+   */
+  private approachPoint(u: Unit, x: number, y: number, half: number): [number, number] {
+    const off = half + Math.min(1.4, BUILD.buildRange * 0.6);
+    let bx = clamp(u.x, x - half - 1, x + half + 1);
+    let by = clamp(u.y, y - half - 1, y + half + 1);
+    let best = Infinity;
+    const n = 24;
+    for (let i = 0; i < n; i++) {
+      // walk the square perimeter at distance `off`
+      const t = (i / n) * 4;
+      const side = t | 0;
+      const f = (t - side) * 2 - 1;
+      const px = x + (side === 0 ? f * off : side === 1 ? off : side === 2 ? -f * off : -off);
+      const py = y + (side === 0 ? -off : side === 1 ? f * off : side === 2 ? off : -f * off);
+      if (px < 1 || py < 1 || px > MAP.size - 1 || py > MAP.size - 1) continue;
+      if (this.blocked[this.flow.cellOf(px, py)]) continue;
+      const d = (px - u.x) ** 2 + (py - u.y) ** 2;
+      if (d < best) {
+        best = d;
+        bx = px;
+        by = py;
+      }
+    }
+    return [bx, by];
+  }
+
   /** Moves a builder toward a structure footprint until it is within build range. Returns true when in range. */
   private builderApproach(u: Unit, x: number, y: number, half: number, speed: number): boolean {
     const dx = Math.max(Math.abs(u.x - x) - half, 0);
     const dy = Math.max(Math.abs(u.y - y) - half, 0);
     if (Math.hypot(dx, dy) <= BUILD.buildRange) {
       u.vx = u.vy = 0;
+      u.stuckTicks = 0;
       return true;
     }
-    // aim for the nearest point just outside the footprint
-    const ax = clamp(u.x, x - half - 1, x + half + 1);
-    const ay = clamp(u.y, y - half - 1, y + half + 1);
-    if (!u.field || u.field.version !== this.structVersion || u.goalX !== ax || u.goalY !== ay) {
-      if (!u.field || this.tick % 10 === u.id % 10) {
+    if (this.blockedVersion !== this.structVersion) this.rebuildBlocked();
+    const [ax, ay] = this.approachPoint(u, x, y, half);
+    if (!u.field || u.field.version !== this.structVersion || Math.abs(u.goalX - ax) > 1 || Math.abs(u.goalY - ay) > 1) {
+      if (!u.field || u.field.version !== this.structVersion || this.tick % 10 === u.id % 10) {
         u.field = this.getField(ax, ay);
         u.goalX = ax;
         u.goalY = ay;
@@ -570,7 +649,7 @@ export class World {
     let mx = ax - u.x;
     let my = ay - u.y;
     const d = Math.hypot(mx, my) || 1;
-    if (d > MAP.flowCell * 2.5 && u.field && (u.field.dirX[c] || u.field.dirY[c])) {
+    if (d > MAP.flowCell * 1.5 && u.field && (u.field.dirX[c] || u.field.dirY[c])) {
       mx = u.field.dirX[c];
       my = u.field.dirY[c];
     } else {
@@ -582,6 +661,10 @@ export class World {
     u.facing = Math.atan2(my, mx);
     u.x += u.vx * DT;
     u.y += u.vy * DT;
+    // stuck tracking uses last tick's net movement (collisions push the builder back after this)
+    const moved = Math.hypot(u.x - u.px, u.y - u.py);
+    if (moved < speed * DT * 0.25) u.stuckTicks++;
+    else if (u.stuckTicks > 0) u.stuckTicks--;
     return false;
   }
 
@@ -589,7 +672,14 @@ export class World {
     const type = u.buildType as StructType;
     if (u.buildSite < 0) {
       const half = STRUCT_STATS[type].size / 2;
-      if (!this.builderApproach(u, u.anchorX, u.anchorY, half, speed)) return;
+      if (!this.builderApproach(u, u.anchorX, u.anchorY, half, speed)) {
+        if (u.stuckTicks > BUILD.stuckGiveUpSeconds * SIM_HZ) {
+          this.events.push({ t: 'error', owner: u.owner, msg: "Builder can't reach that spot" });
+          this.cancelBuilderTask(u);
+          this.setIdle(u);
+        }
+        return;
+      }
       const err = this.placementError(u.owner, type, u.anchorX, u.anchorY, true);
       if (err) {
         this.events.push({ t: 'error', owner: u.owner, msg: `Can't build here: ${err}` });
@@ -682,6 +772,7 @@ export class World {
           taker = u.owner;
         }
       }
+      if (taker < 0) taker = this.groupCrystalTaker(c.x, c.y);
       if (taker < 0) continue;
       const def = CRYSTALS[c.kind];
       c.present = false;
@@ -690,6 +781,34 @@ export class World {
       this.players[taker].stats.crystalsCollected++;
       this.events.push({ t: 'crystal', owner: taker, x: c.x, y: c.y, value: def.value, kind: c.kind });
     }
+  }
+
+  /** How close a unit in a group of this size must get to its move goal to count as arrived. */
+  static arriveRadius(groupSize: number): number {
+    return 0.6 + Math.sqrt(groupSize) * 0.55;
+  }
+
+  /**
+   * A group ordered onto a crystal stops in a blob around the point, so nobody may touch it. If a
+   * unit's move goal is on the crystal and it has arrived (within its group's arrival radius),
+   * it collects the crystal anyway.
+   */
+  private groupCrystalTaker(cx: number, cy: number): number {
+    const maxR = World.arriveRadius(LIMITS.maxUnits) + 1;
+    const n = this.hash.query(cx, cy, Math.min(maxR, 12), this.qbuf);
+    let taker = -1;
+    let best = Infinity;
+    for (let k = 0; k < n; k++) {
+      const u = this.units[this.qbuf[k]];
+      if (!u.alive || (u.order !== Order.Move && u.order !== Order.AttackMove && u.order !== Order.Idle)) continue;
+      if (Math.hypot(u.goalX - cx, u.goalY - cy) > CRYSTAL_PICKUP_RADIUS) continue;
+      const d = Math.hypot(u.x - u.goalX, u.y - u.goalY);
+      if (d <= World.arriveRadius(u.groupSize) + 0.5 && d < best) {
+        best = d;
+        taker = u.owner;
+      }
+    }
+    return taker;
   }
 
   /** A player with bunkers but no builder gets a free replacement after a delay, so nobody soft-locks. */
@@ -866,7 +985,7 @@ export class World {
     const gx = u.goalX - u.x;
     const gy = u.goalY - u.y;
     const d = Math.hypot(gx, gy);
-    const arriveR = 0.6 + Math.sqrt(u.groupSize) * 0.55;
+    const arriveR = World.arriveRadius(u.groupSize);
     if (d < arriveR || u.arrived) {
       this.setIdle(u);
       u.vx = 0;
@@ -1020,7 +1139,7 @@ export class World {
   damageUnit(v: Unit, base: number, attacker: number, srcType: UnitType): void {
     const mult = counterTable[srcType][v.type];
     const st = UNIT_STATS[v.type];
-    const levels = this.players[v.owner].level(`a${v.type}`) * st.armorPerLevel + this.auraArmor(v.owner, v.x, v.y);
+    const levels = this.derived[v.owner].armorLevels[v.type] + this.auraArmor(v.owner, v.x, v.y);
     const dmg = Math.max(COMBAT.minDamage, base * mult - st.armor) / (1 + COMBAT.armorScale * levels);
     v.hp -= dmg;
     v.lastHitTick = this.tick;
@@ -1031,12 +1150,12 @@ export class World {
     if (v.hp <= 0) this.killUnit(v, attacker);
   }
 
-  bruteSlowFactor(_owner: number): number {
-    return COMBAT.slowFactor;
+  bruteSlowFactor(owner: number): number {
+    return this.derived[owner].slow;
   }
 
   damageStruct(s: Structure, base: number, attacker: number): void {
-    const dmg = Math.max(COMBAT.minDamage, base - STRUCT_STATS[s.type].armor) /
+    const dmg = Math.max(COMBAT.minDamage, base - STRUCT_STATS[s.type].armor) * COMBAT.structureDamageMult /
       (1 + COMBAT.armorScale * this.auraArmor(s.owner, s.x, s.y));
     s.hp -= dmg;
     if (this.tick - s.lastHitTick > SIM_HZ * 8) {
@@ -1067,17 +1186,18 @@ export class World {
 
   // ------------------------------------------------------------------ visibility and builder API (filled in later stages)
 
-  unitVisibleTo(_player: number, _u: Unit): boolean {
-    return true;
+  unitVisibleTo(player: number, u: Unit): boolean {
+    return u.owner === player || this.fog.isVisible(player, u.x, u.y) || this.fog.sensed(player, u.x, u.y);
   }
 
-  structVisibilityFor(_player: number, _s: Structure): 0 | 1 | 2 {
-    return 1;
+  structVisibilityFor(player: number, s: Structure): 0 | 1 | 2 {
+    if (s.owner === player || this.fog.footprintVisible(player, s)) return 1;
+    return this.fog.known[player].has(s.id) ? 2 : 0;
   }
 
-  /** Player currently holding the center watchtower, or -1. */
+  /** A player currently holding the center watchtower, or -1. */
   watchtowerController(): number {
-    return -1;
+    return this.fog.towerHolders.indexOf(true);
   }
 
   /** Snaps a structure center so its footprint lies on whole world units. */
@@ -1128,8 +1248,64 @@ export class World {
     return true;
   }
 
-  issueNuke(_player: number, _x: number, _y: number): boolean {
-    return false;
+  issueNuke(player: number, x: number, y: number): boolean {
+    const p = this.players[player];
+    if (!p.alive) return false;
+    let hasBuilder = false;
+    for (let i = 0; i < this.unitHigh; i++) {
+      const u = this.units[i];
+      if (u.alive && u.owner === player && u.type === UT.Builder) {
+        hasBuilder = true;
+        break;
+      }
+    }
+    if (!hasBuilder) {
+      this.events.push({ t: 'error', owner: player, msg: 'You need a builder to call a nuke' });
+      return false;
+    }
+    if (this.tick < p.nukeReadyTick) {
+      this.events.push({ t: 'error', owner: player, msg: `Nuke ready in ${Math.ceil((p.nukeReadyTick - this.tick) / SIM_HZ)}s` });
+      return false;
+    }
+    x = clamp(x, 0, MAP.size);
+    y = clamp(y, 0, MAP.size);
+    this.nukes.push({ owner: player, x, y, launchTick: this.tick, detonateTick: this.tick + Math.round(NUKE.warning * SIM_HZ) });
+    p.nukeReadyTick = this.tick + Math.round(NUKE.cooldown * SIM_HZ);
+    p.stats.nukes++;
+    this.events.push({ t: 'nukeLaunch', owner: player, x, y });
+    return true;
+  }
+
+  private updateNukes(): void {
+    for (let k = this.nukes.length - 1; k >= 0; k--) {
+      const n = this.nukes[k];
+      if (this.tick < n.detonateTick) continue;
+      this.nukes.splice(k, 1);
+      this.detonate(n.owner, n.x, n.y);
+    }
+  }
+
+  /** 7,500 damage at the center, falling linearly to zero at the edge. Hits everything, including the caster. */
+  detonate(owner: number, x: number, y: number): void {
+    const R = NUKE.radius;
+    this.events.push({ t: 'nukeBlast', owner, x, y });
+    for (let i = 0; i < this.unitHigh; i++) {
+      const u = this.units[i];
+      if (!u.alive) continue;
+      const d = Math.hypot(u.x - x, u.y - y);
+      if (d >= R) continue;
+      u.hp -= NUKE.damage * (1 - d / R);
+      u.lastHitTick = this.tick;
+      if (u.hp <= 0) this.killUnit(u, owner);
+    }
+    for (const s of this.structures) {
+      if (!s.alive) continue;
+      const d = this.distToStruct(s, x, y);
+      if (d >= R) continue;
+      s.hp -= NUKE.damage * (1 - d / R) * NUKE.structureMult;
+      s.lastHitTick = this.tick;
+      if (s.hp <= 0) this.destroyStruct(s, owner);
+    }
   }
 
   issueProduce(player: number, builder: number, unitType: UnitType): boolean {
@@ -1158,13 +1334,48 @@ export class World {
     return true;
   }
 
-  issueUpgrade(_player: number, _id: string): boolean {
-    return false;
+  issueUpgrade(player: number, id: string): boolean {
+    const p = this.players[player];
+    const def = UPGRADES.find((u) => u.id === id);
+    if (!p.alive || !def) return false;
+    const lvl = p.level(id);
+    if (lvl >= def.maxLevel) return false;
+    const cost = upgradeCost(def, lvl);
+    if (p.minerals < cost) {
+      this.events.push({ t: 'error', owner: player, msg: `Not enough minerals (${cost} needed)` });
+      return false;
+    }
+    p.minerals -= cost;
+    p.upgrades[id] = lvl + 1;
+    const oldBunkerBonus = this.derived[player].bunkerHp;
+    const oldTrooperHp = this.derived[player].hp[UT.Trooper];
+    this.recomputeDerived(player);
+    // health upgrades apply instantly to existing units and bunkers
+    const hpGain = this.derived[player].hp[UT.Trooper] - oldTrooperHp;
+    if (hpGain > 0) {
+      for (let i = 0; i < this.unitHigh; i++) {
+        const u = this.units[i];
+        if (u.alive && u.owner === player && u.type === UT.Trooper) u.hp += hpGain;
+      }
+    }
+    const bunkerGain = this.derived[player].bunkerHp - oldBunkerBonus;
+    if (bunkerGain > 0) {
+      for (const s of this.structures) {
+        if (!s.alive || s.owner !== player || s.type !== ST.Bunker) continue;
+        s.maxHp += bunkerGain;
+        s.hp += bunkerGain;
+      }
+    }
+    this.events.push({ t: 'upgrade', owner: player, id, level: lvl + 1 });
+    return true;
   }
 
   /** Current price of an upgrade for a player, or -1 if maxed / unknown. */
-  upgradeCostFor(_player: number, _id: string): number {
-    return -1;
+  upgradeCostFor(player: number, id: string): number {
+    const def = UPGRADES.find((u) => u.id === id);
+    if (!def) return -1;
+    const lvl = this.players[player].level(id);
+    return lvl >= def.maxLevel ? -1 : upgradeCost(def, lvl);
   }
 
   structCost(player: number, type: StructType): number {
@@ -1179,8 +1390,8 @@ export class World {
   }
 
   /** Seconds until the player's nuke is ready (0 = ready). */
-  nukeCooldownLeft(_player: number): number {
-    return 0;
+  nukeCooldownLeft(player: number): number {
+    return Math.max(0, (this.players[player].nukeReadyTick - this.tick) / SIM_HZ);
   }
 
   /** Placement check for a structure footprint centred at (x, y). Returns an error message or ''. */
@@ -1188,6 +1399,8 @@ export class World {
     const half = STRUCT_STATS[type].size / 2;
     const gap = BUILD.structGap;
     if (x - half < 1 || y - half < 1 || x + half > MAP.size - 1 || y + half > MAP.size - 1) return 'Too close to the map edge';
+    if (overlapsBay(x, y, half + 0.5)) return 'Upgrade bays are off limits';
+    if (type === ST.Bunker && MAP.bunkerWithinTile && !withinOneTile(x, y, half)) return 'A bunker must fit inside one tile';
     const c = MAP.size / 2;
     if (Math.max(Math.abs(x - c), Math.abs(y - c)) < half + 4) return 'Too close to the watchtower';
     for (const r of this.map.rocks) {
@@ -1210,7 +1423,7 @@ export class World {
         if (type === ST.Bunker && u.buildType === ST.Bunker && Math.hypot(u.anchorX - x, u.anchorY - y) < BUILD.bunkerSpacing) return 'Too close to another bunker';
       }
     }
-    if (this.fog && !this.fog.isExplored(player, x, y)) return 'You have not explored this area';
+    if (!this.fog.isExplored(player, x, y)) return 'You have not explored this area';
     return '';
   }
 
@@ -1319,10 +1532,40 @@ export class World {
           pushOutOfRect(u, s.x, s.y, s.half);
         }
       }
+      // upgrade bays are cut out of the playfield
+      if (bayAt(u.x, u.y) >= 0 || bayAt(u.x - u.radius, u.y - u.radius) >= 0 || bayAt(u.x + u.radius, u.y + u.radius) >= 0 ||
+        bayAt(u.x - u.radius, u.y + u.radius) >= 0 || bayAt(u.x + u.radius, u.y - u.radius) >= 0) {
+        for (let p = 0; p < 4; p++) pushOutOfBay(u, bayRect(p));
+      }
       u.x = clamp(u.x, u.radius, MAP.size - u.radius);
       u.y = clamp(u.y, u.radius, MAP.size - u.radius);
     }
   }
+}
+
+/** Pushes a unit out of a corner rectangle along the shorter way back onto the playfield. */
+function pushOutOfBay(u: Unit, r: [number, number, number, number]): void {
+  const [x0, y0, x1, y1] = r;
+  if (x1 <= x0) return;
+  const rad = u.radius;
+  if (u.x + rad <= x0 || u.x - rad >= x1 || u.y + rad <= y0 || u.y - rad >= y1) return;
+  // the bay touches two map edges; only its two inner sides lead back to the playfield
+  const outs: Array<[number, number]> = [];
+  if (x0 > 0) outs.push([x0 - rad, u.y]);
+  if (x1 < MAP.size) outs.push([x1 + rad, u.y]);
+  if (y0 > 0) outs.push([u.x, y0 - rad]);
+  if (y1 < MAP.size) outs.push([u.x, y1 + rad]);
+  let best = outs[0];
+  let bd = Infinity;
+  for (const o of outs) {
+    const d = Math.abs(o[0] - u.x) + Math.abs(o[1] - u.y);
+    if (d < bd) {
+      bd = d;
+      best = o;
+    }
+  }
+  u.x = best[0];
+  u.y = best[1];
 }
 
 function pushOutOfRect(u: Unit, sx: number, sy: number, half: number): void {
