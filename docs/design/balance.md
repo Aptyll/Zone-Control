@@ -37,6 +37,8 @@ The key consequence of these numbers **[Judgment]**:
 
 Recommended unit collision radii **[Judgment]**: Trooper 0.5, Striker 0.5, Warden 0.75, Marksman 0.55, Howitzer 1.1. Bigger units read as tougher and spread out blobs a little.
 
+**[Original ZC, high]** In casted pro games, tanks decide the late game: both studied games went to the side with more tanks and more range. Tanks there cost about 1,500 vs about 250 for a bunker [medium]. The spec's 200-mineral Howitzer is relatively much cheaper, so watch for Howitzer spam (D11, D22). Counterplay seen in the original: snipe tanks with fast units before they set up, nuke the push, catch them away from shield towers.
+
 Howitzer splash **[Judgment]**: radius 2.0, full damage within 0.5, falling to 50% at the edge. Splash does not hit friendly units (spec: only the nuke has friendly fire).
 
 Store damage as a float and never round it. Rounding creates breakpoints where one upgrade level suddenly saves a whole shot, which makes upgrades feel random.
@@ -105,6 +107,7 @@ When measured income is in, re-derive prices from this table rather than nudging
 
 **[Judgment]** Supply is the real economy of this game. Since units are free, supply decides army size, and the cap is reached in about two minutes with one Trooper bunker. Consequences:
 
+- **[Original ZC, high]** Observed armies were 30 to 40 units early, about 55 at 20:00, and 65 to 105 after 40:00, with the cap binding for long stretches. Expect real armies far below the 200 hard cap (D20).
 - Depots are an early decision, not a late one. The onboarding plan should tell new players when they hit the cap ("Supply full: build a depot or go fight").
 - The 200 cap is a natural catch-up mechanic **[Researched: population caps force attacks before a lead compounds, and let the loser rebuild faster than the winner can grow]**. A capped leader stops growing while a trailing player keeps producing.
 - Show "paused at cap" on bunkers visually (dim spawn ring), so players notice wasted production.
@@ -141,6 +144,8 @@ Linear rather than exponential so the last levels stay reachable in a 20 minute 
 
 **[Original ZC, M]** A strong league player opens with upgrades across five types to 5/5/3/2/2 before a second bunker at about 6 minutes, and prefers upgrades over a fourth bunker because "they can kill bunkers but they can't kill your upgrades". So in the original, early levels are cheap enough to buy many in the first minutes, and upgrades are the main mineral sink. The costs above are probably too expensive for that style. If Noah wants that tension (D13), lower `base` so the first three levels of a type cost about one income minute together.
 
+**[Original ZC, medium]** Casted pro games confirm the pattern: early upgrades cost about 50 per level (our Trooper base is also 50), players reach about 10 in each track by 14 minutes, and banking minerals at low upgrade levels is called "a really, really bad build". Second bunker at about 5 to 6 minutes, third at 9 to 10, about 5 by 20 minutes.
+
 **[Judgment]** The permanence point matters for snowball: upgrades cannot be destroyed, bunkers can. A player who loses bunkers keeps their upgrades, which is a built-in comeback mechanic. Keep it.
 
 ### One-time research starting values
@@ -165,7 +170,9 @@ Linear rather than exponential so the last levels stay reachable in a 20 minute 
 - Any infantry unit within about 7.8 units dies, so the whole circle is lethal to infantry.
 - A full-health bunker (5,000) dies if its center is within 2.7 units of the impact. That is the problem in D4: every player starts with one bunker, so a free 90 s nuke could eliminate players very early.
 
-Recommendations (pending D3 and D4): structures take 50% nuke damage, the first nuke is available at 3:00, and the target must be in vision. Make the warning marker the loudest thing on screen and minimap (see visual-style.md), so a nuke is always dodgeable by a player who is paying attention.
+**[Original ZC, high]** In the original, the bunker shows 50,000 hp, so a nuke's 7,500 does at most 15% of a bunker. The nuke there is an anti-army and pressure tool.
+
+Recommendations (pending D3 and D4): structures take 15% nuke damage (keeps the original ratio: at most 1,125 against a 5,000 hp bunker), the first nuke is available at 3:00, and the target must be in vision. Make the warning marker the loudest thing on screen and minimap (see visual-style.md), so a nuke is always dodgeable by a player who is paying attention.
 
 ## 8. Snowball and comeback
 
@@ -187,6 +194,7 @@ How Zone Control already handles this **[Judgment]**:
 | FFA third parties | Comeback | Two players fighting are both weaker for the third. |
 | Splash and nuke vs blobs | Comeback | Big clumped armies are the best nuke targets. |
 | Higher bounty for higher tiers | Comeback | Killing the leader's Marksmen pays more than they earn killing Troopers. |
+| Leader draws attacks | Comeback | [Original ZC, medium] In casted pro games, being far ahead on score draws everyone onto you. Works vs AI only if the AI notices the leader (ai.md). |
 | Elimination kills the loser's units | Ends games | A player with no bunkers is out, which keeps matches on time. |
 
 Do not add explicit rubber-banding (income bonus for the player who is behind) without measured evidence that games stall or snowball too early. If it is ever needed, prefer a small bounty bonus for killing units of the player with the most bunkers. It is earned, and it works through play.
@@ -204,6 +212,8 @@ FFA kingmaking (one player's choice decides who wins between two others) is not 
 | Third ring (Wardens) | 22 to 45 | 6,164 | 15% |
 | Center (Marksmen) | 0 to 22 | 1,936 | 5% |
 
+**[Original ZC, medium]** The original map is an open grid of tiles with no chokepoints, and fights happen on top of bunkers: early at the outer/second ring boundary, later near the center (D19).
+
 The center is small on purpose. It should fit only a few bunkers, which makes it the most contested ground. Crossing the map at speed 3 takes about 67 seconds, and corner to center about 47 seconds. Keep travel times in mind: a retreat that takes 40 seconds is not a retreat.
 
 ## 10. Pacing targets
@@ -215,7 +225,7 @@ The center is small on purpose. It should fit only a few bunkers, which makes it
 | Moment | Target |
 | --- | --- |
 | First fight between two players | 1:00 to 2:30 |
-| First extra bunker for a typical AI | 2:30 to 4:30 ([Original ZC, M]: a strong player waited until about 6:00; see D13) |
+| First extra bunker for a typical AI | 2:30 to 4:30 ([Original ZC]: a strong player waited until about 6:00, and observed caps suggest about 3 bunkers at 20:00 in 45-minute games; see D2, D13) |
 | First bunker in the third ring or center | 5:00 to 9:00 |
 | First elimination | 8:00 to 14:00 |
 | Winner decided | 15:00 to 25:00 (median near 20:00) |

@@ -58,6 +58,18 @@ Without hysteresis, armies oscillate at the threshold and look broken.
 
 **[Spec + Judgment]** Evaluate nuke targets every 2 seconds: sum enemy unit value plus enemy structure damage within the radius, minus 3x the value of its own units in the radius plus the radius over 3 seconds of their current movement. Fire only if the result is high and its own value in the area is zero. Never target its own army.
 
+### Lessons from the original's pro play
+
+**[Original ZC, medium unless noted]** From casted pro matches (research-notes.md). Use these to make the AI play like a person, not to make it optimal.
+
+- **Save the nuke for big moments.** Strong players do not nuke early. They nuke to break a tank push, to open their own push, or right after the enemy's nuke lands. Suggested rule: on Normal and Hard, only nuke when the target value is at least 2x a typical early army, or when 2 or more Howitzers are in the radius.
+- **Protect and hunt builders.** The builder carries the nuke and can be sniped. Kill an enemy builder when it walks near your army (35 bounty, D10); keep your own builder behind your army, and retreat it when enemies approach.
+- **Expand behind the army, not in front of it.** Strong players place new bunkers outward in their own lane and hold the center with army (D23). Gate expansion on supply: do not buy a second bunker below about 40 supply used, or while weaker than the nearest neighbor.
+- **Upgrade early, do not bank.** Spend early minerals on cheap upgrades (speed and armor first, if those tracks exist); banking at low levels was called a "really bad build".
+- **Notice the leader.** Being far ahead draws everyone onto you. On Normal and Hard, add a target-score bonus against the player with the most bunkers (owner-neutral: it applies equally to the human and AIs). This is the natural anti-snowball of the original.
+- **Do not be first to die.** When an AI is the weakest player, it should defend and trade efficiently rather than attack.
+- **Kill Howitzers before they set up.** Prefer fast units (Strikers) against Howitzers that are moving or unprotected by a shield tower.
+
 ### Crystals
 
 **[Spec]** Send 2 to 4 idle units (prefer Strikers, which are fast) to the nearest visible crystal not near a known enemy army.
