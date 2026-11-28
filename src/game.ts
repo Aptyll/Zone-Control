@@ -249,26 +249,32 @@ export class Game {
 
   // ------------------------------------------------------------------ visibility (fog hooks)
 
+  /** Once the human is eliminated (or with ?nofog) the whole map is revealed for spectating. */
+  get revealAll(): boolean {
+    return !this.world.players[this.human].alive || this.noFog;
+  }
+  noFog = new URLSearchParams(location.search).has('nofog');
+
   isVisibleAt(x: number, y: number): boolean {
-    return this.world.fog ? this.world.fog.isVisible(this.human, x, y) : true;
+    return this.revealAll || this.world.fog.isVisible(this.human, x, y);
   }
 
   unitVisible = (id: number): boolean => {
     const u = this.world.units[id];
-    if (u.owner === this.human) return true;
+    if (u.owner === this.human || this.revealAll) return true;
     return this.world.unitVisibleTo(this.human, u);
   };
 
   unitSensorOnly = (id: number): boolean => {
     const u = this.world.units[id];
-    if (u.owner === this.human || !this.world.fog) return false;
+    if (u.owner === this.human || this.revealAll) return false;
     return !this.world.fog.isVisible(this.human, u.x, u.y);
   };
 
   /** 0 hidden, 1 visible now, 2 remembered from earlier sighting. */
   structVisibility = (sid: number): 0 | 1 | 2 => {
     const s = this.world.structures[sid];
-    if (s.owner === this.human) return 1;
+    if (s.owner === this.human || this.revealAll) return 1;
     return this.world.structVisibilityFor(this.human, s);
   };
 
@@ -585,7 +591,8 @@ export class Game {
     r.drawStructureExtras(cam, this);
     drawUnits(r.ctx, w, cam, alpha, this.unitVisible, this.selection, this.unitSensorOnly);
     drawProjectiles(r.ctx, w, cam, alpha, (x, y) => this.isVisibleAt(x, y));
-    r.drawFog(cam, w, this.human);
+    if (!this.revealAll) r.drawFog(cam, w, this.human);
+    else r.fogCanvas = null;
     r.drawNukes(cam, w);
     this.effects.draw(r.ctx, cam);
     r.drawOverlay(cam, this);

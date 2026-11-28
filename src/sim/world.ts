@@ -5,6 +5,7 @@ import {
 } from '../config';
 import { Order, Player, Projectile, Structure, Unit, type Crystal, type NukeStrike, type SimEvent } from './entities';
 import { FlowFieldCache, type FlowField } from './flowfield';
+import { Fog } from './fog';
 import { buildMap, ringAt, startPositions, type MapData } from './map';
 import { Rng } from './rng';
 import { SpatialHash } from './spatial';
@@ -56,8 +57,7 @@ export class World {
   private freeUnits: number[] = [];
   private qbuf: Int32Array;
   readonly rallyGroup: number[] = [];
-  /** Fog of war (stage 5). Null means everything is visible. */
-  fog: { isVisible(player: number, x: number, y: number): boolean; isExplored(player: number, x: number, y: number): boolean } | null = null;
+  readonly fog = new Fog();
   readonly nukes: NukeStrike[] = [];
   readonly crystals: Crystal[] = [];
   /** Completed shield towers per player, rebuilt when structures change. */
@@ -105,6 +105,11 @@ export class World {
     for (const c of this.map.crystalSites) this.crystals.push({ x: c.x, y: c.y, kind: c.kind, present: true, respawnAt: 0 });
     this.recountPlayers();
     this.rebuildBlocked();
+    this.updateFog();
+  }
+
+  private updateFog(): void {
+    this.fog.update(this.units, this.unitHigh, this.structures, this.players.map((p) => p.alive));
   }
 
   get time(): number {
@@ -438,6 +443,7 @@ export class World {
     this.resolveCollisions();
     this.updateProjectiles();
     this.updateCrystals();
+    if (this.tick % 3 === 0) this.updateFog();
     this.updateBuilderReplacement();
     this.checkElimination();
   }
@@ -1109,17 +1115,18 @@ export class World {
 
   // ------------------------------------------------------------------ visibility and builder API (filled in later stages)
 
-  unitVisibleTo(_player: number, _u: Unit): boolean {
-    return true;
+  unitVisibleTo(player: number, u: Unit): boolean {
+    return u.owner === player || this.fog.isVisible(player, u.x, u.y) || this.fog.sensed(player, u.x, u.y);
   }
 
-  structVisibilityFor(_player: number, _s: Structure): 0 | 1 | 2 {
-    return 1;
+  structVisibilityFor(player: number, s: Structure): 0 | 1 | 2 {
+    if (s.owner === player || this.fog.footprintVisible(player, s)) return 1;
+    return this.fog.known[player].has(s.id) ? 2 : 0;
   }
 
-  /** Player currently holding the center watchtower, or -1. */
+  /** A player currently holding the center watchtower, or -1. */
   watchtowerController(): number {
-    return -1;
+    return this.fog.towerHolders.indexOf(true);
   }
 
   /** Snaps a structure center so its footprint lies on whole world units. */
@@ -1287,7 +1294,7 @@ export class World {
         if (type === ST.Bunker && u.buildType === ST.Bunker && Math.hypot(u.anchorX - x, u.anchorY - y) < BUILD.bunkerSpacing) return 'Too close to another bunker';
       }
     }
-    if (this.fog && !this.fog.isExplored(player, x, y)) return 'You have not explored this area';
+    if (!this.fog.isExplored(player, x, y)) return 'You have not explored this area';
     return '';
   }
 

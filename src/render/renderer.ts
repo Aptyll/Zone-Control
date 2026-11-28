@@ -428,7 +428,39 @@ export class Renderer {
     }
   }
 
-  drawFog(_cam: Camera, _world: World, _player: number): void {}
+  private fogCtx: CanvasRenderingContext2D | null = null;
+  private fogImage: ImageData | null = null;
+  private fogVersion = -1;
+
+  /** Soft fog overlay: unexplored is near black, explored but not visible is dimmed. */
+  drawFog(cam: Camera, world: World, player: number): void {
+    const fog = world.fog;
+    if (!this.fogCanvas) {
+      this.fogCanvas = document.createElement('canvas');
+      this.fogCanvas.width = fog.w;
+      this.fogCanvas.height = fog.w;
+      this.fogCtx = this.fogCanvas.getContext('2d')!;
+      this.fogImage = this.fogCtx.createImageData(fog.w, fog.w);
+      this.fogVersion = -1;
+    }
+    if (this.fogVersion !== fog.version) {
+      this.fogVersion = fog.version;
+      const vis = fog.visible[player];
+      const exp = fog.explored[player];
+      const data = this.fogImage!.data;
+      for (let i = 0; i < vis.length; i++) {
+        const o = i * 4;
+        data[o] = 3;
+        data[o + 1] = 6;
+        data[o + 2] = 14;
+        data[o + 3] = vis[i] ? 0 : exp[i] ? 115 : 205;
+      }
+      this.fogCtx!.putImageData(this.fogImage!, 0, 0);
+    }
+    const ctx = this.ctx;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(this.fogCanvas, cam.sx(0), cam.sy(0), MAP.size * cam.zoom, MAP.size * cam.zoom);
+  }
 
   drawNukes(_cam: Camera, _world: World): void {}
 

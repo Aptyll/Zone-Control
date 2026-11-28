@@ -191,6 +191,7 @@ describe('builder and economy', () => {
     const w = new World({ humanPlayer: false });
     const p = w.players[0];
     p.minerals = 1000;
+    w.fog.explored[0].fill(1);
     const b = builderOf(w, 0);
     expect(w.structCost(0, ST.Bunker)).toBe(300); // D8: first extra bunker costs the base price
     expect(w.issueBuild(0, b.id, ST.Bunker, 40, 150)).toBe(true);
@@ -219,6 +220,7 @@ describe('builder and economy', () => {
   it('cancelling a build before placement refunds it', () => {
     const w = new World({ humanPlayer: false });
     w.players[0].minerals = 500;
+    w.fog.explored[0].fill(1);
     const b = builderOf(w, 0);
     w.issueBuild(0, b.id, ST.Depot, 60, 160);
     expect(w.players[0].minerals).toBe(400);
@@ -331,5 +333,53 @@ describe('upgrades', () => {
     const w = quietWorld();
     expect(w.issueUpgrade(0, 'w0')).toBe(false);
     expect(w.players[0].level('w0')).toBe(0);
+  });
+});
+
+describe('fog of war', () => {
+  it('enemy units are hidden until in sight, explored areas stay explored', () => {
+    const w = quietWorld();
+    const enemy = w.spawnUnit(1, UT.Trooper, 100, 100)!;
+    run(w, 0.2);
+    expect(w.unitVisibleTo(0, enemy)).toBe(false);
+    const scout = w.spawnUnit(0, UT.Raider, 90, 100)!;
+    run(w, 0.2);
+    expect(w.unitVisibleTo(0, enemy)).toBe(true);
+    expect(w.fog.isExplored(0, 95, 100)).toBe(true);
+    w.killUnit(scout, -1);
+    run(w, 0.2);
+    expect(w.unitVisibleTo(0, enemy)).toBe(false);
+    expect(w.fog.isExplored(0, 95, 100)).toBe(true);
+  });
+
+  it('the watchtower grants wide vision to whoever stands next to it', () => {
+    const w = quietWorld();
+    const far = w.spawnUnit(1, UT.Trooper, 100, 140)!;
+    w.spawnUnit(0, UT.Trooper, 103, 100);
+    run(w, 0.2);
+    expect(w.watchtowerController()).toBe(0);
+    expect(w.unitVisibleTo(0, far)).toBe(true);
+    expect(w.unitVisibleTo(2, far)).toBe(false);
+  });
+
+  it('sensor towers reveal enemy units through fog', () => {
+    const w = quietWorld();
+    w.addStructure(0, ST.Sensor, 60, 140, true);
+    const enemy = w.spawnUnit(1, UT.Trooper, 60, 105)!;
+    run(w, 0.2);
+    expect(w.fog.isVisible(0, enemy.x, enemy.y)).toBe(false);
+    expect(w.unitVisibleTo(0, enemy)).toBe(true);
+  });
+
+  it('enemy structures are remembered after being seen', () => {
+    const w = quietWorld();
+    const enemyBunker = w.structures[2];
+    expect(w.structVisibilityFor(0, enemyBunker)).toBe(0);
+    const scout = w.spawnUnit(0, UT.Raider, enemyBunker.x - 8, enemyBunker.y + 8)!;
+    run(w, 0.2);
+    expect(w.structVisibilityFor(0, enemyBunker)).toBe(1);
+    w.killUnit(scout, -1);
+    run(w, 0.2);
+    expect(w.structVisibilityFor(0, enemyBunker)).toBe(2);
   });
 });
