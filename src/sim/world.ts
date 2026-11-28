@@ -598,19 +598,48 @@ export class World {
     }
   }
 
+  /**
+   * Picks a standing point just outside a footprint that is in build range and on open ground,
+   * nearest to the builder. Avoids aiming into narrow slots between buildings or map edges.
+   */
+  private approachPoint(u: Unit, x: number, y: number, half: number): [number, number] {
+    const off = half + Math.min(1.4, BUILD.buildRange * 0.6);
+    let bx = clamp(u.x, x - half - 1, x + half + 1);
+    let by = clamp(u.y, y - half - 1, y + half + 1);
+    let best = Infinity;
+    const n = 24;
+    for (let i = 0; i < n; i++) {
+      // walk the square perimeter at distance `off`
+      const t = (i / n) * 4;
+      const side = t | 0;
+      const f = (t - side) * 2 - 1;
+      const px = x + (side === 0 ? f * off : side === 1 ? off : side === 2 ? -f * off : -off);
+      const py = y + (side === 0 ? -off : side === 1 ? f * off : side === 2 ? off : -f * off);
+      if (px < 1 || py < 1 || px > MAP.size - 1 || py > MAP.size - 1) continue;
+      if (this.blocked[this.flow.cellOf(px, py)]) continue;
+      const d = (px - u.x) ** 2 + (py - u.y) ** 2;
+      if (d < best) {
+        best = d;
+        bx = px;
+        by = py;
+      }
+    }
+    return [bx, by];
+  }
+
   /** Moves a builder toward a structure footprint until it is within build range. Returns true when in range. */
   private builderApproach(u: Unit, x: number, y: number, half: number, speed: number): boolean {
     const dx = Math.max(Math.abs(u.x - x) - half, 0);
     const dy = Math.max(Math.abs(u.y - y) - half, 0);
     if (Math.hypot(dx, dy) <= BUILD.buildRange) {
       u.vx = u.vy = 0;
+      u.stuckTicks = 0;
       return true;
     }
-    // aim for the nearest point just outside the footprint
-    const ax = clamp(u.x, x - half - 1, x + half + 1);
-    const ay = clamp(u.y, y - half - 1, y + half + 1);
-    if (!u.field || u.field.version !== this.structVersion || u.goalX !== ax || u.goalY !== ay) {
-      if (!u.field || this.tick % 10 === u.id % 10) {
+    if (this.blockedVersion !== this.structVersion) this.rebuildBlocked();
+    const [ax, ay] = this.approachPoint(u, x, y, half);
+    if (!u.field || u.field.version !== this.structVersion || Math.abs(u.goalX - ax) > 1 || Math.abs(u.goalY - ay) > 1) {
+      if (!u.field || u.field.version !== this.structVersion || this.tick % 10 === u.id % 10) {
         u.field = this.getField(ax, ay);
         u.goalX = ax;
         u.goalY = ay;
@@ -620,7 +649,7 @@ export class World {
     let mx = ax - u.x;
     let my = ay - u.y;
     const d = Math.hypot(mx, my) || 1;
-    if (d > MAP.flowCell * 2.5 && u.field && (u.field.dirX[c] || u.field.dirY[c])) {
+    if (d > MAP.flowCell * 1.5 && u.field && (u.field.dirX[c] || u.field.dirY[c])) {
       mx = u.field.dirX[c];
       my = u.field.dirY[c];
     } else {
@@ -632,6 +661,10 @@ export class World {
     u.facing = Math.atan2(my, mx);
     u.x += u.vx * DT;
     u.y += u.vy * DT;
+    // stuck tracking uses last tick's net movement (collisions push the builder back after this)
+    const moved = Math.hypot(u.x - u.px, u.y - u.py);
+    if (moved < speed * DT * 0.25) u.stuckTicks++;
+    else if (u.stuckTicks > 0) u.stuckTicks--;
     return false;
   }
 
@@ -639,7 +672,14 @@ export class World {
     const type = u.buildType as StructType;
     if (u.buildSite < 0) {
       const half = STRUCT_STATS[type].size / 2;
-      if (!this.builderApproach(u, u.anchorX, u.anchorY, half, speed)) return;
+      if (!this.builderApproach(u, u.anchorX, u.anchorY, half, speed)) {
+        if (u.stuckTicks > BUILD.stuckGiveUpSeconds * SIM_HZ) {
+          this.events.push({ t: 'error', owner: u.owner, msg: "Builder can't reach that spot" });
+          this.cancelBuilderTask(u);
+          this.setIdle(u);
+        }
+        return;
+      }
       const err = this.placementError(u.owner, type, u.anchorX, u.anchorY, true);
       if (err) {
         this.events.push({ t: 'error', owner: u.owner, msg: `Can't build here: ${err}` });
@@ -732,6 +772,7 @@ export class World {
           taker = u.owner;
         }
       }
+      if (taker < 0) taker = this.groupCrystalTaker(c.x, c.y);
       if (taker < 0) continue;
       const def = CRYSTALS[c.kind];
       c.present = false;
@@ -740,6 +781,34 @@ export class World {
       this.players[taker].stats.crystalsCollected++;
       this.events.push({ t: 'crystal', owner: taker, x: c.x, y: c.y, value: def.value, kind: c.kind });
     }
+  }
+
+  /** How close a unit in a group of this size must get to its move goal to count as arrived. */
+  static arriveRadius(groupSize: number): number {
+    return 0.6 + Math.sqrt(groupSize) * 0.55;
+  }
+
+  /**
+   * A group ordered onto a crystal stops in a blob around the point, so nobody may touch it. If a
+   * unit's move goal is on the crystal and it has arrived (within its group's arrival radius),
+   * it collects the crystal anyway.
+   */
+  private groupCrystalTaker(cx: number, cy: number): number {
+    const maxR = World.arriveRadius(LIMITS.maxUnits) + 1;
+    const n = this.hash.query(cx, cy, Math.min(maxR, 12), this.qbuf);
+    let taker = -1;
+    let best = Infinity;
+    for (let k = 0; k < n; k++) {
+      const u = this.units[this.qbuf[k]];
+      if (!u.alive || (u.order !== Order.Move && u.order !== Order.AttackMove && u.order !== Order.Idle)) continue;
+      if (Math.hypot(u.goalX - cx, u.goalY - cy) > CRYSTAL_PICKUP_RADIUS) continue;
+      const d = Math.hypot(u.x - u.goalX, u.y - u.goalY);
+      if (d <= World.arriveRadius(u.groupSize) + 0.5 && d < best) {
+        best = d;
+        taker = u.owner;
+      }
+    }
+    return taker;
   }
 
   /** A player with bunkers but no builder gets a free replacement after a delay, so nobody soft-locks. */
@@ -916,7 +985,7 @@ export class World {
     const gx = u.goalX - u.x;
     const gy = u.goalY - u.y;
     const d = Math.hypot(gx, gy);
-    const arriveR = 0.6 + Math.sqrt(u.groupSize) * 0.55;
+    const arriveR = World.arriveRadius(u.groupSize);
     if (d < arriveR || u.arrived) {
       this.setIdle(u);
       u.vx = 0;
@@ -1086,7 +1155,7 @@ export class World {
   }
 
   damageStruct(s: Structure, base: number, attacker: number): void {
-    const dmg = Math.max(COMBAT.minDamage, base - STRUCT_STATS[s.type].armor) /
+    const dmg = Math.max(COMBAT.minDamage, base - STRUCT_STATS[s.type].armor) * COMBAT.structureDamageMult /
       (1 + COMBAT.armorScale * this.auraArmor(s.owner, s.x, s.y));
     s.hp -= dmg;
     if (this.tick - s.lastHitTick > SIM_HZ * 8) {

@@ -241,6 +241,16 @@ describe('builder and economy', () => {
     expect(c.present).toBe(true);
   });
 
+  it('a big group ordered onto a crystal collects it even though it stops in a blob', () => {
+    const w = quietWorld();
+    const c = w.crystals.find((c) => c.kind === 1)!;
+    const ids = spawnGroup(w, 2, UT.Trooper, c.x - 12, c.y, 16);
+    w.issue({ t: 'move', player: 2, units: ids, x: c.x, y: c.y, attack: false });
+    run(w, 12);
+    expect(c.present).toBe(false);
+    expect(w.players[2].minerals).toBe(100);
+  });
+
   it('builder repairs damaged structures and produces a Howitzer', () => {
     const w = new World({ humanPlayer: false });
     const home = w.structures[0];
