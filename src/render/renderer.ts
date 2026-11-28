@@ -143,16 +143,16 @@ export class Renderer {
       const w = (x1 - x0) * z;
       const h = (y1 - y0) * z;
       if (sx > cam.w || sy > cam.h || sx + w < 0 || sy + h < 0) continue;
-      ctx.fillStyle = GROUND.void;
+      ctx.fillStyle = GROUND.bay;
       ctx.fillRect(sx, sy, w, h);
-      ctx.fillStyle = rgba(TEAM[p], 0.07);
+      ctx.fillStyle = rgba(TEAM[p], 0.12);
       ctx.fillRect(sx, sy, w, h);
       // hazard stripes mark it as off limits
       ctx.save();
       ctx.beginPath();
       ctx.rect(sx, sy, w, h);
       ctx.clip();
-      ctx.strokeStyle = rgba(TEAM[p], 0.08);
+      ctx.strokeStyle = rgba(TEAM[p], 0.16);
       ctx.lineWidth = Math.max(2, 0.8 * z);
       for (let d = -h; d < w; d += 3 * z) {
         ctx.beginPath();

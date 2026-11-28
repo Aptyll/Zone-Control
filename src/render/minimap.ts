@@ -52,7 +52,7 @@ export class Minimap {
     for (let p = 0; p < 4; p++) {
       const [x0, y0, x1, y1] = bayRect(p);
       if (x1 <= x0) continue;
-      ctx.fillStyle = GROUND.void;
+      ctx.fillStyle = GROUND.bay;
       ctx.fillRect(x0 * k, y0 * k, (x1 - x0) * k, (y1 - y0) * k);
       ctx.strokeStyle = rgba(TEAM[p], 0.6);
       ctx.strokeRect(x0 * k + 0.5, y0 * k + 0.5, (x1 - x0) * k - 1, (y1 - y0) * k - 1);

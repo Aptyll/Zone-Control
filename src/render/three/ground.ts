@@ -18,6 +18,7 @@ export function createGround(paint: Texture): { mesh: Mesh; setPixelSize: (world
   const mat = new ShaderMaterial({
     uniforms: {
       uVoid: { value: new Color(GROUND.void) },
+      uBayFloor: { value: new Color(GROUND.bay) },
       uRing: { value: GROUND.ring.map((c) => new Color(c).multiplyScalar(g.brightness)) },
       uLine: { value: GROUND.ringLine.map((c) => new Color(c)) },
       uHalf: { value: new Vector4(...RING_HALF) },
@@ -40,6 +41,7 @@ export function createGround(paint: Texture): { mesh: Mesh; setPixelSize: (world
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uVoid;
+      uniform vec3 uBayFloor;
       uniform vec3 uRing[4];
       uniform vec3 uLine[4];
       uniform vec4 uHalf;
@@ -74,7 +76,7 @@ export function createGround(paint: Texture): { mesh: Mesh; setPixelSize: (world
           vec4 t = texture2D(uPaint, vec2(vW.x / uSize, 1.0 - vW.y / uSize));
           if (bay) {
             // a bay is a pit cut out of the board: painted floor, shaded by its walls
-            col = mix(uVoid, t.rgb, t.a);
+            col = mix(uBayFloor, t.rgb, t.a);
             col *= mix(0.35, 1.0, smoothstep(0.0, uTile * 0.22, e));
           } else {
             col *= 1.0 + (hash(cell) - 0.5) * 2.0 * uVary;
