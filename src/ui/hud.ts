@@ -327,7 +327,7 @@ export class Hud {
         <h1>${won ? 'VICTORY' : 'DEFEAT'}</h1>
         <p class="tag">${won ? 'Every enemy bunker is rubble. The zone is yours.' : over ? `${this.playerName(winner)} controls the zone.` : 'All of your bunkers have fallen.'}</p>
         <p class="small muted">Match time ${mins}:${String(secs).padStart(2, '0')}</p>
-        <table class="stats"><thead><tr><th>Player</th><th></th><th>Kills</th><th>Losses</th><th>Minerals</th><th>Bunkers built</th><th>Bunkers lost</th><th>Buildings razed</th><th>Nukes</th></tr></thead><tbody>${rows}</tbody></table>
+        <table class="stats"><thead><tr><th>Player</th><th></th><th>Kills</th><th>Losses</th><th>Minerals earned</th><th>Bunkers built</th><th>Bunkers lost</th><th>Buildings razed</th><th>Nukes</th></tr></thead><tbody>${rows}</tbody></table>
         <div class="screen-actions">
           <button id="again-btn" class="big-btn">Play again</button>
           <button id="menu-btn" class="ghost-btn">Change difficulty</button>
