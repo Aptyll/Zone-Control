@@ -1,0 +1,182 @@
+import type { Camera } from './camera';
+
+const MAX_PARTICLES = 5000;
+
+/** Client side visual effects: particles, rings, floating text. Never affects the simulation. */
+export class Effects {
+  private n = 0;
+  private x = new Float32Array(MAX_PARTICLES);
+  private y = new Float32Array(MAX_PARTICLES);
+  private vx = new Float32Array(MAX_PARTICLES);
+  private vy = new Float32Array(MAX_PARTICLES);
+  private life = new Float32Array(MAX_PARTICLES);
+  private maxLife = new Float32Array(MAX_PARTICLES);
+  private size = new Float32Array(MAX_PARTICLES);
+  private color: string[] = new Array(MAX_PARTICLES).fill('#fff');
+
+  rings: Array<{ x: number; y: number; r0: number; r1: number; t: number; dur: number; color: string; width: number }> = [];
+  texts: Array<{ x: number; y: number; text: string; t: number; dur: number; color: string; size: number }> = [];
+  flashes: Array<{ x: number; y: number; r: number; t: number; dur: number; color: string }> = [];
+  markers: Array<{ x: number; y: number; t: number; color: string }> = [];
+  shake = 0;
+
+  particle(x: number, y: number, vx: number, vy: number, life: number, size: number, color: string): void {
+    let i = this.n;
+    if (i >= MAX_PARTICLES) {
+      i = (Math.random() * MAX_PARTICLES) | 0; // overwrite a random one when saturated
+    } else {
+      this.n++;
+    }
+    this.x[i] = x;
+    this.y[i] = y;
+    this.vx[i] = vx;
+    this.vy[i] = vy;
+    this.life[i] = life;
+    this.maxLife[i] = life;
+    this.size[i] = size;
+    this.color[i] = color;
+  }
+
+  burst(x: number, y: number, count: number, speed: number, life: number, size: number, color: string): void {
+    for (let k = 0; k < count; k++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = speed * (0.3 + Math.random() * 0.7);
+      this.particle(x, y, Math.cos(a) * s, Math.sin(a) * s, life * (0.6 + Math.random() * 0.4), size * (0.6 + Math.random() * 0.6), color);
+    }
+  }
+
+  ring(x: number, y: number, r0: number, r1: number, dur: number, color: string, width = 0.3): void {
+    this.rings.push({ x, y, r0, r1, t: 0, dur, color, width });
+  }
+
+  flash(x: number, y: number, r: number, dur: number, color: string): void {
+    this.flashes.push({ x, y, r, t: 0, dur, color });
+  }
+
+  text(x: number, y: number, text: string, color: string, size = 1, dur = 1.1): void {
+    this.texts.push({ x, y, text, t: 0, dur, color, size });
+  }
+
+  marker(x: number, y: number, color: string): void {
+    this.markers.push({ x, y, t: 0, color });
+  }
+
+  update(dt: number): void {
+    let w = 0;
+    for (let i = 0; i < this.n; i++) {
+      const l = this.life[i] - dt;
+      if (l <= 0) continue;
+      this.life[w] = l;
+      this.maxLife[w] = this.maxLife[i];
+      const drag = 1 - 2.5 * dt;
+      this.vx[w] = this.vx[i] * drag;
+      this.vy[w] = this.vy[i] * drag;
+      this.x[w] = this.x[i] + this.vx[w] * dt;
+      this.y[w] = this.y[i] + this.vy[w] * dt;
+      this.size[w] = this.size[i];
+      this.color[w] = this.color[i];
+      w++;
+    }
+    this.n = w;
+    for (const r of this.rings) r.t += dt;
+    this.rings = this.rings.filter((r) => r.t < r.dur);
+    for (const t of this.texts) t.t += dt;
+    this.texts = this.texts.filter((t) => t.t < t.dur);
+    for (const f of this.flashes) f.t += dt;
+    this.flashes = this.flashes.filter((f) => f.t < f.dur);
+    for (const m of this.markers) m.t += dt;
+    this.markers = this.markers.filter((m) => m.t < 0.6);
+    this.shake = Math.max(0, this.shake - dt * 2.5);
+  }
+
+  draw(ctx: CanvasRenderingContext2D, cam: Camera): void {
+    const z = cam.zoom;
+    const b = cam.bounds(4);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const f of this.flashes) {
+      if (f.x < b.x0 || f.x > b.x1 || f.y < b.y0 || f.y > b.y1) continue;
+      const k = 1 - f.t / f.dur;
+      const sx = cam.sx(f.x);
+      const sy = cam.sy(f.y);
+      const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, f.r * z);
+      g.addColorStop(0, f.color);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = k;
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(sx, sy, f.r * z, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    // particles, batched by colour
+    const byColor = new Map<string, number[]>();
+    for (let i = 0; i < this.n; i++) {
+      const x = this.x[i];
+      const y = this.y[i];
+      if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) continue;
+      let arr = byColor.get(this.color[i]);
+      if (!arr) byColor.set(this.color[i], (arr = []));
+      arr.push(i);
+    }
+    for (const [color, idx] of byColor) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      for (const i of idx) {
+        const k = this.life[i] / this.maxLife[i];
+        const s = Math.max(0.6, this.size[i] * z * k);
+        ctx.rect(cam.sx(this.x[i]) - s / 2, cam.sy(this.y[i]) - s / 2, s, s);
+      }
+      ctx.fill();
+    }
+    for (const r of this.rings) {
+      const k = r.t / r.dur;
+      const rad = (r.r0 + (r.r1 - r.r0) * easeOut(k)) * z;
+      ctx.globalAlpha = 1 - k;
+      ctx.strokeStyle = r.color;
+      ctx.lineWidth = Math.max(1, r.width * z * (1 - k * 0.6));
+      ctx.beginPath();
+      ctx.arc(cam.sx(r.x), cam.sy(r.y), rad, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+    // command markers
+    for (const m of this.markers) {
+      const k = m.t / 0.6;
+      ctx.globalAlpha = 1 - k;
+      ctx.strokeStyle = m.color;
+      ctx.lineWidth = 2;
+      const sx = cam.sx(m.x);
+      const sy = cam.sy(m.y);
+      const r = (1.4 - k) * 0.9 * z;
+      ctx.beginPath();
+      ctx.arc(sx, sy, Math.max(3, r), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(sx, sy, Math.max(2, r * 0.45), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    // floating text
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const t of this.texts) {
+      if (t.x < b.x0 || t.x > b.x1 || t.y < b.y0 || t.y > b.y1) continue;
+      const k = t.t / t.dur;
+      const sx = cam.sx(t.x);
+      const sy = cam.sy(t.y) - k * 2.2 * z;
+      ctx.globalAlpha = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
+      ctx.font = `700 ${Math.round(Math.max(12, Math.min(26, 1.05 * z * t.size)))}px Rajdhani, system-ui, sans-serif`;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+      ctx.strokeText(t.text, sx, sy);
+      ctx.fillStyle = t.color;
+      ctx.fillText(t.text, sx, sy);
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+function easeOut(t: number): number {
+  return 1 - (1 - t) * (1 - t);
+}

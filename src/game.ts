@@ -1,11 +1,20 @@
-import { DT, SIM_HZ, WATCHTOWER } from './config';
+import { DT, SIM_HZ, ST, START, STRUCT_STATS, UNIT_STATS, UT, WATCHTOWER, type Difficulty } from './config';
 import { Camera } from './render/camera';
+import { Effects } from './render/effects';
+import { drawProjectiles, drawUnits } from './render/drawUnits';
 import { Minimap, type MinimapView } from './render/minimap';
+import { TEAM, TEAM_LIGHT } from './render/palette';
 import { Renderer } from './render/renderer';
 import { Input } from './input/input';
 import { World } from './sim/world';
 import { startPositions } from './sim/map';
-import { START } from './config';
+import type { Hud } from './ui/hud';
+import type { Sfx } from './audio/sfx';
+
+export interface GameOptions {
+  difficulty: Difficulty;
+  seed?: number;
+}
 
 export class Game {
   world: World;
@@ -13,22 +22,61 @@ export class Game {
   readonly renderer: Renderer;
   readonly minimap: Minimap;
   readonly input: Input;
+  readonly effects = new Effects();
+  hud: Hud | null = null;
+  audio: Sfx | null = null;
   readonly human = 0;
+  readonly selection = new Set<number>();
+  readonly selStructs = new Set<number>();
+  playing = false;
+  paused = false;
+  speed = 1;
   private acc = 0;
   private last = 0;
-  paused = false;
   private raf = 0;
+  private pings: Array<{ x: number; y: number; age: number; color: string }> = [];
+  fps = 60;
+  frameMs = 0;
+  simMs = 0;
+  options: GameOptions;
 
-  constructor(canvas: HTMLCanvasElement, minimapCanvas: HTMLCanvasElement) {
-    this.world = new World();
+  constructor(canvas: HTMLCanvasElement, minimapCanvas: HTMLCanvasElement, options: GameOptions) {
+    this.options = options;
+    this.world = this.createWorld();
     this.renderer = new Renderer(canvas, this.world);
     this.minimap = new Minimap(minimapCanvas, this.world);
     this.input = new Input(this, canvas, minimapCanvas);
-    const [hx, hy] = startPositions(START.cornerInset)[this.human];
-    this.cam.x = hx + 18;
-    this.cam.y = hy - 12;
+    this.resetCamera();
     this.renderer.resize(this.cam);
     window.addEventListener('resize', () => this.renderer.resize(this.cam));
+  }
+
+  private createWorld(): World {
+    const d = this.options.difficulty;
+    return new World({ seed: this.options.seed, difficulties: [d, d, d, d], humanPlayer: true });
+  }
+
+  resetCamera(): void {
+    const [hx, hy] = startPositions(START.cornerInset)[this.human];
+    this.cam.x = hx + 16;
+    this.cam.y = hy - 10;
+    this.cam.zoom = 14;
+  }
+
+  restart(options?: Partial<GameOptions>): void {
+    this.options = { ...this.options, ...options };
+    this.world = this.createWorld();
+    this.selection.clear();
+    this.selStructs.clear();
+    this.effects.rings = [];
+    this.effects.texts = [];
+    this.pings = [];
+    this.acc = 0;
+    this.paused = false;
+    this.resetCamera();
+    this.input.setMode({ kind: 'normal' });
+    this.hud?.onRestart();
+    this.playing = true;
   }
 
   start(): void {
@@ -44,41 +92,527 @@ export class Game {
     cancelAnimationFrame(this.raf);
   }
 
-  private frame(now: number): void {
-    let dt = (now - this.last) / 1000;
-    this.last = now;
-    if (dt > 0.25) dt = 0.25; // avoid spiral of death after tab switches
-    this.input.update(dt);
-    if (!this.paused) {
-      this.acc += dt;
-      while (this.acc >= DT) {
-        this.world.step();
-        this.acc -= DT;
-      }
-    }
-    const alpha = this.acc * SIM_HZ;
-    this.render(alpha, dt);
+  togglePause(): void {
+    if (!this.playing) return;
+    this.paused = !this.paused;
+    this.hud?.onPause(this.paused);
   }
 
-  private render(_alpha: number, dt: number): void {
+  private frame(now: number): void {
+    const t0 = performance.now();
+    let dt = (now - this.last) / 1000;
+    this.last = now;
+    if (dt > 0) this.fps = this.fps * 0.95 + (1 / dt) * 0.05;
+    if (dt > 0.25) dt = 0.25; // avoid a spiral of death after tab switches
+    this.input.update(dt);
+    if (this.playing && !this.paused) {
+      this.acc += dt * this.speed;
+      const s0 = performance.now();
+      let steps = 0;
+      while (this.acc >= DT && steps < 8) {
+        this.world.step();
+        this.afterStep();
+        this.acc -= DT;
+        steps++;
+      }
+      if (steps === 8) this.acc = 0;
+      const sm = performance.now() - s0;
+      this.simMs = this.simMs * 0.9 + sm * 0.1;
+    }
+    const alpha = this.playing && !this.paused ? Math.min(1, this.acc * SIM_HZ) : 1;
+    this.effects.update(this.paused ? 0 : dt);
+    for (const p of this.pings) p.age += dt;
+    this.pings = this.pings.filter((p) => p.age < 1.5);
+    this.render(alpha, dt);
+    this.hud?.update(dt);
+    this.frameMs = this.frameMs * 0.9 + (performance.now() - t0) * 0.1;
+  }
+
+  /** Runs after each simulation step: consumes events and prunes dead selections. */
+  private afterStep(): void {
+    const w = this.world;
+    for (const ev of w.events) this.onEvent(ev);
+    w.events.length = 0;
+    for (const id of this.selection) if (!w.units[id].alive || w.units[id].owner !== this.human) this.selection.delete(id);
+    for (const id of this.selStructs) if (!w.structures[id].alive) this.selStructs.delete(id);
+  }
+
+  private onEvent(ev: World['events'][number]): void {
+    const fx = this.effects;
+    const me = this.human;
+    switch (ev.t) {
+      case 'death': {
+        if (!this.isVisibleAt(ev.x, ev.y)) break;
+        const col = TEAM_LIGHT[ev.owner];
+        const big = ev.type === UT.Howitzer;
+        fx.burst(ev.x, ev.y, big ? 22 : 9, big ? 9 : 6, 0.55, big ? 0.45 : 0.3, col);
+        fx.ring(ev.x, ev.y, 0.2, big ? 3 : 1.6, 0.35, col, 0.18);
+        if (ev.killer === me && ev.bounty > 0) fx.text(ev.x, ev.y - 0.6, `+${ev.bounty}`, '#6fd3ff', 0.9);
+        this.audio?.death(ev.type, this.onScreen(ev.x, ev.y));
+        break;
+      }
+      case 'structDeath': {
+        const col = TEAM_LIGHT[ev.owner];
+        fx.burst(ev.x, ev.y, 70, 16, 1.2, 0.6, col);
+        fx.burst(ev.x, ev.y, 40, 10, 1.5, 0.5, '#ffb347');
+        fx.flash(ev.x, ev.y, ev.size * 3.5, 0.6, '#ffd9a0');
+        fx.ring(ev.x, ev.y, ev.size, ev.size * 4, 0.8, col, 0.5);
+        if (ev.killer === me && ev.bounty > 0) fx.text(ev.x, ev.y, `+${ev.bounty}`, '#6fd3ff', 1.6, 1.6);
+        if (this.onScreen(ev.x, ev.y)) fx.shake = Math.min(1, fx.shake + 0.6);
+        this.audio?.structDeath(this.onScreen(ev.x, ev.y));
+        if (ev.type === ST.Bunker) {
+          this.hud?.notice(
+            ev.owner === me
+              ? 'Your bunker was destroyed!'
+              : `${this.playerName(ev.owner)} lost a bunker${ev.killer === me ? ' to you' : ''}`,
+            ev.owner === me ? 'bad' : 'info',
+          );
+        }
+        break;
+      }
+      case 'hit':
+        if (ev.splash > 0 && this.isVisibleAt(ev.x, ev.y)) {
+          fx.burst(ev.x, ev.y, 10, 8, 0.4, 0.35, '#ffb347');
+          fx.ring(ev.x, ev.y, 0.3, ev.splash, 0.3, '#ffcf87', 0.25);
+          this.audio?.boom(this.onScreen(ev.x, ev.y), 0.5);
+        } else if (this.cam.zoom > 9 && this.isVisibleAt(ev.x, ev.y) && Math.random() < 0.5) {
+          fx.particle(ev.x, ev.y, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, 0.15, 0.25, '#fff4d6');
+        }
+        break;
+      case 'shot':
+        if (this.onScreen(ev.x, ev.y) && this.isVisibleAt(ev.x, ev.y)) this.audio?.shot(ev.type);
+        break;
+      case 'crystal':
+        if (ev.owner === me) {
+          fx.text(ev.x, ev.y - 0.5, `+${ev.value}`, '#c8a6ff', 1.2, 1.4);
+          this.audio?.pickup();
+        }
+        if (this.isVisibleAt(ev.x, ev.y)) fx.burst(ev.x, ev.y, 14, 6, 0.6, 0.3, '#e3d1ff');
+        break;
+      case 'built':
+        if (ev.owner === me) {
+          this.hud?.notice(`${STRUCT_STATS[ev.type].name} complete`, 'good');
+          this.audio?.built();
+          fx.ring(ev.x, ev.y, 1, 6, 0.6, TEAM[me], 0.3);
+        }
+        break;
+      case 'upgrade':
+        if (ev.owner === me) this.audio?.upgrade();
+        break;
+      case 'underAttack':
+        if (ev.owner === me) {
+          this.hud?.notice('Your base is under attack', 'warn', 'underAttack');
+          this.pings.push({ x: ev.x, y: ev.y, age: 0, color: '#ff4a5a' });
+          this.audio?.alert();
+        }
+        break;
+      case 'eliminated':
+        this.hud?.notice(ev.player === me ? 'You have been eliminated' : `${this.playerName(ev.player)} has been eliminated`, ev.player === me ? 'bad' : 'big');
+        this.audio?.eliminated();
+        break;
+      case 'nukeLaunch':
+        this.hud?.notice(ev.owner === me ? 'Nuke launched' : 'Nuclear launch detected!', ev.owner === me ? 'info' : 'bad');
+        this.pings.push({ x: ev.x, y: ev.y, age: 0, color: '#ff3030' });
+        this.audio?.nukeWarning();
+        break;
+      case 'nukeBlast':
+        fx.flash(ev.x, ev.y, 22, 1.2, '#fff1c9');
+        fx.ring(ev.x, ev.y, 1, 16, 1.0, '#ffb347', 1.2);
+        fx.ring(ev.x, ev.y, 1, 22, 1.4, '#ff5a3a', 0.6);
+        fx.burst(ev.x, ev.y, 160, 22, 1.6, 0.7, '#ffcf87');
+        fx.burst(ev.x, ev.y, 80, 14, 2.2, 0.9, '#ff6a3a');
+        fx.shake = 1.5;
+        this.audio?.nukeBlast();
+        break;
+      case 'gameOver':
+        this.hud?.showEnd(ev.winner);
+        break;
+      case 'spawn':
+        break;
+      case 'error':
+        if (ev.owner === me) {
+          this.hud?.notice(ev.msg, 'warn');
+          this.audio?.error();
+        }
+        break;
+    }
+  }
+
+  playerName(i: number): string {
+    return this.hud?.playerName(i) ?? `Player ${i + 1}`;
+  }
+
+  onScreen(x: number, y: number): boolean {
+    const b = this.cam.bounds(2);
+    return x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
+  }
+
+  // ------------------------------------------------------------------ visibility (fog hooks)
+
+  isVisibleAt(x: number, y: number): boolean {
+    return this.world.fog ? this.world.fog.isVisible(this.human, x, y) : true;
+  }
+
+  unitVisible = (id: number): boolean => {
+    const u = this.world.units[id];
+    if (u.owner === this.human) return true;
+    return this.world.unitVisibleTo(this.human, u);
+  };
+
+  unitSensorOnly = (id: number): boolean => {
+    const u = this.world.units[id];
+    if (u.owner === this.human || !this.world.fog) return false;
+    return !this.world.fog.isVisible(this.human, u.x, u.y);
+  };
+
+  /** 0 hidden, 1 visible now, 2 remembered from earlier sighting. */
+  structVisibility = (sid: number): 0 | 1 | 2 => {
+    const s = this.world.structures[sid];
+    if (s.owner === this.human) return 1;
+    return this.world.structVisibilityFor(this.human, s);
+  };
+
+  // ------------------------------------------------------------------ selection
+
+  selectBox(x0: number, y0: number, x1: number, y1: number, add: boolean): void {
+    const w = this.world;
+    const army: number[] = [];
+    const builders: number[] = [];
+    for (let i = 0; i < w.unitHigh; i++) {
+      const u = w.units[i];
+      if (!u.alive || u.owner !== this.human) continue;
+      if (u.x + u.radius < x0 || u.x - u.radius > x1 || u.y + u.radius < y0 || u.y - u.radius > y1) continue;
+      (u.type === UT.Builder ? builders : army).push(i);
+    }
+    const picked = army.length ? army : builders;
+    if (picked.length) {
+      if (!add) this.clearSelection();
+      this.selStructs.clear();
+      for (const id of picked) this.selection.add(id);
+      this.audio?.select();
+      this.hud?.onSelectionChange();
+      return;
+    }
+    const structs = w.structures.filter((s) => s.alive && s.owner === this.human &&
+      s.x + s.half >= x0 && s.x - s.half <= x1 && s.y + s.half >= y0 && s.y - s.half <= y1);
+    if (structs.length) {
+      if (!add) this.clearSelection();
+      this.selection.clear();
+      for (const s of structs) this.selStructs.add(s.id);
+      this.audio?.select();
+    } else if (!add) {
+      this.clearSelection();
+    }
+    this.hud?.onSelectionChange();
+  }
+
+  selectAt(x: number, y: number, add: boolean, double: boolean): void {
+    const w = this.world;
+    let best = -1;
+    let bestD = Infinity;
+    for (let i = 0; i < w.unitHigh; i++) {
+      const u = w.units[i];
+      if (!u.alive || u.owner !== this.human) continue;
+      const d = Math.hypot(u.x - x, u.y - y) - u.radius;
+      if (d < 0.6 && d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    if (best >= 0) {
+      const type = w.units[best].type;
+      if (!add) this.clearSelection();
+      if (double) {
+        const b = this.cam.bounds();
+        for (let i = 0; i < w.unitHigh; i++) {
+          const u = w.units[i];
+          if (u.alive && u.owner === this.human && u.type === type && u.x > b.x0 && u.x < b.x1 && u.y > b.y0 && u.y < b.y1) {
+            this.selection.add(i);
+          }
+        }
+      } else if (add && this.selection.has(best)) {
+        this.selection.delete(best);
+      } else {
+        this.selection.add(best);
+      }
+      this.selStructs.clear();
+      this.audio?.select();
+      this.hud?.onSelectionChange();
+      return;
+    }
+    const s = w.structures.find((s) => s.alive && Math.abs(s.x - x) <= s.half && Math.abs(s.y - y) <= s.half);
+    if (s && s.owner === this.human) {
+      if (!add) this.clearSelection();
+      this.selection.clear();
+      if (double && s.type === ST.Bunker) this.selectBunkers();
+      else this.selStructs.add(s.id);
+      this.audio?.select();
+    } else if (!add) {
+      this.clearSelection();
+    }
+    this.hud?.onSelectionChange();
+  }
+
+  clearSelection(): void {
+    this.selection.clear();
+    this.selStructs.clear();
+    this.hud?.onSelectionChange();
+  }
+
+  selectArmy(): void {
+    this.clearSelection();
+    const w = this.world;
+    for (let i = 0; i < w.unitHigh; i++) {
+      const u = w.units[i];
+      if (u.alive && u.owner === this.human && u.type !== UT.Builder) this.selection.add(i);
+    }
+    this.audio?.select();
+    this.hud?.onSelectionChange();
+    this.hud?.hint('army');
+  }
+
+  selectBunkers(): void {
+    this.clearSelection();
+    for (const s of this.world.structures) {
+      if (s.alive && s.owner === this.human && s.type === ST.Bunker) this.selStructs.add(s.id);
+    }
+    this.audio?.select();
+    this.hud?.onSelectionChange();
+    this.hud?.hint('bunkers');
+  }
+
+  selectBuilders(): void {
+    this.clearSelection();
+    const w = this.world;
+    for (let i = 0; i < w.unitHigh; i++) {
+      const u = w.units[i];
+      if (u.alive && u.owner === this.human && u.type === UT.Builder) this.selection.add(i);
+    }
+    this.audio?.select();
+    this.hud?.onSelectionChange();
+    this.hud?.hint('builder');
+  }
+
+  selectionHasArmy(): boolean {
+    for (const id of this.selection) if (this.world.units[id].type !== UT.Builder) return true;
+    return false;
+  }
+
+  selectionHasBuilder(): boolean {
+    for (const id of this.selection) if (this.world.units[id].type === UT.Builder) return true;
+    return false;
+  }
+
+  selectedBuilders(): number[] {
+    return [...this.selection].filter((id) => this.world.units[id].type === UT.Builder);
+  }
+
+  selectedArmy(): number[] {
+    return [...this.selection].filter((id) => this.world.units[id].type !== UT.Builder);
+  }
+
+  centerOnSelection(): void {
+    const w = this.world;
+    let sx = 0;
+    let sy = 0;
+    let n = 0;
+    for (const id of this.selection) {
+      sx += w.units[id].x;
+      sy += w.units[id].y;
+      n++;
+    }
+    for (const id of this.selStructs) {
+      sx += w.structures[id].x;
+      sy += w.structures[id].y;
+      n++;
+    }
+    if (!n) {
+      const home = w.structures.find((s) => s.alive && s.owner === this.human && s.type === ST.Bunker);
+      if (!home) return;
+      sx = home.x;
+      sy = home.y;
+      n = 1;
+    }
+    this.cam.x = sx / n;
+    this.cam.y = sy / n;
+    this.cam.clamp();
+  }
+
+  // ------------------------------------------------------------------ commands
+
+  /** Right-click: move, attack, rally, or builder action depending on selection and target. */
+  commandSmart(x: number, y: number, fromMinimap: boolean): void {
+    const w = this.world;
+    const army = this.selectedArmy();
+    const builders = this.selectedBuilders();
+    if (!army.length && !builders.length) {
+      if ([...this.selStructs].some((id) => w.structures[id].type === ST.Bunker)) {
+        w.issue({ t: 'rally', player: this.human, x, y });
+        this.effects.marker(x, y, '#7dff9a');
+        this.hud?.hint('rally');
+        this.audio?.order();
+      }
+      return;
+    }
+    if (army.length) {
+      let targeted = false;
+      if (!fromMinimap) {
+        const e = w.findEnemyUnit(this.human, x, y, 1.2);
+        if (e >= 0 && this.unitVisible(e)) {
+          w.issue({ t: 'attack', player: this.human, units: army, target: e, isStruct: false });
+          targeted = true;
+        } else {
+          const s = w.structures.find((s) => s.alive && s.owner !== this.human &&
+            Math.abs(s.x - x) <= s.half && Math.abs(s.y - y) <= s.half && this.structVisibility(s.id) > 0);
+          if (s) {
+            w.issue({ t: 'attack', player: this.human, units: army, target: s.id, isStruct: true });
+            targeted = true;
+          }
+        }
+      }
+      if (targeted) {
+        this.effects.marker(x, y, '#ff5a5a');
+      } else {
+        w.issue({ t: 'move', player: this.human, units: army, x, y, attack: false });
+        this.effects.marker(x, y, '#7dff9a');
+        this.hud?.hint('move');
+      }
+      this.audio?.order();
+    }
+    if (builders.length) {
+      this.builderSmart(builders, x, y);
+      if (!army.length) this.effects.marker(x, y, '#7dff9a');
+    }
+  }
+
+  /** Builder right-click behaviour (repair / resume construction / move). */
+  builderSmart(builders: number[], x: number, y: number): void {
+    const w = this.world;
+    const s = w.structures.find((s) => s.alive && s.owner === this.human &&
+      Math.abs(s.x - x) <= s.half + 0.5 && Math.abs(s.y - y) <= s.half + 0.5);
+    if (s && (!s.built || s.hp < s.maxHp)) {
+      for (const b of builders) w.issueRepair(this.human, b, s.id);
+    } else {
+      w.issue({ t: 'move', player: this.human, units: builders, x, y, attack: false });
+    }
+    this.audio?.order();
+  }
+
+  commandAttackMove(x: number, y: number): void {
+    const army = this.selectedArmy();
+    if (!army.length) return;
+    this.world.issue({ t: 'move', player: this.human, units: army, x, y, attack: true });
+    this.effects.marker(x, y, '#ff5a5a');
+    this.audio?.order();
+    this.hud?.hint('attack');
+  }
+
+  /** A + left click: attack a clicked enemy directly, otherwise attack-move to the point. */
+  commandAttackClick(x: number, y: number): void {
+    const w = this.world;
+    const army = this.selectedArmy();
+    if (!army.length) return;
+    const e = w.findEnemyUnit(this.human, x, y, 1.2);
+    if (e >= 0 && this.unitVisible(e)) {
+      w.issue({ t: 'attack', player: this.human, units: army, target: e, isStruct: false });
+      this.effects.marker(x, y, '#ff5a5a');
+      this.audio?.order();
+      return;
+    }
+    const s = w.structures.find((s) => s.alive && s.owner !== this.human &&
+      Math.abs(s.x - x) <= s.half && Math.abs(s.y - y) <= s.half && this.structVisibility(s.id) > 0);
+    if (s) {
+      w.issue({ t: 'attack', player: this.human, units: army, target: s.id, isStruct: true });
+      this.effects.marker(x, y, '#ff5a5a');
+      this.audio?.order();
+      return;
+    }
+    this.commandAttackMove(x, y);
+  }
+
+  commandStop(): void {
+    const ids = [...this.selection];
+    if (ids.length) this.world.issue({ t: 'stop', player: this.human, units: ids });
+  }
+
+  commandBuild(struct: number, x: number, y: number): boolean {
+    const builders = this.selectedBuilders();
+    if (!builders.length) return false;
+    const ok = this.world.issueBuild(this.human, builders[0], struct, x, y);
+    if (ok) {
+      this.audio?.order();
+      this.effects.marker(x, y, '#7dff9a');
+    } else {
+      this.audio?.error();
+    }
+    return ok;
+  }
+
+  commandNuke(x: number, y: number): boolean {
+    const ok = this.world.issueNuke(this.human, x, y);
+    if (!ok) this.audio?.error();
+    return ok;
+  }
+
+  // ------------------------------------------------------------------ rendering
+
+  private render(alpha: number, dt: number): void {
     const r = this.renderer;
+    const cam = this.cam;
+    const w = this.world;
     r.time += dt;
     r.beginFrame();
-    r.drawGround(this.cam);
-    r.drawRocks(this.cam);
-    r.drawWatchtower(this.cam, -1, WATCHTOWER.captureRadius);
-    for (const s of this.world.structures) {
+    // screen shake
+    const shake = this.effects.shake;
+    const sxOff = shake > 0 ? (Math.random() - 0.5) * shake * 10 : 0;
+    const syOff = shake > 0 ? (Math.random() - 0.5) * shake * 10 : 0;
+    cam.x += sxOff / cam.zoom;
+    cam.y += syOff / cam.zoom;
+    r.drawGround(cam);
+    r.drawCrystals(cam, w, this.isVisibleAt.bind(this));
+    r.drawRocks(cam);
+    r.drawWatchtower(cam, w.watchtowerController(), WATCHTOWER.captureRadius);
+    const b = cam.bounds(8);
+    for (const s of w.structures) {
       if (!s.alive) continue;
-      r.drawStructure(this.cam, s, { selected: false, spawnFrac: 0 });
+      if (s.x < b.x0 || s.x > b.x1 || s.y < b.y0 || s.y > b.y1) continue;
+      const vis = this.structVisibility(s.id);
+      if (!vis) continue;
+      const spawnType = s.type === ST.Bunker ? UNIT_STATS[[0, 1, 2, 3][s.ring]] : null;
+      const spawnFrac = spawnType ? 1 - s.spawnTimer / (spawnType.spawnInterval * SIM_HZ) : undefined;
+      r.drawStructure(cam, s, { selected: this.selStructs.has(s.id), remembered: vis === 2, spawnFrac });
     }
+    r.drawStructureExtras(cam, this);
+    drawUnits(r.ctx, w, cam, alpha, this.unitVisible, this.selection, this.unitSensorOnly);
+    drawProjectiles(r.ctx, w, cam, alpha, (x, y) => this.isVisibleAt(x, y));
+    r.drawFog(cam, w, this.human);
+    r.drawNukes(cam, w);
+    this.effects.draw(r.ctx, cam);
+    r.drawOverlay(cam, this);
+    // selection box
+    const box = this.input.box;
+    if (box) {
+      const ctx = r.ctx;
+      ctx.fillStyle = 'rgba(125,255,154,0.08)';
+      ctx.strokeStyle = 'rgba(125,255,154,0.85)';
+      ctx.lineWidth = 1;
+      const x = Math.min(box.x0, box.x1);
+      const y = Math.min(box.y0, box.y1);
+      ctx.fillRect(x, y, Math.abs(box.x1 - box.x0), Math.abs(box.y1 - box.y0));
+      ctx.strokeRect(x + 0.5, y + 0.5, Math.abs(box.x1 - box.x0), Math.abs(box.y1 - box.y0));
+    }
+    cam.x -= sxOff / cam.zoom;
+    cam.y -= syOff / cam.zoom;
+
+    const p = w.players[this.human];
     const view: MinimapView = {
-      structVisible: () => 1,
-      unitVisible: () => true,
-      fogCanvas: null,
-      nukes: [],
-      rally: null,
-      pings: [],
+      structVisible: this.structVisibility,
+      unitVisible: this.unitVisible,
+      fogCanvas: r.fogCanvas,
+      nukes: w.nukes.map((n) => ({ x: n.x, y: n.y, frac: 0 })),
+      rally: p.rallyX >= 0 ? { x: p.rallyX, y: p.rallyY } : null,
+      pings: this.pings,
     };
-    this.minimap.draw(this.world, this.cam, view, r.time);
+    this.minimap.draw(w, cam, view, r.time);
   }
 }

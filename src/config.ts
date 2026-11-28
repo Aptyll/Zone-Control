@@ -85,7 +85,7 @@ export const UNIT_STATS: UnitStats[] = [
   },
   {
     name: 'Builder', plural: 'Builders', hp: 120, damage: 0, range: 0, speed: 4, cooldown: 1,
-    spawnInterval: 0, radius: 0.7, bounty: 25, supply: 0, armor: 0, sight: 10,
+    spawnInterval: 0, radius: 0.7, bounty: 35, supply: 0, armor: 0, sight: 10,
     projectileSpeed: 0, splash: 0, weaponPerLevel: 0, armorPerLevel: 0, value: 0,
     blurb: 'Builds structures, repairs, and calls nukes.',
   },
@@ -109,6 +109,9 @@ export const COMBAT = {
   acquireEveryTicks: 5, // staggered target search frequency
   idleLeash: 14, // idle units return to their post after chasing this far
   minDamage: 0.5,
+  // Armor upgrades and shield auras reduce damage by percentage so cheap units never deal zero:
+  // damage taken = max(minDamage, raw - baseArmor) / (1 + armorScale * (armorLevels + auraArmor))
+  armorScale: 0.1,
   structureTargetBias: true, // units prefer units over structures
   separationStrength: 0.45,
   slowFactor: 0.6, // speed multiplier while slowed
@@ -181,6 +184,8 @@ export const WATCHTOWER = {
 
 export const NUKE = {
   cooldown: 90,
+  firstReady: 180, // nobody can nuke before 3:00, so a single early nuke cannot end a match
+  structureMult: 0.5, // nukes deal half damage to structures (a full-health bunker survives one)
   warning: 3,
   damage: 7500,
   radius: 14,

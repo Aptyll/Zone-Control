@@ -2,6 +2,7 @@ import { MAP, RING_NAMES, RING_SPAWN, ST, UNIT_STATS } from '../config';
 import type { Structure } from '../sim/entities';
 import { WATCHTOWER_RADIUS } from '../sim/map';
 import type { World } from '../sim/world';
+import type { Game } from '../game';
 import type { Camera } from './camera';
 import { GROUND, TEAM, TEAM_DARK, TEAM_LIGHT, rgba } from './palette';
 import { traceUnitShape } from './shapes';
@@ -18,6 +19,7 @@ export class Renderer {
   private dpr = 1;
   private rockShapes: RockShape[] = [];
   time = 0; // seconds, for animation
+  fogCanvas: HTMLCanvasElement | null = null;
 
   constructor(canvas: HTMLCanvasElement, world: World) {
     this.canvas = canvas;
@@ -307,6 +309,16 @@ export class Renderer {
     }
     ctx.globalAlpha = 1;
   }
+
+  drawCrystals(_cam: Camera, _world: World, _visible: (x: number, y: number) => boolean): void {}
+
+  drawStructureExtras(_cam: Camera, _game: Game): void {}
+
+  drawFog(_cam: Camera, _world: World, _player: number): void {}
+
+  drawNukes(_cam: Camera, _world: World): void {}
+
+  drawOverlay(_cam: Camera, _game: Game): void {}
 
   healthBar(cx: number, y: number, w: number, h: number, frac: number, col: string): void {
     const ctx = this.ctx;
