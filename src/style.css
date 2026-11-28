@@ -1,0 +1,33 @@
+:root {
+  --bg: #05080f;
+  --panel: rgba(8, 14, 26, 0.82);
+  --panel-solid: #0a1222;
+  --line: rgba(120, 170, 255, 0.22);
+  --line-strong: rgba(120, 190, 255, 0.5);
+  --text: #dbe7ff;
+  --muted: #7f93b8;
+  --accent: #38b6ff;
+  --good: #5dff8a;
+  --warn: #ffd23d;
+  --bad: #ff4a5a;
+  --mineral: #6fd3ff;
+  --font: Rajdhani, "Segoe UI", system-ui, sans-serif;
+  --display: Orbitron, Rajdhani, system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
+  font-family: var(--font); user-select: none; -webkit-user-select: none;
+}
+canvas#game { position: fixed; inset: 0; display: block; cursor: default; }
+#hud { position: fixed; inset: 0; pointer-events: none; }
+#hud > * { pointer-events: auto; }
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.02);
+  backdrop-filter: blur(6px);
+}
+#minimap-wrap { position: absolute; left: 12px; bottom: 12px; padding: 6px; line-height: 0; }
+#minimap { border-radius: 6px; cursor: crosshair; }
