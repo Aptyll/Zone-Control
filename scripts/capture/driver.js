@@ -34,7 +34,7 @@
       s = fxSeed;
       if (g.playing) g.restart();
       if (g.hud) g.hud.acc = 0;
-      g.renderer.time = 0;
+      g.view.time = 0;
       this.clearEffects();
       clock = 100000;
       g.last = clock;
