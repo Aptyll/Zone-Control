@@ -88,6 +88,7 @@ export class Canvas2DView implements WorldView {
     else r.fogCanvas = null;
     r.drawNukes(cam, w);
     game.effects.draw(r.ctx, cam);
+    game.scenario?.drawWorld?.(r.ctx, cam);
     r.drawOverlay(cam, game);
     if (game.input.box) r.drawSelectionBox(game.input.box);
     cam.x -= ox;

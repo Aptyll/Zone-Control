@@ -537,6 +537,8 @@ export class ThreeView implements WorldView {
     o.drawStructureExtras(f, game);
     o.drawNukes(f, w);
     game.effects.drawMarkers(o.ctx, f, 1 / this.ky);
+    // scenario markers (the tutorial) draw with plain 2D calls; the squashed context lays them on the ground
+    game.scenario?.drawWorld?.(o.ctx, f);
     o.drawOverlay(f, game);
     o.beginFrame();
     if (game.input.box) o.drawSelectionBox(game.input.box);

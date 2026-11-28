@@ -328,3 +328,23 @@ export const LIMITS = {
   maxUnits: 1400,
   maxProjectiles: 3000,
 };
+
+// ---------------- Tutorial ----------------
+// The guided first match (src/tutorial). Positions are world units on the 8x8 tile map (25 units per tile);
+// the human always starts on tile (1, 7), bottom left.
+
+export const TUTORIAL = {
+  startTroopers: 8, // the human starts with a small squad so step 1 has something to select
+  moveSpot: [52, 165] as const, // suggested move target, next to the build zone so it gets explored
+  squadSpawn: [76, 142] as const, // the enemy squad for the attack-move lesson walks in from here
+  squadSize: 5,
+  crystalSpot: [32, 142] as const, // a blue crystal placed for the crystal lesson
+  buildSpot: [37.5, 162.5] as const, // suggested bunker spot: center of the second-ring tile above home
+  enemyBunker: [87.5, 137.5] as const, // the training bunker (a tile center) destroyed in the last step
+  enemyBunkerHp: 400, // low so the final push is quick (units deal COMBAT.structureDamageMult to buildings)
+  defenders: 4, // Troopers guarding the training bunker in the last step
+  nukeDelay: 1.5, // seconds into the nuke step before the training nuke launches
+  nukeWarning: 6, // seconds of warning for the training nuke (real nukes give NUKE.warning)
+  nukeOffset: 5, // aim this far off the army center so moving away can save most units
+  successPause: 1.3, // seconds the "done" state shows before the next step
+};

@@ -58,6 +58,44 @@ Rules for hints:
 - After the player has done an action three times without a hint, never show that hint again (stored in local storage, wrapped in try/catch so it fails safely).
 - An "x" closes the current hint, and a "Hide hints" option turns them all off.
 
+## Interactive tutorial (built)
+
+**[Judgment, built 2026-11-28]** Noah's view, from the original community: it shrank because new players had no tutorial and got kicked or flamed. The tutorial lets a new player learn every control alone, before anyone can judge them. It is offered from the start screen (highlighted as "New here?" until finished once, see D30) and can be replayed any time.
+
+**Shape.** One guided match, about 3 to 5 minutes for a new player (a scripted bot finishes in about 1.5 minutes). The player keeps their normal corner, starts with 8 Troopers, and faces one scripted opponent whose bunker never spawns on its own. The other two players are removed. No AI runs; every enemy unit is placed by a step.
+
+| # | Step | Advances when | Script |
+| --- | --- | --- | --- |
+| 1 | Press 1 to select your army | Army is selected (key or drag) | |
+| 2 | Right-click the ground to move | A move order | Marker on a spot near the build zone, so that area gets explored |
+| 3 | Press A, then left-click near the enemies | An attack order, or the squad is already dead | 5 enemy Troopers attack-move at the army |
+| 4 | Win the fight. Every kill pays minerals | Squad dead | Mineral counter glows |
+| 5 | Move your army onto the glowing crystal | Player collects a crystal | A blue crystal is placed nearby |
+| 6 | Press 2, then right-click to set a rally point | A rally order (two-part checklist) | |
+| 7 | Press 3 to select your Builder | Builder selected | |
+| 8 | Press B, then click inside the glowing square | A second bunker is placed or the Builder is walking to place it | Minerals topped up to the bunker price ("Training funds"); square marks a second-ring spot |
+| 9 | Press 4 to open the upgrades | Panel open | |
+| 10 | Press Q to upgrade Trooper weapons | An upgrade is bought | Minerals topped up; the Q cell glows |
+| 11 | Nuke incoming! Move out of the red circle | The nuke detonates | Enemy launches a real nuke with a 6 s warning (real ones give 3 s), aimed just past the army's biggest clump and never within blast range of the player's buildings |
+| 12 | Destroy the enemy bunker | Training bunker destroyed | Bunker drops to 400 hp (units deal 10% damage to buildings, so this takes about as long as a short fight); 4 defenders appear |
+
+Then a finish card recaps the controls and offers "Play a real match" (starts on Easy) or "Main menu".
+
+**Rules the tutorial follows.**
+
+- One short sentence of action, at most one of why. Keys show as keycaps and mouse buttons as a small mouse picture with the button lit, so the prompt reads without much text.
+- Each step advances on the action itself. Actions done before a step starts do not count. If a precondition is missing (nothing selected), a yellow line under the prompt says what to press first.
+- Every step can be skipped; "Exit" returns to the start screen.
+- Never punish: the player's finished buildings cannot be damaged, and the training bunker cannot fall before the last step.
+- A marker (ring, bobbing arrow, label) points at the thing in the world; when it is off screen an arrow sits at the screen edge. New players have not learned to scroll yet, so when a step's marker starts off screen the camera glides there once.
+- The prompt sits at the top center. Notices and the mode bar move down while it runs. It never covers the minimap, selection panel, or command card.
+
+**Code map.** `src/tutorial/steps.ts` (the step list), `director.ts` (step state machine, no DOM, runs in sim tests), `setup.ts` (world layout and scripted actions), `ui.ts` (prompt card, HUD glow, finish card), `draw.ts` (world markers), `tutorial.css` (every tutorial color and font, including the canvas marker colors through `--tut-*` variables; swap this file when the art style changes), `index.ts` (glue to Game through the `Scenario` hooks in `src/scenario.ts`). Positions and numbers are in `TUTORIAL` in `src/config.ts`.
+
+**Testing.** `tests/tutorial.test.ts` covers setup, each kind of trigger, skipping, protection, nuke targeting, and a full scripted playthrough. `node tools/tutorial-e2e.cjs [url] [screenshotDir]` plays it in a headless browser with real key presses and clicks (the script moves the camera itself) and fails on console errors.
+
+**Measuring.** Each run stores its per-step times and skips in local storage under `zc-tutorial-last`. No playtest with a real new player has happened yet, so the step order and wording are untested hypotheses. First things to watch: whether players read the prompt card at all, whether step 3 (A then left-click) causes hesitation, and whether the 6 s training nuke sets a wrong expectation for the 3 s real one.
+
 ## Easy difficulty as an onboarding tool
 
 **[Judgment, see D9 and ai.md]**
