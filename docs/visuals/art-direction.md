@@ -1,6 +1,6 @@
-# Art direction: the "Night Board" art bible
+# Art direction guide: "Night Board"
 
-This is the art bible for Zone Control. It recommends one art direction, gives the palettes, and specifies each element closely enough that an agent can build it without guessing. It extends [../design/visual-style.md](../design/visual-style.md), which stays the source for the principles (hierarchy, value contrast, silhouette, restrained juice). Tags such as **[Spec]**, **[Researched]**, **[Judgment]** and **[Measured]** are explained in [../DESIGN.md](../DESIGN.md).
+This is the art direction guide for Zone Control. It recommends one art direction, gives the palettes, and specifies each element closely enough that an agent can build it without guessing. It extends [../design/visual-style.md](../design/visual-style.md), which stays the source for the principles (hierarchy, value contrast, silhouette, restrained juice). Tags such as **[Spec]**, **[Researched]**, **[Judgment]** and **[Measured]** are explained in [../DESIGN.md](../DESIGN.md).
 
 Written 2026-11-28 by the art direction research thread. No game code was changed.
 
@@ -117,7 +117,7 @@ Keep the colorblind-safe set from the style guide. **[Researched + Judgment]**
 
 Contrast of each team color against each ring color, computed with the WCAG formula **[Measured, 2026-11-28, calculation only, not a playtest]**: blue 6.5 to 7.2, orange 7.2 to 8.0, pink 5.7 to 6.4, yellow 11.1 to 12.3. All are above 4.5. Pink is the weakest and yellow the strongest, so if a team looks faint in play it will be pink.
 
-A mismatch to fix: the build's `PLAYER_COLORS` are blue `#38b6ff`, red `#ff4a5a`, yellow `#ffc53d`, green `#4cff9a`. That set includes a red and green pair, which the style guide rules out. It also puts an enemy in red, which this bible reserves for danger. I have not run a color vision simulation on either set, so treat "the guide's set is safer" as expected, not verified.
+A mismatch to fix: the build's `PLAYER_COLORS` are blue `#38b6ff`, red `#ff4a5a`, yellow `#ffc53d`, green `#4cff9a`. That set includes a red and green pair, which the style guide rules out. It also puts an enemy in red, which this guide reserves for danger. I have not run a color vision simulation on either set, so treat "the guide's set is safer" as expected, not verified.
 
 ### Accent colors
 

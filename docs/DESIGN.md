@@ -10,8 +10,9 @@ This is the living design guide for Zone Control. Read it before working on game
 | [design/onboarding.md](design/onboarding.md) | The first minute, contextual hints, how to measure whether new players get it |
 | [design/ai.md](design/ai.md) | AI behaviors, army value, retreat logic, difficulty levels without cheating |
 | [design/balance-testing.md](design/balance-testing.md) | How to use the headless runner: metrics, targets, sample sizes, workflow |
+| [visuals/rendering-tech.md](visuals/rendering-tech.md) | Which renderer to use (Canvas 2D, PixiJS, three.js, raw WebGL2, Babylon.js, WebGPU), with benchmark numbers and a swap plan |
 | [design/research-notes.md](design/research-notes.md) | What we know about the original Zone Control mods, and every source this guide uses |
-| [visuals/art-direction.md](visuals/art-direction.md) | The art bible: the recommended "Night Board" direction, palettes, per-element specs, effects, UI look, and what the look needs from the renderer |
+| [visuals/art-direction.md](visuals/art-direction.md) | The art direction guide: the recommended "Night Board" direction, palettes, per-element specs, effects, UI look, and what the look needs from the renderer |
 | [visuals/performance.md](visuals/performance.md) | Rendering performance playbook: frame budget, instancing, fog, particles, post-processing costs, how to measure honestly. Applies to raw WebGL2 and three.js |
 
 ## How to read the labels
@@ -100,13 +101,15 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 | V2 | Camera in real 3D | Straight top-down [Spec says top-down] | [Judgment] A fixed tilt of about 60 degrees. Straight down hides the sides of 3D pieces. | Tilt, with no rotation. Decide after seeing the 2.5D pass. |
 | V3 | Territory tint | Not in spec | [Judgment] Wash the ground near each bunker in its owner's color so map control reads at a glance. Display only. | Add it. |
 | V4 | Team colors | Build uses blue, red, yellow, green | [Researched + Judgment] visual-style.md asks for a colorblind-safe blue, orange, pink, yellow, with red kept for danger. Neither set has been run through a color vision simulation yet. | Switch to the guide's set after that check. |
+| V5 | Which renderer draws the game world | Canvas 2D | [Measured + Judgment] Canvas 2D reaches 800 units but has no shaders, so no real lighting, tilt, or bloom, which Night Board Step B needs. Noah asked to choose between a custom WebGL renderer, three.js, or similar. | Move to three.js with instanced low-poly meshes; HUD stays HTML; Canvas 2D kept as a fallback during the move. PixiJS instead only if V1 lands on strictly flat 2D. See `visuals/rendering-tech.md`. |
 
 ## Changelog
 
 Add one line per change: date, what changed, why, and who decided.
 
 - 2026-11-28: Added the "neon vector" concept style (docs/visuals/concepts/neon-vector/, scene in concepts/neon-vector/) so Noah can pick V1 from pictures: 4 stills, an MP4 and a GIF. Not a decision. No game code changed. (Neon vector concept thread.)
-- 2026-11-28: Added the art bible (visuals/art-direction.md) recommending the "Night Board" direction, with a palette and shape sheet. Added visual decisions V1 to V4. Noted that the build's team colors differ from visual-style.md. No game code changed. (Art direction research thread.)
+- 2026-11-28: Added `visuals/rendering-tech.md` (renderer comparison and benchmark; recommends three.js) and visual decision V5. Canvas 2D stays the baseline until Noah decides. (Research thread, at Noah's request.)
+- 2026-11-28: Added the art direction guide (visuals/art-direction.md) recommending the "Night Board" direction, with a palette and shape sheet. Added visual decisions V1 to V4. Noted that the build's team colors differ from visual-style.md. No game code changed. (Art direction research thread.)
 - 2026-11-28: Added visuals/performance.md, a rendering performance playbook with a frame budget (8 ms CPU, about 6.6 ms GPU, 30 draw calls) for 800+ units. All figures are estimates until measured; no game code changed. (Research thread, at Noah's request.)
 - 2026-11-28: Game build stages 1 to 3 merged. Unit names in code are Trooper, Raider, Brute, Sniper, Howitzer (guide updated to match); Howitzer supply 4. Took D8 (first extra bunker 300), D10 (builder 35, bunker 150), D19 (rocks off by default, `MAP.rocks`). Added D25 (replacement builder) and D26 (armor formula) as build-thread judgments. (Build thread.)
 - 2026-11-28: Added Noah's fourth brief (two casted pro matches: tanks and range decide games, nukes saved for tank fights, builder sniping, outward expansion, 25 to 40 minute games). Added D22 to D24; updated D2, D3, D11, D16; updated balance.md and ai.md. Spec stays the baseline.

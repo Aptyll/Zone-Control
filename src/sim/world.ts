@@ -1,9 +1,11 @@
 import {
   BUILD, COMBAT, COUNTERS, COUNTER_MULT, CRYSTALS, CRYSTAL_PICKUP_RADIUS, DT, LIMITS, MAP, MAX_PLAYERS, RING_SPAWN,
-  SHIELD, SIM_HZ, START, ST, STRUCT_STATS, SUPPLY, UNIT_STATS, UT, type Difficulty, type StructType, type UnitType,
+  NUKE, SHIELD, SIM_HZ, START, ST, STRUCT_STATS, SUPPLY, UNIT_STATS, UPGRADES, UPGRADE_EFFECTS, UT, upgradeCost,
+  type Difficulty, type StructType, type UnitType,
 } from '../config';
 import { Order, Player, Projectile, Structure, Unit, type Crystal, type NukeStrike, type SimEvent } from './entities';
 import { FlowFieldCache, type FlowField } from './flowfield';
+import { Fog } from './fog';
 import { buildMap, ringAt, startPositions, type MapData } from './map';
 import { Rng } from './rng';
 import { SpatialHash } from './spatial';
@@ -55,8 +57,7 @@ export class World {
   private freeUnits: number[] = [];
   private qbuf: Int32Array;
   readonly rallyGroup: number[] = [];
-  /** Fog of war (stage 5). Null means everything is visible. */
-  fog: { isVisible(player: number, x: number, y: number): boolean; isExplored(player: number, x: number, y: number): boolean } | null = null;
+  readonly fog = new Fog();
   readonly nukes: NukeStrike[] = [];
   readonly crystals: Crystal[] = [];
   /** Completed shield towers per player, rebuilt when structures change. */
@@ -91,6 +92,8 @@ export class World {
       p.minerals = START.minerals;
       p.isAI = i !== 0 || opts.humanPlayer === false;
       this.players.push(p);
+      this.recomputeDerived(i);
+      p.nukeReadyTick = Math.round(NUKE.firstReady * SIM_HZ);
       this.rallyGroup.push(this.nextGroup++);
       const [x, y] = starts[i];
       const b = this.addStructure(i, ST.Bunker, x, y, true);
@@ -103,6 +106,11 @@ export class World {
     for (const c of this.map.crystalSites) this.crystals.push({ x: c.x, y: c.y, kind: c.kind, present: true, respawnAt: 0 });
     this.recountPlayers();
     this.rebuildBlocked();
+    this.updateFog();
+  }
+
+  private updateFog(): void {
+    this.fog.update(this.units, this.unitHigh, this.structures, this.players.map((p) => p.alive));
   }
 
   get time(): number {
@@ -173,34 +181,74 @@ export class World {
 
   // ------------------------------------------------------------------ unit stats with upgrades
 
-  maxHp(_owner: number, type: UnitType): number {
-    return UNIT_STATS[type].hp;
+  /**
+   * Per-player derived unit stats, recomputed only when that player buys an upgrade,
+   * so hot loops never do string lookups.
+   */
+  private derived: Array<{
+    hp: number[]; damage: number[]; range: number[]; speed: number[]; cooldown: number[];
+    splash: number[]; acquire: number[]; armorLevels: number[]; slow: number; bunkerHp: number;
+  }> = [];
+
+  private recomputeDerived(owner: number): void {
+    const p = this.players[owner];
+    const E = UPGRADE_EFFECTS;
+    const d = {
+      hp: [] as number[], damage: [] as number[], range: [] as number[], speed: [] as number[], cooldown: [] as number[],
+      splash: [] as number[], acquire: [] as number[], armorLevels: [] as number[], slow: COMBAT.slowFactor, bunkerHp: 0,
+    };
+    for (let t = 0; t < UNIT_STATS.length; t++) {
+      const st = UNIT_STATS[t];
+      let hp = st.hp;
+      let speed = st.speed;
+      let cd = st.cooldown;
+      let range = st.range;
+      let splash = st.splash;
+      if (t === UT.Trooper && p.level('combatShield')) hp += E.combatShieldHp;
+      if (t === UT.Raider && p.level('nitro')) speed *= E.nitroSpeed;
+      if ((t === UT.Trooper || t === UT.Brute) && p.level('stim')) cd /= E.stimAttackSpeed;
+      if (t === UT.Howitzer && p.level('siegeRange')) range += E.siegeRangeBonus;
+      if (t === UT.Howitzer && p.level('splash')) splash += E.splashBonus;
+      d.hp.push(hp);
+      d.damage.push(st.damage + st.weaponPerLevel * p.level(`w${t}`));
+      d.range.push(range);
+      d.speed.push(speed);
+      d.cooldown.push(Math.max(1, Math.round(cd * SIM_HZ)));
+      d.splash.push(splash);
+      d.acquire.push(Math.max(COMBAT.acquireMin, range + COMBAT.acquireExtra));
+      d.armorLevels.push(st.armorPerLevel * p.level(`a${t}`));
+    }
+    if (p.level('slow')) d.slow = COMBAT.slowFactorUpgraded;
+    d.bunkerHp = E.bunkerHpPerLevel * p.level('bunkerHp');
+    this.derived[owner] = d;
+  }
+
+  maxHp(owner: number, type: UnitType): number {
+    return this.derived[owner].hp[type];
   }
   unitDamage(owner: number, type: UnitType): number {
-    const st = UNIT_STATS[type];
-    return st.damage + st.weaponPerLevel * this.players[owner].level(`w${type}`);
+    return this.derived[owner].damage[type];
   }
   unitArmor(owner: number, type: UnitType): number {
-    const st = UNIT_STATS[type];
-    return st.armor + st.armorPerLevel * this.players[owner].level(`a${type}`);
+    return UNIT_STATS[type].armor + this.derived[owner].armorLevels[type];
   }
-  unitRange(_owner: number, type: UnitType): number {
-    return UNIT_STATS[type].range;
+  unitRange(owner: number, type: UnitType): number {
+    return this.derived[owner].range[type];
   }
-  unitSpeed(_owner: number, type: UnitType): number {
-    return UNIT_STATS[type].speed;
+  unitSpeed(owner: number, type: UnitType): number {
+    return this.derived[owner].speed[type];
   }
-  unitCooldownTicks(_owner: number, type: UnitType): number {
-    return Math.max(1, Math.round(UNIT_STATS[type].cooldown * SIM_HZ));
+  unitCooldownTicks(owner: number, type: UnitType): number {
+    return this.derived[owner].cooldown[type];
   }
-  unitSplash(_owner: number, type: UnitType): number {
-    return UNIT_STATS[type].splash;
+  unitSplash(owner: number, type: UnitType): number {
+    return this.derived[owner].splash[type];
   }
-  structMaxHp(_owner: number, type: StructType): number {
-    return STRUCT_STATS[type].hp;
+  structMaxHp(owner: number, type: StructType): number {
+    return STRUCT_STATS[type].hp + (type === ST.Bunker ? this.derived[owner].bunkerHp : 0);
   }
   acquireRadius(owner: number, type: UnitType): number {
-    return Math.max(COMBAT.acquireMin, this.unitRange(owner, type) + COMBAT.acquireExtra);
+    return this.derived[owner].acquire[type];
   }
 
   // ------------------------------------------------------------------ units
@@ -395,7 +443,9 @@ export class World {
     this.updateUnits();
     this.resolveCollisions();
     this.updateProjectiles();
+    this.updateNukes();
     this.updateCrystals();
+    if (this.tick % 3 === 0) this.updateFog();
     this.updateBuilderReplacement();
     this.checkElimination();
   }
@@ -1020,7 +1070,7 @@ export class World {
   damageUnit(v: Unit, base: number, attacker: number, srcType: UnitType): void {
     const mult = counterTable[srcType][v.type];
     const st = UNIT_STATS[v.type];
-    const levels = this.players[v.owner].level(`a${v.type}`) * st.armorPerLevel + this.auraArmor(v.owner, v.x, v.y);
+    const levels = this.derived[v.owner].armorLevels[v.type] + this.auraArmor(v.owner, v.x, v.y);
     const dmg = Math.max(COMBAT.minDamage, base * mult - st.armor) / (1 + COMBAT.armorScale * levels);
     v.hp -= dmg;
     v.lastHitTick = this.tick;
@@ -1031,8 +1081,8 @@ export class World {
     if (v.hp <= 0) this.killUnit(v, attacker);
   }
 
-  bruteSlowFactor(_owner: number): number {
-    return COMBAT.slowFactor;
+  bruteSlowFactor(owner: number): number {
+    return this.derived[owner].slow;
   }
 
   damageStruct(s: Structure, base: number, attacker: number): void {
@@ -1067,17 +1117,18 @@ export class World {
 
   // ------------------------------------------------------------------ visibility and builder API (filled in later stages)
 
-  unitVisibleTo(_player: number, _u: Unit): boolean {
-    return true;
+  unitVisibleTo(player: number, u: Unit): boolean {
+    return u.owner === player || this.fog.isVisible(player, u.x, u.y) || this.fog.sensed(player, u.x, u.y);
   }
 
-  structVisibilityFor(_player: number, _s: Structure): 0 | 1 | 2 {
-    return 1;
+  structVisibilityFor(player: number, s: Structure): 0 | 1 | 2 {
+    if (s.owner === player || this.fog.footprintVisible(player, s)) return 1;
+    return this.fog.known[player].has(s.id) ? 2 : 0;
   }
 
-  /** Player currently holding the center watchtower, or -1. */
+  /** A player currently holding the center watchtower, or -1. */
   watchtowerController(): number {
-    return -1;
+    return this.fog.towerHolders.indexOf(true);
   }
 
   /** Snaps a structure center so its footprint lies on whole world units. */
@@ -1128,8 +1179,64 @@ export class World {
     return true;
   }
 
-  issueNuke(_player: number, _x: number, _y: number): boolean {
-    return false;
+  issueNuke(player: number, x: number, y: number): boolean {
+    const p = this.players[player];
+    if (!p.alive) return false;
+    let hasBuilder = false;
+    for (let i = 0; i < this.unitHigh; i++) {
+      const u = this.units[i];
+      if (u.alive && u.owner === player && u.type === UT.Builder) {
+        hasBuilder = true;
+        break;
+      }
+    }
+    if (!hasBuilder) {
+      this.events.push({ t: 'error', owner: player, msg: 'You need a builder to call a nuke' });
+      return false;
+    }
+    if (this.tick < p.nukeReadyTick) {
+      this.events.push({ t: 'error', owner: player, msg: `Nuke ready in ${Math.ceil((p.nukeReadyTick - this.tick) / SIM_HZ)}s` });
+      return false;
+    }
+    x = clamp(x, 0, MAP.size);
+    y = clamp(y, 0, MAP.size);
+    this.nukes.push({ owner: player, x, y, launchTick: this.tick, detonateTick: this.tick + Math.round(NUKE.warning * SIM_HZ) });
+    p.nukeReadyTick = this.tick + Math.round(NUKE.cooldown * SIM_HZ);
+    p.stats.nukes++;
+    this.events.push({ t: 'nukeLaunch', owner: player, x, y });
+    return true;
+  }
+
+  private updateNukes(): void {
+    for (let k = this.nukes.length - 1; k >= 0; k--) {
+      const n = this.nukes[k];
+      if (this.tick < n.detonateTick) continue;
+      this.nukes.splice(k, 1);
+      this.detonate(n.owner, n.x, n.y);
+    }
+  }
+
+  /** 7,500 damage at the center, falling linearly to zero at the edge. Hits everything, including the caster. */
+  detonate(owner: number, x: number, y: number): void {
+    const R = NUKE.radius;
+    this.events.push({ t: 'nukeBlast', owner, x, y });
+    for (let i = 0; i < this.unitHigh; i++) {
+      const u = this.units[i];
+      if (!u.alive) continue;
+      const d = Math.hypot(u.x - x, u.y - y);
+      if (d >= R) continue;
+      u.hp -= NUKE.damage * (1 - d / R);
+      u.lastHitTick = this.tick;
+      if (u.hp <= 0) this.killUnit(u, owner);
+    }
+    for (const s of this.structures) {
+      if (!s.alive) continue;
+      const d = this.distToStruct(s, x, y);
+      if (d >= R) continue;
+      s.hp -= NUKE.damage * (1 - d / R) * NUKE.structureMult;
+      s.lastHitTick = this.tick;
+      if (s.hp <= 0) this.destroyStruct(s, owner);
+    }
   }
 
   issueProduce(player: number, builder: number, unitType: UnitType): boolean {
@@ -1158,13 +1265,48 @@ export class World {
     return true;
   }
 
-  issueUpgrade(_player: number, _id: string): boolean {
-    return false;
+  issueUpgrade(player: number, id: string): boolean {
+    const p = this.players[player];
+    const def = UPGRADES.find((u) => u.id === id);
+    if (!p.alive || !def) return false;
+    const lvl = p.level(id);
+    if (lvl >= def.maxLevel) return false;
+    const cost = upgradeCost(def, lvl);
+    if (p.minerals < cost) {
+      this.events.push({ t: 'error', owner: player, msg: `Not enough minerals (${cost} needed)` });
+      return false;
+    }
+    p.minerals -= cost;
+    p.upgrades[id] = lvl + 1;
+    const oldBunkerBonus = this.derived[player].bunkerHp;
+    const oldTrooperHp = this.derived[player].hp[UT.Trooper];
+    this.recomputeDerived(player);
+    // health upgrades apply instantly to existing units and bunkers
+    const hpGain = this.derived[player].hp[UT.Trooper] - oldTrooperHp;
+    if (hpGain > 0) {
+      for (let i = 0; i < this.unitHigh; i++) {
+        const u = this.units[i];
+        if (u.alive && u.owner === player && u.type === UT.Trooper) u.hp += hpGain;
+      }
+    }
+    const bunkerGain = this.derived[player].bunkerHp - oldBunkerBonus;
+    if (bunkerGain > 0) {
+      for (const s of this.structures) {
+        if (!s.alive || s.owner !== player || s.type !== ST.Bunker) continue;
+        s.maxHp += bunkerGain;
+        s.hp += bunkerGain;
+      }
+    }
+    this.events.push({ t: 'upgrade', owner: player, id, level: lvl + 1 });
+    return true;
   }
 
   /** Current price of an upgrade for a player, or -1 if maxed / unknown. */
-  upgradeCostFor(_player: number, _id: string): number {
-    return -1;
+  upgradeCostFor(player: number, id: string): number {
+    const def = UPGRADES.find((u) => u.id === id);
+    if (!def) return -1;
+    const lvl = this.players[player].level(id);
+    return lvl >= def.maxLevel ? -1 : upgradeCost(def, lvl);
   }
 
   structCost(player: number, type: StructType): number {
@@ -1179,8 +1321,8 @@ export class World {
   }
 
   /** Seconds until the player's nuke is ready (0 = ready). */
-  nukeCooldownLeft(_player: number): number {
-    return 0;
+  nukeCooldownLeft(player: number): number {
+    return Math.max(0, (this.players[player].nukeReadyTick - this.tick) / SIM_HZ);
   }
 
   /** Placement check for a structure footprint centred at (x, y). Returns an error message or ''. */
@@ -1210,7 +1352,7 @@ export class World {
         if (type === ST.Bunker && u.buildType === ST.Bunker && Math.hypot(u.anchorX - x, u.anchorY - y) < BUILD.bunkerSpacing) return 'Too close to another bunker';
       }
     }
-    if (this.fog && !this.fog.isExplored(player, x, y)) return 'You have not explored this area';
+    if (!this.fog.isExplored(player, x, y)) return 'You have not explored this area';
     return '';
   }
 
