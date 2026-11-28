@@ -70,7 +70,7 @@ export const WATCHTOWER_RADIUS = 1.8;
 
 export function buildMap(): MapData {
   const rocks: Rock[] = [];
-  for (const blob of ROCK_BLOBS) {
+  for (const blob of MAP.rocks ? ROCK_BLOBS : []) {
     for (const [dx, dy, r] of blob) {
       for (const [x, y] of mirror8(dx, dy)) rocks.push({ x, y, r });
     }

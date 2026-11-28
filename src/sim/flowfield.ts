@@ -162,6 +162,27 @@ export class FlowFieldCache {
     return start;
   }
 
+  private chain = new Int32Array(LOOKAHEAD);
+
+  /** True if the segment between two cell centers stays clear of blocked cells, with a little clearance. */
+  private clearLine(x0: number, y0: number, x1: number, y1: number, blocked: Uint8Array): boolean {
+    const w = this.w;
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const steps = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) * 4);
+    const m = 0.38; // clearance in cells
+    for (let i = 1; i < steps; i++) {
+      const px = x0 + 0.5 + (dx * i) / steps;
+      const py = y0 + 0.5 + (dy * i) / steps;
+      for (let o = 0; o < 5; o++) {
+        const qx = (px + (o === 1 ? m : o === 2 ? -m : 0)) | 0;
+        const qy = (py + (o === 3 ? m : o === 4 ? -m : 0)) | 0;
+        if (qx < 0 || qy < 0 || qx >= w || qy >= w || blocked[qy * w + qx]) return false;
+      }
+    }
+    return true;
+  }
+
   private compute(goal: number, blocked: Uint8Array, version: number): FlowField {
     this.computeCount++;
     const w = this.w;
@@ -236,11 +257,22 @@ export class FlowFieldCache {
         }
         continue;
       }
+      // collect ancestors, then take the farthest one with a clear straight line
       let t = c;
+      let k = 0;
+      const chain = this.chain;
       for (let s = 0; s < LOOKAHEAD; s++) {
         const p = parent[t];
         if (p === t || p < 0) break;
         t = p;
+        chain[k++] = t;
+      }
+      t = k > 0 ? chain[0] : c;
+      for (let j = k - 1; j > 0; j--) {
+        if (this.clearLine(cx, cy, chain[j] % w, (chain[j] / w) | 0, blocked)) {
+          t = chain[j];
+          break;
+        }
       }
       const dx = (t % w) - cx;
       const dy = ((t / w) | 0) - cy;

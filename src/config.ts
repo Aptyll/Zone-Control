@@ -13,7 +13,8 @@ export const MAP = {
   fogCell: 2, // fog of war grid cell size
   hashCell: 6, // spatial hash cell size for units
   seed: 1337,
-  rockClusters: 3, // rock clusters per symmetric octant (mirrored 8 ways)
+  // The original map is an open grid with no chokepoints, so rock obstacles are off by default.
+  rocks: false,
 };
 
 export const RING_NAMES = ['Outer ring', 'Second ring', 'Third ring', 'Center zone'] as const;

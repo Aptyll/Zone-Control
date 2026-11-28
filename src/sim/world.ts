@@ -1,8 +1,8 @@
 import {
-  BUILD, COMBAT, COUNTERS, COUNTER_MULT, DT, LIMITS, MAP, MAX_PLAYERS, RING_SPAWN, SIM_HZ, START, ST,
-  STRUCT_STATS, SUPPLY, UNIT_STATS, UT, type Difficulty, type StructType, type UnitType,
+  BUILD, COMBAT, COUNTERS, COUNTER_MULT, CRYSTALS, CRYSTAL_PICKUP_RADIUS, DT, LIMITS, MAP, MAX_PLAYERS, RING_SPAWN,
+  SHIELD, SIM_HZ, START, ST, STRUCT_STATS, SUPPLY, UNIT_STATS, UT, type Difficulty, type StructType, type UnitType,
 } from '../config';
-import { Order, Player, Projectile, Structure, Unit, type NukeStrike, type SimEvent } from './entities';
+import { Order, Player, Projectile, Structure, Unit, type Crystal, type NukeStrike, type SimEvent } from './entities';
 import { FlowFieldCache, type FlowField } from './flowfield';
 import { buildMap, ringAt, startPositions, type MapData } from './map';
 import { Rng } from './rng';
@@ -56,8 +56,12 @@ export class World {
   private qbuf: Int32Array;
   readonly rallyGroup: number[] = [];
   /** Fog of war (stage 5). Null means everything is visible. */
-  fog: { isVisible(player: number, x: number, y: number): boolean } | null = null;
+  fog: { isVisible(player: number, x: number, y: number): boolean; isExplored(player: number, x: number, y: number): boolean } | null = null;
   readonly nukes: NukeStrike[] = [];
+  readonly crystals: Crystal[] = [];
+  /** Completed shield towers per player, rebuilt when structures change. */
+  private shieldTowers: Structure[][] = [[], [], [], []];
+  private shieldVersion = -1;
 
   constructor(opts: WorldOptions = {}) {
     this.rng = new Rng(opts.seed ?? MAP.seed);
@@ -91,7 +95,12 @@ export class World {
       const [x, y] = starts[i];
       const b = this.addStructure(i, ST.Bunker, x, y, true);
       b.spawnTimer = 15; // first unit half a second in
+      // the builder starts beside the bunker, on the side facing the map center
+      const dir = Math.sign(MAP.size / 2 - x);
+      const diry = Math.sign(MAP.size / 2 - y);
+      this.spawnUnit(i, UT.Builder, x + dir * (b.half + 2), y + diry * (b.half + 2));
     }
+    for (const c of this.map.crystalSites) this.crystals.push({ x: c.x, y: c.y, kind: c.kind, present: true, respawnAt: 0 });
     this.recountPlayers();
     this.rebuildBlocked();
   }
@@ -354,11 +363,21 @@ export class World {
     }
   }
 
-  /** Hook for builder tasks (stage 3). */
+  /** Cancels a builder's current job, refunding a build that was never placed. */
   cancelBuilderTask(u: Unit): void {
+    if (u.order === Order.Build && u.buildSite < 0 && u.buildType >= 0) {
+      this.players[u.owner].minerals += u.task; // task holds the reserved cost while walking to the site
+    }
+    if (u.order === Order.Channel && u.channelLeft > 0 && u.buildType >= 0) {
+      const p = this.players[u.owner];
+      p.minerals += u.buildType === UT.Howitzer ? BUILD.howitzerCost : BUILD.builderCost;
+      p.supplyUsed -= UNIT_STATS[u.buildType].supply; // reserved supply
+    }
     u.buildType = -1;
     u.buildSite = -1;
     u.channelLeft = 0;
+    u.task = 0;
+    if (u.order === Order.Build || u.order === Order.Repair || u.order === Order.Channel) u.order = Order.Idle;
   }
 
   // ------------------------------------------------------------------ simulation step
@@ -376,7 +395,9 @@ export class World {
     this.updateUnits();
     this.resolveCollisions();
     this.updateProjectiles();
-    this.cleanupStructures();
+    this.updateCrystals();
+    this.updateBuilderReplacement();
+    this.checkElimination();
   }
 
   private rebuildHash(): void {
@@ -493,9 +514,238 @@ export class World {
     }
   }
 
-  /** Builder behaviour hook (movement only until stage 3). */
-  protected updateBuilder(u: Unit): void {
-    this.moveAlongOrder(u, this.unitSpeed(u.owner, u.type));
+  private updateBuilder(u: Unit): void {
+    const speed = this.unitSpeed(u.owner, u.type) * (u.slowUntil > this.tick ? u.slowFactor : 1);
+    switch (u.order) {
+      case Order.Build:
+        this.builderBuild(u, speed);
+        return;
+      case Order.Repair:
+        this.builderRepair(u, speed);
+        return;
+      case Order.Channel:
+        u.vx = u.vy = 0;
+        if (--u.channelLeft <= 0) this.finishChannel(u);
+        return;
+      case Order.Idle:
+        u.vx = u.vy = 0;
+        // idle builders repair damaged structures nearby
+        if ((this.tick + u.id) % 30 === 0) {
+          const r = BUILD.autoRepairRadius;
+          for (const s of this.structures) {
+            if (!s.alive || s.owner !== u.owner || s.hp >= s.maxHp) continue;
+            if (this.distToStruct(s, u.x, u.y) > r) continue;
+            u.order = Order.Repair;
+            u.target = s.id;
+            u.targetIsStruct = true;
+            u.field = null;
+            break;
+          }
+        }
+        return;
+      default:
+        this.moveAlongOrder(u, speed);
+    }
+  }
+
+  /** Moves a builder toward a structure footprint until it is within build range. Returns true when in range. */
+  private builderApproach(u: Unit, x: number, y: number, half: number, speed: number): boolean {
+    const dx = Math.max(Math.abs(u.x - x) - half, 0);
+    const dy = Math.max(Math.abs(u.y - y) - half, 0);
+    if (Math.hypot(dx, dy) <= BUILD.buildRange) {
+      u.vx = u.vy = 0;
+      return true;
+    }
+    // aim for the nearest point just outside the footprint
+    const ax = clamp(u.x, x - half - 1, x + half + 1);
+    const ay = clamp(u.y, y - half - 1, y + half + 1);
+    if (!u.field || u.field.version !== this.structVersion || u.goalX !== ax || u.goalY !== ay) {
+      if (!u.field || this.tick % 10 === u.id % 10) {
+        u.field = this.getField(ax, ay);
+        u.goalX = ax;
+        u.goalY = ay;
+      }
+    }
+    const c = this.flow.cellOf(u.x, u.y);
+    let mx = ax - u.x;
+    let my = ay - u.y;
+    const d = Math.hypot(mx, my) || 1;
+    if (d > MAP.flowCell * 2.5 && u.field && (u.field.dirX[c] || u.field.dirY[c])) {
+      mx = u.field.dirX[c];
+      my = u.field.dirY[c];
+    } else {
+      mx /= d;
+      my /= d;
+    }
+    u.vx = mx * speed;
+    u.vy = my * speed;
+    u.facing = Math.atan2(my, mx);
+    u.x += u.vx * DT;
+    u.y += u.vy * DT;
+    return false;
+  }
+
+  private builderBuild(u: Unit, speed: number): void {
+    const type = u.buildType as StructType;
+    if (u.buildSite < 0) {
+      const half = STRUCT_STATS[type].size / 2;
+      if (!this.builderApproach(u, u.anchorX, u.anchorY, half, speed)) return;
+      const err = this.placementError(u.owner, type, u.anchorX, u.anchorY, true);
+      if (err) {
+        this.events.push({ t: 'error', owner: u.owner, msg: `Can't build here: ${err}` });
+        this.cancelBuilderTask(u);
+        this.setIdle(u);
+        return;
+      }
+      const s = this.addStructure(u.owner, type, u.anchorX, u.anchorY, false);
+      s.maxHp = this.structMaxHp(u.owner, type);
+      s.hp = Math.max(1, s.maxHp * BUILD.constructionStartHpFrac);
+      u.buildSite = s.id;
+      u.task = 0;
+      this.recountPlayers();
+      return;
+    }
+    const s = this.structures[u.buildSite];
+    if (!s || !s.alive) {
+      this.cancelBuilderTask(u);
+      this.setIdle(u);
+      return;
+    }
+    if (!this.builderApproach(u, s.x, s.y, s.half, speed)) return;
+    this.construct(u, s);
+  }
+
+  /** Advances construction of an unfinished structure by one tick. */
+  private construct(u: Unit, s: Structure): void {
+    const st = STRUCT_STATS[s.type];
+    const step = 1 / (st.buildTime * SIM_HZ);
+    s.progress = Math.min(1, s.progress + step);
+    s.hp = Math.min(s.maxHp, s.hp + s.maxHp * (1 - BUILD.constructionStartHpFrac) * step);
+    u.facing = Math.atan2(s.y - u.y, s.x - u.x);
+    if (s.progress >= 1) {
+      s.built = true;
+      s.spawnTimer = 30;
+      const p = this.players[s.owner];
+      if (s.type === ST.Bunker) p.stats.bunkersBuilt++;
+      this.events.push({ t: 'built', owner: s.owner, type: s.type, x: s.x, y: s.y });
+      this.recountPlayers();
+      this.structVersion++;
+      this.cancelBuilderTask(u);
+      this.setIdle(u);
+    }
+  }
+
+  private builderRepair(u: Unit, speed: number): void {
+    const s = this.structures[u.target];
+    if (!s || !s.alive || s.owner !== u.owner || (s.built && s.hp >= s.maxHp)) {
+      u.target = -1;
+      this.setIdle(u);
+      return;
+    }
+    if (!this.builderApproach(u, s.x, s.y, s.half, speed)) return;
+    if (!s.built) {
+      this.construct(u, s);
+      return;
+    }
+    s.hp = Math.min(s.maxHp, s.hp + BUILD.repairRate / SIM_HZ);
+    u.facing = Math.atan2(s.y - u.y, s.x - u.x);
+  }
+
+  private finishChannel(u: Unit): void {
+    const type = u.buildType as UnitType;
+    const p = this.players[u.owner];
+    p.supplyUsed -= UNIT_STATS[type].supply; // release the reservation; spawnUnit re-adds it
+    const a = u.facing;
+    const nu = this.spawnUnit(u.owner, type, clamp(u.x + Math.cos(a) * 2, 1, MAP.size - 1), clamp(u.y + Math.sin(a) * 2, 1, MAP.size - 1));
+    if (nu) this.events.push({ t: 'spawn', owner: u.owner, type, x: nu.x, y: nu.y });
+    u.buildType = -1;
+    u.channelLeft = 0;
+    this.setIdle(u);
+  }
+
+  private updateCrystals(): void {
+    if (this.tick % 3 !== 0) return;
+    for (const c of this.crystals) {
+      if (!c.present) {
+        if (this.tick >= c.respawnAt) c.present = true;
+        continue;
+      }
+      const n = this.hash.query(c.x, c.y, CRYSTAL_PICKUP_RADIUS + 1, this.qbuf);
+      let taker = -1;
+      let best = Infinity;
+      for (let k = 0; k < n; k++) {
+        const u = this.units[this.qbuf[k]];
+        if (!u.alive) continue;
+        const d = Math.hypot(u.x - c.x, u.y - c.y) - u.radius;
+        if (d <= CRYSTAL_PICKUP_RADIUS && d < best) {
+          best = d;
+          taker = u.owner;
+        }
+      }
+      if (taker < 0) continue;
+      const def = CRYSTALS[c.kind];
+      c.present = false;
+      c.respawnAt = this.tick + Math.round(def.respawn * SIM_HZ);
+      this.addMinerals(taker, def.value);
+      this.players[taker].stats.crystalsCollected++;
+      this.events.push({ t: 'crystal', owner: taker, x: c.x, y: c.y, value: def.value, kind: c.kind });
+    }
+  }
+
+  /** A player with bunkers but no builder gets a free replacement after a delay, so nobody soft-locks. */
+  private updateBuilderReplacement(): void {
+    if (this.tick % 15 !== 0) return;
+    const has = [false, false, false, false];
+    for (let i = 0; i < this.unitHigh; i++) {
+      const u = this.units[i];
+      if (u.alive && (u.type === UT.Builder || (u.order === Order.Channel && u.buildType === UT.Builder))) has[u.owner] = true;
+    }
+    for (const p of this.players) {
+      if (!p.alive || has[p.id]) {
+        p.noBuilderSince = -1;
+        continue;
+      }
+      if (p.noBuilderSince < 0) p.noBuilderSince = this.tick;
+      if (this.tick - p.noBuilderSince < BUILD.replacementBuilderDelay * SIM_HZ) continue;
+      const home = this.structures.find((s) => s.alive && s.built && s.owner === p.id && s.type === ST.Bunker);
+      if (!home) continue;
+      const u = this.spawnUnit(p.id, UT.Builder, home.x, home.y + home.half + 1.5);
+      if (u) this.events.push({ t: 'spawn', owner: p.id, type: UT.Builder, x: u.x, y: u.y });
+      p.noBuilderSince = -1;
+    }
+  }
+
+  private checkElimination(): void {
+    if (this.winner >= 0) return;
+    let changed = false;
+    for (const p of this.players) {
+      if (!p.alive || p.bunkerCount > 0) continue;
+      p.alive = false;
+      p.eliminatedTick = this.tick;
+      changed = true;
+      // remaining units die (no bounty) and remaining structures crumble
+      for (let i = 0; i < this.unitHigh; i++) {
+        const u = this.units[i];
+        if (u.alive && u.owner === p.id) {
+          this.events.push({ t: 'death', owner: u.owner, type: u.type, x: u.x, y: u.y, killer: -1, bounty: 0 });
+          this.players[p.id].stats.losses++;
+          this.releaseUnit(u);
+        }
+      }
+      for (const s of this.structures) {
+        if (s.alive && s.owner === p.id) this.destroyStruct(s, -1);
+      }
+      let by = -1;
+      for (const s of this.structures) if (s.lastKiller !== undefined && s.owner === p.id && s.type === ST.Bunker) by = s.lastKiller;
+      this.events.push({ t: 'eliminated', player: p.id, by });
+    }
+    if (changed) {
+      const alive = this.players.filter((p) => p.alive);
+      if (alive.length <= 1) {
+        this.winner = alive.length ? alive[0].id : -1;
+        this.events.push({ t: 'gameOver', winner: this.winner });
+      }
+    }
   }
 
   private targetValid(u: Unit): boolean {
@@ -751,8 +1001,19 @@ export class World {
     }
   }
 
-  /** Armor bonus from auras at a position (shield towers, stage 3). */
-  auraArmor(_owner: number, _x: number, _y: number): number {
+  /** Armor bonus from friendly shield towers at a position. */
+  auraArmor(owner: number, x: number, y: number): number {
+    if (this.shieldVersion !== this.structVersion) {
+      this.shieldTowers = [[], [], [], []];
+      for (const s of this.structures) {
+        if (s.alive && s.built && s.type === ST.Shield) this.shieldTowers[s.owner].push(s);
+      }
+      this.shieldVersion = this.structVersion;
+    }
+    const r2 = SHIELD.radius * SHIELD.radius;
+    for (const s of this.shieldTowers[owner]) {
+      if (s.alive && (s.x - x) ** 2 + (s.y - y) ** 2 <= r2) return SHIELD.armor;
+    }
     return 0;
   }
 
@@ -789,6 +1050,7 @@ export class World {
     if (!s.alive) return;
     s.alive = false;
     s.hp = 0;
+    s.lastKiller = killer;
     const st = STRUCT_STATS[s.type];
     let bounty = 0;
     if (killer >= 0 && killer !== s.owner) {
@@ -802,9 +1064,6 @@ export class World {
     this.recountPlayers();
   }
 
-  private cleanupStructures(): void {
-    // structures stay in the array (ids index it) but dead ones are skipped everywhere
-  }
 
   // ------------------------------------------------------------------ visibility and builder API (filled in later stages)
 
@@ -821,20 +1080,82 @@ export class World {
     return -1;
   }
 
-  issueBuild(_player: number, _builder: number, _struct: number, _x: number, _y: number): boolean {
-    return false;
+  /** Snaps a structure center so its footprint lies on whole world units. */
+  static snap(type: StructType, x: number, y: number): [number, number] {
+    const size = STRUCT_STATS[type].size;
+    const off = (size % 2) / 2;
+    return [Math.round(x - off) + off, Math.round(y - off) + off];
   }
 
-  issueRepair(_player: number, _builder: number, _struct: number): boolean {
-    return false;
+  issueBuild(player: number, builder: number, struct: number, x: number, y: number): boolean {
+    const p = this.players[player];
+    const u = this.units[builder];
+    const type = struct as StructType;
+    if (!p.alive || !u || !u.alive || u.owner !== player || u.type !== UT.Builder) return false;
+    [x, y] = World.snap(type, x, y);
+    const err = this.placementError(player, type, x, y);
+    if (err) {
+      this.events.push({ t: 'error', owner: player, msg: err });
+      return false;
+    }
+    const cost = this.structCost(player, type);
+    if (p.minerals < cost) {
+      this.events.push({ t: 'error', owner: player, msg: `Not enough minerals (${cost} needed)` });
+      return false;
+    }
+    this.cancelBuilderTask(u);
+    p.minerals -= cost;
+    u.order = Order.Build;
+    u.buildType = type;
+    u.buildSite = -1;
+    u.task = cost; // reserved cost, refunded if cancelled before placement
+    u.anchorX = x;
+    u.anchorY = y;
+    u.field = null;
+    u.target = -1;
+    return true;
+  }
+
+  issueRepair(player: number, builder: number, struct: number): boolean {
+    const u = this.units[builder];
+    const s = this.structById(struct);
+    if (!u || !u.alive || u.owner !== player || u.type !== UT.Builder || !s || !s.alive || s.owner !== player) return false;
+    this.cancelBuilderTask(u);
+    u.order = Order.Repair;
+    u.target = s.id;
+    u.targetIsStruct = true;
+    u.field = null;
+    return true;
   }
 
   issueNuke(_player: number, _x: number, _y: number): boolean {
     return false;
   }
 
-  issueProduce(_player: number, _builder: number, _unitType: UnitType): boolean {
-    return false;
+  issueProduce(player: number, builder: number, unitType: UnitType): boolean {
+    const p = this.players[player];
+    const u = this.units[builder];
+    if (!p.alive || !u || !u.alive || u.owner !== player || u.type !== UT.Builder) return false;
+    if (unitType !== UT.Howitzer && unitType !== UT.Builder) return false;
+    const cost = unitType === UT.Howitzer ? BUILD.howitzerCost : BUILD.builderCost;
+    const supply = UNIT_STATS[unitType].supply;
+    if (p.minerals < cost) {
+      this.events.push({ t: 'error', owner: player, msg: `Not enough minerals (${cost} needed)` });
+      return false;
+    }
+    if (p.supplyUsed + supply > p.supplyCap) {
+      this.events.push({ t: 'error', owner: player, msg: 'Not enough supply. Build a supply depot.' });
+      return false;
+    }
+    this.cancelBuilderTask(u);
+    p.minerals -= cost;
+    p.supplyUsed += supply; // reserve supply while producing
+    u.order = Order.Channel;
+    u.buildType = unitType;
+    u.channelLeft = Math.round((unitType === UT.Howitzer ? BUILD.howitzerTime : BUILD.builderTime) * SIM_HZ);
+    u.vx = u.vy = 0;
+    u.field = null;
+    return true;
   }
 
   issueUpgrade(_player: number, _id: string): boolean {
@@ -846,8 +1167,15 @@ export class World {
     return -1;
   }
 
-  structCost(_player: number, type: StructType): number {
-    return STRUCT_STATS[type].cost;
+  structCost(player: number, type: StructType): number {
+    if (type !== ST.Bunker) return STRUCT_STATS[type].cost;
+    // bunkers get pricier with every bunker owned, including ones a builder is on the way to place
+    let pending = 0;
+    for (let i = 0; i < this.unitHigh; i++) {
+      const u = this.units[i];
+      if (u.alive && u.owner === player && u.order === Order.Build && u.buildSite < 0 && u.buildType === ST.Bunker) pending++;
+    }
+    return STRUCT_STATS[ST.Bunker].cost + BUILD.bunkerCostStep * (this.players[player].bunkerCount + pending);
   }
 
   /** Seconds until the player's nuke is ready (0 = ready). */
@@ -856,8 +1184,34 @@ export class World {
   }
 
   /** Placement check for a structure footprint centred at (x, y). Returns an error message or ''. */
-  placementError(_player: number, _type: StructType, _x: number, _y: number): string {
-    return 'Not available yet';
+  placementError(player: number, type: StructType, x: number, y: number, ignorePending = false): string {
+    const half = STRUCT_STATS[type].size / 2;
+    const gap = BUILD.structGap;
+    if (x - half < 1 || y - half < 1 || x + half > MAP.size - 1 || y + half > MAP.size - 1) return 'Too close to the map edge';
+    const c = MAP.size / 2;
+    if (Math.max(Math.abs(x - c), Math.abs(y - c)) < half + 4) return 'Too close to the watchtower';
+    for (const r of this.map.rocks) {
+      const qx = clamp(r.x, x - half, x + half);
+      const qy = clamp(r.y, y - half, y + half);
+      if (Math.hypot(r.x - qx, r.y - qy) < r.r + 0.6) return 'Blocked by rocks';
+    }
+    for (const s of this.structures) {
+      if (!s.alive) continue;
+      if (Math.abs(s.x - x) < s.half + half + gap && Math.abs(s.y - y) < s.half + half + gap) return 'Too close to another building';
+      if (type === ST.Bunker && s.type === ST.Bunker && Math.hypot(s.x - x, s.y - y) < BUILD.bunkerSpacing) return 'Too close to another bunker';
+    }
+    if (!ignorePending) {
+      // other builders already heading to a nearby site
+      for (let i = 0; i < this.unitHigh; i++) {
+        const u = this.units[i];
+        if (!u.alive || u.order !== Order.Build || u.buildSite >= 0) continue;
+        const oh = STRUCT_STATS[u.buildType].size / 2;
+        if (Math.abs(u.anchorX - x) < oh + half + gap && Math.abs(u.anchorY - y) < oh + half + gap) return 'Another building is planned here';
+        if (type === ST.Bunker && u.buildType === ST.Bunker && Math.hypot(u.anchorX - x, u.anchorY - y) < BUILD.bunkerSpacing) return 'Too close to another bunker';
+      }
+    }
+    if (this.fog && !this.fog.isExplored(player, x, y)) return 'You have not explored this area';
+    return '';
   }
 
   // ------------------------------------------------------------------ collisions

@@ -13,6 +13,8 @@ function aliveOf(w: World, owner: number): number[] {
 function quietWorld(): World {
   const w = new World({ humanPlayer: false });
   for (const s of w.structures) s.spawnTimer = 1e9;
+  for (const u of w.units) if (u.alive) w.killUnit(u, -1); // remove starting builders
+  for (const p of w.players) p.noBuilderSince = -1e9; // and let the replacement timer never matter
   return w;
 }
 
@@ -39,16 +41,15 @@ describe('movement', () => {
     }
   });
 
-  it('flow field paths around rocks instead of getting stuck', () => {
+  it('flow field paths around a building instead of getting stuck', () => {
     const w = quietWorld();
-    // pick a rock and send units from one side to the other
-    const rock = w.map.rocks[0];
-    const ids = spawnGroup(w, 0, UT.Trooper, rock.x - 8, rock.y, 5);
-    w.issue({ t: 'move', player: 0, units: ids, x: rock.x + 8, y: rock.y, attack: false });
+    const b = w.addStructure(0, ST.Depot, 100, 60, true);
+    const ids = spawnGroup(w, 0, UT.Trooper, b.x - 8, b.y - 0.5, 5);
+    w.issue({ t: 'move', player: 0, units: ids, x: b.x + 8, y: b.y, attack: false });
     run(w, 15);
     for (const id of ids) {
       const u = w.units[id];
-      expect(Math.hypot(u.x - (rock.x + 8), u.y - rock.y)).toBeLessThan(4);
+      expect(Math.hypot(u.x - (b.x + 8), u.y - b.y)).toBeLessThan(4);
     }
   });
 
@@ -174,5 +175,105 @@ describe('bunkers', () => {
     w.getField(100, 100);
     const c = w.flow.cellOf(s.x, s.y);
     expect(w.blocked[c]).toBe(1);
+  });
+});
+
+describe('builder and economy', () => {
+  function builderOf(w: World, owner: number) {
+    for (let i = 0; i < w.unitHigh; i++) {
+      const u = w.units[i];
+      if (u.alive && u.owner === owner && u.type === UT.Builder) return u;
+    }
+    throw new Error('no builder');
+  }
+
+  it('builds a bunker in the second ring that spawns Raiders, and the next bunker costs more', () => {
+    const w = new World({ humanPlayer: false });
+    const p = w.players[0];
+    p.minerals = 1000;
+    const b = builderOf(w, 0);
+    expect(w.structCost(0, ST.Bunker)).toBe(350); // owns one already
+    expect(w.issueBuild(0, b.id, ST.Bunker, 40, 150)).toBe(true);
+    expect(p.minerals).toBe(650);
+    expect(w.structCost(0, ST.Bunker)).toBe(400); // pending bunker counts
+    run(w, 35);
+    const nb = w.structures.find((s) => s.owner === 0 && s.alive && s.x === 40 && s.y === 150)!;
+    expect(nb).toBeTruthy();
+    expect(nb.built).toBe(true);
+    expect(nb.ring).toBe(1);
+    expect(p.supplyCap).toBe(60);
+    run(w, 4);
+    let raiders = 0;
+    for (let i = 0; i < w.unitHigh; i++) if (w.units[i].alive && w.units[i].owner === 0 && w.units[i].type === UT.Raider) raiders++;
+    expect(raiders).toBeGreaterThan(0);
+  });
+
+  it('rejects placement on top of another building or too close to a bunker', () => {
+    const w = new World({ humanPlayer: false });
+    const home = w.structures[0];
+    expect(w.placementError(0, ST.Depot, home.x, home.y)).not.toBe('');
+    expect(w.placementError(0, ST.Bunker, home.x + 9, home.y)).toMatch(/bunker/i);
+    expect(w.placementError(0, ST.Depot, home.x + 9, home.y)).toBe('');
+  });
+
+  it('cancelling a build before placement refunds it', () => {
+    const w = new World({ humanPlayer: false });
+    w.players[0].minerals = 500;
+    const b = builderOf(w, 0);
+    w.issueBuild(0, b.id, ST.Depot, 60, 160);
+    expect(w.players[0].minerals).toBe(400);
+    w.issue({ t: 'stop', player: 0, units: [b.id] });
+    w.step();
+    expect(w.players[0].minerals).toBe(500);
+  });
+
+  it('crystals pay their value to the unit that walks over them and respawn later', () => {
+    const w = quietWorld();
+    const c = w.crystals.find((c) => c.kind === 2)!;
+    const u = w.spawnUnit(2, UT.Raider, c.x - 3, c.y)!;
+    w.issue({ t: 'move', player: 2, units: [u.id], x: c.x + 6, y: c.y, attack: false });
+    run(w, 3);
+    expect(w.players[2].minerals).toBe(250);
+    expect(c.present).toBe(false);
+    run(w, 101);
+    expect(c.present).toBe(true);
+  });
+
+  it('builder repairs damaged structures and produces a Howitzer', () => {
+    const w = new World({ humanPlayer: false });
+    const home = w.structures[0];
+    home.hp = 4000;
+    const b = builderOf(w, 0);
+    run(w, 5);
+    expect(home.hp).toBeGreaterThan(4000); // auto repair while idle nearby
+    w.players[0].minerals = 200;
+    expect(w.issueProduce(0, b.id, UT.Howitzer)).toBe(true);
+    run(w, 9);
+    let tanks = 0;
+    for (let i = 0; i < w.unitHigh; i++) if (w.units[i].alive && w.units[i].type === UT.Howitzer) tanks++;
+    expect(tanks).toBe(1);
+  });
+
+  it('shield tower aura reduces damage taken', () => {
+    const w = quietWorld();
+    w.addStructure(0, ST.Shield, 100, 60, true);
+    w.structVersion++;
+    const inside = w.spawnUnit(0, UT.Trooper, 103, 60)!;
+    const outside = w.spawnUnit(0, UT.Trooper, 140, 60)!;
+    w.damageUnit(inside, 10, 1, UT.Sniper);
+    w.damageUnit(outside, 10, 1, UT.Sniper);
+    expect(50 - inside.hp).toBeLessThan(50 - outside.hp);
+  });
+
+  it('a player without bunkers is eliminated, their units die, and the last player wins', () => {
+    const w = new World({ humanPlayer: false });
+    for (const pid of [1, 2, 3]) {
+      for (const s of w.structures) if (s.owner === pid && s.alive) w.destroyStruct(s, 0);
+    }
+    w.step();
+    expect(w.players[1].alive).toBe(false);
+    expect(w.winner).toBe(0);
+    for (let i = 0; i < w.unitHigh; i++) if (w.units[i].alive) expect(w.units[i].owner).toBe(0);
+    expect(w.players[0].minerals).toBe(3 * 150);
   });
 });

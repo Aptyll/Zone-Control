@@ -1,7 +1,11 @@
-import { MAP, RING_NAMES, RING_SPAWN, ST, UNIT_STATS } from '../config';
+import {
+  BUILD, CRYSTALS, MAP, NUKE, RING_NAMES, RING_SPAWN, SENSOR, SHIELD, SIM_HZ, ST, STRUCT_STATS, UNIT_STATS, UT, type StructType,
+} from '../config';
+import { Order } from '../sim/entities';
+import { World } from '../sim/world';
+import { ringAt } from '../sim/map';
 import type { Structure } from '../sim/entities';
 import { WATCHTOWER_RADIUS } from '../sim/map';
-import type { World } from '../sim/world';
 import type { Game } from '../game';
 import type { Camera } from './camera';
 import { GROUND, TEAM, TEAM_DARK, TEAM_LIGHT, rgba } from './palette';
@@ -121,7 +125,7 @@ export class Renderer {
     for (let i = 0; i < 4; i++) {
       const outer = MAP.ringOuterHalf[i];
       const inner = i < 3 ? MAP.ringOuterHalf[i + 1] : 0;
-      const mid = i < 3 ? (outer + inner) / 2 : 10;
+      const mid = i < 3 ? (outer + inner) / 2 : 16.5;
       const label = `${RING_NAMES[i].toUpperCase()}  ·  ${UNIT_STATS[RING_SPAWN[i]].plural.toUpperCase()}`;
       ctx.fillStyle = rgba(GROUND.ringLine[i], alpha);
       // label on all four sides of each ring band
@@ -310,15 +314,203 @@ export class Renderer {
     ctx.globalAlpha = 1;
   }
 
-  drawCrystals(_cam: Camera, _world: World, _visible: (x: number, y: number) => boolean): void {}
+  drawCrystals(cam: Camera, world: World, visible: (x: number, y: number) => boolean): void {
+    const ctx = this.ctx;
+    const z = cam.zoom;
+    const b = cam.bounds(2);
+    const t = this.time;
+    for (const c of world.crystals) {
+      if (c.x < b.x0 || c.x > b.x1 || c.y < b.y0 || c.y > b.y1) continue;
+      const sx = cam.sx(c.x);
+      const sy = cam.sy(c.y);
+      const def = CRYSTALS[c.kind];
+      const seen = visible(c.x, c.y);
+      // empty sockets show where crystals regrow
+      ctx.strokeStyle = rgba(def.color, 0.25);
+      ctx.lineWidth = Math.max(1, 0.08 * z);
+      ctx.beginPath();
+      ctx.ellipse(sx, sy + 0.35 * z, 0.9 * z, 0.45 * z, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      if (!c.present || !seen) continue;
+      const size = (0.55 + c.kind * 0.18) * z;
+      const bob = Math.sin(t * 2.2 + c.x) * 0.12 * z;
+      const pulse = 0.5 + 0.5 * Math.sin(t * 3 + c.y);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(sx, sy + bob, 0, sx, sy + bob, size * 2.4);
+      g.addColorStop(0, rgba(def.color, 0.35 + 0.2 * pulse));
+      g.addColorStop(1, rgba(def.color, 0));
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(sx, sy + bob, size * 2.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.beginPath();
+      ctx.moveTo(sx, sy + bob - size * 1.3);
+      ctx.lineTo(sx + size * 0.7, sy + bob);
+      ctx.lineTo(sx, sy + bob + size * 1.1);
+      ctx.lineTo(sx - size * 0.7, sy + bob);
+      ctx.closePath();
+      ctx.fillStyle = def.color;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(sx, sy + bob - size * 1.3);
+      ctx.lineTo(sx + size * 0.7, sy + bob);
+      ctx.lineTo(sx, sy + bob);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.fill();
+      if (z >= 10) {
+        ctx.font = `700 ${Math.round(0.55 * z)}px Rajdhani, system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = rgba('#ffffff', 0.75);
+        ctx.fillText(String(def.value), sx, sy + bob + size * 1.1 + 0.55 * z);
+      }
+    }
+  }
 
-  drawStructureExtras(_cam: Camera, _game: Game): void {}
+  /** Builder plans: ghost footprints of buildings that builders are walking to, and their paths. */
+  drawStructureExtras(cam: Camera, game: Game): void {
+    const ctx = this.ctx;
+    const w = game.world;
+    const z = cam.zoom;
+    for (let i = 0; i < w.unitHigh; i++) {
+      const u = w.units[i];
+      if (!u.alive || u.owner !== game.human || u.type !== UT.Builder) continue;
+      if (u.order === Order.Build && u.buildSite < 0 && u.buildType >= 0) {
+        const half = STRUCT_STATS[u.buildType].size / 2;
+        const x = cam.sx(u.anchorX - half);
+        const y = cam.sy(u.anchorY - half);
+        ctx.setLineDash([0.4 * z, 0.3 * z]);
+        ctx.strokeStyle = rgba(TEAM[game.human], 0.8);
+        ctx.lineWidth = Math.max(1, 0.12 * z);
+        ctx.strokeRect(x, y, 2 * half * z, 2 * half * z);
+        ctx.fillStyle = rgba(TEAM[game.human], 0.1);
+        ctx.fillRect(x, y, 2 * half * z, 2 * half * z);
+        if (game.selection.has(i)) {
+          ctx.beginPath();
+          ctx.moveTo(cam.sx(u.x), cam.sy(u.y));
+          ctx.lineTo(cam.sx(u.anchorX), cam.sy(u.anchorY));
+          ctx.strokeStyle = 'rgba(125,255,154,0.5)';
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
+      }
+      if (u.order === Order.Channel) {
+        // production ring around a builder making a unit
+        const total = (u.buildType === UT.Howitzer ? BUILD.howitzerTime : BUILD.builderTime) * SIM_HZ;
+        const frac = 1 - u.channelLeft / total;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(1.5, 0.15 * z);
+        ctx.beginPath();
+        ctx.arc(cam.sx(u.x), cam.sy(u.y), 1.3 * z, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    // shield tower domes
+    for (const s of w.structures) {
+      if (!s.alive || !s.built || s.type !== ST.Shield) continue;
+      if (game.structVisibility(s.id) !== 1) continue;
+      const sx = cam.sx(s.x);
+      const sy = cam.sy(s.y);
+      const r = SHIELD.radius * z;
+      if (sx < -r || sy < -r || sx > cam.w + r || sy > cam.h + r) continue;
+      const g = ctx.createRadialGradient(sx, sy, r * 0.6, sx, sy, r);
+      g.addColorStop(0, rgba(TEAM[s.owner], 0));
+      g.addColorStop(1, rgba(TEAM[s.owner], 0.12 + 0.04 * Math.sin(this.time * 2)));
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = rgba(TEAM[s.owner], 0.35);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  }
 
   drawFog(_cam: Camera, _world: World, _player: number): void {}
 
   drawNukes(_cam: Camera, _world: World): void {}
 
-  drawOverlay(_cam: Camera, _game: Game): void {}
+  /** Mode overlays: placement ghost for buildings, nuke targeting reticle. */
+  drawOverlay(cam: Camera, game: Game): void {
+    const ctx = this.ctx;
+    const mode = game.input.mode;
+    const z = cam.zoom;
+    const [mx, my] = game.input.mouseWorld();
+    if (mode.kind === 'build') {
+      const type = mode.struct as StructType;
+      const [x, y] = World.snap(type, mx, my);
+      const half = STRUCT_STATS[type].size / 2;
+      const err = game.world.placementError(game.human, type, x, y);
+      const ok = !err;
+      const col = ok ? '#7dff9a' : '#ff5a5a';
+      // bunker spacing hint
+      if (type === ST.Bunker) {
+        ctx.strokeStyle = rgba(col, 0.25);
+        ctx.setLineDash([0.5 * z, 0.5 * z]);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(cam.sx(x), cam.sy(y), BUILD.bunkerSpacing * z, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      if (type === ST.Shield || type === ST.Sensor) {
+        const r = (type === ST.Shield ? SHIELD.radius : SENSOR.radius) * z;
+        ctx.strokeStyle = rgba(TEAM[game.human], 0.4);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(cam.sx(x), cam.sy(y), r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = rgba(col, 0.18);
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2;
+      ctx.fillRect(cam.sx(x - half), cam.sy(y - half), 2 * half * z, 2 * half * z);
+      ctx.strokeRect(cam.sx(x - half), cam.sy(y - half), 2 * half * z, 2 * half * z);
+      // label
+      const ring = ringAt(x, y);
+      const label = !ok ? err : type === ST.Bunker
+        ? `${RING_NAMES[ring]}: spawns ${UNIT_STATS[RING_SPAWN[ring]].plural}`
+        : STRUCT_STATS[type].name;
+      ctx.font = '700 15px Rajdhani, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      const tx = cam.sx(x);
+      const ty = cam.sy(y - half) - 8;
+      const tw = ctx.measureText(label).width + 16;
+      ctx.fillStyle = 'rgba(5,10,20,0.85)';
+      ctx.fillRect(tx - tw / 2, ty - 20, tw, 22);
+      ctx.fillStyle = ok ? '#e6fff0' : '#ffb3b3';
+      ctx.fillText(label, tx, ty);
+      if (type === ST.Bunker && ok) {
+        ctx.save();
+        ctx.translate(cam.sx(x), cam.sy(y));
+        ctx.beginPath();
+        traceUnitShape(ctx, RING_SPAWN[ring], 0, 0, half * z * 0.38, -Math.PI / 2);
+        ctx.fillStyle = rgba(TEAM[game.human], 0.7);
+        ctx.fill();
+        ctx.restore();
+      }
+    } else if (mode.kind === 'nuke') {
+      const r = NUKE.radius * z;
+      const sx = cam.sx(mx);
+      const sy = cam.sy(my);
+      ctx.strokeStyle = 'rgba(255,70,70,0.9)';
+      ctx.fillStyle = 'rgba(255,40,40,0.12)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(sx - r * 0.3, sy);
+      ctx.lineTo(sx + r * 0.3, sy);
+      ctx.moveTo(sx, sy - r * 0.3);
+      ctx.lineTo(sx, sy + r * 0.3);
+      ctx.stroke();
+    }
+  }
 
   healthBar(cx: number, y: number, w: number, h: number, frac: number, col: string): void {
     const ctx = this.ctx;

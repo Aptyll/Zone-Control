@@ -74,6 +74,7 @@ export class Structure {
   ring = 0;
   lastHitTick = -9999;
   spawnCount = 0;
+  lastKiller = -1;
 
   constructor(id: number, owner: number, type: StructType, x: number, y: number, half: number, maxHp: number, built: boolean) {
     this.id = id;
