@@ -1,4 +1,4 @@
-import { DT, SIM_HZ, ST, START, STRUCT_STATS, UNIT_STATS, UT, WATCHTOWER, type Difficulty } from './config';
+import { DT, SIM_HZ, ST, STRUCT_STATS, UNIT_STATS, UT, WATCHTOWER, type Difficulty } from './config';
 import { Camera } from './render/camera';
 import { Effects } from './render/effects';
 import { drawProjectiles, drawUnits } from './render/drawUnits';
@@ -7,6 +7,7 @@ import { TEAM, TEAM_LIGHT } from './render/palette';
 import { Renderer } from './render/renderer';
 import { Input } from './input/input';
 import { World } from './sim/world';
+import { AIController } from './sim/ai';
 import { startPositions } from './sim/map';
 import type { Hud } from './ui/hud';
 import type { Sfx } from './audio/sfx';
@@ -39,6 +40,8 @@ export class Game {
   frameMs = 0;
   simMs = 0;
   options: GameOptions;
+  /** One controller per computer player (players whose isAI flag is set when the match starts). */
+  ais: AIController[] = [];
 
   constructor(canvas: HTMLCanvasElement, minimapCanvas: HTMLCanvasElement, options: GameOptions) {
     this.options = options;
@@ -53,11 +56,13 @@ export class Game {
 
   private createWorld(): World {
     const d = this.options.difficulty;
-    return new World({ seed: this.options.seed, difficulties: [d, d, d, d], humanPlayer: true });
+    const w = new World({ seed: this.options.seed, difficulties: [d, d, d, d], humanPlayer: true });
+    this.ais = w.players.filter((p) => p.isAI).map((p) => new AIController(p.id, d));
+    return w;
   }
 
   resetCamera(): void {
-    const [hx, hy] = startPositions(START.cornerInset)[this.human];
+    const [hx, hy] = startPositions()[this.human];
     this.cam.x = hx + 16;
     this.cam.y = hy - 10;
     this.cam.zoom = 14;
@@ -110,6 +115,7 @@ export class Game {
       const s0 = performance.now();
       let steps = 0;
       while (this.acc >= DT && steps < 8) {
+        for (const ai of this.ais) ai.update(this.world);
         this.world.step();
         this.afterStep();
         this.acc -= DT;
@@ -249,26 +255,32 @@ export class Game {
 
   // ------------------------------------------------------------------ visibility (fog hooks)
 
+  /** Once the human is eliminated (or with ?nofog) the whole map is revealed for spectating. */
+  get revealAll(): boolean {
+    return !this.world.players[this.human].alive || this.noFog;
+  }
+  noFog = new URLSearchParams(location.search).has('nofog');
+
   isVisibleAt(x: number, y: number): boolean {
-    return this.world.fog ? this.world.fog.isVisible(this.human, x, y) : true;
+    return this.revealAll || this.world.fog.isVisible(this.human, x, y);
   }
 
   unitVisible = (id: number): boolean => {
     const u = this.world.units[id];
-    if (u.owner === this.human) return true;
+    if (u.owner === this.human || this.revealAll) return true;
     return this.world.unitVisibleTo(this.human, u);
   };
 
   unitSensorOnly = (id: number): boolean => {
     const u = this.world.units[id];
-    if (u.owner === this.human || !this.world.fog) return false;
+    if (u.owner === this.human || this.revealAll) return false;
     return !this.world.fog.isVisible(this.human, u.x, u.y);
   };
 
   /** 0 hidden, 1 visible now, 2 remembered from earlier sighting. */
   structVisibility = (sid: number): 0 | 1 | 2 => {
     const s = this.world.structures[sid];
-    if (s.owner === this.human) return 1;
+    if (s.owner === this.human || this.revealAll) return 1;
     return this.world.structVisibilityFor(this.human, s);
   };
 
@@ -585,7 +597,8 @@ export class Game {
     r.drawStructureExtras(cam, this);
     drawUnits(r.ctx, w, cam, alpha, this.unitVisible, this.selection, this.unitSensorOnly);
     drawProjectiles(r.ctx, w, cam, alpha, (x, y) => this.isVisibleAt(x, y));
-    r.drawFog(cam, w, this.human);
+    if (!this.revealAll) r.drawFog(cam, w, this.human);
+    else r.fogCanvas = null;
     r.drawNukes(cam, w);
     this.effects.draw(r.ctx, cam);
     r.drawOverlay(cam, this);
