@@ -15,6 +15,7 @@ npm run capture                               # all scenes, seed 1337, about 2 t
 npm run capture -- --only battle,end          # some scenes
 npm run capture -- --seed 7 --out /tmp/media  # another seed or folder
 npm run capture -- --quick                    # 3 second clips, to check the tool itself
+npm run capture -- --renderer 2d              # the Canvas 2D fallback instead of three.js
 ```
 
 Scenes: `start`, `opening`, `builder`, `upgrades`, `battle`, `march`, `nuke`, `end`.

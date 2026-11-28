@@ -1,10 +1,9 @@
-import { DT, SIM_HZ, ST, STRUCT_STATS, UNIT_STATS, UT, WATCHTOWER, type Difficulty } from './config';
+import { DT, SIM_HZ, ST, STRUCT_STATS, UT, type Difficulty } from './config';
 import { Camera } from './render/camera';
 import { Effects } from './render/effects';
-import { drawProjectiles, drawUnits } from './render/drawUnits';
 import { Minimap, type MinimapView } from './render/minimap';
 import { TEAM, TEAM_LIGHT } from './render/palette';
-import { Renderer } from './render/renderer';
+import { createView, type WorldView } from './render/view';
 import { Input } from './input/input';
 import { World } from './sim/world';
 import { AIController } from './sim/ai';
@@ -21,7 +20,7 @@ export interface GameOptions {
 export class Game {
   world: World;
   readonly cam = new Camera();
-  readonly renderer: Renderer;
+  readonly view: WorldView;
   readonly minimap: Minimap;
   readonly input: Input;
   readonly effects = new Effects();
@@ -38,7 +37,7 @@ export class Game {
   private acc = 0;
   private last = 0;
   private raf = 0;
-  private pings: Array<{ x: number; y: number; age: number; color: string }> = [];
+  pings: Array<{ x: number; y: number; age: number; color: string }> = [];
   fps = 60;
   frameMs = 0;
   simMs = 0;
@@ -49,12 +48,12 @@ export class Game {
   constructor(canvas: HTMLCanvasElement, minimapCanvas: HTMLCanvasElement, options: GameOptions) {
     this.options = options;
     this.world = this.createWorld();
-    this.renderer = new Renderer(canvas, this.world);
+    this.view = createView(canvas, this.world, new URLSearchParams(location.search).get('renderer'));
     this.minimap = new Minimap(minimapCanvas, this.world);
     this.input = new Input(this, canvas, minimapCanvas);
     this.resetCamera();
-    this.renderer.resize(this.cam);
-    window.addEventListener('resize', () => this.renderer.resize(this.cam));
+    this.view.resize(this.cam);
+    window.addEventListener('resize', () => this.view.resize(this.cam));
   }
 
   private createWorld(): World {
@@ -78,6 +77,7 @@ export class Game {
     this.scenario = scenario;
     this.options = { ...this.options, ...options };
     this.world = this.createWorld();
+    this.view.setWorld(this.world);
     this.selection.clear();
     this.selStructs.clear();
     this.effects.rings = [];
@@ -206,7 +206,11 @@ export class Game {
         }
         break;
       case 'shot':
-        if (this.onScreen(ev.x, ev.y) && this.isVisibleAt(ev.x, ev.y)) this.audio?.shot(ev.type);
+        if (this.onScreen(ev.x, ev.y) && this.isVisibleAt(ev.x, ev.y)) {
+          this.audio?.shot(ev.type);
+          // muzzle flash; only the GPU renderer draws flashes cheaply enough for every shot
+          if (this.view.name === 'three') fx.flash(ev.x, ev.y, ev.type === UT.Howitzer ? 2.2 : 0.9, 0.09, TEAM_LIGHT[ev.owner]);
+        }
         break;
       case 'crystal':
         if (ev.owner === me) {
@@ -591,54 +595,10 @@ export class Game {
   // ------------------------------------------------------------------ rendering
 
   private render(alpha: number, dt: number): void {
-    const r = this.renderer;
-    const cam = this.cam;
+    const r = this.view;
     const w = this.world;
     r.time += dt;
-    r.beginFrame();
-    // screen shake
-    const shake = this.effects.shake;
-    const sxOff = shake > 0 ? (Math.random() - 0.5) * shake * 10 : 0;
-    const syOff = shake > 0 ? (Math.random() - 0.5) * shake * 10 : 0;
-    cam.x += sxOff / cam.zoom;
-    cam.y += syOff / cam.zoom;
-    r.drawGround(cam);
-    r.drawCrystals(cam, w, this.isVisibleAt.bind(this));
-    r.drawRocks(cam);
-    r.drawWatchtower(cam, w.watchtowerController(), WATCHTOWER.captureRadius);
-    const b = cam.bounds(8);
-    for (const s of w.structures) {
-      if (!s.alive) continue;
-      if (s.x < b.x0 || s.x > b.x1 || s.y < b.y0 || s.y > b.y1) continue;
-      const vis = this.structVisibility(s.id);
-      if (!vis) continue;
-      const spawnType = s.type === ST.Bunker ? UNIT_STATS[[0, 1, 2, 3][s.ring]] : null;
-      const spawnFrac = spawnType ? 1 - s.spawnTimer / (spawnType.spawnInterval * SIM_HZ) : undefined;
-      r.drawStructure(cam, s, { selected: this.selStructs.has(s.id), remembered: vis === 2, spawnFrac });
-    }
-    r.drawStructureExtras(cam, this);
-    drawUnits(r.ctx, w, cam, alpha, this.unitVisible, this.selection, this.unitSensorOnly);
-    drawProjectiles(r.ctx, w, cam, alpha, (x, y) => this.isVisibleAt(x, y));
-    if (!this.revealAll) r.drawFog(cam, w, this.human);
-    else r.fogCanvas = null;
-    r.drawNukes(cam, w);
-    this.effects.draw(r.ctx, cam);
-    this.scenario?.drawWorld?.(r.ctx, cam);
-    r.drawOverlay(cam, this);
-    // selection box
-    const box = this.input.box;
-    if (box) {
-      const ctx = r.ctx;
-      ctx.fillStyle = 'rgba(125,255,154,0.08)';
-      ctx.strokeStyle = 'rgba(125,255,154,0.85)';
-      ctx.lineWidth = 1;
-      const x = Math.min(box.x0, box.x1);
-      const y = Math.min(box.y0, box.y1);
-      ctx.fillRect(x, y, Math.abs(box.x1 - box.x0), Math.abs(box.y1 - box.y0));
-      ctx.strokeRect(x + 0.5, y + 0.5, Math.abs(box.x1 - box.x0), Math.abs(box.y1 - box.y0));
-    }
-    cam.x -= sxOff / cam.zoom;
-    cam.y -= syOff / cam.zoom;
+    r.render(this, alpha);
 
     const p = w.players[this.human];
     const view: MinimapView = {
@@ -649,6 +609,6 @@ export class Game {
       rally: p.rallyX >= 0 ? { x: p.rallyX, y: p.rallyY } : null,
       pings: this.pings,
     };
-    this.minimap.draw(w, cam, view, r.time);
+    this.minimap.draw(w, this.cam, view, r.time);
   }
 }

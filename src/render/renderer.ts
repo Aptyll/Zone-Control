@@ -21,16 +21,23 @@ export class Renderer {
   readonly canvas: HTMLCanvasElement;
   readonly ctx: CanvasRenderingContext2D;
   private dpr = 1;
-  private rockShapes: RockShape[] = [];
+  rockShapes: RockShape[] = [];
   time = 0; // seconds, for animation
   fogCanvas: HTMLCanvasElement | null = null;
 
-  constructor(canvas: HTMLCanvasElement, world: World) {
+  /** `overlay` makes the canvas transparent so it can sit on top of another renderer. */
+  constructor(canvas: HTMLCanvasElement, world: World, overlay = false) {
     this.canvas = canvas;
-    const ctx = canvas.getContext('2d', { alpha: false });
+    const ctx = canvas.getContext('2d', { alpha: overlay });
     if (!ctx) throw new Error('Canvas 2D not supported');
     this.ctx = ctx;
     this.buildRockShapes(world);
+  }
+
+  /** Called when a match restarts with a new world. */
+  setWorld(world: World): void {
+    this.buildRockShapes(world);
+    this.fogCanvas = null;
   }
 
   private buildRockShapes(world: World): void {
@@ -63,8 +70,14 @@ export class Renderer {
     this.canvas.style.height = `${h}px`;
   }
 
-  beginFrame(): void {
-    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+  /** yScale squashes everything drawn afterwards vertically (used for a tilted ground plane). */
+  beginFrame(yScale = 1): void {
+    this.ctx.setTransform(this.dpr, 0, 0, this.dpr * yScale, 0, 0);
+  }
+
+  clear(): void {
+    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
   }
 
   drawGround(cam: Camera): void {
@@ -119,7 +132,7 @@ export class Renderer {
   }
 
   /** Corner upgrade bays: cut out of the playfield, tinted with the owner's color. */
-  private drawBays(cam: Camera): void {
+  drawBays(cam: Camera): void {
     const ctx = this.ctx;
     const z = cam.zoom;
     for (let p = 0; p < 4; p++) {
@@ -161,7 +174,7 @@ export class Renderer {
     }
   }
 
-  private drawRingLabels(cam: Camera): void {
+  drawRingLabels(cam: Camera): void {
     const ctx = this.ctx;
     const z = cam.zoom;
     if (z < 6) return;
@@ -233,14 +246,7 @@ export class Renderer {
     const sy = cam.sy(c);
     const z = cam.zoom;
     const col = controller >= 0 ? TEAM[controller] : '#cfd8e6';
-    // capture radius
-    ctx.setLineDash([0.6 * z, 0.6 * z]);
-    ctx.lineWidth = Math.max(1, 0.1 * z);
-    ctx.strokeStyle = rgba(col, 0.35);
-    ctx.beginPath();
-    ctx.arc(sx, sy, captureRadius * z, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    this.drawCaptureRadius(cam, controller, captureRadius);
     // base
     ctx.fillStyle = '#1a2233';
     ctx.strokeStyle = '#3a4a66';
@@ -271,6 +277,20 @@ export class Renderer {
     ctx.beginPath();
     ctx.arc(sx, sy, 0.55 * z, 0, Math.PI * 2);
     ctx.fill();
+  }
+
+  drawCaptureRadius(cam: Camera, controller: number, captureRadius: number): void {
+    const ctx = this.ctx;
+    const z = cam.zoom;
+    const c = MAP.size / 2;
+    const col = controller >= 0 ? TEAM[controller] : '#cfd8e6';
+    ctx.setLineDash([0.6 * z, 0.6 * z]);
+    ctx.lineWidth = Math.max(1, 0.1 * z);
+    ctx.strokeStyle = rgba(col, 0.35);
+    ctx.beginPath();
+    ctx.arc(cam.sx(c), cam.sy(c), captureRadius * z, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
   }
 
   drawStructure(cam: Camera, s: Structure, opts: { selected: boolean; remembered?: boolean; spawnFrac?: number }): void {
@@ -483,6 +503,14 @@ export class Renderer {
 
   /** Soft fog overlay: unexplored is near black, explored but not visible is dimmed. */
   drawFog(cam: Camera, world: World, player: number): void {
+    this.updateFogCanvas(world, player);
+    const ctx = this.ctx;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(this.fogCanvas!, cam.sx(0), cam.sy(0), MAP.size * cam.zoom, MAP.size * cam.zoom);
+  }
+
+  /** Rebuilds the fog image when the fog changed. Returns true if it was rebuilt. */
+  updateFogCanvas(world: World, player: number): boolean {
     const fog = world.fog;
     if (!this.fogCanvas) {
       this.fogCanvas = document.createElement('canvas');
@@ -505,10 +533,20 @@ export class Renderer {
         data[o + 3] = vis[i] ? 0 : exp[i] ? 115 : 205;
       }
       this.fogCtx!.putImageData(this.fogImage!, 0, 0);
+      return true;
     }
+    return false;
+  }
+
+  drawSelectionBox(box: { x0: number; y0: number; x1: number; y1: number }): void {
     const ctx = this.ctx;
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(this.fogCanvas, cam.sx(0), cam.sy(0), MAP.size * cam.zoom, MAP.size * cam.zoom);
+    ctx.fillStyle = 'rgba(125,255,154,0.08)';
+    ctx.strokeStyle = 'rgba(125,255,154,0.85)';
+    ctx.lineWidth = 1;
+    const x = Math.min(box.x0, box.x1);
+    const y = Math.min(box.y0, box.y1);
+    ctx.fillRect(x, y, Math.abs(box.x1 - box.x0), Math.abs(box.y1 - box.y0));
+    ctx.strokeRect(x + 0.5, y + 0.5, Math.abs(box.x1 - box.x0), Math.abs(box.y1 - box.y0));
   }
 
   /** Nuke warning markers are visible to everyone, through fog. */
