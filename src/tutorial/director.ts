@@ -1,0 +1,222 @@
+import { TUTORIAL } from '../config';
+import type { SimEvent } from '../sim/entities';
+import type { World } from '../sim/world';
+import type { TutorialWorld } from './setup';
+import { STEPS, type StepDef } from './steps';
+
+/** What the tutorial needs from the game UI. Tests pass a fake. */
+export interface TutorialHost {
+  selectionHasArmy(): boolean;
+  selectionHasBuilder(): boolean;
+  bunkersSelected(): boolean;
+  upgradesOpen(): boolean;
+  inputMode(): string;
+  closeUpgrades(): void;
+  notice(msg: string, kind?: 'info' | 'good' | 'warn' | 'bad' | 'big'): void;
+}
+
+/** Something to point at: a spot in the world, or a HUD element by CSS selector. */
+export type Anchor =
+  | { kind: 'point'; x: number; y: number; r: number; tone: 'go' | 'enemy' | 'danger'; label?: string }
+  | { kind: 'zone'; x: number; y: number; half: number; label?: string }
+  | { kind: 'hud'; selector: string };
+
+/** Mutable facts the steps share. */
+export interface TutorialMemory {
+  crystal: number;
+  nukeAt: { x: number; y: number } | null;
+  nukeFailed: boolean;
+  blastTick: number;
+  lostToNuke: number;
+  mineralsAtFight: number;
+  grant: number;
+}
+
+export interface StepCtx {
+  readonly world: World;
+  readonly tw: TutorialWorld;
+  readonly host: TutorialHost;
+  readonly mem: TutorialMemory;
+  /** Seconds since this step started (real time, paused time excluded). */
+  readonly t: number;
+  /** True if the player did this action since the step started. */
+  acted(name: string): boolean;
+  /** True if this event kind (see Director.onEvent) happened since the step started. */
+  saw(name: string): boolean;
+}
+
+export type Phase = 'active' | 'success' | 'complete';
+
+export interface StepLog {
+  id: string;
+  seconds: number;
+  skipped: boolean;
+}
+
+/**
+ * Runs the tutorial steps in order. Each step advances when its `done` check passes, shows a short success
+ * state, then the next step starts. No DOM here, so the whole flow can run in sim tests.
+ */
+export class TutorialDirector {
+  readonly steps: StepDef[];
+  index = 0;
+  phase: Phase = 'active';
+  successText = '';
+  private successLeft = 0;
+  private t = 0;
+  private actions = new Set<string>();
+  private seen = new Set<string>();
+  readonly mem: TutorialMemory = {
+    crystal: -1, nukeAt: null, nukeFailed: false, blastTick: -1, lostToNuke: 0, mineralsAtFight: 0, grant: 0,
+  };
+  readonly log: StepLog[] = [];
+  private started = false;
+  readonly ctx: StepCtx;
+
+  constructor(readonly world: World, readonly tw: TutorialWorld, readonly host: TutorialHost, steps: StepDef[] = STEPS) {
+    this.steps = steps;
+    const self = this;
+    this.ctx = {
+      world, tw, host, mem: this.mem,
+      get t() { return self.t; },
+      acted: (n) => self.actions.has(n),
+      saw: (n) => self.seen.has(n),
+    };
+  }
+
+  get step(): StepDef | null {
+    return this.phase === 'complete' ? null : this.steps[this.index];
+  }
+
+  get stepNumber(): number {
+    return Math.min(this.index + 1, this.steps.length);
+  }
+
+  /** Index of the step whose id is given (for scripts that depend on progress). */
+  indexOf(id: string): number {
+    return this.steps.findIndex((s) => s.id === id);
+  }
+
+  start(): void {
+    if (this.started) return;
+    this.started = true;
+    this.enter();
+  }
+
+  onAction(name: string): void {
+    this.actions.add(name);
+  }
+
+  onEvent(ev: SimEvent): void {
+    const me = this.tw.human;
+    switch (ev.t) {
+      case 'crystal':
+        if (ev.owner === me) this.seen.add('crystal');
+        break;
+      case 'upgrade':
+        if (ev.owner === me) this.seen.add('upgrade');
+        break;
+      case 'nukeLaunch':
+        this.seen.add('nukeLaunch');
+        break;
+      case 'nukeBlast':
+        this.seen.add('nukeBlast');
+        this.mem.blastTick = this.world.tick;
+        break;
+      case 'death':
+        // detonate() emits nukeBlast first, then the deaths it causes, all in the same tick
+        if (ev.owner === me && ev.type !== 5 && this.world.tick === this.mem.blastTick) this.mem.lostToNuke++;
+        break;
+      case 'structDeath':
+        if (ev.owner !== me) this.seen.add('enemyStructDeath');
+        break;
+    }
+  }
+
+  /** Keeps the tutorial gentle: the player's finished buildings and the training bunker cannot fall early. */
+  afterStep(): void {
+    const w = this.world;
+    for (const s of w.structures) {
+      if (!s.alive) continue;
+      if (s.owner === this.tw.human && s.built) s.hp = s.maxHp;
+    }
+    const eb = w.structById(this.tw.enemyBunker);
+    if (eb && eb.alive) {
+      eb.spawnTimer = 1e9;
+      const finalStep = this.indexOf('destroy');
+      if (this.phase !== 'complete' && (finalStep < 0 || this.index < finalStep)) eb.hp = eb.maxHp;
+    }
+  }
+
+  update(dt: number): void {
+    if (!this.started || this.phase === 'complete') return;
+    this.t += dt;
+    const step = this.steps[this.index];
+    step.tick?.(this.ctx, dt);
+    if (this.phase === 'active') {
+      if (step.done(this.ctx)) {
+        this.log.push({ id: step.id, seconds: round1(this.t), skipped: false });
+        this.successText = step.success?.(this.ctx) ?? 'Nice!';
+        this.phase = 'success';
+        this.successLeft = TUTORIAL.successPause;
+      }
+    } else if (this.phase === 'success') {
+      this.successLeft -= dt;
+      if (this.successLeft <= 0) this.next();
+    }
+  }
+
+  /** Skip the current step. */
+  skip(): void {
+    if (this.phase === 'complete') return;
+    if (this.phase === 'active') this.log.push({ id: this.steps[this.index].id, seconds: round1(this.t), skipped: true });
+    this.next();
+  }
+
+  /** Tasks of the current step with their done state, for the checklist in the prompt. */
+  tasks(): Array<{ label: string; done: boolean }> {
+    const step = this.step;
+    if (!step?.tasks) return [];
+    return step.tasks.map((k) => ({ label: k.label, done: this.phase === 'success' || k.done(this.ctx) }));
+  }
+
+  anchors(): Anchor[] {
+    const step = this.step;
+    if (!step?.anchors) return [];
+    return step.anchors(this.ctx);
+  }
+
+  prompt(): string {
+    const step = this.step;
+    if (!step) return '';
+    return typeof step.text === 'function' ? step.text(this.ctx) : step.text;
+  }
+
+  nudge(): string | null {
+    const step = this.step;
+    if (!step?.nudge || this.phase !== 'active') return null;
+    return step.nudge(this.ctx);
+  }
+
+  private next(): void {
+    this.index++;
+    if (this.index >= this.steps.length) {
+      this.phase = 'complete';
+      return;
+    }
+    this.enter();
+  }
+
+  private enter(): void {
+    this.phase = 'active';
+    this.t = 0;
+    this.actions.clear();
+    this.seen.clear();
+    this.mem.grant = 0;
+    this.steps[this.index].enter?.(this.ctx);
+  }
+}
+
+function round1(v: number): number {
+  return Math.round(v * 10) / 10;
+}

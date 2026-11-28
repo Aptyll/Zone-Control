@@ -1,4 +1,4 @@
-import { DT, SIM_HZ, ST, START, STRUCT_STATS, UNIT_STATS, UT, WATCHTOWER, type Difficulty } from './config';
+import { DT, SIM_HZ, ST, STRUCT_STATS, UNIT_STATS, UT, WATCHTOWER, type Difficulty } from './config';
 import { Camera } from './render/camera';
 import { Effects } from './render/effects';
 import { drawProjectiles, drawUnits } from './render/drawUnits';
@@ -7,9 +7,11 @@ import { TEAM, TEAM_LIGHT } from './render/palette';
 import { Renderer } from './render/renderer';
 import { Input } from './input/input';
 import { World } from './sim/world';
+import { AIController } from './sim/ai';
 import { startPositions } from './sim/map';
 import type { Hud } from './ui/hud';
 import type { Sfx } from './audio/sfx';
+import type { Scenario } from './scenario';
 
 export interface GameOptions {
   difficulty: Difficulty;
@@ -24,6 +26,8 @@ export class Game {
   readonly input: Input;
   readonly effects = new Effects();
   hud: Hud | null = null;
+  /** Scripted mode on top of the match (the tutorial), or null for a normal match. */
+  scenario: Scenario | null = null;
   audio: Sfx | null = null;
   readonly human = 0;
   readonly selection = new Set<number>();
@@ -39,6 +43,8 @@ export class Game {
   frameMs = 0;
   simMs = 0;
   options: GameOptions;
+  /** One controller per computer player (players whose isAI flag is set when the match starts). */
+  ais: AIController[] = [];
 
   constructor(canvas: HTMLCanvasElement, minimapCanvas: HTMLCanvasElement, options: GameOptions) {
     this.options = options;
@@ -53,17 +59,23 @@ export class Game {
 
   private createWorld(): World {
     const d = this.options.difficulty;
-    return new World({ seed: this.options.seed, difficulties: [d, d, d, d], humanPlayer: true });
+    const w = new World({ seed: this.options.seed, difficulties: [d, d, d, d], humanPlayer: true });
+    this.scenario?.setupWorld?.(w); // runs first so a scenario can turn AI players off
+    this.ais = w.players.filter((p) => p.isAI).map((p) => new AIController(p.id, d));
+    return w;
   }
 
   resetCamera(): void {
-    const [hx, hy] = startPositions(START.cornerInset)[this.human];
-    this.cam.x = hx + 16;
-    this.cam.y = hy - 10;
+    const [hx, hy] = startPositions()[this.human];
+    this.cam.x = hx + 14;
+    this.cam.y = hy + 3; // bunker sits just above the bottom HUD panels
     this.cam.zoom = 14;
   }
 
-  restart(options?: Partial<GameOptions>): void {
+  /** Starts a new match. Pass a scenario to run it on top; any previous scenario is disposed. */
+  restart(options?: Partial<GameOptions>, scenario: Scenario | null = null): void {
+    if (this.scenario !== scenario) this.scenario?.dispose?.();
+    this.scenario = scenario;
     this.options = { ...this.options, ...options };
     this.world = this.createWorld();
     this.selection.clear();
@@ -88,6 +100,17 @@ export class Game {
     this.raf = requestAnimationFrame(frame);
   }
 
+  endScenario(): void {
+    this.scenario?.dispose?.();
+    this.scenario = null;
+  }
+
+  /** A player action: advances the tip bar and tells the scenario. */
+  action(name: string): void {
+    this.hud?.hint(name);
+    this.scenario?.onAction?.(name);
+  }
+
   stop(): void {
     cancelAnimationFrame(this.raf);
   }
@@ -110,6 +133,7 @@ export class Game {
       const s0 = performance.now();
       let steps = 0;
       while (this.acc >= DT && steps < 8) {
+        for (const ai of this.ais) ai.update(this.world);
         this.world.step();
         this.afterStep();
         this.acc -= DT;
@@ -123,6 +147,7 @@ export class Game {
     this.effects.update(this.paused ? 0 : dt);
     for (const p of this.pings) p.age += dt;
     this.pings = this.pings.filter((p) => p.age < 1.5);
+    this.scenario?.update?.(this.playing && !this.paused ? dt : 0);
     this.render(alpha, dt);
     this.hud?.update(dt);
     this.frameMs = this.frameMs * 0.9 + (performance.now() - t0) * 0.1;
@@ -131,8 +156,9 @@ export class Game {
   /** Runs after each simulation step: consumes events and prunes dead selections. */
   private afterStep(): void {
     const w = this.world;
-    for (const ev of w.events) this.onEvent(ev);
+    for (const ev of w.events) if (!this.scenario?.onEvent?.(ev)) this.onEvent(ev);
     w.events.length = 0;
+    this.scenario?.afterStep?.(w);
     for (const id of this.selection) if (!w.units[id].alive || w.units[id].owner !== this.human) this.selection.delete(id);
     for (const id of this.selStructs) if (!w.structures[id].alive) this.selStructs.delete(id);
   }
@@ -249,26 +275,32 @@ export class Game {
 
   // ------------------------------------------------------------------ visibility (fog hooks)
 
+  /** Once the human is eliminated (or with ?nofog) the whole map is revealed for spectating. */
+  get revealAll(): boolean {
+    return !this.world.players[this.human].alive || this.noFog;
+  }
+  noFog = new URLSearchParams(location.search).has('nofog');
+
   isVisibleAt(x: number, y: number): boolean {
-    return this.world.fog ? this.world.fog.isVisible(this.human, x, y) : true;
+    return this.revealAll || this.world.fog.isVisible(this.human, x, y);
   }
 
   unitVisible = (id: number): boolean => {
     const u = this.world.units[id];
-    if (u.owner === this.human) return true;
+    if (u.owner === this.human || this.revealAll) return true;
     return this.world.unitVisibleTo(this.human, u);
   };
 
   unitSensorOnly = (id: number): boolean => {
     const u = this.world.units[id];
-    if (u.owner === this.human || !this.world.fog) return false;
+    if (u.owner === this.human || this.revealAll) return false;
     return !this.world.fog.isVisible(this.human, u.x, u.y);
   };
 
   /** 0 hidden, 1 visible now, 2 remembered from earlier sighting. */
   structVisibility = (sid: number): 0 | 1 | 2 => {
     const s = this.world.structures[sid];
-    if (s.owner === this.human) return 1;
+    if (s.owner === this.human || this.revealAll) return 1;
     return this.world.structVisibilityFor(this.human, s);
   };
 
@@ -368,7 +400,7 @@ export class Game {
     }
     this.audio?.select();
     this.hud?.onSelectionChange();
-    this.hud?.hint('army');
+    this.action('army');
   }
 
   selectBunkers(): void {
@@ -378,7 +410,7 @@ export class Game {
     }
     this.audio?.select();
     this.hud?.onSelectionChange();
-    this.hud?.hint('bunkers');
+    this.action('bunkers');
   }
 
   selectBuilders(): void {
@@ -390,7 +422,7 @@ export class Game {
     }
     this.audio?.select();
     this.hud?.onSelectionChange();
-    this.hud?.hint('builder');
+    this.action('builder');
   }
 
   selectionHasArmy(): boolean {
@@ -449,7 +481,7 @@ export class Game {
       if ([...this.selStructs].some((id) => w.structures[id].type === ST.Bunker)) {
         w.issue({ t: 'rally', player: this.human, x, y });
         this.effects.marker(x, y, '#7dff9a');
-        this.hud?.hint('rally');
+        this.action('rally');
         this.audio?.order();
       }
       return;
@@ -475,7 +507,7 @@ export class Game {
       } else {
         w.issue({ t: 'move', player: this.human, units: army, x, y, attack: false });
         this.effects.marker(x, y, '#7dff9a');
-        this.hud?.hint('move');
+        this.action('move');
       }
       this.audio?.order();
     }
@@ -504,7 +536,7 @@ export class Game {
     this.world.issue({ t: 'move', player: this.human, units: army, x, y, attack: true });
     this.effects.marker(x, y, '#ff5a5a');
     this.audio?.order();
-    this.hud?.hint('attack');
+    this.action('attack');
   }
 
   /** A + left click: attack a clicked enemy directly, otherwise attack-move to the point. */
@@ -517,6 +549,7 @@ export class Game {
       w.issue({ t: 'attack', player: this.human, units: army, target: e, isStruct: false });
       this.effects.marker(x, y, '#ff5a5a');
       this.audio?.order();
+      this.action('attack');
       return;
     }
     const s = w.structures.find((s) => s.alive && s.owner !== this.human &&
@@ -525,6 +558,7 @@ export class Game {
       w.issue({ t: 'attack', player: this.human, units: army, target: s.id, isStruct: true });
       this.effects.marker(x, y, '#ff5a5a');
       this.audio?.order();
+      this.action('attack');
       return;
     }
     this.commandAttackMove(x, y);
@@ -585,9 +619,11 @@ export class Game {
     r.drawStructureExtras(cam, this);
     drawUnits(r.ctx, w, cam, alpha, this.unitVisible, this.selection, this.unitSensorOnly);
     drawProjectiles(r.ctx, w, cam, alpha, (x, y) => this.isVisibleAt(x, y));
-    r.drawFog(cam, w, this.human);
+    if (!this.revealAll) r.drawFog(cam, w, this.human);
+    else r.fogCanvas = null;
     r.drawNukes(cam, w);
     this.effects.draw(r.ctx, cam);
+    this.scenario?.drawWorld?.(r.ctx, cam);
     r.drawOverlay(cam, this);
     // selection box
     const box = this.input.box;
