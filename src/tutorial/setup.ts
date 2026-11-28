@@ -37,8 +37,8 @@ export function setupTutorialWorld(w: World, human = 0): TutorialWorld {
   // Show where the training bunker is from the start (drawn as a remembered building under fog), so the last
   // step points at a bunker the player can see instead of an empty circle.
   w.fog.known[human].add(eb.id);
-  // The opponent needs a living builder to launch the training nuke. Park it in a far corner, out of the way.
-  w.spawnUnit(ENEMY, UT.Builder, 8, 8);
+  // The opponent needs a living builder to launch the training nuke. Park it on the far outer ring, out of the way.
+  w.spawnUnit(ENEMY, UT.Builder, 8, 40);
 
   const home = w.structures.find((s) => s.alive && s.owner === human && s.type === ST.Bunker)!;
   const dx = Math.sign(MAP.size / 2 - home.x);
@@ -221,7 +221,7 @@ export function nukeTarget(w: World, tw: TutorialWorld): { x: number; y: number 
 
 /** Launches the training nuke with a longer warning than a real one. Returns its target, or null. */
 export function launchTrainingNuke(w: World, tw: TutorialWorld): { x: number; y: number } | null {
-  if (!firstUnit(w, ENEMY, UT.Builder)) w.spawnUnit(ENEMY, UT.Builder, 8, 8);
+  if (!firstUnit(w, ENEMY, UT.Builder)) w.spawnUnit(ENEMY, UT.Builder, 8, 40);
   w.players[ENEMY].nukeReadyTick = 0;
   const t = nukeTarget(w, tw);
   if (!w.issueNuke(ENEMY, t.x, t.y)) return null;

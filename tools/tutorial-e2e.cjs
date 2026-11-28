@@ -73,7 +73,7 @@ const scale = Number(process.argv[4] || 1);
     }
     return n ? [sx / n, sy / n] : null;
   }, owner);
-  const cfg = { moveSpot: [40, 162], crystal: [26, 148], build: [46, 156] };
+  const cfg = { moveSpot: [52, 165], crystal: [32, 142], build: [37.5, 162.5] }; // keep in sync with TUTORIAL in config.ts
 
   await page.goto(url);
   await page.waitForTimeout(600);
@@ -133,7 +133,7 @@ const scale = Number(process.argv[4] || 1);
   }
 
   await waitStep('rally');
-  await look(30, 168);
+  await look(40, 175);
   await page.waitForTimeout(300);
   await shot('rally');
   await page.keyboard.press('2');

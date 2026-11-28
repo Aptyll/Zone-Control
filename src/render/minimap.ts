@@ -1,4 +1,5 @@
 import { MAP } from '../config';
+import { RING_HALF, bayRect } from '../sim/map';
 import type { World } from '../sim/world';
 import type { Camera } from './camera';
 import { GROUND, TEAM, rgba } from './palette';
@@ -40,12 +41,21 @@ export class Minimap {
     const k = (this.size * this.dpr) / MAP.size;
     const c = MAP.size / 2;
     for (let i = 0; i < 4; i++) {
-      const h = MAP.ringOuterHalf[i];
+      const h = RING_HALF[i];
       ctx.fillStyle = GROUND.ring[i];
       ctx.fillRect((c - h) * k, (c - h) * k, 2 * h * k, 2 * h * k);
       ctx.strokeStyle = rgba(GROUND.ringLine[i], 0.55);
       ctx.lineWidth = 1 * this.dpr;
       ctx.strokeRect((c - h) * k + 0.5, (c - h) * k + 0.5, 2 * h * k - 1, 2 * h * k - 1);
+    }
+    // upgrade bays (cut out of the playfield)
+    for (let p = 0; p < 4; p++) {
+      const [x0, y0, x1, y1] = bayRect(p);
+      if (x1 <= x0) continue;
+      ctx.fillStyle = GROUND.void;
+      ctx.fillRect(x0 * k, y0 * k, (x1 - x0) * k, (y1 - y0) * k);
+      ctx.strokeStyle = rgba(TEAM[p], 0.6);
+      ctx.strokeRect(x0 * k + 0.5, y0 * k + 0.5, (x1 - x0) * k - 1, (y1 - y0) * k - 1);
     }
     ctx.fillStyle = '#2a3548';
     for (const r of world.map.rocks) {

@@ -1,4 +1,4 @@
-import { DT, SIM_HZ, ST, START, STRUCT_STATS, UNIT_STATS, UT, WATCHTOWER, type Difficulty } from './config';
+import { DT, SIM_HZ, ST, STRUCT_STATS, UNIT_STATS, UT, WATCHTOWER, type Difficulty } from './config';
 import { Camera } from './render/camera';
 import { Effects } from './render/effects';
 import { drawProjectiles, drawUnits } from './render/drawUnits';
@@ -66,9 +66,9 @@ export class Game {
   }
 
   resetCamera(): void {
-    const [hx, hy] = startPositions(START.cornerInset)[this.human];
-    this.cam.x = hx + 16;
-    this.cam.y = hy - 10;
+    const [hx, hy] = startPositions()[this.human];
+    this.cam.x = hx + 14;
+    this.cam.y = hy + 3; // bunker sits just above the bottom HUD panels
     this.cam.zoom = 14;
   }
 

@@ -6,9 +6,16 @@ export const DT = 1 / SIM_HZ;
 
 export const MAP = {
   size: 200,
-  // Half-size of each ring boundary measured from the map center (Chebyshev distance).
-  // Ring 0 (outer): 70..100, ring 1: 45..70, ring 2: 20..45, ring 3 (center zone): 0..20.
-  ringOuterHalf: [100, 70, 45, 20] as const,
+  // The map is a grid of square tiles (Noah, 2026-11-28: "an 8x8 grid with the corners cut out
+  // for an upgrade bay, and tiles that determine the unit spawn"). A tile's ring is its distance
+  // in tiles from the map edge: 0 outer, 1 second, 2 third, 3 center (the middle 2x2 tiles).
+  // A bunker spawns the unit of the ring of the tile it stands on.
+  tiles: 8,
+  // Each corner tile (bayTiles x bayTiles) is a player's upgrade bay: cut out of the playfield,
+  // so nothing can be built there and units cannot enter it.
+  bayTiles: 1,
+  // A bunker must sit entirely inside one tile, so its unit type is never ambiguous.
+  bunkerWithinTile: true,
   flowCell: 2, // flow field and pathing grid cell size
   fogCell: 2, // fog of war grid cell size
   hashCell: 6, // spatial hash cell size for units
@@ -16,6 +23,9 @@ export const MAP = {
   // The original map is an open grid with no chokepoints, so rock obstacles are off by default.
   rocks: false,
 };
+
+/** Side length of one tile in world units. */
+export const TILE = MAP.size / MAP.tiles;
 
 export const RING_NAMES = ['Outer ring', 'Second ring', 'Third ring', 'Center zone'] as const;
 
@@ -208,8 +218,10 @@ export const CRYSTAL_PICKUP_RADIUS = 1.6;
 
 export const START = {
   minerals: 0,
-  // Distance of the starting bunker from the map corner.
-  cornerInset: 16,
+  // Player 0's starting bunker tile (column, row), next to its upgrade bay in the bottom-left
+  // corner. Other players get this tile rotated a quarter turn clockwise each, so every start
+  // is the same distance from both neighbours.
+  tile: [1, 7] as [number, number],
 };
 
 // ---------------- Upgrades ----------------
@@ -318,16 +330,17 @@ export const LIMITS = {
 };
 
 // ---------------- Tutorial ----------------
-// The guided first match (src/tutorial). Positions are world units; the human always starts bottom left.
+// The guided first match (src/tutorial). Positions are world units on the 8x8 tile map (25 units per tile);
+// the human always starts on tile (1, 7), bottom left.
 
 export const TUTORIAL = {
   startTroopers: 8, // the human starts with a small squad so step 1 has something to select
-  moveSpot: [40, 162] as const, // suggested move target, next to the build zone so it gets explored
-  squadSpawn: [74, 140] as const, // the enemy squad for the attack-move lesson walks in from here
+  moveSpot: [52, 165] as const, // suggested move target, next to the build zone so it gets explored
+  squadSpawn: [76, 142] as const, // the enemy squad for the attack-move lesson walks in from here
   squadSize: 5,
-  crystalSpot: [26, 148] as const, // a blue crystal placed for the crystal lesson
-  buildSpot: [46, 156] as const, // suggested bunker spot, inside the second ring
-  enemyBunker: [76, 124] as const, // the training bunker destroyed in the last step
+  crystalSpot: [32, 142] as const, // a blue crystal placed for the crystal lesson
+  buildSpot: [37.5, 162.5] as const, // suggested bunker spot: center of the second-ring tile above home
+  enemyBunker: [87.5, 137.5] as const, // the training bunker (a tile center) destroyed in the last step
   enemyBunkerHp: 400, // low so the final push is quick (units deal COMBAT.structureDamageMult to buildings)
   defenders: 4, // Troopers guarding the training bunker in the last step
   nukeDelay: 1.5, // seconds into the nuke step before the training nuke launches
