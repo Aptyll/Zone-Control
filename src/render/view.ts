@@ -1,0 +1,111 @@
+import { SIM_HZ, ST, UNIT_STATS, WATCHTOWER } from '../config';
+import type { Game } from '../game';
+import type { World } from '../sim/world';
+import type { Camera } from './camera';
+import { drawProjectiles, drawUnits } from './drawUnits';
+import { Renderer } from './renderer';
+import { ThreeView } from './three/threeView';
+
+/**
+ * The one interface the game talks to for drawing the world. The simulation never sees it.
+ * Screen-to-world conversion stays on `Camera`, which every view keeps in sync with what it draws.
+ */
+export interface WorldView {
+  readonly name: '2d' | 'three';
+  /** Seconds of animation time, advanced by the game. */
+  time: number;
+  /** Fog image shared with the minimap, or null when fog is off. */
+  readonly fogCanvas: HTMLCanvasElement | null;
+  resize(cam: Camera): void;
+  /** Called when a match restarts with a new world. */
+  setWorld(world: World): void;
+  render(game: Game, alpha: number): void;
+}
+
+/** Screen shake as a camera offset in world units. Applied before drawing and removed after. */
+export function shakeOffset(game: Game): [number, number] {
+  const shake = game.effects.shake;
+  if (shake <= 0) return [0, 0];
+  const z = game.cam.zoom;
+  return [((Math.random() - 0.5) * shake * 10) / z, ((Math.random() - 0.5) * shake * 10) / z];
+}
+
+/** Fraction of the way to a bunker's next spawn, or undefined for other structures. */
+export function spawnFraction(s: { type: number; ring: number; spawnTimer: number }): number | undefined {
+  if (s.type !== ST.Bunker) return undefined;
+  const spawnType = UNIT_STATS[[0, 1, 2, 3][s.ring]];
+  return 1 - s.spawnTimer / (spawnType.spawnInterval * SIM_HZ);
+}
+
+/** The original renderer: everything drawn with Canvas 2D, straight top-down. */
+export class Canvas2DView implements WorldView {
+  readonly name = '2d';
+  time = 0;
+  private r: Renderer;
+
+  constructor(canvas: HTMLCanvasElement, world: World) {
+    this.r = new Renderer(canvas, world);
+  }
+
+  get fogCanvas(): HTMLCanvasElement | null {
+    return this.r.fogCanvas;
+  }
+
+  resize(cam: Camera): void {
+    cam.ky = 1;
+    this.r.resize(cam);
+  }
+
+  setWorld(world: World): void {
+    this.r.setWorld(world);
+  }
+
+  render(game: Game, alpha: number): void {
+    const r = this.r;
+    const cam = game.cam;
+    const w = game.world;
+    r.time = this.time;
+    r.beginFrame();
+    const [ox, oy] = shakeOffset(game);
+    cam.x += ox;
+    cam.y += oy;
+    r.drawGround(cam);
+    r.drawCrystals(cam, w, (x, y) => game.isVisibleAt(x, y));
+    r.drawRocks(cam);
+    r.drawWatchtower(cam, w.watchtowerController(), WATCHTOWER.captureRadius);
+    const b = cam.bounds(8);
+    for (const s of w.structures) {
+      if (!s.alive) continue;
+      if (s.x < b.x0 || s.x > b.x1 || s.y < b.y0 || s.y > b.y1) continue;
+      const vis = game.structVisibility(s.id);
+      if (!vis) continue;
+      r.drawStructure(cam, s, { selected: game.selStructs.has(s.id), remembered: vis === 2, spawnFrac: spawnFraction(s) });
+    }
+    r.drawStructureExtras(cam, game);
+    drawUnits(r.ctx, w, cam, alpha, game.unitVisible, game.selection, game.unitSensorOnly);
+    drawProjectiles(r.ctx, w, cam, alpha, (x, y) => game.isVisibleAt(x, y));
+    if (!game.revealAll) r.drawFog(cam, w, game.human);
+    else r.fogCanvas = null;
+    r.drawNukes(cam, w);
+    game.effects.draw(r.ctx, cam);
+    r.drawOverlay(cam, game);
+    if (game.input.box) r.drawSelectionBox(game.input.box);
+    cam.x -= ox;
+    cam.y -= oy;
+  }
+}
+
+/**
+ * Picks the renderer. three.js is the default (Noah's decision V5, 2026-11-28).
+ * `?renderer=2d` forces Canvas 2D, and it is also the fallback when WebGL2 is unavailable.
+ */
+export function createView(canvas: HTMLCanvasElement, world: World, choice: string | null): WorldView {
+  if (choice !== '2d') {
+    try {
+      return new ThreeView(canvas, world);
+    } catch (err) {
+      console.warn('three.js renderer unavailable, using Canvas 2D instead:', err);
+    }
+  }
+  return new Canvas2DView(canvas, world);
+}

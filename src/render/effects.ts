@@ -4,15 +4,15 @@ const MAX_PARTICLES = 5000;
 
 /** Client side visual effects: particles, rings, floating text. Never affects the simulation. */
 export class Effects {
-  private n = 0;
-  private x = new Float32Array(MAX_PARTICLES);
-  private y = new Float32Array(MAX_PARTICLES);
-  private vx = new Float32Array(MAX_PARTICLES);
-  private vy = new Float32Array(MAX_PARTICLES);
-  private life = new Float32Array(MAX_PARTICLES);
-  private maxLife = new Float32Array(MAX_PARTICLES);
-  private size = new Float32Array(MAX_PARTICLES);
-  private color: string[] = new Array(MAX_PARTICLES).fill('#fff');
+  n = 0;
+  x = new Float32Array(MAX_PARTICLES);
+  y = new Float32Array(MAX_PARTICLES);
+  vx = new Float32Array(MAX_PARTICLES);
+  vy = new Float32Array(MAX_PARTICLES);
+  life = new Float32Array(MAX_PARTICLES);
+  maxLife = new Float32Array(MAX_PARTICLES);
+  size = new Float32Array(MAX_PARTICLES);
+  color: string[] = new Array(MAX_PARTICLES).fill('#fff');
 
   rings: Array<{ x: number; y: number; r0: number; r1: number; t: number; dur: number; color: string; width: number }> = [];
   texts: Array<{ x: number; y: number; text: string; t: number; dur: number; color: string; size: number }> = [];
@@ -90,6 +90,12 @@ export class Effects {
   }
 
   draw(ctx: CanvasRenderingContext2D, cam: Camera): void {
+    this.drawGlow(ctx, cam);
+    this.drawMarkers(ctx, cam);
+  }
+
+  /** Flashes, particles and rings. A GPU renderer draws these itself. */
+  drawGlow(ctx: CanvasRenderingContext2D, cam: Camera): void {
     const z = cam.zoom;
     const b = cam.bounds(4);
     ctx.save();
@@ -140,6 +146,12 @@ export class Effects {
       ctx.stroke();
     }
     ctx.restore();
+  }
+
+  /** Command markers and floating text. */
+  drawMarkers(ctx: CanvasRenderingContext2D, cam: Camera, textYScale = 1): void {
+    const z = cam.zoom;
+    const b = cam.bounds(4);
     // command markers
     for (const m of this.markers) {
       const k = m.t / 0.6;
@@ -169,9 +181,14 @@ export class Effects {
       ctx.font = `700 ${Math.round(Math.max(12, Math.min(26, 1.05 * z * t.size)))}px Rajdhani, system-ui, sans-serif`;
       ctx.lineWidth = 3;
       ctx.strokeStyle = 'rgba(0,0,0,0.75)';
-      ctx.strokeText(t.text, sx, sy);
+      // textYScale undoes a vertical squash on the context so text stays upright
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.scale(1, textYScale);
+      ctx.strokeText(t.text, 0, 0);
       ctx.fillStyle = t.color;
-      ctx.fillText(t.text, sx, sy);
+      ctx.fillText(t.text, 0, 0);
+      ctx.restore();
     }
     ctx.globalAlpha = 1;
   }
