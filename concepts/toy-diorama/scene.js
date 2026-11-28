@@ -27,7 +27,7 @@ const LOOK = {
   ],
   // ring tops, outer to center: meadow, sea green, periwinkle, sandstone plaza
   ringTop: ['#8dbb62', '#5fae9b', '#8193c8', '#e2c899'],
-  ringHalf: [100, 70, 45, 20], // spec ring sizes (Chebyshev half widths)
+  ringHalf: [100, 75, 50, 25], // tile rings on the 8 x 8 grid of 25-unit tiles (D29)
   tierHeight: [0, 0.8, 1.6, 2.4], // terraces: each inner ring is one step up
   curb: '#f6efe2',
   marginGrass: '#5f9650',
@@ -72,7 +72,7 @@ const col = (h) => new THREE.Color(h);
 const cheb = (x, z) => Math.max(Math.abs(x), Math.abs(z));
 function ringOf(x, z) {
   const d = cheb(x, z);
-  return d < 20 ? 3 : d < 45 ? 2 : d < 70 ? 1 : 0;
+  return d < 25 ? 3 : d < 50 ? 2 : d < 75 ? 1 : 0;
 }
 const groundY = (x, z) => (cheb(x, z) > 100 ? -0.15 : LOOK.tierHeight[ringOf(x, z)]);
 
@@ -150,10 +150,10 @@ function canvasTex(w, h, draw, repeat) {
 
 const BUNKERS = [
   // team, x, z, hp fraction
-  [0, -86, 86, 1], [0, -56, 58, 1], [0, -26, 40, 0.9],
-  [1, 86, 86, 1], [1, 58, 52, 1], [1, 31, 38, 0.38],
-  [2, 86, -86, 1], [2, 56, -58, 1], [2, 34, 12, 0.8], [2, 11, -12, 0.95],
-  [3, -86, -86, 1], [3, -58, -56, 0.7],
+  [0, -62, 87, 1], [0, -56, 61, 1], [0, -28, 42, 0.9],
+  [1, 87, 62, 1], [1, 61, 53, 1], [1, 31, 38, 0.38],
+  [2, 62, -87, 1], [2, 57, -60, 1], [2, 35, 12, 0.8], [2, 12, -13, 0.95],
+  [3, -87, -62, 1], [3, -59, -57, 0.7],
 ];
 
 function unitIconPath(type) {
@@ -206,6 +206,7 @@ function tierTexture(i) {
       for (let z = -half + 8; z < half; z += 16) {
         if (cheb(x, z) < (LOOK.ringHalf[i + 1] || 0) + 3) continue;
         if (cheb(x, z) > half - 3) continue;
+        if (i === 0 && Math.abs(x) > 72 && Math.abs(z) > 72) continue;
         g.save(); g.translate(X(x), X(z)); g.scale(px * 1.6, px * 1.6); icon(g); g.fill(); g.restore();
       }
     }
@@ -322,7 +323,7 @@ function buildBoard() {
   let nf = 0;
   for (let k = 0; k < 6000 && nf < 1400; k++) {
     const x = (tr() * 2 - 1) * 99, z = (tr() * 2 - 1) * 99;
-    if (cheb(x, z) < 71.5) continue;
+    if (cheb(x, z) < 76.5 || (Math.abs(x) > 74 && Math.abs(z) > 74)) continue;
     if (BUNKERS.some(([, bx, bz]) => Math.hypot(bx - x, bz - z) < 5)) continue;
     const s = 0.8 + tr() * 0.8;
     m.compose(new V3(x, 0, z), q.setFromEuler(new THREE.Euler(0, tr() * 6, 0)), new V3(s, s, s));
@@ -333,6 +334,53 @@ function buildBoard() {
   return group;
 }
 scene.add(buildBoard());
+
+// corner upgrade bays (D29): each corner tile is cut out of the playfield and belongs to one player
+const BAYS = [[0, -1, 1], [1, 1, 1], [2, 1, -1], [3, -1, -1]]; // team, sign x, sign z
+function buildBays() {
+  const g = new THREE.Group();
+  const deckTex = canvasTex(512, 512, (c, w) => {
+    c.fillStyle = '#c99a68'; c.fillRect(0, 0, w, w);
+    const r = mulberry32(77);
+    for (let k = 0; k < 10; k++) {
+      c.fillStyle = `rgba(110,60,25,${0.05 + r() * 0.1})`; c.fillRect(0, k * 51.2, w, 51.2);
+      c.fillStyle = 'rgba(80,40,15,0.35)'; c.fillRect(0, k * 51.2, w, 3);
+      c.fillRect(r() * w, k * 51.2, 3, 51.2);
+    }
+  });
+  const deck = new THREE.MeshStandardMaterial({ map: deckTex, roughness: 0.7 });
+  const post = new THREE.MeshStandardMaterial({ color: '#f6efe2', flatShading: true });
+  for (const [team, sx, sz] of BAYS) {
+    const cx = sx * 87.5, cz = sz * 87.5;
+    const tc = col(LOOK.teams[team].color);
+    const d = new THREE.Mesh(new THREE.BoxGeometry(25, 0.5, 25), deck);
+    d.position.set(cx, 0.1, cz); d.receiveShadow = true; d.castShadow = true; g.add(d);
+    // low fence on the two sides that face the playfield
+    for (const [fx, fz, w, dd] of [[cx - sx * 12.2, cz, 0.4, 25], [cx, cz - sz * 12.2, 25, 0.4]]) {
+      const f = new THREE.Mesh(new THREE.BoxGeometry(w, 0.7, dd), post);
+      f.position.set(fx, 0.7, fz); f.castShadow = true; g.add(f);
+    }
+    // workshop: a team roofed hut, an anvil, crates
+    const hut = new THREE.Mesh(new THREE.BoxGeometry(7, 3, 6), new THREE.MeshStandardMaterial({ color: '#f1e6d2', flatShading: true }));
+    hut.position.set(cx + sx * 4, 1.85, cz + sz * 4); g.add(hut);
+    const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 5.4, 2.6, 4), new THREE.MeshPhysicalMaterial({ color: tc, flatShading: true, clearcoat: 0.5 }));
+    roof.position.set(cx + sx * 4, 4.6, cz + sz * 4); roof.rotation.y = Math.PI / 4; roof.scale.set(1.0, 1, 0.85); g.add(roof);
+    const anvil = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.2, 1.2), new THREE.MeshStandardMaterial({ color: '#4a5266', flatShading: true }));
+    anvil.position.set(cx - sx * 3, 0.95, cz - sz * 2); g.add(anvil);
+    const crateMat = new THREE.MeshPhysicalMaterial({ color: tc.clone().lerp(col('#ffffff'), 0.25), flatShading: true, clearcoat: 0.4 });
+    for (const [ox, oz, oy] of [[-6, 4, 0.95], [-4.6, 5.6, 0.95], [-5.3, 4.8, 2.25]]) {
+      const c = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.3, 1.4), crateMat);
+      c.position.set(cx + sx * ox, oy, cz + sz * oz); c.rotation.y = ox; g.add(c);
+    }
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 6, 6), post);
+    pole.position.set(cx - sx * 6, 3.3, cz - sz * 6); g.add(pole);
+    const flag = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.5, 0.08), new THREE.MeshPhysicalMaterial({ color: tc, flatShading: true, clearcoat: 0.4 }));
+    flag.position.set(cx - sx * 6 + 1.2, 5.4, cz - sz * 6); g.add(flag);
+  }
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return g;
+}
+scene.add(buildBays());
 
 // ---------------------------------------------------------------------------
 // Unit geometry (shapes from docs/visuals/art-direction.md, adapted to a toy look)
@@ -458,7 +506,7 @@ function makeDepot(team, x, z) {
   g.position.set(x, groundY(x, z), z);
   scene.add(g);
 }
-[[0, -78, 92], [0, -92, 78], [1, 92, 78], [2, 78, -92], [3, -92, -78]].forEach((a) => makeDepot(...a));
+[[0, -70, 93], [0, -52, 93], [1, 93, 70], [2, 70, -93], [3, -93, -70]].forEach((a) => makeDepot(...a));
 
 function makeSensor(team, x, z) {
   const tc = col(LOOK.teams[team].color);
@@ -472,7 +520,7 @@ function makeSensor(team, x, z) {
   g.position.set(x, groundY(x, z), z);
   scene.add(g);
 }
-makeSensor(0, -34, 50); makeSensor(1, 66, 64);
+makeSensor(0, -38, 48); makeSensor(1, 66, 64);
 
 // shield tower with dome near the damaged Tangerine bunker
 (() => {
@@ -517,7 +565,7 @@ const crystals = [];
   const spots = [
     [0, -82, 0], [0, 82, -10], [0, -40, 86], [0, 40, -86], [0, -82, 30], [0, 82, 40], [0, 15, 88], [0, -15, -88],
     [1, -60, 2], [1, 60, -4], [1, 4, -58], [1, -30, 60], [1, 34, -62],
-    [2, -30, -2], [2, 2, 30], [2, 28, -24], [2, -14, 14],
+    [2, -34, -2], [2, 2, 34], [2, 30, -28], [2, -36, 18],
   ];
   for (const [t, x, z] of spots) {
     const g = new THREE.Group();
@@ -1165,6 +1213,7 @@ function drawMinimap() {
   const X = (x) => (x + 100) * k;
   g.clearRect(0, 0, S, S);
   for (let i = 0; i < 4; i++) { const h = LOOK.ringHalf[i]; g.fillStyle = LOOK.ringTop[i]; g.fillRect(X(-h), X(-h), h * 2 * k, h * 2 * k); }
+  for (const [team, sx, sz] of BAYS) { g.fillStyle = '#c99a68'; g.fillRect(X(sx * 87.5 - 12.5), X(sz * 87.5 - 12.5), 25 * k, 25 * k); g.fillStyle = LOOK.teams[team].color; g.fillRect(X(sx * 87.5) - 6, X(sz * 87.5) - 6, 12, 12); }
   g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 2;
   for (let i = 1; i < 4; i++) { const h = LOOK.ringHalf[i]; g.strokeRect(X(-h), X(-h), h * 2 * k, h * 2 * k); }
   for (const c of crystals) { g.fillStyle = LOOK.crystal[c.t]; g.beginPath(); g.arc(X(c.x), X(c.z), 4, 0, 7); g.fill(); }
