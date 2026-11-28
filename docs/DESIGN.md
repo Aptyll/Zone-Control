@@ -11,6 +11,7 @@ This is the living design guide for Zone Control. Read it before working on game
 | [design/ai.md](design/ai.md) | AI behaviors, army value, retreat logic, difficulty levels without cheating |
 | [design/balance-testing.md](design/balance-testing.md) | How to use the headless runner: metrics, targets, sample sizes, workflow |
 | [design/research-notes.md](design/research-notes.md) | What we know about the original Zone Control mods, and every source this guide uses |
+| [visuals/art-direction.md](visuals/art-direction.md) | The art bible: the recommended "Night Board" direction, palettes, per-element specs, effects, UI look, and what the look needs from the renderer |
 | [visuals/performance.md](visuals/performance.md) | Rendering performance playbook: frame budget, instancing, fog, particles, post-processing costs, how to measure honestly. Applies to raw WebGL2 and three.js |
 
 ## How to read the labels
@@ -89,10 +90,22 @@ These are places where research, the original mods, or the math point away from 
 | D26 | How armor upgrades reduce damage | "Weapons and armor levels", formula not given | [Judgment, from this guide's balance notes] Flat per-hit armor would zero out 6-damage Troopers at high levels. | In the build: base armor is flat, armor levels and shield aura reduce damage by percentage: taken = max(0.5, raw - base) / (1 + 0.1 x levels). |
 | D12 | Map control reward modes | Crystals plus watchtower | [Original ZC] CE has lobby options for "Mineral Shards / Tower Control / Zone Control" rewards. | Keep the spec. Note as a future option. |
 
+### Visual decisions
+
+From [visuals/art-direction.md](visuals/art-direction.md). The current look stays until Noah decides.
+
+| # | Question | Current | Alternative and why | Guide's recommendation |
+| --- | --- | --- | --- | --- |
+| V1 | Art direction | Neon flat vector on near black | [Judgment + Researched] "Night Board": low-poly solid pieces with team color tops, soft shadows, a dark dusk board, glow only on effects. Keeps bright-on-dark readability and adds depth for screenshots. Daylight low-poly was considered and judged risky at 14 pixel units. | Night Board, starting as a 2.5D pass on the current Canvas renderer. |
+| V2 | Camera in real 3D | Straight top-down [Spec says top-down] | [Judgment] A fixed tilt of about 60 degrees. Straight down hides the sides of 3D pieces. | Tilt, with no rotation. Decide after seeing the 2.5D pass. |
+| V3 | Territory tint | Not in spec | [Judgment] Wash the ground near each bunker in its owner's color so map control reads at a glance. Display only. | Add it. |
+| V4 | Team colors | Build uses blue, red, yellow, green | [Researched + Judgment] visual-style.md asks for a colorblind-safe blue, orange, pink, yellow, with red kept for danger. Neither set has been run through a color vision simulation yet. | Switch to the guide's set after that check. |
+
 ## Changelog
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-11-28: Added the art bible (visuals/art-direction.md) recommending the "Night Board" direction, with a palette and shape sheet. Added visual decisions V1 to V4. Noted that the build's team colors differ from visual-style.md. No game code changed. (Art direction research thread.)
 - 2026-11-28: Added visuals/performance.md, a rendering performance playbook with a frame budget (8 ms CPU, about 6.6 ms GPU, 30 draw calls) for 800+ units. All figures are estimates until measured; no game code changed. (Research thread, at Noah's request.)
 - 2026-11-28: Game build stages 1 to 3 merged. Unit names in code are Trooper, Raider, Brute, Sniper, Howitzer (guide updated to match); Howitzer supply 4. Took D8 (first extra bunker 300), D10 (builder 35, bunker 150), D19 (rocks off by default, `MAP.rocks`). Added D25 (replacement builder) and D26 (armor formula) as build-thread judgments. (Build thread.)
 - 2026-11-28: Added Noah's fourth brief (two casted pro matches: tanks and range decide games, nukes saved for tank fights, builder sniping, outward expansion, 25 to 40 minute games). Added D22 to D24; updated D2, D3, D11, D16; updated balance.md and ai.md. Spec stays the baseline.
