@@ -134,8 +134,8 @@ def build(name, output):
         br.inputs["Scale"].default_value = 1.0
         br.inputs["Mortar Size"].default_value = 0.006
         br.inputs["Mortar Smooth"].default_value = 0.3
-        br.inputs["Brick Width"].default_value = 0.47
-        br.inputs["Row Height"].default_value = 0.31
+        br.inputs["Brick Width"].default_value = 0.83
+        br.inputs["Row Height"].default_value = 0.57
         seam = g.math("MULTIPLY", br.outputs["Fac"], g.ramp(g.math("ABSOLUTE", sep_z(g, geo)), 0.6, 0.8))
 
     if output == "normal":

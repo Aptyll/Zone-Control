@@ -17,7 +17,7 @@ sys.path.insert(0, HERE)
 import model
 import pose
 import surface
-from kit import SLOTS
+from kit import SLOTS, shade
 
 SIZE = int(sys.argv[sys.argv.index("--size") + 1]) if "--size" in sys.argv else 2048
 FRAMES = 64
@@ -65,7 +65,8 @@ def bake(obs):
         img.pixels.foreach_get(a)
         maps[output] = (np.clip(a.reshape(SIZE, SIZE, 4)[::-1], 0, 1) * 255 + 0.5).astype(np.uint8)
         print("baked", output, flush=True)
-    color = np.dstack([maps["color"][..., :3], maps["mask"][..., 0]])
+    # the team mask lives in the upper half of alpha, so no browser throws away color where it is empty
+    color = np.dstack([maps["color"][..., :3], 128 + maps["mask"][..., 0] // 2])
     Image.fromarray(color, "RGBA").save(f"{OUT}/color.webp", quality=88, exact=True, method=5)
     Image.fromarray(maps["orm"][..., :3]).save(f"{OUT}/orm.webp", quality=86, method=5)
     Image.fromarray(maps["normal"][..., :3]).save(f"{OUT}/normal.webp", quality=90, method=5)
@@ -82,11 +83,14 @@ def lods(sources):
             mod.ratio = max(ratio, min(1.0, 14 / max(1, len(me.polygons))))
             dg = bpy.context.evaluated_depsgraph_get()
             m = bpy.data.meshes.new_from_object(tmp.evaluated_get(dg), depsgraph=dg)
+            if "custom_normal" in m.attributes:
+                m.attributes.remove(m.attributes["custom_normal"])
             m.validate()
+            tmp.modifiers.clear()
+            tmp.data = m
+            shade(tmp, 42)
+            m = tmp.data
             m.name = f"{me.name}__{lvl}"
-            for p in m.polygons:
-                p.use_smooth = True
-            m.set_sharp_from_angle(angle=np.radians(42))
             out[(me.name, lvl)] = m
             bpy.data.objects.remove(tmp)
     return out

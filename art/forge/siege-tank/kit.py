@@ -141,13 +141,22 @@ class Part:
         mod.width = self.bevel
         mod.segments = bevel_segments
         mod.use_clamp_overlap = True
-        mod.harden_normals = True
         apply_modifiers(ob)
-        me = ob.data
-        for p in me.polygons:
-            p.use_smooth = True
-        me.set_sharp_from_angle(angle=math.radians(38))
+        shade(ob)
         return ob
+
+
+def shade(ob, angle=38):
+    """Smooth shading with area-weighted normals: big plates stay flat and only the chamfers catch a gradient."""
+    me = ob.data
+    for p in me.polygons:
+        p.use_smooth = True
+    me.set_sharp_from_angle(angle=math.radians(angle))
+    mod = ob.modifiers.new("weighted", "WEIGHTED_NORMAL")
+    mod.mode = "FACE_AREA"
+    mod.weight = 100
+    mod.keep_sharp = True
+    apply_modifiers(ob)
 
 
 def apply_modifiers(ob):
@@ -171,11 +180,11 @@ def mirrored(ob, name):
     bmesh.ops.reverse_faces(bm, faces=bm.faces)
     bm.to_mesh(me)
     bm.free()
-    for p in me.polygons:
-        p.use_smooth = True
-    me.set_sharp_from_angle(angle=math.radians(38))
     twin = bpy.data.objects.new(name, me)
     bpy.context.collection.objects.link(twin)
+    if "custom_normal" in me.attributes:
+        me.attributes.remove(me.attributes["custom_normal"])
+    shade(twin)
     twin.location = (ob.location.x, -ob.location.y, ob.location.z)
     twin["kind"] = ob["kind"]
     return twin
