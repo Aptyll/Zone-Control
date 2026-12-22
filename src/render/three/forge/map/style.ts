@@ -14,6 +14,9 @@ export const MAP_STYLE = {
   haze: { color: '#10161b', near: 34, far: 270, strength: 0.9, mist: '#54636a', mistAmount: 0.22 },
   background: '#10161b',
 
+  /** Quarry floor: how grey the soil is, and how bright the loose slate and turf. */
+  ground: { soilGrey: 0.45, soil: 0.6, scree: 0.40, turfGrey: 0.38, turf: 0.72 },
+
   board: {
     /** Overall tile brightness per ring, outer to center. Rises toward the prize in the middle. */
     gain: [1.12, 1.0, 1.22, 1.2],
@@ -28,9 +31,11 @@ export const MAP_STYLE = {
   },
 
   water: {
-    deep: '#0f2223', shallow: '#46564a', foam: '#9aa5a0', roughness: 0.16, scale: 1 / 34, speed: 0.012,
+    deep: '#0b1f22', shallow: '#3c5350', foam: '#9aa5a0', roughness: 0.14, scale: 1 / 19, speed: 0.016,
+    /** How fast the water turns opaque with depth. */
+    murk: 0.62,
     /** Fake mirror: overcast sky colors, the tone of reflected banks, and how strong the mirror is. */
-    skyDark: '#2b3b40', skyLight: '#71858a', shore: '#141b19', mirror: 0.26,
+    skyDark: '#3a4c52', skyLight: '#5f757b', shore: '#141b19', mirror: 0.26,
   },
   fog: { color: '#070a0d', explored: 0.36, unexplored: 0.6, blur: 1.6, spill: 26 },
   foliage: { tint: '#8f9c80', sway: 0.09 },

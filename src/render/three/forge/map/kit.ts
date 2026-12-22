@@ -2,7 +2,7 @@ import {
   BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, MeshDepthMaterial,
   RGBADepthPacking, Sphere, Vector3, type Material, type MeshStandardMaterial, type Texture,
 } from 'three';
-import { assetUrl, type Spot } from './assets';
+import { assetUrl, type Layout, type Spot } from './assets';
 import { forgeMaterial, shared } from './shading';
 import { MAP_STYLE as S } from './style';
 
@@ -44,7 +44,7 @@ const LAYER_GAIN = [3.9, 5.2, 5.6, 9.0, 1.95, 4.3, 2.6, 4.2];
  * The one material for everything built or quarried: structures, machinery, rocks, crystals.
  * Surface detail is projected from the shared textures, so models need no UVs and stay sharp up close.
  */
-export function kitMaterial(): MeshStandardMaterial {
+export function kitMaterial(layout: Layout): MeshStandardMaterial {
   return forgeMaterial({
     key: 'kit',
     vertexHead: /* glsl */ `
@@ -73,10 +73,14 @@ export function kitMaterial(): MeshStandardMaterial {
       vec3 tex = kitTriplanar(layer, vForgeW, n, layer < 0.5 ? 1.1 : 0.7, wn, rough) * layerGain(layer);
       vec3 tint = vTint.rgb * vTint.rgb;
       if (layer < 0.5) {
-        // ledges collect rubble, grit and a little turf, which ties the blocks to the ground behind them
-        float lie = smoothstep(0.75, 0.95, n.y) * smoothstep(0.30, 0.62, texture(uKitColor, vec3(vForgeW.xz * 0.043, 3.0)).g * 3.4);
-        vec3 grit = texture(uKitColor, vec3(vForgeW.xz * 0.154, 1.0)).rgb * 0.55;
-        tex = mix(tex, grit / max(tint, vec3(0.02)), lie * 0.85);
+        // ledges collect grit, and the top of a face carries the same ground as the hill behind it
+        float crown = smoothstep(6.3, 8.0, vUp);
+        float patchy = smoothstep(0.30, 0.62, texture(uKitColor, vec3(vForgeW.xz * 0.043, 3.0)).g * 3.4);
+        float lie = smoothstep(0.72, 0.93, n.y + (tex.g - 1.0) * 0.12) * max(patchy * 0.8, crown);
+        vec3 w = texture2D(uWeights, (vForgeW.xz - ${layout.origin.toFixed(1)}) / ${layout.span.toFixed(1)}).rgb + vec3(0.12, 0.02, 0.0);
+        w = mix(vec3(0.9, 0.1, 0.0), w / (w.x + w.y + w.z), crown);
+        vec3 cover = groundScree(vForgeW.xz) * w.x + groundSoil(vForgeW.xz) * w.y + groundTurf(vForgeW.xz) * w.z;
+        tex = mix(tex, cover / max(tint, vec3(0.02)), lie);
         rough = mix(rough, 0.95, lie);
       }
       vec3 paint = mix(tint, pow(vTeam.rgb, vec3(1.18)) * ${S.structure.teamGain.toFixed(3)} * (0.35 + 0.65 * tint), vMat.y);

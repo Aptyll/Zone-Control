@@ -6,7 +6,7 @@ import { MAP_STYLE as S } from './style';
 const f = (n: number) => n.toFixed(5);
 
 /** The quarry heightfield, blended from rock, scree, soil and turf. */
-export function createTerrain(layout: Layout, heights: Int16Array, weights: Texture, light: Texture): Mesh {
+export function createTerrain(layout: Layout, heights: Int16Array, light: Texture): Mesh {
   const L = layout.lines;
   const n = L.length;
   const at = (i: number) => L[Math.max(0, Math.min(n - 1, i))];
@@ -44,8 +44,8 @@ export function createTerrain(layout: Layout, heights: Int16Array, weights: Text
   g.setIndex(new BufferAttribute(idx, 1));
   const mat = forgeMaterial({
     key: 'terrain',
-    uniforms: { uWeights: { value: weights }, uLight: { value: light } },
-    fragmentHead: 'uniform sampler2D uWeights;\nuniform sampler2D uLight;',
+    uniforms: { uLight: { value: light } },
+    fragmentHead: 'uniform sampler2D uLight;',
     surface: /* glsl */ `
       vec2 uv = (vForgeW.xz - ${f(layout.origin)}) / ${f(layout.span)};
       vec3 w = texture2D(uWeights, uv).rgb;
@@ -54,23 +54,18 @@ export function createTerrain(layout: Layout, heights: Int16Array, weights: Text
       float wr = clamp(1.0 - w.r - w.g - w.b, 0.0, 1.0);
       wr = max(wr, smoothstep(0.80, 0.62, n.y));
       vec2 p = vForgeW.xz;
-      vec3 c1 = texture(uKitColor, vec3(p * ${f(1 / 6.5)}, 1.0)).rgb;
-      vec3 c2 = texture(uKitColor, vec3(p * ${f(1 / 9)}, 2.0)).rgb;
-      vec3 c3 = texture(uKitColor, vec3(p * ${f(1 / 6)}, 3.0)).rgb;
-      // a second, larger sample breaks up the repeat
-      c3 *= 0.55 + 1.6 * texture(uKitColor, vec3(p.yx * ${f(1 / 41)}, 3.0)).g;
-      c2 *= 0.6 + 0.9 * texture(uKitColor, vec3(p.yx * ${f(1 / 53)}, 2.0)).g;
+      vec3 c1 = groundScree(p), c2 = groundSoil(p), c3 = groundTurf(p);
       vec3 d1 = texture(uKitData, vec3(p * ${f(1 / 6.5)}, 1.0)).rgb;
       vec3 d2 = texture(uKitData, vec3(p * ${f(1 / 9)}, 2.0)).rgb;
       vec3 d3 = texture(uKitData, vec3(p * ${f(1 / 6)}, 3.0)).rgb;
       vec3 rn; float rr;
       vec3 c0 = kitTriplanar(0.0, vForgeW, n, 1.0, rn, rr);
       // lighter, rougher layers win at the borders, so edges look scattered instead of airbrushed
-      vec4 k = vec4(wr, w.r, w.g, w.b) * (vec4(c0.g, c1.g * 1.2, c2.g, c3.g * 1.7) + 0.12);
+      vec4 k = vec4(wr, w.r, w.g, w.b) * (vec4(c0.g, c1.g * 2.4, c2.g * 1.6, c3.g * 2.3) + 0.12);
       float top = max(max(k.x, k.y), max(k.z, k.w));
       k = max(k - top * 0.55, 0.0);
       k /= k.x + k.y + k.z + k.w;
-      vec3 alb = c0 * 0.62 * k.x + c1 * 0.55 * k.y + c2 * 0.62 * k.z + c3 * 0.8 * k.w;
+      vec3 alb = c0 * 0.62 * k.x + c1 * k.y + c2 * k.z + c3 * k.w;
       vec2 nx = ((d1.xy * k.y + d2.xy * k.z + d3.xy * k.w) * 2.0 - (k.y + k.z + k.w));
       sNormal = normalize(mix(n, rn, k.x) + vec3(nx.x, 0.0, -nx.y));
       sRough = rr * k.x + d1.z * k.y + d2.z * k.z + d3.z * k.w;
@@ -121,11 +116,11 @@ export function createWater(layout: Layout, light: Texture, waves: Texture, tall
       float depth = clamp((0.857 - texture2D(uLight, uv).g) * 14.0, 0.0, 12.0);
       float t = uTime * ${f(w.speed)};
       vec3 a = texture2D(uWaves, p * ${f(w.scale)} + vec2(t, t * 0.6)).rgb;
-      vec3 b = texture2D(uWaves, p.yx * ${f(w.scale * 1.63)} + vec2(-t * 0.8, t * 1.1)).rgb;
-      vec3 c = texture2D(uWaves, p * ${f(w.scale * 0.19)} + vec2(t * 0.3, -t * 0.2)).rgb;
+      vec3 b = texture2D(uWaves, mat2(0.87, 0.49, -0.49, 0.87) * p * ${f(w.scale * 1.73)} + vec2(-t * 0.5, t * 1.3)).rgb;
+      vec3 c = texture2D(uWaves, p * ${f(1 / 170)} + vec2(t * 0.1, -t * 0.07)).rgb;
       // wind patches: near mirror in places, ruffled in others
-      float gust = smoothstep(0.42, 0.72, c.b);
-      vec2 n = ((a.xy + b.yx) - 1.0) * mix(0.035, 0.17, gust);
+      float gust = smoothstep(0.30, 0.75, c.b);
+      vec2 n = ((a.xy + b.xy) - 1.0) * mix(0.06, 0.20, gust);
       sNormal = normalize(vec3(n.x, 1.0, -n.y));
       vec3 col = mix(uShallow, uDeep, 1.0 - exp(-depth * 0.5));
       // mirror: walk away from the viewer and up; the first thing taller than the ray is what we see
@@ -136,15 +131,20 @@ export function createWater(layout: Layout, light: Texture, waves: Texture, tall
         float over = tallAt(p + vec2(wob.x * d * 0.45, -d + wob.y * (0.4 + d * 0.35))) - (vForgeW.y + d * ${f(rise)});
         hit = max(hit, smoothstep(-0.8, 1.2, over));
       }
-      float cloud = smoothstep(0.25, 0.75, texture2D(uWaves, p * ${f(1 / 210)} + n * 0.35 + vec2(uTime * 0.0012, 0.0)).b * 0.6 + c.b * 0.4);
-      vec3 sky = mix(uSkyA, uSkyB, cloud) * (1.0 + (n.x * -1.2 + n.y * 0.9) * 2.2);
+      float cloud = smoothstep(0.25, 0.75, texture2D(uWaves, p * ${f(1 / 260)} + n * 0.2 + vec2(uTime * 0.0012, 0.0)).b);
+      vec3 sky = mix(uSkyA, uSkyB, cloud) * (1.0 + (n.x * -1.2 + n.y * 0.9) * 2.6);
       vec3 mirror = mix(sky, uShore, hit);
-      float edge = smoothstep(0.5, 0.05, depth + (a.b - 0.5) * 0.6);
+      // a thin broken line where the ripples touch the bank
+      float lap = depth + (a.x + b.y - 1.0) * 0.5 + 0.06 * sin(uTime * 0.7 + p.x * 0.3 + p.y * 0.2);
+      float edge = smoothstep(0.0, 0.10, lap) * smoothstep(0.42, 0.14, lap);
       sEmit = mirror * ${f(w.mirror)} * (1.0 - edge * 0.7) * (1.0 - 0.35 * exp(-depth * 0.9));
-      diffuseColor.rgb = mix(col, uFoam, edge * 0.28);
+      diffuseColor.rgb = mix(col, uFoam, edge * 0.5);
+      diffuseColor.a = clamp(max(1.0 - exp(-max(lap, 0.0) * ${f(w.murk)}), edge * 0.35) + hit * 0.25 * smoothstep(0.1, 0.8, depth), 0.0, 1.0);
       sRough = mix(${f(w.roughness)}, 0.3, gust) + edge * 0.4;`,
   });
   const m = new Mesh(g, mat);
+  mat.transparent = true;
+  m.renderOrder = -5;
   m.position.set(layout.origin + layout.span / 2, layout.water, layout.origin + layout.span / 2);
   m.receiveShadow = true;
   m.frustumCulled = false;

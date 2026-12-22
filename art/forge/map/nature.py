@@ -19,8 +19,10 @@ def cliff(seed):
             depth += r.uniform(-0.12, 0.42) * (0.4 if z < 3 else 1)
             y0 = depth                       # front face; +y goes into the hill
             j = lambda a=0.13: r.normal(0, a)
-            pts = [(x + j(), y0 + j(), z), (x + w + j(), y0 + j(), z), (x + w, 5, z), (x, 5, z),
-                   (x + j(), y0 + j() + 0.1, z + h + j(0.06)), (x + w + j(), y0 + j() + 0.1, z + h + j(0.06)), (x + w, 5, z + h), (x, 5, z + h)]
+            back = 5 + r.uniform(-1.2, 1.4)
+            tail = r.uniform(0.3, 1.1) * (z + h >= top)      # crowns dip into the hill behind
+            pts = [(x + j(), y0 + j(), z), (x + w + j(), y0 + j(), z), (x + w, back, z), (x, back, z),
+                   (x + j(), y0 + j() + 0.1, z + h + j(0.06)), (x + w + j(), y0 + j() + 0.1, z + h + j(0.06)), (x + w - 0.2, back, z + h - tail), (x + 0.2, back, z + h - tail)]
             k.hull(pts, Mat(ROCK, SLATE[r.integers(0, 5)]), 0.05, shade=r.uniform(0.8, 1.12))
             z += h
         x += w * r.uniform(0.86, 1.0)

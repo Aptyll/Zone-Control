@@ -52,9 +52,10 @@ export class ForgeMap {
     shared.uKitColor.value = kitColor;
     shared.uKitData.value = kitData;
     shared.uMacro.value = macro;
-    this.scene.add(createBoard(tc, td, tm), createTerrain(layout, heights, weights, light), createWater(layout, light, waves, tall, STYLE3D.pitchDeg));
+    shared.uWeights.value = weights;
+    this.scene.add(createBoard(tc, td, tm), createTerrain(layout, heights, light), createWater(layout, light, waves, tall, STYLE3D.pitchDeg));
 
-    const mat = kitMaterial();
+    const mat = kitMaterial(layout);
     const line = (v: number) => Math.max(0, layout.lines.findIndex((l) => l >= v));
     const ground = (x: number, z: number) => heights[line(z) * layout.lines.length + line(x)] / 100;
     const pick = (set: typeof kit, prefix: string, n: number) => Array.from({ length: n }, (_, i) => set.get(prefix + i)!);

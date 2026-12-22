@@ -120,13 +120,15 @@ H = gaussian_filter(H, 0.6)
 gy, gx = np.gradient(H, s)
 slope = np.hypot(gx, gy)
 rock = sm(slope, 0.75, 1.25) * (1 - np.clip(tip * 1.5, 0, 1))
-grass = sm(big * 0.5 + mid * 0.9 + sm(H, 8, 26) * 0.55 + w_nat * 0.55 - 0.3 * slope, 0.12, 0.34) * (1 - sm(H, WATER + 1.6, WATER + 0.3))
+grass = sm(big * 0.5 + mid * 0.9 + sm(H, 8, 26) * 0.55 + w_nat * 0.8 - 0.3 * slope, 0.12, 0.34) * (1 - sm(H, WATER + 1.6, WATER + 0.3))
 grass *= 1 - np.clip(tip * 1.2, 0, 1)
 grass *= 1 - rw
 # the working floor is bare; turf only creeps in along the foot of the benches
 grass *= np.clip(w_nat + sm(face, -5, 2), 0, 1)
-scree = np.clip(tip + sm(mid + fine * 0.6, 0.0, 0.14) * 0.9 + sm(gaussian_filter(rock, 3), 0.08, 0.3), 0, 1)
-scree *= 1 - rw * 0.7
+scree = np.clip(tip + sm(mid + fine * 0.9, 0.03, 0.30) * 0.75 + sm(gaussian_filter(rock, 3), 0.08, 0.3), 0, 1)
+# broken slate collects at the waterline
+strand = sm(H, WATER - 3.0, WATER - 0.6) * (1 - sm(H + mid * 3 + fine * 2, WATER + 0.8, WATER + 2.6)) * wetmask
+scree = np.maximum(scree * (1 - rw * 0.7), strand * 0.85)
 soil = np.ones_like(H)
 wr = rock
 wg = grass * (1 - wr)
@@ -262,7 +264,7 @@ for i in rng.permutation(len(ys)):
     taken.setdefault((kx, kz), []).append((wx, wz))
     # module faces +z at rotation 0; yaw turns +z toward downhill (game yaw is clockwise seen from above)
     wx, wz = wx + fx * 2.3, wz + fz * 2.3        # stand in front of the smooth slope and hide it
-    cliffs.append([r1(wx), r1(max(lo - 0.6, WATER - 2)), r1(wz), r1((hi - lo + 0.9) / 10.0), r1(-np.arctan2(fx, fz)), int(rng.integers(0, 4)), r1(rng.random())])
+    cliffs.append([r1(wx), r1(max(lo - 0.6, WATER - 2)), r1(wz), r1((hi - lo + 0.45) / 9.6), r1(-np.arctan2(fx, fz)), int(rng.integers(0, 4)), r1(rng.random())])
 json.dump({'origin': ORIGIN, 'span': SPAN, 'lines': [round(float(v), 2) for v in lines], 'water': WATER, 'trees': trees, 'boulders': boulders, 'cliffs': cliffs, 'tufts': tufts}, open(f'{OUT}/layout.json', 'w'), separators=(',', ':'))
 print('trees', len(trees), 'boulders', len(boulders), 'cliffs', len(cliffs), 'tufts', len(tufts))
 
