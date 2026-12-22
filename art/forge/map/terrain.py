@@ -280,7 +280,8 @@ yy, xx = np.mgrid[-9:10, -9:10]
 for x, y, z, sc, *_ in trees:
     j, i = int((z - ORIGIN) / s), int((x - ORIGIN) / s)
     if 10 < j < M - 10 and 10 < i < M - 10:
-        q = y + 11 * sc * np.clip(1 - np.hypot(xx, yy) * s / (3.4 * sc), 0, 1)
+        crown = np.clip(1 - np.hypot(xx, yy) * s / (3.4 * sc), 0, 1)
+        q = np.where(crown > 0, y + 11 * sc * crown, -99)      # only the crown: the ground around it keeps its own height
         canopy[j - 9:j + 10, i - 9:i + 10] = np.maximum(canopy[j - 9:j + 10, i - 9:i + 10], q)
 canopy = gaussian_filter(np.where(inside, 0, canopy), 1.3)
 Image.fromarray((np.clip((canopy + 20) / 80, 0, 1) * 255).astype(np.uint8)).save(f'{OUT}/terrain_tall.webp', quality=90, method=5)
