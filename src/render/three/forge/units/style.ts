@@ -36,7 +36,7 @@ export const FORGE_UNITS = {
   aimHold: 1.6,
 
   corpse: { lie: 5, sink: 1.6, depth: 0.7, max: 260, darken: 0.55 },
-  hitFlash: { seconds: 0.07, strength: 0.07 },
+  hitFlash: { seconds: 0.07, strength: 0.035 },
 
   muzzle: {
     [UT.Trooper]: { shots: [0, 0.26], color: '#ffd08a', length: 0.75, width: 0.2 },

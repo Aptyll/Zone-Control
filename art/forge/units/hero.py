@@ -10,7 +10,7 @@ ap.add_argument('--spp', type=int, default=96); ap.add_argument('--team', type=i
 a = ap.parse_args()
 s = preview.reset()
 preview.studio(s)
-CAST = [('brute', 'fire', .5, (-.55, .15), -10), ('trooper', 'idle', .1, (.75, -1.15), -4), ('raider', 'run', .06, (.55, 1.55), -22)]
+CAST = [('brute', 'fire', .5, (-.9, .1), -10), ('trooper', 'idle', .1, (.75, -1.5), -4), ('raider', 'run', .06, (.35, 1.95), -22)]
 for name, clip, t, (x, y), yaw in CAST:
     U, obs, bind, mats = preview.build(name, preview.TEAMS[a.team])
     M = rig.solve(U.D, U.CLIPS[clip][0](t))
@@ -18,7 +18,7 @@ for name, clip, t, (x, y), yaw in CAST:
     for b, ob in obs.items():
         ob.matrix_world = W @ M[b]
 preview.VIEWS['group'] = (-26, 17)
-preview.camera(s, 'group', (.25, .15, .98), 5.0)
+preview.camera(s, 'group', (.1, .15, .82), 5.9)
 s.cycles.samples = a.spp
 s.render.resolution_x, s.render.resolution_y = a.res, a.res * 9 // 16
 s.render.filepath = a.out

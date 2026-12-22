@@ -12,8 +12,8 @@ const SCENES = {
   run: { zoom: 60, setup: `clear(); const a=[put(0,0,93,97.5,0),put(0,1,90,100,0),put(0,2,93,103,0)]; go(0,a,125,100);`, frames: Array.from({ length: 12 }, (_, i) => 36 + i * 2), follow: true },
   fight: { zoom: 26, setup: `clear(); const a=[],b=[]; for(let i=0;i<30;i++){a.push(put(0,i%3,88-(i%5)*1.8,94+Math.floor(i/5)*2.1,0)); b.push(put(1,(i*2)%3,112+(i%5)*1.8,94+Math.floor(i/5)*2.1,3.14));} go(0,a,112,100,true); go(1,b,88,100,true);`, frames: [90, 120, 150, 180, 220] },
   // continuous shots for clips, one drawn frame per 1/30 s
-  film: { zoom: 34, setup: `clear(); const a=[],b=[]; for(let i=0;i<18;i++){a.push(put(0,i%3,91-(i%3)*2.2,95+Math.floor(i/3)*2.2,0)); b.push(put(1,(i*2)%3,109+(i%3)*2.2,95+Math.floor(i/3)*2.2,3.14));} go(0,a,106,100,true); go(1,b,94,100,true);`, frames: Array.from({ length: 170 }, (_, i) => 15 + i) },
-  march: { zoom: 70, setup: `clear(); const a=[put(0,0,90,98.2,0),put(0,2,89.6,101,0)]; go(0,a,125,100); const r=[put(0,1,84.5,103.6,0)]; go(0,r,125,103.6);`, frames: Array.from({ length: 100 }, (_, i) => 20 + i), follow: true },
+  film: { zoom: 40, setup: `clear(); const T=[0,2,0,1,0,2,1,0,1,0]; T.forEach((t,i)=>{ const y=93.4+i*1.5, j=(i*7)%4*1.3; go(0,[put(0,t,(t===2?93:91)-j,y,0)],104-j*0.6,y,true); go(1,[put(1,T[9-i],(T[9-i]===2?107:109)+j,y+0.6,3.14)],96+j*0.6,y+0.6,true); });`, frames: Array.from({ length: 170 }, (_, i) => 15 + i) },
+  march: { zoom: 74, setup: `clear(); go(0,[put(0,0,91.6,97,0)],130,97); go(0,[put(0,2,88.8,99.8,0)],130,99.8); go(0,[put(0,0,92.8,102.4,0)],130,102.4); go(0,[put(0,1,78,104.6,0)],130,104.6);`, frames: Array.from({ length: 100 }, (_, i) => 20 + i), follow: true },
   default: { zoom: 14, setup: `clear(); const a=[],b=[]; for(let i=0;i<120;i++){a.push(put(0,i%3,86-(i%10)*1.7,88+Math.floor(i/10)*2,0)); b.push(put(1+(i%3===0),(i*2)%3,114+(i%10)*1.7,88+Math.floor(i/10)*2,3.14));} go(0,a,112,100,true); go(1,b,88,100,true); go(2,b,88,100,true);`, frames: [120, 200] },
 };
 
@@ -26,7 +26,8 @@ const SCENES = {
   p.on('pageerror', (e) => console.log('pageerror', e.message));
   await p.addInitScript(() => { let s = 7; Math.random = () => ((s = (s * 16807) % 2147483647) / 2147483647); });
   await p.goto(`${url}/?art=forge&renderer=three&autostart=easy&nofog&seed=5`);
-  await p.waitForFunction(() => window.game && window.game.view.forge, null, { timeout: 60000 });
+  await p.waitForFunction(() => window.game?.view?.infantry && window.game.view.forge.map.loaded, null, { timeout: 60000 });
+  await p.mouse.move(+W / 2, +H / 2); // keep the pointer off the screen edge, which scrolls the camera
   await p.evaluate(({ setup, zoom, noHud }) => {
     const g = window.game;
     g.stop();
@@ -51,7 +52,7 @@ const SCENES = {
         // only the last step is drawn; the others just advance animation state
         g.view.gl.render = i === n - 1 ? draw : () => {};
         window.__c += 1000 / 30; g.frame(window.__c);
-        if (follow) { const us = g.world.units.filter((u) => u.alive); g.cam.x = us.reduce((s, u) => s + u.x, 0) / us.length; }
+        if (follow) { const us = g.world.units.filter((u) => u.alive && u.owner === 0 && u.type !== 1 && u.type < 3 && Math.abs(u.x - g.cam.x) < 16); g.cam.x = us.reduce((s, u) => s + u.x, 0) / us.length; }
       }
       g.view.gl.render = draw;
     }, { n: target - f, follow: !!S.follow });
