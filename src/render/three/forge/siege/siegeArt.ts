@@ -474,8 +474,8 @@ export class SiegeArt {
       this.puffs.spawn({
         sheet: SHEET.Puff, x: x + Math.cos(angle) * out * t, y: 0.15 + up * t - 6 * t * t, z: z + Math.sin(angle) * out * t,
         vx: Math.cos(angle) * out * 0.35, vz: Math.sin(angle) * out * 0.35, vy: up * 0.25 - 3 * t, lift: -3.5, drag: 1.6,
-        delay: t * 0.7, life: rnd(0.55, 0.95) * (1.1 - 0.3 * f), size: lerp(0.62, 0.16, f) * k, grow: lerp(1.0, 0.45, f) * k, turn: rnd(-3, 3), from: 0.08, to: 1,
-        alpha: lerp(0.8, 0.55, f), color: DIRT, fadeTo: DUST,
+        delay: t * 0.7, life: rnd(0.55, 0.95) * (1.1 - 0.3 * f), size: lerp(0.62, 0.16, f) * k, grow: lerp(1.0, 0.45, f) * k, turn: rnd(-3, 3), from: 0.04, to: 0.42,
+        alpha: lerp(0.62, 0.36, f), color: DIRT, fadeTo: DIRT,
       });
     }
   }

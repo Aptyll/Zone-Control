@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, type Texture,
+  BufferAttribute, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, type Texture,
 } from 'three';
 
 export const MARK = { ScorchA: 0, ScorchB: 1, Track: 2, Crack: 3, ScorchC: 4, ScorchD: 5 } as const;
@@ -38,6 +38,7 @@ export class MarkLayer {
     g.instanceCount = 0;
     const mat = new ShaderMaterial({
       transparent: true,
+      side: DoubleSide, // mirrored marks have a negative width, which turns the quad over
       depthWrite: false,
       polygonOffset: true,
       polygonOffsetFactor: -2,
