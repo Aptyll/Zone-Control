@@ -26,8 +26,9 @@ export const MAP_STYLE = {
     moss: '#3b4230', mossAmount: 0.38,
     normalStrength: 1.0,
     /** Worn paint on the frames where one ring meets the next, and the stencil on every slab. */
-    ringPaint: ['#7d8894', '#8fa39d', '#b18f7e', '#d2b070'],
-    paintAlpha: 0.62,
+    ringPaint: ['#b9c3cc', '#dfe6dc', '#c9a08c', '#e2c07c'],
+    /** Opacity of the frame lines, and of the unit stencil, which has to stay readable for new players. */
+    paintAlpha: 0.5, stencilAlpha: 0.78,
   },
 
   water: {
@@ -37,7 +38,7 @@ export const MAP_STYLE = {
     /** Fake mirror: overcast sky colors, the tone of reflected banks, and how strong the mirror is. */
     skyDark: '#3a4c52', skyLight: '#5f757b', shore: '#141b19', mirror: 0.26,
   },
-  fog: { color: '#070a0d', explored: 0.36, unexplored: 0.6, blur: 1.6, spill: 26 },
+  fog: { color: '#070a0d', explored: 0.24, unexplored: 0.46, blur: 1.6, spill: 26 },
   /** Below this many pixels per world unit, rocks and trees switch to simpler models. */
   farZoom: 9,
   foliage: { tint: '#8f9c80', sway: 0.09 },
