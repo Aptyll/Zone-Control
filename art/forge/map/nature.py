@@ -4,7 +4,7 @@ from kitlib import *
 SLATE = ['#565e66', '#4c545c', '#5f666b', '#545258', '#625e58']
 
 
-def cliff(seed):
+def cliff(seed, bevel=1.0):
     """A quarried slate face, 10 wide and 10 high: columns of split blocks stepping back, with a broken foot."""
     k = Kit(seed)
     r = k.rng
@@ -23,13 +23,13 @@ def cliff(seed):
             tail = r.uniform(0.3, 1.1) * (z + h >= top)      # crowns dip into the hill behind
             pts = [(x + j(), y0 + j(), z), (x + w + j(), y0 + j(), z), (x + w, back, z), (x, back, z),
                    (x + j(), y0 + j() + 0.1, z + h + j(0.06)), (x + w + j(), y0 + j() + 0.1, z + h + j(0.06)), (x + w - 0.2, back, z + h - tail), (x + 0.2, back, z + h - tail)]
-            k.hull(pts, Mat(ROCK, SLATE[r.integers(0, 5)]), 0.05, shade=r.uniform(0.8, 1.12))
+            k.hull(pts, Mat(ROCK, SLATE[r.integers(0, 5)]), 0.05 * bevel, shade=r.uniform(0.8, 1.12))
             z += h
         x += w * r.uniform(0.86, 1.0)
     for _ in range(9):
         s = r.uniform(0.35, 1.25)
         px, py = r.uniform(-5, 5), r.uniform(-3.0, -0.2)
-        k.hull(chunk(r, s, 0.55) + np.array([px, py, s * 0.2]), Mat(ROCK, SLATE[r.integers(0, 5)]), 0.03, shade=r.uniform(0.8, 1.1))
+        k.hull(chunk(r, s, 0.55) + np.array([px, py, s * 0.2]), Mat(ROCK, SLATE[r.integers(0, 5)]), 0.03 * bevel, shade=r.uniform(0.8, 1.1))
     return k.pack(3.5, ground=-0.4)
 
 
@@ -43,18 +43,18 @@ def chunk(r, s, flat=0.7, n=13):
     return np.stack([p[:, 0] * c - p[:, 1] * si, p[:, 0] * si + p[:, 1] * c, p[:, 2]], 1)
 
 
-def boulder(seed):
+def boulder(seed, bevel=1.0):
     k = Kit(seed)
     r = k.rng
-    k.hull(chunk(r, 1.0, 0.72, 18) + np.array([0, 0, 0.35]), Mat(ROCK, SLATE[seed % 5]), 0.07)
+    k.hull(chunk(r, 1.0, 0.72, 18) + np.array([0, 0, 0.35]), Mat(ROCK, SLATE[seed % 5]), 0.07 * bevel)
     for _ in range(3):
         a = r.uniform(0, math.tau)
         s = r.uniform(0.2, 0.42)
-        k.hull(chunk(r, s) + np.array([math.cos(a) * 1.15, math.sin(a) * 1.05, s * 0.3]), Mat(ROCK, SLATE[r.integers(0, 5)]), 0.03)
+        k.hull(chunk(r, s) + np.array([math.cos(a) * 1.15, math.sin(a) * 1.05, s * 0.3]), Mat(ROCK, SLATE[r.integers(0, 5)]), 0.03 * bevel)
     return k.pack(1.5, ground=0.0)
 
 
-def pine(seed, height, radius, ragged):
+def pine(seed, height, radius, ragged, far=False):
     """Scots-pine-like conifer from drooping bough cards. M columns reused as: u, v, sway, unused; tint is the bough shade."""
     r = np.random.default_rng(seed)
     P, N, M, A, T = [], [], [], [], []
@@ -71,7 +71,7 @@ def pine(seed, height, radius, ragged):
     # trunk: a tapered tube mapped to the bough stem in the texture
     lean = r.normal(0, 0.02, 2)
     segs = 6
-    for i in range(6):
+    for i in range(0 if far else 6):
         z0, z1 = height * 0.97 * i / 6, height * 0.97 * (i + 1) / 6
         r0, r1 = 0.34 * height / 11 * (1 - i / 6.6), 0.34 * height / 11 * (1 - (i + 1) / 6.6)
         for s in range(segs):
@@ -106,7 +106,7 @@ def pine(seed, height, radius, ragged):
             # inner parts of the crown sit in shade
             ain, aout = 0.26 + 0.25 * t, 0.92
             for sgn in (-1, 1):
-                for u0, u1 in ((0.0, 0.5), (0.5, 1.0)) if l > radius * 0.45 else ((0.0, 1.0),):
+                for u0, u1 in ((0.0, 0.5), (0.5, 1.0)) if l > radius * 0.45 and not far else ((0.0, 1.0),):
                     e0, e1 = ain + (aout - ain) * u0, ain + (aout - ain) * u1
                     q = [pt(u0, 0), pt(u1, 0), pt(u1, sgn), pt(u0, sgn)]
                     uv = [(u0, 0.5), (u1, 0.5), (u1, 0.5 + 0.5 * sgn), (u0, 0.5 + 0.5 * sgn)]
@@ -157,5 +157,13 @@ if __name__ == '__main__':
     p.add('pine0', pine(1, 12.0, 3.3, 0.05))
     p.add('pine1', pine(2, 9.5, 2.9, 0.12))
     p.add('pine2', pine(3, 13.5, 3.0, 0.24))
+    # the same shapes without bevels and with fewer cards, for the zoomed-out view
+    for i in range(4):
+        p.add(f'far_cliff{i}', cliff(20 + i, 0))
+    for i in range(3):
+        p.add(f'far_boulder{i}', boulder(40 + i, 0))
+    p.add('far_pine0', pine(1, 12.0, 3.3, 0.05, True))
+    p.add('far_pine1', pine(2, 9.5, 2.9, 0.12, True))
+    p.add('far_pine2', pine(3, 13.5, 3.0, 0.24, True))
     p.add('tuft0', tuft(5))
     p.save('nature')

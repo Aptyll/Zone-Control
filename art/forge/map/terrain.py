@@ -216,13 +216,19 @@ def scatter(n, density, rmin):
 
 clear = sm(dist, 14, 30) * (1 - sm(road, 13, 8))
 southlow = 1 - sm(south, 0, 4) * (1 - sm(south, 42, 60))      # nothing tall just south of the board: it would cover it
-grove = sm(fbm(M, 11, rng, 4) - 0.5 + 0.25 * w_nat, -0.02, 0.2)
+grove = sm(fbm(M, 11, rng, 4) - 0.5 + 0.2 * w_nat, 0.03, 0.16)
 tree_d = np.clip(sm(wg, 0.35, 0.75) * grove * clear * southlow * (1 - sm(slope, 0.7, 1.0)), 0, 1)
 r1 = lambda v, n=2: round(float(v), n)
 trees = []
-for x, z in scatter(1500, tree_d, 4.2):
+for x, z in scatter(1050, tree_d, 4.4):
     trees.append([r1(x), r1(at(H, x, z) - 0.15), r1(z), r1(np.clip(rng.lognormal(0, 0.22), 0.6, 1.55)), r1(rng.uniform(0, 6.28)), int(rng.integers(0, 3)), r1(rng.random())])
-# a few lone survivors on the benches and islands
+# saplings gather around the grown trees
+for x, y, z, sc, *_ in list(trees):
+    for _ in range(rng.choice([0, 0, 0, 1, 2, 3])):
+        a, q = rng.uniform(0, 6.28), rng.uniform(1.8, 5.5)
+        px, pz = x + np.cos(a) * q, z + np.sin(a) * q
+        if at(tree_d, px, pz) > 0.15:
+            trees.append([r1(px), r1(at(H, px, pz) - 0.1), r1(pz), r1(rng.uniform(0.22, 0.55)), r1(rng.uniform(0, 6.28)), int(rng.integers(0, 3)), r1(rng.random())])
 bould_d = np.clip((sm(wsc, 0.4, 0.8) * 0.8 + sm(gaussian_filter(rock, 5), 0.05, 0.3) * 0.7 + 0.05) * (1 - rw) * sm(dist, 3, 8) * (H > WATER - 2.0), 0, 1)
 shoreline = sm(np.abs(H - WATER - 0.4), 1.8, 0.3) * w_nat
 bould_d = np.clip(bould_d * (1 - sm(slope, 1.0, 1.5)) + shoreline * 0.9, 0, 1)

@@ -224,18 +224,26 @@ const WHITE = [1, 1, 1] as const;
 /** Fixed things placed over the land. Only what is near the view is sent to the GPU, and only when the view moves. */
 export class Scatter {
   readonly layers: KitLayer[];
-  constructor(private spots: Spot[], geos: BufferGeometry[], material: Material, private reach: number, private opts: { depth?: Material; squash?: number; minZoom?: number } = {}) {
-    this.layers = geos.map((g, i) => new KitLayer(g, material, Math.max(1, spots.filter((s) => s[5] === i).length), opts.depth));
+  private near: KitLayer[];
+  /** Simpler models used when zoomed out past `farZoom`. */
+  private far: KitLayer[];
+
+  constructor(private spots: Spot[], geos: BufferGeometry[], material: Material, private reach: number, private opts: { depth?: Material; squash?: number; minZoom?: number; far?: BufferGeometry[] } = {}) {
+    const make = (g: BufferGeometry, i: number) => new KitLayer(g, material, Math.max(1, spots.filter((s) => s[5] === i).length), opts.depth);
+    this.near = geos.map(make);
+    this.far = (opts.far ?? []).map(make);
+    this.layers = [...this.near, ...this.far];
   }
 
   refill(b: { x0: number; y0: number; x1: number; y1: number }, zoom: number): void {
     for (const l of this.layers) l.begin();
+    const set = this.far.length && zoom < S.farZoom ? this.far : this.near;
     if (zoom >= (this.opts.minZoom ?? 0)) {
       const r = this.reach;
       for (const [x, y, z, s, yaw, v, rnd] of this.spots) {
         if (x < b.x0 - r || x > b.x1 + r || z < b.y0 - r || z > b.y1 + r * 1.4) continue;
         const k = this.opts.squash ? 1 + (rnd - 0.5) * this.opts.squash : 1;
-        this.layers[v].add(x, y, z, s * k, s, s * k, yaw, WHITE, this.opts.depth || this.opts.minZoom ? rnd : 0.88 + rnd * 0.24);
+        set[v].add(x, y, z, s * k, s, s * k, yaw, WHITE, this.opts.depth || this.opts.minZoom ? rnd : 0.88 + rnd * 0.24);
       }
     }
     for (const l of this.layers) l.end();

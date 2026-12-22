@@ -62,9 +62,9 @@ export class ForgeMap {
     const pine = pineMaterials(frond);
     this.scatters = [
       new Scatter(wallSpots(), [kit.get('wall')!], mat, 26),
-      new Scatter(layout.cliffs, pick(nature, 'cliff', 4), mat, 16),
-      new Scatter(layout.boulders, pick(nature, 'boulder', 3), mat, 6, { squash: 0.4 }),
-      new Scatter(layout.trees, pick(nature, 'pine', 3), pine.main, 16, { depth: pine.depth }),
+      new Scatter(layout.cliffs, pick(nature, 'cliff', 4), mat, 16, { far: pick(nature, 'far_cliff', 4) }),
+      new Scatter(layout.boulders, pick(nature, 'boulder', 3), mat, 6, { squash: 0.4, far: pick(nature, 'far_boulder', 3) }),
+      new Scatter(layout.trees, pick(nature, 'pine', 3), pine.main, 16, { depth: pine.depth, far: pick(nature, 'far_pine', 3) }),
       new Scatter(layout.tufts, pick(nature, 'tuft', 1), tuftMaterial(), 3, { minZoom: 8 }),
       ...YARD_MODELS.map((m) => new Scatter(yardSpots(m, ground), [kit.get(m)!], mat, 34)),
     ];

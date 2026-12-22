@@ -38,6 +38,8 @@ export const MAP_STYLE = {
     skyDark: '#3a4c52', skyLight: '#5f757b', shore: '#141b19', mirror: 0.26,
   },
   fog: { color: '#070a0d', explored: 0.36, unexplored: 0.6, blur: 1.6, spill: 26 },
+  /** Below this many pixels per world unit, rocks and trees switch to simpler models. */
+  farZoom: 9,
   foliage: { tint: '#8f9c80', sway: 0.09 },
   structure: { teamGain: 0.62 },
 } as const;
