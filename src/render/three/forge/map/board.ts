@@ -41,7 +41,7 @@ function stencils(): CanvasTexture {
     }
     // stencil bridges: thin gaps where the plate held together
     ctx.fillStyle = '#000';
-    for (let x = 40; x < c.width; x += 64) ctx.fillRect(x, 0, 5, c.height);
+    for (let x = 196; x < c.width; x += 192) ctx.fillRect(x, 0, 4, c.height);
     t.needsUpdate = true;
   };
   paint();
@@ -146,9 +146,9 @@ export function createBoard(color: DataArrayTexture, data: DataArrayTexture, mas
       ends *= step(min(tc.x, tc.y), 9.2);
       float paint = line * ends * wear;
       // stencil along the south edge of the inlay: which unit this slab makes
-      vec2 sp = (vTileUv * ${f(TILE)} - vec2(2.35, 21.5)) / vec2(8.4, 1.3125);
+      vec2 sp = (vTileUv * ${f(TILE)} - vec2(2.3, 20.75)) / vec2(12.2, 1.906);
       if (sp.x > 0.0 && sp.x < 1.0 && sp.y > 0.0 && sp.y < 1.0) {
-        paint = max(paint, texture2D(uStencil, vec2(sp.x, (sp.y + float(ring)) * 0.25)).r * wear);
+        paint = max(paint, texture2D(uStencil, vec2(sp.x, (sp.y + float(ring)) * 0.25)).r * (0.45 + 0.55 * wear));
       }
       alb = mix(alb, uPaint[ring], paint * ${f(b.paintAlpha)});
       sMetal *= 1.0 - paint;

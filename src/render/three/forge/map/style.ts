@@ -16,19 +16,23 @@ export const MAP_STYLE = {
 
   board: {
     /** Overall tile brightness per ring, outer to center. Rises toward the prize in the middle. */
-    gain: [0.88, 0.95, 1.0, 1.12],
+    gain: [1.12, 1.0, 1.22, 1.2],
     /** Lightness spread between neighbouring slabs. */
     tileVariation: 0.07,
-    dirt: '#3a352d', dirtAmount: 0.42,
-    moss: '#3f452b', mossAmount: 0.5,
+    dirt: '#3b3832', dirtAmount: 0.4,
+    moss: '#3b4230', mossAmount: 0.38,
     normalStrength: 1.0,
     /** Worn paint on the frames where one ring meets the next, and the stencil on every slab. */
     ringPaint: ['#7d8894', '#8fa39d', '#b18f7e', '#d2b070'],
     paintAlpha: 0.62,
   },
 
-  water: { deep: '#0b171a', shallow: '#3b4a42', foam: '#9aa5a0', roughness: 0.13, scale: 1 / 26, speed: 0.011 },
+  water: {
+    deep: '#0f2223', shallow: '#46564a', foam: '#9aa5a0', roughness: 0.16, scale: 1 / 34, speed: 0.012,
+    /** Fake mirror: overcast sky colors, the tone of reflected banks, and how strong the mirror is. */
+    skyDark: '#2b3b40', skyLight: '#71858a', shore: '#141b19', mirror: 0.26,
+  },
   fog: { color: '#070a0d', explored: 0.36, unexplored: 0.6, blur: 1.6, spill: 26 },
   foliage: { tint: '#8f9c80', sway: 0.09 },
-  structure: { teamGain: 0.95 },
+  structure: { teamGain: 0.62 },
 } as const;

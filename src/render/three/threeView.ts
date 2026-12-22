@@ -13,6 +13,7 @@ import { TEAM_LIGHT } from '../palette';
 import { Renderer } from '../renderer';
 import { shakeOffset, spawnFraction, type WorldView } from '../view';
 import { FORGE } from './forge/flag';
+import { createForgeFog } from './forge/map/fog';
 import { createForgeLighting, type ForgeLighting } from './forge/lighting';
 import { ForgeMap } from './forge/map';
 import { createGround } from './ground';
@@ -98,7 +99,7 @@ export class ThreeView implements WorldView {
 
     // lights
     if (FORGE) {
-      this.forge = { light: createForgeLighting(this.gl, this.scene), map: new ForgeMap(this.gl, this.scene) };
+      this.forge = { light: createForgeLighting(this.gl, this.scene), map: new ForgeMap(this.gl, this.scene, this.team) };
     } else {
       const key = new DirectionalLight(S.light.color, S.light.intensity);
       key.position.set(...S.light.from);
@@ -124,7 +125,7 @@ export class ThreeView implements WorldView {
     const tower = new Mesh(new CylinderGeometry(WATCHTOWER_RADIUS * 0.4, WATCHTOWER_RADIUS * 0.55, 1.8, 8), new MeshLambertMaterial({ color: S.watchtower.tower, flatShading: true }));
     tower.position.set(c, 1.8, c);
     tower.rotation.y = Math.PI / 8;
-    this.scene.add(base, tower);
+    if (!this.forge) this.scene.add(base, tower);
 
     // instanced pieces share one lit material; vertex colors scale the per-instance team color
     const lit = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
@@ -165,7 +166,9 @@ export class ThreeView implements WorldView {
           #include <colorspace_fragment>
         }`,
     });
-    this.fogMesh = new Mesh(new PlaneGeometry(MAP.size, MAP.size), this.fogMat);
+    if (this.forge) this.fogMat = createForgeFog();
+    const sheet = this.forge ? MAP.size * 4 : MAP.size;
+    this.fogMesh = new Mesh(new PlaneGeometry(sheet, sheet), this.fogMat);
     this.fogMesh.rotation.x = -Math.PI / 2;
     this.fogMesh.position.set(c, 0, c);
     this.fogMesh.frustumCulled = false;
@@ -210,7 +213,7 @@ export class ThreeView implements WorldView {
       this.rocks = null;
     }
     const geo = rocksModel(this.overlay.rockShapes, S.rock.height);
-    if (geo) {
+    if (geo && !(this.forge && !this.world.map.rocks.length)) {
       this.rocks = new Mesh(geo, this.rockMat);
       this.rocks.frustumCulled = false;
       this.scene.add(this.rocks);
@@ -261,6 +264,8 @@ export class ThreeView implements WorldView {
     cam.y += oy;
     this.syncCamera(cam);
 
+    const map = this.forge?.map;
+    map?.begin();
     for (const t of UNIT_TYPES) this.units[t].begin();
     this.boxes.begin();
     this.gems.begin();
@@ -286,8 +291,8 @@ export class ThreeView implements WorldView {
     this.glow.end();
     this.sprites.end();
     this.bars.end();
+    map?.end(this.time, cam);
     this.forge?.light.update(cam);
-    this.forge?.map.update(this.time);
     this.gl.render(this.scene, this.cam3);
 
     this.drawOverlay(game);
@@ -343,7 +348,6 @@ export class ThreeView implements WorldView {
     const b = cam.bounds(10);
     const st = S.structure;
     const found = rgb(st.foundation);
-    const hb = S.healthBar;
     for (const s of w.structures) {
       if (!s.alive) continue;
       if (s.x < b.x0 || s.x > b.x1 || s.y < b.y0 || s.y > b.y1) continue;
@@ -355,6 +359,10 @@ export class ThreeView implements WorldView {
       const size = 2 * s.half;
       const full = st.height[s.type];
       const h = s.built ? full : full * Math.max(0.12, s.progress);
+      if (this.forge) {
+        if (this.forge.map.loaded) this.addForgeStructure(game, s, vis, dim);
+        continue;
+      }
       this.decals.add(DECAL.Disc, s.x + 0.4, 0.03, s.y - 0.2, s.half * 1.75, BLACK, S.shadow.alpha, 1, 0.55);
       this.boxes.add(s.x, 0, s.y, size + 0.5, 0.22, size + 0.5, 0, found, dim);
       this.boxes.add(s.x, 0.22, s.y, size, h, size, 0, col, st.wallShade * dim);
@@ -379,25 +387,51 @@ export class ThreeView implements WorldView {
         const bob = s.built ? Math.sin(this.time * 2 + s.x) * 0.12 : 0;
         this.gems.add(s.x, top + 1.0 + bob, s.y, s.half * 0.45, s.half * 0.7, s.half * 0.45, this.time, light, 1.2 * dim);
       }
-      if (game.selStructs.has(s.id)) {
-        const rr = s.half + 0.6;
-        this.decals.add(DECAL.Square, s.x, 0.05, s.y, rr, rgb(S.selection), 1, 1, Math.max(1.5 * px, 0.15) / rr);
-      }
-      if (!s.built) {
-        const z = s.y + s.half + 0.7;
-        const bh = Math.max(3 * px, 0.32);
-        this.bars.add(SPRITE.Bar, s.x - s.half, 0, z, s.x + s.half, 0, z, bh, BLACK, 0.6);
-        this.bars.add(SPRITE.Bar, s.x - s.half, 0, z, s.x - s.half + size * s.progress, 0, z, bh, rgb('#e8f0ff'), 1);
-      }
-      if (s.type === ST.Bunker || s.hp < s.maxHp) {
-        const f = Math.max(0, Math.min(1, s.hp / s.maxHp));
-        const by = top + 1.2;
-        const z = s.y - s.half;
-        const bh = Math.max(3 * px, 0.36);
-        this.bars.add(SPRITE.Bar, s.x - s.half - px, by, z, s.x + s.half + px, by, z, bh + 2 * px, BLACK, 0.65);
-        this.bars.add(SPRITE.Bar, s.x - s.half, by, z, s.x - s.half + size * f, by, z, bh, rgb(f > 0.6 ? hb.high : f > 0.3 ? hb.mid : hb.low), vis === 2 ? 0.5 : 1);
-      }
+      this.addStructureMarks(game, s, vis, top);
     }
+  }
+
+  /** Selection square, build progress and health bar. `top` is the height of the structure's roof. */
+  private addStructureMarks(game: Game, s: World['structures'][number], vis: 0 | 1 | 2, top: number): void {
+    const px = 1 / game.cam.zoom;
+    const hb = S.healthBar;
+    const size = 2 * s.half;
+    if (game.selStructs.has(s.id)) {
+      const rr = s.half + 0.6;
+      this.decals.add(DECAL.Square, s.x, 0.05, s.y, rr, rgb(S.selection), 1, 1, Math.max(1.5 * px, 0.15) / rr);
+    }
+    if (!s.built) {
+      const z = s.y + s.half + 0.7;
+      const bh = Math.max(3 * px, 0.32);
+      this.bars.add(SPRITE.Bar, s.x - s.half, 0, z, s.x + s.half, 0, z, bh, BLACK, 0.6);
+      this.bars.add(SPRITE.Bar, s.x - s.half, 0, z, s.x - s.half + size * s.progress, 0, z, bh, rgb('#e8f0ff'), 1);
+    }
+    if (s.type === ST.Bunker || s.hp < s.maxHp) {
+      const f = Math.max(0, Math.min(1, s.hp / s.maxHp));
+      const by = top + 1.2;
+      const z = s.y - s.half;
+      const bh = Math.max(3 * px, 0.36);
+      this.bars.add(SPRITE.Bar, s.x - s.half - px, by, z, s.x + s.half + px, by, z, bh + 2 * px, BLACK, 0.65);
+      this.bars.add(SPRITE.Bar, s.x - s.half, by, z, s.x - s.half + size * f, by, z, bh, rgb(f > 0.6 ? hb.high : f > 0.3 ? hb.mid : hb.low), vis === 2 ? 0.5 : 1);
+    }
+  }
+
+  private addForgeStructure(game: Game, s: World['structures'][number], vis: 0 | 1 | 2, dim: number): void {
+    const map = this.forge!.map;
+    const px = 1 / game.cam.zoom;
+    const light = this.teamLight[s.owner];
+    map.addStructure(s.type, s.x, s.y, this.team[s.owner], dim, s.built ? 1 : s.progress, this.time);
+    const top = map.roof(s.type);
+    if (s.type === ST.Bunker && s.built) {
+      // the piece on the turntable is the unit this bunker makes
+      const ur = s.half * 0.32;
+      this.units[RING_SPAWN[s.ring]].add(s.x, top, s.y, ur, ur, ur, -Math.PI / 2, light, dim);
+      const frac = spawnFraction(s);
+      if (frac !== undefined && vis === 1) this.decals.add(DECAL.Ring, s.x, top + 0.08, s.y, 1.5, light, 0.95, frac, Math.max(1.5 * px, 0.16) / 1.5);
+    } else if (s.type === ST.Shield && s.built) {
+      this.gems.add(s.x, 1.45 + Math.sin(this.time * 2 + s.x) * 0.1, s.y, 0.36, 0.56, 0.36, this.time, light, 1.2 * dim);
+    }
+    this.addStructureMarks(game, s, vis, top);
   }
 
   private addCrystals(game: Game): void {
@@ -413,6 +447,11 @@ export class ThreeView implements WorldView {
       const size = 0.55 + c.kind * 0.18;
       const bob = Math.sin(t * 2.2 + c.x) * 0.12;
       const pulse = 0.5 + 0.5 * Math.sin(t * 3 + c.y);
+      if (this.forge) {
+        if (this.forge.map.loaded) this.forge.map.addCrystal(c.kind, c.x, c.y, col, 0.9 + 0.2 * pulse);
+        this.glow.add(DECAL.Disc, c.x, 0.05, c.y, size * 2.2, col, 0.12 + 0.06 * pulse, 1, 0);
+        continue;
+      }
       this.gems.add(c.x, size * 1.5 + bob, c.y, size * 0.7, size * 1.25, size * 0.7, t * 0.8 + c.x, col, S.crystalBrightness);
       this.decals.add(DECAL.Disc, c.x, 0.03, c.y, size * 0.9, BLACK, 0.35, 1, 0.3);
       this.glow.add(DECAL.Disc, c.x, 0.05, c.y, size * 2.6, col, 0.3 + 0.2 * pulse, 1, 0);
@@ -423,7 +462,7 @@ export class ThreeView implements WorldView {
     const c = MAP.size / 2;
     const owner = w.watchtowerController();
     const col = owner >= 0 ? this.team[owner] : rgb('#cfd8e6');
-    this.gems.add(c, 3.3 + Math.sin(this.time * 2) * 0.1, c, 0.5, 0.7, 0.5, this.time, col, 1.4);
+    this.gems.add(c, (this.forge ? 4.1 : 3.3) + Math.sin(this.time * 2) * 0.1, c, 0.5, 0.7, 0.5, this.time, col, 1.4);
     this.glow.add(DECAL.Wedge, c, 0.06, c, 6, col, 0.2, 0.5, 0, this.time * 1.5);
   }
 
