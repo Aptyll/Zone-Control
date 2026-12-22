@@ -4,7 +4,8 @@ import bpy
 # base color (linear-ish sRGB hex), metallic, roughness, edge wear, grime
 SPEC = {
     'paint': dict(col='#b4b4b4', metal=0.0, rough=0.46, wear=0.75, grime=0.65, team=1),
-    'metal': dict(col='#4b525c', metal=0.45, rough=0.42, wear=0.55, grime=0.6),
+    'paint2': dict(col='#5e5e62', metal=0.0, rough=0.5, wear=0.8, grime=0.6, team=1),
+    'metal': dict(col='#59616c', metal=0.5, rough=0.40, wear=0.6, grime=0.5),
     'dark': dict(col='#24272d', metal=0.0, rough=0.8, wear=0.0, grime=0.35),
     'steel': dict(col='#80868e', metal=0.95, rough=0.34, wear=0.25, grime=0.7),
     'white': dict(col='#b9b4a6', metal=0.0, rough=0.55, wear=0.85, grime=0.7),
@@ -106,9 +107,9 @@ def make(name, team_hex='#38b6ff', glow_hex='#ffffff', glow_strength=6.0, height
     wearn = g.math('MULTIPLY', g.remap(edge, 0.015, 0.14), convex)
     wearn = g.math('MULTIPLY', wearn, g.remap(mid, 0.44, 0.60))
     wear = g.math('MULTIPLY', wearn, s['wear'], clamp=True)
-    wear = g.remap(wear, 0.28, 0.44)
+    wear = g.remap(wear, 0.20, 0.36)
     if s['wear'] > 0.5:
-        chips = g.remap(g.math('ADD', g.math('MULTIPLY', fine, 0.55), g.math('MULTIPLY', coarse, 0.45)), 0.655, 0.675)
+        chips = g.remap(g.math('ADD', g.math('MULTIPLY', fine, 0.55), g.math('MULTIPLY', coarse, 0.45)), 0.635, 0.655)
         wear = g.math('MAXIMUM', wear, g.math('MULTIPLY', chips, 0.8))
 
     base = lin(s['col'])
@@ -120,6 +121,14 @@ def make(name, team_hex='#38b6ff', glow_hex='#ffffff', glow_strength=6.0, height
     for i in range(3):
         g.link(tone, comb.inputs[i])
     c = g.mix(1.0, c, comb.outputs[0], 'MULTIPLY')
+    # plates that face up are painted lighter than plates that face down
+    nz = g.n('ShaderNodeSeparateXYZ')
+    g.link(geo.outputs['Normal'], nz.inputs[0])
+    up = g.remap(nz.outputs[2], -0.6, 0.9, 0.70, 1.14)
+    c2 = g.n('ShaderNodeCombineColor')
+    for i in range(3):
+        g.link(up, c2.inputs[i])
+    c = g.mix(1.0, c, c2.outputs[0], 'MULTIPLY')
     # bright rim just inside edges reads as a sharp plate from far away
     c = g.mix(g.math('MULTIPLY', g.remap(edge, 0.0, 0.1), 0.30 if s['wear'] > 0 else 0.1), c, (0.75, 0.76, 0.78, 1), 'SCREEN')
     # grime in cavities and streaks running down
@@ -127,9 +136,9 @@ def make(name, team_hex='#38b6ff', glow_hex='#ffffff', glow_strength=6.0, height
     dirt = g.math('MULTIPLY', dirt, g.remap(mid, 0.2, 0.7, 0.55, 1.0))
     dirt = g.math('ADD', dirt, g.math('MULTIPLY', g.remap(streak, 0.56, 0.72), 0.30), clamp=True)
     dirt = g.math('MULTIPLY', dirt, s['grime'])
-    c = g.mix(dirt, c, lin('#17140f') if name != 'paint' else (0.10, 0.09, 0.075, 1))
+    c = g.mix(dirt, c, lin('#17140f') if not s.get('team') else (0.10, 0.09, 0.075, 1))
     # dust kicked up on the lower legs
-    dust = g.math('MULTIPLY', g.remap(z, 0.34, 0.0), g.remap(mid, 0.3, 0.65, 0.15, 0.62))
+    dust = g.math('MULTIPLY', g.remap(z, 0.34, 0.0), g.remap(mid, 0.3, 0.65, 0.08, 0.42))
     if s.get('glow'):
         dust = 0.0
     c = g.mix(dust, c, lin('#6d6251'))

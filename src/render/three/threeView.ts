@@ -473,8 +473,8 @@ export class ThreeView implements WorldView {
         this.sprites.add(SPRITE.Solid, x - (dx / d) * 1.2, tr.height + 0.6, y - (dy / d) * 1.2, x, tr.height + 0.6, y, r * 0.5, col, 0.6);
       } else {
         const len = UNIT_STATS[p.srcType].projectileSpeed * 0.018 * tr.length;
-        const wd = Math.max(1.5 * px, tr.width);
-        this.sprites.add(SPRITE.Solid, x - (dx / d) * len, tr.height, y - (dy / d) * len, x, tr.height, y, wd, col, 1);
+        const wd = Math.max(1.5 * px, tr.width) * (this.forge ? 0.6 : 1);
+        this.sprites.add(this.forge ? SPRITE.Soft : SPRITE.Solid, x - (dx / d) * len, tr.height, y - (dy / d) * len, x, tr.height, y, wd, col, 1);
         this.sprites.add(SPRITE.Soft, x, tr.height, y, x, tr.height, y, wd * 3.5, col, 0.55);
       }
     }
@@ -502,7 +502,9 @@ export class ThreeView implements WorldView {
       if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) continue;
       const k = fx.life[i] / fx.maxLife[i];
       const s = Math.max(0.8 * px, fx.size[i] * k * S.particleScale);
-      this.sprites.add(SPRITE.Solid, x, 0.6, y, x, 0.6, y, s, rgb(fx.color[i]), 1);
+      // forge: round sparks stretched along their path instead of squares
+      if (this.forge) this.sprites.add(SPRITE.Soft, x, 0.6, y, x - fx.vx[i] * 0.05, 0.6, y - fx.vy[i] * 0.05, s * 1.3, rgb(fx.color[i]), 1);
+      else this.sprites.add(SPRITE.Solid, x, 0.6, y, x, 0.6, y, s, rgb(fx.color[i]), 1);
     }
   }
 

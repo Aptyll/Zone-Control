@@ -1,3 +1,4 @@
+import { FORGE } from './render/three/forge/flag';
 import { DT, SIM_HZ, ST, STRUCT_STATS, UT, type Difficulty } from './config';
 import { Camera } from './render/camera';
 import { Effects } from './render/effects';
@@ -171,8 +172,14 @@ export class Game {
         if (!this.isVisibleAt(ev.x, ev.y)) break;
         const col = TEAM_LIGHT[ev.owner];
         const big = ev.type === UT.Howitzer;
-        fx.burst(ev.x, ev.y, big ? 22 : 9, big ? 9 : 6, 0.55, big ? 0.45 : 0.3, col);
-        fx.ring(ev.x, ev.y, 0.2, big ? 3 : 1.6, 0.35, col, 0.18);
+        if (FORGE && ev.type <= UT.Brute) {
+          // the forge units fall over and leave a body, so a few sparks are enough
+          fx.burst(ev.x, ev.y, 9, 7, 0.42, 0.13, '#ffb56b');
+          fx.burst(ev.x, ev.y, 4, 4, 0.5, 0.12, col);
+        } else {
+          fx.burst(ev.x, ev.y, big ? 22 : 9, big ? 9 : 6, 0.55, big ? 0.45 : 0.3, col);
+          fx.ring(ev.x, ev.y, 0.2, big ? 3 : 1.6, 0.35, col, 0.18);
+        }
         if (ev.killer === me && ev.bounty > 0) fx.text(ev.x, ev.y - 0.6, `+${ev.bounty}`, '#6fd3ff', 0.9);
         this.audio?.death(ev.type, this.onScreen(ev.x, ev.y));
         break;
@@ -209,7 +216,8 @@ export class Game {
         if (this.onScreen(ev.x, ev.y) && this.isVisibleAt(ev.x, ev.y)) {
           this.audio?.shot(ev.type);
           // muzzle flash; only the GPU renderer draws flashes cheaply enough for every shot
-          if (this.view.name === 'three') fx.flash(ev.x, ev.y, ev.type === UT.Howitzer ? 2.2 : 0.9, 0.09, TEAM_LIGHT[ev.owner]);
+          // forge infantry draw their own at the muzzle
+          if (this.view.name === 'three' && !(FORGE && ev.type <= UT.Brute)) fx.flash(ev.x, ev.y, ev.type === UT.Howitzer ? 2.2 : 0.9, 0.09, TEAM_LIGHT[ev.owner]);
         }
         break;
       case 'crystal':

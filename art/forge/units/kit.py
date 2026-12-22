@@ -9,8 +9,9 @@ import math
 import bpy
 import bmesh
 from mathutils import Matrix, Vector, Euler
+from mathutils.bvhtree import BVHTree
 
-MATS = ['paint', 'metal', 'dark', 'steel', 'white', 'glow', 'rubber', 'heat']
+MATS = ['paint', 'metal', 'dark', 'steel', 'white', 'glow', 'rubber', 'heat', 'paint2']
 MI = {n: i for i, n in enumerate(MATS)}
 
 
@@ -47,6 +48,8 @@ class Builder:
             if edges:
                 bmesh.ops.bevel(tmp, geom=edges, offset=bevel, offset_type='OFFSET', segments=seg, profile=0.6,
                                 affect='EDGES', clamp_overlap=True)
+            if mat in ('paint', 'paint2', 'metal'):
+                self._panels(tmp)
         bmesh.ops.remove_doubles(tmp, verts=tmp.verts, dist=1e-5)
         full = Matrix.Scale(-1, 4, (0, 1, 0)) @ m if side < 0 else m
         g = next((v for k, v in self.girth.items() if bone.startswith(k)), 1.0)
@@ -66,6 +69,34 @@ class Builder:
         self.bm[bone].from_mesh(me)
         bpy.data.meshes.remove(me)
 
+    def _panels(self, tmp):
+        """Presses a shallow recessed panel into every large plate, following its outline."""
+        bmesh.ops.recalc_face_normals(tmp, faces=tmp.faces)
+        seen, regions = set(), []
+        for f in sorted(tmp.faces, key=lambda f: -f.calc_area()):
+            if f in seen or f.calc_area() < 0.0012:
+                continue
+            seen.add(f)
+            region, stack = [f], [f]
+            while stack:
+                c = stack.pop()
+                for e in c.edges:
+                    for g in e.link_faces:
+                        if g not in seen and g.normal.angle(c.normal, 0) < math.radians(24) and g.calc_area() > 0.0012:
+                            seen.add(g)
+                            region.append(g)
+                            stack.append(g)
+            regions.append(region)
+        for region in regions:
+            area = sum(f.calc_area() for f in region)
+            short = min(e.calc_length() for f in region for e in f.edges if sum(g in region for g in e.link_faces) == 1) if len(region) < len(tmp.faces) else 0
+            if area < 0.014 or short < 0.03:
+                continue
+            t = min(0.020, math.sqrt(area) * 0.13)
+            bmesh.ops.inset_region(tmp, faces=region, thickness=t, depth=0, use_even_offset=True, use_boundary=True)
+            bmesh.ops.inset_region(tmp, faces=region, thickness=0.006, depth=-0.006, use_even_offset=True, use_boundary=True)
+
+    # -- shapes ---------------------------------------------------------------
     def loft(self, bone, rings, mat, at=(0, 0, 0), r=(0, 0, 0), bevel=0.012, side=1, seg=2, detail=0):
         """Skins a list of equal-length point rings and caps both ends."""
         if detail and self.lod:
@@ -184,7 +215,22 @@ class Builder:
         self.loft(bone, rings, mat, bevel=0, side=side)
 
     def bolts(self, bone, pts, rad=0.014, mat='steel', axis='z', side=1, h=0.012):
+        if self.lod:
+            return
+        # snap each bolt onto the surface already built under it
+        tree = BVHTree.FromBMesh(self.bm[bone])
+        k = 'xyz'.index(axis)
         for p in pts:
+            q = Vector(p)
+            if side < 0:
+                q.y = -q.y
+            d = Vector((0, 0, 0))
+            d[k] = -1 if not (axis == 'y' and side < 0) else 1
+            hit = tree.ray_cast(q - d * 0.4, d, 0.8)[0]
+            if hit is None:
+                continue
+            p = [hit.x, hit.y * side, hit.z]
+            p[k] -= h * 0.25
             prof = [(0, rad), (h * 0.6, rad), (h, rad * 0.6)]
             self.lathe(bone, prof, mat, axis=axis, n=6, at=p, side=side, detail=1)
 

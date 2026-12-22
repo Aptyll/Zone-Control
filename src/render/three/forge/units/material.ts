@@ -82,7 +82,7 @@ export function unitMaterial(type: number, asset: UnitAsset, lod: number): UnitM
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = max(uM.g, 0.16);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = uM.b;')
       .replace('#include <normal_fragment_maps>', 'normal = bumpNormal(normal, -vViewPosition, vMapUv, uN.xy * 2.0 - 1.0);')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += uGlow * glowMask * vTeam.a + vec3(vFlash);')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += uGlow * glowMask * smoothstep(0.6, 1.0, vTeam.a) + vec3(vFlash);')
       .replace('#include <aomap_fragment>', /* glsl */ `
         reflectedLight.indirectDiffuse *= uN.b;
         reflectedLight.indirectSpecular *= uN.b * uN.b;
