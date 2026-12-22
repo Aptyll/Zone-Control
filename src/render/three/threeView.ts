@@ -12,6 +12,9 @@ import { Camera } from '../camera';
 import { TEAM_LIGHT } from '../palette';
 import { Renderer } from '../renderer';
 import { shakeOffset, spawnFraction, type WorldView } from '../view';
+import { FORGE } from './forge/flag';
+import { createForgeLighting, type ForgeLighting } from './forge/lighting';
+import { ForgeUnits } from './forge/units/forgeUnits';
 import { createGround } from './ground';
 import { DECAL, DecalLayer, ModelLayer, SPRITE, SpriteLayer, rgb } from './layers';
 import { boxModel, gemModel, rocksModel, unitModel } from './models';
@@ -68,6 +71,9 @@ export class ThreeView implements WorldView {
   private scorches: Array<{ x: number; y: number; born: number }> = [];
   private pendingNukes = new Map<string, { x: number; y: number }>();
   private world: World;
+  /** Set only with ?art=forge. */
+  private forge: ForgeUnits | null = null;
+  private forgeLight: ForgeLighting | null = null;
 
   constructor(canvas: HTMLCanvasElement, world: World) {
     this.world = world;
@@ -92,9 +98,21 @@ export class ThreeView implements WorldView {
     this.teamLight = TEAM_LIGHT.map((c) => rgb(c));
 
     // lights
-    const key = new DirectionalLight(S.light.color, S.light.intensity);
-    key.position.set(...S.light.from);
-    this.scene.add(key, new HemisphereLight(S.light.sky, S.light.ground, S.light.ambient));
+    if (FORGE) {
+      this.forgeLight = createForgeLighting(this.gl, this.scene);
+      const forge = new ForgeUnits();
+      void forge.load().then(
+        () => {
+          this.scene.add(forge.group);
+          this.forge = forge;
+        },
+        (err) => console.error('forge units could not load, keeping the default shapes:', err),
+      );
+    } else {
+      const key = new DirectionalLight(S.light.color, S.light.intensity);
+      key.position.set(...S.light.from);
+      this.scene.add(key, new HemisphereLight(S.light.sky, S.light.ground, S.light.ambient));
+    }
 
     // board
     this.labelCanvas = document.createElement('canvas');
@@ -180,6 +198,7 @@ export class ThreeView implements WorldView {
     this.world = world;
     this.overlay.setWorld(world);
     this.scorches = [];
+    this.forge?.reset();
     this.pendingNukes.clear();
     this.buildRocks();
     this.paintLabels();
@@ -235,6 +254,7 @@ export class ThreeView implements WorldView {
     c.lookAt(cam.x, 0, cam.y);
     c.updateProjectionMatrix();
     this.ground.setPixelSize(1 / cam.zoom);
+    this.forgeLight?.update(cam.x, cam.y, hw, hh / this.ky);
     // the same view for legacy 2D code: a taller flat viewport that the overlay squashes by ky
     const f = this.flat;
     f.x = cam.x;
@@ -259,6 +279,7 @@ export class ThreeView implements WorldView {
     this.glow.begin();
     this.sprites.begin();
     this.bars.begin();
+    this.forge?.begin(this.time, cam.zoom, this.gl.getPixelRatio(), this.sprites);
 
     this.trackNukes(w);
     this.addScorches();
@@ -266,11 +287,13 @@ export class ThreeView implements WorldView {
     this.addWatchtower(w);
     this.addStructures(game);
     this.addUnits(game, alpha);
+    this.forge?.drawCorpses(this.team, (x, y) => game.isVisibleAt(x, y));
     this.addProjectiles(game, alpha);
     this.addEffects(game);
     this.updateFog(game);
 
     for (const t of UNIT_TYPES) this.units[t].end();
+    this.forge?.end();
     this.boxes.end();
     this.gems.end();
     this.decals.end();
@@ -294,17 +317,26 @@ export class ThreeView implements WorldView {
     const sel = rgb(S.selection);
     const hb = S.healthBar;
     const scale = S.unitScale;
+    const visibleAt = (x: number, y: number) => game.isVisibleAt(x, y);
     for (let i = 0; i < w.unitHigh; i++) {
       const u = w.units[i];
-      if (!u.alive) continue;
+      const forge = this.forge?.has(u.type) ? this.forge : null;
+      if (!u.alive) {
+        this.forge?.gone(i, visibleAt);
+        continue;
+      }
       const x = u.px + (u.x - u.px) * alpha;
       const y = u.py + (u.y - u.py) * alpha;
+      forge?.track(i, u, x, y);
       if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) continue;
       if (!game.unitVisible(i)) continue;
       const r = u.radius * scale;
       const sensorOnly = game.unitSensorOnly(i);
-      this.units[u.type].add(x, 0, y, r, r, r, u.facing, this.team[u.owner], sensorOnly ? 0.5 : 1);
-      this.decals.add(DECAL.Disc, x + S.shadow.offsetX * r, 0.03, y + S.shadow.offsetZ * r, r * S.shadow.scale, BLACK, S.shadow.alpha, 1, 0.45);
+      if (forge) forge.draw(i, x, y, this.team[u.owner], sensorOnly ? 0.5 : 1);
+      else this.units[u.type].add(x, 0, y, r, r, r, u.facing, this.team[u.owner], sensorOnly ? 0.5 : 1);
+      // forge units cast real shadows and only need a faint contact patch
+      if (forge) this.decals.add(DECAL.Disc, x, 0.03, y, r * 0.95, BLACK, 0.34, 1, 0.1);
+      else this.decals.add(DECAL.Disc, x + S.shadow.offsetX * r, 0.03, y + S.shadow.offsetZ * r, r * S.shadow.scale, BLACK, S.shadow.alpha, 1, 0.45);
       if (game.selection.has(i)) {
         const rr = r + 0.32;
         this.decals.add(DECAL.Ring, x, 0.05, y, rr, sel, 1, 1, Math.max(1.4 * px, 0.11) / rr);
@@ -318,7 +350,7 @@ export class ThreeView implements WorldView {
         const f = Math.max(0, u.hp / max);
         const bw = Math.max(10 * px, r * 2.4);
         const bh = Math.max(2.5 * px, 0.2);
-        const by = S.unitTop[u.type] * r + 0.55;
+        const by = forge ? forge.height(u.type) + 0.35 : S.unitTop[u.type] * r + 0.55;
         this.bars.add(SPRITE.Bar, x - bw / 2 - px, by, y, x + bw / 2 + px, by, y, bh + 2 * px, BLACK, 0.7);
         this.bars.add(SPRITE.Bar, x - bw / 2, by, y, x - bw / 2 + bw * f, by, y, bh, rgb(f > 0.6 ? hb.high : f > 0.3 ? hb.mid : hb.low), 1);
       }
@@ -353,7 +385,9 @@ export class ThreeView implements WorldView {
       if (s.type === ST.Bunker) {
         // the piece on the roof is the unit this bunker makes
         const ur = s.half * 0.42;
-        this.units[RING_SPAWN[s.ring]].add(s.x, top, s.y, ur, ur, ur, -Math.PI / 2, light, dim);
+        const made = RING_SPAWN[s.ring];
+        if (this.forge?.has(made)) this.forge.statue(made, s.x, top, s.y, 1.5, Math.PI / 2 - 0.5, col, dim);
+        else this.units[made].add(s.x, top, s.y, ur, ur, ur, -Math.PI / 2, light, dim);
         const frac = spawnFraction(s);
         if (s.built && frac !== undefined && vis === 1) {
           const rr = s.half * 0.8;

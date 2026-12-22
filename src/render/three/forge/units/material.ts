@@ -1,0 +1,101 @@
+import { Color, MeshDepthMaterial, MeshStandardMaterial, RGBADepthPacking, type IUniform } from 'three';
+import type { UnitAsset } from './assets';
+import { FORGE_UNITS as F } from './style';
+
+/**
+ * Skins every vertex to one bone whose matrices come from a texture, and cross-fades two poses.
+ * iPose = (frame A, frame B, weight of B, hit flash). Frames are fractional and interpolated.
+ */
+const SKIN = /* glsl */ `
+  attribute float _bone;
+  attribute vec4 iPose;
+  uniform sampler2D uBones;
+  mat4 boneFrame(int f) {
+    int b = int(_bone + 0.5) * 3;
+    vec4 r0 = texelFetch(uBones, ivec2(b, f), 0);
+    vec4 r1 = texelFetch(uBones, ivec2(b + 1, f), 0);
+    vec4 r2 = texelFetch(uBones, ivec2(b + 2, f), 0);
+    return mat4(r0.x, r1.x, r2.x, 0.0, r0.y, r1.y, r2.y, 0.0, r0.z, r1.z, r2.z, 0.0, r0.w, r1.w, r2.w, 1.0);
+  }
+  mat4 bonePose(float frame) {
+    int f = int(frame);
+    float k = frame - float(f);
+    mat4 m = boneFrame(f);
+    return k > 0.01 ? m * (1.0 - k) + boneFrame(f + 1) * k : m;
+  }
+  mat4 unitSkin() {
+    mat4 m = bonePose(iPose.x);
+    return iPose.z > 0.004 ? m * (1.0 - iPose.z) + bonePose(iPose.y) * iPose.z : m;
+  }
+`;
+
+export interface UnitMaterial {
+  body: MeshStandardMaterial;
+  depth: MeshDepthMaterial;
+  teamGain: IUniform<number>;
+}
+
+export function unitMaterial(type: number, asset: UnitAsset, lod: number): UnitMaterial {
+  const maps = asset.maps[lod];
+  const glow = F.glow[type];
+  const teamGain = { value: F.teamGain };
+  const uniforms = {
+    uBones: { value: asset.bones },
+    uMask: { value: maps.mask },
+    uPacked: { value: maps.normal },
+    uGlow: { value: new Color(glow.color).multiplyScalar(glow.power) },
+    uTeamGain: teamGain,
+  };
+  const body = new MeshStandardMaterial({ map: maps.albedo, roughness: 1, metalness: 1, envMapIntensity: F.envIntensity });
+  body.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, uniforms);
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', `#include <common>\n${SKIN}\nattribute vec4 iTeam;\nvarying vec4 vTeam;\nvarying float vFlash;`)
+      .replace('#include <beginnormal_vertex>', 'mat4 uSkin = unitSkin();\nvec3 objectNormal = normalize(mat3(uSkin) * normal);\nvTeam = iTeam;\nvFlash = iPose.w;')
+      .replace('#include <begin_vertex>', 'vec3 transformed = (uSkin * vec4(position, 1.0)).xyz;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', /* glsl */ `#include <common>
+        uniform sampler2D uMask;
+        uniform sampler2D uPacked;
+        uniform vec3 uGlow;
+        uniform float uTeamGain;
+        varying vec4 vTeam;
+        varying float vFlash;
+        // tangent frame from screen derivatives, so the models need no tangents
+        vec3 bumpNormal(vec3 n, vec3 p, vec2 uv, vec2 t) {
+          vec3 dp1 = dFdx(p), dp2 = dFdy(p);
+          vec2 du1 = dFdx(uv), du2 = dFdy(uv);
+          vec3 q1 = cross(dp2, n), q0 = cross(n, dp1);
+          vec3 T = q1 * du1.x + q0 * du2.x;
+          vec3 B = q1 * du1.y + q0 * du2.y;
+          float d = max(dot(T, T), dot(B, B));
+          if (d == 0.0) return n;
+          float s = inversesqrt(d);
+          return normalize(T * s * t.x - B * s * t.y + n * sqrt(max(0.0, 1.0 - dot(t, t))));
+        }`)
+      .replace('#include <map_fragment>', /* glsl */ `
+        vec3 uM = texture2D(uMask, vMapUv).rgb;
+        vec3 uN = texture2D(uPacked, vMapUv).rgb;
+        vec3 paint = texture2D(map, vMapUv).rgb;
+        diffuseColor.rgb = mix(paint, paint * vTeam.rgb * uTeamGain, uM.r) * vTeam.a;
+        float glowMask = 1.0 - smoothstep(0.02, 0.10, uM.g);`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = max(uM.g, 0.16);')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = uM.b;')
+      .replace('#include <normal_fragment_maps>', 'normal = bumpNormal(normal, -vViewPosition, vMapUv, uN.xy * 2.0 - 1.0);')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += uGlow * glowMask * vTeam.a + vec3(vFlash);')
+      .replace('#include <aomap_fragment>', /* glsl */ `
+        reflectedLight.indirectDiffuse *= uN.b;
+        reflectedLight.indirectSpecular *= uN.b * uN.b;
+        reflectedLight.directDiffuse *= mix(0.45, 1.0, uN.b);`);
+  };
+  body.customProgramCacheKey = () => 'forge-unit';
+  const depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
+  depth.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, uniforms);
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', `#include <common>\n${SKIN}`)
+      .replace('#include <begin_vertex>', 'vec3 transformed = (unitSkin() * vec4(position, 1.0)).xyz;');
+  };
+  depth.customProgramCacheKey = () => 'forge-unit-depth';
+  return { body, depth, teamGain };
+}
