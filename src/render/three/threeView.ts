@@ -7,6 +7,7 @@ import {
 } from '../../config';
 import type { Game } from '../../game';
 import { WATCHTOWER_RADIUS } from '../../sim/map';
+import type { SimEvent } from '../../sim/entities';
 import type { World } from '../../sim/world';
 import { Camera } from '../camera';
 import { TEAM_LIGHT } from '../palette';
@@ -15,6 +16,7 @@ import { shakeOffset, spawnFraction, type WorldView } from '../view';
 import { FORGE } from './forge/flag';
 import { createForgeLighting, type ForgeLighting } from './forge/lighting';
 import { ForgeMap } from './forge/map';
+import { SiegeArt } from './forge/siege/siegeArt';
 import { createGround } from './ground';
 import { DECAL, DecalLayer, ModelLayer, SPRITE, SpriteLayer, rgb } from './layers';
 import { boxModel, gemModel, rocksModel, unitModel } from './models';
@@ -72,7 +74,8 @@ export class ThreeView implements WorldView {
   private pendingNukes = new Map<string, { x: number; y: number }>();
   private world: World;
   /** Set under ?art=forge: the detailed map and its lighting replace the board, rocks and default lights. */
-  readonly forge: { light: ForgeLighting; map: ForgeMap } | null = null;
+  readonly forge: { light: ForgeLighting; map: ForgeMap; siege: SiegeArt } | null = null;
+  private lastTime = 0;
 
   constructor(canvas: HTMLCanvasElement, world: World) {
     this.world = world;
@@ -98,7 +101,7 @@ export class ThreeView implements WorldView {
 
     // lights
     if (FORGE) {
-      this.forge = { light: createForgeLighting(this.gl, this.scene), map: new ForgeMap(this.gl, this.scene) };
+      this.forge = { light: createForgeLighting(this.gl, this.scene), map: new ForgeMap(this.gl, this.scene), siege: new SiegeArt(this.scene, pitch) };
     } else {
       const key = new DirectionalLight(S.light.color, S.light.intensity);
       key.position.set(...S.light.from);
@@ -185,11 +188,16 @@ export class ThreeView implements WorldView {
     return this.overlay.fogCanvas;
   }
 
+  onSimEvent(ev: SimEvent, game: Game): boolean {
+    return this.forge?.siege.onEvent(ev, game) ?? false;
+  }
+
   setWorld(world: World): void {
     this.world = world;
     this.overlay.setWorld(world);
     this.scorches = [];
     this.pendingNukes.clear();
+    this.forge?.siege.reset();
     this.buildRocks();
     this.paintLabels();
   }
@@ -286,6 +294,8 @@ export class ThreeView implements WorldView {
     this.glow.end();
     this.sprites.end();
     this.bars.end();
+    this.forge?.siege.render(game, alpha, Math.min(0.1, Math.max(0, this.time - this.lastTime)), this.team);
+    this.lastTime = this.time;
     this.forge?.light.update(cam);
     this.forge?.map.update(this.time);
     this.gl.render(this.scene, this.cam3);
@@ -305,6 +315,7 @@ export class ThreeView implements WorldView {
     const sel = rgb(S.selection);
     const hb = S.healthBar;
     const scale = S.unitScale;
+    const siege = this.forge?.siege.ready ?? false;
     for (let i = 0; i < w.unitHigh; i++) {
       const u = w.units[i];
       if (!u.alive) continue;
@@ -314,8 +325,9 @@ export class ThreeView implements WorldView {
       if (!game.unitVisible(i)) continue;
       const r = u.radius * scale;
       const sensorOnly = game.unitSensorOnly(i);
-      this.units[u.type].add(x, 0, y, r, r, r, u.facing, this.team[u.owner], sensorOnly ? 0.5 : 1);
-      this.decals.add(DECAL.Disc, x + S.shadow.offsetX * r, 0.03, y + S.shadow.offsetZ * r, r * S.shadow.scale, BLACK, S.shadow.alpha, 1, 0.45);
+      const ownArt = siege && u.type === UT.Howitzer;
+      if (!ownArt) this.units[u.type].add(x, 0, y, r, r, r, u.facing, this.team[u.owner], sensorOnly ? 0.5 : 1);
+      if (!ownArt) this.decals.add(DECAL.Disc, x + S.shadow.offsetX * r, 0.03, y + S.shadow.offsetZ * r, r * S.shadow.scale, BLACK, S.shadow.alpha, 1, 0.45);
       if (game.selection.has(i)) {
         const rr = r + 0.32;
         this.decals.add(DECAL.Ring, x, 0.05, y, rr, sel, 1, 1, Math.max(1.4 * px, 0.11) / rr);
@@ -329,7 +341,7 @@ export class ThreeView implements WorldView {
         const f = Math.max(0, u.hp / max);
         const bw = Math.max(10 * px, r * 2.4);
         const bh = Math.max(2.5 * px, 0.2);
-        const by = S.unitTop[u.type] * r + 0.55;
+        const by = ownArt ? 2.9 : S.unitTop[u.type] * r + 0.55;
         this.bars.add(SPRITE.Bar, x - bw / 2 - px, by, y, x + bw / 2 + px, by, y, bh + 2 * px, BLACK, 0.7);
         this.bars.add(SPRITE.Bar, x - bw / 2, by, y, x - bw / 2 + bw * f, by, y, bh, rgb(f > 0.6 ? hb.high : f > 0.3 ? hb.mid : hb.low), 1);
       }
@@ -440,6 +452,7 @@ export class ThreeView implements WorldView {
       const y = p.py + (p.y - p.py) * alpha;
       if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) continue;
       if (!game.isVisibleAt(x, y)) continue;
+      if (p.srcType === UT.Howitzer && this.forge?.siege.ready) continue;
       const col = this.teamLight[p.owner];
       const dx = p.tx - x;
       const dy = p.ty - y;

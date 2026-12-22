@@ -1,5 +1,5 @@
 import {
-  BUILD, NUKE, PLAYER_NAMES, RING_NAMES, RING_SPAWN, SIM_HZ, ST, STRUCT_STATS, UNIT_STATS, UPGRADES, UT,
+  BUILD, NUKE, PLAYER_NAMES, RING_NAMES, RING_SPAWN, SIEGE, SIM_HZ, ST, STRUCT_STATS, UNIT_STATS, UPGRADES, UT,
   COMBAT_TYPES, type Difficulty, type UnitType,
 } from '../config';
 import type { Game } from '../game';
@@ -251,6 +251,7 @@ export class Hud {
           <div><kbd>A</kbd> + <b>left-click</b> Attack-move</div>
           <div><b>Drag</b> Box select, <b>double-click</b> select type</div>
           <div><kbd>S</kbd> Stop</div>
+          ${this.g.world.siege ? '<div><kbd>D</kbd> Deploy or pack up Howitzers</div>' : ''}
           <div><kbd>Space</kbd> Center camera on selection</div>
           <div><b>Double-tap</b> 1, 2, 3 to jump to them</div>
           <div><b>Arrows</b> / screen edge / minimap: camera</div>
@@ -528,7 +529,7 @@ export class Hud {
     return [
       sb(ST.Bunker, 'B'), sb(ST.Depot, 'V'), sb(ST.Sensor, 'C'), sb(ST.Shield, 'X'),
       { key: 'Z', label: 'Howitzer', kind: 'unit', unit: UT.Howitzer, cost: () => BUILD.howitzerCost,
-        tip: `${UNIT_STATS[UT.Howitzer].blurb} Uses ${UNIT_STATS[UT.Howitzer].supply} supply.` },
+        tip: `${w.siege ? SIEGE.blurb : UNIT_STATS[UT.Howitzer].blurb} Uses ${UNIT_STATS[UT.Howitzer].supply} supply.` },
       { key: 'H', label: 'Builder', kind: 'unit', unit: UT.Builder, cost: () => BUILD.builderCost,
         tip: 'A second builder. Build and repair in two places at once.' },
       { key: 'N', label: 'Nuke', kind: 'nuke', cost: () => 0,
@@ -645,7 +646,8 @@ export class Hud {
     const mode = hasBuilder ? 'builder' : hasArmy ? 'army' : bunkers ? 'bunker' : 'none';
     const nukeLeft = Math.ceil(w.nukeCooldownLeft(me));
     const builderState = hasBuilder ? this.builderStatus() : '';
-    const key = `${mode}|${p.minerals}|${p.bunkerCount}|${nukeLeft}|${builderState}|${p.rallyX}`;
+    const guns = mode === 'army' ? this.gunState() : '';
+    const key = `${mode}|${p.minerals}|${p.bunkerCount}|${nukeLeft}|${builderState}|${p.rallyX}|${guns}`;
     if (key === this.lastCardKey) return;
     this.lastCardKey = key;
     if (mode === 'army') {
@@ -653,10 +655,12 @@ export class Hud {
         <div class="card-grid">
           <button class="cmd" id="cmd-attack" data-tip="Attack-move: units fight anything they meet on the way (A, then left-click)."><kbd>A</kbd><span>Attack</span></button>
           <button class="cmd" id="cmd-stop" data-tip="Stop and hold position (S)."><kbd>S</kbd><span>Stop</span></button>
+          ${this.deployButton(guns)}
           <div class="cmd info" data-tip="Right-click ground to move (ignores enemies). Right-click an enemy to focus it."><kbd>RMB</kbd><span>Move</span></div>
         </div>`;
       document.getElementById('cmd-attack')!.addEventListener('click', () => g.input.setMode({ kind: 'attack' }));
       document.getElementById('cmd-stop')!.addEventListener('click', () => g.commandStop());
+      document.getElementById('cmd-deploy')?.addEventListener('click', () => g.commandDeploy());
     } else if (mode === 'bunker') {
       card.innerHTML = `<div class="card-title">Bunkers</div>
         <p class="small">Bunkers spawn units for free. <b>Right-click</b> anywhere to set a shared rally point: new units attack-move there.</p>
@@ -688,6 +692,27 @@ export class Hud {
       document.getElementById('cmd-build')!.addEventListener('click', () => g.selectBuilders());
       document.getElementById('cmd-up')!.addEventListener('click', () => this.toggleUpgrades());
     }
+  }
+
+  /** What the Deploy button should say: '' without Howitzers, else the next action and how many are moving. */
+  private gunState(): string {
+    const ids = this.g.selectedHowitzers();
+    if (!ids.length) return '';
+    const moving = ids.filter((id) => {
+      const u = this.g.world.units[id];
+      return u.siege !== u.siegeGoal;
+    }).length;
+    return `${this.g.deployNext() ? 'deploy' : 'pack'}:${moving > 0 ? 'moving' : 'still'}`;
+  }
+
+  private deployButton(state: string): string {
+    if (!state) return '';
+    const D = SIEGE.deployed;
+    const deploy = state.startsWith('deploy');
+    const tip = deploy
+      ? `<b>Deploy</b> (D)<br>Dig in and raise the gun. Range ${D.range}, big splash, but it cannot move or hit anything closer than ${D.minRange}. Takes ${SIEGE.deployTime}s.`
+      : `<b>Pack up</b> (D)<br>Fold the gun so the Howitzer can drive again. Takes ${SIEGE.packTime}s. A move order does this for you.`;
+    return `<button class="cmd" id="cmd-deploy" data-tip="${tip}"><kbd>D</kbd><span>${deploy ? 'Deploy' : 'Pack up'}</span>${state.endsWith('moving') ? '<em>...</em>' : ''}</button>`;
   }
 
   private builderStatus(): string {

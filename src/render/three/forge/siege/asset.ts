@@ -105,9 +105,10 @@ export async function loadHowitzer(turretX: number): Promise<HowitzerAsset> {
     if (o.userData.kind !== undefined && !o.name.includes('__')) nodes.push(o);
   });
   const order = new Map(nodes.map((n, i) => [n.name, i]));
-  const clip = gltf.animations[0];
+  // Blender writes one clip per part; together they are the deploy animation
+  const tracks = gltf.animations.flatMap((c) => c.tracks);
   let frames = 0;
-  for (const t of clip.tracks) frames = Math.max(frames, t.times.length);
+  for (const t of tracks) frames = Math.max(frames, t.times.length);
   const data = new Float32Array(frames * nodes.length * 2 * 4);
   const put = (name: string, slot: number, values: ArrayLike<number>, size: number, count: number) => {
     const p = order.get(name);
@@ -122,7 +123,7 @@ export async function loadHowitzer(turretX: number): Promise<HowitzerAsset> {
     put(n.name, 0, n.quaternion.toArray(), 4, 1);
     put(n.name, 1, n.position.toArray(), 3, 1);
   }
-  for (const t of clip.tracks) {
+  for (const t of tracks) {
     const dot = t.name.lastIndexOf('.');
     const name = t.name.slice(0, dot);
     if (t.name.endsWith('quaternion')) put(name, 0, t.values, 4, t.times.length);

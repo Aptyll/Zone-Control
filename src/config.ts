@@ -148,8 +148,8 @@ export const SIEGE = {
   minTurnSpeed: 0.12, // share of full speed kept while the hull still has to swing around
   turretX: -0.42, // turret pivot along the hull axis, world units (matches the model)
   aimTolerance: 0.05, // the gun fires once it points this close to the target, radians
-  mobile: { damage: 18, range: 8, minRange: 0, cooldown: 1.5, splash: 1.2, projectileSpeed: 34, turretRate: 3.4, muzzle: 2.0, muzzleHeight: 1.1, arc: 0 },
-  deployed: { damage: 55, range: 16, minRange: 4, cooldown: 3.2, splash: 2.8, projectileSpeed: 13, turretRate: 1.5, muzzle: 2.9, muzzleHeight: 2.9, arc: 0.3 },
+  mobile: { damage: 18, range: 8, minRange: 0, cooldown: 1.5, splash: 1.2, projectileSpeed: 34, turretRate: 3.4, muzzle: 2.1, muzzleHeight: 1.6, arc: 0 },
+  deployed: { damage: 55, range: 16, minRange: 4, cooldown: 3.2, splash: 2.8, projectileSpeed: 13, turretRate: 1.5, muzzle: 2.3, muzzleHeight: 3.8, arc: 0.3 },
   /** Shells are aimed at the ground. This share of the target's movement during the flight is led. */
   lead: 0.6,
   blurb: 'Built by the Builder. Press D to deploy: it stops moving and shells targets twice as far away.',
