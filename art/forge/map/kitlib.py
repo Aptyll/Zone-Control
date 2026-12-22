@@ -208,8 +208,9 @@ class Kit:
         self._add(bm, mat, m, bevel, shade=shade)
 
     # -------------------------------------------------------------- output
-    def pack(self, ao_dist=2.5, ground=None, rays=40, smooth=48.0):
-        """Triangulates, computes soft normals inside each part and ray-traced occlusion. Returns arrays."""
+    def pack(self, ao_dist=2.5, ground=None, rays=40, smooth=48.0, solid=True):
+        """Triangulates, computes soft normals inside each part and ray-traced occlusion. Returns arrays.
+        solid=False ignores hits from inside another part, so big faces whose corners are buried do not go black."""
         v = np.array(self.v, np.float64)
         fn, area = [], []
         for f in self.f:
@@ -274,7 +275,7 @@ class Kit:
             s = 0.0
             for d in dirs:
                 h = tree.ray_cast(o, Vector(d), ao_dist)
-                if h[0] is not None:
+                if h[0] is not None and (solid or h[1].dot(Vector(d)) < 0):
                     s += 1 - (h[3] / ao_dist) ** 0.7
             ao[i] = 1 - s / rays
         return {'P': P, 'N': N, 'M': M, 'ao': np.clip(ao, 0, 1), 'tri': tris}
