@@ -127,20 +127,23 @@ def tuft(seed):
     k = Kit(seed)
     r = k.rng
     P, N, M, A, T = [], [], [], [], []
-    for i in range(26):
-        a, d = r.uniform(0, math.tau), abs(r.normal(0, 0.28))
+    for i in range(64):
+        a, d = r.uniform(0, math.tau), abs(r.normal(0, 0.36))
         x, y = math.cos(a) * d, math.sin(a) * d
-        h = r.uniform(0.45, 1.0) * (1.1 - d)
-        lx, ly = math.cos(a) * h * r.uniform(0.2, 0.7), math.sin(a) * h * r.uniform(0.2, 0.7)
-        w = r.uniform(0.035, 0.06)
-        px, py = -math.sin(a) * w, math.cos(a) * w
+        h = r.uniform(0.35, 0.8) * max(0.35, 1.05 - d)
+        # blades lean outward but also with the wind, so a clump is not a star
+        b = a + r.normal(0, 0.9)
+        lean = h * r.uniform(0.1, 0.5)
+        lx, ly = math.cos(b) * lean + 0.12 * h, math.sin(b) * lean
+        w = r.uniform(0.02, 0.036)
+        px, py = -math.sin(b) * w, math.cos(b) * w
         o = len(P)
         P += [(x - px, y - py, 0), (x + px, y + py, 0), (x + lx, y + ly, h)]
         N += [(0, 0, 1)] * 3
         q = r.random()
-        c = np.array(srgb('#8b8350')[:3]) * (1 - q) + np.array(srgb('#6d7244')[:3]) * q
-        if r.random() < 0.2:
-            c = np.array(srgb('#6f4f5c')[:3])
+        c = np.array(srgb('#7a7350')[:3]) * (1 - q) + np.array(srgb('#5c6141')[:3]) * q
+        if r.random() < 0.1:
+            c = np.array(srgb('#66525a')[:3])
         for s in (0.0, 0.0, 1.0):
             M.append((GRASS, 0, s, 0, *c, 0))
         A += [0.35, 0.35, 1.0]
