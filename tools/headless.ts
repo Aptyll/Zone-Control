@@ -20,6 +20,8 @@ const seed0 = Number(arg('seed', '1'));
 const maxMinutes = Number(arg('max', '60'));
 const diffArg = arg('difficulty', 'normal');
 const verbose = process.argv.includes('--verbose');
+/** --siege turns on the Howitzer's deployable siege mode, which the default game leaves off. */
+const siege = process.argv.includes('--siege');
 
 /**
  * --set BLOCK.key=value (repeatable) overrides a config value for this run only, e.g.
@@ -52,10 +54,11 @@ export interface MatchResult {
   killsByType: number[];
   msPerTick: number;
   firstExpansion: number[];
+  howitzers: { built: number; shots: number; deployedShots: number; deploys: number };
 }
 
 export function runMatch(seed: number, difficulties: Difficulty[], maxMin: number, log = false): MatchResult {
-  const w = new World({ seed, humanPlayer: false });
+  const w = new World({ seed, humanPlayer: false, siege });
   const ais = [0, 1, 2, 3].map((p) => new AIController(p, difficulties[p]));
   const maxTicks = maxMin * 60 * SIM_HZ;
   let peakUnits = 0;
@@ -63,6 +66,7 @@ export function runMatch(seed: number, difficulties: Difficulty[], maxMin: numbe
   const killsByType = [0, 0, 0, 0, 0, 0];
   const firstExpansion = [-1, -1, -1, -1];
   const elim: Array<{ player: number; minute: number }> = [];
+  const howitzers = { built: 0, shots: 0, deployedShots: 0, deploys: 0 };
   const t0 = performance.now();
   while (w.winner < 0 && w.tick < maxTicks) {
     for (const ai of ais) ai.update(w);
@@ -70,6 +74,14 @@ export function runMatch(seed: number, difficulties: Difficulty[], maxMin: numbe
     for (const e of w.events) {
       if (e.t === 'eliminated') elim.push({ player: e.player, minute: +(w.time / 60).toFixed(1) });
       if (e.t === 'built' && e.type === 0 && firstExpansion[e.owner] < 0) firstExpansion[e.owner] = +(w.time / 60).toFixed(1);
+    }
+    for (const e of w.events) {
+      if (e.t === 'spawn' && e.type === UT.Howitzer) howitzers.built++;
+      if (e.t === 'shot' && e.type === UT.Howitzer) {
+        howitzers.shots++;
+        if (w.units[e.unit].siege >= 1) howitzers.deployedShots++;
+      }
+      if (e.t === 'siege' && e.deploy) howitzers.deploys++;
     }
     w.events.length = 0;
     if (w.tick % 30 === 0) {
@@ -106,6 +118,7 @@ export function runMatch(seed: number, difficulties: Difficulty[], maxMin: numbe
     killsByType,
     msPerTick: ms / w.tick,
     firstExpansion,
+    howitzers,
   };
 }
 
@@ -121,7 +134,7 @@ if (isMain) {
     console.log(
       `seed ${r.seed}: winner ${r.winner >= 0 ? PLAYER_NAMES[r.winner] + ` (P${r.winner})` : 'none (time cap)'} at ${r.minutes} min | ` +
       `elims ${r.eliminations.map((e) => `P${e.player}@${e.minute}`).join(' ')} | peak units ${r.peakUnits} | ` +
-      `bunkers built ${r.bunkersBuilt.join('/')} | 2nd bunker at ${r.firstExpansion.join('/')} min | nukes ${r.nukes.join('/')} | ` +
+      `bunkers built ${r.bunkersBuilt.join('/')} | 2nd bunker at ${r.firstExpansion.join('/')} min | nukes ${r.nukes.join('/')} | howitzers ${r.howitzers.built} built, ${r.howitzers.shots} shots (${r.howitzers.deployedShots} deployed, ${r.howitzers.deploys} deploys) | ` +
       `${r.msPerTick.toFixed(2)} ms/tick`,
     );
   }

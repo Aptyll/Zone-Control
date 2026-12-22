@@ -151,6 +151,50 @@ export class Sfx {
     this.tone(80, 0.3, 'sine', 0.12 * vol, 40);
   }
 
+  /** A deployed Howitzer: a hard crack, a deep body, and a long rumble. */
+  siegeShot(): void {
+    if (!this.gate('siegeShot', 0.09)) return;
+    this.noiseHit(0.06, 0.34, 5200, 0.6);
+    this.noiseHit(0.55, 0.34, 620);
+    this.noiseHit(1.5, 0.11, 260, 0.6, 0.12);
+    this.tone(105, 0.42, 'sine', 0.26, 34);
+    this.tone(1900, 0.05, 'triangle', 0.025, 700, 0.42); // case hits the ground
+  }
+
+  /** A deployed Howitzer's shell landing: thump, earth, falling debris. */
+  shellImpact(onScreen: boolean): void {
+    if (!onScreen || !this.gate('shellImpact', 0.09)) return;
+    this.noiseHit(0.5, 0.36, 950);
+    this.tone(72, 0.5, 'sine', 0.28, 30);
+    this.noiseHit(0.9, 0.05, 2600, 0.8, 0.28, 'bandpass');
+  }
+
+  /** Hydraulics and locks of a Howitzer changing mode, lined up with the animation. */
+  transform(deploy: boolean): void {
+    if (!this.gate('transform', 0.25)) return;
+    const motor = (from: number, to: number, dur: number, at: number) => {
+      this.tone(from, dur, 'sawtooth', 0.016, to, at);
+      this.tone(from * 1.5, dur, 'triangle', 0.014, to * 1.5, at);
+      this.noiseHit(dur, 0.028, 1500, 2, at, 'bandpass');
+    };
+    const clank = (at: number, v: number) => {
+      this.noiseHit(0.12, 0.17 * v, 1300, 1.2, at);
+      this.tone(120, 0.16, 'sine', 0.15 * v, 52, at);
+      this.tone(640, 0.09, 'square', 0.013 * v, 380, at);
+    };
+    if (deploy) {
+      motor(95, 150, 1.0, 0);
+      clank(1.26, 1);
+      motor(130, 230, 1.0, 1.35);
+      clank(2.42, 0.6);
+    } else {
+      motor(220, 130, 0.85, 0);
+      clank(1.02, 0.7);
+      motor(140, 95, 0.8, 1.1);
+      clank(1.95, 0.8);
+    }
+  }
+
   structDeath(onScreen: boolean): void {
     if (!this.gate('sdeath', 0.15, 2)) return;
     const v = onScreen ? 1 : 0.35;
