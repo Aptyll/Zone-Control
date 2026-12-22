@@ -18,6 +18,8 @@ import { createForgeFog } from './forge/map/fog';
 import { createForgeLighting, type ForgeLighting } from './forge/lighting';
 import { ForgeMap } from './forge/map';
 import { SiegeArt } from './forge/siege/siegeArt';
+import { ForgeUnits } from './forge/units/forgeUnits';
+import { FORGE_UNITS } from './forge/units/style';
 import { createGround } from './ground';
 import { DECAL, DecalLayer, ModelLayer, SPRITE, SpriteLayer, rgb } from './layers';
 import { boxModel, gemModel, rocksModel, unitModel } from './models';
@@ -77,6 +79,8 @@ export class ThreeView implements WorldView {
   /** Set under ?art=forge: the detailed map and its lighting replace the board, rocks and default lights. */
   readonly forge: { light: ForgeLighting; map: ForgeMap; siege: SiegeArt } | null = null;
   private lastTime = 0;
+  /** Set under ?art=forge once the infantry models have loaded. */
+  infantry: ForgeUnits | null = null;
 
   constructor(canvas: HTMLCanvasElement, world: World) {
     this.world = world;
@@ -107,6 +111,14 @@ export class ThreeView implements WorldView {
         map: new ForgeMap(this.gl, this.scene, this.team),
         siege: new SiegeArt(this.scene, pitch),
       };
+      const infantry = new ForgeUnits();
+      void infantry.load().then(
+        () => {
+          this.scene.add(infantry.group);
+          this.infantry = infantry;
+        },
+        (err) => console.error('forge infantry could not load, keeping the default shapes:', err),
+      );
     } else {
       const key = new DirectionalLight(S.light.color, S.light.intensity);
       key.position.set(...S.light.from);
@@ -203,6 +215,7 @@ export class ThreeView implements WorldView {
     this.world = world;
     this.overlay.setWorld(world);
     this.scorches = [];
+    this.infantry?.reset();
     this.pendingNukes.clear();
     this.forge?.siege.reset();
     this.buildRocks();
@@ -259,7 +272,7 @@ export class ThreeView implements WorldView {
     c.lookAt(cam.x, 0, cam.y);
     c.updateProjectionMatrix();
     this.ground.setPixelSize(1 / cam.zoom);
-    // the same view for legacy 2D code: a taller flat viewport that the overlay squashes by ky
+        // the same view for legacy 2D code: a taller flat viewport that the overlay squashes by ky
     const f = this.flat;
     f.x = cam.x;
     f.y = cam.y;
@@ -285,6 +298,7 @@ export class ThreeView implements WorldView {
     this.glow.begin();
     this.sprites.begin();
     this.bars.begin();
+    this.infantry?.begin(this.time, cam.zoom, this.gl.getPixelRatio(), this.sprites);
 
     this.trackNukes(w);
     this.addScorches();
@@ -292,11 +306,13 @@ export class ThreeView implements WorldView {
     this.addWatchtower(w);
     this.addStructures(game);
     this.addUnits(game, alpha);
+    this.infantry?.drawCorpses(this.team, (x, y) => game.isVisibleAt(x, y));
     this.addProjectiles(game, alpha);
     this.addEffects(game);
     this.updateFog(game);
 
     for (const t of UNIT_TYPES) this.units[t].end();
+    this.infantry?.end();
     this.boxes.end();
     this.gems.end();
     this.decals.end();
@@ -324,19 +340,31 @@ export class ThreeView implements WorldView {
     const sel = rgb(S.selection);
     const hb = S.healthBar;
     const scale = S.unitScale;
+    const visibleAt = (x: number, y: number) => game.isVisibleAt(x, y);
     const siege = this.forge?.siege.ready ?? false;
     for (let i = 0; i < w.unitHigh; i++) {
       const u = w.units[i];
-      if (!u.alive) continue;
+      const forge = this.infantry?.has(u.type) ? this.infantry : null;
+      if (!u.alive) {
+        this.infantry?.gone(i, visibleAt);
+        continue;
+      }
       const x = u.px + (u.x - u.px) * alpha;
       const y = u.py + (u.y - u.py) * alpha;
+      forge?.track(i, u, x, y);
       if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) continue;
       if (!game.unitVisible(i)) continue;
       const r = u.radius * scale;
       const sensorOnly = game.unitSensorOnly(i);
       const ownArt = siege && u.type === UT.Howitzer;
-      if (!ownArt) this.units[u.type].add(x, 0, y, r, r, r, u.facing, this.team[u.owner], sensorOnly ? 0.5 : 1);
-      if (!ownArt) this.decals.add(DECAL.Disc, x + S.shadow.offsetX * r, 0.03, y + S.shadow.offsetZ * r, r * S.shadow.scale, BLACK, S.shadow.alpha, 1, 0.45);
+      if (forge) {
+        forge.draw(i, x, y, this.team[u.owner], sensorOnly ? 0.5 : 1);
+        // forge units cast real shadows and only need a soft contact patch
+        this.decals.add(DECAL.Disc, x, 0.03, y, r * 1.25, BLACK, 0.5, 1, 0.25);
+      } else if (!ownArt) {
+        this.units[u.type].add(x, 0, y, r, r, r, u.facing, this.team[u.owner], sensorOnly ? 0.5 : 1);
+        this.decals.add(DECAL.Disc, x + S.shadow.offsetX * r, 0.03, y + S.shadow.offsetZ * r, r * S.shadow.scale, BLACK, S.shadow.alpha, 1, 0.45);
+      }
       if (game.selection.has(i)) {
         const rr = r + 0.32;
         this.decals.add(DECAL.Ring, x, 0.05, y, rr, sel, 1, 1, Math.max(1.4 * px, 0.11) / rr);
@@ -350,7 +378,7 @@ export class ThreeView implements WorldView {
         const f = Math.max(0, u.hp / max);
         const bw = Math.max(10 * px, r * 2.4);
         const bh = Math.max(2.5 * px, 0.2);
-        const by = ownArt ? 2.9 : S.unitTop[u.type] * r + 0.55;
+        const by = forge ? forge.height(u.type) + 0.35 : ownArt ? 2.9 : S.unitTop[u.type] * r + 0.55;
         this.bars.add(SPRITE.Bar, x - bw / 2 - px, by, y, x + bw / 2 + px, by, y, bh + 2 * px, BLACK, 0.7);
         this.bars.add(SPRITE.Bar, x - bw / 2, by, y, x - bw / 2 + bw * f, by, y, bh, rgb(f > 0.6 ? hb.high : f > 0.3 ? hb.mid : hb.low), 1);
       }
@@ -388,7 +416,9 @@ export class ThreeView implements WorldView {
       if (s.type === ST.Bunker) {
         // the piece on the roof is the unit this bunker makes
         const ur = s.half * 0.42;
-        this.units[RING_SPAWN[s.ring]].add(s.x, top, s.y, ur, ur, ur, -Math.PI / 2, light, dim);
+        const made = RING_SPAWN[s.ring];
+        if (this.infantry?.has(made)) this.infantry.statue(made, s.x, top, s.y, 1.5, Math.PI / 2 - 0.5, col, dim);
+        else this.units[made].add(s.x, top, s.y, ur, ur, ur, -Math.PI / 2, light, dim);
         const frac = spawnFraction(s);
         if (s.built && frac !== undefined && vis === 1) {
           const rr = s.half * 0.8;
@@ -441,7 +471,9 @@ export class ThreeView implements WorldView {
     if (s.type === ST.Bunker && s.built) {
       // the piece on the turntable is the unit this bunker makes
       const ur = s.half * 0.32;
-      this.units[RING_SPAWN[s.ring]].add(s.x, top, s.y, ur, ur, ur, -Math.PI / 2, light, dim);
+      const made = RING_SPAWN[s.ring];
+      if (this.infantry?.has(made)) this.infantry.statue(made, s.x, top, s.y, 1.35, Math.PI / 2 - 0.5, this.team[s.owner], dim);
+      else this.units[made].add(s.x, top, s.y, ur, ur, ur, -Math.PI / 2, light, dim);
       const frac = spawnFraction(s);
       if (frac !== undefined && vis === 1) this.decals.add(DECAL.Ring, s.x, top + 0.08, s.y, 1.5, light, 0.95, frac, Math.max(1.5 * px, 0.16) / 1.5);
     } else if (s.type === ST.Shield && s.built) {
@@ -505,9 +537,11 @@ export class ThreeView implements WorldView {
         this.sprites.add(SPRITE.Soft, x, tr.height + 0.6, y, x, tr.height + 0.6, y, r * 2.2, col, 0.9);
         this.sprites.add(SPRITE.Solid, x - (dx / d) * 1.2, tr.height + 0.6, y - (dy / d) * 1.2, x, tr.height + 0.6, y, r * 0.5, col, 0.6);
       } else {
-        const len = UNIT_STATS[p.srcType].projectileSpeed * 0.018 * tr.length;
-        const wd = Math.max(1.5 * px, tr.width);
-        this.sprites.add(SPRITE.Solid, x - (dx / d) * len, tr.height, y - (dy / d) * len, x, tr.height, y, wd, col, 1);
+        let len = UNIT_STATS[p.srcType].projectileSpeed * 0.018 * tr.length;
+        // forge: the tail never reaches back past the muzzle and through the shooter
+        if (this.forge) len = Math.min(len, Math.max(0, Math.hypot(x - p.sx, y - p.sy) - FORGE_UNITS.tracerGap));
+        const wd = Math.max(1.5 * px, tr.width) * (this.forge ? 0.6 : 1);
+        this.sprites.add(this.forge ? SPRITE.Soft : SPRITE.Solid, x - (dx / d) * len, tr.height, y - (dy / d) * len, x, tr.height, y, wd, col, 1);
         this.sprites.add(SPRITE.Soft, x, tr.height, y, x, tr.height, y, wd * 3.5, col, 0.55);
       }
     }
@@ -535,7 +569,9 @@ export class ThreeView implements WorldView {
       if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) continue;
       const k = fx.life[i] / fx.maxLife[i];
       const s = Math.max(0.8 * px, fx.size[i] * k * S.particleScale);
-      this.sprites.add(SPRITE.Solid, x, 0.6, y, x, 0.6, y, s, rgb(fx.color[i]), 1);
+      // forge: round sparks stretched along their path instead of squares
+      if (this.forge) this.sprites.add(SPRITE.Soft, x, 0.6, y, x - fx.vx[i] * 0.05, 0.6, y - fx.vy[i] * 0.05, s * 1.3, rgb(fx.color[i]), 1);
+      else this.sprites.add(SPRITE.Solid, x, 0.6, y, x, 0.6, y, s, rgb(fx.color[i]), 1);
     }
   }
 

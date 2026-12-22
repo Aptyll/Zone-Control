@@ -6,6 +6,7 @@ import { angleDiff } from '../../../../sim/world';
 import { DECAL, DecalLayer, SPRITE, SpriteLayer } from '../../layers';
 import { loadFlipbook, loadHowitzer, loadGroundMarks, type HowitzerAsset } from './asset';
 import { casings, rockChunks, scrapChunks, shellMesh, type ChunkLayer } from './debris';
+import { DustLayer } from './dust';
 import { LOOK } from './look';
 import { MARK, MarkLayer } from './marks';
 import { PuffLayer, SHEET } from './puffs';
@@ -32,6 +33,7 @@ interface Rig {
   dust: number;
   smoke: number;
   seen: number;
+  flash: { x: number; y: number; z: number; reach: number } | null;
 }
 
 interface Wreck extends TankPose {
@@ -42,12 +44,14 @@ interface Wreck extends TankPose {
 interface Spark { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; width: number; hot: number }
 interface Flash { x: number; y: number; z: number; age: number; life: number; size: number; power: number }
 
-const DUST = [0.30, 0.265, 0.225] as const;
-const DIRT = [0.15, 0.125, 0.105] as const;
-const SMOKE = [0.20, 0.195, 0.19] as const;
-const PALE = [0.46, 0.45, 0.44] as const;
+const DUST = [0.235, 0.195, 0.150] as const;
+const DIRT = [0.105, 0.080, 0.060] as const;
+const SMOKE = [0.105, 0.100, 0.097] as const;
+const PALE = [0.33, 0.32, 0.31] as const;
 const SOOT = [0.055, 0.052, 0.052] as const;
+const ASH = [0.17, 0.165, 0.16] as const;
 const WARM = [1.0, 0.62, 0.28] as const;
+const EMBER = [1.0, 0.36, 0.09] as const;
 const HOT = [1.0, 0.84, 0.55] as const;
 const BLACK = [0, 0, 0] as const;
 
@@ -86,7 +90,8 @@ export class SiegeArt {
   private scrap!: ChunkLayer;
   private brass!: ChunkLayer;
   private shells!: InstancedMesh;
-  private shade = new DecalLayer(400, false);
+  private dust = new DustLayer();
+  private shade = new DecalLayer(1400, false);
   private light = new DecalLayer(300, true);
   private sparksLayer = new SpriteLayer(1600, true);
   private lamps = [new PointLight('#ffb066', 0, 14, 1.6), new PointLight('#ffb066', 0, 14, 1.6)];
@@ -97,6 +102,7 @@ export class SiegeArt {
   private trails = new Map<number, { sx: number; sy: number; t: number }>();
   private clock = 0;
   private frame = 0;
+  private close = false;
 
   constructor(private scene: Scene, private pitch: number) {
     for (const l of this.lamps) scene.add(l);
@@ -108,20 +114,21 @@ export class SiegeArt {
   }
 
   private async load(): Promise<void> {
-    const [asset, blast, puff, jet, ground] = await Promise.all([
-      loadHowitzer(SIEGE.turretX), loadFlipbook('blast'), loadFlipbook('puff'), loadFlipbook('jet'), loadGroundMarks(),
+    const [asset, blast, puff, flash, ground] = await Promise.all([
+      loadHowitzer(SIEGE.turretX), loadFlipbook('blast'), loadFlipbook('puff'), loadFlipbook('flash'), loadGroundMarks(),
     ]) as [HowitzerAsset, Texture, Texture, Texture, Texture];
     this.asset = asset;
     this.tanks = new TankLayer(asset, 256, SIEGE.turretX);
-    this.puffs = new PuffLayer({ blast, puff, jet });
+    this.puffs = new PuffLayer({ blast, puff, flash });
     this.marks = new MarkLayer(ground, LOOK.tracks.max + LOOK.scorch.max);
     this.rocks = rockChunks();
     this.scrap = scrapChunks();
     this.brass = casings();
     this.shells = shellMesh(200);
     this.marks.mesh.renderOrder = 1;
+    this.dust.mesh.renderOrder = 4.8;
     this.puffs.mesh.renderOrder = 5.5;
-    this.scene.add(...this.tanks.meshes, this.puffs.mesh, this.marks.mesh, this.rocks.mesh, this.scrap.mesh, this.brass.mesh, this.shells);
+    this.scene.add(...this.tanks.meshes, this.puffs.mesh, this.dust.mesh, this.marks.mesh, this.rocks.mesh, this.scrap.mesh, this.brass.mesh, this.shells);
     this.ready = true;
   }
 
@@ -132,6 +139,7 @@ export class SiegeArt {
     if (!this.ready) return;
     this.puffs.clear();
     this.marks.clear();
+    this.dust.clear();
     for (const c of [this.rocks, this.scrap, this.brass]) c.clear();
   }
 
@@ -157,6 +165,7 @@ export class SiegeArt {
     if (!this.ready) return;
     this.clock += dt;
     this.frame++;
+    this.close = game.cam.zoom > 18;
     const w = game.world;
     const b = game.cam.bounds(7);
     const onView = (x: number, z: number) => x > b.x0 && x < b.x1 && z > b.y0 && z < b.y1;
@@ -177,7 +186,8 @@ export class SiegeArt {
     for (const [id, r] of this.rigs) if (r.seen !== this.frame) this.rigs.delete(id);
 
     this.drawWrecks(dt, onView);
-    this.drawShells(game, alpha, dt, seen, team);
+    this.drawShells(game, alpha, seen, team);
+    this.dust.update(dt, seen);
     this.puffs.update(dt);
     this.puffs.upload(seen);
     this.marks.upload(this.clock, onView);
@@ -202,7 +212,7 @@ export class SiegeArt {
     const siege = lerp(u.pSiege, u.siege, alpha);
     let r = this.rigs.get(u.id);
     if (!r || Math.hypot(r.x - x, r.z - z) > 3) {
-      r = { x, z, hull, siege, lift: 0, wheelL: 0, wheelR: 0, speed: 0, pitch: 0, pitchV: 0, roll: 0, rollV: 0, shot: u.lastShotTick, shots: 0, shotSiege: siege, tread: 0, dust: 0, smoke: 0, seen: 0 };
+      r = { x, z, hull, siege, lift: 0, wheelL: 0, wheelR: 0, speed: 0, pitch: 0, pitchV: 0, roll: 0, rollV: 0, shot: u.lastShotTick, shots: 0, shotSiege: siege, tread: 0, dust: 0, smoke: 0, seen: 0, flash: null };
       this.rigs.set(u.id, r);
     }
     r.seen = this.frame;
@@ -277,9 +287,27 @@ export class SiegeArt {
 
     const drumT = Math.min(1, Math.max(0, (since - LOOK.drumDelay) / LOOK.drumTime));
     const bob = Math.sin(this.clock * 31 + u.id) * LOOK.driveBob * Math.min(1, Math.abs(r.speed) / 2);
+    const recoil = this.recoil(since, r.shotSiege);
+    if (r.flash) {
+      if (since > 0.6) r.flash = null;
+      else {
+        const m = this.muzzle(r, turret);
+        const ch = Math.cos(m.up);
+        const d = r.flash.reach - recoil;
+        r.flash.x = m.x + Math.cos(m.yaw) * ch * d;
+        r.flash.y = m.y + Math.sin(m.up) * d;
+        r.flash.z = m.z + Math.sin(m.yaw) * ch * d;
+      }
+    }
+    // soft contact shade: a broad patch under the hull and a tight one at every tire
+    this.shade.add(DECAL.Disc, x + cs * 0.75, 0.02, z + sn * 0.75, 1.25, BLACK, 0.42, 1, 0.25);
+    this.shade.add(DECAL.Disc, x - cs * 0.8, 0.02, z - sn * 0.8, 1.25, BLACK, 0.42, 1, 0.25);
+    if (this.close) for (const w of [1.12, -0.02, -1.16]) {
+      for (const s of [0.98, -0.98]) this.shade.add(DECAL.Disc, x + cs * w - sn * s, 0.022, z + sn * w + cs * s, 0.36, BLACK, 0.6, 1, 0.2);
+    }
     this.tanks.add({
       x, z, heave: bob, hull, turret, siege, lift: r.lift,
-      recoil: this.recoil(since, r.shotSiege), drum: (r.shots - 1 + ease(drumT)) * LOOK.drumStep,
+      recoil, drum: (r.shots - 1 + ease(drumT)) * LOOK.drumStep,
       wheelL: r.wheelL, wheelR: r.wheelR, pitch: r.pitch, roll: r.roll,
       color, shade: sensorOnly ? 0.45 : 1, burn: 0, glow: lerp(LOOK.glow.packed, LOOK.glow.deployed, siege),
     });
@@ -336,102 +364,100 @@ export class SiegeArt {
   private transformDust(r: Rig, from: number, to: number, hull: number): void {
     if (from === to) return;
     const crossed = (p: number) => (from < p && to >= p) || (from > p && to <= p);
+    const deploying = to > from;
     const cs = Math.cos(hull);
     const sn = Math.sin(hull);
     const at = (fx: number, side: number): [number, number] => [r.x + cs * fx - sn * side, r.z + sn * fx + cs * side];
-    const thud = (fx: number, side: number, n: number, size: number) => {
+    const thud = (fx: number, side: number, radius: number, billows: number, yaw: number, bias: number) => {
       const [x, z] = at(fx, side);
-      for (let i = 0; i < n; i++) {
-        const a = rnd(0, 6.28);
-        const v = rnd(0.7, 1.9);
+      this.dust.add({ x, z, radius, life: 1.1, alpha: 0.6, color: DUST, yaw, bias });
+      for (let i = 0; i < billows; i++) {
+        const a = yaw + rnd(-1.3, 1.3);
+        const v = rnd(0.5, 1.5);
         this.puffs.spawn({
-          sheet: SHEET.Puff, x: x + Math.cos(a) * 0.15, y: 0.12, z: z + Math.sin(a) * 0.15, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: rnd(0.2, 0.7), drag: 3,
-          life: rnd(0.8, 1.5), size: size * rnd(0.5, 0.8), grow: size * 1.6, turn: rnd(-0.7, 0.7), from: 0.04, to: 0.9, alpha: 0.5, color: DUST,
+          sheet: SHEET.Puff, x, y: 0.12, z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: rnd(0.15, 0.5), drag: 3,
+          life: rnd(0.7, 1.4), size: rnd(0.2, 0.45), grow: rnd(0.4, 0.9), turn: rnd(-3, 3), from: 0.1, to: 1, alpha: 0.34, color: DUST,
         });
       }
     };
-    if (crossed(0.17)) {
-      for (const s of [1, -1]) thud(rnd(-0.8, 0.8), s * 1.1, 3, 0.4);
-      r.pitchV += 0.10;
+    if (crossed(0.325)) {
+      // the front blade drops
+      thud(2.3, 0, 1.5, 3, hull, 0.5);
+      r.pitchV += 0.14;
     }
-    if (crossed(0.31)) {
-      thud(2.35, 0.45, 4, 0.45);
-      thud(2.35, -0.45, 4, 0.45);
-      r.pitchV += 0.16;
-    }
-    if (crossed(0.485)) {
-      for (const s of [1, -1]) {
-        const [x, z] = at(-3.1, s * 1.82);
-        thud(-3.1, s * 1.82, 6, 0.55);
-        for (let i = 0; i < 5; i++) this.rocks.add(x, 0.1, z, rnd(-1.6, 1.6), rnd(1.2, 3), rnd(-1.6, 1.6), [rnd(0.05, 0.12), rnd(0.04, 0.09), rnd(0.05, 0.12)], rnd(1.5, 2.6));
-        if (to > from) this.marks.add({ kind: MARK.Crack, x, z, hx: 0.85, hz: 0.85, rot: hull + Math.PI + s * 0.5, born: this.clock, seconds: 40, fade: 12, alpha: 0.8, heat: 0 });
+    for (const [s, p] of [[-1, 0.512], [1, 0.547]] as const) {
+      // each trail lands on its own beat
+      if (!crossed(p)) continue;
+      const [x, z] = at(-3.1, s * 1.82);
+      thud(-3.1, s * 1.82, 1.35, 2, hull + Math.PI, 0.35);
+      if (deploying) {
+        for (let i = 0; i < 6; i++) this.rocks.add(x, 0.1, z, rnd(-1.6, 1.6), rnd(1.2, 3.2), rnd(-1.6, 1.6), [rnd(0.04, 0.11), rnd(0.03, 0.08), rnd(0.04, 0.11)], rnd(1.5, 2.6));
+        this.marks.add({ kind: MARK.Crack, x, z, hx: 0.62, hz: 0.62, rot: hull + s * 0.54, born: this.clock, seconds: 40, fade: 12, alpha: 0.85, heat: 0 });
       }
-      r.pitchV -= 0.22;
+      r.pitchV -= 0.10;
+      r.rollV += s * 0.12;
     }
-    if (crossed(0.93)) r.pitchV += 0.12; // barrel locks at full length
+    if (crossed(0.925)) r.pitchV += 0.20; // the barrel hits its stop at full length
   }
 
   private muzzleBlast(r: Rig, turret: number, big: boolean): void {
     const m = this.muzzle(r, turret);
-    const k = big ? 1 : 0.55;
+    const k = big ? 1 : 0.58;
     const ch = Math.cos(m.up);
     const dx = Math.cos(m.yaw) * ch;
     const dz = Math.sin(m.yaw) * ch;
     const dy = Math.sin(m.up);
-    // direction of the barrel on screen, for sprites that point along it
-    const screen = Math.atan2(-dz * Math.sin(this.pitch) + dy * Math.cos(this.pitch), dx);
+    // the barrel's direction and apparent length on screen, for the flash that lies along it
+    const sx = dx;
+    const sy = -dz * Math.sin(this.pitch) + dy * Math.cos(this.pitch);
     const px = -Math.sin(m.yaw);
     const pz = Math.cos(m.yaw);
 
-    this.flash(m.x + dx * 0.4, m.y + dy * 0.4, m.z + dz * 0.4, 3.4 * k, 0.10, big ? 60 : 22);
+    this.flash(m.x + dx * 0.5, m.y + dy * 0.5, m.z + dz * 0.5, 2.7 * k, 0.09, big ? 46 : 16);
+    // the flash stays on the brake while the barrel kicks back; only its smoke is left behind
+    const size = 4.0 * k;
+    r.flash = { x: 0, y: 0, z: 0, reach: size * 0.31 };
     this.puffs.spawn({
-      sheet: SHEET.Jet, x: m.x + dx * 1.25 * k, y: m.y + dy * 1.25 * k, z: m.z + dz * 1.25 * k, vx: dx * 1.2, vy: dy * 1.2, vz: dz * 1.2, drag: 4,
-      life: big ? 0.95 : 0.6, size: 3.6 * k, grow: 1.0 * k, turn: screen, from: 0, to: 0.72, alpha: 1, color: PALE, heat: 1.15,
+      sheet: SHEET.Flash, x: m.x, y: m.y, z: m.z, life: big ? 0.30 : 0.2, size, turn: Math.atan2(sy, sx), stretch: Math.max(0.5, Math.hypot(sx, sy)),
+      from: 0, to: 0.60, color: SOOT, fadeTo: SMOKE, heat: 1.0, anchor: r.flash,
     });
-    // side jets from the brake ports
+    // brake smoke: two short fans, swept a little backward
     for (const s of [1, -1]) {
       for (let i = 0; i < (big ? 3 : 1); i++) {
-        const v = rnd(3, 6.5) * k;
+        const v = rnd(1.5, 4.5) * k;
         this.puffs.spawn({
-          sheet: SHEET.Puff, x: m.x - dx * 0.25 + px * s * 0.25, y: m.y - dy * 0.25, z: m.z - dz * 0.25 + pz * s * 0.25,
-          vx: px * s * v - dx * 0.8, vy: rnd(-0.3, 0.5), vz: pz * s * v - dz * 0.8, drag: 5.5, life: rnd(0.8, 1.4), size: 0.35 * k, grow: 1.5 * k, turn: rnd(-0.8, 0.8),
-          from: 0.02, to: 0.95, alpha: 0.6, color: PALE,
+          sheet: SHEET.Puff, x: m.x + px * s * 0.25, y: m.y, z: m.z + pz * s * 0.25, delay: 0.05 + i * 0.02,
+          vx: px * s * v - dx * 0.7, vy: rnd(-0.2, 0.6), vz: pz * s * v - dz * 0.7, drag: 5, life: rnd(0.6, 1.1), size: rnd(0.25, 0.4) * k, grow: rnd(0.8, 1.5) * k,
+          turn: rnd(-3, 3), from: 0.08, to: 1, alpha: 0.34, fadeIn: 0.05, color: SMOKE, fadeTo: PALE,
         });
       }
     }
-    // smoke that hangs in front of the gun
-    for (let i = 0; i < (big ? 7 : 3); i++) {
-      const v = rnd(1.2, 6) * k;
+    // the main cloud rolls forward out of the flash
+    for (let i = 0; i < (big ? 6 : 2); i++) {
+      const v = rnd(1.5, 6.5) * k;
       this.puffs.spawn({
-        sheet: SHEET.Puff, x: m.x + dx * rnd(0.2, 1.4) * k, y: m.y + dy * rnd(0.2, 1.4) * k, z: m.z + dz * rnd(0.2, 1.4) * k,
-        vx: dx * v + rnd(-0.5, 0.5), vy: dy * v * 0.7 + rnd(-0.1, 0.5), vz: dz * v + rnd(-0.5, 0.5), drag: 3.4, lift: 0.12, delay: 0.03 + i * 0.012,
-        life: rnd(1.5, 2.8), size: 0.55 * k, grow: rnd(1.4, 2.4) * k, turn: rnd(-0.8, 0.8), spin: rnd(-0.2, 0.2), from: 0.03, to: 1, alpha: 0.42, fadeIn: 0.05, color: PALE,
+        sheet: SHEET.Puff, x: m.x + dx * rnd(0.3, 1.6) * k, y: m.y + dy * rnd(0.3, 1.6) * k, z: m.z + dz * rnd(0.3, 1.6) * k,
+        vx: dx * v + rnd(-0.5, 0.5), vy: dy * v * 0.7 + rnd(0, 0.5), vz: dz * v + rnd(-0.5, 0.5), drag: 3.4, lift: 0.15, delay: 0.05 + i * 0.02,
+        life: rnd(1.0, 2.1), size: rnd(0.35, 0.8) * k, grow: rnd(1.0, 2.4) * k, turn: rnd(-3, 3), spin: rnd(-0.2, 0.2), from: 0.06, to: 1, alpha: 0.38, fadeIn: 0.08, color: SMOKE, fadeTo: PALE,
       });
     }
-    // the blast slaps dust off the ground, more of it when the gun points low
-    const gx = r.x + Math.cos(m.yaw) * (big ? 2.2 : 2.6);
-    const gz = r.z + Math.sin(m.yaw) * (big ? 2.2 : 2.6);
-    const ring = big ? 16 : 7;
-    for (let i = 0; i < ring; i++) {
-      const a = (i / ring) * 6.283 + rnd(-0.15, 0.15);
-      const v = rnd(3.2, 5.4) * (big ? 1 : 0.6);
-      this.puffs.spawn({
-        sheet: SHEET.Puff, x: gx + Math.cos(a) * 0.7, y: 0.14, z: gz + Math.sin(a) * 0.7, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: rnd(0.1, 0.4), drag: 3.2,
-        life: rnd(0.8, 1.6), size: 0.4, grow: rnd(0.9, 1.6), turn: rnd(-0.8, 0.8), from: 0.04, to: 0.92, alpha: big ? 0.38 : 0.24, color: DUST,
-      });
-    }
+    // the pressure wave lifts dust in front of the gun, not all around it
+    const reach = big ? 1.9 : 2.3;
+    this.dust.add({
+      x: r.x + Math.cos(m.yaw) * reach, z: r.z + Math.sin(m.yaw) * reach, radius: big ? 3.6 : 1.9, life: big ? 1.5 : 0.9, alpha: big ? 0.62 : 0.42, color: DUST,
+      yaw: m.yaw, bias: 0.75, delay: 0.03,
+    });
     for (let i = 0; i < (big ? 14 : 6); i++) {
-      const v = rnd(7, 17) * k;
-      this.spark(m.x, m.y, m.z, dx * v + rnd(-2, 2), dy * v + rnd(-1.4, 1.8), dz * v + rnd(-2, 2), rnd(0.12, 0.34), 0.05);
+      const v = rnd(5, 19) * k;
+      this.spark(m.x, m.y, m.z, dx * v + rnd(-2, 2), dy * v + rnd(-1.4, 1.8), dz * v + rnd(-2, 2), rnd(0.08, 0.36), 0.032);
     }
     if (big) {
       // recoil digs at the spades, and the spent case drops out behind the breech a moment later
       for (const s of [1, -1]) {
-        const cx = r.x - Math.cos(r.hull) * 3.1 - Math.sin(r.hull) * s * 1.82;
-        const cz = r.z - Math.sin(r.hull) * 3.1 + Math.cos(r.hull) * s * 1.82;
-        for (let i = 0; i < 3; i++) {
-          this.puffs.spawn({ sheet: SHEET.Puff, x: cx, y: 0.1, z: cz, vx: rnd(-1, 1), vy: rnd(0.3, 0.8), vz: rnd(-1, 1), drag: 3, life: rnd(0.7, 1.3), size: 0.35, grow: 0.9, turn: rnd(-0.8, 0.8), from: 0.05, to: 0.9, alpha: 0.42, color: DUST });
-        }
+        this.dust.add({
+          x: r.x - Math.cos(r.hull) * 3.1 - Math.sin(r.hull) * s * 1.82, z: r.z - Math.sin(r.hull) * 3.1 + Math.cos(r.hull) * s * 1.82,
+          radius: 0.95, life: 0.9, alpha: 0.5, color: DUST, yaw: r.hull + Math.PI, bias: 0.6, delay: 0.04,
+        });
       }
       const back = 0.95;
       this.brass.add(r.x + Math.cos(r.hull) * SIEGE.turretX - Math.cos(m.yaw) * back + px * 0.2, 1.25, r.z + Math.sin(r.hull) * SIEGE.turretX - Math.sin(m.yaw) * back + pz * 0.2,
@@ -439,53 +465,79 @@ export class SiegeArt {
     }
   }
 
+  /** Earth thrown out in jagged fingers: each is a string of puffs laid along one ballistic arc, thinner toward the tip. */
+  private streamer(x: number, z: number, angle: number, out: number, up: number, k: number): void {
+    const n = 7;
+    for (let i = 0; i < n; i++) {
+      const t = 0.03 + i * 0.045;
+      const f = i / (n - 1);
+      this.puffs.spawn({
+        sheet: SHEET.Puff, x: x + Math.cos(angle) * out * t, y: 0.15 + up * t - 6 * t * t, z: z + Math.sin(angle) * out * t,
+        vx: Math.cos(angle) * out * 0.35, vz: Math.sin(angle) * out * 0.35, vy: up * 0.25 - 3 * t, lift: -3.5, drag: 1.6,
+        delay: t * 0.7, life: rnd(0.55, 0.95) * (1.1 - 0.3 * f), size: lerp(0.62, 0.16, f) * k, grow: lerp(1.0, 0.45, f) * k, turn: rnd(-3, 3), from: 0.04, to: 0.42,
+        alpha: lerp(0.62, 0.36, f), color: DIRT, fadeTo: DIRT,
+      });
+    }
+  }
+
+  /** One burst of burning gas and soot in the same volume: it glows in the folds, then cools to grey. */
+  private fireball(x: number, y: number, z: number, size: number, life: number, delay = 0, vx = 0, vz = 0, vy = 0.7, heat = 1.2): void {
+    this.puffs.spawn({
+      sheet: SHEET.Blast, x, y, z, vx, vy, vz, drag: 1.8, delay, life, size, grow: size * 0.42, turn: rnd(-0.7, 0.7), spin: rnd(-0.12, 0.12), from: 0.01, to: 1,
+      color: SOOT, fadeTo: ASH, heat,
+    });
+  }
+
   private impact(x: number, z: number, splash: number, big: boolean): void {
     const k = big ? splash / 2.8 : 0.42;
-    this.flash(x, 0.5 * k, z, 4.6 * k, 0.12, big ? 85 : 20);
-    if (big) this.flash(x, 1.0, z, 2.6, 0.42, 26);
-    // fireball first, then the earth it throws up
-    this.puffs.spawn({ sheet: SHEET.Blast, x, y: 1.05 * k, z, life: big ? 1.7 : 0.8, size: 4.3 * k, grow: 1.3 * k, turn: rnd(-0.3, 0.3), from: 0, to: 0.95, color: SMOKE, heat: 1.2, vy: 0.5 });
-    if (big) this.puffs.spawn({ sheet: SHEET.Blast, x: x + rnd(-0.5, 0.5), y: 0.8, z: z + rnd(-0.4, 0.4), delay: 0.05, life: 1.35, size: 2.9, grow: 1.2, turn: rnd(-0.8, 0.8), from: 0, to: 0.9, color: SMOKE, heat: 1.05, vy: 1.3 });
-    const plumes = big ? 9 : 3;
-    for (let i = 0; i < plumes; i++) {
-      const a = rnd(0, 6.283);
-      const out = rnd(0.4, 2.0) * k;
+    this.flash(x, 0.5 * k, z, 2.7 * k, 0.065, big ? 58 : 14);
+    if (big) this.flash(x, 1.0, z, 1.5, 0.36, 17);
+    const a0 = rnd(0, 6.283);
+    this.fireball(x, 0.95 * k, z, 3.7 * k, big ? 2.5 : 1.1);
+    for (let i = 0; i < (big ? 3 : 1); i++) {
+      const a = a0 + i * 2.1 + rnd(-0.5, 0.5);
+      const v = rnd(1.0, 2.6) * k;
+      this.fireball(x + Math.cos(a) * 0.45 * k, rnd(0.6, 1.1) * k, z + Math.sin(a) * 0.4 * k, rnd(1.5, 2.6) * k, rnd(1.5, 2.3), 0.02 + i * 0.03, Math.cos(a) * v, Math.sin(a) * v, rnd(0.6, 1.8), 1.1);
+    }
+    const fingers = big ? 7 : 3;
+    for (let i = 0; i < fingers; i++) this.streamer(x, z, a0 + (i / fingers) * 6.283 + rnd(-0.4, 0.4), rnd(2.5, 7.5) * Math.sqrt(k), rnd(3.2, 7.5) * Math.sqrt(k), k);
+    this.dust.add({ x, z, radius: 4.3 * k, life: big ? 2.0 : 1.0, alpha: big ? 0.78 : 0.5, color: DUST, yaw: a0, bias: 0.15 });
+    for (let i = 0; i < (big ? 4 : 1); i++) {
+      // a few big uneven billows roll over the dust sheet
+      const a = a0 + rnd(0, 6.283);
+      const v = rnd(1.8, 5.2) * Math.sqrt(k);
       this.puffs.spawn({
-        sheet: SHEET.Puff, x: x + Math.cos(a) * 0.3 * k, y: 0.3, z: z + Math.sin(a) * 0.3 * k, vx: Math.cos(a) * out, vz: Math.sin(a) * out, vy: rnd(3.5, 8.5) * k, drag: 2.7, lift: -2.2,
-        delay: rnd(0, 0.05), life: rnd(1.0, 1.8), size: 0.55 * k, grow: rnd(1.2, 2.0) * k, turn: rnd(-0.8, 0.8), from: 0.02, to: 0.95, alpha: 0.85, color: DIRT,
+        sheet: SHEET.Puff, x: x + Math.cos(a) * 0.6 * k, y: 0.25, z: z + Math.sin(a) * 0.6 * k, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: rnd(0.1, 0.5), drag: 2.8, delay: rnd(0.02, 0.12),
+        life: rnd(1.1, 2.3), size: rnd(0.4, 1.0) * k, grow: rnd(1.0, 2.6) * k, turn: rnd(-3, 3), from: 0.06, to: 1, alpha: 0.42, color: DIRT, fadeTo: DUST,
       });
     }
-    const ring = big ? 20 : 7;
-    for (let i = 0; i < ring; i++) {
-      const a = (i / ring) * 6.283 + rnd(-0.14, 0.14);
-      const v = rnd(4.6, 7.6) * Math.sqrt(k);
-      this.puffs.spawn({
-        sheet: SHEET.Puff, x: x + Math.cos(a) * 0.5 * k, y: 0.14, z: z + Math.sin(a) * 0.5 * k, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: rnd(0.1, 0.5), drag: 3.5, delay: 0.02,
-        life: rnd(1.0, 2.0), size: 0.5 * k, grow: rnd(1.1, 1.9) * k, turn: rnd(-0.8, 0.8), from: 0.03, to: 0.95, alpha: 0.5, color: DUST,
-      });
-    }
-    // smoke that stays over the crater
+    // the column keeps feeding smoke that rises out of it and leans with the wind
     for (let i = 0; i < (big ? 6 : 1); i++) {
       this.puffs.spawn({
-        sheet: SHEET.Puff, x: x + rnd(-0.7, 0.7) * k, y: 0.4, z: z + rnd(-0.6, 0.6) * k, vy: rnd(0.5, 1.1), drag: 0.6, delay: rnd(0.25, 0.9), life: rnd(2.2, 3.6),
-        size: 0.7 * k, grow: rnd(1.4, 2.2) * k, turn: rnd(-0.8, 0.8), spin: rnd(-0.12, 0.12), from: 0.02, to: 1, alpha: 0.5, fadeIn: 0.15, color: SMOKE,
+        sheet: SHEET.Puff, x: x + rnd(-0.5, 0.5) * k, y: rnd(0.7, 1.5) * k, z: z + rnd(-0.4, 0.4) * k, vy: rnd(0.7, 1.4), drag: 0.5, delay: 0.25 + i * 0.22, life: rnd(2.4, 3.4),
+        size: rnd(0.9, 1.5) * k, grow: rnd(1.6, 2.6) * k, turn: rnd(-3, 3), spin: rnd(-0.12, 0.12), from: 0.12, to: 1, alpha: 0.40, fadeIn: 0.22, color: SOOT, fadeTo: ASH,
       });
     }
     for (let i = 0; i < (big ? 26 : 7); i++) {
       const a = rnd(0, 6.283);
       const v = rnd(1.5, 6.5) * Math.sqrt(k);
-      const s = rnd(0.05, 0.19) * Math.sqrt(k);
+      const s = rnd(0.04, 0.2) * Math.sqrt(k);
       this.rocks.add(x, 0.25, z, Math.cos(a) * v, rnd(3, 9.5) * Math.sqrt(k), Math.sin(a) * v, [s, s * rnd(0.6, 1), s * rnd(0.7, 1.2)], rnd(1.6, 3.4));
     }
-    for (let i = 0; i < (big ? 30 : 10); i++) {
+    for (let i = 0; i < (big ? 34 : 10); i++) {
       const a = rnd(0, 6.283);
-      const v = rnd(4, 13) * Math.sqrt(k);
-      this.spark(x, 0.4, z, Math.cos(a) * v, rnd(2, 11) * Math.sqrt(k), Math.sin(a) * v, rnd(0.2, 0.6), 0.055 * Math.sqrt(k));
+      const v = rnd(2, 15) * Math.sqrt(k);
+      this.spark(x, 0.4, z, Math.cos(a) * v, rnd(1, 11) * Math.sqrt(k), Math.sin(a) * v, rnd(0.12, 0.75), 0.034 * Math.sqrt(k));
     }
-    const S = LOOK.scorch;
+    this.scorch(x, z, 2.7 * k * rnd(0.85, 1.12), big ? LOOK.scorch.seconds : LOOK.scorch.seconds * 0.4, big ? 0.95 : 0.6);
+  }
+
+  /** The burn appears under the dust, so nobody sees it switch on. */
+  private scorch(x: number, z: number, radius: number, seconds: number, alpha: number): void {
+    const kinds = [MARK.ScorchA, MARK.ScorchB, MARK.ScorchC, MARK.ScorchD];
     this.marks.add({
-      kind: Math.random() < 0.5 ? MARK.ScorchA : MARK.ScorchB, x, z, hx: 2.3 * k, hz: 2.3 * k, rot: rnd(0, 6.28), born: this.clock,
-      seconds: big ? S.seconds : S.seconds * 0.4, fade: S.fade, alpha: big ? 0.92 : 0.6, heat: big ? S.emberSeconds : 1,
+      kind: kinds[Math.floor(Math.random() * 4)], x, z, hx: radius, hz: radius * (Math.random() < 0.5 ? -1 : 1) * rnd(0.88, 1), rot: rnd(0, 6.28), born: this.clock,
+      seconds, fade: LOOK.scorch.fade, alpha, heat: LOOK.scorch.emberSeconds, rise: 0.22,
     });
   }
 
@@ -493,15 +545,15 @@ export class SiegeArt {
     // the unit slot still holds its last pose, so the wreck starts exactly where the tank stood
     let near: { id: number; r: Rig } | null = null;
     for (const [id, r] of this.rigs) if (Math.hypot(r.x - x, r.z - z) < 0.6 && !game.world.units[id].alive) near = { id, r };
-    this.flash(x, 1, z, 5.5, 0.16, 90);
-    this.flash(x, 1.2, z, 3.2, 0.5, 34);
-    this.puffs.spawn({ sheet: SHEET.Blast, x, y: 1.3, z, life: 1.8, size: 5.2, grow: 1.6, turn: rnd(-0.3, 0.3), color: SOOT, heat: 1.25, vy: 0.8 });
-    this.puffs.spawn({ sheet: SHEET.Blast, x: x + 0.7, y: 1.2, z: z + 0.3, delay: 0.12, life: 1.5, size: 3.2, grow: 1.4, turn: 1.2, color: SOOT, heat: 1.15, vy: 1.4 });
-    this.puffs.spawn({ sheet: SHEET.Blast, x: x - 0.8, y: 1.0, z: z - 0.2, delay: 0.22, life: 1.4, size: 2.7, grow: 1.4, turn: -1.4, color: SOOT, heat: 1.1, vy: 1.2 });
-    for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * 6.283;
-      this.puffs.spawn({ sheet: SHEET.Puff, x: x + Math.cos(a), y: 0.15, z: z + Math.sin(a), vx: Math.cos(a) * rnd(4, 7), vz: Math.sin(a) * rnd(4, 7), vy: 0.3, drag: 3.4, life: rnd(1, 1.8), size: 0.6, grow: 1.6, turn: rnd(-0.8, 0.8), from: 0.03, to: 0.95, alpha: 0.45, color: DUST });
-    }
+    this.flash(x, 1, z, 3.4, 0.09, 64);
+    this.flash(x, 1.2, z, 2.0, 0.5, 26);
+    this.fireball(x, 1.3, z, 4.4, 2.3, 0, 0, 0, 0.8, 1.25);
+    this.fireball(x + 0.7, 1.2, z + 0.3, 2.9, 1.9, 0.10, 1.0, 0.4, 1.4, 1.2);
+    this.fireball(x - 0.8, 1.0, z - 0.2, 2.5, 1.8, 0.20, -1.0, -0.3, 1.2, 1.15);
+    this.fireball(x + 0.1, 1.4, z + 0.5, 1.9, 1.5, 0.34, 0.2, 0.8, 1.9, 1.2);
+    const a0 = rnd(0, 6.283);
+    for (let i = 0; i < 5; i++) this.streamer(x, z, a0 + i * 1.257 + rnd(-0.4, 0.4), rnd(4, 8), rnd(4, 7), 0.8);
+    this.dust.add({ x, z, radius: 4.8, life: 1.9, alpha: 0.7, color: DUST });
     for (let i = 0; i < 26; i++) {
       const a = rnd(0, 6.283);
       const v = rnd(2, 8);
@@ -509,10 +561,10 @@ export class SiegeArt {
     }
     for (let i = 0; i < 44; i++) {
       const a = rnd(0, 6.283);
-      const v = rnd(4, 14);
-      this.spark(x, 1, z, Math.cos(a) * v, rnd(2, 12), Math.sin(a) * v, rnd(0.25, 0.8), 0.06);
+      const v = rnd(2, 15);
+      this.spark(x, 1, z, Math.cos(a) * v, rnd(1, 12), Math.sin(a) * v, rnd(0.15, 0.9), 0.036);
     }
-    this.marks.add({ kind: MARK.ScorchB, x, z, hx: 3, hz: 3, rot: rnd(0, 6.28), born: this.clock, seconds: LOOK.scorch.seconds, fade: LOOK.scorch.fade, alpha: 0.95, heat: 2 });
+    this.scorch(x, z, 3.1, LOOK.scorch.seconds, 0.95);
     if (!near) return;
     const u = game.world.units[near.id];
     const r = near.r;
@@ -528,25 +580,23 @@ export class SiegeArt {
     this.wrecks = this.wrecks.filter((t) => this.clock - t.born < W.seconds);
     for (const t of this.wrecks) {
       const age = this.clock - t.born;
-      t.burn = Math.min(1, 0.55 + age / W.burn);
-      const sink = Math.max(0, (age - W.seconds * 0.6) / (W.seconds * 0.4));
-      t.heave = -0.06 - ease(sink) * 2.6;
+      t.burn = Math.min(1, 0.55 + age / W.burn) + Math.max(0, (age - W.seconds + W.ash) / W.ash);
       if (!onView(t.x, t.z)) continue;
       this.tanks.add(t);
       t.smoke -= dt;
-      if (t.smoke <= 0 && age < W.seconds * 0.75) {
+      if (t.smoke <= 0 && age < W.seconds - 0.8) {
         t.smoke = 0.11;
-        const hot = age < W.seconds * 0.45;
+        const hot = age < W.seconds * 0.6;
         this.puffs.spawn({
           sheet: SHEET.Puff, x: t.x + rnd(-0.5, 0.5), y: 1.0, z: t.z + rnd(-0.4, 0.4), vy: rnd(1.1, 2), drag: 0.5, life: rnd(1.4, 2.6), size: 0.5, grow: rnd(1.2, 2),
-          turn: rnd(-0.8, 0.8), from: 0.02, to: 1, alpha: 0.7, fadeIn: 0.05, color: SOOT, heat: 0,
+          turn: rnd(-3, 3), from: 0.02, to: 1, alpha: 0.6, fadeIn: 0.08, color: SOOT, fadeTo: ASH, heat: 0,
         });
-        if (hot) this.puffs.spawn({ sheet: SHEET.Blast, x: t.x + rnd(-0.6, 0.6), y: 1.0, z: t.z + rnd(-0.4, 0.4), vy: 1.2, life: rnd(0.35, 0.6), size: rnd(0.8, 1.3), turn: rnd(-0.5, 0.5), from: 0.02, to: 0.2, alpha: 0.8, color: SOOT, heat: 1 });
+        for (let i = 0; hot && i < 3; i++) this.puffs.spawn({ sheet: SHEET.Blast, x: t.x + rnd(-0.8, 0.8), y: rnd(0.9, 1.2), z: t.z + rnd(-0.45, 0.45), vy: rnd(0.9, 1.7), life: rnd(0.4, 0.75), size: rnd(0.55, 1.1), turn: rnd(-0.4, 0.4), from: 0.03, to: 0.26, alpha: 0.85, fadeIn: 0.12, color: SOOT, heat: 1.05 });
       }
     }
   }
 
-  private drawShells(game: Game, alpha: number, dt: number, seen: (x: number, z: number) => boolean, team: ReadonlyArray<readonly number[]>): void {
+  private drawShells(game: Game, alpha: number, seen: (x: number, z: number) => boolean, team: ReadonlyArray<readonly number[]>): void {
     const w = game.world;
     let n = 0;
     for (let i = 0; i < w.projHigh; i++) {
@@ -574,17 +624,18 @@ export class SiegeArt {
       if (n < 200) this.shells.setMatrixAt(n++, m4.compose(v3.set(x, height, z), quat, one));
       const back = p.arcHeight > 0 ? 0.55 : 1.5;
       const L = LOOK.shell.length * 0.5;
-      this.sparksLayer.add(SPRITE.Solid, x - dir.x * (L + back), height - dir.y * (L + back), z - dir.z * (L + back), x - dir.x * L, height - dir.y * L, z - dir.z * L, 0.05, WARM, 0.5);
-      this.sparksLayer.add(SPRITE.Soft, x - dir.x * L, height - dir.y * L, z - dir.z * L, x - dir.x * L, height - dir.y * L, z - dir.z * L, 0.55, WARM, 0.7);
+      this.sparksLayer.add(SPRITE.Solid, x - dir.x * (L + back), height - dir.y * (L + back), z - dir.z * (L + back), x - dir.x * L, height - dir.y * L, z - dir.z * L, 0.03, EMBER, 0.35);
+      this.sparksLayer.add(SPRITE.Soft, x - dir.x * L, height - dir.y * L, z - dir.z * L, x - dir.x * L, height - dir.y * L, z - dir.z * L, 0.24, EMBER, 0.6);
       let t = this.trails.get(i);
-      if (!t || t.sx !== p.sx || t.sy !== p.sy) this.trails.set(i, (t = { sx: p.sx, sy: p.sy, t: 0 }));
-      t.t += dt;
-      while (p.arcHeight > 0 && t.t > LOOK.shell.trailEvery) {
-        t.t -= LOOK.shell.trailEvery;
-        const o = Math.random() * dt * p.speed;
+      const flown = s * total;
+      if (!t || t.sx !== p.sx || t.sy !== p.sy || t.t > flown) this.trails.set(i, (t = { sx: p.sx, sy: p.sy, t: flown }));
+      // evenly spaced along the flight path, whatever the frame rate
+      while (p.arcHeight > 0 && t.t + LOOK.shell.trailEvery < flown) {
+        t.t += LOOK.shell.trailEvery;
+        const o = L + flown - t.t;
         this.puffs.spawn({
-          sheet: SHEET.Puff, x: x - dir.x * (L + o), y: height - dir.y * (L + o), z: z - dir.z * (L + o), vx: rnd(-0.12, 0.12), vy: rnd(-0.1, 0.15), vz: rnd(-0.12, 0.12),
-          life: rnd(0.7, 1.15), size: 0.17, grow: 0.42, turn: rnd(-0.9, 0.9), from: 0.05, to: 0.95, alpha: 0.42, color: PALE,
+          sheet: SHEET.Puff, x: x - dir.x * o, y: height - dir.y * o, z: z - dir.z * o, vx: rnd(-0.05, 0.05), vy: rnd(-0.03, 0.06), vz: rnd(-0.05, 0.05),
+          life: rnd(0.8, 1.05), size: 0.16, grow: 0.62, turn: rnd(-3, 3), from: 0.4, to: 1, alpha: 0.12, fadeIn: 0.06, color: PALE,
         });
       }
     }
@@ -606,8 +657,12 @@ export class SiegeArt {
       if (s.y < 0.03) { s.y = 0.03; s.vy *= -0.35; }
       if (!seen(s.x, s.z)) continue;
       const f = 1 - s.age / s.life;
-      const len = 0.035;
-      this.sparksLayer.add(SPRITE.Solid, s.x - s.vx * len, s.y - s.vy * len, s.z - s.vz * len, s.x, s.y, s.z, s.width * (0.4 + 0.6 * f), f > 0.55 ? HOT : WARM, f * s.hot);
+      // a bright head and a thinner, dimmer tail; both get longer with speed
+      const len = 0.022;
+      const w = s.width * (0.45 + 0.55 * f);
+      const mx = s.x - s.vx * len, my = s.y - s.vy * len, mz = s.z - s.vz * len;
+      this.sparksLayer.add(SPRITE.Solid, mx, my, mz, s.x, s.y, s.z, w, f > 0.6 ? HOT : EMBER, f * s.hot);
+      this.sparksLayer.add(SPRITE.Solid, mx - s.vx * len * 1.3, my - s.vy * len * 1.3, mz - s.vz * len * 1.3, mx, my, mz, w * 0.5, EMBER, 0.55 * f * s.hot);
     }
     this.sparks.length = k;
 

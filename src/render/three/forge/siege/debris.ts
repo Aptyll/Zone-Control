@@ -95,7 +95,7 @@ export function scrapChunks(): ChunkLayer {
 export function casings(): ChunkLayer {
   const g = new CylinderGeometry(0.5, 0.5, 1, 10, 1);
   g.rotateZ(Math.PI / 2);
-  return new ChunkLayer(g, new MeshStandardMaterial({ color: '#a98544', roughness: 0.35, metalness: 0.9 }), 60, 0.42);
+  return new ChunkLayer(g, new MeshStandardMaterial({ color: '#7c6238', roughness: 0.35, metalness: 0.9 }), 60, 0.42);
 }
 
 /** The shell itself: an ogive with a copper driving band, nose toward +X. */
@@ -106,7 +106,7 @@ export function shellMesh(max: number): InstancedMesh {
   const g = new LatheGeometry(pts.map(([a, b]) => new Vector2(a, b)), 12);
   g.rotateZ(-Math.PI / 2);
   g.translate(-L / 2, 0, 0);
-  const m = new InstancedMesh(g, new MeshStandardMaterial({ color: '#4a4640', roughness: 0.4, metalness: 0.7, emissive: new Color('#ff6a20'), emissiveIntensity: 0.22 }), max);
+  const m = new InstancedMesh(g, new MeshStandardMaterial({ color: '#5b5a55', roughness: 0.45, metalness: 0.6, emissive: new Color('#ff7a30'), emissiveIntensity: 0.05 }), max);
   m.castShadow = true;
   m.frustumCulled = false;
   m.count = 0;

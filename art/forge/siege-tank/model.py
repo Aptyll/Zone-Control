@@ -13,6 +13,7 @@ Everything is authored in the packed (travel) pose.
 import math
 
 import bpy
+from mathutils import Matrix
 
 from kit import Part, at, mirrored, rot
 
@@ -62,7 +63,7 @@ def chassis():
     p.box(1.12, 1.72, -0.035, 0.035, 0.80, 0.90, "dark", rot(0, "Y"))
     # low crew compartment on the front left, engine bay on the front right: the nose is lopsided on purpose
     p.loft([(0.40, 0.08), (0.98, 0.08), (1.10, 0.20), (1.10, 0.52), (0.90, 0.68), (0.40, 0.68)],
-           [(0.44, 0.13), (0.86, 0.13), (0.95, 0.22), (0.95, 0.46), (0.80, 0.60), (0.44, 0.60)], 1.0, 1.19, "plate")
+           [(0.44, 0.13), (0.86, 0.13), (0.95, 0.22), (0.95, 0.46), (0.80, 0.60), (0.44, 0.60)], 1.0, 1.19, "team")
     p.box(0.50, 0.78, 0.22, 0.52, 1.185, 1.215, "metal", top=0.01)
     p.tube([(0, 0.075), (0.02, 0.075), (0.03, 0.06)], "dark", at(0.64, 0.37, 1.212), seg=12, axis="Z")
     # vision slits
@@ -84,7 +85,7 @@ def chassis():
     p.tube([(0.99, 0.60), (1.035, 0.60), (1.05, 0.57)], "dark", at(TURRET_X, 0, 0), seg=32, axis="Z", bevel=0.3)
     p.bolts([(TURRET_X + 0.585 * math.cos(a * math.pi / 9 + 0.1), 0.585 * math.sin(a * math.pi / 9 + 0.1), 1.033) for a in range(18)], 0.014, 0.014, "steel")
     # rear deck: hatches, a team panel and stowage
-    p.box(-1.66, -1.14, -0.30, 0.30, 0.995, 1.035, "team", top=0.015)
+    p.box(-1.69, -1.10, -0.345, 0.345, 0.995, 1.035, "team", top=0.015)
     for s in (1, -1):
         p.cut_box(-1.62, -1.30, s * 0.36 if s > 0 else -0.66, 0.66 if s > 0 else -0.36, 0.995, 1.05, 0.03, "metal", top=0.012)
         p.box(-1.50, -1.42, s * 0.49, s * 0.53, 1.045, 1.075, "steel", bevel=0.3)
@@ -100,12 +101,13 @@ def chassis():
         a, b = sorted((s * 0.70, s * 1.12))
         p.box(-1.56, 1.34, a, b, 0.93, 0.985, "plate", top=0.008)
         p.box(-0.02, 0.34, a, b, -0.055, 0.0, "plate", at(1.33, 0, 0.985) @ rot(38, "Y"))
+        p.box(0.045, 0.30, a + 0.045, b - 0.045, -0.002, 0.016, "team", at(1.33, 0, 0.985) @ rot(38, "Y"), top=0.012, bevel=0.5)
         p.box(-0.32, 0.02, a, b, -0.055, 0.0, "plate", at(-1.55, 0, 0.985) @ rot(-38, "Y"))
         e = s * 1.12
         a, b = sorted((e - s * 0.03, e))
         # skirt teeth between the wheels
         for x in (0.55, -0.59):
-            p.prism([(x - 0.17, 0.95), (x + 0.17, 0.95), (x + 0.09, 0.70), (x - 0.09, 0.70)], a, b, "team")
+            p.prism([(x - 0.17, 0.95), (x + 0.17, 0.95), (x + 0.09, 0.70), (x - 0.09, 0.70)], a, b, "metal")
             p.bolts([(x - 0.1, e, 0.90), (x + 0.1, e, 0.90)], 0.016, 0.012 * s, "steel", "Y")
         # saddles that carry the folded trail beam
         for x in (-0.55, 0.45):
@@ -118,8 +120,9 @@ def chassis():
             p.tube([(0.56, 0.15), (0.66, 0.15), (0.70, 0.11)], "dark", at(wx + ARM_DX, 0, ARM_Z) @ (rot(0, "X") if s > 0 else rot(180, "X")), seg=12, axis="Y", bevel=0.4)
     # deck plates under the trail beams and beside the turret, so the open deck is not bare
     for s in (1, -1):
-        for x0, x1 in ((-1.20, -0.66), (-0.44, 0.34), (0.56, 1.22)):
-            p.box(x0, x1, *sorted((s * 0.79, s * 1.05)), 0.983, 1.0, "metal", top=0.012, bevel=0.5)
+        # only the front pair is painted: with the nose it makes one big block of team color
+        for x0, x1, paint in ((-1.20, -0.66, "plate"), (-0.44, 0.34, "metal"), (0.56, 1.30, "team")):
+            p.box(x0, x1, *sorted((s * 0.755, s * 1.095)), 0.983, 1.003, paint, top=0.012, bevel=0.5)
             for x in (x0 + 0.05, x1 - 0.05):
                 p.bolts([(x, s * 0.82, 0.999), (x, s * 1.02, 0.999)], 0.012, 0.009, "steel")
         for k in range(5):
@@ -331,8 +334,8 @@ def muzzle():
     """Inner barrel with a blocky three-port muzzle brake. Telescopes out of the sleeve, recoils with it."""
     tx, _, tz = TRUNNION
     p = Part("inner", pivot=(tx, 0, tz), kind="barrel", bevel=0.012)
-    m = at(tx, 0, tz)
-    p.tube([(0.34, 0.118), (1.46, 0.118), (1.50, 0.124)], "steel", m, seg=16, axis="X")
+    m = at(tx, 0, tz) @ Matrix.Diagonal((1, 1.17, 1.17, 1))  # a fat barrel, so it reads from far away
+    p.tube([(0.34, 0.118), (1.46, 0.118), (1.50, 0.124)], "barrel", m, seg=16, axis="X")
     x = 1.47
     p.tube([(x, 0.145), (x + 0.05, 0.20), (x + 0.10, 0.20)], "metal", m, seg=8, axis="X", phase=0.5, bevel=0.5)
     # brake: top and bottom plates joined by swept baffles, open at the sides
@@ -349,7 +352,9 @@ def muzzle():
     return p.build()
 
 
-RAKE = 24.0  # the shield hinges lean back, so the leaves sit raked when folded and spread like a hood when open
+OPEN_A = 78.0
+OPEN_B = 130.0
+RAKE = 36.0  # the shield hinges lean back, so the leaves sit raked when folded and spread like a hood when open
 
 
 def leaf(name, x0, x1, y, pivot, z0, z1, both=False):

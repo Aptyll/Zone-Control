@@ -132,4 +132,4 @@ Brief, because [performance.md](performance.md) covers this in depth and takes p
 
 ## Forge art set
 
-`?art=forge` swaps the board, surroundings and structures for the Blender-made set. It sits inside the three.js renderer: `threeView.ts` hands over to `ForgeMap` (`src/render/three/forge/map/`). See [forge-map.md](forge-map.md).
+`?art=forge` swaps the board, surroundings and structures for the Blender-made set. It sits inside the three.js renderer: `threeView.ts` hands over to `ForgeMap` (`src/render/three/forge/map/`). See [forge-map.md](forge-map.md). Troopers, Raiders and Brutes are drawn by `ForgeUnits` (`src/render/three/forge/units/`). See [forge-units.md](forge-units.md).
