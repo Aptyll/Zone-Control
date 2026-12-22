@@ -174,7 +174,11 @@ export class Game {
         if (!this.isVisibleAt(ev.x, ev.y)) break;
         const col = TEAM_LIGHT[ev.owner];
         const big = ev.type === UT.Howitzer;
-        if (!drawn) {
+        if (FORGE && ev.type <= UT.Brute) {
+          // the forge units fall over and leave a body, so a few sparks are enough
+          fx.burst(ev.x, ev.y, 9, 7, 0.42, 0.13, '#ffb56b');
+          fx.burst(ev.x, ev.y, 4, 4, 0.5, 0.12, col);
+        } else if (!drawn) {
           fx.burst(ev.x, ev.y, big ? 22 : 9, big ? 9 : 6, 0.55, big ? 0.45 : 0.3, col);
           fx.ring(ev.x, ev.y, 0.2, big ? 3 : 1.6, 0.35, col, 0.18);
         }
@@ -218,7 +222,8 @@ export class Game {
           if (ev.type === UT.Howitzer && this.world.siege && this.world.units[ev.unit].siege >= 1) this.audio?.siegeShot();
           else this.audio?.shot(ev.type);
           // muzzle flash; only the GPU renderer draws flashes cheaply enough for every shot
-          if (this.view.name === 'three' && !drawn) fx.flash(ev.x, ev.y, ev.type === UT.Howitzer ? 2.2 : 0.9, 0.09, TEAM_LIGHT[ev.owner]);
+          // forge infantry draw their own at the muzzle
+          if (this.view.name === 'three' && !drawn && !(FORGE && ev.type <= UT.Brute)) fx.flash(ev.x, ev.y, ev.type === UT.Howitzer ? 2.2 : 0.9, 0.09, TEAM_LIGHT[ev.owner]);
         }
         break;
       case 'crystal':
