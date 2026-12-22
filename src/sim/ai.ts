@@ -340,7 +340,11 @@ export class AIController {
    */
   private siegeAdvancing(w: World, u: Unit): boolean {
     const cycle = SIEGE.aiAdvanceEvery * SIM_HZ;
-    return (w.tick + u.id * 0.618 * cycle) % cycle < SIEGE.aiAdvanceSeconds * SIM_HZ;
+    const minutes = w.tick / SIM_HZ / 60;
+    const late = Math.min(1, Math.max(0, (minutes - SIEGE.aiAdvanceMoreFrom) / (SIEGE.aiAdvanceMoreTo - SIEGE.aiAdvanceMoreFrom)));
+    const early = SIEGE.aiAdvanceSeconds / SIEGE.aiAdvanceEvery;
+    const share = early + (SIEGE.aiAdvanceMaxShare - early) * late;
+    return (w.tick + u.id * 0.618 * cycle) % cycle < share * cycle;
   }
 
   /** A Howitzer that is deployed (or deploying) and has had something to shoot at recently stays put. */

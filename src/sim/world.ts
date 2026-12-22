@@ -1119,6 +1119,7 @@ export class World {
     else u.siege = Math.max(0, u.siege - DT / SIEGE.packTime);
 
     const anchored = u.siegeGoal === 1 || u.siege > 0;
+    const stowing = anchored && u.siegeGoal === 0; // the gun folds forward and ignores targets until it is packed
     const mode = u.siegeGoal === 1 ? SIEGE.deployed : SIEGE.mobile;
     const range = this.siegeRange(u.owner, u.siegeGoal === 1);
 
@@ -1156,10 +1157,10 @@ export class World {
       }
       if (u.target >= 0) {
         const [px, py] = this.turretPivot(u);
-        aim = Math.atan2(ty - py, tx - px);
+        if (!stowing) aim = Math.atan2(ty - py, tx - px);
         u.lastTargetTick = tick;
         const ready = u.siegeGoal === 1 ? u.siege >= 1 : u.siege <= 0;
-        if (inRange) {
+        if (inRange && !stowing) {
           u.turret = turnToward(u.turret, aim, mode.turretRate * DT);
           u.vx = u.vy = 0;
           if (ready && u.cooldown <= 0 && Math.abs(angleDiff(u.turret, aim)) <= SIEGE.aimTolerance) this.fireSiege(u, tx, ty, mode);
@@ -1167,7 +1168,7 @@ export class World {
         }
       }
     }
-    u.turret = turnToward(u.turret, aim, mode.turretRate * DT);
+    u.turret = turnToward(u.turret, aim, (stowing ? SIEGE.deployed : mode).turretRate * DT);
 
     if (anchored) {
       u.vx = u.vy = 0;
