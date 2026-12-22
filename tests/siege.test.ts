@@ -124,6 +124,26 @@ describe('Howitzer siege mode', () => {
     expect(maxTurn).toBeLessThanOrEqual(SIEGE.deployed.turretRate / 30 + 1e-9);
   });
 
+  it('folds the gun forward in one smooth sweep when it packs up next to a target', () => {
+    const w = siegeWorld();
+    const u = tank(w);
+    deploy(w, u);
+    run(w, SIEGE.deployTime + 0.2);
+    w.addStructure(1, ST.Depot, 107, 54, true);
+    run(w, 3);
+    const start = Math.abs(angleDiff(u.facing, u.turret));
+    expect(start).toBeGreaterThan(0.3);
+    deploy(w, u, false);
+    let last = start;
+    while (u.siege > 0) {
+      w.step();
+      const off = Math.abs(angleDiff(u.facing, u.turret));
+      if (u.siege > 0) expect(off).toBeLessThanOrEqual(last + 1e-9);
+      last = off;
+    }
+    expect(last).toBeLessThan(0.15);
+  });
+
   it('is not pushed out of place by a crowd while deployed', () => {
     const w = siegeWorld();
     const u = tank(w);

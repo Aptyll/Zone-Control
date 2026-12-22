@@ -159,6 +159,10 @@ export const SIEGE = {
   /** AI: on a push, each gun packs up and moves forward for this long, once per cycle. */
   aiAdvanceEvery: 40,
   aiAdvanceSeconds: 9,
+  /** AI: in a long match the guns move more and dig in less, so dug-in lines cannot stall it. Minutes, and the final share of the cycle. */
+  aiAdvanceMoreFrom: 18,
+  aiAdvanceMoreTo: 28,
+  aiAdvanceMaxShare: 0.9,
 };
 
 export const ST = {
