@@ -34,6 +34,8 @@ export const FORGE_UNITS = {
   walkSpeed: 0.55,
   /** Seconds a unit keeps its weapon up after its last shot. */
   aimHold: 1.6,
+  /** World units from the sim's launch point to the visible muzzle; tracer tails stop there. */
+  tracerGap: 0.35,
 
   corpse: { lie: 5, sink: 1.6, depth: 0.7, max: 260, darken: 0.55 },
   hitFlash: { seconds: 0.07, strength: 0.035 },

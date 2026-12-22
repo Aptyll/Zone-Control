@@ -19,6 +19,7 @@ import { createForgeLighting, type ForgeLighting } from './forge/lighting';
 import { ForgeMap } from './forge/map';
 import { SiegeArt } from './forge/siege/siegeArt';
 import { ForgeUnits } from './forge/units/forgeUnits';
+import { FORGE_UNITS } from './forge/units/style';
 import { createGround } from './ground';
 import { DECAL, DecalLayer, ModelLayer, SPRITE, SpriteLayer, rgb } from './layers';
 import { boxModel, gemModel, rocksModel, unitModel } from './models';

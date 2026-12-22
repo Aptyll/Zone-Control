@@ -18,7 +18,8 @@ for name, clip, t, (x, y), yaw in CAST:
     for b, ob in obs.items():
         ob.matrix_world = W @ M[b]
 preview.VIEWS['group'] = (-26, 17)
-preview.camera(s, 'group', (.1, .15, .82), 5.9)
+preview.camera(s, 'group', (.1, .3, .8), 6.2)
+bpy.data.materials['g'].node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.11, .095, .08, 1)  # dusty floor so dark legs separate
 s.cycles.samples = a.spp
 s.render.resolution_x, s.render.resolution_y = a.res, a.res * 9 // 16
 s.render.filepath = a.out
