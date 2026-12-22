@@ -31,7 +31,7 @@ export const HAZE_GLSL = /* glsl */ `
 `;
 
 /** Repeats per world unit for each kit layer: rock, scree, soil, grass, paint, iron, concrete, timber. */
-const KIT_SCALE = [1 / 9, 1 / 6.5, 1 / 9, 1 / 6, 1 / 5, 1 / 5, 1 / 7, 1 / 4.5];
+const KIT_SCALE = [1 / 9, 1 / 6.5, 1 / 9, 1 / 6, 1 / 2.6, 1 / 4, 1 / 7, 1 / 4.5];
 
 export const KIT_GLSL = /* glsl */ `
   precision highp sampler2DArray;
@@ -112,9 +112,9 @@ export function forgeMaterial(o: PatchOptions): MeshStandardMaterial {
         vec3 forgeN = objectNormal;
         #ifdef USE_INSTANCING
           forgeW = instanceMatrix * forgeW;
-          mat3 im = mat3(instanceMatrix);
-          forgeN /= vec3(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2]));
-          forgeN = im * forgeN;
+          mat3 fim = mat3(instanceMatrix);
+          forgeN /= vec3(dot(fim[0], fim[0]), dot(fim[1], fim[1]), dot(fim[2], fim[2]));
+          forgeN = fim * forgeN;
         #endif
         forgeW = modelMatrix * forgeW;
         vForgeW = forgeW.xyz;
