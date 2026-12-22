@@ -133,6 +133,9 @@ for level in range(4):
                 for j, e in ((0, c0), (-1, c1)):
                     i = run[e]
                     deep = np.array([ring[r, j] - np.array([out[i, 0], 0, out[i, 1]]) * 3.0 for r in range(nr)])
+                    # the crown slopes back here: keep the cheek under it or its tip shows as a spike
+                    top = ring[-1, j, 1]
+                    deep[:, 1] = np.minimum(deep[:, 1], top + (tail[j, 1] - top) * 0.8 - 0.05)
                     for r in range(nr - 1):
                         q = (ring[r, j], ring[r + 1, j], deep[r + 1], deep[r])
                         f = r / (nr - 1)

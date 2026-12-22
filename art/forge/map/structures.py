@@ -18,8 +18,8 @@ OCHRE = Mat(PAINT, '#a5843c')
 OXIDE = Mat(PAINT, '#7c4a38')
 GREY = Mat(PAINT, '#7d8480')
 GREEN = Mat(PAINT, '#5c6a5c')
-WOOD = Mat(TIMBER, '#766a58')
-WOOD_D = Mat(TIMBER, '#5e4f3e')
+WOOD = Mat(TIMBER, '#66676a')
+WOOD_D = Mat(TIMBER, '#43423f')
 STONE = Mat(ROCK, '#5f666c')
 STONE_D = Mat(ROCK, '#4b5157')
 LAMP = Mat(PAINT, '#ffc27a', glow=1.0)
@@ -545,7 +545,7 @@ def mast():
     """Yard light."""
     k = Kit(15)
     k.box(0, 0, -0.2, 0.9, 0.9, 0.7, CONC, 0.06)
-    k.cyl(0, 0, 0.4, 0.16, 6.6, STEEL_D, 8, r2=0.1)
+    k.cyl(0, 0, 0.4, 0.25, 6.6, STEEL_D, 8, r2=0.16)
     k.beam((0, 0, 6.8), (0, -1.5, 7.3), 0.12, 0.12, STEEL_D, 0)
     k.box(0, -1.6, 7.1, 0.7, 0.9, 0.22, STEEL, 0.04)
     k.box(0, -1.6, 7.04, 0.5, 0.7, 0.08, LAMP, 0)
@@ -562,12 +562,49 @@ def raft():
     k.box(0.3, 0, 0.7, 2.6, 1.5, 0.3, STEEL_D, 0.05)
     k.box(-0.1, 0, 1.0, 1.6, 1.2, 1.1, GREEN, 0.1)
     k.cyl(1.35, 0, 1.0, 0.55, 0.9, OCHRE, 16)
-    k.tube([(1.35, 0, 1.8), (1.35, 0, 2.2), (2.1, 0, 2.3), (3.6, 0, 1.4), (5.2, 0, 0.2), (7.0, 0.3, -0.05)], 0.22, DARK, 8)
+    k.tube([(1.35, 0, 1.8), (1.35, 0, 2.2), (2.1, 0, 2.3), (3.6, 0, 1.4), (4.6, 0, 0.3), (5.4, 0.1, -0.9)], 0.22, DARK, 8)
     for x, y in ((-3.3, -2.2), (-3.3, 2.2), (3.2, 2.2), (3.2, -2.2)):
         k.beam((x, y, 0.6), (x, y, 1.6), 0.07, 0.07, OCHRE, 0)
     for y in (-2.2, 2.2):
         k.tube([(-3.3, y, 1.6), (3.2, y, 1.6)], 0.04, OCHRE, 6)
     return k.pack(1.6, ground=-0.2)
+
+
+def landing():
+    """Service platform bolted to a side wall: deck on piles, davit, stores. Wall side is +y at y = 0; deck at -3."""
+    k = Kit(21)
+    r = k.rng
+    for x in (-3.9, 0, 3.9):
+        k.box(x, -5.0, -10.5, 0.8, 0.8, 7.0, CONC, 0.08)
+        k.beam((x, -4.8, -5.4), (x, -0.6, -8.2), 0.3, 0.3, STEEL_D, 0.03)
+    for i in range(7):
+        k.box(-3.9 + i * 1.3, -2.9, -3.4, 1.24, 5.6, 0.3, CONC_D if i in (0, 6) else STEEL_D, 0.05)
+    k.box(0, -5.75, -3.5, 9.3, 0.35, 0.62, STEEL, 0.06)
+    for x in (-4.6, 4.6):
+        k.box(x, -2.9, -3.5, 0.3, 5.7, 0.62, STEEL, 0.06)
+    for x in np.arange(-4.4, 4.5, 2.2):
+        k.beam((x, -5.6, -3.0), (x, -5.6, -2.0), 0.09, 0.09, OCHRE, 0.01)
+    k.tube([(-4.4, -5.6, -2.05), (4.4, -5.6, -2.05)], 0.05, OCHRE, 6)
+    k.cyl(3.2, -3.6, -3.1, 0.42, 0.35, STEEL_D, 14)
+    k.beam((3.2, -3.6, -3.0), (3.2, -3.6, -0.9), 0.3, 0.3, OCHRE, 0.04)
+    k.beam((3.2, -3.6, -1.0), (3.2, -7.4, -0.5), 0.24, 0.24, OCHRE, 0.03)
+    k.cyl(3.2, -7.2, -3.6, 0.04, 3.0, DARK, 6, bevel=0)
+    k.box(-3.0, -1.7, -3.1, 2.0, 1.6, 1.4, GREEN, 0.08)
+    k.box(-0.7, -1.5, -3.1, 1.5, 1.3, 1.0, WOOD, 0.05, rot=(0, 0, 0.12))
+    for x, y in ((-3.6, -4.2), (-2.6, -4.4), (-3.1, -3.5)):
+        k.cyl(x, y, -3.1, 0.42, 1.05, (OXIDE, GREY, GREEN)[int(r.integers(0, 3))], 14, bevel=0.05)
+    return k.pack(2.4)
+
+
+def buffer():
+    """End of the tramway: a timber and rail stop."""
+    k = Kit(22)
+    for y in (-0.62, 0.62):
+        k.beam((-1.3, y, 0.1), (0.3, y, 1.3), 0.22, 0.22, STEEL_D, 0.03)
+        k.beam((0.3, y, 0.0), (0.3, y, 1.5), 0.22, 0.22, STEEL_D, 0.03)
+    k.box(0.05, 0, 0.75, 0.4, 2.3, 0.55, WOOD_D, 0.05)
+    k.box(0.9, 0, -0.1, 1.2, 2.8, 0.9, STONE_D, 0.12)
+    return k.pack(1.0, ground=0)
 
 
 def hut():
@@ -617,7 +654,7 @@ def cart():
 
 
 NAMES = ['bunker', 'depot', 'sensor', 'sensor_head', 'shield', 'tower', 'wall', 'bay', 'derrick', 'crusher', 'conveyor',
-         'silos', 'blocks', 'crates', 'mast', 'raft', 'hut', 'track', 'cart']
+         'silos', 'blocks', 'crates', 'mast', 'raft', 'hut', 'track', 'cart', 'landing', 'buffer']
 
 if __name__ == '__main__':
     p = Pack()

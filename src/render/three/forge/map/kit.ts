@@ -91,6 +91,9 @@ export function kitMaterial(layout: Layout): MeshStandardMaterial {
       float dust = clamp((1.0 - ao) * 0.7 + smoothstep(0.7, 0.0, vUp) * step(-0.2, vUp) * 0.45, 0.0, 0.8) * smoothstep(0.35, 0.7, tex.g * 0.5 + 0.25);
       if (layer > 3.5) alb = mix(alb, vec3(0.075, 0.066, 0.054), dust * (1.0 - glow));
       alb *= mix(0.45, 1.0, ao);
+      // everything standing in the pit has a damp, weedy band at the waterline
+      float damp = smoothstep(${(layout.water + 1.3).toFixed(2)}, ${(layout.water + 0.2).toFixed(2)}, vForgeW.y + (tex.g - 1.0) * 0.5);
+      alb = mix(alb, alb * vec3(0.36, 0.42, 0.34), damp);
       diffuseColor.rgb = alb * vTeam.a;
       sEmit = paint * glow * vTeam.a * mix(1.4, 1.1, vMat.y);
       sNormal = wn;

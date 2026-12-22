@@ -8,6 +8,7 @@ Output:
   layout.json        instance lists: trees, boulders, tufts
 """
 import json
+import re
 
 from PIL import Image, ImageDraw
 from scipy.ndimage import gaussian_filter, label, map_coordinates
@@ -19,6 +20,7 @@ ORIGIN, SPAN = -260.0, 720.0
 M = 1024                                      # working resolution
 WATER = -8.0
 rng = np.random.default_rng(4242)
+YARD = '../../../src/render/three/forge/map/yard.ts'      # hand-placed props, so the scatter can avoid them
 
 ax = ORIGIN + (np.arange(M) + 0.5) / M * SPAN
 X, Z = np.meshgrid(ax, ax)
@@ -53,7 +55,7 @@ bench_h, bench_w = 9.5, 25.0
 # working ground the rock must stay clear of: x0, z0, x1, z1
 for x0, z0, x1, z1 in [(44, -27, 186, -5), (232, 100, 270, 158), (222, 164, 254, 204), (204, 20, 252, 66), (226, 4, 254, 26)]:
     away = np.hypot(np.maximum(np.maximum(x0 - X, X - x1), 0), np.maximum(np.maximum(z0 - Z, Z - z1), 0))
-    face = np.minimum(face, away * 1.1 - 5)
+    face = np.minimum(face, away * 1.1 - 4 + (block * 7 + mid * 16) * sm(away, 3, 14))
 # no stray knolls or pits: every bench is one long terrace
 for lv in range(4):
     for sign in (1, -1):
@@ -98,7 +100,7 @@ H = np.where(wetmask & (wet > 0), lakebed, ground)
 t = sm(wet, -7, 5) * wetmask
 H = np.where(np.abs(wet) < 14, gaussian_filter(H, 2.2) * t + H * (1 - t), H)
 # spoil tips: heaps of waste slate, some standing in the water
-heaps = [(-30, 150, 15, 9), (62, 258, 20, 8.5), (150, 246, 13, 7), (246, 44, 14, 8), (258, 82, 20, 9), (-48, 60, 12, 6), (20, 236, 10, 5.0)]
+heaps = [(-30, 150, 13, 5.2), (-37, 143, 8, 4.4), (62, 258, 20, 8.5), (150, 246, 13, 7), (246, 44, 14, 8), (258, 82, 20, 9), (-48, 60, 12, 6), (20, 236, 10, 5.0)]
 tip = np.zeros_like(H)
 for hx, hz, r, h in heaps:
     q = np.hypot((X - hx) * (1 + 0.2 * np.sin(hx)), Z - hz) + mid * 9 + fine * 3
@@ -248,7 +250,33 @@ for x, y, z, sc, *_ in list(trees):
 bould_d = np.clip((sm(wsc, 0.4, 0.8) * 0.8 + sm(gaussian_filter(rock, 5), 0.05, 0.3) * 0.7 + 0.05) * (1 - rw) * sm(dist, 3, 8) * (H > WATER - 2.0), 0, 1)
 shoreline = sm(np.abs(H - WATER - 0.4), 1.8, 0.3) * w_nat
 bould_d = np.clip(bould_d * (1 - sm(slope, 1.0, 1.5)) + shoreline * 0.9, 0, 1)
+# keep loose rock off the tramway and out of the machines
+keep = np.zeros_like(H)
+keep[(X > 42) & (X < 186) & (np.abs(Z + 20) < 3)] = 1
+for m in re.finditer(r"model: '(\w+)', x: (-?[\d.]+), z: (-?[\d.]+)", open(YARD).read()):
+    keep[np.hypot(X - float(m[2]), Z - float(m[3])) < {'crusher': 13, 'silos': 9, 'derrick': 7, 'hut': 6}.get(m[1], 4.5)] = 1
+bould_d *= 1 - keep
 boulders = []
+
+
+def rock_at(x, z, sz):
+    boulders.append([r1(x), r1(at(H, x, z) - 0.12 * sz), r1(z), r1(sz), r1(rng.uniform(0, 6.28)), int(rng.integers(0, 3)), r1(rng.random())])
+
+
+# the reef: tilted slabs in a line, some only just breaking the surface
+for i in range(26):
+    q = rng.normal(0, 1)
+    rock_at(-32 + q * 5.5 + rng.normal(0, 2.2), 148 + q * 5 + rng.normal(0, 2.6), np.clip(rng.lognormal(0.35, 0.45), 0.7, 3.4))
+# tipped waste: loose slabs all over the heaps, bigger ones rolled to the foot
+for hx, hz, r, h in heaps[2:]:
+    for i in range(int(r * 5)):
+        a, q = rng.uniform(0, 6.28), r * np.sqrt(rng.uniform(0.02, 1.15))
+        px, pz = hx + q * np.cos(a), hz + q * np.sin(a)
+        if at(keep, px, pz) < 0.5 and np.hypot(max(-px, px - 200, 0), max(-pz, pz - 200, 0)) > 6:
+            rock_at(px, pz, np.clip(rng.lognormal(-0.75 + 0.6 * q / r, 0.4), 0.25, 1.7))
+# armour stone round the head of the old loading ramp
+for a in np.linspace(-0.5, 3.64, 19):
+    rock_at(219 + 9.6 * np.cos(a) + rng.normal(0, 0.7), 193 + 9.6 * np.sin(a) + rng.normal(0, 0.7), rng.uniform(0.9, 1.9))
 for x, z in scatter(2100, bould_d, 1.9):
     sz = np.clip(rng.lognormal(-0.15, 0.55), 0.35, 3.2)
     if dist[int((z - ORIGIN) / s), int((x - ORIGIN) / s)] < 8:

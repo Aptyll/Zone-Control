@@ -15,7 +15,7 @@ export const MAP_STYLE = {
   background: '#10161b',
 
   /** Quarry floor: how grey the soil is, and how bright the loose slate and turf. */
-  ground: { soilGrey: 0.45, soil: 0.6, scree: 0.36, screeCalm: 0.5, turfCalm: 0.55, turfGrey: 0.38, turf: 0.72 },
+  ground: { soilGrey: 0.45, soil: 0.6, scree: 0.36, screeCalm: 0.62, turfCalm: 0.55, turfGrey: 0.38, turf: 0.72 },
 
   board: {
     /** Overall tile brightness per ring, outer to center. Rises toward the prize in the middle. */
@@ -32,7 +32,7 @@ export const MAP_STYLE = {
     /** Worn paint on the frames where one ring meets the next, and the stencil on every slab. */
     ringPaint: ['#b9c3cc', '#dfe6dc', '#c9a08c', '#e2c07c'],
     /** Opacity of the frame lines, and of the unit stencil, which has to stay readable for new players. */
-    paintAlpha: 0.5, stencilAlpha: 0.78,
+    paintAlpha: 0.5, stencilAlpha: 0.6,
   },
 
   water: {
@@ -40,7 +40,7 @@ export const MAP_STYLE = {
     /** How fast the water turns opaque with depth. */
     murk: 0.62,
     /** Fake mirror: overcast sky colors, the tone of reflected banks, and how strong the mirror is. */
-    skyDark: '#3a4c52', skyLight: '#5f757b', shore: '#141b19', mirror: 0.26,
+    skyDark: '#44575d', skyLight: '#586e74', shore: '#141b19', mirror: 0.26,
   },
   fog: { color: '#070a0d', explored: 0.24, unexplored: 0.46, blur: 1.6, spill: 26 },
   /** Below this many pixels per world unit, rocks and trees switch to simpler models. */

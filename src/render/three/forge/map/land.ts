@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, Mesh, PlaneGeometry, type Texture } from 'three';
+import { MAP } from '../../../../config';
 import type { Layout } from './assets';
 import { forgeMaterial } from './shading';
 import { MAP_STYLE as S } from './style';
@@ -125,7 +126,7 @@ export function createWater(layout: Layout, light: Texture, waves: Texture, tall
       vec3 col = mix(uShallow, uDeep, 1.0 - exp(-depth * 0.5));
       // mirror: walk away from the viewer and up; the first thing taller than the ray is what we see
       float hit = 0.0;
-      vec2 wob = n * 9.0;
+      vec2 wob = n * 4.0;
       for (int i = 1; i <= 12; i++) {
         float d = float(i * i) * 0.09 + 0.3;
         float over = tallAt(p + vec2(wob.x * d * 0.45, -d + wob.y * (0.4 + d * 0.35))) - (vForgeW.y + d * ${f(rise)});
@@ -136,7 +137,10 @@ export function createWater(layout: Layout, light: Texture, waves: Texture, tall
       vec3 mirror = mix(sky, uShore, hit);
       // a thin broken line where the ripples touch the bank
       float lap = depth + (a.x + b.y - 1.0) * 0.5 + 0.06 * sin(uTime * 0.7 + p.x * 0.3 + p.y * 0.2);
-      float edge = smoothstep(0.0, 0.10, lap) * smoothstep(0.42, 0.14, lap);
+      // the same line where the water meets the board's own walls
+      vec2 bo = max(max(-p, p - ${f(MAP.size)}), 0.0);
+      float quay = length(bo) + (a.x + b.y - 1.0) * 0.22;
+      float edge = max(smoothstep(0.0, 0.10, lap) * smoothstep(0.42, 0.14, lap), smoothstep(1.35, 1.0, quay) * smoothstep(0.6, 0.9, quay) * 0.32 * smoothstep(0.35, 0.65, c.b + (a.b - 0.5) * 0.5));
       sEmit = mirror * ${f(w.mirror)} * (1.0 - edge * 0.7) * (1.0 - 0.35 * exp(-depth * 0.9));
       diffuseColor.rgb = mix(col, uFoam, edge * 0.5);
       diffuseColor.a = clamp(max(1.0 - exp(-max(lap, 0.0) * ${f(w.murk)}), edge * 0.35) + hit * 0.25 * smoothstep(0.1, 0.8, depth), 0.0, 1.0);
