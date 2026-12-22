@@ -12,6 +12,9 @@ import { Camera } from '../camera';
 import { TEAM_LIGHT } from '../palette';
 import { Renderer } from '../renderer';
 import { shakeOffset, spawnFraction, type WorldView } from '../view';
+import { FORGE } from './forge/flag';
+import { createForgeLighting, type ForgeLighting } from './forge/lighting';
+import { ForgeMap } from './forge/map';
 import { createGround } from './ground';
 import { DECAL, DecalLayer, ModelLayer, SPRITE, SpriteLayer, rgb } from './layers';
 import { boxModel, gemModel, rocksModel, unitModel } from './models';
@@ -68,6 +71,8 @@ export class ThreeView implements WorldView {
   private scorches: Array<{ x: number; y: number; born: number }> = [];
   private pendingNukes = new Map<string, { x: number; y: number }>();
   private world: World;
+  /** Set under ?art=forge: the detailed map and its lighting replace the board, rocks and default lights. */
+  readonly forge: { light: ForgeLighting; map: ForgeMap } | null = null;
 
   constructor(canvas: HTMLCanvasElement, world: World) {
     this.world = world;
@@ -92,9 +97,13 @@ export class ThreeView implements WorldView {
     this.teamLight = TEAM_LIGHT.map((c) => rgb(c));
 
     // lights
-    const key = new DirectionalLight(S.light.color, S.light.intensity);
-    key.position.set(...S.light.from);
-    this.scene.add(key, new HemisphereLight(S.light.sky, S.light.ground, S.light.ambient));
+    if (FORGE) {
+      this.forge = { light: createForgeLighting(this.gl, this.scene), map: new ForgeMap(this.gl, this.scene) };
+    } else {
+      const key = new DirectionalLight(S.light.color, S.light.intensity);
+      key.position.set(...S.light.from);
+      this.scene.add(key, new HemisphereLight(S.light.sky, S.light.ground, S.light.ambient));
+    }
 
     // board
     this.labelCanvas = document.createElement('canvas');
@@ -102,7 +111,7 @@ export class ThreeView implements WorldView {
     this.labelTex = new CanvasTexture(this.labelCanvas);
     this.labelTex.colorSpace = SRGBColorSpace;
     this.ground = createGround(this.labelTex);
-    this.scene.add(this.ground.mesh);
+    if (!this.forge) this.scene.add(this.ground.mesh);
     this.paintLabels();
     // web fonts may arrive after the first paint
     void document.fonts?.ready.then(() => this.paintLabels());
@@ -277,6 +286,8 @@ export class ThreeView implements WorldView {
     this.glow.end();
     this.sprites.end();
     this.bars.end();
+    this.forge?.light.update(cam);
+    this.forge?.map.update(this.time);
     this.gl.render(this.scene, this.cam3);
 
     this.drawOverlay(game);
