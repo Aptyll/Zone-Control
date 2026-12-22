@@ -52,18 +52,19 @@ export class ForgeMap {
     shared.uKitColor.value = kitColor;
     shared.uKitData.value = kitData;
     shared.uMacro.value = macro;
-    this.scene.add(createBoard(tc, td, tm), createTerrain(layout, heights, weights, light), createWater(layout, light, waves, tall, STYLE3D.pitchDeg));
+    shared.uWeights.value = weights;
+    this.scene.add(createBoard(tc, td, tm), createTerrain(layout, heights, light), createWater(layout, light, waves, tall, STYLE3D.pitchDeg));
 
-    const mat = kitMaterial();
+    const mat = kitMaterial(layout);
     const line = (v: number) => Math.max(0, layout.lines.findIndex((l) => l >= v));
     const ground = (x: number, z: number) => heights[line(z) * layout.lines.length + line(x)] / 100;
     const pick = (set: typeof kit, prefix: string, n: number) => Array.from({ length: n }, (_, i) => set.get(prefix + i)!);
     const pine = pineMaterials(frond);
     this.scatters = [
       new Scatter(wallSpots(), [kit.get('wall')!], mat, 26),
-      new Scatter(layout.cliffs, pick(nature, 'cliff', 4), mat, 16),
-      new Scatter(layout.boulders, pick(nature, 'boulder', 3), mat, 6, { squash: 0.4 }),
-      new Scatter(layout.trees, pick(nature, 'pine', 3), pine.main, 16, { depth: pine.depth }),
+      new Scatter(layout.cliffs, pick(nature, 'cliff', 4), mat, 16, { far: pick(nature, 'far_cliff', 4) }),
+      new Scatter(layout.boulders, pick(nature, 'boulder', 3), mat, 6, { squash: 0.4, far: pick(nature, 'far_boulder', 3) }),
+      new Scatter(layout.trees, pick(nature, 'pine', 3), pine.main, 16, { depth: pine.depth, far: pick(nature, 'far_pine', 3) }),
       new Scatter(layout.tufts, pick(nature, 'tuft', 1), tuftMaterial(), 3, { minZoom: 8 }),
       ...YARD_MODELS.map((m) => new Scatter(yardSpots(m, ground), [kit.get(m)!], mat, 34)),
     ];

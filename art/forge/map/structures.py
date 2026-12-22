@@ -18,10 +18,10 @@ OCHRE = Mat(PAINT, '#a5843c')
 OXIDE = Mat(PAINT, '#7c4a38')
 GREY = Mat(PAINT, '#7d8480')
 GREEN = Mat(PAINT, '#5c6a5c')
-WOOD = Mat(TIMBER, '#8a7458')
+WOOD = Mat(TIMBER, '#766a58')
 WOOD_D = Mat(TIMBER, '#5e4f3e')
-STONE = Mat(ROCK, '#7b8288')
-STONE_D = Mat(ROCK, '#5a6067')
+STONE = Mat(ROCK, '#5f666c')
+STONE_D = Mat(ROCK, '#4b5157')
 LAMP = Mat(PAINT, '#ffc27a', glow=1.0)
 TLAMP = Mat(PAINT, '#ffffff', team=1.0, glow=0.8)
 EMBER = Mat(PAINT, '#ff7a34', glow=0.9)
@@ -300,7 +300,7 @@ def bay():
     xs = np.linspace(-12.1, 12.1, 6)
     for i in range(5):
         for j in range(5):
-            k.box((xs[i] + xs[i + 1]) / 2, (xs[j] + xs[j + 1]) / 2, F - 0.5, 4.72, 4.72, 0.5 + r.uniform(-0.03, 0.03), CONC_D if (i + j) % 2 else CONC, 0.07)
+            k.box((xs[i] + xs[i + 1]) / 2, (xs[j] + xs[j + 1]) / 2, F - 0.5, 4.72, 4.72, 0.5 + r.uniform(-0.03, 0.03), CONC_D if (i + j) % 2 else CONC, 0.07, cuts=4)
     # outer faces: battered pilasters, steel lip
     for yaw in (0, -PI / 2):
         with k.at(yaw=yaw):

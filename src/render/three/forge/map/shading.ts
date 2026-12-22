@@ -9,6 +9,7 @@ export const shared: Uniforms = {
   uTime: { value: 0 },
   uKitColor: { value: null as DataArrayTexture | null },
   uKitData: { value: null as DataArrayTexture | null },
+  uWeights: { value: null as Texture | null },
   uMacro: { value: null as Texture | null },
   uHaze: { value: new Color(S.haze.color) },
   uMist: { value: new Color(S.haze.mist) },
@@ -78,6 +79,20 @@ export const KIT_GLSL = /* glsl */ `
   }
 `;
 
+/** The loose ground covers, shared by the terrain and by the tops of the cliffs that stand in it. */
+export const GROUND_GLSL = /* glsl */ `
+  uniform sampler2D uWeights;
+  vec3 groundScree(vec2 p) { return texture(uKitColor, vec3(p * ${f(1 / 6.5)}, 1.0)).rgb * ${f(S.ground.scree)}; }
+  vec3 groundSoil(vec2 p) {
+    vec3 c = texture(uKitColor, vec3(p * ${f(1 / 9)}, 2.0)).rgb * (0.6 + 0.9 * texture(uKitColor, vec3(p.yx * ${f(1 / 53)}, 2.0)).g);
+    return mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))), ${f(S.ground.soilGrey)}) * ${f(S.ground.soil)};
+  }
+  vec3 groundTurf(vec2 p) {
+    vec3 c = texture(uKitColor, vec3(p * ${f(1 / 6)}, 3.0)).rgb * (0.55 + 1.6 * texture(uKitColor, vec3(p.yx * ${f(1 / 41)}, 3.0)).g);
+    return mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))), ${f(S.ground.turfGrey)}) * ${f(S.ground.turf)};
+  }
+`;
+
 export interface PatchOptions {
   uniforms?: Uniforms;
   /** Declarations for the vertex stage. */
@@ -121,7 +136,7 @@ export function forgeMaterial(o: PatchOptions): MeshStandardMaterial {
         vForgeN = normalize(mat3(modelMatrix) * forgeN);
         ${o.vertexEnd ?? ''}`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vForgeW;\nvarying vec3 vForgeN;\nuniform float uTime;\n${HAZE_GLSL}\n${KIT_GLSL}\n${o.fragmentHead ?? ''}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vForgeW;\nvarying vec3 vForgeN;\nuniform float uTime;\n${HAZE_GLSL}\n${KIT_GLSL}\n${GROUND_GLSL}\n${o.fragmentHead ?? ''}`)
       .replace('#include <map_fragment>', /* glsl */ `
         float sRough = 0.9;
         float sMetal = 0.0;

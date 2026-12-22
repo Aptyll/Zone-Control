@@ -91,6 +91,8 @@ export function createBoard(color: DataArrayTexture, data: DataArrayTexture, mas
       uStencil: { value: stencils() },
       uPaint: { value: b.ringPaint.map((c) => new Color(c)) },
       uGain: { value: [...b.gain] },
+      uCalm: { value: [...b.calm] },
+      uGrey: { value: [...b.grey] },
       uDirt: { value: new Color(b.dirt) },
       uMoss: { value: new Color(b.moss) },
     },
@@ -104,6 +106,8 @@ export function createBoard(color: DataArrayTexture, data: DataArrayTexture, mas
       uniform sampler2D uMacro;
       uniform vec3 uPaint[4];
       uniform float uGain[4];
+      uniform float uCalm[4];
+      uniform float uGrey[4];
       uniform vec3 uDirt;
       uniform vec3 uMoss;
       varying vec2 vTileUv;
@@ -116,6 +120,8 @@ export function createBoard(color: DataArrayTexture, data: DataArrayTexture, mas
       vec2 c = vTileUv - 0.5;
       vec3 t = vec3(turnUv(c, vInfo.y) + 0.5, vInfo.x);
       vec3 alb = texture(uTileColor, t).rgb;
+      alb = mix(alb, textureLod(uTileColor, t, 9.0).rgb, uCalm[ring]);
+      alb = mix(alb, vec3(dot(alb, vec3(0.3, 0.55, 0.15))), uGrey[ring]);
       vec3 d = texture(uTileData, t).rgb;
       vec3 m = texture(uTileMask, t).rgb;
       // back from texture space to the world: undo the quarter turn (image y points north)
@@ -147,20 +153,22 @@ export function createBoard(color: DataArrayTexture, data: DataArrayTexture, mas
       float paint = line * ends * wear;
       // stencil along the south edge of the inlay: which unit this slab makes
       vec2 sp = (vTileUv * ${f(TILE)} - vec2(2.3, 20.75)) / vec2(12.2, 1.906);
+      float label = 0.0;
       if (sp.x > 0.0 && sp.x < 1.0 && sp.y > 0.0 && sp.y < 1.0) {
-        paint = max(paint, texture2D(uStencil, vec2(sp.x, (sp.y + float(ring)) * 0.25)).r * (0.45 + 0.55 * wear));
+        label = texture2D(uStencil, vec2(sp.x, (sp.y + float(ring)) * 0.25)).r * (0.72 + 0.28 * wear);
       }
-      alb = mix(alb, uPaint[ring], paint * ${f(b.paintAlpha)});
+      paint = max(paint * ${f(b.paintAlpha)}, label * ${f(b.stencilAlpha)});
+      alb = mix(alb, uPaint[ring], paint);
       sMetal *= 1.0 - paint;
       sRough = mix(sRough, 0.75, paint);
 
       // grime and moss ignore the seams, which ties the slabs together
       float low = 1.0 - smoothstep(0.35, 0.75, m.z);
-      float dirt = clamp(mac.r * (0.55 + 0.9 * low) * (0.6 + 0.8 * grainC.g), 0.0, 1.0) * ${f(b.dirtAmount)};
+      float dirt = clamp(mac.r * (0.55 + 0.9 * low) * (0.6 + 0.8 * grainC.g), 0.0, 1.0) * ${f(b.dirtAmount)} * (1.0 - label * 0.8);
       alb = mix(alb, uDirt * (0.7 + 0.6 * grainC.g), dirt);
       sMetal *= 1.0 - dirt;
       sRough = mix(sRough, 0.95, dirt);
-      float moss = mac.g * smoothstep(0.75, 0.5, m.z + 0.35 * (grainC.g - 0.4)) * step(float(ring), 1.5) * ${f(b.mossAmount)};
+      float moss = mac.g * smoothstep(0.75, 0.5, m.z + 0.35 * (grainC.g - 0.4)) * step(float(ring), 1.5) * ${f(b.mossAmount)} * (1.0 - label);
       alb = mix(alb, uMoss, moss);
       sRough = mix(sRough, 0.97, moss);
       diffuseColor.rgb = alb;`,
