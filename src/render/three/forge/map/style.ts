@@ -20,6 +20,10 @@ export const MAP_STYLE = {
   board: {
     /** Overall tile brightness per ring, outer to center. Rises toward the prize in the middle. */
     gain: [1.12, 1.0, 1.22, 1.2],
+    /** Pulls each ring's texture toward its own average, so busy materials do not fight with units. */
+    calm: [0.12, 0.1, 0.42, 0.15],
+    /** Same, for color only. */
+    grey: [0.35, 0.1, 0.28, 0.12],
     /** Lightness spread between neighbouring slabs. */
     tileVariation: 0.07,
     dirt: '#3b3832', dirtAmount: 0.4,

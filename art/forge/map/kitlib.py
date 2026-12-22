@@ -71,10 +71,13 @@ class Kit:
         bm.free()
 
     # -------------------------------------------------------------- parts
-    def box(self, x, y, z, sx, sy, sz, mat, bevel=0.05, rot=(0, 0, 0), taper=(1, 1), shift=(0, 0), seg=1):
-        """Centered on x, y; sits on z. taper scales the top, shift slides it."""
+    def box(self, x, y, z, sx, sy, sz, mat, bevel=0.05, rot=(0, 0, 0), taper=(1, 1), shift=(0, 0), seg=1, cuts=0):
+        """Centered on x, y; sits on z. taper scales the top, shift slides it. cuts adds vertices so wide faces can hold soft shading."""
         bm = bmesh.new()
         bmesh.ops.create_cube(bm, size=1.0)
+        if cuts:
+            flat = [e for e in bm.edges if abs(e.verts[0].co.z - e.verts[1].co.z) < 1e-6]
+            bmesh.ops.subdivide_edges(bm, edges=flat, cuts=cuts, use_grid_fill=True)
         for v in bm.verts:
             top = v.co.z > 0
             v.co.x = v.co.x * sx * (taper[0] if top else 1) + (shift[0] if top else 0)

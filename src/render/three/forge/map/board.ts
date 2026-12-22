@@ -91,6 +91,8 @@ export function createBoard(color: DataArrayTexture, data: DataArrayTexture, mas
       uStencil: { value: stencils() },
       uPaint: { value: b.ringPaint.map((c) => new Color(c)) },
       uGain: { value: [...b.gain] },
+      uCalm: { value: [...b.calm] },
+      uGrey: { value: [...b.grey] },
       uDirt: { value: new Color(b.dirt) },
       uMoss: { value: new Color(b.moss) },
     },
@@ -104,6 +106,8 @@ export function createBoard(color: DataArrayTexture, data: DataArrayTexture, mas
       uniform sampler2D uMacro;
       uniform vec3 uPaint[4];
       uniform float uGain[4];
+      uniform float uCalm[4];
+      uniform float uGrey[4];
       uniform vec3 uDirt;
       uniform vec3 uMoss;
       varying vec2 vTileUv;
@@ -116,6 +120,8 @@ export function createBoard(color: DataArrayTexture, data: DataArrayTexture, mas
       vec2 c = vTileUv - 0.5;
       vec3 t = vec3(turnUv(c, vInfo.y) + 0.5, vInfo.x);
       vec3 alb = texture(uTileColor, t).rgb;
+      alb = mix(alb, textureLod(uTileColor, t, 9.0).rgb, uCalm[ring]);
+      alb = mix(alb, vec3(dot(alb, vec3(0.3, 0.55, 0.15))), uGrey[ring]);
       vec3 d = texture(uTileData, t).rgb;
       vec3 m = texture(uTileMask, t).rgb;
       // back from texture space to the world: undo the quarter turn (image y points north)
