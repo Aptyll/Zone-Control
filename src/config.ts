@@ -156,6 +156,9 @@ export const SIEGE = {
   /** AI: deploys when a target is inside this share of siege range, and packs up after this long without one. */
   aiDeployRange: 0.92,
   aiIdleSeconds: 5,
+  /** AI: on a push, each gun packs up and moves forward for this long, once per cycle. */
+  aiAdvanceEvery: 40,
+  aiAdvanceSeconds: 9,
 };
 
 export const ST = {

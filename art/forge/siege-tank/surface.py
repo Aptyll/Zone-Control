@@ -16,9 +16,10 @@ def srgb(h):
 # base color, roughness, metalness, edge wear amount, panel line strength, team mask
 LOOK = {
     "team": ("#b4b6b8", 0.46, 0.0, 0.85, 0.35, 1.0),
-    "plate": ("#62676b", 0.55, 0.15, 0.80, 0.8, 0.0),
-    "metal": ("#30353c", 0.48, 0.55, 0.75, 0.3, 0.0),
+    "plate": ("#565c62", 0.60, 0.15, 0.80, 0.8, 0.0),
+    "metal": ("#33383f", 0.58, 0.40, 0.75, 0.3, 0.0),
     "dark": ("#17191d", 0.68, 0.2, 0.35, 0.0, 0.0),
+    "barrel": ("#4b5056", 0.56, 0.55, 0.45, 0.0, 0.0),
     "steel": ("#8b9097", 0.30, 1.0, 0.25, 0.0, 0.0),
     "rubber": ("#1b1b1d", 0.88, 0.0, 0.25, 0.0, 0.0),
     "glass": ("#0d2126", 0.10, 0.4, 0.0, 0.0, 0.0),
@@ -107,7 +108,7 @@ def build(name, output):
     ao.inputs["Distance"].default_value = 0.22
     occ = ao.outputs["AO"]
     outer = g.n("ShaderNodeAmbientOcclusion", samples=6, only_local=True, inside=True)
-    outer.inputs["Distance"].default_value = 0.035
+    outer.inputs["Distance"].default_value = 0.012  # shorter than the thinnest plate, or whole plates count as edges
     convex = g.math("SUBTRACT", 1.0, outer.outputs["AO"])
 
     blotch = g.noise(3.1, 5)
@@ -118,10 +119,13 @@ def build(name, output):
     # chipped edges: strongest on convex corners, broken up by noise so they never look like an outline
     edge = g.math("ADD", g.math("MULTIPLY", bend, 7.0), g.math("MULTIPLY", convex, 0.55))
     edge = g.math("MULTIPLY", edge, g.ramp(g.math("ADD", g.math("MULTIPLY", blotch, 0.55), g.math("MULTIPLY", grain, 0.45)), 0.40, 0.60))
-    chip = g.math("MULTIPLY", g.ramp(edge, 0.26, 0.36), wear)
-    halo = g.math("MULTIPLY", g.ramp(edge, 0.14, 0.30), wear)
-    spots = g.math("MULTIPLY", g.ramp(g.math("MULTIPLY", grain, g.ramp(blotch, 0.42, 0.66)), 0.545, 0.60), wear)
+    chip = g.math("MULTIPLY", g.ramp(edge, 0.21, 0.29), wear)
+    halo = g.math("MULTIPLY", g.ramp(edge, 0.12, 0.28), wear)
+    spots = g.math("MULTIPLY", g.ramp(g.math("MULTIPLY", grain, g.ramp(blotch, 0.50, 0.72)), 0.60, 0.625), wear)
     line_scr = g.math("MULTIPLY", g.ramp(scratch, 0.70, 0.735), wear * 0.5)
+    # paint only fails away from an edge where something keeps hitting it, so loose spots stay rare and small
+    near = g.ramp(g.math("ADD", g.math("MULTIPLY", bend, 7.0), g.math("MULTIPLY", convex, 0.9)), 0.015, 0.10)
+    spots = g.math("MULTIPLY", spots, g.math("ADD", 0.0, near))
     bare = g.math("MAXIMUM", chip, g.math("MULTIPLY", spots, 0.8))
     bare = g.math("MAXIMUM", bare, line_scr, clamp=True)
 
@@ -167,16 +171,16 @@ def build(name, output):
             g.put(s.inputs[0], stripe)
             w = g.math("FRACT", g.math("MULTIPLY", g.math("ADD", s.outputs[0], g.math("ADD", s.outputs[1], s.outputs[2])), 11.0))
             c = g.mix(g.ramp(w, 0.48, 0.52), c, srgb("#17191d"))
-        tone = g.mix(g.ramp(blotch, 0.3, 0.7), (0.80, 0.80, 0.80), (1.08, 1.08, 1.08))
+        tone = g.mix(g.ramp(blotch, 0.3, 0.7), (0.70, 0.70, 0.72), (1.10, 1.08, 1.05))
         c = g.mix(1.0, c, tone, "MULTIPLY")
-        c = g.mix(g.math("MULTIPLY", halo, 0.45), c, tuple(min(1, x * 1.7 + 0.03) for x in srgb(base)))
+        c = g.mix(g.math("MULTIPLY", halo, 0.30), c, tuple(min(1, x * 1.5 + 0.02) for x in srgb(base)))
         if name in ("team", "plate", "mark", "warn"):
-            c = g.mix(g.math("MULTIPLY", halo, 0.35), c, srgb(PRIMER))
+            c = g.mix(g.math("MULTIPLY", halo, 0.62), c, srgb(PRIMER))
         c = g.mix(bare, c, g.mix(fine, tuple(x * 0.55 for x in srgb(BARE)), srgb(BARE)))
         if lines:
             c = g.mix(g.math("MULTIPLY", seam, 0.75), c, tuple(x * 0.25 for x in srgb(base)))
         if name not in ("glow", "glass"):
-            c = g.mix(g.math("MULTIPLY", low, 0.42), c, tuple(x * 0.7 for x in srgb(DUST)))
+            c = g.mix(g.math("MULTIPLY", low, 0.60), c, tuple(x * 0.7 for x in srgb(DUST)))
             c = g.mix(g.math("MULTIPLY", dirt, 0.6), c, (0.018, 0.016, 0.015))
         em = c
     elif output == "mask":
@@ -185,7 +189,7 @@ def build(name, output):
             m = g.math("MULTIPLY", m, g.math("SUBTRACT", 1.0, g.math("MULTIPLY", seam, 0.5)))
         em = m
     else:
-        r = g.math("ADD", rough, g.math("MULTIPLY", g.math("SUBTRACT", grain, 0.5), 0.28))
+        r = g.math("ADD", rough, g.math("MULTIPLY", g.math("SUBTRACT", grain, 0.5), 0.45))
         r = g.math("ADD", r, g.math("MULTIPLY", dirt, 0.25))
         r = g.math("ADD", r, g.math("MULTIPLY", low, 0.2))
         r = g.math("ADD", g.math("MULTIPLY", r, g.math("SUBTRACT", 1.0, bare)), g.math("MULTIPLY", bare, 0.34), clamp=True)

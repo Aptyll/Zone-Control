@@ -30,6 +30,7 @@ export class Game {
   scenario: Scenario | null = null;
   audio: Sfx | null = null;
   readonly human = 0;
+  private toldDeploy = false;
   readonly selection = new Set<number>();
   readonly selStructs = new Set<number>();
   playing = false;
@@ -81,6 +82,7 @@ export class Game {
     this.view.setWorld(this.world);
     this.selection.clear();
     this.selStructs.clear();
+    this.toldDeploy = false;
     this.effects.rings = [];
     this.effects.texts = [];
     this.pings = [];
@@ -275,6 +277,10 @@ export class Game {
         if (this.onScreen(ev.x, ev.y) && this.isVisibleAt(ev.x, ev.y)) this.audio?.transform(ev.deploy);
         break;
       case 'spawn':
+        if (ev.owner === me && ev.type === UT.Howitzer && this.world.siege && !this.toldDeploy) {
+          this.toldDeploy = true;
+          this.hud?.notice('Howitzer ready. Select it and press D to deploy for double range', 'good');
+        }
         break;
       case 'error':
         if (ev.owner === me) {

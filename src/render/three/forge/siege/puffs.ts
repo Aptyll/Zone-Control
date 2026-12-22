@@ -4,7 +4,7 @@ import {
 } from 'three';
 
 /** Which simulated flipbook a puff plays. */
-export const SHEET = { Blast: 0, Puff: 1, Jet: 2 } as const;
+export const SHEET = { Blast: 0, Puff: 1, Flash: 2 } as const;
 
 export interface PuffSpec {
   sheet: number;
@@ -27,7 +27,13 @@ export interface PuffSpec {
   alpha?: number;
   fadeIn?: number; // share of life
   color: readonly [number, number, number];
+  /** Color at the end of its life, for smoke that starts as soot and thins to grey. */
+  fadeTo?: readonly [number, number, number];
   heat?: number;
+  /** Length along its own axis, 0 to 1: shortens a flash that points toward the camera. */
+  stretch?: number;
+  /** A point it stays attached to while it lives, such as a recoiling muzzle. */
+  anchor?: { x: number; y: number; z: number } | null;
 }
 
 interface Puff extends Required<PuffSpec> {
@@ -47,16 +53,18 @@ export class PuffLayer {
   private order: Puff[] = [];
   private pos = new InstancedBufferAttribute(new Float32Array(MAX * 4), 4).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
   private anim = new InstancedBufferAttribute(new Float32Array(MAX * 4), 4).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
+  private shape = new InstancedBufferAttribute(new Float32Array(MAX), 1).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
   private col = new InstancedBufferAttribute(new Float32Array(MAX * 4), 4).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
   readonly wind = { x: 0.32, z: -0.16 };
 
-  constructor(sheets: { blast: Texture; puff: Texture; jet: Texture }) {
+  constructor(sheets: { blast: Texture; puff: Texture; flash: Texture }) {
     const g = new InstancedBufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]), 3));
     g.setIndex([0, 1, 2, 2, 1, 3]);
     g.setAttribute('iPos', this.pos);
     g.setAttribute('iAnim', this.anim);
     g.setAttribute('iCol', this.col);
+    g.setAttribute('iStretch', this.shape);
     g.instanceCount = 0;
     const mat = new ShaderMaterial({
       transparent: true,
@@ -67,7 +75,7 @@ export class PuffLayer {
       uniforms: {
         uBlast: { value: sheets.blast },
         uPuff: { value: sheets.puff },
-        uJet: { value: sheets.jet },
+        uFlash: { value: sheets.flash },
         uKey: { value: new Color(1.0, 0.92, 0.8).multiplyScalar(1.15) },
         uSky: { value: new Color(0.42, 0.52, 0.72).multiplyScalar(0.42) },
       },
@@ -75,13 +83,14 @@ export class PuffLayer {
         attribute vec4 iPos;
         attribute vec4 iAnim; // frame, rotation, sheet, alpha
         attribute vec4 iCol;
+        attribute float iStretch;
         varying vec2 vUv;
         varying vec3 vAnim;
         varying vec4 vCol;
         void main() {
           float c = cos(iAnim.y), s = sin(iAnim.y);
           vec4 mv = viewMatrix * vec4(iPos.xyz, 1.0);
-          mv.xy += mat2(c, s, -s, c) * position.xy * iPos.w * 0.5;
+          mv.xy += mat2(c, s, -s, c) * (position.xy * vec2(iStretch, 1.0)) * iPos.w * 0.5;
           mv.z += iPos.w * 0.30;
           gl_Position = projectionMatrix * mv;
           vUv = vec2(position.x, -position.y) * 0.5 + 0.5;
@@ -91,7 +100,7 @@ export class PuffLayer {
       fragmentShader: /* glsl */ `
         uniform sampler2D uBlast;
         uniform sampler2D uPuff;
-        uniform sampler2D uJet;
+        uniform sampler2D uFlash;
         uniform vec3 uKey;
         uniform vec3 uSky;
         varying vec2 vUv;
@@ -101,13 +110,13 @@ export class PuffLayer {
           vec2 cell = vec2(mod(f, 8.0), floor(f / 8.0));
           vec2 uv = (cell + clamp(vUv, 0.01, 0.99)) / 8.0;
           vec2 dx = dFdx(vUv) / 8.0, dy = dFdy(vUv) / 8.0;
-          return vAnim.y < 0.5 ? textureGrad(uBlast, uv, dx, dy) : vAnim.y < 1.5 ? textureGrad(uPuff, uv, dx, dy) : textureGrad(uJet, uv, dx, dy);
+          return vAnim.y < 0.5 ? textureGrad(uBlast, uv, dx, dy) : vAnim.y < 1.5 ? textureGrad(uPuff, uv, dx, dy) : textureGrad(uFlash, uv, dx, dy);
         }
         vec3 fire(float h) {
           // from dull red through orange to a pale yellow core
-          return vec3(1.0, 0.24, 0.035) * smoothstep(0.02, 0.35, h) * 1.5
-               + vec3(1.0, 0.52, 0.12) * smoothstep(0.25, 0.75, h) * 2.4
-               + vec3(1.0, 0.86, 0.55) * smoothstep(0.65, 1.05, h) * 4.0;
+          return vec3(0.62, 0.055, 0.006) * smoothstep(0.03, 0.30, h)
+               + vec3(1.0, 0.27, 0.025) * smoothstep(0.28, 0.66, h) * 1.35
+               + vec3(1.0, 0.62, 0.22) * smoothstep(0.68, 1.02, h) * 2.6;
         }
         void main() {
           float f = clamp(vAnim.x, 0.0, 63.0);
@@ -116,8 +125,11 @@ export class PuffLayer {
           float cover = t.a * vAnim.z;
           if (cover < 0.004) discard;
           vec3 smoke = vCol.rgb * (uKey * t.r + uSky * t.b);
-          vec3 hot = fire(t.g * vCol.a);
-          gl_FragColor = vec4(smoke * (1.0 - 0.6 * smoothstep(0.1, 0.6, t.g * vCol.a)) + hot, 1.0);
+          // the outside of a fireball cools first: lit faces turn to soot while the folds still glow
+          float h = t.g * vCol.a;
+          if (vAnim.y < 0.5) h *= mix(1.22, 0.62, smoothstep(0.35, 0.95, t.r)) * mix(0.35, 1.0, smoothstep(0.15, 0.8, t.a));
+          vec3 hot = fire(h);
+          gl_FragColor = vec4(smoke * (1.0 - 0.75 * smoothstep(0.08, 0.5, h)) + hot, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
           gl_FragColor = vec4(gl_FragColor.rgb * cover, cover);
@@ -141,7 +153,8 @@ export class PuffLayer {
     p.turn = s.turn ?? 0; p.spin = s.spin ?? 0;
     p.from = s.from ?? 0; p.to = s.to ?? 1;
     p.alpha = s.alpha ?? 1; p.fadeIn = s.fadeIn ?? 0;
-    p.color = s.color; p.heat = s.heat ?? 0;
+    p.color = s.color; p.fadeTo = s.fadeTo ?? s.color; p.heat = s.heat ?? 0;
+    p.stretch = s.stretch ?? 1; p.anchor = s.anchor ?? null;
     p.age = -p.delay;
     p.live = true;
     this.order.push(p);
@@ -166,6 +179,10 @@ export class PuffLayer {
       }
       this.order[w++] = p;
       if (p.age <= 0) continue;
+      if (p.anchor) {
+        p.x = p.anchor.x; p.y = p.anchor.y; p.z = p.anchor.z;
+        continue;
+      }
       const k = Math.exp(-p.drag * dt);
       p.vx *= k; p.vz *= k;
       p.vy = p.vy * k + p.lift * dt;
@@ -184,6 +201,7 @@ export class PuffLayer {
     const P = this.pos.array as Float32Array;
     const A = this.anim.array as Float32Array;
     const C = this.col.array as Float32Array;
+    const T = this.shape.array as Float32Array;
     let n = 0;
     for (const p of this.order) {
       if (p.age < 0 || n >= MAX || !visible(p.x, p.z)) continue;
@@ -194,15 +212,17 @@ export class PuffLayer {
       A[o] = (p.from + (p.to - p.from) * k) * 63;
       A[o + 1] = p.turn; A[o + 2] = p.sheet;
       A[o + 3] = p.alpha * (p.fadeIn > 0 ? Math.min(1, k / p.fadeIn) : 1) * Math.min(1, (1 - k) / 0.35);
-      C[o] = p.color[0]; C[o + 1] = p.color[1]; C[o + 2] = p.color[2]; C[o + 3] = p.heat;
+      for (let i = 0; i < 3; i++) C[o + i] = p.color[i] + (p.fadeTo[i] - p.color[i]) * k;
+      C[o + 3] = p.heat;
+      T[n] = p.stretch;
       n++;
     }
     (this.mesh.geometry as InstancedBufferGeometry).instanceCount = n;
     this.mesh.visible = n > 0;
-    for (const a of [this.pos, this.anim, this.col]) {
+    for (const a of [this.pos, this.anim, this.col, this.shape]) {
       a.clearUpdateRanges();
       if (n) {
-        a.addUpdateRange(0, n * 4);
+        a.addUpdateRange(0, n * a.itemSize);
         a.needsUpdate = true;
       }
     }
