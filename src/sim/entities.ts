@@ -53,6 +53,17 @@ export class Unit {
   channelLeft = 0; // ticks remaining for Channel
   task = 0; // AI bookkeeping (0 none, 1 crystal grabber)
 
+  // Howitzer siege mode (only changes in worlds with `siege` on, see SIEGE in config)
+  siege = 0; // 0 packed for travel, 1 fully deployed
+  pSiege = 0; // previous tick, like px and py
+  siegeGoal: 0 | 1 = 0;
+  turret = 0; // world angle of the gun
+  pTurret = 0;
+  pFacing = 0;
+  turnError = 0; // how far the hull still has to turn toward its travel direction
+  lastShotTick = -9999;
+  lastTargetTick = -9999;
+
   constructor(id: number) {
     this.id = id;
   }
@@ -104,6 +115,11 @@ export class Projectile {
   speed = 50;
   damage = 0;
   splash = 0;
+  // Launch point and arc, for drawing shells that climb and fall. The simulation itself stays flat.
+  sx = 0;
+  sy = 0;
+  launchHeight = 0;
+  arcHeight = 0; // peak above the straight line from muzzle to ground, 0 for flat shots
 }
 
 export interface Crystal {
@@ -165,8 +181,9 @@ export class Player {
 
 /** Events emitted by the simulation for rendering, audio, and UI (never read back by the sim). */
 export type SimEvent =
-  | { t: 'shot'; owner: number; type: UnitType; x: number; y: number; tx: number; ty: number }
-  | { t: 'hit'; x: number; y: number; splash: number; owner: number }
+  | { t: 'shot'; owner: number; type: UnitType; x: number; y: number; tx: number; ty: number; unit: number }
+  | { t: 'siege'; owner: number; unit: number; x: number; y: number; deploy: boolean }
+  | { t: 'hit'; x: number; y: number; splash: number; owner: number; type: UnitType; arc: boolean }
   | { t: 'death'; owner: number; type: UnitType; x: number; y: number; killer: number; bounty: number }
   | { t: 'structDeath'; owner: number; type: StructType; x: number; y: number; killer: number; bounty: number; size: number }
   | { t: 'crystal'; owner: number; x: number; y: number; value: number; kind: number }
