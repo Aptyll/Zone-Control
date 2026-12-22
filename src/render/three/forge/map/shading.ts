@@ -82,13 +82,21 @@ export const KIT_GLSL = /* glsl */ `
 /** The loose ground covers, shared by the terrain and by the tops of the cliffs that stand in it. */
 export const GROUND_GLSL = /* glsl */ `
   uniform sampler2D uWeights;
-  vec3 groundScree(vec2 p) { return texture(uKitColor, vec3(p * ${f(1 / 6.5)}, 1.0)).rgb * ${f(S.ground.scree)}; }
+  /** Two turned, unevenly scaled samples hide the repeat; the pull toward the average keeps it from reading as a mosaic. */
+  vec3 groundScree(vec2 p) {
+    vec3 a = texture(uKitColor, vec3(p * ${f(1 / 4.6)}, 1.0)).rgb;
+    vec3 b = texture(uKitColor, vec3(mat2(0.8, 0.6, -0.6, 0.8) * p * ${f(1 / 7.3)}, 1.0)).rgb;
+    float k = smoothstep(0.35, 0.65, texture(uKitColor, vec3(p * ${f(1 / 37)}, 2.0)).g * 2.2);
+    vec3 avg = textureLod(uKitColor, vec3(0.5, 0.5, 1.0), 9.0).rgb;
+    return mix(mix(a, b, k), avg, ${f(S.ground.screeCalm)}) * ${f(S.ground.scree)};
+  }
   vec3 groundSoil(vec2 p) {
     vec3 c = texture(uKitColor, vec3(p * ${f(1 / 9)}, 2.0)).rgb * (0.6 + 0.9 * texture(uKitColor, vec3(p.yx * ${f(1 / 53)}, 2.0)).g);
     return mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))), ${f(S.ground.soilGrey)}) * ${f(S.ground.soil)};
   }
   vec3 groundTurf(vec2 p) {
-    vec3 c = texture(uKitColor, vec3(p * ${f(1 / 6)}, 3.0)).rgb * (0.55 + 1.6 * texture(uKitColor, vec3(p.yx * ${f(1 / 41)}, 3.0)).g);
+    vec3 avg = textureLod(uKitColor, vec3(0.5, 0.5, 3.0), 9.0).rgb;
+    vec3 c = mix(texture(uKitColor, vec3(p * ${f(1 / 6)}, 3.0)).rgb, avg, ${f(S.ground.turfCalm)}) * (0.55 + 1.6 * texture(uKitColor, vec3(p.yx * ${f(1 / 41)}, 3.0)).g);
     return mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))), ${f(S.ground.turfGrey)}) * ${f(S.ground.turf)};
   }
 `;

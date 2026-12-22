@@ -83,7 +83,7 @@ export function kitMaterial(layout: Layout): MeshStandardMaterial {
         tex = mix(tex, cover / max(tint, vec3(0.02)), lie);
         rough = mix(rough, 0.95, lie);
       }
-      vec3 paint = mix(tint, pow(vTeam.rgb, vec3(1.18)) * ${S.structure.teamGain.toFixed(3)} * (0.35 + 0.65 * tint), vMat.y);
+      vec3 paint = mix(tint, mix(vTeam.rgb, vec3(dot(vTeam.rgb, vec3(0.3, 0.55, 0.15))), ${S.structure.teamGrey.toFixed(3)}) * ${S.structure.teamGain.toFixed(3)} * (0.35 + 0.65 * tint), vMat.y);
       vec3 alb = tex * paint;
       sMetal = layer < 0.5 ? 0.0 : vMat.w * smoothstep(0.75, 0.5, rough);
       // dust settles low and in corners
@@ -125,7 +125,7 @@ export function pineMaterials(frond: Texture): { main: MeshStandardMaterial; dep
       if (a < 0.42) discard;
       vec3 c = t.rgb * vTint.rgb * vTint.rgb * 1.75;
       c = mix(c, c * vec3(1.22, 1.02, 0.75), vRnd * 0.55);
-      c *= 0.8 + 0.4 * fract(vRnd * 7.31);
+      c *= vec3(${S.foliage.tint.map((v) => v.toFixed(3)).join(', ')}) * (0.8 + 0.4 * fract(vRnd * 7.31));
       sAO = vTint.a;
       diffuseColor.rgb = c * mix(0.35, 1.0, vTint.a);
       sEmit = diffuseColor.rgb * 0.05;

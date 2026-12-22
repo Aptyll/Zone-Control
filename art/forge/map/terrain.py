@@ -5,12 +5,12 @@ Output:
   terrain.bin        int16 heights (centimetres), one per crossing of the grid lines in layout.json, row 0 = north
   terrain_map.webp   R scree, G soil, B grass weight (what is left over is rock), 1 texel = SPAN / 1024
   terrain_light.webp ambient occlusion R, height G (for water depth), tone B
-  layout.json        instance lists: trees, boulders, cliffs, tufts
+  layout.json        instance lists: trees, boulders, tufts
 """
 import json
 
 from PIL import Image, ImageDraw
-from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
+from scipy.ndimage import gaussian_filter, label, map_coordinates
 
 from lib import OUT, WORK
 from noise import *
@@ -50,6 +50,17 @@ pit = np.maximum(north - 24, (east - 62) * 0.92)
 pit = pit + (west > 0) * (-west * 0.55) + (south > 0) * (-south * 0.75)
 face = pit + block * 13 + big * 30
 bench_h, bench_w = 9.5, 25.0
+# working ground the rock must stay clear of: x0, z0, x1, z1
+for x0, z0, x1, z1 in [(44, -27, 186, -5), (232, 100, 270, 158), (222, 164, 254, 204), (204, 20, 252, 66), (226, 4, 254, 26)]:
+    away = np.hypot(np.maximum(np.maximum(x0 - X, X - x1), 0), np.maximum(np.maximum(z0 - Z, Z - z1), 0))
+    face = np.minimum(face, away * 1.1 - 5)
+# no stray knolls or pits: every bench is one long terrace
+for lv in range(4):
+    for sign in (1, -1):
+        lab, n = label(sign * (face - lv * bench_w) > 0)
+        small = np.bincount(lab.ravel()) * s * s < 1400
+        small[0] = False
+        face = np.where(small[lab], lv * bench_w - sign * 0.8, face)
 k = np.clip(face / bench_w, 0, 4.0)
 f = k - np.floor(k)
 steps = (np.floor(k) + sm(f, 0.0, 0.05)) * bench_h * (k > 0)
@@ -87,17 +98,19 @@ H = np.where(wetmask & (wet > 0), lakebed, ground)
 t = sm(wet, -7, 5) * wetmask
 H = np.where(np.abs(wet) < 14, gaussian_filter(H, 2.2) * t + H * (1 - t), H)
 # spoil tips: heaps of waste slate, some standing in the water
-heaps = [(-30, 150, 15, 9), (62, 258, 20, 8.5), (150, 246, 13, 7), (246, 44, 14, 8), (258, 82, 20, 9), (268, 172, 15, 8), (-48, 60, 12, 6), (20, 236, 10, 5.0), (290, 150, 16, 11)]
+heaps = [(-30, 150, 15, 9), (62, 258, 20, 8.5), (150, 246, 13, 7), (246, 44, 14, 8), (258, 82, 20, 9), (-48, 60, 12, 6), (20, 236, 10, 5.0)]
 tip = np.zeros_like(H)
 for hx, hz, r, h in heaps:
     q = np.hypot((X - hx) * (1 + 0.2 * np.sin(hx)), Z - hz) + mid * 9 + fine * 3
+    th = np.arctan2(Z - hz, X - hx)
+    q = q + r * 0.10 * np.abs(np.sin(th * 4.5 + hx + mid * 5)) * sm(q, r * 0.25, r * 0.7)      # rain gullies down the sides
     cone = np.clip(1 - q / r, 0, 1)
     top = np.minimum(cone * h * 1.55, h * 0.93 + fine)
     base = np.maximum(H, WATER - 3.5)
     H = np.where(cone > 0.0, np.maximum(H, base + top - (1 - np.clip(cone * 6, 0, 1)) * 0.5), H)
     tip = np.maximum(tip, np.clip(cone * 5, 0, 1))
 # haul road: from the yard up through the east side
-road_pts = np.array([(214, 214), (222, 150), (226, 100), (221, 40), (232, -4), (262, -22), (300, -18), (350, -40), (470, -60)], float)
+road_pts = np.array([(219, 192), (222, 150), (226, 100), (221, 40), (232, -4), (262, -22), (300, -18), (350, -40), (470, -60)], float)
 road = np.full_like(H, 1e9)
 rh = np.zeros_like(H)
 prof = [-6.3, -6.3, -6.3, -6.2, -4.5, 1.0, 8, 16, 26]
@@ -219,11 +232,11 @@ def scatter(n, density, rmin):
 
 clear = sm(dist, 14, 30) * (1 - sm(road, 13, 8))
 southlow = 1 - sm(south, 0, 4) * (1 - sm(south, 42, 60))      # nothing tall just south of the board: it would cover it
-grove = sm(fbm(M, 11, rng, 4) - 0.5 + 0.2 * w_nat, 0.03, 0.16)
+grove = sm(fbm(M, 8, rng, 4) - 0.5 + 0.12 * w_nat, 0.05, 0.12)      # dense stands with real clearings
 tree_d = np.clip(sm(wg, 0.35, 0.75) * grove * clear * southlow * (1 - sm(slope, 0.7, 1.0)), 0, 1)
 r1 = lambda v, n=2: round(float(v), n)
 trees = []
-for x, z in scatter(1050, tree_d, 4.4):
+for x, z in scatter(1500, tree_d, 3.3):
     trees.append([r1(x), r1(at(H, x, z) - 0.15), r1(z), r1(np.clip(rng.lognormal(0, 0.22), 0.6, 1.55)), r1(rng.uniform(0, 6.28)), int(rng.integers(0, 3)), r1(rng.random())])
 # saplings gather around the grown trees
 for x, y, z, sc, *_ in list(trees):
@@ -248,34 +261,8 @@ tufts = []
 for x, z in scatter(4200, tuft_d, 1.1):
     tufts.append([r1(x), r1(at(H, x, z) - 0.05), r1(z), r1(rng.uniform(0.7, 1.5)), r1(rng.uniform(0, 6.28)), 0, r1(rng.random())])
 
-# ---- cliff modules along steep faces: walk the grid, place blocks facing downhill
-cliffs = []
-taken = {}
-quarry = (face > -3) & (tip < 0.05) & (w_nat < 0.5) & (rw < 0.05)
-ys, xs = np.where((slope > 1.6) & (dist > 10) & quarry)
-for i in rng.permutation(len(ys)):
-    y, x = ys[i], xs[i]
-    wx, wz = ax[x], ax[y]
-    if abs(wx - 100) > 340 or abs(wz - 100) > 340:
-        continue
-    kx, kz = int(wx // 4.3), int(wz // 4.3)
-    if any(np.hypot(wx - a, wz - b) < 4.3 for p in (-1, 0, 1) for q in (-1, 0, 1) for a, b in taken.get((kx + p, kz + q), [])):
-        continue
-    gx1, gz1 = gaussian_filter(gx[max(0, y - 6):y + 7, max(0, x - 6):x + 7], 2).mean(), gaussian_filter(gy[max(0, y - 6):y + 7, max(0, x - 6):x + 7], 2).mean()
-    L = np.hypot(gx1, gz1)
-    if L < 0.35:
-        continue
-    fx, fz = -gx1 / L, -gz1 / L       # downhill
-    lo = min(at(H, wx + fx * q, wz + fz * q) for q in (3, 5, 7))
-    hi = max(at(H, wx - fx * q, wz - fz * q) for q in (3, 5, 7))
-    if hi - lo < 4:
-        continue
-    taken.setdefault((kx, kz), []).append((wx, wz))
-    # module faces +z at rotation 0; yaw turns +z toward downhill (game yaw is clockwise seen from above)
-    wx, wz = wx + fx * 2.3, wz + fz * 2.3        # stand in front of the smooth slope and hide it
-    cliffs.append([r1(wx), r1(max(lo - 0.6, WATER - 2)), r1(wz), r1((hi - lo + 0.45) / 9.6), r1(-np.arctan2(fx, fz)), int(rng.integers(0, 4)), r1(rng.random())])
-json.dump({'origin': ORIGIN, 'span': SPAN, 'lines': [round(float(v), 2) for v in lines], 'water': WATER, 'trees': trees, 'boulders': boulders, 'cliffs': cliffs, 'tufts': tufts}, open(f'{OUT}/layout.json', 'w'), separators=(',', ':'))
-print('trees', len(trees), 'boulders', len(boulders), 'cliffs', len(cliffs), 'tufts', len(tufts))
+json.dump({'origin': ORIGIN, 'span': SPAN, 'lines': [round(float(v), 2) for v in lines], 'water': WATER, 'trees': trees, 'boulders': boulders, 'tufts': tufts}, open(f'{OUT}/layout.json', 'w'), separators=(',', ':'))
+print('trees', len(trees), 'boulders', len(boulders), 'tufts', len(tufts))
 
 # ---- what the water mirrors: ground plus tree canopy, coarse, -20..60 in one byte
 canopy = H.copy()
@@ -300,6 +287,4 @@ if __name__ == '__main__':
     im = Image.fromarray(np.clip(c, 0, 255).astype(np.uint8))
     for t in trees:
         im.putpixel((int((t[0] - ORIGIN) / s), int((t[2] - ORIGIN) / s)), (20, 60, 20))
-    for t in cliffs:
-        im.putpixel((int((t[0] - ORIGIN) / s), int((t[2] - ORIGIN) / s)), (255, 60, 20))
     im.save(f'{WORK}/terrain_preview.png')

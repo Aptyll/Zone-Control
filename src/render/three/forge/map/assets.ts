@@ -55,6 +55,5 @@ export interface Layout {
   water: number;
   trees: Spot[];
   boulders: Spot[];
-  cliffs: Spot[];
   tufts: Spot[];
 }

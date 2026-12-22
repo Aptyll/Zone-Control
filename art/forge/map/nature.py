@@ -1,36 +1,7 @@
-"""Cliff blocks, boulders, pines and grass tufts for Harrow Quarry. Output: nature.bin / nature.json."""
+"""Boulders, pines and grass tufts for Harrow Quarry. Output: nature.bin / nature.json."""
 from kitlib import *
 
 SLATE = ['#565e66', '#4c545c', '#5f666b', '#545258', '#625e58']
-
-
-def cliff(seed, bevel=1.0):
-    """A quarried slate face, 10 wide and 10 high: columns of split blocks stepping back, with a broken foot."""
-    k = Kit(seed)
-    r = k.rng
-    x = -5.6
-    while x < 5.6:
-        w = r.uniform(0.9, 2.3)
-        z = -0.5
-        depth = r.uniform(-0.4, 1.0)
-        top = r.uniform(8.2, 9.5) + (r.random() < 0.15) * 0.9
-        while z < top:
-            h = min(r.uniform(0.7, 3.0), top - z + 0.2)
-            depth += r.uniform(-0.12, 0.42) * (0.4 if z < 3 else 1)
-            y0 = depth                       # front face; +y goes into the hill
-            j = lambda a=0.13: r.normal(0, a)
-            back = 5 + r.uniform(-1.2, 1.4)
-            tail = r.uniform(0.3, 1.1) * (z + h >= top)      # crowns dip into the hill behind
-            pts = [(x + j(), y0 + j(), z), (x + w + j(), y0 + j(), z), (x + w, back, z), (x, back, z),
-                   (x + j(), y0 + j() + 0.1, z + h + j(0.06)), (x + w + j(), y0 + j() + 0.1, z + h + j(0.06)), (x + w - 0.2, back, z + h - tail), (x + 0.2, back, z + h - tail)]
-            k.hull(pts, Mat(ROCK, SLATE[r.integers(0, 5)]), 0.05 * bevel, shade=r.uniform(0.8, 1.12))
-            z += h
-        x += w * r.uniform(0.86, 1.0)
-    for _ in range(9):
-        s = r.uniform(0.35, 1.25)
-        px, py = r.uniform(-5, 5), r.uniform(-3.0, -0.2)
-        k.hull(chunk(r, s, 0.55) + np.array([px, py, s * 0.2]), Mat(ROCK, SLATE[r.integers(0, 5)]), 0.03 * bevel, shade=r.uniform(0.8, 1.1))
-    return k.pack(3.5, ground=-0.4)
 
 
 def chunk(r, s, flat=0.7, n=13):
@@ -153,16 +124,12 @@ def tuft(seed):
 
 if __name__ == '__main__':
     p = Pack()
-    for i in range(4):
-        p.add(f'cliff{i}', cliff(20 + i))
     for i in range(3):
         p.add(f'boulder{i}', boulder(40 + i))
     p.add('pine0', pine(1, 12.0, 3.3, 0.05))
     p.add('pine1', pine(2, 9.5, 2.9, 0.12))
     p.add('pine2', pine(3, 13.5, 3.0, 0.24))
     # the same shapes without bevels and with fewer cards, for the zoomed-out view
-    for i in range(4):
-        p.add(f'far_cliff{i}', cliff(20 + i, 0))
     for i in range(3):
         p.add(f'far_boulder{i}', boulder(40 + i, 0))
     p.add('far_pine0', pine(1, 12.0, 3.3, 0.05, True))

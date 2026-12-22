@@ -52,10 +52,10 @@ export function createTerrain(layout: Layout, heights: Int16Array, light: Textur
       vec3 li = texture2D(uLight, uv).rgb;
       vec3 n = normalize(vForgeN);
       float wr = clamp(1.0 - w.r - w.g - w.b, 0.0, 1.0);
-      wr = max(wr, smoothstep(0.80, 0.62, n.y));
+      wr = max(wr, smoothstep(0.80, 0.62, n.y) * (1.0 - smoothstep(0.3, 0.7, w.r)));      // steep loose slate stays loose
       vec2 p = vForgeW.xz;
       vec3 c1 = groundScree(p), c2 = groundSoil(p), c3 = groundTurf(p);
-      vec3 d1 = texture(uKitData, vec3(p * ${f(1 / 6.5)}, 1.0)).rgb;
+      vec3 d1 = texture(uKitData, vec3(p * ${f(1 / 4.6)}, 1.0)).rgb;
       vec3 d2 = texture(uKitData, vec3(p * ${f(1 / 9)}, 2.0)).rgb;
       vec3 d3 = texture(uKitData, vec3(p * ${f(1 / 6)}, 3.0)).rgb;
       vec3 rn; float rr;
