@@ -32,7 +32,7 @@ export class ForgeMap {
 
   private async load(): Promise<void> {
     const aniso = Math.min(8, this.gl.capabilities.getMaxAnisotropy());
-    const [layout, heights, kitColor, kitData, macro, tc, td, tm, weights, light, waves, tall, frond, kit, nature] = await Promise.all([
+    const [layout, heights, kitColor, kitData, macro, tc, td, tm, weights, light, waves, tall, frond, kit, nature, walls] = await Promise.all([
       fetch(assetUrl('layout.json')).then((r) => r.json() as Promise<Layout>),
       fetch(assetUrl('terrain.bin')).then((r) => r.arrayBuffer()).then((b) => new Int16Array(b)),
       loadLayers('kit_color.webp', true, true, aniso),
@@ -48,6 +48,7 @@ export class ForgeMap {
       loadMap('frond.png', SRGBColorSpace, false),
       loadKit('kit'),
       loadKit('nature'),
+      loadKit('walls'),
     ]);
     shared.uKitColor.value = kitColor;
     shared.uKitData.value = kitData;
@@ -62,7 +63,6 @@ export class ForgeMap {
     const pine = pineMaterials(frond);
     this.scatters = [
       new Scatter(wallSpots(), [kit.get('wall')!], mat, 26),
-      new Scatter(layout.cliffs, pick(nature, 'cliff', 4), mat, 16, { far: pick(nature, 'far_cliff', 4) }),
       new Scatter(layout.boulders, pick(nature, 'boulder', 3), mat, 6, { squash: 0.4, far: pick(nature, 'far_boulder', 3) }),
       new Scatter(layout.trees, pick(nature, 'pine', 3), pine.main, 16, { depth: pine.depth, far: pick(nature, 'far_pine', 3) }),
       new Scatter(layout.tufts, pick(nature, 'tuft', 1), tuftMaterial(), 3, { minZoom: 8 }),
@@ -82,11 +82,15 @@ export class ForgeMap {
       }
     }
     bays.end();
+    const rock = new KitLayer(walls.get('walls')!, mat, 1);
+    rock.begin();
+    rock.add(0, 0, 0, 1, 1, 1, 0);
+    rock.end();
     const tower = new KitLayer(kit.get('tower')!, mat, 1);
     tower.begin();
     tower.add(MAP.size / 2, 0, MAP.size / 2, 1, 1, 1, 0);
     tower.end();
-    this.scene.add(bays.mesh, tower.mesh);
+    this.scene.add(rock.mesh, bays.mesh, tower.mesh);
 
     for (const [name, cap] of [['bunker', 64], ['depot', 96], ['sensor', 64], ['sensor_head', 64], ['shield', 64], ['crystal0', 64], ['crystal1', 64], ['crystal2', 16]] as const) {
       const l = new KitLayer(kit.get(name)!, mat, cap);

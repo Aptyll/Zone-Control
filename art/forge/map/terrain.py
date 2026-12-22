@@ -116,6 +116,9 @@ inside = dist <= 0
 H = np.where(inside, np.where((X < 60) | (Z > 140), -13, -7.0), H)
 H = gaussian_filter(H, 0.6)
 
+# walls.py builds the rock faces from these
+np.savez(f'{WORK}/terrain_fields.npz', H=H, face=face, w_nat=w_nat, tip=tip, rw=rw, dist=dist, wet=np.where(wetmask, wet, -30.0))
+
 # ---- surface weights
 gy, gx = np.gradient(H, s)
 slope = np.hypot(gx, gy)

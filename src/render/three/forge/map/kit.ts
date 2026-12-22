@@ -74,7 +74,7 @@ export function kitMaterial(layout: Layout): MeshStandardMaterial {
       vec3 tint = vTint.rgb * vTint.rgb;
       if (layer < 0.5) {
         // ledges collect grit, and the top of a face carries the same ground as the hill behind it
-        float crown = smoothstep(6.3, 8.0, vUp);
+        float crown = vMat.w;
         float patchy = smoothstep(0.30, 0.62, texture(uKitColor, vec3(vForgeW.xz * 0.043, 3.0)).g * 3.4);
         float lie = smoothstep(0.72, 0.93, n.y + (tex.g - 1.0) * 0.12) * max(patchy * 0.8, crown);
         vec3 w = texture2D(uWeights, (vForgeW.xz - ${layout.origin.toFixed(1)}) / ${layout.span.toFixed(1)}).rgb + vec3(0.12, 0.02, 0.0);
@@ -85,7 +85,7 @@ export function kitMaterial(layout: Layout): MeshStandardMaterial {
       }
       vec3 paint = mix(tint, pow(vTeam.rgb, vec3(1.18)) * ${S.structure.teamGain.toFixed(3)} * (0.35 + 0.65 * tint), vMat.y);
       vec3 alb = tex * paint;
-      sMetal = vMat.w * smoothstep(0.75, 0.5, rough);
+      sMetal = layer < 0.5 ? 0.0 : vMat.w * smoothstep(0.75, 0.5, rough);
       // dust settles low and in corners
       float ao = vTint.a;
       float dust = clamp((1.0 - ao) * 0.7 + smoothstep(0.7, 0.0, vUp) * step(-0.2, vUp) * 0.45, 0.0, 0.8) * smoothstep(0.35, 0.7, tex.g * 0.5 + 0.25);
