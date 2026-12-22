@@ -1,9 +1,9 @@
-import { FORGE } from './render/three/forge/flag';
 import { DT, SIM_HZ, ST, STRUCT_STATS, UT, type Difficulty } from './config';
 import { Camera } from './render/camera';
 import { Effects } from './render/effects';
 import { Minimap, type MinimapView } from './render/minimap';
 import { TEAM, TEAM_LIGHT } from './render/palette';
+import { FORGE } from './render/three/forge/flag';
 import { createView, type WorldView } from './render/view';
 import { Input } from './input/input';
 import { World } from './sim/world';
@@ -59,7 +59,7 @@ export class Game {
 
   private createWorld(): World {
     const d = this.options.difficulty;
-    const w = new World({ seed: this.options.seed, difficulties: [d, d, d, d], humanPlayer: true });
+    const w = new World({ seed: this.options.seed, difficulties: [d, d, d, d], humanPlayer: true, siege: FORGE });
     this.scenario?.setupWorld?.(w); // runs first so a scenario can turn AI players off
     this.ais = w.players.filter((p) => p.isAI).map((p) => new AIController(p.id, d));
     return w;
@@ -167,6 +167,8 @@ export class Game {
   private onEvent(ev: World['events'][number]): void {
     const fx = this.effects;
     const me = this.human;
+    // true when the view draws this event itself; sounds, texts and notices still run
+    const drawn = this.view.onSimEvent?.(ev, this) ?? false;
     switch (ev.t) {
       case 'death': {
         if (!this.isVisibleAt(ev.x, ev.y)) break;
@@ -176,7 +178,7 @@ export class Game {
           // the forge units fall over and leave a body, so a few sparks are enough
           fx.burst(ev.x, ev.y, 9, 7, 0.42, 0.13, '#ffb56b');
           fx.burst(ev.x, ev.y, 4, 4, 0.5, 0.12, col);
-        } else {
+        } else if (!drawn) {
           fx.burst(ev.x, ev.y, big ? 22 : 9, big ? 9 : 6, 0.55, big ? 0.45 : 0.3, col);
           fx.ring(ev.x, ev.y, 0.2, big ? 3 : 1.6, 0.35, col, 0.18);
         }
@@ -205,19 +207,23 @@ export class Game {
       }
       case 'hit':
         if (ev.splash > 0 && this.isVisibleAt(ev.x, ev.y)) {
-          fx.burst(ev.x, ev.y, 10, 8, 0.4, 0.35, '#ffb347');
-          fx.ring(ev.x, ev.y, 0.3, ev.splash, 0.3, '#ffcf87', 0.25);
-          this.audio?.boom(this.onScreen(ev.x, ev.y), 0.5);
+          if (!drawn) {
+            fx.burst(ev.x, ev.y, 10, 8, 0.4, 0.35, '#ffb347');
+            fx.ring(ev.x, ev.y, 0.3, ev.splash, 0.3, '#ffcf87', 0.25);
+          }
+          if (ev.arc) this.audio?.shellImpact(this.onScreen(ev.x, ev.y));
+          else this.audio?.boom(this.onScreen(ev.x, ev.y), 0.5);
         } else if (this.cam.zoom > 9 && this.isVisibleAt(ev.x, ev.y) && Math.random() < 0.5) {
           fx.particle(ev.x, ev.y, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, 0.15, 0.25, '#fff4d6');
         }
         break;
       case 'shot':
         if (this.onScreen(ev.x, ev.y) && this.isVisibleAt(ev.x, ev.y)) {
-          this.audio?.shot(ev.type);
+          if (ev.type === UT.Howitzer && this.world.siege && this.world.units[ev.unit].siege >= 1) this.audio?.siegeShot();
+          else this.audio?.shot(ev.type);
           // muzzle flash; only the GPU renderer draws flashes cheaply enough for every shot
           // forge infantry draw their own at the muzzle
-          if (this.view.name === 'three' && !(FORGE && ev.type <= UT.Brute)) fx.flash(ev.x, ev.y, ev.type === UT.Howitzer ? 2.2 : 0.9, 0.09, TEAM_LIGHT[ev.owner]);
+          if (this.view.name === 'three' && !drawn && !(FORGE && ev.type <= UT.Brute)) fx.flash(ev.x, ev.y, ev.type === UT.Howitzer ? 2.2 : 0.9, 0.09, TEAM_LIGHT[ev.owner]);
         }
         break;
       case 'crystal':
@@ -264,6 +270,9 @@ export class Game {
         break;
       case 'gameOver':
         this.hud?.showEnd(ev.winner);
+        break;
+      case 'siege':
+        if (this.onScreen(ev.x, ev.y) && this.isVisibleAt(ev.x, ev.y)) this.audio?.transform(ev.deploy);
         break;
       case 'spawn':
         break;
@@ -579,6 +588,26 @@ export class Game {
   commandStop(): void {
     const ids = [...this.selection];
     if (ids.length) this.world.issue({ t: 'stop', player: this.human, units: ids });
+  }
+
+  /** Selected Howitzers when siege mode exists in this match, otherwise none. */
+  selectedHowitzers(): number[] {
+    if (!this.world.siege) return [];
+    return [...this.selection].filter((id) => this.world.units[id].type === UT.Howitzer);
+  }
+
+  /** True when the next Deploy press should deploy: any selected Howitzer is packed or packing. */
+  deployNext(): boolean {
+    return this.selectedHowitzers().some((id) => this.world.units[id].siegeGoal === 0);
+  }
+
+  /** D: deploys the selected Howitzers, or packs them up when all of them are already deployed. */
+  commandDeploy(): void {
+    const units = this.selectedHowitzers();
+    if (!units.length) return;
+    this.world.issue({ t: 'deploy', player: this.human, units, on: this.deployNext() });
+    this.audio?.order();
+    this.action('deploy');
   }
 
   commandBuild(struct: number, x: number, y: number): boolean {

@@ -11,10 +11,10 @@ export const FORGE_UNITS = {
   /** Visible triangles allowed before a coarser level is used, whatever the zoom. */
   triangleBudget: 2_400_000,
   /** How strongly paint takes the team color, and how much far zoom exaggerates it. */
-  teamGain: 1.35,
-  teamGainFar: 1.9,
+  teamGain: 1.0,
+  teamGainFar: 1.5,
   /** 1 keeps the pure team color, 0 is grey. */
-  saturation: 0.86,
+  saturation: 1.0,
   /** Brightness of surfaces seen edge-on. Lower gives a darker outline around each body. */
   edgeShade: 0.35,
   /** Random brightness difference between units, as a fraction. */

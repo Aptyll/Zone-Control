@@ -190,6 +190,12 @@ export class Input {
       case 's':
         g.commandStop();
         return;
+      case 'd':
+        if (g.selectedHowitzers().length) {
+          g.commandDeploy();
+          return;
+        }
+        break; // D belongs to the builder's card otherwise
       case ' ':
         g.centerOnSelection();
         return;

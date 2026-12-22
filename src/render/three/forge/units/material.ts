@@ -81,8 +81,9 @@ export function unitMaterial(type: number, asset: UnitAsset, lod: number): UnitM
         vec3 uM = texture2D(uMask, vMapUv).rgb;
         vec3 uN = texture2D(uPacked, vMapUv).rgb;
         vec3 paint = texture2D(map, vMapUv).rgb;
-        // slightly greyed team color: military paint, not plastic
+        // saturation is tuned against the filmic tone mapping, which greys bright paint
         vec3 tint = mix(vec3(dot(vTeam.rgb, vec3(0.3, 0.55, 0.15))), vTeam.rgb, uSaturation);
+        tint = max(tint, vec3(0.0));
         diffuseColor.rgb = mix(paint, paint * tint * uTeamGain, uM.r) * vTeam.a;
         float glowMask = 1.0 - smoothstep(0.02, 0.10, uM.g);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = max(uM.g, 0.16);')

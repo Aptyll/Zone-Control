@@ -1,5 +1,6 @@
 import { Color, Mesh, MeshStandardMaterial, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Scene, WebGLRenderer } from 'three';
 import { PLAYER_COLORS } from '../../../src/config';
+import { Camera } from '../../../src/render/camera';
 import { createForgeLighting } from '../../../src/render/three/forge/lighting';
 import { loadUnit } from '../../../src/render/three/forge/units/assets';
 import { TypeLayer } from '../../../src/render/three/forge/units/forgeUnits';
@@ -17,7 +18,10 @@ document.body.append(gl.domElement);
 const scene = new Scene();
 scene.background = new Color('#15171b');
 const light = createForgeLighting(gl, scene);
-light.update(100, 100, 4, 4);
+const lc = new Camera();
+lc.zoom = 90;
+light.update(lc);
+scene.background = new Color('#15171b');
 const floor = new Mesh(new PlaneGeometry(60, 60), new MeshStandardMaterial({ color: '#3b3a38', roughness: 0.9 }));
 floor.rotation.x = -Math.PI / 2;
 floor.position.set(100, 0, 100);

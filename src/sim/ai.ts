@@ -1,6 +1,6 @@
 import {
   AI_DEFEND,
-  AI, BUILD, CRYSTALS, MAP, NUKE, RING_SPAWN, SIM_HZ, ST, STRUCT_STATS, SUPPLY, UNIT_STATS, UPGRADES, UT,
+  AI, BUILD, CRYSTALS, MAP, NUKE, RING_SPAWN, SIEGE, SIM_HZ, ST, STRUCT_STATS, SUPPLY, UNIT_STATS, UPGRADES, UT,
   type AIParams, type Difficulty, type StructType, type UnitType,
 } from '../config';
 import { Order, type Structure, type Unit } from './entities';
@@ -221,6 +221,7 @@ export class AIController {
       const reach = Math.min(d * 0.6, this.p.gatherDistance);
       goal = { x: b.x + (dx / d) * reach, y: b.y + (dy / d) * reach, attack: true };
     }
+    if (w.siege) this.manageSiege(w, army, enemies, goal.attack);
     this.issueArmyOrders(w, main, goal);
 
     // rally new units toward the current goal (spec: rally toward the current target)
@@ -333,6 +334,29 @@ export class AIController {
     }
   }
 
+  /** A Howitzer that is deployed (or deploying) and has had something to shoot at recently stays put. */
+  private holdingSiege(w: World, u: Unit): boolean {
+    return u.type === UT.Howitzer && u.siegeGoal === 1 && (u.siege < 1 || w.tick - u.lastTargetTick < SIEGE.aiIdleSeconds * SIM_HZ);
+  }
+
+  /** Deploys Howitzers once something is in siege range but not on top of them. Move orders pack them up. */
+  private manageSiege(w: World, army: Unit[], enemies: Unit[], pushing: boolean): void {
+    if (!pushing) return;
+    const range = w.siegeRange(this.player, true) * SIEGE.aiDeployRange;
+    const ids: number[] = [];
+    for (const u of army) {
+      if (u.type !== UT.Howitzer || u.siegeGoal === 1) continue;
+      let near = Infinity;
+      for (const e of enemies) near = Math.min(near, w.unitEdgeDist(u, e));
+      if (near < SIEGE.deployed.minRange + 1) continue;
+      for (const s of w.structures) {
+        if (s.alive && s.owner !== this.player && w.structVisibilityFor(this.player, s) === 1) near = Math.min(near, w.distToStruct(s, u.x, u.y) - u.radius);
+      }
+      if (near <= range) ids.push(u.id);
+    }
+    if (ids.length) w.issue({ t: 'deploy', player: this.player, units: ids, on: true });
+  }
+
   private issueArmyOrders(w: World, main: Unit[], goal: { x: number; y: number; attack: boolean }): void {
     const changed = Math.hypot(goal.x - this.lastOrderTarget.x, goal.y - this.lastOrderTarget.y) > 4;
     const periodic = w.tick - this.lastOrderTick > 8 * SIM_HZ;
@@ -347,6 +371,7 @@ export class AIController {
       return;
     }
     if (!changed && !periodic) return;
+    if (goal.attack && w.siege) ids = ids.filter((id) => !this.holdingSiege(w, w.units[id]));
     if (ids.length) w.issue({ t: 'move', player: this.player, units: ids, x: goal.x, y: goal.y, attack: goal.attack });
     this.lastOrderTick = w.tick;
     this.lastOrderTarget = { x: goal.x, y: goal.y };

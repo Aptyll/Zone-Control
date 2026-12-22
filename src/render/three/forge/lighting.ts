@@ -1,78 +1,112 @@
 import {
-  BackSide, Color, DirectionalLight, HemisphereLight, Mesh, MeshBasicMaterial, PCFShadowMap, PMREMGenerator, PlaneGeometry, Scene, ShadowMaterial,
-  SphereGeometry, type WebGLRenderer,
+  ACESFilmicToneMapping, BackSide, Color, DirectionalLight, Mesh, PCFShadowMap, PMREMGenerator, Scene, ShaderMaterial,
+  SphereGeometry, Vector3, type WebGLRenderer,
 } from 'three';
-import { MAP } from '../../../config';
+import type { Camera } from '../../camera';
+import { MAP_STYLE as S } from './map/style';
 
-/** Stand-in light rig for ?art=forge: one shadow-casting key, a cool rim, dusk fill, and a small reflection map. */
-export const FORGE_LIGHT = {
-  key: { from: [-0.55, 1, 0.45] as [number, number, number], color: '#ffe9cc', intensity: 3.0 },
-  rim: { from: [0.6, 0.55, -0.8] as [number, number, number], color: '#b4c4e0', intensity: 1.0 },
-  sky: '#b3bccd',
-  ground: '#3a322c',
-  ambient: 0.55,
-  env: 0.75,
-  shadow: { size: 2048, opacity: 0.55, radius: 3 },
-};
-
-function environment(gl: WebGLRenderer): Scene['environment'] {
-  const s = new Scene();
-  const box = (w: number, h: number, c: string, k: number, x: number, y: number, z: number) => {
-    const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(c).multiplyScalar(k) }));
-    m.position.set(x, y, z);
-    m.lookAt(0, 0, 0);
-    s.add(m);
-  };
-  s.add(new Mesh(new SphereGeometry(50, 16, 8), new MeshBasicMaterial({ color: '#2a3140', side: BackSide })));
-  box(100, 100, '#17140f', 1, 0, -20, 0);
-  box(16, 9, '#fff0d8', 7, -14, 20, 12);
-  box(24, 6, '#c0cce4', 3, 16, 12, -20);
-  box(8, 14, '#ffd9b0', 1.6, -24, 6, -6);
-  const pm = new PMREMGenerator(gl);
-  const rt = pm.fromScene(s, 0.03);
-  pm.dispose();
-  return rt.texture;
-}
-
+/**
+ * Shared light for everything drawn under ?art=forge: one sun with a real shadow map fitted to
+ * the view, a small painted sky as the environment map, and filmic tone mapping.
+ * Values are in map/style.ts. Models should use MeshStandardMaterial and set castShadow.
+ */
 export interface ForgeLighting {
-  /** Fits the shadow map to what the camera sees. */
-  update(x: number, z: number, halfW: number, halfDepth: number): void;
+  sun: DirectionalLight;
+  /** Fit the shadow map to what the camera shows. Call once per frame before rendering. */
+  update(cam: Camera): void;
 }
 
 export function createForgeLighting(gl: WebGLRenderer, scene: Scene): ForgeLighting {
-  const L = FORGE_LIGHT;
+  gl.toneMapping = ACESFilmicToneMapping;
+  gl.toneMappingExposure = S.exposure;
   gl.shadowMap.enabled = true;
   gl.shadowMap.type = PCFShadowMap;
-  const key = new DirectionalLight(L.key.color, L.key.intensity);
-  key.castShadow = true;
-  key.shadow.mapSize.set(L.shadow.size, L.shadow.size);
-  key.shadow.radius = L.shadow.radius;
-  const rim = new DirectionalLight(L.rim.color, L.rim.intensity);
-  rim.position.set(...L.rim.from);
-  scene.add(key, key.target, rim, new HemisphereLight(L.sky, L.ground, L.ambient));
-  scene.environment = environment(gl);
-  scene.environmentIntensity = L.env;
-  const catcher = new Mesh(new PlaneGeometry(MAP.size, MAP.size), new ShadowMaterial({ opacity: L.shadow.opacity }));
-  catcher.rotation.x = -Math.PI / 2;
-  catcher.position.set(MAP.size / 2, 0.012, MAP.size / 2);
-  catcher.receiveShadow = true;
-  scene.add(catcher);
+  gl.setClearColor(new Color(S.background));
+
+  scene.environment = paintSky(gl);
+  scene.environmentIntensity = S.sky.intensity;
+
+  const sun = new DirectionalLight(S.sun.color, S.sun.intensity);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(S.shadow.size, S.shadow.size);
+  sun.shadow.bias = S.shadow.bias;
+  sun.shadow.normalBias = S.shadow.normalBias;
+  sun.shadow.radius = S.shadow.softness;
+  scene.add(sun, sun.target);
+
+  // axes of the shadow map in the world, matching how three orients a light camera (up = +y)
+  const dir = new Vector3(...S.sun.from).normalize();
+  const right = new Vector3().crossVectors(new Vector3(0, 1, 0), dir).normalize();
+  const up = new Vector3().crossVectors(dir, right);
+  const p = new Vector3();
+
   return {
-    update(x, z, halfW, halfDepth) {
-      const r = Math.min(MAP.size * 0.75, Math.hypot(halfW, halfDepth) + 3);
-      const c = key.shadow.camera;
-      // snap to whole texels so shadow edges do not crawl while the camera pans
-      const texel = (2 * r) / L.shadow.size;
-      const sx = Math.round(x / texel) * texel;
-      const sz = Math.round(z / texel) * texel;
-      key.target.position.set(sx, 0, sz);
-      key.position.set(sx + L.key.from[0] * 120, L.key.from[1] * 120, sz + L.key.from[2] * 120);
-      c.left = c.bottom = -r;
-      c.right = c.top = r;
-      c.near = 10;
-      c.far = 120 * 1.3 + r * 2;
-      key.shadow.normalBias = texel * 1.2;
+    sun,
+    update(cam) {
+      const b = cam.bounds(3);
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const x of [b.x0, b.x1]) {
+        for (const z of [b.y0, b.y1]) {
+          for (const h of [-8, 10]) {
+            p.set(x, h, z);
+            const u = p.dot(right), v = p.dot(up);
+            x0 = Math.min(x0, u); x1 = Math.max(x1, u);
+            y0 = Math.min(y0, v); y1 = Math.max(y1, v);
+          }
+        }
+      }
+      // sizes move in steps and the center moves in whole texels, so shadow edges do not crawl while panning
+      const step = 1.12;
+      const half = Math.pow(step, Math.ceil(Math.log(Math.max(x1 - x0, y1 - y0) / 2) / Math.log(step)));
+      const texel = (2 * half) / S.shadow.size;
+      const u = Math.round((x0 + x1) / 2 / texel) * texel;
+      const v = Math.round((y0 + y1) / 2 / texel) * texel;
+      sun.target.position.set(0, 0, 0).addScaledVector(right, u).addScaledVector(up, v);
+      const reach = half * 1.5 + S.shadow.reach;
+      sun.position.copy(sun.target.position).addScaledVector(dir, reach);
+      const c = sun.shadow.camera;
+      c.left = c.bottom = -half;
+      c.right = c.top = half;
+      c.near = 1;
+      c.far = reach * 2;
       c.updateProjectionMatrix();
+      sun.target.updateMatrixWorld();
     },
   };
+}
+
+/** A tiny procedural sky: overcast blue above, pale horizon, warm glow around the sun, dark ground. */
+function paintSky(gl: WebGLRenderer) {
+  const s = new Scene();
+  const mat = new ShaderMaterial({
+    side: BackSide,
+    depthWrite: false,
+    uniforms: {
+      uZ: { value: new Color(S.sky.zenith) },
+      uH: { value: new Color(S.sky.horizon) },
+      uG: { value: new Color(S.sky.ground) },
+      uS: { value: new Color(S.sky.glow) },
+      uD: { value: new Vector3(...S.sun.from).normalize() },
+    },
+    vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: /* glsl */ `
+      uniform vec3 uZ; uniform vec3 uH; uniform vec3 uG; uniform vec3 uS; uniform vec3 uD;
+      varying vec3 vD;
+      void main() {
+        vec3 d = normalize(vD);
+        vec3 c = mix(uH, uZ, pow(clamp(d.y, 0.0, 1.0), 0.6));
+        // broken cloud bands give metal and water something to reflect
+        float cl = sin(d.x * 5.0 + 1.3) * sin(d.z * 4.0 + d.x * 3.0) * 0.5 + 0.5;
+        c *= 0.75 + 0.6 * smoothstep(0.35, 0.8, cl);
+        c = mix(c, uG, smoothstep(0.06, -0.06, d.y));
+        float g = max(dot(d, uD), 0.0);
+        c += uS * (pow(g, 6.0) * 0.8 + pow(g, 60.0) * 5.0);
+        gl_FragColor = vec4(c, 1.0);
+      }`,
+  });
+  s.add(new Mesh(new SphereGeometry(10, 48, 24), mat));
+  const pm = new PMREMGenerator(gl);
+  const t = pm.fromScene(s, 0.02).texture;
+  pm.dispose();
+  return t;
 }

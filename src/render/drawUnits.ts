@@ -85,9 +85,19 @@ export function drawUnits(
           const u = units[i];
           const x = cam.sx(u.px + (u.x - u.px) * alpha);
           const y = cam.sy(u.py + (u.y - u.py) * alpha);
-          const len = type === UT.Howitzer ? 1.7 : 1.25;
+          const gun = world.siege && type === UT.Howitzer;
+          const len = (type === UT.Howitzer ? 1.7 : 1.25) + (gun ? 0.7 * u.siege : 0);
+          const aim = gun ? u.turret : u.facing;
           ctx.moveTo(x, y);
-          ctx.lineTo(x + Math.cos(u.facing) * u.radius * z * len, y + Math.sin(u.facing) * u.radius * z * len);
+          ctx.lineTo(x + Math.cos(aim) * u.radius * z * len, y + Math.sin(aim) * u.radius * z * len);
+          if (gun && u.siege > 0) {
+            // trail legs swing out behind the hull while it deploys
+            for (const s of [-1, 1]) {
+              const a = u.facing + Math.PI - s * 0.55 * u.siege;
+              ctx.moveTo(x, y);
+              ctx.lineTo(x + Math.cos(a) * u.radius * z * (1 + 0.9 * u.siege), y + Math.sin(a) * u.radius * z * (1 + 0.9 * u.siege));
+            }
+          }
         }
         ctx.strokeStyle = TEAM_LIGHT[p];
         ctx.lineWidth = Math.max(1.2, (type === UT.Howitzer ? 0.32 : 0.14) * z);
