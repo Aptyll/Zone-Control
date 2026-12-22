@@ -2,7 +2,7 @@ import {
   BufferAttribute, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, type Texture,
 } from 'three';
 
-export const MARK = { ScorchA: 0, ScorchB: 1, Track: 2, Crack: 3 } as const;
+export const MARK = { ScorchA: 0, ScorchB: 1, Track: 2, Crack: 3, ScorchC: 4, ScorchD: 5 } as const;
 
 interface Mark {
   kind: number;
@@ -16,6 +16,7 @@ interface Mark {
   fade: number;
   alpha: number;
   heat: number; // seconds the embers glow
+  rise?: number; // seconds to appear
 }
 
 /** Scorch marks, spade cracks and tyre tracks painted on the ground. A ring buffer: old marks make room for new ones. */
@@ -46,28 +47,25 @@ export class MarkLayer {
         attribute vec4 iPlace; // x, z, half length, half width
         attribute vec4 iMark;  // kind, rotation, alpha, heat
         varying vec2 vUv;
-        varying vec2 vLocal;
         varying vec4 vMark;
         void main() {
           float c = cos(iMark.y), s = sin(iMark.y);
           vec2 q = position.xz * iPlace.zw;
           vec3 p = vec3(iPlace.x + c * q.x - s * q.y, 0.03, iPlace.y + s * q.x + c * q.y);
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
-          vLocal = position.xz;
           vUv = position.xz * 0.496 + 0.5;
           vMark = iMark;
         }`,
       fragmentShader: /* glsl */ `
         uniform sampler2D uAtlas;
         varying vec2 vUv;
-        varying vec2 vLocal;
         varying vec4 vMark;
         void main() {
           vec2 cell = vec2(mod(vMark.x, 2.0), floor(vMark.x / 2.0));
-          vec3 t = texture2D(uAtlas, (cell + vUv) * 0.5).rgb;
-          float a = max(t.r * 0.86, t.b * 0.7) * vMark.z;
-          vec3 c = mix(vec3(0.010, 0.009, 0.009), vec3(0.075, 0.062, 0.050), t.b);
-          float hot = t.g * vMark.w * smoothstep(1.0, 0.15, length(vLocal) * 1.7);
+          vec3 t = texture2D(uAtlas, (cell + vUv) / vec2(2.0, 3.0)).rgb;
+          float a = max(t.r * 0.88, t.b * 0.8) * vMark.z;
+          vec3 c = mix(vec3(0.014, 0.012, 0.011), vec3(0.13, 0.118, 0.102), t.b);
+          float hot = t.g * vMark.w;
           c += vec3(1.0, 0.22, 0.03) * hot * 2.4 + vec3(1.0, 0.6, 0.2) * hot * hot * 1.4;
           a = max(a, hot * 0.9);
           if (a < 0.004) discard;
@@ -103,7 +101,7 @@ export class MarkLayer {
       const o = n * 4;
       A[o] = m.x; A[o + 1] = m.z; A[o + 2] = m.hx; A[o + 3] = m.hz;
       B[o] = m.kind; B[o + 1] = m.rot;
-      B[o + 2] = m.alpha * Math.min(1, age / 0.05) * Math.min(1, (m.seconds - age) / m.fade);
+      B[o + 2] = m.alpha * Math.min(1, age / (m.rise ?? 0.05)) * Math.min(1, (m.seconds - age) / m.fade);
       B[o + 3] = m.heat > 0 ? Math.max(0, 1 - age / m.heat) ** 1.6 : 0;
       n++;
     }

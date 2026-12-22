@@ -10,8 +10,9 @@ background mode also works for the first two).
 | Script | Makes |
 | --- | --- |
 | `build.py --size 2048` | `howitzer.glb` (parts at 3 detail levels, deploy animation) and the three baked maps. `--no-bake` updates only the model |
-| `smoke.py blast`, `puff`, `jet` | Fire and smoke flipbooks from a small fluid simulation. `GRID=84` sets the resolution |
-| `ground.py` | Scorch marks, tire tracks and cracks |
+| `smoke.py blast`, `puff` | Fire and smoke flipbooks from a small fluid simulation. `GRID=84` sets the resolution |
+| `flash.py` | The muzzle flash sheet |
+| `ground.py` | Four scorch marks, a tire track and cracks |
 | `preview.py out p...` | Clay previews at deploy amounts p from 0 to 1 |
 | `check.py` | Lists ground contact and intersecting parts through the whole transform |
 

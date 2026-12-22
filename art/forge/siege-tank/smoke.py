@@ -1,4 +1,4 @@
-"""Simulates the fire and smoke flipbooks used by the Howitzer: python smoke.py blast|puff|jet [out_dir]
+"""Simulates the fire and smoke flipbooks used by the Howitzer: python smoke.py blast|puff [out_dir]
 
 A small 3D fluid solver (advection, buoyancy, vorticity confinement, FFT pressure solve) followed by a
 ray march with self-shadowing from the game's key light, seen from the game's camera pitch.
@@ -17,7 +17,7 @@ OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path
 N = int(os.environ.get("GRID", 88))
 CELL = 128
 FRAMES = 64
-rng = np.random.default_rng({"blast": 5, "puff": 11, "jet": 23}[KIND])
+rng = np.random.default_rng({"blast": 5, "puff": 11}[KIND])
 F = np.float32
 
 x, y, z = np.meshgrid(*[(np.arange(N, dtype=F) + 0.5) / N * 2 - 1] * 3, indexing="ij")  # x right, y up, z toward the viewer
@@ -75,15 +75,6 @@ def start():
         s = 7.0 * N / 88
         v = [s * push * x / 0.25, s * push * ((y + 0.62) / 0.25 + 0.9), s * push * z / 0.25]
         return d * 1.6, d * 1.25, v
-    if KIND == "jet":
-        # muzzle blast along +x, with side lobes from the brake ports
-        r = np.sqrt((x + 0.70) ** 2 * 0.5 + y**2 * 3.0 + z**2 * 3.0)
-        side = np.sqrt((x + 0.72) ** 2 * 9 + y**2 * 5 + z**2 * 1.1)
-        d = np.clip((0.22 + 0.04 * n1 - r) * 12, 0, 1) + 0.8 * np.clip((0.26 + 0.05 * n2 - side) * 10, 0, 1)
-        core = np.exp(-(r / 0.24) ** 2)
-        lobe = np.exp(-(side / 0.26) ** 2)
-        v = [15 * core * (1 + 0.3 * n2) - 2.0 * lobe, 5 * core * y / 0.2 + 1.5 * lobe * n1, 5 * core * z / 0.2 + 9 * lobe * np.sign(z)]
-        return np.clip(d, 0, 1) * 1.1, np.clip(d, 0, 1) * 1.2, v
     r = np.sqrt(x**2 + (y + 0.30) ** 2 + z**2)
     d = np.clip((0.33 + 0.07 * n1 - r) * 7, 0, 1)
     push = np.exp(-(r / 0.36) ** 2)
@@ -93,14 +84,12 @@ def start():
 
 PAR = {  # steps per frame, buoyancy, density decay, cooling, confinement, drag
     "blast": (2, 0.060, 0.990, 0.945, 0.30, 0.93),
-    "jet": (1, 0.020, 0.975, 0.80, 0.22, 0.86),
     "puff": (1, 0.004, 0.992, 0.9, 0.22, 0.94),
 }[KIND]
 
-STIR = {"blast": 0.55, "jet": 0.35, "puff": 0.30}[KIND]
+STIR = {"blast": 0.55, "puff": 0.30}[KIND]
 SWELL = {
     "blast": lambda f: 0.30 * np.exp(-f / 3.2) + 0.012 * np.exp(-f / 16),
-    "jet": lambda f: 0.36 * np.exp(-f / 1.8) + 0.02 * np.exp(-f / 14),
     "puff": lambda f: 0.050 * np.exp(-f / 9) + 0.006,
 }[KIND]
 
@@ -108,12 +97,10 @@ SWELL = {
 PITCH = np.radians(60)
 ca, sa = np.cos(PITCH), np.sin(PITCH)
 VIEW = np.array([[1, 0, 0], [0, ca, sa], [0, -sa, ca]])  # rows: screen right, screen up, toward the viewer
-if KIND == "jet":
-    VIEW = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]])  # straight down: it gets turned to the firing direction
 light = VIEW @ (np.array([-0.45, 1, 0.55]) / np.linalg.norm([0.45, 1, 0.55]))
 if light[2] < 0.3:
     light[2] = 0.3
-R3 = VIEW.T * {"blast": 0.80, "puff": 0.74, "jet": 0.88}[KIND]  # below 1 zooms in on the cloud
+R3 = VIEW.T * {"blast": 0.80, "puff": 0.74}[KIND]  # below 1 zooms in on the cloud
 CEN = np.full(3, (N - 1) / 2)
 
 

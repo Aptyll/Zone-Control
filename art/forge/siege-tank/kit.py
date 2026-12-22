@@ -6,7 +6,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 # Material slots. Order matters: the bake script looks materials up by these names.
-SLOTS = ["team", "plate", "metal", "dark", "steel", "rubber", "glass", "glow", "mark", "warn"]
+SLOTS = ["team", "plate", "metal", "dark", "steel", "barrel", "rubber", "glass", "glow", "mark", "warn"]
 
 
 def rot(deg, axis):

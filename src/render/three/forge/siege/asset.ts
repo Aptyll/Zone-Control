@@ -37,7 +37,7 @@ function texture(loader: TextureLoader, name: string, srgb: boolean): Promise<Te
 }
 
 /** Loads one of the simulated smoke flipbooks. */
-export function loadFlipbook(name: 'blast' | 'puff' | 'jet'): Promise<Texture> {
+export function loadFlipbook(name: 'blast' | 'puff' | 'flash'): Promise<Texture> {
   return texture(new TextureLoader(), name, false).then((t) => {
     t.generateMipmaps = true;
     return t;

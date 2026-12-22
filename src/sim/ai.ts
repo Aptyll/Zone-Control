@@ -334,9 +334,18 @@ export class AIController {
     }
   }
 
+  /**
+   * On a push the guns take turns packing up and moving forward, so two dug-in gun lines cannot trade shells forever.
+   * Every gun gets its own slot in a shared cycle, which keeps most of them firing while a few move.
+   */
+  private siegeAdvancing(w: World, u: Unit): boolean {
+    const cycle = SIEGE.aiAdvanceEvery * SIM_HZ;
+    return (w.tick + u.id * 0.618 * cycle) % cycle < SIEGE.aiAdvanceSeconds * SIM_HZ;
+  }
+
   /** A Howitzer that is deployed (or deploying) and has had something to shoot at recently stays put. */
   private holdingSiege(w: World, u: Unit): boolean {
-    return u.type === UT.Howitzer && u.siegeGoal === 1 && (u.siege < 1 || w.tick - u.lastTargetTick < SIEGE.aiIdleSeconds * SIM_HZ);
+    return !this.siegeAdvancing(w, u) && u.type === UT.Howitzer && u.siegeGoal === 1 && (u.siege < 1 || w.tick - u.lastTargetTick < SIEGE.aiIdleSeconds * SIM_HZ);
   }
 
   /** Deploys Howitzers once something is in siege range but not on top of them. Move orders pack them up. */
@@ -346,6 +355,7 @@ export class AIController {
     const ids: number[] = [];
     for (const u of army) {
       if (u.type !== UT.Howitzer || u.siegeGoal === 1) continue;
+      if (pushing && this.siegeAdvancing(w, u)) continue;
       let near = Infinity;
       for (const e of enemies) near = Math.min(near, w.unitEdgeDist(u, e));
       if (near < SIEGE.deployed.minRange + 1) continue;

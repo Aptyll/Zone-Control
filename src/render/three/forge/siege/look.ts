@@ -3,7 +3,7 @@ export const LOOK = {
   scale: 1,
   /** Pixels per world unit (times device pixel ratio) from which each detail level is used. */
   lod: { near: 44, mid: 15, maxNear: 24 },
-  paint: { gain: 0.74, saturation: 1.12, burnt: [0.018, 0.016, 0.015] as const },
+  paint: { gain: 0.6, saturation: 0.86, burnt: [0.034, 0.030, 0.027] as const },
   glow: { color: [1.0, 0.42, 0.1] as const, packed: 1.2, deployed: 3.2 },
 
   /** Barrel kick: out fast, back slow, like a real recoil brake and recuperator. */
@@ -23,7 +23,7 @@ export const LOOK = {
   wreck: { burn: 0.5, seconds: 9, ash: 2.6 },
   smokeBelow: 0.5, // share of health under which the engine smokes
 
-  shell: { length: 0.5, radius: 0.085, trailEvery: 0.13 },
+  shell: { length: 0.5, radius: 0.085, trailEvery: 0.075 },
   scorch: { seconds: 38, fade: 12, max: 90, emberSeconds: 1.5 },
   tracks: { max: 900, spacing: 0.34, seconds: 14, alpha: 0.3 },
   shake: 0.13,
