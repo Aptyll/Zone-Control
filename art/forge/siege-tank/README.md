@@ -1,0 +1,23 @@
+# Forge Howitzer
+
+An original six-wheeled gun carrier. It digs in by swinging two trail legs out from its flanks, kneeling on its
+suspension and dropping a front blade, then raises and extends the gun. Everything is made by scripts, so every
+file in `public/forge/siege-tank/` can be rebuilt. No downloaded models, textures or sounds are used.
+
+Needs Python 3.13 with `pip install bpy pillow numpy scipy` (Blender 5.3 as a module; a normal Blender in
+background mode also works for the first two).
+
+| Script | Makes |
+| --- | --- |
+| `build.py --size 2048` | `howitzer.glb` (parts at 3 detail levels, deploy animation) and the three baked maps. `--no-bake` updates only the model |
+| `smoke.py blast`, `puff`, `jet` | Fire and smoke flipbooks from a small fluid simulation. `GRID=84` sets the resolution |
+| `ground.py` | Scorch marks, tire tracks and cracks |
+| `preview.py out p...` | Clay previews at deploy amounts p from 0 to 1 |
+| `check.py` | Lists ground contact and intersecting parts through the whole transform |
+
+`kit.py` has the modeling helpers, `model.py` the parts, `surface.py` the materials, and `pose.py` the transform.
+
+The whole transform is a function of one number, 0 packed to 1 deployed. The simulation owns that number
+(`Unit.siege`), so an order that interrupts the transform just runs it backwards and nothing can pop.
+The renderer is in `src/render/three/forge/siege/`; its look numbers are in `look.ts`, gameplay numbers in `SIEGE`
+in `src/config.ts`.

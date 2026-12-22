@@ -1,6 +1,6 @@
 import {
   BUILD, COMBAT, COUNTERS, COUNTER_MULT, CRYSTALS, CRYSTAL_PICKUP_RADIUS, DT, LIMITS, MAP, MAX_PLAYERS, RING_SPAWN,
-  NUKE, SHIELD, SIM_HZ, START, ST, STRUCT_STATS, SUPPLY, UNIT_STATS, UPGRADES, UPGRADE_EFFECTS, UT, upgradeCost,
+  NUKE, SHIELD, SIEGE, SIM_HZ, START, ST, STRUCT_STATS, SUPPLY, UNIT_STATS, UPGRADES, UPGRADE_EFFECTS, UT, upgradeCost,
   type Difficulty, type StructType, type UnitType,
 } from '../config';
 import { Order, Player, Projectile, Structure, Unit, type Crystal, type NukeStrike, type SimEvent } from './entities';
@@ -15,12 +15,15 @@ export interface WorldOptions {
   /** Difficulty per AI player; index 0 is ignored when the human plays. */
   difficulties?: Difficulty[];
   humanPlayer?: boolean;
+  /** Gives Howitzers their deployable siege mode (SIEGE in config). Off by default: balance is unchanged. */
+  siege?: boolean;
 }
 
 export type Command =
   | { t: 'move'; player: number; units: number[]; x: number; y: number; attack: boolean }
   | { t: 'attack'; player: number; units: number[]; target: number; isStruct: boolean }
   | { t: 'stop'; player: number; units: number[] }
+  | { t: 'deploy'; player: number; units: number[]; on: boolean }
   | { t: 'rally'; player: number; x: number; y: number };
 
 const counterTable: number[][] = (() => {
@@ -30,6 +33,7 @@ const counterTable: number[][] = (() => {
 })();
 
 export class World {
+  readonly siege: boolean;
   readonly map: MapData;
   readonly rng: Rng;
   readonly players: Player[] = [];
@@ -65,6 +69,7 @@ export class World {
   private shieldVersion = -1;
 
   constructor(opts: WorldOptions = {}) {
+    this.siege = opts.siege ?? false;
     this.rng = new Rng(opts.seed ?? MAP.seed);
     this.map = buildMap();
     for (let i = 0; i < LIMITS.maxUnits; i++) this.units.push(new Unit(i));
@@ -266,7 +271,7 @@ export class World {
     u.vx = u.vy = 0;
     u.facing = Math.atan2(MAP.size / 2 - y, MAP.size / 2 - x);
     u.hp = this.maxHp(owner, type);
-    u.radius = st.radius;
+    u.radius = this.siege && type === UT.Howitzer ? SIEGE.radius : st.radius;
     u.cooldown = 0;
     u.slowUntil = 0;
     u.slowFactor = 1;
@@ -287,6 +292,10 @@ export class World {
     u.buildSite = -1;
     u.channelLeft = 0;
     u.task = 0;
+    u.siege = u.pSiege = u.siegeGoal = 0;
+    u.turret = u.pTurret = u.pFacing = u.facing;
+    u.turnError = 0;
+    u.lastShotTick = u.lastTargetTick = -9999;
     if (id + 1 > this.unitHigh) this.unitHigh = id + 1;
     const p = this.players[owner];
     p.supplyUsed += st.supply;
@@ -396,6 +405,22 @@ export class World {
           const u = this.units[id];
           if (!u || !u.alive || u.owner !== cmd.player) continue;
           if (u.type === UT.Builder) this.cancelBuilderTask(u);
+          u.target = -1;
+          u.forcedTarget = false;
+          this.setIdle(u);
+        }
+        break;
+      }
+      case 'deploy': {
+        if (!this.siege) return;
+        for (const id of cmd.units) {
+          const u = this.units[id];
+          if (!u || !u.alive || u.owner !== cmd.player || u.type !== UT.Howitzer) continue;
+          const goal = cmd.on ? 1 : 0;
+          if (u.siegeGoal !== goal) {
+            u.siegeGoal = goal;
+            this.events.push({ t: 'siege', owner: u.owner, unit: u.id, x: u.x, y: u.y, deploy: cmd.on });
+          }
           u.target = -1;
           u.forcedTarget = false;
           this.setIdle(u);
@@ -560,7 +585,8 @@ export class World {
         this.updateBuilder(u);
         continue;
       }
-      this.updateCombatUnit(u, tick);
+      if (this.siege && u.type === UT.Howitzer) this.updateSiegeHowitzer(u, tick);
+      else this.updateCombatUnit(u, tick);
     }
   }
 
@@ -1023,7 +1049,7 @@ export class World {
     const p = this.allocProjectile();
     u.cooldown = this.unitCooldownTicks(u.owner, u.type);
     const st = UNIT_STATS[u.type];
-    this.events.push({ t: 'shot', owner: u.owner, type: u.type, x: u.x, y: u.y, tx, ty });
+    this.events.push({ t: 'shot', owner: u.owner, type: u.type, x: u.x, y: u.y, tx, ty, unit: u.id });
     if (!p) return;
     p.alive = true;
     p.owner = u.owner;
@@ -1039,6 +1065,200 @@ export class World {
     p.speed = st.projectileSpeed;
     p.damage = this.unitDamage(u.owner, u.type);
     p.splash = this.unitSplash(u.owner, u.type);
+    p.sx = p.x;
+    p.sy = p.y;
+    p.launchHeight = p.arcHeight = 0;
+  }
+
+  // ------------------------------------------------------------------ Howitzer siege mode
+
+  isDeployed(u: Unit): boolean {
+    return u.siegeGoal === 1 && u.siege >= 1;
+  }
+
+  /** Range of a siege Howitzer in either mode, upgrades included. */
+  siegeRange(owner: number, deployed: boolean): number {
+    const mode = deployed ? SIEGE.deployed : SIEGE.mobile;
+    return mode.range + this.unitRange(owner, UT.Howitzer) - UNIT_STATS[UT.Howitzer].range;
+  }
+
+  /** Nearest enemy unit whose edge lies between two distances from this unit's edge, or -1. */
+  private findUnitInBand(u: Unit, min: number, max: number): number {
+    const n = this.hash.query(u.x, u.y, max + u.radius + SIEGE.radius, this.qbuf);
+    let best = -1;
+    let bestD = Infinity;
+    for (let k = 0; k < n; k++) {
+      const v = this.units[this.qbuf[k]];
+      if (!v.alive || v.owner === u.owner) continue;
+      const d = this.unitEdgeDist(u, v);
+      if (d >= min && d <= max && d < bestD) {
+        bestD = d;
+        best = v.id;
+      }
+    }
+    return best;
+  }
+
+  /**
+   * One tick of a Howitzer in a siege world. It moves and fires like any unit while packed. Deploying
+   * and packing drive `siege` between 0 and 1 and can be reversed at any point. Move orders pack it up
+   * first, so a player never has to remember to undeploy.
+   */
+  private updateSiegeHowitzer(u: Unit, tick: number): void {
+    u.pSiege = u.siege;
+    u.pTurret = u.turret;
+    u.pFacing = u.facing;
+    if (!this.targetValid(u)) {
+      if (u.forcedTarget) this.setIdle(u);
+      u.target = -1;
+    }
+
+    const wantsMove = u.order === Order.Move || u.order === Order.AttackMove;
+    if (wantsMove && u.siegeGoal === 1) this.packUp(u);
+    if (u.siegeGoal === 1) u.siege = Math.min(1, u.siege + DT / SIEGE.deployTime);
+    else u.siege = Math.max(0, u.siege - DT / SIEGE.packTime);
+
+    const anchored = u.siegeGoal === 1 || u.siege > 0;
+    const mode = u.siegeGoal === 1 ? SIEGE.deployed : SIEGE.mobile;
+    const range = this.siegeRange(u.owner, u.siegeGoal === 1);
+
+    if ((u.order === Order.Idle || u.order === Order.AttackMove) && (tick + u.acquirePhase) % COMBAT.acquireEveryTicks === 0) {
+      const d = u.target >= 0 ? this.targetDist(u) : Infinity;
+      if (u.targetIsStruct || d > range || d < mode.minRange) {
+        // an anchored gun only looks at what it can hit; a packed one also closes in on nearby enemies
+        const reach = anchored ? range : Math.max(COMBAT.acquireMin, range + COMBAT.acquireExtra);
+        const e = this.findUnitInBand(u, mode.minRange, reach);
+        if (e >= 0) {
+          u.target = e;
+          u.targetIsStruct = false;
+        } else {
+          u.target = this.findEnemyStruct(u.owner, u.x, u.y, reach + u.radius);
+          u.targetIsStruct = u.target >= 0;
+        }
+      }
+    }
+
+    let aim = u.siegeGoal === 1 ? u.turret : u.facing; // packed guns rest facing forward
+    let chase = false;
+    if (u.target >= 0) {
+      const [tx, ty] = this.targetPoint(u);
+      const dist = this.targetDist(u);
+      const inRange = dist <= range && dist >= mode.minRange;
+      if (u.forcedTarget && dist > range) {
+        if (u.siegeGoal === 1) this.packUp(u);
+        chase = true;
+      } else if (!u.forcedTarget && dist > range) {
+        const far = dist > range + COMBAT.acquireExtra + 4;
+        const strayed = u.order === Order.Idle && (u.x - u.anchorX) ** 2 + (u.y - u.anchorY) ** 2 > COMBAT.idleLeash ** 2;
+        if (anchored || far || strayed) u.target = -1;
+        else chase = true;
+        if (strayed) this.orderMove(u, u.anchorX, u.anchorY, false, this.getField(u.anchorX, u.anchorY), this.nextGroup++, 1);
+      }
+      if (u.target >= 0) {
+        const [px, py] = this.turretPivot(u);
+        aim = Math.atan2(ty - py, tx - px);
+        u.lastTargetTick = tick;
+        const ready = u.siegeGoal === 1 ? u.siege >= 1 : u.siege <= 0;
+        if (inRange) {
+          u.turret = turnToward(u.turret, aim, mode.turretRate * DT);
+          u.vx = u.vy = 0;
+          if (ready && u.cooldown <= 0 && Math.abs(angleDiff(u.turret, aim)) <= SIEGE.aimTolerance) this.fireSiege(u, tx, ty, mode);
+          return;
+        }
+      }
+    }
+    u.turret = turnToward(u.turret, aim, mode.turretRate * DT);
+
+    if (anchored) {
+      u.vx = u.vy = 0;
+      return;
+    }
+    const slowed = u.slowUntil > tick ? u.slowFactor : 1;
+    const speed = SIEGE.speed * slowed * Math.max(SIEGE.minTurnSpeed, Math.cos(u.turnError));
+    const heading = u.facing;
+    if (chase) this.driveToward(u, speed);
+    else this.moveAlongOrder(u, speed);
+    // the hull swings around instead of snapping, and slows down while it does
+    u.turnError = u.vx || u.vy ? angleDiff(heading, Math.atan2(u.vy, u.vx)) : 0;
+    u.facing = u.vx || u.vy ? turnToward(heading, Math.atan2(u.vy, u.vx), SIEGE.hullTurnRate * DT) : heading;
+  }
+
+  private packUp(u: Unit): void {
+    u.siegeGoal = 0;
+    this.events.push({ t: 'siege', owner: u.owner, unit: u.id, x: u.x, y: u.y, deploy: false });
+  }
+
+  private turretPivot(u: Unit): [number, number] {
+    return [u.x + Math.cos(u.facing) * SIEGE.turretX, u.y + Math.sin(u.facing) * SIEGE.turretX];
+  }
+
+  private targetPoint(u: Unit): [number, number] {
+    if (!u.targetIsStruct) return [this.units[u.target].x, this.units[u.target].y];
+    const s = this.structures[u.target];
+    return [clamp(u.x, s.x - s.half, s.x + s.half), clamp(u.y, s.y - s.half, s.y + s.half)];
+  }
+
+  private targetDist(u: Unit): number {
+    if (!u.targetIsStruct) return this.unitEdgeDist(u, this.units[u.target]);
+    const [tx, ty] = this.targetPoint(u);
+    return Math.hypot(tx - u.x, ty - u.y) - u.radius;
+  }
+
+  /** Straight at the target when close, along a flow field when it is far away. */
+  private driveToward(u: Unit, speed: number): void {
+    const [tx, ty] = this.targetPoint(u);
+    let dx = tx - u.x;
+    let dy = ty - u.y;
+    if (Math.hypot(dx, dy) > 14) {
+      if (!u.field || ((u.field.version !== this.structVersion || u.goalX !== tx || u.goalY !== ty) && this.tick % 15 === u.id % 15)) {
+        u.field = this.getField(tx, ty);
+        u.goalX = tx;
+        u.goalY = ty;
+      }
+      const c = this.flow.cellOf(u.x, u.y);
+      if (u.field.dirX[c] || u.field.dirY[c]) {
+        dx = u.field.dirX[c];
+        dy = u.field.dirY[c];
+      }
+    }
+    const l = Math.hypot(dx, dy) || 1;
+    u.vx = (dx / l) * speed;
+    u.vy = (dy / l) * speed;
+    u.x += u.vx * DT;
+    u.y += u.vy * DT;
+  }
+
+  private fireSiege(u: Unit, tx: number, ty: number, mode: typeof SIEGE.mobile): void {
+    const base = UNIT_STATS[UT.Howitzer];
+    u.cooldown = Math.round(mode.cooldown * SIM_HZ);
+    u.lastShotTick = this.tick;
+    const [px, py] = this.turretPivot(u);
+    const sx = px + Math.cos(u.turret) * mode.muzzle;
+    const sy = py + Math.sin(u.turret) * mode.muzzle;
+    if (!u.targetIsStruct) {
+      // aimed at the ground where the target is heading, so fast units can still dodge
+      const v = this.units[u.target];
+      const flight = Math.hypot(tx - sx, ty - sy) / mode.projectileSpeed;
+      tx = clamp(tx + v.vx * flight * SIEGE.lead, 0, MAP.size);
+      ty = clamp(ty + v.vy * flight * SIEGE.lead, 0, MAP.size);
+    }
+    this.events.push({ t: 'shot', owner: u.owner, type: u.type, x: sx, y: sy, tx, ty, unit: u.id });
+    const p = this.allocProjectile();
+    if (!p) return;
+    p.alive = true;
+    p.owner = u.owner;
+    p.srcType = u.type;
+    p.x = p.px = p.sx = sx;
+    p.y = p.py = p.sy = sy;
+    p.tx = tx;
+    p.ty = ty;
+    p.target = u.targetIsStruct ? u.target : -1;
+    p.targetIsStruct = u.targetIsStruct;
+    p.speed = mode.projectileSpeed;
+    p.damage = mode.damage + this.unitDamage(u.owner, u.type) - base.damage;
+    p.splash = mode.splash + this.unitSplash(u.owner, u.type) - base.splash;
+    p.launchHeight = mode.muzzleHeight;
+    p.arcHeight = Math.hypot(tx - sx, ty - sy) * mode.arc;
   }
 
   private allocProjectile(): Projectile | null {
@@ -1093,8 +1313,8 @@ export class World {
 
   private impact(p: Projectile): void {
     if (p.splash > 0) {
-      this.events.push({ t: 'hit', x: p.x, y: p.y, splash: p.splash, owner: p.owner });
-      const n = this.hash.query(p.x, p.y, p.splash + 1.2, this.qbuf);
+      this.events.push({ t: 'hit', x: p.x, y: p.y, splash: p.splash, owner: p.owner, type: p.srcType, arc: p.arcHeight > 0 });
+      const n = this.hash.query(p.x, p.y, p.splash + (this.siege ? SIEGE.radius : 1.2), this.qbuf);
       for (let k = 0; k < n; k++) {
         const v = this.units[this.qbuf[k]];
         if (!v.alive || v.owner === p.owner) continue; // no friendly fire
@@ -1109,7 +1329,7 @@ export class World {
       }
       return;
     }
-    this.events.push({ t: 'hit', x: p.x, y: p.y, splash: 0, owner: p.owner });
+    this.events.push({ t: 'hit', x: p.x, y: p.y, splash: 0, owner: p.owner, type: p.srcType, arc: false });
     if (p.target < 0) return;
     if (p.targetIsStruct) {
       const s = this.structures[p.target];
@@ -1436,7 +1656,7 @@ export class World {
     const fw = this.flow.w;
     const cs = MAP.flowCell;
     const rocks = this.map.rocks;
-    const maxR = 1.2;
+    const maxR = this.siege ? SIEGE.radius : 1.2;
     for (let i = 0; i < this.unitHigh; i++) {
       const a = units[i];
       if (!a.alive) continue;
@@ -1472,6 +1692,11 @@ export class World {
         } else if (bStill && !aStill) {
           wa = 0.75;
           wb = 0.25;
+        }
+        if (this.siege && (a.siege > 0 || b.siege > 0) && !(a.siege > 0 && b.siege > 0)) {
+          // a gun dug into the ground does not budge; the other unit goes around
+          wa = a.siege > 0 ? 0 : 1;
+          wb = 1 - wa;
         }
         a.x -= nx * overlap * wa;
         a.y -= ny * overlap * wa;
@@ -1588,6 +1813,19 @@ function pushOutOfRect(u: Unit, sx: number, sy: number, half: number): void {
   const py = half - Math.abs(dy);
   if (px < py) u.x = sx + Math.sign(dx || 1) * (half + u.radius);
   else u.y = sy + Math.sign(dy || 1) * (half + u.radius);
+}
+
+/** Signed shortest turn from angle a to angle b, in (-PI, PI]. */
+export function angleDiff(a: number, b: number): number {
+  let d = (b - a) % (2 * Math.PI);
+  if (d > Math.PI) d -= 2 * Math.PI;
+  else if (d <= -Math.PI) d += 2 * Math.PI;
+  return d;
+}
+
+function turnToward(from: number, to: number, maxStep: number): number {
+  const d = angleDiff(from, to);
+  return Math.abs(d) <= maxStep ? to : from + Math.sign(d) * maxStep;
 }
 
 export function clamp(v: number, a: number, b: number): number {

@@ -1,0 +1,222 @@
+import {
+  DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshDepthMaterial, MeshStandardMaterial, RGBADepthPacking, Vector2,
+  type Material, type WebGLProgramParametersWithUniforms,
+} from 'three';
+import type { HowitzerAsset } from './asset';
+import { LOOK } from './look';
+
+/** Everything the vertex shader needs to pose one Howitzer. */
+export interface TankPose {
+  x: number;
+  z: number;
+  heave: number;
+  hull: number; // world yaw
+  turret: number; // yaw relative to the hull
+  siege: number; // 0 packed, 1 deployed
+  lift: number; // extra gun elevation, radians
+  recoil: number;
+  drum: number;
+  wheelL: number;
+  wheelR: number;
+  pitch: number;
+  roll: number;
+  color: readonly number[];
+  shade: number;
+  burn: number;
+  glow: number;
+}
+
+const VERTEX_HEAD = /* glsl */ `
+  attribute vec3 aPart;
+  attribute vec4 iPlace;  // x, z, hull yaw, siege
+  attribute vec4 iGun;    // turret yaw, extra elevation, recoil, drum
+  attribute vec4 iBody;   // left wheels, right wheels, pitch, roll
+  attribute vec4 iLook;   // heave, shade, burn, glow
+  attribute vec3 iTint;
+  uniform sampler2D uPose;
+  uniform float uFrames;
+  uniform float uCradle;
+  uniform float uTurretX;
+  varying vec3 vTint;
+  varying vec4 vLook;
+  varying float vGlow;
+  vec3 qrot(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+  vec3 yaw(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(c * v.x - s * v.z, v.y, s * v.x + c * v.z); }
+  vec3 tip(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(c * v.x - s * v.y, s * v.x + c * v.y, v.z); }
+  void track(float part, out vec4 q, out vec3 t) {
+    float f = clamp(iPlace.w, 0.0, 1.0) * (uFrames - 1.0);
+    int a = int(floor(f));
+    int b = min(a + 1, int(uFrames) - 1);
+    int row = int(part + 0.5) * 2;
+    float k = fract(f);
+    q = normalize(mix(texelFetch(uPose, ivec2(a, row), 0), texelFetch(uPose, ivec2(b, row), 0), k));
+    t = mix(texelFetch(uPose, ivec2(a, row + 1), 0).xyz, texelFetch(uPose, ivec2(b, row + 1), 0).xyz, k);
+  }
+  void poseTank(inout vec3 p, inout vec3 n) {
+    float kind = aPart.y;
+    if (kind > 3.5 && kind < 4.5) {
+      vec4 qr; vec3 tr;
+      track(aPart.x, qr, tr);
+      float a = tr.z < 0.0 ? iBody.x : iBody.y;
+      p = tip(p, -a);
+      n = tip(n, -a);
+    } else if (kind > 4.5) {
+      float c = cos(iGun.w), s = sin(iGun.w);
+      p.yz = vec2(c * p.y - s * p.z, s * p.y + c * p.z);
+      n.yz = vec2(c * n.y - s * n.z, s * n.y + c * n.z);
+    }
+    vec4 q; vec3 t;
+    track(aPart.x, q, t);
+    p = qrot(q, p) + t;
+    n = qrot(q, n);
+    if (kind > 1.5 && kind < 3.5) {
+      vec4 cq; vec3 ct;
+      track(uCradle, cq, ct);
+      p = ct + tip(p - ct, iGun.y);
+      n = tip(n, iGun.y);
+      if (kind > 2.5) p -= tip(qrot(cq, vec3(1.0, 0.0, 0.0)), iGun.y) * iGun.z;
+    }
+    bool onTurret = (kind > 0.5 && kind < 3.5) || kind > 4.5;
+    if (onTurret) {
+      p.x -= uTurretX;
+      p = yaw(p, iGun.x);
+      n = yaw(n, iGun.x);
+      p.x += uTurretX;
+    }
+    if (kind < 3.5 || kind > 4.5) {
+      // the body rocks around its rear contact, the wheels stay planted
+      p.x += 1.4;
+      p = tip(p, iBody.z);
+      n = tip(n, iBody.z);
+      p.x -= 1.4;
+      float c = cos(iBody.w), s = sin(iBody.w);
+      p.yz = vec2(c * p.y - s * p.z, s * p.y + c * p.z);
+      n.yz = vec2(c * n.y - s * n.z, s * n.y + c * n.z);
+    }
+    p = yaw(p, iPlace.z);
+    n = yaw(n, iPlace.z);
+    p += vec3(iPlace.x, iLook.x, iPlace.y);
+    vTint = iTint;
+    vLook = iLook;
+    vGlow = aPart.z;
+  }`;
+
+/** Many Howitzers, each in its own pose, in one draw call per detail level (plus one for shadows). */
+export class TankLayer {
+  readonly meshes: Mesh[] = [];
+  private attrs: Array<{ a: InstancedBufferAttribute; size: number }> = [];
+  private place: Float32Array;
+  private gun: Float32Array;
+  private body: Float32Array;
+  private look: Float32Array;
+  private tint: Float32Array;
+  private n = 0;
+  readonly material: MeshStandardMaterial;
+
+  constructor(asset: HowitzerAsset, readonly capacity: number, turretX: number) {
+    const make = (size: number) => {
+      const a = new InstancedBufferAttribute(new Float32Array(capacity * size), size);
+      a.setUsage(DynamicDrawUsage);
+      this.attrs.push({ a, size });
+      return a;
+    };
+    const [place, gun, body, look, tint] = [make(4), make(4), make(4), make(4), make(3)];
+    this.place = place.array as Float32Array;
+    this.gun = gun.array as Float32Array;
+    this.body = body.array as Float32Array;
+    this.look = look.array as Float32Array;
+    this.tint = tint.array as Float32Array;
+
+    const uniforms = {
+      uPose: { value: asset.pose },
+      uFrames: { value: asset.frames },
+      uCradle: { value: asset.cradle },
+      uTurretX: { value: turretX },
+    };
+    const vertex = (s: WebGLProgramParametersWithUniforms) => {
+      Object.assign(s.uniforms, uniforms);
+      s.vertexShader = s.vertexShader
+        .replace('#include <common>', `#include <common>\n${VERTEX_HEAD}`)
+        .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal; vec3 posed = position; poseTank(posed, objectNormal);')
+        .replace('#include <begin_vertex>', 'vec3 transformed = posed;');
+    };
+    const mat = (this.material = new MeshStandardMaterial({
+      map: asset.color, normalMap: asset.normal, aoMap: asset.orm, roughnessMap: asset.orm, metalnessMap: asset.orm,
+      roughness: 1, metalness: 1, normalScale: new Vector2(1, 1), envMapIntensity: 1,
+    }));
+    const P = LOOK.paint;
+    const v3 = (c: readonly number[]) => `vec3(${c.map((x) => x.toFixed(4)).join(', ')})`;
+    mat.onBeforeCompile = (s) => {
+      vertex(s);
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vTint;\nvarying vec4 vLook;\nvarying float vGlow;')
+        .replace('#include <map_fragment>', /* glsl */ `
+          vec4 skin = texture2D(map, vMapUv);
+          float paint = clamp(skin.a * 2.0 - 1.0, 0.0, 1.0);
+          float grey = dot(vTint, vec3(0.3, 0.55, 0.15));
+          vec3 coat = mix(vec3(grey), vTint, ${P.saturation.toFixed(3)}) * ${P.gain.toFixed(3)};
+          diffuseColor.rgb = mix(skin.rgb, skin.rgb * coat * 1.9, paint) * vLook.y;
+          diffuseColor.rgb = mix(diffuseColor.rgb, ${v3(P.burnt)} + skin.rgb * 0.05, vLook.z);`)
+        .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += ${v3(LOOK.glow.color)} * (vGlow * vLook.w);`);
+    };
+    mat.customProgramCacheKey = () => 'forge-howitzer';
+    const depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
+    depth.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, uniforms);
+      s.vertexShader = s.vertexShader
+        .replace('#include <common>', `#include <common>\n${VERTEX_HEAD}`)
+        .replace('#include <begin_vertex>', 'vec3 transformed = position; vec3 posedNormal = normal; poseTank(transformed, posedNormal);');
+    };
+    depth.customProgramCacheKey = () => 'forge-howitzer-depth';
+
+    for (const lod of asset.lods) {
+      const g = new InstancedBufferGeometry();
+      for (const k of ['position', 'normal', 'uv', 'aPart']) g.setAttribute(k, lod.getAttribute(k));
+      g.setIndex(lod.index);
+      g.setAttribute('iPlace', place);
+      g.setAttribute('iGun', gun);
+      g.setAttribute('iBody', body);
+      g.setAttribute('iLook', look);
+      g.setAttribute('iTint', tint);
+      g.instanceCount = 0;
+      const m = new Mesh(g, mat as Material);
+      m.customDepthMaterial = depth;
+      m.castShadow = m.receiveShadow = true;
+      m.frustumCulled = false;
+      m.visible = false;
+      this.meshes.push(m);
+    }
+  }
+
+  begin(): void {
+    this.n = 0;
+  }
+
+  add(t: TankPose): void {
+    if (this.n >= this.capacity) return;
+    const o = this.n * 4;
+    this.place[o] = t.x; this.place[o + 1] = t.z; this.place[o + 2] = t.hull; this.place[o + 3] = t.siege;
+    this.gun[o] = t.turret; this.gun[o + 1] = t.lift; this.gun[o + 2] = t.recoil; this.gun[o + 3] = t.drum;
+    this.body[o] = t.wheelL; this.body[o + 1] = t.wheelR; this.body[o + 2] = t.pitch; this.body[o + 3] = t.roll;
+    this.look[o] = t.heave; this.look[o + 1] = t.shade; this.look[o + 2] = t.burn; this.look[o + 3] = t.glow;
+    this.tint.set(t.color as ArrayLike<number>, this.n * 3);
+    this.n++;
+  }
+
+  /** `density` is physical pixels per world unit; it picks the detail level for the whole layer. */
+  end(density: number): void {
+    const L = LOOK.lod;
+    const level = density >= L.near && this.n <= L.maxNear ? 0 : density >= L.mid ? 1 : 2;
+    this.meshes.forEach((m, i) => {
+      m.visible = i === level && this.n > 0;
+      (m.geometry as InstancedBufferGeometry).instanceCount = this.n;
+    });
+    for (const { a, size } of this.attrs) {
+      a.clearUpdateRanges();
+      if (this.n) {
+        a.addUpdateRange(0, this.n * size);
+        a.needsUpdate = true;
+      }
+    }
+  }
+}

@@ -1,5 +1,6 @@
 import { SIM_HZ, ST, UNIT_STATS, WATCHTOWER } from '../config';
 import type { Game } from '../game';
+import type { SimEvent } from '../sim/entities';
 import type { World } from '../sim/world';
 import type { Camera } from './camera';
 import { drawProjectiles, drawUnits } from './drawUnits';
@@ -20,6 +21,8 @@ export interface WorldView {
   /** Called when a match restarts with a new world. */
   setWorld(world: World): void;
   render(game: Game, alpha: number): void;
+  /** Sees each simulation event first. Returns true when it draws the effect itself, so the default one is skipped. */
+  onSimEvent?(ev: SimEvent, game: Game): boolean;
 }
 
 /** Screen shake as a camera offset in world units. Applied before drawing and removed after. */

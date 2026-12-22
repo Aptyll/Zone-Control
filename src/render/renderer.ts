@@ -1,5 +1,5 @@
 import {
-  BUILD, CRYSTALS, MAP, NUKE, RING_NAMES, RING_SPAWN, SENSOR, SHIELD, SIM_HZ, ST, STRUCT_STATS, TILE, UNIT_STATS, UT, type StructType,
+  BUILD, CRYSTALS, MAP, NUKE, RING_NAMES, RING_SPAWN, SENSOR, SHIELD, SIEGE, SIM_HZ, ST, STRUCT_STATS, TILE, UNIT_STATS, UT, type StructType,
 } from '../config';
 import { Order } from '../sim/entities';
 import { World } from '../sim/world';
@@ -602,6 +602,7 @@ export class Renderer {
     const mode = game.input.mode;
     const z = cam.zoom;
     const [mx, my] = game.input.mouseWorld();
+    this.drawSiegeRange(cam, game);
     if (mode.kind === 'build') {
       const type = mode.struct as StructType;
       const [x, y] = World.snap(type, mx, my);
@@ -673,6 +674,35 @@ export class Renderer {
       ctx.moveTo(sx, sy - r * 0.3);
       ctx.lineTo(sx, sy + r * 0.3);
       ctx.stroke();
+    }
+  }
+
+  /** Reach of the selected Howitzers: a solid ring for the gun as it stands now, and the area too close to hit. */
+  private drawSiegeRange(cam: Camera, game: Game): void {
+    const ids = game.selectedHowitzers();
+    if (!ids.length || ids.length > 6) return; // more rings than that is noise, not help
+    const ctx = this.ctx;
+    const z = cam.zoom;
+    const col = TEAM[game.human];
+    for (const id of ids) {
+      const u = game.world.units[id];
+      const sx = cam.sx(u.x);
+      const sy = cam.sy(u.y);
+      const packed = game.world.siegeRange(u.owner, false);
+      const far = game.world.siegeRange(u.owner, true);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = rgba(col, 0.5);
+      ctx.beginPath();
+      ctx.arc(sx, sy, (packed + (far - packed) * u.siege) * z, 0, Math.PI * 2);
+      ctx.stroke();
+      if (u.siegeGoal === 1) {
+        ctx.setLineDash([0.45 * z, 0.45 * z]);
+        ctx.strokeStyle = `rgba(255,140,110,${0.55 * u.siege})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, SIEGE.deployed.minRange * z, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
     }
   }
 
