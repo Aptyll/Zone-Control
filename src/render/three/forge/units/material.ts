@@ -45,6 +45,8 @@ export function unitMaterial(type: number, asset: UnitAsset, lod: number): UnitM
     uPacked: { value: maps.normal },
     uGlow: { value: new Color(glow.color).multiplyScalar(glow.power) },
     uTeamGain: teamGain,
+    uSaturation: { value: F.saturation },
+    uEdgeShade: { value: F.edgeShade },
   };
   const body = new MeshStandardMaterial({ map: maps.albedo, roughness: 1, metalness: 1, envMapIntensity: F.envIntensity });
   body.onBeforeCompile = (s) => {
@@ -59,6 +61,8 @@ export function unitMaterial(type: number, asset: UnitAsset, lod: number): UnitM
         uniform sampler2D uPacked;
         uniform vec3 uGlow;
         uniform float uTeamGain;
+        uniform float uSaturation;
+        uniform float uEdgeShade;
         varying vec4 vTeam;
         varying float vFlash;
         // tangent frame from screen derivatives, so the models need no tangents
@@ -77,16 +81,22 @@ export function unitMaterial(type: number, asset: UnitAsset, lod: number): UnitM
         vec3 uM = texture2D(uMask, vMapUv).rgb;
         vec3 uN = texture2D(uPacked, vMapUv).rgb;
         vec3 paint = texture2D(map, vMapUv).rgb;
-        diffuseColor.rgb = mix(paint, paint * vTeam.rgb * uTeamGain, uM.r) * vTeam.a;
+        // slightly greyed team color: military paint, not plastic
+        vec3 tint = mix(vec3(dot(vTeam.rgb, vec3(0.3, 0.55, 0.15))), vTeam.rgb, uSaturation);
+        diffuseColor.rgb = mix(paint, paint * tint * uTeamGain, uM.r) * vTeam.a;
         float glowMask = 1.0 - smoothstep(0.02, 0.10, uM.g);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = max(uM.g, 0.16);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = uM.b;')
       .replace('#include <normal_fragment_maps>', 'normal = bumpNormal(normal, -vViewPosition, vMapUv, uN.xy * 2.0 - 1.0);')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += uGlow * glowMask * smoothstep(0.6, 1.0, vTeam.a) + vec3(vFlash);')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += uGlow * glowMask * smoothstep(0.6, 1.0, vTeam.a) + (vTeam.rgb * 0.6 + 0.4) * vFlash;')
       .replace('#include <aomap_fragment>', /* glsl */ `
         reflectedLight.indirectDiffuse *= uN.b;
         reflectedLight.indirectSpecular *= uN.b * uN.b;
-        reflectedLight.directDiffuse *= mix(0.45, 1.0, uN.b);`);
+        reflectedLight.directDiffuse *= mix(0.45, 1.0, uN.b);
+        // darken surfaces that turn away from the camera, so bodies separate inside a crowd
+        float facing = smoothstep(0.0, 0.5, abs(dot(normalize(vNormal), normalize(vViewPosition))));
+        reflectedLight.directDiffuse *= mix(uEdgeShade, 1.0, facing);
+        reflectedLight.indirectDiffuse *= mix(uEdgeShade, 1.0, facing);`);
   };
   body.customProgramCacheKey = () => 'forge-unit';
   const depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });

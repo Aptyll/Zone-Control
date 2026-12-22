@@ -8,12 +8,12 @@ import rig
 NAME = 'trooper'
 HEIGHT = 1.72
 D = dict(torso=(0, 0, 0.10), head=(0.05, 0, 0.60), shoulder=(-0.01, 0.40, 0.44), armU=0.29, armF=0.30,
-         hip=(0, 0.175, -0.02), padFollow=.10, legU=0.35, legL=0.36, ankle=0.12,
+         hip=(0, 0.175, -0.02), padFollow=.22, legU=0.35, legL=0.36, ankle=0.12,
          gripR=(0.0, -0.01, -0.07), gripL=(0.44, 0.01, -0.03))
 
 
 def model(B):
-    B.girth = {'legU': 1.22, 'legL': 1.22, 'foot': 1.14, 'armU': 1.2, 'armF': 1.16}
+    B.girth = {'legU': 1.18, 'legL': 1.04, 'foot': 1.14, 'armU': 1.2, 'armF': 1.16}
     # ---- pelvis
     B.chunk('pelvis', [(-0.10, 0.20, 0.24, .05), (0.0, 0.28, 0.40, .07), (0.09, 0.27, 0.40, .06)], 'dark')
     B.chunk('pelvis', [(0.02, 0.33, 0.46, .08), (0.10, 0.33, 0.46, .08)], 'metal', bevel=.012)
@@ -45,8 +45,8 @@ def model(B):
         B.chunk('torso', [(0, .20, .05, .015), (.11, .17, .045, .015)], 'paint', at=(.06, .175, .49), r=(-20, 0, 10), side=s, bevel=.01)
     # backpack
     B.chunk('torso', [(.10, .17, .40, .05), (.20, .24, .46, .06), (.50, .24, .46, .06), (.57, .18, .38, .05)], 'metal', at=(-.27, 0, 0), bevel=.014)
-    B.chunk('torso', [(0, .21, .34, .04), (.045, .17, .29, .04)], 'paint', at=(-.27, 0, .565), bevel=.012)
-    B.box('torso', (.05, .24, .018), 'white', at=(-.29, 0, .612), bevel=.004)
+    B.chunk('torso', [(0, .21, .34, .04), (.045, .17, .29, .04)], 'metal', at=(-.27, 0, .565), bevel=.012)
+    B.box('torso', (.10, .22, .018), 'paint', at=(-.29, 0, .612), bevel=.004)
     for s in (1, -1):
         B.lathe('torso', [(.10, .04), (.13, .075), (.44, .075), (.50, .05), (.53, .028), (.56, .028)], 'steel', at=(-.37, .135, 0), side=s, n=14)
         for z in (.18, .38):
@@ -99,7 +99,7 @@ def model(B):
     B.bolts('padL', [(.18, .0, .235), (-.20, .0, .235)], rad=.018)
     # ---- right shoulder: a small cup so the stock can sit there
     B.lathe('padR', [(-.10, .08), (0, .12), (.08, .10)], 'dark', n=12)
-    B.arc('padR', .225, 14, 104, .36, .045, 'paint', at=(-.01, -.05, -.055), seg=6, bevel=.012, cham=.05, side=-1)
+    B.arc('padR', .225, 14, 104, .36, .045, 'metal', at=(-.01, -.05, -.055), seg=6, bevel=.012, cham=.05, side=-1)
     B.arc('padR', .22, -4, 44, .30, .035, 'metal', at=(-.01, -.05, -.10), seg=4, bevel=.008, cham=.03, side=-1)
 
     # ---- arms
@@ -126,20 +126,20 @@ def model(B):
         B.chunk(l, [(-.09, .05, .12, .03), (0, .085, .18, .04), (.085, .05, .13, .035)], 'paint2', at=(.10, 0, .015), bevel=.014)
         # greave, flaring to the boot
         B.chunk(l, [(-.37, .23, .22, .06), (-.27, .25, .235, .07), (-.12, .225, .21, .065), (-.03, .17, .17, .05)], 'metal', at=(-.012, 0, 0), bevel=.014)
-        B.chunk(l, [(-.33, .05, .13, .03), (-.10, .05, .10, .02)], 'paint2', at=(.115, 0, 0), r=(0, -2, 0), bevel=.01)
+        B.chunk(l, [(-.33, .05, .13, .03), (-.10, .05, .10, .02)], 'metal', at=(.115, 0, 0), r=(0, -2, 0), bevel=.01)
         B.box(l, (.05, .11, .15), 'dark', at=(-.13, 0, -.19), bevel=.012, detail=1)
         for k in range(3):
             B.box(l, (.02, .12, .016), 'steel', at=(-.155, 0, -.145 - k * .045), bevel=.004, detail=1)
         B.box(l, (.12, .02, .03), 'dark', at=(-.01, .115, -.31), side=s, bevel=.004, detail=1)
         # boot: ankle origin is 0.12 above the ground
         B.chunk(f, [(-.17, .20, .15, .05, 0, -.02), (-.06, .23, .20, .06, 0, .0), (.08, .235, .17, .06, 0, -.015), (.20, .23, .13, .05, 0, -.035), (.265, .17, .09, .035, 0, -.05)], 'metal', axis='x', bevel=.014)
-        B.chunk(f, [(-.19, .22, .04, .012), (.19, .26, .04, .012), (.28, .18, .04, .012)], 'rubber', axis='x', at=(0, 0, -.10), bevel=.008)
+        B.chunk(f, [(-.185, .20, .028, .01), (.18, .235, .028, .01), (.27, .165, .028, .01)], 'rubber', axis='x', at=(0, 0, -.106), bevel=.008)
         B.chunk(f, [(.12, .20, .05, .02), (.255, .15, .05, .02)], 'steel', axis='x', at=(0, 0, -.015), r=(0, 17, 0), bevel=.01, detail=1)
 
     # ---- long carbine. origin at the pistol grip, barrel along +X
     w = 'weapon'
     B.chunk(w, [(-.10, .07, .13, .02, 0, .0), (.05, .085, .15, .02, 0, .0), (.30, .085, .14, .02, 0, .005), (.36, .07, .11, .02, 0, .015)], 'metal', axis='x', at=(0, 0, .045), bevel=.01)
-    B.chunk(w, [(.02, .10, .06, .02), (.42, .10, .055, .02), (.62, .085, .05, .018)], 'paint2', axis='x', at=(0, 0, .125), bevel=.01)
+    B.chunk(w, [(.02, .10, .06, .02), (.42, .10, .055, .02), (.62, .085, .05, .018)], 'metal', axis='x', at=(0, 0, .125), bevel=.01)
     B.box(w, (.06, .108, .062), 'white', at=(.38, 0, .125), bevel=.006)
     B.chunk(w, [(.34, .075, .08, .02), (.60, .07, .07, .02)], 'dark', axis='x', at=(0, 0, .055), bevel=.008)
     for k in range(5):
@@ -213,8 +213,8 @@ def clip_run(t):
     P = base(.22)
     # lowest just after each contact, highest mid flight
     bob = -math.cos(2 * w * (t - .10))
-    P['pelvis'] = trs((0.0, .018 * math.sin(w * t + .5), .725 + .035 * bob), (4 * math.sin(w * t), 12, 9 * math.cos(w * t)))
-    P['torso'] = rot(-4 * math.sin(w * t), 9 - 2 * bob, -13 * math.cos(w * t))
+    P['pelvis'] = trs((0.0, .018 * math.sin(w * t + .5), .715 + .052 * bob), (5 * math.sin(w * t), 12, 9 * math.cos(w * t)))
+    P['torso'] = rot(-6 * math.sin(w * t), 10 - 3.5 * bob, -18 * math.cos(w * t))
     P['head'] = rot(0, -17 + 2.0 * math.cos(2 * w * (t - .22)), 4 * math.cos(w * t))
     P['footL'] = run_foot(t, 1, STRIDE, .20, .13, back=-.06)
     P['footR'] = run_foot(t + .5, -1, STRIDE, .20, .13, back=-.06)
@@ -231,10 +231,10 @@ def clip_fire(t):
         if t >= t0:
             d = t - t0
             k += a * min(1, d / .05) * math.exp(-max(0, d - .05) * 11)
-    P['weapon'] = Matrix.Translation(Vector((-.055 * k, 0, .010 * k))) @ P['weapon'] @ rot(0, -3.2 * k, 0)
-    P['torso'] = P['torso'] @ rot(0, -3.0 * k, -2.5 * k)
-    P['head'] = P['head'] @ rot(0, 2.2 * k, 2 * k)
-    P['pelvis'] = trs((-.018 * k, 0, 0)) @ P['pelvis']
+    P['weapon'] = Matrix.Translation(Vector((-.095 * k, 0, .018 * k))) @ P['weapon'] @ rot(0, -5.5 * k, 1.5 * k)
+    P['torso'] = P['torso'] @ rot(0, -6.5 * k, -7 * k)
+    P['head'] = P['head'] @ rot(0, 5 * k, 6 * k)
+    P['pelvis'] = trs((-.035 * k, 0, -.008 * k)) @ P['pelvis']
     return P
 
 

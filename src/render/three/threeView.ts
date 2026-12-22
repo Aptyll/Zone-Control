@@ -335,7 +335,7 @@ export class ThreeView implements WorldView {
       if (forge) forge.draw(i, x, y, this.team[u.owner], sensorOnly ? 0.5 : 1);
       else this.units[u.type].add(x, 0, y, r, r, r, u.facing, this.team[u.owner], sensorOnly ? 0.5 : 1);
       // forge units cast real shadows and only need a faint contact patch
-      if (forge) this.decals.add(DECAL.Disc, x, 0.03, y, r * 0.95, BLACK, 0.34, 1, 0.1);
+      if (forge) this.decals.add(DECAL.Disc, x, 0.03, y, r * 1.25, BLACK, 0.5, 1, 0.25);
       else this.decals.add(DECAL.Disc, x + S.shadow.offsetX * r, 0.03, y + S.shadow.offsetZ * r, r * S.shadow.scale, BLACK, S.shadow.alpha, 1, 0.45);
       if (game.selection.has(i)) {
         const rr = r + 0.32;

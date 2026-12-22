@@ -3,14 +3,14 @@ import bpy
 
 # base color (linear-ish sRGB hex), metallic, roughness, edge wear, grime
 SPEC = {
-    'paint': dict(col='#b4b4b4', metal=0.0, rough=0.46, wear=0.75, grime=0.65, team=1),
-    'paint2': dict(col='#5e5e62', metal=0.0, rough=0.5, wear=0.8, grime=0.6, team=1),
+    'paint': dict(col='#b8b8b8', metal=0.0, rough=0.62, wear=0.75, grime=0.65, team=1),
+    'paint2': dict(col='#5e5e62', metal=0.0, rough=0.66, wear=0.8, grime=0.6, team=1),
     'metal': dict(col='#59616c', metal=0.5, rough=0.40, wear=0.6, grime=0.5),
-    'dark': dict(col='#24272d', metal=0.0, rough=0.8, wear=0.0, grime=0.35),
+    'dark': dict(col='#3a3834', metal=0.0, rough=0.8, wear=0.0, grime=0.35),
     'steel': dict(col='#80868e', metal=0.95, rough=0.34, wear=0.25, grime=0.7),
     'white': dict(col='#b9b4a6', metal=0.0, rough=0.55, wear=0.85, grime=0.7),
     'glow': dict(col='#101010', metal=0.0, rough=0.3, wear=0.0, grime=0.0, glow=1),
-    'rubber': dict(col='#0e0f12', metal=0.0, rough=0.9, wear=0.0, grime=0.3),
+    'rubber': dict(col='#1b1a19', metal=0.0, rough=0.9, wear=0.0, grime=0.3),
     'heat': dict(col='#4c3f3a', metal=0.9, rough=0.4, wear=0.3, grime=0.7),
 }
 

@@ -222,7 +222,7 @@ export class ForgeUnits {
     const w = wb / Math.max(1e-5, wa + wb);
     const s = F.scale;
     const flash = (this.flash[i] / F.hitFlash.seconds) * F.hitFlash.strength;
-    l.add(x, 0, y, s, this.yaw[i], a, b, w, flash, col, shade);
+    l.add(x, 0, y, s, this.yaw[i], a, b, w, flash, col, shade * (1 - (((i * 37) % 17) / 17) * F.variation));
 
     if (this.px < 9 || shade < 1) return;
     const cs = Math.cos(this.yaw[i]) * s;

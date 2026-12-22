@@ -30,7 +30,7 @@ def model(B):
             rings.append([(xf, y0, z), (xf - .015, y1 * .55, z), (xs, y1, z), (xs - .16, y1, z), (xs - .16, y0, z)])
         B.loft('torso', rings, 'paint', side=s, bevel=.018)
         # shoulder decks beside the cowl
-        B.chunk('torso', [(.52, .56, .28, .05, -.02), (.70, .46, .25, .05, -.05), (.76, .36, .20, .04, -.07)], 'paint', at=(.0, .335, 0), side=s, bevel=.018)
+        B.chunk('torso', [(.52, .56, .28, .05, -.02), (.70, .46, .25, .05, -.05), (.76, .36, .20, .04, -.07)], 'metal', at=(.0, .335, 0), side=s, bevel=.018)
         B.box('torso', (.30, .05, .014), 'white', at=(-.07, .40, .763), side=s, bevel=.004)
         for k in range(3):
             B.box('torso', (.03, .12, .024), 'dark', at=(.415 - k * .005, .22, .30 + k * .05), r=(0, -4, 8), side=s, bevel=.005, detail=1)
@@ -41,7 +41,7 @@ def model(B):
     # armored cowl around the head slot
     B.chunk('torso', [(.44, .30, .36, .08, .12), (.60, .34, .38, .09, .12), (.66, .28, .34, .08, .10)], 'metal', bevel=.016)
     # crew hatch and grab rails on the roof
-    B.chunk('torso', [(.735, .26, .26, .07), (.775, .22, .22, .06)], 'paint2', at=(-.10, 0, 0), bevel=.012)
+    B.chunk('torso', [(.735, .26, .26, .07), (.775, .22, .22, .06)], 'paint', at=(-.10, 0, 0), bevel=.012)
     B.lathe('torso', [(.77, .05), (.80, .045)], 'steel', at=(-.10, 0, 0), n=10, bevel=.004)
     for q in (1, -1):
         B.tube('torso', [(-.02, .165 * q, .73), (-.02, .165 * q, .775), (-.18, .165 * q, .775), (-.18, .165 * q, .73)], .011, 'steel', n=6)
@@ -71,9 +71,9 @@ def model(B):
     for S, s in (('L', 1), ('R', -1)):
         p = 'pad' + S
         B.lathe(p, [(-.16, .10), (0, .17), (.10, .13)], 'dark', n=14)
-        B.chunk(p, [(-.10, .46, .10, .03, 0, .15), (.06, .52, .24, .06, 0, .07), (.17, .46, .24, .06, 0, .0), (.21, .34, .16, .04, 0, -.02)], 'paint', at=(0, .03, .03), side=s, bevel=.02)
+        B.chunk(p, [(-.10, .46, .10, .03, 0, .15), (.06, .52, .24, .06, 0, .07), (.17, .46, .24, .06, 0, .0), (.21, .34, .16, .04, 0, -.02)], 'metal', at=(0, .03, .03), side=s, bevel=.02)
         B.chunk(p, [(-.20, .38, .06, .02, 0, .17), (-.06, .44, .10, .03, 0, .14)], 'metal', at=(0, .03, .0), side=s, bevel=.014)
-        B.chunk(p, [(.17, .34, .15, .04), (.245, .28, .11, .03)], 'paint2', at=(0, -.02, .02), side=s, bevel=.012)
+        B.chunk(p, [(.17, .34, .15, .04), (.245, .28, .11, .03)], 'paint', at=(0, -.02, .02), side=s, bevel=.012)
         B.box(p, (.36, .035, .012), 'white', at=(0, .115, .205), r=(-22, 0, 0), side=s, bevel=.004)
         B.bolts(p, [(.16, .0, .235), (-.16, .0, .235)], side=s, rad=.024, h=.02)
         u = 'armU' + S
@@ -85,8 +85,11 @@ def model(B):
     B.chunk(f, [(-.36, .18, .18, .05), (-.24, .23, .23, .06), (-.04, .22, .22, .06)], 'metal', bevel=.016)
     B.chunk(f, [(-.48, .13, .13, .035), (-.40, .17, .16, .045), (-.34, .14, .14, .04)], 'dark', bevel=.014)
     # the plate is built in the YZ plane of the weapon-free arm: long in Z, wide in X, thick in Y
-    B.prism(f, [(-.27, .36), (-.17, .46), (.17, .46), (.27, .36), (.27, -.38), (.15, -.56), (-.15, -.56), (-.27, -.38)], .075, 'paint', plane='xz', at=(0, .185, -.12), side=1, bevel=.02, taper=.93)
-    B.prism(f, [(-.31, .37), (-.19, .50), (.19, .50), (.31, .37), (.31, -.40), (.17, -.61), (-.17, -.61), (-.31, -.40)], .045, 'metal', plane='xz', at=(0, .145, -.12), bevel=.014)
+    B.prism(f, [(-.34, .40), (-.21, .52), (.21, .52), (.34, .40), (.34, -.40), (.19, -.62), (-.19, -.62), (-.34, -.40)], .075, 'paint', plane='xz', at=(0, .185, -.12), side=1, bevel=.02, taper=.93)
+    B.prism(f, [(-.375, .41), (-.23, .555), (.23, .555), (.375, .41), (.375, -.415), (.21, -.66), (-.21, -.66), (-.375, -.415)], .05, 'white', plane='xz', at=(0, .145, -.12), bevel=.014)
+    B.prism(f, [(-.39, .42), (-.24, .575), (.24, .575), (.39, .42), (.39, -.425), (.22, -.68), (-.22, -.68), (-.39, -.425)], .05, 'metal', plane='xz', at=(0, .118, -.12), bevel=.012)
+    B.box(f, (.30, .07, .10), 'steel', at=(0, .10, -.10), bevel=.012)
+    B.box(f, (.30, .07, .10), 'steel', at=(0, .10, -.28), bevel=.012)
     B.prism(f, [(-.10, .25), (.10, .25), (.10, -.26), (0, -.38), (-.10, -.26)], .035, 'paint2', plane='xz', at=(0, .235, -.12), bevel=.012)
     for k in (0, 1):
         z = -.02 - k * .11
@@ -143,9 +146,9 @@ def base(aim=0.0, br=0.0):
         pelvis=trs((0, 0, .85 - .05 * aim + .010 * br), (0, 2, lerp(-4, -12))),
         torso=rot(0, 5 + br * .7, lerp(2, 6)), head=rot(0, -4, lerp(2, 5)),
         weapon=low.lerp(up, aim),
-        handL=(lerp(.28, .40), lerp(.70, .56), lerp(.02, .10)),
-        fwdL=(.9, -.45, 0), fwdR=(.2, .2, 1),
-        elbowL=(-.7, .7, -.2), elbowR=(-.9, -.35, -.2),
+        handL=(lerp(.46, .52), lerp(.66, .54), lerp(.06, .16)),
+        fwdL=(-.1, -1, 0), fwdR=(.2, .2, 1),
+        elbowL=(-.2, .6, .7), elbowR=(-.9, -.35, -.2),
         footL=foot(.16 + .06 * aim, .34, .17, 0, 9), footR=foot(-.14 - .08 * aim, -.35, .17, 0, -14))
 
 
@@ -176,13 +179,13 @@ def clip_run(t):
     P = base(.15)
     bob = -math.cos(2 * w * (t - .09))
     # contacts of L at 0, R at .5; the body shifts over the supporting foot
-    P['pelvis'] = trs((.012 * math.sin(2 * w * t), .055 * math.sin(w * (t + .02)), .825 + .036 * bob), (-5 * math.sin(w * t), 6, 8 * math.cos(w * t)))
-    P['torso'] = rot(7 * math.sin(w * (t - .03)), 5 - 2.2 * bob, -11 * math.cos(w * t))
+    P['pelvis'] = trs((.012 * math.sin(2 * w * t), .085 * math.sin(w * (t + .02)), .815 + .045 * bob), (-7 * math.sin(w * t), 6, 8 * math.cos(w * t)))
+    P['torso'] = rot(10 * math.sin(w * (t - .03)), 6 - 3.5 * bob, -14 * math.cos(w * t))
     P['head'] = rot(-2 * math.sin(w * t), -8, 4 * math.cos(w * t))
     P['footL'], P['footR'] = bfoot(t, 1), bfoot(t + .5, -1)
     c = math.cos(w * t)
     P['weapon'] = Matrix.Translation(Vector((.25 + .07 * c, -.70, .05 - .018 * bob))) @ rot(0, 15 - 4 * c, 8)
-    P['handL'] = (.31 - .07 * c, .68, .05 - .015 * bob)
+    P['handL'] = (.47 - .05 * c, .65, .08 - .02 * bob)
     return P
 
 
@@ -191,11 +194,11 @@ def clip_fire(t):
     P = base(1.0)
     r = min(1, t / .045) * math.exp(-max(0, t - .045) * 6.5)          # recoil slide
     h = min(1, t / .09) * math.exp(-max(0, t - .09) * 5.0) * math.cos(max(0, t - .09) * 7)
-    P['weapon'] = Matrix.Translation(Vector((-.17 * r, 0, .02 * h))) @ P['weapon'] @ rot(0, -5 * h, 0)
-    P['torso'] = P['torso'] @ rot(0, -6 * h, -7 * h)
-    P['head'] = P['head'] @ rot(0, 3 * h, 5 * h)
-    P['pelvis'] = trs((-.035 * h, 0, -.018 * h)) @ P['pelvis']
-    P['handL'] = (.40 - .03 * h, .56, .10 + .02 * h)
+    P['weapon'] = Matrix.Translation(Vector((-.25 * r, 0, .03 * h))) @ P['weapon'] @ rot(0, -5 * h, 0)
+    P['torso'] = P['torso'] @ rot(0, -9 * h, -13 * h)
+    P['head'] = P['head'] @ rot(0, 5 * h, 11 * h)
+    P['pelvis'] = trs((-.06 * h, 0, -.03 * h)) @ P['pelvis']
+    P['handL'] = (.52 - .04 * h, .54, .16 + .03 * h)
     return P
 
 
@@ -203,17 +206,17 @@ def clip_death(t):
     """Too heavy to fly: rocks back, drops to its knees, then topples forward onto the shield."""
     P = base(.4)
     hit = math.sin(min(1, t / .18) * math.pi) if t < .18 else 0
-    kn = fall(.12, .42, t)
-    tip = fall(.44, .82, t)
-    b1 = .03 * math.sin(max(0, min(1, (t - .42) / .10)) * math.pi)
-    b2 = 4 * math.sin(max(0, min(1, (t - .82) / .14)) * math.pi)
-    P['pelvis'] = trs((-.05 * hit + .10 * kn + .10 * tip, 0, .83 - .36 * kn - .05 * tip + b1), (5 * kn + 6 * tip, 4 - 6 * hit + 4 * kn + 64 * tip - b2, -8 - 8 * kn))
+    kn = fall(.10, .36, t)
+    tip = max(0, min(1, (t - .50) / .27)) ** 2.4
+    b1 = .03 * math.sin(max(0, min(1, (t - .36) / .12)) * math.pi)
+    b2 = 7 * math.sin(max(0, min(1, (t - .77) / .17)) * math.pi)
+    P['pelvis'] = trs((-.05 * hit + .10 * kn + .10 * tip, 0, .83 - .36 * kn - .13 * tip + b1 + .006 * b2), (5 * kn + 6 * tip, 4 - 6 * hit + 4 * kn + 64 * tip - b2, -8 - 8 * kn))
     P['torso'] = rot(0, 5 - 8 * hit + 10 * kn - 4 * tip, 6 - 6 * tip)
     P['head'] = rot(0, -4 + 14 * kn - 6 * tip, 4 + 12 * tip)
     P['footL'] = foot(.20 - .22 * kn - .12 * tip, .36, .17 - .02 * kn, 34 * kn + 20 * tip, 9 + 6 * kn)
     P['footR'] = foot(-.17 - .22 * kn - .08 * tip, -.37, .17 + .01 * kn, 52 * kn + 14 * tip, -14)
     P['weapon'] = Matrix.Translation(Vector((.26 - .04 * kn, -.70 - .06 * kn, .13 - .16 * kn + .22 * tip))) @ rot(0, 8 + 30 * kn - 66 * tip, 8)
-    P['handL'] = (.36 - .06 * kn, .62 + .10 * kn, .07 - .10 * kn + .20 * tip)
+    P['handL'] = (.47 - .10 * kn, .62 + .10 * kn + .06 * tip, .10 - .08 * kn + .34 * tip + .01 * b2)
     return P
 
 

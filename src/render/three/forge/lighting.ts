@@ -7,8 +7,8 @@ import { MAP } from '../../../config';
 /** Stand-in light rig for ?art=forge: one shadow-casting key, a cool rim, dusk fill, and a small reflection map. */
 export const FORGE_LIGHT = {
   key: { from: [-0.55, 1, 0.45] as [number, number, number], color: '#ffe9cc', intensity: 3.0 },
-  rim: { from: [0.6, 0.55, -0.8] as [number, number, number], color: '#8fb4ff', intensity: 1.1 },
-  sky: '#9fb2d8',
+  rim: { from: [0.6, 0.55, -0.8] as [number, number, number], color: '#b4c4e0', intensity: 1.0 },
+  sky: '#b3bccd',
   ground: '#3a322c',
   ambient: 0.55,
   env: 0.75,
@@ -26,7 +26,7 @@ function environment(gl: WebGLRenderer): Scene['environment'] {
   s.add(new Mesh(new SphereGeometry(50, 16, 8), new MeshBasicMaterial({ color: '#2a3140', side: BackSide })));
   box(100, 100, '#17140f', 1, 0, -20, 0);
   box(16, 9, '#fff0d8', 7, -14, 20, 12);
-  box(24, 6, '#a9c4ff', 3, 16, 12, -20);
+  box(24, 6, '#c0cce4', 3, 16, 12, -20);
   box(8, 14, '#ffd9b0', 1.6, -24, 6, -6);
   const pm = new PMREMGenerator(gl);
   const rt = pm.fromScene(s, 0.03);

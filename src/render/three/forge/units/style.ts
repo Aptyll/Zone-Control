@@ -13,6 +13,12 @@ export const FORGE_UNITS = {
   /** How strongly paint takes the team color, and how much far zoom exaggerates it. */
   teamGain: 1.35,
   teamGainFar: 1.9,
+  /** 1 keeps the pure team color, 0 is grey. */
+  saturation: 0.86,
+  /** Brightness of surfaces seen edge-on. Lower gives a darker outline around each body. */
+  edgeShade: 0.35,
+  /** Random brightness difference between units, as a fraction. */
+  variation: 0.1,
   glow: {
     [UT.Trooper]: { color: '#ffd29a', power: 2.6 },
     [UT.Raider]: { color: '#ffb070', power: 3.0 },
@@ -30,7 +36,7 @@ export const FORGE_UNITS = {
   aimHold: 1.6,
 
   corpse: { lie: 5, sink: 1.6, depth: 0.7, max: 260, darken: 0.55 },
-  hitFlash: { seconds: 0.09, strength: 0.14 },
+  hitFlash: { seconds: 0.07, strength: 0.07 },
 
   muzzle: {
     [UT.Trooper]: { shots: [0, 0.26], color: '#ffd08a', length: 0.75, width: 0.2 },
