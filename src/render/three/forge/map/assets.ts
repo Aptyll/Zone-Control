@@ -50,7 +50,8 @@ export type Spot = [number, number, number, number, number, number, number];
 export interface Layout {
   origin: number;
   span: number;
-  grid: number;
+  /** Terrain grid line positions, the same for x and z. */
+  lines: number[];
   water: number;
   trees: Spot[];
   boulders: Spot[];

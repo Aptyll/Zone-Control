@@ -2,3 +2,4 @@ node_modules
 dist
 *.log
 capture-out
+__pycache__/

@@ -70,14 +70,21 @@ def scree(rng):
 
 
 def soil(rng):
-    n = fbm(N, 5, rng, 7, 0.6)
-    d, i = worley(N, 420, rng)
-    peb = smooth(d[..., 0], 0.36, 0.2) * (rng.random(420) < 0.3)[i]
-    h = 0.7 * n + 0.25 * peb
-    c = mix(col('#6b5f50'), col('#8f826e'), smooth(n, 0.3, 0.7))
-    c = mix(c, mix(col('#85837d'), col('#a5a39b'), rng.random(420)[i]), peb * 0.85)
-    c *= cavity(h, 4, 3.0)[..., None]
-    return c, h, 18, np.full((N, N), 0.95, np.float32)
+    # trodden earth: even tone, crumbs and angular grit rather than blotches
+    n = fbm(N, 9, rng, 7, 0.68)
+    big = fbm(N, 3, rng, 3)
+    crumb = fbm(N, 70, rng, 3, 0.6)
+    h = 0.45 * n + 0.3 * crumb
+    c = mix(col('#75695a'), col('#887b69'), np.clip(0.6 * n + 0.4 * big, 0, 1)) * (0.82 + 0.36 * crumb)[..., None]
+    for count, keep in ((2600, 0.10), (700, 0.10)):
+        d, i = worley(N, count, rng)
+        e = d[..., 1] - d[..., 0]
+        chip = smooth(e, 0.30, 0.48) * (rng.random(count) < keep)[i]
+        tone = rng.random(count)[i]
+        c = mix(c, mix(col('#6f7174'), col('#9b9a94'), tone), chip * 0.85)
+        h = h + 0.3 * chip
+    c *= cavity(h, 3, 2.2)[..., None]
+    return c, h, 12, np.full((N, N), 0.95, np.float32)
 
 
 def grass(rng):
@@ -116,11 +123,13 @@ def grass(rng):
 def paint(rng):
     # factory paint, neutral so the tint shows: fine dust, chips down to primer, vertical runs
     n = fbm(N, 6, rng, 6, 0.6)
-    chips = smooth(fbm(N, 14, rng, 5, 0.65) + 0.25 * (n - 0.5), 0.70, 0.725)
+    chips = smooth(fbm(N, 14, rng, 5, 0.65) + 0.25 * (n - 0.5), 0.70, 0.72) * smooth(fbm(N, 3, rng, 3), 0.52, 0.62)
+    scuff = smooth(fbm(N, (3, 30), rng, 4, 0.6), 0.62, 0.72) * smooth(fbm(N, 5, rng, 3), 0.5, 0.65)
     run = fbm(N, (2, 40), rng, 4, 0.6)
     c = solid('#c6c6c4') * (0.82 + 0.3 * n)[..., None]
     c = mix(c, col('#8d857a'), smooth(run, 0.52, 0.72) * 0.45)
-    c = mix(c, col('#5b4a40'), chips * 0.9)
+    c = mix(c, col('#e2e2dd'), scuff * 0.35)
+    c = mix(c, col('#5b4a40'), chips * 0.85)
     h = 0.6 - 0.5 * chips + 0.05 * n
     return c, h, 3.0, 0.5 + 0.25 * n + 0.2 * chips
 
@@ -128,8 +137,8 @@ def paint(rng):
 def iron(rng):
     n = fbm(N, 5, rng, 7, 0.62)
     r = smooth(fbm(N, 4, rng, 7, 0.65), 0.46, 0.64)
-    c = mix(col('#7d8084'), col('#a0a3a6'), n)
-    c = mix(c, mix(col('#6b4836'), col('#94644a'), fbm(N, 16, rng, 5, 0.7)), r * 0.8)
+    c = mix(col('#7b7f83'), col('#989b9e'), n)
+    c = mix(c, mix(col('#5c463a'), col('#7f5d4a'), fbm(N, 16, rng, 5, 0.7)), r * 0.7)
     pit = smooth(fbm(N, 40, rng, 3), 0.62, 0.74)
     c *= (1 - 0.35 * pit)[..., None]
     h = 0.4 * n + 0.2 * r - 0.3 * pit
@@ -140,9 +149,9 @@ def concrete(rng):
     n = fbm(N, 4, rng, 8, 0.62)
     run = fbm(N, (2, 22), rng, 5, 0.62)
     d, i = worley(N, 900, rng)
-    pore = smooth(d[..., 0], 0.22, 0.12) * (rng.random(900) < 0.22)[i]
-    c = mix(col('#8f918d'), col('#b9bab3'), n)
-    c = mix(c, col('#6a6a63'), smooth(run, 0.5, 0.7) * 0.5)
+    pore = smooth(d[..., 0], 0.22, 0.12) * (rng.random(900) < 0.3)[i] * smooth(fbm(N, 4, rng, 4), 0.52, 0.66)
+    c = mix(col('#8d9190'), col('#b4b7b4'), n)
+    c = mix(c, col('#6a6c69'), smooth(run, 0.5, 0.75) * 0.35)
     c *= (1 - 0.5 * pore)[..., None]
     # formwork board lines
     y = np.arange(N)[:, None] / N * 4
@@ -262,6 +271,7 @@ if __name__ == '__main__':
         c, h, st, r = globals()[name](np.random.default_rng(1000 + k))
         nx, ny = normal_from(h, st)
         cs.append(to_srgb8(c))
+        print(name, 'mean linear', np.round(c.mean((0, 1)), 3))
         ds.append((np.clip(np.stack([nx * .5 + .5, ny * .5 + .5, r], -1), 0, 1) * 255).astype(np.uint8))
         Image.fromarray(cs[-1]).save(f'{WORK}/kit_{name}.png')
     Image.fromarray(np.concatenate(cs)).save(f'{OUT}/kit_color.webp', quality=88, method=5)
