@@ -13,7 +13,7 @@ Harrow Quarry is our own place: a flooded slate quarry cut into pine highlands. 
 | Third | Brute | Riveted iron plate | Heaviest and darkest |
 | Center | Sniper | Stone setts with bronze arcs | Warm, and the arcs swing round the watchtower |
 
-All rings share one cast-iron frame, so they read as pieces of one set. Each slab carries a painted stencil with the unit's shape and name, so a new player can see what a bunker there will spawn.
+All rings share one cast-iron frame, so they read as pieces of one set. Each slab carries a painted stencil with the unit's shape and name, so a new player can see what a bunker there will spawn. Zoomed out, the word fades and the shape stays.
 
 ## Where things live
 
@@ -30,11 +30,12 @@ All rings share one cast-iron frame, so they read as pieces of one set. Each sla
 The scripts use Blender as a Python module, so no Blender window or install is needed:
 
 ```
-python3 -m venv /opt/bl && /opt/bl/bin/pip install bpy numpy scipy pillow OpenEXR
+python3 -m venv /opt/bl && /opt/bl/bin/pip install bpy numpy scipy pillow OpenEXR contourpy
 cd art/forge/map
 /opt/bl/bin/python textures.py      # shared surface textures, water ripples, pine bough
 /opt/bl/bin/python terrain.py       # land, lake bed, and where trees and rocks stand
-/opt/bl/bin/python nature.py        # cliffs, boulders, pines, grass
+/opt/bl/bin/python walls.py         # quarry rock faces; run after terrain.py
+/opt/bl/bin/python nature.py        # boulders, pines, grass
 /opt/bl/bin/python structures.py    # bunkers, depots, towers, bays, quarry machinery
 /opt/bl/bin/python tiles.py 1024 0,0   # one slab: ring 0, variant 0 (12 in all)
 PACK=1 /opt/bl/bin/python tiles.py  # pack the 12 slabs
@@ -47,5 +48,6 @@ Slabs are path traced on the CPU and take a minute or two each at 1024. Use 256 
 - Load `bpy` before `bmesh`, or the import fails.
 - Props stay off the board. Nothing tall stands just south of it, because the tilted camera would put it over the play area.
 - New models go through `Kit` in `kitlib.py` and are drawn by `KitLayer` or `Scatter`: one draw call per model, never one object per copy.
-- Rocks and trees need a `far_` version. It takes over below `farZoom` and halves the triangles in the full-map view.
+- Rocks and trees need a `far_` version. It takes over below `farZoom` and cuts the triangles in the full-map view.
+- Hand-placed props are listed in `yard.ts`. `terrain.py` reads that list to keep loose rock out of them, so rerun it after moving a prop.
 - Saturated color is reserved for teams and crystals.
