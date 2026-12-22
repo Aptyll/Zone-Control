@@ -16,8 +16,8 @@ def srgb(h):
 # base color, roughness, metalness, edge wear amount, panel line strength, team mask
 LOOK = {
     "team": ("#b4b6b8", 0.46, 0.0, 0.85, 0.35, 1.0),
-    "plate": ("#62676b", 0.55, 0.15, 0.80, 0.8, 0.0),
-    "metal": ("#30353c", 0.48, 0.55, 0.75, 0.3, 0.0),
+    "plate": ("#7b7f80", 0.55, 0.15, 0.80, 0.8, 0.0),
+    "metal": ("#3d434a", 0.48, 0.55, 0.75, 0.3, 0.0),
     "dark": ("#17191d", 0.68, 0.2, 0.35, 0.0, 0.0),
     "steel": ("#8b9097", 0.30, 1.0, 0.25, 0.0, 0.0),
     "rubber": ("#1b1b1d", 0.88, 0.0, 0.25, 0.0, 0.0),
@@ -118,9 +118,9 @@ def build(name, output):
     # chipped edges: strongest on convex corners, broken up by noise so they never look like an outline
     edge = g.math("ADD", g.math("MULTIPLY", bend, 7.0), g.math("MULTIPLY", convex, 0.55))
     edge = g.math("MULTIPLY", edge, g.ramp(g.math("ADD", g.math("MULTIPLY", blotch, 0.55), g.math("MULTIPLY", grain, 0.45)), 0.40, 0.60))
-    chip = g.math("MULTIPLY", g.ramp(edge, 0.26, 0.36), wear)
-    halo = g.math("MULTIPLY", g.ramp(edge, 0.14, 0.30), wear)
-    spots = g.math("MULTIPLY", g.ramp(g.math("MULTIPLY", grain, g.ramp(blotch, 0.42, 0.66)), 0.545, 0.60), wear)
+    chip = g.math("MULTIPLY", g.ramp(edge, 0.21, 0.29), wear)
+    halo = g.math("MULTIPLY", g.ramp(edge, 0.12, 0.28), wear)
+    spots = g.math("MULTIPLY", g.ramp(g.math("MULTIPLY", grain, g.ramp(blotch, 0.50, 0.72)), 0.60, 0.625), wear)
     line_scr = g.math("MULTIPLY", g.ramp(scratch, 0.70, 0.735), wear * 0.5)
     bare = g.math("MAXIMUM", chip, g.math("MULTIPLY", spots, 0.8))
     bare = g.math("MAXIMUM", bare, line_scr, clamp=True)

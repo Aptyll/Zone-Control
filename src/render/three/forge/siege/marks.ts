@@ -67,7 +67,7 @@ export class MarkLayer {
           vec3 t = texture2D(uAtlas, (cell + vUv) * 0.5).rgb;
           float a = max(t.r * 0.86, t.b * 0.7) * vMark.z;
           vec3 c = mix(vec3(0.010, 0.009, 0.009), vec3(0.075, 0.062, 0.050), t.b);
-          float hot = t.g * vMark.w;
+          float hot = t.g * vMark.w * smoothstep(1.0, 0.15, length(vLocal) * 1.7);
           c += vec3(1.0, 0.22, 0.03) * hot * 2.4 + vec3(1.0, 0.6, 0.2) * hot * hot * 1.4;
           a = max(a, hot * 0.9);
           if (a < 0.004) discard;

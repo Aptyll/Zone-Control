@@ -42,10 +42,10 @@ interface Wreck extends TankPose {
 interface Spark { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; width: number; hot: number }
 interface Flash { x: number; y: number; z: number; age: number; life: number; size: number; power: number }
 
-const DUST = [0.30, 0.265, 0.225] as const;
-const DIRT = [0.15, 0.125, 0.105] as const;
-const SMOKE = [0.20, 0.195, 0.19] as const;
-const PALE = [0.46, 0.45, 0.44] as const;
+const DUST = [0.235, 0.195, 0.150] as const;
+const DIRT = [0.105, 0.080, 0.060] as const;
+const SMOKE = [0.105, 0.100, 0.097] as const;
+const PALE = [0.33, 0.32, 0.31] as const;
 const SOOT = [0.055, 0.052, 0.052] as const;
 const WARM = [1.0, 0.62, 0.28] as const;
 const HOT = [1.0, 0.84, 0.55] as const;
@@ -177,7 +177,7 @@ export class SiegeArt {
     for (const [id, r] of this.rigs) if (r.seen !== this.frame) this.rigs.delete(id);
 
     this.drawWrecks(dt, onView);
-    this.drawShells(game, alpha, dt, seen, team);
+    this.drawShells(game, alpha, seen, team);
     this.puffs.update(dt);
     this.puffs.upload(seen);
     this.marks.upload(this.clock, onView);
@@ -468,7 +468,7 @@ export class SiegeArt {
     for (let i = 0; i < (big ? 6 : 1); i++) {
       this.puffs.spawn({
         sheet: SHEET.Puff, x: x + rnd(-0.7, 0.7) * k, y: 0.4, z: z + rnd(-0.6, 0.6) * k, vy: rnd(0.5, 1.1), drag: 0.6, delay: rnd(0.25, 0.9), life: rnd(2.2, 3.6),
-        size: 0.7 * k, grow: rnd(1.4, 2.2) * k, turn: rnd(-0.8, 0.8), spin: rnd(-0.12, 0.12), from: 0.02, to: 1, alpha: 0.5, fadeIn: 0.15, color: SMOKE,
+        size: 1.1 * k, grow: rnd(1.8, 2.8) * k, turn: rnd(-0.8, 0.8), spin: rnd(-0.12, 0.12), from: 0.1, to: 1, alpha: 0.32, fadeIn: 0.2, color: SMOKE,
       });
     }
     for (let i = 0; i < (big ? 26 : 7); i++) {
@@ -484,7 +484,7 @@ export class SiegeArt {
     }
     const S = LOOK.scorch;
     this.marks.add({
-      kind: Math.random() < 0.5 ? MARK.ScorchA : MARK.ScorchB, x, z, hx: 2.3 * k, hz: 2.3 * k, rot: rnd(0, 6.28), born: this.clock,
+      kind: Math.random() < 0.5 ? MARK.ScorchA : MARK.ScorchB, x, z, hx: 3.1 * k, hz: 3.1 * k, rot: rnd(0, 6.28), born: this.clock,
       seconds: big ? S.seconds : S.seconds * 0.4, fade: S.fade, alpha: big ? 0.92 : 0.6, heat: big ? S.emberSeconds : 1,
     });
   }
@@ -528,25 +528,23 @@ export class SiegeArt {
     this.wrecks = this.wrecks.filter((t) => this.clock - t.born < W.seconds);
     for (const t of this.wrecks) {
       const age = this.clock - t.born;
-      t.burn = Math.min(1, 0.55 + age / W.burn);
-      const sink = Math.max(0, (age - W.seconds * 0.6) / (W.seconds * 0.4));
-      t.heave = -0.06 - ease(sink) * 2.6;
+      t.burn = Math.min(1, 0.55 + age / W.burn) + Math.max(0, (age - W.seconds + W.ash) / W.ash);
       if (!onView(t.x, t.z)) continue;
       this.tanks.add(t);
       t.smoke -= dt;
-      if (t.smoke <= 0 && age < W.seconds * 0.75) {
+      if (t.smoke <= 0 && age < W.seconds - 0.8) {
         t.smoke = 0.11;
-        const hot = age < W.seconds * 0.45;
+        const hot = age < W.seconds * 0.6;
         this.puffs.spawn({
           sheet: SHEET.Puff, x: t.x + rnd(-0.5, 0.5), y: 1.0, z: t.z + rnd(-0.4, 0.4), vy: rnd(1.1, 2), drag: 0.5, life: rnd(1.4, 2.6), size: 0.5, grow: rnd(1.2, 2),
           turn: rnd(-0.8, 0.8), from: 0.02, to: 1, alpha: 0.7, fadeIn: 0.05, color: SOOT, heat: 0,
         });
-        if (hot) this.puffs.spawn({ sheet: SHEET.Blast, x: t.x + rnd(-0.6, 0.6), y: 1.0, z: t.z + rnd(-0.4, 0.4), vy: 1.2, life: rnd(0.35, 0.6), size: rnd(0.8, 1.3), turn: rnd(-0.5, 0.5), from: 0.02, to: 0.2, alpha: 0.8, color: SOOT, heat: 1 });
+        for (let i = 0; hot && i < 3; i++) this.puffs.spawn({ sheet: SHEET.Blast, x: t.x + rnd(-0.8, 0.8), y: rnd(0.9, 1.2), z: t.z + rnd(-0.45, 0.45), vy: rnd(0.9, 1.7), life: rnd(0.4, 0.75), size: rnd(0.55, 1.1), turn: rnd(-0.4, 0.4), from: 0.03, to: 0.26, alpha: 0.85, fadeIn: 0.12, color: SOOT, heat: 1.05 });
       }
     }
   }
 
-  private drawShells(game: Game, alpha: number, dt: number, seen: (x: number, z: number) => boolean, team: ReadonlyArray<readonly number[]>): void {
+  private drawShells(game: Game, alpha: number, seen: (x: number, z: number) => boolean, team: ReadonlyArray<readonly number[]>): void {
     const w = game.world;
     let n = 0;
     for (let i = 0; i < w.projHigh; i++) {
@@ -574,17 +572,18 @@ export class SiegeArt {
       if (n < 200) this.shells.setMatrixAt(n++, m4.compose(v3.set(x, height, z), quat, one));
       const back = p.arcHeight > 0 ? 0.55 : 1.5;
       const L = LOOK.shell.length * 0.5;
-      this.sparksLayer.add(SPRITE.Solid, x - dir.x * (L + back), height - dir.y * (L + back), z - dir.z * (L + back), x - dir.x * L, height - dir.y * L, z - dir.z * L, 0.05, WARM, 0.5);
-      this.sparksLayer.add(SPRITE.Soft, x - dir.x * L, height - dir.y * L, z - dir.z * L, x - dir.x * L, height - dir.y * L, z - dir.z * L, 0.55, WARM, 0.7);
+      this.sparksLayer.add(SPRITE.Solid, x - dir.x * (L + back), height - dir.y * (L + back), z - dir.z * (L + back), x - dir.x * L, height - dir.y * L, z - dir.z * L, 0.045, WARM, 0.45);
+      this.sparksLayer.add(SPRITE.Soft, x - dir.x * L, height - dir.y * L, z - dir.z * L, x - dir.x * L, height - dir.y * L, z - dir.z * L, 0.34, WARM, 0.55);
       let t = this.trails.get(i);
-      if (!t || t.sx !== p.sx || t.sy !== p.sy) this.trails.set(i, (t = { sx: p.sx, sy: p.sy, t: 0 }));
-      t.t += dt;
-      while (p.arcHeight > 0 && t.t > LOOK.shell.trailEvery) {
-        t.t -= LOOK.shell.trailEvery;
-        const o = Math.random() * dt * p.speed;
+      const flown = s * total;
+      if (!t || t.sx !== p.sx || t.sy !== p.sy || t.t > flown) this.trails.set(i, (t = { sx: p.sx, sy: p.sy, t: flown }));
+      // evenly spaced along the flight path, whatever the frame rate
+      while (p.arcHeight > 0 && t.t + LOOK.shell.trailEvery < flown) {
+        t.t += LOOK.shell.trailEvery;
+        const o = L + flown - t.t;
         this.puffs.spawn({
-          sheet: SHEET.Puff, x: x - dir.x * (L + o), y: height - dir.y * (L + o), z: z - dir.z * (L + o), vx: rnd(-0.12, 0.12), vy: rnd(-0.1, 0.15), vz: rnd(-0.12, 0.12),
-          life: rnd(0.7, 1.15), size: 0.17, grow: 0.42, turn: rnd(-0.9, 0.9), from: 0.05, to: 0.95, alpha: 0.42, color: PALE,
+          sheet: SHEET.Puff, x: x - dir.x * o, y: height - dir.y * o, z: z - dir.z * o, vx: rnd(-0.05, 0.05), vy: rnd(-0.03, 0.06), vz: rnd(-0.05, 0.05),
+          life: rnd(0.8, 1.05), size: 0.26, grow: 0.5, turn: rnd(-3, 3), from: 0.3, to: 1, alpha: 0.17, fadeIn: 0.06, color: PALE,
         });
       }
     }

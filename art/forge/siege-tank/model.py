@@ -62,7 +62,7 @@ def chassis():
     p.box(1.12, 1.72, -0.035, 0.035, 0.80, 0.90, "dark", rot(0, "Y"))
     # low crew compartment on the front left, engine bay on the front right: the nose is lopsided on purpose
     p.loft([(0.40, 0.08), (0.98, 0.08), (1.10, 0.20), (1.10, 0.52), (0.90, 0.68), (0.40, 0.68)],
-           [(0.44, 0.13), (0.86, 0.13), (0.95, 0.22), (0.95, 0.46), (0.80, 0.60), (0.44, 0.60)], 1.0, 1.19, "plate")
+           [(0.44, 0.13), (0.86, 0.13), (0.95, 0.22), (0.95, 0.46), (0.80, 0.60), (0.44, 0.60)], 1.0, 1.19, "team")
     p.box(0.50, 0.78, 0.22, 0.52, 1.185, 1.215, "metal", top=0.01)
     p.tube([(0, 0.075), (0.02, 0.075), (0.03, 0.06)], "dark", at(0.64, 0.37, 1.212), seg=12, axis="Z")
     # vision slits
@@ -100,6 +100,7 @@ def chassis():
         a, b = sorted((s * 0.70, s * 1.12))
         p.box(-1.56, 1.34, a, b, 0.93, 0.985, "plate", top=0.008)
         p.box(-0.02, 0.34, a, b, -0.055, 0.0, "plate", at(1.33, 0, 0.985) @ rot(38, "Y"))
+        p.box(0.045, 0.30, a + 0.045, b - 0.045, -0.002, 0.016, "team", at(1.33, 0, 0.985) @ rot(38, "Y"), top=0.012, bevel=0.5)
         p.box(-0.32, 0.02, a, b, -0.055, 0.0, "plate", at(-1.55, 0, 0.985) @ rot(-38, "Y"))
         e = s * 1.12
         a, b = sorted((e - s * 0.03, e))
@@ -119,7 +120,7 @@ def chassis():
     # deck plates under the trail beams and beside the turret, so the open deck is not bare
     for s in (1, -1):
         for x0, x1 in ((-1.20, -0.66), (-0.44, 0.34), (0.56, 1.22)):
-            p.box(x0, x1, *sorted((s * 0.79, s * 1.05)), 0.983, 1.0, "metal", top=0.012, bevel=0.5)
+            p.box(x0, x1, *sorted((s * 0.775, s * 1.085)), 0.983, 1.003, "team", top=0.012, bevel=0.5)
             for x in (x0 + 0.05, x1 - 0.05):
                 p.bolts([(x, s * 0.82, 0.999), (x, s * 1.02, 0.999)], 0.012, 0.009, "steel")
         for k in range(5):

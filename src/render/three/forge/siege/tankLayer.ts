@@ -40,6 +40,7 @@ const VERTEX_HEAD = /* glsl */ `
   varying vec3 vTint;
   varying vec4 vLook;
   varying float vGlow;
+  varying vec3 vRaw;
   vec3 qrot(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
   vec3 yaw(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(c * v.x - s * v.z, v.y, s * v.x + c * v.z); }
   vec3 tip(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(c * v.x - s * v.y, s * v.x + c * v.y, v.z); }
@@ -53,6 +54,7 @@ const VERTEX_HEAD = /* glsl */ `
     t = mix(texelFetch(uPose, ivec2(a, row + 1), 0).xyz, texelFetch(uPose, ivec2(b, row + 1), 0).xyz, k);
   }
   void poseTank(inout vec3 p, inout vec3 n) {
+    vRaw = p + aPart.x * 3.7;
     float kind = aPart.y;
     if (kind > 3.5 && kind < 4.5) {
       vec4 qr; vec3 tr;
@@ -100,6 +102,16 @@ const VERTEX_HEAD = /* glsl */ `
     vLook = iLook;
     vGlow = aPart.z;
   }`;
+
+const ASH = /* glsl */ `
+  // crumbling to ash: holes grow through the part in its own space, so the pattern sticks to the metal
+  float ashHash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+  float ashNoise(vec3 p) {
+    vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(ashHash(i), ashHash(i + vec3(1,0,0)), f.x), mix(ashHash(i + vec3(0,1,0)), ashHash(i + vec3(1,1,0)), f.x), f.y),
+               mix(mix(ashHash(i + vec3(0,0,1)), ashHash(i + vec3(1,0,1)), f.x), mix(ashHash(i + vec3(0,1,1)), ashHash(i + vec3(1,1,1)), f.x), f.y), f.z);
+  }
+  float ash() { return vLook.z > 1.0 ? ashNoise(vRaw * 3.2) * 0.8 + ashNoise(vRaw * 11.0) * 0.2 - (vLook.z - 1.0) * 1.08 : 1.0; }`;
 
 /** Many Howitzers, each in its own pose, in one draw call per detail level (plus one for shadows). */
 export class TankLayer {
@@ -149,15 +161,17 @@ export class TankLayer {
     mat.onBeforeCompile = (s) => {
       vertex(s);
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vTint;\nvarying vec4 vLook;\nvarying float vGlow;')
+        .replace('#include <common>', '#include <common>\nvarying vec3 vTint;\nvarying vec4 vLook;\nvarying float vGlow;\nvarying vec3 vRaw;' + ASH)
         .replace('#include <map_fragment>', /* glsl */ `
+          float left = ash();
+          if (left < 0.0) discard;
           vec4 skin = texture2D(map, vMapUv);
           float paint = clamp(skin.a * 2.0 - 1.0, 0.0, 1.0);
           float grey = dot(vTint, vec3(0.3, 0.55, 0.15));
-          vec3 coat = mix(vec3(grey), vTint, ${P.saturation.toFixed(3)}) * ${P.gain.toFixed(3)};
+          vec3 coat = max(mix(vec3(grey), vTint, ${P.saturation.toFixed(3)}), 0.0) * ${P.gain.toFixed(3)};
           diffuseColor.rgb = mix(skin.rgb, skin.rgb * coat * 1.9, paint) * vLook.y;
-          diffuseColor.rgb = mix(diffuseColor.rgb, ${v3(P.burnt)} + skin.rgb * 0.05, vLook.z);`)
-        .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += ${v3(LOOK.glow.color)} * (vGlow * vLook.w);`);
+          diffuseColor.rgb = mix(diffuseColor.rgb, ${v3(P.burnt)} + skin.rgb * 0.05, min(vLook.z, 1.0));`)
+        .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += ${v3(LOOK.glow.color)} * (vGlow * vLook.w + 0.10 * smoothstep(0.035, 0.0, left));`);
     };
     mat.customProgramCacheKey = () => 'forge-howitzer';
     const depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
@@ -166,6 +180,9 @@ export class TankLayer {
       s.vertexShader = s.vertexShader
         .replace('#include <common>', `#include <common>\n${VERTEX_HEAD}`)
         .replace('#include <begin_vertex>', 'vec3 transformed = position; vec3 posedNormal = normal; poseTank(transformed, posedNormal);');
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec4 vLook;\nvarying vec3 vRaw;' + ASH)
+        .replace('#include <map_fragment>', 'if (ash() < 0.0) discard;');
     };
     depth.customProgramCacheKey = () => 'forge-howitzer-depth';
 

@@ -106,7 +106,7 @@ export function shellMesh(max: number): InstancedMesh {
   const g = new LatheGeometry(pts.map(([a, b]) => new Vector2(a, b)), 12);
   g.rotateZ(-Math.PI / 2);
   g.translate(-L / 2, 0, 0);
-  const m = new InstancedMesh(g, new MeshStandardMaterial({ color: '#4a4640', roughness: 0.4, metalness: 0.7, emissive: new Color('#ff6a20'), emissiveIntensity: 0.22 }), max);
+  const m = new InstancedMesh(g, new MeshStandardMaterial({ color: '#5b5a55', roughness: 0.45, metalness: 0.6, emissive: new Color('#ff7a30'), emissiveIntensity: 0.05 }), max);
   m.castShadow = true;
   m.frustumCulled = false;
   m.count = 0;
