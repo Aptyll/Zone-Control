@@ -2,7 +2,7 @@ import {
   BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, MeshDepthMaterial,
   RGBADepthPacking, Sphere, Vector3, type Material, type MeshStandardMaterial, type Texture,
 } from 'three';
-import { assetUrl, type Spot } from './assets';
+import { assetUrl, type Layout, type Spot } from './assets';
 import { forgeMaterial, shared } from './shading';
 import { MAP_STYLE as S } from './style';
 
@@ -44,7 +44,7 @@ const LAYER_GAIN = [3.9, 5.2, 5.6, 9.0, 1.95, 4.3, 2.6, 4.2];
  * The one material for everything built or quarried: structures, machinery, rocks, crystals.
  * Surface detail is projected from the shared textures, so models need no UVs and stay sharp up close.
  */
-export function kitMaterial(): MeshStandardMaterial {
+export function kitMaterial(layout: Layout): MeshStandardMaterial {
   return forgeMaterial({
     key: 'kit',
     vertexHead: /* glsl */ `
@@ -73,20 +73,27 @@ export function kitMaterial(): MeshStandardMaterial {
       vec3 tex = kitTriplanar(layer, vForgeW, n, layer < 0.5 ? 1.1 : 0.7, wn, rough) * layerGain(layer);
       vec3 tint = vTint.rgb * vTint.rgb;
       if (layer < 0.5) {
-        // ledges collect rubble, grit and a little turf, which ties the blocks to the ground behind them
-        float lie = smoothstep(0.75, 0.95, n.y) * smoothstep(0.30, 0.62, texture(uKitColor, vec3(vForgeW.xz * 0.043, 3.0)).g * 3.4);
-        vec3 grit = texture(uKitColor, vec3(vForgeW.xz * 0.154, 1.0)).rgb * 0.55;
-        tex = mix(tex, grit / max(tint, vec3(0.02)), lie * 0.85);
+        // ledges collect grit, and the top of a face carries the same ground as the hill behind it
+        float crown = vMat.w;
+        float patchy = smoothstep(0.30, 0.62, texture(uKitColor, vec3(vForgeW.xz * 0.043, 3.0)).g * 3.4);
+        float lie = smoothstep(0.72, 0.93, n.y + (tex.g - 1.0) * 0.12) * max(patchy * 0.8, crown);
+        vec3 w = texture2D(uWeights, (vForgeW.xz - ${layout.origin.toFixed(1)}) / ${layout.span.toFixed(1)}).rgb + vec3(0.12, 0.02, 0.0);
+        w = mix(vec3(0.9, 0.1, 0.0), w / (w.x + w.y + w.z), crown);
+        vec3 cover = groundScree(vForgeW.xz) * w.x + groundSoil(vForgeW.xz) * w.y + groundTurf(vForgeW.xz) * w.z;
+        tex = mix(tex, cover / max(tint, vec3(0.02)), lie);
         rough = mix(rough, 0.95, lie);
       }
-      vec3 paint = mix(tint, pow(vTeam.rgb, vec3(1.18)) * ${S.structure.teamGain.toFixed(3)} * (0.35 + 0.65 * tint), vMat.y);
+      vec3 paint = mix(tint, mix(vTeam.rgb, vec3(dot(vTeam.rgb, vec3(0.3, 0.55, 0.15))), ${S.structure.teamGrey.toFixed(3)}) * ${S.structure.teamGain.toFixed(3)} * (0.35 + 0.65 * tint), vMat.y);
       vec3 alb = tex * paint;
-      sMetal = vMat.w * smoothstep(0.75, 0.5, rough);
+      sMetal = layer < 0.5 ? 0.0 : vMat.w * smoothstep(0.75, 0.5, rough);
       // dust settles low and in corners
       float ao = vTint.a;
       float dust = clamp((1.0 - ao) * 0.7 + smoothstep(0.7, 0.0, vUp) * step(-0.2, vUp) * 0.45, 0.0, 0.8) * smoothstep(0.35, 0.7, tex.g * 0.5 + 0.25);
       if (layer > 3.5) alb = mix(alb, vec3(0.075, 0.066, 0.054), dust * (1.0 - glow));
       alb *= mix(0.45, 1.0, ao);
+      // everything standing in the pit has a damp, weedy band at the waterline
+      float damp = smoothstep(${(layout.water + 1.3).toFixed(2)}, ${(layout.water + 0.2).toFixed(2)}, vForgeW.y + (tex.g - 1.0) * 0.5);
+      alb = mix(alb, alb * vec3(0.36, 0.42, 0.34), damp);
       diffuseColor.rgb = alb * vTeam.a;
       sEmit = paint * glow * vTeam.a * mix(1.4, 1.1, vMat.y);
       sNormal = wn;
@@ -121,7 +128,7 @@ export function pineMaterials(frond: Texture): { main: MeshStandardMaterial; dep
       if (a < 0.42) discard;
       vec3 c = t.rgb * vTint.rgb * vTint.rgb * 1.75;
       c = mix(c, c * vec3(1.22, 1.02, 0.75), vRnd * 0.55);
-      c *= 0.8 + 0.4 * fract(vRnd * 7.31);
+      c *= vec3(${S.foliage.tint.map((v) => v.toFixed(3)).join(', ')}) * (0.8 + 0.4 * fract(vRnd * 7.31));
       sAO = vTint.a;
       diffuseColor.rgb = c * mix(0.35, 1.0, vTint.a);
       sEmit = diffuseColor.rgb * 0.05;
@@ -220,18 +227,26 @@ const WHITE = [1, 1, 1] as const;
 /** Fixed things placed over the land. Only what is near the view is sent to the GPU, and only when the view moves. */
 export class Scatter {
   readonly layers: KitLayer[];
-  constructor(private spots: Spot[], geos: BufferGeometry[], material: Material, private reach: number, private opts: { depth?: Material; squash?: number; minZoom?: number } = {}) {
-    this.layers = geos.map((g, i) => new KitLayer(g, material, Math.max(1, spots.filter((s) => s[5] === i).length), opts.depth));
+  private near: KitLayer[];
+  /** Simpler models used when zoomed out past `farZoom`. */
+  private far: KitLayer[];
+
+  constructor(private spots: Spot[], geos: BufferGeometry[], material: Material, private reach: number, private opts: { depth?: Material; squash?: number; minZoom?: number; far?: BufferGeometry[] } = {}) {
+    const make = (g: BufferGeometry, i: number) => new KitLayer(g, material, Math.max(1, spots.filter((s) => s[5] === i).length), opts.depth);
+    this.near = geos.map(make);
+    this.far = (opts.far ?? []).map(make);
+    this.layers = [...this.near, ...this.far];
   }
 
   refill(b: { x0: number; y0: number; x1: number; y1: number }, zoom: number): void {
     for (const l of this.layers) l.begin();
+    const set = this.far.length && zoom < S.farZoom ? this.far : this.near;
     if (zoom >= (this.opts.minZoom ?? 0)) {
       const r = this.reach;
       for (const [x, y, z, s, yaw, v, rnd] of this.spots) {
         if (x < b.x0 - r || x > b.x1 + r || z < b.y0 - r || z > b.y1 + r * 1.4) continue;
         const k = this.opts.squash ? 1 + (rnd - 0.5) * this.opts.squash : 1;
-        this.layers[v].add(x, y, z, s * k, s, s * k, yaw, WHITE, this.opts.depth || this.opts.minZoom ? rnd : 0.88 + rnd * 0.24);
+        set[v].add(x, y, z, s * k, s, s * k, yaw, WHITE, this.opts.depth || this.opts.minZoom ? rnd : 0.88 + rnd * 0.24);
       }
     }
     for (const l of this.layers) l.end();

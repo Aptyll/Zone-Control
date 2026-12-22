@@ -208,10 +208,19 @@ def macro():
 
 def water():
     rng = np.random.default_rng(5)
-    h = fbm(N, (9, 6), rng, 6, 0.52)
-    h = 1 - np.abs(h - 0.5) * 2 * 0.8 - 0.2 * fbm(N, 5, rng, 4)
-    h = blur(h, 1.0)
-    nx, ny = normal_from(h, 22)
+    # wind ripples: random phases on a directional spectrum, whole cycles only so it tiles
+    k = np.fft.fftfreq(N, 1 / N)
+    kx, ky = np.meshgrid(k, k)
+    kk = np.hypot(kx, ky) + 1e-6
+    along = (kx * 0.80 + ky * 0.60) / kk                   # 1 where a wave runs with the wind
+    amp = np.exp(-(7.0 / kk) ** 2) * kk ** -2.7 * np.exp(-(kk / 90) ** 2) * (0.12 + np.abs(along) ** 3)
+    spec = amp * np.exp(1j * rng.uniform(0, 2 * np.pi, (N, N)))
+    slope = lambda q: np.real(np.fft.ifft2(spec * 1j * q))
+    nx, ny = slope(kx), slope(ky)
+    g = 0.16 / np.sqrt((nx ** 2 + ny ** 2).mean())
+    nx, ny = np.clip(nx * g, -.5, .5) * 2, np.clip(ny * g, -.5, .5) * 2
+    h = fbm(N, (4, 5), rng, 5, 0.5)                        # calm and ruffled patches
+    h = (h - h.min()) / (h.max() - h.min())
     Image.fromarray((np.stack([nx * .5 + .5, ny * .5 + .5, np.clip(h, 0, 1)], -1) * 255).astype(np.uint8)).save(f'{OUT}/water.webp', quality=90, method=5)
 
 
