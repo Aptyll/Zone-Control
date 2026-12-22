@@ -1,0 +1,261 @@
+"""
+Hard-surface modeling kit for the forge units. Runs inside Blender (bpy).
+
+Everything is built from a few beveled primitives that are rigidly bound to bones.
+Space: +X forward, +Y left, +Z up, 1 unit = 1 world unit in the game.
+Parts are modeled in the local space of their bone (pivot at the origin).
+"""
+import math
+import bpy
+import bmesh
+from mathutils import Matrix, Vector, Euler
+from mathutils.bvhtree import BVHTree
+
+MATS = ['paint', 'metal', 'dark', 'steel', 'white', 'glow', 'rubber', 'heat', 'paint2']
+MI = {n: i for i, n in enumerate(MATS)}
+
+
+def rot(rx=0, ry=0, rz=0):
+    return Euler((math.radians(rx), math.radians(ry), math.radians(rz)), 'XYZ').to_matrix().to_4x4()
+
+
+def trs(p=(0, 0, 0), r=(0, 0, 0)):
+    return Matrix.Translation(Vector(p)) @ rot(*r)
+
+
+def crect(w, h, c):
+    """Chamfered rectangle outline, 8 points, counter-clockwise."""
+    a, b = w / 2, h / 2
+    c = min(c, a * 0.98, b * 0.98)
+    return [(a, -b + c), (a, b - c), (a - c, b), (-a + c, b), (-a, b - c), (-a, -b + c), (-a + c, -b), (a - c, -b)]
+
+
+class Builder:
+    """Collects parts per bone. lod 0 has bevels and small detail, lod 1 drops both."""
+
+    def __init__(self, bones, lod=0):
+        self.bones = bones
+        self.lod = lod
+        self.bm = {b: bmesh.new() for b in bones}
+        self.girth = {}  # bone prefix -> sideways thickness factor
+
+    # -- core -----------------------------------------------------------------
+    def _commit(self, bone, tmp, mat, m, bevel, seg=2, side=1):
+        seg = 1  # the baked normal map rounds the bevels, so one segment is enough
+        if self.lod == 0 and bevel > 0:
+            bmesh.ops.recalc_face_normals(tmp, faces=tmp.faces)
+            edges = [e for e in tmp.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(28)]
+            if edges:
+                bmesh.ops.bevel(tmp, geom=edges, offset=bevel, offset_type='OFFSET', segments=seg, profile=0.6,
+                                affect='EDGES', clamp_overlap=True)
+            if mat in ('paint', 'paint2', 'metal'):
+                self._panels(tmp)
+        bmesh.ops.remove_doubles(tmp, verts=tmp.verts, dist=1e-5)
+        full = Matrix.Scale(-1, 4, (0, 1, 0)) @ m if side < 0 else m
+        g = next((v for k, v in self.girth.items() if bone.startswith(k)), 1.0)
+        if g != 1.0:  # thickens a limb around its axis without changing its length
+            full = Matrix.Diagonal((g, g, 1, 1)) @ full
+        tmp.transform(full)
+        bmesh.ops.recalc_face_normals(tmp, faces=tmp.faces)
+        # Blender guesses "outside" from one face and gets curved shells and swept outlines wrong
+        if tmp.calc_volume(signed=True) < 0:
+            bmesh.ops.reverse_faces(tmp, faces=tmp.faces)
+        for f in tmp.faces:
+            f.material_index = MI[mat]
+            f.smooth = True
+        me = bpy.data.meshes.new('tmp')
+        tmp.to_mesh(me)
+        tmp.free()
+        self.bm[bone].from_mesh(me)
+        bpy.data.meshes.remove(me)
+
+    def _panels(self, tmp):
+        """Presses a shallow recessed panel into every large plate, following its outline."""
+        bmesh.ops.recalc_face_normals(tmp, faces=tmp.faces)
+        seen, regions = set(), []
+        for f in sorted(tmp.faces, key=lambda f: -f.calc_area()):
+            if f in seen or f.calc_area() < 0.0012:
+                continue
+            seen.add(f)
+            region, stack = [f], [f]
+            while stack:
+                c = stack.pop()
+                for e in c.edges:
+                    for g in e.link_faces:
+                        if g not in seen and g.normal.angle(c.normal, 0) < math.radians(24) and g.calc_area() > 0.0012:
+                            seen.add(g)
+                            region.append(g)
+                            stack.append(g)
+            regions.append(region)
+        for region in regions:
+            area = sum(f.calc_area() for f in region)
+            short = min(e.calc_length() for f in region for e in f.edges if sum(g in region for g in e.link_faces) == 1) if len(region) < len(tmp.faces) else 0
+            if area < 0.014 or short < 0.03:
+                continue
+            t = min(0.020, math.sqrt(area) * 0.13)
+            bmesh.ops.inset_region(tmp, faces=region, thickness=t, depth=0, use_even_offset=True, use_boundary=True)
+            bmesh.ops.inset_region(tmp, faces=region, thickness=0.006, depth=-0.006, use_even_offset=True, use_boundary=True)
+
+    # -- shapes ---------------------------------------------------------------
+    def loft(self, bone, rings, mat, at=(0, 0, 0), r=(0, 0, 0), bevel=0.012, side=1, seg=2, detail=0):
+        """Skins a list of equal-length point rings and caps both ends."""
+        if detail and self.lod:
+            return
+        tmp = bmesh.new()
+        vr = [[tmp.verts.new(p) for p in ring] for ring in rings]
+        n = len(vr[0])
+        for a, b in zip(vr, vr[1:]):
+            for i in range(n):
+                j = (i + 1) % n
+                tmp.faces.new((a[i], a[j], b[j], b[i]))
+        tmp.faces.new(vr[0][::-1])
+        tmp.faces.new(vr[-1])
+        self._commit(bone, tmp, mat, trs(at, r), bevel, seg, side)
+
+    # -- primitives -----------------------------------------------------------
+    def chunk(self, bone, secs, mat, axis='z', **kw):
+        """Armor chunk: chamfered-rectangle sections (t, u, v, chamfer, u_off, v_off) along an axis.
+        z: u = x depth, v = y width. x: u = y width, v = z height. y: u = x depth, v = z height."""
+        rings = []
+        for s in secs:
+            t, u, v, c, uo, vo = (list(s) + [0, 0, 0])[:6]
+            pts = [(p[0] + uo, p[1] + vo) for p in crect(u, v, c or 0.001)]
+            if axis == 'z':
+                rings.append([(p[0], p[1], t) for p in pts])
+            elif axis == 'x':
+                rings.append([(t, p[0], p[1]) for p in pts])
+            else:
+                rings.append([(p[0], t, p[1]) for p in pts])
+        self.loft(bone, rings, mat, **kw)
+
+    def box(self, bone, size, mat, at=(0, 0, 0), r=(0, 0, 0), bevel=0.01, side=1, detail=0, taper=1.0):
+        if detail and self.lod:
+            return
+        x, y, z = (s / 2 for s in size)
+        lo = [(x, -y, -z), (x, y, -z), (-x, y, -z), (-x, -y, -z)]
+        hi = [(p[0] * taper, p[1] * taper, z) for p in lo]
+        self.loft(bone, [lo, hi], mat, at=at, r=r, bevel=bevel, side=side)
+
+    def lathe(self, bone, prof, mat, axis='z', n=16, at=(0, 0, 0), r=(0, 0, 0), bevel=0.0, side=1, detail=0, sy=1.0):
+        """Surface of revolution. prof = [(t, radius), ...]."""
+        n = n if self.lod == 0 else max(5, n // 2)
+        rings = []
+        for t, rad in prof:
+            ring = []
+            for i in range(n):
+                a = 2 * math.pi * (i + 0.5) / n
+                u, v = rad * math.cos(a), rad * math.sin(a) * sy
+                ring.append({'z': (u, v, t), 'x': (t, u, v), 'y': (u, t, v)}[axis])
+            rings.append(ring)
+        self.loft(bone, rings, mat, at=at, r=r, bevel=bevel, side=side, detail=detail)
+
+    def prism(self, bone, pts, thick, mat, plane='xy', at=(0, 0, 0), r=(0, 0, 0), bevel=0.008, side=1, detail=0, taper=1.0):
+        """Extrudes a 2D outline by thick, centered on the plane. taper scales the far side about its centroid."""
+        cx = sum(p[0] for p in pts) / len(pts)
+        cy = sum(p[1] for p in pts) / len(pts)
+        rings = []
+        for t, k in ((-thick / 2, 1.0), (thick / 2, taper)):
+            ring = []
+            for x, y in pts:
+                u, v = cx + (x - cx) * k, cy + (y - cy) * k
+                ring.append({'xy': (u, v, t), 'xz': (u, t, v), 'yz': (t, u, v)}[plane])
+            rings.append(ring)
+        self.loft(bone, rings, mat, at=at, r=r, bevel=bevel, side=side, detail=detail)
+
+    def arc(self, bone, rad, a0, a1, length, thick, mat, seg=6, flare=1.0, at=(0, 0, 0), r=(0, 0, 0), bevel=0.01, side=1, cham=0.0, detail=0):
+        """Curved armor plate: an arc in the YZ plane (0 deg = +Y, 90 = +Z) extruded along X.
+        flare scales the length at the a0 end, cham cuts the corners there."""
+        if detail and self.lod:
+            return
+        seg = seg if self.lod == 0 else max(2, seg // 2)
+        tmp = bmesh.new()
+        rows = []
+        for i in range(seg + 1):
+            k = i / seg
+            a = math.radians(a0 + (a1 - a0) * k)
+            L = length * (flare + (1 - flare) * k) / 2
+            if cham and i == 0:
+                L -= cham
+            row = []
+            for rr in (rad, rad - thick):
+                for sx in (1, -1):
+                    row.append(tmp.verts.new((sx * L, rr * math.cos(a), rr * math.sin(a))))
+            rows.append(row)  # outer+, outer-, inner+, inner-
+        for a, b in zip(rows, rows[1:]):
+            tmp.faces.new((a[0], a[1], b[1], b[0]))
+            tmp.faces.new((a[3], a[2], b[2], b[3]))
+            tmp.faces.new((a[2], a[0], b[0], b[2]))
+            tmp.faces.new((a[1], a[3], b[3], b[1]))
+        for q in (rows[0], rows[-1]):
+            tmp.faces.new((q[0], q[1], q[3], q[2]))
+        self._commit(bone, tmp, mat, trs(at, r), bevel, 2, side)
+
+    def tube(self, bone, pts, rad, mat, n=8, side=1, detail=1, ribs=0):
+        """Cable or hose along a smoothed polyline."""
+        if detail and self.lod:
+            return
+        P = [Vector(p) for p in pts]
+        steps = 5 if self.lod == 0 else 2
+        path = []
+        for i in range(len(P) - 1):
+            p0, p1, p2, p3 = P[max(i - 1, 0)], P[i], P[i + 1], P[min(i + 2, len(P) - 1)]
+            for k in range(steps):
+                t = k / steps
+                path.append(0.5 * ((2 * p1) + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3))
+        path.append(P[-1])
+        rings = []
+        up = Vector((0.13, 0.21, 0.97)).normalized()
+        n = n if self.lod == 0 else 5
+        for i, p in enumerate(path):
+            d = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized()
+            s = d.cross(up).normalized()
+            t = s.cross(d)
+            rr = rad * (1.18 if ribs and i % 2 else 1.0)
+            rings.append([tuple(p + (s * math.cos(a) + t * math.sin(a)) * rr) for a in (2 * math.pi * j / n for j in range(n))])
+        self.loft(bone, rings, mat, bevel=0, side=side)
+
+    def bolts(self, bone, pts, rad=0.014, mat='steel', axis='z', side=1, h=0.012):
+        if self.lod:
+            return
+        # snap each bolt onto the surface already built under it
+        tree = BVHTree.FromBMesh(self.bm[bone])
+        k = 'xyz'.index(axis)
+        for p in pts:
+            q = Vector(p)
+            if side < 0:
+                q.y = -q.y
+            d = Vector((0, 0, 0))
+            d[k] = -1 if not (axis == 'y' and side < 0) else 1
+            hit = tree.ray_cast(q - d * 0.4, d, 0.8)[0]
+            if hit is None:
+                continue
+            p = [hit.x, hit.y * side, hit.z]
+            p[k] -= h * 0.25
+            prof = [(0, rad), (h * 0.6, rad), (h, rad * 0.6)]
+            self.lathe(bone, prof, mat, axis=axis, n=6, at=p, side=side, detail=1)
+
+    # -- output ---------------------------------------------------------------
+    def objects(self, materials):
+        """One mesh object per bone, in bone-local space, with weighted normals."""
+        out = {}
+        for b, bm in self.bm.items():
+            if not bm.verts:
+                continue
+            for e in bm.edges:
+                if len(e.link_faces) == 2:
+                    e.smooth = e.calc_face_angle(0) < math.radians(38 if self.lod == 0 else 32)
+                else:
+                    e.smooth = False
+            me = bpy.data.meshes.new(b)
+            bm.to_mesh(me)
+            bm.free()
+            for m in materials:
+                me.materials.append(m)
+            ob = bpy.data.objects.new(b, me)
+            bpy.context.scene.collection.objects.link(ob)
+            if self.lod == 0:
+                mod = ob.modifiers.new('wn', 'WEIGHTED_NORMAL')
+                mod.keep_sharp = True
+                mod.weight = 60
+            out[b] = ob
+        return out

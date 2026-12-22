@@ -129,3 +129,7 @@ Brief, because [performance.md](performance.md) covers this in depth and takes p
 - The recommendation depends on decision V1. The art direction guide recommends low-poly Night Board, which three.js fits. If Noah picks flat 2D instead, PixiJS is the better tool.
 - I did not benchmark Babylon.js or a hand-written WebGPU path, only measured Babylon's size. I do not think either would change the answer, but that is judgment.
 - The benchmarks used a stand-in simulation. The real game's per-frame cost (visibility checks, interpolation, effects) sits on top of these numbers. [performance.md](performance.md) describes the stress scene that should replace my benchmark once the renderer interface exists.
+
+## Forge art set
+
+`?art=forge` swaps the board, surroundings and structures for the Blender-made set. It sits inside the three.js renderer: `threeView.ts` hands over to `ForgeMap` (`src/render/three/forge/map/`). See [forge-map.md](forge-map.md). Troopers, Raiders and Brutes are drawn by `ForgeUnits` (`src/render/three/forge/units/`). See [forge-units.md](forge-units.md).
