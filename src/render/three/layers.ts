@@ -82,7 +82,7 @@ function quad(): InstancedBufferGeometry {
   return g;
 }
 
-export const DECAL = { Disc: 0, Ring: 1, Square: 2, Wedge: 3 } as const;
+export const DECAL = { Disc: 0, Ring: 1, Square: 2, Wedge: 3, Shade: 4 } as const;
 
 /**
  * Flat marks lying on a horizontal plane: blob shadows, selection rings, glows, shock rings.
@@ -144,6 +144,10 @@ export class DecalLayer {
           } else if (vParam.x < 2.5) {
             float m = max(abs(vUv.x), abs(vUv.y));
             a = step(1.0 - vParam.z, m);
+          } else if (vParam.x > 3.5) {
+            // soft shade around a square of relative half size vParam.y; 0 makes it round
+            float s = 1.0 - min(1.0, length(max(abs(vUv) - vParam.y, 0.0)) / (1.0 - vParam.y));
+            a = s * s * (3.0 - 2.0 * s);
           } else {
             // wedge starting at angle vParam.w, vParam.y radians wide, fading outward
             float t = mod(atan(vUv.y, vUv.x) - vParam.w, TAU);

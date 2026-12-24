@@ -8,7 +8,7 @@ export const MAP_STYLE = {
   /** Image light: what metal reflects and what fills the shadows. */
   sky: { zenith: '#7f97b5', horizon: '#b4b9bb', ground: '#2b2a28', glow: '#ffd9a8', intensity: 0.62 },
   exposure: 1.45,
-  shadow: { size: 2048, reach: 60, bias: -0.0006, normalBias: 0.06, softness: 1.6 },
+  shadow: { size: 2048, reach: 60, bias: -0.0006, normalBias: 0.06, softness: 0.14 },
 
   /** The land sinks into this color with distance from the board, so the eye stays on the match. */
   haze: { color: '#10161b', near: 34, far: 270, strength: 0.9, mist: '#54636a', mistAmount: 0.22 },
@@ -42,7 +42,7 @@ export const MAP_STYLE = {
     /** Fake mirror: overcast sky colors, the tone of reflected banks, and how strong the mirror is. */
     skyDark: '#44575d', skyLight: '#586e74', shore: '#141b19', mirror: 0.26,
   },
-  fog: { color: '#070a0d', explored: 0.24, unexplored: 0.46, blur: 1.6, spill: 26 },
+  fog: { color: '#070a0d', explored: 0.24, unexplored: 0.46, spill: 26 },
   /** Below this many pixels per world unit, rocks and trees switch to simpler models. */
   farZoom: 9,
   foliage: { tint: [0.5, 0.64, 0.6], sway: 0.09 },

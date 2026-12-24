@@ -55,6 +55,16 @@ Light appears only when something happens. `ThreeView.flash` (`src/render/three/
 
 Every light is a soft spot in one small picture of the visible ground, and floor, buildings and units add that picture to their own color. So a flash shows the tiles and lines instead of painting over them, and a thousand lights cost one draw call. `strength` 1 is about as bright as the sun; `col` is linear (`rgb('#ffb469')`). Check that the player can see the spot before you call it. New standard materials join by themselves. Do not add three.js point lights: each one makes every material slower. Numbers: `ARENA.flash`.
 
+## Fog of war
+
+Three steps, each clearly darker and a little cooler: in sight, seen before, never seen. Never black, because a new player has to be able to read the tile symbols on the whole board from the first second (`ARENA.fog`).
+
+The simulation decides what is visible, cell by cell, a few times a second. `Renderer.updateFogCanvas` turns that into a picture whose cells fade (sight opens faster than it closes) and blend with their neighbours; the board, the minimap and the 2D renderer share it. The board then reads it with a smooth curve (`forge/map/fog.ts`). Timing and levels: `FOG_VIEW` in `palette.ts`. What counts as visible follows the original game, so never change that here.
+
+## Shadows
+
+The sun's shadow edge is a fixed width in world units, so it looks the same at every zoom. Under it sits a soft contact shade: round for figures, square for buildings (`DECAL.Shade`), and shaped like the walls for bunkers (`apronLayer`). Numbers: `ARENA.shadow.softness` and `ARENA.contact`.
+
 ## Checking a change
 
 ```
