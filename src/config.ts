@@ -317,6 +317,8 @@ export const START = {
   // corner. Other players get this tile rotated a quarter turn clockwise each, so every start
   // is the same distance from both neighbours.
   tile: [1, 7] as [number, number],
+  /** With teams, the partner starts on the other side of the same corner. */
+  partnerTile: [0, 6] as [number, number],
 };
 
 // ---------------- Upgrades ----------------
@@ -402,6 +404,11 @@ export interface AIParams {
 export const AI_DEFEND = {
   detachRatio: 1.6,
   fullDefendShare: 0.5,
+  /** How much a threat to a partner's bunker counts next to one of our own. */
+  partnerShare: 0.7,
+  /** Extra attack score for a bunker a partner already has at least `joinMin` soldiers at. */
+  joinPartner: 0.25,
+  joinMin: 8,
 };
 
 /** Army value is counted in Troopers: 1 is a healthy basic Trooper. Shared radii for local fights, in world units. */
@@ -421,12 +428,37 @@ export const AI: Record<Difficulty, AIParams> = {
 
 // ---------------- Players ----------------
 
-export const PLAYER_COLORS = ['#38b6ff', '#ff4a5a', '#ffc53d', '#4cff9a'];
-export const PLAYER_NAMES = ['You', 'Crimson', 'Amber', 'Jade'];
-export const MAX_PLAYERS = 4;
+export type Mode = 'teams' | 'ffa';
+
+export interface ModeDef {
+  /** Partners per team. Players are numbered team by team: 0 and 1 are the first pair, 2 and 3 the next. */
+  teamSize: number;
+  /** Player colors and names. Partners get two shades of one hue, so a glance tells friend from enemy. */
+  colors: string[];
+  names: string[];
+}
+
+/** 2v2v2v2 is the original's lobby default; free for all is its 1v1v1v1. There is one team per corner in both. */
+export const MODES: Record<Mode, ModeDef> = {
+  teams: {
+    teamSize: 2,
+    colors: ['#38b6ff', '#6ff0f0', '#ff4a5a', '#ff8fc0', '#ffc53d', '#ff8a2b', '#4cff9a', '#b4e052'],
+    names: ['You', 'Aqua', 'Crimson', 'Rose', 'Amber', 'Copper', 'Jade', 'Olive'],
+  },
+  ffa: {
+    teamSize: 1,
+    colors: ['#38b6ff', '#ff4a5a', '#ffc53d', '#4cff9a'],
+    names: ['You', 'Crimson', 'Amber', 'Jade'],
+  },
+};
+
+/** Minerals can be handed to a partner in steps of this many. */
+export const TRADE = { step: 250 };
+
+export const MAX_PLAYERS = 8;
 
 export const LIMITS = {
-  maxUnits: 2100, // 4 players at the 500 supply limit, with room for builders
+  maxUnits: 4200, // 8 players at the 500 supply limit, with room for builders
   maxProjectiles: 4000,
 };
 

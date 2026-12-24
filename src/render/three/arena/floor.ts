@@ -34,17 +34,19 @@ export class Floor {
   private held = new DataTexture(new Float32Array(N * N * 4), N, N, RGBAFormat, FloatType);
   private next = new Float32Array(N * N * 4);
   private px = { value: 0.1 };
+  private bayTeam: { value: Color[] };
 
   constructor(symbols: CanvasTexture, team: ReadonlyArray<readonly number[]>) {
     this.held.minFilter = this.held.magFilter = NearestFilter;
     this.held.needsUpdate = true;
+    this.bayTeam = { value: team.map((c) => new Color(c[0], c[1], c[2])) };
     const uniforms = {
       uRing: { value: F.ring.map((c) => new Color(c)) },
       uLineLift: { value: [...F.lineLift] },
       uSymbolLift: { value: [...F.symbolLift] },
       uBorder: { value: new Color(F.border) },
       uBay: { value: new Color(F.bay) },
-      uBayTeam: { value: team.map((c) => new Color(c[0], c[1], c[2])) },
+      uBayTeam: this.bayTeam,
       uHeld: { value: this.held },
       uSym: { value: symbols },
       uPx: this.px,
@@ -66,6 +68,10 @@ export class Floor {
     this.mesh.position.set(MAP.size / 2, 0, MAP.size / 2);
     this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
+  }
+
+  setCorners(team: ReadonlyArray<readonly number[]>): void {
+    team.forEach((c, i) => this.bayTeam.value[i].setRGB(c[0], c[1], c[2]));
   }
 
   begin(): void {

@@ -1,8 +1,8 @@
 import {
-  BUILD, COMBAT, CRYSTALS, CRYSTAL_PICKUP_RADIUS, CRYSTAL_SPAWN, DT, GARRISON, INCOME, LIMITS, MAP, MAX_PLAYERS, MAX_WAYPOINTS, NUKE,
+  BUILD, COMBAT, CRYSTALS, CRYSTAL_PICKUP_RADIUS, CRYSTAL_SPAWN, DT, GARRISON, INCOME, LIMITS, MAP, MAX_WAYPOINTS, MODES, NUKE,
   RAIDER_CHARGE, RING_SPAWN, SHIELD, SIEGE, SIM_HZ, SPAWN, ST, START, STIM, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TURRET,
   UNIT_STATS, UPGRADES, UPGRADE_EFFECTS, UT, statsOf, upgradeCost,
-  type Difficulty, type StructType, type UnitStats, type UnitType,
+  type Difficulty, type Mode, type StructType, type UnitStats, type UnitType,
 } from '../config';
 import {
   Order, Player, Projectile, Structure, Unit, type Crystal, type NukeStrike, type SimEvent, type StructOrder,
@@ -18,9 +18,12 @@ export interface WorldOptions {
   /** Difficulty per AI player; index 0 is ignored when the human plays. */
   difficulties?: Difficulty[];
   humanPlayer?: boolean;
+  mode?: Mode;
 }
 
 export type Command =
+  /** Hands minerals to a partner. */
+  | { t: 'give'; player: number; to: number; amount: number }
   /** With `queue`, the units go there after the orders they already have. */
   | { t: 'move'; player: number; units: number[]; x: number; y: number; attack: boolean; queue?: boolean }
   /** Walk between here and there, fighting on the way, until told otherwise. */
@@ -64,6 +67,7 @@ interface Derived {
 
 export class World {
   readonly map: MapData;
+  readonly mode: Mode;
   readonly rng: Rng;
   readonly players: Player[] = [];
   readonly structures: Structure[] = [];
@@ -83,13 +87,14 @@ export class World {
   tick = 0;
   structVersion = 0;
   private blockedVersion = -1;
+  /** A living player of the team that won, or -1 while the match is on. */
   winner = -1;
   private nextStructId = 0;
   private nextGroup = 1;
   private queue: Command[] = [];
   private freeUnits: number[] = [];
   private qbuf: Int32Array;
-  readonly fog = new Fog();
+  readonly fog: Fog;
   readonly nukes: NukeStrike[] = [];
   readonly crystals: Crystal[] = [];
   private nextCrystal = 0;
@@ -97,13 +102,14 @@ export class World {
   private crystalShare = { blue: 100, red: 0 };
   /** Dead builders waiting to come back. */
   readonly builderRespawns: Array<{ owner: number; x: number; y: number; tick: number }> = [];
-  /** Completed shield towers per player, rebuilt when structures change. */
-  private shieldTowers: Structure[][] = [[], [], [], []];
+  /** Completed shield towers per team, rebuilt when structures change. */
+  private shieldTowers: Structure[][] = [];
   private shieldVersion = -1;
 
   constructor(opts: WorldOptions = {}) {
     this.rng = new Rng(opts.seed ?? MAP.seed);
     this.map = buildMap();
+    this.mode = opts.mode ?? 'ffa';
     for (let i = 0; i < LIMITS.maxUnits; i++) this.units.push(new Unit(i));
     for (let i = LIMITS.maxUnits - 1; i >= 0; i--) this.freeUnits.push(i);
     for (let i = 0; i < LIMITS.maxProjectiles; i++) this.projectiles.push(new Projectile());
@@ -123,9 +129,11 @@ export class World {
       }
     });
 
-    const starts = startPositions();
-    for (let i = 0; i < MAX_PLAYERS; i++) {
-      const p = new Player(i);
+    const starts = startPositions(this.mode);
+    const teams = starts.map((_, i) => Math.floor(i / MODES[this.mode].teamSize));
+    this.fog = new Fog(teams);
+    for (let i = 0; i < teams.length; i++) {
+      const p = new Player(i, teams[i]);
       p.minerals = START.minerals;
       p.isAI = i !== 0 || opts.humanPlayer === false;
       this.players.push(p);
@@ -146,6 +154,16 @@ export class World {
 
   private updateFog(): void {
     this.fog.update(this.units, this.unitHigh, this.structures, this.players.map((p) => p.alive));
+  }
+
+  /** True for the player itself and its partners. */
+  allied(a: number, b: number): boolean {
+    return a === b || this.players[a].team === this.players[b].team;
+  }
+
+  /** The other players on this player's team, alive or not. */
+  partners(player: number): Player[] {
+    return this.players.filter((p) => p.id !== player && this.allied(p.id, player));
   }
 
   get time(): number {
@@ -363,7 +381,7 @@ export class World {
   killUnit(u: Unit, killer: number): void {
     if (!u.alive) return;
     let bounty = 0;
-    if (killer >= 0 && killer !== u.owner) {
+    if (killer >= 0 && !this.allied(killer, u.owner)) {
       bounty = statsOf(u.type, u.elite).bounty;
       this.addMinerals(killer, bounty);
       this.players[killer].stats.kills++;
@@ -439,6 +457,18 @@ export class World {
     const p = this.players[cmd.player];
     if (!p || !p.alive) return;
     switch (cmd.t) {
+      case 'give': {
+        const to = this.players[cmd.to];
+        if (!to || !to.alive || to === p || !this.allied(p.id, to.id) || !(cmd.amount > 0)) return;
+        if (p.minerals < cmd.amount) {
+          this.events.push({ t: 'error', owner: p.id, msg: `You need ${cmd.amount} minerals to send that` });
+          return;
+        }
+        p.minerals -= cmd.amount;
+        to.minerals += cmd.amount;
+        this.events.push({ t: 'gift', from: p.id, to: to.id, amount: cmd.amount });
+        return;
+      }
       case 'move': {
         const ids = cmd.units.filter((id) => {
           const u = this.units[id];
@@ -798,7 +828,7 @@ export class World {
     if ((this.tick + s.id) % COMBAT.acquireEveryTicks === 0) s.target = this.findEnemyUnit(s.owner, s.x, s.y, range + s.half);
     if (s.target < 0) return;
     const v = this.units[s.target];
-    if (!v.alive || v.owner === s.owner || v.inside >= 0) {
+    if (!v.alive || this.allied(v.owner, s.owner) || v.inside >= 0) {
       s.target = -1;
       return;
     }
@@ -828,7 +858,7 @@ export class World {
     let bestD = Infinity;
     for (let k = 0; k < n; k++) {
       const v = this.units[this.qbuf[k]];
-      if (v.owner === owner || !v.alive || !this.fog.isVisible(owner, v.x, v.y)) continue;
+      if (!v.alive || this.allied(v.owner, owner) || !this.fog.isVisible(owner, v.x, v.y)) continue;
       const d = (v.x - x) ** 2 + (v.y - y) ** 2;
       if (d < bestD) {
         bestD = d;
@@ -854,7 +884,7 @@ export class World {
         const sid = this.structCell[cy * fw + cx];
         if (sid < 0 || sid === best) continue;
         const s = this.structures[sid];
-        if (!s.alive || s.owner === owner) continue;
+        if (!s.alive || this.allied(s.owner, owner)) continue;
         const d = this.distToStruct(s, x, y);
         if (d <= radius && d < bestD && this.fog.footprintVisible(owner, s)) {
           bestD = d;
@@ -914,7 +944,7 @@ export class World {
         if (this.players[u.owner].autoRepair && (this.tick + u.id) % SIM_HZ === 0) {
           const r = BUILD.autoRepairRadius;
           for (const s of this.structures) {
-            if (!s.alive || s.owner !== u.owner || s.hp >= s.maxHp) continue;
+            if (!s.alive || !this.mayRepair(u.owner, s) || s.hp >= s.maxHp) continue;
             if (this.distToStruct(s, u.x, u.y) > r) continue;
             u.order = Order.Repair;
             u.target = s.id;
@@ -1104,7 +1134,7 @@ export class World {
 
   private builderRepair(u: Unit, speed: number): void {
     const s = this.structures[u.target];
-    if (!s || !s.alive || s.owner !== u.owner || (s.built && s.hp >= s.maxHp)) {
+    if (!s || !s.alive || !this.mayRepair(u.owner, s) || (s.built && s.hp >= s.maxHp)) {
       u.target = -1;
       this.setIdle(u);
       return;
@@ -1265,11 +1295,16 @@ export class World {
       }
       let by = -1;
       for (const s of this.structures) if (s.lastKiller !== undefined && s.owner === p.id && s.type === ST.Bunker) by = s.lastKiller;
-      this.events.push({ t: 'eliminated', player: p.id, by });
+      // whatever it had goes to its living partners
+      const heirs = this.partners(p.id).filter((q) => q.alive && q.bunkerCount > 0);
+      const shared = heirs.length ? Math.floor(p.minerals / heirs.length) : 0;
+      for (const q of heirs) q.minerals += shared;
+      p.minerals = 0;
+      this.events.push({ t: 'eliminated', player: p.id, by, shared });
     }
     if (changed) {
       const alive = this.players.filter((p) => p.alive);
-      if (alive.length <= 1) {
+      if (alive.every((p) => p.team === alive[0].team)) {
         this.winner = alive.length ? alive[0].id : -1;
         this.events.push({ t: 'gameOver', winner: this.winner });
       }
@@ -1280,10 +1315,10 @@ export class World {
     if (u.target < 0) return false;
     if (u.targetIsStruct) {
       const s = this.structures[u.target];
-      return !!s && s.alive && s.owner !== u.owner;
+      return !!s && s.alive && !this.allied(s.owner, u.owner);
     }
     const v = this.units[u.target];
-    return v.alive && v.owner !== u.owner && v.inside < 0;
+    return v.alive && !this.allied(v.owner, u.owner) && v.inside < 0;
   }
 
   private updateCombatUnit(u: Unit, tick: number): void {
@@ -1495,7 +1530,7 @@ export class World {
     let bestD = Infinity;
     for (let k = 0; k < n; k++) {
       const v = this.units[this.qbuf[k]];
-      if (!v.alive || v.owner === u.owner || !this.fog.isVisible(u.owner, v.x, v.y)) continue;
+      if (!v.alive || this.allied(v.owner, u.owner) || !this.fog.isVisible(u.owner, v.x, v.y)) continue;
       const d = this.unitEdgeDist(u, v);
       if (d >= min && d <= max && d < bestD) {
         bestD = d;
@@ -1751,14 +1786,14 @@ export class World {
   /** Armor bonus from friendly shield towers at a position. */
   auraArmor(owner: number, x: number, y: number): number {
     if (this.shieldVersion !== this.structVersion) {
-      this.shieldTowers = [[], [], [], []];
+      this.shieldTowers = this.players.map(() => []);
       for (const s of this.structures) {
-        if (s.alive && s.built && s.type === ST.Shield) this.shieldTowers[s.owner].push(s);
+        if (s.alive && s.built && s.type === ST.Shield) this.shieldTowers[this.players[s.owner].team].push(s);
       }
       this.shieldVersion = this.structVersion;
     }
     const r2 = SHIELD.radius * SHIELD.radius;
-    for (const s of this.shieldTowers[owner]) {
+    for (const s of this.shieldTowers[this.players[owner].team]) {
       if (s.alive && (s.x - x) ** 2 + (s.y - y) ** 2 <= r2) return SHIELD.armor;
     }
     return 0;
@@ -1796,7 +1831,7 @@ export class World {
     s.morph = null;
     if (s.type === ST.Bunker) this.unload(s); // whoever was inside gets out
     let bounty = 0;
-    if (killer >= 0 && killer !== s.owner) {
+    if (killer >= 0 && !this.allied(killer, s.owner)) {
       bounty = s.elite ? STRUCT_ORDERS.elite.bounty : STRUCT_STATS[s.type].bounty;
       this.addMinerals(killer, bounty);
       this.players[killer].stats.score += bounty;
@@ -1812,11 +1847,11 @@ export class World {
   // ------------------------------------------------------------------ visibility and builder API
 
   unitVisibleTo(player: number, u: Unit): boolean {
-    return u.owner === player || this.fog.isVisible(player, u.x, u.y) || this.fog.sensed(player, u.x, u.y);
+    return this.allied(u.owner, player) || this.fog.isVisible(player, u.x, u.y) || this.fog.sensed(player, u.x, u.y);
   }
 
   structVisibilityFor(player: number, s: Structure): 0 | 1 | 2 {
-    if (s.owner === player || this.fog.footprintVisible(player, s)) return 1;
+    if (this.allied(s.owner, player) || this.fog.footprintVisible(player, s)) return 1;
     return this.fog.known[player].has(s.id) ? 2 : 0;
   }
 
@@ -1865,10 +1900,15 @@ export class World {
     return true;
   }
 
+  /** A builder can finish its own buildings, and repair a partner's finished ones. */
+  mayRepair(player: number, s: Structure): boolean {
+    return s.owner === player || (s.built && this.allied(s.owner, player));
+  }
+
   issueRepair(player: number, builder: number, struct: number): boolean {
     const u = this.units[builder];
     const s = this.structById(struct);
-    if (!u || !u.alive || u.owner !== player || u.type !== UT.Builder || !s || !s.alive || s.owner !== player) return false;
+    if (!u || !u.alive || u.owner !== player || u.type !== UT.Builder || !s || !s.alive || !this.mayRepair(player, s)) return false;
     this.cancelBuilderTask(u);
     u.order = Order.Repair;
     u.target = s.id;

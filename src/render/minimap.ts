@@ -2,7 +2,7 @@ import { MAP, NUKE } from '../config';
 import { RING_HALF, bayRect } from '../sim/map';
 import type { World } from '../sim/world';
 import type { Camera } from './camera';
-import { GROUND, TEAM, rgba } from './palette';
+import { GROUND, TEAM, cornerColor, rgba } from './palette';
 
 export interface MinimapView {
   /** Returns true if this structure should be drawn for the viewer and whether it is a memory. */
@@ -36,6 +36,11 @@ export class Minimap {
     this.drawBackground(world);
   }
 
+  /** Repaints the board for a new match, whose teams may have other colors. */
+  setWorld(world: World): void {
+    this.drawBackground(world);
+  }
+
   private drawBackground(world: World): void {
     const ctx = this.bg.getContext('2d')!;
     const k = (this.size * this.dpr) / MAP.size;
@@ -54,7 +59,7 @@ export class Minimap {
       if (x1 <= x0) continue;
       ctx.fillStyle = GROUND.bay;
       ctx.fillRect(x0 * k, y0 * k, (x1 - x0) * k, (y1 - y0) * k);
-      ctx.strokeStyle = rgba(TEAM[p], 0.6);
+      ctx.strokeStyle = rgba(cornerColor(p), 0.6);
       ctx.strokeRect(x0 * k + 0.5, y0 * k + 0.5, (x1 - x0) * k - 1, (y1 - y0) * k - 1);
     }
     ctx.fillStyle = '#2a3548';
@@ -94,7 +99,7 @@ export class Minimap {
     }
     const units = world.units;
     const dot = Math.max(1.5, 1.2 * d);
-    for (let p = 0; p < 4; p++) {
+    for (let p = 0; p < TEAM.length; p++) {
       ctx.fillStyle = TEAM[p];
       for (let i = 0; i < world.unitHigh; i++) {
         const u = units[i];

@@ -1,4 +1,4 @@
-import { PLAYER_COLORS } from '../config';
+import { MODES, type Mode } from '../config';
 
 /**
  * Board colors, shared by both renderers and the minimap. This is the one place to change them.
@@ -47,7 +47,19 @@ export function shade(hex: string, f: number): string {
 export const HEALTH = { high: '#a4e635', mid: '#ffe95c', low: '#ff5c26', back: '#0b0d10' };
 export const healthColor = (f: number): string => (f > 0.6 ? HEALTH.high : f > 0.3 ? HEALTH.mid : HEALTH.low);
 
-export const TEAM = PLAYER_COLORS;
-export const TEAM_DARK = PLAYER_COLORS.map((c) => shade(c, 0.35));
-export const TEAM_LIGHT = PLAYER_COLORS.map((c) => shade(c, 1.45));
-export const TEAM_GLOW = PLAYER_COLORS.map((c) => rgba(c, 0.22));
+/** Colors by player for the current match. `setPalette` refills them in place when the mode changes. */
+export const TEAM: string[] = [];
+export const TEAM_DARK: string[] = [];
+export const TEAM_LIGHT: string[] = [];
+
+export function setPalette(mode: Mode): void {
+  const colors = MODES[mode].colors;
+  const fill = (list: string[], f: (c: string) => string) => list.splice(0, list.length, ...colors.map(f));
+  fill(TEAM, (c) => c);
+  fill(TEAM_DARK, (c) => shade(c, 0.35));
+  fill(TEAM_LIGHT, (c) => shade(c, 1.45));
+}
+setPalette('ffa');
+
+/** Color of the bay in a corner (0 to 3): the first player of the team that starts there. */
+export const cornerColor = (corner: number): string => TEAM[(corner * TEAM.length) / 4];

@@ -1,12 +1,12 @@
 /**
  * Headless AI-vs-AI matches for balance testing. No browser, no rendering.
  *
- *   npm run headless -- --games 4 --difficulty normal --seed 1 --max 60
+ *   npm run headless -- --games 4 --mode teams --difficulty normal --seed 1 --max 60
  *
  * Prints one line per match plus averages. Uses the exact simulation and AI the game uses.
  */
 import * as CONFIG from '../src/config';
-import { PLAYER_NAMES, SIM_HZ, UT, type Difficulty } from '../src/config';
+import { MODES, SIM_HZ, UT, type Difficulty, type Mode } from '../src/config';
 import { AIController } from '../src/sim/ai';
 import { World } from '../src/sim/world';
 
@@ -19,6 +19,10 @@ const games = Number(arg('games', '4'));
 const seed0 = Number(arg('seed', '1'));
 const maxMinutes = Number(arg('max', '60'));
 const diffArg = arg('difficulty', 'normal');
+const mode = arg('mode', 'ffa') as Mode;
+if (!MODES[mode]) throw new Error(`--mode: use ${Object.keys(MODES).join(' or ')}`);
+const NAMES = MODES[mode].names;
+const zeros = () => NAMES.map(() => 0);
 const verbose = process.argv.includes('--verbose');
 
 /**
@@ -55,12 +59,12 @@ export interface MatchResult {
 }
 
 export function runMatch(seed: number, difficulties: Difficulty[], maxMin: number, log = false): MatchResult {
-  const w = new World({ seed, humanPlayer: false });
-  const ais = [0, 1, 2, 3].map((p) => new AIController(p, difficulties[p]));
+  const w = new World({ seed, humanPlayer: false, mode });
+  const ais = w.players.map((p) => new AIController(p.id, difficulties[p.id % difficulties.length]));
   const maxTicks = maxMin * 60 * SIM_HZ;
   let peakUnits = 0;
-  const peakArmy = [0, 0, 0, 0];
-  const firstExpansion = [-1, -1, -1, -1];
+  const peakArmy = zeros();
+  const firstExpansion = NAMES.map(() => -1);
   const elim: Array<{ player: number; minute: number }> = [];
   const howitzers = { built: 0, shots: 0, deployedShots: 0, deploys: 0 };
   const t0 = performance.now();
@@ -82,7 +86,7 @@ export function runMatch(seed: number, difficulties: Difficulty[], maxMin: numbe
     w.events.length = 0;
     if (w.tick % 30 === 0) {
       let n = 0;
-      const army = [0, 0, 0, 0];
+      const army = zeros();
       for (let i = 0; i < w.unitHigh; i++) {
         const u = w.units[i];
         if (!u.alive) continue;
@@ -90,9 +94,9 @@ export function runMatch(seed: number, difficulties: Difficulty[], maxMin: numbe
         if (u.type !== UT.Builder) army[u.owner]++;
       }
       peakUnits = Math.max(peakUnits, n);
-      for (let p = 0; p < 4; p++) peakArmy[p] = Math.max(peakArmy[p], army[p]);
+      for (let p = 0; p < NAMES.length; p++) peakArmy[p] = Math.max(peakArmy[p], army[p]);
       if (log && w.tick % (60 * SIM_HZ) === 0) {
-        const pl = w.players.map((p) => `${PLAYER_NAMES[p.id]}:${p.alive ? `${p.bunkerCount}b/${army[p.id]}u/${p.minerals}m` : 'out'}`);
+        const pl = w.players.map((p) => `${NAMES[p.id]}:${p.alive ? `${p.bunkerCount}b/${army[p.id]}u/${p.minerals}m` : 'out'}`);
         console.log(`  t=${(w.time / 60).toFixed(0)}m ${pl.join(' ')}`);
       }
     }
@@ -119,13 +123,13 @@ const isMain = process.argv[1]?.endsWith('headless.ts');
 if (isMain) {
   const diffs: Difficulty[] = diffArg.includes(',')
     ? (diffArg.split(',') as Difficulty[])
-    : [diffArg, diffArg, diffArg, diffArg] as Difficulty[];
+    : [diffArg as Difficulty];
   const results: MatchResult[] = [];
   for (let g = 0; g < games; g++) {
     const r = runMatch(seed0 + g, diffs, maxMinutes, verbose);
     results.push(r);
     console.log(
-      `seed ${r.seed}: winner ${r.winner >= 0 ? PLAYER_NAMES[r.winner] + ` (P${r.winner})` : 'none (time cap)'} at ${r.minutes} min | ` +
+      `seed ${r.seed}: winner ${r.winner >= 0 ? NAMES[r.winner] + ` (P${r.winner}${mode === 'teams' ? `, team ${Math.floor(r.winner / 2)}` : ''})` : 'none (time cap)'} at ${r.minutes} min | ` +
       `elims ${r.eliminations.map((e) => `P${e.player}@${e.minute}`).join(' ')} | peak units ${r.peakUnits} | ` +
       `bunkers built ${r.bunkersBuilt.join('/')} | 2nd bunker at ${r.firstExpansion.join('/')} min | nukes ${r.nukes.join('/')} | howitzers ${r.howitzers.built} built, ${r.howitzers.shots} shots (${r.howitzers.deployedShots} deployed, ${r.howitzers.deploys} deploys) | ` +
       `${r.msPerTick.toFixed(2)} ms/tick`,
@@ -135,7 +139,7 @@ if (isMain) {
   const avg = finished.reduce((a, r) => a + r.minutes, 0) / Math.max(1, finished.length);
   const inRange = finished.filter((r) => r.minutes >= 15 && r.minutes <= 25).length;
   console.log(`\n${finished.length}/${results.length} finished, average ${avg.toFixed(1)} min, ${inRange} in the 15 to 25 min target`);
-  const wins = [0, 0, 0, 0];
-  for (const r of finished) wins[r.winner]++;
+  const wins = zeros();
+  for (const r of finished) wins[r.winner]++; // in teams: whichever partner is listed first among the survivors
   console.log(`wins by seat: ${wins.join(' / ')}`);
 }

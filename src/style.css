@@ -71,6 +71,15 @@ i.gem { width: 8px; height: 8px; margin: 0 5px 1px 0; vertical-align: middle; }
 .pl span:nth-child(n + 3) { text-align: right; font-variant-numeric: tabular-nums; }
 .pl.head { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
 .pl.dead { opacity: 0.35; text-decoration: line-through; }
+.team { display: grid; gap: 3px; }
+.team.pair { padding: 3px 0 3px 7px; margin-left: -7px; border-left: 2px solid transparent; border-top: 1px solid rgba(255, 255, 255, 0.07); }
+.team.pair.own { border-left-color: var(--accent); }
+.give {
+  justify-self: start; margin: 1px 0 1px 18px; padding: 2px 9px; border-radius: 5px; border: 1px solid var(--teal-dim); cursor: pointer;
+  background: rgba(56, 182, 255, 0.1); color: var(--text); font: 600 12px var(--font);
+}
+.give:hover { border-color: var(--accent); }
+.give.off { opacity: 0.45; }
 .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 6px; }
 
 #resources { position: absolute; right: 10px; top: 10px; height: 42px; border-color: var(--teal-dim); padding: 0 8px 0 14px; display: flex; gap: 18px; align-items: center; }
@@ -204,6 +213,15 @@ i.gem { width: 8px; height: 8px; margin: 0 5px 1px 0; vertical-align: middle; }
   font: 700 18px var(--font); cursor: pointer; display: flex; flex-direction: column; gap: 2px;
 }
 .diff button small { font-weight: 500; font-size: 13px; color: var(--muted); }
+.screen-card.start { padding: 18px 36px; }
+.start h3 { margin-top: 12px; }
+.start .big-btn { margin-top: 14px; }
+.start .tut-entry { width: auto; max-width: none; margin-top: 4px; }
+.start .tut-entry .big-btn { margin-top: 0; }
+.modes button { width: 265px; align-items: center; }
+.pairs { display: flex; gap: 12px; margin: 5px 0 4px; }
+.pairs span { display: flex; gap: 3px; }
+.pairs b { width: 11px; height: 11px; border-radius: 3px; }
 .diff button.sel { border-color: var(--accent); background: rgba(56, 182, 255, 0.15); box-shadow: 0 0 20px rgba(56, 182, 255, 0.25); }
 .big-btn {
   margin-top: 22px; padding: 12px 44px; border-radius: 10px; border: 1px solid #7fd0ff; cursor: pointer; color: #021220;
@@ -220,6 +238,8 @@ i.gem { width: 8px; height: 8px; margin: 0 5px 1px 0; vertical-align: middle; }
 table.stats { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 15px; }
 table.stats th { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); font-weight: 700; padding: 6px; }
 table.stats td { padding: 7px 6px; border-top: 1px solid var(--line); }
+table.stats td:nth-child(-n + 2) { white-space: nowrap; }
+table.stats tr.split td { border-top: 2px solid rgba(255, 255, 255, 0.22); }
 table.stats td:first-child { text-align: left; font-weight: 700; }
 .win { color: var(--good); font-weight: 700; }
 

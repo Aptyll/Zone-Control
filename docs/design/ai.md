@@ -37,6 +37,10 @@ score = (1 - hpFraction) x 2 + 1 / (1 + pathDistance / 50) - threatNearTarget / 
 
 Pick the highest score, but keep the current target for at least 20 seconds unless it dies or becomes clearly unreachable (hysteresis avoids flip-flopping armies). "Reachable" means the flow field reaches it and the AI's army can get there in under about 60 seconds.
 
+### Partners (2v2v2v2)
+
+A computer player treats an attack on its partner's bunker like one on its own, only a little less urgent (`AI_DEFEND.partnerShare`), and prefers a target where its partner already has a real force (`joinPartner`, `joinMin`). It never nukes near a partner's building. It does not give minerals away yet.
+
 ### Retreat with hysteresis
 
 **[Judgment]**

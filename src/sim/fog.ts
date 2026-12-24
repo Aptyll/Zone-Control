@@ -1,9 +1,10 @@
-import { MAP, MAX_PLAYERS, SENSOR, SIGHT_BLOCK, STRUCT_STATS, ST, UNIT_STATS, WATCHTOWER } from '../config';
+import { MAP, SENSOR, SIGHT_BLOCK, STRUCT_STATS, ST, UNIT_STATS, WATCHTOWER } from '../config';
 import type { Structure, Unit } from './entities';
 
 /**
  * Per-player fog of war on a coarse grid. "visible" is rebuilt every few ticks from
- * unit and building sight; "explored" only ever grows.
+ * unit and building sight; "explored" only ever grows. Partners see the same things: their entries in
+ * `visible`, `explored`, `known` and `sensors` are the same object.
  */
 export class Fog {
   readonly w: number;
@@ -13,21 +14,26 @@ export class Fog {
   /** Structures each player has seen at least once (for remembered ghosts). */
   readonly known: Array<Set<number>> = [];
   /** Players currently holding the watchtower. */
-  towerHolders: boolean[] = [false, false, false, false];
-  /** Completed sensor towers per player. */
-  sensors: Structure[][] = [[], [], [], []];
+  towerHolders: boolean[];
+  /** Completed sensor towers per player, partners' included. */
+  readonly sensors: Structure[][] = [];
   /** Spots a script (the tutorial) keeps in view for a player. */
   readonly reveals: Array<{ player: number; x: number; y: number; radius: number }> = [];
   version = 0;
 
-  constructor() {
+  /** `teams` holds the team of each player. */
+  constructor(private readonly teams: readonly number[]) {
     this.cell = MAP.fogCell;
     this.w = Math.ceil(MAP.size / this.cell);
-    for (let p = 0; p < MAX_PLAYERS; p++) {
-      this.visible.push(new Uint8Array(this.w * this.w));
-      this.explored.push(new Uint8Array(this.w * this.w));
-      this.known.push(new Set());
-    }
+    this.towerHolders = teams.map(() => false);
+    teams.forEach((team, p) => {
+      const partner = teams.indexOf(team);
+      const first = partner === p;
+      this.visible.push(first ? new Uint8Array(this.w * this.w) : this.visible[partner]);
+      this.explored.push(first ? new Uint8Array(this.w * this.w) : this.explored[partner]);
+      this.known.push(first ? new Set() : this.known[partner]);
+      this.sensors.push(first ? [] : this.sensors[partner]);
+    });
   }
 
   /**
@@ -64,10 +70,11 @@ export class Fog {
 
   update(units: Unit[], unitHigh: number, structures: Structure[], alive: boolean[]): void {
     this.version++;
-    for (let p = 0; p < MAX_PLAYERS; p++) this.visible[p].fill(0);
+    const n = this.teams.length;
+    for (let p = 0; p < n; p++) this.visible[p].fill(0);
     const c = MAP.size / 2;
     const tr2 = WATCHTOWER.captureRadius * WATCHTOWER.captureRadius;
-    this.towerHolders = [false, false, false, false];
+    this.towerHolders.fill(false);
     for (let i = 0; i < unitHigh; i++) {
       const u = units[i];
       if (!u.alive) continue;
@@ -75,20 +82,20 @@ export class Fog {
       if ((u.x - c) ** 2 + (u.y - c) ** 2 <= tr2) this.towerHolders[u.owner] = true;
     }
     for (const r of this.reveals) this.stamp(r.player, r.x, r.y, r.radius);
-    this.sensors = [[], [], [], []];
+    for (const list of this.sensors) list.length = 0;
     for (const s of structures) {
       if (!s.alive) continue;
       this.stamp(s.owner, s.x, s.y, STRUCT_STATS[s.type].sight + s.half);
       if (s.built && s.type === ST.Sensor) this.sensors[s.owner].push(s);
     }
-    for (let p = 0; p < MAX_PLAYERS; p++) {
+    for (let p = 0; p < n; p++) {
       if (this.towerHolders[p]) this.stamp(p, c, c, WATCHTOWER.visionRadius, true);
     }
     // remember structures that are currently in sight
     for (const s of structures) {
       if (!s.alive) continue;
-      for (let p = 0; p < MAX_PLAYERS; p++) {
-        if (!alive[p] || p === s.owner) continue;
+      for (let p = 0; p < n; p++) {
+        if (!alive[p] || this.teams[p] === this.teams[s.owner]) continue;
         if (this.footprintVisible(p, s)) this.known[p].add(s.id);
       }
     }

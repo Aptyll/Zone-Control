@@ -1,6 +1,6 @@
 # Zone Control: notes for agents
 
-Zone Control is a top-down browser RTS (TypeScript, Vite, three.js for the world, HTML for the HUD, Canvas 2D kept as a fallback renderer). One human against three AI opponents. Bunkers spawn units for free; kills pay minerals; destroy every enemy bunker to win.
+Zone Control is a top-down browser RTS (TypeScript, Vite, three.js for the world, HTML for the HUD, Canvas 2D kept as a fallback renderer). One human with an AI partner against three AI pairs (2v2v2v2, the default), or alone against three AIs (free for all); both live in `MODES`. Bunkers spawn units for free; kills pay minerals; destroy every enemy bunker to win.
 
 ## Read before you change gameplay, balance, visuals, UI, or AI
 

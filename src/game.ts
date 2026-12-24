@@ -1,8 +1,8 @@
-import { DT, GAME_SPEED, NUKE, SIM_HZ, ST, STRUCT_STATS, UT, type Difficulty, type UnitType } from './config';
+import { DT, GAME_SPEED, NUKE, SIM_HZ, ST, STRUCT_STATS, TRADE, UT, type Difficulty, type Mode, type UnitType } from './config';
 import { Camera } from './render/camera';
 import { Effects } from './render/effects';
 import { Minimap, type MinimapView } from './render/minimap';
-import { TEAM, TEAM_LIGHT } from './render/palette';
+import { TEAM, TEAM_LIGHT, setPalette } from './render/palette';
 import { createView, type WorldView } from './render/view';
 import { Input } from './input/input';
 import { World } from './sim/world';
@@ -14,6 +14,7 @@ import type { Scenario } from './scenario';
 
 export interface GameOptions {
   difficulty: Difficulty;
+  mode: Mode;
   seed?: number;
 }
 
@@ -61,14 +62,16 @@ export class Game {
 
   private createWorld(): World {
     const d = this.options.difficulty;
-    const w = new World({ seed: this.options.seed, difficulties: [d, d, d, d], humanPlayer: true });
+    const mode = this.scenario ? 'ffa' : this.options.mode; // scripted matches are written for one player per corner
+    setPalette(mode);
+    const w = new World({ seed: this.options.seed, humanPlayer: true, mode });
     this.scenario?.setupWorld?.(w); // runs first so a scenario can turn AI players off
     this.ais = w.players.filter((p) => p.isAI).map((p) => new AIController(p.id, d));
     return w;
   }
 
   resetCamera(): void {
-    const [hx, hy] = startPositions()[this.human];
+    const [hx, hy] = startPositions(this.world.mode)[this.human];
     this.cam.x = hx + 14;
     this.cam.y = hy + 3; // bunker sits just above the bottom HUD panels
     this.cam.zoom = 14;
@@ -81,6 +84,7 @@ export class Game {
     this.options = { ...this.options, ...options };
     this.world = this.createWorld();
     this.view.setWorld(this.world);
+    this.minimap.setWorld(this.world);
     this.selection.clear();
     this.selStructs.clear();
     this.toldDeploy = false;
@@ -268,16 +272,26 @@ export class Game {
         if (ev.owner === me) this.audio?.upgrade();
         break;
       case 'underAttack':
-        if (ev.owner === me) {
-          this.hud?.notice('Your base is under attack', 'warn', 'underAttack');
-          this.pings.push({ x: ev.x, y: ev.y, age: 0, color: '#ff4a5a' });
-          this.audio?.alert();
+        if (this.world.allied(ev.owner, me)) {
+          const mine = ev.owner === me;
+          this.hud?.notice(mine ? 'Your base is under attack' : `${this.playerName(ev.owner)}'s base is under attack`, mine ? 'warn' : 'info', `underAttack${ev.owner}`);
+          this.pings.push({ x: ev.x, y: ev.y, age: 0, color: mine ? '#ff4a5a' : TEAM[ev.owner] });
+          if (mine) this.audio?.alert();
         }
         break;
-      case 'eliminated':
-        this.hud?.notice(ev.player === me ? 'You have been eliminated' : `${this.playerName(ev.player)} has been eliminated`, ev.player === me ? 'bad' : 'big');
+      case 'gift':
+        if (ev.to === me) this.hud?.notice(`${this.playerName(ev.from)} sent you ${ev.amount} minerals`, 'good');
+        else if (ev.from === me) this.hud?.notice(`Sent ${ev.amount} minerals to ${this.playerName(ev.to)}`, 'good');
+        break;
+      case 'eliminated': {
+        const partner = ev.player !== me && this.world.allied(ev.player, me);
+        const text = ev.player === me
+          ? this.teamOut ? 'You have been eliminated' : 'Your bunkers are gone. Your partner fights on!'
+          : `${this.playerName(ev.player)} has been eliminated${partner && ev.shared > 0 ? ` and left you ${ev.shared} minerals` : ''}`;
+        this.hud?.notice(text, ev.player === me || partner ? 'bad' : 'big');
         this.audio?.eliminated();
         break;
+      }
       case 'nukeLaunch':
         if (NUKE.warning <= 0) break; // the blast itself is the news
         this.hud?.notice(ev.owner === me ? 'Nuke launched' : 'Nuke incoming!', ev.owner === me ? 'info' : 'bad');
@@ -321,6 +335,12 @@ export class Game {
     }
   }
 
+  /** Hands minerals to a partner. */
+  sendMinerals(to: number): void {
+    this.world.issue({ t: 'give', player: this.human, to, amount: TRADE.step });
+    this.audio?.click();
+  }
+
   playerName(i: number): string {
     return this.hud?.playerName(i) ?? `Player ${i + 1}`;
   }
@@ -332,9 +352,14 @@ export class Game {
 
   // ------------------------------------------------------------------ visibility (fog hooks)
 
-  /** Once the human is eliminated (or with ?nofog) the whole map is revealed for spectating. */
+  /** Once the human's whole team is out (or with ?nofog) the whole map is revealed for spectating. */
   get revealAll(): boolean {
-    return !this.world.players[this.human].alive || this.noFog;
+    return this.noFog || this.teamOut;
+  }
+
+  /** True when neither the human nor a partner is left. */
+  get teamOut(): boolean {
+    return !this.world.players.some((p) => p.alive && this.world.allied(p.id, this.human));
   }
   noFog = new URLSearchParams(location.search).has('nofog');
 
@@ -344,7 +369,7 @@ export class Game {
 
   unitVisible = (id: number): boolean => {
     const u = this.world.units[id];
-    if (u.owner === this.human || this.revealAll) return true;
+    if (this.revealAll) return true;
     return this.world.unitVisibleTo(this.human, u);
   };
 
@@ -353,14 +378,14 @@ export class Game {
 
   unitSensorOnly = (id: number): boolean => {
     const u = this.world.units[id];
-    if (u.owner === this.human || this.revealAll) return false;
+    if (this.world.allied(u.owner, this.human) || this.revealAll) return false;
     return !this.world.fog.isVisible(this.human, u.x, u.y);
   };
 
   /** 0 hidden, 1 visible now, 2 remembered from earlier sighting. */
   structVisibility = (sid: number): 0 | 1 | 2 => {
     const s = this.world.structures[sid];
-    if (s.owner === this.human || this.revealAll) return 1;
+    if (this.revealAll) return 1;
     return this.world.structVisibilityFor(this.human, s);
   };
 
@@ -585,7 +610,7 @@ export class Game {
           w.issue({ t: 'attack', player: this.human, units: army, target: e, isStruct: false });
           targeted = true;
         } else {
-          const s = w.structures.find((s) => s.alive && s.owner !== this.human &&
+          const s = w.structures.find((s) => s.alive && !w.allied(s.owner, this.human) &&
             Math.abs(s.x - x) <= s.half && Math.abs(s.y - y) <= s.half && this.structVisibility(s.id) > 0);
           if (s) {
             w.issue({ t: 'attack', player: this.human, units: army, target: s.id, isStruct: true });
@@ -677,7 +702,7 @@ export class Game {
       this.action('attack');
       return;
     }
-    const s = w.structures.find((s) => s.alive && s.owner !== this.human &&
+    const s = w.structures.find((s) => s.alive && !w.allied(s.owner, this.human) &&
       Math.abs(s.x - x) <= s.half && Math.abs(s.y - y) <= s.half && this.structVisibility(s.id) > 0);
     if (s) {
       w.issue({ t: 'attack', player: this.human, units: army, target: s.id, isStruct: true });

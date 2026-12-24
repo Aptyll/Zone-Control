@@ -2,13 +2,13 @@ import {
   CanvasTexture, DoubleSide, LinearFilter, Mesh, MeshLambertMaterial, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, WebGLRenderer,
 } from 'three';
 import {
-  CRYSTALS, LIMITS, MAP, NUKE, PLAYER_COLORS, RING_SPAWN, ST, TILE, UNIT_STATS, UT, WATCHTOWER, type UnitType,
+  CRYSTALS, LIMITS, MAP, NUKE, RING_SPAWN, ST, TILE, UNIT_STATS, UT, WATCHTOWER, type UnitType,
 } from '../../config';
 import type { Game } from '../../game';
 import type { SimEvent } from '../../sim/entities';
 import type { World } from '../../sim/world';
 import { Camera } from '../camera';
-import { HEALTH, TEAM_LIGHT, healthColor } from '../palette';
+import { HEALTH, TEAM, TEAM_LIGHT, cornerColor, healthColor } from '../palette';
 import { Renderer } from '../renderer';
 import { shakeOffset, spawnFraction, type WorldView } from '../view';
 import { FORGE } from './forge/flag';
@@ -75,8 +75,8 @@ export class ThreeView implements WorldView {
   private fogMesh: Mesh;
   private fogMat: ShaderMaterial;
   private fogTex: CanvasTexture | null = null;
-  private team: Array<[number, number, number]>;
-  private teamLight: Array<[number, number, number]>;
+  private team: Array<[number, number, number]> = [];
+  private teamLight: Array<[number, number, number]> = [];
   private scorches: Array<{ x: number; y: number; born: number }> = [];
   private world: World;
   private light: ForgeLighting;
@@ -110,15 +110,14 @@ export class ThreeView implements WorldView {
     this.tilt = Math.cos(pitch);
     this.cam3.up.set(0, 0, -1);
 
-    this.team = PLAYER_COLORS.map((c) => rgb(c));
-    this.teamLight = TEAM_LIGHT.map((c) => rgb(c));
+    this.readPalette();
 
     if (FORGE) {
       this.light = createForgeLighting(this.gl, this.scene);
-      this.map = new ForgeMap(this.gl, this.scene, this.team);
+      this.map = new ForgeMap(this.gl, this.scene, this.corners());
     } else {
       this.light = createForgeLighting(this.gl, this.scene, ARENA, studioLight(this.gl));
-      this.map = new ArenaMap(this.gl, this.scene, this.team);
+      this.map = new ArenaMap(this.gl, this.scene, this.corners());
     }
     this.siege = new SiegeArt(this.scene, pitch, FORGE ? EARTH : CLEAN);
     const infantry = new ForgeUnits();
@@ -175,8 +174,17 @@ export class ThreeView implements WorldView {
     return this.infantry?.has(type) ?? false;
   }
 
+  private corners = () => [0, 1, 2, 3].map((k) => rgb(cornerColor(k)));
+
+  private readPalette(): void {
+    this.team = TEAM.map((c) => rgb(c));
+    this.teamLight = TEAM_LIGHT.map((c) => rgb(c));
+  }
+
   setWorld(world: World): void {
     this.world = world;
+    this.readPalette();
+    if (this.map instanceof ArenaMap) this.map.setCorners(this.corners());
     this.overlay.setWorld(world);
     this.scorches = [];
     this.infantry?.reset();
