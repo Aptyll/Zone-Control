@@ -21,6 +21,7 @@
   --you-dim: color-mix(in srgb, var(--you) 45%, #14171b);
   --you-fill: color-mix(in srgb, var(--you) 20%, #1c2024);
   --console: 232px;
+  --ui: 1;
   --good: #7dff9a;
   --warn: #ffd23d;
   --bad: #ff5a5a;
@@ -38,7 +39,11 @@ html, body {
 button { font-family: var(--font); }
 button:focus-visible { outline: 2px solid var(--text); outline-offset: -4px; }
 canvas#game { position: fixed; inset: 0; display: block; cursor: default; }
-#hud { position: fixed; inset: 0; pointer-events: none; }
+/* The whole HUD grows and shrinks together (--ui, from the interface size setting). Inside it use cqw and cqh, not vw and vh. */
+#hud {
+  position: fixed; left: 0; top: 0; width: calc(100% / var(--ui)); height: calc(100% / var(--ui)); transform: scale(var(--ui)); transform-origin: 0 0;
+  container: hud / size; pointer-events: none;
+}
 #hud > * { pointer-events: auto; }
 /* a plate: black seam outside, one thin lighter line inside it */
 .panel {
@@ -222,11 +227,11 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
   background: rgba(5, 6, 9, 0.72); animation: fadeIn 0.3s;
 }
 /* a full screen has the arena behind it, not the console */
-#hud:has(> #overlay.screen:not(.dim)) > :not(#overlay, #tooltip) { visibility: hidden; }
+#hud:has(> #overlay.screen:not(.dim)) > :not(#overlay, #tooltip, #settings) { visibility: hidden; }
 #overlay.screen.dim { background: rgba(5, 6, 9, 0.5); }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 .screen-card {
-  width: min(860px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; padding: 28px 36px; border-radius: 3px; text-align: center;
+  width: min(860px, calc(100cqw - 32px)); max-height: calc(100cqh - 32px); overflow: auto; padding: 28px 36px; border-radius: 3px; text-align: center;
   background:
     var(--mark) 8px 8px / 44px 2px, var(--mark) 8px 8px / 2px 44px,
     var(--mark) calc(100% - 8px) 8px / 44px 2px, var(--mark) calc(100% - 8px) 8px / 2px 44px,
@@ -279,6 +284,9 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
 .big-btn:focus-visible { outline-color: #0b0e13; }
 .ghost-btn { margin-top: 22px; padding: 11px 24px; border-radius: 3px; border: 1px solid var(--seam); background: var(--key); color: var(--text); font: 700 18px var(--font); cursor: pointer; }
 .ghost-btn:hover { background: var(--key-hover); }
+.start-foot { display: flex; align-items: center; justify-content: center; gap: 22px; margin: 10px 0 0; }
+.link-btn { display: inline-flex; align-items: center; gap: 7px; padding: 4px 8px; border: 0; border-radius: 3px; background: none; color: var(--text); font: 700 17px var(--font); cursor: pointer; }
+.link-btn:hover { background: var(--key-hover); }
 .screen-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 .help .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; text-align: left; font-size: 17px; }
 .end.won h1 { color: var(--good); }
@@ -291,15 +299,15 @@ table.stats tr.split td { border-top: 2px solid var(--line-strong); }
 table.stats td:first-child { text-align: left; font-weight: 700; }
 .win { color: var(--good); font-weight: 700; }
 
-@media (max-width: 1240px) {
+@container hud (max-width: 1240px) {
   .tab > span:not(.ico) { display: none; }
 }
-@media (max-width: 1000px) {
+@container hud (max-width: 1000px) {
   #cmdcard { width: 330px; }
   #selpanel { right: 348px; }
 }
 /* short windows (a laptop with browser bars): tighten the full screens so the main button stays in view */
-@media (max-height: 880px) {
+@container hud (max-height: 880px) {
   .screen-card, .screen-card.start { padding: 14px 32px; }
   .screen-card h1 { font-size: 38px; }
   .screen-card h2 { font-size: 26px; margin-bottom: 6px; }
@@ -316,7 +324,7 @@ table.stats td:first-child { text-align: left; font-weight: 700; }
   table.stats td { padding: 4px 6px; }
 }
 /* a small laptop with browser bars: drop the lines the start screen can do without */
-@media (max-height: 700px) {
+@container hud (max-height: 700px) {
   .screen-card, .screen-card.start { padding: 10px 28px; }
   .start .tag, .start .small { display: none; }
   .start .ring-row { padding: 1px 0; }

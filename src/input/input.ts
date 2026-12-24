@@ -1,7 +1,9 @@
 import type { Game } from '../game';
+import { cameraSpeed, edgeScroll, zoomSpeed } from '../settings/list';
 
 const EDGE = 14; // px from the window edge that triggers edge scrolling
 const PAN_SPEED = 900; // px per second
+const ZOOM_STEP = 1.12; // per notch of the mouse wheel
 const DRAG_THRESHOLD = 6;
 
 export type Mode =
@@ -54,7 +56,7 @@ export class Input {
     canvas.addEventListener('mousedown', (e) => this.onCanvasDown(e));
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
-      this.game.cam.zoomAt(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX, e.clientY);
+      this.game.cam.zoomAt((e.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP) ** zoomSpeed.value, e.clientX, e.clientY);
     }, { passive: false });
     minimap.addEventListener('mousedown', (e) => this.onMinimapDown(e));
   }
@@ -63,7 +65,8 @@ export class Input {
 
   private minimapWorld(e: MouseEvent): [number, number] {
     const rect = this.mm.getBoundingClientRect();
-    return this.game.minimap.toWorld(e.clientX - rect.left, e.clientY - rect.top);
+    const k = this.game.minimap.size / rect.width; // the HUD can be scaled
+    return this.game.minimap.toWorld((e.clientX - rect.left) * k, (e.clientY - rect.top) * k);
   }
 
   private minimapJump(e: MouseEvent): void {
@@ -232,15 +235,16 @@ export class Input {
     if (this.keys.has('ArrowRight')) dx += 1;
     if (this.keys.has('ArrowUp')) dy -= 1;
     if (this.keys.has('ArrowDown')) dy += 1;
-    if (this.mouseInside && !this.mmDragging && !this.boxStart && document.hasFocus()) {
+    if (edgeScroll.value && this.mouseInside && !this.mmDragging && !this.boxStart && document.hasFocus()) {
       if (this.mouseX <= EDGE) dx -= 1;
       if (this.mouseX >= cam.w - EDGE) dx += 1;
       if (this.mouseY <= EDGE) dy -= 1;
       if (this.mouseY >= cam.h - EDGE) dy += 1;
     }
     if (dx || dy) {
-      cam.x += (dx * PAN_SPEED * dt) / cam.zoom;
-      cam.y += (dy * PAN_SPEED * dt) / cam.zoom;
+      const step = (PAN_SPEED * cameraSpeed.value * dt) / cam.zoom;
+      cam.x += dx * step;
+      cam.y += dy * step;
       cam.clamp();
     }
   }

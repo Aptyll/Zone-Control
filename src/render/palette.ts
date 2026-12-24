@@ -1,4 +1,5 @@
 import { MODES, type Mode } from '../config';
+import { healthBars } from '../settings/list';
 
 /**
  * Board colors, shared by both renderers and the minimap. This is the one place to change them.
@@ -60,6 +61,9 @@ export function shade(hex: string, f: number): string {
  */
 export const HEALTH = { high: '#a4e635', mid: '#ffe95c', low: '#ff5c26', back: '#0b0d10' };
 export const healthColor = (f: number): string => (f > 0.6 ? HEALTH.high : f > 0.3 ? HEALTH.mid : HEALTH.low);
+
+/** Whether a unit at this share of its health gets a bar, by the player's setting. */
+export const barShown = (f: number): boolean => (healthBars.value === 'damaged' ? f < 1 : healthBars.value === 'always');
 
 /** Colors by player for the current match. `setPalette` refills them in place when the mode changes. */
 export const TEAM: string[] = [];

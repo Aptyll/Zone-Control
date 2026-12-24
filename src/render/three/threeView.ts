@@ -9,7 +9,7 @@ import type { SimEvent } from '../../sim/entities';
 import type { World } from '../../sim/world';
 import { Camera } from '../camera';
 import { BarLayer } from './healthBars';
-import { TEAM, TEAM_LIGHT, cornerColor, healthColor } from '../palette';
+import { TEAM, TEAM_LIGHT, barShown, cornerColor, healthColor } from '../palette';
 import { Renderer } from '../renderer';
 import { shakeOffset, spawnFraction, type ViewStats, type WorldView } from '../view';
 import { FlashLight } from './flashLight';
@@ -467,7 +467,7 @@ export class ThreeView implements WorldView {
       const max = w.maxHp(u.owner, u.type, u.elite);
       const f = Math.max(0, Math.min(1, u.hp / max));
       const before = (this.lostUnit[i] = Math.max(f, this.lostUnit[i] - hb.drain * dt));
-      if (f < 1) {
+      if (barShown(f)) {
         const fit = forge ? hb.fit[u.type] : undefined;
         const size = forge ? forge.size(u.type) : 1;
         const wide = Math.max(hb.minWidthPx, (fit ? fit.width * size : r * hb.width) * cam.zoom);

@@ -1,5 +1,6 @@
 import { SIM_HZ, ST, SPAWN, WATCHTOWER, type UnitType } from '../config';
 import type { Game } from '../game';
+import { screenShake } from '../settings/list';
 import type { SimEvent } from '../sim/entities';
 import type { World } from '../sim/world';
 import type { Camera } from './camera';
@@ -40,14 +41,10 @@ export interface WorldView {
   animates?(type: UnitType): boolean;
 }
 
-/** Set by people whose system asks for less motion: no camera shake for them. */
-const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
-
 /** Screen shake as a camera offset in world units. Applied before drawing and removed after. */
 export function shakeOffset(game: Game): [number, number] {
   const shake = game.effects.shake;
-  if (shake <= 0) return [0, 0];
-  if (calm?.matches) return [0, 0];
+  if (shake <= 0 || !screenShake.value) return [0, 0];
   // a smooth sway that dies out, not a new random spot every frame
   const S = FX.shake;
   const t = game.view.time * S.rate;
