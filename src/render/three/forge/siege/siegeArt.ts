@@ -93,7 +93,8 @@ export class SiegeArt {
 
   private async load(kitReady: Promise<void>): Promise<void> {
     // its smoke and marks come from the shared kit, so both have to be there
-    const [asset] = await Promise.all([loadHowitzer(SIEGE.turretX), kitReady]);
+    await kitReady;
+    const asset = await loadHowitzer(SIEGE.turretX);
     this.asset = asset;
     this.tanks = new TankLayer(asset, 256, SIEGE.turretX);
     this.brass = casings();
