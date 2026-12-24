@@ -10,6 +10,7 @@ import { AIController } from './sim/ai';
 import { startPositions } from './sim/map';
 import { FrameLog } from './perf/frameLog';
 import { FX } from './render/three/combat/style';
+import { keyFor, keyLabel } from './settings/keys';
 import { report } from './report';
 import type { Hud } from './ui/hud';
 import type { LoadingScreen } from './ui/loading';
@@ -83,6 +84,14 @@ export class Game {
     this.scenario?.setupWorld?.(w); // runs first so a scenario can turn AI players off
     this.ais = w.players.filter((p) => p.isAI).map((p) => new AIController(p.id, d));
     return w;
+  }
+
+  /** Takes over new player colors in the middle of a match. */
+  repaint(): void {
+    setPalette(this.world.mode);
+    this.view.repaint();
+    this.minimap.setWorld(this.world);
+    this.hud?.readPalette();
   }
 
   resetCamera(): void {
@@ -332,7 +341,7 @@ export class Game {
         break;
       case 'nukeBought':
         if (ev.owner === me) {
-          this.hud?.notice('Nuke ready: select the Builder and press N', 'good');
+          this.hud?.notice(`Nuke ready: select the Builder and press ${keyLabel(keyFor('nuke'))}`, 'good');
           this.audio?.built();
         }
         break;
@@ -396,7 +405,7 @@ export class Game {
       case 'spawn':
         if (ev.owner === me && ev.type === UT.Howitzer && !this.toldDeploy) {
           this.toldDeploy = true;
-          this.hud?.notice('Howitzer ready, already deployed. Press D to pack it up and drive', 'good');
+          this.hud?.notice(`Howitzer ready, already deployed. Press ${keyLabel(keyFor('deploy'))} to pack it up and drive`, 'good');
         }
         break;
       case 'error':

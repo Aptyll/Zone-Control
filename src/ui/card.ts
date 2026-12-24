@@ -1,12 +1,17 @@
 import { BUILD, GARRISON, NUKE, RING_NAMES, RING_SPAWN, SIEGE, SIM_HZ, SPAWN, ST, STIM, STRUCT_ORDERS, STRUCT_STATS, UNIT_STATS, UPGRADES, UT, type StructType } from '../config';
 import type { Game } from '../game';
+import { cardKey, keyFor, keyLabel } from '../settings/keys';
 import type { StructOrder, Structure } from '../sim/entities';
+
+const hint = (id: string): string => keyLabel(keyFor(id));
 
 /** One button of the 5 x 3 command card. */
 export interface Cell {
   /** 0 to 14, left to right and top to bottom. Most hotkeys mirror this grid on the keyboard. */
   slot: number;
+  /** The original's key for it, which is also its identity. `bound` is the key that works now. */
   key: string;
+  bound?: string;
   label: string;
   tip: string;
   cost?: number;
@@ -54,6 +59,11 @@ export class CommandCard {
   }
 
   cells(): Cell[] {
+    const view = this.view();
+    return this.build().map((c) => ({ ...c, bound: cardKey(view, c.key) }));
+  }
+
+  private build(): Cell[] {
     switch (this.view()) {
       case 'army': return this.army();
       case 'builder': return this.builder();
@@ -89,7 +99,7 @@ export class CommandCard {
     if (chem) {
       cells.push({
         slot: slotOf('Z'), key: 'Z', label: 'Stim', tip: `Troopers and Brutes pay ${STIM.hpCost} health to move and shoot 30% faster for ${STIM.duration} seconds.`,
-        blocked: p.level('stim') ? '' : 'Research Stim first (4, then Z)', run: () => g.commandStim(),
+        blocked: p.level('stim') ? '' : `Research Stim first (${hint('upgrades')}, then ${hint('up-stim')})`, run: () => g.commandStim(),
       });
     }
     if (types.includes(UT.Howitzer)) {
@@ -141,7 +151,7 @@ export class CommandCard {
       },
       {
         slot: 9, key: 'N', label: 'Nuke', tone: 'danger', note: p.nukes ? `${p.nukes} ready` : 'none',
-        tip: `Then left-click a target. The Builder walks into range and it goes off${NUKE.warning > 0 ? ` after ${NUKE.warning} seconds` : ' at once'}. Kills all infantry in the middle and hits <b>your own side too</b>. Everyone starts with one; more cost ${NUKE.cost} in the upgrades (4, then N).`,
+        tip: `Then left-click a target. The Builder walks into range and it goes off${NUKE.warning > 0 ? ` after ${NUKE.warning} seconds` : ' at once'}. Kills all infantry in the middle and hits <b>your own side too</b>. Everyone starts with one; more cost ${NUKE.cost} in the upgrades (${hint('upgrades')}, then ${hint('buyNuke')}).`,
         blocked: p.nukes ? '' : `No nuke. Buy one in the upgrades for ${NUKE.cost}`, run: () => g.input.setMode({ kind: 'nuke' }),
       },
     ];
@@ -166,7 +176,7 @@ export class CommandCard {
     ];
     if (inside.some((u) => u.type === UT.Trooper || u.type === UT.Brute)) {
       cells.push({
-        slot: slotOf('T'), key: 'T', label: 'Stim', tip: 'Stim for the soldiers inside.', blocked: w.players[g.human].level('stim') ? '' : 'Research Stim first (4, then Z)',
+        slot: slotOf('T'), key: 'T', label: 'Stim', tip: 'Stim for the soldiers inside.', blocked: w.players[g.human].level('stim') ? '' : `Research Stim first (${hint('upgrades')}, then ${hint('up-stim')})`,
         run: () => g.act({ t: 'stim', player: g.human, units: inside.map((u) => u.id) }),
       });
     }
@@ -244,7 +254,7 @@ export class CommandCard {
   nukeCell(): Cell {
     const g = this.g;
     return {
-      slot: 15, key: 'N', label: 'Buy a nuke', cost: NUKE.cost, tone: 'danger', tip: 'One more nuke for your Builder to call (3, then N).',
+      slot: 15, key: 'N', bound: cardKey('upgrades', 'N'), label: 'Buy a nuke', cost: NUKE.cost, tone: 'danger', tip: `One more nuke for your Builder to call (${hint('builder')}, then ${hint('nuke')}).`,
       run: () => { if (this.canPay(NUKE.cost)) g.act({ t: 'buyNuke', player: g.human }); },
     };
   }
