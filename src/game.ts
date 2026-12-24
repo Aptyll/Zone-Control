@@ -1,4 +1,4 @@
-import { DT, GAME_SPEED, NUKE, SIM_HZ, ST, STRUCT_STATS, UT, type Difficulty } from './config';
+import { DT, GAME_SPEED, NUKE, SIM_HZ, ST, STRUCT_STATS, UT, type Difficulty, type UnitType } from './config';
 import { Camera } from './render/camera';
 import { Effects } from './render/effects';
 import { Minimap, type MinimapView } from './render/minimap';
@@ -32,6 +32,8 @@ export class Game {
   private toldDeploy = false;
   readonly selection = new Set<number>();
   readonly selStructs = new Set<number>();
+  /** In a mixed selection: the unit type whose orders the command card shows (Tab), or null for all of them. */
+  subgroup: UnitType | null = null;
   playing = false;
   paused = false;
   speed = 1;
@@ -163,6 +165,7 @@ export class Game {
     this.scenario?.afterStep?.(w);
     for (const id of this.selection) if (!w.units[id].alive || w.units[id].owner !== this.human || w.units[id].inside >= 0) this.selection.delete(id);
     for (const id of this.selStructs) if (!w.structures[id].alive) this.selStructs.delete(id);
+    if (this.subgroup !== null && ![...this.selection].some((id) => w.units[id].type === this.subgroup)) this.subgroup = null;
   }
 
   private onEvent(ev: World['events'][number]): void {
@@ -445,6 +448,7 @@ export class Game {
   clearSelection(): void {
     this.selection.clear();
     this.selStructs.clear();
+    this.subgroup = null;
     this.hud?.onSelectionChange();
   }
 
@@ -492,6 +496,16 @@ export class Game {
     this.audio?.select();
     this.hud?.onSelectionChange();
     this.action('builder');
+  }
+
+  /** Tab: the next kind of unit in the selection, then all of them again. False when there is nothing to step through. */
+  nextSubgroup(): boolean {
+    const types = [...new Set([...this.selection].map((id) => this.world.units[id].type))].sort((a, b) => b - a);
+    if (types.length < 2) return false;
+    const at = this.subgroup === null ? -1 : types.indexOf(this.subgroup);
+    this.subgroup = types[at + 1] ?? null;
+    this.hud?.onSelectionChange();
+    return true;
   }
 
   selectionHasArmy(): boolean {
@@ -542,14 +556,14 @@ export class Game {
   // ------------------------------------------------------------------ commands
 
   /** Right-click: move, attack, rally, or builder action depending on selection and target. */
-  commandSmart(x: number, y: number, fromMinimap: boolean): void {
+  commandSmart(x: number, y: number, fromMinimap: boolean, queue = false): void {
     const w = this.world;
     const army = this.selectedArmy();
     const builders = this.selectedBuilders();
     if (!army.length && !builders.length) {
       const bunkers = [...this.selStructs].filter((id) => w.structures[id].type === ST.Bunker);
       if (bunkers.length) {
-        w.issue({ t: 'rally', player: this.human, x, y, bunkers });
+        w.issue({ t: 'rally', player: this.human, x, y, bunkers, queue });
         this.effects.marker(x, y, '#7dff9a');
         this.action('rally');
         this.audio?.order();
@@ -582,42 +596,76 @@ export class Game {
       if (targeted) {
         this.effects.marker(x, y, '#ff5a5a');
       } else {
-        w.issue({ t: 'move', player: this.human, units: army, x, y, attack: false });
+        w.issue({ t: 'move', player: this.human, units: army, x, y, attack: false, queue });
         this.effects.marker(x, y, '#7dff9a');
         this.action('move');
       }
       this.audio?.order();
     }
     if (builders.length) {
-      this.builderSmart(builders, x, y);
+      this.builderSmart(builders, x, y, queue);
       if (!army.length) this.effects.marker(x, y, '#7dff9a');
     }
   }
 
   /** Builder right-click behaviour (repair / resume construction / move). */
-  builderSmart(builders: number[], x: number, y: number): void {
+  builderSmart(builders: number[], x: number, y: number, queue = false): void {
     const w = this.world;
     const s = w.structures.find((s) => s.alive && s.owner === this.human &&
       Math.abs(s.x - x) <= s.half + 0.5 && Math.abs(s.y - y) <= s.half + 0.5);
     if (s && (!s.built || s.hp < s.maxHp)) {
       for (const b of builders) w.issueRepair(this.human, b, s.id);
     } else {
-      w.issue({ t: 'move', player: this.human, units: builders, x, y, attack: false });
+      w.issue({ t: 'move', player: this.human, units: builders, x, y, attack: false, queue });
     }
     this.audio?.order();
   }
 
-  commandAttackMove(x: number, y: number): void {
+  commandPatrol(x: number, y: number, queue = false): void {
     const army = this.selectedArmy();
     if (!army.length) return;
-    this.world.issue({ t: 'move', player: this.human, units: army, x, y, attack: true });
+    this.world.issue({ t: 'patrol', player: this.human, units: army, x, y, queue });
+    this.effects.marker(x, y, '#ff5a5a');
+    this.audio?.order();
+    this.action('patrol');
+  }
+
+  /** Load: sends the clicked soldier into the nearest selected bunker with room. */
+  commandLoad(x: number, y: number): boolean {
+    const w = this.world;
+    let pick: { id: number; d: number } | null = null;
+    for (let i = 0; i < w.unitHigh; i++) {
+      const u = w.units[i];
+      if (!u.alive || u.owner !== this.human || u.inside >= 0 || u.type === UT.Builder || u.type === UT.Howitzer) continue;
+      const d = Math.hypot(u.x - x, u.y - y) - u.radius;
+      if (d < 1 && (!pick || d < pick.d)) pick = { id: i, d };
+    }
+    const cap = w.garrisonCapacity(this.human);
+    const bunker = this.selectedBunkers().map((id) => w.structures[id]).filter((s) => s.built && w.garrisonOf(s).length < cap)
+      .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+    if (!pick || !bunker) {
+      this.hud?.notice(bunker ? 'Click one of your soldiers' : 'No room inside', 'warn');
+      this.audio?.error();
+      return false;
+    }
+    w.issue({ t: 'garrison', player: this.human, units: [pick.id], bunker: bunker.id });
+    this.effects.marker(x, y, '#7dff9a');
+    this.audio?.order();
+    this.action('garrison');
+    return true;
+  }
+
+  commandAttackMove(x: number, y: number, queue = false): void {
+    const army = this.selectedArmy();
+    if (!army.length) return;
+    this.world.issue({ t: 'move', player: this.human, units: army, x, y, attack: true, queue });
     this.effects.marker(x, y, '#ff5a5a');
     this.audio?.order();
     this.action('attack');
   }
 
   /** A + left click: attack a clicked enemy directly, otherwise attack-move to the point. */
-  commandAttackClick(x: number, y: number): void {
+  commandAttackClick(x: number, y: number, queue = false): void {
     const w = this.world;
     const army = this.selectedArmy();
     if (!army.length) return;
@@ -638,7 +686,7 @@ export class Game {
       this.action('attack');
       return;
     }
-    this.commandAttackMove(x, y);
+    this.commandAttackMove(x, y, queue);
   }
 
   /** Stop, or stand still with `hold`. */

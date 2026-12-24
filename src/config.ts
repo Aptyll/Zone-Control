@@ -160,6 +160,8 @@ export const SIEGE = {
   hullTurnRate: 2.6, // radians per second
   minTurnSpeed: 0.12, // share of full speed kept while the hull still has to swing around
   turretX: -0.42, // turret pivot along the hull axis, world units (matches the model)
+  /** Deployed shells hit the moment they are fired, like the original. */
+  instantShells: true,
   aimTolerance: 0.05, // the gun fires once it points this close to the target, radians
   mobile: { damage: 420, bonusMech: 0, range: 8 * U, minRange: 0, cooldown: 1.25, splash: 0, projectileSpeed: 90, turretRate: 5, muzzle: 2.1, muzzleHeight: 1.6, arc: 0 },
   deployed: { damage: 280, bonusMech: 4220, range: 13 * U, minRange: 4.5 * U, cooldown: 3, splash: 1.25 * U, projectileSpeed: 45, turretRate: 2.5, muzzle: 2.3, muzzleHeight: 3.8, arc: 0.3 },
@@ -268,6 +270,9 @@ export const SUPPLY = {
 /** Every working bunker makes one unit each cycle, whatever its tier. Extra cycles run in the first seconds. */
 export const SPAWN = { every: 2, extraAt: [0.1, 1, 3, 5, 7, 9, 11, 13] };
 
+/** Most stops a rally path or a planned route can have. */
+export const MAX_WAYPOINTS = 5;
+
 export const INCOME = { amount: 5, every: 3 };
 
 export const SENSOR = { radius: 22 * U };
@@ -288,7 +293,7 @@ export const NUKE = {
   start: 1, // everyone starts with one
   cost: 3500,
   castRange: 12 * U, // how close the builder has to be
-  warning: 0, // seconds between the order and the blast; 0 like the original, waiting on Noah (D32)
+  warning: 0, // seconds between the order and the blast; none, like the original (Noah, D32)
   damage: 5000,
   structDamage: 7500, // 15% of a bunker
   radius: 8 * U,

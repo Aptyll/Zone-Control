@@ -37,6 +37,7 @@ export class CommandCard {
   view(): CardView {
     const g = this.g;
     if (this.isUpgrades()) return 'upgrades';
+    if (g.subgroup !== null) return g.subgroup === UT.Builder ? 'builder' : 'army';
     if (g.selectionHasBuilder()) return 'builder';
     if (g.selectionHasArmy()) return 'army';
     if (!g.selStructs.size) return 'none';
@@ -47,6 +48,8 @@ export class CommandCard {
 
   title(): string {
     const v = this.view();
+    const sub = this.g.subgroup;
+    if (v === 'army' && sub !== null) return `${UNIT_STATS[sub].name} orders`;
     return { none: 'Commands', army: 'Army orders', builder: 'Builder', bunker: 'Bunker', depot: 'Supply Depot', building: 'Building', upgrades: 'Upgrades', destroy: 'Blow it up?' }[v];
   }
 
@@ -75,19 +78,21 @@ export class CommandCard {
     const g = this.g;
     const p = g.world.players[g.human];
     const cells: Cell[] = [
-      { slot: 0, key: 'RMB', label: 'Move', tip: 'Right-click the ground to move without stopping to fight. Right-click an enemy to attack only that one. Right-click your own bunker to go inside.', run: () => this.notice('Right-click where they should go') },
+      { slot: 0, key: 'RMB', label: 'Move', tip: 'Right-click the ground to move without stopping to fight. Right-click an enemy to attack only that one. Right-click your own bunker to go inside. Hold Shift to plan several stops.', run: () => this.notice('Right-click where they should go') },
       this.stop(),
       { slot: 2, key: 'H', label: 'Hold', tip: 'Stand still. Shoot what comes into range, but never chase.', run: () => g.commandStop(true) },
+      { slot: 3, key: 'P', label: 'Patrol', tip: 'Then left-click the ground: they walk back and forth and fight everything on the way. Hold Shift to add stops.', run: () => g.input.setMode({ kind: 'patrol' }) },
       { slot: 4, key: 'A', label: 'Attack', tip: 'Then left-click the ground: they walk there and fight everything on the way.', run: () => g.input.setMode({ kind: 'attack' }) },
     ];
-    const chem = g.selectedArmy().some((id) => { const t = g.world.units[id].type; return t === UT.Trooper || t === UT.Brute; });
+    const types = g.subgroup !== null ? [g.subgroup] : g.selectedArmy().map((id) => g.world.units[id].type);
+    const chem = types.includes(UT.Trooper) || types.includes(UT.Brute);
     if (chem) {
       cells.push({
         slot: slotOf('Z'), key: 'Z', label: 'Stim', tip: `Troopers and Brutes pay ${STIM.hpCost} health to move and shoot 30% faster for ${STIM.duration} seconds.`,
         blocked: p.level('stim') ? '' : 'Research Stim first (4, then Z)', run: () => g.commandStim(),
       });
     }
-    if (g.selectedHowitzers().length) {
+    if (types.includes(UT.Howitzer)) {
       const deploy = g.deployNext();
       const moving = g.selectedHowitzers().some((id) => g.world.units[id].siege !== g.world.units[id].siegeGoal);
       const D = SIEGE.deployed;
@@ -149,7 +154,11 @@ export class CommandCard {
     const inside = bunkers.flatMap((s) => w.garrisonOf(s));
     const cap = w.garrisonCapacity(g.human);
     const cells: Cell[] = [
-      { slot: 0, key: 'RMB', label: 'Rally', tip: 'Right-click the ground: new soldiers walk there, fighting on the way. Each bunker has its own rally point.', run: () => this.notice('Right-click where new soldiers should go') },
+      { slot: 0, key: 'RMB', label: 'Rally', tip: 'Right-click the ground: new soldiers walk there, fighting on the way. Each bunker has its own rally point. Hold Shift to add up to 5 stops.', run: () => this.notice('Right-click where new soldiers should go') },
+      {
+        slot: slotOf('S'), key: 'S', label: 'Load', note: `up to ${cap}`, tip: 'Then left-click a soldier: it goes inside and shoots out, safe from harm. Or select soldiers and right-click the bunker.',
+        blocked: bunkers.some((s) => s.built && w.garrisonOf(s).length < cap) ? '' : 'No room inside', run: () => g.input.setMode({ kind: 'load' }),
+      },
       {
         slot: slotOf('D'), key: 'D', label: 'Unload', note: `${inside.length} inside`, blocked: inside.length ? '' : `Empty. Select soldiers and right-click the bunker: up to ${cap} shoot from inside, out of harm's way`,
         tip: `Everyone out. Soldiers inside cannot be hit and shoot ${GARRISON.rangeBonus} farther.`, run: () => g.commandUnload(),

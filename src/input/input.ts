@@ -7,6 +7,8 @@ const DRAG_THRESHOLD = 6;
 export type Mode =
   | { kind: 'normal' }
   | { kind: 'attack' }
+  | { kind: 'patrol' }
+  | { kind: 'load' }
   | { kind: 'build'; struct: number }
   | { kind: 'repair' }
   | { kind: 'nuke' };
@@ -77,7 +79,12 @@ export class Input {
     const [wx, wy] = this.minimapWorld(e);
     if (e.button === 0) {
       if (this.mode.kind === 'attack') {
-        this.game.commandAttackMove(wx, wy);
+        this.game.commandAttackMove(wx, wy, e.shiftKey);
+        if (!e.shiftKey) this.setMode({ kind: 'normal' });
+        return;
+      }
+      if (this.mode.kind === 'patrol') {
+        this.game.commandPatrol(wx, wy, e.shiftKey);
         if (!e.shiftKey) this.setMode({ kind: 'normal' });
         return;
       }
@@ -89,7 +96,7 @@ export class Input {
       this.mmDragging = true;
       this.minimapJump(e);
     } else if (e.button === 2) {
-      this.game.commandSmart(wx, wy, true);
+      this.game.commandSmart(wx, wy, true, e.shiftKey);
     }
   }
 
@@ -103,8 +110,15 @@ export class Input {
     if (e.button === 0) {
       switch (this.mode.kind) {
         case 'attack':
-          this.game.commandAttackClick(wx, wy);
+          this.game.commandAttackClick(wx, wy, e.shiftKey);
           if (!e.shiftKey) this.setMode({ kind: 'normal' });
+          return;
+        case 'patrol':
+          this.game.commandPatrol(wx, wy, e.shiftKey);
+          if (!e.shiftKey) this.setMode({ kind: 'normal' });
+          return;
+        case 'load':
+          if (this.game.commandLoad(wx, wy) && !e.shiftKey) this.setMode({ kind: 'normal' });
           return;
         case 'build':
           if (this.game.commandBuild(this.mode.struct, wx, wy) && !e.shiftKey) this.setMode({ kind: 'normal' });
@@ -124,7 +138,7 @@ export class Input {
         this.setMode({ kind: 'normal' });
         return;
       }
-      this.game.commandSmart(wx, wy, false);
+      this.game.commandSmart(wx, wy, false, e.shiftKey);
     }
   }
 
@@ -194,7 +208,12 @@ export class Input {
         g.centerOnSelection();
         return;
       case 'p':
-        g.togglePause();
+        // P is Patrol while soldiers are selected, like the original; Esc always pauses
+        if (!g.hud?.handleCardKey('P')) g.togglePause();
+        return;
+      case 'Tab':
+        // steps through the kinds of units in a mixed selection; otherwise shows or hides the scoreboard
+        if (!g.nextSubgroup()) g.hud?.toggleBoard();
         return;
       case 'm':
         g.audio?.toggleMute();

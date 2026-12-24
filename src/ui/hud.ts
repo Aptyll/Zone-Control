@@ -61,7 +61,7 @@ export class Hud {
     const r = this.root;
     r.insertAdjacentHTML('beforeend', `
       <div id="console"></div>
-      <div id="topleft"><button id="help-btn" class="icon-btn" data-tip="Controls (F1)">?</button><button id="mute-btn" class="icon-btn" data-tip="Mute sound (M)">♪</button><button id="pause-btn" class="icon-btn" data-tip="Pause (P)">❚❚</button><div id="fps"></div></div>
+      <div id="topleft"><button id="help-btn" class="icon-btn" data-tip="Controls (F1)">?</button><button id="mute-btn" class="icon-btn" data-tip="Mute sound (M)">♪</button><button id="pause-btn" class="icon-btn" data-tip="Pause (Esc)">❚❚</button><div id="fps"></div></div>
       <div id="resources" class="panel">
         <div class="res" data-tip="Minerals. Everyone gets 5 every 3 seconds. Kills and crystals pay more."><span class="gem"></span><span id="minerals">0</span></div>
         <div class="res" data-tip="Soldiers / room for soldiers. At the limit your bunkers wait. Each bunker and depot adds 5."><span class="sup"></span><span id="supply">0/50</span></div>
@@ -112,7 +112,6 @@ export class Hud {
       [() => this.g.selectArmy(), () => this.g.selectBunkers(), () => this.g.selectBuilders(), () => this.toggleUpgrades(), () => this.g.selectHowitzers()][Number(b.dataset.tab) - 1]();
     });
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Tab' && this.g.playing) this.toggleBoard();
       if (e.key === 'F1') {
         e.preventDefault();
         this.showHelp();
@@ -162,7 +161,7 @@ export class Hud {
     this.el['mute-btn'].classList.toggle('off', !!m);
   }
 
-  private toggleBoard(): void {
+  toggleBoard(): void {
     this.boardOpen = !this.boardOpen;
     this.el.players.classList.toggle('hidden', !this.boardOpen);
   }
@@ -285,7 +284,8 @@ export class Hud {
           <div><b>Right-click</b> Move / attack target / set rally</div>
           <div><kbd>A</kbd> + <b>left-click</b> Attack-move</div>
           <div><b>Drag</b> Box select, <b>double-click</b> select type</div>
-          <div><kbd>S</kbd> Stop, <kbd>H</kbd> Hold position</div>
+          <div><kbd>S</kbd> Stop, <kbd>H</kbd> Hold position, <kbd>P</kbd> Patrol</div>
+          <div><b>Hold Shift</b> Plan several stops, also for rally points</div>
           <div><kbd>5</kbd> Select Howitzers, <kbd>D</kbd> Deploy or pack up</div>
           <div><b>Right-click your bunker</b> Soldiers go inside and shoot out</div>
           <div><kbd>Space</kbd> Center camera on selection</div>
@@ -293,7 +293,7 @@ export class Hud {
           <div><b>Arrows</b> / screen edge / minimap: camera</div>
           <div><b>Mouse wheel</b> Zoom</div>
           <div><b>Minimap right-click</b> Order there</div>
-          <div><kbd>Tab</kbd> Scoreboard, <kbd>P</kbd> Pause, <kbd>M</kbd> Mute</div>
+          <div><kbd>Tab</kbd> Scoreboard, or next unit type. <kbd>Esc</kbd> Pause, <kbd>M</kbd> Mute</div>
         </div>
         <h3>Builder (press 3)</h3>
         <div class="keys">
@@ -336,7 +336,7 @@ export class Hud {
     this.el['pause-btn'].textContent = paused ? '▶' : '❚❚';
     if (paused && o.className === 'hidden') {
       o.className = 'screen dim';
-      o.innerHTML = `<div class="screen-card pause"><h2>Paused</h2><p>Press <kbd>P</kbd> or <kbd>Esc</kbd> to resume.</p>
+      o.innerHTML = `<div class="screen-card pause"><h2>Paused</h2><p>Press <kbd>Esc</kbd> to resume.</p>
         <div class="screen-actions"><button id="resume-btn" class="big-btn">Resume</button><button id="quit-btn" class="ghost-btn">Restart match</button></div></div>`;
       document.getElementById('resume-btn')!.addEventListener('click', () => this.g.togglePause());
       document.getElementById('quit-btn')!.addEventListener('click', () => {
@@ -484,6 +484,8 @@ export class Hud {
     bar.className = '';
     if (m.kind === 'attack') bar.innerHTML = '<b>Attack-move:</b> left-click the ground or minimap. They fight anything on the way. <span class="muted">Right-click or Esc to cancel</span>';
     else if (m.kind === 'build') bar.innerHTML = `<b>Place ${STRUCT_STATS[m.struct].name}:</b> left-click a valid spot (green). Shift-click to place several. <span class="muted">Right-click or Esc to cancel</span>`;
+    else if (m.kind === 'patrol') bar.innerHTML = '<b>Patrol:</b> left-click the ground. They walk there and back and fight anything on the way. <span class="muted">Right-click or Esc to cancel</span>';
+    else if (m.kind === 'load') bar.innerHTML = '<b>Load:</b> left-click a soldier to send it into the bunker. <span class="muted">Right-click or Esc to cancel</span>';
     else if (m.kind === 'repair') bar.innerHTML = '<b>Repair:</b> left-click one of your buildings. <span class="muted">Right-click or Esc to cancel</span>';
     else if (m.kind === 'nuke') bar.innerHTML = `<b>Nuke:</b> left-click a target. ${NUKE.warning > 0 ? `${NUKE.warning}s warning, hits` : 'Hits'} <b>everything</b> in the circle, your own side too. <span class="muted">Right-click or Esc to cancel</span>`;
   }
@@ -607,11 +609,11 @@ export class Hud {
     const body = this.el['sel-body'];
     const units = [...g.selection];
     const one = units.length === 1 ? w.units[units[0]] : null;
-    const key = `${this.upgradesOpen}|${counts.join(',')}|${bunkersByRing.join(',')}|${otherStructs}|${single ?? ''}|${one?.id ?? ''}`;
+    const key = `${this.upgradesOpen}|${g.subgroup}|${counts.join(',')}|${bunkersByRing.join(',')}|${otherStructs}|${single ?? ''}|${one?.id ?? ''}`;
     if (key !== this.lastSelKey) {
       this.lastSelKey = key;
-      const chip = (icon: string, n: number, name: string, tip: string) =>
-        `<div class="chip" data-tip="${tip}"><span class="ico" data-icon="${icon}"></span><b>${n}</b><span>${name}</span></div>`;
+      const chip = (icon: string, n: number, name: string, tip: string, on = false) =>
+        `<div class="chip${on ? ' on' : ''}" data-tip="${tip}"><span class="ico" data-icon="${icon}"></span><b>${n}</b><span>${name}</span></div>`;
       if (this.upgradesOpen) {
         title.textContent = 'Upgrades';
         body.innerHTML = '<span class="small">Every upgrade works at once, for <b>all</b> your soldiers or buildings, also the ones made later. The first levels are the cheapest.</span>';
@@ -622,7 +624,7 @@ export class Hud {
         body.innerHTML = `<div class="struct-info">${icon ? `<span class="ico big" data-icon="${icon}"></span>` : ''}<div class="grow"><div class="bar"><i id="sel-hp"></i></div><span id="sel-hp-text"></span><span id="sel-extra" class="muted"></span></div></div>`;
       } else if (units.length) {
         title.textContent = `${units.length} units selected`;
-        body.innerHTML = counts.map((c, t) => (c ? chip(`u${t}`, c, c > 1 ? UNIT_STATS[t].plural : UNIT_STATS[t].name, UNIT_STATS[t].blurb) : '')).join('');
+        body.innerHTML = counts.map((c, t) => (c ? chip(`u${t}`, c, c > 1 ? UNIT_STATS[t].plural : UNIT_STATS[t].name, UNIT_STATS[t].blurb, g.subgroup === t) : '')).join('');
       } else if (g.selStructs.size) {
         title.textContent = `${g.selStructs.size} buildings selected`;
         body.innerHTML = bunkersByRing.map((c, r) => (c ? chip(`u${RING_SPAWN[r]}`, c, `${UNIT_STATS[RING_SPAWN[r]].name} bunker${c > 1 ? 's' : ''}`, `${RING_NAMES[r]}: makes ${UNIT_STATS[RING_SPAWN[r]].plural}`) : '')).join('') +

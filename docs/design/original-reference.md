@@ -89,18 +89,26 @@ All infantry share them. Levels cost 25 for the first and 25 more for each next 
 | Building repair | +35 health per second | | Bunker breaker shells | 2,000 | +1,000 deployed damage to buildings |
 | Bunker capacity | +1 unit inside | | | | |
 
+## Orders
+
+[File] for the rally rules; the rest is how every StarCraft II army works [Base].
+
+- Each bunker has its own rally point, with up to 5 stops (hold Shift). New units attack-move along them.
+- Hold Shift with a move, attack or patrol order to add stops. Ours only queues ground targets, not a specific enemy or a building job.
+- Stop, Hold, Patrol (P), Attack (A), Stim, Load and Unload. P pauses only when no soldiers are selected; Esc always pauses.
+- Tab steps through the kinds of units in a mixed selection. With nothing to step through, it shows or hides the scoreboard, which is [Ours].
+- Deployed Howitzer shells hit the moment they are fired [Base].
+
 ## Where we still differ
 
 Do not add to this list without Noah's OK.
 
 **Missing from ours**
 - Teams, and sharing minerals between teammates.
-- Patrol, rally paths with several points, and Tab to step through unit types in a selection.
+- Rallying onto a unit, so that new soldiers follow it.
 - Separate upgrade buildings. Ours are all on key 4.
-- A Load button. Right-click your own bunker instead.
 
 **Different in ours**
-- Deployed shells take time to fly. In the original they hit at once.
 - The depot's footprint is a square, and the Howitzer's size follows our model.
 - Names, look, sounds and texts are our own, on purpose.
 

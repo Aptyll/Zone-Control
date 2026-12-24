@@ -14,6 +14,14 @@ export const Order = {
 } as const;
 export type OrderType = (typeof Order)[keyof typeof Order];
 
+/** A stop on a unit's planned route. */
+export interface Waypoint {
+  x: number;
+  y: number;
+  attack: boolean;
+  group: number;
+}
+
 export class Unit {
   readonly id: number;
   alive = false;
@@ -42,6 +50,10 @@ export class Unit {
   group = 0; // order group id for arrival propagation
   groupSize = 1;
   arrived = false;
+  /** Where to go after the current move order. */
+  path: Waypoint[] = [];
+  /** Patrolling: each stop goes back to the end of the path once reached. */
+  patrol = false;
   anchorX = 0; // idle post for leashing
   anchorY = 0;
   target = -1; // unit id or structure id depending on targetIsStruct
@@ -98,6 +110,8 @@ export class Structure {
   rallyX = -1;
   rallyY = -1;
   rallyGroup = 0;
+  /** Further stops after the rally point. */
+  rallyPath: Array<{ x: number; y: number; group: number }> = [];
   expiresTick = -1; // sentry turrets burn out
   cooldown = 0; // sentry turret: ticks until the next shot
   target = -1;
