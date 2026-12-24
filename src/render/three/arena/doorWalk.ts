@@ -1,13 +1,14 @@
 import { LIMITS, SIM_HZ, ST } from '../../../config';
 import type { Unit } from '../../../sim/entities';
 import type { World } from '../../../sim/world';
+import { HANGAR } from './pieces';
 import { ARENA } from './style';
 
 /** How far from its bunker's edge a unit can appear and still count as having come out of it. */
 const NEAR = 4.5;
-/** Outline of the hangar model from its center (see `hangarGeometry`), and where on its deck a unit starts. */
-const HANGAR = { side: 3.35, front: 4.35, back: 3.4 };
+/** Where on the deck a unit starts and how far off its middle it may leave, on a hangar of the modeled size. */
 const DECK = 0.6;
+const DOOR = 1.4;
 
 /**
  * Makes new units walk out of their bunker's door. The simulation places them beside the bunker on the
@@ -20,7 +21,8 @@ export class DoorWalk {
   walk: { yaw: number; speed: number } | null = null;
   /** Share of the way out that is done, 0..1. */
   private done = new Float32Array(LIMITS.maxUnits).fill(1);
-  private from: Array<[number, number]> = [];
+  /** The bunker a unit came from: its position and its size against the modeled hangar. */
+  private from: Array<[number, number, number]> = [];
   private alive = new Uint8Array(LIMITS.maxUnits);
   private started = false;
 
@@ -74,20 +76,20 @@ export class DoorWalk {
   }
 
   /** Corner points from the deck to (x, y): out of the door, then round the building if the unit is beside or behind it. */
-  private path([bx, by]: [number, number], x: number, y: number): Array<[number, number]> {
+  private path([bx, by, k]: [number, number, number], x: number, y: number): Array<[number, number]> {
     const { clear } = ARENA.exit;
     const side = x < bx ? -1 : 1;
-    const wall = HANGAR.side + clear;
-    const front = by + HANGAR.front + clear;
-    const back = by - HANGAR.back - clear;
-    const pts: Array<[number, number]> = [[bx, by + DECK]];
+    const wall = HANGAR.side * k + clear;
+    const front = by + HANGAR.front * k + clear;
+    const back = by - HANGAR.back * k - clear;
+    const pts: Array<[number, number]> = [[bx, by + DECK * k]];
     if (y < front) {
       // drawn just past the ramp, then level with the side wall
-      pts.push([bx + side * Math.min(1.4, Math.abs(x - bx)), front]);
+      pts.push([bx + side * Math.min(DOOR * k, Math.abs(x - bx)), front]);
       if (Math.abs(x - bx) < wall || y < front - clear) pts.push([bx + side * Math.max(wall, Math.min(Math.abs(x - bx), wall + 1)), front - clear]);
       if (Math.abs(x - bx) < wall && y < by) pts.push([bx + side * wall, Math.max(y, back)]);
     } else {
-      pts.push([bx + Math.max(-1.4, Math.min(1.4, x - bx)), by + HANGAR.front]);
+      pts.push([bx + Math.max(-DOOR * k, Math.min(DOOR * k, x - bx)), by + HANGAR.front * k]);
     }
     pts.push([x, y]);
     return pts;
@@ -98,12 +100,12 @@ export class DoorWalk {
     this.started = true;
   }
 
-  private door(u: Unit, world: World): [number, number] | null {
+  private door(u: Unit, world: World): [number, number, number] | null {
     for (const s of world.structures) {
       if (!s.alive || !s.built || s.type !== ST.Bunker || s.owner !== u.owner) continue;
       const d = Math.max(Math.abs(u.x - s.x), Math.abs(u.y - s.y)) - s.half;
       // a bunker that made a unit in the last few ticks has a nearly full timer
-      if (d < NEAR && s.spawnTimer > SIM_HZ) return [s.x, s.y];
+      if (d < NEAR && s.spawnTimer > SIM_HZ) return [s.x, s.y, s.half / HANGAR.half];
     }
     return null;
   }

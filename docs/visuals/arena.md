@@ -21,6 +21,7 @@ Each ring is also one small step lighter than the one outside it. Every tile car
 
 - **Held tile:** a thin line in the owner's color around a tile with a bunker on it. If two players have a bunker on one tile, the older bunker keeps the line.
 - **Bunker:** an open-front hangar. The two lights on its arms fill up until the next unit is ready. The door always faces the camera, because the tilted view hides a door that faces away.
+- **Size:** buildings are drawn to their footprint in the simulation (`s.half`), so a balance change to a size needs no art change.
 - **Leaving the hangar:** the simulation still places a new unit beside its bunker, as before. For its first second or so the unit is only *drawn* walking there, round the building, from the deck (`doorWalk.ts`), so spawn rules and timing are untouched. Shots and clicks in that time use the real position.
 - **Team light at the feet:** a faint pool of team color under each unit. It gets stronger as the camera zooms out, so armies stay visible on the full board.
 

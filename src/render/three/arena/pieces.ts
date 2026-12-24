@@ -73,6 +73,9 @@ function arrow(z: number, w: number, y: number): BufferGeometry {
   return plan([[-w, z], [0, z + w * 0.72], [w, z], [w, z + t], [0, z + w * 0.72 + t], [-w, z + t]], 0.03, 0.005).translate(0, y, 0);
 }
 
+/** Outline of the hangar model from its center: half its footprint, then its real edges with the plinth and the ramp. */
+export const HANGAR = { half: 3, side: 3.35, front: 4.35, back: 3.4 };
+
 /**
  * The bunker: a 6 by 6 hangar. +z is the open front. The camera tilt hides a door that faces away,
  * so every hangar opens toward the camera whatever side of the board it stands on.
