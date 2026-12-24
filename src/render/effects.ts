@@ -3,6 +3,8 @@ import { FEEDBACK, drawFlourish, drawMarker, type Flourish, type Marker, type Or
 
 const MAX_PARTICLES = 5000;
 
+export interface FloatingText { x: number; y: number; text: string; t: number; dur: number; color: string; size: number }
+
 /** Client side visual effects: particles, rings, floating text. Never affects the simulation. */
 export class Effects {
   n = 0;
@@ -16,7 +18,7 @@ export class Effects {
   color: string[] = new Array(MAX_PARTICLES).fill('#fff');
 
   rings: Array<{ x: number; y: number; r0: number; r1: number; t: number; dur: number; color: string; width: number }> = [];
-  texts: Array<{ x: number; y: number; text: string; t: number; dur: number; color: string; size: number }> = [];
+  texts: FloatingText[] = [];
   flashes: Array<{ x: number; y: number; r: number; t: number; dur: number; color: string }> = [];
   /** Burns a nuke leaves, for the 2D renderer. The three.js one draws its own. */
   burns: Array<{ x: number; y: number; r: number; t: number; dur: number }> = [];
@@ -57,8 +59,10 @@ export class Effects {
     this.flashes.push({ x, y, r, t: 0, dur, color });
   }
 
-  text(x: number, y: number, text: string, color: string, size = 1, dur = 1.1): void {
-    this.texts.push({ x, y, text, t: 0, dur, color, size });
+  text(x: number, y: number, text: string, color: string, size = 1, dur = 1.1): FloatingText {
+    const t = { x, y, text, t: 0, dur, color, size };
+    this.texts.push(t);
+    return t;
   }
 
   /** Shows where an order landed. `size` is the radius of what was clicked, 0 for bare ground. Only the newest order shows. */

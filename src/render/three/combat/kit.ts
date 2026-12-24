@@ -189,10 +189,10 @@ export class FxKit {
     this.marks.add(mark);
   }
 
-  /** One burst of burning gas and soot in the same volume: it glows in the folds, then cools to grey. */
-  fireball(x: number, y: number, z: number, size: number, life: number, delay = 0, vx = 0, vz = 0, vy = 0.7, heat = 1.2): void {
+  /** One burst of burning gas and soot in the same volume: it glows in the folds, then cools to grey. With `to` under 1 it fades while still burning. */
+  fireball(x: number, y: number, z: number, size: number, life: number, delay = 0, vx = 0, vz = 0, vy = 0.7, heat = 1.2, to = 1): void {
     this.puffs.spawn({
-      sheet: SHEET.Blast, x, y, z, vx, vy, vz, drag: 1.8, delay, life, size, grow: size * 0.42, turn: rnd(-0.7, 0.7), spin: rnd(-0.12, 0.12), from: 0.01, to: 1,
+      sheet: SHEET.Blast, x, y, z, vx, vy, vz, drag: 1.8, delay, life, size, grow: size * 0.42, turn: rnd(-0.7, 0.7), spin: rnd(-0.12, 0.12), from: 0.01, to,
       color: SOOT, fadeTo: ASH, heat,
     });
   }
