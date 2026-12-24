@@ -115,6 +115,21 @@ export const FX = {
     ember: '#ff5a1c',
     emberSeconds: 7,
     glare: { size: 26, seconds: 0.22 },
+    /**
+     * Seconds each part of the fire and smoke lives, as [shortest, longest]. Players need to see what survived, so the
+     * smoke is thin after about a second and a half and gone after two.
+     */
+    smoke: {
+      core: 1.5,
+      lobes: [1.0, 1.4] as [number, number],
+      /** Share of the burn the fireball plays before it fades: under 1 it is still orange, not soot, for most of its life. */
+      burnTo: 0.62,
+      cap: [1.35, 1.75] as [number, number],
+      stem: [0.75, 1.05] as [number, number],
+      /** Seconds between one puff of the stem and the next, and how solid they are. */
+      stemStep: 0.07,
+      stemAlpha: 0.5,
+    },
   },
 
   /** Screen shake: pixels at strength 1, and speed of the sway. */

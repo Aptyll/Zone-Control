@@ -141,5 +141,7 @@ Do not add to this list without Noah's OK.
 - Names, look, sounds and texts are our own, on purpose.
 
 **Only in ours**
+- A reward number over every soldier you kill. The original's script shows one only for bunkers, tanks, builders and turrets [File]. For soldiers the file asks for none; we could not check whether StarCraft II adds one by itself.
+- Two nuke and Howitzer cues: a ring at the nuke's blast edge, and a faint arc from a deployed Howitzer to where it hit. The file adds neither and leaves both looks to StarCraft II's own art [Base], which we could not read. Noah has been asked about both.
 - Computer opponents with three difficulties. On Easy they leave the player alone for the first 3 minutes.
 - The tutorial and the tips.

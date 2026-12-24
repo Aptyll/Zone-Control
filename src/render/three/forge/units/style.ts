@@ -27,9 +27,24 @@ export const FORGE_UNITS = {
   /**
    * On the whole board a figure is a few pixels, so its bare metal turns to the team color as well. This is what
    * makes armies stand out there; nothing glows. It starts below normal play zoom, so close units keep their metal.
-   * `from` and `to` are zoom levels (screen pixels per world unit), `metal` is how bright metal gets next to paint.
+   * `from` and `to` are zoom levels (screen pixels per world unit). `metal` is how bright the Howitzer's metal gets
+   * next to its paint; the infantry has `farLook`.
    */
-  farTint: { from: 12, to: 7, amount: 0.7, metal: 0.45 },
+  farTint: { from: 12, to: 7, amount: 0.85, metal: 0.45 },
+  /**
+   * What each type looks like once it is that small, over the same zoom range. `metal` is how bright its bare metal
+   * gets next to the paint: low keeps dark gaps between the plates. `gun` is the brightness of a pale weapon and
+   * `thick` how much wider the weapon is drawn, because a rifle would otherwise be thinner than a pixel.
+   *   Trooper: a dot with a short pale rifle. Raider: a clean bright chevron with no gun.
+   *   Brute: bright blocks around a dark middle. Sniper: a dark body behind one long pale line.
+   */
+  farLook: {
+    [UT.Trooper]: { paint: 0.9, metal: 0.4, gun: 0.6, thick: 1.6 },
+    [UT.Raider]: { paint: 1.55, metal: 0.12, gun: 0.1, thick: 1 },
+    [UT.Brute]: { paint: 1.05, metal: 0.18, gun: 0.35, thick: 1 },
+    [UT.Sniper]: { paint: 0.75, metal: 0.15, gun: 0.95, thick: 2.5 },
+    [UT.Builder]: { paint: 1.0, metal: 0.8, gun: 0.4, thick: 1 },
+  } as Record<number, { paint: number; metal: number; gun: number; thick: number }>,
   /** Random brightness difference between units, as a fraction. */
   variation: 0.1,
   envIntensity: 1.0,
@@ -61,7 +76,11 @@ export const FORGE_UNITS = {
     [UT.Builder]: { start: 0.045, turn: 0.007 },
   } as Record<number, { start: number; turn: number }>,
 
-  corpse: { lie: 5, sink: 1.6, depth: 0.7, max: 260, darken: 0.55, friction: 5.5, keepSpeed: 0.55, knock: 1.6 },
+  /**
+   * Bodies step back from the living: they darken to `darken` and lose `fade` of their team color as they fall. No more
+   * than `crowd` lie within `near` world units of each other; the oldest sinks away early to make room.
+   */
+  corpse: { lie: 4, sink: 1.2, depth: 0.7, max: 260, darken: 0.3, fade: 0.55, crowd: 2, near: 1.5, friction: 5.5, keepSpeed: 0.55, knock: 1.6 },
   /**
    * Bodies caught in a blast fly away from its middle. `speed` and `up` run from the edge of the blast to its
    * middle, in world units per second. Past `flipUp` a body turns over once in the air.
