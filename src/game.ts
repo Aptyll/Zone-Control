@@ -10,7 +10,8 @@ import { AIController } from './sim/ai';
 import { startPositions } from './sim/map';
 import { FX } from './render/three/combat/style';
 import type { Hud } from './ui/hud';
-import type { Sfx } from './audio/sfx';
+import type { Sfx, Spot } from './audio/sfx';
+import { SPACE } from './audio/style';
 import type { Scenario } from './scenario';
 
 export interface GameOptions {
@@ -98,6 +99,8 @@ export class Game {
     this.resetCamera();
     this.input.setMode({ kind: 'normal' });
     this.hud?.onRestart();
+    this.audio?.setPaused(false);
+    this.audio?.begin();
     this.playing = true;
   }
 
@@ -128,6 +131,7 @@ export class Game {
   togglePause(): void {
     if (!this.playing) return;
     this.paused = !this.paused;
+    this.audio?.setPaused(this.paused);
     this.hud?.onPause(this.paused);
   }
 
@@ -160,6 +164,7 @@ export class Game {
     this.scenario?.update?.(this.playing && !this.paused ? dt : 0);
     this.render(alpha, dt);
     this.hud?.update(dt);
+    this.audio?.update();
     this.frameMs = this.frameMs * 0.9 + (performance.now() - t0) * 0.1;
   }
 
@@ -169,6 +174,8 @@ export class Game {
     for (const ev of w.events) if (!this.scenario?.onEvent?.(ev)) this.onEvent(ev);
     w.events.length = 0;
     this.scenario?.afterStep?.(w);
+    const p = w.players[this.human];
+    if (p.alive) this.audio?.supply(p.supplyUsed, p.supplyCap);
     for (const id of this.selection) if (!w.units[id].alive || w.units[id].owner !== this.human || w.units[id].inside >= 0) this.selection.delete(id);
     for (const id of this.selStructs) if (!w.structures[id].alive) this.selStructs.delete(id);
     if (this.subgroup !== null && ![...this.selection].some((id) => w.units[id].type === this.subgroup)) this.subgroup = null;
@@ -193,7 +200,7 @@ export class Game {
           fx.ring(ev.x, ev.y, 0.2, big ? 3 : 1.6, 0.35, col, 0.18);
         }
         if (ev.killer === me && ev.bounty > 0) fx.text(ev.x, ev.y - 0.6, `+${ev.bounty}`, '#6fd3ff', 0.9);
-        this.audio?.death(ev.type, this.onScreen(ev.x, ev.y));
+        this.audio?.death(ev.type, this.spot(ev.x, ev.y));
         break;
       }
       case 'structDeath': {
@@ -206,8 +213,11 @@ export class Game {
         }
         if (ev.killer === me && ev.bounty > 0) fx.text(ev.x, ev.y, `+${ev.bounty}`, '#6fd3ff', 1.6, 1.6);
         if (this.onScreen(ev.x, ev.y)) fx.shake = Math.min(1, fx.shake + 0.6);
-        this.audio?.structDeath(this.onScreen(ev.x, ev.y));
+        // everyone is told about a lost bunker, so everyone hears it. Other buildings only where the player can see
+        if (ev.type === ST.Bunker) this.audio?.structDeath(true, this.spot(ev.x, ev.y, SPACE.farCollapse));
+        else if (this.isVisibleAt(ev.x, ev.y)) this.audio?.structDeath(false, this.spot(ev.x, ev.y));
         if (ev.type === ST.Bunker) {
+          if (ev.owner === me) this.audio?.bunkerLost();
           this.hud?.notice(
             ev.owner === me
               ? 'Your bunker was destroyed!'
@@ -218,21 +228,23 @@ export class Game {
         break;
       }
       case 'hit':
+        // a Raider's charge going off at a building
+        if (ev.type === UT.Raider && ev.struct && !ev.turret && this.isVisibleAt(ev.x, ev.y)) this.audio?.blast(this.spot(ev.x, ev.y), false);
         if (ev.splash > 0 && this.isVisibleAt(ev.x, ev.y)) {
           if (!drawn) {
             fx.burst(ev.x, ev.y, 10, 8, 0.4, 0.35, '#ffb347');
             fx.ring(ev.x, ev.y, 0.3, ev.splash, 0.3, '#ffcf87', 0.25);
           }
-          if (ev.arc) this.audio?.shellImpact(this.onScreen(ev.x, ev.y));
-          else this.audio?.boom(this.onScreen(ev.x, ev.y), 0.5);
+          this.audio?.blast(this.spot(ev.x, ev.y), ev.arc);
         } else if (!drawn && this.cam.zoom > 9 && this.isVisibleAt(ev.x, ev.y) && Math.random() < 0.5) {
           fx.particle(ev.x, ev.y, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, 0.15, 0.25, '#fff4d6');
         }
         break;
       case 'shot':
         if (this.onScreen(ev.x, ev.y) && this.isVisibleAt(ev.x, ev.y)) {
-          if (ev.type === UT.Howitzer && this.world.units[ev.unit]?.siege >= 1) this.audio?.siegeShot();
-          else this.audio?.shot(ev.type);
+          const u = this.world.units[ev.unit]; // none for a sentry turret
+          const throwing = ev.type === UT.Raider && u?.targetIsStruct; // silent until the charge goes off
+          if (!throwing) this.audio?.shot(ev.type, this.spot(ev.x, ev.y), { turret: !u, deployed: ev.type === UT.Howitzer && u?.siege >= 1 });
           // muzzle flash; only the GPU renderer draws flashes cheaply enough for every shot
           // animated models draw their own at the muzzle
           if (this.view.name === 'three' && !drawn && !this.view.animates?.(ev.type)) fx.flash(ev.x, ev.y, ev.type === UT.Howitzer ? 2.2 : 0.9, 0.09, TEAM_LIGHT[ev.owner]);
@@ -255,21 +267,22 @@ export class Game {
       case 'structOrder':
         if (ev.owner === me && ev.done) {
           const s = this.world.structures[ev.id];
+          if (ev.order === 'elite') this.audio?.elite();
+          else this.audio?.built();
           this.hud?.notice({ elite: 'Elite bunker ready', retire: 'Bunker retired: +5 supply, no more units', unretire: 'Bunker back in service', depot: 'Depot upgraded: +5 supply' }[ev.order], 'good');
-          this.audio?.built();
           if (ev.order !== 'retire') fx.flourish(s.x, s.y, TEAM_LIGHT[me]);
         }
         break;
       case 'stim':
         if (ev.owner === me) {
           fx.ring(ev.x, ev.y, 1, 6, 0.4, '#ff8a6a', 0.3);
-          this.audio?.order();
+          this.audio?.stim();
         }
         break;
       case 'nukeBought':
         if (ev.owner === me) {
           this.hud?.notice('Nuke ready: select the Builder and press N', 'good');
-          this.audio?.built();
+          this.audio?.nukeReady();
         }
         break;
       case 'upgrade':
@@ -283,10 +296,11 @@ export class Game {
           const mine = ev.owner === me;
           this.hud?.notice(mine ? 'Your base is under attack' : `${this.playerName(ev.owner)}'s base is under attack`, mine ? 'warn' : 'info', `underAttack${ev.owner}`);
           this.pings.push({ x: ev.x, y: ev.y, age: 0, color: mine ? '#ff4a5a' : TEAM[ev.owner] });
-          if (mine) this.audio?.alert();
+          this.audio?.underAttack(mine);
         }
         break;
       case 'gift':
+        if (ev.to === me || ev.from === me) this.audio?.gift();
         if (ev.to === me) this.hud?.notice(`${this.playerName(ev.from)} sent you ${ev.amount} minerals`, 'good');
         else if (ev.from === me) this.hud?.notice(`Sent ${ev.amount} minerals to ${this.playerName(ev.to)}`, 'good');
         break;
@@ -296,14 +310,14 @@ export class Game {
           ? this.teamOut ? 'You have been eliminated' : 'Your bunkers are gone. Your partner fights on!'
           : `${this.playerName(ev.player)} has been eliminated${partner && ev.shared > 0 ? ` and left you ${ev.shared} minerals` : ''}`;
         this.hud?.notice(text, ev.player === me || partner ? 'bad' : 'big');
-        this.audio?.eliminated();
+        this.audio?.eliminated(this.world.allied(ev.player, me));
         break;
       }
       case 'nukeLaunch':
         if (NUKE.warning <= 0) break; // the blast itself is the news
         this.hud?.notice(ev.owner === me ? 'Nuke launched' : 'Nuke incoming!', ev.owner === me ? 'info' : 'bad');
         this.pings.push({ x: ev.x, y: ev.y, age: 0, color: '#ff3030' });
-        this.audio?.nukeWarning();
+        this.audio?.underAttack(true);
         break;
       case 'nukeBlast':
         if (!drawn) {
@@ -321,13 +335,13 @@ export class Game {
           this.hud?.notice(`${this.playerName(ev.owner)} used a nuke!`, 'bad');
           this.pings.push({ x: ev.x, y: ev.y, age: 0, color: '#ff3030' });
         }
-        this.audio?.nukeBlast();
+        this.audio?.nukeBlast(this.onScreen(ev.x, ev.y));
         break;
       case 'gameOver':
         this.hud?.showEnd(ev.winner);
         break;
       case 'siege':
-        if (this.onScreen(ev.x, ev.y) && this.isVisibleAt(ev.x, ev.y)) this.audio?.transform(ev.deploy);
+        if (this.onScreen(ev.x, ev.y) && this.isVisibleAt(ev.x, ev.y)) this.audio?.transform(ev.deploy, this.spot(ev.x, ev.y));
         break;
       case 'spawn':
         if (ev.owner === me && ev.type === UT.Howitzer && !this.toldDeploy) {
@@ -357,6 +371,16 @@ export class Game {
   onScreen(x: number, y: number): boolean {
     const b = this.cam.bounds(2);
     return x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
+  }
+
+  /** Where the player hears something at this place from, or null when it is off screen and `far` is 0. */
+  spot(x: number, y: number, far = 0): Spot {
+    const cam = this.cam;
+    const dx = Math.max(-1, Math.min(1, (cam.sx(x) / cam.w) * 2 - 1));
+    if (!this.onScreen(x, y)) return far > 0 ? { pan: dx * SPACE.pan, level: far } : null;
+    const dy = (cam.sy(y) / cam.h) * 2 - 1;
+    const zoom = Math.min(SPACE.zoomMax, Math.max(SPACE.zoomMin, (cam.zoom / SPACE.zoom) ** SPACE.zoomPower));
+    return { pan: dx * SPACE.pan, level: zoom * (1 - (1 - SPACE.edge) * Math.min(1, Math.hypot(dx, dy))) };
   }
 
   // ------------------------------------------------------------------ visibility (fog hooks)
@@ -629,12 +653,13 @@ export class Game {
       }
       if (targeted) {
         this.effects.marker(targeted.x, targeted.y, 'attack', targeted.size);
+        this.audio?.order(true);
       } else {
         w.issue({ t: 'move', player: this.human, units: army, x, y, attack: false, queue });
         this.effects.marker(x, y, 'go');
         this.action('move');
+        this.audio?.order();
       }
-      this.audio?.order();
     }
     if (builders.length) {
       this.builderSmart(builders, x, y, queue);
@@ -694,7 +719,7 @@ export class Game {
     if (!army.length) return;
     this.world.issue({ t: 'move', player: this.human, units: army, x, y, attack: true, queue });
     this.effects.marker(x, y, 'attack');
-    this.audio?.order();
+    this.audio?.order(true);
     this.action('attack');
   }
 
@@ -707,7 +732,7 @@ export class Game {
     if (e >= 0 && this.unitVisible(e)) {
       w.issue({ t: 'attack', player: this.human, units: army, target: e, isStruct: false });
       this.effects.marker(w.units[e].x, w.units[e].y, 'attack', w.units[e].radius);
-      this.audio?.order();
+      this.audio?.order(true);
       this.action('attack');
       return;
     }
@@ -716,7 +741,7 @@ export class Game {
     if (s) {
       w.issue({ t: 'attack', player: this.human, units: army, target: s.id, isStruct: true });
       this.effects.marker(s.x, s.y, 'attack', s.half);
-      this.audio?.order();
+      this.audio?.order(true);
       this.action('attack');
       return;
     }

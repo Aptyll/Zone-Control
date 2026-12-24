@@ -7,6 +7,7 @@ import { SYMBOL, symbolCanvas } from '../render/symbols';
 import { Order } from '../sim/entities';
 import { unitIcon } from '../render/shapes';
 import { startTutorial, tutorialDone } from '../tutorial';
+import { refreshSound, soundControls, speakerButton } from './sound';
 import { CommandCard, bunkerStatus, type Cell } from './card';
 
 type NoticeKind = 'info' | 'good' | 'warn' | 'bad' | 'big';
@@ -63,7 +64,8 @@ export class Hud {
     const r = this.root;
     r.insertAdjacentHTML('beforeend', `
       <div id="console"></div>
-      <div id="topleft"><button id="help-btn" class="icon-btn" data-tip="Controls (F1)">?</button><button id="mute-btn" class="icon-btn" data-tip="Mute sound (M)">♪</button><button id="pause-btn" class="icon-btn" data-tip="Pause (Esc)">❚❚</button><div id="fps"></div></div>
+      <button id="sound-btn" class="icon-btn" data-tip="Mute or unmute (M)" aria-label="Sound"></button>
+      <div id="topleft"><button id="help-btn" class="icon-btn" data-tip="Controls (F1)">?</button><button id="pause-btn" class="icon-btn" data-tip="Pause (Esc)">❚❚</button><div id="fps"></div></div>
       <div id="resources" class="panel">
         <div class="res" data-tip="Minerals. Everyone gets 5 every 3 seconds. Kills and crystals pay more."><span class="gem"></span><span id="minerals">0</span></div>
         <div class="res" data-tip="Soldiers / room for soldiers. At the limit your bunkers wait. Each bunker and depot adds 5."><span class="sup"></span><span id="supply">0/50</span></div>
@@ -82,15 +84,12 @@ export class Hud {
       <div id="tooltip" class="hidden"></div>
     `);
     for (const id of ['topleft', 'clock', 'players', 'minerals', 'supply', 'nukes', 'nukes-res', 'board-btn', 'tabs', 'notices', 'hint', 'hint-text', 'selpanel',
-      'sel-title', 'sel-body', 'sel-badges', 'cmdcard', 'overlay', 'modebar', 'fps', 'mute-btn', 'pause-btn', 'help-btn']) {
+      'sel-title', 'sel-body', 'sel-badges', 'cmdcard', 'overlay', 'modebar', 'fps', 'pause-btn', 'help-btn']) {
       this.el[id] = document.getElementById(id)!;
     }
     this.tooltip = document.getElementById('tooltip')!;
     document.getElementById('hint-close')!.addEventListener('click', () => this.disableHints());
-    this.el['mute-btn'].addEventListener('click', () => {
-      this.g.audio?.toggleMute();
-      this.refreshMute();
-    });
+    speakerButton(document.getElementById('sound-btn')!, () => this.g.audio);
     this.el['pause-btn'].addEventListener('click', () => this.g.togglePause());
     this.el['help-btn'].addEventListener('click', () => this.showHelp());
     this.el['board-btn'].addEventListener('click', () => this.toggleBoard());
@@ -159,13 +158,10 @@ export class Hud {
     for (const t of [0, 1, 2, 3, 4, 5] as UnitType[]) {
       this.icons[`u${t}`] = unitIcon(t, TEAM[this.g.human], 26);
     }
-    this.refreshMute();
   }
 
   refreshMute(): void {
-    const m = this.g.audio?.muted;
-    this.el['mute-btn'].textContent = m ? '✕' : '♪';
-    this.el['mute-btn'].classList.toggle('off', !!m);
+    refreshSound(this.g.audio);
   }
 
   toggleBoard(): void {
@@ -363,7 +359,9 @@ export class Hud {
     if (paused && o.className === 'hidden') {
       o.className = 'screen dim';
       o.innerHTML = `<div class="screen-card pause"><h2>Paused</h2><p>Press <kbd>Esc</kbd> to resume.</p>
+        <div id="pause-sound"></div>
         <div class="screen-actions"><button id="resume-btn" class="big-btn">Resume</button><button id="quit-btn" class="ghost-btn">Restart match</button></div></div>`;
+      soundControls(document.getElementById('pause-sound')!, () => this.g.audio);
       document.getElementById('resume-btn')!.addEventListener('click', () => this.g.togglePause());
       document.getElementById('quit-btn')!.addEventListener('click', () => {
         this.hideOverlay();
@@ -736,8 +734,6 @@ export class Hud {
     this.renderCard();
     this.updateHint();
     if (g.teamOut && !this.elimShown) {
-      this.elimShown = true;
-      this.g.audio?.defeat();
       this.showEnd(w.winner);
     }
   }
