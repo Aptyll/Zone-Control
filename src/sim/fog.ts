@@ -60,6 +60,8 @@ export class Fog {
       if (dy2 > r2) continue;
       const row = cy * w;
       for (let cx = x0; cx <= x1; cx++) {
+        // in a crowd nearly every cell was already seen by someone else; explored is set together with visible
+        if (vis[row + cx]) continue;
         if ((cx - fx) ** 2 + dy2 > r2) continue;
         if (vents && ventsBetween(x, y, (cx + 0.5) * cs, (cy + 0.5) * cs)) continue;
         vis[row + cx] = 1;
@@ -155,16 +157,27 @@ function ventsBetween(x: number, y: number, tx: number, ty: number): boolean {
   const inside = Math.max(Math.abs(x - C), Math.abs(y - C)) < h;
   const targetInside = Math.max(Math.abs(tx - C), Math.abs(ty - C)) < h;
   if (inside || targetInside) return inside !== targetInside;
-  // both outside: the line is blocked if it passes through the square
+  // both outside: the line is blocked if it passes through the square. Written out per axis, because this runs
+  // for thousands of cells per update and must not create objects.
   let t0 = 0;
   let t1 = 1;
-  for (const [o, d] of [[x - C, tx - x], [y - C, ty - y]]) {
-    if (d === 0) {
-      if (Math.abs(o) >= h) return false;
-      continue;
-    }
-    const a = (-h - o) / d;
-    const b = (h - o) / d;
+  const ox = x - C;
+  const dx = tx - x;
+  if (dx === 0) {
+    if (Math.abs(ox) >= h) return false;
+  } else {
+    const a = (-h - ox) / dx;
+    const b = (h - ox) / dx;
+    t0 = Math.max(t0, Math.min(a, b));
+    t1 = Math.min(t1, Math.max(a, b));
+  }
+  const oy = y - C;
+  const dy = ty - y;
+  if (dy === 0) {
+    if (Math.abs(oy) >= h) return false;
+  } else {
+    const a = (-h - oy) / dy;
+    const b = (h - oy) / dy;
     t0 = Math.max(t0, Math.min(a, b));
     t1 = Math.min(t1, Math.max(a, b));
   }

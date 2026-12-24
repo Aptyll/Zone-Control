@@ -94,6 +94,7 @@ export class FlowFieldCache {
     this.heap = new Heap(this.n * 2);
     this.parent = new Int32Array(this.n);
     this.done = new Uint8Array(this.n);
+    this.sums = new Int32Array((this.w + 1) * (this.w + 1));
   }
 
   cellOf(x: number, y: number): number {
@@ -163,9 +164,36 @@ export class FlowFieldCache {
   }
 
   private chain = new Int32Array(LOOKAHEAD);
+  /** Number of blocked cells above and left of each cell corner, to ask about a whole rectangle at once. */
+  private sums: Int32Array;
+
+  private sumBlocked(blocked: Uint8Array): void {
+    const w = this.w;
+    const s = this.sums;
+    for (let y = 0; y < w; y++) {
+      let row = 0;
+      for (let x = 0; x < w; x++) {
+        if (blocked[y * w + x]) row++;
+        s[(y + 1) * (w + 1) + x + 1] = s[y * (w + 1) + x + 1] + row;
+      }
+    }
+  }
+
+  /** True if no cell is blocked in the rectangle spanned by two cells. */
+  private openBetween(x0: number, y0: number, x1: number, y1: number): boolean {
+    const s = this.sums;
+    const w = this.w + 1;
+    const l = Math.min(x0, x1);
+    const r = Math.max(x0, x1) + 1;
+    const t = Math.min(y0, y1) * w;
+    const b = (Math.max(y0, y1) + 1) * w;
+    return s[b + r] - s[t + r] - s[b + l] + s[t + l] === 0;
+  }
 
   /** True if the segment between two cell centers stays clear of blocked cells, with a little clearance. */
   private clearLine(x0: number, y0: number, x1: number, y1: number, blocked: Uint8Array): boolean {
+    // on open ground, which is most of the board, there is nothing to walk along the line for
+    if (this.openBetween(x0, y0, x1, y1)) return true;
     const w = this.w;
     const dx = x1 - x0;
     const dy = y1 - y0;
@@ -185,6 +213,7 @@ export class FlowFieldCache {
 
   private compute(goal: number, blocked: Uint8Array, version: number): FlowField {
     this.computeCount++;
+    this.sumBlocked(blocked);
     const w = this.w;
     const n = this.n;
     const f = new FlowField(goal, version, n);
