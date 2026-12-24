@@ -11,7 +11,7 @@ import { Camera } from '../camera';
 import { BarLayer } from './healthBars';
 import { TEAM, TEAM_LIGHT, cornerColor, healthColor } from '../palette';
 import { Renderer } from '../renderer';
-import { shakeOffset, spawnFraction, type WorldView } from '../view';
+import { shakeOffset, spawnFraction, type ViewStats, type WorldView } from '../view';
 import { FlashLight } from './flashLight';
 import { FORGE } from './forge/flag';
 import { ArenaMap, studioLight } from './arena';
@@ -253,6 +253,18 @@ export class ThreeView implements WorldView {
   /** True once this unit type has its own shots and death animation, so the generic effects stay small. */
   animates(type: UnitType): boolean {
     return this.infantry?.has(type) ?? false;
+  }
+
+  private gpu: string | null = null;
+
+  stats(): ViewStats {
+    if (this.gpu === null) {
+      const gl = this.gl.getContext();
+      const info = gl.getExtension('WEBGL_debug_renderer_info');
+      this.gpu = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    }
+    const { render } = this.gl.info;
+    return { gpu: this.gpu, width: this.gl.domElement.width, height: this.gl.domElement.height, calls: render.calls, triangles: render.triangles };
   }
 
   private corners = () => [0, 1, 2, 3].map((k) => rgb(cornerColor(k)));

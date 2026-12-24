@@ -8,6 +8,7 @@ import { Input } from './input/input';
 import { World } from './sim/world';
 import { AIController } from './sim/ai';
 import { startPositions } from './sim/map';
+import { FrameLog } from './perf/frameLog';
 import { FX } from './render/three/combat/style';
 import type { Hud } from './ui/hud';
 import type { Sfx } from './audio/sfx';
@@ -48,6 +49,8 @@ export class Game {
   fps = 60;
   frameMs = 0;
   simMs = 0;
+  /** Frame times since the match started. */
+  readonly frames = new FrameLog();
   options: GameOptions;
   /** One controller per computer player (players whose isAI flag is set when the match starts). */
   ais: AIController[] = [];
@@ -91,6 +94,7 @@ export class Game {
     this.selection.clear();
     this.selStructs.clear();
     this.toldDeploy = false;
+    this.frames.clear();
     this.effects.rings = [];
     this.effects.burns = [];
     this.effects.texts = [];
@@ -135,7 +139,9 @@ export class Game {
 
   private frame(now: number): void {
     const t0 = performance.now();
-    let dt = (now - this.last) / 1000;
+    const gap = now - this.last;
+    let dt = gap / 1000;
+    let sm = 0;
     this.last = now;
     if (dt > 0) this.fps = this.fps * 0.95 + (1 / dt) * 0.05;
     if (dt > 0.25) dt = 0.25; // avoid a spiral of death after tab switches
@@ -152,7 +158,7 @@ export class Game {
         steps++;
       }
       if (steps === 8) this.acc = 0;
-      const sm = performance.now() - s0;
+      sm = performance.now() - s0;
       this.simMs = this.simMs * 0.9 + sm * 0.1;
     }
     const alpha = this.playing && !this.paused ? Math.min(1, this.acc * SIM_HZ) : 1;
@@ -162,7 +168,9 @@ export class Game {
     this.scenario?.update?.(this.playing && !this.paused ? dt : 0);
     this.render(alpha, dt);
     this.hud?.update(dt);
-    this.frameMs = this.frameMs * 0.9 + (performance.now() - t0) * 0.1;
+    const work = performance.now() - t0;
+    this.frameMs = this.frameMs * 0.9 + work * 0.1;
+    if (this.playing && !this.paused) this.frames.add(gap, work, sm);
   }
 
   /** Runs after each simulation step: consumes events and prunes dead selections. */
