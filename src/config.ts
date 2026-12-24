@@ -360,11 +360,11 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'speed', key: 'T', name: 'Infantry speed', short: 'Speed', ...levels, maxLevel: 20, blurb: 'All infantry move faster per level.' },
   { id: 'structArmor', key: 'A', name: 'Building armor', short: 'Bldg armor', ...levels, blurb: 'Every shot at your buildings and Howitzers does 1 less damage per level.' },
   { id: 'structRegen', key: 'S', name: 'Building repair', short: 'Bldg repair', ...levels, blurb: 'Your buildings repair themselves by 35 health per second per level.' },
-  { id: 'capacity', key: 'D', name: 'Bunker capacity', short: 'Capacity', ...levels, blurb: 'One more unit can shoot from inside each bunker, per level.' },
+  { id: 'capacity', key: 'D', name: 'Bunker capacity', short: 'Gunners', ...levels, blurb: 'One more unit can shoot from inside each bunker, per level.' },
   { id: 'turretLife', key: 'F', name: 'Turret batteries', short: 'Turret life', ...once(350), blurb: 'Sentry turrets last 2 minutes longer.' },
   { id: 'gunPierce', key: 'G', name: 'Bunker breaker shells', short: 'Breaker', ...once(2000), needs: [UT.Howitzer], blurb: 'Deployed Howitzers deal 1,000 more damage to buildings and Howitzers.' },
   { id: 'stim', key: 'Z', name: 'Stim', short: 'Stim', ...once(750), needs: [UT.Trooper, UT.Brute], blurb: 'New order for Troopers and Brutes: pay 70 health to move and shoot 30% faster for 8 seconds.' },
-  { id: 'combatShield', key: 'X', name: 'Combat shield', short: 'Shield', ...once(300), needs: [UT.Trooper], blurb: '+20 Trooper health.' },
+  { id: 'combatShield', key: 'X', name: 'Combat shield', short: 'Trooper HP', ...once(300), needs: [UT.Trooper], blurb: '+20 Trooper health.' },
   { id: 'nitro', key: 'C', name: 'Nitro packs', short: 'Nitro', ...once(250), needs: [UT.Raider], blurb: 'Raiders move 30% faster.' },
   { id: 'slow', key: 'V', name: 'Concussive rounds', short: 'Slow', ...once(200), needs: [UT.Brute], blurb: 'Brute shots slow their target.' },
   { id: 'splash', key: 'B', name: 'Big shells', short: 'Splash', ...once(2000), needs: [UT.Howitzer], blurb: 'Deployed Howitzer blasts are 80% wider.' },
@@ -487,6 +487,48 @@ export const STRESS = {
   nukeEvery: 300,
 };
 
+// ---------------- Help for new players ----------------
+
+/** When the in-match tips appear (src/ui/tips.ts). Seconds are real ones for how long a tip shows, game ones otherwise. */
+export const TIPS = {
+  gap: 2.5, // real seconds without a tip between two tips
+  goalAt: 6, // the reminder where the enemies are
+  partnerAt: 25,
+  rallyAt: 100,
+  /** Suggest saving for a bunker after this many upgrade levels, or later anyway. */
+  saveAfterLevels: 5,
+  saveAt: 240,
+  /** An enemy crowd worth a nuke: this many visible soldiers this close together, not before `nukeFrom`. */
+  nukeFrom: 60,
+  nukeCrowd: 18,
+  nukeRadius: 5 * U,
+  hoverDelay: 0.6, // real seconds the mouse rests before a floor tile or a unit explains itself
+  symbolRadius: 7, // how close to the middle of a tile the mouse has to be, in world units
+  pingEvery: 1.2, // real seconds between two flashes on the minimap...
+  pingFor: 9, // ...for this long
+  /** Warn about building where this many enemies are this close. */
+  dangerRadius: 32,
+  dangerUnits: 5,
+  /** Remind to select again once this many soldiers of the army are not in the selection. */
+  leftBehind: 12,
+};
+
+/** How a lost fight is explained (src/ui/coach.ts). Game seconds and world units. */
+export const COACH = {
+  radius: 40, // soldiers this close to the fight count as part of it
+  countSeconds: 4, // both sides are counted during the first moments
+  calmSeconds: 3, // a fight is over after this long without a loss...
+  fightSeconds: 25, // ...or explained while it goes on
+  minLosses: 10,
+  minShare: 0.4, // only when at least this share of the soldiers on the player's side died
+  fairTrade: 0.8, // no comment on a fight that went at least this well: kills per loss
+  outnumbered: 1.35,
+  bunkerRadius: 22,
+  upgradeGap: 3,
+  quietSeconds: 60,
+  fewUpgrades: 5,
+};
+
 // ---------------- Tutorial ----------------
 // The guided first match (src/tutorial). Positions are world units on the 8x8 tile map (25 units per tile);
 // the human always starts on tile (1, 7), bottom left.
@@ -504,6 +546,7 @@ export const TUTORIAL = {
   nukeSpot: [88, 165] as const, // enemy squad for the nuke lesson: far enough that the blast misses the player's army
   nukeSquad: 12,
   buildSpeed: 6, // training buildings go up this many times faster
+  minZoom: 9, // the camera zooms out this far at most to show the army and the next target together
   successPause: 1.3, // seconds the "done" state shows before the next step
 };
 

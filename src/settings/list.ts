@@ -34,6 +34,10 @@ export const healthBars = choice({
   ],
 });
 
+export const tips = toggle({
+  id: 'tips', section: 'display', label: 'Tips', hint: 'Short advice during a match, and what things are when the mouse rests on them.', default: true,
+});
+
 export const showFrameRate = toggle({
   id: 'showFrameRate', section: 'display', label: 'Show frame rate', hint: 'Also with F3.', default: false,
 });

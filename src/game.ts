@@ -1,4 +1,4 @@
-import { DT, GAME_SPEED, MAP, NUKE, SIM_HZ, ST, STRUCT_STATS, TRADE, UNIT_STATS, UT, type Difficulty, type Mode, type UnitType } from './config';
+import { DT, GAME_SPEED, MAP, NUKE, SIM_HZ, ST, STRUCT_STATS, TIPS, TRADE, UNIT_STATS, UT, type Difficulty, type Mode, type UnitType } from './config';
 import { Camera } from './render/camera';
 import { Effects, type FloatingText } from './render/effects';
 import { Minimap, type MinimapView } from './render/minimap';
@@ -250,8 +250,10 @@ export class Game {
     const me = this.human;
     // true when the view draws this event itself; sounds, texts and notices still run
     const drawn = this.view.onSimEvent?.(ev, this) ?? false;
+    if (!this.scenario) this.hud?.tips.onEvent(ev, this.world);
     switch (ev.t) {
       case 'death': {
+        if (ev.owner === me && ev.type === UT.Builder && ev.killer >= 0) this.hud?.notice('Your Builder died. A new one comes free in a few seconds', 'warn');
         const paid = ev.killer === me && ev.bounty > 0;
         const counted = paid && UNIT_STATS[ev.type].supply > 0 && this.addNukeReward(ev.x, ev.y, ev.bounty);
         if (!this.isVisibleAt(ev.x, ev.y)) break;
@@ -287,6 +289,9 @@ export class Game {
               : `${this.playerName(ev.owner)} lost a bunker${ev.killer === me ? ' to you' : ''}`,
             ev.owner === me ? 'bad' : 'info',
           );
+        } else if (ev.owner === me && (ev.killer >= 0 || ev.type === ST.Turret)) {
+          const name = STRUCT_STATS[ev.type].name;
+          this.hud?.notice(ev.killer < 0 ? `Your ${name} burned out` : `Your ${name} was destroyed`, ev.killer < 0 ? 'info' : 'bad');
         }
         break;
       }
@@ -354,7 +359,8 @@ export class Game {
       case 'underAttack':
         if (this.world.allied(ev.owner, me)) {
           const mine = ev.owner === me;
-          this.hud?.notice(mine ? 'Your base is under attack' : `${this.playerName(ev.owner)}'s base is under attack`, mine ? 'warn' : 'info', `underAttack${ev.owner}`);
+          const hit = this.world.structures.find((s) => s.alive && s.owner === ev.owner && s.x === ev.x && s.y === ev.y);
+          this.hud?.notice(mine ? `Your ${hit ? STRUCT_STATS[hit.type].name : 'base'} is under attack` : `${this.playerName(ev.owner)}'s base is under attack`, mine ? 'warn' : 'info', `underAttack${ev.owner}`);
           this.pings.push({ x: ev.x, y: ev.y, age: 0, color: mine ? '#ff4a5a' : TEAM[ev.owner] });
           if (mine) this.audio?.alert();
         }
@@ -697,6 +703,7 @@ export class Game {
           if (s) {
             this.act({ t: 'attack', player: this.human, units: army, target: s.id, isStruct: true });
             targeted = { x: s.x, y: s.y, size: s.half };
+            this.focusFire(s);
           }
         }
       }
@@ -791,9 +798,16 @@ export class Game {
       this.effects.marker(s.x, s.y, 'attack', s.half);
       this.audio?.order();
       this.action('attack');
+      this.focusFire(s);
       return;
     }
     this.commandAttackMove(x, y, queue);
+  }
+
+  /** The army was told to shoot one building. With enemy soldiers around that is rarely what a new player wants. */
+  private focusFire(s: { x: number; y: number }): void {
+    const w = this.world;
+    if (w.units.some((u) => u.alive && u.type !== UT.Builder && !w.allied(u.owner, this.human) && Math.hypot(u.x - s.x, u.y - s.y) < TIPS.dangerRadius && this.unitVisible(u.id))) this.action('focus');
   }
 
   /** Stop, or stand still with `hold`. */
