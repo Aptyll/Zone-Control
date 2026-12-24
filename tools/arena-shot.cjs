@@ -37,6 +37,8 @@ const SCENES = {
   tower: `army(0,1,[4],92,106,0); run(10); look(100,101,26);`,
   opening: `run(150); look(37.5,180,14);`,
   siege: `const a=army(0,5,[4],88,104,0), b=army(1,24,[0,2,1],112,104,3.14); go(0,a,112,104); go(1,b,88,104); w.nukes.push({ owner: 0, x: 110, y: 90, launchTick: w.tick, detonateTick: w.tick + 80 }); run(+(t||75)); look(100,100,22);`,
+  // FRAMES=60: light from a blast, a fire and a row of small shots, one at a time and level with the marks they should sit on
+  light: `army(0,6,[0,2,1],87.5,166,0); const b=bunker(0,3,6); alone(); army(0,6,[0,2,1],80,170,0); run(2); g.view.flash.burst(87.5,178,14,[1,.45,.14],5,.5); g.view.flash.burst(100,150,4,[1,.45,.14],3,.5); look(87.5,163,24);`,
   // with HUD=1: the four faces of the bottom console
   army: `army(0,30,[0,1,2],55,170,0); run(5); g.selectArmy(); look(50,170,14); run(12);`,
   builder: `w.players[0].minerals=1200; g.selectBuilders(); run(12);`,

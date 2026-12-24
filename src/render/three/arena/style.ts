@@ -1,3 +1,5 @@
+import { UT } from '../../../config';
+
 /**
  * Every look number of the Light Lines arena (Noah's pick, 2026-12-24): a dim, satin training
  * floor that stays quieter than the units on it. Colors are what the surface is painted, before light.
@@ -47,6 +49,24 @@ export const ARENA = {
   pool: { radius: 2.0, behind: 0.5, alphaNear: 0.1, alphaFar: 0.34, near: 24, far: 5.5 },
   /** Dark contact patch under a figure. It fades with the same zoom range, so it does not swallow a figure that is a few pixels tall. `building` is the shade around a bunker. */
   contact: { near: 0.5, far: 0.05, building: 0.55 },
+  /**
+   * Light that shots and blasts throw on the floor and on whatever stands near (see `flashLight.ts`). `strength` 1 is
+   * about as bright as the sun. Radii of blasts are multiples of the blast's own size. Nothing here is ever always on.
+   */
+  flash: {
+    color: '#ffb469',
+    /** How far ahead of the shooter the light sits. */
+    ahead: 1.1,
+    shot: {
+      [UT.Trooper]: { radius: 3.2, strength: 1.5, seconds: 0.11 },
+      [UT.Raider]: { radius: 2.8, strength: 1.2, seconds: 0.09 },
+      [UT.Brute]: { radius: 4.4, strength: 2.4, seconds: 0.16 },
+      [UT.Sniper]: { radius: 4.6, strength: 2.6, seconds: 0.13 },
+    } as Record<number, { radius: number; strength: number; seconds: number }>,
+    blast: { radius: 2.6, strength: 5, seconds: 0.45 },
+    collapse: { radius: 3.4, strength: 6, seconds: 1.1 },
+    nuke: { radius: 2.4, strength: 10, seconds: 2.4 },
+  },
   /** Brightness of the gem over the watchtower, with and without a holder. */
   towerGem: { held: 1.3, neutral: 0.55 },
 

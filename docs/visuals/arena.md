@@ -46,6 +46,15 @@ The floor is one quad, and every kind of building is one instanced draw call. No
 
 The old quarry map is still behind `?art=forge`, for comparison. It only has stand-in models for the sentry turret and the Howitzer building site. See [forge-map.md](forge-map.md).
 
+## Light from shots and blasts
+
+Light appears only when something happens. `ThreeView.flash` (`src/render/three/flashLight.ts`) is the one shared way to throw it on the world:
+
+- `flash.burst(x, z, radius, col, strength, seconds)`: one event; it fades by itself.
+- `flash.add(x, z, radius, col, strength)`: this frame only, for something that burns.
+
+Every light is a soft spot in one small picture of the visible ground, and floor, buildings and units add that picture to their own color. So a flash shows the tiles and lines instead of painting over them, and a thousand lights cost one draw call. `strength` 1 is about as bright as the sun; `col` is linear (`rgb('#ffb469')`). Check that the player can see the spot before you call it. New standard materials join by themselves. Do not add three.js point lights: each one makes every material slower. Numbers: `ARENA.flash`.
+
 ## Checking a change
 
 ```
