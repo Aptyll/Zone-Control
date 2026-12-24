@@ -1,4 +1,4 @@
-import { Color, MeshDepthMaterial, MeshStandardMaterial, RGBADepthPacking, Vector3, type IUniform } from 'three';
+import { MeshDepthMaterial, MeshStandardMaterial, RGBADepthPacking, Vector3, type IUniform } from 'three';
 import type { UnitAsset } from './assets';
 import { FORGE_UNITS as F } from './style';
 
@@ -35,20 +35,22 @@ export interface UnitMaterial {
   teamGain: IUniform<number>;
   /** 0 at close zoom, 1 fully zoomed out. */
   far: IUniform<number>;
+  /** How far bare metal has turned to the team color. */
+  tint: IUniform<number>;
 }
 
-export function unitMaterial(type: number, asset: UnitAsset, lod: number): UnitMaterial {
+export function unitMaterial(asset: UnitAsset, lod: number): UnitMaterial {
   const maps = asset.maps[lod];
-  const glow = F.glow[type];
   const teamGain = { value: F.teamGain };
   const far = { value: 0 };
+  const tint = { value: 0 };
   const uniforms = {
     uFar: far,
     uFarLift: { value: new Vector3(F.far.paint, F.far.metal, F.far.edgeShade) },
+    uFarTint: tint,
     uBones: { value: asset.bones },
     uMask: { value: maps.mask },
     uPacked: { value: maps.normal },
-    uGlow: { value: new Color(glow.color).multiplyScalar(glow.power) },
     uTeamGain: teamGain,
     uSaturation: { value: F.saturation },
     uEdgeShade: { value: F.edgeShade },
@@ -64,11 +66,11 @@ export function unitMaterial(type: number, asset: UnitAsset, lod: number): UnitM
       .replace('#include <common>', /* glsl */ `#include <common>
         uniform sampler2D uMask;
         uniform sampler2D uPacked;
-        uniform vec3 uGlow;
         uniform float uTeamGain;
         uniform float uSaturation;
         uniform float uEdgeShade;
         uniform float uFar;
+        uniform float uFarTint;
         uniform vec3 uFarLift; // paint, metal, edge shade
         varying vec4 vTeam;
         varying float vFlash;
@@ -91,12 +93,13 @@ export function unitMaterial(type: number, asset: UnitAsset, lod: number): UnitM
         // saturation is tuned against the filmic tone mapping, which greys bright paint
         vec3 tint = mix(vec3(dot(vTeam.rgb, vec3(0.3, 0.55, 0.15))), vTeam.rgb, uSaturation);
         tint = max(tint, vec3(0.0));
-        diffuseColor.rgb = mix(paint, paint * tint * uTeamGain, uM.r) * vTeam.a;
-        float glowMask = 1.0 - smoothstep(0.02, 0.10, uM.g);`)
+        diffuseColor.rgb = mix(paint, paint * tint * uTeamGain, uM.r);
+        // zoomed out, bare metal takes the team color too, so a figure a few pixels tall is one clear color
+        diffuseColor.rgb = mix(diffuseColor.rgb, tint * mix(${F.farTint.metal.toFixed(2)}, 1.0, uM.r), uFarTint) * vTeam.a;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = max(uM.g, 0.16);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = uM.b;')
       .replace('#include <normal_fragment_maps>', 'normal = bumpNormal(normal, -vViewPosition, vMapUv, uN.xy * 2.0 - 1.0);')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += uGlow * glowMask * smoothstep(0.6, 1.0, vTeam.a) + (vTeam.rgb * 0.6 + 0.4) * vFlash + diffuseColor.rgb * mix(uFarLift.y, uFarLift.x, uM.r) * uFar;')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += (vTeam.rgb * 0.6 + 0.4) * vFlash + diffuseColor.rgb * mix(uFarLift.y, uFarLift.x, uM.r) * uFar;')
       .replace('#include <aomap_fragment>', /* glsl */ `
         reflectedLight.indirectDiffuse *= uN.b;
         reflectedLight.indirectSpecular *= uN.b * uN.b;
@@ -116,5 +119,5 @@ export function unitMaterial(type: number, asset: UnitAsset, lod: number): UnitM
       .replace('#include <begin_vertex>', 'vec3 transformed = (unitSkin() * vec4(position, 1.0)).xyz;');
   };
   depth.customProgramCacheKey = () => 'forge-unit-depth';
-  return { body, depth, teamGain, far };
+  return { body, depth, teamGain, far, tint };
 }

@@ -1,7 +1,6 @@
 import { Vector3, type Matrix4 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { FxKit } from '../src/render/three/combat/kit';
-import type { FlashLight } from '../src/render/three/flashLight';
 import { BunkerLife } from '../src/render/three/arena/bunkerLife';
 import type { ArenaMap } from '../src/render/three/arena';
 import { ARENA } from '../src/render/three/arena/style';
@@ -25,7 +24,7 @@ function stage() {
     ready: true, soil: { dust: [0, 0, 0] }, puffs: { spawn: effect }, dust: { add: effect }, scrap: { add: effect },
     spark: effect, flash: effect, fireball: effect, scorch: effect,
   } as unknown as FxKit;
-  const life = new BunkerLife(map, kit, { add: effect } as unknown as FlashLight);
+  const life = new BunkerLife(map, kit);
   const s = { id: 1, x: 50, y: 50, half: 3.75, ring: 0, built: true, progress: 1, hp: 100, maxHp: 100 } as unknown as Structure;
   const frame = (live = true) => {
     seen.pieces.length = seen.heights.length = seen.scars.length = seen.effects = 0;

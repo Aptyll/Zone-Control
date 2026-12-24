@@ -21,18 +21,17 @@ export const FORGE_UNITS = {
   edgeShade: 0.35,
   /**
    * Zoomed out, bodies are only a few pixels and their shading averages to a dark smudge. These fade in
-   * between two zoom levels (device pixels per world unit): paint and metal glow faintly in their own color.
+   * between two zoom levels (device pixels per world unit): paint and metal brighten in their own color.
    */
   far: { from: 26, to: 9, paint: 0.5, metal: 0.16, edgeShade: 0.85 },
+  /**
+   * On the whole board a figure is a few pixels, so its bare metal turns to the team color as well. This is what
+   * makes armies stand out there; nothing glows. It starts below normal play zoom, so close units keep their metal.
+   * `from` and `to` are zoom levels (screen pixels per world unit), `metal` is how bright metal gets next to paint.
+   */
+  farTint: { from: 12, to: 7, amount: 0.7, metal: 0.45 },
   /** Random brightness difference between units, as a fraction. */
   variation: 0.1,
-  glow: {
-    [UT.Trooper]: { color: '#ffd29a', power: 2.6 },
-    [UT.Raider]: { color: '#ffb070', power: 3.0 },
-    [UT.Brute]: { color: '#8fd6ff', power: 2.4 },
-    [UT.Sniper]: { color: '#ff8f6a', power: 2.8 },
-    [UT.Builder]: { color: '#ffd27a', power: 2.6 },
-  } as Record<number, { color: string; power: number }>,
   envIntensity: 1.0,
 
   /** Turning speed toward the simulation's facing, per second (exponential). */
@@ -59,3 +58,9 @@ export const FORGE_UNITS = {
   muzzleSeconds: 0.06,
   jet: { color: '#ff9a4a', core: '#ffe6c0', length: 0.95, width: 0.17, idle: 0.12 },
 };
+
+/** Share of the team color that bare metal takes at a zoom level. */
+export function farTint(zoom: number): number {
+  const t = FORGE_UNITS.farTint;
+  return t.amount * Math.max(0, Math.min(1, (t.from - zoom) / (t.from - t.to)));
+}

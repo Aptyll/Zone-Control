@@ -136,7 +136,7 @@ export class ThreeView implements WorldView {
     const kitReady = this.kit.load();
     kitReady.catch((err) => console.warn('effect pictures could not load, keeping the simple effects:', err));
     this.siege = new SiegeArt(this.scene, pitch, this.kit, kitReady);
-    if (this.map instanceof ArenaMap) this.life = new BunkerLife(this.map, this.kit, this.flash);
+    if (this.map instanceof ArenaMap) this.life = new BunkerLife(this.map, this.kit);
     const infantry = new ForgeUnits();
     void infantry.load().then(
       () => {
@@ -325,7 +325,7 @@ export class ThreeView implements WorldView {
     this.addScorches();
     this.addCrystals(game);
     this.addWatchtower(w);
-    for (const p of steamPuffs(this.time)) this.sprites.add(SPRITE.Soft, p.x, p.up, p.y, p.x, p.up, p.y, p.size, STEAM, p.alpha);
+    for (const p of steamPuffs(this.time)) this.sprites.add(SPRITE.Soft, p.x, p.up, p.y, p.x, p.up, p.y, p.size, STEAM, p.alpha * (1 - ARENA.fog.steam * this.overlay.fogAt(p.x, p.y)));
     this.addStructures(game, dt);
     this.garrison?.begin();
     this.addUnits(game, alpha, dt);
@@ -369,10 +369,9 @@ export class ThreeView implements WorldView {
     const scale = S.unitScale;
     const visibleAt = (x: number, y: number) => game.isVisibleAt(x, y);
     const siege = this.siege.ready;
-    const pool = ARENA.pool;
-    const out = Math.max(0, Math.min(1, (pool.near - cam.zoom) / (pool.near - pool.far))) ** 2;
-    const contact = FORGE ? ARENA.contact.near : ARENA.contact.near + (ARENA.contact.far - ARENA.contact.near) * out;
-    const poolAlpha = FORGE ? 0 : pool.alphaNear + (pool.alphaFar - pool.alphaNear) * out;
+    const shade = ARENA.contact;
+    const out = Math.max(0, Math.min(1, (shade.nearZoom - cam.zoom) / (shade.nearZoom - shade.farZoom))) ** 2;
+    const contact = FORGE ? shade.near : shade.near + (shade.far - shade.near) * out;
     for (let i = 0; i < w.unitHigh; i++) {
       const u = w.units[i];
       const forge = this.infantry?.has(u.type) ? this.infantry : null;
@@ -405,9 +404,8 @@ export class ThreeView implements WorldView {
       const ownArt = siege && u.type === UT.Howitzer;
       if (forge) {
         forge.draw(i, x, y, this.team[u.owner], sensorOnly ? 0.5 : 1);
-        if (poolAlpha) this.decals.add(DECAL.Disc, x, 0.029, y - r * pool.behind, r * pool.radius, this.team[u.owner], poolAlpha * (sensorOnly ? 0.5 : 1), 1, 0.2);
         // forge units cast real shadows and only need a soft contact patch
-        this.decals.add(DECAL.Disc, x, 0.03, y, r * 1.25, BLACK, contact, 1, 0.25);
+        this.decals.add(DECAL.Shade, x, 0.03, y, r * ARENA.contact.reach, BLACK, contact, 0);
       } else if (!ownArt) {
         this.units[u.type].add(x, 0, y, r, r, r, u.facing, this.team[u.owner], sensorOnly ? 0.5 : 1);
         this.decals.add(DECAL.Disc, x + S.shadow.offsetX * r, 0.03, y + S.shadow.offsetZ * r, r * S.shadow.scale, BLACK, S.shadow.alpha, 1, 0.45);
@@ -474,6 +472,8 @@ export class ThreeView implements WorldView {
       // the enemy's timer stays hidden when the bunker is only remembered
       const ready = s.built && vis === 1 ? spawnFraction(s) : undefined;
       this.map.addStructure(s.type, s.x, s.y, s.half, col, tone, s.built ? 1 : s.progress, this.time, ready, s, vis === 1 ? this.garrison?.light(s.id) : 0);
+      // bunkers bring their own, shaped like their walls
+      if (!FORGE && s.type !== ST.Bunker) this.shade(s.x, s.y, s.half, ARENA.contact.building * tone);
       if (FORGE && s.type === ST.Bunker && s.built) this.addTurntable(game, s, top, tone, ready);
       if (s.type === ST.Shield && s.built) {
         this.gems.add(s.x, 1.45 + Math.sin(this.time * 2 + s.x) * 0.1, s.y, 0.36, 0.56, 0.36, this.time, this.teamLight[s.owner], 1.2 * tone);
@@ -482,6 +482,12 @@ export class ThreeView implements WorldView {
     }
     this.life?.wreckage(dt, (x, y) => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1, (x, y, half) => game.world.structures.some(
       (s) => s.alive && Math.abs(s.x - x) < s.half + half && Math.abs(s.y - y) < s.half + half && game.structVisibility(s.id) > 0));
+  }
+
+  /** Soft shade on the floor around something square, so it sits on the board. */
+  private shade(x: number, z: number, half: number, alpha: number): void {
+    const r = half + ARENA.contact.spread;
+    this.decals.add(DECAL.Shade, x, 0.02, z, r, BLACK, alpha, (half * ARENA.contact.core) / r);
   }
 
   /** The quarry bunker shows a figure of the unit it makes, inside a ring that fills until the next one. */
@@ -525,10 +531,8 @@ export class ThreeView implements WorldView {
       if (c.x < b.x0 || c.x > b.x1 || c.y < b.y0 || c.y > b.y1) continue;
       const col = rgb(CRYSTALS[c.kind].color);
       if (!game.isVisibleAt(c.x, c.y)) continue;
-      const size = 0.55 + c.kind * 0.18;
       const pulse = 0.5 + 0.5 * Math.sin(t * 3 + c.y);
       if (this.map.loaded) this.map.addCrystal(c.kind, c.x, c.y, col, 0.9 + 0.2 * pulse);
-      this.glow.add(DECAL.Disc, c.x, 0.05, c.y, size * 2.2, col, 0.12 + 0.06 * pulse, 1, 0);
     }
   }
 
@@ -536,9 +540,11 @@ export class ThreeView implements WorldView {
     const c = MAP.size / 2;
     const owner = w.watchtowerController();
     const col = owner >= 0 ? this.team[owner] : rgb('#cfd8e6');
-    if (this.map instanceof ArenaMap) this.map.addTower(owner >= 0 ? col : null);
+    if (this.map instanceof ArenaMap) {
+      this.map.addTower(owner >= 0 ? col : null);
+      this.shade(c, c, ARENA.contact.tower, ARENA.contact.building);
+    }
     this.gems.add(c, 4.1 + Math.sin(this.time * 2) * 0.1, c, 0.5, 0.7, 0.5, this.time, col, owner >= 0 ? ARENA.towerGem.held : ARENA.towerGem.neutral);
-    this.glow.add(DECAL.Wedge, c, 0.06, c, 6, col, 0.2, 0.5, 0, this.time * 1.5);
   }
 
   private addProjectiles(game: Game, alpha: number): void {
@@ -629,7 +635,7 @@ export class ThreeView implements WorldView {
       this.fogMesh.visible = false;
       return;
     }
-    const changed = this.overlay.updateFogCanvas(game.world, game.human);
+    const changed = this.overlay.updateFogCanvas(game.world, game.human, this.time);
     const canvas = this.overlay.fogCanvas!;
     if (!this.fogTex || this.fogTex.image !== canvas) {
       this.fogTex?.dispose();

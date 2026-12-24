@@ -23,6 +23,16 @@ export const GROUND = {
   rockTop: '#202a3d',
 };
 
+/** The fog picture, used by the minimap and both renderers. Levels are 0 (clear) to 255; the three.js board maps them to its own darkness in `ARENA.fog`. */
+export const FOG_VIEW = {
+  rgb: [3, 6, 14] as const,
+  explored: 115,
+  unexplored: 205,
+  /** How long sight takes to open and to close, in seconds (time to get about two thirds of the way). */
+  openSeconds: 0.16,
+  closeSeconds: 0.45,
+};
+
 /** Parses '#rrggbb' to [r, g, b]. */
 export function hexRgb(hex: string): [number, number, number] {
   const n = parseInt(hex.slice(1), 16);

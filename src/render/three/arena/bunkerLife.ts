@@ -3,8 +3,6 @@ import { BUILD, RING_SPAWN, ST, STRUCT_STATS } from '../../../config';
 import type { Structure } from '../../../sim/entities';
 import { rnd, type FxKit } from '../combat/kit';
 import { SHEET } from '../combat/puffs';
-import type { FlashLight } from '../flashLight';
-import { rgb } from '../layers';
 import { STYLE3D as S } from '../style';
 import type { ArenaMap } from './index';
 import { BUNKER, PIECES, type PieceName } from './bunker';
@@ -17,7 +15,6 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
 const SMOKE = [0.12, 0.122, 0.13] as const;
 const SOOT = [0.045, 0.045, 0.048] as const;
 const ASH = [0.17, 0.172, 0.18] as const;
-const FIRE = rgb('#ff8a3a');
 
 interface Slot { name: PieceName; yaw: number; /** Share of the build at which it has landed. */ lands: number }
 
@@ -91,7 +88,7 @@ export class BunkerLife {
   private v = new Vector3();
   private s = new Vector3();
 
-  constructor(private map: ArenaMap, private fx: FxKit, private light: FlashLight) {}
+  constructor(private map: ArenaMap, private fx: FxKit) {}
 
   reset(): void {
     this.sites.clear();
@@ -166,10 +163,6 @@ export class BunkerLife {
     if (stage < 0) return;
     if (stage > 0 && s.built) this.map.addScars(stage - 1, s.x, s.y, s.half, tone);
     if (!live) return;
-    if (stage === 2) {
-      const beat = 0.8 + 0.2 * Math.sin(this.frame * 0.31 + s.id) * Math.sin(this.frame * 0.17);
-      this.light.add(s.x - 1, s.y, s.half * 3, FIRE, D.fireLight * beat);
-    }
     if (!this.fx.ready) return;
     site.fire -= dt;
     if (stage === 2 && site.fire <= 0) {
@@ -314,7 +307,6 @@ export class BunkerLife {
     const C = ARENA.collapse;
     const heat = 1 - w.age / (C.seconds - C.sink);
     if (heat <= 0 || w.age < 0.6) return;
-    this.light.add(w.x, w.y, w.half * 3, FIRE, C.fireLight * heat ** 2);
     if (!this.fx.ready) return;
     const spot = (): [number, number] => {
       const a = rnd(0, Math.PI * 2);
