@@ -7,6 +7,7 @@
 Read on 2026-12-24 from the published map file of **Zone Control CE, version 2.255** (listed at [sc2arcade.com](https://sc2arcade.com/map/1/305679/versions), hosted by Blizzard; Noah approved the download). We took numbers and rules only. No art, names, text or code from it is in this repo, and none may be added.
 
 - **[File]** stated in the map file.
+- **[Lobby]** set by the published game's lobby presets, on top of the map file.
 - **[Base]** the file does not change it, so the value is StarCraft II's own default. We filled it in from general knowledge, not from a file we could read. It can be wrong.
 - **[Ours]** our own choice.
 
@@ -25,6 +26,17 @@ Units: `U` is one distance unit of the original. Its tiles are 10 wide and ours 
 | Time limit | None by default | [File] |
 | Modes | 2v2v2v2 is the lobby default and ours. Free for all with four players (the original's 1v1v1v1) is our second choice. It also has 1v1, 2v2, 4v4 and 3v3v3v3, which we do not. | [File] |
 
+## Lobby settings we copy
+
+The map file's own defaults are not what people play: the published game overrides them with presets, read 2026-12-24 from sc2arcade's page data for map 305679 ([Lobby] below). All of its 2v2v2v2 presets agree on these.
+
+| Setting | Published | The file alone says |
+| --- | --- | --- |
+| Reward | Mineral Shards, our crystals | Zone Control (tiles pay their last holder) |
+| Upgrade cap | 30 | 20 |
+| Sending minerals | Opens at 8:00 | On from the start |
+| Cease fire | Off | 1:00 |
+
 ## Teams (2v2v2v2)
 
 | Rule | Value | Source |
@@ -32,7 +44,7 @@ Units: `U` is one distance unit of the original. Its tiles are 10 wide and ours 
 | Start | Partners start on either side of the same corner, with a full set of their own: bunker, builder, 50 minerals, 1 nuke | [File] |
 | Vision | Shared both ways, including sensor towers and the watchtower | [File] |
 | Fighting | Partners cannot attack each other. Nukes and explosions still hurt them. | [File], [Base] |
-| Giving minerals | To a partner, in steps of 250, from the start of the match | [File] |
+| Giving minerals | To a partner, in steps of 250, once the match clock reaches 8:00 | [File], [Lobby] |
 | A player with no bunkers | Is out. Units vanish and the minerals are split between living partners. | [File] |
 | Winning | The last team with a bunker wins, both partners together | [File] |
 | Shield towers | Also cover a partner's units and buildings | [File] |
@@ -127,12 +139,6 @@ Do not add to this list without Noah's OK.
 **Different in ours**
 - The depot's footprint is a square, and the Howitzer's size follows our model.
 - Names, look, sounds and texts are our own, on purpose.
-
-**Not settled: which lobby settings a normal match uses**
-
-The map file's own defaults do not match what we built in two places. A published game can override them, so this needs the lobby presets to settle.
-- **Crystals.** The file's default reward is "Zone Control", not crystals: the last player to hold a tile owns it, and a random line of 8 tiles pays its owners 1 mineral each, checked every 2 s. Crystals are the "Mineral Shards" setting.
-- **Upgrade cap.** The file's default is 20. A 2019 patch note says the default became 30, which is what we use.
 
 **Only in ours**
 - Computer opponents with three difficulties. On Easy they leave the player alone for the first 3 minutes.

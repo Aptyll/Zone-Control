@@ -452,8 +452,8 @@ export const MODES: Record<Mode, ModeDef> = {
   },
 };
 
-/** Minerals can be handed to a partner in steps of this many. */
-export const TRADE = { step: 250 };
+/** Minerals can be handed to a partner in steps of `step`, from `opensAt` game seconds on. */
+export const TRADE = { step: 250, opensAt: 480 };
 
 export const MAX_PLAYERS = 8;
 

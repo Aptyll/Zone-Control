@@ -1,6 +1,6 @@
 import {
   BUILD, COMBAT, CRYSTALS, CRYSTAL_PICKUP_RADIUS, CRYSTAL_SPAWN, DT, GARRISON, INCOME, LIMITS, MAP, MAX_WAYPOINTS, MODES, NUKE,
-  RAIDER_CHARGE, RING_SPAWN, SHIELD, SIEGE, SIM_HZ, SPAWN, ST, START, STIM, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TURRET,
+  RAIDER_CHARGE, RING_SPAWN, SHIELD, SIEGE, SIM_HZ, SPAWN, ST, START, STIM, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TRADE, TURRET,
   UNIT_STATS, UPGRADES, UPGRADE_EFFECTS, UT, statsOf, upgradeCost,
   type Difficulty, type Mode, type StructType, type UnitStats, type UnitType,
 } from '../config';
@@ -460,6 +460,10 @@ export class World {
       case 'give': {
         const to = this.players[cmd.to];
         if (!to || !to.alive || to === p || !this.allied(p.id, to.id) || !(cmd.amount > 0)) return;
+        if (this.time < TRADE.opensAt) {
+          this.events.push({ t: 'error', owner: p.id, msg: `Sending minerals opens at ${TRADE.opensAt / 60}:00` });
+          return;
+        }
         if (p.minerals < cmd.amount) {
           this.events.push({ t: 'error', owner: p.id, msg: `You need ${cmd.amount} minerals to send that` });
           return;

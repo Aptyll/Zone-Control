@@ -71,7 +71,7 @@ The full spec is Noah's first message in the "Build Zone Control browser RTS" th
 
 These are places where research, the original mods, or the math point away from the spec. The spec value stays in the game until Noah decides. Keep this list current: when an item is decided, move it to the changelog with the answer.
 
-**Update 2026-12-24:** "match the original" settles D2 to D8, D10, D11, D13 to D27 and D31 with the original's own numbers ([design/original-reference.md](design/original-reference.md)); their rows below are history. D9, D12, D28, D29 and D30 stand as built. **D32** decided by Noah: no nuke warning. **D1** decided by Noah: 2v2v2v2 is in and is the default, with free for all as a second choice. **D12** is open again: see "Not settled" in the reference.
+**Update 2026-12-24:** "match the original" settles D2 to D8, D10, D11, D13 to D27 and D31 with the original's own numbers ([design/original-reference.md](design/original-reference.md)); their rows below are history. D9, D12, D28, D29 and D30 stand as built. **D32** decided by Noah: no nuke warning. **D1** decided by Noah: 2v2v2v2 is in and is the default, with free for all as a second choice. **D12** is settled: the published 2v2v2v2 presets use crystals, like ours.
 
 | # | Question | Spec baseline | Alternative and why | Guide's recommendation |
 | --- | --- | --- | --- | --- |
@@ -124,6 +124,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-24: Checked the original's published lobby presets. Crystals and the upgrade cap of 30 are confirmed. Sending minerals to a partner now opens at 8:00, as published (`TRADE.opensAt`). (Original-match thread.)
 - 2026-12-24: Added 2v2v2v2 as the default mode, set up like the original: partners share a corner and vision, can give each other minerals, inherit what a fallen partner had, and win together. Free for all stays. Computer partners defend each other and join each other's attacks. Rules per mode are in `MODES`. No balance number changed. Noah decided D1. (Original-match thread.)
 - 2026-12-24: Added three candidate bunkers behind `?bunker=` with soldiers drawn at firing spots, and open decision V5. The default hangar and all rules are unchanged. (Bunker design thread, at Noah's request.)
 - 2026-12-24: Closed small gaps with the original: deployed Howitzer shells hit at once, patrol, orders and rally paths with several stops (Shift), a Load order for bunkers, and Tab to step through unit types. P is now Patrol while soldiers are selected; Esc pauses. Noah decided D32 (no nuke warning) and D1 (add 2v2v2v2). (Original-match thread.)
