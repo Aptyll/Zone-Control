@@ -2,7 +2,7 @@ import { DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, type 
 import { LIMITS, SIM_HZ, UNIT_STATS, UT, type UnitType } from '../../../../config';
 import { Order, type Unit } from '../../../../sim/entities';
 import { SPRITE, rgb, type SpriteLayer } from '../../layers';
-import { loadUnit, type Clip, type UnitAsset } from './assets';
+import { loadDetail, loadUnit, waitingFor, type Clip, type UnitAsset } from './assets';
 import { unitMaterial, type UnitMaterial } from './material';
 import { FORGE_UNITS as F, farTint } from './style';
 
@@ -231,6 +231,16 @@ export class ForgeUnits {
       this.layers[t] = layer;
       this.group.add(...layer.meshes);
     }));
+  }
+
+  /** Share of the files `load` waits for that are here, 0 to 1. */
+  get progress(): number {
+    return waitingFor.here / Math.max(1, waitingFor.asked);
+  }
+
+  /** Loads the close-up textures. Not needed to play. */
+  async loadDetail(): Promise<void> {
+    await Promise.all(F.types.map((t) => loadDetail(t, this.layers[t]!.asset)));
   }
 
   has(type: number): boolean {

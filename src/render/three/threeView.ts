@@ -33,6 +33,7 @@ import { ForgeUnits } from './forge/units/forgeUnits';
 import { DECAL, DecalLayer, ModelLayer, SPRITE, SpriteLayer, rgb } from './layers';
 import { gemModel, rocksModel, unitModel } from './models';
 import { STYLE3D as S } from './style';
+import { report } from '../../report';
 
 const BLACK = [0, 0, 0] as const;
 const WHITE = [1, 1, 1] as const;
@@ -111,6 +112,8 @@ export class ThreeView implements WorldView {
   private lastTime = 0;
   /** Set once the infantry models have loaded. Until then units use the simple shapes in models.ts. */
   infantry: ForgeUnits | null = null;
+  ready = false;
+  private models: ForgeUnits;
 
   constructor(canvas: HTMLCanvasElement, world: World) {
     this.world = world;
@@ -145,18 +148,27 @@ export class ThreeView implements WorldView {
     this.weapons = new Weapons(this.kit);
     this.nuke = new NukeArt(this.kit, this.gl);
     this.scene.add(this.weapons.casings.mesh, this.nuke.mesh);
-    const kitReady = this.kit.load();
-    kitReady.catch((err) => console.warn('effect pictures could not load, keeping the simple effects:', err));
-    this.siege = new SiegeArt(this.scene, pitch, this.kit, kitReady);
-    if (this.map instanceof ArenaMap) this.life = new BunkerLife(this.map, this.kit);
+    // Downloads go in the order a match needs them: soldiers, then effects and the Howitzer, then close-up textures.
     const infantry = new ForgeUnits();
-    void infantry.load().then(
+    this.models = infantry;
+    const soldiers = infantry.load().then(
       () => {
         this.scene.add(infantry.group);
         this.infantry = infantry;
       },
-      (err) => console.error('unit models could not load, keeping the simple shapes:', err),
-    );
+      (err) => {
+        console.error('unit models could not load, keeping the simple shapes:', err);
+        report('download', err);
+      },
+    ).then(() => {
+      this.ready = true;
+    });
+    const kitReady = soldiers.then(() => this.kit.load());
+    void kitReady.catch(() => undefined).then(() => this.infantry?.loadDetail())
+      .catch((err) => console.warn('close-up textures could not load, keeping the smaller ones:', err));
+    kitReady.catch((err) => console.warn('effect pictures could not load, keeping the simple effects:', err));
+    this.siege = new SiegeArt(this.scene, pitch, this.kit, kitReady);
+    if (this.map instanceof ArenaMap) this.life = new BunkerLife(this.map, this.kit);
 
     // instanced pieces share one lit material; vertex colors scale the per-instance team color
     const lit = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
@@ -186,6 +198,10 @@ export class ThreeView implements WorldView {
     this.scene.add(this.decals.mesh, this.fogMesh, this.glow.mesh, this.sprites.mesh, this.bars.mesh);
 
     this.buildRocks();
+  }
+
+  get progress(): number {
+    return this.models.progress;
   }
 
   get fogCanvas(): HTMLCanvasElement | null {

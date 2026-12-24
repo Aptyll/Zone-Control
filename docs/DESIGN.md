@@ -124,6 +124,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-24: The game is public at https://aptyll.github.io/Zone-Control/ (Noah chose GitHub Pages from `main`). Loading screen, packed models, staged downloads and a crash screen. Guide: [hosting.md](hosting.md). (Public link thread.)
 - 2026-12-24: Player settings, saved between visits: interface size (automatic by default), fullscreen, soldier health bars, camera speed, edge scrolling, zoom speed, screen shake. The defaults play exactly as before, except that the HUD now shrinks a little in small windows and grows on big monitors. How to add one: [design/settings.md](design/settings.md). (Settings thread.)
 - 2026-12-24: Groundwork for online matches (`docs/design/online.md`): the simulation gives identical results in every browser, and every player action is a command. No rule or number changed, but the same seed plays out differently than before because the last digits moved. (Noah: "have matches with real players soon", via the online matches thread.)
 - 2026-12-24: Unit types tell apart with the whole board in view (light and dark pattern per type, thicker pale rifles; no glows, unit sizes unchanged), and bodies darken, fade and thin out where armies meet. View only. (Unit thread.)
