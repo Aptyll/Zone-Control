@@ -1,3 +1,4 @@
+import './perf.css';
 import type { Game } from '../game';
 import { copy, machine, soldiers, summaryLine } from '../perf/report';
 
