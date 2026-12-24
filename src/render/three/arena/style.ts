@@ -42,13 +42,11 @@ export const ARENA = {
     paint: 0.5, teamLight: 0.75,
   },
   /**
-   * Faint team-colored light on the floor around each figure's feet, so an army stands off the dim
-   * panels. It strengthens as the camera zooms out, from `near` to `far` zoom (pixels per world unit),
-   * mostly at the far end. `behind` moves it up the screen so it sits behind the body, not only the feet.
+   * Dark contact patch under a figure. It fades from `near` to `far` between two zoom levels (pixels per
+   * world unit), so it does not swallow a figure that is a few pixels tall.
+   * `reach` is its size as a multiple of the figure. `building` is the shade around buildings: it reaches `spread` world units past the walls.
    */
-  pool: { radius: 2.0, behind: 0.5, alphaNear: 0.1, alphaFar: 0.34, near: 24, far: 5.5 },
-  /** Dark contact patch under a figure. It fades with the same zoom range, so it does not swallow a figure that is a few pixels tall. `reach` is its size as a multiple of the figure. `building` is the shade around buildings: it reaches `spread` world units past the walls. */
-  contact: { near: 0.5, far: 0.05, building: 0.55, reach: 1.45, spread: 1.5, core: 0.85, tower: 1.6 },
+  contact: { near: 0.5, far: 0.05, nearZoom: 24, farZoom: 5.5, building: 0.55, reach: 1.45, spread: 1.5, core: 0.85, tower: 1.6 },
   /**
    * Light that shots and blasts throw on the floor and on whatever stands near (see `flashLight.ts`). `strength` 1 is
    * about as bright as the sun. Radii of blasts are multiples of the blast's own size. Nothing here is ever always on.

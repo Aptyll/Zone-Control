@@ -29,7 +29,7 @@ Each ring is also one small step lighter than the one outside it. Every tile car
 - **Upgraded depot:** a dark strap with a lit arrow across the canisters.
 - **Sentry turret:** a drum on four braced feet with twin guns that turn. **Howitzer building site:** a lift that brings the gun up out of a shaft as construction progresses.
 - **Center steam:** rises from a floor grate on the exact line that blocks sight (`SIGHT_BLOCK`). The grate only exists in the three.js look. Units walk over it.
-- **Team light at the feet:** a faint pool of team color under each unit. It gets stronger as the camera zooms out, so armies stay visible on the full board.
+- **No glows on units** (Noah, 2026-12-24). No light on the floor around them and no lamps on their bodies. On the full board their bare metal turns to the team color instead (`farTint` in `forge/units/style.ts`), which is what keeps armies visible there. The same goes for anything else that only repeats what is already shown: crystals have no light pool, the watchtower no turning beam, and a held tile only its thin line.
 
 ## Where it lives
 

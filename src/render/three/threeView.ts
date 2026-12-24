@@ -353,10 +353,9 @@ export class ThreeView implements WorldView {
     const scale = S.unitScale;
     const visibleAt = (x: number, y: number) => game.isVisibleAt(x, y);
     const siege = this.siege.ready;
-    const pool = ARENA.pool;
-    const out = Math.max(0, Math.min(1, (pool.near - cam.zoom) / (pool.near - pool.far))) ** 2;
-    const contact = FORGE ? ARENA.contact.near : ARENA.contact.near + (ARENA.contact.far - ARENA.contact.near) * out;
-    const poolAlpha = FORGE ? 0 : pool.alphaNear + (pool.alphaFar - pool.alphaNear) * out;
+    const shade = ARENA.contact;
+    const out = Math.max(0, Math.min(1, (shade.nearZoom - cam.zoom) / (shade.nearZoom - shade.farZoom))) ** 2;
+    const contact = FORGE ? shade.near : shade.near + (shade.far - shade.near) * out;
     for (let i = 0; i < w.unitHigh; i++) {
       const u = w.units[i];
       const forge = this.infantry?.has(u.type) ? this.infantry : null;
@@ -389,7 +388,6 @@ export class ThreeView implements WorldView {
       const ownArt = siege && u.type === UT.Howitzer;
       if (forge) {
         forge.draw(i, x, y, this.team[u.owner], sensorOnly ? 0.5 : 1);
-        if (poolAlpha) this.decals.add(DECAL.Disc, x, 0.029, y - r * pool.behind, r * pool.radius, this.team[u.owner], poolAlpha * (sensorOnly ? 0.5 : 1), 1, 0.2);
         // forge units cast real shadows and only need a soft contact patch
         this.decals.add(DECAL.Shade, x, 0.03, y, r * ARENA.contact.reach, BLACK, contact, 0);
       } else if (!ownArt) {
@@ -501,10 +499,8 @@ export class ThreeView implements WorldView {
       if (c.x < b.x0 || c.x > b.x1 || c.y < b.y0 || c.y > b.y1) continue;
       const col = rgb(CRYSTALS[c.kind].color);
       if (!game.isVisibleAt(c.x, c.y)) continue;
-      const size = 0.55 + c.kind * 0.18;
       const pulse = 0.5 + 0.5 * Math.sin(t * 3 + c.y);
       if (this.map.loaded) this.map.addCrystal(c.kind, c.x, c.y, col, 0.9 + 0.2 * pulse);
-      this.glow.add(DECAL.Disc, c.x, 0.05, c.y, size * 2.2, col, 0.12 + 0.06 * pulse, 1, 0);
     }
   }
 
@@ -517,7 +513,6 @@ export class ThreeView implements WorldView {
       this.shade(c, c, ARENA.contact.tower, ARENA.contact.building);
     }
     this.gems.add(c, 4.1 + Math.sin(this.time * 2) * 0.1, c, 0.5, 0.7, 0.5, this.time, col, owner >= 0 ? ARENA.towerGem.held : ARENA.towerGem.neutral);
-    this.glow.add(DECAL.Wedge, c, 0.06, c, 6, col, 0.2, 0.5, 0, this.time * 1.5);
   }
 
   private addProjectiles(game: Game, alpha: number): void {

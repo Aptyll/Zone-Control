@@ -124,6 +124,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-24: Decided by Noah: no glows on units, and no redundant effects. Removed the team-color light under units, unit lamps, the light pools under crystals, the watchtower's turning beam and the haze beside a held tile's line, in both renderers. Units take more team color when zoomed far out instead. A new effect has to tell the player something no other effect already does. (Effects cleanup thread.)
 - 2026-12-24: Fog of war fades and has smooth edges instead of jumping cell by cell, and seen-before and never-seen ground are now clearly different. Buildings and units sit in softer shadows. Look only: what each player can see is unchanged. (Noah: "I also want to improve fog of war and lighting", via the Light Lines thread.)
 - 2026-12-24: Shots, blasts and collapses now light the floor, buildings and units around them for a moment, through one shared light any effect can use (`docs/visuals/arena.md`). Look only, no rule change. (Noah: "Add all of these", via the Light Lines thread.)
 - 2026-12-24: Checked the original's published lobby presets. Crystals and the upgrade cap of 30 are confirmed. Sending minerals to a partner now opens at 8:00, as published (`TRADE.opensAt`). (Original-match thread.)

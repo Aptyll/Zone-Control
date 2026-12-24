@@ -236,17 +236,6 @@ export class Renderer {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    // rotating beacon
-    const a = this.time * 1.5;
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = rgba(col, 0.12);
-    ctx.beginPath();
-    ctx.moveTo(sx, sy);
-    ctx.arc(sx, sy, 6 * z, a, a + 0.5);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
     ctx.fillStyle = col;
     ctx.beginPath();
     ctx.arc(sx, sy, 0.55 * z, 0, Math.PI * 2);
@@ -281,9 +270,6 @@ export class Renderer {
       ctx.lineWidth = Math.max(1.5, 0.15 * z);
       ctx.strokeRect(sx - hs - 0.5 * z, sy - hs - 0.5 * z, 2 * hs + z, 2 * hs + z);
     }
-    // glow
-    ctx.fillStyle = rgba(col, s.built ? 0.16 : 0.08);
-    ctx.fillRect(sx - hs - 0.4 * z, sy - hs - 0.4 * z, 2 * hs + 0.8 * z, 2 * hs + 0.8 * z);
     const r = Math.min(hs * 0.35, 0.9 * z);
     roundRect(ctx, sx - hs, sy - hs, 2 * hs, 2 * hs, r);
     ctx.fillStyle = TEAM_DARK[s.owner];
@@ -391,17 +377,6 @@ export class Renderer {
       if (!seen) continue;
       const size = (0.55 + c.kind * 0.18) * z;
       const bob = Math.sin(t * 2.2 + c.x) * 0.12 * z;
-      const pulse = 0.5 + 0.5 * Math.sin(t * 3 + c.y);
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      const g = ctx.createRadialGradient(sx, sy + bob, 0, sx, sy + bob, size * 2.4);
-      g.addColorStop(0, rgba(def.color, 0.35 + 0.2 * pulse));
-      g.addColorStop(1, rgba(def.color, 0));
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(sx, sy + bob, size * 2.4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
       ctx.beginPath();
       ctx.moveTo(sx, sy + bob - size * 1.3);
       ctx.lineTo(sx + size * 0.7, sy + bob);

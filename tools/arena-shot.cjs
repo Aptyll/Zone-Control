@@ -34,6 +34,10 @@ const SCENES = {
   enemybunker: `g.noFog=false; const b1=bunker(1,3,7); run(4); man(1,b1,[0,0,0,0]); run(150); alone(); army(0,3,[2],87.5,+(t||170),1.57).forEach(i=>w.units[i].hp=9999); run(60); look(87.5,181,30);`,
   entering: `const b1=bunker(0,3,7); alone(); run(2); man(0,b1,[0,2,0,3]); run(+(t||26)); look(87.5,189,44);`,
   empty: `bunker(0,3,7); alone(); run(2); look(87.5,186,+(t||44));`,
+  // every kind of unit, near enough to see its lamps, and the three crystals
+  closeup: `[0,1,2,3,5,4].forEach((k,i)=>army(0,1,[k],52+i*3.2,170,0.9)); w.crystals.length=0; [0,1,2].forEach(k=>w.crystals.push({ id: 900+k, x: 55+k*4, y: 175, kind: k })); run(12); look(60.5,172,64);`,
+  // Howitzers next to infantry; try tanks:5.75 for the full-board zoom
+  tanks: `army(0,4,[4],80,120,0); army(1,4,[4],108,120,3.14); army(0,8,[0,1,2],80,130,0); army(1,8,[0,1,2],108,130,3.14); for (const u of w.units) u.cooldown=99; run(110); look(94,124,+(t||30));`,
   tower: `army(0,1,[4],92,106,0); run(10); look(100,101,26);`,
   opening: `run(150); look(37.5,180,14);`,
   siege: `const a=army(0,5,[4],88,104,0), b=army(1,24,[0,2,1],112,104,3.14); go(0,a,112,104); go(1,b,88,104); w.nukes.push({ owner: 0, x: 110, y: 90, launchTick: w.tick, detonateTick: w.tick + 80 }); run(+(t||75)); look(100,100,22);`,
