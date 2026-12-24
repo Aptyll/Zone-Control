@@ -32,7 +32,7 @@ export const ARENA = {
   },
 
   building: {
-    shell: '#414852', trim: '#1a1e24', pale: '#7d8794', deck: '#4a515b', deckDark: '#0e1013', icon: '#0b0e13',
+    shell: '#414852', trim: '#1a1e24', pale: '#7d8794', deck: '#4a515b', deckDark: '#0e1013', walkway: '#2a3038', icon: '#0b0e13',
     light: '#dfeaff',
     /** Team paint and team lights, as a share of the full team color. */
     paint: 0.5, teamLight: 0.75,
@@ -61,6 +61,13 @@ export const ARENA = {
   /**
    * A new unit is drawn walking from the hangar deck to where the simulation already has it. Drawing only.
    * `speed` is in world units per second, `maxSeconds` caps the walk, `clear` is the room it keeps to the walls.
+   * `riseSeconds` is how long it takes to come up through the floor of an open bunker.
    */
-  exit: { speed: 13, maxSeconds: 1.5, clear: 1.0 },
+  exit: { speed: 13, maxSeconds: 1.5, clear: 1.0, riseSeconds: 0.35 },
+  /**
+   * Soldiers inside a bunker (candidate designs only). `turnSpeed` is how fast they walk round to face an enemy, in
+   * radians per second. They change spot when it faces the enemy better by `settle` radians, and look outward again
+   * `watch` seconds after a shot. `muzzle` is how far in front of a soldier its shot starts.
+   */
+  garrison: { turnSpeed: 3.2, settle: 0.35, watch: 1.6, muzzle: 1.0 },
 } as const;
