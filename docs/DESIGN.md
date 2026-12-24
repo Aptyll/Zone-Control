@@ -125,6 +125,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-24: The Howitzer is heavier and more compact: bracing legs about half as long and nearly twice as thick, armor slabs over the wheels, a fatter gun held lower, and one thick shield per side instead of two thin folding ones. Still our own design. Look only: range, damage, timing and collision size are unchanged. (Noah: "The extending arms shouldn't extend as far or be as thin", siege tank thread.)
 - 2026-12-24: After a nuke you can see what survived about twice as soon: the smoke is gone after two seconds instead of nearly four, and the soldiers it killed share one reward number. Look only. (Claude, weak spots found after the bigger nuke.)
 - 2026-12-24: Every weapon has its own shot and impact, the nuke has a fireball, smoke and a shock ring that stops at the true blast edge, and fights leave smudges and casings that fade (`docs/visuals/combat-effects.md`). Look only: seeds 1 to 3 play out exactly as before. (Noah: "Add all of these", via the combat effects thread.)
 - 2026-12-24: Clearer answers to the player: crisp selection rings, corner marks on buildings, a move marker and an attack marker with different shapes that snap to the target, and arrowheads that climb off a bunker when an upgrade finishes. Look only. (Noah: "Add all of these", via the Light Lines thread.)
