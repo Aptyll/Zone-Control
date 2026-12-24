@@ -1,6 +1,6 @@
-import { DT, GAME_SPEED, NUKE, SIM_HZ, ST, STRUCT_STATS, TRADE, UT, type Difficulty, type Mode, type UnitType } from './config';
+import { DT, GAME_SPEED, NUKE, SIM_HZ, ST, STRUCT_STATS, TRADE, UNIT_STATS, UT, type Difficulty, type Mode, type UnitType } from './config';
 import { Camera } from './render/camera';
-import { Effects } from './render/effects';
+import { Effects, type FloatingText } from './render/effects';
 import { Minimap, type MinimapView } from './render/minimap';
 import { TEAM, TEAM_LIGHT, setPalette } from './render/palette';
 import { createView, type WorldView } from './render/view';
@@ -33,6 +33,8 @@ export class Game {
   audio: Sfx | null = null;
   readonly human = 0;
   private toldDeploy = false;
+  /** The player's nukes of the current step: each shows one number for all the soldiers it killed. */
+  private nukeRewards: Array<{ x: number; y: number; sum: number; label: FloatingText | null }> = [];
   readonly selection = new Set<number>();
   readonly selStructs = new Set<number>();
   /** In a mixed selection: the unit type whose orders the command card shows (Tab), or null for all of them. */
@@ -171,6 +173,7 @@ export class Game {
   /** Runs after each simulation step: consumes events and prunes dead selections. */
   private afterStep(): void {
     const w = this.world;
+    this.nukeRewards.length = 0;
     for (const ev of w.events) if (!this.scenario?.onEvent?.(ev)) this.onEvent(ev);
     w.events.length = 0;
     this.scenario?.afterStep?.(w);
@@ -181,6 +184,20 @@ export class Game {
     if (this.subgroup !== null && ![...this.selection].some((id) => w.units[id].type === this.subgroup)) this.subgroup = null;
   }
 
+  /**
+   * A nuke kills dozens of soldiers at once, and a number on each would hide the blast. They share one number in the
+   * middle; Howitzers, Builders and buildings keep their own. False if no nuke of the player's reached this spot.
+   */
+  private addNukeReward(x: number, y: number, bounty: number): boolean {
+    // the blast's event comes before the deaths it causes, in the same step
+    const n = this.nukeRewards.find((r) => Math.hypot(r.x - x, r.y - y) <= NUKE.radius);
+    if (!n) return false;
+    n.sum += bounty;
+    n.label ??= this.effects.text(n.x, n.y, '', '#6fd3ff', 2, 1.8);
+    n.label.text = `+${n.sum}`;
+    return true;
+  }
+
   private onEvent(ev: World['events'][number]): void {
     const fx = this.effects;
     const me = this.human;
@@ -188,6 +205,8 @@ export class Game {
     const drawn = this.view.onSimEvent?.(ev, this) ?? false;
     switch (ev.t) {
       case 'death': {
+        const paid = ev.killer === me && ev.bounty > 0;
+        const counted = paid && UNIT_STATS[ev.type].supply > 0 && this.addNukeReward(ev.x, ev.y, ev.bounty);
         if (!this.isVisibleAt(ev.x, ev.y)) break;
         const col = TEAM_LIGHT[ev.owner];
         const big = ev.type === UT.Howitzer;
@@ -199,7 +218,7 @@ export class Game {
           fx.burst(ev.x, ev.y, big ? 22 : 9, big ? 9 : 6, 0.55, big ? 0.45 : 0.3, col);
           fx.ring(ev.x, ev.y, 0.2, big ? 3 : 1.6, 0.35, col, 0.18);
         }
-        if (ev.killer === me && ev.bounty > 0) fx.text(ev.x, ev.y - 0.6, `+${ev.bounty}`, '#6fd3ff', 0.9);
+        if (paid && !counted) fx.text(ev.x, ev.y - 0.6, `+${ev.bounty}`, '#6fd3ff', 0.9);
         this.audio?.death(ev.type, this.spot(ev.x, ev.y));
         break;
       }
@@ -330,7 +349,7 @@ export class Game {
         if (this.onScreen(ev.x, ev.y)) fx.shake = Math.max(fx.shake, 1);
         if (ev.owner === me) {
           this.hud?.notice(`Your nuke hit: ${ev.kills} ${ev.kills === 1 ? 'kill' : 'kills'}, +${ev.minerals} minerals`, 'good');
-          if (ev.minerals > 0) fx.text(ev.x, ev.y, `+${ev.minerals}`, '#6fd3ff', 2, 1.8);
+          this.nukeRewards.push({ x: ev.x, y: ev.y, sum: 0, label: null });
         } else {
           this.hud?.notice(`${this.playerName(ev.owner)} used a nuke!`, 'bad');
           this.pings.push({ x: ev.x, y: ev.y, age: 0, color: '#ff3030' });

@@ -6,7 +6,7 @@ const fs = require('fs');
 const [url, out, ...pick] = process.argv.slice(2);
 const { W = 1920, H = 1080, DPR = 1, HUD, RENDERER = 'three', FRAMES, EVERY = 1 } = process.env;
 
-// Helpers a scene can use: bunker(owner, col, row), build(owner, type, x, y), army(owner, n, kinds, x, y, facing), go(owner, ids, x, y), look(x, y, zoom), run(ticks)
+// Helpers a scene can use: bunker(owner, col, row), build(owner, type, x, y), army(owner, n, kinds, x, y, facing), go(owner, ids, x, y), look(x, y, zoom), nuke(owner, x, y), run(ticks)
 const SCENES = {
   board: `[[[2,6],[3,7]],[[1,2],[2,3]],[[5,1],[3,0]],[[6,4],[4,4]]].forEach((l,p)=>l.forEach(([c,r])=>bunker(p,c,r)));
     go(0,army(0,34,[0,0,1,2],84,150,-1.2),96,112); go(1,army(1,30,[1,2,2,0],70,62,.75),92,88); go(2,army(2,26,[1,1,0,2,3],128,54,1.9),112,84); go(3,army(3,28,[2,0,1,3],146,136,3.5),114,114);
@@ -38,6 +38,8 @@ const SCENES = {
   walk: `alone(); [0,1,2,3,5].forEach((k,i)=>{ const ids=[0,1,2].map(j=>{ const u=w.spawnUnit(0,k,64-j*3.2,92+i*3.4); u.facing=0; return u.id; }); w.issue({t:'move',player:0,units:ids,x:88,y:92+i*3.4,attack:false}); cue[85]??=[]; (cue[85].l??=[]).push(()=>w.issue({t:'move',player:0,units:ids,x:70,y:104+i*3,attack:false})); const l=cue[85].l; cue[85]=()=>l.forEach(f=>f()); cue[85].l=l; }); look(78,99,+(t||14));`,
   // FRAMES=90: two lines trade shots, then a nuke lands on the right one
   blast: `alone(); const a=army(0,20,[2,0,1,3],70,100,0), b=army(1,36,[0,2,1,3],86,100,3.14); go(0,a,86,100); go(1,b,70,100); run(20); cue[30]=()=>{ const c=b.map(i=>w.units[i]).filter(u=>u.alive); w.nukes.push({owner:0,x:c.reduce((s,u)=>s+u.x,0)/c.length+2,y:100,launchTick:w.tick,detonateTick:w.tick+1}); }; look(80,99,+(t||20));`,
+  // each infantry type in its own block, one row per team, then a mixed group per team (t is the zoom)
+  types: `alone(); for (let o=0;o<4;o++) { [0,1,2,3].forEach((k,i)=>{ for (let j=0;j<12;j++) { const u=w.spawnUnit(o,k,72+i*13+(j%4)*2.4,80+o*11+Math.floor(j/4)*2.4); u.facing=[-0.6,2.4,1.2,-2][o]; } }); for (let j=0;j<20;j++) { const u=w.spawnUnit(o,[0,1,2,3][(j*7+o)%4],124+(j%5)*2.4,79+o*11+Math.floor(j/5)*2.4); u.facing=[-0.6,2.4,1.2,-2][o]; } } for (const u of w.units) u.cooldown=9999; look(103,98,+(t||6)); g.frame(1e6+1);`,
   bars: `alone(); bunker(0,3,4).hp*=0.72; bunker(1,4,4).hp*=0.4; const b3=bunker(2,5,4); b3.hp*=0.12; const b4=build(0,1,76,124); b4.built=false; b4.progress=0.6; [0,1,2,3,5,4].forEach((k,i)=>[0.95,0.75,0.5,0.2].forEach((f,j)=>{ const u=w.spawnUnit(j,k,84+i*4,124+j*3); u.hp*=f; u.facing=0.3; })); run(2); g.view.lostUnit?.fill(0); look(97,122,+(t||20));`,
   // bunkers at each step of being built, then at each step of being hurt
   building: `[.05,.3,.5,.7,.9,.975].forEach((v,i)=>{ const s=bunker(0,1+i%3,4+Math.floor(i/3)); s.built=false; s.progress=v; s.hp=s.maxHp*(.1+.9*v); }); alone(); run(2); look(62.5,125,24);`,
@@ -64,7 +66,9 @@ const SCENES = {
   // Raiders and Brutes at an enemy bunker, and a deployed Howitzer behind them
   siegebunker: `const b1=bunker(1,3,3); alone(); const a=army(0,16,[1,2,0,3],87.5,99,-1.57); a.forEach(i=>w.units[i].hp=9e4); go(0,a,87.5,92); const h=w.spawnUnit(0,4,87.5,119); h.siege=h.siegeGoal=h.pSiege=1; h.facing=h.turret=-1.57; run(+(t||80)); look(87.5,100,20);`,
   // t: frames after the blast (30 a second)
-  nuke: `bunker(1,4,3); alone(); const a=army(1,70,[0,2,1,0,3,1],100,100,3.14); run(6); const h=army(0,16,[0,2,1],73,104,0); run(1); w.detonate(0,102,99); run(+(t||12)); look(100,98,17);`,
+  nuke: `bunker(1,4,3); alone(); const a=army(1,70,[0,2,1,0,3,1],100,100,3.14); run(6); const h=army(0,16,[0,2,1],73,104,0); run(1); nuke(0,102,99); run(+(t||12)); look(100,98,17);`,
+  // what a player can see after a nuke: damaged Howitzers survive in the middle and fresh soldiers walk in (t: frames after the blast)
+  nukeview: `bunker(1,4,3); alone(); const a=army(1,70,[0,2,1,0,3,1],100,100,3.14), h=army(1,4,[4],100,104,3.14); run(6); nuke(0,102,99); const f=army(1,16,[0,2,1],121,99,3.14); w.issue({t:'move',player:1,units:f,x:98,y:99,attack:false}); w.units.forEach(u=>u.cooldown=99); run(+(t||30)); look(100,98,17);`,
   // two armies that have fought for a while: marks and casings
   aftermath: `alone(); for(let k=0;k<5;k++){ const a=army(0,40,[2,0,1,0,3],80,100,0), b=army(1,40,[0,2,1,0,3],118,100,3.14); go(0,a,99,100); go(1,b,97,100); run(140); } w.units.forEach((u,i)=>{ if(u.alive && i%8) u.alive=false; }); run(10); g.view.infantry.corpses.length=0; look(99,100,+(t||24));`,
   // a small army has walked out and come part of the way back; FRAMES=120 shows the fog open and close
@@ -128,10 +132,12 @@ const SCENES = {
       const man = (o, s, kinds) => w.issue({ t: 'garrison', player: o, bunker: s.id, units: kinds.map((k, i) => w.spawnUnit(o, k, s.x + (i - 1.5) * 2, s.y + 9).id) });
       const foes = (s, n) => { for (let i = 0; i < n; i++) { const a = -0.3 + (i / (n - 1)) * (Math.PI + 0.6); const u = w.spawnUnit(1, [0, 2, 1][i % 3], s.x + Math.cos(a) * 11, s.y - Math.sin(a) * 9); u.hp = 9999; } };
       const alone = () => { for (const u of w.units) if (u.alive && u.inside < 0) { u.alive = false; g.view.infantry?.seen.fill(-1, u.id, u.id + 1); } for (const s of w.structures) s.makesUnits = false; };
+      // lands inside a simulation step, as in a match, so the bodies it leaves are thrown
+      const nuke = (o, x, y) => { w.nukes.push({ owner: o, x, y, launchTick: w.tick, detonateTick: w.tick + 1 }); while (w.nukes.length) run(1); };
       const cue = {}; // for a sequence: what happens at which frame
       const look = (x, y, zoom) => { g.cam.minZoom = 1; g.cam.maxZoom = 200; g.cam.x = x; g.cam.y = y; g.cam.zoom = zoom; };
       for (const q of w.players) q.supplyCap = hud ? q.supplyCap : 400;
-      new Function('g', 'w', 'run', 'real', 'build', 'bunker', 'army', 'go', 'look', 't', 'man', 'foes', 'alone', 'cue', setup)(g, w, run, real, build, bunker, army, go, look, t, man, foes, alone, cue);
+      new Function('g', 'w', 'run', 'real', 'build', 'bunker', 'army', 'go', 'look', 't', 'man', 'foes', 'alone', 'cue', 'nuke', setup)(g, w, run, real, build, bunker, army, go, look, t, man, foes, alone, cue, nuke);
       if (gl) gl.render = draw;
       g.frame((clock += 1000 / 30));
       window.nextFrame = (i, drawn) => { cue[i]?.(); if (gl) gl.render = drawn ? draw : () => {}; g.frame((clock += 1000 / 30)); };
