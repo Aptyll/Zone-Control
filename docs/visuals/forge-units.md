@@ -36,7 +36,7 @@ Every number is in `style.ts`. All of it is view-only: the simulation never know
 
 ## Portraits
 
-`python portrait.py <unit> --spp 160` in `art/forge/units` renders the console picture of a unit to `public/forge/units/portraits/<unit>.webp`. Pose, crop and camera are per unit in `SHOTS`. Each file is two squares side by side: the unit in neutral paint, and a mask of how much of each pixel takes the player's color. The browser tints it once per color, so one file serves every team and the color-blind friendly set. Render again after changing a model. The Howitzer has no portrait yet and shows its symbol.
+`python portrait.py <unit> --spp 160` in `art/forge/units` renders the console picture of a unit to `public/forge/units/portraits/<unit>.webp`. Pose, crop and camera are per unit in `SHOTS`. Each file is two squares side by side: the unit in neutral paint, and a mask of how much of each pixel takes the player's color. The browser tints it once per color, so one file serves every team and the color-blind friendly set. Render again after changing a model. The Howitzer's comes from its shipped model and baked maps, so render it again after the siege tank is rebuilt.
 
 ## Looking at them
 

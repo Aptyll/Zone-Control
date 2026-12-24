@@ -19,28 +19,73 @@ SHOTS = {
     'brute': dict(clip='idle', t=.0, yaw=2, bone='head', at=(-.10, .06, -.27), width=1.86, az=-26, el=8),
     'sniper': dict(clip='fire', t=.6, yaw=-16, bone='head', at=(.16, -.03, -.16), width=1.04, az=-40, el=6),
     'builder': dict(clip='idle', t=.0, yaw=-4, bone='head', at=(.0, -.01, -.18), width=1.12, az=-32, el=9),
+    'howitzer': dict(frame=0, at=(.12, 0, .98), width=3.75, az=-40, el=15, size=2.4),
 }
 
 
-def lights(s):
+def lights(s, size=1):
     w = s.world = bpy.data.worlds.new('w')
     w.use_nodes = True
     bg = w.node_tree.nodes['Background']
     bg.inputs[0].default_value = (.34, .40, .50, 1)
     bg.inputs[1].default_value = .20
 
-    def area(at, look, size, power, col):
+    def area(at, look, spread, power, col):
         l = bpy.data.lights.new('a', 'AREA')
-        l.energy, l.color, l.size = power, col, size
+        l.energy, l.color, l.size = power * size * size, col, spread * size
         o = bpy.data.objects.new('a', l)
-        o.location = at
-        o.rotation_euler = (Vector(look) - Vector(at)).to_track_quat('-Z', 'Y').to_euler()
+        o.location = Vector(at) * size
+        o.rotation_euler = (Vector(look) - Vector(at)).normalized().to_track_quat('-Z', 'Y').to_euler()
         s.collection.objects.link(o)
     c = (0, 0, 1.4)
     area((1.6, -4.2, 4.0), c, 1.0, 560, (1, .95, .87))   # key, upper left of the picture
     area((3.6, 2.6, 1.6), c, 3.0, 26, (.70, .82, 1))     # soft fill
     area((-3.2, 2.4, 3.2), c, 1.4, 480, (.62, .78, 1))   # cool edge from behind
     area((-2.6, -3.0, 2.4), c, 1.0, 220, (.70, .84, 1))  # thin edge on the near side
+
+
+TANK = os.path.normpath(os.path.join(OUT, '../../siege-tank'))
+
+
+def howitzer(s, frame):
+    """The Howitzer as the game ships it: its model at a moment of the deploy animation, with its baked maps."""
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=f'{TANK}/howitzer.glb')
+    obs = [o for o in bpy.data.objects if o not in before]
+    m = bpy.data.materials.new('tank')
+    m.use_nodes = True
+    N, L = m.node_tree.nodes, m.node_tree.links
+    bsdf, end = N['Principled BSDF'], N['Material Output']
+
+    def tex(name, data):
+        t = N.new('ShaderNodeTexImage')
+        t.image = bpy.data.images.load(f'{TANK}/{name}.webp')
+        t.image.alpha_mode = 'CHANNEL_PACKED'
+        if data:
+            t.image.colorspace_settings.name = 'Non-Color'
+        return t
+    color, orm, normal = tex('color', False), tex('orm', True), tex('normal', True)
+    split, bump = N.new('ShaderNodeSeparateColor'), N.new('ShaderNodeNormalMap')
+    L.new(color.outputs['Color'], bsdf.inputs['Base Color'])
+    L.new(orm.outputs['Color'], split.inputs[0])
+    L.new(split.outputs[1], bsdf.inputs['Roughness'])
+    L.new(split.outputs[2], bsdf.inputs['Metallic'])
+    L.new(normal.outputs['Color'], bump.inputs['Color'])
+    L.new(bump.outputs[0], bsdf.inputs['Normal'])
+    # the paint mask is stored in the upper half of alpha
+    paint, flat = N.new('ShaderNodeMath'), N.new('ShaderNodeEmission')
+    paint.operation, paint.use_clamp = 'MULTIPLY_ADD', True
+    paint.inputs[1].default_value, paint.inputs[2].default_value = 255 / 127, -128 / 127
+    L.new(color.outputs['Alpha'], paint.inputs[0])
+    L.new(paint.outputs[0], flat.inputs['Color'])
+    for o in obs:
+        if '__' in o.name:  # the coarser models for far away
+            o.hide_render = True
+        elif o.type == 'MESH':
+            o.data.materials.clear()
+            o.data.materials.append(m)
+    s.frame_set(frame)
+    return lambda: L.new(flat.outputs[0], end.inputs['Surface'])
 
 
 def grade(im):
@@ -60,27 +105,32 @@ def main():
     S = SHOTS[a.unit]
     s = preview.reset()
     materials.SPEC['dark']['col'] = '#2b2e34'
-    U, obs, bind, mats = preview.build(a.unit, '#ffffff')
-    M = rig.solve(U.D, U.CLIPS[S['clip']][0](S['t']))
-    W = Matrix.Rotation(math.radians(S['yaw']), 4, 'Z')
-    for b, ob in obs.items():
-        ob.matrix_world = W @ M[b]
-    # the game models are faceted to save triangles; up close, round parts are shaded round
-    for ob in obs.values():
-        if 'custom_normal' in ob.data.attributes:
-            ob.data.attributes.remove(ob.data.attributes['custom_normal'])
-        for m in [m for m in ob.modifiers if m.type in ('WEIGHTED_NORMAL', 'NODES')]:
-            ob.modifiers.remove(m)
-        ob.data.set_sharp_from_angle(angle=math.radians(38))
-        for p in ob.data.polygons:
-            p.use_smooth = True
-    # lamps and visors stay lit but do not glare, and the cloth under the armor is a cool near black
-    for m in mats:
-        b = materials.CH[m.name]['bsdf'].node
-        if b.inputs['Emission Strength'].default_value > 0 and m.name.startswith('glow'):
-            b.inputs['Emission Strength'].default_value = .9
-    lights(s)
-    target = (W @ M[S['bone']]).translation + Vector(S['at']) + Vector((0, 0, .06))
+    if a.unit == 'howitzer':
+        to_mask = howitzer(s, S['frame'])
+        target = Vector(S['at'])
+    else:
+        U, obs, bind, mats = preview.build(a.unit, '#ffffff')
+        M = rig.solve(U.D, U.CLIPS[S['clip']][0](S['t']))
+        W = Matrix.Rotation(math.radians(S['yaw']), 4, 'Z')
+        for b, ob in obs.items():
+            ob.matrix_world = W @ M[b]
+        # the game models are faceted to save triangles; up close, round parts are shaded round
+        for ob in obs.values():
+            if 'custom_normal' in ob.data.attributes:
+                ob.data.attributes.remove(ob.data.attributes['custom_normal'])
+            for m in [m for m in ob.modifiers if m.type in ('WEIGHTED_NORMAL', 'NODES')]:
+                ob.modifiers.remove(m)
+            ob.data.set_sharp_from_angle(angle=math.radians(38))
+            for p in ob.data.polygons:
+                p.use_smooth = True
+        # lamps and visors stay lit but do not glare, and the cloth under the armor is a cool near black
+        for m in mats:
+            b = materials.CH[m.name]['bsdf'].node
+            if b.inputs['Emission Strength'].default_value > 0 and m.name.startswith('glow'):
+                b.inputs['Emission Strength'].default_value = .9
+        to_mask = lambda: materials.route(mats, 'mask')
+        target = (W @ M[S['bone']]).translation + Vector(S['at']) + Vector((0, 0, .06))
+    lights(s, S.get('size', 1))
     preview.VIEWS['portrait'] = (S['az'], S['el'])
     preview.camera(s, 'portrait', target, S['width'])
     s.render.film_transparent = True
@@ -94,7 +144,7 @@ def main():
         bpy.ops.render.render(write_still=True)
         return Image.open(s.render.filepath).convert('RGBA')
     look = grade(shoot('look'))
-    materials.route(mats, 'mask')
+    to_mask()
     s.view_settings.view_transform, s.view_settings.look = 'Raw', 'None'
     s.cycles.samples = 32
     mask = shoot('mask').getchannel('R')

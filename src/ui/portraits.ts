@@ -1,14 +1,13 @@
 import { UT, type UnitType } from '../config';
 import { forgeUrl } from '../render/three/forge/files';
 
-/** Rendered from our own models by art/forge/units/portrait.py. Units without a picture keep their symbol. */
-const FILES: Partial<Record<UnitType, string>> = {
+/** Rendered from our own models by art/forge/units/portrait.py. */
+const FILES: Record<UnitType, string> = {
   [UT.Trooper]: 'trooper', [UT.Raider]: 'raider', [UT.Brute]: 'brute', [UT.Sniper]: 'sniper', [UT.Builder]: 'builder',
+  [UT.Howitzer]: 'howitzer',
 };
 const sheets = new Map<string, Promise<HTMLImageElement>>();
 const painted = new Map<string, HTMLCanvasElement>();
-
-export const hasPortrait = (type: UnitType): boolean => type in FILES;
 
 function sheet(file: string): Promise<HTMLImageElement> {
   let p = sheets.get(file);
@@ -56,7 +55,6 @@ export function portrait(type: UnitType, color: string, size: number): HTMLCanva
   c.width = c.height = Math.round(size * Math.min(3, window.devicePixelRatio || 1));
   c.style.width = c.style.height = `${size}px`;
   const file = FILES[type];
-  if (!file) return c;
   const draw = (src: HTMLCanvasElement) => {
     const g = c.getContext('2d')!;
     g.imageSmoothingQuality = 'high';

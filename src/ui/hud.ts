@@ -18,7 +18,7 @@ import { matchLesson } from './coach';
 import { fmtTime } from './format';
 import { HoverCard, placementWarning } from './hover';
 import { cardIcon, icon, type IconName } from './icons';
-import { hasPortrait, portrait, preloadPortraits } from './portraits';
+import { portrait, preloadPortraits } from './portraits';
 import { Lobby } from './lobby';
 import { TipEngine, forgetTips } from './tips';
 
@@ -762,9 +762,8 @@ export class Hud {
       const chip = (icon: string, n: number, name: string, tip: string, on = false) =>
         `<div class="chip${on ? ' on' : ''}" data-tip="${tip}"><span class="ico" data-icon="${icon}"></span><b>${n}</b><span>${name}</span></div>`;
       // the picture carries the floor symbol, so the soldier, its tile and its bunker roof connect
-      const face = (type: UnitType) => hasPortrait(type)
-        ? `<span class="portrait" data-face="${type}"><span class="ico" data-icon="u${type}"></span></span>`
-        : `<span class="ico big" data-icon="u${type}"></span>`;
+      const face = (type: UnitType) =>
+        `<span class="portrait" data-face="${type}"><span class="ico" data-icon="u${type}"></span></span>`;
       if (this.upgradesOpen) {
         title.textContent = 'Upgrades';
         body.innerHTML = '<span class="small">Every upgrade works at once, for <b>all</b> your soldiers or buildings, also the ones made later. The first levels are the cheapest.</span>';
