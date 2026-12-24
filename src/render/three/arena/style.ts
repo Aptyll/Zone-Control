@@ -32,21 +32,21 @@ export const ARENA = {
   },
 
   building: {
-    shell: '#414852', trim: '#1a1e24', pale: '#7d8794', deck: '#4a515b', deckDark: '#0e1013', walkway: '#2a3038', icon: '#0b0e13',
+    shell: '#414852', trim: '#1a1e24', pale: '#7d8794', deck: '#4a515b', deckDark: '#0e1013', 
+    /** Light inside a manned bunker, seen through its slits. */
+    slit: '#e08a3a', icon: '#0b0e13',
     light: '#dfeaff',
     /** Team paint and team lights, as a share of the full team color. */
     paint: 0.5, teamLight: 0.75,
   },
-  /** Light on the floor in front of a hangar door, and the arrows that lead out of it. */
-  door: { spill: 0.16, arrows: 0.5, contact: 0.55 },
   /**
    * Faint team-colored light on the floor around each figure's feet, so an army stands off the dim
    * panels. It strengthens as the camera zooms out, from `near` to `far` zoom (pixels per world unit),
    * mostly at the far end. `behind` moves it up the screen so it sits behind the body, not only the feet.
    */
   pool: { radius: 2.0, behind: 0.5, alphaNear: 0.1, alphaFar: 0.34, near: 24, far: 5.5 },
-  /** Dark contact patch under a figure. It fades with the same zoom range, so it does not swallow a figure that is a few pixels tall. */
-  contact: { near: 0.5, far: 0.05 },
+  /** Dark contact patch under a figure. It fades with the same zoom range, so it does not swallow a figure that is a few pixels tall. `building` is the shade around a bunker. */
+  contact: { near: 0.5, far: 0.05, building: 0.55 },
   /** Brightness of the gem over the watchtower, with and without a holder. */
   towerGem: { held: 1.3, neutral: 0.55 },
 
@@ -59,15 +59,15 @@ export const ARENA = {
   fog: { color: '#040506', explored: 0.28, unexplored: 0.46, blur: 1.6, spill: 26 },
 
   /**
-   * A new unit is drawn walking from the hangar deck to where the simulation already has it. Drawing only.
+   * A new unit is drawn walking from inside its bunker to where the simulation already has it. Drawing only.
    * `speed` is in world units per second, `maxSeconds` caps the walk, `clear` is the room it keeps to the walls.
-   * `riseSeconds` is how long it takes to come up through the floor of an open bunker.
    */
-  exit: { speed: 13, maxSeconds: 1.5, clear: 1.0, riseSeconds: 0.35 },
+  exit: { speed: 13, maxSeconds: 1.5, clear: 1.0 },
   /**
-   * Soldiers inside a bunker (candidate designs only). `turnSpeed` is how fast they walk round to face an enemy, in
-   * radians per second. They change spot when it faces the enemy better by `settle` radians, and look outward again
-   * `watch` seconds after a shot. `muzzle` is how far in front of a soldier its shot starts.
+   * Guns in the slits of a bunker. A soldier changes port when another faces the enemy better by `settle` radians.
+   * Its gun turns up to `swing` radians to a side, comes out at `gunSpeed` lengths per second, stays fully out
+   * `watch` seconds after a shot and `rest` of the way out otherwise. `recoil` is in model units.
+   * `flash` is how much larger its muzzle fire is than a soldier's in the open, because it stands for the whole soldier.
    */
-  garrison: { turnSpeed: 3.2, settle: 0.35, watch: 1.6, muzzle: 1.0 },
+  garrison: { settle: 0.35, swing: 0.95, gunSpeed: 6, watch: 1.6, rest: 0.45, recoil: 0.2, flash: 1.5 },
 } as const;

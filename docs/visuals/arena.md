@@ -20,11 +20,12 @@ The game's normal look since 2026-12-24, picked by Noah from three training-simu
 Each ring is also one small step lighter than the one outside it. Every tile carries a faint symbol of the unit it makes. The same symbol is on the roof of a bunker built there.
 
 - **Held tile:** a thin line in the owner's color around a tile with a bunker on it. If two players have a bunker on one tile, the older bunker keeps the line.
-- **Bunker:** an open-front hangar. The two lights on its arms fill up until the next unit is ready. The door always faces the camera, because the tilted view hides a door that faces away.
+- **Bunker:** a closed, eight-sided pillbox with firing slits (Noah's pick, 2026-12-24; he did not want the old hangar's conveyor belt, or soldiers in view). The two lights on the gatehouse fill up until the next unit is ready. The door always faces the camera, because the tilted view hides a door that faces away.
+- **Soldiers inside** are never shown. They walk in through the door, then their gun barrels come out of the slits that face the enemy, the slits light up, and shots start at the barrels (`garrison.ts`). Drawing only: range, damage and room are untouched. Your own and your allies' slits stay lit while someone is inside. An opponent's light up only while they shoot, so a garrison cannot be counted in advance.
 - **Size:** buildings are drawn to their footprint in the simulation (`s.half`), so a balance change to a size needs no art change.
-- **Leaving the hangar:** the simulation still places a new unit beside its bunker, as before. For its first second or so the unit is only *drawn* walking there, round the building, from the deck (`doorWalk.ts`), so spawn rules and timing are untouched. Shots and clicks in that time use the real position.
-- **Plain first versions, waiting for proper models:** sentry turret, Howitzer building site, the pylons of an elite bunker, and the steam ring around the center (`src/render/steam.ts`).
-- **Elite bunker:** a lit frame around the roof and swept fins on both sides. **Retired bunker:** the door is shut, its lights and arrows are off, and it goes dark.
+- **Leaving the bunker:** the simulation still places a new unit beside its bunker, as before. For its first second or so the unit is only *drawn* walking there, round the building, from the door (`doorWalk.ts`), so spawn rules and timing are untouched. Shots and clicks in that time use the real position.
+- **Plain first versions, waiting for proper models:** sentry turret, Howitzer building site, and the steam ring around the center (`src/render/steam.ts`).
+- **Elite bunker:** a lit edge around the roof and team-painted plates on the ribs. **Retired bunker:** door and slits are shut and it goes dark.
 - **Upgraded depot:** a dark strap with a lit arrow across the canisters.
 - **Sentry turret:** a drum on four braced feet with twin guns that turn. **Howitzer building site:** a lift that brings the gun up out of a shaft as construction progresses.
 - **Center steam:** rises from a floor grate on the exact line that blocks sight (`SIGHT_BLOCK`). The grate only exists in the three.js look. Units walk over it.
@@ -36,29 +37,14 @@ Each ring is also one small step lighter than the one outside it. Every tile car
 |---|---|
 | Every look number | `src/render/three/arena/style.ts` |
 | Floor shader (tiles, lines, bays, border) | `arena/floor.ts` |
-| Buildings, crystals, watchtower, hangar apron | `arena/pieces.ts` |
+| Bunker model, slits and gun ports | `arena/bunker.ts` |
+| Other buildings, crystals, watchtower, bunker floor shade | `arena/pieces.ts` |
 | Symbols, shared with the 2D renderer | `src/render/symbols.ts` |
 | Units | [forge-units.md](forge-units.md) |
 
 The floor is one quad, and every kind of building is one instanced draw call. Nothing in the arena is downloaded. Only the unit models are (about 9 MB for all types and detail levels, in `public/forge/units/`).
 
 The old quarry map is still behind `?art=forge`, for comparison. It only has stand-in models for the sentry turret and the Howitzer building site. See [forge-map.md](forge-map.md).
-
-## Candidate bunkers (waiting for Noah's pick)
-
-Noah, 2026-12-24: he does not like the conveyor belt (read as the ramp and arrows in front of the hangar), and the bunker has to show that units can go in and fire from inside. Three designs are in the game, off by default. Add one of these to the address:
-
-| Address | Design | Where soldiers stand |
-|---|---|---|
-| `?bunker=pillbox` | Low armored fort with a roof in the middle | In the gap between roof and wall. They walk round to face the enemy. |
-| `?bunker=courtyard` | Open square fort, new units rise through the painted pad | On a walkway behind the wall. They walk round to face the enemy. |
-| `?bunker=towers` | Small keep with four gun nests | One per nest. They stay in their nest. |
-
-- Models: `arena/bunkerDesigns.ts`. Soldiers: `arena/garrison.ts`. Drawing only: range, damage, room and timing are untouched.
-- You see your own soldiers all the time. An opponent's show only while they shoot, so an enemy garrison cannot be counted in advance. This is a judgment, Noah has not been asked yet.
-- Soldiers beyond the number of firing spots (7, 7 and 4) stay out of sight, but the count under the bunker includes them.
-- Not done yet: elite and retired versions, and the Canvas 2D fallback. They wait for the pick.
-- Stills and a clip: `/mnt/project-files/concepts/bunkers/`. Shoot them with `BUNKER=pillbox node tools/arena-shot.cjs http://localhost:5199 out manned entering empty`.
 
 ## Checking a change
 

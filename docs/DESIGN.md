@@ -14,7 +14,7 @@ This is the living design guide for Zone Control. Read it before working on game
 | [visuals/rendering-tech.md](visuals/rendering-tech.md) | Which renderer to use (Canvas 2D, PixiJS, three.js, raw WebGL2, Babylon.js, WebGPU), with benchmark numbers and a swap plan |
 | [design/research-notes.md](design/research-notes.md) | What we know about the original Zone Control mods, and every source this guide uses |
 | [visuals/art-direction.md](visuals/art-direction.md) | The art direction guide: the recommended "Night Board" direction, palettes, per-element specs, effects, UI look, and what the look needs from the renderer |
-| [visuals/arena.md](visuals/arena.md) | The normal look, "Light Lines": floor, tiles, hangar bunker, rules for changing it, where the numbers live |
+| [visuals/arena.md](visuals/arena.md) | The normal look, "Light Lines": floor, tiles, pillbox bunker, rules for changing it, where the numbers live |
 | [visuals/capture.md](visuals/capture.md) | The media capture tool: how to rerun the deterministic screenshots, MP4s and GIFs after every visual change |
 | [visuals/performance.md](visuals/performance.md) | Rendering performance playbook: frame budget, instancing, fog, particles, post-processing costs, how to measure honestly. Applies to raw WebGL2 and three.js |
 
@@ -114,11 +114,11 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 | # | Question | Current | Alternative and why | Guide's recommendation |
 | --- | --- | --- | --- | --- |
-| V1 | Art direction | **Decided by Noah, 2026-12-24: "Light Lines"**, a dim training-simulator floor with the forge units and an open hangar bunker. See [visuals/arena.md](visuals/arena.md). | Earlier candidates: neon flat vector, Night Board, daylight low-poly, Harrow Quarry, Panel Cut, Stepped Board. | Settled. |
+| V1 | Art direction | **Decided by Noah, 2026-12-24: "Light Lines"**, a dim training-simulator floor with the forge units. The bunker is V5. See [visuals/arena.md](visuals/arena.md). | Earlier candidates: neon flat vector, Night Board, daylight low-poly, Harrow Quarry, Panel Cut, Stepped Board. | Settled. |
 | V2 | Camera in real 3D | A fixed tilt of 60 degrees, no rotation. Built that way, and used in the still Noah approved. | Straight top-down [Spec says top-down]. It hides the sides of 3D pieces. | Keep the tilt. |
 | V3 | Territory tint | Not in spec | [Judgment] Wash the ground near each bunker in its owner's color so map control reads at a glance. Display only. | Add it. |
 | V4 | Team colors | Build uses blue, red, yellow, green | [Researched + Judgment] visual-style.md asks for a colorblind-safe blue, orange, pink, yellow, with red kept for danger. Neither set has been run through a color vision simulation yet. | Switch to the guide's set after that check. |
-| V5 | Bunker shape | Noah, 2026-12-24: no conveyor belt, and it must show units going in and firing from inside. | [Judgment] Three candidates behind `?bunker=`: Pillbox, Courtyard, Four Towers. See [visuals/arena.md](visuals/arena.md). | Waiting on Noah. |
+| V5 | Bunker shape | **Picked by Noah, 2026-12-24: the Pillbox, closed, with soldiers firing from inside like the original's bunker and never in view.** See [visuals/arena.md](visuals/arena.md). | Earlier candidates: Courtyard, Four Towers, and the hangar with its ramp. | Done. Second version built, waiting for his look. |
 
 ## Changelog
 
@@ -126,6 +126,7 @@ Add one line per change: date, what changed, why, and who decided.
 
 - 2026-12-24: Checked the original's published lobby presets. Crystals and the upgrade cap of 30 are confirmed. Sending minerals to a partner now opens at 8:00, as published (`TRADE.opensAt`). (Original-match thread.)
 - 2026-12-24: Added 2v2v2v2 as the default mode, set up like the original: partners share a corner and vision, can give each other minerals, inherit what a fallen partner had, and win together. Free for all stays. Computer partners defend each other and join each other's attacks. Rules per mode are in `MODES`. No balance number changed. Noah decided D1. (Original-match thread.)
+- 2026-12-24: V5: the closed Pillbox replaces the hangar, with elite and retired versions. Soldiers inside show as gun barrels, muzzle fire and lit slits. The other two candidates and `?bunker=` are gone. Look only, no rule change. (Noah, via the bunker design thread.)
 - 2026-12-24: Added three candidate bunkers behind `?bunker=` with soldiers drawn at firing spots, and open decision V5. The default hangar and all rules are unchanged. (Bunker design thread, at Noah's request.)
 - 2026-12-24: Closed small gaps with the original: deployed Howitzer shells hit at once, patrol, orders and rally paths with several stops (Shift), a Load order for bunkers, and Tab to step through unit types. P is now Patrol while soldiers are selected; Esc pauses. Noah decided D32 (no nuke warning) and D1 (add 2v2v2v2). (Original-match thread.)
 - 2026-12-24: Light Lines models for the new gameplay pieces: sentry turret, Howitzer building site, elite and retired bunkers, upgraded depot, and a floor grate under the center steam. The team glow under units is weaker, because the units themselves are now brighter and larger. Look only, no rule changes. (Light Lines thread.)

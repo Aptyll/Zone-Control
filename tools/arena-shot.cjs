@@ -1,10 +1,10 @@
 // Stills of the real game in its normal look, on a stepped clock so they are repeatable.
-// Usage: node tools/arena-shot.cjs <url> <outDir> [scene ...]   (env: W, H, DPR, HUD=1, RENDERER=2d, BUNKER=pillbox|courtyard|towers, FRAMES=n for a numbered sequence)
+// Usage: node tools/arena-shot.cjs <url> <outDir> [scene ...]   (env: W, H, DPR, HUD=1, RENDERER=2d, FRAMES=n for a numbered sequence)
 // Start a server first: npx vite --port 5199
 const { chromium } = require('playwright');
 const fs = require('fs');
 const [url, out, ...pick] = process.argv.slice(2);
-const { W = 1920, H = 1080, DPR = 1, HUD, RENDERER = 'three', BUNKER, FRAMES } = process.env;
+const { W = 1920, H = 1080, DPR = 1, HUD, RENDERER = 'three', FRAMES } = process.env;
 
 // Helpers a scene can use: bunker(owner, col, row), build(owner, type, x, y), army(owner, n, kinds, x, y, facing), go(owner, ids, x, y), look(x, y, zoom), run(ticks)
 const SCENES = {
@@ -17,7 +17,7 @@ const SCENES = {
   elite: `bunker(0,2,6).elite=true; bunker(0,3,6).retired=true; for (let i=0;i<8;i++) w.spawnUnit(0,[1,0][i%2],62+i*3,176,i<4); run(60); look(75,163,20);`,
   center: `army(0,20,[3,2],100,100,0); run(60); look(100,100,12);`,
   battle: `bunker(1,2,3); const a=army(0,60,[2,0,1,0,3,1,0],58,108,0), b=army(1,60,[0,2,1,0,1,3,0],92,104,3.14); go(0,a,92,104); go(1,b,60,107); run(110); look(76,103,24);`,
-  // candidate bunkers (BUNKER=...): empty, manned, and shooting at enemies all around
+  // bunkers: empty, manned, and shooting at enemies all around
   manned: `bunker(0,2,7); const b1=bunker(0,3,7), b2=bunker(0,4,7); run(4);
     man(0,b1,[0,0,0,0]); man(0,b2,[0,2,3,0]); run(150); w.structures.forEach(s=>s.spawnTimer=30);
     alone(); foes(b2, 9); run(+(t||40)); look(88,186,24);`,
@@ -29,6 +29,9 @@ const SCENES = {
     const wave=(a,f)=>{ let foe; const dx=Math.cos(a), dy=-Math.sin(a); cue[f]=()=>{ foe=army(1,6,[0,1,2],x+dx*19,y+dy*19,Math.atan2(-dy,-dx)); foe.forEach(i=>w.units[i].hp*=2); w.issue({t:'move',player:1,units:foe,x:x+dx*9.5,y:y+dy*9.5,attack:false}); }; cue[f+42]=()=>go(1,foe,x+dx*9,y+dy*9); };
     wave(1.35,80); wave(3.0,170);
     cue[285]=()=>w.issue({t:'unload',player:0,bunkers:[b1.id]});`,
+  mannedfront: `const b1=bunker(0,3,6); run(4); man(0,b1,[0,3,2,0]); run(150); alone(); const e=army(1,9,[0,2,1],87.5,175,-1.57); e.forEach(i=>w.units[i].hp=9999); run(+(t||40)); look(87.5,166,44);`,
+  // an opponent's bunker with 4 soldiers inside, as the player sees it: quiet, then shooting
+  enemybunker: `g.noFog=false; const b1=bunker(1,3,7); run(4); man(1,b1,[0,0,0,0]); run(150); alone(); army(0,3,[2],87.5,+(t||170),1.57).forEach(i=>w.units[i].hp=9999); run(60); look(87.5,181,30);`,
   entering: `const b1=bunker(0,3,7); alone(); run(2); man(0,b1,[0,2,0,3]); run(+(t||26)); look(87.5,189,44);`,
   empty: `bunker(0,3,7); alone(); run(2); look(87.5,186,+(t||44));`,
   tower: `army(0,1,[4],92,106,0); run(10); look(100,101,26);`,
@@ -51,7 +54,7 @@ const SCENES = {
     p.on('console', (m) => { if (/error|warn/.test(m.type()) && !/GL Driver Message/.test(m.text())) console.log(scene, m.type(), m.text().slice(0, 700)); });
     p.on('pageerror', (e) => console.log(scene, 'pageerror', e.message));
     await p.addInitScript(() => { let s = 7; Math.random = () => ((s = (s * 16807) % 2147483647) / 2147483647); });
-    await p.goto(`${url}/?renderer=${RENDERER}&autostart=normal&mode=ffa&seed=5${HUD ? '' : '&nofog'}${BUNKER ? `&bunker=${BUNKER}` : ''}`);
+    await p.goto(`${url}/?renderer=${RENDERER}&autostart=normal&mode=ffa&seed=5${HUD ? '' : '&nofog'}`);
     await p.waitForFunction((three) => window.game && (!three || (window.game.view.infantry && window.game.view.siege.ready)), RENDERER === 'three', { timeout: 90000 });
     await p.mouse.move(+W / 2, +H / 2); // keep the pointer off the screen edge, which scrolls the camera
     await p.evaluate(({ setup, hud, t }) => {

@@ -84,8 +84,8 @@ export class ThreeView implements WorldView {
   readonly map: ArenaMap | ForgeMap;
   private siege: SiegeArt;
   private doors = new DoorWalk();
-  /** Only with one of the candidate bunkers; the game's hangar hides whoever is inside. */
-  private garrison = Garrison.create();
+  /** Who goes in and out of bunkers, and the guns in their slits. The quarry's bunkers have no slits. */
+  private garrison = FORGE ? null : new Garrison();
   private lastTime = 0;
   /** Set once the infantry models have loaded. Until then units use the simple shapes in models.ts. */
   infantry: ForgeUnits | null = null;
@@ -261,6 +261,7 @@ export class ThreeView implements WorldView {
     this.addWatchtower(w);
     for (const p of steamPuffs(this.time)) this.sprites.add(SPRITE.Soft, p.x, p.up, p.y, p.x, p.up, p.y, p.size, STEAM, p.alpha);
     this.addStructures(game);
+    this.garrison?.begin();
     this.addUnits(game, alpha, dt);
     this.infantry?.drawCorpses(this.team, (x, y) => game.isVisibleAt(x, y));
     this.addProjectiles(game, alpha);
@@ -305,11 +306,10 @@ export class ThreeView implements WorldView {
       const u = w.units[i];
       const forge = this.infantry?.has(u.type) ? this.infantry : null;
       let [x, y] = this.doors.step(i, u, u.px + (u.x - u.px) * alpha, u.py + (u.y - u.py) * alpha, dt, w);
-      let height = this.doors.height;
       let walk = this.doors.walk;
       const manned = this.garrison?.step(i, u, x, y, dt, w) ?? false;
       if (manned) {
-        [x, y, height] = this.garrison!.pos;
+        [x, y] = this.garrison!.pos;
         walk = this.garrison!.walk;
       }
       if (!u.alive) {
@@ -318,8 +318,14 @@ export class ThreeView implements WorldView {
       }
       forge?.track(i, u, x, y, walk);
       if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) continue;
-      if (manned && u.inside >= 0) {
-        if (forge && this.garrisonShown(game, i)) forge.draw(i, x, y, this.team[u.owner], 1, height);
+      if (u.inside >= 0 && this.garrison) {
+        if (!game.unitVisible(i)) continue;
+        // walking in through the door; after that only its gun shows
+        if (manned && forge) forge.draw(i, x, y, this.team[u.owner], 1, true);
+        const gun = this.garrison.gun(i, u, dt, w, game.revealAll || w.allied(u.owner, game.human));
+        if (!gun) continue;
+        (this.map as ArenaMap).addBarrel(gun.x, gun.height, gun.y, gun.scale, gun.yaw, this.team[u.owner]);
+        this.infantry?.muzzle(u.type, gun.sinceShot, gun.tip[0], gun.height, gun.tip[1], gun.yaw, ARENA.garrison.flash);
         continue;
       }
       if (!game.unitDrawn(i)) continue;
@@ -327,8 +333,7 @@ export class ThreeView implements WorldView {
       const sensorOnly = game.unitSensorOnly(i);
       const ownArt = siege && u.type === UT.Howitzer;
       if (forge) {
-        forge.draw(i, x, y, this.team[u.owner], sensorOnly ? 0.5 : 1, height);
-        if (height < 0) continue; // still coming up through the floor
+        forge.draw(i, x, y, this.team[u.owner], sensorOnly ? 0.5 : 1);
         if (poolAlpha) this.decals.add(DECAL.Disc, x, 0.029, y - r * pool.behind, r * pool.radius, this.team[u.owner], poolAlpha * (sensorOnly ? 0.5 : 1), 1, 0.2);
         // forge units cast real shadows and only need a soft contact patch
         this.decals.add(DECAL.Disc, x, 0.03, y, r * 1.25, BLACK, contact, 1, 0.25);
@@ -368,14 +373,6 @@ export class ThreeView implements WorldView {
     this.garrison?.endFrame();
   }
 
-  /** You always see your own soldiers at their firing spots, and an opponent's only while they shoot, so nobody can count an enemy garrison in advance. */
-  private garrisonShown(game: Game, i: number): boolean {
-    const g = this.garrison!;
-    if (g.hidden(i)) return false;
-    if (game.world.units[i].owner === game.human) return true;
-    return game.unitVisible(i) && g.sinceShot(i) < ARENA.garrison.watch;
-  }
-
   private addStructures(game: Game): void {
     if (!this.map.loaded) return;
     // wide enough that a tile's edge line does not vanish while its bunker is just off screen
@@ -390,7 +387,7 @@ export class ThreeView implements WorldView {
       const col = this.team[s.owner];
       // the enemy's timer stays hidden when the bunker is only remembered
       const ready = s.built && vis === 1 ? spawnFraction(s) : undefined;
-      this.map.addStructure(s.type, s.x, s.y, s.half, col, tone, s.built ? 1 : s.progress, this.time, ready, s);
+      this.map.addStructure(s.type, s.x, s.y, s.half, col, tone, s.built ? 1 : s.progress, this.time, ready, s, vis === 1 ? this.garrison?.light(s.id) : 0);
       const top = this.map.roof(s.type, s.half);
       if (FORGE && s.type === ST.Bunker && s.built) this.addTurntable(game, s, top, tone, ready);
       if (s.type === ST.Shield && s.built) {
@@ -483,7 +480,7 @@ export class ThreeView implements WorldView {
         let len = UNIT_STATS[p.srcType].projectileSpeed * 0.018 * tr.length;
         // the tail never reaches back past the muzzle and through the shooter
         len = Math.min(len, Math.max(0, Math.hypot(x - p.sx, y - p.sy) - FORGE_UNITS.tracerGap));
-        const from = this.garrison?.shot(i, p, x, y);
+        const from = this.garrison?.shot(i, p, x, y, tr.height);
         const h = tr.height + (from?.[2] ?? 0);
         if (from) {
           x += from[0];
