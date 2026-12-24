@@ -33,6 +33,10 @@ The HUD is made of the same things as the arena floor: satin gray plates, dark s
 | Icons | `src/ui/icons.ts` |
 | Minimap picture | `src/render/minimap.ts` |
 
+## Tabs in narrow windows
+
+The tabs above the selection panel must never reach the orders panel. `fitTabs` in `hud.ts` measures them and, only when they do not fit, drops the names (still in the tooltips) and then the spacing. It measures because the width depends on counts, remapped keys and the interface size, so do not replace it with a window width.
+
 ## Checking a change
 
 `HUD=1 node tools/arena-shot.cjs http://localhost:5199 out start help end lost army builder bunkercard upgrades`, with `MODE=teams` for four pairs and `W=1280 H=720` for a small window. The full screens tighten below 880 pixels of height and again below 700, so that the main button stays in view.

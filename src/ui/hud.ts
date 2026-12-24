@@ -110,6 +110,7 @@ export class Hud {
     this.tooltip = document.getElementById('tooltip')!;
     document.getElementById('hint-close')!.addEventListener('click', () => this.tips.dismiss());
     document.getElementById('hint-off')!.addEventListener('click', () => tipsSetting.set(false));
+    new ResizeObserver(() => this.fitTabs()).observe(this.el.tabs);
     this.hover = new HoverCard(this.g, this.tooltip, () => tipsSetting.value && this.g.playing && !this.g.paused && !this.g.scenario);
     this.el['mute-btn'].addEventListener('click', () => {
       this.g.audio?.toggleMute();
@@ -726,6 +727,17 @@ export class Hud {
     this.el.tabs.dataset.key = html;
     this.el.tabs.innerHTML = html;
     this.fillIcons(this.el.tabs);
+    this.fitTabs();
+  }
+
+  /** Keeps every tab clear of the orders panel: first the names go (they stay in the tooltips), then the spacing. */
+  private fitTabs(): void {
+    const t = this.el.tabs;
+    t.className = '';
+    for (const step of ['short', 'tiny']) {
+      if (t.scrollWidth <= t.clientWidth) return;
+      t.classList.add(step);
+    }
   }
 
   // ------------------------------------------------------------------ selection panel
