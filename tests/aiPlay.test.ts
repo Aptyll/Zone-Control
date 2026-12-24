@@ -96,11 +96,11 @@ describe('difficulty levels', () => {
       const ai = new AIController(0, level);
       const hurt = w.spawnUnit(0, UT.Trooper, C, C + 62)!;
       for (let i = 0; i < 12; i++) w.spawnUnit(0, UT.Trooper, C - 6 + i, C + 64);
-      for (let i = 0; i < 6; i++) w.spawnUnit(1, UT.Trooper, C - 3 + i, C + 52);
-      hurt.hp = 60;
+      for (let i = 0; i < 2; i++) w.spawnUnit(1, UT.Trooper, C - 1 + i, C + 52);
+      hurt.hp = 75;
       let gone = 0;
       for (let i = 0; i < 3 * SIM_HZ && hurt.alive; i++) {
-        hurt.hp = 60; // nobody dies in this test
+        hurt.hp = 75; // nobody dies in this test
         ai.update(w);
         w.step();
         gone = Math.max(gone, hurt.y - (C + 62));

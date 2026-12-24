@@ -144,9 +144,13 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
 
 #modebar { position: absolute; left: 50%; top: 110px; transform: translateX(-50%); padding: 8px 16px; border-radius: 3px; background: var(--plate); border: 1px solid var(--seam); box-shadow: inset 3px 0 0 var(--bad); font-size: 16px; pointer-events: none !important; }
 
-#tabs { position: absolute; left: 252px; bottom: 162px; display: flex; gap: 3px; }
+/* as wide as the selection panel below it. fitTabs in ui/hud.ts shortens the tabs when they need more room than that. */
+#tabs { position: absolute; left: 252px; right: 420px; bottom: 162px; display: flex; gap: 3px; pointer-events: none !important; }
+#tabs.short .tab > span:not(.ico) { display: none; }
+#tabs.tiny { gap: 1px; }
+#tabs.tiny .tab { gap: 4px; padding: 0 5px; }
 .tab {
-  display: flex; align-items: center; gap: 7px; height: 37px; padding: 0 13px 0 9px; border-radius: 3px 3px 0 0; border: 1px solid var(--seam); border-bottom: 0;
+  display: flex; flex: none; pointer-events: auto; align-items: center; gap: 7px; height: 37px; padding: 0 13px 0 9px; border-radius: 3px 3px 0 0; border: 1px solid var(--seam); border-bottom: 0;
   background: var(--well); color: var(--muted); font: 600 15px var(--font); cursor: pointer; white-space: nowrap;
 }
 .tab b { font: 700 18px var(--font); color: #fff; font-variant-numeric: tabular-nums; }
@@ -173,6 +177,9 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
 .struct-info .grow { flex: 1 1 200px; display: grid; gap: 4px; }
 .ico.big { width: 58px; height: 58px; align-items: center; justify-content: center; border-radius: 3px; background: var(--well); border: 1px solid var(--seam); }
 .ico.big > * { transform: scale(1.5); }
+.portrait { position: relative; flex: none; width: 96px; height: 96px; border-radius: 3px; overflow: hidden; background: var(--well); border: 1px solid var(--seam); }
+.portrait > canvas { display: block; }
+.portrait > .ico { position: absolute; left: 0; bottom: 0; padding: 2px; background: var(--well); border-radius: 0 3px 0 0; }
 .struct-info .bar { max-width: 420px; height: 9px; background: var(--seam); border: 1px solid var(--seam); overflow: hidden; }
 .struct-info .bar i { display: block; height: 100%; background: linear-gradient(#a6e84a, #7fbf2c); }
 
@@ -293,12 +300,9 @@ table.stats tr.split td { border-top: 2px solid var(--line-strong); }
 table.stats td:first-child { text-align: left; font-weight: 700; }
 .win { color: var(--good); font-weight: 700; }
 
-@container hud (max-width: 1240px) {
-  .tab > span:not(.ico) { display: none; }
-}
 @container hud (max-width: 1000px) {
   #cmdcard { width: 330px; }
-  #selpanel { right: 348px; }
+  #selpanel, #tabs { right: 348px; }
 }
 /* short windows (a laptop with browser bars): tighten the full screens so the main button stays in view */
 @container hud (max-height: 880px) {
@@ -339,7 +343,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .text-field.code::placeholder { text-transform: none; }
 .code { letter-spacing: 3px; }
 .tag .code { color: #fff; }
-.screen-card.online { width: min(520px, calc(100vw - 32px)); padding: 26px 36px; }
+.screen-card.online { width: min(520px, calc(100cqw - 32px)); padding: 26px 36px; }
 .screen-card.online p { margin: 8px 0; }
 .field, .invite { display: block; text-align: left; font-size: 16px; color: var(--muted); }
 .field > span:first-child, .invite > span:first-child { display: block; margin-bottom: 5px; }
@@ -350,7 +354,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .form-error { color: var(--warn); font-size: 16px; }
 .form-error:empty { display: none; }
 
-.screen-card.lobby { width: min(860px, calc(100vw - 32px)); }
+.screen-card.lobby { width: min(860px, calc(100cqw - 32px)); }
 #copy-btn { width: 128px; padding-left: 0; padding-right: 0; }
 .seats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .seat-team { display: grid; align-content: start; gap: 4px; padding: 7px; border-radius: 3px; background: var(--well); border: 1px solid var(--seam); }
@@ -391,7 +395,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 }
 #netbar.lost { color: var(--warn); box-shadow: inset 3px 0 0 var(--warn); }
 #netbar[hidden], #online-menu[hidden] { display: none; }
-#online-menu { position: absolute; z-index: 10; left: 50%; top: 24%; transform: translateX(-50%); width: min(620px, calc(100vw - 32px)); padding: 16px 24px; text-align: center; }
+#online-menu { position: absolute; z-index: 10; left: 50%; top: 24%; transform: translateX(-50%); width: min(620px, calc(100cqw - 32px)); padding: 16px 24px; text-align: center; }
 #online-menu h2 { margin: 0; font: 700 24px var(--font); color: #fff; }
 #online-menu .screen-actions > * { margin-top: 12px; }
 #online-menu p { margin: 12px 0 0; }
@@ -402,7 +406,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .pl.ai .nm { color: var(--muted); }
 .online .pl.me .nm { color: #fff; font-weight: 700; }
 
-@media (max-height: 880px) {
+@container hud (max-height: 880px) {
   .screen-card.online { padding: 16px 32px; }
   .screen-card.online p { margin: 5px 0; }
   .text-field { padding: 6px 12px; font-size: 18px; }
@@ -425,8 +429,11 @@ button:disabled { opacity: 0.45; cursor: default; }
 #goal span { display: flex; align-items: center; gap: 3px; }
 #goal b { width: 12px; height: 12px; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
 #goal span:empty { display: none; }
-#hint-off { display: none; position: absolute; right: 38px; top: 9px; padding: 0 6px; font-size: 14px; color: var(--muted); background: var(--plate); }
-#hint:hover #hint-off { display: block; }
+/* the tip sits over the battlefield, so clicks go through it; only its buttons take them */
+#hint { pointer-events: none !important; }
+#hint button { pointer-events: auto; }
+#hint-off { visibility: hidden; position: absolute; right: 0; bottom: 100%; padding: 4px 8px 5px; font-size: 14px; color: var(--muted); background: var(--plate); transition: visibility 0s 0.6s; }
+#hint-close:hover + #hint-off, #hint-off:hover, #hint-off:focus-visible { visibility: visible; transition-delay: 0s; }
 #hint.urgent { box-shadow: inset 3px 0 0 var(--warn); }
 #hint.urgent .step { color: var(--warn); }
 .tip-glow { outline: 2px solid var(--you); outline-offset: 1px; animation: tipGlow 1.2s ease-in-out infinite alternate; }
@@ -484,9 +491,9 @@ input[type='checkbox']:focus-visible { outline: 2px solid var(--text); outline-o
 
 /* quick match: one dot per seat, filled for everybody who is waiting */
 .pairs-row { display: flex; justify-content: center; gap: 22px; margin: 18px 0 12px; }
-.pair { display: flex; gap: 6px; }
-.pair i { width: 30px; height: 30px; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); background: color-mix(in srgb, var(--c) 18%, var(--well)); transition: background 0.4s; }
-.pair i.here { background: var(--c); animation: seatTaken 0.4s ease-out; }
+.pairs-row .pair { display: flex; gap: 6px; }
+.pairs-row .pair i { width: 30px; height: 30px; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); background: color-mix(in srgb, var(--c) 18%, var(--well)); transition: background 0.4s; }
+.pairs-row .pair i.here { background: var(--c); animation: seatTaken 0.4s ease-out; }
 @keyframes seatTaken { from { transform: scale(1.5); } }
 .wait-bar { height: 4px; margin: 14px 0 4px; border-radius: 2px; background: var(--well); overflow: hidden; }
 .wait-bar span { display: block; width: 0; height: 100%; background: var(--you); transition: width 1s linear; }

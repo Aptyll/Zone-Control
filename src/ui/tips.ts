@@ -1,4 +1,4 @@
-import { CRYSTALS, NUKE, ST, STRUCT_ORDERS, STRUCT_STATS, TIPS, UPGRADES, UT } from '../config';
+import { COACH, CRYSTALS, NUKE, ST, STRUCT_ORDERS, STRUCT_STATS, TIPS, UPGRADES, UT } from '../config';
 import type { SimEvent } from '../sim/entities';
 import type { World } from '../sim/world';
 import { FightWatch } from './coach';
@@ -21,6 +21,8 @@ export interface TipCtx {
   just(name: string): boolean;
   /** Why the last fight was lost, or null. */
   readonly loss: string | null;
+  /** Lost fights explained in this match. */
+  readonly losses: number;
 }
 
 export interface TipDef {
@@ -119,7 +121,14 @@ export const TIP_LIST: TipDef[] = [
   {
     id: 'partner', seconds: 14,
     ready: (c) => c.w.partners(c.me).length > 0 && c.w.time >= TIPS.partnerAt, done: () => false, glow: '.team.own',
-    text: (c) => `<b>${c.host.name(c.w.partners(c.me)[0].id)}</b> is your partner. You share a corner, see the same things and win together. Attack where your partner attacks.`,
+    text: (c) => `<b>${c.host.name(c.w.partners(c.me)[0].id)}</b> is your partner. You see the same things and win together. Attack a bunker, and your partner's army joins you.`,
+  },
+  {
+    id: 'stuck', seconds: 20, label: 'Try another plan',
+    ready: (c) => c.losses >= COACH.stuckAfter, done: () => false,
+    text: (c) => (c.w.players[c.me].bunkerCount < 2
+      ? `The same attack will not get better. Keep everyone home for a minute and save <b>${BUNKER} minerals</b>: a second bunker makes a bigger army.`
+      : 'The same attack will not get better. Buy a few levels of <b>Weapons and Armor</b> first ({upgrades}), or pick the team with the fewest bunkers in the scoreboard.'),
   },
   {
     id: 'crystal', seconds: 25,
@@ -183,6 +192,7 @@ export class TipEngine {
   private learned: Set<string>;
   private fights: FightWatch;
   private loss: string | null = null;
+  private losses = 0;
 
   constructor(private host: TipHost, private skipBasics = false, private list = TIP_LIST) {
     this.learned = load();
@@ -213,7 +223,10 @@ export class TipEngine {
     }
     if (w.players[this.host.human].bunkerCount > 1) this.acted.add('bunker');
     const why = this.fights.update(w);
-    if (why) this.loss = why;
+    if (why) {
+      this.loss = why;
+      this.losses++;
+    }
     const c = this.ctx(w);
     if (this.current) {
       this.shown += dt;
@@ -266,7 +279,7 @@ export class TipEngine {
   }
 
   private ctx(w: World): TipCtx {
-    return { w, me: this.host.human, host: this.host, did: (n) => this.acted.has(n), just: (n) => this.fresh.has(n), loss: this.loss };
+    return { w, me: this.host.human, host: this.host, did: (n) => this.acted.has(n), just: (n) => this.fresh.has(n), loss: this.loss, losses: this.losses };
   }
 }
 

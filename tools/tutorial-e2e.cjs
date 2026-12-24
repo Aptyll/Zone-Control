@@ -28,7 +28,9 @@ const scale = Number(process.argv[4] || 1);
     const d = window.game.scenario && window.game.scenario.director;
     return d ? { id: d.step ? d.step.id : null, phase: d.phase, prompt: document.querySelector('.tut-text')?.textContent } : null;
   });
+  let waited = '';
   const waitStep = async (id, ms = 15000) => {
+    waited = id;
     const t0 = Date.now();
     for (;;) {
       const s = await state();
@@ -37,9 +39,10 @@ const scale = Number(process.argv[4] || 1);
       await page.waitForTimeout(100);
     }
   };
+  /** Waits until the step last seen by waitStep is over. */
   const waitDone = async (ms = 60000, each) => {
     const t0 = Date.now();
-    const start = await state();
+    const start = { id: waited };
     let lastEach = 0;
     for (;;) {
       const s = await state();
@@ -73,7 +76,7 @@ const scale = Number(process.argv[4] || 1);
     }
     return n ? [sx / n, sy / n] : null;
   }, owner);
-  const cfg = { moveSpot: [52, 165], crystal: [32, 142], build: [37.5, 162.5] }; // keep in sync with TUTORIAL in config.ts
+  const cfg = { moveSpot: [52, 165], crystal: [37.5, 112.5], build: [37.5, 162.5] }; // keep in sync with TUTORIAL in config.ts
 
   await page.goto(url);
   await page.waitForTimeout(600);
@@ -84,8 +87,14 @@ const scale = Number(process.argv[4] || 1);
   await page.click('#tut-btn');
   await page.mouse.move(720, 500);
 
+  await waitStep('goal');
+  await page.waitForTimeout(1300);
+  await shot('goal');
+  await page.click('.tut-ok');
+  await waitDone(3000);
+
   await waitStep('select');
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(1300);
   await shot('select');
   await page.keyboard.press('1');
   await waitDone(3000);
@@ -99,7 +108,7 @@ const scale = Number(process.argv[4] || 1);
   await waitStep('attack');
   await page.waitForTimeout(800);
   await shot('attack');
-  let e = await centroid(1);
+  let e = await centroid(2);
   [sx, sy] = await look(e[0] - 6, e[1] + 6);
   await page.keyboard.press('a');
   await page.mouse.click(sx, sy);
@@ -109,13 +118,23 @@ const scale = Number(process.argv[4] || 1);
   await page.waitForTimeout(1500);
   await shot('fight');
   await waitDone(60000, async () => {
-    const c = await centroid(1);
+    const c = await centroid(2);
     if (!c) return;
     const p = await look(c[0], c[1]);
     await page.keyboard.press('1');
     await page.keyboard.press('a');
     await page.mouse.click(p[0], p[1]);
   });
+
+  await waitStep('look');
+  await page.waitForTimeout(700);
+  await shot('look');
+  await page.keyboard.down('ArrowUp'); // real scrolling, as the step asks
+  await page.waitForTimeout(100);
+  for (let i = 0; i < 80 && (await state()).phase === 'active'; i++) await page.waitForTimeout(100);
+  await page.keyboard.up('ArrowUp');
+  await shot('look-found');
+  await waitDone(3000);
 
   await waitStep('crystal');
   [sx, sy] = await look(...cfg.crystal);
@@ -125,12 +144,35 @@ const scale = Number(process.argv[4] || 1);
   await page.mouse.click(sx, sy, { button: 'right' });
   const skipped = [];
   try {
-    await waitDone(20000);
+    await waitDone(30000);
   } catch (err) {
     console.log('crystal step did not complete, skipping it:', err.message.slice(0, 200));
     skipped.push('crystal');
     await page.click('.tut-skip');
   }
+
+  await waitStep('upgrade');
+  await page.waitForTimeout(300);
+  await shot('upgrade');
+  await page.keyboard.press('4');
+  await page.waitForTimeout(300);
+  await shot('upgrade-buy');
+  await page.keyboard.press('w');
+  await waitDone(3000);
+
+  await waitStep('build');
+  await page.waitForTimeout(1100); // the tutorial glides the camera there
+  [sx, sy] = await look(...cfg.build);
+  await page.waitForTimeout(400);
+  await shot('build');
+  await page.keyboard.press('3');
+  await page.waitForTimeout(150);
+  await page.keyboard.press('z');
+  await page.mouse.move(sx, sy);
+  await page.waitForTimeout(300);
+  await shot('build-ghost');
+  await page.mouse.click(sx, sy);
+  await waitDone(3000);
 
   await waitStep('rally');
   await look(40, 175);
@@ -141,33 +183,6 @@ const scale = Number(process.argv[4] || 1);
   await shot('rally-half');
   [sx, sy] = await screenOf(58, 184); // open ground beside the bunker, clear of the prompt card
   await page.mouse.click(sx, sy, { button: 'right' });
-  await waitDone(3000);
-
-  await waitStep('builder');
-  await shot('builder');
-  await page.keyboard.press('3');
-  await waitDone(3000);
-
-  await waitStep('build');
-  [sx, sy] = await look(...cfg.build);
-  await page.waitForTimeout(400);
-  await shot('build');
-  await page.keyboard.press('z');
-  await page.mouse.move(sx, sy);
-  await page.waitForTimeout(300);
-  await shot('build-ghost');
-  await page.mouse.click(sx, sy);
-  await waitDone(3000);
-
-  await waitStep('upgrades');
-  await shot('upgrades');
-  await page.keyboard.press('4');
-  await waitDone(3000);
-
-  await waitStep('upgrade-buy');
-  await page.waitForTimeout(300);
-  await shot('upgrade-buy');
-  await page.keyboard.press('w');
   await waitDone(3000);
 
   await waitStep('nuke');
@@ -193,13 +208,16 @@ const scale = Number(process.argv[4] || 1);
   const lost = await page.evaluate(() => window.game.scenario.director.mem.lostToNuke);
 
   await waitStep('destroy');
+  let pushed = false;
   const eb = await page.evaluate(() => { const s = window.game.world.structById(window.game.scenario.director.tw.enemyBunker); return [s.x, s.y]; });
+  await page.waitForTimeout(1200);
   await shot('destroy');
   await waitDone(120000, async () => {
     const p = await look(eb[0], eb[1]);
     await page.keyboard.press('1');
     await page.keyboard.press('a');
     await page.mouse.click(p[0], p[1]);
+    if (!pushed) { pushed = true; await page.waitForTimeout(1300); await shot('push'); }
   });
   await page.waitForTimeout(2200);
   await shot('complete');

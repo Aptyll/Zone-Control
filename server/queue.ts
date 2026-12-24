@@ -75,6 +75,11 @@ export class QuickMatch {
 
   // ------------------------------------------------------------------ connections
 
+  /** People connected right now, waiting or not. */
+  get connected(): number {
+    return this.visitors.size + this.greeting.size;
+  }
+
   async receive(link: Link, text: string, now: number): Promise<void> {
     let m: QueueRequest;
     try {

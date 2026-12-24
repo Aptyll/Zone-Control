@@ -20,6 +20,7 @@ The HUD is made of the same things as the arena floor: satin gray plates, dark s
 ## Icons
 
 - **Units** use the floor's symbol for the ring that makes them (`symbolCanvas`), so the board, bunker roof, tabs and selection panel all say the same thing.
+- **Unit portraits** (`src/ui/portraits.ts`, `.portrait`) show the selected soldier, a group of one type, or what a bunker makes, 96 pixels square in the player's color. The floor symbol sits in the corner, so the picture teaches the symbol. A mixed army keeps the small symbols. How to render them: [forge-units.md](forge-units.md#portraits).
 - **Commands, buildings and upgrades** are line icons in `src/ui/icons.ts`, drawn on a 24 by 24 grid with one stroke width. Add an entry to `ICONS`, then map the button in `cardIcon`.
 - Every command keeps its hotkey in the corner and its name below. The icon helps you find it again; the name teaches it.
 
@@ -31,6 +32,10 @@ The HUD is made of the same things as the arena floor: satin gray plates, dark s
 | Tutorial panel | `src/tutorial/tutorial.css` |
 | Icons | `src/ui/icons.ts` |
 | Minimap picture | `src/render/minimap.ts` |
+
+## Tabs in narrow windows
+
+The tabs above the selection panel must never reach the orders panel. `fitTabs` in `hud.ts` measures them and, only when they do not fit, drops the names (still in the tooltips) and then the spacing. It measures because the width depends on counts, remapped keys and the interface size, so do not replace it with a window width.
 
 ## Checking a change
 

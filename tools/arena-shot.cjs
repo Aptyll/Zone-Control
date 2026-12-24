@@ -90,6 +90,9 @@ const SCENES = {
   // with HUD=1: the four faces of the bottom console
   army: `army(0,30,[0,1,2],55,170,0); run(5); g.selectArmy(); look(50,170,14); run(12);`,
   builder: `w.players[0].minerals=1200; g.selectBuilders(); run(12);`,
+  // the selection panel with one unit (t is its type), and with several of one type
+  portrait: `const u=w.spawnUnit(0,+(t||0),40,165); run(3); g.selection.clear(); g.selection.add(u.id); g.hud.onSelectionChange(); run(8);`,
+  sametype: `army(0,12,[+(t||0)],50,170,0); run(5); g.selectArmy(); run(8);`,
   bunkercard: `w.players[0].minerals=1600; bunker(0,1,6); g.selectAt(37.5,162.5,false,false); run(12);`,
   upgrades: `w.players[0].minerals=90; w.players[0].upgrades={weapons:3,armor:2}; w.players[0].autoBuy.add('weapons'); g.hud.toggleUpgrades(); run(12);`,
   // the full screens; HUD=1. end shows a won match, lost an early exit
@@ -111,6 +114,7 @@ const SCENES = {
     await p.addInitScript(() => { let s = 7; Math.random = () => ((s = (s * 16807) % 2147483647) / 2147483647); });
     await p.goto(`${url}/?renderer=${RENDERER}&autostart=normal&mode=${MODE}&seed=5${HUD ? '' : '&nofog'}`);
     await p.waitForFunction((three) => window.game?.view && (!three || (window.game.view.infantry && window.game.view.siege.ready)) && !window.game.waiting, RENDERER === 'three', { timeout: 90000 });
+    await p.waitForFunction(() => document.getElementById('boot').classList.contains('gone'), null, { timeout: 90000 }); // the loading screen clears only while the match runs
     await p.mouse.move(+W / 2, +H / 2); // keep the pointer off the screen edge, which scrolls the camera
     await p.evaluate(({ setup, hud, t }) => {
       const g = window.game;

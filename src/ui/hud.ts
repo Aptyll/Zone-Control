@@ -1,6 +1,6 @@
 import { BRAND } from '../brand';
 import {
-  MODES, NUKE, RING_NAMES, RING_SPAWN, SIM_HZ, ST, STRUCT_STATS, TIPS, TRADE, UNIT_STATS, UPGRADES, UT, type Difficulty, type Mode,
+  MODES, NUKE, RING_NAMES, RING_SPAWN, SIM_HZ, ST, STRUCT_STATS, TIPS, TRADE, UNIT_STATS, UPGRADES, UT, type Difficulty, type Mode, type UnitType,
 } from '../config';
 import type { Game } from '../game';
 import { TEAM, playerLook } from '../render/palette';
@@ -18,6 +18,7 @@ import { matchLesson } from './coach';
 import { fmtTime } from './format';
 import { HoverCard, placementWarning } from './hover';
 import { cardIcon, icon, type IconName } from './icons';
+import { portrait, preloadPortraits } from './portraits';
 import { Lobby } from './lobby';
 import { TipEngine, forgetTips } from './tips';
 
@@ -95,7 +96,7 @@ export class Hud {
       <div id="tabs"></div>
       <div id="notices"></div>
       <div id="goal" class="hidden" data-tip="Every square is a bunker of that color. A team is out when it has none left."></div>
-      <div id="hint" class="panel hidden"><div id="hint-text"></div><button id="hint-off" class="link-btn">Turn off tips</button><button id="hint-close" class="icon-btn" data-tip="Got it">✕</button></div>
+      <div id="hint" class="panel hidden"><div id="hint-text"></div><button id="hint-close" class="icon-btn" data-tip="Got it">✕</button><button id="hint-off" class="link-btn">Turn off tips</button></div>
       <div id="selpanel" class="panel"><div id="sel-title"></div><div id="sel-body"></div><div id="sel-badges"></div></div>
       <div id="cmdcard" class="panel"></div>
       <div id="modebar" class="hidden"></div>
@@ -109,6 +110,7 @@ export class Hud {
     this.tooltip = document.getElementById('tooltip')!;
     document.getElementById('hint-close')!.addEventListener('click', () => this.tips.dismiss());
     document.getElementById('hint-off')!.addEventListener('click', () => tipsSetting.set(false));
+    new ResizeObserver(() => this.fitTabs()).observe(this.el.tabs);
     this.hover = new HoverCard(this.g, this.tooltip, () => tipsSetting.value && this.g.playing && !this.g.paused && !this.g.scenario);
     this.el['mute-btn'].addEventListener('click', () => {
       this.g.audio?.toggleMute();
@@ -200,6 +202,7 @@ export class Hud {
       if (!first) this.g.repaint();
       first = false;
     });
+    preloadPortraits();
     this.refreshMute();
   }
 
@@ -340,7 +343,8 @@ export class Hud {
     });
   }
 
-  private fillIcons(root: HTMLElement): void {
+  /** Draws every [data-icon] below `root`: u0 to u3 are the floor symbols of the soldier types. */
+  fillIcons(root: HTMLElement): void {
     root.querySelectorAll<HTMLElement>('[data-icon]').forEach((e) => {
       const key = e.dataset.icon!;
       const src = this.icons[key];
@@ -591,10 +595,12 @@ export class Hud {
   private renderGoal(): void {
     const w = this.g.world;
     const foes = w.players.filter((p) => !w.allied(p.id, this.g.human));
-    const left = foes.reduce((n, p) => n + p.bunkerCount, 0);
+    // counts opponents, not bunkers: they build new ones, and a goal that runs away is no fun
+    const left = new Set(foes.filter((p) => p.alive).map((p) => p.team)).size;
+    const who = w.mode === 'teams' ? 'team' : 'player';
     const teams = [...new Set(foes.map((p) => p.team))].map((t) => `<span>${foes.filter((p) => p.team === t).map((p) =>
       (p.bunkerCount > 4 ? `<b style="background:${TEAM[p.id]}"></b><small>${p.bunkerCount}</small>` : `<b style="background:${TEAM[p.id]}"></b>`.repeat(p.bunkerCount))).join('')}</span>`);
-    const html = `<em>Destroy ${left === 1 ? 'the last enemy bunker' : `${left} enemy bunkers`}</em>${teams.join('')}`;
+    const html = `<em>Destroy every bunker of ${left === 1 ? `the last ${who}` : `${left} ${who}s`}</em>${teams.join('')}`;
     if (html === this.goalHtml) return;
     this.goalHtml = html;
     this.el.goal.innerHTML = html;
@@ -724,6 +730,17 @@ export class Hud {
     this.el.tabs.dataset.key = html;
     this.el.tabs.innerHTML = html;
     this.fillIcons(this.el.tabs);
+    this.fitTabs();
+  }
+
+  /** Keeps every tab clear of the orders panel: first the names go (they stay in the tooltips), then the spacing. */
+  private fitTabs(): void {
+    const t = this.el.tabs;
+    t.className = '';
+    for (const step of ['short', 'tiny']) {
+      if (t.scrollWidth <= t.clientWidth) return;
+      t.classList.add(step);
+    }
   }
 
   // ------------------------------------------------------------------ selection panel
@@ -759,14 +776,21 @@ export class Hud {
       this.lastSelKey = key;
       const chip = (icon: string, n: number, name: string, tip: string, on = false) =>
         `<div class="chip${on ? ' on' : ''}" data-tip="${tip}"><span class="ico" data-icon="${icon}"></span><b>${n}</b><span>${name}</span></div>`;
+      // the picture carries the floor symbol, so the soldier, its tile and its bunker roof connect
+      const face = (type: UnitType) =>
+        `<span class="portrait" data-face="${type}"><span class="ico" data-icon="u${type}"></span></span>`;
       if (this.upgradesOpen) {
         title.textContent = 'Upgrades';
         body.innerHTML = '<span class="small">Every upgrade works at once, for <b>all</b> your soldiers or buildings, also the ones made later. The first levels are the cheapest.</span>';
       } else if (one || (g.selStructs.size === 1 && single !== null)) {
         const s = one ? null : w.structures[single!];
         title.textContent = one ? `${one.elite ? 'Elite ' : ''}${UNIT_STATS[one.type].name}` : `${s!.elite ? 'Elite ' : ''}${STRUCT_STATS[s!.type].name}`;
-        const icon = one ? `u${one.type}` : s!.type === ST.Bunker ? `u${RING_SPAWN[s!.ring]}` : '';
-        body.innerHTML = `<div class="struct-info">${icon ? `<span class="ico big" data-icon="${icon}"></span>` : ''}<div class="grow"><div class="bar"><i id="sel-hp"></i></div><span id="sel-hp-text"></span><span id="sel-extra" class="muted"></span></div></div>`;
+        const shown = one ? one.type : s!.type === ST.Bunker ? RING_SPAWN[s!.ring] : null;
+        body.innerHTML = `<div class="struct-info">${shown === null ? '' : face(shown)}<div class="grow"><div class="bar"><i id="sel-hp"></i></div><span id="sel-hp-text"></span><span id="sel-extra" class="muted"></span></div></div>`;
+      } else if (units.length && counts.filter(Boolean).length === 1) {
+        const type = counts.findIndex(Boolean) as UnitType;
+        title.textContent = `${units.length} ${UNIT_STATS[type].plural}`;
+        body.innerHTML = `<div class="struct-info">${face(type)}<div class="grow"><span class="muted">${UNIT_STATS[type].blurb}</span></div></div>`;
       } else if (units.length) {
         title.textContent = `${units.length} units selected`;
         body.innerHTML = counts.map((c, t) => (c ? chip(`u${t}`, c, c > 1 ? UNIT_STATS[t].plural : UNIT_STATS[t].name, UNIT_STATS[t].blurb, g.subgroup === t) : '')).join('');
@@ -779,6 +803,7 @@ export class Hud {
         body.innerHTML = '<span class="muted small">Press ' + withKeys('{army}') + ' for your army, or drag a box around soldiers.</span>';
       }
       this.fillIcons(body);
+      body.querySelectorAll<HTMLElement>('[data-face]').forEach((e) => e.prepend(portrait(+e.dataset.face! as UnitType, TEAM[g.human], 94)));
     }
     const target = one ?? (g.selStructs.size === 1 && single !== null ? w.structures[single] : null);
     const bar = document.getElementById('sel-hp');

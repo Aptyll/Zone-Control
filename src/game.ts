@@ -83,7 +83,7 @@ export class Game {
 
   private createWorld(): World {
     const d = this.options.difficulty;
-    const mode = this.scenario ? 'ffa' : this.options.mode; // scripted matches are written for one player per corner
+    const mode = this.scenario?.mode ?? this.options.mode;
     // a match without a chosen seed is a new one every time; scripted ones and links for testing stay the same
     const fixed = !!this.scenario || !!this.options.fixedCorners;
     const seed = this.options.seed ?? (fixed ? undefined : Math.floor(Math.random() * 2 ** 31));
@@ -333,7 +333,7 @@ export class Game {
     if (!this.scenario) this.hud?.tips.onEvent(ev, this.world);
     switch (ev.t) {
       case 'death': {
-        if (my(ev.owner) && ev.type === UT.Builder && ev.killer >= 0) this.hud?.notice('Your Builder died. A new one comes free in a few seconds', 'warn');
+        if (my(ev.owner) && ev.type === UT.Builder && ev.killer >= 0) this.hud?.notice('Your Builder died. A new one comes free in a few seconds', 'warn', 'builderDied');
         const paid = my(ev.killer) && ev.bounty > 0;
         const counted = paid && UNIT_STATS[ev.type].supply > 0 && this.addNukeReward(ev.x, ev.y, ev.bounty);
         if (!this.isVisibleAt(ev.x, ev.y)) break;
@@ -643,6 +643,8 @@ export class Game {
       else this.selStructs.add(s.id);
       this.audio?.select();
     } else if (!add) {
+      this.action('emptyClick');
+      if (this.scenario?.holdsSelection?.()) return;
       this.clearSelection();
     }
     this.hud?.onSelectionChange();

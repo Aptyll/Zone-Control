@@ -2,8 +2,10 @@ import { MAP, NUKE, ST, TUTORIAL, UT } from '../config';
 import { Order, type Structure } from '../sim/entities';
 import type { World } from '../sim/world';
 
-/** The scripted training opponent. Players 2 and 3 are removed in the tutorial. */
-export const ENEMY = 1;
+/** Seats in the 2v2v2v2 layout: the player is 0, the partner shares the corner. Everybody else is removed. */
+export const PARTNER = 1;
+/** The scripted training opponent. */
+export const ENEMY = 2;
 
 /** Ids and handles the tutorial keeps across steps. */
 export interface TutorialWorld {
@@ -13,19 +15,22 @@ export interface TutorialWorld {
 }
 
 /**
- * Turns a fresh 4-player world into the tutorial layout: the human in their usual corner with a small squad,
- * one passive training opponent with a bunker a short walk away, and nobody else. No AI runs.
+ * Turns a fresh team match into the tutorial layout: the human in their usual corner with a small squad, a quiet
+ * partner next door, one passive training opponent with a bunker a short walk away, and nobody else. No AI runs.
  */
 export function setupTutorialWorld(w: World, human = 0): TutorialWorld {
   for (const p of w.players) p.isAI = false;
   // Clear every other player's base and units without events, so the match starts quiet.
-  for (const s of w.structures) if (s.owner !== human) s.alive = false;
+  for (const s of w.structures) {
+    if (s.owner === PARTNER) s.makesUnits = false; // the partner's soldiers come in for the last step
+    else if (s.owner !== human) s.alive = false;
+  }
   for (let i = 0; i < w.unitHigh; i++) {
     const u = w.units[i];
     if (u.alive && u.owner !== human) w.killUnit(u, -1);
   }
   for (const p of w.players) {
-    if (p.id === human || p.id === ENEMY) continue;
+    if (p.id === human || p.id === PARTNER || p.id === ENEMY) continue;
     p.alive = false;
     p.eliminatedTick = 0;
   }
@@ -37,6 +42,7 @@ export function setupTutorialWorld(w: World, human = 0): TutorialWorld {
   // Show where the training bunker is from the start (drawn as a remembered building under fog), so the last
   // step points at a bunker the player can see instead of an empty circle.
   w.fog.known[human].add(eb.id);
+  w.fog.reveals.push({ player: human, x: ex, y: ey, radius: eb.half + 8 });
 
   const home = w.structures.find((s) => s.alive && s.owner === human && s.type === ST.Bunker)!;
   const dx = Math.sign(MAP.size / 2 - home.x);
@@ -46,6 +52,7 @@ export function setupTutorialWorld(w: World, human = 0): TutorialWorld {
     const row = Math.floor(i / 4);
     w.spawnUnit(human, UT.Trooper, home.x + dx * (home.half + 3 + row * 1.4), home.y + dy * (home.half + 1 + col * 1.4));
   }
+  w.players[human].nukes = 0; // it comes with its own lesson
   w.recountPlayers();
   w.events.length = 0;
   return { human, homeBunker: home.id, enemyBunker: eb.id };
@@ -131,6 +138,20 @@ export function spawnDefenders(w: World, tw: TutorialWorld): void {
   for (let i = 0; i < TUTORIAL.defenders; i++) {
     w.spawnUnit(ENEMY, UT.Trooper, b.x + ax * (b.half + 2) + (i % 2) * 1.4, b.y + ay * (b.half + 2) - Math.floor(i / 2) * 1.4);
   }
+}
+
+/** The partner's squad for the last push. It waits until sendPartner. */
+export function spawnPartner(w: World): void {
+  const [sx, sy] = TUTORIAL.partnerSpawn;
+  for (let i = 0; i < TUTORIAL.partnerSquad; i++) w.spawnUnit(PARTNER, UT.Trooper, sx + (i % 5) * 1.5, sy + Math.floor(i / 5) * 1.5);
+}
+
+/** The partner attacks the training bunker, fighting its guards first. */
+export function sendPartner(w: World, tw: TutorialWorld): void {
+  const b = w.structById(tw.enemyBunker);
+  if (!b?.alive) return;
+  const units = w.units.filter((u) => u.alive && u.owner === PARTNER && u.type !== UT.Builder).map((u) => u.id);
+  w.issue({ t: 'move', player: PARTNER, units, x: b.x - b.half - 3, y: b.y, attack: true });
 }
 
 /** Puts a blue crystal at the tutorial spot. Returns its id. */
