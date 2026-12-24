@@ -8,6 +8,7 @@ import { Input } from './input/input';
 import { World } from './sim/world';
 import { AIController } from './sim/ai';
 import { startPositions } from './sim/map';
+import { FX } from './render/three/combat/style';
 import type { Hud } from './ui/hud';
 import type { Sfx } from './audio/sfx';
 import type { Scenario } from './scenario';
@@ -89,6 +90,7 @@ export class Game {
     this.selStructs.clear();
     this.toldDeploy = false;
     this.effects.rings = [];
+    this.effects.burns = [];
     this.effects.texts = [];
     this.pings = [];
     this.acc = 0;
@@ -221,7 +223,7 @@ export class Game {
           }
           if (ev.arc) this.audio?.shellImpact(this.onScreen(ev.x, ev.y));
           else this.audio?.boom(this.onScreen(ev.x, ev.y), 0.5);
-        } else if (this.cam.zoom > 9 && this.isVisibleAt(ev.x, ev.y) && Math.random() < 0.5) {
+        } else if (!drawn && this.cam.zoom > 9 && this.isVisibleAt(ev.x, ev.y) && Math.random() < 0.5) {
           fx.particle(ev.x, ev.y, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, 0.15, 0.25, '#fff4d6');
         }
         break;
@@ -299,12 +301,14 @@ export class Game {
         this.audio?.nukeWarning();
         break;
       case 'nukeBlast':
-        fx.flash(ev.x, ev.y, NUKE.radius * 1.5, 1.2, '#fff1c9');
-        fx.ring(ev.x, ev.y, 1, NUKE.radius, 1.0, '#ffb347', 1.2);
-        fx.ring(ev.x, ev.y, 1, NUKE.radius * 1.4, 1.4, '#ff5a3a', 0.6);
-        fx.burst(ev.x, ev.y, 160, 28, 1.6, 0.7, '#ffcf87');
-        fx.burst(ev.x, ev.y, 80, 18, 2.2, 0.9, '#ff6a3a');
-        if (this.onScreen(ev.x, ev.y)) fx.shake = 1.5;
+        if (!drawn) {
+          fx.flash(ev.x, ev.y, NUKE.radius * 1.2, 0.9, '#fff1c9');
+          fx.ring(ev.x, ev.y, 1, NUKE.radius, 0.6, TEAM_LIGHT[ev.owner], 1.0);
+          fx.burns.push({ x: ev.x, y: ev.y, r: NUKE.radius, t: 0, dur: FX.nuke.seconds });
+          fx.burst(ev.x, ev.y, 160, 28, 1.6, 0.7, '#ffcf87');
+          fx.burst(ev.x, ev.y, 80, 18, 2.2, 0.9, '#ff6a3a');
+        }
+        if (this.onScreen(ev.x, ev.y)) fx.shake = Math.max(fx.shake, 1);
         if (ev.owner === me) {
           this.hud?.notice(`Your nuke hit: ${ev.kills} ${ev.kills === 1 ? 'kill' : 'kills'}, +${ev.minerals} minerals`, 'good');
           if (ev.minerals > 0) fx.text(ev.x, ev.y, `+${ev.minerals}`, '#6fd3ff', 2, 1.8);

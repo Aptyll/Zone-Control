@@ -1,7 +1,7 @@
 import { UT } from '../../config';
 
 /**
- * Style numbers every three.js look shares: camera tilt, effects, bars and marks.
+ * Style numbers every three.js look shares: camera tilt, sizes, bars and marks. Combat effects are in `combat/style.ts`.
  * The board, buildings and light of the normal look are in `arena/style.ts`, the units in
  * `forge/units/style.ts`, and the Howitzer in `forge/siege/look.ts`.
  */
@@ -31,10 +31,7 @@ export const STYLE3D = {
   rock: { color: '#27324a', height: 0.75 },
   /** Models are drawn this much larger than the simulation radius, for presence at normal zoom. */
   unitScale: 1.2,
-  tracer: { width: 0.2, length: 1.6, height: 0.8, shellSize: 0.5 },
   particleScale: 1.3,
-  /** Mark a nuke leaves on the ground. */
-  scorch: { seconds: 75, alpha: 0.6, ember: '#ff6a3a', emberSeconds: 10 },
   /** Strength of the ring under soldiers from an elite bunker. */
   eliteRing: 0.55,
   selection: '#7dff9a',

@@ -5,6 +5,7 @@ import type { World } from '../sim/world';
 import type { Camera } from './camera';
 import { drawProjectiles, drawUnits } from './drawUnits';
 import { Renderer } from './renderer';
+import { FX } from './three/combat/style';
 import { ThreeView } from './three/threeView';
 
 /**
@@ -27,12 +28,19 @@ export interface WorldView {
   animates?(type: UnitType): boolean;
 }
 
+/** Set by people whose system asks for less motion: no camera shake for them. */
+const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+
 /** Screen shake as a camera offset in world units. Applied before drawing and removed after. */
 export function shakeOffset(game: Game): [number, number] {
   const shake = game.effects.shake;
   if (shake <= 0) return [0, 0];
-  const z = game.cam.zoom;
-  return [((Math.random() - 0.5) * shake * 10) / z, ((Math.random() - 0.5) * shake * 10) / z];
+  if (calm?.matches) return [0, 0];
+  // a smooth sway that dies out, not a new random spot every frame
+  const S = FX.shake;
+  const t = game.view.time * S.rate;
+  const a = (S.pixels * Math.min(1.2, shake)) / game.cam.zoom;
+  return [Math.sin(t * 6.1) * a * 0.6 + Math.sin(t * 3.7 + 1) * a * 0.4, Math.cos(t * 5.3) * a * 0.6 + Math.sin(t * 4.1 + 2) * a * 0.4];
 }
 
 /** Fraction of the way to a bunker's next spawn, or undefined for other structures. */
@@ -75,6 +83,7 @@ export class Canvas2DView implements WorldView {
     cam.x += ox;
     cam.y += oy;
     r.drawGround(cam);
+    game.effects.drawBurns(r.ctx, cam);
     r.drawCrystals(cam, w, (x, y) => game.isVisibleAt(x, y));
     r.drawRocks(cam);
     r.drawWatchtower(cam, w.watchtowerController(), WATCHTOWER.captureRadius);

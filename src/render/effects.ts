@@ -18,6 +18,8 @@ export class Effects {
   texts: Array<{ x: number; y: number; text: string; t: number; dur: number; color: string; size: number }> = [];
   flashes: Array<{ x: number; y: number; r: number; t: number; dur: number; color: string }> = [];
   markers: Array<{ x: number; y: number; t: number; color: string }> = [];
+  /** Burns a nuke leaves, for the 2D renderer. The three.js one draws its own. */
+  burns: Array<{ x: number; y: number; r: number; t: number; dur: number }> = [];
   shake = 0;
 
   particle(x: number, y: number, vx: number, vy: number, life: number, size: number, color: string): void {
@@ -86,7 +88,26 @@ export class Effects {
     this.flashes = this.flashes.filter((f) => f.t < f.dur);
     for (const m of this.markers) m.t += dt;
     this.markers = this.markers.filter((m) => m.t < 0.6);
+    for (const b of this.burns) b.t += dt;
+    this.burns = this.burns.filter((b) => b.t < b.dur);
     this.shake = Math.max(0, this.shake - dt * 2.5);
+  }
+
+  /** Marks on the floor. Draw before units. */
+  drawBurns(ctx: CanvasRenderingContext2D, cam: Camera): void {
+    for (const b of this.burns) {
+      const x = cam.sx(b.x);
+      const y = cam.sy(b.y);
+      const r = b.r * cam.zoom;
+      const g = ctx.createRadialGradient(x, y, r * 0.3, x, y, r);
+      g.addColorStop(0, 'rgba(4,4,6,0.7)');
+      g.addColorStop(0.55, 'rgba(4,4,6,0.38)');
+      g.addColorStop(1, 'rgba(4,4,6,0)');
+      ctx.globalAlpha = Math.min(1, (b.dur - b.t) / (b.dur * 0.4));
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+    }
+    ctx.globalAlpha = 1;
   }
 
   draw(ctx: CanvasRenderingContext2D, cam: Camera): void {

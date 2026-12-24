@@ -1,0 +1,37 @@
+# Combat effects
+
+Weapon shots, hits, the nuke, and what battles leave on the floor. Everything here only draws: when a shot lands, what it hits and how far a blast reaches come from the simulation and match the original game.
+
+**Rule:** shape says which weapon, team color says whose it is, and nothing glows unless it was just fired or hit.
+
+| Weapon | In the air | Where it lands |
+| --- | --- | --- |
+| Trooper | Three short dashes in a row | Small pop, two sparks |
+| Raider | Two bolts side by side | Two small pops |
+| Raider at a building | A charge thrown in an arc | Small fireball, smudge |
+| Brute | One fat round with a smoke trail | Bigger pop, ring of pushed air, smoke, smudge |
+| Sniper | Hairline along the whole path that hangs for a moment | Sparks out of the far side |
+| Sentry turret | Twin bolts | Pop, sparks |
+| Deployed Howitzer | A faint arc from gun to target. The shell lands at once, so this shows who fired | Its own blast |
+| Nuke | None: it lands at once | Fireball and mushroom of smoke; a shock ring in the owner's color that stops at the true edge of the blast; a burn that is darkest where the damage was highest |
+
+## Where things are
+
+- `src/render/three/combat/style.ts` (`FX`): every number. The Howitzer's are in `forge/siege/look.ts`, muzzle flashes in `forge/units/style.ts`, and light on the floor in `ARENA.flash`.
+- `kit.ts` (`FxKit`): smoke, fire, dust, sparks, rubble, rings and ground marks, one draw call each. Use it for any new effect. Check `ready` first, because its pictures load late.
+- `weapons.ts`: shots and hits. `nuke.ts`: the nuke. `casings.ts`: spent casings, moved by the graphics card, so they cost nothing per frame.
+- Canvas 2D fallback: `drawProjectiles` in `drawUnits.ts` and the `nukeBlast` case in `game.ts`. It has shot shapes and the nuke burn, but no casings or small smudges.
+
+## Keeping the floor quiet
+
+- Small smudges: one per patch of floor (`FX.scuff.cell`). A new hit renews it, so long fights cannot turn the floor black. Gone after 24 s.
+- Casings: at most 900. They shrink away after 32 s and are not drawn when zoomed far out.
+- Nuke burn: 80 s, fading over the last 30.
+
+Shots, trails and marks are drawn only where the player can see. The nuke is the exception: everyone is told about it, so everyone sees it.
+
+Camera shake is for nukes and big blasts, is a short smooth sway, and is off for people whose system asks for reduced motion.
+
+## Checking a change
+
+`tools/arena-shot.cjs` scenes: `weapons`, `siegebunker`, `nuke:<frames after the blast>`, `aftermath`. Add `FRAMES=60 EVERY=2` for a sequence. Shots last two or three frames, so look at a sequence, not one still.
