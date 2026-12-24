@@ -1,4 +1,4 @@
-import { MeshDepthMaterial, MeshStandardMaterial, RGBADepthPacking, Vector3, type IUniform } from 'three';
+import { MeshDepthMaterial, MeshStandardMaterial, RGBADepthPacking, Vector2, Vector3, Vector4, type IUniform } from 'three';
 import type { UnitAsset } from './assets';
 import { FORGE_UNITS as F } from './style';
 
@@ -15,6 +15,15 @@ const SKIN = /* glsl */ `
   attribute vec4 iBlend;
   attribute vec4 iMotion;
   uniform sampler2D uBones;
+  uniform float uFarTint;
+  uniform vec4 uFarLook; // paint, metal, weapon, weapon thickness
+  uniform vec2 uGunAxis;
+  bool gunBone() { return abs(_bone - 15.0) < 0.5; }
+  /** Zoomed out, the weapon is drawn thicker around its own barrel line. */
+  vec3 bindPoint(vec3 p) {
+    if (gunBone()) p.yz = uGunAxis + (p.yz - uGunAxis) * mix(1.0, uFarLook.w, uFarTint);
+    return p;
+  }
   mat4 boneFrame(int f) {
     int b = int(_bone + 0.5) * 3;
     vec4 r0 = texelFetch(uBones, ivec2(b, f), 0);
@@ -59,12 +68,28 @@ export interface UnitMaterial {
   tint: IUniform<number>;
 }
 
-export function unitMaterial(asset: UnitAsset, lod: number): UnitMaterial {
+/** Height and side offset of the barrel in the bind pose: the middle of the weapon's front third. */
+function gunAxis(asset: UnitAsset, lod: number): Vector2 {
+  const g = asset.lods[lod];
+  const at = g.getAttribute('position');
+  const bone = g.getAttribute('_bone');
+  const gun: number[] = [];
+  for (let i = 0; i < at.count; i++) if (Math.round(bone.getX(i)) === 15) gun.push(i);
+  gun.sort((a, b) => at.getX(b) - at.getX(a));
+  gun.length = Math.ceil(gun.length / 3);
+  const n = Math.max(1, gun.length);
+  return new Vector2(gun.reduce((s, i) => s + at.getY(i), 0) / n, gun.reduce((s, i) => s + at.getZ(i), 0) / n);
+}
+
+export function unitMaterial(type: number, asset: UnitAsset, lod: number): UnitMaterial {
   const maps = asset.maps[lod];
   const teamGain = { value: F.teamGain };
   const far = { value: 0 };
   const tint = { value: 0 };
+  const look = F.farLook[type];
   const uniforms = {
+    uFarLook: { value: new Vector4(look.paint, look.metal, look.gun, look.thick) },
+    uGunAxis: { value: gunAxis(asset, lod) },
     uFar: far,
     uFarLift: { value: new Vector3(F.far.paint, F.far.metal, F.far.edgeShade) },
     uFarTint: tint,
@@ -79,9 +104,9 @@ export function unitMaterial(asset: UnitAsset, lod: number): UnitMaterial {
   body.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', `#include <common>\n${SKIN}\nattribute vec4 iTeam;\nvarying vec4 vTeam;\nvarying float vFlash;`)
-      .replace('#include <beginnormal_vertex>', 'mat4 uSkin = unitSkin();\nvec3 objectNormal = normalize(mat3(uSkin) * normal);\nvTeam = iTeam;\nvFlash = iPose.w;')
-      .replace('#include <begin_vertex>', 'vec3 transformed = unitLean((uSkin * vec4(position, 1.0)).xyz);');
+      .replace('#include <common>', `#include <common>\n${SKIN}\nattribute vec4 iTeam;\nvarying float vGun;\nvarying vec4 vTeam;\nvarying float vFlash;`)
+      .replace('#include <beginnormal_vertex>', 'mat4 uSkin = unitSkin();\nvec3 objectNormal = normalize(mat3(uSkin) * normal);\nvGun = gunBone() ? 1.0 : 0.0;\nvTeam = iTeam;\nvFlash = iPose.w;')
+      .replace('#include <begin_vertex>', 'vec3 transformed = unitLean((uSkin * vec4(bindPoint(position), 1.0)).xyz);');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', /* glsl */ `#include <common>
         uniform sampler2D uMask;
@@ -91,6 +116,8 @@ export function unitMaterial(asset: UnitAsset, lod: number): UnitMaterial {
         uniform float uEdgeShade;
         uniform float uFar;
         uniform float uFarTint;
+        uniform vec4 uFarLook;
+        varying float vGun;
         uniform vec3 uFarLift; // paint, metal, edge shade
         varying vec4 vTeam;
         varying float vFlash;
@@ -114,8 +141,9 @@ export function unitMaterial(asset: UnitAsset, lod: number): UnitMaterial {
         vec3 tint = mix(vec3(dot(vTeam.rgb, vec3(0.3, 0.55, 0.15))), vTeam.rgb, uSaturation);
         tint = max(tint, vec3(0.0));
         diffuseColor.rgb = mix(paint, paint * tint * uTeamGain, uM.r);
-        // zoomed out, bare metal takes the team color too, so a figure a few pixels tall is one clear color
-        diffuseColor.rgb = mix(diffuseColor.rgb, tint * mix(${F.farTint.metal.toFixed(2)}, 1.0, uM.r), uFarTint) * vTeam.a;`)
+        // zoomed out, metal takes the team color too, in a pattern of light and dark that differs per unit type
+        vec3 small = mix(tint * mix(uFarLook.y, uFarLook.x, uM.r), vec3(0.85, 0.88, 0.92) * uFarLook.z, vGun);
+        diffuseColor.rgb = mix(diffuseColor.rgb, small, uFarTint) * vTeam.a;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = max(uM.g, 0.16);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = uM.b;')
       .replace('#include <normal_fragment_maps>', 'normal = bumpNormal(normal, -vViewPosition, vMapUv, uN.xy * 2.0 - 1.0);')
@@ -136,7 +164,7 @@ export function unitMaterial(asset: UnitAsset, lod: number): UnitMaterial {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\n${SKIN}`)
-      .replace('#include <begin_vertex>', 'vec3 transformed = unitLean((unitSkin() * vec4(position, 1.0)).xyz);');
+      .replace('#include <begin_vertex>', 'vec3 transformed = unitLean((unitSkin() * vec4(bindPoint(position), 1.0)).xyz);');
   };
   depth.customProgramCacheKey = () => 'forge-unit-depth';
   return { body, depth, teamGain, far, tint };
