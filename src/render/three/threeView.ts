@@ -31,9 +31,11 @@ import { ForgeMap } from './forge/map';
 import { MAP_STYLE } from './forge/map/style';
 import { SiegeArt } from './forge/siege/siegeArt';
 import { ForgeUnits } from './forge/units/forgeUnits';
+import { FORGE_UNITS } from './forge/units/style';
 import { DECAL, DecalLayer, ModelLayer, SPRITE, SpriteLayer, rgb } from './layers';
 import { gemModel, rocksModel, unitModel } from './models';
-import { STYLE3D as S } from './style';
+import { quality, type QualityLevel } from '../quality';
+import { QUALITY, STYLE3D as S } from './style';
 import { report } from '../../report';
 
 /** Once the soldiers are here, a match waits at most this long for the effects to load and warm up. */
@@ -114,6 +116,7 @@ export class ThreeView implements WorldView {
   /** Destroyed buildings that already came down, because two can stand on one spot after another. */
   private fallen = new Set<number>();
   private lastTime = 0;
+  private drawnAt: QualityLevel = QUALITY[0];
   /** Resolves when the models have loaded and every shader and texture is on the graphics card, so nothing has to stop for one mid-fight. */
   readonly warm: Promise<void>;
   private warmed: (() => void) | null = null;
@@ -368,10 +371,25 @@ export class ThreeView implements WorldView {
   resize(cam: Camera): void {
     cam.ky = this.ky;
     this.overlay.resize(cam);
-    this.gl.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    const ratio = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(quality.look.pixels / Math.max(1, cam.w * cam.h)));
+    this.kit.pixelRatio = ratio;
+    this.gl.setPixelRatio(ratio);
     this.gl.setSize(cam.w, cam.h, false);
     this.glCanvas.style.width = `${cam.w}px`;
     this.glCanvas.style.height = `${cam.h}px`;
+  }
+
+  /** Follows the graphics quality, which the player or the game itself can change at any time. */
+  private applyQuality(cam: Camera): void {
+    const q = quality.look;
+    if (this.kit.ready) this.kit.puffs.smooth = q.smoothSmoke;
+    if (q === this.drawnAt) return;
+    this.drawnAt = q;
+    this.kit.wisps = q.wisps;
+    this.models.triangleBudget = FORGE_UNITS.triangleBudget * q.triangles;
+    this.siege.lodShift = q.tankLod;
+    this.light.setShadows((FORGE ? MAP_STYLE : ARENA).shadow.size * q.shadows);
+    this.resize(cam);
   }
 
   private buildRocks(): void {
@@ -412,6 +430,7 @@ export class ThreeView implements WorldView {
   render(game: Game, alpha: number): void {
     const cam = game.cam;
     const w = game.world;
+    this.applyQuality(cam);
     const [ox, oy] = shakeOffset(game);
     cam.x += ox;
     cam.y += oy;

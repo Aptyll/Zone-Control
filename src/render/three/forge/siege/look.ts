@@ -18,6 +18,8 @@ export const LOOK = {
   drumTime: 0.5,
 
   wheelRadius: 0.39,
+  /** Where a deployed bracing leg meets the ground: distance behind the center and to each side. Matches the model. */
+  foot: { x: 2.14, y: 1.5 },
   driveBob: 0.012,
 
   /** A wreck burns, then crumbles to ash over the last `ash` seconds. */

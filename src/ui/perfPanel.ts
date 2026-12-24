@@ -1,3 +1,4 @@
+import { BRAND } from '../brand';
 import './perf.css';
 import type { Game } from '../game';
 import { showFrameRate } from '../settings/list';
@@ -61,7 +62,7 @@ export class PerfPanel {
 
   private text(): string {
     const v = this.game.view.stats?.();
-    return `Zone Control, one match (${Math.floor(this.game.world.time / 60)} min, ${soldiers(this.game)} soldiers now)\n${machine(this.game)}\n${summaryLine(this.game.frames.summary())}` +
+    return `${BRAND.name}, one match (${Math.floor(this.game.world.time / 60)} min, ${soldiers(this.game)} soldiers now)\n${machine(this.game)}\n${summaryLine(this.game.frames.summary())}` +
       (v ? `\nnow: ${v.calls} draw calls, ${(v.triangles / 1e6).toFixed(2)} M triangles` : '');
   }
 

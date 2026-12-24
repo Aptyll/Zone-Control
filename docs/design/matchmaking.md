@@ -8,7 +8,7 @@ Noah, 2026-11-28, on why the original's community shrank: no tutorial, hosts who
 
 1. Press **Quick match**. A match starts within 20 seconds, always. Computers take the empty seats and are labeled as computers. We never pass one off as a person.
 2. For the first 5 minutes of a match, people can take over a computer's seat. That is how two people who were not in the queue at the same moment still meet.
-3. If the partner leaves, a computer plays on and the seat stays theirs if they return.
+3. If the partner leaves, you command both armies (Noah, D34), and the partner gets theirs back on return. A computer plays only when no person is left on the team.
 4. Afterwards: "Play again", and a private "Not my partner again".
 
 Nobody can kick anyone from a quick match, and there is no vote to kick. Private matches by invite link stay in the hands of whoever opened them.
@@ -24,9 +24,9 @@ Nobody can kick anyone from a quick match, and there is no vote to kick. Private
 | "Not my partner again" | Never on the same team again; can still be opponents | Private, no report, no punishment |
 | Leaving | Counts only when other people were still playing and the player was away for more than 2 minutes. Not after losing one's own bunkers. Two in a row give a computer partner until some matches are finished | No bans: a small game cannot spare people, and accidents happen |
 | Left behind | Can win rating, cannot lose it | It was not their fault |
-| Idle | Asked at 90 s without any input, computer takes over at 120 s, any input takes the seat back | |
-| Talking | Ready-made messages to the partner, limited to 3 in a row. "Good luck" and "Good game" to everyone, only at the start and the end. **Waits on Noah (D33)** | Nothing can be typed, so nothing can be abusive |
-| Names | Rolled from two word lists | Same reason |
+| Idle | Asked at 90 s without any input, seat handed over at 120 s, any input takes it back | |
+| Talking | Typed chat, as in StarCraft II (Noah, D33), with a word filter, no links, a spam limit, muting and reporting | |
+| Names | Rolled from two word lists in quick match | Nobody can type an insult as a name |
 
 ## Skill without accounts
 

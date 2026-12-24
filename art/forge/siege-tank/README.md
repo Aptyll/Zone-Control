@@ -1,6 +1,6 @@
 # Forge Howitzer
 
-An original six-wheeled gun carrier. It digs in by swinging two trail legs out from its flanks, kneeling on its
+An original six-wheeled gun carrier. It digs in by swinging two short, thick legs out behind it, kneeling on its
 suspension and dropping a front blade, then raises and extends the gun. Everything is made by scripts, so every
 file in `public/forge/siege-tank/` can be rebuilt. No downloaded models, textures or sounds are used.
 
