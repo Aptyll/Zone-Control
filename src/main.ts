@@ -7,6 +7,7 @@ import './style.css';
 import { Sfx } from './audio/sfx';
 import { Game } from './game';
 import { showBench } from './perf/bench';
+import { MatchRecorder } from './profile/recorder';
 import { watchErrors } from './report';
 import { showDeviceNotes } from './ui/deviceNotes';
 import { Hud } from './ui/hud';
@@ -27,6 +28,7 @@ game = new Game(canvas, minimap, {
   seed: params.has('seed') ? Number(params.get('seed')) : undefined,
 });
 game.audio = new Sfx();
+game.recorder = new MatchRecorder(game);
 game.hud = new Hud(game, document.getElementById('hud')!);
 new PerfPanel(game);
 game.loading = loading;

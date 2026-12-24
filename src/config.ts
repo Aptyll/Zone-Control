@@ -566,6 +566,18 @@ export const COACH = {
   fewUpgrades: 5,
 };
 
+// ---------------- Match history ----------------
+
+/** What the game remembers about the player's matches (src/profile). */
+export const HISTORY = {
+  sampleEvery: 5, // game seconds between two counts of every army, for the graph of a match...
+  maxSamples: 120, // ...until there are this many. Then every second one goes and the gap doubles
+  shapePoints: 24, // the player's army in the match list is drawn with this many points
+  minSeconds: 60, // a match left before this game time was a wrong click and is not saved
+  keep: 1000, // matches
+  keepDetails: 100, // the newest matches also keep their graph and scoreboard, about 10 KB each
+};
+
 // ---------------- Tutorial ----------------
 // The guided first match (src/tutorial). Positions are world units on the 8x8 tile map (25 units per tile);
 // the human always starts on tile (1, 7), bottom left.
