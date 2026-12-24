@@ -37,10 +37,10 @@ const { UNITS = 800, SECONDS = 8, SHOTS, RENDERER = 'three' } = process.env;
       }
     };
     window.drawing(false);
-    window.tick(60 * 6, 1000 / 60);
+    window.tick(60 * 6);
   }, Number(UNITS));
 
-  for (const zoom of [5, 9, 14, 24]) {
+  for (const zoom of (process.env.ZOOMS ?? "5,9,14,24").split(",").map(Number)) {
     const r = await page.evaluate(async ({ zoom, seconds }) => {
       const g = window.game;
       const v = g.view;
@@ -77,10 +77,12 @@ const { UNITS = 800, SECONDS = 8, SHOTS, RENDERER = 'three' } = process.env;
         const info = v.gl.info;
         info.autoReset = false;
         let most = { calls: 0 };
+        let triangles = 0;
         while (g.world.tick % 300 !== 296) window.tick(1);
         for (let i = 0; i < 60; i++) {
           info.reset();
           window.tick(1);
+          triangles = Math.max(triangles, info.render.triangles);
           if (info.render.calls <= most.calls) continue;
           const layers = [];
           v.scene.traverseVisible((o) => {
@@ -89,10 +91,10 @@ const { UNITS = 800, SECONDS = 8, SHOTS, RENDERER = 'three' } = process.env;
             const tris = Math.round((o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3);
             layers.push(`${o.name || o.parent.name || o.material.type}${o.castShadow ? ' x2' : ''}: ${n} x ${tris}`);
           });
-          most = { calls: info.render.calls, triangles: info.render.triangles, layers };
+          most = { calls: info.render.calls, layers };
         }
         info.autoReset = true;
-        out.busiest = most;
+        out.busiest = { ...most, triangles }; // the most of each, not always in the same frame
         out.memory = { ...info.memory, programs: info.programs.length };
       }
       return out;

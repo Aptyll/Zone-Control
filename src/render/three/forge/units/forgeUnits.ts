@@ -1,6 +1,7 @@
 import { DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, type BufferAttribute } from 'three';
 import { LIMITS, SIM_HZ, UNIT_STATS, UT, type UnitType } from '../../../../config';
 import { Order, type Unit } from '../../../../sim/entities';
+import { SHADOW_LAYER } from '../../style';
 import { SPRITE, rgb, type SpriteLayer } from '../../layers';
 import { loadDetail, loadUnit, waitingFor, type Clip, type UnitAsset } from './assets';
 import { unitMaterial, type UnitMaterial } from './material';
@@ -44,10 +45,14 @@ export const restPose = (): Pose => ({
 
 const REST = restPose();
 
-/** One unit type: three levels of detail that share their instance buffers. Only one level is drawn per frame. */
+/**
+ * One unit type: three levels of detail that share their instance buffers. Only one level is drawn per frame.
+ * Shadows always use the coarsest one: they are a few soft pixels, and would otherwise double the triangles.
+ */
 export class TypeLayer {
   readonly meshes: InstancedMesh[] = [];
   readonly mats: UnitMaterial[] = [];
+  readonly shadow: InstancedMesh;
   n = 0;
   private m = new Float32Array(CAP * 16);
   private pose = new InstancedBufferAttribute(new Float32Array(CAP * 4), 4).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
@@ -66,12 +71,19 @@ export class TypeLayer {
       const mesh = new InstancedMesh(geo, um.body, 1);
       mesh.instanceMatrix = this.mat;
       mesh.customDepthMaterial = um.depth;
-      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.receiveShadow = true;
       mesh.frustumCulled = false;
       mesh.visible = false;
       this.meshes.push(mesh);
       this.mats.push(um);
     });
+    const coarse = asset.lods.length - 1;
+    this.shadow = new InstancedMesh(asset.lods[coarse], this.mats[coarse].body, 1);
+    this.shadow.instanceMatrix = this.mat;
+    this.shadow.customDepthMaterial = this.mats[coarse].depth;
+    this.shadow.castShadow = true;
+    this.shadow.frustumCulled = false;
+    this.shadow.layers.set(SHADOW_LAYER);
   }
 
   add(x: number, y: number, z: number, s: number, yaw: number, pose: Readonly<Pose>, col: readonly number[], shade: number): void {
@@ -133,6 +145,8 @@ export class TypeLayer {
         a.needsUpdate = true;
       }
     }
+    this.shadow.visible = this.n > 0;
+    this.shadow.count = this.n;
     this.meshes.forEach((mesh, i) => {
       mesh.visible = i === lod && this.n > 0;
       mesh.count = this.n;
@@ -185,6 +199,8 @@ interface Spark {
  */
 export class ForgeUnits {
   readonly group = new Group();
+  /** Visible triangles allowed before a coarser level is used. */
+  triangleBudget: number = F.triangleBudget;
   private layers: Array<TypeLayer | undefined> = [];
   private lod = 1;
   private dt = 0;
@@ -229,7 +245,7 @@ export class ForgeUnits {
     await Promise.all(F.types.map(async (t) => {
       const layer = new TypeLayer(t, await loadUnit(t));
       this.layers[t] = layer;
-      this.group.add(...layer.meshes);
+      this.group.add(...layer.meshes, layer.shadow);
     }));
   }
 
@@ -613,7 +629,7 @@ export class ForgeUnits {
     let lod = this.px >= F.lodPixels[0] ? 0 : this.px >= F.lodPixels[1] ? 1 : 2;
     const tris = (k: number) => this.layers.reduce((s, l) => s + (l ? l.n * l.asset.meta.tris[k] : 0), 0);
     // small margin so a crowd hovering at the budget does not flip back and forth
-    while (lod < 2 && tris(lod) > F.triangleBudget * (lod < this.lod ? 0.85 : 1)) lod++;
+    while (lod < 2 && tris(lod) > this.triangleBudget * (lod < this.lod ? 0.85 : 1)) lod++;
     this.lod = lod;
     const far = Math.max(0, Math.min(1, (F.far.from - this.px) / (F.far.from - F.far.to)));
     const gain = F.teamGain + (F.teamGainFar - F.teamGain) * far;

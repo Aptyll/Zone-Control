@@ -4,6 +4,7 @@ import {
 } from 'three';
 import type { HowitzerAsset } from './asset';
 import { FORGE_UNITS, farTint } from '../units/style';
+import { SHADOW_LAYER } from '../../style';
 import { LOOK } from './look';
 
 /** Everything the vertex shader needs to pose one Howitzer. */
@@ -114,6 +115,10 @@ const ASH = /* glsl */ `
 /** Many Howitzers, each in its own pose, in one draw call per detail level (plus one for shadows). */
 export class TankLayer {
   readonly meshes: Mesh[] = [];
+  /** Casts every Howitzer's shadow from the coarsest model, whichever level is drawn. */
+  readonly shadow: Mesh;
+  /** Moves every zoom to a coarser level, for slow graphics cards. */
+  lodShift = 0;
   private attrs: Array<{ a: InstancedBufferAttribute; size: number }> = [];
   private place: Float32Array;
   private gun: Float32Array;
@@ -199,11 +204,17 @@ export class TankLayer {
       g.instanceCount = 0;
       const m = new Mesh(g, mat as Material);
       m.customDepthMaterial = depth;
-      m.castShadow = m.receiveShadow = true;
+      m.receiveShadow = true;
       m.frustumCulled = false;
       m.visible = false;
       this.meshes.push(m);
     }
+    this.shadow = new Mesh(this.meshes[this.meshes.length - 1].geometry, mat as Material);
+    this.shadow.customDepthMaterial = depth;
+    this.shadow.castShadow = true;
+    this.shadow.frustumCulled = false;
+    this.shadow.visible = false;
+    this.shadow.layers.set(SHADOW_LAYER);
   }
 
   begin(): void {
@@ -227,8 +238,10 @@ export class TankLayer {
     this.farTint.value = farTint(zoom);
     const L = LOOK.lod;
     const level = density >= L.near && this.n <= L.maxNear ? 0 : density >= L.mid ? 1 : 2;
+    const drawn = Math.min(this.meshes.length - 1, level + this.lodShift);
+    this.shadow.visible = this.n > 0;
     this.meshes.forEach((m, i) => {
-      m.visible = i === level && this.n > 0;
+      m.visible = i === drawn && this.n > 0;
       (m.geometry as InstancedBufferGeometry).instanceCount = this.n;
     });
     for (const { a, size } of this.attrs) {

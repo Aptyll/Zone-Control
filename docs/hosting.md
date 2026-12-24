@@ -12,7 +12,7 @@ The game is at https://aptyll.github.io/Zone-Control/, on GitHub Pages (Noah's c
 
 1. `index.html` holds the loading screen inline, so it shows before any script.
 2. The start screen comes up as soon as the code is here, while the art downloads behind it.
-3. A match waits (clock stopped, `Game.waiting`) for `view.ready`: soldier models and their small textures, about 3.3 MB. After 10 seconds the player may start with simple shapes.
+3. A match waits (clock stopped, `Game.waiting`) for `view.ready`: soldier models and their small textures, about 3.3 MB. It also waits up to 4 seconds more for the effects to load and be drawn once (`ThreeView.warm`), so the first nuke does not stutter. After 10 seconds the player may start with simple shapes.
 4. Then effects and the Howitzer, then close-up textures, during play.
 
 The build packs the models (`tools/pack-models.ts`), 6.9 MB to 2.3 MB. The files in `public/` stay as Blender wrote them.
