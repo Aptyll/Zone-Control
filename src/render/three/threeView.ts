@@ -1,5 +1,5 @@
 import {
-  CanvasTexture, DoubleSide, LinearFilter, Mesh, MeshLambertMaterial, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, WebGLRenderer,
+  CanvasTexture, DoubleSide, LinearFilter, Mesh, MeshLambertMaterial, MeshStandardMaterial, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, WebGLRenderer,
 } from 'three';
 import {
   CRYSTALS, LIMITS, MAP, NUKE, RING_SPAWN, ST, TILE, UNIT_STATS, UT, WATCHTOWER, type UnitType,
@@ -11,6 +11,7 @@ import { Camera } from '../camera';
 import { HEALTH, TEAM, TEAM_LIGHT, cornerColor, healthColor } from '../palette';
 import { Renderer } from '../renderer';
 import { shakeOffset, spawnFraction, type WorldView } from '../view';
+import { FlashLight } from './flashLight';
 import { FORGE } from './forge/flag';
 import { ArenaMap, studioLight } from './arena';
 import { steamPuffs } from '../steam';
@@ -86,6 +87,10 @@ export class ThreeView implements WorldView {
   private siege: SiegeArt;
   /** Smoke, fire, sparks and ground marks for every weapon. */
   private kit: FxKit;
+  /** Light from shots, blasts and fires. Any effect may add to it. */
+  readonly flash = new FlashLight();
+  private lit = new WeakSet<MeshStandardMaterial>();
+  private litObjects = -1;
   private doors = new DoorWalk();
   /** Who goes in and out of bunkers, and the guns in their slits. The quarry's bunkers have no slits. */
   private garrison = FORGE ? null : new Garrison();
@@ -171,8 +176,44 @@ export class ThreeView implements WorldView {
 
   onSimEvent(ev: SimEvent, game: Game): boolean {
     if (ev.t === 'nukeBlast') this.scorches.push({ x: ev.x, y: ev.y, born: this.time });
+    if (!FORGE) this.castLight(ev, game);
     if (ev.t === 'shot' && ev.unit >= 0 && this.garrison) this.garrison.fired(ev.unit, game.world.units[ev.unit], game.world);
     return this.siege.onEvent(ev, game);
+  }
+
+  /** The light an event throws on the floor and on everything around it. */
+  private castLight(ev: SimEvent, game: Game): void {
+    if (ev.t !== 'shot' && ev.t !== 'hit' && ev.t !== 'structDeath' && ev.t !== 'nukeBlast') return;
+    if (ev.t !== 'nukeBlast' && !game.isVisibleAt(ev.x, ev.y)) return;
+    const L = ARENA.flash;
+    if (ev.t === 'shot') {
+      const l = L.shot[ev.type];
+      if (!l) return;
+      // just ahead of the shooter, or outside the wall it shoots through
+      const from = ev.unit >= 0 ? game.world.units[ev.unit].inside : -1;
+      const ahead = from >= 0 ? game.world.structures[from].half + L.ahead : L.ahead;
+      const d = Math.hypot(ev.tx - ev.x, ev.ty - ev.y) || 1;
+      this.flash.burst(ev.x + ((ev.tx - ev.x) / d) * ahead, ev.y + ((ev.ty - ev.y) / d) * ahead, l.radius, rgb(L.color), l.strength, l.seconds);
+    } else if (ev.t === 'hit') {
+      if (ev.splash > 0) this.flash.burst(ev.x, ev.y, ev.splash * L.blast.radius, rgb(L.color), L.blast.strength, L.blast.seconds);
+    } else {
+      const l = ev.t === 'nukeBlast' ? L.nuke : L.collapse;
+      const size = ev.t === 'nukeBlast' ? NUKE.radius : ev.size;
+      this.flash.burst(ev.x, ev.y, size * l.radius, rgb(L.color), l.strength, l.seconds);
+    }
+  }
+
+  /** Lets every solid material in the scene take light from flashes. Runs when something was added to the scene. */
+  private lightMaterials(): void {
+    const n = this.scene.children.length;
+    if (n === this.litObjects) return;
+    this.litObjects = n;
+    this.scene.traverse((o) => {
+      const m = (o as Mesh).material;
+      if (!(m instanceof MeshStandardMaterial) || this.lit.has(m)) return;
+      this.lit.add(m);
+      this.flash.receive(m, m.userData.flat === true);
+    });
   }
 
   /** True once this unit type has its own shots and death animation, so the generic effects stay small. */
@@ -196,6 +237,7 @@ export class ThreeView implements WorldView {
     this.infantry?.reset();
     this.kit.reset();
     this.siege.reset();
+    this.flash.reset();
     this.doors.reset();
     this.garrison?.reset();
     this.buildRocks();
@@ -288,6 +330,10 @@ export class ThreeView implements WorldView {
     this.lastTime = this.time;
     this.map.end(this.time, cam);
     this.light.update(cam);
+    if (!FORGE) {
+      this.lightMaterials();
+      this.flash.render(this.gl, cam, dt);
+    }
     this.gl.render(this.scene, this.cam3);
 
     this.drawOverlay(game);
