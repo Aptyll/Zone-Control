@@ -1,5 +1,5 @@
 import { DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, type BufferAttribute } from 'three';
-import { LIMITS, SIM_HZ, UT } from '../../../../config';
+import { LIMITS, SIM_HZ, UNIT_STATS, UT, type UnitType } from '../../../../config';
 import { Order, type Unit } from '../../../../sim/entities';
 import { SPRITE, rgb, type SpriteLayer } from '../../layers';
 import { loadUnit, type Clip, type UnitAsset } from './assets';
@@ -7,7 +7,42 @@ import { unitMaterial, type UnitMaterial } from './material';
 import { FORGE_UNITS as F, farTint } from './style';
 
 const CAP = LIMITS.maxUnits + F.corpse.max + 64;
+const SLOTS = LIMITS.maxUnits + 64;
 const TAU = Math.PI * 2;
+
+const wrap = (a: number) => {
+  const d = a % TAU;
+  return d > Math.PI ? d - TAU : d < -Math.PI ? d + TAU : d;
+};
+const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
+
+/** How one body is posed. Frames index the baked animation; see material.ts for the rest. */
+export interface Pose {
+  idle: number;
+  run: number;
+  fire: number;
+  flash: number;
+  /** Weights of the run and fire poses, for the legs and for the upper body. */
+  legRun: number;
+  legFire: number;
+  topRun: number;
+  topFire: number;
+  /** Upper body yaw relative to the legs. */
+  twist: number;
+  /** Lean per unit of height, forward and to the right. */
+  leanX: number;
+  leanZ: number;
+  squash: number;
+  /** Turns the whole body over around a level axis at `axis` (world yaw of the way it tumbles). */
+  tumble: number;
+  axis: number;
+}
+
+export const restPose = (): Pose => ({
+  idle: 0, run: 0, fire: 0, flash: 0, legRun: 0, legFire: 0, topRun: 0, topFire: 0, twist: 0, leanX: 0, leanZ: 0, squash: 0, tumble: 0, axis: 0,
+});
+
+const REST = restPose();
 
 /** One unit type: three levels of detail that share their instance buffers. Only one level is drawn per frame. */
 export class TypeLayer {
@@ -16,6 +51,8 @@ export class TypeLayer {
   n = 0;
   private m = new Float32Array(CAP * 16);
   private pose = new InstancedBufferAttribute(new Float32Array(CAP * 4), 4).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
+  private blend = new InstancedBufferAttribute(new Float32Array(CAP * 4), 4).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
+  private motion = new InstancedBufferAttribute(new Float32Array(CAP * 4), 4).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
   private team = new InstancedBufferAttribute(new Float32Array(CAP * 4), 4).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
   private mat = new InstancedBufferAttribute(this.m, 16).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
 
@@ -23,6 +60,8 @@ export class TypeLayer {
     asset.lods.forEach((geo, lod) => {
       const um = unitMaterial(asset, lod);
       geo.setAttribute('iPose', this.pose);
+      geo.setAttribute('iBlend', this.blend);
+      geo.setAttribute('iMotion', this.motion);
       geo.setAttribute('iTeam', this.team);
       const mesh = new InstancedMesh(geo, um.body, 1);
       mesh.instanceMatrix = this.mat;
@@ -35,7 +74,7 @@ export class TypeLayer {
     });
   }
 
-  add(x: number, y: number, z: number, s: number, yaw: number, fa: number, fb: number, w: number, flash: number, col: readonly number[], shade: number): void {
+  add(x: number, y: number, z: number, s: number, yaw: number, pose: Readonly<Pose>, col: readonly number[], shade: number): void {
     if (this.n >= CAP) return;
     const o = this.n * 16;
     const m = this.m;
@@ -45,16 +84,49 @@ export class TypeLayer {
     m[o + 4] = 0; m[o + 5] = s; m[o + 6] = 0; m[o + 7] = 0;
     m[o + 8] = -n; m[o + 9] = 0; m[o + 10] = c; m[o + 11] = 0;
     m[o + 12] = x; m[o + 13] = y; m[o + 14] = z; m[o + 15] = 1;
+    if (pose.tumble) this.tumble(o, pose.tumble, pose.axis, F.thrown.pivot * s);
     const p = this.pose.array as Float32Array;
+    const b = this.blend.array as Float32Array;
+    const v = this.motion.array as Float32Array;
     const t = this.team.array as Float32Array;
     const k = this.n * 4;
-    p[k] = fa; p[k + 1] = fb; p[k + 2] = w; p[k + 3] = flash;
+    p[k] = pose.idle; p[k + 1] = pose.run; p[k + 2] = pose.fire; p[k + 3] = pose.flash;
+    b[k] = pose.legRun; b[k + 1] = pose.legFire; b[k + 2] = pose.topRun; b[k + 3] = pose.topFire;
+    v[k] = pose.twist; v[k + 1] = pose.leanX; v[k + 2] = pose.leanZ; v[k + 3] = pose.squash;
     t[k] = col[0]; t[k + 1] = col[1]; t[k + 2] = col[2]; t[k + 3] = shade;
     this.n++;
   }
 
+  /** Rolls the matrix at `o` forward along the direction `axis`, around a point `pivot` above its feet. */
+  private tumble(o: number, angle: number, axis: number, pivot: number): void {
+    const m = this.m;
+    const dx = Math.cos(axis);
+    const dz = Math.sin(axis);
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    for (let k = 0; k < 16; k += 4) {
+      const x = k === 12 ? 0 : m[o + k];
+      const y = k === 12 ? -pivot : m[o + k + 1];
+      const z = k === 12 ? 0 : m[o + k + 2];
+      const along = x * dx + z * dz;
+      const turned = along * c + y * s;
+      const px = x + (turned - along) * dx;
+      const py = y * c - along * s;
+      const pz = z + (turned - along) * dz;
+      if (k === 12) {
+        m[o + 12] += px;
+        m[o + 13] += py + pivot;
+        m[o + 14] += pz;
+      } else {
+        m[o + k] = px;
+        m[o + k + 1] = py;
+        m[o + k + 2] = pz;
+      }
+    }
+  }
+
   flush(lod: number, teamGain: number, far: number, tint: number): void {
-    for (const a of [this.mat, this.pose, this.team] as BufferAttribute[]) {
+    for (const a of [this.mat, this.pose, this.blend, this.motion, this.team] as BufferAttribute[]) {
       a.clearUpdateRanges();
       if (this.n) {
         a.addUpdateRange(0, this.n * a.itemSize);
@@ -78,6 +150,31 @@ interface Corpse {
   y: number;
   yaw: number;
   age: number;
+  /** Ground speed, height and climb. */
+  vx: number;
+  vy: number;
+  h: number;
+  vh: number;
+  /** Seconds the first flight lasts, 0 for a body that just falls over. */
+  flight: number;
+  flip: boolean;
+  axis: number;
+}
+
+interface Blast {
+  x: number;
+  y: number;
+  radius: number;
+}
+
+interface Spark {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  age: number;
 }
 
 /**
@@ -93,19 +190,34 @@ export class ForgeUnits {
   private zoom = 1;
   private sprites!: SpriteLayer;
   // visual state per unit slot
-  private seen = new Int8Array(LIMITS.maxUnits + 64).fill(-1); // unit type, or -1
-  private owner = new Int8Array(LIMITS.maxUnits + 64);
-  private x = new Float32Array(LIMITS.maxUnits + 64);
-  private y = new Float32Array(LIMITS.maxUnits + 64);
-  private yaw = new Float32Array(LIMITS.maxUnits + 64);
-  private phase = new Float32Array(LIMITS.maxUnits + 64);
-  private wIdle = new Float32Array(LIMITS.maxUnits + 64);
-  private wRun = new Float32Array(LIMITS.maxUnits + 64);
-  private wFire = new Float32Array(LIMITS.maxUnits + 64);
-  private sinceShot = new Float32Array(LIMITS.maxUnits + 64);
-  private cooldown = new Float32Array(LIMITS.maxUnits + 64);
-  private hp = new Float32Array(LIMITS.maxUnits + 64);
-  private flash = new Float32Array(LIMITS.maxUnits + 64);
+  private seen = new Int8Array(SLOTS).fill(-1); // unit type, or -1
+  private owner = new Int8Array(SLOTS);
+  private x = new Float32Array(SLOTS);
+  private y = new Float32Array(SLOTS);
+  private yaw = new Float32Array(SLOTS);
+  private phase = new Float32Array(SLOTS);
+  private wIdle = new Float32Array(SLOTS);
+  private wRun = new Float32Array(SLOTS);
+  private wFire = new Float32Array(SLOTS);
+  private sinceShot = new Float32Array(SLOTS);
+  private cooldown = new Float32Array(SLOTS);
+  private hp = new Float32Array(SLOTS);
+  /** Seconds since the last visible hit. */
+  private sinceHit = new Float32Array(SLOTS);
+  private torso = new Float32Array(SLOTS); // world yaw of the shoulders
+  private aim = new Float32Array(SLOTS); // world yaw of the last shot
+  private top = new Float32Array(SLOTS); // how far the upper body has gone into the aiming pose
+  private vx = new Float32Array(SLOTS); // smoothed ground velocity
+  private vy = new Float32Array(SLOTS);
+  private leanX = new Float32Array(SLOTS);
+  private leanZ = new Float32Array(SLOTS);
+  private leanVX = new Float32Array(SLOTS);
+  private leanVZ = new Float32Array(SLOTS);
+  private fromX = new Float32Array(SLOTS); // direction the last shot travelled
+  private fromY = new Float32Array(SLOTS);
+  private pose = restPose();
+  private blasts: Blast[] = [];
+  private sparks: Spark[] = [];
   private corpses: Corpse[] = [];
   private time = 0;
 
@@ -134,6 +246,8 @@ export class ForgeUnits {
   reset(): void {
     this.seen.fill(-1);
     this.corpses = [];
+    this.sparks = [];
+    this.blasts = [];
   }
 
   /** `time` is the view clock (stops when the game is paused in capture tools). */
@@ -146,6 +260,20 @@ export class ForgeUnits {
     for (const l of this.layers) if (l) l.n = 0;
   }
 
+  /** Remembers an explosion until the end of the frame, so bodies it leaves are thrown away from it. */
+  blast(x: number, y: number, radius: number): void {
+    this.blasts.push({ x, y, radius });
+  }
+
+  /** A shot fired from (sx, sy) reached unit `i`: it will flinch or fall the way the shot was going. */
+  hitFrom(i: number, sx: number, sy: number): void {
+    const dx = this.x[i] - sx;
+    const dy = this.y[i] - sy;
+    const d = Math.hypot(dx, dy) || 1;
+    this.fromX[i] = dx / d;
+    this.fromY[i] = dy / d;
+  }
+
   /** Advances one unit's animation. Call for every living unit, drawn or not. */
   track(i: number, u: Unit, x: number, y: number, walk: { yaw: number; speed: number } | null = null): void {
     const l = this.layers[u.type];
@@ -154,14 +282,16 @@ export class ForgeUnits {
     if (this.seen[i] !== u.type || this.owner[i] !== u.owner || Math.hypot(x - this.x[i], y - this.y[i]) > 4) {
       this.seen[i] = u.type;
       this.owner[i] = u.owner;
-      this.yaw[i] = walk ? walk.yaw : u.facing;
+      this.yaw[i] = this.torso[i] = this.aim[i] = walk ? walk.yaw : u.facing;
       this.phase[i] = (i * 0.618) % 1;
       this.wIdle[i] = 1;
-      this.wRun[i] = this.wFire[i] = 0;
-      this.sinceShot[i] = 99;
+      this.wRun[i] = this.wFire[i] = this.top[i] = 0;
+      this.vx[i] = this.vy[i] = 0;
+      this.leanX[i] = this.leanZ[i] = this.leanVX[i] = this.leanVZ[i] = 0;
+      this.fromX[i] = this.fromY[i] = 0;
+      this.sinceShot[i] = this.sinceHit[i] = 99;
       this.cooldown[i] = u.cooldown;
       this.hp[i] = u.hp;
-      this.flash[i] = 0;
     }
     this.x[i] = x;
     this.y[i] = y;
@@ -169,30 +299,92 @@ export class ForgeUnits {
     const speed = walk ? walk.speed : Math.hypot(u.x - u.px, u.y - u.py) * SIM_HZ;
     const facing = walk ? walk.yaw : u.facing;
     this.sinceShot[i] += dt;
-    if (u.cooldown > this.cooldown[i]) this.sinceShot[i] = 0;
+    if (u.cooldown > this.cooldown[i]) {
+      this.sinceShot[i] = 0;
+      this.aim[i] = facing;
+    }
     this.cooldown[i] = u.cooldown;
     // the Builder never shoots; it plays the same clip, on a loop, while it works
     if (u.type === UT.Builder && speed < F.walkSpeed && (u.order === Order.Build || u.order === Order.Repair)) {
       if (this.sinceShot[i] > l.asset.meta.clips.fire.frames / l.asset.meta.fps) this.sinceShot[i] = 0;
     }
-    if (u.hp < this.hp[i] - 0.01) this.flash[i] = F.hitFlash.seconds;
+    this.sinceHit[i] += dt;
+    if (u.hp < this.hp[i] - 0.01 && this.sinceHit[i] > F.hit.gap) this.struck(i, u.type, x, y);
     this.hp[i] = u.hp;
-    this.flash[i] = Math.max(0, this.flash[i] - dt);
 
-    let d = (facing - this.yaw[i]) % TAU;
-    if (d > Math.PI) d -= TAU;
-    if (d < -Math.PI) d += TAU;
-    this.yaw[i] += d * (1 - Math.exp(-dt * F.turnRate));
+    const firing = this.sinceShot[i] < 0.25;
+    const moving = speed > F.walkSpeed && !firing;
+    const aiming = this.sinceShot[i] < (moving ? F.aimHoldMoving : F.aimHold);
+
+    // the shoulders turn first and the legs follow; on the move they can stay on the last target
+    const before = this.yaw[i];
+    this.yaw[i] += wrap(facing - before) * (1 - Math.exp(-dt * F.turnRate.legs));
+    const off = wrap(this.aim[i] - facing);
+    const holds = aiming && (!moving || Math.abs(off) < F.maxTwist * 1.4);
+    this.torso[i] += wrap((moving && holds ? this.aim[i] : facing) - this.torso[i]) * (1 - Math.exp(-dt * F.turnRate.torso));
+    this.torso[i] = this.yaw[i] + clamp(wrap(this.torso[i] - this.yaw[i]), -F.maxTwist, F.maxTwist);
 
     // the run cycle advances with ground covered, so planted feet stay planted
     this.phase[i] = (this.phase[i] + (speed * dt) / (l.asset.meta.stride * this.size(u.type))) % 1;
-    const aiming = this.sinceShot[i] < F.aimHold;
-    const run = speed > F.walkSpeed && !(this.sinceShot[i] < 0.25) ? 1 : 0;
-    const fire = !run && aiming ? 1 : 0;
-    const k = 1 - Math.exp(-dt * F.blendRate * (fire ? 1.8 : 1));
+    const run = moving ? Math.min(1, 0.4 + (0.6 * speed) / (F.fullRun * UNIT_STATS[u.type as UnitType].speed)) : 0;
+    const fire = !moving && aiming ? 1 : 0;
+    const rate = F.blendRate * (1 + F.blendSpread * (((i * 13) % 11) / 5 - 1));
+    const k = 1 - Math.exp(-dt * rate * (fire ? 1.8 : 1));
     this.wRun[i] += (run - this.wRun[i]) * k;
     this.wFire[i] += (fire - this.wFire[i]) * k;
-    this.wIdle[i] += (1 - run - fire - this.wIdle[i]) * k;
+    this.wIdle[i] = Math.max(0, 1 - this.wRun[i] - this.wFire[i]);
+    this.top[i] += ((holds ? 1 : 0) - this.top[i]) * (1 - Math.exp(-dt * rate * (holds ? 1.8 : 0.7)));
+
+    this.lean(i, u.type, speed, facing, dt > 0 ? wrap(this.yaw[i] - before) / dt : 0);
+  }
+
+  /** Springs the body toward the lean its change of speed and direction asks for. */
+  private lean(i: number, type: number, speed: number, heading: number, turning: number): void {
+    const L = F.lean;
+    const by = F.leanBy[type];
+    const tx = Math.cos(heading) * speed;
+    const ty = Math.sin(heading) * speed;
+    const ax = tx - this.vx[i];
+    const ay = ty - this.vy[i];
+    const f = 1 - Math.exp(-this.dt * L.follow);
+    this.vx[i] += ax * f;
+    this.vy[i] += ay * f;
+    const c = Math.cos(this.yaw[i]);
+    const s = Math.sin(this.yaw[i]);
+    const wantX = clamp((ax * c + ay * s) * by.start, -L.max, L.max);
+    const wantZ = clamp((ay * c - ax * s) * by.start + turning * speed * by.turn, -L.max, L.max);
+    // two half steps keep the spring steady at low frame rates
+    const dt = this.dt / 2;
+    for (let n = 0; n < 2; n++) {
+      this.leanVX[i] += ((wantX - this.leanX[i]) * L.stiffness - this.leanVX[i] * L.damping) * dt;
+      this.leanVZ[i] += ((wantZ - this.leanZ[i]) * L.stiffness - this.leanVZ[i] * L.damping) * dt;
+      this.leanX[i] = clamp(this.leanX[i] + this.leanVX[i] * dt, -L.max, L.max);
+      this.leanZ[i] = clamp(this.leanZ[i] + this.leanVZ[i] * dt, -L.max, L.max);
+    }
+  }
+
+  /** A living unit lost health: flash, jolt, and sparks if it carries a shield. */
+  private struck(i: number, type: number, x: number, y: number): void {
+    this.sinceHit[i] = 0;
+    const jolt = F.hit.jolt[type];
+    const fc = Math.cos(this.yaw[i]);
+    const fs = Math.sin(this.yaw[i]);
+    this.leanVX[i] += jolt * (this.fromX[i] * fc + this.fromY[i] * fs);
+    this.leanVZ[i] += jolt * (this.fromY[i] * fc - this.fromX[i] * fs);
+    if (type !== UT.Brute || this.px < 9) return;
+    const S = F.shieldSparks;
+    const a = this.torso[i];
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    for (let n = 0; n < S.count && this.sparks.length < S.max; n++) {
+      const dir = a + (Math.random() - 0.5) * 2.4;
+      const v = S.speed * (0.5 + Math.random() * 0.7);
+      const side = S.side + (Math.random() - 0.5) * 0.5;
+      this.sparks.push({
+        x: x + c * S.ahead - s * side, y: S.height * (0.6 + Math.random() * 0.6), z: y + s * S.ahead + c * side,
+        vx: Math.cos(dir) * v, vy: 1 + Math.random() * 3.5, vz: Math.sin(dir) * v, age: Math.random() * 0.04,
+      });
+    }
   }
 
   /** Call for a slot whose unit is not alive. Leaves a body if one was there last frame. */
@@ -202,7 +394,32 @@ export class ForgeUnits {
     this.seen[i] = -1;
     if (!visible(this.x[i], this.y[i])) return;
     if (this.corpses.length >= F.corpse.max) this.corpses.shift();
-    this.corpses.push({ type, owner: this.owner[i], x: this.x[i], y: this.y[i], yaw: this.yaw[i], age: 0 });
+    const C = F.corpse;
+    const T = F.thrown;
+    const x = this.x[i];
+    const y = this.y[i];
+    // it keeps some of its speed and is knocked along by the last shot
+    const body: Corpse = {
+      type, owner: this.owner[i], x, y, yaw: this.yaw[i], age: 0, h: 0, vh: 0, flight: 0, flip: false, axis: 0,
+      vx: this.vx[i] * C.keepSpeed + this.fromX[i] * C.knock,
+      vy: this.vy[i] * C.keepSpeed + this.fromY[i] * C.knock,
+    };
+    for (const b of this.blasts) {
+      const d = Math.hypot(x - b.x, y - b.y);
+      const near = 1 - d / (b.radius * T.reach);
+      if (near < 0) continue;
+      const a = d > 0.05 ? Math.atan2(y - b.y, x - b.x) : Math.random() * TAU;
+      const r = 0.8 + Math.random() * 0.4;
+      const speed = (T.speed[0] + (T.speed[1] - T.speed[0]) * near) * r;
+      body.vx = Math.cos(a) * speed;
+      body.vy = Math.sin(a) * speed;
+      body.vh = (T.up[0] + (T.up[1] - T.up[0]) * near) * r;
+      body.flight = (2 * body.vh) / T.gravity;
+      body.flip = body.vh > T.flipUp;
+      body.axis = a;
+      break;
+    }
+    this.corpses.push(body);
   }
 
   private frame(c: Clip, seconds: number, fps: number): number {
@@ -218,49 +435,47 @@ export class ForgeUnits {
     const fIdle = this.frame(clips.idle, this.time * (0.92 + ((i * 7) % 16) / 100) + i * 0.37, fps);
     const fRun = clips.run.start + this.phase[i] * clips.run.frames;
     const fFire = this.frame(clips.fire, this.sinceShot[i], fps);
-    // two poses fit in an instance, so remove the weakest of the three evenly. This never pops.
-    const lo = Math.min(this.wIdle[i], this.wRun[i], this.wFire[i]);
-    const wi = this.wIdle[i] - lo;
-    const wr = this.wRun[i] - lo;
-    const wf = this.wFire[i] - lo;
-    let a = fIdle;
-    let b = fRun;
-    let wb = wr;
-    let wa = wi;
-    if (wf > 0 || (wi === 0 && wr === 0)) {
-      b = fFire;
-      wb = wf;
-      if (wr > wi) {
-        a = fRun;
-        wa = wr;
-      }
-    }
-    const w = wb / Math.max(1e-5, wa + wb);
     const s = this.size(type);
-    const flash = (this.flash[i] / F.hitFlash.seconds) * F.hitFlash.strength;
-    l.add(x, 0, y, s, this.yaw[i], a, b, w, flash, col, shade * (1 - (((i * 37) % 17) / 17) * F.variation));
+    const q = this.pose;
+    const hurt = Math.max(0, 1 - this.sinceHit[i] / F.hit.seconds);
+    q.idle = fIdle;
+    q.run = fRun;
+    q.fire = fFire;
+    q.flash = hurt * hurt * F.hit.strength;
+    q.legRun = this.wRun[i];
+    q.legFire = this.wFire[i];
+    q.topFire = Math.max(this.wFire[i], this.top[i]);
+    q.topRun = Math.min(this.wRun[i], 1 - q.topFire);
+    q.twist = wrap(this.torso[i] - this.yaw[i]);
+    q.leanX = this.leanX[i];
+    q.leanZ = this.leanZ[i];
+    q.squash = hurt * F.hit.squash;
+    l.add(x, 0, y, s, this.yaw[i], q, col, shade * (1 - (((i * 37) % 17) / 17) * F.variation));
 
     if (this.px < 9 || shade < 1) return;
-    const cs = Math.cos(this.yaw[i]) * s;
-    const sn = Math.sin(this.yaw[i]) * s;
+    // where a named point of the upper body is, with its turn and lean
+    const cs = Math.cos(this.torso[i]) * s;
+    const sn = Math.sin(this.torso[i]) * s;
+    const lx = (Math.cos(this.yaw[i]) * q.leanX - Math.sin(this.yaw[i]) * q.leanZ) * s;
+    const lz = (Math.sin(this.yaw[i]) * q.leanX + Math.cos(this.yaw[i]) * q.leanZ) * s;
     if (!quiet) {
       const p = sockets.muzzle[Math.floor(fFire)];
-      this.muzzle(type, this.sinceShot[i], x + p[0] * cs - p[2] * sn, p[1] * s, y + p[0] * sn + p[2] * cs, this.yaw[i]);
+      this.muzzle(type, this.sinceShot[i], x + p[0] * cs - p[2] * sn + p[1] * lx, p[1] * s, y + p[0] * sn + p[2] * cs + p[1] * lz, this.torso[i]);
     }
-    if (type === UT.Raider) {
+    const thrust = this.wRun[i];
+    if (type === UT.Raider && thrust > 0.1) {
       const jet = F.jet;
-      const power = Math.max(jet.idle, this.wRun[i]) * (0.86 + 0.14 * Math.sin(this.time * 61 + i * 2.1));
-      const f = Math.floor(w > 0.5 ? b : a);
+      const L = jet.length * thrust * (0.86 + 0.14 * Math.sin(this.time * 61 + i * 2.1));
+      const f = Math.floor(fRun);
+      const bx = Math.cos(this.yaw[i]) * L;
+      const bz = Math.sin(this.yaw[i]) * L;
       for (const key of ['jetL', 'jetR']) {
         const p = sockets[key][f];
-        const wx = x + p[0] * cs - p[2] * sn;
-        const wz = y + p[0] * sn + p[2] * cs;
+        const wx = x + p[0] * cs - p[2] * sn + p[1] * lx;
+        const wz = y + p[0] * sn + p[2] * cs + p[1] * lz;
         const wy = p[1] * s;
-        const L = jet.length * power;
-        const ex = wx - Math.cos(this.yaw[i]) * L;
-        const ez = wz - Math.sin(this.yaw[i]) * L;
-        this.sprites.add(SPRITE.Soft, wx, wy, wz, ex, wy - L * 0.3, ez, jet.width * (0.7 + 0.5 * power), rgb(jet.color), 0.75 * power + 0.1);
-        this.sprites.add(SPRITE.Soft, wx, wy, wz, wx + (ex - wx) * 0.45, wy - L * 0.13, wz + (ez - wz) * 0.45, jet.width * 0.6, rgb(jet.core), 0.9 * power);
+        this.sprites.add(SPRITE.Soft, wx, wy, wz, wx - bx, wy - L * 0.3, wz - bz, jet.width, rgb(jet.color), 0.7 * thrust);
+        this.sprites.add(SPRITE.Soft, wx, wy, wz, wx - bx * 0.4, wy - L * 0.12, wz - bz * 0.4, jet.width * 0.55, rgb(jet.core), 0.8 * thrust);
       }
     }
   }
@@ -285,26 +500,80 @@ export class ForgeUnits {
   /** A still figure, used on bunker roofs to show what the bunker makes. */
   statue(type: number, x: number, y: number, z: number, scale: number, yaw: number, col: readonly number[], shade: number): void {
     const l = this.layers[type]!;
-    l.add(x, y, z, scale, yaw, l.asset.meta.clips.idle.start, 0, 0, 0, col, shade);
+    const q = Object.assign(this.pose, REST);
+    q.idle = l.asset.meta.clips.idle.start;
+    l.add(x, y, z, scale, yaw, q, col, shade);
   }
 
-  drawCorpses(team: ReadonlyArray<readonly number[]>, visible: (x: number, y: number) => boolean): void {
+  drawCorpses(team: ReadonlyArray<readonly number[]>, visible: (x: number, y: number) => boolean, solid: (x: number, y: number) => boolean): void {
     const c = F.corpse;
+    const T = F.thrown;
+    const dt = this.dt;
+    const q = Object.assign(this.pose, REST);
     let keep = 0;
     for (const b of this.corpses) {
-      b.age += this.dt;
+      b.age += dt;
       const l = this.layers[b.type]!;
       const { clips, fps } = l.asset.meta;
       const down = clips.death.frames / fps;
-      const sink = Math.max(0, (b.age - down - c.lie) / c.sink);
+      const sink = Math.max(0, (b.age - Math.max(down, b.flight) - c.lie) / c.sink);
       if (sink >= 1) continue;
       this.corpses[keep++] = b;
+      if (Math.abs(b.vx) + Math.abs(b.vy) > 0.05) {
+        const nx = b.x + b.vx * dt;
+        const ny = b.y + b.vy * dt;
+        // a body that meets a wall drops at its foot
+        if (solid(nx, ny)) b.vx = b.vy = 0;
+        else {
+          b.x = nx;
+          b.y = ny;
+        }
+      }
+      if (b.h > 0 || b.vh > 0) {
+        b.vh -= T.gravity * dt;
+        b.h += b.vh * dt;
+        if (b.h <= 0) {
+          b.h = 0;
+          b.vh = b.vh < -3 ? -b.vh * T.bounce : 0;
+        }
+      } else {
+        const f = Math.exp(-dt * c.friction);
+        b.vx *= f;
+        b.vy *= f;
+      }
       if (!visible(b.x, b.y)) continue;
+      // in the air the fall is stretched so it finishes just after landing
+      const air = Math.min(b.age, b.flight);
+      const t = b.flight ? (air / b.flight) * down * T.pose + Math.max(0, b.age - b.flight) : b.age;
+      const turn = b.flip && b.age < b.flight ? air / b.flight : 0;
       const dark = 1 - (1 - c.darken) * Math.min(1, b.age / down);
-      const f = this.frame(clips.death, b.age, fps);
-      l.add(b.x, -c.depth * sink * sink, b.y, this.size(b.type), b.yaw, f, f, 0, 0, team[b.owner], dark);
+      q.idle = this.frame(clips.death, t, fps);
+      q.tumble = turn * TAU;
+      q.axis = b.axis;
+      l.add(b.x, b.h - c.depth * sink * sink, b.y, this.size(b.type), b.yaw, q, team[b.owner], dark);
     }
     this.corpses.length = keep;
+    this.blasts.length = 0;
+    this.drawSparks();
+  }
+
+  private drawSparks(): void {
+    const S = F.shieldSparks;
+    const dt = this.dt;
+    const color = rgb(S.color);
+    let keep = 0;
+    for (const p of this.sparks) {
+      p.age += dt;
+      if (p.age > S.seconds) continue;
+      this.sparks[keep++] = p;
+      p.vy -= S.gravity * dt;
+      p.x += p.vx * dt;
+      p.y = Math.max(0.05, p.y + p.vy * dt);
+      p.z += p.vz * dt;
+      const fade = 1 - p.age / S.seconds;
+      this.sprites.add(SPRITE.Soft, p.x, p.y, p.z, p.x - p.vx * S.tail, p.y - p.vy * S.tail, p.z - p.vz * S.tail, S.width, color, fade);
+    }
+    this.sparks.length = keep;
   }
 
   end(): void {

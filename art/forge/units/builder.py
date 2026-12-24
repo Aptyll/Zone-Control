@@ -4,12 +4,12 @@ import math
 from mathutils import Matrix, Vector
 from kit import trs, rot
 import trooper
-from trooper import limbs, base, foot
+from trooper import limbs, base, ease, fall, foot
 
 NAME = 'builder'
 HEIGHT = 1.72
 D = dict(trooper.D, gripL=(0.30, 0.01, -0.02))
-STRIDE = trooper.STRIDE
+STRIDE = 2.10
 
 
 def model(B):
@@ -75,6 +75,40 @@ def clip_fire(t):
     return P
 
 
-CLIPS = {'idle': (trooper.clip_idle, 48, True), 'run': (trooper.clip_run, 24, True),
-         'fire': (clip_fire, 24, False), 'death': (trooper.clip_death, 30, False)}
+def clip_run(t):
+    """A loaded trot: short bouncy steps, the big pack rocking from side to side."""
+    return trooper.run(t, STRIDE, hip=.715, bob=.07, sway=.06, twist=12, hips=9, roll=11, pitch=(10, 11), lift=.22, y=.17, duty=.32)
+
+
+def clip_death(t):
+    """The pack wins: stumbles a step, pitches flat on its front, and the pack thumps down after it."""
+    P = base(.3)
+    hit = math.sin(min(1, t / .14) * math.pi) if t < .14 else 0
+    f = fall(.10, .52, t)
+    b = math.sin(max(0, min(1, (t - .52) / .16)) * math.pi)
+    st = ease(.02, .26, t)
+    P['pelvis'] = trs((.10 * hit + .46 * f, 0, .71 - .47 * f + .05 * b), (7 * f - 4 * b, 4 + 80 * f - 7 * b, -12 + 6 * f))
+    P['torso'] = rot(0, 5 + 10 * hit - 2 * f + 4 * b, 5 - 6 * f)
+    P['head'] = rot(6 * f, -4 + 10 * hit - 38 * f, 8 + 22 * f)
+    pel = P['pelvis']
+    for S, s, x0, dz in (('L', 1, .13 + .30 * st, -.64), ('R', -1, -.13, -.68)):
+        g = foot(x0, s * .20, .12 + .08 * math.sin(st * math.pi) * (s > 0), 20 * f, s * 8)
+        m = g.lerp(pel @ trs((-.04, s * (.16 + .08 * f), dz), (0, 20, s * 16)), ease(.16, .50, t))
+        m.translation.z = max(m.translation.z, .12)
+        P['foot' + S] = m
+    P['weapon_world'] = True
+    W0 = base(.3)['pelvis'] @ Matrix.Translation(Vector(D['torso'])) @ base(.3)['torso'] @ base(.3)['weapon']
+    k = ease(.10, .48, t)
+    m = W0.lerp(Matrix.Translation(Vector((.98, -.42, .05))) @ rot(90, 0, 40), k)
+    m.translation.z = max(.05, m.translation.z + .22 * math.sin(k * math.pi))
+    P['weapon'] = m
+    if t > .08:
+        k2 = ease(.08, .42, t)
+        P['handL'] = Vector((.38, .20, .36)).lerp(Vector((.12, .52, .84 - .03 * b)), k2)
+        P['handR'] = Vector((.24, -.24, .34)).lerp(Vector((.12, -.50, .88 - .03 * b)), k2)
+    return P
+
+
+CLIPS = {'idle': (trooper.clip_idle, 48, True), 'run': (clip_run, 24, True),
+         'fire': (clip_fire, 24, False), 'death': (clip_death, 30, False)}
 BIND = trooper.BIND

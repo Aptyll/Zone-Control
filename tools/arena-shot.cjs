@@ -34,6 +34,11 @@ const SCENES = {
   enemybunker: `g.noFog=false; const b1=bunker(1,3,7); run(4); man(1,b1,[0,0,0,0]); run(150); alone(); army(0,3,[2],87.5,+(t||170),1.57).forEach(i=>w.units[i].hp=9999); run(60); look(87.5,181,30);`,
   entering: `const b1=bunker(0,3,7); alone(); run(2); man(0,b1,[0,2,0,3]); run(+(t||26)); look(87.5,189,44);`,
   empty: `bunker(0,3,7); alone(); run(2); look(87.5,186,+(t||44));`,
+  // FRAMES=120: every infantry type runs, turns a corner and stops (t is the zoom)
+  walk: `alone(); [0,1,2,3,5].forEach((k,i)=>{ const ids=[0,1,2].map(j=>{ const u=w.spawnUnit(0,k,64-j*3.2,92+i*3.4); u.facing=0; return u.id; }); w.issue({t:'move',player:0,units:ids,x:88,y:92+i*3.4,attack:false}); cue[85]??=[]; (cue[85].l??=[]).push(()=>w.issue({t:'move',player:0,units:ids,x:70,y:104+i*3,attack:false})); const l=cue[85].l; cue[85]=()=>l.forEach(f=>f()); cue[85].l=l; }); look(78,99,+(t||14));`,
+  // FRAMES=90: two lines trade shots, then a nuke lands on the right one
+  blast: `alone(); const a=army(0,20,[2,0,1,3],70,100,0), b=army(1,36,[0,2,1,3],86,100,3.14); go(0,a,86,100); go(1,b,70,100); run(20); cue[30]=()=>{ const c=b.map(i=>w.units[i]).filter(u=>u.alive); w.nukes.push({owner:0,x:c.reduce((s,u)=>s+u.x,0)/c.length+2,y:100,launchTick:w.tick,detonateTick:w.tick+1}); }; look(80,99,+(t||20));`,
+  bars: `alone(); bunker(0,3,4).hp*=0.72; bunker(1,4,4).hp*=0.4; const b3=bunker(2,5,4); b3.hp*=0.12; const b4=build(0,1,76,124); b4.built=false; b4.progress=0.6; [0,1,2,3,5,4].forEach((k,i)=>[0.95,0.75,0.5,0.2].forEach((f,j)=>{ const u=w.spawnUnit(j,k,84+i*4,124+j*3); u.hp*=f; u.facing=0.3; })); run(2); g.view.lostUnit?.fill(0); look(97,122,+(t||20));`,
   // bunkers at each step of being built, then at each step of being hurt
   building: `[.05,.3,.5,.7,.9,.975].forEach((v,i)=>{ const s=bunker(0,1+i%3,4+Math.floor(i/3)); s.built=false; s.progress=v; s.hp=s.maxHp*(.1+.9*v); }); alone(); run(2); look(62.5,125,24);`,
   hurt: `[.95,.65,.4,.15].forEach((v,i)=>{ bunker(0,1+i,7).hp*=v; }); alone(); run(+(t||90)); look(75,184,20);`,
