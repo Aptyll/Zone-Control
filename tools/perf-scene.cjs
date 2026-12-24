@@ -32,6 +32,9 @@ const { UNITS = 800, SECONDS = 8, SHOTS, RENDERER = 'three' } = process.env;
     g.stop();
     g.audio = null;
     g.hud.hideOverlay();
+    // loading takes a different time every run, and these clocks were running meanwhile
+    g.view.time = 0;
+    if (g.view.kit) g.view.kit.clock = g.view.lastTime = 0;
     window.reseed();
     g.restart({}, stressScenario(units));
     g.cam.x = g.cam.y = 100;
