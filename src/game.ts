@@ -196,10 +196,12 @@ export class Game {
       }
       case 'structDeath': {
         const col = TEAM_LIGHT[ev.owner];
-        fx.burst(ev.x, ev.y, 70, 16, 1.2, 0.6, col);
-        fx.burst(ev.x, ev.y, 40, 10, 1.5, 0.5, '#ffb347');
-        fx.flash(ev.x, ev.y, ev.size * 3.5, 0.6, '#ffd9a0');
-        fx.ring(ev.x, ev.y, ev.size, ev.size * 4, 0.8, col, 0.5);
+        if (!drawn) {
+          fx.burst(ev.x, ev.y, 70, 16, 1.2, 0.6, col);
+          fx.burst(ev.x, ev.y, 40, 10, 1.5, 0.5, '#ffb347');
+          fx.flash(ev.x, ev.y, ev.size * 3.5, 0.6, '#ffd9a0');
+          fx.ring(ev.x, ev.y, ev.size, ev.size * 4, 0.8, col, 0.5);
+        }
         if (ev.killer === me && ev.bounty > 0) fx.text(ev.x, ev.y, `+${ev.bounty}`, '#6fd3ff', 1.6, 1.6);
         if (this.onScreen(ev.x, ev.y)) fx.shake = Math.min(1, fx.shake + 0.6);
         this.audio?.structDeath(this.onScreen(ev.x, ev.y));

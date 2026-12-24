@@ -15,6 +15,7 @@ import { FORGE } from './forge/flag';
 import { ArenaMap, studioLight } from './arena';
 import { steamPuffs } from '../steam';
 import { DoorWalk } from './arena/doorWalk';
+import { BunkerLife } from './arena/bunkerLife';
 import { Garrison } from './arena/garrison';
 import { ARENA } from './arena/style';
 import { createForgeFog } from './forge/map/fog';
@@ -86,6 +87,10 @@ export class ThreeView implements WorldView {
   private doors = new DoorWalk();
   /** Who goes in and out of bunkers, and the guns in their slits. The quarry's bunkers have no slits. */
   private garrison = FORGE ? null : new Garrison();
+  /** Bunkers going up, burning and coming down. */
+  private life: BunkerLife | null = null;
+  /** Destroyed bunkers that already came down, because two can stand on one spot after another. */
+  private fallen = new Set<number>();
   private lastTime = 0;
   /** Set once the infantry models have loaded. Until then units use the simple shapes in models.ts. */
   infantry: ForgeUnits | null = null;
@@ -120,6 +125,7 @@ export class ThreeView implements WorldView {
       this.map = new ArenaMap(this.gl, this.scene, this.corners());
     }
     this.siege = new SiegeArt(this.scene, pitch, FORGE ? EARTH : CLEAN);
+    if (this.map instanceof ArenaMap) this.life = new BunkerLife(this.map, this.siege, this.glow);
     const infantry = new ForgeUnits();
     void infantry.load().then(
       () => {
@@ -166,6 +172,14 @@ export class ThreeView implements WorldView {
   onSimEvent(ev: SimEvent, game: Game): boolean {
     if (ev.t === 'nukeBlast') this.scorches.push({ x: ev.x, y: ev.y, born: this.time });
     if (ev.t === 'shot' && ev.unit >= 0 && this.garrison) this.garrison.fired(ev.unit, game.world.units[ev.unit], game.world);
+    if (ev.t === 'structDeath' && ev.type === ST.Bunker && this.life && game.isVisibleAt(ev.x, ev.y)) {
+      const s = game.world.structures.find((q) => !q.alive && q.type === ST.Bunker && q.owner === ev.owner && q.x === ev.x && q.y === ev.y && !this.fallen.has(q.id));
+      if (s) {
+        this.fallen.add(s.id);
+        this.life.destroyed(s, this.team[s.owner], this.toneOf(s));
+        return true;
+      }
+    }
     return this.siege.onEvent(ev, game);
   }
 
@@ -191,6 +205,8 @@ export class ThreeView implements WorldView {
     this.siege.reset();
     this.doors.reset();
     this.garrison?.reset();
+    this.life?.reset();
+    this.fallen.clear();
     this.buildRocks();
   }
 
@@ -260,7 +276,7 @@ export class ThreeView implements WorldView {
     this.addCrystals(game);
     this.addWatchtower(w);
     for (const p of steamPuffs(this.time)) this.sprites.add(SPRITE.Soft, p.x, p.up, p.y, p.x, p.up, p.y, p.size, STEAM, p.alpha);
-    this.addStructures(game);
+    this.addStructures(game, dt);
     this.garrison?.begin();
     this.addUnits(game, alpha, dt);
     this.infantry?.drawCorpses(this.team, (x, y) => game.isVisibleAt(x, y));
@@ -373,8 +389,14 @@ export class ThreeView implements WorldView {
     this.garrison?.endFrame();
   }
 
-  private addStructures(game: Game): void {
+  private toneOf(s: World['structures'][number]): number {
+    const st = S.structure;
+    return (s.built ? 1 : st.unbuiltShade) * (s.retired ? st.retiredShade : 1);
+  }
+
+  private addStructures(game: Game, dt: number): void {
     if (!this.map.loaded) return;
+    this.life?.begin();
     // wide enough that a tile's edge line does not vanish while its bunker is just off screen
     const b = game.cam.bounds(TILE);
     const st = S.structure;
@@ -383,18 +405,28 @@ export class ThreeView implements WorldView {
       if (s.x < b.x0 || s.x > b.x1 || s.y < b.y0 || s.y > b.y1) continue;
       const vis = game.structVisibility(s.id);
       if (!vis) continue;
-      const tone = (vis === 2 ? st.rememberedShade : 1) * (s.built ? 1 : st.unbuiltShade) * (s.retired ? st.retiredShade : 1);
+      let tone = (vis === 2 ? st.rememberedShade : 1) * this.toneOf(s);
       const col = this.team[s.owner];
+      const top = this.map.roof(s.type, s.half);
+      if (s.type === ST.Bunker && this.life) {
+        const lit = this.life.step(s, vis === 1, col, tone, dt);
+        if (lit < 0) {
+          this.addStructureMarks(game, s, vis, top);
+          continue;
+        }
+        tone *= st.unbuiltShade + (1 - st.unbuiltShade) * lit;
+      }
       // the enemy's timer stays hidden when the bunker is only remembered
       const ready = s.built && vis === 1 ? spawnFraction(s) : undefined;
       this.map.addStructure(s.type, s.x, s.y, s.half, col, tone, s.built ? 1 : s.progress, this.time, ready, s, vis === 1 ? this.garrison?.light(s.id) : 0);
-      const top = this.map.roof(s.type, s.half);
       if (FORGE && s.type === ST.Bunker && s.built) this.addTurntable(game, s, top, tone, ready);
       if (s.type === ST.Shield && s.built) {
         this.gems.add(s.x, 1.45 + Math.sin(this.time * 2 + s.x) * 0.1, s.y, 0.36, 0.56, 0.36, this.time, this.teamLight[s.owner], 1.2 * tone);
       }
       this.addStructureMarks(game, s, vis, top);
     }
+    this.life?.wreckage(dt, (x, y) => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1, (x, y, half) => game.world.structures.some(
+      (s) => s.alive && Math.abs(s.x - x) < s.half + half && Math.abs(s.y - y) < s.half + half && game.structVisibility(s.id) > 0));
   }
 
   /** The quarry bunker shows a figure of the unit it makes, inside a ring that fills until the next one. */

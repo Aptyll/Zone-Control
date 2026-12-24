@@ -34,6 +34,12 @@ const SCENES = {
   enemybunker: `g.noFog=false; const b1=bunker(1,3,7); run(4); man(1,b1,[0,0,0,0]); run(150); alone(); army(0,3,[2],87.5,+(t||170),1.57).forEach(i=>w.units[i].hp=9999); run(60); look(87.5,181,30);`,
   entering: `const b1=bunker(0,3,7); alone(); run(2); man(0,b1,[0,2,0,3]); run(+(t||26)); look(87.5,189,44);`,
   empty: `bunker(0,3,7); alone(); run(2); look(87.5,186,+(t||44));`,
+  // bunkers at each step of being built, then at each step of being hurt
+  building: `[.05,.3,.5,.7,.9,.975].forEach((v,i)=>{ const s=bunker(0,1+i%3,4+Math.floor(i/3)); s.built=false; s.progress=v; s.hp=s.maxHp*(.1+.9*v); }); alone(); run(2); look(62.5,125,24);`,
+  hurt: `[.95,.65,.4,.15].forEach((v,i)=>{ bunker(0,1+i,7).hp*=v; }); alone(); run(+(t||90)); look(75,184,20);`,
+  // FRAMES=260: twelve times as fast as a real build
+  assemble: `const s=bunker(0,3,7); s.built=false; s.progress=.0; alone(); run(1); look(87.5,186,40); for(let i=2;i<230;i++) cue[i]=()=>{ if(!s.built){ s.progress=Math.min(1,s.progress+1/220); s.hp=s.maxHp*(.1+.9*s.progress); if(s.progress>=1) s.built=true; } };`,
+  collapse: `const s=bunker(0,3,7); alone(); run(2); man(0,s,[0,0,3,2]); run(80); s.hp=s.maxHp*.12; const e=army(1,14,[0,2,1],87.5,171,1.57); go(1,e,87.5,180); run(+(t||50)); look(87.5,184,34); cue[40]=()=>w.destroyStruct(s,1);`,
   tower: `army(0,1,[4],92,106,0); run(10); look(100,101,26);`,
   opening: `run(150); look(37.5,180,14);`,
   siege: `const a=army(0,5,[4],88,104,0), b=army(1,24,[0,2,1],112,104,3.14); go(0,a,112,104); go(1,b,88,104); w.nukes.push({ owner: 0, x: 110, y: 90, launchTick: w.tick, detonateTick: w.tick + 80 }); run(+(t||75)); look(100,100,22);`,
