@@ -3,6 +3,7 @@ import {
   UPGRADES, UT, statsOf, type AIParams, type Difficulty, type StructType, type UnitType,
 } from '../config';
 import { Order, type Crystal, type Structure, type Unit } from './entities';
+import { hypot, sq } from './exact';
 import { ringAt, startPositions } from './map';
 import { World } from './world';
 
@@ -137,7 +138,7 @@ export class AIController {
   private sumValue(w: World, units: Unit[], x: number, y: number, r: number): number {
     let v = 0;
     const r2 = r * r;
-    for (const u of units) if ((u.x - x) ** 2 + (u.y - y) ** 2 <= r2) v += this.value(w, u);
+    for (const u of units) if (sq(u.x - x) + sq(u.y - y) <= r2) v += this.value(w, u);
     return v;
   }
 
@@ -238,7 +239,7 @@ export class AIController {
       const b = nearest(myBunkers, c, c)!;
       const dx = c - b.x;
       const dy = c - b.y;
-      const d = Math.hypot(dx, dy) || 1;
+      const d = hypot(dx, dy) || 1;
       // Units are free, so a full army that has nothing to attack goes and fights for the middle: kills are the income.
       const contest = this.p.contestCenter && main.length >= this.p.attackArmyMin;
       const reach = contest ? Math.max(0, d - this.p.contestCenter) : Math.min(d * 0.6, this.p.gatherDistance);
@@ -250,7 +251,7 @@ export class AIController {
 
     // rally new units toward the current goal (spec: rally toward the current target)
     const rally = goal;
-    if (Math.hypot(rally.x - this.lastRally.x, rally.y - this.lastRally.y) > 6 || myBunkers.length !== this.rallyBunkers) {
+    if (hypot(rally.x - this.lastRally.x, rally.y - this.lastRally.y) > 6 || myBunkers.length !== this.rallyBunkers) {
       this.rallyBunkers = myBunkers.length;
       w.issue({ t: 'rally', player: this.player, x: rally.x, y: rally.y });
       this.lastRally = { x: rally.x, y: rally.y };
@@ -298,9 +299,9 @@ export class AIController {
     for (const b of candidates) {
       if (!graceOver && !w.players[b.owner].isAI) continue;
       let dOwn = Infinity;
-      for (const m of myBunkers) dOwn = Math.min(dOwn, Math.hypot(m.x - b.x, m.y - b.y));
+      for (const m of myBunkers) dOwn = Math.min(dOwn, hypot(m.x - b.x, m.y - b.y));
       if (dOwn > reach) continue;
-      const dist = Math.hypot(b.x - cx, b.y - cy) * 0.6 + Math.hypot(b.x - home.x, b.y - home.y) * 0.4;
+      const dist = hypot(b.x - cx, b.y - cy) * 0.6 + hypot(b.x - home.x, b.y - home.y) * 0.4;
       let score = (1 - b.hpFrac) * 2 + 1 / (1 + dist / 50) + this.grudge[b.owner] * 0.08;
       if (this.difficulty !== 'easy' && b.owner === leader && most >= 3) score += 0.15;
       if (helped.includes(b)) score += AI_DEFEND.joinPartner;
@@ -327,10 +328,10 @@ export class AIController {
   /** Whether a partner has a real force at this bunker. */
   private partnerNear(w: World, b: EnemyBunker): boolean {
     let n = 0;
-    const r2 = AI_RADIUS.enemies ** 2;
+    const r2 = sq(AI_RADIUS.enemies);
     for (let i = 0; i < w.unitHigh; i++) {
       const u = w.units[i];
-      if (u.alive && u.owner !== this.player && u.type !== UT.Builder && w.allied(u.owner, this.player) && (u.x - b.x) ** 2 + (u.y - b.y) ** 2 < r2) n++;
+      if (u.alive && u.owner !== this.player && u.type !== UT.Builder && w.allied(u.owner, this.player) && sq(u.x - b.x) + sq(u.y - b.y) < r2) n++;
     }
     return n >= AI_DEFEND.joinMin;
   }
@@ -357,7 +358,7 @@ export class AIController {
     const added: number[] = [];
     if (have < need) {
       const pool = main.filter((u) => !this.defenders.has(u.id));
-      pool.sort((a, b) => (a.x - site.x) ** 2 + (a.y - site.y) ** 2 - ((b.x - site.x) ** 2 + (b.y - site.y) ** 2));
+      pool.sort((a, b) => sq(a.x - site.x) + sq(a.y - site.y) - (sq(b.x - site.x) + sq(b.y - site.y)));
       for (const u of pool) {
         if (have >= need) break;
         this.defenders.add(u.id);
@@ -371,7 +372,7 @@ export class AIController {
         ? [...this.defenders]
         : added.concat([...this.defenders].filter((id) => {
           const u = w.units[id];
-          return u.order === Order.Idle && Math.hypot(u.x - site.x, u.y - site.y) > 10 && !added.includes(id);
+          return u.order === Order.Idle && hypot(u.x - site.x, u.y - site.y) > 10 && !added.includes(id);
         }));
       if (ids.length) w.issue({ t: 'move', player: this.player, units: ids, x: site.x, y: site.y, attack: true });
       this.lastDefendOrder = w.tick;
@@ -417,7 +418,7 @@ export class AIController {
   }
 
   private issueArmyOrders(w: World, main: Unit[], goal: { x: number; y: number; attack: boolean }): void {
-    const changed = Math.hypot(goal.x - this.lastOrderTarget.x, goal.y - this.lastOrderTarget.y) > 4;
+    const changed = hypot(goal.x - this.lastOrderTarget.x, goal.y - this.lastOrderTarget.y) > 4;
     const periodic = w.tick - this.lastOrderTick > 8 * SIM_HZ;
     let ids: number[];
     if (changed || !goal.attack) {
@@ -425,7 +426,7 @@ export class AIController {
       ids = main.map((u) => u.id);
     } else if (periodic) {
       // otherwise only nudge idle units that are far from the goal, so ongoing fights are not interrupted
-      ids = main.filter((u) => u.order === Order.Idle && Math.hypot(u.x - goal.x, u.y - goal.y) > 17).map((u) => u.id);
+      ids = main.filter((u) => u.order === Order.Idle && hypot(u.x - goal.x, u.y - goal.y) > 17).map((u) => u.id);
     } else {
       return;
     }
@@ -573,7 +574,7 @@ export class AIController {
         if (ring >= 0 && ringAt(x, y) !== ring) continue;
         const [sx, sy] = World.snap(type, x, y);
         let dAnchor = Infinity;
-        for (const a of anchors) dAnchor = Math.min(dAnchor, Math.hypot(a.x - sx, a.y - sy));
+        for (const a of anchors) dAnchor = Math.min(dAnchor, hypot(a.x - sx, a.y - sy));
         if (dAnchor > maxAnchorDist) continue;
         if (!w.fog.isExplored(this.player, sx, sy)) continue;
         // must be safe: no visible enemy army stronger than half of ours nearby, no visible enemy building close
@@ -581,13 +582,13 @@ export class AIController {
         if (threat > armyValue * 0.5 + 2) continue;
         let enemyBuildingNear = false;
         for (const s of w.structures) {
-          if (s.alive && !w.allied(s.owner, this.player) && w.structVisibilityFor(this.player, s) > 0 && Math.hypot(s.x - sx, s.y - sy) < 22) {
+          if (s.alive && !w.allied(s.owner, this.player) && w.structVisibilityFor(this.player, s) > 0 && hypot(s.x - sx, s.y - sy) < 22) {
             enemyBuildingNear = true;
             break;
           }
         }
         if (enemyBuildingNear) continue;
-        const score = Math.hypot(sx - cx, sy - cy) * 0.6 + dAnchor * 0.4 + Math.hypot(sx - this.home[0], sy - this.home[1]) * 0.15;
+        const score = hypot(sx - cx, sy - cy) * 0.6 + dAnchor * 0.4 + hypot(sx - this.home[0], sy - this.home[1]) * 0.15;
         if (score >= bestScore) continue;
         if (w.placementError(this.player, type, sx, sy)) continue;
         bestScore = score;
@@ -607,7 +608,7 @@ export class AIController {
           const v = this.sumValue(w, enemies, s.x, s.y, AI_RADIUS.threat);
           return !best || v < best.v ? { s, v } : best;
         }, null as { s: Structure; v: number } | null);
-        if (safe && Math.hypot(safe.s.x - b.x, safe.s.y - b.y) > 8) {
+        if (safe && hypot(safe.s.x - b.x, safe.s.y - b.y) > 8) {
           w.issue({ t: 'move', player: this.player, units: [b.id], x: safe.s.x + safe.s.half + 2, y: safe.s.y, attack: false });
         }
         continue;
@@ -626,7 +627,7 @@ export class AIController {
       }
       // otherwise wait next to the bunker nearest home
       const homeB = nearest(myBunkers, this.home[0], this.home[1])!;
-      if (b.order === Order.Idle && Math.hypot(homeB.x - b.x, homeB.y - b.y) > homeB.half + 6) {
+      if (b.order === Order.Idle && hypot(homeB.x - b.x, homeB.y - b.y) > homeB.half + 6) {
         w.issue({
           t: 'move', player: this.player, units: [b.id],
           x: homeB.x + Math.sign(MAP.size / 2 - homeB.x) * (homeB.half + 2), y: homeB.y, attack: false,
@@ -656,7 +657,7 @@ export class AIController {
       for (const u of army) {
         if (this.grabbers.has(u.id) || u.type === UT.Howitzer) continue;
         if (u.order !== Order.Idle && !(u.order === Order.AttackMove && u.target < 0 && this.mode === 'gather')) continue;
-        const d = Math.hypot(u.x - c.x, u.y - c.y) / (u.type === UT.Raider ? 1.25 : 1);
+        const d = hypot(u.x - c.x, u.y - c.y) / (u.type === UT.Raider ? 1.25 : 1);
         if (d < 60) pairs.push({ c, u, d });
       }
     }
@@ -682,7 +683,7 @@ export class AIController {
     const worth = (units: Unit[], x: number, y: number) => {
       let v = 0;
       for (const u of units) {
-        const k = share(Math.hypot(u.x - x, u.y - y));
+        const k = share(hypot(u.x - x, u.y - y));
         if (k) v += this.value(w, u) * Math.min(1, (NUKE.damage * k) / u.hp);
       }
       return v;
@@ -705,7 +706,7 @@ export class AIController {
     }
     let best: { x: number; y: number; score: number } | null = null;
     const consider = (x: number, y: number) => {
-      if (!builders.some((b) => Math.hypot(b.x - x, b.y - y) < NUKE.castRange + 60)) return;
+      if (!builders.some((b) => hypot(b.x - x, b.y - y) < NUKE.castRange + 60)) return;
       const v = score(x, y);
       if (!best || v > best.score) best = { x, y, score: v };
     };
@@ -722,7 +723,7 @@ function nearest<T extends { x: number; y: number }>(list: T[], x: number, y: nu
   let best: T | null = null;
   let bd = Infinity;
   for (const s of list) {
-    const d = (s.x - x) ** 2 + (s.y - y) ** 2;
+    const d = sq(s.x - x) + sq(s.y - y);
     if (d < bd) {
       bd = d;
       best = s;

@@ -72,6 +72,9 @@ const SCENES = {
   // two armies that have fought for a while: marks and casings
   aftermath: `alone(); for(let k=0;k<5;k++){ const a=army(0,40,[2,0,1,0,3],80,100,0), b=army(1,40,[0,2,1,0,3],118,100,3.14); go(0,a,99,100); go(1,b,97,100); run(140); } w.units.forEach((u,i)=>{ if(u.alive && i%8) u.alive=false; }); run(10); g.view.infantry.corpses.length=0; look(99,100,+(t||24));`,
   // a small army has walked out and come part of the way back; FRAMES=120 shows the fog open and close
+  // FRAMES=20: a scout dies and the enemies it was watching go dark
+  lostsight: `g.noFog=false; g.revealAll=false; bunker(1,5,4); const foe=army(1,9,[0,1,2],98,137,3.14), scout=w.spawnUnit(0,0,84,137); foe.forEach(i=>{w.units[i].hold=true; w.units[i].damage=0;}); scout.hp=1e6; scout.hold=true; run(30); look(94,137,22);
+    cue[4]=()=>{ scout.alive=false; };`,
   fog: `g.noFog=false; g.revealAll=false; bunker(0,3,5); bunker(1,5,4); const ids=army(0,8,[0,1,2],90,130,0); w.issue({t:'move',player:0,units:ids,x:150,y:120,attack:false}); run(250); w.issue({t:'move',player:0,units:ids,x:118,y:112,attack:false}); run(+(t||150)); look(104,120,11);`,
   // FRAMES=90: select an army, move it, attack a bunker, then finish an upgrade
   orders: `const e=bunker(1,4,6), m=bunker(0,2,6); const a=army(0,9,[0,1,2],82,172,0); run(8); look(90,162,+(t||17)); const act={
