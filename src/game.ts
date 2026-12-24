@@ -7,7 +7,7 @@ import { quality } from './render/quality';
 import { createView, type WorldView } from './render/view';
 import { Input } from './input/input';
 import { World, byOwner, isInstant, type Command } from './sim/world';
-import { AIController } from './sim/ai';
+import { AIController, levelFor } from './sim/ai';
 import { FrameLog } from './perf/frameLog';
 import { FX } from './render/three/combat/style';
 import type { OnlineMatch } from './net/session';
@@ -90,7 +90,7 @@ export class Game {
     const w = new World({ seed, humanPlayer: true, mode, randomCorners: !fixed });
     setPalette(mode, w.corners);
     this.scenario?.setupWorld?.(w); // runs first so a scenario can turn AI players off
-    this.ais = w.players.filter((p) => p.isAI).map((p) => new AIController(p.id, d));
+    this.ais = w.players.filter((p) => p.isAI).map((p) => new AIController(p.id, levelFor(w, p.id, d)));
     return w;
   }
 
