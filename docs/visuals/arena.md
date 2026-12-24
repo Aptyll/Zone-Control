@@ -25,6 +25,9 @@ Each ring is also one small step lighter than the one outside it. Every tile car
 - **Size:** buildings are drawn to their footprint in the simulation (`s.half`), so a balance change to a size needs no art change.
 - **Leaving the bunker:** the simulation still places a new unit beside its bunker, as before. For its first second or so the unit is only *drawn* walking there, round the building, from the door (`doorWalk.ts`), so spawn rules and timing are untouched. Shots and clicks in that time use the real position.
 - **Plain first versions, waiting for proper models:** sentry turret, Howitzer building site, and the steam ring around the center (`src/render/steam.ts`).
+- **Building a bunker:** the foundation is there from the start, so the footprint is clear. Then the lift, ribs, armor, gate and roof come down one by one as the simulation's own progress reaches their turn, with welding sparks while a builder works. The finished bunker lights up (`bunkerLife.ts`).
+- **Damaged bunker:** thin smoke under 75% health, dark smoke and a burnt hole under 50%, open fire under 25%. Smoke rises from the back edge and flames sit on the armor, so the roof symbol and slits stay readable. A bunker the player only remembers shows its holes but never smokes, so it gives nothing away.
+- **Destroyed bunker:** the roof breaks in two, the walls fall in or out, and the wreck burns out and sinks into the floor after 14 seconds. The simulation frees the ground at once, as before, so the wreck lies low and units walk over it. A new building on the spot pushes it out early.
 - **Elite bunker:** a lit edge around the roof and team-painted plates on the ribs. **Retired bunker:** door and slits are shut and it goes dark.
 - **Upgraded depot:** a dark strap with a lit arrow across the canisters.
 - **Sentry turret:** a drum on four braced feet with twin guns that turn. **Howitzer building site:** a lift that brings the gun up out of a shaft as construction progresses.
@@ -38,6 +41,7 @@ Each ring is also one small step lighter than the one outside it. Every tile car
 | Every look number | `src/render/three/arena/style.ts` |
 | Floor shader (tiles, lines, bays, border) | `arena/floor.ts` |
 | Bunker model, slits and gun ports | `arena/bunker.ts` |
+| Bunker going up, burning, coming down | `arena/bunkerLife.ts` |
 | Other buildings, crystals, watchtower, bunker floor shade | `arena/pieces.ts` |
 | Symbols, shared with the 2D renderer | `src/render/symbols.ts` |
 | Units | [forge-units.md](forge-units.md) |
@@ -77,5 +81,6 @@ RENDERER=2d node tools/arena-shot.cjs http://localhost:5199 out board
 ## Measured (2026-12-24, software rendering container)
 
 - Draw calls: 11 to 26 in play-like test scenes and 37 in the scene that shows every building at once. The budget in [performance.md](performance.md) is 30.
+- Bunker life: loose bunker pieces add up to 14 draw calls (7 pieces and their shadows), only while a bunker in view is going up or lies in ruins. `node tools/arena-shot.cjs <url> out bunkerlife` prints the count for 16 bunkers, a quarter each idle, going up, on fire and coming down. That scene took 0.7 ms more CPU time per frame than 16 idle bunkers, in a test container.
 - Line shimmer: panning in eighths of a pixel at zoom 5.75 to 14 changes floor brightness by about 2 of 255 or less in 99% of the picture. The larger changes sampled were at bunkers.
 - Frame rate on a real GPU is **not measured**.

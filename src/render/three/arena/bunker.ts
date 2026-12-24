@@ -30,55 +30,72 @@ export function portAt(port: number): [x: number, z: number, y: number] {
   return [Math.cos(a) * SLIT.r - Math.sin(a) * off, Math.sin(a) * SLIT.r + Math.cos(a) * off, SLIT.y];
 }
 
-/** Spins a profile of (distance to a flat side, y) points into an eight-sided shell. */
-function shell(points: Array<[number, number]>): BufferGeometry {
+/** Spins a profile of (distance to a flat side, y) points into one of the eight sides, the one that faces +z. */
+function slab(points: Array<[number, number]>): BufferGeometry {
   // LatheGeometry only uses x and y of its points
   const pts = points.map(([r, y]) => ({ x: r / Math.cos(STEP / 2), y })) as unknown as ConstructorParameters<typeof LatheGeometry>[0];
-  const g = new LatheGeometry(pts, 8, STEP / 2, Math.PI * 2).toNonIndexed();
+  const g = new LatheGeometry(pts, 1, -STEP / 2, STEP).toNonIndexed();
+  g.computeVertexNormals();
+  return g;
+}
+
+/** A closed solid with the same wedge shape as a slab, from an outline of (distance, y) points. */
+function wedge(points: Array<[number, number]>): BufferGeometry {
+  const g = profile(points, 2, 0);
+  const p = g.getAttribute('position');
+  for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * p.getZ(i) * Math.tan(STEP / 2) * 0.99);
   g.computeVertexNormals();
   return g;
 }
 
 const octagon = (flat: number) => regular(8, flat / Math.cos(STEP / 2), 0.5);
 
-export function bunkerGeometry(): BufferGeometry {
+/** Sloped armor up to the slit, its lip, the dark channel, then the armor above. */
+const armor = (): BufferGeometry[] => [
+  part(slab([[3.25, 0.1], [3.18, 0.55], [2.74, 1.14]]), KIND.Plain, B.shell),
+  part(slab([[2.74, 1.14], [2.64, 1.14]]), KIND.Plain, B.pale),
+  part(slab([[2.64, 1.14], [2.64, 1.0], [2.3, 1.0], [2.3, 1.5]]), KIND.Plain, B.deckDark),
+  part(slab([[2.3, 1.44], [2.34, 1.5], [1.9, 1.86]]), KIND.Plain, B.shell),
+];
+
+/** The light inside a slit, with its own switch. */
+const lamp = (slit: number): BufferGeometry[] => [
+  new PlaneGeometry(SLIT.width, 0.3).rotateX(-Math.PI / 2).translate(0, 1.02, 2.47),
+  new PlaneGeometry(SLIT.width, 0.4).translate(0, 1.22, 2.32),
+].map((g) => {
+  const uv = g.getAttribute('uv');
+  for (let k = 0; k < uv.count; k++) uv.setXY(k, slit, 0);
+  return part(g, KIND.Slit);
+});
+
+const base = () => part(plan(octagon(3.4), 0.16), KIND.Plain, B.trim);
+
+/** An armored rib. One stands on each corner, so they frame the slits. */
+const rib = () => join([
+  part(profile([[1.95, 0.5], [1.95, 2.0], [2.3, 1.96], [2.95, 1.42], [3.5, 0.62], [3.66, 0.12], [3.66, 0]], 0.62, 0.07), KIND.Plain, B.shell),
+  part(profile([[2.4, 1.8], [2.4, 2.06], [2.96, 1.58], [2.96, 1.3]], 0.24, 0.02), KIND.Plain, B.trim),
+]);
+
+/** One half of the roof with its half of the unit symbol: -1 is the left one. */
+function roofHalf(side: number): BufferGeometry {
+  const half = (flat: number) => octagon(flat).map(([x, z]) => [side * Math.max(0, x * side), z]);
+  const icon = new PlaneGeometry(1.25, 2.5).rotateX(-Math.PI / 2);
+  const uv = icon.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) / 2 + (side > 0 ? 0.5 : 0));
+  return join([
+    part(plan(half(1.98), 0.26, 0), KIND.Plain, B.trim, [0, 1.8, 0]),
+    part(plan(half(1.78), 0.16, 0), KIND.Paint, white, [0, 2.0, 0]),
+    part(icon, KIND.Symbol, B.icon, [side * 0.625, 2.18, 0]),
+  ]);
+}
+
+function gatehouse(): BufferGeometry {
   const parts = [
-    part(plan(octagon(3.4), 0.16), KIND.Plain, B.trim),
-    // sloped armor up to the slits, its lip, the dark channel, then the armor above
-    part(shell([[3.25, 0.1], [3.18, 0.55], [2.74, 1.14]]), KIND.Plain, B.shell),
-    part(shell([[2.74, 1.14], [2.64, 1.14]]), KIND.Plain, B.pale),
-    part(shell([[2.64, 1.14], [2.64, 1.0], [2.3, 1.0], [2.3, 1.5]]), KIND.Plain, B.deckDark),
-    part(shell([[2.3, 1.44], [2.34, 1.5], [1.9, 1.86]]), KIND.Plain, B.shell),
-    // roof
-    part(plan(octagon(1.98), 0.26, 0.08), KIND.Plain, B.trim, [0, 1.8, 0]),
-    part(plan(octagon(1.78), 0.16), KIND.Paint, white, [0, 2.0, 0]),
-    part(new PlaneGeometry(2.5, 2.5).rotateX(-Math.PI / 2), KIND.Symbol, B.icon, [0, 2.18, 0]),
-  ];
-  for (let i = 0; i < 8; i++) {
-    // armored ribs on the corners frame each slit
-    parts.push(join([
-      part(profile([[1.95, 0.5], [1.95, 2.0], [2.3, 1.96], [2.95, 1.42], [3.5, 0.62], [3.66, 0.12], [3.66, 0]], 0.62, 0.07), KIND.Plain, B.shell),
-      part(profile([[2.4, 1.8], [2.4, 2.06], [2.96, 1.58], [2.96, 1.3]], 0.24, 0.02), KIND.Plain, B.trim),
-    ]).rotateY((i + 0.5) * STEP));
-    if (i === 0) continue;
-    // the light inside, one switch per slit
-    const lamp = [
-      new PlaneGeometry(SLIT.width, 0.3).rotateX(-Math.PI / 2).translate(0, 1.02, 2.47),
-      new PlaneGeometry(SLIT.width, 0.4).translate(0, 1.22, 2.32),
-    ];
-    for (const g of lamp) {
-      const uv = g.getAttribute('uv');
-      for (let k = 0; k < uv.count; k++) uv.setXY(k, i, 0);
-      parts.push(part(g, KIND.Slit).rotateY(i * STEP));
-    }
-  }
-  // the gatehouse
-  parts.push(
     part(profile([[1.6, 0.1], [1.6, 1.84], [2.5, 1.84], [3.42, 1.56], [3.42, 0.1]], 2.0, 0.07), KIND.Plain, B.shell),
     part(profile([[2.1, 1.8], [2.1, 1.92], [2.52, 1.92], [3.3, 1.68], [3.3, 1.55]], 0.95, 0.03), KIND.Plain, B.trim),
     part(new PlaneGeometry(1.45, 1.36), KIND.Plain, B.deckDark, [0, 0.76, 3.51]),
     part(new BoxGeometry(1.45, 0.07, 0.08), KIND.Light, '#c4cede', [0, 1.45, 3.5]),
-  );
+  ];
   for (const s of [-1, 1]) {
     // these fill up until the next unit is ready
     const strip = new BoxGeometry(0.15, 0.05, 1.15);
@@ -88,6 +105,90 @@ export function bunkerGeometry(): BufferGeometry {
     parts.push(part(strip.rotateX(Math.atan2(0.28, 0.92)), KIND.Meter, white, [s * 0.74, 1.8, 2.92]));
   }
   return join(parts);
+}
+
+/** The whole bunker as one mesh. */
+export function bunkerGeometry(): BufferGeometry {
+  const parts = [
+    base(),
+    part(plan(octagon(1.98), 0.26, 0.08), KIND.Plain, B.trim, [0, 1.8, 0]),
+    part(plan(octagon(1.78), 0.16), KIND.Paint, white, [0, 2.0, 0]),
+    part(new PlaneGeometry(2.5, 2.5).rotateX(-Math.PI / 2), KIND.Symbol, B.icon, [0, 2.18, 0]),
+    gatehouse(),
+  ];
+  for (let i = 0; i < 8; i++) {
+    parts.push(rib().rotateY((i + 0.5) * STEP), join(armor()).rotateY(i * STEP));
+    if (i) parts.push(join(lamp(i)).rotateY(i * STEP));
+  }
+  return join(parts);
+}
+
+/**
+ * The same bunker in loose pieces, for putting it together and taking it apart. A piece is modeled around its `pivot`,
+ * the point it turns on, which is (0, y, distance from the center) on the side that faces +z.
+ */
+export const PIECES = {
+  /** The foundation, with a deck and a lit edge that the walls of a finished bunker cover. */
+  base: {
+    pivot: [0, 0, 0],
+    make: () => join([
+      base(),
+      part(plan(octagon(3.12), 0.03, 0.005), KIND.TeamLight, '#9a9a9a', [0, 0.15, 0]),
+      part(plan(octagon(3.04), 0.04, 0.005), KIND.Plain, B.shell, [0, 0.15, 0]),
+      part(plan(octagon(2.3), 0.04, 0.005), KIND.Plain, B.trim, [0, 0.16, 0]),
+    ]),
+  },
+  /** Lift machinery on the floor. A finished bunker hides it. */
+  core: {
+    pivot: [0, 0, 0],
+    make: () => join([
+      part(plan(octagon(1.3), 0.5, 0.06), KIND.Plain, B.shell, [0, 0.14, 0]),
+      part(plan(octagon(0.95), 0.12, 0.03), KIND.TeamLight, white, [0, 0.6, 0]),
+      part(plan(octagon(0.72), 0.5, 0.06), KIND.Plain, B.trim, [0, 0.6, 0]),
+    ]),
+  },
+  side: {
+    pivot: [0, 0.1, 3.25],
+    make: () => join([
+      ...armor(), ...lamp(1),
+      part(wedge([[3.23, 0.1], [3.16, 0.54], [2.73, 1.12], [2.65, 1.12], [2.65, 0.98], [2.28, 0.98], [2.28, 0.1]]), KIND.Plain, B.trim),
+      part(wedge([[2.29, 1.45], [2.31, 1.49], [1.89, 1.84], [1.89, 1.45]]), KIND.Plain, B.trim),
+      part(wedge([[2.29, 0.9], [2.29, 1.5], [2.2, 1.5], [2.2, 0.9]]), KIND.Plain, B.trim),
+    ]),
+  },
+  rib: { pivot: [0, 0.8, 2.8], make: rib },
+  gate: { pivot: [0, 0.1, 2.6], make: () => join([...armor(), gatehouse()]) },
+  roofLeft: { pivot: [0, 1.8, 0], make: () => roofHalf(-1) },
+  roofRight: { pivot: [0, 1.8, 0], make: () => roofHalf(1) },
+} as const;
+export type PieceName = keyof typeof PIECES;
+
+export function pieceGeometry(name: PieceName): BufferGeometry {
+  const [x, y, z] = PIECES[name].pivot;
+  return PIECES[name].make().translate(-x, -y, -z);
+}
+
+/** Where the slope of the armor and the roof can carry a burn mark: turn round the building, distance, height and lean. */
+const HURT = [
+  // from the first stage on
+  [[2.6, 2.98, 0.86, 0.93, 0.5], [5.3, 1.72, 2.17, 0, 0.4]],
+  // and more of it when it is worse
+  [[6.9, 2.98, 0.86, 0.93, 0.62], [1.3, 2.98, 0.86, 0.93, 0.55], [2.7, 1.66, 2.17, 0, 0.42], [0.7, 1.7, 2.17, 0, 0.34], [4.2, 2.1, 1.72, 0.7, 0.4]],
+];
+
+/** Burnt holes with hot edges. Stage 0 goes on first and stage 1 comes on top of it. */
+export function scarGeometry(stage: 0 | 1): BufferGeometry {
+  const blot = (r: number, seed: number) => Array.from({ length: 9 }, (_, i) => {
+    const a = (i / 9) * Math.PI * 2;
+    const d = r * (0.62 + 0.38 * Math.abs(Math.sin(i * 2.3 + seed * 5)));
+    return [Math.cos(a) * d * 1.25, Math.sin(a) * d];
+  });
+  return join(HURT[stage].flatMap(([turn, r, y, lean, size], i) => [
+    part(plan(blot(size * 1.35, i + stage), 0.03, 0.005), KIND.Plain, '#0b0c0e'),
+    part(plan(blot(size * 0.78, i + stage + 0.2), 0.045, 0.005), KIND.Light, '#7a2606'),
+    // off center, so only one side of the hole still glows
+    part(plan(blot(size * 0.8, i + stage + 0.2), 0.06, 0.005), KIND.Plain, '#050506', [size * 0.13, 0, -size * 0.1]),
+  ].map((g) => g.rotateX(lean).translate(0, y, r).rotateY(turn * STEP))));
 }
 
 /** A gun sticking out of a slit, pointing along +x from the port. */

@@ -89,4 +89,22 @@ export const ARENA = {
    * `flash` is how much larger its muzzle fire is than a soldier's in the open, because it stands for the whole soldier.
    */
   garrison: { settle: 0.35, swing: 0.95, gunSpeed: 6, watch: 1.6, rest: 0.45, recoil: 0.2, flash: 1.5 },
+
+  /**
+   * A bunker going up. Pieces come in one by one as the simulation's progress reaches their turn, so the look never
+   * runs ahead of the real build. `drop` is how many seconds one piece takes to come down from `height`,
+   * `power` how long the finished bunker takes to light up.
+   */
+  assembly: { drop: 1.1, height: 3.2, power: 0.7, weld: 0.22 },
+  /**
+   * A damaged bunker. Under each share of its health in `stages` it looks worse: thin smoke, then dark smoke and
+   * burnt holes, then open fire. `every` is the seconds between puffs per stage, `flameEvery` between flames.
+   */
+  damage: { stages: [0.75, 0.5, 0.25], every: [0.3, 0.17, 0.12], flameEvery: 0.05 },
+  /**
+   * A bunker coming down: the walls give way at `burst` seconds, the wreck lies there cooling and then sinks into the
+   * floor during the last `sink` of its `seconds`. It lies low because units can walk there at once. `tone` is how dark
+   * it burns, `paint` how much of its team color is left, `char` how long that takes.
+   */
+  collapse: { burst: 0.14, seconds: 14, sink: 2.2, tone: 0.6, paint: 0.28, char: 1.4 },
 } as const;
