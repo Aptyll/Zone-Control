@@ -1,6 +1,7 @@
 import { LIMITS, SIM_HZ, ST } from '../../../config';
 import type { Unit } from '../../../sim/entities';
 import type { World } from '../../../sim/world';
+import { BUNKER } from './bunkerDesigns';
 import { HANGAR } from './pieces';
 import { ARENA } from './style';
 
@@ -10,7 +11,28 @@ const NEAR = 4.5;
 const DECK = 0.6;
 /** A unit cannot move this far in one frame, so a jump means its slot now holds another unit. */
 const REUSED = 6;
-const DOOR = 1.4;
+const DOOR = BUNKER ? 0.5 : 1.4;
+const WALLS = BUNKER?.outline ?? HANGAR;
+
+/** Corner points from the middle of a bunker to (x, y): out of the door, then round the building if the unit is beside or behind it. */
+export function wayOut([bx, by, k]: [number, number, number], x: number, y: number): Array<[number, number]> {
+  const { clear } = ARENA.exit;
+  const side = x < bx ? -1 : 1;
+  const wall = WALLS.side * k + clear;
+  const front = by + WALLS.front * k + clear;
+  const back = by - WALLS.back * k - clear;
+  const pts: Array<[number, number]> = [[bx, by + DECK * k]];
+  if (y < front) {
+    // drawn just past the ramp, then level with the side wall
+    pts.push([bx + side * Math.min(DOOR * k, Math.abs(x - bx)), front]);
+    if (Math.abs(x - bx) < wall || y < front - clear) pts.push([bx + side * Math.max(wall, Math.min(Math.abs(x - bx), wall + 1)), front - clear]);
+    if (Math.abs(x - bx) < wall && y < by) pts.push([bx + side * wall, Math.max(y, back)]);
+  } else {
+    pts.push([bx + Math.max(-DOOR * k, Math.min(DOOR * k, x - bx)), by + WALLS.front * k]);
+  }
+  pts.push([x, y]);
+  return pts;
+}
 
 /**
  * Makes new units walk out of their bunker's door. The simulation places them beside the bunker on the
@@ -21,6 +43,9 @@ export class DoorWalk {
   readonly pos: [number, number] = [0, 0];
   /** Which way the unit from the last `step` call walks and how fast, or null when it is not on its way out. */
   walk: { yaw: number; speed: number } | null = null;
+  /** How far under the floor the unit from the last `step` call still is: 0, or less while it comes up through an open bunker. */
+  height = 0;
+  private rising = new Float32Array(LIMITS.maxUnits);
   /** Share of the way out that is done, 0..1. */
   private done = new Float32Array(LIMITS.maxUnits).fill(1);
   /** The bunker a unit came from: its position and its size against the modeled hangar. */
@@ -42,6 +67,7 @@ export class DoorWalk {
     p[0] = x;
     p[1] = y;
     this.walk = null;
+    this.height = 0;
     if (!u.alive) {
       this.alive[i] = 0;
       return p;
@@ -57,11 +83,21 @@ export class DoorWalk {
       const s = this.started ? this.door(u, world) : null;
       if (s) {
         this.done[i] = 0;
+        this.rising[i] = BUNKER?.lift ? 1 : 0;
         this.from[i] = s;
       }
     }
     if (this.done[i] >= 1) return p;
-    const path = this.path(this.from[i], x, y);
+    if (this.rising[i] > 0) {
+      const [bx, by, k] = this.from[i];
+      this.rising[i] = Math.max(0, this.rising[i] - dt / ARENA.exit.riseSeconds);
+      this.height = -BUNKER!.lift * k * this.rising[i];
+      this.walk = { yaw: Math.PI / 2, speed: 0 };
+      p[0] = bx;
+      p[1] = by + DECK * k;
+      return p;
+    }
+    const path = wayOut(this.from[i], x, y);
     let length = 0;
     for (let k = 1; k < path.length; k++) length += Math.hypot(path[k][0] - path[k - 1][0], path[k][1] - path[k - 1][1]);
     const speed = Math.max(ARENA.exit.speed, length / ARENA.exit.maxSeconds);
@@ -82,26 +118,6 @@ export class DoorWalk {
       left -= d;
     }
     return p;
-  }
-
-  /** Corner points from the deck to (x, y): out of the door, then round the building if the unit is beside or behind it. */
-  private path([bx, by, k]: [number, number, number], x: number, y: number): Array<[number, number]> {
-    const { clear } = ARENA.exit;
-    const side = x < bx ? -1 : 1;
-    const wall = HANGAR.side * k + clear;
-    const front = by + HANGAR.front * k + clear;
-    const back = by - HANGAR.back * k - clear;
-    const pts: Array<[number, number]> = [[bx, by + DECK * k]];
-    if (y < front) {
-      // drawn just past the ramp, then level with the side wall
-      pts.push([bx + side * Math.min(DOOR * k, Math.abs(x - bx)), front]);
-      if (Math.abs(x - bx) < wall || y < front - clear) pts.push([bx + side * Math.max(wall, Math.min(Math.abs(x - bx), wall + 1)), front - clear]);
-      if (Math.abs(x - bx) < wall && y < by) pts.push([bx + side * wall, Math.max(y, back)]);
-    } else {
-      pts.push([bx + Math.max(-DOOR * k, Math.min(DOOR * k, x - bx)), by + HANGAR.front * k]);
-    }
-    pts.push([x, y]);
-    return pts;
   }
 
   /** Units already on the board when a match opens did not just walk out of anything. */

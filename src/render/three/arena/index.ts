@@ -3,6 +3,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MAP, RING_SPAWN, ST } from '../../../config';
 import { WATCHTOWER_RADIUS, ringAt } from '../../../sim/map';
 import type { Camera } from '../../camera';
+import { BUNKER } from './bunkerDesigns';
 import { Floor, symbolAtlas } from './floor';
 import {
   APRON_AHEAD, DISH_HEIGHT, HANGAR, PieceLayer, apronLayer, crystalGeometry, depotGeometry, dishGeometry, hangarGeometry, pieceMaterial, sensorGeometry, shieldGeometry,
@@ -10,7 +11,7 @@ import {
 } from './pieces';
 import { ARENA } from './style';
 
-const ROOF: Record<number, number> = { [ST.Bunker]: 3.4, [ST.Depot]: 1.25, [ST.Sensor]: 2.8, [ST.Shield]: 2.0, [ST.Turret]: 2.2, [ST.GunSite]: 2.9 };
+const ROOF: Record<number, number> = { [ST.Bunker]: BUNKER?.roof ?? 3.4, [ST.Depot]: 1.25, [ST.Sensor]: 2.8, [ST.Shield]: 2.0, [ST.Turret]: 2.2, [ST.GunSite]: 2.9 };
 /** Half the footprint each building was modeled at. A building with another footprint is drawn scaled to match. */
 const MODEL_HALF: Record<number, number> = { [ST.Bunker]: HANGAR.half, [ST.Depot]: 2, [ST.Sensor]: 1.5, [ST.Shield]: 1.5, [ST.Turret]: 2.4, [ST.GunSite]: 2.4 };
 const NEUTRAL = [0.62, 0.66, 0.72] as const;
@@ -32,7 +33,7 @@ export class ArenaMap {
   readonly ready = Promise.resolve();
   private floor: Floor;
   private hangars: PieceLayer;
-  private aprons = apronLayer(64);
+  private aprons = apronLayer(64, !BUNKER);
   private depots: PieceLayer;
   private sensors: PieceLayer;
   private dishes: PieceLayer;
@@ -54,7 +55,7 @@ export class ArenaMap {
     const symbols = symbolAtlas();
     const mat = pieceMaterial(symbols);
     this.floor = new Floor(symbols, team);
-    this.hangars = new PieceLayer(hangarGeometry(), mat, 64);
+    this.hangars = new PieceLayer((BUNKER?.geometry ?? hangarGeometry)(), mat, 64);
     this.depots = new PieceLayer(depotGeometry(), mat, 96);
     this.sensors = new PieceLayer(sensorGeometry(), mat, 64);
     this.dishes = new PieceLayer(dishGeometry(), mat, 64);
@@ -91,8 +92,8 @@ export class ArenaMap {
     if (type === ST.Bunker) {
       this.hangars.add(x, 0, z, k, h, 0, col, tone, RING_SPAWN[ringAt(x, z)], state.retired ? 0 : ready);
       if (rise >= 1) this.aprons.add(x, 0.015, z + APRON_AHEAD * k, k, 1, 0, col, tone, 0, state.retired ? 0 : 1);
-      if (state.retired) this.shutters.add(x, 0, z, k, h, 0, col, tone);
-      if (state.elite) this.elites.add(x, 0, z, k, h, 0, col, tone);
+      if (state.retired && !BUNKER) this.shutters.add(x, 0, z, k, h, 0, col, tone);
+      if (state.elite && !BUNKER) this.elites.add(x, 0, z, k, h, 0, col, tone);
       this.floor.hold(x, z, col, tone * rise);
     } else if (type === ST.Depot) {
       this.depots.add(x, 0, z, k, h, 0, col, tone);

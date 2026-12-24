@@ -15,6 +15,7 @@ import { FORGE } from './forge/flag';
 import { ArenaMap, studioLight } from './arena';
 import { steamPuffs } from '../steam';
 import { DoorWalk } from './arena/doorWalk';
+import { Garrison } from './arena/garrison';
 import { ARENA } from './arena/style';
 import { createForgeFog } from './forge/map/fog';
 import { createForgeLighting, type ForgeLighting } from './forge/lighting';
@@ -83,6 +84,8 @@ export class ThreeView implements WorldView {
   readonly map: ArenaMap | ForgeMap;
   private siege: SiegeArt;
   private doors = new DoorWalk();
+  /** Only with one of the candidate bunkers; the game's hangar hides whoever is inside. */
+  private garrison = Garrison.create();
   private lastTime = 0;
   /** Set once the infantry models have loaded. Until then units use the simple shapes in models.ts. */
   infantry: ForgeUnits | null = null;
@@ -100,6 +103,7 @@ export class ThreeView implements WorldView {
     }
     canvas.parentElement!.insertBefore(this.glCanvas, canvas);
     this.overlay = new Renderer(canvas, world, true);
+    if (this.garrison) this.overlay.countDrop = 1.9; // keeps the door in view
 
     const pitch = (S.pitchDeg * Math.PI) / 180;
     this.ky = Math.sin(pitch);
@@ -161,6 +165,7 @@ export class ThreeView implements WorldView {
 
   onSimEvent(ev: SimEvent, game: Game): boolean {
     if (ev.t === 'nukeBlast') this.scorches.push({ x: ev.x, y: ev.y, born: this.time });
+    if (ev.t === 'shot' && ev.unit >= 0 && this.garrison) this.garrison.fired(ev.unit, game.world.units[ev.unit], game.world);
     return this.siege.onEvent(ev, game);
   }
 
@@ -185,6 +190,7 @@ export class ThreeView implements WorldView {
     this.infantry?.reset();
     this.siege.reset();
     this.doors.reset();
+    this.garrison?.reset();
     this.buildRocks();
   }
 
@@ -298,19 +304,31 @@ export class ThreeView implements WorldView {
     for (let i = 0; i < w.unitHigh; i++) {
       const u = w.units[i];
       const forge = this.infantry?.has(u.type) ? this.infantry : null;
-      const [x, y] = this.doors.step(i, u, u.px + (u.x - u.px) * alpha, u.py + (u.y - u.py) * alpha, dt, w);
+      let [x, y] = this.doors.step(i, u, u.px + (u.x - u.px) * alpha, u.py + (u.y - u.py) * alpha, dt, w);
+      let height = this.doors.height;
+      let walk = this.doors.walk;
+      const manned = this.garrison?.step(i, u, x, y, dt, w) ?? false;
+      if (manned) {
+        [x, y, height] = this.garrison!.pos;
+        walk = this.garrison!.walk;
+      }
       if (!u.alive) {
         this.infantry?.gone(i, visibleAt);
         continue;
       }
-      forge?.track(i, u, x, y, this.doors.walk);
+      forge?.track(i, u, x, y, walk);
       if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) continue;
+      if (manned && u.inside >= 0) {
+        if (forge && this.garrisonShown(game, i)) forge.draw(i, x, y, this.team[u.owner], 1, height);
+        continue;
+      }
       if (!game.unitDrawn(i)) continue;
       const r = u.radius * scale;
       const sensorOnly = game.unitSensorOnly(i);
       const ownArt = siege && u.type === UT.Howitzer;
       if (forge) {
-        forge.draw(i, x, y, this.team[u.owner], sensorOnly ? 0.5 : 1);
+        forge.draw(i, x, y, this.team[u.owner], sensorOnly ? 0.5 : 1, height);
+        if (height < 0) continue; // still coming up through the floor
         if (poolAlpha) this.decals.add(DECAL.Disc, x, 0.029, y - r * pool.behind, r * pool.radius, this.team[u.owner], poolAlpha * (sensorOnly ? 0.5 : 1), 1, 0.2);
         // forge units cast real shadows and only need a soft contact patch
         this.decals.add(DECAL.Disc, x, 0.03, y, r * 1.25, BLACK, contact, 1, 0.25);
@@ -331,6 +349,7 @@ export class ThreeView implements WorldView {
         const rr = r + 0.5;
         this.decals.add(DECAL.Ring, x, 0.05, y, rr, WHITE, 0.5, 1, Math.max(px, 0.05) / rr);
       }
+      if (manned) continue; // on the way out through the door, where a bar would show through the roof
       const max = w.maxHp(u.owner, u.type, u.elite);
       if (u.hp < max) {
         const f = Math.max(0, u.hp / max);
@@ -346,6 +365,15 @@ export class ThreeView implements WorldView {
       }
     }
     this.doors.endFrame();
+    this.garrison?.endFrame();
+  }
+
+  /** You always see your own soldiers at their firing spots, and an opponent's only while they shoot, so nobody can count an enemy garrison in advance. */
+  private garrisonShown(game: Game, i: number): boolean {
+    const g = this.garrison!;
+    if (g.hidden(i)) return false;
+    if (game.world.units[i].owner === game.human) return true;
+    return game.unitVisible(i) && g.sinceShot(i) < ARENA.garrison.watch;
   }
 
   private addStructures(game: Game): void {
@@ -438,8 +466,8 @@ export class ThreeView implements WorldView {
     for (let i = 0; i < w.projHigh; i++) {
       const p = w.projectiles[i];
       if (!p.alive) continue;
-      const x = p.px + (p.x - p.px) * alpha;
-      const y = p.py + (p.y - p.py) * alpha;
+      let x = p.px + (p.x - p.px) * alpha;
+      let y = p.py + (p.y - p.py) * alpha;
       if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) continue;
       if (!game.isVisibleAt(x, y)) continue;
       if (p.srcType === UT.Howitzer && this.siege.ready) continue;
@@ -455,9 +483,15 @@ export class ThreeView implements WorldView {
         let len = UNIT_STATS[p.srcType].projectileSpeed * 0.018 * tr.length;
         // the tail never reaches back past the muzzle and through the shooter
         len = Math.min(len, Math.max(0, Math.hypot(x - p.sx, y - p.sy) - FORGE_UNITS.tracerGap));
+        const from = this.garrison?.shot(i, p, x, y);
+        const h = tr.height + (from?.[2] ?? 0);
+        if (from) {
+          x += from[0];
+          y += from[1];
+        }
         const wd = Math.max(1.5 * px, tr.width) * 0.6;
-        this.sprites.add(SPRITE.Soft, x - (dx / d) * len, tr.height, y - (dy / d) * len, x, tr.height, y, wd, col, 1);
-        this.sprites.add(SPRITE.Soft, x, tr.height, y, x, tr.height, y, wd * 3.5, col, 0.55);
+        this.sprites.add(SPRITE.Soft, x - (dx / d) * len, h, y - (dy / d) * len, x, h, y, wd, col, 1);
+        this.sprites.add(SPRITE.Soft, x, h, y, x, h, y, wd * 3.5, col, 0.55);
       }
     }
   }
