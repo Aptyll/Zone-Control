@@ -1,12 +1,14 @@
 import { MAX_PLAYERS, UT, type UnitType } from '../config';
 import type { World } from '../sim/world';
 import type { Camera } from './camera';
+import { FEEDBACK, SelectionPop, strokeSelection } from './feedback';
 import { HEALTH, TEAM, TEAM_LIGHT } from './palette';
 import { traceUnitShape } from './shapes';
 
 const buckets: number[][] = Array.from({ length: MAX_PLAYERS * 6 }, () => []);
 const damaged: number[] = [];
 const selectedBuf: number[] = [];
+const pop = new SelectionPop();
 
 /**
  * Draws every visible unit, batched into one path per (player, unit type) so 800+ units
@@ -20,7 +22,9 @@ export function drawUnits(
   visible: (id: number) => boolean,
   selected: Set<number>,
   sensorOnly: (id: number) => boolean,
+  time: number,
 ): void {
+  pop.keep(selected);
   const z = cam.zoom;
   const b = cam.bounds(2);
   for (const arr of buckets) arr.length = 0;
@@ -41,18 +45,16 @@ export function drawUnits(
 
   // selection rings under units
   if (selectedBuf.length) {
-    ctx.strokeStyle = '#7dff9a';
-    ctx.lineWidth = Math.max(1.2, 0.09 * z);
     ctx.beginPath();
     for (const i of selectedBuf) {
       const u = units[i];
       const x = cam.sx(u.px + (u.x - u.px) * alpha);
       const y = cam.sy(u.py + (u.y - u.py) * alpha);
-      const r = (u.radius + 0.28) * z;
+      const r = (u.radius + FEEDBACK.unitGap) * pop.scale(i, time) * z;
       ctx.moveTo(x + r, y);
       ctx.ellipse(x, y, r, r, 0, 0, Math.PI * 2);
     }
-    ctx.stroke();
+    strokeSelection(ctx, Math.max(1.2, 0.09 * z));
   }
 
   for (let p = 0; p < MAX_PLAYERS; p++) {

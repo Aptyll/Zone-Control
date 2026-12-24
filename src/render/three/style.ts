@@ -34,7 +34,6 @@ export const STYLE3D = {
   particleScale: 1.3,
   /** Strength of the ring under soldiers from an elite bunker. */
   eliteRing: 0.55,
-  selection: '#7dff9a',
   /**
    * Unit health bars, in world units unless noted. Fill colors are HEALTH in palette.ts.
    * `fit` is for the detailed models at their built size: how wide the bar is, and how far above the feet

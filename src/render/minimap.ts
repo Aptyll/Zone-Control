@@ -2,6 +2,7 @@ import { MAP, NUKE } from '../config';
 import { RING_HALF, bayRect } from '../sim/map';
 import type { World } from '../sim/world';
 import type { Camera } from './camera';
+import { FEEDBACK } from './feedback';
 import { GROUND, TEAM, cornerColor, rgba } from './palette';
 
 export interface MinimapView {
@@ -115,7 +116,7 @@ export class Minimap {
     }
 
     for (const r of view.rallies) {
-      ctx.strokeStyle = '#7dff9a';
+      ctx.strokeStyle = FEEDBACK.go;
       ctx.lineWidth = 1.5 * d;
       const x = r.x * k;
       const y = r.y * k;

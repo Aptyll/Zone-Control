@@ -15,6 +15,7 @@ import { shakeOffset, spawnFraction, type WorldView } from '../view';
 import { FlashLight } from './flashLight';
 import { FORGE } from './forge/flag';
 import { ArenaMap, studioLight } from './arena';
+import { FEEDBACK, SelectionPop } from '../feedback';
 import { steamPuffs } from '../steam';
 import { DoorWalk } from './arena/doorWalk';
 import { BunkerLife } from './arena/bunkerLife';
@@ -96,6 +97,8 @@ export class ThreeView implements WorldView {
   private nuke: NukeArt;
   /** Light from shots, blasts and fires. Any effect may add to it. */
   readonly flash = new FlashLight();
+  private pop = new SelectionPop();
+  private popStructs = new SelectionPop();
   private lit = new WeakSet<MeshStandardMaterial>();
   private litObjects = -1;
   private doors = new DoorWalk();
@@ -384,7 +387,9 @@ export class ThreeView implements WorldView {
     const cam = game.cam;
     const px = 1 / cam.zoom;
     const b = cam.bounds(4);
-    const sel = rgb(S.selection);
+    const sel = rgb(FEEDBACK.go);
+    this.pop.keep(game.selection);
+    this.popStructs.keep(game.selStructs);
     const hb = S.healthBar;
     const scale = S.unitScale;
     const visibleAt = (x: number, y: number) => game.isVisibleAt(x, y);
@@ -437,8 +442,10 @@ export class ThreeView implements WorldView {
         this.decals.add(DECAL.Ring, x, 0.045, y, rr, this.teamLight[u.owner], S.eliteRing, 1, Math.max(px, 0.07) / rr);
       }
       if (game.selection.has(i)) {
-        const rr = r + 0.32;
-        this.decals.add(DECAL.Ring, x, 0.05, y, rr, sel, 1, 1, Math.max(1.4 * px, 0.11) / rr);
+        const line = Math.max(1.4 * px, 0.09);
+        const rr = (r + FEEDBACK.unitGap) * this.pop.scale(i, this.time);
+        this.decals.add(DECAL.Ring, x, 0.049, y, rr + px, BLACK, 0.55, 1, (line + 2 * px) / (rr + px));
+        this.decals.add(DECAL.Ring, x, 0.05, y, rr, sel, 1, 1, line / rr);
       }
       if (sensorOnly) {
         const rr = r + 0.5;
@@ -527,8 +534,10 @@ export class ThreeView implements WorldView {
     const wide = 2 * s.half * game.cam.zoom;
     const thick = Math.max(hb.building.minThicknessPx, Math.min(hb.building.maxThicknessPx, hb.building.thickness * game.cam.zoom));
     if (game.selStructs.has(s.id)) {
-      const rr = s.half + 0.6;
-      this.decals.add(DECAL.Square, s.x, 0.05, s.y, rr, rgb(S.selection), 1, 1, Math.max(1.5 * px, 0.15) / rr);
+      const line = Math.max(2 * px, 0.16);
+      const rr = (s.half + FEEDBACK.buildingGap) * this.popStructs.scale(s.id, this.time);
+      this.decals.add(DECAL.Corners, s.x, 0.049, s.y, rr + px, BLACK, 0.55, 2 * FEEDBACK.corner + px / rr, (line + 2 * px) / (rr + px));
+      this.decals.add(DECAL.Corners, s.x, 0.05, s.y, rr, rgb(FEEDBACK.go), 1, 2 * FEEDBACK.corner, line / rr);
     }
     if (!s.built) this.bars.add(s.x, 0, s.y + s.half + 0.7, wide, thick, s.progress, 0, rgb(hb.progress), 1);
     if (s.type === ST.Bunker || s.hp < s.maxHp) {

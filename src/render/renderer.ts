@@ -8,6 +8,7 @@ import type { Structure } from '../sim/entities';
 import { WATCHTOWER_RADIUS } from '../sim/map';
 import type { Game } from '../game';
 import type { Camera } from './camera';
+import { FEEDBACK, strokeSelection, traceCorners } from './feedback';
 import { FOG_VIEW, GROUND, TEAM, TEAM_DARK, TEAM_LIGHT, cornerColor, healthColor, rgba } from './palette';
 import { traceUnitShape } from './shapes';
 import { steamPuffs } from './steam';
@@ -266,9 +267,9 @@ export class Renderer {
     const alphaMul = opts.remembered ? 0.45 : s.retired ? 0.65 : 1;
     ctx.globalAlpha = alphaMul;
     if (opts.selected) {
-      ctx.strokeStyle = '#7dff9a';
-      ctx.lineWidth = Math.max(1.5, 0.15 * z);
-      ctx.strokeRect(sx - hs - 0.5 * z, sy - hs - 0.5 * z, 2 * hs + z, 2 * hs + z);
+      ctx.beginPath();
+      traceCorners(ctx, sx, sy, (s.half + FEEDBACK.buildingGap) * z);
+      strokeSelection(ctx, Math.max(1.5, 0.15 * z));
     }
     const r = Math.min(hs * 0.35, 0.9 * z);
     roundRect(ctx, sx - hs, sy - hs, 2 * hs, 2 * hs, r);
@@ -638,7 +639,7 @@ export class Renderer {
       const half = STRUCT_STATS[type].size / 2;
       const err = game.world.placementError(game.human, type, x, y);
       const ok = !err;
-      const col = ok ? '#7dff9a' : '#ff5a5a';
+      const col = ok ? FEEDBACK.go : FEEDBACK.attack;
       if (type === ST.Turret) {
         // a turret is dropped from a distance: show how far the Builder can throw it
         const b = game.world.units[game.selectedBuilders()[0]];

@@ -69,6 +69,10 @@ const SCENES = {
   aftermath: `alone(); for(let k=0;k<5;k++){ const a=army(0,40,[2,0,1,0,3],80,100,0), b=army(1,40,[0,2,1,0,3],118,100,3.14); go(0,a,99,100); go(1,b,97,100); run(140); } w.units.forEach((u,i)=>{ if(u.alive && i%8) u.alive=false; }); run(10); g.view.infantry.corpses.length=0; look(99,100,+(t||24));`,
   // a small army has walked out and come part of the way back; FRAMES=120 shows the fog open and close
   fog: `g.noFog=false; g.revealAll=false; bunker(0,3,5); bunker(1,5,4); const ids=army(0,8,[0,1,2],90,130,0); w.issue({t:'move',player:0,units:ids,x:150,y:120,attack:false}); run(250); w.issue({t:'move',player:0,units:ids,x:118,y:112,attack:false}); run(+(t||150)); look(104,120,11);`,
+  // FRAMES=90: select an army, move it, attack a bunker, then finish an upgrade
+  orders: `const e=bunker(1,4,6), m=bunker(0,2,6); const a=army(0,9,[0,1,2],82,172,0); run(8); look(90,162,+(t||17)); const act={
+    8:()=>{ a.forEach(i=>g.selection.add(i)); }, 20:()=>g.commandSmart(92,176,false), 42:()=>g.commandSmart(e.x,e.y,false),
+    64:()=>{ g.selection.clear(); g.selStructs.add(m.id); g.onEvent({t:'upgrade',owner:0,id:'weapons',level:1}); } }; Object.assign(cue,act);`,
   // with HUD=1: the four faces of the bottom console
   army: `army(0,30,[0,1,2],55,170,0); run(5); g.selectArmy(); look(50,170,14); run(12);`,
   builder: `w.players[0].minerals=1200; g.selectBuilders(); run(12);`,
