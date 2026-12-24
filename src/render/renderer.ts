@@ -8,7 +8,7 @@ import type { Structure } from '../sim/entities';
 import { WATCHTOWER_RADIUS } from '../sim/map';
 import type { Game } from '../game';
 import type { Camera } from './camera';
-import { GROUND, TEAM, TEAM_DARK, TEAM_LIGHT, cornerColor, healthColor, rgba } from './palette';
+import { FOG_VIEW, GROUND, TEAM, TEAM_DARK, TEAM_LIGHT, cornerColor, healthColor, rgba } from './palette';
 import { traceUnitShape } from './shapes';
 import { steamPuffs } from './steam';
 import { symbolCanvas } from './symbols';
@@ -236,17 +236,6 @@ export class Renderer {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    // rotating beacon
-    const a = this.time * 1.5;
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = rgba(col, 0.12);
-    ctx.beginPath();
-    ctx.moveTo(sx, sy);
-    ctx.arc(sx, sy, 6 * z, a, a + 0.5);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
     ctx.fillStyle = col;
     ctx.beginPath();
     ctx.arc(sx, sy, 0.55 * z, 0, Math.PI * 2);
@@ -281,9 +270,6 @@ export class Renderer {
       ctx.lineWidth = Math.max(1.5, 0.15 * z);
       ctx.strokeRect(sx - hs - 0.5 * z, sy - hs - 0.5 * z, 2 * hs + z, 2 * hs + z);
     }
-    // glow
-    ctx.fillStyle = rgba(col, s.built ? 0.16 : 0.08);
-    ctx.fillRect(sx - hs - 0.4 * z, sy - hs - 0.4 * z, 2 * hs + 0.8 * z, 2 * hs + 0.8 * z);
     const r = Math.min(hs * 0.35, 0.9 * z);
     roundRect(ctx, sx - hs, sy - hs, 2 * hs, 2 * hs, r);
     ctx.fillStyle = TEAM_DARK[s.owner];
@@ -391,17 +377,6 @@ export class Renderer {
       if (!seen) continue;
       const size = (0.55 + c.kind * 0.18) * z;
       const bob = Math.sin(t * 2.2 + c.x) * 0.12 * z;
-      const pulse = 0.5 + 0.5 * Math.sin(t * 3 + c.y);
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      const g = ctx.createRadialGradient(sx, sy + bob, 0, sx, sy + bob, size * 2.4);
-      g.addColorStop(0, rgba(def.color, 0.35 + 0.2 * pulse));
-      g.addColorStop(1, rgba(def.color, 0));
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(sx, sy + bob, size * 2.4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
       ctx.beginPath();
       ctx.moveTo(sx, sy + bob - size * 1.3);
       ctx.lineTo(sx + size * 0.7, sy + bob);
@@ -508,42 +483,88 @@ export class Renderer {
   private fogCtx: CanvasRenderingContext2D | null = null;
   private fogImage: ImageData | null = null;
   private fogVersion = -1;
+  /** Fog level per cell as drawn, on its way to the real one, then blended with its neighbours. */
+  private fogShown = new Float32Array(0);
+  private fogSoft = new Float32Array(0);
+  private fogSettled = false;
+  private fogTime = 0;
 
   /** Soft fog overlay: unexplored is near black, explored but not visible is dimmed. */
   drawFog(cam: Camera, world: World, player: number): void {
-    this.updateFogCanvas(world, player);
+    this.updateFogCanvas(world, player, this.time);
     const ctx = this.ctx;
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(this.fogCanvas!, cam.sx(0), cam.sy(0), MAP.size * cam.zoom, MAP.size * cam.zoom);
   }
 
-  /** Rebuilds the fog image when the fog changed. Returns true if it was rebuilt. */
-  updateFogCanvas(world: World, player: number): boolean {
+  /**
+   * Moves the fog image toward what the player can see now. The fog itself changes a whole cell at a time, several
+   * times a second; here each cell fades, and neighbours blend, so the edge of sight glides. Only the picture is
+   * smoothed: what is visible is still decided by the simulation. Returns true if the image changed.
+   */
+  updateFogCanvas(world: World, player: number, time: number): boolean {
     const fog = world.fog;
+    const w = fog.w;
     if (!this.fogCanvas) {
       this.fogCanvas = document.createElement('canvas');
-      this.fogCanvas.width = fog.w;
-      this.fogCanvas.height = fog.w;
+      this.fogCanvas.width = w;
+      this.fogCanvas.height = w;
       this.fogCtx = this.fogCanvas.getContext('2d')!;
-      this.fogImage = this.fogCtx.createImageData(fog.w, fog.w);
+      this.fogImage = this.fogCtx.createImageData(w, w);
+      this.fogShown = new Float32Array(w * w);
+      this.fogSoft = new Float32Array(w * w);
       this.fogVersion = -1;
     }
-    if (this.fogVersion !== fog.version) {
-      this.fogVersion = fog.version;
-      const vis = fog.visible[player];
-      const exp = fog.explored[player];
-      const data = this.fogImage!.data;
-      for (let i = 0; i < vis.length; i++) {
-        const o = i * 4;
-        data[o] = 3;
-        data[o + 1] = 6;
-        data[o + 2] = 14;
-        data[o + 3] = vis[i] ? 0 : exp[i] ? 115 : 205;
-      }
-      this.fogCtx!.putImageData(this.fogImage!, 0, 0);
-      return true;
+    const first = this.fogVersion < 0;
+    if (this.fogVersion === fog.version && this.fogSettled) {
+      this.fogTime = time;
+      return false;
     }
-    return false;
+    this.fogVersion = fog.version;
+    const dt = Math.max(0, time - this.fogTime);
+    this.fogTime = time;
+    const open = first ? 1 : 1 - Math.exp(-dt / FOG_VIEW.openSeconds);
+    const close = first ? 1 : 1 - Math.exp(-dt / FOG_VIEW.closeSeconds);
+    const vis = fog.visible[player];
+    const exp = fog.explored[player];
+    const shown = this.fogShown;
+    let settled = true;
+    for (let i = 0; i < shown.length; i++) {
+      const target = vis[i] ? 0 : exp[i] ? FOG_VIEW.explored : FOG_VIEW.unexplored;
+      const d = target - shown[i];
+      if (d === 0) continue;
+      if (Math.abs(d) < 1) shown[i] = target;
+      else {
+        shown[i] += d * (d < 0 ? open : close);
+        settled = false;
+      }
+    }
+    this.fogSettled = settled;
+    // blend with the neighbours (1 2 1, across and then down); cells past the edge count as the edge cell
+    const soft = this.fogSoft;
+    for (let y = 0, i = 0; y < w; y++) {
+      for (let x = 0; x < w; x++, i++) soft[i] = (shown[x ? i - 1 : i] + shown[i] * 2 + shown[x < w - 1 ? i + 1 : i]) / 4;
+    }
+    const data = this.fogImage!.data;
+    for (let y = 0, i = 0; y < w; y++) {
+      for (let x = 0; x < w; x++, i++) {
+        const o = i * 4;
+        data[o] = FOG_VIEW.rgb[0];
+        data[o + 1] = FOG_VIEW.rgb[1];
+        data[o + 2] = FOG_VIEW.rgb[2];
+        data[o + 3] = (soft[y ? i - w : i] + soft[i] * 2 + soft[y < w - 1 ? i + w : i]) / 4;
+      }
+    }
+    this.fogCtx!.putImageData(this.fogImage!, 0, 0);
+    return true;
+  }
+
+  /** How dark the drawn fog is at a spot: 0 clear, 1 never seen. */
+  fogAt(x: number, y: number): number {
+    if (!this.fogCanvas) return 0;
+    const w = this.fogCanvas.width;
+    const cell = (v: number) => Math.max(0, Math.min(w - 1, Math.floor(v / MAP.fogCell)));
+    return this.fogShown[cell(y) * w + cell(x)] / FOG_VIEW.unexplored;
   }
 
   drawSelectionBox(box: { x0: number; y0: number; x1: number; y1: number }): void {

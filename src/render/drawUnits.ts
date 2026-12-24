@@ -1,7 +1,7 @@
 import { MAX_PLAYERS, UT, type UnitType } from '../config';
 import type { World } from '../sim/world';
 import type { Camera } from './camera';
-import { HEALTH, TEAM, TEAM_LIGHT, rgba } from './palette';
+import { HEALTH, TEAM, TEAM_LIGHT } from './palette';
 import { traceUnitShape } from './shapes';
 
 const buckets: number[][] = Array.from({ length: MAX_PLAYERS * 6 }, () => []);
@@ -55,7 +55,6 @@ export function drawUnits(
     ctx.stroke();
   }
 
-  const glow = z >= 7;
   for (let p = 0; p < MAX_PLAYERS; p++) {
     for (let t = 0; t < 6; t++) {
       const list = buckets[p * 6 + t];
@@ -67,11 +66,6 @@ export function drawUnits(
         const x = cam.sx(u.px + (u.x - u.px) * alpha);
         const y = cam.sy(u.py + (u.y - u.py) * alpha);
         traceUnitShape(ctx, type, x, y, u.radius * z, u.facing);
-      }
-      if (glow) {
-        ctx.strokeStyle = rgba(TEAM[p], 0.18);
-        ctx.lineWidth = Math.max(2, 0.35 * z);
-        ctx.stroke();
       }
       ctx.fillStyle = TEAM[p];
       ctx.fill();

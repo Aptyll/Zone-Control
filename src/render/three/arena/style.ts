@@ -10,7 +10,7 @@ export const ARENA = {
   sun: { from: [-0.62, 1, 0.42] as [number, number, number], color: '#f1f5ff', intensity: 2.7 },
   /** Even studio light that fills the shadows and gives metal something to reflect. */
   fill: 0.42,
-  shadow: { size: 2048, reach: 60, bias: -0.0006, normalBias: 0.05, softness: 2 },
+  shadow: { size: 2048, reach: 60, bias: -0.0006, normalBias: 0.05, softness: 0.17 },
 
   floor: {
     /** Panel color per ring, outer to center: one small step lighter each. */
@@ -42,13 +42,11 @@ export const ARENA = {
     paint: 0.5, teamLight: 0.75,
   },
   /**
-   * Faint team-colored light on the floor around each figure's feet, so an army stands off the dim
-   * panels. It strengthens as the camera zooms out, from `near` to `far` zoom (pixels per world unit),
-   * mostly at the far end. `behind` moves it up the screen so it sits behind the body, not only the feet.
+   * Dark contact patch under a figure. It fades from `near` to `far` between two zoom levels (pixels per
+   * world unit), so it does not swallow a figure that is a few pixels tall.
+   * `reach` is its size as a multiple of the figure. `building` is the shade around buildings: it reaches `spread` world units past the walls.
    */
-  pool: { radius: 2.0, behind: 0.5, alphaNear: 0.1, alphaFar: 0.34, near: 24, far: 5.5 },
-  /** Dark contact patch under a figure. It fades with the same zoom range, so it does not swallow a figure that is a few pixels tall. `building` is the shade around a bunker. */
-  contact: { near: 0.5, far: 0.05, building: 0.55 },
+  contact: { near: 0.5, far: 0.05, nearZoom: 24, farZoom: 5.5, building: 0.55, reach: 1.45, spread: 1.5, core: 0.85, tower: 1.6 },
   /**
    * Light that shots and blasts throw on the floor and on whatever stands near (see `flashLight.ts`). `strength` 1 is
    * about as bright as the sun. Radii of blasts are multiples of the blast's own size. Nothing here is ever always on.
@@ -79,7 +77,8 @@ export const ARENA = {
   vent: { half: 0.5, slats: 0.9, dark: 0.45, rim: 0.7 },
 
   crystal: { glow: 0.26, body: 0.7 },
-  fog: { color: '#040506', explored: 0.28, unexplored: 0.46, blur: 1.6, spill: 26 },
+  /** Darkness over what was seen before and over what was never seen. Never black: the tile symbols have to stay readable everywhere. `steam` is how much of the center steam it hides. */
+  fog: { color: '#070c16', explored: 0.38, unexplored: 0.6, spill: 26, steam: 0.75 },
 
   /**
    * A new unit is drawn walking from inside its bunker to where the simulation already has it. Drawing only.

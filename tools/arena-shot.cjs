@@ -34,13 +34,17 @@ const SCENES = {
   enemybunker: `g.noFog=false; const b1=bunker(1,3,7); run(4); man(1,b1,[0,0,0,0]); run(150); alone(); army(0,3,[2],87.5,+(t||170),1.57).forEach(i=>w.units[i].hp=9999); run(60); look(87.5,181,30);`,
   entering: `const b1=bunker(0,3,7); alone(); run(2); man(0,b1,[0,2,0,3]); run(+(t||26)); look(87.5,189,44);`,
   empty: `bunker(0,3,7); alone(); run(2); look(87.5,186,+(t||44));`,
+  // every kind of unit, near enough to see its lamps, and the three crystals
+  closeup: `[0,1,2,3,5,4].forEach((k,i)=>army(0,1,[k],52+i*3.2,170,0.9)); w.crystals.length=0; [0,1,2].forEach(k=>w.crystals.push({ id: 900+k, x: 55+k*4, y: 175, kind: k })); run(12); look(60.5,172,64);`,
+  // Howitzers next to infantry; try tanks:5.75 for the full-board zoom
+  tanks: `army(0,4,[4],80,120,0); army(1,4,[4],108,120,3.14); army(0,8,[0,1,2],80,130,0); army(1,8,[0,1,2],108,130,3.14); for (const u of w.units) u.cooldown=99; run(110); look(94,124,+(t||30));`,
   tower: `army(0,1,[4],92,106,0); run(10); look(100,101,26);`,
   opening: `run(150); look(37.5,180,14);`,
   siege: `const a=army(0,5,[4],88,104,0), b=army(1,24,[0,2,1],112,104,3.14); go(0,a,112,104); go(1,b,88,104); w.nukes.push({ owner: 0, x: 110, y: 90, launchTick: w.tick, detonateTick: w.tick + 80 }); run(+(t||75)); look(100,100,22);`,
   // FRAMES=60: light from a blast, a fire and a row of small shots, one at a time and level with the marks they should sit on
   light: `army(0,6,[0,2,1],87.5,166,0); const b=bunker(0,3,6); alone(); army(0,6,[0,2,1],80,170,0); run(2); g.view.flash.burst(87.5,178,14,[1,.45,.14],5,.5); g.view.flash.burst(100,150,4,[1,.45,.14],3,.5); look(87.5,163,24);`,
   // one lane per weapon, top to bottom: Trooper, Raider, Brute, Sniper, turret. t picks the moment
-  weapons: `g.noFog=true; alone(); w.structures.forEach(s=>{ s.x=-60; }); [0,1,2,3].forEach((k,r)=>{ const y=88+r*6; for(let c=0;c<3;c++){ const a=w.spawnUnit(0,k,64-c*1.8,y+(c%2?.9:-.9)); a.facing=0; const b=w.spawnUnit(1,k,73.5+c*1.8,y+(c%2?.9:-.9)); b.facing=3.14; a.hp=b.hp=99999; } });
+  weapons: `g.noFog=true; alone(); w.structures.forEach(s=>{ s.x=-60; }); [0,1,2,3].forEach((k,r)=>{ const y=88+r*6; for(let c=0;c<3;c++){ const a=w.spawnUnit(0,k,64-c*1.8,y+(c%2?.9:-.9)); a.facing=0; const b=w.spawnUnit(1,k,73.5+c*1.8,y+(c%2?.9:-.9)); b.facing=3.14; a.hp=b.hp=99999; } }); build(0,4,63,113); w.spawnUnit(1,5,74,113).hp=99999;
     run(+(t||24)); look(69,97,40);`,
   // Raiders and Brutes at an enemy bunker, and a deployed Howitzer behind them
   siegebunker: `const b1=bunker(1,3,3); alone(); const a=army(0,16,[1,2,0,3],87.5,99,-1.57); a.forEach(i=>w.units[i].hp=9e4); go(0,a,87.5,92); const h=w.spawnUnit(0,4,87.5,119); h.siege=h.siegeGoal=h.pSiege=1; h.facing=h.turret=-1.57; run(+(t||80)); look(87.5,100,20);`,
@@ -48,6 +52,8 @@ const SCENES = {
   nuke: `bunker(1,4,3); alone(); const a=army(1,70,[0,2,1,0,3,1],100,100,3.14); run(6); const h=army(0,16,[0,2,1],73,104,0); run(1); w.detonate(0,102,99); run(+(t||12)); look(100,98,17);`,
   // two armies that have fought for a while: marks and casings
   aftermath: `alone(); for(let k=0;k<5;k++){ const a=army(0,40,[2,0,1,0,3],80,100,0), b=army(1,40,[0,2,1,0,3],118,100,3.14); go(0,a,99,100); go(1,b,97,100); run(140); } w.units.forEach((u,i)=>{ if(u.alive && i%8) u.alive=false; }); run(10); g.view.infantry.corpses.length=0; look(99,100,+(t||24));`,
+  // a small army has walked out and come part of the way back; FRAMES=120 shows the fog open and close
+  fog: `g.noFog=false; g.revealAll=false; bunker(0,3,5); bunker(1,5,4); const ids=army(0,8,[0,1,2],90,130,0); w.issue({t:'move',player:0,units:ids,x:150,y:120,attack:false}); run(250); w.issue({t:'move',player:0,units:ids,x:118,y:112,attack:false}); run(+(t||150)); look(104,120,11);`,
   // with HUD=1: the four faces of the bottom console
   army: `army(0,30,[0,1,2],55,170,0); run(5); g.selectArmy(); look(50,170,14); run(12);`,
   builder: `w.players[0].minerals=1200; g.selectBuilders(); run(12);`,

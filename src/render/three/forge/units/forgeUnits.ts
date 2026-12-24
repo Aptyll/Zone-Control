@@ -4,7 +4,7 @@ import { Order, type Unit } from '../../../../sim/entities';
 import { SPRITE, rgb, type SpriteLayer } from '../../layers';
 import { loadUnit, type Clip, type UnitAsset } from './assets';
 import { unitMaterial, type UnitMaterial } from './material';
-import { FORGE_UNITS as F } from './style';
+import { FORGE_UNITS as F, farTint } from './style';
 
 const CAP = LIMITS.maxUnits + F.corpse.max + 64;
 const TAU = Math.PI * 2;
@@ -21,7 +21,7 @@ export class TypeLayer {
 
   constructor(readonly type: number, readonly asset: UnitAsset) {
     asset.lods.forEach((geo, lod) => {
-      const um = unitMaterial(type, asset, lod);
+      const um = unitMaterial(asset, lod);
       geo.setAttribute('iPose', this.pose);
       geo.setAttribute('iTeam', this.team);
       const mesh = new InstancedMesh(geo, um.body, 1);
@@ -53,7 +53,7 @@ export class TypeLayer {
     this.n++;
   }
 
-  flush(lod: number, teamGain: number, far: number): void {
+  flush(lod: number, teamGain: number, far: number, tint: number): void {
     for (const a of [this.mat, this.pose, this.team] as BufferAttribute[]) {
       a.clearUpdateRanges();
       if (this.n) {
@@ -66,6 +66,7 @@ export class TypeLayer {
       mesh.count = this.n;
       this.mats[i].teamGain.value = teamGain;
       this.mats[i].far.value = far;
+      this.mats[i].tint.value = tint;
     });
   }
 }
@@ -89,6 +90,7 @@ export class ForgeUnits {
   private lod = 1;
   private dt = 0;
   private px = 1;
+  private zoom = 1;
   private sprites!: SpriteLayer;
   // visual state per unit slot
   private seen = new Int8Array(LIMITS.maxUnits + 64).fill(-1); // unit type, or -1
@@ -139,6 +141,7 @@ export class ForgeUnits {
     this.dt = Math.min(0.1, Math.max(0, time - this.time));
     this.time = time;
     this.px = zoom * dpr;
+    this.zoom = zoom;
     this.sprites = sprites;
     for (const l of this.layers) if (l) l.n = 0;
   }
@@ -315,6 +318,6 @@ export class ForgeUnits {
     this.lod = lod;
     const far = Math.max(0, Math.min(1, (F.far.from - this.px) / (F.far.from - F.far.to)));
     const gain = F.teamGain + (F.teamGainFar - F.teamGain) * far;
-    for (const l of this.layers) l?.flush(lod, gain, far);
+    for (const l of this.layers) l?.flush(lod, gain, far, farTint(this.zoom));
   }
 }

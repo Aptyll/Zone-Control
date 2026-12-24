@@ -4,7 +4,8 @@ export const LOOK = {
   /** Pixels per world unit (times device pixel ratio) from which each detail level is used. */
   lod: { near: 44, mid: 15, maxNear: 24 },
   paint: { gain: 0.6, saturation: 0.86, burnt: [0.034, 0.030, 0.027] as const },
-  glow: { color: [1.0, 0.42, 0.1] as const, packed: 1.2, deployed: 3.2 },
+  /** Color of the last embers while a wreck crumbles to ash. */
+  ember: [1.0, 0.42, 0.1] as const,
 
   /** Barrel kick: out fast, back slow, like a real recoil brake and recuperator. */
   recoil: { packed: 0.26, deployed: 0.55, out: 0.07, hold: 0.05, back: 0.75 },

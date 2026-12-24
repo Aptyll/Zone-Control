@@ -9,7 +9,7 @@ export interface LightingLook {
   exposure: number;
   background: string;
   sun: { readonly from: readonly [number, number, number]; color: string; intensity: number };
-  shadow: { size: number; reach: number; bias: number; normalBias: number; softness: number };
+  shadow: { size: number; reach: number; bias: number; normalBias: number; /** Width of a shadow's soft edge, in world units. */ softness: number };
 }
 
 /**
@@ -38,7 +38,6 @@ export function createForgeLighting(gl: WebGLRenderer, scene: Scene, S: Lighting
   sun.shadow.mapSize.set(S.shadow.size, S.shadow.size);
   sun.shadow.bias = S.shadow.bias;
   sun.shadow.normalBias = S.shadow.normalBias;
-  sun.shadow.radius = S.shadow.softness;
   scene.add(sun, sun.target);
 
   // axes of the shadow map in the world, matching how three orients a light camera (up = +y)
@@ -66,6 +65,8 @@ export function createForgeLighting(gl: WebGLRenderer, scene: Scene, S: Lighting
       const step = 1.12;
       const half = Math.pow(step, Math.ceil(Math.log(Math.max(x1 - x0, y1 - y0) / 2) / Math.log(step)));
       const texel = (2 * half) / S.shadow.size;
+      // the blur is counted in texels; tie it to the world so shadows look the same at every zoom
+      sun.shadow.radius = Math.min(5, Math.max(1, S.shadow.softness / texel));
       const u = Math.round((x0 + x1) / 2 / texel) * texel;
       const v = Math.round((y0 + y1) / 2 / texel) * texel;
       sun.target.position.set(0, 0, 0).addScaledVector(right, u).addScaledVector(up, v);
