@@ -125,6 +125,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-24: Clearer answers to the player: crisp selection rings, corner marks on buildings, a move marker and an attack marker with different shapes that snap to the target, and arrowheads that climb off a bunker when an upgrade finishes. Look only. (Noah: "Add all of these", via the Light Lines thread.)
 - 2026-12-24: Bunkers assemble piece by piece, smoke and burn as they lose health, and collapse into a wreck that sinks away (`docs/visuals/arena.md`). Look only: build time, health and when the ground is free again are unchanged. (Noah: "Add all of these", via the bunker thread.)
 - 2026-12-24: Decided by Noah: no glows on units, and no redundant effects. Removed the team-color light under units, unit lamps, the light pools under crystals, the watchtower's turning beam and the haze beside a held tile's line, in both renderers. Units take more team color when zoomed far out instead. A new effect has to tell the player something no other effect already does. (Effects cleanup thread.)
 - 2026-12-24: Fog of war fades and has smooth edges instead of jumping cell by cell, and seen-before and never-seen ground are now clearly different. Buildings and units sit in softer shadows. Look only: what each player can see is unchanged. (Noah: "I also want to improve fog of war and lighting", via the Light Lines thread.)
