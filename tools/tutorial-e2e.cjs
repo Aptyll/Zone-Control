@@ -139,7 +139,7 @@ const scale = Number(process.argv[4] || 1);
   await page.keyboard.press('2');
   await page.waitForTimeout(300);
   await shot('rally-half');
-  [sx, sy] = await screenOf(...cfg.moveSpot);
+  [sx, sy] = await screenOf(58, 184); // open ground beside the bunker, clear of the prompt card
   await page.mouse.click(sx, sy, { button: 'right' });
   await waitDone(3000);
 
