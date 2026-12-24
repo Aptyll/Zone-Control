@@ -6,12 +6,6 @@ export interface Rock {
   r: number;
 }
 
-export interface CrystalSite {
-  x: number;
-  y: number;
-  kind: number; // 0 blue, 1 red, 2 purple
-}
-
 const C = MAP.size / 2;
 
 /** Tile column or row index (0..tiles-1) for a world coordinate. */
@@ -101,17 +95,8 @@ const ROCK_BLOBS: Array<Array<[number, number, number]>> = [
   [[21, 48, 2.2]], // ring boundary pillar
 ];
 
-// Offsets from the map center (tile rings sit at 25, 50 and 75 from the center).
-const CRYSTAL_OCTANT: Array<[number, number, number]> = [
-  [20, 88, 0], [5, 79, 0], [46, 82, 0], // blue in the outer ring
-  [16, 63, 1], [40, 56, 1], // red in the second ring
-  [23, 42, 1], // red in the third ring
-  [0, 15, 2], // purple in the center zone
-];
-
 export interface MapData {
   rocks: Rock[];
-  crystalSites: CrystalSite[];
   /** Static blocked flow cells (rocks, watchtower base). */
   staticBlocked: Uint8Array;
   flowW: number;
@@ -126,10 +111,6 @@ export function buildMap(): MapData {
     for (const [dx, dy, r] of blob) {
       for (const [x, y] of mirror8(dx, dy)) rocks.push({ x, y, r });
     }
-  }
-  const crystalSites: CrystalSite[] = [];
-  for (const [dx, dy, kind] of CRYSTAL_OCTANT) {
-    for (const [x, y] of mirror8(dx, dy)) crystalSites.push({ x, y, kind });
   }
   const flowW = Math.ceil(MAP.size / MAP.flowCell);
   const staticBlocked = new Uint8Array(flowW * flowW);
@@ -154,7 +135,7 @@ export function buildMap(): MapData {
       }
     }
   }
-  return { rocks, crystalSites, staticBlocked, flowW, center: C };
+  return { rocks, staticBlocked, flowW, center: C };
 }
 
 /**

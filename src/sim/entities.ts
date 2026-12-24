@@ -9,7 +9,8 @@ export const Order = {
   AttackStruct: 4,
   Build: 5, // builder walking to a site or constructing
   Repair: 6,
-  Channel: 7, // builder producing a unit in place
+  Garrison: 7, // walking to a bunker to get in
+  Nuke: 8, // builder walking into range to call a nuke
 } as const;
 export type OrderType = (typeof Order)[keyof typeof Order];
 
@@ -18,6 +19,7 @@ export class Unit {
   alive = false;
   owner = 0;
   type: UnitType = 0;
+  elite = false; // made by an elite bunker
   x = 0;
   y = 0;
   px = 0; // previous tick position (render interpolation)
@@ -30,6 +32,8 @@ export class Unit {
   cooldown = 0; // ticks until next shot
   slowUntil = 0; // tick
   slowFactor = 1;
+  stimUntil = -1; // tick
+  inside = -1; // id of the bunker this unit is garrisoned in
 
   order: OrderType = Order.Idle;
   goalX = 0;
@@ -48,12 +52,12 @@ export class Unit {
   stuckTicks = 0;
 
   // Builder state
-  buildType = -1; // StructType for Build order, or UnitType for Channel order
+  buildType = -1; // StructType for a Build order
   buildSite = -1; // structure id under construction
-  channelLeft = 0; // ticks remaining for Channel
-  task = 0; // AI bookkeeping (0 none, 1 crystal grabber)
+  task = 0; // minerals reserved for a building that is not placed yet
+  turretReady = 0; // tick at which this builder can drop another sentry turret
 
-  // Howitzer siege mode (only changes in worlds with `siege` on, see SIEGE in config)
+  // Howitzer siege mode (SIEGE in config)
   siege = 0; // 0 packed for travel, 1 fully deployed
   pSiege = 0; // previous tick, like px and py
   siegeGoal: 0 | 1 = 0;
@@ -69,6 +73,8 @@ export class Unit {
   }
 }
 
+export type StructOrder = 'elite' | 'retire' | 'unretire' | 'depot';
+
 export class Structure {
   readonly id: number;
   alive = true;
@@ -81,7 +87,20 @@ export class Structure {
   maxHp: number;
   built: boolean;
   progress = 0; // 0..1 while under construction
-  spawnTimer = 0; // ticks until next spawn
+  spawnTimer = 0; // ticks until the next spawn cycle, for display
+  makesUnits = true; // scripts can switch a bunker's production off
+  elite = false;
+  retired = false;
+  upgraded = false; // depot with extra supply
+  morph: StructOrder | null = null; // order in progress
+  morphLeft = 0; // ticks
+  rallyX = -1;
+  rallyY = -1;
+  rallyGroup = 0;
+  expiresTick = -1; // sentry turrets burn out
+  cooldown = 0; // sentry turret: ticks until the next shot
+  target = -1;
+  aim = 0; // sentry turret: world angle of the gun
   ring = 0;
   lastHitTick = -9999;
   spawnCount = 0;
@@ -113,7 +132,11 @@ export class Projectile {
   target = -1;
   targetIsStruct = false;
   speed = 50;
-  damage = 0;
+  damage = 0; // per shot
+  shots = 1;
+  srcElite = false;
+  deployed = false; // fired by a deployed Howitzer
+  shooter = -1; // the Howitzer that fired it, which its own shell never hurts
   splash = 0;
   // Launch point and arc, for drawing shells that climb and fall. The simulation itself stays flat.
   sx = 0;
@@ -123,11 +146,10 @@ export class Projectile {
 }
 
 export interface Crystal {
+  id: number;
   x: number;
   y: number;
   kind: number;
-  present: boolean;
-  respawnAt: number; // tick
 }
 
 export interface NukeStrike {
@@ -148,6 +170,7 @@ export interface PlayerStats {
   bunkersLost: number;
   structuresDestroyed: number;
   nukes: number;
+  score: number; // bounty of everything killed plus crystals, like the scoreboard of the original
   peakArmy: number;
 }
 
@@ -160,14 +183,15 @@ export class Player {
   supplyCap = 0;
   bunkerCount = 0; // completed + under construction
   upgrades: Record<string, number> = {};
-  rallyX = -1;
-  rallyY = -1;
-  nukeReadyTick = 0;
-  noBuilderSince = -1;
+  /** Upgrades that are bought again whenever there is enough money. */
+  readonly autoBuy = new Set<string>();
+  nukes = 0; // ready to launch
+  autoRepair = false; // idle builders fix nearby buildings by themselves
+  repairDebt = 0; // minerals owed for repairs, below 1
   isAI = false;
   stats: PlayerStats = {
     kills: 0, losses: 0, mineralsEarned: 0, crystalsCollected: 0, unitsSpawned: 0,
-    bunkersBuilt: 1, bunkersLost: 0, structuresDestroyed: 0, nukes: 0, peakArmy: 0,
+    bunkersBuilt: 1, bunkersLost: 0, structuresDestroyed: 0, nukes: 0, score: 0, peakArmy: 0,
   };
 
   constructor(id: number) {
@@ -190,8 +214,11 @@ export type SimEvent =
   | { t: 'spawn'; owner: number; type: UnitType; x: number; y: number }
   | { t: 'built'; owner: number; type: StructType; x: number; y: number }
   | { t: 'upgrade'; owner: number; id: string; level: number }
+  | { t: 'structOrder'; owner: number; id: number; order: StructOrder; done: boolean }
+  | { t: 'stim'; owner: number; x: number; y: number; n: number }
+  | { t: 'nukeBought'; owner: number }
   | { t: 'nukeLaunch'; owner: number; x: number; y: number }
-  | { t: 'nukeBlast'; owner: number; x: number; y: number }
+  | { t: 'nukeBlast'; owner: number; x: number; y: number; kills: number; minerals: number }
   | { t: 'eliminated'; player: number; by: number }
   | { t: 'gameOver'; winner: number }
   | { t: 'underAttack'; owner: number; x: number; y: number }
