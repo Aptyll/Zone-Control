@@ -2,7 +2,19 @@
 import './settings.css';
 import { canFullscreen, isFullscreen, setFullscreen } from './fullscreen';
 import './list';
+import { icon } from '../ui/icons';
 import { ALL, SECTIONS, type AnySetting, type Section, type Setting } from './store';
+
+/** A row drawn by another module, for something that keeps its own value (volume, for example). */
+export interface CustomRow {
+  section: Section;
+  label: string;
+  hint?: string;
+  /** Fills the right side of the row. May return a function that runs when the row goes away. */
+  mount(host: HTMLElement): void | (() => void);
+  /** For "Reset this page". */
+  reset?(): void;
+}
 
 let nextId = 0;
 
@@ -94,7 +106,7 @@ export class SettingsScreen {
   private section: Section = 'display';
   private back: HTMLElement | null = null;
 
-  constructor(private hud: HTMLElement, private hooks: { onOpen(): void; onClose(): void }) {}
+  constructor(private hud: HTMLElement, private hooks: { onOpen(): void; onClose(): void }, private custom: CustomRow[] = []) {}
 
   get isOpen(): boolean {
     return !!this.layer;
@@ -109,7 +121,7 @@ export class SettingsScreen {
     l.id = 'settings';
     l.innerHTML = `
       <div class="set-card" role="dialog" aria-modal="true" aria-label="Settings">
-        <header><h2>Settings</h2><button type="button" class="icon-btn" aria-label="Close settings">✕</button></header>
+        <header><h2>Settings</h2><button type="button" class="icon-btn" aria-label="Close settings">${icon('no')}</button></header>
         <nav role="tablist"></nav>
         <div class="set-body" role="tabpanel"></div>
         <footer><button type="button" class="set-reset">Reset this page</button><button type="button" class="big-btn set-done">Done</button></footer>
@@ -154,6 +166,7 @@ export class SettingsScreen {
 
   private resetSection(): void {
     for (const s of this.shown(this.section)) s.reset();
+    for (const c of this.custom) if (c.section === this.section) c.reset?.();
   }
 
   private clear(): void {
@@ -164,7 +177,7 @@ export class SettingsScreen {
   private render(): void {
     const l = this.layer!;
     this.clear();
-    l.querySelector('nav')!.replaceChildren(...SECTIONS.filter((s) => this.shown(s.id).length).map((s) => {
+    l.querySelector('nav')!.replaceChildren(...SECTIONS.filter((s) => this.shown(s.id).length || this.custom.some((c) => c.section === s.id)).map((s) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.dataset.section = s.id;
@@ -184,9 +197,17 @@ export class SettingsScreen {
       const { el, sync } = switchButton(isFullscreen, (on) => void setFullscreen(on));
       document.addEventListener('fullscreenchange', sync);
       this.stops.push(() => document.removeEventListener('fullscreenchange', sync));
-      body.append(row('Fullscreen', 'Best for playing: the mouse cannot slip out of the window.', el));
+      body.append(row('Fullscreen', 'The best way to play: no browser bars in the way.', el));
     }
     for (const s of this.shown(this.section)) body.append(row(s.def.label, s.def.hint, controlFor(s, this.stops)));
+    for (const c of this.custom) {
+      if (c.section !== this.section) continue;
+      const host = document.createElement('div');
+      host.className = 'set-custom';
+      const stop = c.mount(host);
+      if (stop) this.stops.push(stop);
+      body.append(row(c.label, c.hint, host));
+    }
     body.scrollTop = 0;
   }
 }

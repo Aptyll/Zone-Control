@@ -1,19 +1,18 @@
 import {
-  MODES, NUKE, RING_NAMES, RING_SPAWN, SIM_HZ, ST, STRUCT_STATS, TRADE, UNIT_STATS, UPGRADES, UT, type Difficulty, type Mode, type UnitType,
+  MODES, NUKE, RING_NAMES, RING_SPAWN, SIM_HZ, ST, STRUCT_STATS, TRADE, UNIT_STATS, UPGRADES, UT, type Difficulty, type Mode,
 } from '../config';
 import type { Game } from '../game';
 import { TEAM } from '../render/palette';
 import { SYMBOL, symbolCanvas } from '../render/symbols';
 import { Order } from '../sim/entities';
-import { unitIcon } from '../render/shapes';
+import { customRows } from '../settings/rows';
 import { SettingsScreen } from '../settings/screen';
 import { applyUiScale, uiScale } from '../settings/uiScale';
 import { startTutorial, tutorialDone } from '../tutorial';
 import { CommandCard, bunkerStatus, type Cell } from './card';
+import { cardIcon, icon, type IconName } from './icons';
 
 type NoticeKind = 'info' | 'good' | 'warn' | 'bad' | 'big';
-
-const GEAR = '<svg class="gear" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.2" fill="none" stroke="currentColor" stroke-width="4"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4M4.2 4.2l2.9 2.9M16.9 16.9l2.9 2.9M4.2 19.8l2.9-2.9M16.9 7.1l2.9-2.9" stroke="currentColor" stroke-width="3.6"/></svg>';
 
 const HINTS: Array<{ id: string; text: string; done: string[] }> = [
   { id: 'army', text: 'Your bunker spawns <b>Troopers</b> for free, forever. Press <kbd>1</kbd> to select your whole army.', done: ['army'] },
@@ -22,6 +21,9 @@ const HINTS: Array<{ id: string; text: string; done: string[] }> = [
   { id: 'builder', text: 'Kills pay minerals. Press <kbd>3</kbd> for your Builder, then <kbd>Z</kbd> to place a bunker. <b>Inner tiles make stronger units.</b>', done: ['builder', 'placed'] },
   { id: 'upgrades', text: 'Press <kbd>4</kbd> for upgrades: cheap at first, and they help every soldier. Destroy every enemy bunker to win. Good luck, commander!', done: ['upgrades'] },
 ];
+
+/** What has no floor symbol gets a line icon. */
+const LINE_ICONS: Record<string, IconName> = { bunker: 'bunker', [`u${UT.Howitzer}`]: 'howitzer', [`u${UT.Builder}`]: 'builder' };
 
 export class Hud {
   private g: Game;
@@ -70,11 +72,11 @@ export class Hud {
     const r = this.root;
     r.insertAdjacentHTML('beforeend', `
       <div id="console"></div>
-      <div id="topleft"><button id="help-btn" class="icon-btn" data-tip="Controls (F1)">?</button><button id="mute-btn" class="icon-btn" data-tip="Mute sound (M)">♪</button><button id="settings-btn" class="icon-btn" aria-label="Settings" data-tip="Settings">${GEAR}</button><button id="pause-btn" class="icon-btn" data-tip="Pause (Esc)">❚❚</button><div id="fps"></div></div>
+      <div id="topleft"><button id="help-btn" class="icon-btn" data-tip="Controls (F1)">${icon('help')}</button><button id="mute-btn" class="icon-btn" data-tip="Mute sound (M)"></button><button id="settings-btn" class="icon-btn" aria-label="Settings" data-tip="Settings">${icon('settings')}</button><button id="pause-btn" class="icon-btn" data-tip="Pause (Esc)">${icon('pause')}</button><div id="fps"></div></div>
       <div id="resources" class="panel">
         <div class="res" data-tip="Minerals. Everyone gets 5 every 3 seconds. Kills and crystals pay more."><span class="gem"></span><span id="minerals">0</span></div>
-        <div class="res" data-tip="Soldiers / room for soldiers. At the limit your bunkers wait. Each bunker and depot adds 5."><span class="sup"></span><span id="supply">0/50</span></div>
-        <div class="res" id="nukes-res" data-tip="Nukes ready to use. Press 3 for the Builder, then N."><span class="nuk">☢</span><span id="nukes">1</span></div>
+        <div class="res" data-tip="Soldiers / room for soldiers. At the limit your bunkers wait. Each bunker and depot adds 5."><span class="sup">${icon('supply')}</span><span id="supply">0/50</span></div>
+        <div class="res" id="nukes-res" data-tip="Nukes ready to use. Press 3 for the Builder, then N."><span class="nuk">${icon('nuke')}</span><span id="nukes">1</span></div>
         <button id="board-btn" data-tip="Show or hide the scoreboard (Tab)">Scoreboard</button>
       </div>
       <div id="players" class="panel"></div>
@@ -115,7 +117,7 @@ export class Hud {
       onClose: () => {
         if (this.resumeAfter && this.g.paused) this.g.togglePause();
       },
-    });
+    }, customRows(this.g));
     document.getElementById('settings-btn')!.addEventListener('click', () => this.settings.open());
     applyUiScale(r, (scale) => this.g.minimap.setScale(this.g.world, scale));
     this.card = new CommandCard(this.g, () => this.upgradesOpen, (msg) => this.notice(msg, 'warn', msg));
@@ -165,28 +167,21 @@ export class Hud {
       this.tooltip.style.left = `${x}px`;
       this.tooltip.style.top = `${y}px`;
     });
-    for (const [name, kind] of [['up', SYMBOL.Upgrade]] as const) {
-      const c = symbolCanvas(kind, 52);
-      const tinted = document.createElement('canvas');
-      tinted.width = tinted.height = 52;
-      tinted.style.width = tinted.style.height = '26px';
-      const x = tinted.getContext('2d')!;
-      x.drawImage(c, 0, 0);
-      x.globalCompositeOperation = 'source-in';
-      x.fillStyle = TEAM[this.g.human];
-      x.fillRect(0, 0, 52, 52);
-      this.icons[name] = tinted;
-    }
-    this.icons.bunker = bunkerIcon(TEAM[this.g.human]);
-    for (const t of [0, 1, 2, 3, 4, 5] as UnitType[]) {
-      this.icons[`u${t}`] = unitIcon(t, TEAM[this.g.human], 26);
-    }
+    // the same symbols as on the floor and on the bunker roofs
+    this.root.style.setProperty('--you', TEAM[this.g.human]);
+    const symbol = (kind: number) => {
+      const c = symbolCanvas(kind, 52, TEAM[this.g.human]);
+      c.style.width = c.style.height = '26px';
+      return c;
+    };
+    this.icons.up = symbol(SYMBOL.Upgrade);
+    for (const t of [UT.Trooper, UT.Raider, UT.Brute, UT.Sniper]) this.icons[`u${t}`] = symbol(t);
     this.refreshMute();
   }
 
   refreshMute(): void {
     const m = this.g.audio?.muted;
-    this.el['mute-btn'].textContent = m ? '✕' : '♪';
+    this.el['mute-btn'].innerHTML = icon(m ? 'muted' : 'sound');
     this.el['mute-btn'].classList.toggle('off', !!m);
   }
 
@@ -243,7 +238,7 @@ export class Hud {
           <button data-d="hard">Hard<small>Sharp and aggressive</small></button>
         </div>
         <button id="start-btn" class="big-btn">Start match</button>
-        <p class="start-foot"><button id="start-settings" class="link-btn">${GEAR} Settings</button><span class="small muted">Press <kbd>F1</kbd> in game for all controls.</span></p>
+        <p class="start-foot"><button id="start-settings" class="link-btn">${icon('settings')} Settings</button><span class="small muted">Press <kbd>F1</kbd> in game for all controls.</span></p>
       </div>`;
     this.fillIcons(o);
     document.getElementById('start-settings')!.addEventListener('click', () => this.settings.open());
@@ -298,7 +293,11 @@ export class Hud {
     root.querySelectorAll<HTMLElement>('[data-icon]').forEach((e) => {
       const key = e.dataset.icon!;
       const src = this.icons[key];
-      if (!src) return;
+      if (!src) {
+        const drawn = LINE_ICONS[key];
+        if (drawn) e.innerHTML = icon(drawn);
+        return;
+      }
       const c = document.createElement('canvas');
       c.width = src.width;
       c.height = src.height;
@@ -382,7 +381,7 @@ export class Hud {
 
   onPause(paused: boolean): void {
     const o = this.el.overlay;
-    this.el['pause-btn'].textContent = paused ? '▶' : '❚❚';
+    this.el['pause-btn'].innerHTML = icon(paused ? 'play' : 'pause');
     if (paused && o.className === 'hidden') {
       o.className = 'screen dim';
       o.innerHTML = `<div class="screen-card pause"><h2>Paused</h2><p>Press <kbd>Esc</kbd> to resume.</p>
@@ -598,7 +597,7 @@ export class Hud {
       const why = c.blocked ? `<br><span class="why">${c.blocked}</span>` : '';
       const tip = `${c.id ? '' : `<b>${c.label}</b><br>`}${c.tip}${why}${c.auto?.on ? '<br><span class="on">Automatic is on</span>' : ''}`;
       return `<button class="${cls}" style="grid-area:${Math.floor(c.slot / 5) + 1}/${(c.slot % 5) + 1}${c.slot === 15 ? '/auto/span 5' : ''}" data-cell="${i}" data-key="${c.key}"${c.id ? ` data-up="${c.id}"` : ''} data-tip="${tip.replace(/"/g, '&quot;')}">
-        <kbd>${c.key}</kbd>${c.level !== undefined ? `<u>${c.level}</u>` : ''}<span>${c.label}</span><em>${foot}</em></button>`;
+        <kbd>${c.key === 'RMB' ? icon('rightClick') : c.key}</kbd>${c.level !== undefined ? `<u>${c.level}</u>` : ''}${cardIcon(view, c.key, c.id)}<span>${c.label}</span><em>${foot}</em></button>`;
     };
     const view = this.card.view();
     const empty = view === 'none' ? '<p class="small muted">Pick something with <kbd>1</kbd> to <kbd>4</kbd>, or click it on the map. Its buttons show up here.</p>' : '';
@@ -772,19 +771,6 @@ function modeDots(mode: Mode): string {
   const { colors, teamSize } = MODES[mode];
   const teams = Array.from({ length: colors.length / teamSize }, (_, t) => colors.slice(t * teamSize, (t + 1) * teamSize));
   return teams.map((t) => `<span>${t.map((c) => `<b style="background:${c}"></b>`).join('')}</span>`).join('');
-}
-
-/** A small bunker seen from above: an eight-sided body with its door at the bottom. */
-function bunkerIcon(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 52;
-  c.style.width = c.style.height = '26px';
-  const x = c.getContext('2d')!;
-  x.fillStyle = color;
-  x.beginPath();
-  for (const [px, py] of [[17, 7], [35, 7], [45, 17], [45, 33], [35, 43], [32, 43], [32, 34], [20, 34], [20, 43], [17, 43], [7, 33], [7, 17]]) x.lineTo(px, py);
-  x.fill();
-  return c;
 }
 
 export function fmtTime(sec: number): string {

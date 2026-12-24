@@ -5,7 +5,7 @@ const ROOM = { width: 960, height: 560 };
 
 /** Size for "Automatic": smaller on small laptop windows, where the console would hide the fight; larger on big monitors. */
 export function autoScale(w: number, h: number): number {
-  if (h < 700 || w < 1200) return 0.85;
+  if (h < 700 || w < 1200) return 0.9;
   if (h >= 1700 && w >= 3000) return 1.5;
   if (h >= 1200 && w >= 2200) return 1.25;
   return 1;

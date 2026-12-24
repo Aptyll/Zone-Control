@@ -114,7 +114,10 @@ export class Minimap {
 
     if (view.fogCanvas) {
       ctx.imageSmoothingEnabled = true;
+      // lighter than on the board: at this size the shape of the map matters more than the fog
+      ctx.globalAlpha = 0.75;
       ctx.drawImage(view.fogCanvas, 0, 0, this.size * d, this.size * d);
+      ctx.globalAlpha = 1;
     }
 
     for (const r of view.rallies) {
