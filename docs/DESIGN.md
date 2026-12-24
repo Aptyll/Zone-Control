@@ -127,6 +127,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-24: The selection panel shows a portrait of the selected unit, rendered from its own model in the player's color with its floor symbol in the corner, so new players connect the soldier, the tile and the bunker roof. A group of one type now shows its name, number and what it is good at. Look only. (Claude, for new players.)
 - 2026-12-24: Big fights cost less at the same look: unit shadows are cast from coarser models, every effect is loaded before the match so the first nuke does not stutter, and the minimap's unit dots redraw 15 times a second. Before and after numbers in visuals/performance.md, section 2. (Performance thread.)
 - 2026-12-24: Every hotkey can be changed (the original's stay the defaults), number and letter keys work on French, Russian and other keyboards, and there is an optional set of player colors that stay apart for color-blind players. Details and measurements: [design/settings.md](design/settings.md). (Settings thread.)
 - 2026-12-24: Decided by Noah: keep the ring at a nuke's blast edge and the faint trail of a deployed Howitzer's shell. The original's map file adds neither; they show new players what hit them.

@@ -34,6 +34,10 @@ Every number is in `style.ts`. All of it is view-only: the simulation never know
 
 `src/render/three/healthBars.ts` draws all bars in one draw call, laid out in whole device pixels so they stay sharp and do not shimmer. A grey strip marks what was just lost, then drains. Buildings get ten sections when the bar is wide enough. Numbers are `healthBar` in `src/render/three/style.ts`.
 
+## Portraits
+
+`python portrait.py <unit> --spp 160` in `art/forge/units` renders the console picture of a unit to `public/forge/units/portraits/<unit>.webp`. Pose, crop and camera are per unit in `SHOTS`. Each file is two squares side by side: the unit in neutral paint, and a mask of how much of each pixel takes the player's color. The browser tints it once per color, so one file serves every team and the color-blind friendly set. Render again after changing a model. The Howitzer has no portrait yet and shows its symbol.
+
 ## Looking at them
 
 - Model viewer: run `npx vite --port 5199` and open `/art/forge/units/viewer.html`. Keys: 1 to 3 unit, i/r/f/d clip, l level of detail, t team.
