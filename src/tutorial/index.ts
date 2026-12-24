@@ -6,7 +6,7 @@ import type { SimEvent } from '../sim/entities';
 import type { World } from '../sim/world';
 import { TutorialDirector, type TutorialHost } from './director';
 import { SAFE, drawAnchors, readTheme, type TutorialTheme } from './draw';
-import { centroid, setupTutorialWorld } from './setup';
+import { centroid, countCombat, setupTutorialWorld } from './setup';
 import { TutorialUi } from './ui';
 
 const DONE_KEY = 'zc-tutorial-done';
@@ -30,6 +30,7 @@ function markTutorialDone(): void {
 /** The guided first match, run as a Scenario on top of a normal Game. */
 export class TutorialScenario implements Scenario {
   readonly id = 'tutorial';
+  readonly mode = 'teams';
   readonly hidesTips = true;
   director: TutorialDirector | null = null;
   private ui: TutorialUi | null = null;
@@ -49,6 +50,13 @@ export class TutorialScenario implements Scenario {
       bunkersSelected: () => [...g.selStructs].some((id) => g.world.structures[id]?.type === ST.Bunker),
       upgradesOpen: () => !!g.hud?.upgradesOpen,
       inputMode: () => g.input.mode.kind,
+      camera: () => ({ x: g.cam.x, y: g.cam.y }),
+      inView: (x, y) => this.inView(x, y),
+      armyShare: () => {
+        const all = countCombat(g.world, g.human);
+        return all ? g.selectedArmy().length / all : 0;
+      },
+      playerName: (id) => g.playerName(id),
       closeUpgrades: () => {
         if (g.hud?.upgradesOpen) g.hud.toggleUpgrades();
       },
@@ -63,6 +71,8 @@ export class TutorialScenario implements Scenario {
     this.ui?.dispose();
     this.ui = new TutorialUi(document.getElementById('hud') ?? document.body, {
       onSkip: () => this.director?.skip(),
+      onButton: () => this.director?.onAction('button'),
+      fillIcons: (el) => this.game.hud?.fillIcons(el),
       onExit: () => this.exit(),
       onPlay: () => this.playRealMatch(),
     });
@@ -81,6 +91,10 @@ export class TutorialScenario implements Scenario {
 
   onAction(name: string): void {
     this.director?.onAction(name);
+  }
+
+  holdsSelection(): boolean {
+    return !!this.director?.step?.army;
   }
 
   update(dt: number): void {
@@ -102,6 +116,15 @@ export class TutorialScenario implements Scenario {
     }
   }
 
+  /** `r` world units around the spot have to be clear as well. */
+  private inView(x: number, y: number, r = 0): boolean {
+    const cam = this.game.cam;
+    const pad = r * cam.zoom;
+    const sx = cam.sx(x);
+    const sy = cam.sy(y);
+    return sx - pad > SAFE.left && sx + pad < cam.w - SAFE.right && sy - pad > SAFE.top && sy + pad < cam.h - SAFE.bottom;
+  }
+
   /**
    * New players do not know how to scroll yet, so when a step starts (or its marker appears) somewhere off screen,
    * glide the camera there. The player can still move it freely afterwards.
@@ -109,15 +132,12 @@ export class TutorialScenario implements Scenario {
   private updateCamera(dt: number): void {
     const d = this.director!;
     const cam = this.game.cam;
-    const target = d.phase === 'active' ? d.anchors().find((a) => a.kind !== 'hud') : undefined;
+    const target = d.phase === 'active' && !d.step?.freeCamera ? d.anchors().find((a) => a.kind !== 'hud') : undefined;
     const key = `${d.index}:${target ? 1 : 0}`;
     if (key !== this.focusKey) {
       this.focusKey = key;
       if (target) {
-        const sx = cam.sx(target.x);
-        const sy = cam.sy(target.y);
-        const visible = sx > SAFE.left && sx < cam.w - SAFE.right && sy > SAFE.top && sy < cam.h - SAFE.bottom;
-        if (!visible) {
+        if (!this.inView(target.x, target.y, target.kind === 'point' ? target.r : 0)) {
           // frame the army and the target together when they fit, otherwise just the target
           const a = centroid(this.game.world, this.game.human);
           const viewW = (cam.w - SAFE.left - SAFE.right) / cam.zoom;

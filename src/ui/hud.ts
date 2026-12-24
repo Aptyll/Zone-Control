@@ -96,7 +96,7 @@ export class Hud {
       <div id="tabs"></div>
       <div id="notices"></div>
       <div id="goal" class="hidden" data-tip="Every square is a bunker of that color. A team is out when it has none left."></div>
-      <div id="hint" class="panel hidden"><div id="hint-text"></div><button id="hint-off" class="link-btn">Turn off tips</button><button id="hint-close" class="icon-btn" data-tip="Got it">✕</button></div>
+      <div id="hint" class="panel hidden"><div id="hint-text"></div><button id="hint-close" class="icon-btn" data-tip="Got it">✕</button><button id="hint-off" class="link-btn">Turn off tips</button></div>
       <div id="selpanel" class="panel"><div id="sel-title"></div><div id="sel-body"></div><div id="sel-badges"></div></div>
       <div id="cmdcard" class="panel"></div>
       <div id="modebar" class="hidden"></div>
@@ -343,7 +343,8 @@ export class Hud {
     });
   }
 
-  private fillIcons(root: HTMLElement): void {
+  /** Draws every [data-icon] below `root`: u0 to u3 are the floor symbols of the soldier types. */
+  fillIcons(root: HTMLElement): void {
     root.querySelectorAll<HTMLElement>('[data-icon]').forEach((e) => {
       const key = e.dataset.icon!;
       const src = this.icons[key];
@@ -594,10 +595,12 @@ export class Hud {
   private renderGoal(): void {
     const w = this.g.world;
     const foes = w.players.filter((p) => !w.allied(p.id, this.g.human));
-    const left = foes.reduce((n, p) => n + p.bunkerCount, 0);
+    // counts opponents, not bunkers: they build new ones, and a goal that runs away is no fun
+    const left = new Set(foes.filter((p) => p.alive).map((p) => p.team)).size;
+    const who = w.mode === 'teams' ? 'team' : 'player';
     const teams = [...new Set(foes.map((p) => p.team))].map((t) => `<span>${foes.filter((p) => p.team === t).map((p) =>
       (p.bunkerCount > 4 ? `<b style="background:${TEAM[p.id]}"></b><small>${p.bunkerCount}</small>` : `<b style="background:${TEAM[p.id]}"></b>`.repeat(p.bunkerCount))).join('')}</span>`);
-    const html = `<em>Destroy ${left === 1 ? 'the last enemy bunker' : `${left} enemy bunkers`}</em>${teams.join('')}`;
+    const html = `<em>Destroy every bunker of ${left === 1 ? `the last ${who}` : `${left} ${who}s`}</em>${teams.join('')}`;
     if (html === this.goalHtml) return;
     this.goalHtml = html;
     this.el.goal.innerHTML = html;

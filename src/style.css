@@ -429,8 +429,11 @@ button:disabled { opacity: 0.45; cursor: default; }
 #goal span { display: flex; align-items: center; gap: 3px; }
 #goal b { width: 12px; height: 12px; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
 #goal span:empty { display: none; }
-#hint-off { display: none; position: absolute; right: 38px; top: 9px; padding: 0 6px; font-size: 14px; color: var(--muted); background: var(--plate); }
-#hint:hover #hint-off { display: block; }
+/* the tip sits over the battlefield, so clicks go through it; only its buttons take them */
+#hint { pointer-events: none !important; }
+#hint button { pointer-events: auto; }
+#hint-off { visibility: hidden; position: absolute; right: 0; bottom: 100%; padding: 4px 8px 5px; font-size: 14px; color: var(--muted); background: var(--plate); transition: visibility 0s 0.6s; }
+#hint-close:hover + #hint-off, #hint-off:hover, #hint-off:focus-visible { visibility: visible; transition-delay: 0s; }
 #hint.urgent { box-shadow: inset 3px 0 0 var(--warn); }
 #hint.urgent .step { color: var(--warn); }
 .tip-glow { outline: 2px solid var(--you); outline-offset: 1px; animation: tipGlow 1.2s ease-in-out infinite alternate; }
@@ -488,9 +491,9 @@ input[type='checkbox']:focus-visible { outline: 2px solid var(--text); outline-o
 
 /* quick match: one dot per seat, filled for everybody who is waiting */
 .pairs-row { display: flex; justify-content: center; gap: 22px; margin: 18px 0 12px; }
-.pair { display: flex; gap: 6px; }
-.pair i { width: 30px; height: 30px; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); background: color-mix(in srgb, var(--c) 18%, var(--well)); transition: background 0.4s; }
-.pair i.here { background: var(--c); animation: seatTaken 0.4s ease-out; }
+.pairs-row .pair { display: flex; gap: 6px; }
+.pairs-row .pair i { width: 30px; height: 30px; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); background: color-mix(in srgb, var(--c) 18%, var(--well)); transition: background 0.4s; }
+.pairs-row .pair i.here { background: var(--c); animation: seatTaken 0.4s ease-out; }
 @keyframes seatTaken { from { transform: scale(1.5); } }
 .wait-bar { height: 4px; margin: 14px 0 4px; border-radius: 2px; background: var(--well); overflow: hidden; }
 .wait-bar span { display: block; width: 0; height: 100%; background: var(--you); transition: width 1s linear; }

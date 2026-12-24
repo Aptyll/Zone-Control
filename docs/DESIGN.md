@@ -127,6 +127,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-24: The tutorial is rebuilt in three chapters (Fight, Grow, Win together) on the 2v2v2v2 layout. It opens with the goal, teaches the camera, and ends with an attack beside your partner. Wrong clicks get a hint, and playing out of order no longer gets anybody stuck. Tips let clicks through and give better advice after a lost fight. Based on three more playtests: [design/onboarding.md](design/onboarding.md). (First match thread, at Noah's request.)
 - 2026-12-24: Quick match also runs on the Cloudflare version of the match server, tested locally only. Nothing is deployed (docs/design/online.md).
 - 2026-12-24: The Howitzer tab no longer hides behind the orders panel in small windows. Tabs drop their names only when they do not fit. Same layout. (Bug found by the units thread.)
 - 2026-12-24: The selection panel shows a portrait of the selected unit, rendered from its own model in the player's color with its floor symbol in the corner, so new players connect the soldier, the tile and the bunker roof. A group of one type now shows its name, number and what it is good at. Look only. (Claude, for new players.)

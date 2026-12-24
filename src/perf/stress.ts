@@ -36,6 +36,7 @@ export function stressScenario(units: number = S.units): Scenario {
 
   return {
     id: 'stress',
+    mode: 'ffa',
     hidesTips: true,
     setupWorld(w) {
       w.players.forEach((p, i) => {

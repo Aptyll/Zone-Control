@@ -47,6 +47,23 @@ describe('why a fight was lost', () => {
     expect(report(w, () => mine.slice(0, 12).forEach((u) => w.killUnit(u, 2)))).toContain('while they were walking');
   });
 
+  it('notices soldiers told to shoot only the building', () => {
+    const w = make();
+    const mine = squad(w, 0, 14, 70, 100);
+    const b = w.structures.find((x) => x.owner === 2 && x.type === ST.Bunker)!;
+    w.issue({ t: 'attack', player: 0, units: mine.map((u) => u.id), target: b.id, isStruct: true });
+    expect(report(w, () => mine.slice(0, 12).forEach((u) => w.killUnit(u, 2)))).toContain('only the building');
+  });
+
+  it('never tells a full army to come back with a full army', () => {
+    const w = make();
+    const mine = squad(w, 0, 46, 70, 100);
+    squad(w, 2, 80, 74, 108);
+    const text = report(w, () => mine.slice(0, 40).forEach((u) => w.killUnit(u, 2)));
+    expect(text).toMatch(/met 80 enemies/);
+    expect(text).not.toMatch(/until your army is full/);
+  });
+
   it('notices being outnumbered, and counts only enemies in view', () => {
     const w = make();
     const mine = squad(w, 0, 14, 70, 100);
@@ -119,7 +136,7 @@ describe('tips', () => {
     const eye = w.spawnUnit(0, UT.Trooper, 95, 95 + NUKE.radius + 2)!;
     w.tick = 100 * 20;
     for (let i = 0; i < 20; i++) w.step();
-    const c = { w, me: 0, host: { human: 0, name, selected: () => 0 }, did: () => false, just: () => false, loss: null };
+    const c = { w, me: 0, host: { human: 0, name, selected: () => 0 }, did: () => false, just: () => false, loss: null, losses: 0 };
     w.fog.reveals.push({ player: 0, x: 95, y: 95, radius: 20 });
     see(w);
     eye.x = eye.y = 30;
@@ -129,7 +146,7 @@ describe('tips', () => {
   });
 
   it('only uses hotkeys that exist, so every keycap can be drawn', () => {
-    const c = { w: make(), me: 0, host: { human: 0, name, selected: () => 0 }, did: () => false, just: () => false, loss: '' };
+    const c = { w: make(), me: 0, host: { human: 0, name, selected: () => 0 }, did: () => false, just: () => false, loss: '', losses: 1 };
     for (const d of TIP_LIST) expect(withKeys(d.text(c)), d.id).not.toMatch(/<kbd>([a-z]|up-)/);
   });
 });

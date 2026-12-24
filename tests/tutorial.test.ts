@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DT, SIM_HZ, ST, TUTORIAL, UT } from '../src/config';
 import { World } from '../src/sim/world';
 import { TutorialDirector, type TutorialHost } from '../src/tutorial/director';
-import { ENEMY, centroid, setupTutorialWorld, type TutorialWorld } from '../src/tutorial/setup';
+import { ENEMY, PARTNER, centroid, setupTutorialWorld, type TutorialWorld } from '../src/tutorial/setup';
 
 /** A stand-in for the game UI: tests flip these flags the way key presses would. */
 class FakeHost implements TutorialHost {
@@ -11,12 +11,18 @@ class FakeHost implements TutorialHost {
   bunkers = false;
   upgrades = false;
   mode = 'normal';
+  cam = { x: 50, y: 190 };
+  share = 0.5;
   notices: string[] = [];
   selectionHasArmy() { return this.army; }
   selectionHasBuilder() { return this.builder; }
   bunkersSelected() { return this.bunkers; }
   upgradesOpen() { return this.upgrades; }
   inputMode() { return this.mode; }
+  camera() { return { ...this.cam }; }
+  inView(x: number, y: number) { return Math.abs(x - this.cam.x) < 40 && Math.abs(y - this.cam.y) < 15; }
+  armyShare() { return this.share; }
+  playerName(id: number) { return `Player ${id}`; }
   closeUpgrades() { this.upgrades = false; }
   notice(msg: string) { this.notices.push(msg); }
 }
@@ -30,7 +36,7 @@ interface Rig {
 }
 
 function rig(): Rig {
-  const w = new World({ humanPlayer: true });
+  const w = new World({ humanPlayer: true, mode: 'teams' });
   const tw = setupTutorialWorld(w, 0);
   const host = new FakeHost();
   const d = new TutorialDirector(w, tw, host);
@@ -92,29 +98,65 @@ function until(r: Rig, maxSeconds: number, each?: (r: Rig) => void): void {
 }
 
 describe('tutorial setup', () => {
-  it('leaves only the human and one passive training opponent', () => {
+  it('leaves only the human, a quiet partner and one passive training opponent', () => {
     const { w, tw } = rig();
-    expect(w.players.map((p) => p.alive)).toEqual([true, true, false, false]);
+    expect(w.players.map((p) => p.alive)).toEqual([true, true, true, false, false, false, false, false]);
     expect(w.players.every((p) => !p.isAI)).toBe(true);
-    const enemyStructs = w.structures.filter((s) => s.alive && s.owner !== 0);
+    const enemyStructs = w.structures.filter((s) => s.alive && !w.allied(s.owner, 0));
     expect(enemyStructs.map((s) => s.id)).toEqual([tw.enemyBunker]);
     expect(army(w, 0).length).toBe(TUTORIAL.startTroopers);
     expect(army(w, ENEMY).length).toBe(0);
+    expect(army(w, PARTNER).length).toBe(0);
     expect(builderId(w)).toBeGreaterThanOrEqual(0);
     expect(w.events.length).toBe(0);
     expect(w.structVisibilityFor(0, w.structById(tw.enemyBunker)!)).toBeGreaterThan(0);
   });
 
-  it('the training bunker never spawns units on its own', () => {
+  it('the training bunker and the partner never spawn units on their own', () => {
     const r = rig();
     run(r, 30);
-    expect(army(r.w, ENEMY).length).toBe(0);
+    expect(army(r.w, ENEMY).length + army(r.w, PARTNER).length).toBe(0);
   });
 });
 
 describe('tutorial step triggers', () => {
-  it('waits on step 1 until the army is selected', () => {
+  it('shows the goal first, until the player closes it or a few seconds pass', () => {
     const r = rig();
+    expect(r.d.step?.id).toBe('goal');
+    r.d.onAction('button');
+    run(r, 0.1);
+    expect(r.d.phase).toBe('success');
+    const slow = rig();
+    run(slow, TUTORIAL.goalSeconds + 0.2);
+    expect(slow.d.phase).toBe('success');
+  });
+
+  it('the camera lesson needs a real camera move, and the crystal in view', () => {
+    const r = rig();
+    while (r.d.step?.id !== 'look') r.d.skip();
+    run(r, 2);
+    r.host.cam = { x: 90, y: 190 }; // moved, but the wrong way
+    run(r, 0.2);
+    expect(r.d.phase).toBe('active');
+    r.host.cam = { x: TUTORIAL.crystalSpot[0], y: TUTORIAL.crystalSpot[1] };
+    run(r, 0.2);
+    expect(r.d.phase).toBe('success');
+  });
+
+  it('the partner attacks together with the player, or alone when the player waits long', () => {
+    const r = rig();
+    while (r.d.step?.id !== 'destroy') r.d.skip();
+    run(r, 0.1);
+    expect(army(r.w, PARTNER).length).toBe(TUTORIAL.partnerSquad);
+    expect(r.d.mem.partnerSent).toBe(false);
+    r.d.onAction('attack');
+    run(r, 0.2);
+    expect(r.d.mem.partnerSent).toBe(true);
+  });
+
+  it('waits on the select step until the army is selected', () => {
+    const r = rig();
+    r.d.skip();
     run(r, 8);
     expect(r.d.step?.id).toBe('select');
     expect(r.d.phase).toBe('active');
@@ -126,6 +168,7 @@ describe('tutorial step triggers', () => {
 
   it('an action done before its step started does not count', () => {
     const r = rig();
+    r.d.skip();
     r.d.onAction('move'); // right-click before selecting anything
     r.host.army = true;
     waitFor(r, 'move');
@@ -139,6 +182,7 @@ describe('tutorial step triggers', () => {
 
   it('shows a nudge when the precondition is missing', () => {
     const r = rig();
+    r.d.skip();
     r.host.army = true;
     waitFor(r, 'move');
     r.host.army = false;
@@ -149,10 +193,7 @@ describe('tutorial step triggers', () => {
 
   it('the rally step tracks its two tasks separately', () => {
     const r = rig();
-    for (const id of ['select', 'move', 'attack', 'fight', 'crystal']) {
-      waitFor(r, id, 20);
-      r.d.skip();
-    }
+    while (r.d.step?.id !== 'rally') r.d.skip();
     waitFor(r, 'rally');
     expect(r.d.tasks().map((t) => t.done)).toEqual([false, false]);
     r.host.bunkers = true;
@@ -187,6 +228,41 @@ describe('tutorial safety', () => {
     expect(eb.hp).toBe(eb.maxHp);
   });
 
+  it('says that the training bunker is locked when somebody shoots it early', () => {
+    const r = rig();
+    expect(r.d.nudge()).toBeNull();
+    r.w.damageStruct(r.w.structById(r.tw.enemyBunker)!, 3000, 0);
+    run(r, 0.1);
+    expect(r.d.nudge()).toContain('locked');
+    run(r, 6);
+    expect(r.d.nudge() ?? '').not.toContain('locked');
+  });
+
+  it('spending the bunker money on something else does not get anybody stuck', () => {
+    const r = rig();
+    while (r.d.step?.id !== 'build') r.d.skip();
+    r.w.players[0].minerals = 100;
+    run(r, 0.1);
+    expect(r.w.players[0].minerals).toBeGreaterThanOrEqual(1000);
+  });
+
+  it('names the right mouse button after a click with the wrong one', () => {
+    const r = rig();
+    r.d.skip();
+    r.host.army = true;
+    waitFor(r, 'move');
+    r.d.onAction('emptyClick');
+    expect(r.d.nudge()).toContain('{RMB}');
+  });
+
+  it('there is no nuke before its lesson', () => {
+    const r = rig();
+    expect(r.w.players[0].nukes).toBe(0);
+    while (r.d.step?.id !== 'nuke') r.d.skip();
+    run(r, 0.2);
+    expect(r.w.players[0].nukes).toBe(1);
+  });
+
   it('a nuke that misses the squad is replaced, so nobody gets stuck', () => {
     const r = rig();
     while (r.d.step?.id !== 'nuke') r.d.skip();
@@ -211,6 +287,11 @@ describe('tutorial playthrough', () => {
     const think = () => run(r, 2);
 
     think();
+    d.onAction('button');
+    until(r, 5);
+
+    waitFor(r, 'select');
+    think();
     host.army = true;
     until(r, 5);
 
@@ -234,28 +315,27 @@ describe('tutorial playthrough', () => {
     });
     expect(w.players[0].stats.kills).toBeGreaterThanOrEqual(TUTORIAL.squadSize);
 
+    waitFor(r, 'look');
+    think();
+    host.cam = { x: TUTORIAL.crystalSpot[0], y: TUTORIAL.crystalSpot[1] };
+    until(r, 5);
+
     waitFor(r, 'crystal');
     think();
     until(r, 60, () => moveTo(TUTORIAL.crystalSpot[0], TUTORIAL.crystalSpot[1]));
 
-    waitFor(r, 'rally');
+    waitFor(r, 'upgrade');
     think();
     host.army = false;
-    host.bunkers = true;
-    d.onAction('bunkers');
-    w.issue({ t: 'rally', player: 0, x: TUTORIAL.moveSpot[0], y: TUTORIAL.moveSpot[1] });
-    d.onAction('rally');
+    host.upgrades = true;
+    expect(w.issueUpgrade(0, 'weapons')).toBe(true);
     until(r, 5);
-
-    waitFor(r, 'builder');
-    think();
-    host.bunkers = false;
-    host.builder = true;
-    d.onAction('builder');
-    until(r, 5);
+    expect(w.players[0].level('weapons')).toBe(1);
 
     waitFor(r, 'build');
     think();
+    expect(host.upgrades).toBe(false); // the step closes the upgrades panel
+    host.builder = true;
     host.mode = 'build';
     d.onAction('placed');
     const [bx, by] = TUTORIAL.buildSpot;
@@ -264,20 +344,17 @@ describe('tutorial playthrough', () => {
     host.mode = 'normal';
     until(r, 5);
 
-    waitFor(r, 'upgrades');
+    waitFor(r, 'rally');
     think();
     host.builder = false;
-    host.upgrades = true;
+    host.bunkers = true;
+    d.onAction('bunkers');
+    w.issue({ t: 'rally', player: 0, x: TUTORIAL.moveSpot[0], y: TUTORIAL.moveSpot[1] });
+    d.onAction('rally');
     until(r, 5);
-
-    waitFor(r, 'upgrade-buy');
-    think();
-    expect(w.issueUpgrade(0, 'weapons')).toBe(true);
-    until(r, 5);
-    expect(w.players[0].level('weapons')).toBe(1);
 
     waitFor(r, 'nuke');
-    expect(host.upgrades).toBe(false); // the step closes the upgrades panel
+    host.bunkers = false;
     until(r, 60, () => {
       const at = d.mem.nukeAt;
       if (at && w.players[0].nukes && w.units[builderId(w)].order === 0) w.issueNuke(0, at.x, at.y);
@@ -290,6 +367,7 @@ describe('tutorial playthrough', () => {
     think();
     const eb = w.structById(r.tw.enemyBunker)!;
     expect(eb.maxHp).toBe(TUTORIAL.enemyBunkerHp);
+    d.onAction('attack');
     until(r, 120, () => {
       attackTo(eb.x, eb.y);
       const idle = army(w).filter((id) => w.units[id].target < 0);
@@ -297,6 +375,7 @@ describe('tutorial playthrough', () => {
     });
     run(r, TUTORIAL.successPause + 0.2);
 
+    expect(w.players[PARTNER].stats.losses + w.players[PARTNER].stats.kills).toBeGreaterThan(0);
     expect(d.phase).toBe('complete');
     expect(r.gameOver).toBe(true);
     expect(humanBunkersLost()).toBe(0);

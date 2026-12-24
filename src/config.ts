@@ -559,8 +559,10 @@ export const COACH = {
   fairTrade: 0.8, // no comment on a fight that went at least this well: kills per loss
   outnumbered: 1.35,
   bunkerRadius: 22,
+  fullShare: 0.8, // soldiers at the fight, against the supply limit: more than this counts as a full army
   upgradeGap: 3,
-  quietSeconds: 60,
+  quietSeconds: 40,
+  stuckAfter: 2, // this many lost fights in one match, and the tips suggest a different plan
   fewUpgrades: 5,
 };
 
@@ -573,11 +575,17 @@ export const TUTORIAL = {
   moveSpot: [52, 165] as const, // suggested move target, next to the build zone so it gets explored
   squadSpawn: [76, 142] as const, // the enemy squad for the attack-move lesson walks in from here
   squadSize: 5,
-  crystalSpot: [32, 142] as const, // a blue crystal placed for the crystal lesson
+  crystalSpot: [37.5, 112.5] as const, // a blue crystal for the camera lesson: off screen, so the player has to look for it
+  lookDistance: 6, // how far the player has to move the camera themselves in that lesson, in world units
+  goalSeconds: 10, // the opening "this is the goal" card moves on by itself after this
   buildSpot: [37.5, 162.5] as const, // suggested bunker spot: center of the second-ring tile above home
   enemyBunker: [87.5, 137.5] as const, // the training bunker (a tile center) destroyed in the last step
   enemyBunkerHp: 6000, // low so the final push is quick
-  defenders: 4, // Troopers guarding the training bunker in the last step
+  defenders: 9, // Troopers guarding the training bunker in the last step
+  squadTries: 3, // a squad that dies before its lesson is learned comes back this often
+  partnerSpawn: [58, 134] as const, // the partner's squad waits here for the last push
+  partnerSquad: 14,
+  partnerWait: 25, // the partner attacks by itself if the player takes longer than this
   nukeSpot: [88, 165] as const, // enemy squad for the nuke lesson: far enough that the blast misses the player's army
   nukeSquad: 12,
   buildSpeed: 6, // training buildings go up this many times faster

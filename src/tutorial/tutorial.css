@@ -20,8 +20,8 @@
 }
 
 /* Make room for the prompt at the top center while the tutorial runs. */
-body.tut-active #notices { top: 236px; }
-body.tut-active #modebar { top: 186px; }
+body.tut-active #notices { top: calc(var(--tut-card, 160px) + 72px); }
+body.tut-active #modebar { top: calc(var(--tut-card, 160px) + 22px); }
 /* one opponent and one lesson at a time: the scoreboard waits for a real match */
 body.tut-active #players { display: none; }
 
@@ -40,7 +40,7 @@ body.tut-active #players { display: none; }
 .tut-card.success { box-shadow: inset 0 0 0 1px var(--tut-border), inset 0 3px 0 var(--tut-success), 0 8px 24px rgba(0, 0, 0, 0.45); }
 @keyframes tutPop { from { transform: translateX(-50%) translateY(-10px) scale(0.97); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
 
-.tut-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.tut-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 6px; }
 .tut-badge {
   font: 700 15px var(--tut-font); color: var(--tut-accent);
 }
@@ -48,7 +48,10 @@ body.tut-active #players { display: none; }
 .tut-dots i { width: 14px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.14); transition: background 0.3s; }
 .tut-dots i.done { background: var(--tut-success); }
 .tut-dots i.now { background: var(--tut-accent); }
-.tut-count { font: 700 12px var(--tut-font); color: var(--tut-muted); letter-spacing: 1px; }
+.tut-chapters { display: flex; gap: 18px; }
+.tut-chapter { display: grid; gap: 4px; font: 700 14px/1 var(--tut-font); color: var(--tut-muted); }
+.tut-chapter.now { color: var(--tut-accent); }
+.tut-chapter.done { color: var(--tut-success); }
 .tut-spacer { flex: 1; }
 .tut-link {
   background: none; border: 0; padding: 2px 4px; cursor: pointer; color: var(--tut-muted);
@@ -65,6 +68,11 @@ body.tut-active #players { display: none; }
 .tut-task i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--tut-muted); box-sizing: border-box; }
 .tut-task.done { color: var(--tut-success); }
 .tut-task.done i { border-color: var(--tut-success); background: var(--tut-success); }
+
+.tut-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-top: 8px; font: 600 15px var(--tut-font); }
+.tut-strip span { display: inline-flex; align-items: center; gap: 5px; }
+.tut-strip b, .tut-strip em { color: var(--tut-muted); font-style: normal; font-weight: 600; }
+.tut-ok { margin-top: 10px; }
 
 .tut-nudge { margin-top: 8px; font: 600 15px var(--tut-font); color: #ffd23d; }
 
@@ -94,13 +102,18 @@ kbd.tut-key {
 }
 @keyframes tutFade { from { opacity: 0; } to { opacity: 1; } }
 .tut-complete-card {
-  width: min(560px, calc(100cqw - 32px)); padding: 26px 30px; border-radius: 3px; text-align: center;
+  width: min(620px, calc(100cqw - 32px)); padding: 26px 30px; border-radius: 3px; text-align: center;
   background: var(--tut-bg); border: 1px solid var(--seam); color: var(--tut-text);
   box-shadow: inset 0 0 0 1px var(--tut-border), inset 0 3px 0 var(--tut-success), 0 20px 60px rgba(0, 0, 0, 0.6);
 }
 .tut-complete-card .tut-badge { display: inline-block; color: var(--tut-success); border-color: var(--tut-success); }
 .tut-complete-card h2 { font: 700 32px var(--tut-font); margin: 14px 0 12px; }
-.tut-recap { list-style: none; padding: 0; margin: 0 0 14px; font: 600 17px/1.75 var(--tut-font); }
+.tut-recap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 14px; font: 600 16px var(--tut-font); }
+.tut-recap div { display: flex; align-items: center; gap: 8px; padding: 9px 10px; background: var(--key); border: 1px solid var(--seam); }
+.tut-recap svg { width: 20px; height: 20px; flex: none; color: var(--tut-accent); }
+.tut-recap .tut-mouse svg { width: 1.15em; height: 1.6em; }
+.tut-recap span:last-child { margin-left: auto; text-align: right; }
+.tut-goal { font: 600 17px/1.4 var(--tut-font); margin: 0 0 4px; }
 .tut-muted { color: var(--tut-muted); font-size: 14px; margin: 8px 0 0; }
 .tut-actions { display: flex; gap: 12px; justify-content: center; margin-top: 16px; }
 .tut-btn {
