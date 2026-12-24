@@ -19,9 +19,9 @@ const games = Number(arg('games', '4'));
 const seed0 = Number(arg('seed', '1'));
 const maxMinutes = Number(arg('max', '60'));
 const diffArg = arg('difficulty', 'normal');
-const mode = arg('mode', 'ffa') as Mode;
-if (!MODES[mode]) throw new Error(`--mode: use ${Object.keys(MODES).join(' or ')}`);
-const NAMES = MODES[mode].names;
+const cliMode = arg('mode', 'ffa') as Mode;
+if (!MODES[cliMode]) throw new Error(`--mode: use ${Object.keys(MODES).join(' or ')}`);
+const NAMES = MODES[cliMode].names;
 const zeros = () => NAMES.map(() => 0);
 const verbose = process.argv.includes('--verbose');
 
@@ -64,7 +64,9 @@ export interface MatchResult {
   howitzers: { built: number; shots: number; deployedShots: number; deploys: number };
 }
 
-export function runMatch(seed: number, difficulties: Difficulty[], maxMin: number, log = false): MatchResult {
+export function runMatch(seed: number, difficulties: Difficulty[], maxMin: number, log = false, mode: Mode = cliMode): MatchResult {
+  const NAMES = MODES[mode].names;
+  const zeros = () => NAMES.map(() => 0);
   const w = new World({ seed, humanPlayer: false, mode, randomCorners: !process.argv.includes('--fixed') });
   const ais = w.players.map((p) => new AIController(p.id, difficulties[p.id % difficulties.length]));
   const maxTicks = maxMin * 60 * SIM_HZ;
@@ -145,7 +147,7 @@ if (isMain) {
     const r = runMatch(seed0 + g, diffs, maxMinutes, verbose);
     results.push(r);
     console.log(
-      `seed ${r.seed}: winner ${r.winner >= 0 ? NAMES[r.winner] + ` (P${r.winner}${mode === 'teams' ? `, team ${Math.floor(r.winner / 2)}` : ''})` : 'none (time cap)'} from corner ${r.winner >= 0 ? r.corners[Math.floor(r.winner / MODES[mode].teamSize)] : '-'} at ${r.minutes} min | ` +
+      `seed ${r.seed}: winner ${r.winner >= 0 ? NAMES[r.winner] + ` (P${r.winner}${cliMode === 'teams' ? `, team ${Math.floor(r.winner / 2)}` : ''})` : 'none (time cap)'} from corner ${r.winner >= 0 ? r.corners[Math.floor(r.winner / MODES[cliMode].teamSize)] : '-'} at ${r.minutes} min | ` +
       `elims ${r.eliminations.map((e) => `P${e.player}@${e.minute}`).join(' ')} | peak units ${r.peakUnits} | ` +
       `bunkers built ${r.bunkersBuilt.join('/')} | 2nd bunker at ${r.firstExpansion.join('/')} min | nukes ${r.nukes.join('/')} (bought ${r.nukesBought.join('/')}) | elites ${r.elites.join('/')} | earned ${r.mineralsEarned.join('/')} | given ${r.given.join('/')} | howitzers ${r.howitzers.built} built, ${r.howitzers.shots} shots (${r.howitzers.deployedShots} deployed, ${r.howitzers.deploys} deploys) | ` +
       `${r.msPerTick.toFixed(2)} ms/tick`,

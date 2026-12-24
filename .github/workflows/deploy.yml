@@ -2,15 +2,15 @@ name: Deploy game
 # Builds main and puts it at https://aptyll.github.io/Zone-Control/
 #
 # While Pages is set to "Deploy from a branch", GitHub also publishes the unbuilt source on every push, which
-# cannot run. The "Wait" step lets that finish first, so the built game is what stays up. Once the Pages source
-# is set to "GitHub Actions", that step finds nothing to wait for and can be deleted.
+# cannot run. The two "Stop" steps cancel that, so the built game stays up. Once the Pages source is set to
+# "GitHub Actions", they find nothing to stop and can be deleted, along with `actions: write`.
 on:
   push:
     branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
-  actions: read
+  actions: write
   pages: write
   id-token: write
 concurrency:
@@ -24,6 +24,14 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Stop GitHub's own publish
+        env: &token
+          GH_TOKEN: ${{ github.token }}
+        run: &stop |
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs?per_page=30" \
+            --jq '.workflow_runs[] | select(.path == "dynamic/pages/pages-build-deployment" and .status != "completed") | .id'); do
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/cancel" || true
+          done
       - uses: actions/checkout@v7
         with:
           ref: main
@@ -33,19 +41,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - run: npm test
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
-      - name: Wait for GitHub's own publish
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          for try in $(seq 40); do
-            busy=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?per_page=30" \
-              --jq '[.workflow_runs[] | select(.path == "dynamic/pages/pages-build-deployment" and .status != "completed")] | length')
-            [ "$busy" = 0 ] && exit 0
-            sleep 10
-          done
-          echo "Gave up waiting; publishing anyway."
+      - name: Stop GitHub's own publish, if it started late
+        env: *token
+        run: *stop
       - id: deployment
         uses: actions/deploy-pages@v5

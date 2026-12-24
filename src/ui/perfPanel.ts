@@ -1,5 +1,6 @@
 import './perf.css';
 import type { Game } from '../game';
+import { showFrameRate } from '../settings/list';
 import { copy, machine, soldiers, summaryLine } from '../perf/report';
 
 const W = 220;
@@ -17,20 +18,30 @@ export class PerfPanel {
       e.preventDefault(); // some browsers open their search bar
       this.toggle();
     });
-    if (new URLSearchParams(location.search).has('fps')) this.toggle();
+    showFrameRate.watch((on) => {
+      if (on !== this.open) this.toggle();
+    });
+    if (new URLSearchParams(location.search).has('fps') && !this.open) this.show();
   }
 
   get open(): boolean {
     return !!this.el;
   }
 
+  /** Shows or hides it, and remembers that for the next visit. */
   toggle(): void {
-    if (this.el) {
-      clearInterval(this.timer);
-      this.el.remove();
-      this.el = null;
-      return;
-    }
+    if (this.el) this.hide();
+    else this.show();
+    showFrameRate.set(this.open);
+  }
+
+  private hide(): void {
+    clearInterval(this.timer);
+    this.el!.remove();
+    this.el = null;
+  }
+
+  private show(): void {
     const el = document.createElement('div');
     el.id = 'perf';
     el.className = 'panel';

@@ -10,7 +10,7 @@ export class MatchSim {
   private readonly difficulty: Difficulty;
 
   constructor(setup: MatchSetup) {
-    this.world = new World({ seed: setup.seed, mode: setup.mode, humanPlayer: false });
+    this.world = new World({ seed: setup.seed, mode: setup.mode, humanPlayer: false, randomCorners: true });
     this.difficulty = setup.difficulty;
     this.ais = this.world.players.map(() => null);
     setup.seats.forEach((name, i) => this.control(i, name === null));

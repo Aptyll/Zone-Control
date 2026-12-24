@@ -1,10 +1,13 @@
+import { BRAND } from '../brand';
 import {
   MODES, NUKE, RING_NAMES, RING_SPAWN, SIM_HZ, ST, STRUCT_STATS, TRADE, UNIT_STATS, UPGRADES, UT, type Difficulty, type Mode,
 } from '../config';
 import type { Game } from '../game';
-import { TEAM } from '../render/palette';
+import { TEAM, playerLook } from '../render/palette';
 import { SYMBOL, symbolCanvas } from '../render/symbols';
 import { Order } from '../sim/entities';
+import { keyFor, keyLabel, onKeysChange, withKeys } from '../settings/keys';
+import { teamColors } from '../settings/list';
 import { customRows } from '../settings/rows';
 import { SettingsScreen } from '../settings/screen';
 import { applyUiScale, uiScale } from '../settings/uiScale';
@@ -14,12 +17,15 @@ import { cardIcon, icon, type IconName } from './icons';
 
 type NoticeKind = 'info' | 'good' | 'warn' | 'bad' | 'big';
 
+/** The hotkeys on the tabs, left to right. */
+const TAB_KEYS = ['army', 'bunkers', 'builder', 'upgrades', 'howitzers'];
+
 const HINTS: Array<{ id: string; text: string; done: string[] }> = [
-  { id: 'army', text: 'Your bunker spawns <b>Troopers</b> for free, forever. Press <kbd>1</kbd> to select your whole army.', done: ['army'] },
-  { id: 'move', text: '<b>Right-click</b> to move. Press <kbd>A</kbd> then <b>left-click</b> to attack-move: units stop to fight on the way.', done: ['move', 'attack'] },
-  { id: 'rally', text: 'Press <kbd>2</kbd> to select your bunkers, then <b>right-click</b> the ground. New soldiers walk there and fight on the way.', done: ['rally'] },
-  { id: 'builder', text: 'Kills pay minerals. Press <kbd>3</kbd> for your Builder, then <kbd>Z</kbd> to place a bunker. <b>Inner tiles make stronger units.</b>', done: ['builder', 'placed'] },
-  { id: 'upgrades', text: 'Press <kbd>4</kbd> for upgrades: cheap at first, and they help every soldier. Destroy every enemy bunker to win. Good luck, commander!', done: ['upgrades'] },
+  { id: 'army', text: 'Your bunker spawns <b>Troopers</b> for free, forever. Press {army} to select your whole army.', done: ['army'] },
+  { id: 'move', text: '<b>Right-click</b> to move. Press {attack} then <b>left-click</b> to attack-move: units stop to fight on the way.', done: ['move', 'attack'] },
+  { id: 'rally', text: 'Press {bunkers} to select your bunkers, then <b>right-click</b> the ground. New soldiers walk there and fight on the way.', done: ['rally'] },
+  { id: 'builder', text: 'Kills pay minerals. Press {builder} for your Builder, then {build0} to place a bunker. <b>Inner tiles make stronger units.</b>', done: ['builder', 'placed'] },
+  { id: 'upgrades', text: 'Press {upgrades} for upgrades: cheap at first, and they help every soldier. Destroy every enemy bunker to win. Good luck, commander!', done: ['upgrades'] },
 ];
 
 /** What has no floor symbol gets a line icon. */
@@ -63,7 +69,7 @@ export class Hud {
   }
 
   playerName(i: number): string {
-    return MODES[this.g.world.mode].names[i];
+    return playerLook(this.g.world.mode).names[i];
   }
 
   // ------------------------------------------------------------------ DOM construction
@@ -76,8 +82,8 @@ export class Hud {
       <div id="resources" class="panel">
         <div class="res" data-tip="Minerals. Everyone gets 5 every 3 seconds. Kills and crystals pay more."><span class="gem"></span><span id="minerals">0</span></div>
         <div class="res" data-tip="Soldiers / room for soldiers. At the limit your bunkers wait. Each bunker and depot adds 5."><span class="sup">${icon('supply')}</span><span id="supply">0/50</span></div>
-        <div class="res" id="nukes-res" data-tip="Nukes ready to use. Press 3 for the Builder, then N."><span class="nuk">${icon('nuke')}</span><span id="nukes">1</span></div>
-        <button id="board-btn" data-tip="Show or hide the scoreboard (Tab)">Scoreboard</button>
+        <div class="res" id="nukes-res" data-tip="Nukes ready to use. Only your Builder can call one."><span class="nuk">${icon('nuke')}</span><span id="nukes">1</span></div>
+        <button id="board-btn" data-tip="Show or hide the scoreboard">Scoreboard</button>
       </div>
       <div id="players" class="panel"></div>
       <div id="clockbar"><span id="clock">00:00</span></div>
@@ -119,6 +125,10 @@ export class Hud {
       },
     }, customRows(this.g));
     document.getElementById('settings-btn')!.addEventListener('click', () => this.settings.open());
+    onKeysChange(() => {
+      this.lastSelKey = this.lastCardKey = '';
+      this.el['hint-text'].dataset.id = '';
+    });
     applyUiScale(r, (scale) => this.g.minimap.setScale(this.g.world, scale));
     this.card = new CommandCard(this.g, () => this.upgradesOpen, (msg) => this.notice(msg, 'warn', msg));
     // pointerdown, so a redraw between press and release never swallows a click
@@ -167,6 +177,16 @@ export class Hud {
       this.tooltip.style.left = `${x}px`;
       this.tooltip.style.top = `${y}px`;
     });
+    this.readPalette();
+    let first = true;
+    teamColors.watch(() => {
+      if (!first) this.g.repaint();
+      first = false;
+    });
+    this.refreshMute();
+  }
+
+  readPalette(): void {
     // the same symbols as on the floor and on the bunker roofs
     this.root.style.setProperty('--you', TEAM[this.g.human]);
     const symbol = (kind: number) => {
@@ -176,7 +196,11 @@ export class Hud {
     };
     this.icons.up = symbol(SYMBOL.Upgrade);
     for (const t of [UT.Trooper, UT.Raider, UT.Brute, UT.Sniper]) this.icons[`u${t}`] = symbol(t);
-    this.refreshMute();
+    // the start screen keeps its icons and team samples: draw them again
+    this.fillIcons(this.root);
+    this.root.querySelectorAll<HTMLElement>('[data-dots]').forEach((e) => (e.innerHTML = modeDots(e.dataset.dots as Mode)));
+    this.lastSelKey = this.lastCardKey = this.boardHtml = '';
+    delete this.el.tabs.dataset.key;
   }
 
   refreshMute(): void {
@@ -204,14 +228,14 @@ export class Hud {
     }).join('');
     o.innerHTML = `
       <div class="screen-card start">
-        <h1>ZONE <span>CONTROL</span></h1>
-        <p class="tag">Free units. Endless war. Hold the center.</p>
+        <h1>${BRAND.title[0]} <span>${BRAND.title[1]}</span></h1>
+        <p class="tag">${BRAND.tagline}</p>
         <div class="start-grid">
           <div>
             <h3>How to play</h3>
             <ol class="howto">
               <li>Bunkers make soldiers <b>for free</b>, forever. You never train them.</li>
-              <li>You command the army: <kbd>1</kbd> select army, <b>right-click</b> move, <kbd>A</kbd>+click attack-move.</li>
+              <li>You command the army: ${withKeys('{army}')} select army, <b>right-click</b> move, ${withKeys('{attack}')}+click attack-move.</li>
               <li>Kills and crystals pay <b>minerals</b>. Spend them on bunkers and upgrades.</li>
               <li><b>Destroy every enemy bunker</b> to win. Lose all of yours and you are out.</li>
             </ol>
@@ -228,8 +252,8 @@ export class Hud {
         </div>
         <h3>Mode</h3>
         <div class="diff modes">
-          <button data-m="teams">Teams<i class="pairs">${modeDots('teams')}</i><small>You and an AI partner against three pairs</small></button>
-          <button data-m="ffa">Free for all<i class="pairs">${modeDots('ffa')}</i><small>You alone against three AIs</small></button>
+          <button data-m="teams">Teams<i class="pairs" data-dots="teams">${modeDots('teams')}</i><small>You and an AI partner against three pairs</small></button>
+          <button data-m="ffa">Free for all<i class="pairs" data-dots="ffa">${modeDots('ffa')}</i><small>You alone against three AIs</small></button>
         </div>
         <h3>Difficulty</h3>
         <div class="diff levels">
@@ -321,46 +345,46 @@ export class Hud {
     if (this.endShown || !this.g.playing) return;
     const o = this.el.overlay;
     o.className = 'screen';
-    o.innerHTML = `
+    o.innerHTML = withKeys(`
       <div class="screen-card help">
         <h2>Controls</h2>
         <div class="keys">
-          <div><kbd>1</kbd> Select all army units</div>
-          <div><kbd>2</kbd> Select all bunkers</div>
-          <div><kbd>3</kbd> Select builder</div>
-          <div><kbd>4</kbd> Upgrades</div>
+          <div>{army} Select all army units</div>
+          <div>{bunkers} Select all bunkers</div>
+          <div>{builder} Select builder</div>
+          <div>{upgrades} Upgrades</div>
           <div><b>Right-click</b> Move / attack target / set rally</div>
-          <div><kbd>A</kbd> + <b>left-click</b> Attack-move</div>
+          <div>{attack} + <b>left-click</b> Attack-move</div>
           <div><b>Drag</b> Box select, <b>double-click</b> select type</div>
-          <div><kbd>S</kbd> Stop, <kbd>H</kbd> Hold position, <kbd>P</kbd> Patrol</div>
+          <div>{stop} Stop, {hold} Hold position, {patrol} Patrol</div>
           <div><b>Hold Shift</b> Plan several stops, also for rally points</div>
-          <div><kbd>5</kbd> Select Howitzers, <kbd>D</kbd> Deploy or pack up</div>
+          <div>{howitzers} Select Howitzers, {deploy} Deploy or pack up</div>
           <div><b>Right-click your bunker</b> Soldiers go inside and shoot out</div>
-          <div><kbd>Space</kbd> Center camera on selection</div>
-          <div><b>Double-tap</b> 1, 2, 3 to jump to them</div>
-          <div><b>Arrows</b> / screen edge / minimap: camera</div>
+          <div>{center} Center camera on selection</div>
+          <div><b>Double-tap</b> {army} {bunkers} {builder} to jump to them</div>
+          <div>{left} {right} {up} {down} / screen edge / minimap: camera</div>
           <div><b>Mouse wheel</b> Zoom</div>
           <div><b>Minimap right-click</b> Order there</div>
-          <div><kbd>Tab</kbd> Scoreboard, or next unit type. <kbd>Esc</kbd> Pause, <kbd>M</kbd> Mute</div>
+          <div>{board} Scoreboard, or next unit type. <kbd>Esc</kbd> Pause, {mute} Mute</div>
           <div><kbd>F3</kbd> Frame rate</div>
         </div>
-        <h3>Builder (press 3)</h3>
+        <h3>Builder (press {builder})</h3>
         <div class="keys">
-          <div><kbd>Z</kbd> Bunker</div><div><kbd>X</kbd> Supply depot</div>
-          <div><kbd>C</kbd> Sensor tower</div><div><kbd>V</kbd> Shield tower</div>
-          <div><kbd>B</kbd> Sentry turret</div><div><kbd>G</kbd> Howitzer</div>
-          <div><kbd>N</kbd> Nuke</div><div><kbd>R</kbd> or <b>right-click</b> a building: repair</div>
+          <div>{build0} Bunker</div><div>{build1} Supply depot</div>
+          <div>{build2} Sensor tower</div><div>{build3} Shield tower</div>
+          <div>{build4} Sentry turret</div><div>{build5} Howitzer</div>
+          <div>{nuke} Nuke</div><div>{repair} or <b>right-click</b> a building: repair</div>
         </div>
-        <h3>Bunkers (press 2) and upgrades (press 4)</h3>
+        <h3>Bunkers (press {bunkers}) and upgrades (press {upgrades})</h3>
         <div class="keys">
-          <div>The buttons at the bottom right match your keyboard: Q to T, A to G, Z to B</div>
+          <div>The buttons at the bottom right show their keys. Change any key in Settings, under Hotkeys</div>
           <div><b>Right-click an upgrade</b> to keep buying it automatically</div>
         </div>
         <div class="screen-actions">
           <button id="help-close" class="big-btn">Back to battle</button>
           <button id="help-tips" class="ghost-btn">${this.hintsOff ? 'Show tips again' : 'Restart tips'}</button>
         </div>
-      </div>`;
+      </div>`);
     if (!this.g.paused) this.g.togglePause();
     document.getElementById('help-close')!.addEventListener('click', () => {
       this.hideOverlay();
@@ -517,7 +541,7 @@ export class Hud {
       return;
     }
     const h = HINTS[this.hintIndex];
-    const text = `<span class="step">Tip ${this.hintIndex + 1}/${HINTS.length}</span> ${h.text}`;
+    const text = `<span class="step">Tip ${this.hintIndex + 1}/${HINTS.length}</span> ${withKeys(h.text)}`;
     if (this.el['hint-text'].dataset.id !== h.id) {
       this.el['hint-text'].innerHTML = text;
       this.el['hint-text'].dataset.id = h.id;
@@ -558,7 +582,7 @@ export class Hud {
 
   /** A letter key: presses the button of the command card that shows it. */
   handleCardKey(key: string): boolean {
-    const c = this.allCells().find((x) => x.key === key);
+    const c = this.allCells().find((x) => x.bound === key);
     if (c) this.press(c);
     return !!c;
   }
@@ -597,11 +621,11 @@ export class Hud {
       const foot = c.note ?? (c.cost !== undefined ? `<i class="gem"></i>${c.cost}` : '');
       const why = c.blocked ? `<br><span class="why">${c.blocked}</span>` : '';
       const tip = `${c.id ? '' : `<b>${c.label}</b><br>`}${c.tip}${why}${c.auto?.on ? '<br><span class="on">Automatic is on</span>' : ''}`;
-      return `<button class="${cls}" style="grid-area:${Math.floor(c.slot / 5) + 1}/${(c.slot % 5) + 1}${c.slot === 15 ? '/auto/span 5' : ''}" data-cell="${i}" data-key="${c.key}"${c.id ? ` data-up="${c.id}"` : ''} data-tip="${tip.replace(/"/g, '&quot;')}">
-        <kbd>${c.key === 'RMB' ? icon('rightClick') : c.key}</kbd>${c.level !== undefined ? `<u>${c.level}</u>` : ''}${cardIcon(view, c.key, c.id)}<span>${c.label}</span><em>${foot}</em></button>`;
+      return `<button class="${cls}" style="grid-area:${Math.floor(c.slot / 5) + 1}/${(c.slot % 5) + 1}${c.slot === 15 ? '/auto/span 5' : ''}" data-cell="${i}" data-key="${c.key}" data-bound="${c.bound}"${c.id ? ` data-up="${c.id}"` : ''} data-tip="${tip.replace(/"/g, '&quot;')}">
+        <kbd>${c.key === 'RMB' ? icon('rightClick') : keyLabel(c.bound ?? c.key)}</kbd>${c.level !== undefined ? `<u>${c.level}</u>` : ''}${cardIcon(view, c.key, c.id)}<span>${c.label}</span><em>${foot}</em></button>`;
     };
     const view = this.card.view();
-    const empty = view === 'none' ? '<p class="small muted">Pick something with <kbd>1</kbd> to <kbd>4</kbd>, or click it on the map. Its buttons show up here.</p>' : '';
+    const empty = view === 'none' ? '<p class="small muted">Pick something with ' + withKeys('{army} {bunkers} {builder} {upgrades}') + ', or click it on the map. Its buttons show up here.</p>' : '';
     const key = `<div class="card-title">${this.card.title()}</div><div class="card-grid">${Array.from({ length: 15 }, (_, k) => (this.cells.some((c) => c.slot === k) ? '' : `<s style="grid-area:${Math.floor(k / 5) + 1}/${(k % 5) + 1}"></s>`)).join('')}${this.cells.map(html).join('')}</div>${empty}`;
     if (key === this.lastCardKey) return;
     this.lastCardKey = key;
@@ -626,7 +650,7 @@ export class Hud {
     const on = [view === 'army', view === 'bunker', view === 'builder', view === 'upgrades', view === 'army' && g.selectedHowitzers().length === g.selection.size];
     if (on[4]) on[0] = false;
     const tab = (i: number, icon: string, label: string, count: string, extra = '') =>
-      `<button class="tab ${on[i] ? 'on' : ''} ${extra}" data-tab="${i + 1}" data-tip="${label}${i === 2 && idle ? ': waiting for a job' : ''}"><kbd>${i + 1}</kbd><span class="ico" data-icon="${icon}"></span><span>${label}</span><b>${count}</b></button>`;
+      `<button class="tab ${on[i] ? 'on' : ''} ${extra}" data-tab="${i + 1}" data-tip="${label}${i === 2 && idle ? ': waiting for a job' : ''}"><kbd>${keyLabel(keyFor(TAB_KEYS[i]))}</kbd><span class="ico" data-icon="${icon}"></span><span>${label}</span><b>${count}</b></button>`;
     const html = tab(0, 'u0', 'Army', String(n[0])) + tab(1, 'bunker', 'Bunkers', String(n[1])) + tab(2, 'u5', 'Builder', n[2] ? (n[2] > 1 ? String(n[2]) : '') : 'back soon', idle ? 'idle' : '') +
       tab(3, 'up', 'Upgrades', '') + (n[4] ? tab(4, 'u4', 'Howitzers', String(n[4])) : '');
     if (this.el.tabs.dataset.key === html) return;
@@ -685,7 +709,7 @@ export class Hud {
           (otherStructs ? `<div class="chip"><b>${otherStructs}</b><span>Other</span></div>` : '');
       } else {
         title.textContent = 'Nothing selected';
-        body.innerHTML = '<span class="muted small">Press <kbd>1</kbd> for your army, or drag a box around soldiers.</span>';
+        body.innerHTML = '<span class="muted small">Press ' + withKeys('{army}') + ' for your army, or drag a box around soldiers.</span>';
       }
       this.fillIcons(body);
     }
@@ -769,7 +793,8 @@ export class Hud {
 
 /** One dot per player, partners side by side, so a mode explains itself at a glance. */
 function modeDots(mode: Mode): string {
-  const { colors, teamSize } = MODES[mode];
+  const { teamSize } = MODES[mode];
+  const { colors } = playerLook(mode);
   const teams = Array.from({ length: colors.length / teamSize }, (_, t) => colors.slice(t * teamSize, (t + 1) * teamSize));
   return teams.map((t) => `<span>${t.map((c) => `<b style="background:${c}"></b>`).join('')}</span>`).join('');
 }

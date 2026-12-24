@@ -15,10 +15,15 @@ export interface MinimapView {
   pings: Array<{ x: number; y: number; age: number; color: string }>;
 }
 
+/** Buildings, units and fog are redrawn this many times a second. A unit crosses one dot in about half a second. */
+const LIVE_HZ = 15;
+
 export class Minimap {
   readonly canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   private bg: HTMLCanvasElement;
+  private live: HTMLCanvasElement;
+  private liveAt = -1;
   readonly size: number;
   private dpr = 1;
 
@@ -29,18 +34,21 @@ export class Minimap {
     canvas.style.height = `${size}px`;
     this.ctx = canvas.getContext('2d')!;
     this.bg = document.createElement('canvas');
+    this.live = document.createElement('canvas');
     this.setScale(world, 1);
   }
 
   /** Keeps the picture sharp when the HUD is enlarged. */
   setScale(world: World, scale: number): void {
     this.dpr = Math.min(3, (window.devicePixelRatio || 1) * scale);
-    for (const c of [this.canvas, this.bg]) c.width = c.height = Math.round(this.size * this.dpr);
+    for (const c of [this.canvas, this.bg, this.live]) c.width = c.height = Math.round(this.size * this.dpr);
+    this.liveAt = -1;
     this.drawBackground(world);
   }
 
   /** Repaints the board for a new match, whose teams may have other colors. */
   setWorld(world: World): void {
+    this.liveAt = -1;
     this.drawBackground(world);
   }
 
@@ -81,11 +89,11 @@ export class Minimap {
     return [Math.max(0, Math.min(MAP.size, px * k)), Math.max(0, Math.min(MAP.size, py * k))];
   }
 
-  draw(world: World, cam: Camera, view: MinimapView, time: number): void {
-    const ctx = this.ctx;
+  /** Everything that moves slowly at this size. */
+  private drawLive(world: World, view: MinimapView): void {
+    const ctx = this.live.getContext('2d')!;
     const d = this.dpr;
     const k = (this.size * d) / MAP.size;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(this.bg, 0, 0);
 
     // crystals (only where visible or remembered is handled by fog overlay)
@@ -119,6 +127,18 @@ export class Minimap {
       ctx.drawImage(view.fogCanvas, 0, 0, this.size * d, this.size * d);
       ctx.globalAlpha = 1;
     }
+  }
+
+  draw(world: World, cam: Camera, view: MinimapView, time: number): void {
+    if (this.liveAt < 0 || time < this.liveAt || time - this.liveAt >= 1 / LIVE_HZ) {
+      this.liveAt = time;
+      this.drawLive(world, view);
+    }
+    const ctx = this.ctx;
+    const d = this.dpr;
+    const k = (this.size * d) / MAP.size;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(this.live, 0, 0);
 
     for (const r of view.rallies) {
       ctx.strokeStyle = FEEDBACK.go;

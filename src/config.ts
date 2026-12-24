@@ -171,7 +171,7 @@ export const SIEGE = {
   falloff: [[0.375, 1], [0.625, 0.5], [1, 0.25]] as Array<[number, number]>,
   /** Shells are aimed at the ground. This share of the target's movement during the flight is led. */
   lead: 0.6,
-  blurb: 'Giant gun. Arrives deployed: it cannot move, but wrecks bunkers from far away. Press D to pack up and drive.',
+  blurb: 'Giant gun. Arrives deployed: it cannot move, but wrecks bunkers from far away. Pack it up to drive.',
   /** AI: deploys when a target is inside this share of siege range, and packs up after this long without one. */
   aiDeployRange: 0.92,
   aiIdleSeconds: 5,
@@ -471,6 +471,9 @@ export interface ModeDef {
   /** Player colors and names. Partners get two shades of one hue, so a glance tells friend from enemy. */
   colors: string[];
   names: string[];
+  /** The same for the color-blind friendly setting. How they were picked: docs/design/settings.md. */
+  safeColors: string[];
+  safeNames: string[];
 }
 
 /** 2v2v2v2 is the original's lobby default; free for all is its 1v1v1v1. There is one team per corner in both. */
@@ -479,11 +482,15 @@ export const MODES: Record<Mode, ModeDef> = {
     teamSize: 2,
     colors: ['#38b6ff', '#6ff0f0', '#ff4a5a', '#ff8fc0', '#ffc53d', '#ff8a2b', '#4cff9a', '#b4e052'],
     names: ['You', 'Aqua', 'Crimson', 'Rose', 'Amber', 'Copper', 'Jade', 'Olive'],
+    safeColors: ['#2e86ff', '#8482ca', '#f28365', '#c37a08', '#ffff7b', '#ffd70b', '#14fcff', '#58d8ed'],
+    safeNames: ['You', 'Violet', 'Coral', 'Copper', 'Lemon', 'Gold', 'Aqua', 'Sky'],
   },
   ffa: {
     teamSize: 1,
     colors: ['#38b6ff', '#ff4a5a', '#ffc53d', '#4cff9a'],
     names: ['You', 'Crimson', 'Amber', 'Jade'],
+    safeColors: ['#2e86ff', '#d9730d', '#ffe838', '#14f0ff'],
+    safeNames: ['You', 'Copper', 'Lemon', 'Aqua'],
   },
 };
 
@@ -533,4 +540,49 @@ export const TUTORIAL = {
   nukeSquad: 12,
   buildSpeed: 6, // training buildings go up this many times faster
   successPause: 1.3, // seconds the "done" state shows before the next step
+};
+
+// ---------------- Online: rating, queue, fair play ----------------
+// Used by src/match, which runs on the match server and in tests. Design: docs/design/matchmaking.md.
+// Times are real seconds, not game seconds.
+
+export const RATING = {
+  start: { mu: 25, sigma: 25 / 3 },
+  beta: 25 / 6, // how much luck a single match holds
+  drift: 0.1, // doubt added back every match
+  minShrink: 0.0001,
+  aiSigma: 1, // computers are well known
+  ai: { easy: 21.5, normal: 25, hard: 26 } as Record<Difficulty, number>, // from tools/ai-levels.ts; Hard is barely stronger so far
+};
+
+export const QUEUE = {
+  mode: 'teams' as Mode, // one queue for everybody: splitting a small crowd over modes empties both
+  maxWait: 20, // after this long computers take the empty seats and the match starts. 45 found only a little more company (tools/queue-sim.ts)
+  window: { start: 3, end: 8 }, // allowed rating gap in a match, growing over the wait
+  joinWindow: 300, // people can take over a computer's seat in a running match for this long after it starts
+  newGames: 5, // a player this fresh only meets other new players and those rated no higher than a beginner
+  gentleGames: 2, // with someone this fresh in the match, enemy computers are Easy
+  partnerGap: 1, // seating: how much uneven partners count...
+  teamGap: 0.5, // ...next to uneven teams
+  alone: 100, // ...and next to leaving someone with a computer partner
+};
+
+export const FAIR_PLAY = {
+  dropGrace: 4, // a lost connection gets this long before the computer takes over
+  idleWarn: 90, // no input at all, not even moving the camera: ask "still there?"
+  idleOut: 120, // then the computer takes over until any input
+  awayLimit: 120, // away for longer than this when the team's match ends counts as leaving
+  leavePoints: 2, // added for leaving a match other people were still playing
+  finishPoints: 1, // taken off for every finished match
+  maxPoints: 6,
+  computerPartnerAt: 4, // from this many points, a player gets a computer partner instead of a person
+};
+
+/** Ready-made messages. Nothing can be typed, so nothing can be abusive. */
+export const QUICK_MESSAGES = {
+  partner: ['Attack here', 'Defend here', 'Fall back', 'On my way', 'I need minerals', 'Going for the center', 'Thanks!', 'Nice!', 'Sorry'],
+  everyone: ['Good luck, have fun', 'Good game'], // the first only at the start, the second only once out or at the end
+  burst: 3, // this many in a row...
+  refill: 4, // ...then one more every so many seconds
+  startWindow: 60, // seconds in which "Good luck" can be sent
 };
