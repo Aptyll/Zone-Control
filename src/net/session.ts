@@ -6,7 +6,7 @@ import { BUILD } from '../report';
 import { MatchSim } from './sim';
 import {
   ACK_MS, CHECK_TICKS, PROTOCOL, cleanCode, randomCode,
-  type ClientMessage, type LobbyState, type LogEntry, type MatchSetup, type Order, type ServerMessage,
+  type ChatTo, type ClientMessage, type LobbyState, type LogEntry, type MatchSetup, type Order, type ServerMessage,
 } from './protocol';
 
 /** Address of the match server, set when the game is built. Empty: online play is not offered. */
@@ -17,11 +17,14 @@ const TICKS_PER_SECOND = SIM_HZ * GAME_SPEED;
 /** Further behind than this, the match is played quickly and silently instead of a little faster. */
 const FAR_BEHIND = 3 * TICKS_PER_SECOND;
 /** Milliseconds of each frame to spend on catching up. */
-const CATCH_UP_MS = 14;
+const CATCH_UP_MS = 30;
 /** Give up on a lost connection after this long. */
 const RETRY_FOR = 90_000;
 /** During a match a message arrives many times a second, so this much silence means the connection is dead. */
 const DEAD_AFTER = 5000;
+
+const TOUCHES = ['pointermove', 'pointerdown', 'wheel', 'keydown'] as const;
+const BACK_AT_ONCE = 60_000;
 
 /** The link to share: opens the game and joins this match. */
 export function inviteLink(code: string): string {
@@ -61,9 +64,9 @@ export class OnlineMatch {
     return this.catchUpFrom < 0 ? null : (this.tick - this.catchUpFrom) / Math.max(1, this.horizon - this.catchUpFrom);
   }
 
-  /** Playing, but a computer player still holds this seat until the server hands it back. */
+  /** Somebody else still gives the orders for this seat, until the server hands it back. */
   get covered(): boolean {
-    return this.sim.isAI(this.seat);
+    return this.sim.isAI(this.seat) || this.sim.world.players[this.seat].commander !== this.seat;
   }
 
   order(cmd: Command): void {
@@ -147,6 +150,10 @@ export class OnlineSession {
   onChange: () => void = () => {};
   /** A match begins, or is played again from the start to get back into it. Show `match` from now on. */
   onMatch: (match: OnlineMatch) => void = () => {};
+  /** Somebody in seat `from` said something. */
+  onChat: (from: number, to: ChatTo, text: string) => void = () => {};
+  /** This person's chat is not passed on. */
+  onQuiet: () => void = () => {};
   /** Whether the game has loaded everything it needs to draw a match. */
   loaded: () => boolean = () => true;
 
@@ -157,22 +164,35 @@ export class OnlineSession {
   private tries = 0;
   private heardAt = 0;
   private ackAt = 0;
+  private touchedAt = performance.now();
   private saidReady = false;
   private saidOver = false;
   private sentSum = -1;
   private readonly timer: ReturnType<typeof setInterval>;
 
-  /** Without a code, opens a new room with these settings. */
-  constructor(private name: string, code: string | null, private readonly create: { mode: Mode; difficulty: Difficulty } | undefined, private readonly server = MATCH_SERVER) {
+  /** Without a code, opens a new room with these settings. `ticket` is the token quick match reserved a seat with. */
+  constructor(private name: string, code: string | null, private readonly create: { mode: Mode; difficulty: Difficulty } | undefined, ticket?: string, private readonly server = MATCH_SERVER) {
     this.code = code ?? randomCode();
     const key = `zc-match-${this.code}`;
-    const mine = read(sessionStorage, key);
+    const mine = ticket ?? read(sessionStorage, key);
     this.token = mine ?? crypto.randomUUID();
     this.before = mine ? undefined : read(localStorage, key) ?? undefined;
     write(sessionStorage, key, this.token);
     write(localStorage, key, this.token);
     this.connect();
     this.timer = setInterval(() => this.check(), 500);
+    for (const e of TOUCHES) window.addEventListener(e, this.touched, { passive: true });
+  }
+
+  private touched = (): void => {
+    const now = performance.now();
+    if (now - this.touchedAt > BACK_AT_ONCE) this.ackAt = 0; // tell the server right away that we are back
+    this.touchedAt = now;
+  };
+
+  /** Seconds since this person last touched mouse or keyboard. */
+  get idle(): number {
+    return (performance.now() - this.touchedAt) / 1000;
   }
 
   // ------------------------------------------------------------------ what the lobby can do
@@ -200,6 +220,9 @@ export class OnlineSession {
   again(): void {
     this.match = null;
     this.send({ t: 'again' });
+  }
+  say(to: ChatTo, text: string): void {
+    this.send({ t: 'chat', to, text });
   }
   leave(): void {
     if (this.link === 'closed') return;
@@ -253,6 +276,7 @@ export class OnlineSession {
 
   private close(problem: Problem | null): void {
     clearInterval(this.timer);
+    for (const e of TOUCHES) window.removeEventListener(e, this.touched);
     this.link = 'closed';
     this.problem = problem;
     const s = this.socket;
@@ -283,6 +307,12 @@ export class OnlineSession {
       case 'turn':
         this.match?.extend(m.to, m.o ? [{ at: m.at, o: m.o }] : []);
         break;
+      case 'chat':
+        this.onChat(m.from, m.to, m.text);
+        return;
+      case 'quiet':
+        this.onQuiet();
+        return;
       case 'error':
         this.close(m.why);
         return;
@@ -309,15 +339,15 @@ export class OnlineSession {
       this.saidReady = true;
       this.send({ t: 'ready' });
     }
-    if (m && !this.saidOver && m.sim.world.winner >= 0) {
+    if (m && !this.saidOver && m.sim.over) {
       this.saidOver = true;
-      this.send({ t: 'over', winner: m.sim.world.winner });
+      this.send({ t: 'over', result: m.sim.result() });
     }
     if (now - this.ackAt < (m ? ACK_MS : 20_000)) return;
     this.ackAt = now;
     const sum = m?.sum && m.sum[0] !== this.sentSum ? m.sum : undefined;
     if (sum) this.sentSum = sum[0];
-    this.send({ t: 'ack', tick: m?.tick ?? 0, sum });
+    this.send({ t: 'ack', tick: m?.tick ?? 0, idle: Math.round((now - this.touchedAt) / 1000), sum });
   }
 }
 

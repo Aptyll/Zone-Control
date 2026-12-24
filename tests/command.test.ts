@@ -3,7 +3,7 @@ import { ST, UT } from '../src/config';
 import { MatchSim } from '../src/net/sim';
 import { byOwner, World } from '../src/sim/world';
 
-const setup = { mode: 'teams' as const, difficulty: 'easy' as const, seed: 5, seats: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] };
+const setup = { mode: 'teams' as const, difficulty: 'easy' as const, seed: 5, seats: [{ name: 'A' }, { name: 'B' }, { name: 'C' }, { name: 'D' }, { name: 'E' }, { name: 'F' }, { name: 'G' }, { name: 'H' }] };
 const make = () => new World({ seed: 3, humanPlayer: false, mode: 'teams' });
 const builderOf = (w: World, p: number) => w.units.find((u) => u.alive && u.owner === p && u.type === UT.Builder)!;
 const bunkerOf = (w: World, p: number) => w.structures.find((s) => s.alive && s.owner === p && s.type === ST.Bunker)!;

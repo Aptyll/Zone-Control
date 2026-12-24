@@ -14,6 +14,7 @@
     "capture": "node scripts/capture/capture.cjs"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261223.1",
     "@fontsource/orbitron": "^5.3.1",
     "@fontsource/rajdhani": "^5.3.1",
     "@types/node": "^26.6.11",

@@ -32,6 +32,8 @@ export class Lobby {
   private readonly menu = document.createElement('div');
   /** Which seats a computer player held at the last look, or null when we have to look first. */
   private covered: boolean[] | null = null;
+  /** Who the seats belonged to at the last look. */
+  private people: Array<string | null> = [];
 
   constructor(private readonly game: Game, private readonly hud: Hud, root: HTMLElement) {
     this.banner.id = 'netbar';
@@ -310,24 +312,26 @@ export class Lobby {
     this.banner.style.setProperty('--done', `${progress === null ? 0 : 100 * Math.min(1, progress)}%`);
 
     if (progress !== null || m.horizon === 0) return;
-    const now = m.setup.seats.map((_, i) => m.sim.isAI(i));
+    const now = m.sim.names.map((_, i) => m.sim.isAI(i));
     if (this.covered && !over) {
-      m.setup.seats.forEach((name, i) => {
-        if (name === null || i === m.seat || now[i] === this.covered![i]) return;
+      m.sim.names.forEach((name, i) => {
+        if (name === null || i === m.seat || now[i] === this.covered![i] || !m.sim.world.players[i].alive) return;
+        if (this.people[i] === null) return this.hud.notice(`${this.nameOf(m, i)} joined and takes over from the AI`, 'good');
         this.hud.notice(now[i] ? `${this.nameOf(m, i)} dropped out. AI is covering` : `${this.nameOf(m, i)} is back`, now[i] ? 'warn' : 'good');
       });
     }
     this.covered = now;
+    this.people = [...m.sim.names];
   }
 
   /** The person in this seat, or null for a computer player. */
   personName(seat: number): string | null {
     const m = this.game.online;
-    return m && m.setup.seats[seat] !== null ? this.nameOf(m, seat) : null;
+    return m && m.sim.names[seat] !== null ? this.nameOf(m, seat) : null;
   }
 
   private nameOf(m: OnlineMatch, seat: number): string {
-    return cleanName(m.setup.seats[seat]) || `Player ${seat + 1}`;
+    return cleanName(m.sim.names[seat]) || `Player ${seat + 1}`;
   }
 
   toggleMenu(): void {

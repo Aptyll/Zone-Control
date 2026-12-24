@@ -14,5 +14,6 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["src", "tools", "tests", "server", "vite.config.ts"]
+  "include": ["src", "tools", "tests", "server", "vite.config.ts"],
+  "exclude": ["server/cloudflare"]
 }

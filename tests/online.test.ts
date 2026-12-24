@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Room, TURN_MS, type Link } from '../server/room';
+import { Room, TURN_MS, type Link, type RoomEvent } from '../server/room';
+import { LocalRooms } from '../server/rooms';
 import { MatchSim } from '../src/net/sim';
 import { checkOrder, cleanCode, cleanName, type ClientMessage, type LobbyState, type Order, type ServerMessage } from '../src/net/protocol';
 import { ST, UT } from '../src/config';
@@ -159,7 +160,7 @@ describe('online match', () => {
   });
 
   it('covers for a dropped player with a computer, and gives the seat back after a replay', () => {
-    const { table, people: [a, b] } = started(2);
+    const { table, people: [a, b] } = started(2, 'ffa');
     table.run(5, () => a.play());
     table.room.closed(b.link, table.now);
     table.run(2, () => a.play());
@@ -179,6 +180,34 @@ describe('online match', () => {
     expect(a.sim!.isAI(1)).toBe(false);
     expect(again.sim!.isAI(1)).toBe(false);
     expect(again.sim!.world.checksum()).toBe(a.sim!.world.checksum());
+  });
+
+  it('lets a partner command both armies while somebody is away, and a computer when both are', () => {
+    const { table, people: [a, b, c] } = started(3);
+    table.run(2, () => c.play());
+    table.room.closed(b.link, table.now);
+    c.order({ t: 'rally', player: 1, x: 11, y: 11 }); // not c's partner
+    a.order({ t: 'rally', player: 1, x: 22, y: 22 }); // too early: b may still come back
+    table.run(6, () => c.play());
+    const w = c.sim!.world;
+    const rally = () => w.structures.find((s) => s.owner === 1 && s.type === ST.Bunker)!.rallyX;
+    expect(c.sim!.isAI(1)).toBe(false);
+    expect(w.players[1].commander).toBe(0);
+    expect(rally()).toBe(-1);
+    a.order({ t: 'rally', player: 1, x: 33, y: 33 });
+    c.order({ t: 'rally', player: 1, x: 44, y: 44 });
+    table.run(1, () => c.play());
+    expect(rally()).toBe(33);
+
+    a.say({ t: 'leave' });
+    table.run(1, () => c.play());
+    expect([c.sim!.isAI(0), c.sim!.isAI(1)]).toEqual([true, true]);
+    const back = new Player(table, 'P1', b.token).join();
+    back.play();
+    back.say({ t: 'ready' });
+    table.run(1, () => [c, back].forEach((p) => p.play()));
+    expect([w.players[0].commander, w.players[1].commander, c.sim!.isAI(0), c.sim!.isAI(1)]).toEqual([1, 1, false, false]);
+    expect(back.sim!.world.checksum()).toBe(w.checksum());
   });
 
   it('resumes after a short drop with only what was missed', () => {
@@ -220,14 +249,14 @@ describe('online match', () => {
     table.run(8, alive);
     expect(people[0].horizon).toBeGreaterThan(0);
     people[0].play();
-    expect(people[0].sim!.isAI(1)).toBe(true);
+    expect(people[0].sim!.world.players[1].commander).toBe(0); // the partner covers
   });
 
   it('goes back to the lobby with the same people after the match', () => {
     const { table, people: [a, b] } = started(2);
     table.run(1);
-    a.say({ t: 'over', winner: 0 });
-    b.say({ t: 'over', winner: 0 });
+    a.say({ t: 'over', result: { places: [1, 2, 3, 4], outAt: [null, null, 9, 9, 9, 9, 9, 9] } });
+    b.say({ t: 'over', result: { places: [1, 2, 3, 4], outAt: [null, null, 9, 9, 9, 9, 9, 9] } });
     expect(a.lobby.phase).toBe('over');
     b.say({ t: 'again' });
     expect(a.lobby).toMatchObject({ phase: 'lobby', players: [{ name: 'P0' }, { name: 'P1' }] });
@@ -250,6 +279,107 @@ describe('online match', () => {
   });
 });
 
+describe('quick match', () => {
+  const token = (n: string) => `${n}-secret-0123456789`;
+  const guest = (name: string, extra = {}) => ({ name, token: token(name), ...extra });
+  const four = { mode: 'ffa' as const, difficulty: 'normal' as const, seats: [guest('A'), { ai: 'easy' as const }, guest('B', { quiet: true }), { ai: 'hard' as const }] };
+
+  function open() {
+    const table = new Table();
+    const events: RoomEvent[] = [];
+    table.room.report = (e) => events.push(e);
+    table.room.open(four, '1', table.now);
+    return { table, events, a: new Player(table, 'A', token('A')), b: new Player(table, 'B', token('B')) };
+  }
+
+  it('starts a prepared match when everybody has arrived, and refuses strangers', () => {
+    const { table, events, a, b } = open();
+    a.join().say({ t: 'ready' });
+    table.run(3);
+    expect(a.horizon).toBe(0); // B is still on the way
+    expect(new Player(table, 'X').join().got.at(-1)).toEqual({ t: 'error', why: 'started' });
+    b.join().say({ t: 'ready' });
+    table.run(2, () => a.play());
+    expect(events).toEqual([{ t: 'started' }]);
+    expect([a.seat, b.seat]).toEqual([0, 2]);
+    expect(a.sim!.names).toEqual(['A', null, 'B', null]);
+  });
+
+  it('gives a computer seat to somebody new, once they are there', () => {
+    const { table, events, a, b } = open();
+    for (const p of [a, b]) p.join().say({ t: 'ready' });
+    table.run(3, () => a.play());
+    expect(table.room.claim(2, guest('C'), table.now)).toBe(false); // B sits there
+    expect(table.room.claim(1, guest('C'), table.now)).toBe(true);
+    expect(table.room.claim(1, guest('D'), table.now)).toBe(false);
+    table.run(2, () => a.play());
+    expect(a.sim!.isAI(1)).toBe(true);
+    const c = new Player(table, 'C', token('C')).join();
+    c.play();
+    c.say({ t: 'ready' });
+    table.run(1, () => [a, c].forEach((p) => p.play()));
+    expect(a.sim!.isAI(1)).toBe(false);
+    expect(a.sim!.names[1]).toBe('C');
+    expect(c.sim!.world.checksum()).toBe(a.sim!.world.checksum());
+    expect(events.at(-1)).toEqual({ t: 'claimed', seat: 1 });
+
+    expect(table.room.claim(3, guest('Ghost'), table.now)).toBe(true);
+    table.run(40, () => [a, b, c].forEach((p) => p.say({ t: 'ack', tick: 0 })));
+    expect(table.room.claim(3, guest('E'), table.now)).toBe(true); // Ghost never came
+  });
+
+  it('reports leaving, coming back, idling and the agreed result', () => {
+    const { table, events, a, b } = open();
+    for (const p of [a, b]) p.join().say({ t: 'ready' });
+    table.run(1);
+    b.say({ t: 'leave' });
+    table.run(1);
+    const again = new Player(table, 'B', token('B')).join();
+    again.say({ t: 'ready' });
+    table.run(1);
+    again.say({ t: 'ack', tick: 0, idle: 500 });
+    table.run(1);
+    again.say({ t: 'ack', tick: 0, idle: 0 });
+    table.run(1);
+    expect(events.slice(1)).toEqual([
+      { t: 'left', seat: 2, quit: true }, { t: 'returned', seat: 2 }, { t: 'left', seat: 2, quit: false }, { t: 'returned', seat: 2 },
+    ]);
+    const result = { places: [1, 4, 2, 3], outAt: [null, 60, 200, 100] };
+    a.say({ t: 'over', result });
+    expect(events.at(-1)).toEqual({ t: 'ended', result, here: [0, 2] });
+  });
+
+  it('passes chat to the right people, and nobody hears a quiet person', () => {
+    const { people } = started(3);
+    const heard = (p: Player) => p.got.filter((m) => m.t === 'chat').map((m) => (m as { text: string }).text);
+    people[0].say({ t: 'chat', to: 'team', text: ' attack   left ' });
+    people[2].say({ t: 'chat', to: 'all', text: 'good luck' });
+    expect(people.map(heard)).toEqual([['attack left', 'good luck'], ['attack left', 'good luck'], ['good luck']]);
+    const { a, b } = open();
+    a.join();
+    b.join();
+    expect(b.got).toContainEqual({ t: 'quiet' });
+    b.say({ t: 'chat', to: 'all', text: 'grr' });
+    expect(heard(a)).toEqual([]);
+  });
+
+  it('runs whole rooms through the directory', async () => {
+    let now = 1000;
+    const rooms = new LocalRooms('1', () => now);
+    const events: string[] = [];
+    rooms.onEvent = (code, e) => events.push(`${code} ${e.t}`);
+    const code = await rooms.create(four);
+    expect(await rooms.claimSeat('ZZZZZZ', 1, guest('C'))).toBe(false);
+    expect(await rooms.claimSeat(code, 1, guest('C'))).toBe(true);
+    for (let i = 0; i < 4; i++) {
+      now += 60_000;
+      rooms.pulse();
+    };
+    expect(rooms.size).toBe(0);
+    expect(events.at(-1)).toBe(`${code} closed`);
+  });
+});
+
 const setIntervalAcks = (people: Player[]) => () => people.forEach((p) => p.say({ t: 'ack', tick: 0 }));
 
 describe('what comes in from the network', () => {
@@ -265,7 +395,7 @@ describe('what comes in from the network', () => {
   });
 
   it('survives any order that gets through, however silly', () => {
-    const sim = new MatchSim({ mode: 'teams', difficulty: 'easy', seed: 3, seats: Array.from({ length: 8 }, () => 'x') });
+    const sim = new MatchSim({ mode: 'teams', difficulty: 'easy', seed: 3, seats: Array.from({ length: 8 }, () => ({ name: 'x' })) });
     const junk = [0, 1, 7, 99, 4199, 999_999];
     const orders: Command[] = [];
     for (const i of junk) {
