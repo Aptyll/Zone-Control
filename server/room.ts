@@ -1,21 +1,22 @@
-import { GAME_SPEED, MODES, SIM_HZ } from '../src/config';
+import { GAME_SPEED, MODES, SIM_HZ, type Difficulty, type Mode } from '../src/config';
+import { MessageLimit, seatControl } from '../src/match/fairplay';
 import {
   MAX_MESSAGE, TURN_TICKS, checkOrder, cleanName, isDifficulty, isMode,
-  type ClientMessage, type LobbyState, type LogEntry, type MatchSetup, type Order, type ServerMessage,
+  type ClientMessage, type LobbyState, type LogEntry, type MatchResult, type MatchSetup, type Order, type ServerMessage,
 } from '../src/net/protocol';
 
 /** Real milliseconds between two turns. Whoever hosts a room calls `pulse` about this often. */
 export const TURN_MS = (1000 * TURN_TICKS) / (SIM_HZ * GAME_SPEED);
 
 const T = {
-  /** A drop shorter than this changes nothing: no computer player, no notice. */
-  grace: 4000,
   /** A browser that says nothing for this long during a match counts as gone, even if its connection looks open. */
   silence: 12_000,
   /** The match starts without anybody who is still loading after this long. Computer players cover for them. */
   loading: 25_000,
   /** Somebody who drops out of the lobby keeps the place this long. */
   lobbyGrace: 15_000,
+  /** Somebody quick match sent here who never shows up loses the seat after this long. */
+  reserved: 30_000,
   /** A match nobody is watching ends after this long. */
   empty: 120_000,
 };
@@ -41,14 +42,52 @@ interface Person {
   seen: number;
   /** Loaded and caught up: this person controls their seat. */
   ready: boolean;
-  /** Finished or left the match on purpose. */
+  /** Left the match on purpose. */
   left: boolean;
+  /** Has connected at least once. People quick match sends here have a seat before they arrive. */
+  came: boolean;
+  lastInput: number;
+  chat: MessageLimit;
+  /** What `report` heard last about this person. */
+  away: boolean;
   sums: Map<number, number>;
   resyncs: number;
-  winner: number;
+  /** How the match ended, as this browser saw it. */
+  result: MatchResult | null;
+  /** Chat from this person goes nowhere. */
+  quiet: boolean;
   budget: number;
   budgetAt: number;
 }
+
+/** A seat in a match that quick match puts together. */
+export interface Guest {
+  name: string;
+  token: string;
+  /** Reported by several people: nobody hears this person's chat. */
+  quiet?: boolean;
+}
+export type Reservation = Guest | { ai: Difficulty };
+
+export interface MatchRequest {
+  mode: Mode;
+  /** For computers that cover for somebody. Computer seats have their own. */
+  difficulty: Difficulty;
+  /** One for every player number, team by team. */
+  seats: Reservation[];
+}
+
+/** What quick match needs to know about its matches. */
+export type RoomEvent =
+  | { t: 'started' }
+  | { t: 'left'; seat: number; quit: boolean }
+  | { t: 'returned'; seat: number }
+  | { t: 'claimed'; seat: number }
+  /** `result` is null when the browsers do not agree. `here`: seats whose person saw the end. */
+  | { t: 'ended'; result: MatchResult | null; here: number[] }
+  | { t: 'closed' };
+
+const AI = -1;
 
 /**
  * One match and its lobby. It knows nothing about sockets, timers or hosting: `now` is passed in, connections are
@@ -75,8 +114,14 @@ export class Room {
   /** Real time of tick 0, or -1 while people are still loading. */
   private clock = -1;
   private beganAt = 0;
-  private aiSeats: boolean[] = [];
+  /** The person each seat belongs to, as everybody's `MatchSim.names` has it. */
+  private seatNames: Array<string | null> = [];
+  /** For every seat, the seat of the person giving its orders, or `AI`. */
+  private control: number[] = [];
   private lastPresent = 0;
+
+  /** Tells quick match what happens here. */
+  report: (e: RoomEvent) => void = () => {};
 
   constructor(readonly code: string, private readonly randomSeed: () => number = () => Math.floor(Math.random() * 2 ** 31)) {}
 
@@ -85,8 +130,39 @@ export class Room {
     // somebody has connected but not said hello yet
     if (this.openedAt < 0) this.openedAt = now;
     if (!this.created) return now - this.openedAt > T.lobbyGrace;
-    if (this.people.some((p) => p.link)) return false;
+    if (this.people.some((p) => p.link || (!p.came && now - p.seen < T.reserved))) return false;
     return now - this.lastPresent > (this.phase === 'match' ? T.empty : T.lobbyGrace);
+  }
+
+  // ------------------------------------------------------------------ quick match
+
+  /** Starts a match for people who are not here yet. They join with the tokens given to them. */
+  open(m: MatchRequest, version: string, now: number): void {
+    this.created = true;
+    this.version = version;
+    this.mode = m.mode;
+    this.difficulty = m.difficulty;
+    this.lastPresent = now;
+    m.seats.forEach((s, seat) => {
+      if ('token' in s) this.people.push(this.person(s, seat, now));
+    });
+    this.host = this.people[0]?.id ?? -1;
+    this.start(now, m.seats);
+  }
+
+  /** Gives a computer's seat in the running match to somebody new. False when it is no longer free. */
+  claim(seat: number, who: Guest, now: number): boolean {
+    if (this.phase !== 'match' || this.control[seat] !== AI || this.people.some((p) => p.seat === seat)) return false;
+    this.people.push(this.person(who, seat, now));
+    return true;
+  }
+
+  private person(who: Guest, seat: number, now: number): Person {
+    const id = this.nextId++;
+    return {
+      id, token: who.token, name: cleanName(who.name) || `Player ${id}`, quiet: !!who.quiet, seat, link: null, seen: now, ready: false, left: false, came: false, lastInput: now,
+      chat: new MessageLimit(), away: false, sums: new Map(), resyncs: 0, result: null, budget: BURST, budgetAt: now,
+    };
   }
 
   // ------------------------------------------------------------------ connections
@@ -151,10 +227,7 @@ export class Room {
       if (this.phase === 'match') return this.refuse(link, 'started');
       const seat = this.freeSeat();
       if (seat < 0) return this.refuse(link, 'full');
-      p = {
-        id: this.nextId++, token: m.token, name: '', seat, link: null, seen: now, ready: false, left: false,
-        sums: new Map(), resyncs: 0, winner: -1, budget: BURST, budgetAt: now,
-      };
+      p = this.person({ token: m.token, name: '' }, seat, now);
       this.people.push(p);
       if (this.host < 0) this.host = p.id;
     }
@@ -164,12 +237,15 @@ export class Room {
       this.refuse(old, 'taken');
     }
     p.link = link;
-    p.seen = now;
+    p.seen = p.lastInput = now;
     p.left = false;
-    p.name = cleanName(m.name) || p.name || `Player ${p.id}`;
+    p.came = true;
+    // during a match everybody already knows this seat by its name
+    if (this.phase !== 'match') p.name = cleanName(m.name) || p.name;
     this.byLink.set(link, p);
     this.lastPresent = now;
     this.sendLobby();
+    if (p.quiet) this.send(p, { t: 'quiet' });
     if (this.phase === 'match') {
       const have = Number(m.have);
       const to = this.tick;
@@ -214,19 +290,32 @@ export class Room {
         p.ready = true;
         return;
       case 'cmd': {
-        if (this.phase !== 'match' || !p.ready || this.aiSeats[p.seat]) return;
-        const order = checkOrder(m.c, p.seat);
+        if (this.phase !== 'match' || !p.ready) return;
+        // the partner's seat too, but only while this person commands it
+        const claimed = Number((m.c as { player?: unknown } | null)?.player);
+        const seat = this.control[claimed] === p.seat ? claimed : p.seat;
+        if (this.control[seat] !== p.seat) return;
+        const order = checkOrder(m.c, seat);
         if (order) this.pending.push(order);
         return;
       }
       case 'ack':
+        if (typeof m.idle === 'number' && m.idle >= 0) p.lastInput = now - m.idle * 1000;
         if (this.phase === 'match' && Array.isArray(m.sum)) this.checkSum(p, Number(m.sum[0]), Number(m.sum[1]));
         return;
       case 'over':
-        if (this.phase !== 'match' || !Number.isInteger(m.winner)) return;
-        p.winner = m.winner;
+        if (this.phase !== 'match') return;
+        p.result = checkResult(m.result, this.mode);
         this.checkOver();
         return;
+      case 'chat': {
+        if ((m.to !== 'team' && m.to !== 'all') || typeof m.text !== 'string' || !p.chat.send(now / 1000)) return;
+        const text = cleanChat(m.text);
+        const size = MODES[this.mode].teamSize;
+        const team = (q: Person) => Math.floor(q.seat / size);
+        if (text && !p.quiet) for (const q of this.people) if (m.to === 'all' || team(q) === team(p)) this.send(q, { t: 'chat', from: p.seat, to: m.to, text });
+        return;
+      }
       case 'again':
         if (this.phase === 'over') this.phase = 'lobby';
         return this.sendLobby();
@@ -259,10 +348,13 @@ export class Room {
 
   // ------------------------------------------------------------------ the match
 
-  private start(now: number): void {
-    for (const p of [...this.people]) if (!p.link) this.remove(p);
-    const seats: MatchSetup['seats'] = MODES[this.mode].colors.map(() => null);
-    for (const p of this.people) seats[p.seat] = p.name;
+  private start(now: number, plan?: Reservation[]): void {
+    if (!plan) for (const p of [...this.people]) if (!p.link) this.remove(p);
+    const seats: MatchSetup['seats'] = MODES[this.mode].colors.map((_, i) => {
+      const s = plan?.[i];
+      return { ai: s && 'ai' in s ? s.ai : this.difficulty };
+    });
+    for (const p of this.people) seats[p.seat] = { name: p.name };
     this.setup = { mode: this.mode, difficulty: this.difficulty, seed: this.randomSeed(), seats };
     this.phase = 'match';
     this.log = [];
@@ -270,14 +362,16 @@ export class Room {
     this.tick = 0;
     this.clock = -1;
     this.beganAt = now;
-    this.aiSeats = seats.map((s) => s === null);
+    this.seatNames = seats.map((s) => ('name' in s ? s.name : null));
+    this.control = seats.map((s, i) => ('ai' in s ? AI : i));
     for (const p of this.people) {
       p.ready = false;
       p.left = false;
       p.sums.clear();
       p.resyncs = 0;
-      p.winner = -1;
-      p.seen = now;
+      p.result = null;
+      p.away = false;
+      p.seen = p.lastInput = now;
     }
     this.sendLobby();
     for (const p of this.people) this.begin(p);
@@ -301,16 +395,17 @@ export class Room {
     for (const p of this.people) {
       if (p.link && now - p.seen > T.silence) {
         const link = p.link;
-        this.closed(link, now - T.grace);
+        this.closed(link, now - T.silence);
         link.close();
       }
     }
     if (this.clock < 0) {
-      const waiting = this.people.some((p) => p.link && !p.ready);
+      const waiting = this.people.some((p) => (p.link || !p.came) && !p.ready);
       if (waiting && now - this.beganAt < T.loading) return;
       this.clock = now;
+      this.report({ t: 'started' });
     }
-    this.seatControl(now);
+    this.updateControl(now);
     const perMs = (SIM_HZ * GAME_SPEED) / 1000;
     let due = Math.floor((now - this.clock) * perMs);
     if (due - this.tick > 5 * SIM_HZ) {
@@ -331,17 +426,44 @@ export class Room {
     for (const p of this.people) p.link?.send(text);
   }
 
-  /** Computer players take over the seats of people who are gone, and hand them back when they return. */
-  private seatControl(now: number): void {
+  /**
+   * Decides who gives the orders for every seat. A person who is away is covered by their partner, or by a computer
+   * when no person is left on the team, and gets the seat back on return.
+   */
+  private updateControl(now: number): void {
+    // somebody who claimed a seat and never came: the seat is a computer's again, and free for the next person
+    this.people = this.people.filter((p) => p.came || this.control[p.seat] !== AI || now - p.seen < T.reserved || this.names(p.seat));
+    const here = (p: Person) => p.link !== null && p.ready && seatControl({ goneSince: null, quit: false, lastInput: p.lastInput / 1000 }, now / 1000) !== 'computer';
+    const gone = (p: Person) => {
+      if (p.link && !p.ready) return this.tick === 0; // still loading: no reason to give the seat away later on
+      return seatControl({ goneSince: p.link ? null : p.seen / 1000, quit: p.left, lastInput: p.lastInput / 1000 }, now / 1000) === 'computer';
+    };
+    const { teamSize } = MODES[this.mode];
     for (const p of this.people) {
-      const here = p.link !== null && p.ready;
-      const gone = p.left || (!p.link && now - p.seen > T.grace) || (p.link !== null && !p.ready && this.tick === 0);
-      const ai = this.aiSeats[p.seat];
-      if (ai ? here : gone) {
-        this.aiSeats[p.seat] = !ai;
-        this.pending.push({ t: 'control', player: p.seat, ai: !ai });
+      let to = this.control[p.seat];
+      if (here(p)) to = p.seat;
+      else if (gone(p) || to !== p.seat) {
+        const partner = this.people.find((q) => q !== p && Math.floor(q.seat / teamSize) === Math.floor(p.seat / teamSize) && here(q));
+        // a claimed seat stays with its computer until the new person is really there
+        to = partner && this.names(p.seat) ? partner.seat : AI;
       }
+      if (to === this.control[p.seat]) continue;
+      const fresh = !this.names(p.seat);
+      this.control[p.seat] = to;
+      const order: Order = { t: 'control', player: p.seat, ai: to === AI };
+      if (to !== AI && to !== p.seat) order.by = to;
+      if (fresh) order.name = this.seatNames[p.seat] = p.name;
+      this.pending.push(order);
+      const away = to !== p.seat;
+      if (fresh) this.report({ t: 'claimed', seat: p.seat });
+      else if (away !== p.away) this.report(away ? { t: 'left', seat: p.seat, quit: p.left } : { t: 'returned', seat: p.seat });
+      p.away = away;
     }
+  }
+
+  /** Whether a person has already played this seat in this match. */
+  private names(seat: number): boolean {
+    return this.seatNames[seat] !== null;
   }
 
   /**
@@ -373,9 +495,10 @@ export class Room {
   /** The match is over once most of the people still here have seen it end. */
   private checkOver(): void {
     const here = this.people.filter((p) => p.link);
-    const done = here.filter((p) => p.winner >= 0);
+    const done = here.filter((p) => p.result);
     if (done.length * 2 < here.length || !done.length) return;
     this.phase = 'over';
+    this.report({ t: 'ended', result: majority(done.map((p) => p.result!)), here: here.map((p) => p.seat) });
     for (const p of [...this.people]) if (!p.link) this.remove(p);
     this.sendLobby();
   }
@@ -393,4 +516,27 @@ export class Room {
     };
     for (const p of this.people) this.send(p, { t: 'lobby', you: p.id, lobby });
   }
+}
+
+function checkResult(raw: unknown, mode: Mode): MatchResult {
+  const r = raw as Partial<MatchResult> | null | undefined;
+  const ok = (list: unknown, n: number) => Array.isArray(list) && list.length === n && list.every((v) => v === null || (Number.isInteger(v) && v >= 0 && v < 1e6));
+  const n = MODES[mode].colors.length;
+  return r && ok(r.places, n / MODES[mode].teamSize) && ok(r.outAt, n) ? { places: r.places!, outAt: r.outAt! } : { places: [], outAt: [] };
+}
+
+/** What more than half of the browsers say, or null. One that sends nonsense counts as a vote for nothing. */
+function majority(results: MatchResult[]): MatchResult | null {
+  const votes = new Map<string, number>();
+  for (const r of results) votes.set(JSON.stringify(r), (votes.get(JSON.stringify(r)) ?? 0) + 1);
+  for (const [key, n] of votes) if (n * 2 > results.length) {
+    const r = JSON.parse(key) as MatchResult;
+    return r.places.length ? r : null;
+  }
+  return null;
+}
+
+/** The word filter and link check from src/match/chat.ts belong here once they are merged. */
+function cleanChat(text: string): string {
+  return text.replace(/[\p{C}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
 }

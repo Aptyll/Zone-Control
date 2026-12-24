@@ -5,17 +5,19 @@
  *   VITE_MATCH_SERVER=http://localhost:8787 npm run dev
  *
  * PORT changes the port. LAG=150 delays every message by 150 ms each way and JITTER=100 adds up to 100 ms more at
- * random, to feel what a bad connection is like. The public server is server/worker.ts; both run server/room.ts.
+ * random, to feel what a bad connection is like. The public server
+ * would be server/cloudflare/worker.ts; both run server/room.ts.
  */
 import { createServer } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { Room, TURN_MS, type Link } from '../server/room';
-import { MAX_MESSAGE, cleanCode } from '../src/net/protocol';
+import { TURN_MS, type Link } from '../server/room';
+import { LocalRooms } from '../server/rooms';
+import { MAX_MESSAGE } from '../src/net/protocol';
 
 const port = Number(process.env.PORT ?? 8787);
 const lag = Number(process.env.LAG ?? 0);
 const jitter = Number(process.env.JITTER ?? 0);
-const rooms = new Map<string, Room>();
+const rooms = new LocalRooms();
 
 /** Delays messages but keeps their order, like a real connection. */
 function delayed(): (run: () => void) => void {
@@ -29,10 +31,8 @@ function delayed(): (run: () => void) => void {
 
 const http = createServer((_, res) => res.end('Zone Control match server\n'));
 new WebSocketServer({ server: http, maxPayload: MAX_MESSAGE }).on('connection', (socket: WebSocket, req) => {
-  const code = cleanCode(new URL(req.url ?? '/', 'http://x').searchParams.get('code') ?? '');
-  if (!code) return socket.close();
-  let room = rooms.get(code);
-  if (!room) rooms.set(code, (room = new Room(code)));
+  const room = rooms.find(new URL(req.url ?? '/', 'http://x').searchParams.get('code'));
+  if (!room) return socket.close();
   const out = delayed();
   const inn = delayed();
   const link: Link = { send: (text) => out(() => socket.readyState === socket.OPEN && socket.send(text)), close: () => out(() => socket.close()) };
@@ -41,12 +41,5 @@ new WebSocketServer({ server: http, maxPayload: MAX_MESSAGE }).on('connection', 
   socket.on('error', () => socket.close());
 });
 
-setInterval(() => {
-  const now = Date.now();
-  for (const [code, room] of rooms) {
-    room.pulse(now);
-    if (room.idle(now)) rooms.delete(code);
-  }
-}, TURN_MS / 2);
-
+setInterval(() => rooms.pulse(), TURN_MS / 2);
 http.listen(port, () => console.log(`Match server on http://localhost:${port}`));

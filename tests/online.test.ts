@@ -226,8 +226,8 @@ describe('online match', () => {
   it('goes back to the lobby with the same people after the match', () => {
     const { table, people: [a, b] } = started(2);
     table.run(1);
-    a.say({ t: 'over', winner: 0 });
-    b.say({ t: 'over', winner: 0 });
+    a.say({ t: 'over', result: { places: [1, 2, 3, 4], outAt: [null, null, 9, 9, 9, 9, 9, 9] } });
+    b.say({ t: 'over', result: { places: [1, 2, 3, 4], outAt: [null, null, 9, 9, 9, 9, 9, 9] } });
     expect(a.lobby.phase).toBe('over');
     b.say({ t: 'again' });
     expect(a.lobby).toMatchObject({ phase: 'lobby', players: [{ name: 'P0' }, { name: 'P1' }] });
@@ -265,7 +265,7 @@ describe('what comes in from the network', () => {
   });
 
   it('survives any order that gets through, however silly', () => {
-    const sim = new MatchSim({ mode: 'teams', difficulty: 'easy', seed: 3, seats: Array.from({ length: 8 }, () => 'x') });
+    const sim = new MatchSim({ mode: 'teams', difficulty: 'easy', seed: 3, seats: Array.from({ length: 8 }, () => ({ name: 'x' })) });
     const junk = [0, 1, 7, 99, 4199, 999_999];
     const orders: Command[] = [];
     for (const i of junk) {
