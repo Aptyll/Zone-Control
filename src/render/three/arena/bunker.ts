@@ -1,6 +1,8 @@
 import { BoxGeometry, CylinderGeometry, LatheGeometry, PlaneGeometry, type BufferGeometry } from 'three';
 import { KIND, join, part, plan, profile, regular, white } from './pieces';
+import { flip, type Blueprint } from './blueprint';
 import { ARENA } from './style';
+import { rnd } from '../combat/kit';
 
 /**
  * The bunker: a closed, eight-sided pillbox (Noah's pick, 2026-12-24). Soldiers go in through the door that
@@ -127,7 +129,7 @@ export function bunkerGeometry(): BufferGeometry {
  * The same bunker in loose pieces, for putting it together and taking it apart. A piece is modeled around its `pivot`,
  * the point it turns on, which is (0, y, distance from the center) on the side that faces +z.
  */
-export const PIECES = {
+const PIECES = {
   /** The foundation, with a deck and a lit edge that the walls of a finished bunker cover. */
   base: {
     pivot: [0, 0, 0],
@@ -161,35 +163,56 @@ export const PIECES = {
   roofLeft: { pivot: [0, 1.8, 0], make: () => roofHalf(-1) },
   roofRight: { pivot: [0, 1.8, 0], make: () => roofHalf(1) },
 } as const;
-export type PieceName = keyof typeof PIECES;
 
-export function pieceGeometry(name: PieceName): BufferGeometry {
-  const [x, y, z] = PIECES[name].pivot;
-  return PIECES[name].make().translate(-x, -y, -z);
-}
-
-/** Where the slope of the armor and the roof can carry a burn mark: turn round the building, distance, height and lean. */
-const HURT = [
-  // from the first stage on
-  [[2.6, 2.98, 0.86, 0.93, 0.5], [5.3, 1.72, 2.17, 0, 0.4]],
-  // and more of it when it is worse
-  [[6.9, 2.98, 0.86, 0.93, 0.62], [1.3, 2.98, 0.86, 0.93, 0.55], [2.7, 1.66, 2.17, 0, 0.42], [0.7, 1.7, 2.17, 0, 0.34], [4.2, 2.1, 1.72, 0.7, 0.4]],
-];
-
-/** Burnt holes with hot edges. Stage 0 goes on first and stage 1 comes on top of it. */
-export function scarGeometry(stage: 0 | 1): BufferGeometry {
-  const blot = (r: number, seed: number) => Array.from({ length: 9 }, (_, i) => {
-    const a = (i / 9) * Math.PI * 2;
-    const d = r * (0.62 + 0.38 * Math.abs(Math.sin(i * 2.3 + seed * 5)));
-    return [Math.cos(a) * d * 1.25, Math.sin(a) * d];
-  });
-  return join(HURT[stage].flatMap(([turn, r, y, lean, size], i) => [
-    part(plan(blot(size * 1.35, i + stage), 0.03, 0.005), KIND.Plain, '#0b0c0e'),
-    part(plan(blot(size * 0.78, i + stage + 0.2), 0.045, 0.005), KIND.Light, '#7a2606'),
-    // off center, so only one side of the hole still glows
-    part(plan(blot(size * 0.8, i + stage + 0.2), 0.06, 0.005), KIND.Plain, '#050506', [size * 0.13, 0, -size * 0.1]),
-  ].map((g) => g.rotateX(lean).translate(0, y, r).rotateY(turn * STEP))));
-}
+/** The bunker as the damage and construction drawing sees it. */
+export const BUNKER_PLAN: Blueprint = {
+  half: BUNKER.half,
+  roof: BUNKER.roof,
+  pieces: PIECES,
+  // floor, machinery, ribs in opposite pairs, armor between them, gate, roof
+  order: [
+    { name: 'base', lands: 0 },
+    { name: 'core', lands: 0.07 },
+    ...[3, 7, 1, 5, 2, 6, 0, 4].map((i, k) => ({ name: 'rib', yaw: (i + 0.5) * STEP, lands: 0.13 + k * 0.045 })),
+    ...[4, 3, 5, 2, 6, 1, 7].map((i, k) => ({ name: 'side', yaw: i * STEP, lands: 0.5 + k * 0.05 })),
+    { name: 'gate', lands: 0.87 },
+    { name: 'roofLeft', lands: 0.98, slides: -1 },
+    { name: 'roofRight', lands: 0.98, slides: 1 },
+  ],
+  vents: [[-1.5, 1.95, -1.3], [1.75, 1.75, -0.9]],
+  fires: [[-2.15, 1.05, 2.0], [-1.3, 2.2, -0.9], [2.15, 1.05, 2.0], [1.4, 2.2, -0.6]],
+  scars: [
+    [[2.6, 2.98, 0.86, 0.93, 0.5], [5.3, 1.72, 2.17, 0, 0.4]],
+    [[6.9, 2.98, 0.86, 0.93, 0.62], [1.3, 2.98, 0.86, 0.93, 0.55], [2.7, 1.66, 2.17, 0, 0.42], [0.7, 1.7, 2.17, 0, 0.34], [4.2, 2.1, 1.72, 0.7, 0.4]],
+  ],
+  drop: ({ name }, i) => {
+    switch (name) {
+      case 'side':
+        // walls lean in already, so most slide into the middle; the blast throws a few onto their face
+        return i % 3 === 1
+          ? { to: [rnd(-0.5, 0.5), 0.05, rnd(0.2, 1.1)], turn: [rnd(2.05, 2.25), rnd(-0.6, 0.6), rnd(-0.15, 0.15)] }
+          : { to: [rnd(-0.4, 0.4), rnd(-0.35, -0.1), rnd(-1.0, 0)], turn: [rnd(-1.25, -0.55), rnd(-0.6, 0.6), rnd(-0.35, 0.35)] };
+      case 'rib': {
+        const far = i % 2 === 0;
+        return {
+          to: [rnd(-0.9, 0.9), far ? -0.5 : -0.75, far ? rnd(0.7, 2.4) : rnd(-1.5, -0.4)],
+          turn: [rnd(-0.35, 0.35), rnd(-1.4, 1.4), flip() * rnd(1.2, 1.7)], hop: far ? rnd(1, 2.4) : 0.3,
+        };
+      }
+      case 'gate':
+        return { to: [rnd(-0.2, 0.2), -1.05, 0.2], turn: [rnd(0.15, 0.3), rnd(-0.15, 0.15), flip() * rnd(0.16, 0.3)], delay: 0.2 };
+      // one half of the roof breaks through the middle, the other slides off over the wall
+      case 'roofLeft':
+        return { to: [rnd(-0.2, 0.1), -1.35, rnd(-0.6, -0.2)], turn: [rnd(-0.35, -0.2), rnd(0.3, 0.6), rnd(-0.5, -0.32)], hop: 0.5, time: 0.7 };
+      case 'roofRight':
+        return { to: [rnd(1.2, 1.7), -1.4, rnd(0.2, 0.8)], turn: [rnd(0, 0.15), rnd(-0.9, -0.5), rnd(-0.3, -0.18)], hop: 1.5, time: 0.9 };
+      case 'core':
+        return { to: [0, -0.6, 0], turn: [0.15, 0, 0.12] };
+      default:
+        return { to: [0, 0, 0], turn: [0, 0, 0] };
+    }
+  },
+};
 
 /** A gun sticking out of a slit, pointing along +x from the port. */
 export function barrelGeometry(): BufferGeometry {

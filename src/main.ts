@@ -23,6 +23,7 @@ watchErrors(() => (game ? { renderer: game.view.name, mode: game.options.mode, p
 game = new Game(canvas, minimap, {
   difficulty: 'normal',
   mode: params.get('mode') === 'ffa' ? 'ffa' : 'teams',
+  fixedCorners: params.has('autostart') || params.has('bench'),
   seed: params.has('seed') ? Number(params.get('seed')) : undefined,
 });
 game.audio = new Sfx();

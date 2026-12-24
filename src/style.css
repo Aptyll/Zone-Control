@@ -458,3 +458,47 @@ input[type='checkbox']:checked::before { content: ''; display: block; width: 10p
 input[type='checkbox']:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .lesson { width: fit-content; max-width: 680px; margin: 12px auto; padding: 9px 18px; border-radius: 3px; border: 1px solid var(--seam); background: var(--key); box-shadow: inset 3px 0 0 var(--you); font-size: 18px; line-height: 1.4; text-align: left; text-wrap: pretty; }
 @container hud (max-width: 1180px) { #goal em { display: none; } }
+
+/* Chat, above the minimap. Closed it is only words over the board and lets every click through. */
+#chat { position: absolute; left: 10px; bottom: 284px; width: 380px; pointer-events: none !important; font: 600 16px/1.3 var(--font); }
+#chat[hidden] { display: none; }
+.chat-log { max-height: 190px; overflow: hidden; display: flex; flex-direction: column; gap: 2px; user-select: text; -webkit-user-select: text; }
+.chat-line { flex: none; width: fit-content; max-width: 100%; padding: 1px 8px 2px; border-radius: 2px; background: rgba(13, 16, 20, 0.78); overflow-wrap: anywhere; transition: opacity 0.6s; }
+.chat-line.old { opacity: 0; }
+.chat-line.note { color: var(--muted); }
+.chat-line.muted .chat-text { opacity: 0.35; }
+.chat-name { margin-right: 7px; font-weight: 700; }
+.chat-text { color: #fff; }
+.chat-all { margin-right: 6px; padding: 0 5px; border-radius: 2px; background: var(--key); color: var(--text); font-size: 12px; }
+#chat form { display: none; margin-top: 5px; }
+#chat.open, #chat.open * { pointer-events: auto; }
+#chat.open form { display: flex; }
+#chat.open .chat-log { overflow-y: auto; max-height: 240px; padding: 6px; border-radius: 3px; background: rgba(13, 16, 20, 0.92); box-shadow: inset 0 0 0 1px var(--line); }
+#chat.open .chat-log:empty { display: none; }
+#chat.open .chat-line { background: none; opacity: 1; padding: 0 4px; }
+#chat.open .chat-name[data-tip] { cursor: pointer; }
+#chat.open .chat-name[data-tip]:hover { text-decoration: underline; }
+#chat .text-field { padding: 5px 10px; font-size: 16px; border-radius: 0 3px 3px 0; }
+.chat-to { flex: none; width: 84px; border: 1px solid var(--seam); border-radius: 3px 0 0 3px; background: var(--you-fill); color: #fff; font: 700 15px var(--font); cursor: pointer; }
+#chat[data-to="all"] .chat-to { background: var(--key); }
+.chat-acts { flex: none; display: flex; gap: 4px; padding: 2px 4px 4px; }
+.chat-acts button { padding: 1px 10px; border: 1px solid var(--seam); border-radius: 3px; background: var(--key); color: var(--text); font: 600 14px var(--font); cursor: pointer; }
+.chat-acts button:hover { background: var(--key-hover); color: #fff; }
+
+/* quick match: one dot per seat, filled for everybody who is waiting */
+.pairs-row { display: flex; justify-content: center; gap: 22px; margin: 18px 0 12px; }
+.pair { display: flex; gap: 6px; }
+.pair i { width: 30px; height: 30px; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); background: color-mix(in srgb, var(--c) 18%, var(--well)); transition: background 0.4s; }
+.pair i.here { background: var(--c); animation: seatTaken 0.4s ease-out; }
+@keyframes seatTaken { from { transform: scale(1.5); } }
+.wait-bar { height: 4px; margin: 14px 0 4px; border-radius: 2px; background: var(--well); overflow: hidden; }
+.wait-bar span { display: block; width: 0; height: 100%; background: var(--you); transition: width 1s linear; }
+#quick-left b { color: #fff; font-variant-numeric: tabular-nums; }
+.play-as b { margin-right: 6px; color: #fff; }
+.quick .big-btn:disabled { opacity: 0.4; cursor: default; }
+.partner-row { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 14px 0 0; font-size: 16px; color: var(--muted); }
+.partner-row b { color: #fff; }
+.partner-row button { padding: 4px 12px; border: 1px solid var(--seam); border-radius: 3px; background: var(--key); color: var(--text); font: 600 15px var(--font); cursor: pointer; }
+.partner-row button:hover:enabled { background: var(--key-hover); }
+.partner-row button:disabled { opacity: 0.6; cursor: default; }
+.partner-row button.on { background: var(--you-fill); box-shadow: inset 0 0 0 1px var(--you); }

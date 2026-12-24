@@ -8,7 +8,6 @@ import { createView, type WorldView } from './render/view';
 import { Input } from './input/input';
 import { World, byOwner, isInstant, type Command } from './sim/world';
 import { AIController } from './sim/ai';
-import { startPositions } from './sim/map';
 import { FrameLog } from './perf/frameLog';
 import { FX } from './render/three/combat/style';
 import type { OnlineMatch } from './net/session';
@@ -24,6 +23,8 @@ const BROKEN_FRAMES = 30;
 
 export interface GameOptions {
   difficulty: Difficulty;
+  /** Everyone starts in the same place every match, the human at bottom left. For test links. */
+  fixedCorners?: boolean;
   mode: Mode;
   seed?: number;
 }
@@ -83,8 +84,11 @@ export class Game {
   private createWorld(): World {
     const d = this.options.difficulty;
     const mode = this.scenario ? 'ffa' : this.options.mode; // scripted matches are written for one player per corner
-    setPalette(mode);
-    const w = new World({ seed: this.options.seed, humanPlayer: true, mode });
+    // a match without a chosen seed is a new one every time; scripted ones and links for testing stay the same
+    const fixed = !!this.scenario || !!this.options.fixedCorners;
+    const seed = this.options.seed ?? (fixed ? undefined : Math.floor(Math.random() * 2 ** 31));
+    const w = new World({ seed, humanPlayer: true, mode, randomCorners: !fixed });
+    setPalette(mode, w.corners);
     this.scenario?.setupWorld?.(w); // runs first so a scenario can turn AI players off
     this.ais = w.players.filter((p) => p.isAI).map((p) => new AIController(p.id, d));
     return w;
@@ -92,14 +96,14 @@ export class Game {
 
   /** Takes over new player colors in the middle of a match. */
   repaint(): void {
-    setPalette(this.world.mode);
+    setPalette(this.world.mode, this.world.corners);
     this.view.repaint();
     this.minimap.setWorld(this.world);
     this.hud?.readPalette();
   }
 
   resetCamera(): void {
-    const [hx, hy] = startPositions(this.world.mode)[this.human];
+    const [hx, hy] = this.world.starts[this.human];
     this.cam.x = hx + (hx < MAP.size / 2 ? 14 : -14);
     this.cam.y = hy + 3; // bunker sits just above the bottom HUD panels
     this.cam.zoom = 14;
@@ -180,6 +184,7 @@ export class Game {
 
   private show(world: World): void {
     this.world = world;
+    setPalette(world.mode, world.corners);
     this.view.setWorld(this.world);
     this.minimap.setWorld(this.world);
     this.selection.clear();
@@ -963,7 +968,7 @@ export class Game {
     const builders = this.selectedBuilders();
     if (!builders.length) return false;
     // online the answer takes a moment, so say at once when it cannot work
-    const err = this.online ? this.world.buildError(this.human, builders[0], struct, x, y) : '';
+    const err = this.online ? this.world.buildError(this.world.units[builders[0]].owner, builders[0], struct, x, y) : '';
     if (err) this.hud?.notice(err, 'warn');
     const ok = !err && this.act({ t: 'build', player: this.human, builder: builders[0], struct, x, y });
     if (ok) {

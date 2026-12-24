@@ -48,7 +48,7 @@ Measured with four browsers and the local server (2026-12-24): an order takes ef
 ## The server's parts
 
 - `server/room.ts`: one match with its lobby. No sockets, timers or hosting inside, so tests drive it directly.
-- `server/rooms.ts`: `RoomDirectory`, what quick match may ask of rooms (start a prepared match, give a computer's seat to somebody new) and hears back (started, left, returned, claimed, ended, closed). `LocalRooms` is the version for one process.
+- `server/rooms.ts`: `RoomDirectory`, what quick match may ask of rooms (start a prepared match, give a computer's seat to somebody new) and hears back (started, left, returned, claimed, ended, closed). `LocalRooms` is the version for one process. The queue on top of it is `server/queue.ts` ([matchmaking.md](matchmaking.md)).
 - `tools/match-server.ts`: Node, for your own machine.
 - `server/cloudflare/`: the same rooms on Cloudflare Workers, one Durable Object per match. **Not deployed.** `npx wrangler@4 dev -c server/cloudflare/wrangler.jsonc` runs it locally in Cloudflare's own runtime, without an account. Four browsers played a match on it on 2026-12-24.
 

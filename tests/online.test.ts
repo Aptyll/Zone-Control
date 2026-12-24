@@ -282,13 +282,13 @@ describe('online match', () => {
 describe('quick match', () => {
   const token = (n: string) => `${n}-secret-0123456789`;
   const guest = (name: string, extra = {}) => ({ name, token: token(name), ...extra });
-  const four = { mode: 'ffa' as const, difficulty: 'normal' as const, seats: [guest('A'), { ai: 'easy' as const }, guest('B', { quiet: true }), { ai: 'hard' as const }] };
+  const four = { version: '1', mode: 'ffa' as const, difficulty: 'normal' as const, seats: [guest('A'), { ai: 'easy' as const }, guest('B', { quiet: true }), { ai: 'hard' as const }] };
 
   function open() {
     const table = new Table();
     const events: RoomEvent[] = [];
     table.room.report = (e) => events.push(e);
-    table.room.open(four, '1', table.now);
+    table.room.open(four, table.now);
     return { table, events, a: new Player(table, 'A', token('A')), b: new Player(table, 'B', token('B')) };
   }
 
@@ -365,7 +365,7 @@ describe('quick match', () => {
 
   it('runs whole rooms through the directory', async () => {
     let now = 1000;
-    const rooms = new LocalRooms('1', () => now);
+    const rooms = new LocalRooms(() => now);
     const events: string[] = [];
     rooms.onEvent = (code, e) => events.push(`${code} ${e.t}`);
     const code = await rooms.create(four);
