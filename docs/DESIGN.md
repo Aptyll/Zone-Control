@@ -124,14 +124,12 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
-<<<<<<< HEAD
 - 2026-12-24: Big fights cost less at the same look: unit shadows are cast from coarser models, every effect is loaded before the match so the first nuke does not stutter, and the minimap's unit dots redraw 15 times a second. Before and after numbers in visuals/performance.md, section 2. (Performance thread.)
-=======
+- 2026-12-24: The game is public at https://aptyll.github.io/Zone-Control/ (Noah chose GitHub Pages from `main`). Loading screen, packed models, staged downloads and a crash screen. Guide: [hosting.md](hosting.md). (Public link thread.)
 - 2026-12-24: Player settings, saved between visits: interface size (automatic by default), fullscreen, soldier health bars, camera speed, edge scrolling, zoom speed, screen shake. The defaults play exactly as before, except that the HUD now shrinks a little in small windows and grows on big monitors. How to add one: [design/settings.md](design/settings.md). (Settings thread.)
 - 2026-12-24: Groundwork for online matches (`docs/design/online.md`): the simulation gives identical results in every browser, and every player action is a command. No rule or number changed, but the same seed plays out differently than before because the last digits moved. (Noah: "have matches with real players soon", via the online matches thread.)
 - 2026-12-24: Unit types tell apart with the whole board in view (light and dark pattern per type, thicker pale rifles; no glows, unit sizes unchanged), and bodies darken, fade and thin out where armies meet. View only. (Unit thread.)
 - 2026-12-24: Livelier units and better health bars, at Noah's request (visual ideas 1 to 4, plus "higher quality" bars). New runs per unit, shoulders that lead turns and keep aiming, leaning, hit flashes and flinches, a fall per unit type, and bodies thrown by explosions. Health bars are pixel-sharp with a frame, shading and a strip for recent damage; when they show and their color order are unchanged. View only, no rules changed. See [visuals/forge-units.md](visuals/forge-units.md). (Unit thread.)
->>>>>>> origin/main
 - 2026-12-24: Added a frame rate display (F3 or `?fps`) and a performance test (`?bench`) whose results can be copied and sent, and made the fog of war update three to four times faster with identical results. Details in visuals/performance.md, section 15.
 - 2026-12-24: When you lose sight of an enemy, the fog now shuts at once where it stood, so it goes dark instead of blinking off a lit floor. Look only: no enemy is drawn longer than before, and the fog never reacts to an enemy you could not see. (Claude, weak spot found after the fog work.)
 - 2026-12-24: After a nuke you can see what survived about twice as soon: the smoke is gone after two seconds instead of nearly four, and the soldiers it killed share one reward number. Look only. (Claude, weak spots found after the bigger nuke.)

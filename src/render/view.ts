@@ -5,6 +5,7 @@ import type { SimEvent } from '../sim/entities';
 import type { World } from '../sim/world';
 import type { Camera } from './camera';
 import { drawProjectiles, drawUnits } from './drawUnits';
+import { report } from '../report';
 import { Renderer } from './renderer';
 import { FX } from './three/combat/style';
 import { ThreeView } from './three/threeView';
@@ -25,6 +26,10 @@ export interface ViewStats {
  */
 export interface WorldView {
   readonly name: '2d' | 'three';
+  /** True once everything a match needs to look right has downloaded, or has failed and has a stand-in. */
+  readonly ready: boolean;
+  /** How much of that is here, 0 to 1. */
+  readonly progress: number;
   /** Seconds of animation time, advanced by the game. */
   time: number;
   /** Fog image shared with the minimap, or null when fog is off. */
@@ -62,6 +67,8 @@ export function spawnFraction(s: { type: number; retired: boolean; makesUnits: b
 /** The original renderer: everything drawn with Canvas 2D, straight top-down. */
 export class Canvas2DView implements WorldView {
   readonly name = '2d';
+  readonly ready = true;
+  readonly progress = 1;
   time = 0;
   private r: Renderer;
 
@@ -124,7 +131,7 @@ export class Canvas2DView implements WorldView {
  * True when WebGL2 is missing or runs on a software rasterizer (no GPU acceleration).
  * Canvas 2D is the faster choice there.
  */
-function webglIsSlowOrMissing(): boolean {
+export function webglIsSlowOrMissing(): boolean {
   try {
     const gl = document.createElement('canvas').getContext('webgl2');
     if (!gl) return true;
@@ -148,6 +155,7 @@ export function createView(canvas: HTMLCanvasElement, world: World, choice: stri
     try {
       return new ThreeView(canvas, world);
     } catch (err) {
+      report('renderer', err);
       console.warn('three.js renderer unavailable, using Canvas 2D instead:', err);
     }
   }
