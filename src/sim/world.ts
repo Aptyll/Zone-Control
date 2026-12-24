@@ -845,6 +845,7 @@ export class World {
     const p = this.allocProjectile();
     if (!p) return;
     this.launch(p, s.owner, UT.Trooper, x, y, v.x, v.y, v.id, false);
+    p.fromTurret = true;
     p.damage = TURRET.damage + UPGRADE_EFFECTS.weapons * this.players[s.owner].level('weapons');
   }
 
@@ -1502,6 +1503,7 @@ export class World {
     p.owner = owner;
     p.srcType = type;
     p.srcElite = false;
+    p.fromTurret = false;
     p.deployed = false;
     p.x = p.px = p.sx = x;
     p.y = p.py = p.sy = y;
@@ -1758,7 +1760,7 @@ export class World {
   }
 
   private impact(p: Projectile): void {
-    this.events.push({ t: 'hit', x: p.x, y: p.y, splash: p.splash, owner: p.owner, type: p.srcType, arc: p.arcHeight > 0 });
+    this.events.push({ t: 'hit', x: p.x, y: p.y, splash: p.splash, owner: p.owner, type: p.srcType, arc: p.arcHeight > 0, sx: p.sx, sy: p.sy, target: p.target, struct: p.targetIsStruct });
     if (p.splash > 0) {
       // shells hurt everyone near them, friends too; only the gun itself is safe
       const mech = p.damage + SIEGE.deployed.bonusMech + this.derived[p.owner].gunBonusMech;

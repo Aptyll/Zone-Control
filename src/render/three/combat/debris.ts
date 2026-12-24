@@ -2,7 +2,7 @@ import {
   BufferGeometry, Color, CylinderGeometry, DynamicDrawUsage, Euler, IcosahedronGeometry, InstancedMesh, LatheGeometry, Matrix4, MeshStandardMaterial,
   Quaternion, Vector2, Vector3,
 } from 'three';
-import { LOOK } from './look';
+import { LOOK } from '../forge/siege/look';
 
 interface Chunk {
   x: number; y: number; z: number;

@@ -52,6 +52,7 @@ export class Floor {
       uPx: this.px,
     };
     const mat = new MeshStandardMaterial({ roughness: 0.5, metalness: 0.1 });
+    mat.userData.flat = true; // see FlashLight.receive
     mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, uniforms);
       s.vertexShader = s.vertexShader
