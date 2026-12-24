@@ -11,7 +11,7 @@ import type { Mode } from '../src/config';
 import { MatchSim } from '../src/net/sim';
 
 export function trace(mode: Mode, seed: number, ticks: number): string {
-  const seats = Array.from({ length: mode === 'teams' ? 8 : 4 }, () => null);
+  const seats = Array.from({ length: mode === 'teams' ? 8 : 4 }, () => ({ ai: 'hard' as const }));
   const sim = new MatchSim({ mode, seed, difficulty: 'hard', seats });
   const sums: string[] = [];
   let all = 0;

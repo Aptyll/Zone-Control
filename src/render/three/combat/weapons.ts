@@ -107,7 +107,7 @@ export class Weapons {
     }
     this.drawLines(dt, px, see);
     this.drawPops(dt, px);
-    this.casings.update(kit.clock, game.cam.zoom * Math.min(2, window.devicePixelRatio || 1));
+    this.casings.update(kit.clock, game.cam.zoom * kit.pixelRatio);
   }
 
   /** Works out where the shot really starts and ends: at the gun, and on the near side of its target. */
@@ -136,7 +136,7 @@ export class Weapons {
       this.line({ ax, ay, az, bx, by, bz, arc, steps: arc ? 8 : 4, travel, seconds: look.line.seconds, width: look.line.width, alpha: look.line.alpha, col, age: 0 });
     }
     const kit = this.kit;
-    if (!look.smoke || !kit.ready || zoom < FX.detailZoom || kit.puffs.count > 450 || !kit.seen(ax, az)) return;
+    if (!look.smoke || !kit.wisps || !kit.ready || zoom < FX.detailZoom || kit.puffs.count > 450 || !kit.seen(ax, az)) return;
     for (let k = 0; k < look.smoke; k++) {
       const q = 0.12 + (k + Math.random() * 0.6) * 0.2;
       kit.puffs.spawn({
@@ -238,7 +238,7 @@ export class Weapons {
         kit.spark(x, y, z, Math.cos(a) * v, rnd(0.8, 4), Math.sin(a) * v, rnd(0.1, 0.3), 0.04);
       }
       if (H.ring && !ev.struct) kit.ring(x, z, H.ring.radius, H.ring.seconds, H.ring.alpha);
-      if (H.smoke && kit.ready && kit.puffs.count < 450) {
+      if (H.smoke && kit.wisps && kit.ready && kit.puffs.count < 450) {
         kit.puffs.spawn({
           sheet: SHEET.Puff, x, y: y - 0.2, z, vx: -dx * 0.6, vy: 0.7, vz: -dz * 0.6, life: rnd(0.45, 0.75), size: 0.4, grow: 0.8, turn: rnd(-3, 3), from: 0.08, to: 0.95,
           alpha: 0.34, color: SMOKE, fadeTo: PALE,

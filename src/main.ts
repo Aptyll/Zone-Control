@@ -35,7 +35,7 @@ if (params.has('bench')) {
   showBench(game);
 } else if (params.has('autostart')) {
   game.restart({ difficulty: (params.get('autostart') as 'easy' | 'normal' | 'hard') || 'normal' });
-} else {
+} else if (!game.hud.lobby.openInvite()) {
   game.hud.showStart();
   showDeviceNotes(game);
 }

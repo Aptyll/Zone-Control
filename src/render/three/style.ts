@@ -4,6 +4,33 @@ import { UT } from '../../config';
 export const SHADOW_LAYER = 1;
 
 /**
+ * Graphics levels, best first. The first is the full look. Player choices are high (0), medium (2) and low (4);
+ * automatic may also stop in between. Every step has to save something on any screen, so none relies on `pixels` alone.
+ * Units, health bars, team colors and effects that carry information stay at every level.
+ */
+export const QUALITY = [
+  { name: 'high', pixels: Infinity, shadows: 1, triangles: 1, tankLod: 0, wisps: true, smoothSmoke: true },
+  { name: 'high-', pixels: 2_600_000, shadows: 0.5, triangles: 0.6, tankLod: 0, wisps: true, smoothSmoke: true },
+  { name: 'medium', pixels: 2_000_000, shadows: 0.5, triangles: 0.45, tankLod: 1, wisps: false, smoothSmoke: true },
+  { name: 'medium-', pixels: 1_400_000, shadows: 0.5, triangles: 0.3, tankLod: 1, wisps: false, smoothSmoke: false },
+  { name: 'low', pixels: 1_000_000, shadows: 0, triangles: 0.2, tankLod: 2, wisps: false, smoothSmoke: false },
+] satisfies Array<{
+  name: string;
+  /** Most pixels to draw. The picture is stretched to the window, and text stays sharp. */
+  pixels: number;
+  /** Shadow map size as a share of the full one. 0 leaves only the soft contact shade under each unit. */
+  shadows: number;
+  /** Share of the triangle budget for soldiers. */
+  triangles: number;
+  /** Levels of detail left out for Howitzers. */
+  tankLod: number;
+  /** Small smoke from single shots and hits. Explosions, fires and nukes keep theirs. */
+  wisps: boolean;
+  /** Blends between pictures of the smoke animation. */
+  smoothSmoke: boolean;
+}>;
+
+/**
  * Style numbers every three.js look shares: camera tilt, sizes, bars and marks. Combat effects are in `combat/style.ts`.
  * The board, buildings and light of the normal look are in `arena/style.ts`, the units in
  * `forge/units/style.ts`, and the Howitzer in `forge/siege/look.ts`.
