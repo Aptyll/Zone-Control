@@ -138,7 +138,7 @@ def model(B):
 
 
 SOCKETS = {'muzzle': ('weapon', (.58, 0, .075)), 'jetL': ('x1', (-.50, .17, -.105)), 'jetR': ('x2', (-.50, -.17, -.105))}
-STRIDE = 2.30
+STRIDE = 5.40  # one weave to each side
 
 
 def wings(o, flap=0.0):
@@ -172,32 +172,34 @@ def clip_idle(t):
 
 
 def rfoot(ph, side):
+    """Skating: the leg trails behind the thrust, reaches forward, and gives the ground one short push."""
     ph %= 1.0
-    duty, half = .28, STRIDE * .28 / 2
+    duty, half = .09, STRIDE * .09 / 2
     if ph < duty:
         k = ph / duty
-        c = max(0, (k - .5) / .5)
-        return foot(half - 2 * half * k - .04, side * .10, .24 + .10 * c ** 1.6 - .02 * math.sin(k * math.pi), 6 - 6 * k + 34 * c ** 1.4, side * 2)
+        return foot(half - 2 * half * k - .02, side * .11, .24 + .05 * k ** 3, -8 + 40 * k * k, side * 3)
     k = (ph - duty) / (1 - duty)
-    e = k * k * (3 - 2 * k)
-    x = -half + 2 * half * e - .22 * math.sin(k * math.pi) ** 2 * (1 - k) + .12 * math.sin(k * math.pi) * k - .04
-    z = .24 + .10 * (1 - k) ** 3 + .34 * math.sin(min(1, k * 1.04) * math.pi) ** 1.2
-    return foot(x, side * .10, z, 40 * (1 - k) ** .8 + 34 * math.sin(k * math.pi) - 14 * k * k + 20 * k, side * 2)
+    out, back = ease(0, .30, k), ease(.72, 1, k)
+    m = out * (1 - back)
+    x = (-half - .02) * (1 - back) + (half - .02) * back - .44 * m
+    z = .24 + .05 * (1 - out) + .36 * m + .14 * math.sin(back * math.pi)
+    return foot(x, side * (.11 + .10 * m), z, 32 * (1 - out) + 82 * m - 8 * back + 30 * math.sin(back * math.pi), side * (3 + 8 * m))
 
 
 def clip_run(t):
-    """Long bounding strides: more air than ground, wings open, body pitched into the thrust."""
+    """Gliding on the jets: pitched into the thrust, weaving from edge to edge, with a skater's push each side."""
     w = 2 * math.pi
     P = base(0)
-    bob = -math.cos(2 * w * (t - .11))
-    P['pelvis'] = trs((0, 0, .90 + .075 * bob), (9 * math.sin(w * t), 26, 11 * math.cos(w * t)))
-    P['torso'] = rot(-4 * math.sin(w * t), 14 - 2 * bob, -15 * math.cos(w * t))
-    P['head'] = rot(0, -38 + 2 * math.cos(2 * w * (t - .24)), 4 * math.cos(w * t))
-    a, b = wings(1.0, 3.5 * math.cos(2 * w * (t - .30)))
-    P['x1'], P['x2'] = a, b
+    s, c = math.sin(w * (t + .06)), math.cos(w * (t + .06))
+    lift = -math.cos(2 * w * (t - .05))
+    P['pelvis'] = trs((0, .17 * s, .93 + .045 * lift), (23 * c, 34, -15 * c))
+    P['torso'] = rot(8 * c, 15 - 3 * lift, 7 * s)
+    P['head'] = rot(-14 * c, -46 + 2 * lift, 5 * c)
+    a, b = wings(1.0, 4 * math.cos(2 * w * (t - .2)))
+    P['x1'], P['x2'] = a @ rot(-9 * c, 0, 0), b @ rot(-9 * c, 0, 0)
     P['footL'], P['footR'] = rfoot(t, 1), rfoot(t + .5, -1)
-    P['kneeL'], P['kneeR'] = (1, .08, .1), (1, -.08, .1)
-    P['weapon'] = Matrix.Translation(Vector((.25, -.10 + .02 * math.cos(w * t), .17 + .02 * math.cos(2 * w * (t - .2))))) @ rot(0, 4, 40 + 5 * math.cos(w * t))
+    P['kneeL'], P['kneeR'] = (1, .10, .1), (1, -.10, .1)
+    P['weapon'] = Matrix.Translation(Vector((.25, -.10 + .03 * c, .15 + .02 * lift))) @ rot(0, 2, 34 + 6 * s)
     return P
 
 
@@ -238,7 +240,7 @@ def clip_death(t):
     return P
 
 
-CLIPS = {'idle': (clip_idle, 60, True), 'run': (clip_run, 20, True), 'fire': (clip_fire, 16, False), 'death': (clip_death, 30, False)}
+CLIPS = {'idle': (clip_idle, 60, True), 'run': (clip_run, 36, True), 'fire': (clip_fire, 16, False), 'death': (clip_death, 30, False)}
 BIND = lambda: dict(pelvis=trs((0, 0, .95)), torso=rot(), head=rot(), weapon=trs((.0, -1.05, .2)), x1=trs((-.25, .15, .1)), x2=trs((-.25, -.15, .1)),
                     footL=foot(0, .20, .24), footR=foot(0, -.20, .24), handL=(0, .74, .16), handR=(0, -.74, .16),
                     elbowL=(-1, 0, -.2), elbowR=(-1, 0, -.2), fwdL=(1, 0, 0), fwdR=(1, 0, 0), kneeL=(1, 0, 0), kneeR=(1, 0, 0))

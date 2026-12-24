@@ -43,12 +43,31 @@ export const STYLE3D = {
   healthBar: {
     /** Simple shapes: width as a multiple of the drawn radius, so a bar stays about as wide as its body. */
     width: 1.75,
-    thickness: 0.13,
+    /** World units, kept between these CSS pixel sizes. */
+    thickness: 0.2,
     minWidthPx: 5,
     minThicknessPx: 2,
-    backAlpha: 0.72,
+    maxThicknessPx: 6,
+    /** Bunkers and other buildings. */
+    building: { thickness: 0.34, minThicknessPx: 3, maxThicknessPx: 9, sections: 10 },
+    framePx: 1,
     /** Below this zoom (pixels per world unit) bars drop their dark frame, which would cover the army. */
     frameZoom: 8,
+    /** Corner radius as a share of half the height. */
+    round: 0.7,
+    frame: '#07090c',
+    frameAlpha: 0.88,
+    /** Brightness of the empty part and of the lower edge of the fill, and how much white the upper edge gets. */
+    track: 0.13,
+    bottom: 0.5,
+    sheen: 0.24,
+    /** Dividers show once a section is at least this wide. */
+    sectionPx: 7,
+    divider: 0.35,
+    /** After damage a pale strip marks what was lost, then drains (share of a full bar per second). */
+    lost: '#8f96a2',
+    drain: 1.5,
+    progress: '#cfe0f5',
     fit: {
       [UT.Trooper]: { width: 1.15, rise: 1.2 },
       [UT.Raider]: { width: 1.15, rise: 1.34 },

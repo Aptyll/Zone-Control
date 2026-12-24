@@ -29,6 +29,8 @@ interface Rig {
   pitchV: number;
   roll: number;
   rollV: number;
+  health: number;
+  hurt: number; // seconds since the last visible hit
   shot: number; // lastShotTick already handled
   shots: number;
   shotSiege: number;
@@ -165,7 +167,7 @@ export class SiegeArt {
     const siege = lerp(u.pSiege, u.siege, alpha);
     let r = this.rigs.get(u.id);
     if (!r || Math.hypot(r.x - x, r.z - z) > 3) {
-      r = { x, z, hull, siege, lift: 0, wheelL: 0, wheelR: 0, speed: 0, pitch: 0, pitchV: 0, roll: 0, rollV: 0, shot: u.lastShotTick, shots: 0, shotSiege: siege, tread: 0, dust: 0, smoke: 0, seen: 0, flash: null };
+      r = { x, z, hull, siege, lift: 0, wheelL: 0, wheelR: 0, speed: 0, pitch: 0, pitchV: 0, roll: 0, rollV: 0, health, hurt: 9, shot: u.lastShotTick, shots: 0, shotSiege: siege, tread: 0, dust: 0, smoke: 0, seen: 0, flash: null };
       this.rigs.set(u.id, r);
     }
     r.seen = this.frame;
@@ -186,6 +188,15 @@ export class SiegeArt {
     const R = LOOK.rock;
     r.pitchV += (Math.max(-9, Math.min(9, accel)) * 0.045 - r.pitch * R.frequency * R.frequency - r.pitchV * 2 * R.damping) * dt;
     r.pitch += r.pitchV * dt;
+    // it leans out of its turns and jolts when hit
+    if (dt > 0) r.rollV += (turned / dt) * speed * R.turn * dt;
+    r.hurt += dt;
+    if (health < r.health - 1e-4 && r.hurt > R.hitGap) {
+      r.hurt = 0;
+      r.rollV += Math.random() < 0.5 ? R.hit : -R.hit;
+      r.pitchV += R.hit * 0.6;
+    }
+    r.health = health;
     r.rollV += (-r.roll * R.frequency * R.frequency - r.rollV * 2 * R.damping) * dt;
     r.roll += r.rollV * dt;
 
@@ -262,7 +273,7 @@ export class SiegeArt {
       x, z, heave: bob, hull, turret, siege, lift: r.lift,
       recoil, drum: (r.shots - 1 + ease(drumT)) * LOOK.drumStep,
       wheelL: r.wheelL, wheelR: r.wheelR, pitch: r.pitch, roll: r.roll,
-      color, shade: sensorOnly ? 0.45 : 1, burn: 0,
+      color, shade: sensorOnly ? 0.45 : 1 + R.hitFlash * Math.max(0, 1 - r.hurt / R.hitSeconds), burn: 0,
     });
   }
 

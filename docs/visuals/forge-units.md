@@ -20,15 +20,31 @@ The designs are original to Zone Control. References were used for craft (readab
 
 Each body part is rigid and follows one bone. Bone matrices are stored per frame in a texture and read in the vertex shader, so an army of one type is one draw call plus its shadow. There are three levels of detail, chosen by zoom and a triangle budget.
 
+## Motion
+
+Every number is in `style.ts`. All of it is view-only: the simulation never knows.
+
+- **Runs** advance with ground covered, so feet do not slide. `STRIDE` in each unit's script sets how far one cycle goes; long strides keep the steps slow enough to read from above. Troopers jog with counter-turning shoulders, Raiders glide and weave with a skater's push, Brutes stomp, Snipers sprint low, Builders trot under a rocking pack.
+- **Three poses at once.** Each body blends idle, run and fire, with separate weights for legs and upper body, so a unit can keep aiming while its legs run. The shoulders turn faster than the legs.
+- **Lean** is a damped spring (`lean`, `leanBy`): forward into a start, back on a stop, into a turn, away from a hit. It grows with height, so feet stay planted.
+- **Hits** (`hit`) flash and jolt at most once every 0.26 s, so sustained fire does not strobe. A Brute's shield also throws sparks. The Howitzer has the same in `siege/look.ts` (`rock`).
+- **Deaths:** each type has its own fall. Bodies keep some of their speed, are pushed along by the last shot, and are thrown out of a nuke or a deployed Howitzer's blast (`thrown`). A body that meets a building drops at its wall.
+
+## Health bars
+
+`src/render/three/healthBars.ts` draws all bars in one draw call, laid out in whole device pixels so they stay sharp and do not shimmer. A grey strip marks what was just lost, then drains. Buildings get ten sections when the bar is wide enough. Numbers are `healthBar` in `src/render/three/style.ts`.
+
 ## Looking at them
 
 - Model viewer: run `npx vite --port 5199` and open `/art/forge/units/viewer.html`. Keys: 1 to 3 unit, i/r/f/d clip, l level of detail, t team.
-- `node tools/forge-shot.cjs http://localhost:5199 out film` films the real game on a stepped clock. Other scenes: `lineup`, `close`, `march`, `fight`, `default`.
+- `node tools/forge-shot.cjs http://localhost:5199 out film` films the real game on a stepped clock. `node tools/arena-shot.cjs http://localhost:5199 out walk` (with `FRAMES=120`), `blast` and `bars` film movement, a nuke and the health bars in the normal look. Other `forge-shot` scenes: `lineup`, `close`, `march`, `fight`, `default`.
 - `python hero.py out.png` makes the group beauty render.
 
 ## Measured (2026-12-22, software rendering container)
 
 800 units on screen: 1.4 ms of script per frame for the view at zoom 5, 19 to 56 draw calls for the whole scene, 2.1 to 4.5 million triangles including shadows. [performance.md](performance.md) asks for 30 draw calls; the far zoom levels go over it. Frame rate on a real GPU is **not measured**.
+
+2026-12-24, after the motion work: 800 units fighting take 0.7 ms of view script per frame both before and after, and draw calls are unchanged (14 to 20).
 
 ## Readability from above
 

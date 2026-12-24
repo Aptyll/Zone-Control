@@ -3,12 +3,17 @@ import type { UnitAsset } from './assets';
 import { FORGE_UNITS as F } from './style';
 
 /**
- * Skins every vertex to one bone whose matrices come from a texture, and cross-fades two poses.
- * iPose = (frame A, frame B, weight of B, hit flash). Frames are fractional and interpolated.
+ * Skins every vertex to one bone whose matrices come from a texture, and cross-fades three poses, with
+ * separate weights above and below the waist so a unit can aim while its legs run.
+ * iPose = (idle frame, run frame, fire frame, hit flash). Frames are fractional and interpolated.
+ * iBlend = (run, fire) weights of the legs, then of the upper body. Idle gets what is left.
+ * iMotion = (upper body yaw, lean forward, lean right, squash). Leans grow with height, so feet stay planted.
  */
 const SKIN = /* glsl */ `
   attribute float _bone;
   attribute vec4 iPose;
+  attribute vec4 iBlend;
+  attribute vec4 iMotion;
   uniform sampler2D uBones;
   mat4 boneFrame(int f) {
     int b = int(_bone + 0.5) * 3;
@@ -23,9 +28,24 @@ const SKIN = /* glsl */ `
     mat4 m = boneFrame(f);
     return k > 0.01 ? m * (1.0 - k) + boneFrame(f + 1) * k : m;
   }
+  bool upperBone() { return (_bone > 0.5 && _bone < 8.5) || _bone > 14.5; }
   mat4 unitSkin() {
-    mat4 m = bonePose(iPose.x);
-    return iPose.z > 0.004 ? m * (1.0 - iPose.z) + bonePose(iPose.y) * iPose.z : m;
+    vec2 w = upperBone() ? iBlend.zw : iBlend.xy;
+    float idle = 1.0 - w.x - w.y;
+    mat4 m = mat4(0.0);
+    if (idle > 0.004) m += bonePose(iPose.x) * idle;
+    if (w.x > 0.004) m += bonePose(iPose.y) * w.x;
+    if (w.y > 0.004) m += bonePose(iPose.z) * w.y;
+    if (upperBone() && iMotion.x != 0.0) {
+      float c = cos(iMotion.x), s = sin(iMotion.x);
+      m = mat4(c, 0.0, s, 0.0, 0.0, 1.0, 0.0, 0.0, -s, 0.0, c, 0.0, 0.0, 0.0, 0.0, 1.0) * m;
+    }
+    return m;
+  }
+  vec3 unitLean(vec3 p) {
+    p.y *= 1.0 - iMotion.w;
+    p.xz += iMotion.yz * p.y;
+    return p;
   }
 `;
 
@@ -61,7 +81,7 @@ export function unitMaterial(asset: UnitAsset, lod: number): UnitMaterial {
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\n${SKIN}\nattribute vec4 iTeam;\nvarying vec4 vTeam;\nvarying float vFlash;`)
       .replace('#include <beginnormal_vertex>', 'mat4 uSkin = unitSkin();\nvec3 objectNormal = normalize(mat3(uSkin) * normal);\nvTeam = iTeam;\nvFlash = iPose.w;')
-      .replace('#include <begin_vertex>', 'vec3 transformed = (uSkin * vec4(position, 1.0)).xyz;');
+      .replace('#include <begin_vertex>', 'vec3 transformed = unitLean((uSkin * vec4(position, 1.0)).xyz);');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', /* glsl */ `#include <common>
         uniform sampler2D uMask;
@@ -116,7 +136,7 @@ export function unitMaterial(asset: UnitAsset, lod: number): UnitMaterial {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\n${SKIN}`)
-      .replace('#include <begin_vertex>', 'vec3 transformed = (unitSkin() * vec4(position, 1.0)).xyz;');
+      .replace('#include <begin_vertex>', 'vec3 transformed = unitLean((unitSkin() * vec4(position, 1.0)).xyz);');
   };
   depth.customProgramCacheKey = () => 'forge-unit-depth';
   return { body, depth, teamGain, far, tint };
