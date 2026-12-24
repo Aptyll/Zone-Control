@@ -31,6 +31,10 @@ export const FOG_VIEW = {
   /** How long sight takes to open and to close, in seconds (time to get about two thirds of the way). */
   openSeconds: 0.16,
   closeSeconds: 0.45,
+  /** Where an enemy was just lost from sight, the fog closes this fast (within one frame), so it goes dark instead of leaving a lit, empty floor. */
+  lostSeconds: 0.015,
+  /** How far around that spot, in fog cells. */
+  lostCells: 2.8,
 };
 
 /** Parses '#rrggbb' to [r, g, b]. */

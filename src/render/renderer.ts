@@ -13,6 +13,7 @@ import { FOG_VIEW, GROUND, TEAM, TEAM_DARK, TEAM_LIGHT, cornerColor, healthColor
 import { traceUnitShape } from './shapes';
 import { steamPuffs } from './steam';
 import { symbolCanvas } from './symbols';
+import { LostSight } from './lostSight';
 
 export interface RockShape {
   x: number;
@@ -489,6 +490,7 @@ export class Renderer {
   private fogSoft = new Float32Array(0);
   private fogSettled = false;
   private fogTime = 0;
+  private lost: LostSight | null = null;
 
   /** Soft fog overlay: unexplored is near black, explored but not visible is dimmed. */
   drawFog(cam: Camera, world: World, player: number): void {
@@ -517,6 +519,9 @@ export class Renderer {
       this.fogVersion = -1;
     }
     const first = this.fogVersion < 0;
+    this.lost ??= new LostSight(w);
+    const lost = this.lost;
+    lost.update(world, player);
     if (this.fogVersion === fog.version && this.fogSettled) {
       this.fogTime = time;
       return false;
@@ -526,6 +531,7 @@ export class Renderer {
     this.fogTime = time;
     const open = first ? 1 : 1 - Math.exp(-dt / FOG_VIEW.openSeconds);
     const close = first ? 1 : 1 - Math.exp(-dt / FOG_VIEW.closeSeconds);
+    const shut = first ? 1 : 1 - Math.exp(-dt / FOG_VIEW.lostSeconds);
     const vis = fog.visible[player];
     const exp = fog.explored[player];
     const shown = this.fogShown;
@@ -534,9 +540,11 @@ export class Renderer {
       const target = vis[i] ? 0 : exp[i] ? FOG_VIEW.explored : FOG_VIEW.unexplored;
       const d = target - shown[i];
       if (d === 0) continue;
-      if (Math.abs(d) < 1) shown[i] = target;
-      else {
-        shown[i] += d * (d < 0 ? open : close);
+      if (Math.abs(d) < 1) {
+        shown[i] = target;
+        lost.cells[i] = 0;
+      } else {
+        shown[i] += d * (d < 0 ? open : lost.cells[i] ? shut : close);
         settled = false;
       }
     }
