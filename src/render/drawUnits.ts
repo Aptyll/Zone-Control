@@ -1,4 +1,4 @@
-import { MAX_PLAYERS, UNIT_STATS, UT, type UnitType } from '../config';
+import { MAX_PLAYERS, UT, type UnitType } from '../config';
 import type { World } from '../sim/world';
 import type { Camera } from './camera';
 import { FEEDBACK, SelectionPop, strokeSelection } from './feedback';
@@ -166,6 +166,11 @@ export function drawUnits(
   }
 }
 
+/** Length and width of each weapon's streak: short for rifles and pistols, fat for the Brute, long and thin for the Sniper. */
+const STREAK: Record<number, [length: number, width: number]> = {
+  [UT.Trooper]: [1.4, 0.12], [UT.Raider]: [1.0, 0.2], [UT.Brute]: [0.7, 0.42], [UT.Sniper]: [5.5, 0.1], [UT.Howitzer]: [1.6, 0.4],
+};
+
 export function drawProjectiles(ctx: CanvasRenderingContext2D, world: World, cam: Camera, alpha: number, visibleAt: (x: number, y: number) => boolean): void {
   const z = cam.zoom;
   const b = cam.bounds(2);
@@ -173,9 +178,8 @@ export function drawProjectiles(ctx: CanvasRenderingContext2D, world: World, cam
   ctx.globalCompositeOperation = 'lighter';
   ctx.lineCap = 'round';
   for (let p = 0; p < MAX_PLAYERS; p++) {
-    ctx.beginPath();
-    let any = false;
     let heavy = false;
+    const paths: Path2D[] = [];
     for (let i = 0; i < world.projHigh; i++) {
       const pr = world.projectiles[i];
       if (!pr.alive || pr.owner !== p) continue;
@@ -187,19 +191,20 @@ export function drawProjectiles(ctx: CanvasRenderingContext2D, world: World, cam
         heavy = true;
         continue;
       }
-      any = true;
-      const len = UNIT_STATS[pr.srcType].projectileSpeed * 0.018;
+      const type = pr.srcType;
       const dx = pr.tx - x;
       const dy = pr.ty - y;
       const d = Math.hypot(dx, dy) || 1;
-      ctx.moveTo(cam.sx(x - (dx / d) * len), cam.sy(y - (dy / d) * len));
-      ctx.lineTo(cam.sx(x), cam.sy(y));
+      const len = Math.min(STREAK[type][0], Math.hypot(x - pr.sx, y - pr.sy));
+      const path = (paths[type] ??= new Path2D());
+      path.moveTo(cam.sx(x - (dx / d) * len), cam.sy(y - (dy / d) * len));
+      path.lineTo(cam.sx(x), cam.sy(y));
     }
-    if (any) {
-      ctx.strokeStyle = TEAM_LIGHT[p];
-      ctx.lineWidth = Math.max(1, 0.12 * z);
-      ctx.stroke();
-    }
+    ctx.strokeStyle = TEAM_LIGHT[p];
+    paths.forEach((path, type) => {
+      ctx.lineWidth = Math.max(1, STREAK[type][1] * z);
+      ctx.stroke(path);
+    });
     if (heavy) {
       ctx.beginPath();
       for (let i = 0; i < world.projHigh; i++) {

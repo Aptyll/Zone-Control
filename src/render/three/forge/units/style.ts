@@ -60,8 +60,6 @@ export const FORGE_UNITS = {
     [UT.Sniper]: { start: 0.042, turn: 0.006 },
     [UT.Builder]: { start: 0.045, turn: 0.007 },
   } as Record<number, { start: number; turn: number }>,
-  /** World units from the sim's launch point to the visible muzzle; tracer tails stop there. */
-  tracerGap: 0.35,
 
   corpse: { lie: 5, sink: 1.6, depth: 0.7, max: 260, darken: 0.55, friction: 5.5, keepSpeed: 0.55, knock: 1.6 },
   /**
@@ -80,10 +78,10 @@ export const FORGE_UNITS = {
   muzzle: {
     [UT.Trooper]: { shots: [0, 0.26], color: '#ffd08a', length: 0.75, width: 0.2 },
     [UT.Raider]: { shots: [0, 0.16, 0.32], color: '#ffb46a', length: 0.55, width: 0.16 },
-    [UT.Brute]: { shots: [0], color: '#b8e6ff', length: 1.0, width: 0.42 },
-    [UT.Sniper]: { shots: [0], color: '#ffe3c2', length: 1.7, width: 0.2 },
+    [UT.Brute]: { shots: [0], color: '#ffd9a6', length: 0.95, width: 0.46, vents: 0.5 },
+    [UT.Sniper]: { shots: [0], color: '#ffe3c2', length: 1.7, width: 0.2, vents: 0.75 },
     [UT.Builder]: { shots: [], color: '#ffd27a', length: 0, width: 0 },
-  } as Record<number, { shots: number[]; color: string; length: number; width: number }>,
+  } as Record<number, { shots: number[]; color: string; length: number; width: number; vents?: number }>,
   muzzleSeconds: 0.06,
   /** The Raider's thrust: a short thin flame, only while it moves. */
   jet: { color: '#ff9a4a', core: '#ffe6c0', length: 0.7, width: 0.12 },

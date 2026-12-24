@@ -493,7 +493,10 @@ export class ForgeUnits {
       const dz = Math.sin(yaw) * mz.length * k * scale;
       this.sprites.add(SPRITE.Soft, x - dx * 0.1, y, z - dz * 0.1, x + dx, y, z + dz, scale * mz.width * 1.5 * k, c, 0.9);
       this.sprites.add(SPRITE.Soft, x, y, z, x + dx * 0.55, y, z + dz * 0.55, scale * mz.width * 0.7, [1, 1, 1], 0.9);
-      this.sprites.add(SPRITE.Soft, x, y, z, x, y, z, scale * mz.width * 4.5 * k, c, 0.35);
+      if (!mz.vents) continue;
+      // gas out of both sides of the muzzle brake
+      const v = mz.vents * k * scale;
+      for (const s of [v, -v]) this.sprites.add(SPRITE.Soft, x, y, z, x - Math.sin(yaw) * s - dx * 0.15, y, z + Math.cos(yaw) * s - dz * 0.15, scale * mz.width * 0.9 * k, c, 0.75);
     }
   }
 

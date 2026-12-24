@@ -1,10 +1,10 @@
 // Stills of the real game in its normal look, on a stepped clock so they are repeatable.
-// Usage: node tools/arena-shot.cjs <url> <outDir> [scene ...]   (env: W, H, DPR, HUD=1, RENDERER=2d, FRAMES=n for a numbered sequence)
+// Usage: node tools/arena-shot.cjs <url> <outDir> [scene ...]   (env: W, H, DPR, HUD=1, RENDERER=2d, FRAMES=n for a numbered sequence, EVERY=k to draw only each k-th frame of it)
 // Start a server first: npx vite --port 5199
 const { chromium } = require('playwright');
 const fs = require('fs');
 const [url, out, ...pick] = process.argv.slice(2);
-const { W = 1920, H = 1080, DPR = 1, HUD, RENDERER = 'three', FRAMES } = process.env;
+const { W = 1920, H = 1080, DPR = 1, HUD, RENDERER = 'three', FRAMES, EVERY = 1 } = process.env;
 
 // Helpers a scene can use: bunker(owner, col, row), build(owner, type, x, y), army(owner, n, kinds, x, y, facing), go(owner, ids, x, y), look(x, y, zoom), run(ticks)
 const SCENES = {
@@ -58,6 +58,15 @@ const SCENES = {
   siege: `const a=army(0,5,[4],88,104,0), b=army(1,24,[0,2,1],112,104,3.14); go(0,a,112,104); go(1,b,88,104); w.nukes.push({ owner: 0, x: 110, y: 90, launchTick: w.tick, detonateTick: w.tick + 80 }); run(+(t||75)); look(100,100,22);`,
   // FRAMES=60: light from a blast, a fire and a row of small shots, one at a time and level with the marks they should sit on
   light: `army(0,6,[0,2,1],87.5,166,0); const b=bunker(0,3,6); alone(); army(0,6,[0,2,1],80,170,0); run(2); g.view.flash.burst(87.5,178,14,[1,.45,.14],5,.5); g.view.flash.burst(100,150,4,[1,.45,.14],3,.5); look(87.5,163,24);`,
+  // one lane per weapon, top to bottom: Trooper, Raider, Brute, Sniper, turret. t picks the moment
+  weapons: `g.noFog=true; alone(); w.structures.forEach(s=>{ s.x=-60; }); [0,1,2,3].forEach((k,r)=>{ const y=88+r*6; for(let c=0;c<3;c++){ const a=w.spawnUnit(0,k,64-c*1.8,y+(c%2?.9:-.9)); a.facing=0; const b=w.spawnUnit(1,k,73.5+c*1.8,y+(c%2?.9:-.9)); b.facing=3.14; a.hp=b.hp=99999; } }); build(0,4,63,113); w.spawnUnit(1,5,74,113).hp=99999;
+    run(+(t||24)); look(69,97,40);`,
+  // Raiders and Brutes at an enemy bunker, and a deployed Howitzer behind them
+  siegebunker: `const b1=bunker(1,3,3); alone(); const a=army(0,16,[1,2,0,3],87.5,99,-1.57); a.forEach(i=>w.units[i].hp=9e4); go(0,a,87.5,92); const h=w.spawnUnit(0,4,87.5,119); h.siege=h.siegeGoal=h.pSiege=1; h.facing=h.turret=-1.57; run(+(t||80)); look(87.5,100,20);`,
+  // t: frames after the blast (30 a second)
+  nuke: `bunker(1,4,3); alone(); const a=army(1,70,[0,2,1,0,3,1],100,100,3.14); run(6); const h=army(0,16,[0,2,1],73,104,0); run(1); w.detonate(0,102,99); run(+(t||12)); look(100,98,17);`,
+  // two armies that have fought for a while: marks and casings
+  aftermath: `alone(); for(let k=0;k<5;k++){ const a=army(0,40,[2,0,1,0,3],80,100,0), b=army(1,40,[0,2,1,0,3],118,100,3.14); go(0,a,99,100); go(1,b,97,100); run(140); } w.units.forEach((u,i)=>{ if(u.alive && i%8) u.alive=false; }); run(10); g.view.infantry.corpses.length=0; look(99,100,+(t||24));`,
   // a small army has walked out and come part of the way back; FRAMES=120 shows the fog open and close
   fog: `g.noFog=false; g.revealAll=false; bunker(0,3,5); bunker(1,5,4); const ids=army(0,8,[0,1,2],90,130,0); w.issue({t:'move',player:0,units:ids,x:150,y:120,attack:false}); run(250); w.issue({t:'move',player:0,units:ids,x:118,y:112,attack:false}); run(+(t||150)); look(104,120,11);`,
   // FRAMES=90: select an army, move it, attack a bunker, then finish an upgrade
@@ -125,12 +134,14 @@ const SCENES = {
       new Function('g', 'w', 'run', 'real', 'build', 'bunker', 'army', 'go', 'look', 't', 'man', 'foes', 'alone', 'cue', setup)(g, w, run, real, build, bunker, army, go, look, t, man, foes, alone, cue);
       if (gl) gl.render = draw;
       g.frame((clock += 1000 / 30));
-      window.nextFrame = (i) => { cue[i]?.(); g.frame((clock += 1000 / 30)); };
+      window.nextFrame = (i, drawn) => { cue[i]?.(); if (gl) gl.render = drawn ? draw : () => {}; g.frame((clock += 1000 / 30)); };
       if (gl) window.calls = gl.info.render.calls;
     }, { setup: SCENES[name], hud: HUD, t });
     if (FRAMES) {
       for (let i = 0; i < +FRAMES; i++) {
-        if (i) await p.evaluate((i) => window.nextFrame(i), i);
+        const drawn = i % EVERY === 0;
+        if (i) await p.evaluate(([i, drawn]) => window.nextFrame(i, drawn), [i, drawn]);
+        if (!drawn) continue;
         await p.screenshot({ path: `${out}/${name}-${String(i).padStart(4, '0')}.jpg`, type: 'jpeg', quality: 93 });
       }
     } else await p.screenshot({ path: `${out}/${name}.png` });

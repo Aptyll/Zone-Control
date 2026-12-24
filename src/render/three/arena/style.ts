@@ -60,10 +60,13 @@ export const ARENA = {
       [UT.Raider]: { radius: 2.8, strength: 1.2, seconds: 0.09 },
       [UT.Brute]: { radius: 4.4, strength: 2.4, seconds: 0.16 },
       [UT.Sniper]: { radius: 4.6, strength: 2.6, seconds: 0.13 },
+      [UT.Howitzer]: { radius: 7.5, strength: 4, seconds: 0.2 },
     } as Record<number, { radius: number; strength: number; seconds: number }>,
+    /** A Raider's charge on a building. */
+    charge: { radius: 4, strength: 3, seconds: 0.25 },
     blast: { radius: 2.6, strength: 5, seconds: 0.45 },
     collapse: { radius: 3.4, strength: 6, seconds: 1.1 },
-    nuke: { radius: 2.4, strength: 10, seconds: 2.4 },
+    nuke: { radius: 1.9, strength: 7, seconds: 1.5 },
   },
   /** Brightness of the gem over the watchtower, with and without a holder. */
   towerGem: { held: 1.3, neutral: 0.55 },

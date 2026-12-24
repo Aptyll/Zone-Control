@@ -1760,7 +1760,7 @@ export class World {
   }
 
   private impact(p: Projectile): void {
-    this.events.push({ t: 'hit', x: p.x, y: p.y, splash: p.splash, owner: p.owner, type: p.srcType, arc: p.arcHeight > 0, sx: p.sx, sy: p.sy, target: p.target, struct: p.targetIsStruct });
+    this.events.push({ t: 'hit', x: p.x, y: p.y, splash: p.splash, owner: p.owner, type: p.srcType, arc: p.arcHeight > 0, sx: p.sx, sy: p.sy, target: p.target, struct: p.targetIsStruct, turret: p.fromTurret });
     if (p.splash > 0) {
       // shells hurt everyone near them, friends too; only the gun itself is safe
       const mech = p.damage + SIEGE.deployed.bonusMech + this.derived[p.owner].gunBonusMech;

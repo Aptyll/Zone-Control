@@ -2,7 +2,7 @@ import {
   CanvasTexture, DoubleSide, LinearFilter, Mesh, MeshLambertMaterial, MeshStandardMaterial, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, WebGLRenderer,
 } from 'three';
 import {
-  CRYSTALS, LIMITS, MAP, NUKE, RING_SPAWN, ST, TILE, UNIT_STATS, UT, WATCHTOWER, type UnitType,
+  CRYSTALS, LIMITS, MAP, NUKE, RING_SPAWN, ST, TILE, UT, WATCHTOWER, type UnitType,
 } from '../../config';
 import type { Game } from '../../game';
 import type { SimEvent } from '../../sim/entities';
@@ -22,13 +22,14 @@ import { BunkerLife } from './arena/bunkerLife';
 import { Garrison } from './arena/garrison';
 import { ARENA } from './arena/style';
 import { FxKit } from './combat/kit';
+import { NukeArt } from './combat/nuke';
+import { Weapons } from './combat/weapons';
 import { createForgeFog } from './forge/map/fog';
 import { createForgeLighting, type ForgeLighting } from './forge/lighting';
 import { ForgeMap } from './forge/map';
 import { MAP_STYLE } from './forge/map/style';
 import { SiegeArt } from './forge/siege/siegeArt';
 import { ForgeUnits } from './forge/units/forgeUnits';
-import { FORGE_UNITS } from './forge/units/style';
 import { DECAL, DecalLayer, ModelLayer, SPRITE, SpriteLayer, rgb } from './layers';
 import { gemModel, rocksModel, unitModel } from './models';
 import { STYLE3D as S } from './style';
@@ -74,7 +75,7 @@ export class ThreeView implements WorldView {
   private gems: ModelLayer;
   private decals = new DecalLayer(6000, false);
   private glow = new DecalLayer(1500, true);
-  private sprites = new SpriteLayer(LIMITS.maxProjectiles * 2 + 5200, true);
+  private sprites = new SpriteLayer(7200, true);
   private bars = new BarLayer(LIMITS.maxUnits + 300);
   private frameDt = 0;
   /** Health share each bar still shows as just lost, by unit slot and by building. */
@@ -85,7 +86,6 @@ export class ThreeView implements WorldView {
   private fogTex: CanvasTexture | null = null;
   private team: Array<[number, number, number]> = [];
   private teamLight: Array<[number, number, number]> = [];
-  private scorches: Array<{ x: number; y: number; born: number }> = [];
   private world: World;
   private light: ForgeLighting;
   /** The board and everything built on it: the Light Lines arena, or the quarry under ?art=forge. */
@@ -93,6 +93,8 @@ export class ThreeView implements WorldView {
   private siege: SiegeArt;
   /** Smoke, fire, sparks and ground marks for every weapon. */
   private kit: FxKit;
+  private weapons: Weapons;
+  private nuke: NukeArt;
   /** Light from shots, blasts and fires. Any effect may add to it. */
   readonly flash = new FlashLight();
   private pop = new SelectionPop();
@@ -139,7 +141,10 @@ export class ThreeView implements WorldView {
       this.light = createForgeLighting(this.gl, this.scene, ARENA, studioLight(this.gl));
       this.map = new ArenaMap(this.gl, this.scene, this.corners());
     }
-    this.kit = new FxKit(this.scene, FORGE ? EARTH : CLEAN);
+    this.kit = new FxKit(this.scene, FORGE ? EARTH : CLEAN, FORGE);
+    this.weapons = new Weapons(this.kit);
+    this.nuke = new NukeArt(this.kit, this.gl);
+    this.scene.add(this.weapons.casings.mesh, this.nuke.mesh);
     const kitReady = this.kit.load();
     kitReady.catch((err) => console.warn('effect pictures could not load, keeping the simple effects:', err));
     this.siege = new SiegeArt(this.scene, pitch, this.kit, kitReady);
@@ -191,7 +196,6 @@ export class ThreeView implements WorldView {
     if (ev.t === 'nukeBlast') this.infantry?.blast(ev.x, ev.y, NUKE.radius);
     if (ev.t === 'hit' && !ev.struct && ev.target >= 0) this.infantry?.hitFrom(ev.target, ev.sx, ev.sy);
     if (ev.t === 'hit' && ev.splash > 0) this.infantry?.blast(ev.x, ev.y, ev.splash);
-    if (ev.t === 'nukeBlast') this.scorches.push({ x: ev.x, y: ev.y, born: this.time });
     if (!FORGE) this.castLight(ev, game);
     if (ev.t === 'shot' && ev.unit >= 0 && this.garrison) this.garrison.fired(ev.unit, game.world.units[ev.unit], game.world);
     if (ev.t === 'structDeath' && ev.type === ST.Bunker && this.life && game.isVisibleAt(ev.x, ev.y)) {
@@ -202,7 +206,12 @@ export class ThreeView implements WorldView {
         return true;
       }
     }
-    return this.siege.onEvent(ev, game);
+    if (ev.t === 'nukeBlast') {
+      this.nuke.blast(ev.x, ev.y, this.team[ev.owner]);
+      return this.kit.ready;
+    }
+    const drawn = this.weapons.onEvent(ev, game, this.teamLight);
+    return this.siege.onEvent(ev, game) || drawn;
   }
 
   /** The light an event throws on the floor and on everything around it. */
@@ -219,6 +228,7 @@ export class ThreeView implements WorldView {
       const d = Math.hypot(ev.tx - ev.x, ev.ty - ev.y) || 1;
       this.flash.burst(ev.x + ((ev.tx - ev.x) / d) * ahead, ev.y + ((ev.ty - ev.y) / d) * ahead, l.radius, rgb(L.color), l.strength, l.seconds);
     } else if (ev.t === 'hit') {
+      if (ev.type === UT.Raider && ev.struct) this.flash.burst(ev.x, ev.y, L.charge.radius, rgb(L.color), L.charge.strength, L.charge.seconds);
       if (ev.splash > 0) this.flash.burst(ev.x, ev.y, ev.splash * L.blast.radius, rgb(L.color), L.blast.strength, L.blast.seconds);
     } else {
       const l = ev.t === 'nukeBlast' ? L.nuke : L.collapse;
@@ -257,11 +267,12 @@ export class ThreeView implements WorldView {
     this.readPalette();
     if (this.map instanceof ArenaMap) this.map.setCorners(this.corners());
     this.overlay.setWorld(world);
-    this.scorches = [];
     this.infantry?.reset();
     this.lostUnit.fill(1);
     this.lostBuilding.clear();
     this.kit.reset();
+    this.weapons.reset();
+    this.nuke.reset();
     this.siege.reset();
     this.flash.reset();
     this.doors.reset();
@@ -334,7 +345,6 @@ export class ThreeView implements WorldView {
     this.bars.begin(this.gl.domElement.width, this.gl.domElement.height, this.gl.getPixelRatio());
     this.infantry?.begin(this.time, cam.zoom, this.gl.getPixelRatio(), this.sprites);
 
-    this.addScorches();
     this.addCrystals(game);
     this.addWatchtower(w);
     for (const p of steamPuffs(this.time)) this.sprites.add(SPRITE.Soft, p.x, p.up, p.y, p.x, p.up, p.y, p.size, STEAM, p.alpha * (1 - ARENA.fog.steam * this.overlay.fogAt(p.x, p.y)));
@@ -342,7 +352,8 @@ export class ThreeView implements WorldView {
     this.garrison?.begin();
     this.addUnits(game, alpha, dt);
     this.infantry?.drawCorpses(this.team, (x, y) => game.isVisibleAt(x, y), (x, y) => w.structures.some((s) => s.alive && Math.abs(x - s.x) < s.half && Math.abs(y - s.y) < s.half));
-    this.addProjectiles(game, alpha);
+    this.weapons.draw(game, alpha, dt, this.teamLight, this.garrison, this.siege.ready);
+    this.nuke.draw();
     this.addEffects(game);
     this.updateFog(game);
 
@@ -560,45 +571,6 @@ export class ThreeView implements WorldView {
     this.gems.add(c, 4.1 + Math.sin(this.time * 2) * 0.1, c, 0.5, 0.7, 0.5, this.time, col, owner >= 0 ? ARENA.towerGem.held : ARENA.towerGem.neutral);
   }
 
-  private addProjectiles(game: Game, alpha: number): void {
-    const w = game.world;
-    const cam = game.cam;
-    const px = 1 / cam.zoom;
-    const b = cam.bounds(3);
-    const tr = S.tracer;
-    for (let i = 0; i < w.projHigh; i++) {
-      const p = w.projectiles[i];
-      if (!p.alive) continue;
-      let x = p.px + (p.x - p.px) * alpha;
-      let y = p.py + (p.y - p.py) * alpha;
-      if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) continue;
-      if (!game.isVisibleAt(x, y)) continue;
-      if (p.srcType === UT.Howitzer && this.siege.ready) continue;
-      const col = this.teamLight[p.owner];
-      const dx = p.tx - x;
-      const dy = p.ty - y;
-      const d = Math.hypot(dx, dy) || 1;
-      if (p.splash > 0) {
-        const r = Math.max(4 * px, tr.shellSize);
-        this.sprites.add(SPRITE.Soft, x, tr.height + 0.6, y, x, tr.height + 0.6, y, r * 2.2, col, 0.9);
-        this.sprites.add(SPRITE.Solid, x - (dx / d) * 1.2, tr.height + 0.6, y - (dy / d) * 1.2, x, tr.height + 0.6, y, r * 0.5, col, 0.6);
-      } else {
-        let len = UNIT_STATS[p.srcType].projectileSpeed * 0.018 * tr.length;
-        // the tail never reaches back past the muzzle and through the shooter
-        len = Math.min(len, Math.max(0, Math.hypot(x - p.sx, y - p.sy) - FORGE_UNITS.tracerGap));
-        const from = this.garrison?.shot(i, p, x, y, tr.height);
-        const h = tr.height + (from?.[2] ?? 0);
-        if (from) {
-          x += from[0];
-          y += from[1];
-        }
-        const wd = Math.max(1.5 * px, tr.width) * 0.6;
-        this.sprites.add(SPRITE.Soft, x - (dx / d) * len, h, y - (dy / d) * len, x, h, y, wd, col, 1);
-        this.sprites.add(SPRITE.Soft, x, h, y, x, h, y, wd * 3.5, col, 0.55);
-      }
-    }
-  }
-
   private addEffects(game: Game): void {
     const fx = game.effects;
     const cam = game.cam;
@@ -623,22 +595,6 @@ export class ThreeView implements WorldView {
       const s = Math.max(0.8 * px, fx.size[i] * k * S.particleScale);
       // round sparks stretched along their path instead of squares
       this.sprites.add(SPRITE.Soft, x, 0.6, y, x - fx.vx[i] * 0.05, 0.6, y - fx.vy[i] * 0.05, s * 1.3, rgb(fx.color[i]), 1);
-    }
-  }
-
-  private addScorches(): void {
-    const sc = S.scorch;
-    this.scorches = this.scorches.filter((s) => this.time - s.born < sc.seconds);
-    for (const s of this.scorches) {
-      const age = this.time - s.born;
-      const fade = Math.min(1, (sc.seconds - age) / (sc.seconds * 0.4));
-      this.decals.add(DECAL.Disc, s.x, 0.02, s.y, NUKE.radius * 0.95, BLACK, sc.alpha * fade, 1, 0.35);
-      // embers cool over the first seconds
-      const hot = Math.max(0, 1 - age / sc.emberSeconds);
-      if (hot > 0) {
-        this.glow.add(DECAL.Disc, s.x, 0.05, s.y, NUKE.radius * 0.7, rgb(sc.ember), 0.55 * hot, 1, 0.1);
-        this.glow.add(DECAL.Ring, s.x, 0.05, s.y, NUKE.radius * 0.9, rgb(sc.ember), 0.5 * hot, 1, 0.06);
-      }
     }
   }
 

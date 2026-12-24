@@ -4,7 +4,7 @@ import {
 
 export const MARK = { ScorchA: 0, ScorchB: 1, Track: 2, Crack: 3, ScorchC: 4, ScorchD: 5 } as const;
 
-interface Mark {
+export interface Mark {
   kind: number;
   x: number;
   z: number;
