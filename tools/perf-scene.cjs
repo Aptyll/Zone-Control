@@ -13,14 +13,26 @@ const { UNITS = 800, SECONDS = 8, SHOTS, RENDERER = 'three' } = process.env;
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/fonts|ERR_/.test(m.text())) errors.push(m.text()); });
+  // smoke and sparks use Math.random; the same numbers every time make stills comparable
+  await page.addInitScript(() => {
+    let a = 1;
+    window.reseed = () => (a = 1);
+    Math.random = () => {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  });
   await page.goto(`${url}?renderer=${RENDERER}&seed=1${quality ? `&quality=${quality}` : ''}`);
-  await page.waitForFunction(() => window.game && (window.game.view.name === '2d' || (window.game.view.infantry && window.game.view.kit.ready && window.game.view.siege.ready)), null, { timeout: 60000 });
+  await page.waitForFunction(() => window.game && (window.game.view.name === '2d' || (window.game.view.infantry && window.game.view.kit.ready && window.game.view.siege.ready && window.game.view.ready)), null, { timeout: 60000 });
   await page.evaluate(async (units) => {
     const { stressScenario } = await import('/src/perf/stress.ts');
     const g = window.game;
     g.stop();
     g.audio = null;
     g.hud.hideOverlay();
+    window.reseed();
     g.restart({}, stressScenario(units));
     g.cam.x = g.cam.y = 100;
     window.at = 1e6;
