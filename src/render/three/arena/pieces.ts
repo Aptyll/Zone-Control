@@ -170,48 +170,122 @@ export function shieldGeometry(): BufferGeometry {
   return join(parts);
 }
 
-/** Sentry turret: a low drum. Its guns turn, so they are a piece of their own that points along +x. */
+/** Sentry turret: a drum on four braced feet. Its guns turn, so they are a piece of their own that points along +x. */
 export function turretGeometry(): BufferGeometry {
-  return join([
-    part(plan(regular(8, 2.4, 0.5), 0.26), KIND.Plain, B.trim),
-    part(new CylinderGeometry(1.25, 1.7, 0.9, 10), KIND.Plain, B.shell, [0, 0.65, 0]),
-    part(new CylinderGeometry(1.32, 1.32, 0.1, 16), KIND.TeamLight, '#cccccc', [0, 1.1, 0]),
-  ]);
+  const parts = [
+    part(plan(regular(8, 1.75, 0.5), 0.3), KIND.Plain, B.trim),
+    part(plan(regular(8, 1.35, 0.5), 0.5, 0.08), KIND.Plain, B.shell, [0, 0.25, 0]),
+    part(new CylinderGeometry(1.12, 1.12, 0.1, 20), KIND.TeamLight, '#a8a8a8', [0, 0.78, 0]),
+    part(new CylinderGeometry(0.85, 0.95, 0.3, 14), KIND.Plain, B.trim, [0, 0.92, 0]),
+  ];
+  for (let i = 0; i < 4; i++) {
+    const foot = join([
+      part(profile([[1.1, 0], [1.1, 0.62], [1.7, 0.5], [2.55, 0.16], [2.55, 0]], 0.62, 0.05), KIND.Plain, B.shell),
+      part(profile([[1.45, 0.5], [1.45, 0.64], [1.75, 0.58], [2.2, 0.38], [2.2, 0.26]], 0.34, 0.03), KIND.Paint),
+    ]);
+    parts.push(foot.rotateY(Math.PI / 4 + (i * Math.PI) / 2));
+  }
+  return join(parts);
 }
 
 export function turretGunGeometry(): BufferGeometry {
   const parts = [
-    part(new BoxGeometry(1.7, 0.7, 1.3), KIND.Paint, white, [-0.1, 1.55, 0]),
-    part(new BoxGeometry(0.7, 0.3, 0.9), KIND.Plain, B.trim, [-0.5, 2.0, 0]),
+    part(plan([[-1.25, -0.5], [-0.8, -0.85], [0.45, -0.85], [1.15, -0.35], [1.15, 0.35], [0.45, 0.85], [-0.8, 0.85], [-1.25, 0.5]], 0.75, 0.09), KIND.Paint, white, [0, 1.05, 0]),
+    part(plan([[-0.95, -0.3], [0.35, -0.3], [0.62, 0], [0.35, 0.3], [-0.95, 0.3]], 0.2, 0.04), KIND.Plain, B.trim, [0, 1.76, 0]),
+    part(new BoxGeometry(0.12, 0.08, 0.4), KIND.TeamLight, white, [0.98, 1.8, 0]),
   ];
-  for (const s of [-0.85, 0.85]) {
-    parts.push(part(new BoxGeometry(1.5, 0.46, 0.4), KIND.Plain, B.shell, [0.2, 1.55, s]));
-    parts.push(part(new CylinderGeometry(0.13, 0.13, 1.5, 8).rotateZ(Math.PI / 2), KIND.Plain, B.pale, [1.6, 1.55, s]));
+  for (const s of [-1, 1]) {
+    parts.push(part(plan([[-0.75, -0.24], [0.95, -0.24], [1.1, 0], [0.95, 0.24], [-0.75, 0.24]], 0.52, 0.06), KIND.Plain, B.shell, [0, 1.12, s * 1.08]));
+    parts.push(part(new CylinderGeometry(0.12, 0.12, 1.5, 8).rotateZ(Math.PI / 2), KIND.Plain, B.pale, [1.75, 1.4, s * 1.08]));
+    parts.push(part(new CylinderGeometry(0.19, 0.19, 0.34, 8).rotateZ(Math.PI / 2), KIND.Plain, B.trim, [2.4, 1.4, s * 1.08]));
   }
   return join(parts);
 }
 
-/** Where a Howitzer is being put together: a cradle the gun rises out of. */
+/** Where a Howitzer is put together: a lift with a dark shaft. The gun comes up through it, so its parts are pieces of their own. */
 export function gunSiteGeometry(): BufferGeometry {
-  const parts = [part(plan(plate(2.4, -2.4, 2.4, 0.5), 0.2), KIND.Plain, B.trim)];
+  const parts = [
+    part(plan(plate(2.4, -2.4, 2.4, 0.5), 0.2), KIND.Plain, B.trim),
+    part(new PlaneGeometry(3.7, 2.7).rotateX(-Math.PI / 2), KIND.Plain, B.deckDark, [0, 0.21, 0]),
+  ];
   for (const s of [-1, 1]) {
-    parts.push(part(new BoxGeometry(4.0, 0.5, 0.4), KIND.Paint, white, [0, 0.42, s * 1.9]));
-    for (const x of [-1.6, 1.6]) parts.push(part(new BoxGeometry(0.25, 2.6, 0.25), KIND.Plain, B.shell, [x, 1.4, s * 1.9]));
+    parts.push(part(plan([[-2.1, -0.24], [2.1, -0.24], [2.1, 0.24], [-2.1, 0.24]], 0.4, 0.06), KIND.Paint, white, [0, 0.16, s * 1.85]));
+    parts.push(part(new BoxGeometry(3.7, 0.04, 0.07), KIND.Light, '#c4cede', [0, 0.23, s * 1.4]));
   }
-  for (const x of [-1.6, 1.6]) parts.push(part(new BoxGeometry(0.3, 0.3, 4.1), KIND.Plain, B.shell, [x, 2.7, 0]));
-  parts.push(part(new BoxGeometry(2.6, 1.0, 1.6), KIND.Paint, white, [-0.3, 0.8, 0]));
-  parts.push(part(new CylinderGeometry(0.24, 0.3, 3.2, 10).rotateZ(Math.PI / 2 + 0.25), KIND.Plain, B.pale, [1.1, 1.6, 0]));
   return join(parts);
 }
 
-/** What an elite bunker adds to its hangar: two lit pylons at the back and a bright bar over the door. */
+/** The gun on the lift, pointing along +x. Its barrel is short enough to stay inside the shaft on the way up. */
+export function gunHullGeometry(): BufferGeometry {
+  return join([
+    part(plan([[-1.65, -0.85], [-1.35, -1.1], [1.1, -1.1], [1.65, -0.6], [1.65, 0.6], [1.1, 1.1], [-1.35, 1.1], [-1.65, 0.85]], 0.8, 0.08), KIND.Plain, B.shell),
+    part(plan([[-1.25, -0.5], [-0.9, -0.75], [0.35, -0.75], [0.75, -0.35], [0.75, 0.35], [0.35, 0.75], [-0.9, 0.75], [-1.25, 0.5]], 0.6, 0.08), KIND.Paint, white, [-0.1, 0.72, 0]),
+    part(new CylinderGeometry(0.2, 0.26, 1.5, 10).rotateZ(-Math.PI / 2 + 0.12), KIND.Plain, B.pale, [1.0, 1.15, 0]),
+  ]);
+}
+/** How far below the floor the gun starts. */
+export const LIFT_DEPTH = 1.75;
+
+/** The arch that slides over the gun while it is being built. */
+export function gantryGeometry(): BufferGeometry {
+  const parts = [
+    part(new BoxGeometry(0.34, 0.24, 4.0), KIND.Plain, B.pale, [0, 2.3, 0]),
+    part(new BoxGeometry(0.1, 0.05, 2.6), KIND.TeamLight, white, [0, 2.44, 0]),
+  ];
+  for (const s of [-1, 1]) parts.push(part(new BoxGeometry(0.34, 1.9, 0.24), KIND.Plain, B.shell, [0, 1.4, s * 1.88]));
+  return join(parts);
+}
+
+/** What an elite bunker adds to its hangar: a lit frame around the roof and two swept fins on each side. */
 export function eliteGeometry(): BufferGeometry {
-  const parts: BufferGeometry[] = [part(new BoxGeometry(4.7, 0.16, 0.16), KIND.TeamLight, white, [0, 3.2, 1.3])];
-  for (const s of [-1, 1]) {
-    parts.push(part(profile([[-3.3, 0], [-3.1, 3.9], [-2.5, 4.4], [-1.9, 2.6], [-1.9, 0]], 0.5), KIND.Paint, white, [s * 3.25, 0, 0]));
-    parts.push(part(new BoxGeometry(0.12, 2.2, 0.12), KIND.TeamLight, white, [s * 3.55, 2.4, -2.5]));
+  const parts: BufferGeometry[] = [];
+  const ring = plate(2.92, -2.32, 1.17, 0.48);
+  ring.forEach(([x0, z0], i) => {
+    const [x1, z1] = ring[(i + 1) % ring.length];
+    const bar = new BoxGeometry(Math.hypot(x1 - x0, z1 - z0) + 0.1, 0.14, 0.16).rotateY(-Math.atan2(z1 - z0, x1 - x0));
+    parts.push(part(bar, KIND.TeamLight, white, [(x0 + x1) / 2, 3.28, (z0 + z1) / 2]));
+  });
+  for (const s of [-1, 1]) for (const [z, k] of [[-1.7, 1], [0.1, 0.8]]) {
+    const fin = join([
+      part(plan([[0, -0.75 * k], [1.15 * k, -1.35 * k], [1.15 * k, -0.95 * k], [0, 0.55 * k]], 0.3, 0.05), KIND.Paint, white),
+      part(new BoxGeometry(0.09, 0.07, 0.42 * k), KIND.TeamLight, white, [1.15 * k, 0.3, -1.15 * k]),
+    ]);
+    parts.push((s < 0 ? mirror(fin) : fin).translate(s * 3.0, 2.2, z));
   }
   return join(parts);
+}
+
+/** A retired bunker: the door is shut, so nothing comes out any more. */
+export function shutterGeometry(): BufferGeometry {
+  const slope = Math.atan2(2.45, 1.85);
+  const parts = [part(new BoxGeometry(4.5, 0.12, 3.1), KIND.Plain, B.shell)];
+  for (let i = -2; i <= 2; i++) parts.push(part(new BoxGeometry(4.5, 0.1, 0.1), KIND.Plain, B.trim, [0, 0.09, i * 0.56]));
+  return join(parts.map((g) => g.rotateX(slope).translate(0, 1.55, 2.3)));
+}
+
+/** What an upgraded depot adds: a lit strap across its canisters. */
+export function depotUpgradeGeometry(): BufferGeometry {
+  return join([
+    part(plan(plate(1.95, -0.42, 0.42, 0.2), 0.3, 0.06), KIND.Plain, B.trim, [0, 1.05, 0]),
+    part(arrow(-0.35, 0.42, 1.35), KIND.TeamLight, white, [0, 0, 0]),
+    part(new BoxGeometry(0.9, 0.05, 0.12), KIND.TeamLight, white, [-1.15, 1.36, 0]),
+    part(new BoxGeometry(0.9, 0.05, 0.12), KIND.TeamLight, white, [1.15, 1.36, 0]),
+  ]);
+}
+
+/** Flips a shape left to right and keeps its faces pointing outward. */
+function mirror(g: BufferGeometry): BufferGeometry {
+  g.scale(-1, 1, 1);
+  for (const a of Object.values(g.attributes)) {
+    for (let i = 0; i < a.count; i += 3) {
+      for (let c = 0; c < a.itemSize; c++) {
+        const t = a.getComponent(i + 1, c);
+        a.setComponent(i + 1, c, a.getComponent(i + 2, c));
+        a.setComponent(i + 2, c, t);
+      }
+    }
+  }
+  return g;
 }
 
 /** The central watchtower: neutral, with a ring that takes the color of whoever holds it. */
@@ -335,10 +409,13 @@ export function apronLayer(capacity: number): PieceLayer {
     uniforms: { uLight: { value: new Color(B.light) } },
     vertexShader: /* glsl */ `
       attribute vec4 iTeam;
+      attribute vec2 iInfo;
       varying vec4 vTeam;
       varying vec2 vP;
+      varying float vOpen; // 0 when the door is shut: no light and no arrows
       void main() {
         vTeam = iTeam;
+        vOpen = iInfo.y;
         vP = position.xz + vec2(0.0, ${f(APRON_AHEAD)});
         gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.0);
       }`,
@@ -346,6 +423,7 @@ export function apronLayer(capacity: number): PieceLayer {
       uniform vec3 uLight;
       varying vec4 vTeam;
       varying vec2 vP;
+      varying float vOpen;
       void main() {
         // contact shade around the plinth
         vec2 d = max(abs(vP - vec2(0.0, 0.05)) - vec2(3.0, 3.1), 0.0);
@@ -353,13 +431,13 @@ export function apronLayer(capacity: number): PieceLayer {
         // light spreading from the door
         float t = clamp((vP.y - 3.9) / 5.0, 0.0, 1.0);
         float u = abs(vP.x) / mix(2.2, 3.7, t);
-        float spill = step(3.9, vP.y) * pow(1.0 - t, 1.8) * pow(max(0.0, 1.0 - u * u), 1.2) * ${f(D.spill)};
+        float spill = step(3.9, vP.y) * pow(1.0 - t, 1.8) * pow(max(0.0, 1.0 - u * u), 1.2) * ${f(D.spill)} * vOpen;
         // arrows
         float k = (vP.y - 4.9 + abs(vP.x) * 0.72) / 1.05;
         float i = floor(k);
         float w = fwidth(k);
         float line = smoothstep(0.0, w, fract(k)) * (1.0 - smoothstep(0.17, 0.17 + w, fract(k)));
-        float a = line * step(0.0, i) * step(i, 3.0) * (1.0 - smoothstep(0.62, 0.66, abs(vP.x))) * (0.95 - 0.24 * i) * ${f(D.arrows)};
+        float a = line * step(0.0, i) * step(i, 3.0) * (1.0 - smoothstep(0.62, 0.66, abs(vP.x))) * (0.95 - 0.24 * i) * ${f(D.arrows)} * vOpen;
         // layered back to front, premultiplied: shade, light, arrows
         vec4 c = vec4(0.0, 0.0, 0.0, shade);
         c = vec4(uLight, 1.0) * spill + c * (1.0 - spill);

@@ -6,7 +6,7 @@ import type { Camera } from '../../camera';
 import { Floor, symbolAtlas } from './floor';
 import {
   APRON_AHEAD, DISH_HEIGHT, HANGAR, PieceLayer, apronLayer, crystalGeometry, depotGeometry, dishGeometry, hangarGeometry, pieceMaterial, sensorGeometry, shieldGeometry,
-  eliteGeometry, gunSiteGeometry, towerGeometry, turretGeometry, turretGunGeometry,
+  LIFT_DEPTH, depotUpgradeGeometry, eliteGeometry, gantryGeometry, gunHullGeometry, gunSiteGeometry, shutterGeometry, towerGeometry, turretGeometry, turretGunGeometry,
 } from './pieces';
 import { ARENA } from './style';
 
@@ -40,6 +40,10 @@ export class ArenaMap {
   private turrets: PieceLayer;
   private turretGuns: PieceLayer;
   private gunSites: PieceLayer;
+  private gunHulls: PieceLayer;
+  private gantries: PieceLayer;
+  private shutters: PieceLayer;
+  private depotUpgrades: PieceLayer;
   private elites: PieceLayer;
   private tower: PieceLayer;
   private crystals: PieceLayer[];
@@ -58,10 +62,14 @@ export class ArenaMap {
     this.turrets = new PieceLayer(turretGeometry(), mat, 64);
     this.turretGuns = new PieceLayer(turretGunGeometry(), mat, 64);
     this.gunSites = new PieceLayer(gunSiteGeometry(), mat, 32);
+    this.gunHulls = new PieceLayer(gunHullGeometry(), mat, 32);
+    this.gantries = new PieceLayer(gantryGeometry(), mat, 32);
+    this.shutters = new PieceLayer(shutterGeometry(), mat, 64);
+    this.depotUpgrades = new PieceLayer(depotUpgradeGeometry(), mat, 96);
     this.elites = new PieceLayer(eliteGeometry(), mat, 64);
     this.tower = new PieceLayer(towerGeometry(WATCHTOWER_RADIUS), mat, 1);
     this.crystals = [1, 3, 5].map((n) => new PieceLayer(crystalGeometry(n), mat, 64));
-    this.layers = [this.hangars, this.aprons, this.depots, this.sensors, this.dishes, this.shields, this.turrets, this.turretGuns, this.gunSites, this.elites, this.tower, ...this.crystals];
+    this.layers = [this.hangars, this.aprons, this.depots, this.sensors, this.dishes, this.shields, this.turrets, this.turretGuns, this.gunSites, this.gunHulls, this.gantries, this.shutters, this.depotUpgrades, this.elites, this.tower, ...this.crystals];
     scene.add(this.floor.mesh, ...this.layers.map((l) => l.mesh));
   }
 
@@ -72,16 +80,18 @@ export class ArenaMap {
   }
 
   /** `half` is half the footprint. `rise` is construction progress 0..1. `ready` is how close a bunker is to its next unit, 0..1. */
-  addStructure(type: number, x: number, z: number, half: number, col: readonly number[], tone: number, rise: number, time: number, ready = 0, state: { elite?: boolean; aim?: number } = {}): void {
+  addStructure(type: number, x: number, z: number, half: number, col: readonly number[], tone: number, rise: number, time: number, ready = 0, state: { elite?: boolean; retired?: boolean; upgraded?: boolean; aim?: number } = {}): void {
     const k = half / MODEL_HALF[type];
     const h = 0.1 + 0.9 * rise;
     if (type === ST.Bunker) {
-      this.hangars.add(x, 0, z, k, h, 0, col, tone, RING_SPAWN[ringAt(x, z)], ready);
-      if (rise >= 1) this.aprons.add(x, 0.015, z + APRON_AHEAD * k, k, 1, 0, col, tone);
+      this.hangars.add(x, 0, z, k, h, 0, col, tone, RING_SPAWN[ringAt(x, z)], state.retired ? 0 : ready);
+      if (rise >= 1) this.aprons.add(x, 0.015, z + APRON_AHEAD * k, k, 1, 0, col, tone, 0, state.retired ? 0 : 1);
+      if (state.retired) this.shutters.add(x, 0, z, k, h, 0, col, tone);
       if (state.elite) this.elites.add(x, 0, z, k, h, 0, col, tone);
       this.floor.hold(x, z, col, tone * rise);
     } else if (type === ST.Depot) {
       this.depots.add(x, 0, z, k, h, 0, col, tone);
+      if (state.upgraded) this.depotUpgrades.add(x, 0, z, k, h, 0, col, tone);
     } else if (type === ST.Sensor) {
       this.sensors.add(x, 0, z, k, h, 0, col, tone);
       if (rise >= 1) this.dishes.add(x, DISH_HEIGHT * k, z, k, 1, time * 0.7, col, tone);
@@ -89,7 +99,10 @@ export class ArenaMap {
       this.turrets.add(x, 0, z, k, h, 0, col, tone);
       this.turretGuns.add(x, 0, z, k, h, state.aim ?? 0, col, tone);
     } else if (type === ST.GunSite) {
-      this.gunSites.add(x, 0, z, k, h, 0, col, tone);
+      // the lift is there from the start; progress brings the gun up through it
+      this.gunSites.add(x, 0, z, k, 1, 0, col, 1);
+      this.gunHulls.add(x, (0.2 - LIFT_DEPTH * (1 - rise)) * k, z, k, 1, 0, col, 1);
+      this.gantries.add(x + Math.sin(time * ARENA.gantry.speed) * ARENA.gantry.reach * k, 0, z, k, 1, 0, col, 1);
     } else {
       this.shields.add(x, 0, z, k, h, 0, col, tone);
     }
