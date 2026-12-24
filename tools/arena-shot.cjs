@@ -37,7 +37,7 @@ const SCENES = {
     p.on('console', (m) => { if (/error|warn/.test(m.type()) && !/GL Driver Message/.test(m.text())) console.log(scene, m.type(), m.text().slice(0, 700)); });
     p.on('pageerror', (e) => console.log(scene, 'pageerror', e.message));
     await p.addInitScript(() => { let s = 7; Math.random = () => ((s = (s * 16807) % 2147483647) / 2147483647); });
-    await p.goto(`${url}/?renderer=${RENDERER}&autostart=normal&seed=5${HUD ? '' : '&nofog'}`);
+    await p.goto(`${url}/?renderer=${RENDERER}&autostart=normal&mode=ffa&seed=5${HUD ? '' : '&nofog'}`);
     await p.waitForFunction((three) => window.game && (!three || (window.game.view.infantry && window.game.view.siege.ready)), RENDERER === 'three', { timeout: 90000 });
     await p.mouse.move(+W / 2, +H / 2); // keep the pointer off the screen edge, which scrolls the camera
     await p.evaluate(({ setup, hud, t }) => {

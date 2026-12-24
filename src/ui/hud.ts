@@ -1,5 +1,5 @@
 import {
-  NUKE, PLAYER_NAMES, RING_NAMES, RING_SPAWN, SIM_HZ, ST, STRUCT_STATS, UNIT_STATS, UPGRADES, UT, type Difficulty, type UnitType,
+  MODES, NUKE, RING_NAMES, RING_SPAWN, SIM_HZ, ST, STRUCT_STATS, TRADE, UNIT_STATS, UPGRADES, UT, type Difficulty, type Mode, type UnitType,
 } from '../config';
 import type { Game } from '../game';
 import { TEAM } from '../render/palette';
@@ -34,11 +34,13 @@ export class Hud {
   private card!: CommandCard;
   private cells: Cell[] = [];
   private boardOpen = true;
+  private boardHtml = '';
   private icons: Record<string, HTMLCanvasElement> = {};
   private endShown = false;
   private elimShown = false;
   private tooltip!: HTMLElement;
   difficulty: Difficulty = 'normal';
+  mode: Mode = 'teams';
 
   constructor(game: Game, root: HTMLElement) {
     this.g = game;
@@ -52,7 +54,7 @@ export class Hud {
   }
 
   playerName(i: number): string {
-    return PLAYER_NAMES[i];
+    return MODES[this.g.world.mode].names[i];
   }
 
   // ------------------------------------------------------------------ DOM construction
@@ -92,6 +94,11 @@ export class Hud {
     this.el['pause-btn'].addEventListener('click', () => this.g.togglePause());
     this.el['help-btn'].addEventListener('click', () => this.showHelp());
     this.el['board-btn'].addEventListener('click', () => this.toggleBoard());
+    // on press, not click: the board redraws often enough to swallow the release
+    this.el.players.addEventListener('pointerdown', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('.give');
+      if (b) this.g.sendMinerals(Number(b.dataset.to));
+    });
     this.card = new CommandCard(this.g, () => this.upgradesOpen, (msg) => this.notice(msg, 'warn', msg));
     // pointerdown, so a redraw between press and release never swallows a click
     this.el.cmdcard.addEventListener('pointerdown', (e) => {
@@ -202,18 +209,36 @@ export class Hud {
           <div class="tut-entry-text"><b>${fresh ? 'New here?' : 'Tutorial'}</b>Play a guided 3 minute match and learn every control by doing it.</div>
           <button id="tut-btn" class="${fresh ? 'big-btn' : 'ghost-btn'}">${fresh ? 'Start tutorial' : 'Replay tutorial'}</button>
         </div>
+        <h3>Mode</h3>
+        <div class="diff modes">
+          <button data-m="teams">Teams<i class="pairs">${modeDots('teams')}</i><small>You and an AI partner against three pairs</small></button>
+          <button data-m="ffa">Free for all<i class="pairs">${modeDots('ffa')}</i><small>You alone against three AIs</small></button>
+        </div>
         <h3>Difficulty</h3>
-        <div class="diff">
+        <div class="diff levels">
           <button data-d="easy">Easy<small>Relaxed opponents</small></button>
           <button data-d="normal" class="sel">Normal<small>Fair fight, no cheats</small></button>
           <button data-d="hard">Hard<small>Sharp and aggressive</small></button>
         </div>
         <button id="start-btn" class="big-btn">Start match</button>
-        <p class="small muted">You vs 3 AI opponents, free for all. Press <kbd>F1</kbd> in game for all controls.</p>
+        <p class="small muted">Press <kbd>F1</kbd> in game for all controls.</p>
       </div>`;
     this.fillIcons(o);
-    o.querySelectorAll<HTMLButtonElement>('.diff button').forEach((b) => b.addEventListener('click', () => {
-      o.querySelectorAll('.diff button').forEach((x) => x.classList.remove('sel'));
+    const markMode = () => o.querySelectorAll<HTMLButtonElement>('.modes button').forEach((x) => x.classList.toggle('sel', x.dataset.m === this.mode));
+    o.querySelectorAll<HTMLButtonElement>('.modes button').forEach((b) => b.addEventListener('click', () => {
+      this.mode = b.dataset.m as Mode;
+      markMode();
+      this.g.audio?.click();
+    }));
+    try {
+      const m = localStorage.getItem('zc-mode');
+      if (m === 'teams' || m === 'ffa') this.mode = m;
+    } catch {
+      /* ignore */
+    }
+    markMode();
+    o.querySelectorAll<HTMLButtonElement>('.levels button').forEach((b) => b.addEventListener('click', () => {
+      o.querySelectorAll('.levels button').forEach((x) => x.classList.remove('sel'));
       b.classList.add('sel');
       this.difficulty = b.dataset.d as Difficulty;
       this.g.audio?.click();
@@ -227,7 +252,7 @@ export class Hud {
     })();
     if (saved) {
       this.difficulty = saved;
-      o.querySelectorAll<HTMLButtonElement>('.diff button').forEach((x) => x.classList.toggle('sel', x.dataset.d === saved));
+      o.querySelectorAll<HTMLButtonElement>('.levels button').forEach((x) => x.classList.toggle('sel', x.dataset.d === saved));
     }
     document.getElementById('tut-btn')!.addEventListener('click', () => {
       this.g.audio?.click();
@@ -236,12 +261,13 @@ export class Hud {
     document.getElementById('start-btn')!.addEventListener('click', () => {
       try {
         localStorage.setItem('zc-difficulty', this.difficulty);
+        localStorage.setItem('zc-mode', this.mode);
       } catch {
         /* ignore */
       }
       this.hideOverlay();
       this.g.audio?.click();
-      this.g.restart({ difficulty: this.difficulty });
+      this.g.restart({ difficulty: this.difficulty, mode: this.mode });
     });
   }
 
@@ -354,7 +380,9 @@ export class Hud {
     if (this.endShown && winner < 0) return;
     const me = this.g.human;
     const w = this.g.world;
-    const won = winner === me;
+    const won = winner >= 0 && w.allied(winner, me);
+    const teams = w.mode === 'teams';
+    const winners = winner < 0 ? '' : w.players.filter((p) => w.allied(p.id, winner)).map((p) => this.playerName(p.id)).join(' and ');
     const over = winner >= 0;
     this.endShown = true;
     if (won) this.g.audio?.victory();
@@ -364,20 +392,20 @@ export class Hud {
     const secs = Math.floor(w.time % 60);
     const rows = w.players.map((p, i) => {
       const s = p.stats;
-      const status = i === winner ? '<span class="win">Winner</span>' : p.alive ? '<span class="muted">Alive</span>' : `<span class="muted">Out at ${fmtTime(p.eliminatedTick / SIM_HZ)}</span>`;
-      return `<tr><td><span class="dot" style="background:${TEAM[i]}"></span>${this.playerName(i)}</td><td>${status}</td><td>${s.kills}</td><td>${s.losses}</td><td>${s.mineralsEarned}</td><td>${s.bunkersBuilt}</td><td>${s.bunkersLost}</td><td>${s.structuresDestroyed}</td><td>${s.nukes}</td><td>${s.score}</td></tr>`;
+      const status = winner >= 0 && w.allied(i, winner) ? '<span class="win">Winner</span>' : p.alive ? '<span class="muted">Alive</span>' : `<span class="muted">Out at ${fmtTime(p.eliminatedTick / SIM_HZ)}</span>`;
+      return `<tr class="${teams && i > 0 && w.players[i - 1].team !== p.team ? 'split' : ''}"><td><span class="dot" style="background:${TEAM[i]}"></span>${this.playerName(i)}</td><td>${status}</td><td>${s.kills}</td><td>${s.losses}</td><td>${s.mineralsEarned}</td><td>${s.bunkersBuilt}</td><td>${s.bunkersLost}</td><td>${s.structuresDestroyed}</td><td>${s.nukes}</td><td>${s.score}</td></tr>`;
     }).join('');
     const o = this.el.overlay;
     o.className = 'screen';
     o.innerHTML = `
       <div class="screen-card end ${won ? 'won' : 'lost'}">
         <h1>${won ? 'VICTORY' : 'DEFEAT'}</h1>
-        <p class="tag">${won ? 'Every enemy bunker is rubble. The zone is yours.' : over ? `${this.playerName(winner)} controls the zone.` : 'All of your bunkers have fallen.'}</p>
+        <p class="tag">${won ? 'Every enemy bunker is rubble. The zone is yours.' : over ? `${winners} ${teams ? 'control' : 'controls'} the zone.` : teams ? 'Your team has no bunkers left.' : 'All of your bunkers have fallen.'}</p>
         <p class="small muted">Match time ${mins}:${String(secs).padStart(2, '0')}</p>
         <table class="stats"><thead><tr><th>Player</th><th></th><th>Kills</th><th>Losses</th><th>Minerals earned</th><th>Bunkers built</th><th>Bunkers lost</th><th>Buildings razed</th><th>Nukes</th><th>Score</th></tr></thead><tbody>${rows}</tbody></table>
         <div class="screen-actions">
           <button id="again-btn" class="big-btn">Play again</button>
-          <button id="menu-btn" class="ghost-btn">Change difficulty</button>
+          <button id="menu-btn" class="ghost-btn">Change mode or difficulty</button>
           ${!over ? '<button id="watch-btn" class="ghost-btn">Keep watching</button>' : ''}
         </div>
       </div>`;
@@ -404,6 +432,8 @@ export class Hud {
       this.hintDone.clear();
     }
     this.onSelectionChange();
+    const partners = this.g.world.partners(this.g.human);
+    if (partners.length) this.notice(`${partners.map((p) => this.playerName(p.id)).join(' and ')} fights beside you. You see what your partner sees`, 'good');
   }
 
   closeOverlays(): boolean {
@@ -689,19 +719,34 @@ export class Hud {
     }
     this.el.nukes.textContent = String(p.nukes);
     this.el['nukes-res'].classList.toggle('none', !p.nukes);
-    const board = `<div class="pl head"><span></span><span></span><span>Bunkers</span><span>Kills</span><span>Score</span></div>${w.players.map((pl, i) =>
-      `<div class="pl ${pl.alive ? '' : 'dead'}"><span class="dot" style="background:${TEAM[i]}"></span><span class="nm">${this.playerName(i)}</span><span>${pl.bunkerCount}</span><span>${pl.stats.kills}</span><span>${pl.stats.score}</span></div>`).join('')}`;
-    if (this.el.players.innerHTML !== board) this.el.players.innerHTML = board;
+    const row = (i: number) => {
+      const pl = w.players[i];
+      const partner = i !== me && w.allied(i, me);
+      const give = partner && pl.alive && p.alive
+        ? `<button class="give${p.minerals < TRADE.step ? ' off' : ''}" data-to="${i}" title="Send ${TRADE.step} of your minerals to ${this.playerName(i)}"><i class="gem"></i>Send ${TRADE.step}</button>` : '';
+      return `<div class="pl ${pl.alive ? '' : 'dead'}"><span class="dot" style="background:${TEAM[i]}"></span><span class="nm">${this.playerName(i)}</span><span>${pl.bunkerCount}</span><span>${pl.stats.kills}</span><span>${pl.stats.score}</span></div>${give}`;
+    };
+    const teams = [...new Set(w.players.map((pl) => pl.team))];
+    const board = `<div class="pl head"><span></span><span></span><span>Bunkers</span><span>Kills</span><span>Score</span></div>${teams.map((t) =>
+      `<div class="team${w.mode === 'teams' ? ' pair' : ''}${t === p.team ? ' own' : ''}">${w.players.filter((pl) => pl.team === t).map((pl) => row(pl.id)).join('')}</div>`).join('')}`;
+    if (this.boardHtml !== board) this.el.players.innerHTML = this.boardHtml = board;
     this.renderTabs();
     this.renderSelection();
     this.renderCard();
     this.updateHint();
-    if (!p.alive && !this.elimShown) {
+    if (g.teamOut && !this.elimShown) {
       this.elimShown = true;
       this.g.audio?.defeat();
       this.showEnd(w.winner);
     }
   }
+}
+
+/** One dot per player, partners side by side, so a mode explains itself at a glance. */
+function modeDots(mode: Mode): string {
+  const { colors, teamSize } = MODES[mode];
+  const teams = Array.from({ length: colors.length / teamSize }, (_, t) => colors.slice(t * teamSize, (t + 1) * teamSize));
+  return teams.map((t) => `<span>${t.map((c) => `<b style="background:${c}"></b>`).join('')}</span>`).join('');
 }
 
 /** A small hangar seen from above: a square body with its open door at the bottom. */

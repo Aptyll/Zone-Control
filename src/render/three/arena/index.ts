@@ -49,7 +49,7 @@ export class ArenaMap {
   private crystals: PieceLayer[];
   private layers: PieceLayer[];
 
-  /** `team` holds the four player colors in linear RGB. */
+  /** `team` holds the color of each corner in linear RGB. */
   constructor(private gl: WebGLRenderer, scene: Scene, team: ReadonlyArray<readonly number[]>) {
     const symbols = symbolAtlas();
     const mat = pieceMaterial(symbols);
@@ -71,6 +71,11 @@ export class ArenaMap {
     this.crystals = [1, 3, 5].map((n) => new PieceLayer(crystalGeometry(n), mat, 64));
     this.layers = [this.hangars, this.aprons, this.depots, this.sensors, this.dishes, this.shields, this.turrets, this.turretGuns, this.gunSites, this.gunHulls, this.gantries, this.shutters, this.depotUpgrades, this.elites, this.tower, ...this.crystals];
     scene.add(this.floor.mesh, ...this.layers.map((l) => l.mesh));
+  }
+
+  /** New corner colors, when a match with other teams starts. */
+  setCorners(team: ReadonlyArray<readonly number[]>): void {
+    this.floor.setCorners(team);
   }
 
   /** Start of a frame: call before anything is added. */

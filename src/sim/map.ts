@@ -1,4 +1,4 @@
-import { MAP, START, TILE } from '../config';
+import { MAP, MODES, START, TILE, type Mode } from '../config';
 
 export interface Rock {
   x: number;
@@ -27,7 +27,7 @@ export function ringAt(x: number, y: number): number {
 /** Half-size of each ring's outer boundary measured from the map center, derived from the tiles. */
 export const RING_HALF: number[] = [0, 1, 2, 3].map((r) => MAP.size / 2 - r * TILE);
 
-/** Corner bay tiles in player order: 0 bottom left, 1 top left, 2 top right, 3 bottom right. */
+/** Corner bay tiles in team order: 0 bottom left, 1 top left, 2 top right, 3 bottom right. */
 const BAY_CORNERS: Array<[number, number]> = [
   [0, 1], // [column side, row side]: 0 = low edge, 1 = high edge
   [0, 0],
@@ -35,16 +35,16 @@ const BAY_CORNERS: Array<[number, number]> = [
   [1, 1],
 ];
 
-/** World rectangle [x0, y0, x1, y1] of a player's upgrade bay. */
-export function bayRect(player: number): [number, number, number, number] {
+/** World rectangle [x0, y0, x1, y1] of the upgrade bay in a team's corner. */
+export function bayRect(corner: number): [number, number, number, number] {
   const w = MAP.bayTiles * TILE;
-  const [cx, cy] = BAY_CORNERS[player];
+  const [cx, cy] = BAY_CORNERS[corner];
   const x0 = cx ? MAP.size - w : 0;
   const y0 = cy ? MAP.size - w : 0;
   return [x0, y0, x0 + w, y0 + w];
 }
 
-/** Which player's upgrade bay contains this point, or -1 if it is on the playfield. */
+/** Which corner's upgrade bay contains this point, or -1 if it is on the playfield. */
 export function bayAt(x: number, y: number): number {
   if (MAP.bayTiles <= 0) return -1;
   for (let p = 0; p < 4; p++) {
@@ -139,16 +139,16 @@ export function buildMap(): MapData {
 }
 
 /**
- * Starting bunker positions (tile centers) in player order. Player 0's tile comes from config;
- * each next player's is rotated a quarter turn clockwise around the map center.
+ * Starting bunker positions (tile centers) in player order. The first team's tiles come from config;
+ * each next team's are rotated a quarter turn clockwise around the map center.
  */
-export function startPositions(): Array<[number, number]> {
+export function startPositions(mode: Mode = 'ffa'): Array<[number, number]> {
   const n = MAP.tiles - 1;
   const out: Array<[number, number]> = [];
-  let [c, r] = START.tile;
-  for (let p = 0; p < 4; p++) {
-    out.push([(c + 0.5) * TILE, (r + 0.5) * TILE]);
-    [c, r] = [n - r, c];
+  let tiles = [START.tile, START.partnerTile].slice(0, MODES[mode].teamSize);
+  for (let corner = 0; corner < 4; corner++) {
+    for (const [c, r] of tiles) out.push([(c + 0.5) * TILE, (r + 0.5) * TILE]);
+    tiles = tiles.map(([c, r]) => [n - r, c]);
   }
   return out;
 }

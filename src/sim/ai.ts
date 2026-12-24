@@ -57,9 +57,9 @@ export class AIController {
   /** Money set aside for upgrades out of everything earned so far. */
   private upgradeBudget = 0;
   private earnedSeen = 0;
-  private readonly home: [number, number];
+  private home: [number, number] = [0, 0];
   /** Per-enemy random preference, rerolled every few minutes, so ties between equally distant enemies vary. */
-  private grudge = [0, 0, 0, 0];
+  private grudge: number[] = [];
   private grudgeUntil = 0;
   /** Detachment sent to a threatened bunker while the main army keeps its own goal. */
   private defenders = new Set<number>();
@@ -70,13 +70,13 @@ export class AIController {
     this.player = player;
     this.difficulty = difficulty;
     this.p = AI[difficulty];
-    this.home = startPositions()[player];
     // stagger AIs so they don't all think on the same tick
     this.nextThink = 10 + player * 7;
   }
 
   update(w: World): void {
     if (w.tick < this.nextThink || !w.players[this.player].alive || w.winner >= 0) return;
+    this.home = startPositions(w.mode)[this.player];
     this.nextThink = w.tick + Math.max(1, Math.round(this.p.thinkInterval * SIM_HZ));
     this.think(w);
   }
@@ -106,7 +106,7 @@ export class AIController {
     const out: Unit[] = [];
     for (let i = 0; i < w.unitHigh; i++) {
       const u = w.units[i];
-      if (!u.alive || u.owner === this.player || u.inside >= 0) continue;
+      if (!u.alive || w.allied(u.owner, this.player) || u.inside >= 0) continue;
       if (w.unitVisibleTo(this.player, u)) out.push(u);
     }
     return out;
@@ -117,15 +117,15 @@ export class AIController {
     const out: EnemyBunker[] = [];
     const seenOwners = new Set<number>();
     for (const s of w.structures) {
-      if (!s.alive || s.owner === this.player || s.type !== ST.Bunker) continue;
+      if (!s.alive || w.allied(s.owner, this.player) || s.type !== ST.Bunker) continue;
       const vis = w.structVisibilityFor(this.player, s);
       if (!vis) continue;
       seenOwners.add(s.owner);
       out.push({ id: s.id, x: s.x, y: s.y, owner: s.owner, hpFrac: vis === 1 ? s.hp / s.maxHp : 1 });
     }
-    const corners = startPositions();
+    const corners = startPositions(w.mode);
     for (const pl of w.players) {
-      if (pl.id === this.player || !pl.alive || seenOwners.has(pl.id)) continue;
+      if (w.allied(pl.id, this.player) || !pl.alive || seenOwners.has(pl.id)) continue;
       const [x, y] = corners[pl.id];
       // only assume the corner bunker exists until we have explored it
       if (w.fog.isVisible(this.player, x, y)) continue;
@@ -175,9 +175,12 @@ export class AIController {
     // --- defend: a bunker under attack with real enemies next to it
     let threatened: Structure | null = null;
     let threatValue = 0;
-    for (const b of myBunkers) {
+    // a partner's bunker counts too, a little less than our own
+    const partners = w.partners(this.player);
+    const guarded = partners.length ? myBunkers.concat(w.structures.filter((s) => s.alive && s.type === ST.Bunker && partners.some((p) => p.id === s.owner))) : myBunkers;
+    for (const b of guarded) {
       if (w.tick - b.lastHitTick > SIM_HZ * (3 + this.p.reactionDelay)) continue;
-      const v = this.sumValue(w, enemies, b.x, b.y, AI_RADIUS.threat);
+      const v = this.sumValue(w, enemies, b.x, b.y, AI_RADIUS.threat) * (b.owner === this.player ? 1 : AI_DEFEND.partnerShare);
       if (v > threatValue) {
         threatValue = v;
         threatened = b;
@@ -275,16 +278,18 @@ export class AIController {
     let leader = -1;
     let most = 0;
     for (const pl of w.players) {
-      if (pl.alive && pl.id !== this.player && pl.bunkerCount > most) {
+      if (pl.alive && !w.allied(pl.id, this.player) && pl.bunkerCount > most) {
         most = pl.bunkerCount;
         leader = pl.id;
       }
     }
     const home = nearest(myBunkers, cx, cy)!;
     if (w.tick >= this.grudgeUntil) {
-      this.grudge = this.grudge.map(() => w.rng.next());
+      this.grudge = w.players.map(() => w.rng.next());
       this.grudgeUntil = w.tick + 180 * SIM_HZ;
     }
+    // partners do more together: lean toward what a partner's army is already near
+    const helped = w.partners(this.player).length ? candidates.filter((b) => this.partnerNear(w, b)) : [];
     let best: EnemyBunker | null = null;
     let bestScore = -Infinity;
     // "Reachable": close enough to one of our bunkers. The reach grows with time, so early game is about
@@ -298,6 +303,7 @@ export class AIController {
       const dist = Math.hypot(b.x - cx, b.y - cy) * 0.6 + Math.hypot(b.x - home.x, b.y - home.y) * 0.4;
       let score = (1 - b.hpFrac) * 2 + 1 / (1 + dist / 50) + this.grudge[b.owner] * 0.08;
       if (this.difficulty !== 'easy' && b.owner === leader && most >= 3) score += 0.15;
+      if (helped.includes(b)) score += AI_DEFEND.joinPartner;
       if (score > bestScore) {
         bestScore = score;
         best = b;
@@ -316,6 +322,17 @@ export class AIController {
     if (!stillValid || (!hold && best.id !== t!.id)) {
       this.target = { x: best.x, y: best.y, id: best.id, since: w.tick };
     }
+  }
+
+  /** Whether a partner has a real force at this bunker. */
+  private partnerNear(w: World, b: EnemyBunker): boolean {
+    let n = 0;
+    const r2 = AI_RADIUS.enemies ** 2;
+    for (let i = 0; i < w.unitHigh; i++) {
+      const u = w.units[i];
+      if (u.alive && u.owner !== this.player && u.type !== UT.Builder && w.allied(u.owner, this.player) && (u.x - b.x) ** 2 + (u.y - b.y) ** 2 < r2) n++;
+    }
+    return n >= AI_DEFEND.joinMin;
   }
 
   /** Keeps a detachment on a threatened bunker: nearest units until their value covers the threat. */
@@ -392,7 +409,7 @@ export class AIController {
       for (const e of enemies) near = Math.min(near, w.unitEdgeDist(u, e));
       if (near < SIEGE.deployed.minRange + 1) continue;
       for (const s of w.structures) {
-        if (s.alive && s.owner !== this.player && w.structVisibilityFor(this.player, s) === 1) near = Math.min(near, w.distToStruct(s, u.x, u.y) - u.radius);
+        if (s.alive && !w.allied(s.owner, this.player) && w.structVisibilityFor(this.player, s) === 1) near = Math.min(near, w.distToStruct(s, u.x, u.y) - u.radius);
       }
       if (near <= range) ids.push(u.id);
     }
@@ -564,7 +581,7 @@ export class AIController {
         if (threat > armyValue * 0.5 + 2) continue;
         let enemyBuildingNear = false;
         for (const s of w.structures) {
-          if (s.alive && s.owner !== this.player && w.structVisibilityFor(this.player, s) > 0 && Math.hypot(s.x - sx, s.y - sy) < 22) {
+          if (s.alive && !w.allied(s.owner, this.player) && w.structVisibilityFor(this.player, s) > 0 && Math.hypot(s.x - sx, s.y - sy) < 22) {
             enemyBuildingNear = true;
             break;
           }
@@ -671,10 +688,10 @@ export class AIController {
       return v;
     };
     const score = (x: number, y: number): number => {
-      for (const s of w.structures) if (s.alive && s.owner === this.player && share(w.distToStruct(s, x, y)) > 0) return -1;
+      for (const s of w.structures) if (s.alive && w.allied(s.owner, this.player) && share(w.distToStruct(s, x, y)) > 0) return -1;
       let v = worth(enemies, x, y) - 1.5 * worth(army, x, y); // it hits our own units too
       for (const s of w.structures) {
-        if (!s.alive || s.owner === this.player || s.type !== ST.Bunker || w.structVisibilityFor(this.player, s) !== 1) continue;
+        if (!s.alive || w.allied(s.owner, this.player) || s.type !== ST.Bunker || w.structVisibilityFor(this.player, s) !== 1) continue;
         // a bunker the blast would finish is worth it by itself
         if (s.hp <= NUKE.structDamage * share(w.distToStruct(s, x, y)) * 0.95) v += this.p.nukeMinValue * 1.5;
       }
@@ -695,7 +712,7 @@ export class AIController {
     // sample enemy positions as clump centers
     const stride = Math.max(1, Math.floor(enemies.length / 30));
     for (let i = 0; i < enemies.length; i += stride) consider(enemies[i].x, enemies[i].y);
-    for (const s of w.structures) if (s.alive && s.owner !== this.player && s.type === ST.Bunker && s.hp < NUKE.structDamage) consider(s.x, s.y);
+    for (const s of w.structures) if (s.alive && !w.allied(s.owner, this.player) && s.type === ST.Bunker && s.hp < NUKE.structDamage) consider(s.x, s.y);
     const b = best as { x: number; y: number; score: number } | null;
     if (b && b.score >= this.p.nukeMinValue) w.issueNuke(this.player, b.x, b.y);
   }

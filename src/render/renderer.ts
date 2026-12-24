@@ -8,7 +8,7 @@ import type { Structure } from '../sim/entities';
 import { WATCHTOWER_RADIUS } from '../sim/map';
 import type { Game } from '../game';
 import type { Camera } from './camera';
-import { GROUND, TEAM, TEAM_DARK, TEAM_LIGHT, healthColor, rgba } from './palette';
+import { GROUND, TEAM, TEAM_DARK, TEAM_LIGHT, cornerColor, healthColor, rgba } from './palette';
 import { traceUnitShape } from './shapes';
 import { steamPuffs } from './steam';
 import { symbolCanvas } from './symbols';
@@ -135,14 +135,14 @@ export class Renderer {
       if (sx > cam.w || sy > cam.h || sx + w < 0 || sy + h < 0) continue;
       ctx.fillStyle = GROUND.bay;
       ctx.fillRect(sx, sy, w, h);
-      ctx.fillStyle = rgba(TEAM[p], 0.12);
+      ctx.fillStyle = rgba(cornerColor(p), 0.12);
       ctx.fillRect(sx, sy, w, h);
       // hazard stripes mark it as off limits
       ctx.save();
       ctx.beginPath();
       ctx.rect(sx, sy, w, h);
       ctx.clip();
-      ctx.strokeStyle = rgba(TEAM[p], 0.16);
+      ctx.strokeStyle = rgba(cornerColor(p), 0.16);
       ctx.lineWidth = Math.max(2, 0.8 * z);
       for (let d = -h; d < w; d += 3 * z) {
         ctx.beginPath();
@@ -151,11 +151,11 @@ export class Renderer {
         ctx.stroke();
       }
       ctx.restore();
-      ctx.strokeStyle = rgba(TEAM[p], 0.6);
+      ctx.strokeStyle = rgba(cornerColor(p), 0.6);
       ctx.lineWidth = Math.max(1, 0.2 * z);
       ctx.strokeRect(sx + 0.5, sy + 0.5, w - 1, h - 1);
       if (z >= 5) {
-        ctx.fillStyle = rgba(TEAM[p], 0.75);
+        ctx.fillStyle = rgba(cornerColor(p), 0.75);
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.font = `700 ${Math.max(10, Math.min(20, 1.4 * z))}px Rajdhani, "Segoe UI", system-ui, sans-serif`;

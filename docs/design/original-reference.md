@@ -23,7 +23,23 @@ Units: `U` is one distance unit of the original. Its tiles are 10 wide and ours 
 | Things that block sight around the center 2 x 2 | A ring units can walk through. We draw it as steam vents. | [File], look is [Ours] |
 | Out of the match | When you have no bunkers. Your units vanish. | [File] |
 | Time limit | None by default | [File] |
-| Modes | Lobby default is 2v2v2v2. Free for all with four players is also a real mode, and is what we have. | [File] |
+| Modes | 2v2v2v2 is the lobby default and ours. Free for all with four players (the original's 1v1v1v1) is our second choice. It also has 1v1, 2v2, 4v4 and 3v3v3v3, which we do not. | [File] |
+
+## Teams (2v2v2v2)
+
+| Rule | Value | Source |
+| --- | --- | --- |
+| Start | Partners start on either side of the same corner, with a full set of their own: bunker, builder, 50 minerals, 1 nuke | [File] |
+| Vision | Shared both ways, including sensor towers and the watchtower | [File] |
+| Fighting | Partners cannot attack each other. Nukes and explosions still hurt them. | [File], [Base] |
+| Giving minerals | To a partner, in steps of 250, from the start of the match | [File] |
+| A player with no bunkers | Is out. Units vanish and the minerals are split between living partners. | [File] |
+| Winning | The last team with a bunker wins, both partners together | [File] |
+| Shield towers | Also cover a partner's units and buildings | [File] |
+| Repairs | A builder can repair a partner's finished buildings, and pays for it | [Base] |
+| Killing a partner's unit with a nuke | Pays nothing and is not a kill | [Ours], the file does not settle it |
+| Which corner | The human always starts bottom left. The original picks at random by default. | [Ours] |
+| Colors | Two shades of one hue per team. The original does this in its anonymous mode. | [File] |
 
 ## Economy and supply
 
@@ -104,13 +120,19 @@ All infantry share them. Levels cost 25 for the first and 25 more for each next 
 Do not add to this list without Noah's OK.
 
 **Missing from ours**
-- Teams, and sharing minerals between teammates.
+- Random starting corners.
 - Rallying onto a unit, so that new soldiers follow it.
 - Separate upgrade buildings. Ours are all on key 4.
 
 **Different in ours**
 - The depot's footprint is a square, and the Howitzer's size follows our model.
 - Names, look, sounds and texts are our own, on purpose.
+
+**Not settled: which lobby settings a normal match uses**
+
+The map file's own defaults do not match what we built in two places. A published game can override them, so this needs the lobby presets to settle.
+- **Crystals.** The file's default reward is "Zone Control", not crystals: the last player to hold a tile owns it, and a random line of 8 tiles pays its owners 1 mineral each, checked every 2 s. Crystals are the "Mineral Shards" setting.
+- **Upgrade cap.** The file's default is 20. A 2019 patch note says the default became 30, which is what we use.
 
 **Only in ours**
 - Computer opponents with three difficulties. On Easy they leave the player alone for the first 3 minutes.

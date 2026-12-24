@@ -191,6 +191,8 @@ export interface PlayerStats {
 
 export class Player {
   readonly id: number;
+  /** Players on the same team are allies. In free for all everyone is a team of one. */
+  readonly team: number;
   minerals = 0;
   alive = true;
   eliminatedTick = -1;
@@ -209,8 +211,9 @@ export class Player {
     bunkersBuilt: 1, bunkersLost: 0, structuresDestroyed: 0, nukes: 0, score: 0, peakArmy: 0,
   };
 
-  constructor(id: number) {
+  constructor(id: number, team = id) {
     this.id = id;
+    this.team = team;
   }
 
   level(id: string): number {
@@ -234,7 +237,9 @@ export type SimEvent =
   | { t: 'nukeBought'; owner: number }
   | { t: 'nukeLaunch'; owner: number; x: number; y: number }
   | { t: 'nukeBlast'; owner: number; x: number; y: number; kills: number; minerals: number }
-  | { t: 'eliminated'; player: number; by: number }
+  /** `shared`: minerals each living partner got. */
+  | { t: 'eliminated'; player: number; by: number; shared: number }
+  | { t: 'gift'; from: number; to: number; amount: number }
   | { t: 'gameOver'; winner: number }
   | { t: 'underAttack'; owner: number; x: number; y: number }
   | { t: 'error'; owner: number; msg: string };

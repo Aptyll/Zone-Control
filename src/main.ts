@@ -5,7 +5,11 @@ import { Hud } from './ui/hud';
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const minimap = document.getElementById('minimap') as HTMLCanvasElement;
 const params = new URLSearchParams(location.search);
-const game = new Game(canvas, minimap, { difficulty: 'normal', seed: params.has('seed') ? Number(params.get('seed')) : undefined });
+const game = new Game(canvas, minimap, {
+  difficulty: 'normal',
+  mode: params.get('mode') === 'ffa' ? 'ffa' : 'teams',
+  seed: params.has('seed') ? Number(params.get('seed')) : undefined,
+});
 game.audio = new Sfx();
 game.hud = new Hud(game, document.getElementById('hud')!);
 game.start();
