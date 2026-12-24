@@ -10,7 +10,7 @@ import { createTerrain, createWater } from './land';
 import { shared } from './shading';
 import { YARD_MODELS, yardSpots } from './yard';
 
-const STRUCT_MODEL: Record<number, string> = { [ST.Bunker]: 'bunker', [ST.Depot]: 'depot', [ST.Sensor]: 'sensor', [ST.Shield]: 'shield' };
+const STRUCT_MODEL: Record<number, string> = { [ST.Bunker]: 'bunker', [ST.Depot]: 'depot', [ST.Sensor]: 'sensor', [ST.Shield]: 'shield', [ST.Turret]: 'shield', [ST.GunSite]: 'depot' }; // the last two have no quarry model
 
 /** Harrow Quarry: the forge art set's board, structures and surroundings. Loads in the background and appears when ready. */
 export class ForgeMap {

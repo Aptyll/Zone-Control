@@ -12,11 +12,15 @@ const { chromium } = require('playwright');
   await page.mouse.move(720, 450);
   await page.waitForTimeout(800);
   // fast forward so there is an army, and give minerals for builder and upgrade keys
-  await page.evaluate(() => { const g = window.game; for (let i = 0; i < 30 * 20; i++) { for (const a of g.ais) a.update(g.world); g.world.step(); } g.world.events.length = 0; g.world.players[0].minerals = 5000; g.world.players[0].nukeReadyTick = 0; });
+  await page.evaluate(() => { const g = window.game; for (let i = 0; i < 20 * 20; i++) { for (const a of g.ais) a.update(g.world); g.world.step(); } g.world.events.length = 0;
+    // a second bunker and an elite one, so every button is available
+    g.world.addStructure(0, 0, 62.5, 187.5, true).elite = true; g.world.recountPlayers();
+    g.world.players[0].minerals = 20000; });
   const st = () => page.evaluate(() => { const g = window.game; return {
     sel: g.selection.size, selS: g.selStructs.size, builderSel: g.selectionHasBuilder(), mode: g.input.mode.kind, upg: !!g.hud.upgradesOpen,
     paused: g.paused, muted: g.audio.muted, camX: +g.cam.x.toFixed(2), camY: +g.cam.y.toFixed(2), minerals: g.world.players[0].minerals,
-    help: !!document.querySelector('.help'), w0: g.world.players[0].level('w0'), a0: g.world.players[0].level('a0') }; });
+    help: !!document.querySelector('.help'), weapons: g.world.players[0].level('weapons'), armor: g.world.players[0].level('armor'), auto: g.world.players[0].autoBuy.has('armor'),
+    nukes: g.world.players[0].nukes, view: g.hud.card.view(), tick: g.world.tick, builders: g.world.units.filter((u) => u.alive && u.owner === 0 && u.type === 5).length }; });
   const results = [];
   const check = (name, ok, s) => results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : ' ' + JSON.stringify(s)}`);
   const press = async (k, wait = 80) => { await page.keyboard.press(k); await page.waitForTimeout(wait); return st(); };
@@ -29,16 +33,22 @@ const { chromium } = require('playwright');
   check('Space centers on selection', s.camX !== c0.camX || s.camY !== c0.camY, s);
   s = await press('2'); check('2 selects bunkers', s.selS > 0 && s.sel === 0, s);
   s = await press('3'); check('3 selects builder', s.builderSel, s);
-  for (const [k, mode] of [['b', 'build'], ['v', 'build'], ['c', 'build'], ['x', 'build'], ['n', 'nuke']]) {
+  for (const [k, mode] of [['z', 'build'], ['x', 'build'], ['c', 'build'], ['v', 'build'], ['b', 'build'], ['g', 'build'], ['r', 'repair'], ['n', 'nuke']]) {
     s = await press(k); check(`${k.toUpperCase()} (builder) enters ${mode} mode`, s.mode === mode, s); await press('Escape');
   }
-  const m0 = (await st()).minerals; s = await press('h'); check('H trains a second builder (spends 100)', s.minerals === m0 - 100, s);
-  await page.evaluate(() => { for (let i = 0; i < 30 * 10; i++) window.game.world.step(); window.game.world.events.length = 0; });
-  s = await press('3'); const m1 = s.minerals; s = await press('z'); check('Z builds a Howitzer (spends 200)', s.minerals === m1 - 200, s);
-  s = await press('4'); check('4 opens upgrades', s.upg, s);
-  s = await press('q'); check('Q buys Trooper weapons', s.w0 === 1, s);
-  s = await press('a'); check('A buys Trooper armor while the menu is open', s.a0 === 1, s);
+  s = await press('e'); check('E calls a second builder', s.builders === 2, s);
+  s = await press('2'); check('2 shows the bunker card', s.view === 'bunker', s);
+  s = await press('z'); check('Z orders an elite bunker', await page.evaluate(() => window.game.world.structures.some((q) => q.owner === 0 && q.morph === 'elite')), s);
+  s = await press('4'); check('4 opens upgrades', s.upg && s.view === 'upgrades', s);
+  s = await press('w'); check('W buys infantry weapons', s.weapons === 1, s);
+  s = await press('q'); check('Q buys infantry armor', s.armor === 1, s);
+  await page.click('[data-up="armor"]', { button: 'right' }); s = await st(); check('right-click turns automatic buying on', s.auto, s);
+  await page.click('[data-up="armor"]', { button: 'right' }); s = await st(); check('and off again', !s.auto, s);
+  await page.click('[data-up="range"]'); check('left-click buys', await page.evaluate(() => window.game.world.players[0].level('range') === 1), s);
+  const n0 = (await st()).nukes; s = await press('n'); check('N buys a nuke', s.nukes === n0 + 1, s);
   s = await press('4'); check('4 closes upgrades', !s.upg, s);
+  await page.click('[data-tab="1"]'); s = await st(); check('the Army tab selects the army', s.view === 'army' && s.sel > 0, s);
+  s = await press('h'); check('H holds position', await page.evaluate(() => { const g = window.game; return [...g.selection].some((id) => g.world.units[id].hold); }), s);
   s = await press('p'); check('P pauses', s.paused, s); s = await press('p'); check('P resumes', !s.paused, s);
   const mu = (await st()).muted; s = await press('m'); check('M toggles mute', s.muted !== mu, s); await press('m');
   s = await press('F1'); check('F1 opens help', s.help, s); s = await press('Escape'); check('Esc closes help', !s.help, s);

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { DT, NUKE, SIM_HZ, ST, TUTORIAL, UT } from '../src/config';
+import { DT, SIM_HZ, ST, TUTORIAL, UT } from '../src/config';
 import { World } from '../src/sim/world';
 import { TutorialDirector, type TutorialHost } from '../src/tutorial/director';
-import { ENEMY, centroid, nukeTarget, setupTutorialWorld, type TutorialWorld } from '../src/tutorial/setup';
+import { ENEMY, centroid, setupTutorialWorld, type TutorialWorld } from '../src/tutorial/setup';
 
 /** A stand-in for the game UI: tests flip these flags the way key presses would. */
 class FakeHost implements TutorialHost {
@@ -187,18 +187,16 @@ describe('tutorial safety', () => {
     expect(eb.hp).toBe(eb.maxHp);
   });
 
-  it('the training nuke never lands close enough to hurt a player building', () => {
+  it('a nuke that misses the squad is replaced, so nobody gets stuck', () => {
     const r = rig();
-    // put the whole army right on top of the home bunker, the worst case
-    const home = r.w.structById(r.tw.homeBunker)!;
-    for (const id of army(r.w)) {
-      r.w.units[id].x = home.x + 1;
-      r.w.units[id].y = home.y - home.half - 1;
-    }
-    const t = nukeTarget(r.w, r.tw);
-    for (const s of r.w.structures) {
-      if (s.alive && s.owner === 0) expect(r.w.distToStruct(s, t.x, t.y)).toBeGreaterThanOrEqual(NUKE.radius);
-    }
+    while (r.d.step?.id !== 'nuke') r.d.skip();
+    run(r, 0.2);
+    r.w.players[0].nukes = 0;
+    r.w.detonate(0, 150, 60);
+    run(r, 0.2);
+    expect(r.d.phase).toBe('active');
+    expect(r.w.players[0].nukes).toBe(1);
+    expect(r.d.nudge()).toMatch(/missed/i);
   });
 });
 
@@ -274,27 +272,19 @@ describe('tutorial playthrough', () => {
 
     waitFor(r, 'upgrade-buy');
     think();
-    expect(w.issueUpgrade(0, 'w0')).toBe(true);
+    expect(w.issueUpgrade(0, 'weapons')).toBe(true);
     until(r, 5);
-    expect(w.players[0].level('w0')).toBe(1);
+    expect(w.players[0].level('weapons')).toBe(1);
 
     waitFor(r, 'nuke');
     expect(host.upgrades).toBe(false); // the step closes the upgrades panel
-    host.army = true;
-    let dodged = false;
-    until(r, 20, () => {
+    until(r, 60, () => {
       const at = d.mem.nukeAt;
-      if (!at || dodged) return;
-      // run straight away from the blast center
-      const c = centroid(w, 0)!;
-      const dx = c.x - at.x;
-      const dy = c.y - at.y;
-      const l = Math.hypot(dx, dy) || 1;
-      moveTo(c.x + (dx / l) * 25, c.y + (dy / l) * 25);
-      dodged = true;
+      if (at && w.players[0].nukes && w.units[builderId(w)].order === 0) w.issueNuke(0, at.x, at.y);
     });
-    expect(d.mem.nukeAt).not.toBeNull();
-    expect(dodged).toBe(true);
+    expect(d.mem.nukeKills).toBeGreaterThan(TUTORIAL.nukeSquad / 2);
+    expect(d.mem.lostToNuke).toBeLessThan(5);
+    host.army = true;
 
     waitFor(r, 'destroy');
     think();

@@ -1,4 +1,4 @@
-import { MAP, MAX_PLAYERS, SENSOR, STRUCT_STATS, ST, UNIT_STATS, WATCHTOWER } from '../config';
+import { MAP, MAX_PLAYERS, SENSOR, SIGHT_BLOCK, STRUCT_STATS, ST, UNIT_STATS, WATCHTOWER } from '../config';
 import type { Structure, Unit } from './entities';
 
 /**
@@ -16,6 +16,8 @@ export class Fog {
   towerHolders: boolean[] = [false, false, false, false];
   /** Completed sensor towers per player. */
   sensors: Structure[][] = [[], [], [], []];
+  /** Spots a script (the tutorial) keeps in view for a player. */
+  readonly reveals: Array<{ player: number; x: number; y: number; radius: number }> = [];
   version = 0;
 
   constructor() {
@@ -32,7 +34,7 @@ export class Fog {
    * Marks every cell whose center lies within `radius` of (x, y). Testing exact positions against
    * cell centers keeps vision mirror-symmetric, so no corner of the map sees farther than another.
    */
-  private stamp(p: number, x: number, y: number, radius: number): void {
+  private stamp(p: number, x: number, y: number, radius: number, overVents = false): void {
     const vis = this.visible[p];
     const exp = this.explored[p];
     const w = this.w;
@@ -46,12 +48,14 @@ export class Fog {
     const x1 = Math.min(w - 1, Math.floor(fx + rc));
     const y0 = Math.max(0, Math.ceil(fy - rc));
     const y1 = Math.min(w - 1, Math.floor(fy + rc));
+    const vents = !overVents && ventsMatter(x, y, radius);
     for (let cy = y0; cy <= y1; cy++) {
       const dy2 = (cy - fy) ** 2;
       if (dy2 > r2) continue;
       const row = cy * w;
       for (let cx = x0; cx <= x1; cx++) {
         if ((cx - fx) ** 2 + dy2 > r2) continue;
+        if (vents && ventsBetween(x, y, (cx + 0.5) * cs, (cy + 0.5) * cs)) continue;
         vis[row + cx] = 1;
         exp[row + cx] = 1;
       }
@@ -70,6 +74,7 @@ export class Fog {
       this.stamp(u.owner, u.x, u.y, UNIT_STATS[u.type].sight);
       if ((u.x - c) ** 2 + (u.y - c) ** 2 <= tr2) this.towerHolders[u.owner] = true;
     }
+    for (const r of this.reveals) this.stamp(r.player, r.x, r.y, r.radius);
     this.sensors = [[], [], [], []];
     for (const s of structures) {
       if (!s.alive) continue;
@@ -77,7 +82,7 @@ export class Fog {
       if (s.built && s.type === ST.Sensor) this.sensors[s.owner].push(s);
     }
     for (let p = 0; p < MAX_PLAYERS; p++) {
-      if (this.towerHolders[p]) this.stamp(p, c, c, WATCHTOWER.visionRadius);
+      if (this.towerHolders[p]) this.stamp(p, c, c, WATCHTOWER.visionRadius, true);
     }
     // remember structures that are currently in sight
     for (const s of structures) {
@@ -126,4 +131,35 @@ export class Fog {
     for (const s of this.sensors[p]) if ((s.x - x) ** 2 + (s.y - y) ** 2 <= r2) return true;
     return false;
   }
+}
+
+const C = MAP.size / 2;
+
+/** Whether the steam vents around the center zone can hide anything from a viewer here. */
+function ventsMatter(x: number, y: number, radius: number): boolean {
+  const d = Math.max(Math.abs(x - C), Math.abs(y - C)) - SIGHT_BLOCK.half;
+  // standing in the steam: sees both sides
+  return Math.abs(d) > SIGHT_BLOCK.width / 2 && Math.abs(d) <= radius;
+}
+
+/** True if the line from a viewer to a point crosses the square of vents. */
+function ventsBetween(x: number, y: number, tx: number, ty: number): boolean {
+  const h = SIGHT_BLOCK.half;
+  const inside = Math.max(Math.abs(x - C), Math.abs(y - C)) < h;
+  const targetInside = Math.max(Math.abs(tx - C), Math.abs(ty - C)) < h;
+  if (inside || targetInside) return inside !== targetInside;
+  // both outside: the line is blocked if it passes through the square
+  let t0 = 0;
+  let t1 = 1;
+  for (const [o, d] of [[x - C, tx - x], [y - C, ty - y]]) {
+    if (d === 0) {
+      if (Math.abs(o) >= h) return false;
+      continue;
+    }
+    const a = (-h - o) / d;
+    const b = (h - o) / d;
+    t0 = Math.max(t0, Math.min(a, b));
+    t1 = Math.min(t1, Math.max(a, b));
+  }
+  return t0 < t1;
 }

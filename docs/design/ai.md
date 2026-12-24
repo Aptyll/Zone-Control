@@ -1,5 +1,7 @@
 # AI design
 
+> **Updated 2026-12-24.** The rules now match the original game ([original-reference.md](original-reference.md)). What the AI really uses is the `AI` block in `src/config.ts` and `src/sim/ai.ts`. Since then: army value is counted in healthy Troopers; a nuke costs 3,500, so AIs keep their first one until 8 to 15 minutes in (`nukeFrom`) unless a bunker is about to fall; Easy leaves the human alone for 3 minutes. The older numbers below are history. **Known weak spots [Measured]:** AIs rarely build elite bunkers or Howitzers (0 to 2 per match) and almost never buy a second nuke.
+
 **[Spec]** Three difficulty levels. Each AI rallies toward its target, attack-moves at the weakest reachable enemy bunker, retreats when its local army value is under 60% of the enemy's, buys a bunker in the innermost ring it can hold or else the cheapest upgrade, nukes large enemy clumps or low bunkers but never its own army, and grabs crystals with a few idle units. No vision or income cheats at normal difficulty.
 
 Tags are explained in [../DESIGN.md](../DESIGN.md).

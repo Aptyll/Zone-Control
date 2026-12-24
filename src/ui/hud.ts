@@ -1,30 +1,22 @@
 import {
-  BUILD, NUKE, PLAYER_NAMES, RING_NAMES, RING_SPAWN, SIEGE, SIM_HZ, ST, STRUCT_STATS, UNIT_STATS, UPGRADES, UT,
-  COMBAT_TYPES, type Difficulty, type UnitType,
+  NUKE, PLAYER_NAMES, RING_NAMES, RING_SPAWN, SIM_HZ, ST, STRUCT_STATS, UNIT_STATS, UPGRADES, UT, type Difficulty, type UnitType,
 } from '../config';
 import type { Game } from '../game';
 import { TEAM } from '../render/palette';
+import { SYMBOL, symbolCanvas } from '../render/symbols';
+import { Order } from '../sim/entities';
 import { unitIcon } from '../render/shapes';
 import { startTutorial, tutorialDone } from '../tutorial';
+import { CommandCard, bunkerStatus, type Cell } from './card';
 
 type NoticeKind = 'info' | 'good' | 'warn' | 'bad' | 'big';
-
-interface BuildButton {
-  key: string;
-  label: string;
-  cost: () => number;
-  tip: string;
-  kind: 'struct' | 'unit' | 'nuke';
-  struct?: number;
-  unit?: UnitType;
-}
 
 const HINTS: Array<{ id: string; text: string; done: string[] }> = [
   { id: 'army', text: 'Your bunker spawns <b>Troopers</b> for free, forever. Press <kbd>1</kbd> to select your whole army.', done: ['army'] },
   { id: 'move', text: '<b>Right-click</b> to move. Press <kbd>A</kbd> then <b>left-click</b> to attack-move: units stop to fight on the way.', done: ['move', 'attack'] },
-  { id: 'rally', text: 'Press <kbd>2</kbd> to select your bunkers, then <b>right-click</b> to set a rally point. New units attack-move there.', done: ['rally'] },
-  { id: 'builder', text: 'Kills pay minerals. Press <kbd>3</kbd> for your Builder, then <kbd>B</kbd> to place a bunker. <b>Inner rings spawn stronger units.</b>', done: ['builder', 'placed'] },
-  { id: 'upgrades', text: 'Press <kbd>4</kbd> for upgrades. Destroy every enemy bunker to win. Good luck, commander!', done: ['upgrades'] },
+  { id: 'rally', text: 'Press <kbd>2</kbd> to select your bunkers, then <b>right-click</b> the ground. New soldiers walk there and fight on the way.', done: ['rally'] },
+  { id: 'builder', text: 'Kills pay minerals. Press <kbd>3</kbd> for your Builder, then <kbd>Z</kbd> to place a bunker. <b>Inner tiles make stronger units.</b>', done: ['builder', 'placed'] },
+  { id: 'upgrades', text: 'Press <kbd>4</kbd> for upgrades: cheap at first, and they help every soldier. Destroy every enemy bunker to win. Good luck, commander!', done: ['upgrades'] },
 ];
 
 export class Hud {
@@ -39,6 +31,9 @@ export class Hud {
   private noticeKeys = new Map<string, number>();
   private lastSelKey = '';
   private lastCardKey = '';
+  private card!: CommandCard;
+  private cells: Cell[] = [];
+  private boardOpen = true;
   private icons: Record<string, HTMLCanvasElement> = {};
   private endShown = false;
   private elimShown = false;
@@ -65,26 +60,27 @@ export class Hud {
   private build(): void {
     const r = this.root;
     r.insertAdjacentHTML('beforeend', `
-      <div id="topleft" class="panel">
-        <div class="row"><span id="clock">00:00</span><button id="help-btn" class="icon-btn" data-tip="Controls (F1)">?</button><button id="mute-btn" class="icon-btn" data-tip="Mute sound (M)">♪</button><button id="pause-btn" class="icon-btn" data-tip="Pause (P)">❚❚</button></div>
-        <div id="players"></div>
-      </div>
+      <div id="console"></div>
+      <div id="topleft"><button id="help-btn" class="icon-btn" data-tip="Controls (F1)">?</button><button id="mute-btn" class="icon-btn" data-tip="Mute sound (M)">♪</button><button id="pause-btn" class="icon-btn" data-tip="Pause (P)">❚❚</button><div id="fps"></div></div>
       <div id="resources" class="panel">
-        <div class="res" data-tip="Minerals. Earn them from kills and crystals."><span class="gem"></span><span id="minerals">0</span></div>
-        <div class="res" data-tip="Supply used / cap. Bunkers pause spawning at the cap. Bunkers add 5, depots add 10."><span class="sup"></span><span id="supply">0/50</span></div>
-        <div id="fps"></div>
+        <div class="res" data-tip="Minerals. Everyone gets 5 every 3 seconds. Kills and crystals pay more."><span class="gem"></span><span id="minerals">0</span></div>
+        <div class="res" data-tip="Soldiers / room for soldiers. At the limit your bunkers wait. Each bunker and depot adds 5."><span class="sup"></span><span id="supply">0/50</span></div>
+        <div class="res" id="nukes-res" data-tip="Nukes ready to use. Press 3 for the Builder, then N."><span class="nuk">☢</span><span id="nukes">1</span></div>
+        <button id="board-btn" data-tip="Show or hide the scoreboard (Tab)">Scoreboard</button>
       </div>
+      <div id="players" class="panel"></div>
+      <div id="clockbar"><span id="clock">00:00</span></div>
+      <div id="tabs"></div>
       <div id="notices"></div>
       <div id="hint" class="panel hidden"><div id="hint-text"></div><button id="hint-close" class="icon-btn" data-tip="Hide tips">✕</button></div>
-      <div id="selpanel" class="panel"><div id="sel-title"></div><div id="sel-body"></div></div>
+      <div id="selpanel" class="panel"><div id="sel-title"></div><div id="sel-body"></div><div id="sel-badges"></div></div>
       <div id="cmdcard" class="panel"></div>
-      <div id="upgrades" class="panel hidden"></div>
       <div id="modebar" class="hidden"></div>
       <div id="overlay" class="hidden"></div>
       <div id="tooltip" class="hidden"></div>
     `);
-    for (const id of ['topleft', 'clock', 'players', 'minerals', 'supply', 'notices', 'hint', 'hint-text', 'selpanel',
-      'sel-title', 'sel-body', 'cmdcard', 'upgrades', 'overlay', 'modebar', 'fps', 'mute-btn', 'pause-btn', 'help-btn']) {
+    for (const id of ['topleft', 'clock', 'players', 'minerals', 'supply', 'nukes', 'nukes-res', 'board-btn', 'tabs', 'notices', 'hint', 'hint-text', 'selpanel',
+      'sel-title', 'sel-body', 'sel-badges', 'cmdcard', 'overlay', 'modebar', 'fps', 'mute-btn', 'pause-btn', 'help-btn']) {
       this.el[id] = document.getElementById(id)!;
     }
     this.tooltip = document.getElementById('tooltip')!;
@@ -95,7 +91,28 @@ export class Hud {
     });
     this.el['pause-btn'].addEventListener('click', () => this.g.togglePause());
     this.el['help-btn'].addEventListener('click', () => this.showHelp());
+    this.el['board-btn'].addEventListener('click', () => this.toggleBoard());
+    this.card = new CommandCard(this.g, () => this.upgradesOpen, (msg) => this.notice(msg, 'warn', msg));
+    // pointerdown, so a redraw between press and release never swallows a click
+    this.el.cmdcard.addEventListener('pointerdown', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-cell]');
+      const c = b && this.cells[Number(b.dataset.cell)];
+      if (!c) return;
+      e.preventDefault();
+      if (e.button === 2) {
+        c.auto?.toggle();
+        this.g.audio?.click();
+      } else this.press(c);
+      this.renderCard();
+    });
+    this.el.tabs.addEventListener('pointerdown', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-tab]');
+      if (!b) return;
+      e.preventDefault();
+      [() => this.g.selectArmy(), () => this.g.selectBunkers(), () => this.g.selectBuilders(), () => this.toggleUpgrades(), () => this.g.selectHowitzers()][Number(b.dataset.tab) - 1]();
+    });
     window.addEventListener('keydown', (e) => {
+      if (e.key === 'Tab' && this.g.playing) this.toggleBoard();
       if (e.key === 'F1') {
         e.preventDefault();
         this.showHelp();
@@ -120,6 +137,19 @@ export class Hud {
       this.tooltip.style.left = `${x}px`;
       this.tooltip.style.top = `${y}px`;
     });
+    for (const [name, kind] of [['up', SYMBOL.Upgrade]] as const) {
+      const c = symbolCanvas(kind, 52);
+      const tinted = document.createElement('canvas');
+      tinted.width = tinted.height = 52;
+      tinted.style.width = tinted.style.height = '26px';
+      const x = tinted.getContext('2d')!;
+      x.drawImage(c, 0, 0);
+      x.globalCompositeOperation = 'source-in';
+      x.fillStyle = TEAM[this.g.human];
+      x.fillRect(0, 0, 52, 52);
+      this.icons[name] = tinted;
+    }
+    this.icons.bunker = bunkerIcon(TEAM[this.g.human]);
     for (const t of [0, 1, 2, 3, 4, 5] as UnitType[]) {
       this.icons[`u${t}`] = unitIcon(t, TEAM[this.g.human], 26);
     }
@@ -130,6 +160,11 @@ export class Hud {
     const m = this.g.audio?.muted;
     this.el['mute-btn'].textContent = m ? '✕' : '♪';
     this.el['mute-btn'].classList.toggle('off', !!m);
+  }
+
+  private toggleBoard(): void {
+    this.boardOpen = !this.boardOpen;
+    this.el.players.classList.toggle('hidden', !this.boardOpen);
   }
 
   // ------------------------------------------------------------------ screens
@@ -152,7 +187,7 @@ export class Hud {
           <div>
             <h3>How to play</h3>
             <ol class="howto">
-              <li>Bunkers spawn units <b>for free</b>. You never train units.</li>
+              <li>Bunkers make soldiers <b>for free</b>, forever. You never train them.</li>
               <li>You command the army: <kbd>1</kbd> select army, <b>right-click</b> move, <kbd>A</kbd>+click attack-move.</li>
               <li>Kills and crystals pay <b>minerals</b>. Spend them on bunkers and upgrades.</li>
               <li><b>Destroy every enemy bunker</b> to win. Lose all of yours and you are out.</li>
@@ -160,7 +195,7 @@ export class Hud {
           </div>
           <div>
             <h3>The rings</h3>
-            <p class="small">The ring a bunker stands in decides what it spawns. Inner rings are stronger but contested by everyone.</p>
+            <p class="small">The tile a bunker stands on decides what it makes. Inner tiles make stronger soldiers, but everyone wants them.</p>
             ${unitRows}
           </div>
         </div>
@@ -246,31 +281,31 @@ export class Hud {
           <div><kbd>1</kbd> Select all army units</div>
           <div><kbd>2</kbd> Select all bunkers</div>
           <div><kbd>3</kbd> Select builder</div>
-          <div><kbd>4</kbd> Upgrades menu</div>
+          <div><kbd>4</kbd> Upgrades</div>
           <div><b>Right-click</b> Move / attack target / set rally</div>
           <div><kbd>A</kbd> + <b>left-click</b> Attack-move</div>
           <div><b>Drag</b> Box select, <b>double-click</b> select type</div>
-          <div><kbd>S</kbd> Stop</div>
-          ${this.g.world.siege ? '<div><kbd>D</kbd> Deploy or pack up Howitzers</div>' : ''}
+          <div><kbd>S</kbd> Stop, <kbd>H</kbd> Hold position</div>
+          <div><kbd>5</kbd> Select Howitzers, <kbd>D</kbd> Deploy or pack up</div>
+          <div><b>Right-click your bunker</b> Soldiers go inside and shoot out</div>
           <div><kbd>Space</kbd> Center camera on selection</div>
           <div><b>Double-tap</b> 1, 2, 3 to jump to them</div>
           <div><b>Arrows</b> / screen edge / minimap: camera</div>
           <div><b>Mouse wheel</b> Zoom</div>
           <div><b>Minimap right-click</b> Order there</div>
-          <div><kbd>P</kbd> Pause, <kbd>M</kbd> Mute</div>
+          <div><kbd>Tab</kbd> Scoreboard, <kbd>P</kbd> Pause, <kbd>M</kbd> Mute</div>
         </div>
         <h3>Builder (press 3)</h3>
         <div class="keys">
-          <div><kbd>B</kbd> Bunker</div><div><kbd>V</kbd> Supply depot</div>
-          <div><kbd>C</kbd> Sensor tower</div><div><kbd>X</kbd> Shield tower</div>
-          <div><kbd>Z</kbd> Howitzer</div><div><kbd>H</kbd> Extra builder</div>
-          <div><kbd>N</kbd> Nuke (${NUKE.cooldown}s cooldown)</div><div><b>Right-click</b> damaged building: repair</div>
+          <div><kbd>Z</kbd> Bunker</div><div><kbd>X</kbd> Supply depot</div>
+          <div><kbd>C</kbd> Sensor tower</div><div><kbd>V</kbd> Shield tower</div>
+          <div><kbd>B</kbd> Sentry turret</div><div><kbd>G</kbd> Howitzer</div>
+          <div><kbd>N</kbd> Nuke</div><div><kbd>R</kbd> or <b>right-click</b> a building: repair</div>
         </div>
-        <h3>Upgrades menu (press 4)</h3>
+        <h3>Bunkers (press 2) and upgrades (press 4)</h3>
         <div class="keys">
-          <div><kbd>Q</kbd>-<kbd>T</kbd> Weapons for each unit</div>
-          <div><kbd>A</kbd>-<kbd>G</kbd> Armor for each unit</div>
-          <div><kbd>Z</kbd>-<kbd>M</kbd> Bunker plating and research</div>
+          <div>The buttons at the bottom right match your keyboard: Q to T, A to G, Z to B</div>
+          <div><b>Right-click an upgrade</b> to keep buying it automatically</div>
         </div>
         <div class="screen-actions">
           <button id="help-close" class="big-btn">Back to battle</button>
@@ -330,7 +365,7 @@ export class Hud {
     const rows = w.players.map((p, i) => {
       const s = p.stats;
       const status = i === winner ? '<span class="win">Winner</span>' : p.alive ? '<span class="muted">Alive</span>' : `<span class="muted">Out at ${fmtTime(p.eliminatedTick / SIM_HZ)}</span>`;
-      return `<tr><td><span class="dot" style="background:${TEAM[i]}"></span>${this.playerName(i)}</td><td>${status}</td><td>${s.kills}</td><td>${s.losses}</td><td>${s.mineralsEarned}</td><td>${s.bunkersBuilt}</td><td>${s.bunkersLost}</td><td>${s.structuresDestroyed}</td><td>${s.nukes}</td></tr>`;
+      return `<tr><td><span class="dot" style="background:${TEAM[i]}"></span>${this.playerName(i)}</td><td>${status}</td><td>${s.kills}</td><td>${s.losses}</td><td>${s.mineralsEarned}</td><td>${s.bunkersBuilt}</td><td>${s.bunkersLost}</td><td>${s.structuresDestroyed}</td><td>${s.nukes}</td><td>${s.score}</td></tr>`;
     }).join('');
     const o = this.el.overlay;
     o.className = 'screen';
@@ -339,7 +374,7 @@ export class Hud {
         <h1>${won ? 'VICTORY' : 'DEFEAT'}</h1>
         <p class="tag">${won ? 'Every enemy bunker is rubble. The zone is yours.' : over ? `${this.playerName(winner)} controls the zone.` : 'All of your bunkers have fallen.'}</p>
         <p class="small muted">Match time ${mins}:${String(secs).padStart(2, '0')}</p>
-        <table class="stats"><thead><tr><th>Player</th><th></th><th>Kills</th><th>Losses</th><th>Minerals earned</th><th>Bunkers built</th><th>Bunkers lost</th><th>Buildings razed</th><th>Nukes</th></tr></thead><tbody>${rows}</tbody></table>
+        <table class="stats"><thead><tr><th>Player</th><th></th><th>Kills</th><th>Losses</th><th>Minerals earned</th><th>Bunkers built</th><th>Bunkers lost</th><th>Buildings razed</th><th>Nukes</th><th>Score</th></tr></thead><tbody>${rows}</tbody></table>
         <div class="screen-actions">
           <button id="again-btn" class="big-btn">Play again</button>
           <button id="menu-btn" class="ghost-btn">Change difficulty</button>
@@ -361,7 +396,6 @@ export class Hud {
     this.endShown = false;
     this.elimShown = false;
     this.upgradesOpen = false;
-    this.el.upgrades.classList.add('hidden');
     this.el.notices.innerHTML = '';
     this.lastSelKey = '';
     this.lastCardKey = '';
@@ -378,8 +412,8 @@ export class Hud {
       if (this.g.paused) this.g.togglePause();
       return true;
     }
-    if (this.upgradesOpen) {
-      this.toggleUpgrades();
+    if (this.upgradesOpen || this.card.confirmDestroy) {
+      this.upgradesOpen = this.card.confirmDestroy = false;
       return true;
     }
     return false;
@@ -448,133 +482,111 @@ export class Hud {
       return;
     }
     bar.className = '';
-    if (m.kind === 'attack') bar.innerHTML = '<b>Attack-move:</b> left-click the ground or minimap. Units fight anything on the way. <span class="muted">Right-click or Esc to cancel</span>';
+    if (m.kind === 'attack') bar.innerHTML = '<b>Attack-move:</b> left-click the ground or minimap. They fight anything on the way. <span class="muted">Right-click or Esc to cancel</span>';
     else if (m.kind === 'build') bar.innerHTML = `<b>Place ${STRUCT_STATS[m.struct].name}:</b> left-click a valid spot (green). Shift-click to place several. <span class="muted">Right-click or Esc to cancel</span>`;
-    else if (m.kind === 'nuke') bar.innerHTML = `<b>Nuke:</b> left-click a target. ${NUKE.warning}s warning, hits <b>everything</b> including your own units. <span class="muted">Right-click or Esc to cancel</span>`;
+    else if (m.kind === 'repair') bar.innerHTML = '<b>Repair:</b> left-click one of your buildings. <span class="muted">Right-click or Esc to cancel</span>';
+    else if (m.kind === 'nuke') bar.innerHTML = `<b>Nuke:</b> left-click a target. ${NUKE.warning > 0 ? `${NUKE.warning}s warning, hits` : 'Hits'} <b>everything</b> in the circle, your own side too. <span class="muted">Right-click or Esc to cancel</span>`;
   }
 
-  // ------------------------------------------------------------------ upgrades
+  // ------------------------------------------------------------------ command card
 
   toggleUpgrades(): void {
-    this.upgradesOpen = !this.upgradesOpen;
-    this.el.upgrades.classList.toggle('hidden', !this.upgradesOpen);
-    if (this.upgradesOpen) {
+    const open = !this.upgradesOpen;
+    if (open) {
+      this.g.clearSelection();
       this.g.action('upgrades');
-      this.renderUpgrades();
     }
+    this.upgradesOpen = open;
     this.g.audio?.click();
   }
 
-  handleUpgradeKey(key: string): boolean {
-    const def = UPGRADES.find((u) => u.key === key);
-    if (!def) return false;
-    this.buyUpgrade(def.id);
-    return true;
+  /** A letter key: presses the button of the command card that shows it. */
+  handleCardKey(key: string): boolean {
+    const c = this.allCells().find((x) => x.key === key);
+    if (c) this.press(c);
+    return !!c;
   }
 
-  private buyUpgrade(id: string): void {
+  private allCells(): Cell[] {
+    return this.upgradesOpen ? [...this.card.cells(), this.card.nukeCell()] : this.card.cells();
+  }
+
+  private press(c: Cell): void {
+    if (c.blocked) {
+      this.notice(c.blocked, 'warn', c.blocked);
+      this.g.audio?.error();
+      return;
+    }
+    c.run();
+  }
+
+  buyUpgrade(id: string): void {
     const ok = this.g.world.issueUpgrade(this.g.human, id);
-    const cell = this.el.upgrades.querySelector<HTMLElement>(`[data-up="${id}"]`);
+    this.renderCard();
+    const cell = this.el.cmdcard.querySelector<HTMLElement>(`[data-up="${id}"]`);
     if (cell) {
       cell.classList.remove('flash-ok', 'flash-bad');
       void cell.offsetWidth;
       cell.classList.add(ok ? 'flash-ok' : 'flash-bad');
     }
     if (!ok) this.g.audio?.error();
-    this.renderUpgrades();
   }
 
-  private renderUpgrades(): void {
-    const w = this.g.world;
-    const me = this.g.human;
-    const p = w.players[me];
-    const cell = (id: string) => {
-      const def = UPGRADES.find((u) => u.id === id)!;
-      const lvl = p.level(id);
-      const cost = w.upgradeCostFor(me, id);
-      const maxed = lvl >= def.maxLevel;
-      const afford = !maxed && cost >= 0 && p.minerals >= cost;
-      const levelText = def.maxLevel === 1 ? (maxed ? 'Done' : 'Research') : `${lvl}/${def.maxLevel}`;
-      return `<button class="up ${maxed ? 'maxed' : afford ? 'afford' : 'poor'}" data-up="${id}" data-tip="${def.blurb}">
-        <kbd>${def.key}</kbd><span class="up-name">${def.name}</span>
-        <span class="up-lvl">${levelText}</span><span class="up-cost">${maxed ? '' : cost >= 0 ? `<i class="gem"></i>${cost}` : ''}</span>
-        ${def.maxLevel > 1 ? `<span class="pips">${'<i></i>'.repeat(lvl)}${'<b></b>'.repeat(def.maxLevel - lvl)}</span>` : ''}</button>`;
+  private renderCard(): void {
+    const minerals = this.g.world.players[this.g.human].minerals;
+    this.cells = this.allCells();
+    const html = (c: Cell, i: number) => {
+      const poor = c.cost !== undefined && minerals < c.cost;
+      const cls = ['cmd', c.blocked ? 'blocked' : poor ? 'poor' : '', c.tone ?? '', c.auto?.on ? 'auto' : ''].join(' ');
+      const foot = c.note ?? (c.cost !== undefined ? `<i class="gem"></i>${c.cost}` : '');
+      const why = c.blocked ? `<br><span class="why">${c.blocked}</span>` : '';
+      const tip = `${c.id ? '' : `<b>${c.label}</b><br>`}${c.tip}${why}${c.auto?.on ? '<br><span class="on">Automatic is on</span>' : ''}`;
+      return `<button class="${cls}" style="grid-area:${Math.floor(c.slot / 5) + 1}/${(c.slot % 5) + 1}${c.slot === 15 ? '/auto/span 5' : ''}" data-cell="${i}" data-key="${c.key}"${c.id ? ` data-up="${c.id}"` : ''} data-tip="${tip.replace(/"/g, '&quot;')}">
+        <kbd>${c.key}</kbd>${c.level !== undefined ? `<u>${c.level}</u>` : ''}<span>${c.label}</span><em>${foot}</em></button>`;
     };
-    const head = COMBAT_TYPES.map((t) => `<div class="up-head"><span class="ico" data-icon="u${t}"></span>${UNIT_STATS[t].name}</div>`).join('');
-    const key = `${p.minerals}|${JSON.stringify(p.upgrades)}`;
-    if (this.el.upgrades.dataset.key === key) return;
-    this.el.upgrades.dataset.key = key;
-    this.el.upgrades.innerHTML = `
-      <div class="up-title"><span>Upgrades</span><span class="muted small">Apply instantly to all units. Press keys or click. <kbd>4</kbd> closes</span></div>
-      <div class="up-grid">
-        ${head}
-        ${COMBAT_TYPES.map((t) => cell(`w${t}`)).join('')}
-        ${COMBAT_TYPES.map((t) => cell(`a${t}`)).join('')}
-      </div>
-      <div class="up-research">${['bunkerHp', 'stim', 'combatShield', 'nitro', 'slow', 'siegeRange', 'splash'].map(cell).join('')}</div>`;
-    this.fillIcons(this.el.upgrades);
-    this.el.upgrades.querySelectorAll<HTMLElement>('[data-up]').forEach((b) =>
-      b.addEventListener('click', () => this.buyUpgrade(b.dataset.up!)));
+    const view = this.card.view();
+    const empty = view === 'none' ? '<p class="small muted">Pick something with <kbd>1</kbd> to <kbd>4</kbd>, or click it on the map. Its buttons show up here.</p>' : '';
+    const key = `<div class="card-title">${this.card.title()}</div><div class="card-grid">${Array.from({ length: 15 }, (_, k) => (this.cells.some((c) => c.slot === k) ? '' : `<s style="grid-area:${Math.floor(k / 5) + 1}/${(k % 5) + 1}"></s>`)).join('')}${this.cells.map(html).join('')}</div>${empty}`;
+    if (key === this.lastCardKey) return;
+    this.lastCardKey = key;
+    this.el.cmdcard.innerHTML = key;
   }
 
-  // ------------------------------------------------------------------ builder card
-
-  private builderButtons(): BuildButton[] {
-    const w = this.g.world;
-    const me = this.g.human;
-    const sb = (type: number, key: string): BuildButton => ({
-      key, label: STRUCT_STATS[type].name, kind: 'struct', struct: type,
-      cost: () => w.structCost(me, type as 0 | 1 | 2 | 3), tip: STRUCT_STATS[type].blurb,
-    });
-    return [
-      sb(ST.Bunker, 'B'), sb(ST.Depot, 'V'), sb(ST.Sensor, 'C'), sb(ST.Shield, 'X'),
-      { key: 'Z', label: 'Howitzer', kind: 'unit', unit: UT.Howitzer, cost: () => BUILD.howitzerCost,
-        tip: `${w.siege ? SIEGE.blurb : UNIT_STATS[UT.Howitzer].blurb} Uses ${UNIT_STATS[UT.Howitzer].supply} supply.` },
-      { key: 'H', label: 'Builder', kind: 'unit', unit: UT.Builder, cost: () => BUILD.builderCost,
-        tip: 'A second builder. Build and repair in two places at once.' },
-      { key: 'N', label: 'Nuke', kind: 'nuke', cost: () => 0,
-        tip: `Free, ${NUKE.cooldown}s cooldown. ${NUKE.damage} damage at the center, falling to zero at the edge. Hits your own units too!` },
-    ];
-  }
-
-  handleBuilderKey(key: string): void {
-    const b = this.builderButtons().find((x) => x.key === key);
-    if (b) this.pressBuilderButton(b);
-  }
-
-  private pressBuilderButton(b: BuildButton): void {
+  private renderTabs(): void {
     const g = this.g;
-    const me = g.human;
-    const p = g.world.players[me];
-    if (b.kind === 'struct') {
-      if (p.minerals < b.cost()) {
-        this.notice(`Not enough minerals (${b.cost()} needed)`, 'warn', 'minerals');
-        g.audio?.error();
-        return;
-      }
-      g.input.setMode({ kind: 'build', struct: b.struct! });
-      if (b.struct === ST.Bunker) this.g.action('placed');
-    } else if (b.kind === 'unit') {
-      const builder = g.selectedBuilders()[0];
-      if (builder === undefined) return;
-      if (!g.world.issueProduce(me, builder, b.unit!)) g.audio?.error();
-      else g.audio?.order();
-    } else {
-      if (g.world.nukeCooldownLeft(me) > 0) {
-        this.notice(`Nuke ready in ${Math.ceil(g.world.nukeCooldownLeft(me))}s`, 'warn', 'nukecd');
-        g.audio?.error();
-        return;
-      }
-      g.input.setMode({ kind: 'nuke' });
+    const w = g.world;
+    const n = [0, 0, 0, 0, 0];
+    let idle = false;
+    for (let i = 0; i < w.unitHigh; i++) {
+      const u = w.units[i];
+      if (!u.alive || u.owner !== g.human) continue;
+      if (u.type === UT.Builder) {
+        n[2]++;
+        idle ||= u.order === Order.Idle;
+      } else n[u.type === UT.Howitzer ? 4 : 0]++;
     }
-    g.audio?.click();
+    for (const s of w.structures) if (s.alive && s.owner === g.human && s.type === ST.Bunker) n[1]++;
+    const view = this.card.view();
+    const on = [view === 'army', view === 'bunker', view === 'builder', view === 'upgrades', view === 'army' && g.selectedHowitzers().length === g.selection.size];
+    if (on[4]) on[0] = false;
+    const tab = (i: number, icon: string, label: string, count: string, extra = '') =>
+      `<button class="tab ${on[i] ? 'on' : ''} ${extra}" data-tab="${i + 1}" data-tip="${label}${i === 2 && idle ? ': waiting for a job' : ''}"><kbd>${i + 1}</kbd><span class="ico" data-icon="${icon}"></span><span>${label}</span><b>${count}</b></button>`;
+    const html = tab(0, 'u0', 'Army', String(n[0])) + tab(1, 'bunker', 'Bunkers', String(n[1])) + tab(2, 'u5', 'Builder', n[2] ? (n[2] > 1 ? String(n[2]) : '') : 'back soon', idle ? 'idle' : '') +
+      tab(3, 'up', 'Upgrades', '') + (n[4] ? tab(4, 'u4', 'Howitzers', String(n[4])) : '');
+    if (this.el.tabs.dataset.key === html) return;
+    this.el.tabs.dataset.key = html;
+    this.el.tabs.innerHTML = html;
+    this.fillIcons(this.el.tabs);
   }
 
-  // ------------------------------------------------------------------ selection panel and command card
+  // ------------------------------------------------------------------ selection panel
 
   onSelectionChange(): void {
     this.lastSelKey = '';
     this.lastCardKey = '';
+    if (!this.card) return;
+    this.card.confirmDestroy = false;
+    if (this.g.selection.size || this.g.selStructs.size) this.upgradesOpen = false;
   }
 
   private renderSelection(): void {
@@ -591,128 +603,55 @@ export class Hud {
       else otherStructs++;
       single = id;
     }
-    const key = `${counts.join(',')}|${bunkersByRing.join(',')}|${otherStructs}|${g.selStructs.size === 1 ? single : ''}`;
     const title = this.el['sel-title'];
     const body = this.el['sel-body'];
+    const units = [...g.selection];
+    const one = units.length === 1 ? w.units[units[0]] : null;
+    const key = `${this.upgradesOpen}|${counts.join(',')}|${bunkersByRing.join(',')}|${otherStructs}|${single ?? ''}|${one?.id ?? ''}`;
     if (key !== this.lastSelKey) {
       this.lastSelKey = key;
-      if (g.selection.size) {
-        title.textContent = `${g.selection.size} unit${g.selection.size > 1 ? 's' : ''} selected`;
-        body.innerHTML = counts.map((c, t) => c ? `<div class="chip" data-tip="${UNIT_STATS[t].blurb}"><span class="ico" data-icon="u${t}"></span><b>${c}</b><span>${c > 1 ? UNIT_STATS[t].plural : UNIT_STATS[t].name}</span></div>` : '').join('');
-        this.fillIcons(body);
+      const chip = (icon: string, n: number, name: string, tip: string) =>
+        `<div class="chip" data-tip="${tip}"><span class="ico" data-icon="${icon}"></span><b>${n}</b><span>${name}</span></div>`;
+      if (this.upgradesOpen) {
+        title.textContent = 'Upgrades';
+        body.innerHTML = '<span class="small">Every upgrade works at once, for <b>all</b> your soldiers or buildings, also the ones made later. The first levels are the cheapest.</span>';
+      } else if (one || (g.selStructs.size === 1 && single !== null)) {
+        const s = one ? null : w.structures[single!];
+        title.textContent = one ? `${one.elite ? 'Elite ' : ''}${UNIT_STATS[one.type].name}` : `${s!.elite ? 'Elite ' : ''}${STRUCT_STATS[s!.type].name}`;
+        const icon = one ? `u${one.type}` : s!.type === ST.Bunker ? `u${RING_SPAWN[s!.ring]}` : '';
+        body.innerHTML = `<div class="struct-info">${icon ? `<span class="ico big" data-icon="${icon}"></span>` : ''}<div class="grow"><div class="bar"><i id="sel-hp"></i></div><span id="sel-hp-text"></span><span id="sel-extra" class="muted"></span></div></div>`;
+      } else if (units.length) {
+        title.textContent = `${units.length} units selected`;
+        body.innerHTML = counts.map((c, t) => (c ? chip(`u${t}`, c, c > 1 ? UNIT_STATS[t].plural : UNIT_STATS[t].name, UNIT_STATS[t].blurb) : '')).join('');
       } else if (g.selStructs.size) {
-        if (g.selStructs.size === 1 && single !== null) {
-          const s = w.structures[single];
-          title.textContent = STRUCT_STATS[s.type].name + (s.type === ST.Bunker ? ` · ${RING_NAMES[s.ring]}` : '');
-          body.innerHTML = `<div class="struct-info"><div class="bar"><i id="sel-hp"></i></div><span id="sel-hp-text"></span><span id="sel-extra" class="muted"></span></div>`;
-        } else {
-          title.textContent = `${g.selStructs.size} structures selected`;
-          body.innerHTML = bunkersByRing.map((c, r) => c ? `<div class="chip" data-tip="Bunkers in the ${RING_NAMES[r].toLowerCase()} spawn ${UNIT_STATS[RING_SPAWN[r]].plural}"><span class="ico" data-icon="u${RING_SPAWN[r]}"></span><b>${c}</b><span>${RING_NAMES[r]}</span></div>` : '').join('') +
-            (otherStructs ? `<div class="chip"><b>${otherStructs}</b><span>Other</span></div>` : '');
-          this.fillIcons(body);
-        }
+        title.textContent = `${g.selStructs.size} buildings selected`;
+        body.innerHTML = bunkersByRing.map((c, r) => (c ? chip(`u${RING_SPAWN[r]}`, c, `${UNIT_STATS[RING_SPAWN[r]].name} bunker${c > 1 ? 's' : ''}`, `${RING_NAMES[r]}: makes ${UNIT_STATS[RING_SPAWN[r]].plural}`) : '')).join('') +
+          (otherStructs ? `<div class="chip"><b>${otherStructs}</b><span>Other</span></div>` : '');
       } else {
         title.textContent = 'Nothing selected';
-        body.innerHTML = '<span class="muted small">Press <kbd>1</kbd> for army, <kbd>2</kbd> for bunkers, <kbd>3</kbd> for builder. Drag to box select.</span>';
+        body.innerHTML = '<span class="muted small">Press <kbd>1</kbd> for your army, or drag a box around soldiers.</span>';
+      }
+      this.fillIcons(body);
+    }
+    const target = one ?? (g.selStructs.size === 1 && single !== null ? w.structures[single] : null);
+    const bar = document.getElementById('sel-hp');
+    if (target && bar) {
+      const max = one ? w.maxHp(one.owner, one.type, one.elite) : w.structures[single!].maxHp;
+      bar.style.width = `${Math.max(0, (100 * target.hp) / max)}%`;
+      document.getElementById('sel-hp-text')!.textContent = `${Math.ceil(target.hp).toLocaleString('en-US')} / ${Math.round(max).toLocaleString('en-US')} health`;
+      const extra = document.getElementById('sel-extra')!;
+      if (one) extra.textContent = one.type === UT.Builder ? this.builderStatus() : UNIT_STATS[one.type].blurb;
+      else {
+        const s = w.structures[single!];
+        extra.textContent = s.type === ST.Bunker || !s.built || s.morph ? bunkerStatus(g, s) : s.type === ST.Turret ? `Burns out in ${Math.ceil((s.expiresTick - w.tick) / SIM_HZ)}s` : STRUCT_STATS[s.type].blurb;
       }
     }
-    if (g.selStructs.size === 1 && single !== null) {
-      const s = w.structures[single];
-      const bar = document.getElementById('sel-hp');
-      if (bar) bar.style.width = `${Math.max(0, (100 * s.hp) / s.maxHp)}%`;
-      const txt = document.getElementById('sel-hp-text');
-      if (txt) txt.textContent = `${Math.ceil(s.hp)} / ${s.maxHp}`;
-      const extra = document.getElementById('sel-extra');
-      if (extra) {
-        if (!s.built) extra.textContent = `Under construction ${Math.floor(s.progress * 100)}%`;
-        else if (s.type === ST.Bunker) {
-          const t = RING_SPAWN[s.ring];
-          const p = w.players[s.owner];
-          extra.textContent = p.supplyUsed >= p.supplyCap ? 'Supply capped: spawning paused' : `Next ${UNIT_STATS[t].name} in ${(s.spawnTimer / SIM_HZ).toFixed(1)}s`;
-        } else extra.textContent = '';
-      }
-    }
-  }
-
-  private renderCard(): void {
-    const g = this.g;
-    const w = g.world;
-    const me = g.human;
-    const p = w.players[me];
-    const card = this.el.cmdcard;
-    const hasArmy = g.selectionHasArmy();
-    const hasBuilder = g.selectionHasBuilder();
-    const bunkers = [...g.selStructs].some((id) => w.structures[id].type === ST.Bunker);
-    const mode = hasBuilder ? 'builder' : hasArmy ? 'army' : bunkers ? 'bunker' : 'none';
-    const nukeLeft = Math.ceil(w.nukeCooldownLeft(me));
-    const builderState = hasBuilder ? this.builderStatus() : '';
-    const guns = mode === 'army' ? this.gunState() : '';
-    const key = `${mode}|${p.minerals}|${p.bunkerCount}|${nukeLeft}|${builderState}|${p.rallyX}|${guns}`;
-    if (key === this.lastCardKey) return;
-    this.lastCardKey = key;
-    if (mode === 'army') {
-      card.innerHTML = `<div class="card-title">Army orders</div>
-        <div class="card-grid">
-          <button class="cmd" id="cmd-attack" data-tip="Attack-move: units fight anything they meet on the way (A, then left-click)."><kbd>A</kbd><span>Attack</span></button>
-          <button class="cmd" id="cmd-stop" data-tip="Stop and hold position (S)."><kbd>S</kbd><span>Stop</span></button>
-          ${this.deployButton(guns)}
-          <div class="cmd info" data-tip="Right-click ground to move (ignores enemies). Right-click an enemy to focus it."><kbd>RMB</kbd><span>Move</span></div>
-        </div>`;
-      document.getElementById('cmd-attack')!.addEventListener('click', () => g.input.setMode({ kind: 'attack' }));
-      document.getElementById('cmd-stop')!.addEventListener('click', () => g.commandStop());
-      document.getElementById('cmd-deploy')?.addEventListener('click', () => g.commandDeploy());
-    } else if (mode === 'bunker') {
-      card.innerHTML = `<div class="card-title">Bunkers</div>
-        <p class="small">Bunkers spawn units for free. <b>Right-click</b> anywhere to set a shared rally point: new units attack-move there.</p>
-        <p class="small muted">${p.rallyX >= 0 ? 'Rally point set.' : 'No rally point: units gather by their bunker.'}</p>
-        <p class="small muted">Next bunker costs <b>${w.structCost(me, ST.Bunker)}</b>. Build with the Builder (<kbd>3</kbd> then <kbd>B</kbd>).</p>`;
-    } else if (mode === 'builder') {
-      const buttons = this.builderButtons();
-      card.innerHTML = `<div class="card-title">Builder <span class="muted small">${builderState}</span></div>
-        <div class="card-grid">${buttons.map((b) => {
-          const cost = b.cost();
-          const disabled = b.kind === 'nuke' ? nukeLeft > 0 : p.minerals < cost;
-          const costText = b.kind === 'nuke' ? (nukeLeft > 0 ? `${nukeLeft}s` : 'Ready') : `<i class="gem"></i>${cost}`;
-          return `<button class="cmd ${disabled ? 'disabled' : ''} ${b.kind === 'nuke' ? 'nuke' : ''}" data-key="${b.key}" data-tip="<b>${b.label}</b><br>${b.tip}"><kbd>${b.key}</kbd><span>${b.label}</span><em>${costText}</em></button>`;
-        }).join('')}</div>`;
-      card.querySelectorAll<HTMLElement>('[data-key]').forEach((el) => el.addEventListener('click', () => {
-        const b = buttons.find((x) => x.key === el.dataset.key);
-        if (b) this.pressBuilderButton(b);
-      }));
-    } else {
-      card.innerHTML = `<div class="card-title">Commands</div><p class="small muted">Select something to see its commands.</p>
-        <div class="card-grid">
-          <button class="cmd" id="cmd-army" data-tip="Select all army units"><kbd>1</kbd><span>Army</span></button>
-          <button class="cmd" id="cmd-bunk" data-tip="Select all bunkers"><kbd>2</kbd><span>Bunkers</span></button>
-          <button class="cmd" id="cmd-build" data-tip="Select builder"><kbd>3</kbd><span>Builder</span></button>
-          <button class="cmd" id="cmd-up" data-tip="Open upgrades"><kbd>4</kbd><span>Upgrades</span></button>
-        </div>`;
-      document.getElementById('cmd-army')!.addEventListener('click', () => g.selectArmy());
-      document.getElementById('cmd-bunk')!.addEventListener('click', () => g.selectBunkers());
-      document.getElementById('cmd-build')!.addEventListener('click', () => g.selectBuilders());
-      document.getElementById('cmd-up')!.addEventListener('click', () => this.toggleUpgrades());
-    }
-  }
-
-  /** What the Deploy button should say: '' without Howitzers, else the next action and how many are moving. */
-  private gunState(): string {
-    const ids = this.g.selectedHowitzers();
-    if (!ids.length) return '';
-    const moving = ids.filter((id) => {
-      const u = this.g.world.units[id];
-      return u.siege !== u.siegeGoal;
-    }).length;
-    return `${this.g.deployNext() ? 'deploy' : 'pack'}:${moving > 0 ? 'moving' : 'still'}`;
-  }
-
-  private deployButton(state: string): string {
-    if (!state) return '';
-    const D = SIEGE.deployed;
-    const deploy = state.startsWith('deploy');
-    const tip = deploy
-      ? `<b>Deploy</b> (D)<br>Dig in and raise the gun. Range ${D.range}, big splash, but it cannot move or hit anything closer than ${D.minRange}. Takes ${SIEGE.deployTime}s.`
-      : `<b>Pack up</b> (D)<br>Fold the gun so the Howitzer can drive again. Takes ${SIEGE.packTime}s. A move order does this for you.`;
-    return `<button class="cmd" id="cmd-deploy" data-tip="${tip}"><kbd>D</kbd><span>${deploy ? 'Deploy' : 'Pack up'}</span>${state.endsWith('moving') ? '<em>...</em>' : ''}</button>`;
+    // upgrade levels, like the three badges the original shows under a unit
+    const p = w.players[g.human];
+    const badges = (g.selection.size ? ['weapons', 'armor', 'range', 'regen', 'speed'] : g.selStructs.size ? ['structArmor', 'structRegen', 'capacity'] : [])
+      .map((id) => ({ def: UPGRADES.find((u) => u.id === id)!, level: p.level(id) })).filter((b) => b.level > 0)
+      .map((b) => `<span class="badge" data-tip="${b.def.name}, level ${b.level}">${b.def.short} <b>${b.level}</b></span>`).join('');
+    if (this.el['sel-badges'].innerHTML !== badges) this.el['sel-badges'].innerHTML = badges;
   }
 
   private builderStatus(): string {
@@ -721,10 +660,11 @@ export class Hud {
     const id = g.selectedBuilders()[0];
     if (id === undefined) return '';
     const u = w.units[id];
-    if (u.channelLeft > 0) return `Building ${UNIT_STATS[u.buildType].name}... ${Math.ceil(u.channelLeft / SIM_HZ)}s`;
+    if (u.order === Order.Nuke) return 'Going to call a nuke';
+    if (u.order === Order.Repair) return 'Repairing';
     if (u.buildSite >= 0) return 'Constructing';
     if (u.buildType >= 0) return 'Moving to build site';
-    return '';
+    return u.order === Order.Idle ? 'Waiting for a job' : 'Moving';
   }
 
   // ------------------------------------------------------------------ per-frame update
@@ -745,14 +685,14 @@ export class Hud {
     if (new URLSearchParams(location.search).has('debug')) {
       this.el.fps.textContent = `${g.fps.toFixed(0)} fps · frame ${g.frameMs.toFixed(1)}ms · sim ${g.simMs.toFixed(1)}ms`;
     }
-    this.el.players.innerHTML = w.players.map((pl, i) => {
-      const units = this.unitCount(i);
-      return `<div class="pl ${pl.alive ? '' : 'dead'}"><span class="dot" style="background:${TEAM[i]}"></span><span class="nm">${this.playerName(i)}</span>
-        <span class="bk" data-tip="Bunkers">■ ${pl.bunkerCount}</span>${i === me ? `<span class="un">${units} units</span>` : ''}</div>`;
-    }).join('');
+    this.el.nukes.textContent = String(p.nukes);
+    this.el['nukes-res'].classList.toggle('none', !p.nukes);
+    const board = `<div class="pl head"><span></span><span></span><span>Bunkers</span><span>Kills</span><span>Score</span></div>${w.players.map((pl, i) =>
+      `<div class="pl ${pl.alive ? '' : 'dead'}"><span class="dot" style="background:${TEAM[i]}"></span><span class="nm">${this.playerName(i)}</span><span>${pl.bunkerCount}</span><span>${pl.stats.kills}</span><span>${pl.stats.score}</span></div>`).join('')}`;
+    if (this.el.players.innerHTML !== board) this.el.players.innerHTML = board;
+    this.renderTabs();
     this.renderSelection();
     this.renderCard();
-    if (this.upgradesOpen) this.renderUpgrades();
     this.updateHint();
     if (!p.alive && !this.elimShown) {
       this.elimShown = true;
@@ -760,16 +700,19 @@ export class Hud {
       this.showEnd(w.winner);
     }
   }
+}
 
-  private unitCount(player: number): number {
-    const w = this.g.world;
-    let n = 0;
-    for (let i = 0; i < w.unitHigh; i++) {
-      const u = w.units[i];
-      if (u.alive && u.owner === player && u.type !== UT.Builder) n++;
-    }
-    return n;
-  }
+/** A small hangar seen from above: a square body with its open door at the bottom. */
+function bunkerIcon(color: string): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = c.height = 52;
+  c.style.width = c.style.height = '26px';
+  const x = c.getContext('2d')!;
+  x.fillStyle = color;
+  x.fillRect(9, 9, 34, 22);
+  x.fillRect(9, 31, 9, 12);
+  x.fillRect(34, 31, 9, 12);
+  return c;
 }
 
 export function fmtTime(sec: number): string {

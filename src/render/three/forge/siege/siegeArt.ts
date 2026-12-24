@@ -113,7 +113,6 @@ export class SiegeArt {
   private close = false;
 
   /** Plain Howitzers have no turret or shot time in the simulation, so their pose is worked out here. */
-  private plain = new Map<number, Pose>();
 
   constructor(private scene: Scene, private pitch: number, private soil: Soil) {
     for (const l of this.lamps) scene.add(l);
@@ -145,7 +144,6 @@ export class SiegeArt {
 
   reset(): void {
     this.rigs.clear();
-    this.plain.clear();
     this.trails.clear();
     this.wrecks.length = this.sparks.length = this.flashes.length = 0;
     if (!this.ready) return;
@@ -192,11 +190,10 @@ export class SiegeArt {
       const u = w.units[i];
       if (!u.alive || u.type !== UT.Howitzer) continue;
       const visible = game.unitVisible(i);
-      this.howitzer(w.siege ? u : this.pose(u, w.tick), now, alpha, dt, team[u.owner], visible, onView, game.unitSensorOnly(i), u.hp / w.maxHp(u.owner, u.type),
+      this.howitzer(u, now, alpha, dt, team[u.owner], visible, onView, game.unitSensorOnly(i), u.hp / w.maxHp(u.owner, u.type),
         u.target < 0 ? null : u.targetIsStruct ? w.structures[u.target] : w.units[u.target]);
     }
     for (const [id, r] of this.rigs) if (r.seen !== this.frame) this.rigs.delete(id);
-    for (const id of this.plain.keys()) if (!this.rigs.has(id)) this.plain.delete(id);
 
     this.drawWrecks(dt, onView);
     this.drawShells(game, alpha, seen, team);
@@ -213,34 +210,6 @@ export class SiegeArt {
   }
 
   // ------------------------------------------------------------------ the vehicle
-
-  /** Without siege mode a Howitzer only has a facing: the hull follows its travel and the gun its facing. */
-  private pose(u: Unit, tick: number): Pose {
-    let p = this.plain.get(u.id);
-    if (!p || Math.hypot(p.x - u.px, p.y - u.py) > 3) {
-      p = { id: u.id, px: u.px, x: u.x, py: u.py, y: u.y, pFacing: u.facing, facing: u.facing, pTurret: u.facing, turret: u.facing, pSiege: 0, siege: 0, lastShotTick: -9999, cooldown: u.cooldown, tick };
-      this.plain.set(u.id, p);
-    }
-    if (p.tick !== tick) {
-      const dt = Math.min(6, Math.max(1, tick - p.tick)) * DT;
-      const turn = (from: number, to: number, rate: number) => from + Math.max(-rate * dt, Math.min(rate * dt, angleDiff(from, to)));
-      const dx = u.x - u.px;
-      const dy = u.y - u.py;
-      const moving = Math.hypot(dx, dy) > 0.02;
-      p.pFacing = p.facing;
-      p.pTurret = p.turret;
-      if (moving) p.facing = turn(p.facing, Math.atan2(dy, dx), SIEGE.hullTurnRate);
-      p.turret = turn(p.turret, u.target >= 0 ? u.facing : p.facing, SIEGE.mobile.turretRate * 2);
-      if (u.cooldown > p.cooldown) {
-        p.lastShotTick = tick;
-        p.pTurret = p.turret = u.facing; // the shell leaves along the simulation's facing, so the gun must point there
-      }
-      p.cooldown = u.cooldown;
-      p.tick = tick;
-    }
-    p.px = u.px; p.x = u.x; p.py = u.py; p.y = u.y;
-    return p;
-  }
 
   private howitzer(
     u: Omit<Pose, 'cooldown' | 'tick'>, now: number, alpha: number, dt: number, color: readonly number[], visible: boolean,

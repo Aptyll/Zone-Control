@@ -8,6 +8,8 @@ import { ARENA } from './style';
 const NEAR = 4.5;
 /** Where on the deck a unit starts and how far off its middle it may leave, on a hangar of the modeled size. */
 const DECK = 0.6;
+/** A unit cannot move this far in one frame, so a jump means its slot now holds another unit. */
+const REUSED = 6;
 const DOOR = 1.4;
 
 /**
@@ -24,6 +26,8 @@ export class DoorWalk {
   /** The bunker a unit came from: its position and its size against the modeled hangar. */
   private from: Array<[number, number, number]> = [];
   private alive = new Uint8Array(LIMITS.maxUnits);
+  /** Owner and real position last frame, to notice a slot that was reused between two frames. */
+  private last = new Float32Array(LIMITS.maxUnits * 3);
   private started = false;
 
   reset(): void {
@@ -42,7 +46,12 @@ export class DoorWalk {
       this.alive[i] = 0;
       return p;
     }
-    if (!this.alive[i]) {
+    const o = i * 3;
+    const reused = this.last[o] !== u.owner || Math.hypot(x - this.last[o + 1], y - this.last[o + 2]) > REUSED;
+    this.last[o] = u.owner;
+    this.last[o + 1] = x;
+    this.last[o + 2] = y;
+    if (!this.alive[i] || reused) {
       this.alive[i] = 1;
       this.done[i] = 1;
       const s = this.started ? this.door(u, world) : null;
@@ -104,8 +113,8 @@ export class DoorWalk {
     for (const s of world.structures) {
       if (!s.alive || !s.built || s.type !== ST.Bunker || s.owner !== u.owner) continue;
       const d = Math.max(Math.abs(u.x - s.x), Math.abs(u.y - s.y)) - s.half;
-      // a bunker that made a unit in the last few ticks has a nearly full timer
-      if (d < NEAR && s.spawnTimer > SIM_HZ) return [s.x, s.y, s.half / HANGAR.half];
+      // a bunker that made a unit in the last few ticks has a long way to go to the next one
+      if (d < NEAR && s.spawnTimer > SIM_HZ / 2) return [s.x, s.y, s.half / HANGAR.half];
     }
     return null;
   }

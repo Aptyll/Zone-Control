@@ -85,7 +85,7 @@ export function drawUnits(
           const u = units[i];
           const x = cam.sx(u.px + (u.x - u.px) * alpha);
           const y = cam.sy(u.py + (u.y - u.py) * alpha);
-          const gun = world.siege && type === UT.Howitzer;
+          const gun = type === UT.Howitzer;
           const len = (type === UT.Howitzer ? 1.7 : 1.25) + (gun ? 0.7 * u.siege : 0);
           const aim = gun ? u.turret : u.facing;
           ctx.moveTo(x, y);

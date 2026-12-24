@@ -139,7 +139,7 @@ const scale = Number(process.argv[4] || 1);
   await page.keyboard.press('2');
   await page.waitForTimeout(300);
   await shot('rally-half');
-  [sx, sy] = await screenOf(...cfg.moveSpot);
+  [sx, sy] = await screenOf(58, 184); // open ground beside the bunker, clear of the prompt card
   await page.mouse.click(sx, sy, { button: 'right' });
   await waitDone(3000);
 
@@ -152,7 +152,7 @@ const scale = Number(process.argv[4] || 1);
   [sx, sy] = await look(...cfg.build);
   await page.waitForTimeout(400);
   await shot('build');
-  await page.keyboard.press('b');
+  await page.keyboard.press('z');
   await page.mouse.move(sx, sy);
   await page.waitForTimeout(300);
   await shot('build-ghost');
@@ -167,27 +167,26 @@ const scale = Number(process.argv[4] || 1);
   await waitStep('upgrade-buy');
   await page.waitForTimeout(300);
   await shot('upgrade-buy');
-  await page.keyboard.press('q');
+  await page.keyboard.press('w');
   await waitDone(3000);
 
   await waitStep('nuke');
   const t0 = Date.now();
   let at = null;
-  while (!at && Date.now() - t0 < 6000) {
+  while (!at && Date.now() - t0 < 25000) {
     at = await page.evaluate(() => window.game.scenario.director.mem.nukeAt);
     await page.waitForTimeout(100);
   }
-  if (!at) throw new Error('training nuke never launched');
-  // a sensible player runs back toward home: the training nuke lands on the far side of the army
-  const home = await page.evaluate(() => { const s = window.game.world.structById(window.game.scenario.director.tw.homeBunker); return [s.x, s.y]; });
-  await page.waitForTimeout(700); // the tutorial glides the camera to the warning
-  await shot('nuke-warning');
-  await page.keyboard.press('1');
-  const dx = home[0] - at.x, dy = home[1] - at.y, l = Math.hypot(dx, dy) || 1;
-  [sx, sy] = await screenOf(at.x + (dx / l) * 24, at.y + (dy / l) * 24);
-  sx = Math.min(1440 - 300, Math.max(300, sx)); // stay clear of the minimap and side panels
-  sy = Math.min(900 - 140, Math.max(160, sy));
-  await page.mouse.click(sx, sy, { button: 'right' });
+  if (!at) throw new Error('the squad for the nuke lesson never came');
+  await page.waitForTimeout(900); // the tutorial glides the camera there
+  await shot('nuke');
+  await page.keyboard.press('3');
+  await page.keyboard.press('n');
+  [sx, sy] = await screenOf(at.x, at.y);
+  await page.mouse.move(sx, sy);
+  await page.waitForTimeout(200);
+  await shot('nuke-aim');
+  await page.mouse.click(sx, sy);
   await waitDone(15000);
   await page.waitForTimeout(300);
   await shot('nuke-result');

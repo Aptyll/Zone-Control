@@ -5,6 +5,7 @@ This is the living design guide for Zone Control. Read it before working on game
 | Doc | What it covers |
 | --- | --- |
 | This file | Pillars, the spec baseline, how decisions get made, open decisions, changelog |
+| [design/original-reference.md](design/original-reference.md) | **The baseline for rules and numbers:** what the original Zone Control does, how sure we are, and where we still differ |
 | [design/balance.md](design/balance.md) | Combat math, unit roles, counters, economy, supply, upgrades, nuke, pacing, recommended config values |
 | [design/visual-style.md](design/visual-style.md) | Palette, team colors, unit shapes, map look, effects ("juice") and their limits, sound, HUD |
 | [design/onboarding.md](design/onboarding.md) | The first minute, contextual hints, how to measure whether new players get it |
@@ -21,7 +22,7 @@ This is the living design guide for Zone Control. Read it before working on game
 
 Every recommendation in these docs carries one of these tags, so you know how much weight it can bear.
 
-- **[Spec]** Noah's build spec. This is the baseline. Change it only when Noah decides.
+- **[Spec]** Noah's build spec from November. Since 2026-12-24 the original game comes first where the two differ (see below).
 - **[Researched]** Backed by a cited source (see `design/research-notes.md`). The source may be about other games, so the transfer to Zone Control can still be wrong.
 - **[Original ZC]** What the original StarCraft II Zone Control mods do, from Noah's research and the mod listings. Where Noah's brief gives a confidence tag, it is kept: [H] stated in a source, [M] one source or one game, [L] inference.
 - **[Judgment]** The guide author's own reasoning or a starting value picked to fill a gap. Treat it as a hypothesis to test, not a fact.
@@ -46,7 +47,13 @@ These decide close calls. When two goals conflict, the higher pillar wins.
 5. **A lead is an advantage, not a win.** [Researched] Snowball is natural in this genre (Lanchester's square law favors the bigger blob). Keep earned paths back for a player who is behind, but let a clearly winning player finish the game. See "Snowball and comeback" in `design/balance.md`.
 6. **Everything tunable, everything testable.** [Spec] All numbers in one config file. The simulation runs headless so balance claims come with data.
 
-## Spec baseline (summary)
+## Baseline
+
+**Noah, 2026-12-24:** "make sure the game is as similar to the original sc2 arcade game zone control as possible. They got a lot right, and I don't want to mess it up. Ask me if you're ever going to try and deviate."
+
+So [design/original-reference.md](design/original-reference.md) is the baseline for rules and numbers. The spec summary below is kept as history. It still holds for what the original has no answer to: the AI, performance, and the done criteria. The question whether the original's numbers replace the spec's was also put to Noah directly; until he answers, the game follows the original, and one revert brings the old numbers back.
+
+### The November spec (summary)
 
 The full spec is Noah's first message in the "Build Zone Control browser RTS" thread. Key numbers, all **[Spec]**:
 
@@ -64,8 +71,11 @@ The full spec is Noah's first message in the "Build Zone Control browser RTS" th
 
 These are places where research, the original mods, or the math point away from the spec. The spec value stays in the game until Noah decides. Keep this list current: when an item is decided, move it to the changelog with the answer.
 
+**Update 2026-12-24:** "match the original" settles D2 to D8, D10, D11, D13 to D27 and D31 with the original's own numbers ([design/original-reference.md](design/original-reference.md)); their rows below are history. D9, D12, D28, D29 and D30 stand as built. Still open for Noah: **D1** and **D32**.
+
 | # | Question | Spec baseline | Alternative and why | Guide's recommendation |
 | --- | --- | --- | --- | --- |
+| D32 | Nuke warning | 3 s, visible to all | [Original ZC, from the map file] None: the blast comes the moment the builder gives the order. | Match the original (built). `NUKE.warning = 3` brings the warning back. |
 | D1 | Free for all, or teams? | 1 human vs 3 AI, FFA | [Original ZC] Zone Control CE is mainly a team game (2v2v2v2, 3v3v3v3, 4v4; allies at cross spawns). | Keep FFA for v1. Add a 2v2 mode (human + AI ally) later; it is a gentler first game for new players because an ally absorbs pressure. Noah's brief [L] suggests even the solo version should use allies. |
 | D2 | Match length | 15 to 25 simulated minutes | [Original ZC] CE hosts can cap games at 60, 75, or 90 minutes. Casted pro games typically run 25 to 40 minutes, long ones past an hour (medium); two other observed matches ended near 43 and 49; one narrated league game took about 22 [M]. | Keep 15 to 25 for single player vs AI: browser sessions are short and a new player should finish a first match. Bunker HP (D18) is the main dial if Noah wants longer games. |
 | D3 | Nuke: cooldown or purchase? | Free, 90 s cooldown | [Original ZC] Bought, 3,500 minerals after a 2019 patch. Pro players save nukes for tank fights and counter by sniping the builder carrying it (medium); each team appeared to have two (low). | See D4 first. Either way, add a structure damage multiplier. If kept free, delay the first nuke to 3:00. |
@@ -113,6 +123,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-24: **Rules, numbers and controls now match the original Zone Control**, at Noah's request, from its published map file ([design/original-reference.md](design/original-reference.md)). New: elite and retired bunkers, garrisons, sentry turrets, bought nukes that land at once, shared upgrades to level 30, stim, automatic buying, hold position, a steam ring around the center, a bottom console with a 5 x 3 order grid. Howitzers always deploy (D31). Headless, normal: before, seeds 1 to 6, 6 of 6 finished, 17.0 min on average. After, seeds 1, 2, 3, 4, 7, 8, 6 of 6 finished, 27.5 game min on average, which is 19.7 real minutes (15.5 to 25). Second bunker at 7 to 8 game min instead of 4. Peak 221 to 239 units instead of 317 to 324. Six matches are too few to judge seat balance (wins 1/0/2/3). (Original-match thread.)
 - 2026-12-24: **V1 decided by Noah: "Light Lines" is the game's normal look.** New floor, thin border, tile symbols, hangar bunker and buildings in `src/render/three/arena/`; the forge units are now the default, with a new Sniper and Builder to match. The 2D fallback uses the same greys and symbols. Units are drawn walking out of the hangar door, but spawn where and when they did before. No rule changes. Harrow Quarry stays behind `?art=forge`. (Light Lines thread.)
 - 2026-12-22: Noah reviewed the forge map (Harrow Quarry): too much going on, no rusty mechanical look, smaller out-of-bounds area. He wants a subtle, dim training simulator with a quiet floor, clearly different tiles, and a bunker that makes sense. Added the Panel Cut concept in `concepts/simulator/panel-cut/`; two sibling concepts are in progress. No game change until he picks.
 - 2026-12-22: Second pass on the forge Howitzer after an outside critique: heavier transform timing, darker hull with fewer but larger team panels, new muzzle flash, fireball, dust and scorch marks, and burning wrecks that crumble to ash. AI guns now leapfrog on a push (`SIEGE.aiAdvanceEvery`) and dig in less in long matches (`aiAdvanceMoreFrom`), against a rare stalemate. A packing gun folds forward without twitching toward targets. (Siege tank thread.)

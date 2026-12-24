@@ -1,8 +1,15 @@
 // All gameplay stats, costs, and timers live here.
-// Distances are world units (map is 200 x 200). Times are seconds.
+//
+// Gameplay numbers match the original Zone Control (Noah, 2026-12-24: "as similar to the original as possible").
+// Where each one comes from, and which are not confirmed, is in docs/design/original-reference.md. Change them only
+// with Noah's OK.
+//
+// Distances are world units (map is 200 x 200). Times are game seconds: the match runs GAME_SPEED times faster than
+// real time, like the original, and the on-screen clock shows game time.
 
-export const SIM_HZ = 30;
+export const SIM_HZ = 20; // simulation steps per game second
 export const DT = 1 / SIM_HZ;
+export const GAME_SPEED = 1.4;
 
 export const MAP = {
   size: 200,
@@ -27,6 +34,9 @@ export const MAP = {
 /** Side length of one tile in world units. */
 export const TILE = MAP.size / MAP.tiles;
 
+/** World units per distance unit of the original, whose tiles are 10 wide. Original distances are written as `n * U`. */
+export const U = TILE / 10;
+
 export const RING_NAMES = ['Outer ring', 'Second ring', 'Third ring', 'Center zone'] as const;
 
 // Unit type ids. Keep in sync with UNIT_STATS order.
@@ -41,118 +51,123 @@ export const UT = {
 export type UnitType = (typeof UT)[keyof typeof UT];
 export const COMBAT_TYPES: UnitType[] = [0, 1, 2, 3, 4];
 
+export type UnitClass = 'light' | 'armored' | 'none';
+
 export interface UnitStats {
   name: string;
   plural: string;
   hp: number;
-  damage: number;
+  cls: UnitClass; // decides which weapon bonuses hurt it
+  damage: number; // per shot
+  bonusLight: number; // extra damage per shot against light targets
+  bonusArmored: number; // extra damage per shot against armored targets, buildings included
+  shots: number; // shots per attack; armor is subtracted from each one
   range: number;
   speed: number;
   cooldown: number; // seconds between attacks
-  spawnInterval: number; // bunker spawn timer (0 = not spawned by bunkers)
   radius: number;
   bounty: number;
   supply: number;
-  armor: number;
+  armor: number; // flat damage removed from every shot
   sight: number;
   projectileSpeed: number;
   splash: number; // splash radius (0 = single target)
-  weaponPerLevel: number; // damage added per weapon upgrade level
-  armorPerLevel: number;
-  value: number; // rough combat value used by the AI
   blurb: string;
 }
 
 export const UNIT_STATS: UnitStats[] = [
   {
-    name: 'Trooper', plural: 'Troopers', hp: 50, damage: 6, range: 5, speed: 3, cooldown: 0.6,
-    spawnInterval: 2, radius: 0.55, bounty: 2, supply: 1, armor: 0, sight: 10,
-    projectileSpeed: 55, splash: 0, weaponPerLevel: 1, armorPerLevel: 1, value: 1,
-    blurb: 'Cheap rifle infantry from outer ring bunkers.',
+    name: 'Trooper', plural: 'Troopers', hp: 200, cls: 'light', damage: 30, bonusLight: 0, bonusArmored: 0, shots: 1,
+    range: 4.6 * U, speed: 2 * U, cooldown: 0.86, radius: 0.375 * U, bounty: 5, supply: 1, armor: 0, sight: 9 * U,
+    projectileSpeed: 110, splash: 0,
+    blurb: 'Steady rifle infantry from outer ring bunkers.',
   },
   {
-    name: 'Raider', plural: 'Raiders', hp: 60, damage: 8, range: 4, speed: 5, cooldown: 0.75,
-    spawnInterval: 3, radius: 0.55, bounty: 3, supply: 1, armor: 0, sight: 11,
-    projectileSpeed: 55, splash: 0, weaponPerLevel: 1, armorPerLevel: 1, value: 1.5,
-    blurb: 'Fast skirmisher. Strong against Troopers.',
+    name: 'Raider', plural: 'Raiders', hp: 250, cls: 'light', damage: 14, bonusLight: 7, bonusArmored: 0, shots: 2,
+    range: 4.3 * U, speed: 2.5 * U, cooldown: 1.1, radius: 0.375 * U, bounty: 10, supply: 1, armor: 0, sight: 9 * U,
+    projectileSpeed: 110, splash: 0,
+    blurb: 'Fast. Strong against Troopers and other Raiders. Throws charges at buildings.',
   },
   {
-    name: 'Brute', plural: 'Brutes', hp: 125, damage: 12, range: 6, speed: 3, cooldown: 1.0,
-    spawnInterval: 4, radius: 0.75, bounty: 5, supply: 1, armor: 1, sight: 10,
-    projectileSpeed: 45, splash: 0, weaponPerLevel: 2, armorPerLevel: 1, value: 2.5,
-    blurb: 'Armored. Slows targets. Strong against Raiders.',
+    name: 'Brute', plural: 'Brutes', hp: 300, cls: 'armored', damage: 50, bonusLight: 0, bonusArmored: 25, shots: 1,
+    range: 4.8 * U, speed: 1.75 * U, cooldown: 1.5, radius: 0.5 * U, bounty: 10, supply: 1, armor: 5, sight: 10 * U,
+    projectileSpeed: 90, splash: 0,
+    blurb: 'Slow and armored. Strong against Brutes and buildings.',
   },
   {
-    name: 'Sniper', plural: 'Snipers', hp: 100, damage: 25, range: 9, speed: 3, cooldown: 1.5,
-    spawnInterval: 5, radius: 0.6, bounty: 8, supply: 1, armor: 0, sight: 12,
-    projectileSpeed: 90, splash: 0, weaponPerLevel: 3, armorPerLevel: 1, value: 4,
-    blurb: 'Long range. Strong against Brutes.',
+    name: 'Sniper', plural: 'Snipers', hp: 325, cls: 'none', damage: 50, bonusLight: 0, bonusArmored: 10, shots: 1,
+    range: 5.2 * U, speed: 2.25 * U, cooldown: 1.5, radius: 0.375 * U, bounty: 15, supply: 1, armor: 0, sight: 11 * U,
+    projectileSpeed: 160, splash: 0,
+    blurb: 'The best infantry: longest range and no weakness.',
   },
   {
-    name: 'Howitzer', plural: 'Howitzers', hp: 200, damage: 40, range: 12, speed: 2, cooldown: 2.4,
-    spawnInterval: 0, radius: 1.1, bounty: 15, supply: 4, armor: 1, sight: 13,
-    projectileSpeed: 32, splash: 2.5, weaponPerLevel: 4, armorPerLevel: 1, value: 7,
-    blurb: 'Built by the Builder. Long range splash damage.',
+    // Weapons are in SIEGE: a Howitzer always fights in one of its two modes.
+    name: 'Howitzer', plural: 'Howitzers', hp: 25000, cls: 'armored', damage: 420, bonusLight: 0, bonusArmored: 0, shots: 1,
+    range: 8 * U, speed: 2 * U, cooldown: 1.25, radius: 1.5, bounty: 750, supply: 0, armor: 0, sight: 11 * U,
+    projectileSpeed: 90, splash: 0,
+    blurb: 'Giant gun built by the Builder. Deployed, it wrecks bunkers from far away.',
   },
   {
-    name: 'Builder', plural: 'Builders', hp: 120, damage: 0, range: 0, speed: 4, cooldown: 1,
-    spawnInterval: 0, radius: 0.7, bounty: 35, supply: 0, armor: 0, sight: 10,
-    projectileSpeed: 0, splash: 0, weaponPerLevel: 0, armorPerLevel: 0, value: 0,
-    blurb: 'Builds structures, repairs, and calls nukes.',
+    name: 'Builder', plural: 'Builders', hp: 225, cls: 'light', damage: 0, bonusLight: 0, bonusArmored: 0, shots: 1,
+    range: 0, speed: 2.8125 * U, cooldown: 1, radius: 0.375 * U, bounty: 35, supply: 0, armor: 0, sight: 8 * U,
+    projectileSpeed: 0, splash: 0,
+    blurb: 'Builds, repairs, and calls nukes. Comes back free a few seconds after it dies.',
   },
 ];
+
+/** What changes for units made by an elite bunker (index = ring unit type). */
+export const ELITE_STATS: Array<Partial<UnitStats>> = [
+  { hp: 270, damage: 35, bounty: 10 },
+  { hp: 325, damage: 16, bonusLight: 10, bounty: 15 },
+  { hp: 375, damage: 55, bonusArmored: 30, armor: 8, bounty: 15 },
+  { hp: 400, damage: 60, bonusLight: 15, bonusArmored: 15, bounty: 20 },
+];
+
+/** Effective base stats of a unit type, basic or elite. */
+export function statsOf(type: UnitType, elite: boolean): UnitStats {
+  return elite && ELITE_STATS[type] ? { ...UNIT_STATS[type], ...ELITE_STATS[type] } : UNIT_STATS[type];
+}
+
+/** Raiders swap their pistols for charges against buildings. */
+export const RAIDER_CHARGE = { damage: 125, eliteDamage: 150, cooldown: 1.95 };
 
 // Which unit each ring's bunkers spawn (index = ring).
 export const RING_SPAWN: UnitType[] = [UT.Trooper, UT.Raider, UT.Brute, UT.Sniper];
 
-// Counter chain: COUNTER[attacker][defender] damage multiplier.
-export const COUNTER_MULT = 1.5;
-export const COUNTERS: Array<[UnitType, UnitType]> = [
-  [UT.Sniper, UT.Brute],
-  [UT.Brute, UT.Raider],
-  [UT.Raider, UT.Trooper],
-];
-
 export const COMBAT = {
   // Units notice enemies a bit beyond weapon range so short range units close in.
-  acquireExtra: 3,
-  acquireMin: 8,
-  acquireEveryTicks: 5, // staggered target search frequency
-  idleLeash: 14, // idle units return to their post after chasing this far
-  minDamage: 0.5,
-  // Armor upgrades and shield auras reduce damage by percentage so cheap units never deal zero:
-  // damage taken = max(minDamage, raw - baseArmor) / (1 + armorScale * (armorLevels + auraArmor))
-  armorScale: 0.1,
-  // Unit weapons deal this share of damage to structures. Not in the spec: a 5,000 hp bunker otherwise falls to an
-  // early blob in seconds and matches end in under 5 minutes (D27). The original bunker had 50,000 hp.
-  structureDamageMult: 0.1,
-  structureTargetBias: true, // units prefer units over structures
+  acquireExtra: 0.5 * U,
+  acquireMin: 5 * U,
+  acquireEveryTicks: 4, // staggered target search frequency
+  idleLeash: 12 * U, // idle units return to their post after chasing this far
+  minDamage: 0.5, // a shot never does less than this, however much armor it meets
   separationStrength: 0.45,
-  slowFactor: 0.6, // speed multiplier while slowed
-  slowFactorUpgraded: 0.4,
-  slowDuration: 1.5,
+  // Brute shots slow, once Concussive rounds is researched
+  slowFactor: 0.6,
+  slowDuration: 1.8,
 };
 
+/** Stim: an order for Troopers and Brutes, once researched. */
+export const STIM = { hpCost: 70, boost: 1.3, duration: 8 };
+
 /**
- * Siege mode for the Howitzer. Only active in worlds created with `siege: true`, which the game does
- * under `?art=forge`; the default match keeps the plain Howitzer in UNIT_STATS untouched (D31).
- * Mobile: a light direct-fire gun. Deployed: cannot move, slow long-range arcing shells with a dead zone.
- * Upgrades add the same bonus to both modes as they add to the plain Howitzer.
+ * The Howitzer's two modes. Mobile: a direct-fire gun. Deployed: cannot move, long-range shells with a dead zone that
+ * hurt friend and foe and wreck buildings.
  */
 export const SIEGE = {
   deployTime: 2.6,
   packTime: 2.0,
-  radius: 1.5, // collision radius of the larger siege model
-  speed: 2.4,
   hullTurnRate: 2.6, // radians per second
   minTurnSpeed: 0.12, // share of full speed kept while the hull still has to swing around
   turretX: -0.42, // turret pivot along the hull axis, world units (matches the model)
   aimTolerance: 0.05, // the gun fires once it points this close to the target, radians
-  mobile: { damage: 18, range: 8, minRange: 0, cooldown: 1.5, splash: 1.2, projectileSpeed: 34, turretRate: 3.4, muzzle: 2.1, muzzleHeight: 1.6, arc: 0 },
-  deployed: { damage: 55, range: 16, minRange: 4, cooldown: 3.2, splash: 2.8, projectileSpeed: 13, turretRate: 1.5, muzzle: 2.3, muzzleHeight: 3.8, arc: 0.3 },
+  mobile: { damage: 420, bonusMech: 0, range: 8 * U, minRange: 0, cooldown: 1.25, splash: 0, projectileSpeed: 90, turretRate: 5, muzzle: 2.1, muzzleHeight: 1.6, arc: 0 },
+  deployed: { damage: 280, bonusMech: 4220, range: 13 * U, minRange: 4.5 * U, cooldown: 3, splash: 1.25 * U, projectileSpeed: 45, turretRate: 2.5, muzzle: 2.3, muzzleHeight: 3.8, arc: 0.3 },
+  /** Splash damage by distance: [share of the splash radius, share of the damage]. */
+  falloff: [[0.375, 1], [0.625, 0.5], [1, 0.25]] as Array<[number, number]>,
   /** Shells are aimed at the ground. This share of the target's movement during the flight is led. */
   lead: 0.6,
-  blurb: 'Built by the Builder. Press D to deploy: it stops moving and shells targets twice as far away.',
+  blurb: 'Giant gun. Arrives deployed: it cannot move, but wrecks bunkers from far away. Press D to pack up and drive.',
   /** AI: deploys when a target is inside this share of siege range, and packs up after this long without one. */
   aiDeployRange: 0.92,
   aiIdleSeconds: 5,
@@ -170,6 +185,8 @@ export const ST = {
   Depot: 1,
   Sensor: 2,
   Shield: 3,
+  Turret: 4,
+  GunSite: 5, // a Howitzer under construction; becomes the unit when finished
 } as const;
 export type StructType = (typeof ST)[keyof typeof ST];
 
@@ -187,69 +204,110 @@ export interface StructStats {
 }
 
 export const STRUCT_STATS: StructStats[] = [
-  { name: 'Bunker', hp: 5000, size: 6, cost: 300, buildTime: 20, armor: 2, sight: 12, bounty: 150, hotkey: 'B',
-    blurb: 'Spawns free units forever. The ring it stands in decides the unit type.' },
-  { name: 'Supply Depot', hp: 800, size: 4, cost: 100, buildTime: 10, armor: 1, sight: 7, bounty: 40, hotkey: 'V',
-    blurb: '+10 supply cap.' },
-  { name: 'Sensor Tower', hp: 600, size: 3, cost: 150, buildTime: 12, armor: 1, sight: 9, bounty: 50, hotkey: 'C',
-    blurb: 'Reveals enemy units through fog in a large radius.' },
-  { name: 'Shield Tower', hp: 1000, size: 3, cost: 150, buildTime: 12, armor: 1, sight: 9, bounty: 50, hotkey: 'X',
-    blurb: 'Gives nearby allies extra armor. Great for defense.' },
+  { name: 'Bunker', hp: 50000, size: 3 * U, cost: 1000, buildTime: 60, armor: 0, sight: 10 * U, bounty: 500, hotkey: 'Z',
+    blurb: 'Makes a free unit every 2 seconds, forever. The tile it stands on decides which. +5 supply. One per tile.' },
+  { name: 'Supply Depot', hp: 20000, size: 2.5 * U, cost: 350, buildTime: 20, armor: 0, sight: 10 * U, bounty: 150, hotkey: 'X',
+    blurb: '+5 supply. Can be upgraded for 5 more. Needs 2 bunkers.' },
+  { name: 'Sensor Tower', hp: 10000, size: 1 * U, cost: 125, buildTime: 15, armor: 0, sight: 12 * U, bounty: 50, hotkey: 'C',
+    blurb: 'Shows enemy units through fog, two tiles around.' },
+  { name: 'Shield Tower', hp: 10000, size: 2 * U, cost: 125, buildTime: 15, armor: 0, sight: 9 * U, bounty: 50, hotkey: 'V',
+    blurb: 'Every shot at allies near it does 6 less damage.' },
+  { name: 'Sentry Turret', hp: 7000, size: 2 * U, cost: 225, buildTime: 0, armor: 0, sight: 9 * U, bounty: 100, hotkey: 'B',
+    blurb: 'Drops in at once, shoots very fast, and burns out after a minute.' },
+  { name: 'Howitzer', hp: 25000, size: 2 * U, cost: 1500, buildTime: 90, armor: 0, sight: 9 * U, bounty: 750, hotkey: 'G',
+    blurb: 'A giant gun that wrecks bunkers from far away. Needs an elite bunker. One at a time, plus one per upgraded depot.' },
 ];
 
+/** Upgrades and orders on finished buildings. */
+export const STRUCT_ORDERS = {
+  /** Elite bunker: makes the elite version of its tile's unit. */
+  elite: { cost: 1500, time: 30, hp: 55000, armor: 5, bounty: 650, needBunkers: 2 },
+  /** A retired bunker stops making units and gives more supply. */
+  retire: { cost: 550, time: 3, supply: 5 },
+  unretire: { cost: 500, time: 0 },
+  depot: { cost: 450, time: 0, supply: 5, armor: 5, hp: 5000 },
+};
+
+export const TURRET = {
+  life: 60,
+  lifeUpgraded: 180,
+  castRange: 7 * U,
+  cooldown: 15,
+  damage: 50,
+  range: 6.5 * U,
+  period: 0.25,
+};
+
+/** Infantry inside a bunker shoot out of it and cannot be hit. */
+export const GARRISON = { capacity: 4, rangeBonus: 1 * U };
+
 export const BUILD = {
-  bunkerCostStep: 50, // bunker cost rises this much per bunker owned
-  bunkerSpacing: 14, // min distance between bunker centers (any owner)
-  structGap: 1, // min empty gap between structures
+  structGap: 2, // min empty gap between structures, wide enough to walk through
   buildRange: 2.5, // builder must be this close to the footprint edge
-  repairRate: 15, // hp per second
-  autoRepairRadius: 8,
+  /** Seconds one builder needs to repair a building from nothing, and the share of its price that costs. */
+  bunkerRepairTime: 100,
+  repairCostShare: 0.25,
+  autoRepairRadius: 5 * U,
   constructionStartHpFrac: 0.1,
-  howitzerCost: 200,
-  howitzerTime: 8,
-  builderCost: 100,
-  builderTime: 8,
-  // If a player has bunkers but no builder, a free replacement walks out of a bunker after this delay.
-  replacementBuilderDelay: 60,
+  cancelRefund: 0.75,
+  depotNeedsBunkers: 2,
+  extraBuilderCost: 3000, // needs an elite bunker
+  /** A dead builder comes back free after this long, at the owner's building nearest to where it died. */
+  builderRespawn: 5,
   /** A builder that cannot make progress toward an unplaced site for this long gives up and is refunded. */
   stuckGiveUpSeconds: 6,
 };
 
 export const SUPPLY = {
-  base: 50,
+  base: 45,
   perBunker: 5,
-  perDepot: 10,
-  max: 200,
+  perDepot: 5,
+  max: 500,
 };
 
-export const SENSOR = { radius: 45 };
-export const SHIELD = { radius: 12, armor: 2 };
+/** Every working bunker makes one unit each cycle, whatever its tier. Extra cycles run in the first seconds. */
+export const SPAWN = { every: 2, extraAt: [0.1, 1, 3, 5, 7, 9, 11, 13] };
+
+export const INCOME = { amount: 5, every: 3 };
+
+export const SENSOR = { radius: 22 * U };
+export const SHIELD = { radius: 10.5 * U, armor: 6 };
 
 export const WATCHTOWER = {
-  captureRadius: 6,
-  visionRadius: 45,
+  captureRadius: 2.5 * U,
+  visionRadius: 22 * U,
 };
 
+/**
+ * A ring of steam vents around the center zone. Units walk through it, but nobody sees across it: you have to go in
+ * (or hold the watchtower) to know who is there. `half` is measured from the map center.
+ */
+export const SIGHT_BLOCK = { half: 9.5 * U, width: 1 * U };
+
 export const NUKE = {
-  cooldown: 90,
-  firstReady: 180, // nobody can nuke before 3:00, so a single early nuke cannot end a match
-  // Share of nuke damage dealt to structures: 15%, the original mod's ratio (D4, decided by Noah 2026-11-28).
-  structureMult: 0.15,
-  warning: 3,
-  damage: 7500,
-  radius: 14,
+  start: 1, // everyone starts with one
+  cost: 3500,
+  castRange: 12 * U, // how close the builder has to be
+  warning: 0, // seconds between the order and the blast; 0 like the original, waiting on Noah (D32)
+  damage: 5000,
+  structDamage: 7500, // 15% of a bunker
+  radius: 8 * U,
+  /** [share of the radius, share of the damage] */
+  falloff: [[0.5, 1], [0.75, 0.5], [1, 0.25]] as Array<[number, number]>,
 };
 
 export const CRYSTALS = [
   // kind 0 blue, 1 red, 2 purple
-  { name: 'Blue crystal', value: 50, respawn: 40, color: '#4fc3ff' },
-  { name: 'Red crystal', value: 100, respawn: 60, color: '#ff5470' },
-  { name: 'Purple crystal', value: 250, respawn: 100, color: '#c06bff' },
+  { name: 'Blue crystal', value: 50, color: '#4fc3ff' },
+  { name: 'Red crystal', value: 100, color: '#ff5470' },
+  { name: 'Purple crystal', value: 200, color: '#c06bff' },
 ];
 export const CRYSTAL_PICKUP_RADIUS = 1.6;
+/** Crystals drop at random spots. All blue at first; later red ones replace them, then purple. They stay until someone picks them up. */
+export const CRYSTAL_SPAWN = { first: 90, every: 20, chance: 0.5, richerFrom: 180, shareStep: 2 }; // shares are out of 100
 
 export const START = {
-  minerals: 0,
+  minerals: 50,
   // Player 0's starting bunker tile (column, row), next to its upgrade bay in the bottom-left
   // corner. Other players get this tile rotated a quarter turn clockwise each, so every start
   // is the same distance from both neighbours.
@@ -258,55 +316,52 @@ export const START = {
 
 // ---------------- Upgrades ----------------
 
-export type UpgradeKind = 'weapon' | 'armor' | 'bunkerHp' | 'research';
 export interface UpgradeDef {
   id: string;
-  key: string; // keyboard key in the upgrades menu
-  kind: UpgradeKind;
-  unit?: UnitType;
+  key: string; // keyboard key in the upgrades card; the keys mirror the 5 x 3 grid
   name: string;
+  short: string; // fits on a command button
   maxLevel: number;
   baseCost: number;
   costStep: number; // cost increase per level
+  needs?: UnitType[]; // researchable only while you own one of these (or a bunker that makes them)
   blurb: string;
 }
 
-const unitNames = UNIT_STATS.map((u) => u.name);
-export const UPGRADES: UpgradeDef[] = [
-  ...(['Q', 'W', 'E', 'R', 'T'] as const).map((key, i) => ({
-    id: `w${i}`, key, kind: 'weapon' as const, unit: i as UnitType, name: `${unitNames[i]} weapons`,
-    maxLevel: 10, baseCost: [60, 80, 100, 130, 150][i], costStep: [30, 40, 50, 60, 70][i],
-    blurb: `+${UNIT_STATS[i].weaponPerLevel} ${unitNames[i]} damage per level.`,
-  })),
-  ...(['A', 'S', 'D', 'F', 'G'] as const).map((key, i) => ({
-    id: `a${i}`, key, kind: 'armor' as const, unit: i as UnitType, name: `${unitNames[i]} armor`,
-    maxLevel: 10, baseCost: [60, 80, 100, 130, 150][i], costStep: [30, 40, 50, 60, 70][i],
-    blurb: `+${UNIT_STATS[i].armorPerLevel} ${unitNames[i]} armor per level.`,
-  })),
-  { id: 'bunkerHp', key: 'Z', kind: 'bunkerHp', name: 'Bunker plating', maxLevel: 10, baseCost: 150, costStep: 75,
-    blurb: '+500 max health for all bunkers per level.' },
-  { id: 'stim', key: 'X', kind: 'research', name: 'Stim', maxLevel: 1, baseCost: 250, costStep: 0,
-    blurb: 'Troopers and Brutes attack 50% faster.' },
-  { id: 'combatShield', key: 'C', kind: 'research', name: 'Combat shield', maxLevel: 1, baseCost: 150, costStep: 0,
-    blurb: '+20 Trooper health.' },
-  { id: 'nitro', key: 'V', kind: 'research', name: 'Nitro packs', maxLevel: 1, baseCost: 150, costStep: 0,
-    blurb: 'Raiders move 30% faster.' },
-  { id: 'slow', key: 'B', kind: 'research', name: 'Concussive rounds', maxLevel: 1, baseCost: 200, costStep: 0,
-    blurb: 'Brute slow becomes much stronger.' },
-  { id: 'siegeRange', key: 'N', kind: 'research', name: 'Long barrels', maxLevel: 1, baseCost: 250, costStep: 0,
-    blurb: '+3 Howitzer range.' },
-  { id: 'splash', key: 'M', kind: 'research', name: 'Shaped charges', maxLevel: 1, baseCost: 250, costStep: 0,
-    blurb: '+1.5 Howitzer splash radius.' },
-];
-
 export const UPGRADE_EFFECTS = {
-  bunkerHpPerLevel: 500,
-  stimAttackSpeed: 1.5,
+  armor: 1,
+  weapons: 1,
+  range: 0.08 * U,
+  regen: 1.6718, // hp per second
+  speed: 0.1015 * U,
+  structArmor: 1,
+  structRegen: 35, // hp per second
+  capacity: 1,
   combatShieldHp: 20,
-  nitroSpeed: 1.3,
-  siegeRangeBonus: 3,
-  splashBonus: 1.5,
+  nitroSpeed: 0.75 * U,
+  splashMult: 1.8,
+  gunBonusMech: 1000,
 };
+
+const levels = { maxLevel: 30, baseCost: 25, costStep: 25 };
+const once = (cost: number) => ({ maxLevel: 1, baseCost: cost, costStep: 0 });
+export const UPGRADES: UpgradeDef[] = [
+  { id: 'armor', key: 'Q', name: 'Infantry armor', short: 'Armor', ...levels, blurb: 'Every shot at your infantry does 1 less damage per level.' },
+  { id: 'weapons', key: 'W', name: 'Infantry weapons', short: 'Weapons', ...levels, blurb: '+1 damage per shot for all infantry, per level.' },
+  { id: 'range', key: 'E', name: 'Infantry range', short: 'Range', ...levels, blurb: 'All infantry shoot a little farther per level.' },
+  { id: 'regen', key: 'R', name: 'Infantry healing', short: 'Healing', ...levels, blurb: 'All infantry heal 1.7 health per second per level.' },
+  { id: 'speed', key: 'T', name: 'Infantry speed', short: 'Speed', ...levels, maxLevel: 20, blurb: 'All infantry move faster per level.' },
+  { id: 'structArmor', key: 'A', name: 'Building armor', short: 'Bldg armor', ...levels, blurb: 'Every shot at your buildings and Howitzers does 1 less damage per level.' },
+  { id: 'structRegen', key: 'S', name: 'Building repair', short: 'Bldg repair', ...levels, blurb: 'Your buildings repair themselves by 35 health per second per level.' },
+  { id: 'capacity', key: 'D', name: 'Bunker capacity', short: 'Capacity', ...levels, blurb: 'One more unit can shoot from inside each bunker, per level.' },
+  { id: 'turretLife', key: 'F', name: 'Turret batteries', short: 'Turret life', ...once(350), blurb: 'Sentry turrets last 2 minutes longer.' },
+  { id: 'gunPierce', key: 'G', name: 'Bunker breaker shells', short: 'Breaker', ...once(2000), needs: [UT.Howitzer], blurb: 'Deployed Howitzers deal 1,000 more damage to buildings and Howitzers.' },
+  { id: 'stim', key: 'Z', name: 'Stim', short: 'Stim', ...once(750), needs: [UT.Trooper, UT.Brute], blurb: 'New order for Troopers and Brutes: pay 70 health to move and shoot 30% faster for 8 seconds.' },
+  { id: 'combatShield', key: 'X', name: 'Combat shield', short: 'Shield', ...once(300), needs: [UT.Trooper], blurb: '+20 Trooper health.' },
+  { id: 'nitro', key: 'C', name: 'Nitro packs', short: 'Nitro', ...once(250), needs: [UT.Raider], blurb: 'Raiders move 30% faster.' },
+  { id: 'slow', key: 'V', name: 'Concussive rounds', short: 'Slow', ...once(200), needs: [UT.Brute], blurb: 'Brute shots slow their target.' },
+  { id: 'splash', key: 'B', name: 'Big shells', short: 'Splash', ...once(2000), needs: [UT.Howitzer], blurb: 'Deployed Howitzer blasts are 80% wider.' },
+];
 
 export function upgradeCost(def: UpgradeDef, level: number): number {
   return def.baseCost + def.costStep * level;
@@ -319,15 +374,18 @@ export interface AIParams {
   thinkInterval: number; // seconds between decisions
   retreatRatio: number; // retreat when local army value < ratio * enemy value
   attackArmyMin: number; // minimum army size before pushing out
-  saveRatio: number; // keep this fraction of the next bunker cost when buying upgrades
-  nukeMinValue: number; // minimum enemy value in a clump to nuke
+  upgradeShare: number; // share of income that goes to upgrades while saving for a bunker
+  nukeFrom: number; // game seconds before the first nuke, unless a bunker is about to fall
+  nukeMinValue: number; // minimum enemy value (in Troopers) in a clump to nuke
   crystalGrabbers: number;
   useHowitzers: boolean;
   useTowers: boolean;
+  buyNukes: boolean;
+  useStim: boolean;
   reactionDelay: number; // seconds of hesitation before reacting to threats
   graceSeconds: number; // no attacks on the human before this time (D9)
-  expandSupplyGate: number; // no new bunkers below this much supply used (D23)
   gatherDistance: number; // how far toward the center the army waits before attacking
+  contestCenter: number; // how close to the center a full army goes to fight for it
   reachBase: number; // enemy bunkers farther than this from all our bunkers are not attacked...
   reachPerMinute: number; // ...but the reach grows every minute so games always end
 }
@@ -341,13 +399,19 @@ export const AI_DEFEND = {
   fullDefendShare: 0.5,
 };
 
+/** Army value is counted in Troopers: 1 is a healthy basic Trooper. Shared radii for local fights, in world units. */
+export const AI_RADIUS = { army: 30, enemies: 36, threat: 30, site: 32, builder: 20, crystal: 26 };
+
 export const AI: Record<Difficulty, AIParams> = {
-  easy: { thinkInterval: 2.5, retreatRatio: 0.4, attackArmyMin: 20, saveRatio: 0.4, nukeMinValue: 40,
-    crystalGrabbers: 1, useHowitzers: false, useTowers: false, reactionDelay: 3, graceSeconds: 90, expandSupplyGate: 40, gatherDistance: 40, reachBase: 100, reachPerMinute: 8 },
-  normal: { thinkInterval: 1.2, retreatRatio: 0.6, attackArmyMin: 30, saveRatio: 1, nukeMinValue: 22,
-    crystalGrabbers: 3, useHowitzers: true, useTowers: true, reactionDelay: 1, graceSeconds: 0, expandSupplyGate: 40, gatherDistance: 55, reachBase: 90, reachPerMinute: 8 },
-  hard: { thinkInterval: 0.6, retreatRatio: 0.6, attackArmyMin: 35, saveRatio: 1, nukeMinValue: 16,
-    crystalGrabbers: 4, useHowitzers: true, useTowers: true, reactionDelay: 0, graceSeconds: 0, expandSupplyGate: 30, gatherDistance: 60, reachBase: 90, reachPerMinute: 9 },
+  easy: { thinkInterval: 2.5, retreatRatio: 0.4, attackArmyMin: 25, upgradeShare: 0.25, nukeFrom: 900, nukeMinValue: 25,
+    crystalGrabbers: 1, useHowitzers: false, useTowers: false, buyNukes: false, useStim: false,
+    reactionDelay: 3, graceSeconds: 180, gatherDistance: 40, contestCenter: 20, reachBase: 45, reachPerMinute: 2.5 },
+  normal: { thinkInterval: 1.2, retreatRatio: 0.6, attackArmyMin: 35, upgradeShare: 0.45, nukeFrom: 600, nukeMinValue: 20,
+    crystalGrabbers: 2, useHowitzers: true, useTowers: true, buyNukes: true, useStim: true,
+    reactionDelay: 1, graceSeconds: 0, gatherDistance: 55, contestCenter: 3, reachBase: 50, reachPerMinute: 3 },
+  hard: { thinkInterval: 0.6, retreatRatio: 0.6, attackArmyMin: 38, upgradeShare: 0.45, nukeFrom: 480, nukeMinValue: 18,
+    crystalGrabbers: 3, useHowitzers: true, useTowers: true, buyNukes: true, useStim: true,
+    reactionDelay: 0, graceSeconds: 0, gatherDistance: 60, contestCenter: 3, reachBase: 55, reachPerMinute: 3.5 },
 };
 
 // ---------------- Players ----------------
@@ -357,8 +421,8 @@ export const PLAYER_NAMES = ['You', 'Crimson', 'Amber', 'Jade'];
 export const MAX_PLAYERS = 4;
 
 export const LIMITS = {
-  maxUnits: 1400,
-  maxProjectiles: 3000,
+  maxUnits: 2100, // 4 players at the 500 supply limit, with room for builders
+  maxProjectiles: 4000,
 };
 
 // ---------------- Tutorial ----------------
@@ -373,10 +437,10 @@ export const TUTORIAL = {
   crystalSpot: [32, 142] as const, // a blue crystal placed for the crystal lesson
   buildSpot: [37.5, 162.5] as const, // suggested bunker spot: center of the second-ring tile above home
   enemyBunker: [87.5, 137.5] as const, // the training bunker (a tile center) destroyed in the last step
-  enemyBunkerHp: 400, // low so the final push is quick (units deal COMBAT.structureDamageMult to buildings)
+  enemyBunkerHp: 6000, // low so the final push is quick
   defenders: 4, // Troopers guarding the training bunker in the last step
-  nukeDelay: 1.5, // seconds into the nuke step before the training nuke launches
-  nukeWarning: 6, // seconds of warning for the training nuke (real nukes give NUKE.warning)
-  nukeOffset: 5, // aim this far off the army center so moving away can save most units
+  nukeSpot: [88, 165] as const, // enemy squad for the nuke lesson: far enough that the blast misses the player's army
+  nukeSquad: 12,
+  buildSpeed: 6, // training buildings go up this many times faster
   successPause: 1.3, // seconds the "done" state shows before the next step
 };

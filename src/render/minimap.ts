@@ -1,4 +1,4 @@
-import { MAP } from '../config';
+import { MAP, NUKE } from '../config';
 import { RING_HALF, bayRect } from '../sim/map';
 import type { World } from '../sim/world';
 import type { Camera } from './camera';
@@ -10,7 +10,7 @@ export interface MinimapView {
   unitVisible: (uid: number) => boolean;
   fogCanvas: HTMLCanvasElement | null;
   nukes: Array<{ x: number; y: number; frac: number }>;
-  rally: { x: number; y: number } | null;
+  rallies: Array<{ x: number; y: number }>;
   pings: Array<{ x: number; y: number; age: number; color: string }>;
 }
 
@@ -109,11 +109,11 @@ export class Minimap {
       ctx.drawImage(view.fogCanvas, 0, 0, this.size * d, this.size * d);
     }
 
-    if (view.rally) {
+    for (const r of view.rallies) {
       ctx.strokeStyle = '#7dff9a';
       ctx.lineWidth = 1.5 * d;
-      const x = view.rally.x * k;
-      const y = view.rally.y * k;
+      const x = r.x * k;
+      const y = r.y * k;
       ctx.beginPath();
       ctx.moveTo(x - 4 * d, y - 4 * d);
       ctx.lineTo(x + 4 * d, y + 4 * d);
@@ -128,7 +128,7 @@ export class Minimap {
       ctx.fillStyle = `rgba(255,40,40,${0.15 + 0.2 * pulse})`;
       ctx.lineWidth = 2 * d;
       ctx.beginPath();
-      ctx.arc(n.x * k, n.y * k, 14 * k, 0, Math.PI * 2);
+      ctx.arc(n.x * k, n.y * k, NUKE.radius * k, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }

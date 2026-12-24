@@ -6,7 +6,7 @@
  * Prints one line per match plus averages. Uses the exact simulation and AI the game uses.
  */
 import * as CONFIG from '../src/config';
-import { PLAYER_NAMES, SIM_HZ, UNIT_STATS, UT, type Difficulty } from '../src/config';
+import { PLAYER_NAMES, SIM_HZ, UT, type Difficulty } from '../src/config';
 import { AIController } from '../src/sim/ai';
 import { World } from '../src/sim/world';
 
@@ -20,8 +20,6 @@ const seed0 = Number(arg('seed', '1'));
 const maxMinutes = Number(arg('max', '60'));
 const diffArg = arg('difficulty', 'normal');
 const verbose = process.argv.includes('--verbose');
-/** --siege turns on the Howitzer's deployable siege mode, which the default game leaves off. */
-const siege = process.argv.includes('--siege');
 
 /**
  * --set BLOCK.key=value (repeatable) overrides a config value for this run only, e.g.
@@ -51,19 +49,17 @@ export interface MatchResult {
   kills: number[];
   mineralsEarned: number[];
   nukes: number[];
-  killsByType: number[];
   msPerTick: number;
   firstExpansion: number[];
   howitzers: { built: number; shots: number; deployedShots: number; deploys: number };
 }
 
 export function runMatch(seed: number, difficulties: Difficulty[], maxMin: number, log = false): MatchResult {
-  const w = new World({ seed, humanPlayer: false, siege });
+  const w = new World({ seed, humanPlayer: false });
   const ais = [0, 1, 2, 3].map((p) => new AIController(p, difficulties[p]));
   const maxTicks = maxMin * 60 * SIM_HZ;
   let peakUnits = 0;
   const peakArmy = [0, 0, 0, 0];
-  const killsByType = [0, 0, 0, 0, 0, 0];
   const firstExpansion = [-1, -1, -1, -1];
   const elim: Array<{ player: number; minute: number }> = [];
   const howitzers = { built: 0, shots: 0, deployedShots: 0, deploys: 0 };
@@ -77,7 +73,7 @@ export function runMatch(seed: number, difficulties: Difficulty[], maxMin: numbe
     }
     for (const e of w.events) {
       if (e.t === 'spawn' && e.type === UT.Howitzer) howitzers.built++;
-      if (e.t === 'shot' && e.type === UT.Howitzer) {
+      if (e.t === 'shot' && e.type === UT.Howitzer && e.unit >= 0) {
         howitzers.shots++;
         if (w.units[e.unit].siege >= 1) howitzers.deployedShots++;
       }
@@ -102,8 +98,6 @@ export function runMatch(seed: number, difficulties: Difficulty[], maxMin: numbe
     }
   }
   const ms = performance.now() - t0;
-  void killsByType;
-  void UNIT_STATS;
   return {
     seed,
     winner: w.winner,
@@ -115,7 +109,6 @@ export function runMatch(seed: number, difficulties: Difficulty[], maxMin: numbe
     kills: w.players.map((p) => p.stats.kills),
     mineralsEarned: w.players.map((p) => p.stats.mineralsEarned),
     nukes: w.players.map((p) => p.stats.nukes),
-    killsByType,
     msPerTick: ms / w.tick,
     firstExpansion,
     howitzers,

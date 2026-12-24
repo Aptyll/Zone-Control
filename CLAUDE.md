@@ -8,10 +8,10 @@ Zone Control is a top-down browser RTS (TypeScript, Vite, three.js for the world
 
 Short version of the rules it sets:
 
-1. **The spec is the baseline.** Noah's original build spec is summarized in `docs/DESIGN.md`. Do not silently drift from it. If you think it is wrong, add the change to the open decisions list and keep the spec value until Noah decides.
+1. **The original game is the baseline.** Noah, 2026-12-24: "as similar to the original sc2 arcade game zone control as possible". Its rules and numbers are in `docs/design/original-reference.md`. Never deviate from them, or add to them, without asking Noah first. Copy rules and numbers only, never art, names or code. His older build spec still covers what the original does not (AI, performance, done criteria).
 2. **All tuning lives in one config file** (`src/config.ts` in the game branch). No magic numbers in systems code.
 3. **New players and visuals come first.** These are the project's standing priorities. Every feature should be understandable without reading text, and should look good in a still screenshot.
-4. **Change balance with evidence.** Run the headless AI-vs-AI runner before and after a balance change (method in `docs/design/balance-testing.md`) and put the numbers in your PR.
+4. **Change balance with evidence.** A gameplay number that matches the original needs Noah's OK first. Run the headless AI-vs-AI runner before and after a balance change (method in `docs/design/balance-testing.md`) and put the numbers in your PR.
 5. **Keep the guide alive.** If you make a design decision, learn something from a playtest, or Noah answers an open question, update the relevant doc in the same PR and add a line to the changelog at the bottom of `docs/DESIGN.md`.
 
 ## Rendering

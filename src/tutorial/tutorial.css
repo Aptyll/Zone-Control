@@ -22,6 +22,8 @@
 /* Make room for the prompt at the top center while the tutorial runs. */
 body.tut-active #notices { top: 236px; }
 body.tut-active #modebar { top: 186px; }
+/* one opponent and one lesson at a time: the scoreboard waits for a real match */
+body.tut-active #players { display: none; }
 
 #tut-root { position: absolute; inset: 0; pointer-events: none; z-index: 5; font-family: var(--tut-font); }
 #tut-root .hidden { display: none !important; }

@@ -1,5 +1,7 @@
 # New-player onboarding
 
+> **Updated 2026-12-24** for the original's rules and controls ([original-reference.md](original-reference.md)). The bottom of the screen is now one console: minimap, tabs 1 to 4, selection, and a 5 x 3 grid of orders whose letters sit where they do on the keyboard. Key 4 shows the upgrades in that same grid. The tutorial table below is current. The "In-match hints" table is the original plan; the hints in the game are the five tips in `src/ui/hud.ts`.
+
 **[Spec]** "A new player should understand the game in one minute." New-player experience is also one of the project's two standing priorities. Tags are explained in [../DESIGN.md](../DESIGN.md).
 
 ## Principles
@@ -73,11 +75,11 @@ Rules for hints:
 | 5 | Move your army onto the glowing crystal | Player collects a crystal | A blue crystal is placed nearby |
 | 6 | Press 2, then right-click to set a rally point | A rally order (two-part checklist) | |
 | 7 | Press 3 to select your Builder | Builder selected | |
-| 8 | Press B, then click inside the glowing square | A second bunker is placed or the Builder is walking to place it | Minerals topped up to the bunker price ("Training funds"); square marks a second-ring spot |
-| 9 | Press 4 to open the upgrades | Panel open | |
-| 10 | Press Q to upgrade Trooper weapons | An upgrade is bought | Minerals topped up; the Q cell glows |
-| 11 | Nuke incoming! Move out of the red circle | The nuke detonates | Enemy launches a real nuke with a 6 s warning (real ones give 3 s), aimed just past the army's biggest clump and never within blast range of the player's buildings |
-| 12 | Destroy the enemy bunker | Training bunker destroyed | Bunker drops to 400 hp (units deal 10% damage to buildings, so this takes about as long as a short fight); 4 defenders appear |
+| 8 | Press Z, then click inside the glowing square | A second bunker is placed or the Builder is walking to place it | Minerals topped up to the bunker price ("Training funds"); square marks a second-ring spot |
+| 9 | Press 4 to see the upgrades | Upgrades showing | |
+| 10 | Press W to upgrade weapons | An upgrade is bought | Minerals topped up; the W cell glows |
+| 11 | Call your own nuke on the enemy squad | The squad is hit | 12 enemy Troopers stand far enough away that the blast misses the player's army. A miss gives another nuke. Nukes land at once, as in the original, so there is no warning to teach |
+| 12 | Destroy the enemy bunker | Training bunker destroyed | Bunker drops to 6,000 health, so the last push is quick; 4 defenders appear |
 
 Then a finish card recaps the controls and offers "Play a real match" (starts on Easy) or "Main menu".
 
@@ -94,15 +96,15 @@ Then a finish card recaps the controls and offers "Play a real match" (starts on
 
 **Testing.** `tests/tutorial.test.ts` covers setup, each kind of trigger, skipping, protection, nuke targeting, and a full scripted playthrough. `node tools/tutorial-e2e.cjs [url] [screenshotDir]` plays it in a headless browser with real key presses and clicks (the script moves the camera itself) and fails on console errors.
 
-**Measuring.** Each run stores its per-step times and skips in local storage under `zc-tutorial-last`. No playtest with a real new player has happened yet, so the step order and wording are untested hypotheses. First things to watch: whether players read the prompt card at all, whether step 3 (A then left-click) causes hesitation, and whether the 6 s training nuke sets a wrong expectation for the 3 s real one.
+**Measuring.** Each run stores its per-step times and skips in local storage under `zc-tutorial-last`. No playtest with a real new player has happened yet, so the step order and wording are untested hypotheses. First things to watch: whether players read the prompt card at all, and whether step 3 (A then left-click) causes hesitation.
 
 ## Easy difficulty as an onboarding tool
 
 **[Judgment, see D9 and ai.md]**
 
-- AIs do not attack the human for the first 90 seconds.
+- AIs do not attack the human for the first 3 minutes.
 - AIs fight each other at least as much as they fight the human.
-- AIs do not nuke the human before 6:00.
+- AIs keep their first nuke until 15:00, unless they are about to lose a bunker.
 - AIs retreat early and do not chase far, so the player gets to feel winning fights.
 
 ## Feedback that teaches

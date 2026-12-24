@@ -1,0 +1,260 @@
+import { BUILD, GARRISON, NUKE, RING_NAMES, RING_SPAWN, SIEGE, SIM_HZ, SPAWN, ST, STIM, STRUCT_ORDERS, STRUCT_STATS, UNIT_STATS, UPGRADES, UT, type StructType } from '../config';
+import type { Game } from '../game';
+import type { StructOrder, Structure } from '../sim/entities';
+
+/** One button of the 5 x 3 command card. */
+export interface Cell {
+  /** 0 to 14, left to right and top to bottom. Most hotkeys mirror this grid on the keyboard. */
+  slot: number;
+  key: string;
+  label: string;
+  tip: string;
+  cost?: number;
+  /** Small text at the bottom instead of a price. */
+  note?: string;
+  /** Why it cannot be used now. The button stays visible and grey, so players learn it exists. */
+  blocked?: string;
+  tone?: 'danger' | 'on' | 'done';
+  id?: string; // upgrade id
+  level?: number;
+  run: () => void;
+  /** Right-click: switch automatic use on or off. */
+  auto?: { on: boolean; toggle: () => void };
+}
+
+export type CardView = 'none' | 'army' | 'builder' | 'bunker' | 'depot' | 'building' | 'upgrades' | 'destroy';
+
+const KEYS = 'QWERTASDFGZXCVB';
+const slotOf = (key: string) => KEYS.indexOf(key);
+
+/** Builds the buttons for whatever is selected. Positions and keys follow the original's command card. */
+export class CommandCard {
+  /** Asking for confirmation before blowing up a building of one's own. */
+  confirmDestroy = false;
+
+  constructor(private g: Game, private isUpgrades: () => boolean, private notice: (msg: string) => void) {}
+
+  view(): CardView {
+    const g = this.g;
+    if (this.isUpgrades()) return 'upgrades';
+    if (g.selectionHasBuilder()) return 'builder';
+    if (g.selectionHasArmy()) return 'army';
+    if (!g.selStructs.size) return 'none';
+    if (this.confirmDestroy) return 'destroy';
+    if (g.selectedBunkers().length) return 'bunker';
+    return this.structs().some((s) => s.type === ST.Depot) ? 'depot' : 'building';
+  }
+
+  title(): string {
+    const v = this.view();
+    return { none: 'Commands', army: 'Army orders', builder: 'Builder', bunker: 'Bunker', depot: 'Supply Depot', building: 'Building', upgrades: 'Upgrades', destroy: 'Blow it up?' }[v];
+  }
+
+  cells(): Cell[] {
+    switch (this.view()) {
+      case 'army': return this.army();
+      case 'builder': return this.builder();
+      case 'bunker': return this.bunker();
+      case 'depot': return [this.structOrder('depot', slotOf('X'), 'X', 'Expand', `+${STRUCT_ORDERS.depot.supply} supply and a tougher depot. One more Howitzer allowed at a time.`), ...this.common()];
+      case 'building': return this.common();
+      case 'upgrades': return this.upgrades();
+      case 'destroy': return this.destroy();
+      default: return [];
+    }
+  }
+
+  private structs(): Structure[] {
+    return [...this.g.selStructs].map((id) => this.g.world.structures[id]);
+  }
+
+  private stop(): Cell {
+    return { slot: 1, key: 'S', label: 'Stop', tip: 'Drop the current order.', run: () => this.g.commandStop() };
+  }
+
+  private army(): Cell[] {
+    const g = this.g;
+    const p = g.world.players[g.human];
+    const cells: Cell[] = [
+      { slot: 0, key: 'RMB', label: 'Move', tip: 'Right-click the ground to move without stopping to fight. Right-click an enemy to attack only that one. Right-click your own bunker to go inside.', run: () => this.notice('Right-click where they should go') },
+      this.stop(),
+      { slot: 2, key: 'H', label: 'Hold', tip: 'Stand still. Shoot what comes into range, but never chase.', run: () => g.commandStop(true) },
+      { slot: 4, key: 'A', label: 'Attack', tip: 'Then left-click the ground: they walk there and fight everything on the way.', run: () => g.input.setMode({ kind: 'attack' }) },
+    ];
+    const chem = g.selectedArmy().some((id) => { const t = g.world.units[id].type; return t === UT.Trooper || t === UT.Brute; });
+    if (chem) {
+      cells.push({
+        slot: slotOf('Z'), key: 'Z', label: 'Stim', tip: `Troopers and Brutes pay ${STIM.hpCost} health to move and shoot 30% faster for ${STIM.duration} seconds.`,
+        blocked: p.level('stim') ? '' : 'Research Stim first (4, then Z)', run: () => g.commandStim(),
+      });
+    }
+    if (g.selectedHowitzers().length) {
+      const deploy = g.deployNext();
+      const moving = g.selectedHowitzers().some((id) => g.world.units[id].siege !== g.world.units[id].siegeGoal);
+      const D = SIEGE.deployed;
+      cells.push({
+        slot: slotOf('D'), key: 'D', label: deploy ? 'Deploy' : 'Pack up', note: moving ? '...' : undefined,
+        tip: deploy ? `Dig in and raise the gun: range ${D.range} instead of ${SIEGE.mobile.range} and huge damage to buildings. It cannot move or hit anything closer than ${Math.round(D.minRange)}.`
+          : 'Fold the gun so the Howitzer can drive again. A move order does this for you.',
+        run: () => g.commandDeploy(),
+      });
+    }
+    return cells;
+  }
+
+  private builder(): Cell[] {
+    const g = this.g;
+    const w = g.world;
+    const p = w.players[g.human];
+    const build = (type: StructType): Cell => {
+      const st = STRUCT_STATS[type];
+      const wait = type === ST.Turret ? Math.max(0, ...g.selectedBuilders().map((id) => Math.ceil((w.units[id].turretReady - w.tick) / SIM_HZ))) : 0;
+      return {
+        slot: type === ST.GunSite ? 7 : slotOf(st.hotkey), key: st.hotkey, label: type === ST.Turret ? 'Turret' : st.name.replace('Supply ', '').replace(' Tower', ''), tip: st.blurb, cost: st.cost,
+        blocked: w.requirementError(g.human, type) || (wait ? `Next turret in ${wait}s` : ''), note: wait ? `${wait}s` : undefined,
+        run: () => {
+          if (!this.canPay(st.cost)) return;
+          g.input.setMode({ kind: 'build', struct: type });
+          if (type === ST.Bunker) g.action('placed');
+        },
+      };
+    };
+    return [
+      { slot: 0, key: 'RMB', label: 'Move', tip: 'Right-click the ground to move. Right-click a damaged or unfinished building to repair or finish it.', run: () => this.notice('Right-click where it should go') },
+      this.stop(),
+      {
+        slot: 3, key: 'R', label: 'Repair', tip: 'Then left-click a building. Repairs cost a little. Right-click this button to repair automatically.',
+        run: () => g.input.setMode({ kind: 'repair' }), auto: { on: p.autoRepair, toggle: () => { p.autoRepair = !p.autoRepair; } },
+      },
+      build(ST.GunSite), build(ST.Bunker), build(ST.Depot), build(ST.Sensor), build(ST.Shield), build(ST.Turret),
+      {
+        slot: 8, key: 'E', label: 'Builder', cost: BUILD.extraBuilderCost, tip: 'A second Builder. A dead Builder always comes back free, so this one stays with you too.',
+        blocked: w.hasEliteBunker(g.human) ? '' : 'Needs an elite bunker',
+        run: () => {
+          const b = g.selectedBuilders()[0];
+          if (b !== undefined && !w.issueExtraBuilder(g.human, b)) g.audio?.error();
+        },
+      },
+      {
+        slot: 9, key: 'N', label: 'Nuke', tone: 'danger', note: p.nukes ? `${p.nukes} ready` : 'none',
+        tip: `Then left-click a target. The Builder walks into range and it goes off${NUKE.warning > 0 ? ` after ${NUKE.warning} seconds` : ' at once'}. Kills all infantry in the middle and hits <b>your own side too</b>. Everyone starts with one; more cost ${NUKE.cost} in the upgrades (4, then N).`,
+        blocked: p.nukes ? '' : `No nuke. Buy one in the upgrades for ${NUKE.cost}`, run: () => g.input.setMode({ kind: 'nuke' }),
+      },
+    ];
+  }
+
+  private bunker(): Cell[] {
+    const g = this.g;
+    const w = g.world;
+    const bunkers = this.structs().filter((s) => s.type === ST.Bunker);
+    const inside = bunkers.flatMap((s) => w.garrisonOf(s));
+    const cap = w.garrisonCapacity(g.human);
+    const cells: Cell[] = [
+      { slot: 0, key: 'RMB', label: 'Rally', tip: 'Right-click the ground: new soldiers walk there, fighting on the way. Each bunker has its own rally point.', run: () => this.notice('Right-click where new soldiers should go') },
+      {
+        slot: slotOf('D'), key: 'D', label: 'Unload', note: `${inside.length} inside`, blocked: inside.length ? '' : `Empty. Select soldiers and right-click the bunker: up to ${cap} shoot from inside, out of harm's way`,
+        tip: `Everyone out. Soldiers inside cannot be hit and shoot ${GARRISON.rangeBonus} farther.`, run: () => g.commandUnload(),
+      },
+    ];
+    if (inside.some((u) => u.type === UT.Trooper || u.type === UT.Brute)) {
+      cells.push({
+        slot: slotOf('T'), key: 'T', label: 'Stim', tip: 'Stim for the soldiers inside.', blocked: w.players[g.human].level('stim') ? '' : 'Research Stim first (4, then Z)',
+        run: () => w.issue({ t: 'stim', player: g.human, units: inside.map((u) => u.id) }),
+      });
+    }
+    const rows = bunkers.map((s) => UNIT_STATS[RING_SPAWN[s.ring]].plural);
+    const what = new Set(rows).size === 1 ? rows[0] : 'soldiers';
+    const E = STRUCT_ORDERS.elite;
+    cells.push(
+      this.structOrder('elite', slotOf('Z'), 'Z', 'Elite', `Makes stronger ${what} from now on, and unlocks the Howitzer. Takes ${E.time} seconds. Needs ${E.needBunkers} bunkers.`),
+      this.structOrder('retire', slotOf('C'), 'C', 'Retire', `This bunker stops making soldiers and gives ${STRUCT_ORDERS.retire.supply} more supply. Good for old outer bunkers.`),
+      this.structOrder('unretire', slotOf('V'), 'V', 'Reopen', 'Back to making soldiers.'),
+    );
+    return [...cells, ...this.common()];
+  }
+
+  /** An order for the best fitting selected building: one per press, so a group never spends everything at once. */
+  private structOrder(order: StructOrder, slot: number, key: string, label: string, tip: string): Cell {
+    const g = this.g;
+    const w = g.world;
+    const type = order === 'depot' ? ST.Depot : ST.Bunker;
+    const all = this.structs().filter((s) => s.type === type);
+    const fit = all.filter((s) => !w.structOrderError(s, order)).sort((a, b) => (order === 'elite' ? b.ring - a.ring : a.ring - b.ring) || a.id - b.id);
+    const cost = STRUCT_ORDERS[order].cost;
+    return {
+      slot, key, label, cost, blocked: fit.length || !all.length ? '' : w.structOrderError(all[0], order),
+      tip: tip + (all.length > 1 ? ' With several selected, each press orders one.' : ''),
+      run: () => {
+        if (!this.canPay(cost) || !fit.length) return;
+        if (w.issueStructOrder(g.human, fit[0].id, order)) g.audio?.order();
+      },
+    };
+  }
+
+  /** Cancel and self-destruct, for any building. */
+  private common(): Cell[] {
+    const g = this.g;
+    const list = this.structs();
+    const busy = list.filter((s) => !s.built || s.morph);
+    const pct = Math.round(BUILD.cancelRefund * 100);
+    if (busy.length) {
+      return [{ slot: slotOf('B'), key: 'B', label: 'Cancel', tone: 'danger', tip: `Stop the work and get ${pct}% back.`, run: () => g.world.issueCancelStruct(g.human, busy[0].id) }];
+    }
+    return list.length === 1
+      ? [{ slot: slotOf('G'), key: 'G', label: 'Blow up', tone: 'danger', tip: 'Destroy your own building. No refund. Asks first.', run: () => { this.confirmDestroy = true; } }]
+      : [];
+  }
+
+  private destroy(): Cell[] {
+    const s = this.structs()[0];
+    return [
+      { slot: slotOf('Z'), key: 'Z', label: 'Yes', tone: 'danger', tip: 'Destroy it. No refund.', run: () => { this.confirmDestroy = false; this.g.world.issueSelfDestruct(this.g.human, s.id); } },
+      { slot: slotOf('B'), key: 'B', label: 'No', tip: 'Keep it.', run: () => { this.confirmDestroy = false; } },
+    ];
+  }
+
+  private upgrades(): Cell[] {
+    const g = this.g;
+    const w = g.world;
+    const p = w.players[g.human];
+    const cells: Cell[] = UPGRADES.map((def) => {
+      const level = p.level(def.id);
+      const full = level >= def.maxLevel;
+      return {
+        slot: slotOf(def.key), key: def.key, id: def.id, label: def.short, level: def.maxLevel > 1 ? level : undefined,
+        cost: full ? undefined : w.upgradeCostFor(g.human, def.id), note: full ? 'done' : undefined, tone: full ? 'done' : undefined,
+        blocked: full ? '' : w.upgradeBlocked(g.human, def.id),
+        tip: `<b>${def.name}</b><br>${def.blurb}${def.maxLevel > 1 ? `<br>Level ${level} of ${def.maxLevel}. Right-click to keep buying it automatically.` : ''}`,
+        run: () => { if (!full) g.hud?.buyUpgrade(def.id); },
+        auto: full || def.maxLevel === 1 ? undefined : { on: p.autoBuy.has(def.id), toggle: () => { if (!p.autoBuy.delete(def.id)) p.autoBuy.add(def.id); } },
+      };
+    });
+    return cells;
+  }
+
+  /** Buying a nuke sits beside the grid: all fifteen squares hold upgrades. */
+  nukeCell(): Cell {
+    const g = this.g;
+    return {
+      slot: 15, key: 'N', label: 'Buy a nuke', cost: NUKE.cost, tone: 'danger', tip: 'One more nuke for your Builder to call (3, then N).',
+      run: () => { if (this.canPay(NUKE.cost)) g.world.issueBuyNuke(g.human); },
+    };
+  }
+
+  private canPay(cost: number): boolean {
+    if (this.g.world.players[this.g.human].minerals >= cost) return true;
+    this.notice(`Not enough minerals (${cost} needed)`);
+    this.g.audio?.error();
+    return false;
+  }
+}
+
+/** One line about a bunker for the selection panel. */
+export function bunkerStatus(g: Game, s: Structure): string {
+  const p = g.world.players[s.owner];
+  const t = UNIT_STATS[RING_SPAWN[s.ring]].name;
+  if (!s.built) return `Under construction ${Math.floor(s.progress * 100)}%`;
+  if (s.morph) return `${{ elite: 'Becoming elite', retire: 'Closing down', unretire: 'Reopening', depot: 'Expanding' }[s.morph]}: ${Math.ceil(s.morphLeft / SIM_HZ)}s`;
+  if (s.retired) return `Retired: no soldiers, +${STRUCT_ORDERS.retire.supply} supply`;
+  if (p.supplyUsed >= p.supplyCap) return 'Supply full: waiting for room';
+  return `${s.elite ? 'Elite ' : ''}${t} every ${SPAWN.every} seconds · ${RING_NAMES[s.ring]}`;
+}

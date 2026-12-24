@@ -1,9 +1,8 @@
 import {
-  AI_DEFEND,
-  AI, BUILD, CRYSTALS, MAP, NUKE, RING_SPAWN, SIEGE, SIM_HZ, ST, STRUCT_STATS, SUPPLY, UNIT_STATS, UPGRADES, UT,
-  type AIParams, type Difficulty, type StructType, type UnitType,
+  AI, AI_DEFEND, AI_RADIUS, MAP, NUKE, SIEGE, SIM_HZ, ST, STIM, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TILE,
+  UPGRADES, UT, statsOf, type AIParams, type Difficulty, type StructType, type UnitType,
 } from '../config';
-import { Order, type Structure, type Unit } from './entities';
+import { Order, type Crystal, type Structure, type Unit } from './entities';
 import { ringAt, startPositions } from './map';
 import { World } from './world';
 
@@ -17,8 +16,23 @@ interface EnemyBunker {
   hpFrac: number;
 }
 
-/** Rough combat value of one unit (sqrt of DPS x HP), see docs/design/ai.md. */
-const BASE_VALUE = UNIT_STATS.map((s) => (s.cooldown > 0 && s.damage > 0 ? Math.sqrt((s.damage / s.cooldown) * s.hp) : 0));
+/** Things the AI saves up for. */
+type Goal = 'bunker' | 'depot' | 'depotUp' | 'elite' | 'howitzer' | 'nuke' | 'sensor' | 'shield';
+
+/** Rough fighting value of a unit (square root of damage per second times health), where a basic Trooper is 1. */
+function rawValue(type: UnitType, elite: boolean, weapons: number, armor: number): number {
+  const st = statsOf(type, elite);
+  if (st.damage <= 0) return 0;
+  const perSecond = ((st.damage + weapons) * st.shots) / st.cooldown;
+  return Math.sqrt(perSecond * st.hp * (1 + armor / 30));
+}
+const TROOPER_VALUE = rawValue(UT.Trooper, false, 0, 0);
+
+/** How much each upgrade is worth to the AI: it buys the one with the lowest price times this. */
+const UPGRADE_WEIGHT: Record<string, number> = {
+  weapons: 1, armor: 1, regen: 1.3, range: 1.8, speed: 2.6, structArmor: 2, structRegen: 2.4, capacity: 6,
+  stim: 0.3, combatShield: 0.4, nitro: 0.9, slow: 0.7, turretLife: 9, gunPierce: 0.15, splash: 0.15,
+};
 
 /**
  * One computer opponent. It only reads what its own player can see (fog of war, remembered
@@ -35,10 +49,14 @@ export class AIController {
   private retreatValue = 0;
   private lastOrderTick = -9999;
   private lastOrderTarget = { x: -1, y: -1 };
-  private grabbers = new Map<number, number>(); // unit id -> crystal index
-  private crystalSeenEmpty: number[] = [];
+  private grabbers = new Map<number, number>(); // unit id -> crystal id
   private lastRally = { x: -1, y: -1 };
   private lastNukeCheck = 0;
+  private rallyBunkers = 0;
+  private goal: { kind: Goal; until: number } | null = null;
+  /** Money set aside for upgrades out of everything earned so far. */
+  private upgradeBudget = 0;
+  private earnedSeen = 0;
   private readonly home: [number, number];
   /** Per-enemy random preference, rerolled every few minutes, so ties between equally distant enemies vary. */
   private grudge = [0, 0, 0, 0];
@@ -68,9 +86,9 @@ export class AIController {
   private value(w: World, u: Unit): number {
     if (u.type === UT.Builder) return 0;
     const pl = w.players[u.owner];
-    const wl = pl.level(`w${u.type}`);
-    const al = pl.level(`a${u.type}`);
-    return BASE_VALUE[u.type] * Math.sqrt((1 + 0.1 * wl) * (1 + 0.1 * al)) * Math.max(0.2, u.hp / w.maxHp(u.owner, u.type));
+    const inf = u.type !== UT.Howitzer;
+    const v = rawValue(u.type, u.elite, inf ? pl.level('weapons') : 0, pl.level(inf ? 'armor' : 'structArmor'));
+    return (v / TROOPER_VALUE) * Math.max(0.2, u.hp / w.maxHp(u.owner, u.type, u.elite));
   }
 
   private myUnits(w: World): { army: Unit[]; builders: Unit[] } {
@@ -78,7 +96,7 @@ export class AIController {
     const builders: Unit[] = [];
     for (let i = 0; i < w.unitHigh; i++) {
       const u = w.units[i];
-      if (!u.alive || u.owner !== this.player) continue;
+      if (!u.alive || u.owner !== this.player || u.inside >= 0) continue;
       (u.type === UT.Builder ? builders : army).push(u);
     }
     return { army, builders };
@@ -88,7 +106,7 @@ export class AIController {
     const out: Unit[] = [];
     for (let i = 0; i < w.unitHigh; i++) {
       const u = w.units[i];
-      if (!u.alive || u.owner === this.player) continue;
+      if (!u.alive || u.owner === this.player || u.inside >= 0) continue;
       if (w.unitVisibleTo(this.player, u)) out.push(u);
     }
     return out;
@@ -150,8 +168,8 @@ export class AIController {
       cy = myBunkers[0].y;
     }
 
-    const myValue = this.sumValue(w, main, cx, cy, 18);
-    const enemyValue = this.sumValue(w, enemies, cx, cy, 22);
+    const myValue = this.sumValue(w, main, cx, cy, AI_RADIUS.army);
+    const enemyValue = this.sumValue(w, enemies, cx, cy, AI_RADIUS.enemies);
     const totalValue = main.reduce((a, u) => a + this.value(w, u), 0);
 
     // --- defend: a bunker under attack with real enemies next to it
@@ -159,7 +177,7 @@ export class AIController {
     let threatValue = 0;
     for (const b of myBunkers) {
       if (w.tick - b.lastHitTick > SIM_HZ * (3 + this.p.reactionDelay)) continue;
-      const v = this.sumValue(w, enemies, b.x, b.y, 16);
+      const v = this.sumValue(w, enemies, b.x, b.y, AI_RADIUS.threat);
       if (v > threatValue) {
         threatValue = v;
         threatened = b;
@@ -218,26 +236,36 @@ export class AIController {
       const dx = c - b.x;
       const dy = c - b.y;
       const d = Math.hypot(dx, dy) || 1;
-      const reach = Math.min(d * 0.6, this.p.gatherDistance);
+      // Units are free, so a full army that has nothing to attack goes and fights for the middle: kills are the income.
+      const contest = this.p.contestCenter && main.length >= this.p.attackArmyMin;
+      const reach = contest ? Math.max(0, d - this.p.contestCenter) : Math.min(d * 0.6, this.p.gatherDistance);
       goal = { x: b.x + (dx / d) * reach, y: b.y + (dy / d) * reach, attack: true };
     }
-    if (w.siege) this.manageSiege(w, army, enemies, goal.attack);
+    this.manageSiege(w, army, enemies, goal.attack);
+    if (this.p.useStim) this.useStim(w, main, enemyValue);
     this.issueArmyOrders(w, main, goal);
 
     // rally new units toward the current goal (spec: rally toward the current target)
-    const rally = this.mode === 'retreat' || this.mode === 'gather' ? goal : goal;
-    if (Math.hypot(rally.x - this.lastRally.x, rally.y - this.lastRally.y) > 6) {
+    const rally = goal;
+    if (Math.hypot(rally.x - this.lastRally.x, rally.y - this.lastRally.y) > 6 || myBunkers.length !== this.rallyBunkers) {
+      this.rallyBunkers = myBunkers.length;
       w.issue({ t: 'rally', player: this.player, x: rally.x, y: rally.y });
       this.lastRally = { x: rally.x, y: rally.y };
     }
 
     // --- spending, builder, nuke
-    this.spend(w, me.minerals, army, builders, myBunkers, enemies, cx, cy);
+    this.spend(w, army, builders, myBunkers, enemies, cx, cy);
     this.manageBuilders(w, builders, myBunkers, enemies);
     if (tick - this.lastNukeCheck >= SIM_HZ * 2) {
       this.lastNukeCheck = tick;
-      this.considerNuke(w, army, enemies);
+      this.considerNuke(w, army, enemies, builders);
     }
+  }
+
+  private useStim(w: World, main: Unit[], enemyValue: number): void {
+    if (enemyValue < 8 || !w.players[this.player].level('stim')) return;
+    const ids = main.filter((u) => u.target >= 0 && !u.targetIsStruct && u.hp > STIM.hpCost * 2.2 && w.canStim(u)).map((u) => u.id);
+    if (ids.length >= 5) w.issue({ t: 'stim', player: this.player, units: ids });
   }
 
   private chooseTarget(w: World, cx: number, cy: number, myBunkers: Structure[]): void {
@@ -355,7 +383,7 @@ export class AIController {
   /** Deploys Howitzers once something is in siege range but not on top of them. Move orders pack them up. */
   private manageSiege(w: World, army: Unit[], enemies: Unit[], pushing: boolean): void {
     if (!pushing) return;
-    const range = w.siegeRange(this.player, true) * SIEGE.aiDeployRange;
+    const range = w.siegeRange(true) * SIEGE.aiDeployRange;
     const ids: number[] = [];
     for (const u of army) {
       if (u.type !== UT.Howitzer || u.siegeGoal === 1) continue;
@@ -380,12 +408,12 @@ export class AIController {
       ids = main.map((u) => u.id);
     } else if (periodic) {
       // otherwise only nudge idle units that are far from the goal, so ongoing fights are not interrupted
-      ids = main.filter((u) => u.order === Order.Idle && Math.hypot(u.x - goal.x, u.y - goal.y) > 10).map((u) => u.id);
+      ids = main.filter((u) => u.order === Order.Idle && Math.hypot(u.x - goal.x, u.y - goal.y) > 17).map((u) => u.id);
     } else {
       return;
     }
     if (!changed && !periodic) return;
-    if (goal.attack && w.siege) ids = ids.filter((id) => !this.holdingSiege(w, w.units[id]));
+    if (goal.attack) ids = ids.filter((id) => !this.holdingSiege(w, w.units[id]));
     if (ids.length) w.issue({ t: 'move', player: this.player, units: ids, x: goal.x, y: goal.y, attack: goal.attack });
     this.lastOrderTick = w.tick;
     this.lastOrderTarget = { x: goal.x, y: goal.y };
@@ -393,86 +421,109 @@ export class AIController {
 
   // ------------------------------------------------------------------ economy
 
-  private spend(w: World, minerals: number, army: Unit[], builders: Unit[], myBunkers: Structure[], enemies: Unit[], cx: number, cy: number): void {
+  private spend(w: World, army: Unit[], builders: Unit[], myBunkers: Structure[], enemies: Unit[], cx: number, cy: number): void {
     const me = w.players[this.player];
+    this.upgradeBudget += (me.stats.mineralsEarned - this.earnedSeen) * this.p.upgradeShare;
+    this.earnedSeen = me.stats.mineralsEarned;
+
     const builder = builders.find((b) => b.order === Order.Idle || b.order === Order.Move || b.order === Order.Repair);
-    const busyBuilding = builders.some((b) => b.order === Order.Build || b.order === Order.Channel);
-
-    // 1. supply depot when capped (and the cap can still grow)
-    if (builder && !busyBuilding && me.supplyUsed >= me.supplyCap - 2 && me.supplyCap < SUPPLY.max) {
-      const depots = w.structures.filter((s) => s.alive && s.owner === this.player && s.type === ST.Depot).length;
-      if (depots * 3 < myBunkers.length * 2 + 2 && minerals >= STRUCT_STATS[ST.Depot].cost + 50) {
-        const site = this.findSite(w, ST.Depot, myBunkers, enemies, -1, cx, cy);
-        if (site && w.issueBuild(this.player, builder.id, ST.Depot, site[0], site[1])) return;
-      }
+    const busy = builders.some((b) => b.order === Order.Build);
+    if (!this.goal || w.tick >= this.goal.until) this.goal = this.pickGoal(w, army, myBunkers);
+    const cost = this.goalCost(this.goal.kind);
+    if (me.minerals >= cost) {
+      const done = this.pursue(w, this.goal.kind, builder && !busy ? builder : undefined, army, myBunkers, enemies, cx, cy);
+      if (done === 'done' || done === 'impossible') this.goal = null;
     }
 
-    // 2. bunker in the innermost ring we can hold
-    const bunkerCost = w.structCost(this.player, ST.Bunker);
-    let bunkerSite: [number, number] | null = null;
-    if (builder && !busyBuilding && me.supplyUsed >= this.p.expandSupplyGate) {
-      bunkerSite = this.findBunkerSite(w, army, myBunkers, enemies, cx, cy);
-      if (bunkerSite && minerals >= bunkerCost) {
-        if (w.issueBuild(this.player, builder.id, ST.Bunker, bunkerSite[0], bunkerSite[1])) return;
-      }
-    }
-
-    // 3. support structures and Howitzers (Normal and Hard)
-    if (this.p.useTowers && builder && !busyBuilding && w.time > 360) {
-      const has = (t: StructType) => w.structures.some((s) => s.alive && s.owner === this.player && s.type === t);
-      if (!has(ST.Sensor) && minerals >= 150 + bunkerCost * 0.3) {
-        const site = this.findSite(w, ST.Sensor, myBunkers, enemies, ST.Sensor, cx, cy);
-        if (site && w.issueBuild(this.player, builder.id, ST.Sensor, site[0], site[1])) return;
-      }
-      if (!has(ST.Shield) && myBunkers.length >= 2 && minerals >= 150 + bunkerCost * 0.3) {
-        const site = this.findSite(w, ST.Shield, myBunkers, enemies, ST.Shield, cx, cy);
-        if (site && w.issueBuild(this.player, builder.id, ST.Shield, site[0], site[1])) return;
-      }
-    }
-    if (this.p.useHowitzers && builder && !busyBuilding && w.time > 300) {
-      const tanks = army.filter((u) => u.type === UT.Howitzer).length;
-      if (tanks < Math.min(4, myBunkers.length) && minerals >= BUILD.howitzerCost + bunkerCost * 0.5 &&
-        me.supplyUsed + UNIT_STATS[UT.Howitzer].supply <= me.supplyCap) {
-        if (w.issueProduce(this.player, builder.id, UT.Howitzer)) return;
-      }
-    }
-    if (this.difficulty === 'hard' && builders.length < 2 && builder && !busyBuilding && minerals >= BUILD.builderCost + 200 && w.time > 240) {
-      if (w.issueProduce(this.player, builder.id, UT.Builder)) return;
-    }
-
-    // 4. otherwise the cheapest upgrade, keeping a reserve toward the next bunker
-    // spec: bunker first, otherwise upgrades. While a bunker site is available, keep saving toward it.
-    const reserve = bunkerSite ? bunkerCost * this.p.saveRatio : 50;
-    const types = new Set<UnitType>();
-    for (const u of army) types.add(u.type);
-    for (const b of myBunkers) types.add(RING_SPAWN[b.ring]);
-    let cheapest: { id: string; cost: number } | null = null;
-    const pool: Array<{ id: string; cost: number }> = [];
+    // upgrades come out of their own share, or out of whatever is left over beyond the goal
+    const types = new Set<UnitType>(army.map((u) => u.type));
+    const pool: Array<{ id: string; cost: number; weight: number }> = [];
     for (const def of UPGRADES) {
-      if (def.unit !== undefined && !types.has(def.unit)) continue;
-      if (def.id === 'stim' && !types.has(UT.Trooper) && !types.has(UT.Brute)) continue;
-      if (def.id === 'combatShield' && !types.has(UT.Trooper)) continue;
-      if (def.id === 'nitro' && !types.has(UT.Raider)) continue;
-      if (def.id === 'slow' && !types.has(UT.Brute)) continue;
-      if ((def.id === 'siegeRange' || def.id === 'splash') && !types.has(UT.Howitzer)) continue;
-      if (def.id === 'bunkerHp' && myBunkers.length < 2) continue;
-      const cost = w.upgradeCostFor(this.player, def.id);
-      if (cost < 0) continue;
-      pool.push({ id: def.id, cost });
-      if (!cheapest || cost < cheapest.cost) cheapest = { id: def.id, cost };
+      const c = w.upgradeCostFor(this.player, def.id);
+      if (c < 0 || (def.needs && !def.needs.some((t) => types.has(t))) || w.upgradeBlocked(this.player, def.id)) continue;
+      pool.push({ id: def.id, cost: c, weight: c * UPGRADE_WEIGHT[def.id] });
     }
     if (!pool.length) return;
-    const pick = this.difficulty === 'easy' ? pool[Math.floor(w.rng.next() * pool.length)] : cheapest!;
-    if (minerals - pick.cost >= reserve) w.issueUpgrade(this.player, pick.id);
+    const pick = this.difficulty === 'easy'
+      ? pool[Math.floor(w.rng.next() * pool.length)]
+      : pool.reduce((a, b) => (b.weight < a.weight ? b : a));
+    if (me.minerals >= pick.cost && (this.upgradeBudget >= pick.cost || me.minerals - pick.cost >= cost)) {
+      if (w.issueUpgrade(this.player, pick.id)) this.upgradeBudget = Math.max(0, this.upgradeBudget - pick.cost);
+    }
+  }
+
+  private goalCost(kind: Goal): number {
+    switch (kind) {
+      case 'bunker': return STRUCT_STATS[ST.Bunker].cost;
+      case 'depot': return STRUCT_STATS[ST.Depot].cost;
+      case 'depotUp': return STRUCT_ORDERS.depot.cost;
+      case 'elite': return STRUCT_ORDERS.elite.cost;
+      case 'howitzer': return STRUCT_STATS[ST.GunSite].cost;
+      case 'nuke': return NUKE.cost;
+      case 'sensor': return STRUCT_STATS[ST.Sensor].cost;
+      case 'shield': return STRUCT_STATS[ST.Shield].cost;
+    }
+  }
+
+  /** Next thing to save for: a second bunker first, then a weighted random pick so matches differ. */
+  private pickGoal(w: World, army: Unit[], myBunkers: Structure[]): { kind: Goal; until: number } {
+    const until = w.tick + 120 * SIM_HZ;
+    if (myBunkers.length < 2) return { kind: 'bunker', until };
+    const me = w.players[this.player];
+    const mine = w.structures.filter((s) => s.alive && s.owner === this.player);
+    const depots = mine.filter((s) => s.type === ST.Depot);
+    const capped = me.supplyUsed >= me.supplyCap - 2 && me.supplyCap < SUPPLY.max;
+    const elites = myBunkers.filter((b) => b.elite).length;
+    const options: Array<[Goal, number]> = [['bunker', 5]];
+    if (capped && depots.length < myBunkers.length * 2) options.push(['depot', 4]);
+    if (capped && depots.some((d) => d.built && !d.upgraded)) options.push(['depotUp', 2.5]);
+    if (elites < myBunkers.length && myBunkers.length >= 3) options.push(['elite', 2.5]);
+    if (this.p.useHowitzers && elites && w.howitzerCount(this.player) < Math.min(w.howitzerLimit(this.player), 3)) options.push(['howitzer', 3]);
+    if (this.p.buyNukes && me.nukes === 0 && army.length > 40 && myBunkers.length >= 4) options.push(['nuke', 1]);
+    if (this.p.useTowers) {
+      if (!mine.some((s) => s.type === ST.Sensor)) options.push(['sensor', 0.7]);
+      if (!mine.some((s) => s.type === ST.Shield)) options.push(['shield', 1.2]);
+    }
+    let roll = w.rng.next() * options.reduce((a, o) => a + o[1], 0);
+    for (const [kind, weight] of options) {
+      roll -= weight;
+      if (roll <= 0) return { kind, until };
+    }
+    return { kind: 'bunker', until };
+  }
+
+  /** Spends on the goal. 'wait' means try again later, 'impossible' means pick something else. */
+  private pursue(
+    w: World, kind: Goal, builder: Unit | undefined, army: Unit[], myBunkers: Structure[], enemies: Unit[], cx: number, cy: number,
+  ): 'done' | 'wait' | 'impossible' {
+    if (kind === 'nuke') return w.issueBuyNuke(this.player) ? 'done' : 'impossible';
+    if (kind === 'elite') {
+      const best = myBunkers.filter((b) => !w.structOrderError(b, 'elite')).sort((a, b) => b.ring - a.ring || b.hp - a.hp)[0];
+      return best && w.issueStructOrder(this.player, best.id, 'elite') ? 'done' : 'impossible';
+    }
+    if (kind === 'depotUp') {
+      const d = w.structures.find((s) => s.owner === this.player && s.alive && s.type === ST.Depot && !w.structOrderError(s, 'depot'));
+      return d && w.issueStructOrder(this.player, d.id, 'depot') ? 'done' : 'impossible';
+    }
+    if (!builder) return 'wait';
+    const type: StructType = kind === 'bunker' ? ST.Bunker : kind === 'depot' ? ST.Depot : kind === 'howitzer' ? ST.GunSite
+      : kind === 'sensor' ? ST.Sensor : ST.Shield;
+    if (w.requirementError(this.player, type)) return 'impossible';
+    const site = kind === 'bunker'
+      ? this.findBunkerSite(w, army, myBunkers, enemies, cx, cy)
+      : this.findSite(w, type, myBunkers, enemies);
+    // nowhere safe for a bunker yet: keep the money for a while, then pick another goal
+    if (!site) return kind === 'bunker' && myBunkers.length < 2 ? 'wait' : 'impossible';
+    return w.issueBuild(this.player, builder.id, type, site[0], site[1]) ? 'done' : 'impossible';
   }
 
   /** Innermost ring with a free, explored, safe spot near what the AI already holds. */
   private findBunkerSite(w: World, army: Unit[], myBunkers: Structure[], enemies: Unit[], cx: number, cy: number): [number, number] | null {
     const armyValue = army.reduce((a, u) => a + this.value(w, u), 0);
     // army needed to "hold" each ring
-    const need = [0, 6, 14, 24];
+    const need = [0, 8, 18, 28];
     let maxRing = 3;
-    if (this.difficulty === 'easy' && w.time < 480) maxRing = 1;
+    if (this.difficulty === 'easy' && w.time < 600) maxRing = 1;
     for (let ring = maxRing; ring >= 0; ring--) {
       if (army.length < need[ring]) continue;
       const site = this.searchSites(w, ST.Bunker, myBunkers, enemies, ring, cx, cy, armyValue);
@@ -481,27 +532,27 @@ export class AIController {
     return null;
   }
 
-  private findSite(w: World, type: StructType, myBunkers: Structure[], enemies: Unit[], purpose: number, cx: number, cy: number): [number, number] | null {
-    if (purpose === ST.Shield || purpose === ST.Sensor) {
-      // just behind the most forward bunker
+  private findSite(w: World, type: StructType, myBunkers: Structure[], enemies: Unit[]): [number, number] | null {
+    if (type !== ST.Depot) {
+      // next to the most forward bunker
       const fwd = nearest(myBunkers, MAP.size / 2, MAP.size / 2)!;
-      return this.searchSites(w, type, [fwd], enemies, -1, fwd.x, fwd.y, Infinity, 12);
+      return this.searchSites(w, type, [fwd], enemies, -1, fwd.x, fwd.y, Infinity, 16);
     }
     const homeB = nearest(myBunkers, this.home[0], this.home[1])!;
-    return this.searchSites(w, type, [homeB], enemies, -1, homeB.x, homeB.y, Infinity, 16);
-    void cx;
-    void cy;
+    return this.searchSites(w, type, myBunkers, enemies, -1, homeB.x, homeB.y, Infinity, 20);
   }
 
   private searchSites(
     w: World, type: StructType, anchors: Structure[], enemies: Unit[], ring: number, cx: number, cy: number,
-    armyValue: number, maxAnchorDist = 48,
+    armyValue: number, maxAnchorDist = 60,
   ): [number, number] | null {
     let best: [number, number] | null = null;
     let bestScore = Infinity;
-    const step = 4;
-    for (let y = 6; y <= MAP.size - 6; y += step) {
-      for (let x = 6; x <= MAP.size - 6; x += step) {
+    // bunkers go in the middle of a tile, everything else on a finer grid
+    const step = type === ST.Bunker ? TILE : 4;
+    const first = type === ST.Bunker ? TILE / 2 : 6;
+    for (let y = first; y < MAP.size; y += step) {
+      for (let x = first; x < MAP.size; x += step) {
         if (ring >= 0 && ringAt(x, y) !== ring) continue;
         const [sx, sy] = World.snap(type, x, y);
         let dAnchor = Infinity;
@@ -509,7 +560,7 @@ export class AIController {
         if (dAnchor > maxAnchorDist) continue;
         if (!w.fog.isExplored(this.player, sx, sy)) continue;
         // must be safe: no visible enemy army stronger than half of ours nearby, no visible enemy building close
-        const threat = this.sumValue(w, enemies, sx, sy, 20);
+        const threat = this.sumValue(w, enemies, sx, sy, AI_RADIUS.site);
         if (threat > armyValue * 0.5 + 2) continue;
         let enemyBuildingNear = false;
         for (const s of w.structures) {
@@ -531,12 +582,12 @@ export class AIController {
 
   private manageBuilders(w: World, builders: Unit[], myBunkers: Structure[], enemies: Unit[]): void {
     for (const b of builders) {
-      if (b.order === Order.Build || b.order === Order.Channel) continue;
+      if (b.order === Order.Build || b.order === Order.Nuke) continue;
       // flee from nearby enemies toward the safest bunker
-      const danger = this.sumValue(w, enemies, b.x, b.y, 10);
+      const danger = this.sumValue(w, enemies, b.x, b.y, AI_RADIUS.builder);
       if (danger > 2) {
         const safe = myBunkers.reduce((best, s) => {
-          const v = this.sumValue(w, enemies, s.x, s.y, 16);
+          const v = this.sumValue(w, enemies, s.x, s.y, AI_RADIUS.threat);
           return !best || v < best.v ? { s, v } : best;
         }, null as { s: Structure; v: number } | null);
         if (safe && Math.hypot(safe.s.x - b.x, safe.s.y - b.y) > 8) {
@@ -549,7 +600,7 @@ export class AIController {
       let worst: Structure | null = null;
       for (const s of w.structures) {
         if (!s.alive || s.owner !== this.player || (s.built && s.hp > s.maxHp * 0.8)) continue;
-        if (this.sumValue(w, enemies, s.x, s.y, 14) > 1) continue;
+        if (this.sumValue(w, enemies, s.x, s.y, AI_RADIUS.builder) > 1) continue;
         if (!worst || s.hp / s.maxHp < worst.hp / worst.maxHp) worst = s;
       }
       if (worst) {
@@ -570,88 +621,81 @@ export class AIController {
   // ------------------------------------------------------------------ crystals
 
   private manageGrabbers(w: World, army: Unit[], enemies: Unit[]): void {
-    // release grabbers that died, finished, or whose crystal vanished
-    for (const [uid, ci] of this.grabbers) {
+    // release grabbers that died, finished, or whose crystal is gone
+    const open = new Map(w.crystals.map((c) => [c.id, c]));
+    for (const [uid, cid] of this.grabbers) {
       const u = w.units[uid];
-      const c = w.crystals[ci];
-      if (!u.alive || u.owner !== this.player || !c.present && w.fog.isVisible(this.player, c.x, c.y) || u.order === Order.Idle) {
-        this.grabbers.delete(uid);
-      }
-    }
-    for (let i = 0; i < w.crystals.length; i++) {
-      const c = w.crystals[i];
-      if (w.fog.isVisible(this.player, c.x, c.y) && !c.present) this.crystalSeenEmpty[i] = w.tick;
+      const c = open.get(cid);
+      if (!u.alive || u.owner !== this.player || u.order === Order.Idle || !c) this.grabbers.delete(uid);
     }
     if (this.grabbers.size >= this.p.crystalGrabbers) return;
     const taken = new Set(this.grabbers.values());
-    // candidate crystals: visible and present, or explored and not seen empty for a full respawn time.
-    // Pairs are assigned nearest first, so the crystal list order (which favors one side of the map)
-    // does not decide who gets fed.
-    const pairs: Array<{ ci: number; u: Unit; d: number }> = [];
-    for (let i = 0; i < w.crystals.length; i++) {
-      if (taken.has(i)) continue;
-      const c = w.crystals[i];
-      const visible = w.fog.isVisible(this.player, c.x, c.y);
-      if (visible && !c.present) continue;
-      if (!visible) {
-        if (!w.fog.isExplored(this.player, c.x, c.y)) continue;
-        const seen = this.crystalSeenEmpty[i];
-        if (seen !== undefined && w.tick - seen < CRYSTALS[c.kind].respawn * SIM_HZ) continue;
-      }
-      if (this.sumValue(w, enemies, c.x, c.y, 15) > 2) continue;
+    // Only crystals in sight count. Pairs are assigned nearest first, so list order does not decide who gets fed.
+    const pairs: Array<{ c: Crystal; u: Unit; d: number }> = [];
+    for (const c of w.crystals) {
+      if (taken.has(c.id) || !w.fog.isVisible(this.player, c.x, c.y)) continue;
+      if (this.sumValue(w, enemies, c.x, c.y, AI_RADIUS.crystal) > 2) continue;
       // nearest idle (or gathering) unit, preferring fast Raiders
       for (const u of army) {
         if (this.grabbers.has(u.id) || u.type === UT.Howitzer) continue;
         if (u.order !== Order.Idle && !(u.order === Order.AttackMove && u.target < 0 && this.mode === 'gather')) continue;
-        const d = Math.hypot(u.x - c.x, u.y - c.y) / (u.type === UT.Raider ? 1.6 : 1);
-        if (d < 40) pairs.push({ ci: i, u, d });
+        const d = Math.hypot(u.x - c.x, u.y - c.y) / (u.type === UT.Raider ? 1.25 : 1);
+        if (d < 60) pairs.push({ c, u, d });
       }
     }
-    pairs.sort((p, q) => p.d - q.d || p.ci - q.ci || p.u.id - q.u.id);
+    pairs.sort((p, q) => p.d - q.d || p.c.id - q.c.id || p.u.id - q.u.id);
     for (const pr of pairs) {
       if (this.grabbers.size >= this.p.crystalGrabbers) break;
-      if (taken.has(pr.ci) || this.grabbers.has(pr.u.id)) continue;
-      const c = w.crystals[pr.ci];
-      this.grabbers.set(pr.u.id, pr.ci);
-      taken.add(pr.ci);
+      if (taken.has(pr.c.id) || this.grabbers.has(pr.u.id)) continue;
+      const c = pr.c;
+      this.grabbers.set(pr.u.id, c.id);
+      taken.add(c.id);
       w.issue({ t: 'move', player: this.player, units: [pr.u.id], x: c.x, y: c.y, attack: false });
     }
   }
 
   // ------------------------------------------------------------------ nuke
 
-  private considerNuke(w: World, army: Unit[], enemies: Unit[]): void {
-    if (w.nukeCooldownLeft(this.player) > 0) return;
-    if (this.difficulty === 'easy' && w.time < 360) return;
+  private considerNuke(w: World, army: Unit[], enemies: Unit[], builders: Unit[]): void {
+    if (w.players[this.player].nukes <= 0 || !builders.length) return;
+    const inTrouble = w.structures.some((s) => s.alive && s.owner === this.player && s.type === ST.Bunker && s.hp < s.maxHp * 0.6 && w.tick - s.lastHitTick < 5 * SIM_HZ);
+    if (w.time < this.p.nukeFrom && !inTrouble) return;
     const R = NUKE.radius;
-    let best: { x: number; y: number; score: number } | null = null;
-    const consider = (x: number, y: number, bonus: number) => {
-      // never its own army: own units inside the blast, or close enough to walk in during the warning
-      const safety = R + 6;
-      for (const u of army) if ((u.x - x) ** 2 + (u.y - y) ** 2 < safety * safety) return;
+    const share = (d: number) => NUKE.falloff.find(([k]) => d <= R * k)?.[1] ?? 0;
+    const worth = (units: Unit[], x: number, y: number) => {
+      let v = 0;
+      for (const u of units) {
+        const k = share(Math.hypot(u.x - x, u.y - y));
+        if (k) v += this.value(w, u) * Math.min(1, (NUKE.damage * k) / u.hp);
+      }
+      return v;
+    };
+    const score = (x: number, y: number): number => {
+      for (const s of w.structures) if (s.alive && s.owner === this.player && share(w.distToStruct(s, x, y)) > 0) return -1;
+      let v = worth(enemies, x, y) - 1.5 * worth(army, x, y); // it hits our own units too
       for (const s of w.structures) {
-        if (s.alive && s.owner === this.player && w.distToStruct(s, x, y) < R) return;
+        if (!s.alive || s.owner === this.player || s.type !== ST.Bunker || w.structVisibilityFor(this.player, s) !== 1) continue;
+        // a bunker the blast would finish is worth it by itself
+        if (s.hp <= NUKE.structDamage * share(w.distToStruct(s, x, y)) * 0.95) v += this.p.nukeMinValue * 1.5;
       }
-      let score = bonus;
-      for (const e of enemies) {
-        const d = Math.hypot(e.x - x, e.y - y);
-        if (d >= R) continue;
-        const dmg = NUKE.damage * (1 - d / R);
-        // moving units may escape during the warning; Hard leads its shots by aiming at clumps anyway
-        const killChance = dmg >= e.hp ? 1 : dmg / e.hp;
-        score += this.value(w, e) * killChance * (e.order === Order.Move && this.difficulty !== 'hard' ? 0.6 : 1);
-      }
-      if (!best || score > best.score) best = { x, y, score };
+      return v;
+    };
+    const caller = builders.find((b) => b.order === Order.Nuke);
+    if (caller) {
+      // on the way: call it off if the target has moved on
+      if (score(caller.anchorX, caller.anchorY) < this.p.nukeMinValue * 0.6) w.issue({ t: 'stop', player: this.player, units: [caller.id] });
+      return;
+    }
+    let best: { x: number; y: number; score: number } | null = null;
+    const consider = (x: number, y: number) => {
+      if (!builders.some((b) => Math.hypot(b.x - x, b.y - y) < NUKE.castRange + 60)) return;
+      const v = score(x, y);
+      if (!best || v > best.score) best = { x, y, score: v };
     };
     // sample enemy positions as clump centers
-    const stride = Math.max(1, Math.floor(enemies.length / 40));
-    for (let i = 0; i < enemies.length; i += stride) consider(enemies[i].x, enemies[i].y, 0);
-    // low enemy bunkers the blast would finish
-    for (const s of w.structures) {
-      if (!s.alive || s.owner === this.player || s.type !== ST.Bunker) continue;
-      if (w.structVisibilityFor(this.player, s) !== 1) continue;
-      if (s.hp <= NUKE.damage * NUKE.structureMult * 0.95) consider(s.x, s.y, this.p.nukeMinValue * 2);
-    }
+    const stride = Math.max(1, Math.floor(enemies.length / 30));
+    for (let i = 0; i < enemies.length; i += stride) consider(enemies[i].x, enemies[i].y);
+    for (const s of w.structures) if (s.alive && s.owner !== this.player && s.type === ST.Bunker && s.hp < NUKE.structDamage) consider(s.x, s.y);
     const b = best as { x: number; y: number; score: number } | null;
     if (b && b.score >= this.p.nukeMinValue) w.issueNuke(this.player, b.x, b.y);
   }

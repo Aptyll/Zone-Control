@@ -1,5 +1,7 @@
 # Balance model and targets
 
+> **Superseded for numbers, 2026-12-24.** Unit stats, prices, counters, supply, upgrades and the nuke now match the original game: see [original-reference.md](original-reference.md). The values and formulas below were written for the older spec. The general reasoning (square law, snowball, visible counters) still applies. Do not change a number to fit a target below without asking Noah.
+
 This doc gives the math for reasoning about Zone Control's numbers, the targets those numbers should hit, and recommended starting values where the spec leaves gaps. Tags are explained in [../DESIGN.md](../DESIGN.md).
 
 Nothing here is **[Measured]** yet. Every proposed value is a starting point for the headless runner to confirm or reject ([balance-testing.md](balance-testing.md)).

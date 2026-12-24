@@ -1,5 +1,7 @@
 # Research notes and sources
 
+> **2026-12-24:** the published map file of Zone Control CE 2.255 has since been read. Where a number below, taken from videos, disagrees with [original-reference.md](original-reference.md), the reference is right. For example, a second bunker costs 1,000, not about 250.
+
 What we know about the original Zone Control mods, and every source the design guide cites. Tags are explained in [../DESIGN.md](../DESIGN.md).
 
 ## The original Zone Control mods
