@@ -50,7 +50,9 @@ Measured with four browsers and the local server (2026-12-24): an order takes ef
 - `server/room.ts`: one match with its lobby. No sockets, timers or hosting inside, so tests drive it directly.
 - `server/rooms.ts`: `RoomDirectory`, what quick match may ask of rooms (start a prepared match, give a computer's seat to somebody new) and hears back (started, left, returned, claimed, ended, closed). `LocalRooms` is the version for one process. The queue on top of it is `server/queue.ts` ([matchmaking.md](matchmaking.md)).
 - `tools/match-server.ts`: Node, for your own machine.
-- `server/cloudflare/`: the same rooms on Cloudflare Workers, one Durable Object per match. **Not deployed.** `npx wrangler@4 dev -c server/cloudflare/wrangler.jsonc` runs it locally in Cloudflare's own runtime, without an account. Four browsers played a match on it on 2026-12-24.
+- `server/cloudflare/`: the same rooms on Cloudflare Workers, one Durable Object per match and a single one for the quick match queue. **Not deployed.** `npx wrangler@4 dev -c server/cloudflare/wrangler.jsonc` runs it locally in Cloudflare's own runtime, without an account. Tested there on 2026-12-24 with four browsers: matches by link, and quick match with a late join, a refresh, a leaver, new ratings and a second match (the end of the match was forced by script).
+  - The queue lives in memory only, and Cloudflare clears an object that nobody calls. So a room with a quick match calls the queue every 30 seconds, and the queue stays 10 minutes after the last match. On a quiet day a leaver who returns later than that brings the old card back.
+  - The queue stores one thing: the random key that signs the cards, made on first use. Deleting the object starts everybody's rating over.
 
 The server believes nothing it is told: every order is checked and rebuilt field by field (`checkOrder`), counts only for seats the sender commands, and senders are limited in speed and size. Names are reduced to letters, digits and `_.-`. Results count when more than half of the browsers agree. Chat is passed on and never stored.
 
@@ -64,4 +66,4 @@ Prices read on 2026-12-24.
 | Cloudflare Workers, paid | $5 a month, about 870 match hours included | Same, then less than a cent per extra match hour | |
 | Fly.io, smallest machine | $2.19 a month plus traffic | Plain Node, `LocalRooms` works as it is | One location, needs looking after |
 
-The 25 hours are worked out from the price list, not measured.
+The 25 hours are worked out from the price list, not measured. Quick match shares them: the queue runs while anybody waits or plays, so quick matches one after another get about 14 hours a day, and several at once share a single queue.

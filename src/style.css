@@ -144,9 +144,13 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
 
 #modebar { position: absolute; left: 50%; top: 110px; transform: translateX(-50%); padding: 8px 16px; border-radius: 3px; background: var(--plate); border: 1px solid var(--seam); box-shadow: inset 3px 0 0 var(--bad); font-size: 16px; pointer-events: none !important; }
 
-#tabs { position: absolute; left: 252px; bottom: 162px; display: flex; gap: 3px; }
+/* as wide as the selection panel below it. fitTabs in ui/hud.ts shortens the tabs when they need more room than that. */
+#tabs { position: absolute; left: 252px; right: 420px; bottom: 162px; display: flex; gap: 3px; pointer-events: none !important; }
+#tabs.short .tab > span:not(.ico) { display: none; }
+#tabs.tiny { gap: 1px; }
+#tabs.tiny .tab { gap: 4px; padding: 0 5px; }
 .tab {
-  display: flex; align-items: center; gap: 7px; height: 37px; padding: 0 13px 0 9px; border-radius: 3px 3px 0 0; border: 1px solid var(--seam); border-bottom: 0;
+  display: flex; flex: none; pointer-events: auto; align-items: center; gap: 7px; height: 37px; padding: 0 13px 0 9px; border-radius: 3px 3px 0 0; border: 1px solid var(--seam); border-bottom: 0;
   background: var(--well); color: var(--muted); font: 600 15px var(--font); cursor: pointer; white-space: nowrap;
 }
 .tab b { font: 700 18px var(--font); color: #fff; font-variant-numeric: tabular-nums; }
@@ -296,12 +300,9 @@ table.stats tr.split td { border-top: 2px solid var(--line-strong); }
 table.stats td:first-child { text-align: left; font-weight: 700; }
 .win { color: var(--good); font-weight: 700; }
 
-@container hud (max-width: 1240px) {
-  .tab > span:not(.ico) { display: none; }
-}
 @container hud (max-width: 1000px) {
   #cmdcard { width: 330px; }
-  #selpanel { right: 348px; }
+  #selpanel, #tabs { right: 348px; }
 }
 /* short windows (a laptop with browser bars): tighten the full screens so the main button stays in view */
 @container hud (max-height: 880px) {
