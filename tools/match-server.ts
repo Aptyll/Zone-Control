@@ -11,6 +11,7 @@
 import { createServer } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { TURN_MS, type Link } from '../server/room';
+import { QuickMatch } from '../server/queue';
 import { LocalRooms } from '../server/rooms';
 import { MAX_MESSAGE } from '../src/net/protocol';
 
@@ -18,6 +19,9 @@ const port = Number(process.env.PORT ?? 8787);
 const lag = Number(process.env.LAG ?? 0);
 const jitter = Number(process.env.JITTER ?? 0);
 const rooms = new LocalRooms();
+/** Signs the skill cards. Without CARD_SECRET everybody starts over when this server restarts. */
+const quick = new QuickMatch(rooms, process.env.CARD_SECRET ?? crypto.randomUUID());
+rooms.onEvent = (code, e) => void quick.roomEvent(code, e, Date.now());
 
 /** Delays messages but keeps their order, like a real connection. */
 function delayed(): (run: () => void) => void {
@@ -31,15 +35,17 @@ function delayed(): (run: () => void) => void {
 
 const http = createServer((_, res) => res.end('Zone Control match server\n'));
 new WebSocketServer({ server: http, maxPayload: MAX_MESSAGE }).on('connection', (socket: WebSocket, req) => {
-  const room = rooms.find(new URL(req.url ?? '/', 'http://x').searchParams.get('code'));
-  if (!room) return socket.close();
+  const url = new URL(req.url ?? '/', 'http://x');
+  const at = url.pathname === '/api/queue' ? quick : rooms.find(url.searchParams.get('code'));
+  if (!at) return socket.close();
   const out = delayed();
   const inn = delayed();
   const link: Link = { send: (text) => out(() => socket.readyState === socket.OPEN && socket.send(text)), close: () => out(() => socket.close()) };
-  socket.on('message', (data) => inn(() => room.receive(link, String(data), Date.now())));
-  socket.on('close', () => inn(() => room.closed(link, Date.now())));
+  socket.on('message', (data) => inn(() => void at.receive(link, String(data), Date.now())));
+  socket.on('close', () => inn(() => at.closed(link, Date.now())));
   socket.on('error', () => socket.close());
 });
 
 setInterval(() => rooms.pulse(), TURN_MS / 2);
+setInterval(() => void quick.pulse(Date.now()), 1000);
 http.listen(port, () => console.log(`Match server on http://localhost:${port}`));

@@ -1,5 +1,6 @@
 import { GAME_SPEED, MODES, SIM_HZ, type Difficulty, type Mode } from '../src/config';
-import { MessageLimit, seatControl } from '../src/match/fairplay';
+import { ChatLimit, cleanChat } from '../src/match/chat';
+import { seatControl } from '../src/match/fairplay';
 import {
   MAX_MESSAGE, TURN_TICKS, checkOrder, cleanName, isDifficulty, isMode,
   type ClientMessage, type LobbyState, type LogEntry, type MatchResult, type MatchSetup, type Order, type ServerMessage,
@@ -47,7 +48,7 @@ interface Person {
   /** Has connected at least once. People quick match sends here have a seat before they arrive. */
   came: boolean;
   lastInput: number;
-  chat: MessageLimit;
+  chat: ChatLimit;
   /** What `report` heard last about this person. */
   away: boolean;
   sums: Map<number, number>;
@@ -71,6 +72,8 @@ export type Reservation = Guest | { ai: Difficulty };
 
 export interface MatchRequest {
   mode: Mode;
+  /** The version of the game these people run. Nobody else gets in. */
+  version: string;
   /** For computers that cover for somebody. Computer seats have their own. */
   difficulty: Difficulty;
   /** One for every player number, team by team. */
@@ -137,9 +140,9 @@ export class Room {
   // ------------------------------------------------------------------ quick match
 
   /** Starts a match for people who are not here yet. They join with the tokens given to them. */
-  open(m: MatchRequest, version: string, now: number): void {
+  open(m: MatchRequest, now: number): void {
     this.created = true;
-    this.version = version;
+    this.version = m.version;
     this.mode = m.mode;
     this.difficulty = m.difficulty;
     this.lastPresent = now;
@@ -161,7 +164,7 @@ export class Room {
     const id = this.nextId++;
     return {
       id, token: who.token, name: cleanName(who.name) || `Player ${id}`, quiet: !!who.quiet, seat, link: null, seen: now, ready: false, left: false, came: false, lastInput: now,
-      chat: new MessageLimit(), away: false, sums: new Map(), resyncs: 0, result: null, budget: BURST, budgetAt: now,
+      chat: new ChatLimit(), away: false, sums: new Map(), resyncs: 0, result: null, budget: BURST, budgetAt: now,
     };
   }
 
@@ -309,7 +312,7 @@ export class Room {
         this.checkOver();
         return;
       case 'chat': {
-        if ((m.to !== 'team' && m.to !== 'all') || typeof m.text !== 'string' || !p.chat.send(now / 1000)) return;
+        if ((m.to !== 'team' && m.to !== 'all') || !p.chat.allow(String(m.text), now / 1000)) return;
         const text = cleanChat(m.text);
         const size = MODES[this.mode].teamSize;
         const team = (q: Person) => Math.floor(q.seat / size);
@@ -534,9 +537,4 @@ function majority(results: MatchResult[]): MatchResult | null {
     return r.places.length ? r : null;
   }
   return null;
-}
-
-/** The word filter and link check from src/match/chat.ts belong here once they are merged. */
-function cleanChat(text: string): string {
-  return text.replace(/[\p{C}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
 }
