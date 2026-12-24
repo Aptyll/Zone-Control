@@ -1,6 +1,8 @@
 /// <reference types="vite/client" />
 import './settings.css';
 import { canFullscreen, isFullscreen, setFullscreen } from './fullscreen';
+import { resetKeys } from './keys';
+import { KeysPage } from './keysPage';
 import './list';
 import { icon } from '../ui/icons';
 import { ALL, SECTIONS, type AnySetting, type Section, type Setting } from './store';
@@ -104,6 +106,7 @@ export class SettingsScreen {
   private layer: HTMLElement | null = null;
   private stops: Array<() => void> = [];
   private section: Section = 'display';
+  private keys: KeysPage | null = null;
   private back: HTMLElement | null = null;
 
   constructor(private hud: HTMLElement, private hooks: { onOpen(): void; onClose(): void }, private custom: CustomRow[] = []) {}
@@ -154,6 +157,7 @@ export class SettingsScreen {
   /** Keys belong to this screen while it is open, not to the game behind it. */
   private onKey = (e: KeyboardEvent): void => {
     e.stopImmediatePropagation();
+    if (this.keys?.onKey(e)) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       this.close();
@@ -165,6 +169,7 @@ export class SettingsScreen {
   }
 
   private resetSection(): void {
+    if (this.section === 'keys') resetKeys();
     for (const s of this.shown(this.section)) s.reset();
     for (const c of this.custom) if (c.section === this.section) c.reset?.();
   }
@@ -172,12 +177,14 @@ export class SettingsScreen {
   private clear(): void {
     for (const f of this.stops) f();
     this.stops = [];
+    this.keys?.dispose();
+    this.keys = null;
   }
 
   private render(): void {
     const l = this.layer!;
     this.clear();
-    l.querySelector('nav')!.replaceChildren(...SECTIONS.filter((s) => this.shown(s.id).length || this.custom.some((c) => c.section === s.id)).map((s) => {
+    l.querySelector('nav')!.replaceChildren(...SECTIONS.filter((s) => s.id === 'keys' || this.shown(s.id).length || this.custom.some((c) => c.section === s.id)).map((s) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.dataset.section = s.id;
@@ -193,6 +200,11 @@ export class SettingsScreen {
     }));
     const body = l.querySelector('.set-body')!;
     body.replaceChildren();
+    if (this.section === 'keys') {
+      const page = document.createElement('div');
+      body.append(page);
+      this.keys = new KeysPage(page);
+    }
     if (this.section === 'display' && canFullscreen()) {
       const { el, sync } = switchButton(isFullscreen, (on) => void setFullscreen(on));
       document.addEventListener('fullscreenchange', sync);

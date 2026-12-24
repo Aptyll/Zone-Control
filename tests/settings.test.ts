@@ -58,3 +58,109 @@ describe('settings', () => {
     expect(scaleFor('1.5', 1280, 700)).toBeCloseTo(1.25);
   });
 });
+
+describe('hotkeys', () => {
+  beforeEach(() => vi.resetModules());
+  const keys = () => import('../src/settings/keys');
+  type Keys = Awaited<ReturnType<typeof keys>>;
+
+  /** No key may give two orders in the same place. */
+  function clashes(k: Keys): string[] {
+    const out: string[] = [];
+    for (const a of k.ACTIONS) {
+      for (const b of k.ACTIONS) {
+        if (a.id >= b.id || k.keyFor(a.id) !== k.keyFor(b.id)) continue;
+        if (a.in[0] === 'global' || b.in[0] === 'global' || a.in.some((p) => b.in.includes(p))) out.push(`${a.id} ${b.id}`);
+      }
+    }
+    return out;
+  }
+
+  it('starts with the original keys, without clashes', async () => {
+    fakeStorage();
+    const k = await keys();
+    expect([k.keyFor('attack'), k.keyFor('army'), k.keyFor('build0'), k.keyFor('buyNuke')]).toEqual(['A', '1', 'Z', 'N']);
+    expect(clashes(k)).toEqual([]);
+  });
+
+  it('swaps with whatever had the key', async () => {
+    fakeStorage();
+    const k = await keys();
+    expect(k.bind('attack', 'D').map((a) => a.id)).toEqual(['deploy']);
+    expect([k.keyFor('attack'), k.keyFor('deploy'), k.keyFor('unload')]).toEqual(['D', 'A', 'D']);
+    k.resetKeys();
+    expect(k.keyFor('attack')).toBe('A');
+  });
+
+  it('never leaves a clash or an action without a key, whatever is changed', async () => {
+    const data = fakeStorage();
+    const k = await keys();
+    const pool = [...'QWERTYUIOPASDFGHJKLZXCVBNM1234567890', ' ', 'Tab', 'ArrowUp', 'ArrowLeft', ';'];
+    let r = 7;
+    const rand = (n: number) => (r = (r * 16807) % 2147483647) % n;
+    for (let i = 0; i < 400; i++) {
+      const id = k.ACTIONS[rand(k.ACTIONS.length)].id;
+      const key = pool[rand(pool.length)];
+      k.bind(id, key);
+      expect(k.keyFor(id)).toBe(key);
+      expect(clashes(k)).toEqual([]);
+    }
+    const before = k.ACTIONS.map((a) => k.keyFor(a.id));
+    vi.resetModules();
+    fakeStorage(data);
+    const again = await keys();
+    expect(again.ACTIONS.map((a) => again.keyFor(a.id))).toEqual(before);
+  });
+
+  it('repairs saved keys that clash and ignores nonsense', async () => {
+    fakeStorage({ 'zc-settings': JSON.stringify({ hotkeys: { attack: 'S', gone: 'Q', hold: 5, patrol: 'Escape' } }) });
+    const k = await keys();
+    expect(clashes(k)).toEqual([]);
+    expect([k.keyFor('attack'), k.keyFor('hold'), k.keyFor('patrol')]).toEqual(['A', 'H', 'P']);
+  });
+
+  it('understands other keyboards', async () => {
+    fakeStorage();
+    const { keyName } = await keys();
+    expect(keyName({ key: '&', code: 'Digit1' })).toBe('1'); // French
+    expect(keyName({ key: 'ф', code: 'KeyA' })).toBe('A'); // Russian
+    expect(keyName({ key: 'a', code: 'KeyQ' })).toBe('A'); // French: the key that says A
+    expect(keyName({ key: 'A', code: 'KeyA' })).toBe('A');
+  });
+});
+
+describe('color-blind friendly player colors', () => {
+  // how the three kinds of color blindness see linear light (Machado and others, 2009, full strength)
+  const SEE: Record<string, number[][]> = {
+    none: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+    protan: [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]],
+    deutan: [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.01182, 0.04294, 0.968881]],
+    tritan: [[1.255528, -0.076749, -0.178779], [-0.078411, 0.930809, 0.147602], [0.004733, 0.691367, 0.3039]],
+  };
+  const mul = (m: number[][], v: number[]) => m.map((r) => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
+  const oklab = (hex: string, kind: string) => {
+    const lin = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    const seen = mul(SEE[kind], lin).map((v) => Math.max(0, Math.min(1, v)));
+    const lms = mul([[0.4122, 0.5363, 0.0514], [0.2119, 0.6807, 0.1074], [0.0883, 0.2817, 0.63]], seen).map(Math.cbrt);
+    return mul([[0.2105, 0.7936, -0.0041], [1.978, -2.4286, 0.4506], [0.0259, 0.7828, -0.8087]], lms);
+  };
+  /** The smallest difference between two players of different teams, times 100. */
+  const closest = (colors: string[], size: number, kind: string) => {
+    let min = Infinity;
+    for (let i = 0; i < colors.length; i++) {
+      for (let j = i + 1; j < colors.length; j++) {
+        if (Math.floor(i / size) === Math.floor(j / size)) continue;
+        const [a, b] = [oklab(colors[i], kind), oklab(colors[j], kind)];
+        min = Math.min(min, 100 * Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]));
+      }
+    }
+    return min;
+  };
+
+  it.each(Object.keys(SEE))('keeps teams apart: %s', async (kind) => {
+    fakeStorage();
+    const { MODES } = await import('../src/config');
+    expect(closest(MODES.teams.safeColors, 2, kind)).toBeGreaterThan(16);
+    expect(closest(MODES.ffa.safeColors, 1, kind)).toBeGreaterThan(18);
+  });
+});

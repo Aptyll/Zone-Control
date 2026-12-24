@@ -169,7 +169,7 @@ export const SIEGE = {
   falloff: [[0.375, 1], [0.625, 0.5], [1, 0.25]] as Array<[number, number]>,
   /** Shells are aimed at the ground. This share of the target's movement during the flight is led. */
   lead: 0.6,
-  blurb: 'Giant gun. Arrives deployed: it cannot move, but wrecks bunkers from far away. Press D to pack up and drive.',
+  blurb: 'Giant gun. Arrives deployed: it cannot move, but wrecks bunkers from far away. Pack it up to drive.',
   /** AI: deploys when a target is inside this share of siege range, and packs up after this long without one. */
   aiDeployRange: 0.92,
   aiIdleSeconds: 5,
@@ -436,6 +436,9 @@ export interface ModeDef {
   /** Player colors and names. Partners get two shades of one hue, so a glance tells friend from enemy. */
   colors: string[];
   names: string[];
+  /** The same for the color-blind friendly setting. How they were picked: docs/design/settings.md. */
+  safeColors: string[];
+  safeNames: string[];
 }
 
 /** 2v2v2v2 is the original's lobby default; free for all is its 1v1v1v1. There is one team per corner in both. */
@@ -444,11 +447,15 @@ export const MODES: Record<Mode, ModeDef> = {
     teamSize: 2,
     colors: ['#38b6ff', '#6ff0f0', '#ff4a5a', '#ff8fc0', '#ffc53d', '#ff8a2b', '#4cff9a', '#b4e052'],
     names: ['You', 'Aqua', 'Crimson', 'Rose', 'Amber', 'Copper', 'Jade', 'Olive'],
+    safeColors: ['#2e86ff', '#8482ca', '#f28365', '#c37a08', '#ffff7b', '#ffd70b', '#14fcff', '#58d8ed'],
+    safeNames: ['You', 'Violet', 'Coral', 'Copper', 'Lemon', 'Gold', 'Aqua', 'Sky'],
   },
   ffa: {
     teamSize: 1,
     colors: ['#38b6ff', '#ff4a5a', '#ffc53d', '#4cff9a'],
     names: ['You', 'Crimson', 'Amber', 'Jade'],
+    safeColors: ['#2e86ff', '#d9730d', '#ffe838', '#14f0ff'],
+    safeNames: ['You', 'Copper', 'Lemon', 'Aqua'],
   },
 };
 

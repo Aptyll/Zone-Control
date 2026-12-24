@@ -33,6 +33,8 @@ export interface WorldView {
   /** Called when a match restarts with a new world. */
   setWorld(world: World): void;
   render(game: Game, alpha: number): void;
+  /** Player colors changed during a match. */
+  repaint(): void;
   /** Sees each simulation event first. Returns true when it draws the effect itself, so the default one is skipped. */
   onSimEvent?(ev: SimEvent, game: Game): boolean;
   /** What the last frame cost, for the frame rate display. */
@@ -80,6 +82,10 @@ export class Canvas2DView implements WorldView {
 
   setWorld(world: World): void {
     this.r.setWorld(world);
+  }
+
+  repaint(): void {
+    // reads the palette every frame
   }
 
   render(game: Game, alpha: number): void {

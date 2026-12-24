@@ -274,10 +274,14 @@ export class ThreeView implements WorldView {
     this.teamLight = TEAM_LIGHT.map((c) => rgb(c));
   }
 
-  setWorld(world: World): void {
-    this.world = world;
+  repaint(): void {
     this.readPalette();
     if (this.map instanceof ArenaMap) this.map.setCorners(this.corners());
+  }
+
+  setWorld(world: World): void {
+    this.world = world;
+    this.repaint();
     this.overlay.setWorld(world);
     this.infantry?.reset();
     this.lostUnit.fill(1);

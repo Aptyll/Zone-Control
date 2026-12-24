@@ -1,3 +1,4 @@
+import { MODES } from '../config';
 import { choice, slider, toggle } from './store';
 
 /**
@@ -33,6 +34,10 @@ export const healthBars = choice({
   ],
 });
 
+export const showFrameRate = toggle({
+  id: 'showFrameRate', section: 'display', label: 'Show frame rate', hint: 'Also with F3.', default: false,
+});
+
 export const cameraSpeed = slider({
   id: 'cameraSpeed', section: 'camera', label: 'Camera speed', hint: 'For the arrow keys and the screen edges.', default: 1, min: 0.4, max: 2.5, step: 0.1,
 });
@@ -43,6 +48,18 @@ export const edgeScroll = toggle({
 
 export const zoomSpeed = slider({
   id: 'zoomSpeed', section: 'camera', label: 'Zoom speed', hint: 'For the mouse wheel.', default: 1, min: 0.4, max: 2.5, step: 0.1,
+});
+
+export const teamColors = choice({
+  id: 'teamColors',
+  section: 'access',
+  label: 'Player colors',
+  hint: 'The second set stays apart for every common kind of color blindness.',
+  default: 'standard',
+  options: [
+    { value: 'standard', label: 'Standard', colors: MODES.teams.colors },
+    { value: 'safe', label: 'Color-blind friendly', colors: MODES.teams.safeColors },
+  ],
 });
 
 export const screenShake = toggle({
