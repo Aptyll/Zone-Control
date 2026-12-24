@@ -68,93 +68,6 @@ export function regular(sides: number, r: number, turn = 0): number[][] {
   });
 }
 
-/** One arrowhead lying flat and pointing toward +z. */
-function arrow(z: number, w: number, y: number): BufferGeometry {
-  const t = 0.13;
-  return plan([[-w, z], [0, z + w * 0.72], [w, z], [w, z + t], [0, z + w * 0.72 + t], [-w, z + t]], 0.03, 0.005).translate(0, y, 0);
-}
-
-/** Supply depot: three sealed canisters on a tray. */
-export function depotGeometry(): BufferGeometry {
-  const parts = [
-    part(plan(plate(2.1, -2.1, 2.1, 0.4), 0.22), KIND.Plain, B.trim),
-    part(plan(plate(1.9, -1.9, 1.9, 0.35), 0.3), KIND.Plain, B.shell, [0, 0.12, 0]),
-  ];
-  for (const x of [-1.15, 0, 1.15]) {
-    parts.push(part(plan(plate(0.46, -1.55, 1.55, 0.2), 0.8, 0.07), KIND.Paint, white, [x, 0.4, 0]));
-    for (const z of [-0.75, 0.75]) parts.push(part(new BoxGeometry(1.0, 0.84, 0.16), KIND.Plain, B.trim, [x, 0.8, z]));
-  }
-  return join(parts);
-}
-
-/** Sensor tower: a slim mast. The dish turns, so it is a piece of its own. */
-export function sensorGeometry(): BufferGeometry {
-  return join([
-    part(plan(regular(8, 1.55, 0.5), 0.24), KIND.Plain, B.trim),
-    part(plan(regular(8, 1.2, 0.5), 0.3), KIND.Paint, white, [0, 0.18, 0]),
-    part(new CylinderGeometry(0.2, 0.5, 1.9, 8), KIND.Plain, B.shell, [0, 1.35, 0]),
-    part(new CylinderGeometry(0.34, 0.34, 0.1, 12), KIND.TeamLight, '#cccccc', [0, 2.3, 0]),
-  ]);
-}
-
-export const DISH_HEIGHT = 2.35;
-export function dishGeometry(): BufferGeometry {
-  const bowl = new CylinderGeometry(1.05, 0.35, 0.3, 14, 1, false, 0, Math.PI).rotateY(Math.PI / 2);
-  return join([
-    part(bowl, KIND.Paint, white, [0, 0.2, 0]),
-    part(new BoxGeometry(1.0, 0.06, 0.08), KIND.Plain, B.pale, [0.5, 0.36, 0]),
-    part(new BoxGeometry(0.16, 0.16, 0.16), KIND.TeamLight, white, [1.0, 0.38, 0]),
-  ]);
-}
-
-/** Shield tower: four fins around a floating core. */
-export function shieldGeometry(): BufferGeometry {
-  const parts = [
-    part(plan(regular(8, 1.55, 0.5), 0.24), KIND.Plain, B.trim),
-    part(plan(regular(8, 1.0, 0.5), 0.22), KIND.Plain, B.shell, [0, 0.2, 0]),
-  ];
-  for (let i = 0; i < 4; i++) {
-    const fin = join([
-      part(profile([[0.72, 0], [0.62, 1.2], [0.95, 1.75], [1.3, 1.2], [1.35, 0]], 0.34, 0.05), KIND.Paint, white, [0, 0.2, 0]),
-      part(new BoxGeometry(0.08, 0.9, 0.05), KIND.TeamLight, '#cccccc', [0, 0.9, 0.66]),
-    ]);
-    parts.push(fin.rotateY(Math.PI / 4 + (i * Math.PI) / 2));
-  }
-  return join(parts);
-}
-
-/** Sentry turret: a drum on four braced feet. Its guns turn, so they are a piece of their own that points along +x. */
-export function turretGeometry(): BufferGeometry {
-  const parts = [
-    part(plan(regular(8, 1.75, 0.5), 0.3), KIND.Plain, B.trim),
-    part(plan(regular(8, 1.35, 0.5), 0.5, 0.08), KIND.Plain, B.shell, [0, 0.25, 0]),
-    part(new CylinderGeometry(1.12, 1.12, 0.1, 20), KIND.TeamLight, '#a8a8a8', [0, 0.78, 0]),
-    part(new CylinderGeometry(0.85, 0.95, 0.3, 14), KIND.Plain, B.trim, [0, 0.92, 0]),
-  ];
-  for (let i = 0; i < 4; i++) {
-    const foot = join([
-      part(profile([[1.1, 0], [1.1, 0.62], [1.7, 0.5], [2.55, 0.16], [2.55, 0]], 0.62, 0.05), KIND.Plain, B.shell),
-      part(profile([[1.45, 0.5], [1.45, 0.64], [1.75, 0.58], [2.2, 0.38], [2.2, 0.26]], 0.34, 0.03), KIND.Paint),
-    ]);
-    parts.push(foot.rotateY(Math.PI / 4 + (i * Math.PI) / 2));
-  }
-  return join(parts);
-}
-
-export function turretGunGeometry(): BufferGeometry {
-  const parts = [
-    part(plan([[-1.25, -0.5], [-0.8, -0.85], [0.45, -0.85], [1.15, -0.35], [1.15, 0.35], [0.45, 0.85], [-0.8, 0.85], [-1.25, 0.5]], 0.75, 0.09), KIND.Paint, white, [0, 1.05, 0]),
-    part(plan([[-0.95, -0.3], [0.35, -0.3], [0.62, 0], [0.35, 0.3], [-0.95, 0.3]], 0.2, 0.04), KIND.Plain, B.trim, [0, 1.76, 0]),
-    part(new BoxGeometry(0.12, 0.08, 0.4), KIND.TeamLight, white, [0.98, 1.8, 0]),
-  ];
-  for (const s of [-1, 1]) {
-    parts.push(part(plan([[-0.75, -0.24], [0.95, -0.24], [1.1, 0], [0.95, 0.24], [-0.75, 0.24]], 0.52, 0.06), KIND.Plain, B.shell, [0, 1.12, s * 1.08]));
-    parts.push(part(new CylinderGeometry(0.12, 0.12, 1.5, 8).rotateZ(Math.PI / 2), KIND.Plain, B.pale, [1.75, 1.4, s * 1.08]));
-    parts.push(part(new CylinderGeometry(0.19, 0.19, 0.34, 8).rotateZ(Math.PI / 2), KIND.Plain, B.trim, [2.4, 1.4, s * 1.08]));
-  }
-  return join(parts);
-}
-
 /** Where a Howitzer is put together: a lift with a dark shaft. The gun comes up through it, so its parts are pieces of their own. */
 export function gunSiteGeometry(): BufferGeometry {
   const parts = [
@@ -189,24 +102,18 @@ export function gantryGeometry(): BufferGeometry {
   return join(parts);
 }
 
-/** What an upgraded depot adds: a lit strap across its canisters. */
-export function depotUpgradeGeometry(): BufferGeometry {
+/** A burnt hole about 1 across, with one edge that still glows. It is laid on armor wherever a building got hurt. */
+export function scarGeometry(): BufferGeometry {
+  const blot = (r: number, seed: number) => Array.from({ length: 9 }, (_, i) => {
+    const a = (i / 9) * Math.PI * 2;
+    const d = r * (0.62 + 0.38 * Math.abs(Math.sin(i * 2.3 + seed * 5)));
+    return [Math.cos(a) * d * 1.25, Math.sin(a) * d];
+  });
   return join([
-    part(plan(plate(1.95, -0.42, 0.42, 0.2), 0.3, 0.06), KIND.Plain, B.trim, [0, 1.05, 0]),
-    part(arrow(-0.35, 0.42, 1.35), KIND.TeamLight, white, [0, 0, 0]),
-    part(new BoxGeometry(0.9, 0.05, 0.12), KIND.TeamLight, white, [-1.15, 1.36, 0]),
-    part(new BoxGeometry(0.9, 0.05, 0.12), KIND.TeamLight, white, [1.15, 1.36, 0]),
-  ]);
-}
-
-/** The central watchtower: neutral, with a ring that takes the color of whoever holds it. */
-export function towerGeometry(radius: number): BufferGeometry {
-  return join([
-    part(plan(regular(8, radius, 0.5), 0.3), KIND.Plain, B.trim),
-    part(plan(regular(8, radius * 0.72, 0.5), 0.5, 0.08), KIND.Plain, B.shell, [0, 0.2, 0]),
-    part(new CylinderGeometry(radius * 0.56, radius * 0.56, 0.08, 20), KIND.TeamLight, '#b0b0b0', [0, 0.72, 0]),
-    part(new CylinderGeometry(radius * 0.22, radius * 0.46, 2.6, 8), KIND.Plain, B.shell, [0, 1.9, 0]),
-    part(new CylinderGeometry(radius * 0.4, radius * 0.26, 0.28, 8), KIND.Plain, B.trim, [0, 3.25, 0]),
+    part(plan(blot(1.35, 0), 0.03, 0.005), KIND.Plain, '#0b0c0e'),
+    part(plan(blot(0.78, 0.2), 0.045, 0.005), KIND.Light, '#7a2606'),
+    // off center, so only one side of the hole still glows
+    part(plan(blot(0.8, 0.2), 0.06, 0.005), KIND.Plain, '#050506', [0.13, 0, -0.1]),
   ]);
 }
 
@@ -231,9 +138,9 @@ export function pieceMaterial(symbols: Texture): MeshStandardMaterial {
     s.uniforms.uSym = { value: symbols };
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute vec4 aTint; attribute vec4 iTeam; attribute vec3 iInfo;
+        attribute vec4 aTint; attribute vec4 iTeam; attribute vec4 iInfo;
         varying vec4 vTint; varying vec4 vTeam; varying vec3 vInfo; varying vec2 vAt;`)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTint = aTint; vTeam = iTeam; vInfo = iInfo; vAt = uv;');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTint = aTint; vTeam = iTeam; vInfo = iInfo.xyz; vAt = uv;');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec4 vTint; varying vec4 vTeam; varying vec3 vInfo; varying vec2 vAt;
@@ -268,14 +175,17 @@ export function pieceMaterial(symbols: Texture): MeshStandardMaterial {
 export class PieceLayer {
   readonly mesh: InstancedMesh;
   private team: InstancedBufferAttribute;
-  private info: InstancedBufferAttribute;
-  private n = 0;
+  /** Symbol, fill and lit slits, and the row a `RigLayer` finds the building's pieces in. */
+  protected info: InstancedBufferAttribute;
+  protected n = 0;
+  /** Something did not fit since the frame began. */
+  protected full = false;
 
   constructor(geometry: BufferGeometry, material: Material, readonly capacity: number, shadows = true) {
     this.mesh = new InstancedMesh(geometry, material, capacity);
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this.team = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
-    this.info = new InstancedBufferAttribute(new Float32Array(capacity * 3), 3).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
+    this.info = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
     geometry.setAttribute('iTeam', this.team);
     geometry.setAttribute('iInfo', this.info);
     this.mesh.castShadow = this.mesh.receiveShadow = shadows;
@@ -284,26 +194,27 @@ export class PieceLayer {
 
   begin(): void {
     this.n = 0;
+    this.full = false;
   }
 
   /** `tone` darkens the whole piece. `symbol` and `fill` drive a bunker's roof and its next-unit lights, `slits` has one bit per lit slit. */
   add(x: number, y: number, z: number, scale: number, rise: number, yaw: number, col: readonly number[], tone: number, symbol = 0, fill = 1, slits = 0): void {
-    if (this.n >= this.capacity) return;
+    if ((this.full = this.n >= this.capacity)) return;
     const m = this.mesh.instanceMatrix.array as Float32Array;
     const c = Math.cos(yaw) * scale;
     const s = Math.sin(yaw) * scale;
     m.set([c, 0, s, 0, 0, scale * rise, 0, 0, -s, 0, c, 0, x, y, z, 1], this.n * 16);
     (this.team.array as Float32Array).set([col[0], col[1], col[2], tone], this.n * 4);
-    (this.info.array as Float32Array).set([symbol, fill, slits], this.n * 3);
+    (this.info.array as Float32Array).set([symbol, fill, slits, 0], this.n * 4);
     this.n++;
   }
 
   /** Adds a piece with any position, turn and size. */
   place(matrix: Matrix4, col: readonly number[], tone: number, symbol = 0, fill = 1, slits = 0): void {
-    if (this.n >= this.capacity) return;
+    if ((this.full = this.n >= this.capacity)) return;
     matrix.toArray(this.mesh.instanceMatrix.array as Float32Array, this.n * 16);
     (this.team.array as Float32Array).set([col[0], col[1], col[2], tone], this.n * 4);
-    (this.info.array as Float32Array).set([symbol, fill, slits], this.n * 3);
+    (this.info.array as Float32Array).set([symbol, fill, slits, 0], this.n * 4);
     this.n++;
   }
 

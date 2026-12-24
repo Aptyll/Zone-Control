@@ -50,6 +50,13 @@ const SCENES = {
   // cost check: 16 bunkers, a quarter each idle, going up, on fire and coming down (t=0: all idle)
   bunkerlife: `const all=[]; for(let i=0;i<16;i++) all.push(bunker(Math.floor(i/4),(i%4)*2+(Math.floor(i/4)%2),2+Math.floor(i/4))); alone(); run(2); if(+(t||1)) all.forEach((s,i)=>{ if(i%4===1){ s.built=false; s.progress=.3+i*.04; } if(i%4===2) s.hp*=.15; if(i%4===3) w.destroyStruct(s,0); }); look(100,115,9); run(30);`,
   // wrecks late in their life, one unfinished when it fell, and soldiers walking over one
+  // the other buildings: every one at a time of its build, at stages of damage, coming down, and all of it at once for the cost
+  models: `const h=[0,3.1,1.25,2.5,2.5,2.5]; [1,2,3,4,5].forEach((k,i)=>build(0,k,62+i*7.5,184)); alone(); run(+(t||30)); look(77,182.6,38);`,
+  stages: `[1,2,3].forEach((k,r)=>[.08,.35,.6,.85,.97].forEach((v,i)=>{ const s=build(0,k,60+i*8,170+r*8); s.built=false; s.progress=v; s.hp=s.maxHp*(.1+.9*v); })); alone(); run(2); look(76,178,24);`,
+  hurts: `[1,2,3,4,5].forEach((k,r)=>[.95,.65,.4,.15].forEach((v,i)=>{ build(0,k,60+r*8,162+i*8).hp*=v; })); alone(); run(+(t||90)); look(76,173.5,22);`,
+  collapses: `const all=[1,2,3,4,5].map((k,i)=>build(0,k,62+i*8,184)); all[4].built=false; all[4].progress=.6; alone(); run(4); look(78,183,32); cue[+(t||10)]=()=>all.forEach(s=>w.destroyStruct(s,1));`,
+  life: `const all=[1,2,3].map((k,i)=>{ const s=build(0,k,66+i*8,184); s.built=false; s.progress=0; return s; }); alone(); run(1); look(78,183,36); let gun; for(let i=2;i<150;i++) cue[i]=()=>all.forEach(s=>{ if(!s.built){ s.progress=Math.min(1,s.progress+1/140); s.hp=s.maxHp*(.1+.9*s.progress); if(s.progress>=1) s.built=true; } }); cue[156]=()=>{ gun=build(0,4,90,184); gun.aim=.5; w.events.push({t:'built',type:4,owner:0,x:90,y:184}); all.push(gun); }; cue[185]=()=>all.forEach(s=>s.hp*=.4); cue[225]=()=>all.forEach(s=>s.hp*=.4); all.forEach((s,i)=>{}); [0,1,2,3].forEach(i=>cue[270+i*10]=()=>w.destroyStruct(all[i],1));`,
+  buildcost: `for(let i=0;i<4;i++) [1,2,3,4,5].forEach((k,j)=>{ const s=build(i%4,k,60+j*9,150+i*9); if(+(t||1)){ if(i===1&&k<4){ s.built=false; s.progress=.6; } if(i===2) s.hp*=.15; if(i===3) s.dying=1; } }); alone(); run(2); w.structures.forEach(s=>s.dying&&w.destroyStruct(s,0)); run(30); look(78,164,18);`,
   wreck: `const a=bunker(0,2,7), b=bunker(0,3,7), c=bunker(0,4,7); b.built=false; b.progress=.55; alone(); run(3); [a,b,c].forEach(s=>w.destroyStruct(s,1)); run(100); const u=army(1,6,[0,1,2],112.5,178,1.57); w.players[0].alive=true; run(+(t||20)); look(87.5,186,26);`,
   // every kind of unit, near enough to see its lamps, and the three crystals
   closeup: `[0,1,2,3,5,4].forEach((k,i)=>army(0,1,[k],52+i*3.2,170,0.9)); w.crystals.length=0; [0,1,2].forEach(k=>w.crystals.push({ id: 900+k, x: 55+k*4, y: 175, kind: k })); run(12); look(60.5,172,64);`,
@@ -110,6 +117,7 @@ const SCENES = {
       const w = g.world;
       g.stop();
       if (!hud) document.getElementById('hud').style.display = 'none';
+      document.getElementById('boot').style.display = 'none';
       const gl = g.view.gl;
       const draw = gl && gl.render.bind(gl);
       let clock = 1e6;
