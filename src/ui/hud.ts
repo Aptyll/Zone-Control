@@ -1,5 +1,5 @@
 import {
-  MODES, NUKE, RING_NAMES, RING_SPAWN, SIM_HZ, ST, STRUCT_STATS, TRADE, UNIT_STATS, UPGRADES, UT, type Difficulty, type Mode, type UnitType,
+  AI, MODES, NUKE, RING_NAMES, RING_SPAWN, SIM_HZ, ST, STRUCT_STATS, TRADE, UNIT_STATS, UPGRADES, UT, type Difficulty, type Mode, type UnitType,
 } from '../config';
 import type { Game } from '../game';
 import { TEAM } from '../render/palette';
@@ -18,6 +18,9 @@ const HINTS: Array<{ id: string; text: string; done: string[] }> = [
   { id: 'builder', text: 'Kills pay minerals. Press <kbd>3</kbd> for your Builder, then <kbd>Z</kbd> to place a bunker. <b>Inner tiles make stronger units.</b>', done: ['builder', 'placed'] },
   { id: 'upgrades', text: 'Press <kbd>4</kbd> for upgrades: cheap at first, and they help every soldier. Destroy every enemy bunker to win. Good luck, commander!', done: ['upgrades'] },
 ];
+
+/** Pressing the same unusable button again repeats its reason after this many milliseconds. */
+const BUTTON_QUIET = 3000;
 
 export class Hud {
   private g: Game;
@@ -99,7 +102,7 @@ export class Hud {
       const b = (e.target as HTMLElement).closest<HTMLElement>('.give');
       if (b) this.g.sendMinerals(Number(b.dataset.to));
     });
-    this.card = new CommandCard(this.g, () => this.upgradesOpen, (msg) => this.notice(msg, 'warn', msg));
+    this.card = new CommandCard(this.g, () => this.upgradesOpen, (msg) => this.notice(msg, 'warn', msg, BUTTON_QUIET));
     // pointerdown, so a redraw between press and release never swallows a click
     this.el.cmdcard.addEventListener('pointerdown', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-cell]');
@@ -121,7 +124,7 @@ export class Hud {
     window.addEventListener('keydown', (e) => {
       if (e.key === 'F1') {
         e.preventDefault();
-        this.showHelp();
+        if (!e.repeat) this.showHelp();
       }
     });
     // tooltips for anything with data-tip
@@ -250,7 +253,7 @@ export class Hud {
         return null;
       }
     })();
-    if (saved) {
+    if (saved && saved in AI) {
       this.difficulty = saved;
       o.querySelectorAll<HTMLButtonElement>('.levels button').forEach((x) => x.classList.toggle('sel', x.dataset.d === saved));
     }
@@ -292,11 +295,11 @@ export class Hud {
   }
 
   showHelp(): void {
-    if (this.el.overlay.className === 'screen' && this.el.overlay.querySelector('.help')) {
-      this.hideOverlay();
+    if (this.el.overlay.querySelector('.help')) {
+      this.closeOverlays();
       return;
     }
-    if (this.endShown || !this.g.playing) return;
+    if (this.el.overlay.querySelector('.end') || !this.g.playing) return;
     const o = this.el.overlay;
     o.className = 'screen';
     o.innerHTML = `
@@ -420,7 +423,14 @@ export class Hud {
     document.getElementById('watch-btn')?.addEventListener('click', () => this.hideOverlay());
   }
 
+  /** A full screen card (start, pause, help or end) covers the match, so orders must not reach it. */
+  get screenOpen(): boolean {
+    return this.el.overlay.className !== 'hidden';
+  }
+
   onRestart(): void {
+    this.onPause(false);
+    this.noticeKeys.clear();
     this.endShown = false;
     this.elimShown = false;
     this.upgradesOpen = false;
@@ -442,6 +452,7 @@ export class Hud {
       if (this.g.paused) this.g.togglePause();
       return true;
     }
+    if (this.el.overlay.querySelector('.end')) return true; // its buttons are the way out
     if (this.upgradesOpen || this.card.confirmDestroy) {
       this.upgradesOpen = this.card.confirmDestroy = false;
       return true;
@@ -451,10 +462,11 @@ export class Hud {
 
   // ------------------------------------------------------------------ notices and hints
 
-  notice(msg: string, kind: NoticeKind = 'info', key?: string): void {
+  /** A notice with a key shows at most once every `quiet` milliseconds. */
+  notice(msg: string, kind: NoticeKind = 'info', key?: string, quiet = 8000): void {
     if (key) {
-      const last = this.noticeKeys.get(key) ?? 0;
-      if (performance.now() - last < 8000) return;
+      const last = this.noticeKeys.get(key) ?? -Infinity;
+      if (performance.now() - last < quiet) return;
       this.noticeKeys.set(key, performance.now());
     }
     const n = document.createElement('div');
@@ -545,7 +557,7 @@ export class Hud {
 
   private press(c: Cell): void {
     if (c.blocked) {
-      this.notice(c.blocked, 'warn', c.blocked);
+      this.notice(c.blocked, 'warn', c.blocked, BUTTON_QUIET);
       this.g.audio?.error();
       return;
     }

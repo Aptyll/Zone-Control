@@ -13,6 +13,16 @@ export type Mode =
   | { kind: 'repair' }
   | { kind: 'nuke' };
 
+/**
+ * The hotkey a key press means. Digits count by position, because some layouts (French) need Shift for them, and so do
+ * letters on layouts without Latin ones (Russian, Greek, ...).
+ */
+export function keyOf(e: Pick<KeyboardEvent, 'key' | 'code'>): string {
+  if (/^Digit[0-9]$/.test(e.code)) return e.code.slice(5);
+  if (/^Key[A-Z]$/.test(e.code) && !/^[ -~]$/.test(e.key)) return e.code.slice(3).toLowerCase();
+  return e.key.length === 1 ? e.key.toLowerCase() : e.key;
+}
+
 export class Input {
   private game: Game;
   private canvas: HTMLCanvasElement;
@@ -33,12 +43,13 @@ export class Input {
     this.canvas = canvas;
     this.mm = minimap;
     window.addEventListener('keydown', (e) => this.onKeyDown(e));
-    window.addEventListener('keyup', (e) => this.keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key));
+    window.addEventListener('keyup', (e) => this.keys.delete(keyOf(e)));
     window.addEventListener('blur', () => this.keys.clear());
     window.addEventListener('mousemove', (e) => {
       this.mouseX = e.clientX;
       this.mouseY = e.clientY;
       this.mouseInside = true;
+      if (!(e.buttons & 1)) this.dropDrag(); // the button was released where we could not see it
       if (this.mmDragging) this.minimapJump(e);
       if (this.boxStart) {
         const dx = Math.abs(e.clientX - this.boxStart.x);
@@ -96,7 +107,8 @@ export class Input {
       this.mmDragging = true;
       this.minimapJump(e);
     } else if (e.button === 2) {
-      this.game.commandSmart(wx, wy, true, e.shiftKey);
+      if (this.mode.kind !== 'normal') this.setMode({ kind: 'normal' });
+      else this.game.commandSmart(wx, wy, true, e.shiftKey);
     }
   }
 
@@ -160,6 +172,20 @@ export class Input {
     }
   }
 
+  private dropDrag(): void {
+    this.mmDragging = false;
+    this.box = this.boxStart = null;
+  }
+
+  /** Leaves an aiming mode once nothing that could carry out the order is selected any more. */
+  private checkMode(): void {
+    const g = this.game;
+    const kind = this.mode.kind;
+    if (kind === 'normal') return;
+    if (kind === 'attack' || kind === 'patrol' ? g.selectionHasArmy() : kind === 'load' ? g.selectedBunkers().length : g.selectionHasBuilder()) return;
+    this.setMode({ kind: 'normal' });
+  }
+
   setMode(m: Mode): void {
     this.mode = m;
     this.canvas.style.cursor = m.kind === 'normal' ? 'default' : 'crosshair';
@@ -169,17 +195,29 @@ export class Input {
   // ------------------------------------------------------------------ keyboard
 
   private onKeyDown(e: KeyboardEvent): void {
-    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    const key = keyOf(e);
     this.keys.add(key);
-    if (key.startsWith('Arrow') || key === ' ' || key === 'Tab') e.preventDefault();
     const g = this.game;
+    // on a full screen card these keys scroll and press its buttons, as on any page; in a match they must not repeat the last button clicked
+    if ((key.startsWith('Arrow') || key === ' ' || key === 'Tab' || key === 'Enter') && !g.hud?.screenOpen) e.preventDefault();
     if (key === 'Escape') {
+      if (e.repeat) return;
+      this.dropDrag();
       if (g.hud?.closeOverlays()) return;
-      if (this.mode.kind !== 'normal') this.setMode({ kind: 'normal' });
+      if (this.mode.kind !== 'normal' && !g.paused) this.setMode({ kind: 'normal' });
       else g.togglePause();
       return;
     }
     if (!g.playing || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (g.hud?.screenOpen) {
+      // the match is covered: only pausing and sound still work
+      if (key === 'p' && g.paused && !g.hud.closeOverlays()) g.togglePause();
+      if (key === 'm') {
+        g.audio?.toggleMute();
+        g.hud.refreshMute();
+      }
+      return;
+    }
     const now = performance.now();
     const double = now - (this.lastKeyTime[key] ?? 0) < 350;
     this.lastKeyTime[key] = now;
@@ -225,6 +263,7 @@ export class Input {
   }
 
   update(dt: number): void {
+    this.checkMode();
     const cam = this.game.cam;
     let dx = 0;
     let dy = 0;

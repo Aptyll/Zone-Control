@@ -243,8 +243,17 @@ table.stats tr.split td { border-top: 2px solid rgba(255, 255, 255, 0.22); }
 table.stats td:first-child { text-align: left; font-weight: 700; }
 .win { color: var(--good); font-weight: 700; }
 
-@media (max-width: 1240px) {
+@media (max-width: 1290px) {
   .tab > span:not(.ico) { display: none; }
+}
+/* a fifth tab (Howitzers) needs more room, or it slides under the command card */
+@media (max-width: 1500px) {
+  #tabs:has(.tab:nth-child(5)) .tab > span:not(.ico) { display: none; }
+}
+@media (max-width: 1160px) {
+  #tabs { gap: 2px; }
+  .tab { gap: 3px; padding: 0 3px; }
+  .tab b { font-size: 12px; }
 }
 @media (max-width: 1000px) {
   #cmdcard { width: 330px; }
