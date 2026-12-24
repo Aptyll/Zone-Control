@@ -18,6 +18,7 @@ import { steamPuffs } from '../steam';
 import { DoorWalk } from './arena/doorWalk';
 import { Garrison } from './arena/garrison';
 import { ARENA } from './arena/style';
+import { FxKit } from './combat/kit';
 import { createForgeFog } from './forge/map/fog';
 import { createForgeLighting, type ForgeLighting } from './forge/lighting';
 import { ForgeMap } from './forge/map';
@@ -84,6 +85,8 @@ export class ThreeView implements WorldView {
   /** The board and everything built on it: the Light Lines arena, or the quarry under ?art=forge. */
   readonly map: ArenaMap | ForgeMap;
   private siege: SiegeArt;
+  /** Smoke, fire, sparks and ground marks for every weapon. */
+  private kit: FxKit;
   /** Light from shots, blasts and fires. Any effect may add to it. */
   readonly flash = new FlashLight();
   private lit = new WeakSet<MeshStandardMaterial>();
@@ -124,7 +127,10 @@ export class ThreeView implements WorldView {
       this.light = createForgeLighting(this.gl, this.scene, ARENA, studioLight(this.gl));
       this.map = new ArenaMap(this.gl, this.scene, this.corners());
     }
-    this.siege = new SiegeArt(this.scene, pitch, FORGE ? EARTH : CLEAN);
+    this.kit = new FxKit(this.scene, FORGE ? EARTH : CLEAN);
+    const kitReady = this.kit.load();
+    kitReady.catch((err) => console.warn('effect pictures could not load, keeping the simple effects:', err));
+    this.siege = new SiegeArt(this.scene, pitch, this.kit, kitReady);
     const infantry = new ForgeUnits();
     void infantry.load().then(
       () => {
@@ -229,6 +235,7 @@ export class ThreeView implements WorldView {
     this.overlay.setWorld(world);
     this.scorches = [];
     this.infantry?.reset();
+    this.kit.reset();
     this.siege.reset();
     this.flash.reset();
     this.doors.reset();
@@ -289,6 +296,7 @@ export class ThreeView implements WorldView {
     this.syncCamera(cam);
 
     const dt = Math.min(0.1, Math.max(0, this.time - this.lastTime));
+    this.kit.begin(game, dt);
     if (this.map.loaded) this.map.begin();
     for (const t of UNIT_TYPES) this.units[t].begin();
     this.gems.begin();
@@ -318,6 +326,7 @@ export class ThreeView implements WorldView {
     this.sprites.end();
     this.bars.end();
     this.siege.render(game, alpha, dt, this.team);
+    this.kit.end();
     this.lastTime = this.time;
     this.map.end(this.time, cam);
     this.light.update(cam);
