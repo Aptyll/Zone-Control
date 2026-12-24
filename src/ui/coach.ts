@@ -17,6 +17,8 @@ interface Fight {
   lost: number;
   kills: number;
   walking: number;
+  /** Died while ordered to shoot a building and nothing else. */
+  onBuilding: number;
   byNuke: number;
   nukeOwner: number;
   /** Soldiers lost to each player. */
@@ -46,7 +48,7 @@ export class FightWatch {
     if (ev.killer === this.me && !w.allied(ev.owner, this.me) && this.fight) this.fight.kills++;
     if (ev.owner !== this.me || ev.killer < 0 || !isSoldier(ev.type)) return;
     const f = (this.fight ??= {
-      start: w.time, lastLoss: w.time, x: ev.x, y: ev.y, own: 0, enemies: 0, lost: 0, kills: 0, walking: 0, byNuke: 0, nukeOwner: -1, by: new Map(),
+      start: w.time, lastLoss: w.time, x: ev.x, y: ev.y, own: 0, enemies: 0, lost: 0, kills: 0, walking: 0, onBuilding: 0, byNuke: 0, nukeOwner: -1, by: new Map(),
     });
     f.lost++;
     f.lastLoss = w.time;
@@ -58,6 +60,7 @@ export class FightWatch {
     // the event has no unit id; the dead soldier's slot still holds its last order
     const u = w.units.find((d) => !d.alive && d.owner === ev.owner && d.x === ev.x && d.y === ev.y);
     if (u && u.order === Order.Move) f.walking++;
+    if (u && u.order === Order.AttackStruct) f.onBuilding++;
     if (f.lost === 1) this.count(w, f);
   }
 
@@ -68,7 +71,8 @@ export class FightWatch {
     if (w.time - f.start < COACH.countSeconds) this.count(w, f);
     if (w.time - f.lastLoss < COACH.calmSeconds && w.time - f.start < COACH.fightSeconds) return null;
     this.fight = null;
-    if (w.time < this.quietUntil || f.lost < COACH.minLosses || f.lost < f.own * COACH.minShare || f.kills >= f.lost * COACH.fairTrade) return null;
+    if (f.byNuke < f.lost / 2 && w.time < this.quietUntil) return null; // a nuke always gets its line
+    if ( f.lost < COACH.minLosses || f.lost < f.own * COACH.minShare || f.kills >= f.lost * COACH.fairTrade) return null;
     const text = this.explain(w, f);
     if (text) this.quietUntil = w.time + COACH.quietSeconds;
     return text;
@@ -97,13 +101,19 @@ export class FightWatch {
     if (f.walking >= f.lost / 2) {
       return `You lost ${f.lost} soldiers while they were walking. A right-click moves without shooting back. Press {attack}, then left-click, and they fight on the way.`;
     }
+    if (f.onBuilding >= f.lost / 2) {
+      return `You lost ${f.lost} soldiers who shot <b>only the building</b> you clicked. Press {attack} and click the <b>ground beside it</b>: they fight the soldiers first.`;
+    }
+    const full = f.own >= w.players[this.me].supplyCap * COACH.fullShare;
     if (f.enemies >= f.own * COACH.outnumbered) {
-      return `You lost ${f.lost} soldiers: about ${f.own} on your side met ${f.enemies} enemies. Wait until your army is full, then attack with everyone at once.`;
+      return `You lost ${f.lost} soldiers: about ${f.own} on your side met ${f.enemies} enemies. ${full
+        ? 'Go where fewer enemies stand, or build a second bunker for a bigger army.'
+        : 'Wait until your army is full, then attack with everyone at once.'}`;
     }
     const [worst] = [...f.by].sort((a, b) => b[1] - a[1])[0];
     const enemyBunker = w.structures.find((s) => s.alive && s.type === ST.Bunker && !w.allied(s.owner, this.me) && Math.hypot(s.x - f.x, s.y - f.y) < COACH.bunkerRadius);
     if (enemyBunker) {
-      return `You lost ${f.lost} soldiers next to ${this.name(enemyBunker.owner)}'s bunker. Fresh enemies keep coming out of it, so arrive with a full army.`;
+      return `You lost ${f.lost} soldiers next to ${this.name(enemyBunker.owner)}'s bunker. Fresh enemies keep coming out of it${full ? '. Buy Weapons and Armor, or strike while they fight somebody else' : ', so arrive with a full army'}.`;
     }
     const mine = this.usual(w, this.me);
     const theirs = this.usual(w, worst);
