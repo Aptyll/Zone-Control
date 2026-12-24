@@ -3,6 +3,7 @@ import {
   SphereGeometry, Vector3, type Texture, type WebGLRenderer,
 } from 'three';
 import type { Camera } from '../../camera';
+import { SHADOW_LAYER } from '../style';
 import { MAP_STYLE } from './map/style';
 
 export interface LightingLook {
@@ -21,6 +22,8 @@ export interface ForgeLighting {
   sun: DirectionalLight;
   /** Fit the shadow map to what the camera shows. Call once per frame before rendering. */
   update(cam: Camera): void;
+  /** Size of the shadow map in texels. 0 stops drawing shadows, without the pause that rebuilding every shader would cause. */
+  setShadows(size: number): void;
 }
 
 export function createForgeLighting(gl: WebGLRenderer, scene: Scene, S: LightingLook = MAP_STYLE, environment: { map: Texture; intensity: number } = { map: paintSky(gl), intensity: MAP_STYLE.sky.intensity }): ForgeLighting {
@@ -38,7 +41,9 @@ export function createForgeLighting(gl: WebGLRenderer, scene: Scene, S: Lighting
   sun.shadow.mapSize.set(S.shadow.size, S.shadow.size);
   sun.shadow.bias = S.shadow.bias;
   sun.shadow.normalBias = S.shadow.normalBias;
+  sun.shadow.camera.layers.enable(SHADOW_LAYER);
   scene.add(sun, sun.target);
+  let size: number = S.shadow.size;
 
   // axes of the shadow map in the world, matching how three orients a light camera (up = +y)
   const dir = new Vector3(...S.sun.from).normalize();
@@ -48,6 +53,21 @@ export function createForgeLighting(gl: WebGLRenderer, scene: Scene, S: Lighting
 
   return {
     sun,
+    setShadows(texels) {
+      if (texels > 0) {
+        size = texels;
+        sun.shadow.mapSize.set(size, size); // the renderer resizes the map on its next pass
+        sun.shadow.autoUpdate = true;
+        sun.shadow.camera.layers.mask = 1 | (1 << SHADOW_LAYER);
+      } else if (sun.shadow.autoUpdate) {
+        // one last pass that sees nothing leaves an empty map behind
+        size = 16;
+        sun.shadow.mapSize.set(size, size);
+        sun.shadow.camera.layers.mask = 1 << 31;
+        sun.shadow.autoUpdate = false;
+        sun.shadow.needsUpdate = true;
+      }
+    },
     update(cam) {
       const b = cam.bounds(3);
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -64,7 +84,7 @@ export function createForgeLighting(gl: WebGLRenderer, scene: Scene, S: Lighting
       // sizes move in steps and the center moves in whole texels, so shadow edges do not crawl while panning
       const step = 1.12;
       const half = Math.pow(step, Math.ceil(Math.log(Math.max(x1 - x0, y1 - y0) / 2) / Math.log(step)));
-      const texel = (2 * half) / S.shadow.size;
+      const texel = (2 * half) / size;
       // the blur is counted in texels; tie it to the world so shadows look the same at every zoom
       sun.shadow.radius = Math.min(5, Math.max(1, S.shadow.softness / texel));
       const u = Math.round((x0 + x1) / 2 / texel) * texel;

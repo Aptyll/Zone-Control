@@ -10,7 +10,9 @@
     "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true,
     "isolatedModules": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
     "types": ["node"]
   },
-  "include": ["src", "tools", "tests", "server"]
+  "include": ["src", "tools", "tests", "server", "vite.config.ts"]
 }

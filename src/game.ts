@@ -11,9 +11,15 @@ import { startPositions } from './sim/map';
 import { FrameLog } from './perf/frameLog';
 import { FX } from './render/three/combat/style';
 import type { OnlineMatch } from './net/session';
+import { keyFor, keyLabel } from './settings/keys';
+import { report } from './report';
 import type { Hud } from './ui/hud';
+import type { LoadingScreen } from './ui/loading';
 import type { Sfx } from './audio/sfx';
 import type { Scenario } from './scenario';
+
+/** Frames in a row that may fail before the game gives up and offers a reload. */
+const BROKEN_FRAMES = 30;
 
 export interface GameOptions {
   difficulty: Difficulty;
@@ -29,6 +35,9 @@ export class Game {
   readonly input: Input;
   readonly effects = new Effects();
   hud: Hud | null = null;
+  loading: LoadingScreen | null = null;
+  /** Set when the player would rather start with simple shapes than wait for the models. */
+  skipWait = false;
   /** Scripted mode on top of the match (the tutorial), or null for a normal match. */
   scenario: Scenario | null = null;
   audio: Sfx | null = null;
@@ -78,6 +87,14 @@ export class Game {
     this.scenario?.setupWorld?.(w); // runs first so a scenario can turn AI players off
     this.ais = w.players.filter((p) => p.isAI).map((p) => new AIController(p.id, d));
     return w;
+  }
+
+  /** Takes over new player colors in the middle of a match. */
+  repaint(): void {
+    setPalette(this.world.mode);
+    this.view.repaint();
+    this.minimap.setWorld(this.world);
+    this.hud?.readPalette();
   }
 
   resetCamera(): void {
@@ -154,11 +171,26 @@ export class Game {
 
   start(): void {
     this.last = performance.now();
+    let broken = 0;
     const frame = (now: number) => {
       this.raf = requestAnimationFrame(frame);
-      this.frame(now);
+      try {
+        this.frame(now);
+        broken = 0;
+      } catch (err) {
+        if (broken++ === 0) console.error(err);
+        report('frame', err);
+        if (broken < BROKEN_FRAMES) return;
+        this.stop();
+        this.loading?.crash();
+      }
     };
     this.raf = requestAnimationFrame(frame);
+  }
+
+  /** A match has started but its models are still downloading, so its clock stands still. */
+  get waiting(): boolean {
+    return this.playing && !this.view.ready && !this.skipWait;
   }
 
   endScenario(): void {
@@ -195,12 +227,14 @@ export class Game {
     if (dt > 0) this.fps = this.fps * 0.95 + (1 / dt) * 0.05;
     if (dt > 0.25) dt = 0.25; // avoid a spiral of death after tab switches
     this.input.update(dt);
+    this.loading?.update(this);
+    const live = this.online !== null || (this.playing && !this.paused && !this.waiting);
     if (this.playing && this.online) {
       const s0 = performance.now();
       this.acc = this.online.advance(dt, () => this.afterStep()) * DT;
       sm = performance.now() - s0;
       this.simMs = this.simMs * 0.9 + sm * 0.1;
-    } else if (this.playing && !this.paused) {
+    } else if (live) {
       this.acc += dt * this.speed * GAME_SPEED;
       const s0 = performance.now();
       let steps = 0;
@@ -215,11 +249,11 @@ export class Game {
       sm = performance.now() - s0;
       this.simMs = this.simMs * 0.9 + sm * 0.1;
     }
-    const alpha = this.playing && !this.paused ? Math.min(1, this.acc * SIM_HZ) : 1;
+    const alpha = live ? Math.min(1, this.acc * SIM_HZ) : 1;
     this.effects.update(this.paused ? 0 : dt);
     for (const p of this.pings) p.age += dt;
     this.pings = this.pings.filter((p) => p.age < 1.5);
-    this.scenario?.update?.(this.playing && !this.paused ? dt : 0);
+    this.scenario?.update?.(live ? dt : 0);
     this.render(alpha, dt);
     this.hud?.update(dt);
     const work = performance.now() - t0;
@@ -349,7 +383,7 @@ export class Game {
         break;
       case 'nukeBought':
         if (ev.owner === me) {
-          this.hud?.notice('Nuke ready: select the Builder and press N', 'good');
+          this.hud?.notice(`Nuke ready: select the Builder and press ${keyLabel(keyFor('nuke'))}`, 'good');
           this.audio?.built();
         }
         break;
@@ -413,7 +447,7 @@ export class Game {
       case 'spawn':
         if (ev.owner === me && ev.type === UT.Howitzer && !this.toldDeploy) {
           this.toldDeploy = true;
-          this.hud?.notice('Howitzer ready, already deployed. Press D to pack it up and drive', 'good');
+          this.hud?.notice(`Howitzer ready, already deployed. Press ${keyLabel(keyFor('deploy'))} to pack it up and drive`, 'good');
         }
         break;
       case 'error':

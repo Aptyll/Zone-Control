@@ -1,5 +1,8 @@
 import { UT } from '../../config';
 
+/** three.js layer of meshes that are only drawn into the shadow map: coarser stand-ins for detailed models. */
+export const SHADOW_LAYER = 1;
+
 /**
  * Style numbers every three.js look shares: camera tilt, sizes, bars and marks. Combat effects are in `combat/style.ts`.
  * The board, buildings and light of the normal look are in `arena/style.ts`, the units in

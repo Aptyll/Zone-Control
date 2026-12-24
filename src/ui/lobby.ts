@@ -1,3 +1,4 @@
+import { playerLook } from '../render/palette';
 import { AI, MODES, type Difficulty, type Mode } from '../config';
 import type { Game } from '../game';
 import { MAX_NAME, cleanCode, cleanName, type LobbyPlayer, type LobbyState } from '../net/protocol';
@@ -140,6 +141,7 @@ export class Lobby {
     this.drop();
     this.leftCode = '';
     const s = new OnlineSession(myName(), code, create);
+    s.loaded = () => this.game.view.ready || this.game.skipWait;
     this.session = s;
     s.onChange = () => {
       if (this.session === s) this.changed(s);
@@ -179,7 +181,8 @@ export class Lobby {
   }
 
   private showLobby(s: OnlineSession, l: LobbyState): void {
-    const { colors, teamSize } = MODES[l.mode];
+    const { teamSize } = MODES[l.mode];
+    const { colors } = playerLook(l.mode);
     const me = l.players.find((p) => p.id === s.you);
     const host = cleanName(l.players.find((p) => p.id === l.host)?.name);
     const waiting = l.phase === 'lobby' && s.link === 'open';
