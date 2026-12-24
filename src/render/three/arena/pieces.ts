@@ -1,6 +1,6 @@
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DynamicDrawUsage, ExtrudeGeometry, InstancedBufferAttribute, InstancedMesh,
-  MeshStandardMaterial, OctahedronGeometry, PlaneGeometry, ShaderMaterial, Shape, type Material, type Texture,
+  MeshStandardMaterial, OctahedronGeometry, PlaneGeometry, ShaderMaterial, Shape, type Material, type Matrix4, type Texture,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SYMBOLS } from '../../symbols';
@@ -293,6 +293,15 @@ export class PieceLayer {
     const c = Math.cos(yaw) * scale;
     const s = Math.sin(yaw) * scale;
     m.set([c, 0, s, 0, 0, scale * rise, 0, 0, -s, 0, c, 0, x, y, z, 1], this.n * 16);
+    (this.team.array as Float32Array).set([col[0], col[1], col[2], tone], this.n * 4);
+    (this.info.array as Float32Array).set([symbol, fill, slits], this.n * 3);
+    this.n++;
+  }
+
+  /** Adds a piece with any position, turn and size. */
+  place(matrix: Matrix4, col: readonly number[], tone: number, symbol = 0, fill = 1, slits = 0): void {
+    if (this.n >= this.capacity) return;
+    matrix.toArray(this.mesh.instanceMatrix.array as Float32Array, this.n * 16);
     (this.team.array as Float32Array).set([col[0], col[1], col[2], tone], this.n * 4);
     (this.info.array as Float32Array).set([symbol, fill, slits], this.n * 3);
     this.n++;

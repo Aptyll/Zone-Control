@@ -1,9 +1,9 @@
-import { PMREMGenerator, type Scene, type Texture, type WebGLRenderer } from 'three';
+import { PMREMGenerator, type Matrix4, type Scene, type Texture, type WebGLRenderer } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MAP, RING_SPAWN, ST } from '../../../config';
 import { WATCHTOWER_RADIUS, ringAt } from '../../../sim/map';
 import type { Camera } from '../../camera';
-import { BUNKER, barrelGeometry, bunkerGeometry, eliteGeometry, shutterGeometry } from './bunker';
+import { BUNKER, PIECES, barrelGeometry, bunkerGeometry, eliteGeometry, pieceGeometry, scarGeometry, shutterGeometry, type PieceName } from './bunker';
 import { Floor, symbolAtlas } from './floor';
 import {
   DISH_HEIGHT, PieceLayer, apronLayer, crystalGeometry, depotGeometry, dishGeometry, pieceMaterial, sensorGeometry, shieldGeometry,
@@ -34,6 +34,9 @@ export class ArenaMap {
   private floor: Floor;
   private bunkers: PieceLayer;
   private barrels: PieceLayer;
+  /** Loose bunker pieces. They only cost a draw call while a bunker is going up or coming down. */
+  private pieces = {} as Record<PieceName, PieceLayer>;
+  private scars: PieceLayer[];
   private aprons = apronLayer(64);
   private depots: PieceLayer;
   private sensors: PieceLayer;
@@ -58,6 +61,8 @@ export class ArenaMap {
     this.floor = new Floor(symbols, team);
     this.bunkers = new PieceLayer(bunkerGeometry(), mat, 64);
     this.barrels = new PieceLayer(barrelGeometry(), mat, 512);
+    for (const name of Object.keys(PIECES) as PieceName[]) this.pieces[name] = new PieceLayer(pieceGeometry(name), mat, name === 'rib' || name === 'side' ? 256 : 32);
+    this.scars = [scarGeometry(0), scarGeometry(1)].map((g) => new PieceLayer(g, mat, 64, false));
     this.depots = new PieceLayer(depotGeometry(), mat, 96);
     this.sensors = new PieceLayer(sensorGeometry(), mat, 64);
     this.dishes = new PieceLayer(dishGeometry(), mat, 64);
@@ -72,7 +77,7 @@ export class ArenaMap {
     this.elites = new PieceLayer(eliteGeometry(), mat, 64);
     this.tower = new PieceLayer(towerGeometry(WATCHTOWER_RADIUS), mat, 1);
     this.crystals = [1, 3, 5].map((n) => new PieceLayer(crystalGeometry(n), mat, 64));
-    this.layers = [this.bunkers, this.barrels, this.aprons, this.depots, this.sensors, this.dishes, this.shields, this.turrets, this.turretGuns, this.gunSites, this.gunHulls, this.gantries, this.shutters, this.depotUpgrades, this.elites, this.tower, ...this.crystals];
+    this.layers = [this.bunkers, this.barrels, ...Object.values(this.pieces), ...this.scars, this.aprons, this.depots, this.sensors, this.dishes, this.shields, this.turrets, this.turretGuns, this.gunSites, this.gunHulls, this.gantries, this.shutters, this.depotUpgrades, this.elites, this.tower, ...this.crystals];
     scene.add(this.floor.mesh, ...this.layers.map((l) => l.mesh));
   }
 
@@ -114,6 +119,22 @@ export class ArenaMap {
     } else {
       this.shields.add(x, 0, z, k, h, 0, col, tone);
     }
+  }
+
+  /** One loose bunker piece. `symbol` is the unit on the roof. */
+  addPiece(name: PieceName, matrix: Matrix4, col: readonly number[], tone: number, symbol: number, slits = 0): void {
+    this.pieces[name].place(matrix, col, tone, symbol, 0, slits);
+  }
+
+  /** Shade on the floor around a bunker in pieces, and the line round its tile. */
+  addSite(x: number, z: number, half: number, col: readonly number[], shade: number, line: number): void {
+    this.aprons.add(x, 0.015, z, half / BUNKER.half, 1, 0, col, shade);
+    if (line > 0) this.floor.hold(x, z, col, line);
+  }
+
+  /** Burnt holes in a bunker's armor. `stage` 1 is worse than 0. */
+  addScars(stage: number, x: number, z: number, half: number, tone: number): void {
+    for (let i = 0; i <= stage; i++) this.scars[i].add(x, 0, z, half / BUNKER.half, 1, 0, NEUTRAL, tone);
   }
 
   /** A gun sticking out of a bunker's slit. `y` is its height. */
