@@ -50,7 +50,9 @@ export class Input {
     });
     document.addEventListener('mouseleave', () => (this.mouseInside = false));
     window.addEventListener('mouseup', (e) => this.onMouseUp(e));
-    window.addEventListener('contextmenu', (e) => e.preventDefault());
+    window.addEventListener('contextmenu', (e) => {
+      if (!inTextField(e)) e.preventDefault(); // people paste a match code with it
+    });
     canvas.addEventListener('mousedown', (e) => this.onCanvasDown(e));
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
@@ -169,10 +171,12 @@ export class Input {
   // ------------------------------------------------------------------ keyboard
 
   private onKeyDown(e: KeyboardEvent): void {
+    if (inTextField(e)) return;
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     this.keys.add(key);
-    if (key.startsWith('Arrow') || key === ' ' || key === 'Tab') e.preventDefault();
     const g = this.game;
+    // in the menus these keys move between the buttons and press them
+    if (g.playing && (key.startsWith('Arrow') || key === ' ' || key === 'Tab')) e.preventDefault();
     if (key === 'Escape') {
       if (g.hud?.closeOverlays()) return;
       if (this.mode.kind !== 'normal') this.setMode({ kind: 'normal' });
@@ -251,3 +255,4 @@ export class Input {
   }
 }
 
+const inTextField = (e: Event): boolean => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;

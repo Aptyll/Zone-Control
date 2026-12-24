@@ -63,6 +63,7 @@ export class Room {
   private difficulty: MatchSetup['difficulty'] = 'normal';
   private host = -1;
   private created = false;
+  private openedAt = -1;
   private version = '';
 
   private setup: MatchSetup | null = null;
@@ -81,7 +82,9 @@ export class Room {
 
   /** Nobody is here and nobody can come back: the host may forget this room. */
   idle(now: number): boolean {
-    if (!this.created) return this.byLink.size === 0;
+    // somebody has connected but not said hello yet
+    if (this.openedAt < 0) this.openedAt = now;
+    if (!this.created) return now - this.openedAt > T.lobbyGrace;
     if (this.people.some((p) => p.link)) return false;
     return now - this.lastPresent > (this.phase === 'match' ? T.empty : T.lobbyGrace);
   }

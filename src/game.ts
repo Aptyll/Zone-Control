@@ -111,6 +111,16 @@ export class Game {
     if (back) Object.assign(this.cam, { x, y, zoom });
   }
 
+  /** Puts an online match away. Something else has to be shown next: the lobby or the start screen. */
+  endOnline(): void {
+    if (!this.online) return;
+    this.clearSelection();
+    this.input.setMode({ kind: 'normal' });
+    this.online = null;
+    this.playing = false;
+    this.human = 0;
+  }
+
   /** Gives an order for the human. False when it was refused; online that is only known a moment later. */
   act(cmd: Command): boolean {
     if (this.online) {
