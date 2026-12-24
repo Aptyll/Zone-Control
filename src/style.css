@@ -339,7 +339,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .text-field.code::placeholder { text-transform: none; }
 .code { letter-spacing: 3px; }
 .tag .code { color: #fff; }
-.screen-card.online { width: min(520px, calc(100vw - 32px)); padding: 26px 36px; }
+.screen-card.online { width: min(520px, calc(100cqw - 32px)); padding: 26px 36px; }
 .screen-card.online p { margin: 8px 0; }
 .field, .invite { display: block; text-align: left; font-size: 16px; color: var(--muted); }
 .field > span:first-child, .invite > span:first-child { display: block; margin-bottom: 5px; }
@@ -350,7 +350,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .form-error { color: var(--warn); font-size: 16px; }
 .form-error:empty { display: none; }
 
-.screen-card.lobby { width: min(860px, calc(100vw - 32px)); }
+.screen-card.lobby { width: min(860px, calc(100cqw - 32px)); }
 #copy-btn { width: 128px; padding-left: 0; padding-right: 0; }
 .seats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .seat-team { display: grid; align-content: start; gap: 4px; padding: 7px; border-radius: 3px; background: var(--well); border: 1px solid var(--seam); }
@@ -391,7 +391,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 }
 #netbar.lost { color: var(--warn); box-shadow: inset 3px 0 0 var(--warn); }
 #netbar[hidden], #online-menu[hidden] { display: none; }
-#online-menu { position: absolute; z-index: 10; left: 50%; top: 24%; transform: translateX(-50%); width: min(620px, calc(100vw - 32px)); padding: 16px 24px; text-align: center; }
+#online-menu { position: absolute; z-index: 10; left: 50%; top: 24%; transform: translateX(-50%); width: min(620px, calc(100cqw - 32px)); padding: 16px 24px; text-align: center; }
 #online-menu h2 { margin: 0; font: 700 24px var(--font); color: #fff; }
 #online-menu .screen-actions > * { margin-top: 12px; }
 #online-menu p { margin: 12px 0 0; }
@@ -402,7 +402,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .pl.ai .nm { color: var(--muted); }
 .online .pl.me .nm { color: #fff; font-weight: 700; }
 
-@media (max-height: 880px) {
+@container hud (max-height: 880px) {
   .screen-card.online { padding: 16px 32px; }
   .screen-card.online p { margin: 5px 0; }
   .text-field { padding: 6px 12px; font-size: 18px; }
