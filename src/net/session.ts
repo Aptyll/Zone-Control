@@ -66,7 +66,7 @@ export class OnlineMatch {
 
   /** Somebody else still gives the orders for this seat, until the server hands it back. */
   get covered(): boolean {
-    return this.sim.commander[this.seat] !== this.seat;
+    return this.sim.isAI(this.seat) || this.sim.world.players[this.seat].commander !== this.seat;
   }
 
   order(cmd: Command): void {

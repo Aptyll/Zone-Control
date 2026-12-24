@@ -10,15 +10,12 @@ export class MatchSim {
   private readonly difficulty: Difficulty;
   /** The person each seat belongs to, or null for a computer's seat. It stays theirs while they are away. */
   readonly names: Array<string | null>;
-  /** For every seat, the seat of the person giving its orders, or -1 for a computer. */
-  readonly commander: number[];
 
   constructor(setup: MatchSetup) {
     this.world = new World({ seed: setup.seed, mode: setup.mode, humanPlayer: false });
     this.difficulty = setup.difficulty;
     this.ais = this.world.players.map(() => null);
     this.names = setup.seats.map((s) => ('name' in s ? s.name : null));
-    this.commander = setup.seats.map((s, i) => ('ai' in s ? -1 : i));
     setup.seats.forEach((s, i) => this.control(i, 'ai' in s ? s.ai : null));
   }
 
@@ -27,16 +24,23 @@ export class MatchSim {
     return this.ais[player] !== null;
   }
 
-  private control(player: number, ai: Difficulty | null): void {
-    this.world.players[player].isAI = ai !== null;
+  private control(player: number, ai: Difficulty | null, by?: number): void {
+    const { players } = this.world;
+    if (ai && by !== undefined) {
+      this.world.handOver(player, by);
+      this.ais[player] = null;
+      return;
+    }
+    this.world.takeBack(player);
+    // whoever commanded for a partner and leaves too: a computer takes both armies
+    if (ai) for (const p of players) if (p.id !== player && p.commander === player) this.control(p.id, ai);
+    players[player].isAI = ai !== null;
     this.ais[player] = ai ? new AIController(player, ai) : null;
   }
 
   private handle(o: ControlOrder): void {
     if (o.name !== undefined) this.names[o.player] = o.name;
-    this.commander[o.player] = o.ai ? -1 : o.by ?? o.player;
-    // World.handOver(o.player, o.by) belongs here once it exists; until then a computer covers for the partner too
-    this.control(o.player, o.ai || o.by !== undefined ? this.difficulty : null);
+    this.control(o.player, o.ai ? this.difficulty : null, o.by);
   }
 
   /** Decided, or nobody is left at all. */

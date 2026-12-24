@@ -367,11 +367,11 @@ var UPGRADES = [
   { id: "speed", key: "T", name: "Infantry speed", short: "Speed", ...levels, maxLevel: 20, blurb: "All infantry move faster per level." },
   { id: "structArmor", key: "A", name: "Building armor", short: "Bldg armor", ...levels, blurb: "Every shot at your buildings and Howitzers does 1 less damage per level." },
   { id: "structRegen", key: "S", name: "Building repair", short: "Bldg repair", ...levels, blurb: "Your buildings repair themselves by 35 health per second per level." },
-  { id: "capacity", key: "D", name: "Bunker capacity", short: "Capacity", ...levels, blurb: "One more unit can shoot from inside each bunker, per level." },
+  { id: "capacity", key: "D", name: "Bunker capacity", short: "Gunners", ...levels, blurb: "One more unit can shoot from inside each bunker, per level." },
   { id: "turretLife", key: "F", name: "Turret batteries", short: "Turret life", ...once(350), blurb: "Sentry turrets last 2 minutes longer." },
   { id: "gunPierce", key: "G", name: "Bunker breaker shells", short: "Breaker", ...once(2e3), needs: [UT.Howitzer], blurb: "Deployed Howitzers deal 1,000 more damage to buildings and Howitzers." },
   { id: "stim", key: "Z", name: "Stim", short: "Stim", ...once(750), needs: [UT.Trooper, UT.Brute], blurb: "New order for Troopers and Brutes: pay 70 health to move and shoot 30% faster for 8 seconds." },
-  { id: "combatShield", key: "X", name: "Combat shield", short: "Shield", ...once(300), needs: [UT.Trooper], blurb: "+20 Trooper health." },
+  { id: "combatShield", key: "X", name: "Combat shield", short: "Trooper HP", ...once(300), needs: [UT.Trooper], blurb: "+20 Trooper health." },
   { id: "nitro", key: "C", name: "Nitro packs", short: "Nitro", ...once(250), needs: [UT.Raider], blurb: "Raiders move 30% faster." },
   { id: "slow", key: "V", name: "Concussive rounds", short: "Slow", ...once(200), needs: [UT.Brute], blurb: "Brute shots slow their target." },
   { id: "splash", key: "B", name: "Big shells", short: "Splash", ...once(2e3), needs: [UT.Howitzer], blurb: "Deployed Howitzer blasts are 80% wider." }
@@ -455,6 +455,34 @@ var LIMITS = {
   maxUnits: 4200,
   // 8 players at the 500 supply limit, with room for builders
   maxProjectiles: 4e3
+};
+var TIPS = {
+  gap: 2.5,
+  // real seconds without a tip between two tips
+  goalAt: 6,
+  // the reminder where the enemies are
+  partnerAt: 25,
+  rallyAt: 100,
+  /** Suggest saving for a bunker after this many upgrade levels, or later anyway. */
+  saveAfterLevels: 5,
+  saveAt: 240,
+  /** An enemy crowd worth a nuke: this many visible soldiers this close together, not before `nukeFrom`. */
+  nukeFrom: 60,
+  nukeCrowd: 18,
+  nukeRadius: 5 * U,
+  hoverDelay: 0.6,
+  // real seconds the mouse rests before a floor tile or a unit explains itself
+  symbolRadius: 7,
+  // how close to the middle of a tile the mouse has to be, in world units
+  pingEvery: 1.2,
+  // real seconds between two flashes on the minimap...
+  pingFor: 9,
+  // ...for this long
+  /** Warn about building where this many enemies are this close. */
+  dangerRadius: 32,
+  dangerUnits: 5,
+  /** Remind to select again once this many soldiers of the army are not in the selection. */
+  leftBehind: 12
 };
 var RATING = {
   start: { mu: 25, sigma: 25 / 3 },
@@ -953,7 +981,7 @@ var Room = class {
       if (to === this.control[p.seat]) continue;
       const fresh = !this.names(p.seat);
       this.control[p.seat] = to;
-      const order = { t: "control", player: p.seat, ai: to === AI2 };
+      const order = { t: "control", player: p.seat, ai: to !== p.seat };
       if (to !== AI2 && to !== p.seat) order.by = to;
       if (fresh) order.name = this.seatNames[p.seat] = p.name;
       this.pending.push(order);

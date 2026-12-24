@@ -35,8 +35,8 @@ export interface MatchSetup {
 }
 
 /**
- * Somebody else controls a seat from now on: a computer player (`ai`), the partner in seat `by`, or, with neither,
- * the person it belongs to. `name` comes with a new person who takes over a computer's seat.
+ * A seat changes hands. With `ai`, somebody covers for its person: the partner in seat `by` (World.handOver), or a
+ * computer player when there is no `by`. Without `ai`, the person gets it back. `name` comes with a new person who takes over a computer's seat.
  */
 export interface ControlOrder {
   t: 'control';

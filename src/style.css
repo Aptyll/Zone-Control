@@ -115,6 +115,7 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
 }
 .give:hover { background: var(--key-hover); }
 .give.off { opacity: 0.45; }
+.held { margin: 1px 0 3px 18px; font: 600 13px var(--font); color: var(--you); }
 /* a player is a small bunker roof */
 .dot { width: 11px; height: 11px; display: inline-block; margin-right: 6px; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
 
@@ -177,6 +178,11 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
 
 #cmdcard { position: absolute; right: 10px; bottom: 10px; width: 402px; min-height: 212px; padding: 6px 10px 10px; }
 .card-title { font: 700 16px/20px var(--font); color: #fff; margin-bottom: 5px; }
+/* two armies after a partner left: whose upgrades */
+.whose { float: right; display: inline-flex; gap: 3px; }
+.whose button { display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; border: 1px solid var(--seam); border-radius: 2px; background: var(--key); color: var(--muted, #9aa3ad); font: 600 13px/18px var(--font); cursor: pointer; }
+.whose button.on { color: #fff; border-color: var(--line-strong); background: var(--key-hover); }
+.whose i { width: 9px; height: 9px; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
 .card-grid { display: grid; grid-template-columns: repeat(5, 1fr); grid-auto-rows: 57px; gap: 3px; }
 /* empty squares keep the shape of the keyboard visible */
 .card-grid s { border-radius: 2px; background: #181b1f; }
@@ -424,3 +430,31 @@ button:disabled { opacity: 0.45; cursor: default; }
 #device-note b { color: var(--warn); }
 #device-note button { border: 0; background: none; color: var(--muted); font: 700 16px var(--font); cursor: pointer; padding: 6px 8px; }
 #device-note button:hover { color: var(--text); }
+
+/* ---------- guidance for new players ---------- */
+#goal { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; height: 34px; padding: 0 14px; background: var(--plate); border: 1px solid var(--seam); border-radius: 3px; font: 700 16px var(--font); white-space: nowrap; }
+#goal em { font-style: normal; color: #fff; }
+#goal span { display: flex; align-items: center; gap: 3px; }
+#goal b { width: 12px; height: 12px; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
+#goal span:empty { display: none; }
+#hint-off { display: none; position: absolute; right: 38px; top: 9px; padding: 0 6px; font-size: 14px; color: var(--muted); background: var(--plate); }
+#hint:hover #hint-off { display: block; }
+#hint.urgent { box-shadow: inset 3px 0 0 var(--warn); }
+#hint.urgent .step { color: var(--warn); }
+.tip-glow { outline: 2px solid var(--you); outline-offset: 1px; animation: tipGlow 1.2s ease-in-out infinite alternate; }
+@keyframes tipGlow { from { outline-color: transparent; } to { outline-color: var(--you); } }
+#modebar .why { display: block; margin-top: 3px; }
+#modebar .why:empty { display: none; }
+.goal-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 12px 0 8px; }
+.goal-card { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--key); border: 1px solid var(--seam); border-radius: 3px; text-align: left; font-size: 17px; line-height: 1.3; }
+.goal-card p { margin: 0; }
+.goal-card svg { flex: 0 0 30px; width: 30px; height: 30px; color: var(--you); }
+.goal-card.foe svg { color: var(--bad); }
+.goal-card .gem { flex: 0 0 16px; width: 16px; height: 16px; margin: 0 7px; }
+.ring-strip { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 8px 0; font-size: 15px; color: var(--muted); }
+.ring-strip i { font-style: normal; }
+.ring-tile { display: flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 3px; border: 1px solid var(--seam); font-size: 16px; color: var(--text); }
+.ring-tile.r0 { background: #23272b; } .ring-tile.r1 { background: #2b2f36; } .ring-tile.r2 { background: #333a41; } .ring-tile.r3 { background: #404750; }
+.tips-toggle { display: inline-flex; align-items: center; gap: 7px; font: 700 17px var(--font); cursor: pointer; }
+.lesson { max-width: 640px; margin: 8px auto; font-size: 18px; line-height: 1.4; }
+@container hud (max-width: 1180px) { #goal em { display: none; } }

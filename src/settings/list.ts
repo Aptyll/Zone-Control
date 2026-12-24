@@ -34,6 +34,10 @@ export const healthBars = choice({
   ],
 });
 
+export const tips = toggle({
+  id: 'tips', section: 'display', label: 'Tips', hint: 'Short advice during a match, and what things are when the mouse rests on them.', default: true,
+});
+
 export const graphicsQuality = choice({
   id: 'graphicsQuality',
   section: 'display',

@@ -450,7 +450,7 @@ export class Room {
       if (to === this.control[p.seat]) continue;
       const fresh = !this.names(p.seat);
       this.control[p.seat] = to;
-      const order: Order = { t: 'control', player: p.seat, ai: to === AI };
+      const order: Order = { t: 'control', player: p.seat, ai: to !== p.seat };
       if (to !== AI && to !== p.seat) order.by = to;
       if (fresh) order.name = this.seatNames[p.seat] = p.name;
       this.pending.push(order);
