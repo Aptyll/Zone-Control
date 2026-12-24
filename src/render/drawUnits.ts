@@ -1,7 +1,7 @@
 import { MAX_PLAYERS, UNIT_STATS, UT, type UnitType } from '../config';
 import type { World } from '../sim/world';
 import type { Camera } from './camera';
-import { TEAM, TEAM_LIGHT, rgba } from './palette';
+import { HEALTH, TEAM, TEAM_LIGHT, rgba } from './palette';
 import { traceUnitShape } from './shapes';
 
 const buckets: number[][] = Array.from({ length: MAX_PLAYERS * 6 }, () => []);
@@ -141,19 +141,19 @@ export function drawUnits(
 
   // health bars on damaged units
   if (damaged.length && z >= 5) {
-    const h = Math.max(2, 0.22 * z);
+    const h = Math.max(2, 0.15 * z);
     ctx.fillStyle = 'rgba(0,0,0,0.7)';
     ctx.beginPath();
     for (const i of damaged) {
       const u = units[i];
       const x = cam.sx(u.px + (u.x - u.px) * alpha);
       const y = cam.sy(u.py + (u.y - u.py) * alpha) - (u.radius + 0.55) * z;
-      const w = Math.max(10, u.radius * 2.4 * z);
+      const w = Math.max(6, u.radius * 2.1 * z);
       ctx.rect(x - w / 2 - 1, y - 1, w + 2, h + 2);
     }
     ctx.fill();
     for (const pass of [0, 1, 2]) {
-      ctx.fillStyle = pass === 0 ? '#5dff8a' : pass === 1 ? '#ffd23d' : '#ff4a4a';
+      ctx.fillStyle = pass === 0 ? HEALTH.high : pass === 1 ? HEALTH.mid : HEALTH.low;
       ctx.beginPath();
       for (const i of damaged) {
         const u = units[i];
@@ -162,7 +162,7 @@ export function drawUnits(
         if (band !== pass) continue;
         const x = cam.sx(u.px + (u.x - u.px) * alpha);
         const y = cam.sy(u.py + (u.y - u.py) * alpha) - (u.radius + 0.55) * z;
-        const w = Math.max(10, u.radius * 2.4 * z);
+        const w = Math.max(6, u.radius * 2.1 * z);
         ctx.rect(x - w / 2, y, w * f, h);
       }
       ctx.fill();

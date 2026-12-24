@@ -38,5 +38,28 @@ export const STYLE3D = {
   /** Strength of the ring under soldiers from an elite bunker. */
   eliteRing: 0.55,
   selection: '#7dff9a',
-  healthBar: { high: '#5dff8a', mid: '#ffd23d', low: '#ff4a4a', back: '#000000' },
+  /**
+   * Unit health bars, in world units unless noted. Fill colors are HEALTH in palette.ts.
+   * `fit` is for the detailed models at their built size: how wide the bar is, and how far above the feet
+   * it floats on screen, enough to clear head and wings. It scales with the model, not the collision radius.
+   */
+  healthBar: {
+    /** Simple shapes: width as a multiple of the drawn radius, so a bar stays about as wide as its body. */
+    width: 1.75,
+    thickness: 0.13,
+    minWidthPx: 5,
+    minThicknessPx: 2,
+    backAlpha: 0.72,
+    /** Below this zoom (pixels per world unit) bars drop their dark frame, which would cover the army. */
+    frameZoom: 8,
+    fit: {
+      [UT.Trooper]: { width: 1.15, rise: 1.2 },
+      [UT.Raider]: { width: 1.15, rise: 1.34 },
+      [UT.Brute]: { width: 1.6, rise: 1.5 },
+      [UT.Sniper]: { width: 1.15, rise: 1.3 },
+      [UT.Builder]: { width: 1.05, rise: 1.2 },
+    } as Record<number, { width: number; rise: number }>,
+    /** Gap above the top of a simple shape. */
+    gap: 0.55,
+  },
 };

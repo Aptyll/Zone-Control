@@ -19,6 +19,11 @@ export const FORGE_UNITS = {
   saturation: 1.0,
   /** Brightness of surfaces seen edge-on. Lower gives a darker outline around each body. */
   edgeShade: 0.35,
+  /**
+   * Zoomed out, bodies are only a few pixels and their shading averages to a dark smudge. These fade in
+   * between two zoom levels (device pixels per world unit): paint and metal glow faintly in their own color.
+   */
+  far: { from: 26, to: 9, paint: 0.5, metal: 0.16, edgeShade: 0.85 },
   /** Random brightness difference between units, as a fraction. */
   variation: 0.1,
   glow: {

@@ -8,7 +8,7 @@ import type { Game } from '../../game';
 import type { SimEvent } from '../../sim/entities';
 import type { World } from '../../sim/world';
 import { Camera } from '../camera';
-import { TEAM_LIGHT } from '../palette';
+import { HEALTH, TEAM_LIGHT, healthColor } from '../palette';
 import { Renderer } from '../renderer';
 import { shakeOffset, spawnFraction, type WorldView } from '../view';
 import { FORGE } from './forge/flag';
@@ -28,6 +28,7 @@ import { gemModel, rocksModel, unitModel } from './models';
 import { STYLE3D as S } from './style';
 
 const BLACK = [0, 0, 0] as const;
+const BAR_BACK = rgb(HEALTH.back);
 const WHITE = [1, 1, 1] as const;
 const UNIT_TYPES: UnitType[] = [UT.Trooper, UT.Raider, UT.Brute, UT.Sniper, UT.Howitzer, UT.Builder];
 const STEAM = rgb('#c8d4e4');
@@ -60,6 +61,7 @@ export class ThreeView implements WorldView {
   private overlay: Renderer;
   private flat = new Camera();
   private ky: number;
+  private tilt: number;
 
   private rocks: Mesh | null = null;
   private rockMat = new MeshLambertMaterial({ color: S.rock.color, flatShading: true, side: DoubleSide });
@@ -101,6 +103,7 @@ export class ThreeView implements WorldView {
 
     const pitch = (S.pitchDeg * Math.PI) / 180;
     this.ky = Math.sin(pitch);
+    this.tilt = Math.cos(pitch);
     this.cam3.up.set(0, 0, -1);
 
     this.team = PLAYER_COLORS.map((c) => rgb(c));
@@ -323,11 +326,15 @@ export class ThreeView implements WorldView {
       const max = w.maxHp(u.owner, u.type, u.elite);
       if (u.hp < max) {
         const f = Math.max(0, u.hp / max);
-        const bw = Math.max(10 * px, r * 2.4);
-        const bh = Math.max(2.5 * px, 0.2);
-        const by = forge ? forge.height(u.type) + 0.35 : ownArt ? 2.9 : S.unitTop[u.type] * r + 0.55;
-        this.bars.add(SPRITE.Bar, x - bw / 2 - px, by, y, x + bw / 2 + px, by, y, bh + 2 * px, BLACK, 0.7);
-        this.bars.add(SPRITE.Bar, x - bw / 2, by, y, x - bw / 2 + bw * f, by, y, bh, rgb(f > 0.6 ? hb.high : f > 0.3 ? hb.mid : hb.low), 1);
+        const fit = forge ? hb.fit[u.type] : undefined;
+        const size = forge ? forge.size(u.type) : 1;
+        const bw = Math.max(hb.minWidthPx * px, fit ? fit.width * size : r * hb.width);
+        const bh = Math.max(hb.minThicknessPx * px, hb.thickness);
+        // a height of h climbs h * tilt on screen
+        const by = fit ? (fit.rise * size) / this.tilt : ownArt ? 2.9 : S.unitTop[u.type] * r + hb.gap;
+        const frame = cam.zoom >= hb.frameZoom ? px : 0;
+        this.bars.add(SPRITE.Bar, x - bw / 2 - frame, by, y, x + bw / 2 + frame, by, y, bh + 2 * frame, BAR_BACK, hb.backAlpha);
+        this.bars.add(SPRITE.Bar, x - bw / 2, by, y, x - bw / 2 + bw * f, by, y, bh, rgb(healthColor(f)), 1);
       }
     }
     this.doors.endFrame();
@@ -370,7 +377,6 @@ export class ThreeView implements WorldView {
   /** Selection square, build progress and health bar. `top` is the height of the structure's roof. */
   private addStructureMarks(game: Game, s: World['structures'][number], vis: 0 | 1 | 2, top: number): void {
     const px = 1 / game.cam.zoom;
-    const hb = S.healthBar;
     const size = 2 * s.half;
     if (game.selStructs.has(s.id)) {
       const rr = s.half + 0.6;
@@ -388,7 +394,7 @@ export class ThreeView implements WorldView {
       const z = s.y - s.half;
       const bh = Math.max(3 * px, 0.36);
       this.bars.add(SPRITE.Bar, s.x - s.half - px, by, z, s.x + s.half + px, by, z, bh + 2 * px, BLACK, 0.65);
-      this.bars.add(SPRITE.Bar, s.x - s.half, by, z, s.x - s.half + size * f, by, z, bh, rgb(f > 0.6 ? hb.high : f > 0.3 ? hb.mid : hb.low), vis === 2 ? 0.5 : 1);
+      this.bars.add(SPRITE.Bar, s.x - s.half, by, z, s.x - s.half + size * f, by, z, bh, rgb(healthColor(f)), vis === 2 ? 0.5 : 1);
     }
   }
 
