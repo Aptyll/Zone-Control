@@ -1034,8 +1034,9 @@ export class World {
       return;
     }
     u.vx = u.vy = 0;
+    const { anchorX, anchorY } = u; // going idle moves the anchor to the builder
     this.setIdle(u);
-    this.launchNuke(u.owner, u.anchorX, u.anchorY);
+    this.launchNuke(u.owner, anchorX, anchorY);
   }
 
   private builderRepair(u: Unit, speed: number): void {

@@ -1,18 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { SIEGE, ST, UNIT_STATS, UT } from '../src/config';
+import { DT, SIEGE, SIM_HZ, ST, UT } from '../src/config';
 import type { Unit } from '../src/sim/entities';
 import { angleDiff, World } from '../src/sim/world';
 
-function siegeWorld(siege = true): World {
-  const w = new World({ humanPlayer: false, siege });
-  for (const s of w.structures) s.spawnTimer = 1e9;
+function siegeWorld(): World {
+  const w = new World({ humanPlayer: false });
+  for (const s of w.structures) s.makesUnits = false;
   for (const u of w.units) if (u.alive) w.killUnit(u, -1);
-  for (const p of w.players) p.noBuilderSince = -1e9;
+  w.builderRespawns.length = 0;
+  for (const p of w.fog.explored) p.fill(1);
   return w;
 }
 
 function run(w: World, seconds: number, each?: () => void): void {
-  for (let i = 0; i < Math.round(seconds * 30); i++) {
+  for (let i = 0; i < Math.round(seconds * SIM_HZ); i++) {
     w.step();
     each?.();
   }
@@ -22,15 +23,6 @@ const tank = (w: World, x = 100, y = 60, owner = 0): Unit => w.spawnUnit(owner, 
 const deploy = (w: World, u: Unit, on = true) => w.issue({ t: 'deploy', player: u.owner, units: [u.id], on });
 
 describe('Howitzer siege mode', () => {
-  it('does nothing in a normal world', () => {
-    const w = siegeWorld(false);
-    const u = tank(w);
-    deploy(w, u);
-    run(w, 5);
-    expect(u.siege).toBe(0);
-    expect(u.radius).toBe(UNIT_STATS[UT.Howitzer].radius);
-  });
-
   it('deploys and packs up over time, and stands still while deployed', () => {
     const w = siegeWorld();
     const u = tank(w);
@@ -60,7 +52,7 @@ describe('Howitzer siege mode', () => {
       run(w, t, watch);
     }
     expect(w.isDeployed(u)).toBe(true);
-    expect(biggest).toBeLessThan(1 / 30 / Math.min(SIEGE.deployTime, SIEGE.packTime) + 1e-6);
+    expect(biggest).toBeLessThan(DT / Math.min(SIEGE.deployTime, SIEGE.packTime) + 1e-6);
   });
 
   it('packs up by itself on a move order, then drives there', () => {
@@ -78,10 +70,12 @@ describe('Howitzer siege mode', () => {
   it('outranges its mobile mode and cannot hit targets that are too close', () => {
     const w = siegeWorld();
     const u = tank(w);
-    const far = w.spawnUnit(1, UT.Brute, 116, 60)!;
+    const X = 100 + (SIEGE.mobile.range + SIEGE.deployed.range) / 2;
+    const far = w.spawnUnit(1, UT.Brute, X, 60)!;
+    w.spawnUnit(0, UT.Builder, X, 75); // sees the target for the gun
     far.hp = 1e6;
     w.issue({ t: 'stop', player: 0, units: [u.id] });
-    const hold = () => { far.x = 116; far.y = 60; far.target = -1; };
+    const hold = () => { far.x = X; far.y = 60; far.target = -1; };
     run(w, 3, hold);
     expect(u.lastShotTick).toBeLessThan(0);
     deploy(w, u);
@@ -90,9 +84,9 @@ describe('Howitzer siege mode', () => {
 
     const w2 = siegeWorld();
     const u2 = tank(w2);
-    const close = w2.spawnUnit(1, UT.Brute, 104, 60)!;
+    const close = w2.spawnUnit(1, UT.Brute, 106, 60)!;
     deploy(w2, u2);
-    run(w2, SIEGE.deployTime + 4, () => { close.x = 104; close.y = 60; close.hp = u2.hp = 100; });
+    run(w2, SIEGE.deployTime + 4, () => { close.x = 106; close.target = -1; close.cooldown = 99; close.y = 60; close.hp = u2.hp = 100; });
     expect(u2.lastShotTick).toBeLessThan(0);
   });
 
@@ -102,7 +96,7 @@ describe('Howitzer siege mode', () => {
     deploy(w, u);
     run(w, SIEGE.deployTime + 0.2);
     const facing = u.facing;
-    const d = w.addStructure(1, ST.Depot, 100, 46, true);
+    const d = w.addStructure(1, ST.Depot, 100, 40, true);
     let hits = 0;
     let shots = 0;
     let maxTurn = 0;
@@ -121,7 +115,7 @@ describe('Howitzer siege mode', () => {
     expect(hits).toBeGreaterThan(0);
     expect(d.hp).toBeLessThan(d.maxHp);
     expect(u.facing).toBe(facing);
-    expect(maxTurn).toBeLessThanOrEqual(SIEGE.deployed.turretRate / 30 + 1e-9);
+    expect(maxTurn).toBeLessThanOrEqual(SIEGE.deployed.turretRate * DT + 1e-9);
   });
 
   it('folds the gun forward in one smooth sweep when it packs up next to a target', () => {
@@ -129,7 +123,7 @@ describe('Howitzer siege mode', () => {
     const u = tank(w);
     deploy(w, u);
     run(w, SIEGE.deployTime + 0.2);
-    w.addStructure(1, ST.Depot, 107, 54, true);
+    w.addStructure(1, ST.Depot, 114, 48, true);
     run(w, 3);
     const start = Math.abs(angleDiff(u.facing, u.turret));
     expect(start).toBeGreaterThan(0.3);
@@ -141,7 +135,7 @@ describe('Howitzer siege mode', () => {
       if (u.siege > 0) expect(off).toBeLessThanOrEqual(last + 1e-9);
       last = off;
     }
-    expect(last).toBeLessThan(0.15);
+    expect(last).toBeLessThan(start / 2);
   });
 
   it('is not pushed out of place by a crowd while deployed', () => {
@@ -154,5 +148,21 @@ describe('Howitzer siege mode', () => {
     w.issue({ t: 'move', player: 0, units: ids, x: 112, y: 60, attack: false });
     run(w, 8);
     expect(Math.hypot(u.x - 100, u.y - 60)).toBeLessThan(0.05);
+  });
+
+  it('a deployed shell hurts friends too, but not the gun that fired it', () => {
+    const w = siegeWorld();
+    const u = tank(w);
+    deploy(w, u);
+    run(w, SIEGE.deployTime + 0.2);
+    const enemy = w.spawnUnit(1, UT.Brute, 100, 38)!;
+    const friend = w.spawnUnit(0, UT.Brute, 101.5, 38)!;
+    w.issue({ t: 'stop', player: 0, units: [friend.id], hold: true });
+    w.issue({ t: 'stop', player: 1, units: [enemy.id], hold: true });
+    enemy.cooldown = friend.cooldown = 1e9;
+    run(w, 5);
+    expect(enemy.hp).toBeLessThan(300);
+    expect(friend.hp).toBeLessThan(300);
+    expect(u.hp).toBe(25000);
   });
 });

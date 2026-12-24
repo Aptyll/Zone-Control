@@ -140,8 +140,8 @@ export class TutorialDirector {
       if (s.owner !== this.tw.human) continue;
       if (s.built) s.hp = s.maxHp;
       // training buildings go up fast, but only while the Builder is at work
-      else if (w.units.some((u) => u.alive && u.buildSite === s.id)) {
-        s.progress = Math.min(0.999, s.progress + (TUTORIAL.buildSpeed - 1) / (STRUCT_STATS[s.type].buildTime * SIM_HZ));
+      else if (s.progress < 0.99 && w.units.some((u) => u.alive && u.buildSite === s.id)) {
+        s.progress = Math.min(0.99, s.progress + (TUTORIAL.buildSpeed - 1) / (STRUCT_STATS[s.type].buildTime * SIM_HZ));
       }
     }
     const eb = w.structById(this.tw.enemyBunker);

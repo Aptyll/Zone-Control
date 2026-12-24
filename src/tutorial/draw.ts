@@ -34,7 +34,7 @@ export function readTheme(): TutorialTheme {
 }
 
 /** Screen margins kept clear of HUD panels (prompt card on top, selection and command panels below). */
-export const SAFE = { left: 60, right: 60, top: 150, bottom: 130 };
+export const SAFE = { left: 60, right: 60, top: 150, bottom: 250 };
 
 /** Draws world markers for the current step. `time` is seconds, used only for animation. */
 export function drawAnchors(ctx: CanvasRenderingContext2D, cam: Camera, anchors: Anchor[], theme: TutorialTheme, time: number): void {

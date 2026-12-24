@@ -25,7 +25,7 @@ const SCENES = {
   builder: `w.players[0].minerals=1200; g.selectBuilders(); run(12);`,
   bunkercard: `w.players[0].minerals=1600; bunker(0,1,6); g.selectAt(37.5,162.5,false,false); run(12);`,
   upgrades: `w.players[0].minerals=90; w.players[0].upgrades={weapons:3,armor:2}; w.players[0].autoBuy.add('weapons'); g.hud.toggleUpgrades(); run(12);`,
-  match: `real(+(t||240)); look(100,100,5.5);`,
+  match: `real(+(t||240)); run(12); look(100,100,5.5); run(1);`,
 };
 
 (async () => {
