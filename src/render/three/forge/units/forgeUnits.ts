@@ -207,7 +207,8 @@ export class ForgeUnits {
     return c.start + (c.loop ? f % c.frames : Math.min(f, c.frames - 0.001));
   }
 
-  draw(i: number, x: number, y: number, col: readonly number[], shade: number): void {
+  /** `height` is how far off the floor it stands. */
+  draw(i: number, x: number, y: number, col: readonly number[], shade: number, height = 0): void {
     const type = this.seen[i];
     const l = this.layers[type]!;
     const { clips, fps, sockets } = l.asset.meta;
@@ -234,7 +235,7 @@ export class ForgeUnits {
     const w = wb / Math.max(1e-5, wa + wb);
     const s = this.size(type);
     const flash = (this.flash[i] / F.hitFlash.seconds) * F.hitFlash.strength;
-    l.add(x, 0, y, s, this.yaw[i], a, b, w, flash, col, shade * (1 - (((i * 37) % 17) / 17) * F.variation));
+    l.add(x, height, y, s, this.yaw[i], a, b, w, flash, col, shade * (1 - (((i * 37) % 17) / 17) * F.variation));
 
     if (this.px < 9 || shade < 1) return;
     const cs = Math.cos(this.yaw[i]) * s;
@@ -247,7 +248,7 @@ export class ForgeUnits {
       const k = 1 - (t / F.muzzleSeconds) * 0.6;
       const wx = x + p[0] * cs - p[2] * sn;
       const wz = y + p[0] * sn + p[2] * cs;
-      const wy = p[1] * s;
+      const wy = height + p[1] * s;
       const c = rgb(mz.color);
       const dx = Math.cos(this.yaw[i]) * mz.length * k;
       const dz = Math.sin(this.yaw[i]) * mz.length * k;
@@ -263,7 +264,7 @@ export class ForgeUnits {
         const p = sockets[key][f];
         const wx = x + p[0] * cs - p[2] * sn;
         const wz = y + p[0] * sn + p[2] * cs;
-        const wy = p[1] * s;
+        const wy = height + p[1] * s;
         const L = jet.length * power;
         const ex = wx - Math.cos(this.yaw[i]) * L;
         const ez = wz - Math.sin(this.yaw[i]) * L;

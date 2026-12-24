@@ -27,6 +27,8 @@ export class Renderer {
   private symbols: HTMLCanvasElement[] = [];
   time = 0; // seconds, for animation
   fogCanvas: HTMLCanvasElement | null = null;
+  /** How far below its usual place the count of soldiers in a bunker is written, in world units. */
+  countDrop = 0;
 
   /** `overlay` makes the canvas transparent so it can sit on top of another renderer. */
   constructor(canvas: HTMLCanvasElement, world: World, overlay = false) {
@@ -474,10 +476,11 @@ export class Renderer {
         if (!s.alive || s.owner !== game.human || s.type !== ST.Bunker) continue;
         const n = w.garrisonOf(s).length;
         if (!n) continue;
+        const y = cam.sy(s.y + s.half) + this.countDrop * z;
         ctx.fillStyle = 'rgba(5,10,20,0.8)';
-        ctx.fillRect(cam.sx(s.x) - 1.4 * z, cam.sy(s.y + s.half) - 0.9 * z, 2.8 * z, 1.3 * z);
+        ctx.fillRect(cam.sx(s.x) - 1.4 * z, y - 0.9 * z, 2.8 * z, 1.3 * z);
         ctx.fillStyle = '#ffffff';
-        ctx.fillText(`${n}/${w.garrisonCapacity(s.owner)}`, cam.sx(s.x), cam.sy(s.y + s.half) - 0.2 * z);
+        ctx.fillText(`${n}/${w.garrisonCapacity(s.owner)}`, cam.sx(s.x), y - 0.2 * z);
       }
     }
     // shield tower domes

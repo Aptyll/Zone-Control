@@ -44,6 +44,22 @@ The floor is one quad, and every kind of building is one instanced draw call. No
 
 The old quarry map is still behind `?art=forge`, for comparison. It only has stand-in models for the sentry turret and the Howitzer building site. See [forge-map.md](forge-map.md).
 
+## Candidate bunkers (waiting for Noah's pick)
+
+Noah, 2026-12-24: he does not like the conveyor belt (read as the ramp and arrows in front of the hangar), and the bunker has to show that units can go in and fire from inside. Three designs are in the game, off by default. Add one of these to the address:
+
+| Address | Design | Where soldiers stand |
+|---|---|---|
+| `?bunker=pillbox` | Low armored fort with a roof in the middle | In the gap between roof and wall. They walk round to face the enemy. |
+| `?bunker=courtyard` | Open square fort, new units rise through the painted pad | On a walkway behind the wall. They walk round to face the enemy. |
+| `?bunker=towers` | Small keep with four gun nests | One per nest. They stay in their nest. |
+
+- Models: `arena/bunkerDesigns.ts`. Soldiers: `arena/garrison.ts`. Drawing only: range, damage, room and timing are untouched.
+- You see your own soldiers all the time. An opponent's show only while they shoot, so an enemy garrison cannot be counted in advance. This is a judgment, Noah has not been asked yet.
+- Soldiers beyond the number of firing spots (7, 7 and 4) stay out of sight, but the count under the bunker includes them.
+- Not done yet: elite and retired versions, and the Canvas 2D fallback. They wait for the pick.
+- Stills and a clip: `/mnt/project-files/concepts/bunkers/`. Shoot them with `BUNKER=pillbox node tools/arena-shot.cjs http://localhost:5199 out manned entering empty`.
+
 ## Checking a change
 
 ```

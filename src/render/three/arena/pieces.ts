@@ -9,13 +9,13 @@ import { ARENA } from './style';
 const B = ARENA.building;
 
 /** How a surface takes color: its own, team paint, a steady light, a team light, a team light that fills up with uv.x, a roof symbol, or a glowing gem. */
-const KIND = { Plain: 0, Paint: 1, Light: 2, TeamLight: 3, Meter: 4, Symbol: 5, Gem: 6 } as const;
+export const KIND = { Plain: 0, Paint: 1, Light: 2, TeamLight: 3, Meter: 4, Symbol: 5, Gem: 6 } as const;
 
-const white = '#ffffff';
+export const white = '#ffffff';
 const f = (v: number) => v.toFixed(4);
 
 /** Bakes a surface kind and color into a geometry so many parts can share one material and one draw call. */
-function part(geo: BufferGeometry, kind: number, color: string = white, pos: [number, number, number] = [0, 0, 0]): BufferGeometry {
+export function part(geo: BufferGeometry, kind: number, color: string = white, pos: [number, number, number] = [0, 0, 0]): BufferGeometry {
   const g = geo.index ? geo.toNonIndexed() : geo;
   g.translate(...pos);
   const n = g.getAttribute('position').count;
@@ -26,13 +26,13 @@ function part(geo: BufferGeometry, kind: number, color: string = white, pos: [nu
   return g;
 }
 
-function join(parts: BufferGeometry[]): BufferGeometry {
+export function join(parts: BufferGeometry[]): BufferGeometry {
   const g = mergeGeometries(parts, false);
   if (!g) throw new Error('could not merge arena parts');
   return g;
 }
 
-function outline(p: number[][]): Shape {
+export function outline(p: number[][]): Shape {
   const s = new Shape();
   p.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y)));
   s.closePath();
@@ -40,7 +40,7 @@ function outline(p: number[][]): Shape {
 }
 
 /** Extrudes a side profile of (z, y) points sideways, centered on x = 0. */
-function profile(p: number[][], width: number, bevel = 0.07): BufferGeometry {
+export function profile(p: number[][], width: number, bevel = 0.07): BufferGeometry {
   const g = new ExtrudeGeometry(outline(p.map(([z, y]) => [-z, y])), { depth: width - 2 * bevel, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2 });
   g.translate(0, 0, -(width - 2 * bevel) / 2);
   g.rotateY(Math.PI / 2);
@@ -48,7 +48,7 @@ function profile(p: number[][], width: number, bevel = 0.07): BufferGeometry {
 }
 
 /** Extrudes a floor plan of (x, z) points upward from y = 0. */
-function plan(p: number[][], height: number, bevel = 0.05): BufferGeometry {
+export function plan(p: number[][], height: number, bevel = 0.05): BufferGeometry {
   const g = new ExtrudeGeometry(outline(p.map(([x, z]) => [x, -z])), { depth: height - 2 * bevel, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2 });
   g.translate(0, 0, bevel);
   g.rotateX(-Math.PI / 2);
@@ -56,11 +56,11 @@ function plan(p: number[][], height: number, bevel = 0.05): BufferGeometry {
 }
 
 /** A rectangle with cut corners, for plinths and roof plates. */
-function plate(x: number, z0: number, z1: number, cut: number): number[][] {
+export function plate(x: number, z0: number, z1: number, cut: number): number[][] {
   return [[-x, z0 + cut], [-x + cut, z0], [x - cut, z0], [x, z0 + cut], [x, z1 - cut], [x - cut, z1], [-x + cut, z1], [-x, z1 - cut]];
 }
 
-function regular(sides: number, r: number, turn = 0): number[][] {
+export function regular(sides: number, r: number, turn = 0): number[][] {
   return Array.from({ length: sides }, (_, i) => {
     const a = ((i + turn) / sides) * Math.PI * 2;
     return [Math.cos(a) * r, Math.sin(a) * r];
@@ -400,8 +400,8 @@ export class PieceLayer {
 const APRON = 9;
 export const APRON_AHEAD = 2.4;
 
-/** What a hangar does to the floor around it: contact shade, light from the door, and arrows that lead out. */
-export function apronLayer(capacity: number): PieceLayer {
+/** What a hangar does to the floor around it: contact shade, and with a `runway` also light from the door and arrows that lead out. */
+export function apronLayer(capacity: number, runway = true): PieceLayer {
   const D = ARENA.door;
   const mat = new ShaderMaterial({
     transparent: true,
@@ -431,13 +431,13 @@ export function apronLayer(capacity: number): PieceLayer {
         // light spreading from the door
         float t = clamp((vP.y - 3.9) / 5.0, 0.0, 1.0);
         float u = abs(vP.x) / mix(2.2, 3.7, t);
-        float spill = step(3.9, vP.y) * pow(1.0 - t, 1.8) * pow(max(0.0, 1.0 - u * u), 1.2) * ${f(D.spill)} * vOpen;
+        float spill = step(3.9, vP.y) * pow(1.0 - t, 1.8) * pow(max(0.0, 1.0 - u * u), 1.2) * ${f(runway ? D.spill : 0)} * vOpen;
         // arrows
         float k = (vP.y - 4.9 + abs(vP.x) * 0.72) / 1.05;
         float i = floor(k);
         float w = fwidth(k);
         float line = smoothstep(0.0, w, fract(k)) * (1.0 - smoothstep(0.17, 0.17 + w, fract(k)));
-        float a = line * step(0.0, i) * step(i, 3.0) * (1.0 - smoothstep(0.62, 0.66, abs(vP.x))) * (0.95 - 0.24 * i) * ${f(D.arrows)} * vOpen;
+        float a = line * step(0.0, i) * step(i, 3.0) * (1.0 - smoothstep(0.62, 0.66, abs(vP.x))) * (0.95 - 0.24 * i) * ${f(runway ? D.arrows : 0)} * vOpen;
         // layered back to front, premultiplied: shade, light, arrows
         vec4 c = vec4(0.0, 0.0, 0.0, shade);
         c = vec4(uLight, 1.0) * spill + c * (1.0 - spill);
