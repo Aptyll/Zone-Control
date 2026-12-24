@@ -5,12 +5,14 @@ import { WATCHTOWER_RADIUS, ringAt } from '../../../sim/map';
 import type { Camera } from '../../camera';
 import { Floor, symbolAtlas } from './floor';
 import {
-  APRON_AHEAD, DISH_HEIGHT, PieceLayer, apronLayer, crystalGeometry, depotGeometry, dishGeometry, hangarGeometry, pieceMaterial, sensorGeometry, shieldGeometry,
+  APRON_AHEAD, DISH_HEIGHT, HANGAR, PieceLayer, apronLayer, crystalGeometry, depotGeometry, dishGeometry, hangarGeometry, pieceMaterial, sensorGeometry, shieldGeometry,
   towerGeometry,
 } from './pieces';
 import { ARENA } from './style';
 
 const ROOF: Record<number, number> = { [ST.Bunker]: 3.4, [ST.Depot]: 1.25, [ST.Sensor]: 2.8, [ST.Shield]: 2.0 };
+/** Half the footprint each building was modeled at. A building with another footprint is drawn scaled to match. */
+const MODEL_HALF: Record<number, number> = { [ST.Bunker]: HANGAR.half, [ST.Depot]: 2, [ST.Sensor]: 1.5, [ST.Shield]: 1.5 };
 const NEUTRAL = [0.62, 0.66, 0.72] as const;
 
 /** Soft, even studio light for reflections. */
@@ -61,26 +63,27 @@ export class ArenaMap {
     for (const l of this.layers) l.begin();
   }
 
-  /** `rise` is construction progress 0..1. `ready` is how close a bunker is to its next unit, 0..1. */
-  addStructure(type: number, x: number, z: number, col: readonly number[], tone: number, rise: number, time: number, ready = 0): void {
+  /** `half` is half the footprint. `rise` is construction progress 0..1. `ready` is how close a bunker is to its next unit, 0..1. */
+  addStructure(type: number, x: number, z: number, half: number, col: readonly number[], tone: number, rise: number, time: number, ready = 0): void {
+    const k = half / MODEL_HALF[type];
     const h = 0.1 + 0.9 * rise;
     if (type === ST.Bunker) {
-      this.hangars.add(x, 0, z, 1, h, 0, col, tone, RING_SPAWN[ringAt(x, z)], ready);
-      if (rise >= 1) this.aprons.add(x, 0.015, z + APRON_AHEAD, 1, 1, 0, col, tone);
+      this.hangars.add(x, 0, z, k, h, 0, col, tone, RING_SPAWN[ringAt(x, z)], ready);
+      if (rise >= 1) this.aprons.add(x, 0.015, z + APRON_AHEAD * k, k, 1, 0, col, tone);
       this.floor.hold(x, z, col, tone * rise);
     } else if (type === ST.Depot) {
-      this.depots.add(x, 0, z, 1, h, 0, col, tone);
+      this.depots.add(x, 0, z, k, h, 0, col, tone);
     } else if (type === ST.Sensor) {
-      this.sensors.add(x, 0, z, 1, h, 0, col, tone);
-      if (rise >= 1) this.dishes.add(x, DISH_HEIGHT, z, 1, 1, time * 0.7, col, tone);
+      this.sensors.add(x, 0, z, k, h, 0, col, tone);
+      if (rise >= 1) this.dishes.add(x, DISH_HEIGHT * k, z, k, 1, time * 0.7, col, tone);
     } else {
-      this.shields.add(x, 0, z, 1, h, 0, col, tone);
+      this.shields.add(x, 0, z, k, h, 0, col, tone);
     }
   }
 
   /** Height of a structure's roof, where health bars sit. */
-  roof(type: number): number {
-    return ROOF[type];
+  roof(type: number, half: number): number {
+    return (ROOF[type] * half) / MODEL_HALF[type];
   }
 
   addCrystal(kind: number, x: number, z: number, col: readonly number[], glow: number): void {

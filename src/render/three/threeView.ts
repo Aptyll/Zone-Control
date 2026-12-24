@@ -341,8 +341,8 @@ export class ThreeView implements WorldView {
       const col = this.team[s.owner];
       // the enemy's timer stays hidden when the bunker is only remembered
       const ready = s.built && vis === 1 ? spawnFraction(s) : undefined;
-      this.map.addStructure(s.type, s.x, s.y, col, tone, s.built ? 1 : s.progress, this.time, ready);
-      const top = this.map.roof(s.type);
+      this.map.addStructure(s.type, s.x, s.y, s.half, col, tone, s.built ? 1 : s.progress, this.time, ready);
+      const top = this.map.roof(s.type, s.half);
       if (FORGE && s.type === ST.Bunker && s.built) this.addTurntable(game, s, top, tone, ready);
       if (s.type === ST.Shield && s.built) {
         this.gems.add(s.x, 1.45 + Math.sin(this.time * 2 + s.x) * 0.1, s.y, 0.36, 0.56, 0.36, this.time, this.teamLight[s.owner], 1.2 * tone);
