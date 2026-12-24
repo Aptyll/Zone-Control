@@ -40,13 +40,10 @@ export const ARENA = {
     paint: 0.5, teamLight: 0.75,
   },
   /**
-   * Faint team-colored light on the floor around each figure's feet, so an army stands off the dim
-   * panels. It strengthens as the camera zooms out, from `near` to `far` zoom (pixels per world unit),
-   * mostly at the far end. `behind` moves it up the screen so it sits behind the body, not only the feet.
+   * Dark contact patch under a figure. It fades from `near` to `far` between two zoom levels (pixels per
+   * world unit), so it does not swallow a figure that is a few pixels tall. `building` is the shade around a bunker.
    */
-  pool: { radius: 2.0, behind: 0.5, alphaNear: 0.1, alphaFar: 0.34, near: 24, far: 5.5 },
-  /** Dark contact patch under a figure. It fades with the same zoom range, so it does not swallow a figure that is a few pixels tall. `building` is the shade around a bunker. */
-  contact: { near: 0.5, far: 0.05, building: 0.55 },
+  contact: { near: 0.5, far: 0.05, nearZoom: 24, farZoom: 5.5, building: 0.55 },
   /** Brightness of the gem over the watchtower, with and without a holder. */
   towerGem: { held: 1.3, neutral: 0.55 },
 

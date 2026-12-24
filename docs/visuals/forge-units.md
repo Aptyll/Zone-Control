@@ -32,4 +32,4 @@ Each body part is rigid and follows one bone. Bone matrices are stored per frame
 
 ## Readability from above
 
-Judge changes at play zoom (14) and fully zoomed out (about 5), on a dark floor, not in close-ups. Bodies there are 5 to 25 pixels tall, so team color has to sit on surfaces that face up. `far` in `style.ts` lifts paint and metal as the camera pulls back. Health bar size and height are `healthBar` in `src/render/three/style.ts`; the fills are `HEALTH` in `src/render/palette.ts`.
+Judge changes at play zoom (14) and fully zoomed out (about 5), on a dark floor, not in close-ups. Bodies there are 5 to 25 pixels tall, so team color has to sit on surfaces that face up. `far` in `style.ts` lifts paint and metal as the camera pulls back, and `farTint` turns bare metal to the team color on the full board. Nothing on a unit glows. Health bar size and height are `healthBar` in `src/render/three/style.ts`; the fills are `HEALTH` in `src/render/palette.ts`.

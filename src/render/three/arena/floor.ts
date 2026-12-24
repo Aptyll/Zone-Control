@@ -185,7 +185,7 @@ const PAINT = /* glsl */ `
     float seam = clamp((${f(F.seam)} - edge) / uPx + 0.5, 0.0, 1.0) * min(1.0, 2.0 * ${f(F.seam)} / uPx);
     gKeep = 1.0 - seam * 0.9;
     vec4 h = texelFetch(uHeld, ivec2(ti), 0);
-    gGlow = h.rgb * h.a * (ln(edge - 0.8, 0.075) + 0.07 * smoothstep(1.3, 0.0, abs(edge - 0.8))) * ${f(F.heldLine)};
+    gGlow = h.rgb * h.a * ln(edge - 0.8, 0.075) * ${f(F.heldLine)};
   } else {
     c = uBorder;
     vec2 o = abs(P - ${f(MAP.size / 2)}) - ${f(MAP.size / 2)};

@@ -203,7 +203,7 @@ export class SiegeArt {
     this.marks.upload(this.clock, onView);
     for (const c of [this.rocks, this.scrap, this.brass]) c.update(dt, seen);
     this.drawSparks(dt, seen);
-    this.tanks.end(game.cam.zoom * Math.min(2, window.devicePixelRatio || 1));
+    this.tanks.end(game.cam.zoom * Math.min(2, window.devicePixelRatio || 1), game.cam.zoom);
     this.shade.end();
     this.light.end();
     this.sparksLayer.end();
@@ -319,7 +319,7 @@ export class SiegeArt {
       x, z, heave: bob, hull, turret, siege, lift: r.lift,
       recoil, drum: (r.shots - 1 + ease(drumT)) * LOOK.drumStep,
       wheelL: r.wheelL, wheelR: r.wheelR, pitch: r.pitch, roll: r.roll,
-      color, shade: sensorOnly ? 0.45 : 1, burn: 0, glow: lerp(LOOK.glow.packed, LOOK.glow.deployed, siege),
+      color, shade: sensorOnly ? 0.45 : 1, burn: 0,
     });
   }
 
@@ -581,7 +581,7 @@ export class SiegeArt {
     const r = near.r;
     this.wrecks.push({
       x: r.x, z: r.z, heave: -0.06, hull: r.hull, turret: angleDiff(r.hull, u.turret) + rnd(-0.25, 0.25), siege: r.siege, lift: -r.siege * 0.35 - 0.05, recoil: 0.12,
-      drum: 0, wheelL: r.wheelL, wheelR: r.wheelR, pitch: 0.02, roll: rnd(-0.06, 0.06), color: [0.05, 0.05, 0.05], shade: 1, burn: 0, glow: 0, born: this.clock, smoke: 0,
+      drum: 0, wheelL: r.wheelL, wheelR: r.wheelR, pitch: 0.02, roll: rnd(-0.06, 0.06), color: [0.05, 0.05, 0.05], shade: 1, burn: 0, born: this.clock, smoke: 0,
     });
     this.rigs.delete(near.id);
   }

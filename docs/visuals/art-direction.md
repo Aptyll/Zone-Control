@@ -177,7 +177,7 @@ Rules for all units:
 - **Rings.** Four tints from the ground palette, each bordered by its ring line color. In Step B the ring borders are thin emissive strips set slightly into the ground.
 - **Watermarks.** Each ring carries a sparse pattern of the unit shape it spawns, at 6% white, as the style guide already says. This teaches ring-to-unit with no text.
 - **Territory tint (new proposal, open decision V3).** The ground within about 14 world units of a bunker takes a soft wash of its owner's color at 10% to 14% alpha, fading at the edge, with borders blending where two owners meet. **[Judgment]** This is the single cheapest way to make "who controls the map" readable in a thumbnail, and it supports the "map control is power" pillar. It is display only and changes no rules.
-- **Crystals.** Faceted gems, 1.2 wide, floating and slowly rotating, with a soft glow pool on the ground in their color. Purple crystals are 1.5 times larger and have a brighter pool. A collected crystal pops into 8 shards that fly to the collector.
+- **Crystals.** Faceted gems, 1.2 wide, floating and slowly rotating. Purple crystals are 1.5 times larger. A collected crystal pops into 8 shards that fly to the collector.
 - **Fog of war.** Explored but not visible: ground desaturated by half and darkened 55%, structures shown as last seen, no units. Never seen: `#05070B` at 92%. The fog edge is soft over 1.5 world units. Fog must not swallow the nuke warning: warnings draw above the fog.
 
 ### Projectiles and combat effects

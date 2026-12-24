@@ -124,6 +124,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-24: Decided by Noah: no glows on units, and no redundant effects. Removed the team-color light under units, unit lamps, the light pools under crystals, the watchtower's turning beam and the haze beside a held tile's line, in both renderers. Units take more team color when zoomed far out instead. A new effect has to tell the player something no other effect already does. (Effects cleanup thread.)
 - 2026-12-24: Checked the original's published lobby presets. Crystals and the upgrade cap of 30 are confirmed. Sending minerals to a partner now opens at 8:00, as published (`TRADE.opensAt`). (Original-match thread.)
 - 2026-12-24: Added 2v2v2v2 as the default mode, set up like the original: partners share a corner and vision, can give each other minerals, inherit what a fallen partner had, and win together. Free for all stays. Computer partners defend each other and join each other's attacks. Rules per mode are in `MODES`. No balance number changed. Noah decided D1. (Original-match thread.)
 - 2026-12-24: V5: the closed Pillbox replaces the hangar, with elite and retired versions. Soldiers inside show as gun barrels, muzzle fire and lit slits. The other two candidates and `?bunker=` are gone. Look only, no rule change. (Noah, via the bunker design thread.)
