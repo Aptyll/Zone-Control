@@ -128,7 +128,8 @@ export class TutorialUi {
           <li>${renderTokens('{1}')} army, ${renderTokens('{RMB}')} move, ${renderTokens('{A}')} + ${renderTokens('{LMB}')} attack-move</li>
           <li>${renderTokens('{2}')} bunkers and rally, ${renderTokens('{3}')} builder, ${renderTokens('{4}')} upgrades</li>
           <li>Camera: screen edges, arrow keys, or the minimap</li>
-          <li>Hold inner rings for stronger units. Destroy every enemy bunker to win.</li>
+          <li>The floor symbol shows who a bunker makes. Closer to the center is stronger.</li>
+          <li>Destroy every enemy bunker to win. A partner fights on your side.</li>
         </ul>
         ${skipped ? `<p class="tut-muted">You skipped ${skipped} step${skipped > 1 ? 's' : ''}. You can replay the tutorial from the start screen.</p>` : ''}
         <div class="tut-actions">
