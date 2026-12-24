@@ -18,3 +18,29 @@ Every browser runs the whole simulation. The server simulates nothing: it collec
 4. **The interface only reads the world.**
 
 `npx tsx tools/sync-check.ts` prints fingerprints of two long matches. They must be identical in every engine. Last checked 2026-12-24: Node 22 (Chrome's V8), Bun 1.5 (Safari's JavaScriptCore) and Firefox 162 all agreed, on an x86 machine. ARM machines (phones, newer Macs) are not checked, but follow the same number standard.
+
+## Trying it on your own machine
+
+```
+npm run match-server                                         # terminal 1
+VITE_MATCH_SERVER=http://localhost:8787 npm run dev          # terminal 2
+```
+
+Open the game twice, choose "Play with friends" in one and open the link in the other. `LAG=100 JITTER=80 npm run match-server` makes the connection bad on purpose.
+
+Without `VITE_MATCH_SERVER` the game shows no trace of online play. That is how the public page is built today: Noah decided on 2026-12-24 not to set up a match server yet.
+
+## What happens when
+
+| Event | What the others see |
+|---|---|
+| Somebody has a slow connection or computer | Nothing. Their own screen falls behind and catches up. |
+| Drop shorter than 4 seconds | Nothing. The browser fetches what it missed. |
+| Longer drop, closed tab, or Leave | A computer player takes the seat. Everybody gets a notice. |
+| They open the link again | Their browser replays the match quickly, then gets the seat back. |
+| Two browsers show different matches (should not happen) | The one in the minority is sent the match again. The server logs it. |
+| The host leaves the lobby | The next person becomes host. |
+
+A replay costs real time: about 2 ms per tick late in a busy match, so coming back by reloading the page after 20 minutes can take up to a minute on this kind of machine. A drop without a reload does not need it.
+
+Measured with four browsers and the local server (2026-12-24): an order takes effect 0.11 to 0.16 seconds after the click without lag, and about 0.4 seconds with 100 ms delay each way plus up to 80 ms of jitter. The picture did not freeze in either case, except in the browser whose connection was cut (0.6 seconds).

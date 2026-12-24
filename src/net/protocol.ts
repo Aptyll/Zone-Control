@@ -12,7 +12,7 @@ import type { Command } from '../sim/world';
 
 /**
  * Raise this with every change that makes the same orders play out differently: rules, numbers, computer players or
- * these messages. The build adds its own id to it (see `version` in src/net/session.ts).
+ * these messages.
  */
 export const PROTOCOL = 1;
 
