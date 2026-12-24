@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import './tutorial.css';
+import { lessonKey } from '../settings/keys';
 import type { TutorialDirector } from './director';
 
 const MOUSE_PATH = {
@@ -18,7 +19,7 @@ export function renderTokens(text: string): string {
   return text.replace(/\{([A-Z0-9]+)\}/g, (_m, k: string) => {
     if (k === 'LMB') return mouseIcon('left');
     if (k === 'RMB') return mouseIcon('right');
-    return `<kbd class="tut-key">${k}</kbd>`;
+    return `<kbd class="tut-key">${lessonKey(k)}</kbd>`;
   });
 }
 

@@ -1,4 +1,5 @@
 import type { Game } from '../game';
+import { actionFor, keyFor, keyName } from '../settings/keys';
 import { cameraSpeed, edgeScroll, zoomSpeed } from '../settings/list';
 
 const EDGE = 14; // px from the window edge that triggers edge scrolling
@@ -35,7 +36,7 @@ export class Input {
     this.canvas = canvas;
     this.mm = minimap;
     window.addEventListener('keydown', (e) => this.onKeyDown(e));
-    window.addEventListener('keyup', (e) => this.keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key));
+    window.addEventListener('keyup', (e) => this.keys.delete(keyName(e)));
     window.addEventListener('blur', () => this.keys.clear());
     window.addEventListener('mousemove', (e) => {
       this.mouseX = e.clientX;
@@ -172,7 +173,7 @@ export class Input {
   // ------------------------------------------------------------------ keyboard
 
   private onKeyDown(e: KeyboardEvent): void {
-    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    const key = keyName(e);
     this.keys.add(key);
     if (key.startsWith('Arrow') || key === ' ' || key === 'Tab') e.preventDefault();
     const g = this.game;
@@ -187,54 +188,51 @@ export class Input {
     const double = now - (this.lastKeyTime[key] ?? 0) < 350;
     this.lastKeyTime[key] = now;
 
-    switch (key) {
-      case '1':
+    switch (actionFor('global', key)) {
+      case 'army':
         g.selectArmy();
         if (double) g.centerOnSelection();
         return;
-      case '2':
+      case 'bunkers':
         g.selectBunkers();
         if (double) g.centerOnSelection();
         return;
-      case '3':
+      case 'builder':
         g.selectBuilders();
         if (double) g.centerOnSelection();
         return;
-      case '4':
+      case 'upgrades':
         g.hud?.toggleUpgrades();
         return;
-      case '5':
+      case 'howitzers':
         g.selectHowitzers();
         if (double) g.centerOnSelection();
         return;
-      case ' ':
+      case 'center':
         g.centerOnSelection();
         return;
-      case 'p':
-        // P is Patrol while soldiers are selected, like the original; Esc always pauses
-        if (!g.hud?.handleCardKey('P')) g.togglePause();
-        return;
-      case 'Tab':
+      case 'board':
         // steps through the kinds of units in a mixed selection; otherwise shows or hides the scoreboard
         if (!g.nextSubgroup()) g.hud?.toggleBoard();
         return;
-      case 'm':
+      case 'mute':
         g.audio?.toggleMute();
         g.hud?.refreshMute();
         return;
+      case undefined:
+        // everything else belongs to the command card. P also pauses when no button uses it, like Esc
+        if (!g.hud?.handleCardKey(key) && key === 'P') g.togglePause();
     }
-    // everything else belongs to the command card
-    g.hud?.handleCardKey(key.toUpperCase());
   }
 
   update(dt: number): void {
     const cam = this.game.cam;
     let dx = 0;
     let dy = 0;
-    if (this.keys.has('ArrowLeft')) dx -= 1;
-    if (this.keys.has('ArrowRight')) dx += 1;
-    if (this.keys.has('ArrowUp')) dy -= 1;
-    if (this.keys.has('ArrowDown')) dy += 1;
+    if (this.keys.has(keyFor('left'))) dx -= 1;
+    if (this.keys.has(keyFor('right'))) dx += 1;
+    if (this.keys.has(keyFor('up'))) dy -= 1;
+    if (this.keys.has(keyFor('down'))) dy += 1;
     if (edgeScroll.value && this.mouseInside && !this.mmDragging && !this.boxStart && document.hasFocus()) {
       if (this.mouseX <= EDGE) dx -= 1;
       if (this.mouseX >= cam.w - EDGE) dx += 1;

@@ -1,5 +1,5 @@
 import { MODES, type Mode } from '../config';
-import { healthBars } from '../settings/list';
+import { healthBars, teamColors } from '../settings/list';
 
 /**
  * Board colors, shared by both renderers and the minimap. This is the one place to change them.
@@ -70,8 +70,14 @@ export const TEAM: string[] = [];
 export const TEAM_DARK: string[] = [];
 export const TEAM_LIGHT: string[] = [];
 
+/** Colors and names of the players, by the player's color setting. */
+export function playerLook(mode: Mode): { colors: string[]; names: string[] } {
+  const m = MODES[mode];
+  return teamColors.value === 'safe' ? { colors: m.safeColors, names: m.safeNames } : m;
+}
+
 export function setPalette(mode: Mode): void {
-  const colors = MODES[mode].colors;
+  const { colors } = playerLook(mode);
   const fill = (list: string[], f: (c: string) => string) => list.splice(0, list.length, ...colors.map(f));
   fill(TEAM, (c) => c);
   fill(TEAM_DARK, (c) => shade(c, 0.35));
