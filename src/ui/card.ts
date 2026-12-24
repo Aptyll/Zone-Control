@@ -55,7 +55,7 @@ export class CommandCard {
     const v = this.view();
     const sub = this.g.subgroup;
     if (v === 'army' && sub !== null) return `${UNIT_STATS[sub].name} orders`;
-    return { none: 'Commands', army: 'Army orders', builder: 'Builder', bunker: 'Bunker', depot: 'Supply Depot', building: 'Building', upgrades: 'Upgrades', destroy: 'Blow it up?' }[v];
+    return { none: 'Commands', army: 'Army orders', builder: 'Builder', bunker: 'Bunker', depot: 'Supply Cache', building: 'Building', upgrades: 'Upgrades', destroy: 'Blow it up?' }[v];
   }
 
   cells(): Cell[] {
@@ -68,7 +68,7 @@ export class CommandCard {
       case 'army': return this.army();
       case 'builder': return this.builder();
       case 'bunker': return this.bunker();
-      case 'depot': return [this.structOrder('depot', slotOf('X'), 'X', 'Expand', `+${STRUCT_ORDERS.depot.supply} supply and a tougher depot. One more Howitzer allowed at a time.`), ...this.common()];
+      case 'depot': return [this.structOrder('depot', slotOf('X'), 'X', 'Expand', `+${STRUCT_ORDERS.depot.supply} supply and a tougher cache. One more Howitzer allowed at a time.`), ...this.common()];
       case 'building': return this.common();
       case 'upgrades': return this.upgrades();
       case 'destroy': return this.destroy();
@@ -98,8 +98,8 @@ export class CommandCard {
     const chem = types.includes(UT.Trooper) || types.includes(UT.Brute);
     if (chem) {
       cells.push({
-        slot: slotOf('Z'), key: 'Z', label: 'Stim', tip: `Troopers and Brutes pay ${STIM.hpCost} health to move and shoot 30% faster for ${STIM.duration} seconds.`,
-        blocked: p.level('stim') ? '' : `Research Stim first (${hint('upgrades')}, then ${hint('up-stim')})`, run: () => g.commandStim(),
+        slot: slotOf('Z'), key: 'Z', label: 'Surge', tip: `Troopers and Brutes pay ${STIM.hpCost} health to move and shoot 30% faster for ${STIM.duration} seconds.`,
+        blocked: p.level('stim') ? '' : `Research Surge first (${hint('upgrades')}, then ${hint('up-stim')})`, run: () => g.commandStim(),
       });
     }
     if (types.includes(UT.Howitzer)) {
@@ -176,7 +176,7 @@ export class CommandCard {
     ];
     if (inside.some((u) => u.type === UT.Trooper || u.type === UT.Brute)) {
       cells.push({
-        slot: slotOf('T'), key: 'T', label: 'Stim', tip: 'Stim for the soldiers inside.', blocked: w.players[g.human].level('stim') ? '' : `Research Stim first (${hint('upgrades')}, then ${hint('up-stim')})`,
+        slot: slotOf('T'), key: 'T', label: 'Surge', tip: 'Surge for the soldiers inside.', blocked: w.players[g.human].level('stim') ? '' : `Research Surge first (${hint('upgrades')}, then ${hint('up-stim')})`,
         run: () => g.act({ t: 'stim', player: g.human, units: inside.map((u) => u.id) }),
       });
     }

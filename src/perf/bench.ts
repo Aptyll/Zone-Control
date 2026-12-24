@@ -1,3 +1,4 @@
+import { BRAND } from '../brand';
 import { MAP } from '../config';
 import type { Game } from '../game';
 import type { Scenario } from '../scenario';
@@ -46,7 +47,7 @@ export function showBench(game: Game): void {
           `<tr><td>${r.name}</td><td>${r.s.fps.toFixed(0)}</td><td>${r.s.median.toFixed(1)} ms</td><td>${r.s.p99.toFixed(1)} ms</td><td>${r.s.script.toFixed(1)} ms</td></tr>`).join('')}</tbody></table>
         <div class="screen-actions"><button id="bench-copy" class="big-btn">Copy results</button><button id="bench-again" class="ghost-btn">Test again</button></div>
         <p class="small muted">The copied text holds these numbers, your browser and your graphics card. Nothing is sent by itself.</p>`);
-      const text = `Zone Control performance test\n${machine(game)}\n${rows.map((r) =>
+      const text = `${BRAND.name} performance test\n${machine(game)}\n${rows.map((r) =>
         `${r.name}: ${summaryLine(r.s)}${r.calls ? `, up to ${r.calls} draw calls and ${(r.triangles / 1e6).toFixed(2)} M triangles` : ''}`).join('\n')}`;
       console.log(text);
       const button = document.getElementById('bench-copy') as HTMLButtonElement;

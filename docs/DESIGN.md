@@ -1,6 +1,6 @@
-# Zone Control design guide
+# Centerfall design guide
 
-This is the living design guide for Zone Control. Read it before working on gameplay, balance, visuals, UI, onboarding, or AI. Update it when you make or learn something that the next agent would otherwise have to rediscover.
+This is the living design guide for Centerfall, called Zone Control until 2026-12-24. "The original Zone Control" always means the StarCraft II arcade game. Read it before working on gameplay, balance, visuals, UI, onboarding, or AI. Update it when you make or learn something that the next agent would otherwise have to rediscover.
 
 | Doc | What it covers |
 | --- | --- |
@@ -127,6 +127,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-24: **The game is now called Centerfall** (Noah). Five labels that were StarCraft's own got new names, rules unchanged: Supply Depot is Supply Cache, Stim is Surge, Combat shield is Trooper plating, Nitro packs is Raider boosters, Concussive rounds is Slowing rounds. Code ids keep the old words. (Public link thread.)
 - 2026-12-24: Big fights cost less at the same look: unit shadows are cast from coarser models, every effect is loaded before the match so the first nuke does not stutter, and the minimap's unit dots redraw 15 times a second. Before and after numbers in visuals/performance.md, section 2. (Performance thread.)
 - 2026-12-24: Every hotkey can be changed (the original's stay the defaults), number and letter keys work on French, Russian and other keyboards, and there is an optional set of player colors that stay apart for color-blind players. Details and measurements: [design/settings.md](design/settings.md). (Settings thread.)
 - 2026-12-24: Decided by Noah: keep the ring at a nuke's blast edge and the faint trail of a deployed Howitzer's shell. The original's map file adds neither; they show new players what hit them.

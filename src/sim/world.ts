@@ -2134,7 +2134,7 @@ export class World {
     if (type === ST.Depot && this.builtBunkers(player) < BUILD.depotNeedsBunkers) return `Needs ${BUILD.depotNeedsBunkers} bunkers`;
     if (type === ST.GunSite) {
       if (!this.hasEliteBunker(player)) return 'Needs an elite bunker';
-      if (this.howitzerCount(player) >= this.howitzerLimit(player)) return 'Upgrade a supply depot to have one more Howitzer';
+      if (this.howitzerCount(player) >= this.howitzerLimit(player)) return 'Expand a supply cache to have one more Howitzer';
     }
     return '';
   }

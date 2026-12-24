@@ -328,7 +328,7 @@ export class Game {
       case 'structOrder':
         if (ev.owner === me && ev.done) {
           const s = this.world.structures[ev.id];
-          this.hud?.notice({ elite: 'Elite bunker ready', retire: 'Bunker retired: +5 supply, no more units', unretire: 'Bunker back in service', depot: 'Depot upgraded: +5 supply' }[ev.order], 'good');
+          this.hud?.notice({ elite: 'Elite bunker ready', retire: 'Bunker retired: +5 supply, no more units', unretire: 'Bunker back in service', depot: 'Supply cache expanded: +5 supply' }[ev.order], 'good');
           this.audio?.built();
           if (ev.order !== 'retire') fx.flourish(s.x, s.y, TEAM_LIGHT[me]);
         }

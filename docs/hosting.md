@@ -27,4 +27,4 @@ Recent Chrome, Edge, Firefox or Safari on a computer. Tested only in Chromium so
 
 ## Name
 
-The name, title and tagline are in `src/brand.ts`.
+Centerfall, picked by Noah on 2026-12-24. The name, title and tagline are in `src/brand.ts`. The repository and address still say Zone-Control; renaming the repository would break the address, so ask Noah first.
