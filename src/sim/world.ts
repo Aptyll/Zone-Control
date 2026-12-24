@@ -23,7 +23,7 @@ export interface WorldOptions {
 export type Command =
   | { t: 'move'; player: number; units: number[]; x: number; y: number; attack: boolean }
   | { t: 'attack'; player: number; units: number[]; target: number; isStruct: boolean }
-  | { t: 'stop'; player: number; units: number[] }
+  | { t: 'stop'; player: number; units: number[]; hold?: boolean }
   | { t: 'deploy'; player: number; units: number[]; on: boolean }
   | { t: 'stim'; player: number; units: number[] }
   | { t: 'garrison'; player: number; units: number[]; bunker: number }
@@ -330,6 +330,7 @@ export class World {
     u.target = -1;
     u.targetIsStruct = false;
     u.forcedTarget = false;
+    u.hold = false;
     u.acquirePhase = id % COMBAT.acquireEveryTicks;
     u.lastHitTick = -9999;
     u.stuckTicks = 0;
@@ -389,6 +390,7 @@ export class World {
     u.arrived = false;
     u.target = -1;
     u.forcedTarget = false;
+    u.hold = false;
     u.stuckTicks = 0;
   }
 
@@ -443,6 +445,7 @@ export class World {
           u.target = cmd.target;
           u.targetIsStruct = cmd.isStruct;
           u.forcedTarget = true;
+          u.hold = false;
           u.field = null;
           u.arrived = false;
         }
@@ -456,6 +459,7 @@ export class World {
           u.target = -1;
           u.forcedTarget = false;
           this.setIdle(u);
+          u.hold = !!cmd.hold;
         }
         break;
       }
@@ -720,7 +724,7 @@ export class World {
         s.hp = Math.min(s.maxHp, s.hp + (this.derived[s.owner].structRegen * REGEN_TICKS) / SIM_HZ);
       }
       if (s.type !== ST.Turret || !s.built) continue;
-      if (this.tick >= s.expiresTick) this.destroyStruct(s, -1);
+      if (s.expiresTick >= 0 && this.tick >= s.expiresTick) this.destroyStruct(s, -1);
       else this.updateTurret(s);
     }
   }
@@ -1222,7 +1226,7 @@ export class World {
     const owner = u.owner;
     const type = u.type;
     const range = this.unitRange(owner, type, u.elite);
-    const acquire = this.acquireRadius(owner, type, u.elite);
+    const acquire = u.hold ? range : this.acquireRadius(owner, type, u.elite);
     const speed = this.currentSpeed(u);
 
     if (!this.targetValid(u)) {
@@ -1270,7 +1274,7 @@ export class World {
         dist = this.unitEdgeDist(u, v);
       }
       // Auto targets are dropped if they run too far away.
-      if (!u.forcedTarget && dist > acquire + 8) {
+      if ((u.hold && dist > range) || (!u.forcedTarget && dist > acquire + 8)) {
         u.target = -1;
       } else if (u.order === Order.Idle && !u.forcedTarget &&
         (u.x - u.anchorX) ** 2 + (u.y - u.anchorY) ** 2 > COMBAT.idleLeash ** 2) {

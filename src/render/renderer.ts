@@ -1,5 +1,5 @@
 import {
-  BUILD, CRYSTALS, MAP, NUKE, RING_NAMES, RING_SPAWN, SENSOR, SHIELD, SIEGE, SIM_HZ, ST, STRUCT_STATS, TILE, UNIT_STATS, UT, type StructType,
+  CRYSTALS, MAP, NUKE, RING_NAMES, RING_SPAWN, SENSOR, SHIELD, SIEGE, SIM_HZ, ST, STRUCT_STATS, TILE, TURRET, UNIT_STATS, UT, type StructType,
 } from '../config';
 import { Order } from '../sim/entities';
 import { World } from '../sim/world';
@@ -10,6 +10,7 @@ import type { Game } from '../game';
 import type { Camera } from './camera';
 import { GROUND, TEAM, TEAM_DARK, TEAM_LIGHT, rgba } from './palette';
 import { traceUnitShape } from './shapes';
+import { steamPuffs } from './steam';
 import { symbolCanvas } from './symbols';
 
 export interface RockShape {
@@ -271,7 +272,7 @@ export class Renderer {
     const sy = cam.sy(s.y);
     const hs = s.half * z;
     const col = TEAM[s.owner];
-    const alphaMul = opts.remembered ? 0.45 : 1;
+    const alphaMul = opts.remembered ? 0.45 : s.retired ? 0.65 : 1;
     ctx.globalAlpha = alphaMul;
     if (opts.selected) {
       ctx.strokeStyle = '#7dff9a';
@@ -339,6 +340,26 @@ export class Renderer {
       ctx.closePath();
       ctx.fill();
     }
+    if (s.type === ST.Turret || s.type === ST.GunSite) {
+      // a gun on a round mount; the Howitzer's is longer and heavier
+      const big = s.type === ST.GunSite;
+      ctx.strokeStyle = ctx.fillStyle = s.built ? TEAM_LIGHT[s.owner] : rgba(col, 0.6);
+      ctx.beginPath();
+      ctx.arc(sx, sy, hs * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = hs * (big ? 0.4 : 0.22);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + Math.cos(s.aim) * hs * 1.1, sy + Math.sin(s.aim) * hs * 1.1);
+      ctx.stroke();
+    }
+    if (s.elite || s.upgraded) {
+      // a second bright frame marks the better version of a building
+      roundRect(ctx, sx - hs * 0.84, sy - hs * 0.84, hs * 1.68, hs * 1.68, r * 0.8);
+      ctx.strokeStyle = TEAM_LIGHT[s.owner];
+      ctx.lineWidth = Math.max(1, 0.18 * z);
+      ctx.stroke();
+    }
     if (!s.built) {
       // construction progress bar
       const w = 2 * hs;
@@ -365,13 +386,7 @@ export class Renderer {
       const sy = cam.sy(c.y);
       const def = CRYSTALS[c.kind];
       const seen = visible(c.x, c.y);
-      // empty sockets show where crystals regrow
-      ctx.strokeStyle = rgba(def.color, 0.25);
-      ctx.lineWidth = Math.max(1, 0.08 * z);
-      ctx.beginPath();
-      ctx.ellipse(sx, sy + 0.35 * z, 0.9 * z, 0.45 * z, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      if (!c.present || !seen) continue;
+      if (!seen) continue;
       const size = (0.55 + c.kind * 0.18) * z;
       const bob = Math.sin(t * 2.2 + c.x) * 0.12 * z;
       const pulse = 0.5 + 0.5 * Math.sin(t * 3 + c.y);
@@ -436,15 +451,33 @@ export class Renderer {
         }
         ctx.setLineDash([]);
       }
-      if (u.order === Order.Channel) {
-        // production ring around a builder making a unit
-        const total = (u.buildType === UT.Howitzer ? BUILD.howitzerTime : BUILD.builderTime) * SIM_HZ;
-        const frac = 1 - u.channelLeft / total;
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = Math.max(1.5, 0.15 * z);
-        ctx.beginPath();
-        ctx.arc(cam.sx(u.x), cam.sy(u.y), 1.3 * z, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2);
-        ctx.stroke();
+    }
+    // rally lines of the selected bunkers
+    for (const id of game.selStructs) {
+      const s = w.structures[id];
+      if (s.type !== ST.Bunker || s.owner !== game.human || s.rallyX < 0) continue;
+      ctx.setLineDash([0.5 * z, 0.4 * z]);
+      ctx.strokeStyle = 'rgba(125,255,154,0.45)';
+      ctx.lineWidth = Math.max(1, 0.1 * z);
+      ctx.beginPath();
+      ctx.moveTo(cam.sx(s.x), cam.sy(s.y));
+      ctx.lineTo(cam.sx(s.rallyX), cam.sy(s.rallyY));
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    // how many soldiers shoot from inside each of the player's bunkers
+    if (z >= 7) {
+      ctx.font = `700 ${Math.max(11, Math.round(0.9 * z))}px Rajdhani, system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (const s of w.structures) {
+        if (!s.alive || s.owner !== game.human || s.type !== ST.Bunker) continue;
+        const n = w.garrisonOf(s).length;
+        if (!n) continue;
+        ctx.fillStyle = 'rgba(5,10,20,0.8)';
+        ctx.fillRect(cam.sx(s.x) - 1.4 * z, cam.sy(s.y + s.half) - 0.9 * z, 2.8 * z, 1.3 * z);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(`${n}/${w.garrisonCapacity(s.owner)}`, cam.sx(s.x), cam.sy(s.y + s.half) - 0.2 * z);
       }
     }
     // shield tower domes
@@ -529,7 +562,7 @@ export class Renderer {
       const sy = cam.sy(n.y);
       const r = NUKE.radius * z;
       const left = (n.detonateTick - world.tick) / SIM_HZ;
-      const frac = 1 - left / NUKE.warning;
+      const frac = NUKE.warning > 0 ? 1 - left / NUKE.warning : 1;
       const pulse = 0.5 + 0.5 * Math.sin(this.time * 16);
       ctx.save();
       ctx.fillStyle = `rgba(255,40,40,${0.08 + 0.12 * pulse + 0.15 * frac})`;
@@ -581,18 +614,14 @@ export class Renderer {
       const err = game.world.placementError(game.human, type, x, y);
       const ok = !err;
       const col = ok ? '#7dff9a' : '#ff5a5a';
-      // bunker spacing hint
-      if (type === ST.Bunker) {
-        ctx.strokeStyle = rgba(col, 0.25);
-        ctx.setLineDash([0.5 * z, 0.5 * z]);
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(cam.sx(x), cam.sy(y), BUILD.bunkerSpacing * z, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.setLineDash([]);
+      if (type === ST.Turret) {
+        // a turret is dropped from a distance: show how far the Builder can throw it
+        const b = game.world.units[game.selectedBuilders()[0]];
+        if (b) this.castRing(cam, b.x, b.y, TURRET.castRange);
       }
-      if (type === ST.Shield || type === ST.Sensor) {
-        const r = (type === ST.Shield ? SHIELD.radius : SENSOR.radius) * z;
+      const reach = type === ST.Shield ? SHIELD.radius : type === ST.Sensor ? SENSOR.radius : type === ST.Turret ? TURRET.range : 0;
+      if (reach) {
+        const r = reach * z;
         ctx.strokeStyle = rgba(TEAM[game.human], 0.4);
         ctx.lineWidth = 1.5;
         ctx.beginPath();
@@ -629,6 +658,8 @@ export class Renderer {
         ctx.restore();
       }
     } else if (mode.kind === 'nuke') {
+      const caller = game.world.units[game.nukeCaller(mx, my)];
+      if (caller) this.castRing(cam, caller.x, caller.y, NUKE.castRange);
       const r = NUKE.radius * z;
       const sx = cam.sx(mx);
       const sy = cam.sy(my);
@@ -648,6 +679,30 @@ export class Renderer {
     }
   }
 
+  private castRing(cam: Camera, x: number, y: number, range: number): void {
+    const ctx = this.ctx;
+    const z = cam.zoom;
+    ctx.setLineDash([0.5 * z, 0.5 * z]);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(223,234,255,0.45)';
+    ctx.beginPath();
+    ctx.arc(cam.sx(x), cam.sy(y), range * z, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  /** Steam around the center zone: nobody sees across it. */
+  drawVents(cam: Camera): void {
+    const ctx = this.ctx;
+    const z = cam.zoom;
+    for (const p of steamPuffs(this.time)) {
+      ctx.fillStyle = `rgba(200,212,228,${p.alpha})`;
+      ctx.beginPath();
+      ctx.arc(cam.sx(p.x), cam.sy(p.y - p.up * 0.4), p.size * 0.5 * z, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
   /** Reach of the selected Howitzers: a solid ring for the gun as it stands now, and the area too close to hit. */
   private drawSiegeRange(cam: Camera, game: Game): void {
     const ids = game.selectedHowitzers();
@@ -659,8 +714,8 @@ export class Renderer {
       const u = game.world.units[id];
       const sx = cam.sx(u.x);
       const sy = cam.sy(u.y);
-      const packed = game.world.siegeRange(u.owner, false);
-      const far = game.world.siegeRange(u.owner, true);
+      const packed = game.world.siegeRange(false);
+      const far = game.world.siegeRange(true);
       ctx.lineWidth = 1.5;
       ctx.strokeStyle = rgba(col, 0.5);
       ctx.beginPath();

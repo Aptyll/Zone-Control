@@ -16,6 +16,8 @@ export class Fog {
   towerHolders: boolean[] = [false, false, false, false];
   /** Completed sensor towers per player. */
   sensors: Structure[][] = [[], [], [], []];
+  /** Spots a script (the tutorial) keeps in view for a player. */
+  readonly reveals: Array<{ player: number; x: number; y: number; radius: number }> = [];
   version = 0;
 
   constructor() {
@@ -72,6 +74,7 @@ export class Fog {
       this.stamp(u.owner, u.x, u.y, UNIT_STATS[u.type].sight);
       if ((u.x - c) ** 2 + (u.y - c) ** 2 <= tr2) this.towerHolders[u.owner] = true;
     }
+    for (const r of this.reveals) this.stamp(r.player, r.x, r.y, r.radius);
     this.sensors = [[], [], [], []];
     for (const s of structures) {
       if (!s.alive) continue;

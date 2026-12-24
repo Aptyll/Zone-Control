@@ -439,7 +439,8 @@ export const TUTORIAL = {
   enemyBunker: [87.5, 137.5] as const, // the training bunker (a tile center) destroyed in the last step
   enemyBunkerHp: 6000, // low so the final push is quick
   defenders: 4, // Troopers guarding the training bunker in the last step
-  nukeSpot: [70, 158] as const, // enemy squad for the nuke lesson, close enough for the Builder
+  nukeSpot: [88, 165] as const, // enemy squad for the nuke lesson: far enough that the blast misses the player's army
   nukeSquad: 12,
+  buildSpeed: 6, // training buildings go up this many times faster
   successPause: 1.3, // seconds the "done" state shows before the next step
 };

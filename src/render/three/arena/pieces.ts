@@ -170,6 +170,50 @@ export function shieldGeometry(): BufferGeometry {
   return join(parts);
 }
 
+/** Sentry turret: a low drum. Its guns turn, so they are a piece of their own that points along +x. */
+export function turretGeometry(): BufferGeometry {
+  return join([
+    part(plan(regular(8, 2.4, 0.5), 0.26), KIND.Plain, B.trim),
+    part(new CylinderGeometry(1.25, 1.7, 0.9, 10), KIND.Plain, B.shell, [0, 0.65, 0]),
+    part(new CylinderGeometry(1.32, 1.32, 0.1, 16), KIND.TeamLight, '#cccccc', [0, 1.1, 0]),
+  ]);
+}
+
+export function turretGunGeometry(): BufferGeometry {
+  const parts = [
+    part(new BoxGeometry(1.7, 0.7, 1.3), KIND.Paint, white, [-0.1, 1.55, 0]),
+    part(new BoxGeometry(0.7, 0.3, 0.9), KIND.Plain, B.trim, [-0.5, 2.0, 0]),
+  ];
+  for (const s of [-0.85, 0.85]) {
+    parts.push(part(new BoxGeometry(1.5, 0.46, 0.4), KIND.Plain, B.shell, [0.2, 1.55, s]));
+    parts.push(part(new CylinderGeometry(0.13, 0.13, 1.5, 8).rotateZ(Math.PI / 2), KIND.Plain, B.pale, [1.6, 1.55, s]));
+  }
+  return join(parts);
+}
+
+/** Where a Howitzer is being put together: a cradle the gun rises out of. */
+export function gunSiteGeometry(): BufferGeometry {
+  const parts = [part(plan(plate(2.4, -2.4, 2.4, 0.5), 0.2), KIND.Plain, B.trim)];
+  for (const s of [-1, 1]) {
+    parts.push(part(new BoxGeometry(4.0, 0.5, 0.4), KIND.Paint, white, [0, 0.42, s * 1.9]));
+    for (const x of [-1.6, 1.6]) parts.push(part(new BoxGeometry(0.25, 2.6, 0.25), KIND.Plain, B.shell, [x, 1.4, s * 1.9]));
+  }
+  for (const x of [-1.6, 1.6]) parts.push(part(new BoxGeometry(0.3, 0.3, 4.1), KIND.Plain, B.shell, [x, 2.7, 0]));
+  parts.push(part(new BoxGeometry(2.6, 1.0, 1.6), KIND.Paint, white, [-0.3, 0.8, 0]));
+  parts.push(part(new CylinderGeometry(0.24, 0.3, 3.2, 10).rotateZ(Math.PI / 2 + 0.25), KIND.Plain, B.pale, [1.1, 1.6, 0]));
+  return join(parts);
+}
+
+/** What an elite bunker adds to its hangar: two lit pylons at the back and a bright bar over the door. */
+export function eliteGeometry(): BufferGeometry {
+  const parts: BufferGeometry[] = [part(new BoxGeometry(4.7, 0.16, 0.16), KIND.TeamLight, white, [0, 3.2, 1.3])];
+  for (const s of [-1, 1]) {
+    parts.push(part(profile([[-3.3, 0], [-3.1, 3.9], [-2.5, 4.4], [-1.9, 2.6], [-1.9, 0]], 0.5), KIND.Paint, white, [s * 3.25, 0, 0]));
+    parts.push(part(new BoxGeometry(0.12, 2.2, 0.12), KIND.TeamLight, white, [s * 3.55, 2.4, -2.5]));
+  }
+  return join(parts);
+}
+
 /** The central watchtower: neutral, with a ring that takes the color of whoever holds it. */
 export function towerGeometry(radius: number): BufferGeometry {
   return join([

@@ -2,7 +2,7 @@ import { NUKE, RING_NAMES, RING_SPAWN, ST, STRUCT_STATS, TUTORIAL, UNIT_STATS, U
 import { ringAt } from '../sim/map';
 import type { Anchor, StepCtx } from './director';
 import {
-  ENEMY, centroid, countCombat, firstUnit, launchTrainingNuke, newBunkerOrdered, placeCrystal, spawnDefenders,
+  ENEMY, builderBusy, centroid, countCombat, firstUnit, newBunkerOrdered, placeCrystal, spawnDefenders, spawnNukeSquad,
   spawnSquad, topUpMinerals,
 } from './setup';
 
@@ -87,11 +87,11 @@ export const STEPS: StepDef[] = [
       c.mem.crystal = placeCrystal(c.world);
     },
     anchors: (c) => {
-      const cr = c.world.crystals[c.mem.crystal];
+      const cr = c.world.crystals.find((k) => k.id === c.mem.crystal);
       return cr ? [{ kind: 'point', x: cr.x, y: cr.y, r: 2, tone: 'go', label: 'Crystal' }] : [];
     },
     done: (c) => c.saw('crystal'),
-    success: () => 'Crystal collected. They grow back, so check on them.',
+    success: () => 'Crystal collected. New ones drop at random spots all match long.',
   },
   {
     id: 'rally',
@@ -115,18 +115,18 @@ export const STEPS: StepDef[] = [
       return b ? [{ kind: 'point', x: b.x, y: b.y, r: 1.6, tone: 'go' }] : [];
     },
     done: (c) => c.host.selectionHasBuilder(),
-    success: () => 'The Builder makes bunkers and towers. Keep it safe.',
+    success: () => 'The Builder makes everything else. If it dies, a new one comes for free.',
   },
   {
     id: 'build',
-    text: `Press {B}, then {LMB} click inside the glowing square to build a bunker. Inner rings spawn stronger units.`,
+    text: `Press {Z}, then {LMB} click inside the glowing square to build a bunker. Inner tiles make stronger soldiers.`,
     nudge: (c) => (c.host.selectionHasBuilder() || c.host.inputMode() === 'build' ? null : 'Press {3} first to select your Builder.'),
     tasks: [
-      { label: '{B} Bunker', done: (c) => c.host.inputMode() === 'build' || c.acted('placed') || !!newBunkerOrdered(c.world, c.tw.human, c.tw.homeBunker) },
+      { label: '{Z} Bunker', done: (c) => c.host.inputMode() === 'build' || c.acted('placed') || !!newBunkerOrdered(c.world, c.tw.human, c.tw.homeBunker) },
       { label: '{LMB} Place it', done: (c) => !!newBunkerOrdered(c.world, c.tw.human, c.tw.homeBunker) },
     ],
     enter: (c) => {
-      const added = topUpMinerals(c.world, c.tw.human, c.world.structCost(c.tw.human, ST.Bunker));
+      const added = topUpMinerals(c.world, c.tw.human, STRUCT_STATS[ST.Bunker].cost);
       if (added > 0) c.host.notice(`Training funds: +${added} minerals`, 'good');
     },
     anchors: (c) => {
@@ -140,54 +140,67 @@ export const STEPS: StepDef[] = [
     success: (c) => {
       const at = newBunkerOrdered(c.world, c.tw.human, c.tw.homeBunker);
       const ring = at ? ringAt(at.x, at.y) : 0;
-      return `Your Builder is on the way. A bunker in the ${RING_NAMES[ring].toLowerCase()} spawns ${UNIT_STATS[RING_SPAWN[ring]].plural}.`;
+      return `Your Builder is on the way. A bunker in the ${RING_NAMES[ring].toLowerCase()} makes ${UNIT_STATS[RING_SPAWN[ring]].plural}.`;
     },
   },
   {
     id: 'upgrades',
     text: 'Press {4} to open the upgrades.',
     done: (c) => c.host.upgradesOpen(),
-    success: () => 'Each column is one unit type.',
+    success: () => 'The buttons sit like the keys on your keyboard.',
   },
   {
     id: 'upgrade-buy',
-    text: 'Each column is a unit. The top row is weapons, the row below is armor. Press {Q} to upgrade Trooper weapons.',
+    text: 'Press {W} for stronger weapons. One upgrade helps every soldier you have.',
     nudge: (c) => (c.host.upgradesOpen() ? null : 'Press {4} to open the upgrades again.'),
     enter: (c) => {
-      const cost = c.world.upgradeCostFor(c.tw.human, 'w0');
+      const cost = c.world.upgradeCostFor(c.tw.human, 'weapons');
       const added = cost > 0 ? topUpMinerals(c.world, c.tw.human, cost) : 0;
       if (added > 0) c.host.notice(`Training funds: +${added} minerals`, 'good');
     },
-    anchors: () => [{ kind: 'hud', selector: '#upgrades [data-up="w0"]' }],
+    anchors: () => [{ kind: 'hud', selector: '#cmdcard [data-up="weapons"]' }],
     done: (c) => c.saw('upgrade'),
-    success: () => 'Upgrades are permanent and apply to every unit, even ones not born yet.',
+    success: () => 'Upgrades last all match, also for soldiers you do not have yet.',
   },
   {
     id: 'nuke',
     text: (c) => (c.mem.nukeAt
-      ? 'Nuke incoming! Move your army out of the red circle before it hits.'
-      : 'Stay sharp. Something is coming...'),
-    nudge: (c) => (c.mem.nukeAt && !c.host.selectionHasArmy() ? 'Press {1}, then {RMB} right-click outside the circle.' : null),
+      ? 'A whole enemy squad, standing close together. You have one nuke: press {3}, then {N}, then {LMB} click the red circle.'
+      : 'Your Builder is finishing the bunker. Next up: something bigger.'),
+    nudge: (c) => (c.mem.nukeMissed ? 'That missed. Here is another one: click inside the red circle.' : null),
+    tasks: [
+      { label: '{3} Builder', done: (c) => c.host.selectionHasBuilder() || c.host.inputMode() === 'nuke' || c.saw('nukeBlast') },
+      { label: '{N} Nuke', done: (c) => c.host.inputMode() === 'nuke' || c.saw('nukeBlast') },
+      { label: '{LMB} Target', done: (c) => c.saw('nukeBlast') },
+    ],
     enter: (c) => {
       c.host.closeUpgrades();
       c.mem.nukeAt = null;
-      c.mem.nukeFailed = false;
-      c.mem.blastTick = -1;
+      c.mem.nukeMissed = false;
       c.mem.lostToNuke = 0;
+      c.mem.nukeKills = 0;
     },
     tick: (c) => {
-      if (c.mem.nukeAt || c.mem.nukeFailed || c.t < TUTORIAL.nukeDelay) return;
-      c.mem.nukeAt = launchTrainingNuke(c.world, c.tw);
-      if (!c.mem.nukeAt) c.mem.nukeFailed = true;
+      const p = c.world.players[c.tw.human];
+      if (!c.mem.nukeAt) {
+        if (builderBusy(c.world, c.tw.human)) return;
+        const [x, y] = TUTORIAL.nukeSpot;
+        c.mem.nukeAt = { x, y };
+        spawnNukeSquad(c.world, c.tw);
+        p.nukes = Math.max(1, p.nukes);
+      } else if (c.saw('nukeBlast') && !c.mem.nukeKills && p.nukes === 0) {
+        c.mem.nukeMissed = true;
+        p.nukes = 1;
+      }
     },
-    anchors: (c) => (c.mem.nukeAt && !c.saw('nukeBlast')
-      ? [{ kind: 'point', x: c.mem.nukeAt.x, y: c.mem.nukeAt.y, r: NUKE.radius, tone: 'danger', label: 'Get out!' }]
+    anchors: (c) => (c.mem.nukeAt && !c.mem.nukeKills
+      ? [{ kind: 'point', x: c.mem.nukeAt.x, y: c.mem.nukeAt.y, r: NUKE.radius * 0.5, tone: 'danger', label: 'Nuke here' }]
       : []),
-    done: (c) => c.saw('nukeBlast') || c.mem.nukeFailed,
+    done: (c) => !!c.mem.nukeAt && (c.mem.nukeKills > 0 || countCombat(c.world, ENEMY) === 0),
     success: (c) => {
+      if (!c.mem.nukeKills) return 'Your soldiers got them first. Keep the nuke for later.';
       const lost = c.mem.lostToNuke;
-      const head = lost === 0 ? 'Every unit escaped!' : `${plural(lost, 'unit was', 'units were')} caught.`;
-      return `${head} Nukes hit everything, yours too. Your Builder can launch one with {N} after 3:00.`;
+      return `${plural(c.mem.nukeKills, 'kill', 'kills')} at once!${lost ? ` It also hit ${plural(lost, 'soldier', 'soldiers')} of your own, so aim with care.` : ' Nukes hurt your own side too, so aim with care.'}`;
     },
   },
   {

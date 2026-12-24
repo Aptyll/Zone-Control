@@ -1,4 +1,4 @@
-import { SIM_HZ, ST, UNIT_STATS, WATCHTOWER, type UnitType } from '../config';
+import { SIM_HZ, ST, SPAWN, WATCHTOWER, type UnitType } from '../config';
 import type { Game } from '../game';
 import type { SimEvent } from '../sim/entities';
 import type { World } from '../sim/world';
@@ -36,10 +36,10 @@ export function shakeOffset(game: Game): [number, number] {
 }
 
 /** Fraction of the way to a bunker's next spawn, or undefined for other structures. */
-export function spawnFraction(s: { type: number; ring: number; spawnTimer: number }): number | undefined {
+export function spawnFraction(s: { type: number; retired: boolean; makesUnits: boolean; spawnTimer: number }): number | undefined {
   if (s.type !== ST.Bunker) return undefined;
-  const spawnType = UNIT_STATS[[0, 1, 2, 3][s.ring]];
-  return 1 - s.spawnTimer / (spawnType.spawnInterval * SIM_HZ);
+  if (s.retired || !s.makesUnits) return 0;
+  return Math.max(0, 1 - s.spawnTimer / (SPAWN.every * SIM_HZ));
 }
 
 /** The original renderer: everything drawn with Canvas 2D, straight top-down. */
@@ -86,8 +86,9 @@ export class Canvas2DView implements WorldView {
       if (!vis) continue;
       r.drawStructure(cam, s, { selected: game.selStructs.has(s.id), remembered: vis === 2, spawnFrac: spawnFraction(s) });
     }
+    r.drawVents(cam);
     r.drawStructureExtras(cam, game);
-    drawUnits(r.ctx, w, cam, alpha, game.unitVisible, game.selection, game.unitSensorOnly);
+    drawUnits(r.ctx, w, cam, alpha, game.unitDrawn, game.selection, game.unitSensorOnly);
     drawProjectiles(r.ctx, w, cam, alpha, (x, y) => game.isVisibleAt(x, y));
     if (!game.revealAll) r.drawFog(cam, w, game.human);
     else r.fogCanvas = null;

@@ -46,6 +46,7 @@ export class Unit {
   anchorY = 0;
   target = -1; // unit id or structure id depending on targetIsStruct
   targetIsStruct = false;
+  hold = false; // stand still: shoot what is in range, never chase
   forcedTarget = false; // explicitly ordered target (not auto acquired)
   acquirePhase = 0;
   lastHitTick = -9999;

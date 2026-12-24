@@ -24,6 +24,8 @@ export const STYLE3D = {
   structure: {
     rememberedShade: 0.5,
     unbuiltShade: 0.55,
+    /** A retired bunker makes nothing, so it goes dark. */
+    retiredShade: 0.55,
   },
 
   rock: { color: '#27324a', height: 0.75 },
@@ -33,6 +35,8 @@ export const STYLE3D = {
   particleScale: 1.3,
   /** Mark a nuke leaves on the ground. */
   scorch: { seconds: 75, alpha: 0.6, ember: '#ff6a3a', emberSeconds: 10 },
+  /** Strength of the ring under soldiers from an elite bunker. */
+  eliteRing: 0.55,
   selection: '#7dff9a',
   healthBar: { high: '#5dff8a', mid: '#ffd23d', low: '#ff4a4a', back: '#000000' },
 };

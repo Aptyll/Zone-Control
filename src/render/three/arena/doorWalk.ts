@@ -104,8 +104,8 @@ export class DoorWalk {
     for (const s of world.structures) {
       if (!s.alive || !s.built || s.type !== ST.Bunker || s.owner !== u.owner) continue;
       const d = Math.max(Math.abs(u.x - s.x), Math.abs(u.y - s.y)) - s.half;
-      // a bunker that made a unit in the last few ticks has a nearly full timer
-      if (d < NEAR && s.spawnTimer > SIM_HZ) return [s.x, s.y, s.half / HANGAR.half];
+      // a bunker that made a unit in the last few ticks has a long way to go to the next one
+      if (d < NEAR && s.spawnTimer > SIM_HZ / 2) return [s.x, s.y, s.half / HANGAR.half];
     }
     return null;
   }

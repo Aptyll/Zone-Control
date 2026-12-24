@@ -13,6 +13,7 @@ import { Renderer } from '../renderer';
 import { shakeOffset, spawnFraction, type WorldView } from '../view';
 import { FORGE } from './forge/flag';
 import { ArenaMap, studioLight } from './arena';
+import { steamPuffs } from '../steam';
 import { DoorWalk } from './arena/doorWalk';
 import { ARENA } from './arena/style';
 import { createForgeFog } from './forge/map/fog';
@@ -29,6 +30,7 @@ import { STYLE3D as S } from './style';
 const BLACK = [0, 0, 0] as const;
 const WHITE = [1, 1, 1] as const;
 const UNIT_TYPES: UnitType[] = [UT.Trooper, UT.Raider, UT.Brute, UT.Sniper, UT.Howitzer, UT.Builder];
+const STEAM = rgb('#c8d4e4');
 /** What Howitzer shells throw up: earth in the quarry, pale grey dust off the arena floor. */
 const EARTH = { dust: [0.235, 0.195, 0.15], dirt: [0.105, 0.08, 0.06], tracks: true } as const;
 const CLEAN = { dust: [0.12, 0.13, 0.15], dirt: [0.06, 0.065, 0.075], tracks: false } as const;
@@ -73,7 +75,6 @@ export class ThreeView implements WorldView {
   private team: Array<[number, number, number]>;
   private teamLight: Array<[number, number, number]>;
   private scorches: Array<{ x: number; y: number; born: number }> = [];
-  private pendingNukes = new Map<string, { x: number; y: number }>();
   private world: World;
   private light: ForgeLighting;
   /** The board and everything built on it: the Light Lines arena, or the quarry under ?art=forge. */
@@ -157,6 +158,7 @@ export class ThreeView implements WorldView {
   }
 
   onSimEvent(ev: SimEvent, game: Game): boolean {
+    if (ev.t === 'nukeBlast') this.scorches.push({ x: ev.x, y: ev.y, born: this.time });
     return this.siege.onEvent(ev, game);
   }
 
@@ -170,7 +172,6 @@ export class ThreeView implements WorldView {
     this.overlay.setWorld(world);
     this.scorches = [];
     this.infantry?.reset();
-    this.pendingNukes.clear();
     this.siege.reset();
     this.doors.reset();
     this.buildRocks();
@@ -238,10 +239,10 @@ export class ThreeView implements WorldView {
     this.bars.begin();
     this.infantry?.begin(this.time, cam.zoom, this.gl.getPixelRatio(), this.sprites);
 
-    this.trackNukes(w);
     this.addScorches();
     this.addCrystals(game);
     this.addWatchtower(w);
+    for (const p of steamPuffs(this.time)) this.sprites.add(SPRITE.Soft, p.x, p.up, p.y, p.x, p.up, p.y, p.size, STEAM, p.alpha);
     this.addStructures(game);
     this.addUnits(game, alpha, dt);
     this.infantry?.drawCorpses(this.team, (x, y) => game.isVisibleAt(x, y));
@@ -293,7 +294,7 @@ export class ThreeView implements WorldView {
       }
       forge?.track(i, u, x, y, this.doors.walk);
       if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) continue;
-      if (!game.unitVisible(i)) continue;
+      if (!game.unitDrawn(i)) continue;
       const r = u.radius * scale;
       const sensorOnly = game.unitSensorOnly(i);
       const ownArt = siege && u.type === UT.Howitzer;
@@ -306,6 +307,11 @@ export class ThreeView implements WorldView {
         this.units[u.type].add(x, 0, y, r, r, r, u.facing, this.team[u.owner], sensorOnly ? 0.5 : 1);
         this.decals.add(DECAL.Disc, x + S.shadow.offsetX * r, 0.03, y + S.shadow.offsetZ * r, r * S.shadow.scale, BLACK, S.shadow.alpha, 1, 0.45);
       }
+      if (u.elite && !sensorOnly) {
+        // soldiers of an elite bunker stand on a thin bright ring
+        const rr = r + 0.12;
+        this.decals.add(DECAL.Ring, x, 0.045, y, rr, this.teamLight[u.owner], S.eliteRing, 1, Math.max(px, 0.07) / rr);
+      }
       if (game.selection.has(i)) {
         const rr = r + 0.32;
         this.decals.add(DECAL.Ring, x, 0.05, y, rr, sel, 1, 1, Math.max(1.4 * px, 0.11) / rr);
@@ -314,7 +320,7 @@ export class ThreeView implements WorldView {
         const rr = r + 0.5;
         this.decals.add(DECAL.Ring, x, 0.05, y, rr, WHITE, 0.5, 1, Math.max(px, 0.05) / rr);
       }
-      const max = w.maxHp(u.owner, u.type);
+      const max = w.maxHp(u.owner, u.type, u.elite);
       if (u.hp < max) {
         const f = Math.max(0, u.hp / max);
         const bw = Math.max(10 * px, r * 2.4);
@@ -337,11 +343,11 @@ export class ThreeView implements WorldView {
       if (s.x < b.x0 || s.x > b.x1 || s.y < b.y0 || s.y > b.y1) continue;
       const vis = game.structVisibility(s.id);
       if (!vis) continue;
-      const tone = (vis === 2 ? st.rememberedShade : 1) * (s.built ? 1 : st.unbuiltShade);
+      const tone = (vis === 2 ? st.rememberedShade : 1) * (s.built ? 1 : st.unbuiltShade) * (s.retired ? st.retiredShade : 1);
       const col = this.team[s.owner];
       // the enemy's timer stays hidden when the bunker is only remembered
       const ready = s.built && vis === 1 ? spawnFraction(s) : undefined;
-      this.map.addStructure(s.type, s.x, s.y, s.half, col, tone, s.built ? 1 : s.progress, this.time, ready);
+      this.map.addStructure(s.type, s.x, s.y, s.half, col, tone, s.built ? 1 : s.progress, this.time, ready, s);
       const top = this.map.roof(s.type, s.half);
       if (FORGE && s.type === ST.Bunker && s.built) this.addTurntable(game, s, top, tone, ready);
       if (s.type === ST.Shield && s.built) {
@@ -388,14 +394,11 @@ export class ThreeView implements WorldView {
 
   private addCrystals(game: Game): void {
     const b = game.cam.bounds(3);
-    const px = 1 / game.cam.zoom;
     const t = this.time;
     for (const c of game.world.crystals) {
       if (c.x < b.x0 || c.x > b.x1 || c.y < b.y0 || c.y > b.y1) continue;
       const col = rgb(CRYSTALS[c.kind].color);
-      // empty sockets show where crystals regrow
-      this.decals.add(DECAL.Ring, c.x, 0.04, c.y, 0.9, col, 0.3, 1, Math.max(px, 0.08) / 0.9);
-      if (!c.present || !game.isVisibleAt(c.x, c.y)) continue;
+      if (!game.isVisibleAt(c.x, c.y)) continue;
       const size = 0.55 + c.kind * 0.18;
       const pulse = 0.5 + 0.5 * Math.sin(t * 3 + c.y);
       if (this.map.loaded) this.map.addCrystal(c.kind, c.x, c.y, col, 0.9 + 0.2 * pulse);
@@ -472,21 +475,6 @@ export class ThreeView implements WorldView {
     }
   }
 
-  /** A nuke leaves the list when it detonates; remember where, and leave a scorch mark. */
-  private trackNukes(w: World): void {
-    const now = new Set<string>();
-    for (const n of w.nukes) {
-      const key = `${n.launchTick}:${n.x}:${n.y}`;
-      now.add(key);
-      this.pendingNukes.set(key, { x: n.x, y: n.y });
-    }
-    for (const [key, n] of this.pendingNukes) {
-      if (now.has(key)) continue;
-      this.pendingNukes.delete(key);
-      this.scorches.push({ x: n.x, y: n.y, born: this.time });
-    }
-  }
-
   private addScorches(): void {
     const sc = S.scorch;
     this.scorches = this.scorches.filter((s) => this.time - s.born < sc.seconds);
@@ -555,7 +543,7 @@ export class ThreeView implements WorldView {
     ctx.textBaseline = 'middle';
     ctx.fillStyle = 'rgba(255,255,255,0.8)';
     for (const c of game.world.crystals) {
-      if (!c.present || c.x < b.x0 || c.x > b.x1 || c.y < b.y0 || c.y > b.y1) continue;
+      if (c.x < b.x0 || c.x > b.x1 || c.y < b.y0 || c.y > b.y1) continue;
       if (!game.isVisibleAt(c.x, c.y)) continue;
       ctx.save();
       ctx.translate(f.sx(c.x), f.sy(c.y + 1.5));

@@ -6,13 +6,13 @@ import type { Camera } from '../../camera';
 import { Floor, symbolAtlas } from './floor';
 import {
   APRON_AHEAD, DISH_HEIGHT, HANGAR, PieceLayer, apronLayer, crystalGeometry, depotGeometry, dishGeometry, hangarGeometry, pieceMaterial, sensorGeometry, shieldGeometry,
-  towerGeometry,
+  eliteGeometry, gunSiteGeometry, towerGeometry, turretGeometry, turretGunGeometry,
 } from './pieces';
 import { ARENA } from './style';
 
-const ROOF: Record<number, number> = { [ST.Bunker]: 3.4, [ST.Depot]: 1.25, [ST.Sensor]: 2.8, [ST.Shield]: 2.0 };
+const ROOF: Record<number, number> = { [ST.Bunker]: 3.4, [ST.Depot]: 1.25, [ST.Sensor]: 2.8, [ST.Shield]: 2.0, [ST.Turret]: 2.2, [ST.GunSite]: 2.9 };
 /** Half the footprint each building was modeled at. A building with another footprint is drawn scaled to match. */
-const MODEL_HALF: Record<number, number> = { [ST.Bunker]: HANGAR.half, [ST.Depot]: 2, [ST.Sensor]: 1.5, [ST.Shield]: 1.5 };
+const MODEL_HALF: Record<number, number> = { [ST.Bunker]: HANGAR.half, [ST.Depot]: 2, [ST.Sensor]: 1.5, [ST.Shield]: 1.5, [ST.Turret]: 2.4, [ST.GunSite]: 2.4 };
 const NEUTRAL = [0.62, 0.66, 0.72] as const;
 
 /** Soft, even studio light for reflections. */
@@ -37,6 +37,10 @@ export class ArenaMap {
   private sensors: PieceLayer;
   private dishes: PieceLayer;
   private shields: PieceLayer;
+  private turrets: PieceLayer;
+  private turretGuns: PieceLayer;
+  private gunSites: PieceLayer;
+  private elites: PieceLayer;
   private tower: PieceLayer;
   private crystals: PieceLayer[];
   private layers: PieceLayer[];
@@ -51,9 +55,13 @@ export class ArenaMap {
     this.sensors = new PieceLayer(sensorGeometry(), mat, 64);
     this.dishes = new PieceLayer(dishGeometry(), mat, 64);
     this.shields = new PieceLayer(shieldGeometry(), mat, 64);
+    this.turrets = new PieceLayer(turretGeometry(), mat, 64);
+    this.turretGuns = new PieceLayer(turretGunGeometry(), mat, 64);
+    this.gunSites = new PieceLayer(gunSiteGeometry(), mat, 32);
+    this.elites = new PieceLayer(eliteGeometry(), mat, 64);
     this.tower = new PieceLayer(towerGeometry(WATCHTOWER_RADIUS), mat, 1);
     this.crystals = [1, 3, 5].map((n) => new PieceLayer(crystalGeometry(n), mat, 64));
-    this.layers = [this.hangars, this.aprons, this.depots, this.sensors, this.dishes, this.shields, this.tower, ...this.crystals];
+    this.layers = [this.hangars, this.aprons, this.depots, this.sensors, this.dishes, this.shields, this.turrets, this.turretGuns, this.gunSites, this.elites, this.tower, ...this.crystals];
     scene.add(this.floor.mesh, ...this.layers.map((l) => l.mesh));
   }
 
@@ -64,18 +72,24 @@ export class ArenaMap {
   }
 
   /** `half` is half the footprint. `rise` is construction progress 0..1. `ready` is how close a bunker is to its next unit, 0..1. */
-  addStructure(type: number, x: number, z: number, half: number, col: readonly number[], tone: number, rise: number, time: number, ready = 0): void {
+  addStructure(type: number, x: number, z: number, half: number, col: readonly number[], tone: number, rise: number, time: number, ready = 0, state: { elite?: boolean; aim?: number } = {}): void {
     const k = half / MODEL_HALF[type];
     const h = 0.1 + 0.9 * rise;
     if (type === ST.Bunker) {
       this.hangars.add(x, 0, z, k, h, 0, col, tone, RING_SPAWN[ringAt(x, z)], ready);
       if (rise >= 1) this.aprons.add(x, 0.015, z + APRON_AHEAD * k, k, 1, 0, col, tone);
+      if (state.elite) this.elites.add(x, 0, z, k, h, 0, col, tone);
       this.floor.hold(x, z, col, tone * rise);
     } else if (type === ST.Depot) {
       this.depots.add(x, 0, z, k, h, 0, col, tone);
     } else if (type === ST.Sensor) {
       this.sensors.add(x, 0, z, k, h, 0, col, tone);
       if (rise >= 1) this.dishes.add(x, DISH_HEIGHT * k, z, k, 1, time * 0.7, col, tone);
+    } else if (type === ST.Turret) {
+      this.turrets.add(x, 0, z, k, h, 0, col, tone);
+      this.turretGuns.add(x, 0, z, k, h, state.aim ?? 0, col, tone);
+    } else if (type === ST.GunSite) {
+      this.gunSites.add(x, 0, z, k, h, 0, col, tone);
     } else {
       this.shields.add(x, 0, z, k, h, 0, col, tone);
     }

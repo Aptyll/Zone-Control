@@ -8,6 +8,7 @@ export type Mode =
   | { kind: 'normal' }
   | { kind: 'attack' }
   | { kind: 'build'; struct: number }
+  | { kind: 'repair' }
   | { kind: 'nuke' };
 
 export class Input {
@@ -108,6 +109,10 @@ export class Input {
         case 'build':
           if (this.game.commandBuild(this.mode.struct, wx, wy) && !e.shiftKey) this.setMode({ kind: 'normal' });
           return;
+        case 'repair':
+          this.game.builderSmart(this.game.selectedBuilders(), wx, wy);
+          this.setMode({ kind: 'normal' });
+          return;
         case 'nuke':
           if (this.game.commandNuke(wx, wy)) this.setMode({ kind: 'normal' });
           return;
@@ -165,9 +170,6 @@ export class Input {
     const double = now - (this.lastKeyTime[key] ?? 0) < 350;
     this.lastKeyTime[key] = now;
 
-    // Upgrade menu keys take priority while it is open.
-    if (g.hud?.upgradesOpen && g.hud.handleUpgradeKey(key.toUpperCase())) return;
-
     switch (key) {
       case '1':
         g.selectArmy();
@@ -184,18 +186,10 @@ export class Input {
       case '4':
         g.hud?.toggleUpgrades();
         return;
-      case 'a':
-        if (g.selectionHasArmy()) this.setMode({ kind: 'attack' });
+      case '5':
+        g.selectHowitzers();
+        if (double) g.centerOnSelection();
         return;
-      case 's':
-        g.commandStop();
-        return;
-      case 'd':
-        if (g.selectedHowitzers().length) {
-          g.commandDeploy();
-          return;
-        }
-        break; // D belongs to the builder's card otherwise
       case ' ':
         g.centerOnSelection();
         return;
@@ -207,7 +201,8 @@ export class Input {
         g.hud?.refreshMute();
         return;
     }
-    if (g.selectionHasBuilder()) g.hud?.handleBuilderKey(key.toUpperCase());
+    // everything else belongs to the command card
+    g.hud?.handleCardKey(key.toUpperCase());
   }
 
   update(dt: number): void {

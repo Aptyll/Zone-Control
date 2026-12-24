@@ -167,7 +167,7 @@ export class ForgeUnits {
     if (u.cooldown > this.cooldown[i]) this.sinceShot[i] = 0;
     this.cooldown[i] = u.cooldown;
     // the Builder never shoots; it plays the same clip, on a loop, while it works
-    if (u.type === UT.Builder && speed < F.walkSpeed && (u.order === Order.Build || u.order === Order.Repair || u.order === Order.Channel)) {
+    if (u.type === UT.Builder && speed < F.walkSpeed && (u.order === Order.Build || u.order === Order.Repair)) {
       if (this.sinceShot[i] > l.asset.meta.clips.fire.frames / l.asset.meta.fps) this.sinceShot[i] = 0;
     }
     if (u.hp < this.hp[i] - 0.01) this.flash[i] = F.hitFlash.seconds;

@@ -1,4 +1,4 @@
-import { TUTORIAL } from '../config';
+import { SIM_HZ, STRUCT_STATS, TUTORIAL, UT } from '../config';
 import type { SimEvent } from '../sim/entities';
 import type { World } from '../sim/world';
 import type { TutorialWorld } from './setup';
@@ -25,7 +25,8 @@ export type Anchor =
 export interface TutorialMemory {
   crystal: number;
   nukeAt: { x: number; y: number } | null;
-  nukeFailed: boolean;
+  nukeMissed: boolean;
+  nukeKills: number;
   blastTick: number;
   lostToNuke: number;
   mineralsAtFight: number;
@@ -67,7 +68,7 @@ export class TutorialDirector {
   private actions = new Set<string>();
   private seen = new Set<string>();
   readonly mem: TutorialMemory = {
-    crystal: -1, nukeAt: null, nukeFailed: false, blastTick: -1, lostToNuke: 0, mineralsAtFight: 0, grant: 0,
+    crystal: -1, nukeAt: null, nukeMissed: false, nukeKills: 0, blastTick: -1, lostToNuke: 0, mineralsAtFight: 0, grant: 0,
   };
   readonly log: StepLog[] = [];
   private started = false;
@@ -116,16 +117,14 @@ export class TutorialDirector {
       case 'upgrade':
         if (ev.owner === me) this.seen.add('upgrade');
         break;
-      case 'nukeLaunch':
-        this.seen.add('nukeLaunch');
-        break;
       case 'nukeBlast':
         this.seen.add('nukeBlast');
         this.mem.blastTick = this.world.tick;
+        this.mem.nukeKills = ev.kills;
         break;
       case 'death':
         // detonate() emits nukeBlast first, then the deaths it causes, all in the same tick
-        if (ev.owner === me && ev.type !== 5 && this.world.tick === this.mem.blastTick) this.mem.lostToNuke++;
+        if (ev.owner === me && ev.type !== UT.Builder && this.world.tick === this.mem.blastTick) this.mem.lostToNuke++;
         break;
       case 'structDeath':
         if (ev.owner !== me) this.seen.add('enemyStructDeath');
@@ -138,11 +137,15 @@ export class TutorialDirector {
     const w = this.world;
     for (const s of w.structures) {
       if (!s.alive) continue;
-      if (s.owner === this.tw.human && s.built) s.hp = s.maxHp;
+      if (s.owner !== this.tw.human) continue;
+      if (s.built) s.hp = s.maxHp;
+      // training buildings go up fast, but only while the Builder is at work
+      else if (w.units.some((u) => u.alive && u.buildSite === s.id)) {
+        s.progress = Math.min(0.999, s.progress + (TUTORIAL.buildSpeed - 1) / (STRUCT_STATS[s.type].buildTime * SIM_HZ));
+      }
     }
     const eb = w.structById(this.tw.enemyBunker);
     if (eb && eb.alive) {
-      eb.spawnTimer = 1e9;
       const finalStep = this.indexOf('destroy');
       if (this.phase !== 'complete' && (finalStep < 0 || this.index < finalStep)) eb.hp = eb.maxHp;
     }
