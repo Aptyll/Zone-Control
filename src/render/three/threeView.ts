@@ -9,9 +9,9 @@ import type { SimEvent } from '../../sim/entities';
 import type { World } from '../../sim/world';
 import { Camera } from '../camera';
 import { BarLayer } from './healthBars';
-import { TEAM, TEAM_LIGHT, cornerColor, healthColor } from '../palette';
+import { TEAM, TEAM_LIGHT, barShown, cornerColor, healthColor } from '../palette';
 import { Renderer } from '../renderer';
-import { shakeOffset, spawnFraction, type WorldView } from '../view';
+import { shakeOffset, spawnFraction, type ViewStats, type WorldView } from '../view';
 import { FlashLight } from './flashLight';
 import { FORGE } from './forge/flag';
 import { ArenaMap, studioLight } from './arena';
@@ -255,6 +255,18 @@ export class ThreeView implements WorldView {
     return this.infantry?.has(type) ?? false;
   }
 
+  private gpu: string | null = null;
+
+  stats(): ViewStats {
+    if (this.gpu === null) {
+      const gl = this.gl.getContext();
+      const info = gl.getExtension('WEBGL_debug_renderer_info');
+      this.gpu = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    }
+    const { render } = this.gl.info;
+    return { gpu: this.gpu, width: this.gl.domElement.width, height: this.gl.domElement.height, calls: render.calls, triangles: render.triangles };
+  }
+
   private corners = () => [0, 1, 2, 3].map((k) => rgb(cornerColor(k)));
 
   private readPalette(): void {
@@ -455,7 +467,7 @@ export class ThreeView implements WorldView {
       const max = w.maxHp(u.owner, u.type, u.elite);
       const f = Math.max(0, Math.min(1, u.hp / max));
       const before = (this.lostUnit[i] = Math.max(f, this.lostUnit[i] - hb.drain * dt));
-      if (f < 1) {
+      if (barShown(f)) {
         const fit = forge ? hb.fit[u.type] : undefined;
         const size = forge ? forge.size(u.type) : 1;
         const wide = Math.max(hb.minWidthPx, (fit ? fit.width * size : r * hb.width) * cam.zoom);

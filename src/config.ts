@@ -489,6 +489,24 @@ export const LIMITS = {
   maxProjectiles: 4000,
 };
 
+// ---------------- Performance test ----------------
+/** The fixed heavy scene of src/perf/stress.ts. Changing it makes old measurements incomparable. */
+export const STRESS = {
+  units: 800,
+  /** Unit types in the order they join, repeated. One in twenty is a Howitzer. */
+  mix: [0, 1, 2, 3, 0, 1, 2, 0, 1, 3, 0, 1, 2, 3, 0, 1, 2, 0, 1, 4],
+  /** Distance of each army's front row from the center at the start, and of the soldiers that replace the dead. */
+  startDistance: 6,
+  refillDistance: 9,
+  refillPerTick: 3,
+  /** Extra buildings of the bottom left player as type, tile column, tile row. The other corners get the same, turned. */
+  buildings: [[0, 2, 6], [0, 1, 5], [0, 3, 7], [1, 0, 5], [1, 2, 7], [2, 0, 4], [3, 1, 6], [4, 2, 5]] as Array<[StructType, number, number]>,
+  /** Health of every second bunker, low enough to burn. */
+  burning: 0.2,
+  /** Ticks between nukes on the center. */
+  nukeEvery: 300,
+};
+
 // ---------------- Tutorial ----------------
 // The guided first match (src/tutorial). Positions are world units on the 8x8 tile map (25 units per tile);
 // the human always starts on tile (1, 7), bottom left.

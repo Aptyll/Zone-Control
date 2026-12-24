@@ -58,7 +58,7 @@ export class TypeLayer {
 
   constructor(readonly type: number, readonly asset: UnitAsset) {
     asset.lods.forEach((geo, lod) => {
-      const um = unitMaterial(asset, lod);
+      const um = unitMaterial(type, asset, lod);
       geo.setAttribute('iPose', this.pose);
       geo.setAttribute('iBlend', this.blend);
       geo.setAttribute('iMotion', this.motion);
@@ -157,6 +157,8 @@ interface Corpse {
   vh: number;
   /** Seconds the first flight lasts, 0 for a body that just falls over. */
   flight: number;
+  /** Seconds it lies still before it sinks. */
+  lie: number;
   flip: boolean;
   axis: number;
 }
@@ -218,6 +220,7 @@ export class ForgeUnits {
   private pose = restPose();
   private blasts: Blast[] = [];
   private sparks: Spark[] = [];
+  private bodyColor = [0, 0, 0];
   private corpses: Corpse[] = [];
   private time = 0;
 
@@ -400,7 +403,7 @@ export class ForgeUnits {
     const y = this.y[i];
     // it keeps some of its speed and is knocked along by the last shot
     const body: Corpse = {
-      type, owner: this.owner[i], x, y, yaw: this.yaw[i], age: 0, h: 0, vh: 0, flight: 0, flip: false, axis: 0,
+      type, owner: this.owner[i], x, y, yaw: this.yaw[i], age: 0, h: 0, vh: 0, flight: 0, lie: C.lie, flip: false, axis: 0,
       vx: this.vx[i] * C.keepSpeed + this.fromX[i] * C.knock,
       vy: this.vy[i] * C.keepSpeed + this.fromY[i] * C.knock,
     };
@@ -420,6 +423,19 @@ export class ForgeUnits {
       break;
     }
     this.corpses.push(body);
+    this.thin(x, y);
+  }
+
+  /** Bodies pile up where armies meet. Past the limit around a spot, its oldest body starts to sink. */
+  private thin(x: number, y: number): void {
+    const C = F.corpse;
+    let count = 0;
+    // newest first; bodies are stored in the order they fell
+    for (let k = this.corpses.length - 1; k >= 0; k--) {
+      const b = this.corpses[k];
+      if (b.lie === 0 || Math.abs(b.x - x) > C.near || Math.abs(b.y - y) > C.near) continue;
+      if (++count > C.crowd) b.lie = 0;
+    }
   }
 
   private frame(c: Clip, seconds: number, fps: number): number {
@@ -519,7 +535,7 @@ export class ForgeUnits {
       const l = this.layers[b.type]!;
       const { clips, fps } = l.asset.meta;
       const down = clips.death.frames / fps;
-      const sink = Math.max(0, (b.age - Math.max(down, b.flight) - c.lie) / c.sink);
+      const sink = Math.max(0, (b.age - Math.max(down, b.flight) - b.lie) / c.sink);
       if (sink >= 1) continue;
       this.corpses[keep++] = b;
       if (Math.abs(b.vx) + Math.abs(b.vy) > 0.05) {
@@ -549,11 +565,15 @@ export class ForgeUnits {
       const air = Math.min(b.age, b.flight);
       const t = b.flight ? (air / b.flight) * down * T.pose + Math.max(0, b.age - b.flight) : b.age;
       const turn = b.flip && b.age < b.flight ? air / b.flight : 0;
-      const dark = 1 - (1 - c.darken) * Math.min(1, b.age / down);
+      const fallen = Math.min(1, b.age / down);
+      const dark = 1 - (1 - c.darken) * fallen;
+      const col = team[b.owner];
+      const grey = (col[0] + col[1] + col[2]) / 3;
+      for (let k = 0; k < 3; k++) this.bodyColor[k] = col[k] + (grey - col[k]) * c.fade * fallen;
       q.idle = this.frame(clips.death, t, fps);
       q.tumble = turn * TAU;
       q.axis = b.axis;
-      l.add(b.x, b.h - c.depth * sink * sink, b.y, this.size(b.type), b.yaw, q, team[b.owner], dark);
+      l.add(b.x, b.h - c.depth * sink * sink, b.y, this.size(b.type), b.yaw, q, this.bodyColor, dark);
     }
     this.corpses.length = keep;
     this.blasts.length = 0;

@@ -1,5 +1,6 @@
 import { SIM_HZ, ST, SPAWN, WATCHTOWER, type UnitType } from '../config';
 import type { Game } from '../game';
+import { screenShake } from '../settings/list';
 import type { SimEvent } from '../sim/entities';
 import type { World } from '../sim/world';
 import type { Camera } from './camera';
@@ -7,6 +8,16 @@ import { drawProjectiles, drawUnits } from './drawUnits';
 import { Renderer } from './renderer';
 import { FX } from './three/combat/style';
 import { ThreeView } from './three/threeView';
+
+export interface ViewStats {
+  /** Name of the graphics card, as far as the browser tells. */
+  gpu: string;
+  /** Size of the picture in real pixels. */
+  width: number;
+  height: number;
+  calls: number;
+  triangles: number;
+}
 
 /**
  * The one interface the game talks to for drawing the world. The simulation never sees it.
@@ -24,18 +35,16 @@ export interface WorldView {
   render(game: Game, alpha: number): void;
   /** Sees each simulation event first. Returns true when it draws the effect itself, so the default one is skipped. */
   onSimEvent?(ev: SimEvent, game: Game): boolean;
+  /** What the last frame cost, for the frame rate display. */
+  stats?(): ViewStats;
   /** True when this unit type is drawn with its own muzzle flash and death animation. */
   animates?(type: UnitType): boolean;
 }
 
-/** Set by people whose system asks for less motion: no camera shake for them. */
-const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
-
 /** Screen shake as a camera offset in world units. Applied before drawing and removed after. */
 export function shakeOffset(game: Game): [number, number] {
   const shake = game.effects.shake;
-  if (shake <= 0) return [0, 0];
-  if (calm?.matches) return [0, 0];
+  if (shake <= 0 || !screenShake.value) return [0, 0];
   // a smooth sway that dies out, not a new random spot every frame
   const S = FX.shake;
   const t = game.view.time * S.rate;

@@ -1,5 +1,6 @@
 import { MAP, SENSOR, SIGHT_BLOCK, STRUCT_STATS, ST, UNIT_STATS, WATCHTOWER } from '../config';
 import type { Structure, Unit } from './entities';
+import { sq } from './exact';
 
 /**
  * Per-player fog of war on a coarse grid. "visible" is rebuilt every few ticks from
@@ -56,11 +57,13 @@ export class Fog {
     const y1 = Math.min(w - 1, Math.floor(fy + rc));
     const vents = !overVents && ventsMatter(x, y, radius);
     for (let cy = y0; cy <= y1; cy++) {
-      const dy2 = (cy - fy) ** 2;
+      const dy2 = sq(cy - fy);
       if (dy2 > r2) continue;
       const row = cy * w;
       for (let cx = x0; cx <= x1; cx++) {
-        if ((cx - fx) ** 2 + dy2 > r2) continue;
+        // in a crowd nearly every cell was already seen by someone else; explored is set together with visible
+        if (vis[row + cx]) continue;
+        if (sq(cx - fx) + dy2 > r2) continue;
         if (vents && ventsBetween(x, y, (cx + 0.5) * cs, (cy + 0.5) * cs)) continue;
         vis[row + cx] = 1;
         exp[row + cx] = 1;
@@ -79,7 +82,7 @@ export class Fog {
       const u = units[i];
       if (!u.alive) continue;
       this.stamp(u.owner, u.x, u.y, UNIT_STATS[u.type].sight);
-      if ((u.x - c) ** 2 + (u.y - c) ** 2 <= tr2) this.towerHolders[u.owner] = true;
+      if (sq(u.x - c) + sq(u.y - c) <= tr2) this.towerHolders[u.owner] = true;
     }
     for (const r of this.reveals) this.stamp(r.player, r.x, r.y, r.radius);
     for (const list of this.sensors) list.length = 0;
@@ -135,7 +138,7 @@ export class Fog {
   /** True if one of p's sensor towers detects this position. */
   sensed(p: number, x: number, y: number): boolean {
     const r2 = SENSOR.radius * SENSOR.radius;
-    for (const s of this.sensors[p]) if ((s.x - x) ** 2 + (s.y - y) ** 2 <= r2) return true;
+    for (const s of this.sensors[p]) if (sq(s.x - x) + sq(s.y - y) <= r2) return true;
     return false;
   }
 }
@@ -155,16 +158,27 @@ function ventsBetween(x: number, y: number, tx: number, ty: number): boolean {
   const inside = Math.max(Math.abs(x - C), Math.abs(y - C)) < h;
   const targetInside = Math.max(Math.abs(tx - C), Math.abs(ty - C)) < h;
   if (inside || targetInside) return inside !== targetInside;
-  // both outside: the line is blocked if it passes through the square
+  // both outside: the line is blocked if it passes through the square. Written out per axis, because this runs
+  // for thousands of cells per update and must not create objects.
   let t0 = 0;
   let t1 = 1;
-  for (const [o, d] of [[x - C, tx - x], [y - C, ty - y]]) {
-    if (d === 0) {
-      if (Math.abs(o) >= h) return false;
-      continue;
-    }
-    const a = (-h - o) / d;
-    const b = (h - o) / d;
+  const ox = x - C;
+  const dx = tx - x;
+  if (dx === 0) {
+    if (Math.abs(ox) >= h) return false;
+  } else {
+    const a = (-h - ox) / dx;
+    const b = (h - ox) / dx;
+    t0 = Math.max(t0, Math.min(a, b));
+    t1 = Math.min(t1, Math.max(a, b));
+  }
+  const oy = y - C;
+  const dy = ty - y;
+  if (dy === 0) {
+    if (Math.abs(oy) >= h) return false;
+  } else {
+    const a = (-h - oy) / dy;
+    const b = (h - oy) / dy;
     t0 = Math.max(t0, Math.min(a, b));
     t1 = Math.min(t1, Math.max(a, b));
   }
