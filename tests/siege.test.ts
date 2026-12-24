@@ -90,7 +90,7 @@ describe('Howitzer siege mode', () => {
     expect(u2.lastShotTick).toBeLessThan(0);
   });
 
-  it('turns the gun to the target before it fires, and the shell lands after an arc', () => {
+  it('turns the gun to the target before it fires, and the shell hits at once', () => {
     const w = siegeWorld();
     const u = tank(w);
     deploy(w, u);

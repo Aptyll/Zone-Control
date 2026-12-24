@@ -464,6 +464,7 @@ export class Renderer {
       ctx.beginPath();
       ctx.moveTo(cam.sx(s.x), cam.sy(s.y));
       ctx.lineTo(cam.sx(s.rallyX), cam.sy(s.rallyY));
+      for (const q of s.rallyPath) ctx.lineTo(cam.sx(q.x), cam.sy(q.y));
       ctx.stroke();
       ctx.setLineDash([]);
     }

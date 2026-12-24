@@ -1,5 +1,5 @@
 import {
-  BUILD, COMBAT, CRYSTALS, CRYSTAL_PICKUP_RADIUS, CRYSTAL_SPAWN, DT, GARRISON, INCOME, LIMITS, MAP, MAX_PLAYERS, NUKE,
+  BUILD, COMBAT, CRYSTALS, CRYSTAL_PICKUP_RADIUS, CRYSTAL_SPAWN, DT, GARRISON, INCOME, LIMITS, MAP, MAX_PLAYERS, MAX_WAYPOINTS, NUKE,
   RAIDER_CHARGE, RING_SPAWN, SHIELD, SIEGE, SIM_HZ, SPAWN, ST, START, STIM, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TURRET,
   UNIT_STATS, UPGRADES, UPGRADE_EFFECTS, UT, statsOf, upgradeCost,
   type Difficulty, type StructType, type UnitStats, type UnitType,
@@ -21,7 +21,10 @@ export interface WorldOptions {
 }
 
 export type Command =
-  | { t: 'move'; player: number; units: number[]; x: number; y: number; attack: boolean }
+  /** With `queue`, the units go there after the orders they already have. */
+  | { t: 'move'; player: number; units: number[]; x: number; y: number; attack: boolean; queue?: boolean }
+  /** Walk between here and there, fighting on the way, until told otherwise. */
+  | { t: 'patrol'; player: number; units: number[]; x: number; y: number; queue?: boolean }
   | { t: 'attack'; player: number; units: number[]; target: number; isStruct: boolean }
   | { t: 'stop'; player: number; units: number[]; hold?: boolean }
   | { t: 'deploy'; player: number; units: number[]; on: boolean }
@@ -29,7 +32,7 @@ export type Command =
   | { t: 'garrison'; player: number; units: number[]; bunker: number }
   | { t: 'unload'; player: number; bunkers: number[] }
   /** Rally points belong to bunkers. Without `bunkers`, all of the player's bunkers get this one. */
-  | { t: 'rally'; player: number; x: number; y: number; bunkers?: number[] };
+  | { t: 'rally'; player: number; x: number; y: number; bunkers?: number[]; queue?: boolean };
 
 const TYPES = UNIT_STATS.length;
 /** Index into the per-player stat tables: basic units first, then their elite versions. */
@@ -331,6 +334,8 @@ export class World {
     u.targetIsStruct = false;
     u.forcedTarget = false;
     u.hold = false;
+    u.path = [];
+    u.patrol = false;
     u.acquirePhase = id % COMBAT.acquireEveryTicks;
     u.lastHitTick = -9999;
     u.stuckTicks = 0;
@@ -391,13 +396,31 @@ export class World {
     u.target = -1;
     u.forcedTarget = false;
     u.hold = false;
+    u.path = [];
+    u.patrol = false;
     u.stuckTicks = 0;
+  }
+
+  /** A move order ended: go on to the next stop, or stay. */
+  private arrive(u: Unit): void {
+    const next = u.path.shift();
+    if (!next) {
+      this.setIdle(u);
+      return;
+    }
+    const { path, patrol, goalX, goalY, group } = u;
+    if (patrol) path.push({ x: goalX, y: goalY, attack: true, group });
+    this.orderMove(u, next.x, next.y, next.attack, this.getField(next.x, next.y), next.group, u.groupSize);
+    u.path = path;
+    u.patrol = patrol;
   }
 
   private setIdle(u: Unit): void {
     u.order = Order.Idle;
     u.field = null;
     u.arrived = true;
+    u.path = [];
+    u.patrol = false;
     u.anchorX = u.x;
     u.anchorY = u.y;
     if (u.forcedTarget) {
@@ -428,8 +451,40 @@ export class World {
         const group = this.nextGroup++;
         for (const id of ids) {
           const u = this.units[id];
+          const attack = cmd.attack && u.type !== UT.Builder;
+          if (cmd.queue && (u.order === Order.Move || u.order === Order.AttackMove)) {
+            if (u.path.length < MAX_WAYPOINTS) u.path.push({ x, y, attack, group });
+            continue;
+          }
           if (u.type === UT.Builder) this.cancelBuilderTask(u);
-          this.orderMove(u, x, y, cmd.attack && u.type !== UT.Builder, field, group, ids.length);
+          this.orderMove(u, x, y, attack, field, group, ids.length);
+        }
+        break;
+      }
+      case 'patrol': {
+        const x = clamp(cmd.x, 0.5, MAP.size - 0.5);
+        const y = clamp(cmd.y, 0.5, MAP.size - 0.5);
+        const ids = cmd.units.filter((id) => {
+          const u = this.units[id];
+          return u && u.alive && u.owner === cmd.player && u.inside < 0 && u.type !== UT.Builder;
+        });
+        if (!ids.length) return;
+        const group = this.nextGroup++;
+        // the way back is one shared spot, so the group stays together
+        const back = { x: 0, y: 0, attack: true, group: this.nextGroup++ };
+        for (const id of ids) {
+          back.x += this.units[id].x / ids.length;
+          back.y += this.units[id].y / ids.length;
+        }
+        for (const id of ids) {
+          const u = this.units[id];
+          if (cmd.queue && u.patrol) {
+            if (u.path.length < MAX_WAYPOINTS) u.path.push({ x, y, attack: true, group });
+            continue;
+          }
+          this.orderMove(u, x, y, true, this.getField(x, y), group, ids.length);
+          u.path = [{ ...back }];
+          u.patrol = true;
         }
         break;
       }
@@ -446,6 +501,8 @@ export class World {
           u.targetIsStruct = cmd.isStruct;
           u.forcedTarget = true;
           u.hold = false;
+          u.path = [];
+          u.patrol = false;
           u.field = null;
           u.arrived = false;
         }
@@ -525,6 +582,11 @@ export class World {
         for (const s of this.structures) {
           if (!s.alive || s.owner !== cmd.player || s.type !== ST.Bunker) continue;
           if (cmd.bunkers && !cmd.bunkers.includes(s.id)) continue;
+          if (cmd.queue && s.rallyX >= 0) {
+            if (s.rallyPath.length < MAX_WAYPOINTS - 1) s.rallyPath.push({ x, y, group });
+            continue;
+          }
+          s.rallyPath = [];
           s.rallyX = x;
           s.rallyY = y;
           s.rallyGroup = group;
@@ -706,6 +768,7 @@ export class World {
       this.events.push({ t: 'spawn', owner: s.owner, type, x: u.x, y: u.y });
       if (hasRally) {
         this.orderMove(u, s.rallyX, s.rallyY, true, this.getField(s.rallyX, s.rallyY), s.rallyGroup, 30);
+        u.path = s.rallyPath.map((q) => ({ ...q, attack: true }));
       } else {
         // gather just outside the bunker toward the center
         const gx = s.x + ax * (s.half + 7);
@@ -1332,7 +1395,7 @@ export class World {
     const d = Math.hypot(gx, gy);
     const arriveR = World.arriveRadius(u.groupSize);
     if (d < arriveR || u.arrived) {
-      this.setIdle(u);
+      this.arrive(u);
       u.vx = 0;
       u.vy = 0;
       return;
@@ -1573,12 +1636,13 @@ export class World {
 
   private fireSiege(u: Unit, tx: number, ty: number, mode: typeof SIEGE.mobile): void {
     const deployed = mode === SIEGE.deployed;
+    const instant = deployed && SIEGE.instantShells;
     u.cooldown = Math.round(mode.cooldown * SIM_HZ);
     u.lastShotTick = this.tick;
     const [px, py] = this.turretPivot(u);
     const sx = px + Math.cos(u.turret) * mode.muzzle;
     const sy = py + Math.sin(u.turret) * mode.muzzle;
-    if (deployed && !u.targetIsStruct) {
+    if (deployed && !instant && !u.targetIsStruct) {
       // aimed at the ground where the target is heading, so fast units can still dodge
       const v = this.units[u.target];
       const flight = Math.hypot(tx - sx, ty - sy) / mode.projectileSpeed;
@@ -1596,6 +1660,12 @@ export class World {
     p.shooter = u.id;
     p.launchHeight = mode.muzzleHeight;
     p.arcHeight = Math.hypot(tx - sx, ty - sy) * mode.arc;
+    if (instant) {
+      p.x = p.px = tx;
+      p.y = p.py = ty;
+      p.alive = false;
+      this.impact(p);
+    }
   }
 
   private allocProjectile(): Projectile | null {
