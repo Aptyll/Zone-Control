@@ -236,16 +236,7 @@ A "reduce flashing" option in settings removes the white flash and halves the sh
 
 ## 10. UI style
 
-The HUD layout is **[Spec]** and stays. This is the look. **[Judgment]**
-
-- **Feel:** calm, dark and flat, so the board is always the brightest thing. Panels are `#0D1117` at 85% with a 1 pixel border at 10% white and 8 pixel corners. No gradients, no bevels, no glow on panels.
-- **Type:** one typeface for everything. Use the system UI font stack to keep load time at zero, with tabular numerals for minerals, supply and timers. If a custom face is wanted later, pick one condensed sans and keep the file under 30 KB.
-- **Sizes:** nothing under 13 pixels. Minerals and supply at 20 pixels. Buttons at least 48 pixels square.
-- **Icons are the pieces.** Every unit icon is that unit's top silhouette. The bunker button shows the bunker with the emblem of the ring under the cursor. A player who has looked at the board has already learned the icons.
-- **Color has fixed meanings.** Blue is you. Gold is minerals and cost. Red is danger or "cannot". White is selection. Team colors appear in the HUD only next to a player's name or on the minimap.
-- **Buttons:** hotkey in the top left corner as a keycap, cost in gold at the bottom. Hover lifts the border to 30% white. Press scales to 96% for 60 ms. Unaffordable buttons dim to 45% and show the shortfall in red.
-- **Start screen:** the live board, slowly panning, with AI armies fighting behind one large blue Play button. The game sells itself with motion before the first click.
-- **Minimap:** ring colors, territory tint, units as team-color dots, nuke circles in red, a white frame for the camera.
+The look of the console, minimap, icons and full screens is described in [hud.md](hud.md). It replaced the early proposal that stood here (rounded, translucent blue panels, gold costs), which never matched the Light Lines arena.
 
 ## 11. What this direction needs from the renderer
 
