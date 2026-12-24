@@ -23,6 +23,10 @@ The world is drawn by the three.js renderer in `src/render/three/` (default) or 
 - Never create one three.js object per unit. Add instances to an existing layer (see `layers.ts`).
 - Read `docs/visuals/rendering-tech.md` first.
 
+## Online play
+
+Every browser in an online match runs the simulation itself, so `src/sim` must compute the same bits everywhere: use `src/sim/exact.ts` instead of `Math.hypot`, `sin`, `cos`, `atan2` and `**`, take randomness only from `world.rng`, and give player orders only through `Game.act` with a `Command`. Read `docs/design/online.md` first.
+
 ## Writing style for this project
 
 Noah prefers: no em dashes, honesty about uncertainty, stating assumptions before working, and a short reflection after finishing.

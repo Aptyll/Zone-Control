@@ -1,4 +1,5 @@
 import { MAP } from '../config';
+import { hypot } from './exact';
 
 const SQRT2 = Math.SQRT2;
 const NX = [1, -1, 0, 0, 1, 1, -1, -1];
@@ -280,7 +281,7 @@ export class FlowFieldCache {
         if (best >= 0) {
           const dx = (best % w) - cx;
           const dy = ((best / w) | 0) - cy;
-          const l = Math.hypot(dx, dy);
+          const l = hypot(dx, dy);
           dirX[c] = dx / l;
           dirY[c] = dy / l;
         }
@@ -305,7 +306,7 @@ export class FlowFieldCache {
       }
       const dx = (t % w) - cx;
       const dy = ((t / w) | 0) - cy;
-      const l = Math.hypot(dx, dy);
+      const l = hypot(dx, dy);
       if (l > 0) {
         dirX[c] = dx / l;
         dirY[c] = dy / l;
