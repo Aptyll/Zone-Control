@@ -1,23 +1,21 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import { BUILD, RING_SPAWN, ST, STRUCT_STATS } from '../../../config';
 import type { Structure } from '../../../sim/entities';
-import type { DecalLayer } from '../layers';
-import { DECAL, rgb } from '../layers';
-import { SHEET } from '../forge/siege/puffs';
-import type { SiegeArt } from '../forge/siege/siegeArt';
+import { rnd, type FxKit } from '../combat/kit';
+import { SHEET } from '../combat/puffs';
+import type { FlashLight } from '../flashLight';
+import { rgb } from '../layers';
 import type { ArenaMap } from './index';
 import { BUNKER, PIECES, type PieceName } from './bunker';
 import { ARENA } from './style';
 
 const STEP = Math.PI / 4;
-const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
 const SMOKE = [0.12, 0.122, 0.13] as const;
 const SOOT = [0.045, 0.045, 0.048] as const;
 const ASH = [0.17, 0.172, 0.18] as const;
-const DUST = [0.12, 0.13, 0.15] as const;
 const FIRE = rgb('#ff8a3a');
 
 interface Slot { name: PieceName; yaw: number; /** Share of the build at which it has landed. */ lands: number }
@@ -88,7 +86,7 @@ export class BunkerLife {
   private v = new Vector3();
   private s = new Vector3();
 
-  constructor(private map: ArenaMap, private fx: SiegeArt, private glow: DecalLayer) {}
+  constructor(private map: ArenaMap, private fx: FxKit, private light: FlashLight) {}
 
   reset(): void {
     this.sites.clear();
@@ -164,7 +162,7 @@ export class BunkerLife {
     if (!live) return;
     if (stage === 2) {
       const beat = 0.8 + 0.2 * Math.sin(this.frame * 0.31 + s.id) * Math.sin(this.frame * 0.17);
-      this.glow.add(DECAL.Disc, s.x, 0.05, s.y, s.half * 2, FIRE, D.fireLight * beat, 1, 0.3);
+      this.light.add(s.x - 1, s.y, s.half * 3, FIRE, D.fireLight * beat);
     }
     site.puff -= dt;
     if (site.puff > 0 || !this.fx.ready) return;
@@ -197,7 +195,7 @@ export class BunkerLife {
     const falls = ORDER.filter((slot) => slot.lands <= shown).map((slot, i) => this.fall(slot, i));
     this.wrecks.push({ x: s.x, y: s.y, k: s.half / BUNKER.half, half: s.half, col, symbol: RING_SPAWN[s.ring], tone, age: 0, falls, burst: false, puff: 0 });
     if (!this.fx.ready) return;
-    this.fx.flash(s.x, 1.6, s.y, 5, 0.3, 50);
+    this.fx.flash(s.x, 1.6, s.y, 3.4, 0.3, 30);
   }
 
   /** How one piece comes down. Walls lean in already, so most fall in; the blast throws a few out. */
@@ -205,29 +203,37 @@ export class BunkerLife {
     const f: Fall = { slot, delay: ARENA.collapse.burst + rnd(0, 0.16), time: rnd(0.55, 0.8), to: new Vector3(), turn: new Euler(), hop: 0, thud: false };
     if (slot.name === 'side') {
       if (i % 3 === 1) {
-        f.to.set(rnd(-0.4, 0.4), 0.05, rnd(0.1, 0.7));
-        f.turn.set(rnd(2.08, 2.2), rnd(-0.3, 0.3), 0);
+        // thrown onto its face, outside the foundation
+        f.to.set(rnd(-0.5, 0.5), 0.05, rnd(0.2, 1.1));
+        f.turn.set(rnd(2.05, 2.25), rnd(-0.6, 0.6), rnd(-0.15, 0.15));
       } else {
-        f.to.set(rnd(-0.2, 0.2), rnd(-0.08, 0.02), rnd(-0.3, 0.1));
-        f.turn.set(rnd(-1.0, -0.72), rnd(-0.2, 0.2), rnd(-0.1, 0.1));
+        // slides down into the middle at its own angle
+        f.to.set(rnd(-0.4, 0.4), rnd(-0.35, -0.1), rnd(-1.0, 0));
+        f.turn.set(rnd(-1.25, -0.55), rnd(-0.6, 0.6), rnd(-0.35, 0.35));
       }
     } else if (slot.name === 'rib') {
-      const out = i % 2 ? rnd(0.6, 2.1) : rnd(-0.6, 0.3);
-      f.to.set(rnd(-0.5, 0.5), -0.55, out);
-      f.turn.set(rnd(-0.2, 0.2), rnd(-0.9, 0.9), (Math.random() < 0.5 ? -1 : 1) * rnd(1.35, 1.6));
-      f.hop = i % 2 ? rnd(0.8, 2.2) : 0.3;
+      const far = i % 2 === 0;
+      f.to.set(rnd(-0.9, 0.9), far ? -0.5 : -0.75, far ? rnd(0.7, 2.4) : rnd(-1.5, -0.4));
+      f.turn.set(rnd(-0.35, 0.35), rnd(-1.4, 1.4), (Math.random() < 0.5 ? -1 : 1) * rnd(1.2, 1.7));
+      f.hop = far ? rnd(1, 2.4) : 0.3;
     } else if (slot.name === 'gate') {
       f.delay += 0.2;
-      f.to.set(0.1, -0.95, 0.15);
-      f.turn.set(0.16, 0.1, -0.14);
-    } else if (slot.name === 'roofLeft' || slot.name === 'roofRight') {
-      const side = slot.name === 'roofLeft' ? -1 : 1;
-      f.time = 0.75;
-      f.to.set(side * rnd(0.25, 0.5), -1.42, rnd(-0.3, 0.3));
-      f.turn.set(rnd(-0.12, 0.12), rnd(-0.25, 0.25), side * rnd(0.12, 0.24));
-      f.hop = rnd(0.7, 1.1);
+      f.to.set(rnd(-0.2, 0.2), -1.05, 0.2);
+      f.turn.set(rnd(0.15, 0.3), rnd(-0.15, 0.15), (Math.random() < 0.5 ? -1 : 1) * rnd(0.16, 0.3));
+    } else if (slot.name === 'roofLeft') {
+      // one half breaks through the middle, the other slides off over the wall
+      f.time = 0.7;
+      f.to.set(rnd(-0.2, 0.1), -1.35, rnd(-0.6, -0.2));
+      f.turn.set(rnd(-0.35, -0.2), rnd(0.3, 0.6), rnd(-0.5, -0.32));
+      f.hop = 0.5;
+    } else if (slot.name === 'roofRight') {
+      f.time = 0.9;
+      f.to.set(rnd(1.2, 1.7), -1.4, rnd(0.2, 0.8));
+      f.turn.set(rnd(0, 0.15), rnd(-0.9, -0.5), rnd(-0.3, -0.18));
+      f.hop = 1.5;
     } else if (slot.name === 'core') {
-      f.to.set(0, -0.75, 0);
+      f.to.set(0, -0.6, 0);
+      f.turn.set(0.15, 0, 0.12);
     }
     return f;
   }
@@ -243,6 +249,8 @@ export class BunkerLife {
       if (!inView(w.x, w.y)) continue;
       const sink = clamp((w.age - C.seconds + C.sink) / C.sink);
       const burnt = w.tone * (1 + (C.tone - 1) * smooth(clamp((w.age - C.burst) / C.char)));
+      const char = 1 - (1 - C.paint) * smooth(clamp((w.age - C.burst) / C.char));
+      const paint = w.col.map((v) => v * char);
       if (!w.burst && w.age >= C.burst) {
         w.burst = true;
         this.blast(w);
@@ -254,10 +262,10 @@ export class BunkerLife {
         this.v.y = f.to.y * drop + f.hop * 4 * t * (1 - t) - 1.1 * sink ** 1.5;
         this.put(f.slot, w.x, w.y, w.k, this.v, this.e.set(f.turn.x * drop, f.turn.y * t, f.turn.z * drop), 1);
         // fire inside lights the slits until the walls are down
-        this.map.addPiece(f.slot.name, this.m, w.col, burnt, w.symbol, t < 1 ? 1 : 0);
+        this.map.addPiece(f.slot.name, this.m, paint, burnt, w.symbol, t < 1 ? 1 : 0);
         if (t < 1 || f.thud) continue;
         f.thud = true;
-        this.thud(w.x + 0, w.y, w.k, f.slot, 3, 5, f.to);
+        this.thud(w.x, w.y, w.k, f.slot, 3, 5, f.to);
       }
       this.map.addSite(w.x, w.y, w.half, w.col, w.tone * (1 - sink), 0);
       this.smolder(w, dt);
@@ -268,13 +276,13 @@ export class BunkerLife {
     const fx = this.fx;
     if (!fx.ready) return;
     const { x, y, k } = w;
-    fx.flash(x, 1.8, y, 9, 0.55, 90);
+    fx.flash(x, 1.8, y, 6.5, 0.45, 60);
     fx.fireball(x, 1.6 * k, y, 6.5, 1.9, 0, 0, 0, 1.0, 1.25);
     for (let i = 0; i < 6; i++) {
       const a = (i + rnd(-0.3, 0.3)) * (Math.PI / 3);
       fx.fireball(x + Math.cos(a) * 1.9 * k, rnd(0.8, 1.5) * k, y + Math.sin(a) * 1.9 * k, rnd(2.4, 3.6), rnd(1.3, 1.9), rnd(0, 0.35), Math.cos(a) * 1.6, Math.sin(a) * 1.6, rnd(0.8, 1.6), 1.15);
     }
-    fx.dust.add({ x, z: y, radius: w.half * 2.9, life: 2.4, alpha: 0.75, color: DUST });
+    fx.dust.add({ x, z: y, radius: w.half * 2.9, life: 2.4, alpha: 0.75, color: this.fx.soil.dust });
     for (let i = 0; i < 26; i++) {
       const a = rnd(0, Math.PI * 2);
       const v = rnd(3, 10);
@@ -293,7 +301,7 @@ export class BunkerLife {
     const C = ARENA.collapse;
     const heat = 1 - w.age / (C.seconds - C.sink);
     if (heat <= 0 || w.age < 0.6) return;
-    this.glow.add(DECAL.Disc, w.x, 0.05, w.y, w.half * 1.9, FIRE, 0.32 * heat ** 2, 1, 0.2);
+    this.light.add(w.x, w.y, w.half * 3, FIRE, C.fireLight * heat ** 2);
     w.puff -= dt;
     if (w.puff > 0 || !this.fx.ready) return;
     w.puff = 0.1 + (1 - heat) * 0.3;
@@ -309,7 +317,7 @@ export class BunkerLife {
       const [px, , pz] = this.at(x, y, k, slot, rnd(-0.8, 0.8), 0, shift);
       this.fx.puffs.spawn({
         sheet: SHEET.Puff, x: px, y: 0.15, z: pz, vx: (px - x) * rnd(0.2, 0.6), vy: rnd(0.2, 0.6), vz: (pz - y) * rnd(0.2, 0.6), drag: 2.5, life: rnd(0.7, 1.3),
-        size: rnd(0.4, 0.8), grow: rnd(0.7, 1.4), turn: rnd(-3, 3), from: 0.1, to: 1, alpha: 0.4, color: DUST,
+        size: rnd(0.4, 0.8), grow: rnd(0.7, 1.4), turn: rnd(-3, 3), from: 0.1, to: 1, alpha: 0.4, color: this.fx.soil.dust,
       });
     }
     for (let i = 0; i < sparks; i++) {

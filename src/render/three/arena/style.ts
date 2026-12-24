@@ -1,3 +1,5 @@
+import { UT } from '../../../config';
+
 /**
  * Every look number of the Light Lines arena (Noah's pick, 2026-12-24): a dim, satin training
  * floor that stays quieter than the units on it. Colors are what the surface is painted, before light.
@@ -47,6 +49,24 @@ export const ARENA = {
   pool: { radius: 2.0, behind: 0.5, alphaNear: 0.1, alphaFar: 0.34, near: 24, far: 5.5 },
   /** Dark contact patch under a figure. It fades with the same zoom range, so it does not swallow a figure that is a few pixels tall. `building` is the shade around a bunker. */
   contact: { near: 0.5, far: 0.05, building: 0.55 },
+  /**
+   * Light that shots and blasts throw on the floor and on whatever stands near (see `flashLight.ts`). `strength` 1 is
+   * about as bright as the sun. Radii of blasts are multiples of the blast's own size. Nothing here is ever always on.
+   */
+  flash: {
+    color: '#ffb469',
+    /** How far ahead of the shooter the light sits. */
+    ahead: 1.1,
+    shot: {
+      [UT.Trooper]: { radius: 3.2, strength: 1.5, seconds: 0.11 },
+      [UT.Raider]: { radius: 2.8, strength: 1.2, seconds: 0.09 },
+      [UT.Brute]: { radius: 4.4, strength: 2.4, seconds: 0.16 },
+      [UT.Sniper]: { radius: 4.6, strength: 2.6, seconds: 0.13 },
+    } as Record<number, { radius: number; strength: number; seconds: number }>,
+    blast: { radius: 2.6, strength: 5, seconds: 0.45 },
+    collapse: { radius: 3.4, strength: 6, seconds: 1.1 },
+    nuke: { radius: 2.4, strength: 10, seconds: 2.4 },
+  },
   /** Brightness of the gem over the watchtower, with and without a holder. */
   towerGem: { held: 1.3, neutral: 0.55 },
 
@@ -79,12 +99,14 @@ export const ARENA = {
   assembly: { drop: 1.1, height: 3.2, power: 0.7, weld: 0.22 },
   /**
    * A damaged bunker. Under each share of its health in `stages` it looks worse: thin smoke, then dark smoke and
-   * burnt holes, then open fire. `every` is the seconds between puffs per stage.
+   * burnt holes, then open fire. `every` is the seconds between puffs per stage,
+   * `fireLight` how strongly the fire lights the floor (see `flash`).
    */
-  damage: { stages: [0.75, 0.5, 0.25], every: [0.3, 0.17, 0.1], fireLight: 0.15 },
+  damage: { stages: [0.75, 0.5, 0.25], every: [0.3, 0.17, 0.1], fireLight: 0.9 },
   /**
    * A bunker coming down: the walls give way at `burst` seconds, the wreck lies there cooling and then sinks into the
-   * floor during the last `sink` of its `seconds`. It lies low because units can walk there at once. `tone` is how dark it burns.
+   * floor during the last `sink` of its `seconds`. It lies low because units can walk there at once. `tone` is how dark
+   * it burns, `paint` how much of its team color is left, `char` how long that takes.
    */
-  collapse: { burst: 0.14, seconds: 14, sink: 2.2, tone: 0.42, char: 1.4 },
+  collapse: { burst: 0.14, seconds: 14, sink: 2.2, tone: 0.6, paint: 0.4, char: 1.4, fireLight: 1.6 },
 } as const;
