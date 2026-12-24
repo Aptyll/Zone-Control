@@ -10,6 +10,12 @@ import type { Command } from '../sim/world';
  * See docs/design/online.md.
  */
 
+/**
+ * Raise this with every change that makes the same orders play out differently: rules, numbers, computer players or
+ * these messages.
+ */
+export const PROTOCOL = 1;
+
 /** Simulation ticks per message from the server's clock. */
 export const TURN_TICKS = 2;
 /** How often a browser reports how far it is, in real milliseconds. */
@@ -65,8 +71,12 @@ export type ServerMessage =
   | { t: 'error'; why: 'missing' | 'started' | 'full' | 'taken' | 'version' };
 
 export type ClientMessage =
-  /** `have`: the last tick this browser received, when it reconnects to a match it is still showing. */
-  | { t: 'join'; v: string; token: string; name: string; create?: { mode: Mode; difficulty: Difficulty }; have?: number }
+  /**
+   * `token` is this tab's secret for its seat. `before` is the one an earlier tab of this browser used, so somebody
+   * who closed the tab gets their seat back, while two tabs open at once stay two players.
+   * `v` is `PROTOCOL`: an old page that is still open must not play against a newer one.
+   * `have`: the last tick this browser received, when it reconnects to a match it is still showing. */
+  | { t: 'join'; v: string; token: string; before?: string; name: string; create?: { mode: Mode; difficulty: Difficulty }; have?: number }
   | { t: 'name'; name: string }
   | { t: 'seat'; seat: number }
   | { t: 'set'; mode?: Mode; difficulty?: Difficulty }

@@ -11,6 +11,7 @@ import { AIController } from './sim/ai';
 import { startPositions } from './sim/map';
 import { FrameLog } from './perf/frameLog';
 import { FX } from './render/three/combat/style';
+import type { OnlineMatch } from './net/session';
 import { keyFor, keyLabel } from './settings/keys';
 import { report } from './report';
 import type { Hud } from './ui/hud';
@@ -43,6 +44,8 @@ export class Game {
   audio: Sfx | null = null;
   /** The player this browser controls. */
   human = 0;
+  /** The match with other people that is on screen, or null when playing alone. */
+  online: OnlineMatch | null = null;
   private toldDeploy = false;
   /** The player's nukes of the current step: each shows one number for all the soldiers it killed. */
   private nukeRewards: Array<{ x: number; y: number; sum: number; label: FloatingText | null }> = [];
@@ -107,11 +110,41 @@ export class Game {
     if (this.scenario !== scenario) this.scenario?.dispose?.();
     this.scenario = scenario;
     this.options = { ...this.options, ...options };
+    this.online?.leave();
+    this.online = null;
+    this.human = 0;
     this.show(this.createWorld());
   }
 
-  /** Gives an order for the human. False when it was refused. */
+  /** Shows a match that other people play too. Its orders and its clock come from the match server. */
+  startOnline(match: OnlineMatch): void {
+    this.endScenario();
+    const { x, y, zoom } = this.cam;
+    const back = this.playing && this.online?.setup.seed === match.setup.seed; // the same match, played again to catch up
+    this.online = match;
+    this.human = match.seat;
+    this.ais = [];
+    setPalette(match.setup.mode);
+    this.show(match.sim.world);
+    if (back) Object.assign(this.cam, { x, y, zoom });
+  }
+
+  /** Puts an online match away. Something else has to be shown next: the lobby or the start screen. */
+  endOnline(): void {
+    if (!this.online) return;
+    this.clearSelection();
+    this.input.setMode({ kind: 'normal' });
+    this.online = null;
+    this.playing = false;
+    this.human = 0;
+  }
+
+  /** Gives an order for the human. False when it was refused; online that is only known a moment later. */
   act(cmd: Command): boolean {
+    if (this.online) {
+      this.online.order(cmd);
+      return true;
+    }
     if (isInstant(cmd)) return this.world.perform(cmd);
     this.world.issue(cmd);
     return true;
@@ -179,6 +212,10 @@ export class Game {
 
   togglePause(): void {
     if (!this.playing) return;
+    if (this.online) {
+      this.hud?.toggleOnlineMenu(); // nobody may stop the clock for everyone else
+      return;
+    }
     this.paused = !this.paused;
     this.hud?.onPause(this.paused);
   }
@@ -193,8 +230,13 @@ export class Game {
     if (dt > 0.25) dt = 0.25; // avoid a spiral of death after tab switches
     this.input.update(dt);
     this.loading?.update(this);
-    const live = this.playing && !this.paused && !this.waiting;
-    if (live) {
+    const live = this.online !== null || (this.playing && !this.paused && !this.waiting);
+    if (this.playing && this.online) {
+      const s0 = performance.now();
+      this.acc = this.online.advance(dt, () => this.afterStep()) * DT;
+      sm = performance.now() - s0;
+      this.simMs = this.simMs * 0.9 + sm * 0.1;
+    } else if (live) {
       this.acc += dt * this.speed * GAME_SPEED;
       const s0 = performance.now();
       let steps = 0;
@@ -878,7 +920,10 @@ export class Game {
   commandBuild(struct: number, x: number, y: number): boolean {
     const builders = this.selectedBuilders();
     if (!builders.length) return false;
-    const ok = this.act({ t: 'build', player: this.human, builder: builders[0], struct, x, y });
+    // online the answer takes a moment, so say at once when it cannot work
+    const err = this.online ? this.world.buildError(this.human, builders[0], struct, x, y) : '';
+    if (err) this.hud?.notice(err, 'warn');
+    const ok = !err && this.act({ t: 'build', player: this.human, builder: builders[0], struct, x, y });
     if (ok) {
       this.audio?.order();
       this.effects.marker(x, y, 'go');
