@@ -963,7 +963,7 @@ export class Game {
     const builders = this.selectedBuilders();
     if (!builders.length) return false;
     // online the answer takes a moment, so say at once when it cannot work
-    const err = this.online ? this.world.buildError(this.human, builders[0], struct, x, y) : '';
+    const err = this.online ? this.world.buildError(this.world.units[builders[0]].owner, builders[0], struct, x, y) : '';
     if (err) this.hud?.notice(err, 'warn');
     const ok = !err && this.act({ t: 'build', player: this.human, builder: builders[0], struct, x, y });
     if (ok) {

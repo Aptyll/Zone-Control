@@ -20,7 +20,7 @@ export class LocalRooms implements RoomDirectory {
   onEvent: RoomDirectory['onEvent'] = () => {};
   private readonly rooms = new Map<string, Room>();
 
-  constructor(private readonly version = '', private readonly clock: () => number = Date.now) {}
+  constructor(private readonly clock: () => number = Date.now) {}
 
   get size(): number {
     return this.rooms.size;
@@ -32,7 +32,7 @@ export class LocalRooms implements RoomDirectory {
     const room = new Room(code);
     room.report = (e) => this.onEvent(code, e);
     this.rooms.set(code, room);
-    room.open(match, this.version, this.clock());
+    room.open(match, this.clock());
     return code;
   }
 

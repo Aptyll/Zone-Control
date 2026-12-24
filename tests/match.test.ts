@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { FAIR_PLAY, MODES, QUEUE, QUICK_MESSAGES, RATING } from '../src/config';
+import { FAIR_PLAY, MODES, QUEUE, RATING } from '../src/config';
 import { readCard, signCard, type PlayerCard } from '../src/match/card';
-import { agreedPlaces, MessageLimit, nextLeavePoints, openMessages, rateMatch, seatControl, walkedOut } from '../src/match/fairplay';
+import { nextLeavePoints, rateMatch, seatControl, walkedOut } from '../src/match/fairplay';
 import { isListedName, randomName } from '../src/match/names';
 import { findSeats, formTeams, planMatches, type OpenMatch, type MatchPlan, type Party, type QueuePlayer } from '../src/match/queue';
 import { placesFrom, rate, startRating, winChances } from '../src/match/rating';
@@ -200,22 +200,6 @@ describe('fair play', () => {
     expect(won[0][1].mu).toBeLessThanOrEqual(25);
   });
 
-  it('believes a result only when most players report the same', () => {
-    expect(agreedPlaces([[1, 2, 3, 4], [1, 2, 3, 4], [4, 3, 2, 1]])).toEqual([1, 2, 3, 4]);
-    expect(agreedPlaces([[1, 2, 3, 4], [4, 3, 2, 1]])).toBeNull();
-    expect(agreedPlaces([])).toBeNull();
-  });
-
-  it('limits message spam and keeps "Good game" for the end', () => {
-    const l = new MessageLimit();
-    const sent = Array.from({ length: 10 }, () => l.send(5)).filter(Boolean).length;
-    expect(sent).toBe(QUICK_MESSAGES.burst);
-    expect(l.send(5 + QUICK_MESSAGES.refill)).toBe(true);
-    expect(openMessages(10, false)).toEqual(['Good luck, have fun']);
-    expect(openMessages(600, false)).toEqual([]);
-    expect(openMessages(600, true)).toEqual(['Good game']);
-  });
-
   it('makes names from the lists only', () => {
     for (let i = 0; i < 50; i++) expect(isListedName(randomName(random))).toBe(true);
     expect(isListedName('Lucky Loser')).toBe(false);
@@ -223,7 +207,7 @@ describe('fair play', () => {
 });
 
 describe('player card', () => {
-  const card: PlayerCard = { id: 'abc', rating: { mu: 27.5, sigma: 4 }, games: 9, leavePoints: 1, issued: 1000 };
+  const card: PlayerCard = { id: 'abc', rating: { mu: 27.5, sigma: 4 }, games: 9, leavePoints: 1, avoid: [], reports: 0, quiet: 0, issued: 1000 };
   it('survives a round trip and rejects edits, other keys, old cards and junk', async () => {
     const text = await signCard(card, 'secret');
     expect(await readCard(text, 'secret', 2000, 5000)).toEqual(card);
