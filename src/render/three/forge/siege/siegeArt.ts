@@ -12,6 +12,16 @@ import { MARK, MarkLayer } from './marks';
 import { PuffLayer, SHEET } from './puffs';
 import { TankLayer, type TankPose } from './tankLayer';
 
+/** What shells throw up from the ground, and whether wheels leave tracks in it. */
+export interface Soil {
+  dust: readonly [number, number, number];
+  dirt: readonly [number, number, number];
+  tracks: boolean;
+}
+
+/** The part of a unit the drawing code needs. A siege Howitzer has all of it already. */
+type Pose = Pick<Unit, 'id' | 'px' | 'x' | 'py' | 'y' | 'pFacing' | 'facing' | 'pTurret' | 'turret' | 'pSiege' | 'siege' | 'lastShotTick'> & { cooldown: number; tick: number };
+
 /** Remembered between frames for each Howitzer on the map. */
 interface Rig {
   x: number;
@@ -44,8 +54,6 @@ interface Wreck extends TankPose {
 interface Spark { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; width: number; hot: number }
 interface Flash { x: number; y: number; z: number; age: number; life: number; size: number; power: number }
 
-const DUST = [0.235, 0.195, 0.150] as const;
-const DIRT = [0.105, 0.080, 0.060] as const;
 const SMOKE = [0.105, 0.100, 0.097] as const;
 const PALE = [0.33, 0.32, 0.31] as const;
 const SOOT = [0.055, 0.052, 0.052] as const;
@@ -76,7 +84,7 @@ const one = new Vector3(1, 1, 1);
 const X = new Vector3(1, 0, 0);
 
 /**
- * Draws Howitzers, their shells and everything they do to the ground, under `?art=forge`.
+ * Draws Howitzers, their shells and everything they do to the ground, with or without siege mode.
  * It only reads the simulation. If the files are still loading (or fail), `ready` stays false and the
  * caller keeps drawing the default Howitzer.
  */
@@ -104,7 +112,10 @@ export class SiegeArt {
   private frame = 0;
   private close = false;
 
-  constructor(private scene: Scene, private pitch: number) {
+  /** Plain Howitzers have no turret or shot time in the simulation, so their pose is worked out here. */
+  private plain = new Map<number, Pose>();
+
+  constructor(private scene: Scene, private pitch: number, private soil: Soil) {
     for (const l of this.lamps) scene.add(l);
     this.shade.mesh.renderOrder = 1;
     this.light.mesh.renderOrder = 6;
@@ -134,6 +145,7 @@ export class SiegeArt {
 
   reset(): void {
     this.rigs.clear();
+    this.plain.clear();
     this.trails.clear();
     this.wrecks.length = this.sparks.length = this.flashes.length = 0;
     if (!this.ready) return;
@@ -180,10 +192,11 @@ export class SiegeArt {
       const u = w.units[i];
       if (!u.alive || u.type !== UT.Howitzer) continue;
       const visible = game.unitVisible(i);
-      this.howitzer(u, now, alpha, dt, team[u.owner], visible, onView, game.unitSensorOnly(i), u.hp / w.maxHp(u.owner, u.type),
+      this.howitzer(w.siege ? u : this.pose(u, w.tick), now, alpha, dt, team[u.owner], visible, onView, game.unitSensorOnly(i), u.hp / w.maxHp(u.owner, u.type),
         u.target < 0 ? null : u.targetIsStruct ? w.structures[u.target] : w.units[u.target]);
     }
     for (const [id, r] of this.rigs) if (r.seen !== this.frame) this.rigs.delete(id);
+    for (const id of this.plain.keys()) if (!this.rigs.has(id)) this.plain.delete(id);
 
     this.drawWrecks(dt, onView);
     this.drawShells(game, alpha, seen, team);
@@ -201,8 +214,36 @@ export class SiegeArt {
 
   // ------------------------------------------------------------------ the vehicle
 
+  /** Without siege mode a Howitzer only has a facing: the hull follows its travel and the gun its facing. */
+  private pose(u: Unit, tick: number): Pose {
+    let p = this.plain.get(u.id);
+    if (!p || Math.hypot(p.x - u.px, p.y - u.py) > 3) {
+      p = { id: u.id, px: u.px, x: u.x, py: u.py, y: u.y, pFacing: u.facing, facing: u.facing, pTurret: u.facing, turret: u.facing, pSiege: 0, siege: 0, lastShotTick: -9999, cooldown: u.cooldown, tick };
+      this.plain.set(u.id, p);
+    }
+    if (p.tick !== tick) {
+      const dt = Math.min(6, Math.max(1, tick - p.tick)) * DT;
+      const turn = (from: number, to: number, rate: number) => from + Math.max(-rate * dt, Math.min(rate * dt, angleDiff(from, to)));
+      const dx = u.x - u.px;
+      const dy = u.y - u.py;
+      const moving = Math.hypot(dx, dy) > 0.02;
+      p.pFacing = p.facing;
+      p.pTurret = p.turret;
+      if (moving) p.facing = turn(p.facing, Math.atan2(dy, dx), SIEGE.hullTurnRate);
+      p.turret = turn(p.turret, u.target >= 0 ? u.facing : p.facing, SIEGE.mobile.turretRate * 2);
+      if (u.cooldown > p.cooldown) {
+        p.lastShotTick = tick;
+        p.pTurret = p.turret = u.facing; // the shell leaves along the simulation's facing, so the gun must point there
+      }
+      p.cooldown = u.cooldown;
+      p.tick = tick;
+    }
+    p.px = u.px; p.x = u.x; p.py = u.py; p.y = u.y;
+    return p;
+  }
+
   private howitzer(
-    u: Unit, now: number, alpha: number, dt: number, color: readonly number[], visible: boolean,
+    u: Omit<Pose, 'cooldown' | 'tick'>, now: number, alpha: number, dt: number, color: readonly number[], visible: boolean,
     onView: (x: number, z: number) => boolean, sensorOnly: boolean, health: number, target: { x: number; y: number } | null,
   ): void {
     const x = lerp(u.px, u.x, alpha);
@@ -264,7 +305,7 @@ export class SiegeArt {
       const s = Math.random() < 0.5 ? 1 : -1;
       this.puffs.spawn({
         sheet: SHEET.Puff, x: x - cs * 1.5 - sn * s * 0.9, y: 0.16, z: z - sn * 1.5 + cs * s * 0.9, vx: -cs * 0.5, vz: -sn * 0.5, vy: 0.3,
-        life: rnd(0.9, 1.5), size: 0.45, grow: 1.1, turn: rnd(-0.5, 0.5), from: 0.05, to: 0.9, alpha: 0.26, color: DUST,
+        life: rnd(0.9, 1.5), size: 0.45, grow: 1.1, turn: rnd(-0.5, 0.5), from: 0.05, to: 0.9, alpha: 0.26, color: this.soil.dust,
       });
     }
     r.smoke -= dt;
@@ -339,6 +380,7 @@ export class SiegeArt {
   }
 
   private treads(r: Rig, along: number, cs: number, sn: number): void {
+    if (!this.soil.tracks) return;
     r.tread += Math.abs(along);
     if (r.tread < LOOK.tracks.spacing) return;
     r.tread = 0;
@@ -370,13 +412,13 @@ export class SiegeArt {
     const at = (fx: number, side: number): [number, number] => [r.x + cs * fx - sn * side, r.z + sn * fx + cs * side];
     const thud = (fx: number, side: number, radius: number, billows: number, yaw: number, bias: number) => {
       const [x, z] = at(fx, side);
-      this.dust.add({ x, z, radius, life: 1.1, alpha: 0.6, color: DUST, yaw, bias });
+      this.dust.add({ x, z, radius, life: 1.1, alpha: 0.6, color: this.soil.dust, yaw, bias });
       for (let i = 0; i < billows; i++) {
         const a = yaw + rnd(-1.3, 1.3);
         const v = rnd(0.5, 1.5);
         this.puffs.spawn({
           sheet: SHEET.Puff, x, y: 0.12, z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: rnd(0.15, 0.5), drag: 3,
-          life: rnd(0.7, 1.4), size: rnd(0.2, 0.45), grow: rnd(0.4, 0.9), turn: rnd(-3, 3), from: 0.1, to: 1, alpha: 0.34, color: DUST,
+          life: rnd(0.7, 1.4), size: rnd(0.2, 0.45), grow: rnd(0.4, 0.9), turn: rnd(-3, 3), from: 0.1, to: 1, alpha: 0.34, color: this.soil.dust,
         });
       }
     };
@@ -444,7 +486,7 @@ export class SiegeArt {
     // the pressure wave lifts dust in front of the gun, not all around it
     const reach = big ? 1.9 : 2.3;
     this.dust.add({
-      x: r.x + Math.cos(m.yaw) * reach, z: r.z + Math.sin(m.yaw) * reach, radius: big ? 3.6 : 1.9, life: big ? 1.5 : 0.9, alpha: big ? 0.62 : 0.42, color: DUST,
+      x: r.x + Math.cos(m.yaw) * reach, z: r.z + Math.sin(m.yaw) * reach, radius: big ? 3.6 : 1.9, life: big ? 1.5 : 0.9, alpha: big ? 0.62 : 0.42, color: this.soil.dust,
       yaw: m.yaw, bias: 0.75, delay: 0.03,
     });
     for (let i = 0; i < (big ? 14 : 6); i++) {
@@ -456,7 +498,7 @@ export class SiegeArt {
       for (const s of [1, -1]) {
         this.dust.add({
           x: r.x - Math.cos(r.hull) * 3.1 - Math.sin(r.hull) * s * 1.82, z: r.z - Math.sin(r.hull) * 3.1 + Math.cos(r.hull) * s * 1.82,
-          radius: 0.95, life: 0.9, alpha: 0.5, color: DUST, yaw: r.hull + Math.PI, bias: 0.6, delay: 0.04,
+          radius: 0.95, life: 0.9, alpha: 0.5, color: this.soil.dust, yaw: r.hull + Math.PI, bias: 0.6, delay: 0.04,
         });
       }
       const back = 0.95;
@@ -475,7 +517,7 @@ export class SiegeArt {
         sheet: SHEET.Puff, x: x + Math.cos(angle) * out * t, y: 0.15 + up * t - 6 * t * t, z: z + Math.sin(angle) * out * t,
         vx: Math.cos(angle) * out * 0.35, vz: Math.sin(angle) * out * 0.35, vy: up * 0.25 - 3 * t, lift: -3.5, drag: 1.6,
         delay: t * 0.7, life: rnd(0.55, 0.95) * (1.1 - 0.3 * f), size: lerp(0.62, 0.16, f) * k, grow: lerp(1.0, 0.45, f) * k, turn: rnd(-3, 3), from: 0.04, to: 0.42,
-        alpha: lerp(0.62, 0.36, f), color: DIRT, fadeTo: DIRT,
+        alpha: lerp(0.62, 0.36, f), color: this.soil.dirt, fadeTo: this.soil.dirt,
       });
     }
   }
@@ -501,14 +543,14 @@ export class SiegeArt {
     }
     const fingers = big ? 7 : 3;
     for (let i = 0; i < fingers; i++) this.streamer(x, z, a0 + (i / fingers) * 6.283 + rnd(-0.4, 0.4), rnd(2.5, 7.5) * Math.sqrt(k), rnd(3.2, 7.5) * Math.sqrt(k), k);
-    this.dust.add({ x, z, radius: 4.3 * k, life: big ? 2.0 : 1.0, alpha: big ? 0.78 : 0.5, color: DUST, yaw: a0, bias: 0.15 });
+    this.dust.add({ x, z, radius: 4.3 * k, life: big ? 2.0 : 1.0, alpha: big ? 0.78 : 0.5, color: this.soil.dust, yaw: a0, bias: 0.15 });
     for (let i = 0; i < (big ? 4 : 1); i++) {
       // a few big uneven billows roll over the dust sheet
       const a = a0 + rnd(0, 6.283);
       const v = rnd(1.8, 5.2) * Math.sqrt(k);
       this.puffs.spawn({
         sheet: SHEET.Puff, x: x + Math.cos(a) * 0.6 * k, y: 0.25, z: z + Math.sin(a) * 0.6 * k, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: rnd(0.1, 0.5), drag: 2.8, delay: rnd(0.02, 0.12),
-        life: rnd(1.1, 2.3), size: rnd(0.4, 1.0) * k, grow: rnd(1.0, 2.6) * k, turn: rnd(-3, 3), from: 0.06, to: 1, alpha: 0.42, color: DIRT, fadeTo: DUST,
+        life: rnd(1.1, 2.3), size: rnd(0.4, 1.0) * k, grow: rnd(1.0, 2.6) * k, turn: rnd(-3, 3), from: 0.06, to: 1, alpha: 0.42, color: this.soil.dirt, fadeTo: this.soil.dust,
       });
     }
     // the column keeps feeding smoke that rises out of it and leans with the wind
@@ -553,7 +595,7 @@ export class SiegeArt {
     this.fireball(x + 0.1, 1.4, z + 0.5, 1.9, 1.5, 0.34, 0.2, 0.8, 1.9, 1.2);
     const a0 = rnd(0, 6.283);
     for (let i = 0; i < 5; i++) this.streamer(x, z, a0 + i * 1.257 + rnd(-0.4, 0.4), rnd(4, 8), rnd(4, 7), 0.8);
-    this.dust.add({ x, z, radius: 4.8, life: 1.9, alpha: 0.7, color: DUST });
+    this.dust.add({ x, z, radius: 4.8, life: 1.9, alpha: 0.7, color: this.soil.dust });
     for (let i = 0; i < 26; i++) {
       const a = rnd(0, 6.283);
       const v = rnd(2, 8);
@@ -609,8 +651,9 @@ export class SiegeArt {
       const z = lerp(p.py, p.y, alpha);
       const total = Math.hypot(p.tx - p.sx, p.ty - p.sy) || 1;
       const s = Math.min(1, Math.hypot(x - p.sx, z - p.sy) / total);
-      const height = p.launchHeight * (1 - s) + p.arcHeight * 4 * s * (1 - s) + 0.12;
-      const climb = (-p.launchHeight + p.arcHeight * 4 * (1 - 2 * s)) / total;
+      const launch = p.launchHeight || SIEGE.mobile.muzzleHeight; // plain Howitzer shells carry no height
+      const height = launch * (1 - s) + p.arcHeight * 4 * s * (1 - s) + 0.12;
+      const climb = (-launch + p.arcHeight * 4 * (1 - 2 * s)) / total;
       dir.set((p.tx - p.sx) / total, climb, (p.ty - p.sy) / total).normalize();
       if (!seen(x, z) && !seen(p.tx, p.ty)) continue;
       if (p.arcHeight > 0 && seen(p.tx, p.ty)) {

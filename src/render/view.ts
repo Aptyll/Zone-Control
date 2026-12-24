@@ -1,4 +1,4 @@
-import { SIM_HZ, ST, UNIT_STATS, WATCHTOWER } from '../config';
+import { SIM_HZ, ST, UNIT_STATS, WATCHTOWER, type UnitType } from '../config';
 import type { Game } from '../game';
 import type { SimEvent } from '../sim/entities';
 import type { World } from '../sim/world';
@@ -23,6 +23,8 @@ export interface WorldView {
   render(game: Game, alpha: number): void;
   /** Sees each simulation event first. Returns true when it draws the effect itself, so the default one is skipped. */
   onSimEvent?(ev: SimEvent, game: Game): boolean;
+  /** True when this unit type is drawn with its own muzzle flash and death animation. */
+  animates?(type: UnitType): boolean;
 }
 
 /** Screen shake as a camera offset in world units. Applied before drawing and removed after. */

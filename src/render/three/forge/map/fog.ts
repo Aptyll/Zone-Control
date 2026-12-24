@@ -1,14 +1,20 @@
 import { Color, ShaderMaterial } from 'three';
 import { MAP } from '../../../../config';
-import { MAP_STYLE as S } from './style';
+
+export interface FogLook {
+  color: string;
+  explored: number;
+  unexplored: number;
+  blur: number;
+  spill: number;
+}
 
 /**
- * Fog of war for the forge map. Same data as the default sheet, but sampled wide so the grid
+ * Fog of war for the three.js boards. Same data as the default sheet, but sampled wide so the grid
  * steps melt away, and carried a little way past the board's edge so the land around a dark
  * corner is dark too.
  */
-export function createForgeFog(): ShaderMaterial {
-  const f = S.fog;
+export function createForgeFog(f: FogLook): ShaderMaterial {
   return new ShaderMaterial({
     transparent: true,
     depthTest: false,
