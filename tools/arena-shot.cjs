@@ -40,6 +40,10 @@ const SCENES = {
   // FRAMES=260: twelve times as fast as a real build
   assemble: `const s=bunker(0,3,7); s.built=false; s.progress=.0; alone(); run(1); look(87.5,186,40); for(let i=2;i<230;i++) cue[i]=()=>{ if(!s.built){ s.progress=Math.min(1,s.progress+1/220); s.hp=s.maxHp*(.1+.9*s.progress); if(s.progress>=1) s.built=true; } };`,
   collapse: `const s=bunker(0,3,7); alone(); run(2); man(0,s,[0,0,3,2]); run(80); s.hp=s.maxHp*.12; const e=army(1,14,[0,2,1],87.5,171,1.57); go(1,e,87.5,180); run(+(t||50)); look(87.5,184,34); cue[40]=()=>w.destroyStruct(s,1);`,
+  // cost check: 16 bunkers, a quarter each idle, going up, on fire and coming down (t=0: all idle)
+  bunkerlife: `const all=[]; for(let i=0;i<16;i++) all.push(bunker(Math.floor(i/4),(i%4)*2+(Math.floor(i/4)%2),2+Math.floor(i/4))); alone(); run(2); if(+(t||1)) all.forEach((s,i)=>{ if(i%4===1){ s.built=false; s.progress=.3+i*.04; } if(i%4===2) s.hp*=.15; if(i%4===3) w.destroyStruct(s,0); }); look(100,115,9); run(30);`,
+  // wrecks late in their life, one unfinished when it fell, and soldiers walking over one
+  wreck: `const a=bunker(0,2,7), b=bunker(0,3,7), c=bunker(0,4,7); b.built=false; b.progress=.55; alone(); run(3); [a,b,c].forEach(s=>w.destroyStruct(s,1)); run(100); const u=army(1,6,[0,1,2],112.5,178,1.57); w.players[0].alive=true; run(+(t||20)); look(87.5,186,26);`,
   tower: `army(0,1,[4],92,106,0); run(10); look(100,101,26);`,
   opening: `run(150); look(37.5,180,14);`,
   siege: `const a=army(0,5,[4],88,104,0), b=army(1,24,[0,2,1],112,104,3.14); go(0,a,112,104); go(1,b,88,104); w.nukes.push({ owner: 0, x: 110, y: 90, launchTick: w.tick, detonateTick: w.tick + 80 }); run(+(t||75)); look(100,100,22);`,

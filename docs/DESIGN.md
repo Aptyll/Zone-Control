@@ -124,6 +124,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-24: Bunkers assemble piece by piece, smoke and burn as they lose health, and collapse into a wreck that sinks away (`docs/visuals/arena.md`). Look only: build time, health and when the ground is free again are unchanged. (Noah: "Add all of these", via the bunker thread.)
 - 2026-12-24: Shots, blasts and collapses now light the floor, buildings and units around them for a moment, through one shared light any effect can use (`docs/visuals/arena.md`). Look only, no rule change. (Noah: "Add all of these", via the Light Lines thread.)
 - 2026-12-24: Checked the original's published lobby presets. Crystals and the upgrade cap of 30 are confirmed. Sending minerals to a partner now opens at 8:00, as published (`TRADE.opensAt`). (Original-match thread.)
 - 2026-12-24: Added 2v2v2v2 as the default mode, set up like the original: partners share a corner and vision, can give each other minerals, inherit what a fallen partner had, and win together. Free for all stays. Computer partners defend each other and join each other's attacks. Rules per mode are in `MODES`. No balance number changed. Noah decided D1. (Original-match thread.)

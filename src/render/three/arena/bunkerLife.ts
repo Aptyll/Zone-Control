@@ -5,6 +5,7 @@ import { rnd, type FxKit } from '../combat/kit';
 import { SHEET } from '../combat/puffs';
 import type { FlashLight } from '../flashLight';
 import { rgb } from '../layers';
+import { STYLE3D as S } from '../style';
 import type { ArenaMap } from './index';
 import { BUNKER, PIECES, type PieceName } from './bunker';
 import { ARENA } from './style';
@@ -32,7 +33,9 @@ const ORDER: Slot[] = [
 ];
 
 /** Where smoke comes out, on a bunker of the modeled size: the back edge first, so it drifts up the screen and off the roof symbol. */
-const VENTS: Array<[x: number, y: number, z: number]> = [[-1.5, 1.95, -1.3], [1.75, 1.75, -0.9], [-2.3, 1.1, 1.5]];
+const VENTS: Array<[x: number, y: number, z: number]> = [[-1.5, 1.95, -1.3], [1.75, 1.75, -0.9]];
+/** Where flames come out: the burnt holes the camera sees best. */
+const FIRES: Array<[x: number, y: number, z: number]> = [[-2.15, 1.05, 2.0], [-1.3, 2.2, -0.9], [2.15, 1.05, 2.0], [1.4, 2.2, -0.6]];
 
 interface Site {
   /** Progress as drawn: it follows the simulation's, which moves in ticks. */
@@ -41,6 +44,7 @@ interface Site {
   /** Seconds since it was finished. */
   lit: number;
   puff: number;
+  fire: number;
   weld: number;
   seen: number;
 }
@@ -69,6 +73,7 @@ interface Wreck {
   falls: Fall[];
   burst: boolean;
   puff: number;
+  fire: number;
 }
 
 /**
@@ -105,7 +110,7 @@ export class BunkerLife {
     let site = this.sites.get(s.id);
     // out of view for a while: do not replay what was missed
     if (!site || site.seen < this.frame - 1) {
-      site = { shown: s.built ? 1 : s.progress, real: s.progress, lit: 99, puff: 0, weld: 0, seen: 0 };
+      site = { shown: s.built ? 1 : s.progress, real: s.progress, lit: 99, puff: 0, fire: 0, weld: 0, seen: 0 };
       this.sites.set(s.id, site);
     }
     site.seen = this.frame;
@@ -117,7 +122,8 @@ export class BunkerLife {
       if (site.shown < 1 || !s.built) {
         const working = s.progress > site.real;
         site.real = s.progress;
-        this.assemble(s, site, was, k, col, tone, live, working, dt);
+        // the last piece may still be coming down when the simulation is done; it lights up after that
+        this.assemble(s, site, was, k, col, s.built ? tone * S.structure.unbuiltShade : tone, live, working, dt);
         this.hurt(s, site, k, live, tone, dt, s.hp / (s.maxHp * (BUILD.constructionStartHpFrac + (1 - BUILD.constructionStartHpFrac) * s.progress)));
         return -1;
       }
@@ -164,28 +170,35 @@ export class BunkerLife {
       const beat = 0.8 + 0.2 * Math.sin(this.frame * 0.31 + s.id) * Math.sin(this.frame * 0.17);
       this.light.add(s.x - 1, s.y, s.half * 3, FIRE, D.fireLight * beat);
     }
+    if (!this.fx.ready) return;
+    site.fire -= dt;
+    if (stage === 2 && site.fire <= 0) {
+      site.fire = D.flameEvery * rnd(0.6, 1.4);
+      const [fx, fy, fz] = FIRES[Math.floor(rnd(0, FIRES.length))];
+      this.flame(s.x + fx * k, fy * k, s.y + fz * k, 1);
+    }
     site.puff -= dt;
-    if (site.puff > 0 || !this.fx.ready) return;
+    if (site.puff > 0) return;
     site.puff = D.every[stage] * rnd(0.7, 1.3);
-    const [vx, vy, vz] = VENTS[Math.floor(rnd(0, stage + 1))];
+    const [vx, vy, vz] = VENTS[stage ? Math.floor(rnd(0, VENTS.length)) : 0];
     this.smoke(s.x + (vx + rnd(-0.2, 0.2)) * k, vy * k, s.y + (vz + rnd(-0.2, 0.2)) * k, stage);
   }
 
-  /** One puff of smoke, darker and larger at each stage, with flames at its foot at the last. */
+  /** One puff of smoke, darker and larger at each stage. */
   private smoke(x: number, y: number, z: number, stage: number): void {
     this.fx.puffs.spawn({
       sheet: SHEET.Puff, x, y, z, vx: rnd(-0.2, 0.2), vy: rnd(1.6, 2.4) + stage * 0.45, vz: -0.3, drag: 0.4, life: rnd(1.6, 2.4) + stage * 0.35,
       size: 0.7 + stage * 0.35, grow: rnd(1.5, 2.2) + stage * 0.9, turn: rnd(-3, 3), spin: rnd(-0.3, 0.3), from: 0.02, to: 1,
       alpha: 0.4 + stage * 0.18, fadeIn: 0.1, color: stage ? SOOT : SMOKE, fadeTo: stage ? SMOKE : ASH,
     });
-    if (stage < 2) return;
-    for (let i = 0; i < 3; i++) {
-      this.fx.puffs.spawn({
-        sheet: SHEET.Blast, x: x + rnd(-0.35, 0.35), y: y - 0.05, z: z + rnd(-0.2, 0.2), vy: rnd(1.4, 2.6), life: rnd(0.45, 0.85), size: rnd(1.3, 2.2),
-        turn: rnd(-0.4, 0.4), from: 0.03, to: 0.26, alpha: 0.95, fadeIn: 0.12, color: SOOT, heat: 1.2,
-      });
-    }
-    if (Math.random() < 0.3) this.fx.spark(x, y, z, rnd(-1.5, 1.5), rnd(3, 6), rnd(-1.5, 1.5), rnd(0.4, 0.9), 0.035);
+  }
+
+  private flame(x: number, y: number, z: number, size: number): void {
+    this.fx.puffs.spawn({
+      sheet: SHEET.Blast, x: x + rnd(-0.25, 0.25), y: y + 0.1, z: z + rnd(-0.15, 0.25), vy: rnd(1.2, 2.2), life: rnd(0.45, 0.8), size: rnd(1.1, 1.8) * size,
+      turn: rnd(-0.4, 0.4), from: 0.03, to: 0.26, alpha: 0.95, fadeIn: 0.12, color: SOOT, heat: 1.25,
+    });
+    if (Math.random() < 0.08) this.fx.spark(x, y, z, rnd(-1.5, 1.5), rnd(3, 6), rnd(-1.5, 1.5), rnd(0.4, 0.9), 0.035);
   }
 
   /** Call when a bunker is destroyed in sight. `s` is the structure as it was. */
@@ -193,7 +206,7 @@ export class BunkerLife {
     const shown = s.built ? 1 : this.sites.get(s.id)?.shown ?? s.progress;
     this.sites.delete(s.id);
     const falls = ORDER.filter((slot) => slot.lands <= shown).map((slot, i) => this.fall(slot, i));
-    this.wrecks.push({ x: s.x, y: s.y, k: s.half / BUNKER.half, half: s.half, col, symbol: RING_SPAWN[s.ring], tone, age: 0, falls, burst: false, puff: 0 });
+    this.wrecks.push({ x: s.x, y: s.y, k: s.half / BUNKER.half, half: s.half, col, symbol: RING_SPAWN[s.ring], tone, age: 0, falls, burst: false, puff: 0, fire: 0 });
     if (!this.fx.ready) return;
     this.fx.flash(s.x, 1.6, s.y, 3.4, 0.3, 30);
   }
@@ -302,12 +315,23 @@ export class BunkerLife {
     const heat = 1 - w.age / (C.seconds - C.sink);
     if (heat <= 0 || w.age < 0.6) return;
     this.light.add(w.x, w.y, w.half * 3, FIRE, C.fireLight * heat ** 2);
+    if (!this.fx.ready) return;
+    const spot = (): [number, number] => {
+      const a = rnd(0, Math.PI * 2);
+      const r = rnd(0, 2.2) * w.k;
+      return [w.x + Math.cos(a) * r, w.y + Math.sin(a) * r];
+    };
+    w.fire -= dt;
+    if (w.fire <= 0 && heat > 0.2) {
+      w.fire = (ARENA.damage.flameEvery * rnd(0.6, 1.4)) / heat;
+      const [x, z] = spot();
+      this.flame(x, 0.35, z, 0.6 + 0.5 * heat);
+    }
     w.puff -= dt;
-    if (w.puff > 0 || !this.fx.ready) return;
-    w.puff = 0.1 + (1 - heat) * 0.3;
-    const a = rnd(0, Math.PI * 2);
-    const r = rnd(0, 2) * w.k;
-    this.smoke(w.x + Math.cos(a) * r, 0.5, w.y + Math.sin(a) * r, heat > 0.55 ? 2 : heat > 0.25 ? 1 : 0);
+    if (w.puff > 0) return;
+    w.puff = 0.14 + (1 - heat) * 0.3;
+    const [x, z] = spot();
+    this.smoke(x, 0.6, z - 0.8, heat > 0.6 ? 1 : 0);
   }
 
   /** Dust and sparks where a piece meets the ground. */

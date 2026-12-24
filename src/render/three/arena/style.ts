@@ -99,14 +99,14 @@ export const ARENA = {
   assembly: { drop: 1.1, height: 3.2, power: 0.7, weld: 0.22 },
   /**
    * A damaged bunker. Under each share of its health in `stages` it looks worse: thin smoke, then dark smoke and
-   * burnt holes, then open fire. `every` is the seconds between puffs per stage,
+   * burnt holes, then open fire. `every` is the seconds between puffs per stage, `flameEvery` between flames,
    * `fireLight` how strongly the fire lights the floor (see `flash`).
    */
-  damage: { stages: [0.75, 0.5, 0.25], every: [0.3, 0.17, 0.1], fireLight: 0.9 },
+  damage: { stages: [0.75, 0.5, 0.25], every: [0.3, 0.17, 0.12], flameEvery: 0.05, fireLight: 0.4 },
   /**
    * A bunker coming down: the walls give way at `burst` seconds, the wreck lies there cooling and then sinks into the
    * floor during the last `sink` of its `seconds`. It lies low because units can walk there at once. `tone` is how dark
    * it burns, `paint` how much of its team color is left, `char` how long that takes.
    */
-  collapse: { burst: 0.14, seconds: 14, sink: 2.2, tone: 0.6, paint: 0.4, char: 1.4, fireLight: 1.6 },
+  collapse: { burst: 0.14, seconds: 14, sink: 2.2, tone: 0.6, paint: 0.28, char: 1.4, fireLight: 1.6 },
 } as const;
