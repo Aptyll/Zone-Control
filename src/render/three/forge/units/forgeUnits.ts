@@ -1,6 +1,6 @@
 import { DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, type BufferAttribute } from 'three';
 import { LIMITS, SIM_HZ, UT } from '../../../../config';
-import type { Unit } from '../../../../sim/entities';
+import { Order, type Unit } from '../../../../sim/entities';
 import { SPRITE, rgb, type SpriteLayer } from '../../layers';
 import { loadUnit, type Clip, type UnitAsset } from './assets';
 import { unitMaterial, type UnitMaterial } from './material';
@@ -80,7 +80,7 @@ interface Corpse {
 }
 
 /**
- * Draws Troopers, Raiders and Brutes with the Blender-made models. Purely visual: it watches
+ * Draws the infantry and the Builder with the Blender-made models. Purely visual: it watches
  * unit positions, facing and cooldowns and never writes to the simulation.
  */
 export class ForgeUnits {
@@ -121,7 +121,12 @@ export class ForgeUnits {
   }
 
   height(type: number): number {
-    return this.layers[type]!.asset.meta.height * F.scale;
+    return this.layers[type]!.asset.meta.height * this.size(type);
+  }
+
+  /** How much larger than its built size a type is drawn. */
+  size(type: number): number {
+    return F.scale * (F.typeScale[type] ?? 1);
   }
 
   reset(): void {
@@ -139,14 +144,14 @@ export class ForgeUnits {
   }
 
   /** Advances one unit's animation. Call for every living unit, drawn or not. */
-  track(i: number, u: Unit, x: number, y: number): void {
+  track(i: number, u: Unit, x: number, y: number, walk: { yaw: number; speed: number } | null = null): void {
     const l = this.layers[u.type];
     if (!l) return;
     const dt = this.dt;
     if (this.seen[i] !== u.type || this.owner[i] !== u.owner || Math.hypot(x - this.x[i], y - this.y[i]) > 4) {
       this.seen[i] = u.type;
       this.owner[i] = u.owner;
-      this.yaw[i] = u.facing;
+      this.yaw[i] = walk ? walk.yaw : u.facing;
       this.phase[i] = (i * 0.618) % 1;
       this.wIdle[i] = 1;
       this.wRun[i] = this.wFire[i] = 0;
@@ -157,21 +162,27 @@ export class ForgeUnits {
     }
     this.x[i] = x;
     this.y[i] = y;
-    const speed = Math.hypot(u.x - u.px, u.y - u.py) * SIM_HZ;
+    // a unit on its way out of a hangar is drawn on a path of its own
+    const speed = walk ? walk.speed : Math.hypot(u.x - u.px, u.y - u.py) * SIM_HZ;
+    const facing = walk ? walk.yaw : u.facing;
     this.sinceShot[i] += dt;
     if (u.cooldown > this.cooldown[i]) this.sinceShot[i] = 0;
     this.cooldown[i] = u.cooldown;
+    // the Builder never shoots; it plays the same clip, on a loop, while it works
+    if (u.type === UT.Builder && speed < F.walkSpeed && (u.order === Order.Build || u.order === Order.Repair || u.order === Order.Channel)) {
+      if (this.sinceShot[i] > l.asset.meta.clips.fire.frames / l.asset.meta.fps) this.sinceShot[i] = 0;
+    }
     if (u.hp < this.hp[i] - 0.01) this.flash[i] = F.hitFlash.seconds;
     this.hp[i] = u.hp;
     this.flash[i] = Math.max(0, this.flash[i] - dt);
 
-    let d = (u.facing - this.yaw[i]) % TAU;
+    let d = (facing - this.yaw[i]) % TAU;
     if (d > Math.PI) d -= TAU;
     if (d < -Math.PI) d += TAU;
     this.yaw[i] += d * (1 - Math.exp(-dt * F.turnRate));
 
     // the run cycle advances with ground covered, so planted feet stay planted
-    this.phase[i] = (this.phase[i] + (speed * dt) / (l.asset.meta.stride * F.scale)) % 1;
+    this.phase[i] = (this.phase[i] + (speed * dt) / (l.asset.meta.stride * this.size(u.type))) % 1;
     const aiming = this.sinceShot[i] < F.aimHold;
     const run = speed > F.walkSpeed && !(this.sinceShot[i] < 0.25) ? 1 : 0;
     const fire = !run && aiming ? 1 : 0;
@@ -221,7 +232,7 @@ export class ForgeUnits {
       }
     }
     const w = wb / Math.max(1e-5, wa + wb);
-    const s = F.scale;
+    const s = this.size(type);
     const flash = (this.flash[i] / F.hitFlash.seconds) * F.hitFlash.strength;
     l.add(x, 0, y, s, this.yaw[i], a, b, w, flash, col, shade * (1 - (((i * 37) % 17) / 17) * F.variation));
 
@@ -282,7 +293,7 @@ export class ForgeUnits {
       if (!visible(b.x, b.y)) continue;
       const dark = 1 - (1 - c.darken) * Math.min(1, b.age / down);
       const f = this.frame(clips.death, b.age, fps);
-      l.add(b.x, -c.depth * sink * sink, b.y, F.scale, b.yaw, f, f, 0, 0, team[b.owner], dark);
+      l.add(b.x, -c.depth * sink * sink, b.y, this.size(b.type), b.yaw, f, f, 0, 0, team[b.owner], dark);
     }
     this.corpses.length = keep;
   }

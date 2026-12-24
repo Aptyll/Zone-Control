@@ -1,6 +1,6 @@
-# Forge units: Trooper, Raider, Brute
+# Forge units: Trooper, Raider, Brute, Sniper, Builder
 
-Opt-in unit art for the three.js renderer, shown with `?art=forge` (add `&renderer=three` on machines without a GPU). The default look is unchanged and downloads none of these files.
+The unit models of the three.js renderer (add `?renderer=three` on machines without a GPU). They have been the default since 2026-12-24. Simple stand-ins from `models.ts` show until they have loaded.
 
 The designs are original to Zone Control. References were used for craft (readability from above, value grouping, wear, animation weight), never as something to match.
 
@@ -9,6 +9,8 @@ The designs are original to Zone Control. References were used for craft (readab
 | Trooper | Pale helmet ridge, one painted and one bare metal shoulder, long rifle | Helmet, left shoulder, whole pack lid |
 | Raider | Swept delta wing pack with two jets, running blades | Wing tops, helmet |
 | Brute | Wide painted back with twin stacks, big tilted shield, arm cannon | Shield face, both shoulder decks and slabs, hatch, cannon arm |
+| Sniper | A kite: pointed cowl, mantle narrowing to a tail, very long rifle | Cowl, mantle |
+| Builder | Bulky backpack with a white cross, drawn 1.3 times larger | Helmet, shoulders |
 
 ## Pipeline
 

@@ -3,13 +3,14 @@ import {
 } from '../config';
 import { Order } from '../sim/entities';
 import { World } from '../sim/world';
-import { RING_HALF, bayRect, ringAt } from '../sim/map';
+import { RING_HALF, bayAt, bayRect, ringAt, tileRing } from '../sim/map';
 import type { Structure } from '../sim/entities';
 import { WATCHTOWER_RADIUS } from '../sim/map';
 import type { Game } from '../game';
 import type { Camera } from './camera';
 import { GROUND, TEAM, TEAM_DARK, TEAM_LIGHT, healthColor, rgba } from './palette';
 import { traceUnitShape } from './shapes';
+import { symbolCanvas } from './symbols';
 
 export interface RockShape {
   x: number;
@@ -22,6 +23,7 @@ export class Renderer {
   readonly ctx: CanvasRenderingContext2D;
   private dpr = 1;
   rockShapes: RockShape[] = [];
+  private symbols: HTMLCanvasElement[] = [];
   time = 0; // seconds, for animation
   fogCanvas: HTMLCanvasElement | null = null;
 
@@ -111,24 +113,11 @@ export class Renderer {
     ctx.strokeStyle = GROUND.grid;
     ctx.lineWidth = 1;
     gridLines(TILE / 5);
-    ctx.strokeStyle = rgba('#ffffff', 0.14);
-    ctx.lineWidth = Math.max(1, 0.15 * z);
+    ctx.strokeStyle = GROUND.seam;
+    ctx.lineWidth = Math.max(1, 0.34 * z);
     gridLines(TILE);
     this.drawBays(cam);
-    // glowing ring boundaries
-    for (let i = 0; i < 4; i++) {
-      const h = RING_HALF[i];
-      const x = cam.sx(c - h);
-      const y = cam.sy(c - h);
-      const s = 2 * h * z;
-      ctx.strokeStyle = rgba(GROUND.ringLine[i], 0.12);
-      ctx.lineWidth = Math.max(4, 0.9 * z);
-      ctx.strokeRect(x, y, s, s);
-      ctx.strokeStyle = rgba(GROUND.ringLine[i], 0.7);
-      ctx.lineWidth = Math.max(1, 0.12 * z);
-      ctx.strokeRect(x, y, s, s);
-    }
-    this.drawRingLabels(cam);
+    this.drawTileSymbols(cam);
   }
 
   /** Corner upgrade bays: cut out of the playfield, tinted with the owner's color. */
@@ -174,37 +163,19 @@ export class Renderer {
     }
   }
 
-  drawRingLabels(cam: Camera): void {
-    const ctx = this.ctx;
-    const z = cam.zoom;
-    if (z < 6) return;
-    const c = MAP.size / 2;
-    const alpha = Math.min(0.55, (z - 6) / 10 + 0.25);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const size = Math.max(10, Math.min(22, 1.5 * z));
-    ctx.font = `600 ${size}px Rajdhani, "Segoe UI", system-ui, sans-serif`;
-    for (let i = 0; i < 4; i++) {
-      const outer = RING_HALF[i];
-      const inner = i < 3 ? RING_HALF[i + 1] : 0;
-      const mid = i < 3 ? (outer + inner) / 2 : TILE / 2;
-      const label = `${RING_NAMES[i].toUpperCase()}  ·  ${UNIT_STATS[RING_SPAWN[i]].plural.toUpperCase()}`;
-      ctx.fillStyle = rgba(GROUND.ringLine[i], alpha);
-      // label on all four sides of each ring band
-      // outer ring labels sit off-center so they don't overlap the edge chokepoint rocks
-      const o = 0;
-      const spots: Array<[number, number, number]> = i < 3
-        ? [[c - o, c - mid, 0], [c + o, c + mid, 0], [c - mid, c + o, -Math.PI / 2], [c + mid, c - o, Math.PI / 2]]
-        : [[c, c - mid, 0], [c, c + mid, 0]];
-      for (const [wx, wy, rot] of spots) {
-        const sx = cam.sx(wx);
-        const sy = cam.sy(wy);
-        if (sx < -300 || sy < -300 || sx > cam.w + 300 || sy > cam.h + 300) continue;
-        ctx.save();
-        ctx.translate(sx, sy);
-        ctx.rotate(rot);
-        ctx.fillText(label, 0, 0);
-        ctx.restore();
+  /** One faint symbol per tile for the unit a bunker there makes. */
+  private drawTileSymbols(cam: Camera): void {
+    const size = 7 * cam.zoom;
+    for (let r = 0; r < MAP.tiles; r++) {
+      for (let c = 0; c < MAP.tiles; c++) {
+        const x = (c + 0.5) * TILE;
+        const y = (r + 0.5) * TILE;
+        const sx = cam.sx(x);
+        const sy = cam.sy(y);
+        if (bayAt(x, y) >= 0 || sx < -size || sy < -size || sx > cam.w + size || sy > cam.h + size) continue;
+        const ring = tileRing(c, r);
+        const img = (this.symbols[ring] ??= symbolCanvas(RING_SPAWN[ring], 256, GROUND.ringLine[ring]));
+        this.ctx.drawImage(img, sx - size / 2, sy - size / 2, size, size);
       }
     }
   }

@@ -2,10 +2,12 @@ import { UT } from '../../../../config';
 
 /** Every look and feel number of the forge units. Shapes and paint live in art/forge/units (Blender). */
 export const FORGE_UNITS = {
-  types: [UT.Trooper, UT.Raider, UT.Brute] as number[],
-  files: { [UT.Trooper]: 'trooper', [UT.Raider]: 'raider', [UT.Brute]: 'brute' } as Record<number, string>,
+  types: [UT.Trooper, UT.Raider, UT.Brute, UT.Sniper, UT.Builder] as number[],
+  files: { [UT.Trooper]: 'trooper', [UT.Raider]: 'raider', [UT.Brute]: 'brute', [UT.Sniper]: 'sniper', [UT.Builder]: 'builder' } as Record<number, string>,
   /** Models are built at 1 unit = 1 world unit. This scales all of them together. */
   scale: 1.0,
+  /** On top of `scale`. There is one Builder per player, so it stands a little taller to be findable. */
+  typeScale: { [UT.Builder]: 1.3 } as Record<number, number>,
   /** Device pixels per world unit at which each level of detail starts (lod0, lod1; below that lod2). */
   lodPixels: [38, 11],
   /** Visible triangles allowed before a coarser level is used, whatever the zoom. */
@@ -28,6 +30,8 @@ export const FORGE_UNITS = {
     [UT.Trooper]: { color: '#ffd29a', power: 2.6 },
     [UT.Raider]: { color: '#ffb070', power: 3.0 },
     [UT.Brute]: { color: '#8fd6ff', power: 2.4 },
+    [UT.Sniper]: { color: '#ff8f6a', power: 2.8 },
+    [UT.Builder]: { color: '#ffd27a', power: 2.6 },
   } as Record<number, { color: string; power: number }>,
   envIntensity: 1.0,
 
@@ -49,6 +53,8 @@ export const FORGE_UNITS = {
     [UT.Trooper]: { shots: [0, 0.26], color: '#ffd08a', length: 0.75, width: 0.2 },
     [UT.Raider]: { shots: [0, 0.16, 0.32], color: '#ffb46a', length: 0.55, width: 0.16 },
     [UT.Brute]: { shots: [0], color: '#b8e6ff', length: 1.0, width: 0.42 },
+    [UT.Sniper]: { shots: [0], color: '#ffe3c2', length: 1.7, width: 0.2 },
+    [UT.Builder]: { shots: [], color: '#ffd27a', length: 0, width: 0 },
   } as Record<number, { shots: number[]; color: string; length: number; width: number }>,
   muzzleSeconds: 0.06,
   jet: { color: '#ff9a4a', core: '#ffe6c0', length: 0.95, width: 0.17, idle: 0.12 },

@@ -1,14 +1,21 @@
 import {
   ACESFilmicToneMapping, BackSide, Color, DirectionalLight, Mesh, PCFShadowMap, PMREMGenerator, Scene, ShaderMaterial,
-  SphereGeometry, Vector3, type WebGLRenderer,
+  SphereGeometry, Vector3, type Texture, type WebGLRenderer,
 } from 'three';
 import type { Camera } from '../../camera';
-import { MAP_STYLE as S } from './map/style';
+import { MAP_STYLE } from './map/style';
+
+export interface LightingLook {
+  exposure: number;
+  background: string;
+  sun: { readonly from: readonly [number, number, number]; color: string; intensity: number };
+  shadow: { size: number; reach: number; bias: number; normalBias: number; softness: number };
+}
 
 /**
- * Shared light for everything drawn under ?art=forge: one sun with a real shadow map fitted to
- * the view, a small painted sky as the environment map, and filmic tone mapping.
- * Values are in map/style.ts. Models should use MeshStandardMaterial and set castShadow.
+ * Shared light for the whole scene: one sun with a real shadow map fitted to the view, an
+ * environment map for reflections and fill, and filmic tone mapping.
+ * Models should use MeshStandardMaterial and set castShadow.
  */
 export interface ForgeLighting {
   sun: DirectionalLight;
@@ -16,15 +23,15 @@ export interface ForgeLighting {
   update(cam: Camera): void;
 }
 
-export function createForgeLighting(gl: WebGLRenderer, scene: Scene): ForgeLighting {
+export function createForgeLighting(gl: WebGLRenderer, scene: Scene, S: LightingLook = MAP_STYLE, environment: { map: Texture; intensity: number } = { map: paintSky(gl), intensity: MAP_STYLE.sky.intensity }): ForgeLighting {
   gl.toneMapping = ACESFilmicToneMapping;
   gl.toneMappingExposure = S.exposure;
   gl.shadowMap.enabled = true;
   gl.shadowMap.type = PCFShadowMap;
   gl.setClearColor(new Color(S.background));
 
-  scene.environment = paintSky(gl);
-  scene.environmentIntensity = S.sky.intensity;
+  scene.environment = environment.map;
+  scene.environmentIntensity = environment.intensity;
 
   const sun = new DirectionalLight(S.sun.color, S.sun.intensity);
   sun.castShadow = true;
@@ -77,6 +84,7 @@ export function createForgeLighting(gl: WebGLRenderer, scene: Scene): ForgeLight
 
 /** A tiny procedural sky: overcast blue above, pale horizon, warm glow around the sun, dark ground. */
 function paintSky(gl: WebGLRenderer) {
+  const S = MAP_STYLE;
   const s = new Scene();
   const mat = new ShaderMaterial({
     side: BackSide,
