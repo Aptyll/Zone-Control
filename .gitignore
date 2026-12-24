@@ -3,3 +3,5 @@ dist
 *.log
 capture-out
 __pycache__/
+
+.wrangler/
