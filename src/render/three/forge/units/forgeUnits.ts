@@ -53,7 +53,7 @@ export class TypeLayer {
     this.n++;
   }
 
-  flush(lod: number, teamGain: number): void {
+  flush(lod: number, teamGain: number, far: number): void {
     for (const a of [this.mat, this.pose, this.team] as BufferAttribute[]) {
       a.clearUpdateRanges();
       if (this.n) {
@@ -65,6 +65,7 @@ export class TypeLayer {
       mesh.visible = i === lod && this.n > 0;
       mesh.count = this.n;
       this.mats[i].teamGain.value = teamGain;
+      this.mats[i].far.value = far;
     });
   }
 }
@@ -123,7 +124,8 @@ export class ForgeUnits {
     return this.layers[type]!.asset.meta.height * this.size(type);
   }
 
-  private size(type: number): number {
+  /** How much larger than its built size a type is drawn. */
+  size(type: number): number {
     return F.scale * (F.typeScale[type] ?? 1);
   }
 
@@ -302,8 +304,8 @@ export class ForgeUnits {
     // small margin so a crowd hovering at the budget does not flip back and forth
     while (lod < 2 && tris(lod) > F.triangleBudget * (lod < this.lod ? 0.85 : 1)) lod++;
     this.lod = lod;
-    const far = Math.max(0, Math.min(1, (24 - this.px) / 14));
+    const far = Math.max(0, Math.min(1, (F.far.from - this.px) / (F.far.from - F.far.to)));
     const gain = F.teamGain + (F.teamGainFar - F.teamGain) * far;
-    for (const l of this.layers) l?.flush(lod, gain);
+    for (const l of this.layers) l?.flush(lod, gain, far);
   }
 }

@@ -8,7 +8,7 @@ import type { Structure } from '../sim/entities';
 import { WATCHTOWER_RADIUS } from '../sim/map';
 import type { Game } from '../game';
 import type { Camera } from './camera';
-import { GROUND, TEAM, TEAM_DARK, TEAM_LIGHT, rgba } from './palette';
+import { GROUND, TEAM, TEAM_DARK, TEAM_LIGHT, healthColor, rgba } from './palette';
 import { traceUnitShape } from './shapes';
 import { symbolCanvas } from './symbols';
 
@@ -682,7 +682,7 @@ export class Renderer {
     ctx.fillStyle = 'rgba(0,0,0,0.65)';
     ctx.fillRect(cx - w / 2 - 1, y - 1, w + 2, h + 2);
     const f = Math.max(0, Math.min(1, frac));
-    ctx.fillStyle = f > 0.6 ? '#5dff8a' : f > 0.3 ? '#ffd23d' : '#ff4a4a';
+    ctx.fillStyle = healthColor(f);
     ctx.fillRect(cx - w / 2, y, w * f, h);
     if (col) {
       ctx.fillStyle = col;
