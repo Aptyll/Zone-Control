@@ -1,7 +1,10 @@
 import type { Game } from '../game';
+import { actionFor, keyFor, keyName } from '../settings/keys';
+import { cameraSpeed, edgeScroll, zoomSpeed } from '../settings/list';
 
 const EDGE = 14; // px from the window edge that triggers edge scrolling
 const PAN_SPEED = 900; // px per second
+const ZOOM_STEP = 1.12; // per notch of the mouse wheel
 const DRAG_THRESHOLD = 6;
 
 export type Mode =
@@ -33,7 +36,7 @@ export class Input {
     this.canvas = canvas;
     this.mm = minimap;
     window.addEventListener('keydown', (e) => this.onKeyDown(e));
-    window.addEventListener('keyup', (e) => this.keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key));
+    window.addEventListener('keyup', (e) => this.keys.delete(keyName(e)));
     window.addEventListener('blur', () => this.keys.clear());
     window.addEventListener('mousemove', (e) => {
       this.mouseX = e.clientX;
@@ -50,11 +53,13 @@ export class Input {
     });
     document.addEventListener('mouseleave', () => (this.mouseInside = false));
     window.addEventListener('mouseup', (e) => this.onMouseUp(e));
-    window.addEventListener('contextmenu', (e) => e.preventDefault());
+    window.addEventListener('contextmenu', (e) => {
+      if (!inTextField(e)) e.preventDefault(); // people paste a match code with it
+    });
     canvas.addEventListener('mousedown', (e) => this.onCanvasDown(e));
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
-      this.game.cam.zoomAt(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX, e.clientY);
+      this.game.cam.zoomAt((e.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP) ** zoomSpeed.value, e.clientX, e.clientY);
     }, { passive: false });
     minimap.addEventListener('mousedown', (e) => this.onMinimapDown(e));
   }
@@ -63,7 +68,8 @@ export class Input {
 
   private minimapWorld(e: MouseEvent): [number, number] {
     const rect = this.mm.getBoundingClientRect();
-    return this.game.minimap.toWorld(e.clientX - rect.left, e.clientY - rect.top);
+    const k = this.game.minimap.size / rect.width; // the HUD can be scaled
+    return this.game.minimap.toWorld((e.clientX - rect.left) * k, (e.clientY - rect.top) * k);
   }
 
   private minimapJump(e: MouseEvent): void {
@@ -169,10 +175,12 @@ export class Input {
   // ------------------------------------------------------------------ keyboard
 
   private onKeyDown(e: KeyboardEvent): void {
-    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (inTextField(e)) return;
+    const key = keyName(e);
     this.keys.add(key);
-    if (key.startsWith('Arrow') || key === ' ' || key === 'Tab') e.preventDefault();
     const g = this.game;
+    // in the menus these keys move between the buttons and press them
+    if (g.playing && (key.startsWith('Arrow') || key === ' ' || key === 'Tab')) e.preventDefault();
     if (key === 'Escape') {
       if (g.hud?.closeOverlays()) return;
       if (this.mode.kind !== 'normal') this.setMode({ kind: 'normal' });
@@ -184,63 +192,61 @@ export class Input {
     const double = now - (this.lastKeyTime[key] ?? 0) < 350;
     this.lastKeyTime[key] = now;
 
-    switch (key) {
-      case '1':
+    switch (actionFor('global', key)) {
+      case 'army':
         g.selectArmy();
         if (double) g.centerOnSelection();
         return;
-      case '2':
+      case 'bunkers':
         g.selectBunkers();
         if (double) g.centerOnSelection();
         return;
-      case '3':
+      case 'builder':
         g.selectBuilders();
         if (double) g.centerOnSelection();
         return;
-      case '4':
+      case 'upgrades':
         g.hud?.toggleUpgrades();
         return;
-      case '5':
+      case 'howitzers':
         g.selectHowitzers();
         if (double) g.centerOnSelection();
         return;
-      case ' ':
+      case 'center':
         g.centerOnSelection();
         return;
-      case 'p':
-        // P is Patrol while soldiers are selected, like the original; Esc always pauses
-        if (!g.hud?.handleCardKey('P')) g.togglePause();
-        return;
-      case 'Tab':
+      case 'board':
         // steps through the kinds of units in a mixed selection; otherwise shows or hides the scoreboard
         if (!g.nextSubgroup()) g.hud?.toggleBoard();
         return;
-      case 'm':
+      case 'mute':
         g.audio?.toggleMute();
         g.hud?.refreshMute();
         return;
+      case undefined:
+        // everything else belongs to the command card. P also pauses when no button uses it, like Esc
+        if (!g.hud?.handleCardKey(key) && key === 'P') g.togglePause();
     }
-    // everything else belongs to the command card
-    g.hud?.handleCardKey(key.toUpperCase());
   }
 
   update(dt: number): void {
     const cam = this.game.cam;
     let dx = 0;
     let dy = 0;
-    if (this.keys.has('ArrowLeft')) dx -= 1;
-    if (this.keys.has('ArrowRight')) dx += 1;
-    if (this.keys.has('ArrowUp')) dy -= 1;
-    if (this.keys.has('ArrowDown')) dy += 1;
-    if (this.mouseInside && !this.mmDragging && !this.boxStart && document.hasFocus()) {
+    if (this.keys.has(keyFor('left'))) dx -= 1;
+    if (this.keys.has(keyFor('right'))) dx += 1;
+    if (this.keys.has(keyFor('up'))) dy -= 1;
+    if (this.keys.has(keyFor('down'))) dy += 1;
+    if (edgeScroll.value && this.mouseInside && !this.mmDragging && !this.boxStart && document.hasFocus()) {
       if (this.mouseX <= EDGE) dx -= 1;
       if (this.mouseX >= cam.w - EDGE) dx += 1;
       if (this.mouseY <= EDGE) dy -= 1;
       if (this.mouseY >= cam.h - EDGE) dy += 1;
     }
     if (dx || dy) {
-      cam.x += (dx * PAN_SPEED * dt) / cam.zoom;
-      cam.y += (dy * PAN_SPEED * dt) / cam.zoom;
+      const step = (PAN_SPEED * cameraSpeed.value * dt) / cam.zoom;
+      cam.x += dx * step;
+      cam.y += dy * step;
       cam.clamp();
     }
   }
@@ -251,3 +257,4 @@ export class Input {
   }
 }
 
+const inTextField = (e: Event): boolean => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;

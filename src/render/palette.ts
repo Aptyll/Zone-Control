@@ -1,4 +1,5 @@
 import { MODES, type Mode } from '../config';
+import { healthBars, teamColors } from '../settings/list';
 
 /**
  * Board colors, shared by both renderers and the minimap. This is the one place to change them.
@@ -31,6 +32,10 @@ export const FOG_VIEW = {
   /** How long sight takes to open and to close, in seconds (time to get about two thirds of the way). */
   openSeconds: 0.16,
   closeSeconds: 0.45,
+  /** Where an enemy was just lost from sight, the fog closes this fast (within one frame), so it goes dark instead of leaving a lit, empty floor. */
+  lostSeconds: 0.015,
+  /** How far around that spot, in fog cells. */
+  lostCells: 2.8,
 };
 
 /** Parses '#rrggbb' to [r, g, b]. */
@@ -57,13 +62,22 @@ export function shade(hex: string, f: number): string {
 export const HEALTH = { high: '#a4e635', mid: '#ffe95c', low: '#ff5c26', back: '#0b0d10' };
 export const healthColor = (f: number): string => (f > 0.6 ? HEALTH.high : f > 0.3 ? HEALTH.mid : HEALTH.low);
 
+/** Whether a unit at this share of its health gets a bar, by the player's setting. */
+export const barShown = (f: number): boolean => (healthBars.value === 'damaged' ? f < 1 : healthBars.value === 'always');
+
 /** Colors by player for the current match. `setPalette` refills them in place when the mode changes. */
 export const TEAM: string[] = [];
 export const TEAM_DARK: string[] = [];
 export const TEAM_LIGHT: string[] = [];
 
+/** Colors and names of the players, by the player's color setting. */
+export function playerLook(mode: Mode): { colors: string[]; names: string[] } {
+  const m = MODES[mode];
+  return teamColors.value === 'safe' ? { colors: m.safeColors, names: m.safeNames } : m;
+}
+
 export function setPalette(mode: Mode): void {
-  const colors = MODES[mode].colors;
+  const { colors } = playerLook(mode);
   const fill = (list: string[], f: (c: string) => string) => list.splice(0, list.length, ...colors.map(f));
   fill(TEAM, (c) => c);
   fill(TEAM_DARK, (c) => shade(c, 0.35));

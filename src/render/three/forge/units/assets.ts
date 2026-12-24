@@ -2,7 +2,7 @@ import {
   BufferGeometry, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, NoColorSpace,
   RGBAFormat, SRGBColorSpace, Texture, TextureLoader,
 } from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { forgeUrl, modelLoader } from '../files';
 import { FORGE_UNITS } from './style';
 
 export interface Clip {
@@ -37,10 +37,21 @@ export interface UnitAsset {
   bones: DataTexture;
 }
 
-const base = `${import.meta.env.BASE_URL}forge/units/`;
+const url = (file: string) => forgeUrl(`units/${file}`);
+
+/** Files a match waits for: how many were asked for and how many are here. */
+export const waitingFor = { asked: 0, here: 0 };
+
+function essential<T>(file: Promise<T>): Promise<T> {
+  waitingFor.asked++;
+  return file.then((v) => {
+    waitingFor.here++;
+    return v;
+  });
+}
 
 async function texture(loader: TextureLoader, file: string, srgb: boolean): Promise<Texture> {
-  const t = await loader.loadAsync(base + file);
+  const t = await loader.loadAsync(url(file));
   t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace;
   t.flipY = false; // glTF texture coordinates
   t.minFilter = LinearMipmapLinearFilter;
@@ -50,23 +61,36 @@ async function texture(loader: TextureLoader, file: string, srgb: boolean): Prom
 }
 
 async function get(file: string): Promise<Response> {
-  const r = await fetch(base + file);
+  const r = await fetch(url(file));
   if (!r.ok) throw new Error(`${file}: ${r.status}`);
   return r;
 }
 
+function loadMaps(name: string, lod: number): Promise<TextureSet> {
+  const tl = new TextureLoader();
+  return Promise.all([texture(tl, `${name}_${lod}_a.webp`, true), texture(tl, `${name}_${lod}_m.webp`, false), texture(tl, `${name}_${lod}_n.webp`, false)])
+    .then(([albedo, mask, normal]) => ({ albedo, mask, normal }));
+}
+
+/** Swaps the close-up textures in. Until then the close-up model wears the smaller ones from `loadUnit`. */
+export async function loadDetail(type: number, asset: UnitAsset): Promise<void> {
+  const sharp = await loadMaps(FORGE_UNITS.files[type], 0);
+  for (const k of ['albedo', 'mask', 'normal'] as const) {
+    const t = asset.maps[0][k];
+    t.dispose(); // the size changes, so the old copy on the graphics card has to go
+    t.source = sharp[k].source;
+    t.needsUpdate = true;
+  }
+}
+
+/** Loads what a unit needs to be drawn well at play zoom. */
 export async function loadUnit(type: number): Promise<UnitAsset> {
   const name = FORGE_UNITS.files[type];
-  const tl = new TextureLoader();
-  const maps = (lod: number) =>
-    Promise.all([texture(tl, `${name}_${lod}_a.webp`, true), texture(tl, `${name}_${lod}_m.webp`, false), texture(tl, `${name}_${lod}_n.webp`, false)])
-      .then(([albedo, mask, normal]): TextureSet => ({ albedo, mask, normal }));
-  const [meta, bin, gltf, m0, m1] = await Promise.all([
-    get(`${name}.json`).then((r) => r.json() as Promise<UnitMeta>),
-    get(`${name}.bin`).then((r) => r.arrayBuffer()),
-    new GLTFLoader().loadAsync(`${base}${name}.glb`),
-    maps(0),
-    maps(1),
+  const [meta, bin, gltf, m1] = await Promise.all([
+    essential(get(`${name}.json`).then((r) => r.json() as Promise<UnitMeta>)),
+    essential(get(`${name}.bin`).then((r) => r.arrayBuffer())),
+    essential(modelLoader().loadAsync(url(`${name}.glb`))),
+    essential(loadMaps(name, 1)),
   ]);
   const lods: BufferGeometry[] = [];
   gltf.scene.traverse((o) => {
@@ -78,5 +102,6 @@ export async function loadUnit(type: number): Promise<UnitAsset> {
   bones.minFilter = bones.magFilter = NearestFilter;
   bones.generateMipmaps = false;
   bones.needsUpdate = true;
+  const m0 = { albedo: m1.albedo.clone(), mask: m1.mask.clone(), normal: m1.normal.clone() };
   return { meta, lods, maps: [m0, m1, m1], bones };
 }

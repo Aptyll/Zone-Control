@@ -1,0 +1,58 @@
+import { ACTIONS, bind, canBind, keyFor, keyLabel, keyName, onKeysChange } from './keys';
+
+/** The Hotkeys page: click an action, press its new key. */
+export class KeysPage {
+  private waiting: string | null = null;
+  private note = '';
+  private stop: () => void;
+
+  constructor(private host: HTMLElement) {
+    this.stop = onKeysChange(() => this.draw());
+    host.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-action]');
+      this.waiting = b && b.dataset.action !== this.waiting ? b.dataset.action! : null;
+      if (this.waiting) this.note = '';
+      this.draw();
+    });
+    this.draw();
+  }
+
+  /** Takes the key press if an action is waiting for one. */
+  onKey(e: KeyboardEvent): boolean {
+    const id = this.waiting;
+    if (!id) return false;
+    e.preventDefault();
+    if (e.key === 'Escape') this.waiting = null;
+    else {
+      const key = keyName(e);
+      if (/^(Shift|Control|Alt|AltGraph|Meta)$/.test(key)) return true; // on its own, still waiting
+      if (!canBind(key)) this.note = `${keyLabel(key)} cannot be changed. Pick another key.`;
+      else {
+        this.waiting = null;
+        const label = (a: string) => ACTIONS.find((x) => x.id === a)!.label;
+        const moved = bind(id, key);
+        const shown = moved.slice(0, 2).map((a) => `${a.label} moved to ${keyLabel(keyFor(a.id))}`).join(', ');
+        this.note = `${label(id)} is now ${keyLabel(key)}.${shown ? ` ${shown}${moved.length > 2 ? `, and ${moved.length - 2} more swapped too` : ''}.` : ''}`;
+      }
+    }
+    this.draw();
+    return true;
+  }
+
+  dispose(): void {
+    this.stop();
+  }
+
+  private draw(): void {
+    const groups = [...new Set(ACTIONS.map((a) => a.group).filter((g): g is string => !!g))];
+    const focus = (document.activeElement as HTMLElement | null)?.dataset?.action;
+    const button = (a: (typeof ACTIONS)[number]) => {
+      const now = keyFor(a.id);
+      const wait = this.waiting === a.id;
+      return `<button type="button" class="key-row${wait ? ' waiting' : ''}${now !== a.key ? ' changed' : ''}" data-action="${a.id}"><span>${a.label}</span>${wait ? '<em>Press a key</em>' : `<kbd>${keyLabel(now)}</kbd>`}</button>`;
+    };
+    this.host.innerHTML = `<p class="key-note" role="status">${this.note || 'Click a command, then press the key you want. <kbd>Esc</kbd> always cancels or pauses.'}</p>
+      ${groups.map((g) => `<h3>${g}</h3><div class="key-grid">${ACTIONS.filter((a) => a.group === g).map(button).join('')}</div>`).join('')}`;
+    if (focus) this.host.querySelector<HTMLElement>(`[data-action="${focus}"]`)?.focus({ preventScroll: true });
+  }
+}

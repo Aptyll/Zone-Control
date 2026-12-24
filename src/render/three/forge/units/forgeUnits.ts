@@ -1,8 +1,9 @@
 import { DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, type BufferAttribute } from 'three';
 import { LIMITS, SIM_HZ, UNIT_STATS, UT, type UnitType } from '../../../../config';
 import { Order, type Unit } from '../../../../sim/entities';
+import { SHADOW_LAYER } from '../../style';
 import { SPRITE, rgb, type SpriteLayer } from '../../layers';
-import { loadUnit, type Clip, type UnitAsset } from './assets';
+import { loadDetail, loadUnit, waitingFor, type Clip, type UnitAsset } from './assets';
 import { unitMaterial, type UnitMaterial } from './material';
 import { FORGE_UNITS as F, farTint } from './style';
 
@@ -44,10 +45,14 @@ export const restPose = (): Pose => ({
 
 const REST = restPose();
 
-/** One unit type: three levels of detail that share their instance buffers. Only one level is drawn per frame. */
+/**
+ * One unit type: three levels of detail that share their instance buffers. Only one level is drawn per frame.
+ * Shadows always use the coarsest one: they are a few soft pixels, and would otherwise double the triangles.
+ */
 export class TypeLayer {
   readonly meshes: InstancedMesh[] = [];
   readonly mats: UnitMaterial[] = [];
+  readonly shadow: InstancedMesh;
   n = 0;
   private m = new Float32Array(CAP * 16);
   private pose = new InstancedBufferAttribute(new Float32Array(CAP * 4), 4).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
@@ -58,7 +63,7 @@ export class TypeLayer {
 
   constructor(readonly type: number, readonly asset: UnitAsset) {
     asset.lods.forEach((geo, lod) => {
-      const um = unitMaterial(asset, lod);
+      const um = unitMaterial(type, asset, lod);
       geo.setAttribute('iPose', this.pose);
       geo.setAttribute('iBlend', this.blend);
       geo.setAttribute('iMotion', this.motion);
@@ -66,12 +71,19 @@ export class TypeLayer {
       const mesh = new InstancedMesh(geo, um.body, 1);
       mesh.instanceMatrix = this.mat;
       mesh.customDepthMaterial = um.depth;
-      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.receiveShadow = true;
       mesh.frustumCulled = false;
       mesh.visible = false;
       this.meshes.push(mesh);
       this.mats.push(um);
     });
+    const coarse = asset.lods.length - 1;
+    this.shadow = new InstancedMesh(asset.lods[coarse], this.mats[coarse].body, 1);
+    this.shadow.instanceMatrix = this.mat;
+    this.shadow.customDepthMaterial = this.mats[coarse].depth;
+    this.shadow.castShadow = true;
+    this.shadow.frustumCulled = false;
+    this.shadow.layers.set(SHADOW_LAYER);
   }
 
   add(x: number, y: number, z: number, s: number, yaw: number, pose: Readonly<Pose>, col: readonly number[], shade: number): void {
@@ -133,6 +145,8 @@ export class TypeLayer {
         a.needsUpdate = true;
       }
     }
+    this.shadow.visible = this.n > 0;
+    this.shadow.count = this.n;
     this.meshes.forEach((mesh, i) => {
       mesh.visible = i === lod && this.n > 0;
       mesh.count = this.n;
@@ -157,6 +171,8 @@ interface Corpse {
   vh: number;
   /** Seconds the first flight lasts, 0 for a body that just falls over. */
   flight: number;
+  /** Seconds it lies still before it sinks. */
+  lie: number;
   flip: boolean;
   axis: number;
 }
@@ -183,6 +199,8 @@ interface Spark {
  */
 export class ForgeUnits {
   readonly group = new Group();
+  /** Visible triangles allowed before a coarser level is used. */
+  triangleBudget: number = F.triangleBudget;
   private layers: Array<TypeLayer | undefined> = [];
   private lod = 1;
   private dt = 0;
@@ -218,6 +236,7 @@ export class ForgeUnits {
   private pose = restPose();
   private blasts: Blast[] = [];
   private sparks: Spark[] = [];
+  private bodyColor = [0, 0, 0];
   private corpses: Corpse[] = [];
   private time = 0;
 
@@ -226,8 +245,18 @@ export class ForgeUnits {
     await Promise.all(F.types.map(async (t) => {
       const layer = new TypeLayer(t, await loadUnit(t));
       this.layers[t] = layer;
-      this.group.add(...layer.meshes);
+      this.group.add(...layer.meshes, layer.shadow);
     }));
+  }
+
+  /** Share of the files `load` waits for that are here, 0 to 1. */
+  get progress(): number {
+    return waitingFor.here / Math.max(1, waitingFor.asked);
+  }
+
+  /** Loads the close-up textures. Not needed to play. */
+  async loadDetail(): Promise<void> {
+    await Promise.all(F.types.map((t) => loadDetail(t, this.layers[t]!.asset)));
   }
 
   has(type: number): boolean {
@@ -400,7 +429,7 @@ export class ForgeUnits {
     const y = this.y[i];
     // it keeps some of its speed and is knocked along by the last shot
     const body: Corpse = {
-      type, owner: this.owner[i], x, y, yaw: this.yaw[i], age: 0, h: 0, vh: 0, flight: 0, flip: false, axis: 0,
+      type, owner: this.owner[i], x, y, yaw: this.yaw[i], age: 0, h: 0, vh: 0, flight: 0, lie: C.lie, flip: false, axis: 0,
       vx: this.vx[i] * C.keepSpeed + this.fromX[i] * C.knock,
       vy: this.vy[i] * C.keepSpeed + this.fromY[i] * C.knock,
     };
@@ -420,6 +449,19 @@ export class ForgeUnits {
       break;
     }
     this.corpses.push(body);
+    this.thin(x, y);
+  }
+
+  /** Bodies pile up where armies meet. Past the limit around a spot, its oldest body starts to sink. */
+  private thin(x: number, y: number): void {
+    const C = F.corpse;
+    let count = 0;
+    // newest first; bodies are stored in the order they fell
+    for (let k = this.corpses.length - 1; k >= 0; k--) {
+      const b = this.corpses[k];
+      if (b.lie === 0 || Math.abs(b.x - x) > C.near || Math.abs(b.y - y) > C.near) continue;
+      if (++count > C.crowd) b.lie = 0;
+    }
   }
 
   private frame(c: Clip, seconds: number, fps: number): number {
@@ -519,7 +561,7 @@ export class ForgeUnits {
       const l = this.layers[b.type]!;
       const { clips, fps } = l.asset.meta;
       const down = clips.death.frames / fps;
-      const sink = Math.max(0, (b.age - Math.max(down, b.flight) - c.lie) / c.sink);
+      const sink = Math.max(0, (b.age - Math.max(down, b.flight) - b.lie) / c.sink);
       if (sink >= 1) continue;
       this.corpses[keep++] = b;
       if (Math.abs(b.vx) + Math.abs(b.vy) > 0.05) {
@@ -549,11 +591,15 @@ export class ForgeUnits {
       const air = Math.min(b.age, b.flight);
       const t = b.flight ? (air / b.flight) * down * T.pose + Math.max(0, b.age - b.flight) : b.age;
       const turn = b.flip && b.age < b.flight ? air / b.flight : 0;
-      const dark = 1 - (1 - c.darken) * Math.min(1, b.age / down);
+      const fallen = Math.min(1, b.age / down);
+      const dark = 1 - (1 - c.darken) * fallen;
+      const col = team[b.owner];
+      const grey = (col[0] + col[1] + col[2]) / 3;
+      for (let k = 0; k < 3; k++) this.bodyColor[k] = col[k] + (grey - col[k]) * c.fade * fallen;
       q.idle = this.frame(clips.death, t, fps);
       q.tumble = turn * TAU;
       q.axis = b.axis;
-      l.add(b.x, b.h - c.depth * sink * sink, b.y, this.size(b.type), b.yaw, q, team[b.owner], dark);
+      l.add(b.x, b.h - c.depth * sink * sink, b.y, this.size(b.type), b.yaw, q, this.bodyColor, dark);
     }
     this.corpses.length = keep;
     this.blasts.length = 0;
@@ -583,7 +629,7 @@ export class ForgeUnits {
     let lod = this.px >= F.lodPixels[0] ? 0 : this.px >= F.lodPixels[1] ? 1 : 2;
     const tris = (k: number) => this.layers.reduce((s, l) => s + (l ? l.n * l.asset.meta.tris[k] : 0), 0);
     // small margin so a crowd hovering at the budget does not flip back and forth
-    while (lod < 2 && tris(lod) > F.triangleBudget * (lod < this.lod ? 0.85 : 1)) lod++;
+    while (lod < 2 && tris(lod) > this.triangleBudget * (lod < this.lod ? 0.85 : 1)) lod++;
     this.lod = lod;
     const far = Math.max(0, Math.min(1, (F.far.from - this.px) / (F.far.from - F.far.to)));
     const gain = F.teamGain + (F.teamGainFar - F.teamGain) * far;

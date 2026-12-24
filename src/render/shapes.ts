@@ -82,22 +82,3 @@ export function traceUnitShape(
     }
   }
 }
-
-/** Draws a small standalone icon of a unit shape into a canvas (used by the HUD). */
-export function unitIcon(type: UnitType, color: string, px = 28): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  c.width = px * dpr;
-  c.height = px * dpr;
-  c.style.width = `${px}px`;
-  c.style.height = `${px}px`;
-  const ctx = c.getContext('2d')!;
-  ctx.scale(dpr, dpr);
-  ctx.beginPath();
-  traceUnitShape(ctx, type, px / 2, px / 2, px * 0.3, -Math.PI / 2);
-  ctx.fillStyle = color;
-  ctx.shadowColor = color;
-  ctx.shadowBlur = 6;
-  ctx.fill();
-  return c;
-}

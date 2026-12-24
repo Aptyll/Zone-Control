@@ -65,6 +65,10 @@ export class FxKit {
   private sparks: Spark[] = [];
   private spare: Spark[] = [];
   private flashes: Flash[] = [];
+  /** Whether single shots and hits leave a little smoke. */
+  wisps = true;
+  /** Drawn pixels per CSS pixel, which is lower at lower graphics quality. */
+  pixelRatio = 1;
   /** Seconds of effect time. */
   clock = 0;
   private dt = 0;
