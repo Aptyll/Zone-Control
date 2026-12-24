@@ -1,11 +1,11 @@
-import { DT, GAME_SPEED, NUKE, SIM_HZ, ST, STRUCT_STATS, TRADE, UT, type Difficulty, type Mode, type UnitType } from './config';
+import { DT, GAME_SPEED, MAP, NUKE, SIM_HZ, ST, STRUCT_STATS, TRADE, UT, type Difficulty, type Mode, type UnitType } from './config';
 import { Camera } from './render/camera';
 import { Effects } from './render/effects';
 import { Minimap, type MinimapView } from './render/minimap';
 import { TEAM, TEAM_LIGHT, setPalette } from './render/palette';
 import { createView, type WorldView } from './render/view';
 import { Input } from './input/input';
-import { World } from './sim/world';
+import { World, isInstant, type Command } from './sim/world';
 import { AIController } from './sim/ai';
 import { startPositions } from './sim/map';
 import { FX } from './render/three/combat/style';
@@ -30,7 +30,8 @@ export class Game {
   /** Scripted mode on top of the match (the tutorial), or null for a normal match. */
   scenario: Scenario | null = null;
   audio: Sfx | null = null;
-  readonly human = 0;
+  /** The player this browser controls. */
+  human = 0;
   private toldDeploy = false;
   readonly selection = new Set<number>();
   readonly selStructs = new Set<number>();
@@ -73,7 +74,7 @@ export class Game {
 
   resetCamera(): void {
     const [hx, hy] = startPositions(this.world.mode)[this.human];
-    this.cam.x = hx + 14;
+    this.cam.x = hx + (hx < MAP.size / 2 ? 14 : -14);
     this.cam.y = hy + 3; // bunker sits just above the bottom HUD panels
     this.cam.zoom = 14;
   }
@@ -83,7 +84,18 @@ export class Game {
     if (this.scenario !== scenario) this.scenario?.dispose?.();
     this.scenario = scenario;
     this.options = { ...this.options, ...options };
-    this.world = this.createWorld();
+    this.show(this.createWorld());
+  }
+
+  /** Gives an order for the human. False when it was refused. */
+  act(cmd: Command): boolean {
+    if (isInstant(cmd)) return this.world.perform(cmd);
+    this.world.issue(cmd);
+    return true;
+  }
+
+  private show(world: World): void {
+    this.world = world;
     this.view.setWorld(this.world);
     this.minimap.setWorld(this.world);
     this.selection.clear();
@@ -346,7 +358,7 @@ export class Game {
 
   /** Hands minerals to a partner. */
   sendMinerals(to: number): void {
-    this.world.issue({ t: 'give', player: this.human, to, amount: TRADE.step });
+    this.act({ t: 'give', player: this.human, to, amount: TRADE.step });
     this.audio?.click();
   }
 
@@ -597,7 +609,7 @@ export class Game {
     if (!army.length && !builders.length) {
       const bunkers = [...this.selStructs].filter((id) => w.structures[id].type === ST.Bunker);
       if (bunkers.length) {
-        w.issue({ t: 'rally', player: this.human, x, y, bunkers, queue });
+        this.act({ t: 'rally', player: this.human, x, y, bunkers, queue });
         this.effects.marker(x, y, 'go');
         this.action('rally');
         this.audio?.order();
@@ -607,7 +619,7 @@ export class Game {
     const own = fromMinimap ? undefined : w.structures.find((s) => s.alive && s.built && s.owner === this.human && s.type === ST.Bunker &&
       Math.abs(s.x - x) <= s.half && Math.abs(s.y - y) <= s.half);
     if (army.length && own) {
-      w.issue({ t: 'garrison', player: this.human, units: army, bunker: own.id });
+      this.act({ t: 'garrison', player: this.human, units: army, bunker: own.id });
       this.effects.marker(own.x, own.y, 'go', own.half);
       this.action('garrison');
       this.audio?.order();
@@ -616,13 +628,13 @@ export class Game {
       if (!fromMinimap) {
         const e = w.findEnemyUnit(this.human, x, y, 1.2);
         if (e >= 0 && this.unitVisible(e)) {
-          w.issue({ t: 'attack', player: this.human, units: army, target: e, isStruct: false });
+          this.act({ t: 'attack', player: this.human, units: army, target: e, isStruct: false });
           targeted = { x: w.units[e].x, y: w.units[e].y, size: w.units[e].radius };
         } else {
           const s = w.structures.find((s) => s.alive && !w.allied(s.owner, this.human) &&
             Math.abs(s.x - x) <= s.half && Math.abs(s.y - y) <= s.half && this.structVisibility(s.id) > 0);
           if (s) {
-            w.issue({ t: 'attack', player: this.human, units: army, target: s.id, isStruct: true });
+            this.act({ t: 'attack', player: this.human, units: army, target: s.id, isStruct: true });
             targeted = { x: s.x, y: s.y, size: s.half };
           }
         }
@@ -630,7 +642,7 @@ export class Game {
       if (targeted) {
         this.effects.marker(targeted.x, targeted.y, 'attack', targeted.size);
       } else {
-        w.issue({ t: 'move', player: this.human, units: army, x, y, attack: false, queue });
+        this.act({ t: 'move', player: this.human, units: army, x, y, attack: false, queue });
         this.effects.marker(x, y, 'go');
         this.action('move');
       }
@@ -648,9 +660,9 @@ export class Game {
     const s = w.structures.find((s) => s.alive && s.owner === this.human &&
       Math.abs(s.x - x) <= s.half + 0.5 && Math.abs(s.y - y) <= s.half + 0.5);
     if (s && (!s.built || s.hp < s.maxHp)) {
-      for (const b of builders) w.issueRepair(this.human, b, s.id);
+      for (const b of builders) this.act({ t: 'repair', player: this.human, builder: b, struct: s.id });
     } else {
-      w.issue({ t: 'move', player: this.human, units: builders, x, y, attack: false, queue });
+      this.act({ t: 'move', player: this.human, units: builders, x, y, attack: false, queue });
     }
     this.audio?.order();
   }
@@ -658,7 +670,7 @@ export class Game {
   commandPatrol(x: number, y: number, queue = false): void {
     const army = this.selectedArmy();
     if (!army.length) return;
-    this.world.issue({ t: 'patrol', player: this.human, units: army, x, y, queue });
+    this.act({ t: 'patrol', player: this.human, units: army, x, y, queue });
     this.effects.marker(x, y, 'attack');
     this.audio?.order();
     this.action('patrol');
@@ -682,7 +694,7 @@ export class Game {
       this.audio?.error();
       return false;
     }
-    w.issue({ t: 'garrison', player: this.human, units: [pick.id], bunker: bunker.id });
+    this.act({ t: 'garrison', player: this.human, units: [pick.id], bunker: bunker.id });
     this.effects.marker(x, y, 'go');
     this.audio?.order();
     this.action('garrison');
@@ -692,7 +704,7 @@ export class Game {
   commandAttackMove(x: number, y: number, queue = false): void {
     const army = this.selectedArmy();
     if (!army.length) return;
-    this.world.issue({ t: 'move', player: this.human, units: army, x, y, attack: true, queue });
+    this.act({ t: 'move', player: this.human, units: army, x, y, attack: true, queue });
     this.effects.marker(x, y, 'attack');
     this.audio?.order();
     this.action('attack');
@@ -705,7 +717,7 @@ export class Game {
     if (!army.length) return;
     const e = w.findEnemyUnit(this.human, x, y, 1.2);
     if (e >= 0 && this.unitVisible(e)) {
-      w.issue({ t: 'attack', player: this.human, units: army, target: e, isStruct: false });
+      this.act({ t: 'attack', player: this.human, units: army, target: e, isStruct: false });
       this.effects.marker(w.units[e].x, w.units[e].y, 'attack', w.units[e].radius);
       this.audio?.order();
       this.action('attack');
@@ -714,7 +726,7 @@ export class Game {
     const s = w.structures.find((s) => s.alive && !w.allied(s.owner, this.human) &&
       Math.abs(s.x - x) <= s.half && Math.abs(s.y - y) <= s.half && this.structVisibility(s.id) > 0);
     if (s) {
-      w.issue({ t: 'attack', player: this.human, units: army, target: s.id, isStruct: true });
+      this.act({ t: 'attack', player: this.human, units: army, target: s.id, isStruct: true });
       this.effects.marker(s.x, s.y, 'attack', s.half);
       this.audio?.order();
       this.action('attack');
@@ -726,7 +738,7 @@ export class Game {
   /** Stop, or stand still with `hold`. */
   commandStop(hold = false): void {
     const ids = [...this.selection];
-    if (ids.length) this.world.issue({ t: 'stop', player: this.human, units: ids, hold });
+    if (ids.length) this.act({ t: 'stop', player: this.human, units: ids, hold });
   }
 
   selectedHowitzers(): number[] {
@@ -742,7 +754,7 @@ export class Game {
   commandDeploy(): void {
     const units = this.selectedHowitzers();
     if (!units.length) return;
-    this.world.issue({ t: 'deploy', player: this.human, units, on: this.deployNext() });
+    this.act({ t: 'deploy', player: this.human, units, on: this.deployNext() });
     this.audio?.order();
     this.action('deploy');
   }
@@ -755,7 +767,7 @@ export class Game {
   commandStim(): void {
     const units = this.stimmable();
     if (!units.length) return;
-    this.world.issue({ t: 'stim', player: this.human, units });
+    this.act({ t: 'stim', player: this.human, units });
     this.action('stim');
   }
 
@@ -766,7 +778,7 @@ export class Game {
   commandUnload(): void {
     const bunkers = this.selectedBunkers();
     if (!bunkers.length) return;
-    this.world.issue({ t: 'unload', player: this.human, bunkers });
+    this.act({ t: 'unload', player: this.human, bunkers });
     this.audio?.order();
   }
 
@@ -788,7 +800,7 @@ export class Game {
   commandBuild(struct: number, x: number, y: number): boolean {
     const builders = this.selectedBuilders();
     if (!builders.length) return false;
-    const ok = this.world.issueBuild(this.human, builders[0], struct, x, y);
+    const ok = this.act({ t: 'build', player: this.human, builder: builders[0], struct, x, y });
     if (ok) {
       this.audio?.order();
       this.effects.marker(x, y, 'go');
@@ -799,7 +811,7 @@ export class Game {
   }
 
   commandNuke(x: number, y: number): boolean {
-    const ok = this.world.issueNuke(this.human, x, y);
+    const ok = this.act({ t: 'nuke', player: this.human, x, y });
     if (!ok) this.audio?.error();
     return ok;
   }

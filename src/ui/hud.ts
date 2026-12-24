@@ -553,7 +553,7 @@ export class Hud {
   }
 
   buyUpgrade(id: string): void {
-    const ok = this.g.world.issueUpgrade(this.g.human, id);
+    const ok = this.g.act({ t: 'upgrade', player: this.g.human, id });
     this.renderCard();
     const cell = this.el.cmdcard.querySelector<HTMLElement>(`[data-up="${id}"]`);
     if (cell) {

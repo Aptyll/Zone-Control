@@ -1,5 +1,6 @@
 import { MAP, SENSOR, SIGHT_BLOCK, STRUCT_STATS, ST, UNIT_STATS, WATCHTOWER } from '../config';
 import type { Structure, Unit } from './entities';
+import { sq } from './exact';
 
 /**
  * Per-player fog of war on a coarse grid. "visible" is rebuilt every few ticks from
@@ -56,11 +57,11 @@ export class Fog {
     const y1 = Math.min(w - 1, Math.floor(fy + rc));
     const vents = !overVents && ventsMatter(x, y, radius);
     for (let cy = y0; cy <= y1; cy++) {
-      const dy2 = (cy - fy) ** 2;
+      const dy2 = sq(cy - fy);
       if (dy2 > r2) continue;
       const row = cy * w;
       for (let cx = x0; cx <= x1; cx++) {
-        if ((cx - fx) ** 2 + dy2 > r2) continue;
+        if (sq(cx - fx) + dy2 > r2) continue;
         if (vents && ventsBetween(x, y, (cx + 0.5) * cs, (cy + 0.5) * cs)) continue;
         vis[row + cx] = 1;
         exp[row + cx] = 1;
@@ -79,7 +80,7 @@ export class Fog {
       const u = units[i];
       if (!u.alive) continue;
       this.stamp(u.owner, u.x, u.y, UNIT_STATS[u.type].sight);
-      if ((u.x - c) ** 2 + (u.y - c) ** 2 <= tr2) this.towerHolders[u.owner] = true;
+      if (sq(u.x - c) + sq(u.y - c) <= tr2) this.towerHolders[u.owner] = true;
     }
     for (const r of this.reveals) this.stamp(r.player, r.x, r.y, r.radius);
     for (const list of this.sensors) list.length = 0;
@@ -135,7 +136,7 @@ export class Fog {
   /** True if one of p's sensor towers detects this position. */
   sensed(p: number, x: number, y: number): boolean {
     const r2 = SENSOR.radius * SENSOR.radius;
-    for (const s of this.sensors[p]) if ((s.x - x) ** 2 + (s.y - y) ** 2 <= r2) return true;
+    for (const s of this.sensors[p]) if (sq(s.x - x) + sq(s.y - y) <= r2) return true;
     return false;
   }
 }
