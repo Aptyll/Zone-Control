@@ -3,20 +3,21 @@ import { PLAYER_COLORS } from '../config';
 /**
  * Board colors, shared by both renderers and the minimap. This is the one place to change them.
  *
- * The tiles tell the map's value story without text: calm and dim at the edge, warmer and
- * brighter with every ring inward, and the center clearly the prize. They stay low in
- * saturation and darker than any unit, so the four team colors and the three crystal colors
- * are always the brightest, most saturated things on the board.
+ * These are the Canvas 2D fallback's and the minimap's version of the Light Lines floor (the three.js
+ * one is painted in three/arena/style.ts): dim neutral greys, one small step lighter with every ring
+ * inward, so the team colors and crystals are always the brightest things on the board.
  */
 export const GROUND = {
-  void: '#04060b',
-  /** Tile fill per ring, outer to center: cool slate, steel teal, warm plum, bronze. */
-  ring: ['#151c28', '#1d2a32', '#392f39', '#54452f'],
-  /** Ring border and label color per ring, outer to center, warming toward pale gold. */
-  ringLine: ['#46597a', '#5d8c98', '#b08a9c', '#f2dcab'],
+  void: '#030405',
+  /** Tile fill per ring, outer to center. */
+  ring: ['#23272b', '#2b2f36', '#333a41', '#404750'],
+  /** Tile symbol and inlay color per ring, outer to center. */
+  ringLine: ['#3b4249', '#464d57', '#515a65', '#616b78'],
   /** Floor of the corner upgrade bays: a cold dark plate, tinted by its owner's color where drawn. */
-  bay: '#0a0d13',
-  grid: 'rgba(160, 200, 255, 0.045)',
+  bay: '#15181c',
+  grid: 'rgba(200, 212, 230, 0.05)',
+  /** Gap between tiles. */
+  seam: '#08090b',
   rockFill: '#161d2b',
   rockEdge: '#2a3850',
   rockTop: '#202a3d',

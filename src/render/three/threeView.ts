@@ -1,12 +1,10 @@
 import {
-  CanvasTexture, Color, CylinderGeometry, DirectionalLight, DoubleSide, HemisphereLight, LinearFilter, Mesh,
-  MeshLambertMaterial, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, SRGBColorSpace, WebGLRenderer,
+  CanvasTexture, DoubleSide, LinearFilter, Mesh, MeshLambertMaterial, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, WebGLRenderer,
 } from 'three';
 import {
-  CRYSTALS, LIMITS, MAP, NUKE, PLAYER_COLORS, RING_SPAWN, ST, UNIT_STATS, UT, WATCHTOWER, type UnitType,
+  CRYSTALS, LIMITS, MAP, NUKE, PLAYER_COLORS, RING_SPAWN, ST, TILE, UNIT_STATS, UT, WATCHTOWER, type UnitType,
 } from '../../config';
 import type { Game } from '../../game';
-import { WATCHTOWER_RADIUS } from '../../sim/map';
 import type { SimEvent } from '../../sim/entities';
 import type { World } from '../../sim/world';
 import { Camera } from '../camera';
@@ -14,21 +12,26 @@ import { TEAM_LIGHT } from '../palette';
 import { Renderer } from '../renderer';
 import { shakeOffset, spawnFraction, type WorldView } from '../view';
 import { FORGE } from './forge/flag';
+import { ArenaMap, studioLight } from './arena';
+import { DoorWalk } from './arena/doorWalk';
+import { ARENA } from './arena/style';
 import { createForgeFog } from './forge/map/fog';
 import { createForgeLighting, type ForgeLighting } from './forge/lighting';
 import { ForgeMap } from './forge/map';
+import { MAP_STYLE } from './forge/map/style';
 import { SiegeArt } from './forge/siege/siegeArt';
 import { ForgeUnits } from './forge/units/forgeUnits';
 import { FORGE_UNITS } from './forge/units/style';
-import { createGround } from './ground';
 import { DECAL, DecalLayer, ModelLayer, SPRITE, SpriteLayer, rgb } from './layers';
-import { boxModel, gemModel, rocksModel, unitModel } from './models';
+import { gemModel, rocksModel, unitModel } from './models';
 import { STYLE3D as S } from './style';
 
 const BLACK = [0, 0, 0] as const;
 const WHITE = [1, 1, 1] as const;
 const UNIT_TYPES: UnitType[] = [UT.Trooper, UT.Raider, UT.Brute, UT.Sniper, UT.Howitzer, UT.Builder];
-const LABEL_TEX = 2048;
+/** What Howitzer shells throw up: earth in the quarry, pale grey dust off the arena floor. */
+const EARTH = { dust: [0.235, 0.195, 0.15], dirt: [0.105, 0.08, 0.06], tracks: true } as const;
+const CLEAN = { dust: [0.12, 0.13, 0.15], dirt: [0.06, 0.065, 0.075], tracks: false } as const;
 
 /**
  * three.js world renderer. Lit low-poly pieces under a fixed tilted orthographic camera.
@@ -56,13 +59,9 @@ export class ThreeView implements WorldView {
   private flat = new Camera();
   private ky: number;
 
-  private ground: ReturnType<typeof createGround>;
-  private labelCanvas: HTMLCanvasElement;
-  private labelTex: CanvasTexture;
   private rocks: Mesh | null = null;
   private rockMat = new MeshLambertMaterial({ color: S.rock.color, flatShading: true, side: DoubleSide });
   private units: ModelLayer[] = [];
-  private boxes: ModelLayer;
   private gems: ModelLayer;
   private decals = new DecalLayer(6000, false);
   private glow = new DecalLayer(1500, true);
@@ -76,10 +75,13 @@ export class ThreeView implements WorldView {
   private scorches: Array<{ x: number; y: number; born: number }> = [];
   private pendingNukes = new Map<string, { x: number; y: number }>();
   private world: World;
-  /** Set under ?art=forge: the detailed map and its lighting replace the board, rocks and default lights. */
-  readonly forge: { light: ForgeLighting; map: ForgeMap; siege: SiegeArt } | null = null;
+  private light: ForgeLighting;
+  /** The board and everything built on it: the Light Lines arena, or the quarry under ?art=forge. */
+  readonly map: ArenaMap | ForgeMap;
+  private siege: SiegeArt;
+  private doors = new DoorWalk();
   private lastTime = 0;
-  /** Set under ?art=forge once the infantry models have loaded. */
+  /** Set once the infantry models have loaded. Until then units use the simple shapes in models.ts. */
   infantry: ForgeUnits | null = null;
 
   constructor(canvas: HTMLCanvasElement, world: World) {
@@ -94,7 +96,6 @@ export class ThreeView implements WorldView {
       throw new Error(`WebGL2 could not start: ${String(err)}`);
     }
     canvas.parentElement!.insertBefore(this.glCanvas, canvas);
-    this.gl.setClearColor(new Color(S.background));
     this.overlay = new Renderer(canvas, world, true);
 
     const pitch = (S.pitchDeg * Math.PI) / 180;
@@ -104,47 +105,22 @@ export class ThreeView implements WorldView {
     this.team = PLAYER_COLORS.map((c) => rgb(c));
     this.teamLight = TEAM_LIGHT.map((c) => rgb(c));
 
-    // lights
     if (FORGE) {
-      this.forge = {
-        light: createForgeLighting(this.gl, this.scene),
-        map: new ForgeMap(this.gl, this.scene, this.team),
-        siege: new SiegeArt(this.scene, pitch),
-      };
-      const infantry = new ForgeUnits();
-      void infantry.load().then(
-        () => {
-          this.scene.add(infantry.group);
-          this.infantry = infantry;
-        },
-        (err) => console.error('forge infantry could not load, keeping the default shapes:', err),
-      );
+      this.light = createForgeLighting(this.gl, this.scene);
+      this.map = new ForgeMap(this.gl, this.scene, this.team);
     } else {
-      const key = new DirectionalLight(S.light.color, S.light.intensity);
-      key.position.set(...S.light.from);
-      this.scene.add(key, new HemisphereLight(S.light.sky, S.light.ground, S.light.ambient));
+      this.light = createForgeLighting(this.gl, this.scene, ARENA, studioLight(this.gl));
+      this.map = new ArenaMap(this.gl, this.scene, this.team);
     }
-
-    // board
-    this.labelCanvas = document.createElement('canvas');
-    this.labelCanvas.width = this.labelCanvas.height = LABEL_TEX;
-    this.labelTex = new CanvasTexture(this.labelCanvas);
-    this.labelTex.colorSpace = SRGBColorSpace;
-    this.ground = createGround(this.labelTex);
-    if (!this.forge) this.scene.add(this.ground.mesh);
-    this.paintLabels();
-    // web fonts may arrive after the first paint
-    void document.fonts?.ready.then(() => this.paintLabels());
-
-    // watchtower base
-    const c = MAP.size / 2;
-    const base = new Mesh(new CylinderGeometry(WATCHTOWER_RADIUS * 0.92, WATCHTOWER_RADIUS, 0.9, 8), new MeshLambertMaterial({ color: S.watchtower.base, flatShading: true }));
-    base.position.set(c, 0.45, c);
-    base.rotation.y = Math.PI / 8;
-    const tower = new Mesh(new CylinderGeometry(WATCHTOWER_RADIUS * 0.4, WATCHTOWER_RADIUS * 0.55, 1.8, 8), new MeshLambertMaterial({ color: S.watchtower.tower, flatShading: true }));
-    tower.position.set(c, 1.8, c);
-    tower.rotation.y = Math.PI / 8;
-    if (!this.forge) this.scene.add(base, tower);
+    this.siege = new SiegeArt(this.scene, pitch, FORGE ? EARTH : CLEAN);
+    const infantry = new ForgeUnits();
+    void infantry.load().then(
+      () => {
+        this.scene.add(infantry.group);
+        this.infantry = infantry;
+      },
+      (err) => console.error('unit models could not load, keeping the simple shapes:', err),
+    );
 
     // instanced pieces share one lit material; vertex colors scale the per-instance team color
     const lit = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
@@ -153,40 +129,13 @@ export class ThreeView implements WorldView {
       this.units[t] = layer;
       this.scene.add(layer.mesh);
     }
-    this.boxes = new ModelLayer(boxModel(), lit, 2048);
     this.gems = new ModelLayer(gemModel(), lit, 512);
-    this.scene.add(this.boxes.mesh, this.gems.mesh);
+    this.scene.add(this.gems.mesh);
 
     // fog: a sheet over the board that dims instead of hiding, so the map stays readable
-    this.fogMat = new ShaderMaterial({
-      transparent: true,
-      depthTest: false,
-      depthWrite: false,
-      uniforms: {
-        uFog: { value: null },
-        uColor: { value: new Color(S.fog.color) },
-        uExplored: { value: S.fog.explored },
-        uUnexplored: { value: S.fog.unexplored },
-      },
-      vertexShader: /* glsl */ `
-        varying vec2 vUv;
-        void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: /* glsl */ `
-        uniform sampler2D uFog;
-        uniform vec3 uColor;
-        uniform float uExplored;
-        uniform float uUnexplored;
-        varying vec2 vUv;
-        void main() {
-          // the shared fog image stores 0 for visible, about 0.45 for explored, about 0.8 for unexplored
-          float a = texture2D(uFog, vUv).a;
-          float o = a < 0.451 ? a / 0.451 * uExplored : mix(uExplored, uUnexplored, clamp((a - 0.451) / 0.353, 0.0, 1.0));
-          gl_FragColor = vec4(uColor, o);
-          #include <colorspace_fragment>
-        }`,
-    });
-    if (this.forge) this.fogMat = createForgeFog();
-    const sheet = this.forge ? MAP.size * 4 : MAP.size;
+    this.fogMat = createForgeFog(FORGE ? MAP_STYLE.fog : ARENA.fog);
+    const c = MAP.size / 2;
+    const sheet = MAP.size * 4;
     this.fogMesh = new Mesh(new PlaneGeometry(sheet, sheet), this.fogMat);
     this.fogMesh.rotation.x = -Math.PI / 2;
     this.fogMesh.position.set(c, 0, c);
@@ -208,7 +157,12 @@ export class ThreeView implements WorldView {
   }
 
   onSimEvent(ev: SimEvent, game: Game): boolean {
-    return this.forge?.siege.onEvent(ev, game) ?? false;
+    return this.siege.onEvent(ev, game);
+  }
+
+  /** True once this unit type has its own shots and death animation, so the generic effects stay small. */
+  animates(type: UnitType): boolean {
+    return this.infantry?.has(type) ?? false;
   }
 
   setWorld(world: World): void {
@@ -217,9 +171,9 @@ export class ThreeView implements WorldView {
     this.scorches = [];
     this.infantry?.reset();
     this.pendingNukes.clear();
-    this.forge?.siege.reset();
+    this.siege.reset();
+    this.doors.reset();
     this.buildRocks();
-    this.paintLabels();
   }
 
   resize(cam: Camera): void {
@@ -238,25 +192,11 @@ export class ThreeView implements WorldView {
       this.rocks = null;
     }
     const geo = rocksModel(this.overlay.rockShapes, S.rock.height);
-    if (geo && !(this.forge && !this.world.map.rocks.length)) {
+    if (geo && this.world.map.rocks.length) {
       this.rocks = new Mesh(geo, this.rockMat);
       this.rocks.frustumCulled = false;
       this.scene.add(this.rocks);
     }
-  }
-
-  /** Paints the bay artwork and ring labels once into a map-sized texture so they sit on the board, under units and fog. */
-  private paintLabels(): void {
-    const painter = new Renderer(this.labelCanvas, this.world, true);
-    const cam = new Camera();
-    cam.x = cam.y = MAP.size / 2;
-    cam.w = cam.h = LABEL_TEX;
-    cam.zoom = LABEL_TEX / MAP.size;
-    painter.clear();
-    painter.beginFrame();
-    painter.drawBays(cam);
-    painter.drawRingLabels(cam);
-    this.labelTex.needsUpdate = true;
   }
 
   private syncCamera(cam: Camera): void {
@@ -271,8 +211,7 @@ export class ThreeView implements WorldView {
     c.position.set(cam.x, dist * this.ky, cam.y + dist * Math.sqrt(1 - this.ky * this.ky));
     c.lookAt(cam.x, 0, cam.y);
     c.updateProjectionMatrix();
-    this.ground.setPixelSize(1 / cam.zoom);
-        // the same view for legacy 2D code: a taller flat viewport that the overlay squashes by ky
+    // the same view for legacy 2D code: a taller flat viewport that the overlay squashes by ky
     const f = this.flat;
     f.x = cam.x;
     f.y = cam.y;
@@ -289,10 +228,9 @@ export class ThreeView implements WorldView {
     cam.y += oy;
     this.syncCamera(cam);
 
-    const map = this.forge?.map;
-    map?.begin();
+    const dt = Math.min(0.1, Math.max(0, this.time - this.lastTime));
+    if (this.map.loaded) this.map.begin();
     for (const t of UNIT_TYPES) this.units[t].begin();
-    this.boxes.begin();
     this.gems.begin();
     this.decals.begin();
     this.glow.begin();
@@ -305,7 +243,7 @@ export class ThreeView implements WorldView {
     this.addCrystals(game);
     this.addWatchtower(w);
     this.addStructures(game);
-    this.addUnits(game, alpha);
+    this.addUnits(game, alpha, dt);
     this.infantry?.drawCorpses(this.team, (x, y) => game.isVisibleAt(x, y));
     this.addProjectiles(game, alpha);
     this.addEffects(game);
@@ -313,16 +251,15 @@ export class ThreeView implements WorldView {
 
     for (const t of UNIT_TYPES) this.units[t].end();
     this.infantry?.end();
-    this.boxes.end();
     this.gems.end();
     this.decals.end();
     this.glow.end();
     this.sprites.end();
     this.bars.end();
-    this.forge?.siege.render(game, alpha, Math.min(0.1, Math.max(0, this.time - this.lastTime)), this.team);
+    this.siege.render(game, alpha, dt, this.team);
     this.lastTime = this.time;
-    map?.end(this.time, cam);
-    this.forge?.light.update(cam);
+    this.map.end(this.time, cam);
+    this.light.update(cam);
     this.gl.render(this.scene, this.cam3);
 
     this.drawOverlay(game);
@@ -332,7 +269,7 @@ export class ThreeView implements WorldView {
 
   // ------------------------------------------------------------------ world pieces
 
-  private addUnits(game: Game, alpha: number): void {
+  private addUnits(game: Game, alpha: number, dt: number): void {
     const w = game.world;
     const cam = game.cam;
     const px = 1 / cam.zoom;
@@ -341,17 +278,20 @@ export class ThreeView implements WorldView {
     const hb = S.healthBar;
     const scale = S.unitScale;
     const visibleAt = (x: number, y: number) => game.isVisibleAt(x, y);
-    const siege = this.forge?.siege.ready ?? false;
+    const siege = this.siege.ready;
+    const pool = ARENA.pool;
+    const out = Math.max(0, Math.min(1, (pool.near - cam.zoom) / (pool.near - pool.far))) ** 2;
+    const contact = FORGE ? ARENA.contact.near : ARENA.contact.near + (ARENA.contact.far - ARENA.contact.near) * out;
+    const poolAlpha = FORGE ? 0 : pool.alphaNear + (pool.alphaFar - pool.alphaNear) * out;
     for (let i = 0; i < w.unitHigh; i++) {
       const u = w.units[i];
       const forge = this.infantry?.has(u.type) ? this.infantry : null;
+      const [x, y] = this.doors.step(i, u, u.px + (u.x - u.px) * alpha, u.py + (u.y - u.py) * alpha, dt, w);
       if (!u.alive) {
         this.infantry?.gone(i, visibleAt);
         continue;
       }
-      const x = u.px + (u.x - u.px) * alpha;
-      const y = u.py + (u.y - u.py) * alpha;
-      forge?.track(i, u, x, y);
+      forge?.track(i, u, x, y, this.doors.walk);
       if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) continue;
       if (!game.unitVisible(i)) continue;
       const r = u.radius * scale;
@@ -359,8 +299,9 @@ export class ThreeView implements WorldView {
       const ownArt = siege && u.type === UT.Howitzer;
       if (forge) {
         forge.draw(i, x, y, this.team[u.owner], sensorOnly ? 0.5 : 1);
+        if (poolAlpha) this.decals.add(DECAL.Disc, x, 0.029, y - r * pool.behind, r * pool.radius, this.team[u.owner], poolAlpha * (sensorOnly ? 0.5 : 1), 1, 0.2);
         // forge units cast real shadows and only need a soft contact patch
-        this.decals.add(DECAL.Disc, x, 0.03, y, r * 1.25, BLACK, 0.5, 1, 0.25);
+        this.decals.add(DECAL.Disc, x, 0.03, y, r * 1.25, BLACK, contact, 1, 0.25);
       } else if (!ownArt) {
         this.units[u.type].add(x, 0, y, r, r, r, u.facing, this.team[u.owner], sensorOnly ? 0.5 : 1);
         this.decals.add(DECAL.Disc, x + S.shadow.offsetX * r, 0.03, y + S.shadow.offsetZ * r, r * S.shadow.scale, BLACK, S.shadow.alpha, 1, 0.45);
@@ -383,58 +324,41 @@ export class ThreeView implements WorldView {
         this.bars.add(SPRITE.Bar, x - bw / 2, by, y, x - bw / 2 + bw * f, by, y, bh, rgb(f > 0.6 ? hb.high : f > 0.3 ? hb.mid : hb.low), 1);
       }
     }
+    this.doors.endFrame();
   }
 
   private addStructures(game: Game): void {
-    const w = game.world;
-    const cam = game.cam;
-    const px = 1 / cam.zoom;
-    const b = cam.bounds(10);
+    if (!this.map.loaded) return;
+    // wide enough that a tile's edge line does not vanish while its bunker is just off screen
+    const b = game.cam.bounds(TILE);
     const st = S.structure;
-    const found = rgb(st.foundation);
-    for (const s of w.structures) {
+    for (const s of game.world.structures) {
       if (!s.alive) continue;
       if (s.x < b.x0 || s.x > b.x1 || s.y < b.y0 || s.y > b.y1) continue;
       const vis = game.structVisibility(s.id);
       if (!vis) continue;
+      const tone = (vis === 2 ? st.rememberedShade : 1) * (s.built ? 1 : st.unbuiltShade);
       const col = this.team[s.owner];
-      const light = this.teamLight[s.owner];
-      const dim = (vis === 2 ? st.rememberedShade : 1) * (s.built ? 1 : st.unbuiltShade);
-      const size = 2 * s.half;
-      const full = st.height[s.type];
-      const h = s.built ? full : full * Math.max(0.12, s.progress);
-      if (this.forge) {
-        if (this.forge.map.loaded) this.addForgeStructure(game, s, vis, dim);
-        continue;
-      }
-      this.decals.add(DECAL.Disc, s.x + 0.4, 0.03, s.y - 0.2, s.half * 1.75, BLACK, S.shadow.alpha, 1, 0.55);
-      this.boxes.add(s.x, 0, s.y, size + 0.5, 0.22, size + 0.5, 0, found, dim);
-      this.boxes.add(s.x, 0.22, s.y, size, h, size, 0, col, st.wallShade * dim);
-      const roof = 0.22 + h;
-      this.boxes.add(s.x, roof, s.y, size * 0.84, 0.14, size * 0.84, 0, col, st.roofShade * dim);
-      const top = roof + 0.14;
-      if (s.type === ST.Bunker) {
-        // the piece on the roof is the unit this bunker makes
-        const ur = s.half * 0.42;
-        const made = RING_SPAWN[s.ring];
-        if (this.infantry?.has(made)) this.infantry.statue(made, s.x, top, s.y, 1.5, Math.PI / 2 - 0.5, col, dim);
-        else this.units[made].add(s.x, top, s.y, ur, ur, ur, -Math.PI / 2, light, dim);
-        const frac = spawnFraction(s);
-        if (s.built && frac !== undefined && vis === 1) {
-          const rr = s.half * 0.8;
-          this.decals.add(DECAL.Ring, s.x, top + 0.02, s.y, rr, light, 0.95, frac, Math.max(1.5 * px, 0.22) / rr);
-        }
-      } else if (s.type === ST.Depot) {
-        for (const k of [-1, 1]) this.boxes.add(s.x, top, s.y + k * s.half * 0.32, s.half * 1.2, 0.4, s.half * 0.36, 0, col, 0.75 * dim);
-      } else if (s.type === ST.Sensor) {
-        this.boxes.add(s.x, top, s.y, 0.28, 1.5, 0.28, 0, light, 0.8 * dim);
-        this.boxes.add(s.x, top + 1.5, s.y, s.half * 1.3, 0.14, 0.4, s.built ? this.time * 2 : 0, light, dim);
-      } else if (s.type === ST.Shield) {
-        const bob = s.built ? Math.sin(this.time * 2 + s.x) * 0.12 : 0;
-        this.gems.add(s.x, top + 1.0 + bob, s.y, s.half * 0.45, s.half * 0.7, s.half * 0.45, this.time, light, 1.2 * dim);
+      // the enemy's timer stays hidden when the bunker is only remembered
+      const ready = s.built && vis === 1 ? spawnFraction(s) : undefined;
+      this.map.addStructure(s.type, s.x, s.y, s.half, col, tone, s.built ? 1 : s.progress, this.time, ready);
+      const top = this.map.roof(s.type, s.half);
+      if (FORGE && s.type === ST.Bunker && s.built) this.addTurntable(game, s, top, tone, ready);
+      if (s.type === ST.Shield && s.built) {
+        this.gems.add(s.x, 1.45 + Math.sin(this.time * 2 + s.x) * 0.1, s.y, 0.36, 0.56, 0.36, this.time, this.teamLight[s.owner], 1.2 * tone);
       }
       this.addStructureMarks(game, s, vis, top);
     }
+  }
+
+  /** The quarry bunker shows a figure of the unit it makes, inside a ring that fills until the next one. */
+  private addTurntable(game: Game, s: World['structures'][number], top: number, tone: number, ready: number | undefined): void {
+    const light = this.teamLight[s.owner];
+    const ur = s.half * 0.32;
+    const made = RING_SPAWN[s.ring];
+    if (this.infantry?.has(made)) this.infantry.statue(made, s.x, top, s.y, 1.35, Math.PI / 2 - 0.5, this.team[s.owner], tone);
+    else this.units[made].add(s.x, top, s.y, ur, ur, ur, -Math.PI / 2, light, tone);
+    if (ready !== undefined) this.decals.add(DECAL.Ring, s.x, top + 0.08, s.y, 1.5, light, 0.95, ready, Math.max(1.5 / game.cam.zoom, 0.16) / 1.5);
   }
 
   /** Selection square, build progress and health bar. `top` is the height of the structure's roof. */
@@ -462,26 +386,6 @@ export class ThreeView implements WorldView {
     }
   }
 
-  private addForgeStructure(game: Game, s: World['structures'][number], vis: 0 | 1 | 2, dim: number): void {
-    const map = this.forge!.map;
-    const px = 1 / game.cam.zoom;
-    const light = this.teamLight[s.owner];
-    map.addStructure(s.type, s.x, s.y, this.team[s.owner], dim, s.built ? 1 : s.progress, this.time);
-    const top = map.roof(s.type);
-    if (s.type === ST.Bunker && s.built) {
-      // the piece on the turntable is the unit this bunker makes
-      const ur = s.half * 0.32;
-      const made = RING_SPAWN[s.ring];
-      if (this.infantry?.has(made)) this.infantry.statue(made, s.x, top, s.y, 1.35, Math.PI / 2 - 0.5, this.team[s.owner], dim);
-      else this.units[made].add(s.x, top, s.y, ur, ur, ur, -Math.PI / 2, light, dim);
-      const frac = spawnFraction(s);
-      if (frac !== undefined && vis === 1) this.decals.add(DECAL.Ring, s.x, top + 0.08, s.y, 1.5, light, 0.95, frac, Math.max(1.5 * px, 0.16) / 1.5);
-    } else if (s.type === ST.Shield && s.built) {
-      this.gems.add(s.x, 1.45 + Math.sin(this.time * 2 + s.x) * 0.1, s.y, 0.36, 0.56, 0.36, this.time, light, 1.2 * dim);
-    }
-    this.addStructureMarks(game, s, vis, top);
-  }
-
   private addCrystals(game: Game): void {
     const b = game.cam.bounds(3);
     const px = 1 / game.cam.zoom;
@@ -493,16 +397,9 @@ export class ThreeView implements WorldView {
       this.decals.add(DECAL.Ring, c.x, 0.04, c.y, 0.9, col, 0.3, 1, Math.max(px, 0.08) / 0.9);
       if (!c.present || !game.isVisibleAt(c.x, c.y)) continue;
       const size = 0.55 + c.kind * 0.18;
-      const bob = Math.sin(t * 2.2 + c.x) * 0.12;
       const pulse = 0.5 + 0.5 * Math.sin(t * 3 + c.y);
-      if (this.forge) {
-        if (this.forge.map.loaded) this.forge.map.addCrystal(c.kind, c.x, c.y, col, 0.9 + 0.2 * pulse);
-        this.glow.add(DECAL.Disc, c.x, 0.05, c.y, size * 2.2, col, 0.12 + 0.06 * pulse, 1, 0);
-        continue;
-      }
-      this.gems.add(c.x, size * 1.5 + bob, c.y, size * 0.7, size * 1.25, size * 0.7, t * 0.8 + c.x, col, S.crystalBrightness);
-      this.decals.add(DECAL.Disc, c.x, 0.03, c.y, size * 0.9, BLACK, 0.35, 1, 0.3);
-      this.glow.add(DECAL.Disc, c.x, 0.05, c.y, size * 2.6, col, 0.3 + 0.2 * pulse, 1, 0);
+      if (this.map.loaded) this.map.addCrystal(c.kind, c.x, c.y, col, 0.9 + 0.2 * pulse);
+      this.glow.add(DECAL.Disc, c.x, 0.05, c.y, size * 2.2, col, 0.12 + 0.06 * pulse, 1, 0);
     }
   }
 
@@ -510,7 +407,8 @@ export class ThreeView implements WorldView {
     const c = MAP.size / 2;
     const owner = w.watchtowerController();
     const col = owner >= 0 ? this.team[owner] : rgb('#cfd8e6');
-    this.gems.add(c, (this.forge ? 4.1 : 3.3) + Math.sin(this.time * 2) * 0.1, c, 0.5, 0.7, 0.5, this.time, col, 1.4);
+    if (this.map instanceof ArenaMap) this.map.addTower(owner >= 0 ? col : null);
+    this.gems.add(c, 4.1 + Math.sin(this.time * 2) * 0.1, c, 0.5, 0.7, 0.5, this.time, col, owner >= 0 ? ARENA.towerGem.held : ARENA.towerGem.neutral);
     this.glow.add(DECAL.Wedge, c, 0.06, c, 6, col, 0.2, 0.5, 0, this.time * 1.5);
   }
 
@@ -527,7 +425,7 @@ export class ThreeView implements WorldView {
       const y = p.py + (p.y - p.py) * alpha;
       if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) continue;
       if (!game.isVisibleAt(x, y)) continue;
-      if (p.srcType === UT.Howitzer && this.forge?.siege.ready) continue;
+      if (p.srcType === UT.Howitzer && this.siege.ready) continue;
       const col = this.teamLight[p.owner];
       const dx = p.tx - x;
       const dy = p.ty - y;
@@ -538,10 +436,10 @@ export class ThreeView implements WorldView {
         this.sprites.add(SPRITE.Solid, x - (dx / d) * 1.2, tr.height + 0.6, y - (dy / d) * 1.2, x, tr.height + 0.6, y, r * 0.5, col, 0.6);
       } else {
         let len = UNIT_STATS[p.srcType].projectileSpeed * 0.018 * tr.length;
-        // forge: the tail never reaches back past the muzzle and through the shooter
-        if (this.forge) len = Math.min(len, Math.max(0, Math.hypot(x - p.sx, y - p.sy) - FORGE_UNITS.tracerGap));
-        const wd = Math.max(1.5 * px, tr.width) * (this.forge ? 0.6 : 1);
-        this.sprites.add(this.forge ? SPRITE.Soft : SPRITE.Solid, x - (dx / d) * len, tr.height, y - (dy / d) * len, x, tr.height, y, wd, col, 1);
+        // the tail never reaches back past the muzzle and through the shooter
+        len = Math.min(len, Math.max(0, Math.hypot(x - p.sx, y - p.sy) - FORGE_UNITS.tracerGap));
+        const wd = Math.max(1.5 * px, tr.width) * 0.6;
+        this.sprites.add(SPRITE.Soft, x - (dx / d) * len, tr.height, y - (dy / d) * len, x, tr.height, y, wd, col, 1);
         this.sprites.add(SPRITE.Soft, x, tr.height, y, x, tr.height, y, wd * 3.5, col, 0.55);
       }
     }
@@ -569,9 +467,8 @@ export class ThreeView implements WorldView {
       if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) continue;
       const k = fx.life[i] / fx.maxLife[i];
       const s = Math.max(0.8 * px, fx.size[i] * k * S.particleScale);
-      // forge: round sparks stretched along their path instead of squares
-      if (this.forge) this.sprites.add(SPRITE.Soft, x, 0.6, y, x - fx.vx[i] * 0.05, 0.6, y - fx.vy[i] * 0.05, s * 1.3, rgb(fx.color[i]), 1);
-      else this.sprites.add(SPRITE.Solid, x, 0.6, y, x, 0.6, y, s, rgb(fx.color[i]), 1);
+      // round sparks stretched along their path instead of squares
+      this.sprites.add(SPRITE.Soft, x, 0.6, y, x - fx.vx[i] * 0.05, 0.6, y - fx.vy[i] * 0.05, s * 1.3, rgb(fx.color[i]), 1);
     }
   }
 

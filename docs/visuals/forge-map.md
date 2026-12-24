@@ -1,5 +1,7 @@
 # Forge map: Harrow Quarry
 
+**Retired as a direction.** Noah rejected this look on 2026-12-22 and picked [Light Lines](arena.md) on 2026-12-24. It still runs behind `?art=forge`.
+
 The map half of the opt-in "forge" art set. Open the game with `?art=forge` to see it; without that parameter nothing changes. It needs the three.js renderer (add `&renderer=three` on machines without a GPU).
 
 Harrow Quarry is our own place: a flooded slate quarry cut into pine highlands. The board is 60 cast-iron-framed slabs standing in dark water, with machine docks in the four corners. The shapes, layout and markings were made for this project and do not follow any other game's map. Gameplay is untouched: same 8 x 8 grid, same ring rules, ground flat at y = 0.

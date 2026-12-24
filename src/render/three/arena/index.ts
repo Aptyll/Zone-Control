@@ -1,0 +1,103 @@
+import { PMREMGenerator, type Scene, type Texture, type WebGLRenderer } from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { MAP, RING_SPAWN, ST } from '../../../config';
+import { WATCHTOWER_RADIUS, ringAt } from '../../../sim/map';
+import type { Camera } from '../../camera';
+import { Floor, symbolAtlas } from './floor';
+import {
+  APRON_AHEAD, DISH_HEIGHT, HANGAR, PieceLayer, apronLayer, crystalGeometry, depotGeometry, dishGeometry, hangarGeometry, pieceMaterial, sensorGeometry, shieldGeometry,
+  towerGeometry,
+} from './pieces';
+import { ARENA } from './style';
+
+const ROOF: Record<number, number> = { [ST.Bunker]: 3.4, [ST.Depot]: 1.25, [ST.Sensor]: 2.8, [ST.Shield]: 2.0 };
+/** Half the footprint each building was modeled at. A building with another footprint is drawn scaled to match. */
+const MODEL_HALF: Record<number, number> = { [ST.Bunker]: HANGAR.half, [ST.Depot]: 2, [ST.Sensor]: 1.5, [ST.Shield]: 1.5 };
+const NEUTRAL = [0.62, 0.66, 0.72] as const;
+
+/** Soft, even studio light for reflections. */
+export function studioLight(gl: WebGLRenderer): { map: Texture; intensity: number } {
+  const pm = new PMREMGenerator(gl);
+  const map = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+  pm.dispose();
+  return { map, intensity: ARENA.fill };
+}
+
+/**
+ * Light Lines, the game's normal look: a dim training-simulator floor and the buildings on it.
+ * Everything is made in code, so it is ready at once and downloads nothing.
+ */
+export class ArenaMap {
+  readonly loaded = true;
+  readonly ready = Promise.resolve();
+  private floor: Floor;
+  private hangars: PieceLayer;
+  private aprons = apronLayer(64);
+  private depots: PieceLayer;
+  private sensors: PieceLayer;
+  private dishes: PieceLayer;
+  private shields: PieceLayer;
+  private tower: PieceLayer;
+  private crystals: PieceLayer[];
+  private layers: PieceLayer[];
+
+  /** `team` holds the four player colors in linear RGB. */
+  constructor(private gl: WebGLRenderer, scene: Scene, team: ReadonlyArray<readonly number[]>) {
+    const symbols = symbolAtlas();
+    const mat = pieceMaterial(symbols);
+    this.floor = new Floor(symbols, team);
+    this.hangars = new PieceLayer(hangarGeometry(), mat, 64);
+    this.depots = new PieceLayer(depotGeometry(), mat, 96);
+    this.sensors = new PieceLayer(sensorGeometry(), mat, 64);
+    this.dishes = new PieceLayer(dishGeometry(), mat, 64);
+    this.shields = new PieceLayer(shieldGeometry(), mat, 64);
+    this.tower = new PieceLayer(towerGeometry(WATCHTOWER_RADIUS), mat, 1);
+    this.crystals = [1, 3, 5].map((n) => new PieceLayer(crystalGeometry(n), mat, 64));
+    this.layers = [this.hangars, this.aprons, this.depots, this.sensors, this.dishes, this.shields, this.tower, ...this.crystals];
+    scene.add(this.floor.mesh, ...this.layers.map((l) => l.mesh));
+  }
+
+  /** Start of a frame: call before anything is added. */
+  begin(): void {
+    this.floor.begin();
+    for (const l of this.layers) l.begin();
+  }
+
+  /** `half` is half the footprint. `rise` is construction progress 0..1. `ready` is how close a bunker is to its next unit, 0..1. */
+  addStructure(type: number, x: number, z: number, half: number, col: readonly number[], tone: number, rise: number, time: number, ready = 0): void {
+    const k = half / MODEL_HALF[type];
+    const h = 0.1 + 0.9 * rise;
+    if (type === ST.Bunker) {
+      this.hangars.add(x, 0, z, k, h, 0, col, tone, RING_SPAWN[ringAt(x, z)], ready);
+      if (rise >= 1) this.aprons.add(x, 0.015, z + APRON_AHEAD * k, k, 1, 0, col, tone);
+      this.floor.hold(x, z, col, tone * rise);
+    } else if (type === ST.Depot) {
+      this.depots.add(x, 0, z, k, h, 0, col, tone);
+    } else if (type === ST.Sensor) {
+      this.sensors.add(x, 0, z, k, h, 0, col, tone);
+      if (rise >= 1) this.dishes.add(x, DISH_HEIGHT * k, z, k, 1, time * 0.7, col, tone);
+    } else {
+      this.shields.add(x, 0, z, k, h, 0, col, tone);
+    }
+  }
+
+  /** Height of a structure's roof, where health bars sit. */
+  roof(type: number, half: number): number {
+    return (ROOF[type] * half) / MODEL_HALF[type];
+  }
+
+  addCrystal(kind: number, x: number, z: number, col: readonly number[], glow: number): void {
+    this.crystals[kind].add(x, 0, z, 0.9 + kind * 0.12, 1, x * 1.7 + z, col, glow);
+  }
+
+  /** The watchtower in the middle. `col` is its holder's color, or null when nobody holds it. */
+  addTower(col: readonly number[] | null): void {
+    const c = MAP.size / 2;
+    this.tower.add(c, 0, c, 1, 1, 0, col ?? NEUTRAL, 1);
+  }
+
+  end(_time: number, cam: Camera): void {
+    this.floor.end(1 / (cam.zoom * this.gl.getPixelRatio()));
+    for (const l of this.layers) l.end();
+  }
+}

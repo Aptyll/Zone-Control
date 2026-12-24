@@ -1,0 +1,198 @@
+import {
+  CanvasTexture, Color, DataTexture, FloatType, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, NearestFilter, PlaneGeometry, RGBAFormat,
+} from 'three';
+import { MAP, TILE } from '../../../config';
+import { SYMBOLS, SYMBOL, symbolCanvas } from '../../symbols';
+import { ARENA } from './style';
+
+const F = ARENA.floor;
+const N = MAP.tiles;
+const f = (v: number) => v.toFixed(4);
+
+/** All symbols side by side; the shape is in the alpha channel. */
+export function symbolAtlas(): CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512 * SYMBOLS;
+  c.height = 512;
+  const g = c.getContext('2d')!;
+  for (let k = 0; k < SYMBOLS; k++) g.drawImage(symbolCanvas(k, 512), k * 512, 0);
+  const t = new CanvasTexture(c);
+  t.minFilter = LinearMipmapLinearFilter;
+  t.anisotropy = 8;
+  t.flipY = false;
+  return t;
+}
+
+/**
+ * The board: every panel, seam, inlaid line, symbol, bay and the border, computed in one shader on
+ * one quad from the same map constants the simulation uses. Lines are drawn by coverage, so one that
+ * is thinner than a pixel dims instead of flickering while the camera moves.
+ */
+export class Floor {
+  readonly mesh: Mesh;
+  private held = new DataTexture(new Float32Array(N * N * 4), N, N, RGBAFormat, FloatType);
+  private next = new Float32Array(N * N * 4);
+  private px = { value: 0.1 };
+
+  constructor(symbols: CanvasTexture, team: ReadonlyArray<readonly number[]>) {
+    this.held.minFilter = this.held.magFilter = NearestFilter;
+    this.held.needsUpdate = true;
+    const uniforms = {
+      uRing: { value: F.ring.map((c) => new Color(c)) },
+      uLineLift: { value: [...F.lineLift] },
+      uSymbolLift: { value: [...F.symbolLift] },
+      uBorder: { value: new Color(F.border) },
+      uBay: { value: new Color(F.bay) },
+      uBayTeam: { value: team.map((c) => new Color(c[0], c[1], c[2])) },
+      uHeld: { value: this.held },
+      uSym: { value: symbols },
+      uPx: this.px,
+    };
+    const mat = new MeshStandardMaterial({ roughness: 0.5, metalness: 0.1 });
+    mat.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, uniforms);
+      s.vertexShader = s.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vBoard;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBoard = (modelMatrix * vec4(position, 1.0)).xz;');
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', `#include <common>\n${HEAD}`)
+        .replace('#include <map_fragment>', PAINT)
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gGlow;')
+        .replace('#include <opaque_fragment>', 'outgoingLight *= gKeep;\n#include <opaque_fragment>');
+    };
+    this.mesh = new Mesh(new PlaneGeometry(MAP.size * 4, MAP.size * 4), mat);
+    this.mesh.rotation.x = -Math.PI / 2;
+    this.mesh.position.set(MAP.size / 2, 0, MAP.size / 2);
+    this.mesh.receiveShadow = true;
+    this.mesh.frustumCulled = false;
+  }
+
+  begin(): void {
+    this.next.fill(0);
+  }
+
+  /** Marks the tile under a bunker as held. If two players share a tile, the older bunker keeps the line. */
+  hold(x: number, z: number, col: readonly number[], strength: number): void {
+    const o = (Math.min(N - 1, Math.floor(z / TILE)) * N + Math.min(N - 1, Math.floor(x / TILE))) * 4;
+    if (this.next[o + 3] > 0) return;
+    this.next.set([col[0], col[1], col[2], strength], o);
+  }
+
+  end(worldPerPixel: number): void {
+    this.px.value = worldPerPixel;
+    const now = this.held.image.data as Float32Array;
+    if (now.some((v, i) => v !== this.next[i])) {
+      now.set(this.next);
+      this.held.needsUpdate = true;
+    }
+  }
+}
+
+const HEAD = /* glsl */ `
+  varying vec2 vBoard;
+  uniform vec3 uRing[4];
+  uniform float uLineLift[4];
+  uniform float uSymbolLift[4];
+  uniform vec3 uBorder;
+  uniform vec3 uBay;
+  uniform vec3 uBayTeam[4];
+  uniform sampler2D uHeld;
+  uniform sampler2D uSym;
+  uniform float uPx;
+  const float T = ${f(TILE)};
+  const float H = ${f(TILE / 2)};
+  const float N = ${f(N)};
+  const float LW = ${f(F.lineWidth)};
+  vec3 gGlow;
+  float gKeep; // 0 removes even the soft sheen, for seams and the empty space outside
+  /** Coverage of a line of half width w at distance d. The filter is a little wider than a pixel to keep panning calm. */
+  float ln(float d, float w) {
+    float p = uPx * 1.3;
+    return clamp((w - abs(d)) / p + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / p);
+  }
+  float rep(float x, float p) { return (fract(x / p + 0.5) - 0.5) * p; }
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+  float sym(vec2 q, float k, float size) {
+    vec2 t = q / size + 0.5;
+    if (t.x < 0.0 || t.x > 1.0 || t.y < 0.0 || t.y > 1.0) return 0.0;
+    float n = ${f(SYMBOLS)};
+    return textureGrad(uSym, vec2((t.x + k) / n, t.y), vec2(uPx / size / n, 0.0), vec2(0.0, uPx / size)).a;
+  }
+  float hexEdge(vec2 p) {
+    const vec2 r = vec2(1.0, 1.7320508);
+    vec2 a = mod(p, r) - r * 0.5;
+    vec2 b = mod(p - r * 0.5, r) - r * 0.5;
+    vec2 g = abs(dot(a, a) < dot(b, b) ? a : b);
+    return 0.5 - max(g.x, dot(g, r * 0.5));
+  }`;
+
+const PAINT = /* glsl */ `
+  gGlow = vec3(0.0);
+  gKeep = 1.0;
+  vec2 P = vBoard;
+  vec2 ti = floor(P / T);
+  vec2 q = P - (ti + 0.5) * T;
+  vec2 e = min(ti, N - 1.0 - ti);
+  float ring = min(e.x, e.y);
+  bool bay = ring >= 0.0 && max(e.x, e.y) < ${f(MAP.bayTiles)};
+  vec3 c;
+  if (ring >= 0.0 && !bay) {
+    float edge = H - max(abs(q.x), abs(q.y));
+    int r = int(min(ring, 3.0));
+    c = uRing[r] * (1.0 + ${f(F.variation)} * (hash(ti) - 0.5));
+    vec3 base = c;
+    float rr = length(q);
+    float inner = edge - T * 0.076;
+    float pat;
+    if (r == 0) {
+      // square grid
+      float s = (H - T * 0.076) * 0.4;
+      pat = max(ln(rep(q.x + s * 0.5, s), LW), ln(rep(q.y + s * 0.5, s), LW));
+    } else if (r == 1) {
+      // swept lines that point at the middle of the board
+      vec2 d = ti - (N - 1.0) * 0.5;
+      vec2 v = abs(d.x) > abs(d.y) ? vec2(q.y, q.x * sign(d.x)) : vec2(q.x, q.y * sign(d.y));
+      pat = ln(rep((v.y - abs(v.x) * 0.75) * 0.8, 2.3), LW);
+    } else if (r == 2) {
+      pat = ln(hexEdge(q / 4.6) * 4.6, LW);
+    } else {
+      // range circles and a cross
+      pat = ln(rep(rr, 2.1), LW) * step(rr, H - T * 0.068);
+      pat = max(pat, ln(min(abs(q.x), abs(q.y)), LW));
+    }
+    pat *= clamp(inner / uPx, 0.0, 1.0) * smoothstep(4.3, 5.0, rr);
+    pat = max(pat, ln(inner, LW)); // the thin frame every tile shares
+    c += base * pat * uLineLift[r];
+    c += base * sym(q, ring, ${f(F.symbolSize)}) * uSymbolLift[r];
+    // soft bevel: the rims facing the light are a little brighter
+    vec2 n = abs(q.x) > abs(q.y) ? vec2(sign(q.x), 0.0) : vec2(0.0, sign(q.y));
+    c *= 1.0 + smoothstep(0.75, 0.2, edge) * 0.38 * dot(n, vec2(-0.7, 0.5));
+    // a seam thinner than a pixel dims by the share of the pixel it covers
+    float seam = clamp((${f(F.seam)} - edge) / uPx + 0.5, 0.0, 1.0) * min(1.0, 2.0 * ${f(F.seam)} / uPx);
+    gKeep = 1.0 - seam * 0.9;
+    vec4 h = texelFetch(uHeld, ivec2(ti), 0);
+    gGlow = h.rgb * h.a * (ln(edge - 0.8, 0.075) + 0.07 * smoothstep(1.3, 0.0, abs(edge - 0.8))) * ${f(F.heldLine)};
+  } else {
+    c = uBorder;
+    vec2 o = abs(P - ${f(MAP.size / 2)}) - ${f(MAP.size / 2)};
+    vec2 cut = o + ${f(MAP.bayTiles * TILE)};
+    if (${MAP.bayTiles > 0 ? 'min(cut.x, cut.y) >= 0.0 && max(o.x, o.y) <= 0.0' : 'false'}) {
+      vec2 m = sign(${f(MAP.size / 2)} - P); // toward the middle of the board
+      float w = ${f((MAP.bayTiles * TILE) / 2)};
+      vec2 b = (cut - w) * -m; // position from the bay's center
+      int k = m.x > 0.0 ? (m.y < 0.0 ? 0 : 1) : (m.y > 0.0 ? 2 : 3);
+      // outer corner clipped, so a bay never reads as a tile to play on
+      float corner = dot(b, m);
+      float plate = min(w * 0.85 - max(abs(b.x), abs(b.y)), (w * 1.23 + corner) * 0.7071);
+      c = mix(c, uBay, clamp(plate / uPx + 0.5, 0.0, 1.0));
+      c += uBay * 1.1 * sym(b, ${f(SYMBOL.Upgrade)}, w * 0.64);
+      gGlow = uBayTeam[k] * ln(plate - 0.7, 0.1) * smoothstep(w * 0.4, w * 0.56, min(abs(b.x), abs(b.y))) * ${f(F.bayLine)};
+      gKeep = 1.0 - 0.88 * clamp(-(corner + w * 1.54) * 0.7071 / uPx + 0.5, 0.0, 1.0);
+    } else {
+      // distance outside the playfield, which is a square with its corners cut out
+      float d = min(max(o.x, cut.y), max(cut.x, o.y));
+      c += uBorder * 1.4 * ln(d - ${f(F.borderWidth - 0.5)}, 0.07);
+      gKeep = 1.0 - 0.88 * clamp((d - ${f(F.borderWidth)}) / uPx + 0.5, 0.0, 1.0);
+    }
+  }
+  diffuseColor.rgb = c;`;

@@ -1,0 +1,55 @@
+# The arena: Light Lines
+
+The game's normal look since 2026-12-24, picked by Noah from three training-simulator concepts. A dim, satin board that shows the zones and then gets out of the way. Units and team colors are the brightest things on it.
+
+## Rules for changing it
+
+- The floor stays quiet. No white, no rust, no scenery, no bright lines. Light appears only where something happens.
+- The area outside the board is a thin dark frame and then nothing.
+- The look never changes the rules. The simulation does not know about any of this.
+
+## What is on the board
+
+| Ring | Makes | Line pattern |
+|---|---|---|
+| Outer | Trooper | Square grid |
+| Second | Raider | Swept lines that point at the middle |
+| Third | Brute | Hexagons |
+| Center | Sniper | Range circles and a cross |
+
+Each ring is also one small step lighter than the one outside it. Every tile carries a faint symbol of the unit it makes. The same symbol is on the roof of a bunker built there.
+
+- **Held tile:** a thin line in the owner's color around a tile with a bunker on it. If two players have a bunker on one tile, the older bunker keeps the line.
+- **Bunker:** an open-front hangar. The two lights on its arms fill up until the next unit is ready. The door always faces the camera, because the tilted view hides a door that faces away.
+- **Size:** buildings are drawn to their footprint in the simulation (`s.half`), so a balance change to a size needs no art change.
+- **Leaving the hangar:** the simulation still places a new unit beside its bunker, as before. For its first second or so the unit is only *drawn* walking there, round the building, from the deck (`doorWalk.ts`), so spawn rules and timing are untouched. Shots and clicks in that time use the real position.
+- **Team light at the feet:** a faint pool of team color under each unit. It gets stronger as the camera zooms out, so armies stay visible on the full board.
+
+## Where it lives
+
+| What | Where |
+|---|---|
+| Every look number | `src/render/three/arena/style.ts` |
+| Floor shader (tiles, lines, bays, border) | `arena/floor.ts` |
+| Buildings, crystals, watchtower, hangar apron | `arena/pieces.ts` |
+| Symbols, shared with the 2D renderer | `src/render/symbols.ts` |
+| Units | [forge-units.md](forge-units.md) |
+
+The floor is one quad, and every kind of building is one instanced draw call. Nothing in the arena is downloaded. Only the unit models are (about 9 MB for all types and detail levels, in `public/forge/units/`).
+
+The old quarry map is still behind `?art=forge`, together with the Howitzer siege mode it was built with (D31). See [forge-map.md](forge-map.md).
+
+## Checking a change
+
+```
+npx vite --port 5199
+node tools/arena-shot.cjs http://localhost:5199 out            # every scene
+HUD=1 node tools/arena-shot.cjs http://localhost:5199 out opening siege:92 match:420
+RENDERER=2d node tools/arena-shot.cjs http://localhost:5199 out board
+```
+
+## Measured (2026-12-24, software rendering container)
+
+- Draw calls: 11 to 31 in the test scenes. The budget in [performance.md](performance.md) is 30.
+- Line shimmer: panning in eighths of a pixel at zoom 5.75 to 14 changes floor brightness by about 2 of 255 or less in 99% of the picture. The larger changes sampled were at bunkers.
+- Frame rate on a real GPU is **not measured**.

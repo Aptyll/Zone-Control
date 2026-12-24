@@ -105,7 +105,7 @@ export class ForgeMap {
   }
 
   /** `rise` is construction progress 0..1: the building comes up out of its foundation. */
-  addStructure(type: number, x: number, z: number, col: readonly number[], tone: number, rise: number, time: number): void {
+  addStructure(type: number, x: number, z: number, _half: number, col: readonly number[], tone: number, rise: number, time: number): void {
     const name = STRUCT_MODEL[type];
     const h = 0.12 + 0.88 * rise;
     this.live.get(name)!.add(x, 0, z, 1, h, 1, 0, col, tone);
@@ -113,7 +113,7 @@ export class ForgeMap {
   }
 
   /** Height of a structure's roof, where signs and spawn rings sit. */
-  roof(type: number): number {
+  roof(type: number, _half: number): number {
     return type === ST.Bunker ? 2.14 : (this.live.get(STRUCT_MODEL[type])!.mesh.geometry.userData.top as number) ?? 2;
   }
 
