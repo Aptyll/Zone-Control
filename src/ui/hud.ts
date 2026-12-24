@@ -4,6 +4,7 @@ import {
 } from '../config';
 import type { Game } from '../game';
 import { TEAM, playerLook } from '../render/palette';
+import { quality } from '../render/quality';
 import { SYMBOL, symbolCanvas } from '../render/symbols';
 import { Order } from '../sim/entities';
 import { keyFor, keyLabel, onKeysChange, withKeys } from '../settings/keys';
@@ -137,6 +138,7 @@ export class Hud {
       this.el['hint-text'].dataset.id = '';
     });
     applyUiScale(r, (scale) => this.g.minimap.setScale(this.g.world, scale));
+    quality.onLowered = () => this.notice('Graphics lowered to keep the match smooth. You can change this in the settings', 'info');
     this.card = new CommandCard(this.g, () => this.upgradesOpen, (msg) => this.notice(msg, 'warn', msg));
     // pointerdown, so a redraw between press and release never swallows a click
     this.el.cmdcard.addEventListener('pointerdown', (e) => {

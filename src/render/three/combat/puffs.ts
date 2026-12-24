@@ -76,6 +76,7 @@ export class PuffLayer {
         uBlast: { value: sheets.blast },
         uPuff: { value: sheets.puff },
         uFlash: { value: sheets.flash },
+        uSmooth: { value: 1 },
         uKey: { value: new Color(1.0, 0.92, 0.8).multiplyScalar(1.15) },
         uSky: { value: new Color(0.42, 0.52, 0.72).multiplyScalar(0.42) },
       },
@@ -101,6 +102,7 @@ export class PuffLayer {
         uniform sampler2D uBlast;
         uniform sampler2D uPuff;
         uniform sampler2D uFlash;
+        uniform float uSmooth;
         uniform vec3 uKey;
         uniform vec3 uSky;
         varying vec2 vUv;
@@ -121,7 +123,9 @@ export class PuffLayer {
         void main() {
           float f = clamp(vAnim.x, 0.0, 63.0);
           float a = floor(f);
-          vec4 t = mix(frame(a), frame(min(a + 1.0, 63.0)), f - a);
+          vec4 t;
+          if (uSmooth > 0.5) t = mix(frame(a), frame(min(a + 1.0, 63.0)), f - a);
+          else t = frame(floor(f + 0.5));
           float cover = t.a * vAnim.z;
           if (cover < 0.004) discard;
           vec3 smoke = vCol.rgb * (uKey * t.r + uSky * t.b);
@@ -137,6 +141,11 @@ export class PuffLayer {
     });
     this.mesh = new Mesh(g, mat);
     this.mesh.frustumCulled = false;
+  }
+
+  /** Off, it shows one picture of the animation at a time, for half the texture reads. */
+  set smooth(on: boolean) {
+    (this.mesh.material as ShaderMaterial).uniforms.uSmooth.value = on ? 1 : 0;
   }
 
   spawn(s: PuffSpec): void {

@@ -1,5 +1,6 @@
 import { MAP } from '../config';
 import type { Game } from '../game';
+import { quality } from '../render/quality';
 import type { Scenario } from '../scenario';
 import type { FrameSummary } from './frameLog';
 import { copy, machine, summaryLine } from './report';
@@ -65,6 +66,7 @@ function run(game: Game, done: (rows: Row[]) => void): void {
   let triangles = 0;
   const audio = game.audio;
   game.audio = null;
+  const release = quality.hold();
   const scene: Scenario = {
     ...stressScenario(),
     update(dt) {
@@ -86,7 +88,8 @@ function run(game: Game, done: (rows: Row[]) => void): void {
         if (view === VIEWS.length) {
           game.playing = false;
           game.audio = audio;
-          done(rows);
+          done(rows); // its report names the quality, so let go after
+          release();
           return;
         }
       }

@@ -3,6 +3,7 @@ import { Camera } from './render/camera';
 import { Effects, type FloatingText } from './render/effects';
 import { Minimap, type MinimapView } from './render/minimap';
 import { TEAM, TEAM_LIGHT, setPalette } from './render/palette';
+import { quality } from './render/quality';
 import { createView, type WorldView } from './render/view';
 import { Input } from './input/input';
 import { World, isInstant, type Command } from './sim/world';
@@ -157,6 +158,7 @@ export class Game {
     this.selStructs.clear();
     this.toldDeploy = false;
     this.frames.clear();
+    quality.matchStarted();
     this.effects.rings = [];
     this.effects.burns = [];
     this.effects.texts = [];
@@ -259,6 +261,7 @@ export class Game {
     const work = performance.now() - t0;
     this.frameMs = this.frameMs * 0.9 + work * 0.1;
     if (this.playing && !this.paused) this.frames.add(gap, work, sm);
+    if (live) quality.frame(gap);
   }
 
   /** Runs after each simulation step: consumes events and prunes dead selections. */
