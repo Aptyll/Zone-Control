@@ -108,6 +108,7 @@ export class NukeArt {
     this.burns.push({ x, z, born: kit.clock, seed: Math.random() * 6.283, col });
     if (!kit.ready) return;
     const R = NUKE.radius;
+    const S = N.smoke;
     const puffs = kit.puffs;
     const dust = kit.soil.dust;
     // everyone sees a nuke, so its smoke shows through the fog like the blast does
@@ -115,29 +116,29 @@ export class NukeArt {
     kit.flash(x, 3, z, N.glare.size, N.glare.seconds, 220);
 
     // the fireball: one body and uneven lobes round it
-    kit.fireball(x, 4, z, 17, 2.3, 0, 0, 0, 3, 1.35);
+    kit.fireball(x, 4, z, 17, S.core, 0, 0, 0, 3, 1.35, S.burnTo);
     const a0 = rnd(0, 6.283);
     for (let i = 0; i < 6; i++) {
       const a = a0 + i * 1.047 + rnd(-0.3, 0.3);
       const v = rnd(2, 4.5);
-      kit.fireball(x + Math.cos(a) * 5, rnd(1.6, 3), z + Math.sin(a) * 5, rnd(7.5, 11), rnd(1.4, 2), 0.02 + i * 0.025, Math.cos(a) * v, Math.sin(a) * v, rnd(1, 3), 1.2);
+      kit.fireball(x + Math.cos(a) * 5, rnd(1.6, 3), z + Math.sin(a) * 5, rnd(7.5, 11), rnd(...S.lobes), 0.02 + i * 0.025, Math.cos(a) * v, Math.sin(a) * v, rnd(1, 3), 1.2, S.burnTo);
     }
     // the cap: a ring of burning smoke that climbs and rolls outward
     for (let i = 0; i < 8; i++) {
       const a = a0 + i * 0.785 + rnd(-0.2, 0.2);
       puffs.spawn({
         sheet: SHEET.Blast, x: x + Math.cos(a) * 2.6, y: 6, z: z + Math.sin(a) * 2.6, vx: Math.cos(a) * 5.2, vz: Math.sin(a) * 5.2, vy: rnd(13, 16), drag: 1.25,
-        delay: 0.22 + i * 0.015, life: rnd(2.8, 3.6), size: 6, grow: 7, turn: rnd(-0.7, 0.7), spin: rnd(-0.2, 0.2), from: 0.04, to: 1, fadeIn: 0.05, color: SOOT, fadeTo: SMOKE, heat: 1.05,
+        delay: 0.22 + i * 0.015, life: rnd(...S.cap), size: 6, grow: 7, turn: rnd(-0.7, 0.7), spin: rnd(-0.2, 0.2), from: 0.04, to: 1, fadeIn: 0.05, color: SOOT, fadeTo: SMOKE, heat: 1.05,
       });
     }
     puffs.spawn({
-      sheet: SHEET.Blast, x, y: 7, z, vy: 17, drag: 1.25, delay: 0.24, life: 3.6, size: 8, grow: 7.5, turn: rnd(-0.5, 0.5), from: 0.04, to: 1, fadeIn: 0.05, color: SOOT, fadeTo: SMOKE, heat: 1.1,
+      sheet: SHEET.Blast, x, y: 7, z, vy: 17, drag: 1.25, delay: 0.24, life: S.cap[1], size: 8, grow: 7.5, turn: rnd(-0.5, 0.5), from: 0.04, to: 1, fadeIn: 0.05, color: SOOT, fadeTo: SMOKE, heat: 1.1,
     });
     // the stem feeds it from below
     for (let i = 0; i < 9; i++) {
       puffs.spawn({
-        sheet: SHEET.Puff, x: x + rnd(-0.8, 0.8), y: 0.8 + i * 0.5, z: z + rnd(-0.6, 0.6), vy: rnd(7, 11), drag: 1.0, delay: 0.3 + i * 0.12, life: rnd(1.9, 2.6), size: 3.6, grow: 3.2,
-        turn: rnd(-3, 3), spin: rnd(-0.3, 0.3), from: 0.06, to: 1, fadeIn: 0.12, alpha: 0.62, color: SOOT, fadeTo: SMOKE, heat: i < 4 ? 0.45 : 0,
+        sheet: SHEET.Puff, x: x + rnd(-0.8, 0.8), y: 0.8 + i * 0.5, z: z + rnd(-0.6, 0.6), vy: rnd(7, 11), drag: 1.0, delay: 0.3 + i * S.stemStep, life: rnd(...S.stem), size: 3.6, grow: 3.2,
+        turn: rnd(-3, 3), spin: rnd(-0.3, 0.3), from: 0.06, to: 1, fadeIn: 0.12, alpha: S.stemAlpha, color: SOOT, fadeTo: SMOKE, heat: i < 4 ? 0.45 : 0,
       });
     }
     // dust rolls out behind the shock front and is gone quickly, so the survivors can be seen

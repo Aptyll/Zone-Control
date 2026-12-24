@@ -65,6 +65,8 @@ const SCENES = {
   siegebunker: `const b1=bunker(1,3,3); alone(); const a=army(0,16,[1,2,0,3],87.5,99,-1.57); a.forEach(i=>w.units[i].hp=9e4); go(0,a,87.5,92); const h=w.spawnUnit(0,4,87.5,119); h.siege=h.siegeGoal=h.pSiege=1; h.facing=h.turret=-1.57; run(+(t||80)); look(87.5,100,20);`,
   // t: frames after the blast (30 a second)
   nuke: `bunker(1,4,3); alone(); const a=army(1,70,[0,2,1,0,3,1],100,100,3.14); run(6); const h=army(0,16,[0,2,1],73,104,0); run(1); w.detonate(0,102,99); run(+(t||12)); look(100,98,17);`,
+  // what a player can see after a nuke: damaged Howitzers survive in the middle and fresh soldiers walk in (t: frames after the blast)
+  nukeview: `bunker(1,4,3); alone(); const a=army(1,70,[0,2,1,0,3,1],100,100,3.14), h=army(1,4,[4],100,104,3.14); run(6); w.detonate(0,102,99); const f=army(1,16,[0,2,1],121,99,3.14); w.issue({t:'move',player:1,units:f,x:98,y:99,attack:false}); w.units.forEach(u=>u.cooldown=99); run(+(t||30)); look(100,98,17);`,
   // two armies that have fought for a while: marks and casings
   aftermath: `alone(); for(let k=0;k<5;k++){ const a=army(0,40,[2,0,1,0,3],80,100,0), b=army(1,40,[0,2,1,0,3],118,100,3.14); go(0,a,99,100); go(1,b,97,100); run(140); } w.units.forEach((u,i)=>{ if(u.alive && i%8) u.alive=false; }); run(10); g.view.infantry.corpses.length=0; look(99,100,+(t||24));`,
   // a small army has walked out and come part of the way back; FRAMES=120 shows the fog open and close

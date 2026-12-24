@@ -27,6 +27,9 @@ Weapon shots, hits, the nuke, and what battles leave on the floor. Everything he
 - Small smudges: one per patch of floor (`FX.scuff.cell`). A new hit renews it, so long fights cannot turn the floor black. Gone after 24 s.
 - Casings: at most 900. They shrink away after 32 s and are not drawn when zoomed far out.
 - Nuke burn: 80 s, fading over the last 30.
+- Nuke smoke (`FX.nuke.smoke`): thin after about a second and a half, gone after two, so players see what survived. Check it with the `nukeview` scene: Howitzers stay in the middle and fresh soldiers walk in.
+
+A nuke shows one reward number for all the soldiers it killed (`Game.addNukeReward`). Howitzers, Builders and buildings keep a number of their own.
 
 Shots, trails and marks are drawn only where the player can see. The nuke is the exception: everyone is told about it, so everyone sees it.
 
@@ -34,4 +37,4 @@ Camera shake is for nukes and big blasts, is a short smooth sway, and is off for
 
 ## Checking a change
 
-`tools/arena-shot.cjs` scenes: `weapons`, `siegebunker`, `nuke:<frames after the blast>`, `aftermath`. Add `FRAMES=60 EVERY=2` for a sequence. Shots last two or three frames, so look at a sequence, not one still.
+`tools/arena-shot.cjs` scenes: `weapons`, `siegebunker`, `nuke:<frames after the blast>`, `nukeview`, `aftermath`. Add `FRAMES=60 EVERY=2` for a sequence. Shots last two or three frames, so look at a sequence, not one still.
