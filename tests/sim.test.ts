@@ -33,6 +33,54 @@ function run(w: World, seconds: number): void {
 }
 
 describe('movement', () => {
+  it('queued move orders are walked one after the other', () => {
+    const w = quietWorld();
+    const [id] = spawnGroup(w, 0, UT.Trooper, 40, 150, 1);
+    w.issue({ t: 'move', player: 0, units: [id], x: 60, y: 150, attack: false });
+    w.issue({ t: 'move', player: 0, units: [id], x: 60, y: 130, attack: false, queue: true });
+    run(w, 3);
+    expect(w.units[id].y).toBeCloseTo(150, 0);
+    run(w, 15);
+    expect(Math.hypot(w.units[id].x - 60, w.units[id].y - 130)).toBeLessThan(3);
+    expect(w.units[id].order).toBe(Order.Idle);
+  });
+
+  it('a patrol goes back and forth until told to stop', () => {
+    const w = quietWorld();
+    const ids = spawnGroup(w, 0, UT.Trooper, 40, 150, 6);
+    w.issue({ t: 'patrol', player: 0, units: ids, x: 65, y: 150 });
+    const x = () => ids.reduce((sum, id) => sum + w.units[id].x, 0) / ids.length;
+    let turns = 0;
+    let far = false;
+    for (let i = 0; i < 40; i++) {
+      run(w, 1);
+      if (!far && x() > 56) { far = true; turns++; }
+      if (far && x() < 51) { far = false; turns++; }
+    }
+    expect(turns).toBeGreaterThanOrEqual(4);
+    w.issue({ t: 'stop', player: 0, units: ids });
+    run(w, 1);
+    const at = x();
+    run(w, 5);
+    expect(x()).toBeCloseTo(at, 0);
+  });
+
+  it('new units follow every stop of a rally path', () => {
+    const w = quietWorld();
+    const s = w.structures.find((q) => q.owner === 0)!;
+    s.makesUnits = true;
+    w.issue({ t: 'rally', player: 0, x: s.x + 25, y: s.y, bunkers: [s.id] });
+    w.issue({ t: 'rally', player: 0, x: s.x + 25, y: s.y - 30, bunkers: [s.id], queue: true });
+    run(w, 1);
+    const first = w.units.find((u) => u.alive && u.owner === 0)!;
+    s.makesUnits = false;
+    run(w, 25);
+    expect(Math.hypot(first.x - (s.x + 25), first.y - (s.y - 30))).toBeLessThan(8);
+    w.issue({ t: 'rally', player: 0, x: s.x + 10, y: s.y, bunkers: [s.id] });
+    w.step();
+    expect(s.rallyPath.length).toBe(0);
+  });
+
   it('a move order reaches its destination and goes idle', () => {
     const w = quietWorld();
     const ids = spawnGroup(w, 0, UT.Trooper, 40, 150, 10);

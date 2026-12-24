@@ -125,6 +125,7 @@ i.gem { width: 8px; height: 8px; margin: 0 5px 1px 0; vertical-align: middle; }
 #sel-title { font: 700 13px var(--font); text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); margin-bottom: 8px; }
 #sel-body { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .chip { display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 8px; background: rgba(255,255,255,0.04); border: 1px solid var(--line); font-size: 15px; }
+.chip.on { border-color: var(--accent, #5fd4c4); background: rgba(95,212,196,0.16); }
 .chip b { font: 800 17px var(--display); color: #fff; }
 .ico { display: inline-flex; line-height: 0; }
 .struct-info { display: flex; align-items: center; gap: 10px; width: 100%; flex-wrap: wrap; }
