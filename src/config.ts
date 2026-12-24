@@ -142,12 +142,12 @@ export const COMBAT = {
   idleLeash: 12 * U, // idle units return to their post after chasing this far
   minDamage: 0.5, // a shot never does less than this, however much armor it meets
   separationStrength: 0.45,
-  // Brute shots slow, once Concussive rounds is researched
+  // Brute shots slow, once Slowing rounds is researched
   slowFactor: 0.6,
   slowDuration: 1.8,
 };
 
-/** Stim: an order for Troopers and Brutes, once researched. */
+/** Stim (players see "Surge"): an order for Troopers and Brutes, once researched. */
 export const STIM = { hpCost: 70, boost: 1.3, duration: 8 };
 
 /**
@@ -208,7 +208,7 @@ export interface StructStats {
 export const STRUCT_STATS: StructStats[] = [
   { name: 'Bunker', hp: 50000, size: 3 * U, cost: 1000, buildTime: 60, armor: 0, sight: 10 * U, bounty: 500, hotkey: 'Z',
     blurb: 'Makes a free unit every 2 seconds, forever. The tile it stands on decides which. +5 supply. One per tile.' },
-  { name: 'Supply Depot', hp: 20000, size: 2.5 * U, cost: 350, buildTime: 20, armor: 0, sight: 10 * U, bounty: 150, hotkey: 'X',
+  { name: 'Supply Cache', hp: 20000, size: 2.5 * U, cost: 350, buildTime: 20, armor: 0, sight: 10 * U, bounty: 150, hotkey: 'X',
     blurb: '+5 supply. Can be upgraded for 5 more. Needs 2 bunkers.' },
   { name: 'Sensor Tower', hp: 10000, size: 1 * U, cost: 125, buildTime: 15, armor: 0, sight: 12 * U, bounty: 50, hotkey: 'C',
     blurb: 'Shows enemy units through fog, two tiles around.' },
@@ -217,7 +217,7 @@ export const STRUCT_STATS: StructStats[] = [
   { name: 'Sentry Turret', hp: 7000, size: 2 * U, cost: 225, buildTime: 0, armor: 0, sight: 9 * U, bounty: 100, hotkey: 'B',
     blurb: 'Drops in at once, shoots very fast, and burns out after a minute.' },
   { name: 'Howitzer', hp: 25000, size: 2 * U, cost: 1500, buildTime: 90, armor: 0, sight: 9 * U, bounty: 750, hotkey: 'G',
-    blurb: 'A giant gun that wrecks bunkers from far away. Needs an elite bunker. One at a time, plus one per upgraded depot.' },
+    blurb: 'A giant gun that wrecks bunkers from far away. Needs an elite bunker. One at a time, plus one per expanded supply cache.' },
 ];
 
 /** Upgrades and orders on finished buildings. */
@@ -363,10 +363,10 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'capacity', key: 'D', name: 'Bunker capacity', short: 'Gunners', ...levels, blurb: 'One more unit can shoot from inside each bunker, per level.' },
   { id: 'turretLife', key: 'F', name: 'Turret batteries', short: 'Turret life', ...once(350), blurb: 'Sentry turrets last 2 minutes longer.' },
   { id: 'gunPierce', key: 'G', name: 'Bunker breaker shells', short: 'Breaker', ...once(2000), needs: [UT.Howitzer], blurb: 'Deployed Howitzers deal 1,000 more damage to buildings and Howitzers.' },
-  { id: 'stim', key: 'Z', name: 'Stim', short: 'Stim', ...once(750), needs: [UT.Trooper, UT.Brute], blurb: 'New order for Troopers and Brutes: pay 70 health to move and shoot 30% faster for 8 seconds.' },
-  { id: 'combatShield', key: 'X', name: 'Combat shield', short: 'Trooper HP', ...once(300), needs: [UT.Trooper], blurb: '+20 Trooper health.' },
-  { id: 'nitro', key: 'C', name: 'Nitro packs', short: 'Nitro', ...once(250), needs: [UT.Raider], blurb: 'Raiders move 30% faster.' },
-  { id: 'slow', key: 'V', name: 'Concussive rounds', short: 'Slow', ...once(200), needs: [UT.Brute], blurb: 'Brute shots slow their target.' },
+  { id: 'stim', key: 'Z', name: 'Surge', short: 'Surge', ...once(750), needs: [UT.Trooper, UT.Brute], blurb: 'New order for Troopers and Brutes: pay 70 health to move and shoot 30% faster for 8 seconds.' },
+  { id: 'combatShield', key: 'X', name: 'Trooper plating', short: 'Trooper HP', ...once(300), needs: [UT.Trooper], blurb: '+20 Trooper health.' },
+  { id: 'nitro', key: 'C', name: 'Raider boosters', short: 'Boosters', ...once(250), needs: [UT.Raider], blurb: 'Raiders move 30% faster.' },
+  { id: 'slow', key: 'V', name: 'Slowing rounds', short: 'Slow', ...once(200), needs: [UT.Brute], blurb: 'Brute shots slow their target.' },
   { id: 'splash', key: 'B', name: 'Big shells', short: 'Splash', ...once(2000), needs: [UT.Howitzer], blurb: 'Deployed Howitzer blasts are 80% wider.' },
 ];
 

@@ -23,7 +23,7 @@ const SEL = 'Select';
 const VIEW = 'Camera and screen';
 const ARMY = 'Soldiers';
 const BUILD = 'Builder';
-const BUNKER = 'Bunkers and depots';
+const BUNKER = 'Bunkers and supply caches';
 const UP = 'Upgrades';
 
 export const ACTIONS: Action[] = [
@@ -37,7 +37,7 @@ export const ACTIONS: Action[] = [
   { id: 'stop', label: 'Stop', group: ARMY, key: 'S', in: ['army', 'builder'] },
   { id: 'hold', label: 'Hold position', group: ARMY, key: 'H', in: ['army'] },
   { id: 'patrol', label: 'Patrol', group: ARMY, key: 'P', in: ['army'] },
-  { id: 'stim', label: 'Stim', group: ARMY, key: 'Z', in: ['army'] },
+  { id: 'stim', label: 'Surge', group: ARMY, key: 'Z', in: ['army'] },
   { id: 'deploy', label: 'Deploy or pack up Howitzer', group: ARMY, key: 'D', in: ['army'] },
 
   ...STRUCT_STATS.map((s, i): Action => ({ id: `build${i}`, label: s.name, group: BUILD, key: s.hotkey, in: ['builder'] })),
@@ -47,11 +47,11 @@ export const ACTIONS: Action[] = [
 
   { id: 'load', label: 'Load soldiers', group: BUNKER, key: 'S', in: ['bunker'] },
   { id: 'unload', label: 'Unload everyone', group: BUNKER, key: 'D', in: ['bunker'] },
-  { id: 'stimInside', label: 'Stim inside', group: BUNKER, key: 'T', in: ['bunker'] },
+  { id: 'stimInside', label: 'Surge inside', group: BUNKER, key: 'T', in: ['bunker'] },
   { id: 'elite', label: 'Elite bunker', group: BUNKER, key: 'Z', in: ['bunker'] },
   { id: 'retire', label: 'Retire bunker', group: BUNKER, key: 'C', in: ['bunker'] },
   { id: 'reopen', label: 'Reopen bunker', group: BUNKER, key: 'V', in: ['bunker'] },
-  { id: 'expand', label: 'Expand depot', group: BUNKER, key: 'X', in: ['depot'] },
+  { id: 'expand', label: 'Expand supply cache', group: BUNKER, key: 'X', in: ['depot'] },
   { id: 'cancel', label: 'Cancel the work', group: BUNKER, key: 'B', in: ['bunker', 'depot', 'building'] },
   { id: 'blowUp', label: 'Blow up building', group: BUNKER, key: 'G', in: ['bunker', 'depot', 'building'] },
   { id: 'yes', label: 'Yes', key: 'Z', in: ['destroy'] },

@@ -1,6 +1,6 @@
-# Zone Control design guide
+# Centerfall design guide
 
-This is the living design guide for Zone Control. Read it before working on gameplay, balance, visuals, UI, onboarding, or AI. Update it when you make or learn something that the next agent would otherwise have to rediscover.
+This is the living design guide for Centerfall, called Zone Control until 2026-12-24. "The original Zone Control" always means the StarCraft II arcade game. Read it before working on gameplay, balance, visuals, UI, onboarding, or AI. Update it when you make or learn something that the next agent would otherwise have to rediscover.
 
 | Doc | What it covers |
 | --- | --- |
@@ -127,6 +127,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-24: **The game is now called Centerfall** (Noah). Five labels that were StarCraft's own got new names, rules unchanged: Supply Depot is Supply Cache, Stim is Surge, Combat shield is Trooper plating, Nitro packs is Raider boosters, Concussive rounds is Slowing rounds. Code ids keep the old words. (Public link thread.)
 - 2026-12-24: The Howitzer is heavier and more compact: bracing legs about half as long and nearly twice as thick, armor slabs over the wheels, a fatter gun held lower, and one thick shield per side instead of two thin folding ones. Still our own design. Look only: range, damage, timing and collision size are unchanged. (Noah: "The extending arms shouldn't extend as far or be as thin", siege tank thread.)
 - 2026-12-24: The first match explains itself: tips that follow the match, one sentence on why a fight was lost, a goal line, cards when the mouse rests on something, warnings before a wasted bunker or nuke, and a start screen with one obvious button. Help on top only, with one switch to turn the tips off; no rule, number or hotkey changed. Based on three playtests by helpers new to the game: [design/onboarding.md](design/onboarding.md). (First match thread, at Noah's request.)
 - 2026-12-24: Online matches with friends: create a match, send the link, pick seats, AI fills the rest; dropping out and coming back both work (`docs/design/online.md`). Hidden until there is a match server, which Noah answered "not yet" to. Online matches cannot be paused. (Online matches thread.)

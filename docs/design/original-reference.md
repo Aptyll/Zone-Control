@@ -138,7 +138,7 @@ Do not add to this list without Noah's OK.
 
 **Different in ours**
 - The depot's footprint is a square, and the Howitzer's size follows our model.
-- Names, look, sounds and texts are our own, on purpose.
+- Names, look, sounds and texts are our own, on purpose. In the game, players see Supply Cache for the supply depot, Surge for stim, Trooper plating for combat shield, Raider boosters for nitro packs and Slowing rounds for concussive rounds.
 
 **Only in ours**
 - A reward number over every soldier you kill. The original's script shows one only for bunkers, tanks, builders and turrets [File]. For soldiers the file asks for none; we could not check whether StarCraft II adds one by itself.

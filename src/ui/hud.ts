@@ -86,7 +86,7 @@ export class Hud {
       <div id="topleft"><button id="help-btn" class="icon-btn" data-tip="Controls (F1)">${icon('help')}</button><button id="mute-btn" class="icon-btn" data-tip="Mute sound (M)"></button><button id="settings-btn" class="icon-btn" aria-label="Settings" data-tip="Settings">${icon('settings')}</button><button id="pause-btn" class="icon-btn" data-tip="Pause (Esc)">${icon('pause')}</button><div id="fps"></div></div>
       <div id="resources" class="panel">
         <div class="res" data-tip="Minerals. Everyone gets 5 every 3 seconds. Kills and crystals pay more."><span class="gem"></span><span id="minerals">0</span></div>
-        <div class="res" data-tip="Soldiers / room for soldiers. At the limit your bunkers wait. Each bunker and depot adds 5."><span class="sup">${icon('supply')}</span><span id="supply">0/50</span></div>
+        <div class="res" data-tip="Soldiers / room for soldiers. At the limit your bunkers wait. Each bunker and supply cache adds 5."><span class="sup">${icon('supply')}</span><span id="supply">0/50</span></div>
         <div class="res" id="nukes-res" data-tip="Nukes ready to use. Only your Builder can call one."><span class="nuk">${icon('nuke')}</span><span id="nukes">1</span></div>
         <button id="board-btn" data-tip="Show or hide the scoreboard">Scoreboard</button>
       </div>
@@ -264,7 +264,7 @@ export class Hud {
     }).join('<i>›</i>');
     o.innerHTML = `
       <div class="screen-card start">
-        <h1>${BRAND.title[0]} <span>${BRAND.title[1]}</span></h1>
+        <h1>${BRAND.title[0]}<span>${BRAND.title[1]}</span></h1>
         <p class="tag">${BRAND.tagline}</p>
         <div class="goal-cards">
           <div class="goal-card">${icon('bunker')}<p>Your bunker makes soldiers <b>for free</b>, all the time.</p></div>
@@ -397,7 +397,7 @@ export class Hud {
         </div>
         <h3>Builder (press {builder})</h3>
         <div class="keys">
-          <div>{build0} Bunker</div><div>{build1} Supply depot</div>
+          <div>{build0} Bunker</div><div>{build1} Supply cache</div>
           <div>{build2} Sensor tower</div><div>{build3} Shield tower</div>
           <div>{build4} Sentry turret</div><div>{build5} Howitzer</div>
           <div>{nuke} Nuke</div><div>{repair} or <b>right-click</b> a building: repair</div>
