@@ -173,7 +173,7 @@ export const SIEGE = {
   /** AI: deploys when a target is inside this share of siege range, and packs up after this long without one. */
   aiDeployRange: 0.92,
   aiIdleSeconds: 5,
-  /** AI: on a push, each gun packs up and moves forward for this long, once per cycle. */
+  /** AI: with only soldiers in range, each gun packs up and moves forward for this long, once per cycle. */
   aiAdvanceEvery: 40,
   aiAdvanceSeconds: 9,
   /** AI: in a long match the guns move more and dig in less, so dug-in lines cannot stall it. Minutes, and the final share of the cycle. */
@@ -413,6 +413,33 @@ export const AI_DEFEND = {
 
 /** Army value is counted in Troopers: 1 is a healthy basic Trooper. Shared radii for local fights, in world units. */
 export const AI_RADIUS = { army: 30, enemies: 36, threat: 30, site: 32, builder: 20, crystal: 26 };
+
+/**
+ * What each computer player likes to save up for. One style is drawn per player and match, so opponents
+ * differ and a player can read them: one digs in with guns, another floods the map with bunkers.
+ */
+export interface AIStyle { bunker: number; elite: number; howitzer: number; nuke: number }
+export const AI_STYLES: AIStyle[] = [
+  { bunker: 5, elite: 3, howitzer: 3, nuke: 1 }, // all-rounder
+  { bunker: 8, elite: 1.5, howitzer: 1.5, nuke: 0.7 }, // expander
+  { bunker: 3.5, elite: 4, howitzer: 6, nuke: 0.7 }, // gunner
+  { bunker: 4, elite: 5, howitzer: 1.5, nuke: 2.5 }, // elite army and nukes
+];
+
+export const AI_SPEND = {
+  goalSeconds: 300, // longest time to save for one thing
+  patienceMinutes: 3, // a goal this many minutes of income away is half as attractive
+  maxHowitzers: 4,
+  nukeFromBunkers: 3,
+};
+
+/** When a computer player sends minerals to its partner. */
+export const AI_SHARE = {
+  every: 8, // seconds between gifts
+  maxRescue: 4, // gifts to a partner down to its last bunker, until it builds again
+  richLead: 2, // this many bunkers more than the partner: send some now and then
+  richEvery: 60,
+};
 
 export const AI: Record<Difficulty, AIParams> = {
   easy: { thinkInterval: 2.5, retreatRatio: 0.4, attackArmyMin: 25, upgradeShare: 0.25, nukeFrom: 900, nukeMinValue: 25,
