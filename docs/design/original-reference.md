@@ -1,0 +1,109 @@
+# The original's numbers and rules
+
+**Decided by Noah, 2026-12-24:** the game should be "as similar to the original sc2 arcade game zone control as possible", and he wants to be asked before any deviation. This doc is the baseline for rules and numbers. Where older docs in this folder say something else, this one wins.
+
+## Source and confidence
+
+Read on 2026-12-24 from the published map file of **Zone Control CE, version 2.255** (listed at [sc2arcade.com](https://sc2arcade.com/map/1/305679/versions), hosted by Blizzard; Noah approved the download). We took numbers and rules only. No art, names, text or code from it is in this repo, and none may be added.
+
+- **[File]** stated in the map file.
+- **[Base]** the file does not change it, so the value is StarCraft II's own default. We filled it in from general knowledge, not from a file we could read. It can be wrong.
+- **[Ours]** our own choice.
+
+CE is the community successor of Zone Control 4. We did not find ZC4's file, so its numbers may differ.
+
+Units: `U` is one distance unit of the original. Its tiles are 10 wide and ours are 25, so `U` = 2.5. All times are game seconds, which run 1.4 times faster than real ones, as in the original (`GAME_SPEED`).
+
+## Map and match
+
+| Rule | Value | Source |
+| --- | --- | --- |
+| Board | 8 x 8 tiles, no corner tiles, one watchtower in the center | [File] |
+| Tile decides the unit: outer, second, third, center | Trooper, Raider, Brute, Sniper | [File] |
+| Things that block sight around the center 2 x 2 | A ring units can walk through. We draw it as steam vents. | [File], look is [Ours] |
+| Out of the match | When you have no bunkers. Your units vanish. | [File] |
+| Time limit | None by default | [File] |
+| Modes | Lobby default is 2v2v2v2. Free for all with four players is also a real mode, and is what we have. | [File] |
+
+## Economy and supply
+
+| Rule | Value | Source |
+| --- | --- | --- |
+| Start | 50 minerals, 1 nuke | [File] |
+| Income | 5 minerals every 3 s, plus bounties and crystals | [File] |
+| Crystals | 50, 100 or 200, at random spots. From 1:30, every 20 s, 50% chance. Richer ones replace the small ones over time. | [File] |
+| Supply | 45, +5 per bunker, +5 per depot, +5 per upgraded depot, at most 500 | [File] |
+| Spawning | Every bunker makes 1 unit per 2 s, whatever its tier. Extra units in the first 13 s. | [File] |
+
+## Units
+
+| Unit | Health | Damage per shot | Attack every | Range | Speed | Armor | Bounty |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Trooper | 200 | 30 | 0.86 s | 4.6 U | 2 U | 0 | 5 |
+| Raider | 250 | 14 x 2, +7 each vs light | 1.1 s [Base] | 4.3 U | 2.5 U | 0 | 10 |
+| Raider vs buildings | | 125 charge | 1.95 s | | | | |
+| Brute | 300 | 50, +25 vs armored | 1.5 s [Base] | 4.8 U | 1.75 U | 5 | 10 |
+| Sniper | 325 | 50, +10 vs armored | 1.5 s [Base] | 5.2 U | 2.25 U | 0 | 15 |
+| Builder | 225 | none | | | 2.81 U [Base] | 0 | 35 |
+| Howitzer, mobile | 25,000 | 420 | 1.25 s | 8 U | 2 U | 0 | 750 |
+| Howitzer, deployed | 25,000 | 280, +4,220 vs buildings and Howitzers | 3 s [Base] | 4.5 U to 13 U (13 is [Base]) | 0 | 0 | 750 |
+
+Everything without a tag is [File]. The Trooper's attack time is stated for its elite versions only, and we use it for both. Sight ranges are mostly [Base]. Armor removes a flat amount from every shot. There is no counter table: counters come from the "vs light" and "vs armored" bonuses.
+
+Elite versions, from elite bunkers [File]: Trooper 270 health, 35 damage. Raider 325, 16 (+10). Brute 375, 55 (+30), 8 armor. Sniper 400, 60 (+15 vs light and armored). Each pays 5 more.
+
+A dead builder comes back free after 5 s [File].
+
+## Buildings
+
+| Building | Minerals | Health | Build time | Notes | Source |
+| --- | --- | --- | --- | --- | --- |
+| Bunker | 1,000 | 50,000 | 60 s | One per tile. Bounty 500. Units inside shoot out. Holds 4 [Base]. | [File] |
+| Elite bunker | +1,500 | 55,000, 5 armor | 30 s | Needs 2 bunkers. Makes elite units. | [File] |
+| Retired bunker | 550 | | 3 s | Stops making units, gives 5 more supply. Undo costs 500. | [File] |
+| Supply depot | 350, upgrade 450 | 20,000 | 20 s | Needs 2 bunkers | [File] |
+| Sensor tower | 125 | 10,000 | 15 s | Shows units through fog | [File] |
+| Shield tower | 125 | 10,000 | 15 s | Every shot at allies within 10.5 U does 6 less | [File] |
+| Sentry turret | 225 | 7,000 | none | 50 damage every 0.25 s, range 6.5 U, lasts 60 s | [File] |
+| Howitzer | 1,500 | 25,000 | 90 s | Needs an elite bunker. One, plus one per upgraded depot. | [File] |
+| Extra builder | 3,000 | | | Needs an elite bunker | [File] |
+
+Repairing a bunker from nothing takes 100 s [File] and costs a quarter of its price [Base].
+
+## Nuke
+
+3,500 minerals each, and everyone starts with one. It lands the moment it is ordered. 5,000 damage, 7,500 to buildings (15% of a bunker), friend and foe alike. [File] The builder has to be within 12 U, and the blast is 8 U wide in every direction, weaker further out. [Base]
+
+## Upgrades
+
+All infantry share them. Levels cost 25 for the first and 25 more for each next one, up to level 30 (speed 20). [File]
+
+| Upgrade | Per level | | Research | Minerals | Effect |
+| --- | --- | --- | --- | --- | --- |
+| Infantry armor | -1 damage per shot taken | | Stim | 750 | 70 health for 30% faster moving and shooting, 8 s |
+| Infantry weapons | +1 damage per shot | | Combat shield | 300 | +20 Trooper health |
+| Infantry range | +0.08 U | | Nitro packs | 250 | Raiders 30% faster |
+| Infantry healing | +1.67 health per second | | Concussive rounds | 200 | Brute shots slow to 60% for 1.8 s |
+| Infantry speed | +0.1 U | | Turret batteries | 350 | Turrets last 2 minutes longer |
+| Building armor | -1 damage per shot taken | | Big shells | 2,000 | Deployed blasts 80% wider |
+| Building repair | +35 health per second | | Bunker breaker shells | 2,000 | +1,000 deployed damage to buildings |
+| Bunker capacity | +1 unit inside | | | | |
+
+## Where we still differ
+
+Do not add to this list without Noah's OK.
+
+**Missing from ours**
+- Teams, and sharing minerals between teammates.
+- Patrol, rally paths with several points, and Tab to step through unit types in a selection.
+- Separate upgrade buildings. Ours are all on key 4.
+- A Load button. Right-click your own bunker instead.
+
+**Different in ours**
+- Deployed shells take time to fly. In the original they hit at once.
+- The depot's footprint is a square, and the Howitzer's size follows our model.
+- Names, look, sounds and texts are our own, on purpose.
+
+**Only in ours**
+- Computer opponents with three difficulties. On Easy they leave the player alone for the first 3 minutes.
+- The tutorial and the tips.

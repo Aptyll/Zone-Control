@@ -72,7 +72,7 @@ const SCENES = {
       };
       const go = (player, units, x, y) => w.issue({ t: 'move', player, units, x, y, attack: true });
       const look = (x, y, zoom) => { g.cam.minZoom = 1; g.cam.maxZoom = 200; g.cam.x = x; g.cam.y = y; g.cam.zoom = zoom; };
-      for (const q of w.players) q.supplyCap = 400;
+      for (const q of w.players) q.supplyCap = hud ? q.supplyCap : 400;
       new Function('g', 'w', 'run', 'real', 'build', 'bunker', 'army', 'go', 'look', 't', setup)(g, w, run, real, build, bunker, army, go, look, t);
       if (gl) gl.render = draw;
       g.frame((clock += 1000 / 30));

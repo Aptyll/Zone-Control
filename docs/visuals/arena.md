@@ -23,6 +23,7 @@ Each ring is also one small step lighter than the one outside it. Every tile car
 - **Bunker:** an open-front hangar. The two lights on its arms fill up until the next unit is ready. The door always faces the camera, because the tilted view hides a door that faces away.
 - **Size:** buildings are drawn to their footprint in the simulation (`s.half`), so a balance change to a size needs no art change.
 - **Leaving the hangar:** the simulation still places a new unit beside its bunker, as before. For its first second or so the unit is only *drawn* walking there, round the building, from the deck (`doorWalk.ts`), so spawn rules and timing are untouched. Shots and clicks in that time use the real position.
+- **Plain first versions, waiting for proper models:** sentry turret, Howitzer building site, the pylons of an elite bunker, and the steam ring around the center (`src/render/steam.ts`).
 - **Team light at the feet:** a faint pool of team color under each unit. It gets stronger as the camera zooms out, so armies stay visible on the full board.
 
 ## Where it lives
@@ -37,7 +38,7 @@ Each ring is also one small step lighter than the one outside it. Every tile car
 
 The floor is one quad, and every kind of building is one instanced draw call. Nothing in the arena is downloaded. Only the unit models are (about 9 MB for all types and detail levels, in `public/forge/units/`).
 
-The old quarry map is still behind `?art=forge`, together with the Howitzer siege mode it was built with (D31). See [forge-map.md](forge-map.md).
+The old quarry map is still behind `?art=forge`, for comparison. It only has stand-in models for the sentry turret and the Howitzer building site. See [forge-map.md](forge-map.md).
 
 ## Checking a change
 

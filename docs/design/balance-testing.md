@@ -1,5 +1,7 @@
 # Balance testing with the headless runner
 
+> **Updated 2026-12-24.** Run `npm run headless -- --games 1 --seed 3 --difficulty normal --max 90 --verbose`. Several seeds can run in parallel. The old `--siege` option is gone, because Howitzers always deploy now. The runner prints **game** minutes, and a match is played 1.4 times faster, so 25 game minutes are about 18 real ones. The numbers now copy the original game, so the targets below describe matches; they are not a reason to change a number without asking Noah.
+
 **[Spec]** The simulation is separate from rendering and input so AI-vs-AI matches run headless. A headless match should last 15 to 25 simulated minutes.
 
 This doc is the method for using that runner to make balance decisions with evidence. Tags are explained in [../DESIGN.md](../DESIGN.md). Command names below are placeholders; use whatever the runner script in `package.json` is called and update this doc when it exists.
