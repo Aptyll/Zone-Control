@@ -2,17 +2,15 @@ name: Deploy game
 # Builds main and puts it at https://aptyll.github.io/Zone-Control/
 #
 # While Pages is set to "Deploy from a branch", GitHub also publishes the unbuilt source on every push, which
-# cannot run. The workflow_run trigger puts the built game back as soon as that has finished. With the Pages
-# source set to "GitHub Actions" only the push trigger is needed.
+# cannot run. The "Wait" step lets that finish first, so the built game is what stays up. Once the Pages source
+# is set to "GitHub Actions", that step finds nothing to wait for and can be deleted.
 on:
   push:
     branches: [main]
-  workflow_run:
-    workflows: ['pages build and deployment']
-    types: [completed]
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 concurrency:
@@ -38,5 +36,16 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
+      - name: Wait for GitHub's own publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for try in $(seq 40); do
+            busy=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?per_page=30" \
+              --jq '[.workflow_runs[] | select(.path == "dynamic/pages/pages-build-deployment" and .status != "completed")] | length')
+            [ "$busy" = 0 ] && exit 0
+            sleep 10
+          done
+          echo "Gave up waiting; publishing anyway."
       - id: deployment
         uses: actions/deploy-pages@v5

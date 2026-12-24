@@ -9,6 +9,16 @@ import { Renderer } from './renderer';
 import { FX } from './three/combat/style';
 import { ThreeView } from './three/threeView';
 
+export interface ViewStats {
+  /** Name of the graphics card, as far as the browser tells. */
+  gpu: string;
+  /** Size of the picture in real pixels. */
+  width: number;
+  height: number;
+  calls: number;
+  triangles: number;
+}
+
 /**
  * The one interface the game talks to for drawing the world. The simulation never sees it.
  * Screen-to-world conversion stays on `Camera`, which every view keeps in sync with what it draws.
@@ -25,6 +35,8 @@ export interface WorldView {
   render(game: Game, alpha: number): void;
   /** Sees each simulation event first. Returns true when it draws the effect itself, so the default one is skipped. */
   onSimEvent?(ev: SimEvent, game: Game): boolean;
+  /** What the last frame cost, for the frame rate display. */
+  stats?(): ViewStats;
   /** True when this unit type is drawn with its own muzzle flash and death animation. */
   animates?(type: UnitType): boolean;
 }

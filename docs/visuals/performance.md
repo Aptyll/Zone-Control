@@ -282,7 +282,13 @@ Easy ways to fool ourselves, and what to do instead.
 9. **Headless browsers measure the wrong GPU.** Playwright's headless Chromium usually renders with a software rasterizer. It is good for catching regressions in CPU-side numbers (simulation ms, draw call count, instance counts, allocations) in CI. It says nothing about real GPU time, so do not quote its frame rate.
 10. **High refresh screens change the budget.** On a 120 or 144 Hz laptop `requestAnimationFrame` fires that often and the frame budget shrinks to 8.3 or 6.9 ms. Rendering must be time-based (it is), and option B in section 11 keeps the extra frames cheap. Decide whether the target is "60 fps everywhere" or "native refresh where possible"; I assumed the first.
 
-### Perf overlay
+### What exists (2026-12-24)
+
+- **F3** (or `?fps` in the address) opens the frame rate display: the last seconds as a graph, a plain word for how it feels, and **Copy results**, which copies the whole match's numbers with the browser and graphics card. Code: `src/ui/perfPanel.ts`, `src/perf/frameLog.ts`.
+- **`?bench`** runs the fixed heavy scene (`src/perf/stress.ts`: 800 soldiers, burning bunkers, a nuke every 10 seconds of simulation) at four zoom levels and shows a table to copy. This is what to ask a friend to run.
+- **`node tools/perf-scene.cjs`** reports draw calls, triangles and script time for the same scene without a graphics card. It says nothing about frame rate.
+
+### Perf overlay (the original plan)
 
 Build a toggleable overlay (for example F3) early, showing: simulation ms per step, render CPU ms, GPU ms when the timer extension is present, draw calls, counts of units, projectiles, and particles, drawing buffer size, the current quality tier, and a scrolling frame-time graph with the 16.7 ms line. The game loop already records simulation and frame time, which is a good starting point. The same numbers should be readable from the console so a script can collect them from the stress scene.
 

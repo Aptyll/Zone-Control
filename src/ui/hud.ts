@@ -342,6 +342,7 @@ export class Hud {
           <div><b>Mouse wheel</b> Zoom</div>
           <div><b>Minimap right-click</b> Order there</div>
           <div><kbd>Tab</kbd> Scoreboard, or next unit type. <kbd>Esc</kbd> Pause, <kbd>M</kbd> Mute</div>
+          <div><kbd>F3</kbd> Frame rate</div>
         </div>
         <h3>Builder (press 3)</h3>
         <div class="keys">
