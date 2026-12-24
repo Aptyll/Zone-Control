@@ -5,6 +5,9 @@ import type { Game } from '../game';
 import { TEAM } from '../render/palette';
 import { SYMBOL, symbolCanvas } from '../render/symbols';
 import { Order } from '../sim/entities';
+import { customRows } from '../settings/rows';
+import { SettingsScreen } from '../settings/screen';
+import { applyUiScale, uiScale } from '../settings/uiScale';
 import { startTutorial, tutorialDone } from '../tutorial';
 import { CommandCard, bunkerStatus, type Cell } from './card';
 import { cardIcon, icon, type IconName } from './icons';
@@ -35,6 +38,9 @@ export class Hud {
   private lastSelKey = '';
   private lastCardKey = '';
   private card!: CommandCard;
+  settings!: SettingsScreen;
+  /** The settings screen paused a running match and has to start it again. */
+  private resumeAfter = false;
   private cells: Cell[] = [];
   private boardOpen = true;
   private boardHtml = '';
@@ -66,7 +72,7 @@ export class Hud {
     const r = this.root;
     r.insertAdjacentHTML('beforeend', `
       <div id="console"></div>
-      <div id="topleft"><button id="help-btn" class="icon-btn" data-tip="Controls (F1)">${icon('help')}</button><button id="mute-btn" class="icon-btn" data-tip="Mute sound (M)"></button><button id="pause-btn" class="icon-btn" data-tip="Pause (Esc)">${icon('pause')}</button><div id="fps"></div></div>
+      <div id="topleft"><button id="help-btn" class="icon-btn" data-tip="Controls (F1)">${icon('help')}</button><button id="mute-btn" class="icon-btn" data-tip="Mute sound (M)"></button><button id="settings-btn" class="icon-btn" aria-label="Settings" data-tip="Settings">${icon('settings')}</button><button id="pause-btn" class="icon-btn" data-tip="Pause (Esc)">${icon('pause')}</button><div id="fps"></div></div>
       <div id="resources" class="panel">
         <div class="res" data-tip="Minerals. Everyone gets 5 every 3 seconds. Kills and crystals pay more."><span class="gem"></span><span id="minerals">0</span></div>
         <div class="res" data-tip="Soldiers / room for soldiers. At the limit your bunkers wait. Each bunker and depot adds 5."><span class="sup">${icon('supply')}</span><span id="supply">0/50</span></div>
@@ -102,6 +108,18 @@ export class Hud {
       const b = (e.target as HTMLElement).closest<HTMLElement>('.give');
       if (b) this.g.sendMinerals(Number(b.dataset.to));
     });
+    this.settings = new SettingsScreen(r, {
+      onOpen: () => {
+        this.tooltip.classList.add('hidden');
+        this.resumeAfter = this.g.playing && !this.g.paused;
+        if (this.resumeAfter) this.g.togglePause();
+      },
+      onClose: () => {
+        if (this.resumeAfter && this.g.paused) this.g.togglePause();
+      },
+    }, customRows(this.g));
+    document.getElementById('settings-btn')!.addEventListener('click', () => this.settings.open());
+    applyUiScale(r, (scale) => this.g.minimap.setScale(this.g.world, scale));
     this.card = new CommandCard(this.g, () => this.upgradesOpen, (msg) => this.notice(msg, 'warn', msg));
     // pointerdown, so a redraw between press and release never swallows a click
     this.el.cmdcard.addEventListener('pointerdown', (e) => {
@@ -136,13 +154,16 @@ export class Hud {
       }
       this.tooltip.innerHTML = t.dataset.tip ?? '';
       this.tooltip.classList.remove('hidden');
-      const rect = t.getBoundingClientRect();
+      // the HUD can be scaled: work in its own pixels
+      const k = uiScale();
+      const at = t.getBoundingClientRect();
+      const rect = { left: at.left / k, top: at.top / k, bottom: at.bottom / k, width: at.width / k };
       const tw = this.tooltip.offsetWidth;
       const th = this.tooltip.offsetHeight;
       let x = rect.left + rect.width / 2 - tw / 2;
       let y = rect.top - th - 8;
       if (y < 8) y = rect.bottom + 8;
-      x = Math.max(8, Math.min(window.innerWidth - tw - 8, x));
+      x = Math.max(8, Math.min(window.innerWidth / k - tw - 8, x));
       this.tooltip.style.left = `${x}px`;
       this.tooltip.style.top = `${y}px`;
     });
@@ -217,9 +238,10 @@ export class Hud {
           <button data-d="hard">Hard<small>Sharp and aggressive</small></button>
         </div>
         <button id="start-btn" class="big-btn">Start match</button>
-        <p class="small muted">Press <kbd>F1</kbd> in game for all controls.</p>
+        <p class="start-foot"><button id="start-settings" class="link-btn">${icon('settings')} Settings</button><span class="small muted">Press <kbd>F1</kbd> in game for all controls.</span></p>
       </div>`;
     this.fillIcons(o);
+    document.getElementById('start-settings')!.addEventListener('click', () => this.settings.open());
     const markMode = () => o.querySelectorAll<HTMLButtonElement>('.modes button').forEach((x) => x.classList.toggle('sel', x.dataset.m === this.mode));
     o.querySelectorAll<HTMLButtonElement>('.modes button').forEach((b) => b.addEventListener('click', () => {
       this.mode = b.dataset.m as Mode;
@@ -364,8 +386,9 @@ export class Hud {
     if (paused && o.className === 'hidden') {
       o.className = 'screen dim';
       o.innerHTML = `<div class="screen-card pause"><h2>Paused</h2><p>Press <kbd>Esc</kbd> to resume.</p>
-        <div class="screen-actions"><button id="resume-btn" class="big-btn">Resume</button><button id="quit-btn" class="ghost-btn">Restart match</button></div></div>`;
+        <div class="screen-actions"><button id="resume-btn" class="big-btn">Resume</button><button id="pause-settings" class="ghost-btn">Settings</button><button id="quit-btn" class="ghost-btn">Restart match</button></div></div>`;
       document.getElementById('resume-btn')!.addEventListener('click', () => this.g.togglePause());
+      document.getElementById('pause-settings')!.addEventListener('click', () => this.settings.open());
       document.getElementById('quit-btn')!.addEventListener('click', () => {
         this.hideOverlay();
         this.g.playing = false;
@@ -554,7 +577,7 @@ export class Hud {
   }
 
   buyUpgrade(id: string): void {
-    const ok = this.g.world.issueUpgrade(this.g.human, id);
+    const ok = this.g.act({ t: 'upgrade', player: this.g.human, id });
     this.renderCard();
     const cell = this.el.cmdcard.querySelector<HTMLElement>(`[data-up="${id}"]`);
     if (cell) {

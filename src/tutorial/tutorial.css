@@ -30,7 +30,7 @@ body.tut-active #players { display: none; }
 
 .tut-card {
   position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
-  width: min(620px, calc(100vw - 520px)); min-width: 360px;
+  width: min(620px, calc(100cqw - 520px)); min-width: 360px;
   padding: 10px 16px 12px; border-radius: 3px; pointer-events: auto;
   background: var(--tut-bg); border: 1px solid var(--seam);
   box-shadow: inset 0 0 0 1px var(--tut-border), inset 0 3px 0 var(--tut-accent), 0 8px 24px rgba(0, 0, 0, 0.45);
@@ -94,7 +94,7 @@ kbd.tut-key {
 }
 @keyframes tutFade { from { opacity: 0; } to { opacity: 1; } }
 .tut-complete-card {
-  width: min(560px, calc(100vw - 32px)); padding: 26px 30px; border-radius: 3px; text-align: center;
+  width: min(560px, calc(100cqw - 32px)); padding: 26px 30px; border-radius: 3px; text-align: center;
   background: var(--tut-bg); border: 1px solid var(--seam); color: var(--tut-text);
   box-shadow: inset 0 0 0 1px var(--tut-border), inset 0 3px 0 var(--tut-success), 0 20px 60px rgba(0, 0, 0, 0.6);
 }

@@ -25,22 +25,24 @@ export class Minimap {
   private live: HTMLCanvasElement;
   private liveAt = -1;
   readonly size: number;
-  private dpr: number;
+  private dpr = 1;
 
   constructor(canvas: HTMLCanvasElement, world: World, size = 220) {
     this.canvas = canvas;
     this.size = size;
-    this.dpr = Math.min(2, window.devicePixelRatio || 1);
-    canvas.width = size * this.dpr;
-    canvas.height = size * this.dpr;
     canvas.style.width = `${size}px`;
     canvas.style.height = `${size}px`;
     this.ctx = canvas.getContext('2d')!;
     this.bg = document.createElement('canvas');
-    this.bg.width = size * this.dpr;
-    this.bg.height = size * this.dpr;
     this.live = document.createElement('canvas');
-    this.live.width = this.live.height = size * this.dpr;
+    this.setScale(world, 1);
+  }
+
+  /** Keeps the picture sharp when the HUD is enlarged. */
+  setScale(world: World, scale: number): void {
+    this.dpr = Math.min(3, (window.devicePixelRatio || 1) * scale);
+    for (const c of [this.canvas, this.bg, this.live]) c.width = c.height = Math.round(this.size * this.dpr);
+    this.liveAt = -1;
     this.drawBackground(world);
   }
 

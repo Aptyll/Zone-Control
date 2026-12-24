@@ -128,7 +128,7 @@ export class CommandCard {
       this.stop(),
       {
         slot: 3, key: 'R', label: 'Repair', tip: 'Then left-click a building. Repairs cost a little. Right-click this button to repair automatically.',
-        run: () => g.input.setMode({ kind: 'repair' }), auto: { on: p.autoRepair, toggle: () => { p.autoRepair = !p.autoRepair; } },
+        run: () => g.input.setMode({ kind: 'repair' }), auto: { on: p.autoRepair, toggle: () => { g.act({ t: 'autoRepair', player: g.human, on: !p.autoRepair }); } },
       },
       build(ST.GunSite), build(ST.Bunker), build(ST.Depot), build(ST.Sensor), build(ST.Shield), build(ST.Turret),
       {
@@ -136,7 +136,7 @@ export class CommandCard {
         blocked: w.hasEliteBunker(g.human) ? '' : 'Needs an elite bunker',
         run: () => {
           const b = g.selectedBuilders()[0];
-          if (b !== undefined && !w.issueExtraBuilder(g.human, b)) g.audio?.error();
+          if (b !== undefined && !g.act({ t: 'extraBuilder', player: g.human, builder: b })) g.audio?.error();
         },
       },
       {
@@ -167,7 +167,7 @@ export class CommandCard {
     if (inside.some((u) => u.type === UT.Trooper || u.type === UT.Brute)) {
       cells.push({
         slot: slotOf('T'), key: 'T', label: 'Stim', tip: 'Stim for the soldiers inside.', blocked: w.players[g.human].level('stim') ? '' : 'Research Stim first (4, then Z)',
-        run: () => w.issue({ t: 'stim', player: g.human, units: inside.map((u) => u.id) }),
+        run: () => g.act({ t: 'stim', player: g.human, units: inside.map((u) => u.id) }),
       });
     }
     const rows = bunkers.map((s) => UNIT_STATS[RING_SPAWN[s.ring]].plural);
@@ -194,7 +194,7 @@ export class CommandCard {
       tip: tip + (all.length > 1 ? ' With several selected, each press orders one.' : ''),
       run: () => {
         if (!this.canPay(cost) || !fit.length) return;
-        if (w.issueStructOrder(g.human, fit[0].id, order)) g.audio?.order();
+        if (g.act({ t: 'structOrder', player: g.human, struct: fit[0].id, order })) g.audio?.order();
       },
     };
   }
@@ -206,7 +206,7 @@ export class CommandCard {
     const busy = list.filter((s) => !s.built || s.morph);
     const pct = Math.round(BUILD.cancelRefund * 100);
     if (busy.length) {
-      return [{ slot: slotOf('B'), key: 'B', label: 'Cancel', tone: 'danger', tip: `Stop the work and get ${pct}% back.`, run: () => g.world.issueCancelStruct(g.human, busy[0].id) }];
+      return [{ slot: slotOf('B'), key: 'B', label: 'Cancel', tone: 'danger', tip: `Stop the work and get ${pct}% back.`, run: () => g.act({ t: 'cancelStruct', player: g.human, struct: busy[0].id }) }];
     }
     return list.length === 1
       ? [{ slot: slotOf('G'), key: 'G', label: 'Blow up', tone: 'danger', tip: 'Destroy your own building. No refund. Asks first.', run: () => { this.confirmDestroy = true; } }]
@@ -216,7 +216,7 @@ export class CommandCard {
   private destroy(): Cell[] {
     const s = this.structs()[0];
     return [
-      { slot: slotOf('Z'), key: 'Z', label: 'Yes', tone: 'danger', tip: 'Destroy it. No refund.', run: () => { this.confirmDestroy = false; this.g.world.issueSelfDestruct(this.g.human, s.id); } },
+      { slot: slotOf('Z'), key: 'Z', label: 'Yes', tone: 'danger', tip: 'Destroy it. No refund.', run: () => { this.confirmDestroy = false; this.g.act({ t: 'selfDestruct', player: this.g.human, struct: s.id }); } },
       { slot: slotOf('B'), key: 'B', label: 'No', tip: 'Keep it.', run: () => { this.confirmDestroy = false; } },
     ];
   }
@@ -234,7 +234,7 @@ export class CommandCard {
         blocked: full ? '' : w.upgradeBlocked(g.human, def.id),
         tip: `<b>${def.name}</b><br>${def.blurb}${def.maxLevel > 1 ? `<br>Level ${level} of ${def.maxLevel}. Right-click to keep buying it automatically.` : ''}`,
         run: () => { if (!full) g.hud?.buyUpgrade(def.id); },
-        auto: full || def.maxLevel === 1 ? undefined : { on: p.autoBuy.has(def.id), toggle: () => { if (!p.autoBuy.delete(def.id)) p.autoBuy.add(def.id); } },
+        auto: full || def.maxLevel === 1 ? undefined : { on: p.autoBuy.has(def.id), toggle: () => { g.act({ t: 'autoBuy', player: g.human, id: def.id, on: !p.autoBuy.has(def.id) }); } },
       };
     });
     return cells;
@@ -245,7 +245,7 @@ export class CommandCard {
     const g = this.g;
     return {
       slot: 15, key: 'N', label: 'Buy a nuke', cost: NUKE.cost, tone: 'danger', tip: 'One more nuke for your Builder to call (3, then N).',
-      run: () => { if (this.canPay(NUKE.cost)) g.world.issueBuyNuke(g.human); },
+      run: () => { if (this.canPay(NUKE.cost)) g.act({ t: 'buyNuke', player: g.human }); },
     };
   }
 
