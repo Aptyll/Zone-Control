@@ -39,6 +39,13 @@ export function shade(hex: string, f: number): string {
   return `rgb(${m(r)},${m(g)},${m(b)})`;
 }
 
+/**
+ * Health bar fills, shared by both renderers. Green to yellow to red as usual, but leaning lime, lemon
+ * and orange-red so a bar is not mistaken for the mint, amber or crimson team paint under it.
+ */
+export const HEALTH = { high: '#a4e635', mid: '#ffe95c', low: '#ff5c26', back: '#0b0d10' };
+export const healthColor = (f: number): string => (f > 0.6 ? HEALTH.high : f > 0.3 ? HEALTH.mid : HEALTH.low);
+
 export const TEAM = PLAYER_COLORS;
 export const TEAM_DARK = PLAYER_COLORS.map((c) => shade(c, 0.35));
 export const TEAM_LIGHT = PLAYER_COLORS.map((c) => shade(c, 1.45));

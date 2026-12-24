@@ -73,5 +73,25 @@ export const STYLE3D = {
   /** Mark a nuke leaves on the ground. */
   scorch: { seconds: 75, alpha: 0.6, ember: '#ff6a3a', emberSeconds: 10 },
   selection: '#7dff9a',
-  healthBar: { high: '#5dff8a', mid: '#ffd23d', low: '#ff4a4a', back: '#000000' },
+  /**
+   * Unit health bars, in world units unless noted. Fill colors are HEALTH in palette.ts.
+   * `rise` is how far above the unit's feet the bar floats on screen, enough to clear its head and wings.
+   */
+  healthBar: {
+    /** Width as a multiple of the drawn radius, so a bar stays about as wide as its body. */
+    width: 1.75,
+    thickness: 0.13,
+    minWidthPx: 5,
+    minThicknessPx: 2,
+    backAlpha: 0.72,
+    /** Below this zoom (pixels per world unit) bars drop their dark frame, which would cover the army. */
+    frameZoom: 8,
+    rise: {
+      [UT.Trooper]: 1.2,
+      [UT.Raider]: 1.34,
+      [UT.Brute]: 1.5,
+    } as Record<number, number>,
+    /** Gap above the model's top for types without their own rise. */
+    gap: 0.55,
+  },
 };

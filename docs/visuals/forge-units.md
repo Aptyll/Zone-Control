@@ -6,9 +6,9 @@ The designs are original to Zone Control. References were used for craft (readab
 
 | Unit | Silhouette from above | Where team color sits |
 |---|---|---|
-| Trooper | Ridged helmet, one painted and one bare metal shoulder, long rifle | Helmet, right shoulder, pack |
+| Trooper | Pale helmet ridge, one painted and one bare metal shoulder, long rifle | Helmet, left shoulder, whole pack lid |
 | Raider | Swept delta wing pack with two jets, running blades | Wing tops, helmet |
-| Brute | Wide back with twin stacks, big tilted shield, arm cannon | Shield face, hatch, cannon arm |
+| Brute | Wide painted back with twin stacks, big tilted shield, arm cannon | Shield face, both shoulder decks and slabs, hatch, cannon arm |
 
 ## Pipeline
 
@@ -27,3 +27,7 @@ Each body part is rigid and follows one bone. Bone matrices are stored per frame
 ## Measured (2026-12-22, software rendering container)
 
 800 units on screen: 1.4 ms of script per frame for the view at zoom 5, 19 to 56 draw calls for the whole scene, 2.1 to 4.5 million triangles including shadows. [performance.md](performance.md) asks for 30 draw calls; the far zoom levels go over it. Frame rate on a real GPU is **not measured**.
+
+## Readability from above
+
+Judge changes at play zoom (14) and fully zoomed out (about 5), on a dark floor, not in close-ups. Bodies there are 5 to 25 pixels tall, so team color has to sit on surfaces that face up. `far` in `style.ts` lifts paint and metal as the camera pulls back. Health bar size and height are `healthBar` in `src/render/three/style.ts`; the fills are `HEALTH` in `src/render/palette.ts`.
