@@ -719,11 +719,12 @@ export class Hud {
     }
     this.el.nukes.textContent = String(p.nukes);
     this.el['nukes-res'].classList.toggle('none', !p.nukes);
+    const closed = w.time < TRADE.opensAt;
     const row = (i: number) => {
       const pl = w.players[i];
       const partner = i !== me && w.allied(i, me);
       const give = partner && pl.alive && p.alive
-        ? `<button class="give${p.minerals < TRADE.step ? ' off' : ''}" data-to="${i}" title="Send ${TRADE.step} of your minerals to ${this.playerName(i)}"><i class="gem"></i>Send ${TRADE.step}</button>` : '';
+        ? `<button class="give${closed || p.minerals < TRADE.step ? ' off' : ''}" data-to="${i}" title="Send ${TRADE.step} of your minerals to ${this.playerName(i)}"><i class="gem"></i>Send ${TRADE.step}${closed ? ` at ${fmtTime(TRADE.opensAt)}` : ''}</button>` : '';
       return `<div class="pl ${pl.alive ? '' : 'dead'}"><span class="dot" style="background:${TEAM[i]}"></span><span class="nm">${this.playerName(i)}</span><span>${pl.bunkerCount}</span><span>${pl.stats.kills}</span><span>${pl.stats.score}</span></div>${give}`;
     };
     const teams = [...new Set(w.players.map((pl) => pl.team))];

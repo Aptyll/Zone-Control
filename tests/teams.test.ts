@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAP, NUKE, SHIELD, ST, TILE, TRADE, UT } from '../src/config';
+import { MAP, NUKE, SHIELD, SIM_HZ, ST, TILE, TRADE, UT } from '../src/config';
 import { AIController } from '../src/sim/ai';
 import { bayAt, startPositions } from '../src/sim/map';
 import { World } from '../src/sim/world';
@@ -87,6 +87,10 @@ describe('2v2v2v2', () => {
     me.minerals = TRADE.step + 10;
     const start = ally.minerals;
     const foe = enemy.minerals;
+    w.issue({ t: 'give', player: 0, to: 1, amount: TRADE.step });
+    w.step();
+    expect(ally.minerals).toBe(start); // not open yet
+    w.tick = TRADE.opensAt * SIM_HZ;
     w.issue({ t: 'give', player: 0, to: 2, amount: TRADE.step });
     w.issue({ t: 'give', player: 0, to: 1, amount: -TRADE.step });
     w.issue({ t: 'give', player: 0, to: 1, amount: TRADE.step });
