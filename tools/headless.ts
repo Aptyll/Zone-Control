@@ -43,6 +43,8 @@ for (let i = 0; i < process.argv.length; i++) {
 }
 
 export interface MatchResult {
+  /** Corner of each team: 0 bottom left, then clockwise. */
+  corners: number[];
   seed: number;
   winner: number;
   minutes: number;
@@ -63,7 +65,7 @@ export interface MatchResult {
 }
 
 export function runMatch(seed: number, difficulties: Difficulty[], maxMin: number, log = false): MatchResult {
-  const w = new World({ seed, humanPlayer: false, mode });
+  const w = new World({ seed, humanPlayer: false, mode, randomCorners: !process.argv.includes('--fixed') });
   const ais = w.players.map((p) => new AIController(p.id, difficulties[p.id % difficulties.length]));
   const maxTicks = maxMin * 60 * SIM_HZ;
   let peakUnits = 0;
@@ -113,6 +115,7 @@ export function runMatch(seed: number, difficulties: Difficulty[], maxMin: numbe
   }
   const ms = performance.now() - t0;
   return {
+    corners: w.corners.map((_, t) => w.corners.indexOf(t)),
     seed,
     winner: w.winner,
     minutes: +(w.time / 60).toFixed(1),
@@ -142,7 +145,7 @@ if (isMain) {
     const r = runMatch(seed0 + g, diffs, maxMinutes, verbose);
     results.push(r);
     console.log(
-      `seed ${r.seed}: winner ${r.winner >= 0 ? NAMES[r.winner] + ` (P${r.winner}${mode === 'teams' ? `, team ${Math.floor(r.winner / 2)}` : ''})` : 'none (time cap)'} at ${r.minutes} min | ` +
+      `seed ${r.seed}: winner ${r.winner >= 0 ? NAMES[r.winner] + ` (P${r.winner}${mode === 'teams' ? `, team ${Math.floor(r.winner / 2)}` : ''})` : 'none (time cap)'} from corner ${r.winner >= 0 ? r.corners[Math.floor(r.winner / MODES[mode].teamSize)] : '-'} at ${r.minutes} min | ` +
       `elims ${r.eliminations.map((e) => `P${e.player}@${e.minute}`).join(' ')} | peak units ${r.peakUnits} | ` +
       `bunkers built ${r.bunkersBuilt.join('/')} | 2nd bunker at ${r.firstExpansion.join('/')} min | nukes ${r.nukes.join('/')} (bought ${r.nukesBought.join('/')}) | elites ${r.elites.join('/')} | earned ${r.mineralsEarned.join('/')} | given ${r.given.join('/')} | howitzers ${r.howitzers.built} built, ${r.howitzers.shots} shots (${r.howitzers.deployedShots} deployed, ${r.howitzers.deploys} deploys) | ` +
       `${r.msPerTick.toFixed(2)} ms/tick`,

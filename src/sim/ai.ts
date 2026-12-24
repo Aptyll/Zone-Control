@@ -4,7 +4,7 @@ import {
 } from '../config';
 import { Order, type Crystal, type Structure, type Unit } from './entities';
 import { hypot, sq } from './exact';
-import { ringAt, startPositions } from './map';
+import { ringAt } from './map';
 import { World } from './world';
 
 type Mode = 'gather' | 'attack' | 'retreat' | 'defend';
@@ -85,7 +85,7 @@ export class AIController {
 
   update(w: World): void {
     if (w.tick < this.nextThink || !w.players[this.player].alive || w.winner >= 0) return;
-    this.home = startPositions(w.mode)[this.player];
+    this.home = w.starts[this.player];
     this.nextThink = w.tick + Math.max(1, Math.round(this.p.thinkInterval * SIM_HZ));
     this.think(w);
   }
@@ -132,7 +132,7 @@ export class AIController {
       seenOwners.add(s.owner);
       out.push({ id: s.id, x: s.x, y: s.y, owner: s.owner, hpFrac: vis === 1 ? s.hp / s.maxHp : 1 });
     }
-    const corners = startPositions(w.mode);
+    const corners = w.starts;
     for (const pl of w.players) {
       if (w.allied(pl.id, this.player) || !pl.alive || seenOwners.has(pl.id)) continue;
       const [x, y] = corners[pl.id];
@@ -226,11 +226,13 @@ export class AIController {
     }
 
     // --- choose an attack target (weakest reachable known bunker, with hysteresis)
-    this.chooseTarget(w, cx, cy, myBunkers);
+    const following = this.chooseTarget(w, cx, cy, myBunkers);
+    const fight = this.partnerFight(w, enemies, cx, cy);
 
     const capped = me.supplyUsed >= me.supplyCap - 2;
+    if (this.mode === 'gather' && following && main.length >= AI_DEFEND.followMin) this.mode = 'attack';
     if (this.mode === 'gather' && (main.length >= this.p.attackArmyMin || (capped && main.length >= this.p.attackArmyMin * 0.8)) && this.target) this.mode = 'attack';
-    if (this.mode === 'attack' && main.length < this.p.attackArmyMin * 0.5) this.mode = 'gather';
+    if (this.mode === 'attack' && main.length < (following ? AI_DEFEND.followMin * 0.5 : this.p.attackArmyMin * 0.5)) this.mode = 'gather';
 
     // --- orders
     let goal: { x: number; y: number; attack: boolean };
@@ -239,6 +241,8 @@ export class AIController {
       goal = { x: b.x + Math.sign(MAP.size / 2 - b.x) * (b.half + 3), y: b.y + Math.sign(MAP.size / 2 - b.y) * (b.half + 3), attack: false };
     } else if (this.mode === 'defend' && threatened) {
       goal = { x: threatened.x, y: threatened.y, attack: true };
+    } else if (fight && !(this.mode === 'attack' && following)) {
+      goal = { x: fight.x, y: fight.y, attack: true };
     } else if (this.mode === 'attack' && this.target) {
       goal = { x: this.target.x, y: this.target.y, attack: true };
     } else {
@@ -254,6 +258,7 @@ export class AIController {
       goal = { x: b.x + (dx / d) * reach, y: b.y + (dy / d) * reach, attack: true };
     }
     this.manageGuns(w, army, enemies, goal, cx, cy);
+    if (this.p.garrison) this.manageGarrisons(w, main, enemies, myBunkers);
     if (this.p.useStim) this.useStim(w, main, enemyValue);
     this.issueArmyOrders(w, main.filter((u) => u.type !== UT.Howitzer), goal);
 
@@ -280,7 +285,8 @@ export class AIController {
     if (ids.length >= 5) w.issue({ t: 'stim', player: this.player, units: ids });
   }
 
-  private chooseTarget(w: World, cx: number, cy: number, myBunkers: Structure[]): void {
+  /** Returns whether a partner is already there. */
+  private chooseTarget(w: World, cx: number, cy: number, myBunkers: Structure[]): boolean {
     const candidates = this.knownEnemyBunkers(w);
     const graceOver = w.time >= this.p.graceSeconds;
     // most-bunkers leader bonus (owner neutral)
@@ -325,11 +331,44 @@ export class AIController {
     })());
     if (!best) {
       this.target = null;
-      return;
+      return false;
     }
     const hold = stillValid && w.tick - t!.since < 20 * SIM_HZ;
     if (!stillValid || (!hold && best.id !== t!.id)) {
       this.target = { x: best.x, y: best.y, id: best.id, since: w.tick };
+    }
+    const now = this.target!;
+    return helped.some((b) => b.id === now.id);
+  }
+
+  /** Where a partner is fighting close to our army, or null. */
+  private partnerFight(w: World, enemies: Unit[], cx: number, cy: number): { x: number; y: number } | null {
+    if (!w.partners(this.player).length || !enemies.length) return null;
+    let n = 0;
+    let x = 0;
+    let y = 0;
+    for (let i = 0; i < w.unitHigh; i++) {
+      const u = w.units[i];
+      if (!u.alive || u.owner === this.player || u.target < 0 || u.targetIsStruct || u.type === UT.Builder || !w.allied(u.owner, this.player)) continue;
+      const foe = w.units[u.target];
+      if (hypot(u.x - cx, u.y - cy) > AI_DEFEND.fightRange || !w.fog.isVisible(this.player, foe.x, foe.y)) continue;
+      n++;
+      x += foe.x;
+      y += foe.y;
+    }
+    return n >= AI_DEFEND.fightMin ? { x: x / n, y: y / n } : null;
+  }
+
+  /** Keeps every bunker full: the closest free soldiers go inside. */
+  private manageGarrisons(w: World, main: Unit[], enemies: Unit[], myBunkers: Structure[]): void {
+    for (const b of myBunkers) {
+      if (!b.built) continue;
+      const room = w.garrisonCapacity(this.player) - w.garrisonOf(b).length;
+      if (room <= 0 || this.sumValue(w, enemies, b.x, b.y, AI_RADIUS.threat) < 1) continue;
+      const near = main.filter((u) => u.type !== UT.Howitzer && u.order !== Order.Garrison && hypot(u.x - b.x, u.y - b.y) < AI_RADIUS.builder);
+      near.sort((p, q) => sq(p.x - b.x) + sq(p.y - b.y) - sq(q.x - b.x) - sq(q.y - b.y) || p.id - q.id);
+      const ids = near.slice(0, room).map((u) => u.id);
+      if (ids.length) w.issue({ t: 'garrison', player: this.player, units: ids, bunker: b.id });
     }
   }
 
@@ -445,13 +484,13 @@ export class AIController {
       const t = this.mode === 'attack' && this.target ? this.target : null;
       let { x, y } = goal;
       if (t) {
-        const d = Math.hypot(u.x - t.x, u.y - t.y) || 1;
+        const d = hypot(u.x - t.x, u.y - t.y) || 1;
         const stop = Math.min(d, reach * 0.9);
         x = t.x + ((u.x - t.x) / d) * stop;
         y = t.y + ((u.y - t.y) / d) * stop;
-        if (d + 6 < Math.hypot(cx - t.x, cy - t.y)) continue;
+        if (d + 6 < hypot(cx - t.x, cy - t.y)) continue;
       }
-      if (Math.hypot(u.x - x, u.y - y) < 8 || w.tick - (this.gunOrders.get(u.id) ?? -9999) < 4 * SIM_HZ) continue;
+      if (hypot(u.x - x, u.y - y) < 8 || w.tick - (this.gunOrders.get(u.id) ?? -9999) < 4 * SIM_HZ) continue;
       this.gunOrders.set(u.id, w.tick);
       w.issue({ t: 'move', player: this.player, units: [u.id], x, y, attack: false });
     }

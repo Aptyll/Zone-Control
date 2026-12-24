@@ -139,6 +139,8 @@ export const COMBAT = {
   acquireExtra: 0.5 * U,
   acquireMin: 5 * U,
   acquireEveryTicks: 4, // staggered target search frequency
+  helpRadius: 5 * U, // idle and attack-moving units join a fight that one of their own is in this close by
+  alertSight: 1.5, // a unit that was just hit looks this many times farther for the shooter
   idleLeash: 12 * U, // idle units return to their post after chasing this far
   minDamage: 0.5, // a shot never does less than this, however much armor it meets
   separationStrength: 0.45,
@@ -389,6 +391,7 @@ export interface AIParams {
   useTowers: boolean;
   buyNukes: boolean;
   useStim: boolean;
+  garrison: boolean; // keeps soldiers inside its bunkers, where they shoot out and cannot be hit
   reactionDelay: number; // seconds of hesitation before reacting to threats
   graceSeconds: number; // no attacks on the human before this time (D9)
   gatherDistance: number; // how far toward the center the army waits before attacking
@@ -409,6 +412,11 @@ export const AI_DEFEND = {
   /** Extra attack score for a bunker a partner already has at least `joinMin` soldiers at. */
   joinPartner: 0.25,
   joinMin: 8,
+  /** A partner's fight this close to the army is ours too, once `fightMin` of its soldiers are shooting. */
+  fightRange: 75,
+  fightMin: 4,
+  /** With this many soldiers of our own, go along when a partner attacks a bunker, whatever the plan was. */
+  followMin: 15,
 };
 
 /** Army value is counted in Troopers: 1 is a healthy basic Trooper. Shared radii for local fights, in world units. */
@@ -443,13 +451,13 @@ export const AI_SHARE = {
 
 export const AI: Record<Difficulty, AIParams> = {
   easy: { thinkInterval: 2.5, retreatRatio: 0.4, attackArmyMin: 25, upgradeShare: 0.25, nukeFrom: 900, nukeMinValue: 25,
-    crystalGrabbers: 1, useHowitzers: false, useTowers: false, buyNukes: false, useStim: false,
+    crystalGrabbers: 1, useHowitzers: false, useTowers: false, buyNukes: false, useStim: false, garrison: false,
     reactionDelay: 3, graceSeconds: 180, gatherDistance: 40, contestCenter: 20, reachBase: 45, reachPerMinute: 2.5 },
   normal: { thinkInterval: 1.2, retreatRatio: 0.6, attackArmyMin: 35, upgradeShare: 0.45, nukeFrom: 600, nukeMinValue: 20,
-    crystalGrabbers: 2, useHowitzers: true, useTowers: true, buyNukes: true, useStim: true,
+    crystalGrabbers: 2, useHowitzers: true, useTowers: true, buyNukes: true, useStim: true, garrison: false,
     reactionDelay: 1, graceSeconds: 0, gatherDistance: 55, contestCenter: 3, reachBase: 50, reachPerMinute: 3 },
   hard: { thinkInterval: 0.6, retreatRatio: 0.6, attackArmyMin: 38, upgradeShare: 0.45, nukeFrom: 480, nukeMinValue: 18,
-    crystalGrabbers: 3, useHowitzers: true, useTowers: true, buyNukes: true, useStim: true,
+    crystalGrabbers: 3, useHowitzers: true, useTowers: true, buyNukes: true, useStim: true, garrison: true,
     reactionDelay: 0, graceSeconds: 0, gatherDistance: 60, contestCenter: 3, reachBase: 55, reachPerMinute: 3.5 },
 };
 

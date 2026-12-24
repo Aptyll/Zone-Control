@@ -20,6 +20,8 @@ export interface WorldOptions {
   difficulties?: Difficulty[];
   humanPlayer?: boolean;
   mode?: Mode;
+  /** Draws the starting corners from the seed, like the original. Off: every player has a fixed one, the first at bottom left. */
+  randomCorners?: boolean;
 }
 
 export type Command =
@@ -90,6 +92,10 @@ interface Derived {
 export class World {
   readonly map: MapData;
   readonly mode: Mode;
+  /** Where each player starts. */
+  readonly starts: ReadonlyArray<[number, number]>;
+  /** The team in each corner, in the order of `bayRect`. */
+  readonly corners: readonly number[];
   readonly rng: Rng;
   readonly players: Player[] = [];
   readonly structures: Structure[] = [];
@@ -151,8 +157,20 @@ export class World {
       }
     });
 
-    const starts = startPositions(this.mode);
-    const teams = starts.map((_, i) => Math.floor(i / MODES[this.mode].teamSize));
+    const size = MODES[this.mode].teamSize;
+    const spots = startPositions(this.mode);
+    const starts: Array<[number, number]> = spots.map((s) => s);
+    const teams = spots.map((_, i) => Math.floor(i / size));
+    const corners = [0, 1, 2, 3];
+    if (opts.randomCorners) {
+      this.shuffle(corners);
+      corners.forEach((team, corner) => {
+        const own = this.shuffle(spots.slice(corner * size, (corner + 1) * size));
+        own.forEach((spot, i) => (starts[team * size + i] = spot));
+      });
+    }
+    this.starts = starts;
+    this.corners = corners;
     this.fog = new Fog(teams);
     for (let i = 0; i < teams.length; i++) {
       const p = new Player(i, teams[i]);
@@ -172,6 +190,14 @@ export class World {
     this.recountPlayers();
     this.rebuildBlocked();
     this.updateFog();
+  }
+
+  private shuffle<T>(list: T[]): T[] {
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(this.rng.next() * (i + 1));
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+    return list;
   }
 
   private updateFog(): void {
@@ -950,6 +976,24 @@ export class World {
     return best;
   }
 
+  /** The enemy unit that the nearest fighting soldier of the same player is after, or -1. */
+  private findHelpTarget(u: Unit): number {
+    const n = this.hash.query(u.x, u.y, COMBAT.helpRadius, this.qbuf);
+    let best = -1;
+    let bestD = Infinity;
+    for (let k = 0; k < n; k++) {
+      const v = this.units[this.qbuf[k]];
+      if (v === u || !v.alive || v.owner !== u.owner || v.target < 0 || v.targetIsStruct || v.type === UT.Builder) continue;
+      const d = sq(v.x - u.x) + sq(v.y - u.y);
+      if (d >= bestD) continue;
+      const e = this.units[v.target];
+      if (!e.alive || e.inside >= 0 || this.allied(e.owner, u.owner) || !this.fog.isVisible(u.owner, e.x, e.y)) continue;
+      bestD = d;
+      best = v.target;
+    }
+    return best;
+  }
+
   /** Finds the nearest enemy structure whose footprint is within radius, or -1. */
   findEnemyStruct(owner: number, x: number, y: number, radius: number): number {
     const fw = this.flow.w;
@@ -980,7 +1024,10 @@ export class World {
   private updateUnits(): void {
     const units = this.units;
     const tick = this.tick;
-    for (let i = 0; i < this.unitHigh; i++) {
+    // Whoever is handled later in a tick sees where the others just went and shoots first, so the order turns around every tick.
+    const high = this.unitHigh;
+    for (let n = 0; n < high; n++) {
+      const i = tick & 1 ? high - 1 - n : n;
       const u = units[i];
       if (!u.alive) continue;
       u.px = u.x;
@@ -1425,7 +1472,9 @@ export class World {
       const curIsUnitInRange = u.target >= 0 && !u.targetIsStruct &&
         this.unitEdgeDist(u, this.units[u.target]) <= range;
       if (!curIsUnitInRange) {
-        const e = this.findEnemyUnit(owner, u.x, u.y, acquire);
+        const look = !u.hold && tick - u.lastHitTick < SIM_HZ ? acquire * COMBAT.alertSight : acquire;
+        let e = this.findEnemyUnit(owner, u.x, u.y, look);
+        if (e < 0 && u.target < 0 && !u.hold) e = this.findHelpTarget(u);
         if (e >= 0) {
           u.target = e;
           u.targetIsStruct = false;
@@ -1455,7 +1504,7 @@ export class World {
         dist = this.unitEdgeDist(u, v);
       }
       // Auto targets are dropped if they run too far away.
-      if ((u.hold && dist > range) || (!u.forcedTarget && dist > acquire + 8)) {
+      if ((u.hold && dist > range) || (!u.forcedTarget && dist > acquire + COMBAT.helpRadius)) {
         u.target = -1;
       } else if (u.order === Order.Idle && !u.forcedTarget &&
         sq(u.x - u.anchorX) + sq(u.y - u.anchorY) > sq(COMBAT.idleLeash)) {
