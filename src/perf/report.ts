@@ -1,5 +1,6 @@
 import type { Game } from '../game';
 import { UT } from '../config';
+import { quality } from '../render/quality';
 import type { FrameSummary } from './frameLog';
 
 const ms = (v: number) => v.toFixed(1);
@@ -24,6 +25,7 @@ export function machine(game: Game): string {
   return [
     `${name}, ${system}, ${navigator.hardwareConcurrency ?? '?'} processor threads`,
     `graphics: ${v?.gpu || 'drawn without the graphics card'} (${game.view.name} renderer)`,
+    ...(game.view.name === 'three' ? [`graphics quality: ${quality.text}`] : []),
     `window ${innerWidth} x ${innerHeight}, pixel ratio ${devicePixelRatio}${v ? `, drawn at ${v.width} x ${v.height}` : ''}`,
   ].join('\n');
 }

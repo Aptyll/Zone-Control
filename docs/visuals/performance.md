@@ -280,10 +280,22 @@ How to check: record 20 seconds in the Chrome DevTools Performance panel with th
 
 ## 14. Resolution and context settings
 
-- **Clamp the drawing buffer.** A laptop with a 2880 x 1800 screen at device pixel ratio 2 has 5.2 million pixels, 2.5 times a 1080p screen. Integrated GPUs feel that directly. Cap the ratio at 2 (already done) **and** cap total pixels at about 2.5 million by lowering the ratio further on large screens. [Researched, MDN] "Consider reducing canvas.width and height and keeping canvas.style.width and height at a constant size."
-- **Dynamic resolution.** If the 95th percentile frame time stays above 18 ms for 2 seconds, step quality down in this order: bloom resolution, then drawing buffer scale (in steps of about 15%), then particle counts. Step back up only after a long stable period, to avoid oscillation. Keep the HUD in the DOM at native resolution so text stays sharp while the game canvas scales.
+- **Clamp the drawing buffer.** A laptop with a 2880 x 1800 screen at device pixel ratio 2 has 5.2 million pixels, 2.5 times a 1080p screen. Integrated GPUs feel that directly. The ratio is capped at 2, and Medium and Low also cap total pixels. High does not, because Noah has not seen what a cap does to the default look on a large screen. [Researched, MDN] "Consider reducing canvas.width and height and keeping canvas.style.width and height at a constant size."
+- **Quality levels (built 2026-12-24).** The table is `QUALITY` in `src/render/three/style.ts`; `src/render/quality.ts` picks the level and `ThreeView.applyQuality` applies it, also in the middle of a fight. High is the full look. Lower levels draw fewer pixels, smaller or no shadow maps, coarser models and no small smoke from single shots. Units, health bars, team colors and explosions stay at every level. `?quality=high|medium|low` sets it for one visit.
+- **Automatic (the default)** starts at High and steps down when two stretches of 2 seconds in a row average over 19 ms per frame (`src/perf/governor.ts`). If two steps did not fix it, it goes back up for a moment to compare, and stays at the better picture when lower was no faster (a slow processor, or a 30 or 50 Hz screen). It never steps up during a match otherwise. The level is remembered; after a week it tries one step better. The thresholds are [Judgment], tested on simulated computers only.
+
+[Measured, 2026-12-24, same scene and machine as section 2]
+
+| | High | Medium | Low |
+| --- | --- | --- | --- |
+| Triangles, normal view (zoom 14) | 3.5 million | 2.0 million | 1.0 million |
+| Triangles, closest view (zoom 24) | 4.0 million | 2.2 million | 1.1 million |
+| Draw calls, normal view | 50 | 50 | 33 |
+| Pixels drawn, at most | the whole screen, up to pixel ratio 2 | 2 million | 1 million |
+| Shadow map | 2048 | 1024 | none |
+
+How much faster the lower levels are on a real graphics card is not known yet.
 - **Context attributes.** `antialias: false` when rendering through an offscreen target. `powerPreference: 'high-performance'` so dual-GPU laptops prefer the stronger GPU (it is a hint, not a guarantee). `preserveDrawingBuffer: false`. [Researched, MDN] "Avoid alpha:false, which can be expensive"; MDN suggests leaving alpha on and writing 1.0 instead. That advice surprised me and may depend on platform, so measure both.
-- **Quality tiers.** Low (no bloom, baked halos, half particles, capped at 1.5 megapixels), Medium (half-resolution bloom, default), High (full bloom, extras). Pick Medium by default and let the dynamic scaler move down. Show the setting in the options menu.
 
 ## 15. Measuring performance honestly
 
@@ -304,7 +316,7 @@ Easy ways to fool ourselves, and what to do instead.
 
 - **F3** (or `?fps` in the address) opens the frame rate display: the last seconds as a graph, a plain word for how it feels, and **Copy results**, which copies the whole match's numbers with the browser and graphics card. Code: `src/ui/perfPanel.ts`, `src/perf/frameLog.ts`.
 - **`?bench`** runs the fixed heavy scene (`src/perf/stress.ts`: 800 soldiers, burning bunkers, a nuke every 10 seconds of simulation) at four zoom levels and shows a table to copy. This is what to ask a friend to run.
-- **`node tools/perf-scene.cjs`** reports draw calls, triangles and script time for the same scene without a graphics card. It says nothing about frame rate.
+- **`node tools/perf-scene.cjs <url> [quality]`** draws exactly the same frames every run (its `SHOTS` stills can be compared pixel by pixel) and reports draw calls, triangles and script time for the same scene without a graphics card. It says nothing about frame rate.
 
 ### Perf overlay (the original plan)
 

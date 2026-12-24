@@ -34,6 +34,22 @@ export const healthBars = choice({
   ],
 });
 
+export const graphicsQuality = choice({
+  id: 'graphicsQuality',
+  section: 'display',
+  label: 'Graphics quality',
+  hint: 'Automatic is High, and steps down only if a match runs slowly.',
+  default: 'auto',
+  options: [
+    { value: 'auto', label: 'Automatic' },
+    { value: 'high', label: 'High' },
+    { value: 'medium', label: 'Medium' },
+    { value: 'low', label: 'Low' },
+  ],
+  // the simple renderer has only one quality
+  available: () => document.getElementById('game-gl') !== null,
+});
+
 export const showFrameRate = toggle({
   id: 'showFrameRate', section: 'display', label: 'Show frame rate', hint: 'Also with F3.', default: false,
 });
