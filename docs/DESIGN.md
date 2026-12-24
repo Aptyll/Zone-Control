@@ -11,6 +11,7 @@ This is the living design guide for Zone Control. Read it before working on game
 | [design/onboarding.md](design/onboarding.md) | The first minute, contextual hints, how to measure whether new players get it |
 | [design/ai.md](design/ai.md) | AI behaviors, army value, retreat logic, difficulty levels without cheating |
 | [design/balance-testing.md](design/balance-testing.md) | How to use the headless runner: metrics, targets, sample sizes, workflow |
+| [design/matchmaking.md](design/matchmaking.md) | Quick match, computers in empty seats, new-player protection, leaving, quick messages, skill without accounts |
 | [visuals/rendering-tech.md](visuals/rendering-tech.md) | Which renderer to use (Canvas 2D, PixiJS, three.js, raw WebGL2, Babylon.js, WebGPU), with benchmark numbers and a swap plan |
 | [design/research-notes.md](design/research-notes.md) | What we know about the original Zone Control mods, and every source this guide uses |
 | [visuals/art-direction.md](visuals/art-direction.md) | The art direction guide: the recommended "Night Board" direction, palettes, per-element specs, effects, UI look, and what the look needs from the renderer |
@@ -75,6 +76,8 @@ These are places where research, the original mods, or the math point away from 
 
 | # | Question | Spec baseline | Alternative and why | Guide's recommendation |
 | --- | --- | --- | --- | --- |
+| D33 | Talking in quick match | Nothing built | [Base] StarCraft II, and so the original, has free typing. | Ready-made messages only in quick match; see [design/matchmaking.md](design/matchmaking.md). Waits on Noah. |
+| D34 | A partner leaves a match | Online play is being built with a computer taking over | [Judgment] The alternative is that the remaining partner commands both armies. What the original does was not checked. | A computer takes over and the seat stays free for their return. Waits on Noah. |
 | D32 | Nuke warning (**decided: none**) | 3 s, visible to all | [Original ZC, from the map file] None: the blast comes the moment the builder gives the order. | Match the original (built). `NUKE.warning = 3` brings the warning back. |
 | D1 | Free for all, or teams? (**decided: both, teams first**) | 1 human vs 3 AI, FFA | [Original ZC] Zone Control CE is mainly a team game (2v2v2v2, 3v3v3v3, 4v4; allies at cross spawns). | Keep FFA for v1. Add a 2v2 mode (human + AI ally) later; it is a gentler first game for new players because an ally absorbs pressure. Noah's brief [L] suggests even the solo version should use allies. |
 | D2 | Match length | 15 to 25 simulated minutes | [Original ZC] CE hosts can cap games at 60, 75, or 90 minutes. Casted pro games typically run 25 to 40 minutes, long ones past an hour (medium); two other observed matches ended near 43 and 49; one narrated league game took about 22 [M]. | Keep 15 to 25 for single player vs AI: browser sessions are short and a new player should finish a first match. Bunker HP (D18) is the main dial if Noah wants longer games. |
@@ -125,6 +128,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 Add one line per change: date, what changed, why, and who decided.
 
 - 2026-12-24: The game is public at https://aptyll.github.io/Zone-Control/ (Noah chose GitHub Pages from `main`). Loading screen, packed models, staged downloads and a crash screen. Guide: [hosting.md](hosting.md). (Public link thread.)
+- 2026-12-24: Matchmaking and fair play designed, with its logic in `src/match/` (queue, open seats in running matches, hidden rating, leaving, quick messages), tested but not connected to a server yet. A simulated crowd shows that open seats matter more than a longer wait. New open decisions D33 and D34. No change to the game itself. (Matchmaking thread, from Noah's November notes on the community.)
 - 2026-12-24: Player settings, saved between visits: interface size (automatic by default), fullscreen, soldier health bars, camera speed, edge scrolling, zoom speed, screen shake. The defaults play exactly as before, except that the HUD now shrinks a little in small windows and grows on big monitors. How to add one: [design/settings.md](design/settings.md). (Settings thread.)
 - 2026-12-24: Groundwork for online matches (`docs/design/online.md`): the simulation gives identical results in every browser, and every player action is a command. No rule or number changed, but the same seed plays out differently than before because the last digits moved. (Noah: "have matches with real players soon", via the online matches thread.)
 - 2026-12-24: Unit types tell apart with the whole board in view (light and dark pattern per type, thicker pale rifles; no glows, unit sizes unchanged), and bodies darken, fade and thin out where armies meet. View only. (Unit thread.)
