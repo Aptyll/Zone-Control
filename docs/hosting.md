@@ -1,0 +1,30 @@
+# Hosting
+
+The game is at https://aptyll.github.io/Zone-Control/, on GitHub Pages (Noah's choice, 2026-12-24). `.github/workflows/deploy.yml` tests, builds and publishes every push to `main`. A failing test or build leaves the last good version up.
+
+- **Pages source should be "GitHub Actions"** (Settings, Pages). With "Deploy from a branch", GitHub also publishes the unbuilt source, which cannot run. The workflow cancels that, and if a player still lands on it, `index.html` says a new version is going up and reloads by itself.
+- **Everything lives under `/Zone-Control/`.** Addresses in code must be relative. For files in `public/forge` use `forgeUrl` (`src/render/three/forge/files.ts`), which also adds the art's fingerprint so browsers never mix old and new files.
+- **Pages cannot run a server.** The match server and error reports need another address, given at build time.
+- **Limits:** about 100 GB of downloads a month (a soft limit). A first visit is about 12 MB, so roughly 8,000 first visits. Not for commercial online services, so check the terms before charging money.
+- The page asks search engines not to list it (`noindex` in `index.html`). Remove that line at launch.
+
+## Loading
+
+1. `index.html` holds the loading screen inline, so it shows before any script.
+2. The start screen comes up as soon as the code is here, while the art downloads behind it.
+3. A match waits (clock stopped, `Game.waiting`) for `view.ready`: soldier models and their small textures, about 3.3 MB. After 10 seconds the player may start with simple shapes.
+4. Then effects and the Howitzer, then close-up textures, during play.
+
+The build packs the models (`tools/pack-models.ts`), 6.9 MB to 2.3 MB. The files in `public/` stay as Blender wrote them.
+
+## Errors players hit
+
+`src/report.ts` catches errors. If frames keep failing, the player gets a screen with a reload button and one that copies the report. To receive reports without asking, set `VITE_ERROR_URL` on the build step to something that accepts a POST; at most five are sent per visit, with the error, the build, the browser and the match time, and nothing that identifies the player.
+
+## Browsers
+
+Recent Chrome, Edge, Firefox or Safari on a computer. Tested only in Chromium so far. Phones get a note that a mouse and keyboard are needed.
+
+## Name
+
+The name, title and tagline are in `src/brand.ts`.

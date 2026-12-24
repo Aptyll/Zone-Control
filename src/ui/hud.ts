@@ -1,3 +1,4 @@
+import { BRAND } from '../brand';
 import {
   MODES, NUKE, RING_NAMES, RING_SPAWN, SIM_HZ, ST, STRUCT_STATS, TRADE, UNIT_STATS, UPGRADES, UT, type Difficulty, type Mode,
 } from '../config';
@@ -227,8 +228,8 @@ export class Hud {
     }).join('');
     o.innerHTML = `
       <div class="screen-card start">
-        <h1>ZONE <span>CONTROL</span></h1>
-        <p class="tag">Free units. Endless war. Hold the center.</p>
+        <h1>${BRAND.title[0]} <span>${BRAND.title[1]}</span></h1>
+        <p class="tag">${BRAND.tagline}</p>
         <div class="start-grid">
           <div>
             <h3>How to play</h3>
