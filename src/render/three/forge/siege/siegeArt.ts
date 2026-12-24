@@ -164,7 +164,7 @@ export class SiegeArt {
     this.drawWrecks(dt, onView);
     this.drawShells(game, alpha, seen, team);
     this.brass.update(dt, seen);
-    this.tanks.end(game.cam.zoom * Math.min(2, window.devicePixelRatio || 1), game.cam.zoom);
+    this.tanks.end(game.cam.zoom * this.kit.pixelRatio, game.cam.zoom);
     this.shade.end();
   }
 
