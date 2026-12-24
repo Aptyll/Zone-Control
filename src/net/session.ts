@@ -17,7 +17,7 @@ const TICKS_PER_SECOND = SIM_HZ * GAME_SPEED;
 /** Further behind than this, the match is played quickly and silently instead of a little faster. */
 const FAR_BEHIND = 3 * TICKS_PER_SECOND;
 /** Milliseconds of each frame to spend on catching up. */
-const CATCH_UP_MS = 14;
+const CATCH_UP_MS = 30;
 /** Give up on a lost connection after this long. */
 const RETRY_FOR = 90_000;
 /** During a match a message arrives many times a second, so this much silence means the connection is dead. */
