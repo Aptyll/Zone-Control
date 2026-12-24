@@ -10,6 +10,7 @@
   --teal: rgba(86, 214, 205, 0.6);
   --teal-dim: rgba(86, 214, 205, 0.3);
   --console: 232px;
+  --ui: 1;
   --good: #5dff8a;
   --warn: #ffd23d;
   --bad: #ff4a5a;
@@ -23,7 +24,11 @@ html, body {
   font-family: var(--font); user-select: none; -webkit-user-select: none;
 }
 canvas#game { position: fixed; inset: 0; display: block; cursor: default; }
-#hud { position: fixed; inset: 0; pointer-events: none; }
+/* The whole HUD grows and shrinks together (--ui, from the interface size setting). Inside it use cqw and cqh, not vw and vh. */
+#hud {
+  position: fixed; left: 0; top: 0; width: calc(100% / var(--ui)); height: calc(100% / var(--ui)); transform: scale(var(--ui)); transform-origin: 0 0;
+  container: hud / size; pointer-events: none;
+}
 #hud > * { pointer-events: auto; }
 .panel {
   background: var(--panel);
@@ -188,7 +193,7 @@ i.gem { width: 8px; height: 8px; margin: 0 5px 1px 0; vertical-align: middle; }
 #overlay.screen.dim { background: rgba(2, 4, 10, 0.55); }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 .screen-card {
-  width: min(860px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; padding: 28px 36px; border-radius: 16px;
+  width: min(860px, calc(100cqw - 32px)); max-height: calc(100cqh - 32px); overflow: auto; padding: 28px 36px; border-radius: 16px;
   background: linear-gradient(180deg, rgba(14, 24, 44, 0.96), rgba(8, 13, 26, 0.96)); border: 1px solid var(--line-strong);
   box-shadow: 0 0 60px rgba(56, 182, 255, 0.15), 0 20px 60px rgba(0,0,0,0.6); text-align: center;
 }
@@ -231,6 +236,10 @@ i.gem { width: 8px; height: 8px; margin: 0 5px 1px 0; vertical-align: middle; }
 .big-btn:hover { transform: translateY(-2px); box-shadow: 0 0 40px rgba(56, 182, 255, 0.7); }
 .ghost-btn { margin-top: 22px; padding: 12px 24px; border-radius: 10px; border: 1px solid var(--line-strong); background: transparent; color: var(--text); font: 700 17px var(--font); cursor: pointer; }
 .ghost-btn:hover { background: rgba(56, 182, 255, 0.1); }
+.start-foot { display: flex; align-items: center; justify-content: center; gap: 22px; margin: 12px 0 0; }
+.gear { width: 15px; height: 15px; }
+.link-btn { display: inline-flex; align-items: center; gap: 7px; padding: 4px 8px; border: 0; background: none; color: var(--text); font: 700 16px var(--font); cursor: pointer; border-radius: 6px; }
+.link-btn:hover { color: #fff; background: rgba(56, 182, 255, 0.15); }
 .screen-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
 .help .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; text-align: left; font-size: 16px; }
 .end.won h1 { color: #9dffc0; text-shadow: 0 0 40px rgba(93, 255, 138, 0.7); }
@@ -243,10 +252,10 @@ table.stats tr.split td { border-top: 2px solid rgba(255, 255, 255, 0.22); }
 table.stats td:first-child { text-align: left; font-weight: 700; }
 .win { color: var(--good); font-weight: 700; }
 
-@media (max-width: 1240px) {
+@container hud (max-width: 1240px) {
   .tab > span:not(.ico) { display: none; }
 }
-@media (max-width: 1000px) {
+@container hud (max-width: 1000px) {
   #cmdcard { width: 330px; }
   #selpanel { right: 348px; }
 }
