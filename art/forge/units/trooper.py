@@ -164,7 +164,7 @@ def model(B):
 SOCKETS = {'muzzle': ('weapon', (.93, 0, .085)), 'eject': ('weapon', (.12, -.06, .06))}
 
 # --------------------------------------------------------------------------- animation
-STRIDE = 1.65  # world units covered by one full run cycle
+STRIDE = 2.50  # world units covered by one full run cycle
 
 
 def foot(x, y, z, pitch=0.0, yaw=0.0, roll=0.0):
@@ -195,7 +195,7 @@ def clip_idle(t):
     return P
 
 
-def run_foot(ph, side, stride, lift, y, duty=.40, back=0.0, ank=.12):
+def run_foot(ph, side, stride, lift, y, duty=.30, back=0.0, ank=.12, kick=34):
     """Foot path with a stance phase that moves at exactly ground speed, so feet never slide."""
     ph %= 1.0
     half = stride * duty / 2
@@ -207,25 +207,31 @@ def run_foot(ph, side, stride, lift, y, duty=.40, back=0.0, ank=.12):
     else:
         k = (ph - duty) / (1 - duty)
         e = k * k * (3 - 2 * k)
-        x = -half + 2 * half * e + back * math.sin(k * math.pi)
+        x = -half + 2 * half * e + back * math.sin(k * math.pi) - .20 * math.sin(k * math.pi) ** 2 * (1 - k) + .16 * math.sin(k * math.pi) ** 2 * k
         z = ank + .10 * (1 - k) ** 3 + lift * math.sin(min(1, k * 1.08) * math.pi) ** 1.1
-        pitch = 34 + 34 * math.sin(k * math.pi * .9) - 48 * k ** 1.2 - .0
+        pitch = 34 + kick * math.sin(k * math.pi * .9) - 48 * k ** 1.2
     return foot(x, side * y, z, pitch, side * 3)
 
 
-def clip_run(t):
+def run(t, stride, hip=.715, bob=.062, sway=.035, twist=27, hips=13, roll=6, pitch=(13, 13), lift=.27, y=.13, duty=.30):
+    """A jog built to read from above: shoulders and hips counter-turn, knees and heels leave the outline."""
     w = 2 * math.pi
     P = base(.22)
     # lowest just after each contact, highest mid flight
-    bob = -math.cos(2 * w * (t - .10))
-    P['pelvis'] = trs((0.0, .018 * math.sin(w * t + .5), .715 + .052 * bob), (5 * math.sin(w * t), 12, 9 * math.cos(w * t)))
-    P['torso'] = rot(-6 * math.sin(w * t), 10 - 3.5 * bob, -18 * math.cos(w * t))
-    P['head'] = rot(0, -17 + 2.0 * math.cos(2 * w * (t - .22)), 4 * math.cos(w * t))
-    P['footL'] = run_foot(t, 1, STRIDE, .20, .13, back=-.06)
-    P['footR'] = run_foot(t + .5, -1, STRIDE, .20, .13, back=-.06)
-    P['weapon'] = Matrix.Translation(Vector((.24 + .012 * math.sin(2 * w * t), -.12 + .02 * math.cos(w * t), .23 + .018 * math.cos(2 * w * (t - .18))))) @ rot(0, 14, 44 + 4 * math.cos(w * t))
+    b = -math.cos(2 * w * (t - .08))
+    c = math.cos(w * (t - .02))
+    P['pelvis'] = trs((0.0, sway * math.sin(w * t + .4), hip + bob * b), (roll * math.sin(w * t), pitch[0], hips * c))
+    P['torso'] = rot(-roll * 1.3 * math.sin(w * t), pitch[1] - 4 * b, -(twist + hips) * math.cos(w * (t - .05)))
+    P['head'] = rot(0, -pitch[0] - pitch[1] + 5 + 2.5 * math.cos(2 * w * (t - .20)), twist * .8 * math.cos(w * (t - .05)))
+    P['footL'] = run_foot(t, 1, stride, lift, y, duty)
+    P['footR'] = run_foot(t + .5, -1, stride, lift, y, duty)
+    P['weapon'] = Matrix.Translation(Vector((.24 + .02 * math.sin(2 * w * t), -.12 + .035 * c, .23 + .03 * math.cos(2 * w * (t - .16))))) @ rot(0, 14 + 4 * b, 44 + 7 * c)
     P['kneeL'], P['kneeR'] = (1, .12, 0), (1, -.12, 0)
     return P
+
+
+def clip_run(t):
+    return run(t, STRIDE)
 
 
 def clip_fire(t):

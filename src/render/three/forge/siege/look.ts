@@ -10,7 +10,7 @@ export const LOOK = {
   /** Barrel kick: out fast, back slow, like a real recoil brake and recuperator. */
   recoil: { packed: 0.26, deployed: 0.55, out: 0.07, hold: 0.05, back: 0.75 },
   /** Hull rock after a shot, as a damped spring. */
-  rock: { packed: 0.05, deployed: 0.055, frequency: 9, damping: 4.2, heave: 0.05 },
+  rock: { packed: 0.05, deployed: 0.055, frequency: 9, damping: 4.2, heave: 0.05, turn: 0.5, hit: 0.22, hitGap: 0.26, hitSeconds: 0.13, hitFlash: 0.7 },
   /** Extra gun elevation from the nearest to the farthest target, degrees. */
   elevation: { near: 16, far: -6 },
   drumStep: Math.PI / 3,

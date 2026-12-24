@@ -8,7 +8,8 @@ import type { Game } from '../../game';
 import type { SimEvent } from '../../sim/entities';
 import type { World } from '../../sim/world';
 import { Camera } from '../camera';
-import { HEALTH, TEAM, TEAM_LIGHT, cornerColor, healthColor } from '../palette';
+import { BarLayer } from './healthBars';
+import { TEAM, TEAM_LIGHT, cornerColor, healthColor } from '../palette';
 import { Renderer } from '../renderer';
 import { shakeOffset, spawnFraction, type WorldView } from '../view';
 import { FlashLight } from './flashLight';
@@ -32,7 +33,6 @@ import { gemModel, rocksModel, unitModel } from './models';
 import { STYLE3D as S } from './style';
 
 const BLACK = [0, 0, 0] as const;
-const BAR_BACK = rgb(HEALTH.back);
 const WHITE = [1, 1, 1] as const;
 const UNIT_TYPES: UnitType[] = [UT.Trooper, UT.Raider, UT.Brute, UT.Sniper, UT.Howitzer, UT.Builder];
 const STEAM = rgb('#c8d4e4');
@@ -74,7 +74,11 @@ export class ThreeView implements WorldView {
   private decals = new DecalLayer(6000, false);
   private glow = new DecalLayer(1500, true);
   private sprites = new SpriteLayer(LIMITS.maxProjectiles * 2 + 5200, true);
-  private bars = new SpriteLayer(LIMITS.maxUnits * 2 + 600, false);
+  private bars = new BarLayer(LIMITS.maxUnits + 300);
+  private frameDt = 0;
+  /** Health share each bar still shows as just lost, by unit slot and by building. */
+  private lostUnit = new Float32Array(LIMITS.maxUnits + 64).fill(1);
+  private lostBuilding = new Map<number, number>();
   private fogMesh: Mesh;
   private fogMat: ShaderMaterial;
   private fogTex: CanvasTexture | null = null;
@@ -181,6 +185,9 @@ export class ThreeView implements WorldView {
   }
 
   onSimEvent(ev: SimEvent, game: Game): boolean {
+    if (ev.t === 'nukeBlast') this.infantry?.blast(ev.x, ev.y, NUKE.radius);
+    if (ev.t === 'hit' && !ev.struct && ev.target >= 0) this.infantry?.hitFrom(ev.target, ev.sx, ev.sy);
+    if (ev.t === 'hit' && ev.splash > 0) this.infantry?.blast(ev.x, ev.y, ev.splash);
     if (ev.t === 'nukeBlast') this.scorches.push({ x: ev.x, y: ev.y, born: this.time });
     if (!FORGE) this.castLight(ev, game);
     if (ev.t === 'shot' && ev.unit >= 0 && this.garrison) this.garrison.fired(ev.unit, game.world.units[ev.unit], game.world);
@@ -249,6 +256,8 @@ export class ThreeView implements WorldView {
     this.overlay.setWorld(world);
     this.scorches = [];
     this.infantry?.reset();
+    this.lostUnit.fill(1);
+    this.lostBuilding.clear();
     this.kit.reset();
     this.siege.reset();
     this.flash.reset();
@@ -311,7 +320,7 @@ export class ThreeView implements WorldView {
     cam.y += oy;
     this.syncCamera(cam);
 
-    const dt = Math.min(0.1, Math.max(0, this.time - this.lastTime));
+    const dt = (this.frameDt = Math.min(0.1, Math.max(0, this.time - this.lastTime)));
     this.kit.begin(game, dt);
     if (this.map.loaded) this.map.begin();
     for (const t of UNIT_TYPES) this.units[t].begin();
@@ -319,7 +328,7 @@ export class ThreeView implements WorldView {
     this.decals.begin();
     this.glow.begin();
     this.sprites.begin();
-    this.bars.begin();
+    this.bars.begin(this.gl.domElement.width, this.gl.domElement.height, this.gl.getPixelRatio());
     this.infantry?.begin(this.time, cam.zoom, this.gl.getPixelRatio(), this.sprites);
 
     this.addScorches();
@@ -329,7 +338,7 @@ export class ThreeView implements WorldView {
     this.addStructures(game, dt);
     this.garrison?.begin();
     this.addUnits(game, alpha, dt);
-    this.infantry?.drawCorpses(this.team, (x, y) => game.isVisibleAt(x, y));
+    this.infantry?.drawCorpses(this.team, (x, y) => game.isVisibleAt(x, y), (x, y) => w.structures.some((s) => s.alive && Math.abs(x - s.x) < s.half && Math.abs(y - s.y) < s.half));
     this.addProjectiles(game, alpha);
     this.addEffects(game);
     this.updateFog(game);
@@ -384,6 +393,7 @@ export class ThreeView implements WorldView {
       }
       if (!u.alive) {
         this.infantry?.gone(i, visibleAt);
+        this.lostUnit[i] = 1;
         continue;
       }
       forge?.track(i, u, x, y, walk);
@@ -425,17 +435,16 @@ export class ThreeView implements WorldView {
       }
       if (manned) continue; // on the way out through the door, where a bar would show through the roof
       const max = w.maxHp(u.owner, u.type, u.elite);
-      if (u.hp < max) {
-        const f = Math.max(0, u.hp / max);
+      const f = Math.max(0, Math.min(1, u.hp / max));
+      const before = (this.lostUnit[i] = Math.max(f, this.lostUnit[i] - hb.drain * dt));
+      if (f < 1) {
         const fit = forge ? hb.fit[u.type] : undefined;
         const size = forge ? forge.size(u.type) : 1;
-        const bw = Math.max(hb.minWidthPx * px, fit ? fit.width * size : r * hb.width);
-        const bh = Math.max(hb.minThicknessPx * px, hb.thickness);
+        const wide = Math.max(hb.minWidthPx, (fit ? fit.width * size : r * hb.width) * cam.zoom);
+        const thick = Math.max(hb.minThicknessPx, Math.min(hb.maxThicknessPx, hb.thickness * cam.zoom));
         // a height of h climbs h * tilt on screen
         const by = fit ? (fit.rise * size) / this.tilt : ownArt ? 2.9 : S.unitTop[u.type] * r + hb.gap;
-        const frame = cam.zoom >= hb.frameZoom ? px : 0;
-        this.bars.add(SPRITE.Bar, x - bw / 2 - frame, by, y, x + bw / 2 + frame, by, y, bh + 2 * frame, BAR_BACK, hb.backAlpha);
-        this.bars.add(SPRITE.Bar, x - bw / 2, by, y, x - bw / 2 + bw * f, by, y, bh, rgb(healthColor(f)), 1);
+        this.bars.add(x, by, y, wide, thick, f, before, rgb(healthColor(f)), 1, cam.zoom >= hb.frameZoom);
       }
     }
     this.doors.endFrame();
@@ -503,24 +512,19 @@ export class ThreeView implements WorldView {
   /** Selection square, build progress and health bar. `top` is the height of the structure's roof. */
   private addStructureMarks(game: Game, s: World['structures'][number], vis: 0 | 1 | 2, top: number): void {
     const px = 1 / game.cam.zoom;
-    const size = 2 * s.half;
+    const hb = S.healthBar;
+    const wide = 2 * s.half * game.cam.zoom;
+    const thick = Math.max(hb.building.minThicknessPx, Math.min(hb.building.maxThicknessPx, hb.building.thickness * game.cam.zoom));
     if (game.selStructs.has(s.id)) {
       const rr = s.half + 0.6;
       this.decals.add(DECAL.Square, s.x, 0.05, s.y, rr, rgb(S.selection), 1, 1, Math.max(1.5 * px, 0.15) / rr);
     }
-    if (!s.built) {
-      const z = s.y + s.half + 0.7;
-      const bh = Math.max(3 * px, 0.32);
-      this.bars.add(SPRITE.Bar, s.x - s.half, 0, z, s.x + s.half, 0, z, bh, BLACK, 0.6);
-      this.bars.add(SPRITE.Bar, s.x - s.half, 0, z, s.x - s.half + size * s.progress, 0, z, bh, rgb('#e8f0ff'), 1);
-    }
+    if (!s.built) this.bars.add(s.x, 0, s.y + s.half + 0.7, wide, thick, s.progress, 0, rgb(hb.progress), 1);
     if (s.type === ST.Bunker || s.hp < s.maxHp) {
       const f = Math.max(0, Math.min(1, s.hp / s.maxHp));
-      const by = top + 1.2;
-      const z = s.y - s.half;
-      const bh = Math.max(3 * px, 0.36);
-      this.bars.add(SPRITE.Bar, s.x - s.half - px, by, z, s.x + s.half + px, by, z, bh + 2 * px, BLACK, 0.65);
-      this.bars.add(SPRITE.Bar, s.x - s.half, by, z, s.x - s.half + size * f, by, z, bh, rgb(healthColor(f)), vis === 2 ? 0.5 : 1);
+      const before = Math.max(f, (this.lostBuilding.get(s.id) ?? f) - hb.drain * this.frameDt);
+      this.lostBuilding.set(s.id, before);
+      this.bars.add(s.x, top + 1.2, s.y - s.half, wide, thick, f, before, rgb(healthColor(f)), vis === 2 ? 0.5 : 1, true, hb.building.sections);
     }
   }
 

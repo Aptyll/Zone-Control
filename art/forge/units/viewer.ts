@@ -1,9 +1,9 @@
 import { Color, Mesh, MeshStandardMaterial, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Scene, WebGLRenderer } from 'three';
-import { PLAYER_COLORS } from '../../../src/config';
+import { TEAM } from '../../../src/render/palette';
 import { Camera } from '../../../src/render/camera';
 import { createForgeLighting } from '../../../src/render/three/forge/lighting';
 import { loadUnit } from '../../../src/render/three/forge/units/assets';
-import { TypeLayer } from '../../../src/render/three/forge/units/forgeUnits';
+import { restPose, TypeLayer } from '../../../src/render/three/forge/units/forgeUnits';
 import { FORGE_UNITS } from '../../../src/render/three/forge/units/style';
 
 const q = new URLSearchParams(location.search);
@@ -39,7 +39,7 @@ function render(): void {
   const sec = st.t >= 0 ? st.t : (performance.now() / 1000) % (c.loop ? 1e9 : c.frames / fps + 1);
   const f = c.start + (c.loop ? (sec * fps) % c.frames : Math.min(sec * fps, c.frames - 0.001));
   for (const x of layers) if (x) x.n = 0;
-  l.add(100, 0, 100, 1, 0, f, f, 0, 0, new Color(PLAYER_COLORS[st.team]).toArray(), 1);
+  l.add(100, 0, 100, 1, 0, { ...restPose(), idle: f }, new Color(TEAM[st.team]).toArray(), 1);
   for (const x of layers) x?.flush(st.lod, FORGE_UNITS.teamGain);
   const a = (st.az * Math.PI) / 180;
   const e = (st.el * Math.PI) / 180;

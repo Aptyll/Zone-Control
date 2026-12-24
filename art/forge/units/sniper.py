@@ -1,15 +1,15 @@
 """Sniper: a lean long-range shooter. From above it is a kite: a pointed cowl in front, a mantle that
-narrows to a tail behind, and a rifle longer than the body is tall. Moves with the Trooper's clips."""
+narrows to a tail behind, and a rifle longer than the body is tall."""
 import math
 from mathutils import Matrix, Vector
 from kit import trs, rot
 import trooper
-from trooper import limbs, base, ease, foot
+from trooper import limbs, base, ease, fall, foot
 
 NAME = 'sniper'
 HEIGHT = 1.72
 D = dict(trooper.D, shoulder=(-0.01, 0.35, 0.44), gripL=(0.50, 0.01, -0.02))
-STRIDE = trooper.STRIDE
+STRIDE = 2.70
 
 
 def model(B):
@@ -110,6 +110,40 @@ def clip_fire(t):
     return P
 
 
-CLIPS = {'idle': (lambda t: carry(trooper.clip_idle(t)), 48, True), 'run': (lambda t: carry(trooper.clip_run(t)), 24, True),
-         'fire': (clip_fire, 24, False), 'death': (trooper.clip_death, 30, False)}
+def clip_run(t):
+    """A low, quiet sprint: hunched, long steps, and the shoulders kept nearly still around the rifle."""
+    return carry(trooper.run(t, STRIDE, hip=.655, bob=.03, sway=.02, twist=13, hips=15, roll=3, pitch=(20, 18), lift=.20, y=.10, duty=.29))
+
+
+def clip_death(t):
+    """Folds in place: drops to the knees, stays there a beat, then tips over sideways beside the rifle."""
+    P = carry(base(.5))
+    hit = math.sin(min(1, t / .16) * math.pi) if t < .16 else 0
+    kn = fall(.06, .32, t)
+    tip = fall(.46, .80, t)
+    b = math.sin(max(0, min(1, (t - .80) / .14)) * math.pi)
+    P['pelvis'] = trs((-.05 * hit + .04 * kn, .34 * tip, .72 - .34 * kn - .20 * tip + .02 * b), (-80 * tip + 5 * b, 6 - 10 * hit + 8 * kn - 4 * tip, -14 - 22 * tip))
+    P['torso'] = rot(-6 * tip, 6 - 14 * hit + 22 * kn + 6 * tip, 6)
+    P['head'] = rot(-10 * tip + 6 * b, 20 * kn - 12 * hit, 10 - 8 * kn)
+    pel = P['pelvis']
+    for S, s, dx in (('L', 1, .10), ('R', -1, -.06)):
+        g = foot(-.24 + dx, s * .17, .13, 62, s * 10)
+        m = base(.5)['foot' + S].lerp(g, kn).lerp(pel @ trs((-.30 + dx, s * .15, -.36), (0, 70, 0)), tip)
+        m.translation.z = max(m.translation.z, .10)
+        P['foot' + S] = m
+    P['weapon_world'] = True
+    W0 = pel @ Matrix.Translation(Vector(D['torso'])) @ P['torso'] @ P['weapon']
+    k = ease(.12, .44, t)
+    m = W0.lerp(Matrix.Translation(Vector((.14, -.52, .05))) @ rot(90, 0, 24), k)
+    m.translation.z = max(.05, m.translation.z)
+    P['weapon'] = m
+    if t > .10:
+        k2 = ease(.10, .40, t)
+        P['handL'] = Vector((.40, .10, .34)).lerp(Vector((.34, .22, .02 - .02 * tip)), k2)
+        P['handR'] = Vector((.22, -.24, .34)).lerp(Vector((.26, -.34, .04 + .08 * tip)), k2)
+    return P
+
+
+CLIPS = {'idle': (lambda t: carry(trooper.clip_idle(t)), 48, True), 'run': (clip_run, 26, True),
+         'fire': (clip_fire, 24, False), 'death': (clip_death, 30, False)}
 BIND = lambda: dict(trooper.BIND(), weapon=trs((-.4, -1.05, .2)))

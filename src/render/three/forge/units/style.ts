@@ -34,19 +34,48 @@ export const FORGE_UNITS = {
   variation: 0.1,
   envIntensity: 1.0,
 
-  /** Turning speed toward the simulation's facing, per second (exponential). */
-  turnRate: 13,
-  /** Blend speed between idle, run and fire, per second (exponential). */
-  blendRate: 11,
+  /** Turning speed toward the simulation's facing, per second (exponential). The shoulders lead, the legs follow. */
+  turnRate: { legs: 10, torso: 20 },
+  /** How far the shoulders may turn away from the legs, radians. */
+  maxTwist: 1.15,
+  /** Blend speed between idle, run and fire, per second (exponential), and how much it differs between units. */
+  blendRate: 10,
+  blendSpread: 0.35,
   /** World units per second under which a unit counts as standing. */
   walkSpeed: 0.55,
-  /** Seconds a unit keeps its weapon up after its last shot. */
+  /** Share of a type's full speed at which the full run shows. Slower shuffling blends toward standing. */
+  fullRun: 0.6,
+  /** Seconds a unit keeps its weapon up after its last shot, standing and on the move. */
   aimHold: 1.6,
+  aimHoldMoving: 0.8,
+  /**
+   * The body leans on a damped spring: into a start, back on a stop, into a turn, and away from a hit.
+   * `start` and `turn` are lean per unit of speed change and of sideways pull; `max` is a slope (1 = 45 degrees).
+   */
+  lean: { stiffness: 190, damping: 15, follow: 7, max: 0.42 },
+  leanBy: {
+    [UT.Trooper]: { start: 0.050, turn: 0.007 },
+    [UT.Raider]: { start: 0.062, turn: 0.014 },
+    [UT.Brute]: { start: 0.030, turn: 0.004 },
+    [UT.Sniper]: { start: 0.042, turn: 0.006 },
+    [UT.Builder]: { start: 0.045, turn: 0.007 },
+  } as Record<number, { start: number; turn: number }>,
   /** World units from the sim's launch point to the visible muzzle; tracer tails stop there. */
   tracerGap: 0.35,
 
-  corpse: { lie: 5, sink: 1.6, depth: 0.7, max: 260, darken: 0.55 },
-  hitFlash: { seconds: 0.07, strength: 0.035 },
+  corpse: { lie: 5, sink: 1.6, depth: 0.7, max: 260, darken: 0.55, friction: 5.5, keepSpeed: 0.55, knock: 1.6 },
+  /**
+   * Bodies caught in a blast fly away from its middle. `speed` and `up` run from the edge of the blast to its
+   * middle, in world units per second. Past `flipUp` a body turns over once in the air.
+   */
+  thrown: { reach: 1.15, speed: [4, 10], up: [4.5, 10], gravity: 24, flipUp: 6.2, bounce: 0.28, pose: 0.55, pivot: 0.55 },
+  /** A hit on a living unit: a short flash and a jolt, at most one per `gap` seconds so sustained fire does not strobe. */
+  hit: {
+    seconds: 0.13, strength: 0.15, gap: 0.26, squash: 0.07,
+    jolt: { [UT.Trooper]: 3.4, [UT.Raider]: 3.9, [UT.Brute]: 1.7, [UT.Sniper]: 3.4, [UT.Builder]: 3.0 } as Record<number, number>,
+  },
+  /** Sparks off the Brute's shield: a few short streaks in the direction the shield faces. */
+  shieldSparks: { count: 4, max: 160, seconds: 0.26, speed: 6.5, gravity: 16, width: 0.07, tail: 0.045, ahead: 0.62, side: -0.6, height: 1.0, color: '#ffd9a0' },
 
   muzzle: {
     [UT.Trooper]: { shots: [0, 0.26], color: '#ffd08a', length: 0.75, width: 0.2 },
@@ -56,7 +85,8 @@ export const FORGE_UNITS = {
     [UT.Builder]: { shots: [], color: '#ffd27a', length: 0, width: 0 },
   } as Record<number, { shots: number[]; color: string; length: number; width: number }>,
   muzzleSeconds: 0.06,
-  jet: { color: '#ff9a4a', core: '#ffe6c0', length: 0.95, width: 0.17, idle: 0.12 },
+  /** The Raider's thrust: a short thin flame, only while it moves. */
+  jet: { color: '#ff9a4a', core: '#ffe6c0', length: 0.7, width: 0.12 },
 };
 
 /** Share of the team color that bare metal takes at a zoom level. */

@@ -134,7 +134,7 @@ def model(B):
 
 
 SOCKETS = {'muzzle': ('weapon', (.60, 0, 0)), 'ventL': ('torso', (-.47, .27, .90)), 'ventR': ('torso', (-.47, -.27, .90))}
-STRIDE = 1.75
+STRIDE = 2.55
 GUN = Vector((.0, -.70, .06))  # cannon wrist in torso space when carried
 
 
@@ -161,31 +161,35 @@ def clip_idle(t):
 
 
 def bfoot(ph, side):
+    """Knee high, a pause at the top, then the foot is driven into the ground."""
     ph %= 1.0
-    duty, half = .44, STRIDE * .44 / 2
+    duty, half = .34, STRIDE * .34 / 2
     y, a = .29, .17
     if ph < duty:
         k = ph / duty
-        c = max(0, (k - .72) / .28)
-        return foot(half - 2 * half * k, side * y, a + .07 * c ** 1.5, -9 * max(0, 1 - k * 7) + 22 * c ** 1.5, side * 7)
+        c = max(0, (k - .66) / .34)
+        return foot(half - 2 * half * k - .03, side * y, a + .09 * c ** 1.5, -8 * max(0, 1 - k * 9) + 26 * c ** 1.5, side * 9)
     k = (ph - duty) / (1 - duty)
-    e = k * k * (3 - 2 * k)
-    return foot(-half + 2 * half * e, side * (y + .05 * math.sin(k * math.pi)), a + .07 * (1 - k) ** 3 + .19 * math.sin(k * math.pi) ** 1.1, 22 * (1 - k) - 9 * k * k, side * 7)
+    e = ease(0, .86, k)
+    up = ease(0, .52, k) * (1 - fall(.66, 1, k))
+    return foot(-half + 2 * half * e - .03 + .10 * math.sin(k * math.pi) * k, side * (y + .09 * up), a + .09 * (1 - k) ** 4 + .33 * up, 26 * (1 - k) ** 2 + 8 * up - 8 * k ** 3, side * 9)
 
 
 def clip_run(t):
-    """A stomping march: long ground contact, a deep drop after each step and a roll over the planted leg."""
+    """A stomp: the body heaves up over the planted leg and drops hard onto the next one."""
     w = 2 * math.pi
     P = base(.15)
-    bob = -math.cos(2 * w * (t - .09))
-    # contacts of L at 0, R at .5; the body shifts over the supporting foot
-    P['pelvis'] = trs((.012 * math.sin(2 * w * t), .085 * math.sin(w * (t + .02)), .815 + .045 * bob), (-7 * math.sin(w * t), 6, 8 * math.cos(w * t)))
-    P['torso'] = rot(10 * math.sin(w * (t - .03)), 6 - 3.5 * bob, -14 * math.cos(w * t))
-    P['head'] = rot(-2 * math.sin(w * t), -8, 4 * math.cos(w * t))
+    q = (2 * t) % 1.0                                   # 0 at each contact
+    jolt = math.exp(-q * 7) * math.sin(min(1, q / .10) * math.pi / 2)
+    drop = ease(0, .16, q) * (1 - ease(.16, .74, q))     # 1 = lowest
+    b = 1 - 2 * drop
+    s, c = math.sin(w * (t + .02)), math.cos(w * (t - .02))
+    P['pelvis'] = trs((.02 * math.sin(2 * w * t), .135 * s, .765 + .06 * b), (-9 * s, 7, 12 * c))
+    P['torso'] = rot(15 * math.sin(w * (t - .03)), 7 - 3 * b + 5 * jolt, -24 * math.cos(w * (t - .04)))
+    P['head'] = rot(-6 * s, -9 + 6 * jolt, 11 * c)
     P['footL'], P['footR'] = bfoot(t, 1), bfoot(t + .5, -1)
-    c = math.cos(w * t)
-    P['weapon'] = Matrix.Translation(Vector((.25 + .07 * c, -.70, .05 - .018 * bob))) @ rot(0, 15 - 4 * c, 8)
-    P['handL'] = (.47 - .05 * c, .65, .08 - .02 * bob)
+    P['weapon'] = Matrix.Translation(Vector((.25 + .11 * c, -.70, .05 - .05 * jolt))) @ rot(0, 15 - 7 * c + 6 * jolt, 8)
+    P['handL'] = (.47 - .09 * c, .65, .08 - .05 * jolt)
     return P
 
 
