@@ -4,6 +4,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const [url, out, scene, W = '1280', H = '800', D = '1'] = process.argv.slice(2);
+const ART = process.env.ART ? `art=${process.env.ART}&` : ''; // ART=forge films the old quarry
 
 const SCENES = {
   // three types in a row, each clip visible at a readable zoom
@@ -25,8 +26,8 @@ const SCENES = {
   p.on('console', (m) => { if (/error|warn/.test(m.type())) console.log(m.type(), m.text().slice(0, 600)); });
   p.on('pageerror', (e) => console.log('pageerror', e.message));
   await p.addInitScript(() => { let s = 7; Math.random = () => ((s = (s * 16807) % 2147483647) / 2147483647); });
-  await p.goto(`${url}/?art=forge&renderer=three&autostart=easy&nofog&seed=5`);
-  await p.waitForFunction(() => window.game?.view?.infantry && window.game.view.forge.map.loaded, null, { timeout: 60000 });
+  await p.goto(`${url}/?${ART}renderer=three&autostart=easy&nofog&seed=5`);
+  await p.waitForFunction(() => window.game?.view?.infantry && window.game.view.map.loaded, null, { timeout: 60000 });
   await p.mouse.move(+W / 2, +H / 2); // keep the pointer off the screen edge, which scrolls the camera
   await p.evaluate(({ setup, zoom, noHud }) => {
     const g = window.game;

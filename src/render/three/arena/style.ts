@@ -1,0 +1,61 @@
+/**
+ * Every look number of the Light Lines arena (Noah's pick, 2026-12-24): a dim, satin training
+ * floor that stays quieter than the units on it. Colors are what the surface is painted, before light.
+ */
+export const ARENA = {
+  background: '#050609',
+  exposure: 1.0,
+  sun: { from: [-0.62, 1, 0.42] as [number, number, number], color: '#f1f5ff', intensity: 2.7 },
+  /** Even studio light that fills the shadows and gives metal something to reflect. */
+  fill: 0.42,
+  shadow: { size: 2048, reach: 60, bias: -0.0006, normalBias: 0.05, softness: 2 },
+
+  floor: {
+    /** Panel color per ring, outer to center: one small step lighter each. */
+    ring: ['#1f2327', '#25292e', '#2b3035', '#34393f'],
+    /** How much lighter than their panel the inlaid lines and the unit symbol are, per ring. The outer ring is the plainest, so it gets more. */
+    lineLift: [0.95, 0.76, 0.68, 0.66],
+    symbolLift: [1.15, 0.95, 0.85, 0.8],
+    symbolSize: 7,
+    /** Half width of an inlaid line and of the gap between tiles, world units. */
+    lineWidth: 0.07,
+    seam: 0.13,
+    /** Lightness spread between neighbouring tiles of a ring. */
+    variation: 0.08,
+    /** The thin dark frame around the board. Beyond it there is nothing. */
+    border: '#0d1014',
+    borderWidth: 3.2,
+    bay: '#14171c',
+    bayLine: 0.35,
+    /** Team line on the edge of a tile that holds a bunker. */
+    heldLine: 0.42,
+  },
+
+  building: {
+    shell: '#414852', trim: '#1a1e24', pale: '#7d8794', deck: '#4a515b', deckDark: '#0e1013', icon: '#0b0e13',
+    light: '#dfeaff',
+    /** Team paint and team lights, as a share of the full team color. */
+    paint: 0.5, teamLight: 0.75,
+  },
+  /** Light on the floor in front of a hangar door, and the arrows that lead out of it. */
+  door: { spill: 0.16, arrows: 0.5, contact: 0.55 },
+  /**
+   * Faint team-colored light on the floor around each figure's feet, so an army stands off the dim
+   * panels. It strengthens as the camera zooms out, from `near` to `far` zoom (pixels per world unit),
+   * mostly at the far end. `behind` moves it up the screen so it sits behind the body, not only the feet.
+   */
+  pool: { radius: 2.0, behind: 0.5, alphaNear: 0.1, alphaFar: 0.6, near: 24, far: 5.5 },
+  /** Dark contact patch under a figure. It fades with the same zoom range, so it does not swallow a figure that is a few pixels tall. */
+  contact: { near: 0.5, far: 0.05 },
+  /** Brightness of the gem over the watchtower, with and without a holder. */
+  towerGem: { held: 1.3, neutral: 0.55 },
+
+  crystal: { glow: 0.26, body: 0.7 },
+  fog: { color: '#040506', explored: 0.28, unexplored: 0.46, blur: 1.6, spill: 26 },
+
+  /**
+   * A new unit is drawn walking from the hangar deck to where the simulation already has it. Drawing only.
+   * `speed` is in world units per second, `maxSeconds` caps the walk, `clear` is the room it keeps to the walls.
+   */
+  exit: { speed: 13, maxSeconds: 1.5, clear: 1.0 },
+} as const;

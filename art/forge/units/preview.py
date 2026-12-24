@@ -6,7 +6,7 @@ from mathutils import Vector, Matrix
 import kit, materials, rig
 
 TEAMS = ['#1f86cf', '#c8323f', '#d99a1e', '#2fae66']
-GLOW = {'trooper': '#ffd9a0', 'raider': '#ffb27a', 'brute': '#9fdcff'}
+GLOW = {'trooper': '#ffd9a0', 'raider': '#ffb27a', 'brute': '#9fdcff', 'sniper': '#ff8f6a', 'builder': '#ffd27a'}
 
 
 def reset():

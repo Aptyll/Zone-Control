@@ -1,5 +1,7 @@
 # Art direction guide: "Night Board"
 
+**The board and bunker sections are superseded.** Noah picked "Light Lines" on 2026-12-24; see [arena.md](arena.md). The rest (hierarchy, effects, UI) still applies where it does not conflict.
+
 This is the art direction guide for Zone Control. It recommends one art direction, gives the palettes, and specifies each element closely enough that an agent can build it without guessing. It extends [../design/visual-style.md](../design/visual-style.md), which stays the source for the principles (hierarchy, value contrast, silhouette, restrained juice). Tags such as **[Spec]**, **[Researched]**, **[Judgment]** and **[Measured]** are explained in [../DESIGN.md](../DESIGN.md).
 
 Written 2026-11-28 by the art direction research thread. No game code was changed.

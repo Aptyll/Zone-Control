@@ -13,6 +13,7 @@ This is the living design guide for Zone Control. Read it before working on game
 | [visuals/rendering-tech.md](visuals/rendering-tech.md) | Which renderer to use (Canvas 2D, PixiJS, three.js, raw WebGL2, Babylon.js, WebGPU), with benchmark numbers and a swap plan |
 | [design/research-notes.md](design/research-notes.md) | What we know about the original Zone Control mods, and every source this guide uses |
 | [visuals/art-direction.md](visuals/art-direction.md) | The art direction guide: the recommended "Night Board" direction, palettes, per-element specs, effects, UI look, and what the look needs from the renderer |
+| [visuals/arena.md](visuals/arena.md) | The normal look, "Light Lines": floor, tiles, hangar bunker, rules for changing it, where the numbers live |
 | [visuals/capture.md](visuals/capture.md) | The media capture tool: how to rerun the deterministic screenshots, MP4s and GIFs after every visual change |
 | [visuals/performance.md](visuals/performance.md) | Rendering performance playbook: frame budget, instancing, fog, particles, post-processing costs, how to measure honestly. Applies to raw WebGL2 and three.js |
 
@@ -103,8 +104,8 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 | # | Question | Current | Alternative and why | Guide's recommendation |
 | --- | --- | --- | --- | --- |
-| V1 | Art direction | Neon flat vector on near black | [Judgment + Researched] "Night Board": low-poly solid pieces with team color tops, soft shadows, a dark dusk board, glow only on effects. Keeps bright-on-dark readability and adds depth for screenshots. Daylight low-poly was considered and judged risky at 14 pixel units. | Night Board, starting as a 2.5D pass on the current Canvas renderer. |
-| V2 | Camera in real 3D | Straight top-down [Spec says top-down] | [Judgment] A fixed tilt of about 60 degrees. Straight down hides the sides of 3D pieces. | Tilt, with no rotation. Decide after seeing the 2.5D pass. |
+| V1 | Art direction | **Decided by Noah, 2026-12-24: "Light Lines"**, a dim training-simulator floor with the forge units and an open hangar bunker. See [visuals/arena.md](visuals/arena.md). | Earlier candidates: neon flat vector, Night Board, daylight low-poly, Harrow Quarry, Panel Cut, Stepped Board. | Settled. |
+| V2 | Camera in real 3D | A fixed tilt of 60 degrees, no rotation. Built that way, and used in the still Noah approved. | Straight top-down [Spec says top-down]. It hides the sides of 3D pieces. | Keep the tilt. |
 | V3 | Territory tint | Not in spec | [Judgment] Wash the ground near each bunker in its owner's color so map control reads at a glance. Display only. | Add it. |
 | V4 | Team colors | Build uses blue, red, yellow, green | [Researched + Judgment] visual-style.md asks for a colorblind-safe blue, orange, pink, yellow, with red kept for danger. Neither set has been run through a color vision simulation yet. | Switch to the guide's set after that check. |
 
@@ -112,6 +113,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-24: **V1 decided by Noah: "Light Lines" is the game's normal look.** New floor, thin border, tile symbols, hangar bunker and buildings in `src/render/three/arena/`; the forge units are now the default, with a new Sniper and Builder to match. The 2D fallback uses the same greys and symbols. Units are drawn walking out of the hangar door, but spawn where and when they did before. No rule changes. Harrow Quarry stays behind `?art=forge`. (Light Lines thread.)
 - 2026-12-22: Noah reviewed the forge map (Harrow Quarry): too much going on, no rusty mechanical look, smaller out-of-bounds area. He wants a subtle, dim training simulator with a quiet floor, clearly different tiles, and a bunker that makes sense. Added the Panel Cut concept in `concepts/simulator/panel-cut/`; two sibling concepts are in progress. No game change until he picks.
 - 2026-12-22: Second pass on the forge Howitzer after an outside critique: heavier transform timing, darker hull with fewer but larger team panels, new muzzle flash, fireball, dust and scorch marks, and burning wrecks that crumble to ash. AI guns now leapfrog on a push (`SIEGE.aiAdvanceEvery`) and dig in less in long matches (`aiAdvanceMoreFrom`), against a rare stalemate. A packing gun folds forward without twitching toward targets. (Siege tank thread.)
 - 2026-12-22: Added the forge Trooper, Raider and Brute under `?art=forge`: original designs modeled, textured and animated by Blender scripts (`art/forge/units/`), with idle, run, fire and death clips, corpses, and three levels of detail. See `visuals/forge-units.md`. Stats and the default look are unchanged. (Units thread, at Noah's request.)
