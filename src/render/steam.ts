@@ -28,13 +28,13 @@ export function steamPuffs(time: number): readonly Puff[] {
     const slot = Math.floor(i / 4);
     const age = (time / LIFE + noise(i)) % 1;
     const along = ((slot + 0.5) / (PER_SIDE * 2)) * 2 * half - half;
-    const off = half + (noise(i + 500) - 0.5) * width + Math.sin(time * 0.6 + i) * 0.3;
+    const off = half + (noise(i + 500) - 0.5) * width * 0.5 + Math.sin(time * 0.6 + i) * 0.25;
     const p = puffs[i];
     p.x = c + (side === 0 ? along : side === 1 ? -along : side === 2 ? off : -off);
     p.y = c + (side === 0 ? off : side === 1 ? -off : side === 2 ? along : -along);
     p.up = 0.3 + age * 3;
-    p.size = 4 + age * 4.5;
-    p.alpha = 0.07 * Math.sin(age * Math.PI);
+    p.size = 3.4 + age * 3.4;
+    p.alpha = 0.1 * Math.sin(age * Math.PI);
   }
   return puffs;
 }

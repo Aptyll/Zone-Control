@@ -44,11 +44,16 @@ export const ARENA = {
    * panels. It strengthens as the camera zooms out, from `near` to `far` zoom (pixels per world unit),
    * mostly at the far end. `behind` moves it up the screen so it sits behind the body, not only the feet.
    */
-  pool: { radius: 2.0, behind: 0.5, alphaNear: 0.1, alphaFar: 0.6, near: 24, far: 5.5 },
+  pool: { radius: 2.0, behind: 0.5, alphaNear: 0.1, alphaFar: 0.34, near: 24, far: 5.5 },
   /** Dark contact patch under a figure. It fades with the same zoom range, so it does not swallow a figure that is a few pixels tall. */
   contact: { near: 0.5, far: 0.05 },
   /** Brightness of the gem over the watchtower, with and without a holder. */
   towerGem: { held: 1.3, neutral: 0.55 },
+
+  /** The arch over a Howitzer that is being built: how fast it slides and how far. */
+  gantry: { speed: 1.3, reach: 1.5 },
+  /** Floor grate the steam around the center zone comes out of. `half` widths in world units, `dark` and `slat` as shares of the panel color. */
+  vent: { half: 0.5, slats: 0.9, dark: 0.45, rim: 0.7 },
 
   crystal: { glow: 0.26, body: 0.7 },
   fog: { color: '#040506', explored: 0.28, unexplored: 0.46, blur: 1.6, spill: 26 },

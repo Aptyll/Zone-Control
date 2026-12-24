@@ -13,7 +13,7 @@ const SCENES = {
     run(75); look(100,100,5.75);`,
   bunkers: `bunker(0,2,6); bunker(0,2,5); bunker(0,3,4); run(200); look(75,141,15);`,
   door: `w.issue({ t: 'rally', player: 0, x: 70, y: 183 }); run(44); look(37.5,189,46);`,
-  buildings: `build(0,1,50,176); build(0,2,57,176); build(0,3,63,176); build(0,1,50,183); build(0,4,57,184).aim=0.6; build(0,5,64,184).built=false; army(0,3,[3],70,184,0); run(20); look(56,181,28);`,
+  buildings: `build(0,1,50,176); build(0,2,57,176); build(0,3,63,176); build(0,1,50,183).upgraded=true; build(0,4,57,184).aim=0.6; const g5=build(0,5,64,184); g5.built=false; g5.progress=+(t||60)/100; army(0,3,[3],70,184,0); run(20); look(56,181,28);`,
   elite: `bunker(0,2,6).elite=true; bunker(0,3,6).retired=true; for (let i=0;i<8;i++) w.spawnUnit(0,[1,0][i%2],62+i*3,176,i<4); run(60); look(75,163,20);`,
   center: `army(0,20,[3,2],100,100,0); run(60); look(100,100,12);`,
   battle: `bunker(1,2,3); const a=army(0,60,[2,0,1,0,3,1,0],58,108,0), b=army(1,60,[0,2,1,0,1,3,0],92,104,3.14); go(0,a,92,104); go(1,b,60,107); run(110); look(76,103,24);`,

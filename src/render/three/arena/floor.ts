@@ -1,11 +1,12 @@
 import {
   CanvasTexture, Color, DataTexture, FloatType, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, NearestFilter, PlaneGeometry, RGBAFormat,
 } from 'three';
-import { MAP, TILE } from '../../../config';
+import { MAP, SIGHT_BLOCK, TILE } from '../../../config';
 import { SYMBOLS, SYMBOL, symbolCanvas } from '../../symbols';
 import { ARENA } from './style';
 
 const F = ARENA.floor;
+const V = ARENA.vent;
 const N = MAP.tiles;
 const f = (v: number) => v.toFixed(4);
 
@@ -164,6 +165,13 @@ const PAINT = /* glsl */ `
     pat = max(pat, ln(inner, LW)); // the thin frame every tile shares
     c += base * pat * uLineLift[r];
     c += base * sym(q, ring, ${f(F.symbolSize)}) * uSymbolLift[r];
+    // the grate under the steam curtain, on the exact line that blocks sight
+    vec2 vq = P - ${f(MAP.size / 2)};
+    float vd = abs(max(abs(vq.x), abs(vq.y)) - ${f(SIGHT_BLOCK.half)});
+    float va = abs(vq.x) > abs(vq.y) ? vq.y : vq.x;
+    float vent = clamp((${f(V.half)} - vd) / uPx + 0.5, 0.0, 1.0);
+    c = mix(c, base * ${f(V.dark)}, vent);
+    c += base * ${f(V.rim)} * max(ln(vd - ${f(V.half)}, 0.05), vent * ln(rep(va, ${f(V.slats)}), 0.09));
     // soft bevel: the rims facing the light are a little brighter
     vec2 n = abs(q.x) > abs(q.y) ? vec2(sign(q.x), 0.0) : vec2(0.0, sign(q.y));
     c *= 1.0 + smoothstep(0.75, 0.2, edge) * 0.38 * dot(n, vec2(-0.7, 0.5));

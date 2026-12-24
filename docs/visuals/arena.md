@@ -24,6 +24,10 @@ Each ring is also one small step lighter than the one outside it. Every tile car
 - **Size:** buildings are drawn to their footprint in the simulation (`s.half`), so a balance change to a size needs no art change.
 - **Leaving the hangar:** the simulation still places a new unit beside its bunker, as before. For its first second or so the unit is only *drawn* walking there, round the building, from the deck (`doorWalk.ts`), so spawn rules and timing are untouched. Shots and clicks in that time use the real position.
 - **Plain first versions, waiting for proper models:** sentry turret, Howitzer building site, the pylons of an elite bunker, and the steam ring around the center (`src/render/steam.ts`).
+- **Elite bunker:** a lit frame around the roof and swept fins on both sides. **Retired bunker:** the door is shut, its lights and arrows are off, and it goes dark.
+- **Upgraded depot:** a dark strap with a lit arrow across the canisters.
+- **Sentry turret:** a drum on four braced feet with twin guns that turn. **Howitzer building site:** a lift that brings the gun up out of a shaft as construction progresses.
+- **Center steam:** rises from a floor grate on the exact line that blocks sight (`SIGHT_BLOCK`). The grate only exists in the three.js look. Units walk over it.
 - **Team light at the feet:** a faint pool of team color under each unit. It gets stronger as the camera zooms out, so armies stay visible on the full board.
 
 ## Where it lives
@@ -51,6 +55,6 @@ RENDERER=2d node tools/arena-shot.cjs http://localhost:5199 out board
 
 ## Measured (2026-12-24, software rendering container)
 
-- Draw calls: 11 to 31 in the test scenes. The budget in [performance.md](performance.md) is 30.
+- Draw calls: 11 to 26 in play-like test scenes and 37 in the scene that shows every building at once. The budget in [performance.md](performance.md) is 30.
 - Line shimmer: panning in eighths of a pixel at zoom 5.75 to 14 changes floor brightness by about 2 of 255 or less in 99% of the picture. The larger changes sampled were at bunkers.
 - Frame rate on a real GPU is **not measured**.
