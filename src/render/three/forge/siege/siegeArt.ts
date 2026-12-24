@@ -359,8 +359,8 @@ export class SiegeArt {
     for (const [s, p] of [[-1, 0.512], [1, 0.547]] as const) {
       // each trail lands on its own beat
       if (!crossed(p)) continue;
-      const [x, z] = at(-3.1, s * 1.82);
-      thud(-3.1, s * 1.82, 1.35, 2, hull + Math.PI, 0.35);
+      const [x, z] = at(-LOOK.foot.x, s * LOOK.foot.y);
+      thud(-LOOK.foot.x, s * LOOK.foot.y, 1.5, 2, hull + Math.PI, 0.35);
       if (deploying) {
         for (let i = 0; i < 6; i++) this.kit.rocks.add(x, 0.1, z, rnd(-1.6, 1.6), rnd(1.2, 3.2), rnd(-1.6, 1.6), [rnd(0.04, 0.11), rnd(0.03, 0.08), rnd(0.04, 0.11)], rnd(1.5, 2.6));
         this.kit.marks.add({ kind: MARK.Crack, x, z, hx: 0.62, hz: 0.62, rot: hull + s * 0.54, born: this.kit.clock, seconds: 40, fade: 12, alpha: 0.85, heat: 0 });
@@ -426,7 +426,7 @@ export class SiegeArt {
       // recoil digs at the spades, and the spent case drops out behind the breech a moment later
       for (const s of [1, -1]) {
         this.kit.dust.add({
-          x: r.x - Math.cos(r.hull) * 3.1 - Math.sin(r.hull) * s * 1.82, z: r.z - Math.sin(r.hull) * 3.1 + Math.cos(r.hull) * s * 1.82,
+          x: r.x - Math.cos(r.hull) * LOOK.foot.x - Math.sin(r.hull) * s * LOOK.foot.y, z: r.z - Math.sin(r.hull) * LOOK.foot.x + Math.cos(r.hull) * s * LOOK.foot.y,
           radius: 0.95, life: 0.9, alpha: 0.5, color: this.kit.soil.dust, yaw: r.hull + Math.PI, bias: 0.6, delay: 0.04,
         });
       }

@@ -1,7 +1,7 @@
 """The transformation as a function of one number: p = 0 packed, p = 1 dug in.
 
 Every part moves on its own window of p with eased, overlapping actions, so the machine unfolds in a
-readable order: kneel, swing the trails, bite in, raise the gun, open the shield, run the barrel out, lock.
+readable order: kneel, swing the legs, bite in, raise the gun, open the shields, run the barrel out, lock.
 Because the pose depends on nothing but p, playing it backward or stopping halfway can never pop.
 """
 import math
@@ -81,17 +81,17 @@ def pose(p):
             out[f"arm_{s}{i}"] = hull @ about(ob_pivot, Matrix.Rotation(ang - math.radians(tail), 4, "Y"))
             out[f"wheel_{s}{i}"] = Matrix.Translation((-shift, 0, 0))
 
-    # trail beams: lift off the saddles, sweep around, drop, bite
+    # bracing legs: lift off the saddles, sweep around, drop, bite
     for side, s in (("L", 1), ("R", -1)):
         piv = (M.TRAIL_PIVOT[0], s * M.TRAIL_PIVOT[1], M.TRAIL_PIVOT[2])
         late = 0.0 if s > 0 else 0.035  # the right trail runs a beat behind the left
         lift = 5.0 * smooth(p, 0.02, 0.12)
-        swing = 149.0 * hydraulic(p, 0.05 + late, 0.44 + late)
-        down = 21.0 * slam(p, 0.42 + late, 0.52 + late) + 2.2 * tail / TAIL
+        swing = 141.0 * hydraulic(p, 0.05 + late, 0.44 + late)
+        down = 41.0 * slam(p, 0.42 + late, 0.52 + late) + 2.2 * tail / TAIL
         t = hull @ about(piv, rot(s * swing, "Z") @ rot(-lift + down + lift * slam(p, 0.42 + late, 0.52 + late), "Y"))
         out[f"trail_{side}"] = t
-        foot = (piv[0] + 1.72, s * (M.TRAIL_PIVOT[1] + 0.005), piv[2] - 0.01)
-        out[f"spade_{side}"] = t @ about(foot, rot(62.0 * hydraulic(p, 0.28 + late, 0.50 + late), "Y"))
+        foot = (piv[0] + M.LEG, piv[1], piv[2] - 0.01)
+        out[f"spade_{side}"] = t @ about(foot, rot(52.0 * hydraulic(p, 0.28 + late, 0.50 + late), "Y"))
 
     out["blade"] = hull @ about(M.BLADE_PIVOT, rot((108.0 * hydraulic(p, 0.04, 0.27, 0.4, 0.3) + 42.0 * slam(p, 0.25, 0.34)), "Y"))
 
@@ -106,15 +106,11 @@ def pose(p):
     out["inner"] = gun @ Matrix.Translation((M.EXTEND * (0.98 * hydraulic(p, 0.62, 0.93, 0.4, 0.05) + 0.02 * settle(p, 0.90, 1.0, 0.6)), 0, 0))
     trunnion = raise_ @ Vector(M.TRUNNION)
 
-    # shield leaves: the pair swings out together, then the outer leaf opens
+    # the shield slabs swing out and lock into an arrowhead
     for side, s in (("L", 1), ("R", -1)):
         a = Vector((M.LEAF_A[0], s * M.LEAF_A[1], M.LEAF_A[2]))
-        b = Vector((M.LEAF_B[0], s * M.LEAF_B[1], M.LEAF_B[2]))
         axis = Vector((-math.sin(math.radians(M.RAKE)), 0, math.cos(math.radians(M.RAKE))))
-        open_a = Matrix.Rotation(math.radians(-s * M.OPEN_A * settle(p, 0.46, 0.78, 0.03)), 4, axis)
-        open_b = Matrix.Rotation(math.radians(s * M.OPEN_B * settle(p, 0.60, 0.92, 0.03)), 4, axis)
-        out[f"leafA_{side}"] = hull @ about(a, open_a)
-        out[f"leafB_{side}"] = out[f"leafA_{side}"] @ about(b, open_b)
+        out[f"leaf_{side}"] = hull @ about(a, Matrix.Rotation(math.radians(-s * M.OPEN * settle(p, 0.48, 0.84, 0.03)), 4, axis))
 
     out["mast"] = hull @ Matrix.Translation((0, 0, 0.38 * settle(p, 0.55, 0.88, 0.05)))
     return out, elev, trunnion

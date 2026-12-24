@@ -164,7 +164,7 @@ export const SIEGE = {
   instantShells: true,
   aimTolerance: 0.05, // the gun fires once it points this close to the target, radians
   mobile: { damage: 420, bonusMech: 0, range: 8 * U, minRange: 0, cooldown: 1.25, splash: 0, projectileSpeed: 90, turretRate: 5, muzzle: 2.1, muzzleHeight: 1.6, arc: 0 },
-  deployed: { damage: 280, bonusMech: 4220, range: 13 * U, minRange: 4.5 * U, cooldown: 3, splash: 1.25 * U, projectileSpeed: 45, turretRate: 2.5, muzzle: 2.3, muzzleHeight: 3.8, arc: 0.3 },
+  deployed: { damage: 280, bonusMech: 4220, range: 13 * U, minRange: 4.5 * U, cooldown: 3, splash: 1.25 * U, projectileSpeed: 45, turretRate: 2.5, muzzle: 2.5, muzzleHeight: 3.3, arc: 0.3 },
   /** Splash damage by distance: [share of the splash radius, share of the damage]. */
   falloff: [[0.375, 1], [0.625, 0.5], [1, 0.25]] as Array<[number, number]>,
   /** Shells are aimed at the ground. This share of the target's movement during the flight is led. */
