@@ -3,7 +3,7 @@ import {
   type InstancedBufferGeometry, type InstancedMesh,
 } from 'three';
 import {
-  CRYSTALS, LIMITS, MAP, NUKE, RING_SPAWN, ST, TILE, UT, WATCHTOWER, type UnitType,
+  CRYSTALS, LIMITS, MAP, NUKE, RING_SPAWN, ST, SIM_HZ, TILE, TURRET, UT, WATCHTOWER, type UnitType,
 } from '../../config';
 import type { Game } from '../../game';
 import type { SimEvent } from '../../sim/entities';
@@ -19,7 +19,7 @@ import { ArenaMap, studioLight } from './arena';
 import { FEEDBACK, SelectionPop } from '../feedback';
 import { steamPuffs } from '../steam';
 import { DoorWalk } from './arena/doorWalk';
-import { BunkerLife } from './arena/bunkerLife';
+import { BuildingLife } from './arena/buildingLife';
 import { Garrison } from './arena/garrison';
 import { ARENA } from './arena/style';
 import { FxKit } from './combat/kit';
@@ -111,9 +111,9 @@ export class ThreeView implements WorldView {
   private doors = new DoorWalk();
   /** Who goes in and out of bunkers, and the guns in their slits. The quarry's bunkers have no slits. */
   private garrison = FORGE ? null : new Garrison();
-  /** Bunkers going up, burning and coming down. */
-  private life: BunkerLife | null = null;
-  /** Destroyed bunkers that already came down, because two can stand on one spot after another. */
+  /** Buildings going up, burning and coming down. */
+  private life: BuildingLife | null = null;
+  /** Destroyed buildings that already came down, because two can stand on one spot after another. */
   private fallen = new Set<number>();
   private lastTime = 0;
   private drawnAt: QualityLevel = QUALITY[0];
@@ -176,7 +176,7 @@ export class ThreeView implements WorldView {
       .catch((err) => console.warn('close-up textures could not load, keeping the smaller ones:', err));
     kitReady.catch((err) => console.warn('effect pictures could not load, keeping the simple effects:', err));
     this.siege = new SiegeArt(this.scene, pitch, this.kit, kitReady);
-    if (this.map instanceof ArenaMap) this.life = new BunkerLife(this.map, this.kit);
+    if (this.map instanceof ArenaMap) this.life = new BuildingLife(this.map, this.kit, (x, y, half, tone) => this.shade(x, y, half, ARENA.contact.building * tone));
 
     // instanced pieces share one lit material; vertex colors scale the per-instance team color
     const lit = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
@@ -264,13 +264,17 @@ export class ThreeView implements WorldView {
     if (ev.t === 'hit' && ev.splash > 0) this.infantry?.blast(ev.x, ev.y, ev.splash);
     if (!FORGE) this.castLight(ev, game);
     if (ev.t === 'shot' && ev.unit >= 0 && this.garrison) this.garrison.fired(ev.unit, game.world.units[ev.unit], game.world);
-    if (ev.t === 'structDeath' && ev.type === ST.Bunker && this.life && game.isVisibleAt(ev.x, ev.y)) {
-      const s = game.world.structures.find((q) => !q.alive && q.type === ST.Bunker && q.owner === ev.owner && q.x === ev.x && q.y === ev.y && !this.fallen.has(q.id));
+    if (ev.t === 'structDeath' && this.life && game.isVisibleAt(ev.x, ev.y)) {
+      const s = game.world.structures.find((q) => !q.alive && q.type === ev.type && q.owner === ev.owner && q.x === ev.x && q.y === ev.y && !this.fallen.has(q.id));
       if (s) {
         this.fallen.add(s.id);
-        this.life.destroyed(s, this.team[s.owner], this.toneOf(s));
+        this.life.destroyed(s, this.team[s.owner], this.toneOf(s), s.aim);
         return true;
       }
+    }
+    if (ev.t === 'built' && ev.type === ST.Turret && this.life && game.isVisibleAt(ev.x, ev.y)) {
+      const s = game.world.structures.find((q) => q.alive && q.type === ST.Turret && q.x === ev.x && q.y === ev.y);
+      if (s) this.life.dropped(s);
     }
     if (ev.t === 'nukeBlast') {
       this.nuke.blast(ev.x, ev.y, this.team[ev.owner]);
@@ -592,7 +596,7 @@ export class ThreeView implements WorldView {
       let tone = (vis === 2 ? st.rememberedShade : 1) * this.toneOf(s);
       const col = this.team[s.owner];
       const top = this.map.roof(s.type, s.half);
-      if (s.type === ST.Bunker && this.life) {
+      if (this.life) {
         const lit = this.life.step(s, vis === 1, col, tone, dt);
         if (lit < 0) {
           this.addStructureMarks(game, s, vis, top);
@@ -600,13 +604,17 @@ export class ThreeView implements WorldView {
         }
         tone *= st.unbuiltShade + (1 - st.unbuiltShade) * lit;
       }
+      const D = ARENA.dropIn;
+      const look = s.type === ST.Turret && this.life
+        ? { aim: s.aim, lift: this.life.height(s, vis === 1, dt), kick: (D.kick * s.cooldown) / (TURRET.period * SIM_HZ) }
+        : s;
       // the enemy's timer stays hidden when the bunker is only remembered
       const ready = s.built && vis === 1 ? spawnFraction(s) : undefined;
-      this.map.addStructure(s.type, s.x, s.y, s.half, col, tone, s.built ? 1 : s.progress, this.time, ready, s, vis === 1 ? this.garrison?.light(s.id) : 0);
+      this.map.addStructure(s.type, s.x, s.y, s.half, col, tone, s.built ? 1 : s.progress, this.time, ready, look, vis === 1 ? this.garrison?.light(s.id) : 0);
       // bunkers bring their own, shaped like their walls
       if (!FORGE && s.type !== ST.Bunker) this.shade(s.x, s.y, s.half, ARENA.contact.building * tone);
       if (FORGE && s.type === ST.Bunker && s.built) this.addTurntable(game, s, top, tone, ready);
-      if (s.type === ST.Shield && s.built) {
+      if (FORGE && s.type === ST.Shield && s.built) {
         this.gems.add(s.x, 1.45 + Math.sin(this.time * 2 + s.x) * 0.1, s.y, 0.36, 0.56, 0.36, this.time, this.teamLight[s.owner], 1.2 * tone);
       }
       this.addStructureMarks(game, s, vis, top);
@@ -672,7 +680,7 @@ export class ThreeView implements WorldView {
       this.map.addTower(owner >= 0 ? col : null);
       this.shade(c, c, ARENA.contact.tower, ARENA.contact.building);
     }
-    this.gems.add(c, 4.1 + Math.sin(this.time * 2) * 0.1, c, 0.5, 0.7, 0.5, this.time, col, owner >= 0 ? ARENA.towerGem.held : ARENA.towerGem.neutral);
+    if (FORGE) this.gems.add(c, 4.1 + Math.sin(this.time * 2) * 0.1, c, 0.5, 0.7, 0.5, this.time, col, owner >= 0 ? ARENA.towerGem.held : ARENA.towerGem.neutral);
   }
 
   private addEffects(game: Game): void {

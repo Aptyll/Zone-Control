@@ -50,7 +50,7 @@ The map file's own defaults are not what people play: the published game overrid
 | Shield towers | Also cover a partner's units and buildings | [File] |
 | Repairs | A builder can repair a partner's finished buildings, and pays for it | [Base] |
 | Killing a partner's unit with a nuke | Pays nothing and is not a kill | [Ours], the file does not settle it |
-| Which corner | The human always starts bottom left. The original picks at random by default. | [Ours] |
+| Which corner | Random for every team, drawn from the match seed. The tutorial and links with `?autostart` always start the human bottom left. | [File] |
 | Colors | Two shades of one hue per team. The original does this in its anonymous mode. | [File] |
 
 ## Economy and supply
@@ -126,13 +126,13 @@ All infantry share them. Levels cost 25 for the first and 25 more for each next 
 - Stop, Hold, Patrol (P), Attack (A), Stim, Load and Unload. P pauses only when no soldiers are selected; Esc always pauses.
 - Tab steps through the kinds of units in a mixed selection. With nothing to step through, it shows or hides the scoreboard, which is [Ours].
 - Deployed Howitzer shells hit the moment they are fired [Base].
+- Soldiers that stand idle or attack-move join the fight of a soldier next to them, also when the enemy is still out of their own sight range, and look farther for a second after being hit. Soldiers on Hold do not [Base]. How far this reaches (`COMBAT.helpRadius`, `COMBAT.alertSight`) is our guess, because the file does not hold it.
 
 ## Where we still differ
 
 Do not add to this list without Noah's OK.
 
 **Missing from ours**
-- Random starting corners.
 - Rallying onto a unit, so that new soldiers follow it.
 - Separate upgrade buildings. Ours are all on key 4.
 

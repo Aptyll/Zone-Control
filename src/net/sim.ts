@@ -12,7 +12,7 @@ export class MatchSim {
   readonly names: Array<string | null>;
 
   constructor(setup: MatchSetup) {
-    this.world = new World({ seed: setup.seed, mode: setup.mode, humanPlayer: false });
+    this.world = new World({ seed: setup.seed, mode: setup.mode, humanPlayer: false, randomCorners: true });
     this.difficulty = setup.difficulty;
     this.ais = this.world.players.map(() => null);
     this.names = setup.seats.map((s) => ('name' in s ? s.name : null));

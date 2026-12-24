@@ -43,6 +43,8 @@ for (let i = 0; i < process.argv.length; i++) {
 }
 
 export interface MatchResult {
+  /** Corner of each team: 0 bottom left, then clockwise. */
+  corners: number[];
   seed: number;
   winner: number;
   minutes: number;
@@ -55,19 +57,26 @@ export interface MatchResult {
   nukes: number[];
   msPerTick: number;
   firstExpansion: number[];
+  /** Elite bunkers finished, nukes bought, and minerals sent to a partner, per player. */
+  elites: number[];
+  nukesBought: number[];
+  given: number[];
   howitzers: { built: number; shots: number; deployedShots: number; deploys: number };
 }
 
 export function runMatch(seed: number, difficulties: Difficulty[], maxMin: number, log = false, mode: Mode = cliMode): MatchResult {
   const NAMES = MODES[mode].names;
   const zeros = () => NAMES.map(() => 0);
-  const w = new World({ seed, humanPlayer: false, mode });
+  const w = new World({ seed, humanPlayer: false, mode, randomCorners: !process.argv.includes('--fixed') });
   const ais = w.players.map((p) => new AIController(p.id, difficulties[p.id % difficulties.length]));
   const maxTicks = maxMin * 60 * SIM_HZ;
   let peakUnits = 0;
   const peakArmy = zeros();
   const firstExpansion = NAMES.map(() => -1);
   const elim: Array<{ player: number; minute: number }> = [];
+  const elites = zeros();
+  const nukesBought = zeros();
+  const given = zeros();
   const howitzers = { built: 0, shots: 0, deployedShots: 0, deploys: 0 };
   const t0 = performance.now();
   while (w.winner < 0 && w.tick < maxTicks) {
@@ -84,6 +93,9 @@ export function runMatch(seed: number, difficulties: Difficulty[], maxMin: numbe
         if (w.units[e.unit].siege >= 1) howitzers.deployedShots++;
       }
       if (e.t === 'siege' && e.deploy) howitzers.deploys++;
+      if (e.t === 'structOrder' && e.done && e.order === 'elite') elites[e.owner]++;
+      if (e.t === 'nukeBought') nukesBought[e.owner]++;
+      if (e.t === 'gift') given[e.from] += e.amount;
     }
     w.events.length = 0;
     if (w.tick % 30 === 0) {
@@ -105,6 +117,7 @@ export function runMatch(seed: number, difficulties: Difficulty[], maxMin: numbe
   }
   const ms = performance.now() - t0;
   return {
+    corners: w.corners.map((_, t) => w.corners.indexOf(t)),
     seed,
     winner: w.winner,
     minutes: +(w.time / 60).toFixed(1),
@@ -117,6 +130,9 @@ export function runMatch(seed: number, difficulties: Difficulty[], maxMin: numbe
     nukes: w.players.map((p) => p.stats.nukes),
     msPerTick: ms / w.tick,
     firstExpansion,
+    elites,
+    nukesBought,
+    given,
     howitzers,
   };
 }
@@ -131,9 +147,9 @@ if (isMain) {
     const r = runMatch(seed0 + g, diffs, maxMinutes, verbose);
     results.push(r);
     console.log(
-      `seed ${r.seed}: winner ${r.winner >= 0 ? NAMES[r.winner] + ` (P${r.winner}${cliMode === 'teams' ? `, team ${Math.floor(r.winner / 2)}` : ''})` : 'none (time cap)'} at ${r.minutes} min | ` +
+      `seed ${r.seed}: winner ${r.winner >= 0 ? NAMES[r.winner] + ` (P${r.winner}${cliMode === 'teams' ? `, team ${Math.floor(r.winner / 2)}` : ''})` : 'none (time cap)'} from corner ${r.winner >= 0 ? r.corners[Math.floor(r.winner / MODES[cliMode].teamSize)] : '-'} at ${r.minutes} min | ` +
       `elims ${r.eliminations.map((e) => `P${e.player}@${e.minute}`).join(' ')} | peak units ${r.peakUnits} | ` +
-      `bunkers built ${r.bunkersBuilt.join('/')} | 2nd bunker at ${r.firstExpansion.join('/')} min | nukes ${r.nukes.join('/')} | howitzers ${r.howitzers.built} built, ${r.howitzers.shots} shots (${r.howitzers.deployedShots} deployed, ${r.howitzers.deploys} deploys) | ` +
+      `bunkers built ${r.bunkersBuilt.join('/')} | 2nd bunker at ${r.firstExpansion.join('/')} min | nukes ${r.nukes.join('/')} (bought ${r.nukesBought.join('/')}) | elites ${r.elites.join('/')} | earned ${r.mineralsEarned.join('/')} | given ${r.given.join('/')} | howitzers ${r.howitzers.built} built, ${r.howitzers.shots} shots (${r.howitzers.deployedShots} deployed, ${r.howitzers.deploys} deploys) | ` +
       `${r.msPerTick.toFixed(2)} ms/tick`,
     );
   }
@@ -144,4 +160,10 @@ if (isMain) {
   const wins = zeros();
   for (const r of finished) wins[r.winner]++; // in teams: whichever partner is listed first among the survivors
   console.log(`wins by seat: ${wins.join(' / ')}`);
+  if (new Set(diffs).size > 1) {
+    const by: Record<string, number> = {};
+    for (const d of diffs) by[d] = 0;
+    for (const r of finished) by[diffs[r.winner % diffs.length]]++;
+    console.log(`wins by difficulty: ${Object.entries(by).map(([d, n]) => `${d} ${n}`).join(', ')}`);
+  }
 }
