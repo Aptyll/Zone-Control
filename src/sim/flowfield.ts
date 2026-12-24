@@ -84,6 +84,7 @@ export class FlowFieldCache {
   private heap: Heap;
   private parent: Int32Array;
   private done: Uint8Array;
+  private escape: Float32Array;
   private maxEntries = 48;
   computeCount = 0;
 
@@ -94,6 +95,7 @@ export class FlowFieldCache {
     this.heap = new Heap(this.n * 2);
     this.parent = new Int32Array(this.n);
     this.done = new Uint8Array(this.n);
+    this.escape = new Float32Array(this.n);
   }
 
   cellOf(x: number, y: number): number {
@@ -230,6 +232,9 @@ export class FlowFieldCache {
     // Direction: point toward the cell LOOKAHEAD steps down the parent chain for smoother paths.
     const dirX = f.dirX;
     const dirY = f.dirY;
+    const escape = this.escape.fill(Infinity);
+    const direct = this.done.fill(0); // free again after the search above
+    heap.size = 0;
     for (let c = 0; c < n; c++) {
       if (c === goal) continue;
       const cx = c % w;
@@ -254,6 +259,9 @@ export class FlowFieldCache {
           const l = Math.hypot(dx, dy);
           dirX[c] = dx / l;
           dirY[c] = dy / l;
+          escape[c] = bestCost + l;
+          direct[c] = 1;
+          heap.push(escape[c], c);
         }
         continue;
       }
@@ -280,6 +288,30 @@ export class FlowFieldCache {
       if (l > 0) {
         dirX[c] = dx / l;
         dirY[c] = dy / l;
+      }
+    }
+    // Blocked cells without an open neighbour, such as the middle of a narrow slot between two buildings: lead
+    // along the slot to a blocked cell that has a way out. Going through a building (1) is a last resort.
+    while (heap.size > 0) {
+      const pri = heap.topPri();
+      const c = heap.popId();
+      if (pri > escape[c]) continue;
+      const cx = c % w;
+      const cy = (c / w) | 0;
+      for (let k = 0; k < 8; k++) {
+        const nx = cx + NX[k];
+        const ny = cy + NY[k];
+        if (nx < 0 || ny < 0 || nx >= w || ny >= w) continue;
+        const nc = ny * w + nx;
+        if (!blocked[nc]) continue;
+        const l = k >= 4 ? SQRT2 : 1;
+        const cost2 = Math.fround(escape[c] + l * (blocked[nc] === 1 || blocked[c] === 1 ? 10 : 1));
+        // cells next to open ground keep the direction they already have
+        if (cost2 >= escape[nc] || direct[nc]) continue;
+        escape[nc] = cost2;
+        dirX[nc] = -NX[k] / l;
+        dirY[nc] = -NY[k] / l;
+        heap.push(cost2, nc);
       }
     }
     return f;
