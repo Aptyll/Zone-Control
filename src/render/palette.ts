@@ -76,7 +76,11 @@ export function playerLook(mode: Mode): { colors: string[]; names: string[] } {
   return teamColors.value === 'safe' ? { colors: m.safeColors, names: m.safeNames } : m;
 }
 
-export function setPalette(mode: Mode): void {
+let corners: readonly number[] = [0, 1, 2, 3];
+
+/** `inCorner` holds the team that starts in each corner. */
+export function setPalette(mode: Mode, inCorner: readonly number[] = [0, 1, 2, 3]): void {
+  corners = inCorner;
   const { colors } = playerLook(mode);
   const fill = (list: string[], f: (c: string) => string) => list.splice(0, list.length, ...colors.map(f));
   fill(TEAM, (c) => c);
@@ -86,4 +90,4 @@ export function setPalette(mode: Mode): void {
 setPalette('ffa');
 
 /** Color of the bay in a corner (0 to 3): the first player of the team that starts there. */
-export const cornerColor = (corner: number): string => TEAM[(corner * TEAM.length) / 4];
+export const cornerColor = (corner: number): string => TEAM[(corners[corner] * TEAM.length) / 4];

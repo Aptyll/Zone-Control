@@ -1,10 +1,10 @@
 import {
-  AI, AI_DEFEND, AI_RADIUS, MAP, NUKE, SIEGE, SIM_HZ, ST, STIM, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TILE,
-  UPGRADES, UT, statsOf, type AIParams, type Difficulty, type StructType, type UnitType,
+  AI, AI_DEFEND, AI_RADIUS, AI_SHARE, AI_SPEND, AI_STYLES, MAP, NUKE, SIEGE, SIM_HZ, ST, STIM, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TILE, TRADE,
+  UPGRADES, UT, statsOf, type AIParams, type AIStyle, type Difficulty, type StructType, type UnitType,
 } from '../config';
 import { Order, type Crystal, type Structure, type Unit } from './entities';
 import { hypot, sq } from './exact';
-import { ringAt, startPositions } from './map';
+import { ringAt } from './map';
 import { World } from './world';
 
 type Mode = 'gather' | 'attack' | 'retreat' | 'defend';
@@ -58,6 +58,14 @@ export class AIController {
   /** Money set aside for upgrades out of everything earned so far. */
   private upgradeBudget = 0;
   private earnedSeen = 0;
+  /** Smoothed minerals per minute. */
+  private income = 100;
+  private lastSpend = 0;
+  private style: AIStyle | null = null;
+  private lastGift = -9999;
+  private rescues = { given: 0, built: -1 };
+  /** When each Howitzer last got a move order. */
+  private gunOrders = new Map<number, number>();
   private home: [number, number] = [0, 0];
   /** Per-enemy random preference, rerolled every few minutes, so ties between equally distant enemies vary. */
   private grudge: number[] = [];
@@ -77,7 +85,7 @@ export class AIController {
 
   update(w: World): void {
     if (w.tick < this.nextThink || !w.players[this.player].alive || w.winner >= 0) return;
-    this.home = startPositions(w.mode)[this.player];
+    this.home = w.starts[this.player];
     this.nextThink = w.tick + Math.max(1, Math.round(this.p.thinkInterval * SIM_HZ));
     this.think(w);
   }
@@ -124,7 +132,7 @@ export class AIController {
       seenOwners.add(s.owner);
       out.push({ id: s.id, x: s.x, y: s.y, owner: s.owner, hpFrac: vis === 1 ? s.hp / s.maxHp : 1 });
     }
-    const corners = startPositions(w.mode);
+    const corners = w.starts;
     for (const pl of w.players) {
       if (w.allied(pl.id, this.player) || !pl.alive || seenOwners.has(pl.id)) continue;
       const [x, y] = corners[pl.id];
@@ -218,11 +226,13 @@ export class AIController {
     }
 
     // --- choose an attack target (weakest reachable known bunker, with hysteresis)
-    this.chooseTarget(w, cx, cy, myBunkers);
+    const following = this.chooseTarget(w, cx, cy, myBunkers);
+    const fight = this.partnerFight(w, enemies, cx, cy);
 
     const capped = me.supplyUsed >= me.supplyCap - 2;
+    if (this.mode === 'gather' && following && main.length >= AI_DEFEND.followMin) this.mode = 'attack';
     if (this.mode === 'gather' && (main.length >= this.p.attackArmyMin || (capped && main.length >= this.p.attackArmyMin * 0.8)) && this.target) this.mode = 'attack';
-    if (this.mode === 'attack' && main.length < this.p.attackArmyMin * 0.5) this.mode = 'gather';
+    if (this.mode === 'attack' && main.length < (following ? AI_DEFEND.followMin * 0.5 : this.p.attackArmyMin * 0.5)) this.mode = 'gather';
 
     // --- orders
     let goal: { x: number; y: number; attack: boolean };
@@ -231,6 +241,8 @@ export class AIController {
       goal = { x: b.x + Math.sign(MAP.size / 2 - b.x) * (b.half + 3), y: b.y + Math.sign(MAP.size / 2 - b.y) * (b.half + 3), attack: false };
     } else if (this.mode === 'defend' && threatened) {
       goal = { x: threatened.x, y: threatened.y, attack: true };
+    } else if (fight && !(this.mode === 'attack' && following)) {
+      goal = { x: fight.x, y: fight.y, attack: true };
     } else if (this.mode === 'attack' && this.target) {
       goal = { x: this.target.x, y: this.target.y, attack: true };
     } else {
@@ -245,9 +257,10 @@ export class AIController {
       const reach = contest ? Math.max(0, d - this.p.contestCenter) : Math.min(d * 0.6, this.p.gatherDistance);
       goal = { x: b.x + (dx / d) * reach, y: b.y + (dy / d) * reach, attack: true };
     }
-    this.manageSiege(w, army, enemies, goal.attack);
+    this.manageGuns(w, army, enemies, goal, cx, cy);
+    if (this.p.garrison) this.manageGarrisons(w, main, enemies, myBunkers);
     if (this.p.useStim) this.useStim(w, main, enemyValue);
-    this.issueArmyOrders(w, main, goal);
+    this.issueArmyOrders(w, main.filter((u) => u.type !== UT.Howitzer), goal);
 
     // rally new units toward the current goal (spec: rally toward the current target)
     const rally = goal;
@@ -272,7 +285,8 @@ export class AIController {
     if (ids.length >= 5) w.issue({ t: 'stim', player: this.player, units: ids });
   }
 
-  private chooseTarget(w: World, cx: number, cy: number, myBunkers: Structure[]): void {
+  /** Returns whether a partner is already there. */
+  private chooseTarget(w: World, cx: number, cy: number, myBunkers: Structure[]): boolean {
     const candidates = this.knownEnemyBunkers(w);
     const graceOver = w.time >= this.p.graceSeconds;
     // most-bunkers leader bonus (owner neutral)
@@ -317,11 +331,44 @@ export class AIController {
     })());
     if (!best) {
       this.target = null;
-      return;
+      return false;
     }
     const hold = stillValid && w.tick - t!.since < 20 * SIM_HZ;
     if (!stillValid || (!hold && best.id !== t!.id)) {
       this.target = { x: best.x, y: best.y, id: best.id, since: w.tick };
+    }
+    const now = this.target!;
+    return helped.some((b) => b.id === now.id);
+  }
+
+  /** Where a partner is fighting close to our army, or null. */
+  private partnerFight(w: World, enemies: Unit[], cx: number, cy: number): { x: number; y: number } | null {
+    if (!w.partners(this.player).length || !enemies.length) return null;
+    let n = 0;
+    let x = 0;
+    let y = 0;
+    for (let i = 0; i < w.unitHigh; i++) {
+      const u = w.units[i];
+      if (!u.alive || u.owner === this.player || u.target < 0 || u.targetIsStruct || u.type === UT.Builder || !w.allied(u.owner, this.player)) continue;
+      const foe = w.units[u.target];
+      if (hypot(u.x - cx, u.y - cy) > AI_DEFEND.fightRange || !w.fog.isVisible(this.player, foe.x, foe.y)) continue;
+      n++;
+      x += foe.x;
+      y += foe.y;
+    }
+    return n >= AI_DEFEND.fightMin ? { x: x / n, y: y / n } : null;
+  }
+
+  /** Keeps every bunker full: the closest free soldiers go inside. */
+  private manageGarrisons(w: World, main: Unit[], enemies: Unit[], myBunkers: Structure[]): void {
+    for (const b of myBunkers) {
+      if (!b.built) continue;
+      const room = w.garrisonCapacity(this.player) - w.garrisonOf(b).length;
+      if (room <= 0 || this.sumValue(w, enemies, b.x, b.y, AI_RADIUS.threat) < 1) continue;
+      const near = main.filter((u) => u.type !== UT.Howitzer && u.order !== Order.Garrison && hypot(u.x - b.x, u.y - b.y) < AI_RADIUS.builder);
+      near.sort((p, q) => sq(p.x - b.x) + sq(p.y - b.y) - sq(q.x - b.x) - sq(q.y - b.y) || p.id - q.id);
+      const ids = near.slice(0, room).map((u) => u.id);
+      if (ids.length) w.issue({ t: 'garrison', player: this.player, units: ids, bunker: b.id });
     }
   }
 
@@ -393,28 +440,61 @@ export class AIController {
     return (w.tick + u.id * 0.618 * cycle) % cycle < share * cycle;
   }
 
-  /** A Howitzer that is deployed (or deploying) and has had something to shoot at recently stays put. */
-  private holdingSiege(w: World, u: Unit): boolean {
-    return !this.siegeAdvancing(w, u) && u.type === UT.Howitzer && u.siegeGoal === 1 && (u.siege < 1 || w.tick - u.lastTargetTick < SIEGE.aiIdleSeconds * SIM_HZ);
-  }
-
-  /** Deploys Howitzers once something is in siege range but not on top of them. Move orders pack them up. */
-  private manageSiege(w: World, army: Unit[], enemies: Unit[], pushing: boolean): void {
-    if (!pushing) return;
-    const range = w.siegeRange(true) * SIEGE.aiDeployRange;
-    const ids: number[] = [];
+  /**
+   * Howitzers do not run with the soldiers. They follow the army, dig in as soon as a building is in range,
+   * and stay on it until it falls, because that is what the gun is for.
+   */
+  private manageGuns(w: World, army: Unit[], enemies: Unit[], goal: { x: number; y: number; attack: boolean }, cx: number, cy: number): void {
+    const reach = w.siegeRange(true) * SIEGE.aiDeployRange;
+    const min = SIEGE.deployed.minRange + 1;
+    const deploy: number[] = [];
     for (const u of army) {
-      if (u.type !== UT.Howitzer || u.siegeGoal === 1) continue;
-      if (pushing && this.siegeAdvancing(w, u)) continue;
-      let near = Infinity;
-      for (const e of enemies) near = Math.min(near, w.unitEdgeDist(u, e));
-      if (near < SIEGE.deployed.minRange + 1) continue;
-      for (const s of w.structures) {
-        if (s.alive && !w.allied(s.owner, this.player) && w.structVisibilityFor(this.player, s) === 1) near = Math.min(near, w.distToStruct(s, u.x, u.y) - u.radius);
+      if (u.type !== UT.Howitzer) continue;
+      if (goal.attack) {
+        // the building it shoots now, or else the closest one in range; bunkers before anything else
+        let prey: Structure | null = null;
+        let score = Infinity;
+        for (const s of w.structures) {
+          if (!s.alive || w.allied(s.owner, this.player) || w.structVisibilityFor(this.player, s) !== 1) continue;
+          const d = w.distToStruct(s, u.x, u.y) - u.radius;
+          if (d < min || d > reach) continue;
+          const v = d + (s.type === ST.Bunker ? 0 : 100) - (u.targetIsStruct && u.target === s.id ? 50 : 0);
+          if (v < score) {
+            score = v;
+            prey = s;
+          }
+        }
+        if (prey) {
+          if (u.siegeGoal !== 1) deploy.push(u.id);
+          else if (u.siege >= 1 && !(u.forcedTarget && u.targetIsStruct && u.target === prey.id)) {
+            w.issue({ t: 'attack', player: this.player, units: [u.id], target: prey.id, isStruct: true });
+          }
+          continue;
+        }
+        let near = Infinity;
+        for (const e of enemies) near = Math.min(near, w.unitEdgeDist(u, e));
+        const advancing = this.mode === 'attack' && this.siegeAdvancing(w, u);
+        if (near >= min && near <= reach && !advancing) {
+          if (u.siegeGoal !== 1) deploy.push(u.id);
+          continue;
+        }
+        if (u.siegeGoal === 1 && w.tick - u.lastTargetTick < SIEGE.aiIdleSeconds * SIM_HZ && !advancing) continue;
       }
-      if (near <= range) ids.push(u.id);
+      // on the move: stop with the target just inside range, and never lead the army
+      const t = this.mode === 'attack' && this.target ? this.target : null;
+      let { x, y } = goal;
+      if (t) {
+        const d = hypot(u.x - t.x, u.y - t.y) || 1;
+        const stop = Math.min(d, reach * 0.9);
+        x = t.x + ((u.x - t.x) / d) * stop;
+        y = t.y + ((u.y - t.y) / d) * stop;
+        if (d + 6 < hypot(cx - t.x, cy - t.y)) continue;
+      }
+      if (hypot(u.x - x, u.y - y) < 8 || w.tick - (this.gunOrders.get(u.id) ?? -9999) < 4 * SIM_HZ) continue;
+      this.gunOrders.set(u.id, w.tick);
+      w.issue({ t: 'move', player: this.player, units: [u.id], x, y, attack: false });
     }
-    if (ids.length) w.issue({ t: 'deploy', player: this.player, units: ids, on: true });
+    if (deploy.length) w.issue({ t: 'deploy', player: this.player, units: deploy, on: true });
   }
 
   private issueArmyOrders(w: World, main: Unit[], goal: { x: number; y: number; attack: boolean }): void {
@@ -431,7 +511,6 @@ export class AIController {
       return;
     }
     if (!changed && !periodic) return;
-    if (goal.attack) ids = ids.filter((id) => !this.holdingSiege(w, w.units[id]));
     if (ids.length) w.issue({ t: 'move', player: this.player, units: ids, x: goal.x, y: goal.y, attack: goal.attack });
     this.lastOrderTick = w.tick;
     this.lastOrderTarget = { x: goal.x, y: goal.y };
@@ -442,16 +521,23 @@ export class AIController {
   private spend(w: World, army: Unit[], builders: Unit[], myBunkers: Structure[], enemies: Unit[], cx: number, cy: number): void {
     const me = w.players[this.player];
     this.upgradeBudget += (me.stats.mineralsEarned - this.earnedSeen) * this.p.upgradeShare;
+    const minutes = (w.tick - this.lastSpend) / SIM_HZ / 60;
+    if (minutes > 0) this.income += ((me.stats.mineralsEarned - this.earnedSeen) / minutes - this.income) * Math.min(1, minutes);
+    this.lastSpend = w.tick;
     this.earnedSeen = me.stats.mineralsEarned;
 
     const builder = builders.find((b) => b.order === Order.Idle || b.order === Order.Move || b.order === Order.Repair);
     const busy = builders.some((b) => b.order === Order.Build);
+    // down to the last bunker: nothing matters more than a second one
+    if (myBunkers.length < 2 && this.goal?.kind !== 'bunker') this.goal = null;
     if (!this.goal || w.tick >= this.goal.until) this.goal = this.pickGoal(w, army, myBunkers);
     const cost = this.goalCost(this.goal.kind);
     if (me.minerals >= cost) {
       const done = this.pursue(w, this.goal.kind, builder && !busy ? builder : undefined, army, myBunkers, enemies, cx, cy);
       if (done === 'done' || done === 'impossible') this.goal = null;
     }
+
+    this.sharePartner(w, myBunkers, cost);
 
     // upgrades come out of their own share, or out of whatever is left over beyond the goal
     const types = new Set<UnitType>(army.map((u) => u.type));
@@ -470,6 +556,23 @@ export class AIController {
     }
   }
 
+  /** Helps a partner who is down to its last bunker, and shares a little when far ahead of it. */
+  private sharePartner(w: World, myBunkers: Structure[], saving: number): void {
+    if (w.time < TRADE.opensAt || myBunkers.length < 2) return;
+    const me = w.players[this.player];
+    const partner = w.partners(this.player).filter((p) => p.alive).sort((a, b) => a.bunkerCount - b.bunkerCount || a.id - b.id)[0];
+    if (!partner || me.minerals < TRADE.step) return;
+    if (partner.stats.bunkersBuilt !== this.rescues.built) this.rescues = { given: 0, built: partner.stats.bunkersBuilt };
+    const since = (w.tick - this.lastGift) / SIM_HZ;
+    const rescue = partner.bunkerCount < 2 && this.rescues.given < AI_SHARE.maxRescue && since >= AI_SHARE.every;
+    const rich = myBunkers.length >= partner.bunkerCount + AI_SHARE.richLead && since >= AI_SHARE.richEvery;
+    const spare = me.minerals >= saving + TRADE.step && myBunkers.length >= partner.bunkerCount && since >= AI_SHARE.every;
+    if (!rescue && !rich && !spare) return;
+    if (rescue) this.rescues.given++;
+    this.lastGift = w.tick;
+    w.issue({ t: 'give', player: this.player, to: partner.id, amount: TRADE.step });
+  }
+
   private goalCost(kind: Goal): number {
     switch (kind) {
       case 'bunker': return STRUCT_STATS[ST.Bunker].cost;
@@ -483,24 +586,32 @@ export class AIController {
     }
   }
 
-  /** Next thing to save for: a second bunker first, then a weighted random pick so matches differ. */
+  /** Next thing to save for: a second bunker first, then a pick weighted by the player's style and by how soon it is affordable. */
   private pickGoal(w: World, army: Unit[], myBunkers: Structure[]): { kind: Goal; until: number } {
-    const until = w.tick + 120 * SIM_HZ;
+    const until = w.tick + AI_SPEND.goalSeconds * SIM_HZ;
+    this.style ??= AI_STYLES[Math.floor(w.rng.next() * AI_STYLES.length)];
     if (myBunkers.length < 2) return { kind: 'bunker', until };
+    const style = this.style;
     const me = w.players[this.player];
     const mine = w.structures.filter((s) => s.alive && s.owner === this.player);
     const depots = mine.filter((s) => s.type === ST.Depot);
     const capped = me.supplyUsed >= me.supplyCap - 2 && me.supplyCap < SUPPLY.max;
-    const elites = myBunkers.filter((b) => b.elite).length;
-    const options: Array<[Goal, number]> = [['bunker', 5]];
+    const guns = w.howitzerCount(this.player);
+    const wantsGuns = this.p.useHowitzers && myBunkers.some((b) => b.elite) && guns < AI_SPEND.maxHowitzers;
+    const options: Array<[Goal, number]> = [['bunker', style.bunker]];
     if (capped && depots.length < myBunkers.length * 2) options.push(['depot', 4]);
-    if (capped && depots.some((d) => d.built && !d.upgraded)) options.push(['depotUp', 2.5]);
-    if (elites < myBunkers.length && myBunkers.length >= 3) options.push(['elite', 2.5]);
-    if (this.p.useHowitzers && elites && w.howitzerCount(this.player) < Math.min(w.howitzerLimit(this.player), 3)) options.push(['howitzer', 3]);
-    if (this.p.buyNukes && me.nukes === 0 && army.length > 40 && myBunkers.length >= 4) options.push(['nuke', 1]);
+    if (depots.some((d) => d.built && !d.upgraded) && (capped || (wantsGuns && guns >= w.howitzerLimit(this.player)))) options.push(['depotUp', 2.5]);
+    if (myBunkers.some((b) => !w.structOrderError(b, 'elite'))) options.push(['elite', style.elite]);
+    if (wantsGuns && guns < w.howitzerLimit(this.player)) options.push(['howitzer', style.howitzer]);
+    if (this.p.buyNukes && me.nukes === 0 && army.length > 30 && myBunkers.length >= AI_SPEND.nukeFromBunkers) options.push(['nuke', style.nuke]);
     if (this.p.useTowers) {
       if (!mine.some((s) => s.type === ST.Sensor)) options.push(['sensor', 0.7]);
       if (!mine.some((s) => s.type === ST.Shield)) options.push(['shield', 1.2]);
+    }
+    const saved = Math.max(1, this.income * (1 - this.p.upgradeShare));
+    for (const o of options) {
+      const wait = Math.max(0, this.goalCost(o[0]) - me.minerals) / saved;
+      o[1] /= 1 + wait / AI_SPEND.patienceMinutes;
     }
     let roll = w.rng.next() * options.reduce((a, o) => a + o[1], 0);
     for (const [kind, weight] of options) {
