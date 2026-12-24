@@ -35,7 +35,8 @@ export interface MatchSetup {
 }
 
 /** Something that happens on an exact tick: a player's order, or a computer player taking over or handing back a seat. */
-export type Order = Command | { t: 'control'; player: number; ai: boolean };
+/** `by`: the seat of a partner who commands the army instead of a computer (World.handOver). */
+export type Order = Command | { t: 'control'; player: number; ai: boolean; by?: number };
 
 /** Orders that take effect right after tick `at`. */
 export interface LogEntry {

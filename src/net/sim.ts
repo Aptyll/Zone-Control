@@ -21,7 +21,16 @@ export class MatchSim {
     return this.ais[player] !== null;
   }
 
-  private control(player: number, ai: boolean): void {
+  private control(player: number, ai: boolean, by?: number): void {
+    const { players } = this.world;
+    if (ai && by !== undefined) {
+      this.world.handOver(player, by);
+      this.ais[player] = null;
+      return;
+    }
+    this.world.takeBack(player);
+    // whoever commanded for a partner and leaves too: a computer takes both armies
+    if (ai) for (const p of players) if (p.id !== player && p.commander === player) this.control(p.id, true);
     this.world.players[player].isAI = ai;
     this.ais[player] = ai ? new AIController(player, this.difficulty) : null;
   }
@@ -29,7 +38,7 @@ export class MatchSim {
   /** Applies the orders of this moment and advances the match by one tick. */
   step(orders?: readonly Order[]): void {
     for (const o of orders ?? []) {
-      if (o.t === 'control') this.control(o.player, o.ai);
+      if (o.t === 'control') this.control(o.player, o.ai, o.by);
       else this.world.issue(o);
     }
     for (const ai of this.ais) ai?.update(this.world);
