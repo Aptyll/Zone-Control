@@ -69,6 +69,15 @@ The simulation decides what is visible, cell by cell, a few times a second. `Ren
 
 The sun's shadow edge is a fixed width in world units, so it looks the same at every zoom. Under it sits a soft contact shade: round for figures, square for buildings (`DECAL.Shade`), and shaped like the walls for bunkers (`apronLayer`). Numbers: `ARENA.shadow.softness` and `ARENA.contact`.
 
+## Answers to the player
+
+All of it lives in `src/render/feedback.ts`, for both renderers. Every mark has a dark outline, so it reads on any tile and over any team color, and nothing glows.
+
+- **Selection:** a thin ring per unit and four corner marks per building. They snap in from slightly larger.
+- **Move, rally, build, enter:** a green ring with four arrowheads closing in.
+- **Attack, patrol:** a red crosshair. It snaps to the unit or building that was clicked and takes its size. The shape differs as well as the color, for players who cannot tell red from green.
+- **Upgrade:** three arrowheads climb off your bunkers, or off the one building that was upgraded. One at a time per building, because upgrades can be bought in quick succession.
+
 ## Checking a change
 
 ```

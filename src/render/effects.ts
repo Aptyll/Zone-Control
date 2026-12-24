@@ -1,4 +1,5 @@
 import type { Camera } from './camera';
+import { FEEDBACK, drawFlourish, drawMarker, type Flourish, type Marker, type OrderKind } from './feedback';
 
 const MAX_PARTICLES = 5000;
 
@@ -17,7 +18,8 @@ export class Effects {
   rings: Array<{ x: number; y: number; r0: number; r1: number; t: number; dur: number; color: string; width: number }> = [];
   texts: Array<{ x: number; y: number; text: string; t: number; dur: number; color: string; size: number }> = [];
   flashes: Array<{ x: number; y: number; r: number; t: number; dur: number; color: string }> = [];
-  markers: Array<{ x: number; y: number; t: number; color: string }> = [];
+  markers: Marker[] = [];
+  flourishes: Flourish[] = [];
   shake = 0;
 
   particle(x: number, y: number, vx: number, vy: number, life: number, size: number, color: string): void {
@@ -57,8 +59,14 @@ export class Effects {
     this.texts.push({ x, y, text, t: 0, dur, color, size });
   }
 
-  marker(x: number, y: number, color: string): void {
-    this.markers.push({ x, y, t: 0, color });
+  /** Shows where an order landed. `size` is the radius of what was clicked, 0 for bare ground. Only the newest order shows. */
+  marker(x: number, y: number, kind: OrderKind, size = 0): void {
+    this.markers = [{ x, y, t: 0, kind, size }];
+  }
+
+  /** Something the player owns at this spot was improved. A spot that is still showing one is left alone. */
+  flourish(x: number, y: number, color: string): void {
+    if (!this.flourishes.some((f) => f.x === x && f.y === y)) this.flourishes.push({ x, y, t: 0, color });
   }
 
   update(dt: number): void {
@@ -85,7 +93,9 @@ export class Effects {
     for (const f of this.flashes) f.t += dt;
     this.flashes = this.flashes.filter((f) => f.t < f.dur);
     for (const m of this.markers) m.t += dt;
-    this.markers = this.markers.filter((m) => m.t < 0.6);
+    this.markers = this.markers.filter((m) => m.t < FEEDBACK.marker.seconds);
+    for (const f of this.flourishes) f.t += dt;
+    this.flourishes = this.flourishes.filter((f) => f.t < FEEDBACK.upgrade.everySeconds);
     this.shake = Math.max(0, this.shake - dt * 2.5);
   }
 
@@ -152,22 +162,8 @@ export class Effects {
   drawMarkers(ctx: CanvasRenderingContext2D, cam: Camera, textYScale = 1): void {
     const z = cam.zoom;
     const b = cam.bounds(4);
-    // command markers
-    for (const m of this.markers) {
-      const k = m.t / 0.6;
-      ctx.globalAlpha = 1 - k;
-      ctx.strokeStyle = m.color;
-      ctx.lineWidth = 2;
-      const sx = cam.sx(m.x);
-      const sy = cam.sy(m.y);
-      const r = (1.4 - k) * 0.9 * z;
-      ctx.beginPath();
-      ctx.arc(sx, sy, Math.max(3, r), 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(sx, sy, Math.max(2, r * 0.45), 0, Math.PI * 2);
-      ctx.stroke();
-    }
+    for (const m of this.markers) drawMarker(ctx, cam, m);
+    for (const f of this.flourishes) drawFlourish(ctx, cam, f, textYScale);
     ctx.globalAlpha = 1;
     // floating text
     ctx.textAlign = 'center';

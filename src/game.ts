@@ -255,7 +255,7 @@ export class Game {
           const s = this.world.structures[ev.id];
           this.hud?.notice({ elite: 'Elite bunker ready', retire: 'Bunker retired: +5 supply, no more units', unretire: 'Bunker back in service', depot: 'Depot upgraded: +5 supply' }[ev.order], 'good');
           this.audio?.built();
-          fx.ring(s.x, s.y, 1, 6, 0.6, TEAM[me], 0.3);
+          if (ev.order !== 'retire') fx.flourish(s.x, s.y, TEAM_LIGHT[me]);
         }
         break;
       case 'stim':
@@ -271,7 +271,10 @@ export class Game {
         }
         break;
       case 'upgrade':
-        if (ev.owner === me) this.audio?.upgrade();
+        if (ev.owner === me) {
+          this.audio?.upgrade();
+          for (const s of this.world.structures) if (s.alive && s.built && s.owner === me && s.type === ST.Bunker) fx.flourish(s.x, s.y, TEAM_LIGHT[me]);
+        }
         break;
       case 'underAttack':
         if (this.world.allied(ev.owner, me)) {
@@ -591,7 +594,7 @@ export class Game {
       const bunkers = [...this.selStructs].filter((id) => w.structures[id].type === ST.Bunker);
       if (bunkers.length) {
         w.issue({ t: 'rally', player: this.human, x, y, bunkers, queue });
-        this.effects.marker(x, y, '#7dff9a');
+        this.effects.marker(x, y, 'go');
         this.action('rally');
         this.audio?.order();
       }
@@ -601,37 +604,37 @@ export class Game {
       Math.abs(s.x - x) <= s.half && Math.abs(s.y - y) <= s.half);
     if (army.length && own) {
       w.issue({ t: 'garrison', player: this.human, units: army, bunker: own.id });
-      this.effects.marker(x, y, '#7dff9a');
+      this.effects.marker(own.x, own.y, 'go', own.half);
       this.action('garrison');
       this.audio?.order();
     } else if (army.length) {
-      let targeted = false;
+      let targeted: { x: number; y: number; size: number } | null = null;
       if (!fromMinimap) {
         const e = w.findEnemyUnit(this.human, x, y, 1.2);
         if (e >= 0 && this.unitVisible(e)) {
           w.issue({ t: 'attack', player: this.human, units: army, target: e, isStruct: false });
-          targeted = true;
+          targeted = { x: w.units[e].x, y: w.units[e].y, size: w.units[e].radius };
         } else {
           const s = w.structures.find((s) => s.alive && !w.allied(s.owner, this.human) &&
             Math.abs(s.x - x) <= s.half && Math.abs(s.y - y) <= s.half && this.structVisibility(s.id) > 0);
           if (s) {
             w.issue({ t: 'attack', player: this.human, units: army, target: s.id, isStruct: true });
-            targeted = true;
+            targeted = { x: s.x, y: s.y, size: s.half };
           }
         }
       }
       if (targeted) {
-        this.effects.marker(x, y, '#ff5a5a');
+        this.effects.marker(targeted.x, targeted.y, 'attack', targeted.size);
       } else {
         w.issue({ t: 'move', player: this.human, units: army, x, y, attack: false, queue });
-        this.effects.marker(x, y, '#7dff9a');
+        this.effects.marker(x, y, 'go');
         this.action('move');
       }
       this.audio?.order();
     }
     if (builders.length) {
       this.builderSmart(builders, x, y, queue);
-      if (!army.length) this.effects.marker(x, y, '#7dff9a');
+      if (!army.length) this.effects.marker(x, y, 'go');
     }
   }
 
@@ -652,7 +655,7 @@ export class Game {
     const army = this.selectedArmy();
     if (!army.length) return;
     this.world.issue({ t: 'patrol', player: this.human, units: army, x, y, queue });
-    this.effects.marker(x, y, '#ff5a5a');
+    this.effects.marker(x, y, 'attack');
     this.audio?.order();
     this.action('patrol');
   }
@@ -676,7 +679,7 @@ export class Game {
       return false;
     }
     w.issue({ t: 'garrison', player: this.human, units: [pick.id], bunker: bunker.id });
-    this.effects.marker(x, y, '#7dff9a');
+    this.effects.marker(x, y, 'go');
     this.audio?.order();
     this.action('garrison');
     return true;
@@ -686,7 +689,7 @@ export class Game {
     const army = this.selectedArmy();
     if (!army.length) return;
     this.world.issue({ t: 'move', player: this.human, units: army, x, y, attack: true, queue });
-    this.effects.marker(x, y, '#ff5a5a');
+    this.effects.marker(x, y, 'attack');
     this.audio?.order();
     this.action('attack');
   }
@@ -699,7 +702,7 @@ export class Game {
     const e = w.findEnemyUnit(this.human, x, y, 1.2);
     if (e >= 0 && this.unitVisible(e)) {
       w.issue({ t: 'attack', player: this.human, units: army, target: e, isStruct: false });
-      this.effects.marker(x, y, '#ff5a5a');
+      this.effects.marker(w.units[e].x, w.units[e].y, 'attack', w.units[e].radius);
       this.audio?.order();
       this.action('attack');
       return;
@@ -708,7 +711,7 @@ export class Game {
       Math.abs(s.x - x) <= s.half && Math.abs(s.y - y) <= s.half && this.structVisibility(s.id) > 0);
     if (s) {
       w.issue({ t: 'attack', player: this.human, units: army, target: s.id, isStruct: true });
-      this.effects.marker(x, y, '#ff5a5a');
+      this.effects.marker(s.x, s.y, 'attack', s.half);
       this.audio?.order();
       this.action('attack');
       return;
@@ -784,7 +787,7 @@ export class Game {
     const ok = this.world.issueBuild(this.human, builders[0], struct, x, y);
     if (ok) {
       this.audio?.order();
-      this.effects.marker(x, y, '#7dff9a');
+      this.effects.marker(x, y, 'go');
     } else {
       this.audio?.error();
     }

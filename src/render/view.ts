@@ -88,7 +88,7 @@ export class Canvas2DView implements WorldView {
     }
     r.drawVents(cam);
     r.drawStructureExtras(cam, game);
-    drawUnits(r.ctx, w, cam, alpha, game.unitDrawn, game.selection, game.unitSensorOnly);
+    drawUnits(r.ctx, w, cam, alpha, game.unitDrawn, game.selection, game.unitSensorOnly, r.time);
     drawProjectiles(r.ctx, w, cam, alpha, (x, y) => game.isVisibleAt(x, y));
     if (!game.revealAll) r.drawFog(cam, w, game.human);
     else r.fogCanvas = null;
