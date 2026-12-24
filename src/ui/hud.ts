@@ -358,6 +358,11 @@ export class Hud {
     });
   }
 
+  /** Esc during an online match, which cannot be paused. */
+  toggleOnlineMenu(): void {
+    /* the lobby work fills this in */
+  }
+
   onPause(paused: boolean): void {
     const o = this.el.overlay;
     this.el['pause-btn'].innerHTML = icon(paused ? 'play' : 'pause');

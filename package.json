@@ -10,15 +10,18 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "headless": "tsx tools/headless.ts",
+    "match-server": "tsx tools/match-server.ts",
     "capture": "node scripts/capture/capture.cjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
     "@types/three": "^0.187.0",
+    "@types/ws": "^8.18.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.4.0",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "ws": "^8.23.4"
   },
   "dependencies": {
     "three": "^0.187.0"
