@@ -115,6 +115,7 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
 }
 .give:hover { background: var(--key-hover); }
 .give.off { opacity: 0.45; }
+.held { margin: 1px 0 3px 18px; font: 600 13px var(--font); color: var(--you); }
 /* a player is a small bunker roof */
 .dot { width: 11px; height: 11px; display: inline-block; margin-right: 6px; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
 
@@ -177,6 +178,11 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
 
 #cmdcard { position: absolute; right: 10px; bottom: 10px; width: 402px; min-height: 212px; padding: 6px 10px 10px; }
 .card-title { font: 700 16px/20px var(--font); color: #fff; margin-bottom: 5px; }
+/* two armies after a partner left: whose upgrades */
+.whose { float: right; display: inline-flex; gap: 3px; }
+.whose button { display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; border: 1px solid var(--seam); border-radius: 2px; background: var(--key); color: var(--muted, #9aa3ad); font: 600 13px/18px var(--font); cursor: pointer; }
+.whose button.on { color: #fff; border-color: var(--line-strong); background: var(--key-hover); }
+.whose i { width: 9px; height: 9px; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
 .card-grid { display: grid; grid-template-columns: repeat(5, 1fr); grid-auto-rows: 57px; gap: 3px; }
 /* empty squares keep the shape of the keyboard visible */
 .card-grid s { border-radius: 2px; background: #181b1f; }

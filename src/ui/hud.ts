@@ -142,6 +142,13 @@ export class Hud {
     this.card = new CommandCard(this.g, () => this.upgradesOpen, (msg) => this.notice(msg, 'warn', msg));
     // pointerdown, so a redraw between press and release never swallows a click
     this.el.cmdcard.addEventListener('pointerdown', (e) => {
+      const who = (e.target as HTMLElement).closest<HTMLElement>('[data-whose]');
+      if (who) {
+        this.g.upgradesFor = Number(who.dataset.whose);
+        this.g.audio?.click();
+        this.renderCard();
+        return;
+      }
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-cell]');
       const c = b && this.cells[Number(b.dataset.cell)];
       if (!c) return;
@@ -656,7 +663,7 @@ export class Hud {
   }
 
   buyUpgrade(id: string): void {
-    const ok = this.g.act({ t: 'upgrade', player: this.g.human, id });
+    const ok = this.g.act({ t: 'upgrade', player: this.g.focus, id });
     this.renderCard();
     const cell = this.el.cmdcard.querySelector<HTMLElement>(`[data-up="${id}"]`);
     if (cell) {
@@ -668,7 +675,7 @@ export class Hud {
   }
 
   private renderCard(): void {
-    const minerals = this.g.world.players[this.g.human].minerals;
+    const minerals = this.g.world.players[this.g.focus].minerals;
     this.cells = this.allCells();
     const html = (c: Cell, i: number) => {
       const poor = c.cost !== undefined && minerals < c.cost;
@@ -681,7 +688,11 @@ export class Hud {
     };
     const view = this.card.view();
     const empty = view === 'none' ? '<p class="small muted">Pick something with ' + withKeys('{army} {bunkers} {builder} {upgrades}') + ', or click it on the map. Its buttons show up here.</p>' : '';
-    const key = `<div class="card-title">${this.card.title()}</div><div class="card-grid">${Array.from({ length: 15 }, (_, k) => (this.cells.some((c) => c.slot === k) ? '' : `<s style="grid-area:${Math.floor(k / 5) + 1}/${(k % 5) + 1}"></s>`)).join('')}${this.cells.map(html).join('')}</div>${empty}`;
+    // two armies, two sets of upgrades: a switch between them
+    const both = view === 'upgrades' ? this.g.commanded.filter((p) => this.g.world.players[p].alive) : [];
+    const whose = both.length > 1 ? `<span class="whose">${both.map((p) =>
+      `<button data-whose="${p}" class="${p === this.g.focus ? 'on' : ''}" data-tip="Upgrades for ${p === this.g.human ? 'your own' : `${this.playerName(p)}'s`} soldiers and buildings"><i style="background:${TEAM[p]}"></i>${this.playerName(p)}</button>`).join('')}</span>` : '';
+    const key = `<div class="card-title">${this.card.title()}${whose}</div><div class="card-grid">${Array.from({ length: 15 }, (_, k) => (this.cells.some((c) => c.slot === k) ? '' : `<s style="grid-area:${Math.floor(k / 5) + 1}/${(k % 5) + 1}"></s>`)).join('')}${this.cells.map(html).join('')}</div>${empty}`;
     if (key === this.lastCardKey) return;
     this.lastCardKey = key;
     this.el.cmdcard.dataset.view = view;
@@ -695,13 +706,13 @@ export class Hud {
     let idle = false;
     for (let i = 0; i < w.unitHigh; i++) {
       const u = w.units[i];
-      if (!u.alive || u.owner !== g.human) continue;
+      if (!u.alive || !g.mine(u.owner)) continue;
       if (u.type === UT.Builder) {
         n[2]++;
         idle ||= u.order === Order.Idle;
       } else n[u.type === UT.Howitzer ? 4 : 0]++;
     }
-    for (const s of w.structures) if (s.alive && s.owner === g.human && s.type === ST.Bunker) n[1]++;
+    for (const s of w.structures) if (s.alive && g.mine(s.owner) && s.type === ST.Bunker) n[1]++;
     const view = this.card.view();
     const on = [view === 'army', view === 'bunker', view === 'builder', view === 'upgrades', view === 'army' && g.selectedHowitzers().length === g.selection.size];
     if (on[4]) on[0] = false;
@@ -783,7 +794,7 @@ export class Hud {
       }
     }
     // upgrade levels, like the three badges the original shows under a unit
-    const p = w.players[g.human];
+    const p = w.players[g.focus];
     const badges = (g.selection.size ? ['weapons', 'armor', 'range', 'regen', 'speed'] : g.selStructs.size ? ['structArmor', 'structRegen', 'capacity'] : [])
       .map((id) => ({ def: UPGRADES.find((u) => u.id === id)!, level: p.level(id) })).filter((b) => b.level > 0)
       .map((b) => `<span class="badge" data-tip="${b.def.name}, level ${b.level}">${b.def.short} <b>${b.level}</b></span>`).join('');
@@ -815,20 +826,23 @@ export class Hud {
     const w = g.world;
     const me = g.human;
     const p = w.players[me];
+    // after a partner left: one purse, and everything of both players counted together
+    const both = g.commanded.map((i) => w.players[i]).filter((q) => q.alive || q === p);
+    const sum = (n: (q: typeof p) => number) => both.reduce((t, q) => t + n(q), 0);
     this.el.clock.textContent = fmtTime(w.time);
-    this.el.minerals.textContent = String(p.minerals);
-    this.el.supply.textContent = `${p.supplyUsed}/${p.supplyCap}`;
-    this.el.supply.classList.toggle('capped', p.supplyUsed >= p.supplyCap);
+    this.el.minerals.textContent = String(w.players[g.focus].minerals);
+    this.el.supply.textContent = `${sum((q) => q.supplyUsed)}/${sum((q) => q.supplyCap)}`;
+    this.el.supply.classList.toggle('capped', both.some((q) => q.alive && q.supplyUsed >= q.supplyCap));
     if (new URLSearchParams(location.search).has('debug')) {
       this.el.fps.textContent = `${g.fps.toFixed(0)} fps · frame ${g.frameMs.toFixed(1)}ms · sim ${g.simMs.toFixed(1)}ms`;
     }
-    this.el.nukes.textContent = String(p.nukes);
-    this.el['nukes-res'].classList.toggle('none', !p.nukes);
+    this.el.nukes.textContent = String(sum((q) => q.nukes));
+    this.el['nukes-res'].classList.toggle('none', !sum((q) => q.nukes));
     const closed = w.time < TRADE.opensAt;
     const row = (i: number) => {
       const pl = w.players[i];
       const partner = i !== me && w.allied(i, me);
-      const give = partner && pl.alive && p.alive
+      const give = partner && pl.alive && g.mine(i) ? '<div class="held">Left the match: yours to command</div>' : partner && pl.alive && p.alive
         ? `<button class="give${closed || p.minerals < TRADE.step ? ' off' : ''}" data-to="${i}" title="Send ${TRADE.step} of your minerals to ${this.playerName(i)}"><i class="gem"></i>Send ${TRADE.step}${closed ? ` at ${fmtTime(TRADE.opensAt)}` : ''}</button>` : '';
       return `<div class="pl ${pl.alive ? '' : 'dead'} ${i === me ? 'me' : g.online && pl.isAI ? 'ai' : ''}"><span class="dot" style="background:${TEAM[i]}"></span><span class="nm">${this.playerName(i)}</span><span>${pl.bunkerCount}</span><span>${pl.stats.kills}</span><span>${pl.stats.score}</span></div>${give}`;
     };
