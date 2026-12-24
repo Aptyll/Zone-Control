@@ -134,8 +134,10 @@ export function spawnDefenders(w: World, tw: TutorialWorld): void {
 }
 
 /** Puts a blue crystal at the tutorial spot. Returns its id. */
-export function placeCrystal(w: World): number {
+export function placeCrystal(w: World, human = 0): number {
   const [x, y] = TUTORIAL.crystalSpot;
+  // crystals hide in the fog, and an empty circle teaches nothing
+  w.fog.reveals.push({ player: human, x, y, radius: 10 });
   return (w.crystals.find((c) => c.x === x && c.y === y) ?? w.addCrystal(0, x, y)).id;
 }
 

@@ -38,7 +38,7 @@ export function readTheme(): TutorialTheme {
 export const SAFE = {
   left: 60,
   right: 60,
-  get top() { return 150 * uiScale(); },
+  get top() { return 185 * uiScale(); },
   get bottom() { return 250 * uiScale(); },
 };
 

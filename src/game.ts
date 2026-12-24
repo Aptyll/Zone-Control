@@ -1,4 +1,4 @@
-import { DT, GAME_SPEED, MAP, NUKE, SIM_HZ, ST, STRUCT_STATS, TRADE, UNIT_STATS, UT, type Difficulty, type Mode, type UnitType } from './config';
+import { DT, GAME_SPEED, MAP, NUKE, SIM_HZ, ST, STRUCT_STATS, TIPS, TRADE, UNIT_STATS, UT, type Difficulty, type Mode, type UnitType } from './config';
 import { Camera } from './render/camera';
 import { Effects, type FloatingText } from './render/effects';
 import { Minimap, type MinimapView } from './render/minimap';
@@ -6,7 +6,7 @@ import { TEAM, TEAM_LIGHT, setPalette } from './render/palette';
 import { quality } from './render/quality';
 import { createView, type WorldView } from './render/view';
 import { Input } from './input/input';
-import { World, isInstant, type Command } from './sim/world';
+import { World, byOwner, isInstant, type Command } from './sim/world';
 import { AIController } from './sim/ai';
 import { startPositions } from './sim/map';
 import { FrameLog } from './perf/frameLog';
@@ -141,13 +141,41 @@ export class Game {
 
   /** Gives an order for the human. False when it was refused; online that is only known a moment later. */
   act(cmd: Command): boolean {
-    if (this.online) {
-      this.online.order(cmd);
-      return true;
+    let ok = false;
+    for (const c of byOwner(this.world, cmd)) {
+      if (!this.mine(c.player)) continue;
+      if (this.online) {
+        this.online.order(c);
+        ok = true;
+      } else if (isInstant(c)) ok = this.world.perform(c) || ok;
+      else {
+        this.world.issue(c);
+        ok = true;
+      }
     }
-    if (isInstant(cmd)) return this.world.perform(cmd);
-    this.world.issue(cmd);
-    return true;
+    return ok;
+  }
+
+  /** True for the human, and for a partner who left and whose army the human commands. */
+  mine(player: number): boolean {
+    return this.world.players[player].commander === this.human;
+  }
+
+  /** Every player the human commands, the human first. */
+  get commanded(): number[] {
+    return this.world.players.filter((p) => this.mine(p.id)).map((p) => p.id).sort((a, b) => Number(b === this.human) - Number(a === this.human));
+  }
+
+  /** Whose upgrades the upgrade card shows while the human commands two players. */
+  upgradesFor = 0;
+
+  /** The player the order buttons speak for: the owner of the selection, or the human while alive. */
+  get focus(): number {
+    const w = this.world;
+    for (const id of this.selection) return w.units[id].owner;
+    for (const id of this.selStructs) return w.structures[id].owner;
+    if (this.mine(this.upgradesFor) && w.players[this.upgradesFor].alive) return this.upgradesFor;
+    return this.commanded.find((p) => w.players[p].alive) ?? this.human;
   }
 
   private show(world: World): void {
@@ -157,6 +185,7 @@ export class Game {
     this.selection.clear();
     this.selStructs.clear();
     this.toldDeploy = false;
+    this.upgradesFor = this.human;
     this.frames.clear();
     quality.matchStarted();
     this.effects.rings = [];
@@ -271,7 +300,7 @@ export class Game {
     for (const ev of w.events) if (!this.scenario?.onEvent?.(ev)) this.onEvent(ev);
     w.events.length = 0;
     this.scenario?.afterStep?.(w);
-    for (const id of this.selection) if (!w.units[id].alive || w.units[id].owner !== this.human || w.units[id].inside >= 0) this.selection.delete(id);
+    for (const id of this.selection) if (!w.units[id].alive || !this.mine(w.units[id].owner) || w.units[id].inside >= 0) this.selection.delete(id);
     for (const id of this.selStructs) if (!w.structures[id].alive) this.selStructs.delete(id);
     if (this.subgroup !== null && ![...this.selection].some((id) => w.units[id].type === this.subgroup)) this.subgroup = null;
   }
@@ -293,11 +322,14 @@ export class Game {
   private onEvent(ev: World['events'][number]): void {
     const fx = this.effects;
     const me = this.human;
+    const my = (player: number) => player >= 0 && this.mine(player);
     // true when the view draws this event itself; sounds, texts and notices still run
     const drawn = this.view.onSimEvent?.(ev, this) ?? false;
+    if (!this.scenario) this.hud?.tips.onEvent(ev, this.world);
     switch (ev.t) {
       case 'death': {
-        const paid = ev.killer === me && ev.bounty > 0;
+        if (my(ev.owner) && ev.type === UT.Builder && ev.killer >= 0) this.hud?.notice('Your Builder died. A new one comes free in a few seconds', 'warn');
+        const paid = my(ev.killer) && ev.bounty > 0;
         const counted = paid && UNIT_STATS[ev.type].supply > 0 && this.addNukeReward(ev.x, ev.y, ev.bounty);
         if (!this.isVisibleAt(ev.x, ev.y)) break;
         const col = TEAM_LIGHT[ev.owner];
@@ -322,16 +354,19 @@ export class Game {
           fx.flash(ev.x, ev.y, ev.size * 3.5, 0.6, '#ffd9a0');
           fx.ring(ev.x, ev.y, ev.size, ev.size * 4, 0.8, col, 0.5);
         }
-        if (ev.killer === me && ev.bounty > 0) fx.text(ev.x, ev.y, `+${ev.bounty}`, '#6fd3ff', 1.6, 1.6);
+        if (my(ev.killer) && ev.bounty > 0) fx.text(ev.x, ev.y, `+${ev.bounty}`, '#6fd3ff', 1.6, 1.6);
         if (this.onScreen(ev.x, ev.y)) fx.shake = Math.min(1, fx.shake + 0.6);
         this.audio?.structDeath(this.onScreen(ev.x, ev.y));
         if (ev.type === ST.Bunker) {
           this.hud?.notice(
-            ev.owner === me
+            my(ev.owner)
               ? 'Your bunker was destroyed!'
-              : `${this.playerName(ev.owner)} lost a bunker${ev.killer === me ? ' to you' : ''}`,
-            ev.owner === me ? 'bad' : 'info',
+              : `${this.playerName(ev.owner)} lost a bunker${my(ev.killer) ? ' to you' : ''}`,
+            my(ev.owner) ? 'bad' : 'info',
           );
+        } else if (my(ev.owner) && (ev.killer >= 0 || ev.type === ST.Turret)) {
+          const name = STRUCT_STATS[ev.type].name;
+          this.hud?.notice(ev.killer < 0 ? `Your ${name} burned out` : `Your ${name} was destroyed`, ev.killer < 0 ? 'info' : 'bad');
         }
         break;
       }
@@ -357,53 +392,64 @@ export class Game {
         }
         break;
       case 'crystal':
-        if (ev.owner === me) {
+        if (my(ev.owner)) {
           fx.text(ev.x, ev.y - 0.5, `+${ev.value}`, '#c8a6ff', 1.2, 1.4);
           this.audio?.pickup();
         }
         if (this.isVisibleAt(ev.x, ev.y)) fx.burst(ev.x, ev.y, 14, 6, 0.6, 0.3, '#e3d1ff');
         break;
       case 'built':
-        if (ev.owner === me) {
+        if (my(ev.owner)) {
           this.hud?.notice(`${STRUCT_STATS[ev.type].name} complete`, 'good');
           this.audio?.built();
-          fx.ring(ev.x, ev.y, 1, 6, 0.6, TEAM[me], 0.3);
+          fx.ring(ev.x, ev.y, 1, 6, 0.6, TEAM[ev.owner], 0.3);
         }
         break;
       case 'structOrder':
-        if (ev.owner === me && ev.done) {
+        if (my(ev.owner) && ev.done) {
           const s = this.world.structures[ev.id];
           this.hud?.notice({ elite: 'Elite bunker ready', retire: 'Bunker retired: +5 supply, no more units', unretire: 'Bunker back in service', depot: 'Supply cache expanded: +5 supply' }[ev.order], 'good');
           this.audio?.built();
-          if (ev.order !== 'retire') fx.flourish(s.x, s.y, TEAM_LIGHT[me]);
+          if (ev.order !== 'retire') fx.flourish(s.x, s.y, TEAM_LIGHT[ev.owner]);
         }
         break;
       case 'stim':
-        if (ev.owner === me) {
+        if (my(ev.owner)) {
           fx.ring(ev.x, ev.y, 1, 6, 0.4, '#ff8a6a', 0.3);
           this.audio?.order();
         }
         break;
       case 'nukeBought':
-        if (ev.owner === me) {
+        if (my(ev.owner)) {
           this.hud?.notice(`Nuke ready: select the Builder and press ${keyLabel(keyFor('nuke'))}`, 'good');
           this.audio?.built();
         }
         break;
       case 'upgrade':
-        if (ev.owner === me) {
+        if (my(ev.owner)) {
           this.audio?.upgrade();
-          for (const s of this.world.structures) if (s.alive && s.built && s.owner === me && s.type === ST.Bunker) fx.flourish(s.x, s.y, TEAM_LIGHT[me]);
+          for (const s of this.world.structures) if (s.alive && s.built && s.owner === ev.owner && s.type === ST.Bunker) fx.flourish(s.x, s.y, TEAM_LIGHT[ev.owner]);
         }
         break;
       case 'underAttack':
         if (this.world.allied(ev.owner, me)) {
-          const mine = ev.owner === me;
-          this.hud?.notice(mine ? 'Your base is under attack' : `${this.playerName(ev.owner)}'s base is under attack`, mine ? 'warn' : 'info', `underAttack${ev.owner}`);
+          const mine = my(ev.owner);
+          const hit = this.world.structures.find((s) => s.alive && s.owner === ev.owner && s.x === ev.x && s.y === ev.y);
+          this.hud?.notice(mine ? `Your ${hit ? STRUCT_STATS[hit.type].name : 'base'} is under attack` : `${this.playerName(ev.owner)}'s base is under attack`, mine ? 'warn' : 'info', `underAttack${ev.owner}`);
           this.pings.push({ x: ev.x, y: ev.y, age: 0, color: mine ? '#ff4a5a' : TEAM[ev.owner] });
           if (mine) this.audio?.alert();
         }
         break;
+      case 'command': {
+        if (ev.player === me || !this.world.allied(ev.player, me)) break;
+        const name = this.playerName(ev.player);
+        if (ev.by === me) {
+          this.hud?.notice(`${name} left. You command both armies now, and all their minerals`, 'big');
+          this.audio?.alert();
+        } else this.hud?.notice(`${name}'s army has its own commander again`, 'good');
+        this.clearSelection();
+        break;
+      }
       case 'gift':
         if (ev.to === me) this.hud?.notice(`${this.playerName(ev.from)} sent you ${ev.amount} minerals`, 'good');
         else if (ev.from === me) this.hud?.notice(`Sent ${ev.amount} minerals to ${this.playerName(ev.to)}`, 'good');
@@ -419,7 +465,7 @@ export class Game {
       }
       case 'nukeLaunch':
         if (NUKE.warning <= 0) break; // the blast itself is the news
-        this.hud?.notice(ev.owner === me ? 'Nuke launched' : 'Nuke incoming!', ev.owner === me ? 'info' : 'bad');
+        this.hud?.notice(my(ev.owner) ? 'Nuke launched' : 'Nuke incoming!', my(ev.owner) ? 'info' : 'bad');
         this.pings.push({ x: ev.x, y: ev.y, age: 0, color: '#ff3030' });
         this.audio?.nukeWarning();
         break;
@@ -432,7 +478,7 @@ export class Game {
           fx.burst(ev.x, ev.y, 80, 18, 2.2, 0.9, '#ff6a3a');
         }
         if (this.onScreen(ev.x, ev.y)) fx.shake = Math.max(fx.shake, 1);
-        if (ev.owner === me) {
+        if (my(ev.owner)) {
           this.hud?.notice(`Your nuke hit: ${ev.kills} ${ev.kills === 1 ? 'kill' : 'kills'}, +${ev.minerals} minerals`, 'good');
           this.nukeRewards.push({ x: ev.x, y: ev.y, sum: 0, label: null });
         } else {
@@ -448,13 +494,13 @@ export class Game {
         if (this.onScreen(ev.x, ev.y) && this.isVisibleAt(ev.x, ev.y)) this.audio?.transform(ev.deploy);
         break;
       case 'spawn':
-        if (ev.owner === me && ev.type === UT.Howitzer && !this.toldDeploy) {
+        if (my(ev.owner) && ev.type === UT.Howitzer && !this.toldDeploy) {
           this.toldDeploy = true;
           this.hud?.notice(`Howitzer ready, already deployed. Press ${keyLabel(keyFor('deploy'))} to pack it up and drive`, 'good');
         }
         break;
       case 'error':
-        if (ev.owner === me) {
+        if (my(ev.owner)) {
           this.hud?.notice(ev.msg, 'warn');
           this.audio?.error();
         }
@@ -524,7 +570,7 @@ export class Game {
     const builders: number[] = [];
     for (let i = 0; i < w.unitHigh; i++) {
       const u = w.units[i];
-      if (!u.alive || u.owner !== this.human || u.inside >= 0) continue;
+      if (!u.alive || !this.mine(u.owner) || u.inside >= 0) continue;
       if (u.x + u.radius < x0 || u.x - u.radius > x1 || u.y + u.radius < y0 || u.y - u.radius > y1) continue;
       (u.type === UT.Builder ? builders : army).push(i);
     }
@@ -537,7 +583,7 @@ export class Game {
       this.hud?.onSelectionChange();
       return;
     }
-    const structs = w.structures.filter((s) => s.alive && s.owner === this.human &&
+    const structs = w.structures.filter((s) => s.alive && this.mine(s.owner) &&
       s.x + s.half >= x0 && s.x - s.half <= x1 && s.y + s.half >= y0 && s.y - s.half <= y1);
     if (structs.length) {
       if (!add) this.clearSelection();
@@ -556,7 +602,7 @@ export class Game {
     let bestD = Infinity;
     for (let i = 0; i < w.unitHigh; i++) {
       const u = w.units[i];
-      if (!u.alive || u.owner !== this.human || u.inside >= 0) continue;
+      if (!u.alive || !this.mine(u.owner) || u.inside >= 0) continue;
       const d = Math.hypot(u.x - x, u.y - y) - u.radius;
       if (d < 0.6 && d < bestD) {
         bestD = d;
@@ -570,7 +616,7 @@ export class Game {
         const b = this.cam.bounds();
         for (let i = 0; i < w.unitHigh; i++) {
           const u = w.units[i];
-          if (u.alive && u.inside < 0 && u.owner === this.human && u.type === type && u.x > b.x0 && u.x < b.x1 && u.y > b.y0 && u.y < b.y1) {
+          if (u.alive && u.inside < 0 && this.mine(u.owner) && u.type === type && u.x > b.x0 && u.x < b.x1 && u.y > b.y0 && u.y < b.y1) {
             this.selection.add(i);
           }
         }
@@ -585,7 +631,7 @@ export class Game {
       return;
     }
     const s = w.structures.find((s) => s.alive && Math.abs(s.x - x) <= s.half && Math.abs(s.y - y) <= s.half);
-    if (s && s.owner === this.human) {
+    if (s && this.mine(s.owner)) {
       if (!add) this.clearSelection();
       this.selection.clear();
       if (double && s.type === ST.Bunker) this.selectBunkers();
@@ -609,7 +655,7 @@ export class Game {
     const w = this.world;
     for (let i = 0; i < w.unitHigh; i++) {
       const u = w.units[i];
-      if (u.alive && u.inside < 0 && u.owner === this.human && u.type !== UT.Builder && u.type !== UT.Howitzer) this.selection.add(i);
+      if (u.alive && u.inside < 0 && this.mine(u.owner) && u.type !== UT.Builder && u.type !== UT.Howitzer) this.selection.add(i);
     }
     this.audio?.select();
     this.hud?.onSelectionChange();
@@ -621,7 +667,7 @@ export class Game {
     const w = this.world;
     for (let i = 0; i < w.unitHigh; i++) {
       const u = w.units[i];
-      if (u.alive && u.owner === this.human && u.type === UT.Howitzer) this.selection.add(i);
+      if (u.alive && this.mine(u.owner) && u.type === UT.Howitzer) this.selection.add(i);
     }
     this.audio?.select();
     this.hud?.onSelectionChange();
@@ -631,7 +677,7 @@ export class Game {
   selectBunkers(): void {
     this.clearSelection();
     for (const s of this.world.structures) {
-      if (s.alive && s.owner === this.human && s.type === ST.Bunker) this.selStructs.add(s.id);
+      if (s.alive && this.mine(s.owner) && s.type === ST.Bunker) this.selStructs.add(s.id);
     }
     this.audio?.select();
     this.hud?.onSelectionChange();
@@ -643,7 +689,7 @@ export class Game {
     const w = this.world;
     for (let i = 0; i < w.unitHigh; i++) {
       const u = w.units[i];
-      if (u.alive && u.owner === this.human && u.type === UT.Builder) this.selection.add(i);
+      if (u.alive && this.mine(u.owner) && u.type === UT.Builder) this.selection.add(i);
     }
     this.audio?.select();
     this.hud?.onSelectionChange();
@@ -694,7 +740,7 @@ export class Game {
       n++;
     }
     if (!n) {
-      const home = w.structures.find((s) => s.alive && s.owner === this.human && s.type === ST.Bunker);
+      const home = w.structures.find((s) => s.alive && this.mine(s.owner) && s.type === ST.Bunker);
       if (!home) return;
       sx = home.x;
       sy = home.y;
@@ -722,7 +768,7 @@ export class Game {
       }
       return;
     }
-    const own = fromMinimap ? undefined : w.structures.find((s) => s.alive && s.built && s.owner === this.human && s.type === ST.Bunker &&
+    const own = fromMinimap ? undefined : w.structures.find((s) => s.alive && s.built && this.mine(s.owner) && s.type === ST.Bunker &&
       Math.abs(s.x - x) <= s.half && Math.abs(s.y - y) <= s.half);
     if (army.length && own) {
       this.act({ t: 'garrison', player: this.human, units: army, bunker: own.id });
@@ -742,6 +788,7 @@ export class Game {
           if (s) {
             this.act({ t: 'attack', player: this.human, units: army, target: s.id, isStruct: true });
             targeted = { x: s.x, y: s.y, size: s.half };
+            this.focusFire(s);
           }
         }
       }
@@ -763,7 +810,7 @@ export class Game {
   /** Builder right-click behaviour (repair / resume construction / move). */
   builderSmart(builders: number[], x: number, y: number, queue = false): void {
     const w = this.world;
-    const s = w.structures.find((s) => s.alive && s.owner === this.human &&
+    const s = w.structures.find((s) => s.alive && this.mine(s.owner) &&
       Math.abs(s.x - x) <= s.half + 0.5 && Math.abs(s.y - y) <= s.half + 0.5);
     if (s && (!s.built || s.hp < s.maxHp)) {
       for (const b of builders) this.act({ t: 'repair', player: this.human, builder: b, struct: s.id });
@@ -788,11 +835,11 @@ export class Game {
     let pick: { id: number; d: number } | null = null;
     for (let i = 0; i < w.unitHigh; i++) {
       const u = w.units[i];
-      if (!u.alive || u.owner !== this.human || u.inside >= 0 || u.type === UT.Builder || u.type === UT.Howitzer) continue;
+      if (!u.alive || !this.mine(u.owner) || u.inside >= 0 || u.type === UT.Builder || u.type === UT.Howitzer) continue;
       const d = Math.hypot(u.x - x, u.y - y) - u.radius;
       if (d < 1 && (!pick || d < pick.d)) pick = { id: i, d };
     }
-    const cap = w.garrisonCapacity(this.human);
+    const cap = w.garrisonCapacity(this.focus);
     const bunker = this.selectedBunkers().map((id) => w.structures[id]).filter((s) => s.built && w.garrisonOf(s).length < cap)
       .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
     if (!pick || !bunker) {
@@ -836,9 +883,16 @@ export class Game {
       this.effects.marker(s.x, s.y, 'attack', s.half);
       this.audio?.order();
       this.action('attack');
+      this.focusFire(s);
       return;
     }
     this.commandAttackMove(x, y, queue);
+  }
+
+  /** The army was told to shoot one building. With enemy soldiers around that is rarely what a new player wants. */
+  private focusFire(s: { x: number; y: number }): void {
+    const w = this.world;
+    if (w.units.some((u) => u.alive && u.type !== UT.Builder && !w.allied(u.owner, this.human) && Math.hypot(u.x - s.x, u.y - s.y) < TIPS.dangerRadius && this.unitVisible(u.id))) this.action('focus');
   }
 
   /** Stop, or stand still with `hold`. */
@@ -890,10 +944,12 @@ export class Game {
 
   /** The builder that would call a nuke at (x, y): the nearest one, like the simulation picks. -1 when there is none. */
   nukeCaller(x: number, y: number): number {
+    const w = this.world;
+    const armed = this.commanded.filter((p) => w.players[p].nukes > 0);
     let best = -1;
     let bestD = Infinity;
-    for (const u of this.world.units) {
-      if (!u.alive || u.owner !== this.human || u.type !== UT.Builder) continue;
+    for (const u of w.units) {
+      if (!u.alive || u.type !== UT.Builder || !(armed.length ? armed.includes(u.owner) : this.mine(u.owner))) continue;
       const d = Math.hypot(u.x - x, u.y - y);
       if (d < bestD) {
         bestD = d;
@@ -920,7 +976,8 @@ export class Game {
   }
 
   commandNuke(x: number, y: number): boolean {
-    const ok = this.act({ t: 'nuke', player: this.human, x, y });
+    const caller = this.nukeCaller(x, y);
+    const ok = this.act({ t: 'nuke', player: caller < 0 ? this.focus : this.world.units[caller].owner, x, y });
     if (!ok) this.audio?.error();
     return ok;
   }
@@ -938,7 +995,7 @@ export class Game {
       unitVisible: this.unitDrawn,
       fogCanvas: r.fogCanvas,
       nukes: w.nukes.map((n) => ({ x: n.x, y: n.y, frac: 0 })),
-      rallies: w.structures.filter((s) => s.alive && s.owner === this.human && s.rallyX >= 0).map((s) => ({ x: s.rallyX, y: s.rallyY })),
+      rallies: w.structures.filter((s) => s.alive && this.mine(s.owner) && s.rallyX >= 0).map((s) => ({ x: s.rallyX, y: s.rallyY })),
       pings: this.pings,
     };
     this.minimap.draw(w, this.cam, view, r.time);
