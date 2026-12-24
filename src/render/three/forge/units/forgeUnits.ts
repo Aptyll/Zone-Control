@@ -162,7 +162,7 @@ export class ForgeUnits {
     }
     this.x[i] = x;
     this.y[i] = y;
-    // a unit on its way out of a hangar is drawn on a path of its own
+    // a unit on its way in or out of a bunker is drawn on a path of its own
     const speed = walk ? walk.speed : Math.hypot(u.x - u.px, u.y - u.py) * SIM_HZ;
     const facing = walk ? walk.yaw : u.facing;
     this.sinceShot[i] += dt;
@@ -207,8 +207,8 @@ export class ForgeUnits {
     return c.start + (c.loop ? f % c.frames : Math.min(f, c.frames - 0.001));
   }
 
-  /** `height` is how far off the floor it stands. */
-  draw(i: number, x: number, y: number, col: readonly number[], shade: number, height = 0): void {
+  /** `quiet` leaves out its muzzle flash. */
+  draw(i: number, x: number, y: number, col: readonly number[], shade: number, quiet = false): void {
     const type = this.seen[i];
     const l = this.layers[type]!;
     const { clips, fps, sockets } = l.asset.meta;
@@ -235,26 +235,14 @@ export class ForgeUnits {
     const w = wb / Math.max(1e-5, wa + wb);
     const s = this.size(type);
     const flash = (this.flash[i] / F.hitFlash.seconds) * F.hitFlash.strength;
-    l.add(x, height, y, s, this.yaw[i], a, b, w, flash, col, shade * (1 - (((i * 37) % 17) / 17) * F.variation));
+    l.add(x, 0, y, s, this.yaw[i], a, b, w, flash, col, shade * (1 - (((i * 37) % 17) / 17) * F.variation));
 
     if (this.px < 9 || shade < 1) return;
     const cs = Math.cos(this.yaw[i]) * s;
     const sn = Math.sin(this.yaw[i]) * s;
-    const mz = F.muzzle[type];
-    for (const t0 of mz.shots) {
-      const t = this.sinceShot[i] - t0;
-      if (t < 0 || t > F.muzzleSeconds) continue;
+    if (!quiet) {
       const p = sockets.muzzle[Math.floor(fFire)];
-      const k = 1 - (t / F.muzzleSeconds) * 0.6;
-      const wx = x + p[0] * cs - p[2] * sn;
-      const wz = y + p[0] * sn + p[2] * cs;
-      const wy = height + p[1] * s;
-      const c = rgb(mz.color);
-      const dx = Math.cos(this.yaw[i]) * mz.length * k;
-      const dz = Math.sin(this.yaw[i]) * mz.length * k;
-      this.sprites.add(SPRITE.Soft, wx - dx * 0.1, wy, wz - dz * 0.1, wx + dx, wy, wz + dz, mz.width * 1.5 * k, c, 0.9);
-      this.sprites.add(SPRITE.Soft, wx, wy, wz, wx + dx * 0.55, wy, wz + dz * 0.55, mz.width * 0.7, [1, 1, 1], 0.9);
-      this.sprites.add(SPRITE.Soft, wx, wy, wz, wx, wy, wz, mz.width * 4.5 * k, c, 0.35);
+      this.muzzle(type, this.sinceShot[i], x + p[0] * cs - p[2] * sn, p[1] * s, y + p[0] * sn + p[2] * cs, this.yaw[i]);
     }
     if (type === UT.Raider) {
       const jet = F.jet;
@@ -264,13 +252,30 @@ export class ForgeUnits {
         const p = sockets[key][f];
         const wx = x + p[0] * cs - p[2] * sn;
         const wz = y + p[0] * sn + p[2] * cs;
-        const wy = height + p[1] * s;
+        const wy = p[1] * s;
         const L = jet.length * power;
         const ex = wx - Math.cos(this.yaw[i]) * L;
         const ez = wz - Math.sin(this.yaw[i]) * L;
         this.sprites.add(SPRITE.Soft, wx, wy, wz, ex, wy - L * 0.3, ez, jet.width * (0.7 + 0.5 * power), rgb(jet.color), 0.75 * power + 0.1);
         this.sprites.add(SPRITE.Soft, wx, wy, wz, wx + (ex - wx) * 0.45, wy - L * 0.13, wz + (ez - wz) * 0.45, jet.width * 0.6, rgb(jet.core), 0.9 * power);
       }
+    }
+  }
+
+  /** Muzzle flashes of one unit type's shot, `since` seconds after it was fired. Also used for guns that stick out of a bunker. */
+  muzzle(type: number, since: number, x: number, y: number, z: number, yaw: number, scale = 1): void {
+    const mz = F.muzzle[type];
+    if (this.px < 9) return;
+    for (const t0 of mz.shots) {
+      const t = since - t0;
+      if (t < 0 || t > F.muzzleSeconds) continue;
+      const k = 1 - (t / F.muzzleSeconds) * 0.6;
+      const c = rgb(mz.color);
+      const dx = Math.cos(yaw) * mz.length * k * scale;
+      const dz = Math.sin(yaw) * mz.length * k * scale;
+      this.sprites.add(SPRITE.Soft, x - dx * 0.1, y, z - dz * 0.1, x + dx, y, z + dz, scale * mz.width * 1.5 * k, c, 0.9);
+      this.sprites.add(SPRITE.Soft, x, y, z, x + dx * 0.55, y, z + dz * 0.55, scale * mz.width * 0.7, [1, 1, 1], 0.9);
+      this.sprites.add(SPRITE.Soft, x, y, z, x, y, z, scale * mz.width * 4.5 * k, c, 0.35);
     }
   }
 

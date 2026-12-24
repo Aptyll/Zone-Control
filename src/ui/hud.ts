@@ -750,16 +750,16 @@ function modeDots(mode: Mode): string {
   return teams.map((t) => `<span>${t.map((c) => `<b style="background:${c}"></b>`).join('')}</span>`).join('');
 }
 
-/** A small hangar seen from above: a square body with its open door at the bottom. */
+/** A small bunker seen from above: an eight-sided body with its door at the bottom. */
 function bunkerIcon(color: string): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = c.height = 52;
   c.style.width = c.style.height = '26px';
   const x = c.getContext('2d')!;
   x.fillStyle = color;
-  x.fillRect(9, 9, 34, 22);
-  x.fillRect(9, 31, 9, 12);
-  x.fillRect(34, 31, 9, 12);
+  x.beginPath();
+  for (const [px, py] of [[17, 7], [35, 7], [45, 17], [45, 33], [35, 43], [32, 43], [32, 34], [20, 34], [20, 43], [17, 43], [7, 33], [7, 17]]) x.lineTo(px, py);
+  x.fill();
   return c;
 }
 

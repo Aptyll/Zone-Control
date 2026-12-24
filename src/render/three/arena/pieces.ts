@@ -8,11 +8,12 @@ import { ARENA } from './style';
 
 const B = ARENA.building;
 
-/** How a surface takes color: its own, team paint, a steady light, a team light, a team light that fills up with uv.x, a roof symbol, or a glowing gem. */
-export const KIND = { Plain: 0, Paint: 1, Light: 2, TeamLight: 3, Meter: 4, Symbol: 5, Gem: 6 } as const;
+/** How a surface takes color: its own, team paint, a steady light, a team light, a team light that fills up with uv.x, a roof symbol, a glowing gem, or a bunker slit whose light has the number uv.x. */
+export const KIND = { Plain: 0, Paint: 1, Light: 2, TeamLight: 3, Meter: 4, Symbol: 5, Gem: 6, Slit: 7 } as const;
 
 export const white = '#ffffff';
 const f = (v: number) => v.toFixed(4);
+const rgbOf = (color: string) => { const c = new Color(color); return `vec3(${f(c.r)}, ${f(c.g)}, ${f(c.b)})`; };
 
 /** Bakes a surface kind and color into a geometry so many parts can share one material and one draw call. */
 export function part(geo: BufferGeometry, kind: number, color: string = white, pos: [number, number, number] = [0, 0, 0]): BufferGeometry {
@@ -71,54 +72,6 @@ export function regular(sides: number, r: number, turn = 0): number[][] {
 function arrow(z: number, w: number, y: number): BufferGeometry {
   const t = 0.13;
   return plan([[-w, z], [0, z + w * 0.72], [w, z], [w, z + t], [0, z + w * 0.72 + t], [-w, z + t]], 0.03, 0.005).translate(0, y, 0);
-}
-
-/** Outline of the hangar model from its center: half its footprint, then its real edges with the plinth and the ramp. */
-export const HANGAR = { half: 3, side: 3.35, front: 4.35, back: 3.4 };
-
-/**
- * The bunker: a 6 by 6 hangar. +z is the open front. The camera tilt hides a door that faces away,
- * so every hangar opens toward the camera whatever side of the board it stands on.
- */
-export function hangarGeometry(): BufferGeometry {
-  const wall = () => profile([[-3, 0], [-3, 1.7], [-2.3, 2.75], [0.5, 2.95], [1.25, 2.7], [3.15, 0.75], [3.3, 0]], 0.75);
-  const roof = [
-    part(plan(plate(3.05, -2.45, 1.3, 0.55), 0.36, 0.08), KIND.Plain, B.trim),
-    part(plan(plate(2.75, -2.15, 1.0, 0.4), 0.16), KIND.Paint, white, [0, 0.32, 0]),
-    part(new PlaneGeometry(2.95, 2.95).rotateX(-Math.PI / 2), KIND.Symbol, B.icon, [0, 0.5, -0.57]),
-  ];
-  // slim vents either side of the symbol break up the painted panel
-  for (const s of [-1, 1]) for (const [x, d] of [[1.95, 1.9], [2.2, 1.5]]) roof.push(part(new BoxGeometry(0.09, 0.03, d), KIND.Plain, B.trim, [s * x, 0.485, -0.57]));
-  const parts = roof.map((g) => g.rotateX(-0.035).translate(0, 2.86, 0));
-
-  parts.push(part(plan(plate(3.35, -3.4, 3.5, 0.4), 0.16), KIND.Plain, B.trim));
-  parts.push(part(profile([[-3.05, 0], [-3.05, 1.6], [-2.35, 2.7], [-1.6, 2.8], [-1.6, 0]], 5), KIND.Plain, B.shell));
-  // the deck runs from darkness under the roof into the light, which makes it read as an opening
-  const deck = part(new PlaneGeometry(4.6, 5, 1, 8).rotateX(-Math.PI / 2), KIND.Plain, B.deck, [0, 0.18, 0.95]);
-  const dark = new Color(B.deckDark);
-  const lit = new Color(B.deck);
-  const pos = deck.getAttribute('position');
-  const tint = deck.getAttribute('aTint');
-  for (let i = 0; i < pos.count; i++) {
-    const k = Math.max(0, Math.min(1, (pos.getZ(i) - 0.4) / 2.6));
-    const c = dark.clone().lerp(lit, k);
-    tint.setXYZ(i, c.r, c.g, c.b);
-  }
-  parts.push(deck);
-  parts.push(part(profile([[3.3, 0], [3.3, 0.14], [4.35, 0.02], [4.35, 0]], 4.5, 0.005), KIND.Plain, B.deck));
-  for (let i = 0; i < 4; i++) parts.push(part(arrow(1.1 + i * 0.55, 0.42, 0.185), KIND.TeamLight, ['#9a9a9a', '#b4b4b4', '#cecece', '#e8e8e8'][i]));
-  for (const s of [-1, 1]) {
-    parts.push(part(wall(), KIND.Plain, B.shell, [s * 2.68, 0, 0]));
-    parts.push(part(new BoxGeometry(0.07, 0.05, 4.4), KIND.Light, '#c4cede', [s * 2.24, 0.22, 1.1]));
-    // the team line down each arm fills up as the next unit gets ready
-    const strip = new BoxGeometry(0.16, 0.05, 2.5);
-    const uv = strip.getAttribute('uv');
-    const p = strip.getAttribute('position');
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getZ(i) / 2.5 + 0.5, 0);
-    parts.push(part(strip.rotateX(Math.atan2(1.95, 1.9)), KIND.Meter, white, [s * 2.68, 1.8, 2.24]));
-  }
-  parts.push(part(new BoxGeometry(4.3, 0.06, 0.06), KIND.Light, '#c4cede', [0, 2.86, 1.36]));
-  return join(parts);
 }
 
 /** Supply depot: three sealed canisters on a tray. */
@@ -236,33 +189,6 @@ export function gantryGeometry(): BufferGeometry {
   return join(parts);
 }
 
-/** What an elite bunker adds to its hangar: a lit frame around the roof and two swept fins on each side. */
-export function eliteGeometry(): BufferGeometry {
-  const parts: BufferGeometry[] = [];
-  const ring = plate(2.92, -2.32, 1.17, 0.48);
-  ring.forEach(([x0, z0], i) => {
-    const [x1, z1] = ring[(i + 1) % ring.length];
-    const bar = new BoxGeometry(Math.hypot(x1 - x0, z1 - z0) + 0.1, 0.14, 0.16).rotateY(-Math.atan2(z1 - z0, x1 - x0));
-    parts.push(part(bar, KIND.TeamLight, white, [(x0 + x1) / 2, 3.28, (z0 + z1) / 2]));
-  });
-  for (const s of [-1, 1]) for (const [z, k] of [[-1.7, 1], [0.1, 0.8]]) {
-    const fin = join([
-      part(plan([[0, -0.75 * k], [1.15 * k, -1.35 * k], [1.15 * k, -0.95 * k], [0, 0.55 * k]], 0.3, 0.05), KIND.Paint, white),
-      part(new BoxGeometry(0.09, 0.07, 0.42 * k), KIND.TeamLight, white, [1.15 * k, 0.3, -1.15 * k]),
-    ]);
-    parts.push((s < 0 ? mirror(fin) : fin).translate(s * 3.0, 2.2, z));
-  }
-  return join(parts);
-}
-
-/** A retired bunker: the door is shut, so nothing comes out any more. */
-export function shutterGeometry(): BufferGeometry {
-  const slope = Math.atan2(2.45, 1.85);
-  const parts = [part(new BoxGeometry(4.5, 0.12, 3.1), KIND.Plain, B.shell)];
-  for (let i = -2; i <= 2; i++) parts.push(part(new BoxGeometry(4.5, 0.1, 0.1), KIND.Plain, B.trim, [0, 0.09, i * 0.56]));
-  return join(parts.map((g) => g.rotateX(slope).translate(0, 1.55, 2.3)));
-}
-
 /** What an upgraded depot adds: a lit strap across its canisters. */
 export function depotUpgradeGeometry(): BufferGeometry {
   return join([
@@ -271,21 +197,6 @@ export function depotUpgradeGeometry(): BufferGeometry {
     part(new BoxGeometry(0.9, 0.05, 0.12), KIND.TeamLight, white, [-1.15, 1.36, 0]),
     part(new BoxGeometry(0.9, 0.05, 0.12), KIND.TeamLight, white, [1.15, 1.36, 0]),
   ]);
-}
-
-/** Flips a shape left to right and keeps its faces pointing outward. */
-function mirror(g: BufferGeometry): BufferGeometry {
-  g.scale(-1, 1, 1);
-  for (const a of Object.values(g.attributes)) {
-    for (let i = 0; i < a.count; i += 3) {
-      for (let c = 0; c < a.itemSize; c++) {
-        const t = a.getComponent(i + 1, c);
-        a.setComponent(i + 1, c, a.getComponent(i + 2, c));
-        a.setComponent(i + 2, c, t);
-      }
-    }
-  }
-  return g;
 }
 
 /** The central watchtower: neutral, with a ring that takes the color of whoever holds it. */
@@ -320,12 +231,12 @@ export function pieceMaterial(symbols: Texture): MeshStandardMaterial {
     s.uniforms.uSym = { value: symbols };
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute vec4 aTint; attribute vec4 iTeam; attribute vec2 iInfo;
-        varying vec4 vTint; varying vec4 vTeam; varying vec2 vInfo; varying vec2 vAt;`)
+        attribute vec4 aTint; attribute vec4 iTeam; attribute vec3 iInfo;
+        varying vec4 vTint; varying vec4 vTeam; varying vec3 vInfo; varying vec2 vAt;`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTint = aTint; vTeam = iTeam; vInfo = iInfo; vAt = uv;');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec4 vTint; varying vec4 vTeam; varying vec2 vInfo; varying vec2 vAt;
+        varying vec4 vTint; varying vec4 vTeam; varying vec3 vInfo; varying vec2 vAt;
         uniform sampler2D uSym;
         vec3 gLight;`)
       .replace('#include <map_fragment>', /* glsl */ `
@@ -340,6 +251,9 @@ export function pieceMaterial(symbols: Texture): MeshStandardMaterial {
           own = vec3(0.0);
         } else if (kind == ${KIND.Symbol}) {
           if (texture2D(uSym, vec2((vAt.x + vInfo.x) / ${f(SYMBOLS)}, 1.0 - vAt.y)).a < 0.5) discard;
+        } else if (kind == ${KIND.Slit}) {
+          own = vec3(0.0);
+          if (mod(floor(vInfo.z / exp2(floor(vAt.x - 0.5)) + 0.01), 2.0) > 0.5) gLight = ${rgbOf(B.slit)};
         } else if (kind == ${KIND.Gem}) {
           own = vTeam.rgb * ${f(ARENA.crystal.body)};
           gLight = vTeam.rgb * ${f(ARENA.crystal.glow)};
@@ -361,7 +275,7 @@ export class PieceLayer {
     this.mesh = new InstancedMesh(geometry, material, capacity);
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this.team = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
-    this.info = new InstancedBufferAttribute(new Float32Array(capacity * 2), 2).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
+    this.info = new InstancedBufferAttribute(new Float32Array(capacity * 3), 3).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
     geometry.setAttribute('iTeam', this.team);
     geometry.setAttribute('iInfo', this.info);
     this.mesh.castShadow = this.mesh.receiveShadow = shadows;
@@ -372,15 +286,15 @@ export class PieceLayer {
     this.n = 0;
   }
 
-  /** `tone` darkens the whole piece. `symbol` and `fill` drive the hangar's roof and its arm lights. */
-  add(x: number, y: number, z: number, scale: number, rise: number, yaw: number, col: readonly number[], tone: number, symbol = 0, fill = 1): void {
+  /** `tone` darkens the whole piece. `symbol` and `fill` drive a bunker's roof and its next-unit lights, `slits` has one bit per lit slit. */
+  add(x: number, y: number, z: number, scale: number, rise: number, yaw: number, col: readonly number[], tone: number, symbol = 0, fill = 1, slits = 0): void {
     if (this.n >= this.capacity) return;
     const m = this.mesh.instanceMatrix.array as Float32Array;
     const c = Math.cos(yaw) * scale;
     const s = Math.sin(yaw) * scale;
     m.set([c, 0, s, 0, 0, scale * rise, 0, 0, -s, 0, c, 0, x, y, z, 1], this.n * 16);
     (this.team.array as Float32Array).set([col[0], col[1], col[2], tone], this.n * 4);
-    (this.info.array as Float32Array).set([symbol, fill], this.n * 2);
+    (this.info.array as Float32Array).set([symbol, fill, slits], this.n * 3);
     this.n++;
   }
 
@@ -396,55 +310,33 @@ export class PieceLayer {
   }
 }
 
-/** Half size of the floor patch around a hangar, and how far its center sits in front of the building. */
-const APRON = 9;
-export const APRON_AHEAD = 2.4;
+/** Half size of the floor patch around a bunker. */
+const APRON = 6;
 
-/** What a hangar does to the floor around it: contact shade, and with a `runway` also light from the door and arrows that lead out. */
-export function apronLayer(capacity: number, runway = true): PieceLayer {
-  const D = ARENA.door;
+/** Soft shade on the floor around a bunker, so it sits on the board. */
+export function apronLayer(capacity: number): PieceLayer {
   const mat = new ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { uLight: { value: new Color(B.light) } },
     vertexShader: /* glsl */ `
       attribute vec4 iTeam;
-      attribute vec2 iInfo;
-      varying vec4 vTeam;
+      varying float vTone;
       varying vec2 vP;
-      varying float vOpen; // 0 when the door is shut: no light and no arrows
       void main() {
-        vTeam = iTeam;
-        vOpen = iInfo.y;
-        vP = position.xz + vec2(0.0, ${f(APRON_AHEAD)});
+        vTone = iTeam.a;
+        vP = position.xz;
         gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: /* glsl */ `
-      uniform vec3 uLight;
-      varying vec4 vTeam;
+      varying float vTone;
       varying vec2 vP;
-      varying float vOpen;
       void main() {
-        // contact shade around the plinth
-        vec2 d = max(abs(vP - vec2(0.0, 0.05)) - vec2(3.0, 3.1), 0.0);
-        float shade = ${f(D.contact)} * pow(1.0 - smoothstep(0.0, 2.6, length(d)), 1.6);
-        // light spreading from the door
-        float t = clamp((vP.y - 3.9) / 5.0, 0.0, 1.0);
-        float u = abs(vP.x) / mix(2.2, 3.7, t);
-        float spill = step(3.9, vP.y) * pow(1.0 - t, 1.8) * pow(max(0.0, 1.0 - u * u), 1.2) * ${f(runway ? D.spill : 0)} * vOpen;
-        // arrows
-        float k = (vP.y - 4.9 + abs(vP.x) * 0.72) / 1.05;
-        float i = floor(k);
-        float w = fwidth(k);
-        float line = smoothstep(0.0, w, fract(k)) * (1.0 - smoothstep(0.17, 0.17 + w, fract(k)));
-        float a = line * step(0.0, i) * step(i, 3.0) * (1.0 - smoothstep(0.62, 0.66, abs(vP.x))) * (0.95 - 0.24 * i) * ${f(runway ? D.arrows : 0)} * vOpen;
-        // layered back to front, premultiplied: shade, light, arrows
-        vec4 c = vec4(0.0, 0.0, 0.0, shade);
-        c = vec4(uLight, 1.0) * spill + c * (1.0 - spill);
-        c = vec4(vTeam.rgb, 1.0) * a + c * (1.0 - a);
-        if (c.a < 0.003) discard;
-        gl_FragColor = vec4(c.rgb / c.a, c.a * vTeam.a);
-        #include <colorspace_fragment>
+        // distance to an octagon
+        vec2 q = abs(vP);
+        float d = max(max(q.x, q.y), (q.x + q.y) * 0.7071) - 3.2;
+        float shade = ${f(ARENA.contact.building)} * pow(1.0 - smoothstep(0.0, 2.4, d), 1.6);
+        if (shade < 0.003) discard;
+        gl_FragColor = vec4(0.0, 0.0, 0.0, shade * vTone);
       }`,
   });
   const l = new PieceLayer(new PlaneGeometry(APRON * 2, APRON * 2).rotateX(-Math.PI / 2), mat, capacity, false);
