@@ -4,8 +4,8 @@
   "name": "zone-control-matches",
   "main": "worker.ts",
   "compatibility_date": "2026-12-01",
-  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "MatchRoom" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MatchRoom"] }],
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "MatchRoom" }, { "name": "QUEUE", "class_name": "MatchQueue" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MatchRoom", "MatchQueue"] }],
   // Pages that may open matches. localhost is always allowed.
   "vars": { "ALLOWED_ORIGINS": "https://aptyll.github.io" }
 }
