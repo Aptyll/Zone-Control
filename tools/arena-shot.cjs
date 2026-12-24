@@ -39,6 +39,8 @@ const SCENES = {
   siege: `const a=army(0,5,[4],88,104,0), b=army(1,24,[0,2,1],112,104,3.14); go(0,a,112,104); go(1,b,88,104); w.nukes.push({ owner: 0, x: 110, y: 90, launchTick: w.tick, detonateTick: w.tick + 80 }); run(+(t||75)); look(100,100,22);`,
   // FRAMES=60: light from a blast, a fire and a row of small shots, one at a time and level with the marks they should sit on
   light: `army(0,6,[0,2,1],87.5,166,0); const b=bunker(0,3,6); alone(); army(0,6,[0,2,1],80,170,0); run(2); g.view.flash.burst(87.5,178,14,[1,.45,.14],5,.5); g.view.flash.burst(100,150,4,[1,.45,.14],3,.5); look(87.5,163,24);`,
+  // a small army has walked out and come part of the way back; FRAMES=120 shows the fog open and close
+  fog: `g.noFog=false; g.revealAll=false; bunker(0,3,5); bunker(1,5,4); const ids=army(0,8,[0,1,2],90,130,0); w.issue({t:'move',player:0,units:ids,x:150,y:120,attack:false}); run(250); w.issue({t:'move',player:0,units:ids,x:118,y:112,attack:false}); run(+(t||150)); look(104,120,11);`,
   // with HUD=1: the four faces of the bottom console
   army: `army(0,30,[0,1,2],55,170,0); run(5); g.selectArmy(); look(50,170,14); run(12);`,
   builder: `w.players[0].minerals=1200; g.selectBuilders(); run(12);`,
@@ -57,7 +59,7 @@ const SCENES = {
     p.on('pageerror', (e) => console.log(scene, 'pageerror', e.message));
     await p.addInitScript(() => { let s = 7; Math.random = () => ((s = (s * 16807) % 2147483647) / 2147483647); });
     await p.goto(`${url}/?renderer=${RENDERER}&autostart=normal&mode=ffa&seed=5${HUD ? '' : '&nofog'}`);
-    await p.waitForFunction((three) => window.game && (!three || (window.game.view.infantry && window.game.view.siege.ready)), RENDERER === 'three', { timeout: 90000 });
+    await p.waitForFunction((three) => window.game?.view && (!three || (window.game.view.infantry && window.game.view.siege.ready)), RENDERER === 'three', { timeout: 90000 });
     await p.mouse.move(+W / 2, +H / 2); // keep the pointer off the screen edge, which scrolls the camera
     await p.evaluate(({ setup, hud, t }) => {
       const g = window.game;
