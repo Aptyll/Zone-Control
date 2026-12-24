@@ -126,6 +126,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-24: Big fights cost less at the same look: unit shadows are cast from coarser models, every effect is loaded before the match so the first nuke does not stutter, and the minimap's unit dots redraw 15 times a second. Before and after numbers in visuals/performance.md, section 2. (Performance thread.)
 - 2026-12-24: Added a frame rate display (F3 or `?fps`) and a performance test (`?bench`) whose results can be copied and sent, and made the fog of war update three to four times faster with identical results. Details in visuals/performance.md, section 15.
 - 2026-12-24: After a nuke you can see what survived about twice as soon: the smoke is gone after two seconds instead of nearly four, and the soldiers it killed share one reward number. Look only. (Claude, weak spots found after the bigger nuke.)
 - 2026-12-24: The console, minimap frame, scoreboard, start, help and end screens now match the Light Lines arena, and every command has its own icon. Same layout, looks only. The start screen's main button stays in view on small laptop windows. Guide: `docs/visuals/hud.md`. Asked for as part of getting the game ready for real players; style choices by the thread, waiting for Noah's review.

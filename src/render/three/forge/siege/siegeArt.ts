@@ -73,11 +73,14 @@ const X = new Vector3(1, 0, 0);
  */
 export class SiegeArt {
   ready = false;
+  /** Settles once the files have loaded or failed. */
+  readonly loaded: Promise<void>;
   private asset!: HowitzerAsset;
   private tanks!: TankLayer;
   private brass!: ChunkLayer;
   private shells!: InstancedMesh;
   private shade = new DecalLayer(1400, false);
+  private shift = 0;
   private rigs = new Map<number, Rig>();
   private wrecks: Wreck[] = [];
   private trails = new Map<number, { sx: number; sy: number; t: number }>();
@@ -88,7 +91,7 @@ export class SiegeArt {
   constructor(private scene: Scene, private pitch: number, private kit: FxKit, kitReady: Promise<void>) {
     this.shade.mesh.renderOrder = 1;
     scene.add(this.shade.mesh);
-    this.load(kitReady).catch((err) => console.warn('Forge Howitzer could not load, keeping the default model:', err));
+    this.loaded = this.load(kitReady).catch((err) => console.warn('Forge Howitzer could not load, keeping the default model:', err));
   }
 
   private async load(kitReady: Promise<void>): Promise<void> {
@@ -98,8 +101,18 @@ export class SiegeArt {
     this.tanks = new TankLayer(asset, 256, SIEGE.turretX);
     this.brass = casings();
     this.shells = shellMesh(200);
-    this.scene.add(...this.tanks.meshes, this.brass.mesh, this.shells);
+    this.tanks.lodShift = this.lodShift;
+    this.scene.add(...this.tanks.meshes, this.tanks.shadow, this.brass.mesh, this.shells);
     this.ready = true;
+  }
+
+  /** Levels of detail to leave out, for slow graphics cards. */
+  get lodShift(): number {
+    return this.shift;
+  }
+  set lodShift(n: number) {
+    this.shift = n;
+    if (this.ready) this.tanks.lodShift = n;
   }
 
   reset(): void {

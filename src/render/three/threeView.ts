@@ -1,5 +1,6 @@
 import {
-  CanvasTexture, DoubleSide, LinearFilter, Mesh, MeshLambertMaterial, MeshStandardMaterial, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, WebGLRenderer,
+  CanvasTexture, DoubleSide, LinearFilter, Mesh, MeshLambertMaterial, MeshStandardMaterial, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, WebGLRenderer,
+  type InstancedBufferGeometry, type InstancedMesh,
 } from 'three';
 import {
   CRYSTALS, LIMITS, MAP, NUKE, RING_SPAWN, ST, TILE, UT, WATCHTOWER, type UnitType,
@@ -109,6 +110,9 @@ export class ThreeView implements WorldView {
   /** Destroyed bunkers that already came down, because two can stand on one spot after another. */
   private fallen = new Set<number>();
   private lastTime = 0;
+  /** Resolves when the models have loaded and every shader and texture is on the graphics card, so nothing has to stop for one mid-fight. */
+  readonly warm: Promise<void>;
+  private warmed: (() => void) | null = null;
   /** Set once the infantry models have loaded. Until then units use the simple shapes in models.ts. */
   infantry: ForgeUnits | null = null;
 
@@ -150,7 +154,7 @@ export class ThreeView implements WorldView {
     this.siege = new SiegeArt(this.scene, pitch, this.kit, kitReady);
     if (this.map instanceof ArenaMap) this.life = new BunkerLife(this.map, this.kit);
     const infantry = new ForgeUnits();
-    void infantry.load().then(
+    const infantryReady = infantry.load().then(
       () => {
         this.scene.add(infantry.group);
         this.infantry = infantry;
@@ -186,6 +190,44 @@ export class ThreeView implements WorldView {
     this.scene.add(this.decals.mesh, this.fogMesh, this.glow.mesh, this.sprites.mesh, this.bars.mesh);
 
     this.buildRocks();
+    this.warm = Promise.allSettled([kitReady, this.siege.loaded, infantryReady]).then(() => this.compileAll());
+  }
+
+  /** Compiles in the background first, then asks the next frame to draw one of everything. */
+  private async compileAll(): Promise<void> {
+    if (!FORGE) this.lightMaterials();
+    await this.gl.compileAsync(this.scene, this.cam3);
+    await new Promise<void>((done) => (this.warmed = done));
+  }
+
+  /**
+   * Draws one of every layer, also the ones nothing has used yet, into a single pixel that the real frame then covers.
+   * Compiling alone is not enough: shadow shaders, textures and buffers only reach the graphics card when drawn. It has
+   * to be the real canvas, because drawing to a texture uses other shaders.
+   */
+  private drawOneOfEach(): void {
+    const undo: Array<() => void> = [];
+    this.scene.traverse((o) => {
+      const m = o as InstancedMesh;
+      if (!m.isMesh) return;
+      const { visible, count } = m;
+      const g = m.geometry as InstancedBufferGeometry;
+      const instances = g.instanceCount;
+      undo.push(() => {
+        m.visible = visible;
+        if (m.isInstancedMesh) m.count = count;
+        if (g.isInstancedBufferGeometry) g.instanceCount = instances;
+      });
+      m.visible = true;
+      if (m.isInstancedMesh) m.count = 1;
+      if (g.isInstancedBufferGeometry) g.instanceCount = 1;
+    });
+    const { width, height } = this.gl.getSize(new Vector2());
+    this.gl.setViewport(0, 0, 1, 1);
+    this.gl.render(this.scene, this.cam3);
+    this.gl.setViewport(0, 0, width, height);
+    // the other way round, because levels of detail share a geometry
+    for (const f of undo.reverse()) f();
   }
 
   get fogCanvas(): HTMLCanvasElement | null {
@@ -383,7 +425,13 @@ export class ThreeView implements WorldView {
     this.light.update(cam);
     if (!FORGE) {
       this.lightMaterials();
+      if (this.warmed) this.flash.add(cam.x, cam.y, 0.01, WHITE, 1e-4); // its shader too, see drawOneOfEach
       this.flash.render(this.gl, cam, dt);
+    }
+    if (this.warmed) {
+      this.drawOneOfEach();
+      this.warmed();
+      this.warmed = null;
     }
     this.gl.render(this.scene, this.cam3);
 

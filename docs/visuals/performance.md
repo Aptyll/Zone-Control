@@ -71,6 +71,21 @@ On frames with no simulation step the total is about 4 ms. That unevenness is fi
 | Per-frame heap allocation in steady play | Zero | [Judgment] |
 | Texture memory | Under 64 MB | [Judgment], generous for this art style |
 
+**Measured so far** [Measured, 2026-12-24, 4-core cloud machine without a graphics card, the 800-soldier scene of `tools/perf-scene.cjs` at 1080p]. Script times are from that machine and frame rate on a real graphics card is still unknown.
+
+| | Before | After |
+| --- | --- | --- |
+| Simulation, average per tick | 4.5 ms | 2.0 ms (fog and path checks, PR 57) |
+| Triangles, normal view (zoom 14) | 5.1 million | 3.5 million |
+| Triangles, closest view (zoom 24) | 5.8 million | 3.9 million |
+| Triangles, zoomed out (zoom 5 and 9) | 2.0 and 2.3 million | the same |
+| Minimap, slowest 1% of frames | 14 to 22 ms | 1 to 3 ms |
+| All script, slowest 1% of frames | 18 to 33 ms | 9 to 15 ms |
+| Shader programs first compiled during a fight | 9 | 0 |
+| Draw calls | 42 to 51 | the same |
+
+Draw calls are over the target of 30 but well under the limit, and profiles show that submitting them is a small part of the frame, so they are not the next thing to cut. What costs script time in the slowest frames varies a lot between runs here.
+
 If a measured slice exceeds its budget, fix that slice or renegotiate the table in a PR. Do not quietly borrow from the headroom.
 
 ## 3. Why Canvas 2D runs out, and what it is still good for
@@ -204,7 +219,9 @@ Implementation is a per-frame choice of which geometry and which uniforms each b
 
 **Culling.** For a top-down camera the visible area is a world-space rectangle. Skip units outside it while packing the instance buffer. At 800 units even this is optional for the GPU, but it matters for effects: do not spawn particles, texts, or sounds for off-screen events.
 
-**Minimap.** Draw units as one batch of points into a small texture, and refresh it at 5 to 10 Hz rather than every frame.
+**Shadows.** Detailed models cast their shadow from their coarsest level, as separate meshes on `SHADOW_LAYER` that only the sun's shadow camera sees.
+
+**Minimap.** The unit layer is redrawn 15 times a second and reused in between (`src/render/minimap.ts`). The original plan: draw units as one batch of points into a small texture, and refresh it at 5 to 10 Hz rather than every frame.
 
 ## 11. Getting data from the simulation to the GPU
 
@@ -256,6 +273,7 @@ How to check: record 20 seconds in the Chrome DevTools Performance panel with th
 ## 13. Avoiding hitches
 
 - **Compile every shader at load time**, behind the loading screen, and draw each one once to a tiny offscreen target so the driver finishes its work. Otherwise the first nuke freezes the game for a moment while its shader compiles. The `KHR_parallel_shader_compile` extension lets compilation finish without blocking where it is supported (three.js exposes this as `renderer.compileAsync`).
+- **How the game does it:** `ThreeView.warm` is a promise that settles once every shader is compiled and every layer has been drawn once into a single pixel of the real canvas. An offscreen target is not enough, because three.js compiles a different program for it. A new layer with its own shader is covered if it is in the scene from the start; check with `renderer.info.programs.length` before and during a fight.
 - **Upload every texture at load time.**
 - **Resize carefully.** [Researched, MDN] Changing the canvas size clears it and reallocates. Resize at most once per frame, at the start of the frame, and reallocate post-processing targets only when the size truly changed.
 - **Handle context loss.** [Researched, MDN] The GPU can drop the context when memory is short. Listen for `webglcontextlost` and `webglcontextrestored` and rebuild GPU resources. three.js handles most of this for built-in objects.
