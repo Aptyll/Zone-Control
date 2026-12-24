@@ -619,13 +619,16 @@ export const FAIR_PLAY = {
   finishPoints: 1, // taken off for every finished match
   maxPoints: 6,
   computerPartnerAt: 4, // from this many points, a player gets a computer partner instead of a person
+  reportsToQuiet: 3, // reported in this many matches: chat is off...
+  quietMatches: 3, // ...for this many finished matches
+  maxAvoid: 50, // "not my partner again" remembers this many people
 };
 
-/** Ready-made messages. Nothing can be typed, so nothing can be abusive. */
-export const QUICK_MESSAGES = {
-  partner: ['Attack here', 'Defend here', 'Fall back', 'On my way', 'I need minerals', 'Going for the center', 'Thanks!', 'Nice!', 'Sorry'],
-  everyone: ['Good luck, have fun', 'Good game'], // the first only at the start, the second only once out or at the end
-  burst: 3, // this many in a row...
-  refill: 4, // ...then one more every so many seconds
-  startWindow: 60, // seconds in which "Good luck" can be sent
+export const CHAT = {
+  maxLength: 120,
+  burst: 4, // this many messages in a row...
+  refill: 2.5, // ...then one more every so many seconds
+  repeatCost: 2, // the same message again counts this much
+  showFor: 9, // seconds a message stays on screen when the box is closed
+  history: 40, // messages kept for the open box
 };

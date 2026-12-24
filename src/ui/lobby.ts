@@ -1,9 +1,11 @@
-import { playerLook } from '../render/palette';
-import { AI, MODES, type Difficulty, type Mode } from '../config';
+import { TEAM, playerLook } from '../render/palette';
+import { AI, FAIR_PLAY, MODES, type Difficulty, type Mode } from '../config';
 import type { Game } from '../game';
 import { MAX_NAME, cleanCode, cleanName, type LobbyPlayer, type LobbyState } from '../net/protocol';
 import { MATCH_SERVER, OnlineSession, inviteLink, invitedTo, type OnlineMatch, type Problem } from '../net/session';
+import { ChatBox } from './chat';
 import type { Hud } from './hud';
+import { QuickPlay } from './quick';
 
 const MODE_TEXT: Record<Mode, { name: string; note: string }> = {
   teams: { name: 'Teams', note: 'Four pairs' },
@@ -21,7 +23,10 @@ const PROBLEMS: Record<Problem, { title: string; text: string; button: string }>
   unreachable: { title: 'No connection', text: 'We cannot reach the match server. Check your internet and try again.', button: 'Try again' },
 };
 
-/** Playing with friends: the screens before and after an online match, and the messages during one. */
+/** Where this tab remembers that its match came from the queue, for a refresh in the middle of it. */
+const QUICK_KEY = 'zc-quick';
+
+/** Playing with people: the screens before and after an online match, and the messages during one. */
 export class Lobby {
   private session: OnlineSession | null = null;
   /** The last screen drawn, so that nothing is redrawn under the mouse without a reason. */
@@ -34,6 +39,19 @@ export class Lobby {
   private covered: boolean[] | null = null;
   /** Who the seats belonged to at the last look. */
   private people: Array<string | null> = [];
+  /** Which partner commanded each seat at the last look. */
+  private commanders: number[] = [];
+  /** This match came from the queue: strangers, no lobby, and reports are heard. */
+  private quick = false;
+  /** The server passes on nothing this person writes. */
+  private quiet = false;
+  /** Seed of the match the chat belongs to: getting back into it keeps what was said. */
+  private chatting: number | null = null;
+  /** Said "not my partner again" after this match. */
+  private avoiding = false;
+  private reportedPartner = false;
+  private readonly chat: ChatBox;
+  private readonly finder: QuickPlay;
 
   constructor(private readonly game: Game, private readonly hud: Hud, root: HTMLElement) {
     this.banner.id = 'netbar';
@@ -41,16 +59,25 @@ export class Lobby {
     this.menu.className = 'panel';
     this.banner.hidden = this.menu.hidden = true;
     root.append(this.banner, this.menu);
+    this.chat = new ChatBox(root);
+    this.finder = new QuickPlay(game, hud, (code, token) => this.enter(code, undefined, token), () => this.hud.showStart());
   }
 
   // ------------------------------------------------------------------ start screen
 
-  /** The button on the start screen, or nothing when this build has no match server. */
+  /** The buttons on the start screen, or nothing when this build has no match server. */
   entry(): string {
-    return MATCH_SERVER ? `<button id="friends-btn" class="ghost-btn">${this.leftCode ? 'Back to your match' : 'Play with friends'}</button>` : '';
+    if (!MATCH_SERVER) return '';
+    return this.leftCode
+      ? '<button id="friends-btn" class="ghost-btn">Back to your match</button>'
+      : '<button id="quick-btn" class="ghost-btn" data-tip="Play with and against real people. Starts within 20 seconds">Quick match</button><button id="friends-btn" class="ghost-btn" data-tip="Send friends a link to a match of your own">Play with friends</button>';
   }
 
   bindEntry(): void {
+    document.getElementById('quick-btn')?.addEventListener('click', () => {
+      this.game.audio?.click();
+      this.finder.start();
+    });
     document.getElementById('friends-btn')?.addEventListener('click', () => {
       this.game.audio?.click();
       if (this.leftCode) this.enter(this.leftCode);
@@ -139,10 +166,21 @@ export class Lobby {
 
   // ------------------------------------------------------------------ in a room
 
-  private enter(code: string | null, create?: { mode: Mode; difficulty: Difficulty }): void {
+  /** `ticket`: what the queue gave us to get in. */
+  private enter(code: string | null, create?: { mode: Mode; difficulty: Difficulty }, ticket?: string): void {
     this.drop();
     this.leftCode = '';
-    const s = new OnlineSession(myName(), code, create);
+    if (ticket) stored(() => sessionStorage.setItem(QUICK_KEY, code!));
+    this.quick = code !== null && stored(() => sessionStorage.getItem(QUICK_KEY)) === code;
+    this.quiet = this.avoiding = this.reportedPartner = false;
+    this.chatting = null;
+    const s = new OnlineSession(myName(), code, create, ticket);
+    s.onChat = (from, to, text) => {
+      if (this.session === s) this.chat.receive(from, to, text);
+    };
+    s.onQuiet = () => {
+      this.quiet = true;
+    };
     s.loaded = () => this.game.view.ready || this.game.skipWait;
     this.session = s;
     s.onChange = () => {
@@ -159,6 +197,8 @@ export class Lobby {
     const s = this.session;
     this.session = null;
     this.banner.hidden = this.menu.hidden = true;
+    this.chat.start(null);
+    this.chatting = null;
     if (s && s.link !== 'closed') s.leave();
   }
 
@@ -166,18 +206,23 @@ export class Lobby {
     if (s.link === 'closed') {
       this.session = null;
       this.banner.hidden = this.menu.hidden = true;
+      this.chat.start(null);
       this.game.endOnline();
       if (s.problem) this.showProblem(s.problem, s.code);
       return;
     }
     if (s.match) return; // the match is on screen, and `update` watches over it
-    if (!s.lobby) {
-      const o = this.screen(`<div class="screen-card online"><h2>${s.link === 'lost' ? 'Still trying to connect...' : 'Connecting...'}</h2>
-        <button id="online-back" class="ghost-btn">Cancel</button></div>`);
+    if (s.lobby && location.href !== inviteLink(s.code)) history.replaceState(null, '', inviteLink(s.code)); // a refresh comes back here
+    if (this.quick && s.lobby?.phase === 'over') return this.again(s.code); // refreshed after the end
+    if (!s.lobby || this.quick) {
+      const html = `<div class="screen-card online"><h2>${s.link === 'lost' ? 'Still trying to connect...' : this.quick ? 'Match found' : 'Connecting...'}</h2>
+        ${this.quick ? '<p class="tag">Getting everyone in...</p>' : ''}
+        <button id="online-back" class="ghost-btn">${this.quick ? 'Leave' : 'Cancel'}</button></div>`;
+      if (html === this.shown && this.hud.overlayHas('.online')) return;
+      const o = this.screen(html);
       o.querySelector('#online-back')!.addEventListener('click', () => this.toStart());
       return;
     }
-    if (location.href !== inviteLink(s.code)) history.replaceState(null, '', inviteLink(s.code));
     if (s.lobby.phase === 'over') s.again(); // everybody has seen the end, so the room can take the next match
     else this.showLobby(s, s.lobby);
   }
@@ -249,7 +294,8 @@ export class Lobby {
   }
 
   private showProblem(why: Problem, code: string): void {
-    const p = PROBLEMS[why];
+    const lostMatch = this.quick && (why === 'missing' || why === 'started');
+    const p = lostMatch ? { title: 'This match is over', text: 'It ended, or your seat went to somebody else.', button: 'Find another match' } : PROBLEMS[why];
     const o = this.screen(`
       <div class="screen-card online">
         <h2>${p.title}</h2>
@@ -258,7 +304,8 @@ export class Lobby {
       </div>`);
     o.querySelector('#problem-btn')!.addEventListener('click', () => {
       this.game.audio?.click();
-      if (why === 'missing') {
+      if (lostMatch) this.again(code);
+      else if (why === 'missing') {
         clearAddress();
         this.showFriends();
       } else if (why === 'version') {
@@ -267,6 +314,14 @@ export class Lobby {
       } else this.enter(code);
     });
     o.querySelector('#online-back')!.addEventListener('click', () => this.toStart());
+  }
+
+  /** Out of this quick match and into the next one. */
+  private again(code: string): void {
+    this.drop();
+    clearAddress();
+    this.game.endOnline();
+    this.finder.start(code);
   }
 
   /** Out of the room and back to the first screen. */
@@ -292,7 +347,27 @@ export class Lobby {
     this.menu.hidden = true;
     this.hud.hideOverlay();
     this.game.startOnline(match);
+    this.openChat(match);
     this.update();
+  }
+
+  private openChat(match: OnlineMatch): void {
+    if (this.chatting === match.setup.seed) return;
+    this.chatting = match.setup.seed;
+    const quietNote = 'Several players reported you, so nobody can read your messages for a few matches.';
+    this.chat.start({
+      name: (i) => this.personName(i),
+      color: (i) => TEAM[i],
+      me: () => match.seat,
+      allied: (i) => this.game.world.allied(i, match.seat),
+      send: (to, text) => {
+        if (this.quiet) this.chat.note(quietNote);
+        else this.session?.say(to, text);
+      },
+      report: this.quick ? (i) => this.finder.queue.report(this.session?.code ?? '', i) : undefined,
+    });
+    if (this.quiet) this.chat.note(quietNote);
+    else if (match.sim.names.some((n, i) => n !== null && i !== match.seat)) this.chat.note('Press Enter to write to your partner, Shift+Enter to everyone.');
   }
 
   /** Ten times a second while a match is on screen. */
@@ -305,23 +380,32 @@ export class Lobby {
     const text = s.link === 'lost' && !over ? 'Connection lost. Trying to get back in...'
       : m.horizon === 0 ? 'Waiting for everyone to load'
         : progress !== null ? `Catching up ${Math.floor(100 * Math.min(1, progress))}%`
-          : m.covered && !over ? 'Taking your seat back from the AI...' : '';
+          : m.covered && !over ? 'Taking your seat back...'
+            : s.idle > FAIR_PLAY.idleWarn && !over && m.sim.world.players[m.seat].alive ? 'Still there? Move the mouse, or someone else takes over your army' : '';
     this.banner.hidden = !text;
     if (this.banner.textContent !== text) this.banner.textContent = text;
-    this.banner.classList.toggle('lost', s.link === 'lost');
+    this.banner.classList.toggle('lost', s.link === 'lost' || (s.idle > FAIR_PLAY.idleWarn && !!text));
     this.banner.style.setProperty('--done', `${progress === null ? 0 : 100 * Math.min(1, progress)}%`);
 
     if (progress !== null || m.horizon === 0) return;
     const now = m.sim.names.map((_, i) => m.sim.isAI(i));
+    const { players } = m.sim.world;
     if (this.covered && !over) {
       m.sim.names.forEach((name, i) => {
-        if (name === null || i === m.seat || now[i] === this.covered![i] || !m.sim.world.players[i].alive) return;
+        if (name === null || i === m.seat || !players[i].alive) return;
+        const by = players[i].commander;
+        // my own partner: the game itself says so
+        if (by !== this.commanders[i] && !now[i] && !this.covered![i] && players[i].team !== players[m.seat].team) {
+          return this.hud.notice(by === i ? `${this.nameOf(m, i)} is back` : `${this.nameOf(m, i)} left. ${this.nameOf(m, by)} commands both armies`, 'info');
+        }
+        if (now[i] === this.covered![i]) return;
         if (this.people[i] === null) return this.hud.notice(`${this.nameOf(m, i)} joined and takes over from the AI`, 'good');
         this.hud.notice(now[i] ? `${this.nameOf(m, i)} dropped out. AI is covering` : `${this.nameOf(m, i)} is back`, now[i] ? 'warn' : 'good');
       });
     }
     this.covered = now;
     this.people = [...m.sim.names];
+    this.commanders = players.map((p) => p.commander);
   }
 
   /** The person in this seat, or null for a computer player. */
@@ -347,7 +431,7 @@ export class Lobby {
         <button data-do="help" class="ghost-btn">Controls</button>
         <button data-do="leave" class="ghost-btn">Leave match</button>
       </div>
-      <p class="small muted">If you leave, an AI takes over. The match link lets you come back.</p>`;
+      <p class="small muted">${this.hasPartner() ? 'If you leave, your partner takes over your army.' : 'If you leave, an AI takes over.'} ${this.quick ? 'You can come back from the start screen.' : 'The match link lets you come back.'}</p>`;
     this.menu.querySelectorAll<HTMLElement>('[data-do]').forEach((b) => b.addEventListener('click', () => {
       this.menu.hidden = true;
       if (b.dataset.do === 'leave') return this.toStart();
@@ -364,8 +448,25 @@ export class Lobby {
     return open;
   }
 
+  /** The seat of the person this player teamed up with, or -1. */
+  private partnerSeat(): number {
+    const m = this.game.online;
+    if (!m) return -1;
+    return m.sim.names.findIndex((n, i) => n !== null && i !== m.seat && m.sim.world.allied(i, m.seat));
+  }
+
+  private hasPartner(): boolean {
+    const i = this.partnerSeat();
+    return i >= 0 && !this.game.online!.sim.isAI(i) && this.game.world.players[i].commander === i;
+  }
+
   /** The buttons under the results of an online match. While others still play, there is no lobby to go back to. */
   endButtons(over: boolean): string {
+    if (this.quick) {
+      return over
+        ? '<button id="next-btn" class="big-btn">Play again</button><button id="menu-btn" class="ghost-btn">Leave</button>'
+        : '<button id="watch-btn" class="big-btn">Keep watching</button><button id="next-btn" class="ghost-btn">Find another match</button><button id="menu-btn" class="ghost-btn">Leave</button>';
+    }
     return over
       ? '<button id="again-btn" class="big-btn">Back to the lobby</button><button id="menu-btn" class="ghost-btn">Leave</button>'
       : '<button id="watch-btn" class="big-btn">Keep watching</button><button id="menu-btn" class="ghost-btn">Leave match</button>';
@@ -373,6 +474,11 @@ export class Lobby {
 
   bindEnd(): void {
     this.closeMenu();
+    if (this.quick) this.rateRow();
+    document.getElementById('next-btn')?.addEventListener('click', () => {
+      this.game.audio?.click();
+      this.again(this.session?.code ?? '');
+    });
     document.getElementById('again-btn')?.addEventListener('click', () => {
       const s = this.session;
       if (!s?.lobby) return this.toStart();
@@ -384,6 +490,39 @@ export class Lobby {
     });
     document.getElementById('menu-btn')!.addEventListener('click', () => this.toStart());
     document.getElementById('watch-btn')?.addEventListener('click', () => this.hud.hideOverlay());
+  }
+
+  /** Under the results of a quick match: what this player thinks of the partner. Only the server hears it. */
+  private rateRow(): void {
+    const { queue } = this.finder;
+    if (this.game.world.winner >= 0) queue.collectCard();
+    const seat = this.partnerSeat();
+    const code = this.session?.code;
+    if (seat < 0 || !code) return;
+    const row = document.createElement('div');
+    row.className = 'partner-row';
+    row.innerHTML = `<span>Your partner was <b>${this.personName(seat)}</b></span>
+      <button data-tip="You can still meet as opponents. They are not told">Not my partner again</button>
+      <button data-tip="For insults or ruining the match on purpose. Reports in several matches switch their chat off">Report</button>`;
+    const [avoid, report] = row.querySelectorAll('button');
+    const draw = () => {
+      avoid.classList.toggle('on', this.avoiding);
+      avoid.setAttribute('aria-pressed', String(this.avoiding));
+      report.disabled = this.reportedPartner;
+      report.textContent = this.reportedPartner ? 'Reported' : 'Report';
+    };
+    draw();
+    avoid.addEventListener('click', () => {
+      this.avoiding = !this.avoiding;
+      queue.avoid(code, seat, this.avoiding);
+      draw();
+    });
+    report.addEventListener('click', () => {
+      this.reportedPartner = true;
+      queue.report(code, seat);
+      draw();
+    });
+    document.querySelector('.screen-card.end .screen-actions')!.before(row);
   }
 }
 

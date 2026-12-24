@@ -11,7 +11,7 @@ import {
 
 /** Address of the match server, set when the game is built. Empty: online play is not offered. */
 export const MATCH_SERVER: string = import.meta.env.VITE_MATCH_SERVER ?? '';
-const version = `${PROTOCOL}.${BUILD}`;
+export const version = `${PROTOCOL}.${BUILD}`;
 
 const TICKS_PER_SECOND = SIM_HZ * GAME_SPEED;
 /** Further behind than this, the match is played quickly and silently instead of a little faster. */

@@ -12,6 +12,12 @@ export interface PlayerCard {
   rating: Rating;
   games: number;
   leavePoints: number;
+  /** Ids of people this player does not want as a partner again. */
+  avoid: string[];
+  /** Matches in which somebody reported this player, since chat was last taken away. */
+  reports: number;
+  /** Finished matches left without chat. */
+  quiet: number;
   issued: number; // seconds since 1970
 }
 
