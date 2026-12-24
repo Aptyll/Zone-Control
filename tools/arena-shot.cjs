@@ -92,7 +92,7 @@ const SCENES = {
   start: `g.playing=false; g.hud.showStart();`,
   help: `g.hud.showHelp();`,
   end: `real(120); run(12); g.hud.showEnd(0);`,
-  lost: `real(120); run(12); g.hud.showEnd(1);`,
+  lost: `real(120); run(12); g.hud.showEnd(w.mode==='teams'?2:1);`,
   match: `real(+(t||240)); run(12); look(100,100,5.5); run(1);`,
 };
 
@@ -106,8 +106,8 @@ const SCENES = {
     p.on('pageerror', (e) => console.log(scene, 'pageerror', e.message));
     await p.addInitScript(() => { let s = 7; Math.random = () => ((s = (s * 16807) % 2147483647) / 2147483647); });
     await p.goto(`${url}/?renderer=${RENDERER}&autostart=normal&mode=${MODE}&seed=5${HUD ? '' : '&nofog'}`);
-    await p.waitForFunction((three) => window.game?.view && (!three || (window.game.view.infantry && window.game.view.siege.ready)), RENDERER === 'three', { timeout: 90000 });
-    await p.waitForFunction(() => !window.game.waiting && document.getElementById('boot').classList.contains('gone'), null, { timeout: 90000 }); // the loading screen clears only while the match runs
+    await p.waitForFunction((three) => window.game?.view && (!three || (window.game.view.infantry && window.game.view.siege.ready)) && !window.game.waiting, RENDERER === 'three', { timeout: 90000 });
+    await p.waitForFunction(() => document.getElementById('boot').classList.contains('gone'), null, { timeout: 90000 }); // the loading screen clears only while the match runs
     await p.mouse.move(+W / 2, +H / 2); // keep the pointer off the screen edge, which scrolls the camera
     await p.evaluate(({ setup, hud, t }) => {
       const g = window.game;

@@ -81,7 +81,7 @@ export const STEPS: StepDef[] = [
   },
   {
     id: 'crystal',
-    text: 'Crystals are free minerals. Move your army onto the glowing crystal.',
+    text: 'Crystals are free minerals. {RMB} Right-click this one with your army.',
     nudge: selectArmyFirst,
     enter: (c) => {
       c.mem.crystal = placeCrystal(c.world);
@@ -95,7 +95,7 @@ export const STEPS: StepDef[] = [
   },
   {
     id: 'rally',
-    text: 'Press {2} to select your bunker, then {RMB} right-click the ground. New soldiers will walk there.',
+    text: 'Press {2} to select your bunker, then {RMB} right-click the ground. New soldiers will gather there.',
     tasks: [
       { label: '{2} Select bunker', done: (c) => c.host.bunkersSelected() || c.acted('bunkers') },
       { label: '{RMB} Set rally point', done: (c) => c.acted('rally') },
@@ -119,15 +119,14 @@ export const STEPS: StepDef[] = [
   },
   {
     id: 'build',
-    text: `Press {Z}, then {LMB} click inside the glowing square to build a bunker. Inner tiles make stronger soldiers.`,
+    text: `Press {Z}, then {LMB} click inside the glowing square to build a bunker. The symbol on the floor shows who it makes: these are ${UNIT_STATS[RING_SPAWN[1]].plural}. This one is on us, normally it costs ${STRUCT_STATS[ST.Bunker].cost.toLocaleString('en-US')} minerals.`,
     nudge: (c) => (c.host.selectionHasBuilder() || c.host.inputMode() === 'build' ? null : 'Press {3} first to select your Builder.'),
     tasks: [
       { label: '{Z} Bunker', done: (c) => c.host.inputMode() === 'build' || c.acted('placed') || !!newBunkerOrdered(c.world, c.tw.human, c.tw.homeBunker) },
       { label: '{LMB} Place it', done: (c) => !!newBunkerOrdered(c.world, c.tw.human, c.tw.homeBunker) },
     ],
     enter: (c) => {
-      const added = topUpMinerals(c.world, c.tw.human, STRUCT_STATS[ST.Bunker].cost);
-      if (added > 0) c.host.notice(`Training funds: +${added} minerals`, 'good');
+      topUpMinerals(c.world, c.tw.human, STRUCT_STATS[ST.Bunker].cost);
     },
     anchors: (c) => {
       const [x, y] = TUTORIAL.buildSpot;
@@ -155,8 +154,7 @@ export const STEPS: StepDef[] = [
     nudge: (c) => (c.host.upgradesOpen() ? null : 'Press {4} to open the upgrades again.'),
     enter: (c) => {
       const cost = c.world.upgradeCostFor(c.tw.human, 'weapons');
-      const added = cost > 0 ? topUpMinerals(c.world, c.tw.human, cost) : 0;
-      if (added > 0) c.host.notice(`Training funds: +${added} minerals`, 'good');
+      if (cost > 0) topUpMinerals(c.world, c.tw.human, cost);
     },
     anchors: () => [{ kind: 'hud', selector: '#cmdcard [data-up="weapons"]' }],
     done: (c) => c.saw('upgrade'),
@@ -205,7 +203,7 @@ export const STEPS: StepDef[] = [
   },
   {
     id: 'destroy',
-    text: 'Last step: destroy the enemy bunker. Select your army {1}, press {A}, then {LMB} click the bunker.',
+    text: 'Last step: destroy the enemy bunker. Select your army {1}, press {A}, then {LMB} click the ground beside the bunker. They fight its soldiers first, then the bunker.',
     nudge: selectArmyFirst,
     enter: (c) => {
       const eb = c.world.structById(c.tw.enemyBunker);

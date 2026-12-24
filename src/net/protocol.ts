@@ -10,6 +10,12 @@ import type { Command } from '../sim/world';
  * See docs/design/online.md.
  */
 
+/**
+ * Raise this with every change that makes the same orders play out differently: rules, numbers, computer players or
+ * these messages.
+ */
+export const PROTOCOL = 2;
+
 /** Simulation ticks per message from the server's clock. */
 export const TURN_TICKS = 2;
 /** How often a browser reports how far it is, in real milliseconds. */
@@ -24,12 +30,24 @@ export interface MatchSetup {
   /** For computer players, also the ones covering for somebody who dropped out. */
   difficulty: Difficulty;
   seed: number;
-  /** Name of the person in each seat, or null for a computer player. */
-  seats: Array<string | null>;
+  /** Who sits where when the match begins. `MatchSim.names` knows who sits there now. */
+  seats: Array<{ name: string } | { ai: Difficulty }>;
 }
 
-/** Something that happens on an exact tick: a player's order, or a computer player taking over or handing back a seat. */
-export type Order = Command | { t: 'control'; player: number; ai: boolean };
+/**
+ * A seat changes hands. With `ai`, somebody covers for its person: the partner in seat `by` (World.handOver), or a
+ * computer player when there is no `by`. Without `ai`, the person gets it back. `name` comes with a new person who takes over a computer's seat.
+ */
+export interface ControlOrder {
+  t: 'control';
+  player: number;
+  ai: boolean;
+  by?: number;
+  name?: string;
+}
+
+/** Something that happens on an exact tick: a player's order, or a seat changing hands. */
+export type Order = Command | ControlOrder;
 
 /** Orders that take effect right after tick `at`. */
 export interface LogEntry {
@@ -54,6 +72,16 @@ export interface LobbyState {
   players: LobbyPlayer[];
 }
 
+/** How a match ended. Every browser works this out for itself; the server believes the majority. */
+export interface MatchResult {
+  /** Finishing place of each team, 1 for the winner. */
+  places: number[];
+  /** For every seat, real seconds into the match when it lost its last bunker, or null. */
+  outAt: Array<number | null>;
+}
+
+export type ChatTo = 'team' | 'all';
+
 export type ServerMessage =
   | { t: 'lobby'; you: number; lobby: LobbyState }
   /** A match starts, or somebody comes back to one: play `log` up to tick `to`, then follow the turns. */
@@ -62,11 +90,19 @@ export type ServerMessage =
   | { t: 'resume'; log: LogEntry[]; to: number }
   /** The clock: everybody may simulate up to tick `to`. `o` takes effect right after tick `at`. */
   | { t: 'turn'; at: number; to: number; o?: Order[] }
+  /** `from` is a seat. Never stored anywhere. */
+  | { t: 'chat'; from: number; to: ChatTo; text: string }
+  /** Other people asked not to hear from this person: their chat goes nowhere. Sent once per connection. */
+  | { t: 'quiet' }
   | { t: 'error'; why: 'missing' | 'started' | 'full' | 'taken' | 'version' };
 
 export type ClientMessage =
-  /** `have`: the last tick this browser received, when it reconnects to a match it is still showing. */
-  | { t: 'join'; v: string; token: string; name: string; create?: { mode: Mode; difficulty: Difficulty }; have?: number }
+  /**
+   * `token` is this tab's secret for its seat. `before` is the one an earlier tab of this browser used, so somebody
+   * who closed the tab gets their seat back, while two tabs open at once stay two players.
+   * `v` is `PROTOCOL`: an old page that is still open must not play against a newer one.
+   * `have`: the last tick this browser received, when it reconnects to a match it is still showing. */
+  | { t: 'join'; v: string; token: string; before?: string; name: string; create?: { mode: Mode; difficulty: Difficulty }; have?: number }
   | { t: 'name'; name: string }
   | { t: 'seat'; seat: number }
   | { t: 'set'; mode?: Mode; difficulty?: Difficulty }
@@ -74,8 +110,10 @@ export type ClientMessage =
   /** Models are loaded and the match is caught up. */
   | { t: 'ready' }
   | { t: 'cmd'; c: Command }
-  | { t: 'ack'; tick: number; sum?: [tick: number, checksum: number] }
-  | { t: 'over'; winner: number }
+  /** `idle`: seconds since the last touch of mouse or keyboard. */
+  | { t: 'ack'; tick: number; idle?: number; sum?: [tick: number, checksum: number] }
+  | { t: 'over'; result: MatchResult }
+  | { t: 'chat'; to: ChatTo; text: string }
   /** Back to the lobby after a match. */
   | { t: 'again' }
   | { t: 'leave' };

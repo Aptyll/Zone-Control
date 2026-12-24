@@ -59,6 +59,24 @@ const INSTANT: ReadonlySet<string> = new Set<InstantCommand['t']>([
 ]);
 export const isInstant = (cmd: Command): cmd is InstantCommand => INSTANT.has(cmd.t);
 
+/** Splits an order for things of several players into one order per owner, because a player's orders only reach their own. */
+export function byOwner(w: World, cmd: Command): Command[] {
+  const split = <C extends Command>(ids: number[], owner: (id: number) => number, make: (player: number, mine: number[]) => C): C[] =>
+    [...new Set(ids.map(owner))].map((player) => make(player, ids.filter((id) => owner(id) === player)));
+  const ofUnit = (id: number) => w.units[id]?.owner ?? cmd.player;
+  const ofStruct = (id: number) => w.structures[id]?.owner ?? cmd.player;
+  switch (cmd.t) {
+    case 'move': case 'patrol': case 'attack': case 'stop': case 'deploy': case 'stim':
+      return split(cmd.units, ofUnit, (player, units) => ({ ...cmd, player, units }));
+    case 'garrison': return [{ ...cmd, player: ofStruct(cmd.bunker) }];
+    case 'unload': return split(cmd.bunkers, ofStruct, (player, bunkers) => ({ ...cmd, player, bunkers }));
+    case 'rally': return cmd.bunkers ? split(cmd.bunkers, ofStruct, (player, bunkers) => ({ ...cmd, player, bunkers })) : [cmd];
+    case 'build': case 'repair': case 'extraBuilder': return [{ ...cmd, player: ofUnit(cmd.builder) }];
+    case 'structOrder': case 'cancelStruct': case 'selfDestruct': return [{ ...cmd, player: ofStruct(cmd.struct) }];
+    default: return [cmd];
+  }
+}
+
 const TYPES = UNIT_STATS.length;
 /** Index into the per-player stat tables: basic units first, then their elite versions. */
 const slotOf = (type: UnitType, elite: boolean) => (elite ? type + TYPES : type);
@@ -422,6 +440,35 @@ export class World {
     const p = this.players[player];
     p.minerals += amount;
     p.stats.mineralsEarned += amount;
+  }
+
+  /**
+   * A player left: the partner `to` commands both armies from now on and both spend from one purse.
+   * Soldiers, buildings, upgrades and supply stay with their own player, so everything can be given back.
+   */
+  handOver(player: number, to: number): void {
+    const p = this.players[player];
+    const q = this.players[to];
+    if (player === to || !this.allied(player, to) || p.purse === q.purse) return;
+    q.minerals += p.minerals;
+    p.purse = q.purse;
+    p.commander = to;
+    p.autoBuy.clear(); // or it would quietly spend the partner's minerals
+    this.events.push({ t: 'command', player, by: to });
+  }
+
+  /** The player is back, or a computer plays on: own orders again, and an equal share of the common purse. */
+  takeBack(player: number): void {
+    const p = this.players[player];
+    if (p.commander === player) return;
+    const q = this.players[p.commander];
+    p.commander = player;
+    if (p.purse === q.purse) {
+      const half = Math.floor(p.minerals / 2);
+      q.minerals -= half;
+      p.purse = { minerals: half };
+    }
+    this.events.push({ t: 'command', player, by: player });
   }
 
   /** Orders a unit to move (or attack-move) along a shared flow field. */
@@ -1379,9 +1426,10 @@ export class World {
       for (const s of this.structures) if (s.lastKiller !== undefined && s.owner === p.id && s.type === ST.Bunker) by = s.lastKiller;
       // whatever it had goes to its living partners
       const heirs = this.partners(p.id).filter((q) => q.alive && q.bunkerCount > 0);
-      const shared = heirs.length ? Math.floor(p.minerals / heirs.length) : 0;
+      const joint = heirs.some((q) => q.purse === p.purse); // the heir already spends from the same purse
+      const shared = heirs.length && !joint ? Math.floor(p.minerals / heirs.length) : 0;
       for (const q of heirs) q.minerals += shared;
-      p.minerals = 0;
+      p.purse = { minerals: 0 };
       this.events.push({ t: 'eliminated', player: p.id, by, shared });
     }
     if (changed) {
@@ -2134,7 +2182,7 @@ export class World {
     if (type === ST.Depot && this.builtBunkers(player) < BUILD.depotNeedsBunkers) return `Needs ${BUILD.depotNeedsBunkers} bunkers`;
     if (type === ST.GunSite) {
       if (!this.hasEliteBunker(player)) return 'Needs an elite bunker';
-      if (this.howitzerCount(player) >= this.howitzerLimit(player)) return 'Upgrade a supply depot to have one more Howitzer';
+      if (this.howitzerCount(player) >= this.howitzerLimit(player)) return 'Expand a supply cache to have one more Howitzer';
     }
     return '';
   }

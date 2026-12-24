@@ -1,4 +1,4 @@
-import { ST } from '../config';
+import { ST, TUTORIAL } from '../config';
 import type { Game } from '../game';
 import type { Camera } from '../render/camera';
 import type { Scenario } from '../scenario';
@@ -37,7 +37,7 @@ export class TutorialScenario implements Scenario {
   private time = 0;
   private completed = false;
   private focusKey = '';
-  private pan: { x: number; y: number; left: number } | null = null;
+  private pan: { x: number; y: number; zoom: number; left: number } | null = null;
 
   constructor(private game: Game) {}
 
@@ -124,18 +124,25 @@ export class TutorialScenario implements Scenario {
           const viewH = (cam.h - SAFE.top - SAFE.bottom) / cam.zoom;
           let x = target.x;
           let y = target.y;
-          if (a && Math.abs(a.x - x) < viewW * 0.8 && Math.abs(a.y - y) < viewH * 0.8) {
-            x = (a.x + x) / 2;
-            y = (a.y + y) / 2;
+          // zoom out a little if that keeps the player's own soldiers in view
+          let zoom = cam.zoom;
+          if (a) {
+            const fit = Math.min(1, (viewW * 0.8) / Math.abs(a.x - x), (viewH * 0.8) / Math.abs(a.y - y));
+            if (cam.zoom * fit >= TUTORIAL.minZoom) {
+              zoom = cam.zoom * fit;
+              x = (a.x + x) / 2;
+              y = (a.y + y) / 2;
+            }
           }
           // the prompt card covers the top, so center a bit below the middle of the screen
-          const yOffset = (SAFE.top - SAFE.bottom) / 2 / cam.zoom;
-          this.pan = { x, y: y - yOffset, left: 0.9 };
+          const yOffset = (SAFE.top - SAFE.bottom) / 2 / zoom;
+          this.pan = { x, y: y - yOffset, zoom, left: 0.9 };
         }
       }
     }
     if (this.pan && dt > 0) {
       const k = Math.min(1, dt * 5);
+      cam.zoom += (this.pan.zoom - cam.zoom) * k;
       cam.x += (this.pan.x - cam.x) * k;
       cam.y += (this.pan.y - cam.y) * k;
       cam.clamp();

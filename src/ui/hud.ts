@@ -1,33 +1,34 @@
 import { BRAND } from '../brand';
 import {
-  MODES, NUKE, RING_NAMES, RING_SPAWN, SIM_HZ, ST, STRUCT_STATS, TRADE, UNIT_STATS, UPGRADES, UT, type Difficulty, type Mode, type UnitType,
+  MODES, NUKE, RING_NAMES, RING_SPAWN, SIM_HZ, ST, STRUCT_STATS, TIPS, TRADE, UNIT_STATS, UPGRADES, UT, type Difficulty, type Mode, type UnitType,
 } from '../config';
 import type { Game } from '../game';
 import { TEAM, playerLook } from '../render/palette';
+import { quality } from '../render/quality';
 import { SYMBOL, symbolCanvas } from '../render/symbols';
 import { Order } from '../sim/entities';
 import { keyFor, keyLabel, onKeysChange, withKeys } from '../settings/keys';
-import { teamColors } from '../settings/list';
+import { teamColors, tips as tipsSetting } from '../settings/list';
 import { customRows } from '../settings/rows';
 import { SettingsScreen } from '../settings/screen';
 import { applyUiScale, uiScale } from '../settings/uiScale';
 import { startTutorial, tutorialDone } from '../tutorial';
 import { CommandCard, bunkerStatus, type Cell } from './card';
+import { matchLesson } from './coach';
+import { fmtTime } from './format';
+import { HoverCard, placementWarning } from './hover';
 import { cardIcon, icon, type IconName } from './icons';
 import { hasPortrait, portrait, preloadPortraits } from './portraits';
+import { Lobby } from './lobby';
+import { TipEngine, forgetTips } from './tips';
 
 type NoticeKind = 'info' | 'good' | 'warn' | 'bad' | 'big';
 
 /** The hotkeys on the tabs, left to right. */
 const TAB_KEYS = ['army', 'bunkers', 'builder', 'upgrades', 'howitzers'];
 
-const HINTS: Array<{ id: string; text: string; done: string[] }> = [
-  { id: 'army', text: 'Your bunker spawns <b>Troopers</b> for free, forever. Press {army} to select your whole army.', done: ['army'] },
-  { id: 'move', text: '<b>Right-click</b> to move. Press {attack} then <b>left-click</b> to attack-move: units stop to fight on the way.', done: ['move', 'attack'] },
-  { id: 'rally', text: 'Press {bunkers} to select your bunkers, then <b>right-click</b> the ground. New soldiers walk there and fight on the way.', done: ['rally'] },
-  { id: 'builder', text: 'Kills pay minerals. Press {builder} for your Builder, then {build0} to place a bunker. <b>Inner tiles make stronger units.</b>', done: ['builder', 'placed'] },
-  { id: 'upgrades', text: 'Press {upgrades} for upgrades: cheap at first, and they help every soldier. Destroy every enemy bunker to win. Good luck, commander!', done: ['upgrades'] },
-];
+/** Seat 0 is called "You" in the config, which is wrong for everybody else in an online match. */
+const FIRST_SEAT = 'Azure';
 
 /** What has no floor symbol gets a line icon. */
 const LINE_ICONS: Record<string, IconName> = { bunker: 'bunker', [`u${UT.Howitzer}`]: 'howitzer', [`u${UT.Builder}`]: 'builder' };
@@ -38,9 +39,14 @@ export class Hud {
   private el: Record<string, HTMLElement> = {};
   upgradesOpen = false;
   private acc = 0;
-  private hintIndex = 0;
-  private hintsOff = false;
-  private hintDone = new Set<string>();
+  /** Picks the advice shown during a match. A new one for every match. */
+  tips!: TipEngine;
+  private hover!: HoverCard;
+  private tipFor = -1; // real seconds the current tip has been up
+  private tipShown: object | null = null;
+  private glowing: Element[] = [];
+  private goalHtml = '';
+  private towerMine = false;
   private noticeKeys = new Map<string, number>();
   private lastSelKey = '';
   private lastCardKey = '';
@@ -55,22 +61,21 @@ export class Hud {
   private endShown = false;
   private elimShown = false;
   private tooltip!: HTMLElement;
+  lobby!: Lobby;
   difficulty: Difficulty = 'normal';
   mode: Mode = 'teams';
 
   constructor(game: Game, root: HTMLElement) {
     this.g = game;
     this.root = root;
-    try {
-      this.hintsOff = localStorage.getItem('zc-hints-off') === '1';
-    } catch {
-      /* ignore */
-    }
+    this.tips = this.newTips();
     this.build();
   }
 
   playerName(i: number): string {
-    return playerLook(this.g.world.mode).names[i];
+    const color = playerLook(this.g.world.mode).names[i];
+    if (!this.g.online) return color;
+    return this.lobby.personName(i) ?? (i === 0 ? FIRST_SEAT : color);
   }
 
   // ------------------------------------------------------------------ DOM construction
@@ -82,7 +87,7 @@ export class Hud {
       <div id="topleft"><button id="help-btn" class="icon-btn" data-tip="Controls (F1)">${icon('help')}</button><button id="mute-btn" class="icon-btn" data-tip="Mute sound (M)"></button><button id="settings-btn" class="icon-btn" aria-label="Settings" data-tip="Settings">${icon('settings')}</button><button id="pause-btn" class="icon-btn" data-tip="Pause (Esc)">${icon('pause')}</button><div id="fps"></div></div>
       <div id="resources" class="panel">
         <div class="res" data-tip="Minerals. Everyone gets 5 every 3 seconds. Kills and crystals pay more."><span class="gem"></span><span id="minerals">0</span></div>
-        <div class="res" data-tip="Soldiers / room for soldiers. At the limit your bunkers wait. Each bunker and depot adds 5."><span class="sup">${icon('supply')}</span><span id="supply">0/50</span></div>
+        <div class="res" data-tip="Soldiers / room for soldiers. At the limit your bunkers wait. Each bunker and supply cache adds 5."><span class="sup">${icon('supply')}</span><span id="supply">0/50</span></div>
         <div class="res" id="nukes-res" data-tip="Nukes ready to use. Only your Builder can call one."><span class="nuk">${icon('nuke')}</span><span id="nukes">1</span></div>
         <button id="board-btn" data-tip="Show or hide the scoreboard">Scoreboard</button>
       </div>
@@ -90,19 +95,22 @@ export class Hud {
       <div id="clockbar"><span id="clock">00:00</span></div>
       <div id="tabs"></div>
       <div id="notices"></div>
-      <div id="hint" class="panel hidden"><div id="hint-text"></div><button id="hint-close" class="icon-btn" data-tip="Hide tips">✕</button></div>
+      <div id="goal" class="hidden" data-tip="Every square is a bunker of that color. A team is out when it has none left."></div>
+      <div id="hint" class="panel hidden"><div id="hint-text"></div><button id="hint-off" class="link-btn">Turn off tips</button><button id="hint-close" class="icon-btn" data-tip="Got it">✕</button></div>
       <div id="selpanel" class="panel"><div id="sel-title"></div><div id="sel-body"></div><div id="sel-badges"></div></div>
       <div id="cmdcard" class="panel"></div>
       <div id="modebar" class="hidden"></div>
       <div id="overlay" class="hidden"></div>
       <div id="tooltip" class="hidden"></div>
     `);
-    for (const id of ['topleft', 'clock', 'players', 'minerals', 'supply', 'nukes', 'nukes-res', 'board-btn', 'tabs', 'notices', 'hint', 'hint-text', 'selpanel',
+    for (const id of ['topleft', 'clock', 'players', 'minerals', 'supply', 'nukes', 'nukes-res', 'board-btn', 'tabs', 'notices', 'hint', 'hint-text', 'goal', 'selpanel',
       'sel-title', 'sel-body', 'sel-badges', 'cmdcard', 'overlay', 'modebar', 'fps', 'mute-btn', 'pause-btn', 'help-btn']) {
       this.el[id] = document.getElementById(id)!;
     }
     this.tooltip = document.getElementById('tooltip')!;
-    document.getElementById('hint-close')!.addEventListener('click', () => this.disableHints());
+    document.getElementById('hint-close')!.addEventListener('click', () => this.tips.dismiss());
+    document.getElementById('hint-off')!.addEventListener('click', () => tipsSetting.set(false));
+    this.hover = new HoverCard(this.g, this.tooltip, () => tipsSetting.value && this.g.playing && !this.g.paused && !this.g.scenario);
     this.el['mute-btn'].addEventListener('click', () => {
       this.g.audio?.toggleMute();
       this.refreshMute();
@@ -118,7 +126,7 @@ export class Hud {
     this.settings = new SettingsScreen(r, {
       onOpen: () => {
         this.tooltip.classList.add('hidden');
-        this.resumeAfter = this.g.playing && !this.g.paused;
+        this.resumeAfter = this.g.playing && !this.g.paused && !this.g.online;
         if (this.resumeAfter) this.g.togglePause();
       },
       onClose: () => {
@@ -131,9 +139,17 @@ export class Hud {
       this.el['hint-text'].dataset.id = '';
     });
     applyUiScale(r, (scale) => this.g.minimap.setScale(this.g.world, scale));
+    quality.onLowered = () => this.notice('Graphics lowered to keep the match smooth. You can change this in the settings', 'info');
     this.card = new CommandCard(this.g, () => this.upgradesOpen, (msg) => this.notice(msg, 'warn', msg));
     // pointerdown, so a redraw between press and release never swallows a click
     this.el.cmdcard.addEventListener('pointerdown', (e) => {
+      const who = (e.target as HTMLElement).closest<HTMLElement>('[data-whose]');
+      if (who) {
+        this.g.upgradesFor = Number(who.dataset.whose);
+        this.g.audio?.click();
+        this.renderCard();
+        return;
+      }
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-cell]');
       const c = b && this.cells[Number(b.dataset.cell)];
       if (!c) return;
@@ -178,6 +194,7 @@ export class Hud {
       this.tooltip.style.left = `${x}px`;
       this.tooltip.style.top = `${y}px`;
     });
+    this.lobby = new Lobby(this.g, this, r);
     this.readPalette();
     let first = true;
     teamColors.watch(() => {
@@ -190,9 +207,17 @@ export class Hud {
 
   readPalette(): void {
     // the same symbols as on the floor and on the bunker roofs
-    this.root.style.setProperty('--you', TEAM[this.g.human]);
+    this.tint(TEAM[this.g.human], true);
+  }
+
+  /** Puts everything that belongs to the player in their color. */
+  tint(color: string, again = false): void {
+    // on the root, because the variables mixed from this one live there
+    const { style } = document.documentElement;
+    if (!again && style.getPropertyValue('--you') === color) return;
+    style.setProperty('--you', color);
     const symbol = (kind: number) => {
-      const c = symbolCanvas(kind, 52, TEAM[this.g.human]);
+      const c = symbolCanvas(kind, 52, color);
       c.style.width = c.style.height = '26px';
       return c;
     };
@@ -218,38 +243,39 @@ export class Hud {
 
   // ------------------------------------------------------------------ screens
 
+  /** Shows a full screen with this content. */
+  screen(html: string): HTMLElement {
+    this.el.overlay.className = 'screen';
+    this.el.overlay.innerHTML = html;
+    return this.el.overlay;
+  }
+
+  overlayHas(selector: string): boolean {
+    return this.el.overlay.querySelector(selector) !== null;
+  }
+
   showStart(): void {
     this.g.endScenario();
     this.endShown = false;
     const fresh = !tutorialDone();
     const o = this.el.overlay;
     o.className = 'screen';
-    const unitRows = [0, 1, 2, 3].map((ring) => {
+    const rings = [0, 1, 2, 3].map((ring) => {
       const t = RING_SPAWN[ring];
-      return `<div class="ring-row"><span class="ring-swatch r${ring}"></span><span class="ring-name">${RING_NAMES[ring]}</span><span class="ico" data-icon="u${t}"></span><span>${UNIT_STATS[t].plural}</span></div>`;
-    }).join('');
+      return `<div class="ring-tile r${ring}" data-tip="${RING_NAMES[ring]}: ${UNIT_STATS[t].blurb.replace(/"/g, '&quot;')}"><span class="ico" data-icon="u${t}"></span><b>${UNIT_STATS[t].plural}</b></div>`;
+    }).join('<i>›</i>');
     o.innerHTML = `
       <div class="screen-card start">
-        <h1>${BRAND.title[0]} <span>${BRAND.title[1]}</span></h1>
+        <h1>${BRAND.title[0]}<span>${BRAND.title[1]}</span></h1>
         <p class="tag">${BRAND.tagline}</p>
-        <div class="start-grid">
-          <div>
-            <h3>How to play</h3>
-            <ol class="howto">
-              <li>Bunkers make soldiers <b>for free</b>, forever. You never train them.</li>
-              <li>You command the army: ${withKeys('{army}')} select army, <b>right-click</b> move, ${withKeys('{attack}')}+click attack-move.</li>
-              <li>Kills and crystals pay <b>minerals</b>. Spend them on bunkers and upgrades.</li>
-              <li><b>Destroy every enemy bunker</b> to win. Lose all of yours and you are out.</li>
-            </ol>
-          </div>
-          <div>
-            <h3>The rings</h3>
-            <p class="small">The tile a bunker stands on decides what it makes. Inner tiles make stronger soldiers, but everyone wants them.</p>
-            ${unitRows}
-          </div>
+        <div class="goal-cards">
+          <div class="goal-card">${icon('bunker')}<p>Your bunker makes soldiers <b>for free</b>, all the time.</p></div>
+          <div class="goal-card"><span class="gem"></span><p>Kills pay <b>minerals</b>. Buy upgrades and more bunkers.</p></div>
+          <div class="goal-card foe">${icon('destroy')}<p><b>Destroy every enemy bunker</b> to win.</p></div>
         </div>
+        <div class="ring-strip"><span>Edge of the map</span>${rings}<span>Center: strongest</span></div>
         <div class="tut-entry ${fresh ? 'fresh' : ''}">
-          <div class="tut-entry-text"><b>${fresh ? 'New here?' : 'Tutorial'}</b>Play a guided 3 minute match and learn every control by doing it.</div>
+          <div class="tut-entry-text"><b>${fresh ? 'New here?' : 'Tutorial'}</b>Learn by playing a short guided match. It takes about 3 minutes.</div>
           <button id="tut-btn" class="${fresh ? 'big-btn' : 'ghost-btn'}">${fresh ? 'Start tutorial' : 'Replay tutorial'}</button>
         </div>
         <h3>Mode</h3>
@@ -259,14 +285,16 @@ export class Hud {
         </div>
         <h3>Difficulty</h3>
         <div class="diff levels">
-          <button data-d="easy">Easy<small>Relaxed opponents</small></button>
-          <button data-d="normal" class="sel">Normal<small>Fair fight, no cheats</small></button>
+          <button data-d="easy">Easy<small>Best for a first match</small></button>
+          <button data-d="normal">Normal<small>Fair fight, no cheats</small></button>
           <button data-d="hard">Hard<small>Sharp and aggressive</small></button>
         </div>
-        <button id="start-btn" class="big-btn">Start match</button>
-        <p class="start-foot"><button id="start-settings" class="link-btn">${icon('settings')} Settings</button><span class="small muted">Press <kbd>F1</kbd> in game for all controls.</span></p>
+        <div class="screen-actions"><button id="start-btn" class="${fresh ? 'ghost-btn' : 'big-btn'}">${fresh ? 'Skip it and start a match' : 'Start match'}</button>${this.lobby.entry()}</div>
+        <p class="start-foot"><label class="tips-toggle"><input type="checkbox" id="tips-box" ${tipsSetting.value ? 'checked' : ''}> Show tips</label><button id="start-settings" class="link-btn">${icon('settings')} Settings</button><span class="small muted">Press <kbd>F1</kbd> in game for all controls.</span></p>
       </div>`;
     this.fillIcons(o);
+    document.getElementById('tips-box')!.addEventListener('change', (e) => tipsSetting.set((e.target as HTMLInputElement).checked));
+    this.lobby.bindEntry();
     document.getElementById('start-settings')!.addEventListener('click', () => this.settings.open());
     const markMode = () => o.querySelectorAll<HTMLButtonElement>('.modes button').forEach((x) => x.classList.toggle('sel', x.dataset.m === this.mode));
     o.querySelectorAll<HTMLButtonElement>('.modes button').forEach((b) => b.addEventListener('click', () => {
@@ -294,10 +322,9 @@ export class Hud {
         return null;
       }
     })();
-    if (saved) {
-      this.difficulty = saved;
-      o.querySelectorAll<HTMLButtonElement>('.levels button').forEach((x) => x.classList.toggle('sel', x.dataset.d === saved));
-    }
+    // someone who never played starts gently
+    this.difficulty = saved ?? 'easy';
+    o.querySelectorAll<HTMLButtonElement>('.levels button').forEach((x) => x.classList.toggle('sel', x.dataset.d === this.difficulty));
     document.getElementById('tut-btn')!.addEventListener('click', () => {
       this.g.audio?.click();
       startTutorial(this.g);
@@ -367,12 +394,12 @@ export class Hud {
           <div>{left} {right} {up} {down} / screen edge / minimap: camera</div>
           <div><b>Mouse wheel</b> Zoom</div>
           <div><b>Minimap right-click</b> Order there</div>
-          <div>{board} Scoreboard, or next unit type. <kbd>Esc</kbd> Pause, {mute} Mute</div>
+          <div>{board} Scoreboard, or next unit type. <kbd>Esc</kbd> ${this.g.online ? 'Menu' : 'Pause'}, {mute} Mute</div>
           <div><kbd>F3</kbd> Frame rate</div>
         </div>
         <h3>Builder (press {builder})</h3>
         <div class="keys">
-          <div>{build0} Bunker</div><div>{build1} Supply depot</div>
+          <div>{build0} Bunker</div><div>{build1} Supply cache</div>
           <div>{build2} Sensor tower</div><div>{build3} Shield tower</div>
           <div>{build4} Sentry turret</div><div>{build5} Howitzer</div>
           <div>{nuke} Nuke</div><div>{repair} or <b>right-click</b> a building: repair</div>
@@ -384,26 +411,26 @@ export class Hud {
         </div>
         <div class="screen-actions">
           <button id="help-close" class="big-btn">Back to battle</button>
-          <button id="help-tips" class="ghost-btn">${this.hintsOff ? 'Show tips again' : 'Restart tips'}</button>
+          <button id="help-tips" class="ghost-btn">${tipsSetting.value ? 'Show all tips again' : 'Turn tips on'}</button>
         </div>
       </div>`);
-    if (!this.g.paused) this.g.togglePause();
+    if (!this.g.paused && !this.g.online) this.g.togglePause();
     document.getElementById('help-close')!.addEventListener('click', () => {
       this.hideOverlay();
       if (this.g.paused) this.g.togglePause();
     });
     document.getElementById('help-tips')!.addEventListener('click', () => {
-      this.hintsOff = false;
-      this.hintIndex = 0;
-      this.hintDone.clear();
-      try {
-        localStorage.removeItem('zc-hints-off');
-      } catch {
-        /* ignore */
-      }
+      forgetTips();
+      tipsSetting.set(true);
+      this.tips = this.newTips(false);
       this.hideOverlay();
       if (this.g.paused) this.g.togglePause();
     });
+  }
+
+  /** Esc during an online match, which cannot be paused. */
+  toggleOnlineMenu(): void {
+    this.lobby.toggleMenu();
   }
 
   onPause(paused: boolean): void {
@@ -412,7 +439,7 @@ export class Hud {
     if (paused && o.className === 'hidden') {
       o.className = 'screen dim';
       o.innerHTML = `<div class="screen-card pause"><h2>Paused</h2><p>Press <kbd>Esc</kbd> to resume.</p>
-        <div class="screen-actions"><button id="resume-btn" class="big-btn">Resume</button><button id="pause-settings" class="ghost-btn">Settings</button><button id="quit-btn" class="ghost-btn">Restart match</button></div></div>`;
+        <div class="screen-actions"><button id="resume-btn" class="big-btn">Resume</button><button id="pause-settings" class="ghost-btn">Settings</button><button id="quit-btn" class="ghost-btn">Quit to menu</button></div></div>`;
       document.getElementById('resume-btn')!.addEventListener('click', () => this.g.togglePause());
       document.getElementById('pause-settings')!.addEventListener('click', () => this.settings.open());
       document.getElementById('quit-btn')!.addEventListener('click', () => {
@@ -431,6 +458,7 @@ export class Hud {
     const me = this.g.human;
     const w = this.g.world;
     const won = winner >= 0 && w.allied(winner, me);
+    const lesson = matchLesson(w, me, won, !this.g.online && this.g.options.difficulty === 'easy', (i) => this.playerName(i));
     const teams = w.mode === 'teams';
     const winners = winner < 0 ? '' : w.players.filter((p) => w.allied(p.id, winner)).map((p) => this.playerName(p.id)).join(' and ');
     const over = winner >= 0;
@@ -451,14 +479,16 @@ export class Hud {
       <div class="screen-card end ${won ? 'won' : 'lost'}">
         <h1>${won ? 'VICTORY' : 'DEFEAT'}</h1>
         <p class="tag">${won ? 'Every enemy bunker is rubble. The zone is yours.' : over ? `${winners} ${teams ? 'control' : 'controls'} the zone.` : teams ? 'Your team has no bunkers left.' : 'All of your bunkers have fallen.'}</p>
+        ${lesson.reason || lesson.advice ? `<p class="lesson">${lesson.reason} ${lesson.advice ? `<b>Next time:</b> ${withKeys(lesson.advice)}` : ''}</p>` : ''}
         <p class="small muted">Match time ${mins}:${String(secs).padStart(2, '0')}</p>
         <table class="stats"><thead><tr><th>Player</th><th></th><th>Kills</th><th>Losses</th><th>Minerals earned</th><th>Bunkers built</th><th>Bunkers lost</th><th>Buildings razed</th><th>Nukes</th><th>Score</th></tr></thead><tbody>${rows}</tbody></table>
         <div class="screen-actions">
-          <button id="again-btn" class="big-btn">Play again</button>
+          ${this.g.online ? this.lobby.endButtons(over) : `<button id="again-btn" class="big-btn">Play again</button>
           <button id="menu-btn" class="ghost-btn">Change mode or difficulty</button>
-          ${!over ? '<button id="watch-btn" class="ghost-btn">Keep watching</button>' : ''}
+          ${!over ? '<button id="watch-btn" class="ghost-btn">Keep watching</button>' : ''}`}
         </div>
       </div>`;
+    if (this.g.online) return this.lobby.bindEnd();
     document.getElementById('again-btn')!.addEventListener('click', () => {
       this.hideOverlay();
       this.g.restart({});
@@ -471,22 +501,25 @@ export class Hud {
   }
 
   onRestart(): void {
+    this.tint(TEAM[this.g.human]);
+    this.el.players.classList.toggle('online', !!this.g.online);
+    this.el['pause-btn'].innerHTML = icon(this.g.online ? 'menu' : 'pause');
+    this.el['pause-btn'].dataset.tip = this.g.online ? 'Menu (Esc)' : 'Pause (Esc)';
     this.endShown = false;
     this.elimShown = false;
     this.upgradesOpen = false;
     this.el.notices.innerHTML = '';
     this.lastSelKey = '';
     this.lastCardKey = '';
-    if (!this.hintsOff) {
-      this.hintIndex = 0;
-      this.hintDone.clear();
-    }
+    this.tips = this.newTips();
+    this.towerMine = false;
     this.onSelectionChange();
     const partners = this.g.world.partners(this.g.human);
-    if (partners.length) this.notice(`${partners.map((p) => this.playerName(p.id)).join(' and ')} fights beside you. You see what your partner sees`, 'good');
+    if (partners.length && !tipsSetting.value) this.notice(`${partners.map((p) => this.playerName(p.id)).join(' and ')} fights beside you. You see what your partner sees`, 'good');
   }
 
   closeOverlays(): boolean {
+    if (this.lobby.closeMenu()) return true;
     if (this.el.overlay.querySelector('.help')) {
       this.hideOverlay();
       if (this.g.paused) this.g.togglePause();
@@ -516,47 +549,72 @@ export class Hud {
     setTimeout(() => n.remove(), kind === 'big' ? 5200 : 3900);
   }
 
-  hint(event: string): void {
-    this.hintDone.add(event);
+  /** A player action, by name: closes the tip that asked for it. */
+  hint(action: string): void {
+    this.tips.onAction(action);
   }
 
-  private disableHints(): void {
-    this.hintsOff = true;
-    try {
-      localStorage.setItem('zc-hints-off', '1');
-    } catch {
-      /* ignore */
-    }
-    this.el.hint.classList.add('hidden');
+  private newTips(skipBasics = tutorialDone()): TipEngine {
+    const g = this.g;
+    return new TipEngine({ human: g.human, name: (p) => this.playerName(p), selected: () => g.selectedArmy().length }, skipBasics);
   }
 
-  private updateHint(): void {
-    if (this.hintsOff || !this.g.playing || this.g.scenario?.hidesTips) {
-      this.el.hint.classList.add('hidden');
-      return;
+  private updateTips(dt: number): void {
+    const on = tipsSetting.value && !this.g.scenario?.hidesTips && !this.endShown;
+    this.el.goal.classList.toggle('hidden', !on);
+    if (on && !this.g.paused) this.tips.update(dt, this.g.world);
+    if (on) this.renderGoal();
+    const tip = on ? this.tips.current : null;
+    this.el.hint.classList.toggle('hidden', !tip);
+    if (tip !== this.tipShown) {
+      this.tipShown = tip;
+      this.tipFor = 0;
+      if (tip) {
+        this.el['hint-text'].innerHTML = `<span class="step">${tip.def.label ?? 'Tip'}</span> ${withKeys(tip.text)}`;
+        this.el.hint.classList.toggle('urgent', !!tip.def.urgent);
+        this.el.hint.classList.remove('pop');
+        void this.el.hint.offsetWidth;
+        this.el.hint.classList.add('pop');
+        this.g.audio?.click();
+      }
     }
-    while (this.hintIndex < HINTS.length && HINTS[this.hintIndex].done.some((d) => this.hintDone.has(d))) {
-      this.hintIndex++;
+    // the console redraws, so look the parts up every time
+    const glow = tip?.def.glow ? [...document.querySelectorAll(tip.def.glow)] : [];
+    for (const e of this.glowing) if (!glow.includes(e)) e.classList.remove('tip-glow');
+    for (const e of glow) e.classList.add('tip-glow');
+    this.glowing = glow;
+    if (tip && this.tipFor >= 0 && this.tipFor < TIPS.pingFor && Math.floor(this.tipFor / TIPS.pingEvery) !== Math.floor((this.tipFor - dt) / TIPS.pingEvery)) {
+      for (const p of this.tips.pings(this.g.world)) this.g.pings.push({ ...p, age: 0 });
     }
-    if (this.hintIndex >= HINTS.length) {
-      this.el.hint.classList.add('hidden');
-      return;
-    }
-    const h = HINTS[this.hintIndex];
-    const text = `<span class="step">Tip ${this.hintIndex + 1}/${HINTS.length}</span> ${withKeys(h.text)}`;
-    if (this.el['hint-text'].dataset.id !== h.id) {
-      this.el['hint-text'].innerHTML = text;
-      this.el['hint-text'].dataset.id = h.id;
-      this.el.hint.classList.remove('pop');
-      void this.el.hint.offsetWidth;
-      this.el.hint.classList.add('pop');
-    }
-    this.el.hint.classList.remove('hidden');
+    this.tipFor += dt;
+  }
+
+  /** The goal of the match in one glance: every enemy bunker that still has to fall. */
+  private renderGoal(): void {
+    const w = this.g.world;
+    const foes = w.players.filter((p) => !w.allied(p.id, this.g.human));
+    const left = foes.reduce((n, p) => n + p.bunkerCount, 0);
+    const teams = [...new Set(foes.map((p) => p.team))].map((t) => `<span>${foes.filter((p) => p.team === t).map((p) =>
+      (p.bunkerCount > 4 ? `<b style="background:${TEAM[p.id]}"></b><small>${p.bunkerCount}</small>` : `<b style="background:${TEAM[p.id]}"></b>`.repeat(p.bunkerCount))).join('')}</span>`);
+    const html = `<em>Destroy ${left === 1 ? 'the last enemy bunker' : `${left} enemy bunkers`}</em>${teams.join('')}`;
+    if (html === this.goalHtml) return;
+    this.goalHtml = html;
+    this.el.goal.innerHTML = html;
+  }
+
+  /** Tells the player when their side takes or loses the tower in the middle. */
+  private updateTower(): void {
+    const w = this.g.world;
+    const mine = !!w.fog.towerHolders[this.g.human];
+    if (mine === this.towerMine) return;
+    this.towerMine = mine;
+    this.notice(mine ? 'You hold the watchtower: you see the whole center' : 'You lost the watchtower', mine ? 'good' : 'info', 'tower');
   }
 
   onModeChange(): void {
     const m = this.g.input.mode;
     const bar = this.el.modebar;
+    delete this.el['mode-warn'];
     if (m.kind === 'normal') {
       bar.className = 'hidden';
       return;
@@ -568,6 +626,10 @@ export class Hud {
     else if (m.kind === 'load') bar.innerHTML = '<b>Load:</b> left-click a soldier to send it into the bunker. <span class="muted">Right-click or Esc to cancel</span>';
     else if (m.kind === 'repair') bar.innerHTML = '<b>Repair:</b> left-click one of your buildings. <span class="muted">Right-click or Esc to cancel</span>';
     else if (m.kind === 'nuke') bar.innerHTML = `<b>Nuke:</b> left-click a target. ${NUKE.warning > 0 ? `${NUKE.warning}s warning, hits` : 'Hits'} <b>everything</b> in the circle, your own side too. <span class="muted">Right-click or Esc to cancel</span>`;
+    if (m.kind === 'nuke' || m.kind === 'build') {
+      bar.insertAdjacentHTML('beforeend', '<strong class="why"></strong>');
+      this.el['mode-warn'] = bar.lastElementChild as HTMLElement;
+    }
   }
 
   // ------------------------------------------------------------------ command card
@@ -603,7 +665,7 @@ export class Hud {
   }
 
   buyUpgrade(id: string): void {
-    const ok = this.g.act({ t: 'upgrade', player: this.g.human, id });
+    const ok = this.g.act({ t: 'upgrade', player: this.g.focus, id });
     this.renderCard();
     const cell = this.el.cmdcard.querySelector<HTMLElement>(`[data-up="${id}"]`);
     if (cell) {
@@ -615,7 +677,7 @@ export class Hud {
   }
 
   private renderCard(): void {
-    const minerals = this.g.world.players[this.g.human].minerals;
+    const minerals = this.g.world.players[this.g.focus].minerals;
     this.cells = this.allCells();
     const html = (c: Cell, i: number) => {
       const poor = c.cost !== undefined && minerals < c.cost;
@@ -628,9 +690,14 @@ export class Hud {
     };
     const view = this.card.view();
     const empty = view === 'none' ? '<p class="small muted">Pick something with ' + withKeys('{army} {bunkers} {builder} {upgrades}') + ', or click it on the map. Its buttons show up here.</p>' : '';
-    const key = `<div class="card-title">${this.card.title()}</div><div class="card-grid">${Array.from({ length: 15 }, (_, k) => (this.cells.some((c) => c.slot === k) ? '' : `<s style="grid-area:${Math.floor(k / 5) + 1}/${(k % 5) + 1}"></s>`)).join('')}${this.cells.map(html).join('')}</div>${empty}`;
+    // two armies, two sets of upgrades: a switch between them
+    const both = view === 'upgrades' ? this.g.commanded.filter((p) => this.g.world.players[p].alive) : [];
+    const whose = both.length > 1 ? `<span class="whose">${both.map((p) =>
+      `<button data-whose="${p}" class="${p === this.g.focus ? 'on' : ''}" data-tip="Upgrades for ${p === this.g.human ? 'your own' : `${this.playerName(p)}'s`} soldiers and buildings"><i style="background:${TEAM[p]}"></i>${this.playerName(p)}</button>`).join('')}</span>` : '';
+    const key = `<div class="card-title">${this.card.title()}${whose}</div><div class="card-grid">${Array.from({ length: 15 }, (_, k) => (this.cells.some((c) => c.slot === k) ? '' : `<s style="grid-area:${Math.floor(k / 5) + 1}/${(k % 5) + 1}"></s>`)).join('')}${this.cells.map(html).join('')}</div>${empty}`;
     if (key === this.lastCardKey) return;
     this.lastCardKey = key;
+    this.el.cmdcard.dataset.view = view;
     this.el.cmdcard.innerHTML = key;
   }
 
@@ -641,13 +708,13 @@ export class Hud {
     let idle = false;
     for (let i = 0; i < w.unitHigh; i++) {
       const u = w.units[i];
-      if (!u.alive || u.owner !== g.human) continue;
+      if (!u.alive || !g.mine(u.owner)) continue;
       if (u.type === UT.Builder) {
         n[2]++;
         idle ||= u.order === Order.Idle;
       } else n[u.type === UT.Howitzer ? 4 : 0]++;
     }
-    for (const s of w.structures) if (s.alive && s.owner === g.human && s.type === ST.Bunker) n[1]++;
+    for (const s of w.structures) if (s.alive && g.mine(s.owner) && s.type === ST.Bunker) n[1]++;
     const view = this.card.view();
     const on = [view === 'army', view === 'bunker', view === 'builder', view === 'upgrades', view === 'army' && g.selectedHowitzers().length === g.selection.size];
     if (on[4]) on[0] = false;
@@ -738,7 +805,7 @@ export class Hud {
       }
     }
     // upgrade levels, like the three badges the original shows under a unit
-    const p = w.players[g.human];
+    const p = w.players[g.focus];
     const badges = (g.selection.size ? ['weapons', 'armor', 'range', 'regen', 'speed'] : g.selStructs.size ? ['structArmor', 'structRegen', 'capacity'] : [])
       .map((id) => ({ def: UPGRADES.find((u) => u.id === id)!, level: p.level(id) })).filter((b) => b.level > 0)
       .map((b) => `<span class="badge" data-tip="${b.def.name}, level ${b.level}">${b.def.short} <b>${b.level}</b></span>`).join('');
@@ -764,27 +831,31 @@ export class Hud {
     if (!this.g.playing) return;
     this.acc += dt;
     if (this.acc < 0.1) return; // DOM updates at 10 Hz
+    const since = this.acc;
     this.acc = 0;
     const g = this.g;
     const w = g.world;
     const me = g.human;
     const p = w.players[me];
+    // after a partner left: one purse, and everything of both players counted together
+    const both = g.commanded.map((i) => w.players[i]).filter((q) => q.alive || q === p);
+    const sum = (n: (q: typeof p) => number) => both.reduce((t, q) => t + n(q), 0);
     this.el.clock.textContent = fmtTime(w.time);
-    this.el.minerals.textContent = String(p.minerals);
-    this.el.supply.textContent = `${p.supplyUsed}/${p.supplyCap}`;
-    this.el.supply.classList.toggle('capped', p.supplyUsed >= p.supplyCap);
+    this.el.minerals.textContent = String(w.players[g.focus].minerals);
+    this.el.supply.textContent = `${sum((q) => q.supplyUsed)}/${sum((q) => q.supplyCap)}`;
+    this.el.supply.classList.toggle('capped', both.some((q) => q.alive && q.supplyUsed >= q.supplyCap));
     if (new URLSearchParams(location.search).has('debug')) {
       this.el.fps.textContent = `${g.fps.toFixed(0)} fps · frame ${g.frameMs.toFixed(1)}ms · sim ${g.simMs.toFixed(1)}ms`;
     }
-    this.el.nukes.textContent = String(p.nukes);
-    this.el['nukes-res'].classList.toggle('none', !p.nukes);
+    this.el.nukes.textContent = String(sum((q) => q.nukes));
+    this.el['nukes-res'].classList.toggle('none', !sum((q) => q.nukes));
     const closed = w.time < TRADE.opensAt;
     const row = (i: number) => {
       const pl = w.players[i];
       const partner = i !== me && w.allied(i, me);
-      const give = partner && pl.alive && p.alive
+      const give = partner && pl.alive && g.mine(i) ? '<div class="held">Left the match: yours to command</div>' : partner && pl.alive && p.alive
         ? `<button class="give${closed || p.minerals < TRADE.step ? ' off' : ''}" data-to="${i}" title="Send ${TRADE.step} of your minerals to ${this.playerName(i)}"><i class="gem"></i>Send ${TRADE.step}${closed ? ` at ${fmtTime(TRADE.opensAt)}` : ''}</button>` : '';
-      return `<div class="pl ${pl.alive ? '' : 'dead'}"><span class="dot" style="background:${TEAM[i]}"></span><span class="nm">${this.playerName(i)}</span><span>${pl.bunkerCount}</span><span>${pl.stats.kills}</span><span>${pl.stats.score}</span></div>${give}`;
+      return `<div class="pl ${pl.alive ? '' : 'dead'} ${i === me ? 'me' : g.online && pl.isAI ? 'ai' : ''}"><span class="dot" style="background:${TEAM[i]}"></span><span class="nm">${this.playerName(i)}</span><span>${pl.bunkerCount}</span><span>${pl.stats.kills}</span><span>${pl.stats.score}</span></div>${give}`;
     };
     const teams = [...new Set(w.players.map((pl) => pl.team))];
     const board = `<div class="pl head"><span></span><span></span><span>Bunkers</span><span>Kills</span><span>Score</span></div>${teams.map((t) =>
@@ -793,7 +864,12 @@ export class Hud {
     this.renderTabs();
     this.renderSelection();
     this.renderCard();
-    this.updateHint();
+    this.updateTips(since);
+    this.hover.update(since);
+    this.updateTower();
+    const warn = placementWarning(g);
+    if (this.el['mode-warn'] && this.el['mode-warn'].textContent !== warn) this.el['mode-warn'].textContent = warn;
+    this.lobby.update();
     if (g.teamOut && !this.elimShown) {
       this.elimShown = true;
       this.g.audio?.defeat();
@@ -808,10 +884,4 @@ function modeDots(mode: Mode): string {
   const { colors } = playerLook(mode);
   const teams = Array.from({ length: colors.length / teamSize }, (_, t) => colors.slice(t * teamSize, (t + 1) * teamSize));
   return teams.map((t) => `<span>${t.map((c) => `<b style="background:${c}"></b>`).join('')}</span>`).join('');
-}
-
-export function fmtTime(sec: number): string {
-  const m = Math.floor(sec / 60);
-  const s = Math.floor(sec % 60);
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }

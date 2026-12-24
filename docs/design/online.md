@@ -18,3 +18,50 @@ Every browser runs the whole simulation. The server simulates nothing: it collec
 4. **The interface only reads the world.**
 
 `npx tsx tools/sync-check.ts` prints fingerprints of two long matches. They must be identical in every engine. Last checked 2026-12-24: Node 22 (Chrome's V8), Bun 1.5 (Safari's JavaScriptCore) and Firefox 162 all agreed, on an x86 machine. ARM machines (phones, newer Macs) are not checked, but follow the same number standard.
+
+## Trying it on your own machine
+
+```
+npm run match-server                                         # terminal 1
+VITE_MATCH_SERVER=http://localhost:8787 npm run dev          # terminal 2
+```
+
+Open the game twice, choose "Play with friends" in one and open the link in the other. `LAG=100 JITTER=80 npm run match-server` makes the connection bad on purpose.
+
+Without `VITE_MATCH_SERVER` the game shows no trace of online play. That is how the public page is built today: Noah decided on 2026-12-24 not to set up a match server yet.
+
+## What happens when
+
+| Event | What the others see |
+|---|---|
+| Somebody has a slow connection or computer | Nothing. Their own screen falls behind and catches up. |
+| Drop shorter than 4 seconds | Nothing. The browser fetches what it missed. |
+| Longer drop, closed tab, Leave, or two minutes without touching anything | The partner commands both armies (Noah's choice, 2026-12-24). With no person left on the team, a computer player takes the seat. Everybody gets a notice. |
+| They open the link again | Their browser replays the match quickly, then gets the seat back. |
+| Two browsers show different matches (should not happen) | The one in the minority is sent the match again. The server logs it. |
+| The host leaves the lobby | The next person becomes host. |
+
+A replay costs real time: about 2 ms per tick late in a busy match, so coming back by reloading the page after 20 minutes can take up to a minute on this kind of machine. A drop without a reload does not need it.
+
+Measured with four browsers and the local server (2026-12-24): an order takes effect 0.11 to 0.16 seconds after the click without lag, and about 0.4 seconds with 100 ms delay each way plus up to 80 ms of jitter. The picture did not freeze in either case, except in the browser whose connection was cut (0.6 seconds).
+
+## The server's parts
+
+- `server/room.ts`: one match with its lobby. No sockets, timers or hosting inside, so tests drive it directly.
+- `server/rooms.ts`: `RoomDirectory`, what quick match may ask of rooms (start a prepared match, give a computer's seat to somebody new) and hears back (started, left, returned, claimed, ended, closed). `LocalRooms` is the version for one process.
+- `tools/match-server.ts`: Node, for your own machine.
+- `server/cloudflare/`: the same rooms on Cloudflare Workers, one Durable Object per match. **Not deployed.** `npx wrangler@4 dev -c server/cloudflare/wrangler.jsonc` runs it locally in Cloudflare's own runtime, without an account. Four browsers played a match on it on 2026-12-24.
+
+The server believes nothing it is told: every order is checked and rebuilt field by field (`checkOrder`), counts only for seats the sender commands, and senders are limited in speed and size. Names are reduced to letters, digits and `_.-`. Results count when more than half of the browsers agree. Chat is passed on and never stored.
+
+## Hosting, for when Noah decides
+
+Prices read on 2026-12-24.
+
+| | Cost | Good | Bad |
+|---|---|---|---|
+| Cloudflare Workers, free plan | $0 | No server to look after, room for about 25 hours of matches a day by both limits (13,000 GB-s of running time, 100,000 requests where 20 messages count as one) | Deploying a new version ends running matches |
+| Cloudflare Workers, paid | $5 a month, about 870 match hours included | Same, then less than a cent per extra match hour | |
+| Fly.io, smallest machine | $2.19 a month plus traffic | Plain Node, `LocalRooms` works as it is | One location, needs looking after |
+
+The 25 hours are worked out from the price list, not measured.
