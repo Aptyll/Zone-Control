@@ -59,10 +59,10 @@ describe('a computer player and its army', () => {
       const foes = squad(w, 2, 40, 80, y - 26);
       w.issue({ t: 'move', player: 2, units: foes.map((u) => u.id), x: 80, y, attack: true });
       const home = w.structures.find((s) => s.owner === 0)!;
-      let left = -1; // soldiers alive when it turned back
+      let left = -1; // soldiers alive when it turned back, with the fight still going on
       play(w, ai, 10, () => {
         const back = soldiers(w, 0).filter((u) => distance([u.goalX, u.goalY], home) < 20).length;
-        if (left < 0 && back > 5) left = soldiers(w, 0).length;
+        if (left < 0 && back > 5 && soldiers(w, 2).length > 10) left = soldiers(w, 0).length;
       });
       return left;
     };
