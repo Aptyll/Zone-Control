@@ -135,6 +135,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-25: The last card of the tutorial shows the player's first medal, half above its edge. It is the first thing a new player finishes, so it should feel like something. (Profile thread.)
 - 2026-12-25: Soldiers that stand guard go back to their spot after a chase, as in StarCraft II. Before, whoever had chased somebody away stayed there, so a guard came apart one soldier at a time. On the way back they defend themselves, except right after a chase that led too far. Orders are unaffected. Headless, normal teams, 24 seeds: 24.0 game min before, 24.8 after, inside the noise. Rule and what is a guess: [original-reference.md](design/original-reference.md), "Choosing targets". (Fights thread.)
 - 2026-12-25: The watchtower's sign is a cut star instead of an eye, on its roof and in the middle of the minimap (Noah: "The middle shouldn't be an eyeball, it should be something stylized"). Crystals that your side can see are on the minimap as small diamonds in their own color (Noah, on a card).
 - 2026-12-25: A match opens with the whole arena from above and everybody's name beside their corner, then the camera goes down to your bunker. It takes the place of the loading screen, tells newcomers the goal, and any key or click ends it. See [design/menus.md](design/menus.md#the-opening-of-a-match). (Menus thread.)
