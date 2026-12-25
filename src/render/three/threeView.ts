@@ -466,7 +466,7 @@ export class ThreeView implements WorldView {
     this.glow.end();
     this.sprites.end();
     this.bars.end();
-    this.siege.render(game, alpha, dt, this.team);
+    this.siege.render(game, alpha, dt, this.team, this.models.wardrobe);
     this.kit.end();
     this.lastTime = this.time;
     this.map.end(this.time, cam);

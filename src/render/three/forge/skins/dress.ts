@@ -2,7 +2,7 @@ import {
   Color, DataArrayTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, NoColorSpace, RGBAFormat, RepeatWrapping, UnsignedByteType, type IUniform,
 } from 'three';
 import { forgeUrl } from '../files';
-import { FINISHES, FINISH_ROWS, PATTERNS, type Finish, type Print, type Surface } from './finishes';
+import { CALM, FINISHES, FINISH_ROWS, PATTERNS, type Finish, type Print, type Surface } from './finishes';
 
 /** Everything the graphics card needs to paint skins, shared by all unit materials. */
 
@@ -38,7 +38,12 @@ function finishTable(): DataTexture {
 /** A flat gray pattern until the real ones are here. */
 const EMPTY = () => new DataArrayTexture(new Uint8Array(PATTERNS.length * 4).map((_, i) => (i % 4 === 3 ? 0 : 128)), 1, 1, PATTERNS.length);
 
-const uniforms: Record<'uFinish' | 'uPattern', IUniform> = { uFinish: { value: null }, uPattern: { value: null } };
+const uniforms: Record<'uFinish' | 'uPattern' | 'uCalm', IUniform> = { uFinish: { value: null }, uPattern: { value: null }, uCalm: { value: 0 } };
+
+/** Call once per frame with the zoom, in screen pixels per world unit. */
+export function calmSkins(zoom: number): void {
+  uniforms.uCalm.value = CALM.amount * Math.max(0, Math.min(1, (CALM.from - zoom) / (CALM.from - CALM.to)));
+}
 
 /** Uniforms every material that wears skins shares. */
 export function dressUniforms(): typeof uniforms {
@@ -100,24 +105,57 @@ async function fetchPatterns(): Promise<void> {
   uniforms.uPattern.value = t;
 }
 
+/** What a model's baked maps hold, so its materials can be told apart and repainted. Measured from the files. */
+interface Baked {
+  /** Where joints turn into bare plate: by metalness and by light. */
+  plateMetal: readonly [number, number];
+  plateLight: readonly [number, number];
+  /** Light from which something that is not metal is trim. */
+  trimLight: readonly [number, number];
+  /** Average light and roughness of plate, trim, cloth and paint. */
+  light: readonly [number, number, number, number];
+  rough: readonly [number, number, number, number];
+}
+
+const SOLDIER: Baked = { plateMetal: [0.1, 0.24], plateLight: [-2, -1], trimLight: [0.26, 0.44], light: [0.205, 0.45, 0.057, 0.48], rough: [0.4, 0.55, 0.8, 0.62] };
+/** Its plates are painted dark grey, with bare steel only at the edges, and its running gear is darker still. */
+const HOWITZER: Baked = { plateMetal: [0.03, 0.08], plateLight: [0.05, 0.085], trimLight: [0.2, 0.34], light: [0.112, 0.45, 0.037, 0.315], rough: [0.55, 0.52, 0.7, 0.52] };
+
 /** `vSkin` is a row of the finish table, `vBind` the point on the unit in its rest pose. */
 export const DRESS_VERTEX = /* glsl */ `
   attribute float iSkin;
   flat varying float vSkin;
   varying vec3 vBind;`;
 
+const vec = (v: readonly number[]) => `vec${v.length}(${v.map((x) => x.toFixed(3)).join(', ')})`;
+
 /**
  * dress() turns the baked standard look of one point into the look of a skin. Which material a point is made of is
  * read from the baked maps, so every light, scratch and shadow painted into them stays.
+ * bumpNormal() tilts a normal by a bump map; the models need no tangents, because it reads them off the screen.
  */
-export const DRESS_FRAGMENT = /* glsl */ `
+const dressFragment = (b: Baked) => /* glsl */ `
   precision highp sampler2DArray;
   uniform sampler2D uFinish;
   uniform sampler2DArray uPattern;
+  uniform float uCalm;
   flat varying float vSkin;
   varying vec3 vBind;
   /** One point of a unit: the color of everything that is not paint, and how much of it is paint. */
   struct Coat { vec3 bare; float paint; float shade; float rough; float metal; vec2 tilt; vec2 at; };
+  const vec4 BAKED_LIGHT = ${vec(b.light)}; // plate, trim, cloth, paint
+  const vec4 BAKED_ROUGH = ${vec(b.rough)};
+  vec3 bumpNormal(vec3 n, vec3 p, vec2 uv, vec2 t) {
+    vec3 dp1 = dFdx(p), dp2 = dFdy(p);
+    vec2 du1 = dFdx(uv), du2 = dFdy(uv);
+    vec3 q1 = cross(dp2, n), q0 = cross(n, dp1);
+    vec3 T = q1 * du1.x + q0 * du2.x;
+    vec3 B = q1 * du1.y + q0 * du2.y;
+    float d = max(dot(T, T), dot(B, B));
+    if (d == 0.0) return n;
+    float s = inversesqrt(d);
+    return normalize(T * s * t.x - B * s * t.y + n * sqrt(max(0.0, 1.0 - dot(t, t))));
+  }
   vec4 finish(int texel) { return texelFetch(uFinish, ivec2(texel, int(vSkin + 0.5)), 0); }
   /** Lays a pattern on the side of the unit that this point faces: seen from above it runs forward, from the front upward. */
   vec4 print(vec4 p, vec3 dx, vec3 dy, out vec2 at) {
@@ -130,30 +168,40 @@ export const DRESS_FRAGMENT = /* glsl */ `
     return textureGrad(uPattern, vec3(at, p.x), ax * p.y, ay * p.y);
   }
   void dress(inout Coat c, vec3 baked, vec3 dx, vec3 dy) {
+    Coat plain = c;
     float light = dot(baked, vec3(0.3, 0.55, 0.15));
     float bare = 1.0 - c.paint;
-    float plate = smoothstep(0.10, 0.24, c.metal) * bare;
-    float trim = smoothstep(0.26, 0.44, light) * (bare - plate);
+    float plate = smoothstep(${b.plateMetal[0].toFixed(3)}, ${b.plateMetal[1].toFixed(3)}, c.metal) * smoothstep(${b.plateLight[0].toFixed(3)}, ${b.plateLight[1].toFixed(3)}, light) * bare;
+    float trim = smoothstep(${b.trimLight[0].toFixed(3)}, ${b.trimLight[1].toFixed(3)}, light) * (bare - plate);
     float cloth = bare - plate - trim;
+    vec4 made = vec4(plate, trim, cloth, c.paint);
     vec4 fp = finish(0), ft = finish(1), fc = finish(2), metal = finish(4), coat = finish(7);
     // the new color keeps the light and dark of the baked one, which is divided by that material's average
-    c.bare = light * (fp.rgb * (plate / 0.205) + ft.rgb * (trim / 0.45) + fc.rgb * (cloth / 0.057));
-    float grain = (c.rough - (0.62 * c.paint + 0.40 * plate + 0.55 * trim + 0.80 * cloth)) * 0.6;
+    c.bare = light * (fp.rgb * (plate / BAKED_LIGHT.x) + ft.rgb * (trim / BAKED_LIGHT.y) + fc.rgb * (cloth / BAKED_LIGHT.z));
+    float grain = (c.rough - dot(made, BAKED_ROUGH)) * 0.6;
     c.rough = coat.x * c.paint + fp.a * plate + ft.a * trim + fc.a * cloth + grain;
     c.metal = coat.y * c.paint + metal.x * plate + metal.y * trim + metal.z * cloth;
     bool painted = c.paint > 0.5;
     vec4 what = finish(painted ? 5 : 6);
     float covers = painted ? c.paint : plate;
-    if (what.x < 0.0 || covers < 0.01) return;
-    vec4 p = print(what, dx, dy, c.at);
-    float shade = 1.0 + (p.b * 2.0 - 1.0) * what.z * covers;
-    if (painted) c.shade = shade;
-    else c.bare *= shade;
-    c.tilt = (p.rg * 2.0 - 1.0) * (painted ? coat.z : coat.w) * covers;
-    float line = p.a * what.w * covers;
-    vec4 fi = finish(3);
-    c.bare = mix(c.bare, fi.rgb * mix(1.0, light / (painted ? 0.48 : 0.205), 0.6), line);
-    c.rough = mix(c.rough, fi.a, line);
-    c.metal = mix(c.metal, metal.w, line);
-    c.paint *= 1.0 - line;
+    if (what.x >= 0.0 && covers > 0.01) {
+      vec4 p = print(what, dx, dy, c.at);
+      float shade = 1.0 + (p.b * 2.0 - 1.0) * what.z * covers;
+      if (painted) c.shade = shade;
+      else c.bare *= shade;
+      c.tilt = (p.rg * 2.0 - 1.0) * (painted ? coat.z : coat.w) * covers;
+      float line = p.a * what.w * covers;
+      vec4 fi = finish(3);
+      c.bare = mix(c.bare, fi.rgb * mix(1.0, light / (painted ? BAKED_LIGHT.w : BAKED_LIGHT.x), 0.6), line);
+      c.rough = mix(c.rough, fi.a, line);
+      c.metal = mix(c.metal, metal.w, line);
+      c.paint *= 1.0 - line;
+    }
+    c.bare = mix(c.bare, plain.bare, uCalm);
+    c.paint = mix(c.paint, plain.paint, uCalm);
+    c.rough = mix(c.rough, plain.rough, uCalm);
+    c.metal = mix(c.metal, plain.metal, uCalm);
   }`;
+
+export const DRESS_SOLDIER = dressFragment(SOLDIER);
+export const DRESS_HOWITZER = dressFragment(HOWITZER);

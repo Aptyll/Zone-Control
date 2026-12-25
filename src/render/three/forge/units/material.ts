@@ -1,5 +1,5 @@
 import { MeshDepthMaterial, MeshStandardMaterial, RGBADepthPacking, Vector2, Vector3, Vector4, type IUniform } from 'three';
-import { DRESS_FRAGMENT, DRESS_VERTEX, dressUniforms } from '../skins/dress';
+import { DRESS_SOLDIER, DRESS_VERTEX, dressUniforms } from '../skins/dress';
 import type { UnitAsset } from './assets';
 import { FORGE_UNITS as F } from './style';
 
@@ -123,19 +123,7 @@ export function unitMaterial(type: number, asset: UnitAsset, lod: number): UnitM
         uniform vec3 uFarLift; // paint, metal, edge shade
         varying vec4 vTeam;
         varying float vFlash;
-        ${DRESS_FRAGMENT}
-        // tangent frame from screen derivatives, so the models need no tangents
-        vec3 bumpNormal(vec3 n, vec3 p, vec2 uv, vec2 t) {
-          vec3 dp1 = dFdx(p), dp2 = dFdy(p);
-          vec2 du1 = dFdx(uv), du2 = dFdy(uv);
-          vec3 q1 = cross(dp2, n), q0 = cross(n, dp1);
-          vec3 T = q1 * du1.x + q0 * du2.x;
-          vec3 B = q1 * du1.y + q0 * du2.y;
-          float d = max(dot(T, T), dot(B, B));
-          if (d == 0.0) return n;
-          float s = inversesqrt(d);
-          return normalize(T * s * t.x - B * s * t.y + n * sqrt(max(0.0, 1.0 - dot(t, t))));
-        }`)
+        ${DRESS_SOLDIER}`)
       .replace('#include <map_fragment>', /* glsl */ `
         vec3 uM = texture2D(uMask, vMapUv).rgb;
         vec3 uN = texture2D(uPacked, vMapUv).rgb;

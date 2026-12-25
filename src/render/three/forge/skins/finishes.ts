@@ -43,31 +43,40 @@ export interface Finish {
   onPlate?: Print;
 }
 
+/**
+ * The smaller units are on screen, the closer every skin gets to the standard look, so none is ever harder to see.
+ * Zoom is in screen pixels per world unit; at `to` this share of the standard look is back.
+ */
+export const CALM = { from: 26, to: 9, amount: 0.55 };
+
 const s = (color: string, rough: number, metal: number): Surface => ({ color, rough, metal });
 
 const DARK_CLOTH = s('#33353a', 0.85, 0);
 
 export const FINISHES = {
-  ivory: { plate: s('#cfcabd', 0.42, 0), trim: s('#30343a', 0.5, 0.2), cloth: s('#4a4d52', 0.8, 0), coat: { rough: 0.42, metal: 0 } },
-  onyx: { plate: s('#22252b', 0.24, 0.6), trim: s('#a9b0ba', 0.25, 1), cloth: s('#1c1d20', 0.8, 0), coat: { rough: 0.3, metal: 0.15 } },
-  brass: { plate: s('#9a8256', 0.36, 0.9), trim: s('#3a3128', 0.6, 0.2), cloth: s('#2e2a26', 0.85, 0), coat: { rough: 0.5, metal: 0 } },
-  silver: { plate: s('#c3cad2', 0.2, 1), trim: s('#2b2f36', 0.4, 0.4), cloth: DARK_CLOTH, coat: { rough: 0.25, metal: 0.45 } },
-  tiger: { plate: s('#3a3f47', 0.45, 0.5), trim: s('#22252a', 0.6, 0), cloth: DARK_CLOTH, coat: { rough: 0.6, metal: 0 }, onPaint: { pattern: 'tiger', size: 0.8, shade: 0.9 } },
-  splinter: { plate: s('#59616b', 0.5, 0.4), trim: s('#8b9199', 0.6, 0), cloth: DARK_CLOTH, coat: { rough: 0.7, metal: 0 }, onPaint: { pattern: 'splinter', size: 0.9, shade: 0.75 } },
-  hive: { plate: s('#59616b', 0.42, 0.5), trim: s('#c9c3b2', 0.5, 0), cloth: DARK_CLOTH, coat: { rough: 0.5, metal: 0.1 }, onPaint: { pattern: 'hive', size: 0.75, shade: 0.8, line: 0.35, cut: 1 }, inlay: s('#1d2025', 0.6, 0.2) },
-  circuit: { plate: s('#3a4049', 0.35, 0.7), trim: s('#c2a566', 0.3, 1), cloth: DARK_CLOTH, coat: { rough: 0.45, metal: 0.1 }, onPaint: { pattern: 'circuit', size: 0.8, line: 0.9, cut: 1 } },
-  scales: { plate: s('#6f675a', 0.38, 0.8), trim: s('#b3a27c', 0.35, 0.9), cloth: s('#2c2a28', 0.85, 0), coat: { rough: 0.42, metal: 0.25 }, onPaint: { pattern: 'scales', size: 0.7, shade: 0.7, line: 0.25, cut: 1.6 }, inlay: s('#1b1d20', 0.6, 0.3), onPlate: { pattern: 'scales', size: 0.7, shade: 0.4, cut: 1.2 } },
-  carbon: { plate: s('#24272c', 0.3, 0.3), trim: s('#8f979f', 0.3, 0.8), cloth: s('#1c1d20', 0.8, 0), coat: { rough: 0.28, metal: 0.1 }, onPlate: { pattern: 'carbon', size: 0.3, shade: 0.9, cut: 0.7 } },
-  racer: { plate: s('#59616b', 0.38, 0.5), trim: s('#d5d0c4', 0.4, 0), cloth: DARK_CLOTH, coat: { rough: 0.3, metal: 0.1 }, onPaint: { pattern: 'racer', size: 2, line: 1 } },
-  feather: { plate: s('#6d6f74', 0.4, 0.6), trim: s('#cdbf9a', 0.4, 0.6), cloth: DARK_CLOTH, coat: { rough: 0.5, metal: 0.1 }, onPaint: { pattern: 'feather', size: 0.75, shade: 0.9, line: 0.4, cut: 1.2 }, inlay: s('#24262a', 0.6, 0) },
+  // plain metals and ceramics
+  ivory: { plate: s('#c0c1c2', 0.42, 0), trim: s('#30343a', 0.5, 0.2), cloth: s('#4a4d52', 0.8, 0), coat: { rough: 0.42, metal: 0 } },
+  onyx: { plate: s('#3b3e45', 0.2, 0.3), trim: s('#c9cdd2', 0.35, 0.2), cloth: s('#8f959d', 0.75, 0), coat: { rough: 0.28, metal: 0.1 } },
+  bronze: { plate: s('#8d7a62', 0.38, 0.75), trim: s('#2f2a26', 0.6, 0.2), cloth: s('#2e2a26', 0.85, 0), coat: { rough: 0.5, metal: 0 } },
+  silver: { plate: s('#c3cad2', 0.2, 1), trim: s('#2b2f36', 0.4, 0.4), cloth: DARK_CLOTH, coat: { rough: 0.25, metal: 0.4 } },
+  // patterns painted on
+  tiger: { plate: s('#6b727b', 0.45, 0.5), trim: s('#22252a', 0.6, 0), cloth: DARK_CLOTH, coat: { rough: 0.6, metal: 0 }, onPaint: { pattern: 'tiger', size: 0.8, shade: 0.85 } },
+  splinter: { plate: s('#7b838d', 0.5, 0.4), trim: s('#8b9199', 0.6, 0), cloth: DARK_CLOTH, coat: { rough: 0.7, metal: 0 }, onPaint: { pattern: 'splinter', size: 0.9, shade: 0.8 } },
+  digital: { plate: s('#7b838d', 0.5, 0.4), trim: s('#8b9199', 0.6, 0), cloth: DARK_CLOTH, coat: { rough: 0.7, metal: 0 }, onPaint: { pattern: 'digital', size: 0.9, shade: 0.85 } },
+  chevron: { plate: s('#6b727b', 0.42, 0.5), trim: s('#c9c3b2', 0.5, 0), cloth: DARK_CLOTH, coat: { rough: 0.5, metal: 0 }, onPaint: { pattern: 'chevron', size: 0.9, shade: 1 } },
+  board: { plate: s('#757c85', 0.4, 0.5), trim: s('#c9c3b2', 0.5, 0), cloth: DARK_CLOTH, coat: { rough: 0.5, metal: 0 }, onPaint: { pattern: 'board', size: 0.8, shade: 1, line: 0.3 } },
+  racer: { plate: s('#7b838d', 0.38, 0.5), trim: s('#d5d0c4', 0.4, 0), cloth: DARK_CLOTH, coat: { rough: 0.3, metal: 0.1 }, onPaint: { pattern: 'racer', size: 2, line: 1 } },
+  contour: { plate: s('#757c85', 0.45, 0.5), trim: s('#b7bcc2', 0.4, 0.5), cloth: DARK_CLOTH, coat: { rough: 0.6, metal: 0 }, onPaint: { pattern: 'contour', size: 1.1, shade: 0.8, line: 0.5 } },
+  blueprint: { plate: s('#7b838d', 0.42, 0.5), trim: s('#d8dce0', 0.5, 0), cloth: DARK_CLOTH, coat: { rough: 0.65, metal: 0 }, onPaint: { pattern: 'blueprint', size: 1, line: 0.7 } },
+  // carved, woven and inlaid
+  carbon: { plate: s('#414449', 0.3, 0.2), trim: s('#b9bfc6', 0.35, 0.3), cloth: s('#747a82', 0.8, 0), coat: { rough: 0.28, metal: 0.1 }, onPlate: { pattern: 'carbon', size: 0.3, shade: 1, cut: 0.7 } },
+  hive: { plate: s('#7b838d', 0.42, 0.5), trim: s('#c9c3b2', 0.5, 0), cloth: DARK_CLOTH, coat: { rough: 0.5, metal: 0.1 }, onPaint: { pattern: 'hive', size: 0.75, shade: 0.8, line: 0.35, cut: 1 }, inlay: s('#1d2025', 0.6, 0.2) },
+  feather: { plate: s('#808284', 0.4, 0.6), trim: s('#d8cdb4', 0.5, 0.1), cloth: DARK_CLOTH, coat: { rough: 0.5, metal: 0.1 }, onPaint: { pattern: 'feather', size: 0.5, shade: 0.8, line: 0.35, cut: 0.8 } },
+  scales: { plate: s('#8c8272', 0.38, 0.8), trim: s('#b3a27c', 0.35, 0.9), cloth: s('#2c2a28', 0.85, 0), coat: { rough: 0.42, metal: 0.25 }, onPaint: { pattern: 'scales', size: 0.7, shade: 0.7, line: 0.25, cut: 1.6 }, inlay: s('#1b1d20', 0.6, 0.3), onPlate: { pattern: 'scales', size: 0.7, shade: 0.4, cut: 1.2 } },
+  wave: { plate: s('#7b838d', 0.35, 0.6), trim: s('#ccd2d8', 0.3, 0.6), cloth: DARK_CLOTH, coat: { rough: 0.38, metal: 0.15 }, onPaint: { pattern: 'wave', size: 0.95, shade: 0.4, line: 0.34, cut: 1 } },
   frost: { plate: s('#aab6c2', 0.28, 0.5), trim: s('#dfe5ea', 0.3, 0.2), cloth: s('#3b424b', 0.8, 0), coat: { rough: 0.3, metal: 0.15 }, onPaint: { pattern: 'frost', size: 0.9, shade: 0.8, line: 0.55, cut: 0.8 } },
-  marble: { plate: s('#d2cfc8', 0.3, 0), trim: s('#b99a5c', 0.3, 1), cloth: s('#3a3835', 0.8, 0), coat: { rough: 0.35, metal: 0.1 }, onPlate: { pattern: 'marble', size: 1.1, shade: 1, line: 0.9 } },
-  contour: { plate: s('#4c525a', 0.45, 0.5), trim: s('#b7bcc2', 0.4, 0.5), cloth: DARK_CLOTH, coat: { rough: 0.6, metal: 0 }, onPaint: { pattern: 'contour', size: 1.1, shade: 0.8, line: 0.5 } },
-  board: { plate: s('#4c525a', 0.4, 0.5), trim: s('#c9c3b2', 0.5, 0), cloth: DARK_CLOTH, coat: { rough: 0.5, metal: 0 }, onPaint: { pattern: 'board', size: 0.8, shade: 0.8, line: 0.4 } },
-  blueprint: { plate: s('#59616b', 0.42, 0.5), trim: s('#d8dce0', 0.5, 0), cloth: DARK_CLOTH, coat: { rough: 0.65, metal: 0 }, onPaint: { pattern: 'blueprint', size: 1, shade: 0.4, line: 0.7 } },
-  chevron: { plate: s('#3a3f47', 0.42, 0.5), trim: s('#c9c3b2', 0.5, 0), cloth: DARK_CLOTH, coat: { rough: 0.5, metal: 0 }, onPaint: { pattern: 'chevron', size: 1, shade: 0.8 } },
-  wave: { plate: s('#5a6672', 0.35, 0.6), trim: s('#ccd2d8', 0.3, 0.6), cloth: DARK_CLOTH, coat: { rough: 0.38, metal: 0.15 }, onPaint: { pattern: 'wave', size: 0.7, shade: 0.5, line: 0.35, cut: 1.2 } },
-  digital: { plate: s('#59616b', 0.5, 0.4), trim: s('#8b9199', 0.6, 0), cloth: DARK_CLOTH, coat: { rough: 0.7, metal: 0 }, onPaint: { pattern: 'digital', size: 1, shade: 0.75 } },
+  circuit: { plate: s('#737a85', 0.35, 0.7), trim: s('#b89a5c', 0.3, 1), cloth: DARK_CLOTH, coat: { rough: 0.45, metal: 0.1 }, onPaint: { pattern: 'circuit', size: 0.8, line: 0.9, cut: 1 } },
+  marble: { plate: s('#c1c3c5', 0.25, 0), trim: s('#a98a50', 0.3, 1), cloth: s('#3a3835', 0.8, 0), coat: { rough: 0.3, metal: 0.05 }, onPlate: { pattern: 'marble', size: 0.75, shade: 1, line: 1, cut: 0.8 } },
 } satisfies Record<string, Finish>;
 
 export type FinishName = keyof typeof FINISHES;

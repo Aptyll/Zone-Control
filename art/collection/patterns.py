@@ -2,7 +2,7 @@
 python patterns.py [--sheet preview.png]      (needs numpy and pillow; writes public/forge/skins/patterns.webp)
 
 The file has one row of three gray squares per pattern, in the order of PATTERNS:
-  fill    which of two shades of its color the paint has here (128: as it is, white: lighter, black: darker)
+  fill    which of two shades of its color the paint has here (128: as it is, white: lighter, black: darker; 128 on average)
   height  how far the surface stands out (128: flat), for the light to catch
   line    where a thin line of the trim metal is laid in
 u points to the right and is the way the unit faces, v points down. The order is saved in the game's skin table
@@ -193,23 +193,25 @@ def racer():
 
 
 def feather():
-    n, rows = 6, 5
+    n, rows, long = 4, 2, 2.1  # feathers side by side, rows of them, and how many rows one is long
     f, h, line = FLAT * 0, FLAT * 0, FLAT * 0
     done = np.zeros((N, N), bool)
-    for r in range(rows + 2, -3, -1):
+    # like scales, the front rows lie on top and hide the roots of the next; tips point backward
+    for r in range(rows + 3, -2, -1):
         y = V * n - .5 * (r % 2)
         c = np.round(y)
-        x = U * rows - r + .55
-        t = np.clip(x / 1.7, 0, 1)
-        half = .53 * np.sqrt(np.clip(1 - (1 - np.clip(x / .55, 0, 1)) ** 2, 0, 1))
-        dy = np.abs(y - c)
-        m = (x > 0) & (x < 1.75) & (dy < half) & ~done
-        barb = .5 + .5 * np.sin((x * 11 + dy * 16) * math.pi)
-        f = np.where(m, .66 - .34 * t + .05 * barb, f)
-        h = np.where(m, .62 - .35 * t - .25 * (dy / .55) ** 2 + .05 * barb, h)
-        line = np.where(m, np.maximum(1 - step(dy, .022, .036), step(dy, half - .055, half - .03) * (x < 1)), line)
+        dy = y - c
+        t = np.clip((r - U * rows) / long, -1, 2)  # 0 at the root, 1 at the tip; the part that shows is .5 to 1
+        half = .54 * np.sqrt(np.clip(1 - np.clip((t - .55) / .45, 0, 1) ** 2.6, 0, 1))
+        m = (t >= 0) & (t < 1) & (np.abs(dy) < half) & ~done
+        barb = np.sin((t * long * 13 + np.abs(dy) * 9) * math.pi)
+        edge = np.abs(dy) / np.maximum(half, .01)
+        tip = step(t - .10 * np.abs(dy), .80, .84)
+        f = np.where(m, .66 - .40 * tip - .10 * step(edge, .5, 1) + .05 * barb, f)
+        h = np.where(m, .34 + .34 * t - .22 * step(edge, .3, 1) + .06 * barb, h)
+        line = np.where(m, 1 - step(np.abs(dy), .016 * (1.4 - t), .05 * (1.4 - t)), line)
         done |= m
-    return f, h, line * .9
+    return f, h, line
 
 
 def frost():
@@ -226,12 +228,17 @@ def frost():
 
 
 def marble():
-    a = noise(2, 41, 5, .55)
-    b = noise(3, 47, 5, .55)
-    v1 = 1 - np.abs(np.sin((U * 2 + V * 2 + a * 1.4) * math.pi))
-    v2 = 1 - np.abs(np.sin((U * 3 - V * 2 + b * 1.2) * math.pi))
-    vein = np.clip(step(v1, .90, 1.) * (.35 + .65 * step(b, -.4, .4)) + .5 * step(v2, .95, 1.), 0, 1)
-    return .60 - .5 * vein - .10 * step(a, .1, .8), FLAT, step(v1, .972, .985) * step(b, .0, .3)
+    """Pale stone that was broken once and put together again with metal in the cracks."""
+    global U, V
+    u, v = U, V
+    U, V = u + noise(4, 41, 4) * .045, v + noise(4, 47, 4) * .045
+    d1, d2, who = cells(scatter(6, 5))
+    U, V = u, v
+    e = d2 - d1
+    wide = .010 + .008 * noise(5, 13, 2)
+    crack = 1 - step(e, wide, wide + .010)
+    grey = 1 - np.abs(np.sin((U * 2 - V * 3 + noise(3, 8, 4) * 1.5) * math.pi))
+    return .60 - .16 * step(grey, .72, 1) * step(noise(3, 5, 2), -.3, .3) + shades(who, 2, [-.03, 0, .03]), FLAT + .16 * crack, crack
 
 
 def contour():
@@ -278,7 +285,7 @@ def chevron():
 
 
 def wave():
-    n, rows = 5, 10
+    n, rows = 4, 8
     f, h, line = FLAT * 0, FLAT * 0, FLAT * 0
     done = np.zeros((N, N), bool)
     for r in range(rows + 3, -3, -1):
@@ -287,7 +294,7 @@ def wave():
         d = np.hypot((U * rows - r) * .5, y - c)
         m = (d < .52) & ((U * rows - r) < .02 + 1.1) & ~done
         ring = np.abs(((d / .52) * 3.0) % 1 - .5) * 2
-        line = np.where(m, step(ring, .62, .74), line)
+        line = np.where(m, step(ring, .66, .78), line)
         h = np.where(m, .62 - .26 * step(ring, .5, .8), h)
         f = np.where(m, .44 + .16 * (1 - d / .52), f)
         done |= m
@@ -317,6 +324,7 @@ def main():
     rows = []
     for p in PATTERNS:
         fill, height, line = (small(c) for c in p())
+        fill = fill + (.5 - fill.mean())  # as light as plain paint on average, so a skin never makes its unit darker
         rows.append(np.hstack([fill, height, line]))
         print(f'{p.__name__:10} fill average {fill.mean():.2f}, line share {line.mean():.2f}')
     im = Image.fromarray((np.vstack(rows).clip(0, 1) * 255 + .5).astype(np.uint8))
@@ -330,4 +338,5 @@ def main():
         W.resize((W.width * 5 // 8, W.height * 5 // 8), Image.LANCZOS).save(a.sheet)
 
 
-main()
+if __name__ == '__main__':
+    main()

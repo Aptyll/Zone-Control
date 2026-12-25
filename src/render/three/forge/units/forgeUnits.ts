@@ -3,6 +3,7 @@ import { LIMITS, SIM_HZ, UNIT_STATS, UT, type UnitType } from '../../../../confi
 import { Order, type Unit } from '../../../../sim/entities';
 import { SHADOW_LAYER } from '../../style';
 import { SPRITE, rgb, type SpriteLayer } from '../../layers';
+import { calmSkins } from '../skins/dress';
 import { Wardrobe } from '../skins/wardrobe';
 import { loadDetail, loadUnit, waitingFor, type Clip, type UnitAsset } from './assets';
 import { unitMaterial, type UnitMaterial } from './material';
@@ -639,6 +640,7 @@ export class ForgeUnits {
     this.lod = lod;
     const far = Math.max(0, Math.min(1, (F.far.from - this.px) / (F.far.from - F.far.to)));
     const gain = F.teamGain + (F.teamGainFar - F.teamGain) * far;
+    calmSkins(this.zoom);
     for (const l of this.layers) l?.flush(lod, gain, far, farTint(this.zoom));
   }
 }
