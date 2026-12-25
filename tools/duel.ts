@@ -98,7 +98,8 @@ export function duel(a: Side, b: Side, seed: number, swap = false, gap = 50, max
     r.damage += before - v.hp;
     r.overkill += Math.max(0, -v.hp);
   };
-  w.step();
+  // The order units walk in turns around every tick, so fights that all began on the same tick would favor one side.
+  for (let i = 1 + Math.floor(rng.next() * SIM_HZ); i > 0; i--) w.step();
   for (const i of [first, 1 - first]) order(w, armies[i], setups[i].stance, dir[i], gap);
   let started = -1;
   let latest = 0;

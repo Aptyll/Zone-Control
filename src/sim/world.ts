@@ -97,8 +97,6 @@ const MAX_UNIT_RADIUS = Math.max(...UNIT_STATS.map((s) => s.radius));
 const REGEN_TICKS = 4;
 /** A dead unit's id is not reused for this long, so shots and orders still aimed at it cannot land on whoever comes next. */
 const ID_REUSE_TICKS = 3 * SIM_HZ;
-/** Units take their turns this many ids apart. A prime above `LIMITS.maxUnits` reaches every id once. */
-const TURN_STRIDE = 7919;
 
 interface Derived {
   hp: number[];
@@ -153,6 +151,8 @@ export class World {
   private freeUnits: number[] = [];
   /** Pool slots of units that died a moment ago, oldest first. */
   private coolingUnits: Array<{ id: number; tick: number }> = [];
+  /** Whose gun goes off at the end of this tick. */
+  private shooters: Unit[] = [];
   private qbuf: Int32Array;
   readonly fog: Fog;
   readonly nukes: NukeStrike[] = [];
@@ -915,10 +915,7 @@ export class World {
   private updateGarrisoned(u: Unit): void {
     const s = this.structures[u.inside];
     const range = this.derived[u.owner].range[slotOf(u.type, u.elite)] + GARRISON.rangeBonus;
-    if (!this.aimFrom(s, u, range, u.acquirePhase) || u.cooldown > 0) return;
-    const [tx, ty] = this.targetPoint(u);
-    u.facing = atan2(ty - s.y, tx - s.x);
-    this.fire(u, tx, ty, s.half);
+    if (this.aimFrom(s, u, range, u.acquirePhase) && u.cooldown <= 0) this.shooters.push(u);
   }
 
   /** Keeps or renews the target of a gun that cannot move: `gun` is the soldier or turret, `at` the building it shoots from. */
@@ -1128,11 +1125,10 @@ export class World {
   private updateUnits(): void {
     const units = this.units;
     const tick = this.tick;
-    // Whoever comes later in a tick sees where the others just went, and whoever comes first may kill somebody who was about
-    // to shoot. So the order is a new one every tick, and the armies take turns within it.
+    // Whoever is handled later in a tick sees where the others just went, so the order turns around every tick.
     const high = this.unitHigh;
-    const stride = this.rng.next() < 0.5 ? TURN_STRIDE % high : high - (TURN_STRIDE % high);
-    for (let n = 0, i = Math.floor(this.rng.next() * high); n < high; n++, i = (i + stride) % high) {
+    for (let n = 0; n < high; n++) {
+      const i = tick & 1 ? high - 1 - n : n;
       const u = units[i];
       if (!u.alive) continue;
       u.moved = hypot(u.x - u.px, u.y - u.py);
@@ -1159,6 +1155,24 @@ export class World {
       if (u.type === UT.Howitzer) this.updateSiegeHowitzer(u, tick);
       else this.updateCombatUnit(u, tick);
     }
+    this.shoot();
+  }
+
+  /**
+   * Guns go off once everybody has moved, in a random order: whoever comes first may kill somebody who was about to shoot,
+   * and no army may count on that. A soldier whose target just fell keeps the shot for the next one.
+   */
+  private shoot(): void {
+    const list = this.shooters;
+    for (let n = list.length; n > 0; n--) {
+      const k = Math.floor(this.rng.next() * n);
+      const u = list[k];
+      list[k] = list[n - 1];
+      if (!u.alive || !this.targetOf(u)) continue;
+      if (u.type === UT.Howitzer) this.fireSiege(u);
+      else this.fire(u);
+    }
+    list.length = 0;
   }
 
   private updateBuilder(u: Unit): void {
@@ -1627,7 +1641,7 @@ export class World {
         u.vx = 0;
         u.vy = 0;
         u.facing = atan2(ty - u.y, tx - u.x);
-        if (u.cooldown <= 0) this.fire(u, tx, ty);
+        if (u.cooldown <= 0) this.shooters.push(u);
         return;
       } else {
         // chase: straight line when close, flow field when far (forced targets across the map)
@@ -1780,7 +1794,10 @@ export class World {
   }
 
   /** `muzzle` is the distance from the unit's center to where the shot appears. */
-  private fire(u: Unit, tx: number, ty: number, muzzle = u.radius * 1.1): void {
+  private fire(u: Unit): void {
+    const [tx, ty] = this.targetPoint(u);
+    const a = (u.facing = atan2(ty - u.y, tx - u.x));
+    const muzzle = u.inside >= 0 ? this.structures[u.inside].half : u.radius * 1.1;
     const d = this.derived[u.owner];
     const slot = slotOf(u.type, u.elite);
     const st = d.stats[slot];
@@ -1791,7 +1808,6 @@ export class World {
     this.events.push({ t: 'shot', owner: u.owner, type: u.type, x: u.x, y: u.y, tx, ty, unit: u.id });
     const p = this.allocProjectile();
     if (!p) return;
-    const a = u.facing;
     this.launch(p, u.owner, u.type, u.x + cos(a) * muzzle, u.y + sin(a) * muzzle, tx, ty, u.target, u.targetIsStruct, u.id);
     p.srcElite = u.elite;
     if (charge) {
@@ -1902,7 +1918,7 @@ export class World {
         if (inRange && !stowing) {
           u.turret = turnToward(u.turret, aim, mode.turretRate * DT);
           u.vx = u.vy = 0;
-          if (ready && u.cooldown <= 0 && Math.abs(angleDiff(u.turret, aim)) <= SIEGE.aimTolerance) this.fireSiege(u, tx, ty, mode);
+          if (ready && u.cooldown <= 0 && Math.abs(angleDiff(u.turret, aim)) <= SIEGE.aimTolerance) this.shooters.push(u);
           return;
         }
       }
@@ -1965,9 +1981,11 @@ export class World {
     u.y += u.vy * DT;
   }
 
-  private fireSiege(u: Unit, tx: number, ty: number, mode: typeof SIEGE.mobile): void {
-    const deployed = mode === SIEGE.deployed;
+  private fireSiege(u: Unit): void {
+    const deployed = u.siegeGoal === 1;
+    const mode = deployed ? SIEGE.deployed : SIEGE.mobile;
     const instant = SIEGE.instantShells;
+    let [tx, ty] = this.targetPoint(u);
     u.cooldown = Math.round(mode.cooldown * SIM_HZ);
     u.lastShotTick = this.tick;
     const [px, py] = this.turretPivot(u);
