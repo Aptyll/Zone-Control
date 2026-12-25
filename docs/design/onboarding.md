@@ -73,7 +73,7 @@ First come the causes anybody would point at: a nuke, your own nuke, a Howitzer 
 | "at home" | Next to a bunker of the player's side | A Sentry Turret, with its price and keys |
 | "one after another: never more than 8 of them were in the fight at once" | At most 40% of the player's soldiers were ever there together | Gather first |
 | "where fresh enemies keep coming out" | Next to an enemy bunker | A full army, or strike while they are busy |
-| "stronger ones: 10 of Crimson's Brutes fight like 15 of your Troopers" | Better soldiers | The tile for that soldier, an elite bunker, or Weapons and Armor, whichever makes the most difference |
+| "stronger ones: 10 of Crimson's Brutes fight like 14 of your Troopers" | Better soldiers | The tile for that soldier, an elite bunker, or Weapons and Armor, whichever makes the most difference |
 
 It uses only what the player's side could see, so it never leaks what the fog hides. It says nothing when neither cause is clear, and names each cause at most twice in a match (`sayTimes`). **[Measured]** 2026-12-25, 12 matches of the scripted beginner (`tools/beginner.ts` plays the same way): checked against all shots around the place, it names the bigger cause in 78 of 90 sentences. The rule of thumb before it, which counted soldiers standing near the first one to die, did in 60 of 150, and gave the same advice up to nine times in a match. Whether the advice helps people is not tested yet.
 

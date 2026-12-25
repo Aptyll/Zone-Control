@@ -74,25 +74,28 @@ Whole matches stay about as long: 19 matches of computer players took 44 game mi
 
 #### What the interface says about strength
 
-The console and the hover box say "10 of them fight like 13 of your Troopers" (`src/ui/strength.ts`). Two armies are even when each side has as much damage per second times health as the other, both added up over all its soldiers. That is Lanchester's square law, which fits because nearly everybody shoots at the same time. So one Brute is worth `sqrt((damage per second of a Brute on a Trooper x its health) / (damage per second of a Trooper on a Brute x its health))` Troopers. Extra damage, armor and the upgrades of both sides are in there. Range and speed are not.
+The console and the hover box say "10 of them fight like 14 of your Troopers" (`src/ui/strength.ts`). A soldier's strength against another is its damage per second on it, times its own health, next to the same for the other. Extra damage, armor and the upgrades of both sides are in there. Range and speed are not.
 
-**[Measured]** 2026-12-25, 20 to 30 a side: less than 10% off for every pair of types, elite soldiers and five levels of each upgrade, with one exception. A Sniper is worth 1.3 Brutes in fights, and it says 1.1. `npx tsx tools/duel.ts --only strength` measures it again, and `tests/strength.test.ts` checks three pairs against real fights.
+How many others is one worth that is twice as strong? If everybody can always shoot, 1.4 (the square root: Lanchester's square law). If there is only room for a few at a time, 2 (his linear law). Since [the front row stands firm](movement.md#the-front-row) fights are in between, and `STRENGTH.power` is 0.65 instead of 0.5.
+
+**[Measured]** 2026-12-25, every pair of types and every elite soldier, 10, 20, 30 and 40 a side, 24 fights for each step: of the ten pairs, one or two are more than 10% off. A Raider is worth 1.3 to 1.4 Troopers, and it says 1.2. A Sniper is worth 1.2 to 1.3 Brutes, and it says 1.1. With 0.5 it was too low by 9% on average, and four or five pairs were more than 10% off. `npx tsx tools/duel.ts --only strength` measures it again, and `tests/strength.test.ts` checks three pairs against real fights.
 
 #### What decides a real fight
 
-**[Measured]** 2026-12-25, 275 fights of computer players and 109 of a scripted beginner in team matches, each seen from one side: **how many times more soldiers one side loses is how many times more enemies were shooting at the same time, times how much better they were, squared** (`worth` in `src/ui/strength.ts`). That names the loser in 93% and 95% of them.
+**[Measured]** 2026-12-25, 275 fights of computer players and 109 of a scripted beginner in team matches, each seen from one side: **how many times more soldiers one side loses is how many times more enemies were shooting at the same time, times how much stronger each of them was in damage and health** (`src/ui/strength.ts`). That names the loser in 93% and 95% of them. It still does since the front row stands firm (last column: two matches of computer players, 673 times that somebody clearly won or lost).
 
-| What you look at | Names the loser, computer players | Beginner |
-| --- | --- | --- |
-| Soldiers shooting at the same time and how good they are | 93% | 95% |
-| Only how many shoot at the same time | 81% | 83% |
-| Only how good they are | 64% | 77% |
-| How many took part in total | 46% | 58% |
+| What you look at | Names the loser, computer players | Beginner | With the front row |
+| --- | --- | --- | --- |
+| Soldiers shooting at the same time and how strong they are | 93% | 95% | 93% |
+| Only how many shoot at the same time | 81% | 83% | 88% |
+| Only how strong they are | 64% | 77% | 73% |
+| How many were there at the same time, also those who wait | | | 57% |
+| How many took part in total | 46% | 58% | |
 
 The last line is a coin flip because the losing side keeps sending soldiers after those who died. The sentence after a lost fight counts the first line ([onboarding.md](onboarding.md#in-match-help)). Two things to know when you use it:
 
-- Even armies differ by up to 1.2 in who shoots, by chance (`COACH.clear` is above that).
-- The better side also keeps more of its soldiers shooting, because fewer of them die. From equal armies, soldiers that are twice as good end up with about three times as many shooting (2 to the power of `COACH.snowball`). Take that part out before you blame the numbers. Snipers get even more, thanks to their range.
+- Even armies differ by 1.2 on average in who shoots, and by up to 1.3, by chance. `COACH.clear` is 1.25: the sentence comes only after a costly loss, and there it is right more often than with a higher number, which would leave a third of the losses without a reason.
+- The better side also keeps more of its soldiers shooting, because fewer of them die. From equal armies, soldiers that are worth twice as many end up with nearly twice as many shooting (2 to the power of `COACH.snowball`). Take that part out before you blame the numbers. Snipers get even more, thanks to their range.
 
 **Why no line says who is winning right now.** It was tried with this formula. In the arena of `tools/duel.ts` it is right 92% to 98% of the time. In 1,209 fights from real matches it was right about the next three seconds in 56% to 63%, and about the rest of the fight in half of them, because soldiers keep arriving. A display that is wrong half of the time is worse than none. The interface says what is certain instead: how strong one soldier is, and after a fight why it was lost. All of this comes from computer players and scripts, not from people.
 
