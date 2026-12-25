@@ -14,13 +14,15 @@ Tags are explained in [../DESIGN.md](../DESIGN.md).
 - **Arrive together.** It meets a little before the enemy bunker (`meetBefore`) and goes in once most of it is there. New soldiers walk to the collecting point and go to the front as a group.
 - **Leave lost fights early.** It counts both partners' soldiers, and enemies that are busy with somebody else count less. At bad odds (`retreatRatio`) it runs to the safest bunker of the team. It also leaves when it loses soldiers fast and kills few (`tollShare`), because most of the enemies around the center are hidden by the steam and at a Howitzer's range nobody sees them.
 - **Do not feed a siege.** It defends a bunker when it has a chance to (`defendRatio`), or when the bunker is the last one or about to fall. Otherwise it collects somewhere safe first. Meanwhile the builder drops sentry turrets beside the bunker (`AI_TURRET`), and a nuke may hit the besiegers if the bunker survives it.
-- **Pick weak targets.** Defenders in sight make a bunker less attractive (`defended`).
+- **Pick weak targets.** Defenders in sight make a bunker less attractive (`defended`), and the last bunkers of a player more (`finish`), whoever owns them.
 - **Fight for the center.** A full army with nothing to attack goes there, because kills are the income.
 
 **Everything else**
 
 - **Saving up.** Each computer player draws a style per match (`AI_STYLES`: all-rounder, expander, gunner, elite army and nukes) and saves for one goal at a time, weighted by that style and by how soon it can afford it. A player with one bunker always saves for a second.
 - **Upgrades.** It buys the one with the lowest price for its worth (`AI_UPGRADES`), out of a fixed share of everything it earns.
+- **Spare money.** What is left beside the goal buys what needs no builder (a nuke, elite bunkers, bigger supply caches) and one more builder (`spendSpare`). Without that, two rich players could trade bunkers for more than an hour while 20,000 minerals lay around.
+- **Nukes.** Each computer player draws its own moment for the nuke it starts with (`nukeFrom`, `nukeSpread`) and then waits for a big crowd (`nukeMinValue`). Only a bunker about to fall makes it use the nuke earlier, and for less. Until 2026-12-25 nearly all eight came in the same minute, at 10:00.
 - **Howitzers** follow the army, dig in once a building is in range, and stay on that building until it falls.
 - **Partners** join a fight near their army and an attack on a bunker at every difficulty (`AI_DEFEND`). From 8:00 they send minerals (`AI_SHARE`): to a partner on its last bunker, when they are far ahead, or when they have more than they need.
 - Two computer partners join each other's fight only on their own side of the board, and only when it can still be won. Without the first rule they dragged each other into enemy bases with everything they had. A human partner is followed anywhere.
@@ -34,6 +36,8 @@ What sets the levels apart (all in `AI` in `src/config.ts`, none of it changes s
 | Leaves a fight | At 40% of the enemies' strength, never because of its losses | At 75%, or when it loses soldiers for nothing | The same |
 | Bunker under siege | No turrets, no nuke at home | Turrets, and a nuke if the bunker survives it | The same |
 | Defenders at a target | Ignored | Counted | Counted |
+| First nuke | 15:00 to 25:00 | 8:00 to 20:00 | 7:00 to 17:00 |
+| Money left beside its goal | Lies around | Spent | Spent |
 | A human's bunkers, or their partner's | Left alone for 10 game minutes | No grace | No grace |
 | Fights for the center | No | Yes | Yes |
 | Bunkers | At most 3, and 30 s between purchases | No limit | No limit |
@@ -42,6 +46,17 @@ What sets the levels apart (all in `AI` in `src/config.ts`, none of it changes s
 | Soldiers inside bunkers under attack | No | No | Yes |
 
 On Easy a human's partner plays at Normal strength (`levelFor`).
+
+## What made matches short
+
+**[Measured]** 2026-12-25, all-computer 2v2v2v2 on Normal, eight matches per row. The day before, the computer players had become more aggressive, and their matches shrank from about 41 game minutes to 25, with armies far smaller than in the recorded matches of the original.
+
+It was neither the rules nor the economy. With the same rules and the new behavior switched off, matches took 40 minutes again. That was no answer, though: nobody fought for the center any more, and the second bunker came at minute 15 instead of 7 (real players: 7 to 8). The soldiers were wasted:
+
+- The army went out with 35 soldiers, whatever was waiting for it, and turned back only when it was nearly dead.
+- New soldiers walked to the front one by one, and died one by one.
+- Any siege pulled the whole army home, again one by one, into an enemy that was already standing there.
+- Around the center the steam hides most of an enemy army, so the computer kept fighting a handful of visible soldiers while forty were shooting.
 
 ## Goals
 
