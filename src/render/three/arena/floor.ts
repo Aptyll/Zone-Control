@@ -1,7 +1,8 @@
 import {
-  CanvasTexture, Color, DataTexture, FloatType, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, NearestFilter, PlaneGeometry, RGBAFormat, Shape, ShapeGeometry, Vector2, Vector4,
+  CanvasTexture, Color, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, LinearMipmapNearestFilter, Mesh, MeshStandardMaterial, NearestFilter, PlaneGeometry, RGBAFormat, RedFormat, RepeatWrapping, Shape, ShapeGeometry, Vector2, Vector4,
 } from 'three';
 import { MAP, SIGHT_BLOCK, TILE } from '../../../config';
+import { Rng } from '../../../sim/rng';
 import { SYMBOLS, SYMBOL, symbolCanvas } from '../../symbols';
 import type { Shot } from '../../camera';
 import { ARENA } from './style';
@@ -10,6 +11,8 @@ const F = ARENA.floor;
 const V = ARENA.vent;
 const N = MAP.tiles;
 const f = (v: number) => v.toFixed(4);
+/** Which way the lamp is, seen from above. */
+const toLamp = (([x, , z]) => [x / Math.hypot(x, z), z / Math.hypot(x, z)])(ARENA.sun.from);
 
 /** Behind each bay the corner of the board is cut off: this far out from the middle of the bay, as a share of half its width. */
 const CUT = 1.54;
@@ -33,6 +36,36 @@ export function symbolAtlas(): CanvasTexture {
   t.minFilter = LinearMipmapLinearFilter;
   t.anisotropy = 8;
   t.flipY = false;
+  return t;
+}
+
+/** World units one copy of the grain covers. */
+const GRAIN_SPAN = 32;
+
+/** Fine scratches along x, as a brushed plate has them. Repeats without a seam, and its mipmaps let it fade out when zoomed out. */
+function grainTexture(): DataTexture {
+  const size = 512;
+  const rng = new Rng(5);
+  /** Smooth noise of `nx` by `ny` cells across the whole picture. */
+  const layer = (nx: number, ny: number): ((x: number, y: number) => number) => {
+    const at = Float32Array.from({ length: nx * ny }, () => rng.next() * 2 - 1);
+    const ease = (t: number) => t * t * (3 - 2 * t);
+    return (x, y) => {
+      const u = (x / size) * nx, v = (y / size) * ny;
+      const i = Math.floor(u), j = Math.floor(v), a = ease(u - i), b = ease(v - j);
+      const k = (p: number, q: number) => at[(p % nx) + (q % ny) * nx];
+      return (k(i, j) * (1 - a) + k(i + 1, j) * a) * (1 - b) + (k(i, j + 1) * (1 - a) + k(i + 1, j + 1) * a) * b;
+    };
+  };
+  const fine = layer(22, 256), coarse = layer(8, 54);
+  const data = new Uint8Array(size * size);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) data[x + y * size] = 127.5 + 127.5 * (0.6 * fine(x, y) + 0.4 * coarse(x, y));
+  const t = new DataTexture(data, size, size, RedFormat);
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.magFilter = LinearFilter;
+  t.minFilter = LinearMipmapNearestFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
   return t;
 }
 
@@ -67,11 +100,13 @@ export class Floor {
       uBayTeam: this.bayTeam,
       uHeld: { value: this.held },
       uSym: { value: symbols },
+      uGrain: { value: grainTexture() },
       uPixel: this.px,
       uFade: this.fade,
       uHaze: this.haze,
+      uSheen: { value: new Color(F.sheen.color).multiplyScalar(F.sheen.power) },
     };
-    const mat = new MeshStandardMaterial({ roughness: 0.5, metalness: 0.1 });
+    const mat = new MeshStandardMaterial({ roughness: 0.62, metalness: 0.0, envMapIntensity: 0.6 });
     mat.userData.flat = true; // see FlashLight.receive
     mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, uniforms);
@@ -82,7 +117,7 @@ export class Floor {
         .replace('#include <common>', `#include <common>\n${HEAD}`)
         .replace('#include <map_fragment>', PAINT)
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gGlow;')
-        .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight * gKeep, uHaze, gHaze);\n#include <opaque_fragment>');
+        .replace('#include <opaque_fragment>', 'outgoingLight = mix((outgoingLight * gPool + uSheen * gSheen) * gKeep, uHaze, gHaze);\n#include <opaque_fragment>');
     };
     this.mesh = new Mesh(this.endless, mat);
     this.mesh.rotation.x = -Math.PI / 2;
@@ -130,6 +165,7 @@ const HEAD = /* glsl */ `
   uniform vec3 uBayTeam[4];
   uniform sampler2D uHeld;
   uniform sampler2D uSym;
+  uniform sampler2D uGrain;
   uniform float uPixel; // world units a pixel covers, or 0 when that differs across the picture
   uniform vec4 uFade; // middle, and the distances where the floor starts to sink into the haze and is gone
   uniform vec3 uHaze;
@@ -139,7 +175,10 @@ const HEAD = /* glsl */ `
   const float H = ${f(TILE / 2)};
   const float N = ${f(N)};
   const float LW = ${f(F.lineWidth)};
+  uniform vec3 uSheen;
   vec3 gGlow;
+  float gSheen; // light of the lamps mirrored in the floor
+  float gPool;
   float gKeep; // 0 removes even the soft sheen, for seams and the empty space outside
   /** Coverage of a line of half width w at distance d. The filter is a little wider than a pixel to keep panning calm. */
   float ln(float d, float w) {
@@ -154,32 +193,22 @@ const HEAD = /* glsl */ `
     float n = ${f(SYMBOLS)};
     return textureGrad(uSym, vec2((t.x + k) / n, t.y), vec2(uPx / size / n, 0.0), vec2(0.0, uPx / size)).a;
   }
+  /** The lamps over the hall as the floor mirrors them at a spot: long soft bands. */
+  float lamps(vec2 p) {
+    float a = dot(p, vec2(0.83, 0.56)) / ${f(F.sheen.every)};
+    return smoothstep(0.1, 1.0, 0.5 + 0.5 * cos((a + 0.06 * sin(p.y * 0.05 - p.x * 0.03)) * 6.2831853));
+  }
   float hexEdge(vec2 p) {
     const vec2 r = vec2(1.0, 1.7320508);
     vec2 a = mod(p, r) - r * 0.5;
     vec2 b = mod(p - r * 0.5, r) - r * 0.5;
     vec2 g = abs(dot(a, a) < dot(b, b) ? a : b);
     return 0.5 - max(g.x, dot(g, r * 0.5));
-  }`;
-
-const PAINT = /* glsl */ `
-  gGlow = vec3(0.0);
-  gKeep = 1.0;
-  uPx = uPixel > 0.0 ? uPixel : sqrt(length(dFdx(vBoard)) * length(dFdy(vBoard)));
-  vec2 P = vBoard;
-  vec2 ti = floor(P / T);
-  vec2 q = P - (ti + 0.5) * T;
-  vec2 e = min(ti, N - 1.0 - ti);
-  float ring = min(e.x, e.y);
-  bool bay = ring >= 0.0 && max(e.x, e.y) < ${f(MAP.bayTiles)};
-  vec3 c;
-  if (ring >= 0.0 && !bay) {
-    float edge = H - max(abs(q.x), abs(q.y));
-    int r = int(min(ring, 3.0));
-    c = uRing[r] * (1.0 + ${f(F.variation)} * (hash(ti) - 0.5));
-    vec3 base = c;
+  }
+  /** The lines inlaid in a tile of ring r, and the thin frame every tile shares. q is measured from its middle. */
+  float inlay(int r, vec2 q, vec2 ti) {
+    float inner = H - max(abs(q.x), abs(q.y)) - T * 0.076;
     float rr = length(q);
-    float inner = edge - T * 0.076;
     float pat;
     if (r == 0) {
       // square grid
@@ -198,9 +227,45 @@ const PAINT = /* glsl */ `
       pat = max(pat, ln(min(abs(q.x), abs(q.y)), LW));
     }
     pat *= clamp(inner / uPx, 0.0, 1.0) * smoothstep(4.3, 5.0, rr);
-    pat = max(pat, ln(inner, LW)); // the thin frame every tile shares
-    c += base * pat * uLineLift[r];
-    c += base * sym(q, ring, ${f(F.symbolSize)}) * uSymbolLift[r];
+    return max(pat, ln(inner, LW));
+  }`;
+
+const PAINT = /* glsl */ `
+  gGlow = vec3(0.0);
+  gKeep = 1.0;
+  gSheen = 0.0;
+  uPx = uPixel > 0.0 ? uPixel : sqrt(length(dFdx(vBoard)) * length(dFdy(vBoard)));
+  vec2 P = vBoard;
+  float far = distance(P, vec2(${f(MAP.size / 2)})) / ${f(F.pool.reach)};
+  gPool = mix(${f(F.pool.edge)}, ${f(F.pool.middle)}, exp(-far * far));
+  vec2 ti = floor(P / T);
+  vec2 q = P - (ti + 0.5) * T;
+  vec2 e = min(ti, N - 1.0 - ti);
+  float ring = min(e.x, e.y);
+  bool bay = ring >= 0.0 && max(e.x, e.y) < ${f(MAP.bayTiles)};
+  vec3 c;
+  if (ring >= 0.0 && !bay) {
+    float edge = H - max(abs(q.x), abs(q.y));
+    int r = int(min(ring, 3.0));
+    c = uRing[r] * (1.0 + ${f(F.variation)} * (hash(ti) - 0.5));
+    vec3 base = c;
+    const vec2 LIT = vec2(${f(-toLamp[0])}, ${f(-toLamp[1])}); // the way light falls across the floor
+    // brushed grain, along x on one tile and along y on the next
+    bool turn = mod(ti.x + ti.y, 2.0) > 0.5;
+    // the jump at the border between two tiles picks a blurred copy, which the black seam covers
+    float grain = texture(uGrain, (turn ? P.yx : P) / ${f(GRAIN_SPAN)}).r * 2.0 - 1.0;
+    c *= 1.0 + ${f(F.grain)} * grain;
+    vec2 tilt = vec2(hash(ti + 7.0), hash(ti + 19.0)) - 0.5;
+    gSheen = lamps(P + tilt * ${f(F.sheen.tilt * 2)}) * (1.0 + grain * 0.35);
+    // lines and symbol are cut into the tile: a smoother floor in the cut, and the shadow of its edge
+    float pat = inlay(r, q, ti);
+    float mark = sym(q, ring, ${f(F.symbolSize)});
+    float under = 0.0;
+    // too thin to see from far away
+    if (uPx < ${f(F.cut.until)}) under = smoothstep(${f(F.cut.until)}, ${f(F.cut.until * 0.7)}, uPx) * max(inlay(r, q - LIT * ${f(F.cut.line * 1.6)}, ti) * (1.0 - pat), mark * (1.0 - sym(q - LIT * ${f(F.cut.symbol)}, ring, ${f(F.symbolSize)})));
+    c += base * (pat * uLineLift[r] + mark * uSymbolLift[r]);
+    c *= 1.0 - ${f(F.cut.dark)} * under;
+    gSheen *= mix(1.0, ${f(F.sheen.inlay)}, max(pat, mark)) * (1.0 - 0.6 * under);
     // the grate under the steam curtain, on the exact line that blocks sight
     vec2 vq = P - ${f(MAP.size / 2)};
     float vd = abs(max(abs(vq.x), abs(vq.y)) - ${f(SIGHT_BLOCK.half)});
@@ -208,9 +273,12 @@ const PAINT = /* glsl */ `
     float vent = clamp((${f(V.half)} - vd) / uPx + 0.5, 0.0, 1.0);
     c = mix(c, base * ${f(V.dark)}, vent);
     c += base * ${f(V.rim)} * max(ln(vd - ${f(V.half)}, 0.05), vent * ln(rep(va, ${f(V.slats)}), 0.09));
-    // soft bevel: the rims facing the light are a little brighter
+    // the machined edge of the tile: bright where it faces the lamp, dark where it turns away
     vec2 n = abs(q.x) > abs(q.y) ? vec2(sign(q.x), 0.0) : vec2(0.0, sign(q.y));
-    c *= 1.0 + smoothstep(0.75, 0.2, edge) * 0.38 * dot(n, vec2(-0.7, 0.5));
+    float facing = -dot(n, LIT) * 1.4142;
+    float ch = clamp((${f(F.seam + F.chamfer.width)} - edge) / uPx + 0.5, 0.0, 1.0) * min(1.0, ${f(F.chamfer.width)} / uPx);
+    c *= 1.0 + ch * (facing > 0.0 ? facing * ${f(F.chamfer.lit)} : facing * ${f(F.chamfer.shade)});
+    gSheen *= 1.0 + ch * (facing > 0.0 ? 0.6 : -0.9);
     // a seam thinner than a pixel dims by the share of the pixel it covers
     float seam = clamp((${f(F.seam)} - edge) / uPx + 0.5, 0.0, 1.0) * min(1.0, 2.0 * ${f(F.seam)} / uPx);
     gKeep = 1.0 - seam * 0.9;

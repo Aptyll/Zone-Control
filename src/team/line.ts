@@ -1,6 +1,6 @@
 import { UPGRADES, UT } from '../config';
 import type { Game } from '../game';
-import { TEAM } from '../render/palette';
+import { TEAM_HUD as TEAM } from '../render/palette';
 import type { World } from '../sim/world';
 import { escapeHtml } from '../ui/format';
 import { RESOURCE_ICONS } from '../ui/icons';

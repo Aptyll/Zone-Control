@@ -45,7 +45,8 @@ export class PerfPanel {
   private show(): void {
     const el = document.createElement('div');
     el.id = 'perf';
-    el.className = 'panel';
+    el.className = 'slab';
+    el.dataset.cut = 'tl tr br bl';
     const dpr = Math.min(2, devicePixelRatio || 1);
     el.innerHTML = `<div class="perf-top"><b></b><span></span></div><canvas width="${W * dpr}" height="${H * dpr}"></canvas><div class="perf-lines"></div>
       <div class="perf-actions"><button data-do="copy" data-tip="Copies the frame rate of this match and your graphics card as text">Copy results</button><button data-do="close" data-tip="Hide (F3)">Hide</button></div>`;

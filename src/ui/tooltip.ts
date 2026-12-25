@@ -1,7 +1,7 @@
 import { uiScale } from '../settings/uiScale';
 
 /** Room between a tooltip and what it explains, and to the edge of the window, in HUD pixels. */
-const GAP = 8;
+const GAP = 12;
 /** And to the mouse, for a card on the board. */
 const MOUSE_GAP = 18;
 /** The first explanation waits this long, in ms, so a mouse on its way to somewhere else does not set one off. The next ones come at once. */

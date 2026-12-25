@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 const gameUrl = require('./game-url.cjs');
 const fs = require('fs');
 const [url, out, ...pick] = process.argv.slice(2);
-const { W = 1920, H = 1080, DPR = 1, HUD, RENDERER = 'three', FRAMES, EVERY = 1, MODE = 'ffa', WEAR } = process.env;
+const { W = 1920, H = 1080, DPR = 1, HUD, RENDERER = 'three', FRAMES, EVERY = 1, MODE = 'ffa', WEAR, QUALITY } = process.env;
 
 // Helpers a scene can use: bunker(owner, col, row), build(owner, type, x, y), army(owner, n, kinds, x, y, facing), go(owner, ids, x, y), look(x, y, zoom), nuke(owner, x, y), run(ticks)
 const SCENES = {
@@ -64,6 +64,13 @@ const SCENES = {
   // Howitzers next to infantry; try tanks:5.75 for the full-board zoom
   tanks: `army(0,4,[4],80,120,0); army(1,4,[4],108,120,3.14); army(0,8,[0,1,2],80,130,0); army(1,8,[0,1,2],108,130,3.14); for (const u of w.units) u.cooldown=99; run(110); look(94,124,+(t||30));`,
   tower: `army(0,1,[4],92,106,0); run(10); look(100,101,26);`,
+  // moments of a match from the player's usual height, for judging the whole picture (t is the zoom)
+  mopening: `real(20); run(4); look(48,170,+(t||21)); run(1);`,
+  mskirmish: `bunker(0,2,5); bunker(2,3,3); const a=army(0,22,[0,1,0,2],70,120,-.5), b=army(2,20,[0,1,2,0],98,104,2.6); go(0,a,96,104); go(2,b,72,120); run(95); look(84,112,+(t||21));`,
+  mbig: `bunker(0,3,5); bunker(2,5,3); bunker(4,3,3); const a=army(0,110,[0,2,1,0,3],76,122,-.6), b=army(2,110,[0,1,2,0,3],124,90,2.6), c=army(4,60,[0,1,0,2],84,82,1); go(0,a,112,98); go(2,b,88,114); go(4,c,100,104); run(150); look(100,103,+(t||21));`,
+  mtanks: `bunker(2,5,4); const h=army(0,3,[4],78,118,0); army(0,14,[0,2,0,3],86,116,0); for (const i of h) { const u=w.units[i]; u.deploy=u.mode=1; } const b=army(2,34,[0,1,2,0],122,112,3.14); go(2,b,84,117); run(+(110)); look(98,114,+(t||21));`,
+  mnuke: `bunker(2,4,3); const b=army(2,60,[0,1,2,0,3],108,92,3.14), a=army(0,30,[0,2,1],80,100,0); go(0,a,90,97); go(2,b,92,97); run(40); nuke(0,108,92); run(22); look(98,96,+(t||21));`,
+  mfall: `const s=bunker(2,4,4); bunker(0,3,5); s.hp=s.maxHp*.2; const a=army(0,40,[0,2,1,0,3],100,130,-1.2); go(0,a,112,116); army(2,12,[0,2],112,104,1.57); run(100); w.destroyStruct(s,0); run(14); look(108,115,+(t||21));`,
   opening: `run(150); look(37.5,180,14);`,
   siege: `const a=army(0,5,[4],88,104,0), b=army(1,24,[0,2,1],112,104,3.14); go(0,a,112,104); go(1,b,88,104); w.nukes.push({ owner: 0, x: 110, y: 90, launchTick: w.tick, detonateTick: w.tick + 80 }); run(+(t||75)); look(100,100,22);`,
   // FRAMES=60: light from a blast, a fire and a row of small shots, one at a time and level with the marks they should sit on
@@ -130,7 +137,7 @@ const SCENES = {
     p.on('console', (m) => { if (/error|warn/.test(m.type()) && !/GL Driver Message/.test(m.text())) console.log(scene, m.type(), m.text().slice(0, 700)); });
     p.on('pageerror', (e) => console.log(scene, 'pageerror', e.message));
     await p.addInitScript(() => { let s = 7; Math.random = () => ((s = (s * 16807) % 2147483647) / 2147483647); });
-    await p.goto(`${gameUrl(url)}?renderer=${RENDERER}&autostart=normal&mode=${MODE}&seed=5${HUD ? '' : '&nofog'}`);
+    await p.goto(`${gameUrl(url)}?renderer=${RENDERER}&autostart=normal&mode=${MODE}&seed=5${HUD ? '' : '&nofog'}${QUALITY ? `&quality=${QUALITY}` : ''}`);
     await p.waitForFunction((three) => window.game?.view && (!three || (window.game.view.infantry && window.game.view.siege.ready)) && !window.game.waiting, RENDERER === 'three', { timeout: 90000 });
     await p.waitForFunction(() => document.getElementById('boot').classList.contains('gone'), null, { timeout: 90000 }); // the loading screen clears only while the match runs
     await p.mouse.move(+W / 2, +H / 2); // keep the pointer off the screen edge, which scrolls the camera

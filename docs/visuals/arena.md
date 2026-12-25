@@ -55,6 +55,18 @@ The floor is one quad, and every kind of building is one instanced draw call. No
 
 The old quarry map is still behind `?art=forge`, for comparison. It only has stand-in models for the sentry turret and the Howitzer building site. See [forge-map.md](forge-map.md).
 
+## How the board is lit
+
+The hall has one large warm lamp high on the left, a little behind the board, and cool light from everywhere else (`ARENA.sun`, `ARENA.room`). So everything has a bright side, a cool side and a shadow that falls to the right, where the camera sees it. Rules that keep it working:
+
+- **The lamp must not go further behind the board.** The camera looks at the fronts of bunkers and units; with the lamp at `z = -0.5` they went black and armies got darker than the floor. The cool strip on the player's side (`room.rimFrom`) is there to light the fronts.
+- **The floor is a slab per tile, not a drawing.** The edge of a tile is bright on the left and top and dark on the right and bottom. Lines and symbols are cut in, with a thin shadow in the cut. Each plate is brushed, a quarter turn from its neighbour, and mirrors the lamps a little differently, so tiles differ without a loud color.
+- **Bright in the middle, darker toward the corners** (`floor.pool`), the same for all four corners, so no player has a darker home.
+- **Neutral slate, not blue.** A bluer floor looked good empty, but took contrast from the blue teams.
+- **The contact shade is small.** The real shadow does the work. On low quality there is no real shadow and the shade alone has to hold a unit to the floor, so do not remove it.
+- **The collection studio has its own light** (`STUDIO.light`), because its low camera would look into the dark side.
+- **Cost:** the same draw calls and triangles as before. The floor shader takes about 16% longer than the old one in the software renderer, which is the only one we can measure in. Noise computed per pixel was the expensive part, so the grain is a small picture.
+
 ## Light from shots and blasts
 
 Light appears only when something happens. `ThreeView.flash` (`src/render/three/flashLight.ts`) is the one shared way to throw it on the world:

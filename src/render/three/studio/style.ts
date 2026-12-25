@@ -12,8 +12,9 @@ export interface Framing {
   down?: number;
 }
 
-/** Every look number of the studio, where units are shown large outside of a match. The light is that of the arena. */
+/** Every look number of the studio, where units are shown large outside of a match. Its light comes from the camera's side: the arena's lamp stands behind the board, which would leave a face in the dark. */
 export const STUDIO = {
+  light: { sun: { from: [-0.62, 1, 0.42] as [number, number, number], color: '#f1f5ff', intensity: 2.7 }, fill: 0.42 },
   /** Opening angle of the lens in degrees. A long one, so a rifle that points at the camera does not look huge. */
   lens: 20,
   /** How far the camera looks down, in degrees. */

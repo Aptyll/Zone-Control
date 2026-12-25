@@ -120,6 +120,24 @@ describe('tips', () => {
     expect(def.ready(c)).toBe(false);
   });
 
+  it('sends a full army to the nearest enemy bunker on Easy, and stops once it is there', () => {
+    const w = make();
+    const first = TIP_LIST.find((d) => d.id === 'first')!;
+    const plan = TIP_LIST.find((d) => d.id === 'plan')!;
+    const c = (easy: boolean) => ({ w, me: 0, host: { human: 0, easy, name, selected: () => 0 }, did: () => false, just: () => false, loss: null, losses: 0 });
+    const mine = squad(w, 0, w.players[0].supplyCap, 60, 160);
+    w.tick = TIPS.planAt * SIM_HZ;
+    w.step();
+    expect([first.ready(c(true)), first.ready(c(false))]).toEqual([true, false]);
+    expect([plan.ready(c(true)), plan.ready(c(false))]).toEqual([false, true]);
+    const [at] = first.pings!(c(true));
+    const goal = w.structures.find((s) => s.x === at.x && s.y === at.y)!;
+    expect(w.allied(goal.owner, 0)).toBe(false);
+    mine.forEach((u, i) => { u.x = goal.x - 16 - (i % 6); u.y = goal.y - Math.floor(i / 6); });
+    see(w);
+    expect([first.ready(c(true)), first.still!(c(true))]).toEqual([false, false]);
+  });
+
   it('names what to buy in the middle of a match, once each and only while it can be bought', () => {
     const w = make();
     const c = { w, me: 0, host: { human: 0, name, selected: () => 0 }, did: () => false, just: () => false, loss: null, losses: 0 };
