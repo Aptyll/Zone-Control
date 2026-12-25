@@ -61,7 +61,7 @@
 .cmd > :not(.cmd-wait) { transition: translate var(--settle), opacity 0.2s; }
 .cmd:is(:active, .pressed) > :not(.cmd-wait) { translate: 0 1px; transition-duration: 0s; }
 
-.cmd-ask { grid-area: 3 / 2 / auto / span 3; align-self: center; text-align: center; font-size: 18px; color: #fff; text-shadow: 0 0 3px #000, 0 1px 4px #000; }
+.cmd-ask { grid-area: 3 / 2 / auto / span 3; align-self: center; text-align: center; font-size: 18px; color: #fff; text-shadow: var(--legible); }
 
 /* two armies after a partner left: whose upgrades */
 .whose { grid-area: 1 / 1 / auto / span 3; align-self: end; justify-self: start; display: flex; pointer-events: auto; }

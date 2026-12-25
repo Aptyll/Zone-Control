@@ -42,6 +42,9 @@
   /* height of the resources at the top right; the scoreboard hangs below them */
   --res-h: 28px;
   --ui: 1;
+  /* under words and signs that stand on the battlefield without a slab: a thin edge, and a soft dark cloud in their own shape */
+  --legible: 0 0 1px #000, 0 0 2px #000, 0 1px 2px #000, 0 0 7px rgba(0, 0, 0, 0.9), 0 0 14px rgba(0, 0, 0, 0.7);
+  --legible-sign: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000) drop-shadow(0 0 5px rgba(0, 0, 0, 0.8));
   --good: #86b85c;
   --warn: #d9b04a;
   --bad: #e0604c;
@@ -179,8 +182,8 @@ i.gem { width: 8px; height: 12px; margin: 0 4px 0 0; vertical-align: -1px; }
 #clock { font: 700 19px/1 var(--font); letter-spacing: 1px; color: #aeb8c2; font-variant-numeric: tabular-nums; }
 /* No plate, like the original: just the numbers over the battlefield. Each has a slot as wide as it can get, so nothing moves when it changes. */
 #resources { position: absolute; right: 12px; top: 8px; height: var(--res-h); display: flex; gap: 14px; }
-.res { display: flex; align-items: center; gap: 6px; font: 700 24px/1 var(--font); color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 0 2px #000, 0 1px 3px #000; }
-.res svg { width: 24px; height: 24px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000); }
+.res { display: flex; align-items: center; gap: 6px; font: 700 24px/1 var(--font); color: #fff; font-variant-numeric: tabular-nums; text-shadow: var(--legible); }
+.res svg { width: 24px; height: 24px; filter: var(--legible-sign); }
 #minerals { min-width: 4ch; }
 #minerals.flash-bad { animation: tooFew 0.4s; }
 @keyframes tooFew { 0%, 70% { color: var(--bad); } }

@@ -47,8 +47,9 @@ The times are at the top of `src/style.css`: `--quick`, `--settle`, `--arrive`, 
 
 ## Scoreboard
 
-Names and one score at the top right, best first, in each player's color, straight on the battlefield with nothing behind it: no panel, no shade, no title (Noah, 2026-12-25). With partners, every team has a line with its corner and total. What the score counts and how the original shows it: [original-reference.md](../design/original-reference.md#scoreboard).
+Names and one score at the top right, best first, in each player's color, straight on the battlefield with nothing behind it: no panel, no shade, no title (Noah, 2026-12-25). With partners, every team has a line with its corner and total. A corner is no player, so that line is a neutral light gray. (It had the color of the better of the two, and so it changed color in the middle of the match.) What the score counts and how the original shows it: [original-reference.md](../design/original-reference.md#scoreboard).
 
+- What stands on the battlefield without a slab (scores, resources, the partner's line, chat, the question of a big order) has the shadow `--legible`, its signs `--legible-sign`: a thin dark edge and a soft dark cloud in the shape of the letters. Try new ones right on top of a roof in a fight, where the old shadow left some names at half the contrast they needed.
 - A small button left of the first name minimizes it to an icon in the corner, and Tab does the same. Its tooltip says what the score counts. The choice is remembered for the next match.
 - In a mixed selection Tab steps through the kinds of units instead, and holding it shows a minimized board until it is let go.
 - Clicks go through the list to the battlefield. Only its button and a partner's name catch the mouse. The name shows both partners side by side, and a click looks at their army.
@@ -179,7 +180,9 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 | Where am I looking? | A thin white frame. It never leaves the picture. |
 | Where am I needed? | The tile of a bunker of your side turns red and pulses while it is under fire. Rings close in on the spot of an alert. What the alert says: [Messages](#messages). |
 
-- The tiles are lighter than on the board, because fog and the small size swallow dark shades. Fog lies on the ground only: buildings and soldiers are drawn above it.
+- The tiles are lighter than on the board, because fog and the small size swallow dark shades. The sign of each tile is lighter than its tile, as on the board.
+- The players' colors are calmer than on the board (`S.player`) and a little lighter, so that the two closest ones are not harder to tell apart than before (measured in OKLab: 11.3 instead of 10.8, for red-green blind eyes 3.8 instead of 3.5).
+- Bunkers are drawn above the soldiers, because they decide who wins. Fog lies on the ground only: buildings and soldiers are drawn above it.
 - A rally point shows while its bunker is selected, like on the board.
 - Everything sits on whole pixels, so it is sharp at any interface size.
 - Never draw from a canvas and then change it in the same go. Safari's engine may copy it only later: every tile had the Snipers' sign there until each sign got a canvas of its own.
@@ -207,11 +210,11 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 
 ## Tabs
 
-`src/ui/tabs.ts` with `tabs.css`. One tab per group, all equally wide: its key, its icon, how many there are, and its name. The rest only shows when the player needs it:
+`src/ui/tabs.ts` with `tabs.css`. One tab per group, all equally wide, and what it says stands on one line that reads like a sentence: its key, its icon, *33 Army*, *1 Bunker*, *Idle Builder*. The rest only shows when the player needs it:
 
 | Sign | Meaning |
 | --- | --- |
-| A line below the icon, green to red | The group is hurt: average health of the army, or the weakest bunker |
+| A line below the words, green to red | The group is hurt: average health of the army, or the weakest bunker |
 | A line in the player's color, and a percentage | How far the Builder is with what it builds |
 | `+1` | A bunker under construction |
 | "Idle" | The Builder waits for a job. It turns yellow when there is money for a bunker (`worthBuilding`): it waits most of the match, and a sign that is always on is not a sign |
@@ -220,7 +223,7 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 
 - The groups the player makes on 6 to 0 have smaller tabs in a row above, with the same signs, and only while somebody is in them. Each key keeps its place in that row, so the others stay put when one goes away. What they do: [controls.md](../design/controls.md#groups-and-jumping).
 - A tab keeps its width and its elements for the whole match, so nothing moves under the mouse. Only the first Howitzer changes it, because it brings a fifth tab.
-- The tabs never reach the orders: `--u` gets smaller first, and a tab under 124 pixels shows its number below the icon and drops the name (the tooltip keeps it).
+- The tabs never reach the orders: `--u` gets smaller first, then a tab drops its icon (under 146 pixels), and under 118 it shows the icon again and drops the name, which the tooltip keeps.
 
 ## Checking a change
 

@@ -33,7 +33,9 @@ const S = {
   /** The light of the arena: from the upper left over everything, and on the upper and left edge of every tile. */
   light: ['rgba(255, 255, 255, 0.08)', 'rgba(255, 255, 255, 0)', 'rgba(0, 0, 0, 0.2)'],
   edge: 'rgba(255, 255, 255, 0.075)',
-  symbol: { size: 13, color: 'rgba(8, 10, 13, 0.34)' },
+  symbol: { size: 13, color: 'rgba(220, 231, 244, 0.17)' },
+  /** The players' colors here: calmer than on the board, and lighter, so that any two of them are as easy to tell apart. */
+  player: { gray: 0.3, light: 1.05 },
   /** The frame around the four tiles in the middle. */
   middle: 'rgba(196, 212, 232, 0.3)',
   /** The corners, where the upgrades are: a dark floor with a cut corner, thin lines and the sign of the upgrades. */
@@ -75,6 +77,8 @@ export class Minimap {
   private dpr = 1;
   /** The sign in the corners, by color. */
   private signs = new Map<string, HTMLCanvasElement>();
+  /** The players' colors on this map. */
+  private colors: string[] = [];
   /** Visible units by owner, to draw one color at a time. */
   private seen: number[][] = [];
 
@@ -98,6 +102,7 @@ export class Minimap {
   redraw(): void {
     this.liveAt = -1;
     this.signs.clear();
+    this.colors = TEAM.map((c) => calm(c, S.player.gray, S.player.light));
     this.drawBoard();
   }
 
@@ -184,8 +189,10 @@ export class Minimap {
       g.fillRect(x, y, w, h);
       outline(g, x + px, y + px, w - 2 * px, h - 2 * px, px, rgba(TEAM_HUD[s.owner], S.held.line * strength));
     }
-    for (const [s, strength] of known) this.drawBuilding(g, s, strength);
+    for (const [s, strength] of known) if (s.type !== ST.Bunker) this.drawBuilding(g, s, strength);
     this.drawUnits(g, world, view);
+    // on top, because they decide who wins
+    for (const [s, strength] of known) if (s.type === ST.Bunker) this.drawBuilding(g, s, strength);
   }
 
   /** A roof with the light from the upper left, or only its edge while it is under construction. */
@@ -201,15 +208,15 @@ export class Minimap {
     g.globalAlpha = strength;
     if (s.built) {
       const roof = g.createLinearGradient(x - r * 0.7, y - r * 0.7, x + r * 0.7, y + r * 0.7);
-      roof.addColorStop(0.35, shade(TEAM[s.owner], S.bunker.lit));
-      roof.addColorStop(0.65, shade(TEAM[s.owner], S.bunker.dark));
+      roof.addColorStop(0.35, shade(this.colors[s.owner], S.bunker.lit));
+      roof.addColorStop(0.65, shade(this.colors[s.owner], S.bunker.dark));
       shape(r);
-      g.fillStyle = bunker ? roof : TEAM[s.owner];
+      g.fillStyle = bunker ? roof : this.colors[s.owner];
       g.fill();
     } else {
       shape(r - (S.bunker.ring * d) / 2);
       g.lineWidth = S.bunker.ring * d;
-      g.strokeStyle = TEAM[s.owner];
+      g.strokeStyle = this.colors[s.owner];
       g.stroke();
     }
     g.globalAlpha = 1;
@@ -267,7 +274,7 @@ export class Minimap {
     g.lineWidth = 3 * d;
     g.strokeStyle = S.outline;
     g.stroke();
-    g.fillStyle = holder < 0 ? S.tower.free : TEAM[holder];
+    g.fillStyle = holder < 0 ? S.tower.free : this.colors[holder];
     g.fill();
     // the dark side of every point
     g.fillStyle = S.tower.shade;
@@ -324,7 +331,7 @@ export class Minimap {
     for (const list of seen) dots(list, S.rim * d, S.outline);
     const order = world.players.map((p) => p.id).sort((a, b) => Number(a === view.viewer) - Number(b === view.viewer));
     for (const p of order) {
-      dots(seen[p], 0, TEAM[p]);
+      dots(seen[p], 0, this.colors[p]);
       dots(seen[p].filter((i) => world.tick - world.units[i].lastHitTick < S.hit.seconds * SIM_HZ), 0, S.hit.color);
     }
   }
