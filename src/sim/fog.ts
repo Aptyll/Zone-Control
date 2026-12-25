@@ -198,11 +198,17 @@ export class Fog {
     const cx = fx | 0;
     const cy = fy | 0;
     const w = this.w;
-    const ok = (gx: number, gy: number) => gx >= 0 && gy >= 0 && gx < w && gy < w && grid[gy * w + gx] === 1;
-    if (ok(cx, cy)) return true;
+    if (cx >= 0 && cy >= 0 && cx < w && cy < w && grid[cy * w + cx] === 1) return true;
+    // this runs thousands of times per tick, and hardly anything stands on a boundary
+    if (fx !== cx && fy !== cy) return false;
     const ex = fx === cx && cx > 0;
     const ey = fy === cy && cy > 0;
-    return (ex && ok(cx - 1, cy)) || (ey && ok(cx, cy - 1)) || (ex && ey && ok(cx - 1, cy - 1));
+    return (ex && this.seen(grid, cx - 1, cy)) || (ey && this.seen(grid, cx, cy - 1)) || (ex && ey && this.seen(grid, cx - 1, cy - 1));
+  }
+
+  private seen(grid: Uint8Array, cx: number, cy: number): boolean {
+    const w = this.w;
+    return cx >= 0 && cy >= 0 && cx < w && cy < w && grid[cy * w + cx] === 1;
   }
 
   isVisible(p: number, x: number, y: number): boolean {

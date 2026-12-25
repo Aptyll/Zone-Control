@@ -134,7 +134,11 @@ export class SelectionPanel {
   private army(units: Unit[]): void {
     const w = this.g.world;
     const squads = new Map<UnitType, Unit[]>();
-    for (const u of units) squads.set(u.type, [...(squads.get(u.type) ?? []), u]);
+    for (const u of units) {
+      const squad = squads.get(u.type);
+      if (squad) squad.push(u);
+      else squads.set(u.type, [u]);
+    }
     const types = [...squads.keys()].sort((a, b) => a - b);
     this.show(`army ${types}`, units[0].owner, () =>
       types.map((t) => `<div class="crew" data-type="${t}" data-tip="${UNIT_STATS[t].blurb}${types.length > 1 ? PICK : `<br>${WHERE}`}"><span class="portrait" data-face="${t}"></span>
