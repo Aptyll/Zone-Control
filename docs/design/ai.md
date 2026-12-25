@@ -24,7 +24,7 @@ Tags are explained in [../DESIGN.md](../DESIGN.md).
 **[Ours, after what casters say about real matches]** How Normal and Hard attack a bunker (`plansAttacks`; numbers in `AI_PUSH`, `AI_SCOUT` and `AI_PREY`). Easy does none of this.
 
 - **Whom.** From 8:00 on everybody goes for the same team: the one with the lowest score while all four stand, and the strongest once three are left. That is what the casters describe: nobody wants to be the first team to die, and after the first elimination it is four against two. A team with a person on it is never the one.
-- **Whether.** A computer player keeps count of every enemy army like a person does (`src/sim/scout.ts`): the soldiers it saw, minus those it saw die. Out of sight, an army goes back to its usual size, which depends on what everybody can know: how many bunkers that player has, and how its team stands on the scoreboard (`usual`). It goes where its team should be at least as strong as the defenders (`odds`), and gets a little less picky every minute. Once its army stands beside a bunker it goes by the defenders it finds there. While two teams go for the strongest one, each expects only a part of that team's army (`shared`), which cannot be everywhere at once.
+- **Whether.** A computer player keeps count of every enemy army like a person does (`src/sim/scout.ts`): the soldiers it saw, minus those it saw die. Out of sight, an army goes back to its usual size, which depends on what everybody can know: how many bunkers that player has, and how its team stands on the scoreboard (`usual`). It goes where its team should be at least one and a half times as strong as the defenders (`odds`), and goes on with an attack down to about even (`hold`). Once its army stands beside a bunker it goes by the defenders it finds there. While two teams go for the strongest one, each expects only a part of that team's army (`shared`), which cannot be everywhere at once.
 - **Together.** The army collects in front of its team's bunker closest to the target and goes in from there. Its computer partner comes along: each tells the other where it goes, with the signal that people use, and waits three seconds for the answer (`answer`). No enemy sees it. They go in when both are there, or as soon as one of them has gone in.
 - **With a nuke.** Whoever has one brings it: the builder walks behind the front row, and the attack opens with it.
 - **At the bunker.** Soldiers shoot at soldiers before buildings, as in StarCraft II, and the army lets them: it beats the defenders first. Only when the bunker would fall within five seconds (`soon`) does everybody shoot at it, whoever else is there. Sending a part of the army at the bunker while defenders still stand sounds clever and loses both the fight and the bunker.
@@ -94,6 +94,40 @@ So it was neither the rules nor the economy: those are the same in every row. Go
 - Any siege pulled the whole army home, again one by one, into an enemy that was already standing there.
 - Around the center the steam hides most of an enemy army, so the computer kept fighting a handful of visible soldiers while forty were shooting.
 
+## Why nobody fell before the end
+
+**[Measured]** 2026-12-25, all-computer 2v2v2v2 on Normal. In the original the first team falls in the middle part of a match, somewhere between minutes 7 and 28 of the game clock ([research-notes.md](research-notes.md)). Ours fell at minute 37 or later, and in 57 of 58 matches only once one team had run away with it. The rest of the match took a few minutes. The attacks were the reason, as logs of every attack, every siege and every guess about an enemy army showed. The numbers come from versions along the way, so some already include the rows above them.
+
+| What they did | How we know | Now |
+| --- | --- | --- |
+| Went in alone and in pieces | Of the 51 soldiers of the first partner 25 were at the bunker, of the 46 of the second 11 | Both collect in front of their own bunker and go in together |
+| Did not wait for each other | When one went in, the other went on waiting at the meeting point, for 29% of the siege | It answers within three seconds, and follows when the first one goes in |
+| Turned around for every raid at home | They left a bunker at 26% health with 78 soldiers beside it | Only for a threat nearly as strong as the attack |
+| Took the weak for strong, and the strong for weak | A player with one bunker left had 15 soldiers and was counted at 44. One with six bunkers had 79 and was counted at 53 | The count goes by bunkers and scoreboard while nobody sees that army. Correlation with the truth 0.64, was 0.39 (22,000 guesses) |
+| Left the weakest team alone | Of all bunkers that fell between minutes 8 and 26, 18% were its own, less than a fair quarter | From 8:00 on everybody goes for the team with the lowest score |
+| Spent nukes on armies in the open | Casters: strong players keep them to open an attack | So do ours |
+
+@@RESULT@@
+
+A person's team is never the one everybody goes for. @@BEGINNER@@
+
+**What the first knockout costs.** Kills are about four fifths of a computer player's income, and good attacks pay the attacker best: at the bunkers of the others the strongest team kills two or three soldiers for each one it loses. So the better everybody attacks, the faster one team pulls away, and the end comes sooner after the first knockout. Attacking only at good odds is what helped most against that. These did not:
+
+| Tried, 2 to 8 matches each | First team out | End |
+| --- | --- | --- |
+| Now: goes only where it is 1.5 times as strong | 25 | 38 |
+| Goes where it is as strong as the defenders, a little less later on | 24 to 27 | 32 |
+| Everybody turns on a team 25% ahead of the average while four teams stand | 38 | 45 |
+| The same at 50% ahead | 21 | 35 |
+| The strongest team leaves the weakest one to the others | 29 | 36 |
+| Each rank goes for another team | 27 to 30 | 36 |
+| Everybody who goes for the strongest team strikes at the same moment | 24 to 27 | 35 to 43 |
+| A team that is far ahead stays home until 35:00 | 30 to 34 | 39 to 41, but the match was decided long before |
+| Nobody builds in the center, or not before 28:00 | 24 | 38 to 40 |
+| Everybody goes for a bunker in the center | 27 | 36 |
+
+Two of these say something about the game. The team that held a bunker in the center the longest, and with it the Snipers, led in all six matches that were looked at. But it holds it because it was ahead already: when nobody may build there (D23), matches go the same way. And 25% is too early to gang up on somebody: then everybody fights the leader, and nobody falls.
+
 ### Tried and dropped
 
 **[Measured]** 2026-12-25, so that nobody has to try these again without a new idea. Shares are of all minerals earned by both sides when two pairs with the change meet two without it (`tools/ai-against.ts`, 12 to 24 matches, noise 1 to 3 points). Match lengths are medians of 8 matches, with a lot of luck in them.
@@ -103,12 +137,19 @@ So it was neither the rules nor the economy: those are the same in every row. Go
 - **No second Howitzer.** A computer player saves for the supply cache that makes room for one more (`nextHowitzer`). That makes it neither stronger nor weaker (51.1% at 35:00, give or take 2.4), but there are more than twice as many Howitzers on the board by then, so it stays in.
 - **A longer recovery** after a lost fight, up to the full strength an army goes out with. Weaker at 20:00 (47.8% against 50.4%): the others take the center meanwhile.
 
-**For somebody to fall earlier**, as in real matches (7 and 28 minutes, against 40 here). Each of these did that, but the strongest team ate the one that fell and won a few minutes later, so the whole match became too short:
+**For somebody to fall earlier**, before [the reasons](#why-nobody-fell-before-the-end) were known. Each of these did that, but the strongest team ate the one that fell and won a few minutes later, so the whole match became too short:
 
 - One impatient pair per match, which goes out with half an army and does not count its losses: first out at 29, over at 32.
 - Everybody finishes off the team with the lowest score, and one pair plays worse than the rest: 28 and 34.
 - The same, but only the teams that are behind go for it: 34 and 37, or without the weaker pair 40 and 43, no different from now.
 - One pair plays worse, and nobody is drawn to it: it still falls at the end like everybody, 42 and 44.
+
+**And on the way to the attacks of today:**
+
+- **A part of the army shoots at the bunker while the rest fights its defenders.** In 48 small scenes (12 to 60 defenders, different health and sides) 26 bunkers fell within 45 seconds, and 40 when everybody just fought. With defenders that think as well it was 21 against 33. Only the last five seconds of a bunker are worth it; with eight or twelve the attack on a bunker at 12% failed every time.
+- **A few soldiers shoot at the builder who repairs the bunker.** It makes up for the fire of fourteen Troopers, but it stands behind the bunker, out of reach.
+- **A better defense at home.** Defenders lose about 1.4 soldiers for each attacker, even when more of them are near the bunker, and three to four while they run away there. So: no running away beside an own bunker, a bunker counts as attacked as soon as its soldiers are, and nobody walks past enemies on the way to a meeting point. All three together changed the losses a little (1.3) and the strength not at all (47.8% of all minerals at 20:00 against the version without them, give or take 3.4). Sending the defenders at the enemy instead of to their bunker made the losses worse (1.5). @@PARTS@@
+- **Counting on the soldiers an enemy makes while the army walks there.** Fewer attacks, and nobody fell earlier (2 of 8 matches by minute 26, against 5 of 8 without). The usual size of an army covers it.
 
 ## Goals
 

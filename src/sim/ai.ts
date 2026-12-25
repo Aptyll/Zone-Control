@@ -539,7 +539,7 @@ export class AIController {
         // an army that stands beside it already knows better: whoever is not there to defend it is somewhere else
         const at = this.sumValue(w, main, b.x, b.y, AI_PUSH.breakFrom) + this.sumValue(w, friends, b.x, b.y, AI_PUSH.breakFrom);
         if (at >= AI_PUSH.breakLeast) odds = Math.max(odds, at / Math.max(1, this.enemyForce(w, enemies, b.x, b.y, AI_RADIUS.enemies)));
-        const least = (AI_SCOUT.odds - AI_SCOUT.oddsLess * (w.time / 60)) * (attacking ? AI_SCOUT.hold : 1);
+        const least = AI_SCOUT.odds * (attacking ? AI_SCOUT.hold : 1);
         if (odds < least && b.hpFrac > AI_FIGHT.lastStandHp) continue;
         score += Math.max(-1, Math.min(1, odds - 1)) * AI_SCOUT.score;
       }
