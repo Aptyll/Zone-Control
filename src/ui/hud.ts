@@ -2,6 +2,7 @@ import {
   NUKE, SIM_HZ, STRUCT_STATS, TIPS, UT, type Difficulty, type Mode, type UnitType,
 } from '../config';
 import type { Game } from '../game';
+import type { Mode as Order } from '../input/input';
 import { FIRST_SEAT, TEAM, playerLook } from '../render/palette';
 import { quality } from '../render/quality';
 import { SYMBOL, symbolCanvas } from '../render/symbols';
@@ -25,14 +26,12 @@ import { STRUCT_ICONS, SelectionPanel } from './selection';
 import { GroupTabs, type GroupId } from './tabs';
 import { Lobby } from './lobby';
 import { Marks } from './marks';
+import { News, OrderPrompt, aboutBuilding, aboutPlayer, sign, type About, type NoticeKind, type Prompt } from './news';
 import { Scoreboard } from './scoreboard';
 import { TeamHud } from '../team/hud';
 import { SIGNAL_WORDS } from '../team/signals';
 import { TipEngine, forgetTips } from './tips';
 import { Tooltip } from './tooltip';
-
-type NoticeKind = 'info' | 'good' | 'warn' | 'bad' | 'big';
-
 
 /** What has no floor symbol gets a line icon. */
 const LINE_ICONS: Record<string, IconName> = {
@@ -40,8 +39,8 @@ const LINE_ICONS: Record<string, IconName> = {
   ...Object.fromEntries(Object.entries(STRUCT_ICONS).map(([type, name]) => [`s${type}`, name])),
 };
 
-/** Pressing the same unusable button again repeats its reason after this many milliseconds. */
-const BUTTON_QUIET = 3000;
+/** News with a key waits this many milliseconds before it is told again. */
+const NOTICE_QUIET = 8000;
 
 export class Hud {
   private g: Game;
@@ -57,6 +56,8 @@ export class Hud {
   private glowing: Element[] = [];
   private towerMine = false;
   private noticeKeys = new Map<string, number>();
+  private news!: News;
+  private prompt!: OrderPrompt;
   /** The player did something that changes the console: redraw it in this frame, not at the next tenth of a second. */
   private stale = false;
   private shownMinerals = 0;
@@ -109,16 +110,21 @@ export class Hud {
       <div id="tabs"></div>
       <div id="groups"></div>
       <div id="notices"></div>
-      <div id="hint" class="panel hidden"><div id="hint-text"></div><button id="hint-close" class="icon-btn" data-tip="Got it">✕</button><button id="hint-off" class="link-btn">Turn off tips</button></div>
+      <div id="low">
+        <div id="answer"></div>
+        <div id="modebar" class="hidden"></div>
+        <div id="hint" class="panel hidden"><div id="hint-text"></div><button id="hint-close" class="icon-btn" data-tip="Got it">✕</button><button id="hint-off" class="link-btn">Turn off tips</button></div>
+      </div>
       <div id="selpanel" class="panel"></div>
       <div id="cmdcard" data-tips></div>
-      <div id="modebar" class="hidden"></div>
       <div id="overlay" class="hidden"></div>
       <div id="tooltip" class="hidden"></div>
     `);
-    for (const id of ['clock', 'minerals', 'supply', 'tabs', 'groups', 'notices', 'hint', 'hint-text', 'selpanel', 'cmdcard', 'overlay', 'modebar']) {
+    for (const id of ['clock', 'minerals', 'supply', 'tabs', 'groups', 'notices', 'answer', 'modebar', 'hint', 'hint-text', 'selpanel', 'cmdcard', 'overlay']) {
       this.el[id] = document.getElementById(id)!;
     }
+    this.news = new News(this.el.notices, this.el.answer);
+    this.prompt = new OrderPrompt(this.el.modebar);
     this.tooltip = new Tooltip(document.getElementById('tooltip')!);
     document.getElementById('hint-close')!.addEventListener('click', () => this.tips.dismiss());
     document.getElementById('hint-off')!.addEventListener('click', () => tipsSetting.set(false));
@@ -146,7 +152,7 @@ export class Hud {
       this.g.cam.clamp();
     });
     quality.onLowered = () => this.notice('Graphics lowered to keep the match smooth. You can change this in the settings', 'info');
-    this.card = new CommandCard(this.g, () => this.upgradesOpen, (msg) => this.notice(msg, 'warn', msg, BUTTON_QUIET));
+    this.card = new CommandCard(this.g, () => this.upgradesOpen, (msg) => this.answer(msg));
     this.selection = new SelectionPanel(this.g, this.el.selpanel, () => this.upgradesOpen, (e) => this.fillIcons(e));
     this.tabs = new GroupTabs(this.g, this.el.tabs, this.el.groups, () => this.group(), (id, e) => this.g.input.group(id, e), (e) => this.fillIcons(e));
     this.el.selpanel.addEventListener('pointerdown', (e) => {
@@ -169,6 +175,7 @@ export class Hud {
     this.menu = new Menu(this.g, r, this.settings);
     this.match = new MatchMenu(this.g, r, () => {
       forgetTips();
+      OrderPrompt.forget();
       tipsSetting.set(true);
       this.tips = this.newTips(false);
     });
@@ -209,7 +216,7 @@ export class Hud {
     const { audio } = this.g;
     if (!audio) return;
     audio.toggleMute();
-    if (!this.match.isOpen) this.notice(audio.muted ? `Sound off. ${keyLabel(keyFor('mute'))} turns it on again` : 'Sound on', 'info');
+    if (!this.match.isOpen) this.answer(audio.muted ? `Sound off. ${keyLabel(keyFor('mute'))} turns it on again` : 'Sound on', 'info');
     this.match.refresh();
   }
 
@@ -357,13 +364,13 @@ export class Hud {
     this.endShown = false;
     this.elimShown = false;
     this.upgradesOpen = false;
-    this.el.notices.innerHTML = '';
+    this.news.clear();
     this.selection.reset();
     this.tips = this.newTips();
     this.towerMine = false;
     this.onSelectionChange();
     const partners = this.g.world.partners(this.g.human);
-    if (partners.length && !tipsSetting.value) this.notice(`${partners.map((p) => this.playerName(p.id)).join(' and ')} fights beside you. You see what your partner sees`, 'good');
+    if (partners.length && !tipsSetting.value) this.notice(`${partners.map((p) => this.playerName(p.id)).join(' and ')} fights beside you. You see what your partner sees`, 'good', { face: aboutPlayer(partners[0].id) });
   }
 
   closeOverlays(): boolean {
@@ -383,22 +390,20 @@ export class Hud {
 
   // ------------------------------------------------------------------ notices and hints
 
-  /** A notice with a key shows at most once every `quiet` milliseconds. */
-  notice(msg: string, kind: NoticeKind = 'info', key?: string, quiet = 8000): void {
-    if (key) {
-      const last = this.noticeKeys.get(key) ?? -Infinity;
-      if (performance.now() - last < quiet) return;
-      this.noticeKeys.set(key, performance.now());
+  /** News of the match, at the top of the screen, if possible with a picture of what it is about and the place. */
+  notice(msg: string, kind: NoticeKind = 'info', about: About = {}): void {
+    if (about.key) {
+      const last = this.noticeKeys.get(about.key) ?? -Infinity;
+      if (performance.now() - last < NOTICE_QUIET) return;
+      this.noticeKeys.set(about.key, performance.now());
     }
-    // the same words again replace the line that is still showing, so repeated clicks cannot push out real news
-    for (const old of [...this.el.notices.children]) if (old.textContent === msg) old.remove();
-    const n = document.createElement('div');
-    n.className = `notice ${kind}`;
-    n.textContent = msg;
-    this.el.notices.prepend(n);
-    while (this.el.notices.children.length > 4) this.el.notices.lastElementChild?.remove();
-    setTimeout(() => n.classList.add('fade'), kind === 'big' ? 4500 : 3200);
-    setTimeout(() => n.remove(), kind === 'big' ? 5200 : 3900);
+    this.news.show(msg, kind, about);
+  }
+
+  /** Why what the player just tried did not work, or what to do instead. It stands above the console, where they clicked. */
+  answer(msg: string, kind: NoticeKind = 'warn'): void {
+    this.news.answer(msg, kind);
+    if (msg.startsWith('Not enough minerals')) this.marks.add('#minerals', 'flash-bad'); // shows where they are counted
   }
 
   /** A player action, by name: closes the tip that asked for it. */
@@ -450,31 +455,29 @@ export class Hud {
     const mine = !!w.fog.towerHolders[this.g.human];
     if (mine === this.towerMine) return;
     this.towerMine = mine;
-    this.notice(mine ? 'You hold the watchtower: you see the whole center' : 'You lost the watchtower', mine ? 'good' : 'info', 'tower');
+    this.notice(mine ? 'You hold the watchtower: you see the whole center' : 'You lost the watchtower', mine ? 'good' : 'info', { key: 'tower', face: sign('tower', mine ? TEAM[this.g.human] : '#c3ccd6') });
   }
 
   onModeChange(): void {
-    const m = this.g.input.mode;
-    const bar = this.el.modebar;
     this.stale = true;
-    delete this.el['mode-warn'];
-    if (m.kind === 'normal') {
-      bar.className = 'hidden';
-      return;
-    }
-    bar.className = '';
-    if (m.kind === 'signal') bar.innerHTML = `<b>${m.signal === 'auto' ? 'Signal' : SIGNAL_WORDS[m.signal]}:</b> left-click the spot, on the map or the minimap. Your partner sees it. <span class="muted">Right-click or Esc to cancel</span>`;
-    else if (m.kind === 'move') bar.innerHTML = '<b>Move:</b> left-click where they should go. Faster without the button: just right-click. <span class="muted">Esc to cancel</span>';
-    else if (m.kind === 'rally') bar.innerHTML = '<b>Rally point:</b> left-click where new soldiers should go. Faster without the button: just right-click. <span class="muted">Esc to cancel</span>';
-    else if (m.kind === 'attack') bar.innerHTML = '<b>Attack-move:</b> left-click the ground or minimap. They fight anything on the way. <span class="muted">Right-click or Esc to cancel</span>';
-    else if (m.kind === 'build') bar.innerHTML = `<b>Place ${STRUCT_STATS[m.struct].name}:</b> left-click a valid spot (green). Shift-click to place several. <span class="muted">Right-click or Esc to cancel</span>`;
-    else if (m.kind === 'patrol') bar.innerHTML = '<b>Patrol:</b> left-click the ground. They walk there and back and fight anything on the way. <span class="muted">Right-click or Esc to cancel</span>';
-    else if (m.kind === 'load') bar.innerHTML = '<b>Load:</b> left-click a soldier to send it into the bunker. <span class="muted">Right-click or Esc to cancel</span>';
-    else if (m.kind === 'repair') bar.innerHTML = '<b>Repair:</b> left-click one of your buildings or Howitzers. Shift-click for several. <span class="muted">Right-click or Esc to cancel</span>';
-    else if (m.kind === 'nuke') bar.innerHTML = `<b>Nuke:</b> left-click a target. ${NUKE.warning > 0 ? `${NUKE.warning}s warning, hits` : 'Hits'} <b>everything</b> in the circle, your own side too. <span class="muted">Right-click or Esc to cancel</span>`;
-    if (m.kind === 'nuke' || m.kind === 'build') {
-      bar.insertAdjacentHTML('beforeend', '<strong class="why"></strong>');
-      this.el['mode-warn'] = bar.lastElementChild as HTMLElement;
+    this.prompt.show(this.explain(this.g.input.mode), tipsSetting.value);
+  }
+
+  /** What the next click does while an order waits for its target. */
+  private explain(m: Order): Prompt | null {
+    const color = TEAM[this.g.human];
+    const say = (id: IconName, name: string, text: string): Prompt => ({ id, face: sign(id, color), name, text });
+    switch (m.kind) {
+      case 'move': return say('move', 'Move', 'Click where they should go. A right-click does the same without the button.');
+      case 'attack': return say('attack', 'Attack', 'Click the ground or the minimap. They fight everything on the way.');
+      case 'patrol': return say('patrol', 'Patrol', 'Click the ground. They walk there and back and fight everything on the way.');
+      case 'rally': return say('rally', 'Rally point', 'Click where new soldiers should go. A right-click does the same without the button.');
+      case 'load': return say('load', 'Load', 'Click a soldier to send it into the bunker.');
+      case 'repair': return say('repair', 'Repair', 'Click one of your buildings or Howitzers. Hold Shift for several.');
+      case 'nuke': return say('nuke', 'Nuke', `Click a target. ${NUKE.warning > 0 ? `${NUKE.warning}s warning, hits` : 'It hits'} everything in the circle, your own side too.`);
+      case 'build': return { id: 'build', face: aboutBuilding(m.struct, this.g.human), name: STRUCT_STATS[m.struct].name, text: 'Click a green spot. Hold Shift to place several.' };
+      case 'signal': return { id: 'signal', face: aboutPlayer(this.g.human), name: m.signal === 'auto' ? 'Signal' : SIGNAL_WORDS[m.signal], text: 'Click the spot, on the map or the minimap. Your partner sees it.' };
+      default: return null;
     }
   }
 
@@ -520,7 +523,7 @@ export class Hud {
     this.stale = true;
     if (c.blocked) {
       this.marks.add(button, 'flash-bad');
-      this.notice(c.blocked, 'warn', c.blocked, BUTTON_QUIET);
+      this.answer(c.blocked);
       this.g.audio?.error();
       return;
     }
@@ -621,8 +624,7 @@ export class Hud {
     this.updateTips(since);
     this.hover.update(since);
     this.updateTower();
-    const warn = placementWarning(g);
-    if (this.el['mode-warn'] && this.el['mode-warn'].textContent !== warn) this.el['mode-warn'].textContent = warn;
+    this.prompt.warn(placementWarning(g));
     this.lobby.update();
     if (g.teamOut && !this.elimShown) {
       this.elimShown = true;

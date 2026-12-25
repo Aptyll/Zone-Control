@@ -58,6 +58,22 @@ The partner's line (`src/team/line.ts`) sits at the top left, where the original
 - The panel gives way while soldiers of a partner who shares control are selected.
 - Once the whole team is out and the player watches on, only the way out is left.
 
+## Messages
+
+`src/ui/news.ts` with `news.css`. Words on a soft dark band that fades out on both sides, no boxes. Where something is said depends on who it answers:
+
+| What | Where | How |
+| --- | --- | --- |
+| **News of the match**: a bunker under attack or lost, something finished, a partner's words | Top middle, under the partner's line in narrow windows | `hud.notice(text, kind, { face, at, key })`. Three at most, the newest first |
+| **An answer to the player's own click**: why it did not work, what to do instead | Middle, just above the console, where they clicked | `hud.answer(text)`. Only ever one. Too few minerals also flashes the number at the top right |
+| **What an order waits for** ("Attack: click the ground or the minimap") | The same place. It takes the place of the tip | `Hud.explain`. Each order explains itself four times (`READ`), in all matches together, and never to a player who turned the tips off. After that the lit button and the mouse say enough |
+| **A warning about the spot under the mouse**: a nuke that would hit your own side | Below that line | `OrderPrompt.warn`. Everybody always gets it |
+
+- **Give every message a face**: the picture of the building or unit, a sign, or the player's octagon, in the color of its owner. Then most messages need no reading. White is news, yellow needs you, red is a loss.
+- **Say nothing that can be seen.** A building that finishes or comes under fire on the screen gets no message.
+- The same message again is counted ("Crimson lost a bunker to you ×2") and stays in its place, so repeated clicks cannot push out real news.
+- `at` is where it happened. Leave it out for a place the player has never seen, such as a bunker that somebody else destroyed in the fog.
+
 ## Icons
 
 - **Units** use the floor's symbol for the ring that makes them (`symbolCanvas`), so the board, bunker roof, tabs and selection panel all say the same thing.
@@ -112,7 +128,7 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 | Who holds what? | The tile of a bunker takes its owner's color, with a roof on it. Paler means it was seen earlier, not now. A dark roof is under construction. The four corners carry the color of the team that started there and go gray when that team is out. The star in the middle has the color of whoever holds the watchtower. The tower's roof carries the same star (`STAR` in `src/render/symbols.ts`). |
 | Where are the armies? | Dots with one dark edge around the whole group, your own on top. Soldiers flash lighter when they are hit, so a fight sparkles. |
 | Where am I looking? | A white frame with strong corners. It never leaves the picture. |
-| Where am I needed? | The tile of a bunker of your side blinks red while it is under fire. Rings close in on the spot of an alert. |
+| Where am I needed? | The tile of a bunker of your side blinks red while it is under fire. Rings close in on the spot of an alert. What the alert says: [Messages](#messages). |
 
 - The tiles are lighter than on the board, because fog and the small size swallow dark shades. Fog lies on the ground only: buildings and soldiers are drawn above it.
 - A rally point shows while its bunker is selected, like on the board.
@@ -131,6 +147,7 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 | Tabs | `src/ui/tabs.ts`, `src/ui/tabs.css` |
 | Command card | `src/ui/card.ts`, `src/ui/buttons.ts`, `src/ui/buttons.css` |
 | Tooltips | `src/ui/tooltip.ts` |
+| Messages, answers and help with an order | `src/ui/news.ts`, `src/ui/news.css` |
 | Icons | `src/ui/icons.ts` |
 | Scoreboard | `src/ui/scoreboard.ts` and `scoreboard.css` |
 | Signals and everything about the partner, watching on | `src/team/` |
