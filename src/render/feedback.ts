@@ -25,9 +25,10 @@ export const FEEDBACK = {
   marker: { seconds: 0.65, radius: 1.25, minPx: 13, linePx: 2.2, /** Its size on the minimap. */ mapPx: 8 },
   /**
    * Numbers that rise where minerals were earned: `soldier` for each kill of the player's, `nuke` for all soldiers one
-   * nuke killed, and `team` for what the whole team sees, in the color of who earned it.
+   * nuke killed, and `team` for what the whole team sees, in the color of who earned it. A number starts `lift` world units
+   * above the spot, so it never covers the fall it is about, and floats up by `rise`. It grows in for `pop` seconds.
    */
-  reward: { color: '#6fd3ff', soldier: { size: 0.9, seconds: 1.1 }, nuke: { size: 2, seconds: 1.8 }, team: { size: 1.6, seconds: 2.4 } },
+  reward: { color: '#6fd3ff', soldier: { size: 0.8, seconds: 1.1, lift: 1.9 }, nuke: { size: 2, seconds: 1.8, lift: 3 }, team: { size: 1.6, seconds: 2.4, lift: 3 }, rise: 1.7, pop: 0.09 },
   /**
    * The way of orders that wait their turn, in world units. Dashes run along it at `speed`. `dot` marks a stop, or where
    * they fight their way to it a cross that is `cross` times as wide, with a ring `stays` times as wide where somebody

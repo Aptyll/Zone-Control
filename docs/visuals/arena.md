@@ -115,3 +115,7 @@ RENDERER=2d node tools/arena-shot.cjs http://localhost:5199 out board
 - Building life: a building in pieces is drawn in the same call as the whole ones of its type (`rig.ts`), so going up and coming down add no draw calls except for bunkers (2). `node tools/arena-shot.cjs <url> out buildcost` draws every type whole, half built, burning and destroyed at once: 26 draw calls. `bunkerlife` does the same with 16 bunkers: 18.
 - Line shimmer: panning in eighths of a pixel at zoom 5.75 to 14 changes floor brightness by about 2 of 255 or less in 99% of the picture. The larger changes sampled were at bunkers.
 - Frame rate on a real GPU is **not measured**.
+
+## Wreckage
+
+Burnt pieces are matte and blotched with soot (`ARENA.soot`). Before, steel stayed glossy, and a slab that landed facing the lamp was the brightest thing in the picture. How burnt a piece is travels with its lit slits (`charred` in `arena/pieces.ts`). Do not derive it from `tone`: retired and unfinished buildings are dark too, and must not look burnt.
