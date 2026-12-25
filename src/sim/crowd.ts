@@ -38,9 +38,11 @@ export class Crowd {
     return this.around(walker, straight, ahead, true, CROWD.largeTurn) ?? straight;
   }
 
-  /** Somebody whom the unit would run into in this direction, or -1. */
+  /** The first one whom the unit would run into in this direction, or -1. */
   private inWay(dx: number, dy: number, ahead: number, onlyFirm: boolean): number {
     const { x, y, touch, firm } = this;
+    let first = -1;
+    let way = ahead;
     for (let i = 0; i < this.n; i++) {
       if (onlyFirm && !firm[i]) continue;
       const along = x[i] * dx + y[i] * dy;
@@ -48,9 +50,13 @@ export class Crowd {
       const beside = x[i] * dy - y[i] * dx;
       const reach = touch[i] * CROWD.room;
       const half = reach * reach - beside * beside;
-      if (half > 0 && along - Math.sqrt(half) < ahead) return i;
+      if (half <= 0) continue;
+      const until = along - Math.sqrt(half);
+      if (until >= way) continue;
+      way = until;
+      first = i;
     }
-    return -1;
+    return first;
   }
 
   /** Past everybody: on the side it already goes around on, so it does not dither, or else on the shorter one. */

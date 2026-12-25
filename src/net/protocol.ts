@@ -15,7 +15,7 @@ import type { Command } from '../sim/world';
  * Raise this with every change that makes the same orders play out differently: rules, numbers, computer players or
  * these messages.
  */
-export const PROTOCOL = 7;
+export const PROTOCOL = 8;
 
 /** Simulation ticks per message from the server's clock. */
 export const TURN_TICKS = 2;
@@ -24,6 +24,8 @@ export const ACK_MS = 2000;
 /** Ticks between two fingerprints of the match, which catch browsers that drifted apart. */
 export const CHECK_TICKS = 100;
 export const MAX_NAME = 16;
+/** Ids in a look: a picture and a skin for every type of unit, with room for one more. */
+const MAX_LOOK = 8;
 export const MAX_MESSAGE = 16_384;
 
 export interface MatchSetup {
@@ -59,6 +61,8 @@ export interface LogEntry {
 export interface LobbyPlayer {
   id: number;
   name: string;
+  /** What this person shows to others: ids of their picture and skins (src/collection). It is only here, never in the match itself. */
+  look: string[];
   seat: number;
   online: boolean;
 }
@@ -107,8 +111,10 @@ export type ClientMessage =
    * who closed the tab gets their seat back, while two tabs open at once stay two players.
    * `v` must be the same for everybody in a match. `made` says which of two versions is the newer one.
    * `have`: the last tick this browser received, when it reconnects to a match it is still showing. */
-  | { t: 'join'; v: string; made: number; token: string; before?: string; name: string; create?: { mode: Mode; difficulty: Difficulty }; have?: number }
+  | { t: 'join'; v: string; made: number; token: string; before?: string; name: string; look: string[]; create?: { mode: Mode; difficulty: Difficulty }; have?: number }
   | { t: 'name'; name: string }
+  /** Also in the middle of a match. */
+  | { t: 'look'; look: string[] }
   | { t: 'seat'; seat: number }
   | { t: 'set'; mode?: Mode; difficulty?: Difficulty }
   | { t: 'start' }
@@ -141,6 +147,14 @@ export function cleanCode(text: string): string {
 /** Names reach other people's screens, so only letters, digits and a little punctuation get through. */
 export function cleanName(text: unknown): string {
   return typeof text === 'string' ? text.normalize('NFKC').replace(/[^\p{L}\p{N} _.-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, MAX_NAME).trim() : '';
+}
+
+/**
+ * A look from another browser. Which of its items exist is not decided here but where it is shown: pages of different
+ * ages can meet in one match, and the server is older than both.
+ */
+export function cleanLook(look: unknown): string[] {
+  return Array.isArray(look) ? look.filter((id) => typeof id === 'string' && /^[a-z0-9.-]{1,40}$/.test(id)).slice(0, MAX_LOOK) : [];
 }
 
 export const isMode = (v: unknown): v is Mode => typeof v === 'string' && Object.hasOwn(MODES, v);

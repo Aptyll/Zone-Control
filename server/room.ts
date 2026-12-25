@@ -2,7 +2,7 @@ import { GAME_SPEED, MODES, SIM_HZ, type Difficulty, type Mode } from '../src/co
 import { ChatLimit, cleanChat } from '../src/match/chat';
 import { seatControl } from '../src/match/fairplay';
 import {
-  MAX_MESSAGE, TURN_TICKS, checkOrder, cleanName, isDifficulty, isMode,
+  MAX_MESSAGE, TURN_TICKS, checkOrder, cleanLook, cleanName, isDifficulty, isMode,
   type ClientMessage, type LobbyState, type LogEntry, type MatchResult, type MatchSetup, type Order, type ServerMessage,
 } from '../src/net/protocol';
 import { SHARED_ORDERS } from '../src/sim/entities';
@@ -38,6 +38,7 @@ interface Person {
   id: number;
   token: string;
   name: string;
+  look: string[];
   seat: number;
   link: Link | null;
   /** When the connection was lost, or when the last message came in. */
@@ -168,7 +169,7 @@ export class Room {
   private person(who: Guest, seat: number, now: number): Person {
     const id = this.nextId++;
     return {
-      id, token: who.token, name: cleanName(who.name) || `Player ${id}`, quiet: !!who.quiet, seat, link: null, seen: now, ready: false, left: false, came: false, lastInput: now,
+      id, token: who.token, name: cleanName(who.name) || `Player ${id}`, look: [], quiet: !!who.quiet, seat, link: null, seen: now, ready: false, left: false, came: false, lastInput: now,
       chat: new ChatLimit(), away: false, sums: new Map(), resyncs: 0, result: null, budget: BURST, budgetAt: now,
     };
   }
@@ -257,6 +258,7 @@ export class Room {
     p.came = true;
     // during a match everybody already knows this seat by its name
     if (this.phase !== 'match') p.name = cleanName(m.name) || p.name;
+    p.look = cleanLook(m.look);
     this.byLink.set(link, p);
     this.lastPresent = now;
     if (missedEnd) this.catchUp(p, m.have); // before the lobby, or the browser would leave the finished match right away
@@ -307,6 +309,9 @@ export class Room {
         if (lobby && name) p.name = name;
         return this.sendLobby();
       }
+      case 'look':
+        p.look = cleanLook(m.look);
+        return this.sendLobby();
       case 'seat':
         if (lobby && Number.isInteger(m.seat) && m.seat >= 0 && m.seat < MODES[this.mode].colors.length && !this.people.some((q) => q.seat === m.seat)) p.seat = m.seat;
         return this.sendLobby();
@@ -561,7 +566,7 @@ export class Room {
   private sendLobby(): void {
     const lobby: LobbyState = {
       code: this.code, phase: this.phase, mode: this.mode, difficulty: this.difficulty, host: this.host,
-      players: this.people.map((p) => ({ id: p.id, name: p.name, seat: p.seat, online: p.link !== null })),
+      players: this.people.map((p) => ({ id: p.id, name: p.name, look: p.look, seat: p.seat, online: p.link !== null })),
     };
     for (const p of this.people) this.send(p, { t: 'lobby', you: p.id, lobby });
   }

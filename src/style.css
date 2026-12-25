@@ -226,22 +226,25 @@ button:disabled { opacity: 0.45; cursor: default; }
 .form-error { color: var(--warn); font-size: 16px; }
 .form-error:empty { display: none; }
 
-.screen-card.lobby { width: min(860px, calc(100cqw - 32px)); }
+.screen-card.lobby { width: min(920px, calc(100cqw - 32px)); }
 #copy-btn { width: 128px; padding-left: 0; padding-right: 0; }
 .seats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .seat-team { display: grid; align-content: start; gap: 4px; padding: 7px; border-radius: 3px; background: var(--well); border: 1px solid var(--seam); }
 .seat-team.own { box-shadow: inset 0 0 0 1px var(--you-dim); }
 .seat-team h4 { margin: 0 0 1px 2px; text-align: left; font: 600 14px var(--font); color: var(--muted); }
 .seat {
-  display: flex; align-items: center; gap: 5px; height: 48px; min-width: 0; padding: 0 9px; border-radius: 3px; border: 1px solid var(--seam); background: var(--plate);
+  --rim: 3px; --edge: color-mix(in srgb, var(--c) 70%, #14171b);
+  display: flex; align-items: center; gap: 9px; height: 56px; min-width: 0; padding: 0 6px 0 5px; border-radius: 3px; border: 1px solid var(--seam); background: var(--plate);
   color: var(--text); font: 600 17px/1.15 var(--font); text-align: left;
 }
-.seat .dot { flex: none; width: 14px; height: 14px; }
 .seat .who { min-width: 0; }
 .seat .who > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .seat .who b { color: #fff; }
 .seat .who small { font-size: 13px; color: var(--muted); }
 .seat .ai { color: var(--muted); }
+/* a place without a person stays in the background */
+.seat:not(.taken) > :first-child { opacity: 0.55; }
+.seat.free:is(:hover, :focus-visible) > :first-child { opacity: 1; }
 .seat.free { width: 100%; cursor: pointer; background: var(--key); }
 .seat.free:hover, .seat.free:focus-visible { background: var(--key-hover); }
 .seat.free .sit, .seat.free:hover .ai, .seat.free:focus-visible .ai { display: none; }
@@ -272,7 +275,6 @@ button:disabled { opacity: 0.45; cursor: default; }
   .screen-card.online { padding: 16px 32px; }
   .screen-card.online p { margin: 5px 0; }
   .text-field { padding: 6px 12px; font-size: 18px; }
-  .seat { height: 42px; }
   .field-row .ghost-btn, .lobby .screen-actions > * { margin-top: 0; }
 }
 /* A device problem, over the first page of the menu. */
