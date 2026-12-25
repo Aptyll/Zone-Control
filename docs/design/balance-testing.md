@@ -105,24 +105,24 @@ npx tsx tools/pace.ts --seed 1 --games 2 > /tmp/now-1.jsonl
 npx tsx tools/pace.ts --report /tmp/before-*.jsonl -- /tmp/now-*.jsonl
 ```
 
-**[Measured]** 2026-12-25, all-computer 2v2v2v2 on Normal, medians in game minutes, no rule changed in between. "Before" is main at 3766008, seeds 1 to 8. "Now" is the computer players of [ai.md](ai.md#how-it-plays-now), seeds 1 to 8 on two versions of that day.
+**[Measured]** 2026-12-25, all-computer 2v2v2v2 on Normal, medians in game minutes. No number of the original changed in between. "Before" is main at 3766008, 8 matches. "Now" is the computer players of [ai.md](ai.md#how-it-plays-now), 24 matches; idle soldiers also defend themselves better since then.
 
 | | Before | Now | Recorded matches of the original |
 | --- | --- | --- | --- |
-| Match length | 24 (20 to 26) | 45 (26 to 65) | 43 and 49 |
-| First player out | 19 (12 to 22) | 43 (18 to 62) | 7 and 28 |
-| Second bunker | 6.6 | 6.7 | 7 to 8 |
-| Third bunker | 10.7 | 10.7 | 13 to 14 |
-| First Howitzer of the match | 19, in 6 of 12 matches | 17 | 14 to 17 |
-| Howitzers built per player | 0.2 | 1.1 | not known |
-| Soldiers of a player at 5:00 | 28 | 38 | 37 to 42 |
-| ... at 10:00 | 27 | 36 | 37 to 42 |
-| ... at 20:00 | 27 | 44 | 60 |
-| Supply limit filled at 10:00 | 51% | 64% | 88% |
+| Match length | 24 (20 to 26) | 43 (32 to over 70) | 43 and 49 |
+| First player out | 19 (12 to 22) | 40 (18 to over 70) | 7 and 28 |
+| Second bunker | 6.6 | 6.8 | 7 to 8 |
+| Third bunker | 10.7 | 11.1 | 13 to 14 |
+| First Howitzer of the match | 19 | 17 | 14 to 17 |
+| Howitzers built per player | 0.2 | 1.5 | not known |
+| Soldiers of a player at 5:00 | 28 | 37 | 37 to 42 |
+| ... at 10:00 | 27 | 39 | 37 to 42 |
+| ... at 20:00 | 27 | 38 | 60 |
+| Supply limit filled at 10:00 | 51% | 69% | 88% |
 | Whole armies lost, per player and 10 minutes | 1.6 | 1.1 | not known |
-| Nukes per match | 8 | 15 | not known |
+| Nukes per match | 8 | 14 | not known |
 
-Still off: nobody falls before the last few minutes in most matches, and armies at 20:00 are smaller than those of real players. What was tried against the first is in [ai.md](ai.md#tried-and-dropped). A match with people in it is less even than one between computers of one level, so there somebody should fall earlier.
+Still off: in most matches nobody falls before the last few minutes, armies do not grow after 10:00, and two of the 24 matches were undecided after 70 minutes. What was tried against the first is in [ai.md](ai.md#tried-and-dropped). A match with people in it is less even than one between computers of one level, so there somebody should fall earlier.
 
 ### 4. New computer players against the old ones
 
