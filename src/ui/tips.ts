@@ -3,6 +3,8 @@ import { ALT, buildKey } from '../settings/keys';
 import type { SimEvent, Structure } from '../sim/entities';
 import type { World } from '../sim/world';
 import { FightWatch } from './coach';
+import type { IconName } from './icons';
+import type { PictureName } from './portraits';
 
 /** What the tips need to know about the game around the simulation. Tests pass a fake. */
 export interface TipHost {
@@ -28,9 +30,13 @@ export interface TipCtx {
   readonly losses: number;
 }
 
+/** The picture in front of a tip, so that it can be guessed before it is read. `foe`: in the color of an enemy. */
+export type Subject = { show: PictureName; foe?: boolean } | { sign: IconName } | 'partner';
+
 export interface TipDef {
   id: string;
-  /** {army} and other action names from settings/keys.ts become keycaps, <b> is allowed. */
+  about: Subject;
+  /** {army} and other action names from settings/keys.ts become keycaps, <b> is allowed. No longer than 125 letters, for somebody in a fight. */
   text: (c: TipCtx) => string;
   ready: (c: TipCtx) => boolean;
   /** Closes the tip. A tip that is done before it was ever shown stays away. */
@@ -45,7 +51,7 @@ export interface TipDef {
   urgent?: boolean;
   /** Can come back in the same match and in later ones. */
   repeats?: boolean;
-  /** Small heading instead of "Tip". */
+  /** Small heading. */
   label?: string;
   /** CSS selector of the part of the screen it talks about. */
   glow?: string;
@@ -101,150 +107,150 @@ const crystal = (c: TipCtx) => c.w.crystals.find((k) => c.w.fog.isVisible(c.me, 
 /** First match wins, so the order is the priority. */
 export const TIP_LIST: TipDef[] = [
   {
-    id: 'loss', label: 'What happened', urgent: true, repeats: true, seconds: 14,
+    id: 'loss', about: { show: 'trooper' }, urgent: true, repeats: true, seconds: 14,
     ready: (c) => c.loss !== null, done: () => false, text: (c) => c.loss ?? '',
   },
   {
-    id: 'attacked', label: 'Under attack', urgent: true, seconds: 12,
+    id: 'attacked', about: { show: 'bunker' }, label: 'Your base is under attack', urgent: true, seconds: 12,
     ready: (c) => c.just('attacked'), done: (c) => c.just('attack'),
-    text: () => 'Your base is under attack. Press {bunkers} twice to look, then {army}, {attack} and left-click the enemies.',
+    text: () => 'Press {bunkers} twice to look there, then {army}, {attack} and <b>left-click</b> the enemies.',
   },
   {
-    id: 'focus', urgent: true, seconds: 14, glow: '#cmdcard[data-view="army"] [data-key="A"]',
+    id: 'focus', about: { sign: 'attack' }, urgent: true, seconds: 14, glow: '#cmdcard[data-view="army"] [data-key="A"]',
     ready: (c) => c.just('focus'), done: () => false,
-    text: () => 'You clicked the bunker itself, so they shoot <b>only the bunker</b> and ignore enemy soldiers. {attack} and a click on the <b>ground right beside it</b> fights the soldiers first.',
+    text: () => 'They shoot <b>only the bunker</b> now. {attack} and a click on the <b>ground right beside it</b> fights the enemy soldiers first.',
   },
   {
-    id: 'army', basic: true, seconds: 60,
+    id: 'army', about: { show: 'trooper' }, basic: true, seconds: 60,
     ready: () => true, done: (c) => c.did('army'), glow: '[data-tab="1"]',
     text: () => 'Your bunker makes soldiers <b>for free</b>, all the time. Press {army} to select them all.',
   },
   {
-    id: 'attack', basic: true, seconds: 60,
+    id: 'attack', about: { sign: 'attack' }, basic: true, seconds: 60,
     ready: (c) => c.did('army'), done: (c) => c.did('attack'), glow: '#cmdcard[data-view="army"] [data-key="A"]',
     text: () => 'Press {attack}, then <b>left-click</b> where they should go. They walk there and fight everyone on the way.',
   },
   {
-    id: 'upgrade', seconds: 40,
-    ready: (c) => minerals(c) >= UPGRADES[1].baseCost, done: (c) => c.did('upgrade'), glow: '[data-tab="4"], #cmdcard [data-up="weapons"]',
-    text: () => 'You have minerals to spend. Press {upgrades}, then {up-weapons}: stronger weapons for <b>every</b> soldier, for the whole match.',
+    id: 'upgrade', about: { sign: 'weapons' }, seconds: 40,
+    ready: (c) => minerals(c) >= UPGRADES[1].baseCost, still: (c) => minerals(c) >= UPGRADES[1].baseCost, done: (c) => c.did('upgrade'), glow: '[data-tab="4"], #cmdcard [data-up="weapons"]',
+    text: () => 'You have minerals to spend. Press {upgrades}, then {up-weapons}: stronger weapons for <b>every</b> soldier.',
   },
   {
-    id: 'goal', seconds: 14,
+    id: 'goal', about: { show: 'bunker', foe: true }, seconds: 14,
     ready: (c) => c.w.time >= TIPS.goalAt, done: () => false, glow: '#minimap-wrap',
     pings: (c) => c.w.structures.filter((s) => s.type === ST.Bunker && !c.w.allied(s.owner, c.me) && s.id < c.w.players.length).map((s) => ({ x: s.x, y: s.y, color: '#ff4a5a' })),
-    text: () => 'The enemies start in the <b>other three corners</b>, flashing on the map at the bottom left. Destroy all their bunkers to win.',
+    text: () => '<b>Destroy every enemy bunker</b> to win. The enemies start in the other three corners, flashing on the map.',
   },
   {
-    id: 'gather', seconds: 20, glow: '#supply',
+    id: 'gather', about: { show: 'trooper' }, seconds: 20, glow: '#supply',
     ready: (c) => c.w.time < TIPS.gatherUntil && army(c) < c.w.players[c.me].supplyCap * TIPS.gatherBelow, done: (c) => army(c) >= c.w.players[c.me].supplyCap * TIPS.gatherBelow,
-    text: (c) => `Half an army dies fast. Yours grows to <b>${c.w.players[c.me].supplyCap}</b> for free in about a minute, so wait for it before you attack a bunker.`,
+    text: (c) => `Half an army dies fast. Wait until yours has grown to <b>${c.w.players[c.me].supplyCap}</b> before you attack a bunker. It takes about a minute.`,
   },
   {
-    id: 'plan', seconds: 16,
+    id: 'plan', about: { sign: 'attack' }, seconds: 16,
     ready: (c) => !c.host.easy && c.w.time >= TIPS.planAt && c.w.time < TIPS.planUntil && c.w.players[c.me].bunkerCount < 2, done: () => false,
-    text: () => 'Enemy corners hold out against a first army. Fight around the <b>middle</b> for now: every kill pays minerals, and those buy upgrades and a second bunker.',
+    text: () => 'Enemy corners are too strong for now. Fight in the <b>middle</b>: every kill pays minerals for upgrades and a second bunker.',
   },
   {
-    id: 'nuke', seconds: 20,
+    id: 'nuke', about: { sign: 'nuke' }, seconds: 20,
     ready: (c) => c.w.time >= TIPS.nukeFrom && c.w.players[c.me].nukes > 0 && !!crowd(c), done: (c) => c.did('nuke'), glow: '[data-tab="3"], #cmdcard[data-view="builder"] [data-key="N"]',
     pings: (c) => { const k = crowd(c); return k ? [{ ...k, color: '#ff4a5a' }] : []; },
-    text: () => 'A big enemy crowd, flashing on the map. You have <b>one nuke</b>: press {builder}, {nuke}, then left-click them. Your Builder has to walk close, and it hits your own side too.',
+    text: () => 'Use your <b>nuke</b> on the crowd flashing on the map: press {builder}, {nuke} and click it. Your Builder has to walk close.',
   },
   {
-    id: 'first', seconds: 30, glow: '#minimap-wrap',
+    id: 'first', about: { show: 'bunker', foe: true }, seconds: 30, glow: '#minimap-wrap',
     ready: (c) => !!c.host.easy && c.w.time < AI.easy.early.until && full(c) && !attacking(c), still: (c) => !attacking(c) && army(c) >= c.w.players[c.me].supplyCap * TIPS.gatherBelow, done: (c) => c.did('bunkerFell'),
     pings: (c) => { const b = nearestBunker(c); return b ? [{ x: b.x, y: b.y, color: '#ff4a5a' }] : []; },
-    text: () => 'Your army is full, so go and get the <b>enemy bunker</b> flashing on the map. Many of its soldiers are away in the middle. Press {army}, {attack}, then click right beside it, and stay until it falls.',
+    text: () => 'Go and get the <b>enemy bunker</b> flashing on the map. Press {army}, {attack}, click right beside it, and stay until it falls.',
   },
   {
-    id: 'full', seconds: 25,
+    id: 'full', about: { show: 'trooper' }, seconds: 25,
     ready: (c) => full(c) && !attacking(c), still: (c) => nearlyFull(c) && !attacking(c), done: (c) => !full(c) && c.just('loss1'), glow: '#supply',
-    text: (c) => `Your army is full: <b>${c.w.players[c.me].supplyUsed} of ${c.w.players[c.me].supplyCap}</b>. Your bunker waits until there is room, and lost soldiers come back free. Go and fight!`,
+    text: (c) => `Your army is full: <b>${c.w.players[c.me].supplyUsed} of ${c.w.players[c.me].supplyCap}</b>. Go and fight! Every soldier you lose comes back for free.`,
   },
   {
-    id: 'partner', seconds: 14,
+    id: 'partner', about: 'partner', seconds: 14,
     ready: (c) => c.w.partners(c.me).length > 0 && c.w.time >= TIPS.partnerAt, done: () => false, glow: '.team.own, .mate.on',
-    text: (c) => `<b>${c.host.name(c.w.partners(c.me)[0].id)}</b> is your partner. You see the same things and win together. Attack where your partner's army is, and you are twice as strong.`,
+    text: (c) => `<b>${c.host.name(c.w.partners(c.me)[0].id)}</b> is your partner. You win together, so attack where your partner's army is: you are twice as strong there.`,
   },
   {
-    id: 'signal', seconds: 25, glow: '#signals button',
+    id: 'signal', about: 'partner', seconds: 25, glow: '#signals button',
     ready: (c) => army(c) >= c.w.players[c.me].supplyCap * TIPS.gatherBelow && partnerAway(c), still: partnerAway,
     done: (c) => c.did('signal'),
-    text: (c) => `You found an enemy bunker. Hold <kbd>${ALT}</kbd> and click it to call <b>${c.host.name(c.w.partners(c.me)[0].id)}</b> there. Wait until that army arrives, then attack together.`,
+    text: (c) => `Hold <kbd>${ALT}</kbd> and click an enemy bunker to call <b>${c.host.name(c.w.partners(c.me)[0].id)}</b> there. Wait for that army, then attack together.`,
   },
   {
-    id: 'stuck', seconds: 20, label: 'Try another plan',
+    id: 'stuck', about: { sign: 'repeat' }, seconds: 20, label: 'Try another plan',
     ready: (c) => c.losses >= COACH.stuckAfter && !attacking(c), done: () => false,
     text: (c) => (c.w.players[c.me].bunkerCount < 2
-      ? `The same attack will not get better. Keep everyone home and save <b>${BUNKER} minerals</b> for a second bunker, so that new soldiers come twice as fast.`
-      : 'The same attack will not get better. Wait until your army is full, then strike while that team is busy with somebody else.')
+      ? `Keep everyone home and save <b>${BUNKER} minerals</b> for a second bunker: soldiers come twice as fast.`
+      : 'Wait until your army is full, then strike while that team is busy with somebody else.')
       + (c.w.partners(c.me).some((p) => p.alive) ? ' Go when your partner goes.' : ''),
   },
   {
-    id: 'crystal', seconds: 25,
+    id: 'crystal', about: { sign: 'minerals' }, seconds: 25,
     ready: (c) => !!crystal(c), still: (c) => !!crystal(c), done: (c) => c.did('crystal'),
     pings: (c) => { const k = crystal(c); return k ? [{ x: k.x, y: k.y, color: CRYSTALS[k.kind].color }] : []; },
     text: (c) => { const k = crystal(c); return `A crystal, flashing on the map. Walk any soldier over it for <b>+${k ? CRYSTALS[k.kind].value : CRYSTALS[0].value} minerals</b>.`; },
   },
   {
-    id: 'again', seconds: 14, glow: '[data-tab="1"]',
+    id: 'again', about: { show: 'trooper' }, seconds: 14, glow: '[data-tab="1"]',
     ready: (c) => c.did('attack') && c.host.selected() > 0 && army(c) - c.host.selected() >= TIPS.leftBehind, done: (c) => c.just('army'),
     text: (c) => `<b>${army(c) - c.host.selected()} soldiers</b> are not in your group. Press {army} again before each attack to take everyone.`,
   },
   {
-    id: 'rally', basic: true, seconds: 25,
+    id: 'rally', about: { sign: 'rally' }, basic: true, seconds: 25,
     ready: (c) => c.w.time >= TIPS.rallyAt && c.did('attack'), done: (c) => c.did('rally'), glow: '[data-tab="2"]',
-    text: () => 'New soldiers wait at home. Press {bunkers}, then <b>right-click</b> a safe spot closer to the fight, and they will gather there.',
+    text: () => 'New soldiers wait at home. Press {bunkers}, then <b>right-click</b> a safe spot closer to the fight: they gather there.',
   },
   {
-    id: 'bunker', seconds: 45,
-    ready: (c) => minerals(c) >= STRUCT_STATS[ST.Bunker].cost && c.w.players[c.me].bunkerCount < 2, done: (c) => c.did('bunker'), glow: '[data-tab="3"], #cmdcard[data-view="builder"] [data-key="Z"]',
-    text: () => 'You can pay for a <b>second bunker</b>. Press {builder}, {build0}, then click a tile. The floor symbol shows which soldiers it makes. Stay away from enemies: it takes a minute.',
+    id: 'bunker', about: { show: 'bunker' }, seconds: 45,
+    ready: (c) => minerals(c) >= STRUCT_STATS[ST.Bunker].cost && c.w.players[c.me].bunkerCount < 2, still: (c) => minerals(c) >= STRUCT_STATS[ST.Bunker].cost, done: (c) => c.did('bunker'), glow: '[data-tab="3"], #cmdcard[data-view="builder"] [data-key="Z"]',
+    text: () => 'You can pay for a <b>second bunker</b>. Press {builder}, {build0}, then click a tile away from enemies. The sign on it shows its soldiers.',
   },
   {
-    id: 'save', seconds: 14,
+    id: 'save', about: { sign: 'minerals' }, seconds: 14,
     ready: (c) => c.w.players[c.me].bunkerCount < 2 && (soldierLevels(c) >= TIPS.saveAfterLevels || (c.w.time >= TIPS.saveAt && soldierLevels(c) > 0)), done: (c) => c.did('bunker'), glow: '#resources',
-    text: () => `Good upgrades. Now save up <b>${BUNKER} minerals</b> for a second bunker: new soldiers come twice as fast, and you are not out if one falls.`,
+    text: () => `Now save <b>${BUNKER} minerals</b> for a second bunker: soldiers come twice as fast, and you are not out if one falls.`,
   },
   {
-    id: 'levels', seconds: 30, glow: '[data-tab="4"], #cmdcard [data-up="weapons"], #cmdcard [data-up="armor"]',
+    id: 'levels', about: { sign: 'upgrade' }, seconds: 30, glow: '[data-tab="4"], #cmdcard [data-up="weapons"], #cmdcard [data-up="armor"]',
     ready: (c) => c.w.players[c.me].bunkerCount >= 2 && soldierLevels(c) < c.w.players[c.me].bunkerCount * TIPS.levelsPerBunker && minerals(c) >= c.w.upgradeCostFor(c.me, 'weapons'),
     done: (c) => soldierLevels(c) >= c.w.players[c.me].bunkerCount * TIPS.levelsPerBunker,
-    text: () => 'Another bunker means more soldiers, and each upgrade makes <b>all of them</b> stronger. Press {upgrades} and buy a few levels after every new bunker: first {up-weapons} Weapons and {up-armor} Armor.',
+    text: () => 'You have more soldiers now, and an upgrade makes <b>all of them</b> stronger. Press {upgrades}, then {up-weapons} or {up-armor}, a few times.',
   },
   {
-    id: 'elite', seconds: 20,
-    ready: (c) => c.w.players[c.me].bunkerCount >= 2 && minerals(c) >= STRUCT_ORDERS.elite.cost, done: (c) => c.did('elite'), glow: '[data-tab="2"]',
-    text: () => 'Two ways to grow now: another bunker ({builder}, {build0}), or make one <b>elite</b> ({bunkers}, {elite}) for much stronger soldiers and the Howitzer.',
+    id: 'elite', about: { show: 'elite' }, seconds: 20,
+    ready: (c) => c.w.players[c.me].bunkerCount >= 2 && minerals(c) >= STRUCT_ORDERS.elite.cost, still: (c) => minerals(c) >= STRUCT_ORDERS.elite.cost, done: (c) => c.did('elite'), glow: '[data-tab="2"]',
+    text: () => 'Build another bunker ({builder}, {build0}), or make one <b>elite</b> ({bunkers}, {elite}): much stronger soldiers and the Howitzer.',
   },
   {
-    id: 'cache', seconds: 25, glow: '#supply',
+    id: 'cache', about: { show: 'depot' }, seconds: 25, glow: '#supply',
     ready: (c) => full(c) && !owns(c, ST.Depot) && affords(c, ST.Depot), still: nearlyFull, done: (c) => owns(c, ST.Depot),
-    text: () => `Your army is as big as it may get. A <b>Supply Cache</b> makes room for ${SUPPLY.perDepot} more soldiers and costs only ${STRUCT_STATS[ST.Depot].cost}: press {builder}, {${buildKey(ST.Depot)}}, then click a free spot beside your bunkers.`,
+    text: () => `Your army is full. A <b>Supply Cache</b> makes room for ${SUPPLY.perDepot} more: press {builder}, {${buildKey(ST.Depot)}}, then click a spot beside your bunkers.`,
   },
   {
-    id: 'howitzer', seconds: 40, glow: '[data-tab="3"], #cmdcard[data-view="builder"] [data-key="G"]',
-    ready: (c) => affords(c, ST.GunSite) && c.w.howitzerCount(c.me) === 0, done: (c) => c.w.howitzerCount(c.me) > 0,
-    text: () => `You can pay for a <b>Howitzer</b>, the giant gun that wrecks bunkers from far away. Press {builder}, {${buildKey(ST.GunSite)}}, then click a spot behind your soldiers, close to the front.`,
+    id: 'howitzer', about: { show: 'howitzer' }, seconds: 40, glow: '[data-tab="3"], #cmdcard[data-view="builder"] [data-key="G"]',
+    ready: (c) => affords(c, ST.GunSite) && c.w.howitzerCount(c.me) === 0, still: (c) => affords(c, ST.GunSite), done: (c) => c.w.howitzerCount(c.me) > 0,
+    text: () => `You can pay for a <b>Howitzer</b>. It wrecks bunkers from far away. Press {builder}, {${buildKey(ST.GunSite)}}, then click a spot behind your soldiers.`,
   },
   {
-    id: 'gun', seconds: 25, glow: '[data-tab="5"]',
+    id: 'gun', about: { show: 'howitzer' }, seconds: 25, glow: '[data-tab="5"]',
     ready: (c) => c.w.units.some((u) => u.alive && u.owner === c.me && u.type === UT.Howitzer), done: (c) => c.did('deploy'),
-    text: () => 'Your Howitzer is ready. It only drives when it is packed up: press {howitzers}, then {deploy}, and <b>right-click</b> a spot closer to an enemy bunker. Press {deploy} again there, and keep soldiers in front of it.',
+    text: () => 'Bring your Howitzer closer to a bunker: {howitzers} and {deploy} pack it up, a <b>right-click</b> drives it, {deploy} sets it up again.',
   },
   {
-    id: 'buynuke', seconds: 20, glow: '[data-tab="4"], #cmdcard [data-key="N"]',
-    ready: (c) => c.w.players[c.me].nukes === 0 && minerals(c) >= NUKE.cost && !c.w.buyNukeError(c.me), done: (c) => c.w.players[c.me].nukes > 0 || c.w.players[c.me].nukeArm > 0,
-    text: () => 'You can pay for <b>another nuke</b>: press {upgrades}, then {buyNuke}. A minute later it is ready to clear a whole army out of your way.',
+    id: 'buynuke', about: { sign: 'nuke' }, seconds: 20, glow: '[data-tab="4"], #cmdcard [data-key="N"]',
+    ready: (c) => c.w.players[c.me].nukes === 0 && minerals(c) >= NUKE.cost && !c.w.buyNukeError(c.me), still: (c) => minerals(c) >= NUKE.cost, done: (c) => c.w.players[c.me].nukes > 0 || c.w.players[c.me].nukeArm > 0,
+    text: () => 'You can pay for <b>another nuke</b>: press {upgrades}, then {buyNuke}. A minute later it is ready.',
   },
   {
-    id: 'send', seconds: 16,
+    id: 'send', about: { sign: 'minerals' }, seconds: 16,
     ready: (c) => c.w.time >= TRADE.opensAt && partnerPoorer(c), still: partnerPoorer, done: (c) => c.did('send'),
     text: (c) => `You have more minerals than your partner. Press <kbd>Esc</kbd> to send <b>${c.host.name(c.w.partners(c.me)[0].id)}</b> some.`,
   },
   {
-    id: 'menu', seconds: 12,
+    id: 'menu', about: { sign: 'settings' }, seconds: 12,
     ready: (c) => c.w.time >= TIPS.menuAt, done: (c) => c.did('menu'),
     text: () => '<kbd>Esc</kbd> opens the menu: settings, sound and a list of every control.',
   },

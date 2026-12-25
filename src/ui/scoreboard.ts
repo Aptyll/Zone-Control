@@ -46,7 +46,7 @@ export class Scoreboard {
   constructor(private g: Game, parent: HTMLElement, private name: (player: number) => string) {
     this.root = document.createElement('div');
     this.root.id = 'scoreboard';
-    this.root.innerHTML = '<button class="sb-toggle"></button><div class="sb-list"></div>';
+    this.root.innerHTML = '<button class="sb-toggle slab" data-cut="tl tr br bl"></button><div class="sb-list"></div>';
     parent.append(this.root);
     this.list = this.root.querySelector('.sb-list')!;
     this.toggleBtn = this.root.querySelector('.sb-toggle')!;

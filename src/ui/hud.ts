@@ -26,13 +26,13 @@ import { GroupTabs, type GroupId } from './tabs';
 import { Lobby } from './lobby';
 import { forgetRead } from './learned';
 import { Marks } from './marks';
-import { News, OrderPrompt, aboutBuilding, aboutPlayer, sign, type About, type NoticeKind, type Prompt } from './news';
+import { News, OrderPrompt, aboutBuilding, aboutPlayer, drawTip, sign, type About, type Face, type NoticeKind, type Prompt } from './news';
 import { Scoreboard } from './scoreboard';
 import { Bought } from './bought';
 import { ReplayBar } from '../replay/bar';
 import { TeamHud } from '../team/hud';
 import { SIGNAL_WORDS } from '../team/signals';
-import { TipEngine, forgetTips } from './tips';
+import { TipEngine, forgetTips, type Subject } from './tips';
 import { Tooltip } from './tooltip';
 
 /** The sign for every `data-icon`: units by their type, buildings by theirs. */
@@ -412,7 +412,7 @@ export class Hud {
       this.tipShown = tip;
       this.tipFor = 0;
       if (tip) {
-        this.el['hint-text'].innerHTML = `<span class="step">${tip.def.label ?? 'Tip'}</span><span>${withKeys(tip.text)}</span>`;
+        this.el['hint-text'].replaceChildren(...drawTip(this.about(tip.def.about), tip.def.label, withKeys(tip.text)));
         this.el.hint.classList.toggle('urgent', !!tip.def.urgent);
         this.el.hint.classList.remove('pop');
         void this.el.hint.offsetWidth;
@@ -425,6 +425,15 @@ export class Hud {
       for (const p of this.tips.pings(this.g.world)) this.g.pings.push({ ...p, age: 0 });
     }
     this.tipFor += dt;
+  }
+
+  /** The picture in front of a tip. */
+  private about(s: Subject): Face {
+    const { human, world } = this.g;
+    if (s === 'partner') return aboutPlayer(world.partners(human)[0]?.id ?? human);
+    if ('sign' in s) return sign(s.sign, '#c6cfda');
+    const foe = world.players.find((p) => p.alive && !world.allied(p.id, human));
+    return { picture: s.show, color: TEAM[s.foe && foe ? foe.id : human] };
   }
 
   /** Lights the button a tip talks about. The console redraws its buttons, so look them up every time. */

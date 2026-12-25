@@ -28,7 +28,7 @@ import { keyFor, keyLabel } from './settings/keys';
 import { report } from './report';
 import type { Hud } from './ui/hud';
 import type { LoadingScreen } from './ui/loading';
-import { aboutBuilding, aboutPlayer, aboutSoldier, sign } from './ui/news';
+import { aboutPlayer, aboutSoldier, aboutStructure, sign } from './ui/news';
 import type { MatchRecorder } from './profile/recorder';
 import type { Sfx, Spot } from './audio/sfx';
 import { SPACE } from './audio/style';
@@ -275,6 +275,11 @@ export class Game {
       }
     }
     return ok;
+  }
+
+  /** The building of a player that stands exactly there. */
+  private structAt(owner: number, x: number, y: number): Structure | undefined {
+    return this.world.structures.find((s) => s.alive && s.owner === owner && s.x === x && s.y === y);
   }
 
   /** True for the human, and for a partner who left and whose army the human commands. */
@@ -651,7 +656,8 @@ export class Game {
       case 'built':
         if (my(ev.owner)) {
           // who sees it finish needs no message
-          if (!this.inView(ev.x, ev.y)) this.hud?.notice(`${STRUCT_STATS[ev.type].name} complete`, 'good', { face: aboutBuilding(ev.type, ev.owner), at: ev });
+          const s = this.structAt(ev.owner, ev.x, ev.y);
+          if (s && !this.inView(ev.x, ev.y)) this.hud?.notice(`${STRUCT_STATS[ev.type].name} complete`, 'good', { face: aboutStructure(s), at: ev });
           this.audio?.built();
           fx.ring(ev.x, ev.y, 1, 6, 0.6, TEAM[ev.owner], 0.3);
         }
@@ -659,7 +665,7 @@ export class Game {
       case 'structOrder':
         if (my(ev.owner) && ev.done) {
           const s = this.world.structures[ev.id];
-          this.hud?.notice({ elite: 'Elite bunker ready', retire: 'Bunker retired: +5 supply, no more units', unretire: 'Bunker back in service', depot: 'Supply cache expanded: +5 supply' }[ev.order], 'good', { face: aboutBuilding(s.type, ev.owner, s.elite), at: s });
+          this.hud?.notice({ elite: 'Elite bunker ready', retire: 'Bunker retired: +5 supply, no more units', unretire: 'Bunker back in service', depot: 'Supply cache expanded: +5 supply' }[ev.order], 'good', { face: aboutStructure(s), at: s });
           if (ev.order === 'elite') this.audio?.elite();
           else this.audio?.built();
           if (ev.order !== 'retire') fx.flourish(s.x, s.y, TEAM_LIGHT[ev.owner]);
@@ -696,9 +702,9 @@ export class Game {
       case 'underAttack':
         if (this.world.allied(ev.owner, me)) {
           const mine = my(ev.owner);
-          const hit = this.world.structures.find((s) => s.alive && s.owner === ev.owner && s.x === ev.x && s.y === ev.y);
+          const hit = this.structAt(ev.owner, ev.x, ev.y);
           // a partner's trouble stands in their line at the top left
-          if (mine && hit && !this.inView(ev.x, ev.y)) this.hud?.notice(`Your ${STRUCT_STATS[hit.type].name} is under attack`, 'warn', { face: aboutBuilding(hit.type, ev.owner, hit.elite), at: hit });
+          if (mine && hit && !this.inView(ev.x, ev.y)) this.hud?.notice(`Your ${STRUCT_STATS[hit.type].name} is under attack`, 'warn', { face: aboutStructure(hit), at: hit });
           this.pings.push({ x: ev.x, y: ev.y, age: 0, color: mine ? '#ff4a5a' : TEAM[ev.owner] });
           this.audio?.underAttack(mine);
         }

@@ -1,44 +1,69 @@
 /*
- * What the match says in words (news.ts): news at the top, answers and help with an order in the middle above the console.
- * No boxes: a soft dark band that fades out on both sides. Guide: docs/visuals/hud.md.
+ * What the match says in words (news.ts): news at the top. Answers, help with an order and tips in the middle above the console.
+ * Slabs like the console, and only as long as they are needed. Guide: docs/visuals/hud.md.
  */
-#notices { position: absolute; top: 8px; left: 20px; right: 20px; display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: none !important; }
-/* narrow windows: under the line about the partner */
-@container hud (max-width: 1320px) { #notices { top: 42px; } }
-/* the line about the connection comes first */
-#hud:has(#netbar:not([hidden])) #notices { top: 50px; }
+
+/* news hang from the upper edge of the screen, the newest first. All have the same width, so the words always start in the same place */
+#notices { --hang: 0px; position: absolute; left: 0; right: 0; top: 0; width: min(400px, 100% - 40px); margin: 0 auto; display: grid; pointer-events: none !important; }
+/* narrow windows: under the line about the partner. And the line about the connection comes first */
+@container hud (max-width: 1240px) { #notices { --hang: var(--cut); top: 42px; } }
+#hud:has(#netbar:not([hidden])) #notices { --hang: var(--cut); top: 44px; }
+
+.notice { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 4px 14px 4px 16px; font: 700 17px/18px var(--font); color: #eef2f6; animation: noticeIn 0.16s ease-out; transition: opacity 0.4s; }
+.notice:has(.notice-face) { padding-left: 2px; }
+.notice p { flex: 1; margin: 0; text-wrap: balance; }
+#notices > :first-child { --tl: var(--hang); --tr: var(--hang); }
+#notices > :last-child { --br: var(--cut); --bl: var(--cut); }
+.notice.big { min-height: 58px; font-size: 22px; line-height: 24px; }
+.notice.fade { opacity: 0; }
+.notice b { opacity: 0.6; font-variant-numeric: tabular-nums; }
+.notice > kbd { position: static; flex: none; padding: 0 7px; font-size: 13px; line-height: 20px; color: #eef2f6; }
+.notice > :is(b, kbd):empty { display: none; }
+@keyframes noticeIn { from { transform: translateY(-8px); opacity: 0; } }
+
+/* what it is about, in a block of its own like the pictures of the selection panel */
+.notice-face { flex: none; align-self: stretch; position: relative; display: grid; place-items: center; width: 60px; margin: -2px 0; overflow: hidden; border-right: 2px solid var(--seam); clip-path: polygon(var(--tl) 0, 100% 0, 100% 100%, var(--bl) 100%, 0 calc(100% - var(--bl)), 0 var(--tl)); background: radial-gradient(ellipse 62% 80% at 50% 45%, #434d57, #2a3036 60%, #20252a); }
+.notice-face canvas { position: absolute; left: -1px; top: 0; }
+.notice-face[data-of='building'] canvas { top: -9px; }
+.notice-face .icon { width: 28px; height: 28px; }
+/* a player is a small bunker roof */
+.notice-face i { width: 20px; height: 20px; background: currentColor; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
+/* trouble: the whole slab is red. In a tip about it only the picture's block */
+#notices > :is(.warn, .bad) { --tint: linear-gradient(color-mix(in srgb, var(--bad) 22%, transparent) 0 0); }
+:is(#notices > .warn, #notices > .bad, #hint.urgent) .notice-face { background: radial-gradient(ellipse 62% 80% at 50% 45%, #84453b, #502d28 60%, #3c2422); }
 
 /* the middle above the console, from the bottom up: a tip, or help with the order that waits, and the answer to the last click */
 #low { position: absolute; left: 20px; right: 20px; bottom: 254px; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none !important; }
 /* lower where the player's own groups and the upper row of orders are not in the way */
 @container hud (min-width: 1500px) { #groups:not(.any) ~ #low { bottom: calc(var(--console) + 16px); } }
-#modebar:not(.hidden) + #hint { display: none; }
+#answer .notice { min-height: 36px; padding: 6px 18px; }
+#answer .warn { color: #e8c477; }
 
-.notice, #modebar > * {
-  --side: 64px; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 40px; max-width: 900px; padding: 0 var(--side);
-  font: 700 18px/1.2 var(--font); color: #fff; text-shadow: 0 0 2px #000, 0 1px 3px #000;
-  background: linear-gradient(90deg, transparent, rgba(10, 12, 15, 0.76) var(--side) calc(100% - var(--side)), transparent);
-}
-.notice { width: max-content; animation: noticeIn 0.2s ease-out; transition: opacity 0.5s; }
-.notice.warn { color: var(--warn); }
-.notice.bad { color: #ff9a9a; }
-.notice.big { min-height: 54px; font-size: 25px; }
-.notice.fade { opacity: 0; }
-.notice b { color: var(--warn); font-variant-numeric: tabular-nums; }
-.notice > :is(b, kbd):empty { display: none; }
-.notice kbd { text-shadow: none; }
-@keyframes noticeIn { from { transform: translateY(-6px); opacity: 0; } }
-
-.notice-face { flex: none; display: block; }
-/* buildings sit low in their pictures */
-.notice-face:is(canvas) { margin: -6px 0 0; }
-.notice-face .icon { display: block; width: 28px; height: 28px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 2px #000); }
-/* a player is a small bunker roof */
-.notice-face.player { width: 16px; height: 16px; background: currentColor; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
-
-#modebar { display: grid; justify-items: center; gap: 3px; }
+#modebar { display: grid; justify-items: center; gap: 6px; font: 600 17px/20px var(--font); }
 #modebar > :empty { display: none; }
-#modebar > div { font-weight: 600; }
-#modebar b { white-space: nowrap; }
-#modebar small { font-size: 15px; color: var(--muted); white-space: nowrap; }
-#modebar strong { min-height: 32px; color: var(--warn); }
+#modebar > div { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 4px 16px 4px 2px; }
+#modebar b { color: #eef2f6; white-space: nowrap; }
+#modebar small { font-size: 14px; color: var(--muted); white-space: nowrap; }
+#modebar strong { padding: 6px 18px; color: #e8c477; }
+
+/* a tip (tips.ts), with its picture in front. It sits over the battlefield, so clicks go through it, and only its buttons take them */
+#hint { width: max-content; max-width: 564px; padding: 2px 42px 2px 2px; font: 500 16px/21px var(--font); }
+#hint.pop { animation: hintIn 0.22s ease-out; }
+@keyframes hintIn { from { transform: translateY(6px); opacity: 0; } }
+#modebar:not(.hidden) + #hint { display: none; }
+#hint-text { display: flex; gap: 14px; min-height: 62px; }
+#hint p { align-self: center; margin: 0; padding: 9px 0 10px; text-wrap: pretty; }
+#hint strong { display: block; color: #eef2f6; }
+#hint.urgent strong { color: #e8c477; }
+#hint b { color: #fff; }
+.tip-keys { white-space: nowrap; }
+#hint .notice-face { width: 72px; margin: 0; }
+#hint .notice-face .icon { width: 34px; height: 34px; }
+#hint .notice-face i { width: 26px; height: 26px; }
+#hint canvas { left: 50%; translate: -50%; }
+#hint .notice-face[data-of='building'] canvas { top: 50%; translate: -50% -58%; }
+#hint button { pointer-events: auto; }
+#hint-close { position: absolute; right: 8px; top: 8px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
+#hint-close:hover { color: #fff; }
+#hint-off { visibility: hidden; position: absolute; right: 0; bottom: 100%; padding: 4px 10px 5px; font-size: 14px; color: var(--muted); background: #1a1e22; transition: visibility 0s 0.6s; }
+#hint-close:hover + #hint-off, #hint-off:is(:hover, :focus-visible) { visibility: visible; transition-delay: 0s; }

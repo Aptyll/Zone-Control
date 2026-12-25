@@ -32,6 +32,8 @@ const ICONS = {
   brute: cut('M3.33 3.84L10.98 1.6 10.98 9.96 3.64 9.96zM3.74 12L10.98 12 10.98 22 6.9 19.14 3.84 14.04z', 'M20.67 3.84L13.02 1.6 13.02 9.96 20.36 9.96zM20.26 12L13.02 12 13.02 22 17.1 19.14 20.16 14.04z'),
   sniper: cut('M11 1h2v7.5h-2zM1 11h7.5v2H1zM10.3 12a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0-3.4 0z', 'M11 15.5h2V23h-2zM15.5 11H23v2h-7.5z') + '<path class="s" stroke-width="2" d="M7.05 16.95A7 7 0 0 1 16.95 7.05"/><path class="s d" stroke-width="2" d="M16.95 7.05A7 7 0 0 1 7.05 16.95"/>',
   upgrade: cut('M12 2.74L12 7.38 6.2 12.6 2.14 12.6zM12 11.44L12 16.08 6.2 21.3 2.14 21.3z', 'M12 2.74L12 7.38 17.8 12.6 21.86 12.6zM12 11.44L12 16.08 17.8 21.3 21.86 21.3z'),
+  // the one sign with colors of its own
+  minerals: '<path fill="#c9ecfb" d="M12 .5L4.5 10.5 12 13z"/><path fill="#7cc4e6" d="M12 .5L19.5 10.5 12 13z"/><path fill="#55a5ce" d="M4.5 10.5L12 23.5V13z"/><path fill="#2f7199" d="M19.5 10.5L12 23.5V13z"/>',
   // buildings
   bunker: cut('M7.86 2L16.14 2 14.65 5.6 9.35 5.6zM2 7.86L7.86 2 9.35 5.6 5.6 9.35zM2 16.14L2 7.86 5.6 9.35 5.6 14.65zM9.85 6.8L14.15 6.8 17.2 9.85 17.2 14.15 14.15 17.2 9.85 17.2 6.8 14.15 6.8 9.85z', 'M16.14 2L22 7.86 18.4 9.35 14.65 5.6zM22 7.86L22 16.14 18.4 14.65 18.4 9.35zM22 16.14L16.14 22 14.65 18.4 18.4 14.65zM7.86 22L2 16.14 5.6 14.65 9.35 18.4zM7.86 22L9.35 18.4 10 18.4 10 22zM16.14 22L14.65 18.4 14 18.4 14 22z'),
   depot: cut('M2.2 6.5L3.7 5 5.2 5 5.2 19.5 2.2 19.5zM9 6.5L10.5 5 12 5 12 19.5 9 19.5zM15.8 6.5L17.3 5 18.8 5 18.8 19.5 15.8 19.5z', 'M5.2 5L6.7 5 8.2 6.5 8.2 19.5 5.2 19.5zM12 5L13.5 5 15 6.5 15 19.5 12 19.5zM18.8 5L20.3 5 21.8 6.5 21.8 19.5 18.8 19.5z'),
@@ -121,7 +123,7 @@ export function drawUnitIcon(g: CanvasRenderingContext2D, type: UnitType, s: num
 
 /** The pictures beside the two resources: one crystal in the color of prices, and a soldier. */
 export const RESOURCE_ICONS = {
-  minerals: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#c9ecfb" d="M12 .5L4.5 10.5 12 13z"/><path fill="#7cc4e6" d="M12 .5L19.5 10.5 12 13z"/><path fill="#55a5ce" d="M4.5 10.5L12 23.5V13z"/><path fill="#2f7199" d="M19.5 10.5L12 23.5V13z"/></svg>',
+  minerals: `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS.minerals}</svg>`,
   soldiers: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS.trooper}</svg>`,
 };
 
