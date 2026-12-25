@@ -546,6 +546,7 @@ export const AI_SPEND = {
   maxHowitzers: 4,
   firstElite: 1, // how much more it wants its first elite bunker than the next ones...
   firstHowitzer: 1, // ...and its first Howitzer
+  nextHowitzer: 0, // how much it wants the supply cache that makes room for one more Howitzer, compared with the Howitzer
   nukeFromBunkers: 3,
   maxBuilders: 2,
 };

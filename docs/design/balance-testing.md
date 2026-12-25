@@ -75,18 +75,17 @@ To judge one decision, play the first 16 minutes with it switched off or changed
 
 ## Targets
 
+**The pace of a match** is the last column of the table under [Match pace](#3-match-pace): what the recordings of the original show. Those are two full 2v2v2v2 matches of an older version and a few partial ones, played by experienced people, so treat them as a direction and not as a limit. The November spec aimed at 15 to 25 minutes with bunkers of a tenth of the health; that target is history.
+
+**Health of a match**, whatever its length:
+
 | Metric | Target | Source |
 | --- | --- | --- |
-| Median match length | 15 to 25 min, ideally near 20 | [Spec] |
-| 10th / 90th percentile length | above 12 min / below 30 min | [Judgment] |
-| Timeouts at 35 min | under 2% | [Judgment] |
-| First elimination | 8 to 14 min median | [Judgment] |
-| Win rate per seat (symmetric map) | 25% each, within the noise band below | [Judgment] |
-| Crystal share of income | 20% to 35% | [Judgment] |
-| Nuke share of all kills | under 15% | [Judgment] |
-| Howitzer share of all kills | under 20% | [Judgment, see D11] |
+| Win rate per seat (symmetric map) | the same for everybody, within the noise band below | [Judgment] |
+| Nobody goes out before the third bunker is possible | about 7 min | [Judgment, from the recordings] |
+| Matches that never end (teams, 90 min) | none | [Judgment] |
 | Each infantry type's share of kills | none under 10% once it is available | [Judgment] |
-| Fraction of time at supply cap | 20% to 50% mid-game | [Judgment] |
+| Minutes in which a player buys nothing | under 10% | [Judgment] |
 | Retreats that flip back within 5 s | near zero | [Judgment] |
 
 ## Sample sizes
