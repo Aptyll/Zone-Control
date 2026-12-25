@@ -18,6 +18,7 @@ export const aboutBuilding = (type: StructType, owner: number): Face => ({ pictu
 /** One that stands: a bunker has the sign of its soldiers on the roof. */
 export const aboutStructure = (s: Structure): Face => ({ picture: structPicture(s.type, s.elite), color: TEAM[s.owner], ring: s.type === ST.Bunker ? s.ring : -1 });
 export const aboutSoldier = (g: Game, type: UnitType, owner: number): Face => ({ picture: unitPicture(type), color: TEAM[owner], skin: wornBy(g, owner, type) });
+export const aboutNuke = (owner: number): Face => ({ picture: 'nuke', color: TEAM[owner] });
 /** A player is a soldier of theirs, as in the lobby. */
 export const aboutPlayer = (g: Game, id: number): Face => aboutSoldier(g, UT.Trooper, id);
 export const aboutSignal = (signal: SignalKind, from: number): Face => ({ signal, color: TEAM[from] });

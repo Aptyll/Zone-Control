@@ -122,10 +122,10 @@ export class CommandCard {
     ];
     const types = g.subgroup !== null ? [g.subgroup] : g.selectedArmy().map((id) => g.world.units[id].type);
     const chem = types.includes(UT.Trooper) || types.includes(UT.Brute);
-    if (chem) {
+    if (chem && p.level('stim')) {
       cells.push({
         slot: slotOf('Z'), key: 'Z', label: 'Surge', tip: `Troopers and Brutes pay ${STIM.hpCost} health to move and shoot 30% faster for ${STIM.duration} seconds.`,
-        blocked: p.level('stim') ? '' : `Research Surge first (${hint('upgrades')}, then ${hint('up-stim')})`, locked: !p.level('stim'), run: () => g.commandStim(),
+        run: () => g.commandStim(),
       });
     }
     if (types.includes(UT.Howitzer)) {
@@ -179,7 +179,7 @@ export class CommandCard {
         },
       },
       {
-        slot: 9, key: 'N', label: 'Nuke', tone: 'danger', note: p.nukes ? 'ready' : p.nukeArm ? `${Math.ceil(p.nukeArm / SIM_HZ)}s` : 'none', wait: this.arming(),
+        slot: 9, key: 'N', label: 'Nuke', tone: 'danger', picture: 'nuke', note: p.nukes ? 'ready' : p.nukeArm ? `${Math.ceil(p.nukeArm / SIM_HZ)}s` : 'none', wait: this.arming(),
         tip: `Then left-click a target. The Builder walks into range and it goes off${NUKE.warning > 0 ? ` after ${NUKE.warning} seconds` : ' at once'}. Kills all infantry in the middle and hits <b>your own side too</b>. Everyone starts with one; another costs ${NUKE.cost} in the upgrades (${hint('upgrades')}, then ${hint('buyNuke')}).`,
         blocked: p.nukes ? '' : p.nukeArm ? w.buyNukeError(g.focus) : `No nuke. Buy one in the upgrades for ${NUKE.cost}`, ...this.aim({ kind: 'nuke' }),
       },
@@ -205,9 +205,9 @@ export class CommandCard {
         tip: `Everyone out. Soldiers inside cannot be hit and shoot ${GARRISON.rangeBonus} farther.`, run: () => g.commandUnload(),
       },
     ];
-    if (inside.some((u) => u.type === UT.Trooper || u.type === UT.Brute)) {
+    if (w.players[g.focus].level('stim') && inside.some((u) => u.type === UT.Trooper || u.type === UT.Brute)) {
       cells.push({
-        slot: slotOf('T'), key: 'T', label: 'Surge', tip: 'Surge for the soldiers inside.', blocked: w.players[g.focus].level('stim') ? '' : `Research Surge first (${hint('upgrades')}, then ${hint('up-stim')})`, locked: !w.players[g.focus].level('stim'),
+        slot: slotOf('T'), key: 'T', label: 'Surge', tip: 'Surge for the soldiers inside.',
         run: () => g.act({ t: 'stim', player: g.focus, units: inside.map((u) => u.id) }),
       });
     }
@@ -295,7 +295,7 @@ export class CommandCard {
     const g = this.g;
     const { nukeArm } = g.world.players[g.focus];
     return {
-      slot: 15, key: 'N', bound: cardKey('upgrades', 'N'), label: 'Buy a nuke', cost: NUKE.cost, tone: 'danger', note: nukeArm ? `${Math.ceil(nukeArm / SIM_HZ)}s` : undefined, wait: this.arming(),
+      slot: 15, key: 'N', bound: cardKey('upgrades', 'N'), label: 'Buy nuke', picture: 'nuke', cost: NUKE.cost, note: nukeArm ? `${Math.ceil(nukeArm / SIM_HZ)}s` : undefined, wait: this.arming(),
       tip: `Your Builder calls it (${hint('builder')}, then ${hint('nuke')}). Takes ${NUKE.armTime} seconds to get ready. You can hold one at a time.`,
       blocked: g.world.buyNukeError(g.focus),
       run: () => { if (this.canPay(NUKE.cost)) g.act({ t: 'buyNuke', player: g.focus }); },

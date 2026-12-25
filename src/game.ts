@@ -28,7 +28,7 @@ import { keyFor, keyLabel } from './settings/keys';
 import { report } from './report';
 import type { Hud } from './ui/hud';
 import type { LoadingScreen } from './ui/loading';
-import { aboutPlayer, aboutSoldier, aboutStructure, sign } from './ui/news';
+import { aboutNuke, aboutPlayer, aboutSoldier, aboutStructure } from './ui/news';
 import type { MatchRecorder } from './profile/recorder';
 import type { Sfx, Spot } from './audio/sfx';
 import { SPACE } from './audio/style';
@@ -682,13 +682,13 @@ export class Game {
         break;
       case 'nukeBought':
         if (my(ev.owner)) {
-          this.hud?.notice(`Nuke on its way: ready in ${NUKE.armTime} seconds`, 'good', { face: sign('nuke', TEAM[ev.owner]) });
+          this.hud?.notice(`Nuke on its way: ready in ${NUKE.armTime} seconds`, 'good', { face: aboutNuke(ev.owner) });
           this.audio?.order();
         }
         break;
       case 'nukeReady':
         if (my(ev.owner)) {
-          this.hud?.notice(`Nuke ready: select the Builder and press ${keyLabel(keyFor('nuke'))}`, 'good', { face: sign('nuke', TEAM[ev.owner]) });
+          this.hud?.notice(`Nuke ready: select the Builder and press ${keyLabel(keyFor('nuke'))}`, 'good', { face: aboutNuke(ev.owner) });
           this.audio?.nukeReady();
         }
         break;
@@ -756,7 +756,7 @@ export class Game {
       }
       case 'nukeLaunch':
         if (NUKE.warning <= 0) break; // the blast itself is the news
-        this.hud?.notice(my(ev.owner) ? 'Nuke launched' : 'Nuke incoming!', my(ev.owner) ? 'info' : 'bad', { face: sign('nuke', TEAM[ev.owner]) });
+        this.hud?.notice(my(ev.owner) ? 'Nuke launched' : 'Nuke incoming!', my(ev.owner) ? 'info' : 'bad', { face: aboutNuke(ev.owner) });
         this.pings.push({ x: ev.x, y: ev.y, age: 0, color: DANGER });
         this.audio?.underAttack(true);
         break;
@@ -771,8 +771,8 @@ export class Game {
         if (this.onScreen(ev.x, ev.y)) fx.shake = Math.max(fx.shake, 1);
         if (this.replay || this.world.allied(ev.owner, me)) {
           const whose = my(ev.owner) ? 'Your' : `${this.playerName(ev.owner)}'s`;
-          this.hud?.notice(`${whose} nuke hit: ${ev.kills} ${ev.kills === 1 ? 'kill' : 'kills'}, +${ev.minerals} minerals`, 'good', { face: sign('nuke', TEAM[ev.owner]), at: ev });
-        } else this.hud?.notice(`${this.playerName(ev.owner)} used a nuke!`, 'bad', { face: sign('nuke', TEAM[ev.owner]), at: ev });
+          this.hud?.notice(`${whose} nuke hit: ${ev.kills} ${ev.kills === 1 ? 'kill' : 'kills'}, +${ev.minerals} minerals`, 'good', { face: aboutNuke(ev.owner), at: ev });
+        } else this.hud?.notice(`${this.playerName(ev.owner)} used a nuke!`, 'bad', { face: aboutNuke(ev.owner), at: ev });
         if (my(ev.owner)) this.nukeRewards.push({ x: ev.x, y: ev.y, sum: 0, label: null });
         else this.pings.push({ x: ev.x, y: ev.y, age: 0, color: this.world.allied(ev.owner, me) ? TEAM[ev.owner] : DANGER });
         this.audio?.nukeBlast(this.onScreen(ev.x, ev.y));

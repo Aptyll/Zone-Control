@@ -163,7 +163,7 @@ Whatever is selected, it is built the same way, so the eye learns it once: a sla
 
 ## Command card
 
-What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts` with `buttons.css`. Five by three squares at fixed places, like the original, that stand on the battlefield by themselves: no title, and **nothing at all where there is no order**, so keys that touch look like one small board with cut corners. The seam between two buttons belongs to them, and everywhere else a click reaches the battlefield. The picture has the upper part to itself, name and price the lower one.
+What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts` with `buttons.css`. Five by three squares at fixed places, like the original, that stand on the battlefield by themselves: no title, and **nothing at all where there is no order**, so keys that touch look like one small board with cut corners. The seam between two buttons belongs to them, and everywhere else a click reaches the battlefield. The picture has the upper part to itself and fades out before the name, and name and price stand clear of each other below it.
 
 | Shown | Means |
 | --- | --- |
@@ -173,12 +173,12 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 | A lock on it | Something else has to be there first. The tooltip says what. |
 | A flat key with a check mark | Done, for the whole match (`.done`). |
 | A light that runs around it once | There is enough money for it from this moment on. |
-| A picture | What the button builds, in your color. An upgrade shows the icon of what it does. |
+| A picture | What the button builds or sends, in your color: buildings, the Howitzer, the second Builder and the nuke. An upgrade shows the icon of what it does. |
 | A dark part that runs off clockwise, and seconds | The next turret or nuke is on its way. |
 | Two arrows in your color | It repeats by itself. Right-click switches that on and off. |
 | An inlaid line in your color | The order waits for a click on its target. |
 
-- An order that cannot apply is not shown: Reopen is only there for a retired bunker, Elite only while there is one left to improve, and a bunker under construction has only its rally point and Cancel.
+- An order that cannot apply is not shown: Reopen is only there for a retired bunker, Elite only while there is one left to improve, Surge only once it is bought, and a bunker under construction has only its rally point and Cancel.
 - The upgrades fill all fifteen squares, so the two buttons that only they have (a nuke, the expert rules) stand above them on the right. The fifteen never move.
 - Where no order of a row has a price or a note, sign and name stand in the middle of their keys.
 - Somebody who leads two armies gets a switch on top of the upgrades, with a slab for each army in its color.

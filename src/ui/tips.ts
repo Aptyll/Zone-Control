@@ -158,7 +158,7 @@ export const TIP_LIST: TipDef[] = [
     text: () => 'Enemy corners are too strong for now. Fight in the <b>middle</b>: every kill pays minerals for upgrades and a second bunker.',
   },
   {
-    id: 'nuke', about: { sign: 'nuke' }, seconds: 20,
+    id: 'nuke', about: { show: 'nuke' }, seconds: 20,
     ready: (c) => c.w.time >= TIPS.nukeFrom && c.w.players[c.me].nukes > 0 && !!crowd(c), done: (c) => c.did('nuke'), glow: '[data-tab="3"], #cmdcard[data-view="builder"] [data-key="N"]',
     pings: (c) => { const k = crowd(c); return k ? [k] : []; },
     text: () => 'Use your <b>nuke</b> on the crowd flashing on the map: press {builder}, {nuke} and click it. Your Builder has to walk close.',
@@ -252,7 +252,7 @@ export const TIP_LIST: TipDef[] = [
     text: () => 'Bring your Howitzer closer to a bunker: {howitzers} and {deploy} pack it up, a <b>right-click</b> drives it, {deploy} sets it up again.',
   },
   {
-    id: 'buynuke', about: { sign: 'nuke' }, seconds: 20, glow: '[data-tab="4"], #cmdcard [data-key="N"]',
+    id: 'buynuke', about: { show: 'nuke' }, seconds: 20, glow: '[data-tab="4"], #cmdcard [data-key="N"]',
     ready: (c) => c.w.players[c.me].nukes === 0 && minerals(c) >= NUKE.cost && !c.w.buyNukeError(c.me), still: (c) => minerals(c) >= NUKE.cost, done: (c) => c.w.players[c.me].nukes > 0 || c.w.players[c.me].nukeArm > 0,
     text: () => 'You can pay for <b>another nuke</b>: press {upgrades}, then {buyNuke}. A minute later it is ready.',
   },

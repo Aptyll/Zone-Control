@@ -52,7 +52,7 @@ What makes them look good at 148 pixels, from many tries:
 - **No brown.** Exhausts and tires are brown up close, which looks rusty, so they turn gray (`FINISH`, and `howitzer()`).
 - **The face stands in the upper half**, because the name covers the lower quarter.
 
-Buildings get the same treatment, with the same lamps and the same two squares: `npx tsx tools/building-shapes.ts /tmp/shapes` writes the shapes that the game builds in `src/render/three/arena/`, and `python portrait.py` in `art/forge/buildings` renders them to `public/forge/buildings/portraits/`, as squares. All six take about three minutes. The symbol on a bunker's roof is left out, because it depends on the tile.
+Buildings get the same treatment, with the same lamps and the same two squares: `npx tsx tools/building-shapes.ts /tmp/shapes` writes the shapes that the game builds in `src/render/three/arena/`, and `python portrait.py` in `art/forge/buildings` renders them to `public/forge/buildings/portraits/`, as squares. All seven take about three minutes. The symbol on a bunker's roof is left out, because it depends on the tile. The seventh is the nuke: its warhead is modeled in `warhead.py` with the parts of the soldiers' kit, because on the board it is only seen for a moment and from afar.
 
 Every skin of the collection has such a picture, too: [skins.md](skins.md#portraits).
 
