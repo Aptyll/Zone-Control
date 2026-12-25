@@ -1,9 +1,11 @@
+import { TRADE } from '../config';
 import type { Game } from '../game';
 import { canFullscreen, isFullscreen, setFullscreen } from '../settings/fullscreen';
 import { tips } from '../settings/list';
 import { startTutorial, tutorialRuns } from '../tutorial';
 import { escapeHtml, fmtTime } from '../ui/format';
-import { icon, type IconName } from '../ui/icons';
+import { RESOURCE_ICONS, icon, type IconName } from '../ui/icons';
+import { text } from '../ui/parts';
 import { LEVEL_TEXT, MODE_TEXT } from './home';
 import { mountControls, type Selected } from './controls';
 
@@ -26,6 +28,7 @@ export class MatchMenu {
     this.el.hidden = true;
     this.el.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-do]');
+      if (b?.getAttribute('aria-disabled') === 'true') return;
       if (b) this.press(b.dataset.do!);
       // a paused match goes on only when asked to: a click that brings the window back must not start it
       else if (e.target === this.el && this.game.online) this.leaveMenu();
@@ -74,6 +77,17 @@ export class MatchMenu {
     if (this.view === 'menu') this.show('menu');
   }
 
+  /** What both partners have, for the row that sends minerals. Online that changes while the menu is open, so the row stays in its place. */
+  update(): void {
+    const send = this.el.querySelector<HTMLElement>('[data-do="send"]');
+    if (!send) return;
+    const { game } = this;
+    const { players } = game.world;
+    const [mine, to] = [players[game.human].minerals, game.tradePartner];
+    send.setAttribute('aria-disabled', String(to < 0 || mine < TRADE.step));
+    if (to >= 0) text(send.querySelector('small'), `You have ${mine}, your partner ${players[to].minerals}`);
+  }
+
   private goBack(): void {
     if (this.view === 'controls' && this.direct) this.leaveMenu();
     else this.show('menu');
@@ -93,6 +107,7 @@ export class MatchMenu {
     this.el.classList.toggle('live', !!game.online);
     this.el.hidden = false;
     this.el.innerHTML = `<div class="match-card ${view}" role="dialog" aria-modal="true" aria-label="Menu">${this.body(view)}</div>`;
+    this.update();
     if (view === 'controls') this.stop = mountControls(this.el.querySelector('.match-keys')!, this.selected());
     (this.el.querySelector<HTMLElement>(`[data-do="${at}"]`) ?? this.el.querySelector<HTMLElement>('[data-do="back"]'))?.focus({ preventScroll: true });
   }
@@ -121,7 +136,9 @@ export class MatchMenu {
         <div class="match-ask"><button data-do="${view}-now" class="ghost-btn">${yes}</button><button data-do="back" class="ghost-btn">Keep playing</button></div>`;
     }
     if (game.replay) return this.replayMenu();
-    const row = (id: string, pic: IconName, text: string, extra = '') => `<button data-do="${id}" class="match-row">${icon(pic)}<span>${text}</span>${extra}</button>`;
+    const row = (id: string, pic: IconName | 'minerals', label: string, extra = '') =>
+      `<button data-do="${id}" class="match-row">${pic === 'minerals' ? RESOURCE_ICONS.minerals : icon(pic)}<span>${label}</span>${extra}</button>`;
+    const partner = (id: number) => escapeHtml(game.playerName(id));
     const muted = !!game.audio?.muted;
     const lesson = tutorialRuns(game);
     const now = lesson ? 'Tutorial' : `${MODE_TEXT[world.mode][0]}${online ? '' : `, ${LEVEL_TEXT[game.options.difficulty][0]}`}`;
@@ -130,7 +147,8 @@ export class MatchMenu {
       <button data-do="back" class="big-btn">${online ? 'Back to the match' : 'Resume'}</button>
       ${row('settings', 'settings', 'Settings')}
       ${row('controls', 'help', 'Controls', '<kbd>F1</kbd>')}
-      ${game.sharePartner < 0 ? '' : row('share', 'capacity', `Share control with ${escapeHtml(game.playerName(game.sharePartner))}`, `<i>${world.players[game.human].sharing ? 'On' : 'Off'}</i>`)}
+      ${game.tradePartner < 0 ? '' : row('send', 'minerals', `Send ${TRADE.step} minerals to ${partner(game.tradePartner)}<small></small>`)}
+      ${game.sharePartner < 0 ? '' : row('share', 'capacity', `Share control with ${partner(game.sharePartner)}`, `<i>${world.players[game.human].sharing ? 'On' : 'Off'}</i>`)}
       ${online ? '' : row('restart', 'reopen', lesson ? 'Start the tutorial again' : 'Start over')}
       ${row('leave', 'leave', lesson ? 'Leave the tutorial' : 'Leave match')}
       <div class="match-quick">
@@ -160,6 +178,9 @@ export class MatchMenu {
       case 'settings': return hud.settings.open();
       case 'hotkeys': return hud.settings.open('keys');
       case 'controls': return this.toggleControls();
+      case 'send':
+        game.sendMinerals();
+        return this.update();
       case 'share': return game.toggleSharing();
       case 'sound': return hud.toggleMute();
       case 'fullscreen': return void setFullscreen(!isFullscreen());

@@ -1,4 +1,4 @@
-import { TRADE, UPGRADES, UT } from '../config';
+import { UPGRADES, UT } from '../config';
 import type { Game } from '../game';
 import { TEAM } from '../render/palette';
 import type { World } from '../sim/world';
@@ -9,30 +9,24 @@ import { Calm, activityOf, type Activity } from './activity';
 
 /**
  * One slim line per partner at the top left, where the original has its team panel. It is only there while the partner
- * does something the player should know about, or while the player can send minerals.
+ * does something the player should know about.
  */
 export class PartnerLine {
-  private readonly root = document.createElement('div');
+  private readonly root = document.createElement('button');
   private readonly calm = new Calm();
   private readonly does: HTMLElement;
 
   constructor(private readonly g: Game, readonly partner: number, parent: HTMLElement, private readonly name: () => string) {
-    this.root.className = 'mate';
-    this.root.style.setProperty('--c', TEAM[partner]);
-    this.root.innerHTML = `<button class="mate-line"><b></b><span class="mate-army">${RESOURCE_ICONS.soldiers}<i></i></span><span class="mate-does"></span></button>
-      <button class="mate-send"><i class="gem"></i>Send ${TRADE.step}</button>`;
-    parent.append(this.root);
-    this.does = this.root.querySelector('.mate-does')!;
-    const [line, send] = this.root.children as unknown as [HTMLElement, HTMLElement];
-    line.addEventListener('pointerover', () => { line.dataset.tip = teamCard(g, partner, name()); });
-    send.addEventListener('pointerover', () => { send.dataset.tip = `Send ${TRADE.step} of your minerals to ${name()}, who has ${g.world.players[partner].minerals}.`; });
-    line.addEventListener('pointerdown', (e) => {
+    const { root } = this;
+    root.className = 'mate';
+    root.style.setProperty('--c', TEAM[partner]);
+    root.innerHTML = `<b></b><span class="mate-army">${RESOURCE_ICONS.soldiers}<i></i></span><span class="mate-does"></span>`;
+    parent.append(root);
+    this.does = root.querySelector('.mate-does')!;
+    root.addEventListener('pointerover', () => { root.dataset.tip = teamCard(g, partner, name()); });
+    root.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       lookAt(g, partner, this.calm.shown);
-    });
-    send.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      g.sendMinerals(partner);
     });
   }
 
@@ -44,12 +38,9 @@ export class PartnerLine {
   update(dt: number): void {
     const { g, root, partner } = this;
     const w = g.world;
-    const [me, p] = [w.players[g.human], w.players[partner]];
-    const there = p.alive && !g.mine(partner); // after a partner left, their army is the player's own
+    const there = w.players[partner].alive && !g.mine(partner); // after a partner left, their army is the player's own
     const now = this.calm.update(there ? activityOf(w, partner, g.human) : null, dt);
-    const send = there && me.alive && w.time >= TRADE.opensAt && me.minerals >= TRADE.step;
-    root.classList.toggle('on', there && (now !== null || send));
-    root.classList.toggle('send', send);
+    root.classList.toggle('on', there && now !== null);
     root.classList.toggle('threat', now?.kind === 'threat');
     text(root.querySelector('b'), this.name());
     text(root.querySelector('.mate-army i'), String(soldiers(w, partner)));
@@ -57,7 +48,6 @@ export class PartnerLine {
       : `${now.kind === 'attack' ? 'Attacking' : 'Fighting'} <i style="color:${TEAM[now.enemy]}">${escapeHtml(g.playerName(now.enemy))}</i>`;
     // the words stay while the line fades out
     if (now && this.does.dataset.is !== words) this.does.innerHTML = this.does.dataset.is = words;
-    this.does.classList.toggle('none', !now);
   }
 }
 

@@ -42,10 +42,10 @@ The partner's line (`src/team/line.ts`) sits at the top left, where the original
 | Attacking Fern | A good part of their army goes to an enemy bunker or fights there |
 | Fighting Fern | They fight somewhere else |
 | Coming to you | They are on the way to where you signalled, or to a bunker of yours under fire |
-| Send 250 | Below the line, from 8:00 on, while you have the minerals |
 
 - A click looks at the place it talks about. The mouse on it shows what the original's team panel lists, for both partners side by side (`teamCard`).
 - Every part keeps its place, and `Calm` keeps the words from blinking when a fight pauses.
+- Sending minerals is a row in the Esc menu ([menus](../design/menus.md#the-menu-during-a-match)). It was a button here, and Noah had it taken off the match screen (2026-12-25).
 - What a partner does is read from the match itself, so it works the same for a person and for a computer. There is no line in the tutorial, and none after a partner left, because their army is yours then.
 
 ### When your own bunkers are gone

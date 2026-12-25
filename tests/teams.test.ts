@@ -101,6 +101,17 @@ describe('2v2v2v2', () => {
     expect(enemy.minerals).toBe(foe);
   });
 
+  it('minerals arrive at once, because they are sent from the menu, where the match stands still', () => {
+    const w = make();
+    const [me, ally] = w.players;
+    const start = ally.minerals;
+    w.tick = TRADE.opensAt * SIM_HZ;
+    me.minerals = TRADE.step + 10;
+    const send = () => w.perform({ t: 'give', player: 0, to: 1, amount: TRADE.step });
+    expect([send(), send()]).toEqual([true, false]);
+    expect([me.minerals, ally.minerals]).toEqual([10, start + TRADE.step]);
+  });
+
   it('a player who is out leaves everything to the partner; the match ends when one team is left', () => {
     const w = make();
     w.players[1].minerals = 700;

@@ -18,7 +18,7 @@ The simulation gives the same match for the same start and the same orders, so a
 - **Going back** starts from a copy of the match that is kept every game minute, or every second one when a match is long (`REPLAY` in `src/replay/replay.ts`).
 - **Going far ahead** would mean playing everything in between: 54 seconds for a 50 minute match in a cloud container. So a worker plays the whole match beside the page from the start and sends its copies (`ahead.ts`, `worker.ts`). Once it was done, the same jump took 3 seconds or less. A jump before that is as slow as the worker is.
 - A message loses the classes of objects, so `ship.ts` sends them along. **A new class in `src/sim` that holds a part of the match must be added to its list**, or the test fails.
-- Copies in memory took about 200 MB for a match of 50 minutes.
+- Copies in memory took about 200 to 250 MB for a long match.
 - Tapes are in IndexedDB (`zc-replays`), the newest 20 (`REPLAY.matches`), because localStorage has no room for them. They are not in the profile's copy file.
 
 ## Checking a change

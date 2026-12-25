@@ -629,6 +629,7 @@ export class Hud {
     this.el.supply.style.setProperty('--digits', String(String(room).length));
     this.board.update();
     this.replay.update();
+    this.match.update();
     this.team.update(since);
     this.renderConsole();
     this.updateTips(since);
