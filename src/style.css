@@ -144,7 +144,7 @@ button.slab { padding: 0; border: 0; border-radius: 0; color: inherit; cursor: p
 /* the key that does it, in the upper left corner */
 .slab > kbd {
   position: absolute; left: 8px; top: 8px; min-width: 15px; padding: 0 3px; border: 0; border-radius: 0;
-  background: rgba(4, 5, 7, 0.6); color: #c6cfda; font: 700 12px/15px var(--font);
+  background: #0b0d0f; color: #c6cfda; font: 700 12px/15px var(--font);
 }
 /* a button that says in words what it does */
 button.slab.words { display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px 0 12px; color: var(--text); font: 700 16px/1 var(--font); white-space: nowrap; }

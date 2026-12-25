@@ -191,7 +191,7 @@ export class ReplayBar {
     this.bar.style.setProperty('--done', `${(100 * r.tick) / r.tape.end}%`);
     this.bar.classList.toggle('seeking', r.seeking !== null);
     const play = this.bar.querySelector<HTMLElement>('.replay-play')!;
-    const face: IconName = playing || (r.playing && r.seeking !== null) ? 'pause' : r.atEnd ? 'reopen' : 'play';
+    const face: IconName = playing || (r.playing && r.seeking !== null) ? 'pause' : r.atEnd ? 'again' : 'play';
     if (play.dataset.face !== face) {
       play.dataset.face = face;
       play.innerHTML = icon(face);
