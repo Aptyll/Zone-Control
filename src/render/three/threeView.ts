@@ -683,19 +683,21 @@ export class ThreeView implements WorldView {
   private addSites(game: Game, map: ArenaMap): void {
     const G = ARENA.ghost;
     const px = 1 / game.cam.zoom;
-    const add = (type: number, x: number, y: number, col: readonly number[], alpha: number, holds: readonly number[] | null) => {
+    const add = (type: number, x: number, y: number, col: readonly number[], alpha: number, holds: readonly number[] | null, over = 0) => {
       const half = (STRUCT_STATS[type].look ?? STRUCT_STATS[type].size) / 2;
       const rr = half + FEEDBACK.buildingGap;
       const line = Math.max(2 * px, 0.16);
-      this.sites.add(DECAL.Corners, x, 0.049, y, rr + px, BLACK, 0.55 * alpha, 2 * FEEDBACK.corner + px / rr, (line + 2 * px) / (rr + px));
-      this.sites.add(DECAL.Corners, x, 0.05, y, rr, col, alpha, 2 * FEEDBACK.corner, line / rr);
-      map.addGhost(type, x, y, half, col, alpha, holds);
+      const up = over * this.ky;
+      const near = y + over * Math.sqrt(1 - this.ky * this.ky);
+      this.sites.add(DECAL.Corners, x, 0.049 + up, near, rr + px, BLACK, 0.55 * alpha, 2 * FEEDBACK.corner + px / rr, (line + 2 * px) / (rr + px));
+      this.sites.add(DECAL.Corners, x, 0.05 + up, near, rr, col, alpha, 2 * FEEDBACK.corner, line / rr);
+      map.addGhost(type, x, y, half, col, alpha, holds, up, near);
     };
     for (const s of game.planned()) add(s.type, s.x, s.y, this.team[s.owner], G.planned, this.team[s.owner]);
     const { mode } = game.input;
     if (mode.kind !== 'build' || !game.input.overBoard) return;
     const { x, y, err } = game.placement(mode.struct, ...game.input.mouseWorld());
-    add(mode.struct, x, y, rgb(err ? FEEDBACK.attack : FEEDBACK.go), G.alpha, err ? null : this.team[game.focus]);
+    add(mode.struct, x, y, rgb(err ? FEEDBACK.attack : FEEDBACK.go), G.alpha, err ? null : this.team[game.focus], err ? G.over : 0);
   }
 
   /** Soft shade on the floor around something square, so it sits on the board. */

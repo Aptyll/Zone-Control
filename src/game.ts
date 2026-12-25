@@ -234,6 +234,11 @@ export class Game {
     if (this.sharePartner >= 0) this.act({ t: 'share', player: this.human, on: !this.world.players[this.human].sharing });
   }
 
+  /** Without bunkers of their own, the human leads the army of a computer partner from now on. */
+  takeCommand(): void {
+    this.act({ t: 'takeOver', player: this.human });
+  }
+
   /** Every player the human commands, the human first. */
   get commanded(): number[] {
     return this.world.players.filter((p) => this.mine(p.id)).map((p) => p.id).sort((a, b) => Number(b === this.human) - Number(a === this.human));
@@ -431,7 +436,7 @@ export class Game {
     for (const ev of w.events) if (!this.scenario?.onEvent?.(ev)) this.onEvent(ev);
     w.events.length = 0;
     this.scenario?.afterStep?.(w);
-    const p = w.players[this.human];
+    const p = w.players[this.commanded.find((i) => w.players[i].alive) ?? this.human];
     if (p.alive) this.audio?.supply(p.supplyUsed, p.supplyCap);
     if (w.tick === 1 && !this.scenario && allMatches().length >= EXPERT.afterMatches) this.act({ t: 'expert', player: this.human });
     for (const id of this.selection) if (!w.units[id].alive || !this.may(w.units[id].owner) || w.units[id].inside >= 0) this.selection.delete(id);
@@ -503,22 +508,10 @@ export class Game {
         // a falling bunker is heard from anywhere, quieter from far away. Other buildings only where the player can see
         if (ev.type === ST.Bunker) this.audio?.structDeath(true, this.spot(ev.x, ev.y, SPACE.farCollapse));
         else if (this.isVisibleAt(ev.x, ev.y)) this.audio?.structDeath(false, this.spot(ev.x, ev.y));
+        // Nothing is written when a building falls, as in the original (Noah, 2026-12-25). The minimap, the tabs and the scores show it
         if (ev.type === ST.Bunker) {
           this.hud?.end.onFall(ev.x, ev.y, ev.owner);
-          if (ev.killer < 0) break; // blown up or canceled by its owner
-          if (my(ev.owner)) this.audio?.bunkerLost();
-          // what other teams take from each other is no news, as in the original
-          const by = my(ev.killer) ? ' to you' : this.world.allied(ev.killer, me) ? ` to ${this.playerName(ev.killer)}` : '';
-          if (by || this.world.allied(ev.owner, me)) {
-            this.hud?.notice(my(ev.owner) ? 'Your bunker was destroyed!' : `${this.playerName(ev.owner)} lost a bunker${by}`, my(ev.owner) ? 'bad' : 'info', {
-              face: aboutBuilding(ev.type, ev.owner),
-              // a place nobody of this side has seen stays a secret
-              at: my(ev.owner) || this.isVisibleAt(ev.x, ev.y) ? ev : undefined,
-            });
-          }
-        } else if (my(ev.owner) && (ev.killer >= 0 || ev.type === ST.Turret)) {
-          const name = STRUCT_STATS[ev.type].name;
-          this.hud?.notice(ev.killer < 0 ? `Your ${name} burned out` : `Your ${name} was destroyed`, ev.killer < 0 ? 'info' : 'bad', { face: aboutBuilding(ev.type, ev.owner), at: ev });
+          if (my(ev.owner) && ev.killer >= 0) this.audio?.bunkerLost(); // not when its owner blew it up or canceled it
         }
         break;
       }
@@ -608,11 +601,14 @@ export class Game {
       case 'command': {
         if (ev.player === me || !this.world.allied(ev.player, me)) break;
         const name = this.playerName(ev.player);
-        if (ev.by === me) {
-          this.hud?.notice(`${name} left. You command both armies now, and all their minerals`, 'big', { face: aboutPlayer(ev.player) });
-          this.audio?.command();
-        } else this.hud?.notice(`${name}'s army has its own commander again`, 'good', { face: aboutPlayer(ev.player) });
+        const { players } = this.world;
         this.clearSelection();
+        if (ev.by === me) {
+          const now = players[me].alive ? 'You command both armies now, and all their minerals' : `You command ${name}'s army now`;
+          this.hud?.notice(players[ev.player].isAI ? now : `${name} left. ${now}`, 'big', { face: aboutPlayer(ev.player) });
+          this.audio?.command();
+          if (!players[me].alive) this.selectArmy(); // it is the only one now, and this shows it
+        } else this.hud?.notice(`${name}'s army has its own commander again`, 'good', { face: aboutPlayer(ev.player) });
         break;
       }
       case 'share':
@@ -640,6 +636,7 @@ export class Game {
         const partner = ev.player !== me && this.world.allied(ev.player, me);
         if (ev.player !== me) {
           this.hud?.notice(`${this.playerName(ev.player)} has been eliminated${partner && ev.shared > 0 ? ` and left you ${ev.shared} minerals` : ''}`, partner ? 'bad' : 'big', { face: aboutPlayer(ev.player) });
+          if (my(ev.player) && this.fallen) this.hud?.onFall();
         } else if (!this.fallen) {
           this.hud?.notice('Your own bunkers are gone. You still command the army of your partner', 'bad', { face: aboutPlayer(me) });
         } else this.hud?.onFall();
@@ -930,7 +927,7 @@ export class Game {
       this.action(name);
       return true;
     }
-    if (this.world.players[this.human].alive) {
+    if (!this.fallen) {
       this.hint(nobody);
       this.audio?.error();
     }
@@ -952,13 +949,13 @@ export class Game {
     this.hud?.groupKept(id);
   }
 
-  /** Tab: the next kind of unit in the selection, then all of them again. False when there is nothing to step through. */
-  nextSubgroup(): boolean {
-    const types = [...new Set([...this.selection].map((id) => this.world.units[id].type))].sort((a, b) => b - a);
-    if (types.length < 2) return false;
+  /** Tab: the next kind of unit in the selection, then all of them again. With Shift the other way round. False when there is nothing to step through. */
+  nextSubgroup(back = false): boolean {
+    const types = [null, ...[...new Set([...this.selection].map((id) => this.world.units[id].type))].sort((a, b) => b - a)];
+    if (types.length < 3) return false;
     this.input.setMode({ kind: 'normal' });
-    const at = this.subgroup === null ? -1 : types.indexOf(this.subgroup);
-    this.subgroup = types[at + 1] ?? null;
+    const at = Math.max(0, types.indexOf(this.subgroup));
+    this.subgroup = types[(at + (back ? types.length - 1 : 1)) % types.length];
     this.hud?.onSelectionChange();
     return true;
   }

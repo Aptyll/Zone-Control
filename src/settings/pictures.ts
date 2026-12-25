@@ -32,3 +32,11 @@ export const PICTURES: Record<string, Record<string, string>> = {
   },
   healthBars: { damaged: picture(soldiers(null, 0.45)), always: picture(soldiers(1, 0.45)), never: picture(soldiers(null, null)) },
 };
+
+/** The command card with a key on each button. */
+const card = (keys: string): string => [...keys].map((k, i) => {
+  const [x, y] = [1.5 + (i % 5) * 12.4, 1 + Math.floor(i / 5) * 13];
+  return `<rect class="l" x="${x}" y="${y}" width="11.4" height="12" rx="1"/>${k === ' ' ? '' : `<text x="${x + 5.7}" y="${y + 9.4}">${k}</text>`}`;
+}).join('');
+/** The two sets of keys, see `useKeySet`. */
+export const KEY_SETS = { standard: picture(card('MSHPA  D  Z    ')), grid: picture(card('QWERTASDFGZXCVB')) };

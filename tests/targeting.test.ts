@@ -335,3 +335,97 @@ describe('standing guard', () => {
     expect(from(u, X + 40)).toBeLessThan(0.3);
   });
 });
+
+describe('an army that stands around', () => {
+  /** A ball of soldiers around a point. Nobody shoots and nobody dies, so only who goes where counts. */
+  const ball = (w: World, owner: number, n: number, x: number) =>
+    Array.from({ length: n }, (_, k) => {
+      const u = calm(add(w, owner, UT.Trooper, x + 1.2 * Math.sqrt(k) * Math.cos(k * 2.4), Y + 1.2 * Math.sqrt(k) * Math.sin(k * 2.4)));
+      u.hp = 1e9;
+      return u;
+    });
+
+  it('goes into a big fight with everybody, down to the last row', () => {
+    const w = field();
+    const army = ball(w, 0, 80, X);
+    ball(w, 1, 40, X + 28);
+    run(w, 1.5);
+    expect(army.filter((u) => u.target < 0)).toEqual([]);
+  });
+
+  it('goes for a Howitzer with everybody', () => {
+    const w = field();
+    const army = ball(w, 0, 80, X);
+    const gun = calm(add(w, 1, UT.Howitzer, X + 24));
+    run(w, 1.5);
+    expect(army.filter((u) => w.targetOf(u) !== gun)).toEqual([]);
+  });
+
+  it('sends only a few after a single enemy, and they all come back', () => {
+    const w = field();
+    const army = ball(w, 0, 80, X);
+    run(w, 2); // they make room for each other first
+    const posts = army.map((u) => [u.x, u.y]);
+    const away = () => army.filter((u, i) => Math.hypot(u.x - posts[i][0], u.y - posts[i][1]) > 1.5).length;
+    const [foe] = ball(w, 1, 1, X + 30);
+    attack(w, X, foe);
+    run(w, 4);
+    w.issue({ t: 'move', player: 1, units: [foe.id], x: X + 90, y: Y, attack: false });
+    let most = 0;
+    for (let i = 0; i < 6; i++) {
+      run(w, 1);
+      most = Math.max(most, away());
+    }
+    expect(most).toBeGreaterThan(0);
+    expect(most).toBeLessThan(10);
+    run(w, 10);
+    expect(away()).toBe(0);
+  });
+
+  it('spreads out: whoever joins goes for the enemy closest to it', () => {
+    const w = field();
+    const front = calm(add(w, 0, UT.Trooper, X));
+    const joins = calm(add(w, 0, UT.Trooper, X - 6, Y + 9));
+    const near = calm(add(w, 1, UT.Trooper, X + 12));
+    const other = calm(add(w, 1, UT.Trooper, X + 12, Y + 15));
+    run(w, 0.5);
+    expect(w.targetOf(front)).toBe(near);
+    expect(w.targetOf(joins)).toBe(other);
+  });
+
+  it('leaves those behind who would have to turn back before they get there', () => {
+    const w = field();
+    const row = [0, 10, 20, 30, 40].map((d) => calm(add(w, 0, UT.Trooper, X - d)));
+    for (const y of [-6, 0, 6]) calm(add(w, 1, UT.Trooper, X + 12, Y + y));
+    run(w, 1);
+    // 12 units in front of the first one: more than the fourth one may walk and shoot, let alone the fifth
+    const reach = COMBAT.idleLeash + w.unitRange(0, UT.Trooper);
+    expect(row.map((u) => u.target >= 0)).toEqual([0, 10, 20, 30, 40].map((d) => d + 12 < reach));
+  });
+
+  describe('next to its own bunker', () => {
+    /** Twelve soldiers behind a bunker, four enemies in front of it who shoot at nothing else. */
+    const raid = (gapToWall: number) => {
+      const w = field();
+      const bunker = w.addStructure(0, ST.Bunker, 87.5, 37.5, true);
+      bunker.makesUnits = false;
+      const wall = bunker.x - bunker.half;
+      const guards = Array.from({ length: 12 }, (_, k) => calm(add(w, 0, UT.Trooper, wall - gapToWall - 2 * (k % 3), bunker.y - 3 + 2 * Math.floor(k / 3))));
+      const foes = [-3, -1, 1, 3].map((y) => add(w, 1, UT.Trooper, bunker.x + bunker.half + 12, bunker.y + y));
+      w.issue({ t: 'attack', player: 1, units: foes.map((u) => u.id), target: bunker.id, isStruct: true });
+      run(w, 2);
+      expect(bunker.hp).toBeLessThan(bunker.maxHp);
+      return { w, guards, foes };
+    };
+
+    it('goes after those who shoot at it from the far side', () => {
+      const { w, guards, foes } = raid(3);
+      expect(guards.every((u) => foes.includes(w.targetOf(u) as Unit))).toBe(true);
+    });
+
+    it('stays where it is if the bunker is not close by', () => {
+      const { guards } = raid(COMBAT.helpRadius + 3);
+      expect(guards.every((u) => u.target < 0)).toBe(true);
+    });
+  });
+});

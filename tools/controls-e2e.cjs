@@ -267,6 +267,22 @@ const PARTS = {
     await page.mouse.move(...on); await page.waitForTimeout(40); await page.mouse.click(...on); await page.waitForTimeout(120);
     const no = await page.evaluate(() => { const g = window.game; return { mode: g.input.mode.kind, err: g.placement(0, ...g.input.mouseWorld()).err, told: document.getElementById('answer').textContent }; });
     check('on another building it stays red, and a click says why', no.mode === 'build' && /another building/.test(no.err) && no.told.length > 5, no);
+    // how red the picture is, pixel by pixel, in a small square around the mouse
+    const red = async () => {
+      const png = await page.screenshot({ clip: { x: on[0] - 20, y: on[1] - 20, width: 40, height: 40 } });
+      return page.evaluate(async (data) => {
+        const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+        const c = new OffscreenCanvas(img.width, img.height).getContext('2d'); c.drawImage(img, 0, 0);
+        const px = c.getImageData(0, 0, img.width, img.height).data;
+        return Array.from({ length: px.length / 4 }, (_, i) => px[4 * i] - px[4 * i + 2]);
+      }, png.toString('base64'));
+    };
+    const bar = () => page.evaluate(() => document.getElementById('modebar').textContent);
+    await press('Escape'); const none = await red();
+    await press('c'); const tower = await red(); const text = await bar();
+    const share = tower.filter((v, i) => v > none[i] + 40).length / none.length;
+    check('a small building does not disappear in the one that is in its way', share > 0.2, share);
+    await press('b'); check('the bar offers Shift for several, but not for turrets', /Shift/.test(text) && /green spot/.test(await bar()) && !/Shift/.test(await bar()), [text, await bar()]);
   },
 
   async groups({ page, press, quick }) {
@@ -319,6 +335,18 @@ const PARTS = {
     s = await taps('1', 2); check('1 twice shows the bigger army, not the empty middle', near(s, 154, 153), s);
     s = await taps('1', 3); check('and once more the other one', near(s, 64, 90), s);
     s = await taps('1', 2); check('later it starts again with the bigger one', near(s, 154, 153), s);
+    const away = () => page.evaluate(() => window.game.cam.look(100, 100));
+    const face = async () => { const r = await page.evaluate(() => { const r = document.querySelector('#sel-body .portrait').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); await page.mouse.click(...r); await page.waitForTimeout(70); return now(); };
+    await pick(small); await away(); await press('Control+f'); s = await now(); check('Ctrl + F shows the selection', near(s, 64, 90) && same(s.sel, small), s);
+    await away(); s = await face(); check('a click on one of several pictures keeps that kind', s.sel.length === 3 && near(s, 100, 100), s);
+    s = await face(); check('and on the only one shows where they are', s.sel.length === 3 && near(s, 64, 90), s);
+    await press('2'); await away(); s = await face(); check('with several bunkers it picks one', s.structs.length === 1 && near(s, 100, 100), s);
+    const { x: bx, y: by } = await page.evaluate((id) => window.game.world.structures[id], s.structs[0]);
+    s = await face(); check('and then shows it', near(s, bx, by) || Math.hypot(s.x - bx, s.y - by) < 25, s);
+    const kind = () => page.evaluate(() => window.game.subgroup);
+    await pick(small); const kinds = []; for (const k of ['Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) { await press(k); kinds.push(await kind()); }
+    check('Tab goes through the kinds, and with Shift back', kinds.join() === '1,0,1,,0', kinds);
+    await press('Tab');
     await page.evaluate((id) => { const w = window.game.world; w.structures[id].lastHitTick = w.tick; }, far);
     s = await taps('2', 2); check('2 twice shows the bunker under fire', near(s, 137.5, 62.5) && s.structs.includes(home), s);
     s = await taps('2', 3); check('then the next bunker', !near(s, 137.5, 62.5) && s.x < 60, s);
@@ -433,7 +461,7 @@ const PARTS = {
     await page.evaluate(() => { const w = window.game.world; for (let i = 0; i < 14; i++) w.spawnUnit(1, 0, 100 + (i % 5) * 2, 100 + Math.floor(i / 5) * 2).hold = true; });
     await press('4'); await fall(0); await page.waitForTimeout(400);
     let s = await shown();
-    check('without bunkers the console makes room for what is left to do', s.panel && !s.tabs && !s.minerals && s.buttons === 4 && /Aqua fights on/.test(s.text), s);
+    check('without bunkers the console makes room for what is left to do', s.panel && !s.tabs && !s.minerals && s.buttons === 5 && /Aqua fights on/.test(s.text), s);
     check('open upgrades close, and their key does nothing', !(await st()).upgrades && (await press('4'), !(await st()).upgrades), await st());
     await page.waitForTimeout(6500); s = await shown(); let at = await mid();
     check('after a moment the camera goes to the army of the partner', s.on === 'follow' && Math.hypot(at[0] - 104, at[1] - 102) < 6, [s, at]);
@@ -448,6 +476,16 @@ const PARTS = {
     const early = s.end;
     await page.click('#watch-btn'); await page.waitForTimeout(150); s = await shown();
     check('leaving shows the results first, with a way back', early === 'YOU ARE OUT' && s.end === '' && s.panel, [early, s]);
+    const button = await page.locator('[data-watch="command"]').boundingBox();
+    const hand = [button.x + button.width / 2, button.y + button.height / 2];
+    await page.mouse.click(...hand); await page.waitForTimeout(400); s = await shown(); let t = await st();
+    check('a computer partner hands over the army: the console is back and has it selected', !s.panel && s.tabs && s.minerals && t.army >= 14, [s, t]);
+    const tip = () => page.evaluate(([x, y]) => [!!document.elementFromPoint(x, y).closest('[data-tip]'), !document.getElementById('tooltip').classList.contains('hidden')], hand);
+    const resting = await tip();
+    hand[0] += 3; await page.mouse.move(...hand); await page.waitForTimeout(300); const moved = await tip();
+    check('what came up under the mouse is explained once the mouse moves, not before', `${resting} ${moved}` === 'true,false true,true', [resting, moved]);
+    at = await mid(); await click(at[0] - 6, at[1], { button: 'right' }); await page.waitForTimeout(200); t = await st();
+    check('and it goes where the player says', t.order === 1 && Math.hypot(t.goal[0] - at[0] + 6, t.goal[1] - at[1]) < 8, [t, at]);
     await fall(1); await page.waitForTimeout(400); s = await shown();
     check('when the partner falls too, the match is lost', s.end === 'DEFEAT', s);
     await page.waitForSelector('.end-card'); await page.waitForTimeout(600);

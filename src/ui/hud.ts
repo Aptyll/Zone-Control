@@ -1,5 +1,5 @@
 import {
-  NUKE, STRUCT_STATS, TIPS, UT, type Difficulty, type Mode, type UnitType,
+  NUKE, ST, STRUCT_STATS, TIPS, UT, type Difficulty, type Mode, type UnitType,
 } from '../config';
 import type { Game } from '../game';
 import type { Mode as Order } from '../input/input';
@@ -159,9 +159,13 @@ export class Hud {
     this.selection = new SelectionPanel(this.g, this.el.selpanel, () => this.upgradesOpen, (e) => this.fillIcons(e));
     this.tabs = new GroupTabs(this.g, this.el.tabs, this.el.groups, () => this.group(), (id, e) => this.g.input.group(id, e), (e) => this.fillIcons(e));
     this.el.selpanel.addEventListener('pointerdown', (e) => {
-      const { type, struct } = (e.target as HTMLElement).closest<HTMLElement>('[data-type], [data-struct]')?.dataset ?? {};
-      if (e.button === 0 && type) this.g.narrow({ type: +type as UnitType }, e.shiftKey);
-      else if (e.button === 0 && struct) this.g.narrow({ struct: +struct }, e.shiftKey);
+      if (e.button !== 0) return;
+      const at = e.target as HTMLElement;
+      const { type, struct } = at.closest<HTMLElement>('[data-type], [data-struct]')?.dataset ?? {};
+      if (this.selection.single && !e.shiftKey) {
+        if (type || at.closest('.portrait')) this.g.input.find(e);
+      } else if (type) this.g.narrow({ type: +type as UnitType }, e.shiftKey);
+      else if (struct) this.g.narrow({ struct: +struct }, e.shiftKey);
     });
     this.buttons = new OrderButtons(this.g, this.el.cmdcard, (i) => this.playerName(i), {
       press: (c) => { this.press(c); this.renderConsole(); },
@@ -461,7 +465,7 @@ export class Hud {
       case 'load': return say('load', 'Load', 'Click a soldier to send it into the bunker.');
       case 'repair': return say('repair', 'Repair', 'Click one of your buildings or Howitzers. Hold Shift for several.');
       case 'nuke': return say('nuke', 'Nuke', `Click a target. ${NUKE.warning > 0 ? `${NUKE.warning}s warning, hits` : 'It hits'} everything in the circle, your own side too.`);
-      case 'build': return { id: 'build', face: aboutBuilding(m.struct, this.g.human), name: STRUCT_STATS[m.struct].name, text: 'Click a green spot. Hold Shift to place several.' };
+      case 'build': return { id: 'build', face: aboutBuilding(m.struct, this.g.human), name: STRUCT_STATS[m.struct].name, text: m.struct === ST.Turret ? 'Click a green spot.' : 'Click a green spot. Hold Shift to place several.' };
       case 'signal': return { id: 'signal', face: aboutPlayer(this.g.human), name: m.signal === 'auto' ? 'Signal' : SIGNAL_WORDS[m.signal], text: 'Click the spot, on the map or the minimap. Your partner sees it.' };
       default: return null;
     }

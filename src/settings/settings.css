@@ -66,6 +66,7 @@
 .set-picture .f { fill: currentColor; }
 .set-picture .b { fill: var(--seam); }
 .set-picture .h { fill: var(--good); }
+.set-picture text { fill: currentColor; font: 700 9.5px var(--font); text-anchor: middle; }
 .set-choice i { display: flex; justify-content: center; gap: 3px; margin-top: 5px; }
 .set-choice i b { width: 13px; height: 13px; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
 @container hud (max-width: 700px) {

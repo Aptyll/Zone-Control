@@ -42,6 +42,7 @@ Without `VITE_MATCH_SERVER` the game shows no trace of online play. That is how 
 | They open the link again | Their browser replays the match quickly, then gets the seat back. |
 | Two browsers show different matches (should not happen) | The one in the minority is sent the match again. The server logs it. |
 | Somebody shares control | Their partner may order their army too ([controls.md](controls.md#sharing-control)). The server lets those orders through, and forgets it when a seat of the team changes hands. |
+| Somebody without bunkers takes over their computer partner's army | From then on they give its orders, until they leave or a new person takes the seat. The server cannot know who has bunkers left, so it lets orders for a computer partner through, and every browser ignores them while the computer still plays (`MatchSim`). |
 | The host leaves the lobby | The next person becomes host. |
 | The game is updated, and nothing that decides a match changed | Nothing. Old and new pages play together. |
 | The game is updated while people sit in a lobby | As soon as somebody arrives with the new version, the other pages load it by themselves and keep their seats. |
