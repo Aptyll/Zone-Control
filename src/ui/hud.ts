@@ -244,6 +244,11 @@ export class Hud {
     this.match.refresh();
   }
 
+  /** Shared control was switched; online that is a moment after the click. */
+  sharingChanged(): void {
+    this.match.refresh();
+  }
+
   // ------------------------------------------------------------------ screens
 
   /** Shows a full screen with this content. */
@@ -599,6 +604,7 @@ export class Hud {
 
   /** The group whose orders are on the command card. */
   private group(): GroupId | null {
+    if (!this.g.mine(this.g.focus)) return null; // the army of a partner who shares control is in none of them
     const view = this.card.view();
     if (view === 'army') return this.g.selectedHowitzers().length === this.g.selection.size ? 'howitzers' : 'army';
     return view === 'bunker' ? 'bunkers' : view === 'builder' || view === 'upgrades' ? view : null;

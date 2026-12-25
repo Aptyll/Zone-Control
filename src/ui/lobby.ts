@@ -367,7 +367,8 @@ export class Lobby {
       me: () => match.seat,
       allied: (i) => this.game.world.allied(i, match.seat),
       send: (to, text) => {
-        if (this.quiet) this.chat.note(quietNote);
+        if (text === '-c') this.game.toggleSharing(); // what the original's players type for it
+        else if (this.quiet) this.chat.note(quietNote);
         else this.session?.say(to, text);
       },
       report: this.quick ? (i) => this.finder.queue.report(this.session?.code ?? '', i) : undefined,

@@ -52,7 +52,8 @@ The map file's own defaults are not what people play: the published game overrid
 | Repairs | A builder can repair a partner's finished buildings and Howitzers, and pays for it | [Base] |
 | Pings | StarCraft II's own: Alt and a click, or Alt+G, and by dragging attack, defend, on my way, pull back. The button for it is only hidden for spectators. | [File], [Base] |
 | Team panel | At the top left, one row per living partner in their color: upgrade levels, Howitzers, builders, nukes, minerals, supply, losses | [File] |
-| Shared control | Off until a player turns it on (Ctrl+T, `-c`, or a box at the top right). The team is told. | [File] |
+| Shared control | Off until a player turns it on (Ctrl+T, `-c`, or a box at the top right). The team is told. It is control only, not spending. | [File] |
+| A partner who does nothing | After 60 seconds without an order the team gets shared control over them, and may buy their upgrades | [File] |
 | Rewards | "+N" in the killer's color rises where a bunker, Howitzer, builder, turret or crystal went, for the killer's whole team. A nuke's total is a message to the team. | [File] |
 | Killing a partner's unit with a nuke | Pays nothing and is not a kill | [Ours], the file does not settle it |
 | Which corner | Random for every team, drawn from the match seed. The tutorial and links with `?autostart` always start the human bottom left. | [File] |
@@ -187,10 +188,13 @@ Do not add to this list without Noah's OK.
 **Different in ours**
 - The depot's footprint is a square, and the Howitzer's size follows our model.
 - A turret still blocks the small spot it stands on; in the original it has no footprint. Turrets and shield towers are drawn larger than the ground they take.
+- Shared control is switched in the Esc menu or by typing `-c`. In a browser Ctrl+T opens a new tab, which a page cannot prevent. It is only there for a partner who is a person, so only online.
+- A partner who does nothing hands over later but completely: after two minutes without touching anything, at any time in the match, the other one commands both armies and all minerals (Noah's choice for players who leave, [online.md](online.md)).
 - The team panel is one slim line that is only there while the partner does something the player should know, because Noah wants an interface that stays out of sight until it is needed (2026-12-25). The original's list is on the mouse. Saying in words what the partner is doing is [Ours]; he has been told and can veto it.
 
 **Still unconfirmed**
 - Nuke damage in its outer rings, how far soldiers notice each other's fights, the attack times of the elite Brute and elite Raider, a building site's starting health, and whether the sensor tower's range is 22 or 30.
+- What exactly StarCraft II's shared control lets a partner do. Ours: everything an army does (move, attack, patrol, stop, Surge, deploy, bunkers and rally points) and walking with the Builder. Not building, buying, retiring or blowing up, and not the nuke.
 - Names, look, sounds and texts are our own, on purpose. In the game, players see Supply Cache for the supply depot, Surge for stim, Trooper plating for combat shield, Raider boosters for nitro packs and Slowing rounds for concussive rounds.
 
 **Only in ours**
