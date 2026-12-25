@@ -493,7 +493,7 @@ export const AI_FIGHT = {
   gatherSteps: 3, // the fuller the army, the farther out it collects, in this many steps
   havenDistance: 0.25, // how many Troopers of danger one world unit of walking is worth when choosing where to run
   havenStay: 5, // ...and staying with the last choice
-  meetBefore: 42, // before an attack the army meets this far from the target; 0 = goes straight in
+  meetBefore: 34, // before an attack the army meets this far from the target; 0 = goes straight in
   meetRadius: 16,
   meetShare: 0.7, // ...and goes in once this share of it is there,
   meetSeconds: 6, // or this long after a Trooper would have been there
