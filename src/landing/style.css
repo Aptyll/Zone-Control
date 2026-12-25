@@ -120,6 +120,7 @@ video.on { opacity: 1; }
 .hero .go { margin-top: 1.7rem; }
 .free { max-width: 34rem; margin-top: 1.3rem; }
 .fine { margin-top: 0.3rem; font-size: 1.0625rem; color: var(--muted); }
+.fine span { display: inline-block; } /* no line ends in the middle of a sentence */
 .films { position: absolute; right: var(--side); bottom: 24px; display: grid; place-content: center; width: 44px; height: 44px; padding: 0; cursor: pointer; border: 1px solid var(--seam); border-radius: 3px; background: rgba(28, 32, 36, 0.86); color: var(--soft); }
 .films:hover { background: var(--key-hover); color: var(--text); }
 .films svg { width: 22px; height: 22px; fill: currentColor; }
@@ -271,7 +272,8 @@ footer b { color: var(--soft); font-weight: 600; }
   .poster h3 { font-size: 1.5rem; }
   .poster p { font-size: 1.0625rem; }
   .poster svg { width: 2.2rem; height: 2.2rem; }
-  .rack > div { grid-template-columns: repeat(4, minmax(0, 5.6rem)); justify-content: center; }
+  .rack > div { display: flex; flex-wrap: wrap; justify-content: center; }
+  .rack button { width: calc(25% - 4.5px); max-width: 5.6rem; }
   .goods .name { display: block; }
   .goods h3 { font-size: 1.375rem; }
   .goods .price { font-size: 1.25rem; }

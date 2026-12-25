@@ -46,7 +46,7 @@ async function share(picture) {
   const p = await browser.newPage({ viewport: { width: 1200, height: 630 } });
   await p.routeWebSocket(/./, () => {}); // a dev server reloads its pages when a picture changes, and then the styles below would be gone
   await p.goto(page);
-  await p.addStyleTag({ content: '.hero .go, .free, .fine, .pitch, .films { display: none !important } .hero { min-height: 100svh; padding: 0 0 0 56px } .hero h1 { font-size: 70px } .hero .tag { font-size: 38px; line-height: 1.25 } .hero video { visibility: hidden }' });
+  await p.addStyleTag({ content: '.hero .go, .free, .fine, .pitch, .films { display: none !important } .hero { min-height: 100svh; padding: 0 0 0 56px } .hero h1 { font-size: 62px } .hero .tag { font-size: 35px; line-height: 1.25 } .hero video { visibility: hidden } .hero .shot img { transform: translateX(7%) }' });
   await p.evaluate(async (src) => {
     for (const s of document.querySelectorAll('.hero source')) s.remove();
     const img = document.querySelector('.hero picture img');
