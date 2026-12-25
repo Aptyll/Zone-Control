@@ -4,16 +4,29 @@ What a visitor sees first, at https://aptyll.github.io/Zone-Control/. Built 2026
 
 ## Its job
 
-One stranger, one question: "what is this, and do I want to try it?" The first screen answers with the game itself (the whole board, then a fall into the fight for the center) and one button. Someone new goes straight into the guided match. Someone who has played before sees their own picture, name and level, and the button opens the menu. A phone cannot run the game well, so there the button sends the link to a computer.
+One stranger, one question: "what is this, and do I want to try it?" The first screen answers with the game itself: the shoulders of your own soldiers, a nuke, and then the whole board. Beside it stands how to win and one button. Someone new goes straight into the guided match. Someone who has played before sees their own picture, name and level, and the button opens the menu. A phone cannot run the game well, so there the button sends the link to a computer.
+
+## What stands where
+
+1. **Opening**: name, how to win, one button, how long a match takes, what it needs. It is a little shorter than the window, so the next headline shows.
+2. **How a match goes**: five short scenes with a caption each. This is the only part that teaches, so it shows the mouse too.
+3. **The four soldiers**, each on the tile that makes it, with a small map of its ring.
+4. **The nuke**. It goes off when you press the button, or by itself when you get there. After the blast the main button opens the game.
+5. **What kills buy**: six pictures with prices.
+6. **Skins**: four soldiers who change their armor by themselves until the visitor picks one.
+7. **Modes**, which open the game's own chooser with that mode picked, and **questions**.
+8. **The end**: an army that waits, and the same button again.
 
 ## Rules
 
-1. **Only true things.** No invented reviews, player numbers or awards, and nothing promised that is not live. Names, prices, unit descriptions and starting places come from `src/config.ts` when the page is built (`src/landing/facts.ts`, the `%WORDS%` in `index.html`). If you write a sentence about a rule, check it in `src/sim` first.
-2. **Only real footage.** Every film is the real simulation drawn by the real renderer. The opening and the four moments are matches between computer players. The soldiers, the shop and the nuke are set up like a test scene, inside the game's rules.
-3. **One walk to the center.** Every section is a tile: a black seam, an inlaid line, and the floor pattern of its ring, a shade lighter each time. The last one is the center. A new section goes where its ring is.
-4. **Blue is for what you can press** and for your own soldiers. Nothing glows, no bright or neon colors (Noah, 2026-11-28).
-5. **It stays light.** The words and one picture of about 35 KB show at once. Somebody who only sees the first screen downloads about 4.5 MB, most of it the opening film; every other film loads when it comes near.
-6. **It works without its script:** words, still pictures and every link. Films wait for someone who asks their system for less motion or less data.
+1. **Only true things.** No invented reviews, player numbers or awards, and nothing promised that is not live. Names, prices, unit descriptions, skins and starting places come from the game when the page is built (`src/landing/facts.ts`, the `%WORDS%` in `index.html`). If you write a sentence about a rule, check it in `src/sim` first. How long a match takes is written by hand in `index.html`, twice. It comes from [balance-testing.md](../design/balance-testing.md#3-match-pace): 43 game minutes are about half an hour.
+2. **Only real footage.** Every film is the real simulation drawn by the real renderer. The opening and the match story are matches between computer players. The soldiers, the shop, the nuke, the skins and the end are set up like a test scene, inside the game's rules.
+3. **Low cameras sell, the player's camera explains.** Films may look from where no player can (`crane` in `tools/film/scenes.js`), because that is where the models are at their best. "How a match goes" is always filmed from above, exactly as a player sees it, and says so, so nobody is surprised after the click.
+4. **You are blue, and blue is what you can press.** Nothing glows, no bright or neon colors (Noah, 2026-11-28).
+5. **One left edge.** Every headline, picture and line of text starts at `--side`. Text never covers a soldier: pictures as wide as the window leave a dark sky for it.
+6. **One walk to the center.** Every section with words is a tile: a black seam, an inlaid line, and the floor pattern of its ring, a shade lighter each time.
+7. **It stays light.** The words and one picture show at once. Every film but the first loads when it comes near.
+8. **It works without its script:** words, still pictures and every link. Films wait for someone who asks their system for less motion or less data.
 
 ## Files
 
@@ -21,29 +34,29 @@ One stranger, one question: "what is this, and do I want to try it?" The first s
 | --- | --- |
 | The page | `index.html` (the game is `play.html`) |
 | Look, behavior, facts from the config, greeting of a returning player | `src/landing/style.css`, `main.ts`, `facts.ts`, `you.ts` |
-| Films and pictures | `src/landing/media/`, made by the tools below. The preview other sites show for the link is `public/share.jpg` |
+| Films and pictures | `src/landing/media/`, made by the tools below from the scenes in `tools/film/scenes.js`. The preview other sites show for the link is `public/share.jpg` |
 | Checks | `tests/landing.test.ts`, and `node tools/landing-e2e.cjs <url>` in a real browser |
 
 ## Addresses
 
 - `/` with nothing after it is the landing page. With anything after a `?` it goes on to `/play` and takes it along, because the game lived there first: invites (`?match=`), the speed test (`?bench`) and every test switch. Only marks that other sites add to count visits (`utm_...`, `fbclid` and so on) stay. The list is in the first script of `index.html`.
-- `/play` is the menu, `/play?choose` skips its welcome and shows the modes, `/play?tutorial` starts the guided match at once. If the computer draws the simple graphics, `?tutorial` opens the menu with the note about that instead.
+- `/play` is the menu, `/play?choose` skips its welcome and shows the modes (`?choose=ffa` with that one picked), `/play?tutorial` starts the guided match at once. If the computer draws the simple graphics, `?tutorial` opens the menu with the note about that instead.
 - Any other address shows `404.html`, which also catches `/Play` and `/play/`. The public address itself is in `src/brand.ts`.
 - `play.html` has to stay next to `index.html`, not in a folder of its own: the game loads its art from addresses next to its page.
 
 ## Filming again
 
-Do this when the look of the game has changed enough that the page shows an old one. The films from 2026-12-25 show the game of commit fb784e3, and the seeds in `scenes.js` belong to that version.
+Do this when the look of the game has changed enough that the page shows an old one. The films from 2026-12-25 show the look of commit 5b41523, and the placing of a bunker (`place`) that of ab4e2b9, which has a new preview for it. **Any change to the rules or the computer players makes other matches**, so the seeds and times in `tools/film/scenes.js` belong to one version of the simulation: `src/sim` of commit c6dfe58, and for `place` also that of ab4e2b9.
 
-1. `npx vite build --outDir /tmp/film && npx vite preview --outDir /tmp/film --port 5299`. Film a built copy, not the dev server, or saving a file reloads the page in the middle of a shot.
-2. `npx tsx tools/film/scout.ts 1 12` plays matches between computer players and lists the biggest fights. **Any change to the rules or the computer players makes other matches**, so the seeds and times in `tools/film/scenes.js` have to be looked up again. Pick a fight with all four teams for `hero`, and for `MATCH` one that Blue and Aqua win, with its times for the four moments. Write those times into the captions in `index.html` too.
-3. `STILLS=0,3,6 node tools/film/film.cjs http://localhost:5299 /tmp/shots hero` saves single frames in seconds. Look at those until the scene is right, then leave `STILLS` out to film. Without a graphics card a second of film takes about 12 seconds.
-4. `tools/film/encode.sh /tmp/shots` makes the files for the page. `node tools/film/pictures.cjs http://localhost:5173 http://localhost:5299` makes the pictures of the shop and `public/share.jpg`, with a dev server running for the first address.
+1. Make a copy of the game to film. A worktree keeps the old simulation next to the new look: `git worktree add /tmp/filmtree`, there `git checkout c6dfe58 -- src/sim` and a link to `node_modules`, then `npx vite build --outDir /tmp/film` and `npx vite preview --outDir /tmp/film --port 5299`. When the old simulation no longer fits the rest, find new moments instead: `npx tsx tools/film/scout.ts 1 12` plays matches and lists the biggest fights.
+2. `STILLS=0,3,6 node tools/film/film.cjs http://localhost:5299 /tmp/shots hero` saves single frames in seconds. Look at those until the scene is right, then leave `STILLS` out to film. `WORKERS=4` uses four processor cores; without a graphics card everything takes about 25 minutes.
+3. `tools/film/encode.sh /tmp/shots` makes the films for the page, but not while others are being filmed. `node tools/film/pictures.cjs http://localhost:5173 http://localhost:5299` makes the pictures of the shop, the skins and `public/share.jpg`, with a dev server running for the first address.
 
-The films loop without a jump because the end of each fades into its beginning.
+The films loop without a jump because the end of each fades into its beginning. Two things are drawn for a look from above and get in the way from low down, so `scenes.js` changes them there: spent casings are left out, and the walls of a new building do not come down from the sky.
 
 ## Weak spots
 
 - Nobody new has seen it yet, so whether it makes people press the button is a guess.
 - Counting visits would need an outside service or a server. There is none, so nobody knows how many people come or leave.
-- GitHub Pages allows about 100 GB of downloads a month. Someone who watches the whole page downloads about 10 MB, on top of the game itself.
+- GitHub Pages allows about 100 GB of downloads a month. Someone who watches the whole page downloads about 15 MB, on top of the game itself, so that is enough for about 6,000 such visitors.
+- The films were seen playing in Chromium and Firefox. The copy of Safari's engine we can use here plays no MP4, so there the page was checked with films in another format. A browser that plays none of them shows the still pictures, and the nuke's button opens the game.

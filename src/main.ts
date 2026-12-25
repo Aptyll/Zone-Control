@@ -47,6 +47,7 @@ game.start();
 watchLayout();
 // The landing page's buttons for someone new: straight into the tutorial, or on to choosing a match. Reloading later opens the menu.
 const asked = ['tutorial', 'choose'].find((p) => params.has(p));
+const wanted = params.get('choose') || 'choose';
 if (asked) {
   params.delete(asked);
   history.replaceState(null, '', location.pathname + (params.toString() && `?${params}`));
@@ -59,7 +60,7 @@ if (params.has('bench')) {
   startTutorial(game);
 } else if (!game.hud.lobby.openInvite()) {
   game.hud.showStart();
-  if (asked === 'choose') game.hud.menu.open('home', 'choose');
+  if (asked === 'choose') game.hud.menu.open('home', wanted);
   showDeviceNotes(game);
 }
 (window as unknown as { game: Game }).game = game;
