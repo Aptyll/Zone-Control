@@ -449,7 +449,7 @@ export interface AIParams {
   saveHurt: number; // soldiers under this share of their health step back behind the others; 0 = never
   focusFire: number; // soldiers sent at one weak enemy at a time; 0 = never
   garrison: boolean; // keeps soldiers inside its bunkers, where they shoot out and cannot be hit
-  countDefenders: boolean; // prefers bunkers with few soldiers in sight around them
+  countDefenders: boolean; // prefers bunkers with few soldiers in sight around them, and those of a player who is nearly out
   countLosses: boolean; // also leaves a fight that only costs soldiers, when it cannot see why
   reactionDelay: number; // seconds of hesitation before reacting to threats
   graceSeconds: number; // no attacks on a human's bunkers, or on a human's partner, before this time (D9)
@@ -506,14 +506,14 @@ export const AI_FIGHT = {
   finish: 0.2, // attack score of the last bunker a player has; half as much for the last two
 };
 
-/** When a computer player drops sentry turrets. Values in Troopers. */
+/** When a computer player drops sentry turrets beside a bunker under siege. Strength is counted in Troopers. */
 export const AI_TURRET = {
-  minThreat: 10,
+  minThreat: 10, // against at least this many enemies...
+  enough: 1.3, // ...unless the soldiers there are worth this many times the enemies
   perBunker: 2,
-  value: 12,
-  enough: 1.3,
-  builderRange: 60,
-  walk: 14,
+  value: 12, // what a turret counts as when the next one is considered
+  builderRange: 60, // the builder comes from this far away at most...
+  walk: 14, // ...and the spot may be this much out of its reach
 };
 
 /** How a computer player handles soldiers one by one, when its level does that (`saveHurt`, `focusFire`). */

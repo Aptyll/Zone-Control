@@ -48,7 +48,23 @@ npx tsx tools/pace.ts --seed 1 --games 2 > /tmp/now-1.jsonl
 npx tsx tools/pace.ts --report /tmp/before-*.jsonl -- /tmp/now-*.jsonl
 ```
 
-PACE_TABLE
+**[Measured]** 2026-12-25, all-computer 2v2v2v2 on Normal, seeds 1 to 8, medians in game minutes. "Before" is main at 3766008, "now" the same with the new computer players ([ai.md](ai.md#how-it-plays-now)). No rule changed in between.
+
+| | Before | Now | Recorded matches of the original |
+| --- | --- | --- | --- |
+| Match length | 24 (20 to 26) | 43 (33 to over 70) | 43 and 49 |
+| First player out | 19 (12 to 22) | 37 (14 to 69) | 7 and 28 |
+| Second bunker | 6.6 | 6.6 | 7 to 8 |
+| Third bunker | 10.7 | 10.9 | 13 to 14 |
+| First Howitzer of the match | 19 | 22 | 14 to 17 |
+| Soldiers of a player at 5:00 | 28 | 36 | 37 to 42 |
+| ... at 10:00 | 27 | 32 | 37 to 42 |
+| ... at 20:00 | 27 | 41 | 60 |
+| Supply limit filled at 10:00 | 51% | 58% | 88% |
+| Whole armies lost, per player and 10 minutes | 1.6 | 0.8 | not known |
+| Nukes per match | 8 | 14 | not known |
+
+Still off: armies at 10:00 are smaller than those of real players, Howitzers come late and are few (about one per player and match), the pairs tend to fall one right after the other instead of spread over the match, and one of the eight matches was undecided after 70 minutes.
 
 ### 4. New computer players against the old ones
 

@@ -57,7 +57,7 @@ On Easy a human's partner plays at Normal strength (`levelFor`).
 | The same, but idle soldiers do not help each other | 33 | 7 |
 | The same, also without joining a partner's fight or attack, sharing, and the new way of saving | 40 | 7 |
 | The aggressive version without the fight for the center | 26 | 15 |
-| Now | LENGTH_NOW | 7 |
+| Now | 43 | 7 |
 
 So it was neither the rules nor the economy: those are the same in every row. Going back was no answer, though. Soldiers that help each other are part of how StarCraft II plays, partners who fight together are the point of the default mode, and without the fight for the center nobody can pay for a second bunker in time (real players: 7 to 8). What the computer players did together, they did badly:
 
