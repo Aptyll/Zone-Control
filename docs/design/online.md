@@ -53,6 +53,15 @@ A replay costs real time: about 2 ms per tick late in a busy match, so coming ba
 
 Measured with four browsers and the local server (2026-12-24): an order takes effect 0.11 to 0.16 seconds after the click without lag, and about 0.4 seconds with 100 ms delay each way plus up to 80 ms of jitter. The picture did not freeze in either case, except in the browser whose connection was cut (0.6 seconds).
 
+## Skins and pictures
+
+Everybody sees what the others wear ([collection.md](collection.md#what-the-others-see)). A browser sends its look with `join`, and again with `look` when it changes, also in the middle of a match. The server passes it on in the list of people (`LobbyPlayer.look`), like a name.
+
+- **Looks never enter the match.** They are not in `MatchSetup`, not among the orders and not in `src/sim`, so they cannot make two browsers disagree.
+- The server does not know which items exist. It passes on at most eight short ids (`cleanLook`), and each browser leaves out the ones it does not know.
+- `OnlineMatch.looks` keeps them by seat for the whole match, because the army of somebody who left is still there.
+- Without accounts nobody can check whether a player really owns what they wear. That is one more reason why items only change looks.
+
 ## The server's parts
 
 - `server/room.ts`: one match with its lobby. No sockets, timers or hosting inside, so tests drive it directly.

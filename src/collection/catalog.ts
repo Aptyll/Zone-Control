@@ -1,5 +1,5 @@
 /**
- * Every skin and profile picture in the game. Plain data without a browser, because the match server reads it too.
+ * Every skin and profile picture in the game. Plain data that needs no browser.
  *
  * Ids are saved in players' browsers and sent to other players: never rename or reuse one.
  */
@@ -110,3 +110,14 @@ export const honorOf = (milestone: string): Item | undefined => ITEMS.find((i) =
 
 /** Whether this item exists and belongs in this slot. */
 export const fits = (slot: Slot, id: unknown): id is string => findItem(id)?.slot === slot;
+
+/**
+ * What a player shows to others: the ids of a picture and of skins. It comes from another browser, so it can hold ids
+ * that only a newer version of the game knows. Those count as nothing.
+ */
+export type Look = readonly string[];
+
+export const pictureIn = (look: Look = []): string => look.find((id) => fits('picture', id)) ?? FIRST_PICTURE;
+
+export const skinsIn = (look: Look = []): Skins =>
+  Object.fromEntries(SKIN_UNITS.map((u) => [u, findItem(look.find((id) => fits(`skin.${u}`, id)))?.finish]));

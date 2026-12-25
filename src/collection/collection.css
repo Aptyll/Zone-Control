@@ -1,10 +1,11 @@
 /* A player's picture is an octagon, like a player everywhere else. */
 .pic {
   --octagon: polygon(29.3% 0, 70.7% 0, 100% 29.3%, 100% 70.7%, 70.7% 100%, 29.3% 100%, 0 70.7%, 0 29.3%);
-  display: inline-block; flex: none; box-sizing: border-box; width: var(--px); height: var(--px); padding: max(1px, calc(var(--px) * 0.03));
+  display: inline-block; flex: none; box-sizing: border-box; width: var(--px); height: var(--px); padding: var(--rim, max(1px, calc(var(--px) * 0.03)));
   background: var(--edge, #4a5361); clip-path: var(--octagon);
 }
-.pic img { display: block; width: 100%; height: 100%; clip-path: var(--octagon); user-select: none; }
+.pic > * { display: block; width: 100% !important; height: 100% !important; clip-path: var(--octagon); user-select: none; }
+.pic canvas { background: radial-gradient(#39424d, #171b20); }
 
 /* A picture of a unit. Without 3D it is a portrait, with the colors of the skin in its corner. */
 .skin-pic { position: relative; display: block; flex: none; overflow: hidden; border-radius: 2px; background: var(--well); }

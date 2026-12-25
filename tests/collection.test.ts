@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { COLLECTION } from '../src/config';
-import { FIRST_PICTURE, ITEMS, SKIN_UNITS, SLOTS, findItem, honorOf, unitOf, type Item, type Slot } from '../src/collection/catalog';
+import { FIRST_PICTURE, ITEMS, SKIN_UNITS, SLOTS, findItem, honorOf, pictureIn, skinsIn, unitOf, type Item, type Slot } from '../src/collection/catalog';
 import { rollCrate } from '../src/collection/crate';
 import { CrateShow, inRow } from '../src/collection/crateShow';
 import { levelAt, payFor } from '../src/collection/points';
@@ -43,6 +43,14 @@ describe('catalog', () => {
     const skins = ITEMS.filter((i) => i.slot !== 'picture');
     for (const u of SKIN_UNITS) expect(skins.filter((i) => unitOf(i.slot) === u).map((i) => i.finish).sort(), u).toEqual(Object.keys(FINISHES).sort());
     expect(new Set(skins.map((i) => i.name)).size).toBe(skins.length);
+  });
+
+  it('reads what another player shows, and passes over what it does not know', () => {
+    const look = ['brute.of-tomorrow', 'pic.unicorn', 'pic.owl', 'pic.fox', 'brute.frost', 'brute.tiger', 'raider.hive'];
+    expect(pictureIn(look)).toBe('pic.owl');
+    expect(skinsIn(look)).toEqual({ brute: 'frost', raider: 'hive' });
+    expect(pictureIn()).toBe(FIRST_PICTURE);
+    expect(skinsIn()).toEqual({});
   });
 });
 
@@ -251,9 +259,11 @@ describe('store', () => {
     a.choose('skin.trooper', 'pic.brute');
     const b = await load();
     expect(b.myPicture()).toBe('pic.sniper');
+    expect(b.myLook()).toEqual(['pic.sniper']);
     expect(b.chosen('skin.trooper')).toBeNull();
     b.choose('picture', null);
-    expect((await load()).myPicture()).toBe(FIRST_PICTURE);
+    const c = await load();
+    expect([c.myPicture(), c.myLook()]).toEqual([FIRST_PICTURE, []]);
   });
 
   it('survives damaged storage, and keeps items of a newer version', async () => {

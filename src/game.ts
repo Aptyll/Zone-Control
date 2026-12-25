@@ -3,6 +3,7 @@ import { Camera } from './render/camera';
 import { Effects, type FloatingText } from './render/effects';
 import { FEEDBACK, MARKS, type Mark, type OrderKind } from './render/feedback';
 import { Minimap, type MinimapView } from './render/minimap';
+import { skinsIn } from './collection/catalog';
 import { mySkins } from './collection/store';
 import { allMatches } from './profile/matches';
 import { TEAM, TEAM_LIGHT, setPalette } from './render/palette';
@@ -144,7 +145,7 @@ export class Game {
 
   /** Puts everybody's skins on their units. Only the view knows of them, the simulation never does. */
   dress(): void {
-    for (const p of this.world.players) this.view.wear?.(p.id, p.id === this.human ? mySkins() : {});
+    for (const p of this.world.players) this.view.wear?.(p.id, p.id === this.human ? mySkins() : skinsIn(this.online?.looks[p.id]));
   }
 
   resetCamera(): void {
