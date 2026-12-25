@@ -335,6 +335,7 @@ export class Input {
       this.setMode({ kind: 'signal', signal: 'auto' });
       return;
     }
+    if (!g.playing && !e.repeat && actionFor('global', key) === 'mute') g.audio?.toggleMute(); // there is music in the main menu too
     if (!g.playing || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (g.hud?.screenOpen) {
       // the match is covered: only leaving the menu and sound still work

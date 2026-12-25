@@ -454,7 +454,7 @@ export class ThreeView implements WorldView {
     this.addStructures(game, dt);
     this.garrison?.begin();
     this.addUnits(game, alpha, dt);
-    this.infantry?.drawCorpses(this.team, (x, y) => game.isVisibleAt(x, y), (x, y) => w.structures.some((s) => s.alive && Math.abs(x - s.x) < s.half && Math.abs(y - s.y) < s.half));
+    this.infantry?.drawCorpses(this.team, (x, y) => game.isVisibleAt(x, y), (x, y) => w.structures.some((s) => s.alive && Math.abs(x - s.x) < s.look && Math.abs(y - s.y) < s.look));
     this.weapons.draw(game, alpha, dt, this.teamLight, this.garrison, this.siege.ready);
     this.nuke.draw();
     this.addEffects(game);
@@ -596,7 +596,7 @@ export class ThreeView implements WorldView {
       if (!vis) continue;
       let tone = (vis === 2 ? st.rememberedShade : 1) * this.toneOf(s);
       const col = this.team[s.owner];
-      const top = this.map.roof(s.type, s.half);
+      const top = this.map.roof(s.type, s.look);
       if (this.life) {
         const lit = this.life.step(s, vis === 1, col, tone, dt);
         if (lit < 0) {
@@ -611,9 +611,9 @@ export class ThreeView implements WorldView {
         : s;
       // the enemy's timer stays hidden when the bunker is only remembered
       const ready = s.built && vis === 1 ? spawnFraction(s) : undefined;
-      this.map.addStructure(s.type, s.x, s.y, s.half, col, tone, s.built ? 1 : s.progress, this.time, ready, look, vis === 1 ? this.garrison?.light(s.id) : 0);
+      this.map.addStructure(s.type, s.x, s.y, s.look, col, tone, s.built ? 1 : s.progress, this.time, ready, look, vis === 1 ? this.garrison?.light(s.id) : 0);
       // bunkers bring their own, shaped like their walls
-      if (!FORGE && s.type !== ST.Bunker) this.shade(s.x, s.y, s.half, ARENA.contact.building * tone);
+      if (!FORGE && s.type !== ST.Bunker) this.shade(s.x, s.y, s.look, ARENA.contact.building * tone);
       if (FORGE && s.type === ST.Bunker && s.built) this.addTurntable(game, s, top, tone, ready);
       if (FORGE && s.type === ST.Shield && s.built) {
         this.gems.add(s.x, 1.45 + Math.sin(this.time * 2 + s.x) * 0.1, s.y, 0.36, 0.56, 0.36, this.time, this.teamLight[s.owner], 1.2 * tone);
@@ -621,7 +621,7 @@ export class ThreeView implements WorldView {
       this.addStructureMarks(game, s, vis, top);
     }
     this.life?.wreckage(dt, (x, y) => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1, (x, y, half) => game.world.structures.some(
-      (s) => s.alive && Math.abs(s.x - x) < s.half + half && Math.abs(s.y - y) < s.half + half && game.structVisibility(s.id) > 0));
+      (s) => s.alive && Math.abs(s.x - x) < s.look + half && Math.abs(s.y - y) < s.look + half && game.structVisibility(s.id) > 0));
   }
 
   /** Soft shade on the floor around something square, so it sits on the board. */
@@ -633,7 +633,7 @@ export class ThreeView implements WorldView {
   /** The quarry bunker shows a figure of the unit it makes, inside a ring that fills until the next one. */
   private addTurntable(game: Game, s: World['structures'][number], top: number, tone: number, ready: number | undefined): void {
     const light = this.teamLight[s.owner];
-    const ur = s.half * 0.32;
+    const ur = s.look * 0.32;
     const made = RING_SPAWN[s.ring];
     if (this.infantry?.has(made)) this.infantry.statue(made, s.x, top, s.y, 1.35, Math.PI / 2 - 0.5, this.team[s.owner], tone);
     else this.units[made].add(s.x, top, s.y, ur, ur, ur, -Math.PI / 2, light, tone);
@@ -644,20 +644,20 @@ export class ThreeView implements WorldView {
   private addStructureMarks(game: Game, s: World['structures'][number], vis: 0 | 1 | 2, top: number): void {
     const px = 1 / game.cam.zoom;
     const hb = S.healthBar;
-    const wide = 2 * s.half * game.cam.zoom;
+    const wide = 2 * s.look * game.cam.zoom;
     const thick = Math.max(hb.building.minThicknessPx, Math.min(hb.building.maxThicknessPx, hb.building.thickness * game.cam.zoom));
     if (game.selStructs.has(s.id)) {
       const line = Math.max(2 * px, 0.16);
-      const rr = (s.half + FEEDBACK.buildingGap) * this.popStructs.scale(s.id, this.time);
+      const rr = (s.look + FEEDBACK.buildingGap) * this.popStructs.scale(s.id, this.time);
       this.decals.add(DECAL.Corners, s.x, 0.049, s.y, rr + px, BLACK, 0.55, 2 * FEEDBACK.corner + px / rr, (line + 2 * px) / (rr + px));
       this.decals.add(DECAL.Corners, s.x, 0.05, s.y, rr, rgb(FEEDBACK.go), 1, 2 * FEEDBACK.corner, line / rr);
     }
-    if (!s.built) this.bars.add(s.x, 0, s.y + s.half + 0.7, wide, thick, s.progress, 0, rgb(hb.progress), 1);
+    if (!s.built) this.bars.add(s.x, 0, s.y + s.look + 0.7, wide, thick, s.progress, 0, rgb(hb.progress), 1);
     if (s.type === ST.Bunker || s.hp < s.maxHp) {
       const f = Math.max(0, Math.min(1, s.hp / s.maxHp));
       const before = Math.max(f, (this.lostBuilding.get(s.id) ?? f) - hb.drain * this.frameDt);
       this.lostBuilding.set(s.id, before);
-      this.bars.add(s.x, top + 1.2, s.y - s.half, wide, thick, f, before, rgb(healthColor(f)), vis === 2 ? 0.5 : 1, true, hb.building.sections);
+      this.bars.add(s.x, top + 1.2, s.y - s.look, wide, thick, f, before, rgb(healthColor(f)), vis === 2 ? 0.5 : 1, true, hb.building.sections);
     }
   }
 

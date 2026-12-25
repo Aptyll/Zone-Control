@@ -1,286 +1,304 @@
 import { UT, type UnitType } from '../config';
 import type { SignalKind } from '../sim/entities';
+import { effectsVolume, musicVolume, soundOn } from '../settings/list';
+import { Crowd } from './crowd';
+import type { Sound } from './dsp';
+import { Engine } from './engine';
+import { jobs } from './library';
+import { recipe, type SoundName } from './recipes';
+import { CROWD, DUCK, MESSAGE_RANK, MIX, MUSIC, WEAPON } from './style';
+
+/** Where something is heard from: left or right (-1 to 1), and how loud the distance leaves it. Null when out of earshot. */
+export type Spot = { pan: number; level: number } | null;
+
+/** Where the volume sliders stand, 1 being the default. */
+const share = (): [number, number] => [musicVolume.value / musicVolume.def.default, effectsVolume.value / effectsVolume.def.default];
 
 /**
- * Procedural sound effects using the Web Audio API. No audio files.
- * Every sound is rate limited so big fights stay pleasant instead of deafening.
+ * Everything the game can be heard doing. Nothing is downloaded: all sounds and music are synthesized in the background
+ * when the page opens. `game.ts` calls one method per event; which of them really sound is up to `Crowd`.
  */
 export class Sfx {
+  private sounds = new Map<string, Sound>();
   private ctx: AudioContext | null = null;
-  private master: GainNode | null = null;
-  private noise: AudioBuffer | null = null;
-  muted = false;
-  private lastPlay: Record<string, number> = {};
-  private budget = 0;
-  private budgetTime = 0;
+  private engine: Engine | null = null;
+  private crowd = new Crowd();
+  private takes = new Map<SoundName, number>();
+  private message: { rank: number; ends: number; cut: ((at: number) => void) | null } | null = null;
+  private nextUpdate = 0;
+  private tension = 0;
+  private paused = false;
+  private supplyFull = false;
 
-  constructor() {
-    try {
-      this.muted = localStorage.getItem('zc-muted') === '1';
-    } catch {
-      /* storage unavailable */
+  /** `offline` renders into a given context on a given clock instead of the speakers, for recording. */
+  constructor(private offline?: { ctx: BaseAudioContext; now: () => number; sounds: Map<string, Sound>; seed: number }) {
+    if (offline) {
+      this.sounds = offline.sounds;
+      this.engine = new Engine(offline.ctx, this.sounds, offline.seed);
+      return;
     }
-    const unlock = () => {
-      this.ensure();
-      if (this.ctx?.state === 'suspended') void this.ctx.resume();
-    };
+    this.synthesize();
+    this.followSettings();
+    // browsers only allow sound after the first click or key press
+    const unlock = () => this.unlock();
     window.addEventListener('pointerdown', unlock);
     window.addEventListener('keydown', unlock);
+    document.addEventListener('visibilitychange', () => this.applyState());
   }
 
-  private ensure(): AudioContext | null {
-    if (this.ctx) return this.ctx;
-    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AC) return null;
-    this.ctx = new AC();
-    this.master = this.ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : 0.32;
-    const comp = this.ctx.createDynamicsCompressor();
-    comp.threshold.value = -18;
-    comp.ratio.value = 6;
-    this.master.connect(comp);
-    comp.connect(this.ctx.destination);
-    const len = this.ctx.sampleRate;
-    this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-    const d = this.noise.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    return this.ctx;
+  private synthesize(): void {
+    try {
+      const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+      worker.onmessage = (e: MessageEvent<{ key: string; sound: Sound }>) => this.sounds.set(e.data.key, e.data.sound);
+      worker.onerror = () => this.synthesizeHere();
+    } catch {
+      this.synthesizeHere();
+    }
+  }
+
+  /** Without workers: one sound at a time between frames. */
+  private synthesizeHere(): void {
+    const todo = jobs();
+    const step = () => {
+      const job = todo.shift();
+      if (!job) return;
+      this.sounds.set(job.key, job.make());
+      setTimeout(step, 30);
+    };
+    step();
+  }
+
+  private unlock(): void {
+    if (!this.ctx) {
+      if (!window.AudioContext) return;
+      this.ctx = new AudioContext({ latencyHint: 'interactive' });
+      this.engine = new Engine(this.ctx, this.sounds, (Math.random() * 1e9) | 0);
+      this.engine.setVolumes(0, ...share());
+      this.engine.setMaster(0, !this.muted);
+      this.engine.setPaused(0, this.paused);
+    }
+    this.applyState();
+  }
+
+  /** The audio clock stands still while muted or in a hidden tab, so the music waits and no work is done. */
+  private applyState(): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    if (this.muted || document.hidden) {
+      if (ctx.state === 'running') void ctx.suspend();
+    } else if (ctx.state !== 'running') void ctx.resume();
+  }
+
+  /** The engine and the time, or null when nothing can be heard. */
+  private live(): { e: Engine; now: number } | null {
+    if (this.offline) return { e: this.engine!, now: this.offline.now() };
+    if (!this.engine || !this.ctx || this.muted || document.hidden) return null;
+    return { e: this.engine, now: this.ctx.currentTime };
+  }
+
+  // ------------------------------------------------------------------ settings
+
+  get muted(): boolean {
+    return !this.offline && !soundOn.value;
   }
 
   toggleMute(): void {
-    this.muted = !this.muted;
-    try {
-      localStorage.setItem('zc-muted', this.muted ? '1' : '0');
-    } catch {
-      /* ignore */
-    }
-    if (this.master && this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : 0.32, this.ctx.currentTime, 0.05);
+    soundOn.set(!soundOn.value);
   }
 
-  /** Returns true if a sound with this key may play now (per-key cooldown and a global budget). */
-  private gate(key: string, minGap: number, cost = 1): boolean {
-    const ctx = this.ctx;
-    if (!ctx || this.muted || ctx.state !== 'running') return false;
-    const now = ctx.currentTime;
-    if (now - (this.lastPlay[key] ?? -1) < minGap) return false;
-    if (now - this.budgetTime > 0.1) {
-      this.budgetTime = now;
-      this.budget = 0;
-    }
-    if (this.budget + cost > 4) return false;
-    this.budget += cost;
-    this.lastPlay[key] = now;
-    return true;
-  }
-
-  private tone(freq: number, dur: number, type: OscillatorType, vol: number, slideTo?: number, delay = 0): void {
-    const ctx = this.ctx!;
-    const t = ctx.currentTime + delay;
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.type = type;
-    o.frequency.setValueAtTime(freq, t);
-    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g);
-    g.connect(this.master!);
-    o.start(t);
-    o.stop(t + dur + 0.02);
-  }
-
-  private noiseHit(dur: number, vol: number, filterFreq: number, q = 0.7, delay = 0, type: BiquadFilterType = 'lowpass'): void {
-    const ctx = this.ctx!;
-    const t = ctx.currentTime + delay;
-    const src = ctx.createBufferSource();
-    src.buffer = this.noise;
-    src.playbackRate.value = 0.8 + Math.random() * 0.4;
-    const f = ctx.createBiquadFilter();
-    f.type = type;
-    f.frequency.setValueAtTime(filterFreq, t);
-    f.frequency.exponentialRampToValueAtTime(Math.max(40, filterFreq * 0.25), t + dur);
-    f.Q.value = q;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    src.connect(f);
-    f.connect(g);
-    g.connect(this.master!);
-    src.start(t, Math.random() * 0.5);
-    src.stop(t + dur + 0.05);
-  }
-
-  shot(type: UnitType): void {
-    if (!this.gate(`shot${type}`, type === UT.Trooper ? 0.07 : 0.1, 0.5)) return;
-    switch (type) {
-      case UT.Trooper:
-        this.noiseHit(0.05, 0.12, 4200, 1, 0, 'bandpass');
-        break;
-      case UT.Raider:
-        this.noiseHit(0.06, 0.12, 3000, 2, 0, 'bandpass');
-        break;
-      case UT.Brute:
-        this.noiseHit(0.1, 0.16, 1500);
-        this.tone(220, 0.08, 'square', 0.03, 110);
-        break;
-      case UT.Sniper:
-        this.tone(1800, 0.16, 'sawtooth', 0.04, 300);
-        this.noiseHit(0.08, 0.1, 6000, 1, 0, 'highpass');
-        break;
-      case UT.Howitzer:
-        this.noiseHit(0.25, 0.25, 700);
-        this.tone(90, 0.2, 'sine', 0.12, 45);
-        break;
-    }
-  }
-
-  death(type: UnitType, onScreen: boolean): void {
-    if (!onScreen || !this.gate('death', 0.06)) return;
-    if (type === UT.Howitzer) {
-      this.noiseHit(0.5, 0.3, 900);
-      this.tone(70, 0.4, 'sine', 0.2, 35);
-    } else {
-      this.noiseHit(0.12, 0.09, 2200);
-      this.tone(420 + Math.random() * 120, 0.09, 'triangle', 0.03, 140);
-    }
-  }
-
-  boom(onScreen: boolean, vol = 1): void {
-    if (!onScreen || !this.gate('boom', 0.08)) return;
-    this.noiseHit(0.35, 0.22 * vol, 800);
-    this.tone(80, 0.3, 'sine', 0.12 * vol, 40);
-  }
-
-  /** A deployed Howitzer: a hard crack, a deep body, and a long rumble. */
-  siegeShot(): void {
-    if (!this.gate('siegeShot', 0.09)) return;
-    this.noiseHit(0.06, 0.34, 5200, 0.6);
-    this.noiseHit(0.55, 0.34, 620);
-    this.noiseHit(1.5, 0.11, 260, 0.6, 0.12);
-    this.tone(105, 0.42, 'sine', 0.26, 34);
-    this.tone(1900, 0.05, 'triangle', 0.025, 700, 0.42); // case hits the ground
-  }
-
-  /** A deployed Howitzer's shell landing: thump, earth, falling debris. */
-  shellImpact(onScreen: boolean): void {
-    if (!onScreen || !this.gate('shellImpact', 0.09)) return;
-    this.noiseHit(0.5, 0.36, 950);
-    this.tone(72, 0.5, 'sine', 0.28, 30);
-    this.noiseHit(0.9, 0.05, 2600, 0.8, 0.28, 'bandpass');
-  }
-
-  /** Hydraulics and locks of a Howitzer changing mode, lined up with the animation. */
-  transform(deploy: boolean): void {
-    if (!this.gate('transform', 0.25)) return;
-    const motor = (from: number, to: number, dur: number, at: number) => {
-      this.tone(from, dur, 'sawtooth', 0.016, to, at);
-      this.tone(from * 1.5, dur, 'triangle', 0.014, to * 1.5, at);
-      this.noiseHit(dur, 0.028, 1500, 2, at, 'bandpass');
+  private followSettings(): void {
+    soundOn.watch((on) => {
+      if (!this.ctx || !this.engine) return;
+      if (on) this.applyState();
+      this.engine.setMaster(this.ctx.currentTime, on);
+      // the fade out needs the clock for a moment longer
+      if (!on) setTimeout(() => this.applyState(), 150);
+    });
+    let settled = 0;
+    const volumes = (sample: boolean) => {
+      if (!this.ctx || !this.engine) return;
+      this.engine.setVolumes(this.ctx.currentTime, ...share());
+      // one sound at the new level once the slider rests
+      clearTimeout(settled);
+      if (sample) settled = window.setTimeout(() => this.upgrade(), 200);
     };
-    const clank = (at: number, v: number) => {
-      this.noiseHit(0.12, 0.17 * v, 1300, 1.2, at);
-      this.tone(120, 0.16, 'sine', 0.15 * v, 52, at);
-      this.tone(640, 0.09, 'square', 0.013 * v, 380, at);
-    };
-    if (deploy) {
-      motor(95, 150, 1.0, 0);
-      clank(1.26, 1);
-      motor(130, 230, 1.0, 1.35);
-      clank(2.42, 0.6);
-    } else {
-      motor(220, 130, 0.85, 0);
-      clank(1.02, 0.7);
-      motor(140, 95, 0.8, 1.1);
-      clank(1.95, 0.8);
+    musicVolume.watch(() => volumes(false));
+    effectsVolume.watch(() => volumes(true));
+  }
+
+  setPaused(paused: boolean): void {
+    this.paused = paused;
+    const l = this.live();
+    if (l) l.e.setPaused(l.now, paused);
+    else if (this.ctx && this.engine) this.engine.setPaused(this.ctx.currentTime, paused);
+  }
+
+  /** Call every frame: the roar of big fights, and the music. */
+  update(): void {
+    const l = this.live();
+    if (!l || l.now < this.nextUpdate) return;
+    this.nextUpdate = l.now + 0.1;
+    const roar = this.crowd.roar(l.now);
+    l.e.setRoar(l.now, roar, roar > 0.02 ? CROWD.roarRise : CROWD.roarFall);
+    const fight = Math.min(1, this.crowd.shotsPerSecond(l.now) / MUSIC.tensionFull);
+    this.tension += (fight - this.tension) * (0.1 / (fight > this.tension ? MUSIC.tensionRise : MUSIC.tensionFall));
+    l.e.updateMusic(l.now, this.tension, 0.3);
+  }
+
+  // ------------------------------------------------------------------ playing
+
+  private take(name: SoundName): number {
+    const takes = recipe(name).takes ?? 1;
+    const t = ((this.takes.get(name) ?? -1) + 1) % takes;
+    this.takes.set(name, t);
+    return t;
+  }
+
+  /** A sound somewhere in the world. */
+  private world(name: SoundName, spot: Spot, o: { weapon?: boolean; big?: boolean } = {}): void {
+    const l = spot && this.live();
+    if (!l) return;
+    const level = this.crowd.admit(name, l.now, l.e.seconds(name), { ...o, world: true });
+    if (!level) return;
+    const jitter = MIX[name].jitter ?? 0;
+    l.e.play(name, 'world', l.now, { level: level * spot.level, pan: spot.pan, take: this.take(name), speed: 1 + (Math.random() * 2 - 1) * jitter });
+  }
+
+  /** A sound that belongs to the player and not to a place. */
+  private own(name: SoundName): void {
+    const l = this.live();
+    if (!l) return;
+    const level = this.crowd.admit(name, l.now, l.e.seconds(name));
+    if (level) l.e.play(name, 'messages', l.now, { level });
+  }
+
+  /** News the player should recognize. One at a time, the most important first. */
+  private tell(name: SoundName): void {
+    const l = this.live();
+    const seconds = l?.e.seconds(name);
+    if (!l || !seconds) return; // still being made
+    const rank = MESSAGE_RANK[name] ?? 0;
+    let at = l.now;
+    if (this.message && this.message.ends > l.now) {
+      if (rank <= this.message.rank) at = this.message.ends;
+      if (at - l.now > 1.2) return;
     }
+    // the last part of a message is only echo, so the next one may start over it
+    const ends = at + seconds * 0.6;
+    const level = this.crowd.admit(name, l.now, ends - l.now);
+    if (!level) return;
+    if (at === l.now) this.message?.cut?.(l.now);
+    this.message = { rank, ends, cut: l.e.play(name, 'messages', l.now, { level, at }) };
+    l.e.duck(at, name === 'victory' || name === 'defeat' ? DUCK.end : rank >= DUCK.fromRank ? DUCK.message : DUCK.light);
   }
 
-  structDeath(onScreen: boolean): void {
-    if (!this.gate('sdeath', 0.15, 2)) return;
-    const v = onScreen ? 1 : 0.35;
-    this.noiseHit(1.2, 0.45 * v, 1200);
-    this.tone(60, 1.0, 'sine', 0.3 * v, 28);
+  // ------------------------------------------------------------------ the world
+
+  shot(type: UnitType, spot: Spot, o: { turret?: boolean; deployed?: boolean } = {}): void {
+    const name = o.turret ? 'turret' : o.deployed ? 'siege' : WEAPON[type];
+    if (name) this.world(name, spot, { weapon: true, big: type === UT.Howitzer });
   }
 
-  pickup(): void {
-    if (!this.gate('pickup', 0.05)) return;
-    this.tone(880, 0.1, 'sine', 0.08);
-    this.tone(1320, 0.14, 'sine', 0.07, undefined, 0.06);
+  /** A shot that explodes where it lands. */
+  blast(spot: Spot, shell: boolean): void {
+    this.world(shell ? 'impact' : 'charge', spot);
   }
 
+  death(type: UnitType, spot: Spot): void {
+    if (type === UT.Howitzer) this.world('wreck', spot, { big: true });
+    else this.world('fall', spot);
+  }
+
+  structDeath(bunker: boolean, spot: Spot): void {
+    this.world(bunker ? 'collapse' : 'wreck', spot, { big: true });
+  }
+
+  transform(deploy: boolean, spot: Spot): void {
+    this.world(deploy ? 'deploy' : 'pack', spot);
+  }
+
+  /** Everyone hears a nuke. One in view drowns out the rest for a moment. */
+  nukeBlast(near: boolean): void {
+    const l = this.live();
+    if (!l) return;
+    const name = near ? 'nuke' : 'nukeFar';
+    const level = this.crowd.admit(name, l.now, l.e.seconds(name), { big: true });
+    if (!level) return;
+    if (near) l.e.nukeNear(l.now);
+    l.e.play(name, 'big', l.now, { level });
+  }
+
+  // ------------------------------------------------------------------ news
+
+  underAttack(mine: boolean): void {
+    this.tell(mine ? 'attacked' : 'partnerAttacked');
+  }
+  bunkerLost(): void {
+    this.tell('bunkerLost');
+  }
+  eliminated(ally: boolean): void {
+    this.tell(ally ? 'allyOut' : 'enemyOut');
+  }
   built(): void {
-    if (!this.gate('built', 0.2)) return;
-    this.tone(523, 0.15, 'triangle', 0.1);
-    this.tone(784, 0.25, 'triangle', 0.1, undefined, 0.12);
+    this.tell('built');
   }
+  elite(): void {
+    this.tell('elite');
+  }
+  nukeReady(): void {
+    this.tell('nukeReady');
+  }
+  begin(): void {
+    this.supplyFull = false;
+    this.tell('begin');
+  }
+  /** A partner left, and their army is yours now. */
+  command(): void {
+    this.tell('begin');
+  }
+  victory(): void {
+    this.tell('victory');
+  }
+  defeat(): void {
+    this.tell('defeat');
+  }
+
+  /** Knocks once when the army fills up, and again only after it has shrunk by a good part. */
+  supply(used: number, cap: number): void {
+    if (used >= cap && !this.supplyFull) {
+      this.supplyFull = true;
+      this.tell('full');
+    } else if (used < cap * 0.8) this.supplyFull = false;
+  }
+
+  // ------------------------------------------------------------------ the player's own actions
 
   upgrade(): void {
-    if (!this.gate('upgrade', 0.05)) return;
-    this.tone(660, 0.1, 'square', 0.04);
-    this.tone(990, 0.18, 'square', 0.04, undefined, 0.07);
+    this.own('upgrade');
   }
-
-  alert(): void {
-    if (!this.gate('alert', 3)) return;
-    this.tone(740, 0.15, 'square', 0.06);
-    this.tone(740, 0.15, 'square', 0.06, undefined, 0.22);
+  pickup(): void {
+    this.own('crystal');
   }
-
-  /** Two notes for a signal between partners. The interval says which one: up to attack, down to defend. */
+  gift(): void {
+    this.own('gift');
+  }
+  /** A signal between partners. */
   signal(kind: SignalKind): void {
-    if (!this.gate('signal', 0.15)) return;
-    const [a, b] = { look: [988, 988], attack: [659, 988], defend: [784, 523], going: [784, 1047], retreat: [659, 440] }[kind];
-    this.tone(a, 0.12, 'triangle', 0.09);
-    this.tone(b, 0.26, 'triangle', 0.09, undefined, 0.11);
+    this.own(kind === 'attack' ? 'callAttack' : kind === 'defend' ? 'callDefend' : 'call');
   }
-
-  eliminated(): void {
-    if (!this.gate('elim', 0.5, 2)) return;
-    this.tone(196, 1.2, 'sawtooth', 0.06, 98);
-    this.tone(147, 1.4, 'sine', 0.1, 73, 0.1);
+  stim(): void {
+    this.own('stim');
   }
-
-  nukeWarning(): void {
-    if (!this.gate('nukewarn', 0.5, 2)) return;
-    for (let i = 0; i < 3; i++) this.tone(880, 0.35, 'sawtooth', 0.06, 440, i * 0.5);
-  }
-
-  nukeBlast(): void {
-    if (!this.gate('nuke', 0.3, 3)) return;
-    this.noiseHit(2.5, 0.7, 1500);
-    this.tone(45, 2.2, 'sine', 0.45, 22);
-  }
-
-  error(): void {
-    if (!this.gate('err', 0.25)) return;
-    this.tone(160, 0.12, 'square', 0.05, 120);
-  }
-
   select(): void {
-    if (!this.gate('select', 0.05)) return;
-    this.tone(1200, 0.04, 'sine', 0.04);
+    this.own('select');
   }
-
-  order(): void {
-    if (!this.gate('order', 0.05)) return;
-    this.tone(600, 0.05, 'triangle', 0.05, 900);
+  order(attack = false): void {
+    this.own(attack ? 'orderAttack' : 'order');
   }
-
   click(): void {
-    if (!this.gate('click', 0.03)) return;
-    this.tone(1000, 0.03, 'sine', 0.04);
+    this.own('click');
   }
-
-  victory(): void {
-    this.ensure();
-    if (!this.ctx || this.muted) return;
-    [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.5, 'triangle', 0.1, undefined, i * 0.16));
-  }
-
-  defeat(): void {
-    this.ensure();
-    if (!this.ctx || this.muted) return;
-    [392, 330, 262, 196].forEach((f, i) => this.tone(f, 0.6, 'sawtooth', 0.05, undefined, i * 0.22));
+  error(): void {
+    this.own('error');
   }
 }
