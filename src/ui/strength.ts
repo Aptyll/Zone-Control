@@ -1,4 +1,4 @@
-import { COMBAT, RING_SPAWN, SIM_HZ, ST, STRENGTH, STRUCT_ORDERS, STRUCT_STATS, UNIT_STATS, UT, statsOf } from '../config';
+import { COMBAT, SIM_HZ, STRENGTH, STRUCT_ORDERS, STRUCT_STATS, UNIT_STATS, UT, statsOf } from '../config';
 import type { Game } from '../game';
 import type { Structure, Unit } from '../sim/entities';
 import type { World } from '../sim/world';
@@ -45,21 +45,19 @@ function compare(w: World, them: Soldier, mine: Soldier): string {
   return n === 10 ? `As strong as ${yours}` : `10 of them fight like ${n} of ${yours}`;
 }
 
-/**
- * What the player should know about somebody else's soldier or building, in one line. What it was told to do, and who is
- * inside a bunker, stays its owner's secret.
- */
-export function sumUp(g: Game, thing: Unit | Structure): string {
+/** How many minerals the player gets for killing or destroying this. Nothing for what belongs to their own side, or in a replay. */
+export function prize(g: Game, thing: Unit | Structure): number {
+  if (g.replay || g.world.allied(thing.owner, g.human)) return 0;
+  if ('look' in thing) return thing.elite ? STRUCT_ORDERS.elite.bounty : STRUCT_STATS[thing.type].bounty;
+  return UNIT_STATS[thing.type].bounty;
+}
+
+/** What the player should know about somebody else's soldier, in one line. What it was told to do stays its owner's secret. */
+export function sumUp(g: Game, thing: Unit): string {
   const w = g.world;
-  const prize = (act: string, minerals: number) => (g.replay || w.allied(thing.owner, g.human) ? '' : `${act} it for ${minerals} minerals`);
-  if ('look' in thing) {
-    const { type, built, retired, elite, ring } = thing;
-    const state = !built ? 'Under construction' : type === ST.Bunker && !retired ? `Makes ${elite ? 'elite ' : ''}${UNIT_STATS[RING_SPAWN[ring]].plural}` : '';
-    const line = [state, prize('Destroy', elite ? STRUCT_ORDERS.elite.bounty : STRUCT_STATS[type].bounty)].filter(Boolean).join('. ');
-    return line || STRUCT_STATS[type].blurb;
-  }
-  const { bounty, blurb } = UNIT_STATS[thing.type];
-  if (thing.type === UT.Builder || thing.type === UT.Howitzer) return prize(thing.type === UT.Builder ? 'Kill' : 'Destroy', bounty) || blurb;
+  const { blurb } = UNIT_STATS[thing.type];
+  const minerals = prize(g, thing);
+  if (thing.type === UT.Builder || thing.type === UT.Howitzer) return minerals ? `${thing.type === UT.Builder ? 'Kill' : 'Destroy'} it for ${minerals} minerals` : blurb;
   // next to the soldiers the player has in hand, or else to those they have most of
   if (g.replay) return blurb;
   const mine = usual([...g.selection].map((id) => w.units[id])) ?? usual(w.units.filter((u) => u.alive && g.mine(u.owner)));

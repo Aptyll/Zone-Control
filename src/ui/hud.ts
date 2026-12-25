@@ -177,7 +177,7 @@ export class Hud {
       const at = e.target as HTMLElement;
       const { type, struct } = at.closest<HTMLElement>('[data-type], [data-struct]')?.dataset ?? {};
       if (this.selection.single && !e.shiftKey) {
-        if (type || at.closest('.portrait')) this.g.input.find(e);
+        if (at.closest('.portrait')) this.g.input.find(e);
       } else if (type) this.g.narrow({ type: +type as UnitType }, e.shiftKey);
       else if (struct) this.g.narrow({ struct: +struct }, e.shiftKey);
     });
