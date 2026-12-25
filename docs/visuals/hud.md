@@ -56,6 +56,22 @@ Badges for signals are small bunker roofs: an octagon in the sender's color with
 - Upgrade levels stand at the right end for a mixed army and for buildings. One kind of soldier shows them in its own numbers instead, so nothing is said twice.
 - Narrow windows: first the words beside the numbers go, then the numbers, then the marks. The picture, the number of soldiers and a health bar always stay.
 
+## Minimap
+
+`src/render/minimap.ts`, one drawing for both renderers. Its numbers are in `S` at the top. It answers four questions at a glance:
+
+| Question | Answer |
+| --- | --- |
+| Who holds what? | The tile of a bunker takes its owner's color, with a roof on it. Paler means it was seen earlier, not now. A dark roof is under construction. The four corners carry the color of the team that started there and go gray when that team is out. The eye in the middle has the color of whoever holds the watchtower. |
+| Where are the armies? | Dots with one dark edge around the whole group, your own on top. Soldiers flash lighter when they are hit, so a fight sparkles. |
+| Where am I looking? | A white frame with strong corners. It never leaves the picture. |
+| Where am I needed? | The tile of a bunker of your side blinks red while it is under fire. Rings close in on the spot of an alert. |
+
+- The tiles are lighter than on the board, because fog and the small size swallow dark shades. Fog lies on the ground only: buildings and soldiers are drawn above it.
+- A rally point shows while its bunker is selected, like on the board.
+- Everything sits on whole pixels, so it is sharp at any interface size.
+- Crystals are not on it. It is unknown whether the original shows them there, and Noah decides.
+
 ## Files
 
 | What | Where |

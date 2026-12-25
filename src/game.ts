@@ -94,7 +94,7 @@ export class Game {
     this.options = options;
     this.world = this.createWorld();
     this.view = createView(canvas, this.world, new URLSearchParams(location.search).get('renderer'));
-    this.minimap = new Minimap(minimapCanvas, this.world);
+    this.minimap = new Minimap(minimapCanvas);
     this.input = new Input(this, canvas, minimapCanvas);
     this.resize();
     this.resetCamera();
@@ -124,7 +124,7 @@ export class Game {
   repaint(): void {
     setPalette(this.world.mode, this.world.corners);
     this.view.repaint();
-    this.minimap.setWorld(this.world);
+    this.minimap.redraw();
     this.hud?.readPalette();
   }
 
@@ -218,7 +218,7 @@ export class Game {
     setPalette(world.mode, world.corners);
     this.view.setWorld(this.world);
     this.dress();
-    this.minimap.setWorld(this.world);
+    this.minimap.redraw();
     this.selection.clear();
     this.selStructs.clear();
     this.toldDeploy = false;
@@ -1091,11 +1091,12 @@ export class Game {
     r.render(this, alpha);
 
     const view: MinimapView = {
+      viewer: this.human,
       structVisible: this.structVisibility,
       unitVisible: this.unitDrawn,
       fogCanvas: r.fogCanvas,
-      nukes: w.nukes.map((n) => ({ x: n.x, y: n.y, frac: 0 })),
-      rallies: w.structures.filter((s) => s.alive && this.mine(s.owner) && s.rallyX >= 0).map((s) => ({ x: s.rallyX, y: s.rallyY })),
+      nukes: w.nukes,
+      rallies: [...this.selStructs].map((id) => w.structures[id]).filter((s) => s.rallyX >= 0).map((s) => ({ fromX: s.x, fromY: s.y, x: s.rallyX, y: s.rallyY })),
       pings: this.pings,
       signals: this.signals.list,
     };
