@@ -44,6 +44,8 @@
   --ui: 1;
   /* under words and signs that stand on the battlefield without a slab: a thin edge, and a soft dark cloud in their own shape */
   --legible: 0 0 1px #000, 0 0 2px #000, 0 1px 2px #000, 0 0 7px rgba(0, 0, 0, 0.9), 0 0 14px rgba(0, 0, 0, 0.7);
+  /* slabs lie a little above the board, and their shadow falls to the right like the soldiers' (sun in arena/style.ts) */
+  --lift: 9px 5px 9px rgba(0, 0, 0, 0.6);
   --legible-sign: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000) drop-shadow(0 0 5px rgba(0, 0, 0, 0.8));
   --good: #86b85c;
   --warn: #d9b04a;
@@ -120,6 +122,13 @@ canvas#game { position: fixed; inset: 0; display: block; cursor: default; }
 .slab[data-cut~='tr'] { --tr: var(--cut); }
 .slab[data-cut~='br'] { --br: var(--cut); }
 .slab[data-cut~='bl'] { --bl: var(--cut); }
+/*
+ * The shadow of the slabs. A slab cuts off all that is outside its shape, so this is a layer of its own below the whole HUD.
+ * It is painted once and hardly costs anything per frame. A filter does, so only what is small and comes and goes has one.
+ */
+.lift, :is(#mapbar, #tabs, #selpanel)::before, #mapbar::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: var(--cut); box-shadow: var(--lift); }
+#mapbar::after { inset: 100% auto auto 0; width: 228px; height: 228px; }
+:is(#low, #notices, #bought) { filter: drop-shadow(var(--lift)); }
 /* the inlaid line: a ring that follows the cut corners. --ring is its paint */
 .slab::after {
   content: ''; position: absolute; inset: calc(var(--half) + 2px); z-index: 1; pointer-events: none; background: var(--ring, none);
