@@ -1,11 +1,10 @@
 import {
-  NUKE, SIM_HZ, ST, STRUCT_STATS, TIPS, UT, type Difficulty, type Mode,
+  NUKE, SIM_HZ, STRUCT_STATS, TIPS, UT, type Difficulty, type Mode,
 } from '../config';
 import type { Game } from '../game';
 import { FIRST_SEAT, TEAM, playerLook } from '../render/palette';
 import { quality } from '../render/quality';
 import { SYMBOL, symbolCanvas } from '../render/symbols';
-import { Order } from '../sim/entities';
 import { keyFor, keyLabel, onKeysChange, withKeys } from '../settings/keys';
 import { teamColors, tips as tipsSetting } from '../settings/list';
 import { customRows } from '../settings/rows';
@@ -22,6 +21,7 @@ import { HoverCard, placementWarning } from './hover';
 import { RESOURCE_ICONS, cardIcon, icon, type IconName } from './icons';
 import { preloadPortraits } from './portraits';
 import { SelectionPanel } from './selection';
+import { GroupTabs, type GroupId } from './tabs';
 import { Lobby } from './lobby';
 import { Marks } from './marks';
 import { Scoreboard } from './scoreboard';
@@ -31,8 +31,6 @@ import { TipEngine, forgetTips } from './tips';
 
 type NoticeKind = 'info' | 'good' | 'warn' | 'bad' | 'big';
 
-/** The hotkeys on the tabs, left to right. */
-const TAB_KEYS = ['army', 'bunkers', 'builder', 'upgrades', 'howitzers'];
 
 /** What has no floor symbol gets a line icon. */
 const LINE_ICONS: Record<string, IconName> = { bunker: 'bunker', [`u${UT.Howitzer}`]: 'howitzer', [`u${UT.Builder}`]: 'builder' };
@@ -61,6 +59,7 @@ export class Hud {
   private marks: Marks;
   private card!: CommandCard;
   private selection!: SelectionPanel;
+  private tabs!: GroupTabs;
   settings!: SettingsScreen;
   menu!: Menu;
   /** The menu over a match, on Esc. */
@@ -118,7 +117,6 @@ export class Hud {
     this.tooltip = document.getElementById('tooltip')!;
     document.getElementById('hint-close')!.addEventListener('click', () => this.tips.dismiss());
     document.getElementById('hint-off')!.addEventListener('click', () => tipsSetting.set(false));
-    new ResizeObserver(() => this.fitTabs()).observe(this.el.tabs);
     this.hover = new HoverCard(this.g, this.tooltip, () => tipsSetting.value && this.g.playing && !this.g.paused && !this.g.scenario);
     this.board = new Scoreboard(this.g, r, (i) => this.playerName(i));
     this.team = new TeamHud(this.g, r);
@@ -140,6 +138,7 @@ export class Hud {
     quality.onLowered = () => this.notice('Graphics lowered to keep the match smooth. You can change this in the settings', 'info');
     this.card = new CommandCard(this.g, () => this.upgradesOpen, (msg) => this.notice(msg, 'warn', msg, BUTTON_QUIET));
     this.selection = new SelectionPanel(this.g, this.el.selpanel, () => this.upgradesOpen, (e) => this.fillIcons(e));
+    this.tabs = new GroupTabs(this.g, this.el.tabs, () => this.group(), (id) => this.g.input.recall(id));
     // pointerdown, so a redraw between press and release never swallows a click
     this.el.cmdcard.addEventListener('pointerdown', (e) => {
       const who = (e.target as HTMLElement).closest<HTMLElement>('[data-whose]');
@@ -158,12 +157,6 @@ export class Hud {
         this.g.audio?.click();
       } else this.press(c);
       this.renderConsole();
-    });
-    this.el.tabs.addEventListener('pointerdown', (e) => {
-      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-tab]');
-      if (!b) return;
-      e.preventDefault();
-      this.g.input.recall(TAB_KEYS[Number(b.dataset.tab) - 1]);
     });
     window.addEventListener('keydown', (e) => {
       if (e.key === 'F1') {
@@ -232,7 +225,6 @@ export class Hud {
     this.fillIcons(this.root);
     this.selection.reset();
     this.lastCardKey = '';
-    delete this.el.tabs.dataset.key;
   }
 
   toggleMute(): void {
@@ -511,7 +503,7 @@ export class Hud {
 
   /** A group was picked with its key or its tab. */
   pressTab(id: string): void {
-    this.marks.add(`[data-tab="${TAB_KEYS.indexOf(id) + 1}"]`, 'pressed');
+    this.marks.add(GroupTabs.selector(id), 'pressed');
   }
 
   /** A letter key: presses the button of the command card that shows it. */
@@ -557,7 +549,7 @@ export class Hud {
     this.stale = false;
     this.shownMinerals = this.g.world.players[this.g.focus].minerals;
     this.el.minerals.textContent = String(this.shownMinerals);
-    this.renderTabs();
+    this.tabs.update();
     this.renderSelection();
     this.renderCard();
     this.marks.restore();
@@ -589,45 +581,14 @@ export class Hud {
     this.el.cmdcard.innerHTML = key;
   }
 
-  private renderTabs(): void {
-    const g = this.g;
-    const w = g.world;
-    const n = [0, 0, 0, 0, 0];
-    let idle = false;
-    for (let i = 0; i < w.unitHigh; i++) {
-      const u = w.units[i];
-      if (!u.alive || !g.mine(u.owner)) continue;
-      if (u.type === UT.Builder) {
-        n[2]++;
-        idle ||= u.order === Order.Idle;
-      } else n[u.type === UT.Howitzer ? 4 : 0]++;
-    }
-    for (const s of w.structures) if (s.alive && g.mine(s.owner) && s.type === ST.Bunker) n[1]++;
-    const view = this.card.view();
-    const on = [view === 'army', view === 'bunker', view === 'builder', view === 'upgrades', view === 'army' && g.selectedHowitzers().length === g.selection.size];
-    if (on[4]) on[0] = false;
-    const tab = (i: number, icon: string, label: string, count: string, extra = '') =>
-      `<button class="tab ${on[i] ? 'on' : ''} ${extra}" data-tab="${i + 1}" data-tip="${label}${i === 2 && idle ? ': waiting for a job' : ''}"><kbd>${keyLabel(keyFor(TAB_KEYS[i]))}</kbd><span class="ico" data-icon="${icon}"></span><span>${label}</span><b>${count}</b></button>`;
-    const html = tab(0, 'u0', 'Army', String(n[0])) + tab(1, 'bunker', 'Bunkers', String(n[1])) + tab(2, 'u5', 'Builder', n[2] ? (n[2] > 1 ? String(n[2]) : '') : 'back soon', idle ? 'idle' : '') +
-      tab(3, 'up', 'Upgrades', '') + (n[4] ? tab(4, 'u4', 'Howitzers', String(n[4])) : '');
-    if (this.el.tabs.dataset.key === html) return;
-    this.el.tabs.dataset.key = html;
-    this.el.tabs.innerHTML = html;
-    this.fillIcons(this.el.tabs);
-    this.fitTabs();
-  }
-
-  /** Keeps every tab clear of the orders panel: first the names go (they stay in the tooltips), then the spacing. */
-  private fitTabs(): void {
-    const t = this.el.tabs;
-    t.className = '';
-    for (const step of ['short', 'tiny']) {
-      if (t.scrollWidth <= t.clientWidth) return;
-      t.classList.add(step);
-    }
-  }
-
   // ------------------------------------------------------------------ selection panel
+
+  /** The group whose orders are on the command card. */
+  private group(): GroupId | null {
+    const view = this.card.view();
+    if (view === 'army') return this.g.selectedHowitzers().length === this.g.selection.size ? 'howitzers' : 'army';
+    return view === 'bunker' ? 'bunkers' : view === 'builder' || view === 'upgrades' ? view : null;
+  }
 
   onSelectionChange(): void {
     this.stale = true;
@@ -665,9 +626,6 @@ export class Hud {
     const room = sum((q) => q.supplyCap);
     this.el.supply.textContent = `${sum((q) => q.supplyUsed)}/${room}`;
     this.el.supply.style.setProperty('--digits', String(String(room).length));
-    if (new URLSearchParams(location.search).has('debug')) {
-      this.el.fps.textContent = `${g.fps.toFixed(0)} fps · frame ${g.frameMs.toFixed(1)}ms · sim ${g.simMs.toFixed(1)}ms`;
-    }
     this.board.update();
     this.team.update();
     this.renderConsole();

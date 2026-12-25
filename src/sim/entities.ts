@@ -37,6 +37,7 @@ export class Unit {
   facing = 0;
   hp = 0;
   radius = 0.5;
+  readonly half = 0; // see Body in targeting.ts
   cooldown = 0; // ticks until next shot
   slowUntil = 0; // tick
   slowFactor = 1;
@@ -98,6 +99,7 @@ export class Structure {
   y: number;
   half: number;
   look: number; // half the width it is drawn and clicked at
+  readonly radius = 0; // see Body in targeting.ts
   hp: number;
   maxHp: number;
   built: boolean;
@@ -117,6 +119,7 @@ export class Structure {
   expiresTick = -1; // sentry turrets burn out
   cooldown = 0; // sentry turret: ticks until the next shot
   target = -1;
+  targetIsStruct = false;
   aim = 0; // sentry turret: world angle of the gun
   ring = 0;
   lastHitTick = -9999;
@@ -206,6 +209,8 @@ export class Player {
   commander: number;
   alive = true;
   eliminatedTick = -1;
+  /** Which bunker of the match, counted in the order they fell, was the last one this player lost. */
+  fellAs = 0;
   supplyUsed = 0;
   supplyCap = 0;
   bunkerCount = 0; // completed + under construction
