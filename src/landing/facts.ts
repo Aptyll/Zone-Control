@@ -1,5 +1,6 @@
-import { BUILD, MODES, NUKE, SPAWN, ST, START, STRUCT_ORDERS, STRUCT_STATS, TILE, MAP, UNIT_STATS, UPGRADES, UT, type Mode } from '../config';
+import { MAP, MODES, NUKE, ST, START, STRUCT_ORDERS, STRUCT_STATS, TILE, UNIT_STATS, UT, type Mode } from '../config';
 import { BRAND } from '../brand';
+import { ITEMS } from '../collection/catalog';
 import { bayAt, tileRing } from '../sim/map';
 
 const price = (n: number) => n.toLocaleString('en-US');
@@ -42,24 +43,25 @@ function starts(mode: Mode, label: string): string {
 }
 
 /**
- * Everything the landing page says about the game that the config decides: names, prices, starting places. The build
- * puts these in for the %WORDS% in index.html, play.html and 404.html, so the page cannot fall behind the game.
+ * Everything the landing page says about the game that the config decides: names, prices, starting places, skins. The
+ * build puts these in for the %WORDS% in index.html, play.html and 404.html, so the page cannot fall behind the game.
  */
 export function facts(): Record<string, string> {
   const units = Object.entries({ TROOPER: UT.Trooper, RAIDER: UT.Raider, BRUTE: UT.Brute, SNIPER: UT.Sniper });
   const goods = Object.entries({ BUNKER: ST.Bunker, DEPOT: ST.Depot, SHIELD: ST.Shield, TURRET: ST.Turret, HOWITZER: ST.GunSite });
+  const skins = ITEMS.filter((item) => item.finish);
   return {
     NAME: BRAND.name,
     TITLE_1: BRAND.title[0],
     TITLE_2: BRAND.title[1],
     TAGLINE: BRAND.tagline,
     SITE: BRAND.site,
-    SPAWN_EVERY: String(SPAWN.every),
-    KILL_FROM: String(UNIT_STATS[UT.Trooper].bounty),
-    UPGRADE_FROM: price(Math.min(...UPGRADES.map((u) => u.baseCost))),
+    UPDATED: new Date().toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' }),
     ELITE_PRICE: price(STRUCT_ORDERS.elite.cost),
     NUKE_PRICE: price(NUKE.cost),
-    BUILDER_BACK: String(BUILD.builderRespawn),
+    SKINS: String(skins.length),
+    SKIN_STANDARD: 'Standard',
+    ...Object.fromEntries(skins.map((item) => [`SKIN_${item.finish!.toUpperCase()}`, item.set!])),
     BOARD_TEAMS: starts('teams', 'The board with two players of the same team in each corner'),
     BOARD_FFA: starts('ffa', 'The board with one player in each corner'),
     ...Object.fromEntries(units.flatMap(([k, t]) => [[k, UNIT_STATS[t].name], [`${k}_ABOUT`, UNIT_STATS[t].blurb]])),

@@ -40,6 +40,8 @@ export const SAFE = {
   right: 60,
   get top() { return 185 * uiScale(); },
   get bottom() { return 250 * uiScale(); },
+  /** An arrow to something out of sight stays above the clock and the signals too, which stand on the minimap. */
+  get arrows() { return 300 * uiScale(); },
 };
 
 /** Draws world markers for the current step. `time` is seconds, used only for animation. */
@@ -146,11 +148,11 @@ function drawLabel(ctx: CanvasRenderingContext2D, x: number, y: number, text: st
 function drawEdgeArrow(ctx: CanvasRenderingContext2D, cam: Camera, tx: number, ty: number, col: string, label: string | undefined, theme: TutorialTheme, time: number): void {
   // aim from the middle of the HUD-free area and stop at its edge
   const cx = (SAFE.left + cam.w - SAFE.right) / 2;
-  const cy = (SAFE.top + cam.h - SAFE.bottom) / 2;
+  const cy = (SAFE.top + cam.h - SAFE.arrows) / 2;
   const dx = tx - cx;
   const dy = ty - cy;
   const sx = ((cam.w - SAFE.left - SAFE.right) / 2) / Math.max(1e-6, Math.abs(dx));
-  const sy = ((cam.h - SAFE.top - SAFE.bottom) / 2) / Math.max(1e-6, Math.abs(dy));
+  const sy = ((cam.h - SAFE.top - SAFE.arrows) / 2) / Math.max(1e-6, Math.abs(dy));
   const s = Math.min(sx, sy, 1);
   const bob = Math.sin(time * 5) * 4;
   const ang = Math.atan2(dy, dx);
