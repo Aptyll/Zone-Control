@@ -25,15 +25,46 @@ export const uiScale = (): number => scale;
 /** Pixels that a picture in the HUD needs for each HUD pixel to be as sharp as the screen. */
 export const sharpness = (): number => Math.min(3, (window.devicePixelRatio || 1) * scale);
 
+/** Sizes that edges and lines of the HUD hang on (style.css). They are rounded to whole pixels of the screen, so that all of them are sharp. */
+const EDGES = ['--half', '--thin', '--thick', '--cut', '--cell', '--unit', '--panel', '--tab', '--ledge'];
+
+/** The nearest size in the HUD that fills whole pixels of the screen, at least one. `dots` is how many of them one HUD pixel has. */
+export const wholeDots = (px: number, dots: number): number => Math.max(1, Math.round(px * dots)) / dots;
+
+/**
+ * Whether the browser can lay the HUD out at its real size (`zoom`) and counts positions and the conditions of containers
+ * in it like in a scaled one. Where it cannot, the finished HUD is scaled like a picture, which blurs its lines a little.
+ */
+function canZoom(): boolean {
+  const box = document.createElement('div');
+  box.style.cssText = 'position:absolute;visibility:hidden;width:100px;height:1px;zoom:2;container:zooming/size';
+  box.innerHTML = '<style>#zooming{display:block;width:9px;height:1px}@container zooming (max-width:150px){#zooming{width:10px}}</style><i id="zooming"></i>';
+  document.body.append(box);
+  const probe = box.lastElementChild as HTMLElement;
+  const can = probe.offsetWidth === 10 && Math.round(probe.getBoundingClientRect().width) === 20;
+  box.remove();
+  return can;
+}
+
 /** Keeps the HUD at the chosen size. `onChange` runs now and whenever the size changes. */
 export function applyUiScale(hud: HTMLElement, onChange: (scale: number) => void): void {
-  let first = true;
+  let shown = '';
+  const base = getComputedStyle(document.documentElement);
+  const zooms = canZoom();
+  hud.classList.toggle('zooms', zooms);
   const update = () => {
     const next = scaleFor(interfaceSize.value, window.innerWidth, window.innerHeight);
-    if (next === scale && !first) return;
-    first = false;
+    // in pixels, because Safari compares the conditions of a zoomed container that is 100% wide with the wrong size
+    const [width, height] = [window.innerWidth, window.innerHeight].map((v) => `${v / next}px`);
+    if (zooms) Object.assign(hud.style, { width, height });
+    hud.style.setProperty('--room', width);
+    const dots = next * (window.devicePixelRatio || 1);
+    if (shown === `${next} ${dots}`) return;
+    shown = `${next} ${dots}`;
     scale = next;
     hud.style.setProperty('--ui', String(scale));
+    hud.style.setProperty('--dot', `${1 / dots}px`);
+    for (const name of EDGES) hud.style.setProperty(name, `${wholeDots(parseFloat(base.getPropertyValue(name)), dots)}px`);
     onChange(scale);
   };
   window.addEventListener('resize', update);

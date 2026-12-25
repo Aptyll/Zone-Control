@@ -69,7 +69,8 @@ const DIAMOND = [[0, -1.25], [1, 0], [0, 1.25], [-1, 0]] as const;
 
 export class Minimap {
   readonly canvas: HTMLCanvasElement;
-  readonly size: number;
+  /** Its width in HUD pixels. */
+  size = 224;
   private ctx: CanvasRenderingContext2D;
   private bg = document.createElement('canvas');
   private live = document.createElement('canvas');
@@ -84,18 +85,16 @@ export class Minimap {
   /** Visible units by owner, to draw one color at a time. */
   private seen: number[][] = [];
 
-  constructor(canvas: HTMLCanvasElement, size = 220) {
+  constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
-    this.size = size;
-    canvas.style.width = `${size}px`;
-    canvas.style.height = `${size}px`;
     this.ctx = canvas.getContext('2d')!;
     this.setScale(1);
   }
 
-  /** Keeps the picture sharp when the HUD is enlarged. */
+  /** Fills its place in the console with whole pixels of the screen, now that the HUD has this scale. */
   setScale(scale: number): void {
     this.dpr = Math.min(3, (window.devicePixelRatio || 1) * scale);
+    this.size = parseFloat(getComputedStyle(this.canvas).width) || this.size;
     for (const c of [this.canvas, this.bg, this.live]) c.width = c.height = Math.round(this.size * this.dpr);
     this.redraw();
   }
