@@ -95,6 +95,11 @@ export class Setting<T extends boolean | number | string> {
     for (const f of this.watchers) f(v);
   }
 
+  /** A value from somewhere else, such as a saved copy of the profile. A wrong one changes nothing. */
+  take(v: unknown): void {
+    if (this.valid(v)) this.set(v);
+  }
+
   reset(): void {
     this.set(this.def.default);
   }
@@ -108,6 +113,14 @@ export class Setting<T extends boolean | number | string> {
 }
 
 export type AnySetting = Setting<boolean> | Setting<number> | Setting<string>;
+
+/** Everything the player changed, to save it somewhere else. `fillSettings` takes it. */
+export const settingsData = (): Record<string, unknown> => ({ ...saved });
+
+/** Takes settings from such data, except for those that were changed in this browser and those in `not`. */
+export function fillSettings(data: Record<string, unknown>, not: readonly string[]): void {
+  for (const s of ALL) if (saved[s.def.id] === undefined && !not.includes(s.def.id)) s.take(data[s.def.id]);
+}
 
 /** Every setting, in the order the screen shows them. */
 export const ALL: AnySetting[] = [];

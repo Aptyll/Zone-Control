@@ -21,7 +21,7 @@
   --you-dim: color-mix(in srgb, var(--you) 45%, #14171b);
   --you-fill: color-mix(in srgb, var(--you) 20%, #1c2024);
   /* up to the upper edge of the tabs */
-  --console: 172px;
+  --console: 182px;
   /* height of the resources at the top right; the scoreboard hangs below them */
   --res-h: 28px;
   --ui: 1;
@@ -125,21 +125,12 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
 
 #modebar { position: absolute; left: 50%; top: 110px; transform: translateX(-50%); padding: 8px 16px; border-radius: 3px; background: var(--plate); border: 1px solid var(--seam); box-shadow: inset 3px 0 0 var(--bad); font-size: 16px; pointer-events: none !important; }
 
-/* as wide as the selection panel below it. fitTabs in ui/hud.ts shortens the tabs when they need more room than that. */
-#tabs { position: absolute; left: 252px; right: 420px; bottom: 132px; display: flex; gap: 3px; pointer-events: none !important; }
-#tabs.short .tab > span:not(.ico) { display: none; }
-#tabs.tiny { gap: 1px; }
-#tabs.tiny .tab { gap: 4px; padding: 0 5px; }
-.tab {
-  display: flex; flex: none; pointer-events: auto; align-items: center; gap: 7px; height: 37px; padding: 0 13px 0 9px; border-radius: 3px 3px 0 0; border: 1px solid var(--seam); border-bottom: 0;
-  background: var(--well); color: var(--muted); font: 600 15px var(--font); cursor: pointer; white-space: nowrap;
-}
-.tab b { font: 700 18px var(--font); color: #fff; font-variant-numeric: tabular-nums; }
-.tab b:empty { display: none; }
-.tab:hover { background: var(--key); color: var(--text); }
-.tab.on { background: var(--plate); color: #fff; box-shadow: inset 0 3px 0 var(--you); }
-.tab.idle kbd { background: #6b5510; border-color: var(--warn); }
-.tab .icon { width: 24px; height: 24px; }
+/* health, in the colors of the bars on the board, or work in progress. parts.ts fills it */
+.bar { height: 8px; background: var(--seam); border: 1px solid var(--seam); overflow: hidden; }
+.bar i { display: block; height: 100%; background: linear-gradient(#a6e84a, #7fbf2c); }
+.bar[data-level='mid'] i { background: linear-gradient(#ffe95c, #d6b92c); }
+.bar[data-level='low'] i { background: linear-gradient(#ff7a4d, #e0461a); }
+.bar[data-level='work'] i { background: var(--you); }
 .ico { display: inline-flex; line-height: 0; color: var(--you); }
 
 #cmdcard { position: absolute; right: 10px; bottom: 10px; width: 402px; min-height: 212px; padding: 6px 10px 10px; }
@@ -184,10 +175,10 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
 .cmd.aiming { background: var(--you-fill); box-shadow: inset 0 0 0 2px var(--you); color: #fff; }
 .cmd.danger.aiming { background: #55303a; box-shadow: inset 0 0 0 2px var(--bad); }
 /* just pressed, with the mouse or with its key */
-.cmd.pressed, .tab.pressed { background: var(--well); transform: translateY(1px); }
+.cmd.pressed { background: var(--well); transform: translateY(1px); }
 .cmd.pressed { box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7); }
 .cmd.pressed.aiming { box-shadow: inset 0 0 0 2px var(--you), inset 0 3px 7px rgba(0, 0, 0, 0.7); }
-.cmd.pressed kbd, .tab.pressed kbd { background: var(--text); color: var(--well); }
+.cmd.pressed kbd { background: var(--text); color: var(--well); }
 .why { color: var(--warn); }
 #tooltip .on { color: var(--warn); }
 .flash-ok { animation: flashOk 0.4s; }
@@ -259,7 +250,6 @@ table.stats td:first-child { text-align: left; font-weight: 700; }
 @container hud (min-width: 1500px) { #hint { bottom: calc(var(--console) + 16px); } }
 @container hud (max-width: 1000px) {
   #cmdcard { width: 330px; }
-  #tabs { right: 348px; }
 }
 /* short windows (a laptop with browser bars): tighten the full screens so the main button stays in view */
 @container hud (max-height: 880px) {

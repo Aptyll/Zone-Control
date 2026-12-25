@@ -1,0 +1,47 @@
+/* The groups above the selection panel (tabs.ts). Guide: docs/visuals/hud.md. */
+#tabs { position: absolute; left: 252px; right: 424px; bottom: 137px; display: flex; gap: 4px; pointer-events: none !important; }
+.tab {
+  --text: 60px;
+  position: relative; flex: none; display: grid; grid-template: 'key icon count' 19px 'key icon name' 15px / auto 26px var(--text); align-content: center; align-items: center; column-gap: 9px;
+  height: 42px; padding: 0 9px; overflow: hidden; pointer-events: auto; cursor: pointer; text-align: left;
+  border: 1px solid var(--seam); border-radius: 3px; background: rgba(24, 28, 32, 0.88); color: #a9b3bf;
+}
+.tab[data-tab='1'] { --text: 36px; }
+.tab[data-tab='2'], .tab[data-tab='3'] { --text: 52px; }
+.tab kbd { grid-area: key; padding: 0 0.3em; min-width: 19px; font: 700 13px/18px var(--font); }
+.tab .ico { grid-area: icon; }
+.tab .icon, .tab canvas { display: block; width: 26px !important; height: 26px !important; }
+.tab b { grid-area: count; font: 700 18px/19px var(--font); color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tab b small { margin-left: 4px; font-size: 14px; color: var(--muted); }
+.tab .name { grid-area: name; font: 600 13px/14px var(--font); white-space: nowrap; }
+/* no number: the name takes its place */
+.tab b:empty { display: none; }
+.tab b:empty + .name { grid-row: 1 / 3; font-size: 15px; }
+.tab .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; border: 0; }
+.tab:hover { background: var(--key); color: var(--text); }
+.tab.on { background: color-mix(in srgb, var(--you) 24%, #1b2025); color: #fff; box-shadow: inset 0 2px 0 var(--you); }
+
+.tab[data-mood='idle'] kbd { background: #6b5510; border-color: var(--warn); }
+.tab[data-mood='idle'] .ico, .tab[data-mood='idle'] b { color: var(--warn); }
+.tab[data-mood='none'] .ico, .tab[data-mood='none'] .name { opacity: 0.45; }
+.tab[data-mood='alarm'] { border-color: #a33d42; background: rgba(64, 30, 34, 0.92); }
+.tab[data-mood='alarm'] .name { color: #ff8b8b; }
+.tab[data-tab='5'][data-mood='none'] { display: none; }
+
+/* just pressed, with the mouse or with its key */
+.tab.pressed { background: var(--well); transform: translateY(1px); }
+.tab.pressed kbd { background: var(--text); color: var(--well); }
+
+@container hud (max-width: 1000px) { #tabs { right: 352px; } }
+/* narrow windows, see fit() */
+#tabs.short .tab, #tabs.tiny .tab { width: 74px; height: 46px; padding: 0; grid-template: 'icon count' 26px 'name name' 15px / auto auto; justify-content: center; column-gap: 6px; }
+#tabs.short kbd, #tabs.tiny kbd { position: absolute; left: 3px; top: 3px; min-width: 15px; font: 700 11px/14px var(--font); }
+#tabs.short .icon, #tabs.short canvas, #tabs.tiny .icon, #tabs.tiny canvas { width: 22px !important; height: 22px !important; }
+#tabs.short .ico, #tabs.tiny .ico { padding-left: 14px; }
+#tabs.short b, #tabs.tiny b { font-size: 16px; }
+#tabs.short small, #tabs.tiny small { margin-left: 2px; font-size: 12px; }
+#tabs.short .name { grid-row: 2; font-size: 13px; text-align: center; }
+#tabs.tiny .tab { width: 63px; height: 34px; column-gap: 3px; }
+#tabs.tiny .icon, #tabs.tiny canvas { width: 18px !important; height: 18px !important; }
+#tabs.tiny b { font-size: 15px; }
+#tabs.tiny .name, #tabs.tiny small { display: none; }

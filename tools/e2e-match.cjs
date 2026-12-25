@@ -2,7 +2,7 @@
 // Usage: NODE_PATH=$(npm root -g) node tools/e2e-match.cjs [url] [outDir] [maxRealSeconds]
 const { chromium } = require('playwright');
 (async () => {
-  const url = process.argv[2] || 'http://localhost:5173/?autostart=normal&seed=2&debug';
+  const url = process.argv[2] || 'http://localhost:5173/?autostart=normal&seed=2';
   const out = process.argv[3] || '.';
   const maxS = Number(process.argv[4] || 600);
   const browser = await chromium.launch();

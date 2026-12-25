@@ -64,14 +64,27 @@ Badges for signals are small bunker roofs: an octagon in the sender's color with
 | Main menu | `src/menu/menu.css`, see [menus.md](../design/menus.md) |
 | Tutorial panel | `src/tutorial/tutorial.css` |
 | Selection panel | `src/ui/selection.ts`, `src/ui/selection.css`, `src/ui/roster.ts` |
+| Tabs | `src/ui/tabs.ts`, `src/ui/tabs.css` |
 | Icons | `src/ui/icons.ts` |
 | Scoreboard | `src/ui/scoreboard.ts` and `scoreboard.css` |
 | Signals and everything about the partner | `src/team/` |
 | Minimap picture | `src/render/minimap.ts` |
 
-## Tabs in narrow windows
+## Tabs
 
-The tabs above the selection panel must never reach the orders. `fitTabs` in `hud.ts` measures them and, only when they do not fit, drops the names (still in the tooltips) and then the spacing. It measures because the width depends on counts, remapped keys and the interface size, so do not replace it with a window width.
+`src/ui/tabs.ts` with `tabs.css`. One tab per group: its key as a key cap (the same picture the tips use), its icon, how many there are, and its name. The rest only shows when the player needs it:
+
+| Sign | Meaning |
+| --- | --- |
+| A line at the bottom, green to red | The group is hurt: average health of the army, or the weakest bunker |
+| A line in the player's color, and a percentage | How far the Builder is with what it builds |
+| `+1` | A bunker under construction |
+| Yellow "Idle" | The Builder waits for a job |
+| `5s` | The Builder died, and a new one comes in that many seconds |
+| A dark red tab | Somebody in the group is under fire **where the player is not looking**. Pressing its key twice shows the place |
+
+- A tab keeps its width and its elements for the whole match, so nothing moves under the mouse. Make a column wide enough for the longest text it can hold.
+- The tabs must never reach the orders. `fit()` measures them and, only when they do not fit, moves the name below the number, and in the tightest windows drops it (the tooltip keeps it). It measures because the width depends on remapped keys and the interface size, so do not replace it with a window width.
 
 ## Checking a change
 

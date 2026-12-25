@@ -16,10 +16,13 @@ export type OrderType = (typeof Order)[keyof typeof Order];
 
 /** A stop on a unit's planned route. */
 export interface Waypoint {
+  /** Where everybody in the group is going. They share the way there. */
   x: number;
   y: number;
+  /** This unit's own place around it. */
+  spotX: number;
+  spotY: number;
   attack: boolean;
-  group: number;
 }
 
 export class Unit {
@@ -37,6 +40,7 @@ export class Unit {
   facing = 0;
   hp = 0;
   radius = 0.5;
+  readonly half = 0; // see Body in targeting.ts
   cooldown = 0; // ticks until next shot
   slowUntil = 0; // tick
   slowFactor = 1;
@@ -44,12 +48,17 @@ export class Unit {
   inside = -1; // id of the bunker this unit is garrisoned in
 
   order: OrderType = Order.Idle;
-  goalX = 0;
+  goalX = 0; // where the whole group is going, see Waypoint
   goalY = 0;
+  spotX = 0;
+  spotY = 0;
   field: FlowField | null = null;
-  group = 0; // order group id for arrival propagation
-  groupSize = 1;
-  arrived = false;
+  /** Sees its place, and walks straight there. */
+  direct = false;
+  /** Where it was up to a second ago, to notice that it gets nowhere. */
+  markX = 0;
+  markY = 0;
+  markTick = 0;
   /** Where to go after the current move order. */
   path: Waypoint[] = [];
   /** Patrolling: each stop goes back to the end of the path once reached. */
@@ -98,6 +107,7 @@ export class Structure {
   y: number;
   half: number;
   look: number; // half the width it is drawn and clicked at
+  readonly radius = 0; // see Body in targeting.ts
   hp: number;
   maxHp: number;
   built: boolean;
@@ -111,12 +121,12 @@ export class Structure {
   morphLeft = 0; // ticks
   rallyX = -1;
   rallyY = -1;
-  rallyGroup = 0;
   /** Further stops after the rally point. */
-  rallyPath: Array<{ x: number; y: number; group: number }> = [];
+  rallyPath: Array<{ x: number; y: number }> = [];
   expiresTick = -1; // sentry turrets burn out
   cooldown = 0; // sentry turret: ticks until the next shot
   target = -1;
+  targetIsStruct = false;
   aim = 0; // sentry turret: world angle of the gun
   ring = 0;
   lastHitTick = -9999;

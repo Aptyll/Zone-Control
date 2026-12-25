@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "headless": "tsx tools/headless.ts",
+    "movement": "tsx tools/movement.ts",
     "match-server": "tsx tools/match-server.ts",
     "capture": "node scripts/capture/capture.cjs"
   },
