@@ -171,7 +171,7 @@ export class SiegeArt {
       const u = w.units[i];
       if (!u.alive || u.type !== UT.Howitzer) continue;
       const visible = game.unitVisible(i);
-      this.howitzer(u, now, alpha, dt, team[u.owner], wardrobe.row(u.owner, UT.Howitzer), visible, onView, game.unitSensorOnly(i), u.hp / w.maxHp(u.owner, u.type),
+      this.howitzer(u, now, alpha, dt, team[u.owner], wardrobe.skin(u.owner, UT.Howitzer), visible, onView, game.unitSensorOnly(i), u.hp / w.maxHp(u.owner, u.type),
         u.target < 0 ? null : u.targetIsStruct ? w.structures[u.target] : w.units[u.target]);
     }
     for (const [id, r] of this.rigs) if (r.seen !== this.frame) this.rigs.delete(id);

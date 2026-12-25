@@ -12,20 +12,21 @@ Noah, 2026-12-24: "a profile picture and maybe a loot system where you can colle
 | The level bar and the crate after a match, on the last card of the tutorial, and on the first page | Built |
 | 30 profile pictures: soldiers, armored animals and things of the arena. Nine come from milestones | Built |
 | In online matches everybody sees the skins and pictures of the others | Built |
-| Special skins with their own armor | Next |
+| Special skins with their own armor, as legendary items | The first one is built: the Knight Trooper ([../visuals/skins.md](../visuals/skins.md#special-skins)) |
 
 ## Rules
 
 1. **Looks only.** No item changes a number in the simulation, and none may make a unit harder to see or to recognize than its standard look.
 2. **One bar.** Playing fills one level bar. Every level gives one crate. There are no second currencies, no shop, no keys and nothing that runs out.
 3. **A crate is a choice, not a gamble.** It shows three items and the player takes one. It never holds something they already have, and what they leave behind can come back. While there are both, it always has a skin and a picture.
-4. **Pay for playing to the end, not for playing selfishly.** Points come from real time played, plus a win bonus. Kills and minerals pay nothing, or people would play worse for their partner to earn more. Leaving an online match pays nothing; leaving a match against computers pays for the time.
-5. **A new player opens a crate within minutes.** Finishing the tutorial is worth exactly the first level. The first crate has a skin for a Trooper, a Raider and a Brute, because those come first in the very next match, and one of them is rare.
-6. **Computer players wear the standard look**, so a new player learns the standard shapes first.
+4. **The best things come at a known time, not by luck.** The crate of every fifth level has a legendary item in it, next to a skin and a picture, while there are any left to get. The page says which level is next. If the player takes something else, it comes back five levels later.
+5. **Pay for playing to the end, not for playing selfishly.** Points come from real time played, plus a win bonus. Kills and minerals pay nothing, or people would play worse for their partner to earn more. Leaving an online match pays nothing; leaving a match against computers pays for the time.
+6. **A new player opens a crate within minutes.** Finishing the tutorial is worth exactly the first level. The first crate has a skin for a Trooper, a Raider and a Brute, because those come first in the very next match, and one of them is rare.
+7. **Computer players wear the standard look**, so a new player learns the standard shapes first.
 
 ## How much it pays
 
-10 points a minute (up to 45 minutes) and 100 for a win. Levels take 100, 150, 200, 250 and then 300 points each. A 20 minute win is 300 points, about one crate; a 20 minute defeat is two thirds of one. These are starting values, not tested with players. Matches played before the collection existed count once.
+10 points a minute (up to 45 minutes) and 100 for a win. Levels take 100, 150, 200, 250 and then 300 points each. A 20 minute win is 300 points, about one crate; a 20 minute defeat is two thirds of one. So level 5, and with it the first legendary skin, comes after two or three matches, and the next one after about six more. These are starting values, not tested with players. Matches played before the collection existed count once.
 
 ## The page
 
@@ -43,16 +44,16 @@ None of these is a large button: "Play again", "Play a real match" and "Play" st
 
 ## Opening a crate
 
-`crateShow.ts` moves it, `crateLayer.ts` has the words and buttons. The crate drops in, its front falls open, and what is in it comes out onto three tiles, the largest in the middle: soldiers run, and a picture flies out as a plaque that turns around once. The player picks one: the others go back inside, the crate leaves, and the camera goes to the one that stays. It is worn at once, and one click takes the old look back.
+`crateShow.ts` moves it, `crateLayer.ts` has the words and buttons. The crate drops in, its front falls open, and what is in it comes out onto three tiles, the largest in the middle: soldiers run, and a picture flies out as a plaque that turns around once. Something legendary has the middle for itself: it waits in the dark until the others stand, then walks out slowly with a sound of its own while the camera comes a little closer. The player picks one: the others go back inside, the crate leaves, and the camera goes to the one that stays. It is worn at once, and one click takes the old look back.
 
-- About two seconds from the button to the choice. A click anywhere skips even that, and so does turning off Screen shake.
+- About two and a half seconds from the button to the choice, one more with something legendary. A click anywhere skips even that, and so does turning off Screen shake.
 - "Decide later" and Esc lose nothing: the crate waits with the same three items.
 - How rare something is shows as one to three small diamonds, not as a color, because colors belong to players.
 - No spinning wheel, no near misses, no countdown, no flashing lights: it is a choice, so it should look like one.
 
 ## Items
 
-`src/collection/catalog.ts` lists them all. It is plain data that needs no browser. Skins come in sets: a finish has a skin for every unit type, so a whole army can match. An id such as `brute.frost` or `pic.trooper` is saved in browsers and sent to other players: **never rename or reuse one.** Three tiers, `common`, `rare` and `legendary`, decide how often an item is in a crate.
+`src/collection/catalog.ts` lists them all. It is plain data that needs no browser. Skins come in sets: a finish has a skin for every unit type, so a whole army can match. A special skin is for one unit only. An id such as `brute.frost` or `pic.trooper` is saved in browsers and sent to other players: **never rename or reuse one.** Three tiers, `common`, `rare` and `legendary`, decide how often an item is in a crate.
 
 An item comes from one place, `from`: everybody has it from the `start`, it is in a `crate`, or a `milestone` gives it. The ones for milestones are never in a crate, so whoever wears the Dragon has won on Hard. Nothing about them is saved here: a player has the picture while they have the milestone ([player-profile.md](player-profile.md#milestones)), so somebody who reached it before the picture existed has it at once.
 
@@ -91,7 +92,7 @@ From `src/collection`: `myPicture()`, `pictureEl(id, px)`, `playerFace(game, pla
 ## Checking a change
 
 - `npx vitest run tests/collection.test.ts`
-- `node tools/collection-e2e.cjs http://localhost:5199/ [screenshotDir]`: a new player, the tutorial, crates, wearing and taking off, a match and its end. 15 seconds; with `RENDERER=three` about two minutes without a graphics card, so run `PARTS=new,crates` and `PARTS=tutorial,match` at the same time.
+- `node tools/collection-e2e.cjs http://localhost:5199/ [screenshotDir]`: a new player, the tutorial, crates, wearing and taking off, a legendary skin, a match and its end. 20 seconds; with `RENDERER=three` about three minutes without a graphics card, so run `PARTS=new,crates`, `PARTS=tutorial,match` and `PARTS=legend` at the same time.
 
 ## Profile pictures
 

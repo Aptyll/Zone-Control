@@ -1,14 +1,16 @@
 import { existsSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { COLLECTION } from '../src/config';
-import { FIRST_PICTURE, ITEMS, SKIN_UNITS, SLOTS, findItem, honorOf, pictureIn, skinsIn, unitOf, type Item, type Slot } from '../src/collection/catalog';
-import { rollCrate } from '../src/collection/crate';
+import { FIRST_PICTURE, ITEMS, SKIN_UNITS, SLOTS, findItem, honorOf, isLegendary, pictureIn, skinsIn, unitOf, type Item, type Slot } from '../src/collection/catalog';
+import { FIRST_LEVEL, rollCrate } from '../src/collection/crate';
 import { CrateShow, inRow } from '../src/collection/crateShow';
 import { levelAt, payFor } from '../src/collection/points';
 import { Turntable } from '../src/collection/turntable';
 import { findMilestone } from '../src/profile/milestones';
 import { screenShake } from '../src/settings/list';
 import { FINISHES } from '../src/render/three/forge/skins/finishes';
+import { SPECIALS } from '../src/render/three/forge/skins/specials';
+import type { IsHere } from '../src/render/three/studio/studio';
 
 const item = (id: string, slot: Slot, tier: Item['tier'] = 'common'): Item => ({ id, name: id, slot, tier, from: 'crate' });
 
@@ -41,8 +43,13 @@ describe('catalog', () => {
 
   it('has a skin of every finish for every unit, so that a whole army can match', () => {
     const skins = ITEMS.filter((i) => i.slot !== 'picture');
-    for (const u of SKIN_UNITS) expect(skins.filter((i) => unitOf(i.slot) === u).map((i) => i.finish).sort(), u).toEqual(Object.keys(FINISHES).sort());
+    for (const u of SKIN_UNITS) expect(skins.filter((i) => unitOf(i.slot) === u && !isLegendary(i)).map((i) => i.finish).sort(), u).toEqual(Object.keys(FINISHES).sort());
     expect(new Set(skins.map((i) => i.name)).size).toBe(skins.length);
+  });
+
+  it('has every special skin for the unit it was made for, and they are the legendary ones', () => {
+    const special = ITEMS.filter((i) => i.slot !== 'picture' && isLegendary(i));
+    expect(Object.fromEntries(special.map((i) => [i.finish, unitOf(i.slot)]))).toEqual(SPECIALS);
   });
 
   it('reads what another player shows, and passes over what it does not know', () => {
@@ -92,7 +99,7 @@ describe('crates', () => {
   it('offers a skin and a picture, all different and for different units', () => {
     const random = dice();
     for (let i = 0; i < 200; i++) {
-      const crate = rollCrate(pool, false, random);
+      const crate = rollCrate(pool, 3, random);
       expect(new Set(crate).size).toBe(COLLECTION.choices);
       expect(crate[0].slot).not.toBe('picture');
       expect(crate[1].slot).toBe('picture');
@@ -105,7 +112,7 @@ describe('crates', () => {
     const all = ITEMS.filter((i) => i.from === 'crate');
     const rare = new Set<string>();
     for (let i = 0; i < 100; i++) {
-      const crate = rollCrate(all, true, random);
+      const crate = rollCrate(all, FIRST_LEVEL, random);
       expect(crate.map((c) => c.slot)).toEqual(COLLECTION.firstCrate.map((u) => `skin.${u}`));
       expect(crate.filter((c) => c.tier === 'rare')).toHaveLength(1);
       rare.add(crate.find((c) => c.tier === 'rare')!.slot);
@@ -113,21 +120,35 @@ describe('crates', () => {
     expect(rare.size).toBe(3);
   });
 
+  it('has a legendary item beside a skin and a picture every few levels, while there are any', () => {
+    const random = dice();
+    const all = ITEMS.filter((i) => i.from === 'crate');
+    for (let k = 1; k < 50; k++) {
+      const crate = rollCrate(all, k * COLLECTION.legendaryEvery, random);
+      expect(crate.some(isLegendary)).toBe(true);
+      expect(crate.filter((c) => c.slot === 'picture')).toHaveLength(1);
+      expect(new Set(crate.map((c) => c.slot)).size).toBe(COLLECTION.choices);
+      expect(rollCrate(all.filter((i) => !isLegendary(i)), k * COLLECTION.legendaryEvery, random)).toHaveLength(COLLECTION.choices);
+    }
+  });
+
   it('gives what is left when there is little left', () => {
-    expect(rollCrate(pool.slice(-2), false, dice())).toHaveLength(2);
-    expect(rollCrate(pool.slice(-3), true, dice())).toHaveLength(3);
-    expect(rollCrate([], false, dice())).toEqual([]);
+    expect(rollCrate(pool.slice(-2), 3, dice())).toHaveLength(2);
+    expect(rollCrate(pool.slice(-3), FIRST_LEVEL, dice())).toHaveLength(3);
+    expect(rollCrate([], 3, dice())).toEqual([]);
   });
 
   it('holds common items more often than legendary ones', () => {
     const random = dice();
     const n = { common: 0, rare: 0, legendary: 0 };
-    for (let i = 0; i < 2000; i++) n[rollCrate(pool.slice(0, 6), false, random)[0].tier]++;
+    for (let i = 0; i < 2000; i++) n[rollCrate(pool.slice(0, 6), 3, random)[0].tier]++;
     expect(n.common / n.legendary).toBeGreaterThan(4);
   });
 });
 
 const frame = () => ({ x: 0, y: 0, width: 1280, height: 500 });
+const allHere = () => true;
+const noArmor: IsHere = ({ finish }) => finish !== 'knight';
 
 describe('opening a crate', () => {
   const crate = (...ids: string[]) => inRow(ids.map((id) => findItem(id)!));
@@ -136,9 +157,9 @@ describe('opening a crate', () => {
     heard.length = 0;
     const show = new CrateShow(items, frame, (what) => heard.push(what));
     /** Lets time pass, and returns what is to be seen. */
-    const run = (seconds: number) => {
-      let shot = show.act(1 / 60);
-      for (let t = 1 / 60; t < seconds; t += 1 / 60) shot = show.act(1 / 60);
+    const run = (seconds: number, isHere: IsHere = allHere) => {
+      let shot = show.act(1 / 60, isHere);
+      for (let t = 1 / 60; t < seconds; t += 1 / 60) shot = show.act(1 / 60, isHere);
       return shot;
     };
     return { show, run };
@@ -162,6 +183,31 @@ describe('opening a crate', () => {
       for (const { x, z } of [...figures, ...plaques!]) expect(tiles!.filter((t) => Math.hypot(t.x - x, t.z - z) < 0.01)).toHaveLength(1);
       tiles!.slice(1).forEach((t, i) => expect(t.x - t.half).toBeGreaterThan(tiles![i].x + tiles![i].half));
     }
+  });
+
+  it('lets a legendary one out last, in the middle', () => {
+    const items = crate('trooper.knight', 'howitzer.frost', 'pic.fox');
+    expect(items[1].id).toBe('trooper.knight');
+    const { show, run } = open(items);
+    const order: string[] = [];
+    for (let frames = 0; frames < 5 * 60; frames++) {
+      run(1 / 60);
+      for (const p of show.prizes) if (p.way >= 1 && !order.includes(p.item.id)) order.push(p.item.id);
+    }
+    expect(order).toHaveLength(3);
+    expect(order[2]).toBe('trooper.knight');
+    expect(heard).toEqual(['land', 'open', 'legend']);
+  });
+
+  it('waits for the armor of a special skin, but not forever', () => {
+    const { show, run } = open(crate('trooper.knight', 'raider.frost', 'pic.fox'));
+    run(2, noArmor);
+    expect(heard).toEqual([]);
+    run(4.5);
+    expect(show.settled).toBe(true);
+    const slow = open(crate('trooper.knight', 'raider.frost', 'pic.fox'));
+    slow.run(12, noArmor);
+    expect(slow.show.settled).toBe(true);
   });
 
   it('keeps one, sends the others back and flies off', () => {
@@ -196,9 +242,9 @@ describe('opening a crate', () => {
 describe('the turntable', () => {
   const stand = () => {
     const table = new Turntable(frame);
-    const run = (seconds: number) => {
-      let shot = table.act(1 / 60);
-      for (let t = 1 / 60; t < seconds; t += 1 / 60) shot = table.act(1 / 60);
+    const run = (seconds: number, isHere: IsHere = allHere) => {
+      let shot = table.act(1 / 60, isHere);
+      for (let t = 1 / 60; t < seconds; t += 1 / 60) shot = table.act(1 / 60, isHere);
       return shot;
     };
     return { table, run };
@@ -213,6 +259,16 @@ describe('the turntable', () => {
     const after = run(1).plaques!;
     expect(after.map((p) => p.picture)).toEqual(['pic.wolf']);
     expect(Math.abs(after[0].yaw - yaw)).toBeLessThan(0.5);
+  });
+
+  it('leaves a unit in its old look until the armor of a special skin is here', () => {
+    const { table, run } = stand();
+    table.show({ unit: 'trooper', finish: 'tiger' });
+    expect(run(1).wipe).toBeUndefined();
+    table.show({ unit: 'trooper', finish: 'knight' });
+    expect(run(2, noArmor).wipe).toMatchObject({ height: 0, before: [{ finish: 'tiger' }] });
+    expect(run(0.1).wipe!.height).toBeGreaterThan(0);
+    expect(run(1)).toMatchObject({ figures: [{ finish: 'knight' }], wipe: undefined });
   });
 
   it('lets a unit run in while the picture flies off', () => {
@@ -292,6 +348,18 @@ describe('store', () => {
     const t = await load();
     t.choose('picture', win);
     expect([t.owns(win), t.myPicture(), t.owns(honorOf('win-hard')!.id)]).toEqual([true, win, false]);
+  });
+
+  it('says which level brings the next legendary item', async () => {
+    const every = COLLECTION.legendaryEvery;
+    const next = async (start: object) => {
+      fakeStorage(JSON.stringify(start));
+      return (await load()).legendaryLevel();
+    };
+    expect(await next({})).toBe(every);
+    expect(await next({ opened: every - 2 })).toBe(every); // the crate that comes with it is not open yet
+    expect(await next({ opened: every - 1 })).toBe(2 * every);
+    expect(await next({ owned: Object.fromEntries(ITEMS.filter(isLegendary).map((i) => [i.id, 1])) })).toBeNull();
   });
 
   it('pays a match once, and the rest when somebody comes back and finishes it', async () => {

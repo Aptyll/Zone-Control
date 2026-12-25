@@ -11,7 +11,7 @@ import bmesh
 from mathutils import Matrix, Vector, Euler
 from mathutils.bvhtree import BVHTree
 
-MATS = ['paint', 'metal', 'dark', 'steel', 'white', 'glow', 'rubber', 'heat', 'paint2']
+MATS = ['paint', 'metal', 'dark', 'steel', 'white', 'glow', 'rubber', 'heat', 'paint2', 'brass']
 MI = {n: i for i, n in enumerate(MATS)}
 
 

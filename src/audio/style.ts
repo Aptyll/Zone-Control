@@ -55,6 +55,7 @@ export const MIX: Record<SoundName, MixEntry> = {
   gift: { gain: 0.2, gap: 0.2, voices: 1 },
   crateLand: { gain: 0.42, gap: 0.3, voices: 1 },
   crateOpen: { gain: 0.34, gap: 0.3, voices: 1 },
+  crateLegend: { gain: 0.34, gap: 0.3, voices: 1 },
   crateLeave: { gain: 0.16, gap: 0.3, voices: 1 },
   crateKeep: { gain: 0.32, gap: 0.3, voices: 1 },
   callAttack: { gain: 0.26, gap: 0.3, voices: 1 },
