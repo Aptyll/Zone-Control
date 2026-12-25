@@ -93,6 +93,7 @@ export class Unit {
   inRange = false; // it stands and shoots at its target, or loads
   /** On its way to the front, see FrontRow. It looks for room there every few ticks. */
   nextRoom = 0; // tick
+  lookedAt = 0; // tick
   placeX = 0; // where it is going to stand
   placeY = 0;
   hasWay = false; // friends are in the way: it does not walk straight at its target but to (wayX, wayY)

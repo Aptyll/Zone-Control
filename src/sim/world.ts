@@ -1796,7 +1796,7 @@ export class World {
     if (u.order === Order.AttackMove) {
       const s = this.enemyStructAt(u.spotX, u.spotY, u.owner);
       const range = this.unitRange(u.owner, u.type, u.elite);
-      if (s && hypot(u.x - s.x, u.y - s.y) < range + FRONT.from) {
+      if (s && this.front.joins(u, s, range)) {
         this.joinFront(u, s, range, speed);
         return;
       }
@@ -2007,7 +2007,7 @@ export class World {
       return;
     }
     // straight on, and not a step farther than it has to
-    const place = inReach(t, u.x, u.y, range + u.radius + t.radius - FRONT.inside);
+    const place = inReach(t, u, range + u.radius + t.radius - FRONT.inside);
     const near = hypot(place.x - u.x, place.y - u.y) < FRONT.from && this.board(u.radius).openLine(u.x, u.y, place.x, place.y);
     if (near) this.walkTo(u, place, speed, !looks);
     else this.walkTo(u, t instanceof Structure ? this.wallOf(t, u) : t, speed);

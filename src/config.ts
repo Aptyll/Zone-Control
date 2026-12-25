@@ -208,17 +208,17 @@ export const CROWD = {
 export const FRONT = {
   lookEvery: 5, // ticks between two looks for a place; whoever waits far behind looks less often
   from: 25, // it looks for one from this far before its enemy is in range
-  detour: 1.25, // it walks at most this many times as far along the row as it still has to go straight on...
-  detourMore: 2, // ...and this much farther, or else it waits behind the others for a gap
+  detour: 2.5, // it walks at most this many times as far along the row as it still has to go straight on...
+  detourMore: 9, // ...and this much farther, or else it waits behind the others for a gap
   tough: 5000, // a target with this much health stands for a while: then it walks along the whole row...
   farthest: 100, // ...up to this far
   turnBack: 8, // it changes its mind only for something that is this much closer
-  apart: 8, // two who stand farther apart than this are not next to each other
-  beside: 0.5, // cosine: and neither are two of whom one stands more behind the other than beside it
   inside: 0.2, // a place is this much closer to the enemy than the weapon reaches
-  behind: 3, // nobody else may stand this close behind a place
+  gap: 4, // where more than this many places are free next to each other, the row ends
+  turn: 0.2, // radians, how closely it checks from where around somebody the way to the enemy is free
   spacing: 1.06, // whoever waits stands this many times the touching distance behind the others...
   slack: 0.5, // ...or up to this much farther away
+  ahead: 8, // it looks this far for somebody to stand behind, and then again
 };
 
 /** Stim (players see "Surge"): an order for Troopers and Brutes, once researched. */
