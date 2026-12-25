@@ -12,6 +12,7 @@ import { showBench } from './perf/bench';
 import { startMilestones } from './profile/reached';
 import { MatchRecorder } from './profile/recorder';
 import { watchErrors } from './report';
+import { watchLayout } from './settings/layout';
 import { startTutorial } from './tutorial';
 import { deviceProblem, showDeviceNotes } from './ui/deviceNotes';
 import { Hud } from './ui/hud';
@@ -43,6 +44,7 @@ startCollection();
 game.dress();
 onCollectionChange(() => game!.dress());
 game.start();
+watchLayout();
 // The landing page's buttons for someone new: straight into the tutorial, or on to choosing a match. Reloading later opens the menu.
 const asked = ['tutorial', 'choose'].find((p) => params.has(p));
 if (asked) {

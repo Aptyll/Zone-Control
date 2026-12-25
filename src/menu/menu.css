@@ -41,7 +41,6 @@
 .plate { padding: 18px 24px 20px; background: var(--plate); border: 1px solid var(--seam); border-radius: 3px; box-shadow: inset 0 0 0 1px var(--line); }
 .plate h2 { margin: 0 0 4px; font: 700 26px var(--font); color: #fff; }
 .plate h3 { margin: 0 0 12px; font: 700 20px var(--font); color: #fff; }
-.plate .keys + h3 { margin: 18px 0 8px; font-size: 18px; }
 .plate p { margin: 0; font-size: 17px; line-height: 1.4; }
 .menu-layer { position: absolute; inset: 0; z-index: 40; background: var(--bg); }
 
@@ -75,6 +74,7 @@
 .learn-tutorial { display: flex; align-items: center; gap: 24px; }
 .learn-tutorial > div { flex: 1; }
 .learn-tutorial .big-btn { margin: 0; }
+.page-learn .page-col { max-width: 1060px; }
 .page-learn .goal-cards { margin: 0 0 10px; }
 .page-learn .tips-toggle { margin-top: 10px; }
 
@@ -104,11 +104,9 @@
 .match-ask { display: flex; gap: 6px; }
 .match-ask .ghost-btn { flex: 1; margin: 0; padding: 11px 6px; }
 #match-menu:not(.keys) :focus-visible { outline: none; }
-.match-card.controls { width: min(860px, calc(100cqw - 32px)); gap: 0; text-align: center; padding: 22px 34px 26px; }
-.match-card.controls h2 { margin-bottom: 14px; }
-.match-card.controls h3 { margin: 16px 0 7px; font: 700 18px var(--font); color: #fff; }
+.match-card.controls { width: min(1100px, calc(100cqw - 24px)); gap: 0; padding: 16px 30px 26px; }
 /* the way back stays in view however long the list is */
-.match-card.controls .screen-actions { position: sticky; bottom: -26px; margin: 18px -34px -26px; padding: 12px 34px 18px; background: linear-gradient(transparent, var(--plate) 10px); }
+.match-card.controls .screen-actions { position: sticky; bottom: -26px; margin: 14px -30px -26px; padding: 12px 30px 18px; background: linear-gradient(transparent, var(--plate) 10px); }
 .match-card.controls .screen-actions > * { margin: 0; padding-left: 40px; padding-right: 40px; }
 
 @container hud (max-width: 1100px) {
