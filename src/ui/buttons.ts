@@ -99,9 +99,9 @@ class Square {
       }
     }
     wait.style.setProperty('--left', `${c.wait ?? 0}turn`);
-    wait.style.setProperty('--saved', states.poor ? `${Math.floor(saved * 50) * 2}%` : '0%');
+    wait.style.setProperty('--saved', String(states.poor ? Math.floor(saved * 50) / 50 : 0));
     markup(key, keyOf(c));
-    markup(corner, `${c.locked ? icon('lock') : c.auto?.on ? icon('repeat') : ''}${c.level ?? ''}`);
+    markup(corner, `${c.locked ? icon('lock') : c.auto?.on ? icon('repeat') : ''}${c.level || ''}`);
     text(name, c.label);
     markup(last, foot(c));
     const full = tip(c);
