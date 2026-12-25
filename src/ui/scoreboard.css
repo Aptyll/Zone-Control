@@ -1,5 +1,5 @@
 /* The scoreboard: colored names and numbers straight on the battlefield, no panel. Guide: docs/visuals/hud.md */
-#scoreboard { position: absolute; right: 12px; top: calc(16px + var(--res-h)); width: 182px; font: 700 16px/20px var(--font); pointer-events: none !important; }
+#scoreboard { position: absolute; right: 12px; top: calc(22px + var(--res-h)); width: 182px; font: 700 16px/20px var(--font); pointer-events: none !important; }
 #scoreboard button { pointer-events: auto; cursor: pointer; }
 /* left of the first name, so that it takes no line of its own, and in the middle of the height of its letters */
 .sb-toggle {

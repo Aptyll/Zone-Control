@@ -46,8 +46,10 @@
 .cmd.poor .cmd-wait { z-index: -1; top: auto; height: calc(1.2 * (var(--cell) - 2 * var(--half)) * var(--saved)); background: linear-gradient(transparent, #21272c 22px, #262c32); transform: none; }
 .cmd.done { --f1: #14171a; --f2: #14171a; --f3: #14171a; --hi: transparent; --lo: transparent; color: #aeb8c2; }
 .cmd.done .cmd-face { filter: none; opacity: 0.8; }
-.cmd.done em .icon { width: 14px; height: 14px; color: var(--good); }
 .cmd em:empty { display: none; }
+/* something else has to be there first */
+.cmd em .icon { width: 11px; height: 11px; margin-right: 3px; }
+.cmd.done em .icon { width: 14px; height: 14px; margin: 0; color: var(--good); }
 
 /* no order of this row has a price: sign and name stand in the middle */
 .cmd.bare > :is(.cmd-face, .cmd-name) { margin-top: 10px; }

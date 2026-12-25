@@ -30,8 +30,8 @@ export interface Cell {
   wait?: number;
   /** Why it cannot be used now. The button stays visible and grey, so players learn it exists. */
   blocked?: string;
-  /** Something else has to be there first, so the button wears a lock. */
-  locked?: boolean;
+  /** What has to be there first, in a word or two. It stands on the button with a lock, in the place of the price. */
+  locked?: string;
   tone?: 'danger' | 'on' | 'done';
   id?: string; // upgrade id
   level?: number;
@@ -53,6 +53,8 @@ const KEYS = 'QWERTASDFGZXCVB';
 const slotOf = (key: string) => KEYS.indexOf(key);
 /** What is left of each card for the army of a partner who shares control: like `SHARED_ORDERS`, by key. */
 const SHARED_KEYS: Partial<Record<CardView, string>> = { army: 'MSHPAZD', builder: 'MS', bunker: 'YSDT' };
+/** What has to be there first, as short as it stands on a button: "Needs an elite bunker" is "elite", like the order that makes one. */
+const first = (why: string): string => (why.startsWith('Needs') ? why.replace(/^Needs (an? )?| bunker$| or .*/g, '') : '');
 const sameMode = (a: Mode, b: Mode) => a.kind === b.kind && (a.kind !== 'build' || b.kind !== 'build' || a.struct === b.struct);
 
 /** Builds the buttons for whatever is selected. Positions and keys follow the original's command card. */
@@ -144,6 +146,7 @@ export class CommandCard {
     const g = this.g;
     const w = g.world;
     const p = w.players[g.focus];
+    const noElite = w.hasEliteBunker(g.focus) ? '' : 'Needs an elite bunker';
     const purse = p.minerals + Math.max(0, ...g.selectedBuilders().map((id) => w.reserved(w.units[id])));
     const build = (type: StructType): Cell => {
       const st = STRUCT_STATS[type];
@@ -151,7 +154,7 @@ export class CommandCard {
       const missing = w.requirementError(g.focus, type);
       return {
         slot: type === ST.GunSite ? 7 : slotOf(st.hotkey), key: st.hotkey, label: shortName(type), title: st.name, tip: st.blurb, cost: st.cost, purse, picture: structPicture(type),
-        blocked: missing || (wait ? `Next turret in ${Math.ceil(wait)}s` : ''), locked: !!missing, note: wait ? `${Math.ceil(wait)}s` : undefined, wait: wait / TURRET.cooldown,
+        blocked: missing || (wait ? `Next turret in ${Math.ceil(wait)}s` : ''), locked: first(missing), note: wait ? `${Math.ceil(wait)}s` : undefined, wait: wait / TURRET.cooldown,
         starts: { kind: 'build', struct: type },
         run: () => {
           if (!this.canPay(st.cost, purse)) return;
@@ -169,8 +172,8 @@ export class CommandCard {
       },
       build(ST.GunSite), build(ST.Bunker), build(ST.Depot), build(ST.Sensor), build(ST.Shield), build(ST.Turret),
       {
-        slot: 8, key: 'E', label: 'Builder', title: 'Another Builder', picture: 'builder', cost: BUILD.extraBuilderCost, tip: 'A second Builder. A dead Builder always comes back free, so this one stays with you too.',
-        blocked: w.hasEliteBunker(g.focus) ? '' : 'Needs an elite bunker', locked: !w.hasEliteBunker(g.focus),
+        slot: 8, key: 'E', label: '+1 Builder', title: 'Another Builder', picture: 'builder', cost: BUILD.extraBuilderCost, tip: 'A second Builder. A dead Builder always comes back free, so this one stays with you too.',
+        blocked: noElite, locked: first(noElite),
         run: () => {
           const b = g.selectedBuilders()[0];
           if (b !== undefined && !g.act({ t: 'extraBuilder', player: g.focus, builder: b })) g.audio?.error();
@@ -229,7 +232,7 @@ export class CommandCard {
     const cost = STRUCT_ORDERS[order].cost;
     const blocked = fit.length || !all.length ? '' : w.structOrderError(all[0], order);
     return {
-      slot, key, label, cost, blocked, locked: blocked.startsWith('Needs'), picture: order === 'elite' || order === 'depot' ? structPicture(type, order === 'elite') : undefined,
+      slot, key, label, cost, blocked, locked: first(blocked), picture: order === 'elite' || order === 'depot' ? structPicture(type, order === 'elite') : undefined,
       tip: tip + (all.length > 1 ? ' With several selected, each press orders one.' : ''),
       run: () => {
         if (!this.canPay(cost) || !fit.length) return;
@@ -267,10 +270,11 @@ export class CommandCard {
     const cells: Cell[] = UPGRADES.map((def) => {
       const level = p.level(def.id);
       const full = level >= def.maxLevel;
+      const blocked = full ? '' : w.upgradeBlocked(g.focus, def.id);
       return {
         slot: slotOf(def.key), key: def.key, id: def.id, label: def.name, picture: def.needs ? unitPicture(def.needs[0]) : FOR_BUILDINGS[def.id], level: def.maxLevel > 1 ? level : undefined,
         cost: full ? undefined : w.upgradeCostFor(g.focus, def.id), note: full ? 'done' : undefined, tone: full ? 'done' : undefined,
-        blocked: full ? '' : w.upgradeBlocked(g.focus, def.id), locked: !full && !!w.upgradeBlocked(g.focus, def.id),
+        blocked, locked: first(blocked),
         tip: `${def.blurb}${def.maxLevel > 1 ? `<br>Level ${level} of ${def.maxLevel}. Right-click to keep buying it automatically.` : ''}`,
         run: () => { if (!full) g.hud?.buyUpgrade(def.id); },
         auto: full || def.maxLevel === 1 ? undefined : { on: p.autoBuy.has(def.id), toggle: () => { g.act({ t: 'autoBuy', player: g.focus, id: def.id, on: !p.autoBuy.has(def.id) }); } },

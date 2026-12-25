@@ -24,7 +24,7 @@ export const SIGNAL_STYLE = {
   text: 16,
   line: 19, // from one line of words to the next
   /** The words lie on a plate that grows out of the badge, in the material of the console, so nothing on the battlefield runs into them. */
-  plate: { from: 1.4, end: 9, over: 3, low: 1, cut: 7, top: 'rgba(32, 38, 45, 0.88)', bottom: 'rgba(17, 21, 25, 0.88)', light: 'rgba(255, 255, 255, 0.09)' },
+  plate: { from: 1.4, end: 9, over: 3, low: 1, cut: 7, tuck: 10, top: 'rgba(32, 38, 45, 0.88)', bottom: 'rgba(17, 21, 25, 0.88)', light: 'rgba(255, 255, 255, 0.09)' },
   apart: 3, // half the room between two of them
   together: 2.4, // badges closer than this many half widths share one
   drop: { height: 30, seconds: 0.18 },
@@ -146,17 +146,20 @@ function words(ctx: CanvasRenderingContext2D, x: number, y: number, side: 1 | -1
   });
 }
 
-/** A plate for words: from x to `end`, around y, with a cut corner at the end. */
-function drawPlate(ctx: CanvasRenderingContext2D, x: number, end: number, y: number, tall: number): void {
-  const cut = Math.sign(end - x) * S.plate.cut;
+/** A plate for words: from x to `end`, around y, with a cut corner at the end. Its corners at x are cut by `tuck`, so they stay behind a badge there. */
+function drawPlate(ctx: CanvasRenderingContext2D, x: number, end: number, y: number, tall: number, tuck = 0): void {
+  const way = Math.sign(end - x);
+  const cut = way * S.plate.cut;
   const [top, bottom] = [y - tall / 2, y + tall / 2];
   const edge = new Path2D();
-  edge.moveTo(x, top);
+  edge.moveTo(x, top + tuck);
+  edge.lineTo(x + way * tuck, top);
   edge.lineTo(end - cut, top);
   edge.lineTo(end, top + S.plate.cut);
   const body = new Path2D(edge);
   body.lineTo(end, bottom);
-  body.lineTo(x, bottom);
+  body.lineTo(x + way * tuck, bottom);
+  body.lineTo(x, bottom - tuck);
   body.closePath();
   ctx.lineJoin = 'miter';
   ctx.lineWidth = 2 * S.rim; // half of it goes under the body
@@ -275,7 +278,7 @@ export function drawSignals(ctx: CanvasRenderingContext2D, game: Game): void {
     const by = wayClear(block, taken, up ? -1 : 1);
     taken.push({ ...block, top: block.top + by, bottom: block.bottom + by });
     ctx.globalAlpha = alphaOf(mark);
-    drawPlate(ctx, x, block.end, y + by, tall);
+    drawPlate(ctx, x, block.end, y + by, tall, S.plate.tuck);
     drawBadge(ctx, x, y, mark.kind, mark.from, tip);
     lines.forEach((l, i) => words(ctx, block.from, y + by + (i - (lines.length - 1) / 2) * S.line, block.way, l));
   }
