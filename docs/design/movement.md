@@ -56,6 +56,14 @@ Before and after giving everybody a place of their own (2026-12-25), 100 to 200 
 | Through 80 friends who stand around | 17.8 to 0.1 | 16.5 to 19.1 s (12.0), but they now walk 18 units farther |
 | Attack on a bunker | | After 20 s 128 of 150 shoot, before 97 |
 
+Before and after straight ways around buildings (2026-12-25):
+
+| Situation | Before | After |
+| --- | --- | --- |
+| 80 Brutes around a long row of bunkers with gaps too narrow for them | 8 never arrive, each soldier is stuck for 5.2 s on average | All have arrived after 27 s, stuck for 0.5 s |
+| Army past one bunker | Walks 2.1% farther than needed, nobody waits | 1.3%, but one soldier of 100 waits at the wall for 2 s |
+| Soldiers sent after an enemy who stands behind a bunker | Push against the bunker's wall | Walk around it |
+
 ## Known weak spots
 
 - A big group is squeezed together where it turns around a corner, and one or two soldiers next to the wall wait there for two to four seconds. Giving everybody a lane of their own around the corner was tried and did not arrive any sooner.
