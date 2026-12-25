@@ -42,7 +42,7 @@ Whoever walks looks 3 units ahead for anybody who stands there (`Crowd.way`):
 - `ways.ts` grows a tree of corners from the goal outward, only as far as somebody asks, and everybody with the same goal shares it. On open ground nothing is computed. The whole tree costs about 0.4 ms with 30 buildings and 2 ms with 100. A new or lost building throws all trees away.
 - `tests/ways.test.ts` compares the ways with a slow and simple shortest path on random maps.
 - `Crowd` only sees who stands, not who walks. Those who walk are handled by `resolveCollisions`, which runs after everybody has moved.
-- A tick with 800 soldiers costs about 0.3 ms more than without looking ahead. A soldier in the open costs almost nothing: only who stands is looked up.
+- A tick with 800 soldiers in a fight costs about 3.3 ms, of which looking ahead and squeezing through are about 0.2 ms. Only who stands is looked up, so an army on the march costs nothing extra.
 
 ## How to measure it
 
@@ -82,17 +82,18 @@ Before and after soldiers learned to get past each other (2026-12-25):
 | Situation | Before | After |
 | --- | --- | --- |
 | Two soldiers walk straight at each other | Never get past | Pass without losing time |
-| Two squads of 20 swap sides through the smallest gap (`swap`) | 16 of 40 never arrive | All after 13.9 s (7.2 s without anybody in the way) |
-| Into a bunker that 150 friends stand around (`enter`) | 9.6 s | 6.2 s (5.5) |
-| 80 soldiers through 80 idle friends (`friends`) | All after 19.1 s, one is stuck for 4.3 s | 14.9 s, nobody is stuck |
+| Two squads of 20 swap sides through the smallest gap (`swap`) | 26 of 40 never arrive | All after 14.2 s (7.2 s without anybody in the way) |
+| Into a bunker that 150 friends stand around (`enter`) | 9.6 s | 5.9 s (5.5) |
+| 80 soldiers through 80 idle friends (`friends`) | All after 19.1 s, one is stuck for 4.3 s | 13.8 s, nobody is stuck |
 | Past one bunker (`bunker`) | All after 14.9 s, one is stuck for 2 s | 12.7 s, nobody is stuck |
-| Rally point (`rally`) | A soldier is stuck for up to 4.4 s | 0.3 s |
-| 80 Brutes around the end of a row (`around`) | The last one arrives after 26.8 s, 5.2 s of it stuck | 28.2 s and 4.6 s: no better |
-| An army walks over an idle friend | Carries it along for 6.7 units | It moves by 0.5 |
+| Rally point (`rally`) | A soldier is stuck for up to 4.4 s | 0.1 s |
+| 80 Brutes around the end of a row (`around`) | The last one arrives after 26.8 s, 5.2 s of it stuck | 27.2 s and 4.6 s: no better |
+| An army walks over an idle friend | Carries it along for 6.7 units | It moves by 0.7 |
 
 ## Known weak spots
 
 - In a big attack the second row still pushes the first one forward, by about half a unit per second. In StarCraft II whoever has a target in range stands firm, and the others slide around the sides until they find room, so the front becomes an arc. We tried it: it looks right, but far fewer soldiers of a big army get to shoot at a bunker (42 of 150 instead of 137). It would change the balance and is not decided.
+- Brutes are squeezed together where a big group of them turns around the end of a row, and some wait there for up to 4.6 seconds. Giving everybody a lane of their own around the corner was tried and did not arrive any sooner.
 - The last soldiers of a long queue walk through the finished group if their place is on its far side.
-- An army that is told to walk, not attack, through a closed line of enemies stops in front of it. Only some find the way around its end.
+- An army that is told to walk, not attack, through a closed line of enemies queues up along it. They find the ends of the line, but slowly: 8 of 30 were around it after 20 seconds.
 - Nobody has compared this side by side with StarCraft II running. The descriptions above are from forum posts, not from measurements.
