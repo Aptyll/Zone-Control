@@ -46,7 +46,7 @@ export interface TipDef {
   done: (c: TipCtx) => boolean;
   /** Whether it is still true. When not, it goes away and may come back later. */
   still?: (c: TipCtx) => boolean;
-  /** Real seconds before it goes away by itself. */
+  /** The most real seconds it stays: for the first steps, and for somebody who is doing what it says. Else it goes once it was read. */
   seconds: number;
   /** The tutorial teaches this one. */
   basic?: boolean;
@@ -301,13 +301,23 @@ function load(): Set<string> {
 
 /**
  * Picks at most one tip at a time, from what is happening in the match. A tip goes away when the player does what it
- * says, and does not come back in later matches. One that was read and not followed comes once per match, in `TIPS.reads`
- * matches: whoever plays their own way knows it by then. No DOM here, so it runs in tests.
+ * says, and does not come back in later matches. One that was read and not followed goes too, comes once more later in the
+ * match if it is still true, and in `TIPS.reads` matches: whoever plays their own way knows it by then. No DOM here, so it
+ * runs in tests.
  */
 export class TipEngine {
   current: ShownTip | null = null;
+  /** The player has begun to do what the current tip says, or reaches for its buttons. The HUD sees that. */
+  followed = false;
+  private clock = 0;
   private shown = 0;
-  private gap = 0;
+  private ended = -Infinity;
+  /** The next one may come right after the last: the player has done what it said, or it was gone before they could read it. */
+  private soon = false;
+  /** An urgent one took the place of this one before it was read. */
+  private aside = '';
+  /** From when on one that was read and not followed may come a second time. */
+  private again = new Map<string, number>();
   private acted = new Set<string>();
   private fresh = new Set<string>();
   private used = new Set<string>();
@@ -343,6 +353,7 @@ export class TipEngine {
 
   /** Call several times per second. dt is in real seconds. While `news` is told nothing new comes up, because nobody reads two things at once. */
   update(dt: number, w: World, news = false): void {
+    this.clock += dt;
     if (!w.players[this.host.human].alive) {
       this.current = null;
       return;
@@ -354,29 +365,27 @@ export class TipEngine {
     if (this.current) {
       this.shown += dt;
       const { def, read } = this.current;
-      if (def.done(c)) this.finish(true);
-      else if (this.shown >= def.seconds || (def.still && !def.still(c) && this.shown >= read)) this.finish(false);
+      if (def.done(c)) this.finish('done');
+      else if (this.shown >= (this.waits ? def.seconds : Math.min(def.seconds, read + TIPS.rest)) || (def.still && !def.still(c) && this.shown >= read)) this.finish('read');
       else if (def.still && !def.still(c)) {
         const cut = (this.cut.get(def.id) ?? 0) + 1;
         this.cut.set(def.id, cut);
         if (cut < TIPS.tries) this.used.delete(def.id);
-        this.current = null;
-        this.gap = TIPS.gap;
+        this.end(true);
       }
-    } else {
-      this.gap -= dt;
     }
     if (news || this.current?.def.urgent) return;
-    if (!this.current && this.gap > 0 && !this.list.some((d) => d.urgent && this.fits(d, c))) return;
-    const next = this.list.find((d) => (!this.current || d.urgent) && this.fits(d, c));
+    const next = this.list.find((d) => (this.current ? d.urgent : this.clock >= this.ended + this.room(d)) && this.fits(d, c));
     if (!next) return;
     if (this.current) {
-      this.used.delete(this.current.def.id); // pushed aside, so it may come back
-      if (this.shown >= this.current.read) markRead(this.current.id);
+      const { def, read } = this.current;
+      if (this.shown >= read && !this.waits) this.finish('read');
+      else this.used.delete((this.aside = def.id)); // it comes back
     }
     const text = next.text(c);
     this.current = { def: next, text, about: typeof next.about === 'function' ? next.about(c) : next.about, id: `tip.${next.id}${next.id === 'loss' ? `.${c.loss!.why}` : ''}`, read: readingTime(text) };
     this.shown = 0;
+    this.followed = false;
     this.used.add(next.id);
     if (next.id === 'loss') this.loss = null;
     this.fresh.clear();
@@ -384,7 +393,7 @@ export class TipEngine {
 
   /** The player closed it. */
   dismiss(): void {
-    if (this.current) this.finish(true);
+    if (this.current) this.finish('closed');
   }
 
   pings(w: World): Array<{ x: number; y: number; color: string }> {
@@ -395,20 +404,44 @@ export class TipEngine {
     return leftBehind(this.ctx(w));
   }
 
+  /** The current tip waits for the player: it is one of the first steps, or they have begun to follow it. */
+  private get waits(): boolean {
+    return this.followed || !!this.current?.def.basic;
+  }
+
+  /** Real seconds without a tip before this one. */
+  private room(d: TipDef): number {
+    if (d.urgent) return 0;
+    return this.soon || d.basic || d.id === this.aside ? TIPS.gap : TIPS.pause;
+  }
+
+  private end(soon: boolean): void {
+    this.current = null;
+    this.ended = this.clock;
+    this.soon = soon;
+  }
+
   private fits(d: TipDef, c: TipCtx): boolean {
-    if (!d.repeats && (this.used.has(d.id) || this.learned.has(d.id))) return false;
+    if (!d.repeats && (this.used.has(d.id) || this.learned.has(d.id) || this.clock < (this.again.get(d.id) ?? 0))) return false;
     if (d.basic && this.skipBasics) return false;
     return d.ready(c) && !d.done(c);
   }
 
-  private finish(learned: boolean): void {
+  private finish(why: 'done' | 'closed' | 'read'): void {
     const { def, id } = this.current!;
-    markRead(id, learned ? TIPS.reads : 1);
-    this.current = null;
-    this.gap = TIPS.gap;
+    // one that only informs is learned once it was read
+    const learned = why !== 'read' || (!def.repeats && def.seconds <= 14);
+    const second = this.again.has(def.id);
+    if (learned) markRead(id, TIPS.reads);
+    else if (!second) markRead(id); // once per match
+    this.end(why === 'done');
     this.fresh.clear();
-    // one that only informs counts as learned once it has been up for its full time
-    if (def.repeats || !(learned || def.seconds <= 14)) return;
+    if (def.repeats) return;
+    if (!learned) {
+      if (!second) this.used.delete(def.id);
+      this.again.set(def.id, this.clock + TIPS.again);
+      return;
+    }
     this.learned.add(def.id);
     try {
       localStorage.setItem(LEARNED_KEY, JSON.stringify([...this.learned]));

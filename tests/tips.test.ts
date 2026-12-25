@@ -91,10 +91,55 @@ describe('tips', () => {
     expect(t.current?.def.id).toBe('attacked');
   });
 
+  const some = (...tips: Array<Partial<TipDef>>) => new TipEngine({ human: 0, name, selected: () => 0 }, false,
+    tips.map((tip) => ({ id: 'x', about: { sign: 'attack' }, seconds: 20, text: () => 'Read me.', ready: () => true, done: () => false, ...tip })));
+  /** Real seconds until something else is up than now. */
+  const changes = (t: TipEngine, w: World) => {
+    const now = t.current;
+    let seconds = 0;
+    while (t.current === now && seconds < 200) { t.update(0.1, w); seconds += 0.1; }
+    return seconds;
+  };
+
+  it('goes once it was read, but waits for somebody who follows it, and in the first steps', () => {
+    const w = make();
+    const lasts = (tip: Partial<TipDef>, followed = false) => {
+      forgetRead();
+      const t = some(tip);
+      pass(t, w, 1);
+      t.followed = followed;
+      return 1 + changes(t, w);
+    };
+    const { read } = (() => { const t = some({}); pass(t, w, 1); return t.current!; })();
+    expect(lasts({})).toBeCloseTo(read + TIPS.rest, 0);
+    expect(lasts({}, true)).toBeCloseTo(20, 0);
+    expect(lasts({ basic: true })).toBeCloseTo(20, 0);
+    expect(lasts({ seconds: 5 })).toBeCloseTo(5, 0);
+  });
+
+  it('leaves room after one that was only read, and goes straight on after one that was followed', () => {
+    const w = make();
+    const waits = (how: (t: TipEngine) => void, next: Partial<TipDef> = {}) => {
+      forgetRead();
+      const t = some({ done: (c) => c.did('that') }, { id: 'y', ...next });
+      pass(t, w, 1);
+      how(t);
+      if (t.current) changes(t, w);
+      expect(t.current).toBeNull();
+      return changes(t, w);
+    };
+    expect(waits((t) => t.onAction('that'))).toBeCloseTo(TIPS.gap, 0);
+    expect(waits(() => {})).toBeCloseTo(TIPS.pause, 0);
+    expect(waits((t) => t.dismiss())).toBeCloseTo(TIPS.pause, 0);
+    expect(waits((t) => t.dismiss(), { basic: true })).toBeCloseTo(TIPS.gap, 0);
+    let hurry = false;
+    expect(waits((t) => { t.dismiss(); hurry = true; }, { urgent: true, ready: () => hurry })).toBeLessThan(0.3);
+  });
+
   /** Plays matches with nothing but this tip, whose words take a moment to read. Counts how often it comes in each. */
   const plays = (matches: number, tip: Partial<TipDef>, during: (t: TipEngine, w: World) => void) => Array.from({ length: matches }, () => {
     const w = make();
-    const t = new TipEngine({ human: 0, name, selected: () => 0 }, false, [{ id: 'x', about: { sign: 'attack' }, seconds: 20, text: () => 'Read me.', ready: () => true, done: () => false, ...tip }]);
+    const t = some(tip);
     let came = 0;
     let before: unknown = null;
     const update = t.update.bind(t);
@@ -103,8 +148,12 @@ describe('tips', () => {
     return came;
   });
 
-  it('comes once per match, and only in the first few, when nobody follows it', () => {
-    expect(plays(TIPS.reads + 2, {}, (t, w) => pass(t, w, 60))).toEqual([...Array(TIPS.reads).fill(1), 0, 0]);
+  it('comes a second time much later in the match, and only in the first few matches, when nobody follows it', () => {
+    expect(plays(1, {}, (t, w) => pass(t, w, TIPS.again))).toEqual([1]);
+    forgetRead();
+    expect(plays(TIPS.reads + 2, {}, (t, w) => pass(t, w, 3 * TIPS.again))).toEqual([...Array(TIPS.reads).fill(2), 0, 0]);
+    forgetRead();
+    expect(plays(2, { seconds: 14 }, (t, w) => pass(t, w, 3 * TIPS.again))).toEqual([1, 0]); // one that only informs
   });
 
   it('never comes again once it was followed or closed', () => {
@@ -115,7 +164,7 @@ describe('tips', () => {
 
   it('does not flicker while it is true only now and then', () => {
     let on = true;
-    const blink = (seconds: number) => (t: TipEngine, w: World) => { for (let i = 0; i < 20; i++) { on = i % 2 === 0; pass(t, w, on ? seconds : TIPS.gap + 1); } };
+    const blink = (seconds: number) => (t: TipEngine, w: World) => { for (let i = 0; i < 12; i++) { on = i % 2 === 0; pass(t, w, on ? seconds : TIPS.gap + 1); } };
     expect(plays(1, { ready: () => on, still: () => on }, blink(1))).toEqual([TIPS.tries]); // too short to read it
     forgetRead();
     expect(plays(1, { ready: () => on, still: () => on }, blink(10))).toEqual([1]); // read the first time
@@ -143,7 +192,7 @@ describe('tips', () => {
     w.step();
     const t = engine(true);
     t.onAction('upgrade');
-    const until = (id: string) => { for (let i = 0; i < 900 && t.current?.def.id !== id; i++) t.update(0.1, w); };
+    const until = (id: string) => { for (let i = 0; i < 4000 && t.current?.def.id !== id; i++) t.update(0.1, w); };
     until('full');
     expect(t.current?.def.id).toBe('full');
     me.supplyUsed = Math.floor(me.supplyCap * TIPS.nearlyFull) - 1;

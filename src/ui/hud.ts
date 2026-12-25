@@ -60,6 +60,7 @@ export class Hud {
   private hover!: HoverCard;
   private tipFor = -1; // real seconds the current tip has been up
   private tipShown: TipEngine['current'] = null;
+  private tipSteps = Infinity; // how many of its keys had done their work, the last time we looked
   /** What has a light from a tip right now, by the name of the class. */
   private lit = new Map<string, Element[]>();
   private towerMine = false;
@@ -420,6 +421,7 @@ export class Hud {
     if (tip !== this.tipShown) {
       this.tipShown = tip;
       this.tipFor = 0;
+      this.tipSteps = Infinity;
       if (tip) {
         for (const old of this.el.hint.querySelectorAll('.notice-face, p')) old.remove();
         this.el.hint.prepend(...drawTip(this.about(tip.about), tip.def.label, withKeys(tip.text)));
@@ -427,7 +429,8 @@ export class Hud {
         this.g.audio?.click();
       }
     }
-    this.el.hint.classList.toggle('read', !!tip && this.tipFor > tip.read);
+    if (tip && this.el.hint.matches(':hover')) this.tips.followed = true; // on its way to a button of the tip, which must not go away under the mouse
+    this.el.hint.classList.toggle('read', !!tip && this.tipFor > tip.read && !this.tips.followed);
     const lid = !!tip || !this.el.modebar.classList.contains('hidden');
     this.root.classList.toggle('lid', lid);
     this.g.minimap.square = lid;
@@ -455,13 +458,16 @@ export class Hud {
    * The console redraws its buttons, so look them up every time. Nothing is lit while help with an order stands in the tip's place.
    */
   private showGlow(): void {
-    const tip = this.el.modebar.classList.contains('hidden') ? this.tipShown?.def : undefined;
-    const keys = tip ? [...this.el.hint.querySelectorAll<HTMLElement>('kbd')] : [];
+    const keys = this.tipShown ? [...this.el.hint.querySelectorAll<HTMLElement>('kbd')] : [];
     const next = nextKey(keys.map((k) => k.dataset.does ?? ''), (id) => this.isDone(id));
-    keys.forEach((k, i) => k.classList.toggle('spent', next < 0 || i < next));
-    const { does } = keys[next]?.dataset ?? {};
+    const steps = next < 0 ? keys.length : next;
+    if (steps > this.tipSteps) this.tips.followed = true;
+    this.tipSteps = steps;
+    keys.forEach((k, i) => k.classList.toggle('spent', i < steps));
+    const tip = this.el.modebar.classList.contains('hidden') ? this.tipShown?.def : undefined;
+    const { does } = (tip && keys[next]?.dataset) ?? {};
     const button = does && (GroupTabs.has(does) ? GroupTabs.selector(does) : OrderButtons.selector(does));
-    this.light('next', [...(keys[next] ? [keys[next]] : []), ...(button ? this.root.querySelectorAll(`${button} > kbd`) : [])]);
+    this.light('next', [...(tip && keys[next] ? [keys[next]] : []), ...(button ? this.root.querySelectorAll(`${button} > kbd`) : [])]);
     this.light('tip-glow', tip?.glow ? [...document.querySelectorAll(tip.glow)] : []);
   }
 
