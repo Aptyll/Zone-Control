@@ -22,8 +22,9 @@ export class Menu {
   private trail: Array<{ id: string; arg: unknown }> = [];
   /** Opened over a match or its end screen. There are no tabs then, and going back closes the menu. */
   private over = false;
-  /** The page that chose what is to be seen behind the menu. */
+  /** The page that chose what is to be seen behind the menu, and what that is: a world, or an act of the studio. */
   private staged = '';
+  private behind: unknown = null;
   private stopPage = (): void => {};
   private stopPlayer = (): void => {};
 
@@ -79,6 +80,7 @@ export class Menu {
     if (!this.isOpen) {
       this.over = true;
       this.trail = [];
+      this.behind = this.game.world; // seen all along
     }
     this.trail.push({ id, arg });
     this.show();
@@ -104,6 +106,7 @@ export class Menu {
     this.stopPlayer();
     this.stopPage = this.stopPlayer = () => {};
     this.staged = '';
+    this.behind = null;
     this.el.hidden = true;
   }
 
@@ -132,7 +135,7 @@ export class Menu {
     if (!this.isOpen) return;
     const main = this.el.querySelector('main')!;
     const at = main.scrollTop;
-    this.show();
+    this.show(false);
     main.scrollTop = at;
   }
 
@@ -170,7 +173,8 @@ export class Menu {
     this.show();
   }
 
-  private show(): void {
+  /** `fresh`: it was not there before, so it comes up softly. */
+  private show(fresh = true): void {
     const { id, arg } = this.trail[this.trail.length - 1];
     const page = pageOf(id);
     if (!page) throw new Error(`no menu page called ${id}`);
@@ -180,14 +184,18 @@ export class Menu {
     this.el.classList.toggle('over', this.over);
     this.el.classList.toggle('titled', page.tab === undefined || this.over);
     this.el.querySelector('.menu-title h2')!.textContent = page.title;
+    this.el.querySelector<HTMLElement>('#menu-settings')!.dataset.tip = this.over || this.trail.length > 1 ? 'Settings' : 'Settings (Esc)';
     this.refresh();
     if (!this.over && this.staged !== id) {
       this.staged = id;
       this.game.showStage(page.stage?.({ game: this.game, menu: this }));
     }
     const host = document.createElement('div');
-    host.className = `menu-page page-${id}`;
+    host.className = `menu-page page-${id}${fresh ? ' fresh' : ''}`;
     this.el.querySelector('main')!.replaceChildren(host);
     this.stopPage = page.mount(host, { game: this.game, menu: this, arg }) ?? (() => {});
+    const behind = this.game.view.studio?.showing ?? this.game.world;
+    if (fresh && behind !== this.behind) this.el.animate([{ opacity: 1 }, {}], { duration: 500, easing: 'ease-out', pseudoElement: '::before' });
+    this.behind = behind;
   }
 }

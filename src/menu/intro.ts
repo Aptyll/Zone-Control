@@ -98,7 +98,8 @@ export class Intro {
 
   private onKey(e: KeyboardEvent): void {
     const { hud } = this.game;
-    if (!this.showing || hud?.match.isOpen || hud?.menu.isOpen || ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
+    // a key that is still held is the one that started the match
+    if (!this.showing || e.repeat || hud?.match.isOpen || hud?.menu.isOpen || ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
     this.skipped = true;
     if (this.loading) return e.stopImmediatePropagation();
     this.leave();

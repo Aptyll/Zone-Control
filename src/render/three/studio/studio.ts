@@ -113,6 +113,11 @@ export class Studio {
     return into;
   }
 
+  /** The act that fills the window. */
+  get showing(): Act | null {
+    return this.act;
+  }
+
   /** Shows an act in place of the match. Returns the function that brings back what was there before. */
   play(act: Act): () => void {
     const before = this.act;
