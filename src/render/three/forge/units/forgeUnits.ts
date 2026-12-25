@@ -9,7 +9,7 @@ import { SPECIALS, specialOf, type SpecialName } from '../skins/specials';
 import { UNIT_OF, Wardrobe } from '../skins/wardrobe';
 import { loadDetail, loadSpecial, loadUnit, waitingFor, type Clip, type UnitAsset } from './assets';
 import { unitMaterial, type UnitMaterial } from './material';
-import { FORGE_UNITS as F, farTint } from './style';
+import { FORGE_UNITS as F, calm, farTint } from './style';
 
 const CAP = LIMITS.maxUnits + F.corpse.max + 64;
 const SLOTS = LIMITS.maxUnits + 64;
@@ -66,7 +66,7 @@ export class TypeLayer {
   private skin = new InstancedBufferAttribute(new Float32Array(CAP), 1).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
   private mat = new InstancedBufferAttribute(this.m, 16).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
 
-  constructor(readonly type: number, readonly asset: UnitAsset) {
+  constructor(readonly type: number, readonly asset: UnitAsset, private calmShare = 1) {
     asset.lods.forEach((geo, lod) => {
       const um = unitMaterial(type, asset, lod);
       geo.setAttribute('iPose', this.pose);
@@ -144,7 +144,7 @@ export class TypeLayer {
     }
   }
 
-  flush(lod: number, teamGain: number, far: number, tint: number): void {
+  flush(lod: number, teamGain: number, far: number, tint: number, quiet: number): void {
     for (const a of [this.mat, this.pose, this.blend, this.motion, this.team, this.skin] as BufferAttribute[]) {
       a.clearUpdateRanges();
       if (this.n) {
@@ -160,6 +160,7 @@ export class TypeLayer {
       this.mats[i].teamGain.value = teamGain;
       this.mats[i].far.value = far;
       this.mats[i].tint.value = tint;
+      this.mats[i].calm.value = quiet * this.calmShare;
     });
   }
 }
@@ -288,7 +289,7 @@ export class ForgeUnits {
   private async fetchSpecial(skin: number, name: SpecialName): Promise<void> {
     await this.load();
     const type = UNIT_OF[SPECIALS[name]];
-    this.enter(this.special, skin, new TypeLayer(type, await loadSpecial(name, this.layers[type]!.asset)));
+    this.enter(this.special, skin, new TypeLayer(type, await loadSpecial(name, this.layers[type]!.asset), F.calm.shapes));
   }
 
   /** Changes what the units of a player wear. */
@@ -702,6 +703,6 @@ export class ForgeUnits {
     const far = Math.max(0, Math.min(1, (F.far.from - this.px) / (F.far.from - F.far.to)));
     const gain = F.teamGain + (F.teamGainFar - F.teamGain) * far;
     calmSkins(this.zoom);
-    for (const l of this.all) l.flush(lod, gain, far, farTint(this.zoom));
+    for (const l of this.all) l.flush(lod, gain, far, farTint(this.zoom), calm(this.zoom));
   }
 }
