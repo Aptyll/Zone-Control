@@ -438,4 +438,33 @@ describe('an army that stands around', () => {
       expect(guards.every((u) => u.target < 0)).toBe(true);
     });
   });
+
+  describe('next to its own Howitzer', () => {
+    /** Twelve soldiers behind a deployed Howitzer, four enemies this far in front of it. */
+    const siege = (distance: number) => {
+      const w = field();
+      const gun = add(w, 0, UT.Howitzer, X);
+      w.issue({ t: 'deploy', player: 0, units: [gun.id], on: true });
+      run(w, SIEGE.deployTime + 0.2);
+      const guards = Array.from({ length: 12 }, (_, k) => calm(add(w, 0, UT.Trooper, X - 8 - 2 * (k % 3), Y - 3 + 2 * Math.floor(k / 3))));
+      const foes = [-3, -1, 1, 3].map((y) => add(w, 1, UT.Trooper, X + distance, Y + y));
+      return { w, gun, guards, foes };
+    };
+
+    it('stays there while the Howitzer shells somebody far away', () => {
+      const { w, gun, guards, foes } = siege(25);
+      hold(w, ...foes);
+      run(w, 1);
+      expect(foes).toContain(w.targetOf(gun));
+      expect(guards.every((u) => u.target < 0)).toBe(true);
+    });
+
+    it('goes after those who attack it, also where the Howitzer cannot shoot', () => {
+      const { w, gun, guards, foes } = siege(9);
+      w.issue({ t: 'attack', player: 1, units: foes.map((u) => u.id), target: gun.id, isStruct: false });
+      run(w, 1);
+      expect(w.targetOf(gun)).toBe(null);
+      expect(guards.every((u) => foes.includes(w.targetOf(u) as Unit))).toBe(true);
+    });
+  });
 });
