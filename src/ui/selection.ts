@@ -7,7 +7,7 @@ import { TEAM_HUD as TEAM } from '../render/palette';
 import { spawnFraction } from '../render/view';
 import { uiScale } from '../settings/uiScale';
 import { Order, type Structure, type Unit } from '../sim/entities';
-import { icon, type IconName } from './icons';
+import { UNIT_ICONS, icon, type IconName } from './icons';
 import { cutCorners, fillBar, text } from './parts';
 import { buildingPicture } from './portraits';
 import { rankOf } from './ranks';
@@ -102,7 +102,6 @@ export class SelectionPanel {
     for (const e of this.find('[data-face]')) e.prepend(soldierPicture(this.g, +e.dataset.face! as UnitType, owner, FACE));
     for (const e of this.find('[data-building]')) e.prepend(buildingPicture(this.g.world.structures[+e.dataset.building!], color, FACE));
     for (const c of this.find('.post canvas')) c.removeAttribute('style'); // the style sheet fits these into their slabs
-    for (const e of this.find('[data-mark]')) e.append(this.mark(+e.dataset.mark! as UnitType, 20, '#c6cfda'));
   }
 
   private find(what: string): HTMLElement[] {
@@ -187,7 +186,7 @@ export class SelectionPanel {
     const stat = (id: string, name: IconName, label: string, tip: string) =>
       `<span class="sel-stat" data-stat="${id}" data-tip="${tip}"><b></b><i></i><em>${icon(name)}${label}</em></span>`;
     const { good, buildings, weak } = matchups(type);
-    const list = (types: UnitType[]) => types.map((t) => `<span data-mark="${t}"></span>`).join('');
+    const list = (types: UnitType[]) => types.map((t) => icon(UNIT_ICONS[t])).join('');
     const names = (types: UnitType[]) => types.map((t) => UNIT_STATS[t].plural);
     const strong = list(good) + (buildings ? icon('bunker') : '');
     return `<div class="facts slab"><div class="sel-stats">${stat('damage', 'weapons', 'damage', `Damage of one shot. Green is what ${whose} upgrades add.`) + stat('armor', 'armor', 'armor', `Taken off every shot that hits it. Green is what ${whose} upgrades add.`) +

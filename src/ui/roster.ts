@@ -1,6 +1,6 @@
 import { COMBAT_TYPES, UNIT_STATS, UT, type UnitType } from '../config';
 import { HEALTH } from '../render/palette';
-import { drawSymbol } from '../render/symbols';
+import { drawUnitIcon } from './icons';
 
 /** What a unit does extra damage to, and which soldiers do extra damage to it. Read from the stats, so it is always true. */
 export function matchups(type: UnitType): { good: UnitType[]; buildings: boolean; weak: UnitType[] } {
@@ -28,26 +28,13 @@ export function markSize(n: number, width: number, height: number, max: number):
   return best;
 }
 
-/** A unit as one filled shape in an s by s box: its floor symbol, or a shape of its own for the two that have no tile. */
-export function drawMark(g: CanvasRenderingContext2D, type: UnitType, s: number): void {
-  if (type !== UT.Howitzer && type !== UT.Builder) return drawSymbol(g, type, s);
-  g.save();
-  g.scale(s / 100, s / 100);
-  g.fill(new Path2D(type === UT.Howitzer
-    // tracks, hull and a raised barrel, from the side
-    ? 'M10 74a9 9 0 0 1 9-9h62a9 9 0 0 1 0 18H19a9 9 0 0 1-9-9zM18 60l8-20h34l16 20zM52 36L86 12l7 9-31 23z'
-    // a hard hat
-    : 'M10 66h80v10H10zM18 62c0-20 10-32 24-36v20h5V22h6v24h5V26c14 4 24 16 24 36z'));
-  g.restore();
-}
-
 /** One mark in one color, `px` device pixels wide. */
 export function markCanvas(type: UnitType, px: number, color: string): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = c.height = Math.max(1, Math.round(px));
   const g = c.getContext('2d')!;
   g.fillStyle = g.strokeStyle = color;
-  drawMark(g, type, c.width);
+  drawUnitIcon(g, type, c.width);
   return c;
 }
 

@@ -2,7 +2,7 @@
 #tabs { position: absolute; left: 254px; bottom: 140px; display: flex; }
 .tab { flex: none; width: var(--u); height: 44px; pointer-events: auto; color: var(--muted); text-align: left; container: tab / inline-size; }
 .tab .ico { position: absolute; left: 33px; top: 10px; color: #c6cfda; }
-.tab .icon, .tab canvas { display: block; width: 24px !important; height: 24px !important; }
+.tab .icon { width: 26px; height: 26px; }
 /* how it is doing, below its picture */
 .tab:has(.bar:not(.hidden)) .ico { top: 6px; }
 .tab b { position: absolute; left: 68px; top: 6px; font: 700 19px/18px var(--font); color: #eef2f6; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -23,7 +23,7 @@
 /* narrow: the number below the picture instead of beside it */
 @container tab (max-width: 124px) {
   .tab > .ico, .tab:has(.bar:not(.hidden)) > .ico { left: calc(50% - 10px); top: 5px; }
-  .tab .icon, .tab canvas { width: 20px !important; height: 20px !important; }
+  .tab .icon { width: 20px; height: 20px; }
   .tab > b { left: 0; right: 0; top: 25px; text-align: center; font-size: 15px; line-height: 14px; }
   .tab > b small { margin-left: 2px; font-size: 13px; }
   .tab > .name { display: none; }
@@ -38,6 +38,6 @@
 #groups { position: absolute; left: 254px; bottom: 190px; display: grid; grid-template-columns: repeat(5, 76px); gap: 4px; pointer-events: none !important; }
 .tab.group { height: 32px; width: 76px; }
 .tab.group .ico { left: 26px; top: 7px; }
-.tab.group .icon, .tab.group canvas { width: 18px !important; height: 18px !important; }
+.tab.group .icon { width: 18px; height: 18px; }
 .tab.group b { left: 50px; top: 8px; font-size: 16px; line-height: 16px; }
 .tab.group .name { display: none; }
