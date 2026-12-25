@@ -96,7 +96,7 @@ So it was neither the rules nor the economy: those are the same in every row. Go
 
 ## Why nobody fell before the end
 
-**[Measured]** 2026-12-25, all-computer 2v2v2v2 on Normal. In the original the first team falls in the middle part of a match, somewhere between minutes 7 and 28 of the game clock ([research-notes.md](research-notes.md)). Ours fell at minute 37 or later, and in 57 of 58 matches only once one team had run away with it. The rest of the match took a few minutes. The attacks were the reason, as logs of every attack, every siege and every guess about an enemy army showed. The numbers come from versions along the way, so some already include the rows above them.
+**[Measured]** 2026-12-25, all-computer 2v2v2v2 on Normal. In the original the first team falls in the middle part of a match, somewhere between minutes 7 and 28 of the game clock ([research-notes.md](research-notes.md)). Ours fell at minute 37 or later, 44 since [the front row](movement.md#the-front-row) stands firm, and in 57 of 58 matches only once one team had run away with it. The rest of the match took a few minutes. The attacks were the reason, as logs of every attack, every siege and every guess about an enemy army showed. The numbers come from versions along the way, so some already include the rows above them.
 
 | What they did | How we know | Now |
 | --- | --- | --- |
@@ -107,11 +107,11 @@ So it was neither the rules nor the economy: those are the same in every row. Go
 | Left the weakest team alone | Of all bunkers that fell between minutes 8 and 26, 18% were its own, less than a fair quarter | From 8:00 on everybody goes for the team with the lowest score |
 | Spent nukes on armies in the open | Casters: strong players keep them to open an attack | So do ours |
 
-**Now** a team is out by minute 28 in 15 of 24 matches, and it falls while three others are still in the race: the best team earns 40% of all income then, not 63%. All numbers are under [Match pace](balance-testing.md#3-match-pace).
+**Now** a team is out by minute 28 in 15 of 24 matches, before it was in 2. It falls while three others are still in the race: the best team earns 40% of all income then, not 65%. And no match drags on for more than 70 minutes any more, which 2 of 24 did. All numbers are under [Match pace](balance-testing.md#3-match-pace).
 
 A person's team is never the one everybody goes for. A scripted beginner on Normal (`tools/beginner.ts`) was on the first team to fall in 4 of 8 matches before, and in none of 6 now. It lost all 6 later on, and 5 of the 8 before, which may be chance. On Easy only a person's own partner plans its attacks. The beginner still wins there every time, after 23 game minutes as before (6 matches each), and a [first attack](#easy-is-careless-at-first) still works in 77 of 80 matches.
 
-**What the first knockout costs.** The match is over about six minutes sooner. Kills are about four fifths of a computer player's income, and good attacks pay the attacker best: at the bunkers of the others the strongest team kills two or three soldiers for each one it loses. So the better everybody attacks, the faster one team pulls away. Nothing we tried brings the end back for certain:
+**What the first knockout costs.** The match is over about 12 minutes sooner, after 36 instead of 48. Kills are about four fifths of a computer player's income, and good attacks pay the attacker best: at the bunkers of the others the strongest team kills two or three soldiers for each one it loses. So the better everybody attacks, the faster one team pulls away. Nothing we tried brings the end back for certain:
 
 | Tried | Matches | First team out | End |
 | --- | --- | --- | --- |
