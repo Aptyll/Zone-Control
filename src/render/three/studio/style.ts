@@ -117,5 +117,6 @@ export const STUDIO = {
   /** The same for special skins. */
   specialFace: {
     knight: { size: 1.1, up: 1.37, aside: -0.02, down: 3 },
+    hussar: { size: 1.1, up: 1.4, aside: -0.05, down: 4 },
   } satisfies Record<SpecialName, Framing>,
 } as const;

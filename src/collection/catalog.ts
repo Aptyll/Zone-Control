@@ -67,6 +67,7 @@ const SETS: ReadonlyArray<readonly [finish: string, name: string, tier: Tier]> =
 /** Skins with armor of their own, each for one unit. */
 const SPECIALS: ReadonlyArray<readonly [skin: string, name: string, unit: SkinUnit]> = [
   ['knight', 'Knight', 'trooper'],
+  ['hussar', 'Knight', 'raider'],
 ];
 
 /** A unit's name as players see it. */
