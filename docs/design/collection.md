@@ -80,6 +80,7 @@ A `Look` is the short list of ids that a player wears (`myLook()`): the picture 
 - **In the opening of a match** everybody's picture stands at their corner ([menus.md](menus.md)).
 - **In the results** everybody's picture stands beside their name, and after a quick match also beside the question about the partner. A new picture that the player clicks there changes in the table at once.
 - **On the board** units wear the skins of the player they belong to, also when a partner or a computer commands them for a while.
+- **In the console** a selected soldier appears in its skin, and so does somebody else's that the player clicked on.
 
 An id that this version of the game does not know counts as nothing, and the standard look or the first picture takes its place. Two pages of different ages can meet in one match, because a change that is only about looks does not lock anybody out.
 

@@ -1,6 +1,7 @@
 import {
   RING_NAMES, RING_SPAWN, SIEGE, SIM_HZ, SPAWN, ST, STRUCT_ORDERS, STRUCT_STATS, TURRET, U, UNIT_STATS, UPGRADES, UPGRADE_EFFECTS, UT, statsOf, type UnitType,
 } from '../config';
+import { soldierPicture } from '../collection/look';
 import type { Game } from '../game';
 import { TEAM } from '../render/palette';
 import { spawnFraction } from '../render/view';
@@ -8,7 +9,7 @@ import { uiScale } from '../settings/uiScale';
 import { Order, type Structure, type Unit } from '../sim/entities';
 import { icon, type IconName } from './icons';
 import { fillBar, text } from './parts';
-import { buildingPicture, portrait } from './portraits';
+import { buildingPicture } from './portraits';
 import { drawRoster, markCanvas, markSize, matchups } from './roster';
 import { sumUp } from './strength';
 import './selection.css';
@@ -89,13 +90,13 @@ export class SelectionPanel {
 
   /** Builds the panel for something of this player, unless it already shows that. */
   private show(what: string, owner: number, html: () => string): void {
-    const key = `${owner} ${what}`;
+    const key = `${owner} ${what} ${Object.values(this.g.skins[owner] ?? {})}`;
     if (key === this.built) return;
     this.built = key;
     this.body.innerHTML = html();
     this.fillIcons(this.body);
     const color = TEAM[owner];
-    for (const e of this.find('[data-face]')) e.prepend(portrait(+e.dataset.face! as UnitType, color, FACE));
+    for (const e of this.find('[data-face]')) e.prepend(soldierPicture(this.g, +e.dataset.face! as UnitType, owner, FACE));
     for (const e of this.find('[data-building]')) e.prepend(buildingPicture(this.g.world.structures[+e.dataset.building!], color, FACE));
     for (const c of this.find('.post canvas')) c.removeAttribute('style'); // the style sheet fits these into their boxes
     for (const e of this.find('[data-mark]')) e.append(this.mark(+e.dataset.mark! as UnitType, 20, '#c6cfda'));

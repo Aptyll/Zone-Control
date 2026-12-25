@@ -81,7 +81,7 @@ The partner's line (`src/team/line.ts`) sits at the top left, where the original
 ## Icons
 
 - **Units** use the floor's symbol for the ring that makes them (`symbolCanvas`), so the board, bunker roof, tabs and selection panel all say the same thing.
-- **Unit portraits** (`src/ui/portraits.ts`, `.portrait`) show every kind of soldier and every building that is selected, 100 pixels square in the player's color. A bunker carries the sign of its soldiers on its roof, like on the board (`buildingPicture`). How to render them: [forge-units.md](forge-units.md#portraits).
+- **Unit portraits** (`src/ui/portraits.ts`, `.portrait`) show every kind of soldier and every building that is selected, 100 pixels square in the player's color. A bunker carries the sign of its soldiers on its roof, like on the board (`buildingPicture`). How to render them: [forge-units.md](forge-units.md#portraits). A soldier whose owner chose a skin for it appears in that skin, also somebody else's (`soldierPicture` in `src/collection/look.ts`).
 - **Buildings** have pictures too (`structPicture`), rendered from the very shapes that stand on the board, so a button shows what you will get.
 - **Commands and upgrades** are line icons in `src/ui/icons.ts`, drawn on a 24 by 24 grid with one stroke width. Add an entry to `ICONS`, then map the button in `cardIcon`.
 - Every command keeps its hotkey in the corner and its name below. The icon helps you find it again; the name teaches it.
