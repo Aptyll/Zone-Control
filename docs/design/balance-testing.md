@@ -1,8 +1,21 @@
 # Balance testing with the headless runner
 
-> **Updated 2026-12-24.** Run `npm run headless -- --games 1 --seed 3 --difficulty normal --max 90 --verbose`. Several seeds can run in parallel. Add `--mode teams` for 2v2v2v2; the default is free for all. On Normal, seeds 1 to 24, teams matches run 19 to 41 game minutes, 24 on average (28 before soldiers chose targets like the original's, 2026-12-25); free for all ran 17 to 31 the day before. Corners are random unless you pass `--fixed`. `npx tsx tools/ai-levels.ts` compares the difficulty levels. The old `--siege` option is gone, because Howitzers always deploy now. The runner prints **game** minutes, and a match is played 1.4 times faster, so 25 game minutes are about 18 real ones. The numbers now copy the original game, so the targets below describe matches; they are not a reason to change a number without asking Noah.
+> **Updated 2026-12-25.** The tools, all with `npx tsx`:
+>
+> | Question | Tool |
+> | --- | --- |
+> | Who wins, and after how long? | `tools/headless.ts --games 1 --seed 3 --mode teams --difficulty normal --max 90 --verbose` (also `npm run headless --`) |
+> | How does a match unfold: army size, income, purchases, minute by minute? | `tools/pace.ts`, see [Match pace](#3-match-pace) |
+> | Does a change make the computer players better? | `tools/ai-against.ts`, new against old in the same match |
+> | Are the difficulty levels still apart? | `tools/ai-levels.ts` |
+> | What is a first match like? | `tools/beginner.ts`, a scripted beginner |
+> | Who wins a small fight? | `tools/duel.ts` |
+>
+> `--set BLOCK.key=value` changes a number for one run in the first three. Corners are random unless you pass `--fixed`. All of them print **game** minutes, and a match is played 1.4 times faster, so 40 game minutes are about 29 real ones.
+>
+> The numbers copy the original game, so the targets below describe matches; they are not a reason to change a number without asking Noah.
 
-**[Spec]** The simulation is separate from rendering and input so AI-vs-AI matches run headless. A headless match should last 15 to 25 simulated minutes.
+**[Spec]** The simulation is separate from rendering and input so AI-vs-AI matches run headless. The November spec asked for 15 to 25 simulated minutes. Since "as similar to the original as possible" (Noah, 2026-12-24) the yardstick is the original, whose two fully recorded matches ran 43 and 49 game minutes.
 
 This doc is the method for using that runner to make balance decisions with evidence. Tags are explained in [../DESIGN.md](../DESIGN.md). Command names below are placeholders; use whatever the runner script in `package.json` is called and update this doc when it exists.
 
@@ -22,7 +35,30 @@ This doc is the method for using that runner to make balance decisions with evid
 
 ### 2. Full matches (slower, run on any economy, AI, or pacing change)
 
-Four AIs of the same difficulty, full game, recorded to JSON.
+Computer players of the same difficulty, full game.
+
+### 3. Match pace
+
+`tools/pace.ts` records matches minute by minute and prints two sets of them next to what we know of real matches:
+
+```
+npx tsx tools/pace.ts --seed 1 --games 2 > /tmp/now-1.jsonl
+npx tsx tools/pace.ts --report /tmp/before-*.jsonl -- /tmp/now-*.jsonl
+```
+
+PACE_TABLE
+
+### 4. New computer players against the old ones
+
+Every computer player gets better or worse together in a full match, so its length says nothing about who plays better. `tools/ai-against.ts` puts two pairs of each version into the same match:
+
+```
+git worktree add /tmp/old origin/main && ln -s $PWD/node_modules /tmp/old/node_modules
+npx tsx tools/ai-against.ts --other /tmp/old --seed 1 --games 3 > /tmp/against-1.jsonl
+npx tsx tools/ai-against.ts --report /tmp/against-*.jsonl
+```
+
+To judge one decision, play the first 16 minutes with it switched off or changed (`--set AI.normal.countLosses=false --max 16`) on 24 seeds, and compare the new side's share of all minerals earned. That settles within about 1.5 points, long before wins do.
 
 ## Metrics to record per match
 

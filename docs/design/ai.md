@@ -1,6 +1,6 @@
 # AI design
 
-> **Updated 2026-12-24.** The rules now match the original game ([original-reference.md](original-reference.md)). What the AI really uses is the `AI` block in `src/config.ts` and `src/sim/ai.ts`. Since then: army value is counted in healthy Troopers; a nuke costs 3,500, so AIs keep their first one until 8 to 15 minutes in (`nukeFrom`) unless a bunker is about to fall; Easy leaves the human alone for 3 minutes. The older numbers below are history. Spending, guns and partners were rebuilt later the same day, see "How it plays now". **Known weak spots [Measured]:** most matches still end before anyone affords a Howitzer or a second nuke.
+> **Updated 2026-12-25.** The rules match the original game ([original-reference.md](original-reference.md)). What the AI really does is in `src/sim/ai.ts`, and its numbers are the `AI` blocks in `src/config.ts`. "How it plays now" and everything up to [Goals](#goals) describe that. Further down are the design ideas it grew from; where they give other numbers, they are history.
 
 **[Spec]** Three difficulty levels. Each AI rallies toward its target, attack-moves at the weakest reachable enemy bunker, retreats when its local army value is under 60% of the enemy's, buys a bunker in the innermost ring it can hold or else the cheapest upgrade, nukes large enemy clumps or low bunkers but never its own army, and grabs crystals with a few idle units. No vision or income cheats at normal difficulty.
 
@@ -8,16 +8,32 @@ Tags are explained in [../DESIGN.md](../DESIGN.md).
 
 ## How it plays now
 
+**The army** (numbers in `AI_FIGHT`). Soldiers are free and only the supply limit is scarce, so a good player has a full army nearly all the time and never sends soldiers in one by one. Until 2026-12-25 ours did, see [What made matches short](#what-made-matches-short).
+
+- **Collect, then go.** The army fills up between its front bunker and the center, farther out the fuller it is, and goes out once the supply limit is nearly reached (`attackFill`). With too few left (`keepFill`) it comes home to fill up again, unless nobody is in the way.
+- **Arrive together.** It meets a little before the enemy bunker (`meetBefore`) and goes in once most of it is there. New soldiers walk to the collecting point and go to the front as a group.
+- **Leave lost fights early.** It counts both partners' soldiers, and enemies that are busy with somebody else count less. At bad odds (`retreatRatio`) it runs to the safest bunker of the team. It also leaves when it loses soldiers fast and kills few (`tollShare`), because most of the enemies around the center are hidden by the steam and at a Howitzer's range nobody sees them.
+- **Do not feed a siege.** It defends a bunker when it has a chance to (`defendRatio`), or when the bunker is the last one or about to fall. Otherwise it collects somewhere safe first. Meanwhile the builder drops sentry turrets beside the bunker (`AI_TURRET`), and a nuke may hit the besiegers if the bunker survives it.
+- **Pick weak targets.** Defenders in sight make a bunker less attractive (`defended`).
+- **Fight for the center.** A full army with nothing to attack goes there, because kills are the income.
+
+**Everything else**
+
 - **Saving up.** Each computer player draws a style per match (`AI_STYLES`: all-rounder, expander, gunner, elite army and nukes) and saves for one goal at a time, weighted by that style and by how soon it can afford it. A player with one bunker always saves for a second.
+- **Upgrades.** It buys the one with the lowest price for its worth (`AI_UPGRADES`), out of a fixed share of everything it earns.
 - **Howitzers** follow the army, dig in once a building is in range, and stay on that building until it falls.
 - **Partners** join a fight near their army and an attack on a bunker at every difficulty (`AI_DEFEND`). From 8:00 they send minerals (`AI_SHARE`): to a partner on its last bunker, when they are far ahead, or when they have more than they need.
-- Two computer partners join each other's fight only on their own side of the board. Without that rule they dragged each other into enemy bases with everything they had. A human partner is followed anywhere.
+- Two computer partners join each other's fight only on their own side of the board, and only when it can still be won. Without the first rule they dragged each other into enemy bases with everything they had. A human partner is followed anywhere.
 
 What sets the levels apart (all in `AI` in `src/config.ts`, none of it changes stats, income or vision):
 
 | | Easy | Normal | Hard |
 | --- | --- | --- | --- |
 | Attacks | Waves of 18, a minute apart, the rest stay home | Everyone | Everyone |
+| Goes out with | Half an army | 85% of the supply limit | 90% |
+| Leaves a fight | At 40% of the enemies' strength, never because of its losses | At 75%, or when it loses soldiers for nothing | The same |
+| Bunker under siege | No turrets, no nuke at home | Turrets, and a nuke if the bunker survives it | The same |
+| Defenders at a target | Ignored | Counted | Counted |
 | A human's bunkers, or their partner's | Left alone for 10 game minutes | No grace | No grace |
 | Fights for the center | No | Yes | Yes |
 | Bunkers | At most 3, and 30 s between purchases | No limit | No limit |
@@ -60,7 +76,7 @@ Pick the highest score, but keep the current target for at least 20 seconds unle
 
 ### Partners (2v2v2v2)
 
-A computer player treats an attack on its partner's bunker like one on its own, only a little less urgent (`AI_DEFEND.partnerShare`), and prefers a target where its partner already has a real force (`joinPartner`, `joinMin`). It never nukes near a partner's building.
+A computer player treats an attack on its partner's bunker like one on its own, only a little less urgent (`AI_DEFEND.partnerShare`), and prefers a target where its partner already has a real force (`joinPartner`, `joinMin`). It nukes next to a partner's building, as next to its own, only to break a siege, and only when the building survives the blast.
 
 ### A person's partner
 
@@ -90,10 +106,8 @@ A script is not a person, so treat this as "it comes in time now", not as a win 
 
 ### Retreat with hysteresis
 
-**[Judgment]**
-
-- Retreat when local value is below 60% of nearby enemy value **[Spec]**.
-- Re-engage only when above 90%, or when reinforcements bring the army to at least 1.2x its value at the moment of retreat.
+- **[Spec]** Retreat when local value is below 60% of nearby enemy value. **[Updated 2026-12-25]** The code leaves at 75% on Normal and Hard (`retreatRatio`). The soldiers walk home as fast as the enemy follows, so whoever leaves at 60% has lost most of the army before anyone is safe.
+- Re-engage at even odds (`returnRatio`), or when reinforcements bring the army to at least 1.2x its value at the moment of retreat.
 - Commit to any decision for at least 4 seconds.
 
 Without hysteresis, armies oscillate at the threshold and look broken.
