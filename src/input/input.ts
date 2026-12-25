@@ -230,6 +230,7 @@ export class Input {
   }
 
   update(dt: number): void {
+    if (!this.game.playing) return;
     const cam = this.game.cam;
     let dx = 0;
     let dy = 0;
