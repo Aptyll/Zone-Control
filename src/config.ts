@@ -613,6 +613,14 @@ export const AI_PREY = {
   reach: 2.5, // goes this many times as far for it
   strongest: 1,
   strongestFrom: 0.05, // ...once its score is this much above the average
+  /**
+   * A weakest team with this many bunkers or fewer is nearly out, and everybody wants to finish it: `finish` more attack score, an army that fills `finishFill` of
+   * its supply limit goes, alone if need be, and it turns around only for enemies at home worth `finishTurn` times its army.
+   */
+  nearlyOut: 3,
+  finish: 0.6,
+  finishFill: 0.5,
+  finishTurn: 2.5,
 };
 
 /** What a computer player makes of the enemy armies it has seen (src/sim/scout.ts), when it plans an attack. Strength is counted in Troopers. */

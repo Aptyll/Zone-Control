@@ -101,6 +101,8 @@ export class AIController {
   private readonly scout = new Scout();
   /** How strong its team is, compared with the soldiers it expects at the target. */
   private odds = 0;
+  /** Its target belongs to a team that is nearly out. */
+  private finishing = false;
   /** The bunker it last told its computer partner about, or -1, and when it says so again. */
   private calledFor = -1;
   private nextCall = 0;
@@ -260,7 +262,7 @@ export class AIController {
     // A small threat gets a detachment sized to it; only a threat that is a large share of our
     // army pulls everyone home. Otherwise an AI with many bunkers is always "defending" somewhere.
     // On a push even a bigger one does not turn the army around: who is still at home goes.
-    const goesOn = this.p.plansAttacks && this.mode === 'attack' && this.target !== null && threatened !== null && threatValue > 3 && (tick < this.stormUntil || (threatValue < totalValue * AI_PUSH.turnBack &&
+    const goesOn = this.p.plansAttacks && this.mode === 'attack' && this.target !== null && threatened !== null && threatValue > 3 && (tick < this.stormUntil || (threatValue < totalValue * (this.finishing ? AI_PREY.finishTurn : AI_PUSH.turnBack) &&
       threatened.hp > threatened.maxHp * AI_PUSH.homeHp && myBunkers.length > 1));
     const smallThreat = goesOn || (threatened !== null && threatValue > 3 && threatValue * AI_DEFEND.detachRatio < totalValue * AI_DEFEND.fullDefendShare);
     const free = goesOn ? main.filter((u) => sq(u.x - cx) + sq(u.y - cy) >= sq(AI_RADIUS.army * AI_PUSH.atFront)) : main;
@@ -289,7 +291,7 @@ export class AIController {
     // --- go out with a full army, and come home to fill it up again
     const full = fill >= this.p.attackFill || me.supplyUsed >= me.supplyCap - 2;
     const goes = this.target !== null || this.p.contestCenter > 0;
-    const strikes = this.p.plansAttacks && this.target !== null && this.odds >= AI_SCOUT.strike && fill >= AI_SCOUT.strikeFill;
+    const strikes = this.p.plansAttacks && this.target !== null && ((this.odds >= AI_SCOUT.strike && fill >= AI_SCOUT.strikeFill) || (this.finishing && fill >= AI_PREY.finishFill));
     if (this.mode === 'gather' && goes && (full || strikes || (following && fill >= AI_DEFEND.followFill))) this.mode = 'attack';
     const { attackWave, wavePause } = careless ? this.p.early : this.p;
     if (attackWave && !this.team.request) {
@@ -328,7 +330,7 @@ export class AIController {
     this.team.report(w, { ...now, mode: this.mode });
 
     // --- orders
-    if (this.mode !== 'attack') this.meet = null;
+    if (this.mode !== 'attack' && !(this.p.plansAttacks && this.mode === 'defend')) this.meet = null; // to save a bunker is only a short interruption
     let goal: { x: number; y: number; attack: boolean };
     let waits = false; // stands somewhere and looks out for enemies
     if (this.mode === 'retreat') goal = { ...haven, attack: false };
@@ -498,6 +500,7 @@ export class AIController {
     const person = w.partners(this.player).some((p) => !p.isAI && p.alive);
     const partners = plans ? this.partnerSoldiers(w).reduce((v, u) => v + this.value(w, u), 0) * (person ? AI_SCOUT.person : 1) : 0;
     const ready = person || (mate !== undefined && mate.supplyUsed >= mate.supplyCap * AI_PUSH.partnerReady);
+    const nearlyOut = prey.weakest && candidates.filter((b) => w.players[b.owner].team === prey.team).length <= AI_PREY.nearlyOut;
     let best: EnemyBunker | null = null;
     let bestScore = -Infinity;
     // "Reachable": close enough to one of our bunkers. The reach grows with time, so early game is about
@@ -514,7 +517,7 @@ export class AIController {
       let score = (1 - b.hpFrac) * 2 + 1 / (1 + dist / 50) + this.grudge[b.owner] * AI_FIGHT.grudge;
       if (this.difficulty !== 'easy' && b.owner === leader && most >= AI_FIGHT.leaderFrom) score += AI_FIGHT.leader;
       score += ahead[b.owner] ?? 0;
-      if (hunted) score += prey.score;
+      if (hunted) score += prey.score + (nearlyOut ? AI_PREY.finish : 0);
       if (attacking) score += AI_PUSH.stay;
       if (helped.includes(b)) score += b === joint ? AI_PUSH.join : AI_DEFEND.joinPartner;
       let odds = 0;
@@ -529,6 +532,7 @@ export class AIController {
         bestScore = score;
         best = b;
         this.odds = odds;
+        this.finishing = hunted && nearlyOut;
       }
     }
     const t = this.target;
@@ -546,7 +550,7 @@ export class AIController {
     }
     const now = this.target!;
     const together = helped.some((b) => b.id === now.id);
-    if (mate && !together && mate.supplyUsed < mate.supplyCap * AI_PUSH.partnerReady && !(this.mode === 'attack' && hypot(cx - now.x, cy - now.y) < AI_FIGHT.meetBefore + AI_FIGHT.meetRadius)) this.target = null;
+    if (mate && !together && !this.finishing && mate.supplyUsed < mate.supplyCap * AI_PUSH.partnerReady && !(this.mode === 'attack' && hypot(cx - now.x, cy - now.y) < AI_FIGHT.meetBefore + AI_FIGHT.meetRadius)) this.target = null;
     return together;
   }
 
@@ -582,8 +586,8 @@ export class AIController {
   }
 
   /** The team everybody goes for now (AI_PREY), and the attack score of its bunkers. */
-  private prey(w: World): { team: number; score: number } {
-    const nobody = { team: -1, score: 0 };
+  private prey(w: World): { team: number; score: number; weakest: boolean } {
+    const nobody = { team: -1, score: 0, weakest: false };
     if (!this.p.plansAttacks || w.time < AI_PREY.from * 60) return nobody;
     const person = (team: number) => w.players.some((p) => !p.isAI && p.team === team);
     const scores = this.teamScores(w);
@@ -591,12 +595,12 @@ export class AIController {
     const { team: mine } = w.players[this.player];
     if (order.length > 3) {
       const team = order.find((t) => !person(t)) ?? -1;
-      return team === mine ? nobody : { team, score: AI_PREY.weakest };
+      return team === mine ? nobody : { team, score: AI_PREY.weakest, weakest: true };
     }
     const team = order[order.length - 1];
     const average = [...scores.values()].reduce((a, b) => a + b, 0) / order.length;
     if (order.length < 3 || team === mine || person(team) || scores.get(team)! < average * (1 + AI_PREY.strongestFrom)) return nobody;
-    return { team, score: AI_PREY.strongest };
+    return { team, score: AI_PREY.strongest, weakest: false };
   }
 
   /** What every team that is still in has on the scoreboard. */
