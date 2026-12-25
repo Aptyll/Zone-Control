@@ -948,7 +948,7 @@ export class AIController {
     const me = w.players[this.player];
     const mine = w.structures.filter((s) => s.alive && s.owner === this.player);
     const depots = mine.filter((s) => s.type === ST.Depot);
-    const capped = me.supplyUsed >= me.supplyCap * AI_SPEND.crowded && me.supplyCap < SUPPLY.max;
+    const capped = me.supplyUsed >= me.supplyCap - 2 && me.supplyCap < SUPPLY.max;
     const guns = w.howitzerCount(this.player);
     const wantsGuns = this.p.useHowitzers && myBunkers.some((b) => b.elite) && guns < AI_SPEND.maxHowitzers;
     const options: Array<[Goal, number]> = [];

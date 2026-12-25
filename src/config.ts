@@ -601,7 +601,6 @@ export const AI_SPEND = {
   maxHowitzers: 4,
   openingMinutes: 18, // the first plans of its style count until this game minute
   nextHowitzer: 0.7, // how much it wants the supply cache that makes room for one more Howitzer, compared with the Howitzer
-  crowded: 0.7, // with this share of the supply limit filled, it wants room for more soldiers
   nukeFromBunkers: 3,
   maxBuilders: 2,
 };
