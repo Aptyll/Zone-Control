@@ -71,8 +71,8 @@ export function drawBadge(ctx: CanvasRenderingContext2D, x: number, y: number, r
 
 type Words = Array<[text: string, color: string]>;
 
-/** One line of words with a dark edge. `side`: 1 starts at x, -1 ends there, 0 is centered on it. */
-function words(ctx: CanvasRenderingContext2D, x: number, y: number, side: number, parts: Words): void {
+/** One line of words with a dark edge, in HUD pixels. `side`: 1 starts at x, -1 ends there, 0 is centered on it. */
+export function words(ctx: CanvasRenderingContext2D, x: number, y: number, side: number, parts: Words): void {
   ctx.font = `700 ${S.text}px Rajdhani, system-ui, sans-serif`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';

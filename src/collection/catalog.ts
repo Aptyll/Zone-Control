@@ -25,9 +25,12 @@ export interface Item {
   id: string;
   name: string;
   slot: Slot;
+  /** How rare it is in crates. */
   tier: Tier;
-  /** `start`: everybody has it. `crate`: it can be in a crate. */
-  from: 'start' | 'crate';
+  /** `start`: everybody has it. `crate`: it can be in a crate. `milestone`: only that milestone gives it. */
+  from: 'start' | 'crate' | 'milestone';
+  /** The id of the milestone (src/profile/milestones.ts). */
+  milestone?: string;
   /** For skins: the name of the finish, as in render/three/forge/skins/finishes.ts, and of the set it makes. */
   finish?: string;
   set?: string;
@@ -64,15 +67,35 @@ const SETS: ReadonlyArray<readonly [finish: string, name: string, tier: Tier]> =
 export const unitName = (unit: SkinUnit): string => unit[0].toUpperCase() + unit.slice(1);
 
 const picture = (id: string, name: string, tier: Tier = 'common', from: Item['from'] = 'crate'): Item => ({ id: `pic.${id}`, name, slot: 'picture', tier, from });
+const honor = (milestone: string, id: string, name: string): Item => ({ ...picture(id, name, 'common', 'milestone'), milestone });
 
 export const ITEMS: readonly Item[] = [
   ...SKIN_UNITS.flatMap((unit) => SETS.map(([finish, set, tier]): Item => ({ id: `${unit}.${finish}`, name: `${set} ${unitName(unit)}`, slot: `skin.${unit}`, tier, from: 'crate', finish, set }))),
-  picture('trooper', 'Trooper', 'common', 'start'),
-  picture('raider', 'Raider', 'common', 'start'),
-  picture('brute', 'Brute', 'common', 'start'),
-  picture('sniper', 'Sniper', 'common', 'start'),
-  picture('howitzer', 'Howitzer', 'common', 'start'),
-  picture('builder', 'Builder', 'common', 'start'),
+  ...SKIN_UNITS.map((unit) => picture(unit, unitName(unit), 'common', 'start')),
+  picture('fox', 'Fox'),
+  picture('boar', 'Boar'),
+  picture('ram', 'Ram'),
+  picture('raven', 'Raven'),
+  picture('bunker', 'Bunker'),
+  picture('turret', 'Sentry Turret'),
+  picture('radar', 'Sensor Tower'),
+  picture('shield', 'Shield Tower'),
+  picture('crystal', 'Crystal'),
+  picture('wolf', 'Wolf', 'rare'),
+  picture('bear', 'Bear', 'rare'),
+  picture('lynx', 'Lynx', 'rare'),
+  picture('tiger', 'Tiger', 'rare'),
+  picture('stag', 'Stag', 'rare'),
+  picture('watchtower', 'Watchtower', 'rare'),
+  honor('nuke', 'nuke', 'Nuke'),
+  honor('win', 'eagle', 'Eagle'),
+  honor('matches', 'owl', 'Owl'),
+  honor('wreck', 'rhino', 'Rhino'),
+  honor('fast', 'cobra', 'Cobra'),
+  honor('comeback', 'phoenix', 'Phoenix'),
+  honor('win-hard', 'dragon', 'Dragon'),
+  honor('all-kills-2', 'shark', 'Shark'),
+  honor('ladder', 'lion', 'Lion'),
 ];
 
 /** The picture of somebody who never chose one. */
@@ -81,6 +104,9 @@ export const FIRST_PICTURE = 'pic.trooper';
 const byId = new Map(ITEMS.map((i) => [i.id, i]));
 
 export const findItem = (id: unknown): Item | undefined => (typeof id === 'string' ? byId.get(id) : undefined);
+
+/** What reaching a milestone gives, if anything. */
+export const honorOf = (milestone: string): Item | undefined => ITEMS.find((i) => i.milestone === milestone);
 
 /** Whether this item exists and belongs in this slot. */
 export const fits = (slot: Slot, id: unknown): id is string => findItem(id)?.slot === slot;

@@ -170,8 +170,8 @@ export const GROUP = {
   shareWay: 2, // units whose targets are about this close together share one way
   keepWays: 64, // ways to different goals that are remembered, for units of each size
   passBy: 1.5, // close enough to a stop that is not the last one
-  giveUp: 0.5, // seconds: a soldier that moved less than this share of the way it could have in this time is stuck. It stops if others stand all the way to its place, or squeezes through them
-  progress: 0.25,
+  giveUp: 0.5, // seconds: a soldier that made less than this share of the way it could have in this time is stuck, and stops if others stand all the way to its place
+  stuck: 0.25,
   shoulder: 2.5, // friends standing this close together leave no room between them
   lookAhead: 25, // from this close, a soldier sees whether somebody stands on its place, and then takes the closest free one
   lookEvery: 5, // ticks
@@ -194,7 +194,8 @@ export const CROWD = {
   steps: 0.6, // share of a push that moves an idle friend; the rest slows down who walks into it
   shoved: 0.25, // the same for a friend who shoots
   keepRight: 0.25, // two who walk into each other head-on also step to their right, by this share of the push
-  squeezeFor: 1, // seconds: whoever gets nowhere, and is not after an enemy, walks right through its friends for this long, and until it is past them
+  slow: 0.7, // whoever made less than this share of the way it could have in `GROUP.giveUp`, and is not after an enemy, walks right through its friends...
+  squeezeFor: 1, // ...for this many seconds, and until it is past them
 };
 
 /** Stim (players see "Surge"): an order for Troopers and Brutes, once researched. */
@@ -764,18 +765,23 @@ export const TIPS = {
 
 /** How a lost fight is explained (src/ui/coach.ts). Game seconds and world units. */
 export const COACH = {
-  radius: 40, // soldiers this close to the fight count as part of it
-  countSeconds: 4, // both sides are counted during the first moments
-  calmSeconds: 3, // a fight is over after this long without a loss...
+  radius: 28, // a shot that hits this close to the middle of a fight is part of it...
+  follow: 0.02, // ...and moves the middle this much toward itself
+  calmSeconds: 3, // a fight is over after this long without a shot...
   fightSeconds: 25, // ...or explained while it goes on
   minLosses: 10,
-  minShare: 0.4, // only when at least this share of the soldiers on the player's side died
+  minShare: 0.4, // only when at least this share of the player's soldiers in the fight died
   fairTrade: 0.8, // no comment on a fight that went at least this well: kills per loss
-  outnumbered: 1.35,
+  /** A cause is named when it alone makes the losses this uneven. Even armies differ by up to 1.2 by chance. */
+  clear: 1.25,
+  snowball: 1.6, // soldiers that are twice as good end up with 2 ** this times as many shooting, from equal armies
+  better: 12, // ...and stronger soldiers only when 10 of them fight like at least this many
+  otherTeam: 0.25, // this share of the shooting, and a second team was in the fight
   bunkerRadius: 22,
+  gathered: 0.4, // when never more than this share of the player's soldiers was there at once, they came one after another
   fullShare: 0.8, // soldiers at the fight, against the supply limit: more than this counts as a full army
-  upgradeGap: 3,
   quietSeconds: 40,
+  sayTimes: 2, // the same cause is named this often in a match at most
   stuckAfter: 2, // this many armies gone without an enemy bunker falling, and the tips suggest a different plan
   wipeShare: 0.7, // an army that lost this much is gone, also when it took as many enemies with it
   fewUpgrades: 5,

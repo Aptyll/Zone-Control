@@ -1,0 +1,231 @@
+import { describe, expect, it } from 'vitest';
+import { COACH, MODES, ST, UT, type UnitType } from '../src/config';
+import type { SimEvent, Unit } from '../src/sim/entities';
+import { World } from '../src/sim/world';
+import { FightWatch } from '../src/ui/coach';
+
+// The player is 0 with partner 1. Player 2 is an enemy, and so is 4, from another team.
+const name = (p: number) => MODES.teams.names[p];
+const PARTNER = name(1);
+const FOE = name(2);
+
+/** The board of a match where nobody makes soldiers. */
+function board(): World {
+  const w = new World({ seed: 3, humanPlayer: true, mode: 'teams' });
+  for (const s of w.structures) s.makesUnits = false;
+  for (const u of w.units) if (u.alive) w.killUnit(u, -1);
+  w.builderRespawns.length = 0;
+  w.step();
+  w.events.length = 0;
+  return w;
+}
+
+/** A block of soldiers, six wide. */
+const squad = (w: World, owner: number, n: number, x: number, y: number, type: UnitType = UT.Trooper, elite = false): Unit[] =>
+  Array.from({ length: n }, (_, i) => w.spawnUnit(owner, type, x + (i % 6) * 2, y + Math.floor(i / 6) * 2, elite)!);
+
+const charge = (w: World, units: Unit[], x: number, y: number) => w.issue({ t: 'move', player: units[0].owner, units: units.map((u) => u.id), x, y, attack: true });
+
+/** Plays on and collects what is said about the fights. */
+function watch(w: World, seconds: number, f = new FightWatch(0, name)): string[] {
+  const said: string[] = [];
+  for (const end = w.time + seconds; w.time < end;) {
+    w.step();
+    for (const e of w.events) f.onEvent(e, w);
+    w.events.length = 0;
+    const text = f.update(w);
+    if (text) said.push(text);
+  }
+  return said;
+}
+
+/** Open ground far from every bunker and from the steam. The player's side stands left, and the enemies this far away. */
+const [X, Y, GAP] = [90, 40, 24];
+const FAR = X + GAP;
+
+/** Both sides walk at each other. */
+function battle(w: World, ours: Unit[], theirs: Unit[], seconds = 30): string[] {
+  charge(w, ours, FAR, Y);
+  charge(w, theirs, X, Y);
+  return watch(w, seconds);
+}
+
+/** Lets a watcher see a scripted loss: `kill` runs once, then nothing happens until the fight counts as over. */
+function report(w: World, kill: () => void): string | null {
+  const f = new FightWatch(0, name);
+  w.step();
+  w.events.length = 0;
+  kill();
+  for (const e of w.events) f.onEvent(e, w);
+  w.events.length = 0;
+  let text: string | null = null;
+  for (let i = 0; i < 200 && !text; i++) {
+    text = f.update(w);
+    w.tick++;
+  }
+  return text;
+}
+
+/** The two numbers in "about 24 enemies were shooting at the same time, but only 13 on your side". */
+const guns = (text: string) => [...text.matchAll(/<b>(\d+)<\/b>/g)].map((m) => Number(m[1]));
+
+describe('why a fight was lost', () => {
+  it('names a nuke, and whose it was', () => {
+    const w = board();
+    squad(w, 0, 14, 70, 100);
+    expect(report(w, () => w.detonate(4, 75, 102))).toContain(`${name(4)}'s nuke`);
+    const v = board();
+    squad(v, 0, 14, 70, 100);
+    expect(report(v, () => v.detonate(0, 75, 102))).toContain('Your own nuke');
+  });
+
+  it('notices soldiers that walked instead of fighting', () => {
+    const w = board();
+    const mine = squad(w, 0, 14, 70, 100);
+    w.issue({ t: 'move', player: 0, units: mine.map((u) => u.id), x: 20, y: 100, attack: false });
+    expect(report(w, () => mine.slice(0, 12).forEach((u) => w.killUnit(u, 2)))).toContain('while they were walking');
+  });
+
+  it('notices soldiers told to shoot only the building', () => {
+    const w = board();
+    const mine = squad(w, 0, 14, 70, 100);
+    const b = w.structures.find((x) => x.owner === 2 && x.type === ST.Bunker)!;
+    w.issue({ t: 'attack', player: 0, units: mine.map((u) => u.id), target: b.id, isStruct: true });
+    expect(report(w, () => mine.slice(0, 12).forEach((u) => w.killUnit(u, 2)))).toContain('only the building');
+  });
+
+  it('names a Howitzer or a turret that did most of the killing', () => {
+    const shot = { t: 'hit', x: 75, y: 102, owner: 2, type: UT.Howitzer, arc: true, sx: 90, sy: 90, target: -1, struct: false, turret: false, unit: 0, splash: 3, instant: true } as SimEvent;
+    for (const [ev, word] of [[shot, 'Howitzer'], [{ ...shot, type: UT.Trooper, splash: 0, turret: true, unit: -1 } as SimEvent, 'Sentry Turret']] as const) {
+      const w = board();
+      const mine = squad(w, 0, 14, 70, 100);
+      expect(report(w, () => { w.events.push(ev); mine.slice(0, 12).forEach((u) => w.killUnit(u, 2)); })).toContain(`A <b>${word}</b> killed 12`);
+    }
+  });
+
+  it('counts how many were shooting at the same time when there were more enemies', () => {
+    const w = board();
+    const [text, ...more] = battle(w, squad(w, 0, 20, X, Y), squad(w, 2, 34, FAR, Y));
+    expect(text).toMatch(/^You lost 20 soldiers: .* were shooting at the same time, but only .* on your side\. Wait until your army is full/);
+    const [foes, ours] = guns(text);
+    expect(foes).toBeGreaterThan(ours * COACH.clear);
+    expect(foes).toBeLessThanOrEqual(34);
+    expect(more).toEqual([]);
+  });
+
+  it('never tells a full army to come back with a full army', () => {
+    const w = board();
+    const alone = battle(w, squad(w, 0, 46, X, Y), squad(w, 2, 80, FAR + 8, Y))[0];
+    expect(alone).toContain(`Attack together with ${PARTNER}`);
+    expect(alone).not.toMatch(/until your army is full/);
+    const v = board();
+    const ours = [...squad(v, 0, 46, X, Y), ...squad(v, 1, 34, X + 12, Y)];
+    charge(v, ours.slice(46), FAR, Y);
+    expect(battle(v, ours.slice(0, 46), squad(v, 2, 120, FAR + 8, Y))[0]).toMatch(/Go where fewer enemies stand/);
+  });
+
+  it('names stronger soldiers: their kind, elites or upgrades, whichever matters most', () => {
+    const w = board();
+    expect(battle(w, squad(w, 0, 20, X, Y), squad(w, 2, 20, FAR, Y, UT.Brute))[0]).toMatch(new RegExp(`10 of ${FOE}'s Brutes fight like 1[2-4] of your Troopers.*Brute symbol`));
+    const v = board();
+    expect(battle(v, squad(v, 0, 20, X, Y), squad(v, 2, 20, FAR, Y, UT.Trooper, true))[0]).toMatch(new RegExp(`10 of ${FOE}'s elite Troopers fight like 1[2-4] of your Troopers.*{elite}`));
+    const u = board();
+    Object.assign(u.players[2].upgrades, { weapons: 6, armor: 6 });
+    (u as unknown as { recomputeDerived(p: number): void }).recomputeDerived(2);
+    expect(battle(u, squad(u, 0, 20, X, Y), squad(u, 2, 20, FAR, Y))[0]).toMatch(new RegExp(`10 of ${FOE}'s Troopers fight like 1[2-4] of yours, thanks to upgrades.*{upgrades}`));
+  });
+
+  it('notices soldiers that came one after another', () => {
+    const w = board();
+    const mine = [0, 1, 2, 3].flatMap((i) => squad(w, 0, 6, X - i * 22, Y));
+    const [text] = battle(w, mine, squad(w, 2, 24, FAR, Y));
+    expect(text).toMatch(/one after another.*Gather them first/);
+    expect(guns(text)[0]).toBeLessThan(12);
+  });
+
+  it('notices a second team', () => {
+    const w = board();
+    const mine = squad(w, 0, 24, X, Y);
+    charge(w, squad(w, 4, 18, X - GAP, Y), FAR, Y);
+    expect(battle(w, mine, squad(w, 2, 18, FAR, Y))[0]).toContain('between two teams');
+  });
+
+  it('has different advice for a fight at home', () => {
+    const w = board();
+    const home = w.structures.find((s) => s.owner === 0 && s.type === ST.Bunker)!;
+    squad(w, 0, 15, home.x + 8, home.y - 4);
+    charge(w, squad(w, 2, 34, home.x + 26, home.y - 6), home.x + 8, home.y);
+    expect(watch(w, 25)[0]).toMatch(/at home: .*Sentry Turret/);
+  });
+
+  it('explains an army that is gone after an even fight', () => {
+    const w = board();
+    const ours = squad(w, 0, 14, 70, 100);
+    const theirs = squad(w, 2, 14, 74, 106);
+    expect(report(w, () => ours.forEach((u, i) => { w.killUnit(u, 2); w.killUnit(theirs[i], 0); }))).toContain('but 14 enemies died too');
+  });
+
+  it('says nothing about a small fight or one that was won, also when the partner did the killing', () => {
+    const w = board();
+    const mine = squad(w, 0, 14, 70, 100);
+    expect(report(w, () => mine.slice(0, COACH.minLosses - 1).forEach((u) => w.killUnit(u, 2)))).toBeNull();
+    const v = board();
+    expect(battle(v, squad(v, 0, 24, X, Y), squad(v, 2, 16, FAR, Y))).toEqual([]);
+    const u = board();
+    const front = squad(u, 0, 12, X + 6, Y);
+    squad(u, 0, 14, X - 40, Y); // the rest of the army is not in this fight
+    charge(u, squad(u, 1, 30, X - 12, Y, UT.Sniper), FAR, Y);
+    const said = battle(u, front, squad(u, 2, 24, FAR, Y));
+    expect(said.filter((t) => !t.startsWith('Your army of'))).toEqual([]);
+  });
+
+  it('says the same thing only a few times in a match', () => {
+    const w = board();
+    const f = new FightWatch(0, name);
+    const said: string[] = [];
+    for (let i = 0; i < COACH.sayTimes + 2; i++) {
+      charge(w, squad(w, 0, 16, X, Y), FAR, Y);
+      charge(w, squad(w, 2, 30, FAR, Y), X, Y);
+      said.push(...watch(w, 40, f));
+      for (const u of w.units) if (u.alive) w.killUnit(u, -1);
+    }
+    expect(said.length).toBe(COACH.sayTimes);
+    expect(f.setbacks).toBe(COACH.sayTimes + 2);
+  });
+
+  it('forgets fights that happened while nobody asked', () => {
+    const w = board();
+    const f = new FightWatch(0, name);
+    const mine = squad(w, 0, 14, 70, 100);
+    mine.forEach((u) => w.killUnit(u, 2));
+    for (const e of w.events) f.onEvent(e, w);
+    for (let i = 0; i < 400; i++) w.step(); // the tips are off
+    w.events.length = 0;
+    expect(f.update(w)).toBeNull();
+    expect(f.setbacks).toBe(0);
+  });
+
+  it('counts lost armies in a row, but not nukes, and starts over when an enemy bunker falls', () => {
+    const w = board();
+    const f = new FightWatch(0, name);
+    const lose = (nuke: boolean) => {
+      const mine = squad(w, 0, 14, 70, 100);
+      w.events.length = 0;
+      if (nuke) w.detonate(4, 75, 102);
+      else mine.forEach((u) => w.killUnit(u, 2));
+      for (const e of w.events) f.onEvent(e, w);
+      w.events.length = 0;
+      for (let i = 0; i < 200; i++) { f.update(w); w.tick++; }
+    };
+    lose(false);
+    lose(false);
+    expect(f.setbacks).toBe(2);
+    lose(true);
+    expect(f.setbacks).toBe(2);
+    // blown up by its owner: nobody's success, and no killer to look up
+    f.onEvent({ t: 'structDeath', x: 0, y: 0, owner: 2, type: ST.Bunker, killer: -1 } as SimEvent, w);
+    expect(f.setbacks).toBe(2);
+    f.onEvent({ t: 'structDeath', x: 0, y: 0, owner: 2, type: ST.Bunker, killer: 1 } as SimEvent, w);
+    expect(f.setbacks).toBe(0);
+  });
+});
