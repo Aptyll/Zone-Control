@@ -1,8 +1,21 @@
 # Balance testing with the headless runner
 
-> **Updated 2026-12-24.** Run `npm run headless -- --games 1 --seed 3 --difficulty normal --max 90 --verbose`. Several seeds can run in parallel. Add `--mode teams` for 2v2v2v2; the default is free for all. On Normal, seeds 1 to 24, teams matches run 19 to 41 game minutes, 24 on average (28 before soldiers chose targets like the original's, 2026-12-25); free for all ran 17 to 31 the day before. Corners are random unless you pass `--fixed`. `npx tsx tools/ai-levels.ts` compares the difficulty levels. The old `--siege` option is gone, because Howitzers always deploy now. The runner prints **game** minutes, and a match is played 1.4 times faster, so 25 game minutes are about 18 real ones. The numbers now copy the original game, so the targets below describe matches; they are not a reason to change a number without asking Noah.
+> **Updated 2026-12-25.** The tools, all with `npx tsx`:
+>
+> | Question | Tool |
+> | --- | --- |
+> | Who wins, and after how long? | `tools/headless.ts --games 1 --seed 3 --mode teams --difficulty normal --max 90 --verbose` (also `npm run headless --`) |
+> | How does a match unfold: army size, income, purchases, minute by minute? | `tools/pace.ts`, see [Match pace](#3-match-pace) |
+> | Does a change make the computer players better? | `tools/ai-against.ts`, new against old in the same match |
+> | Are the difficulty levels still apart? | `tools/ai-levels.ts` |
+> | What is a first match like? | `tools/beginner.ts`, a scripted beginner |
+> | Who wins a small fight? | `tools/duel.ts` |
+>
+> `--set BLOCK.key=value` changes a number for one run in the first three. Corners are random unless you pass `--fixed`. All of them print **game** minutes, and a match is played 1.4 times faster, so 40 game minutes are about 29 real ones.
+>
+> The numbers copy the original game, so the targets below describe matches; they are not a reason to change a number without asking Noah.
 
-**[Spec]** The simulation is separate from rendering and input so AI-vs-AI matches run headless. A headless match should last 15 to 25 simulated minutes.
+**[Spec]** The simulation is separate from rendering and input so AI-vs-AI matches run headless. The November spec asked for 15 to 25 simulated minutes. Since "as similar to the original as possible" (Noah, 2026-12-24) the yardstick is the original, whose two fully recorded matches ran 43 and 49 game minutes.
 
 This doc is the method for using that runner to make balance decisions with evidence. Tags are explained in [../DESIGN.md](../DESIGN.md). Command names below are placeholders; use whatever the runner script in `package.json` is called and update this doc when it exists.
 
@@ -24,7 +37,46 @@ Fights must not all begin on the same tick: units walk in an order that turns ar
 
 ### 2. Full matches (slower, run on any economy, AI, or pacing change)
 
-Four AIs of the same difficulty, full game, recorded to JSON.
+Computer players of the same difficulty, full game.
+
+### 3. Match pace
+
+`tools/pace.ts` records matches minute by minute and prints two sets of them next to what we know of real matches:
+
+```
+npx tsx tools/pace.ts --seed 1 --games 2 > /tmp/now-1.jsonl
+npx tsx tools/pace.ts --report /tmp/before-*.jsonl -- /tmp/now-*.jsonl
+```
+
+**[Measured]** 2026-12-25, all-computer 2v2v2v2 on Normal, seeds 1 to 8, medians in game minutes. "Before" is main at 3766008, "now" the same with the new computer players ([ai.md](ai.md#how-it-plays-now)). No rule changed in between.
+
+| | Before | Now | Recorded matches of the original |
+| --- | --- | --- | --- |
+| Match length | 24 (20 to 26) | 43 (33 to over 70) | 43 and 49 |
+| First player out | 19 (12 to 22) | 37 (14 to 69) | 7 and 28 |
+| Second bunker | 6.6 | 6.6 | 7 to 8 |
+| Third bunker | 10.7 | 10.9 | 13 to 14 |
+| First Howitzer of the match | 19 | 22 | 14 to 17 |
+| Soldiers of a player at 5:00 | 28 | 36 | 37 to 42 |
+| ... at 10:00 | 27 | 32 | 37 to 42 |
+| ... at 20:00 | 27 | 41 | 60 |
+| Supply limit filled at 10:00 | 51% | 58% | 88% |
+| Whole armies lost, per player and 10 minutes | 1.6 | 0.8 | not known |
+| Nukes per match | 8 | 14 | not known |
+
+Still off: armies at 10:00 are smaller than those of real players, Howitzers come late and are few (about one per player and match), the pairs tend to fall one right after the other instead of spread over the match, and one of the eight matches was undecided after 70 minutes.
+
+### 4. New computer players against the old ones
+
+Every computer player gets better or worse together in a full match, so its length says nothing about who plays better. `tools/ai-against.ts` puts two pairs of each version into the same match:
+
+```
+git worktree add /tmp/old origin/main && ln -s $PWD/node_modules /tmp/old/node_modules
+npx tsx tools/ai-against.ts --other /tmp/old --seed 1 --games 3 > /tmp/against-1.jsonl
+npx tsx tools/ai-against.ts --report /tmp/against-*.jsonl
+```
+
+To judge one decision, play the first 16 minutes with it switched off or changed (`--set AI.normal.countLosses=false --max 16`) on 24 seeds, and compare the new side's share of all minerals earned. That settles within about 1.5 points, long before wins do.
 
 ## Metrics to record per match
 
@@ -39,18 +91,17 @@ Four AIs of the same difficulty, full game, recorded to JSON.
 
 ## Targets
 
+**The pace of a match** is the last column of the table under [Match pace](#3-match-pace): what the recordings of the original show. Those are two full 2v2v2v2 matches of an older version and a few partial ones, played by experienced people, so treat them as a direction and not as a limit. The November spec aimed at 15 to 25 minutes with bunkers of a tenth of the health; that target is history.
+
+**Health of a match**, whatever its length:
+
 | Metric | Target | Source |
 | --- | --- | --- |
-| Median match length | 15 to 25 min, ideally near 20 | [Spec] |
-| 10th / 90th percentile length | above 12 min / below 30 min | [Judgment] |
-| Timeouts at 35 min | under 2% | [Judgment] |
-| First elimination | 8 to 14 min median | [Judgment] |
-| Win rate per seat (symmetric map) | 25% each, within the noise band below | [Judgment] |
-| Crystal share of income | 20% to 35% | [Judgment] |
-| Nuke share of all kills | under 15% | [Judgment] |
-| Howitzer share of all kills | under 20% | [Judgment, see D11] |
+| Win rate per seat (symmetric map) | the same for everybody, within the noise band below | [Judgment] |
+| Nobody goes out before the third bunker is possible | about 7 min | [Judgment, from the recordings] |
+| Matches that never end (teams, 90 min) | none | [Judgment] |
 | Each infantry type's share of kills | none under 10% once it is available | [Judgment] |
-| Fraction of time at supply cap | 20% to 50% mid-game | [Judgment] |
+| Minutes in which a player buys nothing | under 10% | [Judgment] |
 | Retreats that flip back within 5 s | near zero | [Judgment] |
 
 ## Sample sizes

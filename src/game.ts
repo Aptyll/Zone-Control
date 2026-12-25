@@ -1,4 +1,4 @@
-import { CONTROLS, DT, EXPERT, GAME_SPEED, MAP, NUKE, SIGNAL, SIM_HZ, ST, STRUCT_STATS, TIPS, TRADE, UNIT_STATS, UT, type Difficulty, type Mode, type UnitType } from './config';
+import { CONTROLS, DT, EXPERT, GAME_SPEED, MAP, NUKE, SIGNAL, SIM_HZ, ST, STRUCT_STATS, TIPS, TRADE, UNIT_STATS, UT, type Difficulty, type Mode, type StructType, type UnitType } from './config';
 import { Camera } from './render/camera';
 import { Effects, type FloatingText } from './render/effects';
 import { FEEDBACK, type OrderKind } from './render/feedback';
@@ -9,8 +9,9 @@ import { TEAM, TEAM_LIGHT, setPalette } from './render/palette';
 import { quality } from './render/quality';
 import { createView, type WorldView } from './render/view';
 import { Input } from './input/input';
-import { SHARED_ORDERS, type SignalKind, type Unit } from './sim/entities';
+import { Order, SHARED_ORDERS, type SignalKind, type Unit } from './sim/entities';
 import { OwnGroups, places } from './input/groups';
+import { route } from './input/route';
 import { enemyStructureAt, enemyUnitAt, inBox, loadableAt, ownStructureAt, ownUnitAt, repairableAt, repairableGunAt, structureAt, type Box, type Reach } from './input/pick';
 import { World, byOwner, isInstant, type Command } from './sim/world';
 import { AIController, levelFor } from './sim/ai';
@@ -226,6 +227,11 @@ export class Game {
   /** Every player the human commands, the human first. */
   get commanded(): number[] {
     return this.world.players.filter((p) => this.mine(p.id)).map((p) => p.id).sort((a, b) => Number(b === this.human) - Number(a === this.human));
+  }
+
+  /** True when nobody the human commands is left in the match. A partner may still fight on, see `teamOut`. */
+  get fallen(): boolean {
+    return !this.commanded.some((p) => this.world.players[p].alive);
   }
 
   /** Whose upgrades the upgrade card shows while the human commands two players. */
@@ -608,10 +614,11 @@ export class Game {
       }
       case 'eliminated': {
         const partner = ev.player !== me && this.world.allied(ev.player, me);
-        const text = ev.player === me
-          ? this.teamOut ? 'You have been eliminated' : 'Your bunkers are gone. Your partner fights on!'
-          : `${this.playerName(ev.player)} has been eliminated${partner && ev.shared > 0 ? ` and left you ${ev.shared} minerals` : ''}`;
-        this.hud?.notice(text, ev.player === me || partner ? 'bad' : 'big');
+        if (ev.player !== me) {
+          this.hud?.notice(`${this.playerName(ev.player)} has been eliminated${partner && ev.shared > 0 ? ` and left you ${ev.shared} minerals` : ''}`, partner ? 'bad' : 'big');
+        } else if (!this.fallen) {
+          this.hud?.notice('Your own bunkers are gone. You still command the army of your partner', 'bad');
+        } else this.hud?.onFall();
         this.audio?.eliminated(this.world.allied(ev.player, me));
         break;
       }
@@ -854,7 +861,7 @@ export class Game {
       return true;
     }
     if (this.world.players[this.human].alive) {
-      this.hud?.notice(nobody, 'info', nobody, NOTICE_QUIET);
+      this.hint(nobody);
       this.audio?.error();
     }
     return false;
@@ -925,12 +932,12 @@ export class Game {
     // soldiers only go into bunkers of their own player
     const own = fromMinimap ? null : structureAt(this, x, y, (s) => s.built && s.type === ST.Bunker && army.some((id) => this.world.units[id].owner === s.owner));
     if (army.length && own) {
-      this.act({ t: 'garrison', player: this.human, units: army, bunker: own.id });
+      this.act({ t: 'garrison', player: this.human, units: army, bunker: own.id, queue });
       this.effects.marker(own, 'go', own.look);
       this.action('garrison');
       this.audio?.order();
     } else if (army.length) {
-      if (fromMinimap || !this.attackThing(army, x, y, CONTROLS.reach.near)) {
+      if (fromMinimap || !this.attackThing(army, x, y, CONTROLS.reach.near, queue)) {
         this.act({ t: 'move', player: this.human, units: army, x, y, attack: false, queue });
         this.effects.marker({ x, y }, 'go');
         this.action('move');
@@ -944,12 +951,12 @@ export class Game {
   }
 
   /** Orders an attack on the enemy at this place. False when there is none. */
-  private attackThing(army: number[], x: number, y: number, reach: Reach): boolean {
+  private attackThing(army: number[], x: number, y: number, reach: Reach, queue: boolean): boolean {
     const u = enemyUnitAt(this, x, y, reach);
     const s = u ? null : enemyStructureAt(this, x, y);
     const target = u ?? s;
     if (!target) return false;
-    this.act({ t: 'attack', player: this.human, units: army, target: target.id, isStruct: !u });
+    this.act({ t: 'attack', player: this.human, units: army, target: target.id, isStruct: !u, queue });
     this.effects.marker(target, 'attack', u ? u.radius : s!.look);
     if (s) this.focusFire(s);
     return true;
@@ -960,19 +967,32 @@ export class Game {
     const gun = repairableGunAt(this, x, y);
     const s = repairableAt(this, x, y);
     if (gun) {
-      for (const b of builders) this.act({ t: 'repairUnit', player: this.human, builder: b, unit: gun.id });
+      for (const b of builders) this.act({ t: 'repairUnit', player: this.human, builder: b, unit: gun.id, queue });
     } else if (s) {
-      for (const b of builders) this.act({ t: 'repair', player: this.human, builder: b, struct: s.id });
+      for (const b of builders) this.act({ t: 'repair', player: this.human, builder: b, struct: s.id, queue });
     } else {
+      if (!queue) this.hint(this.dropped(builders));
       this.act({ t: 'move', player: this.human, units: builders, x, y, attack: false, queue });
     }
     this.audio?.order();
+  }
+
+  /** What a new order takes these Builders off, in words. New players do that by accident, so it also says how to go on, or how to have both. */
+  private dropped(builders: number[], another = false): string {
+    const left = builders.map((id) => this.world.units[id]).find((u) => u.type === UT.Builder && u.order === Order.Build && u.buildSite >= 0);
+    if (left) return `The ${STRUCT_STATS[left.buildType].name} is not finished. Right-click it to go on. Shift + click plans something for afterwards`;
+    return another ? 'It builds only this one now. Shift + click builds one after the other' : '';
+  }
+
+  private hint(msg: string): void {
+    if (msg) this.hud?.notice(msg, 'info', msg, NOTICE_QUIET);
   }
 
   /** Move + left-click: everyone selected goes exactly there, whatever stands on that spot. */
   commandMove(x: number, y: number, queue = false): void {
     const units = [...this.selection];
     if (!units.length) return;
+    if (!queue) this.hint(this.dropped(units));
     this.act({ t: 'move', player: this.human, units, x, y, attack: false, queue });
     this.effects.marker({ x, y }, 'go');
     this.audio?.order();
@@ -990,7 +1010,7 @@ export class Game {
   }
 
   /** Repair + left-click on a building. */
-  commandRepair(x: number, y: number): boolean {
+  commandRepair(x: number, y: number, queue = false): boolean {
     const gun = repairableGunAt(this, x, y);
     const s = repairableAt(this, x, y);
     if (!s && !gun) {
@@ -998,7 +1018,7 @@ export class Game {
       this.audio?.error();
       return false;
     }
-    this.builderSmart(this.selectedBuilders(), x, y);
+    this.builderSmart(this.selectedBuilders(), x, y, queue);
     if (gun) this.effects.marker(gun, 'go', gun.radius);
     else if (s) this.effects.marker(s, 'go', s.look);
     return true;
@@ -1045,7 +1065,7 @@ export class Game {
   commandAttackClick(x: number, y: number, queue = false): void {
     const army = this.selectedArmy();
     if (!army.length) return;
-    if (this.attackThing(army, x, y, CONTROLS.reach.exact)) {
+    if (this.attackThing(army, x, y, CONTROLS.reach.exact, queue)) {
       this.audio?.order();
       this.action('attack');
       return;
@@ -1060,10 +1080,10 @@ export class Game {
   }
 
   /** Stop, or stand still with `hold`. */
-  commandStop(hold = false): void {
+  commandStop(hold = false, queue = false): void {
     const ids = [...this.selection];
     if (!ids.length) return;
-    this.act({ t: 'stop', player: this.human, units: ids, hold });
+    this.act({ t: 'stop', player: this.human, units: ids, hold, queue });
     this.audio?.order();
   }
 
@@ -1071,16 +1091,16 @@ export class Game {
     return [...this.selection].filter((id) => this.world.units[id].type === UT.Howitzer);
   }
 
-  /** True when the next Deploy press should deploy: any selected Howitzer is packed or packing. */
+  /** True when the next Deploy press should deploy: any selected Howitzer is packed or packing, or Shift plans it for later. */
   deployNext(): boolean {
-    return this.selectedHowitzers().some((id) => this.world.units[id].siegeGoal === 0);
+    return this.input.shift || this.selectedHowitzers().some((id) => this.world.units[id].siegeGoal === 0);
   }
 
   /** D: deploys the selected Howitzers, or packs them up when all of them are already deployed. */
   commandDeploy(): void {
     const units = this.selectedHowitzers();
     if (!units.length) return;
-    this.act({ t: 'deploy', player: this.human, units, on: this.deployNext() });
+    this.act({ t: 'deploy', player: this.human, units, on: this.deployNext(), queue: this.input.shift });
     this.audio?.order();
     this.action('deploy');
   }
@@ -1125,14 +1145,43 @@ export class Game {
     return best;
   }
 
-  commandBuild(struct: number, x: number, y: number): boolean {
-    const builders = this.selectedBuilders();
-    if (!builders.length) return false;
+  /**
+   * Which of the selected Builders takes a building here: one that can start at once, or else the one with the least to
+   * drop. With Shift nobody drops anything, so it is the one with the fewest jobs. The nearest of several.
+   */
+  private builderFor(struct: StructType, x: number, y: number, queue: boolean): Unit | undefined {
+    const w = this.world;
+    const wait = (u: Unit): number => {
+      if (struct === ST.Turret && u.turretReady > w.tick) return Infinity;
+      if (queue) return w.jobs(u);
+      return !w.jobs(u) ? 0 : u.order !== Order.Build ? 1 : u.buildSite < 0 ? 2 : 3;
+    };
+    const far = (u: Unit): number => {
+      const from = (queue && route(this, u).at(-1)) || u;
+      return Math.hypot(from.x - x, from.y - y);
+    };
+    return this.selectedBuilders().map((id) => w.units[id]).sort((a, b) => wait(a) - wait(b) || far(a) - far(b))[0];
+  }
+
+  /** The building that a click with the mouse at (x, y) would place: where, by whom, and why not, if it cannot stand there. */
+  placement(struct: StructType, x: number, y: number): { x: number; y: number; builder: Unit | undefined; err: string } {
+    [x, y] = World.snap(struct, x, y);
+    const queue = this.input.shift;
+    const builder = this.builderFor(struct, x, y, queue);
+    return { x, y, builder, err: this.world.placementError(this.focus, struct, x, y, queue ? undefined : builder) };
+  }
+
+  commandBuild(struct: StructType, x: number, y: number, queue = false): boolean {
+    const w = this.world;
+    const builder = this.builderFor(struct, x, y, queue);
+    if (!builder) return false;
     // online the answer takes a moment, so say at once when it cannot work
-    const err = this.online ? this.world.buildError(this.world.units[builders[0]].owner, builders[0], struct, x, y) : '';
+    const err = this.online ? w.buildError(builder.owner, builder.id, struct, x, y, queue) : '';
     if (err) this.hud?.notice(err, 'warn');
-    const ok = !err && this.act({ t: 'build', player: this.human, builder: builders[0], struct, x, y });
+    const hint = queue ? '' : this.dropped([builder.id], w.plannedBy(builder).length > 0);
+    const ok = !err && this.act({ t: 'build', player: this.human, builder: builder.id, struct, x, y, queue });
     if (ok) {
+      this.hint(hint);
       this.audio?.order();
       this.effects.marker({ x, y }, 'go');
     } else {

@@ -114,6 +114,7 @@ export class MatchMenu {
     if (view === 'controls') {
       return `<div class="match-keys"></div>
         <div class="screen-actions"><button data-do="back" class="big-btn">${this.direct ? 'Back to the match' : 'Back'}</button>
+        <button data-do="hotkeys" class="ghost-btn">Change keys</button>
         <button data-do="tips" class="ghost-btn">${tips.value ? 'Show all tips again' : 'Turn tips on'}</button></div>`;
     }
     if (view === 'leave' || view === 'restart') {
@@ -148,6 +149,7 @@ export class MatchMenu {
     switch (what) {
       case 'back': return this.view === 'menu' ? this.leaveMenu() : this.goBack();
       case 'settings': return hud.settings.open();
+      case 'hotkeys': return hud.settings.open('keys');
       case 'controls': return this.toggleControls();
       case 'share': return game.toggleSharing();
       case 'sound': return hud.toggleMute();
