@@ -72,6 +72,10 @@ The partner's line (`src/team/line.ts`) sits at the top left, where the original
 - Sending minerals is a row in the Esc menu ([menus](../design/menus.md#the-menu-during-a-match)). It was a button here, and Noah had it taken off the match screen (2026-12-25).
 - What a partner does is read from the match itself, so it works the same for a person and for a computer. There is no line in the tutorial, and none after a partner left, because their army is yours then.
 
+### Chat
+
+`src/ui/chat.ts`, only in online matches, above the minimap. Closed it is plain words on the board without a background, like the partner's line, and lets every click through. Enter opens it: then it is a slab with the last lines, and one to write in, with the reader (Partner or Everyone) as a key beside it. Rules, muting and reports: [matchmaking.md](../design/matchmaking.md).
+
 ### When your own bunkers are gone
 
 `src/team/watch.ts`. A player without bunkers is out, but the match goes on while the partner has one, often for minutes. The tabs, the resources and the orders go away then, because there is nothing left to command, and a small panel says what still counts: *Aqua fights on. If Aqua wins, you win too.*
@@ -158,6 +162,8 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 
 - An order that cannot apply is not shown: Reopen is only there for a retired bunker, Elite only while there is one left to improve, and a bunker under construction has only its rally point and Cancel.
 - The upgrades fill all fifteen squares, so the two buttons that only they have (a nuke, the expert rules) stand above them on the right. The fifteen never move.
+- Where no order of a row has a price or a note, sign and name stand in the middle of their keys.
+- Somebody who leads two armies gets a switch on top of the upgrades, with a slab for each army in its color.
 - The buttons keep their elements for the whole match and change in place.
 - **Tooltips** (`src/ui/tooltip.ts`): name, key, price, what it does, and in yellow why it cannot be used. A box with `data-tips` shows them above itself and as wide, so they never cover the other buttons. The first one waits a moment, so a passing mouse does not set it off. What comes up under a mouse that rests, such as the console after "Take command", is explained once the mouse moves.
 
@@ -191,6 +197,7 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 | Command card | `src/ui/card.ts`, `src/ui/buttons.ts`, `src/ui/buttons.css` |
 | Tooltips | `src/ui/tooltip.ts` |
 | Messages, answers and help with an order | `src/ui/news.ts`, `src/ui/news.css` |
+| Chat of an online match | `src/ui/chat.ts`, `src/ui/chat.css` |
 | Icons | `src/ui/icons.ts` |
 | Scoreboard | `src/ui/scoreboard.ts` and `scoreboard.css` |
 | Signals and everything about the partner, watching on | `src/team/` |
