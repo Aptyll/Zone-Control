@@ -66,6 +66,7 @@ A left-click on an enemy's or the partner's soldier or building shows its number
 
 - **Jumping goes to where most of a group stands** (`places` in `src/input/groups.ts`), as wide as the camera sees. The average of everybody, which we used before, is often the empty ground between two armies.
 - **Who is under fire counts ten times.** So 2 twice goes to the bunker that is being attacked, which is what a red tab promises, but one lost straggler does not pull the camera away from the army.
+- **Space goes where the player is needed first**, like StarCraft II's Space goes to the latest alert: to news about a place that the player has not seen since, trouble before good news, then the newest. The message shows the key, so Space never does something else by surprise, and pressing it again goes to the next place. Without such news it shows the selection. Places that come into view are done, and trouble that nobody has looked at stays on the screen twice as long. Code: `News.call` in `src/ui/news.ts`. A click on the message does nothing, because the messages lie over the battlefield and a click there may be an order.
 - **Once more goes on to the next place.** 2 2 2 steps through the bunkers, Space does the same slowly for whatever is selected, and without a selection for the bunkers. After a pause it starts again with the first place, so 1 twice always means the same thing.
 - Ctrl + 1 to 5 only says that those groups fill themselves. Whether the original lets players overwrite them is not known; a 1 that is no longer the whole army would confuse new players, and the texts and tips count on it.
 - StarCraft II's Alt + number, which also takes the soldiers out of their other groups, is missing, because Alt is for signals here.
@@ -83,6 +84,12 @@ A right-click after M or Y still goes there: someone who found the button and th
 
 To add one: a kind in `Mode`, who it needs in `NEEDS`, a case in `give`, a line in `Hud.onModeChange`, and `...this.aim({ kind })` on its button in `card.ts`.
 
+## Placing buildings
+
+`Game.placement` works out the preview and `World.placementError` says why a place is no good.
+
+- **The preview gives nothing away.** It knows only what the player knows: buildings of the own team, and enemy buildings once seen. Before, it also turned red over enemy buildings that had never been seen, with another text than on the empty ground around them, so sweeping a bunker over the dark map found every enemy base. Now both say "You have not explored this area". A Builder who arrives and finds something there stops, the game says why, and the money comes back. As far as we remember StarCraft II does the same; we found no written source.
+
 ## Planning ahead with Shift
 
 An order with Shift waits until the ones before it are done, like in StarCraft II, where [most orders can wait](https://news.blizzard.com/en-us/article/4552955/game-guide-special-control): attack this, then that, then walk home and dig in. Or place three towers and repair the bunker, with one Builder. For somebody new it is what lets them look elsewhere; the texts mention it where it helps, and nothing needs it.
@@ -93,7 +100,7 @@ An order with Shift waits until the ones before it are done, like in StarCraft I
 - Hold, Deploy and going into a bunker come last. Another order after them is refused with the reason.
 - What has become impossible is skipped: a target that died, a place that was taken, a bunker that is full.
 - A building is paid when it is ordered. The money comes back for everything that is not placed yet, and counts when the player moves it. Whether StarCraft II takes it then or later we could not find out.
-- Planned places are kept free for the own team; only an enemy's current one is in the way, as before.
+- Planned places are kept free for the own team. What an enemy Builder has in mind is never in the way: whoever arrives first builds.
 - With several Builders selected, each building goes to the one with the fewest jobs, and of those to the nearest, counted from the end of its way.
 - At most 16 orders in a row (`MAX_ORDERS`). StarCraft II has a limit too; ours is our own number. Rally points keep the original's 5.
 - **The plan is drawn while Shift is down** (`src/render/plans.ts`, look: [arena.md](../visuals/arena.md#answers-to-the-player)), for everybody selected, so it costs no room at other times. A selected Builder always shows the way to its places. Targets that the player cannot see are left out.

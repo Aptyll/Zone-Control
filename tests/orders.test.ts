@@ -275,8 +275,28 @@ describe('orders with Shift: Builders', () => {
     const at = (player: number, x: number) => w.placementError(player, ST.Sensor, x, y + 0.25);
     expect(at(0, 68.25)).toMatch(/planned/);
     expect(at(1, 68.25)).toMatch(/planned/); // the partner
-    expect(at(2, 68.25)).toBe('');
+    expect([at(2, 48.25), at(2, 68.25)]).toEqual(['', '']);
     expect(build(w, b, 68.25, y + 0.25)).toBe(false);
+  });
+
+  it('says nothing about a building the player has never seen, until the Builder gets there', () => {
+    const w = quiet('teams');
+    for (const f of w.fog.explored) f.fill(1);
+    const hidden = w.addStructure(2, ST.Bunker, 137.75, y + 0.25, true);
+    hidden.makesUnits = false;
+    w.players[0].minerals = STRUCT_STATS[ST.Bunker].cost;
+    const b = spawn(w, UT.Builder, 90, y);
+    run(w, 1);
+    expect(w.structVisibilityFor(0, hidden)).toBe(0);
+    expect(w.placementError(0, ST.Bunker, hidden.x, hidden.y)).toBe('');
+    expect(w.placementError(3, ST.Bunker, hidden.x, hidden.y)).toMatch(/another building/); // its own team knows
+    expect(build(w, b, hidden.x, hidden.y, false, ST.Bunker)).toBe(true);
+    expect(w.players[0].minerals).toBe(0);
+    told(w);
+    run(w, 40, () => w.jobs(b) === 0);
+    expect(told(w)).toEqual([expect.stringMatching(/Can't build here/)]);
+    expect(w.players[0].minerals).toBeGreaterThanOrEqual(STRUCT_STATS[ST.Bunker].cost); // the money came back
+    expect(w.placementError(0, ST.Bunker, hidden.x, hidden.y)).toMatch(/another building/);
   });
 
   it('can move a building it has not placed yet, with the money already spent', () => {

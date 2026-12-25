@@ -59,11 +59,17 @@ export class Tooltip {
     }, home ? at.width / k : 0);
   }
 
-  /** A card beside the mouse, for something on the board. False if a button is being explained. */
-  onBoard(html: string, mouseX: number, mouseY: number): boolean {
+  /** A card below the mouse, for something on the board, or above it where it would cover `clear`. False if a button is being explained. */
+  onBoard(html: string, mouseX: number, mouseY: number, clear: Element): boolean {
     if (this.of) return false;
     const k = uiScale();
-    this.place(html, () => [mouseX / k + MOUSE_GAP, mouseY / k + MOUSE_GAP]);
+    const x = mouseX / k + MOUSE_GAP;
+    const y = mouseY / k;
+    const r = clear.getBoundingClientRect(); // empty while it is hidden
+    this.place(html, (w, h) => {
+      const covers = x + w > r.left / k && x < r.right / k && y + MOUSE_GAP + h > r.top / k && y < r.bottom / k;
+      return [x, covers ? y - h - GAP : y + MOUSE_GAP];
+    });
     return true;
   }
 

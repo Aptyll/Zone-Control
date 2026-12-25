@@ -494,20 +494,22 @@ export class Game {
         }
         this.showEarned(ev.x, ev.y, ev.killer, ev.bounty);
         if (this.onScreen(ev.x, ev.y)) fx.shake = Math.min(1, fx.shake + 0.6);
-        // everyone is told about a lost bunker, so everyone hears it. Other buildings only where the player can see
+        // a falling bunker is heard from anywhere, quieter from far away. Other buildings only where the player can see
         if (ev.type === ST.Bunker) this.audio?.structDeath(true, this.spot(ev.x, ev.y, SPACE.farCollapse));
         else if (this.isVisibleAt(ev.x, ev.y)) this.audio?.structDeath(false, this.spot(ev.x, ev.y));
         if (ev.type === ST.Bunker) {
           this.hud?.end.onFall(ev.x, ev.y, ev.owner);
+          if (ev.killer < 0) break; // blown up or canceled by its owner
           if (my(ev.owner)) this.audio?.bunkerLost();
-          this.hud?.notice(
-            my(ev.owner)
-              ? 'Your bunker was destroyed!'
-              : `${this.playerName(ev.owner)} lost a bunker${my(ev.killer) ? ' to you' : ''}`,
-            my(ev.owner) ? 'bad' : 'info',
-            // the place of a bunker nobody of this side has seen stays a secret
-            { face: aboutBuilding(ev.type, ev.owner), at: my(ev.owner) || this.isVisibleAt(ev.x, ev.y) ? ev : undefined },
-          );
+          // what other teams take from each other is no news, as in the original
+          const by = my(ev.killer) ? ' to you' : this.world.allied(ev.killer, me) ? ` to ${this.playerName(ev.killer)}` : '';
+          if (by || this.world.allied(ev.owner, me)) {
+            this.hud?.notice(my(ev.owner) ? 'Your bunker was destroyed!' : `${this.playerName(ev.owner)} lost a bunker${by}`, my(ev.owner) ? 'bad' : 'info', {
+              face: aboutBuilding(ev.type, ev.owner),
+              // a place nobody of this side has seen stays a secret
+              at: my(ev.owner) || this.isVisibleAt(ev.x, ev.y) ? ev : undefined,
+            });
+          }
         } else if (my(ev.owner) && (ev.killer >= 0 || ev.type === ST.Turret)) {
           const name = STRUCT_STATS[ev.type].name;
           this.hud?.notice(ev.killer < 0 ? `Your ${name} burned out` : `Your ${name} was destroyed`, ev.killer < 0 ? 'info' : 'bad', { face: aboutBuilding(ev.type, ev.owner), at: ev });
@@ -546,7 +548,7 @@ export class Game {
       case 'built':
         if (my(ev.owner)) {
           // who sees it finish needs no message
-          if (!this.onScreen(ev.x, ev.y)) this.hud?.notice(`${STRUCT_STATS[ev.type].name} complete`, 'good', { face: aboutBuilding(ev.type, ev.owner), at: ev });
+          if (!this.inView(ev.x, ev.y)) this.hud?.notice(`${STRUCT_STATS[ev.type].name} complete`, 'good', { face: aboutBuilding(ev.type, ev.owner), at: ev });
           this.audio?.built();
           fx.ring(ev.x, ev.y, 1, 6, 0.6, TEAM[ev.owner], 0.3);
         }
@@ -592,7 +594,7 @@ export class Game {
           const mine = my(ev.owner);
           const hit = this.world.structures.find((s) => s.alive && s.owner === ev.owner && s.x === ev.x && s.y === ev.y);
           // a partner's trouble stands in their line at the top left
-          if (mine && hit && !this.onScreen(ev.x, ev.y)) this.hud?.notice(`Your ${STRUCT_STATS[hit.type].name} is under attack`, 'warn', { key: `underAttack${ev.owner}`, face: aboutBuilding(hit.type, ev.owner, hit.elite), at: hit });
+          if (mine && hit && !this.inView(ev.x, ev.y)) this.hud?.notice(`Your ${STRUCT_STATS[hit.type].name} is under attack`, 'warn', { face: aboutBuilding(hit.type, ev.owner, hit.elite), at: hit });
           this.pings.push({ x: ev.x, y: ev.y, age: 0, color: mine ? '#ff4a5a' : TEAM[ev.owner] });
           this.audio?.underAttack(mine);
         }
@@ -721,6 +723,12 @@ export class Game {
 
   onScreen(x: number, y: number): boolean {
     const b = this.cam.bounds(2);
+    return x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
+  }
+
+  /** The player sees this place: it does not lie behind the console either. */
+  inView(x: number, y: number): boolean {
+    const b = this.cam.visible();
     return x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
   }
 
