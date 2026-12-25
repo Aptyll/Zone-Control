@@ -1,3 +1,5 @@
+import { honorOf } from '../collection/catalog';
+import { pictureEl } from '../collection/pictures';
 import type { Menu } from '../menu/menu';
 import { icon } from '../ui/icons';
 import { allMatches, findMatch, matchDetails } from './matches';
@@ -8,18 +10,24 @@ import { dayName, number } from './text';
 
 /** The milestones on the profile: what the player has done, and what there is to do. */
 
+/** The profile picture that a milestone gives. */
+function gift(x: Milestone): string {
+  const item = honorOf(x.id);
+  return item ? `<span class="milestone-gift" data-tip="${milestoneReached(x.id) ? 'Gave' : 'Gives'} the profile picture ${item.name}">${pictureEl(item.id, 48).outerHTML}</span>` : '';
+}
+
 function card(x: Milestone): string {
   const got = reachedAt(x.id);
   const text = `<p><b>${x.name}</b>${x.goal}`;
   if (got) {
     const day = `<small>${got.at ? dayName(got.at) : 'Done'}</small></p>`;
     return findMatch(got.match)
-      ? `<button class="milestone reached" data-match="${got.match}">${medal(x, 60)}${text}${day}${icon('next')}</button>`
-      : `<div class="milestone reached">${medal(x, 60)}${text}${day}</div>`;
+      ? `<button class="milestone reached" data-match="${got.match}">${medal(x, 60)}${text}${day}${gift(x)}${icon('next')}</button>`
+      : `<div class="milestone reached">${medal(x, 60)}${text}${day}${gift(x)}</div>`;
   }
   const have = x.need > 1 ? progress(x, allMatches(), matchDetails) : 0;
   const bar = x.need > 1 ? `<small class="milestone-bar"><i><i style="width:${(100 * have) / x.need}%"></i></i>${number(have)} of ${number(x.need)}</small>` : '';
-  return `<div class="milestone">${medal(x, 60, false)}${text}${bar}</p></div>`;
+  return `<div class="milestone">${medal(x, 60, false)}${text}${bar}</p>${gift(x)}</div>`;
 }
 
 const got = (list: readonly Milestone[]): number => list.filter((x) => milestoneReached(x.id)).length;

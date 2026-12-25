@@ -1,10 +1,11 @@
 import { existsSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { COLLECTION } from '../src/config';
-import { FIRST_PICTURE, ITEMS, SKIN_UNITS, SLOTS, findItem, unitOf, type Item, type Slot } from '../src/collection/catalog';
+import { FIRST_PICTURE, ITEMS, SKIN_UNITS, SLOTS, findItem, honorOf, unitOf, type Item, type Slot } from '../src/collection/catalog';
 import { rollCrate } from '../src/collection/crate';
 import { CrateShow, inRow } from '../src/collection/crateShow';
 import { levelAt, payFor } from '../src/collection/points';
+import { findMilestone } from '../src/profile/milestones';
 import { screenShake } from '../src/settings/list';
 import { FINISHES } from '../src/render/three/forge/skins/finishes';
 
@@ -25,6 +26,16 @@ describe('catalog', () => {
 
   it('has a file for every picture', () => {
     for (const i of ITEMS.filter((i) => i.slot === 'picture')) expect(existsSync(`public/forge/pictures/${i.id.slice(4)}.webp`), i.id).toBe(true);
+  });
+
+  it('ties some pictures to a milestone each', () => {
+    const honors = ITEMS.filter((i) => i.from === 'milestone');
+    expect(honors.length).toBeGreaterThan(0);
+    for (const i of honors) {
+      expect(findMilestone(i.milestone!), i.id).toBeDefined();
+      expect(honorOf(i.milestone!), i.id).toBe(i);
+    }
+    expect(ITEMS.filter((i) => i.milestone)).toEqual(honors);
   });
 
   it('has a skin of every finish for every unit, so that a whole army can match', () => {
@@ -218,6 +229,24 @@ describe('store', () => {
     const t = await load();
     t.choose('picture', 'pic.brute');
     expect(JSON.parse(data['zc-collection']).owned).toEqual({ 'pic.future': 1 });
+  });
+
+  it('gives the picture of a milestone when it is reached, and never in a crate', async () => {
+    const win = honorOf('win')!.id;
+    const data = fakeStorage(JSON.stringify({ points: 1e6, owned: { [win]: 1 } }));
+    const s = await load();
+    s.choose('picture', win);
+    expect([s.owns(win), s.myPicture()]).toEqual([false, FIRST_PICTURE]);
+    while (s.cratesWaiting()) {
+      const crate = s.nextCrate();
+      expect(crate.map((i) => i.from)).toEqual(crate.map(() => 'crate'));
+      s.takeFromCrate(crate[0].id);
+    }
+    expect(ITEMS.filter((i) => !s.owns(i.id)).every((i) => i.from === 'milestone')).toBe(true);
+    data['zc-milestones'] = '{"win":{"at":5,"match":"a"}}';
+    const t = await load();
+    t.choose('picture', win);
+    expect([t.owns(win), t.myPicture(), t.owns(honorOf('win-hard')!.id)]).toEqual([true, win, false]);
   });
 
   it('pays a match once, and the rest when somebody comes back and finishes it', async () => {

@@ -1,5 +1,5 @@
 import { allMatches, onMatchSaved } from '../profile/matches';
-import { onTutorialDone, tutorialDone } from '../tutorial';
+import { onTutorialDone, tutorialDone } from '../tutorial/done';
 import { isNew, payMatch, payTutorial, type Reward } from './store';
 
 /**

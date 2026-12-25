@@ -1,6 +1,10 @@
 import type { Game } from '../game';
 import { addPage } from '../menu/pages';
 import type { Menu } from '../menu/menu';
+import { allMatches, matchDetails } from '../profile/matches';
+import { medal } from '../profile/medals';
+import { findMilestone, progress } from '../profile/milestones';
+import { number } from '../profile/text';
 import { icon } from '../ui/icons';
 import { ITEMS, SLOTS, findItem, unitName, unitOf, type Item, type Slot } from './catalog';
 import { openCrate } from './crateLayer';
@@ -12,10 +16,31 @@ import { Turntable } from './turntable';
 /** The kind of item that was open last, so coming back shows the same. */
 let last: Slot = 'skin.trooper';
 
-/** The items of a slot: what the player has comes first. */
-function shelf(slot: Slot): Item[] {
+/** The items of a slot: what the player has, then the others by where they come from. */
+function shelf(slot: Slot): Array<{ title: string; items: Item[] }> {
   const all = ITEMS.filter((i) => i.slot === slot);
-  return [...all.filter((i) => owns(i.id)), ...all.filter((i) => !owns(i.id))];
+  const missing = (from: Item['from']) => all.filter((i) => i.from === from && !owns(i.id));
+  return [
+    { title: '', items: all.filter((i) => owns(i.id)) },
+    { title: 'In crates', items: missing('crate') },
+    { title: 'For milestones', items: missing('milestone') },
+  ];
+}
+
+/** Where an item comes from, in a few words. */
+function source(item: Item | undefined, unit: string | null): string {
+  const honor = findMilestone(item?.milestone ?? '');
+  if (honor) return `${medal(honor, 26, owns(item!.id))} ${honor.name}`;
+  if (item?.from === 'crate') return `${tierMark(item.tier)} ${TIER_NAMES[item.tier]}`;
+  return unit ? 'The look everybody starts with' : 'Everybody starts with this one';
+}
+
+/** How to get an item the player does not have. */
+function howToGet(item: Item): string {
+  const honor = findMilestone(item.milestone ?? '');
+  if (!honor) return 'Not yours yet. It can be in any crate.';
+  const have = honor.need > 1 ? ` (${number(progress(honor, allMatches(), matchDetails))} of ${number(honor.need)})` : '';
+  return `Not yours yet. ${honor.goal} to get it${have}.`;
 }
 
 /**
@@ -115,8 +140,8 @@ class CollectionPage {
     const unit = unitOf(this.slot);
     this.table.show(unit, item?.finish);
     const has = !this.look || owns(this.look);
-    this.view.innerHTML = `<div class="coll-name"><h2>${item?.name ?? `Standard ${unitName(unit!)}`}</h2><p>${item?.from === 'crate' ? `${tierMark(item.tier)} ${TIER_NAMES[item.tier]}` : unit ? 'The look everybody starts with' : 'Everybody starts with this one'}</p>
-      <p class="${has ? 'have' : ''}">${has ? `${icon('yes')} ${unit ? `Your ${unitName(unit)}s wear this` : 'This is your picture'}` : 'Not yours yet. It can be in any crate.'}</p></div>`;
+    this.view.innerHTML = `<div class="coll-name"><h2>${item?.name ?? `Standard ${unitName(unit!)}`}</h2><p>${source(item, unit)}</p>
+      <p class="${has ? 'have' : ''}">${has ? `${icon('yes')} ${unit ? `Your ${unitName(unit)}s wear this` : 'This is your picture'}` : howToGet(item!)}</p></div>`;
     if (!unit) this.view.prepend(pictureEl(this.look ?? myPicture(), 240));
     else if (!this.game.view.studio) {
       this.view.prepend(skinPicture(this.game, unit, item?.finish, 260, 260));
@@ -148,7 +173,10 @@ class CollectionPage {
       return b;
     };
     if (unit) grid.append(card(null, 'Standard', skinPicture(this.game, unit, undefined, 100, 112), ''));
-    for (const i of shelf(this.slot)) grid.append(card(i.id, i.set ?? i.name, unit ? skinPicture(this.game, unit, i.finish, 100, 112) : pictureEl(i.id, 84), i.from === 'crate' ? tierMark(i.tier) : ''));
+    for (const { title, items } of shelf(this.slot)) {
+      if (title && items.length) grid.insertAdjacentHTML('beforeend', `<h4>${title}</h4>`);
+      for (const i of items) grid.append(card(i.id, i.set ?? i.name, unit ? skinPicture(this.game, unit, i.finish, 100, 112) : pictureEl(i.id, 84), i.from === 'crate' ? tierMark(i.tier) : ''));
+    }
   }
 }
 

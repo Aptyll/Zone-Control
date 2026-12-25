@@ -603,7 +603,7 @@ HEADS = {
     'stag': dict(make=stag, paint='#a8895c', at=(0, .34, .0), width=1.14),
     'ram': dict(make=ram, paint='#c9c3b4', accent='#8b6f4d', at=(0, .0, .0), width=1.0),
     'eagle': dict(make=eagle, paint='#7d6350', accent='#c79a4a', eye='#f0a83c', at=(0, .02, .22), width=.86, az=-52),
-    'raven': dict(make=raven, paint='#4b5467', at=(0, .02, .36), width=.96, az=-56),
+    'raven': dict(make=raven, paint='#59647e', at=(0, .02, .36), width=.96, az=-56),
     'phoenix': dict(make=phoenix, paint='#b9573a', accent='#cf9d4b', eye='#fff0c8', at=(0, .24, -.16), width=1.08, az=-58),
     'owl': dict(make=owl, paint='#9c7f63', accent='#c79a4a', eye='#f2b75a', at=(0, .10, .0), width=.96, az=-22),
     'shark': dict(make=shark, paint='#6f8ba3', at=(0, .10, .12), width=.90, az=-48),
