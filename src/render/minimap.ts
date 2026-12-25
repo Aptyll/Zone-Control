@@ -101,7 +101,7 @@ export class Minimap {
       if (!s.alive) continue;
       const vis = view.structVisible(s.id);
       if (!vis) continue;
-      const hs = Math.max(2.5 * d, s.half * k);
+      const hs = Math.max(2.5 * d, s.look * k);
       ctx.fillStyle = vis === 2 ? rgba(TEAM[s.owner], 0.5) : TEAM[s.owner];
       ctx.fillRect(s.x * k - hs, s.y * k - hs, hs * 2, hs * 2);
       ctx.strokeStyle = 'rgba(0,0,0,0.7)';
@@ -174,7 +174,7 @@ export class Minimap {
     }
 
     // camera rectangle
-    const b = cam.bounds();
+    const b = cam.visible();
     ctx.strokeStyle = 'rgba(255,255,255,0.85)';
     ctx.lineWidth = 1.2 * d;
     ctx.strokeRect(b.x0 * k, b.y0 * k, (b.x1 - b.x0) * k, (b.y1 - b.y0) * k);

@@ -112,9 +112,9 @@ export class DoorWalk {
   private door(u: Unit, world: World): [number, number, number] | null {
     for (const s of world.structures) {
       if (!s.alive || !s.built || s.type !== ST.Bunker || s.owner !== u.owner) continue;
-      const d = Math.max(Math.abs(u.x - s.x), Math.abs(u.y - s.y)) - s.half;
+      const d = Math.max(Math.abs(u.x - s.x), Math.abs(u.y - s.y)) - s.look;
       // a bunker that made a unit in the last few ticks has a long way to go to the next one
-      if (d < NEAR && s.spawnTimer > SIM_HZ / 2) return [s.x, s.y, s.half / BUNKER.half];
+      if (d < NEAR && s.spawnTimer > SIM_HZ / 2) return [s.x, s.y, s.look / BUNKER.half];
     }
     return null;
   }

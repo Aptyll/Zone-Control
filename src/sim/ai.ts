@@ -726,7 +726,7 @@ export class AIController {
     if (depots.some((d) => d.built && !d.upgraded) && (capped || (wantsGuns && guns >= w.howitzerLimit(this.player)))) options.push(['depotUp', 2.5]);
     if (myBunkers.some((b) => !w.structOrderError(b, 'elite'))) options.push(['elite', style.elite]);
     if (wantsGuns && guns < w.howitzerLimit(this.player)) options.push(['howitzer', style.howitzer]);
-    if (this.p.buyNukes && me.nukes === 0 && army.length > 30 && myBunkers.length >= AI_SPEND.nukeFromBunkers) options.push(['nuke', style.nuke]);
+    if (this.p.buyNukes && !w.buyNukeError(this.player) && army.length > 30 && myBunkers.length >= AI_SPEND.nukeFromBunkers) options.push(['nuke', style.nuke]);
     if (this.p.useTowers) {
       if (!mine.some((s) => s.type === ST.Sensor)) options.push(['sensor', 0.7]);
       if (!mine.some((s) => s.type === ST.Shield)) options.push(['shield', 1.2]);

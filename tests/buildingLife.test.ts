@@ -28,7 +28,7 @@ function stage(type: number = ST.Bunker) {
     spark: effect, flash: effect, fireball: effect, scorch: effect,
   } as unknown as FxKit;
   const life = new BuildingLife(map, kit, () => {});
-  const s = { id: 1, type, x: 50, y: 50, half: STRUCT_STATS[type as StructType].size / 2, ring: 0, built: true, progress: 1, hp: 100, maxHp: 100 } as unknown as Structure;
+  const s = { id: 1, type, x: 50, y: 50, half: STRUCT_STATS[type as StructType].size / 2, look: (STRUCT_STATS[type as StructType].look ?? STRUCT_STATS[type as StructType].size) / 2, ring: 0, built: true, progress: 1, hp: 100, maxHp: 100 } as unknown as Structure;
   const frame = (live = true) => {
     seen.pieces.length = seen.heights.length = seen.scars = seen.effects = 0;
     life.begin();

@@ -61,11 +61,14 @@ export const ACTIONS: Action[] = [
 
   ...UPGRADES.map((u): Action => ({ id: `up-${u.id}`, label: u.name, group: UP, key: u.key, in: ['upgrades'] })),
   { id: 'buyNuke', label: 'Buy a nuke', group: UP, key: 'N', in: ['upgrades'] },
+  { id: 'expert', label: 'Expert rules', group: UP, key: 'K', in: ['upgrades'] },
 
   { id: 'left', label: 'Camera left', group: VIEW, key: 'ArrowLeft', in: ['global'] },
   { id: 'right', label: 'Camera right', group: VIEW, key: 'ArrowRight', in: ['global'] },
   { id: 'up', label: 'Camera up', group: VIEW, key: 'ArrowUp', in: ['global'] },
   { id: 'down', label: 'Camera down', group: VIEW, key: 'ArrowDown', in: ['global'] },
+  { id: 'zoomIn', label: 'Zoom in', group: VIEW, key: 'PageUp', in: ['global'] },
+  { id: 'zoomOut', label: 'Zoom out', group: VIEW, key: 'PageDown', in: ['global'] },
   { id: 'center', label: 'Center on selection', group: VIEW, key: ' ', in: ['global'] },
   { id: 'board', label: 'Scoreboard, or next unit type', group: VIEW, key: 'Tab', in: ['global'] },
   { id: 'mute', label: 'Mute sound', group: VIEW, key: 'U', in: ['global'] }, // M is Move, as in StarCraft II

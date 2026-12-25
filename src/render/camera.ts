@@ -1,54 +1,122 @@
-import { MAP } from '../config';
+import { CONTROLS, MAP } from '../config';
+
+const Z = CONTROLS.zoom;
+
+const between = (v: number, lo: number, hi: number): number => (lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v)));
 
 export class Camera {
   x = MAP.size / 2;
   y = MAP.size / 2;
-  zoom = 14; // pixels per world unit
   w = 800; // viewport size in CSS pixels
   h = 600;
+  /** Pixels at the bottom of the viewport that the console covers. */
+  covered = 0;
   /**
    * Vertical screen scale of the ground plane. 1 is straight top-down (Canvas 2D).
    * A tilted orthographic view sets this to sin(pitch), so every screen-to-world
    * conversion stays linear and input code needs no special cases.
    */
   ky = 1;
-  readonly minZoom = 5;
-  readonly maxZoom = 32;
+  minZoom = Z.min;
+  maxZoom = Z.max;
+  /** What a match starts with. */
+  startZoom = Z.start;
+
+  private z = Z.start;
+  /** Where a smooth zoom is heading, and the spot on the screen that stays put on the way. */
+  private goal = Z.start;
+  private pin = { x: 0, y: 0 };
+
+  /** Pixels per world unit. Setting it jumps there and ends a smooth zoom. */
+  get zoom(): number {
+    return this.z;
+  }
+  set zoom(v: number) {
+    this.z = this.goal = v;
+  }
 
   sx(wx: number): number {
-    return (wx - this.x) * this.zoom + this.w / 2;
+    return (wx - this.x) * this.z + this.w / 2;
   }
   sy(wy: number): number {
-    return (wy - this.y) * this.zoom * this.ky + this.h / 2;
+    return (wy - this.y) * this.z * this.ky + this.h / 2;
   }
   wx(sx: number): number {
-    return (sx - this.w / 2) / this.zoom + this.x;
+    return (sx - this.w / 2) / this.z + this.x;
   }
   wy(sy: number): number {
-    return (sy - this.h / 2) / (this.zoom * this.ky) + this.y;
+    return (sy - this.h / 2) / (this.z * this.ky) + this.y;
   }
 
   /** World-space bounds of the view, with a margin in world units. */
   bounds(margin = 0): { x0: number; y0: number; x1: number; y1: number } {
-    const hw = this.w / 2 / this.zoom + margin;
-    const hh = this.h / 2 / (this.zoom * this.ky) + margin;
+    const hw = this.w / 2 / this.z + margin;
+    const hh = this.h / 2 / (this.z * this.ky) + margin;
     return { x0: this.x - hw, y0: this.y - hh, x1: this.x + hw, y1: this.y + hh };
   }
 
-  clamp(): void {
-    const pad = 10;
-    this.x = Math.min(MAP.size + pad, Math.max(-pad, this.x));
-    this.y = Math.min(MAP.size + pad, Math.max(-pad, this.y));
-    this.zoom = Math.min(this.maxZoom, Math.max(this.minZoom, this.zoom));
+  /** The part of the world the player can see: the view without what lies behind the console. */
+  visible(): { x0: number; y0: number; x1: number; y1: number } {
+    return { ...this.bounds(), y1: this.wy(this.h - this.covered) };
   }
 
+  /** Shows a place in the middle of what the player can see. */
+  look(x: number, y: number): void {
+    this.x = x;
+    this.y = y + this.covered / 2 / (this.z * this.ky);
+    this.clamp();
+  }
+
+  /** Keeps the zoom in range and the board on the screen: only a strip of the view may lie beyond its edge. */
+  clamp(): void {
+    const z = between(this.z, this.minZoom, this.maxZoom);
+    if (z !== this.z) this.zoom = z;
+    const out = CONTROLS.beyond;
+    const seen = this.h - this.covered;
+    const kz = this.z * this.ky;
+    const x = ((0.5 - out) * this.w) / this.z;
+    this.x = between(this.x, x, MAP.size - x);
+    this.y = between(this.y, (this.h / 2 - out * seen) / kz, MAP.size - ((1 - out) * seen - this.h / 2) / kz);
+  }
+
+  /**
+   * After the window changed. A bigger window shows the same ground larger, so everybody sees equally much of the
+   * fight, and a big screen gets a better picture instead of tiny soldiers.
+   */
+  fit(): void {
+    const k = Math.min(Z.grow, Math.max(1, this.h / Z.window));
+    const change = (Z.start * k) / this.startZoom;
+    this.startZoom = Z.start * k;
+    this.maxZoom = Z.max * k;
+    this.zoom *= change;
+    this.clamp();
+  }
+
+  /** Zooms at once and keeps the place under this spot of the screen where it is. */
   zoomAt(factor: number, sx: number, sy: number): void {
+    this.to(this.z * factor, sx, sy);
+    this.goal = this.z;
+  }
+
+  /** The same, spread over the next frames. Several in a row add up. */
+  zoomSmoothly(factor: number, sx: number, sy: number): void {
+    this.goal = between(this.goal * factor, this.minZoom, this.maxZoom);
+    this.pin = { x: sx, y: sy };
+  }
+
+  /** Every frame, with the seconds since the last one. */
+  update(dt: number): void {
+    if (this.z === this.goal) return;
+    const next = this.z * (this.goal / this.z) ** (1 - Math.exp(-dt / Z.glide));
+    this.to(Math.abs(next / this.goal - 1) < 0.001 ? this.goal : next, this.pin.x, this.pin.y);
+  }
+
+  private to(zoom: number, sx: number, sy: number): void {
     const wx = this.wx(sx);
     const wy = this.wy(sy);
-    this.zoom = Math.min(this.maxZoom, Math.max(this.minZoom, this.zoom * factor));
-    // keep the world point under the cursor fixed
-    this.x = wx - (sx - this.w / 2) / this.zoom;
-    this.y = wy - (sy - this.h / 2) / (this.zoom * this.ky);
+    this.z = between(zoom, this.minZoom, this.maxZoom);
+    this.x = wx - (sx - this.w / 2) / this.z;
+    this.y = wy - (sy - this.h / 2) / (this.z * this.ky);
     this.clamp();
   }
 }

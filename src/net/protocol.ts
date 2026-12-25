@@ -166,6 +166,8 @@ const ORDERS: { [T in Command['t']]: Fields<Extract<Command, { t: T }>> } = {
   rally: { x: num, y: num, bunkers: maybe(ids), queue: maybe(flag) },
   build: { builder: id, struct: (v) => id(v) && (v as number) < STRUCT_STATS.length, x: num, y: num },
   repair: { builder: id, struct: id },
+  repairUnit: { builder: id, unit: id },
+  expert: {},
   autoRepair: { on: flag },
   extraBuilder: { builder: id },
   nuke: { x: num, y: num },
