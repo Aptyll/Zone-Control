@@ -150,7 +150,7 @@ When the bunker falls, the tutorial ends like a match ([menus.md](menus.md#the-e
 | Kills and losses at 5:00 | none | 163 and 68 | none | 144 and 93 |
 | Second bunker | 13.3 | 8.0 | 13.8 | 8.4 |
 | First enemy bunker falls | 16.5 | 9.2 | 18.1 | 11.9 |
-| Match won | 27 (23 to 37) | 15 (12 to 18) | 27 (26 to 35) | 20 (16 to 22) |
+| Match won | 27 (23 to 37) | 15 (12 to 18) | 27 (26 to 35) | 21 (16 to 24) |
 
 The tip is worth following now. Whoever ignores it and goes for the nearest enemy bunker with every full army has lost 130 soldiers at 5:00 instead of 68 alone, and 126 instead of 93 with a partner. It decides no match, though: 8 wins of 8 in both modes, after 20 minutes alone and 15 with a partner.
 
