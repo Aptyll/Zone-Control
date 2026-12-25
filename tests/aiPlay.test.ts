@@ -95,15 +95,18 @@ describe('difficulty levels', () => {
       const w = new World({ seed: 1, humanPlayer: false });
       const ai = new AIController(0, level);
       const hurt = w.spawnUnit(0, UT.Trooper, C, C + 62)!;
-      for (let i = 0; i < 12; i++) w.spawnUnit(0, UT.Trooper, C - 6 + i, C + 64);
+      const others = Array.from({ length: 12 }, (_, i) => w.spawnUnit(0, UT.Trooper, C - 6 + i, C + 64)!);
       for (let i = 0; i < 2; i++) w.spawnUnit(1, UT.Trooper, C - 1 + i, C + 52);
       hurt.hp = 75;
+      // measured against the others, who may all be walking somewhere
+      const behind = () => hurt.y - others.reduce((sum, u) => sum + u.y, 0) / others.length;
+      const start = behind();
       let gone = 0;
       for (let i = 0; i < 3 * SIM_HZ && hurt.alive; i++) {
         hurt.hp = 75; // nobody dies in this test
         ai.update(w);
         w.step();
-        gone = Math.max(gone, hurt.y - (C + 62));
+        gone = Math.max(gone, behind() - start);
       }
       return gone;
     };

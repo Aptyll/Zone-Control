@@ -439,6 +439,7 @@ export const AI_DEFEND = {
   /** A partner's fight this close to the army is ours too, once `fightMin` of its soldiers are shooting. */
   fightRange: 75,
   fightMin: 4,
+  fightGrid: 8,
   /** With this share of the supply limit filled, go along when a partner attacks a bunker, whatever the plan was. */
   followFill: 0.6,
 };
@@ -451,7 +452,7 @@ export const AI_FIGHT = {
   defendRatio: 0.6, // goes to save a bunker at these odds or better, and collects elsewhere otherwise
   lastStandHp: 0.25, // a bunker this low is defended at any odds
   easyWin: 0.5, // a small army keeps going while the enemies there are worth less than this share of it
-  gatherLeast: 0.3, // an empty army collects this share of the way out to the usual spot
+  gatherSteps: 3, // the fuller the army, the farther out it collects, in this many steps
   havenDistance: 0.25, // how many Troopers of danger one world unit of walking is worth when choosing where to run
   havenStay: 5, // ...and staying with the last choice
   meetBefore: 42, // before an attack the army meets this far from the target; 0 = goes straight in
@@ -504,6 +505,12 @@ export const AI_SPEND = {
   patienceMinutes: 3, // a goal this many minutes of income away is half as attractive
   maxHowitzers: 4,
   nukeFromBunkers: 3,
+};
+
+/** What each upgrade is worth to a computer player: it buys the one with the lowest price times this. */
+export const AI_UPGRADES: Record<string, number> = {
+  weapons: 1, armor: 1, regen: 1.3, range: 1.8, speed: 2.6, structArmor: 2, structRegen: 2.4, capacity: 6,
+  stim: 0.3, combatShield: 0.4, nitro: 0.9, slow: 0.7, turretLife: 9, gunPierce: 0.15, splash: 0.15,
 };
 
 /** When a computer player sends minerals to its partner. */

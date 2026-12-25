@@ -1,6 +1,6 @@
 import {
-  AI, AI_DEFEND, AI_FIGHT, AI_MICRO, AI_PARTNER, AI_RADIUS, AI_SHARE, AI_SPEND, AI_STYLES, AI_TURRET, MAP, NUKE, SIEGE, SIM_HZ, ST, STIM, STRUCT_ORDERS,
-  STRUCT_STATS, SUPPLY, TILE, TRADE, TURRET, UPGRADES, UT, statsOf, type AIParams, type AIStyle, type Difficulty, type StructType, type UnitType,
+  AI, AI_DEFEND, AI_FIGHT, AI_MICRO, AI_PARTNER, AI_RADIUS, AI_SHARE, AI_SPEND, AI_STYLES, AI_TURRET, AI_UPGRADES, MAP, NUKE, SIEGE, SIM_HZ, ST, STIM,
+  STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TILE, TRADE, TURRET, UPGRADES, UT, statsOf, type AIParams, type AIStyle, type Difficulty, type StructType, type UnitType,
 } from '../config';
 import { Order, type Crystal, type Structure, type Unit } from './entities';
 import { cos, hypot, sin, sq } from './exact';
@@ -29,12 +29,6 @@ function rawValue(type: UnitType, elite: boolean, weapons: number, armor: number
   return Math.sqrt(perSecond * st.hp * (1 + armor / 30));
 }
 const TROOPER_VALUE = rawValue(UT.Trooper, false, 0, 0);
-
-/** How much each upgrade is worth to the AI: it buys the one with the lowest price times this. */
-const UPGRADE_WEIGHT: Record<string, number> = {
-  weapons: 1, armor: 1, regen: 1.3, range: 1.8, speed: 2.6, structArmor: 2, structRegen: 2.4, capacity: 6,
-  stim: 0.3, combatShield: 0.4, nitro: 0.9, slow: 0.7, turretLife: 9, gunPierce: 0.15, splash: 0.15,
-};
 
 /** On Easy a human's partner still plays at Normal strength, so a beginner has somebody to lean on. */
 export function levelFor(w: World, player: number, chosen: Difficulty): Difficulty {
@@ -510,7 +504,8 @@ export class AIController {
     const c = MAP.size / 2;
     const b = nearest(myBunkers, c, c)!;
     const d = hypot(c - b.x, c - b.y) || 1;
-    const share = Math.min(1, Math.max(AI_FIGHT.gatherLeast, fill / this.p.attackFill));
+    // in steps, so that the army is not sent somewhere else for every new soldier
+    const share = Math.min(1, Math.max(1, Math.ceil((fill / this.p.attackFill) * AI_FIGHT.gatherSteps)) / AI_FIGHT.gatherSteps);
     const reach = Math.min(d * 0.6, this.p.gatherDistance) * share;
     const x = b.x + ((c - b.x) / d) * reach;
     const y = b.y + ((c - b.y) / d) * reach;
@@ -566,8 +561,9 @@ export class AIController {
       y += foe.y;
     }
     if (n < AI_DEFEND.fightMin) return null;
-    x /= n;
-    y /= n;
+    // on a coarse grid, so that a fight that drifts a little is still the same place
+    x = Math.round(x / n / AI_DEFEND.fightGrid) * AI_DEFEND.fightGrid;
+    y = Math.round(y / n / AI_DEFEND.fightGrid) * AI_DEFEND.fightGrid;
     // A human is followed anywhere. Two computer players would drag each other into an enemy base, one fight at a time.
     if (w.partners(this.player).some((p) => !p.isAI)) return { x, y };
     // Too late to help: the pair would only lose two armies instead of one.
@@ -771,7 +767,7 @@ export class AIController {
     for (const def of UPGRADES) {
       const c = w.upgradeCostFor(this.player, def.id);
       if (c < 0 || (def.needs && !def.needs.some((t) => types.has(t))) || w.upgradeBlocked(this.player, def.id)) continue;
-      pool.push({ id: def.id, cost: c, weight: c * UPGRADE_WEIGHT[def.id] });
+      pool.push({ id: def.id, cost: c, weight: c * AI_UPGRADES[def.id] });
     }
     if (!pool.length) return;
     const pick = this.difficulty === 'easy'
