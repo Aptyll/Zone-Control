@@ -240,12 +240,12 @@ describe('tips', () => {
   });
 
   it('only uses hotkeys that exist, so every keycap can be drawn', () => {
-    const c = { w: make(), me: 0, host: { human: 0, name, selected: () => 0 }, did: () => false, just: () => false, loss: '', losses: 1 };
+    const c = { w: make(), me: 0, host: { human: 0, name, selected: () => 0 }, did: () => false, just: () => false, loss: null, losses: 1 };
     for (const d of TIP_LIST) expect(withKeys(d.text(c)), d.id).not.toMatch(/<kbd>([a-z]|up-)/);
   });
 
   it('is short enough to be read in a fight', () => {
-    const c = { w: make(), me: 0, host: { human: 0, name, selected: () => 0 }, did: () => false, just: () => false, loss: '', losses: 1 };
+    const c = { w: make(), me: 0, host: { human: 0, name, selected: () => 0 }, did: () => false, just: () => false, loss: null, losses: 1 };
     for (const d of TIP_LIST) expect(withKeys(d.text(c)).replace(/<[^>]+>/g, '').length, d.id).toBeLessThanOrEqual(125);
   });
 });

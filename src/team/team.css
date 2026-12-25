@@ -1,8 +1,8 @@
 /* Playing with a partner: signal buttons, the choice wheel. Guide: docs/visuals/hud.md. The look on the battlefield is in draw.ts */
 
-/* a player's badge: a bunker roof in their color with a dark symbol, the same on the board, the minimap and the buttons */
+/* a player's badge: a bunker roof in their color with a dark symbol, the same on the board, the minimap and the buttons, lit from above */
 .signal-badge {
-  display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; color: #0b0f14; background: var(--you);
+  display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; color: #0b0f14; background: linear-gradient(#ffffff24, transparent 50%, #0003) var(--you);
   clip-path: polygon(29.5% 0, 70.5% 0, 100% 29.5%, 100% 70.5%, 70.5% 100%, 29.5% 100%, 0 70.5%, 0 29.5%);
 }
 .signal-icon { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -22,7 +22,7 @@
 .way.attack { left: 0; top: -58px; }
 .way.defend { left: -66px; top: 0; }
 .way.going { left: 66px; top: 0; }
-.way.retreat { left: 0; top: 52px; }
+.way.retreat { left: 0; top: 58px; }
 /* the words of the upper choice stand above it, clear of the mouse */
 .way.attack { grid-template-areas: 'word' 'badge'; margin-top: -35px; }
 .way.attack .signal-badge { grid-area: badge; }

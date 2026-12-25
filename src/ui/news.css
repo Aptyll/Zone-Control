@@ -29,11 +29,14 @@
 .notice-face canvas { position: absolute; left: -1px; top: 0; }
 .notice-face[data-of='building'] canvas { top: -9px; }
 .notice-face .icon { width: 28px; height: 28px; }
-/* a player is a small bunker roof */
-.notice-face i { width: 20px; height: 20px; background: currentColor; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
+/* a player is a small bunker roof, and a signal has its sign on it, like on the battlefield (team/draw.ts) */
+.notice-face i { display: grid; place-items: center; width: 20px; height: 20px; background: linear-gradient(#ffffff24, transparent 50%, #0003) currentColor; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
+.notice-face i svg { width: 78%; height: 78%; color: #0b0f14; }
 /* trouble: the whole slab is red. In a tip about it only the picture's block */
 #notices > :is(.warn, .bad) { --mood: var(--alarm); --lit: 50%; animation: noticeIn var(--arrive) var(--ease), trouble 0.6s; }
-:is(#notices > .warn, #notices > .bad, #hint.urgent) .notice-face { background: radial-gradient(ellipse 62% 80% at 50% 45%, #8a3b3a, #552828 60%, #3d1f20); }
+:is(#notices > .warn, #notices > .bad) .notice-face { background: radial-gradient(ellipse 62% 80% at 50% 45%, #8a3b3a, #552828 60%, #3d1f20); }
+/* darker, because an enemy in a tip may be red as well */
+#hint.urgent .notice-face { background: radial-gradient(ellipse 62% 80% at 50% 45%, #612a2b, #3a1c1e 60%, #271416); }
 
 /*
  * Where the console talks: right on top of the tabs and exactly as wide, like a lid. From the bottom up: a tip, or help with
@@ -61,7 +64,8 @@
 .lid-words b { color: #fff; }
 .lid-words .notice-face { width: 72px; margin: 0; }
 .lid-words .notice-face .icon { width: 34px; height: 34px; }
-.lid-words .notice-face i { width: 26px; height: 26px; }
+.lid-words .notice-face i { width: 28px; height: 28px; }
+.lid-words .notice-face i:has(svg) { width: 36px; height: 36px; }
 .lid-words canvas { left: 50%; translate: -50%; }
 .lid-words .notice-face[data-of='building'] canvas { top: 50%; translate: -50% -58%; }
 

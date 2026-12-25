@@ -1,4 +1,4 @@
-import { AI_TURRET, COACH, SIM_HZ, ST, STRENGTH, STRUCT_ORDERS, STRUCT_STATS, UNIT_STATS, UT, type UnitType } from '../config';
+import { AI_TURRET, COACH, SIM_HZ, ST, STRENGTH, STRUCT_ORDERS, STRUCT_STATS, UNIT_STATS, UT, type StructType, type UnitType } from '../config';
 import { ALT, buildKey } from '../settings/keys';
 import { Order, type SimEvent, type Structure, type Unit } from '../sim/entities';
 import type { World } from '../sim/world';
@@ -33,7 +33,9 @@ interface Fight {
   byNuke: number;
   nukeOwner: number;
   byTurret: number;
+  turretOwner: number;
   byHowitzer: number;
+  howitzerOwner: number;
   /** Everybody that died on the player's side, and the enemies that side killed. */
   sideLost: number;
   kills: number;
@@ -41,6 +43,13 @@ interface Fight {
 
 /** Why a fight was lost. Each is said a few times in a match at most. */
 type Cause = 'nuke' | 'ownNuke' | 'walking' | 'onBuilding' | 'turret' | 'howitzer' | 'teams' | 'home' | 'late' | 'bunker' | 'small' | 'alone' | 'few' | 'kind' | 'elite' | 'upgrades' | 'even';
+/** `by` is only given when it is somebody else than the enemies that fired the most. */
+type Why = [cause: Cause, text: string, by?: Culprit];
+
+/** Who did it, for the picture beside the words: a kind of soldier, a building or a nuke. */
+export type Culprit = { owner: number } & ({ unit: UnitType } | { struct: StructType } | { nuke: true });
+/** What the tip says. Nobody is named when the player did not see who it was. */
+export interface Loss { text: string; by: Culprit | null }
 
 /** The heading of the tip says what happened, and the line under it why, and what helps. */
 const tell = (what: string, why: string) => `<strong>${what}</strong> ${why}`;
@@ -114,8 +123,13 @@ export class FightWatch {
     if (this.nukeTick === w.tick) {
       f.byNuke++;
       f.nukeOwner = this.nukeOwner;
-    } else if (this.shooter === 'turret') f.byTurret++;
-    else if (this.shooter === 'howitzer') f.byHowitzer++;
+    } else if (this.shooter === 'turret') {
+      f.byTurret++;
+      f.turretOwner = ev.killer;
+    } else if (this.shooter === 'howitzer') {
+      f.byHowitzer++;
+      f.howitzerOwner = ev.killer;
+    }
     // the event has no unit id; the dead soldier's slot still holds its last order
     const u = w.units.find((d) => !d.alive && d.owner === ev.owner && d.x === ev.x && d.y === ev.y);
     if (u && u.order === Order.Move) f.walking++;
@@ -144,15 +158,15 @@ export class FightWatch {
     this.forget(w);
     const f: Fight = {
       start: w.time, last: w.time, x, y, ours: new Map(), foes: new Map(), mine: new Map(),
-      lost: 0, walking: 0, onBuilding: 0, byNuke: 0, nukeOwner: -1, byTurret: 0, byHowitzer: 0, sideLost: 0, kills: 0,
+      lost: 0, walking: 0, onBuilding: 0, byNuke: 0, nukeOwner: -1, byTurret: 0, turretOwner: -1, byHowitzer: 0, howitzerOwner: -1, sideLost: 0, kills: 0,
     };
     this.fights.push(f);
     return f;
   }
 
   /** Call a few times per second. Returns the explanation once a costly fight has calmed down. */
-  update(w: World): string | null {
-    let text: string | null = null;
+  update(w: World): Loss | null {
+    let loss: Loss | null = null;
     this.forget(w);
     if (this.fights.length) {
       for (const u of w.units) {
@@ -165,9 +179,9 @@ export class FightWatch {
       if (w.time - f.last < COACH.calmSeconds && w.time - f.start < COACH.fightSeconds) continue;
       this.fights.splice(this.fights.indexOf(f), 1);
       const said = this.judge(w, f);
-      text ??= said;
+      loss ??= said;
     }
-    return text;
+    return loss;
   }
 
   /** Drops fights that nobody asked about in time: the tips were off. */
@@ -175,7 +189,7 @@ export class FightWatch {
     this.fights = this.fights.filter((f) => w.time - f.last < COACH.calmSeconds * 2);
   }
 
-  private judge(w: World, f: Fight): string | null {
+  private judge(w: World, f: Fight): Loss | null {
     if (f.lost < COACH.minLosses || f.lost < f.mine.size * COACH.minShare) return null;
     const nuked = f.byNuke >= f.lost / 2;
     const fair = f.kills >= f.sideLost * COACH.fairTrade;
@@ -183,20 +197,27 @@ export class FightWatch {
     if (!nuked && (wiped || !fair)) this.setbacks++;
     if (!nuked && w.time < this.quietUntil) return null; // a nuke always gets its line
     if (fair && !nuked && !wiped) return null;
-    const why: [Cause, string] | null = fair && !nuked
+    const why: Why | null = fair && !nuked
       ? ['even', tell(`You lost ${f.lost} soldiers`, `It was an even fight: ${f.kills} enemies died too. New soldiers are on the way, so wait until your army is full again.`)]
       : this.explain(w, f);
     if (!why || (this.said.get(why[0]) ?? 0) >= COACH.sayTimes) return null;
     this.said.set(why[0], (this.said.get(why[0]) ?? 0) + 1);
     this.quietUntil = w.time + COACH.quietSeconds;
-    return why[1];
+    return { text: why[1], by: why[2] ?? this.busiest(f) };
   }
 
-  private explain(w: World, f: Fight): [Cause, string] | null {
+  /** The enemies that fired the most, of those the player saw. */
+  private busiest(f: Fight): Culprit | null {
+    const [most] = [...f.foes.values()].sort((a, b) => b.firing - a.firing);
+    return most ? { owner: most.one.owner, unit: most.one.type } : null;
+  }
+
+  private explain(w: World, f: Fight): Why | null {
     if (f.byNuke >= f.lost * COACH.nukeShare) {
+      const by: Culprit = { owner: f.nukeOwner, nuke: true };
       return f.nukeOwner === this.me
-        ? ['ownNuke', tell(`Your own nuke hit ${f.byNuke} of your soldiers`, 'It hurts everyone in the circle, so call it away from your army.')]
-        : ['nuke', tell(`${this.name(f.nukeOwner)}'s nuke killed ${f.byNuke} of your soldiers`, 'A crowd that stands still is the best target: keep moving, or split your army.')];
+        ? ['ownNuke', tell(`Your own nuke hit ${f.byNuke} of your soldiers`, 'It hurts everyone in the circle, so call it away from your army.'), by]
+        : ['nuke', tell(`${this.name(f.nukeOwner)}'s nuke killed ${f.byNuke} of your soldiers`, 'A crowd that stands still is the best target: keep moving, or split your army.'), by];
     }
     if (f.walking >= f.lost / 2) {
       return ['walking', tell(`You lost ${f.lost} soldiers while they were walking`, 'A right-click moves without shooting back. Press {attack}, then left-click, and they fight on the way.')];
@@ -205,10 +226,10 @@ export class FightWatch {
       return ['onBuilding', tell(`You lost ${f.lost} soldiers who shot only the building`, 'Press {attack} and click the <b>ground beside it</b>: they fight the soldiers first.')];
     }
     if (f.byTurret >= f.lost / 2) {
-      return ['turret', tell(`A ${STRUCT_STATS[ST.Turret].name} killed ${f.byTurret} of your soldiers`, 'It burns out soon: stay out of its range until then.')];
+      return ['turret', tell(`A ${STRUCT_STATS[ST.Turret].name} killed ${f.byTurret} of your soldiers`, 'It burns out soon: stay out of its range until then.'), { owner: f.turretOwner, struct: ST.Turret }];
     }
     if (f.byHowitzer >= f.lost / 2) {
-      return ['howitzer', tell(`A ${UNIT_STATS[UT.Howitzer].name} killed ${f.byHowitzer} of your soldiers`, 'Do not stand still in its range. Run at it: it cannot shoot what is close.')];
+      return ['howitzer', tell(`A ${UNIT_STATS[UT.Howitzer].name} killed ${f.byHowitzer} of your soldiers`, 'Do not stand still in its range. Run at it: it cannot shoot what is close.'), { owner: f.howitzerOwner, unit: UT.Howitzer }];
     }
     const seconds = Math.max(1, f.last - f.start);
     const ours = sum(f.ours.values()) / seconds;
@@ -242,7 +263,7 @@ export class FightWatch {
   }
 
   /** More enemies than soldiers of the player's side were shooting at the same time: why, and what helps. */
-  private fewer(w: World, f: Fight, ours: number, foes: number): [Cause, string] {
+  private fewer(w: World, f: Fight, ours: number, foes: number): Why {
     const lost = `You lost ${f.lost} soldiers`;
     const partner = w.partners(this.me)[0];
     const [many, few] = [`About <b>${Math.round(foes)}</b> enemies`, `${ours < 1.5 ? 'hardly any' : `only <b>${Math.round(ours)}</b>`} ${partner ? 'on your side' : 'of yours'}`];
@@ -278,7 +299,7 @@ export class FightWatch {
   }
 
   /** The enemies were better soldiers: whose, by how much, and how to get such soldiers. */
-  private weaker(w: World, f: Fight): [Cause, string] | null {
+  private weaker(w: World, f: Fight): Why | null {
     const top = (kinds: Kind[], weight: (k: Kind) => number) => kinds.sort((a, b) => weight(b) - weight(a))[0]?.one;
     const mine = top([...f.ours.values()].filter((k) => k.one.owner === this.me), (k) => k.firing);
     const them = mine && top([...f.foes.values()], (k) => k.firing * Math.log(worth(w, k.one, mine)));
@@ -287,15 +308,16 @@ export class FightWatch {
     if (n < COACH.better) return null;
     const kind = (s: Soldier) => `${s.elite ? 'elite ' : ''}${UNIT_STATS[s.type].plural}`;
     const same = them.type === mine.type && them.elite === mine.elite;
+    const by: Culprit = { owner: them.owner, unit: them.type };
     const stronger = (why: string) => tell(`You lost ${f.lost} soldiers to stronger ones`, `10 of ${this.name(them.owner)}'s ${kind(them)} fight like ${n} of ${same ? 'yours' : `your ${kind(mine)}`}${why}`);
     // the same comparison with one difference at a time
     const own = (type: UnitType, elite: boolean): Soldier => ({ owner: this.me, type, elite });
     const byUpgrades = worth(w, them, own(them.type, them.elite));
     const byElite = worth(w, own(them.type, them.elite), own(them.type, mine.elite));
     const byKind = worth(w, own(them.type, mine.elite), mine);
-    if (byUpgrades > byElite && byUpgrades > byKind) return ['upgrades', stronger(`, ${same ? '' : 'mostly '}thanks to upgrades. Press {upgrades} and buy Weapons and Armor.`)];
-    if (byKind > byElite) return ['kind', stronger(`. Build your next bunker on a tile with the ${UNIT_STATS[them.type].name} symbol.`)];
-    return ['elite', stronger(`. ${w.players[this.me].bunkerCount < STRUCT_ORDERS.elite.needBunkers ? 'With two bunkers you can make one elite' : 'Make one of your bunkers elite'}: press {bunkers}, {elite}.`)];
+    if (byUpgrades > byElite && byUpgrades > byKind) return ['upgrades', stronger(`, ${same ? '' : 'mostly '}thanks to upgrades. Press {upgrades} and buy Weapons and Armor.`), by];
+    if (byKind > byElite) return ['kind', stronger(`. Build your next bunker on a tile with the ${UNIT_STATS[them.type].name} symbol.`), by];
+    return ['elite', stronger(`. ${w.players[this.me].bunkerCount < STRUCT_ORDERS.elite.needBunkers ? 'With two bunkers you can make one elite' : 'Make one of your bunkers elite'}: press {bunkers}, {elite}.`), by];
   }
 }
 

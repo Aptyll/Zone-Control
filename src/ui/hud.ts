@@ -26,7 +26,7 @@ import { GroupTabs, type GroupId } from './tabs';
 import { Lobby } from './lobby';
 import { forgetRead } from './learned';
 import { Marks } from './marks';
-import { News, OrderPrompt, aboutBuilding, aboutPlayer, drawTip, sign, type About, type Face, type NoticeKind, type Prompt } from './news';
+import { News, OrderPrompt, aboutBuilding, aboutPlayer, aboutSoldier, drawTip, sign, type About, type Face, type NoticeKind, type Prompt } from './news';
 import { Scoreboard } from './scoreboard';
 import { Bought } from './bought';
 import { ReplayBar } from '../replay/bar';
@@ -418,7 +418,7 @@ export class Hud {
       this.tipFor = 0;
       if (tip) {
         for (const old of this.el.hint.querySelectorAll('.notice-face, p')) old.remove();
-        this.el.hint.prepend(...drawTip(this.about(tip.def.about), tip.def.label, withKeys(tip.text)));
+        this.el.hint.prepend(...drawTip(this.about(tip.about), tip.def.label, withKeys(tip.text)));
         this.el.hint.classList.toggle('urgent', !!tip.def.urgent);
         this.g.audio?.click();
       }
@@ -436,6 +436,8 @@ export class Hud {
     const { human, world } = this.g;
     if (s === 'partner') return aboutPlayer(world.partners(human)[0]?.id ?? human);
     if ('sign' in s) return sign(s.sign, '#c6cfda');
+    if ('nuke' in s) return sign('nuke', TEAM[s.owner]);
+    if ('owner' in s) return 'unit' in s ? aboutSoldier(s.unit, s.owner) : aboutBuilding(s.struct, s.owner);
     const foe = world.players.find((p) => p.alive && !world.allied(p.id, human));
     return { picture: s.show, color: TEAM[s.foe && foe ? foe.id : human] };
   }
@@ -478,7 +480,7 @@ export class Hud {
       case 'repair': return say('repair', 'Repair', 'click one of your buildings or Howitzers. Hold Shift for several.');
       case 'nuke': return say('nuke', 'Nuke', `click a target. ${NUKE.warning > 0 ? `${NUKE.warning}s warning, hits` : 'It hits'} everything in the circle, your own side too.`);
       case 'build': return { id: 'build', face: aboutBuilding(m.struct, this.g.human), name: STRUCT_STATS[m.struct].name, text: m.struct === ST.Turret ? 'click a green spot.' : 'click a green spot. Hold Shift to place several.' };
-      case 'signal': return { id: 'signal', face: aboutPlayer(this.g.human), name: m.signal === 'auto' ? 'Signal' : SIGNAL_WORDS[m.signal], text: 'click the spot, on the map or the minimap. Your partner sees it.' };
+      case 'signal': return { id: 'signal', face: aboutPlayer(this.g.human, m.signal === 'auto' ? undefined : m.signal), name: m.signal === 'auto' ? 'Signal' : SIGNAL_WORDS[m.signal], text: 'click the spot, on the map or the minimap. Your partner sees it.' };
       default: return null;
     }
   }

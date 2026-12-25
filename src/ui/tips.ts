@@ -3,7 +3,7 @@ import { underFire } from '../input/groups';
 import { ALT, buildKey } from '../settings/keys';
 import type { SimEvent, Structure } from '../sim/entities';
 import type { World } from '../sim/world';
-import { FightWatch } from './coach';
+import { FightWatch, type Culprit, type Loss } from './coach';
 import type { IconName } from './icons';
 import type { PictureName } from './portraits';
 
@@ -26,17 +26,17 @@ export interface TipCtx {
   /** The same, since this tip appeared. */
   just(name: string): boolean;
   /** Why the last fight was lost, or null. */
-  readonly loss: string | null;
+  readonly loss: Loss | null;
   /** Armies lost in a row without an enemy bunker falling. */
   readonly losses: number;
 }
 
 /** The picture in front of a tip, so that it can be guessed before it is read. `foe`: in the color of an enemy. */
-export type Subject = { show: PictureName; foe?: boolean } | { sign: IconName } | 'partner';
+export type Subject = { show: PictureName; foe?: boolean } | { sign: IconName } | 'partner' | Culprit;
 
 export interface TipDef {
   id: string;
-  about: Subject;
+  about: Subject | ((c: TipCtx) => Subject);
   /** {army} and other action names from settings/keys.ts become keycaps, <b> is allowed. No longer than 125 letters, for somebody in a fight. */
   text: (c: TipCtx) => string;
   ready: (c: TipCtx) => boolean;
@@ -112,8 +112,8 @@ const crystal = (c: TipCtx) => c.w.crystals.find((k) => c.w.fog.isVisible(c.me, 
 /** First match wins, so the order is the priority. */
 export const TIP_LIST: TipDef[] = [
   {
-    id: 'loss', about: { show: 'trooper' }, urgent: true, repeats: true, seconds: 14,
-    ready: (c) => c.loss !== null, done: () => false, text: (c) => c.loss ?? '',
+    id: 'loss', about: (c) => c.loss?.by ?? { show: 'trooper' }, urgent: true, repeats: true, seconds: 14,
+    ready: (c) => c.loss !== null, done: () => false, text: (c) => c.loss?.text ?? '',
   },
   {
     id: 'attacked', about: { show: 'bunker' }, label: 'Your base is under attack', urgent: true, seconds: 12,
@@ -270,6 +270,7 @@ export const TIP_LIST: TipDef[] = [
 export interface ShownTip {
   def: TipDef;
   text: string;
+  about: Subject;
 }
 
 const LEARNED_KEY = 'zc-tips-learned';
@@ -295,7 +296,7 @@ export class TipEngine {
   private used = new Set<string>();
   private learned: Set<string>;
   private fights: FightWatch;
-  private loss: string | null = null;
+  private loss: Loss | null = null;
 
   constructor(private host: TipHost, private skipBasics = false, private list = TIP_LIST) {
     this.learned = load();
@@ -327,10 +328,7 @@ export class TipEngine {
       return;
     }
     if (w.players[this.host.human].bunkerCount > 1) this.acted.add('bunker');
-    const why = this.fights.update(w);
-    if (why) {
-      this.loss = why;
-    }
+    this.loss = this.fights.update(w) ?? this.loss;
     const c = this.ctx(w);
     if (this.current) {
       this.shown += dt;
@@ -350,7 +348,7 @@ export class TipEngine {
     const next = this.list.find((d) => (!this.current || d.urgent) && this.fits(d, c));
     if (!next) return;
     if (this.current) this.used.delete(this.current.def.id); // pushed aside, so it may come back
-    this.current = { def: next, text: next.text(c) };
+    this.current = { def: next, text: next.text(c), about: typeof next.about === 'function' ? next.about(c) : next.about };
     this.shown = 0;
     this.used.add(next.id);
     if (next.id === 'loss') this.loss = null;
