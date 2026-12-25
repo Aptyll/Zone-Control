@@ -48,6 +48,16 @@ The partner's line (`src/team/line.ts`) sits at the top left, where the original
 - Every part keeps its place, and `Calm` keeps the words from blinking when a fight pauses.
 - What a partner does is read from the match itself, so it works the same for a person and for a computer. There is no line in the tutorial, and none after a partner left, because their army is yours then.
 
+### When your own bunkers are gone
+
+`src/team/watch.ts`. A player without bunkers is out, but the match goes on while the partner has one, often for minutes. The tabs, the resources and the orders go away then, because there is nothing left to command, and a small panel says what still counts: *Aqua fights on. If Aqua wins, you win too.*
+
+- **Attack here, Defend here** are the two signals from above the minimap, with their words. A computer partner follows them.
+- **Follow Aqua** keeps the picture on what the partner is doing, or on their army. It starts by itself after three seconds (`WATCH.startAfter`), and ends as soon as the player moves the camera. Zooming does not end it.
+- **Leave match** shows the results with the lesson first. *Keep watching* leads back.
+- The panel gives way while soldiers of a partner who shares control are selected.
+- Once the whole team is out and the player watches on, only the way out is left.
+
 ## Icons
 
 - **Units** use the floor's symbol for the ring that makes them (`symbolCanvas`), so the board, bunker roof, tabs and selection panel all say the same thing.
@@ -121,7 +131,7 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 | Tooltips | `src/ui/tooltip.ts` |
 | Icons | `src/ui/icons.ts` |
 | Scoreboard | `src/ui/scoreboard.ts` and `scoreboard.css` |
-| Signals and everything about the partner | `src/team/` |
+| Signals and everything about the partner, watching on | `src/team/` |
 | Minimap picture | `src/render/minimap.ts` |
 
 ## Tabs

@@ -1,6 +1,6 @@
 // Plays with real mouse and key events and checks what every control does, and how fast the screen answers.
 // Usage: NODE_PATH=$(npm root -g) node tools/controls-e2e.cjs [url] [part ...]
-//   Parts: orders, select, groups, signals, partner, camera, speed. Without one, all of them run. Add ?renderer=three or ?renderer=2d to the url to pick the look.
+//   Parts: orders, select, groups, signals, partner, fallen, camera, speed. Without one, all of them run. Add ?renderer=three or ?renderer=2d to the url to pick the look.
 const { chromium } = require('playwright');
 const gameUrl = require('./game-url.cjs');
 
@@ -253,6 +253,40 @@ const PARTS = {
     check('minerals can be sent from 8:00 on, not before', early === 'hidden' && me - s.me > 200 && s.mate - mate > 200, [early, me, mate, s]);
     await page.evaluate(() => window.game.world.handOver(1, 0)); await page.waitForTimeout(500); s = await line();
     check('the line is gone once the player commands both armies', s.shown.trim() === 'mate', s);
+  },
+
+  /** The player's bunkers are gone, and the partner fights on. */
+  async fallen({ page, press, st, click }) {
+    const fall = (player) => page.evaluate((p) => { const w = window.game.world; for (const x of w.structures) if (x.alive && x.owner === p && x.type === 0) w.damageStruct(x, 1e6, 4); }, player);
+    const shown = () => page.evaluate(() => {
+      const seen = (q) => { const e = document.querySelector(q); return !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility === 'visible'; };
+      return { panel: seen('#watch'), tabs: seen('#tabs'), minerals: seen('#resources'), text: document.querySelector('#watch p').innerText.trim(), on: [...document.querySelectorAll('#watch .on')].map((e) => e.dataset.watch).join(), buttons: [...document.querySelectorAll('#watch button')].filter((e) => e.getClientRects().length).length, end: document.querySelector('#overlay h1')?.textContent ?? '' };
+    });
+    const mid = () => page.evaluate(() => { const b = window.game.cam.visible(); return [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]; });
+    await page.evaluate(() => { const w = window.game.world; for (let i = 0; i < 14; i++) w.spawnUnit(1, 0, 100 + (i % 5) * 2, 100 + Math.floor(i / 5) * 2).hold = true; });
+    await press('4'); await fall(0); await page.waitForTimeout(400);
+    let s = await shown();
+    check('without bunkers the console makes room for what is left to do', s.panel && !s.tabs && !s.minerals && s.buttons === 4 && /Aqua fights on/.test(s.text), s);
+    check('open upgrades close, and their key does nothing', !(await st()).upgrades && (await press('4'), !(await st()).upgrades), await st());
+    await page.waitForTimeout(6500); s = await shown(); let at = await mid();
+    check('after a moment the camera goes to the army of the partner', s.on === 'follow' && Math.hypot(at[0] - 104, at[1] - 102) < 6, [s, at]);
+    await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(200); await page.keyboard.up('ArrowLeft'); await page.waitForTimeout(700); s = await shown(); at = await mid();
+    check('until the player moves it', s.on === '' && at[0] < 100, [s, at]);
+    await page.click('[data-watch="attack"]'); await page.waitForTimeout(150); s = await shown();
+    const lit = s.on;
+    await click(at[0], at[1] - 8); await page.waitForTimeout(200);
+    const sign = await page.evaluate(() => window.game.world.signals.at(-1)?.kind);
+    check('a signal still reaches the partner', lit === 'attack' && sign === 'attack', [lit, sign]);
+    await page.click('[data-watch="leave"]'); await page.waitForTimeout(150); s = await shown();
+    const early = s.end;
+    await page.click('#watch-btn'); await page.waitForTimeout(150); s = await shown();
+    check('leaving shows the results first, with a way back', early === 'YOU ARE OUT' && s.end === '' && s.panel, [early, s]);
+    await fall(1); await page.waitForTimeout(400); s = await shown();
+    check('when the partner falls too, the match is lost', s.end === 'DEFEAT', s);
+    await page.click('#watch-btn'); await page.waitForTimeout(150); s = await shown();
+    check('watching on leaves one button', s.panel && s.buttons === 1 && s.text === 'Your team is out', s);
+    await page.click('[data-watch="leave"]'); await page.waitForTimeout(150); s = await shown();
+    check('which leads out', s.end === 'DEFEAT', s);
   },
 
   async select({ page, press, st, click }) {

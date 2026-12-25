@@ -65,6 +65,8 @@ const ICONS = {
   back: '<path d="M14.5 5.5L8 12l6.5 6.5"/>',
   next: '<path d="M9.5 5.5L16 12l-6.5 6.5"/>',
   edit: '<path d="M4.5 19.5l1-4.5L16 4.5l3.5 3.5L9 18.5zM13.5 7l3.5 3.5"/>',
+  // the frame that marks the picture on the minimap, around somebody
+  follow: '<path d="M3.5 8V4.5h4.5M16 4.5h4.5V8M20.5 16v3.5H16M8 19.5H3.5V16"/><circle class="f" cx="12" cy="12" r="3.2"/>',
   leave: '<path d="M12.5 4H5v16h7.5M10 12h10.5M16.5 8l4 4-4 4"/>',
   fullscreen: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
   settings: '<circle cx="12" cy="12" r="3.2"/><path d="M10.3 3h3.4l.5 2.6 1.9 1.1 2.5-.9 1.7 2.9-2 1.7v2.2l2 1.7-1.7 2.9-2.5-.9-1.9 1.1-.5 2.6h-3.4l-.5-2.6-1.9-1.1-2.5.9-1.7-2.9 2-1.7v-2.2l-2-1.7 1.7-2.9 2.5.9 1.9-1.1z"/>',

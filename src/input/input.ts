@@ -258,6 +258,11 @@ export class Input {
 
   // ------------------------------------------------------------------ orders that wait for a target
 
+  /** Waits for a click on the spot of this signal, or no longer. */
+  toggleSignal(signal: SignalKind): void {
+    this.setMode(this.mode.kind === 'signal' && this.mode.signal === signal ? { kind: 'normal' } : { kind: 'signal', signal });
+  }
+
   setMode(m: Mode): void {
     this.chained = false;
     if (m.kind === 'normal' && this.mode.kind === 'normal') return;
