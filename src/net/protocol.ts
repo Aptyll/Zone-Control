@@ -14,7 +14,7 @@ import type { Command } from '../sim/world';
  * Raise this with every change that makes the same orders play out differently: rules, numbers, computer players or
  * these messages.
  */
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;
 
 /** Simulation ticks per message from the server's clock. */
 export const TURN_TICKS = 2;
@@ -94,15 +94,19 @@ export type ServerMessage =
   | { t: 'chat'; from: number; to: ChatTo; text: string }
   /** Other people asked not to hear from this person: their chat goes nowhere. Sent once per connection. */
   | { t: 'quiet' }
-  | { t: 'error'; why: 'missing' | 'started' | 'full' | 'taken' | 'version' };
+  | { t: 'error'; why: 'missing' | 'started' | 'full' | 'taken'
+    /** This page is older than the one the lobby waits for, so it has to be loaded again. */
+    | 'version'
+    /** The match runs on another version of the game, which this page cannot join. */
+    | 'updated' };
 
 export type ClientMessage =
   /**
    * `token` is this tab's secret for its seat. `before` is the one an earlier tab of this browser used, so somebody
    * who closed the tab gets their seat back, while two tabs open at once stay two players.
-   * `v` is `PROTOCOL`: an old page that is still open must not play against a newer one.
+   * `v` must be the same for everybody in a match. `made` says which of two versions is the newer one.
    * `have`: the last tick this browser received, when it reconnects to a match it is still showing. */
-  | { t: 'join'; v: string; token: string; before?: string; name: string; create?: { mode: Mode; difficulty: Difficulty }; have?: number }
+  | { t: 'join'; v: string; made: number; token: string; before?: string; name: string; create?: { mode: Mode; difficulty: Difficulty }; have?: number }
   | { t: 'name'; name: string }
   | { t: 'seat'; seat: number }
   | { t: 'set'; mode?: Mode; difficulty?: Difficulty }
