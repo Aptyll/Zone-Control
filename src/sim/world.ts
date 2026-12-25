@@ -526,6 +526,7 @@ export class World {
 
   private releaseUnit(u: Unit): void {
     u.alive = false;
+    if (u.inRange) this.front.opens(u);
     this.players[u.owner].supplyUsed -= UNIT_STATS[u.type].supply;
     this.coolingUnits.push({ id: u.id, tick: this.tick });
   }
@@ -1277,7 +1278,11 @@ export class World {
         continue;
       }
       if (u.type === UT.Howitzer) this.updateSiegeHowitzer(u, tick);
-      else this.updateCombatUnit(u, tick);
+      else {
+        const stood = u.inRange;
+        this.updateCombatUnit(u, tick);
+        if (stood && !u.inRange) this.front.opens(u);
+      }
     }
     this.shoot();
   }

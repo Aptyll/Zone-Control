@@ -9,6 +9,8 @@ import type { World } from './world';
 
 const MAX_UNIT_RADIUS = Math.max(...UNIT_STATS.map((s) => s.radius));
 const TURN = 2 * Math.PI;
+/** The first type of soldier that is as large as this one, for each type. */
+const SIZE = UNIT_STATS.map((s) => UNIT_STATS.findIndex((o) => o.radius === s.radius));
 
 /** Whom a soldier touches next, where it is then, and how far that is. */
 interface Meeting extends Point {
@@ -44,8 +46,6 @@ export class FrontRow {
   private readonly crowd = new Crowd();
   /** Everybody who is on the way to a place at the front. */
   private readonly onWay: Unit[] = [];
-  /** Everybody who waits behind it. */
-  private readonly waiting: Unit[] = [];
   /** Who stands next to whom, for each type of soldier that wants to get past them. Many ask that in the same tick. */
   private readonly neighbors = new Map<number, Neighbor[]>();
   private asked = -1; // tick
@@ -59,6 +59,16 @@ export class FrontRow {
     return u.flank !== 0 || hypot(x - u.x, y - u.y) < FRONT.from;
   }
 
+  /** Somebody who stood firm falls or walks on. Whoever waits close by looks at once whether there is room now. */
+  opens(u: Unit): void {
+    const { w, near } = this;
+    const n = w.standing.query(u.x, u.y, FRONT.wakes, near);
+    for (let k = 0; k < n; k++) {
+      const v = w.units[near[k]];
+      if (v.waits && v.alive && w.allied(u.owner, v.owner)) v.nextRoom = Math.min(v.nextRoom, w.tick + 1);
+    }
+  }
+
   /** Decides how `u` gets at `t`: straight on, or around its friends to a place next to them, or up behind them. */
   look(u: Unit, t: Body, range: number, ground: Board): void {
     const { tick } = this.w;
@@ -70,6 +80,10 @@ export class FrontRow {
     const straight = inReach(t, u, range + u.radius + t.radius);
     u.placeX = straight.x;
     u.placeY = straight.y;
+    if (!u.onWay) {
+      u.onWay = true;
+      this.onWay.push(u);
+    }
     if (!joins || !this.inWay(u, u, straight)) return;
     const first = this.edge(u, straight);
 
@@ -93,7 +107,7 @@ export class FrontRow {
     } else {
       u.flank = 0;
       u.waits = true;
-      u.nextRoom += Math.floor(len); // the farther back it stands, the less it matters
+      u.nextRoom = tick + FRONT.waitEvery + Math.floor(len); // the farther back it stands, the less it matters
       way = this.behind(u, straight, len);
     }
     u.hasWay = true;
@@ -104,8 +118,12 @@ export class FrontRow {
   private begin(tick: number): void {
     this.asked = tick;
     this.neighbors.clear();
-    this.onWay.length = this.waiting.length = 0;
-    for (const u of this.w.units) if (u.alive && !u.inRange && u.nextRoom >= tick - 1) (u.waits ? this.waiting : this.onWay).push(u);
+    let n = 0;
+    for (const u of this.onWay) {
+      u.onWay = u.alive && !u.inRange && !u.waits && u.nextRoom >= tick - 1;
+      if (u.onWay) this.onWay[n++] = u;
+    }
+    this.onWay.length = n;
   }
 
   /**
@@ -181,10 +199,13 @@ export class FrontRow {
       if (along <= 0 || along >= long || v === u || v.waits || v.inRange || !v.alive) continue;
       if (hypot(first.x - v.x, first.y - v.y) < far && this.w.allied(u.owner, v.owner)) n++;
     }
-    for (const v of this.waiting) {
-      if (v === u || !v.waits || v.inRange || !v.alive || v.lookedAt >= this.w.tick - FRONT.lookEvery) continue;
-      if (hypot(first.x - v.x, first.y - v.y) >= far || !this.w.allied(u.owner, v.owner)) continue;
-      v.nextRoom = Math.min(v.nextRoom, this.w.tick + 1);
+    // whoever waits right behind the gap looks first
+    const { w, near } = this;
+    const all = w.hash.query(first.x, first.y, Math.min(far, FRONT.wakes), near);
+    for (let k = 0; k < all; k++) {
+      const v = w.units[near[k]];
+      if (v === u || !v.waits || v.inRange || !v.alive || v.lookedAt >= w.tick - FRONT.lookEvery || !w.allied(u.owner, v.owner)) continue;
+      v.nextRoom = Math.min(v.nextRoom, w.tick + 1);
       n++;
     }
     return n;
@@ -230,7 +251,7 @@ export class FrontRow {
   }
 
   private neighborsOf(at: Disc, u: Unit): Neighbor[] {
-    const key = at instanceof Unit ? at.id * UNIT_STATS.length + u.type : -1;
+    const key = at instanceof Unit ? at.id * UNIT_STATS.length + SIZE[u.type] : -1;
     const known = this.neighbors.get(key);
     if (known) return known;
     const list: Neighbor[] = [];

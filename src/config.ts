@@ -206,7 +206,9 @@ export const CROWD = {
  * Distances are world units.
  */
 export const FRONT = {
-  lookEvery: 5, // ticks between two looks for a place; whoever waits far behind looks less often
+  lookEvery: 5, // ticks between two looks for a place
+  waitEvery: 20, // and for somebody who waits; the farther behind, the longer
+  wakes: 5, // but when somebody in the front row falls or walks on, whoever waits this close looks at once
   from: 25, // it looks for one from this far before its enemy is in range
   detour: 2.5, // it walks at most this many times as far along the row as it still has to go straight on...
   detourMore: 9, // ...and this much farther, or else it waits behind the others for a gap
