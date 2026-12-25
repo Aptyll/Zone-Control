@@ -37,6 +37,33 @@ export interface SignalMark {
   edge: { x: number; y: number } | null;
 }
 
+/** Sorts what is drawn at these spots into groups that are too close to stand side by side. The newest of a group is its last, and the groups begin with the newest. */
+export function together<T extends { x: number; y: number }>(spots: readonly T[], reach: number): T[][] {
+  const groups: T[][] = [];
+  for (const s of [...spots].reverse()) {
+    const near = groups.find((g) => Math.hypot(g.at(-1)!.x - s.x, g.at(-1)!.y - s.y) < reach);
+    if (near) near.unshift(s);
+    else groups.push([s]);
+  }
+  return groups;
+}
+
+export interface Block { left: number; right: number; top: number; bottom: number }
+
+/** How far a block of words has to go up (-1) or down (1) to be clear of everything that stands there already. */
+export function wayClear(block: Block, others: readonly Block[], way: -1 | 1): number {
+  let by = 0;
+  for (let moved = true; moved; ) {
+    moved = false;
+    for (const o of others) {
+      if (o.right <= block.left || o.left >= block.right || o.bottom <= block.top + by || o.top >= block.bottom + by) continue;
+      by = way < 0 ? o.top - block.bottom : o.bottom - block.top;
+      moved = true;
+    }
+  }
+  return by;
+}
+
 /** The signals of the human's team that are on screen right now. */
 export class SignalMarks {
   list: SignalMark[] = [];

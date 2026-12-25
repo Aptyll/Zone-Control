@@ -49,7 +49,7 @@ type Why = [cause: Cause, text: string, by?: Culprit];
 /** Who did it, for the picture beside the words: a kind of soldier, a building or a nuke. */
 export type Culprit = { owner: number } & ({ unit: UnitType } | { struct: StructType } | { nuke: true });
 /** What the tip says. Nobody is named when the player did not see who it was. */
-export interface Loss { text: string; by: Culprit | null }
+export interface Loss { /** Name of the reason, the same for every fight that was lost for it. */ why: string; text: string; by: Culprit | null }
 
 /** The heading of the tip says what happened, and the line under it why, and what helps. */
 const tell = (what: string, why: string) => `<strong>${what}</strong> ${why}`;
@@ -203,7 +203,7 @@ export class FightWatch {
     if (!why || (this.said.get(why[0]) ?? 0) >= COACH.sayTimes) return null;
     this.said.set(why[0], (this.said.get(why[0]) ?? 0) + 1);
     this.quietUntil = w.time + COACH.quietSeconds;
-    return { text: why[1], by: why[2] ?? this.busiest(f) };
+    return { why: why[0], text: why[1], by: why[2] ?? this.busiest(f) };
   }
 
   /** The enemies that fired the most, of those the player saw. */

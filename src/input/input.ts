@@ -100,7 +100,7 @@ export class Input {
     this.mm = minimap;
     guardMatch(game);
     onBrowserMenu(() => {
-      if (!game.playing || game.hud?.screenOpen || timesRead('browserMenu') >= TIPS.cardReads) return;
+      if (!game.playing || game.hud?.screenOpen || timesRead('browserMenu') >= TIPS.reads) return;
       markRead('browserMenu');
       game.hud?.answer(`Firefox opens its own menu on Shift + right-click. ${keyLabel(keyFor('move'))}, then Shift + click plans the way without it`, 'info');
     });

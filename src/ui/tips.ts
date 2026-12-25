@@ -6,6 +6,7 @@ import type { SimEvent, Structure } from '../sim/entities';
 import type { World } from '../sim/world';
 import { FightWatch, type Culprit, type Loss } from './coach';
 import type { IconName } from './icons';
+import { markRead, timesRead } from './learned';
 import type { PictureName } from './portraits';
 
 /** What the tips need to know about the game around the simulation. Tests pass a fake. */
@@ -273,7 +274,14 @@ export interface ShownTip {
   def: TipDef;
   text: string;
   about: Subject;
+  /** The name under which its readings are counted, over all matches. */
+  id: string;
+  /** Real seconds until it was read. */
+  read: number;
 }
+
+/** How long somebody in a match takes to read this. A key is one letter. */
+const readingTime = (text: string): number => TIPS.noticed + text.replace(/<[^>]+>/g, '').replace(/\{[^}]+\}/g, 'K').length / TIPS.letters;
 
 /** Which of a tip's keys is the one to press now: the first after the last that has done its work. -1 when only the mouse is left. */
 export function nextKey(keys: readonly string[], isDone: (key: string) => boolean): number {
@@ -293,7 +301,8 @@ function load(): Set<string> {
 
 /**
  * Picks at most one tip at a time, from what is happening in the match. A tip goes away when the player does what it
- * says, and does not come back in later matches. No DOM here, so it runs in tests.
+ * says, and does not come back in later matches. One that was read and not followed comes once per match, in `TIPS.reads`
+ * matches: whoever plays their own way knows it by then. No DOM here, so it runs in tests.
  */
 export class TipEngine {
   current: ShownTip | null = null;
@@ -302,12 +311,15 @@ export class TipEngine {
   private acted = new Set<string>();
   private fresh = new Set<string>();
   private used = new Set<string>();
+  /** How often each one was taken back before it was read. */
+  private cut = new Map<string, number>();
   private learned: Set<string>;
   private fights: FightWatch;
   private loss: Loss | null = null;
 
   constructor(private host: TipHost, private skipBasics = false, private list = TIP_LIST) {
     this.learned = load();
+    for (const d of list) if (timesRead(`tip.${d.id}`) >= TIPS.reads) this.learned.add(d.id);
     this.fights = new FightWatch(host.human, (p) => host.name(p));
   }
 
@@ -336,18 +348,21 @@ export class TipEngine {
       return;
     }
     if (w.players[this.host.human].bunkerCount > 1) this.acted.add('bunker');
-    this.loss = this.fights.update(w) ?? this.loss;
+    const lost = this.fights.update(w);
+    if (lost && timesRead(`tip.loss.${lost.why}`) < TIPS.reads) this.loss = lost;
     const c = this.ctx(w);
     if (this.current) {
       this.shown += dt;
-      const { def } = this.current;
+      const { def, read } = this.current;
       if (def.done(c)) this.finish(true);
+      else if (this.shown >= def.seconds || (def.still && !def.still(c) && this.shown >= read)) this.finish(false);
       else if (def.still && !def.still(c)) {
-        this.used.delete(def.id);
+        const cut = (this.cut.get(def.id) ?? 0) + 1;
+        this.cut.set(def.id, cut);
+        if (cut < TIPS.tries) this.used.delete(def.id);
         this.current = null;
         this.gap = TIPS.gap;
       }
-      else if (this.shown >= def.seconds) this.finish(false);
     } else {
       this.gap -= dt;
     }
@@ -355,8 +370,12 @@ export class TipEngine {
     if (!this.current && this.gap > 0 && !this.list.some((d) => d.urgent && this.fits(d, c))) return;
     const next = this.list.find((d) => (!this.current || d.urgent) && this.fits(d, c));
     if (!next) return;
-    if (this.current) this.used.delete(this.current.def.id); // pushed aside, so it may come back
-    this.current = { def: next, text: next.text(c), about: typeof next.about === 'function' ? next.about(c) : next.about };
+    if (this.current) {
+      this.used.delete(this.current.def.id); // pushed aside, so it may come back
+      if (this.shown >= this.current.read) markRead(this.current.id);
+    }
+    const text = next.text(c);
+    this.current = { def: next, text, about: typeof next.about === 'function' ? next.about(c) : next.about, id: `tip.${next.id}${next.id === 'loss' ? `.${c.loss!.why}` : ''}`, read: readingTime(text) };
     this.shown = 0;
     this.used.add(next.id);
     if (next.id === 'loss') this.loss = null;
@@ -383,7 +402,8 @@ export class TipEngine {
   }
 
   private finish(learned: boolean): void {
-    const { def } = this.current!;
+    const { def, id } = this.current!;
+    markRead(id, learned ? TIPS.reads : 1);
     this.current = null;
     this.gap = TIPS.gap;
     this.fresh.clear();

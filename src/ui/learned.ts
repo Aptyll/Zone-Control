@@ -10,9 +10,9 @@ const counts = (): Record<string, number> => ({ ...(savedValue(SAVED) as Record<
 
 export const timesRead = (id: string): number => counts()[id] ?? 0;
 
-export function markRead(id: string): void {
+export function markRead(id: string, times = 1): void {
   const all = counts();
-  all[id] = (all[id] ?? 0) + 1;
+  all[id] = (all[id] ?? 0) + times;
   saveValue(SAVED, all);
 }
 
