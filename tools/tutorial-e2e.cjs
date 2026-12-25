@@ -229,6 +229,7 @@ const scale = Number(process.argv[4] || 1);
     simSeconds: Math.round(window.game.world.time),
     victoryScreen: !!document.querySelector('.screen-card.end'),
     done: localStorage.getItem('zc-tutorial-done'),
+    medal: !!document.querySelector('.tut-complete .medal') && 'tutorial' in JSON.parse(localStorage.getItem('zc-milestones') ?? '{}'),
   }));
   await page.click('.tut-complete [data-act="play"]');
   await page.waitForTimeout(800);
@@ -244,5 +245,5 @@ const scale = Number(process.argv[4] || 1);
   console.log(errors.length ? errors.join('\n') : 'no console errors');
   await browser.close();
   if (skipped.length) console.log('skipped by the script:', skipped.join(', '));
-  if (final.phase !== 'complete' || errors.length || after.scenario || after.tutDom) process.exit(1);
+  if (final.phase !== 'complete' || !final.medal || errors.length || after.scenario || after.tutDom) process.exit(1);
 })().catch((e) => { console.error(e); process.exit(1); });
