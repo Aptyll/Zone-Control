@@ -53,10 +53,10 @@ export const FORGE_UNITS = {
    * A Howitzer has large bare plates and would look like plastic, so it gets less.
    * A Howitzer also gets two clear layers: the hull is dimmed to `hull` and the gun to `gun`, and the bare metal of the
    * turret takes `turret` of the team color. Otherwise a row of them is one striped block.
-   * Skins take their share when they blend toward the plain coat (`calmSkins`). Skins with a shape of their own, like the
-   * Knights, take `shapes` of it, because bright steel is what makes them knights.
+   * Finishes do the same in their own colors (`QUIET` in skins/finishes.ts). Skins with a shape of their own, like the
+   * Knights, keep the color of their metal and `shapes` of its light, because bright steel is what makes them knights.
    */
-  calm: { from: 42, to: 27, metal: 0.6, cool: [0.92, 0.97, 1.08], relief: 0.45, rough: 0.2, cover: 0.42, coverHowitzer: 0.16, howitzer: { hull: 0.58, gun: 0.8, turret: 0.85 }, shapes: 0.4 },
+  calm: { from: 42, to: 27, metal: 0.6, cool: [0.92, 0.97, 1.08], relief: 0.45, rough: 0.2, cover: 0.42, coverHowitzer: 0.16, howitzer: { hull: 0.58, gun: 0.8, turret: 0.85 }, shapes: 0.85 },
   /** Random brightness difference between units, as a fraction. */
   variation: 0.1,
   envIntensity: 1.0,
@@ -135,12 +135,18 @@ export function calm(zoom: number): number {
 
 const n = (v: number) => v.toFixed(4);
 
-/** Shader part shared by soldiers and Howitzers. `bare` is the metal, `team` the color it may turn to, `cover` how far, `quiet` the strength (see `calm`), `face` the surface direction in view space. */
+/** Shader part shared by soldiers, Howitzers and their finishes: what `calm` does to everything that is not paint. */
 export const CALM = /* glsl */ `
-  vec3 calmed(vec3 bare, vec3 team, float cover, float quiet, vec3 face) {
-    float up = smoothstep(0.45, 0.85, dot(normalize(face), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
-    vec3 steel = vec3(dot(bare, vec3(0.3, 0.55, 0.15))) * vec3(${FORGE_UNITS.calm.cool.map(n).join(', ')}) * ${n(FORGE_UNITS.calm.metal)};
-    return mix(bare, mix(steel, team * ${n(FORGE_UNITS.calm.metal)}, up * cover), quiet);
+  float lightOf(vec3 c) { return dot(c, vec3(0.3, 0.55, 0.15)); }
+  /** Whether a surface faces up, from 0 to 1. face is its direction in view space. */
+  float facesUp(vec3 face) {
+    return smoothstep(0.45, 0.85, dot(normalize(face), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+  }
+  /** The calm color of the metal of the standard models. */
+  vec3 plainSteel(vec3 bare) { return lightOf(bare) * vec3(${FORGE_UNITS.calm.cool.map(n).join(', ')}) * ${n(FORGE_UNITS.calm.metal)}; }
+  /** bare turns to steel, and as much of it as cover says to the team color. quiet is the strength. */
+  vec3 calmed(vec3 bare, vec3 steel, vec3 team, float cover, float quiet) {
+    return mix(bare, mix(steel, team * ${n(FORGE_UNITS.calm.metal)}, cover), quiet);
   }`;
 
 /** Share of the team color that bare metal takes at a zoom level. */

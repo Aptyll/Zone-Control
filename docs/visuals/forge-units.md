@@ -68,7 +68,7 @@ Judge changes at play zoom (14) and fully zoomed out (about 5), on a dark floor,
 
 ## Calm at play zoom
 
-At the player's normal zoom a soldier is about 35 pixels, and pale metal next to team paint every two pixels made a crowd sparkle. `FORGE_UNITS.calm` darkens bare metal, softens the fine relief and lets metal that faces up take some team color, so a body is one mass of color with dark limbs. It is gone when the camera is close, and skins take part of it (about 40% at zoom 14), so no skin sparkles more than the standard look. A Howitzer gets much less team color on its metal, because with as much as a soldier it looked like blue plastic.
+At the player's normal zoom a soldier is about 35 pixels, and pale metal next to team paint every two pixels made a crowd sparkle. `FORGE_UNITS.calm` darkens bare metal, softens the fine relief and lets metal that faces up take some team color, so a body is one mass of color with dark limbs. It is gone when the camera is close. Skins get quieter as well, but keep their own colors ([skins.md](skins.md#rules)), so a crowd in a pale one stays livelier: Ivory measures 1.2 times the standard look at zoom 21 and 1.3 times at 28, where it was 1.3 and 1.5 without that. A Howitzer gets much less team color on its metal, because with as much as a soldier it looked like blue plastic.
 
 ## Calm in a crowd
 
