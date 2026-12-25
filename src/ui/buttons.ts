@@ -12,7 +12,7 @@ const COLUMNS = 5;
 const GRID = 15;
 const EXTRAS = 2;
 /** Side of a picture and how far it is pushed up, in HUD pixels, so that its subject stands between the upper edge and the name. */
-const FRAME: Partial<Record<PictureName, [side: number, up: number]>> = { bunker: [64, 13], elite: [64, 13], depot: [66, 14], sensor: [62, -1], shield: [68, 14], turret: [66, 15], howitzer: [66, 12], builder: [66, 6] };
+const FRAME: Partial<Record<PictureName, [side: number, up: number]>> = { bunker: [64, 13], elite: [64, 13], depot: [66, 14], sensor: [62, -1], shield: [68, 14], turret: [66, 15], howitzer: [64, 4], builder: [66, 6] };
 /** What marks.ts puts on a button that was just pressed, and the light of one that can be paid now. */
 const MARKS = ['pressed', 'flash-ok', 'flash-bad', 'can-now'];
 
