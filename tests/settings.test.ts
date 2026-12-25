@@ -105,7 +105,7 @@ describe('hotkeys', () => {
   it('never leaves a clash or an action without a key, whatever is changed', async () => {
     const data = fakeStorage();
     const k = await keys();
-    const pool = [...'QWERTYUIOPASDFGHJKLZXCVBNM1234567890', ' ', 'Tab', 'ArrowUp', 'ArrowLeft', ';'];
+    const pool = [...'QWERTYUIOPASDFGHJKLZXCVBNM1234567890', ' ', 'Tab', 'ArrowUp', 'ArrowLeft', ';', 'F2', 'F5', 'F9', 'Backspace'];
     let r = 7;
     const rand = (n: number) => (r = (r * 16807) % 2147483647) % n;
     for (let i = 0; i < 400; i++) {
@@ -127,6 +127,20 @@ describe('hotkeys', () => {
     const k = await keys();
     expect(clashes(k)).toEqual([]);
     expect([k.keyFor('attack'), k.keyFor('hold'), k.keyFor('patrol')]).toEqual(['A', 'H', 'P']);
+  });
+
+  it('knows F2 for the whole army, until the player gives that key to something else', async () => {
+    fakeStorage();
+    const k = await keys();
+    expect([k.actionFor('global', '1'), k.actionFor('global', 'F2'), k.actionFor('army', 'F2')]).toEqual(['army', 'army', undefined]);
+    k.bind('center', 'F2');
+    expect([k.actionFor('global', '1'), k.actionFor('global', 'F2')]).toEqual(['army', 'center']);
+  });
+
+  it('gives away the F keys, except help, the frame rate, full screen and the developer tools', async () => {
+    fakeStorage();
+    const { canBind } = await keys();
+    expect(Array.from({ length: 12 }, (_, i) => `F${i + 1}`).filter((f) => !canBind(f))).toEqual(['F1', 'F3', 'F11', 'F12']);
   });
 
   it('understands other keyboards', async () => {
@@ -164,8 +178,8 @@ describe('the picture of the keyboard', () => {
 
   it('has a key for everything a player can do', async () => {
     const [{ ACTIONS, keyFor }, { keyAt }] = [await import('../src/settings/keys'), await layout()];
-    const drawn = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((c) => `Key${c}`).concat([...'0123456789'].map((d) => `Digit${d}`), 'Space', 'Tab', 'PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight').map(keyAt);
-    expect(ACTIONS.filter((a) => !drawn.includes(keyFor(a.id))).map((a) => a.id)).toEqual([]);
+    const drawn = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((c) => `Key${c}`).concat([...'0123456789'].map((d) => `Digit${d}`), 'Space', 'Tab', 'Backspace', 'PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight').map(keyAt);
+    expect(ACTIONS.filter((a) => !drawn.includes(keyFor(a.id))).map((a) => a.id)).toEqual(['spot1', 'spot2', 'spot3', 'spot4']); // the F keys stand in a line below it
   });
 });
 
