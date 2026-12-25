@@ -4,7 +4,7 @@ import type { Game } from '../src/game';
 import type { Unit } from '../src/sim/entities';
 import { World } from '../src/sim/world';
 import { purpose } from '../src/ui/doing';
-import { prize, sumUp, worth } from '../src/ui/strength';
+import { matchups, prize, sumUp, worth } from '../src/ui/strength';
 import { arena, duel } from '../tools/duel';
 
 const FOOT: UnitType[] = [UT.Trooper, UT.Raider, UT.Brute, UT.Sniper];
@@ -27,6 +27,21 @@ describe('how strong a soldier is next to another', () => {
     for (const id of ['weapons', 'weapons', 'armor']) expect(w.perform({ t: 'upgrade', player: 1, id })).toBe(true);
     expect(worth(w, one(0, UT.Trooper), one(1, UT.Trooper))).toBeLessThan(before);
     expect(worth(w, one(1, UT.Trooper), one(0, UT.Trooper))).toBeGreaterThan(1.03);
+  });
+
+  it('says that every ring makes better soldiers than the one around it, whatever both sides have upgraded', () => {
+    const w = arena(1);
+    const kinds = (t: UnitType) => { const { good, weak } = matchups(w, 0, t); return [good.map((m) => m.type), weak.map((m) => m.type)]; };
+    for (const level of [0, 12]) {
+      Object.assign(w.players[0].upgrades, { weapons: level, armor: level });
+      (w as unknown as { recomputeDerived(p: number): void }).recomputeDerived(0);
+      expect(FOOT.map(kinds)).toEqual(FOOT.map((_, i) => [FOOT.slice(0, i), FOOT.slice(i + 1)]));
+    }
+    // both sides of a pair name the same number
+    expect(matchups(w, 0, UT.Brute).good).toEqual([{ type: UT.Trooper, n: matchups(w, 0, UT.Trooper).weak[1].n }, { type: UT.Raider, n: matchups(w, 0, UT.Raider).weak[0].n }]);
+    expect(FOOT.map((t) => matchups(w, 0, t).buildings)).toEqual([false, true, true, true]);
+    expect(matchups(w, 0, UT.Howitzer)).toEqual({ good: [], buildings: true, weak: [] });
+    expect(matchups(w, 0, UT.Builder)).toEqual({ good: [], buildings: false, weak: [] });
   });
 
   // "10 of them fight like 13 of yours" is a promise: whoever brings clearly more than that wins, whoever brings less loses

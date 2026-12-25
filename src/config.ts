@@ -87,13 +87,13 @@ export const UNIT_STATS: UnitStats[] = [
     name: 'Raider', plural: 'Raiders', hp: 250, cls: 'light', damage: 14, bonusLight: 7, bonusArmored: 0, shots: 2,
     range: 4.3 * U, speed: 2.5 * U, cooldown: 1.1, radius: 0.375 * U, bounty: 10, supply: 1, armor: 0, sight: 9 * U,
     projectileSpeed: 0, splash: 0,
-    blurb: 'Fast. Strong against Troopers and other Raiders. Throws charges at buildings.',
+    blurb: 'Fast. Strong against Troopers. Throws charges at buildings.',
   },
   {
     name: 'Brute', plural: 'Brutes', hp: 300, cls: 'armored', damage: 50, bonusLight: 0, bonusArmored: 25, shots: 1,
     range: 4.8 * U, speed: 1.75 * U, cooldown: 1.5, radius: 0.5 * U, bounty: 10, supply: 1, armor: 5, sight: 10 * U,
     projectileSpeed: 90, splash: 0,
-    blurb: 'Slow and armored. Strong against Brutes and buildings.',
+    blurb: 'Slow and armored. Strong against Troopers, Raiders and buildings.',
   },
   {
     name: 'Sniper', plural: 'Snipers', hp: 325, cls: 'none', damage: 50, bonusLight: 10, bonusArmored: 10, shots: 1,

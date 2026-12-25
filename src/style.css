@@ -202,7 +202,7 @@ kbd {
   font: 700 0.85em/1.4 var(--font); color: #eef2f6; background: #0b0d10; border: 1px solid #434b54;
 }
 /* in a sentence it stands at the height of the letters */
-:is(p, #tooltip) > kbd { position: relative; top: -1px; }
+:is(p, #tooltip, #tooltip > .muted) > kbd { position: relative; top: -1px; }
 .muted { color: var(--muted); }
 .small { font-size: 14px; }
 .hidden { display: none !important; }

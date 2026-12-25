@@ -214,7 +214,7 @@ export class CommandCard {
     const E = STRUCT_ORDERS.elite;
     // a bunker is elite for good, and only a retired one can reopen
     if (!bunkers.every((s) => s.elite)) cells.push(this.structOrder('elite', slotOf('Z'), 'Z', 'Elite', `Makes stronger ${what} from now on, and unlocks the Howitzer. Takes ${E.time} seconds. Needs ${E.needBunkers} bunkers.`));
-    if (!bunkers.every((s) => s.retired)) cells.push(this.structOrder('retire', slotOf('C'), 'C', 'Retire', `This bunker stops making soldiers and gives ${STRUCT_ORDERS.retire.supply} more supply. Good for old outer bunkers.`));
+    if (!bunkers.every((s) => s.retired)) cells.push(this.structOrder('retire', slotOf('C'), 'C', 'Retire', `You pay ${STRUCT_ORDERS.retire.cost}: this bunker stops making soldiers, and there is room for ${STRUCT_ORDERS.retire.supply} more from the others. Good for old outer bunkers.`));
     if (bunkers.some((s) => s.retired)) cells.push(this.structOrder('unretire', slotOf('V'), 'V', 'Reopen', 'Back to making soldiers.'));
     return [...cells, ...this.common()];
   }

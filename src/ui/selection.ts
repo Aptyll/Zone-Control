@@ -6,14 +6,15 @@ import { TEAM_HUD as TEAM, TEAM_INK, healthColor } from '../render/palette';
 import { withKeys } from '../settings/keys';
 import { sharpness } from '../settings/uiScale';
 import { Order, type Structure, type Unit } from '../sim/entities';
+import type { World } from '../sim/world';
 import { called, doing, inOrder, jobOf, looks, purpose, shortName, supplyOf, timeLeft, workOf, type Work } from './doing';
 import { UNIT_ICONS, icon, type IconName } from './icons';
 import { Living } from './living';
 import { cardHead, fillBar, markup, quoted, text } from './parts';
 import { picture, turnFile, unitPicture, type PictureName } from './portraits';
 import { rankOf } from './ranks';
-import { drawLine, drawRoster, markCanvas, markSize, matchups, needsLine } from './roster';
-import { prize, sumUp } from './strength';
+import { drawLine, drawRoster, markCanvas, markSize, needsLine } from './roster';
+import { matchups, prize, sumUp, type Match } from './strength';
 import { SUMS, hasNext, sumOf } from './sums';
 import { worthBuilding } from './tabs';
 import './selection.css';
@@ -74,18 +75,21 @@ const numbersOf = (type: UnitType) => [
   stat('healing', 'healing', 'Health it gets back every second, from upgrades'),
 ].join('');
 
-/** Who a soldier is good and bad against, or what a Builder repairs: in words, and in signs where there is no room for those. */
-function versus(type: UnitType): string {
+/** Who a kind of soldier beats and who beats it, or what a Builder repairs: in words, and in signs where there is no room for those. */
+function versus(w: World, { owner, type }: Unit): string {
   const line = (kind: string, lead: string, whom: string[], signs: IconName[], why: string) =>
     (whom.length ? `<span class="${kind}" ${tip(why)}>${lead}<em>${whom.join(', ')}</em>${signs.map((i) => icon(i)).join('')}</span>` : '');
-  const names = (types: UnitType[]) => types.map((t) => UNIT_STATS[t].plural);
-  const signs = (types: UnitType[]) => types.map((t) => UNIT_ICONS[t]);
-  const { good, buildings, weak } = matchups(type);
-  const foes = [...names(good), ...(buildings ? ['buildings'] : [])];
+  const { good, buildings, weak } = matchups(w, owner, type);
+  const name = (t: UnitType) => UNIT_STATS[t].plural;
+  const signs = (all: Match[]) => all.map((m) => UNIT_ICONS[m.type]);
+  const strong = [
+    ...(good.length ? [`With the same upgrades, 10 ${name(type)} fight like ${good.map((m) => `${m.n} ${name(m.type)}`).join(', ').replace(/, (?=[^,]+$)/, ' or ')}`] : []),
+    ...(buildings ? ['Their shots do extra damage to buildings'] : []),
+  ];
   const lines = type === UT.Builder
     ? line('', 'Repairs', ['buildings', 'Howitzers'], ['bunker', 'howitzer'], 'Right-click a building or a Howitzer of your team to repair it')
-    : line('good', 'Good vs', good.length > 2 ? ['everything'] : foes, [...signs(good), ...(buildings ? ['bunker' as const] : [])], `Its shots do extra damage to ${foes.join(', ')}`)
-      + (type === UT.Howitzer ? '' : line('weak', 'Weak vs', names(weak), signs(weak), `${names(weak).join(', ')} do extra damage to it`));
+    : line('good', 'Good vs', good.length > 2 ? ['everything'] : [...good.map((m) => name(m.type)), ...(buildings ? ['buildings'] : [])], [...signs(good), ...(buildings ? ['bunker' as const] : [])], strong.join('. '))
+      + line('weak', 'Weak vs', weak.map((m) => name(m.type)), signs(weak), `With the same upgrades, ${weak.map((m, i) => `10 ${name(m.type)} ${i ? 'like' : 'fight like'} ${m.n}${i ? '' : ` ${name(type)}`}`).join(', ')}`);
   return `<span class="versus">${lines}</span>`;
 }
 
@@ -236,7 +240,7 @@ export class SelectionPanel {
     const places = types.length > 2 && types.every((t) => t < this.tabs()) ? COMBAT_TYPES.slice(0, this.tabs()) : types;
     const explain = (t: UnitType, click: string) => tip(cardHead(UNIT_STATS[t].plural) + UNIT_STATS[t].blurb + click);
     this.show(`army ${types} ${places}`, units[0].owner, () => (types.length === 1
-      ? about(`data-type="${types[0]}"`, `<span class="portrait" data-face="${types[0]}" ${explain(types[0], `<br>${WHERE}`)}></span>`, CREW + versus(types[0]), '<canvas class="roster"></canvas>', numbersOf(types[0]))
+      ? about(`data-type="${types[0]}"`, `<span class="portrait" data-face="${types[0]}" ${explain(types[0], `<br>${WHERE}`)}></span>`, CREW + versus(w, units[0]), '<canvas class="roster"></canvas>', numbersOf(types[0]))
       : places.map((t) => (squads.has(t) ? `<div class="pick crew slab" role="button" data-type="${t}" ${explain(t, PICK)}><span class="portrait" data-face="${t}"></span>
         <span class="pick-name">${CREW}</span><canvas class="roster"></canvas><div class="bar"><i></i></div></div>` : vacant(t))).join('')));
     const crews = types.map((type) => {
@@ -270,7 +274,7 @@ export class SelectionPanel {
     const job = own && u.type === UT.Builder ? jobOf(u, w) : null;
     this.show(`unit ${u.id} ${u.type} ${own} ${job?.key}`, u.owner, () => about('',
       `<span class="portrait" data-face="${u.type}" ${tip(`${cardHead(UNIT_STATS[u.type].name)}${UNIT_STATS[u.type].blurb}<br>${WHERE_IT_IS}`)}></span>`,
-      NAME + (job ? '' : versus(u.type)), STATE, job ? stat('job', job.name, '') + stat('more', 'more orders', '') : numbersOf(u.type),
+      NAME + (job ? '' : versus(w, u)), STATE, job ? stat('job', job.name, '') + stat('more', 'more orders', '') : numbersOf(u.type),
       job ? `<div class="works">${place('still', job)}</div>` : ''));
     const { line, why, more } = doing(u, w);
     this.state(u, UNIT_STATS[u.type].name, w.maxHp(u.owner, u.type, u.elite), !own ? { line: sumUp(this.g, u), share: null, warn: false } : {

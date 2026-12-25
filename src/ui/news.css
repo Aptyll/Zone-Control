@@ -38,7 +38,7 @@
   --tint: linear-gradient(#b8524c 0 0) 0 100% / 100% calc(var(--thick) + var(--thin)) no-repeat, linear-gradient(color-mix(in srgb, var(--mood) var(--lit), transparent) 0 0);
 }
 /* dark, because an enemy may be red as well */
-:is(#hint.urgent, #notices > .warn, #notices > .bad) .notice-face { background: radial-gradient(ellipse 62% 80% at 50% 45%, #612a2b, #3a1c1e 60%, #271416); }
+:is(#hint.trouble, #notices > .warn, #notices > .bad) .notice-face { background: radial-gradient(ellipse 62% 80% at 50% 45%, #612a2b, #3a1c1e 60%, #271416); }
 
 /*
  * Where the console talks: right on top of the tabs and exactly as wide, like a lid. From the bottom up: a tip, or help with
