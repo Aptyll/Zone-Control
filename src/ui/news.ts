@@ -15,19 +15,21 @@ export const aboutSoldier = (type: UnitType, owner: number): Face => ({ picture:
 export const aboutPlayer = (id: number): Face => ({ player: TEAM[id] });
 export const sign = (name: IconName, color: string): Face => ({ icon: name, color });
 
+export interface Place { x: number; y: number }
+
 /** What else is known about a message. */
 export interface About {
   /** Messages with the same key wait a while before they are told again. */
   key?: string;
   face?: Face;
   /** Where on the board it happened. */
-  at?: { x: number; y: number };
+  at?: Place;
 }
 
 /** Pictures are this wide, in HUD pixels. */
 const FACE = 42;
-/** Real seconds a message stays. */
-const STAY = { normal: 3.4, big: 4.7, fade: 0.5 };
+/** Real seconds a message stays. Trouble in a place that the player has not looked at since is told for longer. */
+const STAY = { normal: 3.4, big: 4.7, trouble: 6.5, fade: 0.5 };
 /** More would hide the battlefield. */
 const MOST = 3;
 
@@ -46,24 +48,37 @@ function drawFace(face: Face, size = FACE): Element {
 /** One message on the screen. Saying it again keeps it there, counts it, and moves nothing. */
 export class Message {
   readonly root = document.createElement('div');
-  at: About['at'];
-  private times = 1;
+  /** Where it happened, as long as the player has not looked there since: the newest first. */
+  unseen: Place[] = [];
+  private times = 0;
+  private toldAt = 0;
   private count = document.createElement('b');
   private key = document.createElement('kbd');
   private timers: number[] = [];
 
-  constructor(readonly text: string, readonly kind: NoticeKind, { face, at }: About = {}) {
-    this.at = at;
+  constructor(readonly text: string, readonly kind: NoticeKind, face?: Face) {
     this.root.className = `notice ${kind}`;
     if (face) this.root.append(drawFace(face));
     this.root.append(text, this.count, this.key);
+  }
+
+  /** Something is wrong in a place that the player has not looked at. */
+  get calls(): boolean {
+    return this.unseen.length > 0 && (this.kind === 'warn' || this.kind === 'bad');
+  }
+
+  /** Says it, or says it again. `at` is a place the player does not see right now. */
+  say(at?: Place): void {
+    if (at) this.unseen.unshift(at);
+    if (++this.times > 1) this.count.textContent = `×${this.times}`;
     this.stay();
   }
 
-  again(at: About['at']): void {
-    this.at = at ?? this.at;
-    this.count.textContent = `×${++this.times}`;
-    this.stay();
+  /** The player looked around: places they see now have done their job. */
+  look(sees: (at: Place) => boolean): void {
+    const called = this.calls;
+    this.unseen = this.unseen.filter((p) => !sees(p));
+    if (called && !this.calls) this.leaveIn(STAY.normal - (performance.now() - this.toldAt) / 1000);
   }
 
   /** Shows the key that takes the view there, or nothing. */
@@ -72,9 +87,13 @@ export class Message {
   }
 
   stay(): void {
+    this.toldAt = performance.now();
+    this.leaveIn(this.kind === 'big' ? STAY.big : this.calls ? STAY.trouble : STAY.normal);
+  }
+
+  private leaveIn(seconds: number): void {
     this.timers.forEach((t) => window.clearTimeout(t));
     this.root.classList.remove('fade');
-    const seconds = this.kind === 'big' ? STAY.big : STAY.normal;
     this.timers = [
       window.setTimeout(() => this.root.classList.add('fade'), seconds * 1000),
       window.setTimeout(() => this.root.remove(), (seconds + STAY.fade) * 1000),
@@ -92,25 +111,50 @@ export class Message {
  */
 export class News {
   /** What is still showing, the newest first. */
-  list: Message[] = [];
+  private list: Message[] = [];
   private reply: Message | null = null;
 
-  constructor(private top: HTMLElement, private low: HTMLElement) {}
+  /** `sees` tells whether the player has a place in view. */
+  constructor(private top: HTMLElement, private low: HTMLElement, private sees: (at: Place) => boolean) {}
 
-  show(text: string, kind: NoticeKind, about: About): void {
+  show(text: string, kind: NoticeKind, { face, at }: About): void {
     this.list = this.list.filter((m) => !m.gone);
+    const place = at && !this.sees(at) ? at : undefined;
     const same = this.list.find((m) => m.text === text);
-    if (same) return same.again(about.at);
-    const m = new Message(text, kind, about);
+    if (same) return same.say(place);
+    const m = new Message(text, kind, face);
+    m.say(place);
     this.list.unshift(m);
     this.top.prepend(m.root);
-    for (const old of this.list.splice(MOST)) old.root.remove();
+    if (this.list.length <= MOST) return;
+    // the oldest makes room, but one that calls the player stays as long as it can
+    const old = this.list.slice(1).reverse().find((o) => !o.calls) ?? this.list[MOST];
+    this.list.splice(this.list.indexOf(old), 1);
+    old.root.remove();
   }
 
   answer(text: string, kind: NoticeKind): void {
     if (this.reply && !this.reply.gone && this.reply.text === text) return this.reply.stay();
     this.reply = new Message(text, kind);
+    this.reply.stay();
     this.low.replaceChildren(this.reply.root);
+  }
+
+  /** Where to look next: something happened there and the player has not seen it. Trouble comes first, then what is newest. */
+  get call(): Place | undefined {
+    return this.next()?.unseen[0];
+  }
+
+  private next(): Message | undefined {
+    const away = this.list.filter((m) => !m.gone && m.unseen.length);
+    return away.find((m) => m.calls) ?? away[0];
+  }
+
+  /** Every frame. `key` goes to `call`, and stands on the message that is about that place. */
+  update(key: string): void {
+    for (const m of this.list) m.look(this.sees);
+    const next = this.next();
+    for (const m of this.list) m.cap(m === next ? key : '');
   }
 
   clear(): void {

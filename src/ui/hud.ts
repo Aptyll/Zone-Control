@@ -122,7 +122,7 @@ export class Hud {
     for (const id of ['clock', 'minerals', 'supply', 'tabs', 'groups', 'notices', 'answer', 'modebar', 'hint', 'hint-text', 'selpanel', 'cmdcard', 'overlay']) {
       this.el[id] = document.getElementById(id)!;
     }
-    this.news = new News(this.el.notices, this.el.answer);
+    this.news = new News(this.el.notices, this.el.answer, (at) => this.g.inView(at.x, at.y));
     this.prompt = new OrderPrompt(this.el.modebar);
     this.tooltip = new Tooltip(document.getElementById('tooltip')!);
     document.getElementById('hint-close')!.addEventListener('click', () => this.tips.dismiss());
@@ -357,6 +357,13 @@ export class Hud {
     this.news.show(msg, kind, about);
   }
 
+  /** The camera goes where the player is needed, or to the latest news they have not looked at. False when there is none. */
+  answerCall(): boolean {
+    const at = this.news.call;
+    if (at) this.g.cam.look(at.x, at.y);
+    return !!at;
+  }
+
   /** Why what the player just tried did not work, or what to do instead. It stands above the console, where they clicked. */
   answer(msg: string, kind: NoticeKind = 'warn'): void {
     this.news.answer(msg, kind);
@@ -555,6 +562,7 @@ export class Hud {
     this.makeRoom(dt);
     if (!this.g.playing) return;
     this.end.update(dt);
+    this.news.update(keyLabel(keyFor('center')));
     if (!this.g.paused && !this.end.isOpen) this.team.frame(dt);
     this.marks.update();
     this.acc += dt;
