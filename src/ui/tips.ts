@@ -174,6 +174,12 @@ export const TIP_LIST: TipDef[] = [
     text: () => `Good upgrades. Now save up <b>${BUNKER} minerals</b> for a second bunker: more soldiers, a bigger army, and you are not out if one falls.`,
   },
   {
+    id: 'levels', seconds: 30, glow: '[data-tab="4"], #cmdcard [data-up="weapons"], #cmdcard [data-up="armor"]',
+    ready: (c) => c.w.players[c.me].bunkerCount >= 2 && soldierLevels(c) < c.w.players[c.me].bunkerCount * TIPS.levelsPerBunker && minerals(c) >= c.w.upgradeCostFor(c.me, 'weapons'),
+    done: (c) => soldierLevels(c) >= c.w.players[c.me].bunkerCount * TIPS.levelsPerBunker,
+    text: () => 'More soldiers now, so upgrades are worth more: each one makes <b>all of them</b> stronger. Press {upgrades} and buy a few levels after every new bunker, {up-weapons} and {up-armor} first.',
+  },
+  {
     id: 'elite', seconds: 20,
     ready: (c) => c.w.players[c.me].bunkerCount >= 2 && minerals(c) >= STRUCT_ORDERS.elite.cost, done: (c) => c.did('elite'), glow: '[data-tab="2"]',
     text: () => 'Two ways to grow now: another bunker ({builder}, {build0}), or make one <b>elite</b> ({bunkers}, {elite}) for much stronger soldiers and the Howitzer.',
