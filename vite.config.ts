@@ -1,7 +1,7 @@
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, normalize } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import { BRAND } from './src/brand.ts';
 import { packModel } from './tools/pack-models.ts';
@@ -17,6 +17,33 @@ function commit(): string {
     return execSync('git rev-parse --short=7 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
   } catch {
     return 'unknown';
+  }
+}
+
+/**
+ * Fingerprint of all code that decides how an online match plays out: whatever the simulation and the messages import.
+ * Two builds with the same one can play together, so an update that only changes looks interrupts nobody.
+ */
+function matchVersion(): string {
+  const seen = new Set<string>();
+  const visit = (file: string): void => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    for (const [, from] of readFileSync(file, 'utf8').matchAll(/\bfrom '(\.[^']+)'/g)) visit(`${normalize(join(dirname(file), from))}.ts`);
+  };
+  visit('src/net/sim.ts');
+  visit('src/net/protocol.ts');
+  const h = createHash('sha256');
+  for (const f of [...seen].sort()) h.update(readFileSync(f));
+  return h.digest('hex').slice(0, 10);
+}
+
+/** When this version was made, in seconds since 1970: of two builds, the one with the higher number is newer. */
+function madeAt(): number {
+  try {
+    return Number(execSync('git log -1 --format=%ct', { stdio: ['ignore', 'pipe', 'ignore'] }).toString());
+  } catch {
+    return Math.floor(Date.now() / 1000);
   }
 }
 
@@ -62,6 +89,8 @@ function packModels(): Plugin {
 export default defineConfig(({ command }) => ({
   base: './',
   build: { target: 'es2022' },
-  define: command === 'build' ? { __BUILD__: JSON.stringify(commit()), __ART__: JSON.stringify(artVersion()) } : {},
+  define: command === 'build' ? {
+    __BUILD__: JSON.stringify(commit()), __ART__: JSON.stringify(artVersion()), __MATCH_VERSION__: JSON.stringify(matchVersion()), __MADE_AT__: String(madeAt()),
+  } : {},
   plugins: [brand(), packModels()],
 }));

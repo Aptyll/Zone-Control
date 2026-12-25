@@ -2,7 +2,7 @@ import { TEAM, playerLook } from '../render/palette';
 import { AI, FAIR_PLAY, MODES, type Difficulty, type Mode } from '../config';
 import type { Game } from '../game';
 import { MAX_NAME, cleanCode, cleanName, type LobbyPlayer, type LobbyState } from '../net/protocol';
-import { MATCH_SERVER, OnlineSession, inviteLink, invitedTo, type OnlineMatch, type Problem } from '../net/session';
+import { MATCH_SERVER, OnlineSession, inviteLink, invitedTo, version, type OnlineMatch, type Problem } from '../net/session';
 import { nickname, playerName, rename, typedName } from '../profile/profile';
 import { ChatBox } from './chat';
 import type { Hud } from './hud';
@@ -20,12 +20,15 @@ const PROBLEMS: Record<Problem, { title: string; text: string; button: string }>
   started: { title: 'Already running', text: 'This match has started without you. Ask your friend to let you into the next one.', button: 'Try again' },
   full: { title: 'Match is full', text: 'Every seat in this match is taken by a person.', button: 'Try again' },
   taken: { title: 'Open in another tab', text: 'You opened this match in another tab, so this one has stopped.', button: 'Play in this tab' },
-  version: { title: 'New version', text: 'The game was updated. Refresh the page to play this match.', button: 'Refresh' },
+  version: { title: 'New version', text: 'The game was updated. Refresh the page to play this match. If that does not help, try again in a few minutes.', button: 'Refresh' },
+  updated: { title: 'The game was updated', text: 'This match runs on the version from before the update, so you cannot get back in. Sorry about that.', button: 'New match' },
   unreachable: { title: 'No connection', text: 'We cannot reach the match server. Check your internet and try again.', button: 'Try again' },
 };
 
 /** Where this browser remembers that its match came from the queue, for somebody who refreshes or closes the tab in the middle of it. */
 const QUICK_KEY = 'zc-quick';
+/** The version this tab has already refreshed itself to get away from. */
+const REFRESHED_KEY = 'zc-refreshed';
 
 /** Playing with people: the screens before and after an online match, and the messages during one. */
 export class Lobby {
@@ -206,6 +209,11 @@ export class Lobby {
       this.banner.hidden = true;
       this.chat.start(null);
       this.game.endOnline();
+      // after an update the lobby waits for the new version: get it without asking, but not twice in vain
+      if (s.problem === 'version' && !s.match && stored(() => sessionStorage.getItem(REFRESHED_KEY)) !== version) {
+        stored(() => sessionStorage.setItem(REFRESHED_KEY, version));
+        return refresh(s.code);
+      }
       if (s.problem) this.showProblem(s.problem, s.code);
       return;
     }
@@ -302,14 +310,12 @@ export class Lobby {
       </div>`);
     o.querySelector('#problem-btn')!.addEventListener('click', () => {
       this.game.audio?.click();
-      if (lostMatch) this.again(code);
-      else if (why === 'missing') {
+      if (lostMatch || (this.quick && why === 'updated')) this.again(code);
+      else if (why === 'missing' || why === 'updated') {
         clearAddress();
         this.showFriends();
-      } else if (why === 'version') {
-        history.replaceState(null, '', inviteLink(code));
-        location.reload();
-      } else this.enter(code);
+      } else if (why === 'version') refresh(code);
+      else this.enter(code);
     });
     o.querySelector('#online-back')!.addEventListener('click', () => this.leave());
   }
@@ -552,4 +558,10 @@ function stored<T>(use: () => T): T | null {
   } catch {
     return null;
   }
+}
+
+/** Loads the page again and comes back to this match. */
+function refresh(code: string): void {
+  history.replaceState(null, '', inviteLink(code));
+  location.reload();
 }
