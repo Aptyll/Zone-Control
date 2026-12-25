@@ -73,6 +73,7 @@ The hall has one large warm lamp high on the left, a little behind the board, an
 
 Light appears only when something happens. `ThreeView.flash` (`src/render/three/flashLight.ts`) is the one shared way to throw it on the world:
 
+- Gunfire is nearly white and small. A wide orange pool turned gray armor beige, which looked like rust, and took the color out of the blue team.
 - `flash.burst(x, z, radius, col, strength, seconds)`: one event; it fades by itself.
 - `flash.add(x, z, radius, col, strength)`: this frame only, for something that burns.
 

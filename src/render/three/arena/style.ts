@@ -74,15 +74,15 @@ export const ARENA = {
    * about as bright as the sun. Radii of blasts are multiples of the blast's own size. Nothing here is ever always on.
    */
   flash: {
-    color: '#ffb469',
+    color: '#ffd9ae',
     /** How far ahead of the shooter the light sits. */
     ahead: 1.1,
     shot: {
-      [UT.Trooper]: { radius: 3.2, strength: 1.5, seconds: 0.11 },
-      [UT.Raider]: { radius: 2.8, strength: 1.2, seconds: 0.09 },
-      [UT.Brute]: { radius: 4.4, strength: 2.4, seconds: 0.16 },
-      [UT.Sniper]: { radius: 4.6, strength: 2.6, seconds: 0.13 },
-      [UT.Howitzer]: { radius: 7.5, strength: 4, seconds: 0.2 },
+      [UT.Trooper]: { radius: 2.4, strength: 0.9, seconds: 0.11 },
+      [UT.Raider]: { radius: 2.1, strength: 0.7, seconds: 0.09 },
+      [UT.Brute]: { radius: 3.2, strength: 1.4, seconds: 0.16 },
+      [UT.Sniper]: { radius: 3.4, strength: 1.6, seconds: 0.13 },
+      [UT.Howitzer]: { radius: 5.6, strength: 2.2, seconds: 0.2 },
     } as Record<number, { radius: number; strength: number; seconds: number }>,
     /** A Raider's charge on a building. */
     charge: { radius: 4, strength: 3, seconds: 0.25 },
@@ -151,5 +151,5 @@ export const ARENA = {
    * floor by `depth` during the last `sink` of its `seconds`. It lies low because units can walk there at once. `tone` is how dark
    * it burns, `paint` how much of its team color is left, `char` how long that takes.
    */
-  collapse: { burst: 0.14, seconds: 14, sink: 2.2, depth: 1.5, tone: 0.6, paint: 0.28, char: 1.4 },
+  collapse: { burst: 0.14, seconds: 14, sink: 2.2, depth: 1.5, tone: 0.42, paint: 0.14, char: 0.6 },
 } as const;
