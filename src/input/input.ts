@@ -1,4 +1,5 @@
 import type { Game } from '../game';
+import { isFullscreen } from '../settings/fullscreen';
 import { actionFor, keyFor, keyName } from '../settings/keys';
 import { cameraSpeed, edgeScroll, zoomSpeed } from '../settings/list';
 
@@ -7,6 +8,8 @@ const PAN_SPEED = 900; // px per second
 const ZOOM_STEP = 1.12; // per notch of the mouse wheel
 const DRAG_THRESHOLD = 6;
 const DOUBLE_TAP = 350; // ms
+/** Where Esc is ours in fullscreen, holding it leaves fullscreen. That takes less than this many milliseconds. */
+const ESC_HOLD = 3000;
 
 /** What a left-click does. Anything but `normal` is an order that waits for its target. */
 export type Mode =
@@ -56,6 +59,7 @@ export class Input {
   /** Shift has kept the current order going for another target. */
   private chained = false;
   private lastGroup = { id: '', at: 0 };
+  private escapedAt = -Infinity;
 
   constructor(game: Game, canvas: HTMLCanvasElement, minimap: HTMLCanvasElement) {
     this.game = game;
@@ -71,6 +75,11 @@ export class Input {
       this.keys.clear();
       this.endChain();
       this.game.hud?.board.peek(false);
+    });
+    // some browsers keep Esc for themselves in fullscreen, so leaving fullscreen counts as pressing it
+    document.addEventListener('fullscreenchange', () => {
+      const pressed = performance.now() - this.escapedAt < ESC_HOLD;
+      if (!isFullscreen() && !pressed && this.game.playing && !this.game.hud?.screenOpen) this.escape();
     });
     window.addEventListener('mousemove', (e) => {
       this.mouseX = e.clientX;
@@ -239,18 +248,14 @@ export class Input {
     // in the menus these keys move between the buttons and press them; in a match they must not press the last button clicked again
     if (g.playing && !g.hud?.screenOpen && (key.startsWith('Arrow') || key === ' ' || key === 'Tab' || key === 'Enter')) e.preventDefault();
     if (key === 'Escape') {
-      if (e.repeat) return;
-      this.dropDrag();
-      if (g.hud?.closeOverlays()) return;
-      if (this.mode.kind !== 'normal' && !g.paused) this.setMode({ kind: 'normal' });
-      else g.togglePause();
+      if (!e.repeat) this.escape();
       return;
     }
     if (!g.playing || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (g.hud?.screenOpen) {
-      // the match is covered: only pausing and sound still work
-      if (key === 'P' && g.paused && !g.hud.closeOverlays()) g.togglePause();
-      if (actionFor('global', key) === 'mute') g.audio?.toggleMute();
+      // the match is covered: only leaving the menu and sound still work
+      if (key === 'P') g.hud.closeOverlays();
+      if (actionFor('global', key) === 'mute') g.hud.toggleMute();
       return;
     }
     const action = actionFor('global', key);
@@ -271,12 +276,22 @@ export class Input {
         else g.hud?.board.toggle();
         return;
       case 'mute':
-        g.audio?.toggleMute();
+        g.hud?.toggleMute();
         return;
       case undefined:
         // everything else belongs to the command card. P also pauses when no button uses it, like Esc
         if (!g.hud?.handleCardKey(key) && key === 'P') g.togglePause();
     }
+  }
+
+  /** Closes or cancels the topmost thing. Only when there is none does it open the menu. */
+  private escape(): void {
+    const g = this.game;
+    this.escapedAt = performance.now();
+    this.dropDrag();
+    if (g.hud?.closeOverlays()) return;
+    if (this.mode.kind !== 'normal') this.setMode({ kind: 'normal' });
+    else g.togglePause();
   }
 
   /** A group's key or tab: selects the group. Twice in a row also shows where it is. */
@@ -294,7 +309,7 @@ export class Input {
   }
 
   update(dt: number): void {
-    if (!this.game.playing) return;
+    if (!this.game.playing || this.game.hud?.screenOpen) return;
     if (!NEEDS[this.mode.kind](this.game)) this.setMode({ kind: 'normal' });
     const cam = this.game.cam;
     let dx = 0;

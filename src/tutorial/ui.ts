@@ -160,7 +160,7 @@ export class TutorialUi {
           <button class="tut-btn primary" type="button" data-act="play">Play a real match</button>
           <button class="tut-btn" type="button" data-act="menu">Main menu</button>
         </div>
-        <p class="tut-muted">Your first real match is on Easy, and short tips help you along. Press <kbd class="tut-key">F1</kbd> for every control.</p>
+        <p class="tut-muted">Your first real match is on Easy, and short tips help you along. <kbd class="tut-key">Esc</kbd> opens the menu, with every control.</p>
       </div>`;
     wrap.querySelector('[data-act="play"]')!.addEventListener('click', () => this.cb.onPlay());
     wrap.querySelector('[data-act="menu"]')!.addEventListener('click', () => this.cb.onExit());

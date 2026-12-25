@@ -9,12 +9,12 @@ const pickScenes = (arg) => (arg && arg !== 'all' ? arg.split(',') : SCENES);
 
 /** Runs in the page. Leaves `window.rec` behind: step() advances the scene, finish() renders what was played. */
 async function begin(name, fps) {
-  const [{ Sfx }, { jobs }, { SCENE_SETUP }] = await Promise.all([import('/src/audio/sfx.ts'), import('/src/audio/library.ts'), import('/tools/audio-scenes.ts')]);
+  const [{ Sfx }, { jobs }, { SCENE_SETUP }, { tips }] = await Promise.all(['/src/audio/sfx.ts', '/src/audio/library.ts', '/tools/audio-scenes.ts', '/src/settings/list.ts'].map((m) => import(m)));
   const g = window.game;
   g.stop();
   const scene = SCENE_SETUP[name];
   scene.setup?.(g);
-  g.hud.disableHints(); // the tip bar would cover the fight
+  tips.set(false); // they would cover the fight
   g.hud.update(1); // setup skips minutes ahead, and the HUD would lag behind for the first frames
   const seconds = scene.seconds;
   const steps = Math.ceil(seconds * fps - 1e-6);
