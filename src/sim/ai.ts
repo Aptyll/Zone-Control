@@ -1,6 +1,6 @@
 import {
   AI, AI_DEFEND, AI_FIGHT, AI_GUNS, AI_MICRO, AI_NUKE, AI_PARTNER, AI_PREY, AI_PUSH, AI_RADIUS, AI_SCOUT, AI_SHARE, AI_SPEND, AI_STYLES, AI_TURRET, AI_UPGRADES, BUILD, MAP, NUKE,
-  SIEGE, SIM_HZ, ST, STIM, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TILE, TRADE, TURRET, UPGRADES, UT, statsOf, type AIParams, type AIStyle, type Difficulty, type StructType, type UnitType,
+  RAIDER_CHARGE, SIEGE, SIM_HZ, ST, STIM, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TILE, TRADE, TURRET, UPGRADES, UT, statsOf, type AIParams, type AIStyle, type Difficulty, type StructType, type UnitType,
 } from '../config';
 import { Order, type Crystal, type Player, type Structure, type Unit } from './entities';
 import { cos, hypot, sin, sq } from './exact';
@@ -101,6 +101,8 @@ export class AIController {
   private readonly scout = new Scout();
   /** How strong its team is, compared with the soldiers it expects at the target. */
   private odds = 0;
+  /** Everybody shoots at the bunker until this tick, whatever the enemies there do. */
+  private stormUntil = 0;
   /** The enemy bunker a computer partner is on its way to, or 0. */
   private pairTarget = 0;
   /** What a human partner asks for, and what we tell them. Does nothing among computers. */
@@ -242,7 +244,7 @@ export class AIController {
     const losing = this.losing(w, main.length, help > 0, onPush && ours > theirs ? AI_PUSH.bold : 1);
     if (this.mode === 'retreat') {
       if (tick >= this.modeUntil && (theirs === 0 || ours >= theirs * AI_FIGHT.returnRatio || totalValue >= this.retreatValue * 1.2)) this.mode = 'gather';
-    } else if (((theirs > 4 && ours < theirs * this.p.retreatRatio * (this.team.request ? AI_PARTNER.loyalty : 1)) || (losing && !this.team.request)) && tick >= this.modeUntil) {
+    } else if (tick >= this.stormUntil && ((theirs > 4 && ours < theirs * this.p.retreatRatio * (this.team.request ? AI_PARTNER.loyalty : 1)) || (losing && !this.team.request)) && tick >= this.modeUntil) {
       this.mode = 'retreat';
       this.retreatValue = totalValue;
       this.modeUntil = tick + 4 * SIM_HZ;
@@ -251,8 +253,8 @@ export class AIController {
     // A small threat gets a detachment sized to it; only a threat that is a large share of our
     // army pulls everyone home. Otherwise an AI with many bunkers is always "defending" somewhere.
     // On a push even a bigger one does not turn the army around: who is still at home goes.
-    const goesOn = this.p.plansAttacks && this.mode === 'attack' && this.target !== null && threatened !== null && threatValue > 3 && threatValue < totalValue * AI_PUSH.turnBack &&
-      threatened.hp > threatened.maxHp * AI_PUSH.homeHp && myBunkers.length > 1;
+    const goesOn = this.p.plansAttacks && this.mode === 'attack' && this.target !== null && threatened !== null && threatValue > 3 && (tick < this.stormUntil || (threatValue < totalValue * AI_PUSH.turnBack &&
+      threatened.hp > threatened.maxHp * AI_PUSH.homeHp && myBunkers.length > 1));
     const smallThreat = goesOn || (threatened !== null && threatValue > 3 && threatValue * AI_DEFEND.detachRatio < totalValue * AI_DEFEND.fullDefendShare);
     const free = goesOn ? main.filter((u) => sq(u.x - cx) + sq(u.y - cy) >= sq(AI_RADIUS.army * AI_PUSH.atFront)) : main;
     this.updateDetachment(w, free, smallThreat && !careless ? threatened : null, threatValue);
@@ -300,7 +302,7 @@ export class AIController {
       if (had && !this.wave.size) this.waveFrom = tick + wavePause * SIM_HZ; // however that wave ended
     }
     // a small army goes on only while nobody stops it
-    if (this.mode === 'attack' && fill < this.p.keepFill && (theirs > ours * AI_FIGHT.easyWin || fill < this.p.keepFill * 0.5)) this.mode = 'gather';
+    if (this.mode === 'attack' && tick >= this.stormUntil && fill < this.p.keepFill && (theirs > ours * AI_FIGHT.easyWin || fill < this.p.keepFill * 0.5)) this.mode = 'gather';
     if (this.mode === 'attack' && this.team.resting(w)) this.mode = 'gather';
 
     // --- a human partner's request goes before our own plans
@@ -336,6 +338,7 @@ export class AIController {
     if (this.p.useStim) this.useStim(w, main, theirs);
     if (this.p.focusFire && this.mode !== 'retreat') this.focusFire(w, main, enemies, goal);
     this.issueArmyOrders(w, main.filter((u) => u.type !== UT.Howitzer && (!this.wave.size || this.wave.has(u.id))), goal);
+    if (AI_PUSH.breaks && this.p.plansAttacks && this.mode === 'attack' && this.target && goal.attack && !this.meet?.until) this.breakBunker(w, main, friends, enemies, this.target.id);
 
     // New soldiers collect first and go to the front as a group, instead of walking into it one by one
     const rally = this.mode === 'retreat' ? haven : this.mode === 'defend' ? goal : waiting;
@@ -642,6 +645,43 @@ export class AIController {
     }
     // it walks there without stopping for every enemy on the way
     return { x: m.x, y: m.y, attack: hypot(cx - m.x, cy - m.y) < AI_PUSH.radius };
+  }
+
+  /** At the target, the soldiers who are not needed against the enemies there shoot at the bunker itself. */
+  private breakBunker(w: World, main: Unit[], friends: Unit[], enemies: Unit[], id: number): void {
+    const b = w.structById(id);
+    if (!b?.alive || w.allied(b.owner, this.player) || w.structVisibilityFor(this.player, b) !== 1) return;
+    const there = (u: Unit) => u.type !== UT.Howitzer && w.distToStruct(b, u.x, u.y) < AI_PUSH.breakFrom;
+    const atIt = (u: Unit) => u.order === Order.AttackStruct && u.target === b.id;
+    const mine = main.filter(there);
+    if (mine.length < AI_PUSH.breakLeast) return;
+    const all = mine.concat(friends.filter(there));
+    let spare = all.reduce((v, u) => v + this.value(w, u), 0) - this.enemyForce(w, enemies, b.x, b.y, AI_RADIUS.enemies) * AI_PUSH.cover;
+    const perSecond = all.reduce((v, u) => v + this.siegeDamage(w, u, b), 0);
+    const theirs = this.enemyForce(w, enemies, b.x, b.y, AI_RADIUS.enemies);
+    if ((b.hp / perSecond) * theirs * AI_PUSH.killRate < AI_PUSH.price) {
+      spare = Infinity;
+      this.stormUntil = w.tick + this.p.thinkInterval * 2 * SIM_HZ;
+    } else spare *= mine.length / all.length;
+    // those who shoot at it already go on, then the closest
+    mine.sort((p, q) => (atIt(q) ? 1 : 0) - (atIt(p) ? 1 : 0) || w.distToStruct(b, p.x, p.y) - w.distToStruct(b, q.x, q.y) || p.id - q.id);
+    const go: number[] = [];
+    const guard: number[] = [];
+    for (const u of mine) {
+      if (spare > 0) {
+        spare -= this.value(w, u);
+        if (!atIt(u)) go.push(u.id);
+      } else if (atIt(u)) guard.push(u.id);
+    }
+    if (go.length) w.issue({ t: 'attack', player: this.player, units: go, target: b.id, isStruct: true });
+    if (guard.length) w.issue({ t: 'move', player: this.player, units: guard, x: b.x, y: b.y, attack: true });
+  }
+
+  /** What a soldier does to a building each second. */
+  private siegeDamage(w: World, u: Unit, b: Structure): number {
+    const st = statsOf(u.type, u.elite);
+    const [damage, shots, cooldown] = u.type === UT.Raider ? [u.elite ? RAIDER_CHARGE.eliteDamage : RAIDER_CHARGE.damage, 1, RAIDER_CHARGE.cooldown] : [st.damage + st.bonusArmored, st.shots, st.cooldown];
+    return (Math.max(0, damage + w.players[u.owner].level('weapons') - w.structArmor(b)) * shots) / cooldown;
   }
 
   /** A spot just in front of a bunker, on the side of the map center. */
