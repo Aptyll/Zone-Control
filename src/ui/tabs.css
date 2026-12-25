@@ -15,7 +15,8 @@
 
 .tab[data-mood='idle'] b { color: var(--warn); }
 .tab[data-mood='none'] .ico, .tab[data-mood='none'] .name { opacity: 0.45; }
-.tab[data-mood='alarm'] { --mood: var(--bad); --lit: 26%; animation: trouble 0.6s; }
+.tab[data-mood='alarm'] { --mood: var(--alarm); --lit: 60%; animation: trouble 0.6s; }
+.tab[data-mood='alarm'] .name { color: #f3dcd9; }
 .tab[data-tab='5'][data-mood='none'] { display: none; }
 
 /* narrow: the number below the picture instead of beside it */

@@ -45,6 +45,8 @@
   --good: #86b85c;
   --warn: #d9b04a;
   --bad: #e0604c;
+  /* the face of a slab that says trouble */
+  --alarm: #ad2c2c;
   --mineral: #8fc3dc;
   --font: Rajdhani, "Segoe UI", system-ui, sans-serif;
   --display: Orbitron, Rajdhani, system-ui, sans-serif;
@@ -123,11 +125,11 @@ canvas#game { position: fixed; inset: 0; display: block; cursor: default; }
 button.slab { padding: 0; border: 0; border-radius: 0; color: inherit; cursor: pointer; }
 /* a key answers in the same frame: it sinks and the light leaves its upper edge. Only the way back takes a moment */
 :is(button, [role='button']).slab { transition: --f1 var(--settle), --f2 var(--settle), --f3 var(--settle), --hi var(--settle), --lo var(--settle), --lit var(--settle); }
-:is(button, [role='button']).slab:hover { --f1: #2e353c; --f2: #252b31; --f3: #20252a; transition-duration: var(--quick); }
+:is(button, [role='button']).slab:hover { --f1: var(--over1, #2e353c); --f2: var(--over2, #252b31); --f3: var(--over3, #20252a); transition-duration: var(--quick); }
 :is(button, [role='button']).slab:is(:active, .pressed) { --f1: #0f1214; --f2: #121518; --f3: #171a1e; --hi: rgba(0, 0, 0, 0.5); --lo: rgba(255, 255, 255, 0.09); transition-duration: 0s; }
 .slab.on { --lit: 15%; --ring: var(--you); }
 /* trouble makes the whole face red (tabs.css, news.css), with two pulses when it begins */
-@keyframes trouble { 0%, 50% { --lit: 44%; } 25%, 100% { --lit: 22%; } }
+@keyframes trouble { 0%, 50% { --lit: 90%; } 25% { --lit: 40%; } }
 /* the line starts where the light comes from and runs both ways round */
 .slab:is(.on, .aiming)::after { mask: conic-gradient(from var(--start, -45deg), #000 var(--drawn), #0000 0 calc(360deg - var(--drawn)), #000 0); animation: draw 0.18s var(--ease); }
 @keyframes draw { from { --drawn: 0deg; } }
@@ -174,7 +176,7 @@ kbd {
 }
 i.gem { width: 8px; height: 12px; margin: 0 4px 0 0; vertical-align: -1px; }
 
-#clock { font: 700 19px/1 var(--font); letter-spacing: 1px; color: #fff; font-variant-numeric: tabular-nums; }
+#clock { font: 700 19px/1 var(--font); letter-spacing: 1px; color: #aeb8c2; font-variant-numeric: tabular-nums; }
 /* No plate, like the original: just the numbers over the battlefield. Each has a slot as wide as it can get, so nothing moves when it changes. */
 #resources { position: absolute; right: 12px; top: 8px; height: var(--res-h); display: flex; gap: 14px; }
 .res { display: flex; align-items: center; gap: 6px; font: 700 24px/1 var(--font); color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 0 2px #000, 0 1px 3px #000; }
@@ -190,6 +192,9 @@ i.gem { width: 8px; height: 12px; margin: 0 4px 0 0; vertical-align: -1px; }
 /* health, in the colors of the bars on the board, or work in progress. parts.ts fills it */
 .bar { height: 8px; background: var(--seam); border: 1px solid var(--seam); overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--good); }
+/* nothing is wrong: a quiet line */
+.bar[data-level='full'] { background: none; border-color: transparent; }
+.bar[data-level='full'] i { background: linear-gradient(#65707b 0 0) 0 50% / 100% 2px no-repeat; }
 .bar[data-level='mid'] i { background: var(--warn); }
 .bar[data-level='low'] i { background: var(--bad); }
 .bar[data-level='work'] i { background: var(--you); }
@@ -207,7 +212,7 @@ i.gem { width: 8px; height: 12px; margin: 0 4px 0 0; vertical-align: -1px; }
 #tooltip b { color: #eef2f6; }
 .tip-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 17px; }
 .tip-head .icon { width: 15px; height: 20px; }
-.tip-head em { margin-left: auto; font-style: normal; font-weight: 700; color: var(--mineral); }
+.tip-head em { margin-left: auto; font-style: normal; font-weight: 700; color: #eef2f6; }
 
 /* ---------- full screen overlays ---------- */
 #overlay.screen {

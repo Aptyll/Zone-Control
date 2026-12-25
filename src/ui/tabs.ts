@@ -2,7 +2,7 @@ import { BUILD, SIM_HZ, ST, STRUCT_STATS, UNIT_STATS, UT } from '../config';
 import type { Game } from '../game';
 import { underFire } from '../input/groups';
 import { OWN_GROUPS, keyFor, keyLabel } from '../settings/keys';
-import { Order } from '../sim/entities';
+import { Order, type Player } from '../sim/entities';
 import { cutCorners, fillBar, markup, text } from './parts';
 import './tabs.css';
 
@@ -23,6 +23,9 @@ export type GroupId = (typeof GROUPS)[number]['id'];
 
 /** Of all groups, in the order of their tabs: `data-tab` counts from 1. */
 const ALL: readonly string[] = [...GROUPS.map((group) => group.id), ...OWN_GROUPS];
+
+/** Whether an idle Builder is worth a call: there is money for something big. */
+export const worthBuilding = (p: Player): boolean => p.minerals >= STRUCT_STATS[ST.Bunker].cost;
 
 /** What a tab says besides its name. */
 interface Look {
@@ -186,7 +189,7 @@ export class GroupTabs {
     else if (idle) builder.count = 'Idle';
     else if (work >= 0) builder.count = `${Math.floor(work * 100)}%`;
     if (work >= 0) builder.line = { share: work, level: 'work' };
-    if (idle) Object.assign(builder, { mood: 'idle', why: 'Waits for a job' });
+    if (idle) Object.assign(builder, { mood: worthBuilding(w.players[g.focus]) ? 'idle' : undefined, why: 'Waits for a job' });
     else if (!builders) Object.assign(builder, { mood: 'none', why: `Dead. A new one comes ${BUILD.builderRespawn} seconds later, for free` });
 
     return [army, bunkers, builder, {}, guns];

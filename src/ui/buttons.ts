@@ -72,8 +72,9 @@ class Square {
     }
     if (!c) return;
     const states = {
-      blocked: !!c.blocked, poor: !c.blocked && c.cost !== undefined && (c.purse ?? minerals) < c.cost, danger: c.tone === 'danger', done: c.tone === 'done', waiting: !!c.wait, auto: !!c.auto?.on, aiming: !!c.aiming,
+      blocked: !!c.blocked, poor: !c.blocked && c.cost !== undefined && (c.purse ?? minerals) < c.cost, danger: c.tone === 'danger', done: c.tone === 'done', waiting: !!c.wait, auto: !!c.auto?.on, aiming: !!c.aiming, able: false,
     };
+    states.able = !(states.blocked || states.poor || states.done || states.waiting);
     for (const [name, on] of Object.entries(states)) e.classList.toggle(name, on);
     // there are enough minerals for it now: a light runs around it once, unless it is bought by itself
     if (states.poor || states.blocked || states.auto) e.classList.remove('can-now');
