@@ -1,6 +1,8 @@
 import './menu.css';
 import { BRAND } from '../brand';
 import type { Game } from '../game';
+import { keyFor, keyLabel } from '../settings/keys';
+import { soundOn } from '../settings/list';
 import { icon } from '../ui/icons';
 import './list';
 import { hasParts, mountParts, pageOf, tabs } from './pages';
@@ -30,6 +32,7 @@ export class Menu {
         <button class="menu-logo" data-page="${FIRST}" aria-label="${BRAND.name}">${BRAND.title[0]}<span>${BRAND.title[1]}</span></button>
         <nav></nav>
         <button class="menu-player" data-page="profile"></button>
+        <button id="menu-sound" class="icon-btn" aria-label="Sound"></button>
         <button id="menu-settings" class="icon-btn" aria-label="Settings" data-tip="Settings">${icon('settings')}</button>
       </header>
       <div class="menu-title"><button class="menu-back ghost-btn">${icon('back')} Back</button><h2></h2></div>
@@ -38,6 +41,13 @@ export class Menu {
     this.player = this.el.querySelector('.menu-player')!;
     this.el.querySelector('.menu-back')!.addEventListener('click', () => this.back());
     this.el.querySelector('#menu-settings')!.addEventListener('click', openSettings);
+    const sound = this.el.querySelector<HTMLElement>('#menu-sound')!;
+    sound.addEventListener('click', () => game.audio?.toggleMute());
+    soundOn.watch((on) => {
+      sound.innerHTML = icon(on ? 'sound' : 'muted');
+      sound.setAttribute('aria-pressed', String(on));
+      sound.dataset.tip = `${on ? 'Sound off' : 'Sound on'} (${keyLabel(keyFor('mute'))})`;
+    });
     this.el.querySelector('header')!.addEventListener('click', (e) => {
       const id = (e.target as HTMLElement).closest<HTMLElement>('[data-page]')?.dataset.page;
       if (id) this.go(id);

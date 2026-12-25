@@ -8,6 +8,7 @@ This is the living design guide for Centerfall, called Zone Control until 2026-1
 | [design/original-reference.md](design/original-reference.md) | **The baseline for rules and numbers:** what the original Zone Control does, how sure we are, and where we still differ |
 | [design/balance.md](design/balance.md) | Combat math, unit roles, counters, economy, supply, upgrades, nuke, pacing, recommended config values |
 | [design/visual-style.md](design/visual-style.md) | Palette, team colors, unit shapes, map look, effects ("juice") and their limits, sound, HUD |
+| [design/audio.md](design/audio.md) | Sound and music: what each event sounds like, how big fights stay clear, how to add or check a sound |
 | [design/onboarding.md](design/onboarding.md) | The first minute, contextual hints, how to measure whether new players get it |
 | [design/controls.md](design/controls.md) | How fast and how the game answers clicks and keys, orders that wait for a target, how to test controls |
 | [design/menus.md](design/menus.md) | The main menu, pause and end screens: how they are put together, and how to add a page or a part |
@@ -131,6 +132,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-25: New sound and original music, all synthesized in the browser (design/audio.md). Each weapon, warning and result has its own sound, big fights turn into a roar instead of noise, and volume is in the settings. Our own sounds are a known difference from the original. Nobody has judged them by ear yet. (Sound thread.)
 - 2026-12-25: Rule fixes from a second, independent check against the original: buildings can only be blown up healthy and empty, repair times, Howitzers can be repaired, weapons raise Raider charges, turret armor and range, shield towers cover units only, bought nukes take 60 s and only one can be held, no crystals near corners, research needs a living soldier. Added the original's expert switch and the tile kept for a Howitzer (Noah, on a card). The tutorial's bunker spot moved one tile. Details in design/original-reference.md. (Original-match thread.)
 - 2026-12-25: Camera: the wheel zooms smoothly, and trackpads no longer jump all the way in or out. The middle mouse button drags the map, Page Up and Page Down zoom, everything centers above the console instead of behind it, the board can no longer be scrolled off the screen, and scrolling up works in a browser window. A match on a big monitor starts with the same ground as on a small one, only larger, like StarCraft II; zooming out shows as much as before. Guide: [design/controls.md](design/controls.md#camera). (Controls thread.)
 - 2026-12-25: A profile with name, picture, level, match history and statistics, and a page with everything about one match: graph, big moments, scoreboard and every army. One name for the whole game; a new player starts with one from our lists. Places instead of a win percentage, because an average player wins one match in four. [design/player-profile.md](design/player-profile.md). (Player profile thread, at Noah's request.)
