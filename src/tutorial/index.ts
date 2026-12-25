@@ -198,6 +198,8 @@ export class TutorialScenario implements Scenario {
   }
 }
 
+export const tutorialRuns = (game: Game): boolean => game.scenario instanceof TutorialScenario;
+
 /** Starts the tutorial match. */
 export function startTutorial(game: Game): void {
   game.restart({ difficulty: 'easy' }, new TutorialScenario(game));
