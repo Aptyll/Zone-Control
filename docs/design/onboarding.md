@@ -64,7 +64,7 @@ Built in `src/menu/` ([menus.md](menus.md)).
 
 **The goal** is said where a new player learns the game, not in the HUD: in the first step of the tutorial, on the "How to play" page, over the arena when one of the first three matches opens ([menus.md](menus.md#the-opening-of-a-match)), and in one tip in the opening seconds that flashes the enemy corners on the minimap. The line at the top of the screen that repeated it all match long is gone (Noah, 2026-12-25: "redundant for good players").
 
-**Rest the mouse on something** (`src/ui/hover.ts`): floor symbols say which soldiers a bunker there makes; buildings, crystals, the watchtower and the corner bay each explain themselves in a sentence. Enemy soldiers say how strong they are in soldiers the player knows: "10 of them fight like 13 of your Troopers". A click shows all their numbers. While placing, a warning appears for a bunker close to enemies and for a nuke that would hit your own side.
+**Rest the mouse on something** (`src/ui/hover.ts`): floor symbols say which soldiers a bunker there makes; buildings, crystals, the watchtower and the corner bay each explain themselves in a sentence. Enemy soldiers say how strong they are in soldiers the player knows: "10 of them fight like 13 of your Troopers". A click shows all their numbers. An explanation comes three times (`TIPS.cardReads`), then it is known, and never while an enemy is in view, because nobody reads during a fight. How strong an enemy is never stops. A card goes as soon as the view or the soldier moves on. While placing, a warning appears for a bunker close to enemies and for a nuke that would hit your own side.
 
 **Results after a defeat:** who took your last bunker and when, then one tip for next time that fits what happened in the match (`matchLesson`).
 
@@ -98,7 +98,7 @@ Rules for tips:
 | | Call your partner: Alt and a click on the enemy bunker | A signal on that bunker | 14 partner soldiers stand beside their bunker. They answer in words, as in a match, and come. After 9 s, or after a click without Alt, a line names the button above the minimap as well, because some Linux desktops keep Alt and a click for themselves |
 | | Attack the last bunker together: 1 (everyone, also the new soldiers), A, click beside it | Bunker destroyed | The partner attacks when the player does. The bunker has 6,000 health; the finish card says that real ones last much longer |
 
-The finish card shows the six key combinations as pictures and offers "Play a real match" (on Easy) or "Main menu".
+The finish card shows the six key combinations as pictures, gives the first medal and the first crate ([collection.md](collection.md)), and offers "Play a real match" (on Easy) or "Main menu".
 
 **Rules the tutorial follows.**
 

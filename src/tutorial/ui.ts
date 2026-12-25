@@ -45,6 +45,8 @@ export interface TutorialUiCallbacks {
   fillIcons(el: HTMLElement): void;
   onExit(): void;
   onPlay(): void;
+  /** Fills the spot on the last card that other modules can use. Returns the function that cleans it up. */
+  mountParts(host: HTMLElement): () => void;
 }
 
 /** The step prompt at the top of the screen, HUD highlights, and the completion card. */
@@ -60,6 +62,7 @@ export class TutorialUi {
   private lastKey = '';
   private glowing: Element[] = [];
   private completeShown = false;
+  private stopParts = (): void => {};
 
   constructor(host: HTMLElement, private cb: TutorialUiCallbacks) {
     this.root = document.createElement('div');
@@ -159,6 +162,7 @@ export class TutorialUi {
         <div class="tut-recap">${RECAP.map(([key, pic, label]) => `<div>${renderTokens(key)}${icon(pic)}<span>${label}</span></div>`).join('')}</div>
         <p class="tut-goal">In a real match three pairs wait in the other corners, and their bunkers last much longer. Bring everyone, and <span>call your partner: ${renderTokens('{Alt} {LMB}')}</span></p>
         ${skipped ? `<p class="tut-muted">You skipped ${skipped} step${skipped > 1 ? 's' : ''}. You can replay the tutorial from the start screen.</p>` : ''}
+        <div class="tut-parts"></div>
         <div class="tut-actions">
           <button class="tut-btn primary" type="button" data-act="play">Play a real match</button>
           <button class="tut-btn" type="button" data-act="menu">Main menu</button>
@@ -168,9 +172,11 @@ export class TutorialUi {
     wrap.querySelector('[data-act="play"]')!.addEventListener('click', () => this.cb.onPlay());
     wrap.querySelector('[data-act="menu"]')!.addEventListener('click', () => this.cb.onExit());
     this.root.appendChild(wrap);
+    this.stopParts = this.cb.mountParts(wrap.querySelector('.tut-parts')!);
   }
 
   dispose(): void {
+    this.stopParts();
     this.setGlow([]);
     this.root.remove();
     document.body.classList.remove('tut-active');

@@ -731,6 +731,8 @@ export const TIPS = {
   nukeCrowd: 18,
   nukeRadius: 5 * U,
   hoverDelay: 0.6, // real seconds the mouse rests before a floor tile or a unit explains itself
+  cardRead: 1.5, // a card that stays this long counts as read
+  cardReads: 3, // after that many times it does not come back, until somebody asks for the tips again
   symbolRadius: 7, // how close to the middle of a tile the mouse has to be, in world units
   pingEvery: 1.2, // real seconds between two flashes on the minimap...
   pingFor: 9, // ...for this long
@@ -862,6 +864,7 @@ export const CONTROLS = {
    */
   edge: { window: 14, fullscreen: 3, coast: 0.8, fade: 0.4 },
   beyond: 0.2, // share of the view that may lie beyond the edge of the board
+  askAfter: 60, // seconds on the match clock. From then on, leaving a match or starting over asks first
 };
 
 // ---------------- Online: rating, queue, fair play ----------------
