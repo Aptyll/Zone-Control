@@ -860,13 +860,10 @@ export class AIController {
     const wantsGuns = this.p.useHowitzers && myBunkers.some((b) => b.elite) && guns < AI_SPEND.maxHowitzers;
     const options: Array<[Goal, number]> = [];
     if (myBunkers.length < this.p.maxBunkers) options.push(['bunker', style.bunker]);
-    // room for more soldiers, or for one more Howitzer: that takes an expanded supply cache
-    const noRoom = wantsGuns && guns >= w.howitzerLimit(this.player) ? style.howitzer * AI_SPEND.nextHowitzer : 0;
     if (capped && depots.length < myBunkers.length * 2) options.push(['depot', 4]);
-    else if (noRoom && !depots.some((d) => !d.upgraded)) options.push(['depot', noRoom]);
-    if (depots.some((d) => d.built && !d.upgraded) && (capped || noRoom)) options.push(['depotUp', Math.max(2.5, noRoom)]);
-    if (myBunkers.some((b) => !w.structOrderError(b, 'elite'))) options.push(['elite', style.elite * (myBunkers.some((b) => b.elite) ? 1 : AI_SPEND.firstElite)]);
-    if (wantsGuns && guns < w.howitzerLimit(this.player)) options.push(['howitzer', style.howitzer * (guns ? 1 : AI_SPEND.firstHowitzer)]);
+    if (depots.some((d) => d.built && !d.upgraded) && (capped || (wantsGuns && guns >= w.howitzerLimit(this.player)))) options.push(['depotUp', 2.5]);
+    if (myBunkers.some((b) => !w.structOrderError(b, 'elite'))) options.push(['elite', style.elite]);
+    if (wantsGuns && guns < w.howitzerLimit(this.player)) options.push(['howitzer', style.howitzer]);
     if (this.p.buyNukes && !w.buyNukeError(this.player) && army.length > 30 && myBunkers.length >= AI_SPEND.nukeFromBunkers) options.push(['nuke', style.nuke]);
     if (this.p.useTowers) {
       if (!mine.some((s) => s.type === ST.Sensor)) options.push(['sensor', 0.7]);
