@@ -215,10 +215,10 @@ i.gem { width: 8px; height: 12px; margin: 0 4px 0 0; vertical-align: -1px; }
 /* a player is a small bunker roof */
 .dot { width: 11px; height: 11px; display: inline-block; margin-right: 6px; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
 
-/* health, in the colors of the bars on the board, or work in progress. parts.ts fills it */
+/* health, or work in progress. Health has no color until it is time to do something. parts.ts fills it */
 .bar { height: 8px; background: var(--seam); border: 1px solid var(--seam); overflow: hidden; }
-.bar i { display: block; height: 100%; background: var(--good); }
-/* nothing is wrong: a quiet green */
+.bar i { display: block; height: 100%; background: #c6cfda; }
+/* nothing is wrong */
 .bar[data-level='full'] i { opacity: 0.5; }
 .bar[data-level='mid'] i { background: var(--warn); }
 .bar[data-level='low'] i { background: var(--bad); }

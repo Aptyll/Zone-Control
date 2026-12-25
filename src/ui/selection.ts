@@ -423,7 +423,7 @@ export class SelectionPanel {
     text(this.one('.sel-who small'), this.g.mine(thing.owner) ? '' : this.g.sideOf(thing.owner));
     const hp = this.one('.hp')!;
     text(hp, `${whole(Math.ceil(thing.hp))} / ${whole(max)}`);
-    hp.style.color = health < 1 ? healthColor(health) : ''; // what is unhurt has no color
+    hp.style.color = health > 0.6 ? '' : healthColor(health); // like the bars: no color until it is time to do something
     fillBar(this.one('.one')!, health);
     const status = this.one('.status')!;
     text(status, line);
