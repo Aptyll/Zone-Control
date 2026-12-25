@@ -257,6 +257,7 @@ export class Input {
   }
 
   update(dt: number): void {
+    if (!this.game.playing) return;
     this.checkMode();
     const cam = this.game.cam;
     let dx = 0;

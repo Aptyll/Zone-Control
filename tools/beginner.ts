@@ -10,7 +10,7 @@
  *   tips    does what the in-match tips say: attack-move, collect crystals, cheap upgrades, then bunkers
  */
 import { MAP, MODES, SIM_HZ, ST, STRUCT_STATS, TILE, UPGRADES, UT, type Difficulty, type Mode } from '../src/config';
-import { AIController } from '../src/sim/ai';
+import { AIController, levelFor } from '../src/sim/ai';
 import { World } from '../src/sim/world';
 
 const arg = (name: string, def: string) => {
@@ -31,7 +31,7 @@ const SITES: Array<[number, number]> = [[1, 6], [2, 6], [2, 5], [3, 6], [3, 5], 
 
 function play(seed: number): string {
   const w = new World({ seed, humanPlayer: true, mode });
-  const ais = w.players.filter((p) => p.isAI).map((p) => new AIController(p.id, difficulty));
+  const ais = w.players.filter((p) => p.isAI).map((p) => new AIController(p.id, levelFor(w, p.id, difficulty)));
   const me = w.players[0];
   const first: Record<string, number> = {};
   const mark = (k: string) => (first[k] ??= +(w.time / 60).toFixed(1));

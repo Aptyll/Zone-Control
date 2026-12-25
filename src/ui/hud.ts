@@ -1,6 +1,5 @@
-import { BRAND } from '../brand';
 import {
-  AI, MODES, NUKE, RING_NAMES, RING_SPAWN, SIM_HZ, ST, STRUCT_STATS, TIPS, TRADE, UNIT_STATS, UPGRADES, UT, type Difficulty, type Mode, type UnitType,
+  NUKE, RING_NAMES, RING_SPAWN, SIM_HZ, ST, STRUCT_STATS, TIPS, TRADE, UNIT_STATS, UPGRADES, UT, type Difficulty, type Mode, type UnitType,
 } from '../config';
 import type { Game } from '../game';
 import { TEAM, playerLook } from '../render/palette';
@@ -12,7 +11,10 @@ import { teamColors, tips as tipsSetting } from '../settings/list';
 import { customRows } from '../settings/rows';
 import { SettingsScreen } from '../settings/screen';
 import { applyUiScale, uiScale } from '../settings/uiScale';
-import { startTutorial, tutorialDone } from '../tutorial';
+import { controls } from '../menu/learn';
+import { Menu } from '../menu/menu';
+import { mountParts } from '../menu/pages';
+import { tutorialDone } from '../tutorial';
 import { CommandCard, bunkerStatus, type Cell } from './card';
 import { matchLesson } from './coach';
 import { fmtTime } from './format';
@@ -55,6 +57,7 @@ export class Hud {
   private lastCardKey = '';
   private card!: CommandCard;
   settings!: SettingsScreen;
+  menu!: Menu;
   /** The settings screen paused a running match and has to start it again. */
   private resumeAfter = false;
   private cells: Cell[] = [];
@@ -62,6 +65,8 @@ export class Hud {
   private boardHtml = '';
   private icons: Record<string, HTMLCanvasElement> = {};
   private endShown = false;
+  /** Cleans up what other modules put on the end screen. */
+  private stopEnd = (): void => {};
   private elimShown = false;
   private tooltip!: HTMLElement;
   lobby!: Lobby;
@@ -199,6 +204,7 @@ export class Hud {
       this.tooltip.style.top = `${y}px`;
     });
     this.lobby = new Lobby(this.g, this, r);
+    this.menu = new Menu(this.g, r, () => this.settings.open());
     this.readPalette();
     let first = true;
     teamColors.watch(() => {
@@ -212,6 +218,7 @@ export class Hud {
   readPalette(): void {
     // the same symbols as on the floor and on the bunker roofs
     this.tint(TEAM[this.g.human], true);
+    this.menu.redraw();
   }
 
   /** Puts everything that belongs to the player in their color. */
@@ -227,9 +234,8 @@ export class Hud {
     };
     this.icons.up = symbol(SYMBOL.Upgrade);
     for (const t of [UT.Trooper, UT.Raider, UT.Brute, UT.Sniper]) this.icons[`u${t}`] = symbol(t);
-    // the start screen keeps its icons and team samples: draw them again
+    // screens that are open keep their icons: draw them again
     this.fillIcons(this.root);
-    this.root.querySelectorAll<HTMLElement>('[data-dots]').forEach((e) => (e.innerHTML = modeDots(e.dataset.dots as Mode)));
     this.lastSelKey = this.lastCardKey = this.boardHtml = '';
     delete this.el.tabs.dataset.key;
   }
@@ -249,6 +255,8 @@ export class Hud {
 
   /** Shows a full screen with this content. */
   screen(html: string): HTMLElement {
+    this.menu.close();
+    this.stopEnd();
     this.el.overlay.className = 'screen';
     this.el.overlay.innerHTML = html;
     return this.el.overlay;
@@ -258,92 +266,13 @@ export class Hud {
     return this.el.overlay.querySelector(selector) !== null;
   }
 
+  /** The main menu. */
   showStart(): void {
     this.g.endScenario();
+    this.g.playing = false;
     this.endShown = false;
-    const fresh = !tutorialDone();
-    const o = this.el.overlay;
-    o.className = 'screen';
-    const rings = [0, 1, 2, 3].map((ring) => {
-      const t = RING_SPAWN[ring];
-      return `<div class="ring-tile r${ring}" data-tip="${RING_NAMES[ring]}: ${UNIT_STATS[t].blurb.replace(/"/g, '&quot;')}"><span class="ico" data-icon="u${t}"></span><b>${UNIT_STATS[t].plural}</b></div>`;
-    }).join('<i>›</i>');
-    o.innerHTML = `
-      <div class="screen-card start">
-        <h1>${BRAND.title[0]}<span>${BRAND.title[1]}</span></h1>
-        <p class="tag">${BRAND.tagline}</p>
-        <div class="goal-cards">
-          <div class="goal-card">${icon('bunker')}<p>Your bunker makes soldiers <b>for free</b>, all the time.</p></div>
-          <div class="goal-card"><span class="gem"></span><p>Kills pay <b>minerals</b>. Buy upgrades and more bunkers.</p></div>
-          <div class="goal-card foe">${icon('destroy')}<p><b>Destroy every enemy bunker</b> to win.</p></div>
-        </div>
-        <div class="ring-strip"><span>Edge of the map</span>${rings}<span>Center: strongest</span></div>
-        <div class="tut-entry ${fresh ? 'fresh' : ''}">
-          <div class="tut-entry-text"><b>${fresh ? 'New here?' : 'Tutorial'}</b>Learn by playing a short guided match. It takes about 3 minutes.</div>
-          <button id="tut-btn" class="${fresh ? 'big-btn' : 'ghost-btn'}">${fresh ? 'Start tutorial' : 'Replay tutorial'}</button>
-        </div>
-        <h3>Mode</h3>
-        <div class="diff modes">
-          <button data-m="teams">Teams<i class="pairs" data-dots="teams">${modeDots('teams')}</i><small>You and an AI partner against three pairs</small></button>
-          <button data-m="ffa">Free for all<i class="pairs" data-dots="ffa">${modeDots('ffa')}</i><small>You alone against three AIs</small></button>
-        </div>
-        <h3>Difficulty</h3>
-        <div class="diff levels">
-          <button data-d="easy">Easy<small>Best for a first match</small></button>
-          <button data-d="normal">Normal<small>Fair fight, no cheats</small></button>
-          <button data-d="hard">Hard<small>Sharp and aggressive</small></button>
-        </div>
-        <div class="screen-actions"><button id="start-btn" class="${fresh ? 'ghost-btn' : 'big-btn'}">${fresh ? 'Skip it and start a match' : 'Start match'}</button>${this.lobby.entry()}</div>
-        <p class="start-foot"><label class="tips-toggle"><input type="checkbox" id="tips-box" ${tipsSetting.value ? 'checked' : ''}> Show tips</label><button id="start-settings" class="link-btn">${icon('settings')} Settings</button><span class="small muted">Press <kbd>F1</kbd> in game for all controls.</span></p>
-      </div>`;
-    this.fillIcons(o);
-    document.getElementById('tips-box')!.addEventListener('change', (e) => tipsSetting.set((e.target as HTMLInputElement).checked));
-    this.lobby.bindEntry();
-    document.getElementById('start-settings')!.addEventListener('click', () => this.settings.open());
-    const markMode = () => o.querySelectorAll<HTMLButtonElement>('.modes button').forEach((x) => x.classList.toggle('sel', x.dataset.m === this.mode));
-    o.querySelectorAll<HTMLButtonElement>('.modes button').forEach((b) => b.addEventListener('click', () => {
-      this.mode = b.dataset.m as Mode;
-      markMode();
-      this.g.audio?.click();
-    }));
-    try {
-      const m = localStorage.getItem('zc-mode');
-      if (m === 'teams' || m === 'ffa') this.mode = m;
-    } catch {
-      /* ignore */
-    }
-    markMode();
-    o.querySelectorAll<HTMLButtonElement>('.levels button').forEach((b) => b.addEventListener('click', () => {
-      o.querySelectorAll('.levels button').forEach((x) => x.classList.remove('sel'));
-      b.classList.add('sel');
-      this.difficulty = b.dataset.d as Difficulty;
-      this.g.audio?.click();
-    }));
-    const saved = (() => {
-      try {
-        return localStorage.getItem('zc-difficulty') as Difficulty | null;
-      } catch {
-        return null;
-      }
-    })();
-    // someone who never played starts gently
-    this.difficulty = saved && saved in AI ? saved : 'easy';
-    o.querySelectorAll<HTMLButtonElement>('.levels button').forEach((x) => x.classList.toggle('sel', x.dataset.d === this.difficulty));
-    document.getElementById('tut-btn')!.addEventListener('click', () => {
-      this.g.audio?.click();
-      startTutorial(this.g);
-    });
-    document.getElementById('start-btn')!.addEventListener('click', () => {
-      try {
-        localStorage.setItem('zc-difficulty', this.difficulty);
-        localStorage.setItem('zc-mode', this.mode);
-      } catch {
-        /* ignore */
-      }
-      this.hideOverlay();
-      this.g.audio?.click();
-      this.g.restart({ difficulty: this.difficulty, mode: this.mode });
-    });
+    this.hideOverlay();
+    this.menu.home();
   }
 
   /** Draws every [data-icon] below `root`: u0 to u3 are the floor symbols of the soldier types. */
@@ -367,6 +296,7 @@ export class Hud {
   }
 
   hideOverlay(): void {
+    this.stopEnd();
     this.el.overlay.className = 'hidden';
     this.el.overlay.innerHTML = '';
   }
@@ -379,46 +309,15 @@ export class Hud {
     if (this.el.overlay.querySelector('.end') || !this.g.playing) return;
     const o = this.el.overlay;
     o.className = 'screen';
-    o.innerHTML = withKeys(`
+    o.innerHTML = `
       <div class="screen-card help">
         <h2>Controls</h2>
-        <div class="keys">
-          <div>{army} Select all army units</div>
-          <div>{bunkers} Select all bunkers</div>
-          <div>{builder} Select builder</div>
-          <div>{upgrades} Upgrades</div>
-          <div><b>Right-click</b> Move / attack target / set rally</div>
-          <div>{attack} + <b>left-click</b> Attack-move</div>
-          <div><b>Drag</b> Box select, <b>double-click</b> select type</div>
-          <div>{stop} Stop, {hold} Hold position, {patrol} Patrol</div>
-          <div><b>Hold Shift</b> Plan several stops, also for rally points</div>
-          <div>{howitzers} Select Howitzers, {deploy} Deploy or pack up</div>
-          <div><b>Right-click your bunker</b> Soldiers go inside and shoot out</div>
-          <div>{center} Center camera on selection</div>
-          <div><b>Double-tap</b> {army} {bunkers} {builder} to jump to them</div>
-          <div>{left} {right} {up} {down} / screen edge / minimap: camera</div>
-          <div><b>Mouse wheel</b> Zoom</div>
-          <div><b>Minimap right-click</b> Order there</div>
-          <div>{board} Scoreboard, or next unit type. <kbd>Esc</kbd> ${this.g.online ? 'Menu' : 'Pause'}, {mute} Mute</div>
-          <div><kbd>F3</kbd> Frame rate</div>
-        </div>
-        <h3>Builder (press {builder})</h3>
-        <div class="keys">
-          <div>{build0} Bunker</div><div>{build1} Supply cache</div>
-          <div>{build2} Sensor tower</div><div>{build3} Shield tower</div>
-          <div>{build4} Sentry turret</div><div>{build5} Howitzer</div>
-          <div>{nuke} Nuke</div><div>{repair} or <b>right-click</b> a building: repair</div>
-        </div>
-        <h3>Bunkers (press {bunkers}) and upgrades (press {upgrades})</h3>
-        <div class="keys">
-          <div>The buttons at the bottom right show their keys. Change any key in Settings, under Hotkeys</div>
-          <div><b>Right-click an upgrade</b> to keep buying it automatically</div>
-        </div>
+        ${controls(!!this.g.online)}
         <div class="screen-actions">
           <button id="help-close" class="big-btn">Back to battle</button>
           <button id="help-tips" class="ghost-btn">${tipsSetting.value ? 'Show all tips again' : 'Turn tips on'}</button>
         </div>
-      </div>`);
+      </div>`;
     if (!this.g.paused && !this.g.online) this.g.togglePause();
     document.getElementById('help-close')!.addEventListener('click', () => {
       this.hideOverlay();
@@ -447,11 +346,7 @@ export class Hud {
         <div class="screen-actions"><button id="resume-btn" class="big-btn">Resume</button><button id="pause-settings" class="ghost-btn">Settings</button><button id="quit-btn" class="ghost-btn">Quit to menu</button></div></div>`;
       document.getElementById('resume-btn')!.addEventListener('click', () => this.g.togglePause());
       document.getElementById('pause-settings')!.addEventListener('click', () => this.settings.open());
-      document.getElementById('quit-btn')!.addEventListener('click', () => {
-        this.hideOverlay();
-        this.g.playing = false;
-        this.showStart();
-      });
+      document.getElementById('quit-btn')!.addEventListener('click', () => this.showStart());
     } else if (!paused && o.classList.contains('dim')) {
       this.hideOverlay();
     }
@@ -487,21 +382,21 @@ export class Hud {
         ${lesson.reason || lesson.advice ? `<p class="lesson">${lesson.reason} ${lesson.advice ? `<b>Next time:</b> ${withKeys(lesson.advice)}` : ''}</p>` : ''}
         <p class="small muted">Match time ${mins}:${String(secs).padStart(2, '0')}</p>
         <table class="stats"><thead><tr><th>Player</th><th></th><th>Kills</th><th>Losses</th><th>Minerals earned</th><th>Bunkers built</th><th>Bunkers lost</th><th>Buildings razed</th><th>Nukes</th><th>Score</th></tr></thead><tbody>${rows}</tbody></table>
+        <div class="end-parts"></div>
         <div class="screen-actions">
           ${this.g.online ? this.lobby.endButtons(over) : `<button id="again-btn" class="big-btn">Play again</button>
           <button id="menu-btn" class="ghost-btn">Change mode or difficulty</button>
           ${!over ? '<button id="watch-btn" class="ghost-btn">Keep watching</button>' : ''}`}
         </div>
       </div>`;
+    this.stopEnd();
+    this.stopEnd = mountParts('end', o.querySelector('.end-parts')!, { game: this.g, menu: this.menu, over, won });
     if (this.g.online) return this.lobby.bindEnd();
     document.getElementById('again-btn')!.addEventListener('click', () => {
       this.hideOverlay();
       this.g.restart({});
     });
-    document.getElementById('menu-btn')!.addEventListener('click', () => {
-      this.g.playing = false;
-      this.showStart();
-    });
+    document.getElementById('menu-btn')!.addEventListener('click', () => this.showStart());
     document.getElementById('watch-btn')?.addEventListener('click', () => this.hideOverlay());
   }
 
@@ -511,6 +406,7 @@ export class Hud {
   }
 
   onRestart(): void {
+    this.menu.close();
     this.onPause(false);
     this.noticeKeys.clear();
     this.tint(TEAM[this.g.human]);
@@ -531,6 +427,7 @@ export class Hud {
   }
 
   closeOverlays(): boolean {
+    if (this.menu.back()) return true;
     if (this.lobby.closeMenu()) return true;
     if (this.el.overlay.querySelector('.help')) {
       this.hideOverlay();
@@ -902,12 +799,4 @@ export class Hud {
       this.showEnd(w.winner);
     }
   }
-}
-
-/** One dot per player, partners side by side, so a mode explains itself at a glance. */
-function modeDots(mode: Mode): string {
-  const { teamSize } = MODES[mode];
-  const { colors } = playerLook(mode);
-  const teams = Array.from({ length: colors.length / teamSize }, (_, t) => colors.slice(t * teamSize, (t + 1) * teamSize));
-  return teams.map((t) => `<span>${t.map((c) => `<b style="background:${c}"></b>`).join('')}</span>`).join('');
 }

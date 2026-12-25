@@ -16,7 +16,7 @@ const { chromium } = require('playwright');
   const rebind = async (action, key) => { await page.click(`[data-action="${action}"]`); await page.keyboard.press(key); };
 
   await page.goto(url);
-  await page.click('#start-settings');
+  await page.click('#menu-settings');
   await page.click('[data-section="keys"]');
   await rebind('attack', 'f');
   await rebind('left', 'q');
@@ -33,6 +33,7 @@ const { chromium } = require('playwright');
   check('Esc closes the screen', !(await st()).open);
 
   await page.reload();
+  await page.click('#skip-btn'); // a new player is offered the tutorial first
   await page.click('#start-btn');
   await page.waitForTimeout(2500);
   check('colors are remembered', (await page.textContent('#players')).includes('Coral'));
