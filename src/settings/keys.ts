@@ -33,6 +33,7 @@ export const ACTIONS: Action[] = [
   { id: 'upgrades', label: 'Open upgrades', group: SEL, key: '4', in: ['global'] },
   { id: 'howitzers', label: 'Howitzers', group: SEL, key: '5', in: ['global'] },
 
+  { id: 'move', label: 'Move', group: ARMY, key: 'M', in: ['army', 'builder'] },
   { id: 'attack', label: 'Attack', group: ARMY, key: 'A', in: ['army'] },
   { id: 'stop', label: 'Stop', group: ARMY, key: 'S', in: ['army', 'builder'] },
   { id: 'hold', label: 'Hold position', group: ARMY, key: 'H', in: ['army'] },
@@ -45,6 +46,7 @@ export const ACTIONS: Action[] = [
   { id: 'nuke', label: 'Call a nuke', group: BUILD, key: 'N', in: ['builder'] },
   { id: 'extraBuilder', label: 'Second Builder', group: BUILD, key: 'E', in: ['builder'] },
 
+  { id: 'rally', label: 'Rally point', group: BUNKER, key: 'Y', in: ['bunker'] },
   { id: 'load', label: 'Load soldiers', group: BUNKER, key: 'S', in: ['bunker'] },
   { id: 'unload', label: 'Unload everyone', group: BUNKER, key: 'D', in: ['bunker'] },
   { id: 'stimInside', label: 'Surge inside', group: BUNKER, key: 'T', in: ['bunker'] },
@@ -66,7 +68,7 @@ export const ACTIONS: Action[] = [
   { id: 'down', label: 'Camera down', group: VIEW, key: 'ArrowDown', in: ['global'] },
   { id: 'center', label: 'Center on selection', group: VIEW, key: ' ', in: ['global'] },
   { id: 'board', label: 'Scoreboard, or next unit type', group: VIEW, key: 'Tab', in: ['global'] },
-  { id: 'mute', label: 'Mute sound', group: VIEW, key: 'M', in: ['global'] },
+  { id: 'mute', label: 'Mute sound', group: VIEW, key: 'U', in: ['global'] }, // M is Move, as in StarCraft II
 ];
 
 const byId = new Map(ACTIONS.map((a) => [a.id, a]));
