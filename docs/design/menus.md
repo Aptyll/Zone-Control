@@ -79,6 +79,7 @@ The results can show twice in one match: when the player's team is out (`over: f
 - **Esc cancels first.** It closes what is open or drops an order that waits for its target. Only when there is nothing of that kind does it open the menu. Some browsers keep Esc for themselves in fullscreen, so leaving fullscreen does the same.
 - **It pauses the match**, except online, where nobody can stop the clock for everyone else: there it is called "Menu", says that the match keeps running, and hides less of it.
 - In it: settings, the controls (also on F1), starting over, leaving, sound and fullscreen. Every one of them leads back to it.
+- **What is done with a partner now and then is here too**, not on the match screen: sending 250 minerals, from 8:00 on as in the original (Noah, 2026-12-25: "Remove the send from the leaderboard"), and online sharing control. The row for minerals says what both have, changes with the click even while the match is paused, and stays in its place, greyed out, when there is too little to send.
 - Leaving or starting over asks first after a minute of play, and always online.
 - A tip in the first match says that Esc opens it.
 

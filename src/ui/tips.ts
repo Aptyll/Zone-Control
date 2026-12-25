@@ -129,7 +129,7 @@ export const TIP_LIST: TipDef[] = [
   },
   {
     id: 'partner', seconds: 14,
-    ready: (c) => c.w.partners(c.me).length > 0 && c.w.time >= TIPS.partnerAt, done: () => false, glow: '.team.own, .mate.on .mate-line',
+    ready: (c) => c.w.partners(c.me).length > 0 && c.w.time >= TIPS.partnerAt, done: () => false, glow: '.team.own, .mate.on',
     text: (c) => `<b>${c.host.name(c.w.partners(c.me)[0].id)}</b> is your partner. You see the same things and win together. Attack where your partner's army is, and you are twice as strong.`,
   },
   {
@@ -199,9 +199,9 @@ export const TIP_LIST: TipDef[] = [
     text: () => 'You can pay for <b>another nuke</b>: press {upgrades}, then {buyNuke}. A minute later it is ready to clear a whole army out of your way.',
   },
   {
-    id: 'send', seconds: 16, glow: '.mate-send',
+    id: 'send', seconds: 16,
     ready: (c) => c.w.time >= TRADE.opensAt && minerals(c) >= TRADE.step && c.w.partners(c.me).some((p) => p.alive && p.minerals < minerals(c) - TRADE.step), done: (c) => c.did('send'),
-    text: (c) => `You have more minerals than <b>${c.host.name(c.w.partners(c.me)[0].id)}</b>. The button at the top left sends your partner <b>${TRADE.step}</b>.`,
+    text: (c) => `You have more minerals than your partner. Press <kbd>Esc</kbd> to send <b>${c.host.name(c.w.partners(c.me)[0].id)}</b> some.`,
   },
   {
     id: 'menu', seconds: 12,

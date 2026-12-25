@@ -31,8 +31,6 @@ export interface WorldOptions {
 
 /** With `queue` (Shift) an order comes after the ones its units already have. Whoever has none starts at once. */
 export type Command =
-  /** Hands minerals to a partner. */
-  | { t: 'give'; player: number; to: number; amount: number }
   /** Lets the partners command this player's army too, or no longer. */
   | { t: 'share'; player: number; on: boolean }
   /** A player without bunkers leads the army of a computer partner from now on. */
@@ -56,6 +54,8 @@ export type Command =
 
 /** Orders that take effect the moment they are given, so the interface can say at once whether they worked. */
 export type InstantCommand =
+  /** Hands minerals to a partner. */
+  | { t: 'give'; player: number; to: number; amount: number }
   | { t: 'build'; player: number; builder: number; struct: number; x: number; y: number; queue?: boolean }
   | { t: 'repair'; player: number; builder: number; struct: number; queue?: boolean }
   | { t: 'repairUnit'; player: number; builder: number; unit: number; queue?: boolean }
@@ -72,7 +72,7 @@ export type InstantCommand =
   | { t: 'selfDestruct'; player: number; struct: number };
 
 const INSTANT: ReadonlySet<string> = new Set<InstantCommand['t']>([
-  'build', 'repair', 'repairUnit', 'expert', 'autoRepair', 'extraBuilder', 'nuke', 'buyNuke', 'upgrade', 'autoBuy', 'structOrder', 'cancelStruct', 'selfDestruct',
+  'give', 'build', 'repair', 'repairUnit', 'expert', 'autoRepair', 'extraBuilder', 'nuke', 'buyNuke', 'upgrade', 'autoBuy', 'structOrder', 'cancelStruct', 'selfDestruct',
 ]);
 export const isInstant = (cmd: Command): cmd is InstantCommand => INSTANT.has(cmd.t);
 
@@ -792,6 +792,7 @@ export class World {
     const p = this.players[cmd.player];
     if (!p || !p.alive) return false;
     switch (cmd.t) {
+      case 'give': return this.issueGive(p.id, cmd.to, cmd.amount);
       case 'build': return this.issueBuild(p.id, cmd.builder, cmd.struct, cmd.x, cmd.y, cmd.queue);
       case 'repair': return this.issueRepair(p.id, cmd.builder, cmd.struct, cmd.queue);
       case 'extraBuilder': return this.issueExtraBuilder(p.id, cmd.builder);
@@ -828,22 +829,6 @@ export class World {
       default:
         this.perform(cmd);
         break;
-      case 'give': {
-        const to = this.players[cmd.to];
-        if (!to || !to.alive || to === p || !this.allied(p.id, to.id) || !(cmd.amount > 0)) return;
-        if (this.time < TRADE.opensAt) {
-          this.events.push({ t: 'error', owner: p.id, msg: `Sending minerals opens at ${TRADE.opensAt / 60}:00` });
-          return;
-        }
-        if (p.minerals < cmd.amount) {
-          this.events.push({ t: 'error', owner: p.id, msg: `You need ${cmd.amount} minerals to send that` });
-          return;
-        }
-        p.minerals -= cmd.amount;
-        to.minerals += cmd.amount;
-        this.events.push({ t: 'gift', from: p.id, to: to.id, amount: cmd.amount });
-        return;
-      }
       case 'share':
         if (p.sharing === cmd.on) return;
         p.sharing = cmd.on;
@@ -2501,6 +2486,19 @@ export class World {
     if (!this.pay(player, NUKE.cost)) return false;
     p.nukeArm = Math.round(NUKE.armTime * SIM_HZ);
     this.events.push({ t: 'nukeBought', owner: player });
+    return true;
+  }
+
+  issueGive(player: number, to: number, amount: number): boolean {
+    const [p, partner] = [this.players[player], this.players[to]];
+    if (!p.alive || !partner?.alive || partner === p || !this.allied(player, to) || !(amount > 0)) return false;
+    if (this.time < TRADE.opensAt) {
+      this.events.push({ t: 'error', owner: player, msg: `Sending minerals opens at ${TRADE.opensAt / 60}:00` });
+      return false;
+    }
+    if (!this.pay(player, amount)) return false;
+    partner.minerals += amount;
+    this.events.push({ t: 'gift', from: player, to, amount });
     return true;
   }
 
