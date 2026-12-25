@@ -7,6 +7,9 @@ import type { World } from './world';
 interface Army {
   size: number;
   worth: number;
+  /** The bunkers that make its soldiers, and how many it can have with them. */
+  homes: number;
+  most: number;
 }
 
 /**
@@ -34,11 +37,11 @@ export class Scout {
       seen[u.owner].worth += worth(u);
     }
     for (const p of w.players) {
-      const army = (this.armies[p.id] ??= { size: 0, worth: 1 });
+      const army = (this.armies[p.id] ??= { size: 0, worth: 1, homes: 1, most: 0 });
       const now = seen[p.id];
-      const homes = Math.max(1, bunkers.reduce((n, b) => n + (b.owner === p.id ? 1 : 0), 0));
-      const made = (homes * seconds) / SPAWN.every;
-      army.size = p.alive ? Math.max(now.size, Math.min(SUPPLY.base + SUPPLY.perBunker * homes, Math.max(0, army.size) + made)) : 0;
+      army.homes = Math.max(1, bunkers.reduce((n, b) => n + (b.owner === p.id ? 1 : 0), 0));
+      army.most = SUPPLY.base + SUPPLY.perBunker * army.homes;
+      army.size = p.alive ? Math.max(now.size, Math.min(army.most, Math.max(0, army.size) + (army.homes * seconds) / SPAWN.every)) : 0;
       if (now.size >= AI_SCOUT.sample) army.worth = now.worth / now.size;
     }
   }
@@ -50,7 +53,8 @@ export class Scout {
       if (p.team !== team || !p.alive) continue;
       let away = 0;
       for (const u of enemies) if (u.owner === p.id && u.type !== UT.Builder && hypot(u.x - x, u.y - y) > AI_SCOUT.home) away++;
-      sum += Math.max(0, this.armies[p.id].size - away) * this.armies[p.id].worth;
+      const { size, worth, most, homes } = this.armies[p.id];
+      sum += Math.max(0, Math.min(Math.max(most, size), size + (homes * AI_SCOUT.lead) / SPAWN.every) - away) * worth;
     }
     return sum;
   }

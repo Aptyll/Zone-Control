@@ -573,6 +573,9 @@ export const AI_PUSH = {
   partnerShare: 0.56, // goes in once this share of the partner's soldiers is there, and AI_FIGHT.meetShare of its own
   collect: 12, // goes in this many seconds after a Trooper would have been there, whoever is missing...
   waitPartner: 16, // ...and this much later when the partner is coming as well
+  answer: 3, // the partner has this many seconds to say that it comes along
+  head: 12, // when it is this much closer to the target than the meeting point, it has gone in, and everybody follows
+  alonePair: 1, // an army that is close and together goes in without its partner at these odds
   close: 50, // an army that is this close to the target already, and stands together, goes straight in
   callEvery: 5, // a computer tells its computer partner this often where it goes, with the same signal that people use...
   callHolds: 12, // ...and the partner believes it for this many seconds
@@ -582,21 +585,14 @@ export const AI_PUSH = {
   view: 1.5, // on a push the army is a long column, so its own side counts this many times as far around the fight
   bold: 1.7, // while it is stronger than the enemies it can see, this many times the usual losses are fine
   /**
-   * Soldiers shoot at soldiers first, and new ones of the defenders keep coming. So at the target everybody who is not needed against them is told to shoot at
-   * the bunker: `cover` times the strength of the enemies there stays on guard.
-   */
-  breaks: 1,
-  cover: 2,
-  breakFrom: 30, // who is this close to the bunker
-  breakLeast: 5,
-  /**
-   * And everybody does, whoever is there, when the bunker falls within `soon` seconds, or when both sides are too equal for one to win (less than `even` times as
-   * strong), if that costs fewer than `price` Troopers: each of the enemies kills `killRate` a second.
+   * Soldiers shoot at soldiers first. Everybody is told to shoot at the bunker when it falls within `soon` seconds, unless that costs more than `price` Troopers:
+   * each of the enemies there kills `killRate` a second.
    */
   soon: 5,
-  even: 1.5,
   price: 40,
   killRate: 0.09,
+  breakFrom: 30, // who is this close to the bunker takes part
+  breakLeast: 5, // with fewer soldiers it does not try
   /** It turns around to save a bunker only from enemies worth this share of its army, or when the bunker is below `homeHp` or its last. Who is at home defends it. */
   turnBack: 0.9,
   homeHp: 0.3,
@@ -631,6 +627,8 @@ export const AI_SCOUT = {
   sample: 8, // learns what a soldier of an enemy is worth when it sees this many
   home: 75, // soldiers seen farther than this from a bunker do not come back in time to defend it
   person: 0.5, // how much of a person's army it counts on
+  local: 1,
+  lead: 0, // adds the soldiers that an enemy makes in this many seconds, until the army is there
   passing: 0.6, // how much soldiers of other teams count that stand at the target or on the way there
   odds: 1, // goes for a bunker when its team is this many times as strong as the soldiers it expects there...
   oddsLess: 0.02, // ...and this much less with every minute, so that a match ends...

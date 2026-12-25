@@ -91,7 +91,7 @@ describe('a push of a computer player', () => {
   });
 
   describe('at the bunker', () => {
-    /** 48 soldiers stand beside it. How many of them it tells to shoot at the bunker, and how many enemies are left by then. */
+    /** 48 soldiers stand beside it. What health it has, and how many enemies are left, when they are told to shoot at it. */
     const siege = (level: Difficulty, defenders: number, health: number) => {
       const w = field();
       bunker(w, 0, C - 37.5, C + 12.5);
@@ -100,30 +100,31 @@ describe('a push of a computer player', () => {
       inSight(w, target);
       const army = squad(w, 0, 48, target.x, target.y + 14);
       const foes = squad(w, 2, defenders, target.x, target.y - 12);
-      let [most, left] = [0, defenders];
-      play(w, [new AIController(0, level)], 40, () => {
-        const n = alive(army).filter((u) => u.order === Order.AttackStruct && u.target === target.id).length;
-        if (n > most) [most, left] = [n, alive(foes).length];
+      const storm = { health: 0, enemies: 0 };
+      play(w, [new AIController(0, level)], 45, () => {
+        if (storm.health || !target.alive || !alive(army).some((u) => u.order === Order.AttackStruct && u.target === target.id)) return;
+        storm.health = target.hp / target.maxHp;
+        storm.enemies = alive(foes).length;
       });
-      return { most, left, fell: !target.alive };
+      return { storm, fell: !target.alive };
     };
 
-    it('beats weaker defenders first, and then shoots at the bunker', () => {
-      const { most, left, fell } = siege('normal', 26, 0.5);
-      expect(most).toBeGreaterThan(20);
-      expect(left).toBeLessThan(6);
+    it('beats the defenders first', () => {
+      const { storm, fell } = siege('normal', 26, 0.5);
+      expect(storm.health).toBeLessThan(0.2);
+      expect(storm.enemies).toBeLessThan(6);
       expect(fell).toBe(true);
     });
 
     it('shoots at the bunker at once when it is about to fall, whoever defends it', () => {
-      const { most, left, fell } = siege('normal', 44, 0.1);
-      expect(most).toBeGreaterThan(35);
-      expect(left).toBeGreaterThan(20);
+      const { storm, fell } = siege('normal', 44, 0.1);
+      expect(storm.health).toBeGreaterThan(0.08);
+      expect(storm.enemies).toBeGreaterThan(30);
       expect(fell).toBe(true);
     });
 
-    it('does neither on Easy', () => {
-      expect(siege('easy', 10, 0.5).most).toBe(0);
+    it('does not on Easy', () => {
+      expect(siege('easy', 10, 0.1).storm.health).toBe(0);
     });
   });
 });
