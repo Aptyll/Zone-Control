@@ -43,7 +43,7 @@ const SIZES = { phone: [390, 844], tablet: [820, 1180], 'small laptop': [1280, 6
         await page.waitForTimeout(250);
       }
       check(`${name}: nothing sticks out sideways`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      check(`${name}: every picture is there`, await page.evaluate(() => [...document.images].every((i) => i.complete && i.naturalWidth)));
+      check(`${name}: every picture is there`, await game(page, () => [...document.images].every((i) => i.complete && i.naturalWidth)));
       check(`${name}: no errors`, !errors.length, errors.join(' | '));
       if (shots) await page.screenshot({ path: `${shots}/${name}.jpg`, type: 'jpeg', quality: 88, fullPage: true });
       await close();
