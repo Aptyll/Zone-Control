@@ -21,6 +21,8 @@
   --you-dim: color-mix(in srgb, var(--you) 45%, #14171b);
   --you-fill: color-mix(in srgb, var(--you) 20%, #1c2024);
   --console: 232px;
+  /* height of the resources at the top right; the scoreboard hangs below them */
+  --res-h: 28px;
   --ui: 1;
   --good: #7dff9a;
   --warn: #ffd23d;
@@ -86,16 +88,15 @@ kbd {
   background: linear-gradient(135deg, #c5e8f8 50%, var(--mineral) 50%); border-radius: 1px;
 }
 i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
-.sup, .nuk { display: inline-flex; margin-right: 6px; color: var(--muted); }
-.nuk { color: var(--bad); }
 
 #topleft { position: absolute; left: 10px; top: 10px; display: flex; align-items: center; gap: 4px; }
 #clock { font: 700 20px/1.2 var(--font); letter-spacing: 1px; color: #fff; font-variant-numeric: tabular-nums; }
-#resources { position: absolute; right: 10px; top: 10px; height: 42px; padding: 0 7px 0 14px; display: flex; gap: 20px; align-items: center; }
-.res { display: flex; align-items: center; font: 700 23px var(--font); color: #fff; font-variant-numeric: tabular-nums; }
-#minerals { color: var(--mineral); min-width: 48px; }
-#supply.capped { color: var(--warn); }
-#nukes-res.none { opacity: 0.4; }
+/* No plate, like the original: just the numbers over the battlefield. Each has a slot as wide as it can get, so nothing moves when it changes. */
+#resources { position: absolute; right: 12px; top: 8px; height: var(--res-h); display: flex; gap: 16px; }
+.res { display: flex; align-items: center; gap: 6px; font: 700 22px/1 var(--font); color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 0 2px #000, 0 1px 3px #000; }
+.res svg { width: 22px; height: 22px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000); }
+#minerals { min-width: 4ch; }
+#supply { min-width: calc(var(--digits, 2) * 2ch + 0.5ch); }
 #fps { font: 600 12px var(--font); color: var(--muted); }
 #fps:empty { display: none; }
 
