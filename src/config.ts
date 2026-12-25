@@ -170,8 +170,8 @@ export const GROUP = {
   shareWay: 2, // units whose targets are about this close together share one way
   keepWays: 64, // ways to different goals that are remembered, for units of each size
   passBy: 1.5, // close enough to a stop that is not the last one
-  giveUp: 0.5, // seconds: a soldier that moved less than this share of the way it could have in this time is stuck. It stops if others stand all the way to its place, or squeezes through them
-  progress: 0.25,
+  giveUp: 0.5, // seconds: a soldier that made less than this share of the way it could have in this time is stuck, and stops if others stand all the way to its place
+  stuck: 0.25,
   shoulder: 2.5, // friends standing this close together leave no room between them
   lookAhead: 25, // from this close, a soldier sees whether somebody stands on its place, and then takes the closest free one
   lookEvery: 5, // ticks
@@ -194,7 +194,8 @@ export const CROWD = {
   steps: 0.6, // share of a push that moves an idle friend; the rest slows down who walks into it
   shoved: 0.25, // the same for a friend who shoots
   keepRight: 0.25, // two who walk into each other head-on also step to their right, by this share of the push
-  squeezeFor: 1, // seconds: whoever gets nowhere, and is not after an enemy, walks right through its friends for this long, and until it is past them
+  slow: 0.7, // whoever made less than this share of the way it could have in `GROUP.giveUp`, and is not after an enemy, walks right through its friends...
+  squeezeFor: 1, // ...for this many seconds, and until it is past them
 };
 
 /** Stim (players see "Surge"): an order for Troopers and Brutes, once researched. */
