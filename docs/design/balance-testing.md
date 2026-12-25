@@ -140,6 +140,8 @@ Still off: 27 is at the late end of what the casters describe, armies hardly gro
 
 **Free for all** went the same way, 8 matches each on Normal: the first player is out after 19 game minutes instead of 41 (median), and matches end after 37 instead of 43 on average, with 23 to 58 in between. With planned attacks alone they ended after 30. No recording of the original in that mode is known.
 
+**Eight Hard computers** fill their bunkers from the start and take longer: the first team is out at 31, and matches end after 46 on average (5 matches, 35 to 64). While soldiers stayed inside for good it was 33 and 46.
+
 ### 4. New computer players against the old ones
 
 Every computer player gets better or worse together in a full match, so its length says nothing about who plays better. `tools/ai-against.ts` puts two pairs of each version into the same match:
