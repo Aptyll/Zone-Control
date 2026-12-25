@@ -135,6 +135,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-25: A player whose bunkers are gone while the partner fights on is no longer left with an empty field and dead buttons. A small panel says that the match still counts, the camera follows the partner's army, the signals still work, and leaving shows the results with the lesson first. No rule changed. Found by the partner thread. See [visuals/hud.md](visuals/hud.md#when-your-own-bunkers-are-gone).
 - 2026-12-25: Selected buildings show their real picture, a bunker with the sign of its soldiers on the roof, instead of flat icons or a soldier's face. Many buildings go into two rows in small windows (Noah: "Improve the unit display and stat display").
 - 2026-12-25: The list of controls is a picture of the player's own keyboard and mouse. It shows what the keys do with soldiers, bunkers, the Builder or the upgrades selected, and pressed keys light up in it. See [design/menus.md](design/menus.md#the-picture-of-the-controls). (Menus thread.)
 - 2026-12-25: The last card of the tutorial shows the player's first medal, half above its edge. It is the first thing a new player finishes, so it should feel like something. (Profile thread.)

@@ -16,7 +16,7 @@ export class PartnerLine {
   private readonly calm = new Calm();
   private readonly does: HTMLElement;
 
-  constructor(private readonly g: Game, private readonly partner: number, parent: HTMLElement, private readonly name: () => string) {
+  constructor(private readonly g: Game, readonly partner: number, parent: HTMLElement, private readonly name: () => string) {
     this.root.className = 'mate';
     this.root.style.setProperty('--c', TEAM[partner]);
     this.root.innerHTML = `<button class="mate-line"><b></b><span class="mate-army">${RESOURCE_ICONS.soldiers}<i></i></span><span class="mate-does"></span></button>
@@ -34,6 +34,11 @@ export class PartnerLine {
       e.preventDefault();
       g.sendMinerals(partner);
     });
+  }
+
+  /** What the partner is doing, as the line says it. */
+  get now(): Activity | null {
+    return this.calm.shown;
   }
 
   update(dt: number): void {
@@ -58,12 +63,18 @@ export class PartnerLine {
 
 const soldiers = (w: World, player: number) => w.units.filter((u) => u.alive && u.owner === player && u.type !== UT.Builder && u.type !== UT.Howitzer).length;
 
-/** Moves the camera to what a partner is doing, or to the middle of their army, or home. */
+/** Moves the camera to what a partner is doing, or to their army, or home. */
 export function lookAt(g: Game, partner: number, now: Activity | null = null): void {
-  const w = g.world;
-  const own = w.units.filter((u) => u.alive && u.owner === partner && u.type !== UT.Builder);
-  const at = now ?? (own.length ? { x: own.reduce((n, u) => n + u.x, 0) / own.length, y: own.reduce((n, u) => n + u.y, 0) / own.length } : w.structures.find((s) => s.alive && s.owner === partner));
+  const at = now ?? armyAt(g.world, partner);
   if (at) g.cam.look(at.x, at.y);
+}
+
+/** Where most of a player's soldiers are. New ones on their way there do not count for much. Without soldiers, a building. */
+export function armyAt(w: World, player: number): { x: number; y: number } | null {
+  const own = w.units.filter((u) => u.alive && u.owner === player && u.inside < 0 && u.type !== UT.Builder);
+  if (!own.length) return w.structures.find((s) => s.alive && s.owner === player) ?? null;
+  const middle = (list: number[]) => list.sort((a, b) => a - b)[list.length >> 1];
+  return { x: middle(own.map((u) => u.x)), y: middle(own.map((u) => u.y)) };
 }
 
 /** What the original's team panel lists for both partners, side by side. Rows where nobody has anything are left out. */

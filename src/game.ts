@@ -228,6 +228,11 @@ export class Game {
     return this.world.players.filter((p) => this.mine(p.id)).map((p) => p.id).sort((a, b) => Number(b === this.human) - Number(a === this.human));
   }
 
+  /** True when nobody the human commands is left in the match. A partner may still fight on, see `teamOut`. */
+  get fallen(): boolean {
+    return !this.commanded.some((p) => this.world.players[p].alive);
+  }
+
   /** Whose upgrades the upgrade card shows while the human commands two players. */
   upgradesFor = 0;
 
@@ -608,10 +613,11 @@ export class Game {
       }
       case 'eliminated': {
         const partner = ev.player !== me && this.world.allied(ev.player, me);
-        const text = ev.player === me
-          ? this.teamOut ? 'You have been eliminated' : 'Your bunkers are gone. Your partner fights on!'
-          : `${this.playerName(ev.player)} has been eliminated${partner && ev.shared > 0 ? ` and left you ${ev.shared} minerals` : ''}`;
-        this.hud?.notice(text, ev.player === me || partner ? 'bad' : 'big');
+        if (ev.player !== me) {
+          this.hud?.notice(`${this.playerName(ev.player)} has been eliminated${partner && ev.shared > 0 ? ` and left you ${ev.shared} minerals` : ''}`, partner ? 'bad' : 'big');
+        } else if (!this.fallen) {
+          this.hud?.notice('Your own bunkers are gone. You still command the army of your partner', 'bad');
+        } else this.hud?.onFall();
         this.audio?.eliminated(this.world.allied(ev.player, me));
         break;
       }

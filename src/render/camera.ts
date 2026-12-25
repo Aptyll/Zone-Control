@@ -91,6 +91,14 @@ export class Camera {
     this.clamp();
   }
 
+  /** Moves this share of the way to where `look` would go. */
+  approach(x: number, y: number, share: number): void {
+    const from = { x: this.x, y: this.y };
+    this.look(x, y);
+    this.x = from.x + (this.x - from.x) * share;
+    this.y = from.y + (this.y - from.y) * share;
+  }
+
   /** Keeps the zoom in range and the board on the screen: only a strip of the view may lie beyond its edge. */
   clamp(): void {
     const z = between(this.z, this.minZoom, this.maxZoom);
