@@ -57,9 +57,9 @@ The simulation knows nothing of it, so it must never look like anything else tha
 4. **At most 1.6 times the triangles of its unit** at each level of detail. A test checks it.
 5. **From far away it is the plain model.** Under 11 pixels per world unit nobody can tell them apart, so the armor is not drawn there.
 
-How it is drawn: every special skin that somebody wears is one more layer of units, with the shaders, the movements and the instance data of its unit. That is two draw calls, one of them for shadows. Its files, about 1.5 MB, are only downloaded when a player in the match wears it or somebody looks at it. Until they are here, and if they never come, the units wear the standard look. The studio waits for them: a picture stays empty, the crate does not fall yet, and on the Collection page the unit keeps its old look a moment longer.
+How it is drawn: every special skin that somebody wears is one more layer of units, with the shaders, the movements and the instance data of its unit. That is two draw calls, one of them for shadows. Its files, about 1.6 MB, are only downloaded when a player in the match wears it or somebody looks at it. Until they are here, and if they never come, the units wear the standard look. The studio waits for them: a picture stays empty, the crate does not fall yet, and on the Collection page the unit keeps its old look a moment longer.
 
-Measured for the Knight: team at most 0.27, type at most 0.55, contrast at least 0.86, at zoom 11, 14 and 22. In the heavy scene (`WEAR=knight node tools/perf-scene.cjs`, zoom 14, 730 units, all four armies in Knight armor) 42 draw calls and 3 ms of script for the view, the same as without, and 12% more triangles. Not measured on a real graphics card.
+Measured for the Knight: team at most 0.33, type at most 0.55, contrast at least 0.87, at zoom 11, 14 and 22. In the heavy scene (`WEAR=knight node tools/perf-scene.cjs`, zoom 14, 730 units, all four armies in Knight armor) 42 draw calls and 3 ms of script for the view, the same as without, and 12% more triangles. Not measured on a real graphics card.
 
 ### Add a special skin
 
