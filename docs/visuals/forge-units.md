@@ -57,3 +57,7 @@ Buildings get the same treatment, with the same lamps and the same two squares: 
 ## Readability from above
 
 Judge changes at play zoom (14) and fully zoomed out (about 5), on a dark floor, not in close-ups. Bodies there are 5 to 25 pixels tall, so team color has to sit on surfaces that face up. `far` in `style.ts` lifts paint and metal as the camera pulls back, and `farTint` turns bare metal to the team color on the full board. Nothing on a unit glows. Below zoom 12, `farLook` gives each type its own pattern: Trooper with a short pale rifle, Raider a clean bright chevron, Brute bright blocks around dark gaps, Sniper one long pale line (its rifle is drawn thicker there; the body keeps its size). Check it with the `types` scene of `tools/arena-shot.cjs`. Bodies darken, lose most of their team color, and never lie more than `crowd` deep in one spot. Health bar size and height are `healthBar` in `src/render/three/style.ts`; the fills are `HEALTH` in `src/render/palette.ts`.
+
+## Calm at play zoom
+
+At the player's normal zoom a soldier is about 35 pixels, and pale metal next to team paint every two pixels made a crowd sparkle. `FORGE_UNITS.calm` darkens bare metal, softens the fine relief and lets metal that faces up take some team color, so a body is one mass of color with dark limbs. It is gone when the camera is close, and skins take part of it (about 40% at zoom 14), so no skin sparkles more than the standard look. A Howitzer gets much less team color on its metal, because with as much as a soldier it looked like blue plastic.

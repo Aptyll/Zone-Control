@@ -139,6 +139,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-25: At normal play zoom soldiers and Howitzers have darker metal and fewer tiny highlights, so each reads as one shape in a crowd. Skins take part of it, models and close-ups are unchanged. Two fresh critics named this. (Arena thread.)
 - 2026-12-25: The landing page, the loading screen and the page for wrong addresses have the game's calmer blue. Since the match HUD got it, the name and the main button changed color between the page and the menu. A test now compares the colors. (Landing page thread, following the HUD thread.)
 - 2026-12-25: Smoke is cool charcoal in place of brown, gunfire lights a smaller and whiter spot, and a fallen bunker burns dark within a second. The fresh critic saw grime and rust in all three. Looks only. (Arena thread.)
 - 2026-12-25: Three skins had the names of animals: Tiger, Hawk and Dragonscale are called Warpaint, Slipstream and Scale Mail now, because Noah does not like animals as pictures. They look the same, and whoever has one keeps it.
