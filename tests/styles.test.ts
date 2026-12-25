@@ -48,7 +48,13 @@ describe('style files', () => {
     expect(fights({ [BASE]: '.button { color: red; }', 'b.css': '.b .button { color: blue; } @keyframes in { from { top: 0; } 50% { top: 1px; } }' })).toEqual([]);
   });
 
-  it('do not change the elements of another file. Give your class a name of its own, or name the place first: `.my-page .row`', () => {
-    expect(fights(Object.fromEntries(files('src').map((f) => [f, readFileSync(f, 'utf8')])))).toEqual([]);
+  // the landing page is a page of its own and shares only the player's picture with the game
+  it.each<[string, (file: string) => boolean]>([
+    ['the game', (f) => !f.startsWith('src/landing/')],
+    ['the landing page', (f) => f.startsWith('src/landing/') || f === 'src/collection/collection.css'],
+  ])('of %s do not change the elements of another file. Give your class a name of its own, or name the place first: `.my-page .row`', (_, onPage) => {
+    const page = files('src').filter(onPage);
+    expect(page.length).toBeGreaterThan(1);
+    expect(fights(Object.fromEntries(page.map((f) => [f, readFileSync(f, 'utf8')])))).toEqual([]);
   });
 });

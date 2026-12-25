@@ -134,6 +134,58 @@ describe('armies', () => {
     for (const id of ids) expect(farFrom(w, id, 90, 138)).toBeLessThan(14);
   });
 
+  it('go around somebody who stands right at the corner of a building', () => {
+    const w = quietWorld();
+    w.addStructure(0, ST.Bunker, 62.75, 62.75, true);
+    const gun = w.spawnUnit(0, UT.Howitzer, 57, 57)!;
+    w.issue({ t: 'deploy', player: 0, units: [gun.id], on: true }); // nobody can push it when it is dug in
+    run(w, 5);
+    const ids = army(w, 5, 75, 57);
+    move(w, ids, 57, 75);
+    run(w, 9);
+    for (const id of ids) expect(farFrom(w, id, 57, 75)).toBeLessThan(6);
+  });
+
+  it('chase an enemy around a building', () => {
+    const w = quietWorld();
+    const s = w.addStructure(0, ST.Bunker, 100, 60, true);
+    const enemy = w.spawnUnit(1, UT.Brute, 100, 40)!;
+    enemy.hold = true;
+    const ids = army(w, 5, 100, 80);
+    w.issue({ t: 'attack', player: 0, units: ids, target: enemy.id, isStruct: false });
+    run(w, 10);
+    expect(ids.filter((id) => !w.units[id].vx && !w.units[id].vy).length).toBe(5);
+    for (const id of ids) expect(w.units[id].y).toBeLessThan(s.y);
+  });
+
+  it('go on to where they were sent after a chase, guns too', () => {
+    const w = quietWorld();
+    w.addStructure(0, ST.Sensor, 75.25, 115.25, true);
+    const gun = w.spawnUnit(0, UT.Howitzer, 60, 140)!;
+    move(w, [gun.id], 130, 140, true);
+    const enemy = w.spawnUnit(1, UT.Brute, 90, 117)!; // from the road it is just out of range
+    enemy.hold = true;
+    let aside = 0;
+    for (let i = 0; i < 20 * SIM_HZ; i++) {
+      w.step();
+      aside = Math.max(aside, 140 - gun.y);
+    }
+    expect(enemy.alive).toBe(false);
+    expect(aside).toBeGreaterThan(0.2);
+    expect(farFrom(w, gun.id, 130, 140)).toBeLessThan(0.1);
+  });
+
+  it('stop in front of a place that they do not fit into', () => {
+    const w = quietWorld();
+    // four bunkers around a yard: the gaps between them are too narrow for a Brute
+    for (const [x, y] of [[90.25, 60.25], [99.75, 60.25], [109.25, 60.25], [90.25, 69.75], [109.25, 69.75], [90.25, 79.25], [99.75, 79.25], [109.25, 79.25]]) w.addStructure(0, ST.Bunker, x, y, true);
+    const ids = army(w, 6, 60, 70, [UT.Brute]);
+    move(w, ids, 99.75, 69.75);
+    run(w, 15);
+    expect(walking(w, ids)).toBe(0);
+    for (const id of ids) expect(w.units[id].x).toBeLessThan(86);
+  });
+
   it('of any size pick up the crystal they are sent to, also next to a wall', () => {
     for (const [x, y] of [[90, 130], [82.6, 136], [100, 197]]) {
       for (const n of [1, 2, 3, 4, 7, 12, 30]) {

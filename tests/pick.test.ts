@@ -12,6 +12,8 @@ const KY = Math.sin(Math.PI / 3); // the camera's tilt
 let w: World;
 let g: Game;
 let selected: Set<number>;
+/** Partners who share control. */
+let sharing: number[];
 
 /** Just enough of a game: player 0 looks at the board through a tilted camera, and soldiers stand 2.2 high on the screen. */
 beforeEach(() => {
@@ -19,9 +21,10 @@ beforeEach(() => {
   const cam = new Camera();
   cam.ky = KY;
   selected = new Set();
+  sharing = [];
   const has = (builder: boolean) => () => [...selected].some((id) => (w.units[id].type === UT.Builder) === builder);
   g = {
-    world: w, cam, human: 0, mine: (p: number) => p === 0,
+    world: w, cam, human: 0, mine: (p: number) => p === 0, may: (p: number) => p === 0 || sharing.includes(p),
     unitVisible: () => true, structVisibility: () => 1,
     selectionHasArmy: has(false), selectionHasBuilder: has(true),
     view: { unitRise: () => 2.2, roofRise: () => 1.2 },
@@ -110,5 +113,18 @@ describe('what a click would do', () => {
     // touching the head is enough
     const below = put(72, 90 + 2.1 / KY);
     expect(inBox(g, box).units).toEqual([soldier.id, below.id]);
+  });
+
+  it('takes the army of a partner who shares control, but the own one first', () => {
+    const box = { x0: 70, y0: 70, x1: 90, y1: 90 };
+    const theirs = [put(74, 74, 1).id, put(76, 74, 1).id];
+    const post = w.addStructure(1, ST.Bunker, 82, 82, true);
+    expect(inBox(g, box)).toEqual({ units: [], structs: [] });
+    expect([ownUnitAt(g, 74, 74), targetAt(g, 74, 74, 'normal')]).toEqual([null, null]);
+    sharing = [1];
+    expect(inBox(g, box)).toEqual({ units: theirs, structs: [] });
+    expect([ownUnitAt(g, 74, 74)?.id, ownStructureAt(g, 82, 82)?.id, targetAt(g, 74, 74, 'normal')]).toEqual([theirs[0], post.id, w.units[theirs[0]]]);
+    const own = put(78, 74);
+    expect(inBox(g, box)).toEqual({ units: [own.id], structs: [] });
   });
 });

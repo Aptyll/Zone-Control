@@ -3,8 +3,9 @@
 // PROFILE is a file made by tools/sample-profile.ts. Without it, the long history is skipped.
 const fs = require('fs');
 const { chromium } = require('playwright');
+const gameUrl = require('./game-url.cjs');
 (async () => {
-  const url = process.argv[2] || 'http://localhost:5173/';
+  const url = gameUrl(process.argv[2]);
   const dir = process.argv[3];
   const { W = 1440, H = 900, RENDERER = '2d', PROFILE } = process.env;
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -18,7 +19,7 @@ const { chromium } = require('playwright');
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     await page.route('**/seed', (r) => r.fulfill({ contentType: 'text/html', body: '' }));
-    await page.goto(`${url}seed`);
+    await page.goto(new URL('seed', url).href);
     await page.evaluate((s) => { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); }, store);
     const open = async () => {
       await page.goto(`${url}?renderer=${RENDERER}`);
@@ -35,6 +36,7 @@ const { chromium } = require('playwright');
   check('a new player already has a name', /^\w+ \w+$/.test(corner), corner);
   await page.click('.menu-player');
   check('the corner opens the profile, which offers a first match', await page.isVisible('.first-match .big-btn') && (await text('.me-name h2')) === corner);
+  check('and six first steps to take', (await count('.milestone')) === 6 && (await count('.milestone.reached')) === 0);
   await shot('1-new-player');
   await page.click('.me-name button');
   await page.keyboard.type('Robin');
@@ -59,7 +61,15 @@ const { chromium } = require('playwright');
     for (const s of w.structures) if (s.alive && s.owner > 1 && s.type === 0) w.destroyStruct(s, 0);
   });
   await page.waitForSelector('.screen-card.end');
+  await page.waitForTimeout(800); // the medals come in one after the other
   await shot('2-end-screen');
+  const inView = async (sel) => { const b = await page.locator(sel).first().boundingBox(); return b.y >= 0 && b.y + b.height <= +H; };
+  check('the end screen shows the milestones of the match, and the way on stays in view', (await count('.end-medals .medal')) === 3 && await inView('#again-btn'));
+  await page.click('.end-medals button');
+  const reached = () => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('zc-milestones'))).length);
+  check('they lead to all milestones', (await count('.milestone')) > 20 && (await count('.milestone.reached')) === await reached(), await reached());
+  await shot('2b-milestones');
+  await page.keyboard.press('Escape');
   await page.click('.end-match');
   check('the end screen leads to the details', await page.isVisible('.match-head.won') && (await count('.board [data-player]')) === 8);
   await page.keyboard.press('Escape');
@@ -106,12 +116,19 @@ const { chromium } = require('playwright');
     check('Back returns to the same place in the list', Math.abs(after - before) < 3, { before, after });
     await page.click('[data-tab="stats"]');
     await shot('7-statistics');
-    check('the statistics agree with the list', (await text('.stat b')).startsWith(`${all.filter((m) => m.result === 'won').length} of `));
+    check('the statistics agree with the list', (await text('.stat-tile b')).startsWith(`${all.filter((m) => m.result === 'won').length} of `));
+    await page.click('.me-card h3 .link-btn');
+    await shot('7b-milestones');
+    check('milestones from before are there, with the way to their matches', (await count('.milestone.reached')) > 5);
+    await page.click('button.milestone');
+    check('which opens the match', await page.isVisible('.match-head'));
+    await page.keyboard.press('Escape');
+    check('and Back returns to the milestones', await page.isVisible('.milestones'));
     const wide = await page.evaluate(() => { const m = document.querySelector('#menu main'); return m.scrollWidth - m.clientWidth; });
     check('nothing sticks out of the window', wide <= 0, wide);
 
     // -------------------------------------------------------------- the same player on another computer
-    const [saved] = await Promise.all([page.waitForEvent('download'), page.click('.me footer button >> nth=0')]);
+    const [saved] = await Promise.all([page.waitForEvent('download'), page.click('.me-card footer button >> nth=0')]);
     const file = await saved.path();
     check('a copy is saved with a name and a date', /^\w+(-[\p{L}\p{N}]+)+-\d{4}-\d\d-\d\d\.json$/u.test(saved.suggestedFilename()), saved.suggestedFilename());
     const name = await text('.me-name h2');
@@ -130,7 +147,8 @@ const { chromium } = require('playwright');
     await shot('8-load-a-copy');
     await page.click('.copy-card .big-btn');
     const got = await page.evaluate(() => JSON.parse(localStorage.getItem('zc-matches')).length);
-    check('and brings everything back', got === all.length && (await text('.me-name h2')) === name && (await text('.menu-player b')) === name, { got });
+    const medals = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('zc-milestones'))).length);
+    check('and brings everything back', got === all.length && medals > 5 && (await text('.me-name h2')) === name && (await text('.menu-player b')) === name, { got });
   }
   check('no errors in the console', !errors.length, errors);
   await browser.close();

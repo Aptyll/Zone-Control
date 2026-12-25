@@ -1,0 +1,100 @@
+"""Pictures of the buildings for the command card and the selection panel, ready to be tinted in the browser.
+
+    npx tsx tools/building-shapes.ts /tmp/shapes          (in the repository: the shapes the game itself builds)
+    python portrait.py [name ...] [--shapes /tmp/shapes] [--res 256] [--spp 96] [--out folder]
+
+Without names it makes all of them. They get the lamps, the camera and the two-square format of the unit portraits
+(../units/portrait.py), so units and buildings look like one set.
+"""
+import argparse, math, os, sys, tempfile
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '../units'))
+import bpy
+import numpy as np
+from mathutils import Vector
+import materials, portrait, preview
+
+OUT = os.path.normpath(os.path.join(HERE, '../../../public/forge/buildings/portraits'))
+# where the camera looks, how wide the picture is, and from where, in the units the models were made in
+SHOTS = {
+    'bunker': dict(at=(0, 0, 1.05), width=7.9, az=-24, el=36),
+    'elite': dict(at=(0, 0, 1.05), width=7.9, az=-24, el=36),
+    'depot': dict(at=(0, 0, .6), width=5.9, az=-32, el=36),
+    'sensor': dict(at=(.1, 0, 1.72), width=5.1, az=-26, el=20),
+    'shield': dict(at=(0, 0, .75), width=4.5, az=-28, el=32),
+    'turret': dict(at=(.05, -.02, .85), width=6.1, az=-26, el=30),
+}
+PLAIN, PAINT, LIGHT, TEAM_LIGHT, METER, SYMBOL, GEM, SLIT = range(8)  # KIND in src/render/three/arena/pieces.ts
+SIZE = 2.6  # the lamps were set for a unit about this much smaller than a building
+
+
+def load(path):
+    """Corners as the game has them (y up, front to +z), turned so the front looks along +x like a unit. The roof symbol is left out."""
+    a = np.fromfile(path, np.float32).reshape(-1, 3, 10)
+    a = a[a[:, 0, 9].round() != SYMBOL].reshape(-1, 10)
+    turn = lambda v: v[:, [2, 0, 1]]
+    return turn(a[:, 0:3]), turn(a[:, 3:6]), a[:, 6:9], a[:, 9].round().astype(int)
+
+
+def model(s, path):
+    at, normal, color, kind = load(path)
+    n = len(at)
+    me = bpy.data.meshes.new('building')
+    me.from_pydata(at.tolist(), [], np.arange(n).reshape(-1, 3).tolist())
+    paint = kind == PAINT
+    lamp = np.isin(kind, (TEAM_LIGHT, METER))
+    lit = np.isin(kind, (LIGHT, SLIT)) | lamp
+    look = np.where(paint[:, None], .62, color)
+    look[lit] = 0
+    glow = np.zeros_like(color)
+    glow[kind == LIGHT] = color[kind == LIGHT]
+    glow[lamp] = color[lamp] * .75
+    glow[kind == SLIT] = np.array(materials.lin('#e08a3a')[:3]) * .7
+    for name, v in (('look', look), ('glow', glow), ('team', np.repeat((paint | lamp)[:, None].astype(np.float32), 3, 1))):
+        rgba = np.concatenate([v, np.ones((n, 1), np.float32)], 1).astype(np.float32)
+        me.color_attributes.new(name, 'FLOAT_COLOR', 'POINT').data.foreach_set('color', rgba.ravel())
+    me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool))
+    me.normals_split_custom_set_from_vertices(normal.tolist())
+    ob = bpy.data.objects.new('building', me)
+    s.collection.objects.link(ob)
+    m = bpy.data.materials.new('building')
+    m.use_nodes = True
+    N, L = m.node_tree.nodes, m.node_tree.links
+    bsdf, end = N['Principled BSDF'], N['Material Output']
+
+    def attribute(name):
+        t = N.new('ShaderNodeVertexColor')
+        t.layer_name = name
+        return t.outputs[0]
+    L.new(attribute('look'), bsdf.inputs['Base Color'])
+    L.new(attribute('glow'), bsdf.inputs['Emission Color'])
+    bsdf.inputs['Emission Strength'].default_value = 1.1
+    bsdf.inputs['Roughness'].default_value = .46
+    bsdf.inputs['Metallic'].default_value = .2
+    soft = N.new('ShaderNodeBevel')  # edges catch the light, like on the units
+    soft.inputs['Radius'].default_value = .035
+    L.new(soft.outputs[0], bsdf.inputs['Normal'])
+    flat = N.new('ShaderNodeEmission')
+    L.new(attribute('team'), flat.inputs[0])
+    me.materials.append(m)
+    return lambda: L.new(flat.outputs[0], end.inputs['Surface'])
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('names', nargs='*'); ap.add_argument('--shapes', default='/tmp/shapes')
+    ap.add_argument('--res', type=int, default=256); ap.add_argument('--spp', type=int, default=96)
+    ap.add_argument('--out', default=OUT)
+    a = ap.parse_args()
+    for name in a.names or SHOTS:
+        S = SHOTS[name]
+        s = preview.reset()
+        to_mask = model(s, f'{a.shapes}/{name}.f32')
+        portrait.lights(s, SIZE)
+        preview.VIEWS['portrait'] = (S['az'], S['el'])
+        preview.camera(s, 'portrait', Vector(S['at']), S['width'])
+        portrait.sheet(s, to_mask, a.res, a.spp, f'{a.out}/{name}.webp', shade=False)
+
+
+if __name__ == '__main__':
+    main()

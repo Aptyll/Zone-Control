@@ -13,7 +13,7 @@ const ICONS = {
   // orders
   move: '<circle cx="12" cy="12" r="2.6"/><path d="M9.5 3l2.5 2.5L14.5 3M9.5 21l2.5-2.5 2.5 2.5M3 9.5L5.5 12 3 14.5M21 9.5L18.5 12l2.5 2.5"/>',
   attack: '<circle cx="12" cy="12" r="6.5" stroke-dasharray="6.8 3.41" stroke-dashoffset="8.5"/><path d="M12 2.5v6M12 15.5v6M2.5 12h6M15.5 12h6"/>',
-  stop: '<path class="f" d="M7 7h10v10H7z"/>',
+  stop: '<path class="f" d="M5.5 5.5h13v13h-13z"/>',
   hold: '<path d="M12 3.5V14M7.5 10l4.5 4.5 4.5-4.5M4.5 19.5h15"/>',
   patrol: '<path d="M3.5 8.5h15L15 5M20.5 15.5h-15L9 19"/>',
   stim: '<path d="M13.5 3L6 13.5h5L10 21l8-11h-5.5z"/>',
@@ -55,6 +55,9 @@ const ICONS = {
   splash: '<circle class="f" cx="12" cy="12" r="2.2"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="9" stroke-dasharray="3.5 3.57"/>',
   // a mouse with its right button lit
   rightClick: '<rect x="5.5" y="2.5" width="13" height="19" rx="6.5"/><path d="M12 2.5V10M5.5 10h13"/><path class="f" d="M12 2.5a6.5 6.5 0 0 1 6.5 6.5v1H12z"/>',
+  // small signs in the corner of an order
+  lock: '<path d="M7 10.5V8a5 5 0 0 1 10 0v2.5"/><path class="f" d="M5 10.5h14v10H5z"/>',
+  repeat: '<path d="M5 11.5a7 7 0 0 1 12.2-4.2l2.3 2.2M19 12.5a7 7 0 0 1-12.2 4.2l-2.3-2.2M19.5 4.5v5h-5M4.5 19.5v-5h5"/>',
   // scoreboard: three places, and a bar to shrink it
   scores: '<path d="M3.5 20.5V13h5.6v7.5M9.2 20.5v-15h5.6v15M14.8 20.5V10h5.7v10.5M2.5 20.5h19"/>',
   minimize: '<path d="M5.5 12h13"/>',

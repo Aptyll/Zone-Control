@@ -60,7 +60,7 @@ async function startServer() {
   const server = await createServer({ root: ROOT, logLevel: 'error', server: { port: 0, strictPort: false } });
   await server.listen();
   const addr = server.httpServer.address();
-  return { server, url: `http://localhost:${addr.port}/` };
+  return { server, url: `http://localhost:${addr.port}/play` };
 }
 
 const log = (...m) => console.log('[capture]', ...m);
