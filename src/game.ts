@@ -73,6 +73,8 @@ export class Game {
   /** Somebody else's soldier or building that the player clicked to see its numbers. The selection stays, and orders still go to it. */
   looked: Unit | Structure | null = null;
   readonly groups = new OwnGroups();
+  /** The places the player kept for the camera, by the key that goes there (`SPOTS`). */
+  readonly spots = new Map<string, { x: number; y: number }>();
   /** What the next click would hit, or what the box being dragged would select. The views mark it. */
   readonly pointed = { kind: 'go' as OrderKind, units: new Set<number>(), structs: new Set<number>() };
   /** In a mixed selection: the unit type whose orders the command card shows (Tab), or null for all of them. */
@@ -231,6 +233,11 @@ export class Game {
     return this.world.players.filter((p) => this.mine(p.id)).map((p) => p.id).sort((a, b) => Number(b === this.human) - Number(a === this.human));
   }
 
+  /** Ending the match now would be a loss: other people play it too, or it has gone on for a while, and it is not decided yet. */
+  get atStake(): boolean {
+    return this.playing && !this.scenario && this.world.winner < 0 && !this.teamOut && (!!this.online || this.world.time >= CONTROLS.askAfter);
+  }
+
   /** True when nobody the human commands is left in the match. A partner may still fight on, see `teamOut`. */
   get fallen(): boolean {
     return !this.commanded.some((p) => this.world.players[p].alive);
@@ -283,6 +290,7 @@ export class Game {
     this.selStructs.clear();
     this.looked = null;
     this.groups.clear();
+    this.spots.clear();
     this.toldDeploy = false;
     this.subgroup = null;
     this.effects.n = 0;
@@ -959,14 +967,23 @@ export class Game {
     return [...this.selection].filter((id) => this.world.units[id].type !== UT.Builder);
   }
 
-  /** Shows where the selection is, or the player's bunkers: the place with most of it, and further on the `step`-th after that. */
+  /** Shows where the selection is, or the player's bunkers. */
   centerOnSelection(step = 0): void {
     const w = this.world;
-    const units = [...this.selection].map((id) => w.units[id]);
-    const structs = this.selStructs.size ? [...this.selStructs].map((id) => w.structures[id])
-      : units.length ? [] : w.structures.filter((s) => s.alive && this.mine(s.owner) && s.type === ST.Bunker);
+    if (this.selection.size) this.showThe([...this.selection].map((id) => w.units[id]), step);
+    else if (this.selStructs.size) this.showThe([...this.selStructs].map((id) => w.structures[id]), step);
+    else this.showBunkers(step);
+  }
+
+  /** StarCraft II's key for looking after the base: whoever is selected stays selected. */
+  showBunkers(step = 0): void {
+    this.showThe(this.world.structures.filter((s) => s.alive && this.mine(s.owner) && s.type === ST.Bunker), step);
+  }
+
+  /** The camera goes to the place with most of these, and further on to the `step`-th after that. */
+  private showThe(things: Array<Unit | Structure>, step: number): void {
     const seen = this.cam.visible();
-    const all = places([...units, ...structs], Math.min(seen.x1 - seen.x0, seen.y1 - seen.y0) / 2, w.tick);
+    const all = places(things, Math.min(seen.x1 - seen.x0, seen.y1 - seen.y0) / 2, this.world.tick);
     if (all.length) this.cam.look(all[step % all.length].x, all[step % all.length].y);
   }
 

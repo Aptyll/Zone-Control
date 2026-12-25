@@ -86,6 +86,12 @@ export class Camera {
     return { ...this.bounds(), y1: this.wy(this.h - this.covered) };
   }
 
+  /** The place in the middle of that. */
+  middle(): { x: number; y: number } {
+    const { x0, y0, x1, y1 } = this.visible();
+    return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
+  }
+
   /** Shows a place in the middle of what the player can see. */
   look(x: number, y: number): void {
     this.x = x;
