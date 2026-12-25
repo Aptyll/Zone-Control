@@ -173,6 +173,8 @@ button.slab.words { display: flex; align-items: center; justify-content: center;
 /* No bar and no shade: slabs on the battlefield. Its height is what they cover in the middle, and the camera centers above that. */
 #console { position: absolute; left: 0; right: 0; bottom: 0; height: var(--console); pointer-events: none !important; }
 #minimap-wrap { position: absolute; z-index: 1; left: var(--foot); bottom: var(--foot); padding: 4px; line-height: 0; }
+/* a tip or help with an order lies on the tabs, right beside its corner (#low in news.css) */
+#hud.lid #minimap-wrap { --tr: 0px; }
 /* the clock and the signals stand on the minimap */
 #mapbar { position: absolute; left: var(--foot); bottom: calc(var(--foot) + var(--map)); display: flex; }
 #mapbar > :last-child, #mapbar > :has(+ [hidden]) { --tr: var(--cut); }
@@ -388,13 +390,15 @@ button:disabled { opacity: 0.45; cursor: default; }
 #device-note button:hover { color: var(--text); }
 
 /* ---------- guidance for new players ---------- */
-/* what a tip talks about: four corners light up, breathe three times and stay */
-.slab.tip-glow:not(.on) {
-  --l: linear-gradient(#eef2f6, #eef2f6) no-repeat;
-  --ring: var(--l) 0 0 / 11px 11px, var(--l) 100% 0 / 11px 11px, var(--l) 100% 100% / 11px 11px, var(--l) 0 100% / 11px 11px;
-}
-.slab.tip-glow::after { animation: tipGlow 1s ease-in-out 6 alternate; }
-.tip-glow:not(.slab) { animation: tipGlow 1s ease-in-out 6 alternate; }
+/*
+ * A tip says what to press, and that key is lit: among its words, and on the tab or the order that it presses. One that has
+ * done its work goes dim and the next one lights up. It breathes three times and stays.
+ */
+#hud kbd.next { color: #0e1114; background: #dee6f0; border-color: #dee6f0; animation: nextKey 0.8s ease-in-out 6 alternate; }
+#hud kbd.spent { color: #77818c; border-color: #2b3138; }
+@keyframes nextKey { to { background: #8d98a5; border-color: #8d98a5; } }
+/* what it talks about when that is no key, like the supply: it breathes */
+.tip-glow { animation: tipGlow 1s ease-in-out 6 alternate; }
 @keyframes tipGlow { from { opacity: 1; } to { opacity: 0.25; } }
 .goal-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 12px 0 8px; }
 .goal-card { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--key); border: 1px solid var(--seam); border-radius: 3px; text-align: left; font-size: 17px; line-height: 1.3; text-wrap: balance; }

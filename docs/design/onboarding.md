@@ -35,7 +35,7 @@ Built in `src/menu/` ([menus.md](menus.md)).
 
 ## In-match help
 
-**Tips** (`src/ui/tips.ts`, numbers in `TIPS` in `src/config.ts`). One at a time, right on top of the tabs and as wide as they are. Each waits for its moment, and for the news at the top of the screen to be over, and closes when the player does what it says. A tip that was learned never returns, also not in later matches. The highlighted part of the screen is the one it talks about. The list is in order of priority:
+**Tips** (`src/ui/tips.ts`, numbers in `TIPS` in `src/config.ts`). One at a time, right on top of the tabs and as wide as they are. Each waits for its moment, and for the news at the top of the screen to be over, and closes when the player does what it says. A tip that was learned never returns, also not in later matches. The key to press next is lit, among its words and on the screen, and what it talks about without a key (the supply, the partner) breathes three times. The list is in order of priority:
 
 | Tip | Appears when | Closes when |
 | --- | --- | --- |
@@ -89,7 +89,8 @@ Rules for tips:
 
 - At most one on screen. An urgent one takes the place of a calmer one, which can come back.
 - A picture of what it is about stands in front (`about`), so that a tip can be guessed before it is read. An enemy's bunker has an enemy's color.
-- At most 125 letters, which is two lines. A test checks it. Only the explanation of a lost fight may have three, because the player has a quiet moment then. Until 2026-12-25 many tips had three or four, and nobody reads that in a fight.
+- Say what to press and what it brings, and nothing else. Best is one line, about 60 letters. 105 is the most, which is two lines, and a test checks it. Only the explanation of a lost fight may have three, because the player has a quiet moment then. Until 2026-12-25 many tips had three or four, and nobody reads that in a fight.
+- Name the keys in the order they are pressed. The one to press next lights up, in the tip and on the screen ([hud.md](../visuals/hud.md#slabs)).
 - A tip that is no longer true goes away (`still`): "You have minerals to spend" once they are spent.
 - Never over the minimap, the selection panel, the command grid or the center of the screen.
 - Name keys with the tokens from `src/settings/keys.ts`, so they follow the player's own hotkeys.

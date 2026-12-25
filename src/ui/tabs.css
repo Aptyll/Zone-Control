@@ -16,8 +16,12 @@
 
 .tab[data-mood='idle'] b { color: var(--warn); }
 .tab[data-mood='none'] .ico, .tab[data-mood='none'] .name { opacity: 0.45; }
+/* a bunker under fire that the player does not see: losing it can lose the match */
 .tab[data-mood='alarm'] { --mood: var(--alarm); --lit: 60%; animation: trouble 0.6s; }
 .tab[data-mood='alarm'] .name { color: #f3dcd9; }
+/* soldiers in a fight that the player does not see: that is so half of the time, so it is only a line */
+.tab[data-mood='fight'] { --tint: linear-gradient(#b04842 0 0) 0 0 / 100% 3px no-repeat, linear-gradient(color-mix(in srgb, var(--you) var(--lit), transparent) 0 0); }
+.tab.on[data-mood='fight'] { --ring: linear-gradient(#b04842 3px, var(--you) 0); }
 .tab[data-tab='5'][data-mood='none'] { display: none; }
 /* nothing is selected, so they end below, too */
 #tabs:has(~ #selpanel.hidden) > [data-cut~='tr'] { --br: var(--cut); }

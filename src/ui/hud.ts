@@ -1,5 +1,5 @@
 import {
-  NUKE, ST, STRUCT_STATS, TIPS, type Difficulty, type Mode, type UnitType,
+  ST, STRUCT_STATS, TIPS, type Difficulty, type Mode, type UnitType,
 } from '../config';
 import type { Game } from '../game';
 import type { Mode as Order } from '../input/input';
@@ -33,7 +33,7 @@ import { ReplayBar } from '../replay/bar';
 import { TeamHud } from '../team/hud';
 import { SIGNAL_WORDS } from '../team/signals';
 import { Counter, cardHead, quoted } from './parts';
-import { TipEngine, forgetTips, type Subject } from './tips';
+import { TipEngine, forgetTips, nextKey, type Subject } from './tips';
 import { Tooltip } from './tooltip';
 
 /** The sign for every `data-icon`: units by their type, buildings by theirs. */
@@ -62,7 +62,8 @@ export class Hud {
   /** From this many real seconds on, the tip has been read. */
   private tipRead = 0;
   private tipShown: TipEngine['current'] = null;
-  private glowing: Element[] = [];
+  /** What has a light from a tip right now, by the name of the class. */
+  private lit = new Map<string, Element[]>();
   private towerMine = false;
   private towerFor = 0;
   private noticeKeys = new Map<string, number>();
@@ -430,7 +431,9 @@ export class Hud {
       }
     }
     this.el.hint.classList.toggle('read', !!tip && this.tipFor > this.tipRead);
-    this.root.classList.toggle('lid', !!tip || !this.el.modebar.classList.contains('hidden'));
+    const lid = !!tip || !this.el.modebar.classList.contains('hidden');
+    this.root.classList.toggle('lid', lid);
+    this.g.minimap.square = lid;
     this.showGlow();
     if (tip && this.tipFor >= 0 && this.tipFor < TIPS.pingFor && Math.floor(this.tipFor / TIPS.pingEvery) !== Math.floor((this.tipFor - dt) / TIPS.pingEvery)) {
       for (const p of this.tips.pings(this.g.world)) this.g.pings.push({ ...p, age: 0 });
@@ -449,13 +452,35 @@ export class Hud {
     return { picture: s.show, color: TEAM[s.foe && foe ? foe.id : human] };
   }
 
-  /** Lights the button a tip talks about. The console redraws its buttons, so look them up every time. */
+  /**
+   * Lights what a tip talks about, and the key to press next: among its words and on the tab or the order that it presses.
+   * The console redraws its buttons, so look them up every time. Nothing is lit while help with an order stands in the tip's place.
+   */
   private showGlow(): void {
-    const find = this.tipShown?.def.glow;
-    const glow = find ? [...document.querySelectorAll(find)] : [];
-    for (const e of this.glowing) if (!glow.includes(e)) e.classList.remove('tip-glow');
-    for (const e of glow) e.classList.add('tip-glow');
-    this.glowing = glow;
+    const tip = this.el.modebar.classList.contains('hidden') ? this.tipShown?.def : undefined;
+    const keys = tip ? [...this.el.hint.querySelectorAll<HTMLElement>('kbd')] : [];
+    const next = nextKey(keys.map((k) => k.dataset.does ?? ''), (id) => this.isDone(id));
+    keys.forEach((k, i) => k.classList.toggle('spent', next < 0 || i < next));
+    const { does } = keys[next]?.dataset ?? {};
+    const button = does && (GroupTabs.has(does) ? GroupTabs.selector(does) : OrderButtons.selector(does));
+    this.light('next', [...(keys[next] ? [keys[next]] : []), ...(button ? this.root.querySelectorAll(`${button} > kbd`) : [])]);
+    this.light('tip-glow', tip?.glow ? [...document.querySelectorAll(tip.glow)] : []);
+  }
+
+  /** These elements have the class, and no others. */
+  private light(name: string, all: Element[]): void {
+    for (const e of this.lit.get(name) ?? []) if (!all.includes(e)) e.classList.remove(name);
+    for (const e of all) e.classList.add(name);
+    this.lit.set(name, all);
+  }
+
+  /** Whether what a key does is the case by now: its group is open, or its order waits for a click. */
+  private isDone(id: string): boolean {
+    if (!GroupTabs.has(id)) {
+      const button = OrderButtons.selector(id);
+      return !!button && !!this.root.querySelector(`${button}.aiming`);
+    }
+    return this.group() === id && !(id === 'army' && this.tips.leftBehind(this.g.world));
   }
 
   /** Tells the player when their side takes or loses the tower in the middle. */
@@ -479,15 +504,15 @@ export class Hud {
     const color = TEAM[this.g.human];
     const say = (id: IconName, name: string, text: string): Prompt => ({ id, face: sign(id, color), name, text });
     switch (m.kind) {
-      case 'move': return say('move', 'Move', 'click where they should go. A right-click does the same without the button.');
-      case 'attack': return say('attack', 'Attack', 'click the ground or the minimap. They fight everything on the way.');
-      case 'patrol': return say('patrol', 'Patrol', 'click the ground. They walk there and back and fight everything on the way.');
-      case 'rally': return say('rally', 'Rally point', 'click where new soldiers should go. A right-click does the same without the button.');
-      case 'load': return say('load', 'Load', 'click a soldier to send it into the bunker.');
-      case 'repair': return say('repair', 'Repair', 'click one of your buildings or Howitzers. Hold Shift for several.');
-      case 'nuke': return { ...say('nuke', 'Nuke', `click a target. ${NUKE.warning > 0 ? `${NUKE.warning}s warning, hits` : 'It hits'} everything in the circle, your own side too.`), face: aboutNuke(this.g.human) };
-      case 'build': return { id: 'build', face: aboutBuilding(m.struct, this.g.human), name: STRUCT_STATS[m.struct].name, text: m.struct === ST.Turret ? 'click a green spot.' : 'click a green spot. Hold Shift to place several.' };
-      case 'signal': return { id: 'signal', face: aboutSignal(m.signal === 'auto' ? 'look' : m.signal, this.g.human), name: m.signal === 'auto' ? 'Signal' : SIGNAL_WORDS[m.signal], text: 'click the spot, on the map or the minimap. Your partner sees it.' };
+      case 'move': return say('move', 'Move', 'click a spot. Or just right-click it.');
+      case 'attack': return say('attack', 'Attack', 'click the ground or the minimap.');
+      case 'patrol': return say('patrol', 'Patrol', 'click a spot. They walk there and back.');
+      case 'rally': return say('rally', 'Rally', 'click where new soldiers should go.');
+      case 'load': return say('load', 'Load', 'click a soldier to send it inside.');
+      case 'repair': return say('repair', 'Repair', 'click a building or a Howitzer.');
+      case 'nuke': return { ...say('nuke', 'Nuke', 'click a target. It hits your own side, too.'), face: aboutNuke(this.g.human) };
+      case 'build': return { id: 'build', face: aboutBuilding(m.struct, this.g.human), name: STRUCT_STATS[m.struct].name, text: `click a green spot.${m.struct === ST.Turret ? '' : ' Shift for several.'}` };
+      case 'signal': return { id: 'signal', face: aboutSignal(m.signal === 'auto' ? 'look' : m.signal, this.g.human), name: m.signal === 'auto' ? 'Signal' : SIGNAL_WORDS[m.signal], text: 'click the ground or the minimap.' };
       default: return null;
     }
   }

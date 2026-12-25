@@ -52,7 +52,7 @@ const gameUrl = require('./game-url.cjs');
   s = await press('4'); check('4 closes upgrades', !s.upg, s);
   await page.click('[data-tab="1"]'); s = await st(); check('the Army tab selects the army', s.view === 'army' && s.sel > 0, s);
   s = await page.evaluate(() => { const g = window.game; g.cam.x = 150; g.cam.y = 40; for (const u of g.world.units.filter((v) => v.alive && v.owner === 0 && v.type === 0).slice(0, 3)) u.lastHitTick = g.world.tick; g.hud.tabs.update(); const t = document.querySelector('[data-tab="1"]'); return [t.dataset.mood, +t.querySelector('b').textContent, g.world.units.filter((v) => v.alive && v.owner === 0 && v.type < 4).length]; });
-  check('its tab counts the soldiers and turns red when three of them are hit off screen', s[0] === 'alarm' && s[1] === s[2], s);
+  check('its tab counts the soldiers and gets a red line when three of them are hit off screen', s[0] === 'fight' && s[1] === s[2], s);
   s = await press('h'); check('H holds position', await page.evaluate(() => { const g = window.game; return [...g.selection].some((id) => g.world.units[id].hold); }), s);
   s = await press('1'); s = await press('p'); check('P (army) enters patrol mode', s.mode === 'patrol' && !s.paused, s); await press('Escape');
   s = await press('2'); s = await press('y'); check('Y (bunker) enters rally mode', s.mode === 'rally', s); await press('Escape');

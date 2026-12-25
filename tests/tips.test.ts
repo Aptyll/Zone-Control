@@ -4,7 +4,7 @@ import type { Unit } from '../src/sim/entities';
 import { World } from '../src/sim/world';
 import { withKeys } from '../src/settings/keys';
 import { matchLesson } from '../src/ui/coach';
-import { TIP_LIST, TipEngine } from '../src/ui/tips';
+import { nextKey, TIP_LIST, TipEngine } from '../src/ui/tips';
 
 const name = (p: number) => MODES.teams.names[p];
 const make = () => new World({ seed: 3, humanPlayer: true, mode: 'teams' });
@@ -241,12 +241,21 @@ describe('tips', () => {
 
   it('only uses hotkeys that exist, so every keycap can be drawn', () => {
     const c = { w: make(), me: 0, host: { human: 0, name, selected: () => 0 }, did: () => false, just: () => false, loss: null, losses: 1 };
-    for (const d of TIP_LIST) expect(withKeys(d.text(c)), d.id).not.toMatch(/<kbd>([a-z]|up-)/);
+    for (const d of TIP_LIST) expect(withKeys(d.text(c)), d.id).not.toMatch(/<kbd[^>]*>([a-z]|up-)/);
   });
 
   it('is short enough to be read in a fight', () => {
     const c = { w: make(), me: 0, host: { human: 0, name, selected: () => 0 }, did: () => false, just: () => false, loss: null, losses: 1 };
-    for (const d of TIP_LIST) expect(withKeys(d.text(c)).replace(/<[^>]+>/g, '').length, d.id).toBeLessThanOrEqual(125);
+    for (const d of TIP_LIST) expect(withKeys(d.text(c)).replace(/<[^>]+>/g, '').length, d.id).toBeLessThanOrEqual(105);
+  });
+
+  it('shows the key to press now: the first after the last that has done its work', () => {
+    const next = (...done: string[]) => nextKey(['bunkers', 'army', 'attack'], (key) => done.includes(key));
+    expect(next()).toBe(0);
+    expect(next('bunkers')).toBe(1);
+    expect(next('army')).toBe(2); // whoever has the army already does not have to look at the bunkers first
+    expect(next('army', 'attack')).toBe(-1); // now the mouse has to click
+    expect(nextKey([], () => false)).toBe(-1);
   });
 });
 
