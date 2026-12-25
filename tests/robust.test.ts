@@ -116,4 +116,13 @@ describe('things found by random play', () => {
     expect(w.players[0].alive).toBe(false);
     expect(w.players[1].minerals).toBe(before + had);
   });
+
+  it('an unfinished bunker that falls is not a lost bunker, so nobody loses more than they built', () => {
+    const w = quietWorld();
+    const { stats } = w.players[0];
+    w.destroyStruct(w.addStructure(0, ST.Bunker, 62.5, 87.5, false), 1);
+    expect(stats.bunkersLost).toBe(0);
+    w.destroyStruct(w.structures.find((s) => s.alive && s.owner === 0)!, 1);
+    expect(stats.bunkersLost).toBe(1);
+  });
 });

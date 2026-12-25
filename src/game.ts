@@ -506,7 +506,7 @@ export class Game {
           this.hud?.notice(`Your nuke hit: ${ev.kills} ${ev.kills === 1 ? 'kill' : 'kills'}, +${ev.minerals} minerals`, 'good');
           this.nukeRewards.push({ x: ev.x, y: ev.y, sum: 0, label: null });
         } else {
-          this.hud?.notice(`${this.playerName(ev.owner)} used a nuke!`, 'bad');
+          this.hud?.notice(`${this.playerName(ev.owner)} used a nuke!`, this.world.allied(ev.owner, me) ? 'info' : 'bad');
           this.pings.push({ x: ev.x, y: ev.y, age: 0, color: '#ff3030' });
         }
         this.audio?.nukeBlast();
