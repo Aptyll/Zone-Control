@@ -159,7 +159,7 @@ export class AIController {
     return out;
   }
 
-  private sumValue(w: World, units: Unit[], x: number, y: number, r: number): number {
+  private sumValue(w: World, units: readonly Unit[], x: number, y: number, r: number): number {
     let v = 0;
     const r2 = r * r;
     for (const u of units) if (sq(u.x - x) + sq(u.y - y) <= r2) v += this.value(w, u);
@@ -276,14 +276,16 @@ export class AIController {
     // --- a human partner's request goes before our own plans
     const now: Situation = {
       mode: this.mode, army: main, x: cx, y: cy, target: this.target, threatened, threat: threatValue, strength: totalValue,
-      helping: this.mode === 'defend' || this.defenders.size > 0, enemiesAt: (x, y) => this.sumValue(w, enemies, x, y, AI_RADIUS.threat),
+      helping: this.mode === 'defend' || this.defenders.size > 0, enemies, worth: (units, x, y, r) => this.sumValue(w, units, x, y, r),
+      bunkers: () => this.knownEnemyBunkers(w),
     };
+    const together = this.team.request;
     const asked = this.team.plan(w, now);
     if (asked) {
       this.wave.clear();
       this.mode = asked.struct < 0 ? 'gather' : 'attack';
       if (asked.struct >= 0) this.target = { x: asked.at.x, y: asked.at.y, id: asked.struct, since: tick };
-    }
+    } else if (together && !this.team.request && this.mode === 'attack') this.mode = 'gather'; // that is over: its own plans start afresh
     this.team.report(w, { ...now, mode: this.mode });
 
     // --- orders
