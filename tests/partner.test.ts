@@ -236,6 +236,19 @@ describe('a computer partner', () => {
     expect(armyAt(w, 1, foe.x, foe.y)).toBeGreaterThan(before + 10);
   });
 
+  it('answers a player whose bunkers are gone, and goes where they point', () => {
+    const w = make();
+    const foe = w.addStructure(6, ST.Bunker, 62.5, 162.5, true);
+    w.destroyStruct(bunkerOf(w, 0), 2);
+    squad(w, 1, 30, 25, 110);
+    play(w, 1);
+    expect(w.players[0].alive).toBe(false);
+    const from = armyAt(w, 1, foe.x, foe.y);
+    signal(w, 0, 'attack', foe.x, foe.y);
+    expect(said(play(w, 6, [new AIController(1, 'normal')]), 1)).toEqual(['going']);
+    expect(armyAt(w, 1, foe.x, foe.y)).toBeLessThan(from - 15);
+  });
+
   it('listens only to a person on its own team', () => {
     const w = make();
     squad(w, 1, 20, 90, 110);
