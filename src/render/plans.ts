@@ -1,24 +1,20 @@
-import { ST, STRUCT_STATS } from '../config';
+import { ST } from '../config';
 import type { Game } from '../game';
 import { places } from '../input/groups';
 import { route, type Stop } from '../input/route';
 import type { Unit } from '../sim/entities';
 import type { Camera } from './camera';
 import { FEEDBACK, MARKS, strokeMark, traceCorners, type OrderKind, type Spot } from './feedback';
-import { TEAM, rgba } from './palette';
+import { rgba } from './palette';
 
 const { plan } = FEEDBACK;
 
 /**
- * What the player has planned: outlines of buildings that are not placed yet, the way of new soldiers from the selected
- * bunkers, and while Shift is down the way of everybody selected. Both renderers use it.
+ * Where everybody is going: new soldiers from the selected bunkers, and while Shift is down everybody selected. Both
+ * renderers use it.
  */
 export function drawPlans(ctx: CanvasRenderingContext2D, cam: Camera, g: Game, time: number): void {
   const w = g.world;
-  for (let i = 0; i < w.unitHigh; i++) {
-    const u = w.units[i];
-    if (u.alive && g.mine(u.owner)) for (const s of w.plannedBy(u)) drawSite(ctx, cam, s.x, s.y, STRUCT_STATS[s.type].size / 2, TEAM[u.owner]);
-  }
   ctx.save();
   ctx.lineCap = 'butt';
   for (const id of g.selStructs) {
@@ -34,19 +30,6 @@ export function drawPlans(ctx: CanvasRenderingContext2D, cam: Camera, g: Game, t
   const units = [...g.selection].map((id) => w.units[id]).filter((u) => g.input.shift || w.plannedBy(u).length);
   if (units.length) drawRoutes(ctx, cam, g, units, time);
   ctx.restore();
-}
-
-/** The outline of a building that a Builder is going to place. */
-function drawSite(ctx: CanvasRenderingContext2D, cam: Camera, x: number, y: number, half: number, color: string): void {
-  const z = cam.zoom;
-  const at = [cam.sx(x - half), cam.sy(y - half), 2 * half * z, 2 * half * z] as const;
-  ctx.setLineDash([0.4 * z, 0.3 * z]);
-  ctx.strokeStyle = rgba(color, 0.8);
-  ctx.lineWidth = Math.max(1, 0.12 * z);
-  ctx.strokeRect(...at);
-  ctx.fillStyle = rgba(color, 0.1);
-  ctx.fillRect(...at);
-  ctx.setLineDash([]);
 }
 
 /** The ways of several units. Whoever goes the same way shares one line, so an army is as easy to read as one soldier. */
@@ -98,7 +81,7 @@ function drawLeg(ctx: CanvasRenderingContext2D, cam: Camera, a: Spot & { size: n
   ctx.setLineDash([]);
 }
 
-/** A point on the ground, or the marks around a target. Building sites have their own outline. */
+/** A point on the ground, or the marks around a target. Planned buildings are drawn anyway. */
 function drawStop(ctx: CanvasRenderingContext2D, cam: Camera, s: Stop): void {
   const x = cam.sx(s.x);
   const y = cam.sy(s.y);

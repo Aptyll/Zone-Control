@@ -3,7 +3,7 @@ import {
   type InstancedBufferGeometry, type InstancedMesh,
 } from 'three';
 import {
-  CRYSTALS, LIMITS, MAP, NUKE, RING_SPAWN, ST, SIM_HZ, TILE, TURRET, UNIT_STATS, UT, WATCHTOWER, type UnitType,
+  CRYSTALS, LIMITS, MAP, NUKE, RING_SPAWN, ST, SIM_HZ, STRUCT_STATS, TILE, TURRET, UNIT_STATS, UT, WATCHTOWER, type UnitType,
 } from '../../config';
 import type { Skins } from '../../collection/catalog';
 import type { Game } from '../../game';
@@ -88,6 +88,8 @@ export class ThreeView implements WorldView {
   private units: ModelLayer[] = [];
   private gems: ModelLayer;
   private decals = new DecalLayer(6000, false);
+  /** The ground that buildings are going to take, above the fog. */
+  private sites = new DecalLayer(128, false);
   private glow = new DecalLayer(1500, true);
   private sprites = new SpriteLayer(7200, true);
   private bars = new BarLayer(LIMITS.maxUnits + 300);
@@ -148,6 +150,7 @@ export class ThreeView implements WorldView {
     canvas.parentElement!.insertBefore(this.glCanvas, canvas);
     this.overlay = new Renderer(canvas, world, true);
     if (this.garrison) this.overlay.countDrop = 1.9; // keeps the door in view
+    this.overlay.sites = FORGE;
 
     const pitch = (S.pitchDeg * Math.PI) / 180;
     this.ky = Math.sin(pitch);
@@ -210,10 +213,11 @@ export class ThreeView implements WorldView {
 
     this.decals.mesh.renderOrder = 1;
     this.fogMesh.renderOrder = 5;
+    this.sites.mesh.renderOrder = ARENA.ghost.order - 0.1;
     this.glow.mesh.renderOrder = 6;
     this.sprites.mesh.renderOrder = 7;
     this.bars.mesh.renderOrder = 8;
-    this.scene.add(this.behind, this.decals.mesh, this.fogMesh, this.glow.mesh, this.sprites.mesh, this.bars.mesh);
+    this.scene.add(this.behind, this.decals.mesh, this.fogMesh, this.sites.mesh, this.glow.mesh, this.sprites.mesh, this.bars.mesh);
 
     this.buildRocks();
     this.warm = Promise.allSettled([kitReady, this.siege.loaded]).then(() => this.compileAll());
@@ -345,7 +349,7 @@ export class ThreeView implements WorldView {
     return S.unitTop[type] * UNIT_STATS[type].radius * S.unitScale * this.tilt;
   }
 
-  roofRise(s: Structure): number {
+  roofRise(s: Pick<Structure, 'type' | 'look'>): number {
     return this.map.loaded ? this.map.roof(s.type, s.look) * this.tilt : 0;
   }
 
@@ -486,6 +490,7 @@ export class ThreeView implements WorldView {
     for (const t of UNIT_TYPES) this.units[t].begin();
     this.gems.begin();
     this.decals.begin();
+    this.sites.begin();
     this.glow.begin();
     this.sprites.begin();
     this.bars.begin(this.gl.domElement.width, this.gl.domElement.height, this.gl.getPixelRatio());
@@ -495,6 +500,7 @@ export class ThreeView implements WorldView {
     this.addWatchtower(w);
     if (!shot) for (const p of steamPuffs(this.time)) this.sprites.add(SPRITE.Soft, p.x, p.up, p.y, p.x, p.up, p.y, p.size, STEAM, p.alpha * (1 - ARENA.fog.steam * this.overlay.fogAt(p.x, p.y)));
     this.addStructures(game, dt);
+    if (this.map instanceof ArenaMap && !shot) this.addSites(game, this.map);
     this.garrison?.begin();
     this.addUnits(game, alpha, dt);
     this.infantry?.drawCorpses(this.team, (x, y) => game.isVisibleAt(x, y), (x, y) => w.structures.some((s) => s.alive && Math.abs(x - s.x) < s.look && Math.abs(y - s.y) < s.look));
@@ -507,6 +513,7 @@ export class ThreeView implements WorldView {
     this.infantry?.end();
     this.gems.end();
     this.decals.end();
+    this.sites.end();
     this.glow.end();
     this.sprites.end();
     this.bars.end();
@@ -669,6 +676,25 @@ export class ThreeView implements WorldView {
     }
     this.life?.wreckage(dt, (x, y) => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1, (x, y, half) => game.world.structures.some(
       (s) => s.alive && Math.abs(s.x - x) < s.look + half && Math.abs(s.y - y) < s.look + half && game.structVisibility(s.id) > 0));
+  }
+
+  /** Buildings that do not stand yet: the one at the mouse, and those that Builders of the player have in mind. */
+  private addSites(game: Game, map: ArenaMap): void {
+    const G = ARENA.ghost;
+    const px = 1 / game.cam.zoom;
+    const add = (type: number, x: number, y: number, col: readonly number[], alpha: number, holds: readonly number[] | null) => {
+      const half = (STRUCT_STATS[type].look ?? STRUCT_STATS[type].size) / 2;
+      const rr = half + FEEDBACK.buildingGap;
+      const line = Math.max(2 * px, 0.16);
+      this.sites.add(DECAL.Corners, x, 0.049, y, rr + px, BLACK, 0.55 * alpha, 2 * FEEDBACK.corner + px / rr, (line + 2 * px) / (rr + px));
+      this.sites.add(DECAL.Corners, x, 0.05, y, rr, col, alpha, 2 * FEEDBACK.corner, line / rr);
+      map.addGhost(type, x, y, half, col, alpha, holds);
+    };
+    for (const s of game.planned()) add(s.type, s.x, s.y, this.team[s.owner], G.planned, this.team[s.owner]);
+    const { mode } = game.input;
+    if (mode.kind !== 'build' || !game.input.overBoard) return;
+    const { x, y, err } = game.placement(mode.struct, ...game.input.mouseWorld());
+    add(mode.struct, x, y, rgb(err ? FEEDBACK.attack : FEEDBACK.go), G.alpha, err ? null : this.team[game.focus]);
   }
 
   /** Soft shade on the floor around something square, so it sits on the board. */

@@ -1237,6 +1237,12 @@ export class Game {
     return this.selectedBuilders().map((id) => w.units[id]).sort((a, b) => wait(a) - wait(b) || far(a) - far(b))[0];
   }
 
+  /** Buildings that Builders of the player have been told to build and have not begun. */
+  planned(): Array<{ type: StructType; x: number; y: number; owner: number }> {
+    return this.world.units.filter((u) => u.alive && u.type === UT.Builder && this.mine(u.owner))
+      .flatMap((u) => this.world.plannedBy(u).map(({ type, x, y }) => ({ type, x, y, owner: u.owner })));
+  }
+
   /** The building that a click with the mouse at (x, y) would place: where, by whom, and why not, if it cannot stand there. */
   placement(struct: StructType, x: number, y: number, queue = this.input.shift): Place & { builder: Unit | undefined } {
     const builder = this.builderFor(struct, x, y, queue);
