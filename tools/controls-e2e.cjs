@@ -1,6 +1,6 @@
 // Plays with real mouse and key events and checks what every control does, and how fast the screen answers.
 // Usage: NODE_PATH=$(npm root -g) node tools/controls-e2e.cjs [url] [part ...]
-//   Parts: orders, select, signals, camera, speed. Without one, all of them run. Add ?renderer=three or ?renderer=2d to the url to pick the look.
+//   Parts: orders, select, signals, partner, camera, speed. Without one, all of them run. Add ?renderer=three or ?renderer=2d to the url to pick the look.
 const { chromium } = require('playwright');
 
 const args = process.argv.slice(2);
@@ -152,6 +152,33 @@ const PARTS = {
     await page.evaluate(() => { const w = window.game.world; for (const p of w.players) if (p.id && w.allied(p.id, 0)) p.alive = false; });
     await page.waitForTimeout(250);
     check('without a partner the buttons are gone', await page.evaluate(() => getComputedStyle(document.getElementById('signals')).display === 'none'), null);
+  },
+
+  async partner({ page }) {
+    const line = () => page.evaluate(() => { const g = window.game, m = document.querySelector('.mate'); return { shown: m.className, text: m.querySelector('.mate-line').textContent, me: g.world.players[0].minerals, mate: g.world.players[1].minerals, tip: document.getElementById('tooltip').textContent }; });
+    await page.waitForTimeout(300);
+    let s = await line();
+    check('the partner line is gone while there is nothing to say', s.shown === 'mate', s);
+    await page.evaluate(() => {
+      const w = window.game.world;
+      for (let i = 0; i < 14; i++) w.spawnUnit(1, 0, 100 + (i % 5) * 2, 100 + Math.floor(i / 5) * 2).hold = true;
+      for (let i = 0; i < 14; i++) Object.assign(w.spawnUnit(4, 0, 100 + (i % 5) * 2, 88 + Math.floor(i / 5) * 2), { hold: true, hp: 4000 });
+    });
+    await page.waitForTimeout(1200); s = await line();
+    check('it says whom they fight', s.shown === 'mate on' && /^Aqua1\dFighting \w+$/.test(s.text), s);
+    await page.hover('.mate-line'); await page.waitForTimeout(80); s = await line();
+    check('the mouse on it shows both partners side by side', /You.*Aqua.*Soldiers.*Minerals/.test(s.tip), s);
+    await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(80);
+    const mid = await page.evaluate(() => { const b = window.game.cam.visible(); return [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]; });
+    check('a click on it goes there', Math.hypot(mid[0] - 104, mid[1] - 102) < 8, mid);
+    const early = await page.evaluate(() => getComputedStyle(document.querySelector('.mate-send')).visibility);
+    await page.evaluate(() => { window.game.world.tick = 8 * 60 * 20; });
+    await page.waitForTimeout(400);
+    const { me, mate } = await line();
+    await page.click('.mate-send'); await page.waitForTimeout(120); s = await line();
+    check('minerals can be sent from 8:00 on, not before', early === 'hidden' && me - s.me > 200 && s.mate - mate > 200, [early, me, mate, s]);
+    await page.evaluate(() => window.game.world.handOver(1, 0)); await page.waitForTimeout(500); s = await line();
+    check('the line is gone once the player commands both armies', s.shown.trim() === 'mate', s);
   },
 
   async select({ page, press, st, click }) {
