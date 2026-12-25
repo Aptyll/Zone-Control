@@ -508,7 +508,7 @@ export class Lobby {
       queue.report(code, seat);
       draw();
     });
-    document.querySelector('.screen-card.end .screen-actions')!.before(row);
+    document.querySelector('.end-card .screen-actions')!.before(row);
   }
 }
 
