@@ -602,16 +602,15 @@ export const AI_PUSH = {
 
 /**
  * Whom everybody goes for, as in real matches. While all teams stand it is the one with the lowest score, so somebody is out before one team has run away with the
- * match. When one does run away, or with three teams left, it is the strongest. Never a team with a person on it: nobody gangs up on them.
+ * match. With three teams left it is the strongest. Never a team with a person on it: nobody gangs up on them.
  */
 export const AI_PREY = {
   from: 8, // game minutes
   weakest: 1, // attack score
   reach: 2.5, // goes this many times as far for it
-  strongest: 1,
-  runaway: 0.5, // four teams go for the strongest once its score is this much above the average...
-  strongestFrom: 0.05, // ...and three teams already here
-  shared: 0.6, // each of them expects this share of its army, because it cannot be everywhere at once
+  strongest: 1, // attack score, once two of three teams have a common enemy...
+  strongestFrom: 0.05, // ...whose score is this much above the average
+  shared: 0.6, // each of the two expects this share of its army, because it cannot be everywhere at once
   /**
    * A weakest team with this many bunkers or fewer is nearly out, and everybody wants to finish it: `finish` more attack score, an army that fills `finishFill` of
    * its supply limit goes, alone if need be, and it turns around only for enemies at home worth `finishTurn` times its army.
@@ -627,7 +626,6 @@ export const AI_SCOUT = {
   sample: 8, // learns what a soldier of an enemy is worth when it sees this many
   home: 75, // soldiers seen farther than this from a bunker do not come back in time to defend it
   person: 0.5, // how much of a person's army it counts on
-  local: 1,
   lead: 0, // adds the soldiers that an enemy makes in this many seconds, until the army is there
   passing: 0.6, // how much soldiers of other teams count that stand at the target or on the way there
   odds: 1, // goes for a bunker when its team is this many times as strong as the soldiers it expects there...

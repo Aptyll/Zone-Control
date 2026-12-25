@@ -157,15 +157,13 @@ describe('whom everybody goes for', () => {
     expect(attacked(AI_PREY.from - 4, [500, 450, 400, 460])).toBe(1);
   });
 
-  it('is the strongest once it runs away, or once three are left', () => {
-    expect(attacked(20, [5000, 3000, 7000, 6000])).toBe(1);
-    expect(attacked(20, [5000, 3000, 11000, 6000])).toBe(2);
+  it('is the strongest once three are left', () => {
+    expect(attacked(20, [5000, 4500, 5600, 4600])).toBe(1);
     expect(attacked(20, [5000, 4500, 5600, 0], 3)).toBe(2);
   });
 
   it('is never a team with a person on it', () => {
     expect(attacked(AI_PREY.from + 1, [5000, 4500, 4000, 4600], -1, 2)).toBe(1);
-    expect(attacked(20, [5000, 3000, 11000, 6000], -1, 2)).toBe(1);
     expect(attacked(20, [5000, 4500, 5600, 0], 3, 2)).toBe(1);
   });
 });
