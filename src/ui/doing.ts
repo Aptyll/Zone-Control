@@ -98,7 +98,7 @@ export function purpose(s: Structure): Doing {
 
 export function workOf(s: Structure, w: World): Work {
   const p = w.players[s.owner];
-  if (!s.built) return { line: `Under construction: ${timeLeft(s)}s`, share: s.progress, warn: false };
+  if (!s.built) return { line: `Under construction: ${timeLeft(s)}s`, share: null, warn: false }; // the line of its health shows how far it is
   if (s.morph) {
     const total = STRUCT_ORDERS[s.morph].time * SIM_HZ;
     const what = { elite: 'Becoming elite', retire: 'Closing down', unretire: 'Reopening', depot: 'Expanding' }[s.morph];

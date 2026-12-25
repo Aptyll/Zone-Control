@@ -1,9 +1,9 @@
 /*
  * The selection panel in the middle of the console (selection.ts), on the same grid as the tabs above it: a block is one
- * unit (--u) wide. It is the same plate as the open tab, with a window cut into it for every picture. Guide: docs/visuals/hud.md.
+ * unit (--u) wide. It is the same plate as the open tab, and whoever is selected stands in it. Guide: docs/visuals/hud.md.
  */
 #selpanel { position: absolute; left: var(--block); bottom: var(--foot); font: 600 16px/1.2 var(--font); }
-/* how wide the window is, and where the words beside it begin */
+/* how wide a picture is, and where the words beside it begin */
 #sel-body > .slab { --win: calc(var(--u) - 8px); --words: calc(var(--win) + 14px); }
 #sel-body { display: grid; grid-template: repeat(var(--rows), minmax(0, 1fr)) / repeat(var(--columns), minmax(0, 1fr)); width: var(--wide); height: var(--panel); }
 /* every seam goes on from one between two tabs: one thing has all the room, of two the second has two places. The width is that of the places, in pixels, because Safari compares the conditions below with the wrong size without it */
@@ -22,13 +22,20 @@
 #sel-body.fresh > .slab > * { animation: settleIn 0.12s ease-out; }
 @keyframes settleIn { from { opacity: 0.4; } }
 
-/* a window, and behind it a studio light, so dark armor stands out. The black edge beside the words is the same seam as everywhere. A portrait is a button, a still is not */
+/*
+ * A picture has a studio light behind it, so dark armor stands out, and both run out into the plate beside the words, with no
+ * edge in between: another box in the box made it look like a cage. A portrait is a button, a still is not.
+ */
 .portrait, .still {
-  position: absolute; left: var(--half); top: var(--half); bottom: var(--half); width: var(--win); overflow: hidden; display: grid; place-content: start center;
-  border-right: calc(2 * var(--half)) solid var(--seam);
-  background: radial-gradient(ellipse 72% 92% at 36% 26%, #4b5661, #2e353d 54%, #1b2025);
+  --soft: 50px; --out: 90deg;
+  position: absolute; left: var(--half); top: var(--half); bottom: var(--half); width: calc(var(--words) - 2px); box-sizing: border-box; padding-right: calc(var(--words) - 2px - var(--win));
+  overflow: hidden; display: grid; place-content: start center;
+  background: radial-gradient(ellipse 66% 92% at 36% 26%, #4b5661, #2e353d 54%, #1b2025);
   clip-path: polygon(0 0, 100% 0, 100% 100%, var(--bl) 100%, 0 calc(100% - var(--bl)));
+  mask: linear-gradient(var(--out), #000 calc(100% - var(--soft)), #000c calc(100% - 0.68 * var(--soft)), #0004 calc(100% - 0.3 * var(--soft)), transparent);
 }
+/* a building stands in the middle and has no shoulders to cut, so only its light runs out */
+[data-picture] { --soft: 30px; }
 .portrait { cursor: pointer; }
 :is(.portrait, .still) > canvas { display: block; grid-area: 1 / 1; }
 /* a Brute's head sits low between the shoulders. This way all of them look out at about the same height */
@@ -55,42 +62,44 @@
 .crew .pick-name small:empty { display: none; }
 .pick-name small .icon { width: 14px; height: 14px; }
 .pick .name { overflow: hidden; text-overflow: ellipsis; }
-.pick .bar { position: absolute; left: var(--words); right: 14px; top: 42px; height: 4px; border: 0; }
-.pick .bar[data-level='full'] { visibility: hidden; }
+.pick .name .icon { display: inline-block; width: 14px; height: 14px; margin-left: 4px; vertical-align: -2px; }
+.pick .bar { position: absolute; left: var(--words); right: 14px; top: 62px; height: 3px; border: 0; }
 .crew .bar { display: none; }
 .roster { position: absolute; left: var(--words); top: 44px; width: calc(100% - var(--words) - 10px); height: 74px; }
-/* a building: its name, the line for its health or for the work on it, and how long that takes */
-.post .pick-name { display: grid; gap: 14px; line-height: 20px; top: 14px; }
+/* a building, from the top down like one alone: its name, its health or how long it still takes, the same as a line, and who is inside */
+.post .pick-name { display: grid; gap: 37px; }
+.pick .hp { position: absolute; left: var(--words); top: 35px; line-height: 20px; }
 .post.off canvas { filter: saturate(0.35) brightness(0.6); }
 
 /* no room beside the picture: everything goes on top of it, with the health along the edge */
 @container pick (max-width: 280px) {
-  .pick > .portrait { width: auto; right: var(--half); border: 0; }
+  .pick > .portrait { width: auto; right: var(--half); padding: 0; mask: none; }
   .crew > .portrait > canvas { width: max(222px, 100cqw) !important; height: auto !important; margin: 0; }
-  .pick .pick-name { display: flex; gap: 6px; left: var(--half); right: var(--half); top: auto; bottom: 6px; height: 44px; padding: 16px 8px 0 10px; line-height: 26px; background: linear-gradient(transparent, #14171be6 55%); }
+  .pick .pick-name { display: flex; gap: 6px; left: var(--half); right: var(--half); top: auto; bottom: var(--half); height: 48px; padding: 15px 8px 0 10px; line-height: 26px; background: linear-gradient(transparent, #14171be6 50%); }
   .pick .name { font-size: 16px; font-weight: 600; }
-  .pick .bar { display: block; left: var(--half); right: var(--half); top: auto; bottom: var(--half); height: 3px; }
-  .roster { display: none; }
+  .pick .bar { display: block; left: var(--half); right: var(--half); top: auto; bottom: var(--half); }
+  .pick .bar[data-level='full'], .roster, .pick .hp { display: none; }
 }
 
 @container pick (max-width: 125px) {
-  .pick .pick-name { gap: 4px; padding: 17px 4px 0 6px; }
+  .pick .pick-name { gap: 4px; padding: 16px 4px 0 6px; }
   .pick-name b { font-size: 16px; }
   .pick .name { font-size: var(--small); }
 }
 
 /* many buildings: rows of small ones */
-.rows .pick > .portrait { width: 66px; right: auto; border-right: calc(2 * var(--half)) solid var(--seam); }
+.rows .pick > .portrait { --soft: 24px; width: 76px; right: auto; padding-right: 10px; mask: linear-gradient(90deg, #000 calc(100% - var(--soft)), transparent); }
 .rows .pick-name { display: grid; left: 72px; right: 6px; top: 11px; bottom: auto; height: auto; padding: 0; line-height: 17px; background: none; }
 .rows .pick .name { font-size: var(--small); }
 .rows .pick .bar { left: 72px; right: 10px; top: auto; bottom: 11px; }
 /* no room for words */
-.tight .pick > .portrait { width: auto; right: var(--half); border: 0; }
+.tight .pick > .portrait { width: auto; right: var(--half); padding: 0; mask: none; }
 .tight .pick .pick-name { display: none; }
 .tight .pick .bar { left: var(--half); right: var(--half); bottom: var(--half); }
 
-/* One soldier, one kind of them or one building: the window has one and a half places and shows both shoulders. The name leads, the numbers stand half a place apart. */
+/* One soldier, one kind of them or one building: the picture has one and a half places and shows both shoulders. The name leads, the numbers stand half a place apart. */
 #sel-body > .one { --win: calc(1.5 * var(--u)); container: one / inline-size; }
+.one > [data-face] { --soft: 78px; }
 .one > :is(.sel-who, .sel-how, .bar, .roster, .numbers) { position: absolute; left: var(--words); right: 14px; }
 .sel-who, .sel-how, .names { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sel-who { top: 8px; font: 700 24px/28px var(--font); color: #fff; }
@@ -113,8 +122,8 @@
 .meter i { display: block; height: 100%; background: var(--you); }
 /* the line between words and numbers is the health. Nothing is missing: only a thin line */
 .one > .bar { top: 66px; height: 3px; border: 0; }
-.one > .bar[data-level='full'] { height: var(--thin); margin-top: 1px; background: #ffffff1a; }
-.one > .bar[data-level='full'] i { display: none; }
+:is(.one, .pick) > .bar[data-level='full'] { height: var(--thin); margin-top: 1px; background: #ffffff1a; }
+:is(.one, .pick) > .bar[data-level='full'] i { display: none; }
 .numbers { bottom: 10px; display: flex; }
 .num { flex: none; box-sizing: border-box; min-width: calc(0.5 * var(--u)); padding-right: 8px; white-space: nowrap; line-height: 18px; }
 .num b { display: block; color: #dde3ea; font-variant-numeric: tabular-nums; }
@@ -129,7 +138,7 @@
 .works { position: absolute; right: 0; top: 0; bottom: 0; width: var(--u); }
 .one:has(> .works) > :is(.sel-how, .bar) { right: calc(var(--u) + 8px); }
 .one:has(> .works) .num { min-width: var(--u); }
-.works > .still { left: auto; right: var(--half); width: calc(100% - var(--half)); border: 0; border-left: calc(2 * var(--half)) solid var(--seam); }
+.works > .still { --out: 270deg; left: auto; right: var(--half); width: 100%; padding: 0; }
 .works > .still > canvas { width: 100% !important; height: auto !important; margin-top: calc((148px - var(--u)) / 2); }
 /* somebody else's soldier or building: --you is its owner's color then */
 #selpanel.other .one { --ring: var(--you); }

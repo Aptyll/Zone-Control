@@ -395,11 +395,11 @@ export class SelectionPanel {
       const name = elite(s, bunker ? UNIT_STATS[unit].name : STRUCT_STATS[s.type].name);
       const kind = bunker ? ' bunker' : ''; // the picture says that too, so it goes first where room is short
       return `<div class="pick post slab" role="button" data-struct="${s.id}" ${tip(cardHead(name + kind) + (bunker ? `${RING_NAMES[s.ring]}: makes ${UNIT_STATS[unit].plural}` : STRUCT_STATS[s.type].blurb) + PICK.replace('these', 'this one').replace('them', 'it'))}>
-        ${place('portrait', looks(s))}<span class="pick-name"><span class="name">${bunker ? elite(s, UNIT_STATS[unit].plural) : rows < 2 ? name : shortName(s.type)}</span><small></small></span><div class="bar"><i></i></div></div>`;
+        ${place('portrait', looks(s))}<span class="pick-name"><span class="name">${rows < 2 ? (bunker ? elite(s, UNIT_STATS[unit].plural) : name) : (bunker ? UNIT_STATS[unit].plural : shortName(s.type)) + (s.elite ? icon('elite') : '')}</span><small></small></span><span class="hp"></span><div class="bar"><i></i></div></div>`;
     }).join(''), rows, perTab);
     for (const s of all) {
       const e = this.one(`[data-struct="${s.id}"]`)!;
-      fillBar(e, s.built ? s.hp / s.maxHp : s.progress, s.built ? undefined : 'work');
+      this.health(e, s, s.maxHp);
       e.classList.toggle('off', s.retired);
       this.site(e, s.built ? null : s.progress);
       const inside = s.type === ST.Bunker ? w.garrisonOf(s).length : 0;
@@ -416,15 +416,24 @@ export class SelectionPanel {
     if (done !== null) slab.style.setProperty('--done', done.toFixed(3));
   }
 
+  /**
+   * Writes the health into a slab, and shows it as a line. Both have no color until it is time to do something. A building
+   * under construction is not hurt, so there the line is how far it has come.
+   */
+  private health(slab: HTMLElement, thing: Unit | Structure, max: number): void {
+    const e = slab.querySelector<HTMLElement>('.hp')!;
+    const share = thing.hp / max;
+    const grown = 'built' in thing && !thing.built ? thing.progress : null;
+    text(e, `${whole(Math.ceil(thing.hp))} / ${whole(max)}`);
+    e.style.color = grown !== null || share > 0.6 ? '' : healthColor(share);
+    fillBar(slab, grown ?? share, grown === null ? undefined : 'work');
+  }
+
   /** Name, health and current work of the one thing that is shown. */
   private state(thing: Unit | Structure, name: string, max: number, { line, why = '', share, warn }: Work): void {
-    const health = thing.hp / max;
     text(this.one('.sel-who b'), elite(thing, name));
     text(this.one('.sel-who small'), this.g.mine(thing.owner) ? '' : this.g.sideOf(thing.owner));
-    const hp = this.one('.hp')!;
-    text(hp, `${whole(Math.ceil(thing.hp))} / ${whole(max)}`);
-    hp.style.color = health > 0.6 ? '' : healthColor(health); // like the bars: no color until it is time to do something
-    fillBar(this.one('.one')!, health);
+    this.health(this.one('.one')!, thing, max);
     const status = this.one('.status')!;
     text(status, line);
     status.classList.toggle('warn', warn);
