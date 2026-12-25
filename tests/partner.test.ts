@@ -200,6 +200,38 @@ describe('a computer partner', () => {
     expect(said(play(w, 5, [ai]), 1)).toEqual([]);
   });
 
+  it('waits for new soldiers after its army died at once, even while the player goes on, unless it is asked', () => {
+    const w = make();
+    for (const s of w.structures) s.makesUnits = false;
+    const foe = bunkerOf(w, 6);
+    const attack = (n: number) => w.issue({ t: 'move', player: 0, units: squad(w, 0, n, foe.x - 45, foe.y), x: foe.x, y: foe.y, attack: true });
+    attack(16);
+    const theirs = squad(w, 1, 24, foe.x - 45, foe.y - 12);
+    const ai = new AIController(1, 'normal');
+    expect(said(play(w, 8, [ai]), 1)).toEqual(['going']);
+    for (const id of theirs.slice(3)) w.killUnit(w.units[id], 6); // as a nuke would
+    for (const u of w.units) if (u.alive && u.owner === 0 && u.type !== UT.Builder) w.killUnit(u, 6);
+    expect(said(play(w, 3, [ai]), 1)).toEqual(['retreat']);
+    attack(16);
+    squad(w, 1, 12, foe.x - 70, foe.y - 12);
+    expect(said(play(w, AI_PARTNER.restAfter * 0.6, [ai]), 1)).toEqual([]);
+    expect(armyAt(w, 1, foe.x, foe.y)).toBeGreaterThan(70);
+    signal(w, 0, 'attack', foe.x, foe.y);
+    expect(said(play(w, 3, [ai]), 1)).toEqual(['going']);
+  });
+
+  it('does not go along by itself with a handful of soldiers', () => {
+    const w = make();
+    for (const s of w.structures) s.makesUnits = false;
+    const foe = bunkerOf(w, 6);
+    w.issue({ t: 'move', player: 0, units: squad(w, 0, 20, foe.x - 50, foe.y), x: foe.x, y: foe.y, attack: true });
+    squad(w, 1, AI_PARTNER.minArmy - 4, foe.x - 50, foe.y - 12);
+    const ai = new AIController(1, 'normal');
+    expect(said(play(w, 5, [ai]), 1)).toEqual([]);
+    squad(w, 1, 8, foe.x - 60, foe.y - 12);
+    expect(said(play(w, 3, [ai]), 1)).toEqual(['going']);
+  });
+
   it('comes to defend and stays for a while', () => {
     const w = make();
     squad(w, 1, 20, 90, 110);
