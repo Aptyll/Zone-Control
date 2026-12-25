@@ -41,9 +41,16 @@ export const ARENA = {
     sheen: { every: 62, tilt: 13, power: 0.009, color: '#dfe9ff', inlay: 1.9 },
     /** The hall is lit from above its middle: brightness there and far out at the corners. `reach` is where it has mostly faded. */
     pool: { middle: 1.2, edge: 0.7, reach: 78 },
-    /** The thin dark frame around the board. Beyond it there is nothing. */
+    /** The thin dark frame around the board. */
     border: '#0b1017',
     borderWidth: 3.2,
+    /**
+     * The board is a thick slab: a machined lip on top of the frame, brighter toward the lamp, and below it the side that
+     * the camera sees, `side` world units of it. `wall` is its brightness at the top and at the bottom.
+     */
+    slab: { lip: 0.34, lit: 5, shade: 1.7, side: 2.6, wall: [0.62, 0.14] },
+    /** The dark ground around the board: how bright right beside it, and after how many world units it has mostly faded to black. Nothing stands on it. */
+    around: { near: 0.42, fades: 15 },
     bay: '#10161e',
     bayLine: 0.35,
     /** Team line on the edge of a tile that holds a bunker. */
@@ -116,7 +123,7 @@ export const ARENA = {
    * waves, `sway` how far they push it, `thin` how much is left where it is thinnest, `sheets` the heights of its layers.
    * `order` puts it under the fog of war.
    */
-  mist: { color: '#8b9cb8', alpha: 0.17, inward: 1.9, outward: 1.1, corner: 1.6, swell: 9, sway: 0.7, thin: 0.55, sheets: [0.25, 0.8, 1.35], order: 4.7 },
+  mist: { color: '#8393ad', alpha: 0.1, inward: 1.5, outward: 0.8, corner: 1.6, swell: 9, sway: 0.7, thin: 0.55, sheets: [0.25, 0.8, 1.35], order: 4.7 },
 
   crystal: { glow: 0.26, body: 0.7 },
   /** Darkness over what was seen before and over what was never seen. Never black: the tile symbols have to stay readable everywhere. */
@@ -146,6 +153,9 @@ export const ARENA = {
    * burnt holes, then open fire. `every` is the seconds between puffs per stage, `flameEvery` between flames.
    */
   damage: { stages: [0.75, 0.5, 0.25], every: [0.3, 0.17, 0.12], flameEvery: 0.05 },
+  /** Burnt wreckage: how fine the blotches of soot are, and how dark and light they get. It does not shine. `ash` is how much
+   * color the fire takes out of the paint, because dark yellow would read as brown rust. */
+  soot: { scale: 1.3, dark: 0.35, light: 1.0, ash: 0.75 },
   /**
    * A building coming down: the walls give way at `burst` seconds, the wreck lies there cooling and then sinks into the
    * floor by `depth` during the last `sink` of its `seconds`. It lies low because units can walk there at once. `tone` is how dark

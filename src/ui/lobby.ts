@@ -8,6 +8,7 @@ import { nickname, playerName, rename, typedName } from '../profile/profile';
 import { ChatBox } from './chat';
 import type { Hud } from './hud';
 import { aboutPlayer } from './news';
+import { cutCorners } from './parts';
 import { QuickPlay } from './quick';
 
 const MODE_TEXT: Record<Mode, { name: string; note: string }> = {
@@ -63,6 +64,8 @@ export class Lobby {
 
   constructor(private readonly game: Game, private readonly hud: Hud, root: HTMLElement) {
     this.banner.id = 'netbar';
+    this.banner.className = 'slab';
+    cutCorners(this.banner, 'br bl');
     this.banner.hidden = true;
     root.append(this.banner);
     this.chat = new ChatBox(root);

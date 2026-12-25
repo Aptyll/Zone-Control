@@ -133,6 +133,9 @@ export function crystalGeometry(shards: number): BufferGeometry {
   return join(parts);
 }
 
+/** Packs how burnt a piece is, 0 to 1, into its lit slits, which are whole numbers. */
+export const charred = (slits: number, burnt: number): number => slits + burnt * 0.499;
+
 /** The one material for everything built on the board. */
 export function pieceMaterial(symbols: Texture): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ roughness: B.steel.rough, metalness: B.steel.metal });
@@ -141,14 +144,23 @@ export function pieceMaterial(symbols: Texture): MeshStandardMaterial {
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec4 aTint; attribute vec4 iTeam; attribute vec4 iInfo;
-        varying vec4 vTint; varying vec4 vTeam; varying vec3 vInfo; varying vec2 vAt; varying vec2 vSpot;`)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTint = aTint; vTeam = iTeam; vInfo = iInfo.xyz; vAt = uv; vSpot = position.xz;');
+        varying vec4 vTint; varying vec4 vTeam; varying vec3 vInfo; varying vec2 vAt; varying vec2 vSpot; varying vec3 vPiece;`)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTint = aTint; vTeam = iTeam; vInfo = iInfo.xyz; vAt = uv; vSpot = position.xz; vPiece = position;');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec4 vTint; varying vec4 vTeam; varying vec3 vInfo; varying vec2 vAt; varying vec2 vSpot;
+        varying vec4 vTint; varying vec4 vTeam; varying vec3 vInfo; varying vec2 vAt; varying vec2 vSpot; varying vec3 vPiece;
         uniform sampler2D uSym;
         vec3 gLight;
         const vec2 LAMP = vec2(${f(toLamp[0])}, ${f(toLamp[1])});
+        float dot3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+        /** Smooth blotches through a solid, 0 to 1. */
+        float blot(vec3 p) {
+          vec3 i = floor(p), a = p - i;
+          a = a * a * (3.0 - 2.0 * a);
+          vec2 o = vec2(0.0, 1.0);
+          return mix(mix(mix(dot3(i), dot3(i + o.yxx), a.x), mix(dot3(i + o.xyx), dot3(i + o.yyx), a.x), a.y),
+                     mix(mix(dot3(i + o.xxy), dot3(i + o.yxy), a.x), mix(dot3(i + o.xyy), dot3(i + 1.0), a.x), a.y), a.z);
+        }
         float sign01(vec2 at) { return texture2D(uSym, vec2((at.x + vInfo.x) / ${f(SYMBOLS)}, 1.0 - at.y)).a; }
         /** Team paint: glossy, so it is brighter on the side of the lamp. */
         vec3 enamel() { return vTeam.rgb * ${f(B.paint)} * (1.0 + ${f(B.enamel.falls)} * dot(vSpot, LAMP)); }`)
@@ -177,9 +189,16 @@ export function pieceMaterial(symbols: Texture): MeshStandardMaterial {
           own = vTeam.rgb * ${f(ARENA.crystal.body)};
           gLight = vTeam.rgb * ${f(ARENA.crystal.glow)};
         }
+        // what burnt out is matte and blotched with soot, see charred()
+        float burnt = min(1.0, fract(vInfo.z + 0.0005) * 2.0);
+        if (burnt > 0.0) {
+          float soot = blot(vPiece * ${f(ARENA.soot.scale)}) * 0.65 + blot(vPiece * ${f(ARENA.soot.scale * 2.7)}) * 0.35;
+          own = mix(own, vec3(dot(own, vec3(0.3, 0.55, 0.15))), burnt * ${f(ARENA.soot.ash)});
+          own *= mix(1.0, mix(${f(ARENA.soot.dark)}, ${f(ARENA.soot.light)}, smoothstep(0.3, 0.7, soot)), burnt);
+        }
         diffuseColor.rgb = own * vTeam.a;`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nif (kind == ${KIND.Paint} || kind == ${KIND.Symbol}) roughnessFactor = ${f(B.enamel.rough)};`)
-      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\nif (kind == ${KIND.Paint} || kind == ${KIND.Symbol}) metalnessFactor = 0.0;`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nif (kind == ${KIND.Paint} || kind == ${KIND.Symbol}) roughnessFactor = ${f(B.enamel.rough)};\nroughnessFactor = mix(roughnessFactor, 0.95, burnt);`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\nif (kind == ${KIND.Paint} || kind == ${KIND.Symbol}) metalnessFactor = 0.0;\nmetalnessFactor *= 1.0 - burnt;`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gLight * vTeam.a;');
   };
   return m;

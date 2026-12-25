@@ -69,3 +69,15 @@ Judge changes at play zoom (14) and fully zoomed out (about 5), on a dark floor,
 ## Calm at play zoom
 
 At the player's normal zoom a soldier is about 35 pixels, and pale metal next to team paint every two pixels made a crowd sparkle. `FORGE_UNITS.calm` darkens bare metal, softens the fine relief and lets metal that faces up take some team color, so a body is one mass of color with dark limbs. It is gone when the camera is close, and skins take part of it (about 40% at zoom 14), so no skin sparkles more than the standard look. A Howitzer gets much less team color on its metal, because with as much as a soldier it looked like blue plastic.
+
+## Calm in a crowd
+
+Soldiers who wait behind a full front line are turned up to 20 times a second by the simulation while they look for a gap. Drawn as it is, the crowd twitches. `FORGE_UNITS.steady` averages a heading that keeps jumping and follows one that lasts, as after an order, at once. Only the drawing changes.
+
+Measure it with `node tools/motion-check.cjs <url>`. On 2026-12-25 it took a fight from 1.98 to 0.74 turns back and forth per soldier and second; marching stayed at 0.05. Smoothing their position as well was tried and dropped: 11% calmer in a fight, a little worse on a march.
+
+## Hurt and dead
+
+- A hit brightens the armor's own colors (`FORGE_UNITS.hit.paint`). White laid on top (`white`) hides the shapes and looks like chalk, so keep it near zero.
+- The dead turn to charcoal within 0.4 seconds (`FORGE_UNITS.corpse`). With more color left, a field of dead read as a live army, and yellow turned brown.
+- At play zoom a Howitzer has a dimmed hull and a turret in the team color (`FORGE_UNITS.calm.howitzer`), so a row of them does not merge. Its turret is still narrow and cut by a dark grille; a cleaner shape needs a change to the model.

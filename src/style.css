@@ -153,9 +153,9 @@ i.gem { width: 8px; height: 12px; margin: 0 4px 0 0; vertical-align: -1px; }
 
 #clock { font: 700 19px/1 var(--font); letter-spacing: 1px; color: #fff; font-variant-numeric: tabular-nums; }
 /* No plate, like the original: just the numbers over the battlefield. Each has a slot as wide as it can get, so nothing moves when it changes. */
-#resources { position: absolute; right: 12px; top: 8px; height: var(--res-h); display: flex; gap: 16px; }
-.res { display: flex; align-items: center; gap: 6px; font: 700 22px/1 var(--font); color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 0 2px #000, 0 1px 3px #000; }
-.res svg { width: 22px; height: 22px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000); }
+#resources { position: absolute; right: 12px; top: 8px; height: var(--res-h); display: flex; gap: 14px; }
+.res { display: flex; align-items: center; gap: 6px; font: 700 24px/1 var(--font); color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 0 2px #000, 0 1px 3px #000; }
+.res svg { width: 24px; height: 24px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000); }
 #minerals { min-width: 4ch; }
 #minerals.flash-bad { animation: tooFew 0.4s; }
 @keyframes tooFew { 0%, 70% { color: var(--bad); } }
@@ -163,15 +163,6 @@ i.gem { width: 8px; height: 12px; margin: 0 4px 0 0; vertical-align: -1px; }
 
 /* a player is a small bunker roof */
 .dot { width: 11px; height: 11px; display: inline-block; margin-right: 6px; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
-
-#hint { width: max-content; max-width: 560px; padding: 13px 44px 13px 18px; font: 500 16px/22px var(--font); }
-#hint-text { display: flex; gap: 14px; text-wrap: pretty; }
-#hint .step { flex: none; max-width: 90px; color: var(--muted); font-weight: 700; font-size: 14px; }
-#hint b { color: #fff; }
-#hint-close { position: absolute; right: 8px; top: 8px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
-#hint-close:hover { color: #fff; }
-#hint.pop { animation: hintPop 0.35s ease-out; }
-@keyframes hintPop { from { transform: translateY(8px); opacity: 0; } }
 
 /* health, in the colors of the bars on the board, or work in progress. parts.ts fills it */
 .bar { height: 8px; background: var(--seam); border: 1px solid var(--seam); overflow: hidden; }
@@ -321,12 +312,11 @@ button:disabled { opacity: 0.45; cursor: default; }
 
 /* one slim line at the top while the connection needs a word */
 #netbar {
-  --done: 0%;
-  position: absolute; top: 12px; left: 50%; transform: translateX(-50%); padding: 5px 18px; border-radius: 3px; border: 1px solid var(--seam); pointer-events: none;
-  background: linear-gradient(90deg, var(--you-dim) var(--done), transparent var(--done)), var(--plate); box-shadow: inset 0 0 0 1px var(--line);
-  font: 600 17px var(--font); color: #fff; white-space: nowrap; font-variant-numeric: tabular-nums;
+  --done: 0%; --tint: linear-gradient(90deg, var(--you-dim) var(--done), transparent 0);
+  position: absolute; top: 0; left: 50%; transform: translateX(-50%); padding: 8px 20px; pointer-events: none;
+  font: 600 17px/20px var(--font); color: #eef2f6; white-space: nowrap; font-variant-numeric: tabular-nums;
 }
-#netbar.lost { color: var(--warn); box-shadow: inset 3px 0 0 var(--warn); }
+#netbar.lost { --tint: linear-gradient(color-mix(in srgb, var(--bad) 22%, transparent) 0 0); }
 #netbar[hidden] { display: none; }
 
 @container hud (max-height: 880px) {
@@ -346,11 +336,6 @@ button:disabled { opacity: 0.45; cursor: default; }
 #device-note button:hover { color: var(--text); }
 
 /* ---------- guidance for new players ---------- */
-/* the tip sits over the battlefield, so clicks go through it; only its buttons take them */
-#hint button { pointer-events: auto; }
-#hint-off { visibility: hidden; position: absolute; right: 0; bottom: 100%; padding: 4px 8px 5px; font-size: 14px; color: var(--muted); background: var(--plate); transition: visibility 0s 0.6s; }
-#hint-close:hover + #hint-off, #hint-off:hover, #hint-off:focus-visible { visibility: visible; transition-delay: 0s; }
-#hint.urgent .step { color: var(--warn); }
 /* what a tip talks about: four corners light up, breathe three times and stay */
 .slab.tip-glow:not(.on) {
   --l: linear-gradient(#eef2f6, #eef2f6) no-repeat;

@@ -7,7 +7,7 @@
 #menu:not([hidden]) ~ #settings { top: var(--bar); }
 /* in a match: gone is what the drawer would cut through, and the news moves over */
 #hud:has(> #settings) > :is(#match-menu, #low, #tabs, #groups, #selpanel) { visibility: hidden; }
-#hud:has(> #settings) > #notices { left: 720px; }
+#hud:has(> #settings) > #notices { left: 720px; right: 220px; }
 .set-card {
   width: min(700px, 100cqw); height: 100%; display: flex; flex-direction: column; animation: setIn 0.16s ease-out;
   background: var(--plate); border-right: 1px solid var(--seam); box-shadow: inset -1px 0 0 var(--line), 0 0 60px rgba(0, 0, 0, 0.6);

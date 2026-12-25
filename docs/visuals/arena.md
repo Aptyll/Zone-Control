@@ -115,3 +115,13 @@ RENDERER=2d node tools/arena-shot.cjs http://localhost:5199 out board
 - Building life: a building in pieces is drawn in the same call as the whole ones of its type (`rig.ts`), so going up and coming down add no draw calls except for bunkers (2). `node tools/arena-shot.cjs <url> out buildcost` draws every type whole, half built, burning and destroyed at once: 26 draw calls. `bunkerlife` does the same with 16 bunkers: 18.
 - Line shimmer: panning in eighths of a pixel at zoom 5.75 to 14 changes floor brightness by about 2 of 255 or less in 99% of the picture. The larger changes sampled were at bunkers.
 - Frame rate on a real GPU is **not measured**.
+
+## Wreckage
+
+Burnt pieces are matte and blotched with soot (`ARENA.soot`). Before, steel stayed glossy, and a slab that landed facing the lamp was the brightest thing in the picture. How burnt a piece is travels with its lit slits (`charred` in `arena/pieces.ts`). Do not derive it from `tone`: retired and unfinished buildings are dark too, and must not look burnt.
+
+## The board's edge
+
+The board is one thick slab with cut corners (`ARENA.floor.slab`): a dark frame, a thin lip that is brighter toward the lamp, and below it the side the camera sees. The ground around it fades to black within about 15 units (`ARENA.floor.around`), dithered so the fade has no bands. Nothing stands out there: no scenery is Noah's rule. Shoot it with the `medge` scene.
+
+The mist around the center zone marks a rule, the line nobody can see across, so it must stay visible. It was halved on 2026-12-25 because it had become the largest bright shape on screen.

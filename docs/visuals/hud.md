@@ -40,7 +40,7 @@ Names and one score at the top right, best first, in each player's color, straig
 - A small button left of the first name minimizes it to an icon in the corner, and Tab does the same. Its tooltip says what the score counts. The choice is remembered for the next match.
 - In a mixed selection Tab steps through the kinds of units instead, and holding it shows a minimized board until it is let go.
 - Clicks go through the list to the battlefield. Only its button and a partner's name catch the mouse. The name shows both partners side by side, and a click looks at their army.
-- It sits under the resource display. `--res-h` in `style.css` is the height of that.
+- It sits under the resource display, on the same two edges: names start below the crystal, scores end below the supply. `--res-h` in `style.css` is the height of that. The player's own line is the brightest.
 
 ## Signals and the partner
 
@@ -73,16 +73,19 @@ The partner's line (`src/team/line.ts`) sits at the top left, where the original
 
 ## Messages
 
-`src/ui/news.ts` with `news.css`. Words on a soft dark band that fades out on both sides, no boxes. Where something is said depends on who it answers:
+`src/ui/news.ts` with `news.css`. Slabs like the console, and only there as long as they are needed. Where something is said depends on who it answers:
 
 | What | Where | How |
 | --- | --- | --- |
-| **News of the match**: a building under attack, something finished, a partner's words | Top middle, under the partner's line in narrow windows | `hud.notice(text, kind, { face, at, key })`. Three at most, the newest first |
+| **News of the match**: a building under attack, something finished, a partner's words | Hangs from the upper edge of the screen, in the middle; under the partner's line in narrow windows | `hud.notice(text, kind, { face, at, key })`. Two at most, the newest first |
 | **An answer to the player's own click**: why it did not work, what to do instead | Middle, just above the console, where they clicked | `hud.answer(text)`. Only ever one. Too few minerals also flashes the number at the top right |
 | **What an order waits for** ("Attack: click the ground or the minimap") | The same place. It takes the place of the tip | `Hud.explain`. Each order explains itself four times (`READ`), in all matches together, and never to a player who turned the tips off. After that the lit button and the mouse say enough |
 | **A warning about the spot under the mouse**: a nuke that would hit your own side | Below that line | `OrderPrompt.warn`. Everybody always gets it |
+| **A tip** | The same place, as long as no order waits | `src/ui/tips.ts`, drawn by `drawTip`. A larger picture and at most two lines, three under a heading. If it is about trouble, only the picture's block is red, because it is advice and no alarm. Rules for the words: [onboarding.md](../design/onboarding.md#in-match-help) |
 
-- **Give every message a face**: the picture of the building or unit, a sign, or the player's octagon, in the color of its owner. Then most messages need no reading. White is news, yellow needs you, red is a loss.
+- **Give every message a face**: the picture of the building or unit, a sign, or the player's octagon, in the color of its owner. Then most messages need no reading. The face has a block of its own at the left, like the pictures of the selection panel (`aboutStructure` puts the sign of its soldiers on a bunker's roof).
+- **All news have one width**, 400 pixels, and one height. So the words always start in the same place, two messages line up, and nothing jumps when one comes or goes. Longer words take two lines.
+- **Trouble makes the whole slab red** (`warn` and `bad`), dark enough for white words. Colored words, a red frame, red dashes and a red line were tried too: they were harder to read or looked like an error in a form.
 - **Say nothing that can be seen.** A building that finishes or comes under fire on the screen gets no message.
 - **Write nothing when a building falls**, whoever's it is. Noah decided it for bunkers (2026-12-25), because the original writes nothing about them [File], and the player's other buildings follow. The alert came when the attack began; after that the minimap, tab 2 and the scores show it, and losing one's own bunker has a sound.
 - The watchtower is news once somebody has held it for three seconds (`TOWER_SETTLED`), because in a fight it changes hands all the time.
@@ -93,7 +96,7 @@ The partner's line (`src/team/line.ts`) sits at the top left, where the original
 
 ### Upgrades that were just bought
 
-The original raises StarCraft II's alert at the left for every level [File, Base]. Ours is a small line in the same place, above the clock: the sign, the name and the new level, for three seconds (`src/ui/bought.ts`). Buying more of the same changes the number in place, and there are never more than three lines. It stays away while the upgrades are open, because the button that was clicked shows the new level already. So it is mostly there for what "keep buying" buys, and for nothing in a replay.
+The original raises StarCraft II's alert at the left for every level [File, Base]. Ours is a small slab in the same place, above the clock: the sign, the name and the new level, for three seconds (`src/ui/bought.ts`). Buying more of the same changes the number in place, and there are never more than three lines. It stays away while the upgrades are open, because the button that was clicked shows the new level already. So it is mostly there for what "keep buying" buys, and for nothing in a replay.
 
 ## Icons
 

@@ -195,6 +195,11 @@ describe('tips', () => {
     const c = { w: make(), me: 0, host: { human: 0, name, selected: () => 0 }, did: () => false, just: () => false, loss: '', losses: 1 };
     for (const d of TIP_LIST) expect(withKeys(d.text(c)), d.id).not.toMatch(/<kbd>([a-z]|up-)/);
   });
+
+  it('is short enough to be read in a fight', () => {
+    const c = { w: make(), me: 0, host: { human: 0, name, selected: () => 0 }, did: () => false, just: () => false, loss: '', losses: 1 };
+    for (const d of TIP_LIST) expect(withKeys(d.text(c)).replace(/<[^>]+>/g, '').length, d.id).toBeLessThanOrEqual(125);
+  });
 });
 
 describe('the lesson on the end screen', () => {

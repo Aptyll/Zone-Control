@@ -1,20 +1,18 @@
 /* The scoreboard: colored names and numbers straight on the battlefield, no panel. Guide: docs/visuals/hud.md */
-#scoreboard { position: absolute; right: 10px; top: calc(16px + var(--res-h)); width: 184px; font: 700 16px/1.3 var(--font); pointer-events: none !important; }
+#scoreboard { position: absolute; right: 12px; top: calc(16px + var(--res-h)); width: 182px; font: 700 16px/1.3 var(--font); pointer-events: none !important; }
 #scoreboard button { pointer-events: auto; cursor: pointer; }
 /* left of the first name, so that it takes no line of its own */
 .sb-toggle {
-  position: absolute; left: -25px; top: 1px; display: grid; place-items: center; width: 19px; height: 19px; padding: 0;
-  border: 1px solid var(--line-strong); border-radius: 3px; background: none; color: var(--text); filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000);
+  --half: 1px; --cut: 4px; position: absolute !important; left: -27px; top: 1px; display: grid; place-items: center; width: 19px; height: 19px; color: #dde3ea !important;
 }
-.sb-toggle:hover { background: var(--key-hover); }
-.sb-toggle svg { width: 14px; height: 14px; }
+.sb-toggle .icon { width: 13px; height: 13px; }
 
 .sb-list { display: grid; gap: 6px; }
-.sb-list .team { padding-right: 9px; border-right: 2px solid transparent; }
-.sb-list .own { border-right-color: var(--you); }
 .sb-row { display: flex; justify-content: space-between; gap: 10px; color: var(--c); text-shadow: 1px 0 1px #000, -1px 0 1px #000, 0 1px 1px #000, 0 -1px 1px #000, 0 0 4px #000; }
 .sb-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sb-row b { font-variant-numeric: tabular-nums; }
+/* the player's own line is the brightest */
+.sb-row.me { color: color-mix(in srgb, var(--c) 50%, #fff); }
 .team.pair .sb-row:not(.sb-team) { padding-left: 14px; font-size: 15px; font-weight: 600; }
 .team.pair .sb-row:not(.sb-team) b { font-weight: 600; }
 .sb-row.out { color: var(--muted); opacity: 0.55; }

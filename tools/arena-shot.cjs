@@ -67,6 +67,9 @@ const SCENES = {
   // moments of a match from the player's usual height, for judging the whole picture (t is the zoom)
   mopening: `real(20); run(4); look(48,170,+(t||21)); run(1);`,
   mskirmish: `bunker(0,2,5); bunker(2,3,3); const a=army(0,22,[0,1,0,2],70,120,-.5), b=army(2,20,[0,1,2,0],98,104,2.6); go(0,a,96,104); go(2,b,72,120); run(95); look(84,112,+(t||21));`,
+  // FRAMES=240: two armies walk up, stop, aim, trade fire and die, from the player's usual height
+  mmotion: `alone(); const a=army(0,26,[0,1,0,2,3],72,118,-.35), b=army(2,24,[0,1,2,0,3],108,104,2.8); run(20); look(89,111,+(t||21)); cue[8]=()=>{ go(0,a,100,107); go(2,b,80,115); };`,
+  medge: `army(0,14,[0,2,1],40,176,-1); bunker(0,2,7); run(6); look(26,176,+(t||21)); run(1);`,
   mbig: `bunker(0,3,5); bunker(2,5,3); bunker(4,3,3); const a=army(0,110,[0,2,1,0,3],76,122,-.6), b=army(2,110,[0,1,2,0,3],124,90,2.6), c=army(4,60,[0,1,0,2],84,82,1); go(0,a,112,98); go(2,b,88,114); go(4,c,100,104); run(150); look(100,103,+(t||21));`,
   mtanks: `bunker(2,5,4); const h=army(0,3,[4],78,118,0); army(0,14,[0,2,0,3],86,116,0); for (const i of h) { const u=w.units[i]; u.deploy=u.mode=1; } const b=army(2,34,[0,1,2,0],122,112,3.14); go(2,b,84,117); run(+(110)); look(98,114,+(t||21));`,
   mnuke: `bunker(2,4,3); const b=army(2,60,[0,1,2,0,3],108,92,3.14), a=army(0,30,[0,2,1],80,100,0); go(0,a,90,97); go(2,b,92,97); run(40); nuke(0,108,92); run(22); look(98,96,+(t||21));`,
