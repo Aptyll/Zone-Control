@@ -961,6 +961,7 @@ export const COACH = {
   minLosses: 10,
   minShare: 0.4, // only when at least this share of the player's soldiers in the fight died
   fairTrade: 0.7, // no comment on a fight that went at least this well: kills per loss. Even armies often end up there
+  goodTrade: 1.4, // ...and this is a fight that was won, even when the whole army is gone
   /** A cause is named when it alone makes the losses this uneven. Even armies differ by 1.2 on average, by chance. */
   clear: 1.25,
   nukeShare: 0.35, // a nuke that killed this share of the lost soldiers is the reason

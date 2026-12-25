@@ -199,12 +199,18 @@ export class FightWatch {
     if (!nuked && w.time < this.quietUntil) return null; // a nuke always gets its line
     if (fair && !nuked && !wiped) return null;
     const why: Why | null = fair && !nuked
-      ? ['even', tell(`You lost ${f.lost} soldiers, they lost ${f.kills}`, 'An even fight. Go again once your army is full.')]
+      ? ['even', tell(this.trade(w, f), `${f.kills >= f.sideLost * COACH.goodTrade ? 'You won this fight' : 'A close fight'}. Go again with <b>${w.players[this.me].supplyCap}</b> soldiers.`)]
       : this.explain(w, f);
     if (!why || (this.said.get(why[0]) ?? 0) >= COACH.sayTimes) return null;
     this.said.set(why[0], (this.said.get(why[0]) ?? 0) + 1);
     this.quietUntil = w.time + COACH.quietSeconds;
     return { why: why[0], text: why[1], by: why[2] ?? this.busiest(f) };
+  }
+
+  /** What the fight cost both sides. A partner who fought along is in both numbers, or they would not belong together. */
+  private trade(w: World, f: Fight): string {
+    const partner = w.partners(this.me)[0];
+    return `You${partner && f.sideLost > f.lost ? ` and ${this.name(partner.id)}` : ''} lost ${f.sideLost} soldiers, they lost ${f.kills}`;
   }
 
   /** The enemies that fired the most, of those the player saw. */
@@ -239,7 +245,7 @@ export class FightWatch {
     // better soldiers also end up with more of them shooting, because fewer of them die: that part is not about numbers
     const more = foes / Math.max(1, ours) / quality ** COACH.snowball;
     const better = quality ** (1 / STRENGTH.power + COACH.snowball);
-    const numbers = more >= COACH.clear && foes >= ours * COACH.clear ? this.fewer(w, f, ours, foes) : null;
+    const numbers = more >= COACH.clear && foes >= ours * COACH.clear ? this.fewer(w, f) : null;
     const skill = better >= COACH.clear ? this.weaker(w, f) : null;
     return more > better ? numbers ?? skill : skill ?? numbers;
   }
@@ -264,15 +270,16 @@ export class FightWatch {
   }
 
   /** More enemies than soldiers of the player's side were shooting at the same time: why, and what helps. */
-  private fewer(w: World, f: Fight, ours: number, foes: number): Why {
+  private fewer(w: World, f: Fight): Why {
     const lost = `You lost ${f.lost} soldiers`;
     const partner = w.partners(this.me)[0];
-    const guns = `About <b>${Math.round(foes)}</b> against <b>${Math.max(1, Math.round(ours))}</b>.`; // how many were shooting at the same time
+    const cap = w.players[this.me].supplyCap;
+    const more = 'More enemies were shooting.';
     const all = sum(f.foes.values());
     const teams = new Map<number, number>();
     for (const k of f.foes.values()) teams.set(w.players[k.one.owner].team, (teams.get(w.players[k.one.owner].team) ?? 0) + k.firing);
     if (all - Math.max(...teams.values()) >= all * COACH.otherTeam) {
-      return ['teams', tell(`${lost} between two teams`, `${guns} Let them fight each other first.`)];
+      return ['teams', tell(`${lost} between two teams`, 'Let them fight each other first, then attack.')];
     }
     const away = (s: Structure) => Math.hypot(s.x - f.x, s.y - f.y);
     const [bunker] = w.structures
@@ -280,22 +287,22 @@ export class FightWatch {
       .sort((a, b) => away(a) - away(b));
     if (bunker && w.allied(bunker.owner, this.me)) {
       const where = bunker.owner === this.me ? 'at home' : `at ${this.name(bunker.owner)}'s bunker`;
-      return ['home', tell(`${lost} ${where}`, `${guns} A <b>${STRUCT_STATS[ST.Turret].name}</b> fights like ${AI_TURRET.value}: press {builder}, {${buildKey(ST.Turret)}}.`)];
+      return ['home', tell(`${lost} ${where}`, `A <b>${STRUCT_STATS[ST.Turret].name}</b> fights like ${AI_TURRET.value} soldiers: press {builder}, {${buildKey(ST.Turret)}}.`)];
     }
     const together = this.together(f);
     if (together <= f.mine.size * COACH.gathered) {
       return ['late', tell(`${lost} who came one after another`, `Never more than <b>${together}</b> fought at once. Gather first, then attack.`)];
     }
-    const full = f.mine.size >= w.players[this.me].supplyCap * COACH.fullShare;
+    const full = f.mine.size >= cap * COACH.fullShare;
     if (full && partner?.alive && sum([...f.ours.values()].filter((k) => k.one.owner !== this.me)) < sum(f.ours.values()) * COACH.otherTeam) {
-      return ['alone', tell(lost, `${guns} <kbd>${ALT}</kbd> and a click call <b>${this.name(partner.id)}</b> to help.`)];
+      return ['alone', tell(this.trade(w, f), `${more} <kbd>${ALT}</kbd> and a click call <b>${this.name(partner.id)}</b> to help.`)];
     }
     if (bunker) {
-      return ['bunker', tell(`${lost} at ${this.name(bunker.owner)}'s bunker`, `${guns} ${full ? 'Strike while they fight somebody else.' : 'Come back with a full army.'}`)];
+      return ['bunker', tell(`${lost} at ${this.name(bunker.owner)}'s bunker`, `${more} ${full ? 'Strike while they fight others.' : `Come back with <b>${cap}</b> soldiers.`}`)];
     }
     return full
-      ? ['few', tell(lost, `${guns} Go where fewer enemies stand.`)]
-      : ['small', tell(lost, `${guns} Wait until your army is full.`)];
+      ? ['few', tell(this.trade(w, f), `${more} Go where fewer of them stand.`)]
+      : ['small', tell(this.trade(w, f), `${more} Wait until you have <b>${cap}</b> soldiers.`)];
   }
 
   /** The enemies were better soldiers: whose, by how much, and how to get such soldiers. */

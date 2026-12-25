@@ -77,8 +77,8 @@ function witness(w: World, kill: () => void): Loss | null {
 }
 const report = (w: World, kill: () => void): string | null => witness(w, kill)?.text ?? null;
 
-/** The two numbers in "About 24 against 13": how many were shooting at the same time. */
-const guns = (text: string) => [...text.matchAll(/<b>(\d+)<\/b>/g)].map((m) => Number(m[1]));
+/** The two numbers in "You lost 20 soldiers, they lost 6". */
+const losses = (text: string) => /lost (\d+) soldiers, they lost (\d+)/.exec(text)!.slice(1).map(Number);
 
 /** A shot of player 2 that lands beside the squad at (70, 100). */
 const SHOT = { t: 'hit', x: 75, y: 102, owner: 2, type: UT.Howitzer, arc: true, sx: 90, sy: 90, target: -1, struct: false, turret: false, unit: 0, splash: 3, instant: true } as SimEvent;
@@ -117,25 +117,23 @@ describe('why a fight was lost', () => {
     }
   });
 
-  it('counts how many were shooting at the same time when there were more enemies', () => {
+  it('says that more enemies were shooting, and what that cost both sides', () => {
     const w = board();
     const [text, ...more] = battle(w, squad(w, 0, 20, X, Y), squad(w, 2, 34, FAR, Y));
-    expect(text).toMatch(/^<strong>You lost 20 soldiers<\/strong> About .* against .*\. Wait until your army is full/);
-    const [foes, ours] = guns(text);
-    expect(foes).toBeGreaterThan(ours * COACH.clear);
-    expect(foes).toBeLessThanOrEqual(34);
+    expect(text).toMatch(/^<strong>You lost 20 soldiers, they lost \d+<\/strong> More enemies were shooting\. Wait until you have <b>50<\/b> soldiers/);
+    expect(losses(text)[1]).toBe(34 - w.units.filter((u) => u.alive && u.owner === 2).length);
     expect(more).toEqual([]);
   });
 
-  it('never tells a full army to come back with a full army', () => {
+  it('never tells a full army to wait until it is full', () => {
     const w = board();
     const alone = battle(w, squad(w, 0, 46, X, Y), squad(w, 2, 80, FAR + 8, Y))[0];
     expect(alone).toContain(`call <b>${PARTNER}</b> to help`);
-    expect(alone).not.toMatch(/until your army is full/);
+    expect(alone).not.toMatch(/Wait until/);
     const v = board();
     const ours = [...squad(v, 0, 46, X, Y), ...squad(v, 1, 34, X + 12, Y)];
     charge(v, ours.slice(46), FAR, Y);
-    expect(battle(v, ours.slice(0, 46), squad(v, 2, 160, FAR + 8, Y))[0]).toMatch(/Go where fewer enemies stand/);
+    expect(battle(v, ours.slice(0, 46), squad(v, 2, 160, FAR + 8, Y))[0]).toMatch(/Go where fewer of them stand/);
   });
 
   it('names stronger soldiers: their kind, elites or upgrades, whichever matters most', () => {
@@ -154,7 +152,7 @@ describe('why a fight was lost', () => {
     const mine = [0, 1, 2, 3].flatMap((i) => squad(w, 0, 6, X - i * 22, Y));
     const [text] = battle(w, mine, squad(w, 2, 24, FAR, Y));
     expect(text).toMatch(/one after another.*Gather first/);
-    expect(guns(text)[0]).toBeLessThan(12);
+    expect(Number(/<b>(\d+)<\/b>/.exec(text)![1])).toBeLessThan(12);
   });
 
   it('notices a second team', () => {
@@ -205,7 +203,19 @@ describe('why a fight was lost', () => {
     const w = board();
     const ours = squad(w, 0, 14, 70, 100);
     const theirs = squad(w, 2, 14, 74, 106);
-    expect(report(w, () => ours.forEach((u, i) => { w.killUnit(u, 2); w.killUnit(theirs[i], 0); }))).toContain('You lost 14 soldiers, they lost 14');
+    expect(report(w, () => ours.forEach((u, i) => { w.killUnit(u, 2); w.killUnit(theirs[i], 0); }))).toMatch(/You lost 14 soldiers, they lost 14<.*A close fight/);
+  });
+
+  it('counts the partner on one side when it counts what both killed on the other', () => {
+    const w = board();
+    const ours = squad(w, 0, 14, 70, 100);
+    const partners = squad(w, 1, 10, 70, 108);
+    const theirs = squad(w, 2, 40, 80, 100);
+    const text = report(w, () => {
+      for (const u of [...ours, ...partners]) w.killUnit(u, 2);
+      theirs.forEach((u, i) => w.killUnit(u, i % 2));
+    });
+    expect(text).toMatch(new RegExp(`You and ${PARTNER} lost 24 soldiers, they lost 40<.*You won this fight`));
   });
 
   it('says nothing about a small fight or one that was won, also when the partner did the killing', () => {
@@ -219,7 +229,7 @@ describe('why a fight was lost', () => {
     squad(u, 0, 14, X - 40, Y); // the rest of the army is not in this fight
     charge(u, squad(u, 1, 30, X - 12, Y, UT.Sniper), FAR, Y);
     const said = battle(u, front, squad(u, 2, 24, FAR, Y));
-    expect(said.filter((t) => !t.includes('An even fight'))).toEqual([]);
+    expect(said.filter((t) => !/A close fight|You won this fight/.test(t))).toEqual([]);
   });
 
   it('says the same thing only a few times in a match', () => {

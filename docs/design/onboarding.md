@@ -68,13 +68,15 @@ Built in `src/menu/` ([menus.md](menus.md)).
 
 First come the causes anybody would point at: a nuke, your own nuke, a Howitzer or a turret that did at least half of the killing, soldiers that walked, soldiers that shot only a building. Otherwise it counts, from the shots, the two things that decide a fight ([balance-testing.md](balance-testing.md#what-decides-a-real-fight)): how many soldiers of each side were shooting at the same time, and how good each of them was. It names the bigger one.
 
+**Both numbers of a report are about the same two sides.** Where a partner fought along, its soldiers are in the losses as well as in the kills: "You and Aqua lost 65 soldiers, they lost 71". An army that is gone although the fight went well hears so: "A close fight", or "You won this fight" from 1.4 kills for each loss (`goodTrade`). Until 2026-12-25 it said "You lost 38 soldiers, they lost 71. An even fight", because the partner's losses were missing. The line also gave how many were shooting on average, "About 7 against 2", and somebody who read it for the first time asked who the 7 were and how 2 can lose 12. Now it says the same in words.
+
 | It says | When | What it suggests |
 | --- | --- | --- |
-| "About 24 against 13": how many were shooting at the same time | More enemies fought | Wait for a full army. With a full army: call the partner, or go where fewer enemies stand |
+| "You lost 20 soldiers, they lost 6", "More enemies were shooting" | More of them than of the player's side were shooting at the same time | Wait until the army is full, with the number. With a full army: call the partner, or go where fewer of them stand |
 | "between two teams" | A second team did at least a quarter of the shooting | Let them fight each other first |
 | "at home" | Next to a bunker of the player's side | A Sentry Turret, with its keys |
 | "who came one after another", "never more than 8 fought at once" | At most 40% of the player's soldiers were ever there together | Gather first |
-| "at Crimson's bunker" | Next to an enemy bunker | A full army, or strike while they are busy |
+| "at Crimson's bunker" | Next to an enemy bunker | A full army, or strike while they fight others |
 | "Crimson's Brutes beat your Troopers", "10 of them match 14 of yours" | Better soldiers | The tile for that soldier, an elite bunker, or better weapons, whichever makes the most difference |
 
 It uses only what the player's side could see, so it never leaks what the fog hides. The picture beside the words shows who did it, in their color, so a new player knows whose army that was before reading anything. When nobody saw them, it is one of the player's own soldiers. It says nothing when neither cause is clear, and names each cause at most twice in a match (`sayTimes`) and in three explanations altogether. After one there is none for 75 seconds (`quietSeconds`), which is about the time an army takes to come back. **[Measured]** 2026-12-25, 12 matches of the scripted beginner (`tools/beginner.ts` plays the same way): checked against all shots around the place, it names the bigger cause in 78 of 90 sentences. The rule of thumb before it, which counted soldiers standing near the first one to die, did in 60 of 150, and gave the same advice up to nine times in a match. Its numbers were set again for [the front row](movement.md#the-front-row): in two matches of computer players it names a cause for 85% of the badly lost fights, and it is the bigger one in 78% of them (75% and 69% before). Whether the advice helps people is not tested yet.
