@@ -14,7 +14,8 @@ export const controls = (): string => withKeys(`
     <div>{upgrades} Upgrades</div>
     <div><b>Right-click</b> Move / attack target / set rally</div>
     <div>{attack} + <b>left-click</b> Attack-move, {move} + <b>left-click</b> Move</div>
-    <div><b>Drag</b> Box select, <b>double-click</b> select type</div>
+    <div><b>Click</b> or <b>drag a box</b> Select, <b>Shift</b> adds or takes away</div>
+    <div><b>Double-click</b> or <b>Ctrl + click</b> Everyone of that type in view</div>
     <div>{stop} Stop, {hold} Hold position, {patrol} Patrol</div>
     <div><b>Hold Shift</b> Plan several stops, also for rally points</div>
     <div>{howitzers} Select Howitzers, {deploy} Deploy or pack up</div>

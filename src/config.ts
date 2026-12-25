@@ -749,6 +749,11 @@ export const CONTROLS = {
   doubleTap: 0.35, // seconds between two presses of a group's key that also show where the group is
   dragStart: 6, // how far the mouse moves before a click becomes a box
   /**
+   * How far beside a soldier a click still means that soldier: world units, or pixels when the camera is far away.
+   * `exact` is for A and a click, where the ground next to an enemy is the usual target. `building` is in world units.
+   */
+  reach: { near: { units: 0.4, px: 7 }, exact: { units: 0.1, px: 3 }, building: 0.5 },
+  /**
    * Zoom is pixels per world unit. `start` and `max` are for a window `window` pixels high and grow with it, up to
    * `grow` times. `step` is one notch of the wheel, `keys` how many notches a second a held key gives, and `glide` how
    * softly it gets there (seconds for two thirds of the way).
