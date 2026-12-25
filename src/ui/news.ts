@@ -1,6 +1,7 @@
 import { ST, type StructType, type UnitType } from '../config';
 import { TEAM_HUD as TEAM } from '../render/palette';
-import type { Structure } from '../sim/entities';
+import type { SignalKind, Structure } from '../sim/entities';
+import { signalIcon } from '../team/wheel';
 import { icon, type IconName } from './icons';
 import { markRead, timesRead } from './learned';
 import { text as setText } from './parts';
@@ -10,12 +11,12 @@ import './news.css';
 export type NoticeKind = 'info' | 'good' | 'warn' | 'bad' | 'big';
 
 /** What a message is about, in its owner's color. It stands in front of the words, so most messages need no reading. */
-export type Face = { picture: PictureName; color: string; ring?: number } | { icon: IconName; color: string } | { player: string };
+export type Face = { picture: PictureName; color: string; ring?: number } | { icon: IconName; color: string } | { player: string; signal?: SignalKind };
 export const aboutBuilding = (type: StructType, owner: number): Face => ({ picture: structPicture(type), color: TEAM[owner] });
 /** One that stands: a bunker has the sign of its soldiers on the roof. */
 export const aboutStructure = (s: Structure): Face => ({ picture: structPicture(s.type, s.elite), color: TEAM[s.owner], ring: s.type === ST.Bunker ? s.ring : -1 });
 export const aboutSoldier = (type: UnitType, owner: number): Face => ({ picture: unitPicture(type), color: TEAM[owner] });
-export const aboutPlayer = (id: number): Face => ({ player: TEAM[id] });
+export const aboutPlayer = (id: number, signal?: SignalKind): Face => ({ player: TEAM[id], signal });
 export const sign = (name: IconName, color: string): Face => ({ icon: name, color });
 
 export interface Place { x: number; y: number }
@@ -47,7 +48,7 @@ export function drawFace(face: Face, size = FACE.news): Element {
     e.innerHTML = icon(face.icon);
   } else {
     e.style.color = face.player;
-    e.innerHTML = '<i></i>';
+    e.innerHTML = `<i>${face.signal ? signalIcon(face.signal) : ''}</i>`;
   }
   return e;
 }

@@ -1,22 +1,26 @@
 import type { Game } from '../game';
-import { TEAM, TEAM_LIGHT } from '../render/palette';
+import { TEAM_HUD as TEAM, shade } from '../render/palette';
 import { uiScale } from '../settings/uiScale';
 import type { SignalKind } from '../sim/entities';
 import { SIGNAL_WORDS, type SignalMark } from './signals';
 
 /**
- * Look of the signals. A badge is a bunker roof: eight corners, the player's color, a dark symbol. Everything is in HUD
- * pixels, so the interface size setting reaches it too, unless it says otherwise.
+ * Look of the signals. A badge is a bunker roof: eight corners, the player's color, a dark symbol, lit from above like the
+ * slabs of the console. Everything is in HUD pixels, so the interface size setting reaches it too, unless it says otherwise.
  */
 export const SIGNAL_STYLE = {
   badge: 19, // half its width
-  tip: 1.8, // from its middle to the tip that points at the spot, in half widths
+  tip: 1.75, // from its middle to the tip that points at the spot, in half widths
+  tipSpread: 0.46, // half the angle that the tip takes of the badge
+  light: { top: 1.14, bottom: 0.8, edge: 'rgba(255, 255, 255, 0.38)' },
+  rim: 0.14, // the dark line around it, in half widths
   /** Its tip stands this far above a building: a share of the building's size, and the health bar. */
   over: { size: 1.35, bar: 10 },
   ink: '#0b0f14',
   /** On the minimap: a dark badge with a pale sign. */
   dark: '#12161a',
   pale: '#eef2f6',
+  ringRim: 0.24,
   outline: 'rgba(3, 6, 10, 0.8)',
   text: 17,
   line: 19, // from one line of words to the next
@@ -53,21 +57,20 @@ export const SIGNAL_ICONS: Record<SignalKind, { d: string; solid?: boolean }> = 
 
 const paths: Partial<Record<SignalKind, Path2D>> = {};
 
-function octagon(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+/** The outline of a badge: a bunker roof, and a tip in this direction if it points somewhere. One piece, whatever is drawn with it. */
+function plate(x: number, y: number, r: number, tip?: number): Path2D {
   const c = r * 0.41;
-  ctx.beginPath();
-  for (const [dx, dy] of [[-c, -r], [c, -r], [r, -c], [r, c], [c, r], [-c, r], [-r, c], [-r, -c]]) ctx.lineTo(x + dx, y + dy);
-  ctx.closePath();
+  const p = new Path2D();
+  for (const [dx, dy] of [[-c, -r], [c, -r], [r, -c], [r, c], [c, r], [-c, r], [-r, c], [-r, -c]]) p.lineTo(x + dx, y + dy);
+  p.closePath();
+  if (tip === undefined) return p;
+  for (const [a, far] of [[-S.tipSpread, r], [0, r * S.tip], [S.tipSpread, r]]) p[a < 0 ? 'moveTo' : 'lineTo'](x + Math.cos(tip + a) * far, y + Math.sin(tip + a) * far);
+  p.closePath();
+  return p;
 }
 
-/** A bunker roof with the sign of what is asked for. */
-export function drawBadge(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, kind: SignalKind, color: string, edge = S.outline, ink = S.ink): void {
-  octagon(ctx, x, y, r * (edge === S.outline ? 1.14 : 1.22));
-  ctx.fillStyle = edge;
-  ctx.fill();
-  octagon(ctx, x, y, r);
-  ctx.fillStyle = color;
-  ctx.fill();
+/** The sign of what is asked for, on a badge of this size. */
+function drawSign(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, kind: SignalKind, ink: string): void {
   const { d, solid } = SIGNAL_ICONS[kind];
   const path = (paths[kind] ??= new Path2D(d));
   ctx.save();
@@ -80,6 +83,29 @@ export function drawBadge(ctx: CanvasRenderingContext2D, x: number, y: number, r
   if (solid) ctx.fill(path);
   else ctx.stroke(path);
   ctx.restore();
+}
+
+/** A badge on the battlefield. `tip` is the direction it points in. */
+function drawBadge(ctx: CanvasRenderingContext2D, x: number, y: number, kind: SignalKind, player: number, tip?: number): void {
+  const r = S.badge;
+  const color = TEAM[player];
+  const all = plate(x, y, r, tip);
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 2 * S.rim * r;
+  ctx.strokeStyle = S.outline;
+  ctx.stroke(all);
+  const light = ctx.createLinearGradient(x, y - r, x, y + r);
+  light.addColorStop(0, shade(color, S.light.top));
+  light.addColorStop(1, shade(color, S.light.bottom));
+  ctx.fillStyle = light;
+  ctx.fill(all);
+  const [e, c] = [r - 0.5, r * 0.41];
+  ctx.beginPath();
+  for (const [dx, dy] of [[-e, -c], [-c, -e], [c, -e], [e, -c]]) ctx.lineTo(x + dx, y + dy);
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = S.light.edge;
+  ctx.stroke();
+  drawSign(ctx, x, y, r, kind, S.ink);
 }
 
 type Words = Array<[text: string, color: string]>;
@@ -105,9 +131,9 @@ export function words(ctx: CanvasRenderingContext2D, x: number, y: number, side:
 
 /** What stands on a badge: who says what, and the answer to it. */
 function linesOf(m: SignalMark, game: Game): Words[] {
-  const what: [string, string] = [SIGNAL_WORDS[m.kind], '#fff'];
-  const lines: Words[] = [m.from === game.human ? [what] : [[`${game.playerName(m.from)}: `, TEAM_LIGHT[m.from]], what]];
-  if (m.reply) lines.push([[m.reply.text, TEAM_LIGHT[m.reply.from]]]);
+  const what: [string, string] = [SIGNAL_WORDS[m.kind], S.pale];
+  const lines: Words[] = [m.from === game.human ? [what] : [[`${game.playerName(m.from)}: `, TEAM[m.from]], what]];
+  if (m.reply) lines.push([[m.reply.text, TEAM[m.reply.from]]]);
   return lines;
 }
 
@@ -132,7 +158,6 @@ export function drawSignals(ctx: CanvasRenderingContext2D, game: Game): void {
   for (const m of marks) {
     const x = cam.sx(m.x) / u;
     const y = cam.sy(m.y) / u;
-    const color = TEAM[m.from];
     const lines = linesOf(m, game);
     ctx.globalAlpha = Math.min(1, (m.until - m.age) / S.fadeSeconds);
     m.edge = null;
@@ -146,44 +171,26 @@ export function drawSignals(ctx: CanvasRenderingContext2D, game: Game): void {
       const news = game.hud?.newsReach ?? 0;
       if (news && Math.abs(ex - cam.w / u / 2) < S.newsWidth / 2) ey = Math.max(ey, news + S.badge * 1.4);
       m.edge = { x: ex * u, y: ey * u };
-      drawPointer(ctx, ex, ey, Math.atan2(y - cy, x - cx), color);
-      drawBadge(ctx, ex, ey, S.badge, m.kind, color);
+      drawBadge(ctx, ex, ey, m.kind, m.from, Math.atan2(y - cy, x - cx));
       // the words go toward the middle of the screen
       const side = ex > x1 - C.right ? -1 : ex < x0 + C.left ? 1 : 0;
       const top = side ? ey - ((lines.length - 1) * S.line) / 2 : ey > cy ? ey - S.badge * 2 - (lines.length - 1) * S.line : ey + S.badge * 2;
       lines.forEach((l, i) => words(ctx, ex + side * S.badge * 1.6, top + i * S.line, side, l));
       continue;
     }
-    drawRings(ctx, x, y, m.age, ((S.ring.radius + m.size) * cam.zoom) / u, cam.ky, color);
+    drawRings(ctx, x, y, m.age, ((S.ring.radius + m.size) * cam.zoom) / u, cam.ky, TEAM[m.from]);
     const left = 1 - Math.min(1, m.age / S.drop.seconds);
     const by = Math.max(room, m.size ? y - over(m.size, cam.zoom / u) : y) - S.badge * S.tip - left * left * S.drop.height;
-    drawPointer(ctx, x, by, Math.PI / 2, color);
-    drawBadge(ctx, x, by, S.badge, m.kind, color);
+    drawBadge(ctx, x, by, m.kind, m.from, Math.PI / 2);
     lines.forEach((l, i) => words(ctx, x, by - S.badge * 1.7 - (lines.length - 1 - i) * S.line, 0, l));
   }
   // while a signal waits for its spot, its badge hangs on the mouse
   if (mode.kind === 'signal') {
     ctx.globalAlpha = 1;
     const kind = mode.signal === 'auto' ? game.signalFor(...game.input.mouseWorld()) : mode.signal;
-    drawBadge(ctx, game.input.mouseX / u + S.badge * 1.7, game.input.mouseY / u + S.badge * 1.7, S.badge, kind, TEAM[game.human]);
+    drawBadge(ctx, game.input.mouseX / u + S.badge * 1.7, game.input.mouseY / u + S.badge * 1.7, kind, game.human);
   }
   ctx.restore();
-}
-
-/** The tip of a badge, toward its spot. */
-function drawPointer(ctx: CanvasRenderingContext2D, x: number, y: number, angle: number, color: string): void {
-  const at = (a: number, r: number): [number, number] => [x + Math.cos(angle + a) * r, y + Math.sin(angle + a) * r];
-  ctx.beginPath();
-  ctx.moveTo(...at(0, S.badge * S.tip));
-  ctx.lineTo(...at(0.6, S.badge * 1.1));
-  ctx.lineTo(...at(-0.6, S.badge * 1.1));
-  ctx.closePath();
-  ctx.lineWidth = 4;
-  ctx.lineJoin = 'round';
-  ctx.strokeStyle = S.outline;
-  ctx.stroke();
-  ctx.fillStyle = color;
-  ctx.fill();
 }
 
 function drawRings(ctx: CanvasRenderingContext2D, x: number, y: number, age: number, radius: number, ky: number, color: string): void {
@@ -224,7 +231,13 @@ export function drawSignalsOnMinimap(ctx: CanvasRenderingContext2D, d: number, k
     }
     ctx.globalAlpha = Math.min(1, (m.until - m.age) / S.fadeSeconds);
     // the other way round than on the board: here a full octagon is a bunker
-    drawBadge(ctx, x, y, r, m.kind, S.dark, TEAM[m.from], S.pale);
+    const badge = plate(x, y, r);
+    ctx.lineJoin = 'miter';
+    ctx.lineWidth = 2 * S.ringRim * r;
+    ctx.stroke(badge);
+    ctx.fillStyle = S.dark;
+    ctx.fill(badge);
+    drawSign(ctx, x, y, r, m.kind, S.pale);
   }
   ctx.globalAlpha = 1;
 }

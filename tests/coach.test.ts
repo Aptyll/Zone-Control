@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { COACH, MODES, ST, UT, type UnitType } from '../src/config';
 import type { SimEvent, Unit } from '../src/sim/entities';
 import { World } from '../src/sim/world';
-import { FightWatch } from '../src/ui/coach';
+import { FightWatch, type Loss } from '../src/ui/coach';
 
 // The player is 0 with partner 1. Player 2 is an enemy, and so is 4, from another team.
 const name = (p: number) => MODES.teams.names[p];
@@ -27,17 +27,18 @@ const squad = (w: World, owner: number, n: number, x: number, y: number, type: U
 const charge = (w: World, units: Unit[], x: number, y: number) => w.issue({ t: 'move', player: units[0].owner, units: units.map((u) => u.id), x, y, attack: true });
 
 /** Plays on and collects what is said about the fights. */
-function watch(w: World, seconds: number, f = new FightWatch(0, name)): string[] {
-  const said: string[] = [];
+function follow(w: World, seconds: number, f = new FightWatch(0, name)): Loss[] {
+  const said: Loss[] = [];
   for (const end = w.time + seconds; w.time < end;) {
     w.step();
     for (const e of w.events) f.onEvent(e, w);
     w.events.length = 0;
-    const text = f.update(w);
-    if (text) said.push(text);
+    const loss = f.update(w);
+    if (loss) said.push(loss);
   }
   return said;
 }
+const watch = (w: World, seconds: number, f?: FightWatch): string[] => follow(w, seconds, f).map((l) => l.text);
 
 /** Open ground far from every bunker and from the steam. The player's side stands left, and the enemies this far away. */
 const [X, Y, GAP] = [90, 40, 24];
@@ -51,23 +52,28 @@ function battle(w: World, ours: Unit[], theirs: Unit[], seconds = 30): string[] 
 }
 
 /** Lets a watcher see a scripted loss: `kill` runs once, then nothing happens until the fight counts as over. */
-function report(w: World, kill: () => void): string | null {
+function witness(w: World, kill: () => void): Loss | null {
   const f = new FightWatch(0, name);
   w.step();
   w.events.length = 0;
   kill();
   for (const e of w.events) f.onEvent(e, w);
   w.events.length = 0;
-  let text: string | null = null;
-  for (let i = 0; i < 200 && !text; i++) {
-    text = f.update(w);
+  let loss: Loss | null = null;
+  for (let i = 0; i < 200 && !loss; i++) {
+    loss = f.update(w);
     w.tick++;
   }
-  return text;
+  return loss;
 }
+const report = (w: World, kill: () => void): string | null => witness(w, kill)?.text ?? null;
 
 /** The two numbers in "About 24 enemies were shooting at the same time, but only 13 on your side". */
 const guns = (text: string) => [...text.matchAll(/<b>(\d+)<\/b>/g)].map((m) => Number(m[1]));
+
+/** A shot of player 2 that lands beside the squad at (70, 100). */
+const SHOT = { t: 'hit', x: 75, y: 102, owner: 2, type: UT.Howitzer, arc: true, sx: 90, sy: 90, target: -1, struct: false, turret: false, unit: 0, splash: 3, instant: true } as SimEvent;
+const TURRET_SHOT = { ...SHOT, type: UT.Trooper, splash: 0, turret: true, unit: -1 } as SimEvent;
 
 describe('why a fight was lost', () => {
   it('names a nuke, and whose it was', () => {
@@ -95,8 +101,7 @@ describe('why a fight was lost', () => {
   });
 
   it('names a Howitzer or a turret that did most of the killing', () => {
-    const shot = { t: 'hit', x: 75, y: 102, owner: 2, type: UT.Howitzer, arc: true, sx: 90, sy: 90, target: -1, struct: false, turret: false, unit: 0, splash: 3, instant: true } as SimEvent;
-    for (const [ev, word] of [[shot, 'Howitzer'], [{ ...shot, type: UT.Trooper, splash: 0, turret: true, unit: -1 } as SimEvent, 'Sentry Turret']] as const) {
+    for (const [ev, word] of [[SHOT, 'Howitzer'], [TURRET_SHOT, 'Sentry Turret']] as const) {
       const w = board();
       const mine = squad(w, 0, 14, 70, 100);
       expect(report(w, () => { w.events.push(ev); mine.slice(0, 12).forEach((u) => w.killUnit(u, 2)); })).toContain(`A ${word} killed 12`);
@@ -156,6 +161,35 @@ describe('why a fight was lost', () => {
     squad(w, 0, 15, home.x + 8, home.y - 4);
     charge(w, squad(w, 2, 34, home.x + 26, home.y - 6), home.x + 8, home.y);
     expect(watch(w, 25)[0]).toMatch(/at home<.*Sentry Turret/);
+  });
+
+  it('says who did it, for the picture', () => {
+    const loss = (ev?: SimEvent) => {
+      const w = board();
+      const mine = squad(w, 0, 14, 70, 100);
+      return witness(w, () => { if (ev) w.events.push(ev); mine.forEach((u) => w.killUnit(u, 2)); });
+    };
+    expect(loss(SHOT)?.by).toEqual({ owner: 2, unit: UT.Howitzer });
+    expect(loss(TURRET_SHOT)?.by).toEqual({ owner: 2, struct: ST.Turret });
+    const w = board();
+    squad(w, 0, 14, 70, 100);
+    expect(witness(w, () => w.detonate(4, 75, 102))?.by).toEqual({ owner: 4, nuke: true });
+    // of two kinds, the one that fired the most, or the one that the words are about
+    const v = board();
+    charge(v, squad(v, 0, 20, X, Y), FAR, Y);
+    charge(v, [...squad(v, 2, 28, FAR, Y), ...squad(v, 2, 6, FAR + 4, Y, UT.Raider)], X, Y);
+    expect(follow(v, 30)[0].by).toEqual({ owner: 2, unit: UT.Trooper });
+    const u = board();
+    charge(u, squad(u, 0, 20, X, Y), FAR, Y);
+    charge(u, squad(u, 2, 20, FAR, Y, UT.Brute), X, Y);
+    expect(follow(u, 30)[0].by).toEqual({ owner: 2, unit: UT.Brute });
+  });
+
+  it('names nobody that the player did not see', () => {
+    const w = board();
+    const mine = squad(w, 0, 14, 70, 100);
+    w.issue({ t: 'move', player: 0, units: mine.map((u) => u.id), x: 20, y: 100, attack: false });
+    expect(witness(w, () => mine.forEach((u) => w.killUnit(u, 2)))?.by).toBeNull();
   });
 
   it('explains an army that is gone after an even fight', () => {
