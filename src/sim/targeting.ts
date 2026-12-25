@@ -155,7 +155,8 @@ export class Targeting {
 
   /**
    * Whom an idle soldier goes for in the fight around `at`: the enemy closest to it, so that the army spreads out along the
-   * front. Null if enough friends are closer already: a single enemy does not pull a whole army away. A building needs everybody.
+   * front. Null if enough friends are closer already: a single soldier does not pull a whole army away. A building or a Howitzer
+   * needs everybody.
    */
   private partIn(u: Unit, at: Body): Body | null {
     if (at instanceof Structure) return at;
@@ -174,7 +175,7 @@ export class Targeting {
       if (w.allied(v.owner, u.owner)) {
         if (d < way && v.target >= 0 && !v.targetIsStruct) friends++;
       } else if (d < around && w.fog.isVisible(u.owner, v.x, v.y)) {
-        enemies++;
+        enemies += v.type === UT.Howitzer ? Infinity : 1; // as tough as a building
         const away = hypot(u.x - v.x, u.y - v.y);
         if (away >= closestD) continue;
         closest = v;
