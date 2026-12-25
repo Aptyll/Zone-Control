@@ -52,6 +52,7 @@ The partner's line (`src/team/line.ts`) sits at the top left, where the original
 
 `src/team/watch.ts`. A player without bunkers is out, but the match goes on while the partner has one, often for minutes. The tabs, the resources and the orders go away then, because there is nothing left to command, and a small panel says what still counts: *Aqua fights on. If Aqua wins, you win too.*
 
+- **Take command** comes first and is the only bright button. It is there while the partner is a computer: from then on the player leads that army, with its bunkers, upgrades and minerals. The console comes back with the whole army selected, so it shows by itself whose it is now. A partner who is a person keeps their army.
 - **Attack here, Defend here** are the two signals from above the minimap, with their words. A computer partner follows them.
 - **Follow Aqua** keeps the picture on what the partner is doing, or on their army. It starts by itself after three seconds (`WATCH.startAfter`), and ends as soon as the player moves the camera. Zooming does not end it.
 - **Leave match** shows the results with the lesson first. *Keep watching* leads back.

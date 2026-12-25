@@ -118,6 +118,8 @@ Its own bunker comes first when that is in real trouble. It answers every reques
 
 Nobody has to know about signals to get its help. When at least `joinFrom` soldiers and `joinShare` of the person's army go to an enemy bunker, it says that it is on the way and goes along. When they leave, it leaves too, except when it is there and winning: then it finishes the bunker. A signal always goes before what it guesses, and it does not leave an attack of its own in the middle of the fight.
 
+A person whose own bunkers are gone may take over its army (`World.successor`). It gives no more orders then, and buys and builds nothing. If that person leaves an online match, a computer plays on.
+
 An attack together can fail. Once it has lost a good part of its army and the enemies near the target are clearly stronger (`lostArmy`, `lostFight`), it says that it falls back, saves the rest, and does not go along again for `restAfter` seconds unless asked. The same goes when its army dies at once, to a nuke for example, or when it runs by its own rule. With fewer than `minArmy` soldiers it only comes when asked. Before that, it turned around with six soldiers a few seconds after it had said "Pull back". This is judged where the fight is. The rule under [Retreat with hysteresis](#retreat-with-hysteresis) looks around the middle of the whole army, which new soldiers at home pull away from the front.
 
 **[Measured]** 2026-12-25, `tools/beginner.ts` (a scripted beginner who sends everyone at the nearest enemy bunker whenever the army is full), 2v2v2v2, seeds 1 to 8, up to 25 game minutes. "Only its own plans" is the same partner with `--set AI_PARTNER.joinFrom=9999`; it still helps in fights nearby.

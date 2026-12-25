@@ -106,7 +106,8 @@ export class AIController {
   }
 
   update(w: World): void {
-    if (!w.players[this.player].alive || w.winner >= 0 || (!this.team.listen(w) && w.tick < this.nextThink)) return;
+    const { alive, commander } = w.players[this.player];
+    if (!alive || commander !== this.player || w.winner >= 0 || (!this.team.listen(w) && w.tick < this.nextThink)) return;
     this.home = w.starts[this.player];
     this.nextThink = w.tick + Math.max(1, Math.round(this.p.thinkInterval * SIM_HZ));
     this.think(w);

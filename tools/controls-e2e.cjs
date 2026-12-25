@@ -449,7 +449,7 @@ const PARTS = {
     await page.evaluate(() => { const w = window.game.world; for (let i = 0; i < 14; i++) w.spawnUnit(1, 0, 100 + (i % 5) * 2, 100 + Math.floor(i / 5) * 2).hold = true; });
     await press('4'); await fall(0); await page.waitForTimeout(400);
     let s = await shown();
-    check('without bunkers the console makes room for what is left to do', s.panel && !s.tabs && !s.minerals && s.buttons === 4 && /Aqua fights on/.test(s.text), s);
+    check('without bunkers the console makes room for what is left to do', s.panel && !s.tabs && !s.minerals && s.buttons === 5 && /Aqua fights on/.test(s.text), s);
     check('open upgrades close, and their key does nothing', !(await st()).upgrades && (await press('4'), !(await st()).upgrades), await st());
     await page.waitForTimeout(6500); s = await shown(); let at = await mid();
     check('after a moment the camera goes to the army of the partner', s.on === 'follow' && Math.hypot(at[0] - 104, at[1] - 102) < 6, [s, at]);
@@ -464,6 +464,10 @@ const PARTS = {
     const early = s.end;
     await page.click('#watch-btn'); await page.waitForTimeout(150); s = await shown();
     check('leaving shows the results first, with a way back', early === 'YOU ARE OUT' && s.end === '' && s.panel, [early, s]);
+    await page.click('[data-watch="command"]'); await page.waitForTimeout(400); s = await shown(); let t = await st();
+    check('a computer partner hands over the army: the console is back and has it selected', !s.panel && s.tabs && s.minerals && t.army >= 14, [s, t]);
+    at = await mid(); await click(at[0] - 6, at[1], { button: 'right' }); await page.waitForTimeout(200); t = await st();
+    check('and it goes where the player says', t.order === 1 && Math.hypot(t.goal[0] - at[0] + 6, t.goal[1] - at[1]) < 8, [t, at]);
     await fall(1); await page.waitForTimeout(400); s = await shown();
     check('when the partner falls too, the match is lost', s.end === 'DEFEAT', s);
     await page.waitForSelector('.end-card'); await page.waitForTimeout(600);
