@@ -7,8 +7,8 @@ import { World } from '../src/sim/world';
 const C = MAP.size / 2;
 
 /** A teams match without production: the only soldiers are the ones a test puts there. Player 0 starts bottom left. */
-function field(): World {
-  const w = new World({ seed: 1, humanPlayer: false, mode: 'teams' });
+function field(seed = 1): World {
+  const w = new World({ seed, humanPlayer: false, mode: 'teams' });
   for (const s of w.structures) s.makesUnits = false;
   for (const u of w.units) if (u.alive && u.type !== UT.Builder) w.killUnit(u, -1);
   return w;
@@ -135,5 +135,27 @@ describe('a bunker under siege', () => {
     expect(saved.players[0].nukes).toBe(0);
     expect(soldiers(saved, 2).length).toBeLessThan(25);
     expect(siege('normal', NUKE.structDamage, 0, 1).w.players[0].nukes).toBe(1);
+  });
+});
+
+describe('a computer player and its nuke', () => {
+  it('keeps the first one for a moment of its own, so that they do not all come in the same minute', () => {
+    /** A big army stands in front of the base, just out of range. Does it use the nuke now? */
+    const uses = (seed: number, minute: number) => {
+      const w = field(seed);
+      const home = w.structures.find((s) => s.owner === 0 && s.type === ST.Bunker)!;
+      squad(w, 2, 64, home.x + 5, home.y - 36);
+      w.tick = minute * 60 * SIM_HZ;
+      play(w, new AIController(0, 'normal'), 5);
+      return w.players[0].nukes === 0;
+    };
+    const seeds = [1, 2, 3, 4, 5, 6, 7, 8];
+    const at = (minute: number) => seeds.filter((seed) => uses(seed, minute)).length;
+    const { nukeFrom, nukeSpread } = AI.normal;
+    expect(at(nukeFrom / 60 - 2)).toBe(0);
+    const half = at((nukeFrom + nukeSpread / 2) / 60);
+    expect(half).toBeGreaterThan(0);
+    expect(half).toBeLessThan(seeds.length);
+    expect(at((nukeFrom + nukeSpread) / 60 + 1)).toBe(seeds.length);
   });
 });

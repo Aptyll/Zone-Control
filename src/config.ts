@@ -425,7 +425,8 @@ export interface AIParams {
   attackWave: number; // sends only this many soldiers on an attack, the rest stay home; 0 = everyone
   wavePause: number; // seconds between two such waves
   upgradeShare: number; // share of income that goes to upgrades while saving for a bunker
-  nukeFrom: number; // game seconds before the first nuke, unless a bunker is about to fall
+  nukeFrom: number; // game seconds before it uses the nuke it starts with, unless a bunker is about to fall...
+  nukeSpread: number; // ...and every computer player waits up to this much longer, so that they do not all come in the same minute
   nukeMinValue: number; // minimum enemy value (in Troopers) in a clump to nuke
   crystalGrabbers: number;
   useHowitzers: boolean;
@@ -436,6 +437,7 @@ export interface AIParams {
   useStim: boolean;
   maxBunkers: number; // builds no more than this many at a time
   spendDelay: number; // seconds after a purchase before it looks at its money again
+  spendSpare: boolean; // with more than its goal costs, it buys what needs no builder beside it, and one more builder
   saveHurt: number; // soldiers under this share of their health step back behind the others; 0 = never
   focusFire: number; // soldiers sent at one weak enemy at a time; 0 = never
   garrison: boolean; // keeps soldiers inside its bunkers, where they shoot out and cannot be hit
@@ -493,6 +495,8 @@ export const AI_FIGHT = {
   groupSeconds: 6, // seconds between two groups of new soldiers going to the front
   groupMin: 8,
   defended: 0.6, // attack score lost by a bunker whose defenders in sight are as strong as our army
+  finish: 0.2, // attack score of the last bunker a player has; half as much for the last two
+  nukeTrouble: 0.5, // with a bunker about to fall, a target worth this share of `nukeMinValue` will do
   nukeOwn: 1.5, // how much more our own soldiers count than enemies under our nuke
   nukeHomeCost: 40, // price of a whole building of ours under our nuke, in Troopers
 };
@@ -535,6 +539,7 @@ export const AI_SPEND = {
   patienceMinutes: 3, // a goal this many minutes of income away is half as attractive
   maxHowitzers: 4,
   nukeFromBunkers: 3,
+  maxBuilders: 2,
 };
 
 /** What each upgrade is worth to a computer player: it buys the one with the lowest price times this. */
@@ -609,14 +614,14 @@ export const AI_PARTNER = {
 };
 
 export const AI: Record<Difficulty, AIParams> = {
-  easy: { thinkInterval: 2.5, retreatRatio: 0.4, attackFill: 0.5, keepFill: 0.25, attackWave: 18, wavePause: 60, upgradeShare: 0.25, nukeFrom: 900, nukeMinValue: 25,
-    crystalGrabbers: 1, useHowitzers: false, useTowers: false, useTurrets: false, buyNukes: false, nukeHome: false, useStim: false, garrison: false, maxBunkers: 3, spendDelay: 30, saveHurt: 0, focusFire: 0, countDefenders: false, countLosses: false,
+  easy: { thinkInterval: 2.5, retreatRatio: 0.4, attackFill: 0.5, keepFill: 0.25, attackWave: 18, wavePause: 60, upgradeShare: 0.25, nukeFrom: 900, nukeSpread: 600, nukeMinValue: 25,
+    crystalGrabbers: 1, useHowitzers: false, useTowers: false, useTurrets: false, buyNukes: false, nukeHome: false, useStim: false, garrison: false, maxBunkers: 3, spendDelay: 30, spendSpare: false, saveHurt: 0, focusFire: 0, countDefenders: false, countLosses: false,
     reactionDelay: 3, graceSeconds: 600, gatherDistance: 40, contestCenter: 0, reachBase: 45, reachPerMinute: 2.5 },
-  normal: { thinkInterval: 1.2, retreatRatio: 0.75, attackFill: 0.85, keepFill: 0.5, attackWave: 0, wavePause: 0, upgradeShare: 0.45, nukeFrom: 600, nukeMinValue: 20,
-    crystalGrabbers: 2, useHowitzers: true, useTowers: true, useTurrets: true, buyNukes: true, nukeHome: true, useStim: true, garrison: false, maxBunkers: 99, spendDelay: 0, saveHurt: 0, focusFire: 0, countDefenders: true, countLosses: true,
+  normal: { thinkInterval: 1.2, retreatRatio: 0.75, attackFill: 0.85, keepFill: 0.5, attackWave: 0, wavePause: 0, upgradeShare: 0.45, nukeFrom: 480, nukeSpread: 720, nukeMinValue: 40,
+    crystalGrabbers: 2, useHowitzers: true, useTowers: true, useTurrets: true, buyNukes: true, nukeHome: true, useStim: true, garrison: false, maxBunkers: 99, spendDelay: 0, spendSpare: true, saveHurt: 0, focusFire: 0, countDefenders: true, countLosses: true,
     reactionDelay: 1, graceSeconds: 0, gatherDistance: 55, contestCenter: 3, reachBase: 50, reachPerMinute: 3 },
-  hard: { thinkInterval: 0.6, retreatRatio: 0.75, attackFill: 0.9, keepFill: 0.5, attackWave: 0, wavePause: 0, upgradeShare: 0.45, nukeFrom: 480, nukeMinValue: 18,
-    crystalGrabbers: 3, useHowitzers: true, useTowers: true, useTurrets: true, buyNukes: true, nukeHome: true, useStim: true, garrison: true, maxBunkers: 99, spendDelay: 0, saveHurt: 0.4, focusFire: 10, countDefenders: true, countLosses: true,
+  hard: { thinkInterval: 0.6, retreatRatio: 0.75, attackFill: 0.9, keepFill: 0.5, attackWave: 0, wavePause: 0, upgradeShare: 0.45, nukeFrom: 420, nukeSpread: 600, nukeMinValue: 40,
+    crystalGrabbers: 3, useHowitzers: true, useTowers: true, useTurrets: true, buyNukes: true, nukeHome: true, useStim: true, garrison: true, maxBunkers: 99, spendDelay: 0, spendSpare: true, saveHurt: 0.4, focusFire: 10, countDefenders: true, countLosses: true,
     reactionDelay: 0, graceSeconds: 0, gatherDistance: 60, contestCenter: 3, reachBase: 55, reachPerMinute: 3.5 },
 };
 

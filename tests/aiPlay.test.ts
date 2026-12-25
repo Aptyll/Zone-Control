@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AI, COMBAT, MAP, SIM_HZ, ST, TRADE, UT } from '../src/config';
+import { AI, AI_SPEND, COMBAT, MAP, SIM_HZ, ST, TILE, TRADE, UT, type Difficulty } from '../src/config';
 import { AIController, levelFor } from '../src/sim/ai';
 import { startPositions } from '../src/sim/map';
 import { World } from '../src/sim/world';
@@ -65,6 +65,34 @@ describe('a computer partner', () => {
     w.tick = Math.ceil(TRADE.opensAt * SIM_HZ);
     run(20);
     expect(w.players[0].minerals).toBeGreaterThanOrEqual(before + TRADE.step);
+  });
+});
+
+describe('a computer player with more money than its goal costs', () => {
+  it('buys what needs no builder beside it, and one more builder, but not on Easy', () => {
+    const after = (level: Difficulty) => {
+      const w = new World({ seed: 2, humanPlayer: false, mode: 'teams' });
+      const [x, y] = w.starts[0];
+      for (const [dx, dy] of [[TILE, 0], [TILE, -TILE]]) w.addStructure(0, ST.Bunker, x + dx, y + dy, true);
+      const bunkers = w.structures.filter((s) => s.owner === 0 && s.type === ST.Bunker);
+      bunkers[0].elite = true;
+      w.recountPlayers();
+      const me = w.players[0];
+      me.nukes = 0;
+      const ai = new AIController(0, level);
+      for (let i = 0; i < 10 * SIM_HZ; i++) {
+        me.minerals = 20000;
+        ai.update(w);
+        w.step();
+      }
+      return {
+        builders: w.units.filter((u) => u.alive && u.owner === 0 && u.type === UT.Builder).length,
+        nuke: me.nukes > 0 || me.nukeArm > 0,
+        elites: bunkers.filter((s) => s.elite || s.morph === 'elite').length,
+      };
+    };
+    expect(after('normal')).toEqual({ builders: AI_SPEND.maxBuilders, nuke: true, elites: 3 });
+    expect(after('easy').builders).toBe(1);
   });
 });
 
