@@ -30,7 +30,7 @@ function shelf(slot: Slot): Array<{ title: string; items: Item[] }> {
 /** Where an item comes from, in a few words. */
 function source(item: Item | undefined, unit: string | null): string {
   const honor = findMilestone(item?.milestone ?? '');
-  if (honor) return `${medal(honor, 26, owns(item!.id))} ${honor.name}`;
+  if (honor) return `<span class="coll-honor">${medal(honor, 26, owns(item!.id))}${honor.name}</span>`;
   if (item?.from === 'crate') return `${tierMark(item.tier)} ${TIER_NAMES[item.tier]}`;
   return unit ? 'The look everybody starts with' : 'Everybody starts with this one';
 }

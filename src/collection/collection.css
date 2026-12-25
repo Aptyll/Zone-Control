@@ -35,7 +35,7 @@
 .coll-name h2 { margin: 0; font: 700 34px/1.1 var(--font); color: #fff; }
 .coll-name p { margin: 5px 0 0; font-size: 17px; line-height: 1.3; color: var(--muted); }
 .coll-name .have { color: var(--text); }
-.coll-name .medal { vertical-align: middle; }
+.coll-honor { display: inline-flex; align-items: center; gap: 8px; }
 .coll-name .have .icon { display: inline-block; vertical-align: -3px; color: var(--good); }
 .coll-side { display: flex; flex-direction: column; gap: 12px; }
 .plate.coll-level { flex: none; padding: 14px 18px 16px; }
@@ -78,6 +78,9 @@
   display: block; width: max-content; min-width: 172px; margin: calc(var(--front) + 12px) 0 0 50%; padding: 7px 16px 8px; transform: translateX(-50%);
   border: 1px solid var(--seam); border-radius: 3px; background: var(--key);
 }
+/* a picture stands on its tile, like the soldiers */
+.crate-item > .pic { position: absolute; left: 50%; top: calc(var(--floor) - var(--px) - 4px); margin-left: calc(var(--px) / -2); }
+.crate-item:has(> .pic)::before { content: ''; position: absolute; left: 50%; top: calc(var(--floor) - 16px); width: 200px; height: 46px; margin-left: -100px; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.6), transparent); }
 .crate-item b { display: block; font: 700 21px/1.2 var(--font); color: #fff; }
 .crate-item small { font: 500 16px/1.2 var(--font); color: var(--muted); }
 .crate-item:is(:hover, :focus-visible) > span:last-child { background: var(--you-fill); box-shadow: inset 0 0 0 2px var(--you); }
@@ -92,8 +95,10 @@
 /* without 3D: pictures next to each other */
 .crate-cards .crate-ask, .crate-cards .crate-item, .crate-cards .crate-kept, .crate-cards .crate-later { position: static; transform: none; }
 .crate-cards .crate-row { display: flex; gap: 14px; margin: 26px 0 22px; }
-.crate-cards .crate-item { display: grid; justify-items: center; }
+.crate-cards .crate-item { display: grid; grid-template-rows: 200px auto; place-items: center; }
 .crate-cards .crate-item > span:last-child { margin: 12px 0 0; transform: none; }
+.crate-cards .crate-item > .pic { position: relative; left: auto; top: auto; margin: 0; }
+.crate-cards .crate-item::before { display: none; }
 .crate-cards .crate-kept > :is(.pic, .skin-pic) { margin: 0 auto 18px; }
 
 /* ---------- on other screens: the level after a match, and a crate that waits ---------- */
@@ -116,6 +121,6 @@
 .end-pictures button { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 4px 14px 4px 6px; border: 1px solid var(--seam); border-radius: 3px; background: var(--key); color: var(--text); text-align: left; cursor: pointer; }
 .end-pictures button:hover { background: var(--key-hover); }
 .end-pictures [aria-pressed='true'] { --edge: var(--you); background: var(--you-fill); }
-.end-pictures span:not(.pic) { flex: 1; min-width: 0; font: 500 14px/1.2 var(--font); color: var(--muted); }
+.end-pictures span:not(.pic) { flex: 1; min-width: 0; font: 500 14px/1.2 var(--font); color: var(--muted); text-wrap: balance; }
 .end-pictures b { display: block; font: 700 17px/1.2 var(--font); color: #fff; }
 .end-pictures .icon { width: 20px; height: 20px; color: var(--good); }

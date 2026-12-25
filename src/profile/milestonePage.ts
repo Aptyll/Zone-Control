@@ -13,7 +13,7 @@ import { dayName, number } from './text';
 /** The profile picture that a milestone gives. */
 function gift(x: Milestone): string {
   const item = honorOf(x.id);
-  return item ? `<span class="milestone-gift" data-tip="${milestoneReached(x.id) ? 'Gave' : 'Gives'} the profile picture ${item.name}">${pictureEl(item.id, 48).outerHTML}</span>` : '';
+  return item ? `<span class="milestone-gift" data-tip="Gives the profile picture ${item.name}">${pictureEl(item.id, 48).outerHTML}</span>` : '';
 }
 
 function card(x: Milestone): string {
@@ -22,8 +22,8 @@ function card(x: Milestone): string {
   if (got) {
     const day = `<small>${got.at ? dayName(got.at) : 'Done'}</small></p>`;
     return findMatch(got.match)
-      ? `<button class="milestone reached" data-match="${got.match}">${medal(x, 60)}${text}${day}${gift(x)}${icon('next')}</button>`
-      : `<div class="milestone reached">${medal(x, 60)}${text}${day}${gift(x)}</div>`;
+      ? `<button class="milestone reached" data-match="${got.match}">${medal(x, 60)}${text}${day}${icon('next')}</button>`
+      : `<div class="milestone reached">${medal(x, 60)}${text}${day}</div>`;
   }
   const have = x.need > 1 ? progress(x, allMatches(), matchDetails) : 0;
   const bar = x.need > 1 ? `<small class="milestone-bar"><i><i style="width:${(100 * have) / x.need}%"></i></i>${number(have)} of ${number(x.need)}</small>` : '';

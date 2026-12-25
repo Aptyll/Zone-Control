@@ -98,6 +98,9 @@ const { chromium } = require('playwright');
       await page.locator('.coll-grid button', { hasText: 'Sniper' }).click();
       check('a picture is chosen the same way, and shows in the corner', (await saved()).chosen.picture === 'pic.sniper' && /sniper/.test(await page.locator('.menu-player img').getAttribute('src')));
       await shot('crates-pictures');
+      await page.locator('.coll-grid button', { hasText: 'Dragon' }).click();
+      check('a picture for a milestone says how to get it', /Win on Hard to get it/.test(await text('.coll-name')) && (await saved()).chosen.picture === 'pic.sniper', await text('.coll-name'));
+      await shot('crates-milestone');
     },
 
     async match() {
@@ -116,6 +119,9 @@ const { chromium } = require('playwright');
       await page.locator('.end-level .ghost-btn').waitFor();
       const level = await text('.end-level');
       check('winning fills the bar to the next level, and that brings a crate', /Level 4/.test(level) && /\+2\d for playing, \+100 for winning/.test(level) && /Open crate/.test(level), level);
+      const eagle = page.locator('.end-pictures button', { hasText: 'Eagle' });
+      await eagle.click();
+      check('the first victory brings a picture, and one click uses it', (await eagle.getAttribute('aria-pressed')) === 'true' && (await saved()).chosen.picture === 'pic.eagle', await text('.end-pictures'));
       await shot('match-end');
       await page.click('.end-level .ghost-btn');
       await crateReady();
