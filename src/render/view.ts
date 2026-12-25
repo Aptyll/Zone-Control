@@ -134,11 +134,11 @@ export class Canvas2DView implements WorldView {
       if (s.x < b.x0 || s.x > b.x1 || s.y < b.y0 || s.y > b.y1) continue;
       const vis = game.structVisibility(s.id);
       if (!vis) continue;
-      r.drawStructure(cam, s, { selected: game.selStructs.has(s.id), pointed: game.pointed.structs.has(s.id) ? game.pointed.kind : undefined, remembered: vis === 2, spawnFrac: spawnFraction(s) });
+      r.drawStructure(cam, s, { mark: game.markOf(s), remembered: vis === 2, spawnFrac: spawnFraction(s) });
     }
     r.drawVents(cam);
     r.drawStructureExtras(cam, game);
-    drawUnits(r.ctx, w, cam, alpha, game.unitDrawn, game.selection, game.pointed, game.unitSensorOnly, r.time);
+    drawUnits(r.ctx, w, cam, alpha, game.unitDrawn, (u) => game.markOf(u), game.unitSensorOnly, r.time);
     drawProjectiles(r.ctx, w, cam, alpha, (x, y) => game.isVisibleAt(x, y), game.effects.shots);
     if (!game.revealAll) r.drawFog(cam, w, game.human);
     else r.liftFog();

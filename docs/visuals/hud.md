@@ -76,10 +76,12 @@ The partner's line (`src/team/line.ts`) sits at the top left, where the original
 | One kind | The same block, then its numbers with what upgrades add in green, and what it is good and weak against. Both lists come from the unit stats (`matchups`), so they cannot go stale. |
 | One soldier | Health and what it is doing, in words that teach: "Moving: does not stop to fight". |
 | A bunker | Health, what it makes and when the next one is ready, and its seats: a dark shape is a free one. |
+| Somebody else's | A click on an enemy's or the partner's soldier or building ([controls.md](../design/controls.md#looking-at-somebody-elses)). Everything is in the color of its owner, with a thin edge around the panel, so nobody takes it for their own. In place of what it is doing comes one line that says what it means for the player (`sumUp` in `strength.ts`): "10 of them fight like 13 of your Troopers", "Makes Raiders. Destroy it for 500 minerals". The upgrades of both sides are in that number. How often it is right: [balance-testing.md](../design/balance-testing.md#what-the-interface-says-about-strength). |
 | Several buildings | Their pictures with name, health and what is going on. Where there is no room for the names, only picture and health; where one row would squeeze the pictures under 80 pixels, two rows. |
 
 - It is only rebuilt when it has to show something else. Numbers, health and marks change in place, so a click never lands on an element that was just replaced. Kinds carry `data-type`, buildings `data-struct`.
 - Upgrade levels stand at the right end for a mixed army and for buildings. One kind of soldier shows them in its own numbers instead, so nothing is said twice.
+- The kind comes first and whose it is small behind it. Where there is no room the name of the player is cut, never the kind.
 - Narrow windows: first the words beside the numbers go, then the numbers, then the marks. The picture, the number of soldiers and a health bar always stay.
 
 ## Command card
@@ -125,7 +127,7 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 | Colors, plates, console, screens | `src/style.css` (variables at the top) |
 | Main menu | `src/menu/menu.css`, see [menus.md](../design/menus.md) |
 | Tutorial panel | `src/tutorial/tutorial.css` |
-| Selection panel | `src/ui/selection.ts`, `src/ui/selection.css`, `src/ui/roster.ts` |
+| Selection panel | `src/ui/selection.ts`, `src/ui/selection.css`, `src/ui/roster.ts`, `src/ui/strength.ts` |
 | Tabs | `src/ui/tabs.ts`, `src/ui/tabs.css` |
 | Command card | `src/ui/card.ts`, `src/ui/buttons.ts`, `src/ui/buttons.css` |
 | Tooltips | `src/ui/tooltip.ts` |

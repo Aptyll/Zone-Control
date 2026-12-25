@@ -10,17 +10,24 @@ This doc is the method for using that runner to make balance decisions with evid
 
 ### 1. Duels (fast, run on every combat change)
 
-`npx tsx tools/duel.ts` puts small armies into an empty arena without computer players and prints three tables in about 20 seconds. `--only matchups --size 40 --seeds 40` picks one table, the number of soldiers per side and the number of fights. Every seed is fought from both ends of the field, with its own small differences in how the soldiers stand. Other setups (upgrades, elite soldiers, Howitzers) go through `duel()` in the same file.
+`npx tsx tools/duel.ts` puts small armies into an empty arena without computer players and prints four tables in about 25 seconds. `--only matchups --size 40 --seeds 40` picks one table, the number of soldiers per side and the number of fights. Every seed is fought from both ends of the field, with its own small differences in how the soldiers stand. Other setups (upgrades, elite soldiers, Howitzers) go through `duel()` in the same file.
 
 | Table | What it shows | Healthy |
 | --- | --- | --- |
 | Even fights | Same type, same number, both attack-move | The left side wins about half: 34% to 66% over 40 fights is noise, 45% to 55% over 400. Only Brutes waste shots. "Enemy in range, not shooting" stays near 0%. |
 | Waiting against coming | Soldiers on Hold or idle against the same number that attack-moves | Idle soldiers and attackers win about equally often. Soldiers on Hold shoot back from the first second, but lose in the open: nobody behind the front row may step forward. |
 | Type against type | How often each type beats each other one, and its health left | The type from the ring closer to the center wins with 40% to 75% left |
+| One soldier in others | How many soldiers of another kind one is worth: what the interface says, and what is even in fights | Less than 10% apart, Snipers against Brutes 20% |
 
 **[Measured]** 2026-12-25, 20 against 20, 40 fights each: Raiders beat Troopers with 46% of their health left, Brutes beat Troopers with 53% and Raiders with 71%, Snipers beat Troopers with 71%, Raiders with 71% and Brutes with 54%. The winner won every time.
 
 Fights must not all begin on the same tick: units walk in an order that turns around every tick, and whoever sees the other a tick earlier shoots first and wins 60% to 70% of even fights. `duel()` waits a random moment, so this evens out.
+
+#### What the interface says about strength
+
+The console and the hover box say "10 of them fight like 13 of your Troopers" (`src/ui/strength.ts`). Two armies are even when each side has as much damage per second times health as the other, both added up over all its soldiers. That is Lanchester's square law, which fits because nearly everybody shoots at the same time. So one Brute is worth `sqrt((damage per second of a Brute on a Trooper x its health) / (damage per second of a Trooper on a Brute x its health))` Troopers. Extra damage, armor and the upgrades of both sides are in there. Range and speed are not.
+
+**[Measured]** 2026-12-25, 20 to 30 a side: less than 10% off for every pair of types, elite soldiers and five levels of each upgrade, with one exception. A Sniper is worth 1.3 Brutes in fights, and it says 1.1. `npx tsx tools/duel.ts --only strength` measures it again, and `tests/strength.test.ts` checks three pairs against real fights.
 
 ### 2. Full matches (slower, run on any economy, AI, or pacing change)
 

@@ -792,6 +792,7 @@ export const CONTROLS = {
    * `exact` is for A and a click, where the ground next to an enemy is the usual target. `building` is in world units.
    */
   reach: { near: { units: 0.4, px: 7 }, exact: { units: 0.1, px: 3 }, building: 0.5 },
+  lookOn: 12, // world units: when the soldier you look at falls, the look moves on to the next of its kind this close
   /**
    * Zoom is pixels per world unit. `start` and `max` are for a window `window` pixels high and grow with it, up to
    * `grow` times. `step` is one notch of the wheel, `keys` how many notches a second a held key gives, and `glide` how

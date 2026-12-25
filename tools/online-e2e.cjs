@@ -89,7 +89,7 @@ const check = (name, ok, got) => {
   await ben.mouse.click(...await post(ben)); await ben.waitForTimeout(150); s = await picked(ben);
   check('now the partner can select the bunker, with the orders that cost nothing', s.owners.join() === '0' && s.keys === 'YSD', s);
   const panel = await ben.evaluate(() => [document.getElementById('selpanel').textContent, document.querySelectorAll('#tabs .tab.on').length]);
-  check('and the console says whose it is', /Ann's Bunker/.test(panel[0]) && panel[1] === 0, panel);
+  check('and the console says whose it is', /Ann, your partner/.test(panel[0]) && panel[1] === 0, panel);
   if (shots) await ben.screenshot({ path: `${shots}/share-bunker.png` });
   const [x, y] = await post(ben);
   await ben.mouse.click(x + 120, y - 90, { button: 'right' });

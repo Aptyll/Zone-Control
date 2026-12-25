@@ -43,6 +43,16 @@ What the mouse touches is decided in one place, `src/input/pick.ts`, for selecti
 - A right-click may miss an enemy a little and still means it. A + click has to hit, because the ground next to an enemy is the usual target there: before, an army sent into a fight this way often chased one soldier. The numbers are `CONTROLS.reach`.
 - A box takes soldiers, or else Builders, or else buildings, so a Builder is not dragged into a fight.
 
+### Looking at somebody else's
+
+A left-click on an enemy's or the partner's soldier or building shows its numbers in the console, upgrades included, as in StarCraft II ([hud.md](../visuals/hud.md#the-selection-panel)). Before, the click did nothing, and the only way to learn that an enemy had better weapons was to lose to them.
+
+- **Your own selection stays**, and the next order still goes to it. In StarCraft II the enemy takes its place, so a click into a fight costs a new player their army. **[Ours]**
+- The look ends with the next click, selection, group key, order or Esc. The first Esc ends it, only the next one opens the menu.
+- The marks say what is what: a full ring in red for the enemy you look at, in green for the partner's (`Game.markOf`).
+- Only what the player sees counts: nothing in the fog, no remembered buildings, no dots from a sensor tower (`Game.inSight`). What a soldier was told to do and who is inside a bunker stays secret.
+- When the soldier falls, the next one of its kind close by takes over (`CONTROLS.lookOn`). Soldiers fall every second or two in a fight, too fast to read anything.
+
 ## Groups and jumping
 
 1 to 5 fill themselves: army, bunkers, Builder, upgrades, Howitzers. The original's script does the same with the same numbers and never touches 6 to 0 (read from the map file, 2026-12-25), so those five are the player's own, with StarCraft II's keys:
