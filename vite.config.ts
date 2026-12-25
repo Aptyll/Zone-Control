@@ -2,8 +2,7 @@ import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
-import { defineConfig, type Plugin } from 'vite';
-import { BRAND } from './src/brand.ts';
+import { defineConfig, runnerImport, type Plugin } from 'vite';
 import { packModel } from './tools/pack-models.ts';
 
 const files = (dir: string): string[] =>
@@ -54,12 +53,13 @@ function artVersion(): string {
   return h.digest('hex').slice(0, 10);
 }
 
-function brand(): Plugin {
-  return {
-    name: 'brand',
-    transformIndexHtml: (html) =>
-      html.replaceAll('%NAME%', BRAND.name).replaceAll('%TITLE_1%', BRAND.title[0]).replaceAll('%TITLE_2%', BRAND.title[1]).replaceAll('%TAGLINE%', BRAND.tagline),
-  };
+/**
+ * Puts the game's name, prices and so on into the pages. It reads them when a page is made and not with this file,
+ * or every change to src/config.ts would restart the dev server.
+ */
+function words(): Plugin {
+  const facts = () => runnerImport<typeof import('./src/landing/facts')>('./src/landing/facts.ts');
+  return { name: 'words', transformIndexHtml: { order: 'pre', handler: async (html) => (await facts()).module.fill(html) } };
 }
 
 /** Shrinks the unit models in the finished build. */
@@ -88,9 +88,10 @@ function packModels(): Plugin {
 
 export default defineConfig(({ command }) => ({
   base: './',
-  build: { target: 'es2022' },
+  // the landing page and the game are two pages, / and /play, and GitHub Pages shows 404.html for any other address
+  build: { target: 'es2022', rolldownOptions: { input: { index: 'index.html', play: 'play.html', 404: '404.html' } } },
   define: command === 'build' ? {
     __BUILD__: JSON.stringify(commit()), __ART__: JSON.stringify(artVersion()), __MATCH_VERSION__: JSON.stringify(matchVersion()), __MADE_AT__: String(madeAt()),
   } : {},
-  plugins: [brand(), packModels()],
+  plugins: [words(), packModels()],
 }));

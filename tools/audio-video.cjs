@@ -10,10 +10,11 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { FPS, pickScenes, record } = require('./audio-record.cjs');
+const gameUrl = require('./game-url.cjs');
 
 const out = process.argv[2] || 'audio-out';
 const only = pickScenes(process.argv[3]);
-const url = process.argv[4] || 'http://localhost:5173/';
+const url = gameUrl(process.argv[4]);
 const EVERY = Number(process.env.EVERY || 1);
 const WORKERS = 3;
 const size = { width: 1280, height: 720 };
