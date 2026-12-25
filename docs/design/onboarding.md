@@ -54,6 +54,7 @@ Built in `src/menu/` ([menus.md](menus.md)).
 | New soldiers are not in your group (`again`) | 12 or more were left out of the selection | The army is selected again |
 | Rally | 1:40 (not after the tutorial) | A rally point is set |
 | Second bunker / save up for one / elite | Affordable / after three upgrade levels / two bunkers and enough minerals | Done |
+| Keep upgrading (`levels`) | Two bunkers or more, fewer than 10 upgrade levels for each of them, and enough minerals | It has that many |
 | Supply Cache (`cache`) | The army is full, there are two bunkers and enough minerals, but no Supply Cache | One is started |
 | First Howitzer (`howitzer`) | An elite bunker, enough minerals, and no Howitzer | One is started |
 | Moving the Howitzer (`gun`) | The first one is finished | It is packed up or deployed |
@@ -186,6 +187,16 @@ What they liked best was the nuke. What taught best was the label that appears w
 Repeated after PR 81 (smarter computer players, a partner that joins in), again on Easy and few games. Teams, following the tips: out after 9 and 10 game minutes in two games, still fighting at 25 in two others. Teams, only saving for a bunker: out after 9 and 10. Teams, doing nothing: out after 27 and 30. Free for all, following the tips: one win at 9, one undecided at 25. So on Easy, attacking early can get a beginner knocked out sooner than doing nothing. That is the most important open problem of the first match, and it is with the computer players, not the help.
 
 **[Measured]** 2026-12-25, after Easy was made easier (PR 88) and the computer players learned to keep an army together. The same scripted beginner in 2v2v2v2, following the tips: on Easy it won all 23 matches of four versions, most of them after 13 to 34 game minutes. On Normal it lost 4 of 4 against each version, but it stays in longer: out after 13 to 28 minutes against the computer players of the day before, 21 to 55 once they kept their army together, and 26 to 50 since a beaten army recovers first. So Easy is the level for a first match, and Normal is for somebody who also picks fights.
+
+**Going on with upgrades** decides whether a beginner alone wins on Easy. **[Measured]** 2026-12-25 on main eef0fd0, 8 matches each. "Without" is the script as it was, which stopped at level 4 because no tip said anything else. "With" follows the new tip `levels`, which comes right after the second bunker:
+
+| | Without | With |
+| --- | --- | --- |
+| Free for all, Easy | 1 win, 7 undecided after 45 minutes | 8 wins, after 17 to 36 minutes |
+| Teams, Easy | not played | 8 wins, after 13 to 26 minutes |
+| Teams, Normal | 8 losses, out after 33 minutes (median) | 8 losses, out after 39 |
+
+Until soldiers stopped shoving enemies aside (PR 164), an early attack on a bunker succeeded more often, and the same script won 7 of 8 free for alls on Easy after 9 to 20 minutes without that tip. A tip that waited until the enemies' soldiers were clearly stronger came too late: 3 wins of 8.
 
 ## Measuring it
 

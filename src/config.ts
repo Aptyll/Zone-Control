@@ -800,6 +800,7 @@ export const TIPS = {
   /** Suggest saving for a bunker after this many upgrade levels, or later anyway. */
   saveAfterLevels: 3,
   saveAt: 240,
+  levelsPerBunker: 10, // from the second bunker on, says to go on upgrading below this many levels for each of them
   /** Advise to wait for more soldiers while the army is smaller than this share of the supply limit. */
   gatherBelow: 0.6,
   /** An enemy crowd worth a nuke: this many visible soldiers this close together, not before `nukeFrom`. */
