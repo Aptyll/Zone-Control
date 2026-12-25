@@ -489,7 +489,11 @@ export interface AIParams {
   saveHurt: number; // soldiers under this share of their health step back behind the others; 0 = never
   focusFire: number; // soldiers sent at one weak enemy at a time; 0 = never
   garrison: boolean; // keeps soldiers inside its bunkers, where they shoot out and cannot be hit
-  countDefenders: boolean; // prefers bunkers with few soldiers in sight around them, and those of a player who is nearly out
+  /**
+   * Plans its attacks: it keeps count of the enemy armies it has seen (AI_SCOUT), knows whom everybody goes for (AI_PREY), and pushes together with a computer
+   * partner (AI_PUSH). Otherwise it goes for the closest weak bunker, straight from where it is.
+   */
+  plansAttacks: boolean;
   countLosses: boolean; // also leaves a fight that only costs soldiers, when it cannot see why
   reactionDelay: number; // seconds of hesitation before reacting to threats
   graceSeconds: number; // no attacks on a human's bunkers, or on a human's partner, before this time (D9)
@@ -543,7 +547,6 @@ export const AI_FIGHT = {
   marchSpeed: 5,
   groupSeconds: 6, // seconds between two groups of new soldiers going to the front
   groupMin: 8,
-  defended: 0.6, // attack score lost by a bunker whose defenders in sight are as strong as our army
   finish: 0.2, // attack score of the last bunker a player has; half as much for the last two
   grudge: 0.08, // attack score by which it likes one enemy less than another, by chance
   leader: 0.15, // attack score of the player with the most bunkers...
@@ -555,6 +558,57 @@ export const AI_FIGHT = {
    */
   strongTeam: 1.5,
   strongFrom: 0.15,
+};
+
+/**
+ * A push, for levels with `plansAttacks`: the army collects in front of its team's bunker closest to the target, goes in from there as one, and stays until the
+ * bunker falls. Two computer partners go to the same bunker together. Without this, armies went out one by one and shot at whatever stood in the middle:
+ * only a tenth of the time spent on bunkers went to the one the army had been sent to.
+ */
+export const AI_PUSH = {
+  ahead: 14, // collects this far in front of that bunker...
+  aheadShare: 0.35, // ...but no farther than this share of the way to the target
+  radius: 22.4, // who is this close to the middle of the meeting point is there
+  partnerShare: 0.56, // goes in once this share of the partner's soldiers is there, and AI_FIGHT.meetShare of its own
+  collect: 12, // goes in this many seconds after a Trooper would have been there, whoever is missing...
+  waitPartner: 16, // ...and this much later when the partner is coming as well
+  close: 50, // an army that is this close to the target already, and stands together, goes straight in
+  join: 0.5, // attack score of the bunker the partner is on its way to
+  partnerReady: 0.6, // goes nowhere alone while the partner has less than this share of its supply limit: until then the middle pays more
+  stay: 0.6, // attack score of the bunker it is attacking already, so that it does not walk back and forth between two
+  view: 1.5, // on a push the army is a long column, so its own side counts this many times as far around the fight
+  bold: 1.7, // while it is stronger than the enemies it can see, this many times the usual losses are fine
+  /** It turns around to save a bunker only from enemies worth this share of its army, or when the bunker is below `homeHp` or its last. Who is at home defends it. */
+  turnBack: 0.9,
+  homeHp: 0.3,
+  atFront: 1.5, // who is this many times AI_RADIUS.army from the middle of the army, or closer, is not at home
+  alone: 40, // a computer partner needs no help at its bunker when its soldiers this close to it are stronger than the enemies
+};
+
+/**
+ * Whom everybody goes for, as in real matches. While all teams stand it is the one with the lowest score, so somebody is out before one team has run away with the
+ * match. With three teams left it is the strongest. Never a team with a person on it: nobody gangs up on them.
+ */
+export const AI_PREY = {
+  from: 8, // game minutes
+  weakest: 1, // attack score
+  reach: 2.5, // goes this many times as far for it
+  strongest: 1,
+  strongestFrom: 0.05, // ...once its score is this much above the average
+};
+
+/** What a computer player makes of the enemy armies it has seen (src/sim/scout.ts), when it plans an attack. Strength is counted in Troopers. */
+export const AI_SCOUT = {
+  sample: 8, // learns what a soldier of an enemy is worth when it sees this many
+  home: 75, // soldiers seen farther than this from a bunker do not come back in time to defend it
+  person: 0.5, // how much of a person's army it counts on
+  passing: 0.6, // how much soldiers of other teams count that stand at the target or on the way there
+  odds: 1, // goes for a bunker when its team is this many times as strong as the soldiers it expects there...
+  oddsLess: 0.02, // ...and this much less with every minute, so that a match ends...
+  hold: 0.7, // ...and goes on with an attack at this share of that
+  score: 0.5, // attack score for every 100% by which it is stronger, up to 100%
+  strike: 1.6, // this many times as strong, it goes at once instead of waiting for a full army...
+  strikeFill: 0.45, // ...if it fills at least this share of its supply limit
 };
 
 /**
@@ -715,13 +769,13 @@ export const AI_PARTNER = {
 
 export const AI: Record<Difficulty, AIParams> = {
   easy: { thinkInterval: 2.5, retreatRatio: 0.4, attackFill: 0.5, keepFill: 0.25, attackWave: 18, wavePause: 60, early: { until: 480, attackWave: 40, wavePause: 10 }, upgradeShare: 0.25, nukeFrom: 900, nukeSpread: 600, nukeMinValue: 25,
-    crystalGrabbers: 1, useHowitzers: false, useTowers: false, useTurrets: false, buyNukes: false, nukeHome: false, useStim: false, garrison: false, maxBunkers: 3, spendDelay: 30, spendSpare: false, saveHurt: 0, focusFire: 0, countDefenders: false, countLosses: false,
+    crystalGrabbers: 1, useHowitzers: false, useTowers: false, useTurrets: false, buyNukes: false, nukeHome: false, useStim: false, garrison: false, maxBunkers: 3, spendDelay: 30, spendSpare: false, saveHurt: 0, focusFire: 0, plansAttacks: false, countLosses: false,
     reactionDelay: 3, graceSeconds: 600, gatherDistance: 40, contestCenter: 3, reachBase: 45, reachPerMinute: 2.5 },
   normal: { thinkInterval: 1.2, retreatRatio: 0.75, attackFill: 0.85, keepFill: 0.5, attackWave: 0, wavePause: 0, early: { until: 0, attackWave: 0, wavePause: 0 }, upgradeShare: 0.45, nukeFrom: 480, nukeSpread: 720, nukeMinValue: 40,
-    crystalGrabbers: 2, useHowitzers: true, useTowers: true, useTurrets: true, buyNukes: true, nukeHome: true, useStim: true, garrison: false, maxBunkers: 99, spendDelay: 0, spendSpare: true, saveHurt: 0, focusFire: 0, countDefenders: true, countLosses: true,
+    crystalGrabbers: 2, useHowitzers: true, useTowers: true, useTurrets: true, buyNukes: true, nukeHome: true, useStim: true, garrison: false, maxBunkers: 99, spendDelay: 0, spendSpare: true, saveHurt: 0, focusFire: 0, plansAttacks: true, countLosses: true,
     reactionDelay: 1, graceSeconds: 0, gatherDistance: 55, contestCenter: 3, reachBase: 50, reachPerMinute: 3 },
   hard: { thinkInterval: 0.6, retreatRatio: 0.75, attackFill: 0.9, keepFill: 0.5, attackWave: 0, wavePause: 0, early: { until: 0, attackWave: 0, wavePause: 0 }, upgradeShare: 0.45, nukeFrom: 420, nukeSpread: 600, nukeMinValue: 40,
-    crystalGrabbers: 3, useHowitzers: true, useTowers: true, useTurrets: true, buyNukes: true, nukeHome: true, useStim: true, garrison: true, maxBunkers: 99, spendDelay: 0, spendSpare: true, saveHurt: 0.4, focusFire: 10, countDefenders: true, countLosses: true,
+    crystalGrabbers: 3, useHowitzers: true, useTowers: true, useTurrets: true, buyNukes: true, nukeHome: true, useStim: true, garrison: true, maxBunkers: 99, spendDelay: 0, spendSpare: true, saveHurt: 0.4, focusFire: 10, plansAttacks: true, countLosses: true,
     reactionDelay: 0, graceSeconds: 0, gatherDistance: 60, contestCenter: 3, reachBase: 55, reachPerMinute: 3.5 },
 };
 
