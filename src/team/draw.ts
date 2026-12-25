@@ -168,7 +168,7 @@ function linesOf(marks: readonly SignalMark[], game: Game): Words[] {
   return lines;
 }
 
-/** Where the badge of a signal stands, which way its tip points, and where its words go: beside it, above it or below it. */
+/** Where the badge of a signal stands, which way its tip points, and where its words go: beside it (`side`) or above it. They make way for others up the screen or down. */
 interface Spot { mark: SignalMark; x: number; y: number; tip: number; side: number; up: boolean }
 
 /**
@@ -210,8 +210,8 @@ export function drawSignals(ctx: CanvasRenderingContext2D, game: Game): void {
     const news = game.hud?.newsReach ?? 0;
     if (news && Math.abs(ex - cam.w / u / 2) < S.newsWidth / 2) ey = Math.max(ey, news + S.badge * 1.4);
     m.edge = { x: ex * u, y: ey * u };
-    // the words go toward the middle of the screen
-    return { mark, x: ex, y: ey, tip: Math.atan2(y - cy, x - cx), side: ex > x1 - C.right ? -1 : ex < x0 + C.left ? 1 : 0, up: ey > cy };
+    // the words stand beside it, toward the middle of the screen. Above it they lay on the roof of a bunker near the lower edge
+    return { mark, x: ex, y: ey, tip: Math.atan2(y - cy, x - cx), side: ex > cx ? -1 : 1, up: ey > cy };
   });
   // one place has one badge, whoever asked for what there, and no words lie on others
   const places = together(spots, S.badge * S.together);
@@ -221,15 +221,19 @@ export function drawSignals(ctx: CanvasRenderingContext2D, game: Game): void {
     const lines = linesOf(place.map((p) => p.mark), game);
     const wide = widest(ctx, lines);
     const tall = lines.length * S.line;
-    const from = x + side * S.badge * S.words.beside;
-    const left = from + ((side - 1) / 2) * wide;
-    const top = side ? y - tall / 2 : up ? y - S.badge * S.words.over - tall : y + S.badge * S.words.over;
-    const block: Block = { left: left - S.apart, right: left + wide + S.apart, top, bottom: top + tall };
+    const at = (way: number) => {
+      const from = x + way * S.badge * S.words.beside;
+      const left = from + ((way - 1) / 2) * wide;
+      const top = way ? y - tall / 2 : y - S.badge * S.words.over - tall;
+      return { from, way, left: left - S.apart, right: left + wide + S.apart, top, bottom: top + tall };
+    };
+    // where something stands beside it, they go to the other side, or else up or down
+    const block = [at(side), at(-side)].find((b) => b.left >= 0 && b.right <= x1 + S.badge && !wayClear(b, taken, -1)) ?? at(side);
     const by = wayClear(block, taken, up ? -1 : 1);
     taken.push({ ...block, top: block.top + by, bottom: block.bottom + by });
     ctx.globalAlpha = alphaOf(mark);
     drawBadge(ctx, x, y, mark.kind, mark.from, tip);
-    lines.forEach((l, i) => words(ctx, from, top + by + (i + 0.5) * S.line, side, l));
+    lines.forEach((l, i) => words(ctx, block.from, block.top + by + (i + 0.5) * S.line, block.way, l));
   }
   // while a signal waits for its spot, its badge hangs on the mouse
   if (mode.kind === 'signal') {
