@@ -119,7 +119,7 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
 /* a player is a small bunker roof */
 .dot { width: 11px; height: 11px; display: inline-block; margin-right: 6px; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
 
-#notices { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 5px; pointer-events: none !important; }
+#notices { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 5px; pointer-events: none !important; }
 .notice {
   --edge: var(--line-strong);
   padding: 5px 16px; border-radius: 3px; font: 700 17px var(--font); background: var(--plate); border: 1px solid var(--seam); 
@@ -412,11 +412,6 @@ button:disabled { opacity: 0.45; cursor: default; }
 #device-note button:hover { color: var(--text); }
 
 /* ---------- guidance for new players ---------- */
-#goal { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; height: 34px; padding: 0 14px; background: var(--plate); border: 1px solid var(--seam); border-radius: 3px; box-shadow: inset 0 0 0 1px var(--line); font: 700 16px var(--font); white-space: nowrap; }
-#goal em { font-style: normal; color: #fff; }
-#goal span { display: flex; align-items: center; gap: 3px; }
-#goal b { width: 12px; height: 12px; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
-#goal span:empty { display: none; }
 /* the tip sits over the battlefield, so clicks go through it; only its buttons take them */
 #hint { pointer-events: none !important; }
 #hint button { pointer-events: auto; }
@@ -449,7 +444,6 @@ input[type='checkbox']:checked { background: var(--you); box-shadow: none; }
 input[type='checkbox']:checked::before { content: ''; display: block; width: 10px; height: 8px; margin: 4px 3px; background: #0b0e13; clip-path: polygon(0 50%, 16% 32%, 38% 58%, 84% 0, 100% 18%, 38% 100%); }
 input[type='checkbox']:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .lesson { width: fit-content; max-width: 680px; margin: 12px auto; padding: 9px 18px; border-radius: 3px; border: 1px solid var(--seam); background: var(--key); box-shadow: inset 3px 0 0 var(--you); font-size: 18px; line-height: 1.4; text-align: left; text-wrap: pretty; }
-@container hud (max-width: 1180px) { #goal em { display: none; } }
 
 /* Chat, above the minimap. Closed it is only words over the board and lets every click through. */
 #chat { position: absolute; left: 10px; bottom: 284px; width: 380px; pointer-events: none !important; font: 600 16px/1.3 var(--font); }
