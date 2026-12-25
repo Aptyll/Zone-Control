@@ -160,6 +160,8 @@ When the bunker falls, the tutorial ends like a match ([menus.md](menus.md#the-e
 
 The tip is worth following now. Whoever ignores it and goes for the nearest enemy bunker with every full army has lost 130 soldiers at 5:00 instead of 68 alone, and 126 instead of 93 with a partner. It decides no match, though: 8 wins of 8 in both modes, after 20 minutes alone and 15 with a partner.
 
+**The step after Easy.** Whoever wins on Easy is offered Normal next. In pairs that was a wall: the scripted beginner won 3 of 24 matches there, so on Normal, too, the player's computer partner now plays one level above the enemies. With it the beginner wins 16 of 24, and none of 8 when it does nothing ([ai.md](ai.md#a-persons-partner)).
+
 ## What the first playtests found
 
 2026-12-24, on the version before this page's changes. Three AI helpers with no knowledge of the game played it from the start screen through a browser, seeing only screenshots. They are **not real people**: they read every word and never get bored, so treat this as a list of unclear things, not as proof that something works.

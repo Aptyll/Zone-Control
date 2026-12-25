@@ -35,10 +35,10 @@ function rawValue(type: UnitType, elite: boolean, weapons: number, armor: number
 }
 const TROOPER_VALUE = rawValue(UT.Trooper, false, 0, 0);
 
-/** On Easy a human's partner still plays at Normal strength, so a beginner has somebody to lean on. */
+/** The level this computer plays at when `chosen` is that of the enemies: a human's partner plays better than they do. */
 export function levelFor(w: World, player: number, chosen: Difficulty): Difficulty {
   const helpsHuman = w.partners(player).some((p) => !p.isAI);
-  return chosen === 'easy' && helpsHuman ? 'normal' : chosen;
+  return helpsHuman ? AI_PARTNER.level[chosen] : chosen;
 }
 
 /**

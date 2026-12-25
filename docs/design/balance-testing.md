@@ -118,7 +118,7 @@ npx tsx tools/pace.ts --report /tmp/before-*.jsonl -- /tmp/now-*.jsonl
 | --- | --- | --- | --- | --- | --- |
 | Match length | 24 (20 to 26) | 47 (27 to over 70) | 35 (25 to 54) | 38 (26 to over 70) | 43 and 49, usually 35 to 56 |
 | ... on average | 24 | over 48 | 36 | 41 | 46 |
-| Undecided after 70:00 | none | 2 of 24 | none | 1 of 24 | long ones take over an hour |
+| Undecided after 70:00 | none | 2 of 24 | none | 1 of 24, it ended at 71 | long ones take over an hour |
 | First team out | not counted | 44 (25 to over 70) | 27 (12 to 33) | 27 (12 to 33) | somewhere between 7 and 28 |
 | Matches with a team out by 28:00 | not counted | 2 of 24 | 15 of 24 | 15 of 24 | not known |
 | The best team's part of all income just before that | not counted | 65% | 40% | 40% | not known, 25% is even |
@@ -171,14 +171,26 @@ To judge one decision, play the first 16 minutes with it switched off or changed
 
 **Health of a match**, whatever its length:
 
-| Metric | Target | Source |
-| --- | --- | --- |
-| Win rate per seat (symmetric map) | the same for everybody, within the noise band below | [Judgment] |
-| Nobody goes out before the third bunker is possible | about 7 min | [Judgment, from the recordings] |
-| Matches that never end (teams, 90 min) | none | [Judgment] |
-| Each infantry type's share of kills | none under 10% once it is available | [Judgment] |
-| Minutes in which a player buys nothing | under 10% | [Judgment] |
-| Retreats that flip back within 5 s | near zero | [Judgment] |
+| Metric | Target | Source | Between Normal computers, 2026-12-25 |
+| --- | --- | --- | --- |
+| Win rate per seat (symmetric map) | the same for everybody, within the noise band below | [Judgment] | Not counted lately. Even fights are fair (`tests/fair.test.ts`) |
+| Nobody goes out before the third bunker is possible | about 7 min | [Judgment, from the recordings] | First player at 10, first team at 12, the earliest of 24 matches |
+| Matches that never end (teams, 90 min) | none | [Judgment] | None, the longest took 71 minutes |
+| Each infantry type's share of kills | none under 10% once it is available | [Judgment] | See below. Raiders are at 9% around minute 25, and Snipers at 4 to 7% after 30:00, when few of them are left |
+| Minutes in which a player buys nothing | under 10% | [Judgment] | 5%, and never more than 3 in a row |
+| Retreats that flip back within 5 s | near zero | [Judgment] | Not counted lately |
+
+**What does the killing**, in shares of all kills, with the share of all soldiers in brackets (4 matches; `tools/pace.ts` counts it for whole matches):
+
+| Game minutes | Troopers | Raiders | Brutes | Snipers | Howitzers | Turrets | Nukes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 to 10 | 78% (92%) | 3% (3%) | 6% (5%) | 0% | 0% | 1% | 13% |
+| 10 to 20 | 33% (48%) | 11% (17%) | 37% (29%) | 15% (6%) | 1% | 3% | 1% |
+| 20 to 30 | 23% (40%) | 9% (19%) | 43% (33%) | 14% (8%) | 5% (1%) | 4% | 2% |
+| 30 to 40 | 24% (36%) | 14% (25%) | 44% (34%) | 4% (4%) | 10% (1%) | 3% | 2% |
+| from 40 on | 24% (38%) | 16% (26%) | 33% (27%) | 7% (7%) | 16% (2%) | 3% | 2% |
+
+So every kind of soldier keeps a job to the end, the first nukes make the early big moments, and Howitzers grow into what the casters say about them: they decide the late game.
 
 ## Sample sizes
 

@@ -97,11 +97,12 @@ describe('a computer player with more money than its goal costs', () => {
 });
 
 describe('difficulty levels', () => {
-  it('gives a human on Easy a Normal partner, and nobody else', () => {
+  it('gives a human a partner one level above the enemies, and nobody else', () => {
     const w = new World({ seed: 3, humanPlayer: true, mode: 'teams' });
     expect(levelFor(w, 1, 'easy')).toBe('normal');
-    expect(levelFor(w, 2, 'easy')).toBe('easy');
+    expect(levelFor(w, 1, 'normal')).toBe('hard');
     expect(levelFor(w, 1, 'hard')).toBe('hard');
+    for (const level of ['easy', 'normal', 'hard'] as const) expect(levelFor(w, 2, level)).toBe(level);
   });
 
   it('Easy leaves a human and their partner alone at first', () => {

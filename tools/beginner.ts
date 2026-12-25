@@ -17,7 +17,7 @@
  * when each team fell, so that nobody has to be the one everybody knocks out.
  * With teams it counts how often the computer partner was there: in the player's own attacks on bunkers, and when
  * the player's bunkers were under attack. `--set` changes config values, see tools/overrides.ts; for a partner that
- * only follows its own plans: --set AI_PARTNER.joinFrom=9999
+ * only follows its own plans: --set AI_PARTNER.joinFrom=9999. `--partner hard` gives it another level than the game would.
  */
 import * as config from '../src/config';
 import { MAP, MODES, SIM_HZ, ST, STRUCT_STATS, TILE, UPGRADES, UT, type Difficulty, type Mode } from '../src/config';
@@ -36,6 +36,7 @@ const mode = arg('mode', 'teams') as Mode;
 const difficulty = arg('difficulty', 'easy') as Difficulty;
 const games = Number(arg('games', '4'));
 const seed0 = Number(arg('seed', '1'));
+const partnerLevel = arg('partner', '') as Difficulty | '';
 const maxMin = Number(arg('max', '60'));
 /** Seconds between two decisions. Beginners look away, read and hesitate. */
 const think = Number(arg('think', '15'));
@@ -74,7 +75,8 @@ class Fights {
 function play(seed: number): string {
   const w = new World({ seed, humanPlayer: true, mode });
   const learns = style === 'tips' || style === 'attack';
-  const ais = w.players.filter((p) => p.isAI).map((p) => new AIController(p.id, levelFor(w, p.id, difficulty)));
+  const levelOf = (p: number): Difficulty => (partnerLevel && w.allied(p, 0) ? partnerLevel : levelFor(w, p, difficulty));
+  const ais = w.players.filter((p) => p.isAI).map((p) => new AIController(p.id, levelOf(p.id)));
   const me = w.players[0];
   const first: Record<string, number> = {};
   const mark = (k: string) => (first[k] ??= +(w.time / 60).toFixed(1));

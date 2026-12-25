@@ -15,7 +15,7 @@ import type { Command } from '../sim/world';
  * Raise this with every change that makes the same orders play out differently: rules, numbers, computer players or
  * these messages.
  */
-export const PROTOCOL = 12;
+export const PROTOCOL = 13;
 
 /** Simulation ticks per message from the server's clock. */
 export const TURN_TICKS = 2;

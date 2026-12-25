@@ -326,7 +326,8 @@ export function matchLesson(w: World, me: number, won: boolean, easy: boolean, n
   const p = w.players[me];
   const s = p.stats;
   if (won) {
-    return { reason: '', advice: easy ? 'That was Easy. Normal opponents attack from the first minute and use every building.' : '' };
+    const helped = w.mode === 'teams' ? ' Your partner plays better there, too.' : '';
+    return { reason: '', advice: easy ? `That was Easy. Normal opponents attack from the first minute and use every building.${helped}` : '' };
   }
   const last = w.structures.filter((b) => b.owner === me && b.type === ST.Bunker && b.lastKiller >= 0).pop();
   const reason = p.eliminatedTick >= 0 && last ? `${name(last.lastKiller)} destroyed your last bunker at ${fmtTime(p.eliminatedTick * w.time / Math.max(1, w.tick))}.` : '';
