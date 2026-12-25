@@ -13,7 +13,8 @@
  *   attack  as the test players did: waits at home for a full army, goes for the nearest enemy bunker until hardly
  *           anybody is left, and starts over. Buys the same things. Says how many armies that took until a bunker fell
  *
- * It also says how many of the first ten minutes went by without a fight, meaning without a single kill or loss.
+ * It also says how many of the first ten minutes went by without a fight, meaning without a single kill or loss, and
+ * when each team fell, so that nobody has to be the one everybody knocks out.
  * With teams it counts how often the computer partner was there: in the player's own attacks on bunkers, and when
  * the player's bunkers were under attack. `--set` changes config values, see tools/overrides.ts; for a partner that
  * only follows its own plans: --set AI_PARTNER.joinFrom=9999
@@ -87,6 +88,7 @@ function play(seed: number): string {
   let sent = { at: 0, kills: 0, losses: 0 };
   const attacks = new Fights();
   const raids = new Fights();
+  const fell: string[] = [];
   let quiet = 0;
   let fought = 0; // kills and losses until the last full minute
   while (w.winner < 0 && w.time < maxMin * 60) {
@@ -107,6 +109,8 @@ function play(seed: number): string {
       }
       if (e.t === 'structDeath' && e.owner === 0 && e.type === ST.Bunker) mark('bunkerLost');
       if (e.t === 'eliminated' && e.player === 0) mark('OUT');
+      const team = e.t === 'eliminated' ? w.players[e.player].team : -1;
+      if (team >= 0 && !w.players.some((p) => p.alive && p.team === team)) fell.push(`${team === me.team ? 'own team' : `team ${team}`} ${(w.time / 60).toFixed(0)}`);
     }
     w.events.length = 0;
     if (mode === 'teams' && w.tick % 10 === 0) watch();
@@ -184,7 +188,7 @@ function play(seed: number): string {
   const end = w.winner < 0 ? `no winner by ${maxMin}` : `${won ? 'WON' : 'lost'} at ${(w.time / 60).toFixed(1)}`;
   const lost = style === 'attack' ? ` | armies lost before a bunker fell ${armies.length}: ${armies.join(', ')}, soldiers ${spent || me.stats.losses}` : '';
   const team = mode === 'teams' ? ` | own attacks ${attacks} | attacks on own bunkers ${raids}` : '';
-  return `seed ${seed}: ${end} | ${Object.entries(first).map(([k, v]) => `${k} ${v}`).join(', ')} | ${line.join(' ')} | quiet ${quiet} of the first 10 min | kills ${me.stats.kills} losses ${me.stats.losses}${lost}${team}`;
+  return `seed ${seed}: ${end} | fell: ${fell.join(', ') || 'nobody'} | ${Object.entries(first).map(([k, v]) => `${k} ${v}`).join(', ')} | ${line.join(' ')} | quiet ${quiet} of the first 10 min | kills ${me.stats.kills} losses ${me.stats.losses}${lost}${team}`;
 }
 
 for (const change of override(config)) console.log(change);
