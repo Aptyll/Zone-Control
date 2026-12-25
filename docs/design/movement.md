@@ -31,7 +31,7 @@ Whoever walks looks 3 units ahead for anybody who stands there (`Crowd.way`):
 2. **Friends step aside.** If a small turn is not enough, it walks straight on, and idle friends make room. The walker is slowed down by this, so an army no longer carries an idle friend along. Friends who shoot give way much less.
 3. **Some stand firm:** whoever is on Hold Position, a Builder at work, a dug-in Howitzer, and every enemy who stands. Nobody moves them. A walker goes around them, back the way it came if it has to.
 4. **Two who walk into each other both step to their right.** Before, two soldiers who came straight at each other pushed until one got a new order.
-5. **Whoever is stuck squeezes through.** A soldier that has hardly moved for half a second walks right through its friends until it is past them. That is what gets two squads through a gap that is one soldier wide. It does not work on enemies, on friends who go the same way, for soldiers who are after an enemy, and for an attack that would push into friends who already shoot. So nobody piles up behind a front.
+5. **Whoever is held up squeezes through.** A soldier that made less than 70% of its way in half a second walks right through its friends for a second, and until it is past them. That is what gets two squads through a gap that is one soldier wide, and a big Brute out of a crowd. It does not work on enemies, for soldiers who are after an enemy, and for an attack that would push into friends who already shoot, so nobody piles up behind a front. Friends who go the same way are left alone too, unless they are squeezing through as well. (Without that exception, two of them can push each other back and forth in front of a gap forever.)
 
 ## Keep in mind when you change this
 
@@ -47,6 +47,8 @@ Whoever walks looks 3 units ahead for anybody who stands there (`Crowd.way`):
 ## How to measure it
 
 `npm run movement` puts big armies into fixed situations and prints one line for each. It takes about three seconds. Run it before and after a change, and put both tables in your pull request.
+
+A crowd is chaotic: if everybody starts half a step to the side, the last soldier arrives a second or two sooner or later. So compare averages: `npm run movement -- --repeat 8` does everything eight times, each time with slightly different starts, in about 20 seconds.
 
 | Column | Meaning | Good |
 | --- | --- | --- |
@@ -90,10 +92,23 @@ Before and after soldiers learned to get past each other (2026-12-25):
 | 80 Brutes around the end of a row (`around`) | The last one arrives after 26.8 s, 5.2 s of it stuck | 27.2 s and 4.6 s: no better |
 | An army walks over an idle friend | Carries it along for 6.7 units | It moves by 0.7 |
 
+Before and after soldiers squeeze through as soon as they are held up, not only when they are stuck (2026-12-25). When the last one arrives, average of eight repeats:
+
+| Situation | Before | After |
+| --- | --- | --- |
+| 80 Brutes around the end of a row (`around`) | 27.7 s, the unluckiest is stuck for 2.4 s | 21.9 s, 0.9 s |
+| Two squads swap sides through the smallest gap (`swap`) | 13.4 s | 9.0 s |
+| 40 Brutes past two bunkers with a gap too narrow for them (`gap`) | 14.0 s | 11.7 s |
+| 80 soldiers through 80 idle friends (`friends`) | 14.8 s | 13.4 s |
+| 60 Brutes, Troopers and Snipers through 80 idle friends (a test) | 17.7 s | 13.6 s |
+| Attack on a bunker (`siege`) | 135 of 150 shoot after 24 s | 135 |
+
+At 80% instead of 70% they would be a little faster still, but in a crowd they would walk inside one another more than twice as long.
+
 ## Known weak spots
 
 - In a big attack the second row still pushes the first one forward, by about half a unit per second. In StarCraft II whoever has a target in range stands firm, and the others slide around the sides until they find room, so the front becomes an arc. We tried it: it looks right, but far fewer soldiers of a big army get to shoot at a bunker (42 of 150 instead of 137). It would change the balance and is not decided.
-- Brutes are squeezed together where a big group of them turns around the end of a row, and some wait there for up to 4.6 seconds. Giving everybody a lane of their own around the corner was tried and did not arrive any sooner.
+- Brutes are squeezed together where a big group of them turns around the end of a row, and the last one takes almost twice as long as a single Brute would. Giving everybody a lane of their own around the corner was tried and did not arrive any sooner.
 - The last soldiers of a long queue walk through the finished group if their place is on its far side.
 - An army that is told to walk, not attack, through a closed line of enemies queues up along it. They find the ends of the line, but slowly: 8 of 30 were around it after 20 seconds.
 - Nobody has compared this side by side with StarCraft II running. The descriptions above are from forum posts, not from measurements.

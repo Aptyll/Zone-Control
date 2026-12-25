@@ -1783,13 +1783,12 @@ export class World {
     if (looks) this.look(u, { x: u.spotX, y: u.spotY }, { x: u.goalX, y: u.goalY });
     // whoever attacks a building does not stop behind the others: everyone keeps coming until it is in range
     const arriving = u.leg === Leg.Place || (u.leg === Leg.Middle && !this.enemyStructAt(u.spotX, u.spotY, u.owner));
-    if (this.gotNowhere(u, speed)) {
-      if (u.leg === Leg.Lost || (arriving && this.crowdFills(u, u.legX, u.legY))) {
-        this.stopAt(u);
-        return;
-      }
-      this.squeeze(u);
+    const headway = this.headway(u, speed);
+    if (headway < GROUP.stuck && (u.leg === Leg.Lost || (arriving && this.crowdFills(u, u.legX, u.legY)))) {
+      this.stopAt(u);
+      return;
     }
+    if (headway < CROWD.slow) this.squeeze(u, headway);
     // (in the tick of the order, friends who are about to leave are still standing)
     if (u.leg === Leg.Place && looks && d < GROUP.lookAhead && this.tick > u.markTick && this.someoneStands(u, u.spotX, u.spotY, u.radius)) {
       // here it is as close to the middle of the group as it would be there
@@ -1810,21 +1809,21 @@ export class World {
     u.vy = 0;
   }
 
-  /** Checked every now and then while it walks: whether the unit has hardly moved since the last time. */
-  private gotNowhere(u: Unit, speed: number): boolean {
+  /** Checked every now and then while it walks: how far the unit has come since the last time, as a share of how far it could have. */
+  private headway(u: Unit, speed: number): number {
     const due = u.markTick + Math.ceil(GROUP.giveUp * SIM_HZ);
-    if (this.tick < due) return false;
+    if (this.tick < due) return 1;
     const moved = hypot(u.x - u.markX, u.y - u.markY);
     u.markX = u.x;
     u.markY = u.y;
     u.markTick = this.tick;
-    return this.tick === due && moved < speed * GROUP.giveUp * GROUP.progress; // later than due: it was not walking until now
+    return this.tick === due ? moved / (speed * GROUP.giveUp) : 1; // later than due: it was not walking until now
   }
 
-  /** For a moment, the unit walks right through its friends. It tries the other side of whoever is not one. */
-  private squeeze(u: Unit): void {
+  /** For a moment, the unit walks right through its friends. If it got nowhere, it tries the other side of whoever is not one. */
+  private squeeze(u: Unit, headway: number): void {
     u.squeezeUntil = this.tick + CROWD.squeezeFor * SIM_HZ;
-    u.side = -u.side;
+    if (headway < GROUP.stuck) u.side = -u.side;
   }
 
   /** Whether others stand shoulder to shoulder all the way from this unit to a point: nothing is left to walk to. */
@@ -1910,7 +1909,8 @@ export class World {
   /** One step toward something, around whatever is built in between. */
   private walkTo(u: Unit, to: Point, speed: number): void {
     // not on the way to an enemy: that would pile soldiers up behind the front
-    if ((u.order === Order.Garrison || u.type === UT.Builder) && this.gotNowhere(u, speed)) this.squeeze(u);
+    const headway = u.order === Order.Garrison || u.type === UT.Builder ? this.headway(u, speed) : 1;
+    if (headway < CROWD.slow) this.squeeze(u, headway);
     if (this.tick >= u.nextLook) {
       const board = this.board(u.radius);
       const place = board.closest(to.x, to.y);
@@ -2777,7 +2777,7 @@ export class World {
   private squeezesThrough(u: Unit, friend: Unit): boolean {
     if (this.tick >= u.squeezeUntil || (!u.vx && !u.vy)) return false;
     // those who go the same way make room soon, and whoever joins an attack stays behind those who already shoot
-    const sameWay = u.vx * friend.vx + u.vy * friend.vy > 0;
+    const sameWay = u.vx * friend.vx + u.vy * friend.vy > 0 && this.tick >= friend.squeezeUntil;
     const shoots = friend.target >= 0 && !friend.vx && !friend.vy;
     if (sameWay || (shoots && u.order === Order.AttackMove)) return false;
     if (this.tick + 1 === u.squeezeUntil) u.squeezeUntil++;
