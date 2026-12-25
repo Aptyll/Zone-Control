@@ -126,14 +126,14 @@ export class Targeting {
     for (let k = 0; k < n; k++) {
       const v = w.units[near[k]];
       if (v === u || !v.alive || v.owner !== u.owner || v.type === UT.Builder || v.type === UT.Howitzer) continue;
+      const { inRange } = v;
+      if (!inRange && (shoots || !idle)) continue;
       const d = sq(v.x - u.x) + sq(v.y - u.y);
-      if (shoots && d >= bestD) continue;
+      if (d >= bestD && (shoots || !inRange)) continue;
       const t: Body | undefined = v.target < 0 ? undefined : v.targetIsStruct ? w.structures[v.target] : w.units[v.target];
       if (!t) continue;
-      const far = gap(v, t);
-      const inRange = far <= w.unitRange(v.owner, v.type, v.elite);
       // only behind somebody who is closer to the enemy, so there is always one in front who sees it
-      if (!inRange && (shoots || !idle || d >= bestD || far >= gap(u, t))) continue;
+      if (!inRange && gap(v, t) >= gap(u, t)) continue;
       // last, because most friends are out already and looking up who sees the target takes longest
       if (!w.targetOf(v) || this.rank(t) < RANK.Builder) continue;
       best = t;

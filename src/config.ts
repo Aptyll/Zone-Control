@@ -191,16 +191,36 @@ export const GROUP = {
  */
 export const CROWD = {
   ahead: 3, // world units: who stands farther away is not in the way yet
-  most: 64, // no more than this many can stand that close
   room: 0.95, // passing somebody at this many times the touching distance counts as past them
   smallTurn: 0.5, // cosine of the largest turn to get around somebody who could step aside
   largeTurn: -0.9, // and around somebody who does not: nearly all the way back, to get out of the notch between two of them
   letGo: -0.05, // cosine of the direction in which it leaves somebody it touches
-  steps: 0.6, // share of a push that moves an idle friend; the rest slows down who walks into it
-  shoved: 0.25, // the same for a friend who shoots
+  steps: 0.6, // share of a push that moves a friend who stands there and does not shoot; the rest slows down who walks into it
   keepRight: 0.25, // two who walk into each other head-on also step to their right, by this share of the push
   slow: 0.7, // whoever made less than this share of the way it could have in `GROUP.giveUp`, and is not after an enemy, walks right through its friends...
   squeezeFor: 1, // ...for this many seconds, and until it is past them
+};
+
+/**
+ * The front row. Whoever shoots stands firm, like in StarCraft II, and those behind walk around it to where there is room.
+ * Distances are world units.
+ */
+export const FRONT = {
+  lookEvery: 5, // ticks between two looks for a place
+  waitEvery: 20, // and for somebody who waits; the farther behind, the longer
+  wakes: 5, // but when somebody in the front row falls or walks on, whoever waits this close looks at once
+  from: 25, // it looks for one from this far before its enemy is in range
+  detour: 2.5, // it walks at most this many times as far along the row as it still has to go straight on...
+  detourMore: 9, // ...and this much farther, or else it waits behind the others for a gap
+  tough: 5000, // a target with this much health stands for a while: then it walks along the whole row...
+  farthest: 100, // ...up to this far
+  turnBack: 8, // it changes its mind only for something that is this much closer
+  inside: 0.2, // a place is this much closer to the enemy than the weapon reaches
+  gap: 4, // where more than this many places are free next to each other, the row ends
+  turn: 0.2, // radians, how closely it checks from where around somebody the way to the enemy is free
+  spacing: 1.06, // whoever waits stands this many times the touching distance behind the others...
+  slack: 0.5, // ...or up to this much farther away
+  ahead: 8, // it looks this far for somebody to stand behind, and then again
 };
 
 /** Stim (players see "Surge"): an order for Troopers and Brutes, once researched. */
@@ -807,19 +827,26 @@ export const TIPS = {
   leftBehind: 12,
 };
 
+/**
+ * "10 of them fight like 13 of your Troopers" (src/ui/strength.ts). A soldier that is twice as strong, in damage times
+ * health, is worth 2 ** `power` others: 0.5 if everybody can always shoot (Lanchester's square law), 1 if there is only
+ * room for a few at a time (his linear law). Fights are in between: npx tsx tools/duel.ts --only strength
+ */
+export const STRENGTH = { power: 0.65 };
+
 /** How a lost fight is explained (src/ui/coach.ts). Game seconds and world units. */
 export const COACH = {
-  radius: 28, // a shot that hits this close to the middle of a fight is part of it...
+  radius: 36, // a shot that hits this close to the middle of a fight is part of it...
   follow: 0.02, // ...and moves the middle this much toward itself
   calmSeconds: 3, // a fight is over after this long without a shot...
-  fightSeconds: 25, // ...or explained while it goes on
+  fightSeconds: 40, // ...or explained while it goes on
   minLosses: 10,
   minShare: 0.4, // only when at least this share of the player's soldiers in the fight died
-  fairTrade: 0.8, // no comment on a fight that went at least this well: kills per loss
-  /** A cause is named when it alone makes the losses this uneven. Even armies differ by up to 1.2 by chance. */
+  fairTrade: 0.7, // no comment on a fight that went at least this well: kills per loss. Even armies often end up there
+  /** A cause is named when it alone makes the losses this uneven. Even armies differ by 1.2 on average, by chance. */
   clear: 1.25,
   nukeShare: 0.35, // a nuke that killed this share of the lost soldiers is the reason
-  snowball: 1.6, // soldiers that are twice as good end up with 2 ** this times as many shooting, from equal armies
+  snowball: 0.9, // soldiers that are worth twice as many end up with 2 ** this times as many shooting, from equal armies
   better: 12, // ...and stronger soldiers only when 10 of them fight like at least this many
   otherTeam: 0.25, // this share of the shooting, and a second team was in the fight
   bunkerRadius: 22,
