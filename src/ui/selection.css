@@ -77,10 +77,10 @@
 @container pick (max-width: 280px) {
   .pick > .portrait { width: auto; right: var(--half); padding: 0; mask: none; }
   .crew > .portrait > canvas { width: max(222px, 100cqw) !important; height: auto !important; margin: 0; }
-  .pick .pick-name { display: flex; gap: 6px; left: var(--half); right: var(--half); top: auto; bottom: var(--half); height: 48px; padding: 15px 8px 0 10px; line-height: 26px; background: linear-gradient(transparent, #14171be6 50%); }
+  .pick .pick-name { display: flex; gap: 6px; left: var(--half); right: var(--half); top: auto; bottom: var(--half); height: 54px; padding: 14px 8px 0 10px; line-height: 26px; background: linear-gradient(transparent, #14171be6 45%); }
   .pick .name { font-size: 16px; font-weight: 600; }
   .post .pick-name:has(small:not(:empty)) i { display: none; }
-  .pick .bar { display: block; left: var(--half); right: var(--half); top: auto; bottom: var(--half); }
+  .pick .bar { display: block; left: 11px; right: 11px; top: auto; bottom: 9px; height: 4px; }
   .pick .bar[data-level='full'], .roster, .pick .hp { display: none; }
 }
 
@@ -99,7 +99,7 @@
 /* no room for words */
 .tight .pick > .portrait { width: auto; right: var(--half); padding: 0; mask: none; }
 .tight .pick .pick-name { display: none; }
-.tight .pick .bar { left: var(--half); right: var(--half); bottom: var(--half); }
+.tight .pick .bar { left: 6px; right: 6px; bottom: 6px; }
 
 /* One soldier, one kind of them or one building: the picture has one and a half places and shows both shoulders. The name leads, the numbers stand half a place apart. */
 #sel-body > .one { --win: calc(1.5 * var(--u) - 8px); container: one / inline-size; }

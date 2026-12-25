@@ -26,6 +26,7 @@ import { Camp, type Stage } from './menu/stage';
 import type { OnlineMatch } from './net/session';
 import { keyFor, keyLabel } from './settings/keys';
 import { report } from './report';
+import { called } from './ui/doing';
 import type { Hud } from './ui/hud';
 import type { LoadingScreen } from './ui/loading';
 import { aboutNuke, aboutPlayer, aboutSoldier, aboutStructure } from './ui/news';
@@ -657,7 +658,7 @@ export class Game {
         if (my(ev.owner)) {
           // who sees it finish needs no message
           const s = this.structAt(ev.owner, ev.x, ev.y);
-          if (s && !this.inView(ev.x, ev.y)) this.hud?.notice(`${STRUCT_STATS[ev.type].name} complete`, 'good', { face: aboutStructure(s), at: ev });
+          if (s && !this.inView(ev.x, ev.y)) this.hud?.notice(`${called(s)} complete`, 'good', { face: aboutStructure(s), at: ev });
           this.audio?.built();
           fx.ring(ev.x, ev.y, 1, 6, 0.6, TEAM[ev.owner], 0.3);
         }
@@ -665,7 +666,7 @@ export class Game {
       case 'structOrder':
         if (my(ev.owner) && ev.done) {
           const s = this.world.structures[ev.id];
-          this.hud?.notice({ elite: 'Elite bunker ready', retire: 'Bunker retired: +5 supply, no more soldiers', unretire: 'Bunker back in service', depot: 'Supply cache expanded: +5 supply' }[ev.order], 'good', { face: aboutStructure(s), at: s });
+          this.hud?.notice({ elite: `Elite ${called(s)} ready`, retire: `${called(s)} retired: +5 supply, no more soldiers`, unretire: `${called(s)} back in service`, depot: 'Supply cache expanded: +5 supply' }[ev.order], 'good', { face: aboutStructure(s), at: s });
           if (ev.order === 'elite') this.audio?.elite();
           else this.audio?.built();
           if (ev.order !== 'retire') fx.flourish(s.x, s.y, TEAM_LIGHT[ev.owner]);
@@ -704,7 +705,7 @@ export class Game {
           const mine = my(ev.owner);
           const hit = this.structAt(ev.owner, ev.x, ev.y);
           // a partner's trouble stands in their line at the top left
-          if (mine && hit && !this.inView(ev.x, ev.y)) this.hud?.notice(`Your ${STRUCT_STATS[hit.type].name} is under attack`, 'warn', { face: aboutStructure(hit), at: hit });
+          if (mine && hit && !this.inView(ev.x, ev.y)) this.hud?.notice(`Your ${called(hit)} is under attack`, 'warn', { face: aboutStructure(hit), at: hit });
           this.pings.push({ x: ev.x, y: ev.y, age: 0, color: mine ? DANGER : TEAM[ev.owner] });
           this.audio?.underAttack(mine);
         }

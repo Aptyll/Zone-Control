@@ -5,6 +5,7 @@ import { TEAM_INK as TEAM } from '../render/palette';
 import { kbd } from '../settings/keys';
 import type { Structure, Unit } from '../sim/entities';
 import { bayAt, ringAt } from '../sim/map';
+import { called } from './doing';
 import { markRead, timesRead } from './learned';
 import { cardHead } from './parts';
 import { sumUp } from './strength';
@@ -31,7 +32,7 @@ export function describeAt(g: Game, x: number, y: number): Card | null {
   const s = structureAt(g, x, y, (b) => g.structVisibility(b.id) > 0);
   if (s) {
     const what = s.type === ST.Bunker ? `Makes ${UNIT_STATS[RING_SPAWN[s.ring]].plural}, because of the tile it stands on.` : STRUCT_STATS[s.type].blurb;
-    return { id: `struct${s.type}`, html: head(g, s, STRUCT_STATS[s.type].name) + what };
+    return { id: `struct${s.type}`, html: head(g, s, called(s)) + what };
   }
   const c = w.crystals.find((k) => Math.hypot(k.x - x, k.y - y) < 2 && g.isVisibleAt(k.x, k.y));
   if (c) return { id: 'crystal', html: `${cardHead(CRYSTALS[c.kind].name, '', `<i class="gem"></i>+${CRYSTALS[c.kind].value}`)}Walk a soldier over it to pick it up.` };

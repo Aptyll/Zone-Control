@@ -3,7 +3,7 @@ import type { Game } from '../game';
 import { underFire } from '../input/groups';
 import { OWN_GROUPS, keyFor, keyLabel } from '../settings/keys';
 import { Order, type Player, type Structure, type Unit } from '../sim/entities';
-import { timeLeft } from './doing';
+import { inOrder, timeLeft } from './doing';
 import { cardHead, cutCorners, fillBars, markup, text, type Share } from './parts';
 import './tabs.css';
 
@@ -193,7 +193,7 @@ export class GroupTabs {
     });
     if (guns.count === '1') guns.name = 'Howitzer';
 
-    const posts = w.structures.filter((s) => s.alive && s.type === ST.Bunker && g.mine(s.owner));
+    const posts = w.structures.filter((s) => s.alive && s.type === ST.Bunker && g.mine(s.owner)).sort(inOrder);
     const built = posts.filter((s) => s.built);
     const hit = this.calls(posts);
     const bunkers: Look = {

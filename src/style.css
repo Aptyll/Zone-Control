@@ -235,8 +235,6 @@ i.gem { width: 8px; height: 12px; margin: 0 4px 0 0; vertical-align: -1px; }
 /* health, or work in progress. Health has no color until it is time to do something. parts.ts fills it */
 .bar { height: 8px; background: var(--seam); border: 1px solid var(--seam); overflow: hidden; }
 .bar i { display: block; height: 100%; background: #c6cfda; }
-/* nothing is wrong */
-.bar[data-level='full'] i { opacity: 0.5; }
 .bar[data-level='mid'] i { background: var(--warn); }
 .bar[data-level='low'] i { background: var(--bad); }
 .bar[data-level='work'] i { background: var(--you); }

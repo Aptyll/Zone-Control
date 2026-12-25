@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SIM_HZ, ST, STRUCT_STATS, UPGRADES, UPGRADE_EFFECTS, U, UT } from '../src/config';
 import { World } from '../src/sim/world';
-import { doing, jobOf, workOf } from '../src/ui/doing';
+import { called, doing, inOrder, jobOf, workOf } from '../src/ui/doing';
 import { SUMS, hasNext, sumOf } from '../src/ui/sums';
 
 /** What the unit display says about the work of a unit or a building, and about upgrades. */
@@ -87,6 +87,14 @@ describe('what a building is doing', () => {
     expect(line(ST.Sensor)).toBe('Sees enemies through the fog');
     expect(line(ST.Shield)).toBe('Protects soldiers near it');
   });
+});
+
+it('several buildings are called after what they make, and stand from the center out', () => {
+  const { w } = site();
+  const at = (x: number, y: number) => w.addStructure(0, ST.Bunker, x, y, true);
+  const [outer, inner, ring] = [at(20, 100), at(90, 90), at(40, 100)];
+  const cache = w.addStructure(0, ST.Depot, 60, 95, true);
+  expect([cache, outer, ring, inner].sort(inOrder).map(called)).toEqual(['Sniper bunker', 'Raider bunker', 'Trooper bunker', 'Supply Cache']);
 });
 
 describe('what upgrades add up to', () => {

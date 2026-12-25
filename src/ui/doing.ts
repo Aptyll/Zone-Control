@@ -43,8 +43,11 @@ function howitzer(u: Unit): Doing {
 /** Seconds until a building stands, while its Builder keeps working on it. */
 export const timeLeft = (site: Structure): number => Math.ceil((1 - site.progress) * STRUCT_STATS[site.type].buildTime);
 
+/** The order of several buildings, in the tab as in the unit display: by kind, bunkers from the center out, then the oldest. */
+export const inOrder = (a: Structure, b: Structure): number => a.type - b.type || b.ring - a.ring || a.id - b.id;
+
 /** What a building is called: a bunker is one of the soldiers it makes. */
-const called = (type: StructType, ring: number): string => (type === ST.Bunker && ring >= 0 ? `${UNIT_STATS[RING_SPAWN[ring]].name} bunker` : STRUCT_STATS[type].name);
+export const called = ({ type, ring }: { type: StructType; ring: number }): string => (type === ST.Bunker && ring >= 0 ? `${UNIT_STATS[RING_SPAWN[ring]].name} bunker` : STRUCT_STATS[type].name);
 
 /** What it builds or repairs, `jobOf` says. */
 function builder(u: Unit): string {
@@ -58,17 +61,17 @@ function builder(u: Unit): string {
 /** What a Builder builds, goes to build or repairs, or null while it does nothing that has a picture. */
 export function jobOf(u: Unit, w: World): Job | null {
   const site = w.structures[u.buildSite];
-  if (site) return { key: `site ${site.id}`, name: called(site.type, site.ring), ...looks(site), share: site.progress, now: `${timeLeft(site)}s` };
+  if (site) return { key: `site ${site.id}`, name: called(site), ...looks(site), share: site.progress, now: `${timeLeft(site)}s` };
   if (u.order === Order.Build && u.buildType >= 0) {
     const type = u.buildType as StructType;
     const ring = type === ST.Bunker ? ringAt(u.anchorX, u.anchorY) : -1;
-    return { key: `plan ${type} ${ring}`, name: called(type, ring), picture: structPicture(type), ring, share: 0, now: `${STRUCT_STATS[type].buildTime}s` };
+    return { key: `plan ${type} ${ring}`, name: called({ type, ring }), picture: structPicture(type), ring, share: 0, now: `${STRUCT_STATS[type].buildTime}s` };
   }
   if (u.order !== Order.Repair || u.target < 0) return null;
   const health = (share: number) => ({ share, now: `${Math.floor(100 * share)}%` });
   if (u.targetIsStruct) {
     const s = w.structures[u.target];
-    return { key: `repair ${s.id}`, name: called(s.type, s.ring), ...looks(s), ...health(s.hp / s.maxHp) };
+    return { key: `repair ${s.id}`, name: called(s), ...looks(s), ...health(s.hp / s.maxHp) };
   }
   const v = w.units[u.target];
   return { key: `repair unit ${v.id}`, name: UNIT_STATS[v.type].name, picture: unitPicture(v.type), ring: -1, ...health(v.hp / w.maxHp(v.owner, v.type, v.elite)) };
