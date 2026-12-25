@@ -1,13 +1,14 @@
 import { existsSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { COLLECTION } from '../src/config';
-import { FIRST_PICTURE, ITEMS, SKIN_UNITS, SLOTS, findItem, honorOf, idNow, isLegendary, pictureIn, skinsIn, unitOf, type Item, type Slot } from '../src/collection/catalog';
+import { FIRST_BACKGROUND, FIRST_PICTURE, ITEMS, SKIN_UNITS, SLOTS, artOf, findItem, honorOf, idNow, isLegendary, pictureIn, skinsIn, unitOf, type Item, type Slot } from '../src/collection/catalog';
 import { FIRST_LEVEL, rollCrate } from '../src/collection/crate';
 import { CrateShow, inRow } from '../src/collection/crateShow';
 import { levelAt, payFor } from '../src/collection/points';
 import { Turntable } from '../src/collection/turntable';
 import { findMilestone } from '../src/profile/milestones';
 import { screenShake } from '../src/settings/list';
+import { BACKGROUNDS } from '../src/render/three/backgrounds/style';
 import { FINISHES } from '../src/render/three/forge/skins/finishes';
 import { SPECIALS } from '../src/render/three/forge/skins/specials';
 import type { IsHere } from '../src/render/three/studio/studio';
@@ -24,11 +25,18 @@ describe('catalog', () => {
   it('gives every item its own id and a place to go', () => {
     expect(new Set(ITEMS.map((i) => i.id)).size).toBe(ITEMS.length);
     for (const i of ITEMS) expect(SLOTS).toContain(i.slot);
-    expect(findItem(FIRST_PICTURE)?.from).toBe('start');
+    for (const id of [FIRST_PICTURE, FIRST_BACKGROUND]) expect(findItem(id)?.from).toBe('start');
   });
 
-  it('has a file for every picture', () => {
-    for (const i of ITEMS.filter((i) => i.slot === 'picture')) expect(existsSync(`public/forge/pictures/${i.id.slice(4)}.webp`), i.id).toBe(true);
+  it('has a file for every picture and background', () => {
+    for (const i of ITEMS.filter((i) => !unitOf(i.slot))) expect(existsSync(`public/forge/${artOf(i.id)}`), i.id).toBe(true);
+  });
+
+  it('has an item for every background that is built, and everybody has one of them from the start', () => {
+    const all = ITEMS.filter((i) => i.slot === 'background');
+    expect(all.map((i) => i.scene).sort()).toEqual([...BACKGROUNDS].sort());
+    for (const i of all) expect(i.id).toBe(`bg.${i.scene}`);
+    expect(all.filter((i) => i.from === 'start').map((i) => i.id)).toEqual([FIRST_BACKGROUND]);
   });
 
   it('ties some pictures to a milestone each', () => {
@@ -54,13 +62,13 @@ describe('catalog', () => {
   });
 
   it('has a skin of every finish for every unit, so that a whole army can match', () => {
-    const skins = ITEMS.filter((i) => i.slot !== 'picture');
+    const skins = ITEMS.filter((i) => unitOf(i.slot));
     for (const u of SKIN_UNITS) expect(skins.filter((i) => unitOf(i.slot) === u && !isLegendary(i)).map((i) => i.finish).sort(), u).toEqual(Object.keys(FINISHES).sort());
     expect(new Set(skins.map((i) => i.name)).size).toBe(skins.length);
   });
 
   it('has every special skin for the unit it was made for, and they are the legendary ones', () => {
-    const special = ITEMS.filter((i) => i.slot !== 'picture' && isLegendary(i));
+    const special = ITEMS.filter(isLegendary);
     expect(Object.fromEntries(special.map((i) => [i.finish, unitOf(i.slot)]))).toEqual(SPECIALS);
   });
 
@@ -106,6 +114,7 @@ describe('crates', () => {
   const pool = [
     ...(['trooper', 'raider', 'brute'] as const).flatMap((u) => [item(`${u}.a`, `skin.${u}`), item(`${u}.b`, `skin.${u}`, 'legendary')]),
     ...['a', 'b', 'c'].map((n) => item(`pic.${n}`, 'picture', 'rare')),
+    ...['a', 'b', 'c'].map((n) => item(`bg.${n}`, 'background')),
   ];
 
   it('offers a skin and a picture, all different and for different units', () => {
@@ -113,10 +122,19 @@ describe('crates', () => {
     for (let i = 0; i < 200; i++) {
       const crate = rollCrate(pool, 3, random);
       expect(new Set(crate).size).toBe(COLLECTION.choices);
-      expect(crate[0].slot).not.toBe('picture');
+      expect(unitOf(crate[0].slot)).not.toBeNull();
       expect(crate[1].slot).toBe('picture');
       expect(new Set(crate.map((c) => c.slot)).size).toBe(COLLECTION.choices);
     }
+  });
+
+  it('has a background in third place as often as the config says, until the player owns them all', () => {
+    const random = dice();
+    const all = ITEMS.filter((i) => i.from === 'crate');
+    const third = (from: Item[]) => Array.from({ length: 1000 }, () => rollCrate(from, 3, random)[2].slot);
+    const share = third(all).filter((s) => s === 'background').length / 1000;
+    expect(Math.abs(share - COLLECTION.backgrounds)).toBeLessThan(0.06);
+    expect(third(all.filter((i) => i.slot !== 'background')).every((s) => s.startsWith('skin.'))).toBe(true);
   });
 
   it('starts with a skin for each of the first units, one of them rare', () => {
@@ -147,6 +165,7 @@ describe('crates', () => {
   it('gives what is left when there is little left', () => {
     expect(rollCrate(pool.slice(-2), 3, dice())).toHaveLength(2);
     expect(rollCrate(pool.slice(-3), FIRST_LEVEL, dice())).toHaveLength(3);
+    expect(rollCrate(pool.slice(-6), 3, dice())).toHaveLength(3);
     expect(rollCrate([], 3, dice())).toEqual([]);
   });
 
@@ -184,7 +203,7 @@ describe('opening a crate', () => {
   });
 
   it('lets everybody out within three seconds, each on their own tile', () => {
-    for (const items of [crate('trooper.frost', 'raider.tiger', 'brute.hive'), crate('howitzer.frost', 'builder.onyx', 'sniper.onyx'), crate('pic.bunker', 'brute.hive', 'trooper.frost'), crate('raider.onyx')]) {
+    for (const items of [crate('trooper.frost', 'raider.tiger', 'brute.hive'), crate('howitzer.frost', 'builder.onyx', 'sniper.onyx'), crate('pic.bunker', 'brute.hive', 'trooper.frost'), crate('bg.storm', 'pic.bunker', 'trooper.frost'), crate('raider.onyx')]) {
       const { show, run } = open(items);
       const early = run(0.3);
       expect([early.figures, early.plaques]).toEqual([[], []]);
@@ -332,6 +351,17 @@ describe('store', () => {
     b.choose('picture', null);
     const c = await load();
     expect([c.myPicture(), c.myLook()]).toEqual([FIRST_PICTURE, []]);
+  });
+
+  it('shows the background that was chosen, and nobody else hears of it', async () => {
+    fakeStorage(JSON.stringify({ owned: { 'bg.storm': 1 }, chosen: { background: 'bg.gone' } }));
+    const a = await load();
+    expect([a.myBackground(), a.chosen('background')]).toEqual(['rig', null]);
+    a.choose('background', 'bg.orbit'); // not theirs
+    expect(a.myBackground()).toBe('rig');
+    a.choose('background', 'bg.storm');
+    const b = await load();
+    expect([b.myBackground(), b.myLook()]).toEqual(['storm', []]);
   });
 
   it('survives damaged storage, and keeps items of a newer version', async () => {

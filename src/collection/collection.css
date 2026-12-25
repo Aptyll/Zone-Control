@@ -34,6 +34,8 @@
 .coll-kind b { display: block; font: 700 18px/1.2 var(--font); color: #fff; }
 .coll-kind small { font: 500 14px/1.2 var(--font); color: var(--muted); }
 .coll-view { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+#menu:not(.flat) .coll-view { cursor: grab; }
+#menu:not(.flat) .coll-view:active { cursor: grabbing; }
 .coll-view > :is(.pic, .skin-pic, .bg-pic) { margin: auto; }
 /* over a background the name and the list need a darker place to stand on */
 #menu:has(.scene-part) { background: linear-gradient(rgba(5, 6, 9, 0) 62%, rgba(5, 6, 9, 0.84) 86%, rgba(5, 6, 9, 0.94)); }

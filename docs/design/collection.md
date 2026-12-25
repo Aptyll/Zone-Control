@@ -1,4 +1,4 @@
-# Collection: skins, profile pictures and levels
+# Collection: skins, backgrounds, profile pictures and levels
 
 Noah, 2026-12-24: "a profile picture and maybe a loot system where you can collect skins for units and different kinds of profile pictures". Told to him as assumptions, not yet confirmed: everything is earned by playing and never bought, and it only changes looks. Everything else here is the collection thread's judgment. Code: `src/collection/`. Numbers: `COLLECTION` in `src/config.ts`.
 
@@ -11,6 +11,7 @@ Noah, 2026-12-24: "a profile picture and maybe a loot system where you can colle
 | The Collection page and opening crates | Built. `menu.open('collection')`, or with a slot (`'skin.brute'`, `'pictures'`) to open it there |
 | The level bar and the crate after a match, on the last card of the tutorial, and on the first page | Built |
 | 34 profile pictures: soldiers, pieces of armor, things of the arena, and insignia for 11 milestones | Built. See [Profile pictures](#profile-pictures) |
+| Eight backgrounds: what stands around the arena behind the main menu | Built ([../visuals/backgrounds.md](../visuals/backgrounds.md)) |
 | In online matches everybody sees the skins and pictures of the others | Built |
 | Special skins with their own armor, as legendary items | Two are built: the Knight Trooper and the Knight Raider ([../visuals/skins.md](../visuals/skins.md#special-skins)) |
 
@@ -18,7 +19,7 @@ Noah, 2026-12-24: "a profile picture and maybe a loot system where you can colle
 
 1. **Looks only.** No item changes a number in the simulation, and none may make a unit harder to see or to recognize than its standard look.
 2. **One bar.** Playing fills one level bar. Every level gives one crate. There are no second currencies, no shop, no keys and nothing that runs out.
-3. **A crate is a choice, not a gamble.** It shows three items and the player takes one. It never holds something they already have, and what they leave behind can come back. While there are both, it always has a skin and a picture.
+3. **A crate is a choice, not a gamble.** It shows three items and the player takes one. It never holds something they already have, and what they leave behind can come back. While there are both, it always has a skin and a picture. The third item is a second skin, or in half of the crates a background (`COLLECTION.backgrounds`): there are over a hundred skins, so by chance alone a background would almost never come.
 4. **The best things come at a known time, not by luck.** The crate of every fifth level has a legendary item in it, next to a skin and a picture, while there are any left to get. The page says which level is next. If the player takes something else, it comes back five levels later.
 5. **Pay for playing to the end, not for playing selfishly.** Points come from real time played, plus a win bonus. Kills and minerals pay nothing, or people would play worse for their partner to earn more. Leaving an online match pays nothing; leaving a match against computers pays for the time.
 6. **A new player opens a crate within minutes.** Finishing the tutorial is worth exactly the first level. The first crate has a skin for a Trooper, a Raider and a Brute, because those come first in the very next match, and one of them is rare.
@@ -30,7 +31,7 @@ Noah, 2026-12-24: "a profile picture and maybe a loot system where you can colle
 
 ## The page
 
-Left: the unit types and the profile pictures, each as it looks now. Middle: the open one, large, on a tile of the arena; the mouse turns it. Right: the level, and everything there is for it: what the player has, then what is still in crates, then what milestones give. **One click wears it**, there is no second button. Something locked can be looked at the same way, and the middle says how to get it.
+Left: the unit types, the backgrounds and the profile pictures, each as it looks now. Middle: the open one, large, on a tile of the arena; the mouse turns it. A background fills the whole window behind the soldiers of the main menu instead, and the mouse moves the camera around them. Right: the level, and everything there is for it: what the player has, then what is still in crates, then what milestones give. **One click wears it**, there is no second button. Something locked can be looked at the same way, and the middle says how to get it.
 
 ## After a match
 
@@ -44,7 +45,7 @@ None of these is a large button: "Play again", "Play a real match" and "Play" st
 
 ## Opening a crate
 
-`crateShow.ts` moves it, `crateLayer.ts` has the words and buttons. The crate drops in, its front falls open, and what is in it comes out onto three tiles, the largest in the middle: soldiers run, and a picture flies out as a plaque that turns around once. Something legendary has the middle for itself: it waits in the dark until the others stand, then walks out slowly with a sound of its own while the camera comes a little closer. The player picks one: the others go back inside, the crate leaves, and the camera goes to the one that stays. It is worn at once, and one click takes the old look back.
+`crateShow.ts` moves it, `crateLayer.ts` has the words and buttons. The crate drops in, its front falls open, and what is in it comes out onto three tiles, the largest in the middle: soldiers run, and a picture flies out as a plaque that turns around once. So does a background, on a wide plaque. Something legendary has the middle for itself: it waits in the dark until the others stand, then walks out slowly with a sound of its own while the camera comes a little closer. The player picks one: the others go back inside, the crate leaves, and the camera goes to the one that stays. It is worn at once, and one click takes the old look back.
 
 - About two and a half seconds from the button to the choice, one more with something legendary. A click anywhere skips even that, and so does turning off Screen shake.
 - "Decide later" and Esc lose nothing: the crate waits with the same three items.
@@ -53,7 +54,7 @@ None of these is a large button: "Play again", "Play a real match" and "Play" st
 
 ## Items
 
-`src/collection/catalog.ts` lists them all. It is plain data that needs no browser. Skins come in sets: a finish has a skin for every unit type, so a whole army can match. A special skin is for one unit only. An id such as `brute.frost` or `pic.trooper` is saved in browsers and sent to other players: **never rename or reuse one.** Three tiers, `common`, `rare` and `legendary`, decide how often an item is in a crate.
+`src/collection/catalog.ts` lists them all. `slot` says where one goes: `skin.<unit>`, `background` or `picture`. It is plain data that needs no browser. Skins come in sets: a finish has a skin for every unit type, so a whole army can match. A special skin is for one unit only. An id such as `brute.frost`, `bg.storm` or `pic.trooper` is saved in browsers and sent to other players: **never rename or reuse one.** Three tiers, `common`, `rare` and `legendary`, decide how often an item is in a crate.
 
 An item comes from one place, `from`: everybody has it from the `start`, it is in a `crate`, or a `milestone` gives it. The ones for milestones are never in a crate, so whoever wears the Crown has won both modes on every level. Nothing about them is saved here: a player has the picture while they have the milestone ([player-profile.md](player-profile.md#milestones)), so somebody who reached it before the picture existed has it at once.
 
@@ -77,7 +78,7 @@ What a player has is saved under `zc-collection` through `Saved` ([player-profil
 
 ## What the others see
 
-A `Look` is the short list of ids that a player wears (`myLook()`): the picture and up to six skins. In an online match the server passes it on with the names ([online.md](online.md#skins-and-pictures)), and `Game.dress()` puts the skins on everybody's units. `playerFace(game, player, px)` is the picture of anybody in the match on screen, and `computerFace(color, px)` is what a computer player has in place of one: a Trooper in its color.
+A `Look` is the short list of ids that a player wears (`myLook()`): the picture and up to six skins. The background is not in it, because only its owner sees it. In an online match the server passes it on with the names ([online.md](online.md#skins-and-pictures)), and `Game.dress()` puts the skins on everybody's units. `playerFace(game, player, px)` is the picture of anybody in the match on screen, and `computerFace(color, px)` is what a computer player has in place of one: a Trooper in its color.
 
 - **In the lobby** every seat shows its picture with a rim in the color of the seat. Seats of computers are dim, so the people stand out.
 - **In the opening of a match** everybody's picture stands at their corner ([menus.md](menus.md)).
@@ -89,12 +90,12 @@ An id that this version of the game does not know counts as nothing, and the sta
 
 ## Using it from other code
 
-From `src/collection`: `myPicture()`, `pictureEl(id, px)`, `playerFace(game, player, px)`, `playerLevel()` (`{ level, have, need }`), `cratesWaiting()`, `chosen(slot)`, `lastReward()` and `onCollectionChange(f)`. A picture is an octagon, like a player everywhere else; set `--edge` on it, or on what it stands in, for a rim in a player's color, and `--rim` for its width.
+From `src/collection`: `myPicture()`, `myBackground()`, `pictureEl(id, px)`, `playerFace(game, player, px)`, `playerLevel()` (`{ level, have, need }`), `cratesWaiting()`, `chosen(slot)`, `lastReward()` and `onCollectionChange(f)`. A picture is an octagon, like a player everywhere else; set `--edge` on it, or on what it stands in, for a rim in a player's color, and `--rim` for its width.
 
 ## Checking a change
 
 - `npx vitest run tests/collection.test.ts`
-- `node tools/collection-e2e.cjs http://localhost:5199/ [screenshotDir]`: a new player, the tutorial, crates, wearing and taking off, a legendary skin, a match and its end. 20 seconds; with `RENDERER=three` about three minutes without a graphics card, so run `PARTS=new,crates`, `PARTS=tutorial,match` and `PARTS=legend` at the same time.
+- `node tools/collection-e2e.cjs http://localhost:5199/ [screenshotDir]`: a new player, the tutorial, crates, wearing and taking off, backgrounds, a legendary skin, a match and its end. 25 seconds; with `RENDERER=three` about four minutes without a graphics card, so run `PARTS=new,crates`, `PARTS=tutorial,match` and `PARTS=backgrounds,legend` at the same time.
 
 ## Profile pictures
 

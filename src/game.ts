@@ -109,7 +109,7 @@ export class Game {
   /** One controller per computer player (players whose isAI flag is set when the match starts). */
   ais: AIController[] = [];
   /** What is to be seen behind the main menu, until a match starts. */
-  private stage: Stage | null = null;
+  stage: Stage | null = null;
 
   constructor(canvas: HTMLCanvasElement, minimapCanvas: HTMLCanvasElement, options: GameOptions) {
     this.options = options;

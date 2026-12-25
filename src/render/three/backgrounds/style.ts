@@ -7,7 +7,8 @@ import type { Air } from './kit';
  */
 
 /** Everything there is. Saved in browsers as part of an item's name, so never rename or reuse one. */
-export type BackgroundName = 'rig' | 'tiles' | 'storm' | 'orbit' | 'aurora' | 'dunes' | 'forest' | 'sea';
+export const BACKGROUNDS = ['rig', 'tiles', 'storm', 'dunes', 'forest', 'orbit', 'aurora', 'sea'] as const;
+export type BackgroundName = (typeof BACKGROUNDS)[number];
 
 /** What all of them share. */
 export const PLACE = {

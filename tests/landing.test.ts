@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ITEMS } from '../src/collection/catalog';
+import { ITEMS, unitOf } from '../src/collection/catalog';
 import { STRUCT_STATS, ST } from '../src/config';
 import { fill } from '../src/landing/facts';
 
@@ -85,7 +85,7 @@ describe('the landing page', () => {
       expect(name).toBe(`%SKIN_${finish.toUpperCase()}%`);
       for (const kind of ['avif', 'jpg']) expect(existsSync(`src/landing/media/skin-${finish}.${kind}`)).toBe(true);
     }
-    expect(fill('%SKINS%')).toBe(String(ITEMS.filter((i) => i.slot !== 'picture').length));
+    expect(fill('%SKINS%')).toBe(String(ITEMS.filter((i) => unitOf(i.slot)).length));
   });
 
   it('stays out of search engines, like the game, until Noah launches it', () => {

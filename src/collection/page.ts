@@ -143,7 +143,9 @@ class CollectionPage {
   private turnWithMouse(): void {
     this.view.addEventListener('pointerdown', (e) => this.view.setPointerCapture(e.pointerId));
     this.view.addEventListener('pointermove', (e) => {
-      if (e.buttons && e.movementX) this.table.drag(e.movementX);
+      if (!e.buttons || !e.movementX) return;
+      if (this.leaveStudio) this.table.drag(e.movementX);
+      else this.game.stage?.drag?.(e.movementX);
     });
   }
 

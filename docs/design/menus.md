@@ -17,8 +17,8 @@ Rules:
 
 Not a picture but the game itself: the player's camp (`Camp` in `src/menu/stage.ts`), a small world of its own that nobody plays on, drawn by the normal view with the normal models, light and skins.
 
-- It shows what the game is about without words: your soldiers, your bunker sending out a new one every few seconds, and the partner next door. New unit types or skins belong in it.
-- The squad stands in the part of the window that the menu leaves free, at any window size. The camera wanders a little and follows the mouse a little. With "Screen shake" off, which people get whose system asks for less motion, it stands still.
+- It shows what the game is about without words: your soldiers, your bunker sending out a new one every few seconds, and the partner next door. New unit types or skins belong in it. Around the board stands the background that the player chose ([../visuals/backgrounds.md](../visuals/backgrounds.md)).
+- The squad stands in the part of the window that the menu leaves free, at any window size. A page about the background puts the class `scene-part` on the part of the window it leaves free: the camera steps back there, and `Stage.drag` moves it around the squad. The camera wanders a little and follows the mouse a little. With "Screen shake" off, which people get whose system asks for less motion, it stands still.
 - Until the models have loaded there is a plain dark background. The 2D view shows the same board from above, dimmed.
 - A page comes up in 0.2 seconds, and another scene behind it brightens in 0.5. `redraw()` shows the page again without that, so use it for changes on the page itself.
 - A page can bring its own scene with `stage`, see below. A scene is a `World` and an `update` that lets time pass and aims the camera with `Camera.shot` (eye, target, opening angle and where in the window the target is). Set `cam.zoom` to about 60 for the best models, and empty `world.events` after each step, or they pile up. The scene is not asked for when the menu lies over a match.

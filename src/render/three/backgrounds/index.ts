@@ -10,7 +10,7 @@ import { orbit } from './orbit';
 import { rig } from './rig';
 import { storm } from './storm';
 import { sea } from './sea';
-import { AURORA, DUNES, FOREST, ORBIT, PLACE, RIG, SEA, STORM, TILES, type BackgroundName } from './style';
+import { AURORA, BACKGROUNDS, DUNES, FOREST, ORBIT, PLACE, RIG, SEA, STORM, TILES, type BackgroundName } from './style';
 import { tiles } from './tiles';
 
 /** Puts a background together. Returns what has to be done before each picture, if anything. */
@@ -41,8 +41,8 @@ interface Built {
  * past its edge, so a match shows nothing of this and pays nothing for it. The player picks one in the Collection.
  */
 export class Backgrounds {
-  /** Every one there is. */
-  readonly names = Object.keys(PLANS) as BackgroundName[];
+  /** For tools/backgrounds/pictures.cjs. */
+  readonly names = BACKGROUNDS;
   private readonly built = new Map<BackgroundName, Built>();
   private noise: Texture | null = null;
   private wanted: BackgroundName = 'rig';
