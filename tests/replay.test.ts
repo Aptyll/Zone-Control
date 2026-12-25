@@ -136,6 +136,30 @@ describe('a replay', () => {
   }, 60_000);
 });
 
+describe('a replay of a player who lost and took over the partner\'s army', () => {
+  it('goes on with it', () => {
+    const solo: SoloSetup = { seed: 4, mode: 'teams', difficulty: 'normal', randomCorners: true };
+    const { world: w, ais } = soloWorld(solo);
+    const writer = new TapeWriter(w, { solo, me: 0 });
+    const give = (c: Command) => {
+      writer.add(c);
+      if (isInstant(c)) w.perform(c);
+      else w.issue(c);
+    };
+    while (w.tick < 60 * SIM_HZ) {
+      if (w.tick === 100) give({ t: 'selfDestruct', player: 0, struct: w.structures.find((s) => s.owner === 0)!.id });
+      if (w.tick === 300) give({ t: 'takeOver', player: 0 });
+      for (const ai of ais) ai.update(w);
+      w.step();
+      w.events.length = 0;
+    }
+    expect(w.players.filter((p) => p.commander === 0)).toHaveLength(2);
+    const r = new Replay(writer.tape('t', 'dev', []));
+    go(r, w.tick);
+    expect(r.world.checksum()).toBe(w.checksum());
+  });
+});
+
 describe('a copy of a match', () => {
   it('shares nothing with the original', () => {
     const { world: w } = soloWorld({ seed: 1, mode: 'teams', difficulty: 'easy', randomCorners: true });

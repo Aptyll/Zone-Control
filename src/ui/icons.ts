@@ -22,6 +22,8 @@ const ICONS = {
   rally: '<path d="M6.5 21V3.5l11.5 4.5-11.5 4.5"/>',
   load: '<path d="M12 3v11M7.5 9.5L12 14l4.5-4.5M4 13v7h16v-7"/>',
   unload: '<path d="M12 14V3M7.5 7.5L12 3l4.5 4.5M4 13v7h16v-7"/>',
+  // a sign of rank: who gives the orders
+  command: '<path d="M4.5 9.5L12 4.5l7.5 5M4.5 14.5L12 9.5l7.5 5M4.5 19.5l7.5-5 7.5 5"/>',
   // buildings
   bunker: `${OCTAGON}<path d="M9.5 20.5V15h5v5.5"/>`,
   depot: '<path d="M4 5h4.2v14H4zM9.9 5h4.2v14H9.9zM15.8 5H20v14h-4.2z"/>',

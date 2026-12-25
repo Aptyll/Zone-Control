@@ -1,5 +1,5 @@
 /* Watching a match again: controls below, every player's upgrades at the top left. Guide: docs/design/replays.md */
-#hud.replaying :is(#mates, #watch, #cmdcard, #hint) { display: none; }
+#hud.replaying :is(#tabs, #groups, #resources, #mates, #watch, #cmdcard, #hint) { display: none; }
 #hud.replaying #selpanel { bottom: 104px; max-width: calc(100% - 262px); }
 
 #replay-bar { position: absolute; left: 252px; right: 10px; bottom: 10px; height: 84px; padding: 10px 12px; background: rgba(24, 28, 32, 0.92); animation: watchIn 0.35s ease-out; }

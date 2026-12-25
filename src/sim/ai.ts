@@ -1,5 +1,5 @@
 import {
-  AI, AI_DEFEND, AI_FIGHT, AI_MICRO, AI_NUKE, AI_PARTNER, AI_RADIUS, AI_SHARE, AI_SPEND, AI_STYLES, AI_TURRET, AI_UPGRADES, BUILD, MAP, NUKE, SIEGE, SIM_HZ, ST, STIM,
+  AI, AI_DEFEND, AI_FIGHT, AI_GUNS, AI_MICRO, AI_NUKE, AI_PARTNER, AI_RADIUS, AI_SHARE, AI_SPEND, AI_STYLES, AI_TURRET, AI_UPGRADES, BUILD, MAP, NUKE, SIEGE, SIM_HZ, ST, STIM,
   STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TILE, TRADE, TURRET, UPGRADES, UT, statsOf, type AIParams, type AIStyle, type Difficulty, type StructType, type UnitType,
 } from '../config';
 import { Order, type Crystal, type Structure, type Unit } from './entities';
@@ -52,6 +52,8 @@ export class AIController {
   private modeUntil = 0;
   private target: { x: number; y: number; id: number; since: number } | null = null;
   private retreatValue = 0;
+  /** Lost a fight, and has not recovered from it yet. */
+  private beaten = false;
   private lastOrderTick = -9999;
   private lastOrderTarget = { x: -1, y: -1 };
   private lastOrderAttack = true;
@@ -75,6 +77,8 @@ export class AIController {
   private income = 100;
   private lastSpend = 0;
   private style: AIStyle | null = null;
+  /** It has had everything its style wants first. */
+  private opened = false;
   private lastGift = -9999;
   private rescues = { given: 0, built: -1 };
   /** When each Howitzer last got a move order. */
@@ -106,7 +110,8 @@ export class AIController {
   }
 
   update(w: World): void {
-    if (!w.players[this.player].alive || w.winner >= 0 || (!this.team.listen(w) && w.tick < this.nextThink)) return;
+    const { alive, commander } = w.players[this.player];
+    if (!alive || commander !== this.player || w.winner >= 0 || (!this.team.listen(w) && w.tick < this.nextThink)) return;
     this.home = w.starts[this.player];
     this.nextThink = w.tick + Math.max(1, Math.round(this.p.thinkInterval * SIM_HZ));
     this.think(w);
@@ -213,7 +218,9 @@ export class AIController {
     const tick = w.tick;
     // Where to collect, and where to run to
     const haven = this.havenPoint(w, guarded, friends, enemies, cx, cy);
-    const waiting = this.gatherPoint(w, myBunkers, main, friends, enemies, fill, haven);
+    if (this.mode === 'retreat') this.beaten = true;
+    else if (fill >= this.p.attackFill * AI_FIGHT.recover) this.beaten = false;
+    const waiting = this.beaten ? haven : this.gatherPoint(w, myBunkers, main, friends, enemies, fill, haven);
 
     if (this.team.recalled(w)) {
       this.mode = 'retreat';
@@ -295,14 +302,17 @@ export class AIController {
     // --- orders
     if (this.mode !== 'attack') this.meet = null;
     let goal: { x: number; y: number; attack: boolean };
+    let waits = false; // stands somewhere and looks out for enemies
     if (this.mode === 'retreat') goal = { ...haven, attack: false };
     else if (asked) goal = { x: asked.x, y: asked.y, attack: true };
     else if (this.mode === 'defend' && threatened) goal = { x: threatened.x, y: threatened.y, attack: true };
     else if (fight && !(this.mode === 'attack' && following)) goal = { x: fight.x, y: fight.y, attack: true };
     else if (this.mode === 'attack' && this.target) goal = this.advance(w, main, this.target, theirs, cx, cy);
-    else if (this.mode === 'attack') goal = this.middle(myBunkers);
-    else goal = { ...waiting, attack: true };
-    this.manageGuns(w, army, enemies, goal, cx, cy);
+    else {
+      goal = this.mode === 'attack' ? this.middle(myBunkers) : { ...waiting, attack: true };
+      waits = true;
+    }
+    this.manageGuns(w, army, friends, enemies, guarded, goal, waits, haven, cx, cy);
     if (this.p.garrison) this.manageGarrisons(w, main, enemies, myBunkers);
     if (this.p.useStim) this.useStim(w, main, theirs);
     if (this.p.focusFire && this.mode !== 'retreat') this.focusFire(w, main, enemies, goal);
@@ -319,7 +329,7 @@ export class AIController {
     // --- spending, builder, nuke
     if (this.p.useTurrets) this.manageTurrets(w, builders, guarded, friends, main, enemies);
     this.spend(w, army, builders, myBunkers, enemies, cx, cy);
-    this.manageBuilders(w, builders, myBunkers, enemies);
+    this.manageBuilders(w, army, builders, myBunkers, enemies);
     const calling = builders.some((b) => b.order === Order.Nuke);
     if (calling || tick - this.lastNukeCheck >= SIM_HZ * 2) {
       this.lastNukeCheck = tick;
@@ -429,6 +439,7 @@ export class AIController {
         leader = pl.id;
       }
     }
+    const ahead = this.p.countDefenders ? this.runaway(w) : [];
     const home = nearest(myBunkers, cx, cy)!;
     if (w.tick >= this.grudgeUntil) {
       this.grudge = w.players.map(() => w.rng.next());
@@ -447,8 +458,9 @@ export class AIController {
       for (const m of myBunkers) dOwn = Math.min(dOwn, hypot(m.x - b.x, m.y - b.y));
       if (dOwn > reach) continue;
       const dist = hypot(b.x - cx, b.y - cy) * 0.6 + hypot(b.x - home.x, b.y - home.y) * 0.4;
-      let score = (1 - b.hpFrac) * 2 + 1 / (1 + dist / 50) + this.grudge[b.owner] * 0.08;
-      if (this.difficulty !== 'easy' && b.owner === leader && most >= 3) score += 0.15;
+      let score = (1 - b.hpFrac) * 2 + 1 / (1 + dist / 50) + this.grudge[b.owner] * AI_FIGHT.grudge;
+      if (this.difficulty !== 'easy' && b.owner === leader && most >= AI_FIGHT.leaderFrom) score += AI_FIGHT.leader;
+      score += ahead[b.owner] ?? 0;
       if (helped.includes(b)) score += AI_DEFEND.joinPartner;
       if (this.p.countDefenders) score += AI_FIGHT.finish / Math.max(1, w.players[b.owner].bunkerCount) * (w.players[b.owner].bunkerCount < 3 ? 1 : 0);
       if (this.p.countDefenders) score -= Math.min(1, this.enemyForce(w, enemies, b.x, b.y, AI_RADIUS.threat) / Math.max(1, mine)) * AI_FIGHT.defended;
@@ -472,6 +484,17 @@ export class AIController {
     }
     const now = this.target!;
     return helped.some((b) => b.id === now.id);
+  }
+
+  /** Attack score by owner for being on a team that runs away with the match, which everybody can read on the scoreboard. */
+  private runaway(w: World): number[] {
+    const scores = new Map<number, number>();
+    for (const p of w.players) if (p.alive) scores.set(p.team, (scores.get(p.team) ?? 0) + p.stats.score);
+    const average = Math.max(1, [...scores.values()].reduce((a, b) => a + b, 0) / scores.size);
+    return w.players.map((p) => {
+      if (!p.alive || w.players.some((q) => !q.isAI && q.team === p.team)) return 0;
+      return Math.max(0, scores.get(p.team)! / average - 1 - AI_FIGHT.strongFrom) * AI_FIGHT.strongTeam;
+    });
   }
 
   /**
@@ -644,7 +667,7 @@ export class AIController {
     const need = threatValue * AI_DEFEND.detachRatio;
     const added: number[] = [];
     if (have < need) {
-      const pool = main.filter((u) => !this.defenders.has(u.id));
+      const pool = main.filter((u) => u.type !== UT.Howitzer && !this.defenders.has(u.id));
       pool.sort((a, b) => sq(a.x - site.x) + sq(a.y - site.y) - (sq(b.x - site.x) + sq(b.y - site.y)));
       for (const u of pool) {
         if (have >= need) break;
@@ -672,69 +695,123 @@ export class AIController {
    * Every gun gets its own slot in a shared cycle, which keeps most of them firing while a few move.
    */
   private siegeAdvancing(w: World, u: Unit): boolean {
-    const cycle = SIEGE.aiAdvanceEvery * SIM_HZ;
+    const cycle = AI_GUNS.advanceEvery * SIM_HZ;
     const minutes = w.tick / SIM_HZ / 60;
-    const late = Math.min(1, Math.max(0, (minutes - SIEGE.aiAdvanceMoreFrom) / (SIEGE.aiAdvanceMoreTo - SIEGE.aiAdvanceMoreFrom)));
-    const early = SIEGE.aiAdvanceSeconds / SIEGE.aiAdvanceEvery;
-    const share = early + (SIEGE.aiAdvanceMaxShare - early) * late;
+    const late = Math.min(1, Math.max(0, (minutes - AI_GUNS.advanceMoreFrom) / (AI_GUNS.advanceMoreTo - AI_GUNS.advanceMoreFrom)));
+    const early = AI_GUNS.advanceSeconds / AI_GUNS.advanceEvery;
+    const share = early + (AI_GUNS.advanceMaxShare - early) * late;
     return (w.tick + u.id * 0.618 * cycle) % cycle < share * cycle;
   }
 
   /**
-   * Howitzers do not run with the soldiers. They follow the army, dig in as soon as a building is in range,
-   * and stay on it until it falls, because that is what the gun is for.
+   * Howitzers do not run with the soldiers. Each has a place behind them, and digs in there before the enemy comes. An enemy
+   * building in range goes first, and the gun stays on it until it falls, because that is what it is for.
    */
-  private manageGuns(w: World, army: Unit[], enemies: Unit[], goal: { x: number; y: number; attack: boolean }, cx: number, cy: number): void {
-    const reach = w.siegeRange(true) * SIEGE.aiDeployRange;
+  private manageGuns(
+    w: World, army: Unit[], friends: Unit[], enemies: Unit[], bunkers: Structure[], goal: { x: number; y: number; attack: boolean }, waits: boolean,
+    haven: { x: number; y: number }, cx: number, cy: number,
+  ): void {
+    const guns = army.filter((u) => u.type === UT.Howitzer);
+    if (!guns.length) return;
+    const reach = w.siegeRange(true) * AI_GUNS.deployRange;
     const min = SIEGE.deployed.minRange + 1;
-    const deploy: number[] = [];
-    for (const u of army) {
-      if (u.type !== UT.Howitzer) continue;
-      if (goal.attack) {
-        // the building it shoots now, or else the closest one in range; bunkers before anything else
-        let prey: Structure | null = null;
-        let score = Infinity;
-        for (const s of w.structures) {
-          if (!s.alive || w.allied(s.owner, this.player) || w.structVisibilityFor(this.player, s) !== 1) continue;
-          const d = w.distToStruct(s, u.x, u.y) - u.radius;
-          if (d < min || d > reach) continue;
-          const v = d + (s.type === ST.Bunker ? 0 : 100) - (u.targetIsStruct && u.target === s.id ? 50 : 0);
-          if (v < score) {
-            score = v;
-            prey = s;
-          }
-        }
-        if (prey) {
-          if (u.siegeGoal !== 1) deploy.push(u.id);
-          else if (u.siege >= 1 && !(u.forcedTarget && u.targetIsStruct && u.target === prey.id)) {
-            w.issue({ t: 'attack', player: this.player, units: [u.id], target: prey.id, isStruct: true });
-          }
-          continue;
-        }
-        let near = Infinity;
-        for (const e of enemies) near = Math.min(near, w.unitEdgeDist(u, e));
-        const advancing = this.mode === 'attack' && this.siegeAdvancing(w, u);
-        if (near >= min && near <= reach && !advancing) {
-          if (u.siegeGoal !== 1) deploy.push(u.id);
-          continue;
-        }
-        if (u.siegeGoal === 1 && w.tick - u.lastTargetTick < SIEGE.aiIdleSeconds * SIM_HZ && !advancing) continue;
+    const soldiers = enemies.filter((e) => e.type !== UT.Builder);
+    const target = this.mode === 'attack' ? this.target : null;
+    const dig: number[] = [];
+    const pack: number[] = [];
+    guns.forEach((u, i) => {
+      const dugIn = u.siegeGoal === 1;
+      let near = Infinity;
+      let inRange = false;
+      for (const e of soldiers) {
+        const d = w.unitEdgeDist(u, e);
+        near = Math.min(near, d);
+        if (d >= min && d <= reach) inRange = true;
       }
-      // on the move: stop with the target just inside range, and never lead the army
-      const t = this.mode === 'attack' && this.target ? this.target : null;
-      let { x, y } = goal;
-      if (t) {
-        const d = hypot(u.x - t.x, u.y - t.y) || 1;
-        const stop = Math.min(d, reach * 0.9);
-        x = t.x + ((u.x - t.x) / d) * stop;
-        y = t.y + ((u.y - t.y) / d) * stop;
-        if (d + 6 < hypot(cx - t.x, cy - t.y)) continue;
+      /** Drives there, and digs in on arrival unless enemies are too close for that. A dug-in one stays when it is close enough. */
+      const send = (x: number, y: number, digIn: boolean) => {
+        const off = hypot(u.x - x, u.y - y);
+        if (off < AI_GUNS.slack && (dugIn || atEase(u))) {
+          if (digIn && !dugIn && near > AI_GUNS.meleeRange) dig.push(u.id);
+        } else if (off > 4 && w.tick - (this.gunOrders.get(u.id) ?? -9999) >= AI_GUNS.orderEvery * SIM_HZ) {
+          this.gunOrders.set(u.id, w.tick);
+          w.issue({ t: 'move', player: this.player, units: [u.id], x, y, attack: false });
+        }
+      };
+      /** Its place while the soldiers stand at this spot: between them and the bunker there, or behind the bunker if they are right in front of it. */
+      const settle = (spot: { x: number; y: number }) => {
+        const b = nearest(bunkers, spot.x, spot.y)!;
+        const d = hypot(b.x - spot.x, b.y - spot.y) || 1;
+        const wall = b.half + AI_GUNS.offWall;
+        const back = d - wall > AI_GUNS.behind / 2 ? Math.min(AI_GUNS.behind, d - wall) : d + wall;
+        const side = (i - (guns.length - 1) / 2) * AI_GUNS.spread;
+        const [dx, dy] = [(b.x - spot.x) / d, (b.y - spot.y) / d];
+        send(spot.x + dx * back - dy * side, spot.y + dy * back + dx * side, true);
+      };
+
+      // left alone with a stronger enemy: away, unless it is too late for that
+      const theirs = this.enemyForce(w, enemies, u.x, u.y, AI_RADIUS.threat);
+      const alone = theirs > 4 && this.sumValue(w, army, u.x, u.y, AI_RADIUS.threat) + this.sumValue(w, friends, u.x, u.y, AI_RADIUS.threat) < theirs * this.p.retreatRatio;
+      if (!goal.attack || alone) {
+        if (!dugIn || near >= AI_GUNS.caught) settle(haven);
+        return;
       }
-      if (hypot(u.x - x, u.y - y) < 8 || w.tick - (this.gunOrders.get(u.id) ?? -9999) < 4 * SIM_HZ) continue;
-      this.gunOrders.set(u.id, w.tick);
-      w.issue({ t: 'move', player: this.player, units: [u.id], x, y, attack: false });
+      const prey = this.gunPrey(w, u, min, reach);
+      if (prey) {
+        if (!dugIn) dig.push(u.id);
+        else if (u.siege >= 1 && !(u.forcedTarget && u.targetIsStruct && u.target === prey.id)) {
+          w.issue({ t: 'attack', player: this.player, units: [u.id], target: prey.id, isStruct: true });
+        }
+        return;
+      }
+      const advancing = this.mode === 'attack' && this.siegeAdvancing(w, u);
+      if (dugIn) {
+        if (!advancing && (inRange || w.tick - u.lastTargetTick < AI_GUNS.idleSeconds * SIM_HZ)) return;
+        if (!advancing && near < min) {
+          pack.push(u.id); // they are under the barrel, and packed up it can shoot them
+          return;
+        }
+      } else if (near < AI_GUNS.meleeRange) {
+        // no time to dig in, so it fights as it is
+        if (!atEase(u)) w.issue({ t: 'stop', player: this.player, units: [u.id] });
+        return;
+      } else if (inRange && !advancing) {
+        dig.push(u.id);
+        return;
+      }
+      if (waits) settle(goal);
+      else if (target) {
+        // with the target just inside range, and never ahead of the soldiers
+        const d = hypot(u.x - target.x, u.y - target.y) || 1;
+        const stop = Math.max(reach * 0.9, hypot(cx - target.x, cy - target.y) + AI_GUNS.behind);
+        if (d > stop + AI_GUNS.behind / 2) send(target.x + ((u.x - target.x) / d) * stop, target.y + ((u.y - target.y) / d) * stop, false);
+        else if (!dugIn && !atEase(u) && d < stop) w.issue({ t: 'stop', player: this.player, units: [u.id] });
+      } else {
+        // a fight: close enough to reach it, from the side it is coming from
+        const d = hypot(u.x - goal.x, u.y - goal.y) || 1;
+        const back = Math.min(AI_GUNS.behind, d);
+        send(goal.x + ((u.x - goal.x) / d) * back, goal.y + ((u.y - goal.y) / d) * back, true);
+      }
+    });
+    if (dig.length) w.issue({ t: 'deploy', player: this.player, units: dig, on: true });
+    if (pack.length) w.issue({ t: 'deploy', player: this.player, units: pack, on: false });
+  }
+
+  /** The building a Howitzer shoots now, or else the closest enemy one in range. Bunkers go before anything else. */
+  private gunPrey(w: World, u: Unit, min: number, reach: number): Structure | null {
+    let prey: Structure | null = null;
+    let score = Infinity;
+    for (const s of w.structures) {
+      if (!s.alive || w.allied(s.owner, this.player) || w.structVisibilityFor(this.player, s) !== 1) continue;
+      const d = w.distToStruct(s, u.x, u.y) - u.radius;
+      if (d < min || d > reach) continue;
+      const v = d + (s.type === ST.Bunker ? 0 : 100) - (u.targetIsStruct && u.target === s.id ? 50 : 0);
+      if (v < score) {
+        score = v;
+        prey = s;
+      }
     }
-    if (deploy.length) w.issue({ t: 'deploy', player: this.player, units: deploy, on: true });
+    return prey;
   }
 
   private issueArmyOrders(w: World, main: Unit[], goal: { x: number; y: number; attack: boolean }): void {
@@ -760,7 +837,8 @@ export class AIController {
 
   private spend(w: World, army: Unit[], builders: Unit[], myBunkers: Structure[], enemies: Unit[], cx: number, cy: number): void {
     const me = w.players[this.player];
-    this.upgradeBudget += (me.stats.mineralsEarned - this.earnedSeen) * this.p.upgradeShare;
+    const share = this.p.upgradeShare * (myBunkers.length > 1 && this.firstWish(w, myBunkers) ? this.style!.firstUpgrades : 1);
+    this.upgradeBudget += (me.stats.mineralsEarned - this.earnedSeen) * share;
     const minutes = (w.tick - this.lastSpend) / SIM_HZ / 60;
     if (minutes > 0) this.income += ((me.stats.mineralsEarned - this.earnedSeen) / minutes - this.income) * Math.min(1, minutes);
     this.lastSpend = w.tick;
@@ -846,12 +924,26 @@ export class AIController {
     }
   }
 
+  /** What its style wants before anything else, or null once it has had all that. */
+  private firstWish(w: World, myBunkers: Structure[]): Goal | null {
+    const style = this.style;
+    if (!style || this.opened) return null;
+    if (w.time < AI_SPEND.openingMinutes * 60) {
+      if (myBunkers.length < Math.min(style.firstBunkers, this.p.maxBunkers)) return 'bunker';
+      if (style.gunFirst && this.p.useHowitzers && !w.howitzerCount(this.player)) return myBunkers.some((b) => b.elite || b.morph === 'elite') ? 'howitzer' : 'elite';
+    }
+    this.opened = true;
+    return null;
+  }
+
   /** Next thing to save for: a second bunker first, then a pick weighted by the player's style and by how soon it is affordable. */
   private pickGoal(w: World, army: Unit[], myBunkers: Structure[]): { kind: Goal; until: number } {
     const until = w.tick + AI_SPEND.goalSeconds * SIM_HZ;
     this.style ??= AI_STYLES[Math.floor(w.rng.next() * AI_STYLES.length)];
     if (myBunkers.length < 2) return { kind: 'bunker', until };
     const style = this.style;
+    const first = this.firstWish(w, myBunkers);
+    if (first) return { kind: first, until };
     const me = w.players[this.player];
     const mine = w.structures.filter((s) => s.alive && s.owner === this.player);
     const depots = mine.filter((s) => s.type === ST.Depot);
@@ -860,8 +952,11 @@ export class AIController {
     const wantsGuns = this.p.useHowitzers && myBunkers.some((b) => b.elite) && guns < AI_SPEND.maxHowitzers;
     const options: Array<[Goal, number]> = [];
     if (myBunkers.length < this.p.maxBunkers) options.push(['bunker', style.bunker]);
+    // room for more soldiers, or for one more Howitzer: that takes an expanded supply cache
+    const noRoom = wantsGuns && guns >= w.howitzerLimit(this.player) ? style.howitzer * AI_SPEND.nextHowitzer : 0;
     if (capped && depots.length < myBunkers.length * 2) options.push(['depot', 4]);
-    if (depots.some((d) => d.built && !d.upgraded) && (capped || (wantsGuns && guns >= w.howitzerLimit(this.player)))) options.push(['depotUp', 2.5]);
+    else if (noRoom && !depots.some((d) => !d.upgraded)) options.push(['depot', noRoom]);
+    if (depots.some((d) => d.built && !d.upgraded) && (capped || noRoom)) options.push(['depotUp', Math.max(2.5, noRoom)]);
     if (myBunkers.some((b) => !w.structOrderError(b, 'elite'))) options.push(['elite', style.elite]);
     if (wantsGuns && guns < w.howitzerLimit(this.player)) options.push(['howitzer', style.howitzer]);
     if (this.p.buyNukes && !w.buyNukeError(this.player) && army.length > 30 && myBunkers.length >= AI_SPEND.nukeFromBunkers) options.push(['nuke', style.nuke]);
@@ -1006,7 +1101,7 @@ export class AIController {
     }
   }
 
-  private manageBuilders(w: World, builders: Unit[], myBunkers: Structure[], enemies: Unit[]): void {
+  private manageBuilders(w: World, army: Unit[], builders: Unit[], myBunkers: Structure[], enemies: Unit[]): void {
     for (const b of builders) {
       if (b.order === Order.Build || b.order === Order.Nuke) continue;
       // flee from nearby enemies toward the safest bunker
@@ -1033,6 +1128,15 @@ export class AIController {
         return worst;
       };
       const worst = worstOf((owner) => owner === this.player) ?? worstOf((owner) => owner !== this.player && !w.players[owner].isAI);
+      let gun: Unit | null = null;
+      for (const u of army) {
+        if (u.type !== UT.Howitzer || u.hp > AI_GUNS.repairBelow * w.maxHp(this.player, u.type) || this.sumValue(w, enemies, u.x, u.y, AI_RADIUS.builder) > 1) continue;
+        if (!gun || u.hp < gun.hp) gun = u;
+      }
+      if (gun && (!worst || gun.hp / w.maxHp(this.player, gun.type) < worst.hp / worst.maxHp)) {
+        w.issueRepairUnit(this.player, b.id, gun.id);
+        continue;
+      }
       if (worst) {
         w.issueRepair(this.player, b.id, worst.id);
         continue;

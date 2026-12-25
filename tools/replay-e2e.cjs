@@ -65,7 +65,7 @@ const gameUrl = require('./game-url.cjs');
   await page.waitForTimeout(1500);
   let s = await still();
   check('it plays from the start, seen by everybody', s && s.playing && s.tick > 0 && s.tick < 400 && s.eye === -1 && s.end === real.ticks, s);
-  check('with its controls and the table, and without orders', await page.isVisible('#replay-bar') && await page.isVisible('#replay-table') && !(await page.isVisible('#cmdcard')) && !(await page.isVisible('#tabs')));
+  check('with its controls and the table, and without orders', await page.isVisible('#replay-bar') && await page.isVisible('#replay-table') && !(await page.isVisible('#cmdcard')) && !(await page.isVisible('#tabs')) && !(await page.isVisible('#resources')));
   check('nobody can give orders', await page.evaluate(() => !window.game.act({ t: 'upgrade', player: 0, id: 'armor' })));
   await page.keyboard.press(' ');
   s = await still();
@@ -93,7 +93,9 @@ const gameUrl = require('./game-url.cjs');
   console.log(`the rest of the match was worked out after ${Date.now() - waited} ms of standing still`, JSON.stringify(cost));
   console.log(`jump to 90%: ${await jump(0.9)} ms, back to 40%: ${await jump(0.4)} ms`);
   s = await still();
-  check('a click on the line goes there', Math.abs(s.tick / s.end - 0.4) < 0.01 && !s.playing, s);
+  // a big moment on the line starts a little earlier and plays on
+  check('a click on the line goes there', Math.abs(s.tick / s.end - 0.4) < 0.02, s);
+  await page.evaluate(() => { window.game.replay.playing = false; });
   // compared at whole minutes, the copies it goes back to
   const same = await page.evaluate(async () => {
     const r = window.game.replay;

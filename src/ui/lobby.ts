@@ -400,7 +400,7 @@ export class Lobby {
       : m.horizon === 0 ? 'Waiting for everyone to load'
         : progress !== null ? `Catching up ${Math.floor(100 * Math.min(1, progress))}%`
           : m.covered && !over ? 'Taking your seat back...'
-            : s.idle > FAIR_PLAY.idleWarn && !over && m.sim.world.players[m.seat].alive ? 'Still there? Move the mouse, or someone else takes over your army' : '';
+            : s.idle > FAIR_PLAY.idleWarn && !over && !this.game.fallen ? 'Still there? Move the mouse, or someone else takes over your army' : '';
     this.banner.hidden = !text;
     if (this.banner.textContent !== text) this.banner.textContent = text;
     this.banner.classList.toggle('lost', s.link === 'lost' || (s.idle > FAIR_PLAY.idleWarn && !!text));

@@ -13,17 +13,19 @@ Tags are explained in [../DESIGN.md](../DESIGN.md).
 - **Collect, then go.** The army fills up between its front bunker and the center, farther out the fuller it is, and goes out once the supply limit is nearly reached (`attackFill`). With too few left (`keepFill`) it comes home to fill up again, unless nobody is in the way.
 - **Arrive together.** It meets a little before the enemy bunker (`meetBefore`) and goes in once most of it is there. New soldiers walk to the collecting point and go to the front as a group.
 - **Leave lost fights early.** It counts both partners' soldiers, and enemies that are busy with somebody else count less. At bad odds (`retreatRatio`) it runs to the safest bunker of the team. It also leaves when it loses soldiers fast and kills few (`tollShare`), because most of the enemies around the center are hidden by the steam and at a Howitzer's range nobody sees them.
+- **Recover first.** A beaten army goes to a bunker and stays there until it has most of the soldiers it goes out with (`recover`). Until 2026-12-25 it stepped back for 4 seconds and walked into the same enemies again, more than twice a minute.
 - **Do not feed a siege.** It defends a bunker when it has a chance to (`defendRatio`), or when the bunker is the last one or about to fall. Otherwise it collects somewhere safe first. Meanwhile the builder drops sentry turrets beside the bunker (`AI_TURRET`), and a nuke may hit the besiegers if the bunker survives it.
 - **Pick weak targets.** Defenders in sight make a bunker less attractive (`defended`), and the last bunkers of a player more (`finish`), whoever owns them.
+- **Read the scoreboard.** A team that runs away with the match is a better target the farther its score is above the average (`strongTeam`), as in the recorded matches, where "being far ahead on score draws everyone onto you". Without that, one team earned five times as much as the others from minute 20 on, and ran over everybody. A person's team is left out, so the computers never gang up on a person.
 - **Fight for the center.** A full army with nothing to attack goes there, because kills are the income.
 
 **Everything else**
 
-- **Saving up.** Each computer player draws a style per match (`AI_STYLES`: all-rounder, expander, gunner, elite army and nukes) and saves for one goal at a time, weighted by that style and by how soon it can afford it. A player with one bunker always saves for a second.
+- **Saving up.** Each computer player draws a style per match (`AI_STYLES`) and saves for one goal at a time, weighted by that style and by how soon it can afford it. A player with one bunker always saves for a second. After that the expander wants four bunkers before anything else, and the gunner an elite bunker and a Howitzer, for which it buys fewer upgrades. The all-rounder and the player with the elite army and the nukes have no fixed plan. With as many Howitzers as its supply caches allow, it saves for an expanded cache, which makes room for one more (`nextHowitzer`).
 - **Upgrades.** It buys the one with the lowest price for its worth (`AI_UPGRADES`), out of a fixed share of everything it earns.
 - **Spare money.** What is left beside the goal buys what needs no builder (a nuke, elite bunkers, bigger supply caches) and one more builder (`spendSpare`). Without that, two rich players could trade bunkers for more than an hour while 20,000 minerals lay around.
 - **Nukes.** Each computer player draws its own moment for the nuke it starts with (`nukeFrom`, `nukeSpread`) and then waits for a big crowd (`nukeMinValue`). Only a bunker about to fall makes it use the nuke earlier, and for less. Until 2026-12-25 nearly all eight came in the same minute, at 10:00.
-- **Howitzers** follow the army, dig in once a building is in range, and stay on that building until it falls.
+- **Howitzers** (numbers in `AI_GUNS`) stand behind the soldiers and are dug in before the enemy is there, because digging in takes 4 seconds. An enemy building in range goes first, and they stay on it until it falls. In a lost fight they leave while there is time to pack up, and go on shooting when there is not. They are never sent out alone against a raid, and builders repair them.
 - **Partners** join a fight near their army and an attack on a bunker at every difficulty (`AI_DEFEND`). From 8:00 they send minerals (`AI_SHARE`): to a partner on its last bunker, when they are far ahead, or when they have more than they need.
 - Two computer partners join each other's fight only on their own side of the board, and only when it can still be won. Without the first rule they dragged each other into enemy bases with everything they had. A human partner is followed anywhere.
 
@@ -57,7 +59,7 @@ On Easy a human's partner plays at Normal strength (`levelFor`).
 | The same, but idle soldiers do not help each other | 33 | 7 |
 | The same, also without joining a partner's fight or attack, sharing, and the new way of saving | 40 | 7 |
 | The aggressive version without the fight for the center | 26 | 15 |
-| Now | 43 | 7 |
+| After the change | 43 | 7 |
 
 So it was neither the rules nor the economy: those are the same in every row. Going back was no answer, though. Soldiers that help each other are part of how StarCraft II plays, partners who fight together are the point of the default mode, and without the fight for the center nobody can pay for a second bunker in time (real players: 7 to 8). What the computer players did together, they did badly:
 
@@ -65,6 +67,22 @@ So it was neither the rules nor the economy: those are the same in every row. Go
 - New soldiers walked to the front one by one, and died one by one.
 - Any siege pulled the whole army home, again one by one, into an enemy that was already standing there.
 - Around the center the steam hides most of an enemy army, so the computer kept fighting a handful of visible soldiers while forty were shooting.
+
+### Tried and dropped
+
+**[Measured]** 2026-12-25, so that nobody has to try these again without a new idea. Shares are of all minerals earned by both sides when two pairs with the change meet two without it (`tools/ai-against.ts`, 12 to 24 matches, noise 1 to 3 points). Match lengths are medians of 8 matches, with a lot of luck in them.
+
+- **A siege**: the soldiers stop beside the Howitzer and shield it, instead of going in. No stronger than going in (53.5% against 53.6%).
+- **Everybody wants the first elite bunker more**, to get to Howitzers sooner. Weaker at 20:00 (58.2% against 61.3%). Only the gunner does it now, which costs it nothing (each style alone gets 45 to 47% at 25:00 against the usual mix of styles).
+- **No second Howitzer.** A computer player saves for the supply cache that makes room for one more (`nextHowitzer`). That makes it neither stronger nor weaker (51.1% at 35:00, give or take 2.4), but there are more than twice as many Howitzers on the board by then, so it stays in.
+- **A longer recovery** after a lost fight, up to the full strength an army goes out with. Weaker at 20:00 (47.8% against 50.4%): the others take the center meanwhile.
+
+**For somebody to fall earlier**, as in real matches (7 and 28 minutes, against 40 here). Each of these did that, but the strongest team ate the one that fell and won a few minutes later, so the whole match became too short:
+
+- One impatient pair per match, which goes out with half an army and does not count its losses: first out at 29, over at 32.
+- Everybody finishes off the team with the lowest score, and one pair plays worse than the rest: 28 and 34.
+- The same, but only the teams that are behind go for it: 34 and 37, or without the weaker pair 40 and 43, no different from now.
+- One pair plays worse, and nobody is drawn to it: it still falls at the end like everybody, 42 and 44.
 
 ## Goals
 
@@ -117,6 +135,8 @@ Its builder also repairs the person's buildings, from its own minerals, as the o
 Its own bunker comes first when that is in real trouble. It answers every request: on the way, needs more soldiers first, has to defend first. By itself it asks for help when a bunker is about to fall, says where it attacks, and says when it falls back, never more often than `sayAgain` allows.
 
 Nobody has to know about signals to get its help. When at least `joinFrom` soldiers and `joinShare` of the person's army go to an enemy bunker, it says that it is on the way and goes along. When they leave, it leaves too, except when it is there and winning: then it finishes the bunker. A signal always goes before what it guesses, and it does not leave an attack of its own in the middle of the fight.
+
+A person whose own bunkers are gone may take over its army (`World.successor`). It gives no more orders then, and buys and builds nothing. If that person leaves an online match, a computer plays on.
 
 An attack together can fail. Once it has lost a good part of its army and the enemies near the target are clearly stronger (`lostArmy`, `lostFight`), it says that it falls back, saves the rest, and does not go along again for `restAfter` seconds unless asked. The same goes when its army dies at once, to a nuke for example, or when it runs by its own rule. With fewer than `minArmy` soldiers it only comes when asked. Before that, it turned around with six soldiers a few seconds after it had said "Pull back". This is judged where the fight is. The rule under [Retreat with hysteresis](#retreat-with-hysteresis) looks around the middle of the whole army, which new soldiers at home pull away from the front.
 

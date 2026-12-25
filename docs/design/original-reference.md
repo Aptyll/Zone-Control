@@ -55,6 +55,7 @@ The map file's own defaults are not what people play: the published game overrid
 | Shared control | Off until a player turns it on (Ctrl+T, `-c`, or a box at the top right). The team is told. It is control only, not spending. | [File] |
 | A partner who does nothing | After 60 seconds without an order the team gets shared control over them, and may buy their upgrades | [File] |
 | Rewards | "+N" in the killer's color rises where a bunker, Howitzer, builder, turret or crystal went, for the killer's whole team. A nuke's total is a message to the team. | [File] |
+| Lines on the screen | None when a bunker dies, and ours writes none either (Noah, 2026-12-25). To everybody only when a player is out and when trading opens. We did not check what it writes about other buildings; ours writes nothing there. | [File] |
 | Killing a partner's unit with a nuke | Pays nothing and is not a kill | [Ours], the file does not settle it |
 | Which corner | Random for every team, drawn from the match seed. The tutorial and links with `?autostart` always start the human bottom left. | [File] |
 | Colors | Two shades of one hue per team. The original does this in its anonymous mode. | [File] |
@@ -176,15 +177,28 @@ What gets shot when nobody gives an attack order. The map file changes none of t
 
   Among equals, the nearest.
 - **How long:** until the target dies, leaves weapon range or goes out of sight, or something higher on the list comes into range. A closer enemy of the same kind is no reason to change.
-- **Joining in:** soldiers that stand idle or attack-move join the fight of a soldier next to them, also when the enemy is still out of their own sight, and look farther for a second after being hit. Soldiers on Hold do not. An idle army passes the word on to its last row, and everybody goes for the enemy closest to them. It sends no more than the fight needs (`COMBAT.helpOdds`, three for every enemy), and nobody who would have to turn back before getting there. That StarCraft II's units help each other is how we know the game. The details and distances (`COMBAT.helpRadius`, `COMBAT.alertSight`) are our guess: the file does not hold them, and we found no source.
+- **Joining in:** soldiers that stand idle or attack-move join the fight of a soldier next to them, also when the enemy is still out of their own sight, and look farther for a second after being hit. Soldiers on Hold do not. An idle army passes the word on to its last row, and everybody goes for the enemy closest to them. It sends no more than the fight needs (`COMBAT.helpOdds`, three for every enemy soldier, but everybody for a building or a Howitzer), and nobody who would have to turn back before getting there. The shells of a Howitzer land too far away to run after them, so soldiers stay next to it. That StarCraft II's units help each other is how we know the game. The details and distances (`COMBAT.helpRadius`, `COMBAT.alertSight`) are our guess: the file does not hold them, and we found no source.
+- **At its own building or Howitzer** [Ours, Noah said yes on 2026-12-25]: a soldier that stands idle within 5 U of a building of its player goes after whoever shoots at it, also from the far side where it sees nobody, and walks back afterwards (`COMBAT.raidSight`). A Howitzer is defended the same way, but only against those who come close to it (`COMBAT.gunRaidSight`), not against another Howitzer far away. Nobody runs at a sentry turret that shoots the building: it burns out by itself, and in a test 20 Troopers who did all died. The same limits as for joining in apply: no more go than the fight needs, and nobody who would have to turn back. The file says nothing about this, and we found no source for what StarCraft II's units do.
 - **Going back:** a soldier that stands idle goes after an enemy, and afterwards walks back to the spot where it stood. It gives up 12 U away from there, and then looks for nobody until it is within 6 U of it again. That idle units give up at some distance, return, and first ignore everybody is StarCraft II's rule ([Acquire Leash Radius and Acquire Leash Reset Radius](https://sc2mapster.wiki.gg/wiki/Data/Units)) [Base]. That they also return after a kill is how we know the game, without a source. Both distances (`COMBAT.idleLeash`, `COMBAT.leashReset`) are our guess. Soldiers with an order stay where it took them.
 - An attack order on one enemy overrides all of this until that enemy is dead. Ours also follow it where nobody on their side sees it; whether StarCraft II's units do is unconfirmed.
+
+## Seen in videos
+
+Watched on 2026-12-25, because a map file does not show how people play: [some fundamentals](https://www.youtube.com/watch?v=jP51EECA3bc), a [crash course](https://www.youtube.com/watch?v=zrYnPRD3JMo) and a [replay with a coach](https://www.youtube.com/watch?v=nyl675EXX1c) of CE, and stills of [End Game](https://www.youtube.com/watch?v=XOT25NPZpNQ), a newer map with rules of its own that people played in March 2026.
+
+- **Replays** with the fog off, a timeline and a table of all upgrades are how players learn and teach. Ours: [replays.md](replays.md).
+- **Kills and a rank of every soldier**, and the kills of a bunker, stand in StarCraft II's selection panel ("Kills: 0, Rank: Recruit"). Ours shows kills per player only.
+- The player's own upgrade levels, and the partner's, are always on the screen at top left. Ours are on key 4.
+- V writes the upgrade levels of selected soldiers over them, to compare with an enemy. Ours says it in the selection panel when you click an enemy.
+- "Upgrade complete" appears at the left whenever a level is done.
+- Names carry a rating, such as "(994)".
 
 ## Where we still differ
 
 Do not add to this list without Noah's OK.
 
 **Missing from ours**
+- Kills and rank of single soldiers and bunkers in the selection panel, see above.
 - Rallying onto a unit, so that new soldiers follow it.
 - Separate upgrade buildings. Ours are all on key 4.
 
@@ -193,6 +207,7 @@ Do not add to this list without Noah's OK.
 - A turret still blocks the small spot it stands on; in the original it has no footprint. Turrets and shield towers are drawn larger than the ground they take.
 - Shared control is switched in the Esc menu or by typing `-c`. In a browser Ctrl+T opens a new tab, which a page cannot prevent. It is only there for a partner who is a person, so only online.
 - A partner who does nothing hands over later but completely: after two minutes without touching anything, at any time in the match, the other one commands both armies and all minerals (Noah's choice for players who leave, [online.md](online.md)).
+- Somebody whose own bunkers are gone may take over the army of a computer partner, with its bunkers and minerals (Noah, 2026-12-25). In the original a player without bunkers is out for good, but it has no computer partners, and a partner who is a person keeps their army in ours too.
 - The team panel is one slim line that is only there while the partner does something the player should know, because Noah wants an interface that stays out of sight until it is needed (2026-12-25). The original's list is on the mouse. Saying in words what the partner is doing is [Ours]; he has been told and can veto it.
 
 **Still unconfirmed**
@@ -204,5 +219,6 @@ Do not add to this list without Noah's OK.
 - A reward number over every soldier you kill. The original's script shows one only for bunkers, tanks, builders and turrets [File]. For soldiers the file asks for none; we could not check whether StarCraft II adds one by itself.
 - Two nuke and Howitzer cues: a ring at the nuke's blast edge, and a faint arc from a deployed Howitzer to where it hit. The file adds neither and leaves both looks to StarCraft II's own art [Base], which we could not read. Noah chose to keep both (2026-12-24).
 - Computer opponents with three difficulties. On Easy they leave the player alone for the first 10 minutes.
+- The replay's timeline marks, its camera that follows the fights, and its button to the next big moment. StarCraft II's own replays have a timeline, speeds, player views and tables.
 - The tutorial, the tips (can be turned off), and the cards that explain what the mouse rests on.
-- Messages about the bunkers your team loses and takes. The original writes nothing on the screen when a bunker dies: it shows the reward to the killer's team and updates the scores [File]. To everybody it only says when a player is out and when trading opens.
+- Idle soldiers defend the building they stand next to, see "Choosing targets". Noah chose this (2026-12-25).
