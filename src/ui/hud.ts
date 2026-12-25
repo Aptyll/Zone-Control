@@ -626,9 +626,6 @@ export class Hud {
     const room = sum((q) => q.supplyCap);
     this.el.supply.textContent = `${sum((q) => q.supplyUsed)}/${room}`;
     this.el.supply.style.setProperty('--digits', String(String(room).length));
-    if (new URLSearchParams(location.search).has('debug')) {
-      this.el.fps.textContent = `${g.fps.toFixed(0)} fps · frame ${g.frameMs.toFixed(1)}ms · sim ${g.simMs.toFixed(1)}ms`;
-    }
     this.board.update();
     this.team.update();
     this.renderConsole();

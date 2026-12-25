@@ -1,6 +1,6 @@
 # Balance testing with the headless runner
 
-> **Updated 2026-12-24.** Run `npm run headless -- --games 1 --seed 3 --difficulty normal --max 90 --verbose`. Several seeds can run in parallel. Add `--mode teams` for 2v2v2v2; the default is free for all. On Normal, seeds 1 to 3, teams matches ran 19 to 33 game minutes since soldiers join fights next to them and partners attack together (41 to 53 before); free for all runs 17 to 31. Corners are random unless you pass `--fixed`. `npx tsx tools/ai-levels.ts` compares the difficulty levels. The old `--siege` option is gone, because Howitzers always deploy now. The runner prints **game** minutes, and a match is played 1.4 times faster, so 25 game minutes are about 18 real ones. The numbers now copy the original game, so the targets below describe matches; they are not a reason to change a number without asking Noah.
+> **Updated 2026-12-24.** Run `npm run headless -- --games 1 --seed 3 --difficulty normal --max 90 --verbose`. Several seeds can run in parallel. Add `--mode teams` for 2v2v2v2; the default is free for all. On Normal, seeds 1 to 24, teams matches run 19 to 41 game minutes, 24 on average (28 before soldiers chose targets like the original's, 2026-12-25); free for all ran 17 to 31 the day before. Corners are random unless you pass `--fixed`. `npx tsx tools/ai-levels.ts` compares the difficulty levels. The old `--siege` option is gone, because Howitzers always deploy now. The runner prints **game** minutes, and a match is played 1.4 times faster, so 25 game minutes are about 18 real ones. The numbers now copy the original game, so the targets below describe matches; they are not a reason to change a number without asking Noah.
 
 **[Spec]** The simulation is separate from rendering and input so AI-vs-AI matches run headless. A headless match should last 15 to 25 simulated minutes.
 
@@ -8,24 +8,17 @@ This doc is the method for using that runner to make balance decisions with evid
 
 ## Two kinds of tests
 
-### 1. Duel harness (fast, run on every combat change)
+### 1. Duels (fast, run on every combat change)
 
-**[Judgment]** Spawn two groups in an empty arena, equal supply, attack-move into each other, no AI decisions. Record winner, survivors, and time.
+`npx tsx tools/duel.ts` puts small armies into an empty arena without computer players and prints three tables in about 20 seconds. `--only matchups --size 40 --seeds 40` picks one table, the number of soldiers per side and the number of fights. Every seed is fought from both ends of the field. Other setups (upgrades, elite soldiers, Howitzers) go through `duel()` in the same file.
 
-Standard duel set (20 supply each side, at upgrade level 0 and at level 5):
+| Table | What it shows | Healthy |
+| --- | --- | --- |
+| Even fights | Same type, same number, both attack-move | The left side wins about half: 39% to 61% over 80 fights is noise. "Enemy in range, not shooting" stays near 0%. |
+| Waiting against coming | Soldiers on Hold or idle against the same number that attack-moves | Idle soldiers win, because they stand still and shoot first. Soldiers on Hold shoot back from the first second, but lose in the open: nobody behind the front row may step forward. |
+| Type against type | How often each type beats each other one, and its health left | The type from the ring closer to the center wins with 40% to 70% left |
 
-| Duel | Expected |
-| --- | --- |
-| Same type vs same type | 50% win rate over seeds; checks for side bias |
-| Raider vs Trooper | Raider wins with 40% to 70% left |
-| Brute vs Raider | Brute wins with 40% to 70% left |
-| Sniper vs Brute | Sniper wins with 40% to 70% left |
-| Trooper vs Sniper | Trooper wins if D7 is adopted, else record |
-| Howitzer (3) + Troopers vs Troopers, clumped | Howitzer side wins |
-| Howitzer (3) + Troopers vs Troopers, spread | Close fight |
-| Weapons +3 vs armor +3 (same type) | Close to 50%, since they should be equal value |
-
-Run each duel over 20 seeds with small random jitter in start positions. A duel takes seconds, so this can run in CI.
+**[Measured]** 2026-12-25, 20 against 20, 20 fights each: Raiders beat Troopers with 43% of their health left, Brutes beat Troopers with 50% and Raiders with 69%, Snipers beat Troopers with 67%, Raiders with 69% and Brutes with 54%. The winner won every time.
 
 ### 2. Full matches (slower, run on any economy, AI, or pacing change)
 
