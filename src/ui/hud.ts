@@ -573,7 +573,7 @@ export class Hud {
     this.stale = true;
     if (!this.card) return;
     this.card.confirmDestroy = false;
-    if (this.g.selection.size || this.g.selStructs.size) this.upgradesOpen = false;
+    if (this.g.selection.size || this.g.selStructs.size || this.g.looked) this.upgradesOpen = false;
   }
 
   private renderSelection(): void {

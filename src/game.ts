@@ -1,7 +1,7 @@
 import { CONTROLS, DT, EXPERT, GAME_SPEED, MAP, NUKE, SIGNAL, SIM_HZ, ST, STRUCT_STATS, TIPS, TRADE, UNIT_STATS, UT, type Difficulty, type Mode, type StructType, type UnitType } from './config';
 import { Camera } from './render/camera';
 import { Effects, type FloatingText } from './render/effects';
-import { FEEDBACK, type OrderKind } from './render/feedback';
+import { FEEDBACK, MARKS, type Mark, type OrderKind } from './render/feedback';
 import { Minimap, type MinimapView } from './render/minimap';
 import { mySkins } from './collection/store';
 import { allMatches } from './profile/matches';
@@ -9,10 +9,10 @@ import { TEAM, TEAM_LIGHT, setPalette } from './render/palette';
 import { quality } from './render/quality';
 import { createView, type WorldView } from './render/view';
 import { Input } from './input/input';
-import { Order, SHARED_ORDERS, type SignalKind, type Unit } from './sim/entities';
+import { Order, SHARED_ORDERS, type SignalKind, type Structure, type Unit } from './sim/entities';
 import { OwnGroups, places } from './input/groups';
 import { route } from './input/route';
-import { enemyStructureAt, enemyUnitAt, inBox, loadableAt, ownStructureAt, ownUnitAt, repairableAt, repairableGunAt, structureAt, type Box, type Reach } from './input/pick';
+import { enemyStructureAt, enemyUnitAt, inBox, loadableAt, otherAt, ownStructureAt, ownUnitAt, repairableAt, repairableGunAt, structureAt, type Box, type Reach } from './input/pick';
 import { World, byOwner, isInstant, type Command } from './sim/world';
 import { AIController, levelFor } from './sim/ai';
 import { FrameLog } from './perf/frameLog';
@@ -71,6 +71,8 @@ export class Game {
   private nukeRewards: Array<{ x: number; y: number; sum: number; label: FloatingText | null }> = [];
   readonly selection = new Set<number>();
   readonly selStructs = new Set<number>();
+  /** Somebody else's soldier or building that the player clicked to see its numbers. The selection stays, and orders still go to it. */
+  looked: Unit | Structure | null = null;
   readonly groups = new OwnGroups();
   /** What the next click would hit, or what the box being dragged would select. The views mark it. */
   readonly pointed = { kind: 'go' as OrderKind, units: new Set<number>(), structs: new Set<number>() };
@@ -187,6 +189,7 @@ export class Game {
 
   /** Gives an order for the human. False when it was refused; online that is only known a moment later. */
   act(cmd: Command): boolean {
+    if ('units' in cmd || 'bunkers' in cmd || 'builder' in cmd) this.looked = null; // the console shows who carries it out
     let ok = false;
     for (const c of byOwner(this.world, cmd)) {
       if (!this.mine(c.player) && !(this.may(c.player) && SHARED_ORDERS.has(c.t))) continue;
@@ -279,6 +282,7 @@ export class Game {
     this.minimap.redraw();
     this.selection.clear();
     this.selStructs.clear();
+    this.looked = null;
     this.groups.clear();
     this.toldDeploy = false;
     this.subgroup = null;
@@ -419,6 +423,7 @@ export class Game {
     if (w.tick === 1 && !this.scenario && allMatches().length >= EXPERT.afterMatches) this.act({ t: 'expert', player: this.human });
     for (const id of this.selection) if (!w.units[id].alive || !this.may(w.units[id].owner) || w.units[id].inside >= 0) this.selection.delete(id);
     for (const id of this.selStructs) if (!w.structures[id].alive || !this.may(w.structures[id].owner)) this.selStructs.delete(id);
+    if (this.looked && !this.inSight(this.looked)) this.looked = this.nextLike(this.looked);
     this.groups.prune(w, (p) => this.may(p));
     if (this.subgroup !== null && ![...this.selection].some((id) => w.units[id].type === this.subgroup)) this.subgroup = null;
   }
@@ -694,6 +699,11 @@ export class Game {
     this.audio?.click();
   }
 
+  /** Whose something is, for the small print next to its name. */
+  sideOf(i: number): string {
+    return this.mine(i) ? 'yours' : `${this.playerName(i)}, ${this.world.allied(i, this.human) ? 'your partner' : 'enemy'}`;
+  }
+
   playerName(i: number): string {
     return this.hud?.playerName(i) ?? `Player ${i + 1}`;
   }
@@ -757,7 +767,21 @@ export class Game {
     return this.world.structVisibilityFor(this.human, s);
   };
 
+  /** Whether the player sees this well enough to judge it: not only as a signal from a sensor tower, and not from memory. */
+  inSight(thing: Unit | Structure): boolean {
+    if (!thing.alive) return false;
+    return 'look' in thing ? this.structVisibility(thing.id) === 1 : this.unitDrawn(thing.id) && !this.unitSensorOnly(thing.id);
+  }
+
   // ------------------------------------------------------------------ selection
+
+  /** How something is marked on the board: selected, looked at, or softly, because the next click would hit it. */
+  markOf(thing: Unit | Structure): Mark | null {
+    const building = 'look' in thing;
+    if ((building ? this.selStructs : this.selection).has(thing.id)) return MARKS.firm.go;
+    if (thing === this.looked) return MARKS.firm[this.world.allied(thing.owner, this.human) ? 'go' : 'attack'];
+    return (building ? this.pointed.structs : this.pointed.units).has(thing.id) ? MARKS.soft[this.pointed.kind] : null;
+  }
 
   /** Selects what the box touches. A box around nothing changes nothing, as in StarCraft II. */
   selectBox(box: Box, add: boolean): void {
@@ -798,8 +822,28 @@ export class Game {
     return true;
   }
 
+  /**
+   * Left-click on something the player cannot command: the console shows its numbers, as in StarCraft II. There it takes
+   * the place of the selection; here the selection stays, because new players would lose their army that way in a fight.
+   */
+  lookAt(x: number, y: number): void {
+    this.looked = otherAt(this, x, y);
+    if (!this.looked) return;
+    this.audio?.select();
+    this.hud?.onSelectionChange();
+  }
+
+  /** The one looked at fell or went out of sight. In a fight that takes a second or two, too short to read anything, so the closest of its kind takes over. */
+  private nextLike(gone: Unit | Structure): Unit | null {
+    if ('look' in gone) return null;
+    const far = (u: Unit) => Math.hypot(u.x - gone.x, u.y - gone.y);
+    return this.world.units.filter((u) => u.owner === gone.owner && u.type === gone.type && u.elite === gone.elite && far(u) < CONTROLS.lookOn && this.inSight(u))
+      .sort((a, b) => far(a) - far(b))[0] ?? null;
+  }
+
   /** Adds to the selection. Soldiers and buildings are never selected together. */
   private select(units: readonly number[], structs: readonly number[]): void {
+    this.looked = null;
     (units.length ? this.selStructs : this.selection).clear();
     for (const id of units) this.selection.add(id);
     for (const id of structs) this.selStructs.add(id);
@@ -821,6 +865,7 @@ export class Game {
     this.input.setMode({ kind: 'normal' }); // an order that waits for its target belongs to who was selected
     this.selection.clear();
     this.selStructs.clear();
+    this.looked = null;
     this.subgroup = null;
     this.hud?.onSelectionChange();
   }

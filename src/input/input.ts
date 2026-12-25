@@ -188,6 +188,7 @@ export class Input {
       // a click selects at once. With Shift it may be the start of a box that adds more, so that waits for the release
       const wide = isWide(e);
       const hit = !e.shiftKey && this.game.selectAt(wx, wy, false, wide);
+      if (!hit && !e.shiftKey) this.game.lookAt(wx, wy);
       this.press = hit && wide ? null : { x: wx, y: wy, sx: e.clientX, sy: e.clientY, hit, dragged: false };
     } else if (e.button === 2) {
       if (this.cancel()) return;
@@ -303,7 +304,7 @@ export class Input {
   /** The mouse shows what a click does: a crosshair attacks, arrowheads send someone there. */
   private showCursor(): void {
     const { kind } = this.mode;
-    const attack = kind === 'attack' || kind === 'nuke' || (kind === 'normal' && this.game.pointed.kind === 'attack');
+    const attack = kind === 'attack' || kind === 'nuke' || (kind === 'normal' && this.game.pointed.kind === 'attack' && this.game.selectionHasArmy());
     const order: OrderKind | '' = attack ? 'attack' : kind === 'normal' ? '' : 'go';
     const cursor = this.grab ? 'grabbing' : order;
     const key = `${cursor} ${ON_MINIMAP.has(kind)}`;
@@ -425,6 +426,7 @@ export class Input {
     this.dropDrag();
     if (g.hud?.closeOverlays()) return;
     if (this.mode.kind !== 'normal') this.setMode({ kind: 'normal' });
+    else if (g.looked) g.looked = null;
     else g.togglePause();
   }
 

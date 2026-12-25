@@ -57,6 +57,10 @@ const isFoeStructure = (g: Game, s: Structure): boolean => !g.world.allied(s.own
 export const enemyUnitAt = (g: Game, x: number, y: number, reach: Reach): Unit | null => unitAt(g, x, y, reach, (u) => isFoe(g, u));
 export const enemyStructureAt = (g: Game, x: number, y: number): Structure | null => structureAt(g, x, y, (s) => isFoeStructure(g, s));
 
+/** Something the player can only look at, not command: an enemy, or a partner's. */
+export const otherAt = (g: Game, x: number, y: number): Unit | Structure | null =>
+  unitAt(g, x, y, near, (u) => !g.may(u.owner) && g.inSight(u)) ?? structureAt(g, x, y, (s) => !g.may(s.owner) && g.inSight(s));
+
 /** Soldiers that could go into a bunker. */
 export const loadableAt = (g: Game, x: number, y: number): Unit | null =>
   unitAt(g, x, y, near, (u) => g.may(u.owner) && u.type !== UT.Builder && u.type !== UT.Howitzer);
@@ -92,14 +96,14 @@ export function inBox(g: Game, b: Box): Things {
   return { units, structs: (own.length ? own : structs).map((s) => s.id) };
 }
 
-/** What the next click would hit: something to select or to give an order for, or an enemy for whoever is selected. */
+/** What the next click would hit: something to select, to give an order for or just to look at. */
 export function targetAt(g: Game, x: number, y: number, mode: Mode['kind']): Unit | Structure | null {
   switch (mode) {
     case 'normal': {
       const army = g.selectionHasArmy();
       const thing = unitAt(g, x, y, near, (u) => g.may(u.owner) || (army && isFoe(g, u)))
         ?? structureAt(g, x, y, (s) => g.may(s.owner) || (army && isFoeStructure(g, s)));
-      return thing ?? (g.selectionHasBuilder() ? targetAt(g, x, y, 'repair') : null);
+      return thing ?? (g.selectionHasBuilder() ? targetAt(g, x, y, 'repair') : null) ?? otherAt(g, x, y);
     }
     case 'attack':
       return enemyUnitAt(g, x, y, exact) ?? enemyStructureAt(g, x, y);
