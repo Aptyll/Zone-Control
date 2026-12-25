@@ -42,10 +42,10 @@ function tip(c: Cell): string {
 const place = (slot: number) => (slot < GRID ? [Math.floor(slot / COLUMNS), slot % COLUMNS] : [-1, COLUMNS - 1 - (slot - GRID)]);
 const SLOTS = new Map(Array.from({ length: GRID + EXTRAS }, (_, i) => [String(place(i)), i]));
 
-/** The corners of a button where a group of buttons ends: nothing lies beside it there, and nothing above or below it. */
+/** The corners of a button where a group of buttons ends: nothing lies beside it there, and nothing above or below it. The edges of the screen are like more buttons. */
 function outerCorners(slot: number, there: (slot: number) => boolean): string {
   const [row, column] = place(slot);
-  const empty = (r: number, c: number) => !there(SLOTS.get(String([row + r, column + c])) ?? -1);
+  const empty = (r: number, c: number) => row + r < GRID / COLUMNS && column + c < COLUMNS && !there(SLOTS.get(String([row + r, column + c])) ?? -1);
   return [['tl', -1, -1], ['tr', -1, 1], ['br', 1, 1], ['bl', 1, -1]].filter(([, r, c]) => empty(r as number, 0) && empty(0, c as number)).map(([name]) => name).join(' ');
 }
 

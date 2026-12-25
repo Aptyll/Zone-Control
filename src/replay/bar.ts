@@ -151,17 +151,17 @@ export class ReplayBar {
     // whoever goes out loses the last bunker in the same moment, so one mark is enough
     const shown = marks.map((m, i) => ({ m, i })).filter(({ m }) => !(m.t === 'bunker' && marks.some((o) => o.t === 'out' && o.player === m.player && Math.abs(o.tick - m.tick) <= 2)));
     this.bar.innerHTML = `
-      <div class="replay-top slab" data-cut="tl tr"><div class="replay-line"><i class="replay-done"></i>
+      <div class="replay-top slab" ><div class="replay-line"><i class="replay-done"></i>
         ${shown.map(({ m, i }) => `<button data-do="mark" data-value="${i}" style="left:${(100 * m.tick) / end}%" data-tip="<b>${fmtTime(m.tick / SIM_HZ)}</b> ${words(m)}">${momentMark(m.t, TEAM[m.player])}</button>`).join('')}
         <i class="replay-handle"></i></div></div>
       <div class="replay-do">
-        <button data-do="play" class="replay-play slab words" data-cut="bl"></button>
+        <button data-do="play" class="replay-play slab words"></button>
         <span class="replay-clock slab"><b class="replay-now"></b> / ${fmtTime(end / SIM_HZ)}</span>
         ${marks.length ? `<button class="slab words" data-do="next" data-tip="Skip to the next nuke or fallen bunker">${icon('skip')}Next big moment</button>` : ''}
         <span class="replay-wait slab"><span>Going there</span></span>
         <span class="replay-speeds" role="group" aria-label="Speed">${REPLAY.speeds.map((s) => `<button class="slab words" data-do="speed" data-value="${s}">${s === 0.5 ? '½' : s}×</button>`).join('')}</span>
         <button class="slab words" data-do="follow" data-tip="The camera goes where the fighting is, until you move it">${icon('follow')}Follow the fights</button>
-        <button class="slab words" data-do="leave" data-cut="br">${icon('leave')}Leave</button>
+        <button class="slab words" data-do="leave">${icon('leave')}Leave</button>
       </div>`;
     const { world: w } = r;
     const head = COLUMNS.map((c) => `<th class="${c.gap ? 'gap' : ''}" data-tip="${c.tip}">${c.icon}</th>`).join('');

@@ -400,18 +400,10 @@ export class Minimap {
     for (const m of view.orders) if (m.onMap) drawMarker(g, small, m, FEEDBACK.marker.mapPx);
     g.restore();
     drawSignalsOnMinimap(g, d, k, view.signals);
-    this.cutCorners(g);
-  }
-
-  /** The frame around the map has cut corners, all but the one below the clock. */
-  private cutCorners(g: CanvasRenderingContext2D): void {
-    const c = S.cut * this.dpr;
-    const { width: w } = this.canvas;
+    // the frame around the map has one cut corner. The clock, the screen and the selection panel are at the others
+    tracePath(g, [[0, 0], [-1, 0], [0, 1]], this.canvas.width, 0, S.cut * d);
     g.fillStyle = S.seam;
-    for (const [x, y, sx, sy] of [[w, 0, -1, 1], [w, w, -1, -1], [0, w, 1, -1]]) {
-      tracePath(g, [[0, 0], [sx, 0], [0, sy]], x, y, c);
-      g.fill();
-    }
+    g.fill();
   }
 
   /** What the player sees on the screen. Where the view goes past the board, the frame stays at its edge. */

@@ -51,22 +51,20 @@
 
 /* the player's own bunkers are gone: nothing is left to command, so the console makes room for what a partner still needs */
 #hud.watching :is(#tabs, #groups, #resources) { display: none; }
-#watch { position: absolute; left: 50%; bottom: 12px; width: max-content; transform: translateX(-50%); animation: watchIn 0.35s ease-out; }
+#watch { position: absolute; left: 50%; bottom: var(--foot); width: max-content; transform: translateX(-50%); animation: watchIn 0.35s ease-out; }
 @keyframes watchIn { from { translate: 0 10px; opacity: 0; } to { translate: 0 0; opacity: 1; } }
 #watch p { --tl: var(--cut); --tr: var(--cut); display: flex; align-items: baseline; justify-content: center; gap: 12px; margin: 0; padding: 12px 20px 11px; font: 500 16px/24px var(--font); white-space: nowrap; }
 #watch p b { font-size: 20px; color: #eef2f6; }
 #watch p i { font-style: normal; font-weight: 700; }
 .watch-do { display: flex; }
 .watch-do > button { flex: auto; }
-.watch-do > :not(.hidden):first-child, .watch-do > .hidden + * { --bl: var(--cut); }
-.watch-do > :last-child { --br: var(--cut); }
 .watch-do > .words[data-watch='command'] { --f1: var(--you); --f2: var(--you); --f3: var(--you); color: #0b0e13; }
 .watch-do > .words[data-watch='command']:hover { --f1: var(--you-ink); --f2: var(--you-ink); --f3: var(--you-ink); }
 .watch-do .icon { width: 22px; height: 22px; }
 /* nobody fights on: one line and the way out */
 #watch.alone { display: flex; }
-#watch.alone p { --tr: 0px; --bl: var(--cut); padding: 8px 20px; }
-#watch.alone .watch-do > :last-child { --tr: var(--cut); --bl: 0px; }
+#watch.alone p { --tr: 0px; padding: 8px 20px; }
+#watch.alone .watch-do > :last-child { --tr: var(--cut); }
 #watch.alone :is(p span, button:not([data-watch='leave'])) { display: none; }
 /* clear of the minimap in a narrow window */
-@container hud (max-width: 1300px) { #watch { left: 254px; max-width: calc(100cqw - 266px); transform: none; } #watch p { white-space: normal; } .watch-do { flex-wrap: wrap; } }
+@container hud (max-width: 1300px) { #watch { left: var(--block); max-width: calc(100cqw - var(--block)); transform: none; } #watch p { white-space: normal; } .watch-do { flex-wrap: wrap; } }
