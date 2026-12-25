@@ -9,6 +9,7 @@ This is the living design guide for Centerfall, called Zone Control until 2026-1
 | [design/balance.md](design/balance.md) | Combat math, unit roles, counters, economy, supply, upgrades, nuke, pacing, recommended config values |
 | [design/visual-style.md](design/visual-style.md) | Palette, team colors, unit shapes, map look, effects ("juice") and their limits, sound, HUD |
 | [design/onboarding.md](design/onboarding.md) | The first minute, contextual hints, how to measure whether new players get it |
+| [design/menus.md](design/menus.md) | The main menu, pause and end screens: how they are put together, and how to add a page or a part |
 | [design/ai.md](design/ai.md) | AI behaviors, army value, retreat logic, difficulty levels without cheating |
 | [design/balance-testing.md](design/balance-testing.md) | How to use the headless runner: metrics, targets, sample sizes, workflow |
 | [design/matchmaking.md](design/matchmaking.md) | Quick match, computers in empty seats, new-player protection, leaving, quick messages, skill without accounts |
@@ -127,6 +128,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-24: The start card is now a main menu with a top bar: Play, How to play and Settings, with room for more pages. A first visit shows one button, the tutorial, and a quiet way around it; everyone else gets Play with last time's choices made. The two modes are shown as small boards with everybody's place on them. No rule changed. Guide: [design/menus.md](design/menus.md). (Menus thread, at Noah's request.)
 - 2026-12-24: The tutorial is rebuilt in three chapters (Fight, Grow, Win together) on the 2v2v2v2 layout. It opens with the goal, teaches the camera, and ends with an attack beside your partner. Wrong clicks get a hint, and playing out of order no longer gets anybody stuck. Tips let clicks through and give better advice after a lost fight. Based on three more playtests: [design/onboarding.md](design/onboarding.md). (First match thread, at Noah's request.)
 - 2026-12-24: Quick match also runs on the Cloudflare version of the match server, tested locally only. Nothing is deployed (docs/design/online.md).
 - 2026-12-24: The Howitzer tab no longer hides behind the orders panel in small windows. Tabs drop their names only when they do not fit. Same layout. (Bug found by the units thread.)

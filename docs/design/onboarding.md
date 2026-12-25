@@ -23,15 +23,15 @@ Within 60 seconds of the match starting, a new player should have:
 
 And they should be able to answer: "What do I need to destroy to win?" and "Why are units from the middle stronger?"
 
-## Start screen
+## Main menu
 
-Built in `src/ui/hud.ts` (`showStart`).
+Built in `src/menu/` ([menus.md](menus.md)).
 
-- Three cards with an icon each: your bunker makes soldiers for free, kills pay minerals, destroy every enemy bunker to win.
-- One strip from the edge of the map to the center: Troopers, Raiders, Brutes, Snipers, with the same symbols as on the floor tiles.
-- **Only one big button.** For someone who has not finished the tutorial it is "Start tutorial"; starting a match is there as "Skip it and start a match". After the tutorial the big button starts a match. (Whether to force the tutorial is still D30.)
+- **Only one big button.** On a first visit it is "Start tutorial", alone with a sentence about it and a quiet "Skip it and choose a match". Afterwards it is "Play". Until the tutorial is done once, a line under Play still offers it. (Whether to force the tutorial is still D30.)
+- The two modes are drawn as small boards with every player's place on them, so who fights whom is clear before reading.
 - Easy is selected on the first visit. After that the last choice is remembered.
-- "Show tips" is on by default. The same switch is in the settings, and every tip carries a "Turn off tips" link.
+- "How to play" is always in the top bar: the tutorial, three pictures of the idea (your bunker makes soldiers for free, kills pay minerals, destroy every enemy bunker to win), the strip from the edge of the map to the center with the floor symbols, and every control.
+- "Show tips during a match" is on by default. The switch is there and in the settings, and every tip carries a "Turn off tips" link.
 
 ## In-match help
 
