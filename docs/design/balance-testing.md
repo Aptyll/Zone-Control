@@ -136,7 +136,9 @@ npx tsx tools/pace.ts --report /tmp/before-*.jsonl -- /tmp/now-*.jsonl
 
 The last column comes from two full recordings and a few partial ones, and the usual length and the first team out from what the casters say about their matches.
 
-Still off: 27 is at the late end of what the casters describe, armies hardly grow after 10:00, and half of the matches end before 38:00. Why nobody used to fall, what an early knockout costs and what wins it back is in [ai.md](ai.md#why-nobody-fell-before-the-end). A match with people in it is less even than one between computers of one level.
+Still off: 27 is at the late end of what the casters describe, armies of computers hardly grow after 10:00, and half of the matches end before 38:00. Why nobody used to fall, what an early knockout costs and what wins it back is in [ai.md](ai.md#why-nobody-fell-before-the-end). A match with people in it is less even than one between computers of one level.
+
+**A person's army does grow** as in the recordings. The scripted beginner who follows the tips has 39 soldiers at 10:00 and 69 at 20:00 beside [today's partner](ai.md#a-persons-partner), against 37 to 42 and 60 (medians of 24 matches on Normal; 23 and 53 beside the partner of before). So the rules leave room for it. Computers stay at about 43 because they trade soldiers all the time: kills are about four fifths of their income. Holding back longer after a lost fight did not make them stronger ([tried and dropped](ai.md#tried-and-dropped)).
 
 **Free for all** went the same way, 8 matches each on Normal: the first player is out after 19 game minutes instead of 41 (median), and matches end after 37 instead of 43 on average, with 23 to 58 in between. With planned attacks alone they ended after 30. No recording of the original in that mode is known.
 

@@ -239,7 +239,7 @@ A computer player treats an attack on its partner's bunker like one on its own, 
 | First team out, median | 27 | 23 |
 | Match over, median | 40 | 32 |
 
-The player still decides it: one who does nothing lost 8 of 8 with the Hard partner. On Hard, where the enemies are as good as the partner, the beginner won 1 of 8. In free for all there is no partner to lean on: every match won on Easy, none of 8 on Normal, so that step is still a wall.
+The better partner takes nothing away. The player has 39 soldiers at 10:00 instead of 23 and earns 10,200 minerals by 20:00 instead of 9,000 (medians), and in the first six of these matches destroyed 17 enemy buildings each instead of 3 and made a third of the team's kills instead of 42%. And the player still decides it: one who does nothing lost 8 of 8 with the Hard partner. On Hard, where the enemies are as good as the partner, the beginner won 1 of 8. In free for all there is no partner to lean on: every match won on Easy, none of 8 on Normal, so that step is still a wall.
 
 No single habit of Hard makes the difference. A Normal partner with only soldiers in attacked bunkers from the start won 1 of 6 matches, with only care for hurt soldiers and shared targets 2 of 8, and with only quicker decisions 2 of 8.
 
