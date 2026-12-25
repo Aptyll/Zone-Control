@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AI_PREY, AI_PUSH, AI_SCOUT, MAP, SIM_HZ, SPAWN, ST, SUPPLY, UT, type Difficulty } from '../src/config';
+import { AI_DEFEND, AI_PREY, AI_PUSH, AI_SCOUT, GARRISON, MAP, SIM_HZ, SPAWN, ST, SUPPLY, UT, type Difficulty } from '../src/config';
 import { AIController } from '../src/sim/ai';
 import { Order, type Structure, type Unit } from '../src/sim/entities';
 import { Scout } from '../src/sim/scout';
@@ -232,5 +232,34 @@ describe('the count of enemy armies', () => {
     const all = scout.expected(w, 1, away, C, C);
     const [x, y] = [C, C + 12 - AI_SCOUT.home - 10];
     expect(all - scout.expected(w, 1, away, x, y)).toBeCloseTo(20, 0);
+  });
+});
+
+describe('soldiers inside a bunker that is attacked', () => {
+  /** A computer player's bunker with its army beside it, and 24 enemies who come for it. */
+  const siege = (level: Difficulty, aTeamIsOut: boolean) => {
+    const w = field(20);
+    const post = bunker(w, 0, C - 37.5, C + 12.5);
+    if (aTeamIsOut) for (const p of w.players) p.alive = p.team !== 3;
+    squad(w, 0, 40, post.x, post.y + 12);
+    const enemies = squad(w, 2, 24, post.x, post.y - 20);
+    let most = 0;
+    play(w, [new AIController(0, level)], 15, () => (most = Math.max(most, w.garrisonOf(post).length)));
+    return { w, post, enemies, most };
+  };
+
+  it('fill it on Hard from the start, on Normal once a team is out, and on Easy never', () => {
+    expect(siege('hard', false).most).toBe(GARRISON.capacity);
+    expect(siege('normal', false).most).toBe(0);
+    expect(siege('normal', true).most).toBe(GARRISON.capacity);
+    expect(siege('easy', true).most).toBe(0);
+  });
+
+  it('come out again when the enemies are gone', () => {
+    const { w, post, enemies } = siege('normal', true);
+    expect(w.garrisonOf(post)).toHaveLength(GARRISON.capacity);
+    for (const u of enemies) if (u.alive) w.killUnit(u, 0);
+    play(w, [new AIController(0, 'normal')], AI_DEFEND.clearSeconds + 4);
+    expect(w.garrisonOf(post)).toHaveLength(0);
   });
 });

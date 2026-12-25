@@ -489,7 +489,11 @@ export interface AIParams {
   spendSpare: boolean; // with more than its goal costs, it buys what needs no builder beside it, and one more builder
   saveHurt: number; // soldiers under this share of their health step back behind the others; 0 = never
   focusFire: number; // soldiers sent at one weak enemy at a time; 0 = never
-  garrison: boolean; // keeps soldiers inside its bunkers, where they shoot out and cannot be hit
+  /**
+   * Fills those of its bunkers that are attacked with soldiers, who shoot out and cannot be hit, once this many teams are out; 99 = never. A soldier inside is worth
+   * about four outside, so when all of Normal does it from the start, nobody falls before minute 50.
+   */
+  garrisonFrom: number;
   /**
    * Plans its attacks: it keeps count of the enemy armies it has seen (AI_SCOUT), knows whom everybody goes for (AI_PREY), and pushes together with a computer
    * partner (AI_PUSH). Otherwise it goes for the closest weak bunker, straight from where it is.
@@ -522,6 +526,9 @@ export const AI_DEFEND = {
   fightGrid: 8,
   /** With this share of the supply limit filled, go along when a partner attacks a bunker, whatever the plan was. */
   followFill: 0.6,
+  /** Soldiers come out of a bunker again (AI.*.garrisonFrom) once nobody has shot at it for `clearSeconds` and no enemy is within `clearRadius`. */
+  clearSeconds: 8,
+  clearRadius: 45,
 };
 
 /** How the computer players judge a fight, and how they keep an army together. */
@@ -807,13 +814,13 @@ export const AI_PARTNER = {
 
 export const AI: Record<Difficulty, AIParams> = {
   easy: { thinkInterval: 2.5, retreatRatio: 0.4, attackFill: 0.5, keepFill: 0.25, attackWave: 18, wavePause: 60, early: { until: 480, attackWave: 40, wavePause: 10 }, upgradeShare: 0.25, nukeFrom: 900, nukeSpread: 600, nukeMinValue: 25,
-    crystalGrabbers: 1, useHowitzers: false, useTowers: false, useTurrets: false, buyNukes: false, nukeHome: false, useStim: false, garrison: false, maxBunkers: 3, spendDelay: 30, spendSpare: false, saveHurt: 0, focusFire: 0, plansAttacks: false, countLosses: false,
+    crystalGrabbers: 1, useHowitzers: false, useTowers: false, useTurrets: false, buyNukes: false, nukeHome: false, useStim: false, garrisonFrom: 99, maxBunkers: 3, spendDelay: 30, spendSpare: false, saveHurt: 0, focusFire: 0, plansAttacks: false, countLosses: false,
     reactionDelay: 3, graceSeconds: 600, gatherDistance: 40, contestCenter: 3, reachBase: 45, reachPerMinute: 2.5 },
   normal: { thinkInterval: 1.2, retreatRatio: 0.75, attackFill: 0.85, keepFill: 0.5, attackWave: 0, wavePause: 0, early: { until: 0, attackWave: 0, wavePause: 0 }, upgradeShare: 0.45, nukeFrom: 480, nukeSpread: 720, nukeMinValue: 40,
-    crystalGrabbers: 2, useHowitzers: true, useTowers: true, useTurrets: true, buyNukes: true, nukeHome: true, useStim: true, garrison: false, maxBunkers: 99, spendDelay: 0, spendSpare: true, saveHurt: 0, focusFire: 0, plansAttacks: true, countLosses: true,
+    crystalGrabbers: 2, useHowitzers: true, useTowers: true, useTurrets: true, buyNukes: true, nukeHome: true, useStim: true, garrisonFrom: 1, maxBunkers: 99, spendDelay: 0, spendSpare: true, saveHurt: 0, focusFire: 0, plansAttacks: true, countLosses: true,
     reactionDelay: 1, graceSeconds: 0, gatherDistance: 55, contestCenter: 3, reachBase: 50, reachPerMinute: 3 },
   hard: { thinkInterval: 0.6, retreatRatio: 0.75, attackFill: 0.9, keepFill: 0.5, attackWave: 0, wavePause: 0, early: { until: 0, attackWave: 0, wavePause: 0 }, upgradeShare: 0.45, nukeFrom: 420, nukeSpread: 600, nukeMinValue: 40,
-    crystalGrabbers: 3, useHowitzers: true, useTowers: true, useTurrets: true, buyNukes: true, nukeHome: true, useStim: true, garrison: true, maxBunkers: 99, spendDelay: 0, spendSpare: true, saveHurt: 0.4, focusFire: 10, plansAttacks: true, countLosses: true,
+    crystalGrabbers: 3, useHowitzers: true, useTowers: true, useTurrets: true, buyNukes: true, nukeHome: true, useStim: true, garrisonFrom: 0, maxBunkers: 99, spendDelay: 0, spendSpare: true, saveHurt: 0.4, focusFire: 10, plansAttacks: true, countLosses: true,
     reactionDelay: 0, graceSeconds: 0, gatherDistance: 60, contestCenter: 3, reachBase: 55, reachPerMinute: 3.5 },
 };
 
