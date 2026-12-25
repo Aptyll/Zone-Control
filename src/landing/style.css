@@ -186,7 +186,8 @@ h3 { font-size: 1.5625rem; font-weight: 700; line-height: 1.15; }
 /* ---------- pictures as wide as the window: the nuke, the skins, the end ---------- */
 .nuke, .skins, .last { position: relative; display: grid; align-items: start; min-height: max(min(56.25vw, 120svh), 38rem); margin-top: var(--gap); padding: clamp(44px, 5.2vw, 100px) var(--side); isolation: isolate; overflow: hidden; }
 .nuke .shot, .skins .shot, .last .shot { position: absolute; inset: 0; z-index: -1; background: #000; }
-.nuke .shot::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5, 6, 9, 0.6) 0, rgba(5, 6, 9, 0) 46%); }
+/* the lamps of the hall are behind the words */
+.nuke .shot::after, .skins .shot::after, .last .shot::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5, 6, 9, 0.72) 0, rgba(5, 6, 9, 0.5) 26%, rgba(5, 6, 9, 0) 50%); }
 
 .nuke-text { max-width: 27rem; }
 .nuke-text p { margin-top: 0.9rem; font-size: 1.3rem; }
@@ -270,6 +271,7 @@ footer b { color: var(--soft); font-weight: 600; }
   .skins { grid-template-columns: 1fr; min-height: 0; padding-bottom: 30px; background: #000; }
   .skins .shot { position: relative; inset: auto; grid-row: 2; aspect-ratio: 1; margin: -24vw calc(-1 * var(--side)) 0; } /* the words stay in its sky */
   .skins .shot img { object-position: 46% 100%; }
+  .skins .shot::after { background: linear-gradient(180deg, #000 0, rgba(5, 6, 9, 0.6) 26%, rgba(5, 6, 9, 0) 50%); }
   .rack > div { grid-template-columns: repeat(5, minmax(0, 4.6rem)); }
   .last { min-height: min(150vw, 92svh); }
   .last .shot { top: auto; height: 100%; }

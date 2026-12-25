@@ -1,6 +1,6 @@
 # Backgrounds
 
-What stands around the arena when it is seen from low down: behind the main menu, on the Collection page, and in the films of the landing page. In a match the camera looks down on the board and never past its edge, so a match shows none of this and pays nothing for it.
+What stands around the arena when it is seen from low down: behind the main menu, on the Collection page, and in the films of the landing page. A match shows none of this and pays nothing for it. There the camera looks down and stays over the board, so even with a background only a thin strip of its ground would show at the edges (tried on 2026-12-25 with six of them). It would also be a change from the original, so ask Noah first.
 
 Players collect them like skins ([../design/collection.md](../design/collection.md)). Noah, 2026-12-25, about ten samples: "3, 9, and 10 are good, could you have those as skins? For the background, and add a few more". Those three are Lighting Rig, Rising Tiles and Storm. The other five are the landing page thread's choice.
 
@@ -21,7 +21,7 @@ Players collect them like skins ([../design/collection.md](../design/collection.
 2. **One idea each**, that a card 160 pixels wide still shows. If two look alike at that size, drop one.
 3. **It is a place, not a picture.** The board ends in an edge, the place begins below it, and it goes all the way around: players can drag the camera.
 4. **Few and small lights.** Nothing neon and no bright area larger than a lamp, a sun or a gap in the clouds (Noah dislikes bright lights everywhere).
-5. **Calm.** What moves takes many seconds. With "Screen shake" off it all stands still, at second `PLACE.still`.
+5. **Calm.** What moves takes many seconds. The one exception is the Storm's lightning: a soft double flash in about a tenth of the picture, every eleven seconds. With "Screen shake" off it all stands still, at second `PLACE.still`.
 6. No animals, no rust, no quarry. Turned down by Noah before: Skyglass Citadel, Moonwell Court, Astral Sanctum.
 
 ## How it is put together

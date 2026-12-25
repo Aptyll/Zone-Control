@@ -23,7 +23,7 @@ One stranger, one question: "what is this, and do I want to try it?" The first s
 2. **Only real footage.** Every film is the real simulation drawn by the real renderer. The opening and the match story are matches between computer players. The soldiers, the shop, the nuke, the skins and the end are set up like a test scene, inside the game's rules.
 3. **Low cameras sell, the player's camera explains.** Films may look from where no player can (`crane` in `tools/film/scenes.js`), because that is where the models are at their best. "How a match goes" is always filmed from above, exactly as a player sees it, and says so, so nobody is surprised after the click.
 4. **You are blue, and blue is what you can press.** Nothing glows, no bright or neon colors (Noah, 2026-11-28).
-5. **One left edge.** Every headline, picture and line of text starts at `--side`. Text never covers a soldier: pictures as wide as the window leave a dark sky for it.
+5. **One left edge.** Every headline, picture and line of text starts at `--side`. Text never covers a soldier: pictures as wide as the window leave room for it over their heads, where the page makes the hall darker.
 6. **One walk to the center.** Every section with words is a tile: a black seam, an inlaid line, and the floor pattern of its ring, a shade lighter each time.
 7. **It stays light.** The words and one picture show at once. Every film but the first loads when it comes near.
 8. **It works without its script:** words, still pictures and every link. Films wait for someone who asks their system for less motion or less data.
@@ -46,9 +46,17 @@ One stranger, one question: "what is this, and do I want to try it?" The first s
 
 ## Filming again
 
-Do this when the look of the game has changed enough that the page shows an old one. The films from 2026-12-25 show the look of commit 5b41523, and the placing of a bunker (`place`) that of ab4e2b9, which has a new preview for it. **Any change to the rules or the computer players makes other matches**, so the seeds and times in `tools/film/scenes.js` belong to one version of the simulation: `src/sim` of commit c6dfe58, and for `place` also that of ab4e2b9.
+Do this when the look of the game has changed enough that the page shows an old one. The soldiers, the army, the skins and the shop are set up by hand, so any version of the game can film them; they show that of 089bf1f. The rest are matches and a battle, and **any change to the rules or the computer players makes other ones**. So the seeds and times in `tools/film/scenes.js` belong to one version of the simulation:
 
-1. Make a copy of the game to film. A worktree keeps the old simulation next to the new look: `git worktree add /tmp/filmtree`, there `git checkout c6dfe58 -- src/sim` and a link to `node_modules`, then `npx vite build --outDir /tmp/film` and `npx vite preview --outDir /tmp/film --port 5299`. When the old simulation no longer fits the rest, find new moments instead: `npx tsx tools/film/scout.ts 1 12` plays matches and lists the biggest fights.
+| Scenes | Filmed with |
+| --- | --- |
+| `hero`, `nuke` | the look of 5b41523 and `src/sim` of c6dfe58, plus the backgrounds: `src/render/three/backgrounds/` of 089bf1f and the few lines of that commit in `arena/floor.ts`, `arena/index.ts`, `threeView.ts`, `style.ts` and `view.ts` |
+| `start`, `send`, `clash`, `made`, `last` | the look of 5b41523 and `src/sim` of c6dfe58 |
+| `place` | ab4e2b9, which has a new preview for placing a bunker |
+
+Behind every look from low down stands the Lighting Rig (`BACKGROUND` in `scenes.js`), the background that every new player starts with. Noah liked it best with two others, and it is the one that suits an arena.
+
+1. Make a copy of the game to film: `npx vite build --outDir /tmp/film` and `npx vite preview --outDir /tmp/film --port 5299`. For a match, do that in a worktree with the versions above and a link to `node_modules`. The simulation of c6dfe58 no longer fits the newest look (the build fails), so once that has changed enough, find new moments instead: `npx tsx tools/film/scout.ts 1 12` plays matches and lists the biggest fights.
 2. `STILLS=0,3,6 node tools/film/film.cjs http://localhost:5299 /tmp/shots hero` saves single frames in seconds. Look at those until the scene is right, then leave `STILLS` out to film. `WORKERS=4` uses four processor cores; without a graphics card everything takes about 25 minutes.
 3. `tools/film/encode.sh /tmp/shots` makes the films for the page, but not while others are being filmed. `node tools/film/pictures.cjs http://localhost:5173 http://localhost:5299` makes the pictures of the shop, the skins and `public/share.jpg`, with a dev server running for the first address.
 
