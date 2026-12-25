@@ -1,13 +1,15 @@
 import { RING_NAMES, RING_SPAWN, SIEGE, SIM_HZ, ST, STRUCT_STATS, TURRET, U, UNIT_STATS, UPGRADE_EFFECTS, UT, statsOf, type UnitType } from '../config';
-import { soldierPicture } from '../collection/look';
+import { soldierPicture, wornBy } from '../collection/look';
 import type { Game } from '../game';
+import type { Marker, Spot } from '../render/feedback';
 import { TEAM_HUD as TEAM } from '../render/palette';
-import { uiScale } from '../settings/uiScale';
+import { sharpness } from '../settings/uiScale';
 import { Order, type Structure, type Unit } from '../sim/entities';
 import { doing, jobOf, looks, supplyOf, workOf, type Work } from './doing';
 import { UNIT_ICONS, icon, type IconName } from './icons';
+import { Living } from './living';
 import { cutCorners, fillBar, text } from './parts';
-import { picture, type PictureName } from './portraits';
+import { picture, turnFile, unitPicture, type PictureName } from './portraits';
 import { rankOf } from './ranks';
 import { drawRoster, markCanvas, markSize, matchups } from './roster';
 import { sumUp } from './strength';
@@ -52,6 +54,9 @@ export class SelectionPanel {
   private chosen = false;
   /** What each roster was last drawn from. */
   private drawn = new WeakMap<HTMLCanvasElement, string>();
+  private living = new Living(() => this.g.view.name === 'three');
+  /** The mark of the last order, see `frame`. */
+  private order: Marker | undefined;
 
   /** `upgrade`: the one under the mouse, an empty text without one, or null while the orders of something else are shown. */
   constructor(private g: Game, private root: HTMLElement, private tabs: () => number, private upgrade: () => string | null, private fillIcons: (root: HTMLElement) => void) {
@@ -72,6 +77,30 @@ export class SelectionPanel {
   /** Builds everything again at the next update, for a new color or new keys. */
   reset(): void {
     this.built = '';
+  }
+
+  /** Does the slow part of drawing soldiers that move, while a match is loading. */
+  prepare(): void {
+    this.living.prepare();
+  }
+
+  /** Call every frame. The soldiers move a little, and look to where they were just sent. */
+  frame(dt: number): void {
+    const [order] = this.g.effects.markers;
+    if (order && order !== this.order) this.lookTo(order.at);
+    this.order = order;
+    this.living.frame(dt);
+  }
+
+  private lookTo(to: Readonly<Spot>): void {
+    const { cam, world, selection } = this.g;
+    const squads = new Map<UnitType, { n: number; x: number; y: number }>();
+    for (const id of selection) {
+      const u = world.units[id];
+      const s = squads.get(u.type) ?? { n: 0, x: 0, y: 0 };
+      squads.set(u.type, { n: s.n + 1, x: s.x + u.x, y: s.y + u.y });
+    }
+    for (const [type, { n, x, y }] of squads) this.living.order(type, (cam.sx(to.x) - cam.sx(x / n)) / cam.w, (cam.sy(to.y) - cam.sy(y / n)) / cam.h);
   }
 
   update(): void {
@@ -117,7 +146,14 @@ export class SelectionPanel {
     slabs.forEach((e, i) => cutCorners(e, `${i === row ? 'bl ' : ''}${i === slabs.length - 1 ? 'br' : ''}`.trim()));
     this.fillIcons(this.body);
     const color = TEAM[owner];
-    for (const e of this.find('[data-face]')) e.prepend(soldierPicture(this.g, +e.dataset.face! as UnitType, owner, FACE));
+    this.living.clear();
+    for (const e of this.find('[data-face]')) {
+      const type = +e.dataset.face! as UnitType;
+      const still = soldierPicture(this.g, type, owner, FACE);
+      const map = turnFile(unitPicture(type), wornBy(this.g, owner, type));
+      e.prepend(still);
+      if (map) this.living.add(type, still, map);
+    }
     for (const e of this.find('[data-picture]')) e.prepend(picture(e.dataset.picture as PictureName, color, FACE, { ring: +e.dataset.ring! }));
     for (const c of this.find('.post canvas')) c.removeAttribute('style'); // the style sheet fits these into their slabs
   }
@@ -130,13 +166,8 @@ export class SelectionPanel {
     return this.body.querySelector<HTMLElement>(what);
   }
 
-  /** Device pixels per HUD pixel. */
-  private get sharp(): number {
-    return Math.min(3, window.devicePixelRatio || 1) * uiScale();
-  }
-
   private mark(type: UnitType, size: number, color: string): HTMLCanvasElement {
-    const c = markCanvas(type, size * this.sharp, color);
+    const c = markCanvas(type, size * sharpness(), color);
     c.style.width = c.style.height = `${size}px`;
     return c;
   }
@@ -171,10 +202,10 @@ export class SelectionPanel {
     // one size for all of them, so more marks always means more soldiers
     const size = Math.min(...crews.map(({ healths, canvas }) => markSize(healths.length, canvas.clientWidth, canvas.clientHeight, MARK)));
     for (const { type, healths, canvas } of crews) {
-      const key = `${size} ${canvas.clientWidth} ${canvas.clientHeight} ${this.sharp} ${healths.map((h) => Math.ceil(h * 12))}`;
+      const key = `${size} ${canvas.clientWidth} ${canvas.clientHeight} ${sharpness()} ${healths.map((h) => Math.ceil(h * 12))}`;
       if (!size || this.drawn.get(canvas) === key) continue;
       this.drawn.set(canvas, key);
-      drawRoster(canvas, type, healths, size, this.sharp);
+      drawRoster(canvas, type, healths, size, sharpness());
     }
     if (types.length === 1) this.updateFacts(units);
   }

@@ -9,11 +9,11 @@ export const SHADOW_LAYER = 1;
  * Units, health bars, team colors and effects that carry information stay at every level.
  */
 export const QUALITY = [
-  { name: 'high', pixels: Infinity, shadows: 1, triangles: 1, tankLod: 0, wisps: true, smoothSmoke: true },
-  { name: 'high-', pixels: 2_600_000, shadows: 0.5, triangles: 0.6, tankLod: 0, wisps: true, smoothSmoke: true },
-  { name: 'medium', pixels: 2_000_000, shadows: 0.5, triangles: 0.45, tankLod: 1, wisps: false, smoothSmoke: true },
-  { name: 'medium-', pixels: 1_400_000, shadows: 0.5, triangles: 0.3, tankLod: 1, wisps: false, smoothSmoke: false },
-  { name: 'low', pixels: 1_000_000, shadows: 0, triangles: 0.2, tankLod: 2, wisps: false, smoothSmoke: false },
+  { name: 'high', pixels: Infinity, shadows: 1, triangles: 1, tankLod: 0, wisps: true, smoothSmoke: true, portraits: true },
+  { name: 'high-', pixels: 2_600_000, shadows: 0.5, triangles: 0.6, tankLod: 0, wisps: true, smoothSmoke: true, portraits: true },
+  { name: 'medium', pixels: 2_000_000, shadows: 0.5, triangles: 0.45, tankLod: 1, wisps: false, smoothSmoke: true, portraits: true },
+  { name: 'medium-', pixels: 1_400_000, shadows: 0.5, triangles: 0.3, tankLod: 1, wisps: false, smoothSmoke: false, portraits: false },
+  { name: 'low', pixels: 1_000_000, shadows: 0, triangles: 0.2, tankLod: 2, wisps: false, smoothSmoke: false, portraits: false },
 ] satisfies Array<{
   name: string;
   /** Most pixels to draw. The picture is stretched to the window, and text stays sharp. */
@@ -28,6 +28,8 @@ export const QUALITY = [
   wisps: boolean;
   /** Blends between pictures of the smoke animation. */
   smoothSmoke: boolean;
+  /** The soldiers in the unit display breathe and look around. */
+  portraits: boolean;
 }>;
 
 /**

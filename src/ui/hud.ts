@@ -164,6 +164,7 @@ export class Hud {
       this.g.minimap.setScale(scale);
       this.console = this.g.cam.covered = plate.offsetHeight * scale;
       this.g.cam.clamp();
+      this.selection?.reset(); // its pictures need more or fewer pixels now
     });
     quality.onLowered = () => this.notice('Graphics lowered to keep the match smooth. You can change this in the settings', 'info', { face: sign('settings', '#c3ccd6') });
     this.card = new CommandCard(this.g, () => this.upgradesOpen, (msg) => this.answer(msg));
@@ -333,6 +334,7 @@ export class Hud {
     this.news.clear();
     this.bought.clear();
     this.selection.reset();
+    this.selection.prepare();
     preloadPortraits(this.g.skins[this.g.human]);
     this.tips = this.newTips();
     this.towerMine = false;
@@ -614,6 +616,7 @@ export class Hud {
     if (!this.g.paused && !this.end.isOpen) this.team.frame(dt);
     this.replay.frame(dt);
     this.marks.update();
+    if (!this.g.paused) this.selection.frame(dt);
     this.purse.frame(dt);
     this.acc += dt;
     if (this.acc < 0.1) {

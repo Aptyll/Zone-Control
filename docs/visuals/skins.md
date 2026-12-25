@@ -82,7 +82,7 @@ Draw calls (42) and script time (3 ms for the view) stay the same as without. No
 
 1. Write `art/forge/units/<name>.py` like `knight.py`: `MOVES_LIKE` names the unit, bones, clips and named points come from its script, and `LOOK` changes the materials. `armor.py` has the shapes that all knights share: plates with an edge of another metal, layered lames, ridged shells, stripes, hoops and shields. Build it with `python export.py <name> --res 1024 --spp 6` ([forge-units.md](forge-units.md#pipeline)).
 2. Look at it with `preview.py` from the camera of a match (`--view game`), and while it runs (`--clip run --t 0,.25,.5,.75`): large new parts like to cut through each other there. `python overlap.py <name>` finds such places in all movements in a second or two and says where to look. Then look at a group of them in the game.
-3. Add it to `SPECIALS`, give it a picture of head and shoulders in `specialFace` (`studio/style.ts`), and a pose for its [portrait](#portraits) in `ARMOR` (`portrait.py`).
+3. Add it to `SPECIALS`, give it a picture of head and shoulders in `specialFace` (`studio/style.ts`), and a pose for its [portrait](#portraits) in `ARMOR` (`portrait.py`). `python turn.py <name>` makes the map that lets it turn its head there.
 4. Add it to `SPECIALS` in `src/collection/catalog.ts`, so that players can get it, and run the check above. While you work on its shape, `node tools/skins/check.cjs http://localhost:5199 11,14,22 <name>` checks this one alone in a few seconds; an export for that is good enough with `--res 512 --spp 1`. A Howitzer cannot have one yet, because `siege/tankLayer.ts` draws it.
 
 ## Add a finish

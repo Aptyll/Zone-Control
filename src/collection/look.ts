@@ -4,15 +4,12 @@ import { TEAM_HUD as TEAM } from '../render/palette';
 import { finishOf } from '../render/three/forge/skins/finishes';
 import { skinNumber } from '../render/three/forge/skins/specials';
 import { UNIT_OF } from '../render/three/forge/skins/wardrobe';
-import { uiScale } from '../settings/uiScale';
+import { sharpness } from '../settings/uiScale';
 import { picture, unitPicture } from '../ui/portraits';
 import type { Item, SkinUnit } from './catalog';
 
 /** The color the player's units are shown in: that of the first player, as in a match against the computer. */
 export const myColor = (): string => TEAM[0];
-
-/** Pixels of a picture per HUD pixel. */
-const sharpness = (): number => Math.min(3, (window.devicePixelRatio || 1) * uiScale());
 
 /** Pictures taken so far, so that building a page again does not take them again. Each one can be in one place at a time. */
 const taken = new Map<string, HTMLCanvasElement>();

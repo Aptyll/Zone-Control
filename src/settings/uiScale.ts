@@ -22,6 +22,8 @@ export function scaleFor(choice: string, w: number, h: number): number {
 let scale = 1;
 /** How much the HUD is enlarged right now. Divide screen pixels by this to get HUD pixels. */
 export const uiScale = (): number => scale;
+/** Pixels that a picture in the HUD needs for each HUD pixel to be as sharp as the screen. */
+export const sharpness = (): number => Math.min(3, (window.devicePixelRatio || 1) * scale);
 
 /** Keeps the HUD at the chosen size. `onChange` runs now and whenever the size changes. */
 export function applyUiScale(hud: HTMLElement, onChange: (scale: number) => void): void {
