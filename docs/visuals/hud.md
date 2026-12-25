@@ -72,7 +72,8 @@ The partner's line (`src/team/line.ts`) sits at the top left, where the original
 - **Give every message a face**: the picture of the building or unit, a sign, or the player's octagon, in the color of its owner. Then most messages need no reading. White is news, yellow needs you, red is a loss.
 - **Say nothing that can be seen.** A building that finishes or comes under fire on the screen gets no message.
 - The same message again is counted ("Crimson lost a bunker to you ×2") and stays in its place, so repeated clicks cannot push out real news.
-- `at` is where it happened. Leave it out for a place the player has never seen, such as a bunker that somebody else destroyed in the fog.
+- `at` is where it happened. As long as the player has not looked there, Space goes to it and stands at the end of the line ([controls.md](../design/controls.md#groups-and-jumping)). Leave it out for a place the player has never seen, such as a bunker that somebody else destroyed in the fog.
+- Trouble in a place the player has not looked at stays 6.5 seconds instead of 3.4 and is the last to make room for others. Once seen, it goes.
 
 ## Icons
 

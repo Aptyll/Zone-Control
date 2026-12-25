@@ -79,7 +79,7 @@ export const ACTIONS: Action[] = [
   { id: 'down', label: 'Camera down', short: '', group: VIEW, key: 'ArrowDown', in: ['global'] },
   { id: 'zoomIn', label: 'Zoom in', group: VIEW, key: 'PageUp', in: ['global'] },
   { id: 'zoomOut', label: 'Zoom out', group: VIEW, key: 'PageDown', in: ['global'] },
-  { id: 'center', label: 'Center on selection', group: VIEW, key: ' ', in: ['global'] },
+  { id: 'center', label: 'Latest alert, or your selection', group: VIEW, key: ' ', in: ['global'] },
   { id: 'bases', label: 'Show your next bunker', short: 'Next bunker', group: VIEW, key: 'Backspace', in: ['global'] },
   { id: 'board', label: 'Scoreboard, or next unit type', short: 'Scores', group: VIEW, key: 'Tab', in: ['global'] },
   { id: 'mute', label: 'Mute sound', short: 'Sound', group: VIEW, key: 'U', in: ['global'] }, // M is Move, as in StarCraft II
