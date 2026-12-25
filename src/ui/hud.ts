@@ -159,9 +159,13 @@ export class Hud {
     this.selection = new SelectionPanel(this.g, this.el.selpanel, () => this.upgradesOpen, (e) => this.fillIcons(e));
     this.tabs = new GroupTabs(this.g, this.el.tabs, this.el.groups, () => this.group(), (id, e) => this.g.input.group(id, e), (e) => this.fillIcons(e));
     this.el.selpanel.addEventListener('pointerdown', (e) => {
-      const { type, struct } = (e.target as HTMLElement).closest<HTMLElement>('[data-type], [data-struct]')?.dataset ?? {};
-      if (e.button === 0 && type) this.g.narrow({ type: +type as UnitType }, e.shiftKey);
-      else if (e.button === 0 && struct) this.g.narrow({ struct: +struct }, e.shiftKey);
+      if (e.button !== 0) return;
+      const at = e.target as HTMLElement;
+      const { type, struct } = at.closest<HTMLElement>('[data-type], [data-struct]')?.dataset ?? {};
+      if (this.selection.single && !e.shiftKey) {
+        if (type || at.closest('.portrait')) this.g.input.find(e);
+      } else if (type) this.g.narrow({ type: +type as UnitType }, e.shiftKey);
+      else if (struct) this.g.narrow({ struct: +struct }, e.shiftKey);
     });
     this.buttons = new OrderButtons(this.g, this.el.cmdcard, (i) => this.playerName(i), {
       press: (c) => { this.press(c); this.renderConsole(); },
