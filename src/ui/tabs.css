@@ -5,6 +5,8 @@
 #tabs::before { border-bottom-right-radius: var(--r); }
 .tab { flex: none; display: flex; align-items: baseline; gap: 6px; width: var(--u); height: var(--tab); pointer-events: auto; text-align: left; white-space: nowrap; container: tab / inline-size; }
 .tab.slab { padding-left: 24px; color: #aeb8c2; --f1: #1c2126; --f2: #191d21; --f3: #171b1f; --hi: rgba(255, 255, 255, 0.07); --over1: #272d33; --over2: #22272c; --over3: #1f2429; }
+/* the only color on the face of a tab is red, also while it fades. It glows from above, or covers all of it (below) */
+.tab.slab { --wash: linear-gradient(color-mix(in srgb, #a3322d var(--lit), transparent), transparent); --tint: var(--wash); }
 .tab .ico { flex: none; align-self: flex-start; margin-top: 10px; color: #c6cfda; }
 .tab .icon { width: 21px; height: 21px; }
 .tab b { font: 700 20px/41px var(--font); color: #d5dce4; font-variant-numeric: tabular-nums; }
@@ -21,7 +23,7 @@
 @keyframes lead { from { --lead: 0%; } }
 .tab.on {
   --open: calc(-1 * var(--half)); --f1: #2b3239; --f2: #23292f; --f3: #1f2429; --over1: #2f363e; --over2: #262d33; --over3: #1f2429; --hi: rgba(255, 255, 255, 0.1); --lo: transparent; --lit: 0%; --ring: none;
-  --tint: linear-gradient(var(--you) 0 0) 0 0 / var(--lead) var(--thick) no-repeat, linear-gradient(color-mix(in srgb, var(--mood, var(--you)) var(--lit), transparent) 0 0);
+  --tint: linear-gradient(var(--you) 0 0) 0 0 / var(--lead) var(--thick) no-repeat, var(--wash);
 }
 .tab.on::before { animation: lead 0.18s var(--ease); }
 .tab.on > :is(b, b:empty + .name) { color: #fff; }
@@ -33,11 +35,11 @@
 .tab[data-mood='idle'] b { color: var(--warn); }
 .tab[data-mood='none'] .ico, .tab[data-mood='none'] .name { opacity: 0.45; }
 /* a bunker under fire that the player does not see: losing it can lose the match */
-.tab[data-mood='alarm'] { --mood: var(--alarm); --lit: 60%; animation: trouble 0.6s; }
+.tab[data-mood='alarm'] { --lit: 60%; --wash: linear-gradient(color-mix(in srgb, var(--alarm) var(--lit), transparent) 0 0); animation: trouble 0.6s; }
 .tab[data-mood='alarm'] .name { color: #f3dcd9; }
-/* soldiers in a fight that the player does not see: that is so half of the time, so it only glows from above. An open one keeps its own line */
-.tab[data-mood='fight'] { --lit: 62%; --glow: linear-gradient(color-mix(in srgb, #a3322d var(--lit), transparent), transparent); --tint: linear-gradient(#cf5d55 0 0) 0 0 / 100% var(--thick) no-repeat, var(--glow); }
-.tab.on[data-mood='fight'] { --tint: linear-gradient(var(--you) 0 0) 0 0 / var(--lead) var(--thick) no-repeat, var(--glow); }
+/* soldiers dying where the player does not look: new ones come for free, so it only glows from above. An open one keeps its own line */
+.tab[data-mood='fight'] { --lit: 62%; }
+.tab[data-mood='fight']:not(.on) { --tint: linear-gradient(#cf5d55 0 0) 0 0 / 100% var(--thick) no-repeat, var(--wash); }
 .tab[data-tab='5'][data-mood='none'] { display: none; }
 /* nothing is selected, so they end below, too */
 #tabs:has(~ #selpanel.hidden) > [data-cut~='tr'] { --br: var(--cut); }
