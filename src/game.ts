@@ -28,6 +28,8 @@ import { SignalMarks } from './team/signals';
 
 /** Frames in a row that may fail before the game gives up and offers a reload. */
 const BROKEN_FRAMES = 30;
+/** While a match is played again to catch up, the world is drawn this often, in milliseconds. */
+const CATCH_UP_PICTURE_MS = 500;
 
 export interface GameOptions {
   difficulty: Difficulty;
@@ -72,6 +74,9 @@ export class Game {
   private acc = 0;
   private dpr = window.devicePixelRatio;
   private last = 0;
+  /** When the world was last drawn, and whether the last frame was spent on catching up with an online match. */
+  private drawnAt = 0;
+  private caughtUp = false;
   private raf = 0;
   pings: Array<{ x: number; y: number; age: number; color: string }> = [];
   /** What the human and their partner are pointing at. */
@@ -330,14 +335,23 @@ export class Game {
     this.pings = this.pings.filter((p) => p.age < 1.5);
     this.signals.update(this.paused ? 0 : dt);
     this.scenario?.update?.(live ? dt : 0);
-    this.render(alpha, dt);
+    // on a computer with slow graphics, drawing every step of the way would double the wait
+    const catchingUp = this.playing && !!this.online && this.online.catchingUp !== null;
+    if (!catchingUp || now - this.drawnAt > CATCH_UP_PICTURE_MS) {
+      this.render(alpha, dt);
+      this.drawnAt = performance.now();
+    }
     this.recorder?.update();
     this.hud?.update(dt);
     this.audio?.update();
     const work = performance.now() - t0;
     this.frameMs = this.frameMs * 0.9 + work * 0.1;
-    if (this.playing && !this.paused) this.frames.add(gap, work, sm);
-    if (live) quality.frame(gap);
+    // long frames are on purpose while catching up, and must not count as slow graphics; nor may the first gap after it
+    if (!catchingUp && !this.caughtUp) {
+      if (this.playing && !this.paused) this.frames.add(gap, work, sm);
+      if (live) quality.frame(gap);
+    }
+    this.caughtUp = catchingUp;
   }
 
   /** Runs after each simulation step: consumes events and prunes dead selections. */
