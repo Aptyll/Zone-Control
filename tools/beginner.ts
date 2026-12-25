@@ -27,7 +27,7 @@ const maxMin = Number(arg('max', '60'));
 const think = Number(arg('think', '15'));
 
 /** One tile further in each time, starting next to home: what a beginner reading the tile symbols would try. */
-const SITES: Array<[number, number]> = [[1, 6], [2, 6], [2, 5], [3, 6], [3, 5], [3, 4]];
+const SITES: Array<[number, number]> = [[2, 6], [1, 5], [2, 5], [3, 6], [3, 5], [3, 4]];
 
 function play(seed: number): string {
   const w = new World({ seed, humanPlayer: true, mode });
