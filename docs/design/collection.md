@@ -13,7 +13,7 @@ Noah, 2026-12-24: "a profile picture and maybe a loot system where you can colle
 | 34 profile pictures: soldiers, pieces of armor, things of the arena, and insignia for 11 milestones | Built. See [Profile pictures](#profile-pictures) |
 | Eight backgrounds: what stands around the arena behind the main menu | Built ([../visuals/backgrounds.md](../visuals/backgrounds.md)) |
 | In online matches everybody sees the skins and pictures of the others | Built |
-| Special skins with their own armor, as legendary items | Three are built: the Knight Trooper, the Knight Raider and the Knight Brute ([../visuals/skins.md](../visuals/skins.md#special-skins)) |
+| Special skins with their own armor, as legendary items | Four are built, so a whole army of soldiers can match: the Knight Trooper, the Knight Raider, the Knight Brute and the Knight Sniper ([../visuals/skins.md](../visuals/skins.md#special-skins)) |
 
 ## Rules
 

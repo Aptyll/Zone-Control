@@ -12,13 +12,13 @@ MOVES_LIKE = 'sniper'
 LOOK = {**KNIGHT, 'dark': dict(col='#2f3038')}
 
 # the shield, from its top edge at the neck down to its point: (along, half width)
-SHIELD = [(0, .285), (-.10, .332), (-.24, .325), (-.39, .268), (-.54, .180), (-.68, .088), (-.79, .004)]
+SHIELD = [(0, .208), (-.055, .262), (-.160, .272), (-.310, .218), (-.480, .147), (-.645, .073), (-.780, .004)]
 
 
 def shield(B):
-    S = Shield(B, 'torso', SHIELD, ridge=.050, crown=.035, at=(-.225, 0, .583), r=turned((0, 52, 0), (0, 0, 90)))  # it falls away at 38 degrees
+    S = Shield(B, 'torso', SHIELD, ridge=.050, crown=.020, at=(-.235, 0, .585), r=turned((0, 48, 0), (0, 0, 90)))  # it falls away at 42 degrees
     S.front('paint', back=.026)
-    S.rim([(.258, .006), (.290, -.022)], .046, .028, .036, 'metal')
+    S.rim([(.188, .008), (.232, -.020)], .042, .028, .036, 'metal')
     S.patch(lambda u: .25 + .16 * abs(u), lambda u: .39 + .16 * abs(u), 'white')  # one broad chevron: with two thin ones it looked like a striped fish from above
 
 
@@ -56,7 +56,7 @@ def helm(B):
     h = 'head'
     B.lathe(h, [(-.07, .08), (.05, .09)], 'dark', n=10)
     # the skull is steel below the brow and painted above it, where it runs back to a point
-    for mat, rows in (('metal', ((-.055, 0, .148, .164, .148), (.092, 0, .166, .188, .166))), ('paint', ((.080, 0, .168, .190, .168), (.140, -.010, .152, .184, .154), (.196, -.034, .112, .158, .118), (.244, -.066, .062, .108, .068), (.282, -.112, .010, .024, .010)))):
+    for mat, rows in (('metal', ((-.055, 0, .148, .158, .148), (.092, 0, .166, .174, .166))), ('paint', ((.080, 0, .168, .176, .168), (.140, -.008, .152, .168, .154), (.196, -.030, .112, .144, .118), (.244, -.060, .062, .098, .068), (.282, -.100, .010, .022, .010)))):
         rings = []
         for z, x, f, b, w in rows:
             ring = []
@@ -67,7 +67,7 @@ def helm(B):
             rings.append(ring)
         B.loft(h, rings, mat, bevel=.009)
     # a brass ridge from the brow over the point to the neck
-    B.prism(h, [(.182, .095), (.166, .146), (.096, .216), (.006, .268), (-.110, .302), (-.182, .238), (-.206, .160), (-.206, .095), (-.180, .095), (-.176, .150), (-.150, .216), (-.104, .262), (-.005, .235), (.074, .190), (.138, .130), (.150, .095)], .024, 'brass', plane='xz', bevel=.003)
+    B.prism(h, [(.182, .095), (.166, .146), (.096, .216), (.010, .268), (-.098, .302), (-.166, .238), (-.188, .160), (-.190, .095), (-.164, .095), (-.160, .150), (-.136, .216), (-.092, .262), (-.002, .235), (.074, .190), (.138, .130), (.150, .095)], .024, 'brass', plane='xz', bevel=.003)
     for k in range(2):
         B.arc(h, .186 + k * .014, 208, 332, .040, .018, 'metal', at=(-.012, 0, -.030 - k * .030), r=(0, 90, 0), seg=6, bevel=.003)
     for s in (1, -1):
@@ -96,7 +96,7 @@ def limbs(B):
         # ---- shoulder: two small lames that sweep back
         B.lathe(p, [(-.10, .065), (-.01, .085), (.030, .070)], 'dark', n=10)
         lame = [(.120, -.055), (.105, .080), (-.060, .150), (-.200, .160), (-.150, .040), (-.125, -.060)]
-        for z, tilt, y, mat in ((.036, -46, .034, 'metal'), (.086, -26, .0, 'paint')):
+        for z, tilt, y, mat in ((.036, -46, .034, 'metal'), (.086, -26, .0, 'paint2')):
             plate(B, p, lame, .030, mat, at=(0, y, z), r=(tilt, 0, 0), side=s, bevel=.007, rim=.010)
         # ---- arm
         B.lathe(u, [(.04, .066), (-.05, .076), (-.20, .068), (-.30, .058)], 'dark', n=10)
