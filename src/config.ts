@@ -540,7 +540,7 @@ export const AI_PARTNER = {
    * soldiers' worth there, they need `handful` times that strength. It then saves the rest and comes back with a new
    * army, instead of sending in soldiers one by one.
    */
-  lostArmy: 0.6,
+  lostArmy: 0.7,
   lostFight: 0.6,
   handful: 1.5,
   fightRadius: 40,
@@ -549,7 +549,7 @@ export const AI_PARTNER = {
   /** Asked to pull back, it goes home for this long and starts no attack for that long. */
   pullBack: 6,
   restAfter: 30,
-  /** Its own signals: the shortest time between any two, and between two of a kind. */
+  /** Its own signals: the shortest time between any two, except when it falls back, and between two of a kind. */
   talkGap: 8,
   sayAgain: { look: 60, attack: 75, defend: 60, going: 45, retreat: 30 },
   /** It asks for help when the attackers are worth this many times its own army. */

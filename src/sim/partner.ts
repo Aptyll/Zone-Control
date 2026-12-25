@@ -280,7 +280,7 @@ export class Teamwork {
   }
 
   private tell(w: World, kind: SignalKind, x: number, y: number): boolean {
-    if (w.tick - this.lastTalk < AI_PARTNER.talkGap * SIM_HZ) return false;
+    if (kind !== 'retreat' && w.tick - this.lastTalk < AI_PARTNER.talkGap * SIM_HZ) return false;
     if (w.tick - (this.lastSaid.get(kind) ?? -Infinity) < AI_PARTNER.sayAgain[kind] * SIM_HZ) return false;
     this.lastTalk = w.tick;
     this.lastSaid.set(kind, w.tick);
