@@ -82,7 +82,7 @@ Draw calls (42) and script time (3 ms for the view) stay the same as without. No
 
 1. Write `art/forge/units/<name>.py` like `knight.py`: `MOVES_LIKE` names the unit, bones, clips and named points come from its script, and `LOOK` changes the materials. `armor.py` has the shapes that all knights share: plates with an edge of another metal, layered lames, ridged shells, stripes, hoops and shields. Build it with `python export.py <name> --res 1024 --spp 6` ([forge-units.md](forge-units.md#pipeline)).
 2. Look at it with `preview.py` from the camera of a match (`--view game`), and while it runs (`--clip run --t 0,.25,.5,.75`): large new parts like to cut through each other there. `python overlap.py <name>` finds such places in all movements in a second or two and says where to look. Then look at a group of them in the game.
-3. Add it to `SPECIALS`, and give it a picture of head and shoulders in `specialFace` (`studio/style.ts`).
+3. Add it to `SPECIALS`, give it a picture of head and shoulders in `specialFace` (`studio/style.ts`), and a pose for its [portrait](#portraits) in `ARMOR` (`portrait.py`).
 4. Add it to `SPECIALS` in `src/collection/catalog.ts`, so that players can get it, and run the check above. While you work on its shape, `node tools/skins/check.cjs http://localhost:5199 11,14,22 <name>` checks this one alone in a few seconds; an export for that is good enough with `--res 512 --spp 1`. A Howitzer cannot have one yet, because `siege/tankLayer.ts` draws it.
 
 ## Add a finish
@@ -90,4 +90,19 @@ Draw calls (42) and script time (3 ms for the view) stay the same as without. No
 1. Add it to `FINISHES`. Start from a similar one, and look at it on all six units in the lab.
 2. For a new pattern, write a function in `art/collection/patterns.py`, add it at the end of `PATTERNS` there and in `finishes.ts`, and run the script (needs numpy and pillow). A test checks that the two lists agree.
 3. Run the check above.
-4. Add it to the catalog, so that players can get it.
+4. Add it to the catalog, so that players can get it, and render its [portraits](#portraits).
+
+## Portraits
+
+The console shows a soldier in the skin its owner chose, and so do messages and tips. These pictures are rendered in Blender like those of the standard look ([forge-units.md](forge-units.md#portraits)): finer models, a face, better light. A test asks for one for every skin and unit in the catalog. For a new finish, or after changing the numbers of one:
+
+```
+npx tsx tools/finishes.ts /tmp/finishes.json        # the numbers and patterns of the game, for Blender
+cd art/forge/units
+python portrait.py --wear <name> --res 320 --spp 24   # all six units, about a minute each on two processor cores
+```
+
+- `--wear ivory,frost` does several, `--wear all --missing` everything that has no picture yet, and a unit's name in front (`portrait.py brute --wear frost`) only that one. `--res 160 --spp 8 --out /tmp/draft` is a quick look.
+- `wear.py` there dresses the model. It is `dress.ts` once more for Blender: the same table, the same pattern file, laid on from the side a surface faces in the rest pose. **Change a rule in one and you have to change it in the other.** What is polished in the numbers is really polished here, so silver mirrors the hall.
+- The special skins have a pose, a lamp and calmer steel of their own (`ARMOR` and `CALM` in `portrait.py`), because their pale plates and plumes would be white in the light that dark armor needs.
+- The files are in `public/forge/units/portraits/skins/`, about 24 KB each. A player only downloads those that somebody in the match wears.

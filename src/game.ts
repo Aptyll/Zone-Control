@@ -584,7 +584,7 @@ export class Game {
     if (!this.scenario && !this.replay) this.hud?.tips.onEvent(ev, this.world);
     switch (ev.t) {
       case 'death': {
-        if (my(ev.owner) && ev.type === UT.Builder && ev.killer >= 0) this.hud?.notice('Your Builder died. A new one comes free in a few seconds', 'warn', { key: 'builderDied', face: aboutSoldier(UT.Builder, ev.owner), at: ev });
+        if (my(ev.owner) && ev.type === UT.Builder && ev.killer >= 0) this.hud?.notice('Your Builder died. A new one comes free in a few seconds', 'warn', { key: 'builderDied', face: aboutSoldier(this, UT.Builder, ev.owner), at: ev });
         const soldier = UNIT_STATS[ev.type].supply > 0;
         if (!soldier) this.showEarned(ev.x, ev.y - 0.6, ev.killer, ev.bounty);
         const paid = soldier && my(ev.killer) && ev.bounty > 0;
@@ -786,7 +786,7 @@ export class Game {
       case 'spawn':
         if (my(ev.owner) && ev.type === UT.Howitzer && !this.toldDeploy) {
           this.toldDeploy = true;
-          this.hud?.notice(`Howitzer ready, already deployed. Press ${keyLabel(keyFor('deploy'))} to pack it up and drive`, 'good', { face: aboutSoldier(UT.Howitzer, ev.owner), at: ev });
+          this.hud?.notice(`Howitzer ready, already deployed. Press ${keyLabel(keyFor('deploy'))} to pack it up and drive`, 'good', { face: aboutSoldier(this, UT.Howitzer, ev.owner), at: ev });
         }
         break;
       case 'error':

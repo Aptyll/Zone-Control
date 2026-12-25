@@ -206,7 +206,7 @@ export class Hud {
       if (!first) this.g.repaint();
       first = false;
     });
-    preloadPortraits();
+    preloadPortraits(this.g.skins[this.g.human]);
   }
 
   readPalette(): void {
@@ -333,6 +333,7 @@ export class Hud {
     this.news.clear();
     this.bought.clear();
     this.selection.reset();
+    preloadPortraits(this.g.skins[this.g.human]);
     this.tips = this.newTips();
     this.towerMine = false;
     this.towerFor = 0;
@@ -437,7 +438,7 @@ export class Hud {
     if (s === 'partner') return aboutPlayer(world.partners(human)[0]?.id ?? human);
     if ('sign' in s) return sign(s.sign, '#c6cfda');
     if ('nuke' in s) return sign('nuke', TEAM[s.owner]);
-    if ('owner' in s) return 'unit' in s ? aboutSoldier(s.unit, s.owner) : aboutBuilding(s.struct, s.owner);
+    if ('owner' in s) return 'unit' in s ? aboutSoldier(this.g, s.unit, s.owner) : aboutBuilding(s.struct, s.owner);
     const foe = world.players.find((p) => p.alive && !world.allied(p.id, human));
     return { picture: s.show, color: TEAM[s.foe && foe ? foe.id : human] };
   }

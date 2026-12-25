@@ -1,4 +1,6 @@
+import { wornBy } from '../collection/look';
 import { ST, type StructType, type UnitType } from '../config';
+import type { Game } from '../game';
 import { TEAM_HUD as TEAM } from '../render/palette';
 import type { SignalKind, Structure } from '../sim/entities';
 import { signalIcon } from '../team/wheel';
@@ -11,11 +13,11 @@ import './news.css';
 export type NoticeKind = 'info' | 'good' | 'warn' | 'bad' | 'big';
 
 /** What a message is about, in its owner's color. It stands in front of the words, so most messages need no reading. */
-export type Face = { picture: PictureName; color: string; ring?: number } | { icon: IconName; color: string } | { player: string; signal?: SignalKind };
+export type Face = { picture: PictureName; color: string; ring?: number; skin?: string } | { icon: IconName; color: string } | { player: string; signal?: SignalKind };
 export const aboutBuilding = (type: StructType, owner: number): Face => ({ picture: structPicture(type), color: TEAM[owner] });
 /** One that stands: a bunker has the sign of its soldiers on the roof. */
 export const aboutStructure = (s: Structure): Face => ({ picture: structPicture(s.type, s.elite), color: TEAM[s.owner], ring: s.type === ST.Bunker ? s.ring : -1 });
-export const aboutSoldier = (type: UnitType, owner: number): Face => ({ picture: unitPicture(type), color: TEAM[owner] });
+export const aboutSoldier = (g: Game, type: UnitType, owner: number): Face => ({ picture: unitPicture(type), color: TEAM[owner], skin: wornBy(g, owner, type) });
 export const aboutPlayer = (id: number, signal?: SignalKind): Face => ({ player: TEAM[id], signal });
 export const sign = (name: IconName, color: string): Face => ({ icon: name, color });
 
@@ -42,7 +44,7 @@ export function drawFace(face: Face, size = FACE.news): Element {
   e.className = 'notice-face';
   if ('picture' in face) {
     e.dataset.of = showsSoldier(face.picture) ? 'soldier' : 'building';
-    e.append(picture(face.picture, face.color, size, face.ring));
+    e.append(picture(face.picture, face.color, size, face));
   } else if ('icon' in face) {
     e.style.color = face.color;
     e.innerHTML = icon(face.icon);

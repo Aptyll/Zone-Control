@@ -2,10 +2,11 @@ import type { UnitType } from '../config';
 import type { Game } from '../game';
 import { TEAM_HUD as TEAM } from '../render/palette';
 import { finishOf } from '../render/three/forge/skins/finishes';
+import { skinNumber } from '../render/three/forge/skins/specials';
 import { UNIT_OF } from '../render/three/forge/skins/wardrobe';
 import { uiScale } from '../settings/uiScale';
 import { picture, unitPicture } from '../ui/portraits';
-import { SKIN_UNITS, type Item, type SkinUnit } from './catalog';
+import type { Item, SkinUnit } from './catalog';
 
 /** The color the player's units are shown in: that of the first player, as in a match against the computer. */
 export const myColor = (): string => TEAM[0];
@@ -29,7 +30,7 @@ export function skinPicture(game: Game, unit: SkinUnit, finish: string | undefin
     const sharp = sharpness();
     const size = [Math.round(width * sharp), Math.round(height * sharp)] as const;
     const key = [unit, finish, myColor(), ...size, face].join();
-    if (!taken.has(key)) taken.set(key, studio.picture(unit, finish, myColor(), ...size, face ? 'face' : 'body'));
+    if (!taken.has(key)) taken.set(key, studio.picture(unit, finish, myColor(), ...size, face));
     el.append(taken.get(key)!);
     return el;
   }
@@ -43,28 +44,16 @@ export function skinPicture(game: Game, unit: SkinUnit, finish: string | undefin
   return el;
 }
 
-/** Pictures for the console, apart from those above, so neither takes a picture away from the other. */
-const drafted = new Map<string, HTMLCanvasElement>();
-
-/**
- * A soldier of this player for the console, `size` HUD pixels square: its portrait, or how it looks in the skin that its
- * owner chose.
- */
-export function soldierPicture(game: Game, type: UnitType, owner: number, size: number): HTMLCanvasElement {
-  const color = TEAM[owner];
-  const unit = SKIN_UNITS.find((u) => UNIT_OF[u] === type);
-  const finish = unit && game.skins[owner]?.[unit];
-  const { studio } = game.view;
-  if (!finish || !studio?.isReady) return picture(unitPicture(type), color, size);
-  const px = Math.round(size * sharpness());
-  const key = [unit, finish, color, px].join();
-  let c = drafted.get(key);
-  if (!c) {
-    drafted.set(key, (c = studio.picture(unit, finish, color, px, px, 'console')));
-    c.style.cssText = `width:${size}px;height:${size}px`;
-  }
-  return c;
+/** The skin of this player's units of a kind, or '' for the standard look. */
+export function wornBy(game: Game, owner: number, type: UnitType): string {
+  const unit = unitPicture(type) as SkinUnit;
+  const skin = game.skins[owner]?.[unit];
+  return skin && skinNumber(unit, skin) ? skin : ''; // online, others may have one from a newer version
 }
+
+/** A soldier of this player for the console, `size` HUD pixels square, in the skin that its owner chose. */
+export const soldierPicture = (game: Game, type: UnitType, owner: number, size: number): HTMLCanvasElement =>
+  picture(unitPicture(type), TEAM[owner], size, { skin: wornBy(game, owner, type) });
 
 /** One to three small diamonds: how rare an item is. */
 export function tierMark(tier: Item['tier']): string {

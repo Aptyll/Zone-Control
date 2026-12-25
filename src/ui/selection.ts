@@ -103,7 +103,7 @@ export class SelectionPanel {
 
   /** Builds the panel for something of this player, unless it already shows that. `columns`: see buildings. */
   private show(what: string, owner: number, html: () => string, columns = 0): void {
-    const key = `${owner} ${what} ${columns} ${Object.values(this.g.skins[owner] ?? {})} ${this.g.view.studio?.isReady}`; // the studio takes the pictures of skins
+    const key = `${owner} ${what} ${columns} ${Object.values(this.g.skins[owner] ?? {})}`;
     if (key === this.built) return;
     this.built = key;
     this.body.innerHTML = html();
@@ -118,7 +118,7 @@ export class SelectionPanel {
     this.fillIcons(this.body);
     const color = TEAM[owner];
     for (const e of this.find('[data-face]')) e.prepend(soldierPicture(this.g, +e.dataset.face! as UnitType, owner, FACE));
-    for (const e of this.find('[data-picture]')) e.prepend(picture(e.dataset.picture as PictureName, color, FACE, +e.dataset.ring!));
+    for (const e of this.find('[data-picture]')) e.prepend(picture(e.dataset.picture as PictureName, color, FACE, { ring: +e.dataset.ring! }));
     for (const c of this.find('.post canvas')) c.removeAttribute('style'); // the style sheet fits these into their slabs
   }
 
