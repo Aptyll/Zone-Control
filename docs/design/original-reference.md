@@ -176,7 +176,8 @@ What gets shot when nobody gives an attack order. The map file changes none of t
   Among equals, the nearest.
 - **How long:** until the target dies, leaves weapon range or goes out of sight, or something higher on the list comes into range. A closer enemy of the same kind is no reason to change.
 - **Joining in:** soldiers that stand idle or attack-move join the fight of a soldier next to them, also when the enemy is still out of their own sight, and look farther for a second after being hit. Soldiers on Hold do not. How far this reaches (`COMBAT.helpRadius`, `COMBAT.alertSight`) is our guess, because the file does not hold it.
-- An attack order on one enemy overrides all of this until that enemy is dead.
+- **Going back:** a soldier that stands idle goes after an enemy, and afterwards walks back to the spot where it stood. It gives up 12 U away from there, and then looks for nobody until it is within 6 U of it again. That idle units give up at some distance, return, and first ignore everybody is StarCraft II's rule ([Acquire Leash Radius and Acquire Leash Reset Radius](https://sc2mapster.wiki.gg/wiki/Data/Units)) [Base]. That they also return after a kill is how we know the game, without a source. Both distances (`COMBAT.idleLeash`, `COMBAT.leashReset`) are our guess. Soldiers with an order stay where it took them.
+- An attack order on one enemy overrides all of this until that enemy is dead. Ours also follow it where nobody on their side sees it; whether StarCraft II's units do is unconfirmed.
 
 ## Where we still differ
 
