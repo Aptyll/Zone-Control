@@ -258,8 +258,7 @@ export class Hud {
 
   /** The main menu. */
   showStart(): void {
-    this.g.endScenario();
-    this.g.playing = false;
+    this.g.showStage();
     this.endShown = false;
     this.hideOverlay();
     this.match.close();
@@ -610,6 +609,7 @@ export class Hud {
   // ------------------------------------------------------------------ per-frame update
 
   update(dt: number): void {
+    this.menu.update();
     if (!this.g.playing) return;
     this.marks.update();
     this.acc += dt;

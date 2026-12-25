@@ -15,6 +15,7 @@ import { World, byOwner, isInstant, type Command } from './sim/world';
 import { AIController, levelFor } from './sim/ai';
 import { FrameLog } from './perf/frameLog';
 import { FX } from './render/three/combat/style';
+import { Camp, type Stage } from './menu/stage';
 import type { OnlineMatch } from './net/session';
 import { keyFor, keyLabel } from './settings/keys';
 import { report } from './report';
@@ -89,6 +90,8 @@ export class Game {
   options: GameOptions;
   /** One controller per computer player (players whose isAI flag is set when the match starts). */
   ais: AIController[] = [];
+  /** What is to be seen behind the main menu, until a match starts. */
+  private stage: Stage | null = null;
 
   constructor(canvas: HTMLCanvasElement, minimapCanvas: HTMLCanvasElement, options: GameOptions) {
     this.options = options;
@@ -136,6 +139,7 @@ export class Game {
   resetCamera(): void {
     const [hx, hy] = this.world.starts[this.human];
     const mid = MAP.size / 2;
+    this.cam.shot = null;
     this.cam.zoom = this.cam.startZoom;
     this.cam.look(hx + Math.sign(mid - hx) * 14, hy + Math.sign(mid - hy) * 10); // home, the partner next door, and the way to the enemies
   }
@@ -213,7 +217,29 @@ export class Game {
     return this.commanded.find((p) => w.players[p].alive) ?? this.human;
   }
 
+  /** Leaves the match, if there is one, for something to look at behind the menu: the player's camp, or what a page brings along. */
+  showStage(stage?: Stage): void {
+    this.endScenario();
+    this.playing = false;
+    if (!stage && this.stage instanceof Camp) return;
+    this.ais = [];
+    this.stage = stage ?? new Camp(this.cam, this.view.name === 'three');
+    this.setWorld(this.stage.world);
+  }
+
   private show(world: World): void {
+    this.stage = null;
+    this.setWorld(world);
+    this.resetCamera();
+    this.frames.clear();
+    quality.matchStarted();
+    this.hud?.onRestart();
+    this.audio?.setPaused(false);
+    this.audio?.begin();
+    this.playing = true;
+  }
+
+  private setWorld(world: World): void {
     this.world = world;
     setPalette(world.mode, world.corners);
     this.view.setWorld(this.world);
@@ -225,8 +251,6 @@ export class Game {
     this.subgroup = null;
     this.effects.n = 0;
     this.upgradesFor = this.human;
-    this.frames.clear();
-    quality.matchStarted();
     this.effects.rings = [];
     this.effects.burns = [];
     this.effects.texts = [];
@@ -238,12 +262,7 @@ export class Game {
     this.signals.clear();
     this.acc = 0;
     this.paused = false;
-    this.resetCamera();
     this.input.setMode({ kind: 'normal' });
-    this.hud?.onRestart();
-    this.audio?.setPaused(false);
-    this.audio?.begin();
-    this.playing = true;
   }
 
   start(): void {
@@ -329,7 +348,7 @@ export class Game {
       sm = performance.now() - s0;
       this.simMs = this.simMs * 0.9 + sm * 0.1;
     }
-    const alpha = live ? Math.min(1, this.acc * SIM_HZ) : 1;
+    const alpha = this.stage ? this.stage.update(dt, this.input.pointed) : live ? Math.min(1, this.acc * SIM_HZ) : 1;
     this.effects.update(this.paused ? 0 : dt);
     for (const p of this.pings) p.age += dt;
     this.pings = this.pings.filter((p) => p.age < 1.5);
@@ -651,7 +670,7 @@ export class Game {
 
   /** Once the human's whole team is out (or with ?nofog) the whole map is revealed for spectating. */
   get revealAll(): boolean {
-    return this.noFog || this.teamOut;
+    return this.noFog || this.stage !== null || this.teamOut;
   }
 
   /** True when neither the human nor a partner is left. */
