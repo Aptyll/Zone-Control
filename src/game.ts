@@ -234,6 +234,11 @@ export class Game {
     if (this.sharePartner >= 0) this.act({ t: 'share', player: this.human, on: !this.world.players[this.human].sharing });
   }
 
+  /** Without bunkers of their own, the human leads the army of a computer partner from now on. */
+  takeCommand(): void {
+    this.act({ t: 'takeOver', player: this.human });
+  }
+
   /** Every player the human commands, the human first. */
   get commanded(): number[] {
     return this.world.players.filter((p) => this.mine(p.id)).map((p) => p.id).sort((a, b) => Number(b === this.human) - Number(a === this.human));
@@ -431,7 +436,7 @@ export class Game {
     for (const ev of w.events) if (!this.scenario?.onEvent?.(ev)) this.onEvent(ev);
     w.events.length = 0;
     this.scenario?.afterStep?.(w);
-    const p = w.players[this.human];
+    const p = w.players[this.commanded.find((i) => w.players[i].alive) ?? this.human];
     if (p.alive) this.audio?.supply(p.supplyUsed, p.supplyCap);
     if (w.tick === 1 && !this.scenario && allMatches().length >= EXPERT.afterMatches) this.act({ t: 'expert', player: this.human });
     for (const id of this.selection) if (!w.units[id].alive || !this.may(w.units[id].owner) || w.units[id].inside >= 0) this.selection.delete(id);
@@ -608,11 +613,14 @@ export class Game {
       case 'command': {
         if (ev.player === me || !this.world.allied(ev.player, me)) break;
         const name = this.playerName(ev.player);
-        if (ev.by === me) {
-          this.hud?.notice(`${name} left. You command both armies now, and all their minerals`, 'big', { face: aboutPlayer(ev.player) });
-          this.audio?.command();
-        } else this.hud?.notice(`${name}'s army has its own commander again`, 'good', { face: aboutPlayer(ev.player) });
+        const { players } = this.world;
         this.clearSelection();
+        if (ev.by === me) {
+          const now = players[me].alive ? 'You command both armies now, and all their minerals' : `You command ${name}'s army now`;
+          this.hud?.notice(players[ev.player].isAI ? now : `${name} left. ${now}`, 'big', { face: aboutPlayer(ev.player) });
+          this.audio?.command();
+          if (!players[me].alive) this.selectArmy(); // it is the only one now, and this shows it
+        } else this.hud?.notice(`${name}'s army has its own commander again`, 'good', { face: aboutPlayer(ev.player) });
         break;
       }
       case 'share':
@@ -640,6 +648,7 @@ export class Game {
         const partner = ev.player !== me && this.world.allied(ev.player, me);
         if (ev.player !== me) {
           this.hud?.notice(`${this.playerName(ev.player)} has been eliminated${partner && ev.shared > 0 ? ` and left you ${ev.shared} minerals` : ''}`, partner ? 'bad' : 'big', { face: aboutPlayer(ev.player) });
+          if (my(ev.player) && this.fallen) this.hud?.onFall();
         } else if (!this.fallen) {
           this.hud?.notice('Your own bunkers are gone. You still command the army of your partner', 'bad', { face: aboutPlayer(me) });
         } else this.hud?.onFall();
@@ -930,7 +939,7 @@ export class Game {
       this.action(name);
       return true;
     }
-    if (this.world.players[this.human].alive) {
+    if (!this.fallen) {
       this.hint(nobody);
       this.audio?.error();
     }
