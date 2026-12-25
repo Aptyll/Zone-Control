@@ -23,7 +23,7 @@
 body.tut-active #notices { top: calc(var(--tut-card, 160px) + 72px); }
 body.tut-active #modebar { top: calc(var(--tut-card, 160px) + 22px); }
 /* one opponent and one lesson at a time: the scoreboard waits for a real match */
-body.tut-active #players { display: none; }
+body.tut-active #scoreboard { display: none; }
 
 #tut-root { position: absolute; inset: 0; pointer-events: none; z-index: 5; font-family: var(--tut-font); }
 #tut-root .hidden { display: none !important; }
@@ -123,13 +123,3 @@ kbd.tut-key {
 .tut-btn:hover { background: var(--key-hover); }
 .tut-btn.primary { background: var(--tut-success); color: #0b0e13; }
 .tut-btn.primary:hover { filter: brightness(1.1); }
-
-/* Start screen entry (rendered by hud.ts; styled here so all tutorial looks stay in one file). */
-.tut-entry {
-  display: flex; align-items: center; gap: 14px; margin: 14px auto 4px; padding: 12px 16px; max-width: 520px;
-  border-radius: 3px; border: 1px solid var(--seam); background: var(--key); text-align: left;
-}
-.tut-entry.fresh { box-shadow: inset 3px 0 0 var(--tut-success); }
-.tut-entry-text { flex: 1; font: 600 16px/1.35 var(--tut-font); color: var(--tut-text); }
-.tut-entry-text b { display: block; font: 700 18px var(--tut-font); color: var(--tut-accent); }
-.tut-entry.fresh .tut-entry-text b { color: var(--tut-success); }

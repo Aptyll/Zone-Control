@@ -1,21 +1,32 @@
 # HUD and screens: the Light Lines look
 
-How the console, minimap, scoreboard and full screens look, and how to add to them. The layout follows the original game's (bottom console, minimap at bottom left with the clock above, group tabs, selection panel, 5 by 3 command grid, resources and Scoreboard button at top right). **Do not move those parts without asking Noah.** All art is our own.
+How the console, minimap, scoreboard and full screens look, and how to add to them. The layout follows the original game's (bottom console, minimap at bottom left with the clock above, group tabs, selection panel, 5 by 3 command grid, resources and scoreboard at top right). **Do not move those parts without asking Noah.** All art is our own.
 
 ## The idea
 
 The HUD is made of the same things as the arena floor: satin gray plates, dark seams and thin inlaid lines. It is dim and still, so units and team colors stay the brightest things on screen.
 
+**Aim for an invisible interface** (Noah, 2026-12-25). Show only what the player needs at that moment, and take away the rest: no text that good players would call redundant, no background where a number can stand on the battlefield by itself, and nothing that changes size while it is in use. The resources at the top right are the model: two pictures and two numbers, no plate, each in a slot as wide as it can get, so nothing moves when a number changes. How many nukes are ready stands on the Builder's nuke button, like in the original.
+
 ## Rules
 
 1. **Plates.** `--plate` fill, `--seam` edge, one inner line in `--line`, 3 pixel corners. No glow, no blur, no bevels.
 2. **Your color means yours.** `--you` is the player's team color, set by `hud.ts` on the HUD root. Use it only for what is active or belongs to the player: the open tab, a chosen option, your symbols, the main button.
-3. **Other colors keep one meaning.** Mineral blue is a price, green is good or healthy, red is danger, yellow asks for attention (an idle builder, full supply).
+3. **Other colors keep one meaning.** Mineral blue is a price, green is good or healthy, red is danger, yellow asks for attention (an idle builder).
 4. **One main button per choice** (`.big-btn`). It has the cut corners of a bunker roof and the team color. Everything else is a quiet `.ghost-btn`.
-5. **A player is an octagon** in their team color, on the scoreboard, mode buttons and end screen.
+5. **A player is an octagon** in their team color, on the small boards of the menu and the end screen.
 6. **Rings are tiles.** Where a ring is named, draw it as its floor tile: panel color, inlaid line, dark seam (`.ring-tile`).
 7. **Form controls are ours.** Checkboxes and text fields use the well and plate colors, never the browser's look.
 8. **Type.** Rajdhani for everything. Orbitron only for the logo and the Victory or Defeat title.
+
+## Scoreboard
+
+Names and one score at the top right, best first, in each player's color, straight on the battlefield without a panel. With partners, every team has a line with its corner and total. What the score counts and how the original shows it: [original-reference.md](../design/original-reference.md#scoreboard).
+
+- A small button minimizes it to an icon, and Tab does the same. The choice is remembered for the next match.
+- In a mixed selection Tab steps through the kinds of units instead, and holding it shows a minimized board until it is let go.
+- Clicks go through the list to the battlefield. Only its buttons, and the word Score with its explanation, catch the mouse.
+- It sits under the resource display. `--res-h` in `style.css` is the height of that.
 
 ## Icons
 
@@ -29,8 +40,10 @@ The HUD is made of the same things as the arena floor: satin gray plates, dark s
 | What | Where |
 | --- | --- |
 | Colors, plates, console, screens | `src/style.css` (variables at the top) |
+| Main menu | `src/menu/menu.css`, see [menus.md](../design/menus.md) |
 | Tutorial panel | `src/tutorial/tutorial.css` |
 | Icons | `src/ui/icons.ts` |
+| Scoreboard | `src/ui/scoreboard.ts` and `scoreboard.css` |
 | Minimap picture | `src/render/minimap.ts` |
 
 ## Tabs in narrow windows

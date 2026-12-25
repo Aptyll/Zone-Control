@@ -34,6 +34,8 @@ export class FightWatch {
   private quietUntil = 0;
   private nukeTick = -1;
   private nukeOwner = -1;
+  /** Armies lost in a row, nukes aside. An enemy bunker that falls to the player's side starts the count again. */
+  setbacks = 0;
 
   constructor(private me: number, private name: (player: number) => string) {}
 
@@ -44,6 +46,7 @@ export class FightWatch {
       this.nukeOwner = ev.owner;
       return;
     }
+    if (ev.t === 'structDeath' && ev.type === ST.Bunker && ev.killer >= 0 && w.allied(ev.killer, this.me) && !w.allied(ev.owner, this.me)) this.setbacks = 0;
     if (ev.t !== 'death') return;
     if (ev.killer === this.me && !w.allied(ev.owner, this.me) && this.fight) this.fight.kills++;
     if (ev.owner !== this.me || ev.killer < 0 || !isSoldier(ev.type)) return;
@@ -71,9 +74,16 @@ export class FightWatch {
     if (w.time - f.start < COACH.countSeconds) this.count(w, f);
     if (w.time - f.lastLoss < COACH.calmSeconds && w.time - f.start < COACH.fightSeconds) return null;
     this.fight = null;
-    if (f.byNuke < f.lost / 2 && w.time < this.quietUntil) return null; // a nuke always gets its line
-    if ( f.lost < COACH.minLosses || f.lost < f.own * COACH.minShare || f.kills >= f.lost * COACH.fairTrade) return null;
-    const text = this.explain(w, f);
+    if (f.lost < COACH.minLosses || f.lost < f.own * COACH.minShare) return null;
+    const nuked = f.byNuke >= f.lost / 2;
+    const fair = f.kills >= f.lost * COACH.fairTrade;
+    const wiped = f.lost >= f.own * COACH.wipeShare;
+    if (!nuked && (wiped || !fair)) this.setbacks++;
+    if (!nuked && w.time < this.quietUntil) return null; // a nuke always gets its line
+    if (fair && !nuked && !wiped) return null;
+    const text = fair && !nuked
+      ? `Your army of ${f.lost} is gone, but it took ${f.kills} enemies with it. New soldiers are already on the way: wait until you have a full army again.`
+      : this.explain(w, f);
     if (text) this.quietUntil = w.time + COACH.quietSeconds;
     return text;
   }
@@ -96,7 +106,7 @@ export class FightWatch {
     if (f.byNuke >= f.lost / 2) {
       return f.nukeOwner === this.me
         ? `Your own nuke hit ${f.byNuke} of your soldiers. It hurts everyone in the circle, so call it away from your army.`
-        : `${this.name(f.nukeOwner)}'s nuke killed ${f.byNuke} of your soldiers. A tight crowd is the best target, so spread out or keep moving.`;
+        : `${this.name(f.nukeOwner)}'s nuke killed ${f.byNuke} of your soldiers. An army that stands still in one crowd is the best target, so keep it moving or send it in two groups.`;
     }
     if (f.walking >= f.lost / 2) {
       return `You lost ${f.lost} soldiers while they were walking. A right-click moves without shooting back. Press {attack}, then left-click, and they fight on the way.`;

@@ -23,15 +23,15 @@ Within 60 seconds of the match starting, a new player should have:
 
 And they should be able to answer: "What do I need to destroy to win?" and "Why are units from the middle stronger?"
 
-## Start screen
+## Main menu
 
-Built in `src/ui/hud.ts` (`showStart`).
+Built in `src/menu/` ([menus.md](menus.md)).
 
-- Three cards with an icon each: your bunker makes soldiers for free, kills pay minerals, destroy every enemy bunker to win.
-- One strip from the edge of the map to the center: Troopers, Raiders, Brutes, Snipers, with the same symbols as on the floor tiles.
-- **Only one big button.** For someone who has not finished the tutorial it is "Start tutorial"; starting a match is there as "Skip it and start a match". After the tutorial the big button starts a match. (Whether to force the tutorial is still D30.)
+- **Only one big button.** On a first visit it is "Start tutorial", alone with a sentence about it and a quiet "Skip it and choose a match". Afterwards it is "Play". Until the tutorial is done once, a line under Play still offers it. (Whether to force the tutorial is still D30.)
+- The two modes are drawn as small boards with every player's place on them, so who fights whom is clear before reading.
 - Easy is selected on the first visit. After that the last choice is remembered.
-- "Show tips" is on by default. The same switch is in the settings, and every tip carries a "Turn off tips" link.
+- "How to play" is always in the top bar: the tutorial, three pictures of the idea (your bunker makes soldiers for free, kills pay minerals, destroy every enemy bunker to win), the strip from the edge of the map to the center with the floor symbols, and every control.
+- "Show tips during a match" is on by default. The switch is there and in the settings, and every tip carries a "Turn off tips" link.
 
 ## In-match help
 
@@ -45,17 +45,18 @@ Built in `src/ui/hud.ts` (`showStart`).
 | Select the army, then attack | Match start (not after the tutorial) | Done |
 | Upgrade | Enough minerals for the first level | An upgrade is bought |
 | Where the enemies are (`goal`) | 0:06; their corners flash on the minimap | After 14 s |
+| Wait for a bigger army (`gather`) | The player attacked with less than 60% of a full army | It has grown |
 | Your one nuke | A big enemy crowd is in sight, away from the player's own army | A nuke lands |
 | Army full | Supply is at the cap | Soldiers fall again |
 | Your partner | Team mode, 0:25 | After 14 s |
 | Crystal | One is in sight; it flashes on the minimap | One is collected |
 | New soldiers are not in your group (`again`) | 12 or more were left out of the selection | The army is selected again |
 | Rally | 1:40 (not after the tutorial) | A rally point is set |
-| Second bunker / save up for one / elite | Affordable / after five upgrade levels / two bunkers and enough minerals | Done |
+| Second bunker / save up for one / elite | Affordable / after three upgrade levels / two bunkers and enough minerals | Done |
 
 **Why did I lose those soldiers?** (`FightWatch` in `src/ui/coach.ts`, numbers in `COACH`.) After a fight that went badly, one sentence names the most likely reason: a nuke, your own nuke, walking instead of attacking, outnumbered (with both counts), fighting beside an enemy bunker, a stronger soldier type, missing upgrades, or two teams at once. It uses only enemies the player could see, so it never leaks what the fog hides. It is a rule of thumb, not an analysis: it can pick the second most important reason.
 
-**Goal line** (`#goal`, top center): how many enemy teams are left, with a colored mark for each of their bunkers. It counts teams because bunkers get rebuilt, and a goal that goes up feels like losing.
+**The goal** is said where a new player learns the game, not in the HUD: in the first step of the tutorial, on the "How to play" page, and in one tip in the opening seconds that flashes the enemy corners on the minimap. The line at the top of the screen that repeated it all match long is gone (Noah, 2026-12-25: "redundant for good players").
 
 **Rest the mouse on something** (`src/ui/hover.ts`): floor symbols say which soldiers a bunker there makes; enemy soldiers, buildings, crystals, the watchtower and the corner bay each explain themselves in a sentence. While placing, a warning appears for a bunker close to enemies and for a nuke that would hit your own side.
 
@@ -147,6 +148,18 @@ What they liked best was the nuke. What taught best was the label that appears w
 | The tip box caught an attack click, "Turn off tips" covered the text | Clicks go through tips; the link sits above the box and only shows from the close button |
 | "Destroy 6 enemy bunkers" went up to 13 | The goal counts teams; the bunkers are only colored marks |
 | Enemy teams rebuild faster than a beginner destroys them on Easy | Open, handed to the thread that works on the computer players |
+
+**Third round**, 2026-12-25, after Easy was retuned (PR 88). Two new helpers played a whole first match in teams: a student who wants to win and a casual player who acts every 20 to 40 seconds. Both won, at 19:57 and 20:46 on the match clock. The middle felt about right, the end easy, and the first 8 minutes frustrating: each lost three or four armies before the partner joined in.
+
+| What went wrong | What was done |
+| --- | --- |
+| Attacked with half an army and lost it in seconds | `gather` tip: wait until the army has grown |
+| "Attack a bunker, and your partner's army joins you" was not true early on | The tip says to attack where the partner's army is. Joining earlier is a wish to the gameplay thread |
+| "Try another plan" came late, after nukes, to a player who was winning | It counts armies lost in a row, leaves nukes out, and starts over when an enemy bunker falls |
+| An army died in an even fight without any message | Now explained |
+| "Spread out" helps nobody who was never taught how | "Keep it moving or send it in two groups" |
+| "Aqua used a nuke!" looked like danger | No longer red for a partner |
+| Kept buying upgrades and got the second bunker after 8 minutes | "Save up" now comes after three levels, not five |
 
 **A beginner's odds** (`npx tsx tools/beginner.ts`, a scripted player who only does what the tips say, against Easy). Free for all: 3 wins of 3, after 6 to 9 game minutes. Teams: no win by 50 minutes (one game), and players who never upgrade lost after 25 to 38. Very few games, but a first team match looks much longer and harder than a first free for all.
 

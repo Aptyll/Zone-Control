@@ -67,7 +67,7 @@ export class ChatBox {
     // before the browser gives Enter to whatever button was clicked last
     window.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter' || !this.host || this.isOpen || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
-      if (e.target instanceof HTMLInputElement || document.querySelector('#overlay:not(.hidden), #online-menu:not([hidden])')) return;
+      if (e.target instanceof HTMLInputElement || document.querySelector('#menu:not([hidden]), #overlay:not(.hidden), #online-menu:not([hidden])')) return;
       e.preventDefault();
       e.stopPropagation();
       this.open(e.shiftKey ? 'all' : 'team');
