@@ -25,7 +25,7 @@ const stop = studio.play((dt) => ({ figures: [{ unit: 'brute', finish: 'frost', 
 2. A soft light on the wall behind, because dark armor disappears in front of black.
 3. A long lens from slightly above, so a rifle that points at the camera does not look huge. Head and shoulders are seen from the height of the eyes instead, because from above a helmet hides the face.
 4. The crate is steel like a bunker. Color only on its sign and thin bands.
-5. A profile picture is a plaque: a thick octagon of the same steel that hangs over its tile, with the sign of the crates on its back (`plaque.ts`). The picture keeps its own light and colors, and the lamps of the studio only shine on the glass over it, so it looks the same as in the corner of a menu. It turns around to become another picture.
+5. A profile picture is a plaque: a thick octagon of the same steel that hangs over its tile, with the sign of the crates on its back (`plaque.ts`). The picture keeps its own light and colors, and the lamps of the studio only shine on the glass over it, so it looks the same as in the corner of a menu. It turns around to become another picture. A background is a wide plaque of the same make (`STUDIO.wide`).
 
 ## Cost
 

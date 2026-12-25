@@ -16,7 +16,7 @@ const toward = (now: number, goal: number, rate: number, dt: number): number => 
 /** One of the things in the crate, on its way between the crate and its tile. */
 interface Prize {
   item: Item;
-  /** Undefined for a profile picture, which flies. */
+  /** Undefined for a profile picture or a background, which fly. */
   unit?: SkinUnit;
   /** Middle of its tile and half the tile's width. */
   x: number;
@@ -35,8 +35,13 @@ interface Prize {
 
 interface Dust { x: number; z: number; vx: number; vz: number; size: number; age: number }
 
-/** Half the width of the tile an item stands on. */
-const halfOf = ({ slot }: Item): number => (slot === 'picture' ? P.tile : STUDIO.tile[unitOf(slot)!]);
+/** Half the width of the tile an item stands on, how high its middle is, and what the camera shows of it. */
+function spaceOf({ slot }: Item): { tile: number; up: number; size: number } {
+  const unit = unitOf(slot);
+  if (unit) return { ...STUDIO.body[unit], tile: STUDIO.tile[unit] };
+  return slot === 'background' ? { ...P, ...STUDIO.wide } : P;
+}
+const halfOf = (item: Item): number => spaceOf(item).tile;
 
 /** The items as they stand next to each other. Of three, a legendary one is in the middle, or else the largest. */
 export function inRow(items: readonly Item[]): Item[] {
@@ -45,11 +50,11 @@ export function inRow(items: readonly Item[]): Item[] {
 }
 
 /** The way out: straight down the ramp, then in a curve to the tile. Returns the spot and the direction of the way there. */
-function path({ x, unit, turn }: Pick<Prize, 'x' | 'unit' | 'turn'>, way: number): { x: number; z: number; dx: number; dz: number } {
+function path({ x, unit, turn, item }: Pick<Prize, 'x' | 'unit' | 'turn' | 'item'>, way: number): { x: number; z: number; dx: number; dz: number } {
   // soldiers wait side by side; a Howitzer comes from the dark behind them, through the back wall
   const inside = C.crate + (unit === 'howitzer' ? C.deep : 0.9 - turn * 1.1);
   const [door, tile] = [C.crate + 3.3, C.tiles];
-  const side = Math.sign(Math.round(x)) * (unit ? 0.5 : 0.3); // a picture fills most of the door
+  const side = Math.sign(Math.round(x)) * (unit ? 0.5 : item.slot === 'picture' ? 0.3 : 0); // a picture fills most of the door, and a background all of it
   const straight = 0.5;
   if (way < straight) return { x: side, z: inside + ((door - inside) * way) / straight, dx: 0, dz: (door - inside) / straight };
   const t = (way - straight) / (1 - straight);
@@ -67,7 +72,7 @@ const afterDoor = (way: number): number => clamp((way - 0.45) / 0.55);
 
 /**
  * What happens when a crate is opened, as an act for the studio: it drops from above, its front falls open, the
- * soldiers in it run to their tiles, and a picture flies to its own. A legendary one takes its time and comes last.
+ * soldiers in it run to their tiles, and pictures fly to their own. A legendary one takes its time and comes last.
  * After the choice the others go back inside, the crate leaves, and the camera goes to the one that stays.
  */
 export class CrateShow {
@@ -237,9 +242,8 @@ export class CrateShow {
     const kept = prizes[this.chosen];
     const wide = (prizes[prizes.length - 1].x + prizes[prizes.length - 1].half - prizes[0].x + prizes[0].half) * C.sides;
     const row = Math.max(C.size, (wide * Math.min(width, height)) / width);
-    const { up, size } = kept?.unit ? STUDIO.body[kept.unit] : P;
     const walk = prizes.some((p) => isLegendary(p.item) && p.way > 0 && p.way < C.legend.until);
-    const goal = kept ? { x: kept.x, y: up - STUDIO.turntable.lower, size: size * C.close } : { x: 0, y: C.up, size: walk ? row * C.legend.close : row };
+    const goal = kept ? { x: kept.x, y: spaceOf(kept.item).up - STUDIO.turntable.lower, size: spaceOf(kept.item).size * C.close } : { x: 0, y: C.up, size: walk ? row * C.legend.close : row };
     if (!view.size || calmMotion()) Object.assign(view, goal);
     for (const k of ['x', 'y', 'size'] as const) view[k] = toward(view[k], goal[k], C.camera, dt);
     const out = prizes.filter((p) => p.way > 0 || this.crate.open > 0);

@@ -2,7 +2,8 @@ import { COLLECTION } from '../config';
 import { Saved } from '../profile/saved';
 import { milestoneReached, onMilestonesChange } from '../profile/reached';
 import type { MatchRecord } from '../profile/record';
-import { FIRST_PICTURE, ITEMS, SKIN_UNITS, SLOTS, findItem, fits, idNow, isLegendary, type Item, type Skins, type Slot } from './catalog';
+import type { BackgroundName } from '../render/three/backgrounds/style';
+import { FIRST_BACKGROUND, FIRST_PICTURE, ITEMS, SKIN_UNITS, SLOTS, findItem, fits, idNow, isLegendary, type Item, type Skins, type Slot } from './catalog';
 import { FIRST_LEVEL, hasLegendary, rollCrate } from './crate';
 import { levelAt, payFor, type Level, type Pay } from './points';
 
@@ -68,14 +69,17 @@ export function choose(slot: Slot, id: string | null): void {
 
 export const myPicture = (): string => chosen('picture') ?? FIRST_PICTURE;
 
-/** The finish every unit wears for a look, with ?wear=<finish>. */
-const tried = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('wear');
+/** To try things on: ?wear=<finish> for every unit, and ?background=<name>. */
+const tried = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
 
 /** What the player's units wear. */
-export const mySkins = (): Skins => Object.fromEntries(SKIN_UNITS.map((u) => [u, tried ?? findItem(chosen(`skin.${u}`))?.finish]));
+export const mySkins = (): Skins => Object.fromEntries(SKIN_UNITS.map((u) => [u, tried.get('wear') ?? findItem(chosen(`skin.${u}`))?.finish]));
 
-/** What other players get to see: see `Look`. */
-export const myLook = (): string[] => SLOTS.map(chosen).filter((id) => id !== null);
+/** What stands around the arena behind the main menu. */
+export const myBackground = (): BackgroundName => findItem([`bg.${tried.get('background')}`, chosen('background')].find((id) => fits('background', id)) ?? FIRST_BACKGROUND)!.scene!;
+
+/** What other players get to see: see `Look`. Nobody else sees the background. */
+export const myLook = (): string[] => SLOTS.filter((s) => s !== 'background').map(chosen).filter((id) => id !== null);
 
 export const playerLevel = (): Level => levelAt(saved.value.points);
 

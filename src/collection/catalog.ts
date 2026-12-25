@@ -1,5 +1,7 @@
+import type { BackgroundName } from '../render/three/backgrounds/style';
+
 /**
- * Every skin and profile picture in the game. Plain data that needs no browser.
+ * Every skin, background and profile picture in the game. Plain data that needs no browser.
  *
  * Ids are saved in players' browsers and sent to other players: never rename or reuse one.
  */
@@ -11,11 +13,11 @@ export type SkinUnit = (typeof SKIN_UNITS)[number];
 /** What the units of one player wear: the name of a finish or of a special skin per unit type. The standard look when left out. */
 export type Skins = Partial<Record<SkinUnit, string>>;
 
-/** Where a chosen item goes: the profile picture, or the look of one unit type. */
-export type Slot = 'picture' | `skin.${SkinUnit}`;
-export const SLOTS: readonly Slot[] = ['picture', ...SKIN_UNITS.map((u) => `skin.${u}` as const)];
+/** Where a chosen item goes: the look of one unit type, what stands around the arena behind the main menu, or the profile picture. */
+export type Slot = `skin.${SkinUnit}` | 'background' | 'picture';
+export const SLOTS: readonly Slot[] = [...SKIN_UNITS.map((u) => `skin.${u}` as const), 'background', 'picture'];
 
-/** The unit a slot belongs to, or null for the picture. */
+/** The unit a slot belongs to, or null for the background and the picture. */
 export const unitOf = (slot: Slot): SkinUnit | null => SKIN_UNITS.find((u) => slot === `skin.${u}`) ?? null;
 
 export const TIERS = ['common', 'rare', 'legendary'] as const;
@@ -35,6 +37,8 @@ export interface Item {
   finish?: string;
   /** For skins: what players call it where the unit is clear. */
   set?: string;
+  /** For backgrounds: its name in render/three/backgrounds/style.ts. */
+  scene?: BackgroundName;
 }
 
 /**
@@ -77,11 +81,21 @@ export const unitName = (unit: SkinUnit): string => unit[0].toUpperCase() + unit
 const picture = (id: string, name: string, tier: Tier = 'common', from: Item['from'] = 'crate'): Item => ({ id: `pic.${id}`, name, slot: 'picture', tier, from });
 const honor = (milestone: string, id: string, name: string): Item => ({ ...picture(id, name, 'common', 'milestone'), milestone });
 
+const background = (scene: BackgroundName, name: string, tier: Tier = 'common', from: Item['from'] = 'crate'): Item => ({ id: `bg.${scene}`, name, slot: 'background', tier, from, scene });
+
 const skin = (unit: SkinUnit, finish: string, set: string, tier: Tier): Item => ({ id: `${unit}.${finish}`, name: `${set} ${unitName(unit)}`, slot: `skin.${unit}`, tier, from: 'crate', finish, set });
 
 export const ITEMS: readonly Item[] = [
   ...SPECIALS.map(([name, set, unit]) => skin(unit, name, set, 'legendary')),
   ...SKIN_UNITS.flatMap((unit) => SETS.map(([finish, set, tier]) => skin(unit, finish, set, tier))),
+  background('rig', 'Lighting Rig', 'common', 'start'),
+  background('tiles', 'Rising Tiles'),
+  background('storm', 'Storm'),
+  background('dunes', 'Desert Dusk'),
+  background('forest', 'Old Forest'),
+  background('orbit', 'High Orbit', 'rare'),
+  background('aurora', 'Northern Lights', 'rare'),
+  background('sea', 'Deep Sea', 'rare'),
   ...SKIN_UNITS.map((unit) => picture(unit, unitName(unit), 'common', 'start')),
   picture('bunker', 'Bunker'),
   picture('turret', 'Sentry Turret'),
@@ -140,10 +154,14 @@ export const idNow = <T>(id: T): T | string => GONE.get(id) ?? id;
 
 export const isLegendary = (i: Item): boolean => i.tier === 'legendary';
 
-/** The picture of somebody who never chose one. */
+/** The picture and the background of somebody who never chose one. */
 export const FIRST_PICTURE = 'pic.trooper';
+export const FIRST_BACKGROUND = 'bg.rig';
 
 const byId = new Map(ITEMS.map((i) => [i.id, i]));
+
+/** Where the picture of a background or a profile picture lies in public/forge. */
+export const artOf = (id: string): string => `${id.replace('bg.', 'backgrounds/').replace('pic.', 'pictures/')}.webp`;
 
 export const findItem = (id: unknown): Item | undefined => (typeof id === 'string' ? byId.get(id) : undefined);
 
