@@ -1,10 +1,14 @@
 import type { SkinUnit } from '../../../collection/catalog';
 
-/** How a unit fills a picture: `size` world units around a point `up` above the floor and `aside` to the right of its feet. */
-interface Framing {
+/**
+ * How a unit fills a picture: `size` world units around a point `up` above the floor and `aside` to the right of its
+ * feet. The camera looks `down` by this many degrees, or by the usual `pitch`.
+ */
+export interface Framing {
   size: number;
   up: number;
   aside: number;
+  down?: number;
 }
 
 /** Every look number of the studio, where units are shown large outside of a match. The light is that of the arena. */
@@ -96,12 +100,13 @@ export const STUDIO = {
     howitzer: { size: 4.6, up: 0.9, aside: 0.1 },
     builder: { size: 2.5, up: 1.1, aside: 0.04 },
   } satisfies Record<SkinUnit, Framing>,
+  /** Head and shoulders, from the height of the eyes, because a helmet hides them from above. */
   face: {
-    trooper: { size: 0.95, up: 1.28, aside: 0 },
-    raider: { size: 1.05, up: 1.4, aside: 0 },
-    brute: { size: 1.5, up: 1.45, aside: 0 },
-    sniper: { size: 0.95, up: 1.3, aside: 0 },
-    howitzer: { size: 2.9, up: 1.0, aside: 0.3 },
-    builder: { size: 1.35, up: 1.6, aside: 0 },
+    trooper: { size: 0.95, up: 1.28, aside: 0, down: 3 },
+    raider: { size: 1, up: 1.32, aside: -0.04, down: 2 },
+    brute: { size: 1.5, up: 1.45, aside: 0, down: 4 },
+    sniper: { size: 0.95, up: 1.3, aside: 0, down: 2 },
+    howitzer: { size: 2.9, up: 1.0, aside: 0.3, down: 9 },
+    builder: { size: 1.35, up: 1.6, aside: 0, down: 4 },
   } satisfies Record<SkinUnit, Framing>,
 } as const;
