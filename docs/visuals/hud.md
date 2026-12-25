@@ -164,8 +164,10 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 | Shown | Means |
 | --- | --- |
 | **A light key** | You can do it now (`.able`). In the middle of a fight this is the question a player has, so the whole key answers it. |
-| **A dark, gray key** | Not now, whatever the reason: not enough minerals, nobody inside to unload, bought already. A press or the tooltip says why. |
+| **A key in its colors, partly light** | It only costs too much (`.poor`). The light rises in it as the minerals come in (`--saved`, the share of the price you have), and when it is full the key can be pressed. |
+| **A dark, gray key** | Not now, for another reason, such as nobody inside to unload. A press or the tooltip says why. |
 | A lock on it | Something else has to be there first. The tooltip says what. |
+| A flat key with a check mark | Done, for the whole match (`.done`). |
 | A light that runs around it once | There is enough money for it from this moment on. |
 | A picture | What the button builds, in your color. An upgrade shows the icon of what it does. |
 | A dark part that runs off clockwise, and seconds | The next turret or nuke is on its way. |
