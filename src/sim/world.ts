@@ -14,6 +14,7 @@ import { bayAt, bayRect, buildMap, nearCorner, overlapsBay, ringAt, startPositio
 import { MatchLog } from './matchLog';
 import { Rng } from './rng';
 import { SpatialHash } from './spatial';
+import { RANK, Targeting, gap, type Body } from './targeting';
 
 export interface WorldOptions {
   seed?: number;
@@ -167,6 +168,7 @@ export class World {
   /** Completed shield towers per team, rebuilt when structures change. */
   private shieldTowers: Structure[][] = [];
   private shieldVersion = -1;
+  private targeting = new Targeting(this);
 
   constructor(opts: WorldOptions = {}) {
     this.rng = new Rng(opts.seed ?? MAP.seed);
@@ -870,19 +872,19 @@ export class World {
   private updateGarrisoned(u: Unit): void {
     const s = this.structures[u.inside];
     const range = this.derived[u.owner].range[slotOf(u.type, u.elite)] + GARRISON.rangeBonus;
-    if (u.cooldown > 0) return;
-    if ((this.tick + u.acquirePhase) % COMBAT.acquireEveryTicks !== 0) return;
-    u.target = this.findEnemyUnit(u.owner, s.x, s.y, range + s.half);
-    u.targetIsStruct = false;
-    if (u.target < 0) {
-      u.target = this.findEnemyStruct(u.owner, s.x, s.y, range + s.half);
-      u.targetIsStruct = u.target >= 0;
-    }
-    if (u.target < 0) return;
+    if (!this.aimFrom(s, u, range, u.acquirePhase) || u.cooldown > 0) return;
     const [tx, ty] = this.targetPoint(u);
     u.facing = atan2(ty - s.y, tx - s.x);
     this.fire(u, tx, ty, s.half);
-    u.target = -1;
+  }
+
+  /** Keeps or renews the target of a gun that cannot move: `gun` is the soldier or turret, `at` the building it shoots from. */
+  private aimFrom(at: Structure, gun: Body, range: number, phase: number): boolean {
+    let t = this.targetOf(gun);
+    if (t && gap(at, t) > range) t = null;
+    if ((!t && gun.target >= 0) || (this.tick + phase) % COMBAT.acquireEveryTicks === 0) t = this.targeting.choose(at, t, range);
+    this.setTarget(gun, t);
+    return t !== null;
   }
 
   /** Cancels a builder's current job, refunding a build that was never placed. */
@@ -960,6 +962,7 @@ export class World {
       const u = units[i];
       if (u.alive && u.inside < 0) h.insert(i, u.x, u.y);
     }
+    this.targeting.update();
   }
 
   private updateIncome(): void {
@@ -1040,23 +1043,17 @@ export class World {
 
   private updateTurret(s: Structure): void {
     if (s.cooldown > 0) s.cooldown--;
-    const range = TURRET.range; // the infantry range upgrade does not count here
-    if ((this.tick + s.id) % COMBAT.acquireEveryTicks === 0) s.target = this.findEnemyUnit(s.owner, s.x, s.y, range + s.half);
-    if (s.target < 0) return;
-    const v = this.units[s.target];
-    if (!v.alive || this.allied(v.owner, s.owner) || v.inside >= 0) {
-      s.target = -1;
-      return;
-    }
-    s.aim = atan2(v.y - s.y, v.x - s.x);
+    if (!this.aimFrom(s, s, TURRET.range, s.id)) return; // the infantry range upgrade does not count here
+    const [tx, ty] = this.targetPoint(s);
+    s.aim = atan2(ty - s.y, tx - s.x);
     if (s.cooldown > 0) return;
     s.cooldown = Math.round(TURRET.period * SIM_HZ);
     const x = s.x + cos(s.aim) * s.half;
     const y = s.y + sin(s.aim) * s.half;
-    this.events.push({ t: 'shot', owner: s.owner, type: UT.Trooper, x, y, tx: v.x, ty: v.y, unit: -1 });
+    this.events.push({ t: 'shot', owner: s.owner, type: UT.Trooper, x, y, tx, ty, unit: -1 });
     const p = this.allocProjectile();
     if (!p) return;
-    this.launch(p, s.owner, UT.Trooper, x, y, v.x, v.y, v.id, false);
+    this.launch(p, s.owner, UT.Trooper, x, y, tx, ty, s.target, s.targetIsStruct);
     p.fromTurret = true;
     p.damage = TURRET.damage + UPGRADE_EFFECTS.weapons * this.players[s.owner].level('weapons');
   }
@@ -1068,7 +1065,7 @@ export class World {
     return hypot(dx, dy);
   }
 
-  /** Finds the nearest enemy unit within radius, or -1. */
+  /** The enemy unit nearest to a point, for clicks, or -1. What soldiers shoot at is up to `Targeting`. */
   findEnemyUnit(owner: number, x: number, y: number, radius: number): number {
     const n = this.hash.query(x, y, radius, this.qbuf);
     let best = -1;
@@ -1080,51 +1077,6 @@ export class World {
       if (d < bestD) {
         bestD = d;
         best = v.id;
-      }
-    }
-    return best;
-  }
-
-  /** The enemy unit that the nearest fighting soldier of the same player is after, or -1. */
-  private findHelpTarget(u: Unit): number {
-    const n = this.hash.query(u.x, u.y, COMBAT.helpRadius, this.qbuf);
-    let best = -1;
-    let bestD = Infinity;
-    for (let k = 0; k < n; k++) {
-      const v = this.units[this.qbuf[k]];
-      if (v === u || !v.alive || v.owner !== u.owner || v.target < 0 || v.targetIsStruct || v.type === UT.Builder) continue;
-      const d = sq(v.x - u.x) + sq(v.y - u.y);
-      if (d >= bestD) continue;
-      const e = this.units[v.target];
-      if (!e.alive || e.inside >= 0 || this.allied(e.owner, u.owner) || !this.fog.isVisible(u.owner, e.x, e.y)) continue;
-      bestD = d;
-      best = v.target;
-    }
-    return best;
-  }
-
-  /** Finds the nearest enemy structure whose footprint is within radius, or -1. */
-  findEnemyStruct(owner: number, x: number, y: number, radius: number): number {
-    const fw = this.flow.w;
-    const cs = MAP.flowCell;
-    const r = radius + 0.01;
-    const x0 = Math.max(0, Math.floor((x - r) / cs));
-    const x1 = Math.min(fw - 1, Math.floor((x + r) / cs));
-    const y0 = Math.max(0, Math.floor((y - r) / cs));
-    const y1 = Math.min(fw - 1, Math.floor((y + r) / cs));
-    let best = -1;
-    let bestD = Infinity;
-    for (let cy = y0; cy <= y1; cy++) {
-      for (let cx = x0; cx <= x1; cx++) {
-        const sid = this.structCell[cy * fw + cx];
-        if (sid < 0 || sid === best) continue;
-        const s = this.structures[sid];
-        if (!s.alive || this.allied(s.owner, owner)) continue;
-        const d = this.distToStruct(s, x, y);
-        if (d <= radius && d < bestD && this.fog.footprintVisible(owner, s)) {
-          bestD = d;
-          best = sid;
-        }
       }
     }
     return best;
@@ -1598,14 +1550,18 @@ export class World {
     }
   }
 
-  private targetValid(u: Unit): boolean {
-    if (u.target < 0) return false;
-    if (u.targetIsStruct) {
-      const s = this.structures[u.target];
-      return !!s && s.alive && !this.allied(s.owner, u.owner);
-    }
-    const v = this.units[u.target];
-    return v.alive && !this.allied(v.owner, u.owner) && v.inside < 0;
+  /** What a soldier or turret is after, or null if that is gone. Only an order lets a soldier follow what nobody on its side sees. */
+  targetOf(b: Body): Body | null {
+    if (b.target < 0) return null;
+    const t = b.targetIsStruct ? this.structures[b.target] : this.units[b.target];
+    if (!t || !t.alive || this.allied(t.owner, b.owner)) return null;
+    if (t instanceof Structure) return t;
+    return t.inside < 0 && ((b instanceof Unit && b.forcedTarget) || this.fog.isVisible(b.owner, t.x, t.y)) ? t : null;
+  }
+
+  private setTarget(b: Body, t: Body | null): void {
+    b.target = t ? t.id : -1;
+    b.targetIsStruct = t instanceof Structure;
   }
 
   private updateCombatUnit(u: Unit, tick: number): void {
@@ -1615,35 +1571,19 @@ export class World {
     const acquire = u.hold ? range : this.acquireRadius(owner, type, u.elite);
     const speed = this.currentSpeed(u);
 
-    if (!this.targetValid(u)) {
-      if (u.forcedTarget) {
-        u.forcedTarget = false;
-        u.target = -1;
-        this.setIdle(u);
-      }
+    let t = this.targetOf(u);
+    const lost = !t && u.target >= 0;
+    if (lost) {
       u.target = -1;
+      if (u.forcedTarget) this.setIdle(u);
     }
-
-    // Auto acquisition for idle and attack-moving units (and units whose explicit target died).
-    const canAcquire = u.order === Order.Idle || u.order === Order.AttackMove;
-    if (canAcquire && (tick + u.acquirePhase) % COMBAT.acquireEveryTicks === 0) {
-      const curIsUnitInRange = u.target >= 0 && !u.targetIsStruct &&
-        this.unitEdgeDist(u, this.units[u.target]) <= range;
-      if (!curIsUnitInRange) {
-        const look = !u.hold && tick - u.lastHitTick < SIM_HZ ? acquire * COMBAT.alertSight : acquire;
-        let e = this.findEnemyUnit(owner, u.x, u.y, look);
-        if (e < 0 && u.target < 0 && !u.hold) e = this.findHelpTarget(u);
-        if (e >= 0) {
-          u.target = e;
-          u.targetIsStruct = false;
-        } else if (u.target < 0) {
-          const s = this.findEnemyStruct(owner, u.x, u.y, acquire);
-          if (s >= 0) {
-            u.target = s;
-            u.targetIsStruct = true;
-          }
-        }
-      }
+    // idle and attack-moving soldiers choose their own targets
+    if ((u.order === Order.Idle || u.order === Order.AttackMove) && (lost || (tick + u.acquirePhase) % COMBAT.acquireEveryTicks === 0)) {
+      const alert = !u.hold && tick - u.lastHitTick < SIM_HZ;
+      const before = t;
+      t = this.targeting.choose(u, t, range, alert ? acquire * COMBAT.alertSight : acquire);
+      if (!u.hold && (!t || (t !== before && this.targeting.rank(t) < RANK.Builder))) t = this.targeting.help(u) ?? t;
+      this.setTarget(u, t);
     }
 
     if (u.target >= 0) {
@@ -1661,8 +1601,7 @@ export class World {
         ty = v.y;
         dist = this.unitEdgeDist(u, v);
       }
-      // Auto targets are dropped if they run too far away.
-      if ((u.hold && dist > range) || (!u.forcedTarget && dist > acquire + COMBAT.helpRadius)) {
+      if (u.hold && dist > range) {
         u.target = -1;
       } else if (u.order === Order.Idle && !u.forcedTarget &&
         sq(u.x - u.anchorX) + sq(u.y - u.anchorY) > sq(COMBAT.idleLeash)) {
@@ -1823,23 +1762,6 @@ export class World {
     return deployed ? SIEGE.deployed.range : SIEGE.mobile.range;
   }
 
-  /** Nearest enemy unit whose edge lies between two distances from this unit's edge, or -1. */
-  private findUnitInBand(u: Unit, min: number, max: number): number {
-    const n = this.hash.query(u.x, u.y, max + u.radius + MAX_UNIT_RADIUS, this.qbuf);
-    let best = -1;
-    let bestD = Infinity;
-    for (let k = 0; k < n; k++) {
-      const v = this.units[this.qbuf[k]];
-      if (!v.alive || this.allied(v.owner, u.owner) || !this.fog.isVisible(u.owner, v.x, v.y)) continue;
-      const d = this.unitEdgeDist(u, v);
-      if (d >= min && d <= max && d < bestD) {
-        bestD = d;
-        best = v.id;
-      }
-    }
-    return best;
-  }
-
   /**
    * One tick of a Howitzer. It moves and fires like any unit while packed. Deploying
    * and packing drive `siege` between 0 and 1 and can be reversed at any point. Move orders pack it up
@@ -1849,7 +1771,9 @@ export class World {
     u.pSiege = u.siege;
     u.pTurret = u.turret;
     u.pFacing = u.facing;
-    if (!this.targetValid(u)) {
+    const now = this.targetOf(u);
+    const lost = !now && u.target >= 0;
+    if (lost) {
       if (u.forcedTarget) this.setIdle(u);
       u.target = -1;
     }
@@ -1864,20 +1788,10 @@ export class World {
     const mode = u.siegeGoal === 1 ? SIEGE.deployed : SIEGE.mobile;
     const range = this.siegeRange(u.siegeGoal === 1);
 
-    if ((u.order === Order.Idle || u.order === Order.AttackMove) && (tick + u.acquirePhase) % COMBAT.acquireEveryTicks === 0) {
-      const d = u.target >= 0 ? this.targetDist(u) : Infinity;
-      if (u.targetIsStruct || d > range || d < mode.minRange) {
-        // an anchored gun only looks at what it can hit; a packed one also closes in on nearby enemies
-        const reach = anchored ? range : Math.max(COMBAT.acquireMin, range + COMBAT.acquireExtra);
-        const e = this.findUnitInBand(u, mode.minRange, reach);
-        if (e >= 0) {
-          u.target = e;
-          u.targetIsStruct = false;
-        } else {
-          u.target = this.findEnemyStruct(u.owner, u.x, u.y, reach + u.radius);
-          u.targetIsStruct = u.target >= 0;
-        }
-      }
+    if ((u.order === Order.Idle || u.order === Order.AttackMove) && (lost || (tick + u.acquirePhase) % COMBAT.acquireEveryTicks === 0)) {
+      // an anchored gun only looks at what it can hit; a packed one also closes in on nearby enemies
+      const reach = anchored ? range : Math.max(COMBAT.acquireMin, range + COMBAT.acquireExtra);
+      this.setTarget(u, this.targeting.choose(u, now, range, reach, mode.minRange));
     }
 
     let aim = u.siegeGoal === 1 ? u.turret : u.facing; // packed guns rest facing forward
@@ -1933,16 +1847,14 @@ export class World {
     return [u.x + cos(u.facing) * SIEGE.turretX, u.y + sin(u.facing) * SIEGE.turretX];
   }
 
-  private targetPoint(u: Unit): [number, number] {
-    if (!u.targetIsStruct) return [this.units[u.target].x, this.units[u.target].y];
-    const s = this.structures[u.target];
-    return [clamp(u.x, s.x - s.half, s.x + s.half), clamp(u.y, s.y - s.half, s.y + s.half)];
+  /** Where a shot at the target goes: its middle, or the nearest spot of a building. */
+  private targetPoint(b: Body): [number, number] {
+    const t = b.targetIsStruct ? this.structures[b.target] : this.units[b.target];
+    return [clamp(b.x, t.x - t.half, t.x + t.half), clamp(b.y, t.y - t.half, t.y + t.half)];
   }
 
   private targetDist(u: Unit): number {
-    if (!u.targetIsStruct) return this.unitEdgeDist(u, this.units[u.target]);
-    const [tx, ty] = this.targetPoint(u);
-    return hypot(tx - u.x, ty - u.y) - u.radius;
+    return gap(u, u.targetIsStruct ? this.structures[u.target] : this.units[u.target]);
   }
 
   /** Straight at the target when close, along a flow field when it is far away. */

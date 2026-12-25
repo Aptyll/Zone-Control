@@ -94,6 +94,7 @@ describe('signals', () => {
 describe('a computer partner', () => {
   it('attacks where the player asks, and says so', () => {
     const w = make();
+    for (const s of w.structures) s.makesUnits = false; // whether the partner goes, not who wins the fight there
     const foe = bunkerOf(w, 6);
     squad(w, 1, 30, 60, 150);
     const ai = new AIController(1, 'normal');
