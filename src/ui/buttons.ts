@@ -59,7 +59,7 @@ class Square {
     }
     if (!c) return;
     const states = {
-      blocked: !!c.blocked, poor: !c.blocked && c.cost !== undefined && minerals < c.cost, danger: c.tone === 'danger', done: c.tone === 'done', waiting: !!c.wait, auto: !!c.auto?.on, aiming: !!c.aiming,
+      blocked: !!c.blocked, poor: !c.blocked && c.cost !== undefined && (c.purse ?? minerals) < c.cost, danger: c.tone === 'danger', done: c.tone === 'done', waiting: !!c.wait, auto: !!c.auto?.on, aiming: !!c.aiming,
     };
     for (const [name, on] of Object.entries(states)) e.classList.toggle(name, on);
     const [face, wait, key, corner, name, foot] = e.children as HTMLCollectionOf<HTMLElement>;

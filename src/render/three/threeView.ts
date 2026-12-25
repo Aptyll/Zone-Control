@@ -14,7 +14,7 @@ import { backdrop } from './backdrop';
 import { BarLayer } from './healthBars';
 import { TEAM, TEAM_LIGHT, barShown, cornerColor, healthColor } from '../palette';
 import { Renderer } from '../renderer';
-import { shakeOffset, spawnFraction, type ViewStats, type WorldView } from '../view';
+import { spawnFraction, viewOffset, type ViewStats, type WorldView } from '../view';
 import { FlashLight } from './flashLight';
 import { FORGE } from './forge/flag';
 import { ArenaMap, studioLight } from './arena';
@@ -476,7 +476,7 @@ export class ThreeView implements WorldView {
       this.overlay.clear();
       return;
     }
-    const [ox, oy] = shakeOffset(game);
+    const [ox, oy] = viewOffset(game);
     cam.x += ox;
     cam.y += oy;
     this.syncCamera(cam);

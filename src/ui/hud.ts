@@ -126,8 +126,14 @@ export class Hud {
     this.board = new Scoreboard(this.g, r, (i) => this.playerName(i));
     this.team = new TeamHud(this.g, r);
     this.settings = new SettingsScreen(r, {
-      onOpen: () => this.tooltip.hide(),
-      onClose: () => this.match.refresh(),
+      onOpen: () => {
+        this.tooltip.hide();
+        this.menu.aside(true);
+      },
+      onClose: () => {
+        this.menu.aside(false);
+        this.match.refresh();
+      },
     }, customRows(this.g));
     onKeysChange(() => {
       this.selection.reset();
@@ -160,7 +166,7 @@ export class Hud {
       }
     });
     this.lobby = new Lobby(this.g, this, r);
-    this.menu = new Menu(this.g, r, () => this.settings.open());
+    this.menu = new Menu(this.g, r, this.settings);
     this.match = new MatchMenu(this.g, r, () => {
       forgetTips();
       tipsSetting.set(true);
@@ -464,7 +470,7 @@ export class Hud {
     else if (m.kind === 'build') bar.innerHTML = `<b>Place ${STRUCT_STATS[m.struct].name}:</b> left-click a valid spot (green). Shift-click to place several. <span class="muted">Right-click or Esc to cancel</span>`;
     else if (m.kind === 'patrol') bar.innerHTML = '<b>Patrol:</b> left-click the ground. They walk there and back and fight anything on the way. <span class="muted">Right-click or Esc to cancel</span>';
     else if (m.kind === 'load') bar.innerHTML = '<b>Load:</b> left-click a soldier to send it into the bunker. <span class="muted">Right-click or Esc to cancel</span>';
-    else if (m.kind === 'repair') bar.innerHTML = '<b>Repair:</b> left-click one of your buildings or Howitzers. <span class="muted">Right-click or Esc to cancel</span>';
+    else if (m.kind === 'repair') bar.innerHTML = '<b>Repair:</b> left-click one of your buildings or Howitzers. Shift-click for several. <span class="muted">Right-click or Esc to cancel</span>';
     else if (m.kind === 'nuke') bar.innerHTML = `<b>Nuke:</b> left-click a target. ${NUKE.warning > 0 ? `${NUKE.warning}s warning, hits` : 'Hits'} <b>everything</b> in the circle, your own side too. <span class="muted">Right-click or Esc to cancel</span>`;
     if (m.kind === 'nuke' || m.kind === 'build') {
       bar.insertAdjacentHTML('beforeend', '<strong class="why"></strong>');
@@ -558,6 +564,11 @@ export class Hud {
     return view === 'bunker' ? 'bunkers' : view === 'builder' || view === 'upgrades' ? view : null;
   }
 
+  /** The console shows what the player just did in the next frame, not with the next look at the match. */
+  redraw(): void {
+    this.stale = true;
+  }
+
   onSelectionChange(): void {
     this.stale = true;
     if (!this.card) return;
@@ -569,10 +580,18 @@ export class Hud {
     this.selection.update();
   }
 
+  /** What the player looked at in a match stays in view beside the settings. Closing them puts it back where it was. */
+  private makeRoom(dt: number): void {
+    const { cam, playing } = this.g;
+    const to = playing ? this.settings.covers() : 0;
+    cam.aside = Math.abs(to - cam.aside) < 1 ? to : cam.aside + (to - cam.aside) * (1 - Math.exp(-dt / 0.05));
+  }
+
   // ------------------------------------------------------------------ per-frame update
 
   update(dt: number): void {
     this.menu.update();
+    this.makeRoom(dt);
     if (!this.g.playing) return;
     if (!this.g.paused) this.team.frame(dt);
     this.marks.update();

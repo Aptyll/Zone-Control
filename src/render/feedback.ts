@@ -26,6 +26,12 @@ export const FEEDBACK = {
    * nuke killed, and `team` for what the whole team sees, in the color of who earned it.
    */
   reward: { color: '#6fd3ff', soldier: { size: 0.9, seconds: 1.1 }, nuke: { size: 2, seconds: 1.8 }, team: { size: 1.6, seconds: 2.4 } },
+  /**
+   * The way of orders that wait their turn, in world units. Dashes run along it at `speed`. `dot` marks a stop, or where
+   * they fight their way to it a cross that is `cross` times as wide, with a ring `stays` times as wide where somebody
+   * stays. Soldiers within `together` share one line, stops within `same` one dot.
+   */
+  plan: { alpha: 0.75, line: 0.13, minPx: 1.3, dash: [0.7, 0.5], speed: 1.6, dot: 0.32, minDot: 3, cross: 1.8, stays: 3, together: 12, same: 2 },
   upgrade: { seconds: 1.1, chevrons: 3, rise: 2.3, width: 3.4, minPx: 14, /** Upgrades can be bought many times a second; a bunker shows one at a time. */ everySeconds: 1.5 },
 };
 

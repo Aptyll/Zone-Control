@@ -1,7 +1,6 @@
 import {
-  CRYSTALS, MAP, NUKE, RING_NAMES, RING_SPAWN, SENSOR, SHIELD, SIEGE, SIM_HZ, ST, STRUCT_STATS, TILE, TURRET, UNIT_STATS, UT, type StructType,
+  CRYSTALS, MAP, NUKE, RING_NAMES, RING_SPAWN, SENSOR, SHIELD, SIEGE, SIM_HZ, ST, STRUCT_STATS, TILE, TURRET, UNIT_STATS,
 } from '../config';
-import { Order } from '../sim/entities';
 import { World } from '../sim/world';
 import { RING_HALF, bayAt, bayRect, ringAt, tileRing } from '../sim/map';
 import type { Structure } from '../sim/entities';
@@ -10,6 +9,7 @@ import type { Game } from '../game';
 import type { Camera } from './camera';
 import { FEEDBACK, strokeSelection, traceCorners, type OrderKind } from './feedback';
 import { FOG_VIEW, GROUND, TEAM, TEAM_DARK, TEAM_LIGHT, cornerColor, healthColor, rgba } from './palette';
+import { drawPlans } from './plans';
 import { traceUnitShape } from './shapes';
 import { steamPuffs } from './steam';
 import { STAR, symbolCanvas, tracePath } from './symbols';
@@ -403,48 +403,12 @@ export class Renderer {
     }
   }
 
-  /** Builder plans: ghost footprints of buildings that builders are walking to, and their paths. */
+  /** What the player has planned, soldiers inside bunkers, and shields. */
   drawStructureExtras(cam: Camera, game: Game): void {
     const ctx = this.ctx;
     const w = game.world;
     const z = cam.zoom;
-    for (let i = 0; i < w.unitHigh; i++) {
-      const u = w.units[i];
-      if (!u.alive || !game.mine(u.owner) || u.type !== UT.Builder) continue;
-      if (u.order === Order.Build && u.buildSite < 0 && u.buildType >= 0) {
-        const half = STRUCT_STATS[u.buildType].size / 2;
-        const x = cam.sx(u.anchorX - half);
-        const y = cam.sy(u.anchorY - half);
-        ctx.setLineDash([0.4 * z, 0.3 * z]);
-        ctx.strokeStyle = rgba(TEAM[u.owner], 0.8);
-        ctx.lineWidth = Math.max(1, 0.12 * z);
-        ctx.strokeRect(x, y, 2 * half * z, 2 * half * z);
-        ctx.fillStyle = rgba(TEAM[u.owner], 0.1);
-        ctx.fillRect(x, y, 2 * half * z, 2 * half * z);
-        if (game.selection.has(i)) {
-          ctx.beginPath();
-          ctx.moveTo(cam.sx(u.x), cam.sy(u.y));
-          ctx.lineTo(cam.sx(u.anchorX), cam.sy(u.anchorY));
-          ctx.strokeStyle = 'rgba(125,255,154,0.5)';
-          ctx.stroke();
-        }
-        ctx.setLineDash([]);
-      }
-    }
-    // rally lines of the selected bunkers
-    for (const id of game.selStructs) {
-      const s = w.structures[id];
-      if (s.type !== ST.Bunker || s.rallyX < 0) continue;
-      ctx.setLineDash([0.5 * z, 0.4 * z]);
-      ctx.strokeStyle = 'rgba(125,255,154,0.45)';
-      ctx.lineWidth = Math.max(1, 0.1 * z);
-      ctx.beginPath();
-      ctx.moveTo(cam.sx(s.x), cam.sy(s.y));
-      ctx.lineTo(cam.sx(s.rallyX), cam.sy(s.rallyY));
-      for (const q of s.rallyPath) ctx.lineTo(cam.sx(q.x), cam.sy(q.y));
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
+    drawPlans(ctx, cam, game, this.time);
     // how many soldiers shoot from inside each of the player's bunkers
     if (z >= 7) {
       ctx.font = `700 ${Math.max(11, Math.round(0.9 * z))}px Rajdhani, system-ui, sans-serif`;
@@ -653,18 +617,14 @@ export class Renderer {
     const [mx, my] = game.input.mouseWorld();
     this.drawSiegeRange(cam, game);
     if (mode.kind === 'build') {
-      const type = mode.struct as StructType;
-      const [x, y] = World.snap(type, mx, my);
+      const type = mode.struct;
+      const { x, y, builder, err } = game.placement(type, mx, my);
       const half = STRUCT_STATS[type].size / 2;
-      const err = game.world.placementError(game.focus, type, x, y);
       const ok = !err;
       const col = ok ? FEEDBACK.go : FEEDBACK.attack;
       if (type !== ST.Turret && type !== ST.GunSite) this.drawKeptTile(cam, game, x, y);
-      if (type === ST.Turret) {
-        // a turret is dropped from a distance: show how far the Builder can throw it
-        const b = game.world.units[game.selectedBuilders()[0]];
-        if (b) this.castRing(cam, b.x, b.y, TURRET.castRange);
-      }
+      // a turret is dropped from a distance: show how far the Builder can throw it
+      if (type === ST.Turret && builder) this.castRing(cam, builder.x, builder.y, TURRET.castRange);
       const reach = type === ST.Shield ? SHIELD.radius : type === ST.Sensor ? SENSOR.radius : type === ST.Turret ? TURRET.range : 0;
       if (reach) {
         const r = reach * z;

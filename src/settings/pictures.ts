@@ -1,0 +1,34 @@
+/*
+ * Small pictures on the options of the settings screen, for choices that are quicker to see than to read. Line drawings
+ * like the icons: they take the text color. By setting and option.
+ */
+
+const picture = (inside: string): string => `<svg class="set-picture" viewBox="0 0 64 40" aria-hidden="true">${inside}</svg>`;
+
+/** A screen with the match on it: the small map, the tabs and the orders, `k` times their usual size. */
+const screen = (x: number, y: number, w: number, h: number, k: number): string => {
+  const [map, tab, gap] = [8 * k, 2.5 * k, 1.5];
+  const low = y + h - gap;
+  return `<rect class="l" x="${x}" y="${y}" width="${w}" height="${h}" rx="2"/>
+    <rect class="f" x="${x + gap}" y="${low - map}" width="${map}" height="${map}"/>
+    <rect class="f" x="${x + gap + map + 1.5}" y="${low - tab}" width="${7 * k}" height="${tab}"/>
+    <rect class="f" x="${x + w - gap - 11 * k}" y="${low - 6.5 * k}" width="${11 * k}" height="${6.5 * k}"/>`;
+};
+
+/** Two soldiers, the right one hurt, with what is left of their health over them, or nothing. */
+const soldiers = (left: number | null, right: number | null): string => {
+  const soldier = (x: number, health: number | null) => `<path class="f" d="M${x - 9} 38v-3.5q0-6.5 6-7.5h6q6 1 6 7.5V38zM${x - 6} 24.5v-4.5a6 6.5 0 0 1 12 0v4.5q-6 3-12 0z"/>
+    ${health === null ? '' : `<rect class="b" x="${x - 10}" y="4" width="20" height="4"/><rect class="h" x="${x - 9}" y="5" width="${18 * health}" height="2"/>`}`;
+  return soldier(18, left) + soldier(46, right);
+};
+
+export const PICTURES: Record<string, Record<string, string>> = {
+  interfaceSize: {
+    auto: picture(screen(1, 14, 26, 17, 0.62) + screen(30, 5, 33, 26, 1)),
+    '0.85': picture(screen(8, 3, 48, 33, 0.8)),
+    1: picture(screen(8, 3, 48, 33, 1.15)),
+    1.25: picture(screen(8, 3, 48, 33, 1.5)),
+    1.5: picture(screen(8, 3, 48, 33, 1.85)),
+  },
+  healthBars: { damaged: picture(soldiers(null, 0.45)), always: picture(soldiers(1, 0.45)), never: picture(soldiers(null, null)) },
+};
