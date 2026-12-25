@@ -292,6 +292,7 @@ function soldierStatus(u: Unit, tick: number): string {
     case Order.Move: return 'Moving: does not stop to fight';
     case Order.AttackMove: return 'Attacking: fights everything on the way';
     case Order.AttackUnit: case Order.AttackStruct: return 'Attacking only the target you clicked';
+    case Order.Return: return 'Going back to where it stood guard';
     default: return u.hold ? 'Holding this spot: shoots, but never chases' : 'Standing guard: fights whoever comes close';
   }
 }

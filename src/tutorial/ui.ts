@@ -4,6 +4,8 @@ import { lessonKey } from '../settings/keys';
 import type { TutorialDirector } from './director';
 import { CHAPTERS } from './steps';
 import { RING_SPAWN, UNIT_STATS } from '../config';
+import { medal } from '../profile/medals';
+import { findMilestone } from '../profile/milestones';
 import { icon, type IconName } from '../ui/icons';
 
 const MOUSE_PATH = {
@@ -151,6 +153,7 @@ export class TutorialUi {
     wrap.className = 'tut-complete';
     wrap.innerHTML = `
       <div class="tut-complete-card">
+        <div class="tut-medal">${medal(findMilestone('tutorial')!, 92)}</div>
         <div class="tut-badge">Training complete</div>
         <h2>${d.log[d.log.length - 1]?.skipped ? "You're ready, commander." : 'Your team wins!'}</h2>
         <div class="tut-recap">${RECAP.map(([key, pic, label]) => `<div>${renderTokens(key)}${icon(pic)}<span>${label}</span></div>`).join('')}</div>

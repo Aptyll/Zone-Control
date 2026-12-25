@@ -12,7 +12,7 @@ import { FEEDBACK, strokeSelection, traceCorners, type OrderKind } from './feedb
 import { FOG_VIEW, GROUND, TEAM, TEAM_DARK, TEAM_LIGHT, cornerColor, healthColor, rgba } from './palette';
 import { traceUnitShape } from './shapes';
 import { steamPuffs } from './steam';
-import { symbolCanvas } from './symbols';
+import { STAR, symbolCanvas, tracePath } from './symbols';
 import { LostSight } from './lostSight';
 
 export interface RockShape {
@@ -239,9 +239,8 @@ export class Renderer {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    tracePath(ctx, STAR, sx, sy, WATCHTOWER_RADIUS * 0.78 * z);
     ctx.fillStyle = col;
-    ctx.beginPath();
-    ctx.arc(sx, sy, 0.55 * z, 0, Math.PI * 2);
     ctx.fill();
   }
 

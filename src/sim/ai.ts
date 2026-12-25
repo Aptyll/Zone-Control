@@ -1,5 +1,5 @@
 import {
-  AI, AI_DEFEND, AI_MICRO, AI_PARTNER, AI_RADIUS, AI_SHARE, AI_SPEND, AI_STYLES, MAP, NUKE, SIEGE, SIM_HZ, ST, STIM, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TILE, TRADE,
+  AI, AI_DEFEND, AI_MICRO, AI_NUKE, AI_PARTNER, AI_RADIUS, AI_SHARE, AI_SPEND, AI_STYLES, MAP, NUKE, SIEGE, SIM_HZ, ST, STIM, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TILE, TRADE,
   UPGRADES, UT, statsOf, type AIParams, type AIStyle, type Difficulty, type StructType, type UnitType,
 } from '../config';
 import { Order, type Crystal, type Structure, type Unit } from './entities';
@@ -20,6 +20,9 @@ interface EnemyBunker {
 
 /** Things the AI saves up for. */
 type Goal = 'bunker' | 'depot' | 'depotUp' | 'elite' | 'howitzer' | 'nuke' | 'sensor' | 'shield';
+
+/** Has no order: it stands at its post, or is on its way back there. */
+const atEase = (u: Unit) => u.order === Order.Idle || u.order === Order.Return;
 
 /** Rough fighting value of a unit (square root of damage per second times health), where a basic Trooper is 1. */
 function rawValue(type: UnitType, elite: boolean, weapons: number, armor: number): number {
@@ -322,7 +325,8 @@ export class AIController {
     // --- spending, builder, nuke
     this.spend(w, army, builders, myBunkers, enemies, cx, cy);
     this.manageBuilders(w, builders, myBunkers, enemies);
-    if (tick - this.lastNukeCheck >= SIM_HZ * 2) {
+    const calling = builders.some((b) => b.order === Order.Nuke);
+    if (calling || tick - this.lastNukeCheck >= SIM_HZ * 2) {
       this.lastNukeCheck = tick;
       this.considerNuke(w, army, enemies, builders);
     }
@@ -381,7 +385,7 @@ export class AIController {
   private focusFire(w: World, main: Unit[], enemies: Unit[], goal: { x: number; y: number }): void {
     const free = main.filter((u) => u.type !== UT.Howitzer && u.target >= 0 && !u.targetIsStruct);
     // those whose enemy is dead have nothing to do
-    const idle = main.filter((u) => u.type !== UT.Howitzer && u.order === Order.Idle && u.target < 0 && hypot(u.x - goal.x, u.y - goal.y) > 17).map((u) => u.id);
+    const idle = main.filter((u) => u.type !== UT.Howitzer && atEase(u) && u.target < 0 && hypot(u.x - goal.x, u.y - goal.y) > 17).map((u) => u.id);
     if (idle.length) w.issue({ t: 'move', player: this.player, units: idle, x: goal.x, y: goal.y, attack: true });
     if (free.length < 6) return;
     const prey = enemies.filter((e) => e.type !== UT.Howitzer).map((e) => ({ e, left: e.hp })).sort((a, b) => a.left - b.left || a.e.id - b.e.id);
@@ -561,7 +565,7 @@ export class AIController {
         ? [...this.defenders]
         : added.concat([...this.defenders].filter((id) => {
           const u = w.units[id];
-          return u.order === Order.Idle && hypot(u.x - site.x, u.y - site.y) > 10 && !added.includes(id);
+          return atEase(u) && hypot(u.x - site.x, u.y - site.y) > 10 && !added.includes(id);
         }));
       if (ids.length) w.issue({ t: 'move', player: this.player, units: ids, x: site.x, y: site.y, attack: true });
       this.lastDefendOrder = w.tick;
@@ -648,7 +652,7 @@ export class AIController {
       ids = main.map((u) => u.id);
     } else if (periodic) {
       // otherwise only nudge idle units that are far from the goal, so ongoing fights are not interrupted
-      ids = main.filter((u) => u.order === Order.Idle && hypot(u.x - goal.x, u.y - goal.y) > 17).map((u) => u.id);
+      ids = main.filter((u) => atEase(u) && hypot(u.x - goal.x, u.y - goal.y) > 17).map((u) => u.id);
     } else {
       return;
     }
@@ -875,13 +879,17 @@ export class AIController {
         continue;
       }
       if (b.order === Order.Repair) continue;
-      // repair the most damaged safe structure
-      let worst: Structure | null = null;
-      for (const s of w.structures) {
-        if (!s.alive || s.owner !== this.player || (s.built && s.hp > s.maxHp * 0.8)) continue;
-        if (this.sumValue(w, enemies, s.x, s.y, AI_RADIUS.builder) > 1) continue;
-        if (!worst || s.hp / s.maxHp < worst.hp / worst.maxHp) worst = s;
-      }
+      // repair the most damaged safe structure, our own first, then those of a person on the team
+      const worstOf = (whose: (owner: number) => boolean): Structure | null => {
+        let worst: Structure | null = null;
+        for (const s of w.structures) {
+          if (!s.alive || !whose(s.owner) || !w.mayRepair(this.player, s) || (s.built && s.hp > s.maxHp * 0.8)) continue;
+          if (this.sumValue(w, enemies, s.x, s.y, AI_RADIUS.builder) > 1) continue;
+          if (!worst || s.hp / s.maxHp < worst.hp / worst.maxHp) worst = s;
+        }
+        return worst;
+      };
+      const worst = worstOf((owner) => owner === this.player) ?? worstOf((owner) => owner !== this.player && !w.players[owner].isAI);
       if (worst) {
         w.issueRepair(this.player, b.id, worst.id);
         continue;
@@ -905,7 +913,7 @@ export class AIController {
     for (const [uid, cid] of this.grabbers) {
       const u = w.units[uid];
       const c = open.get(cid);
-      if (!u.alive || u.owner !== this.player || u.order === Order.Idle || !c) this.grabbers.delete(uid);
+      if (!u.alive || u.owner !== this.player || atEase(u) || !c) this.grabbers.delete(uid);
     }
     if (this.grabbers.size >= this.p.crystalGrabbers) return;
     const taken = new Set(this.grabbers.values());
@@ -917,7 +925,7 @@ export class AIController {
       // nearest idle (or gathering) unit, preferring fast Raiders
       for (const u of army) {
         if (this.grabbers.has(u.id) || u.type === UT.Howitzer) continue;
-        if (u.order !== Order.Idle && !(u.order === Order.AttackMove && u.target < 0 && this.mode === 'gather')) continue;
+        if (!atEase(u) && !(u.order === Order.AttackMove && u.target < 0 && this.mode === 'gather')) continue;
         const d = hypot(u.x - c.x, u.y - c.y) / (u.type === UT.Raider ? 1.25 : 1);
         if (d < 60) pairs.push({ c, u, d });
       }
@@ -941,17 +949,24 @@ export class AIController {
     if (w.time < this.p.nukeFrom && !inTrouble) return;
     const R = NUKE.radius;
     const share = (d: number) => NUKE.falloff.find(([k]) => d <= R * k)?.[1] ?? 0;
-    const worth = (units: Unit[], x: number, y: number) => {
+    const worth = (units: Unit[], x: number, y: number, ahead = 0) => {
       let v = 0;
       for (const u of units) {
-        const k = share(hypot(u.x - x, u.y - y));
+        let d = hypot(u.x - x, u.y - y);
+        if (ahead) d = Math.min(d, hypot(u.x + u.vx * ahead - x, u.y + u.vy * ahead - y));
+        const k = share(d);
         if (k) v += this.value(w, u) * Math.min(1, (NUKE.damage * k) / u.hp);
       }
       return v;
     };
+    const friends = [{ units: army, count: AI_NUKE.own }];
+    for (const p of w.partners(this.player)) {
+      friends.push({ units: w.units.filter((u) => u.alive && u.owner === p.id && u.inside < 0), count: p.isAI ? AI_NUKE.own : AI_NUKE.person });
+    }
     const score = (x: number, y: number): number => {
       for (const s of w.structures) if (s.alive && w.allied(s.owner, this.player) && share(w.distToStruct(s, x, y)) > 0) return -1;
-      let v = worth(enemies, x, y) - 1.5 * worth(army, x, y); // it hits our own units too
+      let v = worth(enemies, x, y);
+      for (const f of friends) v -= f.count * worth(f.units, x, y, AI_NUKE.ahead);
       for (const s of w.structures) {
         if (!s.alive || w.allied(s.owner, this.player) || s.type !== ST.Bunker || w.structVisibilityFor(this.player, s) !== 1) continue;
         // a bunker the blast would finish is worth it by itself
@@ -976,7 +991,8 @@ export class AIController {
     for (let i = 0; i < enemies.length; i += stride) consider(enemies[i].x, enemies[i].y);
     for (const s of w.structures) if (s.alive && !w.allied(s.owner, this.player) && s.type === ST.Bunker && s.hp < NUKE.structDamage) consider(s.x, s.y);
     const b = best as { x: number; y: number; score: number } | null;
-    if (b && b.score >= this.p.nukeMinValue) w.issueNuke(this.player, b.x, b.y);
+    // in line behind the other orders of this decision, or a builder told to run from the enemy would run and forget the nuke
+    if (b && b.score >= this.p.nukeMinValue) w.issue({ t: 'nuke', player: this.player, x: b.x, y: b.y });
   }
 }
 

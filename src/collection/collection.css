@@ -6,10 +6,90 @@
 }
 .pic img { display: block; width: 100%; height: 100%; clip-path: var(--octagon); user-select: none; }
 
-.pic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 6px; margin-top: 16px; }
-.pic-grid button {
-  display: grid; justify-items: center; gap: 8px; padding: 14px 6px 10px; border: 1px solid var(--seam); border-radius: 3px;
-  background: var(--key); color: var(--text); font: 600 16px/1.2 var(--font); cursor: pointer;
+/* A picture of a unit. Without 3D it is a portrait, with the colors of the skin in its corner. */
+.skin-pic { position: relative; display: block; flex: none; overflow: hidden; border-radius: 2px; background: var(--well); }
+.skin-pic canvas { display: block; width: 100% !important; height: 100% !important; object-fit: cover; }
+.skin-pic i { position: absolute; right: 5px; bottom: 5px; width: 18px; height: 18px; border: 1px solid var(--seam); }
+
+/* How rare something is: one to three diamonds. */
+.tier { display: inline-flex; gap: 5px; vertical-align: 1px; }
+.tier i { width: 6px; height: 6px; background: currentColor; transform: rotate(45deg); }
+
+/* ---------- the Collection page ---------- */
+#menu[data-page='collection'] { background: none; }
+#menu.flat[data-page='collection'] { background: var(--bg); }
+.page-collection { display: grid; grid-template-columns: 176px minmax(0, 1fr) 384px; gap: 20px; height: 100%; padding: 20px 28px 24px; }
+.page-collection > * { min-height: 0; }
+.coll-list { display: grid; align-content: start; gap: 5px; overflow: auto; scrollbar-width: none; }
+.coll-kind {
+  display: flex; align-items: center; gap: 12px; padding: 5px; border: 1px solid var(--seam); border-radius: 3px;
+  background: var(--key); color: var(--text); text-align: left; cursor: pointer;
 }
-.pic-grid button:hover { background: var(--key-hover); }
-.pic-grid [aria-checked='true'] { --edge: var(--you); background: var(--you-fill); box-shadow: inset 0 0 0 2px var(--you); color: #fff; }
+.coll-kind:hover { background: var(--key-hover); }
+.coll-kind[aria-current] { --edge: var(--you); background: var(--you-fill); box-shadow: inset 0 0 0 2px var(--you); }
+.coll-kind b { display: block; font: 700 18px/1.2 var(--font); color: #fff; }
+.coll-kind small { font: 500 14px/1.2 var(--font); color: var(--muted); }
+.coll-view { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+.coll-view > .pic, .coll-view > .skin-pic { margin: auto; }
+.coll-name { text-align: center; }
+.coll-name h2 { margin: 0; font: 700 34px/1.1 var(--font); color: #fff; }
+.coll-name p { margin: 5px 0 0; font-size: 17px; line-height: 1.3; color: var(--muted); }
+.coll-name .have { color: var(--text); }
+.coll-name .icon { display: inline-block; vertical-align: -3px; color: var(--good); }
+.coll-side { display: flex; flex-direction: column; gap: 12px; }
+.plate.coll-level { flex: none; padding: 14px 18px 16px; }
+.plate.coll-level p { margin-top: 10px; font-size: 16px; }
+.coll-level .big-btn { width: 100%; margin: 14px 0 0; }
+.level-line { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 6px 8px; font-size: 18px; }
+.level-line b { font-weight: 700; color: #fff; }
+.level-line small { font-size: 15px; color: var(--muted); }
+.level-line > i { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--well); box-shadow: inset 0 0 0 1px var(--seam); overflow: hidden; }
+.level-line > i > i { display: block; height: 100%; border-radius: 3px; background: var(--you); }
+.plate.coll-shelf { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 14px 8px 0 18px; }
+.coll-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, 104px); align-content: start; gap: 6px; padding: 1px 8px 18px 1px; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.coll-grid button {
+  position: relative; display: grid; justify-items: center; gap: 5px; padding: 1px 1px 8px; border: 1px solid var(--seam); border-radius: 3px;
+  background: var(--key); color: var(--muted); cursor: pointer;
+}
+.coll-grid b { font: 600 15px/1.1 var(--font); color: var(--text); }
+.coll-grid button:hover { background: var(--key-hover); }
+.coll-grid [aria-current] { box-shadow: 0 0 0 1px var(--text); }
+.coll-grid [aria-checked='true'] { --edge: var(--you); background: var(--you-fill); box-shadow: 0 0 0 2px var(--you); }
+.coll-grid .locked > :first-child { opacity: 0.45; }
+.coll-grid .locked b { color: var(--muted); }
+.coll-grid .icon { position: absolute; right: 6px; top: 6px; width: 16px; height: 16px; }
+.coll-grid > button > .pic { margin-top: 13px; margin-bottom: 7px; }
+
+/* ---------- opening a crate ---------- */
+.menu-layer.crate-layer { background: none; user-select: none; }
+.menu-layer.crate-cards { display: grid; align-content: center; justify-items: center; background: var(--bg); }
+#hud:has(> .crate-layer) > :not(.menu-layer, #tooltip) { visibility: hidden; }
+.crate-ask { position: absolute; inset: 30px 0 auto; text-align: center; opacity: 0; pointer-events: none; transition: opacity 0.25s; }
+.crate-ask h2, .crate-kept h2 { margin: 0; font: 700 38px/1.1 var(--font); color: #fff; }
+.crate-ask p, .crate-kept p { margin: 5px 0 0; font-size: 18px; line-height: 1.3; color: var(--muted); }
+.crate-item {
+  position: absolute; padding: 0; border: 0; background: none; color: var(--text); text-align: center; cursor: pointer;
+  opacity: 0; visibility: hidden; transform: translateY(6px); transition: opacity 0.25s, transform 0.25s;
+}
+.crate-item.here { opacity: 1; visibility: visible; transform: none; }
+.crate-item > span:last-child {
+  display: block; width: max-content; min-width: 172px; margin: calc(var(--front) + 12px) 0 0 50%; padding: 7px 16px 8px; transform: translateX(-50%);
+  border: 1px solid var(--seam); border-radius: 3px; background: var(--key);
+}
+.crate-item b { display: block; font: 700 21px/1.2 var(--font); color: #fff; }
+.crate-item small { font: 500 16px/1.2 var(--font); color: var(--muted); }
+.crate-item:is(:hover, :focus-visible) > span:last-child { background: var(--you-fill); box-shadow: inset 0 0 0 2px var(--you); }
+.crate-item:focus-visible { outline: none; }
+.crate-later { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); color: var(--muted); opacity: 0; transition: opacity 0.25s; }
+.crate-layer.ready :is(.crate-ask, .crate-later) { opacity: 1; }
+.crate-kept { position: absolute; inset: auto 0 28px; text-align: center; animation: fadeIn 0.5s 0.25s both; }
+.crate-kept:empty, .crate-layer.done :is(.crate-ask, .crate-row, .crate-later) { display: none; }
+.crate-worn .icon { display: inline-block; vertical-align: -3px; color: var(--good); }
+.crate-kept .screen-actions { margin-top: 16px; }
+.crate-kept .screen-actions > * { margin: 0; }
+/* without 3D: pictures next to each other */
+.crate-cards .crate-ask, .crate-cards .crate-item, .crate-cards .crate-kept, .crate-cards .crate-later { position: static; transform: none; }
+.crate-cards .crate-row { display: flex; gap: 14px; margin: 26px 0 22px; }
+.crate-cards .crate-item { display: grid; justify-items: center; }
+.crate-cards .crate-item > span:last-child { margin: 12px 0 0; transform: none; }
+.crate-cards .crate-kept > :is(.pic, .skin-pic) { margin: 0 auto 18px; }
