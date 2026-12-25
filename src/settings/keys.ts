@@ -19,7 +19,11 @@ export interface Action {
   in: Place[];
 }
 
+/** The groups the player makes: their key with Ctrl or Shift (`Input.group`). */
+export const OWN_GROUPS = ['own1', 'own2', 'own3', 'own4', 'own5'] as const;
+
 const SEL = 'Select';
+const OWN = 'Your own groups: Ctrl + key makes one, Shift + key adds to it';
 const VIEW = 'Camera and screen';
 const ARMY = 'Soldiers';
 const BUILD = 'Builder';
@@ -32,6 +36,7 @@ export const ACTIONS: Action[] = [
   { id: 'builder', label: 'Builder', group: SEL, key: '3', in: ['global'] },
   { id: 'upgrades', label: 'Open upgrades', group: SEL, key: '4', in: ['global'] },
   { id: 'howitzers', label: 'Howitzers', group: SEL, key: '5', in: ['global'] },
+  ...['First', 'Second', 'Third', 'Fourth', 'Fifth'].map((n, i): Action => ({ id: OWN_GROUPS[i], label: `${n} group`, group: OWN, key: '67890'[i], in: ['global'] })),
 
   { id: 'move', label: 'Move', group: ARMY, key: 'M', in: ['army', 'builder'] },
   { id: 'attack', label: 'Attack', group: ARMY, key: 'A', in: ['army'] },

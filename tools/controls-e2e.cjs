@@ -1,6 +1,6 @@
 // Plays with real mouse and key events and checks what every control does, and how fast the screen answers.
 // Usage: NODE_PATH=$(npm root -g) node tools/controls-e2e.cjs [url] [part ...]
-//   Parts: orders, select, signals, partner, camera, speed. Without one, all of them run. Add ?renderer=three or ?renderer=2d to the url to pick the look.
+//   Parts: orders, select, groups, signals, partner, camera, speed. Without one, all of them run. Add ?renderer=three or ?renderer=2d to the url to pick the look.
 const { chromium } = require('playwright');
 
 const args = process.argv.slice(2);
@@ -104,6 +104,71 @@ const PARTS = {
     await page.click(tab); s = await st(); check('a click on a tab selects its group', s.army > 0 && s.x === 150, s);
     await page.waitForTimeout(500);
     await page.click(tab); await page.click(tab); s = await st(); check('a double-click on it jumps there', s.x !== 150, s);
+  },
+
+  async groups({ page, press }) {
+    // two armies far apart, a second bunker far from home, everybody standing still
+    const ids = await page.evaluate(() => {
+      const g = window.game; const w = g.world;
+      for (const u of w.units) if (u.alive && u.type !== 5) w.killUnit(u, -1);
+      const far = w.addStructure(0, 0, 137.5, 62.5, true);
+      const put = (n, x, y) => Array.from({ length: n }, (_, i) => w.spawnUnit(0, i % 4 ? 0 : 1, x + (i % 5) * 2, y + Math.floor(i / 5) * 2).id);
+      const all = { big: put(15, 150, 150), small: put(5, 60, 90), home: window.home.id, far: far.id };
+      w.events.length = 0;
+      g.speed = 0; g.cam.look(100, 100); g.clearSelection();
+      window.prevented = []; window.addEventListener('keydown', (e) => window.prevented.push([e.key, e.ctrlKey, e.defaultPrevented]));
+      return all;
+    });
+    const pick = (list) => page.evaluate((l) => { const g = window.game; g.clearSelection(); for (const id of l) g.selection.add(id); }, list);
+    const now = () => page.evaluate(() => {
+      const g = window.game; const b = g.cam.visible(); const t = (n) => document.querySelector(`[data-tab="${n}"]`);
+      return { sel: [...g.selection], structs: [...g.selStructs], x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, notice: document.getElementById('notices').textContent,
+        tabs: [6, 7, 8, 9, 10].map((n) => (t(n).classList.contains('hidden') ? '' : t(n).textContent.trim() + (t(n).classList.contains('on') ? '*' : ''))).join('|') };
+    });
+    const same = (x, y) => x.length === y.length && [...x].sort().join() === [...y].sort().join();
+    const near = (s, x, y) => Math.hypot(s.x - x, s.y - y) < 4;
+    const pause = () => page.waitForTimeout(400); // or the next press counts as the second of two
+    const { big, small, home, far } = ids;
+
+    let s = await now(); check('no tab for a group that nobody made', s.tabs === '||||', s);
+    await press('6'); s = await now(); check('an empty group says how to fill it', /Ctrl \+ 6/.test(s.notice), s);
+    await pick(small); await press('Control+6'); s = await now();
+    check('Ctrl + 6 makes a group, and its tab appears', s.tabs === '65*||||' && same(s.sel, small), s);
+    check('the browser does not get that key', await page.evaluate(() => window.prevented.some(([k, ctrl, p]) => k === '6' && ctrl && p)), await page.evaluate(() => window.prevented));
+    await pick(big.slice(0, 3)); await press('Control+8'); await press('Shift+6'); await pause(); await press('6'); s = await now();
+    check('Shift + 6 adds to it, and 6 selects all of them', same(s.sel, [...small, ...big.slice(0, 3)]) && s.tabs === '68*||83||', s);
+    const [tx, ty] = await page.evaluate(() => { const r = document.querySelector('[data-tab="8"]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+    await pause(); await page.mouse.click(tx, ty); await page.waitForTimeout(70); s = await now();
+    check('a click on the tab selects the group', same(s.sel, big.slice(0, 3)) && s.x > 90 && s.x < 110, s);
+    await pause(); await page.mouse.click(tx, ty); await page.mouse.click(tx, ty); await page.waitForTimeout(70); s = await now();
+    check('two quick ones also jump there', near(s, 152, 151), s);
+    await press('9'); s = await now(); check('an empty group keeps the selection', same(s.sel, big.slice(0, 3)), s);
+    await press('5'); s = await now(); check('so does 5 without a Howitzer', same(s.sel, big.slice(0, 3)) && /Howitzer/.test(s.notice), s);
+    await press('Control+1'); s = await now(); check('Ctrl + 1 explains that 1 fills itself', same(s.sel, big.slice(0, 3)) && /fill themselves/.test(s.notice), s);
+    await press('2'); await press('Shift+6'); s = await now(); check('buildings do not go into a group of soldiers', /cannot share/.test(s.notice) && s.tabs.startsWith('68|'), s);
+    await press('Control+0'); s = await now(); check('but have groups of their own', s.tabs === '68||83||02*', s);
+    await page.evaluate((l) => { const w = window.game.world; for (const id of l) w.killUnit(w.units[id], -1); window.game.speed = 1; }, big.slice(0, 3));
+    await page.waitForTimeout(250); await page.evaluate(() => { window.game.speed = 0; }); s = await now();
+    check('the dead leave their groups, and an empty tab goes away', s.tabs.startsWith('65||||'), s);
+
+    // jumping
+    const quick = async (key, times) => { await pause(); for (let i = 0; i < times; i++) await page.keyboard.press(key); await page.waitForTimeout(70); return now(); };
+    s = await quick('1', 2); check('1 twice shows the bigger army, not the empty middle', near(s, 154, 153), s);
+    s = await quick('1', 3); check('and once more the other one', near(s, 64, 90), s);
+    s = await quick('1', 2); check('later it starts again with the bigger one', near(s, 154, 153), s);
+    await page.evaluate((id) => { const w = window.game.world; w.structures[id].lastHitTick = w.tick; }, far);
+    s = await quick('2', 2); check('2 twice shows the bunker under fire', near(s, 137.5, 62.5) && s.structs.includes(home), s);
+    s = await quick('2', 3); check('then the next bunker', !near(s, 137.5, 62.5) && s.x < 60, s);
+    await pause(); await page.waitForTimeout(1200); await press('6'); await press('Space'); s = await now(); check('Space shows the selection', near(s, 64, 90), s);
+    await page.evaluate(() => window.game.clearSelection()); await page.waitForTimeout(1500);
+    await press('Space'); s = await now(); check('and a bunker when nothing is selected', near(s, 137.5, 62.5), s);
+
+    // other keys
+    await page.evaluate(() => { window.game.hud.settings.open('keys'); });
+    await page.click('[data-action="own1"]'); await page.keyboard.press('f'); await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+    await pick(small); await press('Control+f'); await pick([]); await press('f'); s = await now();
+    check('a group follows its key when that is changed', same(s.sel, small) && s.tabs.startsWith('F5*'), s);
+    await page.evaluate(() => localStorage.clear());
   },
 
   async signals({ page, press, st }) {

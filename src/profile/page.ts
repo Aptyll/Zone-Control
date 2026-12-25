@@ -12,8 +12,12 @@ import { portrait } from '../ui/portraits';
 import { armyShape } from './graph';
 import { allMatches, onMatchesChange } from './matches';
 import { copyFoot, openCopy } from './copyUi';
+import { medal } from './medals';
+import { milestoneCount, milestoneGroups } from './milestonePage';
+import { MILESTONES } from './milestones';
 import { choices, unitBars } from './pieces';
 import { nickname, playerName, rename, typedName } from './profile';
+import { onMilestonesChange, reachedOnes } from './reached';
 import type { MatchRecord, Result } from './record';
 import { against, bestsOf, careerOf, mainSoldier, type Best, type Career } from './stats';
 import { LEVEL_NAMES, MODE_NAMES, RESULT_NAMES, colorsOf, count, dayName, duration, number, ordinal, rivals, timeOfDay } from './text';
@@ -21,10 +25,12 @@ import { LEVEL_NAMES, MODE_NAMES, RESULT_NAMES, colorsOf, count, dayName, durati
 /** The profile: who the player is on the left, and their matches or statistics on the right. */
 
 const PAGE = 25;
+const TABS = { matches: 'Matches', stats: 'Statistics', milestones: 'Milestones' };
+type Tab = keyof typeof TABS;
 const MODES_LIST = Object.keys(MODES) as Mode[];
 
 /** What the player looked at last, for the way back from a match. */
-const view = { tab: 'matches' as 'matches' | 'stats', mode: 'all' as Mode | 'all', result: 'all' as Result | 'all', rows: PAGE, scroll: 0 };
+const view = { tab: 'matches' as Tab, mode: 'all' as Mode | 'all', result: 'all' as Result | 'all', rows: PAGE, scroll: 0 };
 
 const kept = (m: MatchRecord) => (view.mode === 'all' || m.mode === view.mode);
 
@@ -34,6 +40,7 @@ function card(host: HTMLElement, all: Career, menu: Menu, foot: (host: HTMLEleme
   const recent = allMatches().slice(0, 10);
   const favorite = mainSoldier(all.made);
   const { level, have, need } = playerLevel();
+  const medals = reachedOnes();
   host.innerHTML = `
     <button class="me-picture" aria-label="Change your picture"><span>Change picture</span></button>
     <div class="me-name"></div>
@@ -46,14 +53,17 @@ function card(host: HTMLElement, all: Career, menu: Menu, foot: (host: HTMLEleme
     </dl>` : '<p class="me-hello">This is you. Click the picture or the name to change them.</p>'}
     ${recent.length ? `<h3>Last matches</h3><div class="me-form">${recent.map((m) =>
       `<button class="${m.result}" data-id="${m.id}" aria-label="${RESULT_NAMES[m.result]}, ${dayName(m.at)}" data-tip="${RESULT_NAMES[m.result]}, ${MODE_NAMES[m.mode]}, ${rivals(m)}. ${dayName(m.at)}"></button>`).join('')}</div>` : ''}
+    ${medals.length ? `<h3>Milestones<button class="link-btn">${medals.length} of ${MILESTONES.length}</button></h3><div class="me-medals">${medals.slice(0, 7).map((x) =>
+      `<span data-tip="${x.name}: ${x.goal}">${medal(x, 34)}</span>`).join('')}</div>` : ''}
     ${favorite === null ? '' : `<div class="me-favorite"><span></span><p>Favorite soldier<b>${UNIT_STATS[favorite].name}</b></p></div>`}
     ${all.played ? '<footer></footer>' : ''}`;
   if (all.played) foot(host.querySelector('footer')!);
   const picture = host.querySelector<HTMLElement>('.me-picture')!;
-  picture.prepend(pictureEl(myPicture(), 168));
+  picture.prepend(pictureEl(myPicture(), 156));
   picture.addEventListener('click', () => menu.open('collection', 'pictures'));
   if (favorite !== null) host.querySelector('.me-favorite span')!.append(portrait(favorite, colorsOf(recent[0])[0], 52));
   host.querySelectorAll<HTMLElement>('.me-form button').forEach((b) => b.addEventListener('click', () => menu.open('match', b.dataset.id)));
+  host.querySelector('h3 .link-btn')?.addEventListener('click', () => menu.open('profile', 'milestones'));
   nameRow(host.querySelector('.me-name')!, menu);
 }
 
@@ -193,13 +203,15 @@ function empty(host: HTMLElement, menu: Menu): void {
   host.querySelector('.first-units')!.append(...RING_SPAWN.map((t) => portrait(t, playerLook('teams').colors[0], 96)));
   host.querySelector('.big-btn')!.addEventListener('click', () => menu.home());
   host.querySelector('.link-btn')!.addEventListener('click', () => openCopy(menu));
+  milestoneGroups(host, menu, ['First steps']);
 }
 
 addPage({
   id: 'profile',
   title: 'Profile',
   tab: 30,
-  mount(host, { menu }) {
+  mount(host, { menu, arg }) {
+    if (arg && String(arg) in TABS) Object.assign(view, { tab: arg, scroll: 0 });
     host.innerHTML = '<div class="profile"><aside class="plate me-card"></aside><div class="profile-main"></div></div>';
     const main = host.querySelector<HTMLElement>('.profile-main')!;
     const foot = copyFoot(menu);
@@ -207,14 +219,18 @@ addPage({
       const list = allMatches();
       card(host.querySelector('.me-card')!, careerOf(list), menu, foot);
       if (!list.length) return empty(main, menu);
-      main.innerHTML = `<div class="profile-bar"><div class="profile-tabs" role="tablist">
-        <button role="tab" data-tab="matches" aria-selected="${view.tab === 'matches'}">Matches</button><button role="tab" data-tab="stats" aria-selected="${view.tab === 'stats'}">Statistics</button></div></div>`;
+      main.innerHTML = `<div class="profile-bar"><div class="profile-tabs" role="tablist">${Object.entries(TABS).map(([id, name]) =>
+        `<button role="tab" data-tab="${id}" aria-selected="${view.tab === id}">${name}</button>`).join('')}</div></div>`;
       const pick = (change: Partial<typeof view>) => {
         Object.assign(view, { rows: PAGE }, change);
         draw();
       };
-      main.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => pick({ tab: b.dataset.tab as 'matches' | 'stats' })));
+      main.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => pick({ tab: b.dataset.tab as Tab })));
       const bar = main.querySelector('.profile-bar')!;
+      if (view.tab === 'milestones') {
+        bar.insertAdjacentHTML('beforeend', milestoneCount());
+        return milestoneGroups(main, menu);
+      }
       const both = new Set(list.map((m) => m.mode)).size > 1;
       if (!both) view.mode = 'all';
       if (both) bar.append(choices('Mode', view.mode, [['all', 'All modes'], ...MODES_LIST.map((m): [Mode, string] => [m, MODE_NAMES[m]])], (mode) => pick({ mode })));
@@ -228,7 +244,7 @@ addPage({
     const scroller = host.parentElement!;
     scroller.scrollTop = view.scroll;
     view.scroll = 0;
-    const stops = [onMatchesChange(draw), onCollectionChange(draw)];
+    const stops = [onMatchesChange(draw), onCollectionChange(draw), onMilestonesChange(draw)];
     return () => {
       stops.forEach((stop) => stop());
       view.scroll = scroller.scrollTop;
