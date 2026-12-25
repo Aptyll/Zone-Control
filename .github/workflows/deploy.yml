@@ -2,17 +2,15 @@ name: Deploy game
 # Builds main and puts it at https://aptyll.github.io/Zone-Control/
 #
 # While Pages is set to "Deploy from a branch", GitHub also publishes the unbuilt source on every push, which
-# cannot run. The workflow_run trigger puts the built game back as soon as that has finished. With the Pages
-# source set to "GitHub Actions" only the push trigger is needed.
+# cannot run. The two "Stop" steps cancel that, so the built game stays up. Once the Pages source is set to
+# "GitHub Actions", they find nothing to stop and can be deleted, along with `actions: write`.
 on:
   push:
     branches: [main]
-  workflow_run:
-    workflows: ['pages build and deployment']
-    types: [completed]
   workflow_dispatch:
 permissions:
   contents: read
+  actions: write
   pages: write
   id-token: write
 concurrency:
@@ -26,6 +24,14 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Stop GitHub's own publish
+        env: &token
+          GH_TOKEN: ${{ github.token }}
+        run: &stop |
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs?per_page=30" \
+            --jq '.workflow_runs[] | select(.path == "dynamic/pages/pages-build-deployment" and .status != "completed") | .id'); do
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/cancel" || true
+          done
       - uses: actions/checkout@v7
         with:
           ref: main
@@ -35,8 +41,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - run: npm test
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
+      - name: Stop GitHub's own publish, if it started late
+        env: *token
+        run: *stop
       - id: deployment
         uses: actions/deploy-pages@v5

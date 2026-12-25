@@ -1,6 +1,6 @@
-# Zone Control: notes for agents
+# Centerfall: notes for agents
 
-Zone Control is a top-down browser RTS (TypeScript, Vite, three.js for the world, HTML for the HUD, Canvas 2D kept as a fallback renderer). One human with an AI partner against three AI pairs (2v2v2v2, the default), or alone against three AIs (free for all); both live in `MODES`. Bunkers spawn units for free; kills pay minerals; destroy every enemy bunker to win.
+Centerfall (called Zone Control until 2026-12-24; the repository and web address keep the old name) is a top-down browser RTS (TypeScript, Vite, three.js for the world, HTML for the HUD, Canvas 2D kept as a fallback renderer). One human with an AI partner against three AI pairs (2v2v2v2, the default), or alone against three AIs (free for all); both live in `MODES`. Bunkers spawn units for free; kills pay minerals; destroy every enemy bunker to win.
 
 ## Read before you change gameplay, balance, visuals, UI, or AI
 
@@ -22,6 +22,10 @@ The world is drawn by the three.js renderer in `src/render/three/` (default) or 
 - A new world object must be added to both renderers. A new text or dashed-line overlay only needs adding to `Renderer`, because the three.js view reuses those passes.
 - Never create one three.js object per unit. Add instances to an existing layer (see `layers.ts`).
 - Read `docs/visuals/rendering-tech.md` first.
+
+## Online play
+
+Every browser in an online match runs the simulation itself, so `src/sim` must compute the same bits everywhere: use `src/sim/exact.ts` instead of `Math.hypot`, `sin`, `cos`, `atan2` and `**`, take randomness only from `world.rng`, and give player orders only through `Game.act` with a `Command`. Read `docs/design/online.md` first.
 
 ## Writing style for this project
 

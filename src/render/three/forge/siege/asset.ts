@@ -2,7 +2,7 @@ import {
   BufferAttribute, BufferGeometry, DataTexture, FloatType, NearestFilter, NoColorSpace, Quaternion, RGBAFormat, SRGBColorSpace,
   Texture, TextureLoader, Vector3, type Mesh, type Object3D,
 } from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { forgeUrl, modelLoader } from '../files';
 
 /** How a part is driven on top of the deploy animation. Matches `kind` in art/forge/siege-tank/model.py. */
 const KIND: Record<string, number> = { hull: 0, turret: 1, elev: 2, barrel: 3, wheel: 4, drum: 5 };
@@ -24,10 +24,10 @@ export interface HowitzerAsset {
   elevation: number[];
 }
 
-const base = `${import.meta.env?.BASE_URL ?? './'}forge/siege-tank/`;
+const url = (file: string) => forgeUrl(`siege-tank/${file}`);
 
 function texture(loader: TextureLoader, name: string, srgb: boolean): Promise<Texture> {
-  return loader.loadAsync(`${base}${name}.webp`).then((t) => {
+  return loader.loadAsync(url(`${name}.webp`)).then((t) => {
     t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace;
     t.flipY = false;
     t.anisotropy = 4;
@@ -98,7 +98,7 @@ function merge(nodes: Object3D[], level: number, order: Map<string, number>): Bu
 export async function loadHowitzer(turretX: number): Promise<HowitzerAsset> {
   const tex = new TextureLoader();
   const [gltf, color, orm, normal] = await Promise.all([
-    new GLTFLoader().loadAsync(`${base}howitzer.glb`), texture(tex, 'color', true), texture(tex, 'orm', false), texture(tex, 'normal', false),
+    modelLoader().loadAsync(url('howitzer.glb')), texture(tex, 'color', true), texture(tex, 'orm', false), texture(tex, 'normal', false),
   ]);
   const nodes: Object3D[] = [];
   gltf.scene.traverse((o) => {

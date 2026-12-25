@@ -1,0 +1,182 @@
+import { STRUCT_STATS, ST, UPGRADES } from '../config';
+import { savedValue, saveValue } from './store';
+
+/**
+ * Every order and command a key can give, and which key gives it. The defaults are the original's. No DOM in here.
+ *
+ * An action works in one or more places: a view of the command card, or everywhere (`global`). Two actions may share a
+ * key only if they never work in the same place, like Stop for soldiers and Load for bunkers, which are both S.
+ */
+
+export type Place = 'global' | 'army' | 'builder' | 'bunker' | 'depot' | 'building' | 'upgrades' | 'destroy';
+
+export interface Action {
+  id: string;
+  label: string;
+  /** Heading on the Hotkeys page. Without one, the action is not listed there. */
+  group?: string;
+  key: string;
+  in: Place[];
+}
+
+const SEL = 'Select';
+const VIEW = 'Camera and screen';
+const ARMY = 'Soldiers';
+const BUILD = 'Builder';
+const BUNKER = 'Bunkers and supply caches';
+const UP = 'Upgrades';
+
+export const ACTIONS: Action[] = [
+  { id: 'army', label: 'Whole army', group: SEL, key: '1', in: ['global'] },
+  { id: 'bunkers', label: 'All bunkers', group: SEL, key: '2', in: ['global'] },
+  { id: 'builder', label: 'Builder', group: SEL, key: '3', in: ['global'] },
+  { id: 'upgrades', label: 'Open upgrades', group: SEL, key: '4', in: ['global'] },
+  { id: 'howitzers', label: 'Howitzers', group: SEL, key: '5', in: ['global'] },
+
+  { id: 'attack', label: 'Attack', group: ARMY, key: 'A', in: ['army'] },
+  { id: 'stop', label: 'Stop', group: ARMY, key: 'S', in: ['army', 'builder'] },
+  { id: 'hold', label: 'Hold position', group: ARMY, key: 'H', in: ['army'] },
+  { id: 'patrol', label: 'Patrol', group: ARMY, key: 'P', in: ['army'] },
+  { id: 'stim', label: 'Surge', group: ARMY, key: 'Z', in: ['army'] },
+  { id: 'deploy', label: 'Deploy or pack up Howitzer', group: ARMY, key: 'D', in: ['army'] },
+
+  ...STRUCT_STATS.map((s, i): Action => ({ id: `build${i}`, label: s.name, group: BUILD, key: s.hotkey, in: ['builder'] })),
+  { id: 'repair', label: 'Repair', group: BUILD, key: 'R', in: ['builder'] },
+  { id: 'nuke', label: 'Call a nuke', group: BUILD, key: 'N', in: ['builder'] },
+  { id: 'extraBuilder', label: 'Second Builder', group: BUILD, key: 'E', in: ['builder'] },
+
+  { id: 'load', label: 'Load soldiers', group: BUNKER, key: 'S', in: ['bunker'] },
+  { id: 'unload', label: 'Unload everyone', group: BUNKER, key: 'D', in: ['bunker'] },
+  { id: 'stimInside', label: 'Surge inside', group: BUNKER, key: 'T', in: ['bunker'] },
+  { id: 'elite', label: 'Elite bunker', group: BUNKER, key: 'Z', in: ['bunker'] },
+  { id: 'retire', label: 'Retire bunker', group: BUNKER, key: 'C', in: ['bunker'] },
+  { id: 'reopen', label: 'Reopen bunker', group: BUNKER, key: 'V', in: ['bunker'] },
+  { id: 'expand', label: 'Expand supply cache', group: BUNKER, key: 'X', in: ['depot'] },
+  { id: 'cancel', label: 'Cancel the work', group: BUNKER, key: 'B', in: ['bunker', 'depot', 'building'] },
+  { id: 'blowUp', label: 'Blow up building', group: BUNKER, key: 'G', in: ['bunker', 'depot', 'building'] },
+  { id: 'yes', label: 'Yes', key: 'Z', in: ['destroy'] },
+  { id: 'no', label: 'No', key: 'B', in: ['destroy'] },
+
+  ...UPGRADES.map((u): Action => ({ id: `up-${u.id}`, label: u.name, group: UP, key: u.key, in: ['upgrades'] })),
+  { id: 'buyNuke', label: 'Buy a nuke', group: UP, key: 'N', in: ['upgrades'] },
+
+  { id: 'left', label: 'Camera left', group: VIEW, key: 'ArrowLeft', in: ['global'] },
+  { id: 'right', label: 'Camera right', group: VIEW, key: 'ArrowRight', in: ['global'] },
+  { id: 'up', label: 'Camera up', group: VIEW, key: 'ArrowUp', in: ['global'] },
+  { id: 'down', label: 'Camera down', group: VIEW, key: 'ArrowDown', in: ['global'] },
+  { id: 'center', label: 'Center on selection', group: VIEW, key: ' ', in: ['global'] },
+  { id: 'board', label: 'Scoreboard, or next unit type', group: VIEW, key: 'Tab', in: ['global'] },
+  { id: 'mute', label: 'Mute sound', group: VIEW, key: 'M', in: ['global'] },
+];
+
+const byId = new Map(ACTIONS.map((a) => [a.id, a]));
+
+/** Keys that always do the same thing, or that belong to the browser. */
+const FIXED = /^(Escape|Enter|F\d+|Shift|Control|Alt|AltGraph|Meta|OS|CapsLock|NumLock|ScrollLock|ContextMenu|Dead|Process|Unidentified|Fn|FnLock)$/;
+export const canBind = (key: string): boolean => !!key && !FIXED.test(key);
+
+/**
+ * The name of a pressed key. Letters are upper case. The digit row counts as digits on keyboards where digits need Shift
+ * (French), and on keyboards without Latin letters (Russian, Greek, Hebrew) a key goes by its place on a US keyboard.
+ */
+export function keyName(e: { key: string; code: string }): string {
+  if (/^Digit\d$/.test(e.code)) return e.code[5];
+  if (e.key.length !== 1) return e.key;
+  if (/^Key[A-Z]$/.test(e.code) && !/^[a-z]$/i.test(e.key) && e.key.charCodeAt(0) > 0x24f) return e.code[3];
+  return e.key.toUpperCase();
+}
+
+const NAMES: Record<string, string> = { ' ': 'Space', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Backspace: 'Back', Delete: 'Del', Insert: 'Ins', PageUp: 'PgUp', PageDown: 'PgDn' };
+/** What to print on the keycap. */
+export const keyLabel = (key: string): string => NAMES[key] ?? key;
+
+const meet = (a: Action, b: Action): boolean =>
+  a !== b && (a.in[0] === 'global' || b.in[0] === 'global' || a.in.some((p) => b.in.includes(p)));
+
+/** Pairs of actions that one key press would trigger together. Must be empty. */
+function clash(of: (a: Action) => string): [Action, Action] | null {
+  for (const a of ACTIONS) for (const b of ACTIONS) if (of(a) === of(b) && meet(a, b)) return [a, b];
+  return null;
+}
+
+/** Only the changed keys. */
+let changed: Record<string, string> = {};
+const current = (a: Action): string => changed[a.id] ?? a.key;
+
+function read(): void {
+  const old = savedValue('hotkeys');
+  if (!old || typeof old !== 'object') return;
+  for (const [id, key] of Object.entries(old)) if (byId.has(id) && typeof key === 'string' && canBind(key)) changed[id] = key;
+  // a newer version of the game may have given a default to a key the player had picked: the default wins
+  for (let c = clash(current); c; c = clash(current)) delete changed[changed[c[0].id] !== undefined ? c[0].id : c[1].id];
+}
+read();
+
+const watchers = new Set<() => void>();
+function commit(): void {
+  for (const id of Object.keys(changed)) if (changed[id] === byId.get(id)!.key) delete changed[id];
+  saveValue('hotkeys', Object.keys(changed).length ? changed : undefined);
+  for (const f of watchers) f();
+}
+
+export function onKeysChange(f: () => void): () => void {
+  watchers.add(f);
+  return () => watchers.delete(f);
+}
+
+export function keyFor(id: string): string {
+  const a = byId.get(id);
+  return a ? current(a) : id;
+}
+
+/** The action a key gives in one place, or undefined. */
+export function actionFor(place: Place, key: string): string | undefined {
+  return ACTIONS.find((a) => a.in.includes(place) && current(a) === key)?.id;
+}
+
+/** The current key of a command card button, from the original's key for it. */
+export function cardKey(place: string, defaultKey: string): string {
+  const a = ACTIONS.find((x) => x.key === defaultKey && x.in.includes(place as Place));
+  return a ? current(a) : defaultKey;
+}
+
+/**
+ * Gives an action a key. Whatever had that key gets the old one instead, and so on down the line, so that every action
+ * always keeps a key of its own. Returns the other actions that moved.
+ */
+export function bind(id: string, key: string): Action[] {
+  const first = byId.get(id);
+  if (!first || !canBind(key) || current(first) === key) return [];
+  const old = current(first);
+  const next = new Map([[first, key]]);
+  const queue = [first];
+  for (let a = queue.pop(); a; a = queue.pop()) {
+    const mine = next.get(a)!;
+    for (const b of ACTIONS) {
+      if (next.has(b) || current(b) !== mine || !meet(a, b)) continue;
+      next.set(b, mine === key ? old : key);
+      queue.push(b);
+    }
+  }
+  for (const [a, k] of next) changed[a.id] = k;
+  commit();
+  return [...next.keys()].filter((a) => a !== first && a.group);
+}
+
+export function resetKeys(): void {
+  changed = {};
+  commit();
+}
+
+export const kbd = (id: string): string => `<kbd>${keyLabel(keyFor(id))}</kbd>`;
+/** Puts keycaps into a text: `Press {army}`. */
+export const withKeys = (text: string): string => text.replace(/\{([\w-]+)\}/g, (_m, id: string) => kbd(id));
+
+/** The build orders by building type, for texts. */
+export const buildKey = (type: number): string => `build${type}`;
+
+/** What the tutorial's `{1}`, `{A}` and so on stand for: each is the default key of the action it teaches. */
+const LESSONS: Record<string, string> = {
+  1: 'army', 2: 'bunkers', 3: 'builder', 4: 'upgrades', 5: 'howitzers', A: 'attack', Z: buildKey(ST.Bunker), W: 'up-weapons', N: 'nuke',
+};
+export const lessonKey = (token: string): string => (LESSONS[token] ? keyLabel(keyFor(LESSONS[token])) : token);

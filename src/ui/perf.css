@@ -1,0 +1,14 @@
+/* frame rate display (F3) and performance test (?bench) */
+#perf { position: absolute; left: 10px; top: 52px; width: 246px; padding: 10px 12px; display: grid; gap: 6px; font: 600 13px var(--font); }
+#perf canvas { width: 220px; height: 48px; background: var(--well); border-radius: 2px; }
+.perf-top { display: flex; align-items: baseline; justify-content: space-between; }
+.perf-top b { font: 800 18px var(--font); color: #fff; }
+.perf-top .good { color: var(--good); }
+.perf-top .warn { color: var(--warn); }
+.perf-top .bad { color: var(--bad); }
+.perf-lines { color: var(--muted); font-variant-numeric: tabular-nums; }
+.perf-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.perf-actions button { flex: 1; padding: 5px 0; border-radius: 3px; border: 1px solid var(--line); background: var(--key); color: var(--text); font: 700 13px var(--font); cursor: pointer; }
+.perf-actions button:hover { background: var(--key-hover); }
+.perf-text { order: 1; flex: 0 0 100%; width: 100%; height: 90px; font: 12px monospace; background: #05080f; color: var(--text); border: 1px solid var(--line); user-select: text; -webkit-user-select: text; }
+.screen-card.bench { max-width: 640px; }

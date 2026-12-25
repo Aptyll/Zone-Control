@@ -2,7 +2,7 @@ import { MAX_PLAYERS, UT, type UnitType } from '../config';
 import type { World } from '../sim/world';
 import type { Camera } from './camera';
 import { FEEDBACK, SelectionPop, strokeSelection } from './feedback';
-import { HEALTH, TEAM, TEAM_LIGHT } from './palette';
+import { HEALTH, TEAM, TEAM_LIGHT, barShown } from './palette';
 import { traceUnitShape } from './shapes';
 
 const buckets: number[][] = Array.from({ length: MAX_PLAYERS * 6 }, () => []);
@@ -39,7 +39,7 @@ export function drawUnits(
     if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) continue;
     if (!visible(i)) continue;
     buckets[u.owner * 6 + u.type].push(i);
-    if (u.hp < world.maxHp(u.owner, u.type)) damaged.push(i);
+    if (barShown(u.hp / world.maxHp(u.owner, u.type))) damaged.push(i);
     if (selected.has(i)) selectedBuf.push(i);
   }
 

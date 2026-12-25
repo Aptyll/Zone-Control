@@ -7,6 +7,7 @@ import {
 import {
   Order, Player, Projectile, Structure, Unit, type Crystal, type NukeStrike, type SimEvent, type StructOrder,
 } from './entities';
+import { atan2, cos, hypot, sin, sq } from './exact';
 import { FlowFieldCache, type FlowField } from './flowfield';
 import { Fog } from './fog';
 import { bayAt, bayRect, buildMap, overlapsBay, ringAt, startPositions, tileIndex, withinOneTile, type MapData } from './map';
@@ -19,6 +20,8 @@ export interface WorldOptions {
   difficulties?: Difficulty[];
   humanPlayer?: boolean;
   mode?: Mode;
+  /** Draws the starting corners from the seed, like the original. Off: every player has a fixed one, the first at bottom left. */
+  randomCorners?: boolean;
 }
 
 export type Command =
@@ -35,7 +38,46 @@ export type Command =
   | { t: 'garrison'; player: number; units: number[]; bunker: number }
   | { t: 'unload'; player: number; bunkers: number[] }
   /** Rally points belong to bunkers. Without `bunkers`, all of the player's bunkers get this one. */
-  | { t: 'rally'; player: number; x: number; y: number; bunkers?: number[]; queue?: boolean };
+  | { t: 'rally'; player: number; x: number; y: number; bunkers?: number[]; queue?: boolean }
+  | InstantCommand;
+
+/** Orders that take effect the moment they are given, so the interface can say at once whether they worked. */
+export type InstantCommand =
+  | { t: 'build'; player: number; builder: number; struct: number; x: number; y: number }
+  | { t: 'repair'; player: number; builder: number; struct: number }
+  | { t: 'autoRepair'; player: number; on: boolean }
+  | { t: 'extraBuilder'; player: number; builder: number }
+  | { t: 'nuke'; player: number; x: number; y: number }
+  | { t: 'buyNuke'; player: number }
+  | { t: 'upgrade'; player: number; id: string }
+  /** Keep buying this upgrade whenever there is enough money. */
+  | { t: 'autoBuy'; player: number; id: string; on: boolean }
+  | { t: 'structOrder'; player: number; struct: number; order: StructOrder }
+  | { t: 'cancelStruct'; player: number; struct: number }
+  | { t: 'selfDestruct'; player: number; struct: number };
+
+const INSTANT: ReadonlySet<string> = new Set<InstantCommand['t']>([
+  'build', 'repair', 'autoRepair', 'extraBuilder', 'nuke', 'buyNuke', 'upgrade', 'autoBuy', 'structOrder', 'cancelStruct', 'selfDestruct',
+]);
+export const isInstant = (cmd: Command): cmd is InstantCommand => INSTANT.has(cmd.t);
+
+/** Splits an order for things of several players into one order per owner, because a player's orders only reach their own. */
+export function byOwner(w: World, cmd: Command): Command[] {
+  const split = <C extends Command>(ids: number[], owner: (id: number) => number, make: (player: number, mine: number[]) => C): C[] =>
+    [...new Set(ids.map(owner))].map((player) => make(player, ids.filter((id) => owner(id) === player)));
+  const ofUnit = (id: number) => w.units[id]?.owner ?? cmd.player;
+  const ofStruct = (id: number) => w.structures[id]?.owner ?? cmd.player;
+  switch (cmd.t) {
+    case 'move': case 'patrol': case 'attack': case 'stop': case 'deploy': case 'stim':
+      return split(cmd.units, ofUnit, (player, units) => ({ ...cmd, player, units }));
+    case 'garrison': return [{ ...cmd, player: ofStruct(cmd.bunker) }];
+    case 'unload': return split(cmd.bunkers, ofStruct, (player, bunkers) => ({ ...cmd, player, bunkers }));
+    case 'rally': return cmd.bunkers ? split(cmd.bunkers, ofStruct, (player, bunkers) => ({ ...cmd, player, bunkers })) : [cmd];
+    case 'build': case 'repair': case 'extraBuilder': return [{ ...cmd, player: ofUnit(cmd.builder) }];
+    case 'structOrder': case 'cancelStruct': case 'selfDestruct': return [{ ...cmd, player: ofStruct(cmd.struct) }];
+    default: return [cmd];
+  }
+}
 
 const TYPES = UNIT_STATS.length;
 /** Index into the per-player stat tables: basic units first, then their elite versions. */
@@ -70,6 +112,10 @@ interface Derived {
 export class World {
   readonly map: MapData;
   readonly mode: Mode;
+  /** Where each player starts. */
+  readonly starts: ReadonlyArray<[number, number]>;
+  /** The team in each corner, in the order of `bayRect`. */
+  readonly corners: readonly number[];
   readonly rng: Rng;
   readonly players: Player[] = [];
   readonly structures: Structure[] = [];
@@ -133,8 +179,20 @@ export class World {
       }
     });
 
-    const starts = startPositions(this.mode);
-    const teams = starts.map((_, i) => Math.floor(i / MODES[this.mode].teamSize));
+    const size = MODES[this.mode].teamSize;
+    const spots = startPositions(this.mode);
+    const starts: Array<[number, number]> = spots.map((s) => s);
+    const teams = spots.map((_, i) => Math.floor(i / size));
+    const corners = [0, 1, 2, 3];
+    if (opts.randomCorners) {
+      this.shuffle(corners);
+      corners.forEach((team, corner) => {
+        const own = this.shuffle(spots.slice(corner * size, (corner + 1) * size));
+        own.forEach((spot, i) => (starts[team * size + i] = spot));
+      });
+    }
+    this.starts = starts;
+    this.corners = corners;
     this.fog = new Fog(teams);
     for (let i = 0; i < teams.length; i++) {
       const p = new Player(i, teams[i]);
@@ -154,6 +212,14 @@ export class World {
     this.recountPlayers();
     this.rebuildBlocked();
     this.updateFog();
+  }
+
+  private shuffle<T>(list: T[]): T[] {
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(this.rng.next() * (i + 1));
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+    return list;
   }
 
   private updateFog(): void {
@@ -339,7 +405,7 @@ export class World {
     u.x = u.px = x;
     u.y = u.py = y;
     u.vx = u.vy = 0;
-    u.facing = Math.atan2(MAP.size / 2 - y, MAP.size / 2 - x);
+    u.facing = atan2(MAP.size / 2 - y, MAP.size / 2 - x);
     u.hp = this.maxHp(owner, type, elite);
     u.radius = st.radius;
     u.inside = -1;
@@ -409,6 +475,35 @@ export class World {
     p.stats.mineralsEarned += amount;
   }
 
+  /**
+   * A player left: the partner `to` commands both armies from now on and both spend from one purse.
+   * Soldiers, buildings, upgrades and supply stay with their own player, so everything can be given back.
+   */
+  handOver(player: number, to: number): void {
+    const p = this.players[player];
+    const q = this.players[to];
+    if (player === to || !this.allied(player, to) || p.purse === q.purse) return;
+    q.minerals += p.minerals;
+    p.purse = q.purse;
+    p.commander = to;
+    p.autoBuy.clear(); // or it would quietly spend the partner's minerals
+    this.events.push({ t: 'command', player, by: to });
+  }
+
+  /** The player is back, or a computer plays on: own orders again, and an equal share of the common purse. */
+  takeBack(player: number): void {
+    const p = this.players[player];
+    if (p.commander === player) return;
+    const q = this.players[p.commander];
+    p.commander = player;
+    if (p.purse === q.purse) {
+      const half = Math.floor(p.minerals / 2);
+      q.minerals -= half;
+      p.purse = { minerals: half };
+    }
+    this.events.push({ t: 'command', player, by: player });
+  }
+
   /** Orders a unit to move (or attack-move) along a shared flow field. */
   private orderMove(u: Unit, x: number, y: number, attack: boolean, field: FlowField, group: number, groupSize: number): void {
     u.order = attack ? Order.AttackMove : Order.Move;
@@ -460,10 +555,37 @@ export class World {
     this.queue.push(cmd);
   }
 
+  /** Carries out an instant order now. False when it was refused. */
+  perform(cmd: InstantCommand): boolean {
+    const p = this.players[cmd.player];
+    if (!p || !p.alive) return false;
+    switch (cmd.t) {
+      case 'build': return this.issueBuild(p.id, cmd.builder, cmd.struct, cmd.x, cmd.y);
+      case 'repair': return this.issueRepair(p.id, cmd.builder, cmd.struct);
+      case 'extraBuilder': return this.issueExtraBuilder(p.id, cmd.builder);
+      case 'nuke': return this.issueNuke(p.id, cmd.x, cmd.y);
+      case 'buyNuke': return this.issueBuyNuke(p.id);
+      case 'upgrade': return this.issueUpgrade(p.id, cmd.id);
+      case 'structOrder': return this.issueStructOrder(p.id, cmd.struct, cmd.order);
+      case 'cancelStruct': return this.issueCancelStruct(p.id, cmd.struct);
+      case 'selfDestruct': return this.issueSelfDestruct(p.id, cmd.struct);
+      case 'autoRepair':
+        p.autoRepair = cmd.on;
+        return true;
+      case 'autoBuy':
+        if (cmd.on) p.autoBuy.add(cmd.id);
+        else p.autoBuy.delete(cmd.id);
+        return true;
+    }
+  }
+
   private applyCommand(cmd: Command): void {
     const p = this.players[cmd.player];
     if (!p || !p.alive) return;
     switch (cmd.t) {
+      default:
+        this.perform(cmd);
+        break;
       case 'give': {
         const to = this.players[cmd.to];
         if (!to || !to.alive || to === p || !this.allied(p.id, to.id) || !(cmd.amount > 0)) return;
@@ -652,14 +774,14 @@ export class World {
   private unload(s: Structure): void {
     const tx = s.rallyX >= 0 ? s.rallyX : MAP.size / 2;
     const ty = s.rallyX >= 0 ? s.rallyY : MAP.size / 2;
-    const base = Math.atan2(ty - s.y, tx - s.x);
+    const base = atan2(ty - s.y, tx - s.x);
     this.garrisonOf(s).forEach((u, i) => {
       const a = base + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.35;
       // walk out from the center to just past the wall
-      const reach = (s.half + u.radius + 0.4) / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
+      const reach = (s.half + u.radius + 0.4) / Math.max(Math.abs(cos(a)), Math.abs(sin(a)));
       u.inside = -1;
-      u.x = u.px = clamp(s.x + Math.cos(a) * reach, 1, MAP.size - 1);
-      u.y = u.py = clamp(s.y + Math.sin(a) * reach, 1, MAP.size - 1);
+      u.x = u.px = clamp(s.x + cos(a) * reach, 1, MAP.size - 1);
+      u.y = u.py = clamp(s.y + sin(a) * reach, 1, MAP.size - 1);
       u.target = -1;
       this.setIdle(u);
     });
@@ -704,7 +826,7 @@ export class World {
     }
     if (u.target < 0) return;
     const [tx, ty] = this.targetPoint(u);
-    u.facing = Math.atan2(ty - s.y, tx - s.x);
+    u.facing = atan2(ty - s.y, tx - s.x);
     this.fire(u, tx, ty, s.half);
     u.target = -1;
   }
@@ -745,6 +867,34 @@ export class World {
     if (this.tick % 3 === 0) this.updateFog();
     this.updateBuilderRespawns();
     this.checkElimination();
+  }
+
+  /** Fingerprint of the match so far. Two browsers that show the same match get the same number. */
+  checksum(): number {
+    const f = new Float64Array(1);
+    const bits = new Int32Array(f.buffer);
+    let h = this.rng.state | 0;
+    const add = (v: number) => {
+      f[0] = v;
+      h = Math.imul(h ^ bits[0], 0x01000193);
+      h = Math.imul(h ^ bits[1] ^ (h >>> 15), 0x01000193);
+    };
+    add(this.tick);
+    for (const p of this.players) {
+      add(p.minerals);
+      add(p.supplyUsed);
+    }
+    for (let i = 0; i < this.unitHigh; i++) {
+      const u = this.units[i];
+      if (!u.alive) continue;
+      add(i);
+      add(u.x);
+      add(u.y);
+      add(u.hp);
+      add(u.order);
+    }
+    for (const s of this.structures) if (s.alive) add(s.hp);
+    return h >>> 0;
   }
 
   private rebuildHash(): void {
@@ -797,7 +947,7 @@ export class World {
       const ty = hasRally ? s.rallyY : MAP.size / 2;
       let ax = tx - s.x;
       let ay = ty - s.y;
-      const al = Math.hypot(ax, ay) || 1;
+      const al = hypot(ax, ay) || 1;
       ax /= al;
       ay /= al;
       const jitter = (this.rng.next() - 0.5) * 1.6;
@@ -843,11 +993,11 @@ export class World {
       s.target = -1;
       return;
     }
-    s.aim = Math.atan2(v.y - s.y, v.x - s.x);
+    s.aim = atan2(v.y - s.y, v.x - s.x);
     if (s.cooldown > 0) return;
     s.cooldown = Math.round(TURRET.period * SIM_HZ);
-    const x = s.x + Math.cos(s.aim) * s.half;
-    const y = s.y + Math.sin(s.aim) * s.half;
+    const x = s.x + cos(s.aim) * s.half;
+    const y = s.y + sin(s.aim) * s.half;
     this.events.push({ t: 'shot', owner: s.owner, type: UT.Trooper, x, y, tx: v.x, ty: v.y, unit: -1 });
     const p = this.allocProjectile();
     if (!p) return;
@@ -860,7 +1010,7 @@ export class World {
   distToStruct(s: Structure, x: number, y: number): number {
     const dx = Math.max(Math.abs(x - s.x) - s.half, 0);
     const dy = Math.max(Math.abs(y - s.y) - s.half, 0);
-    return Math.hypot(dx, dy);
+    return hypot(dx, dy);
   }
 
   /** Finds the nearest enemy unit within radius, or -1. */
@@ -871,11 +1021,29 @@ export class World {
     for (let k = 0; k < n; k++) {
       const v = this.units[this.qbuf[k]];
       if (!v.alive || this.allied(v.owner, owner) || !this.fog.isVisible(owner, v.x, v.y)) continue;
-      const d = (v.x - x) ** 2 + (v.y - y) ** 2;
+      const d = sq(v.x - x) + sq(v.y - y);
       if (d < bestD) {
         bestD = d;
         best = v.id;
       }
+    }
+    return best;
+  }
+
+  /** The enemy unit that the nearest fighting soldier of the same player is after, or -1. */
+  private findHelpTarget(u: Unit): number {
+    const n = this.hash.query(u.x, u.y, COMBAT.helpRadius, this.qbuf);
+    let best = -1;
+    let bestD = Infinity;
+    for (let k = 0; k < n; k++) {
+      const v = this.units[this.qbuf[k]];
+      if (v === u || !v.alive || v.owner !== u.owner || v.target < 0 || v.targetIsStruct || v.type === UT.Builder) continue;
+      const d = sq(v.x - u.x) + sq(v.y - u.y);
+      if (d >= bestD) continue;
+      const e = this.units[v.target];
+      if (!e.alive || e.inside >= 0 || this.allied(e.owner, u.owner) || !this.fog.isVisible(u.owner, e.x, e.y)) continue;
+      bestD = d;
+      best = v.target;
     }
     return best;
   }
@@ -910,10 +1078,13 @@ export class World {
   private updateUnits(): void {
     const units = this.units;
     const tick = this.tick;
-    for (let i = 0; i < this.unitHigh; i++) {
+    // Whoever is handled later in a tick sees where the others just went and shoots first, so the order turns around every tick.
+    const high = this.unitHigh;
+    for (let n = 0; n < high; n++) {
+      const i = tick & 1 ? high - 1 - n : n;
       const u = units[i];
       if (!u.alive) continue;
-      u.moved = Math.hypot(u.x - u.px, u.y - u.py);
+      u.moved = hypot(u.x - u.px, u.y - u.py);
       u.px = u.x;
       u.py = u.y;
       if (u.cooldown > 0) u.cooldown--;
@@ -991,7 +1162,7 @@ export class World {
       const py = y + (side === 0 ? -off : side === 1 ? f * off : side === 2 ? off : -f * off);
       if (px < 1 || py < 1 || px > MAP.size - 1 || py > MAP.size - 1) continue;
       if (this.blocked[this.flow.cellOf(px, py)]) continue;
-      const d = (px - u.x) ** 2 + (py - u.y) ** 2;
+      const d = sq(px - u.x) + sq(py - u.y);
       if (d < best) {
         best = d;
         bx = px;
@@ -1005,7 +1176,7 @@ export class World {
   private builderApproach(u: Unit, x: number, y: number, half: number, speed: number): boolean {
     const dx = Math.max(Math.abs(u.x - x) - half, 0);
     const dy = Math.max(Math.abs(u.y - y) - half, 0);
-    if (Math.hypot(dx, dy) <= BUILD.buildRange) {
+    if (hypot(dx, dy) <= BUILD.buildRange) {
       u.vx = u.vy = 0;
       u.stuckTicks = 0;
       return true;
@@ -1022,7 +1193,7 @@ export class World {
     const c = this.flow.cellOf(u.x, u.y);
     let mx = ax - u.x;
     let my = ay - u.y;
-    const d = Math.hypot(mx, my) || 1;
+    const d = hypot(mx, my) || 1;
     if (d > MAP.flowCell * 1.5 && u.field && (u.field.dirX[c] || u.field.dirY[c])) {
       mx = u.field.dirX[c];
       my = u.field.dirY[c];
@@ -1032,7 +1203,7 @@ export class World {
     }
     u.vx = mx * speed;
     u.vy = my * speed;
-    u.facing = Math.atan2(my, mx);
+    u.facing = atan2(my, mx);
     u.x += u.vx * DT;
     u.y += u.vy * DT;
     // stuck tracking uses last tick's net movement (collisions push the builder back after this)
@@ -1043,7 +1214,7 @@ export class World {
 
   private builderBuild(u: Unit, speed: number): void {
     const type = u.buildType as StructType;
-    if (type === ST.Turret && Math.hypot(u.x - u.anchorX, u.y - u.anchorY) <= TURRET.castRange) {
+    if (type === ST.Turret && hypot(u.x - u.anchorX, u.y - u.anchorY) <= TURRET.castRange) {
       u.vx = u.vy = 0;
       this.dropTurret(u);
       return;
@@ -1087,7 +1258,7 @@ export class World {
     const step = 1 / (st.buildTime * SIM_HZ);
     s.progress = Math.min(1, s.progress + step);
     s.hp = Math.min(s.maxHp, s.hp + s.maxHp * (1 - BUILD.constructionStartHpFrac) * step);
-    u.facing = Math.atan2(s.y - u.y, s.x - u.x);
+    u.facing = atan2(s.y - u.y, s.x - u.x);
     if (s.progress >= 1) {
       s.built = true;
       const p = this.players[s.owner];
@@ -1129,7 +1300,7 @@ export class World {
   }
 
   private builderNuke(u: Unit, speed: number): void {
-    if (Math.hypot(u.x - u.anchorX, u.y - u.anchorY) > NUKE.castRange) {
+    if (hypot(u.x - u.anchorX, u.y - u.anchorY) > NUKE.castRange) {
       // aim for a square that lies well inside the range circle
       this.builderApproach(u, u.anchorX, u.anchorY, NUKE.castRange * 0.62, speed);
       if (u.stuckTicks > BUILD.stuckGiveUpSeconds * SIM_HZ) {
@@ -1171,7 +1342,7 @@ export class World {
       p.repairDebt -= pay;
     }
     s.hp = Math.min(s.maxHp, s.hp + s.maxHp * share);
-    u.facing = Math.atan2(s.y - u.y, s.x - u.x);
+    u.facing = atan2(s.y - u.y, s.x - u.x);
   }
 
   private updateCrystals(): void {
@@ -1195,7 +1366,7 @@ export class World {
       for (let k = 0; k < n; k++) {
         const u = this.units[this.qbuf[k]];
         if (!u.alive) continue;
-        const d = Math.hypot(u.x - c.x, u.y - c.y) - u.radius;
+        const d = hypot(u.x - c.x, u.y - c.y) - u.radius;
         if (d <= CRYSTAL_PICKUP_RADIUS && d < best) {
           best = d;
           taker = u.owner;
@@ -1229,7 +1400,7 @@ export class World {
     if (Math.abs(c.x - s.x) >= s.half || Math.abs(c.y - s.y) >= s.half) return;
     const out = s.half + 0.5;
     const spots: Array<[number, number]> = [[s.x - out, c.y], [s.x + out, c.y], [c.x, s.y - out], [c.x, s.y + out]];
-    const away = ([x, y]: [number, number]) => Math.hypot(x - c.x, y - c.y);
+    const away = ([x, y]: [number, number]) => hypot(x - c.x, y - c.y);
     const open = spots.filter(([x, y]) => x > 2 && y > 2 && x < MAP.size - 2 && y < MAP.size - 2 && !overlapsBay(x, y, 1)).sort((a, b) => away(a) - away(b))[0];
     if (open) [c.x, c.y] = open;
   }
@@ -1258,8 +1429,8 @@ export class World {
     for (let k = 0; k < n; k++) {
       const u = this.units[this.qbuf[k]];
       if (!u.alive || (u.order !== Order.Move && u.order !== Order.AttackMove && u.order !== Order.Idle)) continue;
-      if (Math.hypot(u.goalX - cx, u.goalY - cy) > CRYSTAL_PICKUP_RADIUS) continue;
-      const d = Math.hypot(u.x - u.goalX, u.y - u.goalY);
+      if (hypot(u.goalX - cx, u.goalY - cy) > CRYSTAL_PICKUP_RADIUS) continue;
+      const d = hypot(u.x - u.goalX, u.y - u.goalY);
       if (d <= World.arriveRadius(u.groupSize) + 0.5 && d < best) {
         best = d;
         taker = u.owner;
@@ -1279,7 +1450,7 @@ export class World {
       let best = Infinity;
       for (const s of this.structures) {
         if (!s.alive || s.owner !== r.owner) continue;
-        const d = (s.x - r.x) ** 2 + (s.y - r.y) ** 2;
+        const d = sq(s.x - r.x) + sq(s.y - r.y);
         if (d < best) {
           best = d;
           home = s;
@@ -1320,9 +1491,10 @@ export class World {
       for (const s of this.structures) if (s.lastKiller !== undefined && s.owner === p.id && s.type === ST.Bunker) by = s.lastKiller;
       // whatever it had goes to its living partners
       const heirs = this.partners(p.id).filter((q) => q.alive && q.bunkerCount > 0);
-      const shared = heirs.length ? Math.floor(p.minerals / heirs.length) : 0;
+      const joint = heirs.some((q) => q.purse === p.purse); // the heir already spends from the same purse
+      const shared = heirs.length && !joint ? Math.floor(p.minerals / heirs.length) : 0;
       for (const q of heirs) q.minerals += shared;
-      p.minerals = 0;
+      p.purse = { minerals: 0 };
       this.events.push({ t: 'eliminated', player: p.id, by, shared });
     }
     if (changed) {
@@ -1366,7 +1538,9 @@ export class World {
       const curIsUnitInRange = u.target >= 0 && !u.targetIsStruct &&
         this.unitEdgeDist(u, this.units[u.target]) <= range;
       if (!curIsUnitInRange) {
-        const e = this.findEnemyUnit(owner, u.x, u.y, acquire);
+        const look = !u.hold && tick - u.lastHitTick < SIM_HZ ? acquire * COMBAT.alertSight : acquire;
+        let e = this.findEnemyUnit(owner, u.x, u.y, look);
+        if (e < 0 && u.target < 0 && !u.hold) e = this.findHelpTarget(u);
         if (e >= 0) {
           u.target = e;
           u.targetIsStruct = false;
@@ -1388,7 +1562,7 @@ export class World {
         const s = this.structures[u.target];
         tx = clamp(u.x, s.x - s.half, s.x + s.half);
         ty = clamp(u.y, s.y - s.half, s.y + s.half);
-        dist = Math.hypot(tx - u.x, ty - u.y) - u.radius;
+        dist = hypot(tx - u.x, ty - u.y) - u.radius;
       } else {
         const v = this.units[u.target];
         tx = v.x;
@@ -1396,10 +1570,10 @@ export class World {
         dist = this.unitEdgeDist(u, v);
       }
       // Auto targets are dropped if they run too far away.
-      if ((u.hold && dist > range) || (!u.forcedTarget && dist > acquire + 8)) {
+      if ((u.hold && dist > range) || (!u.forcedTarget && dist > acquire + COMBAT.helpRadius)) {
         u.target = -1;
       } else if (u.order === Order.Idle && !u.forcedTarget &&
-        (u.x - u.anchorX) ** 2 + (u.y - u.anchorY) ** 2 > COMBAT.idleLeash ** 2) {
+        sq(u.x - u.anchorX) + sq(u.y - u.anchorY) > sq(COMBAT.idleLeash)) {
         // leash: idle units go back to their post instead of chasing forever
         u.target = -1;
         this.orderMove(u, u.anchorX, u.anchorY, false, this.getField(u.anchorX, u.anchorY), this.nextGroup++, 1);
@@ -1407,7 +1581,7 @@ export class World {
       } else if (dist <= range) {
         u.vx = 0;
         u.vy = 0;
-        u.facing = Math.atan2(ty - u.y, tx - u.x);
+        u.facing = atan2(ty - u.y, tx - u.x);
         if (u.cooldown <= 0) this.fire(u, tx, ty);
         return;
       } else {
@@ -1428,10 +1602,10 @@ export class World {
             dy = u.field.dirY[c];
           }
         }
-        const l = Math.hypot(dx, dy) || 1;
+        const l = hypot(dx, dy) || 1;
         u.vx = (dx / l) * speed;
         u.vy = (dy / l) * speed;
-        u.facing = Math.atan2(u.vy, u.vx);
+        u.facing = atan2(u.vy, u.vx);
         u.x += u.vx * DT;
         u.y += u.vy * DT;
         return;
@@ -1450,7 +1624,7 @@ export class World {
     }
     const gx = u.goalX - u.x;
     const gy = u.goalY - u.y;
-    const d = Math.hypot(gx, gy);
+    const d = hypot(gx, gy);
     const arriveR = World.arriveRadius(u.groupSize);
     if (d < arriveR || u.arrived || (this.blocked[this.flow.cellOf(u.goalX, u.goalY)] === 1 && this.fieldEndDist(u) < arriveR)) {
       this.arrive(u);
@@ -1464,7 +1638,7 @@ export class World {
   private followField(u: Unit, speed: number): void {
     const gx = u.goalX - u.x;
     const gy = u.goalY - u.y;
-    const d = Math.hypot(gx, gy) || 1e-6;
+    const d = hypot(gx, gy) || 1e-6;
     if (u.field && u.field.version !== this.structVersion) u.field = this.getField(u.goalX, u.goalY);
     let dx: number;
     let dy: number;
@@ -1478,7 +1652,7 @@ export class World {
     }
     u.vx = dx * speed;
     u.vy = dy * speed;
-    u.facing = Math.atan2(dy, dx);
+    u.facing = atan2(dy, dx);
     u.x += u.vx * DT;
     u.y += u.vy * DT;
     // stuck detection: crowded destinations make units jostle forever otherwise
@@ -1494,11 +1668,11 @@ export class World {
     const cs = MAP.flowCell;
     const x = ((u.field.goal % this.flow.w) + 0.5) * cs;
     const y = (Math.floor(u.field.goal / this.flow.w) + 0.5) * cs;
-    return Math.hypot(x - u.x, y - u.y);
+    return hypot(x - u.x, y - u.y);
   }
 
   unitEdgeDist(a: Unit, b: Unit): number {
-    return Math.hypot(a.x - b.x, a.y - b.y) - a.radius - b.radius;
+    return hypot(a.x - b.x, a.y - b.y) - a.radius - b.radius;
   }
 
   /** `muzzle` is the distance from the unit's center to where the shot appears. */
@@ -1514,7 +1688,7 @@ export class World {
     const p = this.allocProjectile();
     if (!p) return;
     const a = u.facing;
-    this.launch(p, u.owner, u.type, u.x + Math.cos(a) * muzzle, u.y + Math.sin(a) * muzzle, tx, ty, u.target, u.targetIsStruct);
+    this.launch(p, u.owner, u.type, u.x + cos(a) * muzzle, u.y + sin(a) * muzzle, tx, ty, u.target, u.targetIsStruct);
     p.srcElite = u.elite;
     if (charge) p.damage = u.elite ? RAIDER_CHARGE.eliteDamage : RAIDER_CHARGE.damage;
     else {
@@ -1624,14 +1798,14 @@ export class World {
         chase = true;
       } else if (!u.forcedTarget && dist > range) {
         const far = dist > range + COMBAT.acquireExtra + 8;
-        const strayed = u.order === Order.Idle && (u.x - u.anchorX) ** 2 + (u.y - u.anchorY) ** 2 > COMBAT.idleLeash ** 2;
+        const strayed = u.order === Order.Idle && sq(u.x - u.anchorX) + sq(u.y - u.anchorY) > sq(COMBAT.idleLeash);
         if (anchored || far || strayed) u.target = -1;
         else chase = true;
         if (strayed) this.orderMove(u, u.anchorX, u.anchorY, false, this.getField(u.anchorX, u.anchorY), this.nextGroup++, 1);
       }
       if (u.target >= 0) {
         const [px, py] = this.turretPivot(u);
-        if (!stowing) aim = Math.atan2(ty - py, tx - px);
+        if (!stowing) aim = atan2(ty - py, tx - px);
         u.lastTargetTick = tick;
         const ready = u.siegeGoal === 1 ? u.siege >= 1 : u.siege <= 0;
         if (inRange && !stowing) {
@@ -1648,13 +1822,13 @@ export class World {
       u.vx = u.vy = 0;
       return;
     }
-    const speed = this.currentSpeed(u) * Math.max(SIEGE.minTurnSpeed, Math.cos(u.turnError));
+    const speed = this.currentSpeed(u) * Math.max(SIEGE.minTurnSpeed, cos(u.turnError));
     const heading = u.facing;
     if (chase) this.driveToward(u, speed);
     else this.moveAlongOrder(u, speed);
     // the hull swings around instead of snapping, and slows down while it does
-    u.turnError = u.vx || u.vy ? angleDiff(heading, Math.atan2(u.vy, u.vx)) : 0;
-    u.facing = u.vx || u.vy ? turnToward(heading, Math.atan2(u.vy, u.vx), SIEGE.hullTurnRate * DT) : heading;
+    u.turnError = u.vx || u.vy ? angleDiff(heading, atan2(u.vy, u.vx)) : 0;
+    u.facing = u.vx || u.vy ? turnToward(heading, atan2(u.vy, u.vx), SIEGE.hullTurnRate * DT) : heading;
   }
 
   private packUp(u: Unit): void {
@@ -1663,7 +1837,7 @@ export class World {
   }
 
   private turretPivot(u: Unit): [number, number] {
-    return [u.x + Math.cos(u.facing) * SIEGE.turretX, u.y + Math.sin(u.facing) * SIEGE.turretX];
+    return [u.x + cos(u.facing) * SIEGE.turretX, u.y + sin(u.facing) * SIEGE.turretX];
   }
 
   private targetPoint(u: Unit): [number, number] {
@@ -1675,7 +1849,7 @@ export class World {
   private targetDist(u: Unit): number {
     if (!u.targetIsStruct) return this.unitEdgeDist(u, this.units[u.target]);
     const [tx, ty] = this.targetPoint(u);
-    return Math.hypot(tx - u.x, ty - u.y) - u.radius;
+    return hypot(tx - u.x, ty - u.y) - u.radius;
   }
 
   /** Straight at the target when close, along a flow field when it is far away. */
@@ -1683,7 +1857,7 @@ export class World {
     const [tx, ty] = this.targetPoint(u);
     let dx = tx - u.x;
     let dy = ty - u.y;
-    if (Math.hypot(dx, dy) > 24) {
+    if (hypot(dx, dy) > 24) {
       if (!u.field || ((u.field.version !== this.structVersion || u.goalX !== tx || u.goalY !== ty) && this.tick % 15 === u.id % 15)) {
         u.field = this.getField(tx, ty);
         u.goalX = tx;
@@ -1695,7 +1869,7 @@ export class World {
         dy = u.field.dirY[c];
       }
     }
-    const l = Math.hypot(dx, dy) || 1;
+    const l = hypot(dx, dy) || 1;
     u.vx = (dx / l) * speed;
     u.vy = (dy / l) * speed;
     u.x += u.vx * DT;
@@ -1708,12 +1882,12 @@ export class World {
     u.cooldown = Math.round(mode.cooldown * SIM_HZ);
     u.lastShotTick = this.tick;
     const [px, py] = this.turretPivot(u);
-    const sx = px + Math.cos(u.turret) * mode.muzzle;
-    const sy = py + Math.sin(u.turret) * mode.muzzle;
+    const sx = px + cos(u.turret) * mode.muzzle;
+    const sy = py + sin(u.turret) * mode.muzzle;
     if (deployed && !instant && !u.targetIsStruct) {
       // aimed at the ground where the target is heading, so fast units can still dodge
       const v = this.units[u.target];
-      const flight = Math.hypot(tx - sx, ty - sy) / mode.projectileSpeed;
+      const flight = hypot(tx - sx, ty - sy) / mode.projectileSpeed;
       tx = clamp(tx + v.vx * flight * SIEGE.lead, 0, MAP.size);
       ty = clamp(ty + v.vy * flight * SIEGE.lead, 0, MAP.size);
     }
@@ -1727,7 +1901,7 @@ export class World {
     p.deployed = deployed;
     p.shooter = u.id;
     p.launchHeight = mode.muzzleHeight;
-    p.arcHeight = Math.hypot(tx - sx, ty - sy) * mode.arc;
+    p.arcHeight = hypot(tx - sx, ty - sy) * mode.arc;
     if (instant) {
       p.x = p.px = tx;
       p.y = p.py = ty;
@@ -1771,7 +1945,7 @@ export class World {
       }
       const dx = p.tx - p.x;
       const dy = p.ty - p.y;
-      const d = Math.hypot(dx, dy);
+      const d = hypot(dx, dy);
       const stepLen = p.speed * DT;
       if (d <= stepLen) {
         p.x = p.tx;
@@ -1796,7 +1970,7 @@ export class World {
       for (const id of Array.from(this.qbuf.subarray(0, n))) {
         const v = this.units[id];
         if (!v.alive || v.id === p.shooter) continue;
-        const k = share(Math.hypot(v.x - p.x, v.y - p.y) - v.radius);
+        const k = share(hypot(v.x - p.x, v.y - p.y) - v.radius);
         if (k > 0) this.damageUnit(v, (v.type === UT.Howitzer ? mech : p.damage) * k, p.owner, p.srcType);
       }
       for (const s of this.structures) {
@@ -1827,7 +2001,7 @@ export class World {
     }
     const r2 = SHIELD.radius * SHIELD.radius;
     for (const s of this.shieldTowers[this.players[owner].team]) {
-      if (s.alive && (s.x - x) ** 2 + (s.y - y) ** 2 <= r2) return SHIELD.armor;
+      if (s.alive && sq(s.x - x) + sq(s.y - y) <= r2) return SHIELD.armor;
     }
     return 0;
   }
@@ -1900,26 +2074,31 @@ export class World {
     return [Math.round(x - off) + off, Math.round(y - off) + off];
   }
 
+  /** Why this builder cannot start this building here, or ''. */
+  buildError(player: number, builder: number, struct: number, x: number, y: number): string {
+    const p = this.players[player];
+    const u = this.units[builder];
+    const type = struct as StructType;
+    if (!p.alive || !u || !u.alive || u.owner !== player || u.type !== UT.Builder) return 'Your builder is dead. It comes back in a few seconds';
+    [x, y] = World.snap(type, x, y);
+    const err = this.requirementError(player, type) || this.placementError(player, type, x, y);
+    if (err) return err;
+    if (type === ST.Turret && u.turretReady > this.tick) return `Next turret in ${Math.ceil((u.turretReady - this.tick) / SIM_HZ)}s`;
+    const cost = STRUCT_STATS[type].cost;
+    return p.minerals < cost ? `Not enough minerals (${cost} needed)` : '';
+  }
+
   issueBuild(player: number, builder: number, struct: number, x: number, y: number): boolean {
     const p = this.players[player];
     const u = this.units[builder];
     const type = struct as StructType;
-    if (!p.alive || !u || !u.alive || u.owner !== player || u.type !== UT.Builder) return false;
-    [x, y] = World.snap(type, x, y);
-    const err = this.requirementError(player, type) || this.placementError(player, type, x, y);
+    const err = this.buildError(player, builder, struct, x, y);
     if (err) {
       this.events.push({ t: 'error', owner: player, msg: err });
       return false;
     }
-    if (type === ST.Turret && u.turretReady > this.tick) {
-      this.events.push({ t: 'error', owner: player, msg: `Next turret in ${Math.ceil((u.turretReady - this.tick) / SIM_HZ)}s` });
-      return false;
-    }
+    [x, y] = World.snap(type, x, y);
     const cost = STRUCT_STATS[type].cost;
-    if (p.minerals < cost) {
-      this.events.push({ t: 'error', owner: player, msg: `Not enough minerals (${cost} needed)` });
-      return false;
-    }
     this.cancelBuilderTask(u);
     p.minerals -= cost;
     u.order = Order.Build;
@@ -1967,7 +2146,7 @@ export class World {
     for (let i = 0; i < this.unitHigh; i++) {
       const u = this.units[i];
       if (!u.alive || u.owner !== player || u.type !== UT.Builder) continue;
-      const d = Math.hypot(u.x - x, u.y - y);
+      const d = hypot(u.x - x, u.y - y);
       if (d < best) {
         best = d;
         builder = u;
@@ -2032,7 +2211,7 @@ export class World {
     for (let i = 0; i < this.unitHigh; i++) {
       const u = this.units[i];
       if (!u.alive || u.inside >= 0) continue;
-      const k = share(Math.hypot(u.x - x, u.y - y));
+      const k = share(hypot(u.x - x, u.y - y));
       if (!k) continue;
       u.hp -= Math.max(COMBAT.minDamage, NUKE.damage * k - this.unitArmor(u.owner, u.type, u.elite));
       u.lastHitTick = this.tick;
@@ -2079,7 +2258,7 @@ export class World {
     if (type === ST.Depot && this.builtBunkers(player) < BUILD.depotNeedsBunkers) return `Needs ${BUILD.depotNeedsBunkers} bunkers`;
     if (type === ST.GunSite) {
       if (!this.hasEliteBunker(player)) return 'Needs an elite bunker';
-      if (this.howitzerCount(player) >= this.howitzerLimit(player)) return 'Upgrade a supply depot to have one more Howitzer';
+      if (this.howitzerCount(player) >= this.howitzerLimit(player)) return 'Expand a supply cache to have one more Howitzer';
     }
     return '';
   }
@@ -2234,7 +2413,7 @@ export class World {
     for (const r of this.map.rocks) {
       const qx = clamp(r.x, x - half, x + half);
       const qy = clamp(r.y, y - half, y + half);
-      if (Math.hypot(r.x - qx, r.y - qy) < r.r + 0.6) return 'Blocked by rocks';
+      if (hypot(r.x - qx, r.y - qy) < r.r + 0.6) return 'Blocked by rocks';
     }
     for (const s of this.structures) {
       if (!s.alive) continue;
@@ -2285,7 +2464,7 @@ export class World {
           // identical positions: nudge apart deterministically
           dx = ((i * 7919 + j) % 13) / 13 - 0.5;
           dy = ((j * 104729 + i) % 11) / 11 - 0.5;
-          d = Math.hypot(dx, dy) || 1;
+          d = hypot(dx, dy) || 1;
         }
         const overlap = (rr - d) * strength;
         const nx = dx / d;
@@ -2313,9 +2492,9 @@ export class World {
         // arrival spreads through a crowd: touching an arrived groupmate near the goal means arrived
         if (a.group === b.group && a.group !== 0) {
           if (b.arrived && !a.arrived && (a.order === Order.Move || a.order === Order.AttackMove)) {
-            if (Math.hypot(a.goalX - a.x, a.goalY - a.y) < (1 + Math.sqrt(a.groupSize) * 1.3) * PACK) a.arrived = true;
+            if (hypot(a.goalX - a.x, a.goalY - a.y) < (1 + Math.sqrt(a.groupSize) * 1.3) * PACK) a.arrived = true;
           } else if (a.arrived && !b.arrived && (b.order === Order.Move || b.order === Order.AttackMove)) {
-            if (Math.hypot(b.goalX - b.x, b.goalY - b.y) < (1 + Math.sqrt(b.groupSize) * 1.3) * PACK) b.arrived = true;
+            if (hypot(b.goalX - b.x, b.goalY - b.y) < (1 + Math.sqrt(b.groupSize) * 1.3) * PACK) b.arrived = true;
           }
         }
       }

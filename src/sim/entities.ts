@@ -195,7 +195,10 @@ export class Player {
   readonly id: number;
   /** Players on the same team are allies. In free for all everyone is a team of one. */
   readonly team: number;
-  minerals = 0;
+  /** Minerals. Shared with the partner who commands this player's army, see World.handOver. */
+  purse = { minerals: 0 };
+  /** Who gives this player's orders: the player, or a partner after the player left the match. */
+  commander: number;
   alive = true;
   eliminatedTick = -1;
   supplyUsed = 0;
@@ -216,6 +219,15 @@ export class Player {
   constructor(id: number, team = id) {
     this.id = id;
     this.team = team;
+    this.commander = id;
+  }
+
+  get minerals(): number {
+    return this.purse.minerals;
+  }
+
+  set minerals(n: number) {
+    this.purse.minerals = n;
   }
 
   level(id: string): number {
@@ -242,6 +254,8 @@ export type SimEvent =
   | { t: 'nukeBlast'; owner: number; x: number; y: number; kills: number; minerals: number }
   /** `shared`: minerals each living partner got. */
   | { t: 'eliminated'; player: number; by: number; shared: number }
+  /** `by` gives the orders for `player` from now on. */
+  | { t: 'command'; player: number; by: number }
   | { t: 'gift'; from: number; to: number; amount: number }
   | { t: 'gameOver'; winner: number }
   | { t: 'underAttack'; owner: number; x: number; y: number }

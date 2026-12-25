@@ -1,6 +1,6 @@
 # New-player onboarding
 
-> **Updated 2026-12-24** for the original's rules and controls ([original-reference.md](original-reference.md)). The bottom of the screen is now one console: minimap, tabs 1 to 4, selection, and a 5 x 3 grid of orders whose letters sit where they do on the keyboard. Key 4 shows the upgrades in that same grid. The tutorial table below is current. The "In-match hints" table is the original plan; the hints in the game are the five tips in `src/ui/hud.ts`.
+> **Updated 2026-12-24** for the original's rules and controls ([original-reference.md](original-reference.md)), and again the same day after three playtests by fresh helpers (see [What the first playtests found](#what-the-first-playtests-found)). This page now describes what is in the game. The rules, hotkeys and console layout stay the original's; everything here is help on top, and one switch ("Show tips") turns the in-match part off.
 
 **[Spec]** "A new player should understand the game in one minute." New-player experience is also one of the project's two standing priorities. Tags are explained in [../DESIGN.md](../DESIGN.md).
 
@@ -25,71 +25,80 @@ And they should be able to answer: "What do I need to destroy to win?" and "Why 
 
 ## Start screen
 
-**[Judgment]**
+Built in `src/ui/hud.ts` (`showStart`).
 
-- One big **Play** button. Difficulty picker under it, defaulting to **Easy** on the first visit and remembering the last choice after that.
-- One picture explaining the whole game in three lines, each with an icon:
-  - "Your bunkers make soldiers for free."
-  - "Kills pay minerals. Spend them on bunkers and upgrades."
-  - "Destroy every enemy bunker to win."
-- A small ring diagram: each ring tinted with its unit shape, center labeled "strongest", and the counter loop drawn as arrows between shapes.
-- "Show hints" toggle, on by default.
+- Three cards with an icon each: your bunker makes soldiers for free, kills pay minerals, destroy every enemy bunker to win.
+- One strip from the edge of the map to the center: Troopers, Raiders, Brutes, Snipers, with the same symbols as on the floor tiles.
+- **Only one big button.** For someone who has not finished the tutorial it is "Start tutorial"; starting a match is there as "Skip it and start a match". After the tutorial the big button starts a match. (Whether to force the tutorial is still D30.)
+- Easy is selected on the first visit. After that the last choice is remembered.
+- "Show tips" is on by default. The same switch is in the settings, and every tip carries a "Turn off tips" link.
 
-## In-match hints
+## In-match help
 
-**[Judgment, structure from Researched sources]** Short, one line, anchored near the thing they talk about, with the key shown as a keycap. Each hint disappears as soon as the player does the action. Hints appear in order, but each waits for its trigger.
+**Tips** (`src/ui/tips.ts`, numbers in `TIPS` in `src/config.ts`). One at a time, just above the console. Each waits for its moment and closes when the player does what it says. A tip that was learned never returns, also not in later matches. The highlighted part of the screen is the one it talks about. The list is in order of priority:
 
-| # | Trigger | Hint | Done when |
-| --- | --- | --- | --- |
-| 1 | Match start, after 2 s | "Press **1** to select your army." | Army selected |
-| 2 | After 1 | "**Right-click** to move." | A move order |
-| 3 | After 2 | "Press **A** then click to attack-move. Units fight on the way." | An attack-move order |
-| 4 | First kill by the player | "**+2**: kills pay minerals." (next to the minerals counter) | Shown for 4 s |
-| 5 | Player walks near a crystal, or at 1:30 | "Walk over crystals for bonus minerals." | Crystal collected |
-| 6 | Minerals reach bunker cost | "Press **3**, then build a bunker. Inner rings spawn stronger units." | Bunker placed |
-| 7 | Supply reaches cap | "Supply full: bunkers paused. Build a depot or go fight." | Supply below cap |
-| 8 | Minerals reach cheapest upgrade cost | "Press **4** for upgrades." | Upgrade bought |
-| 9 | Two or more bunkers | "Press **2**, then right-click to set where new units go." | Rally set |
-| 10 | Nuke becomes available | "Your builder can call a nuke. Everyone sees the warning." | Shown for 5 s |
-| Any | Enemy nuke warning appears for the first time | "Nuke incoming! Move units out of the red circle." | Warning ends |
+| Tip | Appears when | Closes when |
+| --- | --- | --- |
+| What happened (`loss`) | A fight was clearly lost; see below | After 14 s |
+| Under attack | The player's base is hit | The player attacks |
+| Shooting only the bunker (`focus`) | The army was ordered onto a bunker itself | After 14 s |
+| Select the army, then attack | Match start (not after the tutorial) | Done |
+| Upgrade | Enough minerals for the first level | An upgrade is bought |
+| Where the enemies are (`goal`) | 0:06; their corners flash on the minimap | After 14 s |
+| Your one nuke | A big enemy crowd is in sight, away from the player's own army | A nuke lands |
+| Army full | Supply is at the cap | Soldiers fall again |
+| Your partner | Team mode, 0:25 | After 14 s |
+| Crystal | One is in sight; it flashes on the minimap | One is collected |
+| New soldiers are not in your group (`again`) | 12 or more were left out of the selection | The army is selected again |
+| Rally | 1:40 (not after the tutorial) | A rally point is set |
+| Second bunker / save up for one / elite | Affordable / after five upgrade levels / two bunkers and enough minerals | Done |
 
-Rules for hints:
+**Why did I lose those soldiers?** (`FightWatch` in `src/ui/coach.ts`, numbers in `COACH`.) After a fight that went badly, one sentence names the most likely reason: a nuke, your own nuke, walking instead of attacking, outnumbered (with both counts), fighting beside an enemy bunker, a stronger soldier type, missing upgrades, or two teams at once. It uses only enemies the player could see, so it never leaks what the fog hides. It is a rule of thumb, not an analysis: it can pick the second most important reason.
 
-- At most one hint on screen at a time, except the nuke warning, which always shows.
-- Hints never cover the minimap, the selection panel, or the center of the screen.
-- After the player has done an action three times without a hint, never show that hint again (stored in local storage, wrapped in try/catch so it fails safely).
-- An "x" closes the current hint, and a "Hide hints" option turns them all off.
+**Goal line** (`#goal`, top center): how many enemy teams are left, with a colored mark for each of their bunkers. It counts teams because bunkers get rebuilt, and a goal that goes up feels like losing.
+
+**Rest the mouse on something** (`src/ui/hover.ts`): floor symbols say which soldiers a bunker there makes; enemy soldiers, buildings, crystals, the watchtower and the corner bay each explain themselves in a sentence. While placing, a warning appears for a bunker close to enemies and for a nuke that would hit your own side.
+
+**End screen:** who took your last bunker and when, then one tip for next time that fits what happened in the match (`matchLesson`).
+
+Rules for tips:
+
+- At most one on screen. An urgent one takes the place of a calmer one, which can come back.
+- Never over the minimap, the selection panel, the command grid or the center of the screen.
+- Name keys with the tokens from `src/settings/keys.ts`, so they follow the player's own hotkeys.
 
 ## Interactive tutorial (built)
 
 **[Judgment, built 2026-11-28]** Noah's view, from the original community: it shrank because new players had no tutorial and got kicked or flamed. The tutorial lets a new player learn every control alone, before anyone can judge them. It is offered from the start screen (highlighted as "New here?" until finished once, see D30) and can be replayed any time.
 
-**Shape.** One guided match, about 3 to 5 minutes for a new player (a scripted bot finishes in about 1.5 minutes). The player keeps their normal corner, starts with 8 Troopers, and faces one scripted opponent whose bunker never spawns on its own. The other two players are removed. No AI runs; every enemy unit is placed by a step.
+**Rebuilt 2026-12-24** in three short chapters on the real 2v2v2v2 layout. The first version was a list of key presses: it never showed the goal at the start, only mentioned the camera on the last card, and had no partner.
 
-| # | Step | Advances when | Script |
+**Shape.** One guided match, about 3 minutes (a script finishes in just over one). The player keeps their normal corner and starts with 8 Troopers. The partner's bunker stands next door and stays quiet until the last step. One training opponent (Crimson) has a bunker that never makes soldiers on its own; everybody else is removed. No AI runs; every enemy and partner soldier is placed by a step.
+
+| Chapter | Step | Advances when | Script |
 | --- | --- | --- | --- |
-| 1 | Press 1 to select your army | Army is selected (key or drag) | |
-| 2 | Right-click the ground to move | A move order | Marker on a spot near the build zone, so that area gets explored |
-| 3 | Press A, then left-click near the enemies | An attack order, or the squad is already dead | 5 enemy Troopers attack-move at the army |
-| 4 | Win the fight. Every kill pays minerals | Squad dead | Mineral counter glows |
-| 5 | Move your army onto the glowing crystal | Player collects a crystal | A blue crystal is placed nearby |
-| 6 | Press 2, then right-click to set a rally point | A rally order (two-part checklist) | |
-| 7 | Press 3 to select your Builder | Builder selected | |
-| 8 | Press Z, then click inside the glowing square | A second bunker is placed or the Builder is walking to place it | Minerals topped up to the bunker price ("Training funds"); square marks a second-ring spot |
-| 9 | Press 4 to see the upgrades | Upgrades showing | |
-| 10 | Press W to upgrade weapons | An upgrade is bought | Minerals topped up; the W cell glows |
-| 11 | Call your own nuke on the enemy squad | The squad is hit | 12 enemy Troopers stand far enough away that the blast misses the player's army. A miss gives another nuke. Nukes land at once, as in the original, so there is no warning to teach |
-| 12 | Destroy the enemy bunker | Training bunker destroyed | Bunker drops to 6,000 health, so the last push is quick; 4 defenders appear |
+| Fight | The goal: "This is an enemy bunker. Destroy every enemy bunker and you win." | "Got it", or 10 s | The camera shows the bunker first, then glides home |
+| | Press 1 to select your army | Army is selected (key or drag) | |
+| | Right-click to move | A move order | |
+| | Press A, then left-click near the enemies | An attack order | 5 enemy Troopers walk in. If they die before the order, another squad comes, so the lesson is not skipped by accident |
+| | Win the fight; kills pay minerals | Squad dead | |
+| Grow | Look around for a crystal: screen edge, arrow keys or minimap | The player moved the camera and the crystal is in view | The only step where the camera does not help |
+| | Walk the army over it | Crystal collected | |
+| | Spend: press 4, then W | An upgrade is bought | |
+| | Second bunker: 3, Z, click the glowing square | Placed, or the Builder is walking there | A row shows Troopers to Snipers, edge to center. Minerals are kept at the bunker price, so nobody can spend them and get stuck |
+| | Press 2, right-click a meeting point | A rally order | |
+| Win together | Nuke the squad: 3, N, click | The squad is hit | The nuke only exists from this step on. A miss gives another one; a squad that the army kills first comes back |
+| | Attack the last bunker with your partner: 1 (everyone, also the new soldiers), A, click beside it | Bunker destroyed | 14 partner soldiers attack when the player does. The bunker has 6,000 health; the finish card says that real ones last much longer |
 
-Then a finish card recaps the controls and offers "Play a real match" (starts on Easy) or "Main menu".
+The finish card shows the six key combinations as pictures and offers "Play a real match" (on Easy) or "Main menu".
 
 **Rules the tutorial follows.**
 
 - One short sentence of action, at most one of why. Keys show as keycaps and mouse buttons as a small mouse picture with the button lit, so the prompt reads without much text.
-- Each step advances on the action itself. Actions done before a step starts do not count. If a precondition is missing (nothing selected), a yellow line under the prompt says what to press first.
+- Each step advances on the action itself. Actions done before a step starts do not count. If a precondition is missing (nothing selected), a yellow line under the prompt says what to press first. The same line catches the usual wrong inputs: the wrong mouse button, walking instead of attacking, shooting at the training bunker too early. In steps that need the army, a click on empty ground does not deselect it.
 - Every step can be skipped; "Exit" returns to the start screen.
 - Never punish: the player's finished buildings cannot be damaged, and the training bunker cannot fall before the last step.
-- A marker (ring, bobbing arrow, label) points at the thing in the world; when it is off screen an arrow sits at the screen edge. New players have not learned to scroll yet, so when a step's marker starts off screen the camera glides there once.
+- A marker (ring, bobbing arrow, label) points at the thing in the world; when it is off screen an arrow sits at the screen edge. New players have not learned to scroll yet, so when a step's marker starts off screen the camera glides there once. It zooms out when it has to, so the army and the target are both in view.
 - The prompt sits at the top center. Notices and the mode bar move down while it runs. It never covers the minimap, selection panel, or command card.
 
 **Code map.** `src/tutorial/steps.ts` (the step list), `director.ts` (step state machine, no DOM, runs in sim tests), `setup.ts` (world layout and scripted actions), `ui.ts` (prompt card, HUD glow, finish card), `draw.ts` (world markers), `tutorial.css` (every tutorial color and font, including the canvas marker colors through `--tut-*` variables; swap this file when the art style changes), `index.ts` (glue to Game through the `Scenario` hooks in `src/scenario.ts`). Positions and numbers are in `TUTORIAL` in `src/config.ts`.
@@ -107,14 +116,41 @@ Then a finish card recaps the controls and offers "Play a real match" (starts on
 - AIs keep their first nuke until 15:00, unless they are about to lose a bunker.
 - AIs retreat early and do not chase far, so the player gets to feel winning fights.
 
-## Feedback that teaches
+## What the first playtests found
 
-**[Judgment]**
+2026-12-24, on the version before this page's changes. Three AI helpers with no knowledge of the game played it from the start screen through a browser, seeing only screenshots. They are **not real people**: they read every word and never get bored, so treat this as a list of unclear things, not as proof that something works.
 
-- Hovering a ring shows "This ring spawns: [shape] Brute" with its one-line role.
-- Placing a bunker shows a ghost preview with the unit shape it will spawn, and turns red where placement is not allowed, with the reason.
-- When a counter hit lands, show the counter spark. On a player's first counter win, a one-time tip: "Brutes beat Raiders."
-- Defeat screen explains what happened in one sentence ("Orange took your last bunker at 12:40") and gives one tip based on stats (for example, "You never built a second bunker. Try one around minute 3.").
+| Where they got lost | What was done |
+| --- | --- |
+| Soldiers in the back rows stand still while the front dies | A game behavior, handed to the gameplay thread. The `loss` tip explains the rest |
+| The partner does nothing for minutes on Easy | Same |
+| Clicking a bunker makes the army ignore the soldiers shooting at it | `focus` tip, tutorial's last step |
+| A 1000 mineral bunker built beside enemies was lost | Warning while placing |
+| New soldiers are not in the selected group | `again` tip |
+| Tips stopped at 0:42 | Tips now follow the match |
+| "50/50" was not understood | `full` tip |
+| No idea where the enemies are, or how many are left | `goal` tip, goal line |
+| The Builder died without a word, the watchtower and floor symbols were a mystery | Notices, hover cards |
+| "Capacity" and two different "Shield" buttons | Now "Gunners" and "Trooper HP" |
+
+What they liked best was the nuke. What taught best was the label that appears while placing a bunker.
+
+**Second round**, same day, three new helpers on the rebuilt tutorial and the new tips, playing as an adult who only knows Candy Crush, an impatient 12 year old, and a student who plays League of Legends. All three finished the tutorial, and the goal was clear to them in the first match. Nobody won that match (stopped at 8, 14 and 29 minutes). This was before the partner and idle soldier changes of PR 81.
+
+| Where they got lost | What was done |
+| --- | --- |
+| Tutorial: a left click dropped the army, and the hint did not say "wrong button" | Selection stays, and the hint names the right button |
+| Tutorial: spent the bunker money and waited 4.5 minutes | Minerals are kept at the price |
+| Tutorial: used the nuke early, shot at the locked bunker for 2 minutes, had steps completed by accident | Nuke comes with its lesson, a "locked for now" line, squads come back |
+| "Arrive with a full army" said to somebody who did | The advice looks at the army size, and at orders to shoot only a building |
+| Attacked the same crowd over and over | "Try another plan" tip after two lost fights |
+| The tip box caught an attack click, "Turn off tips" covered the text | Clicks go through tips; the link sits above the box and only shows from the close button |
+| "Destroy 6 enemy bunkers" went up to 13 | The goal counts teams; the bunkers are only colored marks |
+| Enemy teams rebuild faster than a beginner destroys them on Easy | Open, handed to the thread that works on the computer players |
+
+**A beginner's odds** (`npx tsx tools/beginner.ts`, a scripted player who only does what the tips say, against Easy). Free for all: 3 wins of 3, after 6 to 9 game minutes. Teams: no win by 50 minutes (one game), and players who never upgrade lost after 25 to 38. Very few games, but a first team match looks much longer and harder than a first free for all.
+
+Repeated after PR 81 (smarter computer players, a partner that joins in), again on Easy and few games. Teams, following the tips: out after 9 and 10 game minutes in two games, still fighting at 25 in two others. Teams, only saving for a bunker: out after 9 and 10. Teams, doing nothing: out after 27 and 30. Free for all, following the tips: one win at 9, one undecided at 25. So on Easy, attacking early can get a beginner knocked out sooner than doing nothing. That is the most important open problem of the first match, and it is with the computer players, not the help.
 
 ## Measuring it
 

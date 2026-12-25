@@ -156,7 +156,8 @@ describe('combat', () => {
     expect(aliveOf(w, 1).length).toBe(0);
     const survivors = mine.filter((id) => w.units[id].alive);
     expect(survivors.length).toBeGreaterThan(5);
-    for (const id of survivors) expect(Math.hypot(w.units[id].x - 90, w.units[id].y - 100)).toBeLessThan(10);
+    // a crowd stops in a loose blob: touching somebody who arrived counts from 8.7 away, and the last ones stand behind that
+    for (const id of survivors) expect(Math.hypot(w.units[id].x - 90, w.units[id].y - 100)).toBeLessThan(11);
   });
 
   it('bonus damage depends on the target class, and armor is a flat amount off every shot', () => {

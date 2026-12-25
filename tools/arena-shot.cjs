@@ -1,10 +1,10 @@
 // Stills of the real game in its normal look, on a stepped clock so they are repeatable.
-// Usage: node tools/arena-shot.cjs <url> <outDir> [scene ...]   (env: W, H, DPR, HUD=1, RENDERER=2d, FRAMES=n for a numbered sequence, EVERY=k to draw only each k-th frame of it)
+// Usage: node tools/arena-shot.cjs <url> <outDir> [scene ...]   (env: W, H, DPR, HUD=1, RENDERER=2d, FRAMES=n for a numbered sequence, EVERY=k to draw only each k-th frame of it, MODE=teams for four pairs)
 // Start a server first: npx vite --port 5199
 const { chromium } = require('playwright');
 const fs = require('fs');
 const [url, out, ...pick] = process.argv.slice(2);
-const { W = 1920, H = 1080, DPR = 1, HUD, RENDERER = 'three', FRAMES, EVERY = 1 } = process.env;
+const { W = 1920, H = 1080, DPR = 1, HUD, RENDERER = 'three', FRAMES, EVERY = 1, MODE = 'ffa' } = process.env;
 
 // Helpers a scene can use: bunker(owner, col, row), build(owner, type, x, y), army(owner, n, kinds, x, y, facing), go(owner, ids, x, y), look(x, y, zoom), nuke(owner, x, y), run(ticks)
 const SCENES = {
@@ -50,6 +50,13 @@ const SCENES = {
   // cost check: 16 bunkers, a quarter each idle, going up, on fire and coming down (t=0: all idle)
   bunkerlife: `const all=[]; for(let i=0;i<16;i++) all.push(bunker(Math.floor(i/4),(i%4)*2+(Math.floor(i/4)%2),2+Math.floor(i/4))); alone(); run(2); if(+(t||1)) all.forEach((s,i)=>{ if(i%4===1){ s.built=false; s.progress=.3+i*.04; } if(i%4===2) s.hp*=.15; if(i%4===3) w.destroyStruct(s,0); }); look(100,115,9); run(30);`,
   // wrecks late in their life, one unfinished when it fell, and soldiers walking over one
+  // the other buildings: every one at a time of its build, at stages of damage, coming down, and all of it at once for the cost
+  models: `const h=[0,3.1,1.25,2.5,2.5,2.5]; [1,2,3,4,5].forEach((k,i)=>build(0,k,62+i*7.5,184)); alone(); run(+(t||30)); look(77,182.6,38);`,
+  stages: `[1,2,3].forEach((k,r)=>[.08,.35,.6,.85,.97].forEach((v,i)=>{ const s=build(0,k,60+i*8,170+r*8); s.built=false; s.progress=v; s.hp=s.maxHp*(.1+.9*v); })); alone(); run(2); look(76,178,24);`,
+  hurts: `[1,2,3,4,5].forEach((k,r)=>[.95,.65,.4,.15].forEach((v,i)=>{ build(0,k,60+r*8,162+i*8).hp*=v; })); alone(); run(+(t||90)); look(76,173.5,22);`,
+  collapses: `const all=[1,2,3,4,5].map((k,i)=>build(0,k,62+i*8,184)); all[4].built=false; all[4].progress=.6; alone(); run(4); look(78,183,32); cue[+(t||10)]=()=>all.forEach(s=>w.destroyStruct(s,1));`,
+  life: `const all=[1,2,3].map((k,i)=>{ const s=build(0,k,66+i*8,184); s.built=false; s.progress=0; return s; }); alone(); run(1); look(78,183,36); let gun; for(let i=2;i<150;i++) cue[i]=()=>all.forEach(s=>{ if(!s.built){ s.progress=Math.min(1,s.progress+1/140); s.hp=s.maxHp*(.1+.9*s.progress); if(s.progress>=1) s.built=true; } }); cue[156]=()=>{ gun=build(0,4,90,184); gun.aim=.5; w.events.push({t:'built',type:4,owner:0,x:90,y:184}); all.push(gun); }; cue[185]=()=>all.forEach(s=>s.hp*=.4); cue[225]=()=>all.forEach(s=>s.hp*=.4); all.forEach((s,i)=>{}); [0,1,2,3].forEach(i=>cue[270+i*10]=()=>w.destroyStruct(all[i],1));`,
+  buildcost: `for(let i=0;i<4;i++) [1,2,3,4,5].forEach((k,j)=>{ const s=build(i%4,k,60+j*9,150+i*9); if(+(t||1)){ if(i===1&&k<4){ s.built=false; s.progress=.6; } if(i===2) s.hp*=.15; if(i===3) s.dying=1; } }); alone(); run(2); w.structures.forEach(s=>s.dying&&w.destroyStruct(s,0)); run(30); look(78,164,18);`,
   wreck: `const a=bunker(0,2,7), b=bunker(0,3,7), c=bunker(0,4,7); b.built=false; b.progress=.55; alone(); run(3); [a,b,c].forEach(s=>w.destroyStruct(s,1)); run(100); const u=army(1,6,[0,1,2],112.5,178,1.57); w.players[0].alive=true; run(+(t||20)); look(87.5,186,26);`,
   // every kind of unit, near enough to see its lamps, and the three crystals
   closeup: `[0,1,2,3,5,4].forEach((k,i)=>army(0,1,[k],52+i*3.2,170,0.9)); w.crystals.length=0; [0,1,2].forEach(k=>w.crystals.push({ id: 900+k, x: 55+k*4, y: 175, kind: k })); run(12); look(60.5,172,64);`,
@@ -72,6 +79,9 @@ const SCENES = {
   // two armies that have fought for a while: marks and casings
   aftermath: `alone(); for(let k=0;k<5;k++){ const a=army(0,40,[2,0,1,0,3],80,100,0), b=army(1,40,[0,2,1,0,3],118,100,3.14); go(0,a,99,100); go(1,b,97,100); run(140); } w.units.forEach((u,i)=>{ if(u.alive && i%8) u.alive=false; }); run(10); g.view.infantry.corpses.length=0; look(99,100,+(t||24));`,
   // a small army has walked out and come part of the way back; FRAMES=120 shows the fog open and close
+  // FRAMES=20: a scout dies and the enemies it was watching go dark
+  lostsight: `g.noFog=false; g.revealAll=false; bunker(1,5,4); const foe=army(1,9,[0,1,2],98,137,3.14), scout=w.spawnUnit(0,0,84,137); foe.forEach(i=>{w.units[i].hold=true; w.units[i].damage=0;}); scout.hp=1e6; scout.hold=true; run(30); look(94,137,22);
+    cue[4]=()=>{ scout.alive=false; };`,
   fog: `g.noFog=false; g.revealAll=false; bunker(0,3,5); bunker(1,5,4); const ids=army(0,8,[0,1,2],90,130,0); w.issue({t:'move',player:0,units:ids,x:150,y:120,attack:false}); run(250); w.issue({t:'move',player:0,units:ids,x:118,y:112,attack:false}); run(+(t||150)); look(104,120,11);`,
   // FRAMES=90: select an army, move it, attack a bunker, then finish an upgrade
   orders: `const e=bunker(1,4,6), m=bunker(0,2,6); const a=army(0,9,[0,1,2],82,172,0); run(8); look(90,162,+(t||17)); const act={
@@ -80,8 +90,16 @@ const SCENES = {
   // with HUD=1: the four faces of the bottom console
   army: `army(0,30,[0,1,2],55,170,0); run(5); g.selectArmy(); look(50,170,14); run(12);`,
   builder: `w.players[0].minerals=1200; g.selectBuilders(); run(12);`,
+  // the selection panel with one unit (t is its type), and with several of one type
+  portrait: `const u=w.spawnUnit(0,+(t||0),40,165); run(3); g.selection.clear(); g.selection.add(u.id); g.hud.onSelectionChange(); run(8);`,
+  sametype: `army(0,12,[+(t||0)],50,170,0); run(5); g.selectArmy(); run(8);`,
   bunkercard: `w.players[0].minerals=1600; bunker(0,1,6); g.selectAt(37.5,162.5,false,false); run(12);`,
   upgrades: `w.players[0].minerals=90; w.players[0].upgrades={weapons:3,armor:2}; w.players[0].autoBuy.add('weapons'); g.hud.toggleUpgrades(); run(12);`,
+  // the full screens; HUD=1. end shows a won match, lost an early exit
+  start: `g.playing=false; g.hud.showStart();`,
+  help: `g.hud.showHelp();`,
+  end: `real(120); run(12); g.hud.showEnd(0);`,
+  lost: `real(120); run(12); g.hud.showEnd(w.mode==='teams'?2:1);`,
   match: `real(+(t||240)); run(12); look(100,100,5.5); run(1);`,
 };
 
@@ -94,14 +112,16 @@ const SCENES = {
     p.on('console', (m) => { if (/error|warn/.test(m.type()) && !/GL Driver Message/.test(m.text())) console.log(scene, m.type(), m.text().slice(0, 700)); });
     p.on('pageerror', (e) => console.log(scene, 'pageerror', e.message));
     await p.addInitScript(() => { let s = 7; Math.random = () => ((s = (s * 16807) % 2147483647) / 2147483647); });
-    await p.goto(`${url}/?renderer=${RENDERER}&autostart=normal&mode=ffa&seed=5${HUD ? '' : '&nofog'}`);
-    await p.waitForFunction((three) => window.game?.view && (!three || (window.game.view.infantry && window.game.view.siege.ready)), RENDERER === 'three', { timeout: 90000 });
+    await p.goto(`${url}/?renderer=${RENDERER}&autostart=normal&mode=${MODE}&seed=5${HUD ? '' : '&nofog'}`);
+    await p.waitForFunction((three) => window.game?.view && (!three || (window.game.view.infantry && window.game.view.siege.ready)) && !window.game.waiting, RENDERER === 'three', { timeout: 90000 });
+    await p.waitForFunction(() => document.getElementById('boot').classList.contains('gone'), null, { timeout: 90000 }); // the loading screen clears only while the match runs
     await p.mouse.move(+W / 2, +H / 2); // keep the pointer off the screen edge, which scrolls the camera
     await p.evaluate(({ setup, hud, t }) => {
       const g = window.game;
       const w = g.world;
       g.stop();
       if (!hud) document.getElementById('hud').style.display = 'none';
+      document.getElementById('boot').style.display = 'none';
       const gl = g.view.gl;
       const draw = gl && gl.render.bind(gl);
       let clock = 1e6;
@@ -150,7 +170,10 @@ const SCENES = {
         if (!drawn) continue;
         await p.screenshot({ path: `${out}/${name}-${String(i).padStart(4, '0')}.jpg`, type: 'jpeg', quality: 93 });
       }
-    } else await p.screenshot({ path: `${out}/${name}.png` });
+    } else {
+      if (HUD) await p.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect.getTiming().iterations === Infinity), null, { timeout: 20000 }); // let panels finish fading in
+      await p.screenshot({ path: `${out}/${name}.png` });
+    }
     console.log(scene, 'draw calls', await p.evaluate(() => window.calls));
     await p.close();
   }

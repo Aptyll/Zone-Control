@@ -2,10 +2,9 @@ import {
   DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, ClampToEdgeWrapping,
   SRGBColorSpace, Texture, TextureLoader, UnsignedByteType, RGBAFormat, type ColorSpace,
 } from 'three';
+import { forgeUrl } from '../files';
 
-const base = `${import.meta.env.BASE_URL}forge/map/`;
-
-export const assetUrl = (name: string) => base + name;
+export const assetUrl = (name: string) => forgeUrl(`map/${name}`);
 
 /** Loads a vertical strip of square images as a texture array, one layer per square. */
 export async function loadLayers(name: string, srgb: boolean, repeat: boolean, anisotropy: number): Promise<DataArrayTexture> {
