@@ -490,6 +490,7 @@ export class Game {
         if (ev.type === ST.Bunker) this.audio?.structDeath(true, this.spot(ev.x, ev.y, SPACE.farCollapse));
         else if (this.isVisibleAt(ev.x, ev.y)) this.audio?.structDeath(false, this.spot(ev.x, ev.y));
         if (ev.type === ST.Bunker) {
+          this.hud?.end.onFall(ev.x, ev.y, ev.owner);
           if (my(ev.owner)) this.audio?.bunkerLost();
           this.hud?.notice(
             my(ev.owner)
@@ -727,9 +728,9 @@ export class Game {
 
   // ------------------------------------------------------------------ visibility (fog hooks)
 
-  /** Once the human's whole team is out (or with ?nofog) the whole map is revealed for spectating. The opening shows all of it too. */
+  /** Once the human's whole team is out or the match is decided (or with ?nofog) the whole map is revealed. The opening shows all of it too. */
   get revealAll(): boolean {
-    return this.noFog || this.stage !== null || !!this.intro?.reveals || this.teamOut;
+    return this.noFog || this.stage !== null || !!this.intro?.reveals || this.teamOut || (this.world.winner >= 0 && !this.scenario);
   }
 
   /** The world is only something to look at: behind the menu and in the opening of a match. No health bars then. */
