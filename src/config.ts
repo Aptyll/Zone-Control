@@ -731,6 +731,8 @@ export const TIPS = {
   nukeCrowd: 18,
   nukeRadius: 5 * U,
   hoverDelay: 0.6, // real seconds the mouse rests before a floor tile or a unit explains itself
+  cardRead: 1.5, // a card that stays this long counts as read
+  cardReads: 3, // after that many times it does not come back, until somebody asks for the tips again
   symbolRadius: 7, // how close to the middle of a tile the mouse has to be, in world units
   pingEvery: 1.2, // real seconds between two flashes on the minimap...
   pingFor: 9, // ...for this long

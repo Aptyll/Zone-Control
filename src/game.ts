@@ -494,20 +494,22 @@ export class Game {
         }
         this.showEarned(ev.x, ev.y, ev.killer, ev.bounty);
         if (this.onScreen(ev.x, ev.y)) fx.shake = Math.min(1, fx.shake + 0.6);
-        // everyone is told about a lost bunker, so everyone hears it. Other buildings only where the player can see
+        // a falling bunker is heard from anywhere, quieter from far away. Other buildings only where the player can see
         if (ev.type === ST.Bunker) this.audio?.structDeath(true, this.spot(ev.x, ev.y, SPACE.farCollapse));
         else if (this.isVisibleAt(ev.x, ev.y)) this.audio?.structDeath(false, this.spot(ev.x, ev.y));
         if (ev.type === ST.Bunker) {
           this.hud?.end.onFall(ev.x, ev.y, ev.owner);
+          if (ev.killer < 0) break; // blown up or canceled by its owner
           if (my(ev.owner)) this.audio?.bunkerLost();
-          this.hud?.notice(
-            my(ev.owner)
-              ? 'Your bunker was destroyed!'
-              : `${this.playerName(ev.owner)} lost a bunker${my(ev.killer) ? ' to you' : ''}`,
-            my(ev.owner) ? 'bad' : 'info',
-            // the place of a bunker nobody of this side has seen stays a secret
-            { face: aboutBuilding(ev.type, ev.owner), at: my(ev.owner) || this.isVisibleAt(ev.x, ev.y) ? ev : undefined },
-          );
+          // what other teams take from each other is no news, as in the original
+          const by = my(ev.killer) ? ' to you' : this.world.allied(ev.killer, me) ? ` to ${this.playerName(ev.killer)}` : '';
+          if (by || this.world.allied(ev.owner, me)) {
+            this.hud?.notice(my(ev.owner) ? 'Your bunker was destroyed!' : `${this.playerName(ev.owner)} lost a bunker${by}`, my(ev.owner) ? 'bad' : 'info', {
+              face: aboutBuilding(ev.type, ev.owner),
+              // a place nobody of this side has seen stays a secret
+              at: my(ev.owner) || this.isVisibleAt(ev.x, ev.y) ? ev : undefined,
+            });
+          }
         } else if (my(ev.owner) && (ev.killer >= 0 || ev.type === ST.Turret)) {
           const name = STRUCT_STATS[ev.type].name;
           this.hud?.notice(ev.killer < 0 ? `Your ${name} burned out` : `Your ${name} was destroyed`, ev.killer < 0 ? 'info' : 'bad', { face: aboutBuilding(ev.type, ev.owner), at: ev });
