@@ -290,6 +290,7 @@ export const EXPERT = {
 
 export const BUILD = {
   structGap: 2, // min empty gap between structures, wide enough to walk through
+  edgeGap: 1, // and to the edge of the map
   buildRange: 2.5, // builder must be this close to the footprint edge
   /** The share of a building's price that a full repair costs. Repair times are with the buildings. */
   repairCostShare: 0.25,
