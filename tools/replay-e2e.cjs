@@ -96,11 +96,12 @@ const gameUrl = require('./game-url.cjs');
   // a big moment on the line starts a little earlier and plays on
   check('a click on the line goes there', Math.abs(s.tick / s.end - 0.4) < 0.02, s);
   await page.evaluate(() => { window.game.replay.playing = false; });
-  // compared at whole minutes, the copies it goes back to
+  // compared at five whole minutes, the copies it goes back to, all over the match and back and forth, however long it was
   const same = await page.evaluate(async () => {
     const r = window.game.replay;
     const out = [];
-    for (const tick of Object.keys(window.sums).map(Number).filter((_, i) => i % 7 === 3)) {
+    const minutes = Object.keys(window.sums).map(Number);
+    for (const tick of new Set([0.9, 0.1, 0.7, 0.3, 0.5].map((part) => minutes[Math.floor(part * minutes.length)]))) {
       window.game.seekReplay(tick);
       while (r.seeking !== null) await new Promise((f) => setTimeout(f, 30));
       out.push(r.world.checksum() === window.sums[tick]);
