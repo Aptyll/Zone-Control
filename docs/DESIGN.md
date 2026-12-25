@@ -132,6 +132,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-25: New tabs for the groups on 1 to 5. They show how hurt a group is, how far the Builder is or that it is idle, bunkers under construction, and turn red when a group is under fire off screen. They keep their size, and small windows keep the names. Guide: [visuals/hud.md](visuals/hud.md#tabs). (HUD thread, for Noah's request "improve the 1, 2, 3, 4 tabs".)
 - 2026-12-25: The scoreboard lost its title line and the shade behind it, and its button moved left of the first name, to save space. (Noah.)
 - 2026-12-25: There is always a winner. When the last teams lose their last bunkers in the same moment, the team whose bunker falls last wins, as in the original (read from its map file). Before, nobody won and everybody saw DEFEAT. Coming back to an online match is also faster, and reopening the link after closing the tab goes straight back in. (Bug hunt thread.)
 - 2026-12-25: An update of the game no longer splits friends in a lobby: older pages load the new version by themselves and keep their seats, and updates that only change looks interrupt nobody (docs/design/online.md). (Online thread; found by the match-testing thread.)
