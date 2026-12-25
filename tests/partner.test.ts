@@ -266,6 +266,23 @@ describe('a computer partner', () => {
     expect(said(got, 1)).toEqual(['attack']);
   });
 
+  it('repairs the bunker of the player once its own are fine', () => {
+    const w = make();
+    const mine = bunkerOf(w, 0);
+    const its = bunkerOf(w, 1);
+    mine.hp = mine.maxHp * 0.4;
+    its.hp = its.maxHp * 0.7;
+    w.players[1].minerals = 300; // enough to repair, not to build
+    const ai = new AIController(1, 'normal');
+    const builder = w.units.find((u) => u.alive && u.owner === 1 && u.type === UT.Builder)!;
+    play(w, 2, [ai]);
+    expect([builder.order, builder.target]).toEqual([Order.Repair, its.id]);
+    its.hp = its.maxHp;
+    play(w, 12, [ai]);
+    expect([builder.order, builder.target]).toEqual([Order.Repair, mine.id]);
+    expect(mine.hp).toBeGreaterThan(mine.maxHp * 0.4);
+  });
+
   describe('with a nuke', () => {
     /** Forty enemies in the open late in a match, two soldiers who see them, and the computer's builder this far away. */
     const crowd = (away: number) => {

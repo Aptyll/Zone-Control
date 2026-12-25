@@ -60,7 +60,7 @@ Pick the highest score, but keep the current target for at least 20 seconds unle
 
 ### Partners (2v2v2v2)
 
-A computer player treats an attack on its partner's bunker like one on its own, only a little less urgent (`AI_DEFEND.partnerShare`), and prefers a target where its partner already has a real force (`joinPartner`, `joinMin`). It never nukes near a partner's building.
+A computer player treats an attack on its partner's bunker like one on its own, only a little less urgent (`AI_DEFEND.partnerShare`), and prefers a target where its partner already has a real force (`joinPartner`, `joinMin`). It never nukes near a partner's building, and it spares a partner's soldiers (see [Nuke](#nuke)).
 
 ### A person's partner
 
@@ -72,6 +72,8 @@ A computer player treats an attack on its partner's bunker like one on its own, 
 | Defend here | Comes at once and stays until it has been calm there |
 | Look here, On my way | Goes there for a moment |
 | Pull back | Retreats, and does not attack again right away |
+
+Its builder also repairs the person's buildings, from its own minerals, as the original lets partners do: once its own are fine and no enemies are near.
 
 Its own bunker comes first when that is in real trouble. It answers every request: on the way, needs more soldiers first, has to defend first. By itself it asks for help when a bunker is about to fall, says where it attacks, and says when it falls back, never more often than `sayAgain` allows.
 
@@ -108,6 +110,8 @@ Without hysteresis, armies oscillate at the threshold and look broken.
 4. Keep a small reserve (about 50) so the builder can react.
 
 ### Nuke
+
+**[Ours]** As built since 2026-12-25: every soldier of its own side in the blast counts against the enemies in it, its own and a computer partner's 1.5 times, a person's 3 times (`AI_NUKE`), and so does a friend who walks into the blast within 1.5 seconds. The nuke lands without a warning, so nobody can step aside. While the builder is on its way it checks again at every decision, and turns back when friends have moved in. Before, a partner's soldiers did not count: in two test matches 16 nukes killed 51 of them, now none. Match length stayed the same (24 minutes on Normal, 22 matches each).
 
 **[Spec + Judgment]** Evaluate nuke targets every 2 seconds: sum enemy unit value plus enemy structure damage within the radius, minus 3x the value of its own units in the radius plus the radius over 3 seconds of their current movement. Fire only if the result is high and its own value in the area is zero. Never target its own army.
 

@@ -876,13 +876,17 @@ export class AIController {
         continue;
       }
       if (b.order === Order.Repair) continue;
-      // repair the most damaged safe structure
-      let worst: Structure | null = null;
-      for (const s of w.structures) {
-        if (!s.alive || s.owner !== this.player || (s.built && s.hp > s.maxHp * 0.8)) continue;
-        if (this.sumValue(w, enemies, s.x, s.y, AI_RADIUS.builder) > 1) continue;
-        if (!worst || s.hp / s.maxHp < worst.hp / worst.maxHp) worst = s;
-      }
+      // repair the most damaged safe structure, our own first, then those of a person on the team
+      const worstOf = (whose: (owner: number) => boolean): Structure | null => {
+        let worst: Structure | null = null;
+        for (const s of w.structures) {
+          if (!s.alive || !whose(s.owner) || !w.mayRepair(this.player, s) || (s.built && s.hp > s.maxHp * 0.8)) continue;
+          if (this.sumValue(w, enemies, s.x, s.y, AI_RADIUS.builder) > 1) continue;
+          if (!worst || s.hp / s.maxHp < worst.hp / worst.maxHp) worst = s;
+        }
+        return worst;
+      };
+      const worst = worstOf((owner) => owner === this.player) ?? worstOf((owner) => owner !== this.player && !w.players[owner].isAI);
       if (worst) {
         w.issueRepair(this.player, b.id, worst.id);
         continue;
