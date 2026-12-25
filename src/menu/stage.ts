@@ -25,6 +25,11 @@ type Spot = [type: UnitType, right: number, front: number, facing: number];
  * `detail` asks for the best models there are.
  */
 const LOOK = { eye: [48.5, 2.9, 214], at: [39.6, 2.25, 198], fov: 19.5, up: -0.03, width: 0.96, reach: 32, fade: [70, 400], detail: 60 } as const;
+/**
+ * A page that wants the scene in a part of the window puts the class `scene-part` on that part. The camera then shows
+ * this much more and looks this much higher, because such a page is about the background.
+ */
+const APART = { more: 0.5, up: -0.03 };
 const SQUAD: Spot[] = [
   [UT.Brute, 2.7, 12.6, 1.3], [UT.Trooper, -0.2, 11.6, 1.4], [UT.Sniper, 5, 12.1, 1.15],
   [UT.Raider, 2.9, 9, 1.25], [UT.Howitzer, -4.9, 3, 2.4],
@@ -53,8 +58,8 @@ export class Camp implements Stage {
   private time = 0;
   /** How far the mouse has pulled the camera, -1 to 1. */
   private pull = [0, 0];
-  /** Where the part of the window begins that the menu or the settings leave free, as a share of its width. */
-  private from = 0;
+  /** The part of the window that the menu or the settings leave free, as shares of its width, and whether it is a page about the background, 0 to 1. */
+  private free = { from: 0, to: 1, apart: 0 };
 
   constructor(private readonly cam: Camera, private readonly low: boolean) {
     const w = this.world;
@@ -96,21 +101,27 @@ export class Camp implements Stage {
   }
 
   private aim(dt: number, mouse: [number, number]): void {
-    const { cam, pull } = this;
-    const column = (document.querySelector('.set-card') ?? document.querySelector('.home-main'))?.getBoundingClientRect();
-    // there at once in the first picture, and later it glides over
-    if (column?.width) this.from += (column.right / cam.w - this.from) * (this.time === dt ? 1 : 1 - Math.exp(-dt / FOLLOW.seconds));
-    const free = (1 - this.from) * (cam.w / cam.h);
+    const { cam, pull, free } = this;
+    const k = 1 - Math.exp(-dt / FOLLOW.seconds);
+    const el = document.querySelector('.set-card') ?? document.querySelector('.scene-part') ?? document.querySelector('.home-main');
+    const box = el?.getBoundingClientRect();
+    if (box?.width) {
+      const apart = el!.classList.contains('scene-part');
+      const goal = apart ? { from: box.left / cam.w, to: box.right / cam.w, apart: 1 } : { from: box.right / cam.w, to: 1, apart: 0 };
+      // there at once in the first picture, and later it glides over
+      for (const i of ['from', 'to', 'apart'] as const) free[i] += (goal[i] - free[i]) * (this.time === dt ? 1 : k);
+    }
+    const wide = (free.to - free.from) * (cam.w / cam.h);
+    const middle = (free.from + free.to - 1) / 2;
     if (!this.low) {
       const [hx, hy] = this.world.starts[0];
-      cam.zoom = (cam.h * Math.min(1, free)) / FLAT.height;
-      cam.x = hx + FLAT.right - ((this.from / 2) * cam.w) / cam.zoom;
+      cam.zoom = (cam.h * Math.min(1, wide)) / FLAT.height;
+      cam.x = hx + FLAT.right - (middle * cam.w) / cam.zoom;
       cam.y = hy + FLAT.front;
       return;
     }
     // people who asked for less motion get a still picture
     const move = screenShake.value ? 1 : 0;
-    const k = 1 - Math.exp(-dt / FOLLOW.seconds);
     pull[0] += (mouse[0] * move - pull[0]) * k;
     pull[1] += (mouse[1] * move - pull[1]) * k;
     const sway = Math.sin((this.time * 2 * Math.PI) / DRIFT.seconds) * DRIFT.by * move;
@@ -119,8 +130,8 @@ export class Camp implements Stage {
     cam.shot = {
       eye: [x + sway + pull[0] * FOLLOW.x, up - pull[1] * FOLLOW.up, y],
       at: [...LOOK.at],
-      fov: LOOK.fov * Math.max(1, LOOK.width / free),
-      shift: [this.from / 2, -LOOK.up],
+      fov: LOOK.fov * Math.max(1, LOOK.width / wide) * (1 + APART.more * free.apart),
+      shift: [middle, -LOOK.up - APART.up * free.apart],
       reach: LOOK.reach,
       fade: [...LOOK.fade],
     };

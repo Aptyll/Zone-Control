@@ -41,6 +41,8 @@ interface Built {
  * past its edge, so a match shows nothing of this and pays nothing for it. The player picks one in the Collection.
  */
 export class Backgrounds {
+  /** Every one there is. */
+  readonly names = Object.keys(PLANS) as BackgroundName[];
   private readonly built = new Map<BackgroundName, Built>();
   private noise: Texture | null = null;
   private wanted: BackgroundName = 'rig';

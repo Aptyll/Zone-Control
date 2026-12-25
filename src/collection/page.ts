@@ -6,11 +6,11 @@ import { medal } from '../profile/medals';
 import { findMilestone, progress } from '../profile/milestones';
 import { number } from '../profile/text';
 import { icon } from '../ui/icons';
-import { ITEMS, SLOTS, findItem, isLegendary, unitName, unitOf, type Item, type Slot } from './catalog';
+import { FIRST_BACKGROUND, ITEMS, SLOTS, findItem, isLegendary, unitName, unitOf, type Item, type Slot } from './catalog';
 import { openCrate } from './crateLayer';
 import { TIER_NAMES, skinPicture, tierMark } from './look';
-import { pictureEl } from './pictures';
-import { choose, chosen, cratesWaiting, legendaryLevel, myPicture, onCollectionChange, owns, playerLevel } from './store';
+import { backgroundEl, pictureEl } from './pictures';
+import { choose, chosen, cratesWaiting, legendaryLevel, myBackground, myPicture, onCollectionChange, owns, playerLevel } from './store';
 import { Turntable } from './turntable';
 
 /** The kind of item that was open last, so coming back shows the same. */
@@ -25,6 +25,14 @@ function shelf(slot: Slot): Array<{ title: string; items: Item[] }> {
     { title: 'In crates', items: missing('crate') },
     { title: 'For milestones', items: missing('milestone') },
   ];
+}
+
+/** What the page says about a slot: in the list, over its shelf, and about the item that is in use. */
+function wordsFor(slot: Slot): { tab: string; shelf: string; used: string } {
+  const unit = unitOf(slot);
+  if (unit) return { tab: unitName(unit), shelf: `${unitName(unit)} skins`, used: `Your ${unitName(unit)}s wear this` };
+  if (slot === 'picture') return { tab: 'Pictures', shelf: 'Profile pictures', used: 'This is your picture' };
+  return { tab: 'Backgrounds', shelf: 'Main menu backgrounds', used: 'Your main menu shows this' };
 }
 
 /** Where an item comes from, in a few words. */
@@ -45,8 +53,9 @@ function howToGet(item: Item): string {
 }
 
 /**
- * The Collection page. On the left the units and the profile pictures, on the right everything there is for the open
- * one, and in the middle what it looks like, large and turning. One click on something the player has wears it.
+ * The Collection page. On the left the units, the backgrounds and the profile pictures, on the right everything there is
+ * for the open one, and in the middle what it looks like, large and turning. A background fills the window instead,
+ * behind the soldiers of the main menu. One click on something the player has wears it.
  */
 class CollectionPage {
   private slot: Slot;
@@ -62,6 +71,8 @@ class CollectionPage {
     return { x, y, width, height: this.view.lastElementChild!.getBoundingClientRect().y - y };
   });
   private readonly stop: () => void;
+  /** Takes the turntable away again, while it is there. */
+  private leaveStudio: (() => void) | undefined;
 
   constructor(host: HTMLElement, private readonly game: Game, private readonly menu: Menu, arg: unknown) {
     this.slot = last = arg === 'pictures' ? 'picture' : (SLOTS.find((s) => s === arg) ?? last);
@@ -74,11 +85,11 @@ class CollectionPage {
     host.append(this.list, this.view, this.side);
     this.draw();
     const stopWatching = onCollectionChange(() => this.draw());
-    const leaveStudio = this.game.view.studio?.play(this.table.act);
     this.turnWithMouse();
     this.stop = () => {
       stopWatching();
-      leaveStudio?.();
+      this.leaveStudio?.();
+      this.game.view.background?.(myBackground()); // it may have shown one that the player does not have
     };
   }
 
@@ -87,7 +98,7 @@ class CollectionPage {
   }
 
   private worn(slot: Slot): string | null {
-    return slot === 'picture' ? myPicture() : chosen(slot);
+    return slot === 'picture' ? myPicture() : (chosen(slot) ?? (slot === 'background' ? FIRST_BACKGROUND : null));
   }
 
   private open(slot: Slot): void {
@@ -115,15 +126,15 @@ class CollectionPage {
   }
 
   private drawList(): void {
-    this.list.replaceChildren(...[...SLOTS.slice(1), SLOTS[0]].map((slot) => {
+    this.list.replaceChildren(...SLOTS.map((slot) => {
       const unit = unitOf(slot);
       const all = ITEMS.filter((i) => i.slot === slot);
       const have = all.filter((i) => owns(i.id)).length;
       const b = document.createElement('button');
       b.className = 'coll-kind';
       if (slot === this.slot) b.setAttribute('aria-current', 'true');
-      b.innerHTML = `<span><b>${unit ? unitName(unit) : 'Pictures'}</b><small>${unit ? have + 1 : have} of ${unit ? all.length + 1 : all.length}</small></span>`;
-      b.prepend(unit ? skinPicture(this.game, unit, findItem(chosen(slot))?.finish, 52, 52, true) : pictureEl(myPicture(), 52));
+      b.innerHTML = `<span><b>${wordsFor(slot).tab}</b><small>${unit ? have + 1 : have} of ${unit ? all.length + 1 : all.length}</small></span>`;
+      b.prepend(unit ? skinPicture(this.game, unit, findItem(chosen(slot))?.finish, 52, 52, true) : slot === 'picture' ? pictureEl(myPicture(), 52) : backgroundEl(this.worn(slot), 52, 52));
       b.addEventListener('click', () => this.open(slot));
       return b;
     }));
@@ -136,17 +147,37 @@ class CollectionPage {
     });
   }
 
+  /** Puts the open item on the turntable, or a background around the arena. */
+  private stage(item: Item | undefined): void {
+    const { menu, game: { view } } = this;
+    const { studio } = view;
+    const unit = unitOf(this.slot);
+    this.view.classList.toggle('scene-part', !!studio && this.slot === 'background');
+    if (this.slot === 'background') {
+      view.background?.(item!.scene!);
+      if (!this.leaveStudio) return;
+      this.leaveStudio();
+      this.leaveStudio = undefined;
+      menu.cover();
+      return;
+    }
+    this.table.show(unit ? { unit, finish: item?.finish } : { picture: this.look ?? myPicture() });
+    if (this.leaveStudio) return;
+    this.leaveStudio = studio?.play(this.table.act);
+    if (this.shelved) menu.cover(); // it was open on a background until now
+  }
+
   private drawView(): void {
     const item = findItem(this.look);
     const unit = unitOf(this.slot);
-    this.table.show(unit ? { unit, finish: item?.finish } : { picture: this.look ?? myPicture() });
+    this.stage(item);
     const has = !this.look || owns(this.look);
     this.view.innerHTML = `<div class="coll-name"><h2>${item?.name ?? `Standard ${unitName(unit!)}`}</h2><p>${source(item, unit)}</p>
-      <p class="${has ? 'have' : ''}">${has ? `${icon('yes')} ${unit ? `Your ${unitName(unit)}s wear this` : 'This is your picture'}` : howToGet(item!)}</p></div>`;
+      <p class="${has ? 'have' : ''}">${has ? `${icon('yes')} ${wordsFor(this.slot).used}` : howToGet(item!)}</p></div>`;
     if (this.game.view.studio) return;
-    this.view.prepend(unit ? skinPicture(this.game, unit, item?.finish, 260, 260) : pictureEl(this.look ?? myPicture(), 240));
-    if (unit) {
-      this.view.lastElementChild!.insertAdjacentHTML('beforeend', '<p>You see skins in 3D. This browser shows the simple look.</p>');
+    this.view.prepend(unit ? skinPicture(this.game, unit, item?.finish, 260, 260) : this.slot === 'picture' ? pictureEl(this.look ?? myPicture(), 240) : backgroundEl(this.look, 460));
+    if (this.slot !== 'picture') {
+      this.view.lastElementChild!.insertAdjacentHTML('beforeend', `<p>You see ${unit ? 'skins' : 'backgrounds'} in 3D. This browser shows the simple look.</p>`);
     }
   }
 
@@ -160,9 +191,11 @@ class CollectionPage {
         <div class="level-line"><b>Level ${level}</b><small>${have} of ${need} points</small><i><i style="width:${(100 * have) / need}%"></i></i></div>
         ${crates ? `<p>${waiting}</p><button class="big-btn">Open crate</button>` : `<p class="muted">Play matches to fill the bar. Every full bar brings a crate, and you keep one of three items in it.${legend ? ` Level ${legend} brings a legendary skin.` : ''}</p>`}
       </section>
-      <section class="plate coll-shelf"><h3>${unit ? `${unitName(unit)} skins` : 'Profile pictures'}</h3><div class="coll-grid" role="radiogroup" aria-label="${unit ? `${unitName(unit)} skins` : 'Profile pictures'}"></div></section>`;
+      <section class="plate coll-shelf"><h3>${wordsFor(this.slot).shelf}</h3><div class="coll-grid" role="radiogroup" aria-label="${wordsFor(this.slot).shelf}"></div></section>`;
     this.side.querySelector('.big-btn')?.addEventListener('click', () => openCrate(this.game, this.menu, (kept) => kept && this.open(kept.slot)));
     const grid = this.side.querySelector('.coll-grid')!;
+    grid.classList.toggle('wide', this.slot === 'background');
+    const picture = (i: Item) => (unit ? skinPicture(this.game, unit, i.finish, 100, 112) : this.slot === 'picture' ? pictureEl(i.id, 84) : backgroundEl(i.id, 158));
     const card = (id: string | null, name: string, picture: HTMLElement, tier: string) => {
       const b = document.createElement('button');
       const has = id === null || owns(id);
@@ -178,7 +211,7 @@ class CollectionPage {
     if (unit) grid.append(card(null, 'Standard', skinPicture(this.game, unit, undefined, 100, 112), ''));
     for (const { title, items } of shelf(this.slot)) {
       if (title && items.length) grid.insertAdjacentHTML('beforeend', `<h4>${title}</h4>`);
-      for (const i of items) grid.append(card(i.id, i.set ?? i.name, unit ? skinPicture(this.game, unit, i.finish, 100, 112) : pictureEl(i.id, 84), i.from === 'crate' ? tierMark(i.tier) : ''));
+      for (const i of items) grid.append(card(i.id, i.set ?? i.name, picture(i), i.from === 'crate' ? tierMark(i.tier) : ''));
     }
   }
 }

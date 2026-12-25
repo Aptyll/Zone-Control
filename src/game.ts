@@ -4,7 +4,7 @@ import { Effects, type FloatingText } from './render/effects';
 import { FEEDBACK, MARKS, type Mark, type OrderKind } from './render/feedback';
 import { Minimap, type MinimapView } from './render/minimap';
 import { skinsIn, type Skins } from './collection/catalog';
-import { mySkins } from './collection/store';
+import { myBackground, mySkins } from './collection/store';
 import { allMatches } from './profile/matches';
 import { TEAM, TEAM_LIGHT, setPalette } from './render/palette';
 import { quality } from './render/quality';
@@ -155,8 +155,9 @@ export class Game {
   /** What each player's units wear. Only for drawing: the simulation never knows of it. */
   skins: Skins[] = [];
 
-  /** Puts everybody's skins on their units. */
+  /** Puts everybody's skins on their units, and the player's background around the arena. */
   dress(): void {
+    this.view.background?.(myBackground());
     this.skins = this.world.players.map((p) => (p.id === (this.replay?.tape.me ?? this.human) ? mySkins() : skinsIn(this.online?.looks[p.id])));
     this.skins.forEach((skins, player) => this.view.wear?.(player, skins));
   }

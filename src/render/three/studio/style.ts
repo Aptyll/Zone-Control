@@ -49,7 +49,9 @@ export const STUDIO = {
    * with a turn of `flip` seconds. `size` is what a camera shows around it. `dim` is how much light is left in a
    * picture that has turned away, and `gloss` how rough the glass over it is.
    */
-  plaque: { half: 0.98, thick: 0.18, rim: 0.1, up: 1.18, tile: 1.35, bob: { height: 0.025, speed: 1.7 }, turn: 0.32, sway: 0.7, arc: 0.45, flip: 0.55, size: 2.3, dim: 0.45, gloss: 0.32, most: 2 },
+  plaque: { half: 0.98, thick: 0.18, rim: 0.1, up: 1.18, tile: 1.35, bob: { height: 0.025, speed: 1.7 }, turn: 0.32, sway: 0.7, arc: 0.45, flip: 0.55, size: 2.3, dim: 0.45, gloss: 0.32, most: 3 },
+  /** The same for a background, which is a wide plaque: half its width and height, and how much of each corner is cut off. Wider than this it would not fit through the door of a crate. */
+  wide: { half: [1.42, 0.85], cut: 0.3, tile: 1.65, size: 2.5 },
   /** Half the width of the tile under a unit. */
   tile: { trooper: 1.35, raider: 1.35, brute: 1.6, sniper: 1.35, howitzer: 2.4, builder: 1.5 } satisfies Record<SkinUnit, number>,
   /** The light on the wall behind an act and behind a picture: its colors, its reach next to the frame, and how far up in it. */
