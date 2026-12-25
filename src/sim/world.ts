@@ -144,6 +144,8 @@ export class World {
   private blockedVersion = -1;
   /** A living player of the team that won, or -1 while the match is on. */
   winner = -1;
+  /** Bunkers destroyed so far, in the whole match. */
+  private bunkersFallen = 0;
   private nextStructId = 0;
   private nextGroup = 1;
   private queue: Command[] = [];
@@ -1554,14 +1556,16 @@ export class World {
     if (u) this.events.push({ t: 'spawn', owner, type: UT.Builder, x: u.x, y: u.y });
   }
 
+  /**
+   * Players go out one at a time, in the order their last bunkers fell, and the match is over as soon as one team is
+   * left. So there is always a winner: when the last bunkers go in one blast, the one that falls last wins.
+   */
   private checkElimination(): void {
     if (this.winner >= 0) return;
-    let changed = false;
-    for (const p of this.players) {
-      if (!p.alive || p.bunkerCount > 0) continue;
+    const fallen = this.players.filter((p) => p.alive && p.bunkerCount === 0).sort((a, b) => a.fellAs - b.fellAs || a.id - b.id);
+    for (const p of fallen) {
       p.alive = false;
       p.eliminatedTick = this.tick;
-      changed = true;
       // remaining units die (no bounty) and remaining structures crumble
       for (let i = 0; i < this.unitHigh; i++) {
         const u = this.units[i];
@@ -1585,12 +1589,11 @@ export class World {
       p.purse = { minerals: 0 };
       this.events.push({ t: 'eliminated', player: p.id, by, shared });
       this.log.moments.push({ t: 'out', tick: this.tick, player: p.id, by });
-    }
-    if (changed) {
-      const alive = this.players.filter((p) => p.alive);
-      if (alive.every((p) => p.team === alive[0].team)) {
-        this.winner = alive.length ? alive[0].id : -1;
+      const alive = this.players.filter((q) => q.alive);
+      if (alive.every((q) => q.team === alive[0].team)) {
+        this.winner = alive[0]?.id ?? -1; // -1 only where a test takes everybody out
         this.events.push({ t: 'gameOver', winner: this.winner });
+        return;
       }
     }
   }
@@ -2126,7 +2129,10 @@ export class World {
     s.hp = 0;
     s.lastKiller = killer;
     s.morph = null;
-    if (s.type === ST.Bunker) this.unload(s); // whoever was inside gets out
+    if (s.type === ST.Bunker) {
+      this.unload(s); // whoever was inside gets out
+      this.players[s.owner].fellAs = ++this.bunkersFallen;
+    }
     let bounty = 0;
     if (killer >= 0 && !this.allied(killer, s.owner)) {
       bounty = s.elite ? STRUCT_ORDERS.elite.bounty : STRUCT_STATS[s.type].bounty;
