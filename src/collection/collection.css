@@ -12,6 +12,9 @@
 .skin-pic canvas { display: block; width: 100% !important; height: 100% !important; object-fit: cover; }
 .skin-pic i { position: absolute; right: 5px; bottom: 5px; width: 18px; height: 18px; border: 1px solid var(--seam); }
 
+/* What a background looks like. */
+.bg-pic { display: block; flex: none; border-radius: 2px; object-fit: cover; background: var(--well); user-select: none; }
+
 /* How rare something is: one to three diamonds. */
 .tier { display: inline-flex; gap: 5px; vertical-align: 1px; }
 .tier i { width: 6px; height: 6px; background: currentColor; transform: rotate(45deg); }
@@ -31,7 +34,11 @@
 .coll-kind b { display: block; font: 700 18px/1.2 var(--font); color: #fff; }
 .coll-kind small { font: 500 14px/1.2 var(--font); color: var(--muted); }
 .coll-view { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
-.coll-view > .pic, .coll-view > .skin-pic { margin: auto; }
+#menu:not(.flat) .coll-view { cursor: grab; }
+#menu:not(.flat) .coll-view:active { cursor: grabbing; }
+.coll-view > :is(.pic, .skin-pic, .bg-pic) { margin: auto; }
+/* over a background the name and the list need a darker place to stand on */
+#menu:has(.scene-part) { background: linear-gradient(rgba(5, 6, 9, 0) 62%, rgba(5, 6, 9, 0.84) 86%, rgba(5, 6, 9, 0.94)); }
 .coll-name { text-align: center; }
 .coll-name h2 { margin: 0; font: 700 34px/1.1 var(--font); color: #fff; }
 .coll-name p { margin: 5px 0 0; font-size: 17px; line-height: 1.3; color: var(--muted); }
@@ -50,9 +57,10 @@
 .plate.coll-shelf { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 14px 8px 0 18px; }
 .coll-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, 104px); align-content: start; gap: 6px; padding: 1px 8px 18px 1px; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 .coll-grid button {
-  position: relative; display: grid; justify-items: center; gap: 5px; padding: 1px 1px 8px; border: 1px solid var(--seam); border-radius: 3px;
+  position: relative; display: grid; justify-items: center; align-content: start; gap: 5px; padding: 1px 1px 8px; border: 1px solid var(--seam); border-radius: 3px;
   background: var(--key); color: var(--muted); cursor: pointer;
 }
+.coll-grid.wide { grid-template-columns: repeat(auto-fill, 162px); }
 .coll-grid h4 { grid-column: 1 / -1; margin: 12px 0 1px; font: 600 15px/1.2 var(--font); color: var(--muted); }
 .coll-grid b { font: 600 15px/1.1 var(--font); color: var(--text); }
 .coll-grid button:hover { background: var(--key-hover); }
@@ -95,7 +103,7 @@
 .crate-cards .crate-row { display: flex; gap: 14px; margin: 26px 0 22px; }
 .crate-cards .crate-item { display: grid; grid-template-rows: 200px auto; place-items: center; }
 .crate-cards .crate-item > span:last-child { margin: 12px 0 0; transform: none; }
-.crate-cards .crate-kept > :is(.pic, .skin-pic) { margin: 0 auto 18px; }
+.crate-cards .crate-kept > :is(.pic, .skin-pic, .bg-pic) { margin: 0 auto 18px; }
 
 /* ---------- on other screens: the level after a match, and a crate that waits ---------- */
 .end-level { display: flex; align-items: center; gap: 16px; min-height: 46px; margin-top: 6px; padding: 4px 4px 4px 16px; border: 1px solid var(--seam); border-radius: 3px; background: var(--well); }

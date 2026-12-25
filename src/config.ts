@@ -901,6 +901,7 @@ export const COLLECTION = {
   choices: 3, // items in a crate, of which the player takes one
   firstCrate: ['trooper', 'raider', 'brute'] as const, // it has one skin for each of these, because they come first in a match
   legendaryEvery: 5, // the crate of every fifth level has a legendary item in it
+  backgrounds: 0.5, // share of the crates that have a background in third place, where the others have a second skin
   /** How likely an item is to be in a crate, next to the others. */
   chance: { common: 6, rare: 3, legendary: 1 },
 };

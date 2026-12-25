@@ -1,4 +1,4 @@
-import { Matrix4, PMREMGenerator, type Scene, type Texture, type WebGLRenderer } from 'three';
+import { Matrix4, PMREMGenerator, type Color, type Scene, type Texture, type WebGLRenderer } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MAP, RING_SPAWN, ST } from '../../../config';
 import { WATCHTOWER_RADIUS, ringAt } from '../../../sim/map';
@@ -66,6 +66,11 @@ export class ArenaMap {
   /** New corner colors, when a match with other teams starts. */
   setCorners(team: ReadonlyArray<readonly number[]>): void {
     this.floor.setCorners(team);
+  }
+
+  /** Color that the far end of the board sinks into when it is seen from low down. */
+  get horizon(): Color {
+    return this.floor.haze.value;
   }
 
   /** Start of a frame: call before anything is added. */

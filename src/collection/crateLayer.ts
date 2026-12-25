@@ -7,7 +7,7 @@ import { icon } from '../ui/icons';
 import { unitName, unitOf, type Item } from './catalog';
 import { CrateShow, inRow } from './crateShow';
 import { TIER_NAMES, skinPicture, tierMark } from './look';
-import { pictureEl } from './pictures';
+import { backgroundEl, pictureEl } from './pictures';
 import { choose, chosen, cratesWaiting, nextCrate, takeFromCrate } from './store';
 
 const C = STUDIO.opening;
@@ -85,8 +85,8 @@ class CrateLayer {
     const unit = unitOf(item.slot);
     const b = document.createElement('button');
     b.className = 'crate-item';
-    b.innerHTML = `<span><b>${item.name}</b><small>${tierMark(item.tier)} ${TIER_NAMES[item.tier]}${unit ? '' : ' picture'}</small></span>`;
-    if (!this.game.view.studio) b.prepend(unit ? skinPicture(this.game, unit, item.finish, 190, 200) : pictureEl(item.id, 168));
+    b.innerHTML = `<span><b>${item.name}</b><small>${tierMark(item.tier)} ${TIER_NAMES[item.tier]}${unit ? '' : ` ${item.slot}`}</small></span>`;
+    if (!this.game.view.studio) b.prepend(unit ? skinPicture(this.game, unit, item.finish, 190, 200) : item.slot === 'picture' ? pictureEl(item.id, 168) : backgroundEl(item.id, 270));
     const look = (on: boolean) => () => {
       if (this.show) this.show.hover = on ? i : -1;
     };
@@ -133,11 +133,11 @@ class CrateLayer {
     this.host.classList.add('done');
     box.innerHTML = `<h2>${item.name}</h2><p>${tierMark(item.tier)} ${TIER_NAMES[item.tier]}</p><p class="crate-worn"></p>
       <div class="screen-actions"><button class="big-btn">${more ? 'Open next crate' : 'Done'}</button>${more ? '<button class="ghost-btn">Done</button>' : ''}</div>`;
-    if (!this.show) box.prepend(unit ? skinPicture(this.game, unit, item.finish, 220, 230) : pictureEl(item.id, 200));
+    if (!this.show) box.prepend(unit ? skinPicture(this.game, unit, item.finish, 220, 230) : item.slot === 'picture' ? pictureEl(item.id, 200) : backgroundEl(item.id, 400));
     const worn = box.querySelector('.crate-worn')!;
     const write = (): void => {
       const on = chosen(item.slot) === item.id;
-      const text = on ? (unit ? `Your ${unitName(unit)}s wear it now` : 'It is your picture now') : 'It is in your collection';
+      const text = !on ? 'It is in your collection' : unit ? `Your ${unitName(unit)}s wear it now` : item.slot === 'picture' ? 'It is your picture now' : 'Your main menu shows it now';
       worn.innerHTML = `${icon('yes')} ${text} <button class="link-btn">${on ? (unit ? 'Keep the old look' : 'Keep the old one') : unit ? 'Wear it' : 'Use it'}</button>`;
       worn.querySelector('button')!.addEventListener('click', () => {
         choose(item.slot, on ? before : item.id);

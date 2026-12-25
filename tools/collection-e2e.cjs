@@ -1,7 +1,7 @@
-// Walks through the collection in a real browser: a new player, the crate for the tutorial, skins and pictures, a
-// legendary skin, wearing them in a match, and the level bar after it.
+// Walks through the collection in a real browser: a new player, the crate for the tutorial, skins and pictures,
+// backgrounds, a legendary skin, wearing them in a match, and the level bar after it.
 // Usage: NODE_PATH=$(npm root -g) node tools/collection-e2e.cjs [url] [screenshotDir]
-//   env: W, H, RENDERER=three (slow without a graphics card), PARTS=new,tutorial,crates,legend,match to walk only some of them,
+//   env: W, H, RENDERER=three (slow without a graphics card), PARTS=new,tutorial,crates,backgrounds,legend,match to walk only some of them,
 //   which can run at the same time as the others
 const { chromium } = require('playwright');
 (async () => {
@@ -119,6 +119,46 @@ const { chromium } = require('playwright');
       await page.locator('.coll-grid button', { hasText: 'Nuke' }).click();
       check('a picture for a milestone says how to get it', /Launch a nuke to get it/.test(await text('.coll-name')) && (await saved()).chosen.picture === 'pic.sniper', await text('.coll-name'));
       await shot('crates-milestone');
+    },
+
+    async backgrounds() {
+      await start({ points: 700, opened: 3, owned: { 'bg.storm': 1 }, crate: ['trooper.frost', 'bg.dunes', 'pic.bunker'] });
+      /** The background around the arena, and whether it can be seen. There is none in the simple look. */
+      const around = () => page.evaluate(async () => {
+        const { view } = window.game;
+        if (!view.around) return null;
+        for (let i = 0; i < 100 && view.around.now?.kit.air !== view.around.built.get(view.around.wanted)?.kit.air; i++) await new Promise((done) => setTimeout(done, 100));
+        return [view.around.wanted, !view.studio.showing && view.around.now.kit.room.visible];
+      });
+      const shows = async (name) => { const a = await around(); return RENDERER === '2d' ? a === null : a?.join() === `${name},true`; };
+      check('everybody starts with the Lighting Rig', await shows('rig'), await around());
+      await page.click(`nav ${tab}`);
+      await page.locator('.coll-kind', { hasText: 'Backgrounds' }).click();
+      check('it is there in the collection, and marked', /Lighting Rig\s+Everybody starts with this one\s+Your main menu shows this/.test(await text('.coll-name')) && (await text('.coll-grid [aria-checked="true"] b')) === 'Lighting Rig' && (await shows('rig')), await text('.coll-name'));
+      await page.locator('.coll-grid button', { hasText: 'Northern Lights' }).click();
+      check('one that the player does not have can be looked at', /Not yours yet/.test(await text('.coll-name')) && !(await saved()).chosen?.background && (await shows('aurora')), await around());
+      await shot('backgrounds-locked');
+      await page.click('nav [data-page="home"]');
+      check('but the main menu keeps theirs', await shows('rig'), await around());
+      await page.click(`nav ${tab}`);
+      await page.locator('.coll-grid button', { hasText: 'Storm' }).click();
+      await page.click('nav [data-page="home"]');
+      check('one click on another that is theirs, and the main menu shows it', (await saved()).chosen.background === 'bg.storm' && (await shows('storm')), await around());
+      await page.click(`nav ${tab}`);
+      await page.click('.coll-level .big-btn');
+      await crateReady();
+      const dunes = page.locator('.crate-item', { hasText: 'Desert Dusk' });
+      check('a crate says that it is a background', /Common background/.test(await dunes.innerText()), await dunes.innerText());
+      await shot('backgrounds-crate');
+      await dunes.click();
+      check('and the kept one is there at once', /Your main menu shows it now/.test(await text('.crate-worn')) && (await saved()).chosen.background === 'bg.dunes', await text('.crate-kept'));
+      await page.click('.crate-kept .big-btn');
+      check('behind the soldiers, too', /Desert Dusk/.test(await text('.coll-name')) && (await shows('dunes')), await around());
+      await shot('backgrounds-kept');
+      await page.click('nav [data-page="home"]');
+      await play();
+      const seen = await page.evaluate(() => [...(window.game.view.around?.built.values() ?? [])].some((b) => b.kit.room.visible || b.kit.ground.visible));
+      check('a match shows none of it', !seen);
     },
 
     async legend() {

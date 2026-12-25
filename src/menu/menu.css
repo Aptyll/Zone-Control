@@ -6,7 +6,9 @@
 #menu { position: absolute; inset: 0; z-index: 21; display: flex; flex-direction: column; background: rgba(5, 6, 9, 0.86); animation: fadeIn 0.25s; }
 #menu[hidden], #menu [hidden] { display: none; }
 /* the first page leaves the arena in view on the right */
-#menu[data-page='home'] { background: linear-gradient(90deg, rgba(5, 6, 9, 0.96) 0, rgba(5, 6, 9, 0.86) 400px, rgba(5, 6, 9, 0) 700px); }
+#menu[data-page='home'] {
+  background: linear-gradient(90deg, rgba(5, 6, 9, 0.96) 220px, rgba(5, 6, 9, 0.92) 300px, rgba(5, 6, 9, 0.8) 380px, rgba(5, 6, 9, 0.46) 540px, rgba(5, 6, 9, 0.13) 700px, rgba(5, 6, 9, 0) 840px);
+}
 /* seen from above, the board only is a quiet pattern */
 #menu.flat[data-page='home'] { background: rgba(5, 6, 9, 0.8); }
 /* until the soldiers of the scene behind it have loaded */

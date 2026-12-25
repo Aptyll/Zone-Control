@@ -12,7 +12,7 @@ import { UNIT_OF } from '../forge/skins/wardrobe';
 import type { ForgeUnits } from '../forge/units/forgeUnits';
 import { DECAL, DecalLayer, SPRITE, SpriteLayer, rgb } from '../layers';
 import { Crate } from './crate';
-import { Plaques, type Plaque } from './plaque';
+import { Plaques, halfWidth, type Plaque } from './plaque';
 import { STUDIO as S, type Framing } from './style';
 
 const BLACK = [0, 0, 0] as const;
@@ -36,7 +36,7 @@ export interface Figure {
 /** Everything that is in one picture. */
 export interface Shot {
   figures: readonly Figure[];
-  /** Profile pictures. */
+  /** Profile pictures and backgrounds. */
   plaques?: readonly Plaque[];
   /** Player color, as in CSS. */
   color: string;
@@ -226,7 +226,10 @@ export class Studio {
     }
     this.plaques.draw(plaques, color);
     // three spots next to each other, because a plaque is wide and thin
-    for (const { x, z, yaw } of plaques) for (const k of [-0.45, 0, 0.45]) shade.add(DECAL.Shade, x - Math.sin(yaw) * k, 0.02, z + Math.cos(yaw) * k, S.plaque.half * S.contact.plaque, BLACK, S.contact.alpha, 0);
+    for (const { picture, x, z, yaw } of plaques) for (const k of [-0.46, 0, 0.46]) {
+      const aside = k * halfWidth(picture);
+      shade.add(DECAL.Shade, x - Math.sin(yaw) * aside, 0.02, z + Math.cos(yaw) * aside, S.plaque.half * S.contact.plaque, BLACK, S.contact.alpha, 0);
+    }
     this.crate.draw(crate, color);
     this.dust.begin();
     for (const d of dust) this.dust.add(SPRITE.Soft, d.x, d.y, d.z, d.x, d.y, d.z, d.size, rgb(S.dust.color), d.alpha);

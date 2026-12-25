@@ -194,8 +194,17 @@ export class Menu {
     host.className = `menu-page page-${id}${fresh ? ' fresh' : ''}`;
     this.el.querySelector('main')!.replaceChildren(host);
     this.stopPage = page.mount(host, { game: this.game, menu: this, arg }) ?? (() => {});
-    const behind = this.game.view.studio?.showing ?? this.game.world;
-    if (fresh && behind !== this.behind) this.el.animate([{ opacity: 1 }, {}], { duration: 500, easing: 'ease-out', pseudoElement: '::before' });
-    this.behind = behind;
+    if (fresh && this.isBehind !== this.behind) this.cover();
+    this.behind = this.isBehind;
+  }
+
+  private get isBehind(): unknown {
+    return this.game.view.studio?.showing ?? this.game.world;
+  }
+
+  /** Something else is to be seen behind the menu from now on: it comes out of the dark. */
+  cover(): void {
+    this.behind = this.isBehind;
+    this.el.animate([{ opacity: 1 }, {}], { duration: 500, easing: 'ease-out', pseudoElement: '::before' });
   }
 }
