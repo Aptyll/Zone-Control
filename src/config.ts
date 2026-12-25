@@ -81,7 +81,7 @@ export const UNIT_STATS: UnitStats[] = [
     name: 'Trooper', plural: 'Troopers', hp: 200, cls: 'light', damage: 30, bonusLight: 0, bonusArmored: 0, shots: 1,
     range: 4.6 * U, speed: 2 * U, cooldown: 0.86, radius: 0.375 * U, bounty: 5, supply: 1, armor: 0, sight: 9 * U,
     projectileSpeed: 0, splash: 0,
-    blurb: 'Steady rifle infantry from outer ring bunkers.',
+    blurb: 'Steady soldiers with rifles, from bunkers on the outer ring.',
   },
   {
     name: 'Raider', plural: 'Raiders', hp: 250, cls: 'light', damage: 14, bonusLight: 7, bonusArmored: 0, shots: 2,
@@ -99,7 +99,7 @@ export const UNIT_STATS: UnitStats[] = [
     name: 'Sniper', plural: 'Snipers', hp: 325, cls: 'none', damage: 50, bonusLight: 10, bonusArmored: 10, shots: 1,
     range: 5.2 * U, speed: 2.25 * U, cooldown: 1.5, radius: 0.375 * U, bounty: 15, supply: 1, armor: 0, sight: 11 * U,
     projectileSpeed: 0, splash: 0,
-    blurb: 'The best infantry: longest range and no weakness.',
+    blurb: 'The best soldiers: longest range and no weakness.',
   },
   {
     // Weapons are in SIEGE: a Howitzer always fights in one of its two modes.
@@ -276,11 +276,11 @@ export interface StructStats {
 
 export const STRUCT_STATS: StructStats[] = [
   { name: 'Bunker', hp: 50000, size: 3 * U, cost: 1000, buildTime: 60, repairTime: 100, armor: 0, sight: 10 * U, bounty: 500, hotkey: 'Z',
-    blurb: 'Makes a free unit every 2 seconds, forever. The tile it stands on decides which. +5 supply. One per tile.' },
+    blurb: 'Makes a free soldier every 2 seconds, forever. The tile it stands on decides which. +5 supply. One per tile.' },
   { name: 'Supply Cache', hp: 20000, size: 2.5 * U, cost: 350, buildTime: 20, repairTime: 40, armor: 0, sight: 9 * U, bounty: 150, hotkey: 'X',
     blurb: '+5 supply. Can be upgraded for 5 more. Needs 2 bunkers.' },
   { name: 'Sensor Tower', hp: 10000, size: 1 * U, cost: 125, buildTime: 15, repairTime: 20, armor: 0, sight: 12 * U, bounty: 50, hotkey: 'C',
-    blurb: 'Shows enemy units through fog, two tiles around.' },
+    blurb: 'Shows enemies through the fog, two tiles around.' },
   { name: 'Shield Tower', hp: 10000, size: 1 * U, look: 2 * U, cost: 125, buildTime: 15, repairTime: 20, armor: 0, sight: 9 * U, bounty: 50, hotkey: 'V',
     blurb: 'Every shot at soldiers near it does 6 less damage. Does not cover buildings.' },
   { name: 'Sentry Turret', hp: 7000, size: 0.75 * U, look: 2 * U, cost: 225, buildTime: 0, repairTime: 20, armor: 0, sight: 9 * U, bounty: 100, hotkey: 'B',
@@ -410,8 +410,8 @@ export const START = {
 export interface UpgradeDef {
   id: string;
   key: string; // keyboard key in the upgrades card; the keys mirror the 5 x 3 grid
+  /** The same word everywhere: on the button, in the unit display, in messages, tips and lists. So it has to fit on a button. */
   name: string;
-  short: string; // fits on a command button
   maxLevel: number;
   baseCost: number;
   costStep: number; // cost increase per level
@@ -437,21 +437,21 @@ export const UPGRADE_EFFECTS = {
 const levels = { maxLevel: 30, baseCost: 25, costStep: 25 };
 const once = (cost: number) => ({ maxLevel: 1, baseCost: cost, costStep: 0 });
 export const UPGRADES: UpgradeDef[] = [
-  { id: 'armor', key: 'Q', name: 'Infantry armor', short: 'Armor', ...levels, blurb: 'Every shot at your infantry does 1 less damage per level.' },
-  { id: 'weapons', key: 'W', name: 'Infantry weapons', short: 'Weapons', ...levels, blurb: '+1 damage per shot for all infantry, per level.' },
-  { id: 'range', key: 'E', name: 'Infantry range', short: 'Range', ...levels, blurb: 'All infantry shoot a little farther per level.' },
-  { id: 'regen', key: 'R', name: 'Infantry healing', short: 'Healing', ...levels, blurb: 'All infantry heal 1.7 health per second per level.' },
-  { id: 'speed', key: 'T', name: 'Infantry speed', short: 'Speed', ...levels, maxLevel: 20, blurb: 'All infantry move faster per level.' },
-  { id: 'structArmor', key: 'A', name: 'Building armor', short: 'Base armor', ...levels, blurb: 'Every shot at your buildings and Howitzers does 1 less damage per level.' },
-  { id: 'structRegen', key: 'S', name: 'Building repair', short: 'Base repair', ...levels, blurb: 'Your buildings repair themselves by 35 health per second per level.' },
-  { id: 'capacity', key: 'D', name: 'Bunker capacity', short: 'Gunners', ...levels, blurb: 'One more unit can shoot from inside each bunker, per level.' },
-  { id: 'turretLife', key: 'F', name: 'Turret batteries', short: 'Turret life', ...once(350), blurb: 'Sentry turrets last 2 minutes longer.' },
-  { id: 'gunPierce', key: 'G', name: 'Bunker breaker shells', short: 'Breaker', ...once(2000), needs: [UT.Howitzer], blurb: 'Deployed Howitzers deal 1,000 more damage to buildings and Howitzers.' },
-  { id: 'stim', key: 'Z', name: 'Surge', short: 'Surge', ...once(750), needs: [UT.Trooper, UT.Brute], blurb: 'New order for Troopers and Brutes: pay 70 health to move and shoot 30% faster for 8 seconds.' },
-  { id: 'combatShield', key: 'X', name: 'Trooper plating', short: 'Trooper HP', ...once(300), needs: [UT.Trooper], blurb: '+20 Trooper health.' },
-  { id: 'nitro', key: 'C', name: 'Raider boosters', short: 'Boosters', ...once(250), needs: [UT.Raider], blurb: 'Raiders move 30% faster.' },
-  { id: 'slow', key: 'V', name: 'Slowing rounds', short: 'Slow', ...once(200), needs: [UT.Brute], blurb: 'Brute shots slow their target.' },
-  { id: 'splash', key: 'B', name: 'Big shells', short: 'Splash', ...once(2000), needs: [UT.Howitzer], blurb: 'Deployed Howitzer blasts are 80% wider.' },
+  { id: 'armor', key: 'Q', name: 'Armor', ...levels, blurb: 'Every shot at your soldiers does 1 less damage per level.' },
+  { id: 'weapons', key: 'W', name: 'Damage', ...levels, blurb: 'Every shot of your soldiers does 1 more damage per level.' },
+  { id: 'range', key: 'E', name: 'Range', ...levels, blurb: 'All your soldiers shoot a little farther per level.' },
+  { id: 'regen', key: 'R', name: 'Healing', ...levels, blurb: 'All your soldiers heal 1.7 health per second per level.' },
+  { id: 'speed', key: 'T', name: 'Speed', ...levels, maxLevel: 20, blurb: 'All your soldiers walk faster per level.' },
+  { id: 'structArmor', key: 'A', name: 'Base armor', ...levels, blurb: 'Every shot at your buildings and Howitzers does 1 less damage per level.' },
+  { id: 'structRegen', key: 'S', name: 'Base repair', ...levels, blurb: 'Your buildings repair themselves by 35 health per second per level.' },
+  { id: 'capacity', key: 'D', name: 'Gunners', ...levels, blurb: 'One more soldier can shoot from inside each bunker, per level.' },
+  { id: 'turretLife', key: 'F', name: 'Turret life', ...once(350), blurb: 'Sentry turrets last 2 minutes longer.' },
+  { id: 'gunPierce', key: 'G', name: 'Breaker', ...once(2000), needs: [UT.Howitzer], blurb: 'Deployed Howitzers deal 1,000 more damage to buildings and Howitzers.' },
+  { id: 'stim', key: 'Z', name: 'Surge', ...once(750), needs: [UT.Trooper, UT.Brute], blurb: 'New order for Troopers and Brutes: pay 70 health to move and shoot 30% faster for 8 seconds.' },
+  { id: 'combatShield', key: 'X', name: 'Trooper HP', ...once(300), needs: [UT.Trooper], blurb: '+20 Trooper health.' },
+  { id: 'nitro', key: 'C', name: 'Boosters', ...once(250), needs: [UT.Raider], blurb: 'Raiders move 30% faster.' },
+  { id: 'slow', key: 'V', name: 'Slow', ...once(200), needs: [UT.Brute], blurb: 'Brute shots slow their target.' },
+  { id: 'splash', key: 'B', name: 'Big shells', ...once(2000), needs: [UT.Howitzer], blurb: 'Deployed Howitzer blasts are 80% wider.' },
 ];
 
 export function upgradeCost(def: UpgradeDef, level: number): number {

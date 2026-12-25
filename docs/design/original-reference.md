@@ -212,7 +212,7 @@ Do not add to this list without Noah's OK.
 **Still unconfirmed**
 - Nuke damage in its outer rings, how far soldiers notice each other's fights, the attack times of the elite Brute and elite Raider, a building site's starting health, and whether the sensor tower's range is 22 or 30.
 - What exactly StarCraft II's shared control lets a partner do. Ours: everything an army does (move, attack, patrol, stop, Surge, deploy, bunkers and rally points) and walking with the Builder. Not building, buying, retiring or blowing up, and not the nuke.
-- Names, look, sounds and texts are our own, on purpose. In the game, players see Supply Cache for the supply depot, Surge for stim, Trooper plating for combat shield, Raider boosters for nitro packs and Slowing rounds for concussive rounds.
+- Names, look, sounds and texts are our own, on purpose. In the game, players see Supply Cache for the supply depot, Surge for stim, Trooper HP for combat shield, Boosters for nitro packs and Slow for concussive rounds.
 
 **Only in ours**
 - A reward number over every soldier you kill. The original's script shows one only for bunkers, tanks, builders and turrets [File]. For soldiers the file asks for none; we could not check whether StarCraft II adds one by itself.

@@ -69,7 +69,7 @@ export const ACTIONS: Action[] = [
   { id: 'yes', label: 'Yes', key: 'Z', in: ['destroy'] },
   { id: 'no', label: 'No', key: 'B', in: ['destroy'] },
 
-  ...UPGRADES.map((u): Action => ({ id: `up-${u.id}`, label: u.name, ...(u.name.split(' ').length > 2 && { short: u.short }), group: UP, key: u.key, in: ['upgrades'] })),
+  ...UPGRADES.map((u): Action => ({ id: `up-${u.id}`, label: u.name, group: UP, key: u.key, in: ['upgrades'] })),
   { id: 'buyNuke', label: 'Buy a nuke', short: 'Buy nuke', group: UP, key: 'N', in: ['upgrades'] },
   { id: 'expert', label: 'Expert rules', group: UP, key: 'K', in: ['upgrades'] },
 

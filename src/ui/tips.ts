@@ -142,7 +142,7 @@ export const TIP_LIST: TipDef[] = [
   {
     id: 'upgrade', about: { sign: 'weapons' }, seconds: 40,
     ready: (c) => minerals(c) >= UPGRADES[1].baseCost, still: (c) => minerals(c) >= UPGRADES[1].baseCost, done: (c) => c.did('upgrade'),
-    text: () => 'Press {upgrades}, then {up-weapons}: better weapons for <b>all</b> your soldiers.',
+    text: () => 'Press {upgrades}, then {up-weapons}: more damage for <b>all</b> your soldiers.',
   },
   {
     id: 'goal', about: { show: 'bunker', foe: true }, seconds: 14,

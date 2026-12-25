@@ -90,10 +90,15 @@ describe('what a building is doing', () => {
 });
 
 describe('what upgrades add up to', () => {
-  const lines = [...SUMS.infantry, ...SUMS.buildings];
+  const lines = [...SUMS.soldiers, ...SUMS.base];
 
   it('covers every upgrade that has levels', () => {
     expect(lines.map((l) => l.id).sort()).toEqual(UPGRADES.filter((d) => d.maxLevel > 1).map((d) => d.id).sort());
+  });
+
+  it('names them like their buttons, which have room for eleven letters', () => {
+    expect(lines.map((l) => l.label)).toEqual(['armor', 'damage', 'range', 'healing', 'speed', 'armor', 'repair', 'gunners']);
+    for (const { name } of UPGRADES) expect(name.length, name).toBeLessThanOrEqual(11);
   });
 
   it('adds up the levels like the simulation does', () => {

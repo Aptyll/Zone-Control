@@ -180,7 +180,7 @@ export class CommandCard {
       },
       {
         slot: 9, key: 'N', label: 'Nuke', tone: 'danger', picture: 'nuke', note: p.nukes ? 'ready' : p.nukeArm ? `${Math.ceil(p.nukeArm / SIM_HZ)}s` : 'none', wait: this.arming(),
-        tip: `Then left-click a target. The Builder walks into range and it goes off${NUKE.warning > 0 ? ` after ${NUKE.warning} seconds` : ' at once'}. Kills all infantry in the middle and hits <b>your own side too</b>. Everyone starts with one; another costs ${NUKE.cost} in the upgrades (${hint('upgrades')}, then ${hint('buyNuke')}).`,
+        tip: `Then left-click a target. The Builder walks into range and it goes off${NUKE.warning > 0 ? ` after ${NUKE.warning} seconds` : ' at once'}. Kills all soldiers in the middle and hits <b>your own side too</b>. Everyone starts with one; another costs ${NUKE.cost} in the upgrades (${hint('upgrades')}, then ${hint('buyNuke')}).`,
         blocked: p.nukes ? '' : p.nukeArm ? w.buyNukeError(g.focus) : `No nuke. Buy one in the upgrades for ${NUKE.cost}`, ...this.aim({ kind: 'nuke' }),
       },
     ];
@@ -270,7 +270,7 @@ export class CommandCard {
       const level = p.level(def.id);
       const full = level >= def.maxLevel;
       return {
-        slot: slotOf(def.key), key: def.key, id: def.id, label: def.short, title: def.name, picture: def.needs ? unitPicture(def.needs[0]) : FOR_BUILDINGS[def.id], level: def.maxLevel > 1 ? level : undefined,
+        slot: slotOf(def.key), key: def.key, id: def.id, label: def.name, picture: def.needs ? unitPicture(def.needs[0]) : FOR_BUILDINGS[def.id], level: def.maxLevel > 1 ? level : undefined,
         cost: full ? undefined : w.upgradeCostFor(g.focus, def.id), note: full ? 'done' : undefined, tone: full ? 'done' : undefined,
         blocked: full ? '' : w.upgradeBlocked(g.focus, def.id), locked: !full && !!w.upgradeBlocked(g.focus, def.id),
         tip: `${def.blurb}${def.maxLevel > 1 ? `<br>Level ${level} of ${def.maxLevel}. Right-click to keep buying it automatically.` : ''}`,
