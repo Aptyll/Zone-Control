@@ -138,6 +138,7 @@ export class Teamwork {
   private follow(w: World, s: Situation): void {
     const r = this.request;
     if ((r && !r.implied) || this.resting(w)) return;
+    if (!r && s.army.filter((u) => u.type !== UT.Howitzer).length < AI_PARTNER.minArmy) return;
     const going = attackOf(w, this.player, this.friends(w).filter((u) => u.type !== UT.Howitzer), () => s.bunkers());
     if (!going) return;
     const until = w.tick + AI_PARTNER.joinHold * SIM_HZ;
@@ -165,6 +166,13 @@ export class Teamwork {
     return w.tick < this.restUntil;
   }
 
+  /** Their attack is lost: it goes home and says so. */
+  private giveUp(w: World, s: Situation): void {
+    this.request = null;
+    this.recall = 'lost';
+    this.tell(w, 'retreat', s.x, s.y);
+  }
+
   /** The soldiers of a person on the team. They count when the computer decides whether a fight can be won. */
   friends(w: World): Unit[] {
     const person = this.person(w);
@@ -184,6 +192,7 @@ export class Teamwork {
     const about = r.struct >= 0 ? w.structById(r.struct) : undefined;
     if (w.tick >= r.until || (about && !about.alive) || s.mode === 'retreat') {
       this.request = null;
+      if (s.mode === 'retreat' && r.started) this.restUntil = w.tick + AI_PARTNER.restAfter * SIM_HZ;
       return null;
     }
     const enemies = s.worth(s.enemies, r.x, r.y, AI_RADIUS.threat);
@@ -215,18 +224,14 @@ export class Teamwork {
     }
     const partner = this.onTheWay(w, r);
     if (soldiers.length < AI_PARTNER.minArmy && partner.soldiers < AI_PARTNER.minArmy) {
-      if (r.started) {
-        this.request = null; // it was tried
-        this.tell(w, 'retreat', s.x, s.y);
-      } else this.answer(w, r, 'gathering');
+      if (r.started) this.giveUp(w, s);
+      else this.answer(w, r, 'gathering');
       return null;
     }
     r.started = true;
     r.best = Math.max(r.best, s.strength);
     if (s.strength < r.best * AI_PARTNER.lostArmy && this.beaten(w, r, s)) {
-      this.request = null;
-      this.recall = 'lost';
-      this.tell(w, 'retreat', s.x, s.y);
+      this.giveUp(w, s);
       return null;
     }
     if (r.implied && r.there && s.strength > enemies) r.until = Math.max(r.until, w.tick + AI_PARTNER.joinHold * SIM_HZ); // it is winning: finish the bunker

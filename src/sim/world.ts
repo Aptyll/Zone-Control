@@ -2686,8 +2686,9 @@ export class World {
   }
 
   /**
-   * Why a building cannot stand here, or ''. Sites that builders already have in mind count too, except with `ignore`:
-   * all plans, or only those of one builder.
+   * Why a building cannot stand here, or ''. Without `ignore`, sites that builders of the team have in mind count too;
+   * with a builder, those of the others. `plans` is for the builder who stands there and places it: only then does an
+   * enemy building count that the player has never seen, or trying out places would find every hidden bunker.
    */
   placementError(player: number, type: StructType, x: number, y: number, ignore?: 'plans' | Unit): string {
     const half = STRUCT_STATS[type].size / 2;
@@ -2705,17 +2706,17 @@ export class World {
     }
     for (const s of this.structures) {
       if (!s.alive) continue;
-      if (Math.abs(s.x - x) < s.half + half + gap && Math.abs(s.y - y) < s.half + half + gap) return 'Too close to another building';
-      if (type === ST.Bunker && s.type === ST.Bunker && sameTile(s.x, s.y, x, y)) return 'One bunker per tile';
+      const close = Math.abs(s.x - x) < s.half + half + gap && Math.abs(s.y - y) < s.half + half + gap;
+      if (!close && !(type === ST.Bunker && s.type === ST.Bunker && sameTile(s.x, s.y, x, y))) continue;
+      if (ignore === 'plans' || this.structVisibilityFor(player, s) > 0) return close ? 'Too close to another building' : 'One bunker per tile';
     }
     for (let i = 0; ignore !== 'plans' && i < this.unitHigh; i++) {
       const u = this.units[i];
-      if (!u.alive || u.type !== UT.Builder || u === ignore) continue;
+      if (!u.alive || u.type !== UT.Builder || u === ignore || !this.allied(u.owner, player)) continue;
       for (const s of this.plannedBy(u)) {
         const oh = STRUCT_STATS[s.type].size / 2;
         if (Math.abs(s.x - x) < oh + half + gap && Math.abs(s.y - y) < oh + half + gap) return 'Another building is planned here';
         if (type === ST.Bunker && s.type === ST.Bunker && sameTile(s.x, s.y, x, y)) return 'One bunker per tile';
-        if (!this.allied(u.owner, player)) break; // what an enemy wants to build after that is nobody's business
       }
     }
     if (!this.fog.isExplored(player, x, y)) return 'You have not explored this area';

@@ -3,45 +3,57 @@ import type { Game } from '../game';
 import { structureAt, unitAt } from '../input/pick';
 import { kbd } from '../settings/keys';
 import { bayAt, ringAt } from '../sim/map';
+import { markRead, timesRead } from './learned';
 import { sumUp } from './strength';
 import type { Tooltip } from './tooltip';
 
-/** What the player is pointing at, in one or two short lines, or null for plain ground. */
-export function describeAt(g: Game, x: number, y: number): string | null {
+/** One or two short lines about a thing on the board. */
+interface Card {
+  html: string;
+  /** What it teaches. It is not shown any more once the player has read it a few times. Enemy soldiers have none: how strong they are changes. */
+  id?: string;
+}
+
+/** What the player is pointing at, or null for plain ground. */
+export function describeAt(g: Game, x: number, y: number): Card | null {
   const w = g.world;
   if (x < 0 || y < 0 || x >= MAP.size || y >= MAP.size) return null;
   const u = unitAt(g, x, y, CONTROLS.reach.near, (v) => g.unitDrawn(v.id) && !g.unitSensorOnly(v.id));
   // no card over the player's own soldiers: the mouse rests there all the time during a fight
-  if (u) return g.mine(u.owner) || u === g.looked ? null : `<b>${u.elite ? 'Elite ' : ''}${UNIT_STATS[u.type].name}</b> (${g.sideOf(u.owner)})<br>${sumUp(g, u)}`;
+  if (u) return g.mine(u.owner) || u === g.looked ? null : { html: `<b>${u.elite ? 'Elite ' : ''}${UNIT_STATS[u.type].name}</b> (${g.sideOf(u.owner)})<br>${sumUp(g, u)}` };
   const s = structureAt(g, x, y, (b) => g.structVisibility(b.id) > 0);
   if (s) {
     const what = s.type === ST.Bunker ? `Makes ${UNIT_STATS[RING_SPAWN[s.ring]].plural}, because of the tile it stands on.` : STRUCT_STATS[s.type].blurb;
-    return `<b>${s.elite ? 'Elite ' : ''}${STRUCT_STATS[s.type].name}</b> (${g.sideOf(s.owner)})<br>${what}`;
+    return { id: `struct${s.type}`, html: `<b>${s.elite ? 'Elite ' : ''}${STRUCT_STATS[s.type].name}</b> (${g.sideOf(s.owner)})<br>${what}` };
   }
   const c = w.crystals.find((k) => Math.hypot(k.x - x, k.y - y) < 2 && g.isVisibleAt(k.x, k.y));
-  if (c) return `<b>${CRYSTALS[c.kind].name}</b><br>Walk a soldier over it for +${CRYSTALS[c.kind].value} minerals.`;
+  if (c) return { id: 'crystal', html: `<b>${CRYSTALS[c.kind].name}</b><br>Walk a soldier over it for +${CRYSTALS[c.kind].value} minerals.` };
   const mid = MAP.size / 2;
   if (Math.hypot(x - mid, y - mid) < 3) {
-    return `<b>Watchtower</b><br>Stand soldiers within ${Math.round(WATCHTOWER.captureRadius)} steps, without enemies near, and you see the whole center.`;
+    return { id: 'watchtower', html: `<b>Watchtower</b><br>Stand soldiers within ${Math.round(WATCHTOWER.captureRadius)} steps, without enemies near, and you see the whole center.` };
   }
-  if (bayAt(x, y) >= 0) return '<b>Corner bay</b><br>Nobody can walk or build here. Upgrades are on key ' + kbd('upgrades') + '.';
+  if (bayAt(x, y) >= 0) return { id: 'bay', html: `<b>Corner bay</b><br>Nobody can walk or build here. Upgrades are on key ${kbd('upgrades')}.` };
   const tx = (Math.floor(x / TILE) + 0.5) * TILE;
   const ty = (Math.floor(y / TILE) + 0.5) * TILE;
   if (Math.hypot(x - tx, y - ty) > TIPS.symbolRadius) return null;
   const ring = ringAt(x, y);
   const unit = UNIT_STATS[RING_SPAWN[ring]];
-  return `<b>${RING_NAMES[ring]}</b><br>A bunker built here makes <b>${unit.plural}</b>. ${unit.blurb}`;
+  return { id: `ring${ring}`, html: `<b>${RING_NAMES[ring]}</b><br>A bunker built here makes <b>${unit.plural}</b>. ${unit.blurb}` };
 }
 
-/** Shows `describeAt` in the HUD tooltip once the mouse rests on the board. */
+/** Shows `describeAt` in the HUD tooltip once the mouse rests on the board, and only while that is still under it. */
 export class HoverCard {
   private x = 0;
   private y = 0;
+  /** Real seconds the mouse has rested on the same part of the board, or since the card appeared. */
   private since = 0;
   private overBoard = false;
-  private shown = false;
+  private shown: Card | null = null;
+  private read = false;
+  private view = '';
 
-  constructor(private g: Game, private tooltip: Tooltip, private enabled: () => boolean) {
+  /** `tip` is the box of the tips for new players, which a card must not cover. */
+  constructor(private g: Game, private tooltip: Tooltip, private tip: HTMLElement, private enabled: () => boolean) {
     window.addEventListener('mousemove', (e) => {
       // a resting hand trembles: only a real move starts over
       if (Math.hypot(e.clientX - this.x, e.clientY - this.y) < 4) return;
@@ -59,15 +71,46 @@ export class HoverCard {
 
   private hide(): void {
     if (this.shown) this.tooltip.offBoard();
-    this.shown = false;
+    this.shown = null;
   }
 
   update(dt: number): void {
     this.since += dt;
-    if (this.shown || !this.overBoard || this.since < TIPS.hoverDelay || this.g.input.mode.kind !== 'normal' || !this.enabled()) return;
-    const cam = this.g.cam;
-    const html = describeAt(this.g, cam.wx(this.x), cam.wy(this.y));
-    if (html) this.shown = this.tooltip.onBoard(html, this.x, this.y);
+    const { cam } = this.g;
+    // the mouse rests, but the picture moves under it
+    const view = `${cam.x} ${cam.y} ${cam.zoom}`;
+    if (view !== this.view) {
+      this.view = view;
+      this.since = 0;
+      return this.hide();
+    }
+    if (!this.shown && this.since < TIPS.hoverDelay) return;
+    const card = this.overBoard && this.g.input.mode.kind === 'normal' && this.enabled() ? this.card(cam.wx(this.x), cam.wy(this.y)) : null;
+    if (this.shown) {
+      if (card?.html !== this.shown.html) { // it walked away, or something else came
+        this.since = 0;
+        return this.hide();
+      }
+      if (this.read || this.since < TIPS.cardRead) return;
+      this.read = true;
+      if (card.id) markRead(card.id);
+    } else if (card && this.tooltip.onBoard(card.html, this.x, this.y, this.tip)) {
+      this.shown = card;
+      this.read = false;
+      this.since = 0;
+    }
+  }
+
+  /** What is worth saying about this spot now. */
+  private card(x: number, y: number): Card | null {
+    const { g } = this;
+    const card = describeAt(g, x, y);
+    if (!card?.id || card === this.shown) return card;
+    if (card.html === this.shown?.html) return card; // read it to the end
+    if (timesRead(card.id) >= TIPS.cardReads) return null;
+    // nobody reads during a fight, and the card would hide it
+    const fight = g.world.units.some((u) => u.alive && !g.world.allied(u.owner, g.human) && g.unitDrawn(u.id) && g.onScreen(u.x, u.y));
+    return fight ? null : card;
   }
 }
 

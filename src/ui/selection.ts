@@ -255,9 +255,10 @@ export class SelectionPanel {
     this.show(`buildings ${this.root.parentElement!.clientWidth} ${all.map((s) => `${s.id}${s.elite}`)}`, all[0].owner, () => `<div class="posts">${all.map((s) => {
       const unit = RING_SPAWN[s.ring];
       const bunker = s.type === ST.Bunker;
-      const name = elite(s, bunker ? `${UNIT_STATS[unit].name} bunker` : STRUCT_STATS[s.type].name);
-      return `<div class="post" data-struct="${s.id}" data-tip="<b>${name}</b><br>${bunker ? `${RING_NAMES[s.ring]}: makes ${UNIT_STATS[unit].plural}` : STRUCT_STATS[s.type].blurb}${PICK.replace('these', 'this one').replace('them', 'it')}">
-        ${face(s)}<span class="post-name"><b>${name}</b><small></small></span><div class="bar"><i></i></div></div>`;
+      const name = elite(s, bunker ? UNIT_STATS[unit].name : STRUCT_STATS[s.type].name);
+      const kind = bunker ? ' bunker' : ''; // the picture says that too, so it goes first where room is short
+      return `<div class="post" data-struct="${s.id}" data-tip="<b>${name}${kind}</b><br>${bunker ? `${RING_NAMES[s.ring]}: makes ${UNIT_STATS[unit].plural}` : STRUCT_STATS[s.type].blurb}${PICK.replace('these', 'this one').replace('them', 'it')}">
+        ${face(s)}<span class="post-name"><b>${name}<i>${kind}</i></b><small></small></span><div class="bar"><i></i></div></div>`;
     }).join('')}</div>`);
     const posts = this.one('.posts')!;
     if (!posts.style.length) {
