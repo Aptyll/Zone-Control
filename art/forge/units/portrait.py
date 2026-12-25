@@ -105,6 +105,33 @@ def grade(im):
     return Image.fromarray(a.clip(0, 255).astype(np.uint8))
 
 
+def sheet(s, to_mask, res, spp, out, shade=True):
+    """Renders the scene and then its paint mask, and saves them side by side. `to_mask` switches the materials over."""
+    s.render.film_transparent = True
+    s.render.image_settings.color_mode = 'RGBA'
+    s.cycles.samples = spp
+    s.render.resolution_x = s.render.resolution_y = res
+    tmp = tempfile.mkdtemp()
+
+    def shoot(name):
+        s.render.filepath = f'{tmp}/{name}.png'
+        bpy.ops.render.render(write_still=True)
+        return Image.open(s.render.filepath).convert('RGBA')
+    look = shoot('look')
+    if shade:
+        look = grade(look)
+    to_mask()
+    s.view_settings.view_transform, s.view_settings.look = 'Raw', 'None'
+    s.cycles.samples = 32
+    mask = shoot('mask').getchannel('R')
+    both = Image.new('RGBA', (res * 2, res))
+    both.paste(look, (0, 0))
+    both.paste(Image.merge('RGBA', (mask, mask, mask, Image.new('L', mask.size, 255))), (res, 0))
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    both.save(out, quality=92, method=6)
+    print('DONE', out, os.path.getsize(out))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('unit'); ap.add_argument('--res', type=int, default=256)
@@ -141,28 +168,7 @@ def main():
     lights(s, S.get('size', 1))
     preview.VIEWS['portrait'] = (S['az'], S['el'])
     preview.camera(s, 'portrait', target, S['width'])
-    s.render.film_transparent = True
-    s.render.image_settings.color_mode = 'RGBA'
-    s.cycles.samples = a.spp
-    s.render.resolution_x = s.render.resolution_y = a.res
-    tmp = tempfile.mkdtemp()
-
-    def shoot(name):
-        s.render.filepath = f'{tmp}/{name}.png'
-        bpy.ops.render.render(write_still=True)
-        return Image.open(s.render.filepath).convert('RGBA')
-    look = grade(shoot('look'))
-    to_mask()
-    s.view_settings.view_transform, s.view_settings.look = 'Raw', 'None'
-    s.cycles.samples = 32
-    mask = shoot('mask').getchannel('R')
-    sheet = Image.new('RGBA', (a.res * 2, a.res))
-    sheet.paste(look, (0, 0))
-    sheet.paste(Image.merge('RGBA', (mask, mask, mask, Image.new('L', mask.size, 255))), (a.res, 0))
-    out = a.out or f'{OUT}/{a.unit}.webp'
-    os.makedirs(os.path.dirname(out), exist_ok=True)
-    sheet.save(out, quality=92, method=6)
-    print('DONE', out, os.path.getsize(out))
+    sheet(s, to_mask, a.res, a.spp, a.out or f'{OUT}/{a.unit}.webp')
 
 
 if __name__ == '__main__':

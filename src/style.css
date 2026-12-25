@@ -133,52 +133,6 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
 .bar[data-level='work'] i { background: var(--you); }
 .ico { display: inline-flex; line-height: 0; color: var(--you); }
 
-#cmdcard { position: absolute; right: 10px; bottom: 10px; width: 402px; min-height: 212px; padding: 6px 10px 10px; }
-.card-title { font: 700 16px/20px var(--font); color: #fff; margin-bottom: 5px; }
-/* two armies after a partner left: whose upgrades */
-.whose { float: right; display: inline-flex; gap: 3px; }
-.whose button { display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; border: 1px solid var(--seam); border-radius: 2px; background: var(--key); color: var(--muted, #9aa3ad); font: 600 13px/18px var(--font); cursor: pointer; }
-.whose button.on { color: #fff; border-color: var(--line-strong); background: var(--key-hover); }
-.whose i { width: 9px; height: 9px; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
-.card-grid { display: grid; grid-template-columns: repeat(5, 1fr); grid-auto-rows: 57px; gap: 3px; }
-/* empty squares keep the shape of the keyboard visible */
-.card-grid s { border-radius: 2px; background: #181b1f; }
-.cmd {
-  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 0 2px 2px; border-radius: 2px; min-width: 0;
-  border: 1px solid var(--seam); background: var(--key); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07); color: var(--text); font: 600 13px/14px var(--font); cursor: pointer; z-index: 1;
-}
-.cmd:hover { background: var(--key-hover); }
-.cmd:active { background: var(--well); box-shadow: none; }
-.cmd > .icon { position: absolute; top: 4px; left: 50%; margin-left: -10px; width: 20px; height: 20px; color: #fff; }
-.cmd kbd { position: absolute; left: 3px; top: 3px; font-size: 12px; line-height: 13px; min-width: 1.3em; padding: 0 0.25em; border: 0; background: var(--well); color: #c9d1da; }
-.cmd kbd .icon { width: 13px; height: 16px; stroke-width: 2.2; }
-.cmd u { position: absolute; right: 5px; top: 2px; text-decoration: none; font: 700 15px/16px var(--font); color: #fff; }
-.cmd em { font-style: normal; font-size: 13px; line-height: 14px; min-height: 14px; color: var(--mineral); display: flex; align-items: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
-/* no price: let the picture be bigger */
-.cmd:has(em:empty) { padding-bottom: 5px; }
-.cmd:has(em:empty) > .icon { top: 8px; margin-left: -12px; width: 24px; height: 24px; }
-.cmd em:empty { display: none; }
-.cmd.poor em { color: #ff8b8b; }
-.cmd.poor > span, .cmd.poor > .icon { opacity: 0.6; }
-.cmd.blocked { color: #78818c; background: #1f2328; box-shadow: none; }
-.cmd.blocked > .icon { color: #78818c; }
-.cmd.blocked em, .cmd.blocked kbd { opacity: 0.55; }
-.cmd.danger { background: #40252a; }
-.cmd.danger:hover { background: #55303a; }
-.cmd.danger > .icon, .cmd.danger em { color: #ff9a9a; }
-.cmd.danger.blocked { background: #271c20; }
-.cmd.danger.blocked > .icon { color: #8a6469; }
-.cmd.done { background: #22352a; }
-.cmd.done em, .cmd.done > .icon { color: var(--good); }
-.cmd.auto { box-shadow: inset 0 0 0 2px var(--warn); }
-/* its order waits for a left-click on the target */
-.cmd.aiming { background: var(--you-fill); box-shadow: inset 0 0 0 2px var(--you); color: #fff; }
-.cmd.danger.aiming { background: #55303a; box-shadow: inset 0 0 0 2px var(--bad); }
-/* just pressed, with the mouse or with its key */
-.cmd.pressed { background: var(--well); transform: translateY(1px); }
-.cmd.pressed { box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7); }
-.cmd.pressed.aiming { box-shadow: inset 0 0 0 2px var(--you), inset 0 3px 7px rgba(0, 0, 0, 0.7); }
-.cmd.pressed kbd { background: var(--text); color: var(--well); }
 .why { color: var(--warn); }
 #tooltip .on { color: var(--warn); }
 .flash-ok { animation: flashOk 0.4s; }
@@ -190,6 +144,10 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
   position: fixed; z-index: 50; max-width: 290px; padding: 8px 11px; border-radius: 3px; background: #0f1216; border: 1px solid var(--line-strong);
   font-size: 15px; line-height: 1.35; pointer-events: none !important; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
 }
+.tip-head { display: flex; align-items: center; gap: 8px; margin-bottom: 3px; font-size: 17px; }
+.tip-head b { color: #fff; }
+.tip-head .icon { width: 15px; height: 20px; }
+.tip-head em { margin-left: auto; font-style: normal; font-weight: 700; color: var(--mineral); }
 
 /* ---------- full screen overlays ---------- */
 #overlay.screen {
@@ -248,9 +206,6 @@ table.stats td:first-child { text-align: left; font-weight: 700; }
 
 /* wide enough for the tip to stand between the map and the orders */
 @container hud (min-width: 1500px) { #hint { bottom: calc(var(--console) + 16px); } }
-@container hud (max-width: 1000px) {
-  #cmdcard { width: 330px; }
-}
 /* short windows (a laptop with browser bars): tighten the full screens so the main button stays in view */
 @container hud (max-height: 880px) {
   .screen-card { padding: 14px 32px; }

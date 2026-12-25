@@ -1,14 +1,15 @@
-import { BUILD, EXPERT, GARRISON, NUKE, RING_SPAWN, SIEGE, SIM_HZ, ST, STIM, STRUCT_ORDERS, STRUCT_STATS, UNIT_STATS, UPGRADES, UT, type StructType } from '../config';
+import { BUILD, EXPERT, GARRISON, NUKE, RING_SPAWN, SIEGE, SIM_HZ, ST, STIM, STRUCT_ORDERS, STRUCT_STATS, TURRET, UNIT_STATS, UPGRADES, UT, type StructType } from '../config';
 import type { Game } from '../game';
 import type { Mode } from '../input/input';
 import { cardKey, keyFor, keyLabel } from '../settings/keys';
 import type { StructOrder, Structure } from '../sim/entities';
+import { structPicture, unitPicture, type PictureName } from './portraits';
 
 const hint = (id: string): string => keyLabel(keyFor(id));
 
 /** One button of the 5 x 3 command card. */
 export interface Cell {
-  /** 0 to 14, left to right and top to bottom. Most hotkeys mirror this grid on the keyboard. */
+  /** 0 to 14, left to right and top to bottom. Most hotkeys mirror this grid on the keyboard. 15 and 16 stand above it. */
   slot: number;
   /** The original's key for it, which is also its identity. `bound` is the key that works now. */
   key: string;
@@ -16,12 +17,20 @@ export interface Cell {
   /** A right-click does the same without the button, so the button shows the mouse instead of its key. */
   mouse?: boolean;
   label: string;
+  /** The full name, where the label had to be shorter. */
+  title?: string;
   tip: string;
   cost?: number;
+  /** What it builds, or whom an upgrade is for. Other buttons get only a line icon. */
+  picture?: PictureName;
   /** Small text at the bottom instead of a price. */
   note?: string;
+  /** Share of a countdown that is left. */
+  wait?: number;
   /** Why it cannot be used now. The button stays visible and grey, so players learn it exists. */
   blocked?: string;
+  /** Something else has to be there first, so the button wears a lock. */
+  locked?: boolean;
   tone?: 'danger' | 'on' | 'done';
   id?: string; // upgrade id
   level?: number;
@@ -35,6 +44,9 @@ export interface Cell {
 }
 
 export type CardView = 'none' | 'army' | 'builder' | 'bunker' | 'depot' | 'building' | 'upgrades' | 'destroy';
+
+/** Upgrades for buildings. The ones for a kind of soldier show that soldier. */
+const FOR_BUILDINGS: Record<string, PictureName> = { structArmor: 'bunker', structRegen: 'bunker', capacity: 'bunker', turretLife: 'turret' };
 
 const KEYS = 'QWERTASDFGZXCVB';
 const slotOf = (key: string) => KEYS.indexOf(key);
@@ -57,13 +69,6 @@ export class CommandCard {
     if (this.confirmDestroy) return 'destroy';
     if (g.selectedBunkers().length) return 'bunker';
     return this.structs().some((s) => s.type === ST.Depot) ? 'depot' : 'building';
-  }
-
-  title(): string {
-    const v = this.view();
-    const sub = this.g.subgroup;
-    if (v === 'army' && sub !== null) return `${UNIT_STATS[sub].name} orders`;
-    return { none: 'Commands', army: 'Army orders', builder: 'Builder', bunker: 'Bunker', depot: 'Supply Cache', building: 'Building', upgrades: 'Upgrades', destroy: 'Blow it up?' }[v];
   }
 
   cells(): Cell[] {
@@ -113,15 +118,15 @@ export class CommandCard {
     if (chem) {
       cells.push({
         slot: slotOf('Z'), key: 'Z', label: 'Surge', tip: `Troopers and Brutes pay ${STIM.hpCost} health to move and shoot 30% faster for ${STIM.duration} seconds.`,
-        blocked: p.level('stim') ? '' : `Research Surge first (${hint('upgrades')}, then ${hint('up-stim')})`, run: () => g.commandStim(),
+        blocked: p.level('stim') ? '' : `Research Surge first (${hint('upgrades')}, then ${hint('up-stim')})`, locked: !p.level('stim'), run: () => g.commandStim(),
       });
     }
     if (types.includes(UT.Howitzer)) {
       const deploy = g.deployNext();
-      const moving = g.selectedHowitzers().some((id) => g.world.units[id].siege !== g.world.units[id].siegeGoal);
+      const moving = g.selectedHowitzers().map((id) => g.world.units[id]).find((u) => u.siege !== u.siegeGoal);
       const D = SIEGE.deployed;
       cells.push({
-        slot: slotOf('D'), key: 'D', label: deploy ? 'Deploy' : 'Pack up', note: moving ? '...' : undefined,
+        slot: slotOf('D'), key: 'D', label: deploy ? 'Deploy' : 'Pack up', wait: moving && Math.abs(moving.siegeGoal - moving.siege),
         tip: deploy ? `Dig in and raise the gun: range ${D.range} instead of ${SIEGE.mobile.range} and huge damage to buildings. It cannot move or hit anything closer than ${Math.round(D.minRange)}.`
           : 'Fold the gun so the Howitzer can drive again. A move order does this for you.',
         run: () => g.commandDeploy(),
@@ -136,10 +141,11 @@ export class CommandCard {
     const p = w.players[g.focus];
     const build = (type: StructType): Cell => {
       const st = STRUCT_STATS[type];
-      const wait = type === ST.Turret ? Math.max(0, ...g.selectedBuilders().map((id) => Math.ceil((w.units[id].turretReady - w.tick) / SIM_HZ))) : 0;
+      const wait = type === ST.Turret ? Math.max(0, ...g.selectedBuilders().map((id) => (w.units[id].turretReady - w.tick) / SIM_HZ)) : 0;
+      const missing = w.requirementError(g.focus, type);
       return {
-        slot: type === ST.GunSite ? 7 : slotOf(st.hotkey), key: st.hotkey, label: type === ST.Turret ? 'Turret' : st.name.replace('Supply ', '').replace(' Tower', ''), tip: st.blurb, cost: st.cost,
-        blocked: w.requirementError(g.focus, type) || (wait ? `Next turret in ${wait}s` : ''), note: wait ? `${wait}s` : undefined,
+        slot: type === ST.GunSite ? 7 : slotOf(st.hotkey), key: st.hotkey, label: type === ST.Turret ? 'Turret' : st.name.replace('Supply ', '').replace(' Tower', ''), title: st.name, tip: st.blurb, cost: st.cost, picture: structPicture(type),
+        blocked: missing || (wait ? `Next turret in ${Math.ceil(wait)}s` : ''), locked: !!missing, note: wait ? `${Math.ceil(wait)}s` : undefined, wait: wait / TURRET.cooldown,
         starts: { kind: 'build', struct: type },
         run: () => {
           if (!this.canPay(st.cost)) return;
@@ -157,15 +163,15 @@ export class CommandCard {
       },
       build(ST.GunSite), build(ST.Bunker), build(ST.Depot), build(ST.Sensor), build(ST.Shield), build(ST.Turret),
       {
-        slot: 8, key: 'E', label: 'Builder', cost: BUILD.extraBuilderCost, tip: 'A second Builder. A dead Builder always comes back free, so this one stays with you too.',
-        blocked: w.hasEliteBunker(g.focus) ? '' : 'Needs an elite bunker',
+        slot: 8, key: 'E', label: 'Builder', title: 'Another Builder', picture: 'builder', cost: BUILD.extraBuilderCost, tip: 'A second Builder. A dead Builder always comes back free, so this one stays with you too.',
+        blocked: w.hasEliteBunker(g.focus) ? '' : 'Needs an elite bunker', locked: !w.hasEliteBunker(g.focus),
         run: () => {
           const b = g.selectedBuilders()[0];
           if (b !== undefined && !g.act({ t: 'extraBuilder', player: g.focus, builder: b })) g.audio?.error();
         },
       },
       {
-        slot: 9, key: 'N', label: 'Nuke', tone: 'danger', note: p.nukes ? 'ready' : p.nukeArm ? `${Math.ceil(p.nukeArm / SIM_HZ)}s` : 'none',
+        slot: 9, key: 'N', label: 'Nuke', tone: 'danger', note: p.nukes ? 'ready' : p.nukeArm ? `${Math.ceil(p.nukeArm / SIM_HZ)}s` : 'none', wait: this.arming(),
         tip: `Then left-click a target. The Builder walks into range and it goes off${NUKE.warning > 0 ? ` after ${NUKE.warning} seconds` : ' at once'}. Kills all infantry in the middle and hits <b>your own side too</b>. Everyone starts with one; another costs ${NUKE.cost} in the upgrades (${hint('upgrades')}, then ${hint('buyNuke')}).`,
         blocked: p.nukes ? '' : p.nukeArm ? w.buyNukeError(g.focus) : `No nuke. Buy one in the upgrades for ${NUKE.cost}`, ...this.aim({ kind: 'nuke' }),
       },
@@ -178,31 +184,32 @@ export class CommandCard {
     const bunkers = this.structs().filter((s) => s.type === ST.Bunker);
     const inside = bunkers.flatMap((s) => w.garrisonOf(s));
     const cap = w.garrisonCapacity(g.focus);
+    const rally: Cell = { slot: 0, key: 'Y', mouse: true, label: 'Rally', tip: `Right-click the ground: new soldiers walk there, fighting on the way. Each bunker has its own rally point. Hold Shift to add up to 5 stops. ${hint('rally')} and a left-click does the same.`, ...this.aim({ kind: 'rally' }) };
+    if (!bunkers.some((s) => s.built)) return [rally, ...this.common()];
     const cells: Cell[] = [
-      { slot: 0, key: 'Y', mouse: true, label: 'Rally', tip: `Right-click the ground: new soldiers walk there, fighting on the way. Each bunker has its own rally point. Hold Shift to add up to 5 stops. ${hint('rally')} and a left-click does the same.`, ...this.aim({ kind: 'rally' }) },
+      rally,
       {
-        slot: slotOf('S'), key: 'S', label: 'Load', note: `up to ${cap}`, tip: 'Then left-click a soldier: it goes inside and shoots out, safe from harm. Or select soldiers and right-click the bunker.',
+        slot: slotOf('S'), key: 'S', label: 'Load', note: `${inside.length}/${cap * bunkers.filter((s) => s.built).length}`, tip: 'Then left-click a soldier: it goes inside and shoots out, safe from harm. Or select soldiers and right-click the bunker.',
         blocked: bunkers.some((s) => s.built && w.garrisonOf(s).length < cap) ? '' : 'No room inside', ...this.aim({ kind: 'load' }),
       },
       {
-        slot: slotOf('D'), key: 'D', label: 'Unload', note: `${inside.length} inside`, blocked: inside.length ? '' : `Empty. Select soldiers and right-click the bunker: up to ${cap} shoot from inside, out of harm's way`,
+        slot: slotOf('D'), key: 'D', label: 'Unload', blocked: inside.length ? '' : `Empty. Select soldiers and right-click the bunker: up to ${cap} shoot from inside, out of harm's way`,
         tip: `Everyone out. Soldiers inside cannot be hit and shoot ${GARRISON.rangeBonus} farther.`, run: () => g.commandUnload(),
       },
     ];
     if (inside.some((u) => u.type === UT.Trooper || u.type === UT.Brute)) {
       cells.push({
-        slot: slotOf('T'), key: 'T', label: 'Surge', tip: 'Surge for the soldiers inside.', blocked: w.players[g.focus].level('stim') ? '' : `Research Surge first (${hint('upgrades')}, then ${hint('up-stim')})`,
+        slot: slotOf('T'), key: 'T', label: 'Surge', tip: 'Surge for the soldiers inside.', blocked: w.players[g.focus].level('stim') ? '' : `Research Surge first (${hint('upgrades')}, then ${hint('up-stim')})`, locked: !w.players[g.focus].level('stim'),
         run: () => g.act({ t: 'stim', player: g.focus, units: inside.map((u) => u.id) }),
       });
     }
     const rows = bunkers.map((s) => UNIT_STATS[RING_SPAWN[s.ring]].plural);
     const what = new Set(rows).size === 1 ? rows[0] : 'soldiers';
     const E = STRUCT_ORDERS.elite;
-    cells.push(
-      this.structOrder('elite', slotOf('Z'), 'Z', 'Elite', `Makes stronger ${what} from now on, and unlocks the Howitzer. Takes ${E.time} seconds. Needs ${E.needBunkers} bunkers.`),
-      this.structOrder('retire', slotOf('C'), 'C', 'Retire', `This bunker stops making soldiers and gives ${STRUCT_ORDERS.retire.supply} more supply. Good for old outer bunkers.`),
-      this.structOrder('unretire', slotOf('V'), 'V', 'Reopen', 'Back to making soldiers.'),
-    );
+    // a bunker is elite for good, and only a retired one can reopen
+    if (!bunkers.every((s) => s.elite)) cells.push(this.structOrder('elite', slotOf('Z'), 'Z', 'Elite', `Makes stronger ${what} from now on, and unlocks the Howitzer. Takes ${E.time} seconds. Needs ${E.needBunkers} bunkers.`));
+    if (!bunkers.every((s) => s.retired)) cells.push(this.structOrder('retire', slotOf('C'), 'C', 'Retire', `This bunker stops making soldiers and gives ${STRUCT_ORDERS.retire.supply} more supply. Good for old outer bunkers.`));
+    if (bunkers.some((s) => s.retired)) cells.push(this.structOrder('unretire', slotOf('V'), 'V', 'Reopen', 'Back to making soldiers.'));
     return [...cells, ...this.common()];
   }
 
@@ -214,8 +221,9 @@ export class CommandCard {
     const all = this.structs().filter((s) => s.type === type);
     const fit = all.filter((s) => !w.structOrderError(s, order)).sort((a, b) => (order === 'elite' ? b.ring - a.ring : a.ring - b.ring) || a.id - b.id);
     const cost = STRUCT_ORDERS[order].cost;
+    const blocked = fit.length || !all.length ? '' : w.structOrderError(all[0], order);
     return {
-      slot, key, label, cost, blocked: fit.length || !all.length ? '' : w.structOrderError(all[0], order),
+      slot, key, label, cost, blocked, locked: blocked.startsWith('Needs'), picture: order === 'elite' || order === 'depot' ? structPicture(type, order === 'elite') : undefined,
       tip: tip + (all.length > 1 ? ' With several selected, each press orders one.' : ''),
       run: () => {
         if (!this.canPay(cost) || !fit.length) return;
@@ -254,10 +262,10 @@ export class CommandCard {
       const level = p.level(def.id);
       const full = level >= def.maxLevel;
       return {
-        slot: slotOf(def.key), key: def.key, id: def.id, label: def.short, level: def.maxLevel > 1 ? level : undefined,
+        slot: slotOf(def.key), key: def.key, id: def.id, label: def.short, title: def.name, picture: def.needs ? unitPicture(def.needs[0]) : FOR_BUILDINGS[def.id], level: def.maxLevel > 1 ? level : undefined,
         cost: full ? undefined : w.upgradeCostFor(g.focus, def.id), note: full ? 'done' : undefined, tone: full ? 'done' : undefined,
-        blocked: full ? '' : w.upgradeBlocked(g.focus, def.id),
-        tip: `<b>${def.name}</b><br>${def.blurb}${def.maxLevel > 1 ? `<br>Level ${level} of ${def.maxLevel}. Right-click to keep buying it automatically.` : ''}`,
+        blocked: full ? '' : w.upgradeBlocked(g.focus, def.id), locked: !full && !!w.upgradeBlocked(g.focus, def.id),
+        tip: `${def.blurb}${def.maxLevel > 1 ? `<br>Level ${level} of ${def.maxLevel}. Right-click to keep buying it automatically.` : ''}`,
         run: () => { if (!full) g.hud?.buyUpgrade(def.id); },
         auto: full || def.maxLevel === 1 ? undefined : { on: p.autoBuy.has(def.id), toggle: () => { g.act({ t: 'autoBuy', player: g.focus, id: def.id, on: !p.autoBuy.has(def.id) }); } },
       };
@@ -265,11 +273,21 @@ export class CommandCard {
     return cells;
   }
 
-  /** Buying a nuke sits beside the grid: all fifteen squares hold upgrades. */
-  nukeCell(): Cell {
+  /** Share of the wait for a bought nuke that is left. */
+  private arming(): number {
+    return this.g.world.players[this.g.focus].nukeArm / (NUKE.armTime * SIM_HZ);
+  }
+
+  /** What stands above the grid while the upgrades are open, because they fill all fifteen squares. */
+  extras(): Cell[] {
+    return [this.nukeCell(), this.expertCell()];
+  }
+
+  private nukeCell(): Cell {
     const g = this.g;
+    const { nukeArm } = g.world.players[g.focus];
     return {
-      slot: 15, key: 'N', bound: cardKey('upgrades', 'N'), label: 'Buy a nuke', cost: NUKE.cost, tone: 'danger', note: g.world.players[g.focus].nukeArm ? `${Math.ceil(g.world.players[g.focus].nukeArm / SIM_HZ)}s` : undefined,
+      slot: 15, key: 'N', bound: cardKey('upgrades', 'N'), label: 'Buy a nuke', cost: NUKE.cost, tone: 'danger', note: nukeArm ? `${Math.ceil(nukeArm / SIM_HZ)}s` : undefined, wait: this.arming(),
       tip: `Your Builder calls it (${hint('builder')}, then ${hint('nuke')}). Takes ${NUKE.armTime} seconds to get ready. You can hold one at a time.`,
       blocked: g.world.buyNukeError(g.focus),
       run: () => { if (this.canPay(NUKE.cost)) g.act({ t: 'buyNuke', player: g.focus }); },
@@ -277,11 +295,11 @@ export class CommandCard {
   }
 
   /** Free, once per match, and for good. */
-  expertCell(): Cell {
+  private expertCell(): Cell {
     const g = this.g;
     const on = g.world.players[g.focus].expert;
     return {
-      slot: 18, key: 'K', bound: cardKey('upgrades', 'K'), label: 'Expert', note: on ? 'on' : 'free', tone: on ? 'done' : undefined,
+      slot: 16, key: 'K', bound: cardKey('upgrades', 'K'), label: 'Expert', note: on ? 'on' : 'free', tone: on ? 'done' : undefined,
       tip: `For experienced players. Supply caches and elite bunkers no longer need ${BUILD.depotNeedsBunkers} bunkers, and you may build on the tile kept free for a Howitzer. Most players do better with a second bunker first. Cannot be switched off. Starts on by itself after ${EXPERT.afterMatches} matches.`,
       run: () => { if (!on) g.act({ t: 'expert', player: g.focus }); },
     };
