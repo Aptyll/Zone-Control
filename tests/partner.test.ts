@@ -95,6 +95,8 @@ describe('a computer partner', () => {
   it('attacks where the player asks, and says so', () => {
     const w = make();
     const foe = bunkerOf(w, 6);
+    // about going there, not about winning on the way: its road passes close to the army of the enemy's partner
+    for (const s of w.structures) if (!w.allied(s.owner, 1)) s.makesUnits = false;
     squad(w, 1, 30, 60, 150);
     const ai = new AIController(1, 'normal');
     play(w, 4, [ai]);
