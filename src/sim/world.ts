@@ -280,6 +280,7 @@ export class World {
     s.ring = ringAt(x, y);
     s.maxHp = this.structMaxHp(s);
     s.hp = s.maxHp;
+    s.clearUntil = this.tick + GROUP.leaveSite * SIM_HZ;
     if (!built) s.hp = Math.max(1, s.maxHp * BUILD.constructionStartHpFrac);
     this.structures.push(s);
     this.structVersion++;
@@ -2773,6 +2774,18 @@ export class World {
 
   // ------------------------------------------------------------------ collisions
 
+  /** A unit was pushed off a new building site, away from (x, y). It walks instead of jumping that far. */
+  private walkOff(u: Unit, x: number, y: number): void {
+    const dx = u.x - x;
+    const dy = u.y - y;
+    const d = hypot(dx, dy);
+    const step = this.currentSpeed(u) * DT;
+    if (d <= step) return;
+    u.x = x + (dx / d) * step;
+    u.y = y + (dy / d) * step;
+    if (u.target < 0) u.facing = atan2(dy, dx);
+  }
+
   /** Whether a unit walks right through this friend at the moment. It goes on until it is all the way past. */
   private squeezesThrough(u: Unit, friend: Unit): boolean {
     if (this.tick >= u.squeezeUntil || (!u.vx && !u.vy)) return false;
@@ -2785,7 +2798,7 @@ export class World {
   }
 
   private resolveCollisions(): void {
-    this.ground(); // whoever stands on a new site is pushed out right away
+    this.ground();
     const units = this.units;
     const buf = this.qbuf;
     const strength = COMBAT.separationStrength;
@@ -2880,6 +2893,8 @@ export class World {
         }
       }
       // structures in the 3x3 neighbouring cells
+      const { x, y } = u;
+      let leaves = false; // a site where it stood when the building went up
       for (let oy = -2; oy <= 2; oy++) {
         const yy = cy + oy;
         if (yy < 0 || yy >= fw) continue;
@@ -2890,9 +2905,10 @@ export class World {
           if (sid < 0) continue;
           const s = this.structures[sid];
           if (!s.alive) continue;
-          pushOutOfRect(u, s.x, s.y, s.half);
+          if (pushOutOfRect(u, s.x, s.y, s.half) && this.tick < s.clearUntil) leaves = true;
         }
       }
+      if (leaves) this.walkOff(u, x, y);
       // upgrade bays are cut out of the playfield
       if (bayWithin(u.x, u.y, u.radius) && (bayAt(u.x, u.y) >= 0 || bayAt(u.x - u.radius, u.y - u.radius) >= 0 || bayAt(u.x + u.radius, u.y + u.radius) >= 0 ||
         bayAt(u.x - u.radius, u.y + u.radius) >= 0 || bayAt(u.x + u.radius, u.y - u.radius) >= 0)) {
@@ -2959,18 +2975,19 @@ function pushOutOfBay(u: Unit, r: [number, number, number, number]): void {
   u.y = best[1];
 }
 
-function pushOutOfRect(u: Unit, sx: number, sy: number, half: number): void {
+/** Moves a unit that overlaps a square out of it. False if it did not overlap. */
+function pushOutOfRect(u: Unit, sx: number, sy: number, half: number): boolean {
   const qx = clamp(u.x, sx - half, sx + half);
   const qy = clamp(u.y, sy - half, sy + half);
   let dx = u.x - qx;
   let dy = u.y - qy;
   const d2 = dx * dx + dy * dy;
-  if (d2 >= u.radius * u.radius) return;
+  if (d2 >= u.radius * u.radius) return false;
   if (d2 > 1e-8) {
     const d = Math.sqrt(d2);
     u.x = qx + (dx / d) * u.radius;
     u.y = qy + (dy / d) * u.radius;
-    return;
+    return true;
   }
   // center inside the rectangle: push out through the nearest side
   dx = u.x - sx;
@@ -2979,6 +2996,7 @@ function pushOutOfRect(u: Unit, sx: number, sy: number, half: number): void {
   const py = half - Math.abs(dy);
   if (px < py) u.x = sx + Math.sign(dx || 1) * (half + u.radius);
   else u.y = sy + Math.sign(dy || 1) * (half + u.radius);
+  return true;
 }
 
 /** Signed shortest turn from angle a to angle b, in (-PI, PI]. */
