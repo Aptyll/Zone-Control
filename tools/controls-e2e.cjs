@@ -1,6 +1,6 @@
 // Plays with real mouse and key events and checks what every control does, and how fast the screen answers.
 // Usage: NODE_PATH=$(npm root -g) node tools/controls-e2e.cjs [url] [part ...]
-//   Parts: orders, signals, speed. Without one, all of them run. Add ?renderer=three or ?renderer=2d to the url to pick the look.
+//   Parts: orders, signals, camera, speed. Without one, all of them run. Add ?renderer=three or ?renderer=2d to the url to pick the look.
 const { chromium } = require('playwright');
 
 const args = process.argv.slice(2);
@@ -119,7 +119,7 @@ const PARTS = {
       const g = window.game, w = g.world;
       const s = w.structures.find((q) => q.alive && q.type === 0 && !w.allied(q.owner, 0));
       for (let i = 0; i < 6; i++) w.spawnUnit(0, 0, s.x - 14, s.y + i * 2).hold = true; // sees it
-      g.lookAt(s.x, s.y);
+      g.cam.look(s.x, s.y);
       return { x: s.x, y: s.y, id: s.id };
     });
     await page.waitForTimeout(300);
@@ -142,15 +142,86 @@ const PARTS = {
     await press('Alt+g'); t = await st(); check('Alt+G waits for a spot too', t.mode === 'signal', t);
     await press('Escape'); t = await st(); check('Esc drops it', t.mode === 'normal' && !t.paused, t);
     // out of sight: a badge at the edge, which jumps there
-    await page.evaluate(() => { const g = window.game; g.lookAt(window.home.x, window.home.y); g.world.issue({ t: 'signal', player: 1, kind: 'look', x: 100, y: 100 }); });
+    await page.evaluate(() => { const g = window.game; g.cam.look(window.home.x, window.home.y); g.world.issue({ t: 'signal', player: 1, kind: 'look', x: 100, y: 100 }); });
     await page.waitForTimeout(400);
     const edge = await page.evaluate(() => window.game.signals.list.find((m) => m.from === 1)?.edge);
     if (edge) await page.mouse.click(edge.x, edge.y);
-    await page.waitForTimeout(100); t = await st();
-    check('a click on a badge at the edge of the screen goes there', !!edge && Math.hypot(t.x - 100, t.y - 100) < 3, [edge, t]);
+    await page.waitForTimeout(100);
+    const mid = await page.evaluate(() => { const b = window.game.cam.visible(); return [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]; });
+    check('a click on a badge at the edge of the screen goes there', !!edge && Math.hypot(mid[0] - 100, mid[1] - 100) < 3, [edge, mid]);
     await page.evaluate(() => { const w = window.game.world; for (const p of w.players) if (p.id && w.allied(p.id, 0)) p.alive = false; });
     await page.waitForTimeout(250);
     check('without a partner the buttons are gone', await page.evaluate(() => getComputedStyle(document.getElementById('signals')).display === 'none'), null);
+  },
+
+  async camera({ page, press, st }) {
+    const mid = [640, 250];
+    const under = (x, y) => page.evaluate(([a, b]) => [window.game.cam.wx(a), window.game.cam.wy(b)], [x, y]);
+    const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const go = (x, y, zoom = 14) => page.evaluate(([a, b, z]) => { const { cam } = window.game; cam.zoom = z; cam.look(a, b); }, [x, y, zoom]);
+    const settle = () => page.waitForTimeout(450);
+
+    await go(100, 100);
+    await page.mouse.move(820, 180);
+    let p = await under(820, 180);
+    await page.evaluate(() => { window.zooms = []; const t = () => { window.zooms.push(window.game.cam.zoom); if (window.zooms.length < 40) requestAnimationFrame(t); }; requestAnimationFrame(t); });
+    for (let i = 0; i < 3; i++) await page.mouse.wheel(0, -100);
+    await settle();
+    let s = await st();
+    const zooms = await page.evaluate(() => window.zooms);
+    check('three notches of the wheel zoom in three steps', Math.abs(s.zoom - 14 * 1.15 ** 3) < 1e-6, s);
+    check('in many small steps, not a jump', new Set(zooms).size > 6 && zooms.every((z, i) => !i || z >= zooms[i - 1]), zooms);
+    check('and the place under the mouse stays there', far(p, await under(820, 180)) < 0.01, [p, await under(820, 180)]);
+    await go(100, 100);
+    for (let i = 0; i < 40; i++) await page.mouse.wheel(0, 4);
+    await settle(); s = await st();
+    check('a swipe on a trackpad zooms a little instead of all the way', Math.abs(s.zoom - 14 * 1.15 ** -1.6) < 0.01, s.zoom);
+    await go(100, 100);
+    await page.mouse.move(1050, 600); await page.mouse.wheel(0, 100); await settle(); s = await st();
+    check('the wheel also works over the console', s.zoom < 13, s.zoom);
+    await go(100, 100); await page.keyboard.down('Control'); await page.mouse.move(...mid); await page.mouse.wheel(0, -100); await page.keyboard.up('Control'); await settle(); s = await st();
+    check('Ctrl and the wheel zoom the map, not the page', s.zoom > 15 && await page.evaluate(() => window.visualViewport.scale === 1), s.zoom);
+    await go(100, 100); await page.keyboard.down('PageDown'); await page.waitForTimeout(300); await page.keyboard.up('PageDown'); await settle(); s = await st();
+    check('Page Down zooms out', s.zoom < 12 && s.zoom > 6, s.zoom);
+
+    await go(100, 100);
+    await page.mouse.move(700, 300); p = await under(700, 300);
+    await page.mouse.down({ button: 'middle' }); await page.mouse.move(560, 200, { steps: 6 });
+    s = await page.evaluate(() => document.getElementById('game').style.cursor);
+    check('the middle button holds the ground', far(p, await under(560, 200)) < 0.01 && s === 'grabbing', [p, await under(560, 200), s]);
+    await page.mouse.up({ button: 'middle' }); p = await st(); await page.mouse.move(700, 300); s = await st();
+    check('until it is let go', s.x === p.x && s.y === p.y && await page.evaluate(() => document.getElementById('game').style.cursor === 'default'), s);
+
+    await go(100, 100); await page.waitForTimeout(100); p = await st();
+    await page.mouse.move(640, 2); await page.waitForTimeout(300); s = await st();
+    check('the top edge scrolls up', s.y < p.y - 5 && s.x === p.x, [p.y, s.y]);
+    await page.evaluate(() => document.dispatchEvent(new MouseEvent('mouseleave', { clientX: 640, clientY: -4 })));
+    p = await st(); await page.waitForTimeout(1100); s = await st(); await page.waitForTimeout(200); const t = await st();
+    check('leaving the window there rolls on a little, then stops', p.y - s.y > 8 && p.y - s.y < 60 && t.y === s.y, [p.y, s.y, t.y]);
+    await page.mouse.move(...mid);
+
+    for (const k of ['ArrowLeft', 'ArrowDown']) await page.keyboard.down(k);
+    await page.waitForTimeout(2200);
+    for (const k of ['ArrowLeft', 'ArrowDown']) await page.keyboard.up(k);
+    const v = await page.evaluate(() => window.game.cam.visible());
+    check('the board cannot be scrolled off the screen', -v.x0 / (v.x1 - v.x0) < 0.21 && v.x0 < 0 && (v.y1 - 200) / (v.y1 - v.y0) < 0.21 && v.y1 > 200, v);
+
+    const mm = await page.evaluate(() => { const r = document.getElementById('minimap').getBoundingClientRect(); return [r.x + r.width * 0.6, r.y + r.height * 0.4]; });
+    await page.mouse.click(...mm); await page.waitForTimeout(60);
+    const see = await page.evaluate(() => { const b = window.game.cam.visible(); return [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]; });
+    check('a click on the minimap puts that place in the middle of what is visible', far(see, [120, 80]) < 1.5, see);
+    await page.mouse.move(...mid);
+    await press('2'); await page.keyboard.press('2'); await page.waitForTimeout(60);
+    s = await page.evaluate(() => [window.game.cam.sy(window.home.y), window.game.cam.h - window.game.cam.covered]);
+    check('jumping to a bunker near the edge keeps it clear of the console', s[0] < s[1] - 40, s);
+
+    // the same ground whatever the size of the window
+    const seen = [];
+    for (const [width, height] of [[1280, 720], [1920, 1080], [2560, 1440]]) {
+      await page.setViewportSize({ width, height }); await page.waitForTimeout(150);
+      seen.push(await page.evaluate(() => { const g = window.game; g.resetCamera(); const b = g.cam.bounds(); return b.x1 - b.x0; }));
+    }
+    check('bigger windows start with the same view, larger', Math.max(...seen) - Math.min(...seen) < 1, seen);
   },
 
   async speed({ page, st }) {

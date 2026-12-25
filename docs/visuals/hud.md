@@ -10,6 +10,7 @@ The HUD is made of the same things as the arena floor: satin gray plates, dark s
 
 ## Rules
 
+0. **Invisible first** (Noah, 2026-12-25). The match screen shows what a player reads or presses all the time, and nothing else. What is needed once in a match belongs in the [menu on Esc](../design/menus.md#the-menu-during-a-match), and what is needed once ever in a tip.
 1. **Plates.** `--plate` fill, `--seam` edge, one inner line in `--line`, 3 pixel corners. No glow, no blur, no bevels.
 2. **Your color means yours.** `--you` is the player's team color, set by `hud.ts` on the HUD root. Use it only for what is active or belongs to the player: the open tab, a chosen option, your symbols, the main button.
 3. **Other colors keep one meaning.** Mineral blue is a price, green is good or healthy, red is danger, yellow asks for attention (an idle builder).
@@ -57,4 +58,4 @@ The tabs above the selection panel must never reach the orders panel. `fitTabs` 
 
 ## Checking a change
 
-`HUD=1 node tools/arena-shot.cjs http://localhost:5199 out start help end lost army builder bunkercard upgrades`, with `MODE=teams` for four pairs and `W=1280 H=720` for a small window. The full screens tighten below 880 pixels of height and again below 700, so that the main button stays in view.
+`HUD=1 node tools/arena-shot.cjs http://localhost:5199 out start pause help end lost army builder bunkercard upgrades`, with `MODE=teams` for four pairs and `W=1280 H=720` for a small window. The full screens tighten below 880 pixels of height and again below 700, so that the main button stays in view.

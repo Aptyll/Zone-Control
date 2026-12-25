@@ -52,8 +52,20 @@ StarCraft II's pings, with its keys, for the team modes. Nothing of this is ther
 
 A signal is a `Command`, so it reaches the partner and the computer players in every browser at the same step ([online.md](online.md)). A click beside a building means the building, but only one the team has seen, so a signal never gives away what the fog hides. At most four in eight seconds (`SIGNAL` in `src/config.ts`). Muting a player in the chat also hides their signals. What a computer partner does with one: [ai.md](ai.md#a-persons-partner). Code: `src/team/`.
 
+## Camera
+
+`src/render/camera.ts`; its numbers and those of the mouse are `CONTROLS` in `src/config.ts`.
+
+- **The middle is above the console.** `cam.look(x, y)` puts a place in the middle of what the player can see, `cam.visible()` is that part of the world, and the minimap's frame shows it. Use them for everything about what the player sees. `cam.bounds()` also covers what lies behind the console and is for drawing.
+- **A bigger window shows the same ground, larger** (from 720 pixels high upwards). Before, a big monitor started with twice as much ground and tiny soldiers. StarCraft II works this way too. Zooming out still shows the whole board.
+- **The wheel zooms smoothly** toward the mouse, 15% a notch. `wheelNotches` turns what each system reports into notches: a trackpad sends dozens of small events where a mouse sends one, and used to jump all the way in or out. It works over the console as well. Page Up and Page Down zoom without a wheel, as in StarCraft II.
+- **The middle mouse button holds on to the ground.** StarCraft II moves the camera the other way by default and can turn that around; it also freezes the mouse pointer, which a web page can only do with a warning on the screen. With a pointer that moves, holding the ground is what every map on the web does.
+- **The screen edges scroll** within 14 pixels, or 3 in fullscreen, where the mouse stops at the edge by itself. In a window the mouse easily slips out at the top, where the browser's tabs are, so the camera rolls on for a moment.
+- **The board stays on the screen.** At most a fifth of the view may lie beyond its edge, which is enough to bring every tile out from under the scoreboard.
+- Arrow keys and edges move by window widths per second, so every screen crosses the board equally fast.
+
 ## Testing
 
 `node tools/controls-e2e.cjs <url> [part ...]` plays with real mouse and key events in a browser and checks what each control does. The part `speed` fails when an answer takes more than one frame, and `signals` plays with a partner. `node tools/hotkeys.cjs` presses every key once.
 
-Not checked yet: trackpads, Mac, Safari and Firefox, Alt in a browser on Windows (we stop it from opening the browser's menu, untested), and what real players say. Some Linux desktops keep Alt and click for moving windows; there the badges above the minimap do the same.
+Not checked yet: real trackpads, a wheel on a Mac (its numbers come from what others report), Safari and Firefox, Alt in a browser on Windows (we keep it from opening the browser's menu), and what real players say. Some Linux desktops use Alt and a click to move windows; there the badges above the minimap do the same.

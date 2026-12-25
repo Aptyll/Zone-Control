@@ -174,6 +174,11 @@ export const TIP_LIST: TipDef[] = [
     ready: (c) => c.w.players[c.me].bunkerCount >= 2 && minerals(c) >= STRUCT_ORDERS.elite.cost, done: (c) => c.did('elite'), glow: '[data-tab="2"]',
     text: () => 'Two ways to grow now: another bunker ({builder}, {build0}), or make one <b>elite</b> ({bunkers}, {elite}) for much stronger soldiers and the Howitzer.',
   },
+  {
+    id: 'menu', seconds: 12,
+    ready: (c) => c.w.time >= TIPS.menuAt, done: (c) => c.did('menu'),
+    text: () => '<kbd>Esc</kbd> opens the menu: settings, sound and a list of every control.',
+  },
 ];
 
 export interface ShownTip {

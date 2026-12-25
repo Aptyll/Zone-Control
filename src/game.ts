@@ -84,14 +84,15 @@ export class Game {
     this.view = createView(canvas, this.world, new URLSearchParams(location.search).get('renderer'));
     this.minimap = new Minimap(minimapCanvas, this.world);
     this.input = new Input(this, canvas, minimapCanvas);
+    this.resize();
     this.resetCamera();
-    this.view.resize(this.cam);
     window.addEventListener('resize', () => this.resize());
   }
 
   private resize(): void {
     this.dpr = window.devicePixelRatio;
     this.view.resize(this.cam);
+    this.cam.fit();
   }
 
   private createWorld(): World {
@@ -117,9 +118,9 @@ export class Game {
 
   resetCamera(): void {
     const [hx, hy] = this.world.starts[this.human];
-    this.cam.x = hx + (hx < MAP.size / 2 ? 14 : -14);
-    this.cam.y = hy + 3; // bunker sits just above the bottom HUD panels
-    this.cam.zoom = 14;
+    const mid = MAP.size / 2;
+    this.cam.zoom = this.cam.startZoom;
+    this.cam.look(hx + Math.sign(mid - hx) * 14, hy + Math.sign(mid - hy) * 10); // home, the partner next door, and the way to the enemies
   }
 
   /** Starts a new match. Pass a scenario to run it on top; any previous scenario is disposed. */
@@ -674,7 +675,7 @@ export class Game {
       const type = w.units[best].type;
       if (!add) this.clearSelection();
       if (double) {
-        const b = this.cam.bounds();
+        const b = this.cam.visible();
         for (let i = 0; i < w.unitHigh; i++) {
           const u = w.units[i];
           if (u.alive && u.inside < 0 && this.mine(u.owner) && u.type === type && u.x > b.x0 && u.x < b.x1 && u.y > b.y0 && u.y < b.y1) {
@@ -811,15 +812,7 @@ export class Game {
       sy = home.y;
       n = 1;
     }
-    this.cam.x = sx / n;
-    this.cam.y = sy / n;
-    this.cam.clamp();
-  }
-
-  lookAt(x: number, y: number): void {
-    this.cam.x = x;
-    this.cam.y = y;
-    this.cam.clamp();
+    this.cam.look(sx / n, sy / n);
   }
 
   // ------------------------------------------------------------------ commands

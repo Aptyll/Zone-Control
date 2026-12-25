@@ -1,6 +1,6 @@
 # Player settings
 
-One screen for everything a player can adjust, opened from the top bar of the menu, the pause card or the gear at the top left. Changes apply and save at once. A new player never has to open it, so **a default must be right for a first match**.
+One screen for everything a player can adjust, opened from the top bar of the main menu or, during a match, from the menu on Esc. Changes apply and save at once. A new player never has to open it, so **a default must be right for a first match**.
 
 The defaults are the original's controls and layout. Settings only change how one player sees and controls the game, never the rules, so they are safe in online matches.
 

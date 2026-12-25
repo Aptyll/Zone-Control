@@ -1,0 +1,50 @@
+import './profile.css';
+import { UT } from '../config';
+import { cratesWaiting, myPicture, onCollectionChange, pictureEl, playerLevel } from '../collection';
+import { addPart } from '../menu/pages';
+import { icon } from '../ui/icons';
+import { portrait } from '../ui/portraits';
+import { armyShape, smallGraph } from './graph';
+import { allMatches, findMatch, matchDetails, onMatchesChange } from './matches';
+import { onProfileChange, playerName } from './profile';
+import { mainSoldier } from './stats';
+import { MODE_NAMES, RESULT_NAMES, colorsOf, playerNames, rivals } from './text';
+
+/** What the profile puts on other screens: the player's corner of the menu, the last match, and the end screen. */
+
+addPart('player', 10, (host) => {
+  const draw = () => {
+    host.innerHTML = `<div><b></b><small>Level ${playerLevel().level}</small></div>`;
+    host.querySelector('b')!.textContent = playerName();
+    host.prepend(pictureEl(myPicture(), 40));
+    host.classList.toggle('news', cratesWaiting() > 0);
+  };
+  draw();
+  const stops = [onProfileChange(draw), onCollectionChange(draw)];
+  return () => stops.forEach((stop) => stop());
+});
+
+addPart('home', 20, (host, { menu }) => {
+  const draw = () => {
+    const m = allMatches()[0];
+    host.innerHTML = '';
+    if (!m) return;
+    host.innerHTML = `<h3>Your last match</h3><button class="last-match ${m.result}"><span></span><p><b>${RESULT_NAMES[m.result]}</b>${MODE_NAMES[m.mode]}, ${rivals(m)}</p>${icon('next')}${armyShape(m.shape)}</button>`;
+    host.querySelector('span')!.append(portrait(mainSoldier(m.made) ?? UT.Trooper, colorsOf(m)[0], 52));
+    host.querySelector('button')!.addEventListener('click', () => menu.open('match', m.id));
+  };
+  draw();
+  return onMatchesChange(draw);
+});
+
+addPart('end', 10, (host, { game, menu }) => {
+  game.recorder?.update(); // the match may have ended in this very frame
+  const m = findMatch(game.recorder?.id ?? '');
+  const d = m && matchDetails(m.id);
+  if (!m || !d) return;
+  host.innerHTML = `<button class="end-match">${smallGraph(d, { colors: colorsOf(m), names: playerNames(m, d) }, 480, 72)}<span>Match details${icon('next')}</span></button>`;
+  host.querySelector('button')!.addEventListener('click', () => {
+    game.audio?.click();
+    menu.open('match', m.id);
+  });
+});

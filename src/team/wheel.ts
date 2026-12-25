@@ -57,6 +57,7 @@ export class SignalWheel {
   }
 
   cancel(): void {
+    if (!this.at) return;
     clearTimeout(this.timer);
     this.at = null;
     this.el.hidden = true;
