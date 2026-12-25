@@ -103,11 +103,26 @@ What costs the most now is choosing targets, walking around each other (`pass` a
 | The same in Node, share of ticks over 8 ms | not measured | 7 to 13% | 4 to 7% |
 | Computer-only 2v2v2v2 match in Node, average per tick | not comparable | 0.8 to 0.9 ms | 0.75 to 0.85 ms |
 
-**So the heaviest fight is over the 4 ms budget again**, on this cloud computer. At 20 ticks per second it still fits into a frame of 16.7 ms next to the drawing code, but there is little left on a slow computer. Fights play out exactly as before the speed-up. The search for a free place is still a good third of a tick, because some 65 soldiers look per tick here (about 10 in a normal match), and most find nothing.
+So the heaviest fight was over the 4 ms budget, on this cloud computer. That speed-up left every fight exactly as it was:
 
 - **What helped:** a search stops after one lap around a closed ring (a third of all steps were second laps), and who comes next in the row is remembered for the rest of the tick.
 - **What did not:** remembering whole steps of the search. It saved 3% and changed fights a little, because enemies move within a tick.
-- **Left for later, since it changes fights a little:** `FRONT.lookEvery` 8 instead of 5 saves roughly another 15%. Measure fights before and after (`npm run movement -- --repeat 8`, `tools/duel.ts`). Do this first if real computers turn out too slow in big fights.
+
+**Then half as many searches, and it is just within the budget** [Measured, same scene, in Chromium, all three versions taking turns, 700 ticks each, two runs]:
+
+| 800 soldiers | Before the front row | With it, after the first speed-up | Now |
+| --- | --- | --- | --- |
+| Simulation, average per tick | 2.0 and 2.2 ms | 5.5 and 5.6 ms | 4.0 and 4.0 ms |
+| Ticks over 8 ms | None | 9 and 11% | 1.6 and 1.4% |
+| Slowest tick | 5 ms | 30 and 43 ms | 14 and 12 ms |
+| Soldiers who look for a place, per tick | | 66 | 34 |
+| Computer-only 2v2v2v2 match in Node, three at once, average per tick | 1.0 ms | 1.4 ms | 1.2 ms |
+
+- **The slowest ticks were a mistake.** A search could run in circles between a few soldiers who stand close together, for up to 900 steps. Now it stops where it has been before.
+- **Fewer look, and less often.** When somebody in front falls, only the closest soldier is called, not everybody who waits within 5 units: there was room for one of them anyway. And who still has far to go looks less often. Single fights play out differently than before, but on average they last as long, as many shoot, and bunkers fall at the same time ([movement.md](../design/movement.md#the-front-row)).
+- **What did not help:** keeping a place for as long as nobody takes it, and remembering the row from tick to tick. In this scene the row changes in some 13 places per tick, so whatever is remembered lasts for about two ticks.
+- **No way out any more:** `FRONT.lookEvery` 8 instead of 5. It would save only another 3%, and in small fights soldiers would turn back nearly three times as often.
+- **If real computers turn out too slow in big fights:** more than half of all steps still belong to searches that find nothing (`FRONT.waitEvery`, `FRONT.detour`). No single function stands out any more. The search also makes two thirds of the garbage in this scene (1.2 MB per tick, before the front row 0.4 MB).
 
 Draw calls are over the target of 30 but well under the limit, and profiles show that submitting them is a small part of the frame, so they are not the next thing to cut. What costs script time in the slowest frames varies a lot between runs here.
 

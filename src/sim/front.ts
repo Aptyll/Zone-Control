@@ -68,13 +68,15 @@ interface Gap {
 export class FrontRow {
   private readonly near = new Int32Array(LIMITS.maxUnits);
   private readonly crowd = new Crowd();
-  /** Everybody who is on the way to a place at the front. */
-  private readonly onWay: Unit[] = [];
+  /** Everybody who is on the way to a place at the front, for each team. */
+  private readonly onWay: Unit[][];
   /** Who stands next to whom, for each type of soldier that wants to get past them. Many ask that in the same tick. */
   private readonly neighbors = new Map<number, Neighbor[]>();
   private asked = -1; // tick
 
-  constructor(private readonly w: World) {}
+  constructor(private readonly w: World, teams: number) {
+    this.onWay = Array.from({ length: teams }, () => []);
+  }
 
   /** Whether a soldier looks for a place: it is close to its target, or on its way around its friends already. */
   joins(u: Unit, t: Body, range: number): boolean {
@@ -83,14 +85,21 @@ export class FrontRow {
     return u.flank !== 0 || hypot(x - u.x, y - u.y) < FRONT.from;
   }
 
-  /** Somebody who stood firm falls or walks on. Whoever waits close by looks at once whether there is room now. */
+  /** Somebody who stood firm falls or walks on. The closest one who waits or walks behind it looks at once whether it fits in. */
   opens(u: Unit): void {
     const { w, near } = this;
-    const n = w.standing.query(u.x, u.y, FRONT.wakes, near);
+    const n = w.hash.query(u.x, u.y, FRONT.wakes, near);
+    let next: Unit | undefined;
+    let least = Infinity;
     for (let k = 0; k < n; k++) {
       const v = w.units[near[k]];
-      if (v.alive && this.waits(v) && w.allied(u.owner, v.owner)) v.nextRoom = Math.min(v.nextRoom, w.tick + 1);
+      if (!v.alive || !v.hasWay || v.inRange || v.frontAt < w.tick - 1 || !w.allied(u.owner, v.owner)) continue;
+      const far = sq(v.x - u.x) + sq(v.y - u.y);
+      if (far > least || (far === least && v.id > next!.id)) continue;
+      least = far;
+      next = v;
     }
+    if (next) next.nextRoom = Math.min(next.nextRoom, w.tick + 1);
   }
 
   /** Whether a soldier stands behind the front now because there is no room. */
@@ -111,7 +120,7 @@ export class FrontRow {
     u.placeY = straight.y;
     if (!u.onWay) {
       u.onWay = true;
-      this.onWay.push(u);
+      this.onWay[this.w.players[u.owner].team].push(u);
     }
     if (!joins || !this.inWay(u, u, straight, true)) return;
     const first = this.edge(u, straight);
@@ -129,6 +138,7 @@ export class FrontRow {
       u.flank = there ? -side : side;
       u.placeX = room.x;
       u.placeY = room.y;
+      u.nextRoom += Math.floor(room.far * FRONT.farLess);
       const around = this.around(u, room, u.flank);
       // shut in by those who shoot: it squeezes out between them
       if (!around) u.squeezeUntil = tick + FRONT.lookEvery + 1;
@@ -144,15 +154,27 @@ export class FrontRow {
     u.wayY = way.y;
   }
 
+  /** Between two looks: it stays on its way to the same place, past those who stand in between now. */
+  steer(u: Unit): void {
+    const way = this.around(u, { x: u.placeX, y: u.placeY }, u.flank);
+    if (!way) u.nextRoom = this.w.tick;
+    else {
+      u.wayX = way.x;
+      u.wayY = way.y;
+    }
+  }
+
   private begin(tick: number): void {
     this.asked = tick;
     this.neighbors.clear();
-    let n = 0;
-    for (const u of this.onWay) {
-      u.onWay = u.alive && !u.inRange && !u.waits && u.frontAt >= tick - 1;
-      if (u.onWay) this.onWay[n++] = u;
+    for (const list of this.onWay) {
+      let n = 0;
+      for (const u of list) {
+        u.onWay = u.alive && !u.inRange && !u.waits && u.frontAt >= tick - 1;
+        if (u.onWay) list[n++] = u;
+      }
+      list.length = n;
     }
-    this.onWay.length = n;
   }
 
   /**
@@ -208,6 +230,8 @@ export class FrontRow {
           meets = { ...hit, far: wide * turn + hit.far };
           lap = [];
         } else if (!hit && ground.openLine(out.x, out.y, place.x, place.y)) {
+          // it was here already: it goes in circles between a few who stand close together
+          if (taken.some((v) => sq(v.x - place.x) + sq(v.y - place.y) < sq(u.radius))) return undefined;
           const way = wide * turn + hypot(place.x - out.x, place.y - out.y);
           gap ??= { from: at, places: [] };
           const who = { x: place.x, y: place.y, radius: u.radius, far: far + way };
@@ -240,20 +264,20 @@ export class FrontRow {
     const far = Math.sqrt(far2);
     const long = end ? (end.x - from.x) * dx + (end.y - from.y) * dy : Infinity;
     let n = 0;
-    for (const v of this.onWay) {
+    for (const v of this.onWay[this.w.players[u.owner].team]) {
       // most are farther away. Whoever passes is compared by the root again, which can round two distances to the same
       const away = sq(first.x - v.x) + sq(first.y - v.y);
       if (away >= far2) continue;
       const along = (v.placeX - from.x) * dx + (v.placeY - from.y) * dy;
       if (along <= 0 || along >= long || v === u || v.waits || v.inRange || !v.alive) continue;
-      if (Math.sqrt(away) < far && this.w.allied(u.owner, v.owner)) n++;
+      if (Math.sqrt(away) < far) n++;
     }
     // whoever waits right behind the gap looks first
     const { w, near } = this;
     const all = w.hash.query(first.x, first.y, Math.min(far, FRONT.wakes), near);
     for (let k = 0; k < all; k++) {
       const v = w.units[near[k]];
-      if (v === u || !v.alive || !this.waits(v) || v.inRange || v.lookedAt >= w.tick - FRONT.lookEvery || !w.allied(u.owner, v.owner)) continue;
+      if (v === u || !v.alive || !this.waits(v) || v.inRange || v.lookedAt >= w.tick - FRONT.waitEvery || !w.allied(u.owner, v.owner)) continue;
       v.nextRoom = Math.min(v.nextRoom, w.tick + 1);
       n++;
     }
