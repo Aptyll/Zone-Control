@@ -734,15 +734,16 @@ export class Game {
         break;
       case 'signal': {
         if (!this.world.allied(ev.from, me) || this.hud?.lobby.mutes(ev.from)) break;
-        const about = this.world.structures[ev.struct];
-        this.signals.add(ev, me, this.playerName(ev.from), about?.half, about && about.look * this.cam.ky + this.view.roofRise(about));
+        // the match ties only "attack" and "defend" to a building, but no pin may lie on a roof, whatever it says
+        const s = this.world.structures[ev.struct] ?? structureAt(this, ev.x, ev.y, (b) => this.structVisibility(b.id) > 0);
+        this.signals.add(s ? { ...ev, x: s.x, y: s.y } : ev, me, s && { owner: s.owner, type: s.type, half: s.half, top: s.look * this.cam.ky + this.view.roofRise(s) });
         this.audio?.signal(ev.kind);
         break;
       }
       case 'say': {
         if (!this.world.allied(ev.from, me)) break;
-        const text = this.signals.say(ev.from, ev.line, me, this.playerName(ev.from));
-        if (text) this.hud?.notice(text, 'info', { key: `say${ev.line}`, face: aboutPlayer(this, ev.from) });
+        const text = this.signals.say(ev.from, ev.line, me);
+        if (text) this.hud?.notice(`${this.playerName(ev.from)}: ${text}`, 'info', { key: `say${ev.line}`, face: aboutPlayer(this, ev.from) });
         break;
       }
       case 'eliminated': {
