@@ -39,8 +39,21 @@ A right-click after M or Y still goes there: someone who found the button and th
 
 To add one: a kind in `Mode`, who it needs in `NEEDS`, a case in `give`, a line in `Hud.onModeChange`, and `...this.aim({ kind })` on its button in `card.ts`.
 
+## Signals to a partner
+
+StarCraft II's pings, with its keys, for the team modes. Nothing of this is there while nobody would see a signal.
+
+| | |
+| --- | --- |
+| Alt and a left-click, on the map or the minimap | Says what fits the spot: attack an enemy, defend something of the team, otherwise look here |
+| Alt and the button held, then dragged | Up: attack. Left: defend. Right: on my way. Down: pull back |
+| Alt+G, or a badge above the minimap | The next left-click gives the signal |
+| A click on a badge at the edge of the screen | The camera goes to that signal |
+
+A signal is a `Command`, so it reaches the partner and the computer players in every browser at the same step ([online.md](online.md)). A click beside a building means the building, but only one the team has seen, so a signal never gives away what the fog hides. At most four in eight seconds (`SIGNAL` in `src/config.ts`). Muting a player in the chat also hides their signals. What a computer partner does with one: [ai.md](ai.md#a-persons-partner). Code: `src/team/`.
+
 ## Testing
 
-`node tools/controls-e2e.cjs <url> [part ...]` plays with real mouse and key events in a browser and checks what each control does. The part `speed` fails when an answer takes more than one frame. `node tools/hotkeys.cjs` presses every key once.
+`node tools/controls-e2e.cjs <url> [part ...]` plays with real mouse and key events in a browser and checks what each control does. The part `speed` fails when an answer takes more than one frame, and `signals` plays with a partner. `node tools/hotkeys.cjs` presses every key once.
 
-Not checked yet: trackpads, Mac, Safari and Firefox, and what real players say.
+Not checked yet: trackpads, Mac, Safari and Firefox, Alt in a browser on Windows (we stop it from opening the browser's menu, untested), and what real players say. Some Linux desktops keep Alt and click for moving windows; there the badges above the minimap do the same.

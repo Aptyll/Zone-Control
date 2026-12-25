@@ -770,6 +770,22 @@ export class World {
     }
   }
 
+  /** The building a signal on this spot is about, of those the player knows. A click next to one means it, and bunkers matter most. */
+  signalTarget(player: number, x: number, y: number, allied?: boolean): Structure | null {
+    let about: Structure | null = null;
+    let near = Infinity;
+    for (const s of this.structures) {
+      if (!s.alive || (allied !== undefined && this.allied(s.owner, player) !== allied) || !this.structVisibilityFor(player, s)) continue;
+      const d = this.distToStruct(s, x, y);
+      const rank = d + (s.type === ST.Bunker ? 0 : SIGNAL.snap / 2);
+      if (d <= SIGNAL.snap && rank < near) {
+        near = rank;
+        about = s;
+      }
+    }
+    return about;
+  }
+
   /** Tells the partners about a spot. Somebody whose bunkers are gone can still do this. */
   private signal(p: Player, kind: SignalKind, x: number, y: number): void {
     if (!this.partners(p.id).some((q) => q.alive && q.commander !== p.commander)) return;
@@ -780,20 +796,7 @@ export class World {
     }
     x = clamp(x, 0.5, MAP.size - 0.5);
     y = clamp(y, 0.5, MAP.size - 0.5);
-    // a click next to a building means the building, and bunkers matter most
-    let about: Structure | null = null;
-    let near = Infinity;
-    if (kind === 'attack' || kind === 'defend') {
-      for (const s of this.structures) {
-        if (!s.alive || this.allied(s.owner, p.id) !== (kind === 'defend') || !this.structVisibilityFor(p.id, s)) continue;
-        const d = this.distToStruct(s, x, y);
-        const rank = d + (s.type === ST.Bunker ? 0 : SIGNAL.snap / 2);
-        if (d <= SIGNAL.snap && rank < near) {
-          near = rank;
-          about = s;
-        }
-      }
-    }
+    const about = kind === 'attack' || kind === 'defend' ? this.signalTarget(p.id, x, y, kind === 'defend') : null;
     const signal: Signal = { id: this.nextSignal++, from: p.id, kind, x: about?.x ?? x, y: about?.y ?? y, struct: about?.id ?? -1, tick: this.tick };
     this.signals.push(signal);
     this.events.push({ t: 'signal', ...signal });

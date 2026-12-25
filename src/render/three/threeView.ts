@@ -37,6 +37,7 @@ import { gemModel, rocksModel, unitModel } from './models';
 import { quality, type QualityLevel } from '../quality';
 import { QUALITY, STYLE3D as S } from './style';
 import { report } from '../../report';
+import { drawSignals } from '../../team/draw';
 
 /** Once the soldiers are here, a match waits at most this long for the effects to load and warm up. */
 const WARM_WAIT_MS = 4000;
@@ -748,6 +749,7 @@ export class ThreeView implements WorldView {
     game.scenario?.drawWorld?.(o.ctx, f);
     o.drawOverlay(f, game);
     o.beginFrame();
+    drawSignals(o.ctx, game);
     if (game.input.box) o.drawSelectionBox(game.input.box);
   }
 

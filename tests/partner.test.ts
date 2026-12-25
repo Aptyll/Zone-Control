@@ -3,6 +3,7 @@ import { AI_PARTNER, MAP, SIGNAL, SIM_HZ, ST, UT } from '../src/config';
 import { AIController } from '../src/sim/ai';
 import type { SignalKind, SimEvent } from '../src/sim/entities';
 import { World } from '../src/sim/world';
+import { SignalMarks } from '../src/team/signals';
 
 const C = MAP.size / 2;
 /** The first player is a person, everyone else a computer. */
@@ -187,5 +188,57 @@ describe('a computer partner', () => {
     squad(w, 0, 1, foe.x - 14, foe.y + 14); // sees it
     const got = play(w, 5, [new AIController(1, 'normal')]);
     expect(said(got, 1)).toEqual(['attack']);
+  });
+});
+
+describe('signals on screen', () => {
+  const at = (from: number, kind: SignalKind, x: number, y: number) => ({ from, kind, x, y });
+
+  it('go after a while, a partner\'s later than your own', () => {
+    const m = new SignalMarks();
+    m.add(at(0, 'attack', 50, 50), 0, 'You');
+    m.add(at(1, 'defend', 150, 50), 0, 'Aqua');
+    m.update(6);
+    expect(m.list.map((s) => s.from)).toEqual([1]);
+    m.update(6);
+    expect(m.list).toEqual([]);
+  });
+
+  it('carry the answer, and stay long enough to read it', () => {
+    const m = new SignalMarks();
+    m.add(at(0, 'attack', 50, 50), 0, 'You');
+    m.update(4.5);
+    m.add(at(1, 'going', 55, 50), 0, 'Aqua');
+    expect(m.list).toMatchObject([{ from: 0, kind: 'attack', reply: { from: 1, text: 'Aqua is on the way' } }]);
+    m.update(3);
+    expect(m.say(1, 'gathering', 0, 'Aqua')).toBeNull();
+    expect(m.list[0].reply!.text).toBe('Aqua needs more soldiers first');
+    m.update(5);
+    expect(m.list).toEqual([]);
+    expect(m.say(1, 'busy', 0, 'Aqua')).toBe('Aqua has to defend first'); // nothing left to put it on: a notice says it
+  });
+
+  it('show an "on my way" to somewhere else on its own', () => {
+    const m = new SignalMarks();
+    m.add(at(0, 'attack', 50, 50), 0, 'You');
+    m.add(at(1, 'going', 150, 150), 0, 'Aqua');
+    expect(m.list.map((s) => s.kind)).toEqual(['attack', 'going']);
+  });
+
+  it('replace an older one on the same spot instead of piling up', () => {
+    const m = new SignalMarks();
+    m.add(at(0, 'look', 50, 50), 0, 'You');
+    m.add(at(0, 'attack', 53, 50), 0, 'You');
+    m.add(at(1, 'defend', 53, 50), 0, 'Aqua');
+    expect(m.list.map((s) => [s.from, s.kind])).toEqual([[0, 'attack'], [1, 'defend']]);
+  });
+
+  it('can be clicked at the edge of the screen', () => {
+    const m = new SignalMarks();
+    m.add(at(1, 'defend', 150, 50), 0, 'Aqua');
+    expect(m.edgeAt(900, 40, 30)).toBeUndefined();
+    m.list[0].edge = { x: 905, y: 45 };
+    expect(m.edgeAt(900, 40, 30)).toBe(m.list[0]);
+    expect(m.edgeAt(800, 40, 30)).toBeUndefined();
   });
 });

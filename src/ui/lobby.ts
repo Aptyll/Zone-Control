@@ -371,6 +371,11 @@ export class Lobby {
     else if (match.sim.names.some((n, i) => n !== null && i !== match.seat)) this.chat.note('Press Enter to write to your partner, Shift+Enter to everyone.');
   }
 
+  /** True when the player muted the person in this seat. */
+  mutes(seat: number): boolean {
+    return this.chat.mutes(seat);
+  }
+
   /** Ten times a second while a match is on screen. */
   update(): void {
     const m = this.game.online;

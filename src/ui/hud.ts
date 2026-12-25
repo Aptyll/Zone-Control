@@ -24,6 +24,8 @@ import { portrait, preloadPortraits } from './portraits';
 import { Lobby } from './lobby';
 import { Marks } from './marks';
 import { Scoreboard } from './scoreboard';
+import { TeamHud } from '../team/hud';
+import { SIGNAL_WORDS } from '../team/signals';
 import { TipEngine, forgetTips } from './tips';
 
 type NoticeKind = 'info' | 'good' | 'warn' | 'bad' | 'big';
@@ -67,6 +69,7 @@ export class Hud {
   private resumeAfter = false;
   private cells: Cell[] = [];
   board!: Scoreboard;
+  team!: TeamHud;
   private icons: Record<string, HTMLCanvasElement> = {};
   private endShown = false;
   /** Cleans up what other modules put on the end screen. */
@@ -128,6 +131,7 @@ export class Hud {
     this.el['pause-btn'].addEventListener('click', () => this.g.togglePause());
     this.el['help-btn'].addEventListener('click', () => this.showHelp());
     this.board = new Scoreboard(this.g, r, (i) => this.playerName(i));
+    this.team = new TeamHud(this.g, r);
     this.settings = new SettingsScreen(r, {
       onOpen: () => {
         this.tooltip.classList.add('hidden');
@@ -517,7 +521,8 @@ export class Hud {
       return;
     }
     bar.className = '';
-    if (m.kind === 'move') bar.innerHTML = '<b>Move:</b> left-click where they should go. Faster without the button: just right-click. <span class="muted">Esc to cancel</span>';
+    if (m.kind === 'signal') bar.innerHTML = `<b>${m.signal === 'auto' ? 'Signal' : SIGNAL_WORDS[m.signal]}:</b> left-click the spot, on the map or the minimap. Your partner sees it. <span class="muted">Right-click or Esc to cancel</span>`;
+    else if (m.kind === 'move') bar.innerHTML = '<b>Move:</b> left-click where they should go. Faster without the button: just right-click. <span class="muted">Esc to cancel</span>';
     else if (m.kind === 'rally') bar.innerHTML = '<b>Rally point:</b> left-click where new soldiers should go. Faster without the button: just right-click. <span class="muted">Esc to cancel</span>';
     else if (m.kind === 'attack') bar.innerHTML = '<b>Attack-move:</b> left-click the ground or minimap. They fight anything on the way. <span class="muted">Right-click or Esc to cancel</span>';
     else if (m.kind === 'build') bar.innerHTML = `<b>Place ${STRUCT_STATS[m.struct].name}:</b> left-click a valid spot (green). Shift-click to place several. <span class="muted">Right-click or Esc to cancel</span>`;
@@ -787,6 +792,7 @@ export class Hud {
       this.el.fps.textContent = `${g.fps.toFixed(0)} fps · frame ${g.frameMs.toFixed(1)}ms · sim ${g.simMs.toFixed(1)}ms`;
     }
     this.board.update();
+    this.team.update();
     this.renderConsole();
     this.updateTips(since);
     this.hover.update(since);

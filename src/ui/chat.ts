@@ -81,6 +81,11 @@ export class ChatBox {
     return this.root.classList.contains('open');
   }
 
+  /** True when the player no longer wants to hear from this seat. */
+  mutes(seat: number): boolean {
+    return this.muted.has(seat);
+  }
+
   /** A match begins (`host`) or is put away (null). */
   start(host: ChatHost | null): void {
     this.host = host;

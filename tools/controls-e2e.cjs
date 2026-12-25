@@ -1,6 +1,6 @@
 // Plays with real mouse and key events and checks what every control does, and how fast the screen answers.
 // Usage: NODE_PATH=$(npm root -g) node tools/controls-e2e.cjs [url] [part ...]
-//   Parts: orders, speed. Without one, all of them run. Add ?renderer=three or ?renderer=2d to the url to pick the look.
+//   Parts: orders, signals, speed. Without one, all of them run. Add ?renderer=three or ?renderer=2d to the url to pick the look.
 const { chromium } = require('playwright');
 
 const args = process.argv.slice(2);
@@ -104,6 +104,53 @@ const PARTS = {
     await page.click(tab); s = await st(); check('a click on a tab selects its group', s.army > 0 && s.x === 150, s);
     await page.waitForTimeout(500);
     await page.click(tab); await page.click(tab); s = await st(); check('a double-click on it jumps there', s.x !== 150, s);
+  },
+
+  async signals({ page, press, st }) {
+    const last = () => page.evaluate(() => { const s = window.game.world.signals.at(-1); return s && { ...s, n: window.game.world.signals.length, shown: window.game.signals.list.length }; });
+    const alt = async (sx, sy, drag) => {
+      await page.mouse.move(sx, sy); await page.keyboard.down('Alt'); await page.mouse.down();
+      if (drag) { await page.waitForTimeout(250); await page.mouse.move(sx + drag[0], sy + drag[1], { steps: 3 }); }
+      const wheel = await page.evaluate(() => !document.getElementById('signal-wheel').hidden);
+      await page.mouse.up(); await page.keyboard.up('Alt'); await page.waitForTimeout(120);
+      return { ...(await last()), wheel };
+    };
+    const foe = await page.evaluate(() => {
+      const g = window.game, w = g.world;
+      const s = w.structures.find((q) => q.alive && q.type === 0 && !w.allied(q.owner, 0));
+      for (let i = 0; i < 6; i++) w.spawnUnit(0, 0, s.x - 14, s.y + i * 2).hold = true; // sees it
+      g.lookAt(s.x, s.y);
+      return { x: s.x, y: s.y, id: s.id };
+    });
+    await page.waitForTimeout(300);
+    const at = (x, y) => page.evaluate(([a, b]) => window.at(a, b), [x, y]);
+    let s = await alt(...(await at(foe.x, foe.y)));
+    check('Alt and a click on an enemy bunker says attack, without a menu', s.kind === 'attack' && s.struct === foe.id && !s.wheel && s.shown > 0, s);
+    check('and selects nothing', (await st()).army === 0, await st());
+    s = await alt(640, 250, [-70, 4]);
+    check('holding it and dragging left says defend', s.kind === 'defend' && s.wheel, s);
+    await page.waitForTimeout(6000); // at most four in eight seconds of the match
+    const [mx, my] = await page.evaluate(() => { const g = window.game; const r = document.getElementById('minimap').getBoundingClientRect(); return [r.x + (window.home.x / 200) * r.width, r.y + (window.home.y / 200) * r.height]; });
+    const before = await st();
+    s = await alt(mx, my);
+    check('on your own bunker on the minimap it says defend, and the camera stays', s.kind === 'defend' && s.struct === await page.evaluate(() => window.home.id) && (await st()).x === before.x, s);
+    await page.click('#signals [data-signal="attack"]'); let t = await st();
+    check('the button waits for a spot', t.mode === 'signal' && t.bar, t);
+    await page.mouse.click(...(await at(foe.x + 6, foe.y))); await page.waitForTimeout(120); s = await last(); t = await st();
+    check('and one click gives the signal', s.kind === 'attack' && s.struct === foe.id && t.mode === 'normal', [s, t]);
+    await page.waitForTimeout(3000);
+    await press('Alt+g'); t = await st(); check('Alt+G waits for a spot too', t.mode === 'signal', t);
+    await press('Escape'); t = await st(); check('Esc drops it', t.mode === 'normal' && !t.paused, t);
+    // out of sight: a badge at the edge, which jumps there
+    await page.evaluate(() => { const g = window.game; g.lookAt(window.home.x, window.home.y); g.world.issue({ t: 'signal', player: 1, kind: 'look', x: 100, y: 100 }); });
+    await page.waitForTimeout(400);
+    const edge = await page.evaluate(() => window.game.signals.list.find((m) => m.from === 1)?.edge);
+    if (edge) await page.mouse.click(edge.x, edge.y);
+    await page.waitForTimeout(100); t = await st();
+    check('a click on a badge at the edge of the screen goes there', !!edge && Math.hypot(t.x - 100, t.y - 100) < 3, [edge, t]);
+    await page.evaluate(() => { const w = window.game.world; for (const p of w.players) if (p.id && w.allied(p.id, 0)) p.alive = false; });
+    await page.waitForTimeout(250);
+    check('without a partner the buttons are gone', await page.evaluate(() => getComputedStyle(document.getElementById('signals')).display === 'none'), null);
   },
 
   async speed({ page, st }) {

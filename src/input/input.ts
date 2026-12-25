@@ -1,6 +1,9 @@
 import type { Game } from '../game';
 import { actionFor, keyFor, keyName } from '../settings/keys';
 import { cameraSpeed, edgeScroll, zoomSpeed } from '../settings/list';
+import { uiScale } from '../settings/uiScale';
+import type { SignalKind } from '../sim/entities';
+import { SIGNAL_STYLE } from '../team/draw';
 
 const EDGE = 14; // px from the window edge that triggers edge scrolling
 const PAN_SPEED = 900; // px per second
@@ -12,7 +15,9 @@ const DOUBLE_TAP = 350; // ms
 export type Mode =
   | { kind: 'normal' }
   | { kind: 'move' | 'attack' | 'patrol' | 'rally' | 'load' | 'repair' | 'nuke' }
-  | { kind: 'build'; struct: number };
+  | { kind: 'build'; struct: number }
+  /** Points the partner at a spot. `auto` goes by what is there. */
+  | { kind: 'signal'; signal: SignalKind | 'auto' };
 
 /** Who has to stay selected while an order waits. The order ends with them. */
 const NEEDS: Record<Mode['kind'], (g: Game) => boolean> = {
@@ -25,13 +30,14 @@ const NEEDS: Record<Mode['kind'], (g: Game) => boolean> = {
   build: (g) => g.selectionHasBuilder(),
   repair: (g) => g.selectionHasBuilder(),
   nuke: (g) => g.selectionHasBuilder(),
+  signal: (g) => g.canSignal,
 };
 
 /** Orders that can be aimed on the minimap. With the others a click there still moves the camera. */
-const ON_MINIMAP = new Set<Mode['kind']>(['move', 'attack', 'patrol', 'rally', 'nuke']);
+const ON_MINIMAP = new Set<Mode['kind']>(['move', 'attack', 'patrol', 'rally', 'nuke', 'signal']);
 
 /** Orders that end after one click, even with Shift. */
-const ONCE = new Set<Mode['kind']>(['repair', 'nuke']);
+const ONCE = new Set<Mode['kind']>(['repair', 'nuke', 'signal']);
 
 const SELECT: Record<string, (g: Game) => void> = {
   army: (g) => g.selectArmy(),
@@ -56,6 +62,8 @@ export class Input {
   /** Shift has kept the current order going for another target. */
   private chained = false;
   private lastGroup = { id: '', at: 0 };
+  /** Where Alt and the left button were pressed: a signal that waits for the button to be let go. */
+  private pointing: { x: number; y: number } | null = null;
 
   constructor(game: Game, canvas: HTMLCanvasElement, minimap: HTMLCanvasElement) {
     this.game = game;
@@ -64,12 +72,14 @@ export class Input {
     window.addEventListener('keydown', (e) => this.onKeyDown(e));
     window.addEventListener('keyup', (e) => {
       this.keys.delete(keyName(e));
+      if (e.key === 'Alt' && this.game.playing) e.preventDefault(); // on Windows it would move the focus to the browser's menu
       if (e.key === 'Shift') this.endChain();
       if (actionFor('global', keyName(e)) === 'board') this.game.hud?.board.peek(false);
     });
     window.addEventListener('blur', () => {
       this.keys.clear();
       this.endChain();
+      this.dropDrag();
       this.game.hud?.board.peek(false);
     });
     window.addEventListener('mousemove', (e) => {
@@ -77,6 +87,7 @@ export class Input {
       this.mouseY = e.clientY;
       this.mouseInside = true;
       if (!(e.buttons & 1)) this.dropDrag(); // the button was released where we could not see it
+      if (this.pointing) this.game.hud?.team.wheel.move(e.clientX, e.clientY);
       if (this.mmDragging) this.minimapJump(e);
       if (this.boxStart) {
         const dx = Math.abs(e.clientX - this.boxStart.x);
@@ -119,6 +130,7 @@ export class Input {
     if (!this.game.playing) return;
     const [wx, wy] = this.minimapWorld(e);
     if (e.button === 0) {
+      if (e.altKey && this.point(e, wx, wy)) return;
       if (ON_MINIMAP.has(this.mode.kind)) return this.aim(wx, wy, e.shiftKey, true);
       this.mmDragging = true;
       this.minimapJump(e);
@@ -136,6 +148,9 @@ export class Input {
     const wx = this.game.cam.wx(e.clientX);
     const wy = this.game.cam.wy(e.clientY);
     if (e.button === 0) {
+      const far = this.game.signals.edgeAt(e.clientX, e.clientY, SIGNAL_STYLE.clickReach * uiScale());
+      if (far) return this.game.lookAt(far.x, far.y);
+      if (e.altKey && this.point(e, wx, wy)) return;
       if (this.mode.kind !== 'normal') return this.aim(wx, wy, e.shiftKey, false);
       this.boxStart = { x: e.clientX, y: e.clientY };
       this.box = null;
@@ -147,6 +162,12 @@ export class Input {
 
   private onMouseUp(e: MouseEvent): void {
     this.mmDragging = false;
+    if (e.button === 0 && this.pointing) {
+      const { x, y } = this.pointing;
+      this.pointing = null;
+      this.game.signal(this.game.hud?.team.wheel.release() ?? 'auto', x, y);
+      return;
+    }
     if (e.button !== 0 || !this.boxStart) return;
     const start = this.boxStart;
     this.boxStart = null;
@@ -166,6 +187,17 @@ export class Input {
   private dropDrag(): void {
     this.mmDragging = false;
     this.box = this.boxStart = null;
+    this.pointing = null;
+    this.game.hud?.team.wheel.cancel();
+  }
+
+  /** Alt and the left button: the start of a signal. False when nobody would see it. */
+  private point(e: MouseEvent, x: number, y: number): boolean {
+    if (!this.game.canSignal) return false;
+    this.setMode({ kind: 'normal' });
+    this.pointing = { x, y };
+    this.game.hud?.team.wheel.press(e.clientX, e.clientY);
+    return true;
   }
 
   // ------------------------------------------------------------------ orders that wait for a target
@@ -212,6 +244,9 @@ export class Input {
         return g.commandRepair(x, y);
       case 'nuke':
         return g.commandNuke(x, y);
+      case 'signal':
+        g.signal(m.signal, x, y);
+        return true;
       default:
         return false;
     }
@@ -244,6 +279,13 @@ export class Input {
       if (g.hud?.closeOverlays()) return;
       if (this.mode.kind !== 'normal' && !g.paused) this.setMode({ kind: 'normal' });
       else g.togglePause();
+      return;
+    }
+    if (key === 'Alt' && g.playing) e.preventDefault(); // on Windows it would move the focus to the browser's menu
+    if (e.altKey && e.code === 'KeyG' && g.playing && !g.hud?.screenOpen && g.canSignal) {
+      // StarCraft II's key for a ping. By its place on the keyboard, because with Alt a Mac types another letter
+      e.preventDefault();
+      this.setMode({ kind: 'signal', signal: 'auto' });
       return;
     }
     if (!g.playing || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;

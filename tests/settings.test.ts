@@ -167,7 +167,7 @@ describe('color-blind friendly player colors', () => {
 
 it('sizes HUD styles by the HUD box, not the window, so the interface size setting reaches them', async () => {
   const { readFileSync } = await import('node:fs');
-  for (const file of ['src/style.css', 'src/settings/settings.css', 'src/tutorial/tutorial.css']) {
+  for (const file of ['src/style.css', 'src/settings/settings.css', 'src/tutorial/tutorial.css', 'src/ui/scoreboard.css', 'src/team/team.css']) {
     const css = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     expect(css.match(/\d(vw|vh)\b|@media[^{]*(width|height)/g), `${file}: use cqw, cqh and @container hud`).toBeNull();
   }

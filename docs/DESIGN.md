@@ -131,6 +131,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-25: Partners can point at things: attack here, defend here, look, on my way, pull back, with StarCraft II's keys (Alt and a click, Alt+G) and two badges above the minimap. Signals are orders of the match, so they work the same online. A computer partner answers them, joins your army before it attacks, asks for help and announces its own attacks. AI against AI matches are unchanged. See `design/controls.md` and `design/ai.md`. (Partner thread.)
 - 2026-12-25: The scoreboard shows one score per player, best first, like the original: no panel, no bunker or kill counts. A small button or Tab minimizes it. Noah asked. [visuals/hud.md](visuals/hud.md#scoreboard). (Scoreboard thread)
 - 2026-12-25: Two fresh test players won their first Easy team match in about 20 minutes on the clock. Tips now say to wait for a full army before the first attack, promise nothing about the partner that is not true, and suggest another plan only after armies lost in a row. Details in [design/onboarding.md](design/onboarding.md). (First match thread.)
 - 2026-12-25: The resources at the top right lost their background, the nuke count (it stands on the Builder's nuke button, like in the original) and the yellow "full" color, and no longer change size. New HUD aim: an invisible interface that shows only what is needed at that moment. Guide: [visuals/hud.md](visuals/hud.md). (Noah.)

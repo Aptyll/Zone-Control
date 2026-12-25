@@ -554,6 +554,7 @@ export const SIGNAL = {
   burst: 4, // at most this many from one player...
   per: 8, // ...in this long
   snap: TILE / 2, // a signal this close to a building's wall is about that building
+  foe: 4, // a click this close to an enemy soldier means attack
   keep: 60, // the match remembers a signal this long
 };
 

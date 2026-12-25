@@ -1,4 +1,5 @@
 import { UT, type UnitType } from '../config';
+import type { SignalKind } from '../sim/entities';
 
 /**
  * Procedural sound effects using the Web Audio API. No audio files.
@@ -224,6 +225,14 @@ export class Sfx {
     if (!this.gate('alert', 3)) return;
     this.tone(740, 0.15, 'square', 0.06);
     this.tone(740, 0.15, 'square', 0.06, undefined, 0.22);
+  }
+
+  /** Two notes for a signal between partners. The interval says which one: up to attack, down to defend. */
+  signal(kind: SignalKind): void {
+    if (!this.gate('signal', 0.15)) return;
+    const [a, b] = { look: [988, 988], attack: [659, 988], defend: [784, 523], going: [784, 1047], retreat: [659, 440] }[kind];
+    this.tone(a, 0.12, 'triangle', 0.09);
+    this.tone(b, 0.26, 'triangle', 0.09, undefined, 0.11);
   }
 
   eliminated(): void {

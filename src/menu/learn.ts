@@ -24,6 +24,7 @@ export const controls = (online = false): string => withKeys(`
     <div>{left} {right} {up} {down} / screen edge / minimap: camera</div>
     <div><b>Mouse wheel</b> Zoom</div>
     <div><b>Minimap right-click</b> Order there</div>
+    <div><kbd>Alt</kbd> + <b>click</b> Show your partner where to attack or defend. Hold and drag for more</div>
     <div>{board} Scoreboard, or next unit type. <kbd>Esc</kbd> ${online ? 'Menu' : 'Pause'}, {mute} Mute</div>
     <div><kbd>F3</kbd> Frame rate</div>
   </div>
