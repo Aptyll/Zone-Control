@@ -58,7 +58,7 @@ Built in `src/menu/` ([menus.md](menus.md)).
 
 **Why did I lose those soldiers?** (`FightWatch` in `src/ui/coach.ts`, numbers in `COACH`.) After a fight that went badly, one sentence names the most likely reason: a nuke, your own nuke, walking instead of attacking, outnumbered (with both counts), fighting beside an enemy bunker, a stronger soldier type, missing upgrades, or two teams at once. It uses only enemies the player could see, so it never leaks what the fog hides. It is a rule of thumb, not an analysis: it can pick the second most important reason.
 
-**The goal** is said where a new player learns the game, not in the HUD: in the first step of the tutorial, on the "How to play" page, and in one tip in the opening seconds that flashes the enemy corners on the minimap. The line at the top of the screen that repeated it all match long is gone (Noah, 2026-12-25: "redundant for good players").
+**The goal** is said where a new player learns the game, not in the HUD: in the first step of the tutorial, on the "How to play" page, over the arena when one of the first three matches opens ([menus.md](menus.md#the-opening-of-a-match)), and in one tip in the opening seconds that flashes the enemy corners on the minimap. The line at the top of the screen that repeated it all match long is gone (Noah, 2026-12-25: "redundant for good players").
 
 **Rest the mouse on something** (`src/ui/hover.ts`): floor symbols say which soldiers a bunker there makes; enemy soldiers, buildings, crystals, the watchtower and the corner bay each explain themselves in a sentence. While placing, a warning appears for a bunker close to enemies and for a nuke that would hit your own side.
 

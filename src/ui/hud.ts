@@ -250,6 +250,7 @@ export class Hud {
   screen(html: string): HTMLElement {
     this.menu.close();
     this.match.close();
+    this.g.intro?.cut();
     this.stopEnd();
     this.el.overlay.className = 'screen';
     this.el.overlay.innerHTML = html;
@@ -324,6 +325,7 @@ export class Hud {
     const over = winner >= 0;
     this.endShown = true;
     this.match.close();
+    this.g.intro?.cut();
     if (won) this.g.audio?.victory();
     else if (!this.elimShown) this.g.audio?.defeat();
     this.elimShown = true;
@@ -363,7 +365,7 @@ export class Hud {
 
   /** A menu or a full screen card covers the match, so orders must not reach it. */
   get screenOpen(): boolean {
-    return this.match.isOpen || this.el.overlay.className !== 'hidden';
+    return this.match.isOpen || !!this.g.intro?.showing || this.el.overlay.className !== 'hidden';
   }
 
   onRestart(): void {
@@ -431,7 +433,7 @@ export class Hud {
 
   private updateTips(dt: number): void {
     const on = tipsSetting.value && !this.g.scenario?.hidesTips && !this.endShown;
-    if (on && !this.g.paused) this.tips.update(dt, this.g.world);
+    if (on && !this.g.paused && !this.g.intro?.showing) this.tips.update(dt, this.g.world);
     const tip = on ? this.tips.current : null;
     this.el.hint.classList.toggle('hidden', !tip);
     if (tip !== this.tipShown) {

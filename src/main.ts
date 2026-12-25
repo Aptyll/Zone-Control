@@ -7,6 +7,7 @@ import './style.css';
 import { Sfx } from './audio/sfx';
 import { onCollectionChange, startCollection } from './collection';
 import { Game } from './game';
+import { Intro } from './menu/intro';
 import { showBench } from './perf/bench';
 import { startMilestones } from './profile/reached';
 import { MatchRecorder } from './profile/recorder';
@@ -32,7 +33,9 @@ game = new Game(canvas, minimap, {
 });
 game.audio = new Sfx();
 game.recorder = new MatchRecorder(game);
-game.hud = new Hud(game, document.getElementById('hud')!);
+const hud = document.getElementById('hud')!;
+game.hud = new Hud(game, hud);
+game.intro = new Intro(game, hud);
 new PerfPanel(game);
 game.loading = loading;
 startMilestones();
