@@ -35,20 +35,19 @@ def load(path):
     return turn(a[:, 0:3]), turn(a[:, 3:6]), a[:, 6:9], a[:, 9].round().astype(int)
 
 
-def model(s, path, slit=.16):
+def model(s, path):
     at, normal, color, kind = load(path)
     n = len(at)
     me = bpy.data.meshes.new('building')
     me.from_pydata(at.tolist(), [], np.arange(n).reshape(-1, 3).tolist())
     paint = kind == PAINT
     lamp = np.isin(kind, (TEAM_LIGHT, METER))
-    lit = np.isin(kind, (LIGHT, SLIT)) | lamp
+    lit = np.isin(kind, (LIGHT, SLIT)) | lamp  # it is dark behind the slits
     look = np.where(paint[:, None], .62, color)
     look[lit] = 0
     glow = np.zeros_like(color)
     glow[kind == LIGHT] = color[kind == LIGHT]
     glow[lamp] = color[lamp] * .75
-    glow[kind == SLIT] = np.array(materials.lin('#e08a3a')[:3]) * slit
     team = np.stack([paint | lamp, np.zeros(n), paint], 1).astype(np.float32)  # red: takes the player color, blue: varnish
     for name, v in (('look', look), ('glow', glow), ('team', team)):
         rgba = np.concatenate([v, np.ones((n, 1), np.float32)], 1).astype(np.float32)
@@ -98,7 +97,7 @@ def main():
         s = preview.reset()
         s.view_settings.look, s.view_settings.exposure = portrait.LOOK, portrait.EXPOSURE
         to_matte, to_mask = model(s, f'{a.shapes}/{name}.f32')
-        portrait.lights(s, S['at'], S['width'], S['az'], S['el'])
+        portrait.lights(s, S['at'], S['width'], S['az'], S['el'], portrait.WHOLE)
         preview.VIEWS['portrait'] = (S['az'], S['el'])
         preview.camera(s, 'portrait', Vector(S['at']), S['width'])
         portrait.sheet(s, to_matte, to_mask, a.res, a.spp, f'{a.out}/{name}.webp', shade=False)

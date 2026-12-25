@@ -38,17 +38,22 @@ Every number is in `style.ts`. All of it is view-only: the simulation never know
 
 ## Portraits
 
-`python portrait.py [unit ...] --spp 40` in `art/forge/units` renders the console pictures of the units to `public/forge/units/portraits/<unit>.webp`, each in three to four minutes on two processor cores (`--res 200 --spp 12` shows what it will look like in 20 seconds). Pose, crop and camera are per unit in `SHOTS`. Each file is two squares side by side: the unit in neutral paint, and a mask of how much of each pixel takes the player's color. The browser tints it once per color, so one file serves every team and the color-blind friendly set. Render again after changing a model. The Howitzer's comes from its shipped model and baked maps, so render it again after the siege tank is rebuilt.
+`python portrait.py [unit ...] --spp 56` in `art/forge/units` renders the console pictures of the units to `public/forge/units/portraits/<unit>.webp`, each in about a minute and a half on four processor cores (`--res 256 --spp 16 --out /tmp/draft` shows what it will look like in 15 seconds). Pose, crop and camera are per unit in `SHOTS`. Each file is two squares side by side: the unit in neutral paint, and a mask of how much of each pixel takes the player's color. The browser tints it once per color, so one file serves every team and the color-blind friendly set. Render again after changing a model. The Howitzer's comes from its shipped model and baked maps, so render it again after the siege tank is rebuilt.
 
 What makes them look good at 148 pixels, from many tries:
 
-- **Light.** One warm lamp high on the left like the hall's, a cool edge from behind on the other side, and very little from the front (`LAMPS`). The lamps hang relative to the picture and grow with it, so units and buildings are lit alike.
+- **A face.** People look for eyes first, so every picture is a head, close up, and the first thing in it is what the soldier looks through. The models of the game have only a glowing slit there, which is enough from above. Up close each gets a real one (`if B.fine == 1: … else: …` in its script): a wide pane and a breathing mask for the Trooper, a pane like a beak for the Raider, a heavy helmet with a jaw for the Brute, two lenses for the Sniper, a visor under the hat for the Builder. The parts for that are `visor`, `lens`, `plate` and `studs` in `kit.py`. The Brute's head is also much larger than in the game (`head`), where it drowns between the shoulders.
+- **Glass mirrors the hall**: dark below, a sharp horizon, a bright ceiling (`PANE`). It mirrors it as if nothing stood in the way, or the brim of a helmet would leave the pane black. It takes a little of the player's color.
+- **One side of a face is lit**, by one warm lamp hanging beside it, and the other is not, but for a cool edge (`FACE`). Light from the front made toys of them. A vehicle and buildings have the lamp above them (`WHOLE`). The lamps hang relative to the picture and grow with it.
+- **Polished metal needs something to mirror**, so it sees a bright band that lights nothing else (`MIRROR`).
 - **Highlights stay white.** What the paint only mirrors is left out of the mask, so it keeps the color of the lamp instead of the player's. Without that the paint looks like plastic.
-- **Glass is dark** and mirrors the bright ceiling: visors and lenses are lit above and nearly black below (`PANE`).
-- **Finer models.** The units are built again with three times the segments and round bevels (`fine` in `kit.py`), so a helmet is round and every edge catches the light. The Builder also gets a face, because the brim of its hat hides the visor from close by.
+- **Finer models.** The units are built again with three times the segments and round bevels (`fine` in `kit.py`), so a helmet is round and every edge catches the light. The models in the game stay as they are.
+- **No brown.** Exhausts and tires are brown up close, which looks rusty, so they turn gray (`FINISH`, and `howitzer()`).
 - **The face stands in the upper half**, because the name covers the lower quarter.
 
 Buildings get the same treatment, with the same lamps and the same two squares: `npx tsx tools/building-shapes.ts /tmp/shapes` writes the shapes that the game builds in `src/render/three/arena/`, and `python portrait.py` in `art/forge/buildings` renders them to `public/forge/buildings/portraits/`. All six take about three minutes. The symbol on a bunker's roof is left out, because it depends on the tile.
+
+A soldier in a skin gets a picture from the 3D studio instead, with the same crop (`console` in `src/render/three/studio/style.ts`). It shows the model of the game, so it has no face and is plainer than these.
 
 ## Looking at them
 

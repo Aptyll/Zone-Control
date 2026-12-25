@@ -133,19 +133,25 @@ Everything in `src/ui/icons.ts` is **cut from metal**, like the slabs it stands 
 
 `src/ui/selection.ts` with `selection.css`, and the drawing of the marks in `roster.ts`. It sits below the tabs, is always exactly as wide as they are, and is gone when nothing is selected. There is no bar behind the console: the battlefield reaches the bottom of the screen.
 
+Whatever is selected, it is built the same way, so the eye learns it once: a slab begins with a **picture at the left**, one tab wide and without a frame, its **name on the same line at the top**, and below it what it is doing. The slab at the right holds its numbers, or what it works on.
+
 | Selected | Shown |
 | --- | --- |
 | An army | One block per kind, all the same width: picture, number, and the health of all together along the lower edge. With two kinds there is room for **one mark per soldier** as well. |
 | One kind | Picture, number and one mark per soldier in the shape of its floor symbol. The healthiest come first. A mark empties as its soldier gets hurt and turns yellow, then red, so only what needs attention has color. All marks have the same size, so more marks always means more soldiers. Beside it its numbers with what upgrades add in green, and what it is good and weak against. Both lists come from the unit stats (`matchups`), so they cannot go stale. |
-| One soldier | Health, its kills and rank, and what it is doing, in words that teach: "Moving: does not stop to fight". |
-| A bunker | Health, the kills of the soldiers inside, what it makes and when the next one is ready, and its seats: a dark shape is a free one. |
+| One soldier | Health, its kills and rank, and what it is doing, in words that teach: "Moving: does not stop to fight" (`doing.ts`). |
+| A Builder | At the right a picture of **what it builds, is on its way to build, or repairs**. It gets its color from the ground up as the work goes on, like the building on the board, with the percentage and the seconds that are left. Without a job its own numbers stand there. |
+| A bunker | Health, the kills of the soldiers inside, what it makes and when the next one is ready, how many are inside, and its seats: a dark shape is a free one. |
+| Another building | What it is good for, now that it stands ("Room for 5 more soldiers"), and its numbers. |
+| The upgrades (tab 4) | What all levels together add to infantry and to buildings (`sums.ts`). The one under the mouse shows in green what it adds after the next level. |
 | Somebody else's | A click on an enemy's or the partner's soldier or building ([controls.md](../design/controls.md#looking-at-somebody-elses)). Everything is in the color of its owner, with a thin edge around the panel, so nobody takes it for their own. In place of what it is doing comes one line that says what it means for the player (`sumUp` in `strength.ts`): "10 of them fight like 13 of your Troopers", "Makes Raiders. Destroy it for 500 minerals". The upgrades of both sides are in that number. How often it is right: [balance-testing.md](../design/balance-testing.md#what-the-interface-says-about-strength). |
 | Several buildings | Their pictures with name, health and what is going on. More of them than there are tabs go into two rows, and more than four times as many into three, with only picture and health. |
 
 - **Kills and rank** stand under the health of a single soldier, as in StarCraft II, for enemies too. Ranks are in `src/ui/ranks.ts` and change nothing in a fight. A sentry turret and a bunker show kills without a rank.
 - Every picture is a button. With several kinds or buildings a click keeps only that one, and with only one it shows where they are. The card at the mouse says which.
 - It is only rebuilt when it has to show something else. Numbers, health and marks change in place, so a click never lands on an element that was just replaced. Kinds carry `data-type`, buildings `data-struct`.
-- What the upgrades add shows in the numbers of one kind of soldier. The levels themselves are on tab 4, so they are not repeated here.
+- A number that only upgrades bring, such as healing, is not there at zero.
+- A building under construction is dark from the top down to how far it has come, wherever its picture shows.
 - The kind comes first and whose it is small behind it. Where there is no room the name of the player is cut, never the kind.
 - Every block looks at its own width (container queries): where there is no room beside the picture, name and number go on top of it. The picture, the number of soldiers and a health bar always stay.
 
@@ -198,7 +204,7 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 | Colors, slabs, plates, console, screens | `src/style.css` (variables at the top) |
 | Main menu | `src/menu/menu.css`, see [menus.md](../design/menus.md) |
 | Tutorial panel | `src/tutorial/tutorial.css` |
-| Selection panel | `src/ui/selection.ts`, `src/ui/selection.css`, `src/ui/roster.ts`, `src/ui/strength.ts` |
+| Selection panel | `src/ui/selection.ts`, `src/ui/selection.css`. What somebody is doing: `src/ui/doing.ts`, marks: `src/ui/roster.ts`, upgrades: `src/ui/sums.ts`, enemies: `src/ui/strength.ts` |
 | Tabs | `src/ui/tabs.ts`, `src/ui/tabs.css` |
 | Command card | `src/ui/card.ts`, `src/ui/buttons.ts`, `src/ui/buttons.css` |
 | Tooltips | `src/ui/tooltip.ts` |

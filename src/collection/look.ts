@@ -29,7 +29,7 @@ export function skinPicture(game: Game, unit: SkinUnit, finish: string | undefin
     const sharp = sharpness();
     const size = [Math.round(width * sharp), Math.round(height * sharp)] as const;
     const key = [unit, finish, myColor(), ...size, face].join();
-    if (!taken.has(key)) taken.set(key, studio.picture(unit, finish, myColor(), ...size, face));
+    if (!taken.has(key)) taken.set(key, studio.picture(unit, finish, myColor(), ...size, face ? 'face' : 'body'));
     el.append(taken.get(key)!);
     return el;
   }
@@ -47,8 +47,8 @@ export function skinPicture(game: Game, unit: SkinUnit, finish: string | undefin
 const drafted = new Map<string, HTMLCanvasElement>();
 
 /**
- * A soldier of this player for the console, `size` HUD pixels high: its portrait, or how it looks in the skin that its
- * owner chose. That one is twice as wide, because it brings its own backdrop and has to fill a wide frame, too.
+ * A soldier of this player for the console, `size` HUD pixels square: its portrait, or how it looks in the skin that its
+ * owner chose.
  */
 export function soldierPicture(game: Game, type: UnitType, owner: number, size: number): HTMLCanvasElement {
   const color = TEAM[owner];
@@ -60,8 +60,8 @@ export function soldierPicture(game: Game, type: UnitType, owner: number, size: 
   const key = [unit, finish, color, px].join();
   let c = drafted.get(key);
   if (!c) {
-    drafted.set(key, (c = studio.picture(unit, finish, color, px * 2, px, true)));
-    c.style.cssText = `width:${size * 2}px;height:${size}px`;
+    drafted.set(key, (c = studio.picture(unit, finish, color, px, px, 'console')));
+    c.style.cssText = `width:${size}px;height:${size}px`;
   }
   return c;
 }

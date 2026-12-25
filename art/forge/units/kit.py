@@ -245,6 +245,77 @@ class Builder:
             tmp.faces.new((q[0], q[1], q[3], q[2]))
         self._commit(bone, tmp, mat, trs(at, r), bevel, 2, side)
 
+    def visor(self, bone, rad, half, top, low, at=(0, 0, 0), sy=1.0, bulge=.012, lean=0.0, nose=0.0, ends=0.3, rim=.012, beak=0.0, frame='metal'):
+        """The face of a soldier in a picture from close up: a pane of mirror glass in a frame, curved around the face and,
+        by `bulge`, from top to bottom, so that it shows the hall upside and down. It reaches `half` degrees to both sides at
+        the radius `rad`, from `low` to `top`. Its lower edge is set back by `lean` and lifted by `nose` in the middle, and
+        toward the sides it gets lower by the share `ends`. `beak` draws it out to a point in front."""
+        rows = 4 * self.fine
+        for mat, more, out in ((frame, rim, -.004), ('glow', 0, 0)):
+            rings = []
+            n = 14 * self.fine
+            wide = half + math.degrees(more / rad)
+            for i in range(n + 1):
+                a = -wide + 2 * wide * i / n
+                k = abs(a) / wide
+                shut = ends * (top - low) / 2 * max(0, (k - .55) / .45) ** 1.6
+                hi, lo = top + more - shut, low - more + shut + nose * max(0, 1 - k / .30) ** 1.2
+                c, s = math.cos(math.radians(a)), math.sin(math.radians(a)) * sy
+                point = 1 + beak * max(0, c) ** 6
+                front = []
+                for j in range(rows + 1):
+                    t = j / rows
+                    r = rad + out - lean * t + bulge * (1 - (2 * t - 1) ** 2)
+                    front.append((r * c * point, r * s, hi + (lo - hi) * t))
+                deep = rad - lean - .05
+                rings.append(front + [(deep * c * point, deep * s, lo), (deep * c * point, deep * s, hi)])
+            self.loft(bone, rings, mat, at=at, bevel=0 if mat == 'glow' else .003, around=False, along=False)
+
+    def lens(self, bone, rad, at, axis='x', side=1, frame='metal'):
+        """A round lens in a picture from close up: domed mirror glass in a ring."""
+        dome = [(rad * .5 * math.sin(a), rad * math.cos(a)) for a in (math.pi / 2 * k / 9 for k in range(9))]
+        self.lathe(bone, dome, 'glow', axis=axis, n=20, at=at, side=side)
+        self.lathe(bone, [(-.02, rad * 1.24), (.006, rad * 1.24), (.010, rad * 1.16), (.010, rad * 1.02), (-.02, rad * 1.02)], frame, axis=axis, n=20, at=at, side=side)
+
+    def _on(self, bone, az, z, far=.8):
+        """The outermost point of a bone at an angle around it and a height, and which way the surface looks there."""
+        a = math.radians(az)
+        d = Vector((math.cos(a), math.sin(a), 0))
+        hit, normal = BVHTree.FromBMesh(self.bm[bone]).ray_cast(d * far + Vector((0, 0, z)), -d, far)[:2]
+        return hit, normal
+
+    def studs(self, bone, spots, rad=.008, mat='steel'):
+        """Small round bolts for pictures from close up, at (angle around the bone, height), standing on the surface."""
+        for az, z in spots:
+            hit, normal = self._on(bone, az, z)
+            if hit is None:
+                continue
+            q = normal.to_track_quat('Z', 'Y').to_matrix().to_4x4()
+            tmp = bmesh.new()
+            bmesh.ops.create_uvsphere(tmp, u_segments=14, v_segments=8, radius=rad)
+            tmp.transform(Matrix.Translation(hit) @ q @ Matrix.Diagonal((1, 1, .55, 1)))
+            self._commit(bone, tmp, mat, Matrix.Identity(4), 0)
+
+    def plate(self, bone, az, z, mat, lift=.007, cut=.3, side=1, bevel=.003):
+        """An extra plate for pictures from close up, bent to the surface under it: from one angle around the bone to another
+        and from one height to another, with cut corners."""
+        n, m = 10 * self.fine, 3 * self.fine
+        tree = BVHTree.FromBMesh(self.bm[bone])
+        rings = []
+        for i in range(n + 1):
+            u = i / n
+            a = math.radians(az[0] + (az[1] - az[0]) * u) * side
+            shut = cut * (z[1] - z[0]) * max(0, 1 - min(u, 1 - u) * 5)
+            d = Vector((math.cos(a), math.sin(a), 0))
+            outer, inner = [], []
+            for j in range(m + 1):
+                h = z[0] + shut + (z[1] - z[0] - 2 * shut) * j / m
+                hit, normal = tree.ray_cast(d * .8 + Vector((0, 0, h)), -d, .8)[:2]
+                outer.append(hit + normal * lift)
+                inner.append(hit - normal * .012)
+            rings.append(outer + inner[::-1])
+        self.loft(bone, rings, mat, bevel=bevel, around=False, along=False)
+
     def tube(self, bone, pts, rad, mat, n=8, side=1, detail=1, ribs=0):
         """Cable or hose along a smoothed polyline."""
         if detail and self.lod:

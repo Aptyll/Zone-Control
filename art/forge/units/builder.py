@@ -24,7 +24,7 @@ def model(B):
     # ---- torso: barrel chest
     B.chunk('torso', [(-0.02, .27, .38, .10), (.16, .32, .46, .12), (.36, .36, .56, .14), (.52, .30, .48, .14)], 'dark')
     B.chunk('torso', [(.10, .15, .34, .05), (.28, .20, .46, .07), (.46, .15, .42, .06)], 'paint', at=(.12, 0, 0), bevel=.016)
-    B.box('torso', (.03, .20, .07), 'glow', at=(.222, 0, .33), bevel=.008)
+    B.box('torso', (.03, .20, .07), 'glow' if B.fine == 1 else 'dark', at=(.222, 0, .33), bevel=.008)
     # fabricator pack: a wide flat deck, the shape that reads from above
     B.chunk('torso', [(.08, .24, .50, .06), (.20, .34, .66, .08), (.50, .34, .66, .08), (.58, .28, .58, .08)], 'metal', at=(-.33, 0, 0), bevel=.016)
     B.chunk('torso', [(0, .26, .54, .06), (.05, .22, .50, .06)], 'paint', at=(-.33, 0, .575), bevel=.012)
@@ -48,8 +48,8 @@ def model(B):
         B.box('head', (.02, .21, .05), 'glow', at=(.226, 0, .015), bevel=.006)
     else:  # from close by and below: the visor hangs under the brim, a breather under that, and three ribs run over the hard hat
         B.chunk('head', [(-.13, .09, .15, .03), (-.05, .12, .25, .04), (.03, .12, .28, .04)], 'dark', at=(.150, 0, 0), bevel=.012)
-        B.box('head', (.02, .215, .042), 'glow', at=(.214, 0, -.028), bevel=.006)
-        B.chunk('head', [(-.03, .05, .13, .02), (.03, .06, .15, .025)], 'metal', at=(.205, 0, -.092), bevel=.008)
+        B.visor('head', .222, 46, .004, -.074, at=(.012, 0, 0), sy=.92, bulge=.012, lean=.010)
+        B.chunk('head', [(-.03, .06, .15, .02), (.03, .07, .17, .025)], 'metal', at=(.195, 0, -.118), bevel=.008)
         for y in (-.085, 0, .085):
             r = math.sqrt(.235 ** 2 - y ** 2)
             hoop = [(r * math.cos(a), .04 + (r - .045 + abs(y) * .1) * math.sin(a)) for a in (math.pi * k / 12 for k in range(13))]

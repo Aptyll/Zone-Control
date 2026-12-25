@@ -13,42 +13,48 @@ from PIL import Image
 import materials, preview, rig
 
 OUT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../public/forge/units/portraits'))
-# where the camera looks, relative to a bone, how wide the picture is, and from where; +x is forward
+# where the camera looks, relative to a bone, how wide the picture is, and from where; +x is forward. `head`: how much larger the head is than in the game
 SHOTS = {
-    'trooper': dict(clip='idle', t=.0, yaw=-4, bone='head', at=(.02, -.01, -.19), width=.90, az=-32, el=3),
-    'raider': dict(clip='idle', t=.3, yaw=8, bone='head', at=(-.13, .05, -.20), width=.95, az=-36, el=5),
-    'brute': dict(clip='idle', t=.0, yaw=2, bone='head', at=(-.10, .13, -.40), width=1.72, az=-28, el=4),
-    'sniper': dict(clip='fire', t=.6, yaw=-16, bone='head', at=(.16, -.03, -.23), width=.95, az=-40, el=3),
-    'builder': dict(clip='idle', t=.0, yaw=-4, bone='head', at=(.0, -.01, -.20), width=1.0, az=-32, el=-3),
-    'howitzer': dict(frame=0, at=(.12, 0, .60), width=3.6, az=-40, el=13),
+    'trooper': dict(clip='idle', t=.0, yaw=-2, bone='head', at=(.05, -.01, -.13), width=.72, az=-34, el=-4),
+    'raider': dict(clip='idle', t=.3, yaw=4, bone='head', at=(-.02, .03, -.13), width=.78, az=-38, el=-2),
+    'brute': dict(clip='idle', t=.0, yaw=0, bone='head', at=(.0, .10, -.25), width=1.42, az=-34, el=-9, head=1.9),
+    'sniper': dict(clip='fire', t=.6, yaw=-16, bone='head', at=(.14, -.03, -.13), width=.80, az=-40, el=0),
+    'builder': dict(clip='idle', t=.0, yaw=-14, bone='head', at=(.03, -.01, -.13), width=.80, az=-34, el=-6),
+    'howitzer': dict(frame=0, at=(.21, .11, .60), width=3.6, az=-40, el=13),
 }
 # seen in the picture: how far to the right, up and toward the viewer a lamp hangs, and how large it is, in widths of the picture
-LAMPS = [
-    dict(at=(-2.4, 3.0, .8), size=(1.5, 1.5), power=500, color=(1, .92, .80)),    # the hall's lamp: warm, high on the left
-    dict(at=(3.0, 1.0, -2.2), size=(.7, 2.6), power=420, color=(.60, .77, 1)),    # a cool edge from behind on the right
-    dict(at=(-2.6, 1.4, -2.6), size=(.6, 2.2), power=160, color=(.66, .80, 1)),   # and a thinner one on the left
-    dict(at=(2.2, -.6, 3.4), size=(2.4, 2.4), power=30, color=(.62, .76, 1)),     # soft light from the viewer's side
+EDGES = [
+    dict(at=(3.0, 1.0, -2.2), size=(.7, 2.6), power=700, color=(.60, .77, 1)),    # a cool edge from behind on the right
+    dict(at=(-2.6, 1.4, -2.6), size=(.6, 2.2), power=300, color=(.66, .80, 1)),   # and a thinner one on the left
+    dict(at=(1.4, .6, 3.4), size=(.4, 3.0), power=30, color=(.74, .85, 1)),       # a narrow one from the viewer's side
 ]
-# what the hall looks like in polished metal, from the floor to the ceiling
-HALL = [(.35, (.012, .013, .016)), (.55, (.035, .042, .055)), (1, (.20, .25, .33))]
+WARM = (1, .93, .83)
+# the hall's lamp hangs beside a face, so one half of it is lit and the other is not, but over a vehicle or a building.
+# `hall`: how much light comes from the hall itself, from the floor to the ceiling
+FACE = dict(lamps=[dict(at=(-2.8, 1.8, .4), size=(.8, 1.6), power=760, color=WARM), *EDGES], hall=[(.35, (.004, .005, .006)), (.55, (.010, .012, .016)), (1, (.05, .065, .09))])
+WHOLE = dict(lamps=[dict(at=(-2.4, 3.0, .8), size=(1.5, 1.5), power=420, color=WARM), *EDGES], hall=[(.35, (.008, .010, .012)), (.55, (.020, .024, .032)), (1, (.08, .10, .14))])
+# what of the hall shows in polished metal
+MIRROR = [(.0, (.02, .024, .03)), (.40, (.03, .036, .046)), (.485, (.10, .12, .15)), (.505, (.62, .72, .84)), (.62, (.95, 1.05, 1.18)), (.85, (.30, .36, .45)), (1, (.16, .2, .26))]
 LOOK, EXPOSURE = 'AgX - High Contrast', .35
 FINE = 3  # times the segments of the models in the game
 FINISH = {
-    'paint': dict(rough=.42, wear=.9), 'dark': dict(col='#22252a'), 'metal': dict(col='#6b7480', metal=.75, rough=.36),
-    'steel': dict(rough=.25), 'white': dict(rough=.45),
+    'paint': dict(col='#a4a4a4', rough=.42, wear=.9), 'dark': dict(col='#22252a'), 'metal': dict(col='#6b7480', metal=.75, rough=.36),
+    'steel': dict(rough=.25), 'white': dict(rough=.45), 'heat': dict(col='#3a3d42'),
 }
-VARNISH = (.8, .24)  # how much clear coat lies on the paint, and how rough it is
-PANE = [(.12, .01), (.60, .22), (.97, .85)]  # light of visors, lenses and lamps from their lower edge to the upper one
+VARNISH = (1, .16)  # how much clear coat lies on the paint, and how rough it is
+# what visors, lenses and lamps show of the hall: a dark floor, a sharp horizon and a bright ceiling. By how far up they mirror, from straight down to straight up
+PANE = [(.0, .015), (.22, .04), (.27, .11), (.295, .95), (.42, .72), (.60, .34), (.76, .17), (1, .12)]
+PANE_COLOR = '#dcebfb'
 PANE_TINT = .38  # how much of the player color they take
 
 
-def lights(s, target, width, az, el):
-    """The lamps of every portrait, hung relative to the picture, so all units and buildings are lit alike."""
+def lights(s, target, width, az, el, light):
+    """The lamps of a picture (FACE or WHOLE), hung relative to it, so everything is lit alike."""
     az, el = math.radians(az), math.radians(el)
     near = Vector((math.cos(az) * math.cos(el), math.sin(az) * math.cos(el), math.sin(el)))
     right = Vector((-math.sin(az), math.cos(az), 0))
     up = near.cross(right)
-    for i, l in enumerate(LAMPS):
+    for i, l in enumerate(light['lamps']):
         d = bpy.data.lights.new(f'lamp{i}', 'AREA')
         d.shape = 'RECTANGLE'
         d.energy, d.color, (d.size, d.size_y) = l['power'] * width ** 2, l['color'], (v * width for v in l['size'])
@@ -60,13 +66,18 @@ def lights(s, target, width, az, el):
     w = s.world = bpy.data.worlds.new('hall')
     w.use_nodes = True
     N, L = w.node_tree.nodes, w.node_tree.links
-    at, split, height, ramp = (N.new(f'ShaderNode{n}') for n in ('TexCoord', 'SeparateXYZ', 'MapRange', 'ValToRGB'))
+    at, split, height, ray, mix = (N.new(f'ShaderNode{n}') for n in ('TexCoord', 'SeparateXYZ', 'MapRange', 'LightPath', 'Mix'))
     height.inputs[1].default_value = -1
+    mix.data_type = 'RGBA'
     L.new(at.outputs['Generated'], split.inputs[0])
     L.new(split.outputs[2], height.inputs[0])
-    L.new(height.outputs[0], ramp.inputs[0])
-    gradient(ramp, HALL)
-    L.new(ramp.outputs[0], N['Background'].inputs[0])
+    L.new(ray.outputs['Is Glossy Ray'], mix.inputs[0])
+    for stops, side in ((light['hall'], 6), (MIRROR, 7)):
+        ramp = N.new('ShaderNodeValToRGB')
+        gradient(ramp, stops)
+        L.new(height.outputs[0], ramp.inputs[0])
+        L.new(ramp.outputs[0], mix.inputs[side])
+    L.new(mix.outputs[2], N['Background'].inputs[0])
 
 
 def gradient(ramp, stops):
@@ -77,42 +88,22 @@ def gradient(ramp, stops):
         stop.position, stop.color = at, (*(col if isinstance(col, tuple) else (col,) * 3), 1)
 
 
-def glass(obs, mats):
-    """Visors, lenses and lamps as dark glass that mirrors the bright ceiling: every pane is lit above and dark below."""
-    for ob in obs:
-        me = ob.data
-        lit = [i for i, m in enumerate(me.materials) if m.name.startswith('glow')]
-        faces = [f for f in me.polygons if f.material_index in lit]
-        height = me.attributes.new('pane', 'FLOAT', 'POINT')
-        parent = {v: v for f in faces for v in f.vertices}
-
-        def root(v):
-            while parent[v] != v:
-                v = parent[v]
-            return v
-        for f in faces:
-            for v in f.vertices:
-                parent[root(v)] = root(f.vertices[0])
-        panes = {}
-        for v in parent:
-            panes.setdefault(root(v), []).append(v)
-        for pane in panes.values():
-            z = [(ob.matrix_world @ me.vertices[v].co).z for v in pane]
-            for v, h in zip(pane, z):
-                height.data[v].value = (h - min(z)) / max(max(z) - min(z), 1e-6)
+def glass(mats):
+    """Turns what glows in the game into mirrors. They show the hall as if nothing stood in the way, or a brim would leave a visor in the dark."""
     for m in mats:
         if not m.name.startswith('glow'):
             continue
         b, N, L = materials.CH[m.name]['bsdf'].node, m.node_tree.nodes, m.node_tree.links
-        for name, value in (('Base Color', materials.lin('#0b1016')), ('Metallic', 0), ('Specular IOR Level', .8), ('Roughness', .1),
-                            ('Emission Color', materials.lin('#dcecff'))):
+        for name, value in (('Base Color', materials.lin('#0b1016')), ('Metallic', 0), ('Specular IOR Level', .5), ('Roughness', .06), ('Emission Color', materials.lin(PANE_COLOR))):
             for l in list(b.inputs[name].links):
                 L.remove(l)
             b.inputs[name].default_value = value
-        height, ramp = N.new('ShaderNodeAttribute'), N.new('ShaderNodeValToRGB')
-        height.attribute_name = 'pane'
+        at, split, height, ramp = (N.new(f'ShaderNode{n}') for n in ('TexCoord', 'SeparateXYZ', 'MapRange', 'ValToRGB'))
+        height.inputs[1].default_value = -1
+        L.new(at.outputs['Reflection'], split.inputs[0])
+        L.new(split.outputs[2], height.inputs[0])
+        L.new(height.outputs[0], ramp.inputs[0])
         gradient(ramp, PANE)
-        L.new(height.outputs['Fac'], ramp.inputs[0])
         L.new(ramp.outputs[0], b.inputs['Emission Strength'])
 
 
@@ -146,8 +137,10 @@ def howitzer(s, frame, paint=None):
             t.image.colorspace_settings.name = 'Non-Color'
         return t
     color, orm, normal = tex('color', False), tex('orm', True), tex('normal', True)
-    split, bump = N.new('ShaderNodeSeparateColor'), N.new('ShaderNodeNormalMap')
-    L.new(color.outputs['Color'], bsdf.inputs['Base Color'])
+    split, bump, base = N.new('ShaderNodeSeparateColor'), N.new('ShaderNodeNormalMap'), N.new('ShaderNodeHueSaturation')
+    base.inputs['Saturation'].default_value = .35  # its tires are brown up close
+    L.new(color.outputs['Color'], base.inputs['Color'])
+    L.new(base.outputs[0], bsdf.inputs['Base Color'])
     L.new(orm.outputs['Color'], split.inputs[0])
     L.new(split.outputs[1], bsdf.inputs['Roughness'])
     L.new(split.outputs[2], bsdf.inputs['Metallic'])
@@ -164,7 +157,7 @@ def howitzer(s, frame, paint=None):
         coat.data_type, coat.blend_type = 'RGBA', 'MULTIPLY'
         coat.inputs[7].default_value = materials.lin(paint)
         L.new(mask.outputs[0], coat.inputs[0])
-        L.new(color.outputs['Color'], coat.inputs[6])
+        L.new(base.outputs[0], coat.inputs[6])
         L.new(coat.outputs[2], bsdf.inputs['Base Color'])
     for o in obs:
         if '__' in o.name:  # the coarser models for far away
@@ -223,8 +216,8 @@ def soldier(name, S):
     M = rig.solve(U.D, U.CLIPS[S['clip']][0](S['t']))
     W = Matrix.Rotation(math.radians(S['yaw']), 4, 'Z')
     for b, ob in obs.items():
-        ob.matrix_world = W @ M[b]
-    glass(obs.values(), mats)
+        ob.matrix_world = W @ M[b] @ Matrix.Scale(S.get('head', 1) if b == 'head' else 1, 4)
+    glass(mats)
     for m in mats:
         if m.name.startswith('paint'):
             b = materials.CH[m.name]['bsdf'].node
@@ -246,7 +239,7 @@ def main():
             target, (to_matte, to_mask) = Vector(S['at']), howitzer(s, S['frame'])
         else:
             target, to_matte, to_mask = soldier(name, S)
-        lights(s, target, S['width'], S['az'], S['el'])
+        lights(s, target, S['width'], S['az'], S['el'], WHOLE if name == 'howitzer' else FACE)
         preview.VIEWS['portrait'] = (S['az'], S['el'])
         preview.camera(s, 'portrait', target, S['width'])
         sheet(s, to_matte, to_mask, a.res, a.spp, f'{a.out}/{name}.webp')

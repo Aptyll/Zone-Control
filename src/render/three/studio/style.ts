@@ -59,7 +59,11 @@ export const STUDIO = {
   wall: {
     act: { near: '#262d36', far: '#07090c', reach: 0.8, up: 0.55 },
     picture: { near: '#4a5461', far: '#1d2228', reach: 0.75, up: 0.6 },
+    /** The light on a slab of the console, see .portrait in ui/selection.css. */
+    portrait: { near: '#434d57', far: '#1c2126', reach: 0.75, up: 0.6 },
   },
+  /** Brighter light for the portraits of the console, because they stand next to the rendered ones of the standard look. */
+  portrait: { sun: 3.2, fill: 5 },
   /** How much light the surroundings give, next to a match. */
   fill: 1.15,
   /** Size of the shadow map, and how many world units it covers. */
@@ -116,6 +120,15 @@ export const STUDIO = {
     sniper: { size: 0.95, up: 1.3, aside: 0, down: 2 },
     howitzer: { size: 2.9, up: 1.0, aside: 0.3, down: 9 },
     builder: { size: 1.35, up: 1.6, aside: 0, down: 4 },
+  } satisfies Record<SkinUnit, Framing>,
+  /** The same, framed like the portraits of the console (SHOTS in art/forge/units/portrait.py). */
+  console: {
+    trooper: { size: 0.74, up: 1.345, aside: 0, down: 2 },
+    raider: { size: 0.8, up: 1.355, aside: -0.04, down: 1 },
+    brute: { size: 1.3, up: 1.5, aside: 0, down: 2 },
+    sniper: { size: 0.8, up: 1.335, aside: 0, down: 1 },
+    howitzer: { size: 3.5, up: 0.72, aside: 0.12, down: 12 },
+    builder: { size: 1.08, up: 1.7, aside: 0, down: 2 },
   } satisfies Record<SkinUnit, Framing>,
   /** The same for special skins. */
   specialFace: {

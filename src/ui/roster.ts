@@ -38,9 +38,9 @@ export function markCanvas(type: UnitType, px: number, color: string): HTMLCanva
   return c;
 }
 
-const HEALTHY = '#c6cfda';
-const EMPTY = '#454d57';
-const markColor = (health: number) => (health > 0.6 ? HEALTHY : health > 0.3 ? HEALTH.mid : HEALTH.low);
+/** The two colors of a mark: what is left of a soldier's health, and what is gone. The gone part of somebody who is about to fall is dark red, so the whole mark shows. */
+const COLORS = { healthy: ['#c6cfda', '#454d57'], hurt: [HEALTH.mid, '#57503a'], falling: [HEALTH.low, '#7d302a'] } as const;
+const markColors = (health: number) => COLORS[health > 0.6 ? 'healthy' : health > 0.3 ? 'hurt' : 'falling'];
 
 const sprites = new Map<string, HTMLCanvasElement>();
 function sprite(type: UnitType, px: number, color: string): HTMLCanvasElement {
@@ -72,7 +72,8 @@ export function drawRoster(canvas: HTMLCanvasElement, type: UnitType, healths: n
     const x = (i % columns) * cell;
     const y = Math.floor(i / columns) * cell;
     const top = Math.round(px * (1 - Math.max(0.12, Math.min(1, health))));
-    if (top) g.drawImage(sprite(type, px, EMPTY), x, y);
-    g.drawImage(sprite(type, px, markColor(health)), 0, top, px, px - top, x, y + top, px, px - top);
+    const [left, gone] = markColors(health);
+    if (top) g.drawImage(sprite(type, px, gone), x, y);
+    g.drawImage(sprite(type, px, left), 0, top, px, px - top, x, y + top, px, px - top);
   });
 }
