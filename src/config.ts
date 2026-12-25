@@ -141,7 +141,8 @@ export const COMBAT = {
   acquireEveryTicks: 4, // staggered target search frequency
   helpRadius: 5 * U, // idle and attack-moving units join a fight that one of their own is in this close by
   alertSight: 1.5, // a unit that was just hit looks this many times farther for the shooter
-  idleLeash: 12 * U, // idle units return to their post after chasing this far
+  idleLeash: 12 * U, // an idle unit gives up chasing this far from its post
+  leashReset: 6 * U, // and looks for enemies again once it is back within this distance
   minDamage: 0.5, // a shot never does less than this, however much armor it meets
   separationStrength: 0.45,
   // Brute shots slow, once Slowing rounds is researched
@@ -543,6 +544,8 @@ export const AI_SPEND = {
   goalSeconds: 300, // longest time to save for one thing
   patienceMinutes: 3, // a goal this many minutes of income away is half as attractive
   maxHowitzers: 4,
+  firstElite: 1, // how much more it wants its first elite bunker than the next ones...
+  firstHowitzer: 1, // ...and its first Howitzer
   nukeFromBunkers: 3,
   maxBuilders: 2,
 };

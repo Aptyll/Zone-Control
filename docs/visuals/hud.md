@@ -97,7 +97,7 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 
 | Question | Answer |
 | --- | --- |
-| Who holds what? | The tile of a bunker takes its owner's color, with a roof on it. Paler means it was seen earlier, not now. A dark roof is under construction. The four corners carry the color of the team that started there and go gray when that team is out. The eye in the middle has the color of whoever holds the watchtower. |
+| Who holds what? | The tile of a bunker takes its owner's color, with a roof on it. Paler means it was seen earlier, not now. A dark roof is under construction. The four corners carry the color of the team that started there and go gray when that team is out. The star in the middle has the color of whoever holds the watchtower. The tower's roof carries the same star (`STAR` in `src/render/symbols.ts`). |
 | Where are the armies? | Dots with one dark edge around the whole group, your own on top. Soldiers flash lighter when they are hit, so a fight sparkles. |
 | Where am I looking? | A white frame with strong corners. It never leaves the picture. |
 | Where am I needed? | The tile of a bunker of your side blinks red while it is under fire. Rings close in on the spot of an alert. |
@@ -105,7 +105,8 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 - The tiles are lighter than on the board, because fog and the small size swallow dark shades. Fog lies on the ground only: buildings and soldiers are drawn above it.
 - A rally point shows while its bunker is selected, like on the board.
 - Everything sits on whole pixels, so it is sharp at any interface size.
-- Crystals are not on it. It is unknown whether the original shows them there, and Noah decides.
+- Crystals are on it as small diamonds in their own color, only where your side sees the ground right now (Noah, 2026-12-25). It is unknown whether the original shows them there.
+- No eyeball in the middle (Noah, 2026-12-25: "The middle shouldn't be an eyeball, it should be something stylized").
 
 ## Files
 

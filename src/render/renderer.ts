@@ -12,7 +12,7 @@ import { FEEDBACK, strokeSelection, traceCorners, type OrderKind } from './feedb
 import { FOG_VIEW, GROUND, TEAM, TEAM_DARK, TEAM_LIGHT, cornerColor, healthColor, rgba } from './palette';
 import { traceUnitShape } from './shapes';
 import { steamPuffs } from './steam';
-import { symbolCanvas } from './symbols';
+import { STAR, symbolCanvas, tracePath } from './symbols';
 import { LostSight } from './lostSight';
 
 export interface RockShape {
@@ -45,6 +45,7 @@ export class Renderer {
   setWorld(world: World): void {
     this.buildRockShapes(world);
     this.fogCanvas = null;
+    this.lifted = false;
   }
 
   private buildRockShapes(world: World): void {
@@ -238,9 +239,8 @@ export class Renderer {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    tracePath(ctx, STAR, sx, sy, WATCHTOWER_RADIUS * 0.78 * z);
     ctx.fillStyle = col;
-    ctx.beginPath();
-    ctx.arc(sx, sy, 0.55 * z, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -490,7 +490,16 @@ export class Renderer {
   private fogSoft = new Float32Array(0);
   private fogSettled = false;
   private fogTime = 0;
+  private lifted = false;
+  /** Health bars are off while the world is only something to look at. */
+  bars = true;
   private lost: LostSight | null = null;
+
+  /** No fog for now. When it comes back in the same match, it closes in softly. */
+  liftFog(): void {
+    this.fogCanvas = null;
+    this.lifted = true;
+  }
 
   /** Soft fog overlay: unexplored is near black, explored but not visible is dimmed. */
   drawFog(cam: Camera, world: World, player: number): void {
@@ -517,8 +526,10 @@ export class Renderer {
       this.fogShown = new Float32Array(w * w);
       this.fogSoft = new Float32Array(w * w);
       this.fogVersion = -1;
+      if (this.lifted) this.fogTime = time;
     }
-    const first = this.fogVersion < 0;
+    const first = this.fogVersion < 0 && !this.lifted;
+    this.lifted = false;
     this.lost ??= new LostSight(w);
     const lost = this.lost;
     lost.update(world, player);
@@ -792,6 +803,7 @@ export class Renderer {
   }
 
   healthBar(cx: number, y: number, w: number, h: number, frac: number, col: string): void {
+    if (!this.bars) return;
     const ctx = this.ctx;
     ctx.fillStyle = 'rgba(0,0,0,0.65)';
     ctx.fillRect(cx - w / 2 - 1, y - 1, w + 2, h + 2);

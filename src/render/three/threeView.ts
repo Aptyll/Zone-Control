@@ -497,7 +497,7 @@ export class ThreeView implements WorldView {
     this.glow.end();
     this.sprites.end();
     this.bars.end();
-    this.bars.mesh.visible &&= !shot;
+    this.bars.mesh.visible &&= !game.scenic;
     this.behind.visible = !!shot;
     this.siege.render(game, alpha, dt, this.team, this.models.wardrobe);
     this.kit.end();
@@ -751,7 +751,7 @@ export class ThreeView implements WorldView {
 
   private updateFog(game: Game): void {
     if (game.revealAll) {
-      this.overlay.fogCanvas = null;
+      this.overlay.liftFog();
       this.fogMesh.visible = false;
       return;
     }
