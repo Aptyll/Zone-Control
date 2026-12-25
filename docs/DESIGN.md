@@ -11,6 +11,7 @@ This is the living design guide for Centerfall, called Zone Control until 2026-1
 | [design/onboarding.md](design/onboarding.md) | The first minute, contextual hints, how to measure whether new players get it |
 | [design/ai.md](design/ai.md) | AI behaviors, army value, retreat logic, difficulty levels without cheating |
 | [design/balance-testing.md](design/balance-testing.md) | How to use the headless runner: metrics, targets, sample sizes, workflow |
+| [design/player-profile.md](design/player-profile.md) | What the game remembers about a player: match history, where it is kept, and what accounts would need |
 | [design/matchmaking.md](design/matchmaking.md) | Quick match, computers in empty seats, new-player protection, leaving, quick messages, skill without accounts |
 | [visuals/rendering-tech.md](visuals/rendering-tech.md) | Which renderer to use (Canvas 2D, PixiJS, three.js, raw WebGL2, Babylon.js, WebGPU), with benchmark numbers and a swap plan |
 | [design/research-notes.md](design/research-notes.md) | What we know about the original Zone Control mods, and every source this guide uses |
@@ -128,6 +129,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 Add one line per change: date, what changed, why, and who decided.
 
 - 2026-12-24: The three difficulty levels are clearly apart, by behavior only. Easy attacks in small waves, leaves a human and their partner alone for 10 game minutes (D9, was 3) and stops at three bunkers, because a scripted beginner was knocked out after 9 or 10 minutes; Hard steps hurt soldiers back and focuses its fire. Table in design/ai.md. (Original-match thread, first-match thread's finding.)
+- 2026-12-24: Every match is saved in the player's browser with its scoreboard, a graph and its big moments. The screens for it come next. No accounts: those need Noah's yes. [design/player-profile.md](design/player-profile.md). (Player profile thread, at Noah's request.)
 - 2026-12-24: The tutorial is rebuilt in three chapters (Fight, Grow, Win together) on the 2v2v2v2 layout. It opens with the goal, teaches the camera, and ends with an attack beside your partner. Wrong clicks get a hint, and playing out of order no longer gets anybody stuck. Tips let clicks through and give better advice after a lost fight. Based on three more playtests: [design/onboarding.md](design/onboarding.md). (First match thread, at Noah's request.)
 - 2026-12-24: Quick match also runs on the Cloudflare version of the match server, tested locally only. Nothing is deployed (docs/design/online.md).
 - 2026-12-24: The Howitzer tab no longer hides behind the orders panel in small windows. Tabs drop their names only when they do not fit. Same layout. (Bug found by the units thread.)

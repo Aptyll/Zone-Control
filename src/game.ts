@@ -15,6 +15,7 @@ import { keyFor, keyLabel } from './settings/keys';
 import { report } from './report';
 import type { Hud } from './ui/hud';
 import type { LoadingScreen } from './ui/loading';
+import type { MatchRecorder } from './profile/recorder';
 import type { Sfx } from './audio/sfx';
 import type { Scenario } from './scenario';
 
@@ -43,6 +44,8 @@ export class Game {
   /** Scripted mode on top of the match (the tutorial), or null for a normal match. */
   scenario: Scenario | null = null;
   audio: Sfx | null = null;
+  /** Puts every match into the match history. */
+  recorder: MatchRecorder | null = null;
   /** The player this browser controls. */
   human = 0;
   /** The match with other people that is on screen, or null when playing alone. */
@@ -291,6 +294,7 @@ export class Game {
     this.pings = this.pings.filter((p) => p.age < 1.5);
     this.scenario?.update?.(live ? dt : 0);
     this.render(alpha, dt);
+    this.recorder?.update();
     this.hud?.update(dt);
     const work = performance.now() - t0;
     this.frameMs = this.frameMs * 0.9 + work * 0.1;
