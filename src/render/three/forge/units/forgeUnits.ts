@@ -557,6 +557,18 @@ export class ForgeUnits {
     l.add(x, y, z, scale, yaw, q, col, shade, skin);
   }
 
+  /** A figure outside of a match. It breathes with the view clock, and runs by the share `run` once it has come `ran` world units. */
+  figure(type: number, x: number, z: number, yaw: number, col: readonly number[], skin: number, run = 0, ran = 0): void {
+    const l = this.layers[type]!;
+    const { clips, fps, stride } = l.asset.meta;
+    const s = this.size(type);
+    const q = Object.assign(this.pose, REST);
+    q.idle = this.frame(clips.idle, this.time, fps);
+    q.run = clips.run.start + ((ran / (stride * s)) % 1) * clips.run.frames;
+    q.legRun = q.topRun = run;
+    l.add(x, 0, z, s, yaw, q, col, 1, skin);
+  }
+
   drawCorpses(team: ReadonlyArray<readonly number[]>, visible: (x: number, y: number) => boolean, solid: (x: number, y: number) => boolean): void {
     const c = F.corpse;
     const T = F.thrown;

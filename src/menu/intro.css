@@ -1,0 +1,34 @@
+/* The opening of a match (intro.ts): names beside the arena, one line in its middle. */
+#intro { position: absolute; inset: 0; z-index: 19; animation: introIn 0.5s; transition: opacity 0.25s; }
+#intro[hidden] { display: none; }
+#intro.leaving { opacity: 0; pointer-events: none; }
+@keyframes introIn { from { background: var(--bg); } to { background: transparent; } }
+
+/* the match gets its HUD when the camera moves down to it */
+#hud.opening > :not(#intro, #netbar, #menu, .menu-layer, #match-menu, #settings, #tooltip) { visibility: hidden; }
+#hud.arriving > :not(#intro) { animation: fadeIn 0.6s 0.3s backwards; }
+
+.intro-title { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 13px 40px 17px; text-align: center; white-space: nowrap; animation: introRise 0.4s 0.15s backwards; }
+.intro-title::before { content: ''; position: absolute; z-index: -1; inset: 0 -110px; background: linear-gradient(90deg, transparent, rgba(5, 6, 9, 0.7) 28%, rgba(5, 6, 9, 0.7) 72%, transparent); }
+.intro-title p { margin: 0; font: 600 19px/1.2 var(--font); color: #b4bfcb; }
+.intro-title h2 { margin: 0; font: 700 40px/1.1 var(--font); color: #fff; }
+/* how much of the models has arrived: a thin line that grows from the middle along the lower edge */
+.intro-title i { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: #b4bfcb; transform: scaleX(0); opacity: 0; transition: transform 0.3s, opacity 0.3s; }
+#intro.loading .intro-title i { opacity: 1; }
+.intro-title .ghost-btn { position: absolute; left: 50%; top: calc(100% + 18px); transform: translateX(-50%); }
+
+.intro-team { position: absolute; transform: translateY(-50%); display: grid; gap: 10px; animation: introRise 0.4s 0.25s backwards; }
+.intro-team.own { animation-delay: 0.1s; }
+.intro-player { --edge: color-mix(in srgb, var(--team) 70%, #14171b); display: flex; align-items: center; gap: 10px; }
+.intro-team.left .intro-player { flex-direction: row-reverse; text-align: right; }
+.intro-player b { display: block; font: 700 20px/1.1 var(--font); color: var(--team); }
+.intro-player small { display: block; font: 500 16px/1.2 var(--font); color: var(--muted); }
+.intro-player small:empty { display: none; }
+.intro-team.own .intro-player b { font-size: 25px; }
+/* computer players get the same frame as the picture of a person */
+.intro-player canvas { display: block; width: 100% !important; height: 100% !important; background: radial-gradient(#39424d, #171b20); clip-path: var(--octagon); }
+@keyframes introRise { from { opacity: 0; margin-top: 8px; } }
+
+@container hud (max-width: 1100px) {
+  .intro-title h2 { font-size: 32px; }
+}

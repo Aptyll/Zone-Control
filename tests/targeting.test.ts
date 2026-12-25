@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { GARRISON, MAP, SIEGE, SIGHT_BLOCK, SIM_HZ, ST, TURRET, UT, type UnitType } from '../src/config';
-import type { Unit } from '../src/sim/entities';
+import { COMBAT, GARRISON, MAP, SIEGE, SIGHT_BLOCK, SIM_HZ, ST, TURRET, UT, type UnitType } from '../src/config';
+import { Order, type Unit } from '../src/sim/entities';
 import { gap } from '../src/sim/targeting';
 import { World } from '../src/sim/world';
 
@@ -267,5 +267,71 @@ describe('shots', () => {
     }
     expect(first / rounds).toBeGreaterThan(0.4);
     expect(first / rounds).toBeLessThan(0.6);
+  });
+});
+
+describe('standing guard', () => {
+  /** Somebody who only runs: `calm`, on a plain move. */
+  const runTo = (w: World, u: Unit, x: number) => w.issue({ t: 'move', player: u.owner, units: [u.id], x, y: Y, attack: false });
+  const from = (u: Unit, x: number, y = Y) => Math.hypot(u.x - x, u.y - y);
+
+  it('soldiers walk back to where they stood once the intruder is dead', () => {
+    const w = field();
+    const squad = Array.from({ length: 6 }, (_, i) => add(w, 0, UT.Raider, X - (i % 2) * 2, Y - 5 + i * 2));
+    const posts = squad.map((u) => [u.x, u.y] as const);
+    const foe = calm(add(w, 1, UT.Trooper, X + 12));
+    foe.hp = 500;
+    runTo(w, foe, X + 60);
+    let farthest = 0;
+    for (let i = 0; i < 12 * SIM_HZ; i++) {
+      w.step();
+      farthest = Math.max(farthest, ...squad.map((u, k) => from(u, ...posts[k])));
+    }
+    expect(foe.alive).toBe(false);
+    expect(farthest).toBeGreaterThan(5); // they did go after it
+    squad.forEach((u, k) => {
+      expect(from(u, ...posts[k])).toBeLessThan(0.3);
+      expect(u.order).toBe(Order.Idle);
+    });
+  });
+
+  it('gives up a chase that leads too far, and does not turn around again before it is close to its post', () => {
+    const w = field();
+    const u = add(w, 0, UT.Raider, 60);
+    const foe = calm(add(w, 1, UT.Raider, 72));
+    foe.hp = 1e6;
+    runTo(w, foe, 190);
+    let farthest = 0;
+    let turned = -1;
+    for (let i = 0; i < 40 * SIM_HZ && turned < 0; i++) {
+      w.step();
+      foe.x = foe.px = u.x + 14; // always just out of range
+      foe.y = foe.py = Y;
+      if (u.order === Order.Return) turned = w.tick;
+      farthest = Math.max(farthest, from(u, 60));
+    }
+    expect(farthest).toBeGreaterThan(COMBAT.idleLeash);
+    expect(farthest).toBeLessThan(COMBAT.idleLeash + 2);
+    while (from(u, 60) > COMBAT.leashReset + 1) {
+      w.step();
+      foe.x = foe.px = u.x + 14;
+      expect(u.target).toBe(-1);
+    }
+    for (let i = 0; i < SIM_HZ && u.target < 0; i++) {
+      w.step();
+      foe.x = foe.px = u.x + 12;
+    }
+    expect(u.target).toBe(foe.id);
+  });
+
+  it('soldiers with an order do not come back: they stay where it took them', () => {
+    const w = field();
+    const u = add(w, 0, UT.Trooper, X);
+    const foe = calm(add(w, 1, UT.Trooper, X + 30));
+    foe.hp = 1;
+    attack(w, X + 40, u);
+    run(w, 14);
+    expect(foe.alive).toBe(false);
+    expect(from(u, X + 40)).toBeLessThan(0.3);
   });
 });

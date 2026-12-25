@@ -141,7 +141,8 @@ export const COMBAT = {
   acquireEveryTicks: 4, // staggered target search frequency
   helpRadius: 5 * U, // idle and attack-moving units join a fight that one of their own is in this close by
   alertSight: 1.5, // a unit that was just hit looks this many times farther for the shooter
-  idleLeash: 12 * U, // idle units return to their post after chasing this far
+  idleLeash: 12 * U, // an idle unit gives up chasing this far from its post
+  leashReset: 6 * U, // and looks for enemies again once it is back within this distance
   minDamage: 0.5, // a shot never does less than this, however much armor it meets
   separationStrength: 0.45,
   // Brute shots slow, once Slowing rounds is researched
@@ -743,6 +744,7 @@ export const COLLECTION = {
   tutorial: 100, // once, for finishing it: exactly the first level, so a new player opens a crate right away
   levels: [100, 150, 200, 250, 300], // points from each level to the next; the last one repeats. Every level gives a crate
   choices: 3, // items in a crate, of which the player takes one
+  firstCrate: ['trooper', 'raider', 'brute'] as const, // it has one skin for each of these, because they come first in a match
   /** How likely an item is to be in a crate, next to the others. */
   chance: { common: 6, rare: 3, legendary: 1 },
 };
