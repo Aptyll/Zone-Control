@@ -33,6 +33,8 @@ export interface TipDef {
   ready: (c: TipCtx) => boolean;
   /** Closes the tip. A tip that is done before it was ever shown stays away. */
   done: (c: TipCtx) => boolean;
+  /** Whether it is still true. When not, it goes away and may come back later. */
+  still?: (c: TipCtx) => boolean;
   /** Real seconds before it goes away by itself. */
   seconds: number;
   /** The tutorial teaches this one. */
@@ -53,6 +55,9 @@ const minerals = (c: TipCtx) => c.w.players[c.me].minerals;
 const soldierLevels = (c: TipCtx) => UPGRADES.reduce((n, u) => n + c.w.players[c.me].level(u.id), 0);
 const army = (c: TipCtx) => c.w.units.reduce((n, u) => n + (u.alive && u.owner === c.me && u.type < UT.Howitzer ? 1 : 0), 0);
 const full = (c: TipCtx) => c.w.players[c.me].supplyUsed >= c.w.players[c.me].supplyCap;
+const nearlyFull = (c: TipCtx) => c.w.players[c.me].supplyUsed >= c.w.players[c.me].supplyCap * TIPS.nearlyFull;
+/** The partner has clearly less, and never sent the player any. */
+const partnerPoorer = (c: TipCtx) => !c.did('gift') && minerals(c) >= TRADE.step && c.w.partners(c.me).some((p) => p.alive && p.minerals < minerals(c) - TRADE.step);
 const BUNKER = STRUCT_STATS[ST.Bunker].cost.toLocaleString('en-US');
 const owns = (c: TipCtx, type: StructType) => c.w.structures.some((s) => s.alive && s.owner === c.me && s.type === type);
 /** Has the money for this building, and everything else it needs. */
@@ -113,8 +118,13 @@ export const TIP_LIST: TipDef[] = [
   },
   {
     id: 'gather', seconds: 20, glow: '#supply',
-    ready: (c) => c.did('attack') && army(c) < c.w.players[c.me].supplyCap * TIPS.gatherBelow, done: (c) => army(c) >= c.w.players[c.me].supplyCap * TIPS.gatherBelow,
+    ready: (c) => c.w.time < TIPS.gatherUntil && army(c) < c.w.players[c.me].supplyCap * TIPS.gatherBelow, done: (c) => army(c) >= c.w.players[c.me].supplyCap * TIPS.gatherBelow,
     text: (c) => `Half an army dies fast. Yours grows to <b>${c.w.players[c.me].supplyCap}</b> for free in about a minute, so wait for it before you attack a bunker.`,
+  },
+  {
+    id: 'plan', seconds: 16,
+    ready: (c) => c.w.time >= TIPS.planAt && c.w.time < TIPS.planUntil && c.w.players[c.me].bunkerCount < 2, done: () => false,
+    text: () => 'Enemy corners hold out against a first army. Fight around the <b>middle</b> for now: every kill pays minerals, and those buy upgrades and a second bunker.',
   },
   {
     id: 'nuke', seconds: 20,
@@ -124,7 +134,7 @@ export const TIP_LIST: TipDef[] = [
   },
   {
     id: 'full', seconds: 25,
-    ready: full, done: (c) => !full(c) && c.just('loss1'), glow: '#supply',
+    ready: full, still: nearlyFull, done: (c) => !full(c) && c.just('loss1'), glow: '#supply',
     text: (c) => `Your army is full: <b>${c.w.players[c.me].supplyUsed} of ${c.w.players[c.me].supplyCap}</b>. Your bunker waits until there is room, and lost soldiers come back free. Go and fight!`,
   },
   {
@@ -137,7 +147,7 @@ export const TIP_LIST: TipDef[] = [
     ready: (c) => c.w.partners(c.me).some((p) => p.alive) && army(c) >= c.w.players[c.me].supplyCap * TIPS.gatherBelow
       && c.w.structures.some((s) => s.alive && s.type === ST.Bunker && !c.w.allied(s.owner, c.me) && c.w.structVisibilityFor(c.me, s) > 0),
     done: (c) => c.did('signal'),
-    text: (c) => `You found an enemy bunker. Hold <kbd>${ALT}</kbd> and click it to call <b>${c.host.name(c.w.partners(c.me)[0].id)}</b> there, then attack it together.`,
+    text: (c) => `You found an enemy bunker. Hold <kbd>${ALT}</kbd> and click it to call <b>${c.host.name(c.w.partners(c.me)[0].id)}</b> there. Wait until that army arrives, then attack together.`,
   },
   {
     id: 'stuck', seconds: 20, label: 'Try another plan',
@@ -149,7 +159,7 @@ export const TIP_LIST: TipDef[] = [
   },
   {
     id: 'crystal', seconds: 25,
-    ready: (c) => !!crystal(c), done: (c) => c.did('crystal'),
+    ready: (c) => !!crystal(c), still: (c) => !!crystal(c), done: (c) => c.did('crystal'),
     pings: (c) => { const k = crystal(c); return k ? [{ x: k.x, y: k.y, color: CRYSTALS[k.kind].color }] : []; },
     text: (c) => { const k = crystal(c); return `A crystal, flashing on the map. Walk any soldier over it for <b>+${k ? CRYSTALS[k.kind].value : CRYSTALS[0].value} minerals</b>.`; },
   },
@@ -186,8 +196,8 @@ export const TIP_LIST: TipDef[] = [
   },
   {
     id: 'cache', seconds: 25, glow: '#supply',
-    ready: (c) => full(c) && !owns(c, ST.Depot) && affords(c, ST.Depot), done: (c) => owns(c, ST.Depot),
-    text: () => `Your army is as big as it may get. A <b>Supply Cache</b> makes room for ${SUPPLY.perDepot} more soldiers and costs only ${STRUCT_STATS[ST.Depot].cost}: press {builder}, {${buildKey(ST.Depot)}}, then click a spot behind your bunkers.`,
+    ready: (c) => full(c) && !owns(c, ST.Depot) && affords(c, ST.Depot), still: nearlyFull, done: (c) => owns(c, ST.Depot),
+    text: () => `Your army is as big as it may get. A <b>Supply Cache</b> makes room for ${SUPPLY.perDepot} more soldiers and costs only ${STRUCT_STATS[ST.Depot].cost}: press {builder}, {${buildKey(ST.Depot)}}, then click a free spot beside your bunkers.`,
   },
   {
     id: 'howitzer', seconds: 40, glow: '[data-tab="3"], #cmdcard[data-view="builder"] [data-key="G"]',
@@ -206,7 +216,7 @@ export const TIP_LIST: TipDef[] = [
   },
   {
     id: 'send', seconds: 16,
-    ready: (c) => c.w.time >= TRADE.opensAt && minerals(c) >= TRADE.step && c.w.partners(c.me).some((p) => p.alive && p.minerals < minerals(c) - TRADE.step), done: (c) => c.did('send'),
+    ready: (c) => c.w.time >= TRADE.opensAt && partnerPoorer(c), still: partnerPoorer, done: (c) => c.did('send'),
     text: (c) => `You have more minerals than your partner. Press <kbd>Esc</kbd> to send <b>${c.host.name(c.w.partners(c.me)[0].id)}</b> some.`,
   },
   {
@@ -264,6 +274,7 @@ export class TipEngine {
     else if (ev.t === 'nukeBlast' && ev.owner === me) this.onAction('nuke');
     else if (ev.t === 'underAttack' && ev.owner === me) this.onAction('attacked');
     else if (ev.t === 'structOrder' && ev.owner === me && ev.order === 'elite') this.onAction('elite');
+    else if (ev.t === 'gift' && ev.to === me) this.onAction('gift');
     else if (ev.t === 'death' && ev.owner === me && ev.type !== UT.Builder) this.onAction('loss1');
   }
 
@@ -283,6 +294,11 @@ export class TipEngine {
       this.shown += dt;
       const { def } = this.current;
       if (def.done(c)) this.finish(true);
+      else if (def.still && !def.still(c)) {
+        this.used.delete(def.id);
+        this.current = null;
+        this.gap = TIPS.gap;
+      }
       else if (this.shown >= def.seconds) this.finish(false);
     } else {
       this.gap -= dt;

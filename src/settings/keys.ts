@@ -243,4 +243,5 @@ export const buildKey = (type: number): string => `build${type}`;
 const LESSONS: Record<string, string> = {
   1: 'army', 2: 'bunkers', 3: 'builder', 4: 'upgrades', 5: 'howitzers', A: 'attack', Z: buildKey(ST.Bunker), W: 'up-weapons', N: 'nuke',
 };
+export const lessonAction = (token: string): string | undefined => LESSONS[token];
 export const lessonKey = (token: string): string => (token === 'Alt' ? ALT : LESSONS[token] ? keyLabel(keyFor(LESSONS[token])) : token);
