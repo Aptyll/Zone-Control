@@ -9,6 +9,12 @@ const saver = (navigator as Navigator & { connection?: { saveData?: boolean } })
 /** Films start by themselves, unless the visitor's system asks for less motion or less data. */
 let moving = !saver && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+const phone = matchMedia('(hover: none) and (pointer: coarse)').matches;
+
+if (document.documentElement.classList.contains('back') && !phone) {
+  import('./you').then(({ greet }) => greet(document.getElementById('you')!), () => { /* the page works without it */ });
+}
+
 // ---------- films ----------
 
 const inView = new Set<HTMLVideoElement>();
@@ -158,7 +164,7 @@ async function fetchAhead(): Promise<void> {
     }
   } catch { /* only a head start: the game loads it again */ }
 }
-if (!saver && matchMedia('(any-pointer: fine)').matches) {
+if (!saver && !phone) {
   const soon = window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1500));
   addEventListener('load', () => soon(() => void fetchAhead()), { once: true });
 }

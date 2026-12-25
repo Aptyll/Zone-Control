@@ -33,10 +33,12 @@ function starts(mode: Mode, label: string): string {
     for (let k = Math.floor(i / teamSize); k > 0; k--) [col, row] = [MAP.tiles - 1 - row, col]; // a quarter turn per team
     return { col, row, color };
   });
-  return board(label, (col, row) => {
+  const bunkers = board(label, (col, row) => {
     const p = spots.find((s) => s.col === col && s.row === row);
     return p ? `<polygon points="${octagon(col * 10 + 5, row * 10 + 5, 3.4)}" fill="${p.color}"/>` : '';
   });
+  // the player's name tag stands in the empty corner next to the first bunker
+  return bunkers.replace('</svg>', `<text x="${START.tile[0] * 10 - 0.6}" y="${START.tile[1] * 10 + 6.9}">You</text></svg>`);
 }
 
 /**

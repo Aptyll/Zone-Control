@@ -4,7 +4,7 @@ What a visitor sees first, at https://aptyll.github.io/Zone-Control/. Built 2026
 
 ## Its job
 
-One stranger, one question: "what is this, and do I want to try it?" The first screen answers with the game itself (the whole board, then a fall into the fight for the center) and one button. Someone new goes straight into the guided match. Someone who has played before gets the menu. A phone cannot run the game well, so there the button sends the link to a computer.
+One stranger, one question: "what is this, and do I want to try it?" The first screen answers with the game itself (the whole board, then a fall into the fight for the center) and one button. Someone new goes straight into the guided match. Someone who has played before sees their own picture, name and level, and the button opens the menu. A phone cannot run the game well, so there the button sends the link to a computer.
 
 ## Rules
 
@@ -20,14 +20,14 @@ One stranger, one question: "what is this, and do I want to try it?" The first s
 | What | Where |
 | --- | --- |
 | The page | `index.html` (the game is `play.html`) |
-| Look, behavior, facts from the config | `src/landing/style.css`, `main.ts`, `facts.ts` |
+| Look, behavior, facts from the config, greeting of a returning player | `src/landing/style.css`, `main.ts`, `facts.ts`, `you.ts` |
 | Films and pictures | `src/landing/media/`, made by the tools below. The preview other sites show for the link is `public/share.jpg` |
 | Checks | `tests/landing.test.ts`, and `node tools/landing-e2e.cjs <url>` in a real browser |
 
 ## Addresses
 
 - `/` with nothing after it is the landing page. With anything after a `?` it goes on to `/play` with the same words, because the game lived there first: invites (`?match=`), the speed test (`?bench`) and every test switch. Only marks that other sites add to count visits (`utm_...`, `fbclid` and so on) stay. The list is in the first script of `index.html`.
-- `/play` is the menu, `/play?tutorial` starts the guided match at once. If the computer draws the simple graphics, it opens the menu with the note about that instead.
+- `/play` is the menu, `/play?choose` skips its welcome and shows the modes, `/play?tutorial` starts the guided match at once. If the computer draws the simple graphics, `?tutorial` opens the menu with the note about that instead.
 - `play.html` has to stay next to `index.html`, not in a folder of its own: the game loads its art from addresses next to its page.
 
 ## Filming again

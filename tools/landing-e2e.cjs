@@ -28,7 +28,7 @@ const SIZES = { phone: [390, 844], tablet: [820, 1180], 'small laptop': [1280, 6
   const game = (page, wait) => page.waitForFunction(wait, null, { timeout: 60000 }).then(() => true, () => false);
   /** Where a click on the main button leads: the tutorial, or the menu with a note when this machine draws the simple graphics. */
   const inTutorial = () => window.game?.playing && window.game.scenario?.id === 'tutorial';
-  const inMenu = () => !!document.querySelector('.screen-card.start');
+  const inMenu = () => !!window.game?.hud?.menu.isOpen;
 
   await Promise.all([
     ...Object.entries(SIZES).map(async ([name, [width, height]]) => {
@@ -62,8 +62,17 @@ const SIZES = { phone: [390, 844], tablet: [820, 1180], 'small laptop': [1280, 6
     })(),
 
     (async () => {
+      const { page, close } = await visitor();
+      await page.goto(base);
+      await page.click('.hero .ghost:visible');
+      check('someone new who wants to choose: one click opens the modes', at(page) === '/play' && await game(page, () => !!document.querySelector('#menu .picks.modes')), at(page));
+      await close();
+    })(),
+
+    (async () => {
       const { page, close } = await visitor({}, { 'zc-tutorial-done': '1' });
       await page.goto(base);
+      check('someone who has played: the page knows them', await game(page, () => /Welcome back, \S+/.test(document.getElementById('you').innerText)));
       await page.click('.hero .play:visible');
       check('someone who has played: one click opens the menu', at(page) === '/play' && await game(page, inMenu), at(page));
       await close();

@@ -90,10 +90,11 @@
       <div class="hero-text">
         <h1>%TITLE_1%<b>%TITLE_2%</b></h1>
         <p class="tag">%TAGLINE%</p>
+        <p class="you for-back" id="you"></p>
         <p class="pitch">A real-time strategy game that runs in your browser. Your bunkers make soldiers for free, all the time. You lead them, get paid for every kill, and choose what to build next.</p>
         <div class="go for-new">
           <a class="play" href="./play?tutorial">Play now</a>
-          <a class="ghost" href="./play">Skip to the menu</a>
+          <a class="ghost" href="./play?choose">Choose a match</a>
           <p>Your first match is guided and takes about 3 minutes.</p>
         </div>
         <div class="go for-back">
@@ -228,32 +229,35 @@
 
     <section class="tile r3" id="modes">
       <div class="head">
-        <h2>Bring a partner, or take on everyone</h2>
+        <h2>With a partner, or against everyone</h2>
       </div>
       <div class="modes">
-        <div>%BOARD_TEAMS%<div><h3>Teams</h3><p>You and a partner against three other pairs. You share a corner of the board, everything you see, and the win.</p></div></div>
+        <div>%BOARD_TEAMS%<div><h3>Teams</h3><p>You and a partner against three other pairs. You start side by side and share everything you see, and the win.</p></div></div>
         <div>%BOARD_FFA%<div><h3>Free for all</h3><p>One player in each corner, and nobody on your side.</p></div></div>
       </div>
       <p class="note">Today the computer plays your partner and your opponents: Easy, Normal or Hard. Matches against other people are not ready yet.</p>
     </section>
 
-    <section class="tile r3 last" id="play">
-      <div class="faq">
+    <section class="tile r3" id="questions">
+      <div class="head">
         <h2>Before you play</h2>
+      </div>
+      <div class="faq">
         <dl>
           <div><dt>What do I need?</dt><dd>A computer with a mouse and a keyboard, and an up-to-date browser. So far it has been tested in Chrome. Others should work.</dd></div>
           <div><dt>Will it run well on mine?</dt><dd>Find out with the <a href="./play?bench">one-minute speed test</a>. If a big fight runs slowly, the game lowers its graphics by itself.</dd></div>
           <div><dt>I have never played a strategy game.</dt><dd>Start with the guided match. It teaches you by letting you win a small war, one step at a time.</dd></div>
-          <div><dt>Can I play against my friends?</dt><dd>Not yet. For now your opponents are computer players.</dd></div>
+          <div><dt>Does it remember me?</dt><dd>Yes, in this browser: your name, your level and your past matches. There is no account, so another computer starts fresh.</dd></div>
         </dl>
       </div>
-      <div class="final">
-        <h2>Hold the center</h2>
-        <div class="go for-new"><a class="play" href="./play?tutorial">Play now</a><a class="ghost" href="./play">Skip to the menu</a></div>
-        <div class="go for-back"><a class="play" href="./play">Play</a><a class="ghost" href="./play?tutorial">Guided match</a></div>
-        <div class="go for-phone"><button class="play" data-send>Send to my computer</button><a class="ghost" href="./play">Open it here anyway</a></div>
-        <p class="fine">Free. No download, no account.</p>
-      </div>
+    </section>
+
+    <section class="tile r3 center" id="play">
+      <h2>Hold the center</h2>
+      <div class="go for-new"><a class="play" href="./play?tutorial">Play now</a><a class="ghost" href="./play?choose">Choose a match</a></div>
+      <div class="go for-back"><a class="play" href="./play">Play</a><a class="ghost" href="./play?tutorial">Guided match</a></div>
+      <div class="go for-phone"><button class="play" data-send>Send to my computer</button><a class="ghost" href="./play">Open it here anyway</a></div>
+      <p class="fine">Free. No download, no account.</p>
     </section>
   </main>
   <p class="toast" id="toast" role="status"></p>
