@@ -39,10 +39,10 @@ export class LoadingScreen {
     this.el.classList.add('gone');
   }
 
-  /** Called every frame. Covers the match until the models it needs are here. */
+  /** Called every frame. Covers a match that starts without an opening (intro.ts) until the models it needs are here. */
   update(game: Game): void {
     if (this.booting || this.crashed) return;
-    const wait = game.waiting;
+    const wait = game.waiting && !game.intro?.on;
     if (wait === this.el.classList.contains('gone')) {
       this.el.classList.toggle('gone', !wait);
       this.el.classList.toggle('counting', wait);

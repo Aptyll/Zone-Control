@@ -51,6 +51,23 @@ export function drawSymbol(g: CanvasRenderingContext2D, kind: number, s: number)
   g.restore();
 }
 
+/**
+ * The sign of the watchtower in the middle: a star whose four points follow the seams between the tiles. Its points
+ * lie 1 from its center, starting at the top. The tower's roof, the 2D map and the minimap share it.
+ */
+export const STAR: ReadonlyArray<readonly [number, number]> = Array.from({ length: 8 }, (_, i) => {
+  const a = (i / 8) * Math.PI * 2;
+  const r = i % 2 ? 0.32 : 1;
+  return [Math.sin(a) * r, -Math.cos(a) * r] as const;
+});
+
+/** Starts a closed path along these points, `r` times their size, around x, y. */
+export function tracePath(g: CanvasRenderingContext2D, points: ReadonlyArray<readonly [number, number]>, x: number, y: number, r: number): void {
+  g.beginPath();
+  for (const [dx, dy] of points) g.lineTo(x + dx * r, y + dy * r);
+  g.closePath();
+}
+
 /** One white symbol on a clear canvas. */
 export function symbolCanvas(kind: number, size: number, color = '#ffffff'): HTMLCanvasElement {
   const c = document.createElement('canvas');

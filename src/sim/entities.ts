@@ -10,6 +10,7 @@ export const Order = {
   Repair: 6,
   Garrison: 7, // walking to a bunker to get in
   Nuke: 8, // builder walking into range to call a nuke
+  Return: 9, // walking back to its post, after it stood idle and went after somebody
 } as const;
 export type OrderType = (typeof Order)[keyof typeof Order];
 
@@ -81,8 +82,10 @@ export class Unit {
   path: Waypoint[] = [];
   /** Patrolling: each stop goes back to the end of the path once reached. */
   patrol = false;
-  anchorX = 0; // idle post for leashing
+  anchorX = 0; // its post: where it stands guard while it is idle
   anchorY = 0;
+  away = false; // idle, but it went after somebody
+  gaveUp = false; // it went as far as it may, and looks for nobody until it is close to its post again
   target = -1; // unit id or structure id depending on targetIsStruct
   targetIsStruct = false;
   hold = false; // stand still: shoot what is in range, never chase

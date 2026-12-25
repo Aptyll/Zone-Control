@@ -106,6 +106,10 @@ kbd.tut-key {
   background: var(--tut-bg); border: 1px solid var(--seam); color: var(--tut-text);
   box-shadow: inset 0 0 0 1px var(--tut-border), inset 0 3px 0 var(--tut-success), 0 20px 60px rgba(0, 0, 0, 0.6);
 }
+/* The player's first medal, half above the card. */
+.tut-medal { display: grid; justify-content: center; margin: -72px 0 10px; animation: tutMedal 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) 0.3s backwards; }
+@keyframes tutMedal { from { opacity: 0; transform: scale(1.7); } }
+@media (prefers-reduced-motion: reduce) { .tut-medal { animation: none; } }
 .tut-complete-card .tut-badge { display: inline-block; color: var(--tut-success); border-color: var(--tut-success); }
 .tut-complete-card h2 { font: 700 32px var(--tut-font); margin: 14px 0 12px; }
 .tut-recap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 14px; font: 600 16px var(--tut-font); }
@@ -114,7 +118,7 @@ kbd.tut-key {
 .tut-recap .tut-mouse svg { width: 1.15em; height: 1.6em; }
 .tut-recap span:last-child { margin-left: auto; text-align: right; }
 .tut-goal { font: 600 17px/1.4 var(--tut-font); margin: 0 0 4px; }
-.tut-muted { color: var(--tut-muted); font-size: 14px; margin: 8px 0 0; }
+.tut-muted { color: var(--tut-muted); font-size: 14px; margin: 8px 0 0; text-wrap: balance; }
 .tut-actions { display: flex; gap: 12px; justify-content: center; margin-top: 16px; }
 .tut-btn {
   padding: 10px 22px; border-radius: 3px; cursor: pointer; font: 700 18px var(--tut-font); color: var(--tut-text);

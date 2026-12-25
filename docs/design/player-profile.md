@@ -72,7 +72,7 @@ What to keep when changing them:
 27 things that a player does for the first time, does well, or does often: finish the tutorial, win on Hard, come back from the last bunker, kill 100,000 enemies. What there is stands in `milestones.ts`, the numbers in `MILESTONES` in `src/config.ts`, and what a player has in `reached.ts`.
 
 - **They bring a medal and nothing else.** No points and no items, so there is one way to earn things ([collection.md](collection.md)) and nobody has to play for a goal they do not enjoy. The collection may tie a picture to one.
-- **Never in the way of a match.** They show up on the end screen (the three best ones of the match) and on the profile, never while playing.
+- **Never in the way of a match.** They show up on the end screen (the three best ones of the match) and on the profile, never while playing. The first one sits on the last card of the tutorial, because the landing page sends new players there first.
 - **"First steps" is for new players.** It names the parts of the game that beginners miss, such as a second bunker, the nuke and the Howitzer, without a lesson.
 - **Ids are for good.** They are saved in browsers and named by the collection. A test holds the list. Names, texts and numbers can change, and whoever has reached one keeps it.
 - **Bronze, steel and gold** say how hard one is, and one to three pips say it again without color. The metals are muted, and nothing glows.
@@ -84,4 +84,4 @@ What to keep when changing them:
 
 ## Trying it with a full history
 
-`npx tsx tools/sample-profile.ts > profile.json` plays real matches between computers and prints them as a browser would have saved them. `node tools/profile-e2e.cjs <url> [folder for screenshots]` walks through every screen, for a new player and with such a file (`PROFILE=profile.json`).
+`npx tsx tools/sample-profile.ts > profile.json` plays real matches between computers and prints them as a browser would have saved them. `node tools/profile-e2e.cjs <url> [folder for screenshots]` walks through every screen, for a new player and with such a file (`PROFILE=profile.json`). `tools/other-browsers.mjs` opens the game in Firefox and in Safari's engine; saving and loading a copy works in both.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AI_PARTNER, MAP, SIGNAL, SIM_HZ, ST, UT } from '../src/config';
 import { AIController } from '../src/sim/ai';
-import type { SignalKind, SimEvent } from '../src/sim/entities';
+import { Order, type SignalKind, type SimEvent } from '../src/sim/entities';
 import { World } from '../src/sim/world';
 import { SignalMarks } from '../src/team/signals';
 
@@ -264,6 +264,63 @@ describe('a computer partner', () => {
     squad(w, 0, 1, foe.x - 14, foe.y + 14); // sees it
     const got = play(w, 5, [new AIController(1, 'normal')]);
     expect(said(got, 1)).toEqual(['attack']);
+  });
+
+  it('repairs the bunker of the player once its own are fine', () => {
+    const w = make();
+    const mine = bunkerOf(w, 0);
+    const its = bunkerOf(w, 1);
+    mine.hp = mine.maxHp * 0.4;
+    its.hp = its.maxHp * 0.7;
+    w.players[1].minerals = 300; // enough to repair, not to build
+    const ai = new AIController(1, 'normal');
+    const builder = w.units.find((u) => u.alive && u.owner === 1 && u.type === UT.Builder)!;
+    play(w, 2, [ai]);
+    expect([builder.order, builder.target]).toEqual([Order.Repair, its.id]);
+    its.hp = its.maxHp;
+    play(w, 12, [ai]);
+    expect([builder.order, builder.target]).toEqual([Order.Repair, mine.id]);
+    expect(mine.hp).toBeGreaterThan(mine.maxHp * 0.4);
+  });
+
+  describe('with a nuke', () => {
+    /** Forty enemies in the open late in a match, two soldiers who see them, and the computer's builder this far away. */
+    const crowd = (away: number) => {
+      const w = make();
+      for (const s of w.structures) s.makesUnits = false;
+      w.tick = 900 * SIM_HZ;
+      w.issue({ t: 'stop', player: 4, units: squad(w, 4, 40, 60, 60), hold: true });
+      for (const x of [36, 84]) w.spawnUnit(1, UT.Trooper, x, 64);
+      const builder = w.units.find((u) => u.alive && u.owner === 1 && u.type === UT.Builder)!;
+      builder.x = 60 + away;
+      builder.y = 64;
+      play(w, 0.5);
+      return { w, builder, ai: new AIController(1, 'normal') };
+    };
+
+    it('uses it on a crowd of enemies', () => {
+      const { w, ai } = crowd(24);
+      play(w, 1.5, [ai]);
+      expect(w.players[1].nukes).toBe(0);
+    });
+
+    it('keeps it while the player fights in that crowd', () => {
+      const { w, ai } = crowd(24);
+      const mine = squad(w, 0, 16, 60, 62);
+      play(w, 1.5, [ai]);
+      expect(mine.filter((id) => w.units[id].alive).length).toBeGreaterThan(8);
+      expect(w.players[1].nukes).toBe(1);
+    });
+
+    it('turns back when the player walks into the blast', () => {
+      const { w, builder, ai } = crowd(62);
+      play(w, 1.5, [ai]);
+      expect(builder.order).toBe(Order.Nuke);
+      squad(w, 0, 16, 60, 62);
+      play(w, 1.5, [ai]);
+      expect(builder.order).not.toBe(Order.Nuke);
+      expect(w.players[1].nukes).toBe(1);
+    });
   });
 });
 

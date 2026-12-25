@@ -19,7 +19,7 @@ function card(x: Milestone): string {
   }
   const have = x.need > 1 ? progress(x, allMatches(), matchDetails) : 0;
   const bar = x.need > 1 ? `<small class="milestone-bar"><i><i style="width:${(100 * have) / x.need}%"></i></i>${number(have)} of ${number(x.need)}</small>` : '';
-  return `<div class="milestone">${medal(x, 60)}${text}${bar}</p></div>`;
+  return `<div class="milestone">${medal(x, 60, false)}${text}${bar}</p></div>`;
 }
 
 const got = (list: readonly Milestone[]): number => list.filter((x) => milestoneReached(x.id)).length;

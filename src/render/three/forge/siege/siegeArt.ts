@@ -1,4 +1,4 @@
-import { InstancedMesh, Matrix4, Quaternion, Vector3, type Scene } from 'three';
+import { Group, InstancedMesh, Matrix4, Quaternion, Vector3, type Scene } from 'three';
 import { DT, SIEGE, UT } from '../../../../config';
 import type { Game } from '../../../../game';
 import type { SimEvent, Unit } from '../../../../sim/entities';
@@ -76,6 +76,8 @@ export class SiegeArt {
   ready = false;
   /** Settles once the files have loaded or failed. */
   readonly loaded: Promise<void>;
+  /** The vehicles alone, without shells and shade. */
+  readonly group = new Group();
   private asset!: HowitzerAsset;
   private tanks!: TankLayer;
   private brass!: ChunkLayer;
@@ -91,7 +93,7 @@ export class SiegeArt {
 
   constructor(private scene: Scene, private pitch: number, private kit: FxKit, kitReady: Promise<void>) {
     this.shade.mesh.renderOrder = 1;
-    scene.add(this.shade.mesh);
+    scene.add(this.shade.mesh, this.group);
     this.loaded = this.load(kitReady).catch((err) => console.warn('Forge Howitzer could not load, keeping the default model:', err));
   }
 
@@ -104,7 +106,8 @@ export class SiegeArt {
     this.brass = casings();
     this.shells = shellMesh(200);
     this.tanks.lodShift = this.lodShift;
-    this.scene.add(...this.tanks.meshes, this.tanks.shadow, this.brass.mesh, this.shells);
+    this.group.add(...this.tanks.meshes, this.tanks.shadow);
+    this.scene.add(this.brass.mesh, this.shells);
     this.ready = true;
   }
 
@@ -140,6 +143,17 @@ export class SiegeArt {
       return true;
     }
     return false;
+  }
+
+  /** Puts just these Howitzers into `group`, parked. For pictures outside of a match. `density` as in TankLayer. */
+  park(list: ReadonlyArray<{ x: number; z: number; yaw: number; ran: number; skin: number }>, color: readonly number[], density: number): void {
+    if (!this.ready) return;
+    this.tanks.begin();
+    for (const { x, z, yaw, ran, skin } of list) {
+      const wheel = ran / LOOK.wheelRadius;
+      this.tanks.add({ x, z, heave: 0, hull: yaw, turret: 0, siege: 0, lift: 0, recoil: 0, drum: 0, wheelL: wheel, wheelR: wheel, pitch: 0, roll: 0, color, shade: 1, burn: 0, skin });
+    }
+    this.tanks.end(density, density);
   }
 
   render(game: Game, alpha: number, dt: number, team: ReadonlyArray<readonly number[]>, wardrobe: Wardrobe): void {

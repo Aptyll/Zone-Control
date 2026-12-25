@@ -279,6 +279,44 @@ export const RECIPES = {
     horn(horn(horn(p, 0.05, D3, 1.8, 0.5, 0.15), 0.05, A3, 1.8, 0.5, 0.15), 0.4, D4, 1.6, 0.4, 0.2);
     return p.filter('low', 1600).stereo({ wet: 0.5, seconds: 2 });
   } },
+  // ---------------------------------------------------------------- opening a crate, timed to what is on screen
+  /** It lands: a heavy thump, its steel rings, grit settles. */
+  crateLand: { make: (seed) => {
+    const p = new Patch(1.4, seed);
+    p.noise({ dur: 0.45, pass: 'low', from: 1500, to: 140, gain: 1.6, decay: 0.7 })
+      .tone({ dur: 0.5, from: 118, to: 38, bend: 0.4, gain: 1.6 })
+      .strike(0.004, 0.55, [147, 262, 419, 733], 0.4);
+    return debris(p, 0.1, 0.6, 9, 0.1).drive(1.5).stereo({ wet: 0.35, seconds: 1, damp: 0.5 });
+  } },
+  /** The lock, air, the ramp hitting the floor, and boots running down it. */
+  crateOpen: { make: (seed) => {
+    const p = new Patch(2, seed);
+    p.strike(0, 0.1, [410, 930, 1700], 0.5)
+      .noise({ dur: 0.32, pass: 'high', from: 1800, to: 3200, gain: 0.3, attack: 0.03 })
+      .noise({ at: 0.34, dur: 0.2, pass: 'low', from: 1700, to: 240, gain: 1.3 })
+      .tone({ at: 0.34, dur: 0.24, from: 165, to: 58, gain: 1.2 })
+      .strike(0.34, 0.35, [233, 541, 912, 1480], 0.45);
+    for (let who = 0; who < 3; who++) for (let step = 0; step < 5; step++) {
+      const at = 0.42 + who * 0.2 + step * 0.17 * p.vary(0.1);
+      const g = 0.4 * (1 - step * 0.12);
+      p.noise({ at, dur: 0.05, pass: 'low', from: 900 * p.vary(0.2), to: 260, gain: g }).strike(at, 0.07, [310 * p.vary(0.15), 720 * p.vary(0.15)], g * (step < 2 ? 0.5 : 0.12));
+    }
+    return p.drive(1.3).stereo({ wet: 0.3, seconds: 0.8, damp: 0.4 });
+  } },
+  /** Gone again: the ramp closes and air rushes past. */
+  crateLeave: { make: (seed) => {
+    const p = new Patch(1.6, seed);
+    p.noise({ dur: 0.08, pass: 'low', from: 1100, to: 300, gain: 0.8 }).strike(0, 0.2, [233, 541, 912], 0.3)
+      .noise({ at: 0.05, dur: 1.2, pass: 'band', from: 300, to: 1500, q: 0.9, gain: 1, attack: 0.35, decay: 1.2 });
+    return p.stereo({ wet: 0.35, seconds: 1, damp: 0.4 });
+  } },
+  /** This one is yours: a warm fifth, and glass notes climbing over it. */
+  crateKeep: { make: (seed) => {
+    const p = new Patch(2.6, seed);
+    horn(horn(p, 0, D3, 1.7, 0.45, 0.08), 0.02, A3, 1.7, 0.4, 0.08);
+    [D4, A4, D5, F5, A5, D6].forEach((n, i) => glass(p, i * 0.085, n, i === 5 ? 1.6 : 0.6, 0.75));
+    return p.filter('low', 5200).stereo({ wet: 0.45, seconds: 1.6 });
+  } },
   victory: { make: (seed) => {
     const p = new Patch(5.5, seed);
     // D major at last: the one bright chord in the game

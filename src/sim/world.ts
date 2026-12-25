@@ -103,6 +103,9 @@ const REGEN_TICKS = 4;
 /** A dead unit's id is not reused for this long, so shots and orders still aimed at it cannot land on whoever comes next. */
 const ID_REUSE_TICKS = 3 * SIM_HZ;
 
+/** On the way to a place of its own. */
+const walksToSpot = (u: Unit) => u.order === Order.Move || u.order === Order.AttackMove || u.order === Order.Return;
+
 interface Derived {
   hp: number[];
   damage: number[];
@@ -477,6 +480,7 @@ export class World {
     u.waits = false;
     u.anchorX = x;
     u.anchorY = y;
+    u.away = u.gaveUp = false;
     u.target = -1;
     u.targetIsStruct = false;
     u.forcedTarget = false;
@@ -611,6 +615,7 @@ export class World {
     u.patrol = false;
     u.anchorX = u.x;
     u.anchorY = u.y;
+    u.away = u.gaveUp = false;
     if (u.forcedTarget) {
       u.target = -1;
       u.forcedTarget = false;
@@ -1582,13 +1587,13 @@ export class World {
       u.target = -1;
       if (u.forcedTarget) this.setIdle(u);
     }
-    // idle and attack-moving soldiers choose their own targets
-    if ((u.order === Order.Idle || u.order === Order.AttackMove) && (lost || (tick + u.acquirePhase) % COMBAT.acquireEveryTicks === 0)) {
+    const due = (tick + u.acquirePhase) % COMBAT.acquireEveryTicks === 0;
+    if (this.looksAround(u) && (lost || due)) {
       const alert = !u.hold && tick - u.lastHitTick < SIM_HZ;
       const before = t;
       t = this.targeting.choose(u, t, range, alert ? acquire * COMBAT.alertSight : acquire);
       if (!u.hold && (!t || (t !== before && this.targeting.rank(t) < RANK.Builder))) t = this.targeting.help(u) ?? t;
-      this.setTarget(u, t);
+      this.engage(u, t);
     }
 
     if (u.target >= 0) {
@@ -1610,9 +1615,8 @@ export class World {
         u.target = -1;
       } else if (u.order === Order.Idle && !u.forcedTarget &&
         sq(u.x - u.anchorX) + sq(u.y - u.anchorY) > sq(COMBAT.idleLeash)) {
-        // leash: idle units go back to their post instead of chasing forever
         u.target = -1;
-        this.orderMove(u, u.anchorX, u.anchorY, false);
+        u.away = u.gaveUp = true;
       } else if (dist <= range) {
         u.vx = 0;
         u.vy = 0;
@@ -1620,17 +1624,42 @@ export class World {
         if (u.cooldown <= 0) this.shooters.push(u);
         return;
       } else {
+        if (u.order === Order.Idle) u.away = true;
         this.walkTo(u, u.targetIsStruct ? this.wallOf(this.structures[u.target], u) : { x: tx, y: ty }, speed);
         return;
       }
     }
 
+    // not in the moment its enemy falls: a friend is often about to find the next one
+    if (u.order === Order.Idle && u.away && (u.gaveUp || (due && !lost))) this.goBack(u);
     this.moveAlongOrder(u, speed);
+  }
+
+  /** Whether it chooses its own targets now. */
+  private looksAround(u: Unit): boolean {
+    if (u.order === Order.Return) return !u.gaveUp || sq(u.x - u.anchorX) + sq(u.y - u.anchorY) <= sq(COMBAT.leashReset);
+    return u.order === Order.Idle || u.order === Order.AttackMove;
+  }
+
+  /** Takes a target it found by itself, or none. */
+  private engage(u: Unit, t: Body | null): void {
+    this.setTarget(u, t);
+    if (!t || u.order !== Order.Return) return;
+    u.order = Order.Idle;
+    u.away = true;
+    u.gaveUp = false;
+  }
+
+  /** An idle unit that went after somebody walks back to where it stood, like in StarCraft II. */
+  private goBack(u: Unit): void {
+    this.orderMove(u, u.anchorX, u.anchorY, false);
+    u.order = Order.Return;
+    u.away = false;
   }
 
   /** Walks to the unit's own place at the goal and stops there, or next to friends who already fill it. */
   moveAlongOrder(u: Unit, speed: number): void {
-    if (u.order !== Order.Move && u.order !== Order.AttackMove) {
+    if (!walksToSpot(u)) {
       u.vx = 0;
       u.vy = 0;
       return;
@@ -1721,7 +1750,7 @@ export class World {
       const v = this.units[i];
       if (!v.alive || v === u || v.inside >= 0) continue;
       const walking = v.vx !== 0 || v.vy !== 0;
-      if (walking && !(this.allied(v.owner, u.owner) && (v.order === Order.Move || v.order === Order.AttackMove))) continue;
+      if (walking && !(this.allied(v.owner, u.owner) && walksToSpot(v))) continue;
       const x = walking ? v.spotX : v.x;
       const y = walking ? v.spotY : v.y;
       if (Math.abs(x - u.spotX) < reach && Math.abs(y - u.spotY) < reach) taken.add({ x, y, radius: v.radius });
@@ -1994,10 +2023,10 @@ export class World {
     const mode = u.siegeGoal === 1 ? SIEGE.deployed : SIEGE.mobile;
     const range = this.siegeRange(u.siegeGoal === 1);
 
-    if ((u.order === Order.Idle || u.order === Order.AttackMove) && (lost || (tick + u.acquirePhase) % COMBAT.acquireEveryTicks === 0)) {
+    if (this.looksAround(u) && (lost || (tick + u.acquirePhase) % COMBAT.acquireEveryTicks === 0)) {
       // an anchored gun only looks at what it can hit; a packed one also closes in on nearby enemies
       const reach = anchored ? range : Math.max(COMBAT.acquireMin, range + COMBAT.acquireExtra);
-      this.setTarget(u, this.targeting.choose(u, now, range, reach, mode.minRange));
+      this.engage(u, this.targeting.choose(u, now, range, reach, mode.minRange));
     }
 
     let aim = u.siegeGoal === 1 ? u.turret : u.facing; // packed guns rest facing forward
@@ -2012,9 +2041,12 @@ export class World {
       } else if (!u.forcedTarget && dist > range) {
         const far = dist > range + COMBAT.acquireExtra + 8;
         const strayed = u.order === Order.Idle && sq(u.x - u.anchorX) + sq(u.y - u.anchorY) > sq(COMBAT.idleLeash);
+        if (strayed) u.away = u.gaveUp = true;
         if (anchored || far || strayed) u.target = -1;
-        else chase = true;
-        if (strayed) this.orderMove(u, u.anchorX, u.anchorY, false);
+        else {
+          chase = true;
+          if (u.order === Order.Idle) u.away = true;
+        }
       }
       if (u.target >= 0) {
         const [px, py] = this.turretPivot(u);
@@ -2037,6 +2069,7 @@ export class World {
     }
     const speed = this.currentSpeed(u) * Math.max(SIEGE.minTurnSpeed, cos(u.turnError));
     const heading = u.facing;
+    if (!chase && u.order === Order.Idle && u.away) this.goBack(u);
     if (chase) this.walkTo(u, u.targetIsStruct ? this.wallOf(this.structures[u.target], u) : this.units[u.target], speed);
     else this.moveAlongOrder(u, speed);
     // the hull swings around instead of snapping, and slows down while it does
