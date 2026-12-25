@@ -1,4 +1,5 @@
-import { COACH, CRYSTALS, NUKE, ST, STRUCT_ORDERS, STRUCT_STATS, TIPS, TRADE, UPGRADES, UT } from '../config';
+import { COACH, CRYSTALS, NUKE, ST, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TIPS, TRADE, UPGRADES, UT, type StructType } from '../config';
+import { buildKey } from '../settings/keys';
 import type { SimEvent } from '../sim/entities';
 import type { World } from '../sim/world';
 import { FightWatch } from './coach';
@@ -53,6 +54,9 @@ const soldierLevels = (c: TipCtx) => UPGRADES.reduce((n, u) => n + c.w.players[c
 const army = (c: TipCtx) => c.w.units.reduce((n, u) => n + (u.alive && u.owner === c.me && u.type < UT.Howitzer ? 1 : 0), 0);
 const full = (c: TipCtx) => c.w.players[c.me].supplyUsed >= c.w.players[c.me].supplyCap;
 const BUNKER = STRUCT_STATS[ST.Bunker].cost.toLocaleString('en-US');
+const owns = (c: TipCtx, type: StructType) => c.w.structures.some((s) => s.alive && s.owner === c.me && s.type === type);
+/** Has the money for this building, and everything else it needs. */
+const affords = (c: TipCtx, type: StructType) => minerals(c) >= STRUCT_STATS[type].cost && !c.w.requirementError(c.me, type);
 
 /** A visible knot of enemy soldiers that a nuke would hit, away from the player's own side. */
 function crowd(c: TipCtx): { x: number; y: number } | null {
@@ -173,6 +177,26 @@ export const TIP_LIST: TipDef[] = [
     id: 'elite', seconds: 20,
     ready: (c) => c.w.players[c.me].bunkerCount >= 2 && minerals(c) >= STRUCT_ORDERS.elite.cost, done: (c) => c.did('elite'), glow: '[data-tab="2"]',
     text: () => 'Two ways to grow now: another bunker ({builder}, {build0}), or make one <b>elite</b> ({bunkers}, {elite}) for much stronger soldiers and the Howitzer.',
+  },
+  {
+    id: 'cache', seconds: 25, glow: '#supply',
+    ready: (c) => full(c) && !owns(c, ST.Depot) && affords(c, ST.Depot), done: (c) => owns(c, ST.Depot),
+    text: () => `Your army is as big as it may get. A <b>Supply Cache</b> makes room for ${SUPPLY.perDepot} more soldiers and costs only ${STRUCT_STATS[ST.Depot].cost}: press {builder}, {${buildKey(ST.Depot)}}, then click a spot behind your bunkers.`,
+  },
+  {
+    id: 'howitzer', seconds: 40, glow: '[data-tab="3"], #cmdcard[data-view="builder"] [data-key="G"]',
+    ready: (c) => affords(c, ST.GunSite) && c.w.howitzerCount(c.me) === 0, done: (c) => c.w.howitzerCount(c.me) > 0,
+    text: () => `You can pay for a <b>Howitzer</b>, the giant gun that wrecks bunkers from far away. Press {builder}, {${buildKey(ST.GunSite)}}, then click a spot behind your soldiers, close to the front.`,
+  },
+  {
+    id: 'gun', seconds: 25, glow: '[data-tab="5"]',
+    ready: (c) => c.w.units.some((u) => u.alive && u.owner === c.me && u.type === UT.Howitzer), done: (c) => c.did('deploy'),
+    text: () => 'Your Howitzer is ready. It only drives when it is packed up: press {howitzers}, then {deploy}, and <b>right-click</b> a spot closer to an enemy bunker. Press {deploy} again there, and keep soldiers in front of it.',
+  },
+  {
+    id: 'buynuke', seconds: 20, glow: '[data-tab="4"], #cmdcard [data-key="N"]',
+    ready: (c) => c.w.players[c.me].nukes === 0 && minerals(c) >= NUKE.cost && !c.w.buyNukeError(c.me), done: (c) => c.w.players[c.me].nukes > 0 || c.w.players[c.me].nukeArm > 0,
+    text: () => 'You can pay for <b>another nuke</b>: press {upgrades}, then {buyNuke}. A minute later it is ready to clear a whole army out of your way.',
   },
   {
     id: 'send', seconds: 16, glow: '.mate-send',
