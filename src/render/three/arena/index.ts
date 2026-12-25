@@ -143,7 +143,7 @@ export class ArenaMap {
   }
 
   end(_time: number, cam: Camera): void {
-    this.floor.end(1 / (cam.zoom * this.gl.getPixelRatio()));
+    this.floor.end(1 / (cam.zoom * this.gl.getPixelRatio()), cam.shot);
     for (const l of this.layers) l.end();
   }
 }

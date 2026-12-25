@@ -464,6 +464,12 @@ export class Input {
     return [side(this.mouseX, g.cam.w, z), side(this.mouseY, g.cam.h, z)];
   }
 
+  /** Where the mouse is in the window: -1 to 1 from left to right and from top to bottom, 0 as long as it has not moved. */
+  get pointed(): [number, number] {
+    const { cam } = this.game;
+    return this.mouseInside ? [(this.mouseX / cam.w) * 2 - 1, (this.mouseY / cam.h) * 2 - 1] : [0, 0];
+  }
+
   /** World position under the mouse. */
   mouseWorld(): [number, number] {
     return [this.game.cam.wx(this.mouseX), this.game.cam.wy(this.mouseY)];
