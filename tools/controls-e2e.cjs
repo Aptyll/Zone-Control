@@ -236,6 +236,15 @@ const PARTS = {
     await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(80);
     const mid = await page.evaluate(() => { const b = window.game.cam.visible(); return [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]; });
     check('a click on it goes there', Math.hypot(mid[0] - 104, mid[1] - 102) < 8, mid);
+    const paid = await page.evaluate(() => {
+      const g = window.game, w = g.world, foe = (type) => w.spawnUnit(4, type, 104, 96);
+      g.effects.texts.length = 0;
+      w.killUnit(foe(0), 1); w.killUnit(foe(4), 1); w.killUnit(foe(4), 2); // a soldier, a Howitzer, and one that an enemy earned
+      w.detonate(1, 104, 90);
+      return new Promise((done) => setTimeout(() => done({ texts: g.effects.texts.map((t) => [t.text, t.color]), notice: document.getElementById('notices').textContent }), 120));
+    });
+    check('the team sees what a partner earned with a big kill, in their color, but not every soldier', JSON.stringify(paid.texts) === '[["+750","#85e6ff"]]', paid);
+    check('and what their nuke earned', /Aqua's nuke hit: \d+ kills, \+\d+ minerals/.test(paid.notice), paid);
     const early = await page.evaluate(() => getComputedStyle(document.querySelector('.mate-send')).visibility);
     await page.evaluate(() => { window.game.world.tick = 8 * 60 * 20; });
     await page.waitForTimeout(400);
