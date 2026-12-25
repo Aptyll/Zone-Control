@@ -70,6 +70,22 @@ const SCENES: Record<string, () => Scene> = {
     s.world.issue({ t: 'move', player: 0, units: army(s.world, 0, 80, [UT.Trooper], 115, 138), x: 65, y: 138, attack: false });
     return s;
   },
+  // two squads swap sides through the smallest gap that can be built
+  swap: () => {
+    const s = walk(30, 20, [UT.Trooper], [70, 138.5], [106, 138.5], [[87.75, 133.75], [87.75, 143.25]]);
+    s.world.issue({ t: 'move', player: 0, units: army(s.world, 0, 20, [UT.Trooper], 106, 138.5), x: 70, y: 138.5, attack: false });
+    return s;
+  },
+  // four soldiers get into a bunker that 150 friends stand around
+  enter: () => {
+    const world = board([87.75, 137.75]);
+    army(world, 0, 150, [UT.Trooper], 87.75, 137.75);
+    for (let i = 0; i < 3 * SIM_HZ; i++) world.step();
+    const ids = army(world, 0, 4, [UT.Trooper], 60, 137);
+    const bunker = world.structures.find((s) => s.x === 87.75)!;
+    world.issue({ t: 'garrison', player: 0, units: ids, bunker: bunker.id });
+    return { world, army: ids, seconds: 25, goal: [bunker.x, bunker.y] };
+  },
   // soldiers come out of a bunker one after the other
   rally: () => {
     const world = board();
@@ -137,7 +153,7 @@ function run(name: string): string {
       k.stoppedAt = u.order !== Order.Idle ? Infinity : Math.min(k.stoppedAt, t / SIM_HZ);
       k.trail.push([u.x, u.y]);
       const then = k.trail.length > HALF_SECOND ? k.trail.shift() : undefined;
-      if (u.vx || u.vy || u.waits) {
+      if (u.vx || u.vy) {
         if (then && Math.hypot(u.x - then[0], u.y - then[1]) < world.unitSpeed(u.owner, u.type) * 0.5 * 0.25) k.stuck += DT;
       } else {
         pushed += moved * SIM_HZ;
@@ -152,13 +168,14 @@ function run(name: string): string {
   const stops = all.map(([, k]) => k.stoppedAt).sort((a, b) => a - b);
   const seconds1 = (v: number) => (v === Infinity ? 'never' : `${v.toFixed(1)} s`);
   const straight = mean(all.map(([, k]) => Math.hypot(goal[0] - k.startX, goal[1] - k.startY))) / mean(all.map(([u]) => world.unitSpeed(u.owner, u.type)));
+  const detour = 100 * (mean(all.map(([u, k]) => k.walked / Math.max(1, Math.hypot(u.x - k.startX, u.y - k.startY)))) - 1);
   const cells = [
     name,
     seconds1(straight),
     seconds1(stops[stops.length >> 1]),
     seconds1(stops[stops.length - 1]),
     Math.hypot(middle[0] - goal[0], middle[1] - goal[1]).toFixed(1),
-    `+${(100 * (mean(all.map(([u, k]) => k.walked / Math.max(1, Math.hypot(u.x - k.startX, u.y - k.startY)))) - 1)).toFixed(1)}%`,
+    `${detour < 0 ? '' : '+'}${detour.toFixed(1)}%`,
     `${mean(all.map(([, k]) => k.stuck)).toFixed(2)} s`,
     `${Math.max(...all.map(([, k]) => k.stuck)).toFixed(1)} s`,
     (pushed / (standing || 1)).toFixed(2),

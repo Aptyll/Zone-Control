@@ -185,13 +185,12 @@ export const GROUP = {
  * aside. Nobody moves a soldier who holds its ground, a Builder at work, a dug-in Howitzer or an enemy.
  */
 export const CROWD = {
-  ahead: 4, // world units: who stands farther away is not in the way yet
+  ahead: 3, // world units: who stands farther away is not in the way yet
   most: 64, // no more than this many can stand that close
   room: 0.95, // passing somebody at this many times the touching distance counts as past them
   smallTurn: 0.5, // cosine of the largest turn to get around somebody who could step aside
-  largeTurn: -0.5, // and around somebody who does not; if that is not enough, the soldier waits
+  largeTurn: -0.9, // and around somebody who does not: nearly all the way back, to get out of the notch between two of them
   letGo: -0.05, // cosine of the direction in which it leaves somebody it touches
-  sameSide: 0.6, // how much shorter the other way around has to be (as a cosine) before it changes its mind halfway
   steps: 0.6, // share of a push that moves an idle friend; the rest slows down who walks into it
   shoved: 0.25, // the same for a friend who shoots
   keepRight: 0.25, // two who walk into each other head-on also step to their right, by this share of the push
