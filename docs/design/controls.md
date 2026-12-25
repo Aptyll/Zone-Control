@@ -155,6 +155,7 @@ In an online match the Esc menu has "Share control with" the partner, off at fir
 - **F10 and Pause open and close the menu** like Esc, because StarCraft II's hands [go there](https://starcraft.fandom.com/wiki/Hotkey).
 - **What a page may not block asks first**: closing the tab, loading again, going back. The browser chooses the words. It asks under the same condition as our own menu does (`Game.atStake`): online always, alone after a minute, and never once the match is decided. Links with `?autostart` never ask.
 - Ctrl + T and Ctrl + N open a tab or a window next to the match, which loses nothing. In full screen Chrome gives us these keys and Ctrl + W too, so there nothing happens at all.
+- **Firefox opens its own menu on Shift + right-click** without asking the page, [on purpose](https://bugzilla.mozilla.org/show_bug.cgi?id=1759303), and the next click only closes it. The first order still counts, but nobody can plan a way like that. The game says so the first three times and names the other way: M, then Shift + click. A player can also turn it off in Firefox itself: `about:config`, `dom.event.contextmenu.shift_suppresses_event`, false.
 - Keys count as held by their place on the keyboard, and letting go of Cmd lets go of all of them, because a Mac does not report the others. Before, the camera could go on scrolling by itself.
 
 ## Testing
@@ -163,4 +164,6 @@ In an online match the Esc menu has "Share control with" the partner, off at fir
 
 `node tools/online-e2e.cjs` plays one online match with two browsers as partners: signals and shared control.
 
-Not checked yet: real trackpads, a wheel on a Mac (its numbers come from what others report), Safari and Firefox, Alt in a browser on Windows (we keep it from opening the browser's menu), and what real players say. Some Linux desktops use Alt and a click to move windows; there the badges above the minimap do the same.
+`node tools/other-controls.mjs firefox|webkit <url>` plays with real mouse and keys in Firefox and in the engine of Safari, and checks what browsers do differently. It found that the camera ran on to the end of the map when the mouse left the window: both tell the page's root element that the mouse is gone, but not the document. Our check in Chromium had missed it, because it made up that event instead of moving the mouse out.
+
+Not checked yet: a real Mac (Safari itself, its wheel and trackpad, Cmd), real trackpads, Alt in a browser on Windows (we keep it from opening the browser's menu), and what real players say. Some Linux desktops use Alt and a click to move windows; there the badges above the minimap do the same.

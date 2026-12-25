@@ -1,4 +1,4 @@
-import { CONTROLS, type StructType } from '../config';
+import { CONTROLS, TIPS, type StructType } from '../config';
 import type { Game } from '../game';
 import { orderCursor, type OrderKind } from '../render/feedback';
 import { isFullscreen } from '../settings/fullscreen';
@@ -8,7 +8,8 @@ import { uiScale } from '../settings/uiScale';
 import type { SignalKind } from '../sim/entities';
 import { SIGNAL_STYLE } from '../team/draw';
 import { arrowChoice } from '../ui/choice';
-import { guardMatch, onlyOurs } from './browser';
+import { markRead, timesRead } from '../ui/learned';
+import { guardMatch, onBrowserMenu, onlyOurs } from './browser';
 import { inBox, targetAt, type Box } from './pick';
 import { wheelNotches } from './wheel';
 
@@ -98,6 +99,11 @@ export class Input {
     this.canvas = canvas;
     this.mm = minimap;
     guardMatch(game);
+    onBrowserMenu(() => {
+      if (!game.playing || game.hud?.screenOpen || timesRead('browserMenu') >= TIPS.cardReads) return;
+      markRead('browserMenu');
+      game.hud?.answer(`Firefox opens its own menu on Shift + right-click. ${keyLabel(keyFor('move'))}, then Shift + click plans the way without it`, 'info');
+    });
     for (const type of ['keydown', 'keyup', 'mousemove', 'mousedown'] as const) {
       window.addEventListener(type, (e) => this.setShift(e.shiftKey && !inTextField(e)), true); // before anybody asks for it
     }
@@ -133,7 +139,7 @@ export class Input {
       const { press } = this;
       if (press && Math.max(Math.abs(e.clientX - press.sx), Math.abs(e.clientY - press.sy)) > CONTROLS.dragStart) press.dragged = true;
     });
-    document.addEventListener('mouseleave', (e) => {
+    document.documentElement.addEventListener('mouseleave', (e) => { // Firefox and Safari do not tell the document itself
       this.mouseInside = this.overBoard = false;
       const { cam } = this.game;
       const zone = CONTROLS.edge.window;

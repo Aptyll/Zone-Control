@@ -589,7 +589,7 @@ const PARTS = {
     await go(100, 100); await page.waitForTimeout(100); p = await st();
     await page.mouse.move(640, 2); await page.waitForTimeout(300); s = await st();
     check('the top edge scrolls up', s.y < p.y - 5 && s.x === p.x, [p.y, s.y]);
-    await page.evaluate(() => document.dispatchEvent(new MouseEvent('mouseleave', { clientX: 640, clientY: -4 })));
+    await page.mouse.move(640, -20);
     p = await st(); await page.waitForTimeout(1100); s = await st(); await page.waitForTimeout(200); const t = await st();
     check('leaving the window there rolls on a little, then stops', p.y - s.y > 8 && p.y - s.y < 60 && t.y === s.y, [p.y, s.y, t.y]);
     await page.mouse.move(...mid);
