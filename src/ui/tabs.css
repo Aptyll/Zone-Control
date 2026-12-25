@@ -6,7 +6,7 @@
 .tab .icon { width: 21px; height: 21px; }
 .tab b { font: 700 20px/41px var(--font); color: #eef2f6; font-variant-numeric: tabular-nums; }
 .tab b small { margin-left: 3px; font-size: 14px; color: var(--muted); }
-.tab .name { font: 600 13px/41px var(--font); }
+.tab .name { font: 600 14px/41px var(--font); }
 /* no number: the name takes its place */
 .tab b:empty { display: none; }
 .tab b:empty + .name { font-size: 16px; color: #dde3ea; }
@@ -25,7 +25,7 @@
 /* narrow: first without the icon, because the word says more, then without the word. (The 28 pixels in front of them do not count here) */
 @container tab (max-width: 118px) { .tab > .ico { display: none; } }
 @container tab (max-width: 90px) { .tab > .ico { display: block; } .tab > .name { display: none; } }
-@container tab (max-width: 68px) { .tab > b { font-size: 17px; } .tab > .ico { margin-right: -3px; } }
+@container tab (max-width: 68px) { .tab > b { font-size: 16px; } .tab > .ico { margin-right: -3px; } }
 
 /* just pressed, with the mouse or with its key */
 .tab { --start: -73deg; }

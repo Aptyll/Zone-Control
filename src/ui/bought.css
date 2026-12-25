@@ -1,6 +1,6 @@
 /* Upgrades that were just bought, above the clock (bought.ts). Guide: docs/visuals/hud.md. */
 #bought { position: absolute; left: 12px; bottom: 280px; display: grid; pointer-events: none !important; }
-#bought > div { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 14px 0 10px; font: 600 15px/1 var(--font); color: #dde3ea; white-space: nowrap; animation: boughtIn 0.16s ease-out; transition: opacity 0.4s; }
+#bought > div { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 14px 0 10px; font: 600 16px/1 var(--font); color: #dde3ea; white-space: nowrap; animation: boughtIn 0.16s ease-out; transition: opacity 0.4s; }
 #bought > :first-child { --tl: var(--cut); --tr: var(--cut); }
 #bought > :last-child { --bl: var(--cut); --br: var(--cut); }
 #bought .icon { width: 20px; height: 20px; color: #c6cfda; }

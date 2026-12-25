@@ -12,7 +12,7 @@
 #signals[hidden] { display: none; }
 #signals button { display: grid; place-items: center; width: 36px; height: 32px; color: #c6cfda; }
 #signals button:last-child { --tr: inherit; }
-#signals .signal-icon { width: 18px; height: 18px; stroke-width: 2.2; }
+#signals .icon { width: 22px; height: 22px; }
 
 /* four choices around the mouse while Alt and the button are held */
 #signal-wheel { position: absolute; pointer-events: none !important; font: 700 16px/1 var(--font); }
@@ -34,7 +34,7 @@
 #mates { position: absolute; left: 12px; top: 8px; pointer-events: none !important; }
 #mates[hidden] { display: none; }
 .mate {
-  display: flex; align-items: center; height: 28px; padding: 0; border: 0; background: none; color: #fff; font: 700 18px/1 var(--font); white-space: nowrap; cursor: pointer;
+  display: flex; align-items: center; height: 28px; padding: 0; border: 0; background: none; color: #fff; font: 700 16px/1 var(--font); white-space: nowrap; cursor: pointer;
   text-shadow: var(--legible); visibility: hidden; opacity: 0; transition: opacity 0.2s, visibility 0s 0.2s;
 }
 .mate.on { visibility: inherit; opacity: 1; transition-delay: 0s; pointer-events: auto; }
@@ -53,7 +53,7 @@
 #hud.watching :is(#tabs, #groups, #resources) { display: none; }
 #watch { position: absolute; left: 50%; bottom: 12px; width: max-content; transform: translateX(-50%); animation: watchIn 0.35s ease-out; }
 @keyframes watchIn { from { translate: 0 10px; opacity: 0; } to { translate: 0 0; opacity: 1; } }
-#watch p { --tl: var(--cut); --tr: var(--cut); display: flex; align-items: baseline; justify-content: center; gap: 12px; margin: 0; padding: 12px 20px 11px; font: 500 17px/24px var(--font); white-space: nowrap; }
+#watch p { --tl: var(--cut); --tr: var(--cut); display: flex; align-items: baseline; justify-content: center; gap: 12px; margin: 0; padding: 12px 20px 11px; font: 500 16px/24px var(--font); white-space: nowrap; }
 #watch p b { font-size: 20px; color: #eef2f6; }
 #watch p i { font-style: normal; font-weight: 700; }
 .watch-do { display: flex; }
@@ -63,7 +63,6 @@
 .watch-do > .words[data-watch='command'] { --f1: var(--you); --f2: var(--you); --f3: var(--you); color: #0b0e13; }
 .watch-do > .words[data-watch='command']:hover { --f1: var(--you-ink); --f2: var(--you-ink); --f3: var(--you-ink); }
 .watch-do .icon { width: 22px; height: 22px; }
-.watch-do .signal-icon { width: 20px; height: 20px; }
 /* nobody fights on: one line and the way out */
 #watch.alone { display: flex; }
 #watch.alone p { --tr: 0px; --bl: var(--cut); padding: 8px 20px; }

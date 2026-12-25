@@ -1,5 +1,5 @@
 import { wornBy } from '../collection/look';
-import { ST, type StructType, type UnitType } from '../config';
+import { ST, UT, type StructType, type UnitType } from '../config';
 import type { Game } from '../game';
 import { TEAM_HUD as TEAM } from '../render/palette';
 import type { SignalKind, Structure } from '../sim/entities';
@@ -13,12 +13,14 @@ import './news.css';
 export type NoticeKind = 'info' | 'good' | 'warn' | 'bad' | 'big';
 
 /** What a message is about, in its owner's color. It stands in front of the words, so most messages need no reading. */
-export type Face = { picture: PictureName; color: string; ring?: number; skin?: string } | { icon: IconName; color: string } | { player: string; signal?: SignalKind };
+export type Face = { picture: PictureName; color: string; ring?: number; skin?: string } | { icon: IconName; color: string } | { signal: SignalKind; color: string };
 export const aboutBuilding = (type: StructType, owner: number): Face => ({ picture: structPicture(type), color: TEAM[owner] });
 /** One that stands: a bunker has the sign of its soldiers on the roof. */
 export const aboutStructure = (s: Structure): Face => ({ picture: structPicture(s.type, s.elite), color: TEAM[s.owner], ring: s.type === ST.Bunker ? s.ring : -1 });
 export const aboutSoldier = (g: Game, type: UnitType, owner: number): Face => ({ picture: unitPicture(type), color: TEAM[owner], skin: wornBy(g, owner, type) });
-export const aboutPlayer = (id: number, signal?: SignalKind): Face => ({ player: TEAM[id], signal });
+/** A player is a soldier of theirs, as in the lobby. */
+export const aboutPlayer = (g: Game, id: number): Face => aboutSoldier(g, UT.Trooper, id);
+export const aboutSignal = (signal: SignalKind, from: number): Face => ({ signal, color: TEAM[from] });
 export const sign = (name: IconName, color: string): Face => ({ icon: name, color });
 
 export interface Place { x: number; y: number }
@@ -49,8 +51,8 @@ export function drawFace(face: Face, size = FACE.news): Element {
     e.style.color = face.color;
     e.innerHTML = icon(face.icon);
   } else {
-    e.style.color = face.player;
-    e.innerHTML = `<i>${face.signal ? signalIcon(face.signal) : ''}</i>`;
+    e.style.color = face.color;
+    e.innerHTML = `<i>${signalIcon(face.signal)}</i>`;
   }
   return e;
 }

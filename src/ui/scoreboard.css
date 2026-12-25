@@ -17,7 +17,7 @@
 .sb-row b { font-variant-numeric: tabular-nums; }
 /* the player's own line is the brightest */
 .sb-row.me { color: color-mix(in srgb, var(--c) 42%, #fff); }
-.team.pair .sb-row:not(.sb-team) { padding-left: 14px; font-size: 15px; font-weight: 600; }
+.team.pair .sb-row:not(.sb-team) { padding-left: 14px; font-weight: 600; }
 .team.pair .sb-row:not(.sb-team) b { font-weight: 600; }
 .sb-row.out { color: var(--muted); opacity: 0.55; }
 /* a partner's name shows both partners side by side, and a click looks at their army */

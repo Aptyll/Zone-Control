@@ -22,8 +22,9 @@ export const SIGNAL_STYLE = {
   pale: '#eef2f6',
   ringRim: 0.24,
   outline: 'rgba(3, 6, 10, 0.8)',
-  text: 17,
+  text: 16,
   line: 19, // from one line of words to the next
+  apart: 5, // half the room between two of them side by side
   drop: { height: 30, seconds: 0.18 },
   fadeSeconds: 0.5,
   /** Two rings run out from the spot, so the eye finds it. World units and seconds. */
@@ -46,11 +47,14 @@ const over = (size: number, zoom: number): number => size * S.over.size * zoom +
 /** The window pixels a signal and the answer to it take above the middle of a building. */
 export const signalHeight = (size: number, zoom: number): number => (over(size, zoom / uiScale()) + above(2)) * uiScale();
 
-/** Symbols on a 24 x 24 grid, drawn as lines unless `solid`. The buttons in the HUD use the same ones. */
+/**
+ * Signs on a 24 x 24 grid, drawn as lines unless `solid`. Attack is the rifle and defend the wall of the player's own orders
+ * (ui/icons.ts) in one color. Never the crosshair or a shield: those are the Snipers and the Brutes, on every tile and bunker.
+ */
 export const SIGNAL_ICONS: Record<SignalKind, { d: string; solid?: boolean }> = {
   look: { d: 'M12 4v9M12 19v.1' },
-  attack: { d: 'M12 6.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11zM12 2.5v6M12 15.5v6M2.5 12h6M15.5 12h6' },
-  defend: { d: 'M12 3l7.5 2.8v5.4c0 4.8-3 8-7.5 9.8-4.5-1.8-7.5-5-7.5-9.8V5.8z', solid: true },
+  attack: { d: 'M1.24 18.37L5.27 13.45 4.53 12.51 6.1 11.28 4.5 9.23 9.7 5.16 11.31 7.21 12.25 6.47 12.74 7.1 18.73 2.43 20.33 4.47 14.34 9.15 15.58 10.73 14.63 11.47 17.3 17 14.15 19.46 11.48 13.93 7.85 16.76 7.98 16.92 8.25 20.52 4.94 23.1z', solid: true },
+  defend: { d: 'M12 1.38L8.98 2.1 7.06 4.03 6.45 6.92 6.45 12.48 17.55 12.48 17.55 6.92 16.94 4.03 15.02 2.1zM1 13.2H5V15.6H19V13.2H23V21.8H1z', solid: true },
   going: { d: 'M3.5 12h15M12.5 5.5L19 12l-6.5 6.5' },
   retreat: { d: 'M18.5 19v-6.5a5.5 5.5 0 0 0-11 0V18M3.5 14l4 4.5 4-4.5' },
 };
@@ -110,9 +114,17 @@ function drawBadge(ctx: CanvasRenderingContext2D, x: number, y: number, kind: Si
 
 type Words = Array<[text: string, color: string]>;
 
+const FONT = `700 ${S.text}px Rajdhani, system-ui, sans-serif`;
+
+/** Half the room that these lines take from left to right. */
+function halfOf(ctx: CanvasRenderingContext2D, lines: Words[]): number {
+  ctx.font = FONT;
+  return Math.max(...lines.map((l) => ctx.measureText(l.map(([t]) => t).join('')).width)) / 2 + S.apart;
+}
+
 /** One line of words with a dark edge, in HUD pixels. `side`: 1 starts at x, -1 ends there, 0 is centered on it. */
 export function words(ctx: CanvasRenderingContext2D, x: number, y: number, side: number, parts: Words): void {
-  ctx.font = `700 ${S.text}px Rajdhani, system-ui, sans-serif`;
+  ctx.font = FONT;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
@@ -133,7 +145,11 @@ export function words(ctx: CanvasRenderingContext2D, x: number, y: number, side:
 function linesOf(m: SignalMark, game: Game): Words[] {
   const what: [string, string] = [SIGNAL_WORDS[m.kind], S.pale];
   const lines: Words[] = [m.from === game.human ? [what] : [[`${game.playerName(m.from)}: `, TEAM[m.from]], what]];
-  if (m.reply) lines.push([[m.reply.text, TEAM[m.reply.from]]]);
+  if (m.reply) {
+    const { from, text } = m.reply;
+    const name = from === game.human ? 'You' : game.playerName(from);
+    lines.push(text.startsWith(name) ? [[name, TEAM[from]], [text.slice(name.length), S.pale]] : [[text, S.pale]]);
+  }
   return lines;
 }
 
@@ -153,6 +169,8 @@ export function drawSignals(ctx: CanvasRenderingContext2D, game: Game): void {
   const x1 = cam.w / u - (game.hud?.board.open ? C.board : C.right);
   const y1 = cam.h / u - C.bottom;
   const low = (x: number) => (x > S.between.map && x < cam.w / u - S.between.orders ? cam.h / u - S.between.bottom : y1);
+  /** Words that stand under or over a badge at the edge already, and how many lines from it they end. */
+  const said: Array<{ x: number; half: number; up: boolean; lines: number }> = [];
   ctx.save();
   ctx.scale(u, u);
   for (const m of marks) {
@@ -174,7 +192,15 @@ export function drawSignals(ctx: CanvasRenderingContext2D, game: Game): void {
       drawBadge(ctx, ex, ey, m.kind, m.from, Math.atan2(y - cy, x - cx));
       // the words go toward the middle of the screen
       const side = ex > x1 - C.right ? -1 : ex < x0 + C.left ? 1 : 0;
-      const top = side ? ey - ((lines.length - 1) * S.line) / 2 : ey > cy ? ey - S.badge * 2 - (lines.length - 1) * S.line : ey + S.badge * 2;
+      const up = ey > cy;
+      let top = ey - ((lines.length - 1) * S.line) / 2;
+      if (!side) {
+        // two badges next to each other: the words of the second go beyond those of the first
+        const half = halfOf(ctx, lines);
+        const taken = Math.max(0, ...said.filter((o) => o.up === up && Math.abs(o.x - ex) < o.half + half).map((o) => o.lines));
+        said.push({ x: ex, half, up, lines: taken + lines.length });
+        top = up ? ey - S.badge * 2 - (taken + lines.length - 1) * S.line : ey + S.badge * 2 + taken * S.line;
+      }
       lines.forEach((l, i) => words(ctx, ex + side * S.badge * 1.6, top + i * S.line, side, l));
       continue;
     }
