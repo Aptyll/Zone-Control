@@ -50,6 +50,7 @@ export function facts(): Record<string, string> {
   const units = Object.entries({ TROOPER: UT.Trooper, RAIDER: UT.Raider, BRUTE: UT.Brute, SNIPER: UT.Sniper });
   const goods = Object.entries({ BUNKER: ST.Bunker, DEPOT: ST.Depot, SHIELD: ST.Shield, TURRET: ST.Turret, HOWITZER: ST.GunSite });
   const skins = ITEMS.filter((item) => item.finish);
+  const places = ITEMS.filter((item) => item.scene);
   return {
     NAME: BRAND.name,
     TITLE_1: BRAND.title[0],
@@ -62,6 +63,8 @@ export function facts(): Record<string, string> {
     SKINS: String(skins.length),
     SKIN_STANDARD: 'Standard',
     ...Object.fromEntries(skins.map((item) => [`SKIN_${item.finish!.toUpperCase()}`, item.set!])),
+    PLACES: String(places.filter((item) => item.from !== 'start').length),
+    ...Object.fromEntries(places.map((item) => [`PLACE_${item.scene!.toUpperCase()}`, item.name])),
     BOARD_TEAMS: starts('teams', 'The board with two players of the same team in each corner'),
     BOARD_FFA: starts('ffa', 'The board with one player in each corner'),
     ...Object.fromEntries(units.flatMap(([k, t]) => [[k, UNIT_STATS[t].name], [`${k}_ABOUT`, UNIT_STATS[t].blurb]])),

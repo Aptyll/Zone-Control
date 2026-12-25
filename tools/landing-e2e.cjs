@@ -123,8 +123,8 @@ const SIZES = { phone: [390, 844], tablet: [820, 1180], 'small laptop': [1280, 6
       const first = await worn();
       check('skins: they change by themselves', await page.waitForFunction((was) => document.querySelector('#skins .shot picture:last-child img').currentSrc !== was, first, { timeout: 20000 }).then(() => true, () => false));
       await page.click('[data-skin="frost"]');
-      const frost = () => /skin-frost/.test(document.querySelector('#skins .shot picture:last-child img').currentSrc) && document.getElementById('skin-name').textContent === 'Frost';
-      check('skins: a press shows the one you want', await page.waitForFunction(frost, null, { timeout: 20000 }).then(() => true, () => false), await worn());
+      const frost = () => /skin-frost/.test(document.querySelector('#skins .shot picture:last-child img').currentSrc) && document.getElementById('skin-name').textContent === 'Frost' && document.getElementById('place-name').textContent === 'Northern Lights';
+      check('skins: a press shows the one you want, in its place', await page.waitForFunction(frost, null, { timeout: 20000 }).then(() => true, () => false), await worn());
       await page.waitForTimeout(3500);
       check('skins: and it stays', await page.evaluate(frost));
       await page.click('#modes a:last-child');

@@ -4,7 +4,7 @@ What a visitor sees first, at https://aptyll.github.io/Zone-Control/. Built 2026
 
 ## Its job
 
-One stranger, one question: "what is this, and do I want to try it?" The first screen answers with the game itself: the shoulders of your own soldiers, a nuke, and then the whole board. Beside it stands how to win and one button. Someone new goes straight into the guided match. Someone who has played before sees their own picture, name and level, and the button opens the menu. A phone cannot run the game well, so there the button sends the link to a computer.
+One stranger, one question: "what is this, and do I want to try it?" The first screen answers with the game itself: you run with your own soldiers at a red wall of shields, a nuke clears it, another one answers, and then you see the whole board. Beside it stands how to win and one button. Someone new goes straight into the guided match. Someone who has played before sees their own picture, name and level, and the button opens the menu. A phone cannot run the game well, so there the button sends the link to a computer.
 
 ## What stands where
 
@@ -13,7 +13,7 @@ One stranger, one question: "what is this, and do I want to try it?" The first s
 3. **The four soldiers**, each on the tile that makes it, with a small map of its ring.
 4. **The nuke**. It goes off when you press the button, or by itself when you get there. After the blast the main button opens the game.
 5. **What kills buy**: six pictures with prices.
-6. **Skins**: four soldiers who change their armor by themselves until the visitor picks one.
+6. **Skins and backgrounds**: four soldiers who change their armor, and the place behind them, by themselves until the visitor picks one. The words stand in the sky at the left and the choices at the bottom, so the soldiers and the place stay free. On a tall screen the words stand above the picture.
 7. **Modes**, which open the game's own chooser with that mode picked, and **questions**.
 8. **The end**: an army that waits, and the same button again.
 
@@ -46,23 +46,27 @@ One stranger, one question: "what is this, and do I want to try it?" The first s
 
 ## Filming again
 
-**The page waits for this now.** While these films were made, the arena got a warmer lamp and other materials (0616e2d), and more is planned. All pictures and films show the arena before that, so at least they fit each other. Film everything again when the arena's look has settled, and put the Knights among the skins then.
+The soldiers, the army, the skins and the shop are set up by hand, so any version of the game can film them. The opening, the match and the nuke are played by the simulation, and **any change to the rules or the computer players makes another match**. Their seeds and times in `tools/film/scenes.js` belong to one version of `src/sim`: they were all found and filmed on 2026-12-25, with the simulation of 513c137 and the looks of 61ea8e4 to 513c137. If only the look changes, everything can be filmed again as it is.
 
-The soldiers, the army, the skins and the shop are set up by hand, so any version of the game can film them. The rest are matches and a battle, and **any change to the rules or the computer players makes other ones**. So the seeds and times in `tools/film/scenes.js` belong to one version of the simulation:
+When the rules have changed, find new moments first: `npx tsx tools/film/scout.ts 1 8` plays eight matches between computer players and lists nukes with how many soldiers they killed, the fights that paid best, and the bunkers that fell. Three or four of these at once keep the processor busy. What was chosen, and why:
 
-| Scenes | Filmed with |
-| --- | --- |
-| All looks from low down: `hero`, `nuke`, the soldiers, `army`, the skins, the shop | the look of 5b41523 and `src/sim` of c6dfe58, plus the backgrounds: `src/render/three/backgrounds/` of 089bf1f and the few lines of that commit in `arena/floor.ts`, `arena/index.ts`, `threeView.ts`, `style.ts` and `view.ts` |
-| `start`, `send`, `clash`, `made`, `last` | the look of 5b41523 and `src/sim` of c6dfe58 |
-| `place` | ab4e2b9, which has a new preview for placing a bunker |
+| Scene | Seed and second | What makes it work |
+| --- | --- | --- |
+| `hero` | 21, 648 | Your army runs at a dense red line, and your nuke lands in it two seconds later. The best of 24 matches |
+| `start`, `send` | 11, 13 and 30 | Fifteen soldiers wait beside the first bunker, then the mouse sends them off |
+| `clash` | 11, 209 | Two lines, one color each, and the whole red one falls |
+| `place`, `made` | 11, 344 and 433 | The tile next to the center is free, and 90 seconds later the first Brute walks out |
+| `last` | 20, 1247 | A finished red bunker burns and blows up |
 
-Behind every look from low down stands the Lighting Rig (`BACKGROUND` in `scenes.js`), the background that every new player starts with. Noah liked it best with two others, and it is the one that suits an arena. The place lights the soldiers by itself now ([backgrounds.md](backgrounds.md)). The arena's new lamp stands at the upper left: a camera from the south-west (a yaw around -45) sees the bright side of the soldiers, and one from the south-east, where most of these stood, the side in the shade.
+Behind every look from low down stands the Lighting Rig (`BACKGROUND` in `scenes.js`), the background that every new player starts with. Noah liked it best with two others, and it is the one that suits an arena. Each skin stands in another place ([backgrounds.md](backgrounds.md)), which lights the soldiers in its own way.
 
-1. Make a copy of the game to film: `npx vite build --outDir /tmp/film` and `npx vite preview --outDir /tmp/film --port 5299`. For a match, do that in a worktree with the versions above and a link to `node_modules`. The simulation of c6dfe58 no longer fits the newest look (the build fails), so once that has changed enough, find new moments instead: `npx tsx tools/film/scout.ts 1 12` plays matches and lists the biggest fights.
-2. `STILLS=0,3,6 node tools/film/film.cjs http://localhost:5299 /tmp/shots hero` saves single frames in seconds. Look at those until the scene is right, then leave `STILLS` out to film. `WORKERS=4` uses four processor cores; without a graphics card everything takes about 25 minutes.
+Where the camera stands decides how good the soldiers look. The arena's lamp is in the west, a little to the north. From the south-west (a `yaw` of -30 to -80) the floor is dark and the soldiers are lit. At -50 to -80 a Brute's shield mirrors the lamp and turns white, further round the floor gets pale, and from the south-east everybody shows their shaded side. `turned()` in `scenes.js` sets people up so that they face the camera wherever it stands.
+
+1. Make a copy of the game to film: `npx vite build --outDir /tmp/film` and `npx vite preview --outDir /tmp/film --port 5299`.
+2. `STILLS=0,3,6 node tools/film/film.cjs http://localhost:5299 /tmp/shots hero` saves single frames in seconds. Look at those until the scene is right, then leave `STILLS` out to film. `WORKERS=3` uses three processor cores; without a graphics card everything then takes about 30 minutes, and step 3 about 15.
 3. `tools/film/encode.sh /tmp/shots` makes the films for the page, but not while others are being filmed. `node tools/film/pictures.cjs http://localhost:5173 http://localhost:5299` makes the pictures of the shop, the skins and `public/share.jpg`, with a dev server running for the first address.
 
-The films loop without a jump because the end of each fades into its beginning. Two things are drawn for a look from above and get in the way from low down, so `scenes.js` changes them there: spent casings are left out, and the walls of a new building do not come down from the sky.
+The films loop without a jump because the end of each fades into its beginning. In the close-ups the camera sways back to where it began within a whole number of shots or steps (`loop` in `scenes.js`, and the same length in `encode.sh`), so even that fade hardly shows. Three things get in the way of a camera that is not a player's, so `scenes.js` changes them there: spent casings are left out, the walls of a new building do not come down from the sky, and the walls and the ceiling of the hall are gone once the camera looks down, because it flies through them.
 
 ## Weak spots
 

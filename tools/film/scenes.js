@@ -21,6 +21,7 @@
   /** How far behind what the camera looks at the floor begins to sink into the haze, and where it is gone. */
   const FADE = [130, 460];
   const mid = (tile) => (tile + 0.5) * TILE;
+  const MID = 4 * TILE;
   const lerp = (a, b, k) => a + (b - a) * k;
   const clamp = (v) => Math.max(0, Math.min(1, v));
   /** Starts and stops gently between two moments. */
@@ -75,6 +76,19 @@
         fade: FADE.map((v) => far + v + tall * 2),
         detail: scene.size[1] / tall,
       };
+    };
+  };
+
+  /**
+   * Places on the board as the camera at `yaw` sees them: `at(across, near)` is so far to the right of x, y and so far to
+   * the front of it. Whoever looks along `facing` looks at the camera. The lamp stands in the west, at about -100.
+   */
+  const turned = (x, y, yaw) => {
+    const a = (yaw * Math.PI) / 180;
+    return {
+      yaw,
+      facing: Math.PI / 2 - a,
+      at: (across, near) => [x + across * Math.cos(a) + near * Math.sin(a), y - across * Math.sin(a) + near * Math.cos(a)],
     };
   };
 
@@ -259,9 +273,19 @@
   /**
    * Two things are drawn for a look from above and get in the way from low down: spent casings are as long as an arm,
    * and the walls of a new building come down out of the sky. From there the casings stay away and the walls start low.
+   * And a camera that rises out of a hall goes through its ceiling, which covers the picture for a moment. So the walls
+   * and the ceiling are gone once the upper edge of the picture is well below the horizon.
    */
   function forLowLooks(g) {
-    const { life, weapons: { casings } } = g.view;
+    const { around, life, weapons: { casings } } = g.view;
+    const { update } = around;
+    around.update = (shot, ...rest) => {
+      update.call(around, shot, ...rest);
+      if (!shot) return;
+      const down = shot.eye.map((v, i) => v - shot.at[i]);
+      const top = (Math.asin(down[1] / Math.hypot(...down)) * 180) / Math.PI - shot.fov / 2;
+      if (top > 8) around.now.kit.room.visible = false;
+    };
     const { eject } = casings;
     casings.eject = (...a) => g.cam.shot || eject.apply(casings, a);
     const { assemble, put } = life;
@@ -287,7 +311,7 @@
       const g = window.game;
       g.stop();
       g.audio = null;
-      scene = this.scenes[name];
+      scene = this.find(name);
       const [W, H] = scene.size.map((v) => Math.round(v * scale));
       for (const id of ['hud', 'boot']) document.getElementById(id).style.display = 'none';
       // the camera works in the film's pixels; the game draws finer than that
@@ -306,7 +330,8 @@
       g.view.light.setShadows(4096);
       g.view.models.triangleBudget *= 6;
       forLowLooks(g);
-      g.view.background(BACKGROUND);
+      g.view.background(scene.place ?? BACKGROUND);
+      g.view.background = () => {}; // a new match would bring back the player's own
       await g.view.around.prepare();
       Object.defineProperty(g, 'scenic', { configurable: true, get: () => !!g.cam.shot });
       // loading takes a different time on every run, and these clocks were running meanwhile
@@ -357,15 +382,16 @@
   S.hero = {
     size: [1920, 1080], seconds: 12.7,
     play(s) {
-      const rise = crane([
-        [0, { x: 94, y: 108.5, up: 1.2, tall: 14.5, pitch: 8, yaw: 34, fov: 32, right: 0.16 }],
-        [3.6, { x: 91, y: 104, up: 1.6, tall: 16.5, pitch: 10, yaw: 31 }],
-        [6, { x: 88, y: 100, up: 1, tall: 27, pitch: 20, yaw: 26 }],
-        [9.6, { x: 92, y: 100, up: 0, tall: 76, pitch: 50, yaw: 8, fov: 24 }],
-        [14, { x: 100, y: 100, tall: 188, pitch: 60, yaw: 0, fov: 16 }],
+      s.camera = crane([
+        [0, { x: 84, y: 126, up: 1.5, tall: 12, pitch: 7, yaw: -14, fov: 24, right: 0.16 }],
+        [2.2, { x: 85, y: 119, tall: 13.5, pitch: 7.5, yaw: -13 }],
+        [4.4, { x: 85, y: 114, tall: 17, pitch: 9, yaw: -12 }],
+        [6.6, { x: 87, y: 112, tall: 22, pitch: 11.5, fov: 26 }],
+        [8, { x: 89, y: 110, up: 1, tall: 34, pitch: 18, yaw: -13, fov: 27 }],
+        [10.6, { x: 96, y: 105, up: 0, tall: 86, pitch: 32, yaw: -15, fov: 26 }],
+        [14, { x: 100, y: 103, tall: 130, pitch: 37, yaw: -17, fov: 24 }],
       ]);
-      s.camera = (t) => rise(t + 1.25);
-      s.match(5, 623.75);
+      s.match(21, 648.0);
     },
   };
 
@@ -380,11 +406,12 @@
       more(s);
     },
   });
-  S.start = moment(11, 3.2, [[0, 40, 185.5, 33], [6.5, 43.5, 182, 30]]);
+  // all but the last from one match
+  S.start = moment(11, 13, [[0, 41, 184.5, 32], [6.5, 43.5, 181.5, 30]], 6.5, () => {}, 0);
   S.send = moment(11, 30, [[0, 44, 180, 30], [2.6, 44, 180, 30], [6.5, 54, 168, 27]], 6.5, (s) => {
     s.hand = [[0, 'move', 60, 190], [0.9, 'press', 30, 172], [2.1, 'drop', 55, 191.5], [3.2, 'send', 60, 168], [4.6, 'move', 62, 170], [6.5, 'move', 64, 169]];
   }, 0);
-  S.clash = moment(8, 303, [[0, 87, 102, 28], [6.5, 88, 101, 32]]);
+  S.clash = moment(11, 209, [[0, 77, 113.5, 28], [6.5, 77, 112, 31]]);
   S.place = moment(11, 344, [[0, 63, 139, 25], [4, 63, 139, 26]], 4, (s) => {
     s.w.players[0].minerals = 1200;
     s.at[0.5] = () => {
@@ -393,8 +420,8 @@
     };
     s.hand = [[0, 'move', 70, 145], [1.5, 'click', 62.5, 137.5], [2.6, 'move', 70, 146], [4, 'move', 72, 148]];
   }, 318);
-  S.made = moment(11, 426, [[0, 63, 139, 26], [4, 63, 139, 28]], 4);
-  S.last = moment(11, 1356, [[0, 52, 17, 25], [6.5, 50, 16, 28]]);
+  S.made = moment(11, 433.2, [[0, 63, 139, 26], [4, 63, 139, 28]], 4);
+  S.last = moment(20, 1247.4, [[0, 63, 92, 25], [6.5, 63, 91, 28]]);
 
   // ---------- the four soldiers, from close by ----------
 
@@ -404,48 +431,50 @@
     Object.assign(u, { facing, hold: true, hp: 9e4 });
     return u;
   };
-  /** One soldier up close with more of them behind, on the tile that makes them, shooting past the camera. */
-  const portrait = (kind, col, row, near, squad, targets) => ({
-    size: [640, 800], seconds: 7,
+  /** A camera that swings this many degrees to each side and is back where it began after so many frames, so the film can start over there (see encode.sh). */
+  const sway = (frames, degrees, from, reach) => (t) => crane([[0, { ...from, yaw: from.yaw - degrees * Math.cos((60 * Math.PI * t) / frames) }]], reach)(0);
+  /** One soldier up close with more of them behind, on the tile that makes them, shooting past the camera. A loop is a whole number of shots. */
+  const portrait = (kind, col, row, near, squad, loop) => ({
+    size: [640, 800], seconds: 7.5,
     play(s) {
-      const [x, y] = [mid(col), mid(row)];
-      const facing = 0.9;
-      s.camera = crane([[0, { x, y, fov: 26, ...near, yaw: near.yaw - 5 }], [7, { yaw: near.yaw + 5 }]], 40);
+      const { at, facing } = turned(mid(col), mid(row), near.yaw);
+      const [x, y] = at(0, 0);
+      s.camera = sway(loop, 5, { x, y, fov: 26, ...near }, 40);
       s.clear();
-      for (const [dx, dy] of [[0, 0], ...squad]) post(s, 0, kind, x + dx, y + dy, facing);
-      for (const [dx, dy] of targets) post(s, 2, BUILDER, x + dx, y + dy, facing + Math.PI); // who never shoot back
+      for (const spot of [[0, 0], ...squad]) post(s, 0, kind, ...at(...spot), facing + 0.115);
+      for (const spot of [[-1, 9.5], [1.8, 9.5], [-3.7, 8.8]]) post(s, 2, BUILDER, ...at(...spot), facing + Math.PI); // who never shoot back
       s.skip(1.5);
     },
   });
-  const behind = [[-3.2, -2.2], [-1.2, -4.6], [-5.6, 0.6], [-6.4, -4.4]];
-  const ahead = [[6, 7.4], [8, 5.4], [3.6, 8.8]];
-  S.trooper = portrait(TROOPER, 0, 4, { up: 0.95, tall: 2.9, pitch: 5, yaw: 45 }, behind, ahead);
-  S.brute = portrait(BRUTE, 2, 4, { up: 1.25, tall: 3.7, pitch: 3, yaw: 45 }, [[-3.8, -2.6], [-1.4, -5.4], [-6.8, 0.8], [-7.6, -5]], ahead);
-  S.sniper = portrait(SNIPER, 3, 4, { up: 0.95, tall: 2.9, pitch: 5, yaw: 45, right: 0.08 }, behind, ahead);
+  const behind = [[-0.7, -3.8], [2.4, -4.1], [-4.4, -3.5], [-1.4, -7.6]];
+  S.trooper = portrait(TROOPER, 0, 4, { up: 0.95, tall: 2.9, pitch: 5, yaw: -58 }, behind, 182);
+  S.brute = portrait(BRUTE, 2, 4, { up: 1.25, tall: 3.7, pitch: 3, yaw: -40 }, [[-0.8, -4.5], [2.8, -4.8], [-5.4, -4.2], [-1.8, -8.9]], 193);
+  S.sniper = portrait(SNIPER, 3, 4, { up: 0.95, tall: 2.9, pitch: 5, yaw: -78, right: 0.08 }, behind, 193);
+
+  /** Raiders racing down the second ring, where every tile makes them, with the lamp in front of them. */
   S.raider = {
     size: [640, 800], seconds: 6.5,
     play(s) {
-      // along the second ring, where every tile makes Raiders
       const [x0, y0] = [mid(1), mid(1)];
       s.camera = () => [x0, y0, 30];
       s.clear();
       const ids = [];
-      for (const [dx, dy] of [[0, 0], [-3.2, -1.9], [-2.4, 2.2], [-6, 0.6], [-6.6, -2.8], [-8.6, 2.6]]) {
-        const u = s.w.spawnUnit(0, RAIDER, x0 - 6 + dx, y0 + dy);
-        u.facing = 0;
-        s.walk(0, [u.id], x0 + 128 + dx, y0 + dy);
+      for (const [side, back] of [[0, 0], [1.9, 3.2], [-2.2, 2.4], [-0.6, 6], [2.8, 6.6], [-2.6, 8.6]]) {
+        const u = s.w.spawnUnit(0, RAIDER, x0 + side, y0 - 6 - back);
+        u.facing = Math.PI / 2;
+        s.walk(0, [u.id], x0 + side, y0 + 128 - back);
         ids.push(u.id);
       }
       s.skip(1.2);
       const first = s.w.units[ids[0]];
-      const before = first.x;
+      const before = first.y;
       s.skip(1);
-      const [start, speed] = [first.x, first.x - before];
-      const move = crane([[0, { x: 0, y: y0, up: 1, tall: 3, pitch: 5, yaw: 52, fov: 26 }], [6.5, { yaw: 60 }]], 40);
+      const [start, speed] = [first.y, first.y - before];
+      const beside = sway(182, 4, { x: x0, y: 0, up: 1, tall: 3, pitch: 5, yaw: -34, fov: 26 }, 40);
       s.camera = (t) => {
-        const c = move(t);
-        const x = start + speed * t;
-        return { ...c, at: [c.at[0] + x, c.at[1], c.at[2]], eye: [c.eye[0] + x, c.eye[1], c.eye[2]] };
+        const c = beside(t);
+        const y = start + speed * t;
+        return { ...c, at: [c.at[0], c.at[1], c.at[2] + y], eye: [c.eye[0], c.eye[1], c.eye[2] + y] };
       };
     },
   };
@@ -480,46 +509,48 @@
 
   // A whole army on the center tiles, waiting for an order.
   S.army = {
-    size: [1920, 1080], seconds: 9,
+    size: [1920, 1080], seconds: 11,
     play(s) {
-      s.camera = crane([[0, { x: 100, y: 113, up: 3.7, tall: 10, pitch: 4, yaw: -8, fov: 32, low: 0.01 }], [9, { yaw: 8 }]], 70);
+      const { at, facing, yaw } = turned(MID, MID, -45);
+      const [x, y] = at(0, 13);
+      s.camera = sway(300, 6, { x, y, up: 3.7, tall: 10, pitch: 4, yaw, fov: 32, low: 0.01 }, 70);
       s.clear();
-      const f = Math.PI / 2;
-      const line = (kinds, n, y, gap) => {
-        for (let i = 0; i < n; i++) post(s, 0, kinds[i % kinds.length], 100 + (i - (n - 1) / 2) * gap + (((i * 7919) % 17) / 17 - 0.5) * 0.4, y + (((i * 104729) % 13) / 13 - 0.5) * 0.5, f);
+      const line = (kinds, n, near, gap) => {
+        for (let i = 0; i < n; i++) post(s, 0, kinds[i % kinds.length], ...at((i - (n - 1) / 2) * gap + (((i * 7919) % 17) / 17 - 0.5) * 0.4, near + (((i * 104729) % 13) / 13 - 0.5) * 0.5), facing);
       };
-      line([TROOPER, SNIPER], 11, 114.4, 1.95);
-      line([BRUTE], 9, 111.6, 2.7);
-      line([TROOPER, RAIDER], 14, 108.6, 2.1);
-      line([BRUTE], 13, 105.4, 2.8);
-      line([TROOPER, SNIPER], 18, 102, 2.2);
-      line([BRUTE], 16, 98.4, 2.9);
-      for (const x of [79, 121]) post(s, 0, HOWITZER, x, 106, f);
+      line([TROOPER, SNIPER], 11, 14.4, 1.95);
+      line([BRUTE], 9, 11.6, 2.7);
+      line([TROOPER, RAIDER], 14, 8.6, 2.1);
+      line([BRUTE], 13, 5.4, 2.8);
+      line([TROOPER, SNIPER], 18, 2, 2.2);
+      line([BRUTE], 16, -1.6, 2.9);
       s.skip(2);
     },
   };
 
   // ---------- skins ----------
 
-  // The same four soldiers at the same moment, so that only their armor changes from one skin to the next.
-  const FINISHES = ['standard', 'ivory', 'onyx', 'bronze', 'silver', 'splinter', 'digital', 'chevron', 'board', 'tiger', 'racer', 'contour', 'blueprint', 'carbon', 'hive', 'feather', 'wave', 'scales', 'frost', 'circuit', 'marble'];
-  for (const finish of FINISHES) {
-    S[`skin-${finish}`] = {
-      size: [1600, 900], seconds: 1,
-      play(s) {
-        const [x, y] = [mid(4), mid(4)];
-        s.camera = crane([[0, { x: x + 0.05, y, up: 1.3, tall: 4.7, pitch: 6, yaw: 0, fov: 24, low: 0.06 }]], 40);
-        s.clear();
-        s.g.view.wear(0, Object.fromEntries(['trooper', 'raider', 'brute', 'sniper'].map((unit) => [unit, finish])));
-        const f = Math.PI / 2;
-        post(s, 0, SNIPER, x - 2.55, y - 0.1, f - 0.35);
-        post(s, 0, BRUTE, x - 0.75, y + 0.1, f + 0.12);
-        post(s, 0, TROOPER, x + 1.05, y + 0.45, f - 0.15);
-        post(s, 0, RAIDER, x + 2.7, y - 0.1, f + 0.4);
-        s.skip(1.5);
-      },
-    };
-  }
+  /** What each of the four wears, where that is not the same for all of them. */
+  const SETS = { knight: { trooper: 'knight', raider: 'hussar', brute: 'bastion', sniper: 'lancer' } };
+  /** The same four soldiers at the same moment, in one skin and in one place (src/render/three/backgrounds/style.ts). */
+  const four = (skin, place) => ({
+    size: [1920, 1080], seconds: 1, place, skins: SETS[skin] ?? { trooper: skin, raider: skin, brute: skin, sniper: skin },
+    play(s) {
+      // more from the side than the portraits, or the shield would mirror the lamp
+      const { at, facing, yaw } = turned(mid(4), mid(4), -30);
+      const [x, y] = at(0.05, 0);
+      s.camera = crane([[0, { x, y, up: 1.3, tall: 5.2, pitch: 5, yaw, fov: 24 }]], 40);
+      s.clear();
+      s.g.view.wear(0, this.skins);
+      post(s, 0, SNIPER, ...at(-2.55, -0.1), facing - 0.35);
+      post(s, 0, BRUTE, ...at(-0.75, 0.1), facing + 0.12);
+      post(s, 0, TROOPER, ...at(1.05, 0.45), facing - 0.15);
+      post(s, 0, RAIDER, ...at(2.7, -0.1), facing + 0.4);
+      s.skip(1.5);
+    },
+  });
+  /** A scene by its name. Every skin has one in every place, such as skin-frost-aurora. */
+  window.film.find = (name) => S[name] ?? four(...name.split('-').slice(1));
 
   // ---------- what kills buy ----------
 
@@ -527,43 +558,44 @@
   const goods = (col, row, near, act) => ({
     size: [720, 560], seconds: 3,
     play(s) {
-      const [x, y] = [mid(col), mid(row)];
-      const { dx = 0, dy = 0, ...from } = near;
-      s.camera = crane([[0, { x: x + dx, y: y + dy, up: 1.4, pitch: 24, yaw: 28, fov: 24, ...from }]], 50);
+      const { across = 0, near: closer = 0, ...from } = near;
+      const view = turned(mid(col), mid(row), -28);
+      const [x, y] = view.at(across, closer);
+      s.camera = crane([[0, { x, y, up: 1.4, pitch: 24, yaw: view.yaw, fov: 24, ...from }]], 50);
       s.clear();
-      act(s, x, y);
+      act(s, view, ...view.at(0, 0));
       s.skip(1);
     },
   });
   /** Soldiers who stay where they are put. */
   const guard = (s, owner, kinds, spots, facing) => spots.map(([x, y], i) => post(s, owner, kinds[i % kinds.length], x, y, facing));
-  S.buyBunker = goods(3, 4, { tall: 13.5, dx: 1, dy: 1 }, (s, x, y) => {
+  S.buyBunker = goods(3, 4, { tall: 13.5, across: 0.4, near: 1.35 }, (s, { at, facing }) => {
     s.bunker(0, 3, 4).makesUnits = false;
-    guard(s, 0, [SNIPER], [[x + 5.4, y + 3.4], [x + 3, y + 6.2], [x + 6, y - 0.6]], 0.9);
+    guard(s, 0, [SNIPER], [at(3.2, 5.5), at(-0.3, 6.9), at(5.6, 2.3)], facing - 0.18);
   });
-  S.buyElite = goods(2, 4, { tall: 13.5, dx: 1, dy: 1 }, (s, x, y) => {
+  S.buyElite = goods(2, 4, { tall: 13.5, across: 0.4, near: 1.35 }, (s, { at, facing }) => {
     Object.assign(s.bunker(0, 2, 4), { elite: true, makesUnits: false });
-    guard(s, 0, [BRUTE], [[x + 5.6, y + 3.2], [x + 2.6, y + 6.4], [x + 6.2, y - 1]], 0.9).forEach((u) => (u.elite = true));
+    guard(s, 0, [BRUTE], [at(3.4, 5.5), at(-0.7, 6.9), at(5.9, 2)], facing - 0.18).forEach((u) => (u.elite = true));
   });
-  S.buyHowitzer = goods(1, 2, { tall: 9, dx: 0.6, dy: 0.4 }, (s, x, y) => {
+  S.buyHowitzer = goods(1, 2, { tall: 9, across: 0.35, near: 0.6 }, (s, { at, facing }, x, y) => {
     const gun = s.w.spawnUnit(0, HOWITZER, x, y);
     gun.siege = gun.siegeGoal = gun.pSiege = 1;
-    gun.facing = gun.turret = 0.35;
-    guard(s, 2, [BRUTE], [[x + 22, y + 6], [x + 21, y + 9], [x + 22, y + 12]], Math.PI);
-    guard(s, 0, [TROOPER], [[x - 1.6, y + 4], [x + 2, y + 4.6]], 0.6);
+    gun.facing = gun.turret = facing - 0.73;
+    guard(s, 2, [BRUTE], [at(16.6, 15.6), at(14.3, 17.8), at(13.8, 20.9)], facing + Math.PI);
+    guard(s, 0, [TROOPER], [at(-3.3, 2.8), at(-0.4, 5)], facing - 0.48);
   });
-  S.buyDepot = goods(0, 4, { tall: 8 }, (s, x, y) => {
+  S.buyDepot = goods(0, 4, { tall: 8 }, (s, { at, facing }, x, y) => {
     s.build(0, DEPOT, x, y);
-    guard(s, 0, [BUILDER], [[x + 3.6, y + 3.4]], 3.9);
+    guard(s, 0, [BUILDER], [at(1.6, 4.7)], facing + 2.8);
   });
-  S.buyTurret = goods(1, 4, { tall: 7, up: 1 }, (s, x, y) => {
+  S.buyTurret = goods(1, 4, { tall: 7, up: 1 }, (s, { at, facing }, x, y) => {
     s.build(0, TURRET, x, y);
-    guard(s, 2, [BRUTE, TROOPER], [[x + 9, y + 5], [x + 8, y + 8], [x + 11, y + 6]], Math.PI);
+    guard(s, 2, [BRUTE, TROOPER], [at(5.6, 8.6), at(3.3, 10.8), at(6.9, 10.5)], facing + Math.PI);
   });
-  S.buyShield = goods(2, 5, { tall: 12, dx: 2 }, (s, x, y) => {
+  S.buyShield = goods(2, 5, { tall: 12, across: 1.8, near: 0.9 }, (s, { at, facing }, x, y) => {
     // soldiers beside it under fire from outside the picture
     s.build(0, SHIELD, x, y);
-    guard(s, 0, [BRUTE, TROOPER, SNIPER], [[x + 6.4, y - 2.6], [x + 6.4, y + 1.6], [x + 3.6, y + 5]], 0.5);
-    guard(s, 2, [TROOPER], [[x + 16, y + 2], [x + 15.5, y + 5], [x + 13.5, y + 8.5], [x + 11, y + 12]], Math.PI);
+    guard(s, 0, [BRUTE, TROOPER, SNIPER], [at(6.9, 0.7), at(4.9, 4.4), at(0.8, 6.1)], facing - 0.58);
+    guard(s, 2, [TROOPER], [at(13.2, 9.3), at(11.3, 11.7), at(7.9, 13.8), at(4.1, 15.8)], facing + Math.PI);
   });
 })();
