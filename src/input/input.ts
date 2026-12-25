@@ -1,4 +1,4 @@
-import { CONTROLS } from '../config';
+import { CONTROLS, type StructType } from '../config';
 import type { Game } from '../game';
 import { orderCursor, type OrderKind } from '../render/feedback';
 import { isFullscreen } from '../settings/fullscreen';
@@ -17,7 +17,7 @@ const ESC_HOLD = 3000;
 export type Mode =
   | { kind: 'normal' }
   | { kind: 'move' | 'attack' | 'patrol' | 'rally' | 'load' | 'repair' | 'nuke' }
-  | { kind: 'build'; struct: number }
+  | { kind: 'build'; struct: StructType }
   /** Points the partner at a spot. `auto` goes by what is there. */
   | { kind: 'signal'; signal: SignalKind | 'auto' };
 
@@ -39,7 +39,7 @@ const NEEDS: Record<Mode['kind'], (g: Game) => boolean> = {
 const ON_MINIMAP = new Set<Mode['kind']>(['move', 'attack', 'patrol', 'rally', 'nuke', 'signal']);
 
 /** Orders that end after one click, even with Shift. */
-const ONCE = new Set<Mode['kind']>(['repair', 'nuke', 'signal']);
+const ONCE = new Set<Mode['kind']>(['nuke', 'signal']);
 
 /** Which end of the window a mouse position touches: -1, 0 or 1. */
 const side = (at: number, size: number, zone: number): number => (at <= zone ? -1 : at >= size - zone ? 1 : 0);
@@ -62,6 +62,8 @@ export class Input {
   mouseX = -1;
   mouseY = -1;
   mouseInside = false;
+  /** Shift is down: new orders wait their turn, and the plans of whoever is selected are drawn. */
+  shift = false;
   private keys = new Set<string>();
   private mmDragging = false;
   /** Last mouse position while the middle button pulls the ground along, or null. */
@@ -89,6 +91,9 @@ export class Input {
     this.game = game;
     this.canvas = canvas;
     this.mm = minimap;
+    for (const type of ['keydown', 'keyup', 'mousemove', 'mousedown'] as const) {
+      window.addEventListener(type, (e) => this.setShift(e.shiftKey && !inTextField(e)), true); // before anybody asks for it
+    }
     window.addEventListener('keydown', (e) => this.onKeyDown(e));
     window.addEventListener('keyup', (e) => {
       this.keys.delete(keyName(e));
@@ -97,6 +102,7 @@ export class Input {
       if (actionFor('global', keyName(e)) === 'board') this.game.hud?.board.peek(false);
     });
     window.addEventListener('blur', () => {
+      this.setShift(false);
       this.keys.clear();
       this.endChain();
       this.dropDrag();
@@ -132,6 +138,12 @@ export class Input {
     canvas.addEventListener('mousedown', (e) => this.onCanvasDown(e));
     window.addEventListener('wheel', (e) => this.onWheel(e), { passive: false });
     minimap.addEventListener('mousedown', (e) => this.onMinimapDown(e));
+  }
+
+  private setShift(on: boolean): void {
+    if (this.shift === on) return;
+    this.shift = on;
+    this.game.hud?.redraw(); // a button may do something else with it
   }
 
   // ------------------------------------------------------------------ minimap
@@ -258,6 +270,11 @@ export class Input {
 
   // ------------------------------------------------------------------ orders that wait for a target
 
+  /** Waits for a click on the spot of this signal, or no longer. */
+  toggleSignal(signal: SignalKind): void {
+    this.setMode(this.mode.kind === 'signal' && this.mode.signal === signal ? { kind: 'normal' } : { kind: 'signal', signal });
+  }
+
   setMode(m: Mode): void {
     this.chained = false;
     if (m.kind === 'normal' && this.mode.kind === 'normal') return;
@@ -326,9 +343,9 @@ export class Input {
       case 'load':
         return g.commandLoad(x, y);
       case 'build':
-        return g.commandBuild(m.struct, x, y);
+        return g.commandBuild(m.struct, x, y, queue);
       case 'repair':
-        return g.commandRepair(x, y);
+        return g.commandRepair(x, y, queue);
       case 'nuke':
         return g.commandNuke(x, y);
       case 'signal':

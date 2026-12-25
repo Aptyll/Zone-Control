@@ -333,8 +333,10 @@ export const SUPPLY = {
 /** Every working bunker makes one unit each cycle, whatever its tier. Extra cycles run in the first seconds. */
 export const SPAWN = { every: 2, extraAt: [0.1, 1, 3, 5, 7, 9, 11, 13] };
 
-/** Most stops a rally path or a planned route can have. */
+/** Most stops a rally path can have, as in the original. */
 export const MAX_WAYPOINTS = 5;
+/** Most orders in a row that Shift can give one unit. Nobody should ever get this far. */
+export const MAX_ORDERS = 16;
 
 export const INCOME = { amount: 5, every: 3 };
 

@@ -129,6 +129,36 @@ describe('hotkeys', () => {
   });
 });
 
+describe('the picture of the keyboard', () => {
+  beforeEach(() => vi.resetModules());
+  const layout = () => import('../src/settings/layout');
+
+  it('starts as a US keyboard', async () => {
+    const { keyAt } = await layout();
+    expect(['KeyA', 'Digit1', 'Space', 'PageUp', 'ArrowLeft', 'Semicolon'].map(keyAt)).toEqual(['A', '1', ' ', 'PageUp', 'ArrowLeft', ';']);
+  });
+
+  it('learns where the letters are from the keys that are pressed', async () => {
+    const german = await layout();
+    german.learn('KeyY', 'z');
+    expect(['KeyY', 'KeyZ', 'KeyX'].map(german.keyAt)).toEqual(['Z', 'Y', 'X']);
+    vi.resetModules();
+    const french = await layout();
+    for (const [code, key] of [['KeyQ', 'a'], ['KeyW', 'Z'], ['Semicolon', 'm']]) french.learn(code, key);
+    expect(['KeyQ', 'KeyA', 'KeyW', 'KeyZ', 'Semicolon'].map(french.keyAt)).toEqual(['A', 'Q', 'Z', 'W', 'M']);
+    vi.resetModules();
+    const russian = await layout();
+    russian.learn('KeyA', 'ф'); // orders go by the place of the key there, so the picture says A
+    expect(russian.keyAt('KeyA')).toBe('A');
+  });
+
+  it('has a key for everything a player can do', async () => {
+    const [{ ACTIONS, keyFor }, { keyAt }] = [await import('../src/settings/keys'), await layout()];
+    const drawn = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((c) => `Key${c}`).concat([...'0123456789'].map((d) => `Digit${d}`), 'Space', 'Tab', 'PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight').map(keyAt);
+    expect(ACTIONS.filter((a) => !drawn.includes(keyFor(a.id))).map((a) => a.id)).toEqual([]);
+  });
+});
+
 describe('player colors', () => {
   // how the three kinds of color blindness see linear light (Machado and others, 2009, full strength)
   const SEE: Record<string, number[][]> = {

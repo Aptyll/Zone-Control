@@ -154,7 +154,7 @@ Seen in [a ZC4 guide](https://www.youtube.com/watch?v=qPINjiugyIA) (from 4:00) a
 [File] for the rally rules; the rest is how every StarCraft II army works [Base].
 
 - Each bunker has its own rally point, with up to 5 stops (hold Shift). New units attack-move along them.
-- Hold Shift with a move, attack or patrol order to add stops. Ours only queues ground targets, not a specific enemy or a building job.
+- With Shift, orders wait for the ones before them: moves, attacks, patrols, buildings, repairs [Base]. Which ones, and what we could not find out: [controls.md](controls.md#planning-ahead-with-shift).
 - Move (M), Stop, Hold, Patrol (P), Attack (A), Rally (Y), Stim, Load and Unload. P pauses only when no soldiers are selected; Esc always pauses.
 - Tab steps through the kinds of units in a mixed selection. With nothing to step through, it shows or hides the scoreboard, which is [Ours]. Holding it always shows the scoreboard.
 - A group walks straight, closes up into a ball and stops around the point it was sent to [Base]. Details and sources: [movement.md](movement.md).

@@ -55,6 +55,18 @@ const check = (name, ok, got) => {
       keys: [...document.querySelectorAll('#cmdcard .cmd[data-key]')].map((e) => e.dataset.key).join('') };
   });
 
+  // a plan: walk, fight on, hold
+  await until(ann, () => !window.game.intro?.on && window.game.world.units.filter((u) => u.alive && u.owner === 0 && u.type !== 5 && u.inside < 0).length > 2);
+  const [px, py] = await post(ann);
+  await ann.keyboard.press('1');
+  await ann.mouse.click(px + 160, py - 120, { button: 'right' });
+  await ann.keyboard.down('Shift');
+  await ann.mouse.click(px + 260, py - 60, { button: 'right' });
+  await ann.keyboard.press('A'); await ann.mouse.click(px + 300, py - 200);
+  await ann.keyboard.press('H'); await ann.keyboard.up('Shift');
+  const plan = () => { const g = window.game; const u = g.world.units.find((q) => q.alive && q.owner === 0 && q.path.length === 3); return u ? u.path.map((step) => step.t + (step.attack ? '!' : '')).join(' ') : ''; };
+  for (const [name, p] of [['Ann', ann], ['Ben', ben]]) check(`orders given with Shift wait their turn for ${name}`, await until(p, `(${plan})() === 'go go! hold'`), await p.evaluate(plan));
+
   // a signal
   await ann.keyboard.down('Alt'); await ann.mouse.click(...await post(ann)); await ann.keyboard.up('Alt');
   check('a signal reaches the partner', await until(ben, () => window.game.signals.list.some((m) => m.from === 0 && m.kind === 'defend')), null);

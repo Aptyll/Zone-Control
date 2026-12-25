@@ -4,6 +4,7 @@ import type { Game } from '../game';
 import type { SignalKind } from '../sim/entities';
 import type { World } from '../sim/world';
 import { PartnerLine } from './line';
+import { WatchPanel } from './watch';
 import { SignalWheel, signalIcon } from './wheel';
 
 const BUTTONS: Array<[kind: SignalKind, title: string, text: string]> = [
@@ -20,25 +21,29 @@ export class TeamHud {
   private world: World | null = null;
   private trading: boolean | null = null;
   readonly wheel: SignalWheel;
+  private readonly watch: WatchPanel;
 
-  constructor(private g: Game, parent: HTMLElement) {
+  constructor(private g: Game, private readonly parent: HTMLElement) {
     this.signals.id = 'signals';
     this.signals.innerHTML = BUTTONS.map(([kind, title, text]) =>
       `<button class="signal-badge" data-signal="${kind}" aria-label="${title}" data-tip="<b>${title}</b><br>${text}<br><span class='muted'>Quicker: hold <kbd>Alt</kbd> and click the spot</span>">${signalIcon(kind)}</button>`).join('');
     this.mates.id = 'mates';
     parent.append(this.signals, this.mates);
     this.wheel = new SignalWheel(parent);
+    this.watch = new WatchPanel(g, parent);
     this.signals.addEventListener('pointerdown', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-signal]');
       if (!b) return;
       e.preventDefault();
-      const signal = b.dataset.signal as SignalKind;
-      const { input } = this.g;
-      const again = input.mode.kind === 'signal' && input.mode.signal === signal;
-      input.setMode(again ? { kind: 'normal' } : { kind: 'signal', signal });
+      this.g.input.toggleSignal(b.dataset.signal as SignalKind);
       this.g.audio?.click();
       this.update();
     });
+  }
+
+  /** Every frame. */
+  frame(dt: number): void {
+    this.watch.frame(dt, (player) => this.lines.find((l) => l.partner === player)?.now ?? null);
   }
 
   update(dt = 0): void {
@@ -56,7 +61,10 @@ export class TeamHud {
     const trading = g.world.time >= TRADE.opensAt;
     if (trading && this.trading === false && g.canSignal) g.hud?.notice('You can send minerals to your partner now', 'info');
     this.trading = trading;
-    this.signals.hidden = !g.canSignal;
+    // without anything left to command, the tabs, the resources and the orders go away, and the panel has these buttons
+    this.parent.classList.toggle('watching', g.fallen && !g.scenario);
+    this.watch.update();
+    this.signals.hidden = !g.canSignal || g.fallen;
     for (const b of this.signals.children) b.classList.toggle('on', mode.kind === 'signal' && mode.signal === (b as HTMLElement).dataset.signal);
   }
 }
