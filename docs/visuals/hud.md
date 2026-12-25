@@ -65,18 +65,18 @@ The partner's line (`src/team/line.ts`) sits at the top left, where the original
 
 | What | Where | How |
 | --- | --- | --- |
-| **News of the match**: a bunker under attack or lost, something finished, a partner's words | Top middle, under the partner's line in narrow windows | `hud.notice(text, kind, { face, at, key })`. Three at most, the newest first |
+| **News of the match**: a building under attack, something finished, a partner's words | Top middle, under the partner's line in narrow windows | `hud.notice(text, kind, { face, at, key })`. Three at most, the newest first |
 | **An answer to the player's own click**: why it did not work, what to do instead | Middle, just above the console, where they clicked | `hud.answer(text)`. Only ever one. Too few minerals also flashes the number at the top right |
 | **What an order waits for** ("Attack: click the ground or the minimap") | The same place. It takes the place of the tip | `Hud.explain`. Each order explains itself four times (`READ`), in all matches together, and never to a player who turned the tips off. After that the lit button and the mouse say enough |
 | **A warning about the spot under the mouse**: a nuke that would hit your own side | Below that line | `OrderPrompt.warn`. Everybody always gets it |
 
 - **Give every message a face**: the picture of the building or unit, a sign, or the player's octagon, in the color of its owner. Then most messages need no reading. White is news, yellow needs you, red is a loss.
 - **Say nothing that can be seen.** A building that finishes or comes under fire on the screen gets no message.
-- **Say nothing that is not the player's business.** Bunkers that other teams take from each other are no news; the original tells nobody about a lost bunker at all [File]. Ours tells about those of the own team and those it took. Blowing up or canceling one's own building is no news either.
+- **Write nothing when a building falls**, whoever's it is. Noah decided it for bunkers (2026-12-25), because the original writes nothing about them [File], and the player's other buildings follow. The alert came when the attack began; after that the minimap, tab 2 and the scores show it, and losing one's own bunker has a sound.
 - The watchtower is news once somebody has held it for three seconds (`TOWER_SETTLED`), because in a fight it changes hands all the time.
-- The same message again is counted ("Crimson lost a bunker to you ×2") and stays in its place, so repeated clicks cannot push out real news.
+- The same message again is counted ("Your Bunker is under attack ×2") and stays in its place, so repeated clicks cannot push out real news.
 - Nothing else goes where the news stands: a partner's pin at the top edge stays below it (`Hud.newsReach`), and a card at the mouse goes above the mouse before it covers a tip.
-- `at` is where it happened. As long as the player has not looked there, Space goes to it and stands at the end of the line ([controls.md](../design/controls.md#groups-and-jumping)). Leave it out for a place the player has never seen, such as a bunker that somebody else destroyed in the fog.
+- `at` is where it happened. As long as the player has not looked there, Space goes to it and stands at the end of the line ([controls.md](../design/controls.md#groups-and-jumping)). Leave it out for a place the player has never seen.
 - Trouble in a place the player has not looked at stays 6.5 seconds instead of 3.4 and is the last to make room for others. Once seen, it goes.
 
 ## Icons
