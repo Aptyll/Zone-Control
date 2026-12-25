@@ -1,10 +1,10 @@
 import {
-  AI, AI_DEFEND, AI_MICRO, AI_RADIUS, AI_SHARE, AI_SPEND, AI_STYLES, MAP, NUKE, SIEGE, SIM_HZ, ST, STIM, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TILE, TRADE,
-  UPGRADES, UT, statsOf, type AIParams, type AIStyle, type Difficulty, type StructType, type UnitType,
+  AI, AI_DEFEND, AI_FIGHT, AI_MICRO, AI_RADIUS, AI_SHARE, AI_SPEND, AI_STYLES, AI_TURRET, MAP, NUKE, SIEGE, SIM_HZ, ST, STIM, STRUCT_ORDERS, STRUCT_STATS,
+  SUPPLY, TILE, TRADE, TURRET, UPGRADES, UT, statsOf, type AIParams, type AIStyle, type Difficulty, type StructType, type UnitType,
 } from '../config';
 import { Order, type Crystal, type Structure, type Unit } from './entities';
-import { hypot, sq } from './exact';
-import { ringAt } from './map';
+import { cos, hypot, sin, sq } from './exact';
+import { ringAt, tileIndex } from './map';
 import { World } from './world';
 
 type Mode = 'gather' | 'attack' | 'retreat' | 'defend';
@@ -56,6 +56,11 @@ export class AIController {
   private retreatValue = 0;
   private lastOrderTick = -9999;
   private lastOrderTarget = { x: -1, y: -1 };
+  private lastOrderAttack = true;
+  /** The bunker we would run to. */
+  private haven = -1;
+  /** Where the army meets before the current attack, and until when it waits there. */
+  private meet: { id: number; x: number; y: number; until: number } | null = null;
   private grabbers = new Map<number, number>(); // unit id -> crystal id
   private lastRally = { x: -1, y: -1 };
   private lastNukeCheck = 0;
@@ -176,24 +181,14 @@ export class AIController {
 
     if (this.p.saveHurt) this.saveHurt(w, main, enemies);
 
-    // army center: mean of units away from the spawn trickle if possible
-    let cx = 0;
-    let cy = 0;
-    for (const u of main) {
-      cx += u.x;
-      cy += u.y;
-    }
-    if (main.length) {
-      cx /= main.length;
-      cy /= main.length;
-    } else {
-      cx = myBunkers[0].x;
-      cy = myBunkers[0].y;
-    }
-
-    const myValue = this.sumValue(w, main, cx, cy, AI_RADIUS.army);
-    const enemyValue = this.sumValue(w, enemies, cx, cy, AI_RADIUS.enemies);
+    // Both sides where the fight is, or else around the biggest group. Partners fight on our side.
+    const engaged = main.filter((u) => (u.target >= 0 && !u.targetIsStruct) || w.tick - u.lastHitTick < SIM_HZ * 1.5);
+    const [cx, cy] = armyCenter(engaged.length >= Math.max(4, main.length * AI_FIGHT.contactShare) ? engaged : main, myBunkers[0]);
+    const friends = this.partnerSoldiers(w);
     const totalValue = main.reduce((a, u) => a + this.value(w, u), 0);
+    const ours = this.sumValue(w, main, cx, cy, AI_RADIUS.army) + this.sumValue(w, friends, cx, cy, AI_RADIUS.army);
+    const theirs = this.enemyForce(w, enemies, cx, cy, AI_RADIUS.enemies);
+    const fill = me.supplyUsed / Math.max(1, me.supplyCap);
 
     // --- defend: a bunker under attack with real enemies next to it
     let threatened: Structure | null = null;
@@ -211,12 +206,14 @@ export class AIController {
     }
 
     const tick = w.tick;
-    // --- retreat with hysteresis (spec: below 60% of the enemy's local value)
+    // Where to collect, and where to run to
+    const haven = this.havenPoint(w, guarded, friends, enemies, cx, cy);
+    const waiting = this.gatherPoint(w, myBunkers, main, friends, enemies, fill, haven);
+
+    // --- a lost fight is left early, while there is still an army to save
     if (this.mode === 'retreat') {
-      if (tick >= this.modeUntil && (myValue >= enemyValue * 0.9 || totalValue >= this.retreatValue * 1.2 || enemyValue === 0)) {
-        this.mode = 'gather';
-      }
-    } else if (enemyValue > 4 && myValue < enemyValue * this.p.retreatRatio && tick >= this.modeUntil) {
+      if (tick >= this.modeUntil && (theirs === 0 || ours >= theirs * AI_FIGHT.returnRatio || totalValue >= this.retreatValue * 1.2)) this.mode = 'gather';
+    } else if (theirs > 4 && ours < theirs * this.p.retreatRatio && tick >= this.modeUntil) {
       this.mode = 'retreat';
       this.retreatValue = totalValue;
       this.modeUntil = tick + 4 * SIM_HZ;
@@ -230,22 +227,26 @@ export class AIController {
       for (let i = main.length - 1; i >= 0; i--) if (this.defenders.has(main[i].id)) main.splice(i, 1);
     }
 
+    // Going at a stronger enemy one soldier at a time only feeds them, so collect first. The last bunker is worth any risk.
+    const canHold = threatened !== null && (totalValue + this.sumValue(w, friends, threatened.x, threatened.y, AI_RADIUS.enemies) >= threatValue * AI_FIGHT.defendRatio ||
+      (guarded.length === 1 || threatened.hp < threatened.maxHp * AI_FIGHT.lastStandHp));
     if (this.mode !== 'retreat') {
-      if (threatened && threatValue > 3 && !smallThreat && tick >= this.modeUntil) {
+      if (threatened && threatValue > 3 && !smallThreat && canHold && tick >= this.modeUntil) {
         this.mode = 'defend';
         this.modeUntil = tick + 4 * SIM_HZ;
-      } else if (this.mode === 'defend' && (!threatened || threatValue <= 3 || smallThreat) && tick >= this.modeUntil) {
+      } else if (this.mode === 'defend' && (!threatened || threatValue <= 3 || smallThreat || !canHold) && tick >= this.modeUntil) {
         this.mode = 'gather';
       }
     }
 
     // --- choose an attack target (weakest reachable known bunker, with hysteresis)
-    const following = this.chooseTarget(w, cx, cy, myBunkers);
-    const fight = this.partnerFight(w, enemies, cx, cy);
+    const following = this.chooseTarget(w, enemies, totalValue, cx, cy, myBunkers);
+    const fight = this.partnerFight(w, enemies, friends, totalValue, cx, cy);
 
-    const capped = me.supplyUsed >= me.supplyCap - 2;
-    if (this.mode === 'gather' && following && main.length >= AI_DEFEND.followMin) this.mode = 'attack';
-    if (this.mode === 'gather' && (main.length >= this.p.attackArmyMin || (capped && main.length >= this.p.attackArmyMin * 0.8)) && this.target) this.mode = 'attack';
+    // --- go out with a full army, and come home to fill it up again
+    const full = fill >= this.p.attackFill || me.supplyUsed >= me.supplyCap - 2;
+    const goes = this.target !== null || this.p.contestCenter > 0;
+    if (this.mode === 'gather' && goes && (full || (following && fill >= AI_DEFEND.followFill))) this.mode = 'attack';
     if (this.p.attackWave) {
       for (const id of this.wave) if (!w.units[id].alive || w.units[id].owner !== this.player) this.wave.delete(id);
       if (this.mode !== 'attack') this.wave.clear();
@@ -261,31 +262,26 @@ export class AIController {
         this.mode = 'gather';
       }
     }
-    if (this.mode === 'attack' && main.length < (following ? AI_DEFEND.followMin * 0.5 : this.p.attackArmyMin * 0.5)) this.mode = 'gather';
+    // a small army goes on only while nobody stops it
+    if (this.mode === 'attack' && fill < this.p.keepFill && (theirs > ours * AI_FIGHT.easyWin || fill < this.p.keepFill * 0.5)) this.mode = 'gather';
 
     // --- orders
+    if (this.mode !== 'attack') this.meet = null;
     let goal: { x: number; y: number; attack: boolean };
-    const waiting = this.gatherPoint(myBunkers, main.length);
-    if (this.mode === 'retreat') {
-      const b = nearest(myBunkers, cx, cy)!;
-      goal = { x: b.x + Math.sign(MAP.size / 2 - b.x) * (b.half + 3), y: b.y + Math.sign(MAP.size / 2 - b.y) * (b.half + 3), attack: false };
-    } else if (this.mode === 'defend' && threatened) {
-      goal = { x: threatened.x, y: threatened.y, attack: true };
-    } else if (fight && !(this.mode === 'attack' && following)) {
-      goal = { x: fight.x, y: fight.y, attack: true };
-    } else if (this.mode === 'attack' && this.target) {
-      goal = { x: this.target.x, y: this.target.y, attack: true };
-    } else {
-      goal = waiting;
-    }
+    if (this.mode === 'retreat') goal = { ...haven, attack: false };
+    else if (this.mode === 'defend' && threatened) goal = { x: threatened.x, y: threatened.y, attack: true };
+    else if (fight && !(this.mode === 'attack' && following)) goal = { x: fight.x, y: fight.y, attack: true };
+    else if (this.mode === 'attack' && this.target) goal = this.advance(w, main, this.target, theirs, cx, cy);
+    else if (this.mode === 'attack') goal = this.middle(myBunkers);
+    else goal = { ...waiting, attack: true };
     this.manageGuns(w, army, enemies, goal, cx, cy);
     if (this.p.garrison) this.manageGarrisons(w, main, enemies, myBunkers);
-    if (this.p.useStim) this.useStim(w, main, enemyValue);
+    if (this.p.useStim) this.useStim(w, main, theirs);
     if (this.p.focusFire && this.mode !== 'retreat') this.focusFire(w, main, enemies, goal);
     this.issueArmyOrders(w, main.filter((u) => u.type !== UT.Howitzer && (!this.wave.size || this.wave.has(u.id))), goal);
 
-    // rally new units toward the current goal (spec: rally toward the current target)
-    const rally = this.wave.size ? waiting : goal;
+    // New soldiers collect first and go to the front as a group, instead of walking into it one by one
+    const rally = this.mode === 'retreat' ? haven : this.mode === 'defend' ? goal : waiting;
     if (hypot(rally.x - this.lastRally.x, rally.y - this.lastRally.y) > 6 || myBunkers.length !== this.rallyBunkers) {
       this.rallyBunkers = myBunkers.length;
       w.issue({ t: 'rally', player: this.player, x: rally.x, y: rally.y });
@@ -293,11 +289,12 @@ export class AIController {
     }
 
     // --- spending, builder, nuke
+    if (this.p.useTurrets) this.manageTurrets(w, builders, guarded, friends, main, enemies);
     this.spend(w, army, builders, myBunkers, enemies, cx, cy);
     this.manageBuilders(w, builders, myBunkers, enemies);
     if (tick - this.lastNukeCheck >= SIM_HZ * 2) {
       this.lastNukeCheck = tick;
-      this.considerNuke(w, army, enemies, builders);
+      this.considerNuke(w, army, friends, enemies, builders);
     }
   }
 
@@ -379,7 +376,7 @@ export class AIController {
   }
 
   /** Returns whether a partner is already there. */
-  private chooseTarget(w: World, cx: number, cy: number, myBunkers: Structure[]): boolean {
+  private chooseTarget(w: World, enemies: Unit[], mine: number, cx: number, cy: number, myBunkers: Structure[]): boolean {
     const candidates = this.knownEnemyBunkers(w);
     const graceOver = w.time >= this.p.graceSeconds;
     // most-bunkers leader bonus (owner neutral)
@@ -412,6 +409,7 @@ export class AIController {
       let score = (1 - b.hpFrac) * 2 + 1 / (1 + dist / 50) + this.grudge[b.owner] * 0.08;
       if (this.difficulty !== 'easy' && b.owner === leader && most >= 3) score += 0.15;
       if (helped.includes(b)) score += AI_DEFEND.joinPartner;
+      if (this.p.countDefenders) score -= Math.min(1, this.enemyForce(w, enemies, b.x, b.y, AI_RADIUS.threat) / Math.max(1, mine)) * AI_FIGHT.defended;
       if (score > bestScore) {
         bestScore = score;
         best = b;
@@ -434,28 +432,109 @@ export class AIController {
     return helped.some((b) => b.id === now.id);
   }
 
-  /** Where the army waits: on our own front line, from the bunker nearest the center a stretch toward it. */
-  private gatherPoint(myBunkers: Structure[], soldiers: number): { x: number; y: number; attack: boolean } {
-    const c = MAP.size / 2;
-    const b = nearest(myBunkers, c, c)!;
-    const dx = c - b.x;
-    const dy = c - b.y;
-    const d = hypot(dx, dy) || 1;
-    // Units are free, so a full army that has nothing to attack goes and fights for the middle: kills are the income.
-    const contest = this.p.contestCenter > 0 && soldiers >= this.p.attackArmyMin;
-    const reach = contest ? Math.max(0, d - this.p.contestCenter) : Math.min(d * 0.6, this.p.gatherDistance);
-    return { x: b.x + (dx / d) * reach, y: b.y + (dy / d) * reach, attack: true };
+  /**
+   * The way to the target: first to a meeting point a little before it, so that the fast soldiers do not arrive alone,
+   * and in together once most of the army is there.
+   */
+  private advance(w: World, main: Unit[], t: { x: number; y: number; id: number }, theirs: number, cx: number, cy: number): { x: number; y: number; attack: boolean } {
+    const goal = { x: t.x, y: t.y, attack: true };
+    if (!AI_FIGHT.meetBefore) return goal;
+    if (this.meet?.id !== t.id) {
+      const d = hypot(cx - t.x, cy - t.y);
+      const k = AI_FIGHT.meetBefore / Math.max(1, d);
+      const late = w.tick + (Math.max(0, d - AI_FIGHT.meetBefore) / AI_FIGHT.marchSpeed + AI_FIGHT.meetSeconds) * SIM_HZ;
+      this.meet = { id: t.id, x: t.x + (cx - t.x) * k, y: t.y + (cy - t.y) * k, until: k < 1 ? late : 0 };
+    }
+    const m = this.meet;
+    if (w.tick >= m.until) return goal;
+    const here = main.reduce((n, u) => n + (sq(u.x - m.x) + sq(u.y - m.y) < sq(AI_FIGHT.meetRadius) ? 1 : 0), 0);
+    if (theirs > 4 || here >= main.length * AI_FIGHT.meetShare) {
+      m.until = 0;
+      return goal;
+    }
+    return { x: m.x, y: m.y, attack: true };
   }
 
-  /** Where a partner is fighting close to our army, or null. */
-  private partnerFight(w: World, enemies: Unit[], cx: number, cy: number): { x: number; y: number } | null {
-    if (!w.partners(this.player).length || !enemies.length) return null;
+  /** A spot just in front of a bunker, on the side of the map center. */
+  private inFront(b: Structure): { x: number; y: number } {
+    return { x: b.x + Math.sign(MAP.size / 2 - b.x) * (b.half + 3), y: b.y + Math.sign(MAP.size / 2 - b.y) * (b.half + 3) };
+  }
+
+  /** The safest bunker to run to, our own or a partner's: few enemies there, and not too far. */
+  private havenPoint(w: World, bunkers: Structure[], friends: Unit[], enemies: Unit[], cx: number, cy: number): { x: number; y: number } {
+    let best = bunkers[0];
+    let low = Infinity;
+    for (const b of bunkers) {
+      const danger = Math.max(0, this.enemyForce(w, enemies, b.x, b.y, AI_RADIUS.enemies) - this.sumValue(w, friends, b.x, b.y, AI_RADIUS.army));
+      const cost = danger + hypot(b.x - cx, b.y - cy) * AI_FIGHT.havenDistance - (b.id === this.haven ? AI_FIGHT.havenStay : 0);
+      if (cost < low) {
+        low = cost;
+        best = b;
+      }
+    }
+    this.haven = best.id;
+    return this.inFront(best);
+  }
+
+  /**
+   * Where the army fills up: from our bunker nearest the center a stretch toward it, farther out the fuller it is.
+   * With a stronger enemy there it waits at the safest bunker instead.
+   */
+  private gatherPoint(
+    w: World, myBunkers: Structure[], main: Unit[], friends: Unit[], enemies: Unit[], fill: number, haven: { x: number; y: number },
+  ): { x: number; y: number } {
+    const c = MAP.size / 2;
+    const b = nearest(myBunkers, c, c)!;
+    const d = hypot(c - b.x, c - b.y) || 1;
+    const share = Math.min(1, Math.max(AI_FIGHT.gatherLeast, fill / this.p.attackFill));
+    const reach = Math.min(d * 0.6, this.p.gatherDistance) * share;
+    const x = b.x + ((c - b.x) / d) * reach;
+    const y = b.y + ((c - b.y) / d) * reach;
+    const threat = this.enemyForce(w, enemies, x, y, AI_RADIUS.enemies);
+    if (threat < 4) return { x, y };
+    const own = this.sumValue(w, main, x, y, AI_RADIUS.enemies) + this.sumValue(w, friends, x, y, AI_RADIUS.enemies);
+    return own < threat * this.p.retreatRatio ? haven : { x, y };
+  }
+
+  /** Units are free, so a full army that has nothing to attack goes and fights for the middle: kills are the income. */
+  private middle(myBunkers: Structure[]): { x: number; y: number; attack: boolean } {
+    const c = MAP.size / 2;
+    const b = nearest(myBunkers, c, c)!;
+    const d = hypot(c - b.x, c - b.y) || 1;
+    const reach = Math.max(0, d - this.p.contestCenter);
+    return { x: b.x + ((c - b.x) / d) * reach, y: b.y + ((c - b.y) / d) * reach, attack: true };
+  }
+
+  private partnerSoldiers(w: World): Unit[] {
+    const out: Unit[] = [];
+    if (!w.partners(this.player).length) return out;
+    for (let i = 0; i < w.unitHigh; i++) {
+      const u = w.units[i];
+      if (u.alive && u.owner !== this.player && u.inside < 0 && u.type !== UT.Builder && w.allied(u.owner, this.player)) out.push(u);
+    }
+    return out;
+  }
+
+  /** Enemy strength around a spot. Enemies that are busy shooting at another team count for less. */
+  private enemyForce(w: World, enemies: Unit[], x: number, y: number, r: number): number {
+    let v = 0;
+    const r2 = r * r;
+    for (const u of enemies) {
+      if (sq(u.x - x) + sq(u.y - y) > r2) continue;
+      const prey = u.target < 0 ? null : u.targetIsStruct ? w.structures[u.target] : w.units[u.target];
+      v += this.value(w, u) * (prey && prey.alive && !w.allied(prey.owner, this.player) ? AI_FIGHT.busyEnemy : 1);
+    }
+    return v;
+  }
+
+  /** Where a partner is fighting close to our army, or null. `mine` is what we could bring. */
+  private partnerFight(w: World, enemies: Unit[], friends: Unit[], mine: number, cx: number, cy: number): { x: number; y: number } | null {
+    if (!enemies.length) return null;
     let n = 0;
     let x = 0;
     let y = 0;
-    for (let i = 0; i < w.unitHigh; i++) {
-      const u = w.units[i];
-      if (!u.alive || u.owner === this.player || u.target < 0 || u.targetIsStruct || u.type === UT.Builder || !w.allied(u.owner, this.player)) continue;
+    for (const u of friends) {
+      if (u.target < 0 || u.targetIsStruct) continue;
       const foe = w.units[u.target];
       if (hypot(u.x - cx, u.y - cy) > AI_DEFEND.fightRange || !w.fog.isVisible(this.player, foe.x, foe.y)) continue;
       n++;
@@ -467,6 +546,8 @@ export class AIController {
     y /= n;
     // A human is followed anywhere. Two computer players would drag each other into an enemy base, one fight at a time.
     if (w.partners(this.player).some((p) => !p.isAI)) return { x, y };
+    // Too late to help: the pair would only lose two armies instead of one.
+    if (mine + this.sumValue(w, friends, x, y, AI_RADIUS.army) < this.enemyForce(w, enemies, x, y, AI_RADIUS.enemies) * this.p.retreatRatio) return null;
     let ours = Infinity;
     let theirs = Infinity;
     for (const s of w.structures) if (s.alive && s.type === ST.Bunker && w.allied(s.owner, this.player)) ours = Math.min(ours, hypot(s.x - x, s.y - y));
@@ -613,22 +694,22 @@ export class AIController {
   }
 
   private issueArmyOrders(w: World, main: Unit[], goal: { x: number; y: number; attack: boolean }): void {
-    const changed = hypot(goal.x - this.lastOrderTarget.x, goal.y - this.lastOrderTarget.y) > 4;
-    const periodic = w.tick - this.lastOrderTick > 8 * SIM_HZ;
-    let ids: number[];
-    if (changed || !goal.attack) {
-      // a new destination (or a retreat) goes to everyone
-      ids = main.map((u) => u.id);
-    } else if (periodic) {
-      // otherwise only nudge idle units that are far from the goal, so ongoing fights are not interrupted
-      ids = main.filter((u) => u.order === Order.Idle && hypot(u.x - goal.x, u.y - goal.y) > 17).map((u) => u.id);
-    } else {
-      return;
-    }
-    if (!changed && !periodic) return;
-    if (ids.length) w.issue({ t: 'move', player: this.player, units: ids, x: goal.x, y: goal.y, attack: goal.attack });
+    const changed = hypot(goal.x - this.lastOrderTarget.x, goal.y - this.lastOrderTarget.y) > 4 || goal.attack !== this.lastOrderAttack;
+    const far = (u: Unit, r: number) => hypot(u.x - goal.x, u.y - goal.y) > r;
+    let units: Unit[];
+    if (changed) units = main; // a new destination goes to everyone
+    else if (!goal.attack) {
+      // on a retreat, nobody stays behind
+      units = main.filter((u) => far(u, 14) && !(u.order === Order.Move && hypot(u.goalX - goal.x, u.goalY - goal.y) < 4));
+    } else if (w.tick - this.lastOrderTick > AI_FIGHT.groupSeconds * SIM_HZ) {
+      // otherwise only idle units that are far from the goal, so ongoing fights are not interrupted, and only as a group
+      units = main.filter((u) => u.order === Order.Idle && far(u, 17));
+      if (units.length < Math.min(AI_FIGHT.groupMin, main.length * 0.5)) return;
+    } else return;
+    if (units.length) w.issue({ t: 'move', player: this.player, units: units.map((u) => u.id), x: goal.x, y: goal.y, attack: goal.attack });
     this.lastOrderTick = w.tick;
     this.lastOrderTarget = { x: goal.x, y: goal.y };
+    this.lastOrderAttack = goal.attack;
   }
 
   // ------------------------------------------------------------------ economy
@@ -832,6 +913,42 @@ export class AIController {
     return best;
   }
 
+  /** Sentry turrets drop in at once and shoot like half a dozen soldiers, so they go beside a bunker that is under siege. */
+  private manageTurrets(w: World, builders: Unit[], guarded: Structure[], friends: Unit[], main: Unit[], enemies: Unit[]): void {
+    const me = w.players[this.player];
+    if (me.minerals < STRUCT_STATS[ST.Turret].cost) return;
+    for (const b of guarded) {
+      if (!b.built || w.tick - b.lastHitTick > 4 * SIM_HZ) continue;
+      const threat = this.sumValue(w, enemies, b.x, b.y, AI_RADIUS.threat);
+      if (threat < AI_TURRET.minThreat) continue;
+      const guns = w.structures.reduce((n, s) => n + (s.alive && s.type === ST.Turret && w.allied(s.owner, this.player) && hypot(s.x - b.x, s.y - b.y) < AI_RADIUS.threat ? 1 : 0), 0);
+      if (guns >= AI_TURRET.perBunker) continue;
+      const help = this.sumValue(w, main, b.x, b.y, AI_RADIUS.enemies) + this.sumValue(w, friends, b.x, b.y, AI_RADIUS.enemies) + guns * AI_TURRET.value;
+      if (help > threat * AI_TURRET.enough) continue; // the soldiers do it alone
+      const u = builders.filter((v) => v.turretReady <= w.tick && v.order !== Order.Nuke && hypot(v.x - b.x, v.y - b.y) < AI_TURRET.builderRange)
+        .sort((p, q) => sq(p.x - b.x) + sq(p.y - b.y) - sq(q.x - b.x) - sq(q.y - b.y) || p.id - q.id)[0];
+      if (!u) continue;
+      // beside the bunker, on the builder's side of it, so that the builder does not have to walk past the enemy
+      let best: [number, number] | null = null;
+      let near = Infinity;
+      const off = b.half + STRUCT_STATS[ST.Turret].size / 2 + 2.5;
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * 2 * Math.PI;
+        const m = Math.max(Math.abs(cos(a)), Math.abs(sin(a)));
+        const [x, y] = World.snap(ST.Turret, b.x + (cos(a) / m) * off, b.y + (sin(a) / m) * off);
+        const d = hypot(x - u.x, y - u.y);
+        if (d < near && !w.buildError(this.player, u.id, ST.Turret, x, y)) {
+          near = d;
+          best = [x, y];
+        }
+      }
+      if (best && near < TURRET.castRange + AI_TURRET.walk) {
+        w.issueBuild(this.player, u.id, ST.Turret, best[0], best[1]);
+        return;
+      }
+    }
+  }
+
   private manageBuilders(w: World, builders: Unit[], myBunkers: Structure[], enemies: Unit[]): void {
     for (const b of builders) {
       if (b.order === Order.Build || b.order === Order.Nuke) continue;
@@ -908,7 +1025,7 @@ export class AIController {
 
   // ------------------------------------------------------------------ nuke
 
-  private considerNuke(w: World, army: Unit[], enemies: Unit[], builders: Unit[]): void {
+  private considerNuke(w: World, army: Unit[], friends: Unit[], enemies: Unit[], builders: Unit[]): void {
     if (w.players[this.player].nukes <= 0 || !builders.length) return;
     const inTrouble = w.structures.some((s) => s.alive && s.owner === this.player && s.type === ST.Bunker && s.hp < s.maxHp * 0.6 && w.tick - s.lastHitTick < 5 * SIM_HZ);
     if (w.time < this.p.nukeFrom && !inTrouble) return;
@@ -923,8 +1040,15 @@ export class AIController {
       return v;
     };
     const score = (x: number, y: number): number => {
-      for (const s of w.structures) if (s.alive && w.allied(s.owner, this.player) && share(w.distToStruct(s, x, y)) > 0) return -1;
-      let v = worth(enemies, x, y) - 1.5 * worth(army, x, y); // it hits our own units too
+      let v = worth(enemies, x, y) - AI_FIGHT.nukeOwn * (worth(army, x, y) + worth(friends, x, y)); // it hits our own side too
+      for (const s of w.structures) {
+        if (!s.alive || !w.allied(s.owner, this.player)) continue;
+        const k = share(w.distToStruct(s, x, y));
+        if (!k) continue;
+        // on our own doorstep only against a siege, and never if it would finish the building
+        if (!this.p.nukeHome || s.hp <= NUKE.structDamage * k * 1.2) return -1;
+        v -= ((NUKE.structDamage * k) / s.maxHp) * AI_FIGHT.nukeHomeCost;
+      }
       for (const s of w.structures) {
         if (!s.alive || w.allied(s.owner, this.player) || s.type !== ST.Bunker || w.structVisibilityFor(this.player, s) !== 1) continue;
         // a bunker the blast would finish is worth it by itself
@@ -951,6 +1075,35 @@ export class AIController {
     const b = best as { x: number; y: number; score: number } | null;
     if (b && b.score >= this.p.nukeMinValue) w.issueNuke(this.player, b.x, b.y);
   }
+}
+
+/** The middle of the biggest group of soldiers, so that the trickle of new ones does not drag it toward home. */
+function armyCenter(units: Unit[], home: Structure): [number, number] {
+  if (!units.length) return [home.x, home.y];
+  const n = MAP.tiles;
+  const count = new Array<number>(n * n).fill(0);
+  let top = 0;
+  for (const u of units) {
+    const k = tileIndex(u.y) * n + tileIndex(u.x);
+    if (++count[k] > count[top]) top = k;
+  }
+  let x = ((top % n) + 0.5) * TILE;
+  let y = (Math.floor(top / n) + 0.5) * TILE;
+  for (let i = 0; i < 3; i++) {
+    let sx = 0;
+    let sy = 0;
+    let c = 0;
+    for (const u of units) {
+      if (sq(u.x - x) + sq(u.y - y) > sq(AI_RADIUS.army)) continue;
+      sx += u.x;
+      sy += u.y;
+      c++;
+    }
+    if (!c) break;
+    x = sx / c;
+    y = sy / c;
+  }
+  return [x, y];
 }
 
 function nearest<T extends { x: number; y: number }>(list: T[], x: number, y: number): T | null {
