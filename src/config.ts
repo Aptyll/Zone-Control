@@ -463,6 +463,44 @@ export const AI_SHARE = {
   richEvery: 60,
 };
 
+/** How a computer player works with a person on its team: it follows their signals and says what it is up to (src/sim/partner.ts). */
+export const AI_PARTNER = {
+  answerAfter: 0.4, // seconds between a signal and the answer
+  stale: 10, // signals older than this are not answered any more
+  /** An attack is given up after `attackFor` seconds. A place to defend or look at is reached within `travelFor`, or forgotten. */
+  attackFor: 150,
+  travelFor: 90,
+  /** Once there, the army stays this long, and longer while enemies are around. */
+  defendFor: 35,
+  lookFor: 12,
+  calm: 12,
+  /** The army is there once this share of its soldiers is this close. */
+  thereShare: 0.5,
+  thereRadius: 24,
+  /** With fewer soldiers than this it does not attack alone. It joins a partner's attack with any number. */
+  minArmy: 10,
+  /**
+   * Two armies side by side beat two that arrive one after the other. While the partner's army is on the way to the same
+   * target, it joins that army first if it is further than `meetGap` away, for up to `meetFor` seconds, unless the
+   * partner is already `meetBefore` from the target.
+   */
+  meetGap: 14,
+  meetFor: 30,
+  meetBefore: 42,
+  /** On an attack the partner asked for, it only turns back at this share of the strength that normally makes it retreat. */
+  loyalty: 0.6,
+  /** Asked to pull back, it goes home for this long and starts no attack for that long. */
+  pullBack: 6,
+  restAfter: 30,
+  /** Its own signals: the shortest time between any two, and between two of a kind. */
+  talkGap: 8,
+  sayAgain: { look: 60, attack: 75, defend: 60, going: 45, retreat: 30 },
+  /** It asks for help when the attackers are worth this many times its own army. */
+  helpAt: 0.9,
+  /** No announcement for an attack on something this close: the fight is already on. */
+  announceFrom: 40,
+};
+
 export const AI: Record<Difficulty, AIParams> = {
   easy: { thinkInterval: 2.5, retreatRatio: 0.4, attackArmyMin: 25, attackWave: 18, wavePause: 60, upgradeShare: 0.25, nukeFrom: 900, nukeMinValue: 25,
     crystalGrabbers: 1, useHowitzers: false, useTowers: false, buyNukes: false, useStim: false, garrison: false, maxBunkers: 3, spendDelay: 30, saveHurt: 0, focusFire: 0,
@@ -510,6 +548,14 @@ export const MODES: Record<Mode, ModeDef> = {
 
 /** Minerals can be handed to a partner in steps of `step`, from `opensAt` game seconds on. */
 export const TRADE = { step: 250, opensAt: 480 };
+
+/** Signals partners give each other on the map, like StarCraft II's pings. Distances are world units, times game seconds. */
+export const SIGNAL = {
+  burst: 4, // at most this many from one player...
+  per: 8, // ...in this long
+  snap: TILE / 2, // a signal this close to a building's wall is about that building
+  keep: 60, // the match remembers a signal this long
+};
 
 export const MAX_PLAYERS = 8;
 
