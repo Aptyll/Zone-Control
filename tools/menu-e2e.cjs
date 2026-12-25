@@ -1,4 +1,4 @@
-// Walks through the menus in a real browser: first visit, choosing a match, pause, the end screen and the way back.
+// Walks through the menus in a real browser: first visit, choosing a match, the menu of a match, the end screen and the way back.
 // Usage: NODE_PATH=$(npm root -g) node tools/menu-e2e.cjs [url] [screenshotDir]   (env: W, H, RENDERER=2d)
 // Needs the dev server, because it adds a page of its own the way another module would.
 const { chromium } = require('playwright');
@@ -43,12 +43,63 @@ const { chromium } = require('playwright');
   let s = await st();
   check('Play starts the chosen match', !s.menu && s.mode === 'ffa' && s.level === 'hard', s);
 
-  await page.keyboard.press('Escape');
-  check('Esc pauses', (await st()).paused);
+  // the menu of a match. Esc first cancels whatever is waiting, then opens it
+  const esc = () => page.keyboard.press('Escape');
+  const view = () => page.evaluate(() => (window.game.hud.match.isOpen ? document.querySelector('.match-card').classList[1] : ''));
+  check('nothing but the match is on the screen', await page.isHidden('#match-menu') && await page.locator('#topleft').count() === 0);
+  await page.keyboard.press('1'); await page.keyboard.press('a');
+  await esc();
+  check('Esc cancels an order that waits for its target', !(await st()).paused && await view() === '' && await page.evaluate(() => window.game.input.mode.kind === 'normal'));
+  await page.keyboard.press('4');
+  await esc();
+  check('and closes the upgrades', !(await st()).paused && await view() === '' && !(await page.evaluate(() => window.game.hud.upgradesOpen)));
+  await esc();
+  check('with nothing to cancel it opens the menu and pauses', (await st()).paused && await view() === 'menu');
   await shot('3-pause');
-  await page.click('#quit-btn');
+  const x0 = await page.evaluate(() => window.game.cam.x);
+  await page.keyboard.down('ArrowRight'); await page.waitForTimeout(200); await page.keyboard.up('ArrowRight');
+  await page.mouse.click(20, +H / 2);
+  check('keys and clicks do not reach the match behind it', await page.evaluate(() => window.game.cam.x) === x0 && (await st()).paused);
+  await esc();
+  check('Esc closes it again', !(await st()).paused && await view() === '');
+  await esc(); await page.keyboard.press('Enter');
+  check('and so does Enter', !(await st()).paused && await view() === '');
+  await esc(); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+  check('the arrow keys reach the settings', await page.isVisible('#settings'));
+  await esc();
+  check('which lead back to the menu', await view() === 'menu' && !(await page.isVisible('#settings')));
+  await page.click('[data-do="controls"]');
+  check('the controls open from the menu', await view() === 'controls' && await inView('[data-do="back"]'));
+  await shot('3-controls');
+  await esc();
+  check('and lead back to it', await view() === 'menu');
+  await esc(); await page.keyboard.press('F1');
+  check('F1 shows them straight away', await view() === 'controls' && (await st()).paused);
+  await page.keyboard.press('F1');
+  check('and leads back to the match', await view() === '' && !(await st()).paused);
+  const muted = () => page.evaluate(() => window.game.audio.muted);
+  const loud = !(await muted());
+  await esc(); await page.click('[data-do="sound"]');
+  check('the menu switches the sound', await muted() === loud);
+  await esc(); await page.keyboard.press('u');
+  check('and so does its key, which says so', await muted() !== loud && (await page.textContent('#notices')).includes('Sound'));
+
+  await page.evaluate(() => { window.game.world.tick = 20 * 90; });
+  await esc(); await page.click('[data-do="restart"]');
+  check('starting over asks first once a match has gone on for a while', await view() === 'restart' && (await st()).paused);
+  await page.click('[data-do="restart-now"]');
+  await page.waitForFunction(() => window.game.playing && !window.game.waiting && window.game.world.time < 30, null, { timeout: 60000 });
   s = await st();
-  check('quitting leads to the menu', s.menu && !s.playing && s.page === 'home', s);
+  check('and starts the same match again', !s.paused && s.mode === 'ffa' && s.level === 'hard' && await view() === '', s);
+  await page.evaluate(() => { window.game.world.tick = 20 * 90; });
+  await esc(); await page.click('[data-do="leave"]');
+  check('leaving asks, too', await view() === 'leave');
+  await shot('3-leave');
+  await esc();
+  check('Esc keeps the match', await view() === 'menu' && (await st()).playing);
+  await page.click('[data-do="leave"]'); await page.click('[data-do="leave-now"]');
+  s = await st();
+  check('leaving leads to the main menu', s.menu && !s.playing && s.page === 'home' && await view() === '', s);
   check('which remembers the choice', await page.isVisible('[data-m="ffa"][aria-checked="true"]') && await page.isVisible('[data-d="hard"][aria-checked="true"]'));
   check('and still offers the tutorial', await inView('#tut-btn'));
   await shot('4-return');

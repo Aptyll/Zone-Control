@@ -1,6 +1,6 @@
 # Menus
 
-Everything around a match: the main menu, choosing a match, pause, and the end screen. How they look: [../visuals/hud.md](../visuals/hud.md). What a new player should see first: [onboarding.md](onboarding.md).
+Everything around a match: the main menu, choosing a match, the menu during a match, and the end screen. How they look: [../visuals/hud.md](../visuals/hud.md). What a new player should see first: [onboarding.md](onboarding.md).
 
 ## The frame
 
@@ -46,6 +46,16 @@ addPage({
 | `end` | The end screen, under the result and above the buttons. `place` also has `over` and `won` |
 
 The end screen can show twice in one match: when the player's team is out (`over: false`) and when the match is decided (`over: true`). Anything that counts a match must count it once.
+
+## The menu during a match
+
+`MatchMenu` (`src/menu/match.ts`). Noah, 2026-12-25: "we should aim for invisible UI, as in create an esc settings menu rather than cluttering the screen/hud." So the match screen has no buttons for it.
+
+- **Esc cancels first.** It closes what is open or drops an order that waits for its target. Only when there is nothing of that kind does it open the menu. Some browsers keep Esc for themselves in fullscreen, so leaving fullscreen does the same.
+- **It pauses the match**, except online, where nobody can stop the clock for everyone else: there it is called "Menu", says that the match keeps running, and hides less of it.
+- In it: settings, the controls (also on F1), starting over, leaving, sound and fullscreen. Every one of them leads back to it.
+- Leaving or starting over asks first after a minute of play, and always online.
+- A tip in the first match says that Esc opens it.
 
 ## Checking a change
 

@@ -1,17 +1,17 @@
 import {
-  BUILD, COMBAT, CRYSTALS, CRYSTAL_PICKUP_RADIUS, CRYSTAL_SPAWN, DT, GARRISON, GROUP, INCOME, LIMITS, MAP, MAX_WAYPOINTS, MODES, NUKE,
-  RAIDER_CHARGE, RING_SPAWN, SHIELD, SIEGE, SIM_HZ, SPAWN, ST, START, STIM, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TRADE, TURRET,
+  BUILD, COMBAT, CRYSTALS, CRYSTAL_PICKUP_RADIUS, CRYSTAL_SPAWN, DT, EXPERT, GARRISON, GROUP, INCOME, LIMITS, MAP, MAX_WAYPOINTS, MODES, NUKE,
+  RAIDER_CHARGE, RING_SPAWN, SHIELD, SIEGE, SIGNAL, SIM_HZ, SPAWN, ST, START, STIM, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TILE, TRADE, TURRET,
   UNIT_STATS, UPGRADES, UPGRADE_EFFECTS, UT, statsOf, upgradeCost,
   type Difficulty, type Mode, type StructType, type UnitStats, type UnitType,
 } from '../config';
 import {
-  Order, Player, Projectile, Structure, Unit, type Crystal, type NukeStrike, type SimEvent, type StructOrder, type Waypoint,
+  Order, Player, Projectile, Structure, Unit, type Crystal, type NukeStrike, type Signal, type SignalKind, type SimEvent, type StructOrder, type Waypoint,
 } from './entities';
 import { atan2, cos, hypot, sin, sq } from './exact';
 import { FlowFieldCache, type FlowField } from './flowfield';
 import { Fog } from './fog';
 import { Places, freePlace, gather } from './formation';
-import { bayAt, bayRect, buildMap, overlapsBay, ringAt, startPositions, tileIndex, withinOneTile, type MapData } from './map';
+import { bayAt, bayRect, buildMap, nearCorner, overlapsBay, ringAt, startPositions, tileIndex, withinOneTile, type MapData } from './map';
 import { MatchLog } from './matchLog';
 import { Rng } from './rng';
 import { SpatialHash } from './spatial';
@@ -29,6 +29,8 @@ export interface WorldOptions {
 export type Command =
   /** Hands minerals to a partner. */
   | { t: 'give'; player: number; to: number; amount: number }
+  /** Shows the partners a spot: attack here, defend here. */
+  | { t: 'signal'; player: number; kind: SignalKind; x: number; y: number }
   /** With `queue`, the units go there after the orders they already have. */
   | { t: 'move'; player: number; units: number[]; x: number; y: number; attack: boolean; queue?: boolean }
   /** Walk between here and there, fighting on the way, until told otherwise. */
@@ -47,6 +49,8 @@ export type Command =
 export type InstantCommand =
   | { t: 'build'; player: number; builder: number; struct: number; x: number; y: number }
   | { t: 'repair'; player: number; builder: number; struct: number }
+  | { t: 'repairUnit'; player: number; builder: number; unit: number }
+  | { t: 'expert'; player: number }
   | { t: 'autoRepair'; player: number; on: boolean }
   | { t: 'extraBuilder'; player: number; builder: number }
   | { t: 'nuke'; player: number; x: number; y: number }
@@ -59,7 +63,7 @@ export type InstantCommand =
   | { t: 'selfDestruct'; player: number; struct: number };
 
 const INSTANT: ReadonlySet<string> = new Set<InstantCommand['t']>([
-  'build', 'repair', 'autoRepair', 'extraBuilder', 'nuke', 'buyNuke', 'upgrade', 'autoBuy', 'structOrder', 'cancelStruct', 'selfDestruct',
+  'build', 'repair', 'repairUnit', 'expert', 'autoRepair', 'extraBuilder', 'nuke', 'buyNuke', 'upgrade', 'autoBuy', 'structOrder', 'cancelStruct', 'selfDestruct',
 ]);
 export const isInstant = (cmd: Command): cmd is InstantCommand => INSTANT.has(cmd.t);
 
@@ -75,7 +79,7 @@ export function byOwner(w: World, cmd: Command): Command[] {
     case 'garrison': return [{ ...cmd, player: ofStruct(cmd.bunker) }];
     case 'unload': return split(cmd.bunkers, ofStruct, (player, bunkers) => ({ ...cmd, player, bunkers }));
     case 'rally': return cmd.bunkers ? split(cmd.bunkers, ofStruct, (player, bunkers) => ({ ...cmd, player, bunkers })) : [cmd];
-    case 'build': case 'repair': case 'extraBuilder': return [{ ...cmd, player: ofUnit(cmd.builder) }];
+    case 'build': case 'repair': case 'repairUnit': case 'extraBuilder': return [{ ...cmd, player: ofUnit(cmd.builder) }];
     case 'structOrder': case 'cancelStruct': case 'selfDestruct': return [{ ...cmd, player: ofStruct(cmd.struct) }];
     default: return [cmd];
   }
@@ -149,6 +153,9 @@ export class World {
   readonly nukes: NukeStrike[] = [];
   readonly crystals: Crystal[] = [];
   private nextCrystal = 0;
+  /** What partners told each other lately, oldest first. */
+  signals: Signal[] = [];
+  private nextSignal = 0;
   /** Shares of blue and red crystals out of 100; the rest is purple. */
   private crystalShare = { blue: 100, red: 0 };
   /** Dead builders waiting to come back. */
@@ -247,6 +254,7 @@ export class World {
   addStructure(owner: number, type: StructType, x: number, y: number, built: boolean): Structure {
     const st = STRUCT_STATS[type];
     const s = new Structure(this.nextStructId++, owner, type, x, y, st.size / 2, st.hp, built);
+    s.look = (st.look ?? st.size) / 2;
     s.ring = ringAt(x, y);
     s.maxHp = this.structMaxHp(s);
     s.hp = s.maxHp;
@@ -435,6 +443,7 @@ export class World {
     return STRUCT_STATS[s.type].hp + (s.type === ST.Depot && s.upgraded ? STRUCT_ORDERS.depot.hp : 0);
   }
   structArmor(s: Structure): number {
+    if (s.type === ST.Turret) return UPGRADE_EFFECTS.armor * this.players[s.owner].level('armor'); // it counts as infantry
     return STRUCT_STATS[s.type].armor + this.derived[s.owner].structArmor +
       (s.elite ? STRUCT_ORDERS.elite.armor : 0) + (s.upgraded ? STRUCT_ORDERS.depot.armor : 0);
   }
@@ -623,6 +632,8 @@ export class World {
       case 'structOrder': return this.issueStructOrder(p.id, cmd.struct, cmd.order);
       case 'cancelStruct': return this.issueCancelStruct(p.id, cmd.struct);
       case 'selfDestruct': return this.issueSelfDestruct(p.id, cmd.struct);
+      case 'repairUnit': return this.issueRepairUnit(p.id, cmd.builder, cmd.unit);
+      case 'expert': return this.turnOnExpert(p.id, false);
       case 'autoRepair':
         p.autoRepair = cmd.on;
         return true;
@@ -635,7 +646,9 @@ export class World {
 
   private applyCommand(cmd: Command): void {
     const p = this.players[cmd.player];
-    if (!p || !p.alive) return;
+    if (!p) return;
+    if (cmd.t === 'signal') return this.signal(p, cmd.kind, cmd.x, cmd.y);
+    if (!p.alive) return;
     switch (cmd.t) {
       default:
         this.perform(cmd);
@@ -799,6 +812,38 @@ export class World {
         break;
       }
     }
+  }
+
+  /** The building a signal on this spot is about, of those the player knows. A click next to one means it, and bunkers matter most. */
+  signalTarget(player: number, x: number, y: number, allied?: boolean): Structure | null {
+    let about: Structure | null = null;
+    let near = Infinity;
+    for (const s of this.structures) {
+      if (!s.alive || (allied !== undefined && this.allied(s.owner, player) !== allied) || !this.structVisibilityFor(player, s)) continue;
+      const d = this.distToStruct(s, x, y);
+      const rank = d + (s.type === ST.Bunker ? 0 : SIGNAL.snap / 2);
+      if (d <= SIGNAL.snap && rank < near) {
+        near = rank;
+        about = s;
+      }
+    }
+    return about;
+  }
+
+  /** Tells the partners about a spot. Somebody whose bunkers are gone can still do this. */
+  private signal(p: Player, kind: SignalKind, x: number, y: number): void {
+    if (!this.partners(p.id).some((q) => q.alive && q.commander !== p.commander)) return;
+    this.signals = this.signals.filter((s) => this.tick - s.tick < SIGNAL.keep * SIM_HZ);
+    if (this.signals.filter((s) => s.from === p.id && this.tick - s.tick < SIGNAL.per * SIM_HZ).length >= SIGNAL.burst) {
+      this.events.push({ t: 'error', owner: p.id, msg: 'Too many signals. Wait a moment' });
+      return;
+    }
+    x = clamp(x, 0.5, MAP.size - 0.5);
+    y = clamp(y, 0.5, MAP.size - 0.5);
+    const about = kind === 'attack' || kind === 'defend' ? this.signalTarget(p.id, x, y, kind === 'defend') : null;
+    const signal: Signal = { id: this.nextSignal++, from: p.id, kind, x: about?.x ?? x, y: about?.y ?? y, struct: about?.id ?? -1, tick: this.tick };
+    this.signals.push(signal);
+    this.events.push({ t: 'signal', ...signal });
   }
 
   canStim(u: Unit): boolean {
@@ -1033,7 +1078,7 @@ export class World {
 
   private updateTurret(s: Structure): void {
     if (s.cooldown > 0) s.cooldown--;
-    const range = TURRET.range + UPGRADE_EFFECTS.range * this.players[s.owner].level('range');
+    const range = TURRET.range; // the infantry range upgrade does not count here
     if ((this.tick + s.id) % COMBAT.acquireEveryTicks === 0) s.target = this.findEnemyUnit(s.owner, s.x, s.y, range + s.half);
     if (s.target < 0) return;
     const v = this.units[s.target];
@@ -1182,7 +1227,16 @@ export class World {
             u.target = s.id;
             u.targetIsStruct = true;
             u.field = null;
-            break;
+            return;
+          }
+          for (let i = 0; i < this.unitHigh; i++) {
+            const v = this.units[i];
+            if (!this.mayRepairUnit(u.owner, v) || v.hp >= this.maxHp(v.owner, v.type, v.elite) || this.unitEdgeDist(u, v) > r) continue;
+            u.order = Order.Repair;
+            u.target = v.id;
+            u.targetIsStruct = false;
+            u.field = null;
+            return;
           }
         }
         return;
@@ -1363,7 +1417,44 @@ export class World {
     this.launchNuke(u.owner, anchorX, anchorY);
   }
 
+  /** Pays for one tick of repairs. False, and the builder stops, when the money is gone. */
+  private payRepair(u: Unit, cost: number, share: number): boolean {
+    const p = this.players[u.owner];
+    p.repairDebt += cost * BUILD.repairCostShare * share;
+    if (p.repairDebt >= 1) {
+      if (p.minerals < 1) {
+        p.repairDebt = 1;
+        this.setIdle(u);
+        return false;
+      }
+      const pay = Math.min(p.minerals, Math.floor(p.repairDebt));
+      p.minerals -= pay;
+      p.repairDebt -= pay;
+    }
+    return true;
+  }
+
+  private repairHowitzer(u: Unit, speed: number): void {
+    const v = this.units[u.target];
+    if (!this.mayRepairUnit(u.owner, v) || v.hp >= this.maxHp(v.owner, v.type, v.elite)) {
+      u.target = -1;
+      this.setIdle(u);
+      return;
+    }
+    if (!this.builderApproach(u, v.x, v.y, v.radius, speed)) return;
+    const st = STRUCT_STATS[ST.GunSite];
+    const share = 1 / (st.repairTime * SIM_HZ);
+    if (!this.payRepair(u, st.cost, share)) return;
+    const max = this.maxHp(v.owner, v.type, v.elite);
+    v.hp = Math.min(max, v.hp + max * share);
+    u.facing = atan2(v.y - u.y, v.x - u.x);
+  }
+
   private builderRepair(u: Unit, speed: number): void {
+    if (!u.targetIsStruct) {
+      this.repairHowitzer(u, speed);
+      return;
+    }
     const s = this.structures[u.target];
     if (!s || !s.alive || !this.mayRepair(u.owner, s) || (s.built && s.hp >= s.maxHp)) {
       u.target = -1;
@@ -1375,20 +1466,9 @@ export class World {
       this.construct(u, s);
       return;
     }
-    const p = this.players[u.owner];
     const st = STRUCT_STATS[s.type];
-    const share = 1 / ((s.type === ST.Bunker ? BUILD.bunkerRepairTime : Math.max(1, st.buildTime)) * SIM_HZ);
-    if (!s.elite) p.repairDebt += st.cost * BUILD.repairCostShare * share; // elite bunkers are repaired for free
-    if (p.repairDebt >= 1) {
-      if (p.minerals < 1) {
-        p.repairDebt = 1;
-        this.setIdle(u);
-        return;
-      }
-      const pay = Math.min(p.minerals, Math.floor(p.repairDebt));
-      p.minerals -= pay;
-      p.repairDebt -= pay;
-    }
+    const share = 1 / ((s.elite ? STRUCT_ORDERS.elite.repairTime : st.repairTime) * SIM_HZ);
+    if (!s.elite && !this.payRepair(u, st.cost, share)) return; // elite bunkers are repaired for free
     s.hp = Math.min(s.maxHp, s.hp + s.maxHp * share);
     u.facing = atan2(s.y - u.y, s.x - u.x);
   }
@@ -1436,7 +1516,7 @@ export class World {
     for (let tries = 0; tries < 30; tries++) {
       const x = 3 + this.rng.next() * (MAP.size - 6);
       const y = 3 + this.rng.next() * (MAP.size - 6);
-      if (overlapsBay(x, y, 2) || this.blocked[this.flow.cellOf(x, y)]) continue;
+      if (nearCorner(x, y) || this.blocked[this.flow.cellOf(x, y)]) continue;
       this.addCrystal(kind, x, y);
       return;
     }
@@ -1769,6 +1849,7 @@ export class World {
     this.launch(p, u.owner, u.type, u.x + cos(a) * muzzle, u.y + sin(a) * muzzle, tx, ty, u.target, u.targetIsStruct);
     p.srcElite = u.elite;
     if (charge) p.damage = u.elite ? RAIDER_CHARGE.eliteDamage : RAIDER_CHARGE.damage;
+    if (charge) p.damage += UPGRADE_EFFECTS.weapons * this.players[u.owner].level('weapons');
     else {
       p.damage = d.damage[slot] + (u.targetIsStruct ? st.bonusArmored : 0);
       p.shots = st.shots;
@@ -2100,7 +2181,7 @@ export class World {
   }
 
   damageStruct(s: Structure, base: number, attacker: number, shots = 1): void {
-    s.hp -= Math.max(COMBAT.minDamage, base - this.structArmor(s) - this.auraArmor(s.owner, s.x, s.y)) * shots;
+    s.hp -= Math.max(COMBAT.minDamage, base - this.structArmor(s)) * shots;
     if (this.tick - s.lastHitTick > SIM_HZ * 8) {
       this.events.push({ t: 'underAttack', owner: s.owner, x: s.x, y: s.y });
     }
@@ -2122,11 +2203,11 @@ export class World {
       this.players[killer].stats.score += bounty;
       this.players[killer].stats.structuresDestroyed++;
     }
-    if (s.type === ST.Bunker) {
+    if (s.type === ST.Bunker && s.built) { // an unfinished one never counted as built
       this.players[s.owner].stats.bunkersLost++;
       this.log.moments.push({ t: 'bunker', tick: this.tick, player: s.owner, by: killer });
     }
-    this.events.push({ t: 'structDeath', owner: s.owner, type: s.type, x: s.x, y: s.y, killer, bounty, size: s.half });
+    this.events.push({ t: 'structDeath', owner: s.owner, type: s.type, x: s.x, y: s.y, killer, bounty, size: s.look });
     this.structVersion++;
     this.recountPlayers();
   }
@@ -2198,6 +2279,22 @@ export class World {
     return s.owner === player || (s.built && this.allied(s.owner, player));
   }
 
+  /** Howitzers are machines: a builder can repair its own and a partner's. */
+  mayRepairUnit(player: number, u: Unit | undefined): u is Unit {
+    return !!u && u.alive && u.type === UT.Howitzer && this.allied(u.owner, player);
+  }
+
+  issueRepairUnit(player: number, builder: number, unit: number): boolean {
+    const u = this.units[builder];
+    if (!u || !u.alive || u.owner !== player || u.type !== UT.Builder || !this.mayRepairUnit(player, this.units[unit])) return false;
+    this.cancelBuilderTask(u);
+    u.order = Order.Repair;
+    u.target = unit;
+    u.targetIsStruct = false;
+    u.field = null;
+    return true;
+  }
+
   issueRepair(player: number, builder: number, struct: number): boolean {
     const u = this.units[builder];
     const s = this.structById(struct);
@@ -2253,10 +2350,41 @@ export class World {
     this.events.push({ t: 'nukeLaunch', owner: player, x, y });
   }
 
+  buyNukeError(player: number): string {
+    const p = this.players[player];
+    if (p.nukeArm > 0) return `The next nuke is ready in ${Math.ceil(p.nukeArm / SIM_HZ)}s`;
+    return p.nukes >= NUKE.max ? 'Use the nuke you have first' : '';
+  }
+
+  /** Turns the expert switch on, for good. */
+  private turnOnExpert(player: number, help: boolean): boolean {
+    const p = this.players[player];
+    if (!p.alive || p.expert) return false;
+    p.expert = true;
+    this.events.push({ t: 'expert', owner: player, help });
+    return true;
+  }
+
+  /** Teams that are far behind late in the match may skip the rules that protect beginners. */
+  private helpTeamsBehind(): void {
+    if (this.time < EXPERT.helpFrom || this.tick % (EXPERT.helpEvery * SIM_HZ) !== 0) return;
+    for (const team of new Set(this.players.map((p) => p.team))) {
+      const all = this.players.filter((p) => p.team === team);
+      if (all.reduce((n, p) => n + p.bunkerCount, 0) >= EXPERT.helpBelow * all.length) continue;
+      for (const p of all) this.turnOnExpert(p.id, true);
+    }
+  }
+
   issueBuyNuke(player: number): boolean {
     const p = this.players[player];
-    if (!p.alive || !this.pay(player, NUKE.cost)) return false;
-    p.nukes++;
+    if (!p.alive) return false;
+    const err = this.buyNukeError(player);
+    if (err) {
+      this.events.push({ t: 'error', owner: player, msg: err });
+      return false;
+    }
+    if (!this.pay(player, NUKE.cost)) return false;
+    p.nukeArm = Math.round(NUKE.armTime * SIM_HZ);
     this.events.push({ t: 'nukeBought', owner: player });
     return true;
   }
@@ -2272,6 +2400,12 @@ export class World {
   }
 
   private updateNukes(): void {
+    for (const p of this.players) {
+      if (p.nukeArm <= 0 || --p.nukeArm > 0) continue;
+      p.nukes++;
+      this.events.push({ t: 'nukeReady', owner: p.id });
+    }
+    this.helpTeamsBehind();
     for (let k = this.nukes.length - 1; k >= 0; k--) {
       const n = this.nukes[k];
       if (this.tick < n.detonateTick) continue;
@@ -2294,7 +2428,7 @@ export class World {
       if (!u.alive || u.inside >= 0) continue;
       const k = share(hypot(u.x - x, u.y - y));
       if (!k) continue;
-      u.hp -= Math.max(COMBAT.minDamage, NUKE.damage * k - this.unitArmor(u.owner, u.type, u.elite));
+      u.hp -= Math.max(COMBAT.minDamage, NUKE.damage * k);
       u.lastHitTick = this.tick;
       if (u.hp <= 0) this.killUnit(u, owner);
     }
@@ -2302,7 +2436,7 @@ export class World {
       if (!s.alive) continue;
       const k = share(this.distToStruct(s, x, y));
       if (!k) continue;
-      s.hp -= Math.max(COMBAT.minDamage, NUKE.structDamage * k - this.structArmor(s));
+      s.hp -= Math.max(COMBAT.minDamage, NUKE.structDamage * k);
       s.lastHitTick = this.tick;
       if (s.hp <= 0) this.destroyStruct(s, owner);
     }
@@ -2337,7 +2471,7 @@ export class World {
 
   /** What a player still needs before this can be built, or ''. */
   requirementError(player: number, type: StructType): string {
-    if (type === ST.Depot && this.builtBunkers(player) < BUILD.depotNeedsBunkers) return `Needs ${BUILD.depotNeedsBunkers} bunkers`;
+    if (type === ST.Depot && !this.players[player].expert && this.builtBunkers(player) < BUILD.depotNeedsBunkers) return `Needs ${BUILD.depotNeedsBunkers} bunkers`;
     if (type === ST.GunSite) {
       if (!this.hasEliteBunker(player)) return 'Needs an elite bunker';
       if (this.howitzerCount(player) >= this.howitzerLimit(player)) return 'Expand a supply cache to have one more Howitzer';
@@ -2374,7 +2508,7 @@ export class World {
     if (order === 'elite') {
       if (s.elite) return 'Already elite';
       if (s.retired) return 'This bunker is retired';
-      return this.builtBunkers(s.owner) < STRUCT_ORDERS.elite.needBunkers ? `Needs ${STRUCT_ORDERS.elite.needBunkers} bunkers` : '';
+      return !this.players[s.owner].expert && this.builtBunkers(s.owner) < STRUCT_ORDERS.elite.needBunkers ? `Needs ${STRUCT_ORDERS.elite.needBunkers} bunkers` : '';
     }
     if (order === 'retire') return s.retired ? 'Already retired' : '';
     return s.retired ? '' : 'Not retired';
@@ -2425,9 +2559,21 @@ export class World {
   }
 
   /** Blows up one of the player's own buildings. No refund. */
+  /** Only a healthy, empty building can be blown up, so nobody can deny the reward for one that is about to fall. */
+  selfDestructError(s: Structure): string {
+    if (!s.alive || !s.built) return 'Still under construction';
+    if (s.hp < s.maxHp) return 'Only at full health';
+    return s.type === ST.Bunker && this.garrisonOf(s).length ? 'Unload everyone first' : '';
+  }
+
   issueSelfDestruct(player: number, struct: number): boolean {
     const s = this.structById(struct);
-    if (!s || !s.alive || !s.built || s.owner !== player) return false;
+    if (!s || s.owner !== player) return false;
+    const err = this.selfDestructError(s);
+    if (err) {
+      this.events.push({ t: 'error', owner: player, msg: err });
+      return false;
+    }
     this.destroyStruct(s, -1);
     return true;
   }
@@ -2438,9 +2584,7 @@ export class World {
   upgradeBlocked(player: number, id: string): string {
     const def = UPGRADES.find((u) => u.id === id);
     if (!def?.needs) return '';
-    for (const s of this.structures) {
-      if (s.alive && s.built && s.owner === player && s.type === ST.Bunker && def.needs.includes(RING_SPAWN[s.ring])) return '';
-    }
+    if (def.needs.includes(UT.Howitzer) && this.structures.some((s) => s.alive && s.owner === player && s.type === ST.GunSite)) return '';
     for (let i = 0; i < this.unitHigh; i++) {
       const u = this.units[i];
       if (u.alive && u.owner === player && def.needs.includes(u.type)) return '';
@@ -2484,12 +2628,21 @@ export class World {
   }
 
   /** Placement check for a structure footprint centred at (x, y). Returns an error message or ''. */
+  /** The tile diagonal to a player's own corner, which stays free for a Howitzer until the expert switch is on. */
+  keptForGun(player: number, x: number, y: number): boolean {
+    if (this.players[player].expert) return false;
+    const [hx, hy] = this.starts[player];
+    const c = MAP.size / 2;
+    return sameTile(x, y, hx < c ? TILE * 1.5 : MAP.size - TILE * 1.5, hy < c ? TILE * 1.5 : MAP.size - TILE * 1.5);
+  }
+
   placementError(player: number, type: StructType, x: number, y: number, ignorePending = false): string {
     const half = STRUCT_STATS[type].size / 2;
     const gap = BUILD.structGap;
     if (x - half < 1 || y - half < 1 || x + half > MAP.size - 1 || y + half > MAP.size - 1) return 'Too close to the map edge';
     if (overlapsBay(x, y, half + 0.5)) return 'Upgrade bays are off limits';
     if (type === ST.Bunker && MAP.bunkerWithinTile && !withinOneTile(x, y, half)) return 'A bunker must fit inside one tile';
+    if (type !== ST.Turret && type !== ST.GunSite && this.keptForGun(player, x, y)) return 'Kept free for a Howitzer. The expert switch in the upgrades opens it';
     const c = MAP.size / 2;
     if (Math.max(Math.abs(x - c), Math.abs(y - c)) < half + 4) return 'Too close to the watchtower';
     for (const r of this.map.rocks) {
@@ -2619,8 +2772,8 @@ export class World {
         }
       }
       // upgrade bays are cut out of the playfield
-      if (bayAt(u.x, u.y) >= 0 || bayAt(u.x - u.radius, u.y - u.radius) >= 0 || bayAt(u.x + u.radius, u.y + u.radius) >= 0 ||
-        bayAt(u.x - u.radius, u.y + u.radius) >= 0 || bayAt(u.x + u.radius, u.y - u.radius) >= 0) {
+      if (bayWithin(u.x, u.y, u.radius) && (bayAt(u.x, u.y) >= 0 || bayAt(u.x - u.radius, u.y - u.radius) >= 0 || bayAt(u.x + u.radius, u.y + u.radius) >= 0 ||
+        bayAt(u.x - u.radius, u.y + u.radius) >= 0 || bayAt(u.x + u.radius, u.y - u.radius) >= 0)) {
         for (let p = 0; p < 4; p++) pushOutOfBay(u, bayRect(p));
       }
       u.x = clamp(u.x, u.radius, MAP.size - u.radius);
@@ -2633,6 +2786,12 @@ function mean(list: readonly Unit[], key: 'x' | 'y'): number {
   let sum = 0;
   for (const u of list) sum += u[key];
   return sum / list.length;
+}
+
+/** A quick no for the units that are nowhere near a corner bay, which is nearly all of them. */
+function bayWithin(x: number, y: number, r: number): boolean {
+  const w = MAP.bayTiles * TILE + r;
+  return (x <= w || x >= MAP.size - w) && (y <= w || y >= MAP.size - w);
 }
 
 function sameTile(x0: number, y0: number, x1: number, y1: number): boolean {

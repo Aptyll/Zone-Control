@@ -8,7 +8,7 @@ Read on 2026-12-24 from the published map file of **Zone Control CE, version 2.2
 
 - **[File]** stated in the map file.
 - **[Lobby]** set by the published game's lobby presets, on top of the map file.
-- **[Base]** the file does not change it, so the value is StarCraft II's own default. We filled it in from general knowledge, not from a file we could read. It can be wrong.
+- **[Base]** the file does not change it, so the value is StarCraft II's own default. We could not read the default data. A second, independent check on 2026-12-24 compared most of these with Liquipedia; the ones without such a source are listed under "Still unconfirmed".
 - **[Ours]** our own choice.
 
 CE is the community successor of Zone Control 4. We did not find ZC4's file, so its numbers may differ.
@@ -47,8 +47,12 @@ The map file's own defaults are not what people play: the published game overrid
 | Giving minerals | To a partner, in steps of 250, once the match clock reaches 8:00 | [File], [Lobby] |
 | A player with no bunkers | Is out. Units vanish and the minerals are split between living partners. | [File] |
 | Winning | The last team with a bunker wins, both partners together | [File] |
-| Shield towers | Also cover a partner's units and buildings | [File] |
-| Repairs | A builder can repair a partner's finished buildings, and pays for it | [Base] |
+| Shield towers | Also cover a partner's units | [File] |
+| Repairs | A builder can repair a partner's finished buildings and Howitzers, and pays for it | [Base] |
+| Pings | StarCraft II's own: Alt and a click, or Alt+G, and by dragging attack, defend, on my way, pull back. The button for it is only hidden for spectators. | [File], [Base] |
+| Team panel | At the top left, one row per living partner in their color: upgrade levels, Howitzers, builders, nukes, minerals, supply, losses | [File] |
+| Shared control | Off until a player turns it on (Ctrl+T, `-c`, or a box at the top right). The team is told. | [File] |
+| Rewards | "+N" in the killer's color rises where a bunker, Howitzer, builder, turret or crystal went, for the killer's whole team. A nuke's total is a message to the team. | [File] |
 | Killing a partner's unit with a nuke | Pays nothing and is not a kill | [Ours], the file does not settle it |
 | Which corner | Random for every team, drawn from the match seed. The tutorial and links with `?autostart` always start the human bottom left. | [File] |
 | Colors | Two shades of one hue per team. The original does this in its anonymous mode. | [File] |
@@ -59,7 +63,7 @@ The map file's own defaults are not what people play: the published game overrid
 | --- | --- | --- |
 | Start | 50 minerals, 1 nuke | [File] |
 | Income | 5 minerals every 3 s, plus bounties and crystals | [File] |
-| Crystals | 50, 100 or 200, at random spots. From 1:30, every 20 s, 50% chance. Richer ones replace the small ones over time. | [File] |
+| Crystals | 50, 100 or 200, at random spots, but never in the 2 x 2 tiles at each corner. From 1:30, every 20 s, 50% chance. Richer ones replace the small ones over time. | [File] |
 | Supply | 45, +5 per bunker, +5 per depot, +5 per upgraded depot, at most 500 | [File] |
 | Spawning | Every bunker makes 1 unit per 2 s, whatever its tier. Extra units in the first 13 s. | [File] |
 
@@ -71,12 +75,12 @@ The map file's own defaults are not what people play: the published game overrid
 | Raider | 250 | 14 x 2, +7 each vs light | 1.1 s [Base] | 4.3 U | 2.5 U | 0 | 10 |
 | Raider vs buildings | | 125 charge | 1.95 s | | | | |
 | Brute | 300 | 50, +25 vs armored | 1.5 s [Base] | 4.8 U | 1.75 U | 5 | 10 |
-| Sniper | 325 | 50, +10 vs armored | 1.5 s [Base] | 5.2 U | 2.25 U | 0 | 15 |
+| Sniper | 325 | 50, +10 vs armored, +10 vs light [Base] | 1.5 s [Base] | 5.2 U | 2.25 U | 0 | 15 |
 | Builder | 225 | none | | | 2.81 U [Base] | 0 | 35 |
 | Howitzer, mobile | 25,000 | 420 | 1.25 s | 8 U | 2 U | 0 | 750 |
 | Howitzer, deployed | 25,000 | 280, +4,220 vs buildings and Howitzers | 3 s [Base] | 4.5 U to 13 U (13 is [Base]) | 0 | 0 | 750 |
 
-Everything without a tag is [File]. The Trooper's attack time is stated for its elite versions only, and we use it for both. Sight ranges are mostly [Base]. Armor removes a flat amount from every shot. There is no counter table: counters come from the "vs light" and "vs armored" bonuses.
+Everything without a tag is [File]. The Trooper's attack time is [Base], with a public source. Infantry weapons also raise the Raider's charge. The Howitzer takes 4 s to deploy and 3.5 s to pack up [Base]; the map uses a campaign tank that may differ. Sight ranges are mostly [Base]. Armor removes a flat amount from every shot. There is no counter table: counters come from the "vs light" and "vs armored" bonuses.
 
 Elite versions, from elite bunkers [File]: Trooper 270 health, 35 damage. Raider 325, 16 (+10). Brute 375, 55 (+30), 8 armor. Sniper 400, 60 (+15 vs light and armored). Each pays 5 more.
 
@@ -87,20 +91,32 @@ A dead builder comes back free after 5 s [File].
 | Building | Minerals | Health | Build time | Notes | Source |
 | --- | --- | --- | --- | --- | --- |
 | Bunker | 1,000 | 50,000 | 60 s | One per tile. Bounty 500. Units inside shoot out. Holds 4 [Base]. | [File] |
-| Elite bunker | +1,500 | 55,000, 5 armor | 30 s | Needs 2 bunkers. Makes elite units. | [File] |
+| Elite bunker | +1,500 | 55,000, 5 armor | 30 s | Needs 2 bunkers, see the expert switch. Makes elite units. | [File] |
 | Retired bunker | 550 | | 3 s | Stops making units, gives 5 more supply. Undo costs 500. | [File] |
-| Supply depot | 350, upgrade 450 | 20,000 | 20 s | Needs 2 bunkers | [File] |
+| Supply depot | 350, upgrade 450 | 20,000 | 20 s | Needs 2 bunkers, see the expert switch | [File] |
 | Sensor tower | 125 | 10,000 | 15 s | Shows units through fog | [File] |
-| Shield tower | 125 | 10,000 | 15 s | Every shot at allies within 10.5 U does 6 less | [File] |
-| Sentry turret | 225 | 7,000 | none | 50 damage every 0.25 s, range 6.5 U, lasts 60 s | [File] |
+| Shield tower | 125 | 10,000 | 15 s | Every shot at soldiers and other units within 10.5 U does 6 less. Buildings are not covered [Base]. | [File] |
+| Sentry turret | 225 | 7,000 | none | 50 damage every 0.25 s, range 6.5 U, lasts 60 s. Counts as infantry for armor. The range upgrade does not help it. | [File] |
 | Howitzer | 1,500 | 25,000 | 90 s | Needs an elite bunker. One, plus one per upgraded depot. | [File] |
 | Extra builder | 3,000 | | | Needs an elite bunker | [File] |
 
-Repairing a bunker from nothing takes 100 s [File] and costs a quarter of its price [Base].
+Repairing from nothing takes 100 s for a bunker, 110 for an elite one, 40 for a depot, 20 for a sensor or shield tower and 70 for a Howitzer [File]. It costs a quarter of the price [Base]. A turret takes 20 s [Ours].
+
+An owner can blow up a building only at full health and with nobody inside, so nobody can deny the bounty for a bunker that is about to fall [File].
+
+Research needs a living soldier of its kind. Howitzer research also counts one under construction [File].
+
+## The expert switch
+
+A free switch in the upgrades, once per player and match, and for good [File]. Noah approved it on 2026-12-25.
+
+- Until it is on, depots and elite bunkers need 2 bunkers, and the tile diagonal to a player's own corner is kept free for a Howitzer (turrets may stand there too). In the original the blocked area covers most of that tile and slivers of its neighbors. We block exactly the tile [Ours].
+- It starts on for players with 5 or more matches behind them. We count the matches saved in the player's browser [Ours].
+- From 15:00 on, every 5 minutes, it is turned on for each team with fewer than 2 bunkers per player. The original's script never resets its count between teams, so it helps later teams less often. That looks like a bug, and ours counts every team by itself [Ours].
 
 ## Nuke
 
-3,500 minerals each, and everyone starts with one. It lands the moment it is ordered. 5,000 damage, 7,500 to buildings (15% of a bunker), friend and foe alike. [File] The builder has to be within 12 U, and the blast is 8 U wide in every direction, weaker further out. [Base]
+3,500 minerals each, and everyone starts with one. A bought one takes 60 s to get ready, and a player can hold only one [Base]. Nukes ignore armor [Base]. It lands the moment it is ordered. 5,000 damage, 7,500 to buildings (15% of a bunker), friend and foe alike. [File] The builder has to be within 12 U, and the blast is 8 U wide in every direction, weaker further out. [Base]
 
 ## Upgrades
 
@@ -117,14 +133,28 @@ All infantry share them. Levels cost 25 for the first and 25 more for each next 
 | Building repair | +35 health per second | | Bunker breaker shells | 2,000 | +1,000 deployed damage to buildings |
 | Bunker capacity | +1 unit inside | | | | |
 
+## Scoreboard
+
+| Rule | Value | Source |
+| --- | --- | --- |
+| What it shows | One number per player. Nothing about bunkers, kills or armies. | [File], and videos of ZC4 and CE |
+| Score | Bounties of all units and buildings killed, plus crystals picked up, since the start. The income everyone gets and minerals from a partner do not count, and spending does not lower it. | [File] |
+| Who sees it | Everyone sees every player, also those hidden in the fog | [File] |
+| Order | Best first. Players and teams that are out go last and turn gray. | [File] |
+| Teams | A line per team with its corner and total, its players below. The total leaves out a partner who is out. | [File] |
+| Look | Colored text straight on the battlefield, without a panel (CE). ZC4 had a small framed box with a button to minimize it. | Videos |
+| Button | CE's steps through teams, players only and hidden, and remembers the choice. Ours minimizes it, as Noah asked, and remembers that too. | [File], [Ours] |
+
+Seen in [a ZC4 guide](https://www.youtube.com/watch?v=qPINjiugyIA) (from 4:00) and [a CE match](https://www.youtube.com/watch?v=7h7LJMiAR_k) (from 58:00).
+
 ## Orders
 
 [File] for the rally rules; the rest is how every StarCraft II army works [Base].
 
 - Each bunker has its own rally point, with up to 5 stops (hold Shift). New units attack-move along them.
 - Hold Shift with a move, attack or patrol order to add stops. Ours only queues ground targets, not a specific enemy or a building job.
-- Stop, Hold, Patrol (P), Attack (A), Stim, Load and Unload. P pauses only when no soldiers are selected; Esc always pauses.
-- Tab steps through the kinds of units in a mixed selection. With nothing to step through, it shows or hides the scoreboard, which is [Ours].
+- Move (M), Stop, Hold, Patrol (P), Attack (A), Rally (Y), Stim, Load and Unload. P pauses only when no soldiers are selected; Esc always pauses.
+- Tab steps through the kinds of units in a mixed selection. With nothing to step through, it shows or hides the scoreboard, which is [Ours]. Holding it always shows the scoreboard.
 - A group walks straight, closes up into a ball and stops around the point it was sent to [Base]. Details and sources: [movement.md](movement.md).
 - Deployed Howitzer shells hit the moment they are fired [Base].
 - Soldiers that stand idle or attack-move join the fight of a soldier next to them, also when the enemy is still out of their own sight range, and look farther for a second after being hit. Soldiers on Hold do not [Base]. How far this reaches (`COMBAT.helpRadius`, `COMBAT.alertSight`) is our guess, because the file does not hold it.
@@ -139,10 +169,14 @@ Do not add to this list without Noah's OK.
 
 **Different in ours**
 - The depot's footprint is a square, and the Howitzer's size follows our model.
+- A turret still blocks the small spot it stands on; in the original it has no footprint. Turrets and shield towers are drawn larger than the ground they take.
+
+**Still unconfirmed**
+- Nuke damage in its outer rings, how far soldiers notice each other's fights, the attack times of the elite Brute and elite Raider, a building site's starting health, and whether the sensor tower's range is 22 or 30.
 - Names, look, sounds and texts are our own, on purpose. In the game, players see Supply Cache for the supply depot, Surge for stim, Trooper plating for combat shield, Raider boosters for nitro packs and Slowing rounds for concussive rounds.
 
 **Only in ours**
 - A reward number over every soldier you kill. The original's script shows one only for bunkers, tanks, builders and turrets [File]. For soldiers the file asks for none; we could not check whether StarCraft II adds one by itself.
 - Two nuke and Howitzer cues: a ring at the nuke's blast edge, and a faint arc from a deployed Howitzer to where it hit. The file adds neither and leaves both looks to StarCraft II's own art [Base], which we could not read. Noah chose to keep both (2026-12-24).
-- Computer opponents with three difficulties. On Easy they leave the player alone for the first 3 minutes.
+- Computer opponents with three difficulties. On Easy they leave the player alone for the first 10 minutes.
 - The tutorial, the tips (can be turned off), the line that counts enemy bunkers, and the cards that explain what the mouse rests on.

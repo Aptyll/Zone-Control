@@ -105,6 +105,7 @@ export class Structure {
   x: number; // center
   y: number;
   half: number;
+  look: number; // half the width it is drawn and clicked at
   hp: number;
   maxHp: number;
   built: boolean;
@@ -136,6 +137,7 @@ export class Structure {
     this.x = x;
     this.y = y;
     this.half = half;
+    this.look = half;
     this.maxHp = maxHp;
     this.hp = maxHp;
     this.built = built;
@@ -218,6 +220,8 @@ export class Player {
   /** Upgrades that are bought again whenever there is enough money. */
   readonly autoBuy = new Set<string>();
   nukes = 0; // ready to launch
+  nukeArm = 0; // ticks until the bought one is ready
+  expert = false; // may skip the rules that protect beginners, see EXPERT
   autoRepair = false; // idle builders fix nearby buildings by themselves
   repairDebt = 0; // minerals owed for repairs, below 1
   isAI = false;
@@ -246,8 +250,28 @@ export class Player {
   }
 }
 
+/** What a player can tell the partner: look here, attack here, defend here, I am on my way there, I am pulling back. */
+export const SIGNALS = ['look', 'attack', 'defend', 'going', 'retreat'] as const;
+export type SignalKind = (typeof SIGNALS)[number];
+
+/** A signal as the match remembers it. Computer partners act on these. */
+export interface Signal {
+  id: number;
+  from: number;
+  kind: SignalKind;
+  x: number;
+  y: number;
+  /** The building it points at, or -1. */
+  struct: number;
+  tick: number;
+}
+
 /** Events emitted by the simulation for rendering, audio, and UI (never read back by the sim). */
 export type SimEvent =
+  /** For the partners of `from` only. */
+  | ({ t: 'signal' } & Signal)
+  /** A computer player tells its partner why it does not come yet, or that it is pulling back as asked. */
+  | { t: 'say'; from: number; line: 'gathering' | 'busy' | 'pullingBack' }
   | { t: 'shot'; owner: number; type: UnitType; x: number; y: number; tx: number; ty: number; unit: number }
   | { t: 'siege'; owner: number; unit: number; x: number; y: number; deploy: boolean }
   /** `sx`, `sy`: where the shot came from. `target`: the unit or, with `struct`, the building it was aimed at, or -1. `turret`: a sentry turret fired it. */
@@ -261,6 +285,9 @@ export type SimEvent =
   | { t: 'structOrder'; owner: number; id: number; order: StructOrder; done: boolean }
   | { t: 'stim'; owner: number; x: number; y: number; n: number }
   | { t: 'nukeBought'; owner: number }
+  | { t: 'nukeReady'; owner: number }
+  /** `help`: turned on by the match for a team that is behind. */
+  | { t: 'expert'; owner: number; help: boolean }
   | { t: 'nukeLaunch'; owner: number; x: number; y: number }
   | { t: 'nukeBlast'; owner: number; x: number; y: number; kills: number; minerals: number }
   /** `shared`: minerals each living partner got. */

@@ -21,7 +21,7 @@ export interface TipCtx {
   just(name: string): boolean;
   /** Why the last fight was lost, or null. */
   readonly loss: string | null;
-  /** Lost fights explained in this match. */
+  /** Armies lost in a row without an enemy bunker falling. */
   readonly losses: number;
 }
 
@@ -103,13 +103,18 @@ export const TIP_LIST: TipDef[] = [
   },
   {
     id: 'goal', seconds: 14,
-    ready: (c) => c.w.time >= TIPS.goalAt, done: () => false, glow: '#goal',
+    ready: (c) => c.w.time >= TIPS.goalAt, done: () => false, glow: '#minimap-wrap',
     pings: (c) => c.w.structures.filter((s) => s.type === ST.Bunker && !c.w.allied(s.owner, c.me) && s.id < c.w.players.length).map((s) => ({ x: s.x, y: s.y, color: '#ff4a5a' })),
     text: () => 'The enemies start in the <b>other three corners</b>, flashing on the map at the bottom left. Destroy all their bunkers to win.',
   },
   {
+    id: 'gather', seconds: 20, glow: '#supply',
+    ready: (c) => c.did('attack') && army(c) < c.w.players[c.me].supplyCap * TIPS.gatherBelow, done: (c) => army(c) >= c.w.players[c.me].supplyCap * TIPS.gatherBelow,
+    text: (c) => `Half an army dies fast. Yours grows to <b>${c.w.players[c.me].supplyCap}</b> for free in about a minute, so wait for it before you attack a bunker.`,
+  },
+  {
     id: 'nuke', seconds: 20,
-    ready: (c) => c.w.time >= TIPS.nukeFrom && c.w.players[c.me].nukes > 0 && !!crowd(c), done: (c) => c.did('nuke'), glow: '#nukes-res',
+    ready: (c) => c.w.time >= TIPS.nukeFrom && c.w.players[c.me].nukes > 0 && !!crowd(c), done: (c) => c.did('nuke'), glow: '[data-tab="3"], #cmdcard[data-view="builder"] [data-key="N"]',
     pings: (c) => { const k = crowd(c); return k ? [{ ...k, color: '#ff4a5a' }] : []; },
     text: () => 'A big enemy crowd, flashing on the map. You have <b>one nuke</b>: press {builder}, {nuke}, then left-click them. Your Builder has to walk close.',
   },
@@ -121,14 +126,22 @@ export const TIP_LIST: TipDef[] = [
   {
     id: 'partner', seconds: 14,
     ready: (c) => c.w.partners(c.me).length > 0 && c.w.time >= TIPS.partnerAt, done: () => false, glow: '.team.own',
-    text: (c) => `<b>${c.host.name(c.w.partners(c.me)[0].id)}</b> is your partner. You see the same things and win together. Attack a bunker, and your partner's army joins you.`,
+    text: (c) => `<b>${c.host.name(c.w.partners(c.me)[0].id)}</b> is your partner. You see the same things and win together. Attack where your partner's army is, and you are twice as strong.`,
+  },
+  {
+    id: 'signal', seconds: 25, glow: '#signals',
+    ready: (c) => c.w.partners(c.me).some((p) => p.alive) && army(c) >= c.w.players[c.me].supplyCap * TIPS.gatherBelow
+      && c.w.structures.some((s) => s.alive && s.type === ST.Bunker && !c.w.allied(s.owner, c.me) && c.w.structVisibilityFor(c.me, s) > 0),
+    done: (c) => c.did('signal'),
+    text: (c) => `You found an enemy bunker. Hold <kbd>Alt</kbd> and click it to call <b>${c.host.name(c.w.partners(c.me)[0].id)}</b> there, then attack it together.`,
   },
   {
     id: 'stuck', seconds: 20, label: 'Try another plan',
     ready: (c) => c.losses >= COACH.stuckAfter, done: () => false,
     text: (c) => (c.w.players[c.me].bunkerCount < 2
-      ? `The same attack will not get better. Keep everyone home for a minute and save <b>${BUNKER} minerals</b>: a second bunker makes a bigger army.`
-      : 'The same attack will not get better. Buy a few levels of <b>Weapons and Armor</b> first ({upgrades}), or pick the team with the fewest bunkers in the scoreboard.'),
+      ? `The same attack will not get better. Keep everyone home and save <b>${BUNKER} minerals</b> for a second bunker, so a bigger army.`
+      : 'The same attack will not get better. Wait until your army is full, then strike while that team is busy with somebody else.')
+      + (c.w.partners(c.me).some((p) => p.alive) ? ' Go when your partner goes.' : ''),
   },
   {
     id: 'crystal', seconds: 25,
@@ -161,6 +174,11 @@ export const TIP_LIST: TipDef[] = [
     ready: (c) => c.w.players[c.me].bunkerCount >= 2 && minerals(c) >= STRUCT_ORDERS.elite.cost, done: (c) => c.did('elite'), glow: '[data-tab="2"]',
     text: () => 'Two ways to grow now: another bunker ({builder}, {build0}), or make one <b>elite</b> ({bunkers}, {elite}) for much stronger soldiers and the Howitzer.',
   },
+  {
+    id: 'menu', seconds: 12,
+    ready: (c) => c.w.time >= TIPS.menuAt, done: (c) => c.did('menu'),
+    text: () => '<kbd>Esc</kbd> opens the menu: settings, sound and a list of every control.',
+  },
 ];
 
 export interface ShownTip {
@@ -192,7 +210,6 @@ export class TipEngine {
   private learned: Set<string>;
   private fights: FightWatch;
   private loss: string | null = null;
-  private losses = 0;
 
   constructor(private host: TipHost, private skipBasics = false, private list = TIP_LIST) {
     this.learned = load();
@@ -225,7 +242,6 @@ export class TipEngine {
     const why = this.fights.update(w);
     if (why) {
       this.loss = why;
-      this.losses++;
     }
     const c = this.ctx(w);
     if (this.current) {
@@ -279,7 +295,7 @@ export class TipEngine {
   }
 
   private ctx(w: World): TipCtx {
-    return { w, me: this.host.human, host: this.host, did: (n) => this.acted.has(n), just: (n) => this.fresh.has(n), loss: this.loss, losses: this.losses };
+    return { w, me: this.host.human, host: this.host, did: (n) => this.acted.has(n), just: (n) => this.fresh.has(n), loss: this.loss, losses: this.fights.setbacks };
   }
 }
 

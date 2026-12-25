@@ -1,10 +1,11 @@
 import {
-  AI, AI_DEFEND, AI_MICRO, AI_RADIUS, AI_SHARE, AI_SPEND, AI_STYLES, MAP, NUKE, SIEGE, SIM_HZ, ST, STIM, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TILE, TRADE,
+  AI, AI_DEFEND, AI_MICRO, AI_PARTNER, AI_RADIUS, AI_SHARE, AI_SPEND, AI_STYLES, MAP, NUKE, SIEGE, SIM_HZ, ST, STIM, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TILE, TRADE,
   UPGRADES, UT, statsOf, type AIParams, type AIStyle, type Difficulty, type StructType, type UnitType,
 } from '../config';
 import { Order, type Crystal, type Structure, type Unit } from './entities';
 import { hypot, sq } from './exact';
 import { ringAt } from './map';
+import { Teamwork, type Situation } from './partner';
 import { World } from './world';
 
 type Mode = 'gather' | 'attack' | 'retreat' | 'defend';
@@ -86,17 +87,20 @@ export class AIController {
   private defenders = new Set<number>();
   private defendSite = -1;
   private lastDefendOrder = -9999;
+  /** What a human partner asks for, and what we tell them. Does nothing among computers. */
+  private readonly team: Teamwork;
 
   constructor(player: number, difficulty: Difficulty) {
     this.player = player;
     this.difficulty = difficulty;
     this.p = AI[difficulty];
+    this.team = new Teamwork(player);
     // stagger AIs so they don't all think on the same tick
     this.nextThink = 10 + player * 7;
   }
 
   update(w: World): void {
-    if (w.tick < this.nextThink || !w.players[this.player].alive || w.winner >= 0) return;
+    if (!w.players[this.player].alive || w.winner >= 0 || (!this.team.listen(w) && w.tick < this.nextThink)) return;
     this.home = w.starts[this.player];
     this.nextThink = w.tick + Math.max(1, Math.round(this.p.thinkInterval * SIM_HZ));
     this.think(w);
@@ -191,7 +195,7 @@ export class AIController {
       cy = myBunkers[0].y;
     }
 
-    const myValue = this.sumValue(w, main, cx, cy, AI_RADIUS.army);
+    const myValue = this.sumValue(w, main, cx, cy, AI_RADIUS.army) + this.sumValue(w, this.team.friends(w), cx, cy, AI_RADIUS.enemies);
     const enemyValue = this.sumValue(w, enemies, cx, cy, AI_RADIUS.enemies);
     const totalValue = main.reduce((a, u) => a + this.value(w, u), 0);
 
@@ -211,12 +215,17 @@ export class AIController {
     }
 
     const tick = w.tick;
+    if (this.team.recalled(w)) {
+      this.mode = 'retreat';
+      this.retreatValue = totalValue;
+      this.modeUntil = tick + AI_PARTNER.pullBack * SIM_HZ;
+    }
     // --- retreat with hysteresis (spec: below 60% of the enemy's local value)
     if (this.mode === 'retreat') {
       if (tick >= this.modeUntil && (myValue >= enemyValue * 0.9 || totalValue >= this.retreatValue * 1.2 || enemyValue === 0)) {
         this.mode = 'gather';
       }
-    } else if (enemyValue > 4 && myValue < enemyValue * this.p.retreatRatio && tick >= this.modeUntil) {
+    } else if (enemyValue > 4 && myValue < enemyValue * this.p.retreatRatio * (this.team.request ? AI_PARTNER.loyalty : 1) && tick >= this.modeUntil) {
       this.mode = 'retreat';
       this.retreatValue = totalValue;
       this.modeUntil = tick + 4 * SIM_HZ;
@@ -246,7 +255,7 @@ export class AIController {
     const capped = me.supplyUsed >= me.supplyCap - 2;
     if (this.mode === 'gather' && following && main.length >= AI_DEFEND.followMin) this.mode = 'attack';
     if (this.mode === 'gather' && (main.length >= this.p.attackArmyMin || (capped && main.length >= this.p.attackArmyMin * 0.8)) && this.target) this.mode = 'attack';
-    if (this.p.attackWave) {
+    if (this.p.attackWave && !this.team.request) {
       for (const id of this.wave) if (!w.units[id].alive || w.units[id].owner !== this.player) this.wave.delete(id);
       if (this.mode !== 'attack') this.wave.clear();
       else if (!this.wave.size && this.target && tick >= this.waveFrom) {
@@ -262,6 +271,20 @@ export class AIController {
       }
     }
     if (this.mode === 'attack' && main.length < (following ? AI_DEFEND.followMin * 0.5 : this.p.attackArmyMin * 0.5)) this.mode = 'gather';
+    if (this.mode === 'attack' && this.team.resting(w)) this.mode = 'gather';
+
+    // --- a human partner's request goes before our own plans
+    const now: Situation = {
+      mode: this.mode, army: main, x: cx, y: cy, target: this.target, threatened, threat: threatValue, strength: totalValue,
+      helping: this.mode === 'defend' || this.defenders.size > 0, enemiesAt: (x, y) => this.sumValue(w, enemies, x, y, AI_RADIUS.threat),
+    };
+    const asked = this.team.plan(w, now);
+    if (asked) {
+      this.wave.clear();
+      this.mode = asked.struct < 0 ? 'gather' : 'attack';
+      if (asked.struct >= 0) this.target = { x: asked.at.x, y: asked.at.y, id: asked.struct, since: tick };
+    }
+    this.team.report(w, { ...now, mode: this.mode });
 
     // --- orders
     let goal: { x: number; y: number; attack: boolean };
@@ -269,6 +292,8 @@ export class AIController {
     if (this.mode === 'retreat') {
       const b = nearest(myBunkers, cx, cy)!;
       goal = { x: b.x + Math.sign(MAP.size / 2 - b.x) * (b.half + 3), y: b.y + Math.sign(MAP.size / 2 - b.y) * (b.half + 3), attack: false };
+    } else if (asked) {
+      goal = { x: asked.x, y: asked.y, attack: true };
     } else if (this.mode === 'defend' && threatened) {
       goal = { x: threatened.x, y: threatened.y, attack: true };
     } else if (fight && !(this.mode === 'attack' && following)) {
@@ -726,7 +751,7 @@ export class AIController {
     if (depots.some((d) => d.built && !d.upgraded) && (capped || (wantsGuns && guns >= w.howitzerLimit(this.player)))) options.push(['depotUp', 2.5]);
     if (myBunkers.some((b) => !w.structOrderError(b, 'elite'))) options.push(['elite', style.elite]);
     if (wantsGuns && guns < w.howitzerLimit(this.player)) options.push(['howitzer', style.howitzer]);
-    if (this.p.buyNukes && me.nukes === 0 && army.length > 30 && myBunkers.length >= AI_SPEND.nukeFromBunkers) options.push(['nuke', style.nuke]);
+    if (this.p.buyNukes && !w.buyNukeError(this.player) && army.length > 30 && myBunkers.length >= AI_SPEND.nukeFromBunkers) options.push(['nuke', style.nuke]);
     if (this.p.useTowers) {
       if (!mine.some((s) => s.type === ST.Sensor)) options.push(['sensor', 0.7]);
       if (!mine.some((s) => s.type === ST.Shield)) options.push(['shield', 1.2]);

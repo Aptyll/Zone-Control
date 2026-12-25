@@ -80,6 +80,7 @@ describe('things found by random play', () => {
     const w = quietWorld();
     w.players[0].minerals = 1000;
     const b = w.spawnUnit(0, UT.Builder, 37.5, 145)!;
+    w.players[0].expert = true; // the site is on the tile kept for a Howitzer
     run(w, 0.5);
     expect(w.issueBuild(0, b.id, ST.Bunker, 37.5, 162.5)).toBe(true);
     for (let i = 0; i < 12 * SIM_HZ; i++) {
@@ -115,5 +116,14 @@ describe('things found by random play', () => {
     w.step();
     expect(w.players[0].alive).toBe(false);
     expect(w.players[1].minerals).toBe(before + had);
+  });
+
+  it('an unfinished bunker that falls is not a lost bunker, so nobody loses more than they built', () => {
+    const w = quietWorld();
+    const { stats } = w.players[0];
+    w.destroyStruct(w.addStructure(0, ST.Bunker, 62.5, 87.5, false), 1);
+    expect(stats.bunkersLost).toBe(0);
+    w.destroyStruct(w.structures.find((s) => s.alive && s.owner === 0)!, 1);
+    expect(stats.bunkersLost).toBe(1);
   });
 });

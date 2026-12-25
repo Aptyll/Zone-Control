@@ -67,7 +67,7 @@ export class ChatBox {
     // before the browser gives Enter to whatever button was clicked last
     window.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter' || !this.host || this.isOpen || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
-      if (e.target instanceof HTMLInputElement || document.querySelector('#menu:not([hidden]), #overlay:not(.hidden), #online-menu:not([hidden])')) return;
+      if (e.target instanceof HTMLInputElement || document.querySelector('#menu:not([hidden]), #match-menu:not([hidden]), #overlay:not(.hidden)')) return;
       e.preventDefault();
       e.stopPropagation();
       this.open(e.shiftKey ? 'all' : 'team');
@@ -79,6 +79,11 @@ export class ChatBox {
 
   get isOpen(): boolean {
     return this.root.classList.contains('open');
+  }
+
+  /** True when the player no longer wants to hear from this seat. */
+  mutes(seat: number): boolean {
+    return this.muted.has(seat);
   }
 
   /** A match begins (`host`) or is put away (null). */

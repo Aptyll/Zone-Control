@@ -1,0 +1,115 @@
+import { COLLECTION } from '../config';
+import { Saved } from '../profile/saved';
+import type { MatchRecord } from '../profile/record';
+import { FIRST_PICTURE, ITEMS, SLOTS, findItem, fits, type Item, type Slot } from './catalog';
+import { rollCrate } from './crate';
+import { levelAt, payFor, type Level, type Pay } from './points';
+
+/** What the player owns, wears and has earned. */
+
+interface Data {
+  points: number;
+  /** When each item was taken, in milliseconds since 1970. */
+  owned: Record<string, number>;
+  chosen: Partial<Record<Slot, string>>;
+  /** Crates opened so far. There is one per level. */
+  opened: number;
+  /** What the next crate holds. It is kept, so closing the page and coming back does not change it. */
+  crate: string[];
+  /** Points paid by match id, so that nothing pays twice. */
+  paid: Record<string, number>;
+}
+
+const PAID_KEPT = 50; // matches
+const TUTORIAL = 'tutorial'; // its id in `paid`
+
+const object = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
+const numbers = (v: unknown) => Object.fromEntries(Object.entries(object(v)).filter((e): e is [string, number] => typeof e[1] === 'number'));
+
+/** Items this version does not know stay in `owned`: they come from a newer one. */
+function clean(data: unknown): Data {
+  const d = object(data);
+  const chosen = object(d.chosen);
+  return {
+    points: count(d.points), opened: count(d.opened), owned: numbers(d.owned), paid: numbers(d.paid),
+    chosen: Object.fromEntries(SLOTS.filter((s) => fits(s, chosen[s])).map((s) => [s, chosen[s]])),
+    crate: Array.isArray(d.crate) ? d.crate.filter((id) => findItem(id)) : [],
+  };
+}
+
+const saved = new Saved<Data>('zc-collection', clean);
+
+const ownedIn = (d: Data) => (id: string): boolean => findItem(id)?.from === 'start' || id in d.owned;
+
+export const owns = (id: string): boolean => ownedIn(saved.value)(id);
+
+/** Calls `f` after every change to the collection, also from another tab. Returns a function that stops it. */
+export const onCollectionChange = (f: () => void): (() => void) => saved.watch(f);
+
+/** The item in a slot, or null for the standard look. */
+export function chosen(slot: Slot): string | null {
+  const id = saved.value.chosen[slot];
+  return id && owns(id) ? id : null;
+}
+
+export function choose(slot: Slot, id: string | null): void {
+  if (id !== null && (!fits(slot, id) || !owns(id))) return;
+  saved.update((d) => ({ ...d, chosen: { ...d.chosen, [slot]: id ?? undefined } }));
+}
+
+export const myPicture = (): string => chosen('picture') ?? FIRST_PICTURE;
+
+export const playerLevel = (): Level => levelAt(saved.value.points);
+
+/** What the player can still get out of crates. */
+const stillToGet = (): Item[] => ITEMS.filter((i) => i.from === 'crate' && !owns(i.id));
+
+/** Crates waiting to be opened. None once the player owns everything. */
+export const cratesWaiting = (): number => (stillToGet().length ? Math.max(0, playerLevel().level - 1 - saved.value.opened) : 0);
+
+/** The items to choose from in the next crate, or none when no crate is waiting. */
+export function nextCrate(): Item[] {
+  if (!cratesWaiting()) return [];
+  const kept = saved.value.crate.filter((id) => !owns(id));
+  if (kept.length) return kept.map((id) => findItem(id)!);
+  const crate = rollCrate(stillToGet(), saved.value.opened === 0);
+  saved.update((d) => ({ ...d, crate: crate.map((i) => i.id) }));
+  return crate;
+}
+
+/** Takes one item out of the waiting crate. The others go back for later. */
+export function takeFromCrate(id: string): boolean {
+  if (!nextCrate().some((i) => i.id === id)) return false;
+  saved.update((d) => ({ ...d, owned: { ...d.owned, [id]: Date.now() }, opened: d.opened + 1, crate: [] }));
+  return true;
+}
+
+/** What a match, or the tutorial, brought. */
+export interface Reward {
+  id: string;
+  pay: Pay;
+  before: Level;
+  after: Level;
+}
+
+/** Adds what `id` pays, less what it paid before: somebody can leave an online match, come back and finish it. */
+function pay(id: string, what: Pay): Reward {
+  const before = playerLevel();
+  const more = Math.max(0, what.time + what.win - (saved.value.paid[id] ?? 0));
+  if (more) {
+    saved.update((d) => {
+      const { [id]: had = 0, ...others } = d.paid;
+      const newest = Object.entries(others).filter(([k], i, all) => k === TUTORIAL || i > all.length - PAID_KEPT);
+      return { ...d, points: d.points + more, paid: { ...Object.fromEntries(newest), [id]: had + more } };
+    });
+  }
+  return { id, pay: what, before, after: playerLevel() };
+}
+
+export const payMatch = (m: Pick<MatchRecord, 'id' | 'kind' | 'result' | 'seconds'>): Reward => pay(m.id, payFor(m));
+
+export const payTutorial = (): Reward => pay(TUTORIAL, { time: COLLECTION.tutorial, win: 0 });
+
+/** Whether nothing was ever earned in this browser. */
+export const isNew = (): boolean => saved.value.points === 0;

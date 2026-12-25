@@ -64,6 +64,10 @@ export function overlapsBay(x: number, y: number, half: number): boolean {
   return false;
 }
 
+/** The two by two tiles at each corner of the board, where no crystals drop. */
+export const nearCorner = (x: number, y: number): boolean =>
+  (x < 2 * TILE || x > MAP.size - 2 * TILE) && (y < 2 * TILE || y > MAP.size - 2 * TILE);
+
 /** True if a square footprint lies entirely inside one tile. */
 export function withinOneTile(x: number, y: number, half: number): boolean {
   return tileIndex(x - half) === tileIndex(x + half - 1e-6) && tileIndex(y - half) === tileIndex(y + half - 1e-6);

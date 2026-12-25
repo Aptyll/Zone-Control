@@ -1,20 +1,53 @@
+import { CONTROLS } from '../config';
 import type { Game } from '../game';
+import { isFullscreen } from '../settings/fullscreen';
 import { actionFor, keyFor, keyName } from '../settings/keys';
 import { cameraSpeed, edgeScroll, zoomSpeed } from '../settings/list';
+import { uiScale } from '../settings/uiScale';
+import type { SignalKind } from '../sim/entities';
+import { SIGNAL_STYLE } from '../team/draw';
+import { wheelNotches } from './wheel';
 
-const EDGE = 14; // px from the window edge that triggers edge scrolling
-const PAN_SPEED = 900; // px per second
-const ZOOM_STEP = 1.12; // per notch of the mouse wheel
-const DRAG_THRESHOLD = 6;
+/** Where Esc is ours in fullscreen, holding it leaves fullscreen. That takes less than this many milliseconds. */
+const ESC_HOLD = 3000;
 
+/** What a left-click does. Anything but `normal` is an order that waits for its target. */
 export type Mode =
   | { kind: 'normal' }
-  | { kind: 'attack' }
-  | { kind: 'patrol' }
-  | { kind: 'load' }
+  | { kind: 'move' | 'attack' | 'patrol' | 'rally' | 'load' | 'repair' | 'nuke' }
   | { kind: 'build'; struct: number }
-  | { kind: 'repair' }
-  | { kind: 'nuke' };
+  /** Points the partner at a spot. `auto` goes by what is there. */
+  | { kind: 'signal'; signal: SignalKind | 'auto' };
+
+/** Who has to stay selected while an order waits. The order ends with them. */
+const NEEDS: Record<Mode['kind'], (g: Game) => boolean> = {
+  normal: () => true,
+  move: (g) => g.selection.size > 0,
+  attack: (g) => g.selectionHasArmy(),
+  patrol: (g) => g.selectionHasArmy(),
+  rally: (g) => g.selectedBunkers().length > 0,
+  load: (g) => g.selectedBunkers().length > 0,
+  build: (g) => g.selectionHasBuilder(),
+  repair: (g) => g.selectionHasBuilder(),
+  nuke: (g) => g.selectionHasBuilder(),
+  signal: (g) => g.canSignal,
+};
+
+/** Orders that can be aimed on the minimap. With the others a click there still moves the camera. */
+const ON_MINIMAP = new Set<Mode['kind']>(['move', 'attack', 'patrol', 'rally', 'nuke', 'signal']);
+
+/** Orders that end after one click, even with Shift. */
+const ONCE = new Set<Mode['kind']>(['repair', 'nuke', 'signal']);
+
+/** Which end of the window a mouse position touches: -1, 0 or 1. */
+const side = (at: number, size: number, zone: number): number => (at <= zone ? -1 : at >= size - zone ? 1 : 0);
+
+const SELECT: Record<string, (g: Game) => void> = {
+  army: (g) => g.selectArmy(),
+  bunkers: (g) => g.selectBunkers(),
+  builder: (g) => g.selectBuilders(),
+  howitzers: (g) => g.selectHowitzers(),
+};
 
 export class Input {
   private game: Game;
@@ -25,43 +58,71 @@ export class Input {
   mouseInside = false;
   private keys = new Set<string>();
   private mmDragging = false;
+  /** Last mouse position while the middle button pulls the ground along, or null. */
+  private grab: { x: number; y: number } | null = null;
+  /** The mouse left the window through an edge: the camera rolls on that way for a moment. */
+  private coast = { dx: 0, dy: 0, left: 0 };
   /** Active box selection in screen px, or null. */
   box: { x0: number; y0: number; x1: number; y1: number } | null = null;
   private boxStart: { x: number; y: number } | null = null;
   mode: Mode = { kind: 'normal' };
-  private lastKeyTime: Record<string, number> = {};
+  /** Shift has kept the current order going for another target. */
+  private chained = false;
+  private lastGroup = { id: '', at: 0 };
+  /** Where Alt and the left button were pressed: a signal that waits for the button to be let go. */
+  private pointing: { x: number; y: number } | null = null;
+  private escapedAt = -Infinity;
 
   constructor(game: Game, canvas: HTMLCanvasElement, minimap: HTMLCanvasElement) {
     this.game = game;
     this.canvas = canvas;
     this.mm = minimap;
     window.addEventListener('keydown', (e) => this.onKeyDown(e));
-    window.addEventListener('keyup', (e) => this.keys.delete(keyName(e)));
-    window.addEventListener('blur', () => this.keys.clear());
+    window.addEventListener('keyup', (e) => {
+      this.keys.delete(keyName(e));
+      if (e.key === 'Alt' && this.game.playing) e.preventDefault(); // on Windows it would move the focus to the browser's menu
+      if (e.key === 'Shift') this.endChain();
+      if (actionFor('global', keyName(e)) === 'board') this.game.hud?.board.peek(false);
+    });
+    window.addEventListener('blur', () => {
+      this.keys.clear();
+      this.endChain();
+      this.dropDrag();
+      this.game.hud?.board.peek(false);
+    });
+    // some browsers keep Esc for themselves in fullscreen, so leaving fullscreen counts as pressing it
+    document.addEventListener('fullscreenchange', () => {
+      const pressed = performance.now() - this.escapedAt < ESC_HOLD;
+      if (!isFullscreen() && !pressed && this.game.playing && !this.game.hud?.screenOpen) this.escape();
+    });
     window.addEventListener('mousemove', (e) => {
       this.mouseX = e.clientX;
       this.mouseY = e.clientY;
       this.mouseInside = true;
       if (!(e.buttons & 1)) this.dropDrag(); // the button was released where we could not see it
+      if (this.pointing) this.game.hud?.team.wheel.move(e.clientX, e.clientY);
+      if (this.grab) this.pull(e);
       if (this.mmDragging) this.minimapJump(e);
       if (this.boxStart) {
         const dx = Math.abs(e.clientX - this.boxStart.x);
         const dy = Math.abs(e.clientY - this.boxStart.y);
-        if (this.box || dx > DRAG_THRESHOLD || dy > DRAG_THRESHOLD) {
+        if (this.box || Math.max(dx, dy) > CONTROLS.dragStart) {
           this.box = { x0: this.boxStart.x, y0: this.boxStart.y, x1: e.clientX, y1: e.clientY };
         }
       }
     });
-    document.addEventListener('mouseleave', () => (this.mouseInside = false));
+    document.addEventListener('mouseleave', (e) => {
+      this.mouseInside = false;
+      const { cam } = this.game;
+      const zone = CONTROLS.edge.window;
+      this.coast = { dx: side(e.clientX, cam.w, zone), dy: side(e.clientY, cam.h, zone), left: CONTROLS.edge.coast };
+    });
     window.addEventListener('mouseup', (e) => this.onMouseUp(e));
     window.addEventListener('contextmenu', (e) => {
       if (!inTextField(e)) e.preventDefault(); // people paste a match code with it
     });
     canvas.addEventListener('mousedown', (e) => this.onCanvasDown(e));
-    canvas.addEventListener('wheel', (e) => {
-      e.preventDefault();
-      this.game.cam.zoomAt((e.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP) ** zoomSpeed.value, e.clientX, e.clientY);
-    }, { passive: false });
+    window.addEventListener('wheel', (e) => this.onWheel(e), { passive: false });
     minimap.addEventListener('mousedown', (e) => this.onMinimapDown(e));
   }
 
@@ -74,10 +135,7 @@ export class Input {
   }
 
   private minimapJump(e: MouseEvent): void {
-    const [wx, wy] = this.minimapWorld(e);
-    this.game.cam.x = wx;
-    this.game.cam.y = wy;
-    this.game.cam.clamp();
+    this.game.cam.look(...this.minimapWorld(e));
   }
 
   private onMinimapDown(e: MouseEvent): void {
@@ -85,26 +143,13 @@ export class Input {
     if (!this.game.playing) return;
     const [wx, wy] = this.minimapWorld(e);
     if (e.button === 0) {
-      if (this.mode.kind === 'attack') {
-        this.game.commandAttackMove(wx, wy, e.shiftKey);
-        if (!e.shiftKey) this.setMode({ kind: 'normal' });
-        return;
-      }
-      if (this.mode.kind === 'patrol') {
-        this.game.commandPatrol(wx, wy, e.shiftKey);
-        if (!e.shiftKey) this.setMode({ kind: 'normal' });
-        return;
-      }
-      if (this.mode.kind === 'nuke') {
-        this.game.commandNuke(wx, wy);
-        this.setMode({ kind: 'normal' });
-        return;
-      }
+      if (e.altKey && this.point(e, wx, wy)) return;
+      if (ON_MINIMAP.has(this.mode.kind)) return this.aim(wx, wy, e.shiftKey, true);
       this.mmDragging = true;
       this.minimapJump(e);
     } else if (e.button === 2) {
-      if (this.mode.kind !== 'normal') this.setMode({ kind: 'normal' });
-      else this.game.commandSmart(wx, wy, true, e.shiftKey);
+      if (this.cancel()) return;
+      this.game.commandSmart(wx, wy, true, e.shiftKey);
     }
   }
 
@@ -116,42 +161,60 @@ export class Input {
     const wx = this.game.cam.wx(e.clientX);
     const wy = this.game.cam.wy(e.clientY);
     if (e.button === 0) {
-      switch (this.mode.kind) {
-        case 'attack':
-          this.game.commandAttackClick(wx, wy, e.shiftKey);
-          if (!e.shiftKey) this.setMode({ kind: 'normal' });
-          return;
-        case 'patrol':
-          this.game.commandPatrol(wx, wy, e.shiftKey);
-          if (!e.shiftKey) this.setMode({ kind: 'normal' });
-          return;
-        case 'load':
-          if (this.game.commandLoad(wx, wy) && !e.shiftKey) this.setMode({ kind: 'normal' });
-          return;
-        case 'build':
-          if (this.game.commandBuild(this.mode.struct, wx, wy) && !e.shiftKey) this.setMode({ kind: 'normal' });
-          return;
-        case 'repair':
-          this.game.builderSmart(this.game.selectedBuilders(), wx, wy);
-          this.setMode({ kind: 'normal' });
-          return;
-        case 'nuke':
-          if (this.game.commandNuke(wx, wy)) this.setMode({ kind: 'normal' });
-          return;
-      }
+      const far = this.game.signals.edgeAt(e.clientX, e.clientY, SIGNAL_STYLE.clickReach * uiScale());
+      if (far) return this.game.cam.look(far.x, far.y);
+      if (e.altKey && this.point(e, wx, wy)) return;
+      if (this.mode.kind !== 'normal') return this.aim(wx, wy, e.shiftKey, false);
       this.boxStart = { x: e.clientX, y: e.clientY };
       this.box = null;
     } else if (e.button === 2) {
-      if (this.mode.kind !== 'normal') {
-        this.setMode({ kind: 'normal' });
-        return;
-      }
+      if (this.cancel()) return;
       this.game.commandSmart(wx, wy, false, e.shiftKey);
+    } else if (e.button === 1) {
+      this.grab = { x: e.clientX, y: e.clientY };
+      this.showCursor();
     }
+  }
+
+  /** The middle button holds on to the ground: what is under the mouse stays under it. */
+  private pull(e: MouseEvent): void {
+    const { cam } = this.game;
+    if (e.buttons & 4) {
+      cam.x -= (e.clientX - this.grab!.x) / cam.zoom;
+      cam.y -= (e.clientY - this.grab!.y) / (cam.zoom * cam.ky);
+      cam.clamp();
+      this.grab = { x: e.clientX, y: e.clientY };
+    } else this.letGo();
+  }
+
+  private letGo(): void {
+    this.grab = null;
+    this.showCursor();
+  }
+
+  /** The wheel zooms wherever the mouse is, except over menus and lists, which it scrolls. */
+  private onWheel(e: WheelEvent): void {
+    const g = this.game;
+    if (!g.playing || g.hud?.screenOpen || g.hud?.settings.isOpen || (e.target as Element).closest?.('.chat-log')) return;
+    e.preventDefault(); // also stops Ctrl and a pinch from enlarging the whole page
+    const { cam } = g;
+    const over = e.target === this.canvas;
+    this.zoomBy(wheelNotches(e), over ? e.clientX : cam.w / 2, over ? e.clientY : (cam.h - cam.covered) / 2);
+  }
+
+  private zoomBy(notches: number, sx: number, sy: number): void {
+    this.game.cam.zoomSmoothly(CONTROLS.zoom.step ** (notches * zoomSpeed.value), sx, sy);
   }
 
   private onMouseUp(e: MouseEvent): void {
     this.mmDragging = false;
+    if (e.button === 0 && this.pointing) {
+      const { x, y } = this.pointing;
+      this.pointing = null;
+      this.game.signal(this.game.hud?.team.wheel.release() ?? 'auto', x, y);
+      return;
+    }
+    if (e.button === 1 && this.grab) this.letGo();
     if (e.button !== 0 || !this.boxStart) return;
     const start = this.boxStart;
     this.boxStart = null;
@@ -171,21 +234,85 @@ export class Input {
   private dropDrag(): void {
     this.mmDragging = false;
     this.box = this.boxStart = null;
+    this.pointing = null;
+    this.game.hud?.team.wheel.cancel();
   }
 
-  /** Leaves an aiming mode once nothing that could carry out the order is selected any more. */
-  private checkMode(): void {
-    const g = this.game;
-    const kind = this.mode.kind;
-    if (kind === 'normal') return;
-    if (kind === 'attack' || kind === 'patrol' ? g.selectionHasArmy() : kind === 'load' ? g.selectedBunkers().length : g.selectionHasBuilder()) return;
+  /** Alt and the left button: the start of a signal. False when nobody would see it. */
+  private point(e: MouseEvent, x: number, y: number): boolean {
+    if (!this.game.canSignal) return false;
     this.setMode({ kind: 'normal' });
+    this.pointing = { x, y };
+    this.game.hud?.team.wheel.press(e.clientX, e.clientY);
+    return true;
   }
+
+  // ------------------------------------------------------------------ orders that wait for a target
 
   setMode(m: Mode): void {
+    this.chained = false;
+    if (m.kind === 'normal' && this.mode.kind === 'normal') return;
     this.mode = m;
-    this.canvas.style.cursor = m.kind === 'normal' ? 'default' : 'crosshair';
+    this.showCursor();
     this.game.hud?.onModeChange();
+  }
+
+  private showCursor(): void {
+    this.canvas.style.cursor = this.grab ? 'grabbing' : this.mode.kind === 'normal' ? 'default' : 'crosshair';
+  }
+
+  /** A left-click on the target. Holding Shift keeps the order ready for the next one. */
+  private aim(x: number, y: number, shift: boolean, onMinimap: boolean): void {
+    const { kind } = this.mode;
+    if (!this.give(x, y, shift, onMinimap)) return;
+    if (shift && !ONCE.has(kind)) this.chained = true;
+    else this.setMode({ kind: 'normal' });
+  }
+
+  /** Gives the waiting order. False when it did not work here, so the player can try another spot. */
+  private give(x: number, y: number, queue: boolean, onMinimap: boolean): boolean {
+    const g = this.game;
+    const m = this.mode;
+    switch (m.kind) {
+      case 'move':
+        g.commandMove(x, y, queue);
+        return true;
+      case 'attack':
+        if (onMinimap) g.commandAttackMove(x, y, queue);
+        else g.commandAttackClick(x, y, queue);
+        return true;
+      case 'patrol':
+        g.commandPatrol(x, y, queue);
+        return true;
+      case 'rally':
+        g.commandRally(x, y, queue);
+        return true;
+      case 'load':
+        return g.commandLoad(x, y);
+      case 'build':
+        return g.commandBuild(m.struct, x, y);
+      case 'repair':
+        return g.commandRepair(x, y);
+      case 'nuke':
+        return g.commandNuke(x, y);
+      case 'signal':
+        g.signal(m.signal, x, y);
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  /** Right-click drops the waiting order. True when that is all it does: with Move and Rally it still goes there, as always. */
+  private cancel(): boolean {
+    const { kind } = this.mode;
+    this.setMode({ kind: 'normal' });
+    return kind !== 'normal' && kind !== 'move' && kind !== 'rally';
+  }
+
+  /** Shift was let go after planning several targets: the next click is a normal one again, not a new order. */
+  private endChain(): void {
+    if (this.chained) this.setMode({ kind: 'normal' });
   }
 
   // ------------------------------------------------------------------ keyboard
@@ -198,57 +325,43 @@ export class Input {
     // in the menus these keys move between the buttons and press them; in a match they must not press the last button clicked again
     if (g.playing && !g.hud?.screenOpen && (key.startsWith('Arrow') || key === ' ' || key === 'Tab' || key === 'Enter')) e.preventDefault();
     if (key === 'Escape') {
-      if (e.repeat) return;
-      this.dropDrag();
-      if (g.hud?.closeOverlays()) return;
-      if (this.mode.kind !== 'normal' && !g.paused) this.setMode({ kind: 'normal' });
-      else g.togglePause();
+      if (!e.repeat) this.escape();
       return;
     }
+    if (key === 'Alt' && g.playing) e.preventDefault(); // on Windows it would move the focus to the browser's menu
+    if (e.altKey && e.code === 'KeyG' && g.playing && !g.hud?.screenOpen && g.canSignal) {
+      // StarCraft II's key for a ping. By its place on the keyboard, because with Alt a Mac types another letter
+      e.preventDefault();
+      this.setMode({ kind: 'signal', signal: 'auto' });
+      return;
+    }
+    if (!g.playing && !e.repeat && actionFor('global', key) === 'mute') g.audio?.toggleMute(); // there is music in the main menu too
     if (!g.playing || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (g.hud?.screenOpen) {
-      // the match is covered: only pausing and sound still work
-      if (key === 'P' && g.paused && !g.hud.closeOverlays()) g.togglePause();
-      if (actionFor('global', key) === 'mute') {
-        g.audio?.toggleMute();
-        g.hud.refreshMute();
-      }
+      // the match is covered: only leaving the menu and sound still work
+      if (key === 'P') g.hud.closeOverlays();
+      if (actionFor('global', key) === 'mute') g.hud.toggleMute();
       return;
     }
-    const now = performance.now();
-    const double = now - (this.lastKeyTime[key] ?? 0) < 350;
-    this.lastKeyTime[key] = now;
-
-    switch (actionFor('global', key)) {
+    const action = actionFor('global', key);
+    switch (action) {
       case 'army':
-        g.selectArmy();
-        if (double) g.centerOnSelection();
-        return;
       case 'bunkers':
-        g.selectBunkers();
-        if (double) g.centerOnSelection();
-        return;
       case 'builder':
-        g.selectBuilders();
-        if (double) g.centerOnSelection();
-        return;
       case 'upgrades':
-        g.hud?.toggleUpgrades();
-        return;
       case 'howitzers':
-        g.selectHowitzers();
-        if (double) g.centerOnSelection();
+        this.recall(action);
         return;
       case 'center':
         g.centerOnSelection();
         return;
       case 'board':
-        // steps through the kinds of units in a mixed selection; otherwise shows or hides the scoreboard
-        if (!g.nextSubgroup()) g.hud?.toggleBoard();
+        // steps through the kinds of units in a mixed selection; otherwise shows or hides the scoreboard. Holding it always shows the scores
+        if (g.nextSubgroup()) g.hud?.board.peek(true);
+        else g.hud?.board.toggle();
         return;
       case 'mute':
-        g.audio?.toggleMute();
-        g.hud?.refreshMute();
+        g.hud?.toggleMute();
         return;
       case undefined:
         // everything else belongs to the command card. P also pauses when no button uses it, like Esc
@@ -256,28 +369,63 @@ export class Input {
     }
   }
 
-  update(dt: number): void {
-    if (!this.game.playing) return;
-    this.checkMode();
-    const cam = this.game.cam;
-    let dx = 0;
-    let dy = 0;
-    if (this.keys.has(keyFor('left'))) dx -= 1;
-    if (this.keys.has(keyFor('right'))) dx += 1;
-    if (this.keys.has(keyFor('up'))) dy -= 1;
-    if (this.keys.has(keyFor('down'))) dy += 1;
-    if (edgeScroll.value && this.mouseInside && !this.mmDragging && !this.boxStart && document.hasFocus()) {
-      if (this.mouseX <= EDGE) dx -= 1;
-      if (this.mouseX >= cam.w - EDGE) dx += 1;
-      if (this.mouseY <= EDGE) dy -= 1;
-      if (this.mouseY >= cam.h - EDGE) dy += 1;
+  /** Closes or cancels the topmost thing. Only when there is none does it open the menu. */
+  private escape(): void {
+    const g = this.game;
+    this.escapedAt = performance.now();
+    this.dropDrag();
+    if (g.hud?.closeOverlays()) return;
+    if (this.mode.kind !== 'normal') this.setMode({ kind: 'normal' });
+    else g.togglePause();
+  }
+
+  /** A group's key or tab: selects the group. Twice in a row also shows where it is. */
+  recall(id: string): void {
+    const g = this.game;
+    const now = performance.now();
+    const again = this.lastGroup.id === id && now - this.lastGroup.at < CONTROLS.doubleTap * 1000;
+    this.lastGroup = { id, at: now };
+    if (id === 'upgrades') g.hud?.toggleUpgrades();
+    else {
+      SELECT[id](g);
+      if (again) g.centerOnSelection();
     }
+    g.hud?.pressTab(id);
+  }
+
+  update(dt: number): void {
+    if (!this.game.playing || this.game.hud?.screenOpen) return;
+    if (!NEEDS[this.mode.kind](this.game)) this.setMode({ kind: 'normal' });
+    const { cam } = this.game;
+    const held = (id: string): number => (this.keys.has(keyFor(id)) ? 1 : 0);
+    const [ex, ey] = this.edgePull(dt);
+    const dx = held('right') - held('left') || ex;
+    const dy = held('down') - held('up') || ey;
     if (dx || dy) {
-      const step = (PAN_SPEED * cameraSpeed.value * dt) / cam.zoom;
+      const step = (CONTROLS.pan * cam.w * cameraSpeed.value * dt) / cam.zoom;
       cam.x += dx * step;
       cam.y += dy * step;
       cam.clamp();
     }
+    const zoom = held('zoomIn') - held('zoomOut');
+    if (zoom) this.zoomBy(zoom * CONTROLS.zoom.keys * dt, cam.w / 2, (cam.h - cam.covered) / 2);
+    cam.update(dt);
+  }
+
+  /** Where the mouse pushes the camera from the edges of the window. */
+  private edgePull(dt: number): [number, number] {
+    const g = this.game;
+    if (!edgeScroll.value || this.mmDragging || this.boxStart || this.grab || g.hud?.screenOpen || !document.hasFocus()) return [0, 0];
+    const { window: zone, fullscreen, fade } = CONTROLS.edge;
+    if (!this.mouseInside) {
+      const { coast } = this;
+      coast.left = Math.max(0, coast.left - dt);
+      const k = Math.min(1, coast.left / fade);
+      return [coast.dx * k, coast.dy * k];
+    }
+    // in fullscreen the mouse stops at the edge, so the very edge is enough and nothing scrolls by accident
+    const z = window.innerWidth >= screen.width && window.innerHeight >= screen.height ? fullscreen : zone;
+    return [side(this.mouseX, g.cam.w, z), side(this.mouseY, g.cam.h, z)];
   }
 
   /** World position under the mouse. */

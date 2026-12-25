@@ -58,6 +58,15 @@ export const showFrameRate = toggle({
   id: 'showFrameRate', section: 'display', label: 'Show frame rate', hint: 'Also with F3.', default: false,
 });
 
+export const soundOn = toggle({ id: 'soundOn', section: 'sound', label: 'Sound', default: true });
+
+/** Volumes are 0 to 1. The default is where everything was balanced, so there is room to go louder. */
+export const musicVolume = slider({ id: 'musicVolume', section: 'sound', label: 'Music', default: 0.7, min: 0, max: 1, step: 0.05 });
+
+export const effectsVolume = slider({
+  id: 'effectsVolume', section: 'sound', label: 'Effects', hint: 'Weapons, blasts, warnings and clicks.', default: 0.7, min: 0, max: 1, step: 0.05,
+});
+
 export const cameraSpeed = slider({
   id: 'cameraSpeed', section: 'camera', label: 'Camera speed', hint: 'For the arrow keys and the screen edges.', default: 1, min: 0.4, max: 2.5, step: 0.1,
 });
@@ -67,7 +76,7 @@ export const edgeScroll = toggle({
 });
 
 export const zoomSpeed = slider({
-  id: 'zoomSpeed', section: 'camera', label: 'Zoom speed', hint: 'For the mouse wheel.', default: 1, min: 0.4, max: 2.5, step: 0.1,
+  id: 'zoomSpeed', section: 'camera', label: 'Zoom speed', hint: 'For the mouse wheel and a trackpad.', default: 1, min: 0.4, max: 2.5, step: 0.1,
 });
 
 export const teamColors = choice({
