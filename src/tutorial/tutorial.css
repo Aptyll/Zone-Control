@@ -23,7 +23,7 @@
 body.tut-active #notices { top: calc(var(--tut-card, 160px) + 72px); }
 body.tut-active #modebar { top: calc(var(--tut-card, 160px) + 22px); }
 /* one opponent and one lesson at a time: the scoreboard waits for a real match */
-body.tut-active #players { display: none; }
+body.tut-active #scoreboard { display: none; }
 
 #tut-root { position: absolute; inset: 0; pointer-events: none; z-index: 5; font-family: var(--tut-font); }
 #tut-root .hidden { display: none !important; }

@@ -20,7 +20,8 @@
   --accent: var(--you);
   --you-dim: color-mix(in srgb, var(--you) 45%, #14171b);
   --you-fill: color-mix(in srgb, var(--you) 20%, #1c2024);
-  --console: 232px;
+  /* up to the upper edge of the tabs */
+  --console: 172px;
   /* height of the resources at the top right; the scoreboard hangs below them */
   --res-h: 28px;
   --ui: 1;
@@ -58,10 +59,9 @@ canvas#game { position: fixed; inset: 0; display: block; cursor: default; }
 .icon .f { fill: currentColor; stroke: none; }
 
 /* The bottom console, laid out like the original's: map, selection, 5 x 3 command card. */
-#console {
-  position: absolute; left: 0; right: 0; bottom: 0; height: 206px; pointer-events: none !important;
-  background: var(--slab); border-top: 1px solid var(--seam); box-shadow: inset 0 1px 0 var(--line), 0 -6px 24px rgba(0, 0, 0, 0.35);
-}
+/* No bar: only a soft shade behind the panels. Its height is what the panels cover in the middle, and the camera centers above that. */
+#console { position: absolute; left: 0; right: 0; bottom: 0; height: var(--console); pointer-events: none !important; }
+#console::before { content: ''; position: absolute; inset: -80px 0 0; background: linear-gradient(transparent, rgba(5, 6, 9, 0.55)); }
 #minimap-wrap { position: absolute; z-index: 1; left: 10px; bottom: 10px; padding: 5px; line-height: 0; }
 #clockbar {
   position: absolute; left: 10px; bottom: 241px; padding: 2px 12px 3px; border-radius: 3px 3px 0 0; background: var(--plate);
@@ -89,7 +89,6 @@ kbd {
 }
 i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
 
-#topleft { position: absolute; left: 10px; top: 10px; display: flex; align-items: center; gap: 4px; }
 #clock { font: 700 20px/1.2 var(--font); letter-spacing: 1px; color: #fff; font-variant-numeric: tabular-nums; }
 /* No plate, like the original: just the numbers over the battlefield. Each has a slot as wide as it can get, so nothing moves when it changes. */
 #resources { position: absolute; right: 12px; top: 8px; height: var(--res-h); display: flex; gap: 16px; }
@@ -97,26 +96,7 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
 .res svg { width: 22px; height: 22px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000); }
 #minerals { min-width: 4ch; }
 #supply { min-width: calc(var(--digits, 2) * 2ch + 0.5ch); }
-#board-btn { position: absolute; right: 10px; top: calc(14px + var(--res-h)); height: 28px; padding: 0 12px; border-radius: 3px; border: 1px solid var(--seam); background: var(--key); color: var(--text); font: 700 14px var(--font); cursor: pointer; }
-#board-btn:hover { background: var(--key-hover); }
-#fps { font: 600 12px var(--font); color: var(--muted); }
-#fps:empty { display: none; }
 
-#players { position: absolute; right: 10px; top: calc(46px + var(--res-h)); padding: 9px 13px 10px; display: grid; gap: 3px; }
-.pl { display: grid; grid-template-columns: 14px 74px 54px 44px 56px; align-items: center; gap: 4px; font-size: 15px; font-weight: 600; }
-.pl span:nth-child(n + 3) { text-align: right; font-variant-numeric: tabular-nums; }
-.pl.head { font-size: 12px; color: var(--muted); }
-.pl.dead { opacity: 0.35; text-decoration: line-through; }
-.team { display: grid; gap: 3px; }
-.team.pair { padding: 4px 0 3px 7px; margin-left: -7px; border-left: 2px solid transparent; border-top: 1px solid var(--line); }
-.team.pair.own { border-left-color: var(--you); }
-.give {
-  justify-self: start; margin: 1px 0 1px 18px; padding: 2px 9px; border-radius: 3px; border: 1px solid var(--seam); cursor: pointer;
-  background: var(--key); color: var(--text); font: 600 13px var(--font);
-}
-.give:hover { background: var(--key-hover); }
-.give.off { opacity: 0.45; }
-.held { margin: 1px 0 3px 18px; font: 600 13px var(--font); color: var(--you); }
 /* a player is a small bunker roof */
 .dot { width: 11px; height: 11px; display: inline-block; margin-right: 6px; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
 
@@ -134,7 +114,7 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
 @keyframes noticeIn { from { transform: translateY(-10px); opacity: 0; } to { transform: none; opacity: 1; } }
 
 #hint {
-  position: absolute; left: 50%; bottom: calc(var(--console) + 22px); transform: translateX(-50%); max-width: 640px; padding: 10px 46px 10px 16px;
+  position: absolute; left: 50%; bottom: 254px; transform: translateX(-50%); max-width: 640px; padding: 10px 46px 10px 16px;
   font-size: 17px; line-height: 1.45;
 }
 #hint .step { color: var(--you); font-weight: 700; margin-right: 6px; font-size: 14px; }
@@ -146,7 +126,7 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
 #modebar { position: absolute; left: 50%; top: 110px; transform: translateX(-50%); padding: 8px 16px; border-radius: 3px; background: var(--plate); border: 1px solid var(--seam); box-shadow: inset 3px 0 0 var(--bad); font-size: 16px; pointer-events: none !important; }
 
 /* as wide as the selection panel below it. fitTabs in ui/hud.ts shortens the tabs when they need more room than that. */
-#tabs { position: absolute; left: 252px; right: 420px; bottom: 162px; display: flex; gap: 3px; pointer-events: none !important; }
+#tabs { position: absolute; left: 252px; right: 420px; bottom: 132px; display: flex; gap: 3px; pointer-events: none !important; }
 #tabs.short .tab > span:not(.ico) { display: none; }
 #tabs.tiny { gap: 1px; }
 #tabs.tiny .tab { gap: 4px; padding: 0 5px; }
@@ -159,30 +139,8 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
 .tab:hover { background: var(--key); color: var(--text); }
 .tab.on { background: var(--plate); color: #fff; box-shadow: inset 0 3px 0 var(--you); }
 .tab.idle kbd { background: #6b5510; border-color: var(--warn); }
-.tab .icon, .chip .icon { width: 24px; height: 24px; }
-/* faint tile lines, the same grid as the outer ring of the board */
-#selpanel {
-  position: absolute; left: 252px; right: 420px; bottom: 10px; height: 153px; padding: 12px 16px; overflow: hidden; border-top-left-radius: 0;
-  background: linear-gradient(90deg, var(--plate) 45%, transparent), repeating-linear-gradient(90deg, #272c32 0 1px, transparent 1px 38px), repeating-linear-gradient(#272c32 0 1px, transparent 1px 38px), var(--plate);
-}
-#sel-badges { position: absolute; left: 16px; bottom: 10px; display: flex; gap: 5px; }
-.badge { padding: 1px 8px; border-radius: 3px; font-size: 14px; color: var(--muted); background: var(--key); }
-.badge b { color: #fff; }
-#sel-title { font: 700 17px var(--font); color: #fff; margin-bottom: 9px; }
-#sel-body { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.chip { display: flex; align-items: center; gap: 7px; padding: 5px 12px 5px 7px; border-radius: 3px; background: var(--key); border: 1px solid var(--seam); font-size: 16px; }
-.chip.on { background: var(--you-fill); box-shadow: inset 0 0 0 1px var(--you); }
-.chip b { font: 700 20px var(--font); color: #fff; font-variant-numeric: tabular-nums; }
+.tab .icon { width: 24px; height: 24px; }
 .ico { display: inline-flex; line-height: 0; color: var(--you); }
-.struct-info { display: flex; align-items: center; gap: 12px; width: 100%; flex-wrap: wrap; font-size: 16px; }
-.struct-info .grow { flex: 1 1 200px; display: grid; gap: 4px; }
-.ico.big { width: 58px; height: 58px; align-items: center; justify-content: center; border-radius: 3px; background: var(--well); border: 1px solid var(--seam); }
-.ico.big > * { transform: scale(1.5); }
-.portrait { position: relative; flex: none; width: 96px; height: 96px; border-radius: 3px; overflow: hidden; background: var(--well); border: 1px solid var(--seam); }
-.portrait > canvas { display: block; }
-.portrait > .ico { position: absolute; left: 0; bottom: 0; padding: 2px; background: var(--well); border-radius: 0 3px 0 0; }
-.struct-info .bar { max-width: 420px; height: 9px; background: var(--seam); border: 1px solid var(--seam); overflow: hidden; }
-.struct-info .bar i { display: block; height: 100%; background: linear-gradient(#a6e84a, #7fbf2c); }
 
 #cmdcard { position: absolute; right: 10px; bottom: 10px; width: 402px; min-height: 212px; padding: 6px 10px 10px; }
 .card-title { font: 700 16px/20px var(--font); color: #fff; margin-bottom: 5px; }
@@ -230,7 +188,6 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
 .cmd.pressed { box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7); }
 .cmd.pressed.aiming { box-shadow: inset 0 0 0 2px var(--you), inset 0 3px 7px rgba(0, 0, 0, 0.7); }
 .cmd.pressed kbd, .tab.pressed kbd { background: var(--text); color: var(--well); }
-#cmdcard > p { margin: 0; position: absolute; left: 24px; right: 24px; bottom: 74px; text-align: center; background: var(--plate); padding: 8px; font-size: 16px; z-index: 2; }
 .why { color: var(--warn); }
 #tooltip .on { color: var(--warn); }
 .flash-ok { animation: flashOk 0.4s; }
@@ -249,8 +206,7 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
   background: rgba(5, 6, 9, 0.72); animation: fadeIn 0.3s;
 }
 /* a full screen has the arena behind it, not the console */
-#hud:has(> #overlay.screen:not(.dim)) > :not(#overlay, #tooltip, #settings) { visibility: hidden; }
-#overlay.screen.dim { background: rgba(5, 6, 9, 0.5); }
+#hud:has(> #overlay.screen) > :not(#overlay, #menu, .menu-layer, #tooltip, #settings) { visibility: hidden; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 .screen-card {
   width: min(860px, calc(100cqw - 32px)); max-height: calc(100cqh - 32px); overflow: auto; padding: 28px 36px; border-radius: 3px; text-align: center;
@@ -288,7 +244,7 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
 .link-btn { display: inline-flex; align-items: center; gap: 7px; padding: 4px 8px; border: 0; border-radius: 3px; background: none; color: var(--text); font: 700 17px var(--font); cursor: pointer; }
 .link-btn:hover { background: var(--key-hover); }
 .screen-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
-.help .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; text-align: left; font-size: 17px; }
+.keys { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; text-align: left; font-size: 17px; }
 .end.won h1 { color: var(--good); }
 .end.lost h1 { color: var(--bad); }
 table.stats { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 16px; font-variant-numeric: tabular-nums; }
@@ -299,9 +255,11 @@ table.stats tr.split td { border-top: 2px solid var(--line-strong); }
 table.stats td:first-child { text-align: left; font-weight: 700; }
 .win { color: var(--good); font-weight: 700; }
 
+/* wide enough for the tip to stand between the map and the orders */
+@container hud (min-width: 1500px) { #hint { bottom: calc(var(--console) + 16px); } }
 @container hud (max-width: 1000px) {
   #cmdcard { width: 330px; }
-  #selpanel, #tabs { right: 348px; }
+  #tabs { right: 348px; }
 }
 /* short windows (a laptop with browser bars): tighten the full screens so the main button stays in view */
 @container hud (max-height: 880px) {
@@ -310,8 +268,7 @@ table.stats td:first-child { text-align: left; font-weight: 700; }
   .screen-card h2 { font-size: 26px; margin-bottom: 6px; }
   .screen-card h3 { font-size: 16px; margin: 8px 0 4px; }
   .tag { font-size: 16px; margin: 2px 0 4px; }
-  .help .keys { font-size: 15px; line-height: 1.35; }
-  .help .keys { row-gap: 3px; }
+  .keys { row-gap: 3px; font-size: 15px; line-height: 1.35; }
   .diff button { padding: 5px 9px; font-size: 17px; gap: 0; }
   .big-btn, .ghost-btn { margin-top: 12px; padding-top: 7px; padding-bottom: 7px; font-size: 19px; }
   table.stats td { padding: 4px 6px; }
@@ -383,17 +340,7 @@ button:disabled { opacity: 0.45; cursor: default; }
   font: 600 17px var(--font); color: #fff; white-space: nowrap; font-variant-numeric: tabular-nums;
 }
 #netbar.lost { color: var(--warn); box-shadow: inset 3px 0 0 var(--warn); }
-#netbar[hidden], #online-menu[hidden] { display: none; }
-#online-menu { position: absolute; z-index: 10; left: 50%; top: 24%; transform: translateX(-50%); width: min(620px, calc(100cqw - 32px)); padding: 16px 24px; text-align: center; }
-#online-menu h2 { margin: 0; font: 700 24px var(--font); color: #fff; }
-#online-menu .screen-actions > * { margin-top: 12px; }
-#online-menu p { margin: 12px 0 0; }
-
-/* names people chose are longer than the names of colors */
-#players.online .pl { grid-template-columns: 14px 124px 54px 44px 56px; }
-.pl .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pl.ai .nm { color: var(--muted); }
-.online .pl.me .nm { color: #fff; font-weight: 700; }
+#netbar[hidden] { display: none; }
 
 @container hud (max-height: 880px) {
   .screen-card.online { padding: 16px 32px; }

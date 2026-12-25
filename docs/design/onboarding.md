@@ -49,10 +49,12 @@ Built in `src/menu/` ([menus.md](menus.md)).
 | Your one nuke | A big enemy crowd is in sight, away from the player's own army | A nuke lands |
 | Army full | Supply is at the cap | Soldiers fall again |
 | Your partner | Team mode, 0:25 | After 14 s |
+| Call your partner (`signal`) | The team has seen an enemy bunker and the army is big enough | A signal is given |
 | Crystal | One is in sight; it flashes on the minimap | One is collected |
 | New soldiers are not in your group (`again`) | 12 or more were left out of the selection | The army is selected again |
 | Rally | 1:40 (not after the tutorial) | A rally point is set |
 | Second bunker / save up for one / elite | Affordable / after three upgrade levels / two bunkers and enough minerals | Done |
+| Esc opens the menu | 0:40, when nothing else needs saying | The menu was opened |
 
 **Why did I lose those soldiers?** (`FightWatch` in `src/ui/coach.ts`, numbers in `COACH`.) After a fight that went badly, one sentence names the most likely reason: a nuke, your own nuke, walking instead of attacking, outnumbered (with both counts), fighting beside an enemy bunker, a stronger soldier type, missing upgrades, or two teams at once. It uses only enemies the player could see, so it never leaks what the fog hides. It is a rule of thumb, not an analysis: it can pick the second most important reason.
 

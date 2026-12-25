@@ -99,13 +99,7 @@ Performance budget **[Judgment]**: particles and floating text come from pools, 
 
 ## Sound
 
-**[Judgment]** Generated in the browser (build thread's choice).
-
-- Throttle by type: at most a few instances of the same sound per 100 ms, so a 200-unit fight sounds like a roar, not a buzz.
-- Small random pitch variation (plus or minus 5%) to avoid machine-gun repetition.
-- Pan by screen position and lower volume by distance from the camera.
-- Priority order matches the visual salience order. Nuke siren and "under attack" always play.
-- Mineral pickups and kill bounties use one pleasant "coin" tick, aggregated when many happen at once.
+See [audio.md](audio.md).
 
 ## HUD
 

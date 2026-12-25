@@ -6,6 +6,7 @@ import type { World } from '../sim/world';
 import type { Camera } from './camera';
 import { drawProjectiles, drawUnits } from './drawUnits';
 import { report } from '../report';
+import { drawSignals } from '../team/draw';
 import { Renderer } from './renderer';
 import { FX } from './three/combat/style';
 import { ThreeView } from './three/threeView';
@@ -127,6 +128,7 @@ export class Canvas2DView implements WorldView {
     game.effects.draw(r.ctx, cam);
     game.scenario?.drawWorld?.(r.ctx, cam);
     r.drawOverlay(cam, game);
+    drawSignals(r.ctx, game);
     if (game.input.box) r.drawSelectionBox(game.input.box);
     cam.x -= ox;
     cam.y -= oy;

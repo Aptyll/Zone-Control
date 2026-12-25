@@ -55,16 +55,19 @@ const ICONS = {
   splash: '<circle class="f" cx="12" cy="12" r="2.2"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="9" stroke-dasharray="3.5 3.57"/>',
   // a mouse with its right button lit
   rightClick: '<rect x="5.5" y="2.5" width="13" height="19" rx="6.5"/><path d="M12 2.5V10M5.5 10h13"/><path class="f" d="M12 2.5a6.5 6.5 0 0 1 6.5 6.5v1H12z"/>',
+  // scoreboard: three places, and a bar to shrink it
+  scores: '<path d="M3.5 20.5V13h5.6v7.5M9.2 20.5v-15h5.6v15M14.8 20.5V10h5.7v10.5M2.5 20.5h19"/>',
+  minimize: '<path d="M5.5 12h13"/>',
   // menus
   back: '<path d="M14.5 5.5L8 12l6.5 6.5"/>',
-  // top bar
-  menu: '<path d="M4.5 7h15M4.5 12h15M4.5 17h15"/>',
+  next: '<path d="M9.5 5.5L16 12l-6.5 6.5"/>',
+  edit: '<path d="M4.5 19.5l1-4.5L16 4.5l3.5 3.5L9 18.5zM13.5 7l3.5 3.5"/>',
+  leave: '<path d="M12.5 4H5v16h7.5M10 12h10.5M16.5 8l4 4-4 4"/>',
+  fullscreen: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
   settings: '<circle cx="12" cy="12" r="3.2"/><path d="M10.3 3h3.4l.5 2.6 1.9 1.1 2.5-.9 1.7 2.9-2 1.7v2.2l2 1.7-1.7 2.9-2.5-.9-1.9 1.1-.5 2.6h-3.4l-.5-2.6-1.9-1.1-2.5.9-1.7-2.9 2-1.7v-2.2l-2-1.7 1.7-2.9 2.5.9 1.9-1.1z"/>',
   help: '<path d="M8.3 8.8a3.8 3.8 0 1 1 5.6 3.3c-1.3.700-1.9 1.4-1.9 2.9"/><circle class="f" cx="12" cy="18.7" r="1.1"/>',
   sound: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/>',
   muted: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9.5l5 5M20.5 9.5l-5 5"/>',
-  pause: '<path class="f" d="M7 5.5h3.2v13H7zM13.8 5.5H17v13h-3.2z"/>',
-  play: '<path class="f" d="M8 5l10.5 7L8 19z"/>',
 } satisfies Record<string, string>;
 
 export type IconName = keyof typeof ICONS;
@@ -90,7 +93,7 @@ const CARD: Record<CardView, Record<string, IconName>> = {
   bunker: { Y: 'rally', S: 'load', D: 'unload', T: 'stim', Z: 'elite', C: 'retire', V: 'reopen' },
   depot: { X: 'expand' },
   building: {},
-  upgrades: { N: 'nuke' },
+  upgrades: { N: 'nuke', K: 'elite' },
   destroy: { Z: 'yes' },
 };
 

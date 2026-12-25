@@ -129,6 +129,13 @@ export const TIP_LIST: TipDef[] = [
     text: (c) => `<b>${c.host.name(c.w.partners(c.me)[0].id)}</b> is your partner. You see the same things and win together. Attack where your partner's army is, and you are twice as strong.`,
   },
   {
+    id: 'signal', seconds: 25, glow: '#signals',
+    ready: (c) => c.w.partners(c.me).some((p) => p.alive) && army(c) >= c.w.players[c.me].supplyCap * TIPS.gatherBelow
+      && c.w.structures.some((s) => s.alive && s.type === ST.Bunker && !c.w.allied(s.owner, c.me) && c.w.structVisibilityFor(c.me, s) > 0),
+    done: (c) => c.did('signal'),
+    text: (c) => `You found an enemy bunker. Hold <kbd>Alt</kbd> and click it to call <b>${c.host.name(c.w.partners(c.me)[0].id)}</b> there, then attack it together.`,
+  },
+  {
     id: 'stuck', seconds: 20, label: 'Try another plan',
     ready: (c) => c.losses >= COACH.stuckAfter, done: () => false,
     text: (c) => (c.w.players[c.me].bunkerCount < 2
@@ -166,6 +173,11 @@ export const TIP_LIST: TipDef[] = [
     id: 'elite', seconds: 20,
     ready: (c) => c.w.players[c.me].bunkerCount >= 2 && minerals(c) >= STRUCT_ORDERS.elite.cost, done: (c) => c.did('elite'), glow: '[data-tab="2"]',
     text: () => 'Two ways to grow now: another bunker ({builder}, {build0}), or make one <b>elite</b> ({bunkers}, {elite}) for much stronger soldiers and the Howitzer.',
+  },
+  {
+    id: 'menu', seconds: 12,
+    ready: (c) => c.w.time >= TIPS.menuAt, done: (c) => c.did('menu'),
+    text: () => '<kbd>Esc</kbd> opens the menu: settings, sound and a list of every control.',
   },
 ];
 

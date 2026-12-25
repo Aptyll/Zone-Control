@@ -263,13 +263,13 @@ export class Renderer {
     const z = cam.zoom;
     const sx = cam.sx(s.x);
     const sy = cam.sy(s.y);
-    const hs = s.half * z;
+    const hs = s.look * z;
     const col = TEAM[s.owner];
     const alphaMul = opts.remembered ? 0.45 : s.retired ? 0.65 : 1;
     ctx.globalAlpha = alphaMul;
     if (opts.selected) {
       ctx.beginPath();
-      traceCorners(ctx, sx, sy, (s.half + FEEDBACK.buildingGap) * z);
+      traceCorners(ctx, sx, sy, (s.look + FEEDBACK.buildingGap) * z);
       strokeSelection(ctx, Math.max(1.5, 0.15 * z));
     }
     const r = Math.min(hs * 0.35, 0.9 * z);
@@ -454,7 +454,7 @@ export class Renderer {
         if (!s.alive || !game.mine(s.owner) || s.type !== ST.Bunker) continue;
         const n = w.garrisonOf(s).length;
         if (!n) continue;
-        const y = cam.sy(s.y + s.half) + this.countDrop * z;
+        const y = cam.sy(s.y + s.look) + this.countDrop * z;
         ctx.fillStyle = 'rgba(5,10,20,0.8)';
         ctx.fillRect(cam.sx(s.x) - 1.4 * z, y - 0.9 * z, 2.8 * z, 1.3 * z);
         ctx.fillStyle = '#ffffff';
@@ -648,6 +648,7 @@ export class Renderer {
       const err = game.world.placementError(game.focus, type, x, y);
       const ok = !err;
       const col = ok ? FEEDBACK.go : FEEDBACK.attack;
+      if (type !== ST.Turret && type !== ST.GunSite) this.drawKeptTile(cam, game, x, y);
       if (type === ST.Turret) {
         // a turret is dropped from a distance: show how far the Builder can throw it
         const b = game.world.units[game.selectedBuilders()[0]];
@@ -711,6 +712,30 @@ export class Renderer {
       ctx.lineTo(sx, sy + r * 0.3);
       ctx.stroke();
     }
+  }
+
+  /** While placing a building: the tile next to home that is kept free for a Howitzer. */
+  private drawKeptTile(cam: Camera, game: Game, x: number, y: number): void {
+    const [hx, hy] = game.world.starts[game.focus];
+    const cx = hx < MAP.size / 2 ? TILE * 1.5 : MAP.size - TILE * 1.5;
+    const cy = hy < MAP.size / 2 ? TILE * 1.5 : MAP.size - TILE * 1.5;
+    if (!game.world.keptForGun(game.focus, cx, cy)) return;
+    const ctx = this.ctx;
+    const z = cam.zoom;
+    const half = TILE / 2 - 1;
+    ctx.fillStyle = rgba(FEEDBACK.attack, 0.07);
+    ctx.strokeStyle = rgba(FEEDBACK.attack, 0.45);
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([0.8 * z, 0.8 * z]);
+    ctx.fillRect(cam.sx(cx - half), cam.sy(cy - half), 2 * half * z, 2 * half * z);
+    ctx.strokeRect(cam.sx(cx - half), cam.sy(cy - half), 2 * half * z, 2 * half * z);
+    ctx.setLineDash([]);
+    if (game.world.keptForGun(game.focus, x, y)) return; // the label under the mouse says it already
+    ctx.font = '600 14px Rajdhani, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(255,200,200,0.75)';
+    ctx.fillText('Kept free for a Howitzer', cam.sx(cx), cam.sy(cy));
   }
 
   private castRing(cam: Camera, x: number, y: number, range: number): void {

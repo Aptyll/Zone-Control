@@ -19,7 +19,7 @@ const { chromium } = require('playwright');
   const st = () => page.evaluate(() => { const g = window.game; return {
     sel: g.selection.size, selS: g.selStructs.size, builderSel: g.selectionHasBuilder(), mode: g.input.mode.kind, upg: !!g.hud.upgradesOpen,
     paused: g.paused, muted: g.audio.muted, camX: +g.cam.x.toFixed(2), camY: +g.cam.y.toFixed(2), minerals: g.world.players[0].minerals,
-    help: !!document.querySelector('.help'), weapons: g.world.players[0].level('weapons'), armor: g.world.players[0].level('armor'), auto: g.world.players[0].autoBuy.has('armor'),
+    help: !!document.querySelector('.match-card.controls'), weapons: g.world.players[0].level('weapons'), armor: g.world.players[0].level('armor'), auto: g.world.players[0].autoBuy.has('armor'),
     nukes: g.world.players[0].nukes, view: g.hud.card.view(), tick: g.world.tick, builders: g.world.units.filter((u) => u.alive && u.owner === 0 && u.type === 5).length }; });
   const results = [];
   const check = (name, ok, s) => results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : ' ' + JSON.stringify(s)}`);
@@ -46,7 +46,8 @@ const { chromium } = require('playwright');
   await page.click('[data-up="armor"]', { button: 'right' }); s = await st(); check('right-click turns automatic buying on', s.auto, s);
   await page.click('[data-up="armor"]', { button: 'right' }); s = await st(); check('and off again', !s.auto, s);
   await page.click('[data-up="range"]'); check('left-click buys', await page.evaluate(() => window.game.world.players[0].level('range') === 1), s);
-  const n0 = (await st()).nukes; s = await press('n'); check('N buys a nuke', s.nukes === n0 + 1, s);
+  await page.evaluate(() => { window.game.world.players[0].nukes = 0; }); s = await press('n'); check('N buys a nuke', await page.evaluate(() => window.game.world.players[0].nukeArm > 0), s);
+  s = await press('k'); check('K turns the expert rules on', await page.evaluate(() => window.game.world.players[0].expert), s);
   s = await press('4'); check('4 closes upgrades', !s.upg, s);
   await page.click('[data-tab="1"]'); s = await st(); check('the Army tab selects the army', s.view === 'army' && s.sel > 0, s);
   s = await press('h'); check('H holds position', await page.evaluate(() => { const g = window.game; return [...g.selection].some((id) => g.world.units[id].hold); }), s);
@@ -59,7 +60,7 @@ const { chromium } = require('playwright');
   s = await press('2');
   s = await press('p'); check('P pauses', s.paused, s); s = await press('p'); check('P resumes', !s.paused, s);
   const mu = (await st()).muted; s = await press('u'); check('U toggles mute', s.muted !== mu, s); await press('u');
-  s = await press('F1'); check('F1 opens help', s.help, s); s = await press('Escape'); check('Esc closes help', !s.help, s);
+  s = await press('F1'); check('F1 shows the controls', s.help && s.paused, s); s = await press('Escape'); check('Esc closes them', !s.help && !s.paused, s);
   s = await press('Escape'); check('Esc pauses when nothing is open', s.paused, s); await press('Escape');
   const a0 = await st(); await page.keyboard.down('ArrowRight'); await page.waitForTimeout(400); await page.keyboard.up('ArrowRight'); s = await st();
   check('Arrow keys pan the camera', s.camX > a0.camX, s);

@@ -1,7 +1,7 @@
 import { MODES, QUEUE } from '../config';
 import type { Game } from '../game';
 import { QueueClient, type QueueProblem, type Waiting } from '../match/client';
-import { isListedName, randomName } from '../match/names';
+import { newNickname, nickname } from '../profile/profile';
 import { playerLook } from '../render/palette';
 import type { Hud } from './hud';
 
@@ -32,7 +32,7 @@ export class QuickPlay {
 
   /** `left`: the code of a match this person just walked out of. */
   start(left?: string): void {
-    this.name = this.keepName(stored());
+    this.name = nickname();
     const { teamSize } = MODES[QUEUE.mode];
     const { colors } = playerLook(QUEUE.mode);
     const teams = Array.from({ length: colors.length / teamSize }, (_, t) =>
@@ -53,7 +53,7 @@ export class QuickPlay {
     name.textContent = this.name;
     o.querySelector('#quick-name')!.addEventListener('click', () => {
       this.game.audio?.click();
-      name.textContent = this.name = this.keepName(null);
+      name.textContent = this.name = newNickname();
       this.queue.find(this.name, left);
     });
     o.querySelector('#quick-now')!.addEventListener('click', () => {
@@ -62,17 +62,6 @@ export class QuickPlay {
     });
     o.querySelector('#quick-cancel')!.addEventListener('click', () => this.cancel());
     this.queue.find(this.name, left);
-  }
-
-  private keepName(name: string | null): string {
-    let next = name;
-    while (next === null || next === this.name && name === null) next = randomName(Math.random);
-    try {
-      localStorage.setItem('zc-quick-name', next);
-    } catch {
-      /* a private window: a new name next time */
-    }
-    return next;
   }
 
   private show(w: Waiting): void {
@@ -106,15 +95,5 @@ export class QuickPlay {
       this.start();
     });
     o.querySelector('#quick-cancel')!.addEventListener('click', () => this.cancel());
-  }
-}
-
-/** The name this browser rolled earlier. */
-function stored(): string | null {
-  try {
-    const name = localStorage.getItem('zc-quick-name');
-    return name && isListedName(name) ? name : null;
-  } catch {
-    return null;
   }
 }

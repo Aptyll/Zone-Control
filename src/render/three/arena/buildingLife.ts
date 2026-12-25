@@ -101,7 +101,7 @@ export class BuildingLife {
       this.sites.set(s.id, site);
     }
     site.seen = this.frame;
-    const k = s.half / PLANS[s.type].half;
+    const k = s.look / PLANS[s.type].half;
     site.drop += dt;
     // an unfinished building is weaker by design, so it only burns when it has less health than its progress gives it
     const health = s.hp / (s.maxHp * (s.built ? 1 : BUILD.constructionStartHpFrac + (1 - BUILD.constructionStartHpFrac) * s.progress));
@@ -144,7 +144,7 @@ export class BuildingLife {
       last = slot;
       if (live && slot.lands > was) this.thud(plan, s.x, s.y, k, slot, 4, 7);
     }
-    this.ground(s.type, s.x, s.y, s.half, col, tone * clamp(site.shown * 8), tone * site.shown);
+    this.ground(s.type, s.x, s.y, s.look, col, tone * clamp(site.shown * 8), tone * site.shown);
     site.weld -= dt;
     if (!live || !working || site.weld > 0 || !last || !this.fx.ready) return;
     // somebody is welding the newest piece
@@ -169,7 +169,7 @@ export class BuildingLife {
       }
     }
     if (!live || !this.fx.ready) return;
-    const big = this.size(s.half);
+    const big = this.size(s.look);
     site.fire -= dt;
     if (stage === 2 && site.fire <= 0) {
       site.fire = (D.flameEvery / big) * rnd(0.6, 1.4);
@@ -217,7 +217,7 @@ export class BuildingLife {
     if (!site || site.drop >= A.seconds) {
       if (live && site && site.drop - dt < A.seconds) {
         const plan = PLANS[s.type];
-        for (const slot of plan.order) if (slot.name === 'foot') this.thud(plan, s.x, s.y, s.half / plan.half, slot, 3, 5);
+        for (const slot of plan.order) if (slot.name === 'foot') this.thud(plan, s.x, s.y, s.look / plan.half, slot, 3, 5);
       }
       return 0;
     }
@@ -237,11 +237,11 @@ export class BuildingLife {
       };
     });
     this.wrecks.push({
-      type: s.type, plan, power: s.half / BUNKER_HALF, x: s.x, y: s.y, k: s.half / plan.half, half: s.half, col, symbol: s.type === ST.Bunker ? RING_SPAWN[s.ring] : 0,
+      type: s.type, plan, power: s.look / BUNKER_HALF, x: s.x, y: s.y, k: s.look / plan.half, half: s.look, col, symbol: s.type === ST.Bunker ? RING_SPAWN[s.ring] : 0,
       tone, age: 0, falls, burst: false, puff: 0, fire: 0,
     });
     if (!this.fx.ready) return;
-    this.fx.flash(s.x, 1.6, s.y, 3.4 * this.size(s.half), 0.3, 30);
+    this.fx.flash(s.x, 1.6, s.y, 3.4 * this.size(s.look), 0.3, 30);
   }
 
   /** Draws the buildings that came down. `blocked` tells if something new stands on a spot. */
