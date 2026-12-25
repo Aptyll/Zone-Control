@@ -38,9 +38,17 @@ Every number is in `style.ts`. All of it is view-only: the simulation never know
 
 ## Portraits
 
-`python portrait.py <unit> --spp 160` in `art/forge/units` renders the console picture of a unit to `public/forge/units/portraits/<unit>.webp`. Pose, crop and camera are per unit in `SHOTS`. Each file is two squares side by side: the unit in neutral paint, and a mask of how much of each pixel takes the player's color. The browser tints it once per color, so one file serves every team and the color-blind friendly set. Render again after changing a model. The Howitzer's comes from its shipped model and baked maps, so render it again after the siege tank is rebuilt.
+`python portrait.py [unit ...] --spp 40` in `art/forge/units` renders the console pictures of the units to `public/forge/units/portraits/<unit>.webp`, each in three to four minutes on two processor cores (`--res 200 --spp 12` shows what it will look like in 20 seconds). Pose, crop and camera are per unit in `SHOTS`. Each file is two squares side by side: the unit in neutral paint, and a mask of how much of each pixel takes the player's color. The browser tints it once per color, so one file serves every team and the color-blind friendly set. Render again after changing a model. The Howitzer's comes from its shipped model and baked maps, so render it again after the siege tank is rebuilt.
 
-Buildings get the same treatment, with the same lamps and the same two squares: `npx tsx tools/building-shapes.ts /tmp/shapes` writes the shapes that the game builds in `src/render/three/arena/`, and `python portrait.py` in `art/forge/buildings` renders them to `public/forge/buildings/portraits/`. All six take about half a minute. The symbol on a bunker's roof is left out, because it depends on the tile.
+What makes them look good at 148 pixels, from many tries:
+
+- **Light.** One warm lamp high on the left like the hall's, a cool edge from behind on the other side, and very little from the front (`LAMPS`). The lamps hang relative to the picture and grow with it, so units and buildings are lit alike.
+- **Highlights stay white.** What the paint only mirrors is left out of the mask, so it keeps the color of the lamp instead of the player's. Without that the paint looks like plastic.
+- **Glass is dark** and mirrors the bright ceiling: visors and lenses are lit above and nearly black below (`PANE`).
+- **Finer models.** The units are built again with three times the segments and round bevels (`fine` in `kit.py`), so a helmet is round and every edge catches the light. The Builder also gets a face, because the brim of its hat hides the visor from close by.
+- **The face stands in the upper half**, because the name covers the lower quarter.
+
+Buildings get the same treatment, with the same lamps and the same two squares: `npx tsx tools/building-shapes.ts /tmp/shapes` writes the shapes that the game builds in `src/render/three/arena/`, and `python portrait.py` in `art/forge/buildings` renders them to `public/forge/buildings/portraits/`. All six take about three minutes. The symbol on a bunker's roof is left out, because it depends on the tile.
 
 ## Looking at them
 
@@ -57,3 +65,7 @@ Buildings get the same treatment, with the same lamps and the same two squares: 
 ## Readability from above
 
 Judge changes at play zoom (14) and fully zoomed out (about 5), on a dark floor, not in close-ups. Bodies there are 5 to 25 pixels tall, so team color has to sit on surfaces that face up. `far` in `style.ts` lifts paint and metal as the camera pulls back, and `farTint` turns bare metal to the team color on the full board. Nothing on a unit glows. Below zoom 12, `farLook` gives each type its own pattern: Trooper with a short pale rifle, Raider a clean bright chevron, Brute bright blocks around dark gaps, Sniper one long pale line (its rifle is drawn thicker there; the body keeps its size). Check it with the `types` scene of `tools/arena-shot.cjs`. Bodies darken, lose most of their team color, and never lie more than `crowd` deep in one spot. Health bar size and height are `healthBar` in `src/render/three/style.ts`; the fills are `HEALTH` in `src/render/palette.ts`.
+
+## Calm at play zoom
+
+At the player's normal zoom a soldier is about 35 pixels, and pale metal next to team paint every two pixels made a crowd sparkle. `FORGE_UNITS.calm` darkens bare metal, softens the fine relief and lets metal that faces up take some team color, so a body is one mass of color with dark limbs. It is gone when the camera is close, and skins take part of it (about 40% at zoom 14), so no skin sparkles more than the standard look. A Howitzer gets much less team color on its metal, because with as much as a soldier it looked like blue plastic.

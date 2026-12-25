@@ -4,7 +4,8 @@ that spreads at speed, two jets behind it, and a pointed painted helmet. An earl
 flock of them looked like birds."""
 import math
 from raider import BIND, CLIPS, D, HEIGHT, SOCKETS, STRIDE
-from knight import LOOK as KNIGHT, keel, plate
+from knight import LOOK as KNIGHT
+from armor import keel, plate, rail
 
 NAME = 'hussar'
 MOVES_LIKE = 'raider'
@@ -38,17 +39,6 @@ def on_shield(t, u, up=0):
 def patch(B, bone, side, us, t0, t1, up, mat):
     """Something flat that lies on the shield, from t0(u) to t1(u)."""
     B.loft(bone, [[on_shield(t0(u), u, -.004), on_shield(t0(u), u, up), on_shield(t1(u), u, up), on_shield(t1(u), u, -.004)] for u in us], mat, at=(0, 0, .024), side=side, bevel=0)
-
-
-def rail(B, bone, path, wide, z0, z1, mat, **kw):
-    """A strip with a square profile along a path."""
-    rings = []
-    for i, (x, y) in enumerate(path):
-        a, b = path[max(i - 1, 0)], path[min(i + 1, len(path) - 1)]
-        d = math.hypot(b[0] - a[0], b[1] - a[1])
-        nx, ny = (b[1] - a[1]) / d * wide / 2, -(b[0] - a[0]) / d * wide / 2
-        rings.append([(x + nx, y + ny, z0), (x + nx, y + ny, z1), (x - nx, y - ny, z1), (x - nx, y - ny, z0)])
-    B.loft(bone, rings, mat, bevel=.004, **kw)
 
 
 def wing(B, bone, s):

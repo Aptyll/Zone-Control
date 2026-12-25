@@ -24,8 +24,9 @@ Each ring is also one small step lighter than the one outside it. Every tile car
 - **Soldiers inside** are never shown. They walk in through the door, then their gun barrels come out of the slits that face the enemy, the slits light up, and shots start at the barrels (`garrison.ts`). Drawing only: range, damage and room are untouched. Your own and your allies' slits stay lit while someone is inside. An opponent's light up only while they shoot, so a garrison cannot be counted in advance.
 - **Size:** buildings are drawn to their footprint in the simulation (`s.half`), so a balance change to a size needs no art change.
 - **Leaving the bunker:** the simulation still places a new unit beside its bunker, as before. For its first second or so the unit is only *drawn* walking there, round the building, from the door (`doorWalk.ts`), so spawn rules and timing are untouched. Shots and clicks in that time use the real position.
-- **Plain first versions, waiting for proper models:** the Howitzer building site and the steam ring around the center (`src/render/steam.ts`).
+- **Plain first versions, waiting for proper models:** the Howitzer building site.
 - **Every building has one thing no other has**, so it can be told apart from the game camera without a label: supply depot, three containers under a hub with the square supply sign; sensor tower, a big dish that keeps turning; shield tower, a dome held by four claws; sentry turret, four feet and twin guns; watchtower, a cut star on its roof in its holder's color (pale while nobody holds it), the same star as in the middle of the minimap. They share the bunker's armor: dark sloped walls, ribs on the corners, one large area of team paint on top. None of them has a light that is always on.
+- **Materials:** armor plates are darker than the ribs and frames that hold them. Team paint is glossy enamel, a little brighter on the lamp's side, and the sign on a roof is let into it, with a smooth edge (`ARENA.building`).
 - **Building:** the foundation is there from the start, so the footprint is clear. Then the pieces come down one by one as the simulation's own progress reaches their turn, with welding sparks while a builder works (`buildingLife.ts`). A Howitzer comes up through its lift instead. A sentry turret has no build time, so it falls in within 0.28 seconds and can shoot at once, as before.
 - **Damage:** thin smoke under 75% health, dark smoke and a burnt hole under 50%, open fire under 25%. Smoke rises from the back edge and flames sit on the armor, so what the building is stays readable. A building the player only remembers shows its holes but never smokes, so it gives nothing away.
 - **Destroyed:** walls fall out, loose parts are thrown clear, and the wreck burns out and sinks into the floor after 14 seconds. The simulation frees the ground at once, as before, so the wreck lies low and units walk over it. A new building on the spot pushes it out early. The size of the blast follows the size of the building.
@@ -33,7 +34,8 @@ Each ring is also one small step lighter than the one outside it. Every tile car
 - **Elite bunker:** a lit edge around the roof and team-painted plates on the ribs. **Retired bunker:** door and slits are shut and it goes dark.
 - **Upgraded depot:** armored side stores with painted arrows on both sides of the hub.
 - **Howitzer building site:** a lift that brings the gun up out of a shaft as construction progresses.
-- **Center steam:** rises from a floor grate on the exact line that blocks sight (`SIGHT_BLOCK`). The grate only exists in the three.js look. Units walk over it.
+- **Center mist:** one unbroken low bank on the exact line that blocks sight (`SIGHT_BLOCK`), rising from a dark slot in the floor (`arena/mist.ts`, numbers in `ARENA.mist`). It is three thin sheets above each other that figures stick out of, so an army wades through it. It has to stay plain to see, because it marks a rule, but it must never be brighter than an army. No round puffs: they looked like smudges on glass. The Canvas 2D look still has the puffs of `src/render/steam.ts`.
+- **Keep the middle dark:** the center ring is the lightest, but only by a little. At the player's zoom most of the picture is floor, and a mid-gray one makes every team color look dull. Target: half of the pixels in a fight below about 55 of 255.
 - **No glows on units** (Noah, 2026-12-24). No light on the floor around them and no lamps on their bodies. On the full board their bare metal turns to the team color instead (`farTint` in `forge/units/style.ts`), which is what keeps armies visible there. The same goes for anything else that only repeats what is already shown: crystals have no light pool, the watchtower no turning beam, and a held tile only its thin line.
 
 ## Where it lives
@@ -71,6 +73,7 @@ The hall has one large warm lamp high on the left, a little behind the board, an
 
 Light appears only when something happens. `ThreeView.flash` (`src/render/three/flashLight.ts`) is the one shared way to throw it on the world:
 
+- Gunfire is nearly white and small. A wide orange pool turned gray armor beige, which looked like rust, and took the color out of the blue team.
 - `flash.burst(x, z, radius, col, strength, seconds)`: one event; it fades by itself.
 - `flash.add(x, z, radius, col, strength)`: this frame only, for something that burns.
 

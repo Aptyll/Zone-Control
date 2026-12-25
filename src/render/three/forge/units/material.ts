@@ -1,7 +1,7 @@
 import { MeshDepthMaterial, MeshStandardMaterial, RGBADepthPacking, Vector2, Vector3, Vector4, type IUniform } from 'three';
 import { DRESS_SOLDIER, DRESS_VERTEX, dressUniforms } from '../skins/dress';
 import type { UnitAsset } from './assets';
-import { FORGE_UNITS as F } from './style';
+import { CALM, FORGE_UNITS as F } from './style';
 
 /**
  * Skins every vertex to one bone whose matrices come from a texture, and cross-fades three poses, with
@@ -65,6 +65,8 @@ export interface UnitMaterial {
   teamGain: IUniform<number>;
   /** 0 at close zoom, 1 fully zoomed out. */
   far: IUniform<number>;
+  /** See `calm` in the style file. */
+  calm: IUniform<number>;
   /** How far bare metal has turned to the team color. */
   tint: IUniform<number>;
 }
@@ -87,6 +89,7 @@ export function unitMaterial(type: number, asset: UnitAsset, lod: number): UnitM
   const teamGain = { value: F.teamGain };
   const far = { value: 0 };
   const tint = { value: 0 };
+  const calm = { value: 0 };
   const look = F.farLook[type];
   const uniforms = {
     uFarLook: { value: new Vector4(look.paint, look.metal, look.gun, look.thick) },
@@ -94,6 +97,7 @@ export function unitMaterial(type: number, asset: UnitAsset, lod: number): UnitM
     uFar: far,
     uFarLift: { value: new Vector3(F.far.paint, F.far.metal, F.far.edgeShade) },
     uFarTint: tint,
+    uQuiet: calm,
     uBones: { value: asset.bones },
     uMask: { value: maps.mask },
     uPacked: { value: maps.normal },
@@ -123,6 +127,8 @@ export function unitMaterial(type: number, asset: UnitAsset, lod: number): UnitM
         uniform vec3 uFarLift; // paint, metal, edge shade
         varying vec4 vTeam;
         varying float vFlash;
+        uniform float uQuiet;
+        ${CALM}
         ${DRESS_SOLDIER}`)
       .replace('#include <map_fragment>', /* glsl */ `
         vec3 uM = texture2D(uMask, vMapUv).rgb;
@@ -132,15 +138,17 @@ export function unitMaterial(type: number, asset: UnitAsset, lod: number): UnitM
         vec3 tint = mix(vec3(dot(vTeam.rgb, vec3(0.3, 0.55, 0.15))), vTeam.rgb, uSaturation);
         tint = max(tint, vec3(0.0));
         Coat coat = Coat(paint * (1.0 - uM.r), uM.r, 1.0, uM.g, uM.b, vec2(0.0), vec2(0.0));
+        // before a skin goes on: from far away a skin blends back to this coat, so it calms down as well
+        coat.bare = calmed(coat.bare, tint * uTeamGain * (1.0 - uM.r), (1.0 - vGun) * ${F.calm.cover.toFixed(3)}, uQuiet, vNormal);
         vec3 bindX = dFdx(vBind), bindY = dFdy(vBind);
         if (vSkin > 0.5) dress(coat, paint, bindX, bindY);
         diffuseColor.rgb = coat.bare + paint * tint * uTeamGain * coat.shade * coat.paint;
         // zoomed out, metal takes the team color too, in a pattern of light and dark that differs per unit type
         vec3 small = mix(tint * mix(uFarLook.y, uFarLook.x, uM.r), vec3(0.85, 0.88, 0.92) * uFarLook.z, vGun);
         diffuseColor.rgb = mix(diffuseColor.rgb, small, uFarTint) * vTeam.a;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(coat.rough, 0.16, 1.0);')
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp(coat.rough + ${F.calm.rough.toFixed(3)} * uQuiet, 0.16, 1.0);`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = coat.metal;')
-      .replace('#include <normal_fragment_maps>', 'normal = bumpNormal(normal, -vViewPosition, vMapUv, uN.xy * 2.0 - 1.0);\nif (coat.tilt != vec2(0.0)) normal = bumpNormal(normal, -vViewPosition, coat.at, coat.tilt);')
+      .replace('#include <normal_fragment_maps>', `normal = bumpNormal(normal, -vViewPosition, vMapUv, (uN.xy * 2.0 - 1.0) * mix(1.0, ${F.calm.relief.toFixed(3)}, uQuiet));\nif (coat.tilt != vec2(0.0)) normal = bumpNormal(normal, -vViewPosition, coat.at, coat.tilt);`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += (vTeam.rgb * 0.6 + 0.4) * vFlash + diffuseColor.rgb * mix(uFarLift.y, uFarLift.x, uM.r) * uFar;')
       .replace('#include <aomap_fragment>', /* glsl */ `
         reflectedLight.indirectDiffuse *= uN.b;
@@ -161,5 +169,5 @@ export function unitMaterial(type: number, asset: UnitAsset, lod: number): UnitM
       .replace('#include <begin_vertex>', 'vec3 transformed = unitLean((unitSkin() * vec4(bindPoint(position), 1.0)).xyz);');
   };
   depth.customProgramCacheKey = () => 'forge-unit-depth';
-  return { body, depth, teamGain, far, tint };
+  return { body, depth, teamGain, far, tint, calm };
 }

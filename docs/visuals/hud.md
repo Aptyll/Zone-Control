@@ -18,7 +18,7 @@ The HUD is made of the same things as the arena floor: slabs of dim gray, black 
 5. **A player is an octagon** in their team color: a plain one on the small boards of the menu, and the frame of their picture where people meet, as in the lobby, the opening and the results of a match (`playerFace` in `src/collection/faces.ts`).
 6. **Rings are tiles.** Where a ring is named, draw it as its floor tile: panel color, inlaid line, dark seam (`.ring-tile`).
 7. **Form controls are ours.** Checkboxes and text fields use the well and plate colors, never the browser's look.
-8. **Type.** Rajdhani for everything. Orbitron only for the logo and the Victory or Defeat title.
+8. **Type.** Rajdhani for everything. Orbitron only for the logo and the Victory or Defeat title. Every number that changes while somebody looks at it gets `font-variant-numeric: tabular-nums`, so it stands still. Rajdhani has no such digits, so we made them from its own (`tools/digits-font.py`, `src/fonts/`).
 9. **A class name belongs to one style file.** Every style file applies to the whole game, so a second `.row` somewhere else changes yours. Give a class a name of its own (`.history-row`) or name the place first (`.my-page .row`). `tests/styles.test.ts` finds the names that two files fight over.
 
 ## Slabs
@@ -97,10 +97,14 @@ The original raises StarCraft II's alert at the left for every level [File, Base
 
 ## Icons
 
-- **Units** use the floor's symbol for the ring that makes them (`symbolCanvas`), so the board, bunker roof, tabs and selection panel all say the same thing.
+Everything in `src/ui/icons.ts` is **cut from metal**, like the slabs it stands on: solid shapes from straight lines and corners at 45 degrees on a 24 by 24 grid, with the light from the upper left. Faces toward the light take the text color around the sign, faces turned away half of it (class `d`). Thin outlines in the style of web pages looked borrowed, and got lost at small sizes.
+
+- **Units** use the outlines of the floor's symbol for the ring that makes them (`UNIT_ICONS`), so the board, bunker roof, tabs and selection panel all say the same thing. `drawUnitIcon` draws the same sign on a canvas, for the small marks of a squad.
 - **Unit portraits** (`src/ui/portraits.ts`, `.portrait`) show every kind of soldier and every building that is selected, one unit (`--u`) wide in the player's color. The picture fades into its slab, without a frame. A bunker carries the sign of its soldiers on its roof, like on the board (`buildingPicture`). How to render them: [forge-units.md](forge-units.md#portraits). A soldier whose owner chose a skin for it appears in that skin, also somebody else's (`soldierPicture` in `src/collection/look.ts`).
 - **Buildings** have pictures too (`structPicture`), rendered from the very shapes that stand on the board, so a button shows what you will get.
-- **Commands and upgrades** are line icons in `src/ui/icons.ts`, drawn on a 24 by 24 grid with one stroke width. Add an entry to `ICONS`, then map the button in `cardIcon`.
+- **Commands and upgrades**: add an entry to `ICONS` with `cut(faces in the light, faces in the shade)`, then map the button in `cardIcon`. Look at it at 28, 18 and 13 pixels: what is thinner than two units or closer together than one and a half disappears.
+- **Minerals** are one blue crystal with four sides, at the top right as well as in front of every price (`.gem`), so a new player links the two.
+- **Medals** (`src/profile/medals.ts`) follow the same rules.
 - Every command keeps its hotkey in the corner and its name below. The icon helps you find it again; the name teaches it.
 
 ## The selection panel

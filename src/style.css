@@ -3,6 +3,11 @@
  * line, and the player's own color only where something is theirs or switched on. Nothing glows.
  * Guide: docs/visuals/hud.md.
  */
+/* its digits, equally wide wherever a rule asks for tabular-nums (tools/digits-font.py) */
+@font-face { font-family: Rajdhani; font-weight: 500; font-display: swap; unicode-range: U+30-39; src: url('./fonts/digits-500.woff2') format('woff2'); }
+@font-face { font-family: Rajdhani; font-weight: 600; font-display: swap; unicode-range: U+30-39; src: url('./fonts/digits-600.woff2') format('woff2'); }
+@font-face { font-family: Rajdhani; font-weight: 700; font-display: swap; unicode-range: U+30-39; src: url('./fonts/digits-700.woff2') format('woff2'); }
+
 :root {
   --bg: #050609;
   /* plates, dark to light. Buttons and inner parts are one step lighter than the plate they sit on. */
@@ -110,8 +115,9 @@ button.slab:hover { --face: var(--face-hover); }
 }
 /* a button that says in words what it does */
 button.slab.words { display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px 0 12px; color: var(--text); font: 700 16px/1 var(--font); white-space: nowrap; }
-.icon { width: 18px; height: 18px; display: block; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.icon .f { fill: currentColor; stroke: none; }
+.icon { width: 18px; height: 18px; display: block; fill: currentColor; fill-rule: evenodd; }
+.icon .d { opacity: 0.5; }
+.icon .s { fill: none; stroke: currentColor; stroke-width: 2.6; }
 
 /* The bottom console, laid out like the original's: map, selection, 5 x 3 command card. */
 /* No bar and no shade: slabs on the battlefield. Its height is what they cover in the middle, and the camera centers above that. */
@@ -138,11 +144,12 @@ kbd {
 }
 .icon-btn:hover { background: var(--key-hover); }
 .icon-btn.off { color: var(--bad); }
-.gem, i.gem {
-  display: inline-block; width: 11px; height: 11px; transform: rotate(45deg); margin: 0 8px 0 2px;
-  background: linear-gradient(135deg, #c5e8f8 50%, var(--mineral) 50%); border-radius: 1px;
+/* one crystal with four sides, the sign of every price */
+.gem {
+  display: inline-block; width: 14px; height: 21px; margin: 0 8px 0 2px; clip-path: polygon(50% 0, 100% 43%, 50% 100%, 0 43%);
+  background: conic-gradient(at 50% 54%, #7cc4e6 0.29turn, #2f7199 0 0.5turn, #55a5ce 0 0.71turn, #c9ecfb 0);
 }
-i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
+i.gem { width: 8px; height: 12px; margin: 0 4px 0 0; vertical-align: -1px; }
 
 #clock { font: 700 19px/1 var(--font); letter-spacing: 1px; color: #fff; font-variant-numeric: tabular-nums; }
 /* No plate, like the original: just the numbers over the battlefield. Each has a slot as wide as it can get, so nothing moves when it changes. */
@@ -358,11 +365,12 @@ button:disabled { opacity: 0.45; cursor: default; }
 .goal-card:not(.foe) b { white-space: nowrap; }
 .goal-card svg { flex: 0 0 30px; width: 30px; height: 30px; color: var(--you); }
 .goal-card.foe svg { color: var(--bad); }
-.goal-card .gem { flex: 0 0 16px; width: 16px; height: 16px; margin: 0 7px; }
+.goal-card .gem { flex: none; width: 18px; height: 27px; margin: 0 7px; }
 .ring-strip { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 8px 0; font-size: 15px; color: var(--muted); }
 .ring-strip i { font-style: normal; }
 /* a tile of that ring: panel color, inlaid line, dark seam (GROUND in render/palette.ts) */
 .ring-tile { display: flex; align-items: center; gap: 7px; padding: 6px 13px; border-radius: 3px; border: 1px solid var(--seam); outline: 1px solid var(--ring-line); outline-offset: -5px; background: var(--ring); font-size: 16px; color: var(--text); }
+.ring-tile .icon { width: 26px; height: 26px; }
 .ring-tile.r0 { --ring: #23272b; --ring-line: #353b42; }
 .ring-tile.r1 { --ring: #2b2f36; --ring-line: #414851; }
 .ring-tile.r2 { --ring: #333a41; --ring-line: #525c65; }

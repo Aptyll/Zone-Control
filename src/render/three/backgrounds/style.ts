@@ -1,4 +1,4 @@
-import type { Air } from './kit';
+import type { Air, Light } from './kit';
 
 /**
  * Every look number of what stands around the board when it is seen from low down: behind the main menu and in the
@@ -28,6 +28,7 @@ export const RIG = {
     horizon: '#25303b', above: '#0a0d12', below: '#07090c', thins: 0.06, density: 0.003, tall: 60,
     glow: { color: '#4a5a68', wide: 34, high: 0.08 },
   } satisfies Air,
+  onBoard: { lamp: ['#cfe4ff', 1.3], air: ['#eef5ff', 1.0] } satisfies Light,
   radius: 400,
   height: 46,
   sides: 32,
@@ -48,6 +49,7 @@ export const TILES = {
     horizon: '#2c3742', above: '#0a0e13', below: '#07090c', thins: 0.09, density: 0.0034, tall: 60,
     glow: { color: '#5d6d78', wide: 50, high: 0.11 },
   } satisfies Air,
+  onBoard: { lamp: ['#cfe4ff', 1.25], air: ['#e6f0ff', 1.05] } satisfies Light,
   color: '#2b323b',
   lamp: '#cfe0f2',
   /** Width of a tile, the gap between two, and how far they go on from the middle of the board. */
@@ -74,6 +76,7 @@ export const STORM = {
     horizon: '#2a3540', above: '#050609', below: '#07090c', thins: 0.06, density: 0.0016, tall: 60,
     glow: { color: '#5a6a78', wide: 36, high: 0.06 },
   } satisfies Air,
+  onBoard: { lamp: ['#b9d3f2', 1.15], air: ['#d3e4fb', 1.0] } satisfies Light,
   /** How closed the clouds are, how soft their edges and how large they are. */
   cover: 0.46, soft: 0.14, size: 0.7,
   /** How fast they pass, and how fast their shape changes. */
@@ -89,6 +92,7 @@ export const ORBIT = {
     horizon: '#0c1119', above: '#04060a', below: '#04060a', thins: 0.1, density: 0, tall: 60,
     glow: { color: '#0e151e', wide: 46, high: 0.12 },
   } satisfies Air,
+  onBoard: { lamp: ['#bdd8ff', 1.45], air: ['#bccdf0', 0.8] } satisfies Light,
   stars: 0.75,
   /** A band of faint light across the sky. */
   band: '#27303d',
@@ -105,6 +109,7 @@ export const AURORA = {
     horizon: '#1d2b36', above: '#070b12', below: '#0d141b', thins: 0.1, density: 0.0011, tall: 90,
     glow: { color: '#1c3038', wide: 50, high: 0.1 },
   } satisfies Air,
+  onBoard: { lamp: ['#a8d0f2', 1.1], air: ['#c2ece4', 1.0] } satisfies Light,
   stars: 0.5,
   /** The curtains: how high over the horizon their lower edge hangs, how long they are (both as the sine of the angle), how fine their folds are and how bright they are. */
   curtains: [[0.085, 0.11, 1.0, 1.0], [0.055, 0.05, 2.1, 0.6]],
@@ -125,6 +130,7 @@ export const DUNES = {
     horizon: '#47414a', above: '#12131b', below: '#1c181d', thins: 0.12, density: 0.0013, tall: 70,
     glow: { color: '#5a463f', wide: 40, high: 0.06 },
   } satisfies Air,
+  onBoard: { lamp: ['#ffe8d6', 1.08], air: ['#f0dede', 0.95] } satisfies Light,
   sand: '#8a7b72',
   /** The sun as degrees to the right of the front and up, its size in degrees, and its color. */
   sun: { aside: -5, up: 2.9, size: 1.25, color: '#dcb594', bright: 0.62 },
@@ -142,6 +148,7 @@ export const FOREST = {
     horizon: '#212c29', above: '#0a0e0d', below: '#0a0e0c', thins: 0.2, density: 0.0036, tall: 90,
     glow: { color: '#46554e', wide: 36, high: 0.2 },
   } satisfies Air,
+  onBoard: { lamp: ['#cde8da', 1.05], air: ['#cfeada', 1.0] } satisfies Light,
   bark: '#3d3c36', moss: '#3a4736', earth: '#2c322b',
   /** Light that comes down between the trees. */
   shaft: '#b3c4b4', shafts: 0.06,
@@ -156,6 +163,7 @@ export const SEA = {
     horizon: '#15272d', above: '#22424a', below: '#081216', thins: 0.14, density: 0.0031, tall: 400,
     glow: { color: '#1b3a41', wide: 40, high: 0.3 },
   } satisfies Air,
+  onBoard: { lamp: ['#b2e6f0', 1.05], air: ['#b6e6ee', 1.05] } satisfies Light,
   steel: '#4b575e', rock: '#33464a', glass: '#5d767c',
   lamp: '#e8cf9f',
   /** The dome: radius, height of its middle over the board, ribs all around and rings up to the top, and how wide they are. */

@@ -41,11 +41,11 @@ Whoever shoots stands firm, and nobody moves it. Those behind walk around to whe
 
 `FrontRow` in `src/sim/front.ts` finds the places:
 
-1. **Straight on, if nobody who stands firm is in the way.** A soldier looks for its place four times a second, from 25 units before it is in range.
+1. **Straight on, if nobody who stands firm is in the way.** A soldier looks for its place four times a second, from 25 units before it is in range. While the place is still far away it looks less often, by half a tick for every unit that it still has to walk. In between it keeps correcting its course four times a second, past whoever stands in its way by then. (Without that they walk too far past the corner and turn back up to half again as often.)
 2. **Otherwise around them, to the closest place from which it can shoot.** It follows the outline of the row on both sides, as if it rolled along those who stand there. So it never picks a place that it cannot walk to, and a front grows at its ends, into an arc and then a ring. A wall ends the row.
 3. **Whoever is closer gets the place.** The others count it as taken and go on to the next one. A soldier changes sides only for a place that is 8 units closer, so nobody runs back and forth.
 4. **Not at any price.** In a fight it walks along the row for at most 2.5 times as far as it still has to go straight on, plus 9 units. Without a limit two armies of 60 stretched over half the board. A bunker, a turret and a Howitzer stand for a while, so there it goes all the way around.
-5. **No room: it waits behind the others.** When somebody in front falls or walks on, those who wait within 5 units look at once, and the closest one steps in.
+5. **No room: it waits behind the others,** and looks again about once a second. When somebody in front falls or walks on, the closest one within 5 units, waiting or walking, looks at once and steps in. With others right behind it, half of the gaps in a row of Troopers are closed within 0.6 seconds.
 6. **Shut in by those who shoot, it squeezes out** between them.
 
 Before and after (2026-12-25), averages of 12 fights and 6 attacks with slightly different starts:
@@ -86,15 +86,16 @@ Before and after (2026-12-25), averages of 12 fights and 6 attacks with slightly
 - **No side of the board may have an advantage.** Where a soldier stands must never decide whose turn it is. So do not go through soldiers in the order in which `SpatialHash` lists them (from the top left to the bottom right), and do not sort by x. Go by id, by distance, or along the way the group walks. Until 2026-12-25 three such places together made the army from the left win 57% of even fights: who is pushed first, how a group opens up, and which of several soldiers in the way counts. `tests/fair.test.ts` plays the same battle four times, turned by a quarter each time, and every soldier has to end up in the same place.
 - Do not turn the order in `resolveCollisions` around every tick. It is just as fair, but the soldiers of a crowd that stands then jiggle by 1.17 instead of 0.73 units per second (`siege`).
 - `Crowd` only sees who stands, not who walks. Those who walk are handled by `resolveCollisions`, which runs after everybody has moved.
-- A tick with 800 soldiers in a fight costs about 2.4 ms on a cloud computer, of which the front row takes nearly 1 ms, and one with 200 soldiers costs 0.5 ms. Measure a bundle, as the browser gets it: `tsx` alone makes small functions look much slower than they are. Only who stands is looked up, so an army on the march costs nothing extra.
+- What the largest fight costs, and what was tried to make it cheaper, is in [performance.md](../visuals/performance.md#2-frame-budget). Measure a bundle, as the browser gets it: `tsx` alone makes small functions look much slower than they are. Only who stands is looked up, so an army on the march costs nothing extra.
+- **A search for a place has to end.** In a pocket between a few soldiers who stand very close together, the outline of the row can lead around in circles, because some of them have already moved in this tick and others have not. So a search stops where it has been before. Until this was found (2026-12-25), one search in a fight of 800 took up to 900 steps and 40 ms, which is a visible hitch. A test in `tests/movement.test.ts` counts the steps.
 - **The front row must not know who comes first.** Several soldiers often want the same gap. Who gets it is decided by who is closer, never by who is asked first. And an exact tie between two ways is decided by rounding, which is different on every side of the board, so the outline is followed at exactly the touching distance, and places that others take are part of it. `tests/fair.test.ts` finds such ties.
 - A soldier who waits (`FrontRow.waits`) stands still on purpose. Whatever looks for idle or stuck soldiers has to know that.
 
 ## How to measure it
 
-`npm run movement` puts big armies into fixed situations and prints one line for each. It takes about three seconds. Run it before and after a change, and put both tables in your pull request.
+`npm run movement` puts big armies into fixed situations and prints one line for each. It takes about four seconds. Run it before and after a change, and put both tables in your pull request.
 
-A crowd is chaotic: if everybody starts half a step to the side, the last soldier arrives a second or two sooner or later. So compare averages: `npm run movement -- --repeat 8` does everything eight times, each time with slightly different starts, in about 20 seconds.
+A crowd is chaotic: if everybody starts half a step to the side, the last soldier arrives a second or two sooner or later. So compare averages: `npm run movement -- --repeat 8` does everything eight times, each time with slightly different starts, in about 25 seconds.
 
 To see it in the real game, `FRAMES=300 node tools/arena-shot.cjs <url> out send around swap friends meet attack site` films seven situations frame by frame.
 
@@ -102,9 +103,10 @@ To see it in the real game, `FRAMES=300 node tools/arena-shot.cjs <url> out send
 | --- | --- | --- |
 | straight | How long an undisturbed walk takes | |
 | half, all | When half of the army, and everybody, has stopped | Close to `straight` |
-| off | Distance of the middle of the army from the click | Under 1, for soldiers who come one by one under 3. `corner` is sent into a wall, `siege` and `clash` end in a fight |
+| off | Distance of the middle of the army from the click | Under 1, for soldiers who come one by one under 3. `corner` is sent into a wall, `siege`, `clash` and `battle` end in a fight |
 | detour | How much farther they walked than needed | A few percent |
 | stuck, worst | Seconds spent walking without getting anywhere, on average and for the unluckiest soldier | 0 |
+| turns | How often a soldier turns back by more than a right angle within a quarter of a second, for every ten seconds that it walks | Up to 0.5, in `battle` up to 0.7 |
 | pushed | How far soldiers who stand still are moved by others, per second | 0 |
 | shooting | How many stand and shoot as time goes by | As many and as soon as possible |
 

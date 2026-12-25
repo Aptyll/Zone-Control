@@ -21,9 +21,9 @@ interface Spark { x: number; y: number; z: number; vx: number; vy: number; vz: n
 interface Flash { x: number; y: number; z: number; age: number; life: number; size: number; power: number; color: Tint }
 interface Ring { x: number; z: number; radius: number; seconds: number; alpha: number; age: number }
 
-export const SMOKE = [0.105, 0.100, 0.097] as const;
-export const PALE = [0.33, 0.32, 0.31] as const;
-export const SOOT = [0.055, 0.052, 0.052] as const;
+export const SMOKE = [0.090, 0.096, 0.106] as const;
+export const PALE = [0.31, 0.32, 0.335] as const;
+export const SOOT = [0.046, 0.049, 0.056] as const;
 export const ASH = [0.17, 0.165, 0.16] as const;
 const WARM = [1.0, 0.62, 0.28] as const;
 export const EMBER = [1.0, 0.36, 0.09] as const;

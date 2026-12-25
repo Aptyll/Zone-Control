@@ -26,6 +26,8 @@ export const LOOK = {
   wreck: { burn: 0.5, seconds: 9, ash: 2.6 },
   smokeBelow: 0.5, // share of health under which the engine smokes
 
+  /** Where a shell lands: size of the packed gun's hit next to the blast of a deployed one, and width of the fireball. It stays inside the area that takes damage. */
+  hit: { packed: 0.6, fire: 4.6 },
   shell: { length: 0.5, radius: 0.085, trailEvery: 0.075 },
   scorch: { seconds: 38, fade: 12, max: 90, emberSeconds: 1.5 },
   tracks: { max: 900, spacing: 0.34, seconds: 14, alpha: 0.3 },

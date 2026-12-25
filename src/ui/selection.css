@@ -81,10 +81,10 @@
 .sel-stat b { color: #eef2f6; font-size: 18px; font-variant-numeric: tabular-nums; }
 .sel-stat i { margin-left: 3px; font-style: normal; font-weight: 700; font-size: 13px; color: var(--good); }
 .sel-stat em { display: flex; align-items: center; gap: 4px; font-style: normal; font-size: 13px; line-height: 14px; color: var(--muted); }
-.sel-stat .icon { width: 13px; height: 13px; stroke-width: 2; }
-.versus { position: absolute; left: 14px; right: 8px; bottom: 10px; display: flex; justify-content: flex-start; gap: 10px; font-size: 13px; white-space: nowrap; }
-.versus > span { display: flex; align-items: center; gap: 2px; line-height: 20px; }
-.versus :is(canvas, .icon) { display: block; width: 17px !important; height: 17px !important; color: #c6cfda; }
+.sel-stat .icon { width: 13px; height: 13px; }
+.versus { position: absolute; left: 14px; right: 8px; bottom: 10px; display: flex; justify-content: flex-start; gap: 12px; font-size: 13px; white-space: nowrap; }
+.versus > span { display: flex; align-items: center; gap: 4px; line-height: 20px; }
+.versus .icon { width: 17px; height: 17px; color: #c6cfda; }
 .sel-good { color: #9cc27a; }
 .sel-weak { color: #e08a7c; }
 

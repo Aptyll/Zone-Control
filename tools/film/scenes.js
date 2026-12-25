@@ -16,6 +16,10 @@
   const [BUNKER, DEPOT, SENSOR, SHIELD, TURRET, GUNSITE] = [0, 1, 2, 3, 4, 5];
   /** Real seconds played with all effects before a filmed moment. */
   const WARM_UP = 8;
+  /** What stands around the arena in looks from low down, see docs/visuals/backgrounds.md. */
+  const BACKGROUND = 'rig';
+  /** How far behind what the camera looks at the floor begins to sink into the haze, and where it is gone. */
+  const FADE = [130, 460];
   const mid = (tile) => (tile + 0.5) * TILE;
   const lerp = (a, b, k) => a + (b - a) * k;
   const clamp = (v) => Math.max(0, Math.min(1, v));
@@ -41,7 +45,7 @@
    * picture, as a share of its size. What a point leaves out stays as it was.
    */
   const KEYS = ['x', 'y', 'up', 'tall', 'pitch', 'yaw', 'fov', 'right', 'low'];
-  const crane = (points, { reach = 90, fade = [40, 130] } = {}) => {
+  const crane = (points, reach = 90) => {
     const full = { x: 0, y: 0, up: 1, tall: 10, pitch: 10, yaw: 0, fov: 30, right: 0, low: 0 };
     const rows = points.map(([t, p]) => [t, KEYS.map((k) => (k === 'tall' ? Math.log(Object.assign(full, p)[k]) : Object.assign(full, p)[k]))]);
     // the speed at each point is the average between its neighbors
@@ -68,7 +72,7 @@
         shift: [p.right, p.low],
         // more of the board has to be there the more of it is in the picture
         reach: reach + tall * 0.6,
-        fade: fade.map((v) => far + v + tall * 2),
+        fade: FADE.map((v) => far + v + tall * 2),
         detail: scene.size[1] / tall,
       };
     };
@@ -279,7 +283,7 @@
     scenes: {},
     draw: null,
 
-    open(name, scale, sharp) {
+    async open(name, scale, sharp) {
       const g = window.game;
       g.stop();
       g.audio = null;
@@ -298,11 +302,12 @@
       top.width = scene.size[0] * scale * sharp;
       top.height = scene.size[1] * scale * sharp;
       g.view.overlay.dpr = scale * sharp;
-      // looks from low down see further, and need sharper shadows
-      g.view.lens.far = 5000;
+      // looks from low down need sharper shadows
       g.view.light.setShadows(4096);
       g.view.models.triangleBudget *= 6;
       forLowLooks(g);
+      g.view.background(BACKGROUND);
+      await g.view.around.prepare();
       Object.defineProperty(g, 'scenic', { configurable: true, get: () => !!g.cam.shot });
       // loading takes a different time on every run, and these clocks were running meanwhile
       g.view.time = g.view.lastTime = g.view.kit.clock = 0;
@@ -405,7 +410,7 @@
     play(s) {
       const [x, y] = [mid(col), mid(row)];
       const facing = 0.9;
-      s.camera = crane([[0, { x, y, fov: 26, ...near, yaw: near.yaw - 5 }], [7, { yaw: near.yaw + 5 }]], { reach: 40, fade: [18, 70] });
+      s.camera = crane([[0, { x, y, fov: 26, ...near, yaw: near.yaw - 5 }], [7, { yaw: near.yaw + 5 }]], 40);
       s.clear();
       for (const [dx, dy] of [[0, 0], ...squad]) post(s, 0, kind, x + dx, y + dy, facing);
       for (const [dx, dy] of targets) post(s, 2, BUILDER, x + dx, y + dy, facing + Math.PI); // who never shoot back
@@ -436,7 +441,7 @@
       const before = first.x;
       s.skip(1);
       const [start, speed] = [first.x, first.x - before];
-      const move = crane([[0, { x: 0, y: y0, up: 1, tall: 3, pitch: 5, yaw: 52, fov: 26 }], [6.5, { yaw: 60 }]], { reach: 40, fade: [18, 70] });
+      const move = crane([[0, { x: 0, y: y0, up: 1, tall: 3, pitch: 5, yaw: 52, fov: 26 }], [6.5, { yaw: 60 }]], 40);
       s.camera = (t) => {
         const c = move(t);
         const x = start + speed * t;
@@ -477,7 +482,7 @@
   S.army = {
     size: [1920, 1080], seconds: 9,
     play(s) {
-      s.camera = crane([[0, { x: 100, y: 113, up: 3.7, tall: 10, pitch: 4, yaw: -8, fov: 32, low: 0.01 }], [9, { yaw: 8 }]], { reach: 70, fade: [25, 90] });
+      s.camera = crane([[0, { x: 100, y: 113, up: 3.7, tall: 10, pitch: 4, yaw: -8, fov: 32, low: 0.01 }], [9, { yaw: 8 }]], 70);
       s.clear();
       const f = Math.PI / 2;
       const line = (kinds, n, y, gap) => {
@@ -503,7 +508,7 @@
       size: [1600, 900], seconds: 1,
       play(s) {
         const [x, y] = [mid(4), mid(4)];
-        s.camera = crane([[0, { x: x + 0.05, y, up: 1.3, tall: 4.7, pitch: 6, yaw: 0, fov: 24, low: 0.06 }]], { reach: 40, fade: [10, 50] });
+        s.camera = crane([[0, { x: x + 0.05, y, up: 1.3, tall: 4.7, pitch: 6, yaw: 0, fov: 24, low: 0.06 }]], 40);
         s.clear();
         s.g.view.wear(0, Object.fromEntries(['trooper', 'raider', 'brute', 'sniper'].map((unit) => [unit, finish])));
         const f = Math.PI / 2;
@@ -524,7 +529,7 @@
     play(s) {
       const [x, y] = [mid(col), mid(row)];
       const { dx = 0, dy = 0, ...from } = near;
-      s.camera = crane([[0, { x: x + dx, y: y + dy, up: 1.4, pitch: 24, yaw: 28, fov: 24, ...from }]], { reach: 50, fade: [18, 70] });
+      s.camera = crane([[0, { x: x + dx, y: y + dy, up: 1.4, pitch: 24, yaw: 28, fov: 24, ...from }]], 50);
       s.clear();
       act(s, x, y);
       s.skip(1);

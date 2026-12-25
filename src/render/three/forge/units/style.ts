@@ -45,6 +45,16 @@ export const FORGE_UNITS = {
     [UT.Sniper]: { paint: 0.75, metal: 0.15, gun: 0.95, thick: 2.5 },
     [UT.Builder]: { paint: 1.0, metal: 0.8, gun: 0.4, thick: 1 },
   } as Record<number, { paint: number; metal: number; gun: number; thick: number }>,
+  /**
+   * At play zoom a figure is about 35 pixels, so pale metal, team paint and tiny highlights change every few pixels and a
+   * crowd sparkles. These quiet it, fully at `to` and not at all at `from` (zoom levels). `metal` is how bright bare
+   * metal stays, `cool` its hue, `relief` how much of the fine relief is left, `rough` what is added to its roughness,
+   * and `cover` how far metal that faces up turns to the team color, so each body is one mass of color with dark limbs.
+   * A Howitzer has large bare plates and would look like plastic, so it gets less.
+   * Skins take their share when they blend toward the plain coat (`calmSkins`). Skins with a shape of their own, like the
+   * Knights, take `shapes` of it, because bright steel is what makes them knights.
+   */
+  calm: { from: 42, to: 27, metal: 0.6, cool: [0.92, 0.97, 1.08], relief: 0.45, rough: 0.2, cover: 0.42, coverHowitzer: 0.16, shapes: 0.4 },
   /** Random brightness difference between units, as a fraction. */
   variation: 0.1,
   envIntensity: 1.0,
@@ -105,6 +115,22 @@ export const FORGE_UNITS = {
   /** The Raider's thrust: a short thin flame, only while it moves. */
   jet: { color: '#ff9a4a', core: '#ffe6c0', length: 0.7, width: 0.12 },
 };
+
+/** How strongly the calmer look of play zoom applies at a zoom level. */
+export function calm(zoom: number): number {
+  const c = FORGE_UNITS.calm;
+  return Math.max(0, Math.min(1, (c.from - zoom) / (c.from - c.to)));
+}
+
+const n = (v: number) => v.toFixed(4);
+
+/** Shader part shared by soldiers and Howitzers. `bare` is the metal, `team` the color it may turn to, `cover` how far, `quiet` the strength (see `calm`), `face` the surface direction in view space. */
+export const CALM = /* glsl */ `
+  vec3 calmed(vec3 bare, vec3 team, float cover, float quiet, vec3 face) {
+    float up = smoothstep(0.45, 0.85, dot(normalize(face), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+    vec3 steel = vec3(dot(bare, vec3(0.3, 0.55, 0.15))) * vec3(${FORGE_UNITS.calm.cool.map(n).join(', ')}) * ${n(FORGE_UNITS.calm.metal)};
+    return mix(bare, mix(steel, team * ${n(FORGE_UNITS.calm.metal)}, up * cover), quiet);
+  }`;
 
 /** Share of the team color that bare metal takes at a zoom level. */
 export function farTint(zoom: number): number {

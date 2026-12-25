@@ -108,8 +108,9 @@ export const FX = {
     max: 8,
     /** Seconds until the shock front reaches the edge of the blast. It stops there, so it shows the true size. */
     shock: 0.55,
-    shockFade: 0.5,
-    shockWidth: 0.03,
+    shockFade: 0.32,
+    /** Thin: it says how far the blast reached, the fire is what you look at. */
+    shockWidth: 0.012,
     shockAlpha: 0.9,
     /** How much of the front is in the color of whoever fired it. */
     shockTeam: 0.75,
@@ -136,6 +137,12 @@ export const FX = {
       stemAlpha: 0.5,
     },
   },
+
+  /**
+   * Light on smoke. The lamp of the arena is on the upper left of the screen (`from`), so that side of every puff is
+   * brighter by `side` and the other one darker, however the picture is turned.
+   */
+  smokeLight: { from: [-0.86, 0.5] as [number, number], side: 0.75, key: '#f1f1f4', keyPower: 1.12, sky: '#6b85b8', skyPower: 0.4 },
 
   /** Screen shake: pixels at strength 1, and speed of the sway. */
   shake: { pixels: 7, rate: 13 },

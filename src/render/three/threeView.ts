@@ -21,10 +21,10 @@ import { FlashLight } from './flashLight';
 import { FORGE } from './forge/flag';
 import { ArenaMap, studioLight } from './arena';
 import { FEEDBACK, SelectionPop } from '../feedback';
-import { steamPuffs } from '../steam';
 import { DoorWalk } from './arena/doorWalk';
 import { BuildingLife } from './arena/buildingLife';
 import { Garrison } from './arena/garrison';
+import { Mist } from './arena/mist';
 import { ARENA } from './arena/style';
 import { FxKit } from './combat/kit';
 import { NukeArt } from './combat/nuke';
@@ -50,7 +50,6 @@ const WARM_WAIT_MS = 4000;
 const BLACK = [0, 0, 0] as const;
 const WHITE = [1, 1, 1] as const;
 const UNIT_TYPES: UnitType[] = [UT.Trooper, UT.Raider, UT.Brute, UT.Sniper, UT.Howitzer, UT.Builder];
-const STEAM = rgb('#c8d4e4');
 /** What Howitzer shells throw up: earth in the quarry, pale grey dust off the arena floor. */
 const EARTH = { dust: [0.235, 0.195, 0.15], dirt: [0.105, 0.08, 0.06], tracks: true } as const;
 const CLEAN = { dust: [0.12, 0.13, 0.15], dirt: [0.06, 0.065, 0.075], tracks: false } as const;
@@ -104,6 +103,7 @@ export class ThreeView implements WorldView {
   private fogMesh: Mesh;
   private fogMat: ShaderMaterial;
   private fogTex: CanvasTexture | null = null;
+  private readonly mist = new Mist();
   private team: Array<[number, number, number]> = [];
   private teamLight: Array<[number, number, number]> = [];
   private world: World;
@@ -169,7 +169,7 @@ export class ThreeView implements WorldView {
     } else {
       this.light = createForgeLighting(this.gl, this.scene, ARENA, studioLight(this.gl));
       this.map = new ArenaMap(this.gl, this.scene, this.corners());
-      this.around = new Backgrounds(this.gl, this.scene, this.lens, this.map.horizon);
+      this.around = new Backgrounds(this.gl, this.scene, this.lens, this.map.horizon, this.light.sun);
     }
     this.kit = new FxKit(this.scene, FORGE ? EARTH : CLEAN, FORGE);
     this.weapons = new Weapons(this.kit);
@@ -218,6 +218,7 @@ export class ThreeView implements WorldView {
 
     this.decals.mesh.renderOrder = 1;
     this.fogMesh.renderOrder = 5;
+    this.scene.add(this.mist.mesh);
     this.sites.mesh.renderOrder = ARENA.ghost.order - 0.1;
     this.glow.mesh.renderOrder = 6;
     this.sprites.mesh.renderOrder = 7;
@@ -509,7 +510,7 @@ export class ThreeView implements WorldView {
 
     this.addCrystals(game);
     this.addWatchtower(w);
-    if (!shot) for (const p of steamPuffs(this.time)) this.sprites.add(SPRITE.Soft, p.x, p.up, p.y, p.x, p.up, p.y, p.size, STEAM, p.alpha * (1 - ARENA.fog.steam * this.overlay.fogAt(p.x, p.y)));
+    this.mist.draw(this.time, !shot);
     this.addStructures(game, dt);
     if (this.map instanceof ArenaMap && !shot) this.addSites(game, this.map);
     this.garrison?.begin();
@@ -616,9 +617,10 @@ export class ThreeView implements WorldView {
       }
       const mark = game.markOf(u);
       if (mark) {
-        const tone = mark.soft ? FEEDBACK.pointed.alpha : 1;
-        const line = Math.max(1.4 * px, 0.09) * (mark.soft ? FEEDBACK.pointed.line : 1);
-        const rr = (r + FEEDBACK.unitGap) * (mark.soft ? 1 : this.pop.scale(i, this.time));
+        const U = FEEDBACK.unit;
+        const tone = U.alpha * (mark.soft ? FEEDBACK.pointed.alpha : 1);
+        const line = Math.max(U.minPx * px, U.line) * (mark.soft ? FEEDBACK.pointed.line : 1);
+        const rr = r * U.size * (mark.soft ? 1 : this.pop.scale(i, this.time));
         this.decals.add(DECAL.Ring, x, 0.049, y, rr + px, BLACK, 0.55 * tone, 1, (line + 2 * px) / (rr + px));
         this.decals.add(DECAL.Ring, x, 0.05, y, rr, rgb(FEEDBACK[mark.kind]), tone, 1, line / rr);
       }

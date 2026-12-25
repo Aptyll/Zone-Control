@@ -156,14 +156,20 @@ const { chromium } = require('playwright');
       check('behind the soldiers, too', /Desert Dusk/.test(await text('.coll-name')) && (await shows('dunes')), await around());
       await shot('backgrounds-kept');
       await page.click('nav [data-page="home"]');
+      /** Whether the arena has the light of a match, and not that of the place it stands in. */
+      const matchLight = () => page.evaluate(() => {
+        const { around, light, scene } = window.game.view;
+        return !around || (light.sun.color.equals(around.home.lamp) && scene.environment === around.home.around);
+      });
+      check('its light falls on the soldiers', RENDERER === '2d' || !(await matchLight()));
       await play();
       const seen = await page.evaluate(() => [...(window.game.view.around?.built.values() ?? [])].some((b) => b.kit.room.visible || b.kit.ground.visible));
-      check('a match shows none of it', !seen);
+      check('a match shows none of it, and has its own light', !seen && (await matchLight()));
     },
 
     async legend() {
       // somebody who has the other legendary skins, so that the Knight Trooper is the one that is left
-      await start({ points: 700, opened: 3, owned: { 'trooper.frost': 1, 'raider.hussar': 1, 'brute.bastion': 1 }, chosen: { 'skin.trooper': 'trooper.frost' } });
+      await start({ points: 700, opened: 3, owned: { 'trooper.frost': 1, 'raider.hussar': 1, 'brute.bastion': 1, 'sniper.lancer': 1 }, chosen: { 'skin.trooper': 'trooper.frost' } });
       await page.click(`nav ${tab}`);
       check('the crate of level 5 is said to have a legendary skin', /with a legendary skin/.test(await text('.coll-level')), await text('.coll-level'));
       await page.click('.coll-level .big-btn');

@@ -124,6 +124,15 @@ const SCENES: Record<string, () => Scene> = {
     world.issue({ t: 'move', player: 4, units: enemies, x: 70, y: 138, attack: true });
     return { world, army: ids, seconds: 16, goal: [125, 138], fight: true };
   },
+  // the same with soldiers who fall, so places in the front row open all the time
+  battle: () => {
+    const world = board();
+    const ids = army(world, 0, 60, ARMY, 70, 138);
+    const enemies = army(world, 4, 60, ARMY, 125, 138);
+    world.issue({ t: 'move', player: 0, units: ids, x: 125, y: 138, attack: true });
+    world.issue({ t: 'move', player: 4, units: enemies, x: 70, y: 138, attack: true });
+    return { world, army: [...ids, ...enemies], seconds: 24, goal: [97.5, 138], fight: true };
+  },
 };
 
 interface Track {
@@ -134,6 +143,9 @@ interface Track {
   stuck: number;
   /** Where it was half a second ago. */
   trail: Array<[number, number]>;
+  /** Where it was heading a quarter of a second ago. */
+  vx: number;
+  vy: number;
 }
 
 /** One line of the table. Times are seconds, `Infinity` for never. */
@@ -146,6 +158,7 @@ interface Result {
   detour: number;
   stuck: number;
   worst: number;
+  turns: number;
   pushed: number;
   /** How many shoot, every four seconds. */
   shooting: number[];
@@ -153,6 +166,7 @@ interface Result {
 
 const mean = (list: number[]) => list.reduce((sum, v) => sum + v, 0) / (list.length || 1);
 const HALF_SECOND = SIM_HZ / 2;
+const QUARTER_SECOND = SIM_HZ / 4;
 
 function run(name: string): Result {
   const { world, army: ids, seconds, goal, fight, onTick } = SCENES[name]();
@@ -160,6 +174,8 @@ function run(name: string): Result {
   const shooting: number[] = [];
   let pushed = 0;
   let standing = 0;
+  let turns = 0;
+  let walking = 0;
   for (let t = 1; t <= seconds * SIM_HZ; t++) {
     onTick?.();
     world.step();
@@ -167,14 +183,21 @@ function run(name: string): Result {
     let shooters = 0;
     for (const id of ids) {
       const u = world.units[id];
-      const k = tracks.get(u) ?? { startX: u.px, startY: u.py, walked: 0, stoppedAt: Infinity, stuck: 0, trail: [] };
+      if (!u.alive) continue;
+      const k = tracks.get(u) ?? { startX: u.px, startY: u.py, walked: 0, stoppedAt: Infinity, stuck: 0, trail: [], vx: 0, vy: 0 };
       tracks.set(u, k);
       const moved = Math.hypot(u.x - u.px, u.y - u.py);
       k.walked += moved;
       k.stoppedAt = u.order !== Order.Idle ? Infinity : Math.min(k.stoppedAt, t / SIM_HZ);
       k.trail.push([u.x, u.y]);
       const then = k.trail.length > HALF_SECOND ? k.trail.shift() : undefined;
+      if (t % QUARTER_SECOND === 0) {
+        if (k.vx * u.vx + k.vy * u.vy < 0) turns++;
+        k.vx = u.vx;
+        k.vy = u.vy;
+      }
       if (u.vx || u.vy) {
+        walking++;
         if (then && Math.hypot(u.x - then[0], u.y - then[1]) < world.unitSpeed(u.owner, u.type) * 0.5 * 0.25) k.stuck += DT;
       } else {
         pushed += moved * SIM_HZ;
@@ -196,6 +219,7 @@ function run(name: string): Result {
     detour: 100 * (mean(all.map(([u, k]) => k.walked / Math.max(1, Math.hypot(u.x - k.startX, u.y - k.startY)))) - 1),
     stuck: mean(all.map(([, k]) => k.stuck)),
     worst: Math.max(...all.map(([, k]) => k.stuck)),
+    turns: turns / ((walking || 1) / SIM_HZ / 10),
     pushed: pushed / (standing || 1),
     shooting,
   };
@@ -215,6 +239,7 @@ function line(name: string, runs: Result[]): string {
     `${of('detour') < 0 ? '' : '+'}${of('detour').toFixed(1)}%`,
     `${of('stuck').toFixed(2)} s`,
     `${of('worst').toFixed(1)} s`,
+    of('turns').toFixed(1),
     of('pushed').toFixed(2),
   ];
   const shooting = runs[0].shooting.map((_, i) => `${Math.round(mean(runs.map((r) => r.shooting[i])))} at ${4 * (i + 1)} s`);
@@ -227,7 +252,7 @@ const repeat = at < 0 ? 1 : Number(args.splice(at, 2)[1]);
 if (!(repeat >= 1)) throw new Error('--repeat needs a number, such as --repeat 8');
 const unknown = args.filter((n) => !SCENES[n]);
 if (unknown.length) throw new Error(`no such scene: ${unknown.join(', ')}. There are ${Object.keys(SCENES).join(', ')}`);
-console.log(row(['scene', 'straight', 'half', 'all', 'off', 'detour', 'stuck', 'worst', 'pushed']));
+console.log(row(['scene', 'straight', 'half', 'all', 'off', 'detour', 'stuck', 'worst', 'turns', 'pushed']));
 for (const name of args.length ? args : Object.keys(SCENES)) {
   const runs = Array.from({ length: repeat }, (_, i) => {
     const rng = new Rng(i);

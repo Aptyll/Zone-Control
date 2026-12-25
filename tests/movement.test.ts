@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SIM_HZ, ST, UNIT_STATS, UT, type UnitType } from '../src/config';
+import { stressScenario } from '../src/perf/stress';
 import { Order, type Unit } from '../src/sim/entities';
 import { World } from '../src/sim/world';
 
@@ -409,9 +410,11 @@ describe('the front row', () => {
     const row = shooting(w, ids);
     const behind = ids.filter((id) => !row.includes(id));
     const away = (id: number) => Math.min(...behind.map((v) => farFrom(w, id, w.units[v].x, w.units[v].y)));
-    w.killUnit(w.units[row.reduce((a, b) => (away(a) < away(b) ? a : b))], 1);
+    const { id, x, y } = w.units[row.reduce((a, b) => (away(a) < away(b) ? a : b))];
+    w.killUnit(w.units[id], 1);
     run(w, 1.5);
-    expect(shooting(w, ids).length).toBe(row.length);
+    expect(shooting(w, ids).length).toBeGreaterThanOrEqual(row.length);
+    expect(shooting(w, ids).some((v) => farFrom(w, v, x, y) < 1)).toBe(true);
   });
 
   it('forms along a row of bunkers without anybody running back and forth', () => {
@@ -449,6 +452,29 @@ describe('the front row', () => {
       expect(Math.max(...idle.values())).toBeLessThan(SIM_HZ);
     }
     expect(shooting(w, [...ids, ...foes]).length).toBeGreaterThan(10);
+  });
+
+  it('is never searched in circles, not even in the largest fight', () => {
+    const scene = stressScenario(800);
+    const w = new World({ seed: 7, humanPlayer: true, mode: scene.mode });
+    scene.setupWorld!(w);
+    const front = w['front'];
+    const [look, next] = [front.look.bind(front), front['next'].bind(front)];
+    let steps = 0;
+    let most = 0;
+    front['next'] = (...args) => (steps++, next(...args));
+    front.look = (...args) => {
+      steps = 0;
+      look(...args);
+      most = Math.max(most, steps);
+    };
+    for (let i = 0; i < 4 * SIM_HZ; i++) {
+      w.step();
+      scene.afterStep!(w);
+      w.events.length = 0;
+    }
+    expect(most).toBeGreaterThan(20);
+    expect(most).toBeLessThan(150); // once around the largest front, from one soldier to the next
   });
 
   it('has nobody asleep behind it: when the fight is over they notice the next enemy at once', () => {

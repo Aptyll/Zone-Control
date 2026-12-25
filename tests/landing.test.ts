@@ -88,6 +88,16 @@ describe('the landing page', () => {
     expect(fill('%SKINS%')).toBe(String(ITEMS.filter((i) => unitOf(i.slot)).length));
   });
 
+  it('has the colors of the game, so that nothing changes color behind the button', () => {
+    const colors = (file: string) => new Map([...readFileSync(file, 'utf8').match(/:root \{([\s\S]*?)\n\}/)![1].matchAll(/--([\w-]+): (#[0-9a-f]{6});/g)].map((m) => [m[1], m[2]]));
+    const [page, hud] = [colors('src/landing/style.css'), colors('src/style.css')];
+    const shared = [...page.keys()].filter((name) => hud.has(name));
+    expect(shared).toContain('you');
+    for (const name of shared) expect([name, page.get(name)]).toEqual([name, hud.get(name)]);
+    // the name while the game loads, and the button of the page for wrong addresses
+    for (const other of [game, missing]) expect(other).toContain(hud.get('you'));
+  });
+
   it('stays out of search engines, like the game, until Noah launches it', () => {
     for (const page of [landing, game, missing]) expect(page).toContain('<meta name="robots" content="noindex" />');
   });

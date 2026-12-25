@@ -5,14 +5,13 @@ import { MAP, SIGHT_BLOCK, TILE } from '../../../config';
 import { Rng } from '../../../sim/rng';
 import { SYMBOLS, SYMBOL, symbolCanvas } from '../../symbols';
 import type { Shot } from '../../camera';
+import { toLamp } from './pieces';
 import { ARENA } from './style';
 
 const F = ARENA.floor;
 const V = ARENA.vent;
 const N = MAP.tiles;
 const f = (v: number) => v.toFixed(4);
-/** Which way the lamp is, seen from above. */
-const toLamp = (([x, , z]) => [x / Math.hypot(x, z), z / Math.hypot(x, z)])(ARENA.sun.from);
 
 /** Behind each bay the corner of the board is cut off: this far out from the middle of the bay, as a share of half its width. */
 const CUT = 1.54;
@@ -266,13 +265,11 @@ const PAINT = /* glsl */ `
     c += base * (pat * uLineLift[r] + mark * uSymbolLift[r]);
     c *= 1.0 - ${f(F.cut.dark)} * under;
     gSheen *= mix(1.0, ${f(F.sheen.inlay)}, max(pat, mark)) * (1.0 - 0.6 * under);
-    // the grate under the steam curtain, on the exact line that blocks sight
+    // the slot under the mist, on the exact line that blocks sight
     vec2 vq = P - ${f(MAP.size / 2)};
     float vd = abs(max(abs(vq.x), abs(vq.y)) - ${f(SIGHT_BLOCK.half)});
-    float va = abs(vq.x) > abs(vq.y) ? vq.y : vq.x;
     float vent = clamp((${f(V.half)} - vd) / uPx + 0.5, 0.0, 1.0);
     c = mix(c, base * ${f(V.dark)}, vent);
-    c += base * ${f(V.rim)} * max(ln(vd - ${f(V.half)}, 0.05), vent * ln(rep(va, ${f(V.slats)}), 0.09));
     // the machined edge of the tile: bright where it faces the lamp, dark where it turns away
     vec2 n = abs(q.x) > abs(q.y) ? vec2(sign(q.x), 0.0) : vec2(0.0, sign(q.y));
     float facing = -dot(n, LIT) * 1.4142;

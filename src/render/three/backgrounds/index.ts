@@ -1,10 +1,11 @@
-import { Color, Vector2, Vector3, type Camera, type Scene, type Texture, type WebGLRenderer } from 'three';
+import { Color, Vector2, Vector3, type Camera, type DirectionalLight, type Scene, type Texture, type WebGLRenderer } from 'three';
 import { screenShake } from '../../../settings/list';
 import type { Shot } from '../../camera';
+import { studioLight } from '../arena';
 import { aurora } from './aurora';
 import { dunes } from './dunes';
 import { forest } from './forest';
-import { Kit, MID, type Air } from './kit';
+import { Kit, MID, type Air, type Light } from './kit';
 import { noisePicture } from './noise';
 import { orbit } from './orbit';
 import { rig } from './rig';
@@ -16,19 +17,20 @@ import { tiles } from './tiles';
 /** Puts a background together. Returns what has to be done before each picture, if anything. */
 type Build = (kit: Kit) => ((eye: Vector3, time: number) => void) | void;
 
-const PLANS: Record<BackgroundName, [air: Air, radius: number, build: Build]> = {
-  rig: [RIG.air, RIG.radius, rig],
-  tiles: [TILES.air, Infinity, tiles],
-  storm: [STORM.air, Infinity, storm],
-  orbit: [ORBIT.air, Infinity, orbit],
-  aurora: [AURORA.air, Infinity, aurora],
-  dunes: [DUNES.air, Infinity, dunes],
-  forest: [FOREST.air, Infinity, forest],
-  sea: [SEA.air, Infinity, sea],
+const PLANS: Record<BackgroundName, [style: { air: Air; onBoard: Light }, radius: number, build: Build]> = {
+  rig: [RIG, RIG.radius, rig],
+  tiles: [TILES, Infinity, tiles],
+  storm: [STORM, Infinity, storm],
+  orbit: [ORBIT, Infinity, orbit],
+  aurora: [AURORA, Infinity, aurora],
+  dunes: [DUNES, Infinity, dunes],
+  forest: [FOREST, Infinity, forest],
+  sea: [SEA, Infinity, sea],
 };
 
 interface Built {
   kit: Kit;
+  light: Light;
   radius: number;
   before?: (eye: Vector3, time: number) => void;
   /** Whether the graphics card has all of its shaders. */
@@ -51,10 +53,15 @@ export class Backgrounds {
   private first: Shot | null = null;
   private readonly eye = new Vector3();
   private readonly dark: Color;
+  /** The light of a match: the lamp, and what comes from all around. */
+  private readonly home: { lamp: Color; around: Texture | null };
+  /** The same in the place that was shown last. */
+  private away: { of: Built; lamp: Color; around: Texture; dispose(): void } | null = null;
 
-  /** `horizon` is the color that the far end of the board sinks into. */
-  constructor(private readonly gl: WebGLRenderer, private readonly scene: Scene, private readonly camera: Camera, private readonly horizon: Color) {
+  /** `horizon` is the color that the far end of the board sinks into, and `sun` the lamp over the board. */
+  constructor(private readonly gl: WebGLRenderer, private readonly scene: Scene, private readonly camera: Camera, private readonly horizon: Color, private readonly sun: DirectionalLight) {
     this.dark = horizon.clone();
+    this.home = { lamp: sun.color.clone(), around: scene.environment };
   }
 
   /** Shows another one, as soon as it is there. */
@@ -67,16 +74,17 @@ export class Backgrounds {
     const next = this.get(this.wanted);
     await next.ready;
     this.change(next);
+    this.lightOf(next);
     next.kit.uniforms.uShown.value = 1;
   }
 
   private get(name: BackgroundName): Built {
     let b = this.built.get(name);
     if (!b) {
-      const [air, radius, build] = PLANS[name];
+      const [{ air, onBoard }, radius, build] = PLANS[name];
       const kit = new Kit(air, (this.noise ??= noisePicture(this.gl)));
       const before = build(kit) ?? undefined;
-      const made: Built = { kit, radius, before, isReady: false, ready: Promise.resolve() };
+      const made: Built = { kit, light: onBoard, radius, before, isReady: false, ready: Promise.resolve() };
       const { room, ground } = kit;
       room.visible = ground.visible = false;
       this.scene.add(room, ground);
@@ -110,6 +118,24 @@ export class Backgrounds {
     this.first = shot;
   }
 
+  /** The light of a place. Making it takes a moment, so the last one is kept for the way back from a match. */
+  private lightOf(place: Built): { lamp: Color; around: Texture } {
+    if (this.away?.of !== place) {
+      this.away?.dispose();
+      const [lamp, air] = [place.light.lamp, place.light.air].map(([color, power]) => new Color(color).multiplyScalar(power));
+      const { map, dispose } = studioLight(this.gl, lamp, air);
+      this.away = { of: place, lamp: lamp.multiply(this.home.lamp), around: map, dispose };
+    }
+    return this.away;
+  }
+
+  /** Lights the board and everybody on it like the place they stand in, or as in a match. */
+  private shine(place: Built | null): void {
+    const { lamp, around } = place ? this.lightOf(place) : this.home;
+    this.scene.environment = around;
+    this.sun.color.copy(this.home.lamp).lerp(lamp, place?.kit.uniforms.uShown.value ?? 1);
+  }
+
   /** Before each picture. `shot` is null while the camera looks down from above. */
   update(shot: Shot | null, time: number, dt: number): void {
     if (shot) {
@@ -120,6 +146,7 @@ export class Backgrounds {
     if (!now) return;
     now.kit.room.visible = now.kit.ground.visible = !!shot;
     if (!shot) {
+      if (this.first) this.shine(null);
       this.first = null;
       return;
     }
@@ -128,6 +155,7 @@ export class Backgrounds {
     const t = screenShake.value ? time : PLACE.still;
     u.uTime.value = t;
     u.uShown.value = Math.min(1, u.uShown.value + dt / PLACE.fadeIn);
+    this.shine(now);
     u.uTall.value = this.gl.domElement.height;
     u.uPixel.value = this.gl.getPixelRatio();
     this.horizon.set(now.kit.air.horizon).lerp(this.dark, 1 - u.uShown.value);

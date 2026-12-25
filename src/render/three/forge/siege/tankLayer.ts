@@ -3,7 +3,7 @@ import {
   type Material, type WebGLProgramParametersWithUniforms,
 } from 'three';
 import type { HowitzerAsset } from './asset';
-import { FORGE_UNITS, farTint } from '../units/style';
+import { CALM, FORGE_UNITS, calm, farTint } from '../units/style';
 import { SHADOW_LAYER } from '../../style';
 import { DRESS_HOWITZER, DRESS_VERTEX, dressUniforms } from '../skins/dress';
 import { LOOK } from './look';
@@ -132,6 +132,7 @@ export class TankLayer {
   private n = 0;
   readonly material: MeshStandardMaterial;
   private farTint = { value: 0 };
+  private calm = { value: 0 };
 
   constructor(asset: HowitzerAsset, readonly capacity: number, turretX: number) {
     const make = (size: number) => {
@@ -154,6 +155,7 @@ export class TankLayer {
       uCradle: { value: asset.cradle },
       uTurretX: { value: turretX },
       uFarTint: this.farTint,
+      uQuiet: this.calm,
       ...dressUniforms(),
     };
     const vertex = (s: WebGLProgramParametersWithUniforms) => {
@@ -172,7 +174,7 @@ export class TankLayer {
     mat.onBeforeCompile = (s) => {
       vertex(s);
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vTint;\nvarying vec3 vLook;\nvarying vec3 vRaw;\nuniform float uFarTint;' + ASH + DRESS_HOWITZER)
+        .replace('#include <common>', '#include <common>\nvarying vec3 vTint;\nvarying vec3 vLook;\nvarying vec3 vRaw;\nuniform float uFarTint;\nuniform float uQuiet;' + CALM + ASH + DRESS_HOWITZER)
         .replace('#include <map_fragment>', /* glsl */ `
           float left = ash();
           if (left < 0.0) discard;
@@ -182,12 +184,13 @@ export class TankLayer {
           vec3 tone = max(mix(vec3(grey), vTint, ${P.saturation.toFixed(3)}), 0.0) * ${P.gain.toFixed(3)};
           vec3 orm = texture2D(roughnessMap, vMapUv).rgb;
           Coat coat = Coat(skin.rgb * (1.0 - paint), paint, 1.0, orm.g, orm.b, vec2(0.0), vec2(0.0));
+          coat.bare = calmed(coat.bare, tone * 1.9 * (1.0 - paint), ${FORGE_UNITS.calm.coverHowitzer.toFixed(3)}, uQuiet, vNormal);
           vec3 bindX = dFdx(vBind), bindY = dFdy(vBind);
           if (vSkin > 0.5) dress(coat, skin.rgb, bindX, bindY);
           diffuseColor.rgb = coat.bare + skin.rgb * tone * 1.9 * coat.shade * coat.paint;
           diffuseColor.rgb = mix(diffuseColor.rgb, vTint * mix(${FORGE_UNITS.farTint.metal.toFixed(2)}, 1.0, paint), uFarTint) * vLook.y;
           diffuseColor.rgb = mix(diffuseColor.rgb, ${v3(P.burnt)} + skin.rgb * 0.05, min(vLook.z, 1.0));`)
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = coat.rough;')
+        .replace('#include <roughnessmap_fragment>', `float roughnessFactor = min(coat.rough + ${FORGE_UNITS.calm.rough.toFixed(3)} * uQuiet, 1.0);`)
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = coat.metal;')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (coat.tilt != vec2(0.0)) normal = bumpNormal(normal, -vViewPosition, coat.at, coat.tilt);')
         .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += ${v3(LOOK.ember)} * 0.10 * smoothstep(0.035, 0.0, left);`);
@@ -251,6 +254,7 @@ export class TankLayer {
   /** `density` is physical pixels per world unit; it picks the detail level for the whole layer. */
   end(density: number, zoom: number): void {
     this.farTint.value = farTint(zoom);
+    this.calm.value = calm(zoom);
     const L = LOOK.lod;
     const level = density >= L.near && this.n <= L.maxNear ? 0 : density >= L.mid ? 1 : 2;
     const drawn = Math.min(this.meshes.length - 1, level + this.lodShift);
