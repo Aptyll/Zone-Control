@@ -79,7 +79,7 @@ export class Input {
    */
   private press: { x: number; y: number; sx: number; sy: number; hit: boolean; dragged: boolean } | null = null;
   /** The mouse is over the board, not over the console or outside the window. */
-  private overBoard = false;
+  overBoard = false;
   private cursor = '';
   mode: Mode = { kind: 'normal' };
   /** Shift has kept the current order going for another target. */

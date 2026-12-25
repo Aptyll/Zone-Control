@@ -55,7 +55,7 @@ export interface WorldView {
   animates?(type: UnitType): boolean;
   /** How far a soldier or a building reaches up the screen from the ground it stands on, in world units. Clicks follow the picture. */
   unitRise(type: UnitType): number;
-  roofRise(s: Structure): number;
+  roofRise(s: Pick<Structure, 'type' | 'look'>): number;
 }
 
 /** Only for the picture, as a camera offset in world units: applied before drawing and removed after. Shaking, and room for the settings. */

@@ -32,6 +32,8 @@ export const FEEDBACK = {
    * stays. Soldiers within `together` share one line, stops within `same` one dot.
    */
   plan: { alpha: 0.75, line: 0.13, minPx: 1.3, dash: [0.7, 0.5], speed: 1.6, dot: 0.32, minDot: 3, cross: 1.8, stays: 3, together: 12, same: 2 },
+  /** What stands over a building that is being placed: the colors of the words, and their distance to the roof in HUD pixels. */
+  placing: { text: '#ffffff', no: '#ff9c9c', gap: 8 },
   upgrade: { seconds: 1.1, chevrons: 3, rise: 2.3, width: 3.4, minPx: 14, /** Upgrades can be bought many times a second; a bunker shows one at a time. */ everySeconds: 1.5 },
 };
 

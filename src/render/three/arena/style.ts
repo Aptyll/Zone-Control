@@ -73,6 +73,13 @@ export const ARENA = {
   /** Brightness of the gem over the watchtower on the old quarry map, with and without a holder. */
   towerGem: { held: 1.3, neutral: 0.55 },
 
+  /**
+   * A building that is not there yet: the one at the mouse, or a planned one. `tint` is how much of its own color gives
+   * way to the one color it gets, `base` how bright that is in the shade and `shine` how much light adds. `alpha` at the
+   * mouse and `planned` are how solid it is. `order` puts it above the fog.
+   */
+  ghost: { tint: 0.62, base: 0.08, shine: 2.1, alpha: 0.7, planned: 0.56, order: 5.3 },
+
   /** How fast a sensor tower's dish turns, radians per second. */
   dishTurn: 0.7,
   /** A sentry turret falls from `height` for `seconds`. It can shoot at once, so this has to be short. Its head jumps back by `kick` with each shot. */

@@ -1,13 +1,15 @@
 import {
-  CRYSTALS, MAP, NUKE, RING_NAMES, RING_SPAWN, SENSOR, SHIELD, SIEGE, SIM_HZ, ST, STRUCT_STATS, TILE, TURRET, UNIT_STATS,
+  CRYSTALS, MAP, NUKE, RING_NAMES, RING_SPAWN, SENSOR, SHIELD, SIEGE, SIM_HZ, ST, STRUCT_STATS, TILE, TURRET, UNIT_STATS, type StructType,
 } from '../config';
+import { uiScale } from '../settings/uiScale';
 import { World } from '../sim/world';
+import { words } from '../team/draw';
 import { RING_HALF, bayAt, bayRect, ringAt, tileRing } from '../sim/map';
-import type { Structure } from '../sim/entities';
+import { Structure } from '../sim/entities';
 import { WATCHTOWER_RADIUS } from '../sim/map';
 import type { Game } from '../game';
 import type { Camera } from './camera';
-import { FEEDBACK, strokeMark, traceCorners, type Mark } from './feedback';
+import { FEEDBACK, MARKS, strokeMark, traceCorners, type Mark } from './feedback';
 import { FOG_VIEW, GROUND, TEAM, TEAM_DARK, TEAM_LIGHT, cornerColor, healthColor, rgba } from './palette';
 import { drawPlans } from './plans';
 import { traceUnitShape } from './shapes';
@@ -31,6 +33,8 @@ export class Renderer {
   fogCanvas: HTMLCanvasElement | null = null;
   /** How far below its usual place the count of soldiers in a bunker is written, in world units. */
   countDrop = 0;
+  /** False when the view below shows the buildings to come itself. */
+  sites = true;
 
   /** `overlay` makes the canvas transparent so it can sit on top of another renderer. */
   constructor(canvas: HTMLCanvasElement, world: World, overlay = false) {
@@ -258,14 +262,14 @@ export class Renderer {
     ctx.setLineDash([]);
   }
 
-  drawStructure(cam: Camera, s: Structure, opts: { mark: Mark | null; remembered?: boolean; spawnFrac?: number }): void {
+  drawStructure(cam: Camera, s: Structure, opts: { mark: Mark | null; remembered?: boolean; spawnFrac?: number; site?: boolean }): void {
     const ctx = this.ctx;
     const z = cam.zoom;
     const sx = cam.sx(s.x);
     const sy = cam.sy(s.y);
     const hs = s.look * z;
     const col = TEAM[s.owner];
-    const alphaMul = opts.remembered ? 0.45 : s.retired ? 0.65 : 1;
+    const alphaMul = opts.remembered || opts.site ? 0.45 : s.retired ? 0.65 : 1;
     ctx.globalAlpha = alphaMul;
     if (opts.mark) {
       ctx.beginPath();
@@ -359,10 +363,19 @@ export class Renderer {
       ctx.fillRect(sx - hs, sy + hs + 0.4 * z, w * s.progress, Math.max(3, 0.35 * z));
     }
     // health bar: always for bunkers, otherwise when damaged
-    if (s.type === ST.Bunker || s.hp < s.maxHp) {
+    if ((s.type === ST.Bunker && !opts.site) || s.hp < s.maxHp) {
       this.healthBar(sx, sy - hs - Math.max(6, 0.7 * z), 2 * hs, Math.max(3, 0.4 * z), s.hp / s.maxHp, col);
     }
     ctx.globalAlpha = 1;
+  }
+
+  /** A building that does not stand yet: its own picture, but see-through. */
+  private drawSite(cam: Camera, type: StructType, x: number, y: number, owner: number, mark: Mark | null = null): void {
+    const { size, look = size, hp } = STRUCT_STATS[type];
+    const s = new Structure(-1, owner, type, x, y, size / 2, hp, true);
+    s.look = look / 2;
+    s.ring = ringAt(x, y);
+    this.drawStructure(cam, s, { mark, site: true });
   }
 
   drawCrystals(cam: Camera, world: World, visible: (x: number, y: number) => boolean): void {
@@ -408,6 +421,7 @@ export class Renderer {
     const ctx = this.ctx;
     const w = game.world;
     const z = cam.zoom;
+    if (this.sites) for (const s of game.planned()) this.drawSite(cam, s.type, s.x, s.y, s.owner);
     drawPlans(ctx, cam, game, this.time);
     // how many soldiers shoot from inside each of the player's bunkers
     if (z >= 7) {
@@ -617,6 +631,7 @@ export class Renderer {
     const [mx, my] = game.input.mouseWorld();
     this.drawSiegeRange(cam, game);
     if (mode.kind === 'build') {
+      if (!game.input.overBoard) return;
       const type = mode.struct;
       const { x, y, builder, err } = game.placement(type, mx, my);
       const half = STRUCT_STATS[type].size / 2;
@@ -634,33 +649,21 @@ export class Renderer {
         ctx.arc(cam.sx(x), cam.sy(y), r, 0, Math.PI * 2);
         ctx.stroke();
       }
-      ctx.fillStyle = rgba(col, 0.18);
-      ctx.strokeStyle = col;
-      ctx.lineWidth = 2;
-      ctx.fillRect(cam.sx(x - half), cam.sy(y - half), 2 * half * z, 2 * half * z);
-      ctx.strokeRect(cam.sx(x - half), cam.sy(y - half), 2 * half * z, 2 * half * z);
-      // label
+      if (this.sites) {
+        this.drawSite(cam, type, x, y, game.focus, ok ? MARKS.firm.go : MARKS.firm.attack);
+        ctx.fillStyle = rgba(col, 0.25);
+        ctx.fillRect(cam.sx(x - half), cam.sy(y - half), 2 * half * z, 2 * half * z);
+      }
+      // why it cannot stand here, or what a bunker will make. The other buildings speak for themselves
       const ring = ringAt(x, y);
-      const label = !ok ? err : type === ST.Bunker
-        ? `${RING_NAMES[ring]}: spawns ${UNIT_STATS[RING_SPAWN[ring]].plural}`
-        : STRUCT_STATS[type].name;
-      ctx.font = '700 15px Rajdhani, system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'bottom';
-      const tx = cam.sx(x);
-      const ty = cam.sy(y - half) - 8;
-      const tw = ctx.measureText(label).width + 16;
-      ctx.fillStyle = 'rgba(5,10,20,0.85)';
-      ctx.fillRect(tx - tw / 2, ty - 20, tw, 22);
-      ctx.fillStyle = ok ? '#e6fff0' : '#ffb3b3';
-      ctx.fillText(label, tx, ty);
-      if (type === ST.Bunker && ok) {
+      const label = err || (type === ST.Bunker ? `${RING_NAMES[ring]}: spawns ${UNIT_STATS[RING_SPAWN[ring]].plural}` : '');
+      if (label) {
+        const look = (STRUCT_STATS[type].look ?? STRUCT_STATS[type].size) / 2;
+        const up = (look + FEEDBACK.buildingGap) * game.cam.ky + game.view.roofRise({ type, look });
+        const u = uiScale();
         ctx.save();
-        ctx.translate(cam.sx(x), cam.sy(y));
-        ctx.beginPath();
-        traceUnitShape(ctx, RING_SPAWN[ring], 0, 0, half * z * 0.38, -Math.PI / 2);
-        ctx.fillStyle = rgba(TEAM[game.focus], 0.7);
-        ctx.fill();
+        ctx.scale(u, u / game.cam.ky); // upright, on a board that may be tilted
+        words(ctx, game.cam.sx(x) / u, (game.cam.sy(y) - up * z) / u - FEEDBACK.placing.gap, 0, [[label, ok ? FEEDBACK.placing.text : FEEDBACK.placing.no]]);
         ctx.restore();
       }
     } else if (mode.kind === 'nuke') {

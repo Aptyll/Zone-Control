@@ -215,12 +215,20 @@ const PARTS = {
     const spots = [];
     for (const [dx, dy] of [[0.4, 0.4], [24.6, 0.4], [24.6, 24.6], [0.4, 24.6], [12, 0.4], [12.5, 12.5]]) spots.push(await hover(dx, dy));
     check('a bunker fits wherever the mouse is on a free tile, and stays under the mouse', spots.every(inside), spots);
+    // how many see-through buildings the 3D look shows; the 2D one has no such thing to ask
+    const ghosts = () => page.evaluate(() => { const l = window.game.view.map?.ghosts?.[0]; return l ? l.mesh.count : null; });
+    const n = await ghosts();
+    if (n !== null) {
+      await page.mouse.move(640, 700); await page.waitForTimeout(60);
+      check('the building itself stands there, and only while the mouse is on the board', n === 1 && await ghosts() === 0, n);
+    }
     const want = await hover(24.6, 24.6);
     await click(x + 24.6, y + 24.6);
     const s = await page.evaluate(() => {
       const g = window.game; const b = g.world.units[g.selectedBuilders()[0]];
       return { mode: g.input.mode.kind, site: g.world.plannedBy(b).map((p) => [p.x, p.y]) };
     });
+    if (n !== null) check('and it stays there until the Builder comes', await ghosts() === 1, await ghosts());
     check('a click builds exactly where the preview stood', s.mode === 'normal' && s.site.length === 1 && s.site[0][0] === want.x && s.site[0][1] === want.y, [want, s]);
     await page.evaluate(() => { const g = window.game; g.cam.look(window.home.x, window.home.y); }); await press('z');
     const on = await page.evaluate(() => { const { x, y } = window.home; return window.at(x, y); });

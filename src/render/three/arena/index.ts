@@ -6,6 +6,7 @@ import type { Camera } from '../../camera';
 import { DISH_Y, LIFT_DEPTH, PLANS, depotUpgradeGeometry, towerGeometry } from './buildings';
 import { BUNKER, barrelGeometry, bunkerGeometry, eliteGeometry, shutterGeometry } from './bunker';
 import { Floor, symbolAtlas } from './floor';
+import { GhostLayer } from './ghosts';
 import { PieceLayer, apronLayer, crystalGeometry, pieceMaterial, scarGeometry } from './pieces';
 import { RigLayer } from './rig';
 import { ARENA } from './style';
@@ -32,6 +33,7 @@ export class ArenaMap {
   private barrels: PieceLayer;
   /** One draw call per building type, whole or in pieces. Whole bunkers are apart, because they have lights the pieces do not. */
   private rigs: Record<number, RigLayer>;
+  private ghosts: Record<number, GhostLayer>;
   private m = new Matrix4();
   private scars: PieceLayer;
   private aprons = apronLayer(64);
@@ -50,13 +52,14 @@ export class ArenaMap {
     this.bunkers = new PieceLayer(bunkerGeometry(), mat, 64);
     this.barrels = new PieceLayer(barrelGeometry(), mat, 512);
     this.rigs = Object.fromEntries(Object.entries(PLANS).map(([type, plan]) => [type, new RigLayer(plan, symbols, 128)]));
+    this.ghosts = Object.fromEntries(Object.entries(this.rigs).map(([type, rig]) => [type, new GhostLayer(rig, 32)]));
     this.scars = new PieceLayer(scarGeometry(), mat, 512, false);
     this.shutters = new PieceLayer(shutterGeometry(), mat, 64);
     this.depotUpgrades = new PieceLayer(depotUpgradeGeometry(), mat, 96);
     this.elites = new PieceLayer(eliteGeometry(), mat, 64);
     this.tower = new PieceLayer(towerGeometry(WATCHTOWER_RADIUS), mat, 1);
     this.crystals = [1, 3, 5].map((n) => new PieceLayer(crystalGeometry(n), mat, 64));
-    this.layers = [this.bunkers, this.barrels, ...Object.values(this.rigs), this.scars, this.aprons, this.shutters, this.depotUpgrades, this.elites, this.tower, ...this.crystals];
+    this.layers = [this.bunkers, this.barrels, ...Object.values(this.rigs), ...Object.values(this.ghosts), this.scars, this.aprons, this.shutters, this.depotUpgrades, this.elites, this.tower, ...this.crystals];
     scene.add(this.floor.mesh, ...this.layers.map((l) => l.mesh));
   }
 
@@ -99,6 +102,12 @@ export class ArenaMap {
       rig.pose('hull', this.m.makeTranslation(0, 0.2 - LIFT_DEPTH * (1 - rise), 0));
       rig.pose('gantry', this.m.makeTranslation(reach, PLANS[type].pieces.gantry.pivot[1], 0), false);
     }
+  }
+
+  /** A building that does not stand yet, all in one color. A bunker marks the tile it is going to hold. */
+  addGhost(type: number, x: number, z: number, half: number, col: readonly number[], alpha: number, holds: readonly number[] | null): void {
+    this.ghosts[type].add(x, 0.02, z, half / PLANS[type].half, 1, 0, col, alpha, RING_SPAWN[ringAt(x, z)], 0);
+    if (holds && type === ST.Bunker) this.floor.hold(x, z, holds, alpha);
   }
 
   /** Starts a building in pieces. `symbol` is the unit on a bunker's roof, `slits` its lit slits. */
