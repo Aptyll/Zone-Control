@@ -94,6 +94,7 @@ describe('signals', () => {
 describe('a computer partner', () => {
   it('attacks where the player asks, and says so', () => {
     const w = make();
+    for (const s of w.structures) s.makesUnits = false; // whether the partner goes, not who wins the fight there
     const foe = bunkerOf(w, 6);
     // about going there, not about winning on the way: its road passes close to the army of the enemy's partner
     for (const s of w.structures) if (!w.allied(s.owner, 1)) s.makesUnits = false;
