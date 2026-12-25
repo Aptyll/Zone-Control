@@ -15,7 +15,7 @@ import type { Command } from '../sim/world';
  * Raise this with every change that makes the same orders play out differently: rules, numbers, computer players or
  * these messages.
  */
-export const PROTOCOL = 5;
+export const PROTOCOL = 6;
 
 /** Simulation ticks per message from the server's clock. */
 export const TURN_TICKS = 2;
@@ -164,16 +164,16 @@ const ORDERS: { [T in Command['t']]: Fields<Extract<Command, { t: T }>> } = {
   signal: { kind: (v) => (SIGNALS as readonly unknown[]).includes(v), x: num, y: num },
   move: { units: ids, x: num, y: num, attack: flag, queue: maybe(flag) },
   patrol: { units: ids, x: num, y: num, queue: maybe(flag) },
-  attack: { units: ids, target: id, isStruct: flag },
-  stop: { units: ids, hold: maybe(flag) },
-  deploy: { units: ids, on: flag },
+  attack: { units: ids, target: id, isStruct: flag, queue: maybe(flag) },
+  stop: { units: ids, hold: maybe(flag), queue: maybe(flag) },
+  deploy: { units: ids, on: flag, queue: maybe(flag) },
   stim: { units: ids },
-  garrison: { units: ids, bunker: id },
+  garrison: { units: ids, bunker: id, queue: maybe(flag) },
   unload: { bunkers: ids },
   rally: { x: num, y: num, bunkers: maybe(ids), queue: maybe(flag) },
-  build: { builder: id, struct: (v) => id(v) && (v as number) < STRUCT_STATS.length, x: num, y: num },
-  repair: { builder: id, struct: id },
-  repairUnit: { builder: id, unit: id },
+  build: { builder: id, struct: (v) => id(v) && (v as number) < STRUCT_STATS.length, x: num, y: num, queue: maybe(flag) },
+  repair: { builder: id, struct: id, queue: maybe(flag) },
+  repairUnit: { builder: id, unit: id, queue: maybe(flag) },
   expert: {},
   autoRepair: { on: flag },
   extraBuilder: { builder: id },

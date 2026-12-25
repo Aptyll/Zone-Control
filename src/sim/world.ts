@@ -1,11 +1,12 @@
 import {
-  BUILD, COMBAT, CRYSTALS, CRYSTAL_PICKUP_RADIUS, CRYSTAL_SPAWN, DT, EXPERT, GARRISON, GROUP, INCOME, LIMITS, MAP, MAX_WAYPOINTS, MODES, NUKE,
+  BUILD, COMBAT, CRYSTALS, CRYSTAL_PICKUP_RADIUS, CRYSTAL_SPAWN, DT, EXPERT, GARRISON, GROUP, INCOME, LIMITS, MAP, MAX_ORDERS, MAX_WAYPOINTS, MODES, NUKE,
   RAIDER_CHARGE, RING_SPAWN, SHIELD, SIEGE, SIGNAL, SIM_HZ, SPAWN, ST, START, STIM, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TILE, TRADE, TURRET,
   UNIT_STATS, UPGRADES, UPGRADE_EFFECTS, UT, statsOf, upgradeCost,
   type Difficulty, type Mode, type StructType, type UnitStats, type UnitType,
 } from '../config';
 import {
-  Leg, Order, Player, Projectile, Structure, Unit, type Crystal, type LegType, type NukeStrike, type Signal, type SignalKind, type SimEvent, type StructOrder, type Waypoint,
+  Leg, Order, Player, Projectile, Structure, Unit, type Crystal, type LegType, type NukeStrike, type Signal, type SignalKind, type SimEvent, type Site, type Step,
+  type StructOrder, type Waypoint,
 } from './entities';
 import { atan2, cos, hypot, sin, sq } from './exact';
 import { Fog } from './fog';
@@ -27,6 +28,7 @@ export interface WorldOptions {
   randomCorners?: boolean;
 }
 
+/** With `queue` (Shift) an order comes after the ones its units already have. Whoever has none starts at once. */
 export type Command =
   /** Hands minerals to a partner. */
   | { t: 'give'; player: number; to: number; amount: number }
@@ -34,15 +36,16 @@ export type Command =
   | { t: 'share'; player: number; on: boolean }
   /** Shows the partners a spot: attack here, defend here. */
   | { t: 'signal'; player: number; kind: SignalKind; x: number; y: number }
-  /** With `queue`, the units go there after the orders they already have. */
   | { t: 'move'; player: number; units: number[]; x: number; y: number; attack: boolean; queue?: boolean }
   /** Walk between here and there, fighting on the way, until told otherwise. */
   | { t: 'patrol'; player: number; units: number[]; x: number; y: number; queue?: boolean }
-  | { t: 'attack'; player: number; units: number[]; target: number; isStruct: boolean }
-  | { t: 'stop'; player: number; units: number[]; hold?: boolean }
-  | { t: 'deploy'; player: number; units: number[]; on: boolean }
+  | { t: 'attack'; player: number; units: number[]; target: number; isStruct: boolean; queue?: boolean }
+  /** Only Hold can wait its turn. */
+  | { t: 'stop'; player: number; units: number[]; hold?: boolean; queue?: boolean }
+  /** Only digging in can wait its turn. */
+  | { t: 'deploy'; player: number; units: number[]; on: boolean; queue?: boolean }
   | { t: 'stim'; player: number; units: number[] }
-  | { t: 'garrison'; player: number; units: number[]; bunker: number }
+  | { t: 'garrison'; player: number; units: number[]; bunker: number; queue?: boolean }
   | { t: 'unload'; player: number; bunkers: number[] }
   /** Rally points belong to bunkers. Without `bunkers`, all of the player's bunkers get this one. */
   | { t: 'rally'; player: number; x: number; y: number; bunkers?: number[]; queue?: boolean }
@@ -50,9 +53,9 @@ export type Command =
 
 /** Orders that take effect the moment they are given, so the interface can say at once whether they worked. */
 export type InstantCommand =
-  | { t: 'build'; player: number; builder: number; struct: number; x: number; y: number }
-  | { t: 'repair'; player: number; builder: number; struct: number }
-  | { t: 'repairUnit'; player: number; builder: number; unit: number }
+  | { t: 'build'; player: number; builder: number; struct: number; x: number; y: number; queue?: boolean }
+  | { t: 'repair'; player: number; builder: number; struct: number; queue?: boolean }
+  | { t: 'repairUnit'; player: number; builder: number; unit: number; queue?: boolean }
   | { t: 'expert'; player: number }
   | { t: 'autoRepair'; player: number; on: boolean }
   | { t: 'extraBuilder'; player: number; builder: number }
@@ -102,6 +105,12 @@ const cellIndex = (v: number) => clamp(Math.floor(v / MAP.lookupCell), 0, CELLS 
 const REGEN_TICKS = 4;
 /** A dead unit's id is not reused for this long, so shots and orders still aimed at it cannot land on whoever comes next. */
 const ID_REUSE_TICKS = 3 * SIM_HZ;
+/** Orders nobody comes back from, and what to say to whoever plans more after them. */
+const FOR_GOOD: Partial<Record<Step['t'], string>> = {
+  enter: 'They stay inside that bunker. Nothing can come after it',
+  deploy: 'They dig in there. Nothing can come after it',
+  hold: 'They hold that spot. Nothing can come after it',
+};
 
 /** On the way to a place of its own. */
 const walksToSpot = (u: Unit) => u.order === Order.Move || u.order === Order.AttackMove || u.order === Order.Return;
@@ -346,8 +355,7 @@ export class World {
   }
 
   /** A stop for every one of these units at a point they are sent to together. */
-  private stopsAt(ids: readonly number[], x: number, y: number, attack: boolean): Waypoint[] {
-    const group = ids.map((id) => this.units[id]);
+  private stopsAt(group: readonly Unit[], x: number, y: number, attack: boolean): Waypoint[] {
     const from = { x: mean(group, 'x'), y: mean(group, 'y') };
     const size = Math.max(...group.map((u) => u.radius));
     const goal = this.openSpot(x, y, from, size);
@@ -457,6 +465,7 @@ export class World {
     if (id === undefined) return null;
     const u = this.units[id];
     const st = UNIT_STATS[type];
+    u.life++;
     u.alive = true;
     u.owner = owner;
     u.type = type;
@@ -591,18 +600,149 @@ export class World {
     u.stuckTicks = 0;
   }
 
-  /** A move order ended: go on to the next stop, or stay. */
-  private arrive(u: Unit): void {
-    const next = u.path.shift();
-    if (!next) {
-      this.setIdle(u);
+  /** How many orders a unit still has to carry out. What it does by itself does not count: guarding a spot, going back there, repairs nobody asked for. */
+  jobs(u: Unit): number {
+    const free = u.order === Order.Idle || u.order === Order.Return || (u.order === Order.Repair && !u.forcedTarget);
+    return free ? 0 : 1 + u.path.length;
+  }
+
+  /** Why nothing more can be planned for a unit, or ''. */
+  private planError(u: Unit): string {
+    const last = u.path[u.path.length - 1]?.t ?? (u.order === Order.Garrison ? 'enter' : 'go');
+    return FOR_GOOD[last] ?? (u.path.length >= MAX_ORDERS ? `Nobody remembers more than ${MAX_ORDERS} orders in a row` : '');
+  }
+
+  /**
+   * Gives each unit its order: now, or with `queue` after those it has. When nobody can take it, the player is told why
+   * and this is false.
+   */
+  private give(units: readonly Unit[], steps: readonly Step[], queue = false): boolean {
+    let why = '';
+    let taken = false;
+    units.forEach((u, i) => {
+      if (queue && this.jobs(u)) {
+        const no = this.planError(u);
+        if (no) {
+          why = no;
+          return;
+        }
+        this.append(u, steps[i]);
+      } else {
+        if (u.type === UT.Builder) this.cancelBuilderTask(u);
+        u.path = [];
+        u.patrol = false;
+        this.begin(u, steps[i]);
+      }
+      taken = true;
+    });
+    if (why && !taken) this.events.push({ t: 'error', owner: units[0].owner, msg: why });
+    return taken;
+  }
+
+  /** Puts an order at the end of a unit's plan. */
+  private append(u: Unit, step: Step): void {
+    const { path } = u;
+    if (step.t === 'go') {
+      const goesRound = u.patrol || path.some((s) => s.t === 'go' && s.patrol);
+      path.push({ ...step, patrol: step.patrol && !goesRound, back: undefined }); // on a patrol it is one more stop
       return;
     }
+    // whoever has something else to do does not patrol forever: it only finishes the way it is on
+    if (u.patrol) path.length = 0;
+    u.patrol = false;
+    for (const s of path) if (s.t === 'go') s.patrol = false;
+    path.push(step);
+  }
+
+  /** Starts an order. False when it makes no sense any more. */
+  private begin(u: Unit, step: Step): boolean {
+    switch (step.t) {
+      case 'go': {
+        // whoever walked here comes back to the same place in its group
+        const walked = u.order === Order.Move || u.order === Order.AttackMove;
+        const back = step.back ?? (walked ? { x: u.goalX, y: u.goalY, spotX: u.spotX, spotY: u.spotY, attack: true } : { x: u.x, y: u.y, spotX: u.x, spotY: u.y, attack: true });
+        this.orderMove(u, step.x, step.y, step.attack, step.spotX, step.spotY);
+        if (step.patrol) {
+          u.path = [{ t: 'go', ...back }];
+          u.patrol = true;
+        }
+        return true;
+      }
+      case 'attack':
+      case 'repair': {
+        const target = step.isStruct ? this.structures[step.target] : this.units[step.target];
+        if (!target?.alive || (target instanceof Unit && target.life !== step.life)) return false;
+        u.order = step.t === 'repair' ? Order.Repair : step.isStruct ? Order.AttackStruct : Order.AttackUnit;
+        u.target = step.target;
+        u.targetIsStruct = step.isStruct;
+        u.forcedTarget = true;
+        u.hold = false;
+        u.nextLook = 0;
+        return true;
+      }
+      case 'enter': {
+        const s = this.structures[step.bunker];
+        if (!s.alive || !s.built || this.garrisonOf(s).length >= this.garrisonCapacity(s.owner)) return false;
+        this.orderMove(u, u.x, u.y, false);
+        u.order = Order.Garrison;
+        u.target = s.id;
+        u.targetIsStruct = true;
+        return true;
+      }
+      case 'build':
+        u.order = Order.Build;
+        u.buildType = step.type;
+        u.buildSite = -1;
+        u.task = step.cost;
+        u.anchorX = step.x;
+        u.anchorY = step.y;
+        u.nextLook = 0;
+        u.stuckTicks = 0; // or it would give up at once after a site it could not reach
+        u.target = -1;
+        u.forcedTarget = false;
+        return true;
+      case 'deploy':
+        this.setSiege(u, true);
+        return true;
+      case 'hold':
+        this.stand(u, true);
+        return true;
+    }
+  }
+
+  /** Its order is over, carried out or not: on to the next one that still makes sense, or stay here. */
+  private goOn(u: Unit): void {
     const { path, patrol } = u;
-    if (patrol) path.push({ x: u.goalX, y: u.goalY, spotX: u.spotX, spotY: u.spotY, attack: true });
-    this.orderMove(u, next.x, next.y, next.attack, next.spotX, next.spotY);
-    u.path = path;
-    u.patrol = patrol;
+    if (patrol) path.push({ t: 'go', x: u.goalX, y: u.goalY, spotX: u.spotX, spotY: u.spotY, attack: true });
+    if (u.type === UT.Builder) this.endTask(u);
+    u.path = [];
+    u.patrol = false;
+    for (let next = path.shift(); next; next = path.shift()) {
+      if (!this.begin(u, next)) continue;
+      u.path = [...path, ...u.path];
+      u.patrol ||= patrol;
+      return;
+    }
+    this.setIdle(u);
+  }
+
+  /** Drops the target and stays here. With `hold` it does not chase either. */
+  private stand(u: Unit, hold: boolean): void {
+    u.target = -1;
+    u.forcedTarget = false;
+    this.setIdle(u);
+    u.hold = hold;
+  }
+
+  /** Digs a Howitzer in, or packs it up. */
+  private setSiege(u: Unit, on: boolean): void {
+    if ((u.siegeGoal === 1) !== on) {
+      u.siegeGoal = on ? 1 : 0;
+      this.events.push({ t: 'siege', owner: u.owner, unit: u.id, x: u.x, y: u.y, deploy: on });
+    }
+    u.target = -1;
+    u.forcedTarget = false;
+    this.setIdle(u);
   }
 
   private setIdle(u: Unit): void {
@@ -620,6 +760,11 @@ export class World {
 
   // ------------------------------------------------------------------ commands
 
+  /** Those of the units that are alive, belong to the player and are not inside a bunker. */
+  private listening(p: Player, ids: readonly number[]): Unit[] {
+    return ids.map((id) => this.units[id]).filter((u) => u?.alive && u.owner === p.id && u.inside < 0);
+  }
+
   issue(cmd: Command): void {
     this.queue.push(cmd);
   }
@@ -629,8 +774,8 @@ export class World {
     const p = this.players[cmd.player];
     if (!p || !p.alive) return false;
     switch (cmd.t) {
-      case 'build': return this.issueBuild(p.id, cmd.builder, cmd.struct, cmd.x, cmd.y);
-      case 'repair': return this.issueRepair(p.id, cmd.builder, cmd.struct);
+      case 'build': return this.issueBuild(p.id, cmd.builder, cmd.struct, cmd.x, cmd.y, cmd.queue);
+      case 'repair': return this.issueRepair(p.id, cmd.builder, cmd.struct, cmd.queue);
       case 'extraBuilder': return this.issueExtraBuilder(p.id, cmd.builder);
       case 'nuke': return this.issueNuke(p.id, cmd.x, cmd.y);
       case 'buyNuke': return this.issueBuyNuke(p.id);
@@ -638,7 +783,7 @@ export class World {
       case 'structOrder': return this.issueStructOrder(p.id, cmd.struct, cmd.order);
       case 'cancelStruct': return this.issueCancelStruct(p.id, cmd.struct);
       case 'selfDestruct': return this.issueSelfDestruct(p.id, cmd.struct);
-      case 'repairUnit': return this.issueRepairUnit(p.id, cmd.builder, cmd.unit);
+      case 'repairUnit': return this.issueRepairUnit(p.id, cmd.builder, cmd.unit, cmd.queue);
       case 'expert': return this.turnOnExpert(p.id, false);
       case 'autoRepair':
         p.autoRepair = cmd.on;
@@ -681,90 +826,45 @@ export class World {
         this.events.push({ t: 'share', player: p.id, on: cmd.on });
         return;
       case 'move': {
-        const ids = cmd.units.filter((id) => {
-          const u = this.units[id];
-          return u && u.alive && u.owner === cmd.player && u.inside < 0;
-        });
-        if (!ids.length) return;
-        const stops = this.stopsAt(ids, ...playfieldPoint(cmd.x, cmd.y), cmd.attack);
-        ids.forEach((id, i) => {
-          const u = this.units[id];
-          const stop = stops[i];
-          if (cmd.queue && (u.order === Order.Move || u.order === Order.AttackMove)) {
-            if (u.path.length < MAX_WAYPOINTS) u.path.push(stop);
-            return;
-          }
-          if (u.type === UT.Builder) this.cancelBuilderTask(u);
-          this.orderMove(u, stop.x, stop.y, stop.attack, stop.spotX, stop.spotY);
-        });
+        const units = this.listening(p, cmd.units);
+        if (!units.length) return;
+        const stops = this.stopsAt(units, ...playfieldPoint(cmd.x, cmd.y), cmd.attack);
+        this.give(units, stops.map((stop) => ({ t: 'go', ...stop })), cmd.queue);
         break;
       }
       case 'patrol': {
-        const ids = cmd.units.filter((id) => {
-          const u = this.units[id];
-          return u && u.alive && u.owner === cmd.player && u.inside < 0 && u.type !== UT.Builder;
-        });
-        if (!ids.length) return;
-        const there = this.stopsAt(ids, ...playfieldPoint(cmd.x, cmd.y), true);
+        const units = this.listening(p, cmd.units).filter((u) => u.type !== UT.Builder);
+        if (!units.length) return;
+        const there = this.stopsAt(units, ...playfieldPoint(cmd.x, cmd.y), true);
         // the way back leads to where the middle of the group is now, so it stays together
-        const group = ids.map((id) => this.units[id]);
-        const back = this.stopsAt(ids, mean(group, 'x'), mean(group, 'y'), true);
-        group.forEach((u, i) => {
-          const stop = there[i];
-          if (cmd.queue && u.patrol) {
-            if (u.path.length < MAX_WAYPOINTS) u.path.push(stop);
-            return;
-          }
-          this.orderMove(u, stop.x, stop.y, true, stop.spotX, stop.spotY);
-          u.path = [back[i]];
-          u.patrol = true;
-        });
+        const back = this.stopsAt(units, mean(units, 'x'), mean(units, 'y'), true);
+        this.give(units, there.map((stop, i) => ({ t: 'go', ...stop, patrol: true, back: back[i] })), cmd.queue);
         break;
       }
       case 'attack': {
-        const valid = cmd.isStruct
-          ? this.structById(cmd.target)?.alive
-          : this.units[cmd.target]?.alive;
-        if (!valid) return;
-        for (const id of cmd.units) {
-          const u = this.units[id];
-          if (!u || !u.alive || u.owner !== cmd.player || u.type === UT.Builder || u.inside >= 0) continue;
-          u.order = cmd.isStruct ? Order.AttackStruct : Order.AttackUnit;
-          u.target = cmd.target;
-          u.targetIsStruct = cmd.isStruct;
-          u.forcedTarget = true;
-          u.hold = false;
-          u.path = [];
-          u.patrol = false;
-          u.nextLook = 0;
-        }
+        const target = cmd.isStruct ? this.structById(cmd.target) : this.units[cmd.target];
+        if (!target?.alive) return;
+        const units = this.listening(p, cmd.units).filter((u) => u.type !== UT.Builder);
+        const life = target instanceof Unit ? target.life : 0;
+        this.give(units, units.map(() => ({ t: 'attack', target: target.id, isStruct: cmd.isStruct, life })), cmd.queue);
         break;
       }
       case 'stop': {
-        for (const id of cmd.units) {
-          const u = this.units[id];
-          if (!u || !u.alive || u.owner !== cmd.player || u.inside >= 0) continue;
+        const units = this.listening(p, cmd.units);
+        if (cmd.hold && cmd.queue) {
+          this.give(units, units.map(() => ({ t: 'hold' })), true);
+          return;
+        }
+        for (const u of units) {
           if (u.type === UT.Builder) this.cancelBuilderTask(u);
-          u.target = -1;
-          u.forcedTarget = false;
-          this.setIdle(u);
-          u.hold = !!cmd.hold;
+          this.stand(u, !!cmd.hold);
         }
         break;
       }
       case 'deploy': {
-        for (const id of cmd.units) {
-          const u = this.units[id];
-          if (!u || !u.alive || u.owner !== cmd.player || u.type !== UT.Howitzer) continue;
-          const goal = cmd.on ? 1 : 0;
-          if (u.siegeGoal !== goal) {
-            u.siegeGoal = goal;
-            this.events.push({ t: 'siege', owner: u.owner, unit: u.id, x: u.x, y: u.y, deploy: cmd.on });
-          }
-          u.target = -1;
-          u.forcedTarget = false;
-          this.setIdle(u);
-        }
+        const units = this.listening(p, cmd.units).filter((u) => u.type === UT.Howitzer);
+        if (cmd.on && cmd.queue) this.give(units, units.map(() => ({ t: 'deploy' })), true);
+        else for (const u of units) this.setSiege(u, cmd.on);
         break;
       }
       case 'stim': {
@@ -787,17 +887,9 @@ export class World {
       case 'garrison': {
         const s = this.structById(cmd.bunker);
         if (!s || !s.alive || !s.built || s.owner !== cmd.player || s.type !== ST.Bunker) return;
-        let room = this.garrisonCapacity(s.owner) - this.garrisonOf(s).length;
-        for (const id of cmd.units) {
-          const u = this.units[id];
-          if (room <= 0) break;
-          if (!u || !u.alive || u.owner !== cmd.player || u.inside >= 0 || !isInfantry(u.type)) continue;
-          this.orderMove(u, u.x, u.y, false);
-          u.order = Order.Garrison;
-          u.target = s.id;
-          u.targetIsStruct = true;
-          room--;
-        }
+        const room = this.garrisonCapacity(s.owner) - this.garrisonOf(s).length;
+        const units = this.listening(p, cmd.units).filter((u) => isInfantry(u.type)).slice(0, Math.max(0, room));
+        this.give(units, units.map(() => ({ t: 'enter', bunker: s.id })), cmd.queue);
         break;
       }
       case 'unload': {
@@ -892,14 +984,14 @@ export class World {
     const s = this.structures[u.target];
     if (!s || !s.alive || !s.built) {
       u.target = -1;
-      this.setIdle(u);
+      this.goOn(u);
       return;
     }
     const d = this.distToStruct(s, u.x, u.y);
     if (d <= u.radius + 1) {
       if (this.garrisonOf(s).length >= this.garrisonCapacity(s.owner)) {
         u.target = -1;
-        this.setIdle(u);
+        this.goOn(u);
         return;
       }
       u.inside = s.id;
@@ -929,11 +1021,23 @@ export class World {
     return t !== null;
   }
 
-  /** Cancels a builder's current job, refunding a build that was never placed. */
+  /** What a builder's player gets back when it drops everything: the price of all buildings that are not placed yet. */
+  reserved(u: Unit): number {
+    const walking = u.order === Order.Build && u.buildSite < 0 && u.buildType >= 0;
+    return u.path.reduce((sum, s) => sum + (s.t === 'build' ? s.cost : 0), walking ? u.task : 0);
+  }
+
+  /** Cancels everything a builder has to do. */
   cancelBuilderTask(u: Unit): void {
-    if (u.order === Order.Build && u.buildSite < 0 && u.buildType >= 0) {
-      this.players[u.owner].minerals += u.task; // task holds the reserved cost while walking to the site
-    }
+    this.players[u.owner].minerals += this.reserved(u);
+    u.task = 0;
+    u.path = [];
+    this.endTask(u);
+  }
+
+  /** A builder's current job is over. What a building cost that was never placed comes back. */
+  private endTask(u: Unit): void {
+    if (u.order === Order.Build && u.buildSite < 0 && u.buildType >= 0) this.players[u.owner].minerals += u.task;
     u.buildType = -1;
     u.buildSite = -1;
     u.task = 0;
@@ -1057,9 +1161,9 @@ export class World {
       s.spawnCount++;
       this.events.push({ t: 'spawn', owner: s.owner, type, x: u.x, y: u.y });
       if (hasRally) {
-        const stops = [{ x: s.rallyX, y: s.rallyY }, ...s.rallyPath].map((q) => this.stopsAt([u.id], q.x, q.y, true)[0]);
+        const stops = [{ x: s.rallyX, y: s.rallyY }, ...s.rallyPath].map((q) => this.stopsAt([u], q.x, q.y, true)[0]);
         this.orderMove(u, stops[0].x, stops[0].y, true, stops[0].spotX, stops[0].spotY);
-        u.path = stops.slice(1);
+        u.path = stops.slice(1).map((q) => ({ t: 'go', ...q }));
       } else {
         // gather just outside the bunker toward the center
         this.orderMove(u, s.x + ax * (s.half + 7), s.y + ay * (s.half + 7), true);
@@ -1273,16 +1377,14 @@ export class World {
       if (!this.builderApproach(u, u.anchorX, u.anchorY, half, speed)) {
         if (u.stuckTicks > BUILD.stuckGiveUpSeconds * SIM_HZ) {
           this.events.push({ t: 'error', owner: u.owner, msg: "Builder can't reach that spot" });
-          this.cancelBuilderTask(u);
-          this.setIdle(u);
+          this.goOn(u);
         }
         return;
       }
-      const err = this.placementError(u.owner, type, u.anchorX, u.anchorY, true);
+      const err = this.placementError(u.owner, type, u.anchorX, u.anchorY, 'plans');
       if (err) {
         this.events.push({ t: 'error', owner: u.owner, msg: `Can't build here: ${err}` });
-        this.cancelBuilderTask(u);
-        this.setIdle(u);
+        this.goOn(u);
         return;
       }
       const s = this.addStructure(u.owner, type, u.anchorX, u.anchorY, false);
@@ -1293,8 +1395,7 @@ export class World {
     }
     const s = this.structures[u.buildSite];
     if (!s || !s.alive) {
-      this.cancelBuilderTask(u);
-      this.setIdle(u);
+      this.goOn(u);
       return;
     }
     if (!this.builderApproach(u, s.x, s.y, s.half, speed)) return;
@@ -1315,8 +1416,7 @@ export class World {
       this.events.push({ t: 'built', owner: s.owner, type: s.type, x: s.x, y: s.y });
       this.recountPlayers();
       this.structVersion++;
-      this.cancelBuilderTask(u);
-      this.setIdle(u);
+      this.goOn(u);
       if (s.type === ST.GunSite) this.finishHowitzer(s);
     }
   }
@@ -1334,7 +1434,7 @@ export class World {
   }
 
   private dropTurret(u: Unit): void {
-    const err = this.placementError(u.owner, ST.Turret, u.anchorX, u.anchorY, true);
+    const err = this.placementError(u.owner, ST.Turret, u.anchorX, u.anchorY, 'plans');
     if (err) {
       this.events.push({ t: 'error', owner: u.owner, msg: `Can't build here: ${err}` });
     } else {
@@ -1344,8 +1444,7 @@ export class World {
       u.task = 0; // paid
       this.events.push({ t: 'built', owner: u.owner, type: ST.Turret, x: s.x, y: s.y });
     }
-    this.cancelBuilderTask(u);
-    this.setIdle(u);
+    this.goOn(u);
   }
 
   private builderNuke(u: Unit, speed: number): void {
@@ -1354,13 +1453,13 @@ export class World {
       this.builderApproach(u, u.anchorX, u.anchorY, NUKE.castRange * 0.62, speed);
       if (u.stuckTicks > BUILD.stuckGiveUpSeconds * SIM_HZ) {
         this.events.push({ t: 'error', owner: u.owner, msg: "Builder can't get close enough" });
-        this.setIdle(u);
+        this.goOn(u);
       }
       return;
     }
     u.vx = u.vy = 0;
-    const { anchorX, anchorY } = u; // going idle moves the anchor to the builder
-    this.setIdle(u);
+    const { anchorX, anchorY } = u; // the next order has another anchor
+    this.goOn(u);
     this.launchNuke(u.owner, anchorX, anchorY);
   }
 
@@ -1371,7 +1470,7 @@ export class World {
     if (p.repairDebt >= 1) {
       if (p.minerals < 1) {
         p.repairDebt = 1;
-        this.setIdle(u);
+        this.goOn(u);
         return false;
       }
       const pay = Math.min(p.minerals, Math.floor(p.repairDebt));
@@ -1385,7 +1484,7 @@ export class World {
     const v = this.units[u.target];
     if (!this.mayRepairUnit(u.owner, v) || v.hp >= this.maxHp(v.owner, v.type, v.elite)) {
       u.target = -1;
-      this.setIdle(u);
+      this.goOn(u);
       return;
     }
     if (!this.builderApproach(u, v.x, v.y, v.radius, speed)) return;
@@ -1405,7 +1504,7 @@ export class World {
     const s = this.structures[u.target];
     if (!s || !s.alive || !this.mayRepair(u.owner, s) || (s.built && s.hp >= s.maxHp)) {
       u.target = -1;
-      this.setIdle(u);
+      this.goOn(u);
       return;
     }
     if (!this.builderApproach(u, s.x, s.y, s.half, speed)) return;
@@ -1579,7 +1678,10 @@ export class World {
     const lost = !t && u.target >= 0;
     if (lost) {
       u.target = -1;
-      if (u.forcedTarget) this.setIdle(u);
+      if (u.forcedTarget) {
+        this.goOn(u);
+        t = this.targetOf(u);
+      }
     }
     const due = (tick + u.acquirePhase) % COMBAT.acquireEveryTicks === 0;
     if (this.looksAround(u) && (lost || due)) {
@@ -1659,7 +1761,8 @@ export class World {
       return;
     }
     const d = hypot(u.spotX - u.x, u.spotY - u.y);
-    const last = !u.path.length;
+    const next = u.path[0]?.t;
+    const last = !next || next === 'deploy' || next === 'hold'; // it stays there
     if (d <= (last ? speed * DT : GROUP.passBy)) {
       if (last) {
         u.x = u.spotX;
@@ -1686,7 +1789,7 @@ export class World {
   }
 
   private stopAt(u: Unit): void {
-    this.arrive(u);
+    this.goOn(u);
     u.vx = 0;
     u.vy = 0;
   }
@@ -1903,8 +2006,8 @@ export class World {
     const now = this.targetOf(u);
     const lost = !now && u.target >= 0;
     if (lost) {
-      if (u.forcedTarget) this.setIdle(u);
       u.target = -1;
+      if (u.forcedTarget) this.goOn(u);
     }
 
     const wantsMove = u.order === Order.Move || u.order === Order.AttackMove;
@@ -2190,42 +2293,42 @@ export class World {
     return [Math.round(x - off) + off, Math.round(y - off) + off];
   }
 
-  /** Why this builder cannot start this building here, or ''. */
-  buildError(player: number, builder: number, struct: number, x: number, y: number): string {
+  /** Why this builder cannot take on this building here, or ''. Without `queue` it drops everything else for it. */
+  buildError(player: number, builder: number, struct: number, x: number, y: number, queue = false): string {
     const p = this.players[player];
     const u = this.units[builder];
     const type = struct as StructType;
     if (!p.alive || !u || !u.alive || u.owner !== player || u.type !== UT.Builder) return 'Your builder is dead. It comes back in a few seconds';
     [x, y] = World.snap(type, x, y);
-    const err = this.requirementError(player, type) || this.placementError(player, type, x, y);
+    const err = this.requirementError(player, type) || this.placementError(player, type, x, y, queue ? undefined : u);
     if (err) return err;
-    if (type === ST.Turret && u.turretReady > this.tick) return `Next turret in ${Math.ceil((u.turretReady - this.tick) / SIM_HZ)}s`;
+    if (type === ST.Turret) {
+      if (u.turretReady > this.tick) return `Next turret in ${Math.ceil((u.turretReady - this.tick) / SIM_HZ)}s`;
+      if (queue && this.plannedBy(u).some((s) => s.type === ST.Turret)) return `One turret at a time. The next one is ready ${TURRET.cooldown} seconds after it`;
+    }
     const cost = STRUCT_STATS[type].cost;
-    return p.minerals < cost ? `Not enough minerals (${cost} needed)` : '';
+    if (p.minerals + (queue ? 0 : this.reserved(u)) < cost) return `Not enough minerals (${cost} needed)`;
+    return queue ? this.planError(u) : '';
   }
 
-  issueBuild(player: number, builder: number, struct: number, x: number, y: number): boolean {
-    const p = this.players[player];
-    const u = this.units[builder];
-    const type = struct as StructType;
-    const err = this.buildError(player, builder, struct, x, y);
+  issueBuild(player: number, builder: number, struct: number, x: number, y: number, queue = false): boolean {
+    const err = this.buildError(player, builder, struct, x, y, queue);
     if (err) {
       this.events.push({ t: 'error', owner: player, msg: err });
       return false;
     }
+    const type = struct as StructType;
     [x, y] = World.snap(type, x, y);
     const cost = STRUCT_STATS[type].cost;
-    this.cancelBuilderTask(u);
-    p.minerals -= cost;
-    u.order = Order.Build;
-    u.buildType = type;
-    u.buildSite = -1;
-    u.task = cost; // reserved cost, refunded if cancelled before placement
-    u.anchorX = x;
-    u.anchorY = y;
-    u.nextLook = 0;
-    u.target = -1;
+    this.give([this.units[builder]], [{ t: 'build', type, x, y, cost }], queue);
+    this.players[player].minerals -= cost;
     return true;
+  }
+
+  /** The buildings a builder is on its way to or will place later. Nothing stands there yet. */
+  plannedBy(u: Unit): Site[] {
+    const sites: Site[] = u.path.filter((s) => s.t === 'build');
+    return u.order === Order.Build && u.buildSite < 0 ? [{ type: u.buildType as StructType, x: u.anchorX, y: u.anchorY }, ...sites] : sites;
   }
 
   /** A builder can finish its own buildings, and repair a partner's finished ones. */
@@ -2238,27 +2341,18 @@ export class World {
     return !!u && u.alive && u.type === UT.Howitzer && this.allied(u.owner, player);
   }
 
-  issueRepairUnit(player: number, builder: number, unit: number): boolean {
+  issueRepairUnit(player: number, builder: number, unit: number, queue = false): boolean {
     const u = this.units[builder];
-    if (!u || !u.alive || u.owner !== player || u.type !== UT.Builder || !this.mayRepairUnit(player, this.units[unit])) return false;
-    this.cancelBuilderTask(u);
-    u.order = Order.Repair;
-    u.target = unit;
-    u.targetIsStruct = false;
-    u.nextLook = 0;
-    return true;
+    const v = this.units[unit];
+    if (!u || !u.alive || u.owner !== player || u.type !== UT.Builder || !this.mayRepairUnit(player, v)) return false;
+    return this.give([u], [{ t: 'repair', target: unit, isStruct: false, life: v.life }], queue);
   }
 
-  issueRepair(player: number, builder: number, struct: number): boolean {
+  issueRepair(player: number, builder: number, struct: number, queue = false): boolean {
     const u = this.units[builder];
     const s = this.structById(struct);
     if (!u || !u.alive || u.owner !== player || u.type !== UT.Builder || !s || !s.alive || !this.mayRepair(player, s)) return false;
-    this.cancelBuilderTask(u);
-    u.order = Order.Repair;
-    u.target = s.id;
-    u.targetIsStruct = true;
-    u.nextLook = 0;
-    return true;
+    return this.give([u], [{ t: 'repair', target: s.id, isStruct: true, life: 0 }], queue);
   }
 
   /** Sends the nearest builder to call a nuke. It goes off as soon as the builder is in range. */
@@ -2407,13 +2501,14 @@ export class World {
     return this.structures.reduce((n, s) => n + (s.alive && s.built && s.owner === player && s.type === ST.Bunker ? 1 : 0), 0);
   }
 
-  /** Howitzers this player has, is building, or has a builder walking to. */
+  /** Howitzers this player has, is building, or has told a builder to build. */
   howitzerCount(player: number): number {
     let n = 0;
     for (let i = 0; i < this.unitHigh; i++) {
       const u = this.units[i];
       if (!u.alive || u.owner !== player) continue;
-      if (u.type === UT.Howitzer || (u.order === Order.Build && u.buildType === ST.GunSite && u.buildSite < 0)) n++;
+      if (u.type === UT.Howitzer) n++;
+      else if (u.type === UT.Builder) n += this.plannedBy(u).filter((s) => s.type === ST.GunSite).length;
     }
     for (const s of this.structures) if (s.alive && s.owner === player && s.type === ST.GunSite) n++;
     return n;
@@ -2581,7 +2676,6 @@ export class World {
     return lvl >= def.maxLevel ? -1 : upgradeCost(def, lvl);
   }
 
-  /** Placement check for a structure footprint centred at (x, y). Returns an error message or ''. */
   /** The tile diagonal to a player's own corner, which stays free for a Howitzer until the expert switch is on. */
   keptForGun(player: number, x: number, y: number): boolean {
     if (this.players[player].expert) return false;
@@ -2590,7 +2684,11 @@ export class World {
     return sameTile(x, y, hx < c ? TILE * 1.5 : MAP.size - TILE * 1.5, hy < c ? TILE * 1.5 : MAP.size - TILE * 1.5);
   }
 
-  placementError(player: number, type: StructType, x: number, y: number, ignorePending = false): string {
+  /**
+   * Why a building cannot stand here, or ''. Sites that builders already have in mind count too, except with `ignore`:
+   * all plans, or only those of one builder.
+   */
+  placementError(player: number, type: StructType, x: number, y: number, ignore?: 'plans' | Unit): string {
     const half = STRUCT_STATS[type].size / 2;
     const gap = BUILD.structGap;
     if (x - half < 1 || y - half < 1 || x + half > MAP.size - 1 || y + half > MAP.size - 1) return 'Too close to the map edge';
@@ -2609,14 +2707,14 @@ export class World {
       if (Math.abs(s.x - x) < s.half + half + gap && Math.abs(s.y - y) < s.half + half + gap) return 'Too close to another building';
       if (type === ST.Bunker && s.type === ST.Bunker && sameTile(s.x, s.y, x, y)) return 'One bunker per tile';
     }
-    if (!ignorePending) {
-      // other builders already heading to a nearby site
-      for (let i = 0; i < this.unitHigh; i++) {
-        const u = this.units[i];
-        if (!u.alive || u.order !== Order.Build || u.buildSite >= 0) continue;
-        const oh = STRUCT_STATS[u.buildType].size / 2;
-        if (Math.abs(u.anchorX - x) < oh + half + gap && Math.abs(u.anchorY - y) < oh + half + gap) return 'Another building is planned here';
-        if (type === ST.Bunker && u.buildType === ST.Bunker && sameTile(u.anchorX, u.anchorY, x, y)) return 'One bunker per tile';
+    for (let i = 0; ignore !== 'plans' && i < this.unitHigh; i++) {
+      const u = this.units[i];
+      if (!u.alive || u.type !== UT.Builder || u === ignore) continue;
+      for (const s of this.plannedBy(u)) {
+        const oh = STRUCT_STATS[s.type].size / 2;
+        if (Math.abs(s.x - x) < oh + half + gap && Math.abs(s.y - y) < oh + half + gap) return 'Another building is planned here';
+        if (type === ST.Bunker && s.type === ST.Bunker && sameTile(s.x, s.y, x, y)) return 'One bunker per tile';
+        if (!this.allied(u.owner, player)) break; // what an enemy wants to build after that is nobody's business
       }
     }
     if (!this.fog.isExplored(player, x, y)) return 'You have not explored this area';

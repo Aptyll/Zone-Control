@@ -80,6 +80,7 @@ All of it lives in `src/render/feedback.ts`, for both renderers. Every mark has 
 - **Selection:** a thin ring per unit and four corner marks per building. They snap in from slightly larger.
 - **Move, rally, build, enter:** a green ring with four arrowheads closing in.
 - **Attack, patrol:** a red crosshair. It snaps to the unit or building that was clicked and takes its size. The shape differs as well as the color, for players who cannot tell red from green.
+- **Plans (Shift held):** thin dashes run along the way of everybody selected, red into a fight, green elsewhere. A dot is a stop, a cross one they fight their way to, a ring around it means that they stay. Rings and corners mark targets, dashed outlines what a Builder is going to place. Soldiers who stand together share one line, so an army is as easy to read as one soldier. The dashes have no dark outline: a line is long enough to follow.
 - **Upgrade:** three arrowheads climb off your bunkers, or off the one building that was upgraded. One at a time per building, because upgrades can be bought in quick succession.
 
 ## Checking a change
