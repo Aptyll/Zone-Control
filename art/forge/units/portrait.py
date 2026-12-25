@@ -47,8 +47,9 @@ def lights(s, size=1):
 TANK = os.path.normpath(os.path.join(OUT, '../../siege-tank'))
 
 
-def howitzer(s, frame):
-    """The Howitzer as the game ships it: its model at a moment of the deploy animation, with its baked maps."""
+def howitzer(s, frame, paint=None):
+    """The Howitzer as the game ships it: its model at a moment of the deploy animation, with its baked maps.
+    `paint` is a color for its painted plates; without it they stay neutral, to be tinted in the browser."""
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=f'{TANK}/howitzer.glb')
     obs = [o for o in bpy.data.objects if o not in before]
@@ -73,11 +74,18 @@ def howitzer(s, frame):
     L.new(normal.outputs['Color'], bump.inputs['Color'])
     L.new(bump.outputs[0], bsdf.inputs['Normal'])
     # the paint mask is stored in the upper half of alpha
-    paint, flat = N.new('ShaderNodeMath'), N.new('ShaderNodeEmission')
-    paint.operation, paint.use_clamp = 'MULTIPLY_ADD', True
-    paint.inputs[1].default_value, paint.inputs[2].default_value = 255 / 127, -128 / 127
-    L.new(color.outputs['Alpha'], paint.inputs[0])
-    L.new(paint.outputs[0], flat.inputs['Color'])
+    mask, flat = N.new('ShaderNodeMath'), N.new('ShaderNodeEmission')
+    mask.operation, mask.use_clamp = 'MULTIPLY_ADD', True
+    mask.inputs[1].default_value, mask.inputs[2].default_value = 255 / 127, -128 / 127
+    L.new(color.outputs['Alpha'], mask.inputs[0])
+    L.new(mask.outputs[0], flat.inputs['Color'])
+    if paint:
+        coat = N.new('ShaderNodeMix')
+        coat.data_type, coat.blend_type = 'RGBA', 'MULTIPLY'
+        coat.inputs[7].default_value = materials.lin(paint)
+        L.new(mask.outputs[0], coat.inputs[0])
+        L.new(color.outputs['Color'], coat.inputs[6])
+        L.new(coat.outputs[2], bsdf.inputs['Base Color'])
     for o in obs:
         if '__' in o.name:  # the coarser models for far away
             o.hide_render = True
@@ -157,4 +165,5 @@ def main():
     print('DONE', out, os.path.getsize(out))
 
 
-main()
+if __name__ == '__main__':
+    main()

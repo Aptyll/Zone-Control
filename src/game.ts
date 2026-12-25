@@ -6,6 +6,7 @@ import { TEAM, TEAM_LIGHT, setPalette } from './render/palette';
 import { quality } from './render/quality';
 import { createView, type WorldView } from './render/view';
 import { Input } from './input/input';
+import type { Structure } from './sim/entities';
 import { World, byOwner, isInstant, type Command } from './sim/world';
 import { AIController, levelFor } from './sim/ai';
 import { FrameLog } from './perf/frameLog';
@@ -669,6 +670,7 @@ export class Game {
   }
 
   clearSelection(): void {
+    this.input.setMode({ kind: 'normal' }); // an order that waits for its target belongs to who was selected
     this.selection.clear();
     this.selStructs.clear();
     this.subgroup = null;
@@ -725,6 +727,7 @@ export class Game {
   nextSubgroup(): boolean {
     const types = [...new Set([...this.selection].map((id) => this.world.units[id].type))].sort((a, b) => b - a);
     if (types.length < 2) return false;
+    this.input.setMode({ kind: 'normal' });
     const at = this.subgroup === null ? -1 : types.indexOf(this.subgroup);
     this.subgroup = types[at + 1] ?? null;
     this.hud?.onSelectionChange();
@@ -783,16 +786,7 @@ export class Game {
     const w = this.world;
     const army = this.selectedArmy();
     const builders = this.selectedBuilders();
-    if (!army.length && !builders.length) {
-      const bunkers = [...this.selStructs].filter((id) => w.structures[id].type === ST.Bunker);
-      if (bunkers.length) {
-        this.act({ t: 'rally', player: this.human, x, y, bunkers, queue });
-        this.effects.marker(x, y, 'go');
-        this.action('rally');
-        this.audio?.order();
-      }
-      return;
-    }
+    if (!army.length && !builders.length) return this.commandRally(x, y, queue);
     const own = fromMinimap ? undefined : w.structures.find((s) => s.alive && s.built && this.mine(s.owner) && s.type === ST.Bunker &&
       Math.abs(s.x - x) <= s.half && Math.abs(s.y - y) <= s.half);
     if (army.length && own) {
@@ -834,15 +828,53 @@ export class Game {
 
   /** Builder right-click behaviour (repair / resume construction / move). */
   builderSmart(builders: number[], x: number, y: number, queue = false): void {
-    const w = this.world;
-    const s = w.structures.find((s) => s.alive && (this.mine(s.owner) || w.mayRepair(this.human, s)) &&
-      Math.abs(s.x - x) <= s.half + 0.5 && Math.abs(s.y - y) <= s.half + 0.5);
-    if (s && (!s.built || s.hp < s.maxHp)) {
+    const s = this.repairable(x, y);
+    if (s) {
       for (const b of builders) this.act({ t: 'repair', player: this.human, builder: b, struct: s.id });
     } else {
       this.act({ t: 'move', player: this.human, units: builders, x, y, attack: false, queue });
     }
     this.audio?.order();
+  }
+
+  /** Move + left-click: everyone selected goes exactly there, whatever stands on that spot. */
+  commandMove(x: number, y: number, queue = false): void {
+    const units = [...this.selection];
+    if (!units.length) return;
+    this.act({ t: 'move', player: this.human, units, x, y, attack: false, queue });
+    this.effects.marker(x, y, 'go');
+    this.audio?.order();
+    this.action('move');
+  }
+
+  /** Where the selected bunkers send their new soldiers. */
+  commandRally(x: number, y: number, queue = false): void {
+    const bunkers = this.selectedBunkers();
+    if (!bunkers.length) return;
+    this.act({ t: 'rally', player: this.human, x, y, bunkers, queue });
+    this.effects.marker(x, y, 'go');
+    this.audio?.order();
+    this.action('rally');
+  }
+
+  /** Repair + left-click on a building. */
+  commandRepair(x: number, y: number): boolean {
+    const s = this.repairable(x, y);
+    if (!s) {
+      this.hud?.notice('Click a damaged or unfinished building', 'warn');
+      this.audio?.error();
+      return false;
+    }
+    this.builderSmart(this.selectedBuilders(), x, y);
+    this.effects.marker(s.x, s.y, 'go', s.half);
+    return true;
+  }
+
+  /** The building at this spot that a Builder of the player could work on. */
+  private repairable(x: number, y: number): Structure | undefined {
+    const w = this.world;
+    return w.structures.find((s) => s.alive && (this.mine(s.owner) || w.mayRepair(this.human, s)) && (!s.built || s.hp < s.maxHp) &&
+      Math.abs(s.x - x) <= s.half + 0.5 && Math.abs(s.y - y) <= s.half + 0.5);
   }
 
   commandPatrol(x: number, y: number, queue = false): void {
@@ -923,7 +955,9 @@ export class Game {
   /** Stop, or stand still with `hold`. */
   commandStop(hold = false): void {
     const ids = [...this.selection];
-    if (ids.length) this.act({ t: 'stop', player: this.human, units: ids, hold });
+    if (!ids.length) return;
+    this.act({ t: 'stop', player: this.human, units: ids, hold });
+    this.audio?.order();
   }
 
   selectedHowitzers(): number[] {

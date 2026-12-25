@@ -7,17 +7,41 @@ const EDGE = 14; // px from the window edge that triggers edge scrolling
 const PAN_SPEED = 900; // px per second
 const ZOOM_STEP = 1.12; // per notch of the mouse wheel
 const DRAG_THRESHOLD = 6;
+const DOUBLE_TAP = 350; // ms
 /** Where Esc is ours in fullscreen, holding it leaves fullscreen. That takes less than this many milliseconds. */
 const ESC_HOLD = 3000;
 
+/** What a left-click does. Anything but `normal` is an order that waits for its target. */
 export type Mode =
   | { kind: 'normal' }
-  | { kind: 'attack' }
-  | { kind: 'patrol' }
-  | { kind: 'load' }
-  | { kind: 'build'; struct: number }
-  | { kind: 'repair' }
-  | { kind: 'nuke' };
+  | { kind: 'move' | 'attack' | 'patrol' | 'rally' | 'load' | 'repair' | 'nuke' }
+  | { kind: 'build'; struct: number };
+
+/** Who has to stay selected while an order waits. The order ends with them. */
+const NEEDS: Record<Mode['kind'], (g: Game) => boolean> = {
+  normal: () => true,
+  move: (g) => g.selection.size > 0,
+  attack: (g) => g.selectionHasArmy(),
+  patrol: (g) => g.selectionHasArmy(),
+  rally: (g) => g.selectedBunkers().length > 0,
+  load: (g) => g.selectedBunkers().length > 0,
+  build: (g) => g.selectionHasBuilder(),
+  repair: (g) => g.selectionHasBuilder(),
+  nuke: (g) => g.selectionHasBuilder(),
+};
+
+/** Orders that can be aimed on the minimap. With the others a click there still moves the camera. */
+const ON_MINIMAP = new Set<Mode['kind']>(['move', 'attack', 'patrol', 'rally', 'nuke']);
+
+/** Orders that end after one click, even with Shift. */
+const ONCE = new Set<Mode['kind']>(['repair', 'nuke']);
+
+const SELECT: Record<string, (g: Game) => void> = {
+  army: (g) => g.selectArmy(),
+  bunkers: (g) => g.selectBunkers(),
+  builder: (g) => g.selectBuilders(),
+  howitzers: (g) => g.selectHowitzers(),
+};
 
 export class Input {
   private game: Game;
@@ -32,7 +56,9 @@ export class Input {
   box: { x0: number; y0: number; x1: number; y1: number } | null = null;
   private boxStart: { x: number; y: number } | null = null;
   mode: Mode = { kind: 'normal' };
-  private lastKeyTime: Record<string, number> = {};
+  /** Shift has kept the current order going for another target. */
+  private chained = false;
+  private lastGroup = { id: '', at: 0 };
   private escapedAt = -Infinity;
 
   constructor(game: Game, canvas: HTMLCanvasElement, minimap: HTMLCanvasElement) {
@@ -40,8 +66,14 @@ export class Input {
     this.canvas = canvas;
     this.mm = minimap;
     window.addEventListener('keydown', (e) => this.onKeyDown(e));
-    window.addEventListener('keyup', (e) => this.keys.delete(keyName(e)));
-    window.addEventListener('blur', () => this.keys.clear());
+    window.addEventListener('keyup', (e) => {
+      this.keys.delete(keyName(e));
+      if (e.key === 'Shift') this.endChain();
+    });
+    window.addEventListener('blur', () => {
+      this.keys.clear();
+      this.endChain();
+    });
     // some browsers keep Esc for themselves in fullscreen, so leaving fullscreen counts as pressing it
     document.addEventListener('fullscreenchange', () => {
       const pressed = performance.now() - this.escapedAt < ESC_HOLD;
@@ -94,26 +126,12 @@ export class Input {
     if (!this.game.playing) return;
     const [wx, wy] = this.minimapWorld(e);
     if (e.button === 0) {
-      if (this.mode.kind === 'attack') {
-        this.game.commandAttackMove(wx, wy, e.shiftKey);
-        if (!e.shiftKey) this.setMode({ kind: 'normal' });
-        return;
-      }
-      if (this.mode.kind === 'patrol') {
-        this.game.commandPatrol(wx, wy, e.shiftKey);
-        if (!e.shiftKey) this.setMode({ kind: 'normal' });
-        return;
-      }
-      if (this.mode.kind === 'nuke') {
-        this.game.commandNuke(wx, wy);
-        this.setMode({ kind: 'normal' });
-        return;
-      }
+      if (ON_MINIMAP.has(this.mode.kind)) return this.aim(wx, wy, e.shiftKey, true);
       this.mmDragging = true;
       this.minimapJump(e);
     } else if (e.button === 2) {
-      if (this.mode.kind !== 'normal') this.setMode({ kind: 'normal' });
-      else this.game.commandSmart(wx, wy, true, e.shiftKey);
+      if (this.cancel()) return;
+      this.game.commandSmart(wx, wy, true, e.shiftKey);
     }
   }
 
@@ -125,36 +143,11 @@ export class Input {
     const wx = this.game.cam.wx(e.clientX);
     const wy = this.game.cam.wy(e.clientY);
     if (e.button === 0) {
-      switch (this.mode.kind) {
-        case 'attack':
-          this.game.commandAttackClick(wx, wy, e.shiftKey);
-          if (!e.shiftKey) this.setMode({ kind: 'normal' });
-          return;
-        case 'patrol':
-          this.game.commandPatrol(wx, wy, e.shiftKey);
-          if (!e.shiftKey) this.setMode({ kind: 'normal' });
-          return;
-        case 'load':
-          if (this.game.commandLoad(wx, wy) && !e.shiftKey) this.setMode({ kind: 'normal' });
-          return;
-        case 'build':
-          if (this.game.commandBuild(this.mode.struct, wx, wy) && !e.shiftKey) this.setMode({ kind: 'normal' });
-          return;
-        case 'repair':
-          this.game.builderSmart(this.game.selectedBuilders(), wx, wy);
-          this.setMode({ kind: 'normal' });
-          return;
-        case 'nuke':
-          if (this.game.commandNuke(wx, wy)) this.setMode({ kind: 'normal' });
-          return;
-      }
+      if (this.mode.kind !== 'normal') return this.aim(wx, wy, e.shiftKey, false);
       this.boxStart = { x: e.clientX, y: e.clientY };
       this.box = null;
     } else if (e.button === 2) {
-      if (this.mode.kind !== 'normal') {
-        this.setMode({ kind: 'normal' });
-        return;
-      }
+      if (this.cancel()) return;
       this.game.commandSmart(wx, wy, false, e.shiftKey);
     }
   }
@@ -182,19 +175,65 @@ export class Input {
     this.box = this.boxStart = null;
   }
 
-  /** Leaves an aiming mode once nothing that could carry out the order is selected any more. */
-  private checkMode(): void {
-    const g = this.game;
-    const kind = this.mode.kind;
-    if (kind === 'normal') return;
-    if (kind === 'attack' || kind === 'patrol' ? g.selectionHasArmy() : kind === 'load' ? g.selectedBunkers().length : g.selectionHasBuilder()) return;
-    this.setMode({ kind: 'normal' });
-  }
+  // ------------------------------------------------------------------ orders that wait for a target
 
   setMode(m: Mode): void {
+    this.chained = false;
+    if (m.kind === 'normal' && this.mode.kind === 'normal') return;
     this.mode = m;
     this.canvas.style.cursor = m.kind === 'normal' ? 'default' : 'crosshair';
     this.game.hud?.onModeChange();
+  }
+
+  /** A left-click on the target. Holding Shift keeps the order ready for the next one. */
+  private aim(x: number, y: number, shift: boolean, onMinimap: boolean): void {
+    const { kind } = this.mode;
+    if (!this.give(x, y, shift, onMinimap)) return;
+    if (shift && !ONCE.has(kind)) this.chained = true;
+    else this.setMode({ kind: 'normal' });
+  }
+
+  /** Gives the waiting order. False when it did not work here, so the player can try another spot. */
+  private give(x: number, y: number, queue: boolean, onMinimap: boolean): boolean {
+    const g = this.game;
+    const m = this.mode;
+    switch (m.kind) {
+      case 'move':
+        g.commandMove(x, y, queue);
+        return true;
+      case 'attack':
+        if (onMinimap) g.commandAttackMove(x, y, queue);
+        else g.commandAttackClick(x, y, queue);
+        return true;
+      case 'patrol':
+        g.commandPatrol(x, y, queue);
+        return true;
+      case 'rally':
+        g.commandRally(x, y, queue);
+        return true;
+      case 'load':
+        return g.commandLoad(x, y);
+      case 'build':
+        return g.commandBuild(m.struct, x, y);
+      case 'repair':
+        return g.commandRepair(x, y);
+      case 'nuke':
+        return g.commandNuke(x, y);
+      default:
+        return false;
+    }
+  }
+
+  /** Right-click drops the waiting order. True when that is all it does: with Move and Rally it still goes there, as always. */
+  private cancel(): boolean {
+    const { kind } = this.mode;
+    this.setMode({ kind: 'normal' });
+    return kind !== 'normal' && kind !== 'move' && kind !== 'rally';
+  }
+
+  /** Shift was let go after planning several targets: the next click is a normal one again, not a new order. */
+  private endChain(): void {
+    if (this.chained) this.setMode({ kind: 'normal' });
   }
 
   // ------------------------------------------------------------------ keyboard
@@ -217,29 +256,14 @@ export class Input {
       if (actionFor('global', key) === 'mute') g.hud.toggleMute();
       return;
     }
-    const now = performance.now();
-    const double = now - (this.lastKeyTime[key] ?? 0) < 350;
-    this.lastKeyTime[key] = now;
-
-    switch (actionFor('global', key)) {
+    const action = actionFor('global', key);
+    switch (action) {
       case 'army':
-        g.selectArmy();
-        if (double) g.centerOnSelection();
-        return;
       case 'bunkers':
-        g.selectBunkers();
-        if (double) g.centerOnSelection();
-        return;
       case 'builder':
-        g.selectBuilders();
-        if (double) g.centerOnSelection();
-        return;
       case 'upgrades':
-        g.hud?.toggleUpgrades();
-        return;
       case 'howitzers':
-        g.selectHowitzers();
-        if (double) g.centerOnSelection();
+        this.recall(action);
         return;
       case 'center':
         g.centerOnSelection();
@@ -267,9 +291,23 @@ export class Input {
     else g.togglePause();
   }
 
+  /** A group's key or tab: selects the group. Twice in a row also shows where it is. */
+  recall(id: string): void {
+    const g = this.game;
+    const now = performance.now();
+    const again = this.lastGroup.id === id && now - this.lastGroup.at < DOUBLE_TAP;
+    this.lastGroup = { id, at: now };
+    if (id === 'upgrades') g.hud?.toggleUpgrades();
+    else {
+      SELECT[id](g);
+      if (again) g.centerOnSelection();
+    }
+    g.hud?.pressTab(id);
+  }
+
   update(dt: number): void {
-    if (!this.game.playing) return;
-    this.checkMode();
+    if (!this.game.playing || this.game.hud?.screenOpen) return;
+    if (!NEEDS[this.mode.kind](this.game)) this.setMode({ kind: 'normal' });
     const cam = this.game.cam;
     let dx = 0;
     let dy = 0;

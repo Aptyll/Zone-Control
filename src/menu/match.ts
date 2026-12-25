@@ -28,7 +28,8 @@ export class MatchMenu {
     this.el.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-do]');
       if (b) this.press(b.dataset.do!);
-      else if (e.target === this.el) this.leaveMenu();
+      // a paused match goes on only when asked to: a click that brings the window back must not start it
+      else if (e.target === this.el && this.game.online) this.leaveMenu();
     });
     this.el.addEventListener('keydown', (e) => this.step(e));
     document.addEventListener('fullscreenchange', () => this.isOpen && this.show(this.view!));

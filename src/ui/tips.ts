@@ -103,7 +103,7 @@ export const TIP_LIST: TipDef[] = [
   },
   {
     id: 'goal', seconds: 14,
-    ready: (c) => c.w.time >= TIPS.goalAt, done: () => false, glow: '#goal',
+    ready: (c) => c.w.time >= TIPS.goalAt, done: () => false, glow: '#minimap-wrap',
     pings: (c) => c.w.structures.filter((s) => s.type === ST.Bunker && !c.w.allied(s.owner, c.me) && s.id < c.w.players.length).map((s) => ({ x: s.x, y: s.y, color: '#ff4a5a' })),
     text: () => 'The enemies start in the <b>other three corners</b>, flashing on the map at the bottom left. Destroy all their bunkers to win.',
   },
@@ -160,6 +160,11 @@ export const TIP_LIST: TipDef[] = [
     id: 'elite', seconds: 20,
     ready: (c) => c.w.players[c.me].bunkerCount >= 2 && minerals(c) >= STRUCT_ORDERS.elite.cost, done: (c) => c.did('elite'), glow: '[data-tab="2"]',
     text: () => 'Two ways to grow now: another bunker ({builder}, {build0}), or make one <b>elite</b> ({bunkers}, {elite}) for much stronger soldiers and the Howitzer.',
+  },
+  {
+    id: 'menu', seconds: 12,
+    ready: (c) => c.w.time >= TIPS.menuAt, done: (c) => c.did('menu'),
+    text: () => '<kbd>Esc</kbd> opens the menu: settings, sound and a list of every control.',
   },
 ];
 

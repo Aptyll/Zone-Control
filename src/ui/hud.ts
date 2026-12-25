@@ -22,6 +22,7 @@ import { HoverCard, placementWarning } from './hover';
 import { cardIcon, icon, type IconName } from './icons';
 import { portrait, preloadPortraits } from './portraits';
 import { Lobby } from './lobby';
+import { Marks } from './marks';
 import { TipEngine, forgetTips } from './tips';
 
 type NoticeKind = 'info' | 'good' | 'warn' | 'bad' | 'big';
@@ -48,13 +49,16 @@ export class Hud {
   tips!: TipEngine;
   private hover!: HoverCard;
   private tipFor = -1; // real seconds the current tip has been up
-  private tipShown: object | null = null;
+  private tipShown: TipEngine['current'] = null;
   private glowing: Element[] = [];
-  private goalHtml = '';
   private towerMine = false;
   private noticeKeys = new Map<string, number>();
   private lastSelKey = '';
   private lastCardKey = '';
+  /** The player did something that changes the console: redraw it in this frame, not at the next tenth of a second. */
+  private stale = false;
+  private shownMinerals = 0;
+  private marks: Marks;
   private card!: CommandCard;
   settings!: SettingsScreen;
   menu!: Menu;
@@ -76,6 +80,7 @@ export class Hud {
   constructor(game: Game, root: HTMLElement) {
     this.g = game;
     this.root = root;
+    this.marks = new Marks(root);
     this.tips = this.newTips();
     this.build();
   }
@@ -102,7 +107,6 @@ export class Hud {
       <div id="clockbar"><span id="clock">00:00</span></div>
       <div id="tabs"></div>
       <div id="notices"></div>
-      <div id="goal" class="hidden" data-tip="Every square is a bunker of that color. A team is out when it has none left."></div>
       <div id="hint" class="panel hidden"><div id="hint-text"></div><button id="hint-close" class="icon-btn" data-tip="Got it">✕</button><button id="hint-off" class="link-btn">Turn off tips</button></div>
       <div id="selpanel" class="panel"><div id="sel-title"></div><div id="sel-body"></div><div id="sel-badges"></div></div>
       <div id="cmdcard" class="panel"></div>
@@ -110,7 +114,7 @@ export class Hud {
       <div id="overlay" class="hidden"></div>
       <div id="tooltip" class="hidden"></div>
     `);
-    for (const id of ['clock', 'players', 'minerals', 'supply', 'nukes', 'nukes-res', 'board-btn', 'tabs', 'notices', 'hint', 'hint-text', 'goal', 'selpanel',
+    for (const id of ['clock', 'players', 'minerals', 'supply', 'nukes', 'nukes-res', 'board-btn', 'tabs', 'notices', 'hint', 'hint-text', 'selpanel',
       'sel-title', 'sel-body', 'sel-badges', 'cmdcard', 'overlay', 'modebar']) {
       this.el[id] = document.getElementById(id)!;
     }
@@ -153,13 +157,13 @@ export class Hud {
         c.auto?.toggle();
         this.g.audio?.click();
       } else this.press(c);
-      this.renderCard();
+      this.renderConsole();
     });
     this.el.tabs.addEventListener('pointerdown', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-tab]');
       if (!b) return;
       e.preventDefault();
-      [() => this.g.selectArmy(), () => this.g.selectBunkers(), () => this.g.selectBuilders(), () => this.toggleUpgrades(), () => this.g.selectHowitzers()][Number(b.dataset.tab) - 1]();
+      this.g.input.recall(TAB_KEYS[Number(b.dataset.tab) - 1]);
     });
     window.addEventListener('keydown', (e) => {
       if (e.key === 'F1') {
@@ -394,6 +398,7 @@ export class Hud {
     if (this.el.overlay.querySelector('.end')) return true; // its buttons are the way out
     if (this.upgradesOpen || this.card.confirmDestroy) {
       this.upgradesOpen = this.card.confirmDestroy = false;
+      this.stale = true;
       return true;
     }
     return false;
@@ -429,9 +434,7 @@ export class Hud {
 
   private updateTips(dt: number): void {
     const on = tipsSetting.value && !this.g.scenario?.hidesTips && !this.endShown;
-    this.el.goal.classList.toggle('hidden', !on);
     if (on && !this.g.paused) this.tips.update(dt, this.g.world);
-    if (on) this.renderGoal();
     const tip = on ? this.tips.current : null;
     this.el.hint.classList.toggle('hidden', !tip);
     if (tip !== this.tipShown) {
@@ -446,30 +449,20 @@ export class Hud {
         this.g.audio?.click();
       }
     }
-    // the console redraws, so look the parts up every time
-    const glow = tip?.def.glow ? [...document.querySelectorAll(tip.def.glow)] : [];
-    for (const e of this.glowing) if (!glow.includes(e)) e.classList.remove('tip-glow');
-    for (const e of glow) e.classList.add('tip-glow');
-    this.glowing = glow;
+    this.showGlow();
     if (tip && this.tipFor >= 0 && this.tipFor < TIPS.pingFor && Math.floor(this.tipFor / TIPS.pingEvery) !== Math.floor((this.tipFor - dt) / TIPS.pingEvery)) {
       for (const p of this.tips.pings(this.g.world)) this.g.pings.push({ ...p, age: 0 });
     }
     this.tipFor += dt;
   }
 
-  /** The goal of the match in one glance: every enemy bunker that still has to fall. */
-  private renderGoal(): void {
-    const w = this.g.world;
-    const foes = w.players.filter((p) => !w.allied(p.id, this.g.human));
-    // counts opponents, not bunkers: they build new ones, and a goal that runs away is no fun
-    const left = new Set(foes.filter((p) => p.alive).map((p) => p.team)).size;
-    const who = w.mode === 'teams' ? 'team' : 'player';
-    const teams = [...new Set(foes.map((p) => p.team))].map((t) => `<span>${foes.filter((p) => p.team === t).map((p) =>
-      (p.bunkerCount > 4 ? `<b style="background:${TEAM[p.id]}"></b><small>${p.bunkerCount}</small>` : `<b style="background:${TEAM[p.id]}"></b>`.repeat(p.bunkerCount))).join('')}</span>`);
-    const html = `<em>Destroy every bunker of ${left === 1 ? `the last ${who}` : `${left} ${who}s`}</em>${teams.join('')}`;
-    if (html === this.goalHtml) return;
-    this.goalHtml = html;
-    this.el.goal.innerHTML = html;
+  /** Lights the button a tip talks about. The console redraws its buttons, so look them up every time. */
+  private showGlow(): void {
+    const find = this.tipShown?.def.glow;
+    const glow = find ? [...document.querySelectorAll(find)] : [];
+    for (const e of this.glowing) if (!glow.includes(e)) e.classList.remove('tip-glow');
+    for (const e of glow) e.classList.add('tip-glow');
+    this.glowing = glow;
   }
 
   /** Tells the player when their side takes or loses the tower in the middle. */
@@ -484,13 +477,16 @@ export class Hud {
   onModeChange(): void {
     const m = this.g.input.mode;
     const bar = this.el.modebar;
+    this.stale = true;
     delete this.el['mode-warn'];
     if (m.kind === 'normal') {
       bar.className = 'hidden';
       return;
     }
     bar.className = '';
-    if (m.kind === 'attack') bar.innerHTML = '<b>Attack-move:</b> left-click the ground or minimap. They fight anything on the way. <span class="muted">Right-click or Esc to cancel</span>';
+    if (m.kind === 'move') bar.innerHTML = '<b>Move:</b> left-click where they should go. Faster without the button: just right-click. <span class="muted">Esc to cancel</span>';
+    else if (m.kind === 'rally') bar.innerHTML = '<b>Rally point:</b> left-click where new soldiers should go. Faster without the button: just right-click. <span class="muted">Esc to cancel</span>';
+    else if (m.kind === 'attack') bar.innerHTML = '<b>Attack-move:</b> left-click the ground or minimap. They fight anything on the way. <span class="muted">Right-click or Esc to cancel</span>';
     else if (m.kind === 'build') bar.innerHTML = `<b>Place ${STRUCT_STATS[m.struct].name}:</b> left-click a valid spot (green). Shift-click to place several. <span class="muted">Right-click or Esc to cancel</span>`;
     else if (m.kind === 'patrol') bar.innerHTML = '<b>Patrol:</b> left-click the ground. They walk there and back and fight anything on the way. <span class="muted">Right-click or Esc to cancel</span>';
     else if (m.kind === 'load') bar.innerHTML = '<b>Load:</b> left-click a soldier to send it into the bunker. <span class="muted">Right-click or Esc to cancel</span>';
@@ -511,7 +507,13 @@ export class Hud {
       this.g.action('upgrades');
     }
     this.upgradesOpen = open;
+    this.stale = true;
     this.g.audio?.click();
+  }
+
+  /** A group was picked with its key or its tab. */
+  pressTab(id: string): void {
+    this.marks.add(`[data-tab="${TAB_KEYS.indexOf(id) + 1}"]`, 'pressed');
   }
 
   /** A letter key: presses the button of the command card that shows it. */
@@ -526,24 +528,42 @@ export class Hud {
   }
 
   private press(c: Cell): void {
+    const { input } = this.g;
+    const button = this.button(c.key);
+    this.stale = true;
     if (c.blocked) {
+      this.marks.add(button, 'flash-bad');
       this.notice(c.blocked, 'warn', c.blocked, BUTTON_QUIET);
       this.g.audio?.error();
       return;
     }
+    this.marks.add(button, 'pressed');
+    const before = input.mode;
     c.run();
+    if (input.mode !== before) this.g.audio?.click();
+    else input.setMode({ kind: 'normal' }); // this order replaces one that was still waiting for its target
+  }
+
+  private button(key: string): string {
+    return `#cmdcard[data-view="${this.card.view()}"] [data-key="${key}"]`;
   }
 
   buyUpgrade(id: string): void {
     const ok = this.g.act({ t: 'upgrade', player: this.g.focus, id });
-    this.renderCard();
-    const cell = this.el.cmdcard.querySelector<HTMLElement>(`[data-up="${id}"]`);
-    if (cell) {
-      cell.classList.remove('flash-ok', 'flash-bad');
-      void cell.offsetWidth;
-      cell.classList.add(ok ? 'flash-ok' : 'flash-bad');
-    }
+    this.marks.add(`#cmdcard [data-up="${id}"]`, ok ? 'flash-ok' : 'flash-bad');
     if (!ok) this.g.audio?.error();
+  }
+
+  /** Tabs, selection and orders. */
+  private renderConsole(): void {
+    this.stale = false;
+    this.shownMinerals = this.g.world.players[this.g.focus].minerals;
+    this.el.minerals.textContent = String(this.shownMinerals);
+    this.renderTabs();
+    this.renderSelection();
+    this.renderCard();
+    this.marks.restore();
+    this.showGlow();
   }
 
   private renderCard(): void {
@@ -551,12 +571,12 @@ export class Hud {
     this.cells = this.allCells();
     const html = (c: Cell, i: number) => {
       const poor = c.cost !== undefined && minerals < c.cost;
-      const cls = ['cmd', c.blocked ? 'blocked' : poor ? 'poor' : '', c.tone ?? '', c.auto?.on ? 'auto' : ''].join(' ');
+      const cls = ['cmd', c.blocked ? 'blocked' : poor ? 'poor' : '', c.tone ?? '', c.auto?.on ? 'auto' : '', c.aiming ? 'aiming' : ''].join(' ');
       const foot = c.note ?? (c.cost !== undefined ? `<i class="gem"></i>${c.cost}` : '');
       const why = c.blocked ? `<br><span class="why">${c.blocked}</span>` : '';
       const tip = `${c.id ? '' : `<b>${c.label}</b><br>`}${c.tip}${why}${c.auto?.on ? '<br><span class="on">Automatic is on</span>' : ''}`;
       return `<button class="${cls}" style="grid-area:${Math.floor(c.slot / 5) + 1}/${(c.slot % 5) + 1}${c.slot === 15 ? '/auto/span 5' : ''}" data-cell="${i}" data-key="${c.key}" data-bound="${c.bound}"${c.id ? ` data-up="${c.id}"` : ''} data-tip="${tip.replace(/"/g, '&quot;')}">
-        <kbd>${c.key === 'RMB' ? icon('rightClick') : keyLabel(c.bound ?? c.key)}</kbd>${c.level !== undefined ? `<u>${c.level}</u>` : ''}${cardIcon(view, c.key, c.id)}<span>${c.label}</span><em>${foot}</em></button>`;
+        <kbd>${c.mouse ? icon('rightClick') : keyLabel(c.bound ?? c.key)}</kbd>${c.level !== undefined ? `<u>${c.level}</u>` : ''}${cardIcon(view, c.key, c.id)}<span>${c.label}</span><em>${foot}</em></button>`;
     };
     const view = this.card.view();
     const empty = view === 'none' ? '<p class="small muted">Pick something with ' + withKeys('{army} {bunkers} {builder} {upgrades}') + ', or click it on the map. Its buttons show up here.</p>' : '';
@@ -612,6 +632,7 @@ export class Hud {
   // ------------------------------------------------------------------ selection panel
 
   onSelectionChange(): void {
+    this.stale = true;
     this.lastSelKey = '';
     this.lastCardKey = '';
     if (!this.card) return;
@@ -709,8 +730,13 @@ export class Hud {
 
   update(dt: number): void {
     if (!this.g.playing) return;
+    this.marks.update();
     this.acc += dt;
-    if (this.acc < 0.1) return; // DOM updates at 10 Hz
+    if (this.acc < 0.1) {
+      // minerals only fall when something was bought, which online happens a moment after the click
+      if (this.stale || this.g.world.players[this.g.focus].minerals < this.shownMinerals) this.renderConsole();
+      return; // the rest follows the match at 10 Hz
+    }
     const since = this.acc;
     this.acc = 0;
     const g = this.g;
@@ -721,7 +747,6 @@ export class Hud {
     const both = g.commanded.map((i) => w.players[i]).filter((q) => q.alive || q === p);
     const sum = (n: (q: typeof p) => number) => both.reduce((t, q) => t + n(q), 0);
     this.el.clock.textContent = fmtTime(w.time);
-    this.el.minerals.textContent = String(w.players[g.focus].minerals);
     this.el.supply.textContent = `${sum((q) => q.supplyUsed)}/${sum((q) => q.supplyCap)}`;
     this.el.supply.classList.toggle('capped', both.some((q) => q.alive && q.supplyUsed >= q.supplyCap));
     if (new URLSearchParams(location.search).has('debug')) {
@@ -741,9 +766,7 @@ export class Hud {
     const board = `<div class="pl head"><span></span><span></span><span>Bunkers</span><span>Kills</span><span>Score</span></div>${teams.map((t) =>
       `<div class="team${w.mode === 'teams' ? ' pair' : ''}${t === p.team ? ' own' : ''}">${w.players.filter((pl) => pl.team === t).map((pl) => row(pl.id)).join('')}</div>`).join('')}`;
     if (this.boardHtml !== board) this.el.players.innerHTML = this.boardHtml = board;
-    this.renderTabs();
-    this.renderSelection();
-    this.renderCard();
+    this.renderConsole();
     this.updateTips(since);
     this.hover.update(since);
     this.updateTower();

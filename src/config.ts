@@ -543,6 +543,7 @@ export const TIPS = {
   gap: 2.5, // real seconds without a tip between two tips
   goalAt: 6, // the reminder where the enemies are
   partnerAt: 25,
+  menuAt: 40, // where the settings and the sound are, when nothing else needs saying
   rallyAt: 100,
   /** Suggest saving for a bunker after this many upgrade levels, or later anyway. */
   saveAfterLevels: 5,
@@ -590,6 +591,21 @@ export const HISTORY = {
   minSeconds: 60, // a match left before this game time was a wrong click and is not saved
   keep: 1000, // matches
   keepDetails: 100, // the newest matches also keep their graph and scoreboard, about 10 KB each
+};
+
+// ---------------- Collection ----------------
+
+/** How skins and profile pictures are earned (src/collection). They only change looks. Times are real, not game, minutes. */
+export const COLLECTION = {
+  pointsPerMinute: 10,
+  maxMinutes: 45, // a longer match does not pay more
+  minMinutes: 2, // a shorter one pays nothing
+  win: 100, // on top of the time
+  tutorial: 100, // once, for finishing it: exactly the first level, so a new player opens a crate right away
+  levels: [100, 150, 200, 250, 300], // points from each level to the next; the last one repeats. Every level gives a crate
+  choices: 3, // items in a crate, of which the player takes one
+  /** How likely an item is to be in a crate, next to the others. */
+  chance: { common: 6, rare: 3, legendary: 1 },
 };
 
 // ---------------- Tutorial ----------------
