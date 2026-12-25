@@ -95,6 +95,20 @@ On frames with no simulation step the total is about 4 ms. That unevenness is fi
 
 What costs the most now is choosing targets, walking around each other (`pass` and `Crowd.way`) and fog, in about equal parts. A whole selected army costs about 2.6 ms each time the console updates (some 9 times a second), nearly all of it the browser's own layout. Measure simulation speed in the browser: Node through `tsx` makes small inner functions look far slower than they are.
 
+**And again the same day, after the front row** (PR 211: soldiers behind those who shoot walk around to a free place) [Measured, same scene, in Chromium, versions taking turns, two or three rounds]:
+
+| | 2026-12-24 (PR 70) | With the front row | After speeding up its search |
+| --- | --- | --- | --- |
+| Simulation, average per tick, 800 soldiers | 1.6 to 1.9 ms | 5.5 to 6.3 ms | 5.1 to 5.7 ms |
+| The same in Node, share of ticks over 8 ms | not measured | 7 to 13% | 4 to 7% |
+| Computer-only 2v2v2v2 match in Node, average per tick | not comparable | 0.8 to 0.9 ms | 0.75 to 0.85 ms |
+
+**So the heaviest fight is over the 4 ms budget again**, on this cloud computer. At 20 ticks per second it still fits into a frame of 16.7 ms next to the drawing code, but there is little left on a slow computer. Fights play out exactly as before the speed-up. The search for a free place is still a good third of a tick, because some 65 soldiers look per tick here (about 10 in a normal match), and most find nothing.
+
+- **What helped:** a search stops after one lap around a closed ring (a third of all steps were second laps), and who comes next in the row is remembered for the rest of the tick.
+- **What did not:** remembering whole steps of the search. It saved 3% and changed fights a little, because enemies move within a tick.
+- **Left for later, since it changes fights a little:** `FRONT.lookEvery` 8 instead of 5 saves roughly another 15%. Measure fights before and after (`npm run movement -- --repeat 8`, `tools/duel.ts`). Do this first if real computers turn out too slow in big fights.
+
 Draw calls are over the target of 30 but well under the limit, and profiles show that submitting them is a small part of the frame, so they are not the next thing to cut. What costs script time in the slowest frames varies a lot between runs here.
 
 If a measured slice exceeds its budget, fix that slice or renegotiate the table in a PR. Do not quietly borrow from the headroom.

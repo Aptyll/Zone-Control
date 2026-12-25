@@ -1,7 +1,7 @@
 import { CROWD, FRONT, LIMITS, SIM_HZ, UNIT_STATS } from '../config';
 import { Crowd } from './crowd';
 import { Unit } from './entities';
-import { atan2, cos, hypot, sin } from './exact';
+import { atan2, cos, hypot, sin, sq } from './exact';
 import type { Body as Disc } from './formation';
 import type { Body } from './targeting';
 import type { Board, Point } from './ways';
@@ -16,6 +16,20 @@ const SIZE = UNIT_STATS.map((s) => UNIT_STATS.findIndex((o) => o.radius === s.ra
 interface Meeting extends Point {
   who: Disc;
   far: number;
+  spot?: Spot;
+}
+
+/** Where everybody of one size comes to who walks around the row from one soldier to the next, and how it goes on there. */
+interface Spot extends Point {
+  /** The direction from the soldier who stands there to this point. */
+  start: number;
+  /** Where the two soldiers stood. If one of them walks on in the same tick, this is out of date. */
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  /** Null if there is nobody else. Unknown until somebody asks. */
+  next?: Meeting | null;
 }
 
 /** Somebody who leaves no room next to somebody else: in which direction, and how far to both sides of it. Radians. */
@@ -23,11 +37,21 @@ interface Neighbor {
   who: Disc;
   dir: number;
   half: number;
+  /** For either way around. */
+  left?: Spot;
+  right?: Spot;
 }
 
 /** A place, as large as the soldier who wants it, and how far away it is along the row. */
 interface Room extends Disc {
   far: number;
+}
+
+/** Where a search came by: beside whom, from where, and which enemy it had in mind. */
+interface Stop extends Point {
+  at: Unit;
+  before?: Disc;
+  enemy: Body;
 }
 
 /** Free places next to each other, beginning beside somebody who stands firm. */
@@ -137,28 +161,33 @@ export class FrontRow {
    * none closer than `most`. `spin` is the way it turns around them, 1 or -1, which is the other way around than `Unit.flank`.
    */
   private room(u: Unit, first: Meeting, t: Body, spin: number, range: number, ground: Board, most: number): Room | undefined {
-    let { who: at, x, y } = first;
+    let { who: at, x, y, spot } = first;
     let before: Disc | undefined;
     let enemy = t;
     let gap: Gap | undefined;
     const taken: Disc[] = []; // places that others get to first
-    const seen = new Set<Disc>();
+    const seen: Disc[] = [];
+    let lap: Stop[] = []; // where it came by since something last changed its way
     for (let far = 0; far < most; ) {
-      seen.add(at);
+      seen.push(at);
       if (at instanceof Unit) {
         const room = gap && gap.places[this.othersIn(gap, u, at)]; // the gap ends here
         if (room) return room.far < most ? room : undefined;
         gap = undefined;
         if (at.inRange) enemy = this.w.targetOf(at) ?? enemy;
+        // once around a closed ring: from here on everything would be the same again
+        for (const s of lap) if (s.at === at && s.x === x && s.y === y && s.before === before && s.enemy === enemy) return undefined;
+        lap.push({ at, x, y, before, enemy });
       }
       const wide = touch(at, u);
-      const start = atan2(y - at.y, x - at.x);
+      if (spot && (spot.toX !== at.x || spot.toY !== at.y)) spot = undefined;
+      const start = spot ? spot.start : atan2(y - at.y, x - at.x);
       const reach = range + u.radius + enemy.radius - FRONT.inside;
       const to = closest(enemy, at);
       const ahead = wrap(spin * (atan2(to.y - at.y, to.x - at.x) - start));
 
       // it turns around this one until it touches the next one...
-      let meets = this.next(u, at, taken, spin, start);
+      let meets = spot && !taken.length ? this.after(spot, u, at, spin) : this.next(u, at, taken, spin, start);
       const last = meets ? meets.far / wide : TURN;
       // ...or can shoot...
       const shoots = enters(ahead, acos((to.far * to.far + wide * wide - reach * reach) / (2 * to.far * wide)));
@@ -175,8 +204,10 @@ export class FrontRow {
         const out = on(at, wide, start + spin * turn);
         const place = turn === shoots ? out : inReach(enemy, out, reach);
         const hit = turn === shoots ? undefined : this.inWay(u, out, place, false, at, taken);
-        if (hit && !seen.has(hit.who)) meets = { ...hit, far: wide * turn + hit.far };
-        else if (!hit && ground.openLine(out.x, out.y, place.x, place.y)) {
+        if (hit && !seen.includes(hit.who)) {
+          meets = { ...hit, far: wide * turn + hit.far };
+          lap = [];
+        } else if (!hit && ground.openLine(out.x, out.y, place.x, place.y)) {
           const way = wide * turn + hypot(place.x - out.x, place.y - out.y);
           gap ??= { from: at, places: [] };
           const who = { x: place.x, y: place.y, radius: u.radius, far: far + way };
@@ -190,12 +221,13 @@ export class FrontRow {
           const dir = this.beside(u, who, at, taken, spin);
           if (dir !== undefined) meets = { who, ...on(who, touch(who, u), dir), far: way };
           taken.push(who);
+          lap = [];
         }
       }
       if (!meets) return undefined;
       far += Math.max(meets.far, at.radius / 10); // so that this ends in any case
       before = at;
-      ({ who: at, x, y } = meets);
+      ({ who: at, x, y, spot } = meets);
     }
     return undefined;
   }
@@ -204,13 +236,17 @@ export class FrontRow {
   private othersIn({ from, places: [first] }: Gap, u: Unit, end?: Unit): number {
     const dx = first.x - from.x;
     const dy = first.y - from.y;
-    const far = hypot(first.x - u.x, first.y - u.y);
+    const far2 = sq(first.x - u.x) + sq(first.y - u.y);
+    const far = Math.sqrt(far2);
     const long = end ? (end.x - from.x) * dx + (end.y - from.y) * dy : Infinity;
     let n = 0;
     for (const v of this.onWay) {
+      // most are farther away. Whoever passes is compared by the root again, which can round two distances to the same
+      const away = sq(first.x - v.x) + sq(first.y - v.y);
+      if (away >= far2) continue;
       const along = (v.placeX - from.x) * dx + (v.placeY - from.y) * dy;
       if (along <= 0 || along >= long || v === u || v.waits || v.inRange || !v.alive) continue;
-      if (hypot(first.x - v.x, first.y - v.y) < far && this.w.allied(u.owner, v.owner)) n++;
+      if (Math.sqrt(away) < far && this.w.allied(u.owner, v.owner)) n++;
     }
     // whoever waits right behind the gap looks first
     const { w, near } = this;
@@ -253,11 +289,22 @@ export class FrontRow {
     return { ...inReach(enemy, { x: x + (x - from.x) * k, y: y + (y - from.y) * k }, reach), radius, far: far + 2 * radius * n };
   }
 
+  /** The same as `next` from a place where others of its size come by too. A long row is looked at by many in the same tick. */
+  private after(spot: Spot, u: Unit, at: Disc, spin: number): Meeting | undefined {
+    if (spot.next === undefined) spot.next = this.next(u, at, [], spin, spot.start) ?? null;
+    return spot.next ?? undefined;
+  }
+
   /** Whom `u` touches next when it turns around somebody. */
   private next(u: Unit, at: Disc, taken: Disc[], spin: number, start: number): Meeting | undefined {
     let turn = TURN;
     let first: Neighbor | undefined;
-    for (const v of this.neighborsOf(at, u, taken)) {
+    const firm = this.firmNeighbors(at, u);
+    // those who stand, then the places that are taken, without a list of both: this runs a thousand times per tick
+    for (let i = 0; i < firm.length + taken.length; i++) {
+      const who = i < firm.length ? undefined : taken[i - firm.length];
+      const v = who ? (who === at ? undefined : neighbor(at, who, u)) : firm[i];
+      if (!v) continue;
       const ahead = wrap(spin * (v.dir - start));
       const until = (ahead < 0 ? ahead + TURN : ahead) - v.half;
       if (until >= turn) continue;
@@ -266,7 +313,14 @@ export class FrontRow {
     }
     if (!first) return undefined;
     const wide = touch(at, u);
-    return { who: first.who, ...on(at, wide, first.dir - spin * first.half), far: wide * Math.max(0, turn) };
+    const side = spin > 0 ? 'right' : 'left';
+    let spot = first[side];
+    if (!spot || spot.fromX !== at.x || spot.fromY !== at.y || spot.toX !== first.who.x || spot.toY !== first.who.y) {
+      const { x, y } = on(at, wide, first.dir - spin * first.half);
+      const { x: toX, y: toY } = first.who;
+      spot = first[side] = { x, y, start: atan2(y - toY, x - toX), fromX: at.x, fromY: at.y, toX, toY };
+    }
+    return { who: first.who, x: spot.x, y: spot.y, far: wide * Math.max(0, turn), spot };
   }
 
   /** Where the outline goes on around a place next to `at`. Undefined if others stand all around it. */
@@ -408,6 +462,7 @@ function neighbor(at: Disc, who: Disc, u: Disc): Neighbor | undefined {
   const dx = who.x - at.x;
   const dy = who.y - at.y;
   const d = hypot(dx, dy) || 1e-6;
+  if (d > a + b + 1e-6) return undefined; // too far apart for the exact test
   const c = (d * d + a * a - b * b) / (2 * d * a);
   return c < 1 ? { who, dir: atan2(dy, dx), half: acos(c) } : undefined;
 }
