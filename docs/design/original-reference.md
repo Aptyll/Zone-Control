@@ -47,6 +47,7 @@ The map file's own defaults are not what people play: the published game overrid
 | Giving minerals | To a partner, in steps of 250, once the match clock reaches 8:00 | [File], [Lobby] |
 | A player with no bunkers | Is out. Units vanish and the minerals are split between living partners. | [File] |
 | Winning | The last team with a bunker wins, both partners together | [File] |
+| Last bunkers fall in the same moment | Players go out one at a time, in the order their last bunkers fall, so the team whose bunker falls last wins. There is no draw. | [File], the order inside one tick is [Ours] |
 | Shield towers | Also cover a partner's units | [File] |
 | Repairs | A builder can repair a partner's finished buildings and Howitzers, and pays for it | [Base] |
 | Pings | StarCraft II's own: Alt and a click, or Alt+G, and by dragging attack, defend, on my way, pull back. The button for it is only hidden for spectators. | [File], [Base] |

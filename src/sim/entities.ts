@@ -206,6 +206,8 @@ export class Player {
   commander: number;
   alive = true;
   eliminatedTick = -1;
+  /** Which bunker of the match, counted in the order they fell, was the last one this player lost. */
+  fellAs = 0;
   supplyUsed = 0;
   supplyCap = 0;
   bunkerCount = 0; // completed + under construction
