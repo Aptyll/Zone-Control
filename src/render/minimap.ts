@@ -75,6 +75,8 @@ export class Minimap {
   private live = document.createElement('canvas');
   private liveAt = -1;
   private dpr = 1;
+  /** Something lies right beside its upper right corner, so that corner is not cut. */
+  square = false;
   /** The sign in the corners, by color. */
   private signs = new Map<string, HTMLCanvasElement>();
   /** The players' colors on this map. */
@@ -401,6 +403,7 @@ export class Minimap {
     g.restore();
     drawSignalsOnMinimap(g, d, k, view.signals);
     // the frame around the map has one cut corner. The clock, the screen and the selection panel are at the others
+    if (this.square) return;
     tracePath(g, [[0, 0], [-1, 0], [0, 1]], this.canvas.width, 0, S.cut * d);
     g.fillStyle = S.seam;
     g.fill();

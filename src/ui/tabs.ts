@@ -39,7 +39,7 @@ interface Look {
   more?: string;
   /** One line for all of them, or one for each. */
   lines?: Share[];
-  mood?: 'idle' | 'alarm' | 'none';
+  mood?: 'idle' | 'fight' | 'alarm' | 'none';
   /** Why it has that mood. */
   why?: string;
 }
@@ -80,6 +80,10 @@ export class GroupTabs {
   /** Finds a group's tab. */
   static selector(id: string): string {
     return `[data-tab="${ALL.indexOf(id) + 1}"]`;
+  }
+
+  static has(id: string): boolean {
+    return ALL.includes(id);
   }
 
   update(): void {
@@ -138,7 +142,7 @@ export class GroupTabs {
       });
       this.fill(e, {
         count: String(members.length), lines: health(hp / max),
-        mood: hit ? 'alarm' : undefined, why: hit ? UNSEEN : '',
+        mood: hit ? (units.size ? 'fight' : 'alarm') : undefined, why: hit ? UNSEEN : '',
       }, key, on, `${cardHead('Your group', key)}${names.join(', ')}<br>Twice shows where it is. Ctrl + ${key} replaces it with your selection, Shift + ${key} adds to it.`);
     });
     this.ownRoot.classList.toggle('any', this.own.some((e) => !e.classList.contains('hidden')));
@@ -185,7 +189,7 @@ export class GroupTabs {
     const [army, guns] = [soldiers, howitzers].map((all): Look => {
       const hit = this.calls(all);
       const hp = all.reduce((n, u) => n + u.hp, 0) / all.reduce((n, u) => n + w.maxHp(u.owner, u.type, u.elite), 0);
-      return { count: String(all.length), lines: health(hp), mood: hit ? 'alarm' : all.length ? undefined : 'none', why: hit ? UNSEEN : '' };
+      return { count: String(all.length), lines: health(hp), mood: hit ? 'fight' : all.length ? undefined : 'none', why: hit ? UNSEEN : '' };
     });
     if (guns.count === '1') guns.name = 'Howitzer';
 

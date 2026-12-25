@@ -232,9 +232,15 @@ export function fillKeys(keys: unknown): void {
   commit();
 }
 
-export const kbd = (id: string): string => `<kbd>${keyLabel(keyFor(id))}</kbd>`;
+export const kbd = (id: string): string => `<kbd data-does="${id}">${keyLabel(keyFor(id))}</kbd>`;
 /** Puts keycaps into a text: `Press {army}`. */
 export const withKeys = (text: string): string => text.replace(/\{([\w-]+)\}/g, (_m, id: string) => kbd(id));
+
+/** Which button of the command card gives an order: the view it is in, and the original's key for it. */
+export function buttonOf(id: string): { view: Place; key: string } | null {
+  const a = byId.get(id);
+  return a && a.in[0] !== 'global' ? { view: a.in[0], key: a.key } : null;
+}
 
 /** The build orders by building type, for texts. */
 export const buildKey = (type: number): string => `build${type}`;

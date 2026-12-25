@@ -1,6 +1,6 @@
 import type { Game } from '../game';
 import { TEAM_HUD as TEAM } from '../render/palette';
-import { keyLabel } from '../settings/keys';
+import { buttonOf, keyLabel } from '../settings/keys';
 import type { CardView, Cell } from './card';
 import { cardIcon, icon } from './icons';
 import { cardHead, cutCorners, markup, text } from './parts';
@@ -147,6 +147,12 @@ export class OrderButtons {
       if (e.button !== 2) on.press(c);
       else if (c.auto) on.auto(c);
     });
+  }
+
+  /** Finds the button of an order. It is only there while the card shows that order. */
+  static selector(id: string): string | null {
+    const at = buttonOf(id);
+    return at && `#cmdcard[data-view="${at.view}"] [data-key="${at.key}"]`;
   }
 
   update(view: CardView, cells: Cell[]): void {

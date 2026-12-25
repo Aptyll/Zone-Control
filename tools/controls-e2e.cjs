@@ -725,6 +725,29 @@ const PARTS = {
     check('and goes once it has been seen', !s.shows.length && s.at[0] === far[0], s);
   },
 
+  async tips({ page, press }) {
+    // one tip that stays, while the keys it names are pressed one after the other
+    const show = (id) => page.evaluate((name) => {
+      const { tips } = window.game.hud;
+      const def = tips.list.find((d) => d.id === name);
+      tips.current = { def: { ...def, done: () => false, still: undefined, seconds: 1e9 }, text: def.text(tips.ctx(window.game.world)), about: def.about };
+    }, id);
+    const lit = async () => {
+      await page.waitForTimeout(150);
+      return page.evaluate(() => [...document.querySelectorAll('kbd.next')].map((k) => `${k.closest('#hint') ? 'tip' : k.closest('.cmd') ? 'order' : 'tab'} ${k.textContent}`).sort().join());
+    };
+    await page.evaluate(() => window.game.clearSelection()); await show('bunker');
+    let s = await lit(); check('a tip lights its first key, on the tab too', s === 'tab 3,tip 3', s);
+    await press('3'); s = await lit(); check('then the next one, on its order', s === 'order Z,tip Z', s);
+    await press('z'); s = await lit(); check('nothing while the order waits for a click', s === '', s);
+    await press('Escape'); s = await lit(); check('and the order again when it was called off', s === 'order Z,tip Z', s);
+    await press('1'); s = await lit(); check('with soldiers selected it starts over', s === 'tab 3,tip 3', s);
+    await show('first'); s = await lit(); check('a key that has done its work is left out', s === 'order A,tip A', s);
+    await page.evaluate(() => { const g = window.game; for (const id of [...g.selection].slice(0, 15)) g.selection.delete(id); g.hud.onSelectionChange(); });
+    s = await lit(); check('unless many soldiers are not in the group', s === 'tab 1,tip 1', s);
+    await page.click('#hint-close'); s = await lit(); check('no light without its tip', s === '', s);
+  },
+
   async browser({ page, press }) {
     // key presses from a test never reach the browser's own shortcuts, so this looks at what the game would let through
     await page.evaluate(() => { window.through = []; window.addEventListener('keydown', (e) => { if (!e.defaultPrevented && !/^(Control|Shift|Meta)$/.test(e.key)) window.through.push(e.key); }); });

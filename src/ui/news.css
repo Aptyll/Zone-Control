@@ -53,7 +53,7 @@
 .reply > :is(b, kbd) { display: none; }
 
 /* a lid: a picture of what it is about, and the words. With up to two lines it ends exactly as high as the minimap beside it */
-.lid-words { display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; min-height: calc(var(--map) - var(--panel) - var(--tab)); padding: 2px 42px 2px 2px; font: 500 16px/21px var(--font); --tr: var(--cut); animation: lidIn var(--arrive) var(--ease); }
+.lid-words { display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; min-height: calc(var(--map) - var(--panel) - var(--tab)); padding: 2px 16px 2px 2px; font: 500 16px/21px var(--font); --tr: var(--cut); animation: lidIn var(--arrive) var(--ease); }
 #groups.any ~ #low .lid-words { --tl: var(--cut); --bl: var(--cut); --br: var(--cut); }
 @keyframes lidIn { from { transform: translateY(100%); } }
 /* the lid is there already: only what it says changes */
@@ -78,8 +78,9 @@
 #hint > :is(.notice-face, p) { transition: opacity 1.2s; }
 #hint.read:not(:hover) > :is(.notice-face, p) { opacity: 0.6; }
 .tip-keys { white-space: nowrap; }
+#hint { padding-right: 44px; }
 #hint button { pointer-events: auto; }
-#hint-close { position: absolute; right: 8px; top: 8px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
+#hint-close { position: absolute; right: 8px; top: calc(50% - 14px); display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
 #hint-close:hover { color: #fff; }
 #hint-off { visibility: hidden; position: absolute; right: 0; bottom: 100%; padding: 4px 10px 5px; font-size: 14px; color: var(--muted); background: #1a1e22; transition: visibility 0s 0.6s; }
 #hint-close:hover + #hint-off, #hint-off:is(:hover, :focus-visible) { visibility: visible; transition-delay: 0s; }
