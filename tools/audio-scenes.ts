@@ -73,7 +73,17 @@ export const SCENE_SETUP: Record<string, Scene> = {
     seconds: 16, music: true, game: true, setup: (g) => skipTo(g, 12, 13),
     cues: [{ at: 4, label: 'Nuke', run: (_, g) => g.world.detonate(0, g.cam.x, g.cam.y) }],
   },
-  siege: { seconds: 20, game: true, setup: (g) => skipTo(g, 16, 12) },
+  siege: {
+    seconds: 20, game: true,
+    setup: (g) => {
+      skipTo(g, 16, 12);
+      // two dug-in guns on each side of the fight
+      for (const [owner, dx, dy] of [[0, -16, 4], [0, -10, 9], [4, 12, -6], [4, 17, 0]]) {
+        const gun = g.world.spawnUnit(owner, UT.Howitzer, g.cam.x + dx, g.cam.y + dy);
+        if (gun) gun.siege = gun.siegeGoal = 1;
+      }
+    },
+  },
   music: { seconds: 110, music: true, musicOnly: true, cues: [{ at: 64, label: 'A fight starts', run: (a) => fight(a) }] },
 };
 

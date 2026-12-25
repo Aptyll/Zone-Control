@@ -73,11 +73,14 @@ const X = new Vector3(1, 0, 0);
  */
 export class SiegeArt {
   ready = false;
+  /** Settles once the files have loaded or failed. */
+  readonly loaded: Promise<void>;
   private asset!: HowitzerAsset;
   private tanks!: TankLayer;
   private brass!: ChunkLayer;
   private shells!: InstancedMesh;
   private shade = new DecalLayer(1400, false);
+  private shift = 0;
   private rigs = new Map<number, Rig>();
   private wrecks: Wreck[] = [];
   private trails = new Map<number, { sx: number; sy: number; t: number }>();
@@ -88,18 +91,29 @@ export class SiegeArt {
   constructor(private scene: Scene, private pitch: number, private kit: FxKit, kitReady: Promise<void>) {
     this.shade.mesh.renderOrder = 1;
     scene.add(this.shade.mesh);
-    this.load(kitReady).catch((err) => console.warn('Forge Howitzer could not load, keeping the default model:', err));
+    this.loaded = this.load(kitReady).catch((err) => console.warn('Forge Howitzer could not load, keeping the default model:', err));
   }
 
   private async load(kitReady: Promise<void>): Promise<void> {
     // its smoke and marks come from the shared kit, so both have to be there
-    const [asset] = await Promise.all([loadHowitzer(SIEGE.turretX), kitReady]);
+    await kitReady;
+    const asset = await loadHowitzer(SIEGE.turretX);
     this.asset = asset;
     this.tanks = new TankLayer(asset, 256, SIEGE.turretX);
     this.brass = casings();
     this.shells = shellMesh(200);
-    this.scene.add(...this.tanks.meshes, this.brass.mesh, this.shells);
+    this.tanks.lodShift = this.lodShift;
+    this.scene.add(...this.tanks.meshes, this.tanks.shadow, this.brass.mesh, this.shells);
     this.ready = true;
+  }
+
+  /** Levels of detail to leave out, for slow graphics cards. */
+  get lodShift(): number {
+    return this.shift;
+  }
+  set lodShift(n: number) {
+    this.shift = n;
+    if (this.ready) this.tanks.lodShift = n;
   }
 
   reset(): void {
@@ -150,7 +164,7 @@ export class SiegeArt {
     this.drawWrecks(dt, onView);
     this.drawShells(game, alpha, seen, team);
     this.brass.update(dt, seen);
-    this.tanks.end(game.cam.zoom * Math.min(2, window.devicePixelRatio || 1), game.cam.zoom);
+    this.tanks.end(game.cam.zoom * this.kit.pixelRatio, game.cam.zoom);
     this.shade.end();
   }
 
@@ -345,8 +359,8 @@ export class SiegeArt {
     for (const [s, p] of [[-1, 0.512], [1, 0.547]] as const) {
       // each trail lands on its own beat
       if (!crossed(p)) continue;
-      const [x, z] = at(-3.1, s * 1.82);
-      thud(-3.1, s * 1.82, 1.35, 2, hull + Math.PI, 0.35);
+      const [x, z] = at(-LOOK.foot.x, s * LOOK.foot.y);
+      thud(-LOOK.foot.x, s * LOOK.foot.y, 1.5, 2, hull + Math.PI, 0.35);
       if (deploying) {
         for (let i = 0; i < 6; i++) this.kit.rocks.add(x, 0.1, z, rnd(-1.6, 1.6), rnd(1.2, 3.2), rnd(-1.6, 1.6), [rnd(0.04, 0.11), rnd(0.03, 0.08), rnd(0.04, 0.11)], rnd(1.5, 2.6));
         this.kit.marks.add({ kind: MARK.Crack, x, z, hx: 0.62, hz: 0.62, rot: hull + s * 0.54, born: this.kit.clock, seconds: 40, fade: 12, alpha: 0.85, heat: 0 });
@@ -412,7 +426,7 @@ export class SiegeArt {
       // recoil digs at the spades, and the spent case drops out behind the breech a moment later
       for (const s of [1, -1]) {
         this.kit.dust.add({
-          x: r.x - Math.cos(r.hull) * 3.1 - Math.sin(r.hull) * s * 1.82, z: r.z - Math.sin(r.hull) * 3.1 + Math.cos(r.hull) * s * 1.82,
+          x: r.x - Math.cos(r.hull) * LOOK.foot.x - Math.sin(r.hull) * s * LOOK.foot.y, z: r.z - Math.sin(r.hull) * LOOK.foot.x + Math.cos(r.hull) * s * LOOK.foot.y,
           radius: 0.95, life: 0.9, alpha: 0.5, color: this.kit.soil.dust, yaw: r.hull + Math.PI, bias: 0.6, delay: 0.04,
         });
       }

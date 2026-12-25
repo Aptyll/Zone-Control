@@ -1,0 +1,113 @@
+import { describe, expect, it } from 'vitest';
+import { AI, COMBAT, MAP, SIM_HZ, ST, TRADE, UT } from '../src/config';
+import { AIController, levelFor } from '../src/sim/ai';
+import { startPositions } from '../src/sim/map';
+import { World } from '../src/sim/world';
+
+const C = MAP.size / 2;
+
+describe('random starting corners', () => {
+  const start = (seed: number) => new World({ seed, humanPlayer: false, mode: 'teams', randomCorners: true });
+
+  it('is off unless asked for, and the same seed gives the same corners', () => {
+    expect(new World({ seed: 9, humanPlayer: false, mode: 'teams' }).starts).toEqual(startPositions('teams'));
+    expect(start(9).starts).toEqual(start(9).starts);
+    expect(new Set([1, 2, 3, 4, 5, 6, 7, 8].map((s) => start(s).corners.join())).size).toBeGreaterThan(3);
+  });
+
+  it('gives every team one corner, with partners side by side', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const w = start(seed);
+      expect([...w.corners].sort()).toEqual([0, 1, 2, 3]);
+      expect(new Set(w.starts.map((s) => s.join())).size).toBe(8);
+      for (let p = 0; p < 8; p += 2) {
+        const [a, b] = [w.starts[p], w.starts[p + 1]];
+        expect(Math.sign(a[0] - C)).toBe(Math.sign(b[0] - C));
+        expect(Math.sign(a[1] - C)).toBe(Math.sign(b[1] - C));
+      }
+      for (const s of w.structures) if (s.type === ST.Bunker) expect([s.x, s.y]).toEqual(w.starts[s.owner]);
+    }
+  });
+});
+
+describe('joining a fight', () => {
+  it('idle soldiers help a neighbor who fights something they cannot reach themselves', () => {
+    const w = new World({ seed: 1, humanPlayer: false });
+    const front = w.spawnUnit(0, UT.Trooper, C, C + 62)!;
+    const back = w.spawnUnit(0, UT.Trooper, C, C + 62 + COMBAT.helpRadius * 0.8)!;
+    const held = w.spawnUnit(0, UT.Trooper, C + 3, C + 62 + COMBAT.helpRadius * 0.8)!;
+    w.issue({ t: 'stop', player: 0, units: [held.id], hold: true });
+    const enemy = w.spawnUnit(1, UT.Trooper, C, C + 62 - 10)!;
+    for (let i = 0; i < SIM_HZ && front.target < 0; i++) w.step();
+    expect(front.target).toBe(enemy.id);
+    const y = back.y;
+    for (let i = 0; i < 2 * SIM_HZ; i++) w.step();
+    expect(back.y).toBeLessThan(y - 1);
+    expect(held.target).toBe(-1);
+  });
+});
+
+describe('a computer partner', () => {
+  it('sends minerals to a partner on its last bunker, but not before trading opens', () => {
+    const w = new World({ seed: 3, humanPlayer: false, mode: 'teams' });
+    w.addStructure(1, ST.Bunker, w.starts[1][0] + 25, w.starts[1][1], true);
+    w.recountPlayers();
+    const ai = new AIController(1, 'easy');
+    const run = (seconds: number) => {
+      for (let i = 0; i < seconds * SIM_HZ; i++) {
+        w.players[1].minerals = Math.max(w.players[1].minerals, 600); // too little for a bunker
+        ai.update(w);
+        w.step();
+      }
+    };
+    run(20);
+    const before = w.players[0].minerals;
+    w.tick = Math.ceil(TRADE.opensAt * SIM_HZ);
+    run(20);
+    expect(w.players[0].minerals).toBeGreaterThanOrEqual(before + TRADE.step);
+  });
+});
+
+describe('difficulty levels', () => {
+  it('gives a human on Easy a Normal partner, and nobody else', () => {
+    const w = new World({ seed: 3, humanPlayer: true, mode: 'teams' });
+    expect(levelFor(w, 1, 'easy')).toBe('normal');
+    expect(levelFor(w, 2, 'easy')).toBe('easy');
+    expect(levelFor(w, 1, 'hard')).toBe('hard');
+  });
+
+  it('Easy leaves a human and their partner alone at first', () => {
+    const w = new World({ seed: 3, humanPlayer: true, mode: 'teams' });
+    const ais = w.players.filter((p) => p.isAI).map((p) => new AIController(p.id, levelFor(w, p.id, 'easy')));
+    let hit = 0;
+    while (w.time < AI.easy.graceSeconds / 3) { // a third of it, to keep the test quick
+      for (const a of ais) a.update(w);
+      w.step();
+      for (const e of w.events) if (e.t === 'underAttack' && e.owner === 0) hit++;
+      w.events.length = 0;
+    }
+    expect(hit).toBe(0);
+    expect(w.players[0].bunkerCount).toBe(1);
+  }, 60000);
+
+  it('Hard takes a badly hurt soldier out of the front row', () => {
+    const steps = (level: 'normal' | 'hard') => {
+      const w = new World({ seed: 1, humanPlayer: false });
+      const ai = new AIController(0, level);
+      const hurt = w.spawnUnit(0, UT.Trooper, C, C + 62)!;
+      for (let i = 0; i < 12; i++) w.spawnUnit(0, UT.Trooper, C - 6 + i, C + 64);
+      for (let i = 0; i < 2; i++) w.spawnUnit(1, UT.Trooper, C - 1 + i, C + 52);
+      hurt.hp = 75;
+      let gone = 0;
+      for (let i = 0; i < 3 * SIM_HZ && hurt.alive; i++) {
+        hurt.hp = 75; // nobody dies in this test
+        ai.update(w);
+        w.step();
+        gone = Math.max(gone, hurt.y - (C + 62));
+      }
+      return gone;
+    };
+    expect(steps('hard')).toBeGreaterThan(3);
+    expect(steps('normal')).toBeLessThan(3);
+  });
+});

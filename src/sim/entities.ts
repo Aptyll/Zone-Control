@@ -1,4 +1,4 @@
-import type { StructType, UnitType } from '../config';
+import { UNIT_STATS, type StructType, type UnitType } from '../config';
 import type { FlowField } from './flowfield';
 
 export const Order = {
@@ -63,6 +63,7 @@ export class Unit {
   acquirePhase = 0;
   lastHitTick = -9999;
   stuckTicks = 0;
+  moved = 0; // how far the last tick really took it, after collisions
 
   // Builder state
   buildType = -1; // StructType for a Build order
@@ -187,14 +188,20 @@ export interface PlayerStats {
   structuresDestroyed: number;
   nukes: number;
   score: number; // bounty of everything killed plus crystals, like the scoreboard of the original
-  peakArmy: number;
+  peakArmy: number; // most soldiers at one time
+  /** Units made and enemy units killed, by unit type. */
+  made: number[];
+  killed: number[];
 }
 
 export class Player {
   readonly id: number;
   /** Players on the same team are allies. In free for all everyone is a team of one. */
   readonly team: number;
-  minerals = 0;
+  /** Minerals. Shared with the partner who commands this player's army, see World.handOver. */
+  purse = { minerals: 0 };
+  /** Who gives this player's orders: the player, or a partner after the player left the match. */
+  commander: number;
   alive = true;
   eliminatedTick = -1;
   supplyUsed = 0;
@@ -210,11 +217,21 @@ export class Player {
   stats: PlayerStats = {
     kills: 0, losses: 0, mineralsEarned: 0, crystalsCollected: 0, unitsSpawned: 0,
     bunkersBuilt: 1, bunkersLost: 0, structuresDestroyed: 0, nukes: 0, score: 0, peakArmy: 0,
+    made: UNIT_STATS.map(() => 0), killed: UNIT_STATS.map(() => 0),
   };
 
   constructor(id: number, team = id) {
     this.id = id;
     this.team = team;
+    this.commander = id;
+  }
+
+  get minerals(): number {
+    return this.purse.minerals;
+  }
+
+  set minerals(n: number) {
+    this.purse.minerals = n;
   }
 
   level(id: string): number {
@@ -241,6 +258,8 @@ export type SimEvent =
   | { t: 'nukeBlast'; owner: number; x: number; y: number; kills: number; minerals: number }
   /** `shared`: minerals each living partner got. */
   | { t: 'eliminated'; player: number; by: number; shared: number }
+  /** `by` gives the orders for `player` from now on. */
+  | { t: 'command'; player: number; by: number }
   | { t: 'gift'; from: number; to: number; amount: number }
   | { t: 'gameOver'; winner: number }
   | { t: 'underAttack'; owner: number; x: number; y: number }

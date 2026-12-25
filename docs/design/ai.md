@@ -1,10 +1,31 @@
 # AI design
 
-> **Updated 2026-12-24.** The rules now match the original game ([original-reference.md](original-reference.md)). What the AI really uses is the `AI` block in `src/config.ts` and `src/sim/ai.ts`. Since then: army value is counted in healthy Troopers; a nuke costs 3,500, so AIs keep their first one until 8 to 15 minutes in (`nukeFrom`) unless a bunker is about to fall; Easy leaves the human alone for 3 minutes. The older numbers below are history. **Known weak spots [Measured]:** AIs rarely build elite bunkers or Howitzers (0 to 2 per match) and almost never buy a second nuke.
+> **Updated 2026-12-24.** The rules now match the original game ([original-reference.md](original-reference.md)). What the AI really uses is the `AI` block in `src/config.ts` and `src/sim/ai.ts`. Since then: army value is counted in healthy Troopers; a nuke costs 3,500, so AIs keep their first one until 8 to 15 minutes in (`nukeFrom`) unless a bunker is about to fall; Easy leaves the human alone for 3 minutes. The older numbers below are history. Spending, guns and partners were rebuilt later the same day, see "How it plays now". **Known weak spots [Measured]:** most matches still end before anyone affords a Howitzer or a second nuke.
 
 **[Spec]** Three difficulty levels. Each AI rallies toward its target, attack-moves at the weakest reachable enemy bunker, retreats when its local army value is under 60% of the enemy's, buys a bunker in the innermost ring it can hold or else the cheapest upgrade, nukes large enemy clumps or low bunkers but never its own army, and grabs crystals with a few idle units. No vision or income cheats at normal difficulty.
 
 Tags are explained in [../DESIGN.md](../DESIGN.md).
+
+## How it plays now
+
+- **Saving up.** Each computer player draws a style per match (`AI_STYLES`: all-rounder, expander, gunner, elite army and nukes) and saves for one goal at a time, weighted by that style and by how soon it can afford it. A player with one bunker always saves for a second.
+- **Howitzers** follow the army, dig in once a building is in range, and stay on that building until it falls.
+- **Partners** join a fight near their army and an attack on a bunker at every difficulty (`AI_DEFEND`). From 8:00 they send minerals (`AI_SHARE`): to a partner on its last bunker, when they are far ahead, or when they have more than they need.
+- Two computer partners join each other's fight only on their own side of the board. Without that rule they dragged each other into enemy bases with everything they had. A human partner is followed anywhere.
+
+What sets the levels apart (all in `AI` in `src/config.ts`, none of it changes stats, income or vision):
+
+| | Easy | Normal | Hard |
+| --- | --- | --- | --- |
+| Attacks | Waves of 18, a minute apart, the rest stay home | Everyone | Everyone |
+| A human's bunkers, or their partner's | Left alone for 10 game minutes | No grace | No grace |
+| Fights for the center | No | Yes | Yes |
+| Bunkers | At most 3, and 30 s between purchases | No limit | No limit |
+| Soldiers under 40% health | Fight on | Fight on | Step back for a few seconds |
+| Weak enemies | Shot at random | Shot at random | Up to 10 soldiers aim at one |
+| Soldiers inside bunkers under attack | No | No | Yes |
+
+On Easy a human's partner plays at Normal strength (`levelFor`).
 
 ## Goals
 
@@ -39,7 +60,7 @@ Pick the highest score, but keep the current target for at least 20 seconds unle
 
 ### Partners (2v2v2v2)
 
-A computer player treats an attack on its partner's bunker like one on its own, only a little less urgent (`AI_DEFEND.partnerShare`), and prefers a target where its partner already has a real force (`joinPartner`, `joinMin`). It never nukes near a partner's building. It does not give minerals away yet.
+A computer player treats an attack on its partner's bunker like one on its own, only a little less urgent (`AI_DEFEND.partnerShare`), and prefers a target where its partner already has a real force (`joinPartner`, `joinMin`). It never nukes near a partner's building.
 
 ### Retreat with hysteresis
 

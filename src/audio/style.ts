@@ -33,7 +33,7 @@ export const MIX: Record<SoundName, MixEntry> = {
   collapse: { gain: 0.8, gap: 0.3, voices: 2, jitter: 0.04 },
   nuke: { gain: 1, gap: 0.3, voices: 2 },
   nukeFar: { gain: 0.62, gap: 0.3, voices: 2 },
-  roar: { gain: 0.3, gap: 0, voices: 1 },
+  roar: { gain: 0.22, gap: 0, voices: 1 },
   deploy: { gain: 0.3, gap: 0.25, voices: 2, jitter: 0.03 },
   pack: { gain: 0.3, gap: 0.25, voices: 2, jitter: 0.03 },
   // messages
@@ -51,7 +51,7 @@ export const MIX: Record<SoundName, MixEntry> = {
   defeat: { gain: 0.5, gap: 1, voices: 1 },
   // small rewards and your own clicks
   upgrade: { gain: 0.2, gap: 0.12, voices: 3 },
-  crystal: { gain: 0.2, gap: 0.1, voices: 2 },
+  crystal: { gain: 0.28, gap: 0.1, voices: 2 },
   gift: { gain: 0.2, gap: 0.2, voices: 1 },
   stim: { gain: 0.3, gap: 0.2, voices: 1 },
   click: { gain: 0.1, gap: 0.03, voices: 2 },
@@ -104,9 +104,11 @@ export const SPACE = {
 /** Making room: everything in the world steps back to `depth` for `hold` seconds, then returns over `release`. */
 export const DUCK = {
   message: { world: 0.5, music: 0.6, hold: 0.5, release: 0.35 },
-  nuke: { world: 0.12, music: 0.1, hold: 1.3, release: 1.4 },
+  /** For messages below `fromRank`. */
+  light: { world: 0.68, music: 0.7, hold: 0.4, release: 0.3 },
+  nuke: { world: 0.12, music: 0.1, hold: 0.9, release: 0.9 },
   end: { world: 0.25, music: 0.05, hold: 4.5, release: 2 },
-  /** Lowest message rank that makes room for itself. */
+  /** Lowest message rank that makes full room for itself. */
   fromRank: 3,
 };
 
@@ -132,9 +134,10 @@ export const MUSIC = {
 
 export const OUTPUT = {
   master: 0.9,
-  /** Slider position everything was balanced at. The top of the slider is about 6 dB louder. */
-  defaultVolume: 0.7,
-  /** Tames piled-up shots in the world, and catches the last peaks before the speakers. */
-  worldLimit: { threshold: -16, ratio: 5, knee: 10, attack: 0.004, release: 0.18 },
-  finalLimit: { threshold: -5, ratio: 20, knee: 3, attack: 0.002, release: 0.12 },
+  /**
+   * Tames piled-up shots in the world, and catches the last peaks before the speakers. Browsers make a compressor's output
+   * louder on their own; `trim` takes that back, so the levels in MIX mean what they say.
+   */
+  worldLimit: { threshold: -14, ratio: 3, knee: 10, attack: 0.004, release: 0.3, trim: 0.62 },
+  finalLimit: { threshold: -5, ratio: 20, knee: 3, attack: 0.002, release: 0.12, trim: 0.75 },
 };

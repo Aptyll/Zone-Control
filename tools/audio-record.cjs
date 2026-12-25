@@ -21,10 +21,7 @@ async function begin(name, fps) {
   const ctx = new OfflineAudioContext(2, seconds * 44100, 44100);
   let now = 0;
   const audio = new Sfx({ ctx, now: () => now, sounds: new Map(jobs().map((j) => [j.key, j.make()])), seed: 7 });
-  if (!scene.music) audio.setVolume('music', 0);
-  if (scene.musicOnly) audio.setVolume('effects', 0);
-  audio.engine.setVolumes(0, audio.volume.music, audio.volume.effects);
-  localStorage.clear();
+  audio.engine.setVolumes(0, scene.music ? 1 : 0, scene.musicOnly ? 0 : 1);
   g.audio = scene.game ? audio : null;
 
   // the HUD's timers and CSS animations follow the stepped clock too, however long a frame takes to draw

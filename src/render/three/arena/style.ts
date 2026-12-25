@@ -68,8 +68,13 @@ export const ARENA = {
     collapse: { radius: 3.4, strength: 6, seconds: 1.1 },
     nuke: { radius: 1.9, strength: 7, seconds: 1.5 },
   },
-  /** Brightness of the gem over the watchtower, with and without a holder. */
+  /** Brightness of the gem over the watchtower on the old quarry map, with and without a holder. */
   towerGem: { held: 1.3, neutral: 0.55 },
+
+  /** How fast a sensor tower's dish turns, radians per second. */
+  dishTurn: 0.7,
+  /** A sentry turret falls from `height` for `seconds`. It can shoot at once, so this has to be short. Its head jumps back by `kick` with each shot. */
+  dropIn: { height: 7, seconds: 0.28, kick: 0.16 },
 
   /** The arch over a Howitzer that is being built: how fast it slides and how far. */
   gantry: { speed: 1.3, reach: 1.5 },
@@ -94,20 +99,20 @@ export const ARENA = {
   garrison: { settle: 0.35, swing: 0.95, gunSpeed: 6, watch: 1.6, rest: 0.45, recoil: 0.2, flash: 1.5 },
 
   /**
-   * A bunker going up. Pieces come in one by one as the simulation's progress reaches their turn, so the look never
+   * A building going up. Pieces come in one by one as the simulation's progress reaches their turn, so the look never
    * runs ahead of the real build. `drop` is how many seconds one piece takes to come down from `height`,
-   * `power` how long the finished bunker takes to light up.
+   * `power` how long the finished building takes to light up.
    */
   assembly: { drop: 1.1, height: 3.2, power: 0.7, weld: 0.22 },
   /**
-   * A damaged bunker. Under each share of its health in `stages` it looks worse: thin smoke, then dark smoke and
+   * A damaged building. Under each share of its health in `stages` it looks worse: thin smoke, then dark smoke and
    * burnt holes, then open fire. `every` is the seconds between puffs per stage, `flameEvery` between flames.
    */
   damage: { stages: [0.75, 0.5, 0.25], every: [0.3, 0.17, 0.12], flameEvery: 0.05 },
   /**
-   * A bunker coming down: the walls give way at `burst` seconds, the wreck lies there cooling and then sinks into the
-   * floor during the last `sink` of its `seconds`. It lies low because units can walk there at once. `tone` is how dark
+   * A building coming down: the walls give way at `burst` seconds, the wreck lies there cooling and then sinks into the
+   * floor by `depth` during the last `sink` of its `seconds`. It lies low because units can walk there at once. `tone` is how dark
    * it burns, `paint` how much of its team color is left, `char` how long that takes.
    */
-  collapse: { burst: 0.14, seconds: 14, sink: 2.2, tone: 0.6, paint: 0.28, char: 1.4 },
+  collapse: { burst: 0.14, seconds: 14, sink: 2.2, depth: 1.5, tone: 0.6, paint: 0.28, char: 1.4 },
 } as const;

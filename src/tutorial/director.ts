@@ -11,6 +11,12 @@ export interface TutorialHost {
   bunkersSelected(): boolean;
   upgradesOpen(): boolean;
   inputMode(): string;
+  /** What the player sees: the middle of the view, and whether a spot is clear of the panels. */
+  camera(): { x: number; y: number };
+  inView(x: number, y: number): boolean;
+  /** Share of the army that is selected, 0 to 1. */
+  armyShare(): number;
+  playerName(id: number): string;
   closeUpgrades(): void;
   notice(msg: string, kind?: 'info' | 'good' | 'warn' | 'bad' | 'big'): void;
 }
@@ -30,7 +36,11 @@ export interface TutorialMemory {
   blastTick: number;
   lostToNuke: number;
   mineralsAtFight: number;
-  grant: number;
+  lookFrom: { x: number; y: number };
+  partnerSent: boolean;
+  squads: number;
+  /** Until when to say that the training bunker is still locked, in tutorial seconds. */
+  lockedUntil: number;
 }
 
 export interface StepCtx {
@@ -45,6 +55,9 @@ export interface StepCtx {
   /** True if this event kind (see Director.onEvent) happened since the step started. */
   saw(name: string): boolean;
 }
+
+/** Seconds the note about the locked training bunker stays. */
+const LOCKED_NOTE = 4;
 
 export type Phase = 'active' | 'success' | 'complete';
 
@@ -65,10 +78,12 @@ export class TutorialDirector {
   successText = '';
   private successLeft = 0;
   private t = 0;
+  private clock = 0;
   private actions = new Set<string>();
   private seen = new Set<string>();
   readonly mem: TutorialMemory = {
-    crystal: -1, nukeAt: null, nukeMissed: false, nukeKills: 0, blastTick: -1, lostToNuke: 0, mineralsAtFight: 0, grant: 0,
+    crystal: -1, nukeAt: null, nukeMissed: false, nukeKills: 0, blastTick: -1, lostToNuke: 0, mineralsAtFight: 0,
+    lookFrom: { x: 0, y: 0 }, partnerSent: false, squads: 0, lockedUntil: 0,
   };
   readonly log: StepLog[] = [];
   private started = false;
@@ -87,10 +102,6 @@ export class TutorialDirector {
 
   get step(): StepDef | null {
     return this.phase === 'complete' ? null : this.steps[this.index];
-  }
-
-  get stepNumber(): number {
-    return Math.min(this.index + 1, this.steps.length);
   }
 
   /** Index of the step whose id is given (for scripts that depend on progress). */
@@ -127,7 +138,7 @@ export class TutorialDirector {
         if (ev.owner === me && ev.type !== UT.Builder && this.world.tick === this.mem.blastTick) this.mem.lostToNuke++;
         break;
       case 'structDeath':
-        if (ev.owner !== me) this.seen.add('enemyStructDeath');
+        if (!this.world.allied(ev.owner, me)) this.seen.add('enemyStructDeath');
         break;
     }
   }
@@ -137,7 +148,7 @@ export class TutorialDirector {
     const w = this.world;
     for (const s of w.structures) {
       if (!s.alive) continue;
-      if (s.owner !== this.tw.human) continue;
+      if (!w.allied(s.owner, this.tw.human)) continue;
       if (s.built) s.hp = s.maxHp;
       // training buildings go up fast, but only while the Builder is at work
       else if (s.progress < 0.99 && w.units.some((u) => u.alive && u.buildSite === s.id)) {
@@ -147,13 +158,17 @@ export class TutorialDirector {
     const eb = w.structById(this.tw.enemyBunker);
     if (eb && eb.alive) {
       const finalStep = this.indexOf('destroy');
-      if (this.phase !== 'complete' && (finalStep < 0 || this.index < finalStep)) eb.hp = eb.maxHp;
+      if (this.phase !== 'complete' && (finalStep < 0 || this.index < finalStep)) {
+        if (eb.hp < eb.maxHp) this.mem.lockedUntil = this.clock + LOCKED_NOTE;
+        eb.hp = eb.maxHp;
+      }
     }
   }
 
   update(dt: number): void {
     if (!this.started || this.phase === 'complete') return;
     this.t += dt;
+    this.clock += dt;
     const step = this.steps[this.index];
     step.tick?.(this.ctx, dt);
     if (this.phase === 'active') {
@@ -197,8 +212,10 @@ export class TutorialDirector {
 
   nudge(): string | null {
     const step = this.step;
-    if (!step?.nudge || this.phase !== 'active') return null;
-    return step.nudge(this.ctx);
+    if (!step || this.phase !== 'active') return null;
+    if (this.clock < this.mem.lockedUntil) return 'That bunker is locked for now. You destroy it in the last step.';
+    if (step.army && this.actions.has('emptyClick') && this.host.selectionHasArmy() && this.host.inputMode() === 'normal') return step.army;
+    return step.nudge?.(this.ctx) ?? null;
   }
 
   private next(): void {
@@ -215,7 +232,6 @@ export class TutorialDirector {
     this.t = 0;
     this.actions.clear();
     this.seen.clear();
-    this.mem.grant = 0;
     this.steps[this.index].enter?.(this.ctx);
   }
 }

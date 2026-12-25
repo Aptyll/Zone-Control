@@ -1,4 +1,5 @@
 import { MAP } from '../config';
+import { hypot } from './exact';
 
 const SQRT2 = Math.SQRT2;
 const NX = [1, -1, 0, 0, 1, 1, -1, -1];
@@ -84,6 +85,7 @@ export class FlowFieldCache {
   private heap: Heap;
   private parent: Int32Array;
   private done: Uint8Array;
+  private escape: Float32Array;
   private maxEntries = 48;
   computeCount = 0;
 
@@ -94,6 +96,8 @@ export class FlowFieldCache {
     this.heap = new Heap(this.n * 2);
     this.parent = new Int32Array(this.n);
     this.done = new Uint8Array(this.n);
+    this.escape = new Float32Array(this.n);
+    this.sums = new Int32Array((this.w + 1) * (this.w + 1));
   }
 
   cellOf(x: number, y: number): number {
@@ -163,9 +167,36 @@ export class FlowFieldCache {
   }
 
   private chain = new Int32Array(LOOKAHEAD);
+  /** Number of blocked cells above and left of each cell corner, to ask about a whole rectangle at once. */
+  private sums: Int32Array;
+
+  private sumBlocked(blocked: Uint8Array): void {
+    const w = this.w;
+    const s = this.sums;
+    for (let y = 0; y < w; y++) {
+      let row = 0;
+      for (let x = 0; x < w; x++) {
+        if (blocked[y * w + x]) row++;
+        s[(y + 1) * (w + 1) + x + 1] = s[y * (w + 1) + x + 1] + row;
+      }
+    }
+  }
+
+  /** True if no cell is blocked in the rectangle spanned by two cells. */
+  private openBetween(x0: number, y0: number, x1: number, y1: number): boolean {
+    const s = this.sums;
+    const w = this.w + 1;
+    const l = Math.min(x0, x1);
+    const r = Math.max(x0, x1) + 1;
+    const t = Math.min(y0, y1) * w;
+    const b = (Math.max(y0, y1) + 1) * w;
+    return s[b + r] - s[t + r] - s[b + l] + s[t + l] === 0;
+  }
 
   /** True if the segment between two cell centers stays clear of blocked cells, with a little clearance. */
   private clearLine(x0: number, y0: number, x1: number, y1: number, blocked: Uint8Array): boolean {
+    // on open ground, which is most of the board, there is nothing to walk along the line for
+    if (this.openBetween(x0, y0, x1, y1)) return true;
     const w = this.w;
     const dx = x1 - x0;
     const dy = y1 - y0;
@@ -185,6 +216,7 @@ export class FlowFieldCache {
 
   private compute(goal: number, blocked: Uint8Array, version: number): FlowField {
     this.computeCount++;
+    this.sumBlocked(blocked);
     const w = this.w;
     const n = this.n;
     const f = new FlowField(goal, version, n);
@@ -230,6 +262,9 @@ export class FlowFieldCache {
     // Direction: point toward the cell LOOKAHEAD steps down the parent chain for smoother paths.
     const dirX = f.dirX;
     const dirY = f.dirY;
+    const escape = this.escape.fill(Infinity);
+    const direct = this.done.fill(0); // free again after the search above
+    heap.size = 0;
     for (let c = 0; c < n; c++) {
       if (c === goal) continue;
       const cx = c % w;
@@ -251,9 +286,12 @@ export class FlowFieldCache {
         if (best >= 0) {
           const dx = (best % w) - cx;
           const dy = ((best / w) | 0) - cy;
-          const l = Math.hypot(dx, dy);
+          const l = hypot(dx, dy);
           dirX[c] = dx / l;
           dirY[c] = dy / l;
+          escape[c] = bestCost + l;
+          direct[c] = 1;
+          heap.push(escape[c], c);
         }
         continue;
       }
@@ -276,10 +314,34 @@ export class FlowFieldCache {
       }
       const dx = (t % w) - cx;
       const dy = ((t / w) | 0) - cy;
-      const l = Math.hypot(dx, dy);
+      const l = hypot(dx, dy);
       if (l > 0) {
         dirX[c] = dx / l;
         dirY[c] = dy / l;
+      }
+    }
+    // Blocked cells without an open neighbour, such as the middle of a narrow slot between two buildings: lead
+    // along the slot to a blocked cell that has a way out. Going through a building (1) is a last resort.
+    while (heap.size > 0) {
+      const pri = heap.topPri();
+      const c = heap.popId();
+      if (pri > escape[c]) continue;
+      const cx = c % w;
+      const cy = (c / w) | 0;
+      for (let k = 0; k < 8; k++) {
+        const nx = cx + NX[k];
+        const ny = cy + NY[k];
+        if (nx < 0 || ny < 0 || nx >= w || ny >= w) continue;
+        const nc = ny * w + nx;
+        if (!blocked[nc]) continue;
+        const l = k >= 4 ? SQRT2 : 1;
+        const cost2 = Math.fround(escape[c] + l * (blocked[nc] === 1 || blocked[c] === 1 ? 10 : 1));
+        // cells next to open ground keep the direction they already have
+        if (cost2 >= escape[nc] || direct[nc]) continue;
+        escape[nc] = cost2;
+        dirX[nc] = -NX[k] / l;
+        dirY[nc] = -NY[k] / l;
+        heap.push(cost2, nc);
       }
     }
     return f;

@@ -77,6 +77,13 @@ function filter(x: Float32Array, rate: number, pass: Pass, cutoff: (k: number) =
   }
 }
 
+/** Rounds the jump of a saw or square wave (at position 0) over one sample, or it would add false tones. */
+function corner(y: number, step: number): number {
+  if (y < step) return -((1 - y / step) ** 2);
+  if (y > 1 - step) return ((y - 1) / step + 1) ** 2;
+  return 0;
+}
+
 export class Patch {
   readonly rand: () => number;
   private x: Float32Array;
@@ -115,7 +122,7 @@ export class Patch {
         y += s.fm.depth * Math.sin(2 * Math.PI * m) * (1 - i / n);
       }
       y -= Math.floor(y);
-      const v = !s.shape || s.shape === 'sine' ? Math.sin(2 * Math.PI * y) : s.shape === 'triangle' ? 1 - 4 * Math.abs(y - 0.5) : s.shape === 'saw' ? 2 * y - 1 : y < 0.5 ? 1 : -1;
+      const v = !s.shape || s.shape === 'sine' ? Math.sin(2 * Math.PI * y) : s.shape === 'triangle' ? 1 - 4 * Math.abs(y - 0.5) : s.shape === 'saw' ? 2 * y - 1 - corner(y, f / this.rate) : (y < 0.5 ? 1 : -1) + corner(y, f / this.rate) - corner((y + 0.5) % 1, f / this.rate);
       this.x[o + i] += v * s.gain * this.level(i, n, s.attack ?? 0.002, s.decay ?? 1);
     }
     return this;
@@ -171,25 +178,30 @@ function mix(dry: Float32Array, wet: Float32Array | null, amount: number): Float
   return y;
 }
 
-/** Four crossed delay lines: a plain hall reverb. The result is as long as the input, so leave room for the tail. */
+/**
+ * Eight crossed delay lines: a plain hall reverb, smaller when it is shorter. The result is as long as the input, so leave
+ * room for the tail.
+ */
 function hall(x: Float32Array, rate: number, seconds: number, damp: number): [Float32Array, Float32Array] {
-  const times = [0.0297, 0.0371, 0.0411, 0.0437];
+  const size = Math.min(1, Math.max(0.35, seconds / 1.5));
+  const times = [0.0313, 0.0389, 0.0461, 0.0533, 0.0607, 0.0701, 0.0793, 0.0887].map((t) => t * size);
+  const n = times.length;
   const lines = times.map((t) => new Float32Array(Math.round(t * rate)));
   const keep = times.map((t) => 10 ** ((-3 * t) / seconds));
-  const at = [0, 0, 0, 0];
-  const low = [0, 0, 0, 0];
+  const at = times.map(() => 0);
+  const low = times.map(() => 0);
   const l = new Float32Array(x.length);
   const r = new Float32Array(x.length);
   for (let i = 0; i < x.length; i++) {
     let sum = 0;
-    for (let k = 0; k < 4; k++) {
+    for (let k = 0; k < n; k++) {
       low[k] += (lines[k][at[k]] - low[k]) * (1 - damp);
       sum += low[k];
     }
-    l[i] = low[0] + low[2] - low[1] * 0.5;
-    r[i] = low[1] + low[3] - low[2] * 0.5;
-    for (let k = 0; k < 4; k++) {
-      lines[k][at[k]] = x[i] * 0.5 + (low[k] - sum * 0.5) * keep[k];
+    l[i] = (low[0] - low[2] + low[4] - low[6]) * 0.7;
+    r[i] = (low[1] - low[3] + low[5] - low[7]) * 0.7;
+    for (let k = 0; k < n; k++) {
+      lines[k][at[k]] = x[i] * 0.5 + (low[k] - (sum * 2) / n) * keep[k];
       at[k] = (at[k] + 1) % lines[k].length;
     }
   }

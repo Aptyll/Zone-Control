@@ -50,7 +50,7 @@ The map file's own defaults are not what people play: the published game overrid
 | Shield towers | Also cover a partner's units and buildings | [File] |
 | Repairs | A builder can repair a partner's finished buildings, and pays for it | [Base] |
 | Killing a partner's unit with a nuke | Pays nothing and is not a kill | [Ours], the file does not settle it |
-| Which corner | The human always starts bottom left. The original picks at random by default. | [Ours] |
+| Which corner | Random for every team, drawn from the match seed. The tutorial and links with `?autostart` always start the human bottom left. | [File] |
 | Colors | Two shades of one hue per team. The original does this in its anonymous mode. | [File] |
 
 ## Economy and supply
@@ -117,31 +117,45 @@ All infantry share them. Levels cost 25 for the first and 25 more for each next 
 | Building repair | +35 health per second | | Bunker breaker shells | 2,000 | +1,000 deployed damage to buildings |
 | Bunker capacity | +1 unit inside | | | | |
 
+## Scoreboard
+
+| Rule | Value | Source |
+| --- | --- | --- |
+| What it shows | One number per player. Nothing about bunkers, kills or armies. | [File], and videos of ZC4 and CE |
+| Score | Bounties of all units and buildings killed, plus crystals picked up, since the start. The income everyone gets and minerals from a partner do not count, and spending does not lower it. | [File] |
+| Who sees it | Everyone sees every player, also those hidden in the fog | [File] |
+| Order | Best first. Players and teams that are out go last and turn gray. | [File] |
+| Teams | A line per team with its corner and total, its players below. The total leaves out a partner who is out. | [File] |
+| Look | Colored text straight on the battlefield, without a panel (CE). ZC4 had a small framed box with a button to minimize it. | Videos |
+| Button | CE's steps through teams, players only and hidden, and remembers the choice. Ours minimizes it, as Noah asked, and remembers that too. | [File], [Ours] |
+
+Seen in [a ZC4 guide](https://www.youtube.com/watch?v=qPINjiugyIA) (from 4:00) and [a CE match](https://www.youtube.com/watch?v=7h7LJMiAR_k) (from 58:00).
+
 ## Orders
 
 [File] for the rally rules; the rest is how every StarCraft II army works [Base].
 
 - Each bunker has its own rally point, with up to 5 stops (hold Shift). New units attack-move along them.
 - Hold Shift with a move, attack or patrol order to add stops. Ours only queues ground targets, not a specific enemy or a building job.
-- Stop, Hold, Patrol (P), Attack (A), Stim, Load and Unload. P pauses only when no soldiers are selected; Esc always pauses.
-- Tab steps through the kinds of units in a mixed selection. With nothing to step through, it shows or hides the scoreboard, which is [Ours].
+- Move (M), Stop, Hold, Patrol (P), Attack (A), Rally (Y), Stim, Load and Unload. P pauses only when no soldiers are selected; Esc always pauses.
+- Tab steps through the kinds of units in a mixed selection. With nothing to step through, it shows or hides the scoreboard, which is [Ours]. Holding it always shows the scoreboard.
 - Deployed Howitzer shells hit the moment they are fired [Base].
+- Soldiers that stand idle or attack-move join the fight of a soldier next to them, also when the enemy is still out of their own sight range, and look farther for a second after being hit. Soldiers on Hold do not [Base]. How far this reaches (`COMBAT.helpRadius`, `COMBAT.alertSight`) is our guess, because the file does not hold it.
 
 ## Where we still differ
 
 Do not add to this list without Noah's OK.
 
 **Missing from ours**
-- Random starting corners.
 - Rallying onto a unit, so that new soldiers follow it.
 - Separate upgrade buildings. Ours are all on key 4.
 
 **Different in ours**
 - The depot's footprint is a square, and the Howitzer's size follows our model.
-- Names, look, sounds and texts are our own, on purpose.
+- Names, look, sounds and texts are our own, on purpose. In the game, players see Supply Cache for the supply depot, Surge for stim, Trooper plating for combat shield, Raider boosters for nitro packs and Slowing rounds for concussive rounds.
 
 **Only in ours**
 - A reward number over every soldier you kill. The original's script shows one only for bunkers, tanks, builders and turrets [File]. For soldiers the file asks for none; we could not check whether StarCraft II adds one by itself.
-- Two nuke and Howitzer cues: a ring at the nuke's blast edge, and a faint arc from a deployed Howitzer to where it hit. The file adds neither and leaves both looks to StarCraft II's own art [Base], which we could not read. Noah has been asked about both.
+- Two nuke and Howitzer cues: a ring at the nuke's blast edge, and a faint arc from a deployed Howitzer to where it hit. The file adds neither and leaves both looks to StarCraft II's own art [Base], which we could not read. Noah chose to keep both (2026-12-24).
 - Computer opponents with three difficulties. On Easy they leave the player alone for the first 3 minutes.
-- The tutorial and the tips.
+- The tutorial, the tips (can be turned off), the line that counts enemy bunkers, and the cards that explain what the mouse rests on.

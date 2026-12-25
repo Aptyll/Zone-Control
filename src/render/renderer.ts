@@ -13,6 +13,7 @@ import { FOG_VIEW, GROUND, TEAM, TEAM_DARK, TEAM_LIGHT, cornerColor, healthColor
 import { traceUnitShape } from './shapes';
 import { steamPuffs } from './steam';
 import { symbolCanvas } from './symbols';
+import { LostSight } from './lostSight';
 
 export interface RockShape {
   x: number;
@@ -409,16 +410,16 @@ export class Renderer {
     const z = cam.zoom;
     for (let i = 0; i < w.unitHigh; i++) {
       const u = w.units[i];
-      if (!u.alive || u.owner !== game.human || u.type !== UT.Builder) continue;
+      if (!u.alive || !game.mine(u.owner) || u.type !== UT.Builder) continue;
       if (u.order === Order.Build && u.buildSite < 0 && u.buildType >= 0) {
         const half = STRUCT_STATS[u.buildType].size / 2;
         const x = cam.sx(u.anchorX - half);
         const y = cam.sy(u.anchorY - half);
         ctx.setLineDash([0.4 * z, 0.3 * z]);
-        ctx.strokeStyle = rgba(TEAM[game.human], 0.8);
+        ctx.strokeStyle = rgba(TEAM[u.owner], 0.8);
         ctx.lineWidth = Math.max(1, 0.12 * z);
         ctx.strokeRect(x, y, 2 * half * z, 2 * half * z);
-        ctx.fillStyle = rgba(TEAM[game.human], 0.1);
+        ctx.fillStyle = rgba(TEAM[u.owner], 0.1);
         ctx.fillRect(x, y, 2 * half * z, 2 * half * z);
         if (game.selection.has(i)) {
           ctx.beginPath();
@@ -433,7 +434,7 @@ export class Renderer {
     // rally lines of the selected bunkers
     for (const id of game.selStructs) {
       const s = w.structures[id];
-      if (s.type !== ST.Bunker || s.owner !== game.human || s.rallyX < 0) continue;
+      if (s.type !== ST.Bunker || !game.mine(s.owner) || s.rallyX < 0) continue;
       ctx.setLineDash([0.5 * z, 0.4 * z]);
       ctx.strokeStyle = 'rgba(125,255,154,0.45)';
       ctx.lineWidth = Math.max(1, 0.1 * z);
@@ -450,7 +451,7 @@ export class Renderer {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       for (const s of w.structures) {
-        if (!s.alive || s.owner !== game.human || s.type !== ST.Bunker) continue;
+        if (!s.alive || !game.mine(s.owner) || s.type !== ST.Bunker) continue;
         const n = w.garrisonOf(s).length;
         if (!n) continue;
         const y = cam.sy(s.y + s.half) + this.countDrop * z;
@@ -489,6 +490,7 @@ export class Renderer {
   private fogSoft = new Float32Array(0);
   private fogSettled = false;
   private fogTime = 0;
+  private lost: LostSight | null = null;
 
   /** Soft fog overlay: unexplored is near black, explored but not visible is dimmed. */
   drawFog(cam: Camera, world: World, player: number): void {
@@ -517,6 +519,9 @@ export class Renderer {
       this.fogVersion = -1;
     }
     const first = this.fogVersion < 0;
+    this.lost ??= new LostSight(w);
+    const lost = this.lost;
+    lost.update(world, player);
     if (this.fogVersion === fog.version && this.fogSettled) {
       this.fogTime = time;
       return false;
@@ -526,6 +531,7 @@ export class Renderer {
     this.fogTime = time;
     const open = first ? 1 : 1 - Math.exp(-dt / FOG_VIEW.openSeconds);
     const close = first ? 1 : 1 - Math.exp(-dt / FOG_VIEW.closeSeconds);
+    const shut = first ? 1 : 1 - Math.exp(-dt / FOG_VIEW.lostSeconds);
     const vis = fog.visible[player];
     const exp = fog.explored[player];
     const shown = this.fogShown;
@@ -534,9 +540,11 @@ export class Renderer {
       const target = vis[i] ? 0 : exp[i] ? FOG_VIEW.explored : FOG_VIEW.unexplored;
       const d = target - shown[i];
       if (d === 0) continue;
-      if (Math.abs(d) < 1) shown[i] = target;
-      else {
-        shown[i] += d * (d < 0 ? open : close);
+      if (Math.abs(d) < 1) {
+        shown[i] = target;
+        lost.cells[i] = 0;
+      } else {
+        shown[i] += d * (d < 0 ? open : lost.cells[i] ? shut : close);
         settled = false;
       }
     }
@@ -637,7 +645,7 @@ export class Renderer {
       const type = mode.struct as StructType;
       const [x, y] = World.snap(type, mx, my);
       const half = STRUCT_STATS[type].size / 2;
-      const err = game.world.placementError(game.human, type, x, y);
+      const err = game.world.placementError(game.focus, type, x, y);
       const ok = !err;
       const col = ok ? FEEDBACK.go : FEEDBACK.attack;
       if (type === ST.Turret) {
@@ -648,7 +656,7 @@ export class Renderer {
       const reach = type === ST.Shield ? SHIELD.radius : type === ST.Sensor ? SENSOR.radius : type === ST.Turret ? TURRET.range : 0;
       if (reach) {
         const r = reach * z;
-        ctx.strokeStyle = rgba(TEAM[game.human], 0.4);
+        ctx.strokeStyle = rgba(TEAM[game.focus], 0.4);
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.arc(cam.sx(x), cam.sy(y), r, 0, Math.PI * 2);
@@ -679,7 +687,7 @@ export class Renderer {
         ctx.translate(cam.sx(x), cam.sy(y));
         ctx.beginPath();
         traceUnitShape(ctx, RING_SPAWN[ring], 0, 0, half * z * 0.38, -Math.PI / 2);
-        ctx.fillStyle = rgba(TEAM[game.human], 0.7);
+        ctx.fillStyle = rgba(TEAM[game.focus], 0.7);
         ctx.fill();
         ctx.restore();
       }
@@ -735,7 +743,7 @@ export class Renderer {
     if (!ids.length || ids.length > 6) return; // more rings than that is noise, not help
     const ctx = this.ctx;
     const z = cam.zoom;
-    const col = TEAM[game.human];
+    const col = TEAM[game.focus];
     for (const id of ids) {
       const u = game.world.units[id];
       const sx = cam.sx(u.x);

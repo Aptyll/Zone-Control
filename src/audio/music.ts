@@ -17,7 +17,7 @@ const bell = (note: number, seed: number): Sound => {
   p.tone({ dur: 3.2, from: midiHz(note), gain: 0.8, attack: 0.008, fm: { ratio: 2, depth: 0.05 } })
     .tone({ dur: 1.6, from: midiHz(note) * 2.99, gain: 0.12, attack: 0.004 })
     .tone({ dur: 0.7, from: midiHz(note) * 5.4, gain: 0.05, attack: 0.002 });
-  return p.stereo({ wet: 0.9, seconds: 3.6, damp: 0.45 });
+  return p.stereo({ wet: 0.4, seconds: 3.6, damp: 0.45 });
 };
 
 /** Recorded notes of each instrument. Others are the nearest one played faster or slower. */
@@ -46,7 +46,7 @@ const CHORD = 16 * BEAT;
 const CHORDS = {
   Dm: { bass: 38, pad: [53, 57, 60, 64] },
   Bb: { bass: 34, pad: [53, 57, 60, 62] },
-  Gm: { bass: 31, pad: [53, 57, 58, 62] },
+  Gm: { bass: 31, pad: [53, 55, 58, 62] },
   Am: { bass: 33, pad: [52, 55, 60, 62] },
   F: { bass: 41, pad: [53, 57, 60, 67] },
   C: { bass: 36, pad: [52, 55, 60, 62] },
@@ -101,7 +101,10 @@ export class Score {
       let k = Math.floor(this.rand() * LINES.length);
       if (k === this.lastLine) k = (k + 1) % LINES.length;
       this.lastLine = k;
-      LINES[k].forEach(([beat, note], i) => out.push({ instrument: 'glass', note, at: t + beat * BEAT + this.rand() * 0.03, dur: 5, gain: 0.75 + this.rand() * 0.25, pan: i % 2 ? 0.35 : -0.35 }));
+      // an F rubs against the E of three of the chords, so there the line steps up to G
+      const hasE = c.pad.some((n) => n % 12 === 4);
+      const fit = (note: number) => (hasE && note % 12 === 5 ? note + 2 : note);
+      LINES[k].forEach(([beat, note], i) => out.push({ instrument: 'glass', note: fit(note), at: t + beat * BEAT + this.rand() * 0.03, dur: 5, gain: 0.75 + this.rand() * 0.25, pan: i % 2 ? 0.35 : -0.35 }));
     }
     // a heartbeat and a quiet figure under it. The engine only lets these through while there is fighting
     for (let beat = 0; beat < 16; beat += 0.5) {

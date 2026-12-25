@@ -48,7 +48,7 @@ export class Engine {
     const limiter = (o: typeof OUTPUT.worldLimit, to: AudioNode) => {
       const c = ctx.createDynamicsCompressor();
       for (const k of ['threshold', 'ratio', 'knee', 'attack', 'release'] as const) c[k].value = o[k];
-      c.connect(to);
+      c.connect(gain(o.trim, to));
       return c;
     };
     this.out = gain(OUTPUT.master, limiter(OUTPUT.finalLimit, ctx.destination));
@@ -130,11 +130,10 @@ export class Engine {
     p.setTargetAtTime(back, now + hold, release);
   }
 
-  /** `music` and `effects` are 0 to 1 slider positions. */
+  /** Slider positions, as a share of the default one. Squared, because that is how loudness is felt. */
   setVolumes(now: number, music: number, effects: number): void {
-    const level = (v: number) => (v / OUTPUT.defaultVolume) ** 2;
-    this.musicVolume.gain.setTargetAtTime(level(music), now, 0.03);
-    this.effects.gain.setTargetAtTime(level(effects), now, 0.03);
+    this.musicVolume.gain.setTargetAtTime(music ** 2, now, 0.03);
+    this.effects.gain.setTargetAtTime(effects ** 2, now, 0.03);
   }
 
   setMaster(now: number, on: boolean): void {
@@ -197,6 +196,7 @@ export class Engine {
     if (inst.loop) {
       src.loop = true;
       const swell = at - this.musicStart < 1 ? MUSIC.fadeIn : MUSIC.swell;
+      g.gain.value = 0; // or the first sample can slip through at full level
       g.gain.setValueAtTime(0, at);
       g.gain.linearRampToValueAtTime(level, at + swell);
       g.gain.setValueAtTime(level, at + n.dur);

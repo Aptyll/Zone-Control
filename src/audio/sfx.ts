@@ -1,38 +1,23 @@
 import { UT, type UnitType } from '../config';
+import { effectsVolume, musicVolume, soundOn } from '../settings/list';
 import { Crowd } from './crowd';
 import type { Sound } from './dsp';
 import { Engine } from './engine';
 import { jobs } from './library';
 import { recipe, type SoundName } from './recipes';
-import { CROWD, DUCK, MESSAGE_RANK, MIX, MUSIC, OUTPUT, WEAPON } from './style';
+import { CROWD, DUCK, MESSAGE_RANK, MIX, MUSIC, WEAPON } from './style';
 
 /** Where something is heard from: left or right (-1 to 1), and how loud the distance leaves it. Null when out of earshot. */
 export type Spot = { pan: number; level: number } | null;
 
-export type VolumeKey = 'music' | 'effects';
-
-const stored = (key: string): string | null => {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null; // storage can be blocked; sound still works
-  }
-};
-const store = (key: string, value: string): void => {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    /* same */
-  }
-};
+/** Where the volume sliders stand, 1 being the default. */
+const share = (): [number, number] => [musicVolume.value / musicVolume.def.default, effectsVolume.value / effectsVolume.def.default];
 
 /**
  * Everything the game can be heard doing. Nothing is downloaded: all sounds and music are synthesized in the background
  * when the page opens. `game.ts` calls one method per event; which of them really sound is up to `Crowd`.
  */
 export class Sfx {
-  muted = stored('zc-muted') === '1';
-  readonly volume: Record<VolumeKey, number> = { music: OUTPUT.defaultVolume, effects: OUTPUT.defaultVolume };
   private sounds = new Map<string, Sound>();
   private ctx: AudioContext | null = null;
   private engine: Engine | null = null;
@@ -46,17 +31,13 @@ export class Sfx {
 
   /** `offline` renders into a given context on a given clock instead of the speakers, for recording. */
   constructor(private offline?: { ctx: BaseAudioContext; now: () => number; sounds: Map<string, Sound>; seed: number }) {
-    for (const k of ['music', 'effects'] as const) {
-      const v = Number(stored(`zc-volume-${k}`) ?? NaN);
-      if (v >= 0 && v <= 1) this.volume[k] = v;
-    }
     if (offline) {
-      this.muted = false;
       this.sounds = offline.sounds;
       this.engine = new Engine(offline.ctx, this.sounds, offline.seed);
       return;
     }
     this.synthesize();
+    this.followSettings();
     // browsers only allow sound after the first click or key press
     const unlock = () => this.unlock();
     window.addEventListener('pointerdown', unlock);
@@ -91,7 +72,7 @@ export class Sfx {
       if (!window.AudioContext) return;
       this.ctx = new AudioContext({ latencyHint: 'interactive' });
       this.engine = new Engine(this.ctx, this.sounds, (Math.random() * 1e9) | 0);
-      this.engine.setVolumes(0, this.volume.music, this.volume.effects);
+      this.engine.setVolumes(0, ...share());
       this.engine.setMaster(0, !this.muted);
       this.engine.setPaused(0, this.paused);
     }
@@ -116,24 +97,32 @@ export class Sfx {
 
   // ------------------------------------------------------------------ settings
 
+  get muted(): boolean {
+    return !this.offline && !soundOn.value;
+  }
+
   toggleMute(): void {
-    this.setMuted(!this.muted);
+    soundOn.set(!soundOn.value);
   }
 
-  setMuted(muted: boolean): void {
-    this.muted = muted;
-    store('zc-muted', muted ? '1' : '0');
-    if (!this.ctx || !this.engine) return;
-    if (!muted) this.applyState();
-    this.engine.setMaster(this.ctx.currentTime, !muted);
-    // the fade out needs the clock for a moment longer
-    if (muted) setTimeout(() => this.applyState(), 150);
-  }
-
-  setVolume(key: VolumeKey, value: number): void {
-    this.volume[key] = Math.min(1, Math.max(0, value));
-    store(`zc-volume-${key}`, String(this.volume[key]));
-    if (this.ctx && this.engine) this.engine.setVolumes(this.ctx.currentTime, this.volume.music, this.volume.effects);
+  private followSettings(): void {
+    soundOn.watch((on) => {
+      if (!this.ctx || !this.engine) return;
+      if (on) this.applyState();
+      this.engine.setMaster(this.ctx.currentTime, on);
+      // the fade out needs the clock for a moment longer
+      if (!on) setTimeout(() => this.applyState(), 150);
+    });
+    let settled = 0;
+    const volumes = (sample: boolean) => {
+      if (!this.ctx || !this.engine) return;
+      this.engine.setVolumes(this.ctx.currentTime, ...share());
+      // one sound at the new level once the slider rests
+      clearTimeout(settled);
+      if (sample) settled = window.setTimeout(() => this.upgrade(), 200);
+    };
+    musicVolume.watch(() => volumes(false));
+    effectsVolume.watch(() => volumes(true));
   }
 
   setPaused(paused: boolean): void {
@@ -190,15 +179,16 @@ export class Sfx {
     const rank = MESSAGE_RANK[name] ?? 0;
     let at = l.now;
     if (this.message && this.message.ends > l.now) {
-      if (rank > this.message.rank) this.message.cut?.(l.now);
-      else if (this.message.ends - l.now < 1.2) at = this.message.ends;
-      else return;
+      if (rank <= this.message.rank) at = this.message.ends;
+      if (at - l.now > 1.2) return;
     }
-    const level = this.crowd.admit(name, l.now, at - l.now + seconds);
-    if (!level) return;
     // the last part of a message is only echo, so the next one may start over it
-    this.message = { rank, ends: at + seconds * 0.6, cut: l.e.play(name, 'messages', l.now, { level, at }) };
-    if (rank >= DUCK.fromRank) l.e.duck(at, name === 'victory' || name === 'defeat' ? DUCK.end : DUCK.message);
+    const ends = at + seconds * 0.6;
+    const level = this.crowd.admit(name, l.now, ends - l.now);
+    if (!level) return;
+    if (at === l.now) this.message?.cut?.(l.now);
+    this.message = { rank, ends, cut: l.e.play(name, 'messages', l.now, { level, at }) };
+    l.e.duck(at, name === 'victory' || name === 'defeat' ? DUCK.end : rank >= DUCK.fromRank ? DUCK.message : DUCK.light);
   }
 
   // ------------------------------------------------------------------ the world
@@ -259,6 +249,10 @@ export class Sfx {
   }
   begin(): void {
     this.supplyFull = false;
+    this.tell('begin');
+  }
+  /** A partner left, and their army is yours now. */
+  command(): void {
     this.tell('begin');
   }
   victory(): void {

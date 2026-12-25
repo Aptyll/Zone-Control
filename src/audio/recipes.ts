@@ -67,8 +67,8 @@ export const RECIPES = {
     const p = new Patch(0.42, seed);
     p.tone({ dur: 0.2, from: 230 * p.vary(0.06), to: 72, bend: 0.45, gain: 1.1 })
       .noise({ dur: 0.1, pass: 'low', from: 1300, to: 350, gain: 1.2 })
-      .noise({ dur: 0.18, pass: 'band', from: 480, to: 260, q: 2, gain: 0.7 })
-      .strike(0.17 * p.vary(0.06), 0.06, [760, 1240, 2050], 0.16);
+      .noise({ dur: 0.18, pass: 'band', from: 900, to: 480, q: 1.8, gain: 1 })
+      .strike(0.17 * p.vary(0.06), 0.06, [760, 1240, 2050], 0.35);
     return p.drive(1.6).mono({ wet: 0.2, seconds: 0.4 });
   } },
   /** Sniper: a sharp crack, then the air closing behind the shot. */
@@ -152,12 +152,14 @@ export const RECIPES = {
   nuke: { make: (seed) => {
     const p = new Patch(8.5, seed);
     p.noise({ dur: 0.09, pass: 'high', from: 900, gain: 2 })
-      .noise({ dur: 2.6, pass: 'low', from: 5200, to: 150, gain: 2.4, decay: 0.75 })
-      .tone({ dur: 2.8, from: 115, to: 27, bend: 0.35, gain: 2.4, decay: 0.8 })
-      .tone({ dur: 1.6, from: 230, to: 54, bend: 0.35, gain: 1.1 }) // the same drop an octave up, for small speakers
-      .noise({ at: 0.12, dur: 1.1, pass: 'band', from: 260, to: 1500, q: 1.2, gain: 1.1, attack: 0.4 })
-      .noise({ at: 0.7, dur: 7.6, pass: 'low', from: 420, to: 70, gain: 1.8, attack: 0.7, decay: 1.3 });
-    for (let i = 0; i < 9; i++) p.noise({ at: 0.9 + i * 0.5 * p.vary(0.4), dur: 0.9, pass: 'low', from: 320, to: 90, gain: 0.9 * (1 - i / 11), attack: 0.08 });
+      .noise({ dur: 2.6, pass: 'low', from: 5200, to: 500, gain: 2.4 })
+      .tone({ dur: 2.8, from: 115, to: 38, bend: 0.35, gain: 1.4, decay: 0.8 })
+      // the same drop an octave up, and a roll above the deep one, because small speakers play nothing below 150 Hz
+      .tone({ dur: 2.4, from: 230, to: 76, bend: 0.35, gain: 1.6 })
+      .noise({ at: 0.7, dur: 6, pass: 'band', from: 500, to: 220, q: 0.8, gain: 1.6, attack: 0.5, decay: 1.3 })
+      .noise({ at: 0.12, dur: 2.2, pass: 'band', from: 260, to: 900, q: 1.2, gain: 2, attack: 0.4 })
+      .noise({ at: 0.7, dur: 7.6, pass: 'low', from: 420, to: 70, gain: 1, attack: 0.7, decay: 1.3 });
+    for (let i = 0; i < 9; i++) p.noise({ at: 0.9 + i * 0.5 * p.vary(0.4), dur: 0.9, pass: 'band', from: 420, to: 200, q: 0.7, gain: 0.9 * (1 - i / 11), attack: 0.08 });
     return debris(p, 0.9, 5, 60, 0.16).drive(1.9).stereo({ wet: 0.55, seconds: 4.5, damp: 0.6 });
   } },
   /** Nuke somewhere else on the map: the same event, far away. */
@@ -203,11 +205,11 @@ export const RECIPES = {
     horn(horn(p, 0.18, D4, 0.5, 0.55), 0.5, A4, 1.5, 0.6);
     return p.filter('low', 2400).stereo({ wet: 0.45, seconds: 2 });
   } },
-  /** You or your partner is out: the gong, and the fifth falls. */
+  /** You or your partner is out: the gong, and the fifth falls twice, slowly. */
   allyOut: { make: (seed) => {
-    const p = new Patch(3.2, seed);
-    p.strike(0, 2.8, [73.4, 147, 203, 311, 428], 1);
-    horn(horn(p, 0.18, A4, 0.5, 0.55), 0.5, D4, 1.6, 0.6);
+    const p = new Patch(3.6, seed);
+    p.strike(0, 2.8, [73.4, 147, 203, 311, 428, 587, 880], 1);
+    for (const at of [0.2, 1.1]) horn(horn(p, at, A4, 0.45, 0.5), at + 0.4, D4, at > 1 ? 1.8 : 0.5, 0.6);
     return p.filter('low', 1500).stereo({ wet: 0.45, seconds: 2 });
   } },
   /** Upgrade done: three quick glass notes going up. */
@@ -234,8 +236,8 @@ export const RECIPES = {
   nukeReady: { make: (seed) => {
     const p = new Patch(1.9, seed);
     p.tone({ dur: 0.7, from: midiHz(D3) / 2, to: midiHz(D3), bend: 1, shape: 'saw', gain: 0.7, attack: 0.3, decay: 0.3 });
-    horn(horn(p, 0.55, A3, 1, 0.8), 0.55, D4, 1, 0.7);
-    return p.filter('low', 1500).stereo({ wet: 0.35, seconds: 1.2 });
+    horn(horn(horn(p, 0.55, A3, 1, 0.8), 0.55, D4, 1, 0.7), 0.7, A4, 0.9, 0.7);
+    return p.filter('low', 3000).stereo({ wet: 0.35, seconds: 1.2 });
   } },
   /** Supply full: two hollow knocks going down. */
   full: { make: (seed) => {
