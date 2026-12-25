@@ -21,8 +21,6 @@ export interface Scenario {
   onEvent?(ev: SimEvent): boolean | void;
   /** A player action such as 'army', 'move', 'attack', 'rally', 'builder', 'upgrades', 'placed'. */
   onAction?(name: string): void;
-  /** Return true to keep the selection when the player clicks empty ground, for a lesson that needs it. */
-  holdsSelection?(): boolean;
   /** Once per frame. dt is 0 while the match is paused or not playing. */
   update?(dt: number): void;
   /** Draw world-space overlays (beacons, arrows). Runs after effects, above fog. */

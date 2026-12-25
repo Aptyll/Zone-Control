@@ -93,10 +93,6 @@ export class TutorialScenario implements Scenario {
     this.director?.onAction(name);
   }
 
-  holdsSelection(): boolean {
-    return !!this.director?.step?.army;
-  }
-
   update(dt: number): void {
     const d = this.director;
     if (!d) return;
