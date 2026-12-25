@@ -1,16 +1,17 @@
 # Hosting
 
-The game is at https://aptyll.github.io/Zone-Control/, on GitHub Pages (Noah's choice, 2026-12-24). `.github/workflows/deploy.yml` tests, builds and publishes every push to `main`. A failing test or build leaves the last good version up.
+https://aptyll.github.io/Zone-Control/ is the landing page and https://aptyll.github.io/Zone-Control/play the game, on GitHub Pages (Noah's choice, 2026-12-24). `.github/workflows/deploy.yml` tests, builds and publishes every push to `main`. A failing test or build leaves the last good version up.
 
-- **Pages source should be "GitHub Actions"** (Settings, Pages). With "Deploy from a branch", GitHub also publishes the unbuilt source, which cannot run. The workflow cancels that, and if a player still lands on it, `index.html` says a new version is going up and reloads by itself.
+- **Pages source should be "GitHub Actions"** (Settings, Pages). With "Deploy from a branch", GitHub also publishes the unbuilt source, which cannot run. The workflow cancels that, and if a visitor still lands on it, `index.html` and `play.html` say a new version is going up and reload by themselves.
+- **Two pages, `index.html` and `play.html`.** The game used to be at the first address, so everything with something after a `?` goes on from there to `/play`: old invites, `?bench` and the test switches. Details: [visuals/landing.md](visuals/landing.md#addresses).
 - **Everything lives under `/Zone-Control/`.** Addresses in code must be relative. For files in `public/forge` use `forgeUrl` (`src/render/three/forge/files.ts`), which also adds the art's fingerprint so browsers never mix old and new files.
 - **Pages cannot run a server.** The match server and error reports need another address, given at build time.
 - **Limits:** about 100 GB of downloads a month (a soft limit). A first visit is about 12 MB, so roughly 8,000 first visits. Not for commercial online services, so check the terms before charging money.
-- The page asks search engines not to list it (`noindex` in `index.html`). Remove that line at launch.
+- The page asks search engines not to list it (`noindex` in `index.html` and `play.html`). Remove both lines at launch.
 
 ## Loading
 
-1. `index.html` holds the loading screen inline, so it shows before any script.
+1. The landing page downloads the game's code ahead while the visitor reads. `play.html` holds the loading screen inline, so it shows before any script.
 2. The start screen comes up as soon as the code is here, while the art downloads behind it.
 3. A match waits (clock stopped, `Game.waiting`) for `view.ready`: soldier models and their small textures, about 3.3 MB. It also waits up to 4 seconds more for the effects to load and be drawn once (`ThreeView.warm`), so the first nuke does not stutter. After 10 seconds the player may start with simple shapes.
 4. Then effects and the Howitzer, then close-up textures, during play.

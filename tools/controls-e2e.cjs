@@ -2,10 +2,10 @@
 // Usage: NODE_PATH=$(npm root -g) node tools/controls-e2e.cjs [url] [part ...]
 //   Parts: orders, select, groups, signals, partner, camera, speed. Without one, all of them run. Add ?renderer=three or ?renderer=2d to the url to pick the look.
 const { chromium } = require('playwright');
+const gameUrl = require('./game-url.cjs');
 
 const args = process.argv.slice(2);
-const base = args[0]?.startsWith('http') ? args.shift() : 'http://localhost:5173/';
-const url = new URL(base);
+const url = new URL(gameUrl(args[0]?.startsWith('http') ? args.shift() : undefined));
 url.searchParams.set('autostart', 'normal');
 url.searchParams.set('nofog', '');
 

@@ -3,8 +3,9 @@
 // PROFILE is a file made by tools/sample-profile.ts. Without it, the long history is skipped.
 const fs = require('fs');
 const { chromium } = require('playwright');
+const gameUrl = require('./game-url.cjs');
 (async () => {
-  const url = process.argv[2] || 'http://localhost:5173/';
+  const url = gameUrl(process.argv[2]);
   const dir = process.argv[3];
   const { W = 1440, H = 900, RENDERER = '2d', PROFILE } = process.env;
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -18,7 +19,7 @@ const { chromium } = require('playwright');
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     await page.route('**/seed', (r) => r.fulfill({ contentType: 'text/html', body: '' }));
-    await page.goto(`${url}seed`);
+    await page.goto(new URL('seed', url).href);
     await page.evaluate((s) => { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); }, store);
     const open = async () => {
       await page.goto(`${url}?renderer=${RENDERER}`);

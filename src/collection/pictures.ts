@@ -1,5 +1,5 @@
 import './collection.css';
-import { forgeUrl } from '../render/three/forge/files';
+import { forgeUrl } from '../render/three/forge/url';
 import { FIRST_PICTURE, fits } from './catalog';
 
 /**
