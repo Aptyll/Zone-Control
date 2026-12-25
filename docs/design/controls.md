@@ -80,6 +80,8 @@ A left-click on an enemy's or the partner's soldier or building shows its number
 
 It ends when the order is given, with Esc or a right-click, when something else is selected, when another order is given, and when nobody is left who could carry it out. With Shift held it stays for the next target and ends when Shift is let go, so the next click is never an order by accident.
 
+Move, attack, patrol, rally and nukes can be aimed on the minimap too. The mark of the order then shows there as well, because that is where the player looks; before, a right-click on the minimap changed nothing on the screen. With the other orders a click on the minimap moves the camera, so a Builder can be sent to a place out of sight.
+
 A right-click after M or Y still goes there: someone who found the button and then remembers the right-click means the same thing.
 
 To add one: a kind in `Mode`, who it needs in `NEEDS`, a case in `give`, a line in `Hud.onModeChange`, and `...this.aim({ kind })` on its button in `card.ts`.
@@ -150,6 +152,7 @@ In an online match the Esc menu has "Share control with" the partner, off at fir
 `src/input/browser.ts`. The browser has shortcuts right next to ours, and Ctrl and Alt are held a lot here. Tried with real key presses in a real Chrome window (Linux, 2026-12-25): F5 and the thumb button of the mouse ended the match at once, Ctrl + W closed it, and 15 other keys, such as Ctrl + F, Ctrl + D, F6 or F10, took the keyboard away, so the match did not hear the next hotkey.
 
 - **During a match every key belongs to it**, except F11, F12 and the other developer tools, copying, the size of the page, and loading it again. A key the game has no use for then does nothing. In the menus the browser's keys work as everywhere.
+- **F10 and Pause open and close the menu** like Esc, because StarCraft II's hands [go there](https://starcraft.fandom.com/wiki/Hotkey).
 - **What a page may not block asks first**: closing the tab, loading again, going back. The browser chooses the words. It asks under the same condition as our own menu does (`Game.atStake`): online always, alone after a minute, and never once the match is decided. Links with `?autostart` never ask.
 - Ctrl + T and Ctrl + N open a tab or a window next to the match, which loses nothing. In full screen Chrome gives us these keys and Ctrl + W too, so there nothing happens at all.
 - Keys count as held by their place on the keyboard, and letting go of Cmd lets go of all of them, because a Mac does not report the others. Before, the camera could go on scrolling by itself.

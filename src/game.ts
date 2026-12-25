@@ -1292,6 +1292,7 @@ export class Game {
       nukes: w.nukes,
       rallies: [...this.selStructs].map((id) => w.structures[id]).filter((s) => s.rallyX >= 0).map((s) => ({ fromX: s.x, fromY: s.y, x: s.rallyX, y: s.rallyY })),
       pings: this.pings,
+      orders: this.effects.markers,
       signals: this.signals.list,
     };
     this.minimap.draw(w, this.cam, view, r.time);

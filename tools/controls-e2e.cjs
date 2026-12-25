@@ -44,7 +44,12 @@ const state = () => {
 };
 
 const PARTS = {
-  async orders({ page, press, st, click }) {
+  async orders({ page, st, press: hit, click: tap }) {
+    // the match stands still and takes one step after everything we do, so nobody arrives while we look
+    await page.evaluate(() => { window.game.speed = 0; });
+    const step = () => page.evaluate(() => window.game.world.step());
+    const press = async (key) => { await hit(key); await step(); };
+    const click = async (...at) => { await tap(...at); await step(); };
     await press('1'); await press('m');
     let s = await st();
     check('M starts a move, its button stays lit and the bar explains it', s.mode === 'move' && s.aiming === 'M' && s.bar, s);
@@ -65,7 +70,7 @@ const PARTS = {
     check('selecting something else drops the waiting order', s.mode === 'normal' && s.builders === 1, s);
     await press('1'); await press('a'); await press('s'); s = await st();
     check('another order replaces the waiting one', s.mode === 'normal' && s.order === 0, s);
-    await press('p'); await page.mouse.click(700, 200, { button: 'right' }); s = await st();
+    await press('p'); await page.mouse.click(700, 200, { button: 'right' }); await step(); s = await st();
     check('a right-click only cancels', s.mode === 'normal' && s.order === 0, s);
     await press('m'); await click(hx + 36, hy - 12, { button: 'right' }); s = await st();
     check('but after M it still moves there', s.mode === 'normal' && s.order === 1, s);
@@ -77,9 +82,27 @@ const PARTS = {
     check('a left-click sets it', s[0] === 'normal' && Math.abs(s[1] - 20) < 1 && Math.abs(s[2] + 6) < 1, s);
     await press('y');
     const [mx, my] = await page.evaluate(() => { const r = document.getElementById('minimap').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
-    const before = await st(); await page.mouse.click(mx, my); await page.waitForTimeout(60); s = await st();
+    const before = await st(); await page.mouse.click(mx, my); await step(); await page.waitForTimeout(60); s = await st();
     const r = await page.evaluate(() => [window.home.rallyX, window.home.rallyY]);
     check('also on the minimap, without moving the camera', Math.hypot(r[0] - 100, r[1] - 100) < 2 && s.x === before.x, [r, s]);
+
+    // the picture of the minimap around one place, before an order there and in the frames after it
+    const mark = async (key, options) => {
+      const look = () => page.evaluate(() => { const c = document.getElementById('minimap'); const k = c.width / 220; return [...c.getContext('2d').getImageData(130 * k, 50 * k, 40 * k, 40 * k).data]; });
+      await press('1'); if (key) await press(key);
+      const [x, y] = await page.evaluate(() => { const r = document.getElementById('minimap').getBoundingClientRect(); return [r.x + (r.width * 150) / 220, r.y + (r.height * 70) / 220]; });
+      const old = await look(); await page.mouse.click(x, y, options);
+      await page.evaluate(() => { const e = window.game.effects; e.update = () => { for (const m of e.markers) m.t = 0.3; }; }); // it would be gone too soon
+      await page.waitForTimeout(150); const now = await look();
+      await page.evaluate(() => { delete window.game.effects.update; });
+      let red = 0; let green = 0;
+      for (let i = 0; i < now.length; i += 4) if (Math.abs(now[i] - old[i]) + Math.abs(now[i + 1] - old[i + 1]) > 80) { if (now[i] > now[i + 1] + 40) red++; if (now[i + 1] > now[i] + 40) green++; }
+      await page.waitForTimeout(700);
+      return { red, green };
+    };
+    let m = await mark('', { button: 'right' });
+    check('an order on the minimap leaves its green mark there', m.green > 20 && !m.red, m);
+    m = await mark('a'); check('and an attack its red one', m.red > 20 && !m.green, m);
     await page.mouse.move(640, 250);
 
     await press('3'); await press('r'); await click(hx + 22, hy - 14); s = await st();
@@ -89,7 +112,7 @@ const PARTS = {
     check('and works on a damaged building', s.mode === 'normal' && s.order === await page.evaluate(() => window.unit(5).order) && (await page.evaluate(() => window.unit(5).order)) !== 0, s);
     await press('z'); s = await st();
     check('Z lights the Bunker button while it waits for a place', s.mode === 'build' && s.aiming === 'Z', s);
-    await page.evaluate(() => { const g = window.game; g.world.killUnit(window.unit(5), -1); });
+    await page.evaluate(() => { const g = window.game; g.world.killUnit(window.unit(5), -1); g.speed = 1; });
     await page.waitForTimeout(250); s = await st();
     check('the order ends when its Builder dies', s.mode === 'normal' && !s.bar, s);
 
@@ -103,7 +126,7 @@ const PARTS = {
     await page.waitForTimeout(400); // or this counts as pressing 1 twice
     await page.click(tab); s = await st(); check('a click on a tab selects its group', s.army > 0 && s.x === 150, s);
     await page.waitForTimeout(500);
-    await page.click(tab); await page.click(tab); s = await st(); check('a double-click on it jumps there', s.x !== 150, s);
+    await page.dblclick(tab); s = await st(); check('a double-click on it jumps there', s.x !== 150, s);
   },
 
   async queue({ page, press, click }) {
@@ -650,11 +673,14 @@ const PARTS = {
       for (const k of keys) await page.keyboard.press(k);
       return page.evaluate(() => window.through);
     };
-    let got = await through('F5', 'Control+F5', 'Shift+F5', 'F6', 'F7', 'F10', 'Backspace', 'Alt+ArrowLeft', '/', "'", 'Tab', 'Control+s', 'Control+p', 'Control+d', 'Control+f', 'Control+h', 'Control+j', 'Control+o', 'Control+u', 'Control+l', 'Control+w', 'Control+6');
+    let got = await through('F5', 'Control+F5', 'Shift+F5', 'F6', 'F7', 'Backspace', 'Alt+ArrowLeft', '/', "'", 'Tab', 'Control+s', 'Control+p', 'Control+d', 'Control+f', 'Control+h', 'Control+j', 'Control+o', 'Control+u', 'Control+l', 'Control+w', 'Control+6');
     check("a match keeps the browser's shortcuts to itself", !got.length, got);
     got = await through('F11', 'F12', 'Control+r', 'Control+c', 'Control+-');
     check('but not full screen, loading again, copying and the size of the page', got.length === 5, got);
     check('none of them opened the menu or the chat', await page.evaluate(() => !window.game.paused && !window.game.hud.screenOpen));
+    const menu = [];
+    for (const k of ['F10', 'F10', 'Pause', 'Pause']) { got = await through(k); menu.push([await page.evaluate(() => window.game.hud.screenOpen), got.length]); }
+    check('F10 and Pause open the menu and close it again', JSON.stringify(menu) === '[[true,0],[false,0],[true,0],[false,0]]', menu);
 
     const asks = () => page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
     const clock = (minutes) => page.evaluate((m) => { window.game.world.tick = m * 60 * 20; return window.game.world.time; }, minutes);
@@ -749,6 +775,9 @@ const PARTS = {
     await page.waitForFunction(() => window.game?.playing && window.game.view.ready, null, { timeout: 60000 });
     await page.mouse.move(640, 250);
     await page.evaluate(prepare);
+    // the 3D look without a graphics card draws a few frames a second, so every pause also lasts for two of them
+    const pause = page.waitForTimeout.bind(page);
+    page.waitForTimeout = async (ms) => { await pause(ms); await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))); };
     await page.waitForTimeout(200);
     const st = () => page.evaluate(state);
     const press = async (key) => { await page.keyboard.press(key); await page.waitForTimeout(70); };
