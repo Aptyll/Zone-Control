@@ -25,6 +25,7 @@ const limits = (zoom) => ({ team: 0.8, type: zoom > 24 ? 0.9 : 0.8, contrast: zo
     const worst = (k, more) => r.rows.reduce((a, b) => ((more ? b[k] > a[k] : b[k] < a[k]) ? b : a));
     const [t, y, c] = [worst('team', true), worst('type', true), worst('contrast', false)];
     console.log(`zoom ${r.zoom}, ${r.colors}: team ${t.team.toFixed(2)} (${t.unit} ${t.finish}, ${t.mistakenFor}), type ${y.type.toFixed(2)} (${y.unit} ${y.finish} like ${y.looksLike}), contrast ${c.contrast.toFixed(2)} (${c.unit} ${c.finish})`);
+    console.log(`  standard looks, closest opponents: ${r.standard.map((x) => `${x.unit} ${x.team.toFixed(1)} (${x.like})`).join(', ')}`);
     const LIMIT = limits(r.zoom);
     for (const x of r.rows) {
       ((own[r.zoom] ??= {})[x.finish] ??= []).push(x.own);

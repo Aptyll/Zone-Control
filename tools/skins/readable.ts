@@ -27,10 +27,18 @@ export interface Row {
   own: number;
 }
 
+/** How far the two most similar opponents' colors are apart on a standard unit. Just noticeable is about 2. */
+export interface Standard {
+  unit: string;
+  team: number;
+  like: string;
+}
+
 export interface Report {
   zoom: number;
   colors: string;
   rows: Row[];
+  standard: Standard[];
 }
 
 type Lab = [number, number, number];
@@ -98,6 +106,21 @@ function differs(a: Cell, b: Cell): number {
   return n ? sum / n : 0;
 }
 
+// the hue tells teams apart; how light a few pixels are depends on what is next to them
+const byPaint = (a: Seen, b: Seen) => Math.hypot((a.paint[0] - b.paint[0]) * 0.5, a.paint[1] - b.paint[1], a.paint[2] - b.paint[2]);
+
+/** The skins are measured against the standard looks, so this watches the standard looks themselves. */
+export function standards(cells: Cell[], teams: readonly string[], mates: number): Standard[] {
+  const seen = cells.filter((c) => !c.finish).map(see);
+  const out = new Map<string, Standard>();
+  for (const a of seen) for (const b of seen) {
+    if (a.cell.unit !== b.cell.unit || a.cell.yaw !== b.cell.yaw || Math.floor(a.cell.team / mates) >= Math.floor(b.cell.team / mates)) continue;
+    const team = byPaint(a, b);
+    if (team < (out.get(a.cell.unit)?.team ?? Infinity)) out.set(a.cell.unit, { unit: a.cell.unit, team, like: `${teams[a.cell.team]} like ${teams[b.cell.team]}` });
+  }
+  return [...out.values()];
+}
+
 /** `mates`: how many players in a row share a team. Partners wear two shades of one color, so they are not told apart here. */
 export function compare(cells: Cell[], teams: readonly string[], mates: number): Row[] {
   const seen = cells.map(see);
@@ -109,14 +132,12 @@ export function compare(cells: Cell[], teams: readonly string[], mates: number):
     const same = standard.filter((o) => o.cell.yaw === yaw);
     const own = same.find((o) => o.cell.unit === unit && o.cell.team === team)!;
     const nearest = (list: Seen[], d: (o: Seen) => number) => list.reduce((best, o) => (d(o) < d(best) ? o : best));
-    // the hue tells teams apart; how light a few pixels are depends on what is next to them
-    const byPaint = (o: Seen) => Math.hypot((o.paint[0] - s.paint[0]) * 0.5, o.paint[1] - s.paint[1], o.paint[2] - s.paint[2]);
     const byShape = (o: Seen) => apart(o.shape, s.shape);
-    const otherTeam = nearest(same.filter((o) => o.cell.unit === unit && Math.floor(o.cell.team / mates) !== Math.floor(team / mates)), byPaint);
+    const otherTeam = nearest(same.filter((o) => o.cell.unit === unit && Math.floor(o.cell.team / mates) !== Math.floor(team / mates)), (o) => byPaint(o, s));
     const otherType = nearest(same.filter((o) => o.cell.unit !== unit && o.cell.team === team), byShape);
     const key = `${unit} ${finish}`;
     const row = rows.get(key) ?? { unit, finish, team: 0, mistakenFor: '', type: 0, looksLike: '', contrast: Infinity, own: 0 };
-    const t = byPaint(own) / byPaint(otherTeam);
+    const t = byPaint(own, s) / byPaint(otherTeam, s);
     if (t > row.team) Object.assign(row, { team: t, mistakenFor: `${teams[team]} like ${teams[otherTeam.cell.team]}` });
     const y = byShape(own) / byShape(otherType);
     if (y > row.type) Object.assign(row, { type: y, looksLike: otherType.cell.unit });
