@@ -103,10 +103,13 @@
 .sel-stat i { margin-left: 3px; font-style: normal; font-weight: 700; font-size: 14px; color: var(--good); }
 .sel-stat em { display: flex; align-items: center; gap: 4px; font-style: normal; font-size: 14px; line-height: 14px; color: var(--muted); }
 .sel-stat .icon { width: 13px; height: 13px; }
+/* a row of its own, or a Builder's block looks as if something was missing */
+.sel-can { grid-area: 2 / 1; }
+.sel-can b { display: flex; gap: 6px; height: 18px; align-items: center; }
+.sel-can b .icon { width: 19px; height: 19px; color: #c6cfda; }
 .versus { position: absolute; left: 14px; right: 8px; bottom: 10px; display: flex; justify-content: flex-start; gap: 12px; font-size: 14px; white-space: nowrap; }
 .versus > span { display: flex; align-items: center; gap: 4px; line-height: 20px; }
 .versus .icon { width: 17px; height: 17px; color: #c6cfda; }
-.sel-can { color: var(--muted); }
 .sel-good { color: #9cc27a; }
 .sel-weak { color: #e08a7c; }
 

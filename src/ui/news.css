@@ -74,6 +74,9 @@
 /* a tip (tips.ts). Clicks go through it to the battlefield, and only its buttons take them */
 #hint.hidden { transform: translateY(100%); transition: transform 0.16s ease-in, display 0.16s allow-discrete; animation: none; }
 #modebar:not(.hidden) + #hint { display: none; }
+/* it was read by now. It stays for as long as it is true, but it steps back behind the match, until the mouse goes to its button */
+#hint > :is(.notice-face, p) { transition: opacity 1.2s; }
+#hint.read:not(:hover) > :is(.notice-face, p) { opacity: 0.6; }
 .tip-keys { white-space: nowrap; }
 #hint button { pointer-events: auto; }
 #hint-close { position: absolute; right: 8px; top: 8px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
