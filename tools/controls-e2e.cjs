@@ -626,6 +626,33 @@ const PARTS = {
     check('and F5 loads the page again there', got.length === 1, got);
   },
 
+  async cards({ page }) {
+    const card = () => page.evaluate(() => { const t = document.getElementById('tooltip'); return t.classList.contains('hidden') ? '' : t.textContent; });
+    const look = (tx, ty) => page.evaluate(([x, y]) => window.game.cam.look((x + 0.5) * 25, (y + 0.5) * 25), [tx, ty]);
+    /** Rests the mouse on the sign of the tile in the middle of the screen. */
+    const rest = async (ms) => {
+      const [x, y] = await page.evaluate(() => { const { cam } = window.game; return [cam.sx(cam.x), cam.sy(cam.y)]; });
+      await page.mouse.move(x + 80, y); await page.mouse.move(x, y); await page.waitForTimeout(ms);
+    };
+    await look(3, 4); await rest(100);
+    check('the floor does not explain itself to a passing mouse', !(await card()), await card());
+    await rest(900); let c = await card();
+    check('but to one that rests', c.includes('Snipers'), c);
+    await look(2, 5); await page.waitForTimeout(250); c = await card();
+    check('the card goes when the view moves', !c, c);
+    await page.waitForTimeout(700); c = await card();
+    check('and the next one is about what is under the mouse now', c.includes('Brutes'), c);
+    await page.waitForTimeout(1700);
+    for (let i = 0; i < 2; i++) await rest(2500);
+    await rest(900); c = await card();
+    check('after three times it is known', !c, c);
+    await page.evaluate(() => { const g = window.game; const u = g.world.spawnUnit(2, 0, g.cam.x, g.cam.y); window.foe = u; });
+    await rest(900); c = await card();
+    check('an enemy soldier always says who it is', c.includes('Trooper') && c.includes('enemy'), c);
+    await page.evaluate(() => { window.foe.x += 12; }); await page.waitForTimeout(250); c = await card();
+    check('until it is gone', !c, c);
+  },
+
   async speed({ page, st }) {
     // The screen has to answer in the first frame after the event, whatever the frame rate. `want` is what it should show.
     await page.evaluate(() => {

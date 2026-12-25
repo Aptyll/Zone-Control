@@ -1,7 +1,7 @@
 import type { StructType, UnitType } from '../config';
 import { TEAM } from '../render/palette';
-import { saveValue, savedValue } from '../settings/store';
 import { icon, type IconName } from './icons';
+import { markRead, timesRead } from './learned';
 import { text as setText } from './parts';
 import { picture, structPicture, unitPicture, type PictureName } from './portraits';
 import './news.css';
@@ -112,10 +112,16 @@ export class Message {
 export class News {
   /** What is still showing, the newest first. */
   private list: Message[] = [];
+  /** How far down the news reaches, in HUD pixels, or 0. What is drawn at the top edge of the battlefield stays below it. */
+  reach = 0;
   private reply: Message | null = null;
 
   /** `sees` tells whether the player has a place in view. */
-  constructor(private top: HTMLElement, private low: HTMLElement, private sees: (at: Place) => boolean) {}
+  constructor(private top: HTMLElement, private low: HTMLElement, private sees: (at: Place) => boolean) {
+    new ResizeObserver(() => {
+      this.reach = top.childElementCount ? top.offsetTop + top.offsetHeight : 0;
+    }).observe(top);
+  }
 
   show(text: string, kind: NoticeKind, { face, at }: About): void {
     this.list = this.list.filter((m) => !m.gone);
@@ -169,7 +175,6 @@ export interface Prompt { id: string; face: Face; name: string; text: string }
 
 /** A prompt is read this many times, in all matches together. After that the lit button and the mouse say enough. */
 const READ = 4;
-const SAVED = 'promptsRead';
 
 export class OrderPrompt {
   private words = document.createElement('div');
@@ -181,10 +186,9 @@ export class OrderPrompt {
 
   /** `help` is false for players who turned the tips off. */
   show(p: Prompt | null, help: boolean): void {
-    const read = { ...(savedValue(SAVED) as Record<string, number> | undefined) };
     this.words.replaceChildren();
-    if (p && help && (read[p.id] ?? 0) < READ) {
-      saveValue(SAVED, { ...read, [p.id]: (read[p.id] ?? 0) + 1 });
+    if (p && help && timesRead(p.id) < READ) {
+      markRead(p.id);
       this.words.innerHTML = `<b>${p.name}</b><span>${p.text}</span><small><kbd>Esc</kbd> cancels</small>`;
       this.words.prepend(drawFace(p.face, 34));
     }
@@ -195,10 +199,5 @@ export class OrderPrompt {
   warn(why: string): void {
     setText(this.why, why);
     this.root.classList.toggle('hidden', !this.words.childNodes.length && !why);
-  }
-
-  /** Explains every order again. */
-  static forget(): void {
-    saveValue(SAVED, undefined);
   }
 }
