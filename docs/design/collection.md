@@ -95,7 +95,7 @@ From `src/collection`: `myPicture()`, `pictureEl(id, px)`, `playerFace(game, pla
 
 ## Profile pictures
 
-Rendered from our own models by `art/collection/pictures.py`, 320 pixels square, 10 to 20 KB each, about 25 seconds each on four processor cores:
+Rendered from our own models by `art/collection/pictures.py`, 512 pixels square, because the plaque in the crate and on the page shows them more than 400 pixels high on a sharp screen. 11 to 32 KB each, about a minute each on four processor cores:
 
 ```
 npx tsx tools/building-shapes.ts /tmp/shapes                          # only for the buildings: writes their shapes as the game has them
