@@ -93,7 +93,7 @@ Rules for tips:
 | Win together | Nuke the squad: 3, N, click | The squad is hit | The nuke only exists from this step on. A miss gives another one; a squad that the army kills first comes back |
 | | Attack the last bunker with your partner: 1 (everyone, also the new soldiers), A, click beside it | Bunker destroyed | 14 partner soldiers attack when the player does. The bunker has 6,000 health; the finish card says that real ones last much longer |
 
-The finish card shows the six key combinations as pictures and offers "Play a real match" (on Easy) or "Main menu".
+The finish card shows the six key combinations as pictures, gives the first medal and the first crate ([collection.md](collection.md)), and offers "Play a real match" (on Easy) or "Main menu".
 
 **Rules the tutorial follows.**
 

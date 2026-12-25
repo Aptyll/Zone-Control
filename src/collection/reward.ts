@@ -39,7 +39,7 @@ function offer(host: HTMLElement, { game, menu }: { game: Game; menu: Menu }, te
 }
 
 addPart('home', 10, (host, place) => offer(host, place, 'You have reached a new level. Pick a new look for your army.'));
-addPart('tutorial', 10, (host, place) => offer(host, place, 'Your first crate is here, with a new look for your soldiers.'));
+addPart('tutorial', 10, (host, place) => offer(host, place, 'You earned a crate. It holds a new look for your soldiers.'));
 
 /** The match whose bar was seen filling up. The end screen can show twice in a match. */
 let seen = '';

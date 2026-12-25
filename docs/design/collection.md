@@ -9,7 +9,8 @@ Noah, 2026-12-24: "a profile picture and maybe a loot system where you can colle
 | Owning and choosing items, points and levels, what a crate holds | Built, tested |
 | Skins on the units: 20 finishes for each of the six types, 120 in all | Built ([../visuals/skins.md](../visuals/skins.md)) |
 | The Collection page and opening crates | Built. `menu.open('collection')`, or with a slot (`'skin.brute'`, `'pictures'`) to open it there |
-| The bar and the crate right after a match, more pictures, showing skins to others online, special skins with their own armor | Next |
+| The level bar and the crate after a match, on the last card of the tutorial, and on the first page | Built |
+| More pictures, showing skins to others online, special skins with their own armor | Next |
 
 ## Rules
 
@@ -27,6 +28,16 @@ Noah, 2026-12-24: "a profile picture and maybe a loot system where you can colle
 ## The page
 
 Left: the unit types and the profile pictures, each as it looks now. Middle: the open one, large, on a tile of the arena; the mouse turns it. Right: the level, and everything there is for it, what the player has first. **One click wears it**, there is no second button. Something locked can be looked at the same way.
+
+## After a match
+
+`reward.ts` puts the level on other screens, through `addPart` ([menus.md](menus.md#add-a-part-to-a-screen)). A crate opens over the screen it was opened from, and closing it goes back there.
+
+- **End screen:** one row with the level, the bar, and what paid for it ("+86 for playing, +100 for winning"). The bar fills once, a second after the result, because the result comes first. A new level plays the upgrade sound and brings the button "Open crate". With Screen shake off it stands there full at once. A match that pays nothing shows no row.
+- **Last card of the tutorial:** the first crate, one line and one button, above "Play a real match".
+- **First page:** the same line beside the choices while a crate waits, and nothing when none does. Together with the mark on the tab that is all: no pop-ups and no countdowns.
+
+"Play again" stays the only large button on the end screen, and it must be in view without scrolling, also in a window of 1366 by 600 pixels. To make room, short windows leave out the small graph of the match and move the rows of the table closer together.
 
 ## Opening a crate
 
@@ -50,7 +61,7 @@ From `src/collection`: `myPicture()`, `pictureEl(id, px)`, `playerLevel()` (`{ l
 ## Checking a change
 
 - `npx vitest run tests/collection.test.ts`
-- `node tools/collection-e2e.cjs http://localhost:5199/ [screenshotDir]`: a new player, two crates, wearing and taking off, a match. 5 seconds; with `RENDERER=three` about a minute without a graphics card.
+- `node tools/collection-e2e.cjs http://localhost:5199/ [screenshotDir]`: a new player, the tutorial, crates, wearing and taking off, a match and its end. 15 seconds; with `RENDERER=three` about two minutes without a graphics card, so run `PARTS=new,crates` and `PARTS=tutorial,match` at the same time.
 
 ## Profile pictures
 
