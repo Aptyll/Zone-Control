@@ -7,6 +7,7 @@ import { STYLE3D as S } from '../style';
 import type { Blueprint, Drop, Slot } from './blueprint';
 import { LIFT_DEPTH, PLANS } from './buildings';
 import type { ArenaMap } from './index';
+import { charred } from './pieces';
 import { ARENA } from './style';
 
 const STEP = Math.PI / 4;
@@ -254,15 +255,16 @@ export class BuildingLife {
       if (w.age < C.seconds - C.sink && blocked(w.x, w.y, w.half)) w.age = C.seconds - C.sink;
       if (!inView(w.x, w.y)) continue;
       const sink = clamp((w.age - C.seconds + C.sink) / C.sink);
-      const burnt = w.tone * (1 + (C.tone - 1) * smooth(clamp((w.age - C.burst) / C.char)));
-      const char = 1 - (1 - C.paint) * smooth(clamp((w.age - C.burst) / C.char));
+      const burn = smooth(clamp((w.age - C.burst) / C.char));
+      const burnt = w.tone * (1 + (C.tone - 1) * burn);
+      const char = 1 - (1 - C.paint) * burn;
       const paint = w.col.map((v) => v * char);
       if (!w.burst && w.age >= C.burst) {
         w.burst = true;
         this.blast(w);
       }
       // fire inside lights the slits until the walls are down
-      this.map.openPieces(w.type, paint, burnt, w.symbol, w.age < C.burst + 0.7 ? 1 : 0);
+      this.map.openPieces(w.type, paint, burnt, w.symbol, charred(w.age < C.burst + 0.7 ? 1 : 0, burn));
       for (const f of w.falls) {
         const t = clamp((w.age - f.delay) / f.time);
         const drop = t * t;

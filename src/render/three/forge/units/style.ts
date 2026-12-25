@@ -61,6 +61,12 @@ export const FORGE_UNITS = {
 
   /** Turning speed toward the simulation's facing, per second (exponential). The shoulders lead, the legs follow. */
   turnRate: { legs: 10, torso: 20 },
+  /**
+   * Keeps soldiers in a jam from twitching. A heading that has not jumped by more than `jump` radians for `lasts` seconds
+   * is followed at the rate `march`, any other at the rate `jam` (per second). Under `sure` (0 to 1) the jumps cancel
+   * out and the soldier keeps looking where they looked.
+   */
+  steady: { jump: 0.35, lasts: 0.2, jam: 1.3, march: 22, sure: 0.4 },
   /** How far the shoulders may turn away from the legs, radians. */
   maxTwist: 1.15,
   /** Blend speed between idle, run and fire, per second (exponential), and how much it differs between units. */

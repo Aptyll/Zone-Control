@@ -146,6 +146,8 @@ export const ARENA = {
    * burnt holes, then open fire. `every` is the seconds between puffs per stage, `flameEvery` between flames.
    */
   damage: { stages: [0.75, 0.5, 0.25], every: [0.3, 0.17, 0.12], flameEvery: 0.05 },
+  /** Burnt wreckage: how fine the blotches of soot are, and how dark and light they get. It does not shine. */
+  soot: { scale: 1.3, dark: 0.35, light: 1.0 },
   /**
    * A building coming down: the walls give way at `burst` seconds, the wreck lies there cooling and then sinks into the
    * floor by `depth` during the last `sink` of its `seconds`. It lies low because units can walk there at once. `tone` is how dark

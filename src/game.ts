@@ -545,7 +545,7 @@ export class Game {
     const n = this.nukeRewards.find((r) => Math.hypot(r.x - x, r.y - y) <= NUKE.radius);
     if (!n) return false;
     n.sum += bounty;
-    n.label ??= this.effects.text(n.x, n.y, '', FEEDBACK.reward.color, FEEDBACK.reward.nuke.size, FEEDBACK.reward.nuke.seconds);
+    n.label ??= this.effects.text(n.x, n.y - FEEDBACK.reward.nuke.lift, '', FEEDBACK.reward.color, FEEDBACK.reward.nuke.size, FEEDBACK.reward.nuke.seconds);
     n.label.text = `+${n.sum}`;
     return true;
   }
@@ -553,7 +553,7 @@ export class Game {
   /** What somebody of the team earned with a bunker, a Howitzer, a Builder, a turret or a crystal. As in the original, partners see each other's. */
   private showEarned(x: number, y: number, by: number, amount: number): void {
     if (by < 0 || amount <= 0 || !(this.replay?.eye === EVERYONE || this.world.allied(by, this.human)) || !this.isVisibleAt(x, y)) return;
-    this.effects.text(x, y, `+${amount}`, TEAM[by], FEEDBACK.reward.team.size, FEEDBACK.reward.team.seconds);
+    this.effects.text(x, y - FEEDBACK.reward.team.lift, `+${amount}`, TEAM[by], FEEDBACK.reward.team.size, FEEDBACK.reward.team.seconds);
   }
 
   /** What somebody who watches a match again hears of an event. False when that is all: nothing else is meant for them. */
@@ -595,7 +595,7 @@ export class Game {
           fx.burst(ev.x, ev.y, big ? 22 : 9, big ? 9 : 6, 0.55, big ? 0.45 : 0.3, col);
           fx.ring(ev.x, ev.y, 0.2, big ? 3 : 1.6, 0.35, col, 0.18);
         }
-        if (paid && !counted) fx.text(ev.x, ev.y - 0.6, `+${ev.bounty}`, FEEDBACK.reward.color, FEEDBACK.reward.soldier.size, FEEDBACK.reward.soldier.seconds);
+        if (paid && !counted) fx.text(ev.x, ev.y - FEEDBACK.reward.soldier.lift, `+${ev.bounty}`, FEEDBACK.reward.color, FEEDBACK.reward.soldier.size, FEEDBACK.reward.soldier.seconds);
         this.audio?.death(ev.type, this.spot(ev.x, ev.y));
         break;
       }

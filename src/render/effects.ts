@@ -217,7 +217,9 @@ export class Effects {
       if (t.x < b.x0 || t.x > b.x1 || t.y < b.y0 || t.y > b.y1) continue;
       const k = t.t / t.dur;
       const sx = cam.sx(t.x);
-      const sy = cam.sy(t.y) - k * 2.2 * z;
+      // quick at first, then it hangs there to be read
+      const sy = cam.sy(t.y) - easeOut(k) * FEEDBACK.reward.rise * z;
+      const grown = Math.min(1, 0.4 + (0.6 * t.t) / FEEDBACK.reward.pop);
       ctx.globalAlpha = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
       ctx.font = `700 ${Math.round(Math.max(12, Math.min(26, 1.05 * z * t.size)))}px Rajdhani, system-ui, sans-serif`;
       ctx.lineWidth = 3;
@@ -225,7 +227,7 @@ export class Effects {
       // textYScale undoes a vertical squash on the context so text stays upright
       ctx.save();
       ctx.translate(sx, sy);
-      ctx.scale(1, textYScale);
+      ctx.scale(grown, textYScale * grown);
       ctx.strokeText(t.text, 0, 0);
       ctx.fillStyle = t.color;
       ctx.fillText(t.text, 0, 0);

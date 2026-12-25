@@ -241,6 +241,11 @@ export class ForgeUnits {
   /** Seconds since the last visible hit. */
   private sinceHit = new Float32Array(SLOTS);
   private torso = new Float32Array(SLOTS); // world yaw of the shoulders
+  /** Running average of the way a soldier heads, as a vector. It gets short when they are pushed to and fro. */
+  private headX = new Float32Array(SLOTS);
+  private headY = new Float32Array(SLOTS);
+  private wanted = new Float32Array(SLOTS); // heading in the simulation one frame ago
+  private held = new Float32Array(SLOTS); // seconds since it last jumped
   private aim = new Float32Array(SLOTS); // world yaw of the last shot
   private top = new Float32Array(SLOTS); // how far the upper body has gone into the aiming pose
   private vx = new Float32Array(SLOTS); // smoothed ground velocity
@@ -382,7 +387,7 @@ export class ForgeUnits {
     this.y[i] = y;
     // a unit on its way in or out of a bunker is drawn on a path of its own
     const speed = walk ? walk.speed : Math.hypot(u.x - u.px, u.y - u.py) * SIM_HZ;
-    const facing = walk ? walk.yaw : u.facing;
+    let facing = walk ? walk.yaw : u.facing;
     this.sinceShot[i] += dt;
     if (u.cooldown > this.cooldown[i]) {
       this.sinceShot[i] = 0;
@@ -400,6 +405,11 @@ export class ForgeUnits {
     const firing = this.sinceShot[i] < 0.25;
     const moving = speed > F.walkSpeed && !firing;
     const aiming = this.sinceShot[i] < (moving ? F.aimHoldMoving : F.aimHold);
+    if (walk || firing || (aiming && !moving)) {
+      this.wanted[i] = facing;
+      this.headX[i] = Math.cos(facing);
+      this.headY[i] = Math.sin(facing);
+    } else facing = this.steady(i, facing);
 
     // the shoulders turn first and the legs follow; on the move they can stay on the last target
     const before = this.yaw[i];
@@ -421,6 +431,23 @@ export class ForgeUnits {
     this.top[i] += ((holds ? 1 : 0) - this.top[i]) * (1 - Math.exp(-dt * rate * (holds ? 1.8 : 0.7)));
 
     this.lean(i, u.type, speed, facing, dt > 0 ? wrap(this.yaw[i] - before) / dt : 0);
+  }
+
+  /**
+   * The way a walking soldier is shown to head. Behind a full front line the simulation turns them many times a second
+   * while they look for a gap; shown as it is, the whole crowd twitches. A heading that has lasted a moment, as after an
+   * order, is followed at once. One that keeps jumping is averaged, and while the jumps cancel out they look where they looked.
+   */
+  private steady(i: number, facing: number): number {
+    const S = F.steady;
+    this.held[i] = Math.abs(wrap(facing - this.wanted[i])) > S.jump ? 0 : this.held[i] + this.dt;
+    this.wanted[i] = facing;
+    const k = 1 - Math.exp(-this.dt * (this.held[i] > S.lasts ? S.march : S.jam));
+    this.headX[i] += (Math.cos(facing) - this.headX[i]) * k;
+    this.headY[i] += (Math.sin(facing) - this.headY[i]) * k;
+    const x = this.headX[i];
+    const y = this.headY[i];
+    return x * x + y * y > S.sure * S.sure ? Math.atan2(y, x) : this.yaw[i];
   }
 
   /** Springs the body toward the lean its change of speed and direction asks for. */
