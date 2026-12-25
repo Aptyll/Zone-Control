@@ -9,27 +9,42 @@ export const ARENA = {
   /** The horizon, where the floor ends when it is seen from low down. */
   haze: '#161e29',
   exposure: 1.0,
-  sun: { from: [-0.62, 1, 0.42] as [number, number, number], color: '#f1f5ff', intensity: 2.7 },
-  /** Even studio light that fills the shadows and gives metal something to reflect. */
-  fill: 0.42,
-  shadow: { size: 2048, reach: 60, bias: -0.0006, normalBias: 0.05, softness: 0.17 },
+  /** The key light: one large warm lamp up on the left, a little behind the board. Shadows fall to the right, where they are seen. */
+  sun: { from: [-0.88, 1, -0.16] as [number, number, number], color: '#fff5e8', intensity: 3.3 },
+  /** Cool light from all around, which fills the shadows and gives metal something to reflect. */
+  fill: 0.62,
+  room: { base: '#74849c', floor: '#1c2430', lamp: '#fff8ee', lampPower: 3.2, rim: '#c0cfe8', rimPower: 7, rimFrom: [0.35, 1] as [number, number] },
+  shadow: { size: 2048, reach: 60, bias: -0.0006, normalBias: 0.05, softness: 0.11 },
 
   floor: {
     /** Panel color per ring, outer to center: one small step lighter each. */
-    ring: ['#1f2327', '#25292e', '#2b3035', '#34393f'],
+    ring: ['#151b23', '#192029', '#1e242c', '#232a33'],
     /** How much lighter than their panel the inlaid lines and the unit symbol are, per ring. The outer ring is the plainest, so it gets more. */
-    lineLift: [0.95, 0.76, 0.68, 0.66],
-    symbolLift: [1.15, 0.95, 0.85, 0.8],
+    lineLift: [0.85, 0.65, 0.54, 0.5],
+    symbolLift: [1.15, 0.9, 0.75, 0.66],
     symbolSize: 7,
     /** Half width of an inlaid line and of the gap between tiles, world units. */
     lineWidth: 0.07,
     seam: 0.13,
     /** Lightness spread between neighbouring tiles of a ring. */
-    variation: 0.08,
+    variation: 0.1,
+    /** The machined edge of a tile: how wide, how much brighter where it faces the lamp and how much darker where it turns away. */
+    chamfer: { width: 0.3, lit: 1.5, shade: 0.62 },
+    /** Lines and symbols are cut into the tile: how far the shadow of the cut reaches, how dark it is, and up to how many world units per pixel it is drawn. */
+    cut: { line: 0.075, symbol: 0.11, dark: 0.42, until: 0.11 },
+    /** Fine brushed grain, turned by a quarter from tile to tile. Too fine to read as a texture. */
+    grain: 0.022,
+    /**
+     * The lamps of the hall mirrored in the satin floor: soft bands `every` world units, `power` in linear light. Every
+     * tile lies a little differently, so the band jumps by up to `tilt` world units from one to the next.
+     */
+    sheen: { every: 62, tilt: 13, power: 0.012, color: '#dfe9ff', inlay: 1.9 },
+    /** The hall is lit from above its middle: brightness there and far out at the corners. `reach` is where it has mostly faded. */
+    pool: { middle: 1.22, edge: 0.74, reach: 78 },
     /** The thin dark frame around the board. Beyond it there is nothing. */
-    border: '#0d1014',
+    border: '#0b1017',
     borderWidth: 3.2,
-    bay: '#14171c',
+    bay: '#10161e',
     bayLine: 0.35,
     /** Team line on the edge of a tile that holds a bunker. */
     heldLine: 0.42,
@@ -48,7 +63,7 @@ export const ARENA = {
    * world unit), so it does not swallow a figure that is a few pixels tall.
    * `reach` is its size as a multiple of the figure. `building` is the shade around buildings: it reaches `spread` world units past the walls.
    */
-  contact: { near: 0.5, far: 0.05, nearZoom: 24, farZoom: 5.5, building: 0.55, reach: 1.45, spread: 1.5, core: 0.85, tower: 1.6 },
+  contact: { near: 0.4, far: 0.05, nearZoom: 24, farZoom: 5.5, building: 0.5, reach: 1.15, spread: 0.9, core: 0.9, tower: 1.6 },
   /**
    * Light that shots and blasts throw on the floor and on whatever stands near (see `flashLight.ts`). `strength` 1 is
    * about as bright as the sun. Radii of blasts are multiples of the blast's own size. Nothing here is ever always on.

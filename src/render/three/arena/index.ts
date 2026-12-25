@@ -1,5 +1,4 @@
-import { Matrix4, PMREMGenerator, type Color, type Scene, type Texture, type WebGLRenderer } from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { BackSide, Color, Matrix4, Mesh, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry, Vector3, type Texture, type WebGLRenderer } from 'three';
 import { MAP, RING_SPAWN, ST } from '../../../config';
 import { WATCHTOWER_RADIUS, ringAt } from '../../../sim/map';
 import type { Camera } from '../../camera';
@@ -13,10 +12,35 @@ import { ARENA } from './style';
 
 const NEUTRAL = [0.62, 0.66, 0.72] as const;
 
-/** Soft, even studio light for reflections. */
+/** What shiny things mirror: a dim, cool hall with one large warm lamp where the key light is and a cool strip low on the player's side, which keeps the fronts of buildings and units from going black. */
 export function studioLight(gl: WebGLRenderer): { map: Texture; intensity: number } {
   const pm = new PMREMGenerator(gl);
-  const map = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+  const R = ARENA.room;
+  const hall = new Scene();
+  const lamp = new Vector3(...ARENA.sun.from).normalize();
+  hall.add(new Mesh(new SphereGeometry(10, 48, 24), new ShaderMaterial({
+    side: BackSide,
+    uniforms: {
+      uBase: { value: new Color(R.base) },
+      uFloor: { value: new Color(R.floor) },
+      uLamp: { value: new Color(R.lamp).multiplyScalar(R.lampPower) },
+      uRim: { value: new Color(R.rim).multiplyScalar(R.rimPower) },
+      uAt: { value: lamp },
+      uRimAt: { value: new Vector3(R.rimFrom[0], 0, R.rimFrom[1]).normalize() },
+    },
+    vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: /* glsl */ `
+      uniform vec3 uBase; uniform vec3 uFloor; uniform vec3 uLamp; uniform vec3 uRim; uniform vec3 uAt; uniform vec3 uRimAt;
+      varying vec3 vD;
+      void main() {
+        vec3 d = normalize(vD);
+        vec3 c = mix(uFloor, uBase, smoothstep(-0.15, 0.75, d.y));
+        c += uLamp * smoothstep(0.86, 0.95, dot(d, uAt));
+        c += uRim * smoothstep(0.2, 0.9, dot(normalize(d.xz + 1e-4), uRimAt.xz)) * smoothstep(0.02, 0.16, d.y) * smoothstep(0.6, 0.35, d.y);
+        gl_FragColor = vec4(c, 1.0);
+      }`,
+  })));
+  const map = pm.fromScene(hall, 0.02).texture;
   pm.dispose();
   return { map, intensity: ARENA.fill };
 }
