@@ -117,6 +117,20 @@ All infantry share them. Levels cost 25 for the first and 25 more for each next 
 | Building repair | +35 health per second | | Bunker breaker shells | 2,000 | +1,000 deployed damage to buildings |
 | Bunker capacity | +1 unit inside | | | | |
 
+## Scoreboard
+
+| Rule | Value | Source |
+| --- | --- | --- |
+| What it shows | One number per player. Nothing about bunkers, kills or armies. | [File], and videos of ZC4 and CE |
+| Score | Bounties of all units and buildings killed, plus crystals picked up, since the start. The income everyone gets and minerals from a partner do not count, and spending does not lower it. | [File] |
+| Who sees it | Everyone sees every player, also those hidden in the fog | [File] |
+| Order | Best first. Players and teams that are out go last and turn gray. | [File] |
+| Teams | A line per team with its corner and total, its players below. The total leaves out a partner who is out. | [File] |
+| Look | Colored text straight on the battlefield, without a panel (CE). ZC4 had a small framed box with a button to minimize it. | Videos |
+| Button | CE's steps through teams, players only and hidden, and remembers the choice. Ours minimizes it, as Noah asked, and remembers that too. | [File], [Ours] |
+
+Seen in [a ZC4 guide](https://www.youtube.com/watch?v=qPINjiugyIA) (from 4:00) and [a CE match](https://www.youtube.com/watch?v=7h7LJMiAR_k) (from 58:00).
+
 ## Orders
 
 [File] for the rally rules; the rest is how every StarCraft II army works [Base].
@@ -124,7 +138,7 @@ All infantry share them. Levels cost 25 for the first and 25 more for each next 
 - Each bunker has its own rally point, with up to 5 stops (hold Shift). New units attack-move along them.
 - Hold Shift with a move, attack or patrol order to add stops. Ours only queues ground targets, not a specific enemy or a building job.
 - Move (M), Stop, Hold, Patrol (P), Attack (A), Rally (Y), Stim, Load and Unload. P pauses only when no soldiers are selected; Esc always pauses.
-- Tab steps through the kinds of units in a mixed selection. With nothing to step through, it shows or hides the scoreboard, which is [Ours].
+- Tab steps through the kinds of units in a mixed selection. With nothing to step through, it shows or hides the scoreboard, which is [Ours]. Holding it always shows the scoreboard.
 - Deployed Howitzer shells hit the moment they are fired [Base].
 - Soldiers that stand idle or attack-move join the fight of a soldier next to them, also when the enemy is still out of their own sight range, and look farther for a second after being hit. Soldiers on Hold do not [Base]. How far this reaches (`COMBAT.helpRadius`, `COMBAT.alertSight`) is our guess, because the file does not hold it.
 
