@@ -4,8 +4,8 @@ exactly like the Brute, and keeps what a Brute is known by from above: a square 
 small steel helmet, a large shield on the left and a thick barrel on the right."""
 import math
 from brute import BIND, CLIPS, D, HEIGHT, SOCKETS, STRIDE
-from knight import LOOK as KNIGHT, grow, keel, plate
-from hussar import rail
+from knight import LOOK as KNIGHT
+from armor import Shield, band, grow, hoop, keel, plate
 
 NAME = 'bastion'
 MOVES_LIKE = 'brute'
@@ -16,67 +16,16 @@ SHIELD = [(.430, .345), (.250, .366), (.030, .362), (-.190, .322), (-.400, .232)
 SHIELD_AT = (0, .205, -.18)  # far enough out and down that the shoulder does not reach through it while it runs
 
 
-def band(pts, p, q, wide):
-    """The part of a convex outline that lies along the line from p to q, `wide` across: a stripe that ends at the edge of its plate."""
-    l = math.hypot(q[0] - p[0], q[1] - p[1])
-    nx, ny = (p[1] - q[1]) / l, (q[0] - p[0]) / l
-    for sign in (1, -1):
-        far = [wide / 2 - sign * (nx * (x - p[0]) + ny * (y - p[1])) for x, y in pts]
-        cut = []
-        for i, (a, b) in enumerate(zip(pts, pts[1:] + pts[:1])):
-            fa, fb = far[i], far[(i + 1) % len(pts)]
-            if fa >= 0:
-                cut.append(a)
-            if fa * fb < 0:
-                cut.append(tuple(c + (d - c) * fa / (fa - fb) for c, d in zip(a, b)))
-        pts = cut
-    return pts
-
-
-def hoop(B, bone, t0, t1, inner, outer, mat, axis='z', n=16, **kw):
-    """A ring that is open in the middle. A lathe is closed, which shows inside a barrel."""
-    n = n if B.lod == 0 else n // 2
-    for half in (0, n // 2):
-        rings = []
-        for i in range(half, half + n // 2 + 1):
-            c, s = math.cos(2 * math.pi * (i + .5) / n), math.sin(2 * math.pi * (i + .5) / n)
-            rings.append([(r * c, r * s, t) if axis == 'z' else (t, r * c, r * s) for t, r in ((t0, inner), (t0, outer), (t1, outer), (t1, inner))])
-        B.loft(bone, rings, mat, bevel=0, **kw)
-
-
-def on_shield(t, u, up=0):
-    """A point on the front of the shield. t: 0 at the top, 1 at the point. u: -1 and 1 at the edges, 0 on the ridge."""
-    k = min(t * (len(SHIELD) - 1), len(SHIELD) - 1.001)
-    i, f = int(k), k - int(k)
-    z, w = (a + (b - a) * f for a, b in zip(SHIELD[i], SHIELD[i + 1]))
-    ridge = .062 * min(1, .3 + 2.8 * t, 2.85 - 2.6 * t)  # flatter at the top and at the point, or it rises over the rim
-    return (w * u, ridge * (1 - abs(u) ** 1.6) + up, z + .055 * (1 - abs(u)) * max(0, 1 - 5 * t))
-
-
-def patch(B, us, t0, t1, up, mat):
-    """Something flat that lies on the shield, from t0(u) to t1(u)."""
-    B.loft('armFL', [[on_shield(t0(u), u, -.004), on_shield(t0(u), u, up), on_shield(t1(u), u, up), on_shield(t1(u), u, -.004)] for u in us], mat, at=SHIELD_AT, bevel=0)
-
-
 def shield(B):
     f = 'armFL'
-    full = B.lod == 0
-    n = len(SHIELD) - 1
-    us = (1, .5, 0, -.5, -1) if full else (1, 0, -1)
-    B.loft(f, [[on_shield(i / n, u) for u in us] + [(-w, -.045, z), (w, -.045, z)] for i, (z, w) in enumerate(SHIELD) if full or i % 2 == 0], 'paint', at=SHIELD_AT, bevel=0)
-    # a steel rim with rivets
-    down = [(w, z) for z, w in SHIELD]
-    edge = down if full else down[::2]
-    half = [(.312, .436), (.350, .396)] + edge[1:]  # the corners at the top are cut, or the rim gets thin there
-    start = [(-.06 * SHIELD[0][1], on_shield(0, .06)[2]), (0, on_shield(0, 0)[2])]  # both ends lie on each other, so no gap shows
-    path = start + half + [(-x, z) for x, z in half[-2::-1]] + [(-x, z) for x, z in start[::-1]]
-    rail(B, f, path, .066, -.034, .062, 'metal', at=SHIELD_AT, r=(90, 0, 0))
-    B.bolts(f, [(sx * x, SHIELD_AT[1] + .03, z + SHIELD_AT[2]) for x, z in [(.332, .415)] + down[1:-1] for sx in (1, -1)], rad=.017, axis='y', h=.016)
+    S = Shield(B, f, SHIELD, at=SHIELD_AT)
+    S.front('paint')
+    S.rim([(.312, .436), (.350, .396)], .066, .034, .062, 'metal')
+    B.bolts(f, [(sx * x, SHIELD_AT[1] + .03, z + SHIELD_AT[2]) for x, z in [(.332, .415)] + [(w, z) for z, w in SHIELD[1:-1]] for sx in (1, -1)], rad=.017, axis='y', h=.016)
     # two stripes of rank and a pale point, like the shields of the others
-    across = (.90, .45, 0, -.45, -.90) if full else (.90, 0, -.90)
     for a in (.40, .55):
-        patch(B, across, lambda u: a - .20 * abs(u), lambda u: a + .072 - .20 * abs(u), .012, 'white')
-    patch(B, across, lambda u: .83 - .05 * abs(u), lambda u: .995, .012, 'white')
+        S.patch(lambda u: a - .20 * abs(u), lambda u: a + .072 - .20 * abs(u), 'white')
+    S.patch(lambda u: .83 - .05 * abs(u), lambda u: .995, 'white')
     # what holds it to the arm
     for z in (-.10, -.28):
         B.box(f, (.30, .11, .10), 'steel', at=(0, .12, z), bevel=.012)
