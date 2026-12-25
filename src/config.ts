@@ -499,6 +499,16 @@ export const AI_SPEND = {
   nukeFromBunkers: 3,
 };
 
+/**
+ * What a computer player gives up for a nuke. The blast hurts its own side too, and it lands without a warning, so
+ * nobody can step out of the way. A soldier in the blast counts this many times as much as an enemy one.
+ */
+export const AI_NUKE = {
+  own: 1.5, // its own, and those of a computer partner
+  person: 3, // those of a person on its team
+  ahead: 1.5, // seconds: a friend who walks into the blast within this time counts as well
+};
+
 /** When a computer player sends minerals to its partner. */
 export const AI_SHARE = {
   every: 8, // seconds between gifts
@@ -734,6 +744,7 @@ export const COLLECTION = {
   tutorial: 100, // once, for finishing it: exactly the first level, so a new player opens a crate right away
   levels: [100, 150, 200, 250, 300], // points from each level to the next; the last one repeats. Every level gives a crate
   choices: 3, // items in a crate, of which the player takes one
+  firstCrate: ['trooper', 'raider', 'brute'] as const, // it has one skin for each of these, because they come first in a match
   /** How likely an item is to be in a crate, next to the others. */
   chance: { common: 6, rare: 3, legendary: 1 },
 };
