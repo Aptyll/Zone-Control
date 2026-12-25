@@ -452,11 +452,11 @@ export class SiegeArt {
   }
 
   private impact(x: number, z: number, splash: number, big: boolean): void {
-    const k = big ? splash / 2.8 : 0.42;
+    const k = big ? splash / 2.8 : LOOK.hit.packed;
     this.kit.flash(x, 0.5 * k, z, 2.7 * k, 0.065, big ? 58 : 14);
     if (big) this.kit.flash(x, 1.0, z, 1.5, 0.36, 17);
     const a0 = rnd(0, 6.283);
-    this.kit.fireball(x, 0.95 * k, z, 3.7 * k, big ? 2.5 : 1.1);
+    this.kit.fireball(x, 0.95 * k, z, LOOK.hit.fire * k, big ? 2.5 : 1.1);
     for (let i = 0; i < (big ? 3 : 1); i++) {
       const a = a0 + i * 2.1 + rnd(-0.5, 0.5);
       const v = rnd(1.0, 2.6) * k;
