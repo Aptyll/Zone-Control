@@ -53,7 +53,9 @@ export function gather(group: readonly Body[], goal: Point, open: Point, ground:
   first.y = goal.y;
 
   const reachable = (p: Body) => p === first || ground.openPlace(middle, p);
-  settle(places.filter(reachable), first, reachable);
+  const way = apart(from, open);
+  const ahead = way > 0 ? { x: (open.x - from.x) / way, y: (open.y - from.y) / way } : { x: 1, y: 0 };
+  settle(places.filter(reachable), first, reachable, ahead);
   // Whoever would stand in a wall or still has to share gets the closest free place.
   const taken = new Places();
   taken.add(first);
@@ -104,18 +106,23 @@ function roomyMiddle(offsets: readonly Body[], radius: number, from: Point, open
   return m;
 }
 
-/** Pushes places apart until nobody has to share one. Nobody is pushed out of reach, and `fixed` stays where it is. */
-function settle(places: Body[], fixed: Body, reachable: (p: Body) => boolean): void {
+/**
+ * Pushes places apart until nobody has to share one. Nobody is pushed out of reach, and `fixed` stays where it is. It goes
+ * through them along the way the group walks (`ahead`), so that a group opens up the same wherever on the board it goes.
+ */
+function settle(places: Body[], fixed: Body, reachable: (p: Body) => boolean, ahead: Point): void {
+  const along = (p: Point) => p.x * ahead.x + p.y * ahead.y;
   const reach = 2 * GROUP.gap * Math.max(...places.map((p) => p.radius));
   let crowded = true;
   for (let step = 0; step < GROUP.settleSteps && crowded; step++) {
     crowded = false;
-    places.sort((a, b) => a.x - b.x);
+    places.sort((a, b) => along(a) - along(b));
     const before = places.map((p) => [p.x, p.y]);
     for (let i = 0; i < places.length; i++) {
       const a = places[i];
-      for (let k = i + 1; k < places.length && places[k].x - a.x < reach; k++) {
+      for (let k = i + 1; k < places.length; k++) {
         const b = places[k];
+        if (along(b) - along(a) >= reach) break;
         const touching = a.radius + b.radius;
         const want = touching * GROUP.gap;
         let dx = b.x - a.x;
