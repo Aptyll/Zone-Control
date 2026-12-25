@@ -49,9 +49,17 @@ On Easy a human's partner plays at Normal strength (`levelFor`).
 
 ## What made matches short
 
-**[Measured]** 2026-12-25, all-computer 2v2v2v2 on Normal, eight matches per row. The day before, the computer players had become more aggressive, and their matches shrank from about 41 game minutes to 25, with armies far smaller than in the recorded matches of the original.
+**[Measured]** 2026-12-25, all-computer 2v2v2v2 on Normal, eight matches per row, medians in game minutes. The day before, the computer players had become more aggressive, and their matches shrank from about 41 minutes to 25, with armies far smaller than in the recorded matches of the original.
 
-It was neither the rules nor the economy. With the same rules and the new behavior switched off, matches took 40 minutes again. That was no answer, though: nobody fought for the center any more, and the second bunker came at minute 15 instead of 7 (real players: 7 to 8). The soldiers were wasted:
+| | Length | Second bunker |
+| --- | --- | --- |
+| The aggressive version | 29 | 7 |
+| The same, but idle soldiers do not help each other | 33 | 7 |
+| The same, also without joining a partner's fight or attack, sharing, and the new way of saving | 40 | 7 |
+| The aggressive version without the fight for the center | 26 | 15 |
+| Now | LENGTH_NOW | 7 |
+
+So it was neither the rules nor the economy: those are the same in every row. Going back was no answer, though. Soldiers that help each other are part of how StarCraft II plays, partners who fight together are the point of the default mode, and without the fight for the center nobody can pay for a second bunker in time (real players: 7 to 8). What the computer players did together, they did badly:
 
 - The army went out with 35 soldiers, whatever was waiting for it, and turned back only when it was nearly dead.
 - New soldiers walked to the front one by one, and died one by one.
