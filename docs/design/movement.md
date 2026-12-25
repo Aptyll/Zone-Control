@@ -60,6 +60,7 @@ Before and after (2026-12-25), averages of 12 fights and 6 attacks with slightly
 | 20 at a lone bunker | It falls after 63 s | 63 s |
 | 40 at a lone bunker | 35 s | 37 s |
 | 80 at a lone bunker | 22 s | 28 s: 52 Troopers fit around it, the rest waits |
+| 150 of all types at a lone bunker (`siege`) | 135 shoot after 24 s | 77, which is all that fit |
 | 40 at a bunker at the edge of the board, in a corner | 35 s, 65 s | 50 s, 84 s |
 | 40 at the first of three bunkers in a row | 35 s | 72 s, because those at the ends shoot at its neighbors |
 | 40 at a bunker with 15 guards | 42 s, 36 left | 49 s, 34 left |
@@ -116,7 +117,7 @@ Before and after giving everybody a place of their own (2026-12-25), 100 to 200 
 | A small step | 8.6 to 0.0, nobody used to move | 1.9 s (2.2) |
 | Bunker in the way | 18.0 to 0.0 | 12.8 to 12.7 s (11.4) |
 | Through 80 friends who stand around | 17.8 to 0.1 | 16.5 to 19.1 s (12.0), but they now walk 18 units farther |
-| Attack on a bunker | | After 20 s 128 of 150 shoot, before 97 |
+| Attack on a bunker (before [the front row](#the-front-row)) | | After 20 s 128 of 150 shoot, before 97 |
 
 Before and after straight ways around buildings (2026-12-25):
 
@@ -148,7 +149,7 @@ Before and after soldiers squeeze through as soon as they are held up, not only 
 | 40 Brutes past two bunkers with a gap too narrow for them (`gap`) | 14.0 s | 11.7 s |
 | 80 soldiers through 80 idle friends (`friends`) | 14.8 s | 13.4 s |
 | 60 Brutes, Troopers and Snipers through 80 idle friends (a test) | 17.7 s | 13.6 s |
-| Attack on a bunker (`siege`) | 135 of 150 shoot after 24 s | 135 |
+| Attack on a bunker (`siege`), before [the front row](#the-front-row) | 135 of 150 shoot after 24 s | 135 |
 
 At 80% instead of 70% they would be a little faster still, but in a crowd they would walk inside one another more than twice as long.
 
