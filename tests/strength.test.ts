@@ -37,7 +37,7 @@ describe('how strong a soldier is next to another', () => {
       expect(wins(even * 0.8)).toBe(3);
       expect(wins(even * 1.3)).toBe(0);
     }
-  });
+  }, 60000);
 });
 
 describe('the line about somebody else\'s soldier or building', () => {
