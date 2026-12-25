@@ -18,6 +18,14 @@ const scale = Number(process.argv[4] || 1);
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   if (shotDir) fs.mkdirSync(shotDir, { recursive: true });
+  // remembers where the partner's name was drawn last, in window pixels
+  await page.addInitScript(() => {
+    const draw = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...rest) {
+      if (text === 'Aqua') { const m = this.getTransform(), k = this.canvas.width / this.canvas.clientWidth; window.nameAt = [(m.a * x + m.e) / k, (m.d * y + m.f) / k]; }
+      return draw.call(this, text, x, y, ...rest);
+    };
+  });
   let shotN = 0;
   const shot = async (name) => {
     if (!shotDir) return;
@@ -212,6 +220,15 @@ const scale = Number(process.argv[4] || 1);
   const eb = await page.evaluate(() => { const s = window.game.world.structById(window.game.scenario.director.tw.enemyBunker); return [s.x, s.y]; });
   await page.waitForTimeout(1300); // the tutorial glides the camera there
   await shot('call');
+  // with the partner out of sight behind the lower left corner, an arrow and their name show the way, clear of the clock and the signals
+  const [name, row] = await page.evaluate(async ([x, y]) => {
+    const { cam } = window.game, was = { x: cam.x, y: cam.y };
+    Object.assign(cam, { x: x + 60, y: y - 21 });
+    await new Promise((r) => setTimeout(r, 300));
+    Object.assign(cam, was);
+    return [window.nameAt, Math.min(...['clockbar', 'signals'].map((id) => document.getElementById(id).getBoundingClientRect().top))];
+  }, await centroid(1));
+  if (!name || name[1] + 12 > row) throw new Error(`the partner's name is behind the clock and the signals: ${name}, they start at ${row}`);
   [sx, sy] = await screenOf(...eb);
   await page.keyboard.down('Alt');
   await page.mouse.click(sx, sy);

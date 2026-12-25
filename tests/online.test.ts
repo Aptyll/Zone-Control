@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Room, TURN_MS, type Link, type RoomEvent } from '../server/room';
 import { LocalRooms } from '../server/rooms';
+import { OnlineMatch, type OnlineSession } from '../src/net/session';
 import { MatchSim } from '../src/net/sim';
 import { checkOrder, cleanCode, cleanName, type ClientMessage, type LobbyState, type Order, type ServerMessage } from '../src/net/protocol';
 import { ST, UT } from '../src/config';
@@ -33,7 +34,7 @@ class Player {
     this.table.room.receive(this.link, JSON.stringify(m), this.table.now);
   }
   join(extra: Partial<ClientMessage & { t: 'join' }> = {}): this {
-    this.say({ t: 'join', v: '1', made: 1, token: this.token, name: this.name, ...extra });
+    this.say({ t: 'join', v: '1', made: 1, token: this.token, name: this.name, look: [], ...extra });
     return this;
   }
   hear(m: ServerMessage): void {
@@ -143,6 +144,18 @@ describe('lobby', () => {
     expect(c.lobby.phase).toBe('match');
   });
 
+  it('tells everybody what the others show, and passes on only what can be an item', () => {
+    const { table, people: [a] } = lobbyOf(1);
+    const b = new Player(table, 'b').join({ look: ['pic.fox', 'trooper.frost'] });
+    expect(a.lobby.players.map((p) => p.look)).toEqual([[], ['pic.fox', 'trooper.frost']]);
+    b.say({ t: 'look', look: ['pic.wolf', 7, '<b>', 'x'.repeat(99)] as string[] });
+    expect(a.lobby.players[1].look).toEqual(['pic.wolf']);
+    b.say({ t: 'look', look: Array<string>(30).fill('pic.fox') });
+    expect(a.lobby.players[1].look).toHaveLength(8);
+    b.say({ t: 'look' } as ClientMessage);
+    expect(a.lobby.players[1].look).toEqual([]);
+  });
+
   it('passes the host on when the host leaves', () => {
     const { people: [a, b] } = lobbyOf(2);
     a.say({ t: 'leave' });
@@ -174,6 +187,25 @@ describe('online match', () => {
     // b claimed to be player 0; the order counts for b's own seat
     expect(a.sim!.world.players[0].level('weapons')).toBe(0);
     expect(a.sim!.world.structures.find((s) => s.owner === 2 && s.type === ST.Bunker)!.rallyX).toBe(90);
+  });
+
+  it('shows a new look in the middle of a match, and keeps looks out of the match itself', () => {
+    const { table, people: [a, b] } = started(2);
+    table.run(1);
+    b.say({ t: 'look', look: ['pic.wolf'] });
+    table.run(1);
+    expect(a.lobby.players[1].look).toEqual(['pic.wolf']);
+    expect(JSON.stringify(a.got.filter((m) => m.t !== 'lobby'))).not.toMatch(/pic\.|look/);
+  });
+
+  it('remembers what somebody showed who has left, because their army is still there', () => {
+    const { people: [a] } = started(2);
+    const begin = a.got.find((m) => m.t === 'begin')!;
+    const match = new OnlineMatch(begin.setup, 0, {} as OnlineSession);
+    const person = { id: 1, name: 'P0', seat: 0, online: true };
+    match.see([{ ...person, look: ['pic.fox'] }, { ...person, id: 2, seat: 1, look: ['pic.owl'] }]);
+    match.see([{ ...person, look: ['pic.stag'] }]);
+    expect(match.looks).toEqual([['pic.stag'], ['pic.owl']]);
   });
 
   it('carries signals: a computer partner answers a person, the same in every browser', () => {
@@ -421,7 +453,8 @@ describe('quick match', () => {
     expect(table.room.claim(1, guest('D'), table.now)).toBe(false);
     table.run(2, () => a.play());
     expect(a.sim!.isAI(1)).toBe(true);
-    const c = new Player(table, 'C', token('C')).join();
+    const c = new Player(table, 'C', token('C')).join({ look: ['pic.owl'] });
+    expect(a.lobby.players.find((p) => p.seat === 1)?.look).toEqual(['pic.owl']);
     c.play();
     c.say({ t: 'ready' });
     table.run(1, () => [a, c].forEach((p) => p.play()));

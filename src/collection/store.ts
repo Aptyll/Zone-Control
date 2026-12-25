@@ -72,6 +72,9 @@ const tried = typeof location === 'undefined' ? null : new URLSearchParams(locat
 /** What the player's units wear. */
 export const mySkins = (): Skins => Object.fromEntries(SKIN_UNITS.map((u) => [u, tried ?? findItem(chosen(`skin.${u}`))?.finish]));
 
+/** What other players get to see: see `Look`. */
+export const myLook = (): string[] => SLOTS.map(chosen).filter((id) => id !== null);
+
 export const playerLevel = (): Level => levelAt(saved.value.points);
 
 /** What the player can still get out of crates. */

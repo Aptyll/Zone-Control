@@ -52,7 +52,7 @@ function enemyAnchor(c: StepCtx): Anchor[] {
 
 function bunkerAnchor(c: StepCtx): Anchor[] {
   const eb = c.world.structById(c.tw.enemyBunker);
-  return eb?.alive ? [{ kind: 'point', x: eb.x, y: eb.y, r: eb.half + 1.5, tone: 'enemy', label: 'Enemy bunker' }] : [];
+  return eb?.alive ? [{ kind: 'point', x: eb.x, y: eb.y, r: eb.half + 1.5, tone: 'enemy', label: 'Enemy bunker', signal: eb.half }] : [];
 }
 
 function crystalAnchor(c: StepCtx): Anchor[] {

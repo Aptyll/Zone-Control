@@ -82,6 +82,11 @@ export class Effects {
     this.markers = [{ at, t: 0, kind, size }];
   }
 
+  /** The order just given came from the minimap, where the player is looking: its mark has to show there too. */
+  givenOnMinimap(): void {
+    for (const m of this.markers) if (!m.t) m.onMap = true;
+  }
+
   /** Something the player owns at this spot was improved. A spot that is still showing one is left alone. */
   flourish(x: number, y: number, color: string): void {
     if (!this.flourishes.some((f) => f.x === x && f.y === y)) this.flourishes.push({ x, y, t: 0, color });

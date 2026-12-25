@@ -1,7 +1,8 @@
-import { Color, Matrix4, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, Vector3, Vector4, type WebGLRenderer } from 'three';
+import { Color, DataTexture, Matrix4, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, Vector3, Vector4, type WebGLRenderer } from 'three';
 import type { SkinUnit } from '../../../collection/catalog';
 import { UT } from '../../../config';
 import { Camera } from '../../camera';
+import { pieceMaterial } from '../arena/pieces';
 import { ARENA } from '../arena/style';
 import { createForgeLighting, type ForgeLighting } from '../forge/lighting';
 import type { SiegeArt } from '../forge/siege/siegeArt';
@@ -11,6 +12,7 @@ import { UNIT_OF } from '../forge/skins/wardrobe';
 import type { ForgeUnits } from '../forge/units/forgeUnits';
 import { DECAL, DecalLayer, SPRITE, SpriteLayer, rgb } from '../layers';
 import { Crate } from './crate';
+import { Plaques, type Plaque } from './plaque';
 import { STUDIO as S } from './style';
 
 const BLACK = [0, 0, 0] as const;
@@ -34,6 +36,8 @@ export interface Figure {
 /** Everything that is in one picture. */
 export interface Shot {
   figures: readonly Figure[];
+  /** Profile pictures. */
+  plaques?: readonly Plaque[];
   /** Player color, as in CSS. */
   color: string;
   /** The camera looks at this spot, and shows `size` world units around it. */
@@ -77,6 +81,7 @@ export class Studio {
   private readonly wall = new Backdrop();
   private readonly shade = new DecalLayer(16, false);
   private readonly crate: Crate;
+  private readonly plaques: Plaques;
   private readonly sprites = new SpriteLayer(256, true);
   private readonly dust = new SpriteLayer(S.dust.most, false);
   private readonly area = new Camera();
@@ -92,7 +97,9 @@ export class Studio {
     this.scene.add(this.wall.mesh, this.floor.mesh, this.shade.mesh, this.sprites.mesh, this.dust.mesh);
     this.shade.mesh.renderOrder = 1;
     this.dust.mesh.renderOrder = 2;
-    this.crate = new Crate(this.scene);
+    const steel = pieceMaterial(new DataTexture(new Uint8Array(4), 1, 1));
+    this.crate = new Crate(this.scene, steel);
+    this.plaques = new Plaques(this.scene, steel);
     this.ready = Promise.all([modelsReady, siege.loaded, loadPatterns()]).then(() => void (this.loaded = true));
   }
 
@@ -189,7 +196,7 @@ export class Studio {
   }
 
   /** `density` is roughly how many pixels a world unit gets. */
-  private draw({ figures, color: css, crate, dust = [] }: Shot, time: number, density: number): void {
+  private draw({ figures, plaques = [], color: css, crate, dust = [] }: Shot, time: number, density: number): void {
     const { gl, scene, models, siege, shade, sprites, area } = this;
     const color = rgb(css);
     scene.add(models.group, siege.group);
@@ -205,6 +212,9 @@ export class Studio {
       else models.figure(type, f.x, f.z, f.yaw, color, skin, f.run, f.ran);
       shade.add(DECAL.Shade, f.x, 0.02, f.z, S.radius[f.unit] * S.contact.reach, BLACK, S.contact.alpha, 0);
     }
+    this.plaques.draw(plaques, color);
+    // three spots next to each other, because a plaque is wide and thin
+    for (const { x, z, yaw } of plaques) for (const k of [-0.45, 0, 0.45]) shade.add(DECAL.Shade, x - Math.sin(yaw) * k, 0.02, z + Math.cos(yaw) * k, S.plaque.half * S.contact.plaque, BLACK, S.contact.alpha, 0);
     this.crate.draw(crate, color);
     this.dust.begin();
     for (const d of dust) this.dust.add(SPRITE.Soft, d.x, d.y, d.z, d.x, d.y, d.z, d.size, rgb(S.dust.color), d.alpha);

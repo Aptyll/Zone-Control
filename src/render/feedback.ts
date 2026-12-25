@@ -20,7 +20,7 @@ export const FEEDBACK = {
   pointed: { alpha: 0.75, line: 0.75 },
   /** The mouse while an order waits for its target, in CSS pixels. Browsers refuse more than 32. */
   cursor: { size: 32, radius: 10.5, linePx: 2 },
-  marker: { seconds: 0.65, radius: 1.25, minPx: 13, linePx: 2.2 },
+  marker: { seconds: 0.65, radius: 1.25, minPx: 13, linePx: 2.2, /** Its size on the minimap. */ mapPx: 8 },
   /**
    * Numbers that rise where minerals were earned: `soldier` for each kill of the player's, `nuke` for all soldiers one
    * nuke killed, and `team` for what the whole team sees, in the color of who earned it.
@@ -46,7 +46,7 @@ export const MARKS: Record<'firm' | 'soft', Record<OrderKind, Mark>> = {
   soft: { go: { kind: 'go', soft: true }, attack: { kind: 'attack', soft: true } },
 };
 export interface Spot { x: number; y: number }
-export interface Marker { /** A place, or a unit that the mark follows. */ at: Readonly<Spot>; t: number; kind: OrderKind; /** Radius of what was clicked, or 0 for bare ground. */ size: number }
+export interface Marker { /** A place, or a unit that the mark follows. */ at: Readonly<Spot>; t: number; kind: OrderKind; /** Radius of what was clicked, or 0 for bare ground. */ size: number; /** The order was given on the minimap, so its mark shows there too. */ onMap?: boolean }
 export interface Flourish { x: number; y: number; t: number; color: string }
 
 /** Remembers when each thing got its mark, so that can snap into place instead of just appearing. */
@@ -124,11 +124,11 @@ function traceOrder(ctx: CanvasRenderingContext2D, kind: OrderKind, x: number, y
 }
 
 /** Where an order landed: its mark closes in on the spot. */
-export function drawMarker(ctx: CanvasRenderingContext2D, cam: Camera, m: Marker): void {
+export function drawMarker(ctx: CanvasRenderingContext2D, cam: Pick<Camera, 'sx' | 'sy' | 'zoom'>, m: Marker, minPx: number = FEEDBACK.marker.minPx): void {
   const M = FEEDBACK.marker;
   const k = m.t / M.seconds;
   const close = 1 - (1 - Math.min(1, k * 2.2)) ** 3; // arrives early, then holds
-  const r = Math.max(M.minPx, Math.max(M.radius, m.size + FEEDBACK.unitGap) * cam.zoom);
+  const r = Math.max(minPx, Math.max(M.radius, m.size + FEEDBACK.unitGap) * cam.zoom);
   ctx.save();
   ctx.globalAlpha = k < 0.6 ? 1 : (1 - k) / 0.4;
   ctx.lineCap = 'round';

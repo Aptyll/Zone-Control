@@ -1,5 +1,5 @@
-import { BoxGeometry, DataTexture, Matrix4, PlaneGeometry, type BufferGeometry, type Scene } from 'three';
-import { KIND, PieceLayer, join, part, pieceMaterial, plan, plate, profile, regular, white } from '../arena/pieces';
+import { BoxGeometry, Matrix4, PlaneGeometry, type BufferGeometry, type Material, type Scene } from 'three';
+import { KIND, PieceLayer, join, part, plan, plate, profile, regular, white } from '../arena/pieces';
 import { ARENA } from '../arena/style';
 
 const B = ARENA.building;
@@ -81,11 +81,11 @@ function ramp(): BufferGeometry {
 
 /** The crate that items come in: it drops from above, and its front falls open as a ramp. */
 export class Crate {
-  private readonly mat = pieceMaterial(new DataTexture(new Uint8Array(4), 1, 1));
-  private readonly parts = [new PieceLayer(shell(), this.mat, 1), new PieceLayer(ramp(), this.mat, 1)];
+  private readonly parts: PieceLayer[];
   private readonly m = new Matrix4();
 
-  constructor(scene: Scene) {
+  constructor(scene: Scene, steel: Material) {
+    this.parts = [shell(), ramp()].map((g) => new PieceLayer(g, steel, 1));
     scene.add(...this.parts.map((p) => p.mesh));
   }
 

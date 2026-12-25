@@ -77,6 +77,16 @@ describe('the landing page', () => {
     expect(files.filter((f) => !existsSync(f))).toEqual([]);
   });
 
+  it('has a name and a picture for every skin it shows', () => {
+    const skins = [...landing.matchAll(/data-skin="(\w+)" aria-pressed="\w+" aria-label="(%\w+%)"/g)];
+    expect(skins.length).toBe(landing.split('data-skin="').length - 1);
+    for (const [, finish, name] of skins) {
+      expect(name).toBe(`%SKIN_${finish.toUpperCase()}%`);
+      for (const kind of ['avif', 'jpg']) expect(existsSync(`src/landing/media/skin-${finish}.${kind}`)).toBe(true);
+    }
+    expect(fill('%SKINS%')).toBe('120');
+  });
+
   it('stays out of search engines, like the game, until Noah launches it', () => {
     for (const page of [landing, game, missing]) expect(page).toContain('<meta name="robots" content="noindex" />');
   });
