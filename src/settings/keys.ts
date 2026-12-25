@@ -61,6 +61,7 @@ export const ACTIONS: Action[] = [
 
   ...UPGRADES.map((u): Action => ({ id: `up-${u.id}`, label: u.name, group: UP, key: u.key, in: ['upgrades'] })),
   { id: 'buyNuke', label: 'Buy a nuke', group: UP, key: 'N', in: ['upgrades'] },
+  { id: 'expert', label: 'Expert rules', group: UP, key: 'K', in: ['upgrades'] },
 
   { id: 'left', label: 'Camera left', group: VIEW, key: 'ArrowLeft', in: ['global'] },
   { id: 'right', label: 'Camera right', group: VIEW, key: 'ArrowRight', in: ['global'] },

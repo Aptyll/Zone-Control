@@ -20,10 +20,10 @@ export interface Team {
   place: number | null;
 }
 
-/** The teams in the order they finished. */
+/** The teams in the order they finished, and in the player's own team the player first. */
 export function teamsOf(d: MatchDetails): Team[] {
   const teams = [...new Set(d.players.map((p) => p.team))].map((team) => {
-    const players = d.players.flatMap((p, i) => (p.team === team ? [i] : []));
+    const players = d.players.flatMap((p, i) => (p.team === team ? [i] : [])).sort((a, b) => Number(b === d.me) - Number(a === d.me));
     const outs = players.map((i) => d.players[i].outAt ?? Infinity);
     return { players, own: players.includes(d.me), won: team === d.winner, lasted: Math.max(...outs) };
   });
@@ -47,10 +47,9 @@ export function ticks(max: number): number[] {
   return Array.from({ length: Math.ceil(Math.max(1, max) / step) + 1 }, (_, i) => i * step);
 }
 
-const MINUTES = [1, 2, 5, 10, 15, 30, 60];
-/** Every few minutes on the match clock, with room for the labels. */
-function timeTicks(end: number, room: number): number[] {
-  const step = 60 * (MINUTES.find((m) => (end / 60 / m) * 64 < room) ?? 60);
+/** Every few minutes on the match clock, or seconds in a short match, with room for the labels. */
+export function timeTicks(end: number, room: number): number[] {
+  const step = [10, 30, 60, 120, 300, 600, 900, 1800].find((s) => (end / s) * 64 < room) ?? 3600;
   return Array.from({ length: Math.floor(end / step) + 1 }, (_, i) => i * step);
 }
 

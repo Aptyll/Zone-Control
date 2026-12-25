@@ -12,7 +12,7 @@ export function describeAt(g: Game, x: number, y: number): string | null {
   const u = w.units.find((v) => v.alive && Math.hypot(v.x - x, v.y - y) <= v.radius + 0.4 && g.unitDrawn(v.id) && !g.unitSensorOnly(v.id));
   // no card over the player's own soldiers: the mouse rests there all the time during a fight
   if (u) return g.mine(u.owner) ? null : `<b>${u.elite ? 'Elite ' : ''}${UNIT_STATS[u.type].name}</b> (${whose(u.owner)})`;
-  const s = w.structures.find((b) => b.alive && Math.abs(b.x - x) <= b.half && Math.abs(b.y - y) <= b.half && g.structVisibility(b.id) > 0);
+  const s = w.structures.find((b) => b.alive && Math.abs(b.x - x) <= b.look && Math.abs(b.y - y) <= b.look && g.structVisibility(b.id) > 0);
   if (s) {
     const what = s.type === ST.Bunker ? `Makes ${UNIT_STATS[RING_SPAWN[s.ring]].plural}, because of the tile it stands on.` : STRUCT_STATS[s.type].blurb;
     return `<b>${s.elite ? 'Elite ' : ''}${STRUCT_STATS[s.type].name}</b> (${whose(s.owner)})<br>${what}`;
@@ -92,7 +92,7 @@ export function placementWarning(g: Game): string {
   }
   const own = w.units.filter((u) => u.alive && u.inside < 0 && w.allied(u.owner, g.human) && Math.hypot(u.x - x, u.y - y) < NUKE.radius).length;
   if (own) return `${own} of your side ${own === 1 ? 'is' : 'are'} in the circle.`;
-  const bunker = w.structures.some((s) => s.alive && s.type === ST.Bunker && Math.hypot(s.x - x, s.y - y) < s.half + 2 && g.structVisibility(s.id) > 0);
+  const bunker = w.structures.some((s) => s.alive && s.type === ST.Bunker && Math.hypot(s.x - x, s.y - y) < s.look + 2 && g.structVisibility(s.id) > 0);
   return bunker ? `A bunker loses only ${Math.round((100 * NUKE.structDamage) / STRUCT_STATS[ST.Bunker].hp)}% of its health. Nukes are for armies.` : '';
 }
 

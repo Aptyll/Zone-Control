@@ -62,6 +62,21 @@ Pick the highest score, but keep the current target for at least 20 seconds unle
 
 A computer player treats an attack on its partner's bunker like one on its own, only a little less urgent (`AI_DEFEND.partnerShare`), and prefers a target where its partner already has a real force (`joinPartner`, `joinMin`). It never nukes near a partner's building.
 
+### A person's partner
+
+`Teamwork` in `src/sim/partner.ts`, numbers in `AI_PARTNER`. A computer that plays beside a person listens to that person's signals and gives its own. Between two computers none of this runs, so AI against AI matches play exactly as before.
+
+| It hears | It does |
+| --- | --- |
+| Attack here | Collects at least `minArmy` soldiers, goes to the person's army first when that is on the way, attacks with it, and stays loyal longer than it would for itself |
+| Defend here | Comes at once and stays until it has been calm there |
+| Look here, On my way | Goes there for a moment |
+| Pull back | Retreats, and does not attack again right away |
+
+Its own bunker comes first when that is in real trouble. It answers every request: on the way, needs more soldiers first, has to defend first. By itself it asks for help when a bunker is about to fall, says where it attacks, and says when it pulls back, never more often than `sayAgain` allows.
+
+Measured on 2026-12-25 with scripted matches: a person's army attacks the nearest enemy bunker at minute 5, six seeds each on Easy and Normal. The bunker fell within three game minutes in 10 of 12 matches with a signal, and in 1 of 12 without. A script is not a person, so treat this as "signals work", not as a win rate.
+
 ### Retreat with hysteresis
 
 **[Judgment]**

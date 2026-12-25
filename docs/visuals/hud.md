@@ -29,12 +29,32 @@ Names and one score at the top right, best first, in each player's color, straig
 - Clicks go through the list to the battlefield. Only its buttons, and the word Score with its explanation, catch the mouse.
 - It sits under the resource display. `--res-h` in `style.css` is the height of that.
 
+## Signals and the partner
+
+Badges for signals are small bunker roofs: an octagon in the sender's color with a dark symbol (`SIGNAL_ICONS`). The same badge is the button above the minimap, the mark on the minimap, and the pin on the battlefield, so one teaches the other. A pin stands above a building's health bar, or on the ground, with two or three words over it; the answer appears in a second line. While its spot is out of sight it waits at the edge of the screen and points there. All numbers are in `SIGNAL_STYLE` in `src/team/draw.ts`. The two buttons are there only while a partner can see a signal.
+
 ## Icons
 
 - **Units** use the floor's symbol for the ring that makes them (`symbolCanvas`), so the board, bunker roof, tabs and selection panel all say the same thing.
-- **Unit portraits** (`src/ui/portraits.ts`, `.portrait`) show the selected soldier, a group of one type, or what a bunker makes, 96 pixels square in the player's color. The floor symbol sits in the corner, so the picture teaches the symbol. A mixed army keeps the small symbols. How to render them: [forge-units.md](forge-units.md#portraits).
+- **Unit portraits** (`src/ui/portraits.ts`, `.portrait`) show every kind of soldier that is selected, or what a bunker makes, 100 pixels square in the player's color. How to render them: [forge-units.md](forge-units.md#portraits).
 - **Commands, buildings and upgrades** are line icons in `src/ui/icons.ts`, drawn on a 24 by 24 grid with one stroke width. Add an entry to `ICONS`, then map the button in `cardIcon`.
 - Every command keeps its hotkey in the corner and its name below. The icon helps you find it again; the name teaches it.
+
+## The selection panel
+
+`src/ui/selection.ts` with `selection.css`, and the drawing of the marks in `roster.ts`. It sits between the map and the orders, is only as wide as what it shows, and is gone when nothing is selected. There is no bar behind the console: the battlefield reaches the bottom of the screen.
+
+| Selected | Shown |
+| --- | --- |
+| An army | One block per kind: picture, number, and **one mark per soldier** in the shape of its floor symbol. The healthiest come first. A mark empties as its soldier gets hurt and turns yellow, then red, so only what needs attention has color. All marks have the same size, so more marks always means more soldiers. |
+| One kind | The same block, then its numbers with what upgrades add in green, and what it is good and weak against. Both lists come from the unit stats (`matchups`), so they cannot go stale. |
+| One soldier | Health and what it is doing, in words that teach: "Moving: does not stop to fight". |
+| A bunker | Health, what it makes and when the next one is ready, and its seats: a dark shape is a free one. |
+| Several buildings | Their roofs as on the board, with health. |
+
+- It is only rebuilt when it has to show something else. Numbers, health and marks change in place, so a click never lands on an element that was just replaced. Kinds carry `data-type`, buildings `data-struct`.
+- Upgrade levels stand at the right end for a mixed army and for buildings. One kind of soldier shows them in its own numbers instead, so nothing is said twice.
+- Narrow windows: first the words beside the numbers go, then the numbers, then the marks. The picture, the number of soldiers and a health bar always stay.
 
 ## Files
 
@@ -43,13 +63,15 @@ Names and one score at the top right, best first, in each player's color, straig
 | Colors, plates, console, screens | `src/style.css` (variables at the top) |
 | Main menu | `src/menu/menu.css`, see [menus.md](../design/menus.md) |
 | Tutorial panel | `src/tutorial/tutorial.css` |
+| Selection panel | `src/ui/selection.ts`, `src/ui/selection.css`, `src/ui/roster.ts` |
 | Icons | `src/ui/icons.ts` |
 | Scoreboard | `src/ui/scoreboard.ts` and `scoreboard.css` |
+| Signals and everything about the partner | `src/team/` |
 | Minimap picture | `src/render/minimap.ts` |
 
 ## Tabs in narrow windows
 
-The tabs above the selection panel must never reach the orders panel. `fitTabs` in `hud.ts` measures them and, only when they do not fit, drops the names (still in the tooltips) and then the spacing. It measures because the width depends on counts, remapped keys and the interface size, so do not replace it with a window width.
+The tabs above the selection panel must never reach the orders. `fitTabs` in `hud.ts` measures them and, only when they do not fit, drops the names (still in the tooltips) and then the spacing. It measures because the width depends on counts, remapped keys and the interface size, so do not replace it with a window width.
 
 ## Checking a change
 

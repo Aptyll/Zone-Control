@@ -1,0 +1,104 @@
+/* The selection panel in the middle of the console (selection.ts). Guide: docs/visuals/hud.md. */
+#selpanel {
+  position: absolute; left: 252px; bottom: 10px; max-width: calc(100% - 672px); height: 122px; padding: 10px; overflow: hidden;
+  display: flex; gap: 14px; font-size: 16px; line-height: 1.3; background: rgba(24, 28, 32, 0.9);
+}
+#sel-badges:empty { display: none; }
+#sel-body { min-width: 0; display: flex; gap: 6px; }
+/* what the upgrades add to everything selected, like the icons under a unit in the original */
+#sel-badges { flex: none; display: flex; flex-direction: column; justify-content: space-between; }
+.badge { display: flex; align-items: center; gap: 5px; font: 700 15px/18px var(--font); color: #fff; font-variant-numeric: tabular-nums; min-width: 38px; }
+.badge .icon { color: var(--you); width: 16px; height: 16px; }
+.badge.zero { color: var(--muted); opacity: 0.5; }
+.badge.zero .icon { color: inherit; }
+
+/* a studio backdrop, so dark armor stands out from the plate */
+.portrait {
+  position: relative; flex: none; width: 100px; height: 100px; overflow: hidden; display: grid; place-items: center; color: var(--you);
+  background: radial-gradient(circle at 58% 34%, #4b545f, #23282e 58%, #15181c); border: 1px solid var(--seam); border-radius: 2px;
+}
+.portrait > canvas { display: block; }
+.portrait > .icon { width: 58px; height: 58px; stroke-width: 1.2; }
+
+.bar { height: 8px; background: var(--seam); border: 1px solid var(--seam); overflow: hidden; }
+.bar i { display: block; height: 100%; background: linear-gradient(#a6e84a, #7fbf2c); }
+.bar[data-level='mid'] i { background: linear-gradient(#ffe95c, #d6b92c); }
+.bar[data-level='low'] i { background: linear-gradient(#ff7a4d, #e0461a); }
+.bar[data-level='work'] i { background: var(--you); }
+
+/* one kind of soldier: picture, number, and a mark for each of them. It is as wide as three rows of marks need. */
+.crew {
+  position: relative; flex: 0 1 auto; width: max(208px, calc(118px + var(--columns, 1) * 25px)); min-width: min(208px, calc(100% / var(--crews) - 6px)); container: crew / inline-size;
+  background: var(--key); border: 1px solid var(--seam); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07); border-radius: 2px; overflow: hidden;
+}
+.crew.on { background: var(--you-fill); box-shadow: inset 0 0 0 1px var(--you); }
+.crew .portrait { position: absolute; left: 0; top: 0; border: 0; border-right: 1px solid var(--seam); border-radius: 0; }
+.crew-name { position: absolute; left: 110px; right: 6px; top: 4px; display: flex; align-items: baseline; gap: 6px; height: 28px; line-height: 28px; white-space: nowrap; overflow: hidden; }
+.crew-name b { font: 700 24px/28px var(--font); color: #fff; font-variant-numeric: tabular-nums; }
+.crew-name small { font-size: 14px; color: var(--warn); }
+.roster { position: absolute; left: 110px; top: 33px; width: calc(100% - 118px); height: 62px; }
+.crew .bar { display: none; }
+/* no room beside the picture: number and health go on top of it */
+@container crew (max-width: 200px) {
+  .crew .portrait { width: 100%; border-right: 0; }
+  .crew-name { left: 0; right: 0; top: auto; bottom: 8px; height: 44px; padding: 14px 8px 0; background: linear-gradient(transparent, #0d1014d9 60%); }
+  .crew-name b { font-size: 21px; }
+  .crew-name .name, .crew-name small, .roster { display: none; }
+  .crew .bar { display: block; position: absolute; left: 0; right: 0; bottom: 0; }
+}
+
+.state { flex: none; width: 320px; max-width: calc(100% - 100px); min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 0 10px; }
+.who { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; white-space: nowrap; }
+.who b { font: 700 20px/1.1 var(--font); color: #fff; overflow: hidden; text-overflow: ellipsis; }
+.hp { font-variant-numeric: tabular-nums; }
+.status { color: var(--muted); }
+.status.warn { color: var(--warn); }
+.meter { height: 4px; background: var(--seam); }
+.meter i { display: block; height: 100%; background: var(--you); }
+
+.good { color: #9fd6ab; }
+.weak { color: #e09a94; }
+.facts { flex: none; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding-left: 14px; }
+.stats, .versus { display: flex; align-items: center; gap: 4px 18px; white-space: nowrap; }
+.stat { display: flex; align-items: center; gap: 5px; }
+.stat .icon { color: var(--muted); }
+.stat b { color: #fff; font-size: 18px; font-variant-numeric: tabular-nums; }
+.stat i { font-style: normal; font-weight: 700; font-size: 15px; color: var(--good); }
+.stat i:empty { display: none; }
+.stat em, .foe em, .versus em { font-style: normal; color: var(--muted); }
+.versus { gap: 12px; }
+.foe { display: flex; align-items: center; gap: 4px; line-height: 0; }
+.foe em { color: #fff; line-height: 1.3; }
+
+/* room inside a bunker */
+.inside { flex: none; max-width: 200px; display: flex; flex-direction: column; justify-content: center; gap: 7px; padding-left: 14px; }
+.seats { display: flex; flex-wrap: wrap; gap: 3px; max-height: 59px; overflow: hidden; }
+.seat-text { color: var(--muted); font-size: 15px; }
+
+/* several buildings, seen from above like on the board */
+.posts { min-width: 0; display: flex; gap: 6px; }
+.post {
+  flex: 0 1 auto; width: 218px; min-width: 0; height: 100px; container: post / inline-size; display: grid; grid-template: 'roof name' 1fr 'roof bar' 28px / auto 1fr; column-gap: 12px; padding: 0 14px 0 12px;
+  background: var(--key); border: 1px solid var(--seam); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07); border-radius: 2px;
+}
+.post-name { grid-area: name; align-self: end; min-width: 0; padding-bottom: 6px; line-height: 1.2; }
+.post-name > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.post-name b { color: #fff; }
+.post-name small { font-size: 14px; color: var(--muted); }
+.post .bar { grid-area: bar; }
+.roof { grid-area: roof; align-self: center; width: 62px; height: 62px; display: grid; place-items: center; line-height: 0; background: color-mix(in srgb, var(--you) 78%, #10151b); clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
+.roof.plain { background: none; color: var(--you); clip-path: none; }
+.roof .icon { width: 44px; height: 44px; }
+.post.off .roof { filter: saturate(0.35) brightness(0.6); }
+@container post (max-width: 150px) {
+  .post-name { display: none; }
+  .roof { grid-area: 1 / 1 / 2 / 3; justify-self: center; width: 56px; height: 56px; }
+  .post .bar { grid-area: 2 / 1 / 3 / 3; }
+}
+
+@container hud (max-width: 1740px) {
+  .stat em { display: none; }
+  .state { width: 250px; }
+}
+@container hud (max-width: 1440px) { .facts, .inside { display: none; } }
+@container hud (max-width: 1000px) { #selpanel { max-width: calc(100% - 600px); } }
