@@ -12,7 +12,7 @@ One stranger, one question: "what is this, and do I want to try it?" The first s
 2. **Only real footage.** Every film is the real simulation drawn by the real renderer. The opening and the four moments are matches between computer players. The soldiers, the shop and the nuke are set up like a test scene, inside the game's rules.
 3. **One walk to the center.** Every section is a tile: a black seam, an inlaid line, and the floor pattern of its ring, a shade lighter each time. The last one is the center. A new section goes where its ring is.
 4. **Blue is for what you can press** and for your own soldiers. Nothing glows, no bright or neon colors (Noah, 2026-11-28).
-5. **It stays light.** A visitor who only looks at the first screen downloads the words, one picture of about 35 KB and the opening film. Everything else loads when it comes near.
+5. **It stays light.** The words and one picture of about 35 KB show at once. Somebody who only sees the first screen downloads about 4.5 MB, most of it the opening film; every other film loads when it comes near.
 6. **It works without its script:** words, still pictures and every link. Films wait for someone who asks their system for less motion or less data.
 
 ## Files
@@ -46,4 +46,4 @@ The films loop without a jump because the end of each fades into its beginning.
 
 - Nobody new has seen it yet, so whether it makes people press the button is a guess.
 - Counting visits would need an outside service or a server. There is none, so nobody knows how many people come or leave.
-- GitHub Pages allows about 100 GB of downloads a month. Someone who watches the whole page downloads about MEDIA_MB MB, on top of the game itself.
+- GitHub Pages allows about 100 GB of downloads a month. Someone who watches the whole page downloads about 10 MB, on top of the game itself.
