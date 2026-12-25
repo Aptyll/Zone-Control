@@ -546,7 +546,7 @@ export class Game {
       case 'built':
         if (my(ev.owner)) {
           // who sees it finish needs no message
-          if (!this.onScreen(ev.x, ev.y)) this.hud?.notice(`${STRUCT_STATS[ev.type].name} complete`, 'good', { face: aboutBuilding(ev.type, ev.owner), at: ev });
+          if (!this.inView(ev.x, ev.y)) this.hud?.notice(`${STRUCT_STATS[ev.type].name} complete`, 'good', { face: aboutBuilding(ev.type, ev.owner), at: ev });
           this.audio?.built();
           fx.ring(ev.x, ev.y, 1, 6, 0.6, TEAM[ev.owner], 0.3);
         }
@@ -592,7 +592,7 @@ export class Game {
           const mine = my(ev.owner);
           const hit = this.world.structures.find((s) => s.alive && s.owner === ev.owner && s.x === ev.x && s.y === ev.y);
           // a partner's trouble stands in their line at the top left
-          if (mine && hit && !this.onScreen(ev.x, ev.y)) this.hud?.notice(`Your ${STRUCT_STATS[hit.type].name} is under attack`, 'warn', { key: `underAttack${ev.owner}`, face: aboutBuilding(hit.type, ev.owner, hit.elite), at: hit });
+          if (mine && hit && !this.inView(ev.x, ev.y)) this.hud?.notice(`Your ${STRUCT_STATS[hit.type].name} is under attack`, 'warn', { face: aboutBuilding(hit.type, ev.owner, hit.elite), at: hit });
           this.pings.push({ x: ev.x, y: ev.y, age: 0, color: mine ? '#ff4a5a' : TEAM[ev.owner] });
           this.audio?.underAttack(mine);
         }
@@ -721,6 +721,12 @@ export class Game {
 
   onScreen(x: number, y: number): boolean {
     const b = this.cam.bounds(2);
+    return x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
+  }
+
+  /** The player sees this place: it does not lie behind the console either. */
+  inView(x: number, y: number): boolean {
+    const b = this.cam.visible();
     return x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
   }
 
