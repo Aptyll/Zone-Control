@@ -140,7 +140,7 @@ export class Board {
 }
 
 /** All corners that a way can turn at. */
-class Corners {
+export class Corners {
   readonly count: number;
   readonly x: Float64Array;
   readonly y: Float64Array;
@@ -301,7 +301,7 @@ export class Turn {
 }
 
 /** Hands out corners, the smallest distance first. */
-class Heap {
+export class Heap {
   private readonly distance: number[] = [];
   private readonly corner: number[] = [];
   private readonly next: Array<Turn | undefined> = [];

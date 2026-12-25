@@ -1,5 +1,8 @@
 import { HISTORY } from '../config';
 import type { Game } from '../game';
+import { version } from '../net/session';
+import { saveTape } from '../replay/store';
+import { worthWatching, type TapeWriter } from '../replay/tape';
 import type { World } from '../sim/world';
 import { saveDetails, saveMatch } from './matches';
 import { detailsOf, outcome, recordOf, type MatchInfo, type Result } from './record';
@@ -8,6 +11,7 @@ import { detailsOf, outcome, recordOf, type MatchInfo, type Result } from './rec
 export class MatchRecorder {
   private world: World | null = null;
   private me = 0;
+  private tape: TapeWriter | null = null;
   private info: Omit<MatchInfo, 'at' | 'result' | 'names'> | null = null;
   private names: () => MatchInfo['names'] = () => [];
   /** The match was decided for the player, who may still be watching the others. */
@@ -33,7 +37,7 @@ export class MatchRecorder {
     if (result) this.save(w, result);
     if (this.saved && w.winner >= 0) {
       this.finished = true;
-      if (!result) saveDetails(detailsOf(w, this.me, this.saved)); // the match went on after the player's team was out
+      if (!result) this.goOn(w, this.saved); // the match went on after the player's team was out
     }
   }
 
@@ -47,8 +51,9 @@ export class MatchRecorder {
     this.saved = null;
     this.finished = false;
     this.info = null;
-    if (!this.world || g.scenario || g.options.fixedCorners) return;
+    if (!this.world || g.replay || g.scenario || g.options.fixedCorners) return;
     this.me = g.human;
+    this.tape = g.tape;
     this.info = online
       ? { id, kind: online.quick ? 'quick' : 'friends', difficulty: online.setup.difficulty }
       : { id, kind: 'solo', difficulty: g.options.difficulty };
@@ -59,13 +64,25 @@ export class MatchRecorder {
   private leave(): void {
     const w = this.world;
     if (!w || !this.info || this.finished) return;
-    if (this.saved) saveDetails(detailsOf(w, this.me, this.saved));
+    if (this.saved) this.goOn(w, this.saved);
     else if (w.time >= HISTORY.minSeconds) this.save(w, 'left');
+  }
+
+  /** Saves again what the player watched after the match was decided for them. */
+  private goOn(w: World, info: MatchInfo): void {
+    saveDetails(detailsOf(w, this.me, info));
+    this.keepTape(info);
+  }
+
+  private keepTape(info: MatchInfo): void {
+    const tape = this.tape?.tape(info.id, version, info.names);
+    if (tape && worthWatching(tape)) void saveTape(tape);
   }
 
   private save(w: World, result: Result): void {
     const info: MatchInfo = { ...this.info!, at: Date.now(), result, names: this.names() };
     if (result !== 'left') this.saved = info;
     saveMatch(recordOf(w, this.me, info), detailsOf(w, this.me, info));
+    this.keepTape(info);
   }
 }

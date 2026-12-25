@@ -342,3 +342,8 @@ button.milestone:hover > .icon { color: #fff; }
 }
 /* the card is taller than a small laptop's window: let it scroll away with the page */
 @container hud (max-height: 780px) { .me-card { position: static; } }
+/* watching the match again (src/replay) */
+.match-head .head-replay { margin: 0; }
+button.head-replay { display: flex; align-items: center; gap: 9px; padding: 11px 26px 11px 20px; font-size: 20px; white-space: nowrap; }
+button.head-replay .icon { width: 20px; height: 20px; }
+p.head-replay { max-width: 210px; font-size: 15px; line-height: 1.25; }

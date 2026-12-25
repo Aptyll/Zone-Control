@@ -65,6 +65,11 @@ const ICONS = {
   // scoreboard: three places, and a bar to shrink it
   scores: '<path d="M3.5 20.5V13h5.6v7.5M9.2 20.5v-15h5.6v15M14.8 20.5V10h5.7v10.5M2.5 20.5h19"/>',
   minimize: '<path d="M5.5 12h13"/>',
+  // replays
+  play: '<path class="f" d="M7.5 4.5l12 7.5-12 7.5z"/>',
+  pause: '<path class="f" d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/>',
+  skip: '<path class="f" d="M4 5.5l7 6.5-7 6.5zM11 5.5l7 6.5-7 6.5z"/><path d="M20 5.5v13"/>',
+  eye: '<path d="M2.5 12C5 7.7 8.2 5.5 12 5.5s7 2.2 9.5 6.5c-2.5 4.3-5.7 6.5-9.5 6.5S5 16.3 2.5 12z"/><circle class="f" cx="12" cy="12" r="2.8"/>',
   // menus
   back: '<path d="M14.5 5.5L8 12l6.5 6.5"/>',
   next: '<path d="M9.5 5.5L16 12l-6.5 6.5"/>',

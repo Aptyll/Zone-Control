@@ -16,7 +16,9 @@ import { route } from './input/route';
 import { settle, type Place } from './input/place';
 import { enemyStructureAt, enemyUnitAt, inBox, loadableAt, otherAt, ownStructureAt, ownUnitAt, repairableAt, repairableGunAt, structureAt, type Box, type Reach } from './input/pick';
 import { World, byOwner, isInstant, type Command } from './sim/world';
-import { AIController, levelFor } from './sim/ai';
+import type { AIController } from './sim/ai';
+import { EVERYONE, Replay } from './replay/replay';
+import { TapeWriter, soloWorld, type Tape } from './replay/tape';
 import { FrameLog } from './perf/frameLog';
 import { FX } from './render/three/combat/style';
 import type { Intro } from './menu/intro';
@@ -67,6 +69,10 @@ export class Game {
   human = 0;
   /** The match with other people that is on screen, or null when playing alone. */
   online: OnlineMatch | null = null;
+  /** The match that is watched again, or null. Nobody can give orders in it. */
+  replay: Replay | null = null;
+  /** Writes down the match on screen, to watch it again later. The tutorial has none. */
+  tape: TapeWriter | null = null;
   private toldDeploy = false;
   /** The player's nukes of the current step: each shows one number for all the soldiers it killed. */
   private nukeRewards: Array<{ x: number; y: number; sum: number; label: FloatingText | null }> = [];
@@ -128,10 +134,13 @@ export class Game {
     // a match without a chosen seed is a new one every time; scripted ones and links for testing stay the same
     const fixed = !!this.scenario || !!this.options.fixedCorners;
     const seed = this.options.seed ?? (fixed ? undefined : Math.floor(Math.random() * 2 ** 31));
-    const w = new World({ seed, humanPlayer: true, mode, randomCorners: !fixed });
-    setPalette(mode, w.corners);
-    this.scenario?.setupWorld?.(w); // runs first so a scenario can turn AI players off
-    this.ais = w.players.filter((p) => p.isAI).map((p) => new AIController(p.id, levelFor(w, p.id, d)));
+    const solo = { seed, mode, difficulty: d, randomCorners: !fixed };
+    const { world: w, ais } = soloWorld(solo, (made) => {
+      setPalette(mode, made.corners);
+      this.scenario?.setupWorld?.(made); // runs first so a scenario can turn AI players off
+    });
+    this.ais = ais;
+    this.tape = this.scenario ? null : new TapeWriter(w, { solo, me: 0 });
     return w;
   }
 
@@ -148,7 +157,7 @@ export class Game {
 
   /** Puts everybody's skins on their units. */
   dress(): void {
-    this.skins = this.world.players.map((p) => (p.id === this.human ? mySkins() : skinsIn(this.online?.looks[p.id])));
+    this.skins = this.world.players.map((p) => (p.id === (this.replay?.tape.me ?? this.human) ? mySkins() : skinsIn(this.online?.looks[p.id])));
     this.skins.forEach((skins, player) => this.view.wear?.(player, skins));
   }
 
@@ -167,6 +176,7 @@ export class Game {
     this.options = { ...this.options, ...options };
     this.online?.leave();
     this.online = null;
+    this.endReplay();
     this.human = 0;
     this.show(this.createWorld(), !scenario && !this.options.fixedCorners);
   }
@@ -177,6 +187,8 @@ export class Game {
     const { x, y, zoom } = this.cam;
     const back = this.playing && this.online?.setup.seed === match.setup.seed; // the same match, played again to catch up
     this.online = match;
+    this.endReplay();
+    this.tape = new TapeWriter(match.sim.world, { online: match.setup, me: match.seat }, match.played);
     this.human = match.seat;
     this.ais = [];
     setPalette(match.setup.mode);
@@ -194,8 +206,57 @@ export class Game {
     this.human = 0;
   }
 
+  /** Shows a match again. */
+  startReplay(tape: Tape): void {
+    this.endScenario();
+    this.online = null;
+    this.ais = [];
+    this.tape = null;
+    this.endReplay();
+    this.replay = new Replay(tape);
+    this.human = tape.me;
+    this.show(this.replay.world, false);
+  }
+
+  /** A jump can go on in another copy of the match. */
+  private showReplayed(): void {
+    if (this.replay && this.world !== this.replay.world) this.setWorld(this.replay.world);
+  }
+
+  private endReplay(): void {
+    this.replay?.close();
+    this.replay = null;
+  }
+
+  /** Goes to another moment of the replay. */
+  seekReplay(tick: number): void {
+    this.replay?.seek(tick);
+    this.showReplayed();
+    this.effects.texts = []; // numbers that rose somewhere else in time
+  }
+
+  toggleReplay(): void {
+    const { replay } = this;
+    if (!replay) return;
+    replay.toggle();
+    this.showReplayed();
+  }
+
+  /** Sees the replay with the eyes of a player, or of everybody. */
+  replayEye(player: number): void {
+    const { replay } = this;
+    if (!replay) return;
+    replay.eye = player;
+    this.human = player === EVERYONE ? replay.tape.me : player;
+    this.looked = null;
+    this.minimap.redraw();
+    this.hud?.tint(TEAM[this.human]);
+    this.hud?.onSelectionChange();
+  }
+
   /** Gives an order for the human. False when it was refused; online that is only known a moment later. */
   act(cmd: Command): boolean {
+    if (this.replay) return false;
     if ('units' in cmd || 'bunkers' in cmd || 'builder' in cmd) this.looked = null; // the console shows who carries it out
     let ok = false;
     for (const c of byOwner(this.world, cmd)) {
@@ -203,7 +264,10 @@ export class Game {
       if (this.online) {
         this.online.order(c);
         ok = true;
-      } else if (isInstant(c)) ok = this.world.perform(c) || ok;
+        continue;
+      }
+      this.tape?.add(c);
+      if (isInstant(c)) ok = this.world.perform(c) || ok;
       else {
         this.world.issue(c);
         ok = true;
@@ -214,12 +278,12 @@ export class Game {
 
   /** True for the human, and for a partner who left and whose army the human commands. */
   mine(player: number): boolean {
-    return this.world.players[player].commander === this.human;
+    return !this.replay && this.world.players[player].commander === this.human;
   }
 
   /** Whether the human may give this player's soldiers orders: `mine`, or a partner who shares control. */
   may(player: number): boolean {
-    return this.mine(player) || this.world.shares(player, this.human);
+    return !this.replay && (this.mine(player) || this.world.shares(player, this.human));
   }
 
   /** The partner who could be given shared control: a person who gives their own orders. -1 when there is none. */
@@ -241,7 +305,7 @@ export class Game {
 
   /** Ending the match now would be a loss: other people play it too, or it has gone on for a while, and it is not decided yet. */
   get atStake(): boolean {
-    return this.playing && !this.scenario && this.world.winner < 0 && !this.teamOut && (!!this.online || this.world.time >= CONTROLS.askAfter);
+    return this.playing && !this.scenario && !this.replay && this.world.winner < 0 && !this.teamOut && (!!this.online || this.world.time >= CONTROLS.askAfter);
   }
 
   /** True when nobody the human commands is left in the match. A partner may still fight on, see `teamOut`. */
@@ -265,6 +329,7 @@ export class Game {
   showStage(stage?: Stage): void {
     this.endScenario();
     this.playing = false;
+    this.endReplay();
     if (!stage && this.stage instanceof Camp) return;
     this.ais = [];
     this.stage = stage ?? new Camp(this.cam, this.view.name === 'three');
@@ -384,6 +449,12 @@ export class Game {
       this.acc = this.online.advance(dt, () => this.afterStep()) * DT;
       sm = performance.now() - s0;
       this.simMs = this.simMs * 0.9 + sm * 0.1;
+    } else if (live && this.replay) {
+      const s0 = performance.now();
+      this.acc = this.replay.advance(dt, () => this.afterStep()) * DT;
+      this.showReplayed();
+      sm = performance.now() - s0;
+      this.simMs = this.simMs * 0.9 + sm * 0.1;
     } else if (live) {
       this.acc += dt * this.speed * GAME_SPEED;
       const s0 = performance.now();
@@ -400,13 +471,14 @@ export class Game {
       this.simMs = this.simMs * 0.9 + sm * 0.1;
     }
     const alpha = this.stage ? this.stage.update(dt, this.input.pointed) : live ? Math.min(1, this.acc * SIM_HZ) : 1;
-    this.effects.update(this.paused ? 0 : dt);
+    const still = this.paused || (!!this.replay && !this.replay.playing);
+    this.effects.update(still ? 0 : dt);
     for (const p of this.pings) p.age += dt;
     this.pings = this.pings.filter((p) => p.age < 1.5);
     this.signals.update(this.paused ? 0 : dt);
     this.scenario?.update?.(live ? dt : 0);
     // on a computer with slow graphics, drawing every step of the way would double the wait
-    const catchingUp = this.playing && !!this.online && this.online.catchingUp !== null;
+    const catchingUp = this.playing && ((!!this.online && this.online.catchingUp !== null) || (!!this.replay && this.replay.seeking !== null));
     if (!catchingUp || now - this.drawnAt > CATCH_UP_PICTURE_MS) {
       this.render(alpha, dt);
       this.drawnAt = performance.now();
@@ -428,11 +500,14 @@ export class Game {
   private afterStep(): void {
     const w = this.world;
     this.nukeRewards.length = 0;
-    for (const ev of w.events) if (!this.scenario?.onEvent?.(ev)) this.onEvent(ev);
+    for (const ev of w.events) {
+      this.tape?.see(ev);
+      if (!this.scenario?.onEvent?.(ev)) this.onEvent(ev);
+    }
     w.events.length = 0;
     this.scenario?.afterStep?.(w);
     const p = w.players[this.human];
-    if (p.alive) this.audio?.supply(p.supplyUsed, p.supplyCap);
+    if (p.alive && !this.replay) this.audio?.supply(p.supplyUsed, p.supplyCap);
     if (w.tick === 1 && !this.scenario && allMatches().length >= EXPERT.afterMatches) this.act({ t: 'expert', player: this.human });
     for (const id of this.selection) if (!w.units[id].alive || !this.may(w.units[id].owner) || w.units[id].inside >= 0) this.selection.delete(id);
     for (const id of this.selStructs) if (!w.structures[id].alive || !this.may(w.structures[id].owner)) this.selStructs.delete(id);
@@ -457,17 +532,34 @@ export class Game {
 
   /** What somebody of the team earned with a bunker, a Howitzer, a Builder, a turret or a crystal. As in the original, partners see each other's. */
   private showEarned(x: number, y: number, by: number, amount: number): void {
-    if (by < 0 || amount <= 0 || !this.world.allied(by, this.human)) return;
+    if (by < 0 || amount <= 0 || !(this.replay?.eye === EVERYONE || this.world.allied(by, this.human)) || !this.isVisibleAt(x, y)) return;
     this.effects.text(x, y, `+${amount}`, TEAM[by], FEEDBACK.reward.team.size, FEEDBACK.reward.team.seconds);
+  }
+
+  /** What somebody who watches a match again hears of an event. False when that is all: nothing else is meant for them. */
+  private toViewer(ev: World['events'][number]): boolean {
+    switch (ev.t) {
+      case 'structDeath':
+        if (ev.type === ST.Bunker && ev.killer >= 0) this.hud?.notice(`${this.playerName(ev.owner)} lost a bunker to ${this.playerName(ev.killer)}`, 'info', { face: aboutBuilding(ev.type, ev.owner), at: ev });
+        return true;
+      case 'eliminated':
+        this.hud?.notice(`${this.playerName(ev.player)} is out`, 'big', { face: aboutPlayer(ev.player) });
+        return false;
+      case 'command': case 'share': case 'gift': case 'signal': case 'say': case 'error': case 'expert': case 'underAttack': case 'gameOver':
+        return false;
+      default:
+        return true;
+    }
   }
 
   private onEvent(ev: World['events'][number]): void {
     const fx = this.effects;
     const me = this.human;
     const my = (player: number) => player >= 0 && this.mine(player);
+    if (this.replay && !this.toViewer(ev)) return;
     // true when the view draws this event itself; sounds, texts and notices still run
     const drawn = this.view.onSimEvent?.(ev, this) ?? false;
-    if (!this.scenario) this.hud?.tips.onEvent(ev, this.world);
+    if (!this.scenario && !this.replay) this.hud?.tips.onEvent(ev, this.world);
     switch (ev.t) {
       case 'death': {
         if (my(ev.owner) && ev.type === UT.Builder && ev.killer >= 0) this.hud?.notice('Your Builder died. A new one comes free in a few seconds', 'warn', { key: 'builderDied', face: aboutSoldier(UT.Builder, ev.owner), at: ev });
@@ -505,7 +597,7 @@ export class Game {
         else if (this.isVisibleAt(ev.x, ev.y)) this.audio?.structDeath(false, this.spot(ev.x, ev.y));
         if (ev.type === ST.Bunker) {
           this.hud?.end.onFall(ev.x, ev.y, ev.owner);
-          if (ev.killer < 0) break; // blown up or canceled by its owner
+          if (ev.killer < 0 || this.replay) break; // blown up or canceled by its owner
           if (my(ev.owner)) this.audio?.bunkerLost();
           // what other teams take from each other is no news, as in the original
           const by = my(ev.killer) ? ' to you' : this.world.allied(ev.killer, me) ? ` to ${this.playerName(ev.killer)}` : '';
@@ -661,7 +753,7 @@ export class Game {
           fx.burst(ev.x, ev.y, 80, 18, 2.2, 0.9, '#ff6a3a');
         }
         if (this.onScreen(ev.x, ev.y)) fx.shake = Math.max(fx.shake, 1);
-        if (this.world.allied(ev.owner, me)) {
+        if (this.replay || this.world.allied(ev.owner, me)) {
           const whose = my(ev.owner) ? 'Your' : `${this.playerName(ev.owner)}'s`;
           this.hud?.notice(`${whose} nuke hit: ${ev.kills} ${ev.kills === 1 ? 'kill' : 'kills'}, +${ev.minerals} minerals`, 'good', { face: sign('nuke', TEAM[ev.owner]), at: ev });
         } else this.hud?.notice(`${this.playerName(ev.owner)} used a nuke!`, 'bad', { face: sign('nuke', TEAM[ev.owner]), at: ev });
@@ -693,7 +785,7 @@ export class Game {
   /** True while somebody with their own army is on the human's side to see a signal. */
   get canSignal(): boolean {
     const w = this.world;
-    return (!this.scenario || !!this.scenario.signals) && w.players.some((p) => p.alive && w.allied(p.id, this.human) && !this.mine(p.id));
+    return !this.replay && (!this.scenario || !!this.scenario.signals) && w.players.some((p) => p.alive && w.allied(p.id, this.human) && !this.mine(p.id));
   }
 
   /** What a signal on this spot most likely means: attack what is hostile there, defend what belongs to the team. */
@@ -720,6 +812,7 @@ export class Game {
 
   /** Whose something is, for the small print next to its name. */
   sideOf(i: number): string {
+    if (this.replay) return this.playerName(i);
     return this.mine(i) ? 'yours' : `${this.playerName(i)}, ${this.world.allied(i, this.human) ? 'your partner' : 'enemy'}`;
   }
 
@@ -752,6 +845,7 @@ export class Game {
 
   /** Once the human's whole team is out or the match is decided (or with ?nofog) the whole map is revealed. The opening shows all of it too. */
   get revealAll(): boolean {
+    if (this.replay?.eye === EVERYONE) return true;
     return this.noFog || this.stage !== null || !!this.intro?.reveals || this.teamOut || this.world.winner >= 0;
   }
 

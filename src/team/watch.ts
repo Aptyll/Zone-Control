@@ -103,7 +103,7 @@ export class WatchPanel {
   /** Several times per second. */
   update(): void {
     const { g } = this;
-    this.on = g.fallen && !g.scenario;
+    this.on = g.fallen && !g.scenario && !g.replay;
     const partner = this.on ? g.world.partners(g.human).find((p) => p.alive && !g.mine(p.id))?.id ?? -1 : -1;
     if (partner !== this.partner) {
       this.partner = partner;
