@@ -15,8 +15,8 @@
 .sb-row { display: flex; justify-content: space-between; gap: 10px; color: var(--c); text-shadow: 1px 0 1px #000, -1px 0 1px #000, 0 1px 1px #000, 0 -1px 1px #000, 0 0 4px #000; }
 .sb-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sb-row b { font-variant-numeric: tabular-nums; }
-.pair .sb-row:not(.sb-team) { padding-left: 14px; font-size: 15px; font-weight: 600; }
-.pair .sb-row:not(.sb-team) b { font-weight: 600; }
+.team.pair .sb-row:not(.sb-team) { padding-left: 14px; font-size: 15px; font-weight: 600; }
+.team.pair .sb-row:not(.sb-team) b { font-weight: 600; }
 .sb-row.out { color: var(--muted); opacity: 0.55; }
 
 .sb-give {
