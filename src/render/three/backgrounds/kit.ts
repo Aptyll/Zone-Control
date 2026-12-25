@@ -23,6 +23,15 @@ export interface Air {
   glow: { color: string; wide: number; high: number };
 }
 
+/**
+ * How the light of a place falls on the board and on everybody who stands there: what the arena's lamp and the light
+ * from all around are multiplied with, each a color and how strong it is.
+ */
+export interface Light {
+  lamp: readonly [color: string, power: number];
+  air: readonly [color: string, power: number];
+}
+
 /** A number and a color as they stand in a shader. */
 export const n = (v: number): string => v.toFixed(5);
 export const rgb = (hex: string, k = 1): string => {

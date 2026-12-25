@@ -12,8 +12,12 @@ import { ARENA } from './style';
 
 const NEUTRAL = [0.62, 0.66, 0.72] as const;
 
-/** What shiny things mirror: a dim, cool hall with one large warm lamp where the key light is and a cool strip low on the player's side, which keeps the fronts of buildings and units from going black. */
-export function studioLight(gl: WebGLRenderer): { map: Texture; intensity: number } {
+/**
+ * What shiny things mirror: a dim, cool hall with one large warm lamp where the key light is and a cool strip low on the
+ * player's side, which keeps the fronts of buildings and units from going black. The tints are for a board that stands
+ * somewhere else.
+ */
+export function studioLight(gl: WebGLRenderer, lampTint = new Color(1, 1, 1), airTint = new Color(1, 1, 1)): { map: Texture; intensity: number } {
   const pm = new PMREMGenerator(gl);
   const R = ARENA.room;
   const hall = new Scene();
@@ -21,10 +25,10 @@ export function studioLight(gl: WebGLRenderer): { map: Texture; intensity: numbe
   hall.add(new Mesh(new SphereGeometry(10, 48, 24), new ShaderMaterial({
     side: BackSide,
     uniforms: {
-      uBase: { value: new Color(R.base) },
-      uFloor: { value: new Color(R.floor) },
-      uLamp: { value: new Color(R.lamp).multiplyScalar(R.lampPower) },
-      uRim: { value: new Color(R.rim).multiplyScalar(R.rimPower) },
+      uBase: { value: new Color(R.base).multiply(airTint) },
+      uFloor: { value: new Color(R.floor).multiply(airTint) },
+      uLamp: { value: new Color(R.lamp).multiplyScalar(R.lampPower).multiply(lampTint) },
+      uRim: { value: new Color(R.rim).multiplyScalar(R.rimPower).multiply(airTint) },
       uAt: { value: lamp },
       uRimAt: { value: new Vector3(R.rimFrom[0], 0, R.rimFrom[1]).normalize() },
     },

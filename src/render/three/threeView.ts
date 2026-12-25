@@ -169,7 +169,7 @@ export class ThreeView implements WorldView {
     } else {
       this.light = createForgeLighting(this.gl, this.scene, ARENA, studioLight(this.gl));
       this.map = new ArenaMap(this.gl, this.scene, this.corners());
-      this.around = new Backgrounds(this.gl, this.scene, this.lens, this.map.horizon);
+      this.around = new Backgrounds(this.gl, this.scene, this.lens, this.map.horizon, this.light.sun);
     }
     this.kit = new FxKit(this.scene, FORGE ? EARTH : CLEAN, FORGE);
     this.weapons = new Weapons(this.kit);
