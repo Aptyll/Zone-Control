@@ -8,6 +8,7 @@ import type { World } from '../sim/world';
 import { lookAt, teamCard } from '../team/line';
 import { icon } from './icons';
 import { cardHead, reorder, text } from './parts';
+import { Ranking } from './ranking';
 
 /** Same order as `bayRect`. */
 const CORNERS = ['Bottom left', 'Top left', 'Top right', 'Bottom right'];
@@ -43,11 +44,11 @@ export class Scoreboard {
   private toggleBtn: HTMLButtonElement;
   open = savedValue('scoreboardOpen') !== false;
   private world: World | null = null;
-  private teams = new Map<number, { box: HTMLElement; head: HTMLElement | null }>();
+  private teams = new Map<number, { box: HTMLElement; head: HTMLElement | null; ranking: Ranking }>();
   /** One for each player, by number. */
   private rows: HTMLElement[] = [];
+  private ranking = new Ranking();
   private order = '';
-  private sorted = 0;
 
   constructor(private g: Game, parent: HTMLElement, private name: (player: number) => string) {
     this.root = document.createElement('div');
@@ -112,7 +113,7 @@ export class Scoreboard {
       row.classList.toggle('me', i === g.human);
       row.firstElementChild!.classList.toggle('sb-mate', mate);
     });
-    this.sort(table);
+    this.sort(table, w);
     this.label();
   }
 
@@ -126,6 +127,7 @@ export class Scoreboard {
     };
     const pairs = MODES[w.mode].teamSize > 1;
     this.world = w;
+    this.ranking = new Ranking();
     this.order = '';
     this.rows = w.players.map((p) => line('', p.id));
     this.teams = new Map([...new Set(w.players.map((p) => p.team))].map((team) => {
@@ -133,7 +135,7 @@ export class Scoreboard {
       const head = pairs ? line(' sb-team') : null;
       box.className = `team${pairs ? ' pair' : ''}`;
       box.append(...(head ? [head] : []), ...w.players.filter((p) => p.team === team).map((p) => this.rows[p.id]));
-      return [team, { box, head }];
+      return [team, { box, head, ranking: new Ranking() }];
     }));
     this.list.replaceChildren(...[...this.teams.values()].map((t) => t.box));
   }
@@ -145,16 +147,19 @@ export class Scoreboard {
     text(e.lastElementChild, score);
   }
 
-  /** Whoever gets ahead slides up. Not more than once a second, or two that are level would never stand still. */
-  private sort(table: Standing[]): void {
-    const order = table.map((t) => t.players).join(';');
-    const now = performance.now();
-    if (order === this.order || (this.order && now - this.sorted < 1000)) return;
-    const slide = this.order !== '';
+  /** Best first. Who is ahead only counts once it is clear, or two that are level would never stand still. */
+  private sort(table: Standing[], w: World): void {
+    const teams = this.ranking.update(w.time, table.map((t) => ({ id: t.team, score: t.score, alive: t.alive }))).map((i) => this.teams.get(i)!);
+    const players = new Map(table.map((t) => {
+      const team = this.teams.get(t.team)!;
+      return [team, team.ranking.update(w.time, t.players.map((id) => ({ id, score: w.players[id].stats.score, alive: w.players[id].alive })))];
+    }));
+    const order = teams.map((t) => players.get(t)).join(';');
+    if (order === this.order) return;
+    const first = !this.order;
     this.order = order;
-    this.sorted = now;
-    const put = (items: HTMLElement[], place: (e: HTMLElement) => void) => (slide ? reorder(items, () => items.forEach(place)) : items.forEach(place));
-    put(table.map((t) => this.teams.get(t.team)!.box), (e) => this.list.append(e));
-    for (const t of table) put(t.players.map((i) => this.rows[i]), (e) => this.teams.get(t.team)!.box.append(e));
+    const put = (items: HTMLElement[], place: (e: HTMLElement) => void) => (first ? items.forEach(place) : reorder(items, () => items.forEach(place)));
+    put(teams.map((t) => t.box), (e) => this.list.append(e));
+    for (const t of teams) put(players.get(t)!.map((i) => this.rows[i]), (e) => t.box.append(e));
   }
 }

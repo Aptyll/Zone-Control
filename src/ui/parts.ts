@@ -71,13 +71,13 @@ export class Counter {
   }
 }
 
-/** Runs when a list has a new order: everybody slides from where they were. `change` puts them in order. */
+/** Runs when a list of words has a new order, which `change` makes. Whoever has moved fades in at the new place: when they slid there, they ran through each other. */
 export function reorder(items: HTMLElement[], change: () => void): void {
   if (!screenShake.value) return change();
   const before = items.map((e) => e.offsetTop);
   change();
   items.forEach((e, i) => {
     const away = before[i] - e.offsetTop;
-    if (away) e.animate([{ translate: `0 ${away}px` }, { translate: '0 0' }], { duration: 260, easing: 'cubic-bezier(0.2, 0.75, 0.25, 1)' });
+    if (away) e.animate([{ opacity: 0.2, translate: `0 ${Math.sign(away) * 6}px` }, { opacity: 1, translate: '0 0' }], { duration: 260, easing: 'cubic-bezier(0.2, 0.75, 0.25, 1)' });
   });
 }
