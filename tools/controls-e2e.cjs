@@ -123,9 +123,9 @@ const PARTS = {
     const tick = () => page.evaluate(() => window.game.world.step());
     /** Lets the match go on for a moment, so that the game can say what it has to say. */
     const live = async () => { await page.evaluate(() => { window.game.speed = 1; }); await page.waitForTimeout(120); await page.evaluate(() => { window.game.speed = 0; }); };
-    const hush = () => page.evaluate(() => { document.getElementById('notices').textContent = ''; });
+    const hush = () => page.evaluate(() => { document.getElementById('answer').textContent = ''; });
     const pick = (list) => page.evaluate((l) => { const g = window.game; g.clearSelection(); for (const id of l) g.selection.add(id); g.hud.redraw(); }, list);
-    const plan = (id) => page.evaluate((i) => { const u = window.game.world.units[i]; return { now: u.order, then: u.path.map((s) => s.t).join(' '), sites: window.game.world.plannedBy(u).length, minerals: window.game.world.players[0].minerals, mode: window.game.input.mode.kind, notice: document.getElementById('notices').textContent }; }, id);
+    const plan = (id) => page.evaluate((i) => { const u = window.game.world.units[i]; return { now: u.order, then: u.path.map((s) => s.t).join(' '), sites: window.game.world.plannedBy(u).length, minerals: window.game.world.players[0].minerals, mode: window.game.input.mode.kind, notice: document.getElementById('answer').textContent }; }, id);
     const where = (id) => page.evaluate((i) => { const u = window.game.world.units[i]; return [u.x, u.y]; }, id);
     const right = { button: 'right' };
     const shift = async (what) => { await page.keyboard.down('Shift'); await what(); await page.keyboard.up('Shift'); await page.waitForTimeout(70); };
@@ -190,6 +190,44 @@ const PARTS = {
     await page.mouse.move(640, 250); const zoom = await page.evaluate(() => window.game.cam.zoom);
     await page.keyboard.down('Shift'); await page.mouse.wheel(100, 0); await page.waitForTimeout(450); await page.keyboard.up('Shift');
     s = await page.evaluate(() => window.game.cam.zoom); check('the wheel still zooms while Shift is down', s < zoom - 0.5, [zoom, s]);
+  },
+
+  async place({ page, press, click }) {
+    // a free tile near home, all of it on the screen
+    const [x, y] = await page.evaluate(() => {
+      const g = window.game; const w = g.world; const T = 25;
+      w.fog.explored[0].fill(1); g.speed = 0;
+      const free = [];
+      for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) if (!w.placementError(0, 0, i * T + 12.75, j * T + 12.75)) free.push([i * T, j * T]);
+      const far = ([a, b]) => Math.hypot(a + T / 2 - window.home.x, b + T / 2 - window.home.y);
+      const [tile] = free.sort((a, b) => far(a) - far(b));
+      g.cam.zoom = 14; g.cam.look(tile[0] + T / 2, tile[1] + T / 2);
+      return tile;
+    });
+    const hover = async (dx, dy) => {
+      const to = await page.evaluate(([a, b]) => window.at(a, b), [x + dx, y + dy]);
+      await page.mouse.move(...to); await page.waitForTimeout(40);
+      return page.evaluate(() => { const g = window.game; const { x, y, err } = g.placement(0, ...g.input.mouseWorld()); return { x, y, err, mouse: g.input.mouseWorld() }; });
+    };
+    // the mouse is on the bunker, or past it at the edge of the map, where a bunker stands one step back
+    const inside = (p) => !p.err && Math.floor(p.x / 25) * 25 === x && Math.floor(p.y / 25) * 25 === y && Math.max(Math.abs(p.x - p.mouse[0]), Math.abs(p.y - p.mouse[1])) <= 5.25;
+    await press('3'); await press('z');
+    const spots = [];
+    for (const [dx, dy] of [[0.4, 0.4], [24.6, 0.4], [24.6, 24.6], [0.4, 24.6], [12, 0.4], [12.5, 12.5]]) spots.push(await hover(dx, dy));
+    check('a bunker fits wherever the mouse is on a free tile, and stays under the mouse', spots.every(inside), spots);
+    const want = await hover(24.6, 24.6);
+    await click(x + 24.6, y + 24.6);
+    const s = await page.evaluate(() => {
+      const g = window.game; const b = g.world.units[g.selectedBuilders()[0]];
+      return { mode: g.input.mode.kind, site: g.world.plannedBy(b).map((p) => [p.x, p.y]) };
+    });
+    check('a click builds exactly where the preview stood', s.mode === 'normal' && s.site.length === 1 && s.site[0][0] === want.x && s.site[0][1] === want.y, [want, s]);
+    await page.evaluate(() => { const g = window.game; g.cam.look(window.home.x, window.home.y); }); await press('z');
+    const on = await page.evaluate(() => { const { x, y } = window.home; return window.at(x, y); });
+    await page.evaluate(() => { window.game.speed = 1; });
+    await page.mouse.move(...on); await page.waitForTimeout(40); await page.mouse.click(...on); await page.waitForTimeout(120);
+    const no = await page.evaluate(() => { const g = window.game; return { mode: g.input.mode.kind, err: g.placement(0, ...g.input.mouseWorld()).err, told: document.getElementById('answer').textContent }; });
+    check('on another building it stays red, and a click says why', no.mode === 'build' && /another building/.test(no.err) && no.told.length > 5, no);
   },
 
   async groups({ page, press }) {
@@ -549,6 +587,53 @@ const PARTS = {
     check('bigger windows start with the same view, larger', Math.max(...seen) - Math.min(...seen) < 1, seen);
   },
 
+  async alerts({ page, press }) {
+    // home at the bottom left, and two more bunkers far away from it and from each other
+    const far = await page.evaluate(() => {
+      const g = window.game;
+      const [a, b] = [[162.5, 162.5], [62.5, 37.5]].map(([x, y]) => g.world.addStructure(0, 0, x, y, true));
+      g.world.recountPlayers(); g.world.events.length = 0;
+      window.shows = () => [...document.querySelectorAll('.notice')].filter((e) => !e.classList.contains('fade')).map((e) => ({ text: e.textContent, cap: e.querySelector('kbd').textContent }));
+      window.sees = (s) => { const v = g.cam.visible(); return s.x > v.x0 && s.x < v.x1 && s.y > v.y0 && s.y < v.y1; };
+      window.hit = (id) => { const s = g.world.structures[id]; g.world.events.push({ t: 'underAttack', owner: 0, x: s.x, y: s.y }); };
+      window.done = (id) => { const s = g.world.structures[id]; g.world.events.push({ t: 'built', owner: 0, type: 0, x: s.x, y: s.y }); };
+      return [a.id, b.id];
+    });
+    const home = () => page.evaluate(() => { const g = window.game; g.cam.zoom = 14; g.cam.look(window.home.x, window.home.y); });
+    const tell = async (what, id) => { await page.evaluate(([w, i]) => window[w](i), [what, id]); await page.waitForTimeout(120); };
+    const look = () => page.evaluate((ids) => ({ shows: window.shows(), at: ids.filter((id) => window.sees(window.game.world.structures[id])), home: window.sees(window.home), army: window.game.selection.size }), far);
+    const quiet = async () => { await page.evaluate(() => window.game.hud.news.clear()); await home(); await page.waitForTimeout(60); };
+
+    await press('1'); await quiet();
+    await page.evaluate(() => window.hit(window.home.id)); await page.waitForTimeout(120);
+    let s = await look();
+    check('an attack that can be seen needs no words', !s.shows.length, s);
+    await tell('hit', far[0]); s = await look();
+    check('one that cannot be seen shows the key that goes there', s.shows.length === 1 && /under attack/.test(s.shows[0].text) && s.shows[0].cap === 'Space', s);
+    await press(' '); s = await look();
+    check('Space goes there, and the key is gone', s.at[0] === far[0] && !s.home && !s.shows[0].cap && s.army > 0, s);
+    await press(' '); s = await look();
+    check('Space again shows the selection as always', s.home && !s.at.length, s);
+
+    await quiet();
+    await tell('hit', far[0]); await tell('done', far[1]); s = await look();
+    check('trouble comes before good news, even when that is newer', s.shows.length === 2 && s.shows.find((m) => m.cap)?.text.includes('under attack'), s);
+    const way = []; for (let i = 0; i < 3; i++) { await press(' '); const l = await look(); way.push(l.at[0] ?? (l.home ? 'home' : 'lost')); }
+    check('so Space goes from one to the other and then home', way.join() === [...far, 'home'].join(), way);
+
+    await quiet();
+    await tell('hit', far[0]); await tell('hit', far[1]); s = await look();
+    check('two bunkers share one line', s.shows.length === 1 && /×2/.test(s.shows[0].text), s);
+    await press(' '); const second = await look(); await press(' '); const first = await look();
+    check('and Space goes to both, the latest first', second.at[0] === far[1] && second.shows[0]?.cap === 'Space' && first.at[0] === far[0] && !first.shows[0]?.cap, [second, first]);
+
+    await quiet();
+    await tell('hit', far[0]); await page.waitForTimeout(4300); s = await look();
+    check('trouble nobody has looked at stays longer', s.shows.length === 1 && s.shows[0].cap === 'Space', s);
+    await press(' '); await page.waitForTimeout(100); s = await look();
+    check('and goes once it has been seen', !s.shows.length && s.at[0] === far[0], s);
+  },
+
   async browser({ page, press }) {
     // key presses from a test never reach the browser's own shortcuts, so this looks at what the game would let through
     await page.evaluate(() => { window.through = []; window.addEventListener('keydown', (e) => { if (!e.defaultPrevented && !/^(Control|Shift|Meta)$/.test(e.key)) window.through.push(e.key); }); });
@@ -577,6 +662,33 @@ const PARTS = {
     check('in the main menu there is nothing to lose', !(await asks()));
     got = await through('F5');
     check('and F5 loads the page again there', got.length === 1, got);
+  },
+
+  async cards({ page }) {
+    const card = () => page.evaluate(() => { const t = document.getElementById('tooltip'); return t.classList.contains('hidden') ? '' : t.textContent; });
+    const look = (tx, ty) => page.evaluate(([x, y]) => window.game.cam.look((x + 0.5) * 25, (y + 0.5) * 25), [tx, ty]);
+    /** Rests the mouse on the sign of the tile in the middle of the screen. */
+    const rest = async (ms) => {
+      const [x, y] = await page.evaluate(() => { const { cam } = window.game; return [cam.sx(cam.x), cam.sy(cam.y)]; });
+      await page.mouse.move(x + 80, y); await page.mouse.move(x, y); await page.waitForTimeout(ms);
+    };
+    await look(3, 4); await rest(100);
+    check('the floor does not explain itself to a passing mouse', !(await card()), await card());
+    await rest(900); let c = await card();
+    check('but to one that rests', c.includes('Snipers'), c);
+    await look(2, 5); await page.waitForTimeout(250); c = await card();
+    check('the card goes when the view moves', !c, c);
+    await page.waitForTimeout(700); c = await card();
+    check('and the next one is about what is under the mouse now', c.includes('Brutes'), c);
+    await page.waitForTimeout(1700);
+    for (let i = 0; i < 2; i++) await rest(2500);
+    await rest(900); c = await card();
+    check('after three times it is known', !c, c);
+    await page.evaluate(() => { const g = window.game; const u = g.world.spawnUnit(2, 0, g.cam.x, g.cam.y); window.foe = u; });
+    await rest(900); c = await card();
+    check('an enemy soldier always says who it is', c.includes('Trooper') && c.includes('enemy'), c);
+    await page.evaluate(() => { window.foe.x += 12; }); await page.waitForTimeout(250); c = await card();
+    check('until it is gone', !c, c);
   },
 
   async speed({ page, st }) {

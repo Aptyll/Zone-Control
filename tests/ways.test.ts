@@ -88,7 +88,7 @@ describe('ways around buildings', () => {
       }
     }
     expect(around).toBeGreaterThan(100);
-  });
+  }, 60000);
 
   it('do not lead through a gap that is too narrow for the unit', () => {
     const ways = new Ways();

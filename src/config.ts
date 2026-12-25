@@ -170,13 +170,31 @@ export const GROUP = {
   shareWay: 2, // units whose targets are about this close together share one way
   keepWays: 64, // ways to different goals that are remembered, for units of each size
   passBy: 1.5, // close enough to a stop that is not the last one
-  giveUp: 1, // seconds: a soldier that moved less than this share of the way it could have, with others standing all the way to its place, stops
+  giveUp: 0.5, // seconds: a soldier that moved less than this share of the way it could have in this time is stuck. It stops if others stand all the way to its place, or squeezes through them
   progress: 0.25,
   shoulder: 2.5, // friends standing this close together leave no room between them
   lookAhead: 25, // from this close, a soldier sees whether somebody stands on its place, and then takes the closest free one
   lookEvery: 5, // ticks
   rings: 16, // how far around its place it looks
+  tight: 6, // how far a soldier walks extra for a free place that is 1 closer to the middle of its group
   fits: 0.95, // a place is free when everybody else is this many times the touching distance away
+};
+
+/**
+ * How soldiers get past each other. Whoever walks goes around those who stand, and friends with nothing to do step
+ * aside. Nobody moves a soldier who holds its ground, a Builder at work, a dug-in Howitzer or an enemy.
+ */
+export const CROWD = {
+  ahead: 3, // world units: who stands farther away is not in the way yet
+  most: 64, // no more than this many can stand that close
+  room: 0.95, // passing somebody at this many times the touching distance counts as past them
+  smallTurn: 0.5, // cosine of the largest turn to get around somebody who could step aside
+  largeTurn: -0.9, // and around somebody who does not: nearly all the way back, to get out of the notch between two of them
+  letGo: -0.05, // cosine of the direction in which it leaves somebody it touches
+  steps: 0.6, // share of a push that moves an idle friend; the rest slows down who walks into it
+  shoved: 0.25, // the same for a friend who shoots
+  keepRight: 0.25, // two who walk into each other head-on also step to their right, by this share of the push
+  squeezeFor: 1, // seconds: whoever gets nowhere, and is not after an enemy, walks right through its friends for this long, and until it is past them
 };
 
 /** Stim (players see "Surge"): an order for Troopers and Brutes, once researched. */
@@ -290,6 +308,7 @@ export const EXPERT = {
 
 export const BUILD = {
   structGap: 2, // min empty gap between structures, wide enough to walk through
+  edgeGap: 1, // and to the edge of the map
   buildRange: 2.5, // builder must be this close to the footprint edge
   /** The share of a building's price that a full repair costs. Repair times are with the buildings. */
   repairCostShare: 0.25,
@@ -731,6 +750,8 @@ export const TIPS = {
   nukeCrowd: 18,
   nukeRadius: 5 * U,
   hoverDelay: 0.6, // real seconds the mouse rests before a floor tile or a unit explains itself
+  cardRead: 1.5, // a card that stays this long counts as read
+  cardReads: 3, // after that many times it does not come back, until somebody asks for the tips again
   symbolRadius: 7, // how close to the middle of a tile the mouse has to be, in world units
   pingEvery: 1.2, // real seconds between two flashes on the minimap...
   pingFor: 9, // ...for this long
