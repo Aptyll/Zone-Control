@@ -90,6 +90,12 @@ export class Unit {
   /** Which side it goes around whoever is in the way: 1 or -1, or 0 while the way is free. */
   side = 0;
   squeezeUntil = 0; // tick: until then it walks right through its friends
+  inRange = false;
+  waits = false;
+  nextRoom = 0;
+  flank = 0;
+  viaX = 0;
+  viaY = 0;
   /** Where it was up to half a second ago, to notice that it gets nowhere. */
   markX = 0;
   markY = 0;

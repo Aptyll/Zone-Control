@@ -5,10 +5,17 @@ import type { Point } from './ways';
 /** Everybody who stands close to one unit that walks, and how it gets past them. Positions are as seen from that unit. */
 export class Crowd {
   private n = 0;
-  private readonly x = new Float64Array(CROWD.most);
-  private readonly y = new Float64Array(CROWD.most);
-  private readonly touch = new Float64Array(CROWD.most);
-  private readonly firm = new Uint8Array(CROWD.most);
+  private readonly x: Float64Array;
+  private readonly y: Float64Array;
+  private readonly touch: Float64Array;
+  private readonly firm: Uint8Array;
+
+  constructor(private readonly most: number = CROWD.most) {
+    this.x = new Float64Array(most);
+    this.y = new Float64Array(most);
+    this.touch = new Float64Array(most);
+    this.firm = new Uint8Array(most);
+  }
 
   clear(): void {
     this.n = 0;
@@ -16,7 +23,7 @@ export class Crowd {
 
   /** `touch` is how far apart the two are when they touch. Whoever is firm does not step aside. */
   add(x: number, y: number, touch: number, firm: boolean): void {
-    if (this.n === CROWD.most) return;
+    if (this.n === this.most) return;
     this.x[this.n] = x;
     this.y[this.n] = y;
     this.touch[this.n] = touch;
@@ -36,6 +43,14 @@ export class Crowd {
     const past = this.around(walker, straight, ahead, false, CROWD.smallTurn);
     if (past || this.inWay(dx, dy, ahead, true) < 0) return past ?? straight;
     return this.around(walker, straight, ahead, true, CROWD.largeTurn) ?? straight;
+  }
+
+  /** The direction closest to this one in which nobody is in the way, or undefined if there is none up to `limit` (a cosine). */
+  gap(walker: { side: number }, dx: number, dy: number, ahead: number, limit: number): Point | undefined {
+    const straight = { x: dx, y: dy };
+    if (this.inWay(dx, dy, ahead, true) >= 0) return this.around(walker, straight, ahead, true, limit);
+    walker.side = 0;
+    return straight;
   }
 
   /** The first one whom the unit would run into in this direction, or -1. */

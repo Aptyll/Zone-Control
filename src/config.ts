@@ -199,6 +199,22 @@ export const CROWD = {
   squeezeFor: 1, // ...for this many seconds, and until it is past them
 };
 
+/** Whoever shoots stands firm. Those behind walk around them to where there is room, so a front grows into an arc around the enemy. */
+export const FRONT = {
+  most: 256,
+  lookEvery: 5, // ticks
+  from: 25, // world units before it is in range, a soldier starts to look for room
+  aroundUnit: 0, // cosine: how far around a soldier
+  aroundBuilding: -0.98, // and around a building
+  inside: 0.2, // world units: a place is this much closer than its range reaches
+  behind: 2, // world units: how far behind the front it walks around it
+  stepAround: 0.94, // cosine of the shortest piece of the way around
+  near: 0.5, // world units: this close behind somebody it stops
+  far: 7,
+  farBuilding: 1000,
+  firm: 1,
+};
+
 /** Stim (players see "Surge"): an order for Troopers and Brutes, once researched. */
 export const STIM = { hpCost: 70, boost: 1.3, duration: 8 };
 
