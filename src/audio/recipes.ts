@@ -153,11 +153,11 @@ export const RECIPES = {
     const p = new Patch(8.5, seed);
     p.noise({ dur: 0.09, pass: 'high', from: 900, gain: 2 })
       .noise({ dur: 2.6, pass: 'low', from: 5200, to: 500, gain: 2.4 })
-      .tone({ dur: 2.8, from: 115, to: 38, bend: 0.35, gain: 1.4, decay: 0.8 })
+      .tone({ dur: 2.8, from: 115, to: 38, bend: 0.35, gain: 1.1, decay: 0.8 })
       // the same drop an octave up, and a roll above the deep one, because small speakers play nothing below 150 Hz
       .tone({ dur: 2.4, from: 230, to: 76, bend: 0.35, gain: 1.6 })
-      .noise({ at: 0.7, dur: 6, pass: 'band', from: 500, to: 220, q: 0.8, gain: 1.6, attack: 0.5, decay: 1.3 })
-      .noise({ at: 0.12, dur: 2.2, pass: 'band', from: 260, to: 900, q: 1.2, gain: 2, attack: 0.4 })
+      .noise({ at: 0.7, dur: 6, pass: 'band', from: 500, to: 220, q: 0.8, gain: 3, attack: 0.3, decay: 1.3 })
+      .noise({ at: 0.12, dur: 3, pass: 'band', from: 300, to: 900, q: 0.9, gain: 3.4, attack: 0.2, decay: 1.4 })
       .noise({ at: 0.7, dur: 7.6, pass: 'low', from: 420, to: 70, gain: 1, attack: 0.7, decay: 1.3 });
     for (let i = 0; i < 9; i++) p.noise({ at: 0.9 + i * 0.5 * p.vary(0.4), dur: 0.9, pass: 'band', from: 420, to: 200, q: 0.7, gain: 0.9 * (1 - i / 11), attack: 0.08 });
     return debris(p, 0.9, 5, 60, 0.16).drive(1.9).stereo({ wet: 0.55, seconds: 4.5, damp: 0.6 });

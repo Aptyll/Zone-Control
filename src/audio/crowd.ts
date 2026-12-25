@@ -47,9 +47,11 @@ export class Crowd {
     this.heatAt = now;
   }
 
+  /** The end times of what still sounds. The one list per sound, so whoever holds it can add to it. */
   private live(name: SoundName, now: number): number[] {
-    const list = (this.ends.get(name) ?? []).filter((t) => t > now);
-    this.ends.set(name, list);
+    let list = this.ends.get(name);
+    if (!list) this.ends.set(name, (list = []));
+    for (let i = list.length - 1; i >= 0; i--) if (list[i] <= now) list.splice(i, 1);
     return list;
   }
 }

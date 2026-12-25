@@ -65,7 +65,7 @@ export const SCENE_SETUP: Record<string, Scene> = {
   ]),
   small: inTurn([
     ['Click', 0.8, (a) => a.click()], ['Select', 0.8, (a) => a.select()], ['Move order', 0.8, (a) => a.order()], ['Attack order', 0.9, (a) => a.order(true)],
-    ['Not possible', 1, (a) => a.error()], ['Stim', 1.2, (a) => a.stim()], ['Soldier falls', 0.8, (a) => a.death(UT.Trooper, here)],
+    ['Not possible', 1, (a) => a.error()], ['Surge', 1.2, (a) => a.stim()], ['Soldier falls', 0.8, (a) => a.death(UT.Trooper, here)],
   ]),
   // from 8:45 a bunker is under siege for the whole clip; the camera looks lower so that the console does not cover it
   battle: { seconds: 30, music: true, game: true, setup: (g) => { skipTo(g, 8.75, 14); g.cam.y += 14; }, cues: [{ at: 10, label: 'Your base is under attack', run: (a) => a.underAttack(true) }] },

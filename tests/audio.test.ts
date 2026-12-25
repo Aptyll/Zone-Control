@@ -88,6 +88,18 @@ describe('Crowd', () => {
     expect(c.roar(6)).toBe(0);
   });
 
+  it('never plays more of one sound at once than its share', () => {
+    const c = new Crowd();
+    let most = 0;
+    let played = 0;
+    for (let i = 0; i < 100; i++) {
+      if (c.admit('siege', i * 0.11, 2.4, { weapon: true, world: true, big: true })) played++;
+      most = Math.max(most, c.playing(i * 0.11));
+    }
+    expect(most).toBe(MIX.siege.voices);
+    expect(played).toBeLessThan(25);
+  });
+
   it('still lets a rare weapon and big sounds through the crowd', () => {
     const c = new Crowd();
     let rails = 0;

@@ -8,6 +8,7 @@ This is the living design guide for Centerfall, called Zone Control until 2026-1
 | [design/original-reference.md](design/original-reference.md) | **The baseline for rules and numbers:** what the original Zone Control does, how sure we are, and where we still differ |
 | [design/balance.md](design/balance.md) | Combat math, unit roles, counters, economy, supply, upgrades, nuke, pacing, recommended config values |
 | [design/visual-style.md](design/visual-style.md) | Palette, team colors, unit shapes, map look, effects ("juice") and their limits, sound, HUD |
+| [design/audio.md](design/audio.md) | Sound and music: what each event sounds like, how big fights stay clear, how to add or check a sound |
 | [design/onboarding.md](design/onboarding.md) | The first minute, contextual hints, how to measure whether new players get it |
 | [design/controls.md](design/controls.md) | How fast and how the game answers clicks and keys, orders that wait for a target, how to test controls |
 | [design/menus.md](design/menus.md) | The main menu, pause and end screens: how they are put together, and how to add a page or a part |
@@ -131,6 +132,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-25: New sound and original music, all synthesized in the browser (design/audio.md). Each weapon, warning and result has its own sound, big fights turn into a roar instead of noise, and volume is in the settings. Our own sounds are a known difference from the original. Nobody has judged them by ear yet. (Sound thread.)
 - 2026-12-25: The four buttons at the top left of the match are gone. Esc opens a menu instead: settings, controls, start over, leave, sound and fullscreen. It cancels an order or closes a panel first, pauses the match (except online), and asks before you leave a match you have played for a while. A late tip in the first match tells new players about it. [design/menus.md](design/menus.md#the-menu-during-a-match). (Menus thread, at Noah's request: "we should aim for invisible UI".)
 - 2026-12-25: The scoreboard shows one score per player, best first, like the original: no panel, no bunker or kill counts. A small button or Tab minimizes it. Noah asked. [visuals/hud.md](visuals/hud.md#scoreboard). (Scoreboard thread)
 - 2026-12-25: Two fresh test players won their first Easy team match in about 20 minutes on the clock. Tips now say to wait for a full army before the first attack, promise nothing about the partner that is not true, and suggest another plan only after armies lost in a row. Details in [design/onboarding.md](design/onboarding.md). (First match thread.)
