@@ -105,7 +105,7 @@ const SIZES = { phone: [390, 844], tablet: [820, 1180], 'small laptop': [1280, 6
       await page.click('[data-at="25"]');
       check('films: a caption jumps to its moment', await film('#match', 'v.currentTime > 25 && v.currentTime < 30 && document.querySelector("#match li:last-child").className === "on"'));
       await show('#nuke');
-      check('nuke: it comes by itself, once, and then offers the game', await film('#nuke', 'v.currentTime > 3') && await page.locator('#nuke a.play:visible').isVisible() && !(await page.locator('.launch').isVisible()));
+      check('nuke: it comes by itself, once, and then offers the game', await film('#nuke', 'v.currentTime > 3 && document.getElementById("nuke").classList.contains("over")') && await page.locator('#nuke a.play:visible').isVisible() && !(await page.locator('.launch').isVisible()));
       await page.click('.again');
       check('nuke: and again for whoever asks', await film('#nuke', '!v.paused && v.currentTime > 2.6 && v.currentTime < 5'));
       await show('#top');

@@ -58,4 +58,5 @@ The films loop without a jump because the end of each fades into its beginning. 
 
 - Nobody new has seen it yet, so whether it makes people press the button is a guess.
 - Counting visits would need an outside service or a server. There is none, so nobody knows how many people come or leave.
-- GitHub Pages allows about 100 GB of downloads a month. Someone who watches the whole page downloads about 10 MB, on top of the game itself.
+- GitHub Pages allows about 100 GB of downloads a month. Someone who watches the whole page downloads about 15 MB, on top of the game itself, so that is enough for about 6,000 such visitors.
+- The films were seen playing in Chromium and Firefox. The copy of Safari's engine we can use here plays no MP4, so there the page was checked with films in another format. A browser that plays none of them shows the still pictures, and the nuke's button opens the game.
