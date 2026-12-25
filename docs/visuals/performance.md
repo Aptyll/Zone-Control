@@ -84,6 +84,17 @@ On frames with no simulation step the total is about 4 ms. That unevenness is fi
 | Shader programs first compiled during a fight | 9 | 0 |
 | Draw calls | 42 to 51 | the same |
 
+**Checked again on 2026-12-25** after about 130 merges (new target rules, movement, HUD, skins) [Measured, same scene and machine type, in Chromium, versions taking turns]:
+
+| | 2026-12-24 (PR 70) | 2026-12-25, before | after |
+| --- | --- | --- | --- |
+| Simulation, average per tick | 1.8 ms | 2.1 to 2.35 ms | 1.9 ms |
+| Computer-only 2v2v2v2 match in Node, average per tick | not comparable | 0.8 to 0.9 ms | 0.6 ms |
+| Draw calls | 42 to 51 | 36 to 43 | the same |
+| Triangles, normal and closest view | 3.5 and 3.9 million | 3.5 and 4.0 million | the same |
+
+What costs the most now is choosing targets, walking around each other (`pass` and `Crowd.way`) and fog, in about equal parts. A whole selected army costs about 2.6 ms each time the console updates (some 9 times a second), nearly all of it the browser's own layout. Measure simulation speed in the browser: Node through `tsx` makes small inner functions look far slower than they are.
+
 Draw calls are over the target of 30 but well under the limit, and profiles show that submitting them is a small part of the frame, so they are not the next thing to cut. What costs script time in the slowest frames varies a lot between runs here.
 
 If a measured slice exceeds its budget, fix that slice or renegotiate the table in a PR. Do not quietly borrow from the headroom.

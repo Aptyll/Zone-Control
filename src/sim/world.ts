@@ -157,6 +157,8 @@ export class World {
   readonly hash: SpatialHash;
   /** Only the units that stand still. */
   private readonly standing = new SpatialHash(MAP.size, MAP.hashCell, LIMITS.maxUnits);
+  /** The same units as `hash`, in smaller cells: finds who touches whom faster. */
+  private readonly close = new SpatialHash(MAP.size, MAP.touchCell, LIMITS.maxUnits);
   /** The id of the building that covers each cell or a part of it, or -1. */
   private readonly structCell = new Int32Array(CELLS * CELLS).fill(-1);
   private rockCells: number[][];
@@ -1125,13 +1127,15 @@ export class World {
   }
 
   private rebuildHash(): void {
-    const { hash, standing, units } = this;
+    const { hash, standing, close, units } = this;
     hash.clear();
+    close.clear();
     standing.clear();
     for (let i = 0; i < this.unitHigh; i++) {
       const u = units[i];
       if (!u.alive || u.inside >= 0) continue;
-      hash.insert(i, u.x, u.y);
+      hash.insert(i, u.x, u.y, this.players[u.owner].team);
+      close.insert(i, u.x, u.y);
       if (!u.vx && !u.vy) standing.insert(i, u.x, u.y);
     }
     this.targeting.update();
@@ -2829,7 +2833,7 @@ export class World {
     for (let i = 0; i < this.unitHigh; i++) {
       const a = units[i];
       if (!a.alive || a.inside >= 0) continue;
-      const n = after(i, buf, this.hash.query(a.x, a.y, a.radius + maxR, buf));
+      const n = sorted(buf, this.close.queryAbove(i, a.x, a.y, a.radius + maxR, buf));
       if (!n) continue;
       const aStill = a.vx === 0 && a.vy === 0;
       for (let k = 0; k < n; k++) {
@@ -2940,17 +2944,15 @@ export class World {
   }
 }
 
-/** Keeps those of the first `n` ids that come after `id`, in order, and says how many. There are only a few, so `sort` would be slower. */
-function after(id: number, list: Int32Array, n: number): number {
-  let kept = 0;
-  for (let i = 0; i < n; i++) {
+/** Puts the first `n` ids in order and returns `n`. There are only a few, so `sort` would be slower. */
+function sorted(list: Int32Array, n: number): number {
+  for (let i = 1; i < n; i++) {
     const v = list[i];
-    if (v <= id) continue;
-    let k = kept++;
+    let k = i;
     for (; k > 0 && list[k - 1] > v; k--) list[k] = list[k - 1];
     list[k] = v;
   }
-  return kept;
+  return n;
 }
 
 function mean(list: readonly Unit[], key: 'x' | 'y'): number {
