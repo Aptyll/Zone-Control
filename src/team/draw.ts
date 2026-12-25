@@ -35,13 +35,14 @@ export const SIGNAL_STYLE = {
   between: { map: 238, orders: 390, bottom: 194 },
   newsWidth: 720, // the news in the middle at the top. A badge at the edge stays below it
   clickReach: 32,
-  minimap: { badge: 9, edge: 0.2 },
+  minimap: { badge: 8, edge: 0.2, roof: 4 }, // `roof`: half the height of a building there
   minimapRing: { from: 26, to: 6, seconds: 0.7, count: 3 },
 };
 const S = SIGNAL_STYLE;
 
-/** From the middle of a badge to the end of its tip. The line around it runs out into a point, too. */
-const REACH = ((r = S.badge * (1 - S.edge), x = Math.sin(S.tipSpread)) => r * S.tip + (S.badge - r) * Math.hypot(1, (S.tip - Math.cos(S.tipSpread)) / x))();
+/** From the middle of a badge of this size to the end of its tip. The line around it runs out into a point, too. */
+const reach = (size: number, edge: number): number => size * ((1 - edge) * S.tip + edge * Math.hypot(1, (S.tip - Math.cos(S.tipSpread)) / Math.sin(S.tipSpread)));
+const REACH = reach(S.badge, S.edge);
 /** What a badge with its words needs above its tip. */
 const above = (lines: number): number => REACH + S.badge * 1.7 + lines * S.line;
 /** How far a badge's tip stands above the middle of a building whose roof reaches `top` world units up the screen, at this many pixels per world unit. */
@@ -63,16 +64,25 @@ export const SIGNAL_ICONS: Record<SignalKind, { d: string; solid?: boolean }> = 
 
 const paths: Partial<Record<SignalKind, Path2D>> = {};
 
-/** The outline of a badge: a bunker roof, and a tip in this direction if it points somewhere. One piece, whatever is drawn with it. */
+/**
+ * The outline of a badge: a bunker roof, and a tip in this direction if it points somewhere. The roof turns with it, so the
+ * tip always grows out of the middle of a side and the pin has the same shape wherever it points.
+ */
 function plate(x: number, y: number, r: number, tip?: number): Path2D {
   const c = r * 0.41;
   const p = new Path2D();
-  for (const [dx, dy] of [[-c, -r], [c, -r], [r, -c], [r, c], [c, r], [-c, r], [-r, c], [-r, -c]]) p.lineTo(x + dx, y + dy);
+  for (const [dx, dy] of [[-c, -r], [c, -r], [r, -c], [r, c], [c, r], [-c, r], [-r, c], [-r, -c]]) p.lineTo(dx, dy);
   p.closePath();
-  if (tip === undefined) return p;
-  for (const [a, far] of [[-S.tipSpread, r], [0, r * S.tip], [S.tipSpread, r]]) p[a < 0 ? 'moveTo' : 'lineTo'](x + Math.cos(tip + a) * far, y + Math.sin(tip + a) * far);
-  p.closePath();
-  return p;
+  if (tip !== undefined) {
+    const [w, h] = [Math.sin(S.tipSpread) * r, Math.cos(S.tipSpread) * r];
+    p.moveTo(w, h);
+    p.lineTo(0, r * S.tip);
+    p.lineTo(-w, h);
+    p.closePath();
+  }
+  const placed = new Path2D();
+  placed.addPath(p, new DOMMatrix().translate(x, y).rotate(tip === undefined ? 0 : (tip * 180) / Math.PI - 90));
+  return placed;
 }
 
 /** The sign of what is asked for, on a badge of this size. */
@@ -248,15 +258,17 @@ function drawRings(ctx: CanvasRenderingContext2D, x: number, y: number, age: num
   ctx.restore();
 }
 
-/** The same signals on the minimap. `d` is how many of its pixels make one HUD pixel, `k` how many one world unit. */
+/**
+ * The same signals on the minimap. `d` is how many of its pixels make one HUD pixel, `k` how many one world unit. A pin stands
+ * above its spot, or hangs below it at the upper edge, so it never covers what it is about.
+ */
 export function drawSignalsOnMinimap(ctx: CanvasRenderingContext2D, d: number, k: number, marks: readonly SignalMark[]): void {
   const R = S.minimapRing;
-  const r = S.minimap.badge * d;
-  const edge = r + S.rim * d;
-  const keep = (v: number, max: number) => Math.max(edge, Math.min(max - edge, v * k));
+  const { badge, edge, roof } = S.minimap;
+  const half = (badge + S.rim) * d;
   for (const m of marks) {
-    const x = keep(m.x, ctx.canvas.width);
-    const y = keep(m.y, ctx.canvas.height);
+    const x = m.x * k;
+    const y = m.y * k;
     ctx.lineWidth = 1.6 * d;
     ctx.strokeStyle = TEAM[m.from];
     for (let i = 0; i < R.count; i++) {
@@ -269,7 +281,10 @@ export function drawSignalsOnMinimap(ctx: CanvasRenderingContext2D, d: number, k
       ctx.stroke();
     }
     ctx.globalAlpha = Math.min(1, (m.until - m.age) / S.fadeSeconds);
-    drawBadge(ctx, x, y, m.kind, m.from, undefined, r, S.minimap.edge, d);
+    const far = (reach(badge, edge) + (m.size && roof)) * d;
+    const by = y - far < half ? y + far : y - far;
+    const bx = Math.max(half, Math.min(ctx.canvas.width - half, x));
+    drawBadge(ctx, bx, by, m.kind, m.from, Math.atan2(y - by, x - bx), badge * d, edge, d);
   }
   ctx.globalAlpha = 1;
 }
