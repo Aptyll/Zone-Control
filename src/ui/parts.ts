@@ -4,6 +4,14 @@ export const text = (e: Element | null, value: string): void => {
   if (e && e.textContent !== value) e.textContent = value;
 };
 
+const drawn = new WeakMap<Element, string>();
+/** The same for markup. Nothing else may change what is inside `e`. */
+export function markup(e: Element, value: string): void {
+  if (drawn.get(e) === value) return;
+  drawn.set(e, value);
+  e.innerHTML = value;
+}
+
 /** Fills the `.bar` inside `box`, in the three colors of the health bars on the board. Work in progress takes the player's color. */
 export function fillBar(box: Element, share: number, level = share > 0.6 ? 'high' : share > 0.3 ? 'mid' : 'low'): void {
   const bar = box.querySelector<HTMLElement>('.bar')!;

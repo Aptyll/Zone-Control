@@ -180,3 +180,92 @@ describe('guns that cannot move', () => {
     expect(w.targetOf(gun)).toBe(depot);
   });
 });
+
+describe('shots', () => {
+  /** Steps until `u` fires, and returns what happened in that very step. */
+  const firstShot = (w: World, u: Unit) => {
+    for (let i = 0; i < 10 * SIM_HZ; i++) {
+      w.events.length = 0;
+      w.step();
+      if (w.events.some((e) => e.t === 'shot' && e.unit === u.id)) return w.events.find((e) => e.t === 'hit' && e.unit === u.id);
+    }
+    throw new Error('never fired');
+  };
+
+  it('rifles, pistols, sniper rifles, packed Howitzers and sentry turrets hit the moment they fire', () => {
+    for (const type of [UT.Trooper, UT.Raider, UT.Sniper, UT.Howitzer]) {
+      const w = field();
+      const u = add(w, 0, type, X);
+      u.siege = u.siegeGoal = 0;
+      const foe = calm(add(w, 1, UT.Brute, X + 11));
+      hold(w, u);
+      hold(w, foe);
+      expect(firstShot(w, u)).toMatchObject({ instant: true, target: foe.id });
+      expect(foe.hp).toBeLessThan(w.maxHp(1, UT.Brute));
+      expect(w.projectiles.some((p) => p.alive)).toBe(false);
+    }
+    const w = field();
+    w.addStructure(0, ST.Turret, X, Y, true);
+    const foe = calm(add(w, 1, UT.Brute, X + 11));
+    hold(w, foe);
+    while (!w.events.some((e) => e.t === 'hit') && w.tick < 10 * SIM_HZ) w.step();
+    expect(w.events.find((e) => e.t === 'hit')).toMatchObject({ instant: true, turret: true, target: foe.id });
+  });
+
+  it('a Brute\'s round and a Raider\'s charge fly', () => {
+    const w = field();
+    const brute = add(w, 0, UT.Brute, X);
+    const foe = calm(add(w, 1, UT.Brute, X + 11));
+    hold(w, brute);
+    hold(w, foe);
+    expect(firstShot(w, brute)).toBeUndefined();
+    expect(foe.hp).toBe(w.maxHp(1, UT.Brute));
+    run(w, 0.5);
+    expect(foe.hp).toBeLessThan(w.maxHp(1, UT.Brute));
+
+    const raider = add(w, 0, UT.Raider, X, Y + 30);
+    const depot = w.addStructure(1, ST.Depot, X + 11, Y + 30, true);
+    hold(w, raider);
+    expect(firstShot(w, raider)).toBeUndefined();
+    expect(depot.hp).toBe(depot.maxHp);
+    run(w, 0.5);
+    expect(depot.hp).toBeLessThan(depot.maxHp);
+  });
+
+  it('one rifle shot is enough for a soldier that is nearly dead: the others keep theirs', () => {
+    const w = field();
+    const squad = Array.from({ length: 6 }, (_, i) => add(w, 0, UT.Trooper, X, Y - 5 + i * 2));
+    const foe = calm(add(w, 1, UT.Trooper, X + 9));
+    foe.hp = 1;
+    squad.forEach((u) => (u.cooldown = SIM_HZ)); // time to aim, so that all six are ready in the same step
+    hold(w, ...squad);
+    hold(w, foe);
+    let shots = 0;
+    for (let i = 0; i < 3 * SIM_HZ; i++) {
+      w.events.length = 0;
+      w.step();
+      shots += w.events.filter((e) => e.t === 'shot').length;
+    }
+    expect(foe.alive).toBe(false);
+    expect(shots).toBe(1);
+  });
+
+  it('gives no army the first shot when both are ready in the same moment', () => {
+    const w = field();
+    let first = 0;
+    const rounds = 300;
+    for (let n = 0; n < rounds; n++) {
+      const [a, b] = [add(w, 0, UT.Trooper, X), add(w, 1, UT.Trooper, X + 9)];
+      a.hp = b.hp = 1;
+      a.cooldown = b.cooldown = SIM_HZ;
+      hold(w, a);
+      hold(w, b);
+      for (let i = 0; i < 3 * SIM_HZ && a.alive && b.alive; i++) w.step();
+      expect(a.alive).not.toBe(b.alive);
+      if (a.alive) first++;
+      w.killUnit(a.alive ? a : b, -1);
+    }
+    expect(first / rounds).toBeGreaterThan(0.4);
+    expect(first / rounds).toBeLessThan(0.6);
+  });
+});

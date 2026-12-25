@@ -1,8 +1,9 @@
 // Presses every hotkey in a live match and checks the game state each one should produce.
 // Usage: NODE_PATH=$(npm root -g) node tools/hotkeys.cjs [url]
 const { chromium } = require('playwright');
+const gameUrl = require('./game-url.cjs');
 (async () => {
-  const url = process.argv[2] || 'http://localhost:5173/?autostart=normal&nofog';
+  const url = gameUrl(process.argv[2] || 'http://localhost:5173/?autostart=normal&nofog');
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const errors = [];

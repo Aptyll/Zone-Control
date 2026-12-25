@@ -1,7 +1,7 @@
 import { CONTROLS, DT, EXPERT, GAME_SPEED, MAP, NUKE, SIGNAL, SIM_HZ, ST, STRUCT_STATS, TIPS, TRADE, UNIT_STATS, UT, type Difficulty, type Mode, type UnitType } from './config';
 import { Camera } from './render/camera';
 import { Effects, type FloatingText } from './render/effects';
-import type { OrderKind } from './render/feedback';
+import { FEEDBACK, type OrderKind } from './render/feedback';
 import { Minimap, type MinimapView } from './render/minimap';
 import { mySkins } from './collection/store';
 import { allMatches } from './profile/matches';
@@ -403,9 +403,15 @@ export class Game {
     const n = this.nukeRewards.find((r) => Math.hypot(r.x - x, r.y - y) <= NUKE.radius);
     if (!n) return false;
     n.sum += bounty;
-    n.label ??= this.effects.text(n.x, n.y, '', '#6fd3ff', 2, 1.8);
+    n.label ??= this.effects.text(n.x, n.y, '', FEEDBACK.reward.color, FEEDBACK.reward.nuke.size, FEEDBACK.reward.nuke.seconds);
     n.label.text = `+${n.sum}`;
     return true;
+  }
+
+  /** What somebody of the team earned with a bunker, a Howitzer, a Builder, a turret or a crystal. As in the original, partners see each other's. */
+  private showEarned(x: number, y: number, by: number, amount: number): void {
+    if (by < 0 || amount <= 0 || !this.world.allied(by, this.human)) return;
+    this.effects.text(x, y, `+${amount}`, TEAM[by], FEEDBACK.reward.team.size, FEEDBACK.reward.team.seconds);
   }
 
   private onEvent(ev: World['events'][number]): void {
@@ -418,8 +424,10 @@ export class Game {
     switch (ev.t) {
       case 'death': {
         if (my(ev.owner) && ev.type === UT.Builder && ev.killer >= 0) this.hud?.notice('Your Builder died. A new one comes free in a few seconds', 'warn', 'builderDied');
-        const paid = my(ev.killer) && ev.bounty > 0;
-        const counted = paid && UNIT_STATS[ev.type].supply > 0 && this.addNukeReward(ev.x, ev.y, ev.bounty);
+        const soldier = UNIT_STATS[ev.type].supply > 0;
+        if (!soldier) this.showEarned(ev.x, ev.y - 0.6, ev.killer, ev.bounty);
+        const paid = soldier && my(ev.killer) && ev.bounty > 0;
+        const counted = paid && this.addNukeReward(ev.x, ev.y, ev.bounty);
         if (!this.isVisibleAt(ev.x, ev.y)) break;
         const col = TEAM_LIGHT[ev.owner];
         const big = ev.type === UT.Howitzer;
@@ -431,7 +439,7 @@ export class Game {
           fx.burst(ev.x, ev.y, big ? 22 : 9, big ? 9 : 6, 0.55, big ? 0.45 : 0.3, col);
           fx.ring(ev.x, ev.y, 0.2, big ? 3 : 1.6, 0.35, col, 0.18);
         }
-        if (paid && !counted) fx.text(ev.x, ev.y - 0.6, `+${ev.bounty}`, '#6fd3ff', 0.9);
+        if (paid && !counted) fx.text(ev.x, ev.y - 0.6, `+${ev.bounty}`, FEEDBACK.reward.color, FEEDBACK.reward.soldier.size, FEEDBACK.reward.soldier.seconds);
         this.audio?.death(ev.type, this.spot(ev.x, ev.y));
         break;
       }
@@ -443,7 +451,7 @@ export class Game {
           fx.flash(ev.x, ev.y, ev.size * 3.5, 0.6, '#ffd9a0');
           fx.ring(ev.x, ev.y, ev.size, ev.size * 4, 0.8, col, 0.5);
         }
-        if (my(ev.killer) && ev.bounty > 0) fx.text(ev.x, ev.y, `+${ev.bounty}`, '#6fd3ff', 1.6, 1.6);
+        this.showEarned(ev.x, ev.y, ev.killer, ev.bounty);
         if (this.onScreen(ev.x, ev.y)) fx.shake = Math.min(1, fx.shake + 0.6);
         // everyone is told about a lost bunker, so everyone hears it. Other buildings only where the player can see
         if (ev.type === ST.Bunker) this.audio?.structDeath(true, this.spot(ev.x, ev.y, SPACE.farCollapse));
@@ -463,6 +471,7 @@ export class Game {
         break;
       }
       case 'hit':
+        if (!drawn && ev.instant && ev.splash <= 0) fx.shot(ev.owner, ev.type, ev.sx, ev.sy, ev.x, ev.y);
         // a Raider's charge going off at a building
         if (ev.type === UT.Raider && ev.struct && !ev.turret && this.isVisibleAt(ev.x, ev.y)) this.audio?.blast(this.spot(ev.x, ev.y), false);
         if (ev.splash > 0 && this.isVisibleAt(ev.x, ev.y)) {
@@ -486,10 +495,8 @@ export class Game {
         }
         break;
       case 'crystal':
-        if (my(ev.owner)) {
-          fx.text(ev.x, ev.y - 0.5, `+${ev.value}`, '#c8a6ff', 1.2, 1.4);
-          this.audio?.pickup();
-        }
+        this.showEarned(ev.x, ev.y - 0.5, ev.owner, ev.value);
+        if (my(ev.owner)) this.audio?.pickup();
         if (this.isVisibleAt(ev.x, ev.y)) fx.burst(ev.x, ev.y, 14, 6, 0.6, 0.3, '#e3d1ff');
         break;
       case 'built':
@@ -595,13 +602,12 @@ export class Game {
           fx.burst(ev.x, ev.y, 80, 18, 2.2, 0.9, '#ff6a3a');
         }
         if (this.onScreen(ev.x, ev.y)) fx.shake = Math.max(fx.shake, 1);
-        if (my(ev.owner)) {
-          this.hud?.notice(`Your nuke hit: ${ev.kills} ${ev.kills === 1 ? 'kill' : 'kills'}, +${ev.minerals} minerals`, 'good');
-          this.nukeRewards.push({ x: ev.x, y: ev.y, sum: 0, label: null });
-        } else {
-          this.hud?.notice(`${this.playerName(ev.owner)} used a nuke!`, this.world.allied(ev.owner, me) ? 'info' : 'bad');
-          this.pings.push({ x: ev.x, y: ev.y, age: 0, color: '#ff3030' });
-        }
+        if (this.world.allied(ev.owner, me)) {
+          const whose = my(ev.owner) ? 'Your' : `${this.playerName(ev.owner)}'s`;
+          this.hud?.notice(`${whose} nuke hit: ${ev.kills} ${ev.kills === 1 ? 'kill' : 'kills'}, +${ev.minerals} minerals`, 'good');
+        } else this.hud?.notice(`${this.playerName(ev.owner)} used a nuke!`, 'bad');
+        if (my(ev.owner)) this.nukeRewards.push({ x: ev.x, y: ev.y, sum: 0, label: null });
+        else this.pings.push({ x: ev.x, y: ev.y, age: 0, color: this.world.allied(ev.owner, me) ? TEAM[ev.owner] : '#ff3030' });
         this.audio?.nukeBlast(this.onScreen(ev.x, ev.y));
         break;
       case 'gameOver':

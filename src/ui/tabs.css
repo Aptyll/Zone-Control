@@ -1,5 +1,5 @@
 /* The groups above the selection panel (tabs.ts). Guide: docs/visuals/hud.md. */
-#tabs { position: absolute; left: 252px; right: 424px; bottom: 137px; display: flex; gap: 4px; pointer-events: none !important; }
+#tabs { position: absolute; left: 252px; right: 402px; bottom: 137px; display: flex; gap: 4px; pointer-events: none !important; }
 .tab {
   --text: 60px;
   position: relative; flex: none; display: grid; grid-template: 'key icon count' 19px 'key icon name' 15px / auto 26px var(--text); align-content: center; align-items: center; column-gap: 9px;

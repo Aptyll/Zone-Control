@@ -176,7 +176,7 @@ export class Projectile {
   srcElite = false;
   fromTurret = false; // a sentry turret's shot, which borrows the Trooper's type. For drawing only
   deployed = false; // fired by a deployed Howitzer
-  shooter = -1; // the Howitzer that fired it, which its own shell never hurts
+  shooter = -1; // the unit that fired it, or -1 for a sentry turret. A Howitzer's own shell never hurts it
   splash = 0;
   // Launch point and arc, for drawing shells that climb and fall. The simulation itself stays flat.
   sx = 0;
@@ -291,7 +291,8 @@ export type SimEvent =
   | { t: 'shot'; owner: number; type: UnitType; x: number; y: number; tx: number; ty: number; unit: number }
   | { t: 'siege'; owner: number; unit: number; x: number; y: number; deploy: boolean }
   /** `sx`, `sy`: where the shot came from. `target`: the unit or, with `struct`, the building it was aimed at, or -1. `turret`: a sentry turret fired it. */
-  | { t: 'hit'; x: number; y: number; splash: number; owner: number; type: UnitType; arc: boolean; sx: number; sy: number; target: number; struct: boolean; turret: boolean }
+  /** `instant`: it landed in the moment it was fired, so nothing was in the air. `unit`: who fired it, -1 for a sentry turret. */
+  | { t: 'hit'; x: number; y: number; splash: number; owner: number; type: UnitType; arc: boolean; sx: number; sy: number; target: number; struct: boolean; turret: boolean; unit: number; instant: boolean }
   | { t: 'death'; owner: number; type: UnitType; x: number; y: number; killer: number; bounty: number }
   | { t: 'structDeath'; owner: number; type: StructType; x: number; y: number; killer: number; bounty: number; size: number }
   | { t: 'crystal'; owner: number; x: number; y: number; value: number; kind: number }

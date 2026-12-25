@@ -2,6 +2,7 @@
 // Usage: node tools/forge-shot.cjs <url> <outDir> <scene> [w] [h] [dpr]
 // Scenes are in SCENES below. Start a server first: npx vite --port 5199
 const { chromium } = require('playwright');
+const gameUrl = require('./game-url.cjs');
 const fs = require('fs');
 const [url, out, scene, W = '1280', H = '800', D = '1'] = process.argv.slice(2);
 const ART = process.env.ART ? `art=${process.env.ART}&` : ''; // ART=forge films the old quarry
@@ -26,7 +27,7 @@ const SCENES = {
   p.on('console', (m) => { if (/error|warn/.test(m.type())) console.log(m.type(), m.text().slice(0, 600)); });
   p.on('pageerror', (e) => console.log('pageerror', e.message));
   await p.addInitScript(() => { let s = 7; Math.random = () => ((s = (s * 16807) % 2147483647) / 2147483647); });
-  await p.goto(`${url}/?${ART}renderer=three&autostart=easy&mode=ffa&nofog&seed=5`);
+  await p.goto(`${gameUrl(url)}?${ART}renderer=three&autostart=easy&mode=ffa&nofog&seed=5`);
   await p.waitForFunction(() => window.game?.view?.infantry && window.game.view.map.loaded, null, { timeout: 60000 });
   await p.mouse.move(+W / 2, +H / 2); // keep the pointer off the screen edge, which scrolls the camera
   await p.evaluate(({ setup, zoom, noHud }) => {

@@ -70,7 +70,7 @@ export interface UnitStats {
   supply: number;
   armor: number; // flat damage removed from every shot
   sight: number;
-  projectileSpeed: number;
+  projectileSpeed: number; // 0: hits the moment it is fired
   splash: number; // splash radius (0 = single target)
   blurb: string;
 }
@@ -79,13 +79,13 @@ export const UNIT_STATS: UnitStats[] = [
   {
     name: 'Trooper', plural: 'Troopers', hp: 200, cls: 'light', damage: 30, bonusLight: 0, bonusArmored: 0, shots: 1,
     range: 4.6 * U, speed: 2 * U, cooldown: 0.86, radius: 0.375 * U, bounty: 5, supply: 1, armor: 0, sight: 9 * U,
-    projectileSpeed: 110, splash: 0,
+    projectileSpeed: 0, splash: 0,
     blurb: 'Steady rifle infantry from outer ring bunkers.',
   },
   {
     name: 'Raider', plural: 'Raiders', hp: 250, cls: 'light', damage: 14, bonusLight: 7, bonusArmored: 0, shots: 2,
     range: 4.3 * U, speed: 2.5 * U, cooldown: 1.1, radius: 0.375 * U, bounty: 10, supply: 1, armor: 0, sight: 9 * U,
-    projectileSpeed: 110, splash: 0,
+    projectileSpeed: 0, splash: 0,
     blurb: 'Fast. Strong against Troopers and other Raiders. Throws charges at buildings.',
   },
   {
@@ -97,7 +97,7 @@ export const UNIT_STATS: UnitStats[] = [
   {
     name: 'Sniper', plural: 'Snipers', hp: 325, cls: 'none', damage: 50, bonusLight: 10, bonusArmored: 10, shots: 1,
     range: 5.2 * U, speed: 2.25 * U, cooldown: 1.5, radius: 0.375 * U, bounty: 15, supply: 1, armor: 0, sight: 11 * U,
-    projectileSpeed: 160, splash: 0,
+    projectileSpeed: 0, splash: 0,
     blurb: 'The best infantry: longest range and no weakness.',
   },
   {
@@ -129,7 +129,7 @@ export function statsOf(type: UnitType, elite: boolean): UnitStats {
 }
 
 /** Raiders swap their pistols for charges against buildings. */
-export const RAIDER_CHARGE = { damage: 125, eliteDamage: 150, cooldown: 1.95 };
+export const RAIDER_CHARGE = { damage: 125, eliteDamage: 150, cooldown: 1.95, projectileSpeed: 110 };
 
 // Which unit each ring's bunkers spawn (index = ring).
 export const RING_SPAWN: UnitType[] = [UT.Trooper, UT.Raider, UT.Brute, UT.Sniper];
@@ -191,7 +191,7 @@ export const SIEGE = {
   hullTurnRate: 2.6, // radians per second
   minTurnSpeed: 0.12, // share of full speed kept while the hull still has to swing around
   turretX: -0.42, // turret pivot along the hull axis, world units (matches the model)
-  /** Deployed shells hit the moment they are fired, like the original. */
+  /** Shells hit the moment they are fired, like the original. If not, the speeds and arcs below count. */
   instantShells: true,
   aimTolerance: 0.05, // the gun fires once it points this close to the target, radians
   mobile: { damage: 420, bonusMech: 0, range: 8 * U, minRange: 0, cooldown: 1.25, splash: 0, projectileSpeed: 90, turretRate: 5, muzzle: 2.1, muzzleHeight: 1.6, arc: 0 },
@@ -582,7 +582,7 @@ export type Mode = 'teams' | 'ffa';
 export interface ModeDef {
   /** Partners per team. Players are numbered team by team: 0 and 1 are the first pair, 2 and 3 the next. */
   teamSize: number;
-  /** Player colors and names. Partners get two shades of one hue, so a glance tells friend from enemy. */
+  /** Player colors and names. Partners get two shades of one hue, closer to each other than to any enemy, so a glance tells the teams apart. */
   colors: string[];
   names: string[];
   /** The same for the color-blind friendly setting. How they were picked: docs/design/settings.md. */
@@ -594,8 +594,8 @@ export interface ModeDef {
 export const MODES: Record<Mode, ModeDef> = {
   teams: {
     teamSize: 2,
-    colors: ['#38b6ff', '#6ff0f0', '#ff4a5a', '#ff8fc0', '#ffc53d', '#ff8a2b', '#4cff9a', '#b4e052'],
-    names: ['You', 'Aqua', 'Crimson', 'Rose', 'Amber', 'Copper', 'Jade', 'Olive'],
+    colors: ['#38b6ff', '#85e6ff', '#ff4a5a', '#f07ac0', '#ffc53d', '#ee9a14', '#4cff9a', '#76c640'],
+    names: ['You', 'Aqua', 'Crimson', 'Rose', 'Amber', 'Copper', 'Jade', 'Fern'],
     safeColors: ['#2e86ff', '#8482ca', '#f28365', '#c37a08', '#ffff7b', '#ffd70b', '#14fcff', '#58d8ed'],
     safeNames: ['You', 'Violet', 'Coral', 'Copper', 'Lemon', 'Gold', 'Aqua', 'Sky'],
   },
@@ -703,6 +703,23 @@ export const HISTORY = {
   minSeconds: 60, // a match left before this game time was a wrong click and is not saved
   keep: 1000, // matches
   keepDetails: 100, // the newest matches also keep their graph and scoreboard, about 10 KB each
+};
+
+/** How much a milestone on the profile takes (src/profile/milestones.ts). Whoever has reached one keeps it when these change. */
+export const MILESTONES = {
+  // in one match
+  army: 100, // soldiers at one time
+  nukeKills: 50, // with one nuke
+  kills: 1000,
+  buildings: 15,
+  fastMinutes: 15, // a win on Normal or Hard before this time on the match clock
+  // over all matches
+  streak: 3,
+  allBuildings: 100,
+  // two steps each
+  matches: [25, 100],
+  wins: [10, 50],
+  allKills: [25_000, 100_000],
 };
 
 // ---------------- Collection ----------------

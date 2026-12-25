@@ -2,8 +2,9 @@
 // Usage: npm run dev (or npm run preview), then node tools/audio-e2e.cjs [url] [folder for screenshots]
 const assert = require('assert');
 const { chromium } = require('playwright');
+const gameUrl = require('./game-url.cjs');
 
-const url = process.argv[2] || 'http://localhost:5173/';
+const url = gameUrl(process.argv[2]);
 const shots = process.argv[3];
 
 (async () => {

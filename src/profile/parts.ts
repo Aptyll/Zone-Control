@@ -6,7 +6,10 @@ import { icon } from '../ui/icons';
 import { portrait } from '../ui/portraits';
 import { armyShape, smallGraph } from './graph';
 import { allMatches, findMatch, matchDetails, onMatchesChange } from './matches';
+import { medal } from './medals';
+import type { Metal } from './milestones';
 import { onProfileChange, playerName } from './profile';
+import { milestonesOf } from './reached';
 import { mainSoldier } from './stats';
 import { MODE_NAMES, RESULT_NAMES, colorsOf, playerNames, rivals } from './text';
 
@@ -15,6 +18,7 @@ import { MODE_NAMES, RESULT_NAMES, colorsOf, playerNames, rivals } from './text'
 addPart('player', 10, (host) => {
   const draw = () => {
     host.innerHTML = `<div><b></b><small>Level ${playerLevel().level}</small></div>`;
+    host.dataset.tip = 'Your profile';
     host.querySelector('b')!.textContent = playerName();
     host.prepend(pictureEl(myPicture(), 40));
     host.classList.toggle('news', cratesWaiting() > 0);
@@ -37,14 +41,22 @@ addPart('home', 20, (host, { menu }) => {
   return onMatchesChange(draw);
 });
 
+const METALS: Metal[] = ['bronze', 'steel', 'gold'];
+const SHOWN = 3; // milestones on the end screen, the best ones first
+
 addPart('end', 10, (host, { game, menu }) => {
   game.recorder?.update(); // the match may have ended in this very frame
   const m = findMatch(game.recorder?.id ?? '');
   const d = m && matchDetails(m.id);
   if (!m || !d) return;
-  host.innerHTML = `<button class="end-match">${smallGraph(d, { colors: colorsOf(m), names: playerNames(m, d) }, 480, 72)}<span>Match details${icon('next')}</span></button>`;
-  host.querySelector('button')!.addEventListener('click', () => {
+  const best = milestonesOf(m.id).reverse().sort((a, b) => METALS.indexOf(b.metal) - METALS.indexOf(a.metal));
+  const more = best.length - SHOWN;
+  host.innerHTML = `${best.length ? `<div class="end-medals">${best.slice(0, SHOWN).map((x) => `<button data-tip="${x.goal}">${medal(x, 46)}<span><b>${x.name}</b><small>${x.goal}</small></span></button>`).join('')}
+    ${more > 0 ? `<button class="more">+${more}</button>` : ''}</div>` : ''}<button class="end-match">${smallGraph(d, { colors: colorsOf(m), names: playerNames(m, d) }, 480, 72)}<span>Match details${icon('next')}</span></button>`;
+  const open = (page: string, arg: string) => () => {
     game.audio?.click();
-    menu.open('match', m.id);
-  });
+    menu.open(page, arg);
+  };
+  host.querySelector('.end-match')!.addEventListener('click', open('match', m.id));
+  host.querySelectorAll('.end-medals button').forEach((b) => b.addEventListener('click', open('profile', 'milestones')));
 });
