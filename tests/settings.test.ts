@@ -72,6 +72,14 @@ describe('settings', () => {
     expect(scaleFor('auto', 2560, 1300)).toBe(1.25);
     expect(scaleFor('1.5', 1280, 700)).toBeCloseTo(1.25);
   });
+
+  it('rounds what lines hang on to whole pixels of the screen', async () => {
+    const { wholeDots } = await import('../src/settings/uiScale');
+    // [pixels of the HUD, screen pixels in one of them, screen pixels that it fills]
+    for (const [px, dots, fills] of [[1, 1, 1], [2, 0.85, 2], [76, 0.85, 65], [1, 1.25, 1], [2, 1.7, 3], [1, 0.4, 1], [148, 2.5, 370]]) {
+      expect(wholeDots(px, dots) * dots, `${px} at ${dots}`).toBeCloseTo(fills);
+    }
+  });
 });
 
 describe('hotkeys', () => {

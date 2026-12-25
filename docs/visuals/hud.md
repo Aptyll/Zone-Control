@@ -26,7 +26,7 @@ The HUD is made of the same things as the arena floor: slabs of dim gray, black 
 
 `.slab` in `src/style.css` is what the match console is made of: tabs, blocks of the selection panel, orders, the minimap, tips, the card at the mouse, the controls of a replay. (Agreed with the look of the board on 2026-12-25, so both are the same material.)
 
-- **One slab is one thing.** Every slab brings its own black edge. Side by side, two edges make one seam, as wide as the gaps between tiles. So there is never a frame around a group, or a slab on a slab.
+- **One slab is one thing.** Every slab brings its own dark edge. Side by side, two edges make one seam, two pixels wide. So there is never a frame around a group, or a slab on a slab. (The seams were four pixels of black until 2026-12-25, like the gaps between tiles, and the lines between things were louder than the things.)
 - **A group ends in cut corners.** Name them on the element: `data-cut="tl tr br bl"`, or `cutCorners` in `src/ui/parts.ts`. Only the corners of a group that reach out into the battlefield are cut, always by `--cut`. What stands on the edge of the screen is square there.
 - **The console stands on the lower edge of the screen**, like the original's, and minimap, tips and orders all end at the same height. Before that every part floated a few pixels above the edge and ended somewhere else, and four near misses side by side looked like four accidents. The sizes are the first lines of `src/style.css`: `--foot` puts the black edge of a slab just outside the screen, `--map` is three orders high, and `--panel` with `--tab` is what is left below a tip.
 - **What can be pressed is lighter than what only tells you something.** Tabs, orders and the partner's buttons are raised and light, the clock and the blocks of the selection panel lie deeper and are darker. A new player has to see where to click before reading a word.
@@ -37,6 +37,15 @@ The HUD is made of the same things as the arena floor: slabs of dim gray, black 
 - **Slabs lie a little above the board and cast a soft shadow** (`--lift`) to the right, where the shadows of the soldiers fall too. A slab cuts off all that is outside its shape, so the shadow is an element of its own below the whole HUD (`.lift` and the rules beside it in `src/style.css`). It is painted once: without a graphics card it takes about 0.5 ms per frame, and the same shadow as a filter on the whole console took 3.8 ms **[Measured]**. News and lids, which are small and come and go, have a filter.
 - **No shade behind the console.** It was tried with a strong shade, a weak one and none, on a busy fight: the slabs stand out by themselves, and the battlefield keeps its light down to the lower edge of the screen.
 - **Colors.** The HUD uses quieter player colors than the battlefield (`TEAM_HUD` in `src/render/palette.ts`), because its surfaces are larger. The minimap's are in between (`S.player`). Words are thin and lose their color first, so names and scores have a fuller set (`TEAM_INK`). Icons are pale gray, whoever plays. Good, warning and bad are `--good`, `--warn` and `--bad`, and `--alarm` is the red face of a slab in trouble: a cold, deep red, because the lighter one turned brown on the dark slabs and looked like rust.
+
+### Sharp lines
+
+The HUD gets smaller in small windows and larger on large screens (`--ui`). It used to be drawn at one size and then scaled like a picture, so on a laptop every line of two pixels became 1.7 blurred ones. Now `src/settings/uiScale.ts` gives it `zoom`, which lays it out at its real size, and rounds everything that lines hang on to **whole pixels of the screen**: `--half`, `--thin`, `--thick`, `--cut`, `--cell`, `--unit`, `--panel`, `--tab` and `--ledge` (`EDGES`). So:
+
+- Take the thickness of a line and the size of a block from these variables. A `1px` of its own is blurred again at 0.85 or 1.25.
+- `--dot` is one pixel of the screen and `--room` the width of the HUD, both in HUD pixels.
+- **Two traps** in other browsers, found by looking at Firefox and Safari's engine. A length that is registered with `@property` counts the zoom twice there, so do not register one. And Safari's engine compares the conditions of a container (`@container`) with the wrong size when that container's own width is a percentage or comes from a grid, so give it a width in pixels.
+- Browsers that cannot do this get the scaled picture as before (`canZoom` tries it out).
 
 ## Motion
 
@@ -249,4 +258,4 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 
 ## Checking a change
 
-`HUD=1 node tools/arena-shot.cjs http://localhost:5199 out start pause help end lost army builder bunkercard upgrades`, with `MODE=teams` for four pairs and `W=1280 H=720` for a small window. Look at it in Firefox and in Safari's engine too: `tools/other-browsers.mjs` opens both. The full screens tighten below 880 pixels of height and again below 700, so that the main button stays in view.
+`HUD=1 node tools/arena-shot.cjs http://localhost:5199 out start pause help end lost army builder bunkercard upgrades`, with `MODE=teams` for four pairs and `W=1280 H=720` for a small window. Look at it in Firefox and in Safari's engine too: `tools/other-browsers.mjs` opens both. And look at it at several sizes, because the HUD is scaled: 1366 by 768 (0.85), 1600 by 900 (1), 2560 by 1440 (1.25) and the smallest one, 816 by 600. The full screens tighten below 880 pixels of height and again below 700, so that the main button stays in view.

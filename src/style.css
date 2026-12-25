@@ -16,18 +16,24 @@
   --plate: #1c2024;
   --key: #282d33;
   --key-hover: #353b43;
-  --seam: #050608;
-  /* half a seam, see .slab */
-  --half: 2px;
-  --cut: 10px;
+  --seam: #090b0d;
+  /* the smallest words. In a small HUD they shrink less than the rest. The other sizes are 24, 20 and 16 */
+  --small: 13px;
   /* how the HUD moves: under the mouse, a key that comes back up, something that arrives. Guide: docs/visuals/hud.md#motion */
   --quick: 0.08s;
   --settle: 0.14s;
   --arrive: 0.22s;
   --ease: cubic-bezier(0.2, 0.75, 0.25, 1);
-  /* the grid of the console: an order takes one cell. For the rest see --u below */
-  --cell: 76px;
+  /*
+   * What edges and lines hang on. Plain numbers here, because uiScale.ts rounds them for #hud to whole pixels of the screen.
+   * --half is half a seam (see .slab), --thin an edge of light, --thick a line that says something, --cut a cut corner.
+   * An order takes one cell, a tab one unit (--u), and the clock stands on a ledge above the minimap.
+   */
+  --half: 1px; --thin: 1px; --thick: 2px; --cut: 10px;
+  --cell: 76px; --unit: 148px; --panel: 128px; --tab: 44px; --ledge: 32px;
   --tabs: 4;
+  /* one pixel of the screen, and how wide the HUD is: both from uiScale.ts */
+  --dot: 1px; --room: 1920px;
   --line: #343a42;
   --line-strong: #59626e;
   --text: #dde3ea;
@@ -37,14 +43,6 @@
   --accent: var(--you);
   --you-dim: color-mix(in srgb, var(--you) 45%, #14171b);
   --you-fill: color-mix(in srgb, var(--you) 20%, #1c2024);
-  /* the console stands on the lower edge of the screen, so there the black edge of its slabs is outside */
-  --foot: calc(-1 * var(--half));
-  /* the minimap and three rows of orders are equally high. The selection panel and the tabs on it are lower */
-  --map: calc(3 * var(--cell));
-  --panel: 128px;
-  --tab: 44px;
-  /* what it covers in the middle: up to the upper edge of the tabs */
-  --console: calc(var(--foot) + var(--panel) + var(--tab));
   /* height of the resources at the top right; the scoreboard hangs below them */
   --res-h: 28px;
   --ui: 1;
@@ -76,7 +74,16 @@ canvas#game { position: fixed; inset: 0; display: block; cursor: default; }
 #hud {
   position: fixed; left: 0; top: 0; width: calc(100% / var(--ui)); height: calc(100% / var(--ui)); transform: scale(var(--ui)); transform-origin: 0 0;
   container: hud / size; pointer-events: none;
+  --small: clamp(13px, 12px / var(--ui), 14px);
+  /* the console stands on the lower edge of the screen, so there the black edge of its slabs is outside */
+  --foot: calc(-1 * var(--half));
+  /* the minimap and three rows of orders are equally high. The selection panel and the tabs on it are lower */
+  --map: calc(3 * var(--cell));
+  /* what it covers in the middle: up to the upper edge of the tabs */
+  --console: calc(var(--foot) + var(--panel) + var(--tab));
 }
+/* laid out at its real size, not scaled as a picture, so that every line is sharp. uiScale.ts says whether the browser can, and how wide and high it is */
+#hud.zooms { transform: none; zoom: var(--ui); }
 #hud > * { pointer-events: auto; }
 /* without screen shake, which is off from the start for people whose system asks for less motion, everything is in its place at once */
 #hud.calm *, #hud.calm *::before, #hud.calm *::after { animation-duration: 1ms !important; animation-delay: 0s !important; transition-duration: 1ms !important; }
@@ -91,13 +98,15 @@ canvas#game { position: fixed; inset: 0; display: block; cursor: default; }
 /* how far the inlaid line has come, both ways round */
 @property --drawn { syntax: '<angle>'; inherits: true; initial-value: 180deg; }
 /* The rest of the grid: a tab, and a block of the selection panel below it, are one unit wide. All of them end before the orders. */
-@property --u { syntax: '<length>'; inherits: true; initial-value: 148px; }
 #hud > * {
-  --u: min(148px, (100cqw - 12px - 2 * var(--foot) - var(--map) - 5 * var(--cell)) / var(--tabs));
+  --fits: min(var(--unit), (var(--room) - 12px - 2 * var(--foot) - var(--map) - 5 * var(--cell)) / var(--tabs));
+  --u: var(--fits);
   /* tabs, selection panel and what the console says: the left edge, right beside the minimap, and the width they share */
   --block: calc(var(--foot) + var(--map));
   --wide: calc(var(--tabs) * var(--u));
 }
+/* in whole pixels of the screen, too */
+@supports (width: round(5px, 2px)) { #hud > * { --u: round(var(--fits), var(--dot)); } }
 /*
  * What the console is made of: slabs with black edges, lit from the upper left like the tiles. Side by side, two edges make
  * one seam. Where a group of slabs ends, its corners are cut at 45 degrees: --tl, --tr, --br and --bl say by how much, and
@@ -116,7 +125,7 @@ canvas#game { position: fixed; inset: 0; display: block; cursor: default; }
   clip-path: polygon(var(--tl) 0, calc(100% - var(--tr)) 0, 100% var(--tr), 100% calc(100% - var(--br)), calc(100% - var(--br)) 100%, var(--bl) 100%, 0 calc(100% - var(--bl)), 0 var(--tl));
 }
 .slab::before {
-  content: ''; z-index: -1; pointer-events: none; box-shadow: inset 1px 1px 0 var(--hi), inset -1px -1px 0 var(--lo);
+  content: ''; z-index: -1; pointer-events: none; box-shadow: inset var(--thin) var(--thin) 0 var(--hi), inset calc(-1 * var(--thin)) calc(-1 * var(--thin)) 0 var(--lo);
   /* the cut corners have an edge, too */
   background:
     linear-gradient(135deg, rgba(255, 255, 255, 0.16) calc(var(--tl) * 0.707 + 1px), transparent 0) 0 0 / calc(var(--tl) + 2px) calc(var(--tl) + 2px) no-repeat,
@@ -137,8 +146,8 @@ canvas#game { position: fixed; inset: 0; display: block; cursor: default; }
 :is(#low, #notices, #bought) { filter: drop-shadow(var(--lift)); }
 /* the inlaid line: a ring that follows the cut corners. --ring is its paint */
 .slab::after {
-  content: ''; position: absolute; inset: calc(var(--half) + 2px); z-index: 1; pointer-events: none; background: var(--ring, none);
-  --w: 2px;
+  content: ''; position: absolute; inset: calc(var(--half) + var(--thick)); z-index: 1; pointer-events: none; background: var(--ring, none);
+  --w: var(--thick);
   --a: max(0px, var(--tl) - 1.2px); --b: max(0px, var(--tr) - 1.2px); --c: max(0px, var(--br) - 1.2px); --d: max(0px, var(--bl) - 1.2px);
   --e: calc(var(--w) + max(0px, var(--a) - 1.2px)); --f: calc(var(--w) + max(0px, var(--b) - 1.2px)); --g: calc(var(--w) + max(0px, var(--c) - 1.2px)); --h: calc(var(--w) + max(0px, var(--d) - 1.2px));
   clip-path: polygon(evenodd,
@@ -172,14 +181,14 @@ button.slab.words { display: flex; align-items: center; justify-content: center;
 /* The bottom console, laid out like the original's: map, selection, 5 x 3 command card. */
 /* No bar and no shade: slabs on the battlefield. Its height is what they cover in the middle, and the camera centers above that. */
 #console { position: absolute; left: 0; right: 0; bottom: 0; height: var(--console); pointer-events: none !important; }
-#minimap-wrap { position: absolute; z-index: 1; left: var(--foot); bottom: var(--foot); padding: 4px; line-height: 0; }
+#minimap-wrap { position: absolute; z-index: 1; left: var(--foot); bottom: var(--foot); box-sizing: border-box; width: var(--map); height: var(--map); padding: calc(var(--half) + var(--thin)); line-height: 0; }
 /* a tip or help with an order lies on the tabs, right beside its corner (#low in news.css) */
 #hud.lid #minimap-wrap { --tr: 0px; }
 /* the clock and the signals stand on the minimap */
 #mapbar { position: absolute; left: var(--foot); bottom: calc(var(--foot) + var(--map)); display: flex; }
 #mapbar > :last-child, #mapbar > :has(+ [hidden]) { --tr: var(--cut); }
-#clockbar { display: grid; place-items: center; width: 84px; height: 32px; }
-#minimap { cursor: crosshair; }
+#clockbar { display: grid; place-items: center; width: 84px; height: var(--ledge); }
+#minimap { width: 100%; height: 100%; cursor: crosshair; }
 
 /* ---------- HUD ---------- */
 kbd {
