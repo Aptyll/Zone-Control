@@ -66,9 +66,9 @@ export class TypeLayer {
   private skin = new InstancedBufferAttribute(new Float32Array(CAP), 1).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
   private mat = new InstancedBufferAttribute(this.m, 16).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
 
-  constructor(readonly type: number, readonly asset: UnitAsset, private calmShare = 1) {
+  constructor(readonly type: number, readonly asset: UnitAsset, ownSteel = 0) {
     asset.lods.forEach((geo, lod) => {
-      const um = unitMaterial(type, asset, lod);
+      const um = unitMaterial(type, asset, lod, ownSteel);
       geo.setAttribute('iPose', this.pose);
       geo.setAttribute('iBlend', this.blend);
       geo.setAttribute('iMotion', this.motion);
@@ -160,7 +160,7 @@ export class TypeLayer {
       this.mats[i].teamGain.value = teamGain;
       this.mats[i].far.value = far;
       this.mats[i].tint.value = tint;
-      this.mats[i].calm.value = quiet * this.calmShare;
+      this.mats[i].calm.value = quiet;
     });
   }
 }

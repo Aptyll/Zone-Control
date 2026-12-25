@@ -9,23 +9,27 @@ Try one on your whole army in the real game: add `?wear=ivory` to the address, o
 1. **The paint belongs to the team.** A finish may change the bare metal, the trim, the joints, how shiny the paint is, and lay a pattern of lighter and darker paint over it. It never changes the hue of the paint.
 2. **The shape stays**, for a finish: same models, same animations. A special skin has its own shape within the limits [below](#special-skins).
 3. **No glow**, like on every unit.
-4. **Never harder to see than the standard look.** Dark plates make up for it with pale joints and trim. Large parts stay nearly grey, because a colorful metal looks like another team's paint from far away. The smaller units are on screen, the more of the standard look comes back (`CALM`), and on the whole board every skin looks like the standard one.
+4. **Never harder to see than the standard look.** Dark plates make up for it with pale joints and trim. Large parts stay nearly grey, because a colorful metal looks like another team's paint from far away. At play zoom a finish gets quieter together with the standard look ([forge-units.md](forge-units.md#calm-at-play-zoom)), but in its own colors (`QUIET`): pale surfaces lose light and dark ones take some team color, so bronze stays bronze and black does not sink into the floor. Farther away more and more of the standard look comes back (`CALM`), and on the whole board every skin looks like the standard one.
 5. **Computers wear the standard look**, and so does everybody without a choice.
 
 ## Check them
 
 ```
 npx vite --port 5199 &
-node tools/skins/check.cjs http://localhost:5199          # about a minute; one zoom, such as 14, takes 25 s
+node tools/skins/check.cjs http://localhost:5199          # about three minutes; one zoom, such as 14, takes 25 s
 ```
+
+Run it for a new skin, and also after every change to the standard units, their shading, the light or the team colors, because skins are measured against those. When the standard soldiers got darker at play zoom on 2026-12-25, pale skins that nobody had touched failed.
 
 It draws every skin on every unit in every team color at the size and angle of a match, and compares them with the standard looks, in colors that weigh differences about as the eye does (OKLab):
 
 | Number | Meaning | Limit |
 | --- | --- | --- |
 | team | Distance to the own standard color, next to the distance to the nearest opponent's. At 1 it would be mistaken for that opponent. | 0.8 |
-| type | The same for the outline of the unit type. | 0.8 |
-| contrast | How much the unit stands out from the floor, next to the standard look. | 0.85, and 0.75 close up |
+| type | The same for the unit type, by where on the unit it is bright. | 0.8, and 0.9 above zoom 24, where the outline says it too |
+| contrast | How much the unit stands out from the floor, next to the standard look. | 0.85, and 0.75 above zoom 16 |
+
+A match starts at zoom 14 for every 720 pixels of window height: 21 on a 1080p monitor and 28 on a 1440p one. At the end the check names the skins that are closest to the standard look. They are safe, but a skin that nobody can see is no reward.
 
 These limits are our choice; the real test is people playing. Partners wear two shades of one color, so the check does not tell them apart.
 
@@ -33,7 +37,7 @@ These limits are our choice; the real test is people playing. Partners wear two 
 
 ## How it works
 
-Skins cost no draw calls, because the units of one type stay in one layer. Each unit carries the number of its finish (`iSkin`), and `dress()` in the unit's shader (`dress.ts`) repaints it from a small table. It reads off the baked textures what a spot is made of (plate, trim, joint or paint), so scratches, dirt and baked shadows all stay. The `Baked` numbers there describe the textures of a model, and were measured from them.
+Skins cost no draw calls, because the units of one type stay in one layer. Each unit carries the number of its finish (`iSkin`), and `dress()` in the unit's shader (`dress.ts`) repaints it from a small table. It reads off the baked textures what a spot is made of (plate, trim, joint or paint), so scratches, dirt and baked shadows all stay. The `Baked` numbers there describe the textures of a model, and were measured from them. After a model was exported again, `python3 tools/skins/baked.py HEAD~1` says how far they moved.
 
 Patterns are laid on from the side a surface faces, in the pose the model was built in, so they stick to the armor and need no new textures. They come from one file of 200 KB, which only loads when somebody wears a pattern.
 
@@ -63,7 +67,16 @@ The simulation knows nothing of it, so it must never look like anything else tha
 
 How it is drawn: every special skin that somebody wears is one more layer of units, with the shaders, the movements and the instance data of its unit. That is two draw calls, one of them for shadows. Its files, about 1.6 MB for each, are only downloaded when a player in the match wears it or somebody looks at it. Until they are here, and if they never come, the units wear the standard look. The studio waits for them: a picture stays empty, the crate does not fall yet, and on the Collection page the unit keeps its old look a moment longer.
 
-Measured for the Knight: team at most 0.33, type at most 0.55, contrast at least 0.87, at zoom 11, 14 and 22. In the heavy scene (`WEAR=knight node tools/perf-scene.cjs`, zoom 14, 730 units, all four armies in Knight armor) 42 draw calls and 3 ms of script for the view, the same as without, and 12% more triangles. For the Knight Raider: team at most 0.25, type at most 0.50, contrast at least 1.04, and in the same scene the same number of draw calls and 3% more triangles. For the Knight Brute: team at most 0.44, type at most 0.65, contrast at least 0.93, the same number of draw calls, and 3 to 6% more triangles. For the Knight Sniper, at zoom 11 to 22 in the light of the lamp behind the board: team at most 0.19, type at most 0.64, contrast at least 0.92, the same number of draw calls, and 3 to 5% more triangles. Not measured on a real graphics card.
+Measured on 2026-12-25 with the check above at zoom 11, 14, 22 and 28, and in the heavy scene (`WEAR=knight node tools/perf-scene.cjs`, zoom 14, 730 units, all four armies in Knight armor):
+
+| | Team, at most | Type, at most | Contrast, at least | More triangles |
+| --- | --- | --- | --- | --- |
+| Knight Trooper | 0.23 | 0.46 | 0.91 | 12% |
+| Knight Raider | 0.40 | 0.34 | 1.06 | 3% |
+| Knight Brute | 0.51 | 0.52 | 0.94 | 3 to 6% |
+| Knight Sniper | 0.20 | 0.62 | 0.97 | 3 to 5% |
+
+Draw calls (42) and script time (3 ms for the view) stay the same as without. Not measured on a real graphics card. At play zoom a special skin keeps the color of its metal and most of its light (`FORGE_UNITS.calm.shapes`), and takes as much team color on top as the standard units.
 
 ### Add a special skin
 

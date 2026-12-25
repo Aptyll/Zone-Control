@@ -49,6 +49,17 @@ export interface Finish {
  */
 export const CALM = { from: 26, to: 9, amount: 0.55 };
 
+/**
+ * At play zoom pale metal and pale lines make a crowd restless, so finishes calm down together with the standard look
+ * (`calm` in units/style.ts), but in their own colors: bronze stays bronze.
+ * `dim`: how much light a surface loses, the paler the more. `cover`: how far dark metal that faces up turns to the team
+ * color, so that a black soldier does not sink into the floor; metal as light as `dark` keeps its color. `lines`: how
+ * much of the lines inlaid into the paint is left.
+ * `howitzer`: `dimmed` is how much of the dimming of its hull and gun a finish takes, because a light hull dimmed like the
+ * standard one is as bright as the floor, and `turret` how far the metal of the turret turns to the team color.
+ */
+export const QUIET = { dim: 1, cover: 0.22, dark: 0.15, lines: 0.75, howitzer: { dimmed: 0.5, turret: 0.6 } };
+
 const s = (color: string, rough: number, metal: number): Surface => ({ color, rough, metal });
 
 const DARK_CLOTH = s('#33353a', 0.85, 0);

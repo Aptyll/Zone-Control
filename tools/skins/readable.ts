@@ -23,6 +23,8 @@ export interface Row {
   looksLike: string;
   /** How much it stands out from the floor, next to the standard look. */
   contrast: number;
+  /** How different it looks from the standard look, per spot of the unit. Low: nobody sees that it is a skin. */
+  own: number;
 }
 
 export interface Report {
@@ -83,6 +85,19 @@ const apart = (a: ArrayLike<number>, b: ArrayLike<number>): number => {
   return Math.sqrt(s);
 };
 
+/** Average difference in color between two pictures of a unit, over the spots where either of them covers the floor. */
+function differs(a: Cell, b: Cell): number {
+  let sum = 0;
+  let n = 0;
+  for (let o = 0; o < a.px.length; o += 3) {
+    const covers = (c: Cell) => Math.abs(c.px[o] - c.floor[o]) + Math.abs(c.px[o + 1] - c.floor[o + 1]) + Math.abs(c.px[o + 2] - c.floor[o + 2]) >= 6;
+    if (!covers(a) && !covers(b)) continue;
+    sum += apart(lab(linear[a.px[o]], linear[a.px[o + 1]], linear[a.px[o + 2]]), lab(linear[b.px[o]], linear[b.px[o + 1]], linear[b.px[o + 2]]));
+    n++;
+  }
+  return n ? sum / n : 0;
+}
+
 /** `mates`: how many players in a row share a team. Partners wear two shades of one color, so they are not told apart here. */
 export function compare(cells: Cell[], teams: readonly string[], mates: number): Row[] {
   const seen = cells.map(see);
@@ -100,12 +115,13 @@ export function compare(cells: Cell[], teams: readonly string[], mates: number):
     const otherTeam = nearest(same.filter((o) => o.cell.unit === unit && Math.floor(o.cell.team / mates) !== Math.floor(team / mates)), byPaint);
     const otherType = nearest(same.filter((o) => o.cell.unit !== unit && o.cell.team === team), byShape);
     const key = `${unit} ${finish}`;
-    const row = rows.get(key) ?? { unit, finish, team: 0, mistakenFor: '', type: 0, looksLike: '', contrast: Infinity };
+    const row = rows.get(key) ?? { unit, finish, team: 0, mistakenFor: '', type: 0, looksLike: '', contrast: Infinity, own: 0 };
     const t = byPaint(own) / byPaint(otherTeam);
     if (t > row.team) Object.assign(row, { team: t, mistakenFor: `${teams[team]} like ${teams[otherTeam.cell.team]}` });
     const y = byShape(own) / byShape(otherType);
     if (y > row.type) Object.assign(row, { type: y, looksLike: otherType.cell.unit });
     row.contrast = Math.min(row.contrast, s.contrast / own.contrast);
+    row.own += differs(s.cell, own.cell) / (teams.length * 2);
     rows.set(key, row);
   }
   return [...rows.values()];

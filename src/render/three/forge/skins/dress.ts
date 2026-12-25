@@ -2,7 +2,8 @@ import {
   Color, DataArrayTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, NoColorSpace, RGBAFormat, RepeatWrapping, UnsignedByteType, type IUniform,
 } from 'three';
 import { forgeUrl } from '../files';
-import { CALM, FINISHES, FINISH_ROWS, PATTERNS, type Finish, type Print, type Surface } from './finishes';
+import { FORGE_UNITS } from '../units/style';
+import { CALM, FINISHES, FINISH_ROWS, PATTERNS, QUIET, type Finish, type Print, type Surface } from './finishes';
 
 /** Everything the graphics card needs to paint skins, shared by all unit materials. */
 
@@ -121,7 +122,7 @@ interface Baked {
 
 const SOLDIER: Baked = { plateMetal: [0.1, 0.24], plateLight: [-2, -1], trimLight: [0.26, 0.44], light: [0.205, 0.45, 0.057, 0.48], rough: [0.4, 0.55, 0.8, 0.62] };
 /** Its plates are painted dark grey, with bare steel only at the edges, and its running gear is darker still. */
-const HOWITZER: Baked = { plateMetal: [0.03, 0.08], plateLight: [0.05, 0.085], trimLight: [0.2, 0.34], light: [0.112, 0.45, 0.037, 0.315], rough: [0.55, 0.52, 0.7, 0.52] };
+const HOWITZER: Baked = { plateMetal: [0.03, 0.08], plateLight: [0.05, 0.085], trimLight: [0.2, 0.34], light: [0.112, 0.45, 0.037, 0.322], rough: [0.55, 0.52, 0.7, 0.51] };
 
 /** `vSkin` is a row of the finish table, `vBind` the point on the unit in its rest pose. */
 export const DRESS_VERTEX = /* glsl */ `
@@ -135,6 +136,7 @@ const vec = (v: readonly number[]) => `vec${v.length}(${v.map((x) => x.toFixed(3
  * dress() turns the baked standard look of one point into the look of a skin. Which material a point is made of is
  * read from the baked maps, so every light, scratch and shadow painted into them stays.
  * bumpNormal() tilts a normal by a bump map; the models need no tangents, because it reads them off the screen.
+ * The material has to declare `uQuiet` and the functions of `CALM` in units/style.ts before this.
  */
 const dressFragment = (b: Baked) => /* glsl */ `
   precision highp sampler2DArray;
@@ -169,9 +171,10 @@ const dressFragment = (b: Baked) => /* glsl */ `
     at = at * p.y + 0.5;
     return textureGrad(uPattern, vec3(at, p.x), ax * p.y, ay * p.y);
   }
-  void dress(inout Coat c, vec3 baked, vec3 dx, vec3 dy) {
+  /** team is the color of the paint, up whether this point faces up, turret whether it is on the turret of a Howitzer. */
+  void dress(inout Coat c, vec3 baked, vec3 team, float up, float turret, vec3 dx, vec3 dy) {
     Coat plain = c;
-    float light = dot(baked, vec3(0.3, 0.55, 0.15));
+    float light = lightOf(baked);
     float bare = 1.0 - c.paint;
     float plate = smoothstep(${b.plateMetal[0].toFixed(3)}, ${b.plateMetal[1].toFixed(3)}, c.metal) * smoothstep(${b.plateLight[0].toFixed(3)}, ${b.plateLight[1].toFixed(3)}, light) * bare;
     float trim = smoothstep(${b.trimLight[0].toFixed(3)}, ${b.trimLight[1].toFixed(3)}, light) * (bare - plate);
@@ -191,14 +194,17 @@ const dressFragment = (b: Baked) => /* glsl */ `
       float shade = 1.0 + (p.b * 2.0 - 1.0) * what.z * covers;
       if (painted) c.shade = shade;
       else c.bare *= shade;
-      c.tilt = (p.rg * 2.0 - 1.0) * (painted ? coat.z : coat.w) * covers;
-      float line = p.a * what.w * covers;
+      c.tilt = (p.rg * 2.0 - 1.0) * (painted ? coat.z : coat.w) * covers * mix(1.0, ${FORGE_UNITS.calm.relief.toFixed(3)}, uQuiet);
+      float line = p.a * what.w * covers * (painted ? mix(1.0, ${QUIET.lines.toFixed(3)}, uQuiet) : 1.0);
       vec4 fi = finish(3);
       c.bare = mix(c.bare, fi.rgb * mix(1.0, light / (painted ? BAKED_LIGHT.w : BAKED_LIGHT.x), 0.6), line);
       c.rough = mix(c.rough, fi.a, line);
       c.metal = mix(c.metal, metal.w, line);
       c.paint *= 1.0 - line;
     }
+    float glare = lightOf(c.bare);
+    float cover = up * max(${QUIET.cover.toFixed(3)} * max(0.0, 1.0 - glare / ${QUIET.dark.toFixed(3)}), turret * ${QUIET.howitzer.turret.toFixed(3)});
+    c.bare = calmed(c.bare, c.bare / (1.0 + ${QUIET.dim.toFixed(3)} * glare), team * (1.0 - c.paint), cover, uQuiet);
     c.bare = mix(c.bare, plain.bare, uCalm);
     c.paint = mix(c.paint, plain.paint, uCalm);
     c.rough = mix(c.rough, plain.rough, uCalm);
