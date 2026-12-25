@@ -33,7 +33,7 @@ export class RigLayer extends PieceLayer {
   private used = 1;
   private m = new Matrix4();
 
-  constructor(private plan: Blueprint, symbols: Texture, capacity: number) {
+  constructor(private plan: Blueprint, private symbols: Texture, capacity: number) {
     const width = plan.order.length * 3;
     const data = new Float32Array(width * (capacity + 1) * 4);
     const rows = new DataTexture(data, width, capacity + 1, RGBAFormat, FloatType);
@@ -78,6 +78,11 @@ export class RigLayer extends PieceLayer {
     };
     m.customProgramCacheKey = () => 'arena-rig';
     return m;
+  }
+
+  /** Another material for the same buildings, for a layer that shows them in its own way. */
+  paint(): MeshStandardMaterial {
+    return RigLayer.material(this.symbols, this.rows);
   }
 
   begin(): void {
