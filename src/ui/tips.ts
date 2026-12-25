@@ -177,7 +177,7 @@ export const TIP_LIST: TipDef[] = [
     id: 'levels', seconds: 30, glow: '[data-tab="4"], #cmdcard [data-up="weapons"], #cmdcard [data-up="armor"]',
     ready: (c) => c.w.players[c.me].bunkerCount >= 2 && soldierLevels(c) < c.w.players[c.me].bunkerCount * TIPS.levelsPerBunker && minerals(c) >= c.w.upgradeCostFor(c.me, 'weapons'),
     done: (c) => soldierLevels(c) >= c.w.players[c.me].bunkerCount * TIPS.levelsPerBunker,
-    text: () => 'More soldiers now, so upgrades are worth more: each one makes <b>all of them</b> stronger. Press {upgrades} and buy a few levels after every new bunker, {up-weapons} and {up-armor} first.',
+    text: () => 'Another bunker means more soldiers, and each upgrade makes <b>all of them</b> stronger. Press {upgrades} and buy a few levels after every new bunker: first {up-weapons} Weapons and {up-armor} Armor.',
   },
   {
     id: 'elite', seconds: 20,

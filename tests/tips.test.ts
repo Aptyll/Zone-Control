@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MODES, NUKE, ST, STRUCT_STATS, UPGRADES, UT } from '../src/config';
+import { MODES, NUKE, ST, STRUCT_STATS, TIPS, UPGRADES, UT } from '../src/config';
 import type { Unit } from '../src/sim/entities';
 import { World } from '../src/sim/world';
 import { withKeys } from '../src/settings/keys';
@@ -118,6 +118,29 @@ describe('tips', () => {
     expect(wants()).toEqual(['gun', 'buynuke']);
     w.issueBuyNuke(0);
     expect(wants()).toEqual(['gun']);
+  });
+
+  it('says to go on upgrading from the second bunker on, until every bunker has its share of levels', () => {
+    const w = make();
+    const c = { w, me: 0, host: { human: 0, name, selected: () => 0 }, did: () => false, just: () => false, loss: null, losses: 0 };
+    const me = w.players[0];
+    const def = TIP_LIST.find((d) => d.id === 'levels')!;
+    const wanted = () => def.ready(c) && !def.done(c);
+    const bunker = (x: number) => {
+      w.addStructure(0, ST.Bunker, x, 12.5, true);
+      w.recountPlayers();
+    };
+    me.minerals = 500;
+    expect(wanted()).toBe(false); // with one bunker the advice is to save for the second
+    bunker(62.5);
+    expect(wanted()).toBe(true);
+    me.minerals = w.upgradeCostFor(0, 'weapons') - 1;
+    expect(wanted()).toBe(false);
+    me.minerals = 500;
+    me.upgrades.weapons = me.upgrades.armor = TIPS.levelsPerBunker;
+    expect(wanted()).toBe(false);
+    bunker(87.5);
+    expect(wanted()).toBe(true);
   });
 
   it('only uses hotkeys that exist, so every keycap can be drawn', () => {
