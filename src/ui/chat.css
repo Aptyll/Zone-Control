@@ -3,7 +3,7 @@
  * through. Open it is a slab at the edge of the screen with the last lines, and one to write in. The words stay where they
  * were. Guide: docs/visuals/hud.md.
  */
-#chat { position: absolute; left: 12px; bottom: calc(var(--map) + 42px); width: 380px; pointer-events: none !important; font: 600 16px/21px var(--font); }
+#chat { position: absolute; left: 12px; bottom: calc(var(--map) + var(--ledge) + 10px); width: 380px; pointer-events: none !important; font: 600 16px/21px var(--font); }
 #chat[hidden] { display: none; }
 #chat.open { left: var(--foot); }
 #chat.open, #chat.open * { pointer-events: auto; }
@@ -21,9 +21,9 @@
 #chat.open .chat-name[data-tip] { cursor: pointer; }
 #chat.open .chat-name[data-tip]:hover { text-decoration: underline; }
 /* everybody reads it, not only the partner */
-.chat-all { margin-right: 7px; padding: 0 5px; background: rgba(4, 5, 7, 0.6); color: #c6cfda; font-size: 12px; line-height: 16px; text-shadow: none; vertical-align: 1px; display: inline-block; }
-.chat-acts { flex: none; display: flex; padding: 3px 0 3px 2px; }
-.chat-acts > .words { height: 30px; padding: 0 14px; font-size: 14px; }
+.chat-all { margin-right: 7px; padding: 0 5px; background: rgba(4, 5, 7, 0.6); color: #c6cfda; font-size: var(--small); line-height: 16px; text-shadow: none; vertical-align: 1px; display: inline-block; }
+.chat-acts { flex: none; display: flex; padding: 3px 0 3px var(--half); }
+.chat-acts > .words { height: var(--ledge); padding: 0 14px; font-size: var(--small); }
 
 #chat form { display: none; }
 #chat.open form { display: flex; }

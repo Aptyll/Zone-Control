@@ -26,8 +26,9 @@ export interface SignalMark {
   kind: SignalKind;
   x: number;
   y: number;
-  /** Half the side of the building it is about, or 0 for bare ground. */
+  /** Half the side of the building it is about, or 0 for bare ground, and how far up the screen from its middle its roof reaches, in world units. */
   size: number;
+  top: number;
   /** Seconds it has been there, and when it goes. */
   age: number;
   until: number;
@@ -78,14 +79,14 @@ export class SignalMarks {
   }
 
   /** Shows a signal. An "on my way" to something the other one just signalled becomes the answer to that instead. */
-  add(s: Pick<Signal, 'from' | 'kind' | 'x' | 'y'>, me: number, name: string, size = 0): void {
+  add(s: Pick<Signal, 'from' | 'kind' | 'x' | 'y'>, me: number, name: string, size = 0, top = size): void {
     const close = (m: SignalMark, r: number) => Math.hypot(m.x - s.x, m.y - s.y) < r;
     if (s.kind === 'going') {
       const asked = this.newest((m) => m.from !== s.from && m.kind !== 'going' && m.kind !== 'retreat' && close(m, T.near));
       if (asked) return this.answer(asked, s.from, s.from === me ? 'You are on the way' : `${name} is on the way`);
     }
     this.list = this.list.filter((m) => m.from !== s.from || !close(m, T.replace));
-    this.list.push({ from: s.from, kind: s.kind, x: s.x, y: s.y, size, age: 0, until: s.from === me ? T.own : T.partner, reply: null, edge: null });
+    this.list.push({ from: s.from, kind: s.kind, x: s.x, y: s.y, size, top, age: 0, until: s.from === me ? T.own : T.partner, reply: null, edge: null });
     if (this.list.length > T.most) this.list.shift();
   }
 

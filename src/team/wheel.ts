@@ -15,9 +15,9 @@ export const signalIcon = (kind: SignalKind): string =>
 
 /** The pin that a signal is on the battlefield, for the buttons that put one there. Sizes are half widths of its roof. */
 export function signalPin(kind: SignalKind): string {
-  const { tip, tipSpread } = SIGNAL_STYLE;
+  const { tip, tipSpread, edge } = SIGNAL_STYLE;
   const [x, y] = [Math.sin(tipSpread), Math.cos(tipSpread)].map((v) => v.toFixed(2));
-  return `<svg class="signal-pin" viewBox="-1.05 -1.05 2.1 2.85" aria-hidden="true"><path d="M-.41 -1H.41L1 -.41V.41L.41 1H-.41L-1 .41V-.41zM${x} ${y}L0 ${tip}L-${x} ${y}z"/>
+  return `<svg class="signal-pin" viewBox="-1.25 -1.25 2.5 3.5" aria-hidden="true"><path stroke-width="${(2 * edge * 1.4).toFixed(2)}" d="M-.41 -1H.41L1 -.41V.41L.41 1H-.41L-1 .41V-.41zM${x} ${y}L0 ${tip}L-${x} ${y}z"/>
     <path transform="scale(.0625) translate(-12 -12)" d="${SIGNAL_ICONS[kind].d}"/></svg>`;
 }
 

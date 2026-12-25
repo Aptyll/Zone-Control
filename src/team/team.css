@@ -1,22 +1,24 @@
 /* Playing with a partner: signal buttons, the choice wheel. Guide: docs/visuals/hud.md. The look on the battlefield is in draw.ts */
 
-/* a player's badge: a bunker roof in their color with a dark symbol, the same on the board, the minimap and the buttons, lit from above */
-.signal-badge {
-  display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; color: #0b0f14; background: linear-gradient(#ffffff24, transparent 50%, #0003) var(--you);
-  clip-path: polygon(29.5% 0, 70.5% 0, 100% 29.5%, 100% 70.5%, 70.5% 100%, 29.5% 100%, 0 70.5%, 0 29.5%);
-}
+/* a signal's badge: a small dark slab with a line in the player's color around it, the same on the board, the minimap and the buttons (draw.ts) */
+.signal-badge { position: relative; display: grid; place-items: center; width: 28px; height: 28px; color: #eef2f6; background: var(--you); }
+.signal-badge, .signal-badge::before { clip-path: polygon(29.5% 0, 70.5% 0, 100% 29.5%, 100% 70.5%, 70.5% 100%, 29.5% 100%, 0 70.5%, 0 29.5%); }
+.signal-badge::before { content: ''; position: absolute; inset: 7.5%; background: linear-gradient(#262d34, #0e1216); }
+.signal-badge > svg { position: relative; }
+/* in a message or a tip, in the color of its block (news.ts) */
+.signal-badge.large { --you: currentColor; width: 36px; height: 36px; color: inherit; }
+.signal-badge.large > svg { width: 27px; height: 27px; color: #eef2f6; }
 .signal-icon { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2.7; stroke-linecap: round; stroke-linejoin: round; }
 .signal-icon.solid { fill: currentColor; stroke: none; }
 
 #signals { display: flex; }
 #signals[hidden] { display: none; }
-#signals button { display: grid; place-items: center; width: 36px; height: 32px; color: #c6cfda; }
+#signals button { display: grid; place-items: center; width: 36px; height: var(--ledge); color: #c6cfda; }
 #signals button:last-child { --tr: inherit; }
 /* the pin that it puts on the battlefield. The rifle and the wall alone are the player's own orders */
-.signal-pin { width: 17px; height: 23px; }
-.signal-pin path { fill: var(--you); }
-#signals .on > .signal-pin path:first-child { fill: #eef2f6; }
-.signal-pin path + path { fill: #0b0f14; }
+.signal-pin { width: 18px; height: 25px; }
+.signal-pin path { fill: #12171b; stroke: var(--you); paint-order: stroke; }
+.signal-pin path + path { fill: #eef2f6; stroke: none; }
 
 /* four choices around the mouse while Alt and the button are held */
 #signal-wheel { position: absolute; pointer-events: none !important; font: 700 16px/1 var(--font); }
@@ -32,7 +34,9 @@
 .way.attack .signal-badge { grid-area: badge; }
 .way.attack b { grid-area: word; }
 .way.on { opacity: 1; }
-.way.on .signal-badge { background: #fff; transform: scale(1.18); }
+.way.on .signal-badge { transform: scale(1.18); }
+.way.on .signal-badge::before { background: var(--you); }
+.way.on .signal-badge > svg { color: #0b0f14; }
 
 /* the partner's line at the top left, straight on the battlefield like the resources on the other side. Every part has its place, so nothing moves */
 #mates { position: absolute; left: 12px; top: 8px; pointer-events: none !important; }

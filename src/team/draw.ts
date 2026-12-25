@@ -1,26 +1,24 @@
 import type { Game } from '../game';
-import { TEAM_HUD as TEAM, TEAM_INK, shade } from '../render/palette';
+import { TEAM_HUD as TEAM, TEAM_INK } from '../render/palette';
 import { uiScale } from '../settings/uiScale';
 import type { SignalKind } from '../sim/entities';
 import { SIGNAL_WORDS, together, wayClear, type Block, type SignalMark } from './signals';
 
 /**
- * Look of the signals. A badge is a bunker roof: eight corners, the player's color, a dark symbol, lit from above like the
- * slabs of the console. Everything is in HUD pixels, so the interface size setting reaches it too, unless it says otherwise.
+ * Look of the signals. A badge is a small dark slab, lit from above like the console, with a line in the player's color around
+ * it and a pale sign. A bunker's roof is the other way round, so nobody takes one for the other. It looks the same on the board,
+ * the minimap and the buttons. Everything is in HUD pixels, so the interface size setting reaches it too, unless it says otherwise.
  */
 export const SIGNAL_STYLE = {
-  badge: 19, // half its width
-  tip: 1.75, // from its middle to the tip that points at the spot, in half widths
+  badge: 19, // half its width, with its line
+  tip: 1.75, // from its middle to the tip that points at the spot, in half widths of its body
   tipSpread: 0.46, // half the angle that the tip takes of the badge
-  light: { top: 1.14, bottom: 0.8, edge: 'rgba(255, 255, 255, 0.38)' },
-  rim: 0.14, // the dark line around it, in half widths
-  /** Its tip stands this far above a building: a share of the building's size, and the health bar. */
-  over: { size: 1.35, bar: 10 },
-  ink: '#0b0f14',
-  /** On the minimap: a dark badge with a pale sign. */
-  dark: '#12161a',
+  body: { top: '#262d34', bottom: '#0e1216' },
+  edge: 0.15, // the line in the player's color, in half widths
+  rim: 1.5, // the dark line around that one
+  /** Its tip stands this far above a building: from the roof to the top of the health bar in world units, and a gap. `bunker` is how far up a bunker's roof reaches, in half widths. */
+  over: { bar: 0.78, gap: 6, bunker: 1.27 },
   pale: '#eef2f6',
-  ringRim: 0.24,
   outline: 'rgba(3, 6, 10, 0.8)',
   text: 16,
   line: 19, // from one line of words to the next
@@ -37,17 +35,19 @@ export const SIGNAL_STYLE = {
   between: { map: 238, orders: 390, bottom: 194 },
   newsWidth: 720, // the news in the middle at the top. A badge at the edge stays below it
   clickReach: 32,
-  minimap: 7.5,
+  minimap: { badge: 9, edge: 0.2 },
   minimapRing: { from: 26, to: 6, seconds: 0.7, count: 3 },
 };
 const S = SIGNAL_STYLE;
 
+/** From the middle of a badge to the end of its tip. The line around it runs out into a point, too. */
+const REACH = ((r = S.badge * (1 - S.edge), x = Math.sin(S.tipSpread)) => r * S.tip + (S.badge - r) * Math.hypot(1, (S.tip - Math.cos(S.tipSpread)) / x))();
 /** What a badge with its words needs above its tip. */
-const above = (lines: number): number => S.badge * (S.tip + 1.7) + lines * S.line;
-/** How far a badge's tip stands above the middle of a building, at this many pixels per world unit. `size` is half its width. */
-const over = (size: number, zoom: number): number => size * S.over.size * zoom + S.over.bar;
-/** The window pixels a signal and the answer to it take above the middle of a building. */
-export const signalHeight = (size: number, zoom: number): number => (over(size, zoom / uiScale()) + above(2)) * uiScale();
+const above = (lines: number): number => REACH + S.badge * 1.7 + lines * S.line;
+/** How far a badge's tip stands above the middle of a building whose roof reaches `top` world units up the screen, at this many pixels per world unit. */
+const over = (top: number, zoom: number): number => (top + S.over.bar) * zoom + S.over.gap;
+/** The window pixels a signal and the answer to it take above the middle of a bunker. `half` is half its width. */
+export const signalHeight = (half: number, zoom: number): number => (over(half * S.over.bunker, zoom / uiScale()) + above(2)) * uiScale();
 
 /**
  * Signs on a 24 x 24 grid, drawn as lines unless `solid`. Attack is the rifle and defend the wall of the player's own orders
@@ -91,27 +91,22 @@ function drawSign(ctx: CanvasRenderingContext2D, x: number, y: number, r: number
   ctx.restore();
 }
 
-/** A badge on the battlefield. `tip` is the direction it points in. */
-function drawBadge(ctx: CanvasRenderingContext2D, x: number, y: number, kind: SignalKind, player: number, tip?: number): void {
-  const r = S.badge;
-  const color = TEAM[player];
+/** A badge of this size, with its line. `tip` is the direction it points in, `px` one HUD pixel. */
+function drawBadge(ctx: CanvasRenderingContext2D, x: number, y: number, kind: SignalKind, player: number, tip?: number, size = S.badge, edge = S.edge, px = 1): void {
+  const r = size * (1 - edge);
   const all = plate(x, y, r, tip);
-  ctx.lineJoin = 'round';
-  ctx.lineWidth = 2 * S.rim * r;
-  ctx.strokeStyle = S.outline;
-  ctx.stroke(all);
+  ctx.lineJoin = 'miter';
+  for (const [line, color] of [[size - r + S.rim * px, S.outline], [size - r, TEAM[player]]] as const) {
+    ctx.lineWidth = 2 * line; // half of it goes under the body
+    ctx.strokeStyle = color;
+    ctx.stroke(all);
+  }
   const light = ctx.createLinearGradient(x, y - r, x, y + r);
-  light.addColorStop(0, shade(color, S.light.top));
-  light.addColorStop(1, shade(color, S.light.bottom));
+  light.addColorStop(0, S.body.top);
+  light.addColorStop(1, S.body.bottom);
   ctx.fillStyle = light;
   ctx.fill(all);
-  const [e, c] = [r - 0.5, r * 0.41];
-  ctx.beginPath();
-  for (const [dx, dy] of [[-e, -c], [-c, -e], [c, -e], [e, -c]]) ctx.lineTo(x + dx, y + dy);
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = S.light.edge;
-  ctx.stroke();
-  drawSign(ctx, x, y, r, kind, S.ink);
+  drawSign(ctx, x, y, r, kind, S.pale);
 }
 
 type Words = Array<[text: string, color: string]>;
@@ -194,7 +189,7 @@ export function drawSignals(ctx: CanvasRenderingContext2D, game: Game): void {
       ctx.globalAlpha = alphaOf(m);
       drawRings(ctx, x, y, m.age, ((S.ring.radius + m.size) * cam.zoom) / u, cam.ky, TEAM[m.from]);
       const left = 1 - Math.min(1, m.age / S.drop.seconds);
-      const by = Math.max(room, m.size ? y - over(m.size, cam.zoom / u) : y) - S.badge * S.tip - left * left * S.drop.height;
+      const by = Math.max(room, m.size ? y - over(m.top, cam.zoom / u) : y) - REACH - left * left * S.drop.height;
       return { mark, x, y: by, tip: Math.PI / 2, side: 0, up: true };
     }
     const cx = (x0 + x1) / 2;
@@ -256,8 +251,8 @@ function drawRings(ctx: CanvasRenderingContext2D, x: number, y: number, age: num
 /** The same signals on the minimap. `d` is how many of its pixels make one HUD pixel, `k` how many one world unit. */
 export function drawSignalsOnMinimap(ctx: CanvasRenderingContext2D, d: number, k: number, marks: readonly SignalMark[]): void {
   const R = S.minimapRing;
-  const r = S.minimap * d;
-  const edge = r * 1.2;
+  const r = S.minimap.badge * d;
+  const edge = r + S.rim * d;
   const keep = (v: number, max: number) => Math.max(edge, Math.min(max - edge, v * k));
   for (const m of marks) {
     const x = keep(m.x, ctx.canvas.width);
@@ -274,14 +269,7 @@ export function drawSignalsOnMinimap(ctx: CanvasRenderingContext2D, d: number, k
       ctx.stroke();
     }
     ctx.globalAlpha = Math.min(1, (m.until - m.age) / S.fadeSeconds);
-    // the other way round than on the board: here a full octagon is a bunker
-    const badge = plate(x, y, r);
-    ctx.lineJoin = 'miter';
-    ctx.lineWidth = 2 * S.ringRim * r;
-    ctx.stroke(badge);
-    ctx.fillStyle = S.dark;
-    ctx.fill(badge);
-    drawSign(ctx, x, y, r, m.kind, S.pale);
+    drawBadge(ctx, x, y, m.kind, m.from, undefined, r, S.minimap.edge, d);
   }
   ctx.globalAlpha = 1;
 }

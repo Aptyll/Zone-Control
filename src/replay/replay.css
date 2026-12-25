@@ -1,14 +1,14 @@
 /* Watching a match again: controls below, every player's upgrades at the top left. Guide: docs/design/replays.md */
 #hud.replaying :is(#tabs, #groups, #resources, #mates, #watch, #cmdcard, #hint) { display: none; }
 /* the panel stands alone then, above the controls */
-#hud.replaying #selpanel { bottom: calc(var(--foot) + 78px); }
+#hud.replaying #selpanel { bottom: calc(var(--foot) + var(--ledge) + var(--tab)); }
 #hud:is(.replaying, .watching) #sel-body > :last-child { --tr: var(--cut); }
 
 #replay-bar { position: absolute; left: var(--block); right: var(--foot); bottom: var(--foot); animation: watchIn 0.35s ease-out; }
 #replay-bar[hidden], #replay-table[hidden] { display: none; }
 
 /* the match as a line, with a mark for every nuke and every bunker that fell */
-.replay-top { height: 38px; padding: 7px 22px; }
+.replay-top { height: var(--ledge); padding: 4px 22px; }
 .replay-line { position: relative; height: 24px; cursor: pointer; touch-action: none; }
 .replay-line::before, .replay-done { content: ''; position: absolute; left: 0; right: 0; top: 10px; height: 4px; background: var(--seam); }
 .replay-done { right: auto; width: var(--done); background: #c6cfda; }
@@ -19,12 +19,12 @@
 .replay-line button i { color: var(--warn); }
 
 .replay-do { display: flex; }
-.replay-do .words { height: 40px; }
+.replay-do .words { height: var(--tab); }
 .replay-do .words.on { --ring: #aeb8c4; --tint: none; color: #fff; }
 .replay-do .words:disabled { opacity: 1; color: #5d6671; }
 .replay-do .replay-play { width: 56px; padding: 0; }
 .replay-play .icon { width: 22px; height: 22px; }
-.replay-clock { display: flex; justify-content: center; align-items: center; min-width: 140px; color: var(--muted); font: 600 17px/1 var(--font); font-variant-numeric: tabular-nums; white-space: pre; }
+.replay-clock { display: flex; justify-content: center; align-items: center; min-width: 140px; color: var(--muted); font: 600 16px/1 var(--font); font-variant-numeric: tabular-nums; white-space: pre; }
 .replay-clock b { color: #eef2f6; }
 .replay-speeds { display: flex; }
 .replay-speeds .words { min-width: 44px; padding: 0 8px; }
@@ -33,9 +33,9 @@
 .seeking .replay-wait span { visibility: visible; }
 
 /* like the scoreboard on the other side: straight on the battlefield, no panel */
-#replay-table { position: absolute; left: 10px; top: 8px; font: 700 15px/1 var(--font); font-variant-numeric: tabular-nums; }
+#replay-table { position: absolute; left: 10px; top: 8px; font: 700 16px/1 var(--font); font-variant-numeric: tabular-nums; }
 #replay-table table { border-spacing: 0; }
-#replay-table tr { cursor: pointer; color: var(--c, var(--text)); text-shadow: 1px 0 1px #000, -1px 0 1px #000, 0 1px 1px #000, 0 -1px 1px #000, 0 0 4px #000; }
+#replay-table tr { cursor: pointer; color: var(--c, var(--text)); text-shadow: var(--legible); }
 #replay-table :is(td, th) { height: 21px; min-width: 25px; padding: 0 2px; text-align: center; }
 #replay-table .gap { padding-left: 12px; }
 #replay-table [data-col='minerals'] { min-width: 52px; }

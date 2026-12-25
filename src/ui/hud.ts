@@ -116,7 +116,7 @@ export class Hud {
       <div id="console"></div>
       <div id="resources">
         <div class="res" data-tip="${quoted(`${cardHead('Minerals')}Everyone gets 5 every 3 seconds. Kills and crystals pay more.`)}">${RESOURCE_ICONS.minerals}<span id="minerals">0</span></div>
-        <div class="res" data-tip="${quoted(`${cardHead('Soldiers')}Yours, and how many there is room for. At the limit your bunkers wait. Each bunker and supply cache adds 5.`)}">${RESOURCE_ICONS.soldiers}<span id="supply">0/50</span></div>
+        <div class="res" data-tip="${quoted(`${cardHead('Soldiers')}Yours, and how many there is room for. At the limit your bunkers wait. Each bunker and supply cache adds 5.`)}">${RESOURCE_ICONS.soldiers}<span id="supply"><b>0</b><i>/50</i></span></div>
       </div>
       <div id="bought"></div>
       <div id="mapbar"><div id="clockbar" class="slab"><span id="clock">00:00</span></div></div>
@@ -662,7 +662,9 @@ export class Hud {
     const sum = (n: (q: typeof p) => number) => both.reduce((t, q) => t + n(q), 0);
     this.el.clock.textContent = fmtTime(w.time);
     const room = sum((q) => q.supplyCap);
-    this.el.supply.textContent = `${sum((q) => q.supplyUsed)}/${room}`;
+    const [used, most] = this.el.supply.children;
+    used.textContent = String(sum((q) => q.supplyUsed));
+    most.textContent = `/${room}`;
     this.el.supply.style.setProperty('--digits', String(String(room).length));
     this.board.update();
     this.replay.update();
