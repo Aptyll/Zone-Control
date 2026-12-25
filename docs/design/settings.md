@@ -29,7 +29,7 @@ Rules:
 
 ## Interface size
 
-The whole HUD is one box, scaled by `--ui` (`src/settings/uiScale.ts`). Automatic picks 90% in small laptop windows, 100% normally, 125% and 150% on big monitors. A chosen size shrinks until the console fits.
+The whole HUD is one box, scaled by `--ui` (`src/settings/uiScale.ts`). Automatic picks 100% in windows from 900 pixels of height on, and 125% and 150% on big monitors. On laptops it follows the height of the window, in steps of 5% down to 85%: at full size the console took more than a third of a 730 pixel high window, and a fight behind it cannot be seen. A chosen size shrinks until the console fits.
 
 Inside the HUD, use `cqw` and `cqh` instead of `vw` and `vh`, and `@container hud (...)` instead of `@media (...)`. In code, divide screen pixels by `uiScale()`.
 

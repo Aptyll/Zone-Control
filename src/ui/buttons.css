@@ -6,6 +6,7 @@
 .cmd-extras { position: relative; display: grid; grid-template: var(--cell) / repeat(5, var(--cell)); }
 .cmd-extras:not(:has(.cmd:not(.hidden))) { display: none; }
 
+.cmd.hidden + .lift { display: none; }
 .cmd { min-width: 0; pointer-events: auto; font: 600 14px/14px var(--font); white-space: nowrap; }
 /* Can I do it now? The key says it itself: a light one can be pressed. A dark one cannot, whatever the reason, and is all gray */
 .cmd.slab { color: #77818c; }

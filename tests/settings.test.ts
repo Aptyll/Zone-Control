@@ -63,7 +63,12 @@ describe('settings', () => {
     fakeStorage();
     const { scaleFor } = await import('../src/settings/uiScale');
     expect(scaleFor('auto', 1920, 950)).toBe(1);
-    expect(scaleFor('auto', 1366, 630)).toBe(0.9);
+    // laptops: in steps with the height of the window, but the words stay readable
+    expect(scaleFor('auto', 1440, 850)).toBeCloseTo(0.95);
+    expect(scaleFor('auto', 1440, 790)).toBeCloseTo(0.9);
+    expect(scaleFor('auto', 1536, 730)).toBeCloseTo(0.85);
+    expect(scaleFor('auto', 1366, 630)).toBeCloseTo(0.85);
+    expect(scaleFor('auto', 1100, 950)).toBeCloseTo(0.9); // narrow
     expect(scaleFor('auto', 2560, 1300)).toBe(1.25);
     expect(scaleFor('1.5', 1280, 700)).toBeCloseTo(1.25);
   });

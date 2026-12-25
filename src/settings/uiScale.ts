@@ -3,12 +3,15 @@ import { interfaceSize } from './list';
 /** The console needs at least this much room, in unscaled pixels. A chosen size shrinks until it fits. */
 const ROOM = { width: 960, height: 560 };
 
-/** Size for "Automatic": smaller on small laptop windows, where the console would hide the fight; larger on big monitors. */
+/** Windows at least this high get the full size. The rest follows the window down to `least`, in steps, so the lines stay sharp. */
+const SMALL = { full: 900, narrow: 1200, least: 0.85, step: 0.05 };
+
+/** Size for "Automatic": smaller on laptops, where the console would hide the fight; larger on big monitors. */
 export function autoScale(w: number, h: number): number {
-  if (h < 700 || w < 1200) return 0.9;
   if (h >= 1700 && w >= 3000) return 1.5;
   if (h >= 1200 && w >= 2200) return 1.25;
-  return 1;
+  const fits = Math.min(h / SMALL.full, w < SMALL.narrow ? 0.9 : 1, 1);
+  return Math.max(SMALL.least, Math.round(fits / SMALL.step) * SMALL.step);
 }
 
 export function scaleFor(choice: string, w: number, h: number): number {

@@ -4,7 +4,7 @@
  */
 
 /* news hang from the upper edge of the screen, the newest first. All have the same width, so the words always start in the same place */
-#notices { --hang: 0px; position: absolute; left: 0; right: 0; top: 0; width: min(400px, 100% - 40px); margin: 0 auto; display: grid; pointer-events: none !important; clip-path: inset(-2px -4px -99px); }
+#notices { --hang: 0px; position: absolute; left: 0; right: 0; top: 0; width: min(400px, 100% - 40px); margin: 0 auto; display: grid; pointer-events: none !important; clip-path: inset(-2px -24px -99px -4px); }
 /* narrow windows: under the line about the partner. And the line about the connection comes first */
 @container hud (max-width: 1240px) { #notices { --hang: var(--cut); top: 42px; } }
 #hud:has(#netbar:not([hidden])) #notices { --hang: var(--cut); top: 44px; }

@@ -115,9 +115,14 @@ export class OrderButtons {
   pointed = '';
 
   constructor(private g: Game, private root: HTMLElement, private playerName: (i: number) => string, on: Presses) {
-    const some = (n: number, style: (i: number) => string) => Array.from({ length: n }, (_, i) => `<button class="cmd slab hidden"${style(i)}></button>`).join('');
-    root.innerHTML = `<div class="cmd-grid">${some(GRID, (i) => ` style="grid-area:${Math.floor(i / COLUMNS) + 1}/${(i % COLUMNS) + 1}"`)}<b class="cmd-ask">Blow it up?</b></div>
-      <div class="cmd-extras">${some(EXTRAS, (i) => ` style="grid-area:1/${COLUMNS - i}"`)}<span class="whose"></span></div>`;
+    // each with a shadow of its own
+    const some = (n: number, at: (i: number) => [row: number, column: number]) => Array.from({ length: n }, (_, i) => {
+      const [r, c] = at(i);
+      const area = `style="grid-area:${r}/${c}/${r + 1}/${c + 1}"`;
+      return `<button class="cmd slab hidden" ${area}></button><i class="lift" ${area}></i>`;
+    }).join('');
+    root.innerHTML = `<div class="cmd-grid">${some(GRID, (i) => [Math.floor(i / COLUMNS) + 1, (i % COLUMNS) + 1])}<b class="cmd-ask">Blow it up?</b></div>
+      <div class="cmd-extras">${some(EXTRAS, (i) => [1, COLUMNS - i])}<span class="whose"></span></div>`;
     this.squares = [...root.querySelectorAll<HTMLElement>('.cmd')].map((e) => new Square(e));
     this.side = root.querySelector('.whose')!;
     this.question = root.querySelector('.cmd-ask')!;
