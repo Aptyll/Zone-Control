@@ -1,7 +1,7 @@
 /**
  * What the landing page does beyond showing itself: films play while you look at them, the match film follows its
- * captions, the nuke goes off when you ask for it, the four soldiers change their skins, and the game downloads ahead
- * while you read. Without this file the page still works, with still pictures. Guide: docs/visuals/landing.md
+ * captions, the board lights the ring of every soldier, the nuke goes off when you ask for it, the four soldiers change
+ * their skins, and the game downloads ahead while you read. Without this file the page still works, with still pictures. Guide: docs/visuals/landing.md
  */
 
 const all = <T extends Element>(selector: string, root: ParentNode = document) => [...root.querySelectorAll<T>(selector)];
@@ -54,6 +54,15 @@ filmsButton.addEventListener('click', () => {
 });
 showMoving();
 
+/** Does this again and again while at least half of the section is on the screen and things may move. */
+function whileSeen(section: Element, ms: number, next: () => void): void {
+  let timer = 0;
+  new IntersectionObserver((seen) => {
+    clearInterval(timer);
+    if (seen[0].isIntersecting) timer = window.setInterval(() => moving && next(), ms);
+  }, { threshold: 0.5 }).observe(section);
+}
+
 // ---------- how a match goes ----------
 
 const story = document.querySelector<HTMLElement>('[data-story]')!;
@@ -90,14 +99,43 @@ moments.forEach((m, i) => m.addEventListener('click', () => {
 }));
 moments[0].parentElement!.classList.add('on');
 
+// ---------- which ring makes which soldier ----------
+
+const rings = document.querySelector<HTMLElement>('[data-rings]')!;
+const soldiers = all('.soldiers li', rings);
+const zones = all('.map g', rings);
+/** How long each ring stays lit while nobody points at a soldier. */
+const RING_MS = 2600;
+let ring = 0;
+let pointing = false;
+
+function light(next: number): void {
+  ring = next;
+  for (const list of [soldiers, zones]) list.forEach((e, i) => e.classList.toggle('on', i === ring));
+}
+light(0);
+for (const list of [soldiers, zones]) {
+  list.forEach((e, i) => {
+    e.addEventListener('pointerenter', () => {
+      pointing = true;
+      light(i);
+    });
+    e.addEventListener('pointerleave', () => (pointing = false));
+  });
+}
+whileSeen(rings, RING_MS, () => {
+  if (!pointing) light((ring + 1) % soldiers.length);
+});
+
 // ---------- the nuke ----------
 
 const nuke = document.querySelector<HTMLElement>('[data-nuke]')!;
 const blast = nuke.querySelector('video')!;
 const launch = nuke.querySelector<HTMLButtonElement>('.launch')!;
-/** When it lands in the film, and how long before that a press of the button starts. */
+/** When it lands in the film, how long before that a press of the button starts, and when the smoke is gone. */
 const LANDS = 3;
 const LEAD = 0.35;
+const CLEAR = 5.4;
 let launched = false;
 
 function strike(from: number): void {
@@ -118,8 +156,9 @@ all('.launch, .again', nuke).forEach((b) => b.addEventListener('click', () => {
   launched = true;
   strike(LANDS - LEAD);
 }));
+// Whoever watched it gets the next button. The old one stays until the smoke is gone, so nobody presses the new one by accident.
 blast.addEventListener('timeupdate', () => {
-  if (blast.currentTime < LANDS || nuke.classList.contains('over')) return;
+  if (blast.currentTime < CLEAR || nuke.classList.contains('over')) return;
   const focused = document.activeElement === launch;
   nuke.classList.add('over');
   if (focused) nuke.querySelector<HTMLElement>('.again')!.focus({ preventScroll: true }); // the button they pressed is gone
@@ -127,6 +166,7 @@ blast.addEventListener('timeupdate', () => {
 new IntersectionObserver((seen) => {
   if (seen[0].isIntersecting) {
     if (moving && !launched) strike(0);
+    else if (blast.currentTime && !blast.ended) play(blast); // the rest of what they left
     launched = true;
   } else if (!blast.paused) {
     blast.pause();
@@ -140,21 +180,21 @@ const skins = document.querySelector<HTMLElement>('[data-skins]')!;
 const swatches = all<HTMLButtonElement>('[data-skin]', skins);
 const wall = skins.querySelector('.shot')!;
 const looks = import.meta.glob<string>('./media/skin-*.{avif,jpg}', { eager: true, query: '?url', import: 'default' });
-/** The page comes with the standard look. The others download when the section comes near. */
-const worn = new Map<string, HTMLPictureElement>([['standard', wall.querySelector('picture')!]]);
+/** The page comes with the first look. The others download when the section comes near. */
+const worn = new Map<string, HTMLPictureElement>([[swatches[0].dataset.skin!, wall.querySelector('picture')!]]);
 /** How long each skin stays while nobody has picked one. */
 const TURN_MS = 3600;
 let picked = false;
-let turning = 0;
 
 function picture(skin: string): HTMLPictureElement {
   let made = worn.get(skin);
   if (!made) {
     made = document.createElement('picture');
-    made.append(
-      Object.assign(document.createElement('source'), { type: 'image/avif', srcset: looks[`./media/skin-${skin}.avif`] }),
-      Object.assign(document.createElement('img'), { src: looks[`./media/skin-${skin}.jpg`], alt: '' }),
-    );
+    const file = (name: string) => looks[`./media/skin-${skin}${name}`];
+    const source = (name: string, more: Partial<HTMLSourceElement>) => Object.assign(document.createElement('source'), { srcset: file(name), ...more });
+    const upright = { media: '(max-aspect-ratio: 1/1)' }; // the same as for the first look, in index.html
+    const avif = { type: 'image/avif' };
+    made.append(source('-tall.avif', { ...upright, ...avif }), source('-tall.jpg', upright), source('.avif', avif), Object.assign(document.createElement('img'), { src: file('.jpg'), alt: '' }));
     worn.set(skin, made);
     wall.prepend(made); // under the one that shows
   }
@@ -178,7 +218,7 @@ async function wear(button: HTMLButtonElement): Promise<void> {
     for (const p of worn.values()) if (p !== wall.lastElementChild) p.classList.remove('on');
   };
 }
-worn.get('standard')!.classList.add('on');
+wall.querySelector('picture')!.classList.add('on');
 swatches.forEach((b) => b.addEventListener('click', () => {
   picked = true;
   void wear(b);
@@ -189,13 +229,9 @@ const ahead = new IntersectionObserver((seen) => {
   if (!saver) swatches.forEach((b) => picture(b.dataset.skin!));
 }, { rootMargin: '700px' });
 ahead.observe(skins);
-new IntersectionObserver((seen) => {
-  clearInterval(turning);
-  if (!seen[0].isIntersecting) return;
-  turning = window.setInterval(() => {
-    if (moving && !picked) void wear(swatches[(chosen() + 1) % swatches.length]);
-  }, TURN_MS);
-}, { threshold: 0.5 }).observe(skins);
+whileSeen(skins, TURN_MS, () => {
+  if (!picked) void wear(swatches[(chosen() + 1) % swatches.length]);
+});
 
 // ---------- the bar, and taking the link to a computer ----------
 

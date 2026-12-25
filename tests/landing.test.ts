@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ITEMS, unitOf } from '../src/collection/catalog';
 import { STRUCT_STATS, ST } from '../src/config';
@@ -84,13 +84,25 @@ describe('the landing page', () => {
     for (const [, finish, scene, place, name] of skins) {
       expect(name).toBe(`%SKIN_${finish.toUpperCase()}%`);
       expect(place).toBe(`%PLACE_${scene.toUpperCase()}%`);
-      for (const kind of ['avif', 'jpg']) expect(existsSync(`src/landing/media/skin-${finish}.${kind}`)).toBe(true);
+      for (const kind of ['.avif', '.jpg', '-tall.avif', '-tall.jpg']) expect(existsSync(`src/landing/media/skin-${finish}${kind}`)).toBe(true);
     }
-    const places = ITEMS.filter((i) => i.scene);
-    expect(new Set(skins.map((s) => s[2]))).toEqual(new Set(places.map((i) => i.scene)));
+    // every background somebody can earn, once
+    const places = ITEMS.filter((i) => i.scene && i.from !== 'start').map((i) => i.scene);
+    expect(skins.map((s) => s[2]).sort()).toEqual(places.sort());
     expect(fill('%SKINS%')).toBe(String(ITEMS.filter((i) => unitOf(i.slot)).length));
-    // everybody has the first one from the beginning
-    expect(fill('%PLACES%')).toBe(String(places.length - 1));
+    expect(fill('%PLACES%')).toBe(String(places.length));
+  });
+
+  it('keeps no picture or film that it no longer shows', () => {
+    const shown = (file: string) => landing.includes(`/media/${file}"`) || landing.includes(`data-skin="${file.match(/^skin-(\w+?)(-tall)?\./)?.[1]}"`);
+    expect(readdirSync('src/landing/media').filter((file) => !shown(file))).toEqual([]);
+  });
+
+  it('lights every tile of the board with the sign of the soldier it makes', () => {
+    const page = fill(landing);
+    const tiles = [0, 1, 2, 3].map((ring) => page.split(`href="#sign-${ring}" x=`).length - 1);
+    expect(tiles).toEqual([24, 20, 12, 4]);
+    for (const ring of [0, 1, 2, 3]) expect(page).toContain(`<symbol id="sign-${ring}"`);
   });
 
   it('has the colors of the game, so that nothing changes color behind the button', () => {

@@ -1,4 +1,5 @@
-// Makes the still pictures of the landing page: the six things to buy, the skins, and the preview other sites show for the link.
+// Makes the still pictures of the landing page: the board, the starts of a match, the six things to buy, the skins, and the
+// preview other sites show for the link.
 // Usage: node tools/film/pictures.cjs <server with the landing page> <server with a built game> [name ...]
 // Guide: docs/visuals/landing.md
 const { chromium } = require('playwright');
@@ -9,11 +10,21 @@ const path = require('node:path');
 
 const [page, game, ...pick] = process.argv.slice(2);
 const root = path.join(__dirname, '../..');
-/** The scene and the second of it that shows the thing best. */
-const GOODS = { 'buy-bunker': ['buyBunker', 1], 'buy-elite': ['buyElite', 1], 'buy-howitzer': ['buyHowitzer', 1.33], 'buy-turret': ['buyTurret', 1.1], 'buy-shield': ['buyShield', 1.4], 'buy-depot': ['buyDepot', 1] };
-/** The skins to switch between, each in its place, as in index.html. The button of each one is a small piece of its picture. */
-const SKINS = [...fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/data-skin="(\w+)" data-scene="(\w+)"/g)].map(([, skin, place]) => ({ skin, scene: `skin-${skin}-${place}` }));
-const PIECE = 'crop=780:520:540:160,scale=216:144:flags=lanczos';
+/** The scene, the second of it that shows the thing best, and what is cut off. */
+const PICTURES = {
+  board: ['board', 0.2],
+  teams: ['teams', 0.2, 'crop=1280:610:0:70'],
+  ffa: ['ffa', 0.2, 'crop=1280:610:0:110'],
+  'buy-bunker': ['buyBunker', 1],
+  'buy-elite': ['buyElite', 1],
+  'buy-howitzer': ['buyHowitzer', 1.2],
+  'buy-turret': ['buyTurret', 1.1],
+  'buy-shield': ['buyShield', 1.4],
+  'buy-depot': ['buyDepot', 1],
+};
+/** The skins to switch between, each in its place, as in index.html: a wide picture, one for upright windows, and the button. */
+const SKINS = [...fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/data-skin="(\w+)" data-scene="(\w+)"/g)]
+  .flatMap(([, skin, place]) => [[`skin-${skin}`, `skin-${skin}-${place}`], [`skin-${skin}-tall`, `skin-${skin}-${place}-tall`], [`piece-${skin}`, `piece-${skin}`]]);
 const ffmpeg = (...args) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...args]);
 
 /** One picture as AVIF for most browsers and JPEG for the rest. */
@@ -35,10 +46,8 @@ async function share(picture) {
   const p = await browser.newPage({ viewport: { width: 1200, height: 630 } });
   await p.routeWebSocket(/./, () => {}); // a dev server reloads its pages when a picture changes, and then the styles below would be gone
   await p.goto(page);
-  await p.addStyleTag({ content: '.hero .go, .hero .fine, .pitch, .films { display: none !important } .hero { min-height: 100svh; padding: 0 0 0 56px } .hero h1 { font-size: 70px } .hero .tag { font-size: 38px; line-height: 1.25 } .hero video { visibility: hidden }' });
+  await p.addStyleTag({ content: '.hero .go, .free, .fine, .pitch, .films { display: none !important } .hero { min-height: 100svh; padding: 0 0 0 56px } .hero h1 { font-size: 70px } .hero .tag { font-size: 38px; line-height: 1.25 } .hero video { visibility: hidden }' });
   await p.evaluate(async (src) => {
-    const how = document.querySelector('.tag');
-    how.innerText = how.textContent.replace('. ', '.\n'); // one sentence per line
     for (const s of document.querySelectorAll('.hero source')) s.remove();
     const img = document.querySelector('.hero picture img');
     img.src = src;
@@ -50,20 +59,17 @@ async function share(picture) {
 }
 
 (async () => {
-  const names = pick.length ? pick : [...Object.keys(GOODS), 'skins', 'share'];
+  const names = pick.length ? pick : [...Object.keys(PICTURES), 'skins', 'share'];
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pictures-'));
   for (const name of names) {
     if (name === 'share') {
-      await share(shoot(dir, 6.7, ['hero'])('hero')); // the blast stands beside the name
+      await share(shoot(dir, 2.5, ['hero'])('hero')); // the blast stands beside the name
     } else if (name === 'skins') {
-      const still = shoot(dir, 0.2, SKINS.map((s) => s.scene));
-      for (const { skin, scene } of SKINS) {
-        save(still(scene), `skin-${skin}`);
-        save(still(scene), `piece-${skin}`, PIECE);
-      }
+      const still = shoot(dir, 0.2, SKINS.map(([, scene]) => scene));
+      for (const [file, scene] of SKINS) save(still(scene), file);
     } else {
-      const [scene, second] = GOODS[name];
-      save(shoot(dir, second, [scene])(scene), name);
+      const [scene, second, cut] = PICTURES[name];
+      save(shoot(dir, second, [scene])(scene), name, cut);
     }
   }
   fs.rmSync(dir, { recursive: true });

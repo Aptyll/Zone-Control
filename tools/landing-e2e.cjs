@@ -64,7 +64,7 @@ const SIZES = { phone: [390, 844], tablet: [820, 1180], 'small laptop': [1280, 6
     (async () => {
       const { page, close } = await visitor();
       await page.goto(base);
-      await page.click('.hero .ghost:visible');
+      await page.click('.hero .plain:visible');
       check('someone new who wants to choose: one click opens the modes', await game(page, () => !!document.querySelector('#menu .picks.modes')) && at(page) === '/play', at(page));
       await close();
     })(),
@@ -105,13 +105,29 @@ const SIZES = { phone: [390, 844], tablet: [820, 1180], 'small laptop': [1280, 6
       await page.click('[data-at="25"]');
       check('films: a caption jumps to its moment', await film('#match', 'v.currentTime > 25 && v.currentTime < 30 && document.querySelector("#match li:last-child").className === "on"'));
       await show('#nuke');
-      check('nuke: it comes by itself, once, and then offers the game', await film('#nuke', 'v.currentTime > 3 && document.getElementById("nuke").classList.contains("over")') && await page.locator('#nuke a.play:visible').isVisible() && !(await page.locator('.launch').isVisible()));
+      const offers = () => page.evaluate(() => [...document.querySelectorAll('#nuke .go > *')].filter((e) => e.offsetParent).map((e) => e.textContent).join(', '));
+      await film('#nuke', 'v.currentTime > 3.1');
+      check('nuke: it comes by itself, and nothing changes under the mouse meanwhile', await offers() === 'Launch the nuke', await offers());
+      check('nuke: once the smoke is gone, it offers the game', await film('#nuke', 'document.getElementById("nuke").classList.contains("over")') && await offers() === 'Launch again, Play now', await offers());
       await page.click('.again');
       check('nuke: and again for whoever asks', await film('#nuke', '!v.paused && v.currentTime > 2.6 && v.currentTime < 5'));
       await show('#top');
       await page.click('#films');
       check('films: one button stops them', await film('.hero', 'v.paused') && (await page.getAttribute('#films', 'aria-label')) === 'Play the films');
       check('films: no errors', !errors.length, errors.join(' | '));
+      await close();
+    })(),
+
+    (async () => {
+      const { page, errors, close } = await visitor();
+      await page.goto(base);
+      await page.evaluate(() => document.querySelector('#soldiers').scrollIntoView({ behavior: 'instant' }));
+      const lit = () => page.evaluate(() => ['.soldiers li', '.map g'].map((s) => [...document.querySelectorAll(s)].findIndex((e) => e.classList.contains('on'))).join());
+      check('soldiers: the board lights one ring after the other', await lit() === '0,0' && await page.waitForFunction(() => document.querySelectorAll('.map g')[2].classList.contains('on'), null, { timeout: 20000 }).then(() => true, () => false), await lit());
+      await page.hover('.soldiers li:nth-child(2)');
+      await page.waitForTimeout(3500);
+      check('soldiers: pointing at one shows the ring that makes it', await lit() === '1,1', await lit());
+      check('soldiers: no errors', !errors.length, errors.join(' | '));
       await close();
     })(),
 
@@ -145,6 +161,11 @@ const SIZES = { phone: [390, 844], tablet: [820, 1180], 'small laptop': [1280, 6
       const { page, close } = await visitor({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
       await page.goto(base);
       check('phone: the main button sends the link to a computer', (await page.locator('.hero .play:visible').innerText()) === 'Send to my computer');
+      const [first, bar] = await page.evaluate(() => {
+        scrollTo({ top: 2000, behavior: 'instant' });
+        return ['.hero .play.for-phone, .hero .for-phone .play', '#bar .for-phone'].map((s) => document.querySelector(s).getBoundingClientRect()).map((r) => [Math.round(r.width), Math.round(r.height)]);
+      });
+      check('phone: that button is easy to hit, and the one in the bar is one line', first[0] > 300 && bar[1] < 46, JSON.stringify([first, bar]));
       await close();
     })(),
 

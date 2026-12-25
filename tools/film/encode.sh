@@ -30,9 +30,9 @@ loop() {
 for name in "${names[@]}"; do
   case $name in
     hero)
-      loop hero 12.7 0.7 null; out hero 50 31 0 "${args[@]}"
-      # phones held upright get the part where both nukes land
-      loop hero 12.7 0.7 crop=1080:1080:590:0,scale=840:840:flags=lanczos; out hero-tall 49 31 0 "${args[@]}" ;;
+      loop hero 13.2 0.7 null; out hero 40 26 0 "${args[@]}"
+      # upright windows get the right half, where everything happens
+      loop hero 13.2 0.7 crop=1080:1080:840:0,scale=840:840:flags=lanczos; out hero-tall 41 27 0 "${args[@]}" ;;
     story)
       # Five parts of 6.5 seconds, the fourth made of two. Each fades into the next, and the last one back into the first.
       # The seconds at which they start are also in index.html (data-at).
