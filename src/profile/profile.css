@@ -6,7 +6,7 @@
 .profile { display: grid; grid-template-columns: 296px minmax(0, 1fr); gap: 20px; align-items: start; max-width: 1240px; margin: 0 auto; }
 
 /* ---------- the player ---------- */
-.me {
+.profile .me {
   position: sticky; top: 24px; display: grid; justify-items: center; padding: 26px 22px 18px;
   background:
     var(--mark) 8px 8px / 34px 2px, var(--mark) 8px 8px / 2px 34px,

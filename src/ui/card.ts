@@ -1,4 +1,4 @@
-import { BUILD, EXPERT, GARRISON, NUKE, RING_NAMES, RING_SPAWN, SIEGE, SIM_HZ, SPAWN, ST, STIM, STRUCT_ORDERS, STRUCT_STATS, UNIT_STATS, UPGRADES, UT, type StructType } from '../config';
+import { BUILD, EXPERT, GARRISON, NUKE, RING_SPAWN, SIEGE, SIM_HZ, ST, STIM, STRUCT_ORDERS, STRUCT_STATS, UNIT_STATS, UPGRADES, UT, type StructType } from '../config';
 import type { Game } from '../game';
 import type { Mode } from '../input/input';
 import { cardKey, keyFor, keyLabel } from '../settings/keys';
@@ -293,15 +293,4 @@ export class CommandCard {
     this.g.audio?.error();
     return false;
   }
-}
-
-/** One line about a bunker for the selection panel. */
-export function bunkerStatus(g: Game, s: Structure): string {
-  const p = g.world.players[s.owner];
-  const t = UNIT_STATS[RING_SPAWN[s.ring]].name;
-  if (!s.built) return `Under construction ${Math.floor(s.progress * 100)}%`;
-  if (s.morph) return `${{ elite: 'Becoming elite', retire: 'Closing down', unretire: 'Reopening', depot: 'Expanding' }[s.morph]}: ${Math.ceil(s.morphLeft / SIM_HZ)}s`;
-  if (s.retired) return `Retired: no soldiers, +${STRUCT_ORDERS.retire.supply} supply`;
-  if (p.supplyUsed >= p.supplyCap) return 'Supply full: waiting for room';
-  return `${s.elite ? 'Elite ' : ''}${t} every ${SPAWN.every} seconds · ${RING_NAMES[s.ring]}`;
 }
