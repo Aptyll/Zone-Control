@@ -593,6 +593,7 @@ export const AI_PUSH = {
   killRate: 0.09,
   breakFrom: 30, // who is this close to the bunker takes part
   breakLeast: 5, // with fewer soldiers it does not try
+  comingUp: 0.5, // who is not in range of the bunker yet counts this much
   /** It turns around to save a bunker only from enemies worth this share of its army, or when the bunker is below `homeHp` or its last. Who is at home defends it. */
   turnBack: 0.9,
   homeHp: 0.3,
@@ -736,6 +737,7 @@ export const AI_NUKE = {
   reach: 60, // a builder sets out for a target this much farther away than he has to be...
   pushReach: 20, // ...and on a push only this much, because he would come late and alone
   behindFront: 4,
+  front: [2, 12], // that is the middle of these soldiers, counted from the one closest to the bunker
 };
 
 /** When a computer player sends minerals to its partner. */

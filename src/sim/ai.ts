@@ -1,6 +1,7 @@
 import {
-  AI, AI_DEFEND, AI_FIGHT, AI_GUNS, AI_MICRO, AI_NUKE, AI_PARTNER, AI_PREY, AI_PUSH, AI_RADIUS, AI_SCOUT, AI_SHARE, AI_SPEND, AI_STYLES, AI_TURRET, AI_UPGRADES, BUILD, MAP, NUKE,
-  RAIDER_CHARGE, SIEGE, SIM_HZ, ST, STIM, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TILE, TRADE, TURRET, UPGRADES, UT, statsOf, type AIParams, type AIStyle, type Difficulty, type StructType, type UnitType,
+  AI, AI_DEFEND, AI_FIGHT, AI_GUNS, AI_MICRO, AI_NUKE, AI_PARTNER, AI_PREY, AI_PUSH, AI_RADIUS, AI_SCOUT, AI_SHARE, AI_SPEND, AI_STYLES, AI_TURRET, AI_UPGRADES,
+  BUILD, MAP, NUKE, RAIDER_CHARGE, SIEGE, SIM_HZ, ST, STIM, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TILE, TRADE, TURRET, UPGRADES, UT, statsOf,
+  type AIParams, type AIStyle, type Difficulty, type StructType, type UnitType,
 } from '../config';
 import { Order, type Crystal, type Player, type Structure, type Unit } from './entities';
 import { cos, hypot, sin, sq } from './exact';
@@ -235,7 +236,8 @@ export class AIController {
     for (const b of guarded) {
       if (w.tick - b.lastHitTick > SIM_HZ * (3 + this.p.reactionDelay)) continue;
       const v = this.sumValue(w, enemies, b.x, b.y, AI_RADIUS.threat) * (b.owner === this.player ? 1 : AI_DEFEND.partnerShare);
-      if (this.p.plansAttacks && w.players[b.owner].isAI && b.owner !== this.player && b.hp > b.maxHp * AI_PUSH.homeHp && v < this.sumValue(w, friends, b.x, b.y, AI_PUSH.alone)) continue; // that partner does it alone
+      const mates = this.p.plansAttacks && b.owner !== this.player && w.players[b.owner].isAI;
+      if (mates && b.hp > b.maxHp * AI_PUSH.homeHp && v < this.sumValue(w, friends, b.x, b.y, AI_PUSH.alone)) continue; // that partner does it alone
       if (v > threatValue) {
         threatValue = v;
         threatened = b;
@@ -259,7 +261,8 @@ export class AIController {
     const losing = this.losing(w, main.length, help > 0, onPush && ours > theirs ? AI_PUSH.bold : 1);
     if (this.mode === 'retreat') {
       if (tick >= this.modeUntil && (theirs === 0 || ours >= theirs * AI_FIGHT.returnRatio || totalValue >= this.retreatValue * 1.2)) this.mode = 'gather';
-    } else if (tick >= this.stormUntil && ((theirs > 4 && ours < theirs * this.p.retreatRatio * (this.team.request ? AI_PARTNER.loyalty : 1)) || (losing && !this.team.request)) && tick >= this.modeUntil) {
+    } else if (tick >= Math.max(this.modeUntil, this.stormUntil) &&
+      ((theirs > 4 && ours < theirs * this.p.retreatRatio * (this.team.request ? AI_PARTNER.loyalty : 1)) || (losing && !this.team.request))) {
       this.mode = 'retreat';
       this.retreatValue = totalValue;
       this.modeUntil = tick + 4 * SIM_HZ;
@@ -298,7 +301,8 @@ export class AIController {
     // --- go out with a full army, and come home to fill it up again
     const full = fill >= this.p.attackFill || me.supplyUsed >= me.supplyCap - 2;
     const goes = this.target !== null || this.p.contestCenter > 0;
-    const strikes = this.p.plansAttacks && this.target !== null && ((this.odds >= AI_SCOUT.strike && fill >= AI_SCOUT.strikeFill) || (this.finishing && fill >= AI_PREY.finishFill));
+    const strikes = this.p.plansAttacks && this.target !== null &&
+      ((this.odds >= AI_SCOUT.strike && fill >= AI_SCOUT.strikeFill) || (this.finishing && fill >= AI_PREY.finishFill));
     if (this.mode === 'gather' && goes && (full || strikes || (following && fill >= AI_DEFEND.followFill))) this.mode = 'attack';
     const { attackWave, wavePause } = careless ? this.p.early : this.p;
     if (attackWave && !this.team.request) {
@@ -318,7 +322,8 @@ export class AIController {
       if (had && !this.wave.size) this.waveFrom = tick + wavePause * SIM_HZ; // however that wave ended
     }
     // a small army goes on only while nobody stops it
-    if (this.mode === 'attack' && tick >= this.stormUntil && fill < this.p.keepFill && (theirs > ours * AI_FIGHT.easyWin || fill < this.p.keepFill * 0.5)) this.mode = 'gather';
+    const small = fill < this.p.keepFill && (theirs > ours * AI_FIGHT.easyWin || fill < this.p.keepFill * 0.5);
+    if (this.mode === 'attack' && small && tick >= this.stormUntil) this.mode = 'gather';
     if (this.mode === 'attack' && this.team.resting(w)) this.mode = 'gather';
 
     // --- a human partner's request goes before our own plans
@@ -566,7 +571,9 @@ export class AIController {
     }
     const now = this.target!;
     const together = helped.some((b) => b.id === now.id);
-    if (mate && !together && !this.finishing && mate.supplyUsed < mate.supplyCap * AI_PUSH.partnerReady && !(this.mode === 'attack' && hypot(cx - now.x, cy - now.y) < AI_FIGHT.meetBefore + AI_FIGHT.meetRadius)) this.target = null;
+    // while that partner's army is small it goes nowhere alone, unless it is nearly there
+    const there = this.mode === 'attack' && hypot(cx - now.x, cy - now.y) < AI_FIGHT.meetBefore + AI_FIGHT.meetRadius;
+    if (mate && !together && !this.finishing && !there && mate.supplyUsed < mate.supplyCap * AI_PUSH.partnerReady) this.target = null;
     return together;
   }
 
@@ -681,7 +688,8 @@ export class AIController {
 
   /** Where the army stands before it goes in: in front of its team's bunker closest to the target. Null once it is time to go. */
   private collect(w: World, main: Unit[], t: { x: number; y: number; id: number }, cx: number, cy: number): { x: number; y: number; attack: boolean } | null {
-    const share = (list: Unit[], x: number, y: number) => (list.length ? list.reduce((n, u) => n + (sq(u.x - x) + sq(u.y - y) < sq(AI_PUSH.radius) ? 1 : 0), 0) / list.length : 1);
+    const near = (list: Unit[], x: number, y: number) => list.reduce((n, u) => n + (sq(u.x - x) + sq(u.y - y) < sq(AI_PUSH.radius) ? 1 : 0), 0);
+    const share = (list: Unit[], x: number, y: number) => (list.length ? near(list, x, y) / list.length : 1);
     const mates = this.partnerSoldiers(w).filter((u) => u.type !== UT.Howitzer);
     if (this.meet?.id !== t.id) {
       const m = (this.meet = { id: t.id, x: t.x, y: t.y, until: 0 });
@@ -695,7 +703,8 @@ export class AIController {
         m.y = from.y + (t.y - from.y) * k;
         // whoever of the two has farther to go
         const way = hypot(cx - m.x, cy - m.y);
-        const mateWay = mates.length ? hypot(mates.reduce((n, u) => n + u.x, 0) / mates.length - m.x, mates.reduce((n, u) => n + u.y, 0) / mates.length - m.y) : 0;
+        const [mx, my] = mates.length ? middleOf(mates) : [m.x, m.y];
+        const mateWay = hypot(mx - m.x, my - m.y);
         m.until = w.tick + (way / AI_FIGHT.marchSpeed + AI_PUSH.collect) * SIM_HZ;
         this.mateBy = w.tick + (Math.max(way, mateWay) / AI_FIGHT.marchSpeed + AI_PUSH.collect + AI_PUSH.waitPartner) * SIM_HZ;
       }
@@ -725,9 +734,9 @@ export class AIController {
     const there = (u: Unit) => u.type !== UT.Howitzer && w.distToStruct(b, u.x, u.y) < AI_PUSH.breakFrom;
     const mine = main.filter(there);
     if (mine.length < AI_PUSH.breakLeast) return;
-    // half of what those out of range could do: the front row does not make way, so it takes them ten seconds or more to get there
-    const perSecond = mine.concat(friends.filter(there)).reduce((v, u) => v + this.siegeDamage(w, u, b) * (w.distToStruct(b, u.x, u.y) - u.radius <= w.unitRange(u.owner, u.type, u.elite) ? 1 : 0.5), 0);
-    const seconds = b.hp / perSecond;
+    // the front row does not make way, so it takes those out of range ten seconds or more to get there
+    const inRange = (u: Unit) => w.distToStruct(b, u.x, u.y) - u.radius <= w.unitRange(u.owner, u.type, u.elite);
+    const seconds = b.hp / mine.concat(friends.filter(there)).reduce((v, u) => v + this.siegeDamage(w, u, b) * (inRange(u) ? 1 : AI_PUSH.comingUp), 0);
     const storm = seconds < AI_PUSH.soon && seconds * this.enemyForce(w, enemies, b.x, b.y, AI_RADIUS.enemies) * AI_PUSH.killRate < AI_PUSH.price;
     if (storm) this.stormUntil = w.tick + this.p.thinkInterval * 2 * SIM_HZ;
     const units = mine.filter((u) => storm !== (u.order === Order.AttackStruct && u.target === b.id)).map((u) => u.id);
@@ -739,8 +748,9 @@ export class AIController {
   /** What a soldier does to a building each second. */
   private siegeDamage(w: World, u: Unit, b: Structure): number {
     const st = statsOf(u.type, u.elite);
-    const [damage, shots, cooldown] = u.type === UT.Raider ? [u.elite ? RAIDER_CHARGE.eliteDamage : RAIDER_CHARGE.damage, 1, RAIDER_CHARGE.cooldown] : [st.damage + st.bonusArmored, st.shots, st.cooldown];
-    return (Math.max(0, damage + w.players[u.owner].level('weapons') - w.structArmor(b)) * shots) / cooldown;
+    const extra = w.players[u.owner].level('weapons') - w.structArmor(b);
+    if (u.type === UT.Raider) return Math.max(0, (u.elite ? RAIDER_CHARGE.eliteDamage : RAIDER_CHARGE.damage) + extra) / RAIDER_CHARGE.cooldown;
+    return (Math.max(0, st.damage + st.bonusArmored + extra) * st.shots) / st.cooldown;
   }
 
   /** A spot just in front of a bunker, on the side of the map center. */
@@ -1387,9 +1397,8 @@ export class AIController {
     this.bomber = b.id;
     let { x, y } = meet;
     if (!meet.until) {
-      const front = soldiers.map((u) => ({ u, d: hypot(u.x - t.x, u.y - t.y) })).sort((p, q) => p.d - q.d || p.u.id - q.u.id).slice(2, 12);
-      x = front.reduce((n, f) => n + f.u.x, 0) / front.length;
-      y = front.reduce((n, f) => n + f.u.y, 0) / front.length;
+      const front = soldiers.map((u) => ({ u, d: hypot(u.x - t.x, u.y - t.y) })).sort((p, q) => p.d - q.d || p.u.id - q.u.id).map((f) => f.u);
+      [x, y] = middleOf(front.slice(AI_NUKE.front[0], AI_NUKE.front[1]));
       const d = hypot(x - t.x, y - t.y) || 1;
       x += ((x - t.x) / d) * AI_NUKE.behindFront;
       y += ((y - t.y) / d) * AI_NUKE.behindFront;
@@ -1452,7 +1461,8 @@ export class AIController {
       if (this.nukeScore(w, army, friends, enemies, caller.anchorX, caller.anchorY) < this.nukeLeast * 0.6) w.issue({ t: 'stop', player: this.player, units: [caller.id] });
       return;
     }
-    const inTrouble = !this.careless(w) && w.structures.some((s) => s.alive && s.owner === this.player && s.type === ST.Bunker && s.hp < s.maxHp * 0.6 && w.tick - s.lastHitTick < 5 * SIM_HZ);
+    const falls = (s: Structure) => s.alive && s.owner === this.player && s.type === ST.Bunker && s.hp < s.maxHp * 0.6 && w.tick - s.lastHitTick < 5 * SIM_HZ;
+    const inTrouble = !this.careless(w) && w.structures.some(falls);
     if (this.nukeFrom < 0) this.nukeFrom = this.p.nukeFrom + w.rng.next() * this.p.nukeSpread;
     const { target } = this;
     const opening = !inTrouble && this.bomber >= 0 && !this.meet?.until ? target : null;
@@ -1507,11 +1517,16 @@ export class AIController {
         if (!this.p.nukeHome || person(s.owner) || s.hp <= NUKE.structDamage * k * 1.2) return -1;
         v -= ((NUKE.structDamage * k) / s.maxHp) * AI_NUKE.homeCost;
       } else if (s.type === ST.Bunker && w.structVisibilityFor(this.player, s) === 1 && s.hp <= NUKE.structDamage * k * 0.95) {
-        if (s.id !== this.target?.id || w.tick >= this.stormUntil) v += this.p.nukeMinValue * 1.5; // a bunker the blast would finish is worth it by itself, unless the soldiers do that right now
+        // a bunker the blast would finish is worth it by itself, unless the soldiers do that right now
+        if (s.id !== this.target?.id || w.tick >= this.stormUntil) v += this.p.nukeMinValue * 1.5;
       }
     }
     return v;
   }
+}
+
+function middleOf(units: Unit[]): [number, number] {
+  return [units.reduce((n, u) => n + u.x, 0) / units.length, units.reduce((n, u) => n + u.y, 0) / units.length];
 }
 
 /** The middle of the biggest group of soldiers, so that the trickle of new ones does not drag it toward home. */

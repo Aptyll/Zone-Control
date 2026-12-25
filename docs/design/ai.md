@@ -135,6 +135,7 @@ Two of these say something about the game. The team that held a bunker in the ce
 - **A siege**: the soldiers stop beside the Howitzer and shield it, instead of going in. No stronger than going in (53.5% against 53.6%).
 - **Everybody wants the first elite bunker more**, to get to Howitzers sooner. Weaker at 20:00 (58.2% against 61.3%). Only the gunner does it now, which costs it nothing (each style alone gets 45 to 47% at 25:00 against the usual mix of styles).
 - **No second Howitzer.** A computer player saves for the supply cache that makes room for one more (`nextHowitzer`). That makes it neither stronger nor weaker (51.1% at 35:00, give or take 2.4), but there are more than twice as many Howitzers on the board by then, so it stays in.
+- **Supply caches earlier**, once 70% of the supply limit is used instead of 96%. Armies at 20:00 grew from 45 to 47, and matches got 5 minutes shorter (12 each, give or take 3).
 - **A longer recovery** after a lost fight, up to the full strength an army goes out with. Weaker at 20:00 (47.8% against 50.4%): the others take the center meanwhile.
 
 **For somebody to fall earlier**, before [the reasons](#why-nobody-fell-before-the-end) were known. Each of these did that, but the strongest team ate the one that fell and won a few minutes later, so the whole match became too short:
