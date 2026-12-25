@@ -55,6 +55,9 @@ const ICONS = {
   splash: '<circle class="f" cx="12" cy="12" r="2.2"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="9" stroke-dasharray="3.5 3.57"/>',
   // a mouse with its right button lit
   rightClick: '<rect x="5.5" y="2.5" width="13" height="19" rx="6.5"/><path d="M12 2.5V10M5.5 10h13"/><path class="f" d="M12 2.5a6.5 6.5 0 0 1 6.5 6.5v1H12z"/>',
+  // scoreboard: three places, and a bar to shrink it
+  scores: '<path d="M3.5 20.5V13h5.6v7.5M9.2 20.5v-15h5.6v15M14.8 20.5V10h5.7v10.5M2.5 20.5h19"/>',
+  minimize: '<path d="M5.5 12h13"/>',
   // menus
   back: '<path d="M14.5 5.5L8 12l6.5 6.5"/>',
   // top bar
