@@ -65,10 +65,12 @@ export class Input {
     window.addEventListener('keyup', (e) => {
       this.keys.delete(keyName(e));
       if (e.key === 'Shift') this.endChain();
+      if (actionFor('global', keyName(e)) === 'board') this.game.hud?.board.peek(false);
     });
     window.addEventListener('blur', () => {
       this.keys.clear();
       this.endChain();
+      this.game.hud?.board.peek(false);
     });
     window.addEventListener('mousemove', (e) => {
       this.mouseX = e.clientX;
@@ -267,8 +269,9 @@ export class Input {
         g.centerOnSelection();
         return;
       case 'board':
-        // steps through the kinds of units in a mixed selection; otherwise shows or hides the scoreboard
-        if (!g.nextSubgroup()) g.hud?.toggleBoard();
+        // steps through the kinds of units in a mixed selection; otherwise shows or hides the scoreboard. Holding it always shows the scores
+        if (g.nextSubgroup()) g.hud?.board.peek(true);
+        else g.hud?.board.toggle();
         return;
       case 'mute':
         g.audio?.toggleMute();

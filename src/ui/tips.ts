@@ -128,7 +128,7 @@ export const TIP_LIST: TipDef[] = [
     ready: (c) => c.losses >= COACH.stuckAfter, done: () => false,
     text: (c) => (c.w.players[c.me].bunkerCount < 2
       ? `The same attack will not get better. Keep everyone home for a minute and save <b>${BUNKER} minerals</b>: a second bunker makes a bigger army.`
-      : 'The same attack will not get better. Buy a few levels of <b>Weapons and Armor</b> first ({upgrades}), or pick the team with the fewest bunkers in the scoreboard.'),
+      : 'The same attack will not get better. Buy a few levels of <b>Weapons and Armor</b> first ({upgrades}), or pick the team with the fewest bunkers on the map.'),
   },
   {
     id: 'crystal', seconds: 25,
