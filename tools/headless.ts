@@ -3,12 +3,14 @@
  *
  *   npm run headless -- --games 4 --mode teams --difficulty normal --seed 1 --max 60
  *
- * Prints one line per match plus averages. Uses the exact simulation and AI the game uses.
+ * Prints one line per match plus averages. Uses the exact simulation and AI the game uses. `--set` changes config values
+ * for this run, see tools/overrides.ts. For how a match unfolds minute by minute, use tools/pace.ts.
  */
 import * as CONFIG from '../src/config';
 import { MODES, SIM_HZ, UT, type Difficulty, type Mode } from '../src/config';
 import { AIController } from '../src/sim/ai';
 import { World } from '../src/sim/world';
+import { override } from './overrides';
 
 function arg(name: string, def: string): string {
   const i = process.argv.indexOf(`--${name}`);
@@ -25,22 +27,7 @@ const NAMES = MODES[cliMode].names;
 const zeros = () => NAMES.map(() => 0);
 const verbose = process.argv.includes('--verbose');
 
-/**
- * --set BLOCK.key=value (repeatable) overrides a config value for this run only, e.g.
- *   --set COMBAT.structureDamageMult=0.1 --set AI.normal.attackArmyMin=40
- * Lets you compare tuning candidates without editing src/config.ts.
- */
-for (let i = 0; i < process.argv.length; i++) {
-  if (process.argv[i] !== '--set') continue;
-  const [path, raw] = process.argv[i + 1].split('=');
-  const keys = path.split('.');
-  let obj = (CONFIG as unknown as Record<string, unknown>)[keys[0]] as Record<string, unknown>;
-  for (const k of keys.slice(1, -1)) obj = obj[k] as Record<string, unknown>;
-  const last = keys[keys.length - 1];
-  if (!obj || !(last in obj)) throw new Error(`--set: unknown config path ${path}`);
-  obj[last] = raw === 'true' ? true : raw === 'false' ? false : Number(raw);
-  console.log(`override ${path} = ${obj[last]}`);
-}
+for (const change of override(CONFIG)) console.log(`override ${change}`);
 
 export interface MatchResult {
   /** Corner of each team: 0 bottom left, then clockwise. */

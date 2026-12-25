@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AI_PARTNER, MAP, SIGNAL, SIM_HZ, ST, UT } from '../src/config';
+import { AI, AI_PARTNER, MAP, SIGNAL, SIM_HZ, ST, UT } from '../src/config';
 import { AIController } from '../src/sim/ai';
 import { Order, type SignalKind, type SimEvent } from '../src/sim/entities';
 import { World } from '../src/sim/world';
@@ -301,7 +301,8 @@ describe('a computer partner', () => {
     const crowd = (away: number) => {
       const w = make();
       for (const s of w.structures) s.makesUnits = false;
-      w.tick = 900 * SIM_HZ;
+      w.tick = (AI.normal.nukeFrom + AI.normal.nukeSpread) * SIM_HZ;
+      for (const p of [0, 4]) w.players[p].upgrades.armor = 30; // only a nuke can kill here
       w.issue({ t: 'stop', player: 4, units: squad(w, 4, 40, 60, 60), hold: true });
       for (const x of [36, 84]) w.spawnUnit(1, UT.Trooper, x, 64);
       const builder = w.units.find((u) => u.alive && u.owner === 1 && u.type === UT.Builder)!;

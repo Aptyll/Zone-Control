@@ -192,6 +192,36 @@ describe('tips', () => {
     expect(def.ready(c)).toBe(false);
   });
 
+  it('names what to buy in the middle of a match, once each and only while it can be bought', () => {
+    const w = make();
+    const c = { w, me: 0, host: { human: 0, name, selected: () => 0 }, did: () => false, just: () => false, loss: null, losses: 0 };
+    const me = w.players[0];
+    const wants = () => TIP_LIST.filter((d) => ['cache', 'howitzer', 'gun', 'buynuke'].includes(d.id) && d.ready(c) && !d.done(c)).map((d) => d.id);
+    const build = (type: 0 | 1 | 5, x: number, y: number) => {
+      const s = w.addStructure(0, type, x, y, true);
+      w.step();
+      return s;
+    };
+    me.nukes = 0;
+    me.minerals = 10000;
+    squad(w, 0, me.supplyCap, 60, 60);
+    w.step();
+    expect(wants()).toEqual(['buynuke']); // one bunker: neither a cache nor a Howitzer is allowed yet
+    me.minerals = NUKE.cost - 1;
+    build(ST.Bunker, 62.5, 12.5).elite = true;
+    squad(w, 0, me.supplyCap - me.supplyUsed, 60, 70);
+    w.step();
+    expect(wants()).toEqual(['cache', 'howitzer']);
+    build(ST.Depot, 30, 30);
+    expect(wants()).toEqual(['howitzer']);
+    w.spawnUnit(0, UT.Howitzer, 50, 50);
+    expect(wants()).toEqual(['gun']);
+    me.minerals = NUKE.cost;
+    expect(wants()).toEqual(['gun', 'buynuke']);
+    w.issueBuyNuke(0);
+    expect(wants()).toEqual(['gun']);
+  });
+
   it('only uses hotkeys that exist, so every keycap can be drawn', () => {
     const c = { w: make(), me: 0, host: { human: 0, name, selected: () => 0 }, did: () => false, just: () => false, loss: '', losses: 1 };
     for (const d of TIP_LIST) expect(withKeys(d.text(c)), d.id).not.toMatch(/<kbd>([a-z]|up-)/);

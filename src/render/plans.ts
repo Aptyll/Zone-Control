@@ -4,7 +4,7 @@ import { places } from '../input/groups';
 import { route, type Stop } from '../input/route';
 import type { Unit } from '../sim/entities';
 import type { Camera } from './camera';
-import { FEEDBACK, strokeSelection, traceCorners, type OrderKind, type Spot } from './feedback';
+import { FEEDBACK, MARKS, strokeMark, traceCorners, type OrderKind, type Spot } from './feedback';
 import { TEAM, rgba } from './palette';
 
 const { plan } = FEEDBACK;
@@ -107,7 +107,7 @@ function drawStop(ctx: CanvasRenderingContext2D, cam: Camera, s: Stop): void {
     ctx.beginPath();
     if (s.struct === undefined) ctx.arc(x, y, (s.size + FEEDBACK.unitGap) * cam.zoom, 0, Math.PI * 2);
     else traceCorners(ctx, x, y, (s.size + FEEDBACK.buildingGap) * cam.zoom);
-    strokeSelection(ctx, Math.max(plan.minPx, plan.line * cam.zoom), s.kind);
+    strokeMark(ctx, Math.max(plan.minPx, plan.line * cam.zoom), MARKS.soft[s.kind]);
     return;
   }
   const r = Math.max(plan.minDot, plan.dot * cam.zoom);
@@ -130,5 +130,5 @@ function drawStop(ctx: CanvasRenderingContext2D, cam: Camera, s: Stop): void {
   if (!s.stays) return;
   ctx.beginPath();
   ctx.arc(x, y, r * plan.stays, 0, Math.PI * 2);
-  strokeSelection(ctx, width, s.kind);
+  strokeMark(ctx, width, MARKS.soft[s.kind]);
 }

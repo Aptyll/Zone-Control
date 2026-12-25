@@ -58,6 +58,22 @@ The partner's line (`src/team/line.ts`) sits at the top left, where the original
 - The panel gives way while soldiers of a partner who shares control are selected.
 - Once the whole team is out and the player watches on, only the way out is left.
 
+## Messages
+
+`src/ui/news.ts` with `news.css`. Words on a soft dark band that fades out on both sides, no boxes. Where something is said depends on who it answers:
+
+| What | Where | How |
+| --- | --- | --- |
+| **News of the match**: a bunker under attack or lost, something finished, a partner's words | Top middle, under the partner's line in narrow windows | `hud.notice(text, kind, { face, at, key })`. Three at most, the newest first |
+| **An answer to the player's own click**: why it did not work, what to do instead | Middle, just above the console, where they clicked | `hud.answer(text)`. Only ever one. Too few minerals also flashes the number at the top right |
+| **What an order waits for** ("Attack: click the ground or the minimap") | The same place. It takes the place of the tip | `Hud.explain`. Each order explains itself four times (`READ`), in all matches together, and never to a player who turned the tips off. After that the lit button and the mouse say enough |
+| **A warning about the spot under the mouse**: a nuke that would hit your own side | Below that line | `OrderPrompt.warn`. Everybody always gets it |
+
+- **Give every message a face**: the picture of the building or unit, a sign, or the player's octagon, in the color of its owner. Then most messages need no reading. White is news, yellow needs you, red is a loss.
+- **Say nothing that can be seen.** A building that finishes or comes under fire on the screen gets no message.
+- The same message again is counted ("Crimson lost a bunker to you ×2") and stays in its place, so repeated clicks cannot push out real news.
+- `at` is where it happened. Leave it out for a place the player has never seen, such as a bunker that somebody else destroyed in the fog.
+
 ## Icons
 
 - **Units** use the floor's symbol for the ring that makes them (`symbolCanvas`), so the board, bunker roof, tabs and selection panel all say the same thing.
@@ -76,10 +92,12 @@ The partner's line (`src/team/line.ts`) sits at the top left, where the original
 | One kind | The same block, then its numbers with what upgrades add in green, and what it is good and weak against. Both lists come from the unit stats (`matchups`), so they cannot go stale. |
 | One soldier | Health and what it is doing, in words that teach: "Moving: does not stop to fight". |
 | A bunker | Health, what it makes and when the next one is ready, and its seats: a dark shape is a free one. |
+| Somebody else's | A click on an enemy's or the partner's soldier or building ([controls.md](../design/controls.md#looking-at-somebody-elses)). Everything is in the color of its owner, with a thin edge around the panel, so nobody takes it for their own. In place of what it is doing comes one line that says what it means for the player (`sumUp` in `strength.ts`): "10 of them fight like 13 of your Troopers", "Makes Raiders. Destroy it for 500 minerals". The upgrades of both sides are in that number. How often it is right: [balance-testing.md](../design/balance-testing.md#what-the-interface-says-about-strength). |
 | Several buildings | Their pictures with name, health and what is going on. Where there is no room for the names, only picture and health; where one row would squeeze the pictures under 80 pixels, two rows. |
 
 - It is only rebuilt when it has to show something else. Numbers, health and marks change in place, so a click never lands on an element that was just replaced. Kinds carry `data-type`, buildings `data-struct`.
 - Upgrade levels stand at the right end for a mixed army and for buildings. One kind of soldier shows them in its own numbers instead, so nothing is said twice.
+- The kind comes first and whose it is small behind it. Where there is no room the name of the player is cut, never the kind.
 - Narrow windows: first the words beside the numbers go, then the numbers, then the marks. The picture, the number of soldiers and a health bar always stay.
 
 ## Command card
@@ -110,7 +128,7 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 | Who holds what? | The tile of a bunker takes its owner's color, with a roof on it. Paler means it was seen earlier, not now. A dark roof is under construction. The four corners carry the color of the team that started there and go gray when that team is out. The star in the middle has the color of whoever holds the watchtower. The tower's roof carries the same star (`STAR` in `src/render/symbols.ts`). |
 | Where are the armies? | Dots with one dark edge around the whole group, your own on top. Soldiers flash lighter when they are hit, so a fight sparkles. |
 | Where am I looking? | A white frame with strong corners. It never leaves the picture. |
-| Where am I needed? | The tile of a bunker of your side blinks red while it is under fire. Rings close in on the spot of an alert. |
+| Where am I needed? | The tile of a bunker of your side blinks red while it is under fire. Rings close in on the spot of an alert. What the alert says: [Messages](#messages). |
 
 - The tiles are lighter than on the board, because fog and the small size swallow dark shades. Fog lies on the ground only: buildings and soldiers are drawn above it.
 - A rally point shows while its bunker is selected, like on the board.
@@ -125,10 +143,11 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 | Colors, plates, console, screens | `src/style.css` (variables at the top) |
 | Main menu | `src/menu/menu.css`, see [menus.md](../design/menus.md) |
 | Tutorial panel | `src/tutorial/tutorial.css` |
-| Selection panel | `src/ui/selection.ts`, `src/ui/selection.css`, `src/ui/roster.ts` |
+| Selection panel | `src/ui/selection.ts`, `src/ui/selection.css`, `src/ui/roster.ts`, `src/ui/strength.ts` |
 | Tabs | `src/ui/tabs.ts`, `src/ui/tabs.css` |
 | Command card | `src/ui/card.ts`, `src/ui/buttons.ts`, `src/ui/buttons.css` |
 | Tooltips | `src/ui/tooltip.ts` |
+| Messages, answers and help with an order | `src/ui/news.ts`, `src/ui/news.css` |
 | Icons | `src/ui/icons.ts` |
 | Scoreboard | `src/ui/scoreboard.ts` and `scoreboard.css` |
 | Signals and everything about the partner, watching on | `src/team/` |

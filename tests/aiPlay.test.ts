@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AI, COMBAT, MAP, SIM_HZ, ST, TRADE, UT } from '../src/config';
+import { AI, AI_SPEND, COMBAT, MAP, SIM_HZ, ST, TILE, TRADE, UT, type Difficulty } from '../src/config';
 import { AIController, levelFor } from '../src/sim/ai';
 import { startPositions } from '../src/sim/map';
 import { World } from '../src/sim/world';
@@ -68,6 +68,34 @@ describe('a computer partner', () => {
   });
 });
 
+describe('a computer player with more money than its goal costs', () => {
+  it('buys what needs no builder beside it, and one more builder, but not on Easy', () => {
+    const after = (level: Difficulty) => {
+      const w = new World({ seed: 2, humanPlayer: false, mode: 'teams' });
+      const [x, y] = w.starts[0];
+      for (const [dx, dy] of [[TILE, 0], [TILE, -TILE]]) w.addStructure(0, ST.Bunker, x + dx, y + dy, true);
+      const bunkers = w.structures.filter((s) => s.owner === 0 && s.type === ST.Bunker);
+      bunkers[0].elite = true;
+      w.recountPlayers();
+      const me = w.players[0];
+      me.nukes = 0;
+      const ai = new AIController(0, level);
+      for (let i = 0; i < 10 * SIM_HZ; i++) {
+        me.minerals = 20000;
+        ai.update(w);
+        w.step();
+      }
+      return {
+        builders: w.units.filter((u) => u.alive && u.owner === 0 && u.type === UT.Builder).length,
+        nuke: me.nukes > 0 || me.nukeArm > 0,
+        elites: bunkers.filter((s) => s.elite || s.morph === 'elite').length,
+      };
+    };
+    expect(after('normal')).toEqual({ builders: AI_SPEND.maxBuilders, nuke: true, elites: 3 });
+    expect(after('easy').builders).toBe(1);
+  });
+});
+
 describe('difficulty levels', () => {
   it('gives a human on Easy a Normal partner, and nobody else', () => {
     const w = new World({ seed: 3, humanPlayer: true, mode: 'teams' });
@@ -95,15 +123,18 @@ describe('difficulty levels', () => {
       const w = new World({ seed: 1, humanPlayer: false });
       const ai = new AIController(0, level);
       const hurt = w.spawnUnit(0, UT.Trooper, C, C + 62)!;
-      for (let i = 0; i < 12; i++) w.spawnUnit(0, UT.Trooper, C - 6 + i, C + 64);
+      const others = Array.from({ length: 12 }, (_, i) => w.spawnUnit(0, UT.Trooper, C - 6 + i, C + 64)!);
       for (let i = 0; i < 2; i++) w.spawnUnit(1, UT.Trooper, C - 1 + i, C + 52);
       hurt.hp = 75;
+      // measured against the others, who may all be walking somewhere
+      const behind = () => hurt.y - others.reduce((sum, u) => sum + u.y, 0) / others.length;
+      const start = behind();
       let gone = 0;
       for (let i = 0; i < 3 * SIM_HZ && hurt.alive; i++) {
         hurt.hp = 75; // nobody dies in this test
         ai.update(w);
         w.step();
-        gone = Math.max(gone, hurt.y - (C + 62));
+        gone = Math.max(gone, behind() - start);
       }
       return gone;
     };

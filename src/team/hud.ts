@@ -4,6 +4,7 @@ import type { Game } from '../game';
 import { ALT } from '../settings/keys';
 import type { SignalKind } from '../sim/entities';
 import type { World } from '../sim/world';
+import { aboutPlayer } from '../ui/news';
 import { PartnerLine } from './line';
 import { WatchPanel } from './watch';
 import { SignalWheel, signalIcon } from './wheel';
@@ -60,7 +61,7 @@ export class TeamHud {
     for (const line of this.lines) line.update(dt);
     // the original announces this to everybody
     const trading = g.world.time >= TRADE.opensAt;
-    if (trading && this.trading === false && g.canSignal && !g.scenario) g.hud?.notice('You can send minerals to your partner now', 'info');
+    if (trading && this.trading === false && g.canSignal && !g.scenario) g.hud?.notice('You can send minerals to your partner now', 'info', { face: aboutPlayer(g.world.partners(g.human)[0].id) });
     this.trading = trading;
     // without anything left to command, the tabs, the resources and the orders go away, and the panel has these buttons
     this.parent.classList.toggle('watching', g.fallen && !g.scenario);
