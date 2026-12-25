@@ -250,8 +250,9 @@ export class SelectionPanel {
       builder ? '' : stat('range', 'range', 'range', 'How far it shoots, in tenths of a tile'),
       stat('speed', 'speed', 'speed', 'How far it walks in a second, in tenths of a tile'),
       stat('healing', 'regen', 'healing', `Health it gets back every second, from ${whose} upgrades`),
+      builder ? `<span class="sel-stat sel-can" data-tip="Right-click a building or a Howitzer of your team to repair it"><b>${icon('bunker')}${icon('howitzer')}</b><em>${icon('repair')}repairs</em></span>` : '',
     ];
-    const lines = builder ? [`<span class="sel-can" data-tip="Right-click a building or a Howitzer of your team to repair it">Repairs${icon('bunker')}${icon('howitzer')}</span>`] : [
+    const lines = builder ? [] : [
       strong && `<span class="sel-good" data-tip="Its shots do extra damage to ${[...names(good), ...(buildings ? ['buildings'] : [])].join(', ')}">Good vs${strong}</span>`,
       type !== UT.Howitzer && weak.length && `<span class="sel-weak" data-tip="${names(weak).join(', ')} do extra damage to it">Weak vs${list(weak)}</span>`,
     ];

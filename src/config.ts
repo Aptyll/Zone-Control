@@ -901,6 +901,9 @@ export const STRESS = {
 /** When the in-match tips appear (src/ui/tips.ts). Seconds are real ones for how long a tip shows, game ones otherwise. */
 export const TIPS = {
   gap: 2.5, // real seconds without a tip between two tips
+  /** A tip steps back once it was read: real seconds until somebody in a match looks at it, and letters they read in a second then. */
+  noticed: 3,
+  letters: 12,
   goalAt: 6, // the reminder where the enemies are
   partnerAt: 25,
   menuAt: 40, // where the settings and the sound are, when nothing else needs saying

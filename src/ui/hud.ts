@@ -59,6 +59,8 @@ export class Hud {
   tips!: TipEngine;
   private hover!: HoverCard;
   private tipFor = -1; // real seconds the current tip has been up
+  /** From this many real seconds on, the tip has been read. */
+  private tipRead = 0;
   private tipShown: TipEngine['current'] = null;
   private glowing: Element[] = [];
   private towerMine = false;
@@ -423,9 +425,11 @@ export class Hud {
         for (const old of this.el.hint.querySelectorAll('.notice-face, p')) old.remove();
         this.el.hint.prepend(...drawTip(this.about(tip.about), tip.def.label, withKeys(tip.text)));
         this.el.hint.classList.toggle('urgent', !!tip.def.urgent);
+        this.tipRead = TIPS.noticed + this.el.hint.querySelector('p')!.textContent!.length / TIPS.letters;
         this.g.audio?.click();
       }
     }
+    this.el.hint.classList.toggle('read', !!tip && this.tipFor > this.tipRead);
     this.root.classList.toggle('lid', !!tip || !this.el.modebar.classList.contains('hidden'));
     this.showGlow();
     if (tip && this.tipFor >= 0 && this.tipFor < TIPS.pingFor && Math.floor(this.tipFor / TIPS.pingEvery) !== Math.floor((this.tipFor - dt) / TIPS.pingEvery)) {
