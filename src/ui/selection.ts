@@ -5,7 +5,7 @@ import type { Marker, Spot } from '../render/feedback';
 import { TEAM_HUD as TEAM, TEAM_INK, healthColor } from '../render/palette';
 import { sharpness } from '../settings/uiScale';
 import { Order, type Structure, type Unit } from '../sim/entities';
-import { doing, jobOf, looks, purpose, shortName, supplyOf, timeLeft, workOf, type Work } from './doing';
+import { called, doing, inOrder, jobOf, looks, purpose, shortName, supplyOf, timeLeft, workOf, type Work } from './doing';
 import { UNIT_ICONS, icon, type IconName } from './icons';
 import { Living } from './living';
 import { cardHead, fillBar, markup, quoted, text } from './parts';
@@ -363,9 +363,9 @@ export class SelectionPanel {
         stat('prize', 'reward', 'Minerals you get for destroying it', '<i class="gem"></i>'),
         bunker && `${stat('inside', 'inside', 'Soldiers inside shoot out and cannot be hit. Select some and right-click the bunker')}<span class="sel-seats"></span>`,
       ];
-      return about('', place('portrait', looks(s), cardHead(STRUCT_STATS[s.type].name) + WHERE_IT_IS), NAME, STATE, numbers.filter(Boolean).join(''));
+      return about('', place('portrait', looks(s), cardHead(elite(s, called(s))) + WHERE_IT_IS), NAME, STATE, numbers.filter(Boolean).join(''));
     });
-    this.state(s, STRUCT_STATS[s.type].name, s.maxHp, own ? workOf(s, w) : { ...(s.built ? purpose(s) : { line: 'Under construction' }), share: null, warn: false });
+    this.state(s, called(s), s.maxHp, own ? workOf(s, w) : { ...(s.built ? purpose(s) : { line: 'Under construction' }), share: null, warn: false });
     this.record(s.kills);
     this.site(this.one('.one')!, s.built ? null : s.progress);
     this.setIfAny('armor', armor);
@@ -391,17 +391,16 @@ export class SelectionPanel {
 
   private buildings(structs: Structure[]): void {
     const w = this.g.world;
-    const all = [...structs].sort((a, b) => a.type - b.type || b.ring - a.ring || a.id - b.id);
+    const all = [...structs].sort(inOrder);
     // one below each tab. More go into two rows, then two below each tab, and so on: every seam meets one of the tabs
     const side = this.tabs();
     const [rows, perTab] = GRIDS.find(([r, c]) => all.length <= r * c * side) ?? GRIDS[GRIDS.length - 1];
     this.show(`buildings ${all.map((s) => `${s.id}${s.elite}`)}`, all[0].owner, () => all.map((s) => {
       const unit = RING_SPAWN[s.ring];
       const bunker = s.type === ST.Bunker;
-      const name = bunker ? `${UNIT_STATS[unit].name} bunker` : STRUCT_STATS[s.type].name;
       // what tells them apart leads. All of them are bunkers, and the picture says so too, so that word is small and goes first where room is short
-      const short = bunker ? `${UNIT_STATS[unit].name}<i>bunker</i>` : rows < 2 ? name : shortName(s.type);
-      return `<div class="pick post slab" role="button" data-struct="${s.id}" ${tip(cardHead(elite(s, name)) + (bunker ? `${RING_NAMES[s.ring]}: makes ${UNIT_STATS[unit].plural}` : STRUCT_STATS[s.type].blurb) + PICK.replace('these', 'this one').replace('them', 'it'))}>
+      const short = bunker ? `${UNIT_STATS[unit].name}<i>bunker</i>` : rows < 2 ? called(s) : shortName(s.type);
+      return `<div class="pick post slab" role="button" data-struct="${s.id}" ${tip(cardHead(elite(s, called(s))) + (bunker ? `${RING_NAMES[s.ring]}: makes ${UNIT_STATS[unit].plural}` : STRUCT_STATS[s.type].blurb) + PICK.replace('these', 'this one').replace('them', 'it'))}>
         ${place('portrait', looks(s))}<span class="pick-name"><span class="name">${short}${s.elite ? icon('elite') : ''}</span><small></small></span><span class="hp"></span><div class="bar"><i></i></div></div>`;
     }).join(''), rows, perTab);
     for (const s of all) {
