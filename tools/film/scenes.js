@@ -326,11 +326,12 @@
     guard(s, 2, [BRUTE, TROOPER], [[x + 11, y - 2], [x + 11, y + 1], [x + 12, y + 3]], Math.PI);
     return [1.1, 0];
   });
-  S.buyShield = goods(2, 5, 15.5, (s, x, y) => {
-    // the edge of the shield is in the picture, with soldiers behind it
-    s.build(0, SHIELD, x - 1, y + 4);
-    s.army(0, 30, [BRUTE, TROOPER, SNIPER], x + 16, y, 0, 10);
-    return [13, 0];
+  S.buyShield = goods(2, 5, 38, (s, x, y) => {
+    // soldiers beside it under fire from outside the picture
+    s.build(0, SHIELD, x, y);
+    guard(s, 0, [BRUTE, TROOPER, SNIPER], [[x + 6.4, y - 4.6], [x + 7.4, y - 0.6], [x + 5.6, y + 3.8]], 0);
+    guard(s, 2, [TROOPER], [[x + 16, y - 6], [x + 15.5, y - 2], [x + 15.5, y + 1.5], [x + 15, y + 5]], Math.PI);
+    return [2.7, -0.3];
   });
   S.buyDepot = goods(0, 4, 50, (s, x, y) => {
     s.build(0, DEPOT, x, y);

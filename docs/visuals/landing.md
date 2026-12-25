@@ -26,13 +26,14 @@ One stranger, one question: "what is this, and do I want to try it?" The first s
 
 ## Addresses
 
-- `/` with nothing after it is the landing page. With anything after a `?` it goes on to `/play` with the same words, because the game lived there first: invites (`?match=`), the speed test (`?bench`) and every test switch. Only marks that other sites add to count visits (`utm_...`, `fbclid` and so on) stay. The list is in the first script of `index.html`.
+- `/` with nothing after it is the landing page. With anything after a `?` it goes on to `/play` and takes it along, because the game lived there first: invites (`?match=`), the speed test (`?bench`) and every test switch. Only marks that other sites add to count visits (`utm_...`, `fbclid` and so on) stay. The list is in the first script of `index.html`.
 - `/play` is the menu, `/play?choose` skips its welcome and shows the modes, `/play?tutorial` starts the guided match at once. If the computer draws the simple graphics, `?tutorial` opens the menu with the note about that instead.
+- Any other address shows `404.html`, which also catches `/Play` and `/play/`. The public address itself is in `src/brand.ts`.
 - `play.html` has to stay next to `index.html`, not in a folder of its own: the game loads its art from addresses next to its page.
 
 ## Filming again
 
-Do this when the look of the game has changed enough that the page shows an old one.
+Do this when the look of the game has changed enough that the page shows an old one. The films from 2026-12-25 show the game of commit fb784e3, and the seeds in `scenes.js` belong to that version.
 
 1. `npx vite build --outDir /tmp/film && npx vite preview --outDir /tmp/film --port 5299`. Film a built copy, not the dev server, or saving a file reloads the page in the middle of a shot.
 2. `npx tsx tools/film/scout.ts 1 12` plays matches between computer players and lists the biggest fights. **Any change to the rules or the computer players makes other matches**, so the seeds and times in `tools/film/scenes.js` have to be looked up again. Pick a fight with all four teams for `hero`, and for `MATCH` one that Blue and Aqua win, with its times for the four moments. Write those times into the captions in `index.html` too.

@@ -10,7 +10,7 @@ const path = require('node:path');
 const [page, game, ...pick] = process.argv.slice(2);
 const root = path.join(__dirname, '../..');
 /** The scene and the second of it that shows the thing best. */
-const GOODS = { 'buy-bunker': ['buyBunker', 1], 'buy-elite': ['buyElite', 1], 'buy-howitzer': ['buyHowitzer', 1.33], 'buy-turret': ['buyTurret', 1.1], 'buy-shield': ['buyShield', 1], 'buy-depot': ['buyDepot', 1] };
+const GOODS = { 'buy-bunker': ['buyBunker', 1], 'buy-elite': ['buyElite', 1], 'buy-howitzer': ['buyHowitzer', 1.33], 'buy-turret': ['buyTurret', 1.1], 'buy-shield': ['buyShield', 1.4], 'buy-depot': ['buyDepot', 1] };
 const ffmpeg = (...args) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...args]);
 
 /** One picture as AVIF for most browsers and JPEG for the rest. */
