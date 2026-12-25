@@ -18,8 +18,8 @@ const made = typeof __MADE_AT__ === 'number' ? __MADE_AT__ : 0;
 const TICKS_PER_SECOND = SIM_HZ * GAME_SPEED;
 /** Further behind than this, the match is played quickly and silently instead of a little faster. */
 const FAR_BEHIND = 3 * TICKS_PER_SECOND;
-/** Milliseconds of each frame to spend on catching up. */
-const CATCH_UP_MS = 30;
+/** Milliseconds of each frame to spend on catching up. Long frames get there sooner, and nobody plays meanwhile. */
+const CATCH_UP_MS = 100;
 /** Give up on a lost connection after this long. */
 const RETRY_FOR = 90_000;
 /** During a match a message arrives many times a second, so this much silence means the connection is dead. */
