@@ -83,7 +83,7 @@ const CARD: Record<CardView, Record<string, IconName>> = {
   bunker: { RMB: 'rally', S: 'load', D: 'unload', T: 'stim', Z: 'elite', C: 'retire', V: 'reopen' },
   depot: { X: 'expand' },
   building: {},
-  upgrades: { N: 'nuke' },
+  upgrades: { N: 'nuke', K: 'elite' },
   destroy: { Z: 'yes' },
 };
 

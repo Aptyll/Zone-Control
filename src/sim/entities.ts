@@ -96,6 +96,7 @@ export class Structure {
   x: number; // center
   y: number;
   half: number;
+  look: number; // half the width it is drawn and clicked at
   hp: number;
   maxHp: number;
   built: boolean;
@@ -128,6 +129,7 @@ export class Structure {
     this.x = x;
     this.y = y;
     this.half = half;
+    this.look = half;
     this.maxHp = maxHp;
     this.hp = maxHp;
     this.built = built;
@@ -210,6 +212,8 @@ export class Player {
   /** Upgrades that are bought again whenever there is enough money. */
   readonly autoBuy = new Set<string>();
   nukes = 0; // ready to launch
+  nukeArm = 0; // ticks until the bought one is ready
+  expert = false; // may skip the rules that protect beginners, see EXPERT
   autoRepair = false; // idle builders fix nearby buildings by themselves
   repairDebt = 0; // minerals owed for repairs, below 1
   isAI = false;
@@ -253,6 +257,9 @@ export type SimEvent =
   | { t: 'structOrder'; owner: number; id: number; order: StructOrder; done: boolean }
   | { t: 'stim'; owner: number; x: number; y: number; n: number }
   | { t: 'nukeBought'; owner: number }
+  | { t: 'nukeReady'; owner: number }
+  /** `help`: turned on by the match for a team that is behind. */
+  | { t: 'expert'; owner: number; help: boolean }
   | { t: 'nukeLaunch'; owner: number; x: number; y: number }
   | { t: 'nukeBlast'; owner: number; x: number; y: number; kills: number; minerals: number }
   /** `shared`: minerals each living partner got. */

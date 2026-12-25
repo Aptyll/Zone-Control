@@ -628,7 +628,7 @@ export class Hud {
     else if (m.kind === 'build') bar.innerHTML = `<b>Place ${STRUCT_STATS[m.struct].name}:</b> left-click a valid spot (green). Shift-click to place several. <span class="muted">Right-click or Esc to cancel</span>`;
     else if (m.kind === 'patrol') bar.innerHTML = '<b>Patrol:</b> left-click the ground. They walk there and back and fight anything on the way. <span class="muted">Right-click or Esc to cancel</span>';
     else if (m.kind === 'load') bar.innerHTML = '<b>Load:</b> left-click a soldier to send it into the bunker. <span class="muted">Right-click or Esc to cancel</span>';
-    else if (m.kind === 'repair') bar.innerHTML = '<b>Repair:</b> left-click one of your buildings. <span class="muted">Right-click or Esc to cancel</span>';
+    else if (m.kind === 'repair') bar.innerHTML = '<b>Repair:</b> left-click one of your buildings or Howitzers. <span class="muted">Right-click or Esc to cancel</span>';
     else if (m.kind === 'nuke') bar.innerHTML = `<b>Nuke:</b> left-click a target. ${NUKE.warning > 0 ? `${NUKE.warning}s warning, hits` : 'Hits'} <b>everything</b> in the circle, your own side too. <span class="muted">Right-click or Esc to cancel</span>`;
     if (m.kind === 'nuke' || m.kind === 'build') {
       bar.insertAdjacentHTML('beforeend', '<strong class="why"></strong>');
@@ -656,7 +656,7 @@ export class Hud {
   }
 
   private allCells(): Cell[] {
-    return this.upgradesOpen ? [...this.card.cells(), this.card.nukeCell()] : this.card.cells();
+    return this.upgradesOpen ? [...this.card.cells(), this.card.nukeCell(), this.card.expertCell()] : this.card.cells();
   }
 
   private press(c: Cell): void {
@@ -689,7 +689,7 @@ export class Hud {
       const foot = c.note ?? (c.cost !== undefined ? `<i class="gem"></i>${c.cost}` : '');
       const why = c.blocked ? `<br><span class="why">${c.blocked}</span>` : '';
       const tip = `${c.id ? '' : `<b>${c.label}</b><br>`}${c.tip}${why}${c.auto?.on ? '<br><span class="on">Automatic is on</span>' : ''}`;
-      return `<button class="${cls}" style="grid-area:${Math.floor(c.slot / 5) + 1}/${(c.slot % 5) + 1}${c.slot === 15 ? '/auto/span 5' : ''}" data-cell="${i}" data-key="${c.key}" data-bound="${c.bound}"${c.id ? ` data-up="${c.id}"` : ''} data-tip="${tip.replace(/"/g, '&quot;')}">
+      return `<button class="${cls}" style="grid-area:${Math.floor(c.slot / 5) + 1}/${(c.slot % 5) + 1}${c.slot === 15 ? '/auto/span 3' : c.slot === 18 ? '/auto/span 2' : ''}" data-cell="${i}" data-key="${c.key}" data-bound="${c.bound}"${c.id ? ` data-up="${c.id}"` : ''} data-tip="${tip.replace(/"/g, '&quot;')}">
         <kbd>${c.key === 'RMB' ? icon('rightClick') : keyLabel(c.bound ?? c.key)}</kbd>${c.level !== undefined ? `<u>${c.level}</u>` : ''}${cardIcon(view, c.key, c.id)}<span>${c.label}</span><em>${foot}</em></button>`;
     };
     const view = this.card.view();
@@ -863,6 +863,8 @@ export class Hud {
     }
     this.el.nukes.textContent = String(sum((q) => q.nukes));
     this.el['nukes-res'].classList.toggle('none', !sum((q) => q.nukes));
+    const arm = Math.max(0, ...both.map((q) => q.nukeArm));
+    if (arm && !sum((q) => q.nukes)) this.el.nukes.textContent = `${Math.ceil(arm / SIM_HZ)}s`;
     const closed = w.time < TRADE.opensAt;
     const row = (i: number) => {
       const pl = w.players[i];

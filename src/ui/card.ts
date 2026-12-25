@@ -1,4 +1,4 @@
-import { BUILD, GARRISON, NUKE, RING_NAMES, RING_SPAWN, SIEGE, SIM_HZ, SPAWN, ST, STIM, STRUCT_ORDERS, STRUCT_STATS, UNIT_STATS, UPGRADES, UT, type StructType } from '../config';
+import { BUILD, EXPERT, GARRISON, NUKE, RING_NAMES, RING_SPAWN, SIEGE, SIM_HZ, SPAWN, ST, STIM, STRUCT_ORDERS, STRUCT_STATS, UNIT_STATS, UPGRADES, UT, type StructType } from '../config';
 import type { Game } from '../game';
 import { cardKey, keyFor, keyLabel } from '../settings/keys';
 import type { StructOrder, Structure } from '../sim/entities';
@@ -134,10 +134,10 @@ export class CommandCard {
       };
     };
     return [
-      { slot: 0, key: 'RMB', label: 'Move', tip: 'Right-click the ground to move. Right-click a damaged or unfinished building to repair or finish it.', run: () => this.notice('Right-click where it should go') },
+      { slot: 0, key: 'RMB', label: 'Move', tip: 'Right-click the ground to move. Right-click a damaged or unfinished building to repair or finish it, or a damaged Howitzer.', run: () => this.notice('Right-click where it should go') },
       this.stop(),
       {
-        slot: 3, key: 'R', label: 'Repair', tip: 'Then left-click a building. Repairs cost a little. Right-click this button to repair automatically.',
+        slot: 3, key: 'R', label: 'Repair', tip: 'Then left-click a building or a Howitzer. Repairs cost a little. Right-click this button to repair automatically.',
         run: () => g.input.setMode({ kind: 'repair' }), auto: { on: p.autoRepair, toggle: () => { g.act({ t: 'autoRepair', player: g.focus, on: !p.autoRepair }); } },
       },
       build(ST.GunSite), build(ST.Bunker), build(ST.Depot), build(ST.Sensor), build(ST.Shield), build(ST.Turret),
@@ -150,9 +150,9 @@ export class CommandCard {
         },
       },
       {
-        slot: 9, key: 'N', label: 'Nuke', tone: 'danger', note: p.nukes ? `${p.nukes} ready` : 'none',
-        tip: `Then left-click a target. The Builder walks into range and it goes off${NUKE.warning > 0 ? ` after ${NUKE.warning} seconds` : ' at once'}. Kills all infantry in the middle and hits <b>your own side too</b>. Everyone starts with one; more cost ${NUKE.cost} in the upgrades (${hint('upgrades')}, then ${hint('buyNuke')}).`,
-        blocked: p.nukes ? '' : `No nuke. Buy one in the upgrades for ${NUKE.cost}`, run: () => g.input.setMode({ kind: 'nuke' }),
+        slot: 9, key: 'N', label: 'Nuke', tone: 'danger', note: p.nukes ? 'ready' : p.nukeArm ? `${Math.ceil(p.nukeArm / SIM_HZ)}s` : 'none',
+        tip: `Then left-click a target. The Builder walks into range and it goes off${NUKE.warning > 0 ? ` after ${NUKE.warning} seconds` : ' at once'}. Kills all infantry in the middle and hits <b>your own side too</b>. Everyone starts with one; another costs ${NUKE.cost} in the upgrades (${hint('upgrades')}, then ${hint('buyNuke')}).`,
+        blocked: p.nukes ? '' : p.nukeArm ? w.buyNukeError(g.focus) : `No nuke. Buy one in the upgrades for ${NUKE.cost}`, run: () => g.input.setMode({ kind: 'nuke' }),
       },
     ];
   }
@@ -219,7 +219,7 @@ export class CommandCard {
       return [{ slot: slotOf('B'), key: 'B', label: 'Cancel', tone: 'danger', tip: `Stop the work and get ${pct}% back.`, run: () => g.act({ t: 'cancelStruct', player: g.focus, struct: busy[0].id }) }];
     }
     return list.length === 1
-      ? [{ slot: slotOf('G'), key: 'G', label: 'Blow up', tone: 'danger', tip: 'Destroy your own building. No refund. Asks first.', run: () => { this.confirmDestroy = true; } }]
+      ? [{ slot: slotOf('G'), key: 'G', label: 'Blow up', tone: 'danger', tip: 'Destroy your own building. No refund. Asks first.', blocked: this.g.world.selfDestructError(list[0]), run: () => { this.confirmDestroy = true; } }]
       : [];
   }
 
@@ -254,8 +254,21 @@ export class CommandCard {
   nukeCell(): Cell {
     const g = this.g;
     return {
-      slot: 15, key: 'N', bound: cardKey('upgrades', 'N'), label: 'Buy a nuke', cost: NUKE.cost, tone: 'danger', tip: `One more nuke for your Builder to call (${hint('builder')}, then ${hint('nuke')}).`,
+      slot: 15, key: 'N', bound: cardKey('upgrades', 'N'), label: 'Buy a nuke', cost: NUKE.cost, tone: 'danger', note: g.world.players[g.focus].nukeArm ? `${Math.ceil(g.world.players[g.focus].nukeArm / SIM_HZ)}s` : undefined,
+      tip: `Your Builder calls it (${hint('builder')}, then ${hint('nuke')}). Takes ${NUKE.armTime} seconds to get ready. You can hold one at a time.`,
+      blocked: g.world.buyNukeError(g.focus),
       run: () => { if (this.canPay(NUKE.cost)) g.act({ t: 'buyNuke', player: g.focus }); },
+    };
+  }
+
+  /** Free, once per match, and for good. */
+  expertCell(): Cell {
+    const g = this.g;
+    const on = g.world.players[g.focus].expert;
+    return {
+      slot: 18, key: 'K', bound: cardKey('upgrades', 'K'), label: 'Expert', note: on ? 'on' : 'free', tone: on ? 'done' : undefined,
+      tip: `For experienced players. Supply caches and elite bunkers no longer need ${BUILD.depotNeedsBunkers} bunkers, and you may build on the tile kept free for a Howitzer. Most players do better with a second bunker first. Cannot be switched off. Starts on by itself after ${EXPERT.afterMatches} matches.`,
+      run: () => { if (!on) g.act({ t: 'expert', player: g.focus }); },
     };
   }
 

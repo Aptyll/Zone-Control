@@ -336,7 +336,7 @@ describe('builder and economy', () => {
     p.minerals = 2000;
     w.fog.explored[0].fill(1);
     const b = builderOf(w, 0);
-    const [x, y] = World.snap(ST.Bunker, TILE * 1.5, TILE * 6.5);
+    const [x, y] = World.snap(ST.Bunker, TILE * 2.5, TILE * 6.5);
     expect(w.issueBuild(0, b.id, ST.Bunker, x, y)).toBe(true);
     expect(p.minerals).toBe(1000);
     run(w, 75);
@@ -647,8 +647,15 @@ describe('nuke', () => {
     expect(w.issueNuke(0, 100, 60)).toBe(false); // used up
     w.players[0].minerals = NUKE.cost;
     expect(w.issueBuyNuke(0)).toBe(true);
-    expect(w.players[0].nukes).toBe(1);
     expect(w.players[0].minerals).toBe(0);
+    w.players[0].minerals = NUKE.cost;
+    expect(w.issueBuyNuke(0)).toBe(false); // one at a time
+    expect(w.players[0].minerals).toBe(NUKE.cost);
+    run(w, NUKE.armTime - 1);
+    expect(w.players[0].nukes).toBe(0);
+    run(w, 1.1);
+    expect(w.players[0].nukes).toBe(1);
+    expect(w.issueBuyNuke(0)).toBe(false); // and only one held
   });
 
   it('a builder that is too far away walks into range first', () => {
