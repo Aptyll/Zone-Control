@@ -17,7 +17,7 @@ Tags are explained in [../DESIGN.md](../DESIGN.md).
 - **Do not feed a siege.** It defends a bunker when it has a chance to (`defendRatio`), or when the bunker is the last one or about to fall. Otherwise it collects somewhere safe first. Meanwhile the builder drops sentry turrets beside the bunker (`AI_TURRET`), and a nuke may hit the besiegers if the bunker survives it.
 - **Pick weak targets.** Defenders in sight make a bunker less attractive (`defended`), and the last bunkers of a player more (`finish`), whoever owns them.
 - **Read the scoreboard.** A team that runs away with the match is a better target the farther its score is above the average (`strongTeam`), as in the recorded matches, where "being far ahead on score draws everyone onto you". Without that, one team earned five times as much as the others from minute 20 on, and ran over everybody. A person's team is left out, so the computers never gang up on a person.
-- **Fight for the center.** A full army with nothing to attack goes there, because kills are the income.
+- **Fight for the center.** An army with nothing to attack goes there, because kills are the income. On Easy that is a group of 18 (`attackWave`) and the next one leaves a minute after it is gone (`wavePause`), while the rest stay home. Until 2026-12-25 the whole army stayed home on Easy, so a beginner stood in an empty center, and every early attack on a bunker ran into 50 soldiers ([onboarding.md](onboarding.md#easy-difficulty-as-an-onboarding-tool) has the numbers).
 
 **Everything else**
 
@@ -41,7 +41,7 @@ What sets the levels apart (all in `AI` in `src/config.ts`, none of it changes s
 | First nuke | 15:00 to 25:00 | 8:00 to 20:00 | 7:00 to 17:00 |
 | Money left beside its goal | Lies around | Spent | Spent |
 | A human's bunkers, or their partner's | Left alone for 10 game minutes | No grace | No grace |
-| Fights for the center | No | Yes | Yes |
+| Fights for the center | With a wave | With everyone | With everyone |
 | Bunkers | At most 3, and 30 s between purchases | No limit | No limit |
 | Soldiers under 40% health | Fight on | Fight on | Step back for a few seconds |
 | Weak enemies | Shot at random | Shot at random | Up to 10 soldiers aim at one |
