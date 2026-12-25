@@ -39,8 +39,20 @@ A right-click after M or Y still goes there: someone who found the button and th
 
 To add one: a kind in `Mode`, who it needs in `NEEDS`, a case in `give`, a line in `Hud.onModeChange`, and `...this.aim({ kind })` on its button in `card.ts`.
 
+## Camera
+
+`src/render/camera.ts`; its numbers and those of the mouse are `CONTROLS` in `src/config.ts`.
+
+- **The middle is above the console.** `cam.look(x, y)` puts a place in the middle of what the player can see, `cam.visible()` is that part of the world, and the minimap's frame shows it. Use them for everything about what the player sees. `cam.bounds()` also covers what lies behind the console and is for drawing.
+- **A bigger window shows the same ground, larger** (from 720 pixels high upwards). Before, a big monitor started with twice as much ground and tiny soldiers. StarCraft II works this way too. Zooming out still shows the whole board.
+- **The wheel zooms smoothly** toward the mouse, 15% a notch. `wheelNotches` turns what each system reports into notches: a trackpad sends dozens of small events where a mouse sends one, and used to jump all the way in or out. It works over the console as well. Page Up and Page Down zoom without a wheel, as in StarCraft II.
+- **The middle mouse button holds on to the ground.** StarCraft II moves the camera the other way by default and can turn that around; it also freezes the mouse pointer, which a web page can only do with a warning on the screen. With a pointer that moves, holding the ground is what every map on the web does.
+- **The screen edges scroll** within 14 pixels, or 3 in fullscreen, where the mouse stops at the edge by itself. In a window the mouse easily slips out at the top, where the browser's tabs are, so the camera rolls on for a moment.
+- **The board stays on the screen.** At most a fifth of the view may lie beyond its edge, which is enough to bring every tile out from under the scoreboard.
+- Arrow keys and edges move by window widths per second, so every screen crosses the board equally fast.
+
 ## Testing
 
 `node tools/controls-e2e.cjs <url> [part ...]` plays with real mouse and key events in a browser and checks what each control does. The part `speed` fails when an answer takes more than one frame. `node tools/hotkeys.cjs` presses every key once.
 
-Not checked yet: trackpads, Mac, Safari and Firefox, and what real players say.
+Not checked yet: real trackpads, a wheel on a Mac (its numbers come from what others report), Safari and Firefox, and what real players say.

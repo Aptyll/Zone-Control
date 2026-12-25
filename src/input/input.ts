@@ -1,13 +1,10 @@
+import { CONTROLS } from '../config';
 import type { Game } from '../game';
 import { isFullscreen } from '../settings/fullscreen';
 import { actionFor, keyFor, keyName } from '../settings/keys';
 import { cameraSpeed, edgeScroll, zoomSpeed } from '../settings/list';
+import { wheelNotches } from './wheel';
 
-const EDGE = 14; // px from the window edge that triggers edge scrolling
-const PAN_SPEED = 900; // px per second
-const ZOOM_STEP = 1.12; // per notch of the mouse wheel
-const DRAG_THRESHOLD = 6;
-const DOUBLE_TAP = 350; // ms
 /** Where Esc is ours in fullscreen, holding it leaves fullscreen. That takes less than this many milliseconds. */
 const ESC_HOLD = 3000;
 
@@ -36,6 +33,9 @@ const ON_MINIMAP = new Set<Mode['kind']>(['move', 'attack', 'patrol', 'rally', '
 /** Orders that end after one click, even with Shift. */
 const ONCE = new Set<Mode['kind']>(['repair', 'nuke']);
 
+/** Which end of the window a mouse position touches: -1, 0 or 1. */
+const side = (at: number, size: number, zone: number): number => (at <= zone ? -1 : at >= size - zone ? 1 : 0);
+
 const SELECT: Record<string, (g: Game) => void> = {
   army: (g) => g.selectArmy(),
   bunkers: (g) => g.selectBunkers(),
@@ -52,6 +52,10 @@ export class Input {
   mouseInside = false;
   private keys = new Set<string>();
   private mmDragging = false;
+  /** Last mouse position while the middle button pulls the ground along, or null. */
+  private grab: { x: number; y: number } | null = null;
+  /** The mouse left the window through an edge: the camera rolls on that way for a moment. */
+  private coast = { dx: 0, dy: 0, left: 0 };
   /** Active box selection in screen px, or null. */
   box: { x0: number; y0: number; x1: number; y1: number } | null = null;
   private boxStart: { x: number; y: number } | null = null;
@@ -86,25 +90,28 @@ export class Input {
       this.mouseY = e.clientY;
       this.mouseInside = true;
       if (!(e.buttons & 1)) this.dropDrag(); // the button was released where we could not see it
+      if (this.grab) this.pull(e);
       if (this.mmDragging) this.minimapJump(e);
       if (this.boxStart) {
         const dx = Math.abs(e.clientX - this.boxStart.x);
         const dy = Math.abs(e.clientY - this.boxStart.y);
-        if (this.box || dx > DRAG_THRESHOLD || dy > DRAG_THRESHOLD) {
+        if (this.box || Math.max(dx, dy) > CONTROLS.dragStart) {
           this.box = { x0: this.boxStart.x, y0: this.boxStart.y, x1: e.clientX, y1: e.clientY };
         }
       }
     });
-    document.addEventListener('mouseleave', () => (this.mouseInside = false));
+    document.addEventListener('mouseleave', (e) => {
+      this.mouseInside = false;
+      const { cam } = this.game;
+      const zone = CONTROLS.edge.window;
+      this.coast = { dx: side(e.clientX, cam.w, zone), dy: side(e.clientY, cam.h, zone), left: CONTROLS.edge.coast };
+    });
     window.addEventListener('mouseup', (e) => this.onMouseUp(e));
     window.addEventListener('contextmenu', (e) => {
       if (!inTextField(e)) e.preventDefault(); // people paste a match code with it
     });
     canvas.addEventListener('mousedown', (e) => this.onCanvasDown(e));
-    canvas.addEventListener('wheel', (e) => {
-      e.preventDefault();
-      this.game.cam.zoomAt((e.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP) ** zoomSpeed.value, e.clientX, e.clientY);
-    }, { passive: false });
+    window.addEventListener('wheel', (e) => this.onWheel(e), { passive: false });
     minimap.addEventListener('mousedown', (e) => this.onMinimapDown(e));
   }
 
@@ -117,10 +124,7 @@ export class Input {
   }
 
   private minimapJump(e: MouseEvent): void {
-    const [wx, wy] = this.minimapWorld(e);
-    this.game.cam.x = wx;
-    this.game.cam.y = wy;
-    this.game.cam.clamp();
+    this.game.cam.look(...this.minimapWorld(e));
   }
 
   private onMinimapDown(e: MouseEvent): void {
@@ -151,11 +155,45 @@ export class Input {
     } else if (e.button === 2) {
       if (this.cancel()) return;
       this.game.commandSmart(wx, wy, false, e.shiftKey);
+    } else if (e.button === 1) {
+      this.grab = { x: e.clientX, y: e.clientY };
+      this.showCursor();
     }
+  }
+
+  /** The middle button holds on to the ground: what is under the mouse stays under it. */
+  private pull(e: MouseEvent): void {
+    const { cam } = this.game;
+    if (e.buttons & 4) {
+      cam.x -= (e.clientX - this.grab!.x) / cam.zoom;
+      cam.y -= (e.clientY - this.grab!.y) / (cam.zoom * cam.ky);
+      cam.clamp();
+      this.grab = { x: e.clientX, y: e.clientY };
+    } else this.letGo();
+  }
+
+  private letGo(): void {
+    this.grab = null;
+    this.showCursor();
+  }
+
+  /** The wheel zooms wherever the mouse is, except over menus and lists, which it scrolls. */
+  private onWheel(e: WheelEvent): void {
+    const g = this.game;
+    if (!g.playing || g.hud?.screenOpen || g.hud?.settings.isOpen || (e.target as Element).closest?.('.chat-log')) return;
+    e.preventDefault(); // also stops Ctrl and a pinch from enlarging the whole page
+    const { cam } = g;
+    const over = e.target === this.canvas;
+    this.zoomBy(wheelNotches(e), over ? e.clientX : cam.w / 2, over ? e.clientY : (cam.h - cam.covered) / 2);
+  }
+
+  private zoomBy(notches: number, sx: number, sy: number): void {
+    this.game.cam.zoomSmoothly(CONTROLS.zoom.step ** (notches * zoomSpeed.value), sx, sy);
   }
 
   private onMouseUp(e: MouseEvent): void {
     this.mmDragging = false;
+    if (e.button === 1 && this.grab) this.letGo();
     if (e.button !== 0 || !this.boxStart) return;
     const start = this.boxStart;
     this.boxStart = null;
@@ -183,8 +221,12 @@ export class Input {
     this.chained = false;
     if (m.kind === 'normal' && this.mode.kind === 'normal') return;
     this.mode = m;
-    this.canvas.style.cursor = m.kind === 'normal' ? 'default' : 'crosshair';
+    this.showCursor();
     this.game.hud?.onModeChange();
+  }
+
+  private showCursor(): void {
+    this.canvas.style.cursor = this.grab ? 'grabbing' : this.mode.kind === 'normal' ? 'default' : 'crosshair';
   }
 
   /** A left-click on the target. Holding Shift keeps the order ready for the next one. */
@@ -298,7 +340,7 @@ export class Input {
   recall(id: string): void {
     const g = this.game;
     const now = performance.now();
-    const again = this.lastGroup.id === id && now - this.lastGroup.at < DOUBLE_TAP;
+    const again = this.lastGroup.id === id && now - this.lastGroup.at < CONTROLS.doubleTap * 1000;
     this.lastGroup = { id, at: now };
     if (id === 'upgrades') g.hud?.toggleUpgrades();
     else {
@@ -311,25 +353,36 @@ export class Input {
   update(dt: number): void {
     if (!this.game.playing || this.game.hud?.screenOpen) return;
     if (!NEEDS[this.mode.kind](this.game)) this.setMode({ kind: 'normal' });
-    const cam = this.game.cam;
-    let dx = 0;
-    let dy = 0;
-    if (this.keys.has(keyFor('left'))) dx -= 1;
-    if (this.keys.has(keyFor('right'))) dx += 1;
-    if (this.keys.has(keyFor('up'))) dy -= 1;
-    if (this.keys.has(keyFor('down'))) dy += 1;
-    if (edgeScroll.value && this.mouseInside && !this.mmDragging && !this.boxStart && document.hasFocus()) {
-      if (this.mouseX <= EDGE) dx -= 1;
-      if (this.mouseX >= cam.w - EDGE) dx += 1;
-      if (this.mouseY <= EDGE) dy -= 1;
-      if (this.mouseY >= cam.h - EDGE) dy += 1;
-    }
+    const { cam } = this.game;
+    const held = (id: string): number => (this.keys.has(keyFor(id)) ? 1 : 0);
+    const [ex, ey] = this.edgePull(dt);
+    const dx = held('right') - held('left') || ex;
+    const dy = held('down') - held('up') || ey;
     if (dx || dy) {
-      const step = (PAN_SPEED * cameraSpeed.value * dt) / cam.zoom;
+      const step = (CONTROLS.pan * cam.w * cameraSpeed.value * dt) / cam.zoom;
       cam.x += dx * step;
       cam.y += dy * step;
       cam.clamp();
     }
+    const zoom = held('zoomIn') - held('zoomOut');
+    if (zoom) this.zoomBy(zoom * CONTROLS.zoom.keys * dt, cam.w / 2, (cam.h - cam.covered) / 2);
+    cam.update(dt);
+  }
+
+  /** Where the mouse pushes the camera from the edges of the window. */
+  private edgePull(dt: number): [number, number] {
+    const g = this.game;
+    if (!edgeScroll.value || this.mmDragging || this.boxStart || this.grab || g.hud?.screenOpen || !document.hasFocus()) return [0, 0];
+    const { window: zone, fullscreen, fade } = CONTROLS.edge;
+    if (!this.mouseInside) {
+      const { coast } = this;
+      coast.left = Math.max(0, coast.left - dt);
+      const k = Math.min(1, coast.left / fade);
+      return [coast.dx * k, coast.dy * k];
+    }
+    // in fullscreen the mouse stops at the edge, so the very edge is enough and nothing scrolls by accident
+    const z = window.innerWidth >= screen.width && window.innerHeight >= screen.height ? fullscreen : zone;
+    return [side(this.mouseX, g.cam.w, z), side(this.mouseY, g.cam.h, z)];
   }
 
   /** World position under the mouse. */
