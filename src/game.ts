@@ -1,7 +1,7 @@
 import { CONTROLS, DT, EXPERT, GAME_SPEED, MAP, NUKE, SIGNAL, SIM_HZ, ST, STRUCT_STATS, TIPS, TRADE, UNIT_STATS, UT, type Difficulty, type Mode, type UnitType } from './config';
 import { Camera } from './render/camera';
 import { Effects, type FloatingText } from './render/effects';
-import type { OrderKind } from './render/feedback';
+import { FEEDBACK, type OrderKind } from './render/feedback';
 import { Minimap, type MinimapView } from './render/minimap';
 import { mySkins } from './collection/store';
 import { allMatches } from './profile/matches';
@@ -9,13 +9,14 @@ import { TEAM, TEAM_LIGHT, setPalette } from './render/palette';
 import { quality } from './render/quality';
 import { createView, type WorldView } from './render/view';
 import { Input } from './input/input';
-import type { SignalKind, Unit } from './sim/entities';
+import { SHARED_ORDERS, type SignalKind, type Unit } from './sim/entities';
 import { OwnGroups, places } from './input/groups';
 import { enemyStructureAt, enemyUnitAt, inBox, loadableAt, ownStructureAt, ownUnitAt, repairableAt, repairableGunAt, structureAt, type Box, type Reach } from './input/pick';
 import { World, byOwner, isInstant, type Command } from './sim/world';
 import { AIController, levelFor } from './sim/ai';
 import { FrameLog } from './perf/frameLog';
 import { FX } from './render/three/combat/style';
+import type { Intro } from './menu/intro';
 import { Camp, type Stage } from './menu/stage';
 import type { OnlineMatch } from './net/session';
 import { keyFor, keyLabel } from './settings/keys';
@@ -52,6 +53,7 @@ export class Game {
   readonly effects = new Effects();
   hud: Hud | null = null;
   loading: LoadingScreen | null = null;
+  intro: Intro | null = null;
   /** Set when the player would rather start with simple shapes than wait for the models. */
   skipWait = false;
   /** Scripted mode on top of the match (the tutorial), or null for a normal match. */
@@ -156,7 +158,7 @@ export class Game {
     this.online?.leave();
     this.online = null;
     this.human = 0;
-    this.show(this.createWorld());
+    this.show(this.createWorld(), !scenario && !this.options.fixedCorners);
   }
 
   /** Shows a match that other people play too. Its orders and its clock come from the match server. */
@@ -168,7 +170,7 @@ export class Game {
     this.human = match.seat;
     this.ais = [];
     setPalette(match.setup.mode);
-    this.show(match.sim.world);
+    this.show(match.sim.world, !back && match.horizon === 0);
     if (back) Object.assign(this.cam, { x, y, zoom });
   }
 
@@ -186,7 +188,7 @@ export class Game {
   act(cmd: Command): boolean {
     let ok = false;
     for (const c of byOwner(this.world, cmd)) {
-      if (!this.mine(c.player)) continue;
+      if (!this.mine(c.player) && !(this.may(c.player) && SHARED_ORDERS.has(c.t))) continue;
       if (this.online) {
         this.online.order(c);
         ok = true;
@@ -202,6 +204,23 @@ export class Game {
   /** True for the human, and for a partner who left and whose army the human commands. */
   mine(player: number): boolean {
     return this.world.players[player].commander === this.human;
+  }
+
+  /** Whether the human may give this player's soldiers orders: `mine`, or a partner who shares control. */
+  may(player: number): boolean {
+    return this.mine(player) || this.world.shares(player, this.human);
+  }
+
+  /** The partner who could be given shared control: a person who gives their own orders. -1 when there is none. */
+  get sharePartner(): number {
+    const { world: w, online, human } = this;
+    if (!online || online.covered || !w.players[human].alive) return -1;
+    return w.players.findIndex((p) => p.id !== human && w.allied(p.id, human) && p.alive && p.commander === p.id && !online.sim.isAI(p.id));
+  }
+
+  /** Lets the partner command the human's army too, or ends that. */
+  toggleSharing(): void {
+    if (this.sharePartner >= 0) this.act({ t: 'share', player: this.human, on: !this.world.players[this.human].sharing });
   }
 
   /** Every player the human commands, the human first. */
@@ -231,7 +250,8 @@ export class Game {
     this.setWorld(this.stage.world);
   }
 
-  private show(world: World): void {
+  /** Starts with a look at the whole arena when `opening` is set. */
+  private show(world: World, opening: boolean): void {
     this.stage = null;
     this.setWorld(world);
     this.resetCamera();
@@ -241,9 +261,11 @@ export class Game {
     this.audio?.setPaused(false);
     this.audio?.begin();
     this.playing = true;
+    if (opening) this.intro?.start();
   }
 
   private setWorld(world: World): void {
+    this.intro?.stop();
     this.world = world;
     setPalette(world.mode, world.corners);
     this.view.setWorld(this.world);
@@ -331,8 +353,9 @@ export class Game {
     if (dt > 0) this.fps = this.fps * 0.95 + (1 / dt) * 0.05;
     if (dt > 0.25) dt = 0.25; // avoid a spiral of death after tab switches
     this.input.update(dt);
+    this.intro?.update(dt);
     this.loading?.update(this);
-    const live = this.online !== null || (this.playing && !this.paused && !this.waiting);
+    const live = this.online !== null || (this.playing && !this.paused && !this.waiting && !this.intro?.showing);
     if (this.playing && this.online) {
       const s0 = performance.now();
       this.acc = this.online.advance(dt, () => this.afterStep()) * DT;
@@ -388,9 +411,9 @@ export class Game {
     const p = w.players[this.human];
     if (p.alive) this.audio?.supply(p.supplyUsed, p.supplyCap);
     if (w.tick === 1 && !this.scenario && allMatches().length >= EXPERT.afterMatches) this.act({ t: 'expert', player: this.human });
-    for (const id of this.selection) if (!w.units[id].alive || !this.mine(w.units[id].owner) || w.units[id].inside >= 0) this.selection.delete(id);
-    for (const id of this.selStructs) if (!w.structures[id].alive) this.selStructs.delete(id);
-    this.groups.prune(w, (p) => this.mine(p));
+    for (const id of this.selection) if (!w.units[id].alive || !this.may(w.units[id].owner) || w.units[id].inside >= 0) this.selection.delete(id);
+    for (const id of this.selStructs) if (!w.structures[id].alive || !this.may(w.structures[id].owner)) this.selStructs.delete(id);
+    this.groups.prune(w, (p) => this.may(p));
     if (this.subgroup !== null && ![...this.selection].some((id) => w.units[id].type === this.subgroup)) this.subgroup = null;
   }
 
@@ -403,9 +426,15 @@ export class Game {
     const n = this.nukeRewards.find((r) => Math.hypot(r.x - x, r.y - y) <= NUKE.radius);
     if (!n) return false;
     n.sum += bounty;
-    n.label ??= this.effects.text(n.x, n.y, '', '#6fd3ff', 2, 1.8);
+    n.label ??= this.effects.text(n.x, n.y, '', FEEDBACK.reward.color, FEEDBACK.reward.nuke.size, FEEDBACK.reward.nuke.seconds);
     n.label.text = `+${n.sum}`;
     return true;
+  }
+
+  /** What somebody of the team earned with a bunker, a Howitzer, a Builder, a turret or a crystal. As in the original, partners see each other's. */
+  private showEarned(x: number, y: number, by: number, amount: number): void {
+    if (by < 0 || amount <= 0 || !this.world.allied(by, this.human)) return;
+    this.effects.text(x, y, `+${amount}`, TEAM[by], FEEDBACK.reward.team.size, FEEDBACK.reward.team.seconds);
   }
 
   private onEvent(ev: World['events'][number]): void {
@@ -418,8 +447,10 @@ export class Game {
     switch (ev.t) {
       case 'death': {
         if (my(ev.owner) && ev.type === UT.Builder && ev.killer >= 0) this.hud?.notice('Your Builder died. A new one comes free in a few seconds', 'warn', 'builderDied');
-        const paid = my(ev.killer) && ev.bounty > 0;
-        const counted = paid && UNIT_STATS[ev.type].supply > 0 && this.addNukeReward(ev.x, ev.y, ev.bounty);
+        const soldier = UNIT_STATS[ev.type].supply > 0;
+        if (!soldier) this.showEarned(ev.x, ev.y - 0.6, ev.killer, ev.bounty);
+        const paid = soldier && my(ev.killer) && ev.bounty > 0;
+        const counted = paid && this.addNukeReward(ev.x, ev.y, ev.bounty);
         if (!this.isVisibleAt(ev.x, ev.y)) break;
         const col = TEAM_LIGHT[ev.owner];
         const big = ev.type === UT.Howitzer;
@@ -431,7 +462,7 @@ export class Game {
           fx.burst(ev.x, ev.y, big ? 22 : 9, big ? 9 : 6, 0.55, big ? 0.45 : 0.3, col);
           fx.ring(ev.x, ev.y, 0.2, big ? 3 : 1.6, 0.35, col, 0.18);
         }
-        if (paid && !counted) fx.text(ev.x, ev.y - 0.6, `+${ev.bounty}`, '#6fd3ff', 0.9);
+        if (paid && !counted) fx.text(ev.x, ev.y - 0.6, `+${ev.bounty}`, FEEDBACK.reward.color, FEEDBACK.reward.soldier.size, FEEDBACK.reward.soldier.seconds);
         this.audio?.death(ev.type, this.spot(ev.x, ev.y));
         break;
       }
@@ -443,7 +474,7 @@ export class Game {
           fx.flash(ev.x, ev.y, ev.size * 3.5, 0.6, '#ffd9a0');
           fx.ring(ev.x, ev.y, ev.size, ev.size * 4, 0.8, col, 0.5);
         }
-        if (my(ev.killer) && ev.bounty > 0) fx.text(ev.x, ev.y, `+${ev.bounty}`, '#6fd3ff', 1.6, 1.6);
+        this.showEarned(ev.x, ev.y, ev.killer, ev.bounty);
         if (this.onScreen(ev.x, ev.y)) fx.shake = Math.min(1, fx.shake + 0.6);
         // everyone is told about a lost bunker, so everyone hears it. Other buildings only where the player can see
         if (ev.type === ST.Bunker) this.audio?.structDeath(true, this.spot(ev.x, ev.y, SPACE.farCollapse));
@@ -463,6 +494,7 @@ export class Game {
         break;
       }
       case 'hit':
+        if (!drawn && ev.instant && ev.splash <= 0) fx.shot(ev.owner, ev.type, ev.sx, ev.sy, ev.x, ev.y);
         // a Raider's charge going off at a building
         if (ev.type === UT.Raider && ev.struct && !ev.turret && this.isVisibleAt(ev.x, ev.y)) this.audio?.blast(this.spot(ev.x, ev.y), false);
         if (ev.splash > 0 && this.isVisibleAt(ev.x, ev.y)) {
@@ -486,10 +518,8 @@ export class Game {
         }
         break;
       case 'crystal':
-        if (my(ev.owner)) {
-          fx.text(ev.x, ev.y - 0.5, `+${ev.value}`, '#c8a6ff', 1.2, 1.4);
-          this.audio?.pickup();
-        }
+        this.showEarned(ev.x, ev.y - 0.5, ev.owner, ev.value);
+        if (my(ev.owner)) this.audio?.pickup();
         if (this.isVisibleAt(ev.x, ev.y)) fx.burst(ev.x, ev.y, 14, 6, 0.6, 0.3, '#e3d1ff');
         break;
       case 'built':
@@ -555,6 +585,11 @@ export class Game {
         this.clearSelection();
         break;
       }
+      case 'share':
+        if (ev.player === me) this.hud?.notice(ev.on ? `${this.playerName(this.sharePartner)} can command your army too now` : 'Only you command your army again', 'good');
+        else if (this.world.allied(ev.player, me)) this.hud?.notice(`${this.playerName(ev.player)} ${ev.on ? 'shares control: you can command their army too' : 'no longer shares control'}`, 'good');
+        this.hud?.sharingChanged();
+        break;
       case 'gift':
         if (ev.to === me || ev.from === me) this.audio?.gift();
         if (ev.to === me) this.hud?.notice(`${this.playerName(ev.from)} sent you ${ev.amount} minerals`, 'good');
@@ -595,13 +630,12 @@ export class Game {
           fx.burst(ev.x, ev.y, 80, 18, 2.2, 0.9, '#ff6a3a');
         }
         if (this.onScreen(ev.x, ev.y)) fx.shake = Math.max(fx.shake, 1);
-        if (my(ev.owner)) {
-          this.hud?.notice(`Your nuke hit: ${ev.kills} ${ev.kills === 1 ? 'kill' : 'kills'}, +${ev.minerals} minerals`, 'good');
-          this.nukeRewards.push({ x: ev.x, y: ev.y, sum: 0, label: null });
-        } else {
-          this.hud?.notice(`${this.playerName(ev.owner)} used a nuke!`, this.world.allied(ev.owner, me) ? 'info' : 'bad');
-          this.pings.push({ x: ev.x, y: ev.y, age: 0, color: '#ff3030' });
-        }
+        if (this.world.allied(ev.owner, me)) {
+          const whose = my(ev.owner) ? 'Your' : `${this.playerName(ev.owner)}'s`;
+          this.hud?.notice(`${whose} nuke hit: ${ev.kills} ${ev.kills === 1 ? 'kill' : 'kills'}, +${ev.minerals} minerals`, 'good');
+        } else this.hud?.notice(`${this.playerName(ev.owner)} used a nuke!`, 'bad');
+        if (my(ev.owner)) this.nukeRewards.push({ x: ev.x, y: ev.y, sum: 0, label: null });
+        else this.pings.push({ x: ev.x, y: ev.y, age: 0, color: this.world.allied(ev.owner, me) ? TEAM[ev.owner] : '#ff3030' });
         this.audio?.nukeBlast(this.onScreen(ev.x, ev.y));
         break;
       case 'gameOver':
@@ -674,9 +708,14 @@ export class Game {
 
   // ------------------------------------------------------------------ visibility (fog hooks)
 
-  /** Once the human's whole team is out (or with ?nofog) the whole map is revealed for spectating. */
+  /** Once the human's whole team is out (or with ?nofog) the whole map is revealed for spectating. The opening shows all of it too. */
   get revealAll(): boolean {
-    return this.noFog || this.stage !== null || this.teamOut;
+    return this.noFog || this.stage !== null || !!this.intro?.reveals || this.teamOut;
+  }
+
+  /** The world is only something to look at: behind the menu and in the opening of a match. No health bars then. */
+  get scenic(): boolean {
+    return this.stage !== null || !!this.intro?.showing;
   }
 
   /** True when neither the human nor a partner is left. */
@@ -722,7 +761,7 @@ export class Game {
   }
 
   /**
-   * Left-click on something of the player's. With `add` it joins the selection, or leaves it. `wide` takes everything of
+   * Left-click on something of the player's, or of a partner who shares control. With `add` it joins the selection, or leaves it. `wide` takes everything of
    * its kind in view. `again` is the second click of a double-click, whose first one is already done. False when there is
    * nothing here: a click on the ground keeps the selection, as in StarCraft II.
    */
@@ -736,11 +775,13 @@ export class Game {
     const leave = add && all.has(id) !== again;
     if (!add) this.clearSelection();
     let ids = [id];
+    const { owner } = (unit ?? s)!;
+    const same = (o: number) => o === owner || (this.mine(o) && this.mine(owner));
     if (wide && unit) {
       const b = this.cam.visible();
-      ids = w.units.filter((u) => u.alive && u.inside < 0 && this.mine(u.owner) && u.type === unit.type &&
+      ids = w.units.filter((u) => u.alive && u.inside < 0 && same(u.owner) && u.type === unit.type &&
         u.x > b.x0 && u.x < b.x1 && u.y > b.y0 && u.y < b.y1).map((u) => u.id);
-    } else if (wide) ids = w.structures.filter((t) => t.alive && this.mine(t.owner) && t.type === s!.type).map((t) => t.id);
+    } else if (wide) ids = w.structures.filter((t) => t.alive && same(t.owner) && t.type === s!.type).map((t) => t.id);
     if (leave) {
       for (const i of ids) all.delete(i);
       this.audio?.select();
@@ -881,7 +922,8 @@ export class Game {
     const army = this.selectedArmy();
     const builders = this.selectedBuilders();
     if (!army.length && !builders.length) return this.commandRally(x, y, queue);
-    const own = fromMinimap ? null : structureAt(this, x, y, (s) => s.built && this.mine(s.owner) && s.type === ST.Bunker);
+    // soldiers only go into bunkers of their own player
+    const own = fromMinimap ? null : structureAt(this, x, y, (s) => s.built && s.type === ST.Bunker && army.some((id) => this.world.units[id].owner === s.owner));
     if (army.length && own) {
       this.act({ t: 'garrison', player: this.human, units: army, bunker: own.id });
       this.effects.marker(own, 'go', own.look);
@@ -1118,6 +1160,7 @@ export class Game {
       viewer: this.human,
       structVisible: this.structVisibility,
       unitVisible: this.unitDrawn,
+      groundVisible: (x, y) => this.isVisibleAt(x, y),
       fogCanvas: r.fogCanvas,
       nukes: w.nukes,
       rallies: [...this.selStructs].map((id) => w.structures[id]).filter((s) => s.rallyX >= 0).map((s) => ({ fromX: s.x, fromY: s.y, x: s.rallyX, y: s.rallyY })),

@@ -27,6 +27,7 @@ To make accounts possible later:
 | `zc-details-<id>` | Scoreboard, graph and moments, for the last 100 matches | 4 to 10 KB each |
 
 | `zc-milestones` | Milestones the player has reached, with the day and the match | Tiny |
+| `zc-milestones-checked` | The goals and the newest match that this list was made with | Tiny |
 
 Browsers give a site about 5 MB. When there is no room left, the graphs of the oldest matches go first. The numbers are `HISTORY` in `src/config.ts`.
 
@@ -75,7 +76,7 @@ What to keep when changing them:
 - **"First steps" is for new players.** It names the parts of the game that beginners miss, such as a second bunker, the nuke and the Howitzer, without a lesson.
 - **Ids are for good.** They are saved in browsers and named by the collection. A test holds the list. Names, texts and numbers can change, and whoever has reached one keeps it.
 - **Bronze, steel and gold** say how hard one is, and one to three pips say it again without color. The metals are muted, and nothing glows.
-- **Matches from before count.** The first visit with milestones goes through the whole history, one match after the other, so every medal has its real day. Loading a copy does the same with the joined history.
+- **Matches from before count**, also for a goal that is added or changed later. The next start of the game then goes through the whole history, one match after the other, so every medal has its real day. Loading a copy does the same with the joined history.
 - "Win on Hard" and the like count matches alone and with friends, not quick matches. "Master of the arena" goes by the table "Against the computer" on the statistics page, so only matches alone count.
 - Other code: `milestoneReached(id)`, `onMilestone(fn)`, and `findMilestone(id)` for the name and the goal as a sentence.
 
@@ -83,4 +84,4 @@ What to keep when changing them:
 
 ## Trying it with a full history
 
-`npx tsx tools/sample-profile.ts > profile.json` plays real matches between computers and prints them as a browser would have saved them. `node tools/profile-e2e.cjs <url> [folder for screenshots]` walks through every screen, for a new player and with such a file (`PROFILE=profile.json`).
+`npx tsx tools/sample-profile.ts > profile.json` plays real matches between computers and prints them as a browser would have saved them. `node tools/profile-e2e.cjs <url> [folder for screenshots]` walks through every screen, for a new player and with such a file (`PROFILE=profile.json`). `tools/other-browsers.mjs` opens the game in Firefox and in Safari's engine; saving and loading a copy works in both.

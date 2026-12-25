@@ -294,7 +294,7 @@ export class ThreeView implements WorldView {
       this.nuke.blast(ev.x, ev.y, this.team[ev.owner]);
       return this.kit.ready;
     }
-    const drawn = this.weapons.onEvent(ev, game, this.teamLight);
+    const drawn = this.weapons.onEvent(ev, game, this.teamLight, ev.t === 'hit' ? this.garrison?.muzzle(ev.unit) ?? null : null);
     return this.siege.onEvent(ev, game) || drawn;
   }
 
@@ -510,7 +510,7 @@ export class ThreeView implements WorldView {
     this.glow.end();
     this.sprites.end();
     this.bars.end();
-    this.bars.mesh.visible &&= !shot;
+    this.bars.mesh.visible &&= !game.scenic;
     this.behind.visible = !!shot;
     this.siege.render(game, alpha, dt, this.team, this.models.wardrobe);
     this.kit.end();
@@ -764,7 +764,7 @@ export class ThreeView implements WorldView {
 
   private updateFog(game: Game): void {
     if (game.revealAll) {
-      this.overlay.fogCanvas = null;
+      this.overlay.liftFog();
       this.fogMesh.visible = false;
       return;
     }

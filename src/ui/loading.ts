@@ -12,7 +12,7 @@ const TIPS = [
 const TIP_SECONDS = 4;
 
 /**
- * The loading screen. Its markup and style are in index.html, so it is on screen before any script has loaded.
+ * The loading screen. Its markup and style are in play.html, so it is on screen before any script has loaded.
  * The board in it fills from the outer ring to the center as the unit models arrive.
  */
 export class LoadingScreen {
@@ -39,10 +39,10 @@ export class LoadingScreen {
     this.el.classList.add('gone');
   }
 
-  /** Called every frame. Covers the match until the models it needs are here. */
+  /** Called every frame. Covers a match that starts without an opening (intro.ts) until the models it needs are here. */
   update(game: Game): void {
     if (this.booting || this.crashed) return;
-    const wait = game.waiting;
+    const wait = game.waiting && !game.intro?.on;
     if (wait === this.el.classList.contains('gone')) {
       this.el.classList.toggle('gone', !wait);
       this.el.classList.toggle('counting', wait);

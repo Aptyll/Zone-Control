@@ -38,6 +38,8 @@ export interface DuelResult { winner: number; seconds: number; sides: [SideResul
 
 const X = MAP.size / 2;
 const Y = 45; // open ground, away from every bunker and from the steam vents
+/** Seconds without a shot after which a fight is over: the last few of two even armies may walk past each other. */
+const QUIET = 8;
 
 /** An arena without builders or soldiers coming out of bunkers. */
 export function arena(seed: number): World {
@@ -74,7 +76,7 @@ export function order(w: World, units: Unit[], stance: Stance, dir: number, gap:
 /** Side 0 stands left and side 1 right; `swap` turns that around, and who gets which player number. */
 export function duel(a: Side, b: Side, seed: number, swap = false, gap = 50, maxSeconds = 240): DuelResult {
   const w = arena(seed);
-  const rng = new Rng(seed * 7919 + 13);
+  const rng = new Rng((seed * 2 + Number(swap)) * 7919 + 13);
   const setups = [a, b];
   const owner = swap ? [1, 0] : [0, 1];
   const dir = swap ? [-1, 1] : [1, -1];
@@ -96,9 +98,11 @@ export function duel(a: Side, b: Side, seed: number, swap = false, gap = 50, max
     r.damage += before - v.hp;
     r.overkill += Math.max(0, -v.hp);
   };
-  w.step();
+  // The order units walk in turns around every tick, so fights that all began on the same tick would favor one side.
+  for (let i = 1 + Math.floor(rng.next() * SIM_HZ); i > 0; i--) w.step();
   for (const i of [first, 1 - first]) order(w, armies[i], setups[i].stance, dir[i], gap);
   let started = -1;
+  let latest = 0;
   let end = -1;
   const lastShot = new Map<number, number>();
   for (let t = 0; t < maxSeconds * SIM_HZ && end < 0; t++) {
@@ -106,6 +110,7 @@ export function duel(a: Side, b: Side, seed: number, swap = false, gap = 50, max
     for (const e of w.events) {
       if (e.t === 'shot') {
         if (started < 0) started = w.tick;
+        latest = w.tick;
         res[sideOf(e.owner)].shots++;
         lastShot.set(e.unit, w.tick);
       }
@@ -113,7 +118,7 @@ export function duel(a: Side, b: Side, seed: number, swap = false, gap = 50, max
     }
     w.events.length = 0;
     const standing = armies.map((l) => l.filter((u) => u.alive));
-    if (!standing[0].length || !standing[1].length) end = w.tick;
+    if (!standing[0].length || !standing[1].length || (started >= 0 && w.tick - latest > QUIET * SIM_HZ)) end = latest;
     if (started < 0) continue;
     standing.forEach((l, i) => {
       for (const u of l) {
@@ -137,7 +142,7 @@ export function duel(a: Side, b: Side, seed: number, swap = false, gap = 50, max
     res[i].hpLeft = alive.reduce((s, u) => s + u.hp, 0) / startHp[i];
     res[i].wasted += res[i].shots;
   });
-  const winner = end < 0 ? -1 : res[0].left > 0 && !res[1].left ? 0 : res[1].left > 0 && !res[0].left ? 1 : -1;
+  const winner = res[0].left > 0 && !res[1].left ? 0 : res[1].left > 0 && !res[0].left ? 1 : -1;
   return { winner, seconds: end < 0 || started < 0 ? maxSeconds : (end - started) / SIM_HZ, sides: res };
 }
 

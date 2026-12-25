@@ -1,8 +1,9 @@
 // Drives the settings screen in a real browser: remaps keys, switches colors, and checks they work and are remembered.
 // Usage: NODE_PATH=$(npm root -g) node tools/settings-e2e.cjs [url] [screenshotDir]
 const { chromium } = require('playwright');
+const gameUrl = require('./game-url.cjs');
 (async () => {
-  const url = process.argv[2] || 'http://localhost:5173/';
+  const url = gameUrl(process.argv[2]);
   const dir = process.argv[3];
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -35,7 +36,8 @@ const { chromium } = require('playwright');
   await page.reload();
   await page.click('#skip-btn'); // a new player is offered the tutorial first
   await page.click('#start-btn');
-  await page.waitForTimeout(2500);
+  await page.waitForFunction(() => window.game.playing && !window.game.intro.on, null, { timeout: 30000 }); // the opening shot is over
+  await page.waitForTimeout(1500);
   check('colors are remembered', (await page.textContent('#scoreboard')).includes('Coral'));
   await page.keyboard.press('1');
   await page.keyboard.press('f');

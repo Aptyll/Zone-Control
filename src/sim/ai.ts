@@ -21,6 +21,9 @@ interface EnemyBunker {
 /** Things the AI saves up for. */
 type Goal = 'bunker' | 'depot' | 'depotUp' | 'elite' | 'howitzer' | 'nuke' | 'sensor' | 'shield';
 
+/** Has no order: it stands at its post, or is on its way back there. */
+const atEase = (u: Unit) => u.order === Order.Idle || u.order === Order.Return;
+
 /** Rough fighting value of a unit (square root of damage per second times health), where a basic Trooper is 1. */
 function rawValue(type: UnitType, elite: boolean, weapons: number, armor: number): number {
   const st = statsOf(type, elite);
@@ -381,7 +384,7 @@ export class AIController {
   private focusFire(w: World, main: Unit[], enemies: Unit[], goal: { x: number; y: number }): void {
     const free = main.filter((u) => u.type !== UT.Howitzer && u.target >= 0 && !u.targetIsStruct);
     // those whose enemy is dead have nothing to do
-    const idle = main.filter((u) => u.type !== UT.Howitzer && u.order === Order.Idle && u.target < 0 && hypot(u.x - goal.x, u.y - goal.y) > 17).map((u) => u.id);
+    const idle = main.filter((u) => u.type !== UT.Howitzer && atEase(u) && u.target < 0 && hypot(u.x - goal.x, u.y - goal.y) > 17).map((u) => u.id);
     if (idle.length) w.issue({ t: 'move', player: this.player, units: idle, x: goal.x, y: goal.y, attack: true });
     if (free.length < 6) return;
     const prey = enemies.filter((e) => e.type !== UT.Howitzer).map((e) => ({ e, left: e.hp })).sort((a, b) => a.left - b.left || a.e.id - b.e.id);
@@ -561,7 +564,7 @@ export class AIController {
         ? [...this.defenders]
         : added.concat([...this.defenders].filter((id) => {
           const u = w.units[id];
-          return u.order === Order.Idle && hypot(u.x - site.x, u.y - site.y) > 10 && !added.includes(id);
+          return atEase(u) && hypot(u.x - site.x, u.y - site.y) > 10 && !added.includes(id);
         }));
       if (ids.length) w.issue({ t: 'move', player: this.player, units: ids, x: site.x, y: site.y, attack: true });
       this.lastDefendOrder = w.tick;
@@ -648,7 +651,7 @@ export class AIController {
       ids = main.map((u) => u.id);
     } else if (periodic) {
       // otherwise only nudge idle units that are far from the goal, so ongoing fights are not interrupted
-      ids = main.filter((u) => u.order === Order.Idle && hypot(u.x - goal.x, u.y - goal.y) > 17).map((u) => u.id);
+      ids = main.filter((u) => atEase(u) && hypot(u.x - goal.x, u.y - goal.y) > 17).map((u) => u.id);
     } else {
       return;
     }
@@ -905,7 +908,7 @@ export class AIController {
     for (const [uid, cid] of this.grabbers) {
       const u = w.units[uid];
       const c = open.get(cid);
-      if (!u.alive || u.owner !== this.player || u.order === Order.Idle || !c) this.grabbers.delete(uid);
+      if (!u.alive || u.owner !== this.player || atEase(u) || !c) this.grabbers.delete(uid);
     }
     if (this.grabbers.size >= this.p.crystalGrabbers) return;
     const taken = new Set(this.grabbers.values());
@@ -917,7 +920,7 @@ export class AIController {
       // nearest idle (or gathering) unit, preferring fast Raiders
       for (const u of army) {
         if (this.grabbers.has(u.id) || u.type === UT.Howitzer) continue;
-        if (u.order !== Order.Idle && !(u.order === Order.AttackMove && u.target < 0 && this.mode === 'gather')) continue;
+        if (!atEase(u) && !(u.order === Order.AttackMove && u.target < 0 && this.mode === 'gather')) continue;
         const d = hypot(u.x - c.x, u.y - c.y) / (u.type === UT.Raider ? 1.25 : 1);
         if (d < 60) pairs.push({ c, u, d });
       }

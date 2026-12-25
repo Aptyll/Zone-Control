@@ -1,6 +1,6 @@
 # Menus
 
-Everything around a match: the main menu, choosing a match, the menu during a match, and the end screen. How they look: [../visuals/hud.md](../visuals/hud.md). What a new player should see first: [onboarding.md](onboarding.md).
+Everything around a match: the main menu, choosing a match, the opening of a match, the menu during it, and the end screen. How they look: [../visuals/hud.md](../visuals/hud.md). What a new player should see first: [onboarding.md](onboarding.md).
 
 ## The frame
 
@@ -56,6 +56,18 @@ addPage({
 | `end` | The end screen, under the result and above the buttons. `place` also has `over` and `won` |
 
 The end screen can show twice in one match: when the player's team is out (`over: false`) and when the match is decided (`over: true`). Anything that counts a match must count it once.
+
+## The opening of a match
+
+`Intro` (`src/menu/intro.ts`). A match begins with the whole arena from above and everybody's name beside their corner. Then the camera goes down to the player's own bunker and the match screen fades in.
+
+- **It answers what a new player asks first**: where am I, who is with me, where are the others, and what do I have to do. The line in the middle says "Destroy every enemy bunker" until somebody has finished three matches; after that it names the mode and the opponents. The match screen itself does not repeat it.
+- **It is the loading screen.** The arena is there at once, and a line under the text grows while the models arrive. After 10 seconds a button offers to start with simple shapes.
+- **It never holds anybody up.** Any key or click ends it. By itself it takes 2 seconds, or 4.5 in the first matches, and 1.2 for the way down. Hotkeys count already on the way down.
+- A match against the computer waits for it. An online match waits only until everyone has loaded.
+- There is no fog while it shows, because where everybody starts is known anyway. The fog closes in softly at the end of the way down.
+- With "Screen shake" off the camera does not travel: it is there at once.
+- The tutorial, links with `?autostart`, and coming back into an online match skip it. Only there the board from `play.html` covers the wait for the models (`src/ui/loading.ts`).
 
 ## The menu during a match
 

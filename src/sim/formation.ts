@@ -1,20 +1,9 @@
 import { GROUP, UNIT_STATS } from '../config';
 import { cos, hypot, sin } from './exact';
-
-export interface Point {
-  x: number;
-  y: number;
-}
+import type { Point, Ways } from './ways';
 
 export interface Body extends Point {
   radius: number;
-}
-
-export interface Ground {
-  /** True if a soldier can walk straight from the first point to the second. */
-  openLine(x0: number, y0: number, x1: number, y1: number): boolean;
-  /** True if nothing is in the way anywhere in this rectangle. */
-  openBox(x0: number, y0: number, x1: number, y1: number): boolean;
 }
 
 export interface Gathering {
@@ -33,7 +22,7 @@ export interface Gathering {
  * The group closes up into a ball around the goal, like a StarCraft II army does: whoever is in front stays in front and
  * whoever is on the left stays on the left, so an army that already stands in a ball moves over as it is.
  */
-export function gather(group: readonly Body[], goal: Point, open: Point, ground: Ground): Gathering {
+export function gather(group: readonly Body[], goal: Point, open: Point, ground: Ways): Gathering {
   if (group.length === 1) return { middle: open, places: [goal], onGoal: 0 };
   const from = { x: 0, y: 0 };
   for (const b of group) {
@@ -63,7 +52,7 @@ export function gather(group: readonly Body[], goal: Point, open: Point, ground:
   first.x = goal.x;
   first.y = goal.y;
 
-  const reachable = (p: Point) => p === first || ground.openLine(middle.x, middle.y, p.x, p.y);
+  const reachable = (p: Body) => p === first || ground.openPlace(middle, p);
   settle(places.filter(reachable), first, reachable);
   // Whoever would stand in a wall or still has to share gets the closest free place.
   const taken = new Places();
@@ -91,11 +80,12 @@ const apart = (a: Point, b: Point) => hypot(a.x - b.x, a.y - b.y);
  * Next to a wall the ball moves over until most of it is on open ground: away from the wall, or if that is no way out,
  * as in a narrow strip, back to where the group comes from.
  */
-function roomyMiddle(offsets: readonly Point[], radius: number, from: Point, open: Point, ground: Ground): Point {
+function roomyMiddle(offsets: readonly Body[], radius: number, from: Point, open: Point, ground: Ways): Point {
   const m = { x: open.x, y: open.y };
+  const size = Math.max(...offsets.map((o) => o.radius));
   const r = radius + GROUP.passBy;
   for (let k = 0; k < GROUP.shiftSteps && !ground.openBox(m.x - r, m.y - r, m.x + r, m.y + r); k++) {
-    const fit = offsets.filter((o) => ground.openLine(m.x, m.y, m.x + o.x, m.y + o.y));
+    const fit = offsets.filter((o) => ground.openPlace(m, { x: m.x + o.x, y: m.y + o.y, radius: o.radius }));
     if (fit.length >= offsets.length * GROUP.openShare) break;
     const step = { x: 0, y: 0 };
     for (const o of fit) {
@@ -107,7 +97,7 @@ function roomyMiddle(offsets: readonly Point[], radius: number, from: Point, ope
       step.x = (from.x - m.x) * share;
       step.y = (from.y - m.y) * share;
     }
-    if (!ground.openLine(m.x, m.y, m.x + step.x, m.y + step.y)) break;
+    if (!ground.openPlace(m, { x: m.x + step.x, y: m.y + step.y, radius: size })) break;
     m.x += step.x;
     m.y += step.y;
   }
@@ -115,7 +105,7 @@ function roomyMiddle(offsets: readonly Point[], radius: number, from: Point, ope
 }
 
 /** Pushes places apart until nobody has to share one. Nobody is pushed out of reach, and `fixed` stays where it is. */
-function settle(places: Body[], fixed: Body, reachable: (p: Point) => boolean): void {
+function settle(places: Body[], fixed: Body, reachable: (p: Body) => boolean): void {
   const reach = 2 * GROUP.gap * Math.max(...places.map((p) => p.radius));
   let crowded = true;
   for (let step = 0; step < GROUP.settleSteps && crowded; step++) {
@@ -192,7 +182,7 @@ const PLACES_ROW = 1000;
  * The closest place to `near` that nobody has taken yet, on the side that `from` comes from. It is in a straight line
  * from the middle of the group.
  */
-export function freePlace(near: Body, taken: Places, from: Point, middle: Point, ground: Ground): Point | undefined {
+export function freePlace(near: Body, taken: Places, from: Point, middle: Point, ground: Ways): Point | undefined {
   const gap = 2 * near.radius * GROUP.gap;
   for (let ring = 1; ring <= GROUP.rings; ring++) {
     let place: Body | undefined;
@@ -200,7 +190,7 @@ export function freePlace(near: Body, taken: Places, from: Point, middle: Point,
     for (const [ox, oy] of honeycombRing(ring)) {
       const p = { x: near.x + ox * gap, y: near.y + oy * gap, radius: near.radius };
       const d = apart(p, from);
-      if (d >= best || !taken.hasRoom(p) || !ground.openLine(middle.x, middle.y, p.x, p.y)) continue;
+      if (d >= best || !taken.hasRoom(p) || !ground.openPlace(middle, p)) continue;
       best = d;
       place = p;
     }

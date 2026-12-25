@@ -1,5 +1,4 @@
 import { UNIT_STATS, type StructType, type UnitType } from '../config';
-import type { FlowField } from './flowfield';
 
 export const Order = {
   Idle: 0,
@@ -11,8 +10,19 @@ export const Order = {
   Repair: 6,
   Garrison: 7, // walking to a bunker to get in
   Nuke: 8, // builder walking into range to call a nuke
+  Return: 9, // walking back to its post, after it stood idle and went after somebody
 } as const;
 export type OrderType = (typeof Order)[keyof typeof Order];
+
+/** What a unit walks straight to right now, on its way to wherever it goes. */
+export const Leg = {
+  Place: 0, // the end of its way: its own place, or its target
+  Middle: 1, // the middle of its group's place, from where it sees its own
+  Corner: 2, // the next corner of a building in the way
+  Out: 3, // out of a gap that is too narrow for it, where others pushed it
+  Lost: 4, // there is no way, so it gets as close as it can
+} as const;
+export type LegType = (typeof Leg)[keyof typeof Leg];
 
 /** A stop on a unit's planned route. */
 export interface Waypoint {
@@ -52,9 +62,11 @@ export class Unit {
   goalY = 0;
   spotX = 0;
   spotY = 0;
-  field: FlowField | null = null;
-  /** Sees its place, and walks straight there. */
-  direct = false;
+  /** The straight piece of its way that it walks now, and where that ends. It looks where to go next every few ticks. */
+  leg: LegType = Leg.Place;
+  legX = 0;
+  legY = 0;
+  nextLook = 0; // tick
   /** Where it was up to a second ago, to notice that it gets nowhere. */
   markX = 0;
   markY = 0;
@@ -63,8 +75,10 @@ export class Unit {
   path: Waypoint[] = [];
   /** Patrolling: each stop goes back to the end of the path once reached. */
   patrol = false;
-  anchorX = 0; // idle post for leashing
+  anchorX = 0; // its post: where it stands guard while it is idle
   anchorY = 0;
+  away = false; // idle, but it went after somebody
+  gaveUp = false; // it went as far as it may, and looks for nobody until it is close to its post again
   target = -1; // unit id or structure id depending on targetIsStruct
   targetIsStruct = false;
   hold = false; // stand still: shoot what is in range, never chase
@@ -165,7 +179,7 @@ export class Projectile {
   srcElite = false;
   fromTurret = false; // a sentry turret's shot, which borrows the Trooper's type. For drawing only
   deployed = false; // fired by a deployed Howitzer
-  shooter = -1; // the Howitzer that fired it, which its own shell never hurts
+  shooter = -1; // the unit that fired it, or -1 for a sentry turret. A Howitzer's own shell never hurts it
   splash = 0;
   // Launch point and arc, for drawing shells that climb and fall. The simulation itself stays flat.
   sx = 0;
@@ -214,6 +228,8 @@ export class Player {
   purse = { minerals: 0 };
   /** Who gives this player's orders: the player, or a partner after the player left the match. */
   commander: number;
+  /** Partners may order this player's army around too, see `SHARED_ORDERS`. */
+  sharing = false;
   alive = true;
   eliminatedTick = -1;
   /** Which bunker of the match, counted in the order they fell, was the last one this player lost. */
@@ -255,6 +271,9 @@ export class Player {
   }
 }
 
+/** What a partner may order while a player shares control: all that an army does, but nothing that costs minerals or gives something up. */
+export const SHARED_ORDERS: ReadonlySet<string> = new Set(['move', 'patrol', 'attack', 'stop', 'deploy', 'stim', 'garrison', 'unload', 'rally']);
+
 /** What a player can tell the partner: look here, attack here, defend here, I am on my way there, I am pulling back. */
 export const SIGNALS = ['look', 'attack', 'defend', 'going', 'retreat'] as const;
 export type SignalKind = (typeof SIGNALS)[number];
@@ -280,7 +299,8 @@ export type SimEvent =
   | { t: 'shot'; owner: number; type: UnitType; x: number; y: number; tx: number; ty: number; unit: number }
   | { t: 'siege'; owner: number; unit: number; x: number; y: number; deploy: boolean }
   /** `sx`, `sy`: where the shot came from. `target`: the unit or, with `struct`, the building it was aimed at, or -1. `turret`: a sentry turret fired it. */
-  | { t: 'hit'; x: number; y: number; splash: number; owner: number; type: UnitType; arc: boolean; sx: number; sy: number; target: number; struct: boolean; turret: boolean }
+  /** `instant`: it landed in the moment it was fired, so nothing was in the air. `unit`: who fired it, -1 for a sentry turret. */
+  | { t: 'hit'; x: number; y: number; splash: number; owner: number; type: UnitType; arc: boolean; sx: number; sy: number; target: number; struct: boolean; turret: boolean; unit: number; instant: boolean }
   | { t: 'death'; owner: number; type: UnitType; x: number; y: number; killer: number; bounty: number }
   | { t: 'structDeath'; owner: number; type: StructType; x: number; y: number; killer: number; bounty: number; size: number }
   | { t: 'crystal'; owner: number; x: number; y: number; value: number; kind: number }
@@ -299,6 +319,8 @@ export type SimEvent =
   | { t: 'eliminated'; player: number; by: number; shared: number }
   /** `by` gives the orders for `player` from now on. */
   | { t: 'command'; player: number; by: number }
+  /** For the partners: this player shares control from now on, or no longer. */
+  | { t: 'share'; player: number; on: boolean }
   | { t: 'gift'; from: number; to: number; amount: number }
   | { t: 'gameOver'; winner: number }
   | { t: 'underAttack'; owner: number; x: number; y: number }

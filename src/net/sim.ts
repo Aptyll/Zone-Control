@@ -41,6 +41,7 @@ export class MatchSim {
   private handle(o: ControlOrder): void {
     if (o.name !== undefined) this.names[o.player] = o.name;
     this.control(o.player, o.ai ? this.difficulty : null, o.by);
+    this.world.stopSharing(o.player);
   }
 
   /** Decided, or nobody is left at all. */

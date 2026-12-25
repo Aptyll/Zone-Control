@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>%NAME%</title>
+  <meta name="description" content="%TAGLINE% A strategy game you play in the browser." />
+  <!-- Keeps the page out of search engines until the game is launched. Remove at launch. -->
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#050609" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <style>
+    /* The loading screen. Inline, so it shows before anything else has downloaded. Logic: src/ui/loading.ts */
+    html { background: #050609; }
+    /* coming from the landing page, the two pages melt into each other and the name glides to its place here */
+    @view-transition { navigation: auto; }
+    #boot {
+      position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+      background: #0d1014; color: #dde3ea; font: 500 18px Rajdhani, "Segoe UI", system-ui, sans-serif;
+      text-align: center; transition: opacity 0.35s, visibility 0.35s;
+    }
+    #boot.gone { opacity: 0; visibility: hidden; pointer-events: none; }
+    #boot-name { font: 800 34px Orbitron, Rajdhani, system-ui, sans-serif; letter-spacing: 5px; view-transition-name: name; }
+    #boot-name span { color: #38b6ff; }
+    #boot-board { display: grid; grid-template-columns: repeat(8, 18px); gap: 4px; }
+    #boot-board i { height: 18px; border-radius: 2px; background: #1c2024; box-shadow: inset 0 0 0 1px #282d33; transition: background 0.3s; animation: boot 1.6s ease-in-out infinite alternate; }
+    #boot-board i[hidden] { display: block; visibility: hidden; }
+    #boot.counting #boot-board i, #boot.failed #boot-board i { animation: none; }
+    #boot.counting #boot-board i.on { background: #2f6d92; }
+    #boot-line { margin: 0; min-height: 24px; padding: 0 20px; color: #929ca9; }
+    #boot button { padding: 11px 26px; border-radius: 3px; border: 1px solid #050608; background: #282d33; color: #dde3ea; font: inherit; font-weight: 700; cursor: pointer; }
+    #boot button:hover { background: #353b43; }
+    @keyframes boot { from { background: #171a1e; } to { background: #2a3037; } }
+    @media (prefers-reduced-motion: reduce) { #boot-board i { animation: none; } @view-transition { navigation: none; } }
+  </style>
+</head>
+<body>
+  <div id="boot" role="status">
+    <div id="boot-name">%TITLE_1%<span>%TITLE_2%</span></div>
+    <div id="boot-board" aria-hidden="true">
+        <i hidden></i><i></i><i></i><i></i><i></i><i></i><i></i><i hidden></i>
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        <i hidden></i><i></i><i></i><i></i><i></i><i></i><i></i><i hidden></i>
+    </div>
+    <p id="boot-line">Loading</p>
+    <button id="boot-btn" hidden></button>
+    <noscript>This game needs JavaScript. Turn it on and reload the page.</noscript>
+  </div>
+  <script>
+    // Plain old JavaScript on purpose: it has to run where the game itself cannot.
+    (function () {
+      var boot = document.getElementById('boot');
+      if (document.title.charAt(0) === '%') {
+        // This is the source, not the built game. GitHub Pages can show it for a few minutes after an update.
+        document.title = 'Updating';
+        document.getElementById('boot-name').textContent = '';
+        document.getElementById('boot-line').textContent = 'A new version is going up. This page will open it by itself in a few minutes.';
+        setTimeout(function () { location.reload(); }, 20000);
+        return;
+      }
+      function fail(text) {
+        if (boot.className.indexOf('gone') >= 0) return;
+        boot.className = 'failed';
+        document.getElementById('boot-line').textContent = text;
+        var b = document.getElementById('boot-btn');
+        b.hidden = false;
+        b.textContent = 'Try again';
+        b.onclick = function () { location.reload(); };
+      }
+      var old = !('noModule' in document.createElement('script')) || !window.structuredClone;
+      if (old) fail('This browser is too old for the game. Please update it, or use a recent Chrome, Edge, Firefox or Safari.');
+      window.addEventListener('error', function (e) {
+        if (old) return;
+        if (e.target && e.target.tagName === 'SCRIPT') fail('The game could not download. Check your connection and try again.');
+        else if (e.message && (!e.filename || e.filename.indexOf(location.origin) === 0)) fail('The game could not start in this browser. Try a recent Chrome, Edge, Firefox or Safari.');
+      }, true);
+    })();
+  </script>
+  <canvas id="game"></canvas>
+  <div id="hud">
+    <div id="minimap-wrap" class="panel"><canvas id="minimap"></canvas></div>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

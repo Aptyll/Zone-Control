@@ -52,7 +52,8 @@ The partner's line (`src/team/line.ts`) sits at the top left, where the original
 
 - **Units** use the floor's symbol for the ring that makes them (`symbolCanvas`), so the board, bunker roof, tabs and selection panel all say the same thing.
 - **Unit portraits** (`src/ui/portraits.ts`, `.portrait`) show every kind of soldier that is selected, or what a bunker makes, 100 pixels square in the player's color. How to render them: [forge-units.md](forge-units.md#portraits).
-- **Commands, buildings and upgrades** are line icons in `src/ui/icons.ts`, drawn on a 24 by 24 grid with one stroke width. Add an entry to `ICONS`, then map the button in `cardIcon`.
+- **Buildings** have pictures too (`structPicture`), rendered from the very shapes that stand on the board, so a button shows what you will get.
+- **Commands and upgrades** are line icons in `src/ui/icons.ts`, drawn on a 24 by 24 grid with one stroke width. Add an entry to `ICONS`, then map the button in `cardIcon`.
 - Every command keeps its hotkey in the corner and its name below. The icon helps you find it again; the name teaches it.
 
 ## The selection panel
@@ -71,13 +72,32 @@ The partner's line (`src/team/line.ts`) sits at the top left, where the original
 - Upgrade levels stand at the right end for a mixed army and for buildings. One kind of soldier shows them in its own numbers instead, so nothing is said twice.
 - Narrow windows: first the words beside the numbers go, then the numbers, then the marks. The picture, the number of soldiers and a health bar always stay.
 
+## Command card
+
+What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts` with `buttons.css`. Five by three squares at fixed places, like the original, with dark keys that stand on the battlefield by themselves: no plate, no title, and **nothing at all where there is no order**. The gap between two buttons belongs to them, and everywhere else a click reaches the battlefield.
+
+| Shown | Means |
+| --- | --- |
+| A picture | What the button builds, in your color. An upgrade shows whom it is for, darker, under the icon of what it does. Armor, weapons and the other three for every soldier have only the icon. |
+| Gray with a lock | Something else has to be there first. The tooltip says what. |
+| Gray without a lock | Not now: nobody inside to unload, for example. |
+| A red price | Not enough minerals yet. |
+| A dark part that runs off clockwise, and seconds | The next turret or nuke is on its way. |
+| Two arrows in your color | It repeats by itself. Right-click switches that on and off. |
+| A frame in your color | The order waits for a click on its target. |
+
+- An order that cannot apply is not shown: Reopen is only there for a retired bunker, Elite only while there is one left to improve, and a bunker under construction has only its rally point and Cancel.
+- The upgrades fill all fifteen squares, so the two buttons that only they have (a nuke, the expert rules) stand above them on the right. The fifteen never move.
+- The buttons keep their elements for the whole match and change in place.
+- **Tooltips** (`src/ui/tooltip.ts`): name, key, price, what it does, and in yellow why it cannot be used. A box with `data-tips` shows them above itself and as wide, so they never cover the other buttons. The first one waits a moment, so a passing mouse does not set it off.
+
 ## Minimap
 
 `src/render/minimap.ts`, one drawing for both renderers. Its numbers are in `S` at the top. It answers four questions at a glance:
 
 | Question | Answer |
 | --- | --- |
-| Who holds what? | The tile of a bunker takes its owner's color, with a roof on it. Paler means it was seen earlier, not now. A dark roof is under construction. The four corners carry the color of the team that started there and go gray when that team is out. The eye in the middle has the color of whoever holds the watchtower. |
+| Who holds what? | The tile of a bunker takes its owner's color, with a roof on it. Paler means it was seen earlier, not now. A dark roof is under construction. The four corners carry the color of the team that started there and go gray when that team is out. The star in the middle has the color of whoever holds the watchtower. The tower's roof carries the same star (`STAR` in `src/render/symbols.ts`). |
 | Where are the armies? | Dots with one dark edge around the whole group, your own on top. Soldiers flash lighter when they are hit, so a fight sparkles. |
 | Where am I looking? | A white frame with strong corners. It never leaves the picture. |
 | Where am I needed? | The tile of a bunker of your side blinks red while it is under fire. Rings close in on the spot of an alert. |
@@ -85,7 +105,8 @@ The partner's line (`src/team/line.ts`) sits at the top left, where the original
 - The tiles are lighter than on the board, because fog and the small size swallow dark shades. Fog lies on the ground only: buildings and soldiers are drawn above it.
 - A rally point shows while its bunker is selected, like on the board.
 - Everything sits on whole pixels, so it is sharp at any interface size.
-- Crystals are not on it. It is unknown whether the original shows them there, and Noah decides.
+- Crystals are on it as small diamonds in their own color, only where your side sees the ground right now (Noah, 2026-12-25). It is unknown whether the original shows them there.
+- No eyeball in the middle (Noah, 2026-12-25: "The middle shouldn't be an eyeball, it should be something stylized").
 
 ## Files
 
@@ -96,6 +117,8 @@ The partner's line (`src/team/line.ts`) sits at the top left, where the original
 | Tutorial panel | `src/tutorial/tutorial.css` |
 | Selection panel | `src/ui/selection.ts`, `src/ui/selection.css`, `src/ui/roster.ts` |
 | Tabs | `src/ui/tabs.ts`, `src/ui/tabs.css` |
+| Command card | `src/ui/card.ts`, `src/ui/buttons.ts`, `src/ui/buttons.css` |
+| Tooltips | `src/ui/tooltip.ts` |
 | Icons | `src/ui/icons.ts` |
 | Scoreboard | `src/ui/scoreboard.ts` and `scoreboard.css` |
 | Signals and everything about the partner | `src/team/` |

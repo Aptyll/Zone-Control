@@ -1,88 +1,267 @@
 <!doctype html>
 <html lang="en">
+<!-- The landing page. The game itself is play.html, at /play. Guide: docs/visuals/landing.md -->
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>%NAME%</title>
-  <meta name="description" content="%TAGLINE% A strategy game you play in the browser." />
-  <!-- Keeps the page out of search engines until the game is launched. Remove at launch. -->
-  <meta name="robots" content="noindex" />
-  <meta name="theme-color" content="#050609" />
-  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <style>
-    /* The loading screen. Inline, so it shows before anything else has downloaded. Logic: src/ui/loading.ts */
-    html { background: #050609; }
-    #boot {
-      position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
-      background: #0d1014; color: #dde3ea; font: 500 18px Rajdhani, "Segoe UI", system-ui, sans-serif;
-      text-align: center; transition: opacity 0.35s, visibility 0.35s;
-    }
-    #boot.gone { opacity: 0; visibility: hidden; pointer-events: none; }
-    #boot-name { font: 800 34px Orbitron, Rajdhani, system-ui, sans-serif; letter-spacing: 5px; }
-    #boot-name span { color: #38b6ff; }
-    #boot-board { display: grid; grid-template-columns: repeat(8, 18px); gap: 4px; }
-    #boot-board i { height: 18px; border-radius: 2px; background: #1c2024; box-shadow: inset 0 0 0 1px #282d33; transition: background 0.3s; animation: boot 1.6s ease-in-out infinite alternate; }
-    #boot-board i[hidden] { display: block; visibility: hidden; }
-    #boot.counting #boot-board i, #boot.failed #boot-board i { animation: none; }
-    #boot.counting #boot-board i.on { background: #2f6d92; }
-    #boot-line { margin: 0; min-height: 24px; padding: 0 20px; color: #929ca9; }
-    #boot button { padding: 11px 26px; border-radius: 3px; border: 1px solid #050608; background: #282d33; color: #dde3ea; font: inherit; font-weight: 700; cursor: pointer; }
-    #boot button:hover { background: #353b43; }
-    @keyframes boot { from { background: #171a1e; } to { background: #2a3037; } }
-    @media (prefers-reduced-motion: reduce) { #boot-board i { animation: none; } }
-  </style>
-</head>
-<body>
-  <div id="boot" role="status">
-    <div id="boot-name">%TITLE_1%<span>%TITLE_2%</span></div>
-    <div id="boot-board" aria-hidden="true">
-        <i hidden></i><i></i><i></i><i></i><i></i><i></i><i></i><i hidden></i>
-        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-        <i hidden></i><i></i><i></i><i></i><i></i><i></i><i></i><i hidden></i>
-    </div>
-    <p id="boot-line">Loading</p>
-    <button id="boot-btn" hidden></button>
-    <noscript>This game needs JavaScript. Turn it on and reload the page.</noscript>
-  </div>
+  <title>%NAME%: a strategy game in your browser</title>
   <script>
-    // Plain old JavaScript on purpose: it has to run where the game itself cannot.
+    // Plain old JavaScript on purpose: it runs before anything else, and in every browser.
     (function () {
-      var boot = document.getElementById('boot');
+      var root = document.documentElement;
+      // The game lived at this address before it moved to /play. Old invites, the speed test and the test switches all
+      // carry something after the "?", so those go on to the game. What other sites add to count visits stays here.
+      var counters = /^(utm_\w+|\w*cl(k)?id|ref|source|igsh\w*|mc_\w+|_\w+)(=|$)/i;
+      var asked = location.search.slice(1).split('&').filter(function (p) { return p && !counters.test(p); });
+      if (asked.length) {
+        root.className = 'leaving';
+        location.replace('play' + location.search + location.hash);
+        return;
+      }
       if (document.title.charAt(0) === '%') {
-        // This is the source, not the built game. GitHub Pages can show it for a few minutes after an update.
+        // This is the source, not the built page. GitHub Pages can show it for a few minutes after an update.
         document.title = 'Updating';
-        document.getElementById('boot-name').textContent = '';
-        document.getElementById('boot-line').textContent = 'A new version is going up. This page will open it by itself in a few minutes.';
+        root.className = 'updating';
         setTimeout(function () { location.reload(); }, 20000);
         return;
       }
-      function fail(text) {
-        if (boot.className.indexOf('gone') >= 0) return;
-        boot.className = 'failed';
-        document.getElementById('boot-line').textContent = text;
-        var b = document.getElementById('boot-btn');
-        b.hidden = false;
-        b.textContent = 'Try again';
-        b.onclick = function () { location.reload(); };
-      }
-      var old = !('noModule' in document.createElement('script')) || !window.structuredClone;
-      if (old) fail('This browser is too old for the game. Please update it, or use a recent Chrome, Edge, Firefox or Safari.');
-      window.addEventListener('error', function (e) {
-        if (old) return;
-        if (e.target && e.target.tagName === 'SCRIPT') fail('The game could not download. Check your connection and try again.');
-        else if (e.message && (!e.filename || e.filename.indexOf(location.origin) === 0)) fail('The game could not start in this browser. Try a recent Chrome, Edge, Firefox or Safari.');
-      }, true);
+      try {
+        // someone who has played before gets the menu, not the guided match
+        if (localStorage.getItem('zc-tutorial-done') === '1' || localStorage.getItem('zc-mode')) root.className = 'back';
+      } catch (e) { /* storage can be blocked */ }
     })();
   </script>
-  <canvas id="game"></canvas>
-  <div id="hud">
-    <div id="minimap-wrap" class="panel"><canvas id="minimap"></canvas></div>
-  </div>
-  <script type="module" src="/src/main.ts"></script>
+  <style>
+    html { background: #050609; color: #dde3ea; }
+    .leaving body, .updating body > * { visibility: hidden; }
+    .updating body::before { content: 'A new version is going up. This page will open it by itself in a few minutes.'; position: fixed; inset: 0; display: grid; place-content: center; padding: 24px; text-align: center; font: 500 18px system-ui, sans-serif; color: #929ca9; }
+  </style>
+  <meta name="description" content="%TAGLINE% A real-time strategy game you play in the browser, with no download and no account." />
+  <!-- Keeps the page out of search engines until the game is launched. Remove at launch, here and in play.html. -->
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#050609" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="%NAME%" />
+  <meta property="og:title" content="%NAME%: a strategy game in your browser" />
+  <meta property="og:description" content="%TAGLINE% No download, no account." />
+  <meta property="og:url" content="%SITE%" />
+  <meta property="og:image" content="%SITE%share.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Four teams of soldiers fighting over the middle of a dark game board, seen from above" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="canonical" href="%SITE%" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./src/landing/style.css" />
+</head>
+<body>
+  <!-- The floor symbols and bunker roofs, the same shapes as in src/render/symbols.ts -->
+  <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+    <symbol id="s-trooper" viewBox="-50 -50 100 100"><path fill-rule="evenodd" d="M-23-12a23 23 0 0 1 46 0V6l-9 8h-28l-9-8zM-16-10-13 0h26l3-10zM-38 42l5-17 16-5h34l16 5 5 17z" /></symbol>
+    <symbol id="s-raider" viewBox="-50 -50 100 100"><path d="M0-36 42 18l-2 14L8 10 0 16l-8-6-32 22-2-14zM0 22l13-7-4 23-9-8-9 8-4-23z" /></symbol>
+    <symbol id="s-brute" viewBox="-50 -50 100 100"><path d="M-34-32-4-40.8V-8h-28.800zM34-32 4-40.800V-8h28.800zM-32.400 0H-4v39.200L-20 28-32 8zM32.400 0H4v39.200L20 28 32 8zM-4-40.800 0-42l4 1.200V-34h-8zM-4 34h8v5.200L0 42l-4-2.800z" /></symbol>
+    <symbol id="s-sniper" viewBox="-50 -50 100 100"><path fill-rule="evenodd" d="M0-30.500a30.500 30.500 0 1 1 0 61 30.500 30.500 0 0 1 0-61zm0 7a23.500 23.500 0 1 0 0 47 23.500 23.500 0 0 0 0-47z" /><path d="M-3.500-44h7v27h-7zM-3.500 17h7v27h-7zM17-3.500h27v7H17zM-44-3.500h27v7h-27z" /><circle r="6" /></symbol>
+    <symbol id="s-gem" viewBox="0 0 24 24"><path d="M12 1.500 20 9l-8 13.500L4 9z" /></symbol>
+  </svg>
+
+  <header class="bar" id="bar">
+    <a class="bar-name" href="#top">%TITLE_1%<b>%TITLE_2%</b></a>
+    <a class="play for-new" href="./play?tutorial">Play now</a>
+    <a class="play for-back" href="./play">Play</a>
+    <button class="play for-phone" data-send>Send to my computer</button>
+  </header>
+
+  <main>
+    <section class="hero" id="top">
+      <div class="shot">
+        <picture>
+          <source media="(max-aspect-ratio: 1/1)" type="image/avif" srcset="./src/landing/media/hero-tall.avif" />
+          <source media="(max-aspect-ratio: 1/1)" srcset="./src/landing/media/hero-tall.jpg" />
+          <source type="image/avif" srcset="./src/landing/media/hero.avif" />
+          <img src="./src/landing/media/hero.jpg" alt="The whole board from above: four teams in the corners, their armies meeting in the middle" fetchpriority="high" />
+        </picture>
+        <video data-film muted loop playsinline preload="none" aria-hidden="true">
+          <source media="(max-aspect-ratio: 1/1)" src="./src/landing/media/hero-tall.av1.mp4" type='video/mp4; codecs="av01.0.05M.10"' />
+          <source media="(max-aspect-ratio: 1/1)" src="./src/landing/media/hero-tall.mp4" type="video/mp4" />
+          <source src="./src/landing/media/hero.av1.mp4" type='video/mp4; codecs="av01.0.08M.10"' />
+          <source src="./src/landing/media/hero.mp4" type="video/mp4" />
+        </video>
+      </div>
+      <div class="hero-text">
+        <h1>%TITLE_1%<b>%TITLE_2%</b></h1>
+        <p class="tag">%TAGLINE%</p>
+        <p class="you for-back" id="you"></p>
+        <p class="pitch">A real-time strategy game that runs in your browser. Your bunkers make soldiers for free, all the time. You lead them, get paid for every kill, and choose what to build next.</p>
+        <div class="go for-new">
+          <a class="play" href="./play?tutorial">Play now</a>
+          <a class="ghost" href="./play?choose">Choose a match</a>
+          <p>Your first match is guided and takes about 3 minutes.</p>
+        </div>
+        <div class="go for-back">
+          <a class="play" href="./play">Play</a>
+          <a class="ghost" href="./play?tutorial">Guided match</a>
+        </div>
+        <div class="go for-phone">
+          <button class="play" data-send>Send to my computer</button>
+          <a class="ghost" href="./play">Open it here anyway</a>
+          <p>The game needs a mouse and a keyboard.</p>
+        </div>
+        <p class="fine">Free. No download, no account.<span class="on-computer"> You need a mouse and a keyboard.</span></p>
+      </div>
+      <button class="films" id="films" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z" /><path class="i-play" d="M8 5l11 7-11 7z" /></svg><span>Pause</span></button>
+    </section>
+
+    <section class="tile r0" id="match">
+      <div class="head">
+        <h2>One match, start to finish</h2>
+        <p>Four moments from a real match between computer players, filmed in the game. Blue and Aqua are partners, and they win it.</p>
+      </div>
+      <div class="story" data-story>
+        <!-- the times are the match clock at which tools/film/scenes.js starts filming -->
+        <ol>
+          <li><button data-at="0"><time>0:03</time><b>Your bunker makes soldiers</b><span>A new one every %SPAWN_EVERY% seconds, free, for the whole match.</span></button></li>
+          <li><button data-at="6"><time>1:03</time><b>Every kill pays</b><span>Armies meet in the middle, and each enemy that falls earns you minerals.</span></button></li>
+          <li><button data-at="12"><time>8:05</time><b>Build closer to the center</b><span>%BUNKER_PRICE% minerals buy another bunker. The nearer the middle, the stronger its soldiers.</span></button></li>
+          <li><button data-at="18"><time>21:43</time><b>Destroy every enemy bunker</b><span>Without a bunker you are out. The last team on the board wins.</span></button></li>
+        </ol>
+        <div class="frame">
+          <picture>
+            <source type="image/avif" srcset="./src/landing/media/story.avif" />
+            <img src="./src/landing/media/story.jpg" alt="A blue bunker with soldiers walking out of it" loading="lazy" />
+          </picture>
+          <video data-film muted loop playsinline preload="none" aria-label="Four short scenes from one match: soldiers leave a bunker, two armies shoot at each other, a new bunker is finished, the last enemy bunker falls">
+            <source src="./src/landing/media/story.av1.mp4" type='video/mp4; codecs="av01.0.05M.10"' />
+            <source src="./src/landing/media/story.mp4" type="video/mp4" />
+          </video>
+        </div>
+      </div>
+    </section>
+
+    <section class="tile r1" id="soldiers">
+      <div class="head">
+        <h2>The closer to the center, the better your soldiers</h2>
+        <p>The floor under a bunker decides what it makes. This is one row of the board, from the edge to the middle.</p>
+      </div>
+      <ul class="row four">
+        <li>
+          <div class="cell"><picture><source type="image/avif" srcset="./src/landing/media/trooper.avif" /><img src="./src/landing/media/trooper.jpg" alt="Troopers firing their rifles" loading="lazy" /></picture><video data-film muted loop playsinline preload="none" aria-hidden="true"><source src="./src/landing/media/trooper.av1.mp4" type='video/mp4; codecs="av01.0.05M.10"' /><source src="./src/landing/media/trooper.mp4" type="video/mp4" /></video></div>
+          <h3><svg aria-hidden="true"><use href="#s-trooper" /></svg>%TROOPER%</h3>
+          <p class="where">%RING_0%Outer ring</p>
+          <p>%TROOPER_ABOUT%</p>
+        </li>
+        <li>
+          <div class="cell"><picture><source type="image/avif" srcset="./src/landing/media/raider.avif" /><img src="./src/landing/media/raider.jpg" alt="A pack of Raiders running at full speed" loading="lazy" /></picture><video data-film muted loop playsinline preload="none" aria-hidden="true"><source src="./src/landing/media/raider.av1.mp4" type='video/mp4; codecs="av01.0.05M.10"' /><source src="./src/landing/media/raider.mp4" type="video/mp4" /></video></div>
+          <h3><svg aria-hidden="true"><use href="#s-raider" /></svg>%RAIDER%</h3>
+          <p class="where">%RING_1%Second ring</p>
+          <p>%RAIDER_ABOUT%</p>
+        </li>
+        <li>
+          <div class="cell"><picture><source type="image/avif" srcset="./src/landing/media/brute.avif" /><img src="./src/landing/media/brute.jpg" alt="Brutes with tall shields holding a line" loading="lazy" /></picture><video data-film muted loop playsinline preload="none" aria-hidden="true"><source src="./src/landing/media/brute.av1.mp4" type='video/mp4; codecs="av01.0.05M.10"' /><source src="./src/landing/media/brute.mp4" type="video/mp4" /></video></div>
+          <h3><svg aria-hidden="true"><use href="#s-brute" /></svg>%BRUTE%</h3>
+          <p class="where">%RING_2%Third ring</p>
+          <p>%BRUTE_ABOUT%</p>
+        </li>
+        <li>
+          <div class="cell"><picture><source type="image/avif" srcset="./src/landing/media/sniper.avif" /><img src="./src/landing/media/sniper.jpg" alt="Snipers firing long bright shots" loading="lazy" /></picture><video data-film muted loop playsinline preload="none" aria-hidden="true"><source src="./src/landing/media/sniper.av1.mp4" type='video/mp4; codecs="av01.0.05M.10"' /><source src="./src/landing/media/sniper.mp4" type="video/mp4" /></video></div>
+          <h3><svg aria-hidden="true"><use href="#s-sniper" /></svg>%SNIPER%</h3>
+          <p class="where">%RING_3%Center</p>
+          <p>%SNIPER_ABOUT%</p>
+        </li>
+      </ul>
+    </section>
+
+    <section class="tile r2" id="goods">
+      <div class="head">
+        <h2>Soldiers are free. Kills buy the rest.</h2>
+        <p>More bunkers, better soldiers or heavier guns: you choose. Upgrades for your whole army start at %UPGRADE_FROM%.</p>
+      </div>
+      <ul class="row six">
+        <li>
+          <div class="cell"><picture><source type="image/avif" srcset="./src/landing/media/buy-bunker.avif" /><img src="./src/landing/media/buy-bunker.jpg" alt="" loading="lazy" /></picture></div>
+          <h3>%BUNKER%</h3><p class="price"><svg aria-hidden="true"><use href="#s-gem" /></svg><span class="sr">Price: </span>%BUNKER_PRICE%</p>
+          <p>Free soldiers from one more tile, forever.</p>
+        </li>
+        <li>
+          <div class="cell"><picture><source type="image/avif" srcset="./src/landing/media/buy-elite.avif" /><img src="./src/landing/media/buy-elite.jpg" alt="" loading="lazy" /></picture></div>
+          <h3>Elite bunker</h3><p class="price"><svg aria-hidden="true"><use href="#s-gem" /></svg><span class="sr">Price: </span>%ELITE_PRICE%</p>
+          <p>Makes tougher, harder-hitting soldiers.</p>
+        </li>
+        <li>
+          <div class="cell"><picture><source type="image/avif" srcset="./src/landing/media/buy-howitzer.avif" /><img src="./src/landing/media/buy-howitzer.jpg" alt="" loading="lazy" /></picture></div>
+          <h3>%HOWITZER%</h3><p class="price"><svg aria-hidden="true"><use href="#s-gem" /></svg><span class="sr">Price: </span>%HOWITZER_PRICE%</p>
+          <p>Digs in and wrecks bunkers from far away.</p>
+        </li>
+        <li>
+          <div class="cell"><picture><source type="image/avif" srcset="./src/landing/media/buy-depot.avif" /><img src="./src/landing/media/buy-depot.jpg" alt="" loading="lazy" /></picture></div>
+          <h3>%DEPOT%</h3><p class="price"><svg aria-hidden="true"><use href="#s-gem" /></svg><span class="sr">Price: </span>%DEPOT_PRICE%</p>
+          <p>Room for a bigger army.</p>
+        </li>
+        <li>
+          <div class="cell"><picture><source type="image/avif" srcset="./src/landing/media/buy-turret.avif" /><img src="./src/landing/media/buy-turret.jpg" alt="" loading="lazy" /></picture></div>
+          <h3>%TURRET%</h3><p class="price"><svg aria-hidden="true"><use href="#s-gem" /></svg><span class="sr">Price: </span>%TURRET_PRICE%</p>
+          <p>Drops in at once, shoots very fast, burns out.</p>
+        </li>
+        <li>
+          <div class="cell"><picture><source type="image/avif" srcset="./src/landing/media/buy-shield.avif" /><img src="./src/landing/media/buy-shield.jpg" alt="" loading="lazy" /></picture></div>
+          <h3>%SHIELD%</h3><p class="price"><svg aria-hidden="true"><use href="#s-gem" /></svg><span class="sr">Price: </span>%SHIELD_PRICE%</p>
+          <p>Weakens every shot at the soldiers around it.</p>
+        </li>
+      </ul>
+    </section>
+
+    <section class="nuke" id="nuke" data-nuke>
+      <div class="shot">
+        <picture>
+          <source type="image/avif" srcset="./src/landing/media/nuke.avif" />
+          <img src="./src/landing/media/nuke.jpg" alt="Two red armies closing in on a blue bunker" loading="lazy" />
+        </picture>
+        <video muted playsinline preload="none" aria-label="A nuke lands in the middle of the red armies">
+          <source src="./src/landing/media/nuke.av1.mp4" type='video/mp4; codecs="av01.0.08M.10"' />
+          <source src="./src/landing/media/nuke.mp4" type="video/mp4" />
+        </video>
+      </div>
+      <div class="nuke-text">
+        <h2>Everyone starts with one nuke</h2>
+        <p>It lands the moment you call it, and it hits your own soldiers too. The next one costs %NUKE_PRICE%.</p>
+        <button class="play launch"><span>Launch it</span></button>
+      </div>
+    </section>
+
+    <section class="tile r3" id="modes">
+      <div class="head">
+        <h2>With a partner, or against everyone</h2>
+      </div>
+      <div class="modes">
+        <div>%BOARD_TEAMS%<div><h3>Teams</h3><p>You and a partner against three other pairs. You start side by side and share everything you see, and the win.</p></div></div>
+        <div>%BOARD_FFA%<div><h3>Free for all</h3><p>One player in each corner, and nobody on your side.</p></div></div>
+      </div>
+      <p class="note">Today the computer plays your partner and your opponents: Easy, Normal or Hard. Matches against other people are not ready yet.</p>
+    </section>
+
+    <section class="tile r3" id="questions">
+      <div class="head">
+        <h2>Before you play</h2>
+      </div>
+      <div class="faq">
+        <dl>
+          <div><dt>What do I need?</dt><dd>A computer with a mouse and a keyboard, and an up-to-date browser. So far it has been tested in Chrome. Others should work.</dd></div>
+          <div><dt>Will it run well on mine?</dt><dd>Find out with the <a href="./play?bench">one-minute speed test</a>. If a big fight runs slowly, the game lowers its graphics by itself.</dd></div>
+          <div><dt>I have never played a strategy game.</dt><dd>Start with the guided match. It teaches you by letting you win a small war, one step at a time.</dd></div>
+          <div><dt>Does it remember me?</dt><dd>Yes, in this browser: your name, your level and your past matches. There is no account, but you can save a copy and load it on another computer.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="tile r3 center" id="play">
+      <h2>Hold the center</h2>
+      <div class="go for-new"><a class="play" href="./play?tutorial">Play now</a><a class="ghost" href="./play?choose">Choose a match</a></div>
+      <div class="go for-back"><a class="play" href="./play">Play</a><a class="ghost" href="./play?tutorial">Guided match</a></div>
+      <div class="go for-phone"><button class="play" data-send>Send to my computer</button><a class="ghost" href="./play">Open it here anyway</a></div>
+      <p class="fine">Free. No download, no account.</p>
+    </section>
+  </main>
+  <p class="toast" id="toast" role="status"></p>
+  <noscript><p class="toast on">The game needs JavaScript. Turn it on before you play.</p></noscript>
+  <script type="module" src="./src/landing/main.ts"></script>
 </body>
 </html>
