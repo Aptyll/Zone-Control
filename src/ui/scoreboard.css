@@ -1,11 +1,11 @@
 /* The scoreboard: colored names and numbers straight on the battlefield, no panel. Guide: docs/visuals/hud.md */
 #scoreboard { position: absolute; right: 12px; top: calc(16px + var(--res-h)); width: 182px; font: 700 16px/20px var(--font); pointer-events: none !important; }
 #scoreboard button { pointer-events: auto; cursor: pointer; }
-/* left of the first name, so that it takes no line of its own */
+/* left of the first name, so that it takes no line of its own, and in the middle of the height of its letters */
 .sb-toggle {
-  --half: 1px; --cut: 4px; position: absolute !important; left: -27px; top: 1px; display: grid; place-items: center; width: 19px; height: 19px; color: #dde3ea !important;
+  --half: 1px; --cut: 4px; position: absolute !important; left: -28px; top: -1px; display: grid; place-items: center; width: 20px; height: 20px; color: #dde3ea !important;
 }
-.sb-toggle .icon { width: 13px; height: 13px; }
+.sb-toggle .icon { width: 12px; height: 12px; }
 
 .sb-list { display: grid; gap: 6px; }
 .sb-row { display: flex; justify-content: space-between; gap: 10px; color: var(--c); text-shadow: var(--legible); }
