@@ -105,6 +105,9 @@ const MAX_UNIT_RADIUS = Math.max(...UNIT_STATS.map((s) => s.radius));
 /** Square cells that find the buildings close to a point. */
 const CELLS = Math.ceil(MAP.size / MAP.lookupCell);
 const cellIndex = (v: number) => clamp(Math.floor(v / MAP.lookupCell), 0, CELLS - 1);
+/** Who did it: the player, the soldier, and the building the shot came from. A projectile is one. */
+type Attack = Pick<Projectile, 'owner' | 'shooter' | 'post'>;
+
 const REGEN_TICKS = 4;
 /** A dead unit's id is not reused for this long, so shots and orders still aimed at it cannot land on whoever comes next. */
 const ID_REUSE_TICKS = 3 * SIM_HZ;
@@ -486,6 +489,7 @@ export class World {
     u.hp = this.maxHp(owner, type, elite);
     u.radius = st.radius;
     u.inside = -1;
+    u.kills = 0;
     u.stimUntil = -1;
     u.turretReady = 0;
     u.cooldown = 0;
@@ -527,7 +531,15 @@ export class World {
     this.coolingUnits.push({ id: u.id, tick: this.tick });
   }
 
-  killUnit(u: Unit, killer: number): void {
+  /** Counts a kill for the soldier who fired, and for the bunker it stands in or the turret. Whoever fell meanwhile gets nothing. */
+  private credit({ owner, shooter, post }: Attack): void {
+    const u = this.units[shooter];
+    if (u?.alive && u.owner === owner) u.kills++;
+    const s = this.structures[post];
+    if (s?.alive) s.kills++;
+  }
+
+  killUnit(u: Unit, killer: number, by?: Attack): void {
     if (!u.alive) return;
     let bounty = 0;
     if (killer >= 0 && !this.allied(killer, u.owner)) {
@@ -535,6 +547,7 @@ export class World {
       this.addMinerals(killer, bounty);
       this.players[killer].stats.kills++;
       this.players[killer].stats.killed[u.type]++;
+      if (by) this.credit(by);
       this.players[killer].stats.score += bounty;
     }
     this.players[u.owner].stats.losses++;
@@ -1215,6 +1228,7 @@ export class World {
     if (!p) return;
     this.launch(p, s.owner, UT.Trooper, x, y, tx, ty, s.target, s.targetIsStruct);
     p.fromTurret = true;
+    p.post = s.id;
     p.damage = TURRET.damage + UPGRADE_EFFECTS.weapons * this.players[s.owner].level('weapons');
     if (!p.speed) this.land(p);
   }
@@ -1476,7 +1490,7 @@ export class World {
     u.vx = u.vy = 0;
     const { anchorX, anchorY } = u; // the next order has another anchor
     this.goOn(u);
-    this.launchNuke(u.owner, anchorX, anchorY);
+    this.launchNuke(u, anchorX, anchorY);
   }
 
   /** Pays for one tick of repairs. False, and the builder stops, when the money is gone. */
@@ -2032,6 +2046,7 @@ export class World {
     p.target = target;
     p.targetIsStruct = targetIsStruct;
     p.shooter = shooter;
+    p.post = shooter < 0 ? -1 : this.units[shooter].inside;
     p.speed = UNIT_STATS[type].projectileSpeed;
     p.damage = 0;
     p.shots = 1;
@@ -2240,22 +2255,22 @@ export class World {
         const v = this.units[id];
         if (!v.alive || v.id === p.shooter) continue;
         const k = share(hypot(v.x - p.x, v.y - p.y) - v.radius);
-        if (k > 0) this.damageUnit(v, (v.type === UT.Howitzer ? mech : p.damage) * k, p.owner, p.srcType);
+        if (k > 0) this.damageUnit(v, (v.type === UT.Howitzer ? mech : p.damage) * k, p.owner, p.srcType, 1, false, p);
       }
       for (const s of this.structures) {
         if (!s.alive) continue;
         const k = share(this.distToStruct(s, p.x, p.y));
-        if (k > 0) this.damageStruct(s, mech * k, p.owner);
+        if (k > 0) this.damageStruct(s, mech * k, p.owner, 1, p);
       }
       return;
     }
     if (p.target < 0) return;
     if (p.targetIsStruct) {
       const s = this.structures[p.target];
-      if (s && s.alive) this.damageStruct(s, p.damage, p.owner, p.shots);
+      if (s && s.alive) this.damageStruct(s, p.damage, p.owner, p.shots, p);
     } else {
       const v = this.units[p.target];
-      if (v.alive && v.inside < 0) this.damageUnit(v, p.damage, p.owner, p.srcType, p.shots, p.srcElite);
+      if (v.alive && v.inside < 0) this.damageUnit(v, p.damage, p.owner, p.srcType, p.shots, p.srcElite, p);
     }
   }
 
@@ -2276,7 +2291,7 @@ export class World {
   }
 
   /** One attack: `base` damage per shot plus the attacker's bonus against this target, minus armor on every shot. */
-  damageUnit(v: Unit, base: number, attacker: number, srcType: UnitType, shots = 1, srcElite = false): void {
+  damageUnit(v: Unit, base: number, attacker: number, srcType: UnitType, shots = 1, srcElite = false, by?: Attack): void {
     const src = this.derived[attacker].stats[slotOf(srcType, srcElite)];
     const cls = UNIT_STATS[v.type].cls;
     const bonus = cls === 'light' ? src.bonusLight : cls === 'armored' ? src.bonusArmored : 0;
@@ -2287,19 +2302,19 @@ export class World {
       v.slowUntil = this.tick + Math.round(COMBAT.slowDuration * SIM_HZ);
       v.slowFactor = COMBAT.slowFactor;
     }
-    if (v.hp <= 0) this.killUnit(v, attacker);
+    if (v.hp <= 0) this.killUnit(v, attacker, by);
   }
 
-  damageStruct(s: Structure, base: number, attacker: number, shots = 1): void {
+  damageStruct(s: Structure, base: number, attacker: number, shots = 1, by?: Attack): void {
     s.hp -= Math.max(COMBAT.minDamage, base - this.structArmor(s)) * shots;
     if (this.tick - s.lastHitTick > SIM_HZ * 8) {
       this.events.push({ t: 'underAttack', owner: s.owner, x: s.x, y: s.y });
     }
     s.lastHitTick = this.tick;
-    if (s.hp <= 0) this.destroyStruct(s, attacker);
+    if (s.hp <= 0) this.destroyStruct(s, attacker, by);
   }
 
-  destroyStruct(s: Structure, killer: number): void {
+  destroyStruct(s: Structure, killer: number, by?: Attack): void {
     if (!s.alive) return;
     s.alive = false;
     s.hp = 0;
@@ -2315,6 +2330,7 @@ export class World {
       this.addMinerals(killer, bounty);
       this.players[killer].stats.score += bounty;
       this.players[killer].stats.structuresDestroyed++;
+      if (by) this.credit(by);
     }
     if (s.type === ST.Bunker && s.built) { // an unfinished one never counted as built
       this.players[s.owner].stats.bunkersLost++;
@@ -2445,12 +2461,13 @@ export class World {
     return true;
   }
 
-  private launchNuke(player: number, x: number, y: number): void {
+  private launchNuke(builder: Unit, x: number, y: number): void {
+    const player = builder.owner;
     const p = this.players[player];
     if (p.nukes <= 0) return;
     p.nukes--;
     p.stats.nukes++;
-    this.nukes.push({ owner: player, x, y, launchTick: this.tick, detonateTick: this.tick + Math.round(NUKE.warning * SIM_HZ) });
+    this.nukes.push({ owner: player, builder: builder.id, x, y, launchTick: this.tick, detonateTick: this.tick + Math.round(NUKE.warning * SIM_HZ) });
     this.events.push({ t: 'nukeLaunch', owner: player, x, y });
   }
 
@@ -2527,12 +2544,13 @@ export class World {
       const n = this.nukes[k];
       if (this.tick < n.detonateTick) continue;
       this.nukes.splice(k, 1);
-      this.detonate(n.owner, n.x, n.y);
+      this.detonate(n.owner, n.x, n.y, n.builder);
     }
   }
 
   /** Full damage in the middle, less toward the edge. Hits everything, the caster's own side included. */
-  detonate(owner: number, x: number, y: number): void {
+  detonate(owner: number, x: number, y: number, builder = -1): void {
+    const by = { owner, shooter: builder, post: -1 };
     const R = NUKE.radius;
     const share = (d: number) => NUKE.falloff.find(([k]) => d <= R * k)?.[1] ?? 0;
     const st = this.players[owner].stats;
@@ -2547,7 +2565,7 @@ export class World {
       if (!k) continue;
       u.hp -= Math.max(COMBAT.minDamage, NUKE.damage * k);
       u.lastHitTick = this.tick;
-      if (u.hp <= 0) this.killUnit(u, owner);
+      if (u.hp <= 0) this.killUnit(u, owner, by);
     }
     for (const s of this.structures) {
       if (!s.alive) continue;
@@ -2555,7 +2573,7 @@ export class World {
       if (!k) continue;
       s.hp -= Math.max(COMBAT.minDamage, NUKE.structDamage * k);
       s.lastHitTick = this.tick;
-      if (s.hp <= 0) this.destroyStruct(s, owner);
+      if (s.hp <= 0) this.destroyStruct(s, owner, by);
     }
     blast.kills = st.kills - kills;
     this.log.moments.push({ t: 'nuke', tick: this.tick, player: owner, kills: blast.kills });

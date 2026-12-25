@@ -10,6 +10,7 @@ import { Order, type Structure, type Unit } from '../sim/entities';
 import { icon, type IconName } from './icons';
 import { fillBar, text } from './parts';
 import { buildingPicture } from './portraits';
+import { rankOf } from './ranks';
 import { drawRoster, markCanvas, markSize, matchups } from './roster';
 import { sumUp } from './strength';
 import './selection.css';
@@ -39,7 +40,7 @@ const PICK = '<br>Click for only these, Shift + click to leave them out';
 /** With only one there is nothing to pick from, so it shows where they are, see Input.find. */
 const WHERE = 'Click to see where they are';
 const WHERE_IT_IS = 'Click to see where it is';
-const STATE = '<div class="state"><div class="sel-who"><b></b><small></small><span class="hp"></span></div><div class="bar"><i></i></div><span class="status"></span><div class="meter"><i></i></div></div>';
+const STATE = '<div class="state"><div class="sel-who"><b></b><small></small><span class="hp"></span></div><div class="bar"><i></i></div><span class="record"></span><span class="status"></span><div class="meter"><i></i></div></div>';
 
 /**
  * The middle of the console: who is selected, how they are doing and what they are good for. It is only rebuilt when it
@@ -179,7 +180,13 @@ export class SelectionPanel {
       line: (u.type === UT.Builder ? builderStatus(u, site) : u.type === UT.Howitzer ? howitzerStatus(u) : soldierStatus(u, w.tick)) + andThen(u),
       share: site && site.progress, warn: u.type === UT.Builder && u.order === Order.Idle,
     });
+    this.record(`Kills: ${u.kills}`, `Rank: ${rankOf(u.kills)}`);
     this.updateFacts([u]);
+  }
+
+  /** What this one has done so far. */
+  private record(...parts: string[]): void {
+    text(this.one('.record'), parts.join('   '));
   }
 
   /** Numbers of one type, and what it is good and bad against. `whose` upgrades: "your" or "their". */
@@ -229,6 +236,8 @@ export class SelectionPanel {
     this.show(`building ${s.id} ${s.elite} ${own}`, s.owner, () =>
       `${face(s, WHERE_IT_IS)}${STATE}${bunker ? '<div class="inside" data-tip="Soldiers inside shoot out and cannot be hit. Select some and right-click the bunker."><span class="sel-seats"></span><span class="seat-text"></span></div>' : ''}`);
     this.state(s, STRUCT_STATS[s.type].name, s.maxHp, own ? this.work(s) : this.stranger(s));
+    const shoots = s.type === ST.Bunker || s.type === ST.Turret;
+    this.record(...(shoots ? [`Kills: ${s.kills}`] : []));
     if (!bunker) return;
     const room = w.garrisonCapacity(s.owner);
     const inside = w.garrisonOf(s);

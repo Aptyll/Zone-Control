@@ -688,6 +688,7 @@ export class Game {
       case 'upgrade':
         if (my(ev.owner)) {
           this.audio?.upgrade();
+          if (!this.replay) this.hud?.onUpgrade(ev.id, ev.level);
           for (const s of this.world.structures) if (s.alive && s.built && s.owner === ev.owner && s.type === ST.Bunker) fx.flourish(s.x, s.y, TEAM_LIGHT[ev.owner]);
         }
         break;
