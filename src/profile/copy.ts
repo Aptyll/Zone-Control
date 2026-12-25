@@ -6,6 +6,7 @@ import { fillSettings, settingsData } from '../settings/store';
 import { object } from './clean';
 import { addMatches, historyData, matchesIn } from './matches';
 import { nameIn, playerName, profileData, takeProfile } from './profile';
+import { milestoneData, takeMilestones } from './reached';
 import { keep, parse, recall } from './saved';
 
 /**
@@ -22,6 +23,7 @@ interface ProfileCopy {
   profile: unknown;
   collection: unknown;
   history: unknown;
+  milestones: unknown;
   settings: unknown;
   /** Small things from the browser's storage that only matter where they are missing. */
   small: Record<string, string>;
@@ -41,7 +43,7 @@ const OF_THE_COMPUTER = ['interfaceSize', 'graphicsQuality'];
 export function makeCopy(now = new Date()): { file: string; text: string } {
   const small = Object.fromEntries(Object.keys(SMALL).flatMap((k) => (recall(k) === null ? [] : [[k, recall(k)!]])));
   const copy: ProfileCopy = {
-    kind: KIND, version: VERSION, at: now.getTime(), profile: profileData(), collection: collectionData(), history: historyData(), settings: settingsData(), small,
+    kind: KIND, version: VERSION, at: now.getTime(), profile: profileData(), collection: collectionData(), history: historyData(), milestones: milestoneData(), settings: settingsData(), small,
   };
   const name = playerName().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
   const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
@@ -80,6 +82,7 @@ export function readCopy(text: string): CopyLook | 'newer' | 'wrong' {
         const v = small[k];
         if (recall(k) === null && typeof v === 'string' && valid(v)) keep(k, v);
       }
+      takeMilestones(c.milestones);
     },
   };
 }

@@ -43,6 +43,25 @@ What the mouse touches is decided in one place, `src/input/pick.ts`, for selecti
 - A right-click may miss an enemy a little and still means it. A + click has to hit, because the ground next to an enemy is the usual target there: before, an army sent into a fight this way often chased one soldier. The numbers are `CONTROLS.reach`.
 - A box takes soldiers, or else Builders, or else buildings, so a Builder is not dragged into a fight.
 
+## Groups and jumping
+
+1 to 5 fill themselves: army, bunkers, Builder, upgrades, Howitzers. The original's script does the same with the same numbers and never touches 6 to 0 (read from the map file, 2026-12-25), so those five are the player's own, with StarCraft II's keys:
+
+| | |
+| --- | --- |
+| Ctrl + 6 (Cmd on a Mac) | The selection becomes group 6. Its tab appears above the others |
+| Shift + 6 | Adds the selection to it |
+| 6, or a click on its tab | Selects it. An empty group keeps the selection and says how to fill it; the same goes for 1 to 5 |
+| 6 twice | Also shows where it is |
+
+- **Jumping goes to where most of a group stands** (`places` in `src/input/groups.ts`), as wide as the camera sees. The average of everybody, which we used before, is often the empty ground between two armies.
+- **Who is under fire counts ten times.** So 2 twice goes to the bunker that is being attacked, which is what a red tab promises, but one lost straggler does not pull the camera away from the army.
+- **Once more goes on to the next place.** 2 2 2 steps through the bunkers, Space does the same slowly for whatever is selected, and without a selection for the bunkers. After a pause it starts again with the first place, so 1 twice always means the same thing.
+- Ctrl + 1 to 5 only says that those groups fill themselves. Whether the original lets players overwrite them is not known; a 1 that is no longer the whole army would confuse new players, and the texts and tips count on it.
+- StarCraft II's Alt + number, which also takes the soldiers out of their other groups, is missing, because Alt is for signals here.
+- A group is a list in this browser, not part of the match: orders name the soldiers they are for. It holds soldiers or buildings, never both, like the selection. The dead leave it at every step, because their numbers are given to new soldiers later.
+- `Input.group` answers the key and the tab alike.
+
 ## Orders that wait for a target
 
 `Input.mode`. Move (M), Attack (A), Patrol (P), Rally (Y), Load, Repair, Nuke and the buildings all wait for a left-click. While one waits, its button stays lit, the mouse changes and a line at the top says what to click.

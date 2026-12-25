@@ -25,10 +25,16 @@ const gameUrl = require('./game-url.cjs');
     return r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth;
   }, sel);
   const open = () => page.waitForFunction(() => window.game?.hud.menu.isOpen, null, { timeout: 30000 });
+  /** Is the camp behind the menu? In 3D it is seen from low down. */
+  const camp = () => page.evaluate((three) => {
+    const { world, cam, playing } = window.game;
+    return !playing && world.units.some((u) => u.alive && u.owner === 0 && u.type === 4) && (cam.shot !== null) === three;
+  }, RENDERER === 'three');
 
   await page.goto(`${url}?renderer=${RENDERER}`);
   await open();
   check('a new player sees one main button, the tutorial', (await page.locator('#menu .big-btn:visible').allTextContents()).join() === 'Start tutorial' && await inView('#tut-btn'));
+  check('with the camp behind it', await camp());
   await shot('1-first-visit');
   await page.click('#skip-btn');
   check('skipping it leads to choosing a match', await inView('#start-btn'));
@@ -43,11 +49,13 @@ const gameUrl = require('./game-url.cjs');
   await page.waitForFunction(() => window.game.playing && !window.game.waiting, null, { timeout: 60000 });
   let s = await st();
   check('Play starts the chosen match', !s.menu && s.mode === 'ffa' && s.level === 'hard', s);
+  check('and leaves the camp', !(await camp()) && await page.evaluate(() => window.game.cam.shot === null && window.game.world.units.filter((u) => u.alive && u.owner === 0).length < 5));
 
   // the menu of a match. Esc first cancels whatever is waiting, then opens it
   const esc = () => page.keyboard.press('Escape');
   const view = () => page.evaluate(() => (window.game.hud.match.isOpen ? document.querySelector('.match-card').classList[1] : ''));
   check('nothing but the match is on the screen', await page.isHidden('#match-menu') && await page.locator('#topleft').count() === 0);
+  await page.waitForFunction(() => window.game.world.units.some((u) => u.alive && u.owner === window.game.human && u.type < 5)); // without soldiers there is nothing to order
   await page.keyboard.press('1'); await page.keyboard.press('a');
   await esc();
   check('Esc cancels an order that waits for its target', !(await st()).paused && await view() === '' && await page.evaluate(() => window.game.input.mode.kind === 'normal'));
@@ -100,7 +108,7 @@ const gameUrl = require('./game-url.cjs');
   check('Esc keeps the match', await view() === 'menu' && (await st()).playing);
   await page.click('[data-do="leave"]'); await page.click('[data-do="leave-now"]');
   s = await st();
-  check('leaving leads to the main menu', s.menu && !s.playing && s.page === 'home' && await view() === '', s);
+  check('leaving leads to the main menu and the camp', s.menu && !s.playing && s.page === 'home' && await view() === '' && await camp(), s);
   check('which remembers the choice', await page.isVisible('[data-m="ffa"][aria-checked="true"]') && await page.isVisible('[data-d="hard"][aria-checked="true"]'));
   check('and still offers the tutorial', await inView('#tut-btn'));
   await shot('4-return');
@@ -117,7 +125,12 @@ const gameUrl = require('./game-url.cjs');
   // a page and an end screen part from another module
   await page.evaluate(async () => {
     const { addPage, addPart } = await import('/src/menu/pages.ts');
+    const { World } = await import('/src/sim/world.ts');
     window.log = [];
+    addPage({
+      id: 'scene', title: 'Scene', mount() {},
+      stage: () => ({ world: (window.own = new World({ mode: 'ffa' })), update: () => (window.moved = true, 1) }),
+    });
     addPage({ id: 'probe', title: 'Probe', mount(host, { arg }) { host.textContent = `probe ${arg}`; return () => window.log.push('page closed'); } });
     addPart('end', 10, (host, { menu, won }) => {
       host.innerHTML = '<button id="probe">Open</button>';
@@ -125,8 +138,16 @@ const gameUrl = require('./game-url.cjs');
       return () => window.log.push('part closed');
     });
   });
+  await page.evaluate(() => window.game.hud.menu.open('scene'));
+  await page.waitForFunction(() => window.moved);
+  check('a page can bring its own scene', await page.evaluate(() => window.game.world === window.own));
+  await page.keyboard.press('Escape');
+  check('and the camp is back after it', await camp());
   await page.click('#start-btn');
   await page.waitForFunction(() => window.game.playing && !window.game.waiting, null, { timeout: 60000 });
+  await page.evaluate(() => { window.own = null; window.game.hud.menu.open('scene'); });
+  check('but not over a match', await page.evaluate(() => window.own === null && window.game.playing));
+  await page.keyboard.press('Escape');
   await page.evaluate(() => window.game.hud.showEnd(0));
   check('the end screen shows its parts and the main button', await page.isVisible('#probe') && await inView('#again-btn'));
   await shot('6-end');

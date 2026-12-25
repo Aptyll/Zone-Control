@@ -577,7 +577,7 @@ export type Mode = 'teams' | 'ffa';
 export interface ModeDef {
   /** Partners per team. Players are numbered team by team: 0 and 1 are the first pair, 2 and 3 the next. */
   teamSize: number;
-  /** Player colors and names. Partners get two shades of one hue, so a glance tells friend from enemy. */
+  /** Player colors and names. Partners get two shades of one hue, closer to each other than to any enemy, so a glance tells the teams apart. */
   colors: string[];
   names: string[];
   /** The same for the color-blind friendly setting. How they were picked: docs/design/settings.md. */
@@ -589,8 +589,8 @@ export interface ModeDef {
 export const MODES: Record<Mode, ModeDef> = {
   teams: {
     teamSize: 2,
-    colors: ['#38b6ff', '#6ff0f0', '#ff4a5a', '#ff8fc0', '#ffc53d', '#ff8a2b', '#4cff9a', '#b4e052'],
-    names: ['You', 'Aqua', 'Crimson', 'Rose', 'Amber', 'Copper', 'Jade', 'Olive'],
+    colors: ['#38b6ff', '#85e6ff', '#ff4a5a', '#f07ac0', '#ffc53d', '#ee9a14', '#4cff9a', '#76c640'],
+    names: ['You', 'Aqua', 'Crimson', 'Rose', 'Amber', 'Copper', 'Jade', 'Fern'],
     safeColors: ['#2e86ff', '#8482ca', '#f28365', '#c37a08', '#ffff7b', '#ffd70b', '#14fcff', '#58d8ed'],
     safeNames: ['You', 'Violet', 'Coral', 'Copper', 'Lemon', 'Gold', 'Aqua', 'Sky'],
   },
@@ -700,6 +700,23 @@ export const HISTORY = {
   keepDetails: 100, // the newest matches also keep their graph and scoreboard, about 10 KB each
 };
 
+/** How much a milestone on the profile takes (src/profile/milestones.ts). Whoever has reached one keeps it when these change. */
+export const MILESTONES = {
+  // in one match
+  army: 100, // soldiers at one time
+  nukeKills: 50, // with one nuke
+  kills: 1000,
+  buildings: 15,
+  fastMinutes: 15, // a win on Normal or Hard before this time on the match clock
+  // over all matches
+  streak: 3,
+  allBuildings: 100,
+  // two steps each
+  matches: [25, 100],
+  wins: [10, 50],
+  allKills: [25_000, 100_000],
+};
+
 // ---------------- Collection ----------------
 
 /** How skins and profile pictures are earned (src/collection). They only change looks. Times are real, not game, minutes. */
@@ -747,6 +764,9 @@ export const TUTORIAL = {
 
 export const CONTROLS = {
   doubleTap: 0.35, // seconds between two presses of a group's key that also show where the group is
+  stepOn: 1.5, // seconds between two presses of the center key that go on to the next place
+  /** Who was hit in the last `seconds` is under fire, and counts `weight` times when the camera looks for a group. */
+  fire: { seconds: 2, weight: 10 },
   dragStart: 6, // how far the mouse moves before a click becomes a box
   /**
    * How far beside a soldier a click still means that soldier: world units, or pixels when the camera is far away.

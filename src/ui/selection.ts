@@ -19,7 +19,7 @@ const FACE = 100;
 const UNIT_BADGES = ['weapons', 'armor', 'range', 'regen', 'speed'];
 const BUILDING_BADGES = ['structArmor', 'structRegen', 'capacity'];
 /** Pictures of what has no portrait. */
-const STRUCT_ICONS: Record<number, IconName> = {
+export const STRUCT_ICONS: Record<number, IconName> = {
   [ST.Bunker]: 'bunker', [ST.Depot]: 'depot', [ST.Sensor]: 'sensor', [ST.Shield]: 'shieldTower', [ST.Turret]: 'turret', [ST.GunSite]: 'howitzer',
 };
 

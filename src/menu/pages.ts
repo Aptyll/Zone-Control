@@ -1,5 +1,6 @@
 import type { Game } from '../game';
 import type { Menu } from './menu';
+import type { Stage } from './stage';
 
 /** What a page or a part gets to work with. */
 export interface Place {
@@ -23,6 +24,8 @@ export interface Page {
   tab?: number;
   /** True while something new waits there. Puts a mark on the tab. */
   news?(): boolean;
+  /** What is to be seen behind the page instead of the player's camp. Asked for before `mount`, and not at all when the menu lies over a match. */
+  stage?(place: Place): Stage;
   /** Fills the page. `arg` is what it was opened with. May return a function that cleans up. */
   mount(host: HTMLElement, place: Place & { arg: unknown }): Cleanup;
 }

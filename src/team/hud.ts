@@ -1,6 +1,9 @@
 import './team.css';
+import { TRADE } from '../config';
 import type { Game } from '../game';
 import type { SignalKind } from '../sim/entities';
+import type { World } from '../sim/world';
+import { PartnerLine } from './line';
 import { SignalWheel, signalIcon } from './wheel';
 
 const BUTTONS: Array<[kind: SignalKind, title: string, text: string]> = [
@@ -11,13 +14,19 @@ const BUTTONS: Array<[kind: SignalKind, title: string, text: string]> = [
 /** What the HUD shows about playing with a partner. Without one, nothing of it is there. */
 export class TeamHud {
   private readonly signals = document.createElement('div');
+  private readonly mates = document.createElement('div');
+  private lines: PartnerLine[] = [];
+  /** The match the lines are for. */
+  private world: World | null = null;
+  private trading: boolean | null = null;
   readonly wheel: SignalWheel;
 
   constructor(private g: Game, parent: HTMLElement) {
     this.signals.id = 'signals';
     this.signals.innerHTML = BUTTONS.map(([kind, title, text]) =>
       `<button class="signal-badge" data-signal="${kind}" aria-label="${title}" data-tip="<b>${title}</b><br>${text}<br><span class='muted'>Quicker: hold <kbd>Alt</kbd> and click the spot</span>">${signalIcon(kind)}</button>`).join('');
-    parent.append(this.signals);
+    this.mates.id = 'mates';
+    parent.append(this.signals, this.mates);
     this.wheel = new SignalWheel(parent);
     this.signals.addEventListener('pointerdown', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-signal]');
@@ -32,9 +41,21 @@ export class TeamHud {
     });
   }
 
-  update(): void {
+  update(dt = 0): void {
     const { g } = this;
     const { mode } = g.input;
+    if (this.world !== g.world) {
+      this.world = g.world;
+      this.trading = null;
+      this.mates.replaceChildren();
+      this.lines = g.world.partners(g.human).map((p) => new PartnerLine(g, p.id, this.mates, () => g.playerName(p.id)));
+    }
+    this.mates.hidden = !!g.scenario; // the tutorial explains one thing at a time
+    for (const line of this.lines) line.update(dt);
+    // the original announces this to everybody
+    const trading = g.world.time >= TRADE.opensAt;
+    if (trading && this.trading === false && g.canSignal) g.hud?.notice('You can send minerals to your partner now', 'info');
+    this.trading = trading;
     this.signals.hidden = !g.canSignal;
     for (const b of this.signals.children) b.classList.toggle('on', mode.kind === 'signal' && mode.signal === (b as HTMLElement).dataset.signal);
   }

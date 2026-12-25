@@ -1,0 +1,127 @@
+import { DT, SIM_HZ, UT, type UnitType } from '../config';
+import type { Camera } from '../render/camera';
+import { screenShake } from '../settings/list';
+import { Order, type Unit } from '../sim/entities';
+import { World } from '../sim/world';
+
+/**
+ * Something to look at behind a page of the main menu: a small world of its own that nobody plays on, and where the
+ * camera is in it. A page brings one along with `stage`, see pages.ts.
+ */
+export interface Stage {
+  readonly world: World;
+  /**
+   * Lets time pass and aims the camera, usually with `Camera.shot`. `mouse` is where it is in the window, -1 to 1.
+   * Returns how far the world is on the way to its next step, for smooth drawing.
+   */
+  update(dt: number, mouse: [number, number]): number;
+}
+
+/** A soldier's place: steps to the right of its bunker's middle and toward the viewer, and where it looks. */
+type Spot = [type: UnitType, right: number, front: number, facing: number];
+
+/**
+ * Looks at the squad from low down. `width` is how much of the window the scene needs, as a multiple of its height, and
+ * `detail` asks for the best models there are.
+ */
+const LOOK = { eye: [48.5, 3.6, 214], at: [39.6, 2.3, 198], fov: 19.5, up: 0.045, width: 0.96, reach: 32, fade: [20, 75], detail: 60 } as const;
+const SQUAD: Spot[] = [
+  [UT.Brute, 2.7, 12.6, 1.3], [UT.Trooper, -0.2, 11.6, 1.4], [UT.Sniper, 5, 12.1, 1.15],
+  [UT.Raider, 2.9, 9, 1.25], [UT.Howitzer, -5.5, 3.5, 1.7],
+];
+/** The partner's soldiers, in front of the bunker in the distance. */
+const PARTNER: Spot[] = [[UT.Brute, 3, 11, 1.3], [UT.Trooper, 6.2, 10, 1.1], [UT.Trooper, 0.4, 12, 1.4], [UT.Raider, 5, 13, 1.2]];
+/** From above, in the 2D view: how much of the board fits into the window, and its middle as steps from the bunker. */
+const FLAT = { height: 38, right: 2, front: 2 };
+/** Every so many seconds a new soldier marches past the squad and off to the partner, until that bunker hides it. The stops are steps from the player's bunker. */
+const MARCH = { every: 8, stops: [[-9, 7], [-17, -36], [-32.7, -36]] };
+/** The camera wanders this far to each side of its place, in this many seconds there and back, and follows the mouse a little. */
+const DRIFT = { by: 0.55, seconds: 38 };
+const FOLLOW = { x: 0.7, up: 0.25, seconds: 0.6 };
+
+/**
+ * The player's bunker and soldiers, with the partner's in the distance. One soldier after the other leaves the bunker,
+ * as in a match.
+ */
+export class Camp implements Stage {
+  readonly world = new World({ humanPlayer: true, mode: 'teams' });
+  /** Everybody who keeps a place, whoever pushes past. */
+  private posted = new Map<Unit, [number, number]>();
+  /** When the next soldier may come out. */
+  private next = 0;
+  private acc = 0;
+  private time = 0;
+  /** How far the mouse has pulled the camera, -1 to 1. */
+  private pull = [0, 0];
+  /** Where the part of the window begins that the menu leaves free, as a share of its width. */
+  private from = 0;
+
+  constructor(private readonly cam: Camera, private readonly low: boolean) {
+    const w = this.world;
+    const partner = w.players.findIndex((p) => p.id !== 0 && p.team === w.players[0].team);
+    this.place(0, SQUAD);
+    this.place(partner, PARTNER);
+    for (const u of w.units) if (u.alive) this.posted.set(u, [u.x, u.y]);
+    const [hx, hy] = w.starts[0];
+    for (const [i, [dx, dy]] of MARCH.stops.entries()) w.issue({ t: 'rally', player: 0, x: hx + dx, y: hy + dy, queue: i > 0 });
+  }
+
+  private place(player: number, spots: Spot[]): void {
+    const [hx, hy] = this.world.starts[player];
+    for (const [type, right, front, facing] of spots) {
+      const u = this.world.spawnUnit(player, type, hx + right, hy + front);
+      if (u) u.facing = u.turret = facing;
+    }
+  }
+
+  private step(): void {
+    const w = this.world;
+    for (const u of w.units) if (u.alive && u.order === Order.Idle && !this.posted.has(u)) w.killUnit(u, -1);
+    for (const s of w.structures) s.makesUnits = s.owner === 0 && w.time >= this.next;
+    w.step();
+    if (w.events.some((e) => e.t === 'spawn')) this.next = w.time + MARCH.every;
+    w.events.length = 0;
+    for (const [u, [x, y]] of this.posted) {
+      u.x = x;
+      u.y = y;
+    }
+  }
+
+  update(dt: number, mouse: [number, number]): number {
+    this.time += dt;
+    this.acc += dt;
+    for (let n = 0; this.acc >= DT && n < 8; n++, this.acc -= DT) this.step();
+    this.aim(dt, mouse);
+    return Math.min(1, this.acc * SIM_HZ);
+  }
+
+  private aim(dt: number, mouse: [number, number]): void {
+    const { cam, pull } = this;
+    const column = document.querySelector('.home-main')?.getBoundingClientRect();
+    if (column?.width) this.from = column.right / cam.w;
+    const free = (1 - this.from) * (cam.w / cam.h);
+    if (!this.low) {
+      const [hx, hy] = this.world.starts[0];
+      cam.zoom = (cam.h * Math.min(1, free)) / FLAT.height;
+      cam.x = hx + FLAT.right - ((this.from / 2) * cam.w) / cam.zoom;
+      cam.y = hy + FLAT.front;
+      return;
+    }
+    // people who asked for less motion get a still picture
+    const move = screenShake.value ? 1 : 0;
+    const k = 1 - Math.exp(-dt / FOLLOW.seconds);
+    pull[0] += (mouse[0] * move - pull[0]) * k;
+    pull[1] += (mouse[1] * move - pull[1]) * k;
+    const sway = Math.sin((this.time * 2 * Math.PI) / DRIFT.seconds) * DRIFT.by * move;
+    const [x, up, y] = LOOK.eye;
+    cam.zoom = LOOK.detail;
+    cam.shot = {
+      eye: [x + sway + pull[0] * FOLLOW.x, up - pull[1] * FOLLOW.up, y],
+      at: [...LOOK.at],
+      fov: LOOK.fov * Math.max(1, LOOK.width / free),
+      shift: [this.from / 2, -LOOK.up],
+      reach: LOOK.reach,
+      fade: [...LOOK.fade],
+    };
+  }
+}
