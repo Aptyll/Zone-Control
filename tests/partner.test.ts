@@ -96,8 +96,6 @@ describe('a computer partner', () => {
     const w = make();
     for (const s of w.structures) s.makesUnits = false; // whether the partner goes, not who wins the fight there
     const foe = bunkerOf(w, 6);
-    // about going there, not about winning on the way: its road passes close to the army of the enemy's partner
-    for (const s of w.structures) if (!w.allied(s.owner, 1)) s.makesUnits = false;
     squad(w, 1, 30, 60, 150);
     const ai = new AIController(1, 'normal');
     play(w, 4, [ai]);
@@ -111,6 +109,7 @@ describe('a computer partner', () => {
 
   it('joins the player on the way, instead of arriving alone', () => {
     const w = make();
+    for (const s of w.structures) s.makesUnits = false; // whether they meet, not whether they get past the soldiers on the way
     const foe = bunkerOf(w, 6);
     squad(w, 1, 30, 95, 105);
     const mine = squad(w, 0, 30, 40, 170);

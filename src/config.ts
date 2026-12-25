@@ -162,7 +162,11 @@ export const GROUP = {
   shiftSteps: 8,
   minShift: 1, // a shorter step does not help; then the goal moves back toward the group
   backShift: 4,
-  wallGap: 0.9, // world units a straight walk keeps from walls
+  wallGap: 0.3, // world units between a soldier's place and a wall
+  squeeze: 0.1, // a way may lead this much closer past a wall than a unit can really stand
+  rim: 0.05, // and it turns this far from where a unit touches the corner
+  shareWay: 2, // units whose targets are about this close together share one way
+  keepWays: 64, // ways to different goals that are remembered, for units of each size
   passBy: 1.5, // close enough to a stop that is not the last one
   giveUp: 1, // seconds: a soldier that moved less than this share of the way it could have, with others standing all the way to its place, stops
   progress: 0.25,
