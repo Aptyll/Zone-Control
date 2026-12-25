@@ -44,26 +44,26 @@ export class SpatialHash {
    * Returns the count. out must be large enough (capacity sized).
    */
   query(x: number, y: number, r: number, out: Int32Array): number {
-    const cs = this.cell;
+    const { cell: cs, w, h, head, next, xs, ys } = this;
     let x0 = ((x - r) / cs) | 0;
     let y0 = ((y - r) / cs) | 0;
     let x1 = ((x + r) / cs) | 0;
     let y1 = ((y + r) / cs) | 0;
     if (x0 < 0) x0 = 0;
     if (y0 < 0) y0 = 0;
-    if (x1 >= this.w) x1 = this.w - 1;
-    if (y1 >= this.h) y1 = this.h - 1;
+    if (x1 >= w) x1 = w - 1;
+    if (y1 >= h) y1 = h - 1;
     const r2 = r * r;
     let n = 0;
     const max = out.length;
     for (let cy = y0; cy <= y1; cy++) {
       for (let cx = x0; cx <= x1; cx++) {
-        let id = this.head[cy * this.w + cx];
+        let id = head[cy * w + cx];
         while (id !== -1) {
-          const dx = this.xs[id] - x;
-          const dy = this.ys[id] - y;
+          const dx = xs[id] - x;
+          const dy = ys[id] - y;
           if (dx * dx + dy * dy <= r2 && n < max) out[n++] = id;
-          id = this.next[id];
+          id = next[id];
         }
       }
     }
