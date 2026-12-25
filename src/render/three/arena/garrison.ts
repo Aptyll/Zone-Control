@@ -22,6 +22,8 @@ interface Soldier {
   sinceShot: number;
   /** How far its gun is out of the slit, 0..1. */
   out: number;
+  /** Tip of its gun at its last shot: x, y and height. */
+  tip: [number, number, number] | null;
 }
 
 export interface Gun {
@@ -47,7 +49,7 @@ export class Garrison {
   walk: { yaw: number; speed: number } | null = null;
   private soldiers = new Map<number, Soldier>();
   private last = new Float32Array(LIMITS.maxUnits * 2);
-  /** Shots that left a slit, by projectile slot: how far the gun is from where the simulation launched them. */
+  /** Flying shots that left a slit, by projectile slot: how far the gun is from where the simulation launched them. */
   private shots = new Map<number, { sx: number; sy: number; dx: number; dy: number; h: number }>();
   /** Lit slits per bunker, one bit each. */
   private lit = new Map<number, number>();
@@ -92,7 +94,7 @@ export class Garrison {
     }
     if (u.inside >= 0 && (!m || m.leaving)) {
       const s = world.structures[u.inside];
-      m = { bunker: u.inside, port: -1, path: null, length: 0, gone: 0, leaving: false, cooldown: u.cooldown, sinceShot: 99, out: 0 };
+      m = { bunker: u.inside, port: -1, path: null, length: 0, gone: 0, leaving: false, cooldown: u.cooldown, sinceShot: 99, out: 0, tip: null };
       this.soldiers.set(i, m);
       m.port = this.free(m);
       if (this.started) this.go(m, this.outside(s, this.last[i * 2], this.last[i * 2 + 1]).reverse(), false);
@@ -150,18 +152,20 @@ export class Garrison {
     if (m.port < 0) return;
     m.out = 1;
     const gun = this.place(m, u, s);
-    const sx = s.x + Math.cos(u.facing) * s.look;
-    const sy = s.y + Math.sin(u.facing) * s.look;
+    m.tip = [gun.tip[0], gun.tip[1], gun.height];
     for (let k = 0; k < world.projHigh; k++) {
       const p = world.projectiles[k];
-      const old = this.shots.get(k);
-      if (!p.alive || p.owner !== u.owner || Math.abs(p.sx - sx) > 0.01 || Math.abs(p.sy - sy) > 0.01 || (old && old.sx === p.sx && old.sy === p.sy)) continue;
-      this.shots.set(k, { sx: p.sx, sy: p.sy, dx: gun.tip[0] - p.sx, dy: gun.tip[1] - p.sy, h: gun.height });
-      return;
+      if (p.alive && p.shooter === i) this.shots.set(k, { sx: p.sx, sy: p.sy, dx: gun.tip[0] - p.sx, dy: gun.tip[1] - p.sy, h: gun.height });
     }
   }
 
-  /** Where to draw a shot from a slit: an offset that shrinks to nothing at its target, and its height above `flat`. Null for every other shot. */
+  /** Where the last shot of a soldier inside left its gun: x, y and height. Null for everyone outside. */
+  muzzle(i: number): readonly [number, number, number] | null {
+    const m = this.soldiers.get(i);
+    return m && !m.leaving ? m.tip : null;
+  }
+
+  /** Where to draw a flying shot from a slit: an offset that shrinks to nothing at its target, and its height above `flat`. Null for every other shot. */
   shot(k: number, p: Projectile, x: number, y: number, flat: number): [dx: number, dy: number, dh: number] | null {
     const o = this.shots.get(k);
     if (!o) return null;

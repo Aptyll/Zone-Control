@@ -97,6 +97,8 @@ const MAX_UNIT_RADIUS = Math.max(...UNIT_STATS.map((s) => s.radius));
 const REGEN_TICKS = 4;
 /** A dead unit's id is not reused for this long, so shots and orders still aimed at it cannot land on whoever comes next. */
 const ID_REUSE_TICKS = 3 * SIM_HZ;
+/** Units take their turns this many ids apart. A prime above `LIMITS.maxUnits` reaches every id once. */
+const TURN_STRIDE = 7919;
 
 interface Derived {
   hp: number[];
@@ -1096,6 +1098,7 @@ export class World {
     this.launch(p, s.owner, UT.Trooper, x, y, tx, ty, s.target, s.targetIsStruct);
     p.fromTurret = true;
     p.damage = TURRET.damage + UPGRADE_EFFECTS.weapons * this.players[s.owner].level('weapons');
+    if (!p.speed) this.land(p);
   }
 
   /** Distance from a point to a structure's footprint edge (0 if inside). */
@@ -1125,10 +1128,11 @@ export class World {
   private updateUnits(): void {
     const units = this.units;
     const tick = this.tick;
-    // Whoever is handled later in a tick sees where the others just went and shoots first, so the order turns around every tick.
+    // Whoever comes later in a tick sees where the others just went, and whoever comes first may kill somebody who was about
+    // to shoot. So the order is a new one every tick, and the armies take turns within it.
     const high = this.unitHigh;
-    for (let n = 0; n < high; n++) {
-      const i = tick & 1 ? high - 1 - n : n;
+    const stride = this.rng.next() < 0.5 ? TURN_STRIDE % high : high - (TURN_STRIDE % high);
+    for (let n = 0, i = Math.floor(this.rng.next() * high); n < high; n++, i = (i + stride) % high) {
       const u = units[i];
       if (!u.alive) continue;
       u.moved = hypot(u.x - u.px, u.y - u.py);
@@ -1788,18 +1792,28 @@ export class World {
     const p = this.allocProjectile();
     if (!p) return;
     const a = u.facing;
-    this.launch(p, u.owner, u.type, u.x + cos(a) * muzzle, u.y + sin(a) * muzzle, tx, ty, u.target, u.targetIsStruct);
+    this.launch(p, u.owner, u.type, u.x + cos(a) * muzzle, u.y + sin(a) * muzzle, tx, ty, u.target, u.targetIsStruct, u.id);
     p.srcElite = u.elite;
-    if (charge) p.damage = u.elite ? RAIDER_CHARGE.eliteDamage : RAIDER_CHARGE.damage;
-    if (charge) p.damage += UPGRADE_EFFECTS.weapons * this.players[u.owner].level('weapons');
-    else {
+    if (charge) {
+      p.damage = (u.elite ? RAIDER_CHARGE.eliteDamage : RAIDER_CHARGE.damage) + UPGRADE_EFFECTS.weapons * this.players[u.owner].level('weapons');
+      p.speed = RAIDER_CHARGE.projectileSpeed;
+    } else {
       p.damage = d.damage[slot] + (u.targetIsStruct ? st.bonusArmored : 0);
       p.shots = st.shots;
     }
+    if (!p.speed) this.land(p);
+  }
+
+  /** Most guns hit the moment they fire. Only what flies can arrive at somebody who is already dead. */
+  private land(p: Projectile): void {
+    p.x = p.px = p.tx;
+    p.y = p.py = p.ty;
+    p.alive = false;
+    this.impact(p, true);
   }
 
   private launch(
-    p: Projectile, owner: number, type: UnitType, x: number, y: number, tx: number, ty: number, target: number, targetIsStruct: boolean,
+    p: Projectile, owner: number, type: UnitType, x: number, y: number, tx: number, ty: number, target: number, targetIsStruct: boolean, shooter = -1,
   ): void {
     p.alive = true;
     p.owner = owner;
@@ -1813,6 +1827,7 @@ export class World {
     p.ty = ty;
     p.target = target;
     p.targetIsStruct = targetIsStruct;
+    p.shooter = shooter;
     p.speed = UNIT_STATS[type].projectileSpeed;
     p.damage = 0;
     p.shots = 1;
@@ -1952,7 +1967,7 @@ export class World {
 
   private fireSiege(u: Unit, tx: number, ty: number, mode: typeof SIEGE.mobile): void {
     const deployed = mode === SIEGE.deployed;
-    const instant = deployed && SIEGE.instantShells;
+    const instant = SIEGE.instantShells;
     u.cooldown = Math.round(mode.cooldown * SIM_HZ);
     u.lastShotTick = this.tick;
     const [px, py] = this.turretPivot(u);
@@ -1968,20 +1983,14 @@ export class World {
     this.events.push({ t: 'shot', owner: u.owner, type: u.type, x: sx, y: sy, tx, ty, unit: u.id });
     const p = this.allocProjectile();
     if (!p) return;
-    this.launch(p, u.owner, u.type, sx, sy, tx, ty, deployed && !u.targetIsStruct ? -1 : u.target, u.targetIsStruct);
+    this.launch(p, u.owner, u.type, sx, sy, tx, ty, deployed && !u.targetIsStruct ? -1 : u.target, u.targetIsStruct, u.id);
     p.speed = mode.projectileSpeed;
     p.damage = mode.damage;
     p.splash = mode.splash * this.derived[u.owner].splashMult;
     p.deployed = deployed;
-    p.shooter = u.id;
     p.launchHeight = mode.muzzleHeight;
     p.arcHeight = hypot(tx - sx, ty - sy) * mode.arc;
-    if (instant) {
-      p.x = p.px = tx;
-      p.y = p.py = ty;
-      p.alive = false;
-      this.impact(p);
-    }
+    if (instant) this.land(p);
   }
 
   private allocProjectile(): Projectile | null {
@@ -2034,8 +2043,8 @@ export class World {
     this.projHigh = high;
   }
 
-  private impact(p: Projectile): void {
-    this.events.push({ t: 'hit', x: p.x, y: p.y, splash: p.splash, owner: p.owner, type: p.srcType, arc: p.arcHeight > 0, sx: p.sx, sy: p.sy, target: p.target, struct: p.targetIsStruct, turret: p.fromTurret });
+  private impact(p: Projectile, instant = false): void {
+    this.events.push({ t: 'hit', x: p.x, y: p.y, splash: p.splash, owner: p.owner, type: p.srcType, arc: p.arcHeight > 0, sx: p.sx, sy: p.sy, target: p.target, struct: p.targetIsStruct, turret: p.fromTurret, unit: p.shooter, instant });
     if (p.splash > 0) {
       // shells hurt everyone near them, friends too; only the gun itself is safe
       const mech = p.damage + SIEGE.deployed.bonusMech + this.derived[p.owner].gunBonusMech;

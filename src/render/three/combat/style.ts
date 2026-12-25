@@ -67,6 +67,11 @@ export const FX = {
     [SHOT.Turret]: { pop: { size: 0.42, seconds: 0.07, count: 1 }, sparks: 3, sparkSpeed: 6, sparkWay: 1 },
     [SHOT.Charge]: { pop: { size: 0, seconds: 0, count: 0 }, sparks: 9, sparkSpeed: 8, sparkWay: 1, scuff: { radius: 1.3, alpha: 0.6 } },
   } as Record<number, HitLook>,
+  /**
+   * Seconds the streak of a gun that hits at once takes to reach its target, whatever the distance. The damage is already
+   * done, so this is only long enough for the eye to see where the shot came from: about three frames.
+   */
+  quick: 0.055,
   popColor: '#ffe2b8',
   ringColor: '#c9d2de',
   /** Height at which shots land on a body, and how far in front of its center. */

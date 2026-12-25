@@ -1,6 +1,7 @@
 import { MAX_PLAYERS, UT, type UnitType } from '../config';
 import type { World } from '../sim/world';
 import type { Camera } from './camera';
+import type { QuickShot } from './effects';
 import { FEEDBACK, SelectionPop, strokeSelection } from './feedback';
 import { HEALTH, TEAM, TEAM_LIGHT, barShown } from './palette';
 import { traceUnitShape } from './shapes';
@@ -171,55 +172,49 @@ const STREAK: Record<number, [length: number, width: number]> = {
   [UT.Trooper]: [1.4, 0.12], [UT.Raider]: [1.0, 0.2], [UT.Brute]: [0.7, 0.42], [UT.Sniper]: [5.5, 0.1], [UT.Howitzer]: [1.6, 0.4],
 };
 
-export function drawProjectiles(ctx: CanvasRenderingContext2D, world: World, cam: Camera, alpha: number, visibleAt: (x: number, y: number) => boolean): void {
+/** Everything in the air, and the streaks of shots that hit at once. */
+export function drawProjectiles(ctx: CanvasRenderingContext2D, world: World, cam: Camera, alpha: number, visibleAt: (x: number, y: number) => boolean, quick: readonly QuickShot[]): void {
   const z = cam.zoom;
   const b = cam.bounds(2);
+  const paths: Path2D[][] = [];
+  const shells: Path2D[] = [];
+  const shown = (x: number, y: number) => x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1 && visibleAt(x, y);
+  // a streak with its head at (x, y), on the way from (sx, sy) to (tx, ty)
+  const streak = (owner: number, type: number, sx: number, sy: number, x: number, y: number, tx: number, ty: number) => {
+    if (!shown(x, y)) return;
+    const d = Math.hypot(tx - sx, ty - sy) || 1;
+    const len = Math.min(STREAK[type][0], Math.hypot(x - sx, y - sy));
+    const path = ((paths[owner] ??= [])[type] ??= new Path2D());
+    path.moveTo(cam.sx(x - ((tx - sx) / d) * len), cam.sy(y - ((ty - sy) / d) * len));
+    path.lineTo(cam.sx(x), cam.sy(y));
+  };
+  for (let i = 0; i < world.projHigh; i++) {
+    const p = world.projectiles[i];
+    if (!p.alive) continue;
+    const x = p.px + (p.x - p.px) * alpha;
+    const y = p.py + (p.y - p.py) * alpha;
+    if (p.splash <= 0) streak(p.owner, p.srcType, p.sx, p.sy, x, y, p.tx, p.ty);
+    else if (shown(x, y)) {
+      const r = Math.max(2, 0.35 * z);
+      const path = (shells[p.owner] ??= new Path2D());
+      path.moveTo(cam.sx(x) + r, cam.sy(y));
+      path.arc(cam.sx(x), cam.sy(y), r, 0, Math.PI * 2);
+    }
+  }
+  for (const s of quick) {
+    const q = Math.min(1, s.t / s.dur);
+    streak(s.owner, s.type, s.sx, s.sy, s.sx + (s.x - s.sx) * q, s.sy + (s.y - s.sy) * q, s.x, s.y);
+  }
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.lineCap = 'round';
   for (let p = 0; p < MAX_PLAYERS; p++) {
-    let heavy = false;
-    const paths: Path2D[] = [];
-    for (let i = 0; i < world.projHigh; i++) {
-      const pr = world.projectiles[i];
-      if (!pr.alive || pr.owner !== p) continue;
-      const x = pr.px + (pr.x - pr.px) * alpha;
-      const y = pr.py + (pr.y - pr.py) * alpha;
-      if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) continue;
-      if (!visibleAt(x, y)) continue;
-      if (pr.splash > 0) {
-        heavy = true;
-        continue;
-      }
-      const type = pr.srcType;
-      const dx = pr.tx - x;
-      const dy = pr.ty - y;
-      const d = Math.hypot(dx, dy) || 1;
-      const len = Math.min(STREAK[type][0], Math.hypot(x - pr.sx, y - pr.sy));
-      const path = (paths[type] ??= new Path2D());
-      path.moveTo(cam.sx(x - (dx / d) * len), cam.sy(y - (dy / d) * len));
-      path.lineTo(cam.sx(x), cam.sy(y));
-    }
-    ctx.strokeStyle = TEAM_LIGHT[p];
-    paths.forEach((path, type) => {
+    ctx.strokeStyle = ctx.fillStyle = TEAM_LIGHT[p];
+    paths[p]?.forEach((path, type) => {
       ctx.lineWidth = Math.max(1, STREAK[type][1] * z);
       ctx.stroke(path);
     });
-    if (heavy) {
-      ctx.beginPath();
-      for (let i = 0; i < world.projHigh; i++) {
-        const pr = world.projectiles[i];
-        if (!pr.alive || pr.owner !== p || pr.splash <= 0) continue;
-        const x = pr.px + (pr.x - pr.px) * alpha;
-        const y = pr.py + (pr.y - pr.py) * alpha;
-        if (!visibleAt(x, y)) continue;
-        const r = Math.max(2, 0.35 * z);
-        ctx.moveTo(cam.sx(x) + r, cam.sy(y));
-        ctx.arc(cam.sx(x), cam.sy(y), r, 0, Math.PI * 2);
-      }
-      ctx.fillStyle = TEAM_LIGHT[p];
-      ctx.fill();
-    }
+    if (shells[p]) ctx.fill(shells[p]);
   }
   ctx.restore();
 }

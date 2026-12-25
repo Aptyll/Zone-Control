@@ -413,6 +413,7 @@ export class Game {
         break;
       }
       case 'hit':
+        if (!drawn && ev.instant && ev.splash <= 0) fx.shot(ev.owner, ev.type, ev.sx, ev.sy, ev.x, ev.y);
         // a Raider's charge going off at a building
         if (ev.type === UT.Raider && ev.struct && !ev.turret && this.isVisibleAt(ev.x, ev.y)) this.audio?.blast(this.spot(ev.x, ev.y), false);
         if (ev.splash > 0 && this.isVisibleAt(ev.x, ev.y)) {

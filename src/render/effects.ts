@@ -1,9 +1,15 @@
+import type { UnitType } from '../config';
 import type { Camera } from './camera';
 import { FEEDBACK, drawFlourish, drawMarker, type Flourish, type Marker, type OrderKind } from './feedback';
 
 const MAX_PARTICLES = 5000;
+/** Seconds the streak of a shot that hits at once takes to reach its target. */
+const SHOT_SECONDS = 0.055;
 
 export interface FloatingText { x: number; y: number; text: string; t: number; dur: number; color: string; size: number }
+
+/** The streak of a shot that hit the moment it was fired, from gun to target. */
+export interface QuickShot { owner: number; type: UnitType; sx: number; sy: number; x: number; y: number; t: number; dur: number }
 
 /** Client side visual effects: particles, rings, floating text. Never affects the simulation. */
 export class Effects {
@@ -22,6 +28,8 @@ export class Effects {
   flashes: Array<{ x: number; y: number; r: number; t: number; dur: number; color: string }> = [];
   /** Burns a nuke leaves, for the 2D renderer. The three.js one draws its own. */
   burns: Array<{ x: number; y: number; r: number; t: number; dur: number }> = [];
+  /** For the 2D renderer. The three.js one draws its own. */
+  shots: QuickShot[] = [];
   markers: Marker[] = [];
   flourishes: Flourish[] = [];
   shake = 0;
@@ -57,6 +65,10 @@ export class Effects {
 
   flash(x: number, y: number, r: number, dur: number, color: string): void {
     this.flashes.push({ x, y, r, t: 0, dur, color });
+  }
+
+  shot(owner: number, type: UnitType, sx: number, sy: number, x: number, y: number): void {
+    this.shots.push({ owner, type, sx, sy, x, y, t: 0, dur: SHOT_SECONDS });
   }
 
   text(x: number, y: number, text: string, color: string, size = 1, dur = 1.1): FloatingText {
@@ -98,6 +110,9 @@ export class Effects {
     this.texts = this.texts.filter((t) => t.t < t.dur);
     for (const f of this.flashes) f.t += dt;
     this.flashes = this.flashes.filter((f) => f.t < f.dur);
+    // even at a low frame rate every shot shows once on its way
+    for (const s of this.shots) s.t = s.t ? s.t + dt : Math.min(dt, s.dur / 2);
+    this.shots = this.shots.filter((s) => s.t < s.dur);
     for (const m of this.markers) m.t += dt;
     for (const b of this.burns) b.t += dt;
     this.burns = this.burns.filter((b) => b.t < b.dur);
