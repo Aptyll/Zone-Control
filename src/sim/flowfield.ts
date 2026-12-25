@@ -1,4 +1,4 @@
-import { MAP } from '../config';
+import { GROUP, MAP } from '../config';
 import { hypot } from './exact';
 
 const SQRT2 = Math.SQRT2;
@@ -87,6 +87,8 @@ export class FlowFieldCache {
   private done: Uint8Array;
   private escape: Float32Array;
   private maxEntries = 48;
+  private blocked: Uint8Array;
+  private version = -1;
   computeCount = 0;
 
   constructor() {
@@ -98,6 +100,14 @@ export class FlowFieldCache {
     this.done = new Uint8Array(this.n);
     this.escape = new Float32Array(this.n);
     this.sums = new Int32Array((this.w + 1) * (this.w + 1));
+    this.blocked = new Uint8Array(this.n);
+  }
+
+  /** Tells the cache which cells are blocked. A new version makes every older field stale. */
+  setGround(blocked: Uint8Array, version: number): void {
+    this.blocked = blocked;
+    this.version = version;
+    this.sumBlocked(blocked);
   }
 
   cellOf(x: number, y: number): number {
@@ -111,7 +121,8 @@ export class FlowFieldCache {
   }
 
   /** Returns a cached field for the destination or computes one. */
-  get(x: number, y: number, blocked: Uint8Array, version: number, tick: number): FlowField {
+  get(x: number, y: number, tick: number): FlowField {
+    const { blocked, version } = this;
     let goal = this.cellOf(x, y);
     if (blocked[goal]) goal = this.nearestOpen(goal, blocked);
     const hit = this.cache.get(goal);
@@ -193,6 +204,38 @@ export class FlowFieldCache {
     return s[b + r] - s[t + r] - s[b + l] + s[t + l] === 0;
   }
 
+  /** True if no blocked cell lies in this rectangle, in world units, and it is on the map. */
+  openBox(x0: number, y0: number, x1: number, y1: number): boolean {
+    const c = this.cell;
+    return x0 >= 0 && y0 >= 0 && x1 < MAP.size && y1 < MAP.size && this.openBetween((x0 / c) | 0, (y0 / c) | 0, (x1 / c) | 0, (y1 / c) | 0);
+  }
+
+  /** True if a soldier can walk straight from one point to another, in world units, and keep this far from blocked cells and the map edge. */
+  openLine(x0: number, y0: number, x1: number, y1: number, gap: number = GROUP.wallGap): boolean {
+    if (this.openBox(Math.min(x0, x1) - gap, Math.min(y0, y1) - gap, Math.max(x0, x1) + gap, Math.max(y0, y1) + gap)) return true;
+    // look at the piece of the line in each row of cells, or in each column if that is fewer
+    return Math.abs(x1 - x0) >= Math.abs(y1 - y0) ? this.openRows(x0, y0, x1, y1, gap, false) : this.openRows(y0, x0, y1, x1, gap, true);
+  }
+
+  private openRows(x0: number, y0: number, x1: number, y1: number, gap: number, columns: boolean): boolean {
+    const c = this.cell;
+    const low = Math.min(y0, y1) - gap;
+    const high = Math.max(y0, y1) + gap;
+    if (low < 0 || high >= MAP.size || Math.min(x0, x1) - gap < 0 || Math.max(x0, x1) + gap >= MAP.size) return false;
+    const slope = y1 === y0 ? 0 : (x1 - x0) / (y1 - y0);
+    for (let row = (low / c) | 0; row * c <= high; row++) {
+      // where the line enters this row, a gap early, and where it leaves it, a gap late
+      const from = clamp(row * c - gap, Math.min(y0, y1), Math.max(y0, y1));
+      const to = clamp((row + 1) * c + gap, Math.min(y0, y1), Math.max(y0, y1));
+      const a = slope ? x0 + (from - y0) * slope : x0;
+      const b = slope ? x0 + (to - y0) * slope : x1;
+      const l = ((Math.min(a, b) - gap) / c) | 0;
+      const r = ((Math.max(a, b) + gap) / c) | 0;
+      if (!(columns ? this.openBetween(row, l, row, r) : this.openBetween(l, row, r, row))) return false;
+    }
+    return true;
+  }
+
   /** True if the segment between two cell centers stays clear of blocked cells, with a little clearance. */
   private clearLine(x0: number, y0: number, x1: number, y1: number, blocked: Uint8Array): boolean {
     // on open ground, which is most of the board, there is nothing to walk along the line for
@@ -216,7 +259,6 @@ export class FlowFieldCache {
 
   private compute(goal: number, blocked: Uint8Array, version: number): FlowField {
     this.computeCount++;
-    this.sumBlocked(blocked);
     const w = this.w;
     const n = this.n;
     const f = new FlowField(goal, version, n);
@@ -350,4 +392,8 @@ export class FlowFieldCache {
   clear(): void {
     this.cache.clear();
   }
+}
+
+function clamp(v: number, low: number, high: number): number {
+  return v < low ? low : v > high ? high : v;
 }
