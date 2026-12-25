@@ -51,10 +51,15 @@ export function copyFoot(menu: Menu): (host: HTMLElement) => void {
 
 /** Lets the player pick a file, and shows what is in it before anything changes. `before` runs just before it is loaded. */
 export function openCopy(menu: Menu, before: (copy: CopyLook) => void = () => {}): void {
+  document.getElementById('copy-file')?.remove(); // of a choice that was cancelled
   const input = document.createElement('input');
+  input.id = 'copy-file';
   input.type = 'file';
   input.accept = '.json,application/json';
+  input.hidden = true;
+  document.body.append(input); // Safari can forget one that is not part of the page while the player is still choosing
   input.addEventListener('change', async () => {
+    input.remove();
     const file = input.files?.[0];
     if (!file) return;
     const found = file.size > TOO_LARGE ? 'wrong' : readCopy(await file.text());

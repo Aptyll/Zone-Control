@@ -16,6 +16,7 @@ import { World, byOwner, isInstant, type Command } from './sim/world';
 import { AIController, levelFor } from './sim/ai';
 import { FrameLog } from './perf/frameLog';
 import { FX } from './render/three/combat/style';
+import type { Intro } from './menu/intro';
 import { Camp, type Stage } from './menu/stage';
 import type { OnlineMatch } from './net/session';
 import { keyFor, keyLabel } from './settings/keys';
@@ -52,6 +53,7 @@ export class Game {
   readonly effects = new Effects();
   hud: Hud | null = null;
   loading: LoadingScreen | null = null;
+  intro: Intro | null = null;
   /** Set when the player would rather start with simple shapes than wait for the models. */
   skipWait = false;
   /** Scripted mode on top of the match (the tutorial), or null for a normal match. */
@@ -156,7 +158,7 @@ export class Game {
     this.online?.leave();
     this.online = null;
     this.human = 0;
-    this.show(this.createWorld());
+    this.show(this.createWorld(), !scenario && !this.options.fixedCorners);
   }
 
   /** Shows a match that other people play too. Its orders and its clock come from the match server. */
@@ -168,7 +170,7 @@ export class Game {
     this.human = match.seat;
     this.ais = [];
     setPalette(match.setup.mode);
-    this.show(match.sim.world);
+    this.show(match.sim.world, !back && match.horizon === 0);
     if (back) Object.assign(this.cam, { x, y, zoom });
   }
 
@@ -248,7 +250,8 @@ export class Game {
     this.setWorld(this.stage.world);
   }
 
-  private show(world: World): void {
+  /** Starts with a look at the whole arena when `opening` is set. */
+  private show(world: World, opening: boolean): void {
     this.stage = null;
     this.setWorld(world);
     this.resetCamera();
@@ -258,9 +261,11 @@ export class Game {
     this.audio?.setPaused(false);
     this.audio?.begin();
     this.playing = true;
+    if (opening) this.intro?.start();
   }
 
   private setWorld(world: World): void {
+    this.intro?.stop();
     this.world = world;
     setPalette(world.mode, world.corners);
     this.view.setWorld(this.world);
@@ -348,8 +353,9 @@ export class Game {
     if (dt > 0) this.fps = this.fps * 0.95 + (1 / dt) * 0.05;
     if (dt > 0.25) dt = 0.25; // avoid a spiral of death after tab switches
     this.input.update(dt);
+    this.intro?.update(dt);
     this.loading?.update(this);
-    const live = this.online !== null || (this.playing && !this.paused && !this.waiting);
+    const live = this.online !== null || (this.playing && !this.paused && !this.waiting && !this.intro?.showing);
     if (this.playing && this.online) {
       const s0 = performance.now();
       this.acc = this.online.advance(dt, () => this.afterStep()) * DT;
@@ -702,9 +708,14 @@ export class Game {
 
   // ------------------------------------------------------------------ visibility (fog hooks)
 
-  /** Once the human's whole team is out (or with ?nofog) the whole map is revealed for spectating. */
+  /** Once the human's whole team is out (or with ?nofog) the whole map is revealed for spectating. The opening shows all of it too. */
   get revealAll(): boolean {
-    return this.noFog || this.stage !== null || this.teamOut;
+    return this.noFog || this.stage !== null || !!this.intro?.reveals || this.teamOut;
+  }
+
+  /** The world is only something to look at: behind the menu and in the opening of a match. No health bars then. */
+  get scenic(): boolean {
+    return this.stage !== null || !!this.intro?.showing;
   }
 
   /** True when neither the human nor a partner is left. */
@@ -1149,6 +1160,7 @@ export class Game {
       viewer: this.human,
       structVisible: this.structVisibility,
       unitVisible: this.unitDrawn,
+      groundVisible: (x, y) => this.isVisibleAt(x, y),
       fogCanvas: r.fogCanvas,
       nukes: w.nukes,
       rallies: [...this.selStructs].map((id) => w.structures[id]).filter((s) => s.rallyX >= 0).map((s) => ({ fromX: s.x, fromY: s.y, x: s.rallyX, y: s.rallyY })),

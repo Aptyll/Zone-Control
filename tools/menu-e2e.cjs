@@ -46,7 +46,33 @@ const gameUrl = require('./game-url.cjs');
   await page.click('[data-m="ffa"]');
   await page.click('[data-d="hard"]');
   await page.click('#start-btn');
+  // the opening: the whole arena, everybody's name, and only then the match
   await page.waitForFunction(() => window.game.playing && !window.game.waiting, null, { timeout: 60000 });
+  const opening = await page.evaluate(() => {
+    const { world, cam, intro } = window.game;
+    const names = [...document.querySelectorAll('.intro-player')].map((e) => {
+      const r = e.getBoundingClientRect();
+      return { text: e.textContent, x: r.left + r.width / 2, y: r.top + r.height / 2, seen: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight };
+    });
+    const [hx, hy] = world.starts[window.game.human];
+    const you = names.find((n) => n.text.startsWith('You'));
+    return {
+      showing: intro.showing, time: world.time, count: names.length, seen: names.every((n) => n.seen),
+      beside: (you.x < cam.w / 2) === (hx < 100) && Math.abs(you.y - cam.sy(hy)) < 60,
+      all: world.starts.every(([x, y]) => cam.sx(x) > 0 && cam.sx(x) < cam.w && cam.sy(y) > 0 && cam.sy(y) < cam.h),
+      hud: getComputedStyle(document.getElementById('console')).visibility,
+    };
+  });
+  check('a match opens with the whole arena and a name at every corner', opening.showing && opening.all && opening.count === 4 && opening.seen && opening.beside, opening);
+  check('while its clock stands still and nothing else is on the screen', opening.time === 0 && opening.hud === 'hidden', opening);
+  await shot('2-opening');
+  const home = () => page.waitForFunction(() => {
+    const { cam, world, human, intro, playing } = window.game;
+    const [x, y] = world.starts[human];
+    return playing && !intro.on && cam.zoom === cam.startZoom && cam.sx(x) > 0 && cam.sx(x) < cam.w && cam.sy(y) > 0 && cam.sy(y) < cam.h;
+  }, null, { timeout: 30000 }).then(() => true, () => false);
+  await page.keyboard.press('Escape');
+  check('any key ends it and leads to the own bunker', await home() && await page.evaluate(() => getComputedStyle(document.getElementById('console')).visibility) === 'visible' && !(await page.evaluate(() => window.game.paused)));
   let s = await st();
   check('Play starts the chosen match', !s.menu && s.mode === 'ffa' && s.level === 'hard', s);
   check('and leaves the camp', !(await camp()) && await page.evaluate(() => window.game.cam.shot === null && window.game.world.units.filter((u) => u.alive && u.owner === 0).length < 5));
@@ -98,6 +124,7 @@ const gameUrl = require('./game-url.cjs');
   check('starting over asks first once a match has gone on for a while', await view() === 'restart' && (await st()).paused);
   await page.click('[data-do="restart-now"]');
   await page.waitForFunction(() => window.game.playing && !window.game.waiting && window.game.world.time < 30, null, { timeout: 60000 });
+  check('without a key or a click the opening ends by itself', await home());
   s = await st();
   check('and starts the same match again', !s.paused && s.mode === 'ffa' && s.level === 'hard' && await view() === '', s);
   await page.evaluate(() => { window.game.world.tick = 20 * 90; });

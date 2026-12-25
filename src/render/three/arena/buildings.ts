@@ -1,15 +1,16 @@
-import { BoxGeometry, CylinderGeometry, LatheGeometry, SphereGeometry, type BufferGeometry } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, LatheGeometry, SphereGeometry } from 'three';
 import { ST } from '../../../config';
+import { STAR } from '../../symbols';
 import { rnd } from '../combat/kit';
 import { faceDown, flip, tumble, type Blueprint, type Drop } from './blueprint';
 import { BUNKER_PLAN } from './bunker';
-import { KIND, LIFT_DEPTH, gantryGeometry, gunHullGeometry, gunSiteGeometry, join, part, plan, plate, profile, regular } from './pieces';
+import { KIND, LIFT_DEPTH, gantryGeometry, gunHullGeometry, gunSiteGeometry, join, part, plan, plate, profile } from './pieces';
 import { ARENA } from './style';
 
 /**
  * The buildings beside the bunker, in the same armor: dark sloped walls, ribs on the corners, one large area of team
  * paint on top. From above each has its own outline and one thing nobody else has: the depot its three containers, the
- * sensor tower its big dish, the shield tower its dome in four claws, the turret its twin guns, the watchtower its eye.
+ * sensor tower its big dish, the shield tower its dome in four claws, the turret its twin guns, the watchtower its star.
  * +z is toward the camera.
  */
 const B = ARENA.building;
@@ -282,22 +283,29 @@ export { LIFT_DEPTH };
 
 // ------------------------------------------------------------------ watchtower
 
-/** The watchtower in the middle. It belongs to nobody and cannot be hurt. The disc with the eye takes the color of whoever holds it. */
+/** The star, cut like a gem: a ridge runs along every point, so the sun gives each a bright and a dark side. */
+const cutStar = (reach: number, height: number, y: number) => {
+  const at: number[] = [];
+  STAR.forEach(([ax, az], i) => {
+    const [bx, bz] = STAR[(i + 1) % STAR.length];
+    at.push(0, y + height, 0, bx * reach, y, bz * reach, ax * reach, y, az * reach);
+  });
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(at), 3));
+  g.setAttribute('uv', new BufferAttribute(new Float32Array((at.length / 3) * 2), 2));
+  g.computeVertexNormals();
+  return g;
+};
+
+/** The watchtower in the middle. It belongs to nobody and cannot be hurt. The star on its roof and the rim around it take the color of whoever holds it. */
 export function towerGeometry(radius: number): BufferGeometry {
   const r = radius;
-  const eye = (w: number, h: number) => Array.from({ length: 20 }, (_, i) => {
-    const t = (i / 20) * Math.PI * 2;
-    return [Math.cos(t) * w, Math.sin(t) * h * Math.abs(Math.sin(t)) ** 0.35];
-  });
   const parts = [
     trim(drum(r * 1.04, r * 1.08, 0.18, 0)), shell(drum(r * 0.62, r * 0.9, 0.62, 0.16)), pale(drum(r * 0.58, r * 0.6, 0.06, 0.77)),
     shell(drum(0.62, 0.88, 2.3, 0.8)), trim(drum(0.72, 0.8, 0.2, 1.7)),
     // lookout: a cabin that widens upward, a dark window band, the roof
     shell(drum(1.72, 0.7, 0.62, 2.85)), dark(drum(1.62, 1.62, 0.34, 3.45)), shell(drum(1.66, 1.86, 0.18, 3.76)),
-    paint(drum(1.42, 1.5, 0.12, 3.92)),
-    part(plan(eye(1.12, 0.66), 0.05, 0.01).translate(0, 4.03, 0), KIND.Plain, B.icon),
-    paint(plan(eye(0.88, 0.46), 0.05, 0.01).translate(0, 4.05, 0)),
-    part(plan(regular(16, 0.33), 0.05, 0.01).translate(0, 4.08, 0), KIND.Plain, B.icon),
+    paint(drum(1.52, 1.58, 0.12, 3.92)), part(drum(1.28, 1.28, 0.04, 4.02), KIND.Plain, B.icon), paint(cutStar(1.2, 0.34, 4.06)),
   ];
   for (let i = 0; i < 4; i++) {
     parts.push(shell(profile([[0.55, 0.3], [0.55, 2.3], [0.8, 2.0], [1.1, 0.85], [r * 1.02, 0.35], [r * 1.06, 0]], 0.42, 0.05)).rotateY((i + 0.5) * QUARTER));

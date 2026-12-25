@@ -115,6 +115,7 @@ export class Canvas2DView implements WorldView {
     const cam = game.cam;
     const w = game.world;
     r.time = this.time;
+    r.bars = !game.scenic;
     r.beginFrame();
     const [ox, oy] = shakeOffset(game);
     cam.x += ox;
@@ -137,7 +138,7 @@ export class Canvas2DView implements WorldView {
     drawUnits(r.ctx, w, cam, alpha, game.unitDrawn, game.selection, game.pointed, game.unitSensorOnly, r.time);
     drawProjectiles(r.ctx, w, cam, alpha, (x, y) => game.isVisibleAt(x, y), game.effects.shots);
     if (!game.revealAll) r.drawFog(cam, w, game.human);
-    else r.fogCanvas = null;
+    else r.liftFog();
     r.drawNukes(cam, w);
     game.effects.draw(r.ctx, cam);
     game.scenario?.drawWorld?.(r.ctx, cam);

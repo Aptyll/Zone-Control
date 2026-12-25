@@ -84,4 +84,4 @@ What to keep when changing them:
 
 ## Trying it with a full history
 
-`npx tsx tools/sample-profile.ts > profile.json` plays real matches between computers and prints them as a browser would have saved them. `node tools/profile-e2e.cjs <url> [folder for screenshots]` walks through every screen, for a new player and with such a file (`PROFILE=profile.json`).
+`npx tsx tools/sample-profile.ts > profile.json` plays real matches between computers and prints them as a browser would have saved them. `node tools/profile-e2e.cjs <url> [folder for screenshots]` walks through every screen, for a new player and with such a file (`PROFILE=profile.json`). `tools/other-browsers.mjs` opens the game in Firefox and in Safari's engine; saving and loading a copy works in both.
