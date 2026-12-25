@@ -55,6 +55,9 @@ const ICONS = {
   splash: '<circle class="f" cx="12" cy="12" r="2.2"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="9" stroke-dasharray="3.5 3.57"/>',
   // a mouse with its right button lit
   rightClick: '<rect x="5.5" y="2.5" width="13" height="19" rx="6.5"/><path d="M12 2.5V10M5.5 10h13"/><path class="f" d="M12 2.5a6.5 6.5 0 0 1 6.5 6.5v1H12z"/>',
+  // scoreboard: three places, and a bar to shrink it
+  scores: '<path d="M3.5 20.5V13h5.6v7.5M9.2 20.5v-15h5.6v15M14.8 20.5V10h5.7v10.5M2.5 20.5h19"/>',
+  minimize: '<path d="M5.5 12h13"/>',
   // menus
   back: '<path d="M14.5 5.5L8 12l6.5 6.5"/>',
   leave: '<path d="M12.5 4H5v16h7.5M10 12h10.5M16.5 8l4 4-4 4"/>',
@@ -63,7 +66,6 @@ const ICONS = {
   help: '<path d="M8.3 8.8a3.8 3.8 0 1 1 5.6 3.3c-1.3.700-1.9 1.4-1.9 2.9"/><circle class="f" cx="12" cy="18.7" r="1.1"/>',
   sound: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/>',
   muted: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9.5l5 5M20.5 9.5l-5 5"/>',
-  supply: '<path d="M6 12V9.5a6 6 0 0 1 12 0V12l-2.3 2H8.3zM8 9h8M3.5 20.5l1.5-3.7 4-1.3h6l4 1.3 1.5 3.7z"/>',
 } satisfies Record<string, string>;
 
 export type IconName = keyof typeof ICONS;
@@ -71,6 +73,12 @@ export type IconName = keyof typeof ICONS;
 export function icon(name: IconName): string {
   return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 }
+
+/** The two solid pictures beside the resources: a crystal cluster like the ones on the board, and the soldier from the floor symbol. */
+export const RESOURCE_ICONS = {
+  minerals: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#a5dcf5" d="M6 10.5l-3 4 3 1.3zM18 10.5l3 4-3 1.3z"/><path fill="#62b2da" d="M3 14.5v4L6 22v-6.200zM18 10.500V22l-2-1.800v-7.200z"/><path fill="#3f86b0" d="M6 10.500V22l2-1.800v-7.200z"/><path fill="#2f6d93" d="M21 14.500v4L18 22v-6.200z"/><path fill="#c9ecfb" d="M12 1L7.500 8l4.500 1.800z"/><path fill="#8ed3f3" d="M12 1l4.500 7L12 9.800z"/><path fill="#7cc8ee" d="M7.500 8v9l4.500 6V9.800z"/><path fill="#3f86b0" d="M16.500 8v9L12 23V9.800z"/></svg>',
+  soldiers: '<svg viewBox="8 12 84 84" aria-hidden="true"><path fill="#c6cfda" fill-rule="evenodd" d="M27 38a23 23 0 0 1 46 0v18l-9 8H36l-9-8zM33 40l3.500 11h27L67 40zM10 94l5-18 17-6h36l17 6 5 18z"/></svg>',
+};
 
 /** Orders that sit under the same letter in every view. */
 const COMMON: Record<string, IconName> = { M: 'move', B: 'no', G: 'destroy' };

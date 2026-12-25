@@ -36,7 +36,7 @@ const { chromium } = require('playwright');
   await page.click('#skip-btn'); // a new player is offered the tutorial first
   await page.click('#start-btn');
   await page.waitForTimeout(2500);
-  check('colors are remembered', (await page.textContent('#players')).includes('Coral'));
+  check('colors are remembered', (await page.textContent('#scoreboard')).includes('Coral'));
   await page.keyboard.press('1');
   await page.keyboard.press('f');
   check('the new key works', (await st()).mode === 'attack', await st());
@@ -58,7 +58,7 @@ const { chromium } = require('playwright');
   let s = await st(); check('closing leads back to the menu of the match', s.paused && !s.open && await page.isVisible('#match-menu'), s);
   await page.keyboard.press('Escape');
   await page.waitForTimeout(250);
-  check('colors change during a match', (await page.textContent('#players')).includes('Crimson'));
+  check('colors change during a match', (await page.textContent('#scoreboard')).includes('Crimson'));
   await page.keyboard.press('1'); await page.keyboard.press('a');
   check('reset brings A back', (await st()).mode === 'attack');
   await page.keyboard.press('Escape');
