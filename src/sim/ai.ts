@@ -54,6 +54,8 @@ export class AIController {
   private lastOrderAttack = true;
   /** The bunker we would run to. */
   private haven = -1;
+  /** Soldiers lost and killed at the last few decisions, oldest first. */
+  private toll: Array<{ tick: number; losses: number; kills: number }> = [];
   /** Where the army meets before the current attack, and until when it waits there. */
   private meet: { id: number; x: number; y: number; until: number } | null = null;
   private grabbers = new Map<number, number>(); // unit id -> crystal id
@@ -214,9 +216,10 @@ export class AIController {
       this.modeUntil = tick + AI_PARTNER.pullBack * SIM_HZ;
     }
     // --- a lost fight is left early, while there is still an army to save
+    const losing = this.losing(w, main.length);
     if (this.mode === 'retreat') {
       if (tick >= this.modeUntil && (theirs === 0 || ours >= theirs * AI_FIGHT.returnRatio || totalValue >= this.retreatValue * 1.2)) this.mode = 'gather';
-    } else if (theirs > 4 && ours < theirs * this.p.retreatRatio * (this.team.request ? AI_PARTNER.loyalty : 1) && tick >= this.modeUntil) {
+    } else if (((theirs > 4 && ours < theirs * this.p.retreatRatio * (this.team.request ? AI_PARTNER.loyalty : 1)) || losing) && tick >= this.modeUntil) {
       this.mode = 'retreat';
       this.retreatValue = totalValue;
       this.modeUntil = tick + 4 * SIM_HZ;
@@ -314,6 +317,18 @@ export class AIController {
       this.lastNukeCheck = tick;
       this.considerNuke(w, army, friends, enemies, builders);
     }
+  }
+
+  /**
+   * Whether soldiers are dying fast and for nothing. That shows a lost fight also when most of the enemies are out of
+   * sight: behind the steam around the center, or far away behind a Howitzer.
+   */
+  private losing(w: World, army: number): boolean {
+    const { losses, kills } = w.players[this.player].stats;
+    this.toll.push({ tick: w.tick, losses, kills });
+    while (this.toll[0].tick < w.tick - AI_FIGHT.tollSeconds * SIM_HZ) this.toll.shift();
+    const lost = losses - this.toll[0].losses;
+    return this.p.countLosses && lost >= AI_FIGHT.tollLeast && lost >= (army + lost) * AI_FIGHT.tollShare && lost > (kills - this.toll[0].kills) * AI_FIGHT.tollTrade;
   }
 
   private useStim(w: World, main: Unit[], enemyValue: number): void {

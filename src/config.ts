@@ -416,6 +416,7 @@ export interface AIParams {
   focusFire: number; // soldiers sent at one weak enemy at a time; 0 = never
   garrison: boolean; // keeps soldiers inside its bunkers, where they shoot out and cannot be hit
   countDefenders: boolean; // prefers bunkers with few soldiers in sight around them
+  countLosses: boolean; // also leaves a fight that only costs soldiers, when it cannot see why
   reactionDelay: number; // seconds of hesitation before reacting to threats
   graceSeconds: number; // no attacks on a human's bunkers, or on a human's partner, before this time (D9)
   gatherDistance: number; // how far toward the center the army waits before attacking
@@ -449,6 +450,11 @@ export const AI_FIGHT = {
   contactShare: 0.3, // the fight is where this share of the soldiers is shooting or being shot at
   busyEnemy: 0.4, // how much an enemy counts that is shooting at another team
   returnRatio: 1, // comes back once the odds are at least this
+  /** A fight is lost as well when at least `tollShare` of the army died in `tollSeconds`, more than `tollTrade` for every enemy killed. */
+  tollSeconds: 4,
+  tollShare: 0.25,
+  tollLeast: 5,
+  tollTrade: 1.4,
   defendRatio: 0.6, // goes to save a bunker at these odds or better, and collects elsewhere otherwise
   lastStandHp: 0.25, // a bunker this low is defended at any odds
   easyWin: 0.5, // a small army keeps going while the enemies there are worth less than this share of it
@@ -561,13 +567,13 @@ export const AI_PARTNER = {
 
 export const AI: Record<Difficulty, AIParams> = {
   easy: { thinkInterval: 2.5, retreatRatio: 0.4, attackFill: 0.5, keepFill: 0.25, attackWave: 18, wavePause: 60, upgradeShare: 0.25, nukeFrom: 900, nukeMinValue: 25,
-    crystalGrabbers: 1, useHowitzers: false, useTowers: false, useTurrets: false, buyNukes: false, nukeHome: false, useStim: false, garrison: false, maxBunkers: 3, spendDelay: 30, saveHurt: 0, focusFire: 0, countDefenders: false,
+    crystalGrabbers: 1, useHowitzers: false, useTowers: false, useTurrets: false, buyNukes: false, nukeHome: false, useStim: false, garrison: false, maxBunkers: 3, spendDelay: 30, saveHurt: 0, focusFire: 0, countDefenders: false, countLosses: false,
     reactionDelay: 3, graceSeconds: 600, gatherDistance: 40, contestCenter: 0, reachBase: 45, reachPerMinute: 2.5 },
   normal: { thinkInterval: 1.2, retreatRatio: 0.75, attackFill: 0.85, keepFill: 0.5, attackWave: 0, wavePause: 0, upgradeShare: 0.45, nukeFrom: 600, nukeMinValue: 20,
-    crystalGrabbers: 2, useHowitzers: true, useTowers: true, useTurrets: true, buyNukes: true, nukeHome: true, useStim: true, garrison: false, maxBunkers: 99, spendDelay: 0, saveHurt: 0, focusFire: 0, countDefenders: true,
+    crystalGrabbers: 2, useHowitzers: true, useTowers: true, useTurrets: true, buyNukes: true, nukeHome: true, useStim: true, garrison: false, maxBunkers: 99, spendDelay: 0, saveHurt: 0, focusFire: 0, countDefenders: true, countLosses: true,
     reactionDelay: 1, graceSeconds: 0, gatherDistance: 55, contestCenter: 3, reachBase: 50, reachPerMinute: 3 },
   hard: { thinkInterval: 0.6, retreatRatio: 0.75, attackFill: 0.9, keepFill: 0.5, attackWave: 0, wavePause: 0, upgradeShare: 0.45, nukeFrom: 480, nukeMinValue: 18,
-    crystalGrabbers: 3, useHowitzers: true, useTowers: true, useTurrets: true, buyNukes: true, nukeHome: true, useStim: true, garrison: true, maxBunkers: 99, spendDelay: 0, saveHurt: 0.4, focusFire: 10, countDefenders: true,
+    crystalGrabbers: 3, useHowitzers: true, useTowers: true, useTurrets: true, buyNukes: true, nukeHome: true, useStim: true, garrison: true, maxBunkers: 99, spendDelay: 0, saveHurt: 0.4, focusFire: 10, countDefenders: true, countLosses: true,
     reactionDelay: 0, graceSeconds: 0, gatherDistance: 60, contestCenter: 3, reachBase: 55, reachPerMinute: 3.5 },
 };
 
