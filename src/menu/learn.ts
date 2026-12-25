@@ -22,7 +22,7 @@ export const controls = (): string => withKeys(`
     <div>{center} Center camera on selection</div>
     <div><b>Double-tap</b> {army} {bunkers} {builder} to jump to them</div>
     <div>{left} {right} {up} {down} / screen edge / minimap: camera</div>
-    <div><b>Mouse wheel</b> Zoom</div>
+    <div><b>Mouse wheel</b> or {zoomIn} {zoomOut} Zoom, <b>middle button</b> drag the map</div>
     <div><b>Minimap right-click</b> Order there</div>
     <div>{board} Scoreboard, or next unit type</div>
     <div><kbd>Esc</kbd> Menu, {mute} Sound, <kbd>F3</kbd> Frame rate</div>

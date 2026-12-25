@@ -126,7 +126,12 @@ export class Hud {
       this.lastSelKey = this.lastCardKey = '';
       this.el['hint-text'].dataset.id = '';
     });
-    applyUiScale(r, (scale) => this.g.minimap.setScale(this.g.world, scale));
+    const plate = document.getElementById('console')!;
+    applyUiScale(r, (scale) => {
+      this.g.minimap.setScale(this.g.world, scale);
+      this.g.cam.covered = plate.offsetHeight * scale;
+      this.g.cam.clamp();
+    });
     quality.onLowered = () => this.notice('Graphics lowered to keep the match smooth. You can change this in the settings', 'info');
     this.card = new CommandCard(this.g, () => this.upgradesOpen, (msg) => this.notice(msg, 'warn', msg, BUTTON_QUIET));
     // pointerdown, so a redraw between press and release never swallows a click
