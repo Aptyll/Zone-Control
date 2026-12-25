@@ -98,7 +98,7 @@ Rules for tips:
 | | Call your partner: Alt and a click on the enemy bunker | A signal on that bunker | 14 partner soldiers stand beside their bunker. They answer in words, as in a match, and come. After 9 s, or after a click without Alt, a line names the button above the minimap as well, because some Linux desktops keep Alt and a click for themselves |
 | | Attack the last bunker together: 1 (everyone, also the new soldiers), A, click beside it | Bunker destroyed | The partner attacks when the player does. The bunker has 6,000 health; the finish card says that real ones last much longer |
 
-The finish card shows the six key combinations as pictures and offers "Play a real match" (on Easy) or "Main menu".
+The finish card shows the six key combinations as pictures, gives the first medal and the first crate ([collection.md](collection.md)), and offers "Play a real match" (on Easy) or "Main menu".
 
 **Rules the tutorial follows.**
 

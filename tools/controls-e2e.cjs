@@ -526,6 +526,20 @@ const PARTS = {
     s = await page.evaluate(() => [window.game.cam.sy(window.home.y), window.game.cam.h - window.game.cam.covered]);
     check('jumping to a bunker near the edge keeps it clear of the console', s[0] < s[1] - 40, s);
 
+    // StarCraft II's keys for the camera: whoever is selected stays selected
+    await press('1'); await go(150, 60); await press('Backspace'); await press('Backspace'); s = await st();
+    const sees = await page.evaluate(() => { const b = window.game.cam.visible(); const { x, y } = window.home; return x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1; });
+    check('Backspace shows a bunker and leaves the army selected', sees && s.army > 0 && !s.bunkers, s);
+    const answer = () => page.evaluate(() => document.getElementById('answer').textContent);
+    await go(150, 60); p = await st(); await press('F6'); s = await st();
+    check('a camera spot without a place stays here and says how to keep one', s.x === p.x && /Ctrl \+ F6/.test(await answer()), [s, await answer()]);
+    await go(60, 70); await press('Control+F6'); await go(120, 140); await press('Shift+F7'); await press('F6');
+    const at6 = await page.evaluate(() => window.game.cam.middle()); await press('F7');
+    const at7 = await page.evaluate(() => window.game.cam.middle());
+    check('Ctrl or Shift and F6 keep a place, F6 goes back there', far([at6.x, at6.y], [60, 70]) < 0.1 && far([at7.x, at7.y], [120, 140]) < 0.1, [at6, at7]);
+    await press('3'); await press('F2'); s = await st();
+    check('F2 selects the army too', s.army > 0 && !s.builders, s);
+
     // the same ground whatever the size of the window
     const seen = [];
     for (const [width, height] of [[1280, 720], [1920, 1080], [2560, 1440]]) {
@@ -533,6 +547,36 @@ const PARTS = {
       seen.push(await page.evaluate(() => { const g = window.game; g.resetCamera(); const b = g.cam.bounds(); return b.x1 - b.x0; }));
     }
     check('bigger windows start with the same view, larger', Math.max(...seen) - Math.min(...seen) < 1, seen);
+  },
+
+  async browser({ page, press }) {
+    // key presses from a test never reach the browser's own shortcuts, so this looks at what the game would let through
+    await page.evaluate(() => { window.through = []; window.addEventListener('keydown', (e) => { if (!e.defaultPrevented && !/^(Control|Shift|Meta)$/.test(e.key)) window.through.push(e.key); }); });
+    const through = async (...keys) => {
+      await page.evaluate(() => { window.through.length = 0; });
+      for (const k of keys) await page.keyboard.press(k);
+      return page.evaluate(() => window.through);
+    };
+    let got = await through('F5', 'Control+F5', 'Shift+F5', 'F6', 'F7', 'F10', 'Backspace', 'Alt+ArrowLeft', '/', "'", 'Tab', 'Control+s', 'Control+p', 'Control+d', 'Control+f', 'Control+h', 'Control+j', 'Control+o', 'Control+u', 'Control+l', 'Control+w', 'Control+6');
+    check("a match keeps the browser's shortcuts to itself", !got.length, got);
+    got = await through('F11', 'F12', 'Control+r', 'Control+c', 'Control+-');
+    check('but not full screen, loading again, copying and the size of the page', got.length === 5, got);
+    check('none of them opened the menu or the chat', await page.evaluate(() => !window.game.paused && !window.game.hud.screenOpen));
+
+    const asks = () => page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
+    const clock = (minutes) => page.evaluate((m) => { window.game.world.tick = m * 60 * 20; return window.game.world.time; }, minutes);
+    check('a link for testing never asks before the page goes away', !(await asks()));
+    await page.evaluate(() => { window.game.options.fixedCorners = false; });
+    await clock(0.5); check('nor does a match that has only just begun', !(await asks()));
+    const time = await clock(5); check('a longer one does', await asks(), time);
+    await press('Escape');
+    check('also while it is paused', await asks());
+    await page.click('[data-do="leave"]');
+    check('and the menu asks before leaving it', /Leave this match/.test(await page.textContent('#match-menu')));
+    await page.click('[data-do="leave-now"]'); await page.waitForTimeout(100);
+    check('in the main menu there is nothing to lose', !(await asks()));
+    got = await through('F5');
+    check('and F5 loads the page again there', got.length === 1, got);
   },
 
   async speed({ page, st }) {

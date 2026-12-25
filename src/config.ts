@@ -862,6 +862,7 @@ export const CONTROLS = {
    */
   edge: { window: 14, fullscreen: 3, coast: 0.8, fade: 0.4 },
   beyond: 0.2, // share of the view that may lie beyond the edge of the board
+  askAfter: 60, // seconds on the match clock. From then on, leaving a match or starting over asks first
 };
 
 // ---------------- Online: rating, queue, fair play ----------------

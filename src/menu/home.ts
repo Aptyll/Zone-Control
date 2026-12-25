@@ -85,7 +85,7 @@ addPage({
       host.querySelector('#start-btn')!.addEventListener('click', () => play(game, hud.mode, hud.difficulty));
       host.querySelector('#tut-btn')?.addEventListener('click', () => startTutorial(game));
       hud.lobby.bindEntry();
-      if (!last.first) stop = mountParts('home', host.querySelector('.home-side')!, { game, menu });
+      if (!last.first || tutorialDone()) stop = mountParts('home', host.querySelector('.home-side')!, { game, menu });
     };
 
     if (last.first && !tutorialDone() && arg !== 'choose') welcome();
