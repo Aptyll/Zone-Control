@@ -57,7 +57,7 @@ const WHERE_IT_IS = 'Click to see where it is';
  */
 const about = (attrs: string, face: string, who: string, how: string, numbers: string, last = '') =>
   `<div class="one slab" ${attrs}>${face}<div class="sel-who">${who}</div>${how}<div class="bar"><i></i></div><div class="numbers">${numbers}</div>${last}</div>`;
-const NAME = '<b></b><small></small><span class="record"></span>';
+const NAME = '<span class="names"><b></b><small></small><span class="record"></span></span>';
 const STATE = '<div class="sel-how"><span class="hp"></span><span class="status"></span><span class="meter"><i></i></span></div>';
 /** The name of a kind of soldier behind their number, and how many of them are elite. */
 const CREW = '<b></b><span class="name"></span><small data-tip="Elite: from an elite bunker, and much stronger"></small>';
@@ -395,7 +395,7 @@ export class SelectionPanel {
       const name = elite(s, bunker ? UNIT_STATS[unit].name : STRUCT_STATS[s.type].name);
       const kind = bunker ? ' bunker' : ''; // the picture says that too, so it goes first where room is short
       return `<div class="pick post slab" role="button" data-struct="${s.id}" ${tip(cardHead(name + kind) + (bunker ? `${RING_NAMES[s.ring]}: makes ${UNIT_STATS[unit].plural}` : STRUCT_STATS[s.type].blurb) + PICK.replace('these', 'this one').replace('them', 'it'))}>
-        ${place('portrait', looks(s))}<span class="pick-name"><span class="name">${bunker || rows < 2 ? name : shortName(s.type)}</span><small></small></span><div class="bar"><i></i></div></div>`;
+        ${place('portrait', looks(s))}<span class="pick-name"><span class="name">${bunker ? elite(s, UNIT_STATS[unit].plural) : rows < 2 ? name : shortName(s.type)}</span><small></small></span><div class="bar"><i></i></div></div>`;
     }).join(''), rows, perTab);
     for (const s of all) {
       const e = this.one(`[data-struct="${s.id}"]`)!;

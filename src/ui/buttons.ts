@@ -12,7 +12,7 @@ const COLUMNS = 5;
 const GRID = 15;
 const EXTRAS = 2;
 /** Height of a picture and how far it is pushed up, in HUD pixels, so that its subject stands between the upper edge and the name. */
-const FRAME: Partial<Record<PictureName, [height: number, up: number]>> = { bunker: [60, 13], elite: [60, 13], depot: [60, 13], sensor: [56, -1], shield: [61, 13], turret: [60, 14], howitzer: [54, 1], builder: [62, 2], nuke: [56, 5] };
+const FRAME: Partial<Record<PictureName, [height: number, up: number]>> = { bunker: [54, 9], elite: [54, 9], depot: [56, 9], sensor: [42, -3], shield: [58, 9], turret: [58, 11], howitzer: [54, 2], builder: [54, 0], nuke: [54, 4] };
 /** What marks.ts puts on a button that was just pressed, and the light of one that can be paid now. */
 const MARKS = ['pressed', 'flash-ok', 'flash-bad', 'can-now'];
 
@@ -94,6 +94,7 @@ class Square {
         const [height, up] = FRAME[c.picture] ?? [64, 8];
         const p = picture(c.picture, color, height, { wide: showsSoldier(c.picture) ? WIDE : 1 });
         p.style.top = `${-up}px`;
+        p.classList.toggle('bust', c.picture === 'builder');
         face.prepend(p);
       }
     }
