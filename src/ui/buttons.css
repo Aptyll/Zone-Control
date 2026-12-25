@@ -19,6 +19,9 @@
 .cmd em { position: absolute; left: 0; right: 0; top: 60px; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 13px; line-height: 12px; color: var(--mineral); font-variant-numeric: tabular-nums; }
 .cmd em:empty { display: none; }
 
+/* no order of this row has a price: sign and name stand in the middle */
+.cmd.bare > :is(.cmd-face, .cmd-name) { margin-top: 6px; }
+
 /* other orders: they are there at once and settle in a moment */
 #cmdcard[data-turn='a'] .cmd-face > * { animation: turnA 0.12s ease-out; }
 #cmdcard[data-turn='b'] .cmd-face > * { animation: turnB 0.12s ease-out; }
@@ -61,7 +64,9 @@
 .cmd-ask { grid-area: 3 / 2 / auto / span 3; align-self: center; text-align: center; font-size: 18px; color: #fff; text-shadow: 0 0 3px #000, 0 1px 4px #000; }
 
 /* two armies after a partner left: whose upgrades */
-.whose { grid-area: 1 / 1 / auto / span 3; align-self: end; justify-self: start; display: flex; gap: 3px; pointer-events: auto; }
-.whose button { display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; border: 1px solid var(--seam); border-radius: 2px; background: rgba(24, 28, 32, 0.92); color: var(--muted); font: 600 14px/24px var(--font); cursor: pointer; }
-.whose button.on { color: #fff; background: var(--key-hover); }
-.whose i { width: 9px; height: 9px; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
+.whose { grid-area: 1 / 1 / auto / span 3; align-self: end; justify-self: start; display: flex; pointer-events: auto; }
+.whose > .words { height: 32px; gap: 6px; padding: 0 14px 0 11px; color: #aeb8c2; font-size: 14px; }
+.whose > .on { color: #fff; }
+.whose > :first-child { --tl: var(--cut); }
+.whose > :last-child { --tr: var(--cut); }
+.whose i { width: 10px; height: 10px; background: var(--you); clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }

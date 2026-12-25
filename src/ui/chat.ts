@@ -1,5 +1,6 @@
 import { CHAT } from '../config';
 import type { ChatTarget } from '../match/chat';
+import './chat.css';
 
 export interface ChatHost {
   /** The person in this seat, or null for a computer. */
@@ -25,6 +26,7 @@ interface Line {
  */
 export class ChatBox {
   private readonly root = document.createElement('div');
+  private readonly back = document.createElement('div');
   private readonly log = document.createElement('div');
   private readonly form = document.createElement('form');
   private readonly field = document.createElement('input');
@@ -39,14 +41,17 @@ export class ChatBox {
     this.root.id = 'chat';
     this.log.className = 'chat-log';
     this.log.setAttribute('role', 'log');
-    this.field.className = 'text-field';
     this.field.maxLength = CHAT.maxLength;
     this.field.autocomplete = 'off';
     this.field.setAttribute('aria-label', 'Message');
     this.target.type = 'button';
-    this.target.className = 'chat-to';
-    this.form.append(this.target, this.field);
-    this.root.append(this.log, this.form);
+    this.target.className = 'slab words chat-to';
+    const write = document.createElement('label');
+    write.className = 'slab chat-write';
+    write.append(this.field);
+    this.form.append(this.target, write);
+    this.back.append(this.log);
+    this.root.append(this.back, this.form);
     this.root.hidden = true;
     parent.append(this.root);
 
@@ -116,12 +121,14 @@ export class ChatBox {
   open(to: ChatTarget): void {
     if (!this.host) return;
     this.root.classList.add('open');
+    this.back.className = 'slab chat-log-slab';
     this.aim(to);
     this.log.scrollTop = this.log.scrollHeight;
   }
 
   close(): void {
     this.root.classList.remove('open');
+    this.back.className = '';
     this.field.value = '';
     this.field.blur();
     this.log.querySelector('.chat-acts')?.remove();
@@ -166,7 +173,7 @@ export class ChatBox {
     const acts = document.createElement('div');
     acts.className = 'chat-acts';
     const button = (label: string, tip: string, run: () => void) => {
-      const b = part('button', '', label) as HTMLButtonElement;
+      const b = part('button', 'slab words', label) as HTMLButtonElement;
       b.type = 'button';
       b.dataset.tip = tip;
       b.addEventListener('click', () => {
