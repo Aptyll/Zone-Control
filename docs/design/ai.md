@@ -19,6 +19,19 @@ Tags are explained in [../DESIGN.md](../DESIGN.md).
 - **Read the scoreboard.** A team that runs away with the match is a better target the farther its score is above the average (`strongTeam`), as in the recorded matches, where "being far ahead on score draws everyone onto you". Without that, one team earned five times as much as the others from minute 20 on, and ran over everybody. A person's team is left out, so the computers never gang up on a person.
 - **Fight for the center.** An army with nothing to attack goes there, because kills are the income. On Easy that is a group of 18 (`attackWave`) and the next one leaves a minute after it is gone (`wavePause`), while the rest stay home. Until 2026-12-25 the whole army stayed home on Easy, so a beginner stood in an empty center, and every early attack on a bunker ran into 50 soldiers ([onboarding.md](onboarding.md#easy-difficulty-as-an-onboarding-tool) has the numbers).
 
+### Easy is careless at first
+
+**[Measured, Noah asked for it on 2026-12-25]** In pairs on Easy, a computer player sends nearly everybody to the middle in waves of 40, does not hurry home to save a bunker, and calls no nuke to save one (`AI.easy.early`). That lasts for 8 game minutes, or until the first building falls to a person's team. From then on everybody plays Easy as before. So the first attack works, and the match does not get shorter. Stats, income and vision stay the same, and so do Normal, Hard and the free for all.
+
+`tools/first-attack.ts`, 40 matches each: a full army and no upgrades, sent to the nearest enemy bunker.
+
+| | Before | Careless |
+| --- | --- | --- |
+| Attacks from the first full army on: a bunker falls within 4:30 | 21 of 40 | 38 of 40 |
+| Stays home until 4:00 first: a bunker falls by 8:30 | 7 of 40 | 38 of 40 |
+
+What was tried on the way: bigger waves alone changed nothing (17 of 40), and neither did not defending alone (15 of 40), because the armies came back to help their partner. All three together did it. Without the end at the first fallen building, a fast attacker won whole matches after 8 game minutes. With it, it takes 12, against 11 before.
+
 **Everything else**
 
 - **Saving up.** Each computer player draws a style per match (`AI_STYLES`) and saves for one goal at a time, weighted by that style and by how soon it can afford it. A player with one bunker always saves for a second. After that the expander wants four bunkers before anything else, and the gunner an elite bunker and a Howitzer, for which it buys fewer upgrades. The all-rounder and the player with the elite army and the nukes have no fixed plan. With as many Howitzers as its supply caches allow, it saves for an expanded cache, which makes room for one more (`nextHowitzer`).
@@ -33,7 +46,7 @@ What sets the levels apart (all in `AI` in `src/config.ts`, none of it changes s
 
 | | Easy | Normal | Hard |
 | --- | --- | --- | --- |
-| Attacks | Waves of 18, a minute apart, the rest stay home | Everyone | Everyone |
+| Attacks | Waves of 18, a minute apart, the rest stay home. [Careless at first](#easy-is-careless-at-first) | Everyone | Everyone |
 | Goes out with | Half an army | 85% of the supply limit | 90% |
 | Leaves a fight | At 40% of the enemies' strength, never because of its losses | At 75%, or when it loses soldiers for nothing | The same |
 | Bunker under siege | No turrets, no nuke at home | Turrets, and a nuke if the bunker survives it | The same |

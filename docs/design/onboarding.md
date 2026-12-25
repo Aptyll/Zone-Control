@@ -46,7 +46,8 @@ Built in `src/menu/` ([menus.md](menus.md)).
 | Upgrade | Enough minerals for the first level | An upgrade is bought |
 | Where the enemies are (`goal`) | 0:06; their corners flash on the minimap | After 14 s |
 | Wait for a bigger army (`gather`) | In the first 80 game seconds, with less than 60% of a full army | It has grown |
-| Fight around the middle first (`plan`) | From 70 game seconds, with one bunker | After 16 s |
+| Go and get the nearest enemy bunker (`first`) | Only on Easy: full army in the first 8 game minutes, not at an enemy bunker yet | A bunker fell |
+| Fight around the middle first (`plan`) | Not on Easy: from 70 game seconds, with one bunker | After 16 s |
 | Your one nuke | A big enemy crowd is in sight, away from the player's own army | A nuke lands |
 | Army full | Supply is at the cap | Soldiers fall again |
 | Your partner | Team mode, 0:25 | After 14 s |
@@ -138,11 +139,12 @@ When the bunker falls, the tutorial ends like a match ([menus.md](menus.md#the-e
 
 - AIs leave the bunkers of the human and of their partner alone for the first 10 game minutes.
 - AIs fight each other at least as much as they fight the human.
+- The first attack works: until a first building falls to the player's team, or for 8 minutes, the AIs leave their bases nearly empty ([ai.md](ai.md#easy-is-careless-at-first)).
 - There is always a fight in the middle, and it is one a beginner can win: each AI sends a group of 18 there and keeps the rest at home.
 - AIs keep their first nuke until 15:00, unless they are about to lose a bunker.
 - AIs stay in lost fights too long, so the player gets the kills.
 
-**The fight in the middle.** The tip `plan` sends a new player to the middle, but until 2026-12-25 nobody else went there on Easy: the AIs found no bunker close enough to attack and stood at home with a full army. **[Measured]** 2026-12-25, `tools/beginner.ts --style tips` on Easy, which now does what that tip says, 8 matches per column, all of them won, medians in game minutes:
+**The fight in the middle.** The tip `plan` sent a new player to the middle on Easy too, until the first attack worked and `first` took its place, but until 2026-12-25 nobody else went there on Easy: the AIs found no bunker close enough to attack and stood at home with a full army. **[Measured]** 2026-12-25, `tools/beginner.ts --style tips` on Easy, which now does what that tip says, 8 matches per column, all of them won, medians in game minutes:
 
 | | Alone, AIs stay home | Alone, AIs send groups | With a partner, AIs stay home | With a partner, AIs send groups |
 | --- | --- | --- | --- | --- |
@@ -222,6 +224,20 @@ Repeated after PR 81 (smarter computer players, a partner that joins in), again 
 | A nuke killed a good part of an army, and the explanation left it out | Named from 35% of the losses on, was half |
 
 Whether the two tips against early losses help real people is not tested. What `plan` needed to be good advice, and what it does for the scripted beginner since then, is under [Easy difficulty as an onboarding tool](#easy-difficulty-as-an-onboarding-tool). A tip cannot fix it alone: `tools/beginner.ts` also needed 7 to 11 game minutes for its first enemy bunker. Saving for a second bunker instead of upgrading first did worse there (0 of 3 matches won by 25:00, against 2 of 3), so no tip suggests that.
+
+**Fifth round**, 2026-12-25, with the careless start on Easy. Three new helpers in a first Easy team match, without the tutorial. The first enemy bunker fell at 3:01, 3:29 and 5:50 on the match clock, against 11:17 and 15:22 in the round before. Two won, at 14:10 and 14:32, and the third was ahead at 10:22 when the budget ran out. They called the first minutes fun. What they tripped over:
+
+| What happened | What we changed |
+| --- | --- |
+| Enemies on Easy used nukes from 1:30 on to save a bunker | Not before the first building has fallen |
+| Tips to attack, or to call the partner, came while both were attacking already | They stay away then, and go away when it starts |
+| "Your army of 10 is gone" while 50 others were fine | "You lost 10 soldiers there" |
+| "33 new soldiers are not in your group" | They are not called new any more |
+| The nuke tip did not say that a nuke hits your own side | It does |
+
+After those changes a fourth helper took the first bunker at 2:38, lost a whole army to the next team at 3:27 and called it fun and rarely dull. When the budget ran out at 12:53 it was far ahead. Its findings are in as well: no "Try another plan" in the middle of an attack, and the texts promise faster soldiers from a second bunker, not a bigger army (the limit only goes from 50 to 55).
+
+Open: the partner does most of the killing, a bunker at 4% was repaired in a minute and a half with nothing on the screen saying so, and a bunker cannot be placed on the minimap.
 
 **Going on with upgrades** decides whether a beginner alone wins on Easy. **[Measured]** 2026-12-25 on main eef0fd0, 8 matches each. "Without" is the script as it was, which stopped at level 4 because no tip said anything else. "With" follows the new tip `levels`, which comes right after the second bunker:
 

@@ -7,9 +7,11 @@
  * Styles, from least to most help followed:
  *   idle    does nothing at all
  *   save    sends the army to the center once in a while and saves for bunkers, never buys an upgrade
- *   tips    does what the in-match tips say: attack-move, fight around the middle until the second bunker stands,
- *           collect crystals, cheap upgrades, then bunkers, more upgrades with every bunker, a supply cache, and elite
+ *   tips    does what the in-match tips say: attack-move, fight around the middle until the second bunker stands
+ *           (not on Easy), collect crystals, cheap upgrades, then bunkers, more upgrades with every bunker, a supply cache, and elite
  *           bunkers when there is no room for more
+ *   attack  as the test players did: waits at home for a full army, goes for the nearest enemy bunker until hardly
+ *           anybody is left, and starts over. Buys the same things. Says how many armies that took until a bunker fell
  *
  * It also says how many of the first ten minutes went by without a fight, meaning without a single kill or loss.
  * With teams it counts how often the computer partner was there: in the player's own attacks on bunkers, and when
@@ -70,14 +72,19 @@ class Fights {
 
 function play(seed: number): string {
   const w = new World({ seed, humanPlayer: true, mode });
+  const learns = style === 'tips' || style === 'attack';
   const ais = w.players.filter((p) => p.isAI).map((p) => new AIController(p.id, levelFor(w, p.id, difficulty)));
   const me = w.players[0];
   const first: Record<string, number> = {};
   const mark = (k: string) => (first[k] ??= +(w.time / 60).toFixed(1));
   const army = () => w.units.filter((u) => u.alive && u.owner === 0 && u.type !== UT.Builder);
   const line: string[] = [];
-  const advice: TipCtx = { w, me: 0, host: { human: 0, name: (p) => MODES[mode].names[p], selected: () => 0 }, did: () => false, just: () => false, loss: null, losses: 0 };
+  const advice: TipCtx = { w, me: 0, host: { human: 0, easy: difficulty === 'easy', name: (p) => MODES[mode].names[p], selected: () => 0 }, did: () => false, just: () => false, loss: null, losses: 0 };
   let toMiddle = false; // was told to fight there for now
+  let out = false; // the army is on an attack
+  const armies: string[] = []; // each one sent out until the first enemy bunker fell: when, and its kills and losses
+  let spent = 0; // soldiers lost until then
+  let sent = { at: 0, kills: 0, losses: 0 };
   const attacks = new Fights();
   const raids = new Fights();
   let quiet = 0;
@@ -94,7 +101,10 @@ function play(seed: number): string {
       if (e.t === 'upgrade' && e.owner === 0) mark('upgrade');
       if (e.t === 'underAttack' && e.owner === 0) mark('attacked');
       if (e.t === 'built' && e.owner === 0 && e.type === ST.Bunker) mark('bunker2');
-      if (e.t === 'structDeath' && e.killer === 0 && e.type === ST.Bunker) mark('bunkerKill');
+      if (e.t === 'structDeath' && e.killer === 0 && e.type === ST.Bunker) {
+        if (first.bunkerKill === undefined) spent = me.stats.losses;
+        mark('bunkerKill');
+      }
       if (e.t === 'structDeath' && e.owner === 0 && e.type === ST.Bunker) mark('bunkerLost');
       if (e.t === 'eliminated' && e.player === 0) mark('OUT');
     }
@@ -120,17 +130,23 @@ function play(seed: number): string {
   function decide(): void {
     const units = army();
     toMiddle = me.bunkerCount < 2 && (toMiddle || (style === 'tips' && says('plan')));
-    const cr = style === 'tips' ? w.crystals.find((c) => w.fog.isVisible(0, c.x, c.y)) : undefined;
-    if (units.length >= 10) {
+    const cr = learns ? w.crystals.find((c) => w.fog.isVisible(0, c.x, c.y)) : undefined;
+    if (style === 'attack') {
+      const goes = out ? units.length >= me.supplyCap * 0.4 : me.supplyUsed >= me.supplyCap * 0.95;
+      if (goes && !out) sent = { at: w.time, kills: me.stats.kills, losses: me.stats.losses };
+      if (out && !goes && first.bunkerKill === undefined) armies.push(`${(sent.at / 60).toFixed(1)} ${me.stats.kills - sent.kills}-${me.stats.losses - sent.losses}`);
+      out = goes;
+    }
+    if (units.length >= 10 && (style !== 'attack' || out)) {
       const home = w.structures.find((s) => s.alive && s.owner === 0)!;
-      const goal = toMiddle ? { x: MAP.size / 2, y: MAP.size / 2 } : me.supplyUsed >= me.supplyCap * 0.8
+      const goal = toMiddle ? { x: MAP.size / 2, y: MAP.size / 2 } : out || me.supplyUsed >= me.supplyCap * 0.8
         ? w.structures.filter((s) => s.alive && s.type === ST.Bunker && !w.allied(s.owner, 0)).sort((a, b) => Math.hypot(a.x - home.x, a.y - home.y) - Math.hypot(b.x - home.x, b.y - home.y))[0]
         : { x: MAP.size * 0.42, y: MAP.size * 0.58 };
       if (goal) w.issue({ t: 'move', player: 0, units: units.map((u) => u.id), x: goal.x, y: goal.y, attack: true });
       if (cr) w.issue({ t: 'move', player: 0, units: units.slice(0, 3).map((u) => u.id), x: cr.x, y: cr.y, attack: false });
     }
     const builder = w.units.find((u) => u.alive && u.owner === 0 && u.type === UT.Builder);
-    if (style === 'tips') {
+    if (learns) {
       // cheap levels first, then save for a bunker
       upgrade(['weapons', 'armor', 'regen', 'range'], FIRST_LEVELS);
       while (says('levels') && upgrade(['weapons', 'armor', 'regen', 'range'], Math.min(...['weapons', 'armor', 'regen', 'range'].map((id) => me.level(id))) + 1));
@@ -139,7 +155,7 @@ function play(seed: number): string {
     if (me.minerals < STRUCT_STATS[ST.Bunker].cost) return;
     if (builder) for (const [c, r] of SITES) if (w.issueBuild(0, builder.id, ST.Bunker, (c + 0.5) * TILE, (r + 0.5) * TILE)) return;
     // no room for another bunker
-    if (style !== 'tips' || !says('elite')) return;
+    if (!learns || !says('elite')) return;
     const plain = w.structures.find((s) => s.owner === 0 && !w.structOrderError(s, 'elite'));
     if (plain) w.issueStructOrder(0, plain.id, 'elite');
     else upgrade(['weapons', 'armor', 'regen', 'range'], Infinity);
@@ -166,8 +182,9 @@ function play(seed: number): string {
 
   const won = w.winner >= 0 && w.allied(w.winner, 0);
   const end = w.winner < 0 ? `no winner by ${maxMin}` : `${won ? 'WON' : 'lost'} at ${(w.time / 60).toFixed(1)}`;
+  const lost = style === 'attack' ? ` | armies lost before a bunker fell ${armies.length}: ${armies.join(', ')}, soldiers ${spent || me.stats.losses}` : '';
   const team = mode === 'teams' ? ` | own attacks ${attacks} | attacks on own bunkers ${raids}` : '';
-  return `seed ${seed}: ${end} | ${Object.entries(first).map(([k, v]) => `${k} ${v}`).join(', ')} | ${line.join(' ')} | quiet ${quiet} of the first 10 min | kills ${me.stats.kills} losses ${me.stats.losses}${team}`;
+  return `seed ${seed}: ${end} | ${Object.entries(first).map(([k, v]) => `${k} ${v}`).join(', ')} | ${line.join(' ')} | quiet ${quiet} of the first 10 min | kills ${me.stats.kills} losses ${me.stats.losses}${lost}${team}`;
 }
 
 for (const change of override(config)) console.log(change);

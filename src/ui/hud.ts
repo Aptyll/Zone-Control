@@ -420,7 +420,7 @@ export class Hud {
 
   private newTips(skipBasics = tutorialDone()): TipEngine {
     const g = this.g;
-    return new TipEngine({ human: g.human, name: (p) => this.playerName(p), selected: () => g.selectedArmy().length }, skipBasics);
+    return new TipEngine({ human: g.human, easy: g.options.difficulty === 'easy', name: (p) => this.playerName(p), selected: () => g.selectedArmy().length }, skipBasics);
   }
 
   private updateTips(dt: number): void {
