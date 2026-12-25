@@ -46,8 +46,16 @@
 .me-favorite span { flex: none; background: var(--well); border-radius: 3px; line-height: 0; }
 .me-favorite p { margin: 0; font-size: 14px; line-height: 1.25; color: var(--muted); }
 .me-favorite b { display: block; font-size: 19px; color: #fff; }
-.me-hello { margin: 16px 0 0; text-align: center; font-size: 17px; line-height: 1.35; text-wrap: balance; }
-.me > .small { margin: 16px 0 0; text-align: center; line-height: 1.35; }
+.me .me-hello { margin: 18px 0 0; text-align: center; font-size: 17px; line-height: 1.35; text-wrap: balance; }
+.me footer { width: 100%; margin-top: 16px; text-align: center; }
+.me footer p { margin: 0 0 6px; line-height: 1.35; text-wrap: balance; overflow-wrap: anywhere; }
+.me footer b { color: var(--text); }
+.me footer .link-btn { font-size: 16px; }
+.menu-layer.copy-layer { background: rgba(5, 6, 9, 0.8); }
+.copy-card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(480px, calc(100cqw - 32px)); padding: 32px 36px 24px; text-align: center; --edge: var(--you); }
+.copy-card h2 { margin: 12px 0 2px; font: 700 28px var(--font); color: #fff; }
+.copy-card p { margin: 0 0 4px; font-size: 18px; text-wrap: balance; }
+.copy-card .small { margin: 14px 0 0; font-size: 15px; }
 
 /* ---------- tabs and choices ---------- */
 .profile-main { display: grid; gap: 12px; min-width: 0; }
@@ -98,6 +106,8 @@
 .first-units { display: flex; justify-content: center; gap: 4px; margin-bottom: 18px; }
 .first-match h2 { font-size: 30px; }
 .first-match p { max-width: 520px; margin: 6px auto 0; font-size: 18px; text-wrap: balance; }
+.first-match .small { margin-top: 26px; font-size: 16px; }
+.first-match .link-btn { font-size: 16px; }
 
 /* ---------- statistics ---------- */
 .profile .plate h3 { margin-bottom: 14px; }

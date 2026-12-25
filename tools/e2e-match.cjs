@@ -3,7 +3,7 @@
 const { chromium } = require('playwright');
 const gameUrl = require('./game-url.cjs');
 (async () => {
-  const url = gameUrl(process.argv[2] || 'http://localhost:5173/?autostart=normal&seed=2&debug');
+  const url = gameUrl(process.argv[2] || 'http://localhost:5173/?autostart=normal&seed=2');
   const out = process.argv[3] || '.';
   const maxS = Number(process.argv[4] || 600);
   const browser = await chromium.launch();
