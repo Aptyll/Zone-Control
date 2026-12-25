@@ -151,6 +151,8 @@ export class World {
   private freeUnits: number[] = [];
   /** Pool slots of units that died a moment ago, oldest first. */
   private coolingUnits: Array<{ id: number; tick: number }> = [];
+  /** Whose gun goes off at the end of this tick. */
+  private shooters: Unit[] = [];
   private qbuf: Int32Array;
   readonly fog: Fog;
   readonly nukes: NukeStrike[] = [];
@@ -913,10 +915,7 @@ export class World {
   private updateGarrisoned(u: Unit): void {
     const s = this.structures[u.inside];
     const range = this.derived[u.owner].range[slotOf(u.type, u.elite)] + GARRISON.rangeBonus;
-    if (!this.aimFrom(s, u, range, u.acquirePhase) || u.cooldown > 0) return;
-    const [tx, ty] = this.targetPoint(u);
-    u.facing = atan2(ty - s.y, tx - s.x);
-    this.fire(u, tx, ty, s.half);
+    if (this.aimFrom(s, u, range, u.acquirePhase) && u.cooldown <= 0) this.shooters.push(u);
   }
 
   /** Keeps or renews the target of a gun that cannot move: `gun` is the soldier or turret, `at` the building it shoots from. */
@@ -1096,6 +1095,7 @@ export class World {
     this.launch(p, s.owner, UT.Trooper, x, y, tx, ty, s.target, s.targetIsStruct);
     p.fromTurret = true;
     p.damage = TURRET.damage + UPGRADE_EFFECTS.weapons * this.players[s.owner].level('weapons');
+    if (!p.speed) this.land(p);
   }
 
   /** Distance from a point to a structure's footprint edge (0 if inside). */
@@ -1125,7 +1125,7 @@ export class World {
   private updateUnits(): void {
     const units = this.units;
     const tick = this.tick;
-    // Whoever is handled later in a tick sees where the others just went and shoots first, so the order turns around every tick.
+    // Whoever is handled later in a tick sees where the others just went, so the order turns around every tick.
     const high = this.unitHigh;
     for (let n = 0; n < high; n++) {
       const i = tick & 1 ? high - 1 - n : n;
@@ -1155,6 +1155,24 @@ export class World {
       if (u.type === UT.Howitzer) this.updateSiegeHowitzer(u, tick);
       else this.updateCombatUnit(u, tick);
     }
+    this.shoot();
+  }
+
+  /**
+   * Guns go off once everybody has moved, in a random order: whoever comes first may kill somebody who was about to shoot,
+   * and no army may count on that. A soldier whose target just fell keeps the shot for the next one.
+   */
+  private shoot(): void {
+    const list = this.shooters;
+    for (let n = list.length; n > 0; n--) {
+      const k = Math.floor(this.rng.next() * n);
+      const u = list[k];
+      list[k] = list[n - 1];
+      if (!u.alive || !this.targetOf(u)) continue;
+      if (u.type === UT.Howitzer) this.fireSiege(u);
+      else this.fire(u);
+    }
+    list.length = 0;
   }
 
   private updateBuilder(u: Unit): void {
@@ -1623,7 +1641,7 @@ export class World {
         u.vx = 0;
         u.vy = 0;
         u.facing = atan2(ty - u.y, tx - u.x);
-        if (u.cooldown <= 0) this.fire(u, tx, ty);
+        if (u.cooldown <= 0) this.shooters.push(u);
         return;
       } else {
         // chase: straight line when close, flow field when far (forced targets across the map)
@@ -1776,7 +1794,10 @@ export class World {
   }
 
   /** `muzzle` is the distance from the unit's center to where the shot appears. */
-  private fire(u: Unit, tx: number, ty: number, muzzle = u.radius * 1.1): void {
+  private fire(u: Unit): void {
+    const [tx, ty] = this.targetPoint(u);
+    const a = (u.facing = atan2(ty - u.y, tx - u.x));
+    const muzzle = u.inside >= 0 ? this.structures[u.inside].half : u.radius * 1.1;
     const d = this.derived[u.owner];
     const slot = slotOf(u.type, u.elite);
     const st = d.stats[slot];
@@ -1787,19 +1808,28 @@ export class World {
     this.events.push({ t: 'shot', owner: u.owner, type: u.type, x: u.x, y: u.y, tx, ty, unit: u.id });
     const p = this.allocProjectile();
     if (!p) return;
-    const a = u.facing;
-    this.launch(p, u.owner, u.type, u.x + cos(a) * muzzle, u.y + sin(a) * muzzle, tx, ty, u.target, u.targetIsStruct);
+    this.launch(p, u.owner, u.type, u.x + cos(a) * muzzle, u.y + sin(a) * muzzle, tx, ty, u.target, u.targetIsStruct, u.id);
     p.srcElite = u.elite;
-    if (charge) p.damage = u.elite ? RAIDER_CHARGE.eliteDamage : RAIDER_CHARGE.damage;
-    if (charge) p.damage += UPGRADE_EFFECTS.weapons * this.players[u.owner].level('weapons');
-    else {
+    if (charge) {
+      p.damage = (u.elite ? RAIDER_CHARGE.eliteDamage : RAIDER_CHARGE.damage) + UPGRADE_EFFECTS.weapons * this.players[u.owner].level('weapons');
+      p.speed = RAIDER_CHARGE.projectileSpeed;
+    } else {
       p.damage = d.damage[slot] + (u.targetIsStruct ? st.bonusArmored : 0);
       p.shots = st.shots;
     }
+    if (!p.speed) this.land(p);
+  }
+
+  /** Most guns hit the moment they fire. Only what flies can arrive at somebody who is already dead. */
+  private land(p: Projectile): void {
+    p.x = p.px = p.tx;
+    p.y = p.py = p.ty;
+    p.alive = false;
+    this.impact(p, true);
   }
 
   private launch(
-    p: Projectile, owner: number, type: UnitType, x: number, y: number, tx: number, ty: number, target: number, targetIsStruct: boolean,
+    p: Projectile, owner: number, type: UnitType, x: number, y: number, tx: number, ty: number, target: number, targetIsStruct: boolean, shooter = -1,
   ): void {
     p.alive = true;
     p.owner = owner;
@@ -1813,6 +1843,7 @@ export class World {
     p.ty = ty;
     p.target = target;
     p.targetIsStruct = targetIsStruct;
+    p.shooter = shooter;
     p.speed = UNIT_STATS[type].projectileSpeed;
     p.damage = 0;
     p.shots = 1;
@@ -1887,7 +1918,7 @@ export class World {
         if (inRange && !stowing) {
           u.turret = turnToward(u.turret, aim, mode.turretRate * DT);
           u.vx = u.vy = 0;
-          if (ready && u.cooldown <= 0 && Math.abs(angleDiff(u.turret, aim)) <= SIEGE.aimTolerance) this.fireSiege(u, tx, ty, mode);
+          if (ready && u.cooldown <= 0 && Math.abs(angleDiff(u.turret, aim)) <= SIEGE.aimTolerance) this.shooters.push(u);
           return;
         }
       }
@@ -1950,9 +1981,11 @@ export class World {
     u.y += u.vy * DT;
   }
 
-  private fireSiege(u: Unit, tx: number, ty: number, mode: typeof SIEGE.mobile): void {
-    const deployed = mode === SIEGE.deployed;
-    const instant = deployed && SIEGE.instantShells;
+  private fireSiege(u: Unit): void {
+    const deployed = u.siegeGoal === 1;
+    const mode = deployed ? SIEGE.deployed : SIEGE.mobile;
+    const instant = SIEGE.instantShells;
+    let [tx, ty] = this.targetPoint(u);
     u.cooldown = Math.round(mode.cooldown * SIM_HZ);
     u.lastShotTick = this.tick;
     const [px, py] = this.turretPivot(u);
@@ -1968,20 +2001,14 @@ export class World {
     this.events.push({ t: 'shot', owner: u.owner, type: u.type, x: sx, y: sy, tx, ty, unit: u.id });
     const p = this.allocProjectile();
     if (!p) return;
-    this.launch(p, u.owner, u.type, sx, sy, tx, ty, deployed && !u.targetIsStruct ? -1 : u.target, u.targetIsStruct);
+    this.launch(p, u.owner, u.type, sx, sy, tx, ty, deployed && !u.targetIsStruct ? -1 : u.target, u.targetIsStruct, u.id);
     p.speed = mode.projectileSpeed;
     p.damage = mode.damage;
     p.splash = mode.splash * this.derived[u.owner].splashMult;
     p.deployed = deployed;
-    p.shooter = u.id;
     p.launchHeight = mode.muzzleHeight;
     p.arcHeight = hypot(tx - sx, ty - sy) * mode.arc;
-    if (instant) {
-      p.x = p.px = tx;
-      p.y = p.py = ty;
-      p.alive = false;
-      this.impact(p);
-    }
+    if (instant) this.land(p);
   }
 
   private allocProjectile(): Projectile | null {
@@ -2034,8 +2061,8 @@ export class World {
     this.projHigh = high;
   }
 
-  private impact(p: Projectile): void {
-    this.events.push({ t: 'hit', x: p.x, y: p.y, splash: p.splash, owner: p.owner, type: p.srcType, arc: p.arcHeight > 0, sx: p.sx, sy: p.sy, target: p.target, struct: p.targetIsStruct, turret: p.fromTurret });
+  private impact(p: Projectile, instant = false): void {
+    this.events.push({ t: 'hit', x: p.x, y: p.y, splash: p.splash, owner: p.owner, type: p.srcType, arc: p.arcHeight > 0, sx: p.sx, sy: p.sy, target: p.target, struct: p.targetIsStruct, turret: p.fromTurret, unit: p.shooter, instant });
     if (p.splash > 0) {
       // shells hurt everyone near them, friends too; only the gun itself is safe
       const mech = p.damage + SIEGE.deployed.bonusMech + this.derived[p.owner].gunBonusMech;

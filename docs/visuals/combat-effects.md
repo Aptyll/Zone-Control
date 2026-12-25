@@ -1,8 +1,10 @@
 # Combat effects
 
-Weapon shots, hits, the nuke, and what battles leave on the floor. Everything here only draws: when a shot lands, what it hits and how far a blast reaches come from the simulation and match the original game.
+Weapon shots, hits, the nuke, and what battles leave on the floor. Everything here only draws: when a shot does its damage, what it hits and how far a blast reaches come from the simulation and match the original game.
 
 **Rule:** shape says which weapon, team color says whose it is, and nothing glows unless it was just fired or hit.
+
+Most guns hit the moment they fire, like the original. Only a Brute's round and a Raider's charge really fly. For the others the streak below runs to the target in `FX.quick` seconds, about three frames, so that players see who shot whom. The damage is done before it gets there.
 
 | Weapon | In the air | Where it lands |
 | --- | --- | --- |
@@ -12,7 +14,7 @@ Weapon shots, hits, the nuke, and what battles leave on the floor. Everything he
 | Brute | One fat round with a smoke trail | Bigger pop, ring of pushed air, smoke, smudge |
 | Sniper | Hairline along the whole path that hangs for a moment | Sparks out of the far side |
 | Sentry turret | Twin bolts | Pop, sparks |
-| Deployed Howitzer | A faint arc from gun to target. The shell lands at once, so this shows who fired | Its own blast |
+| Howitzer | Deployed: a faint arc from gun to target, which shows who fired. Packed: nothing, its muzzle flash is big enough | Its own blast |
 | Nuke | None: it lands at once | Fireball and mushroom of smoke; a shock ring in the owner's color that stops at the true edge of the blast; a burn that is darkest where the damage was highest |
 
 ## Where things are
@@ -20,7 +22,7 @@ Weapon shots, hits, the nuke, and what battles leave on the floor. Everything he
 - `src/render/three/combat/style.ts` (`FX`): every number. The Howitzer's are in `forge/siege/look.ts`, muzzle flashes in `forge/units/style.ts`, and light on the floor in `ARENA.flash`.
 - `kit.ts` (`FxKit`): smoke, fire, dust, sparks, rubble, rings and ground marks, one draw call each. Use it for any new effect. Check `ready` first, because its pictures load late.
 - `weapons.ts`: shots and hits. `nuke.ts`: the nuke. `casings.ts`: spent casings, moved by the graphics card, so they cost nothing per frame.
-- Canvas 2D fallback: `drawProjectiles` in `drawUnits.ts` and the `nukeBlast` case in `game.ts`. It has shot shapes and the nuke burn, but no casings or small smudges.
+- Canvas 2D fallback: `drawProjectiles` in `drawUnits.ts`, with the shots that hit at once from `Effects.shots`, and the `nukeBlast` case in `game.ts`. It has shot shapes and the nuke burn, but no casings or small smudges.
 
 ## Keeping the floor quiet
 

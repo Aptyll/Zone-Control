@@ -1,6 +1,6 @@
-import { GAME_SPEED, LIMITS, SIEGE, UNIT_STATS, UT } from '../../../config';
+import { GAME_SPEED, LIMITS, SIEGE, UT } from '../../../config';
 import type { Game } from '../../../game';
-import type { Projectile, SimEvent } from '../../../sim/entities';
+import type { SimEvent } from '../../../sim/entities';
 import type { Garrison } from '../arena/garrison';
 import { SPRITE, rgb } from '../layers';
 import { Casings } from './casings';
@@ -27,21 +27,29 @@ interface Line {
 
 interface Pop { x: number; y: number; z: number; size: number; seconds: number; age: number }
 
+/** A shot that hit the moment it was fired, on its way for the eye. */
+interface Quick { ev: Hit; kind: number; from: Muzzle; age: number }
+
+/** Tip of the gun a shot left: x, y and height. */
+type Muzzle = readonly [number, number, number] | null;
+
 const WHITE = [1, 1, 1] as const;
 const MAX_LINES = 700;
 const MAX_POPS = 700;
+const MAX_QUICK = 700;
 
 const shotOf = (type: number, struct: boolean, turret: boolean) => (turret ? SHOT.Turret : struct && type === UT.Raider ? SHOT.Charge : FX.byUnit[type]);
 
 /**
  * Shots in the air and what happens where they land, for everything but the Howitzer's own gun and blast. Each weapon
  * has its own shape, so a glance tells what is shooting, and its owner's color, so it tells who.
- * Only draws: where a shot is and when it lands come from the simulation.
+ * Only draws: who shoots, what is hit and when something that flies lands come from the simulation.
  */
 export class Weapons {
   readonly casings = new Casings();
   private lines: Line[] = [];
   private pops: Pop[] = [];
+  private quick: Quick[] = [];
   /** Launch point of the projectile last seen in each slot, to notice new ones. */
   private known = new Float32Array(LIMITS.maxProjectiles * 2).fill(-1);
   // path of the projectile being drawn
@@ -51,12 +59,13 @@ export class Weapons {
   constructor(private kit: FxKit) {}
 
   reset(): void {
-    this.lines.length = this.pops.length = 0;
+    this.lines.length = this.pops.length = this.quick.length = 0;
     this.known.fill(-1);
     this.casings.reset();
   }
 
-  onEvent(ev: SimEvent, game: Game, team: ReadonlyArray<readonly number[]>): boolean {
+  /** `from`: the gun in a bunker's slit that fired, if it was one. */
+  onEvent(ev: SimEvent, game: Game, team: ReadonlyArray<readonly number[]>, from: Muzzle): boolean {
     if (ev.t === 'shot') {
       const u = ev.unit >= 0 ? game.world.units[ev.unit] : null;
       if (u && u.inside < 0 && game.isVisibleAt(u.x, u.y)) this.casings.eject(u.type, u.x, u.y, u.facing, this.kit.clock);
@@ -67,13 +76,18 @@ export class Weapons {
       if (ev.arc) this.lob(ev, team[ev.owner]);
       return false;
     }
-    if (!game.isVisibleAt(ev.x, ev.y)) return true;
-    // marks are left off screen too, so they are there when the player looks
     const kind = shotOf(ev.type, ev.struct, ev.turret) ?? SHOT.Rifle;
+    if (!ev.instant) this.arrive(ev, kind, game);
+    else if (this.quick.length < MAX_QUICK && (this.kit.onView(ev.x, ev.y) || this.kit.onView(ev.sx, ev.sy))) this.quick.push({ ev, kind, from, age: 0 });
+    return true;
+  }
+
+  private arrive(ev: Hit, kind: number, game: Game): void {
+    if (!game.isVisibleAt(ev.x, ev.y)) return;
+    // marks are left off screen too, so they are there when the player looks
     const S = FX.hits[kind].scuff;
     if (S && this.kit.ready) this.kit.scuff(ev.x + rnd(-0.6, 0.6), ev.y + rnd(-0.6, 0.6), S.radius * rnd(0.85, 1.15), S.alpha);
     if (this.kit.onView(ev.x, ev.y)) this.land(ev, kind, game.cam.zoom);
-    return true;
   }
 
   // ------------------------------------------------------------------ in the air
@@ -94,43 +108,66 @@ export class Weapons {
       const y = p.py + (p.y - p.py) * alpha;
       const kind = shotOf(p.srcType, p.targetIsStruct, p.fromTurret) ?? SHOT.Slug;
       const look = FX.shots[kind];
-      const total = this.path(p, i, look, garrison);
+      const slit = garrison?.shot(i, p, p.sx, p.sy, 0);
+      const total = this.path(p.sx, p.sy, p.tx, p.ty, p.targetIsStruct, look, slit ? [p.sx + slit[0], p.sy + slit[1], slit[2]] : null);
       if (this.known[i * 2] !== p.sx || this.known[i * 2 + 1] !== p.sy) {
         this.known[i * 2] = p.sx;
         this.known[i * 2 + 1] = p.sy;
-        this.launched(p, look, total, team[p.owner], game.cam.zoom);
+        this.launched(look, total / (p.speed * GAME_SPEED), team[p.owner], game.cam.zoom);
       }
       if (!see(x, y)) continue;
       const flown = Math.hypot(x - p.sx, y - p.sy);
       const q = flown / Math.max(0.01, flown + Math.hypot(p.tx - x, p.ty - y));
       this.shot(look, q, total, team[p.owner], px);
     }
+    this.drawQuick(game, dt, team, px, see);
     this.drawLines(dt, px, see);
     this.drawPops(dt, px);
     this.casings.update(kit.clock, game.cam.zoom * kit.pixelRatio);
   }
 
-  /** Works out where the shot really starts and ends: at the gun, and on the near side of its target. */
-  private path(p: Projectile, i: number, look: ShotLook, garrison: Garrison | null): number {
-    const d = Math.hypot(p.tx - p.sx, p.ty - p.sy) || 1;
-    const dx = (p.tx - p.sx) / d;
-    const dz = (p.ty - p.sy) / d;
-    const slit = garrison?.shot(i, p, p.sx, p.sy, 0);
-    const { a, b } = this;
-    if (slit) {
-      a[0] = p.sx + slit[0]; a[1] = slit[2]; a[2] = p.sy + slit[1];
-    } else {
-      a[0] = p.sx - dz * look.side; a[1] = look.height; a[2] = p.sy + dx * look.side;
+  /** Shots that hit at once: the streak runs to the target in a moment, and what it does there shows when it arrives. */
+  private drawQuick(game: Game, dt: number, team: ReadonlyArray<readonly number[]>, px: number, see: (x: number, y: number) => boolean): void {
+    let keep = 0;
+    for (const s of this.quick) {
+      const { ev } = s;
+      const look = FX.shots[s.kind];
+      const total = this.path(ev.sx, ev.sy, ev.x, ev.y, ev.struct, look, s.from);
+      const first = !s.age;
+      if (first) this.launched(look, FX.quick, team[ev.owner], game.cam.zoom);
+      s.age += dt;
+      // even at a low frame rate every shot shows once on its way
+      const q = first ? Math.min(0.5, s.age / FX.quick) : s.age / FX.quick;
+      if (q >= 1) {
+        this.arrive(ev, s.kind, game);
+        continue;
+      }
+      this.quick[keep++] = s;
+      if (see(ev.sx + (ev.x - ev.sx) * q, ev.sy + (ev.y - ev.sy) * q)) this.shot(look, q, total, team[ev.owner], px);
     }
-    const near = p.targetIsStruct ? 0 : Math.min(FX.hitDepth, d * 0.5);
-    b[0] = p.tx - dx * near; b[1] = FX.hitHeight; b[2] = p.ty - dz * near;
+    this.quick.length = keep;
+  }
+
+  /** Works out where the shot really starts and ends: at the gun, and on the near side of its target. Returns how far that is. */
+  private path(sx: number, sy: number, tx: number, ty: number, struct: boolean, look: ShotLook, from: Muzzle): number {
+    const d = Math.hypot(tx - sx, ty - sy) || 1;
+    const dx = (tx - sx) / d;
+    const dz = (ty - sy) / d;
+    const { a, b } = this;
+    if (from) {
+      a[0] = from[0]; a[1] = from[2]; a[2] = from[1];
+    } else {
+      a[0] = sx - dz * look.side; a[1] = look.height; a[2] = sy + dx * look.side;
+    }
+    const near = struct ? 0 : Math.min(FX.hitDepth, d * 0.5);
+    b[0] = tx - dx * near; b[1] = FX.hitHeight; b[2] = ty - dz * near;
     return Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
   }
 
-  private launched(p: Projectile, look: ShotLook, total: number, col: readonly number[], zoom: number): void {
+  /** `travel`: seconds until the shot whose path was just worked out arrives. */
+  private launched(look: ShotLook, travel: number, col: readonly number[], zoom: number): void {
     const [ax, ay, az] = this.a;
     const [bx, by, bz] = this.b;
-    const travel = total / (UNIT_STATS[p.srcType].projectileSpeed * GAME_SPEED);
     if (look.line) {
       const arc = look.arc ?? 0;
       this.line({ ax, ay, az, bx, by, bz, arc, steps: arc ? 8 : 4, travel, seconds: look.line.seconds, width: look.line.width, alpha: look.line.alpha, col, age: 0 });
