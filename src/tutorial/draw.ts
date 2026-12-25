@@ -59,7 +59,7 @@ export function drawAnchors(ctx: CanvasRenderingContext2D, cam: Camera, anchors:
     if (a.kind === 'zone') drawZone(ctx, sx, sy, reach, col, time);
     else drawRing(ctx, sx, sy, reach, col, time, a.tone === 'danger');
     const top = sy - reach - 10;
-    if (top - 46 > SAFE.top) {
+    if (top - 46 > SAFE.top && !(a.kind === 'point' && a.below)) {
       drawChevron(ctx, sx, top - 6 - Math.abs(Math.sin(time * 4)) * 8, col);
       if (a.label) drawLabel(ctx, sx, top - 34, a.label, col, theme);
     } else if (a.label) {

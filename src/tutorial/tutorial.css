@@ -117,7 +117,8 @@ kbd.tut-key {
 .tut-recap svg { width: 20px; height: 20px; flex: none; color: var(--tut-accent); }
 .tut-recap .tut-mouse svg { width: 1.15em; height: 1.6em; }
 .tut-recap span:last-child { margin-left: auto; text-align: right; }
-.tut-goal { font: 600 17px/1.4 var(--tut-font); margin: 0 0 4px; }
+.tut-goal { font: 600 17px/1.4 var(--tut-font); margin: 0 0 4px; text-wrap: balance; }
+.tut-goal span { white-space: nowrap; }
 .tut-muted { color: var(--tut-muted); font-size: 14px; margin: 8px 0 0; text-wrap: balance; }
 .tut-actions { display: flex; gap: 12px; justify-content: center; margin-top: 16px; }
 .tut-btn {

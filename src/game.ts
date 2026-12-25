@@ -669,7 +669,7 @@ export class Game {
   /** True while somebody with their own army is on the human's side to see a signal. */
   get canSignal(): boolean {
     const w = this.world;
-    return !this.scenario && w.players.some((p) => p.alive && w.allied(p.id, this.human) && !this.mine(p.id));
+    return (!this.scenario || !!this.scenario.signals) && w.players.some((p) => p.alive && w.allied(p.id, this.human) && !this.mine(p.id));
   }
 
   /** What a signal on this spot most likely means: attack what is hostile there, defend what belongs to the team. */

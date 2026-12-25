@@ -140,18 +140,28 @@ export function spawnDefenders(w: World, tw: TutorialWorld): void {
   }
 }
 
-/** The partner's squad for the last push. It waits until sendPartner. */
+/** The partner's squad for the last push. */
 export function spawnPartner(w: World): void {
   const [sx, sy] = TUTORIAL.partnerSpawn;
   for (let i = 0; i < TUTORIAL.partnerSquad; i++) w.spawnUnit(PARTNER, UT.Trooper, sx + (i % 5) * 1.5, sy + Math.floor(i / 5) * 1.5);
 }
 
+function movePartner(w: World, x: number, y: number): void {
+  const units = w.units.filter((u) => u.alive && u.owner === PARTNER && u.type !== UT.Builder).map((u) => u.id);
+  w.issue({ t: 'move', player: PARTNER, units, x, y, attack: true });
+}
+
+/** The partner's squad comes and waits near the training bunker. After a signal it says so, as a partner in a match does. */
+export function bringPartner(w: World, tw: TutorialWorld, answer: boolean): void {
+  const b = w.structById(tw.enemyBunker);
+  if (b && answer) w.issue({ t: 'signal', player: PARTNER, kind: 'going', x: b.x, y: b.y });
+  movePartner(w, ...TUTORIAL.partnerMeet);
+}
+
 /** The partner attacks the training bunker, fighting its guards first. */
 export function sendPartner(w: World, tw: TutorialWorld): void {
   const b = w.structById(tw.enemyBunker);
-  if (!b?.alive) return;
-  const units = w.units.filter((u) => u.alive && u.owner === PARTNER && u.type !== UT.Builder).map((u) => u.id);
-  w.issue({ t: 'move', player: PARTNER, units, x: b.x - b.half - 3, y: b.y, attack: true });
+  if (b?.alive) movePartner(w, b.x - b.half - 3, b.y);
 }
 
 /** Puts a blue crystal at the tutorial spot. Returns its id. */

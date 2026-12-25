@@ -1,5 +1,5 @@
 import './controls.css';
-import { ACTIONS, actionFor, keyFor, keyLabel, onKeysChange, withKeys, type Place } from '../settings/keys';
+import { ACTIONS, ALT, actionFor, keyFor, keyLabel, onKeysChange, withKeys, type Place } from '../settings/keys';
 import { keyAt, onLayoutChange } from '../settings/layout';
 
 /** What is selected decides what most keys do, so the picture shows one of these at a time. */
@@ -14,7 +14,7 @@ const LAYERS: Record<Selected, { name: string; places: Place[]; left: string; ri
 
 /** Keys that always do the same thing and cannot be changed. */
 const FIXED: Record<string, [name: string, does: string]> = {
-  Escape: ['Esc', 'Menu'], CapsLock: ['', ''], ShiftLeft: ['Shift', 'Plan more steps'], ControlLeft: ['Ctrl', 'Make a group'], AltLeft: ['Alt', 'Show partner'],
+  Escape: ['Esc', 'Menu'], CapsLock: ['', ''], ShiftLeft: ['Shift', 'Plan more steps'], ControlLeft: ['Ctrl', 'Make a group'], AltLeft: [ALT, 'Show partner'],
 };
 
 /** The keyboard from the left: the place of each key, and how wide it is where that is not 1. The last ones only end the picture. */
@@ -35,7 +35,7 @@ const MORE: Array<[keys: string, does: string]> = [
   ['<b>Double-click</b>', 'Everyone of that kind in view'],
   ['<b>Right-click</b> your bunker', 'Go inside and shoot from there'],
   ['<b>Window edge</b>, small map', 'Move the camera'],
-  ['<kbd>Alt</kbd> and a click', 'Show your partner where'],
+  [`<kbd>${ALT}</kbd> and a click`, 'Show your partner where'],
 ];
 
 const MOUSE = `<svg viewBox="0 0 76 112" aria-hidden="true"><path class="kb-left" d="M36 3H30Q4 3 4 34v14h32z"/><path class="kb-right" d="M40 3h6q26 0 26 31v14H40z"/>

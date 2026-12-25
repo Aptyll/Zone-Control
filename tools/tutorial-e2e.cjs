@@ -208,9 +208,20 @@ const scale = Number(process.argv[4] || 1);
   await shot('nuke-result');
   const lost = await page.evaluate(() => window.game.scenario.director.mem.lostToNuke);
 
+  await waitStep('call');
+  const eb = await page.evaluate(() => { const s = window.game.world.structById(window.game.scenario.director.tw.enemyBunker); return [s.x, s.y]; });
+  await page.waitForTimeout(1300); // the tutorial glides the camera there
+  await shot('call');
+  [sx, sy] = await screenOf(...eb);
+  await page.keyboard.down('Alt');
+  await page.mouse.click(sx, sy);
+  await page.keyboard.up('Alt');
+  await waitDone(3000);
+  await page.waitForTimeout(600);
+  await shot('called');
+
   await waitStep('destroy');
   let pushed = false;
-  const eb = await page.evaluate(() => { const s = window.game.world.structById(window.game.scenario.director.tw.enemyBunker); return [s.x, s.y]; });
   await page.waitForTimeout(1200);
   await shot('destroy');
   await waitDone(120000, async () => {

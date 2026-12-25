@@ -768,7 +768,9 @@ export const TUTORIAL = {
   enemyBunkerHp: 6000, // low so the final push is quick
   defenders: 9, // Troopers guarding the training bunker in the last step
   squadTries: 3, // a squad that dies before its lesson is learned comes back this often
-  partnerSpawn: [58, 134] as const, // the partner's squad waits here for the last push
+  partnerSpawn: [22, 150] as const, // the partner's squad stands here, beside the partner's bunker, until it is called...
+  partnerMeet: [58, 134] as const, // ...and waits here for the last push
+  callHint: 9, // seconds without a signal until the lesson about it names another way
   partnerSquad: 14,
   partnerWait: 25, // the partner attacks by itself if the player takes longer than this
   nukeSpot: [88, 165] as const, // enemy squad for the nuke lesson: far enough that the blast misses the player's army

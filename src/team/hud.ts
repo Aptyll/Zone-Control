@@ -1,6 +1,7 @@
 import './team.css';
 import { TRADE } from '../config';
 import type { Game } from '../game';
+import { ALT } from '../settings/keys';
 import type { SignalKind } from '../sim/entities';
 import type { World } from '../sim/world';
 import { PartnerLine } from './line';
@@ -26,7 +27,7 @@ export class TeamHud {
   constructor(private g: Game, private readonly parent: HTMLElement) {
     this.signals.id = 'signals';
     this.signals.innerHTML = BUTTONS.map(([kind, title, text]) =>
-      `<button class="signal-badge" data-signal="${kind}" aria-label="${title}" data-tip="<b>${title}</b><br>${text}<br><span class='muted'>Quicker: hold <kbd>Alt</kbd> and click the spot</span>">${signalIcon(kind)}</button>`).join('');
+      `<button class="signal-badge" data-signal="${kind}" aria-label="${title}" data-tip="<b>${title}</b><br>${text}<br><span class='muted'>Quicker: hold <kbd>${ALT}</kbd> and click the spot</span>">${signalIcon(kind)}</button>`).join('');
     this.mates.id = 'mates';
     parent.append(this.signals, this.mates);
     this.wheel = new SignalWheel(parent);
@@ -59,7 +60,7 @@ export class TeamHud {
     for (const line of this.lines) line.update(dt);
     // the original announces this to everybody
     const trading = g.world.time >= TRADE.opensAt;
-    if (trading && this.trading === false && g.canSignal) g.hud?.notice('You can send minerals to your partner now', 'info');
+    if (trading && this.trading === false && g.canSignal && !g.scenario) g.hud?.notice('You can send minerals to your partner now', 'info');
     this.trading = trading;
     // without anything left to command, the tabs, the resources and the orders go away, and the panel has these buttons
     this.parent.classList.toggle('watching', g.fallen && !g.scenario);
