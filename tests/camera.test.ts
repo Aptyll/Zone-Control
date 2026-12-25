@@ -117,7 +117,7 @@ describe('Camera framing', () => {
 });
 
 describe('wheel', () => {
-  const n = (deltaY: number, deltaMode = 0, ctrlKey = false) => wheelNotches({ deltaY, deltaMode, ctrlKey });
+  const n = (deltaY: number, deltaMode = 0, ctrlKey = false) => wheelNotches({ deltaX: 0, deltaY, deltaMode, ctrlKey, shiftKey: false });
   it('counts one notch of a mouse as about one step on every system', () => {
     expect(n(-100)).toBe(1); // Chrome on Windows
     expect(n(120)).toBeCloseTo(-1.2); // Chrome on Linux
@@ -129,6 +129,10 @@ describe('wheel', () => {
     expect(n(-4)).toBeCloseTo(0.04);
     expect(n(2.5)).toBeCloseTo(-0.025);
     expect(n(-2, 0, true)).toBeCloseTo(0.2); // a pinch
+  });
+  it('still zooms with Shift, which makes the browser scroll sideways', () => {
+    expect(wheelNotches({ deltaX: -100, deltaY: 0, deltaMode: 0, ctrlKey: false, shiftKey: true })).toBe(1);
+    expect(wheelNotches({ deltaX: -100, deltaY: 0, deltaMode: 0, ctrlKey: false, shiftKey: false })).toBeCloseTo(0);
   });
   it('never jumps far in one event', () => {
     expect(n(-5000)).toBe(3);

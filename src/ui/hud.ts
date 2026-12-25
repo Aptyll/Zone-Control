@@ -464,7 +464,7 @@ export class Hud {
     else if (m.kind === 'build') bar.innerHTML = `<b>Place ${STRUCT_STATS[m.struct].name}:</b> left-click a valid spot (green). Shift-click to place several. <span class="muted">Right-click or Esc to cancel</span>`;
     else if (m.kind === 'patrol') bar.innerHTML = '<b>Patrol:</b> left-click the ground. They walk there and back and fight anything on the way. <span class="muted">Right-click or Esc to cancel</span>';
     else if (m.kind === 'load') bar.innerHTML = '<b>Load:</b> left-click a soldier to send it into the bunker. <span class="muted">Right-click or Esc to cancel</span>';
-    else if (m.kind === 'repair') bar.innerHTML = '<b>Repair:</b> left-click one of your buildings or Howitzers. <span class="muted">Right-click or Esc to cancel</span>';
+    else if (m.kind === 'repair') bar.innerHTML = '<b>Repair:</b> left-click one of your buildings or Howitzers. Shift-click for several. <span class="muted">Right-click or Esc to cancel</span>';
     else if (m.kind === 'nuke') bar.innerHTML = `<b>Nuke:</b> left-click a target. ${NUKE.warning > 0 ? `${NUKE.warning}s warning, hits` : 'Hits'} <b>everything</b> in the circle, your own side too. <span class="muted">Right-click or Esc to cancel</span>`;
     if (m.kind === 'nuke' || m.kind === 'build') {
       bar.insertAdjacentHTML('beforeend', '<strong class="why"></strong>');
@@ -556,6 +556,11 @@ export class Hud {
     const view = this.card.view();
     if (view === 'army') return this.g.selectedHowitzers().length === this.g.selection.size ? 'howitzers' : 'army';
     return view === 'bunker' ? 'bunkers' : view === 'builder' || view === 'upgrades' ? view : null;
+  }
+
+  /** The console shows what the player just did in the next frame, not with the next look at the match. */
+  redraw(): void {
+    this.stale = true;
   }
 
   onSelectionChange(): void {
