@@ -22,11 +22,11 @@ The HUD is made of the same things as the arena floor: satin gray plates, dark s
 
 ## Scoreboard
 
-Names and one score at the top right, best first, in each player's color, straight on the battlefield without a panel. With partners, every team has a line with its corner and total. What the score counts and how the original shows it: [original-reference.md](../design/original-reference.md#scoreboard).
+Names and one score at the top right, best first, in each player's color, straight on the battlefield with nothing behind it: no panel, no shade, no title (Noah, 2026-12-25). With partners, every team has a line with its corner and total. What the score counts and how the original shows it: [original-reference.md](../design/original-reference.md#scoreboard).
 
-- A small button minimizes it to an icon, and Tab does the same. The choice is remembered for the next match.
+- A small button left of the first name minimizes it to an icon in the corner, and Tab does the same. Its tooltip says what the score counts. The choice is remembered for the next match.
 - In a mixed selection Tab steps through the kinds of units instead, and holding it shows a minimized board until it is let go.
-- Clicks go through the list to the battlefield. Only its buttons, and the word Score with its explanation, catch the mouse.
+- Clicks go through the list to the battlefield. Only its buttons catch the mouse.
 - It sits under the resource display. `--res-h` in `style.css` is the height of that.
 
 ## Signals and the partner
