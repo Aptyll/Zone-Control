@@ -176,7 +176,7 @@ describe('why a fight was lost', () => {
     squad(u, 0, 14, X - 40, Y); // the rest of the army is not in this fight
     charge(u, squad(u, 1, 30, X - 12, Y, UT.Sniper), FAR, Y);
     const said = battle(u, front, squad(u, 2, 24, FAR, Y));
-    expect(said.filter((t) => !t.startsWith('Your army of'))).toEqual([]);
+    expect(said.filter((t) => !t.includes('enemies died too'))).toEqual([]);
   });
 
   it('says the same thing only a few times in a match', () => {

@@ -52,6 +52,7 @@ describe('a computer player and its army', () => {
 
   it('on Easy sends a group to the middle, where a beginner looks for a fight, and keeps the rest at home', () => {
     const w = field();
+    w.tick = AI.easy.early.until * SIM_HZ;
     const ai = new AIController(0, 'easy');
     squad(w, 0, 36, 60, 160);
     const there = () => soldiers(w, 0).filter((u) => distance([u.x, u.y], center) < 30);
@@ -65,6 +66,33 @@ describe('a computer player and its army', () => {
     play(w, ai, AI.easy.wavePause / 2 + 40);
     expect(there().length).toBeGreaterThanOrEqual(AI.easy.attackWave - 1); // one of them may be picking up a crystal
     expect(there().length).toBeLessThanOrEqual(AI.easy.attackWave);
+  });
+
+  it('on Easy, early in a match in pairs, nearly everybody goes to the middle and nobody comes back for a bunker', () => {
+    const raid = (seconds: number, fallen = false) => {
+      const w = field();
+      if (fallen) {
+        w.players[4].isAI = false; // a person, whose partner has destroyed something
+        w.players[5].stats.structuresDestroyed = 1;
+      }
+      w.tick = seconds * SIM_HZ;
+      const ai = new AIController(0, 'easy');
+      squad(w, 0, 44, 60, 160);
+      play(w, ai, 40);
+      const there = () => soldiers(w, 0).filter((u) => distance([u.x, u.y], center) < 30).length;
+      const before = there();
+      const home = w.structures.find((s) => s.owner === 0 && s.type === ST.Bunker)!;
+      squad(w, 2, 30, home.x + 10, home.y - 20);
+      play(w, ai, 20);
+      return [before, there()];
+    };
+    const [out, still] = raid(0);
+    expect(out).toBeGreaterThanOrEqual(AI.easy.early.attackWave - 1);
+    expect(still).toBeGreaterThan(out * 0.8);
+    const [later, left] = raid(AI.easy.early.until);
+    expect(later).toBeLessThanOrEqual(AI.easy.attackWave);
+    expect(left).toBeLessThan(later * 0.5);
+    expect(raid(0, true)[0]).toBeLessThanOrEqual(AI.easy.attackWave);
   });
 
   it('leaves a fight it cannot win while most of the army is alive, but stays when its partner makes it even', () => {

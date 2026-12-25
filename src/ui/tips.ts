@@ -1,12 +1,14 @@
-import { COACH, CRYSTALS, NUKE, ST, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TIPS, TRADE, UPGRADES, UT, type StructType } from '../config';
+import { AI, COACH, CRYSTALS, NUKE, ST, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TIPS, TRADE, UPGRADES, UT, type StructType } from '../config';
 import { ALT, buildKey } from '../settings/keys';
-import type { SimEvent } from '../sim/entities';
+import type { SimEvent, Structure } from '../sim/entities';
 import type { World } from '../sim/world';
 import { FightWatch } from './coach';
 
 /** What the tips need to know about the game around the simulation. Tests pass a fake. */
 export interface TipHost {
   readonly human: number;
+  /** The computer players are on Easy, where an early attack on a bunker works (`AI.easy.early`). */
+  readonly easy?: boolean;
   name(player: number): string;
   /** Soldiers in the current selection. */
   selected(): number;
@@ -76,6 +78,23 @@ function crowd(c: TipCtx): { x: number; y: number } | null {
   return null;
 }
 
+/** Whether this player has a real group of soldiers at a building. */
+const isAt = (c: TipCtx, player: number, s: Structure): boolean =>
+  c.w.units.filter((u) => u.alive && u.owner === player && u.type !== UT.Builder && Math.hypot(u.x - s.x, u.y - s.y) < TIPS.atRadius).length >= TIPS.atLeast;
+/** The enemy bunkers the player knows about. */
+const knownBunkers = (c: TipCtx) => c.w.structures.filter((s) => s.alive && s.type === ST.Bunker && !c.w.allied(s.owner, c.me) && c.w.structVisibilityFor(c.me, s) > 0);
+/** The partner could still be called to a known enemy bunker, and is not at one already. */
+const partnerAway = (c: TipCtx) => { const all = knownBunkers(c); return all.length > 0 && c.w.partners(c.me).some((p) => p.alive && !all.some((s) => isAt(c, p.id, s))); };
+const attacking = (c: TipCtx) => knownBunkers(c).some((s) => isAt(c, c.me, s));
+
+/** The enemy start bunker closest to the player's own. Where everybody starts is no secret. */
+function nearestBunker(c: TipCtx): Structure | null {
+  const home = c.w.structures.find((s) => s.alive && s.owner === c.me && s.type === ST.Bunker);
+  const far = (s: Structure) => Math.hypot(s.x - home!.x, s.y - home!.y);
+  const foes = c.w.structures.filter((s) => s.alive && s.type === ST.Bunker && !c.w.allied(s.owner, c.me) && s.id < c.w.players.length);
+  return home ? foes.sort((a, b) => far(a) - far(b))[0] ?? null : null;
+}
+
 /** The crystal closest to home that the player can see. */
 const crystal = (c: TipCtx) => c.w.crystals.find((k) => c.w.fog.isVisible(c.me, k.x, k.y));
 
@@ -93,7 +112,7 @@ export const TIP_LIST: TipDef[] = [
   {
     id: 'focus', urgent: true, seconds: 14, glow: '#cmdcard[data-view="army"] [data-key="A"]',
     ready: (c) => c.just('focus'), done: () => false,
-    text: () => 'You clicked the bunker itself, so they shoot <b>only the bunker</b> and ignore enemy soldiers. {attack} and a click on the <b>ground beside it</b> fights the soldiers first.',
+    text: () => 'You clicked the bunker itself, so they shoot <b>only the bunker</b> and ignore enemy soldiers. {attack} and a click on the <b>ground right beside it</b> fights the soldiers first.',
   },
   {
     id: 'army', basic: true, seconds: 60,
@@ -123,18 +142,24 @@ export const TIP_LIST: TipDef[] = [
   },
   {
     id: 'plan', seconds: 16,
-    ready: (c) => c.w.time >= TIPS.planAt && c.w.time < TIPS.planUntil && c.w.players[c.me].bunkerCount < 2, done: () => false,
+    ready: (c) => !c.host.easy && c.w.time >= TIPS.planAt && c.w.time < TIPS.planUntil && c.w.players[c.me].bunkerCount < 2, done: () => false,
     text: () => 'Enemy corners hold out against a first army. Fight around the <b>middle</b> for now: every kill pays minerals, and those buy upgrades and a second bunker.',
   },
   {
     id: 'nuke', seconds: 20,
     ready: (c) => c.w.time >= TIPS.nukeFrom && c.w.players[c.me].nukes > 0 && !!crowd(c), done: (c) => c.did('nuke'), glow: '[data-tab="3"], #cmdcard[data-view="builder"] [data-key="N"]',
     pings: (c) => { const k = crowd(c); return k ? [{ ...k, color: '#ff4a5a' }] : []; },
-    text: () => 'A big enemy crowd, flashing on the map. You have <b>one nuke</b>: press {builder}, {nuke}, then left-click them. Your Builder has to walk close.',
+    text: () => 'A big enemy crowd, flashing on the map. You have <b>one nuke</b>: press {builder}, {nuke}, then left-click them. Your Builder has to walk close, and it hits your own side too.',
+  },
+  {
+    id: 'first', seconds: 30, glow: '#minimap-wrap',
+    ready: (c) => !!c.host.easy && c.w.time < AI.easy.early.until && full(c) && !attacking(c), still: (c) => !attacking(c) && army(c) >= c.w.players[c.me].supplyCap * TIPS.gatherBelow, done: (c) => c.did('bunkerFell'),
+    pings: (c) => { const b = nearestBunker(c); return b ? [{ x: b.x, y: b.y, color: '#ff4a5a' }] : []; },
+    text: () => 'Your army is full, so go and get the <b>enemy bunker</b> flashing on the map. Many of its soldiers are away in the middle. Press {army}, {attack}, then click right beside it, and stay until it falls.',
   },
   {
     id: 'full', seconds: 25,
-    ready: full, still: nearlyFull, done: (c) => !full(c) && c.just('loss1'), glow: '#supply',
+    ready: (c) => full(c) && !attacking(c), still: (c) => nearlyFull(c) && !attacking(c), done: (c) => !full(c) && c.just('loss1'), glow: '#supply',
     text: (c) => `Your army is full: <b>${c.w.players[c.me].supplyUsed} of ${c.w.players[c.me].supplyCap}</b>. Your bunker waits until there is room, and lost soldiers come back free. Go and fight!`,
   },
   {
@@ -144,16 +169,15 @@ export const TIP_LIST: TipDef[] = [
   },
   {
     id: 'signal', seconds: 25, glow: '#signals',
-    ready: (c) => c.w.partners(c.me).some((p) => p.alive) && army(c) >= c.w.players[c.me].supplyCap * TIPS.gatherBelow
-      && c.w.structures.some((s) => s.alive && s.type === ST.Bunker && !c.w.allied(s.owner, c.me) && c.w.structVisibilityFor(c.me, s) > 0),
+    ready: (c) => army(c) >= c.w.players[c.me].supplyCap * TIPS.gatherBelow && partnerAway(c), still: partnerAway,
     done: (c) => c.did('signal'),
     text: (c) => `You found an enemy bunker. Hold <kbd>${ALT}</kbd> and click it to call <b>${c.host.name(c.w.partners(c.me)[0].id)}</b> there. Wait until that army arrives, then attack together.`,
   },
   {
     id: 'stuck', seconds: 20, label: 'Try another plan',
-    ready: (c) => c.losses >= COACH.stuckAfter, done: () => false,
+    ready: (c) => c.losses >= COACH.stuckAfter && !attacking(c), done: () => false,
     text: (c) => (c.w.players[c.me].bunkerCount < 2
-      ? `The same attack will not get better. Keep everyone home and save <b>${BUNKER} minerals</b> for a second bunker, so a bigger army.`
+      ? `The same attack will not get better. Keep everyone home and save <b>${BUNKER} minerals</b> for a second bunker, so that new soldiers come twice as fast.`
       : 'The same attack will not get better. Wait until your army is full, then strike while that team is busy with somebody else.')
       + (c.w.partners(c.me).some((p) => p.alive) ? ' Go when your partner goes.' : ''),
   },
@@ -166,7 +190,7 @@ export const TIP_LIST: TipDef[] = [
   {
     id: 'again', seconds: 14, glow: '[data-tab="1"]',
     ready: (c) => c.did('attack') && c.host.selected() > 0 && army(c) - c.host.selected() >= TIPS.leftBehind, done: (c) => c.just('army'),
-    text: (c) => `<b>${army(c) - c.host.selected()} new soldiers</b> are not in your group. Press {army} again before each attack to take everyone.`,
+    text: (c) => `<b>${army(c) - c.host.selected()} soldiers</b> are not in your group. Press {army} again before each attack to take everyone.`,
   },
   {
     id: 'rally', basic: true, seconds: 25,
@@ -181,7 +205,7 @@ export const TIP_LIST: TipDef[] = [
   {
     id: 'save', seconds: 14,
     ready: (c) => c.w.players[c.me].bunkerCount < 2 && (soldierLevels(c) >= TIPS.saveAfterLevels || (c.w.time >= TIPS.saveAt && soldierLevels(c) > 0)), done: (c) => c.did('bunker'), glow: '#resources',
-    text: () => `Good upgrades. Now save up <b>${BUNKER} minerals</b> for a second bunker: more soldiers, a bigger army, and you are not out if one falls.`,
+    text: () => `Good upgrades. Now save up <b>${BUNKER} minerals</b> for a second bunker: new soldiers come twice as fast, and you are not out if one falls.`,
   },
   {
     id: 'levels', seconds: 30, glow: '[data-tab="4"], #cmdcard [data-up="weapons"], #cmdcard [data-up="armor"]',
@@ -274,6 +298,7 @@ export class TipEngine {
     else if (ev.t === 'nukeBlast' && ev.owner === me) this.onAction('nuke');
     else if (ev.t === 'underAttack' && ev.owner === me) this.onAction('attacked');
     else if (ev.t === 'structOrder' && ev.owner === me && ev.order === 'elite') this.onAction('elite');
+    else if (ev.t === 'structDeath' && ev.type === ST.Bunker && ev.killer >= 0 && w.allied(ev.killer, me) && !w.allied(ev.owner, me)) this.onAction('bunkerFell');
     else if (ev.t === 'gift' && ev.to === me) this.onAction('gift');
     else if (ev.t === 'death' && ev.owner === me && ev.type !== UT.Builder) this.onAction('loss1');
   }

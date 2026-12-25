@@ -181,7 +181,7 @@ export class FightWatch {
     if (!nuked && w.time < this.quietUntil) return null; // a nuke always gets its line
     if (fair && !nuked && !wiped) return null;
     const why: [Cause, string] | null = fair && !nuked
-      ? ['even', `Your army of ${f.lost} is gone, but ${f.kills} enemies died too. New soldiers are already on the way: wait until you have a full army again.`]
+      ? ['even', `You lost ${f.lost} soldiers there, but ${f.kills} enemies died too. New soldiers are already on the way: wait until you have a full army again.`]
       : this.explain(w, f);
     if (!why || (this.said.get(why[0]) ?? 0) >= COACH.sayTimes) return null;
     this.said.set(why[0], (this.said.get(why[0]) ?? 0) + 1);
@@ -270,7 +270,7 @@ export class FightWatch {
       return ['bunker', `${lost} next to ${this.name(bunker.owner)}'s bunker, where <b>fresh enemies</b> keep coming out: ${guns}. ${full ? 'Strike while they fight somebody else.' : 'Come back with a full army.'}`];
     }
     return full
-      ? ['few', `${lost}: ${guns}. Go where fewer enemies stand, or build another bunker for a bigger army.`]
+      ? ['few', `${lost}: ${guns}. Go where fewer enemies stand, or build another bunker, so that new soldiers come faster.`]
       : ['small', `${lost}: ${guns}. Wait until your army is full, then attack with everyone at once.`];
   }
 
