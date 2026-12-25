@@ -63,18 +63,18 @@ Built in `src/menu/` ([menus.md](menus.md)).
 | Another nuke (`buynuke`) | The first one is used, and there are enough minerals | It is bought |
 | Esc opens the menu | 0:40, when nothing else needs saying | The menu was opened |
 
-**Why did I lose those soldiers?** (`FightWatch` in `src/ui/coach.ts`, numbers in `COACH`.) After a fight that went badly, one sentence says what decided it and one thing to do about it. The reason is in bold, so a glance is enough.
+**Why did I lose those soldiers?** (`FightWatch` in `src/ui/coach.ts`, numbers in `COACH`.) After a fight that went badly, a heading says what happened, and the line under it what decided it and one thing to do about it.
 
 First come the causes anybody would point at: a nuke, your own nuke, a Howitzer or a turret that did at least half of the killing, soldiers that walked, soldiers that shot only a building. Otherwise it counts, from the shots, the two things that decide a fight ([balance-testing.md](balance-testing.md#what-decides-a-real-fight)): how many soldiers of each side were shooting at the same time, and how good each of them was. It names the bigger one.
 
 | It says | When | What it suggests |
 | --- | --- | --- |
-| "about 24 enemies were shooting at the same time, but only 13 on your side" | More enemies fought | Wait for a full army. With a full army: go with the partner, go where fewer enemies stand, or build another bunker |
+| "About 24 enemies were shooting at the same time, but only 13 on your side" | More enemies fought | Wait for a full army. With a full army: go with the partner, go where fewer enemies stand, or build another bunker |
 | "between two teams" | A second team did at least a quarter of the shooting | Let them fight each other first |
-| "at home" | Next to a bunker of the player's side | A Sentry Turret, with its price and keys |
-| "one after another: never more than 8 of them were in the fight at once" | At most 40% of the player's soldiers were ever there together | Gather first |
-| "where fresh enemies keep coming out" | Next to an enemy bunker | A full army, or strike while they are busy |
-| "stronger ones: 10 of Crimson's Brutes fight like 14 of your Troopers" | Better soldiers | The tile for that soldier, an elite bunker, or Weapons and Armor, whichever makes the most difference |
+| "at home" | Next to a bunker of the player's side | A Sentry Turret, with its keys |
+| "who came one after another", "never more than 8 of them were in the fight at once" | At most 40% of the player's soldiers were ever there together | Gather first |
+| "at Crimson's bunker", "new ones keep coming out" | Next to an enemy bunker | A full army, or strike while they are busy |
+| "to stronger ones", "10 of Crimson's Brutes fight like 14 of your Troopers" | Better soldiers | The tile for that soldier, an elite bunker, or Weapons and Armor, whichever makes the most difference |
 
 It uses only what the player's side could see, so it never leaks what the fog hides. It says nothing when neither cause is clear, and names each cause at most twice in a match (`sayTimes`). **[Measured]** 2026-12-25, 12 matches of the scripted beginner (`tools/beginner.ts` plays the same way): checked against all shots around the place, it names the bigger cause in 78 of 90 sentences. The rule of thumb before it, which counted soldiers standing near the first one to die, did in 60 of 150, and gave the same advice up to nine times in a match. Its numbers were set again for [the front row](movement.md#the-front-row): in two matches of computer players it names a cause for 85% of the badly lost fights, and it is the bigger one in 78% of them (75% and 69% before). Whether the advice helps people is not tested yet.
 
@@ -87,6 +87,9 @@ It uses only what the player's side could see, so it never leaks what the fog hi
 Rules for tips:
 
 - At most one on screen. An urgent one takes the place of a calmer one, which can come back.
+- A picture of what it is about stands in front (`about`), so that a tip can be guessed before it is read. An enemy's bunker has an enemy's color.
+- At most 125 letters, which is two lines. A test checks it. Only the explanation of a lost fight may have three, because the player has a quiet moment then. Until 2026-12-25 many tips had three or four, and nobody reads that in a fight.
+- A tip that is no longer true goes away (`still`): "You have minerals to spend" once they are spent.
 - Never over the minimap, the selection panel, the command grid or the center of the screen.
 - Name keys with the tokens from `src/settings/keys.ts`, so they follow the player's own hotkeys.
 

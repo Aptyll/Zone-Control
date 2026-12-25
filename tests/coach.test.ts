@@ -66,7 +66,7 @@ function report(w: World, kill: () => void): string | null {
   return text;
 }
 
-/** The two numbers in "about 24 enemies were shooting at the same time, but only 13 on your side". */
+/** The two numbers in "About 24 enemies were shooting at the same time, but only 13 on your side". */
 const guns = (text: string) => [...text.matchAll(/<b>(\d+)<\/b>/g)].map((m) => Number(m[1]));
 
 describe('why a fight was lost', () => {
@@ -99,14 +99,14 @@ describe('why a fight was lost', () => {
     for (const [ev, word] of [[shot, 'Howitzer'], [{ ...shot, type: UT.Trooper, splash: 0, turret: true, unit: -1 } as SimEvent, 'Sentry Turret']] as const) {
       const w = board();
       const mine = squad(w, 0, 14, 70, 100);
-      expect(report(w, () => { w.events.push(ev); mine.slice(0, 12).forEach((u) => w.killUnit(u, 2)); })).toContain(`A <b>${word}</b> killed 12`);
+      expect(report(w, () => { w.events.push(ev); mine.slice(0, 12).forEach((u) => w.killUnit(u, 2)); })).toContain(`A ${word} killed 12`);
     }
   });
 
   it('counts how many were shooting at the same time when there were more enemies', () => {
     const w = board();
     const [text, ...more] = battle(w, squad(w, 0, 20, X, Y), squad(w, 2, 34, FAR, Y));
-    expect(text).toMatch(/^You lost 20 soldiers: .* were shooting at the same time, but only .* on your side\. Wait until your army is full/);
+    expect(text).toMatch(/^<strong>You lost 20 soldiers<\/strong> About .* were shooting at the same time, but only .* on your side\. Wait until your army is full/);
     const [foes, ours] = guns(text);
     expect(foes).toBeGreaterThan(ours * COACH.clear);
     expect(foes).toBeLessThanOrEqual(34);
@@ -155,14 +155,14 @@ describe('why a fight was lost', () => {
     const home = w.structures.find((s) => s.owner === 0 && s.type === ST.Bunker)!;
     squad(w, 0, 15, home.x + 8, home.y - 4);
     charge(w, squad(w, 2, 34, home.x + 26, home.y - 6), home.x + 8, home.y);
-    expect(watch(w, 25)[0]).toMatch(/at home: .*Sentry Turret/);
+    expect(watch(w, 25)[0]).toMatch(/at home<.*Sentry Turret/);
   });
 
   it('explains an army that is gone after an even fight', () => {
     const w = board();
     const ours = squad(w, 0, 14, 70, 100);
     const theirs = squad(w, 2, 14, 74, 106);
-    expect(report(w, () => ours.forEach((u, i) => { w.killUnit(u, 2); w.killUnit(theirs[i], 0); }))).toContain('but 14 enemies died too');
+    expect(report(w, () => ours.forEach((u, i) => { w.killUnit(u, 2); w.killUnit(theirs[i], 0); }))).toContain('14 enemies died too');
   });
 
   it('says nothing about a small fight or one that was won, also when the partner did the killing', () => {

@@ -25,6 +25,7 @@ export class Bought {
     let line = this.lines.get(id);
     if (!line) {
       const root = document.createElement('div');
+      root.className = 'slab';
       root.innerHTML = `${icon(id as IconName)}<span>${def.name}</span><b></b>`;
       line = { root, level: root.querySelector('b')!, timers: [] };
       this.lines.set(id, line);

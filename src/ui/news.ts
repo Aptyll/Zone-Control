@@ -1,16 +1,19 @@
-import type { StructType, UnitType } from '../config';
+import { ST, type StructType, type UnitType } from '../config';
 import { TEAM_HUD as TEAM } from '../render/palette';
+import type { Structure } from '../sim/entities';
 import { icon, type IconName } from './icons';
 import { markRead, timesRead } from './learned';
-import { text as setText } from './parts';
-import { picture, structPicture, unitPicture, type PictureName } from './portraits';
+import { cutCorners, text as setText } from './parts';
+import { picture, showsSoldier, structPicture, unitPicture, type PictureName } from './portraits';
 import './news.css';
 
 export type NoticeKind = 'info' | 'good' | 'warn' | 'bad' | 'big';
 
 /** What a message is about, in its owner's color. It stands in front of the words, so most messages need no reading. */
-export type Face = { picture: PictureName; color: string } | { icon: IconName; color: string } | { player: string };
-export const aboutBuilding = (type: StructType, owner: number, elite = false): Face => ({ picture: structPicture(type, elite), color: TEAM[owner] });
+export type Face = { picture: PictureName; color: string; ring?: number } | { icon: IconName; color: string } | { player: string };
+export const aboutBuilding = (type: StructType, owner: number): Face => ({ picture: structPicture(type), color: TEAM[owner] });
+/** One that stands: a bunker has the sign of its soldiers on the roof. */
+export const aboutStructure = (s: Structure): Face => ({ picture: structPicture(s.type, s.elite), color: TEAM[s.owner], ring: s.type === ST.Bunker ? s.ring : -1 });
 export const aboutSoldier = (type: UnitType, owner: number): Face => ({ picture: unitPicture(type), color: TEAM[owner] });
 export const aboutPlayer = (id: number): Face => ({ player: TEAM[id] });
 export const sign = (name: IconName, color: string): Face => ({ icon: name, color });
@@ -26,22 +29,26 @@ export interface About {
   at?: Place;
 }
 
-/** Pictures are this wide, in HUD pixels. */
-const FACE = 42;
+/** Pictures of messages and of tips are this wide, in HUD pixels: at least as wide as their place in the style files. */
+const FACE = { news: 60, soldier: 106, building: 80 };
 /** Real seconds a message stays. Trouble in a place that the player has not looked at since is told for longer. */
-const STAY = { normal: 3.4, big: 4.7, trouble: 6.5, fade: 0.5 };
+const STAY = { normal: 3.4, big: 4.7, trouble: 6.5, fade: 0.4 };
 /** More would hide the battlefield. */
-const MOST = 3;
+const MOST = 2;
 
-function drawFace(face: Face, size = FACE): Element {
-  let e: HTMLElement;
-  if ('picture' in face) e = picture(face.picture, face.color, size);
-  else {
-    e = document.createElement('span');
-    if ('icon' in face) e.innerHTML = icon(face.icon);
-    e.style.color = 'icon' in face ? face.color : face.player;
+export function drawFace(face: Face, size = FACE.news): Element {
+  const e = document.createElement('span');
+  e.className = 'notice-face';
+  if ('picture' in face) {
+    e.dataset.of = showsSoldier(face.picture) ? 'soldier' : 'building';
+    e.append(picture(face.picture, face.color, size, face.ring));
+  } else if ('icon' in face) {
+    e.style.color = face.color;
+    e.innerHTML = icon(face.icon);
+  } else {
+    e.style.color = face.player;
+    e.innerHTML = '<i></i>';
   }
-  e.className = `notice-face${'player' in face ? ' player' : ''}`;
   return e;
 }
 
@@ -52,14 +59,16 @@ export class Message {
   unseen: Place[] = [];
   private times = 0;
   private toldAt = 0;
+  private words = document.createElement('p');
   private count = document.createElement('b');
   private key = document.createElement('kbd');
   private timers: number[] = [];
 
   constructor(readonly text: string, readonly kind: NoticeKind, face?: Face) {
-    this.root.className = `notice ${kind}`;
+    this.root.className = `notice slab ${kind}`;
     if (face) this.root.append(drawFace(face));
-    this.root.append(text, this.count, this.key);
+    this.words.textContent = text;
+    this.root.append(this.words, this.count, this.key);
   }
 
   /** Something is wrong in a place that the player has not looked at. */
@@ -142,6 +151,7 @@ export class News {
   answer(text: string, kind: NoticeKind): void {
     if (this.reply && !this.reply.gone && this.reply.text === text) return this.reply.stay();
     this.reply = new Message(text, kind);
+    cutCorners(this.reply.root, 'tl tr br bl');
     this.reply.stay();
     this.low.replaceChildren(this.reply.root);
   }
@@ -181,6 +191,10 @@ export class OrderPrompt {
   private why = document.createElement('strong');
 
   constructor(private root: HTMLElement) {
+    for (const e of [this.words, this.why]) {
+      e.className = 'slab';
+      cutCorners(e, 'tl tr br bl');
+    }
     root.append(this.words, this.why);
   }
 
@@ -190,7 +204,7 @@ export class OrderPrompt {
     if (p && help && timesRead(p.id) < READ) {
       markRead(p.id);
       this.words.innerHTML = `<b>${p.name}</b><span>${p.text}</span><small><kbd>Esc</kbd> cancels</small>`;
-      this.words.prepend(drawFace(p.face, 34));
+      this.words.prepend(drawFace(p.face));
     }
     this.warn('');
   }
@@ -200,4 +214,17 @@ export class OrderPrompt {
     setText(this.why, why);
     this.root.classList.toggle('hidden', !this.words.childNodes.length && !why);
   }
+}
+
+/** A tip: its picture, a heading if it has one, and the words. */
+export function drawTip(face: Face, label: string | undefined, html: string): Node[] {
+  const words = document.createElement('p');
+  // keys to press one after the other stay on one line
+  words.innerHTML = html.replace(/<kbd>[^<]*<\/kbd>(?:, <kbd>[^<]*<\/kbd>)+/g, '<span class="tip-keys">$&</span>');
+  if (label) {
+    const head = document.createElement('strong');
+    head.textContent = label;
+    words.prepend(head);
+  }
+  return [drawFace(face, 'picture' in face && showsSoldier(face.picture) ? FACE.soldier : FACE.building), words];
 }

@@ -8,6 +8,7 @@ const args = process.argv.slice(2);
 const url = new URL(gameUrl(args[0]?.startsWith('http') ? args.shift() : undefined));
 url.searchParams.set('autostart', 'normal');
 url.searchParams.set('nofog', '');
+if (!url.searchParams.has('quality')) url.searchParams.set('quality', 'high'); // or a busy computer brings up a message about it
 
 let failed = 0;
 const check = (name, ok, got) => {

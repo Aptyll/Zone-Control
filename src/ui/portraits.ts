@@ -17,6 +17,8 @@ const UNITS: Record<UnitType, PictureName> = {
 const STRUCTS: Record<StructType, PictureName> = {
   [ST.Bunker]: 'bunker', [ST.Depot]: 'depot', [ST.Sensor]: 'sensor', [ST.Shield]: 'shield', [ST.Turret]: 'turret', [ST.GunSite]: 'howitzer',
 };
+/** Soldiers look out of the upper half of their pictures, buildings stand in the lower. */
+export const showsSoldier = (name: PictureName): boolean => FOLDERS[name] === 'units';
 export const unitPicture = (type: UnitType): PictureName => UNITS[type];
 export const structPicture = (type: StructType, elite = false): PictureName => (elite && type === ST.Bunker ? 'elite' : STRUCTS[type]);
 
