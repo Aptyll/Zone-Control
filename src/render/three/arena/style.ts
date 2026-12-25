@@ -6,6 +6,8 @@ import { UT } from '../../../config';
  */
 export const ARENA = {
   background: '#050609',
+  /** The horizon, where the floor ends when it is seen from low down. */
+  haze: '#161e29',
   exposure: 1.0,
   sun: { from: [-0.62, 1, 0.42] as [number, number, number], color: '#f1f5ff', intensity: 2.7 },
   /** Even studio light that fills the shadows and gives metal something to reflect. */

@@ -68,7 +68,7 @@ const { chromium } = require('playwright');
   check('the match is still there after a refresh', (await text('.last-match b')) === 'Victory' && (await text('.menu-player b')) === 'Robin');
   await shot('3-play-page');
   await page.click('.menu-player');
-  check('the history has one match', (await count('.match-row')) === 1 && (await text('.me-facts dd')) === '1');
+  check('the history has one match', (await count('.history-row')) === 1 && (await text('.me-facts dd')) === '1');
   await page.close();
 
   // ---------------------------------------------------------------- somebody who has played a lot
@@ -77,18 +77,18 @@ const { chromium } = require('playwright');
     await page.click('.menu-player');
     const all = await page.evaluate(() => JSON.parse(localStorage.getItem('zc-matches')));
     await shot('4-matches');
-    check('the newest 25 matches come first', (await count('.match-row')) === Math.min(25, all.length));
+    check('the newest 25 matches come first', (await count('.history-row')) === Math.min(25, all.length));
     if (all.length > 25) {
       await page.click('.profile-main > .ghost-btn');
-      check('and the others on request', (await count('.match-row')) === Math.min(50, all.length));
+      check('and the others on request', (await count('.history-row')) === Math.min(50, all.length));
     }
     await page.click('[data-v="ffa"]');
     await page.click('[data-v="won"]');
     const fits = all.filter((m) => m.mode === 'ffa' && m.result === 'won').length;
-    check('the choices filter the list', (await count('.match-row')) === fits, { rows: await count('.match-row'), fits });
+    check('the choices filter the list', (await count('.history-row')) === fits, { rows: await count('.history-row'), fits });
     await page.click('[data-v="all"] >> nth=0');
     await page.click('[data-v="all"] >> nth=1');
-    const row = page.locator('.match-row').nth(12);
+    const row = page.locator('.history-row').nth(12);
     await row.scrollIntoViewIfNeeded();
     const before = await page.evaluate(() => document.querySelector('#menu main').scrollTop);
     await row.click();
@@ -126,7 +126,7 @@ const { chromium } = require('playwright');
     check('another file is refused', (await count('.copy-card .pic')) === 0);
     await pick('.copy-card .big-btn', file);
     await page.waitForSelector('.copy-card .pic');
-    check('the right one shows whose it is, before anything changes', (await text('.copy-card h2')) === name && (await count('.match-row')) === 0);
+    check('the right one shows whose it is, before anything changes', (await text('.copy-card h2')) === name && (await count('.history-row')) === 0);
     await shot('8-load-a-copy');
     await page.click('.copy-card .big-btn');
     const got = await page.evaluate(() => JSON.parse(localStorage.getItem('zc-matches')).length);

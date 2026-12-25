@@ -5,7 +5,7 @@ import '@fontsource/orbitron/latin-600.css';
 import '@fontsource/orbitron/latin-800.css';
 import './style.css';
 import { Sfx } from './audio/sfx';
-import { startCollection } from './collection';
+import { onCollectionChange, startCollection } from './collection';
 import { Game } from './game';
 import { showBench } from './perf/bench';
 import { MatchRecorder } from './profile/recorder';
@@ -34,6 +34,8 @@ game.hud = new Hud(game, document.getElementById('hud')!);
 new PerfPanel(game);
 game.loading = loading;
 startCollection();
+game.dress();
+onCollectionChange(() => game!.dress());
 game.start();
 if (params.has('bench')) {
   showBench(game);

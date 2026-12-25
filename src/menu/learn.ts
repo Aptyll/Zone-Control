@@ -14,13 +14,15 @@ export const controls = (): string => withKeys(`
     <div>{upgrades} Upgrades</div>
     <div><b>Right-click</b> Move / attack target / set rally</div>
     <div>{attack} + <b>left-click</b> Attack-move, {move} + <b>left-click</b> Move</div>
-    <div><b>Drag</b> Box select, <b>double-click</b> select type</div>
+    <div><b>Click</b> or <b>drag a box</b> Select, <b>Shift</b> adds or takes away</div>
+    <div><b>Double-click</b> or <b>Ctrl + click</b> Everyone of that type in view</div>
     <div>{stop} Stop, {hold} Hold position, {patrol} Patrol</div>
     <div><b>Hold Shift</b> Plan several stops, also for rally points</div>
     <div>{howitzers} Select Howitzers, {deploy} Deploy or pack up</div>
     <div><b>Right-click your bunker</b> Soldiers go inside and shoot out</div>
-    <div>{center} Center camera on selection</div>
-    <div><b>Double-tap</b> {army} {bunkers} {builder} to jump to them</div>
+    <div><b>Double-tap</b> {army} {bunkers} {builder} Jump there, again: the next place</div>
+    <div>{center} Center on selection, again: the next place</div>
+    <div><b>Ctrl</b> + {own1} to {own5} Make your own group, <b>Shift</b> adds to it</div>
     <div>{left} {right} {up} {down} / screen edge / minimap: camera</div>
     <div><b>Mouse wheel</b> or {zoomIn} {zoomOut} Zoom, <b>middle button</b> drag the map</div>
     <div><b>Minimap right-click</b> Order there</div>

@@ -5,7 +5,12 @@
 #menu { position: absolute; inset: 0; z-index: 21; display: flex; flex-direction: column; background: rgba(5, 6, 9, 0.86); animation: fadeIn 0.25s; }
 #menu[hidden], #menu [hidden] { display: none; }
 /* the first page leaves the arena in view on the right */
-#menu[data-page='home'] { background: linear-gradient(90deg, rgba(5, 6, 9, 0.94) 0, rgba(5, 6, 9, 0.88) 36%, rgba(5, 6, 9, 0.35) 72%, rgba(5, 6, 9, 0.25)); }
+#menu[data-page='home'] { background: linear-gradient(90deg, rgba(5, 6, 9, 0.96) 0, rgba(5, 6, 9, 0.86) 400px, rgba(5, 6, 9, 0) 700px); }
+/* seen from above, the board only is a quiet pattern */
+#menu.flat[data-page='home'] { background: rgba(5, 6, 9, 0.8); }
+/* until the soldiers of the scene behind it have loaded */
+#menu::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--bg); opacity: 0; transition: opacity 1.4s; }
+#menu.bare::before { opacity: 1; transition: none; }
 #hud:has(> #menu:not([hidden])) > :not(#menu, .menu-layer, #tooltip, #settings) { visibility: hidden; }
 
 #menu > header {
@@ -54,7 +59,7 @@
 .home-go { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin-top: 24px; }
 .home-go .ghost-btn { margin: 0; }
 #skip-btn { margin-top: 34px; }
-.home-side { width: 320px; display: grid; gap: 10px; align-self: end; }
+.home-side { width: 320px; display: grid; gap: 10px; align-self: start; }
 .home-side:empty { display: none; }
 .picks { display: flex; gap: 6px; }
 .picks button {

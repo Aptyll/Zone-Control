@@ -21,11 +21,14 @@ export class Menu {
   private trail: Array<{ id: string; arg: unknown }> = [];
   /** Opened over a match or its end screen. There are no tabs then, and going back closes the menu. */
   private over = false;
+  /** The page that chose what is to be seen behind the menu. */
+  private staged = '';
   private stopPage = (): void => {};
   private stopPlayer = (): void => {};
 
   constructor(private readonly game: Game, private readonly hud: HTMLElement, openSettings: () => void) {
     this.el.id = 'menu';
+    this.el.classList.toggle('flat', game.view.name !== 'three');
     this.el.hidden = true;
     this.el.innerHTML = `
       <header>
@@ -87,11 +90,17 @@ export class Menu {
     return true;
   }
 
+  /** Every frame. */
+  update(): void {
+    if (this.isOpen) this.el.classList.toggle('bare', !this.over && !this.game.view.ready);
+  }
+
   close(): void {
     if (!this.isOpen) return;
     this.stopPage();
     this.stopPlayer();
     this.stopPage = this.stopPlayer = () => {};
+    this.staged = '';
     this.el.hidden = true;
   }
 
@@ -162,6 +171,10 @@ export class Menu {
     this.el.classList.toggle('titled', page.tab === undefined || this.over);
     this.el.querySelector('.menu-title h2')!.textContent = page.title;
     this.refresh();
+    if (!this.over && this.staged !== id) {
+      this.staged = id;
+      this.game.showStage(page.stage?.({ game: this.game, menu: this }));
+    }
     const host = document.createElement('div');
     host.className = `menu-page page-${id}`;
     this.el.querySelector('main')!.replaceChildren(host);

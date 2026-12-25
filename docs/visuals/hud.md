@@ -19,6 +19,7 @@ The HUD is made of the same things as the arena floor: satin gray plates, dark s
 6. **Rings are tiles.** Where a ring is named, draw it as its floor tile: panel color, inlaid line, dark seam (`.ring-tile`).
 7. **Form controls are ours.** Checkboxes and text fields use the well and plate colors, never the browser's look.
 8. **Type.** Rajdhani for everything. Orbitron only for the logo and the Victory or Defeat title.
+9. **A class name belongs to one style file.** Every style file applies to the whole game, so a second `.row` somewhere else changes yours. Give a class a name of its own (`.history-row`) or name the place first (`.my-page .row`). `tests/styles.test.ts` finds the names that two files fight over.
 
 ## Scoreboard
 
@@ -26,12 +27,26 @@ Names and one score at the top right, best first, in each player's color, straig
 
 - A small button left of the first name minimizes it to an icon in the corner, and Tab does the same. Its tooltip says what the score counts. The choice is remembered for the next match.
 - In a mixed selection Tab steps through the kinds of units instead, and holding it shows a minimized board until it is let go.
-- Clicks go through the list to the battlefield. Only its buttons catch the mouse.
+- Clicks go through the list to the battlefield. Only its button and a partner's name catch the mouse. The name shows both partners side by side, and a click looks at their army.
 - It sits under the resource display. `--res-h` in `style.css` is the height of that.
 
 ## Signals and the partner
 
 Badges for signals are small bunker roofs: an octagon in the sender's color with a dark symbol (`SIGNAL_ICONS`). The same badge is the button above the minimap, the mark on the minimap, and the pin on the battlefield, so one teaches the other. A pin stands above a building's health bar, or on the ground, with two or three words over it; the answer appears in a second line. While its spot is out of sight it waits at the edge of the screen and points there. All numbers are in `SIGNAL_STYLE` in `src/team/draw.ts`. The two buttons are there only while a partner can see a signal.
+
+The partner's line (`src/team/line.ts`) sits at the top left, where the original has its team panel: name, number of soldiers and a few words, without a background, like the resources on the other side. It is only there while it says something the player should know:
+
+| Line | When (`ACTIVITY` in `src/team/activity.ts`) |
+| --- | --- |
+| **Bunker under attack**, in red | Several enemies shoot at one of their bunkers. Shows at once, before everything else |
+| Attacking Olive | A good part of their army goes to an enemy bunker or fights there |
+| Fighting Olive | They fight somewhere else |
+| Coming to you | They are on the way to where you signalled, or to a bunker of yours under fire |
+| Send 250 | Below the line, from 8:00 on, while you have the minerals |
+
+- A click looks at the place it talks about. The mouse on it shows what the original's team panel lists, for both partners side by side (`teamCard`).
+- Every part keeps its place, and `Calm` keeps the words from blinking when a fight pauses.
+- What a partner does is read from the match itself, so it works the same for a person and for a computer. There is no line in the tutorial, and none after a partner left, because their army is yours then.
 
 ## Icons
 
@@ -55,6 +70,22 @@ Badges for signals are small bunker roofs: an octagon in the sender's color with
 - It is only rebuilt when it has to show something else. Numbers, health and marks change in place, so a click never lands on an element that was just replaced. Kinds carry `data-type`, buildings `data-struct`.
 - Upgrade levels stand at the right end for a mixed army and for buildings. One kind of soldier shows them in its own numbers instead, so nothing is said twice.
 - Narrow windows: first the words beside the numbers go, then the numbers, then the marks. The picture, the number of soldiers and a health bar always stay.
+
+## Minimap
+
+`src/render/minimap.ts`, one drawing for both renderers. Its numbers are in `S` at the top. It answers four questions at a glance:
+
+| Question | Answer |
+| --- | --- |
+| Who holds what? | The tile of a bunker takes its owner's color, with a roof on it. Paler means it was seen earlier, not now. A dark roof is under construction. The four corners carry the color of the team that started there and go gray when that team is out. The eye in the middle has the color of whoever holds the watchtower. |
+| Where are the armies? | Dots with one dark edge around the whole group, your own on top. Soldiers flash lighter when they are hit, so a fight sparkles. |
+| Where am I looking? | A white frame with strong corners. It never leaves the picture. |
+| Where am I needed? | The tile of a bunker of your side blinks red while it is under fire. Rings close in on the spot of an alert. |
+
+- The tiles are lighter than on the board, because fog and the small size swallow dark shades. Fog lies on the ground only: buildings and soldiers are drawn above it.
+- A rally point shows while its bunker is selected, like on the board.
+- Everything sits on whole pixels, so it is sharp at any interface size.
+- Crystals are not on it. It is unknown whether the original shows them there, and Noah decides.
 
 ## Files
 
@@ -83,6 +114,7 @@ Badges for signals are small bunker roofs: an octagon in the sender's color with
 | `5s` | The Builder died, and a new one comes in that many seconds |
 | A dark red tab | Somebody in the group is under fire **where the player is not looking**. Pressing its key twice shows the place |
 
+- The groups the player makes on 6 to 0 have smaller tabs in a row above, with the same signs, and only while somebody is in them. Each key keeps its place in that row, so the others stay put when one goes away. What they do: [controls.md](../design/controls.md#groups-and-jumping).
 - A tab keeps its width and its elements for the whole match, so nothing moves under the mouse. Make a column wide enough for the longest text it can hold.
 - The tabs must never reach the orders. `fit()` measures them and, only when they do not fit, moves the name below the number, and in the tightest windows drops it (the tooltip keeps it). It measures because the width depends on remapped keys and the interface size, so do not replace it with a window width.
 

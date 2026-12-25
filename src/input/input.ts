@@ -1,11 +1,13 @@
 import { CONTROLS } from '../config';
 import type { Game } from '../game';
+import { orderCursor, type OrderKind } from '../render/feedback';
 import { isFullscreen } from '../settings/fullscreen';
-import { actionFor, keyFor, keyName } from '../settings/keys';
+import { OWN_GROUPS, actionFor, keyFor, keyLabel, keyName } from '../settings/keys';
 import { cameraSpeed, edgeScroll, zoomSpeed } from '../settings/list';
 import { uiScale } from '../settings/uiScale';
 import type { SignalKind } from '../sim/entities';
 import { SIGNAL_STYLE } from '../team/draw';
+import { inBox, targetAt, type Box } from './pick';
 import { wheelNotches } from './wheel';
 
 /** Where Esc is ours in fullscreen, holding it leaves fullscreen. That takes less than this many milliseconds. */
@@ -42,12 +44,16 @@ const ONCE = new Set<Mode['kind']>(['repair', 'nuke', 'signal']);
 /** Which end of the window a mouse position touches: -1, 0 or 1. */
 const side = (at: number, size: number, zone: number): number => (at <= zone ? -1 : at >= size - zone ? 1 : 0);
 
-const SELECT: Record<string, (g: Game) => void> = {
+/** The groups that fill themselves, and the player's own. Each says whether it selected somebody. */
+const SELECT: Record<string, (g: Game) => boolean> = {
   army: (g) => g.selectArmy(),
   bunkers: (g) => g.selectBunkers(),
   builder: (g) => g.selectBuilders(),
+  upgrades: (g) => (g.hud?.toggleUpgrades(), false),
   howitzers: (g) => g.selectHowitzers(),
+  ...Object.fromEntries(OWN_GROUPS.map((id) => [id, (g: Game) => g.selectOwn(id)])),
 };
+const isOwn = (id: string): boolean => (OWN_GROUPS as readonly string[]).includes(id);
 
 export class Input {
   private game: Game;
@@ -62,13 +68,19 @@ export class Input {
   private grab: { x: number; y: number } | null = null;
   /** The mouse left the window through an edge: the camera rolls on that way for a moment. */
   private coast = { dx: 0, dy: 0, left: 0 };
-  /** Active box selection in screen px, or null. */
-  box: { x0: number; y0: number; x1: number; y1: number } | null = null;
-  private boxStart: { x: number; y: number } | null = null;
+  /**
+   * The left button is down on the board. The place is on the ground, so the box keeps its corner there when the camera
+   * moves. `hit`: the press has already selected something.
+   */
+  private press: { x: number; y: number; sx: number; sy: number; hit: boolean; dragged: boolean } | null = null;
+  /** The mouse is over the board, not over the console or outside the window. */
+  private overBoard = false;
+  private cursor = '';
   mode: Mode = { kind: 'normal' };
   /** Shift has kept the current order going for another target. */
   private chained = false;
-  private lastGroup = { id: '', at: 0 };
+  /** The last key that shows where something is, and how often in a row it was pressed. */
+  private tapped = { id: '', at: -Infinity, times: 0 };
   /** Where Alt and the left button were pressed: a signal that waits for the button to be let go. */
   private pointing: { x: number; y: number } | null = null;
   private escapedAt = -Infinity;
@@ -99,20 +111,16 @@ export class Input {
       this.mouseX = e.clientX;
       this.mouseY = e.clientY;
       this.mouseInside = true;
+      this.overBoard = e.target === canvas;
       if (!(e.buttons & 1)) this.dropDrag(); // the button was released where we could not see it
       if (this.pointing) this.game.hud?.team.wheel.move(e.clientX, e.clientY);
       if (this.grab) this.pull(e);
       if (this.mmDragging) this.minimapJump(e);
-      if (this.boxStart) {
-        const dx = Math.abs(e.clientX - this.boxStart.x);
-        const dy = Math.abs(e.clientY - this.boxStart.y);
-        if (this.box || Math.max(dx, dy) > CONTROLS.dragStart) {
-          this.box = { x0: this.boxStart.x, y0: this.boxStart.y, x1: e.clientX, y1: e.clientY };
-        }
-      }
+      const { press } = this;
+      if (press && Math.max(Math.abs(e.clientX - press.sx), Math.abs(e.clientY - press.sy)) > CONTROLS.dragStart) press.dragged = true;
     });
     document.addEventListener('mouseleave', (e) => {
-      this.mouseInside = false;
+      this.mouseInside = this.overBoard = false;
       const { cam } = this.game;
       const zone = CONTROLS.edge.window;
       this.coast = { dx: side(e.clientX, cam.w, zone), dy: side(e.clientY, cam.h, zone), left: CONTROLS.edge.coast };
@@ -165,14 +173,15 @@ export class Input {
       if (far) return this.game.cam.look(far.x, far.y);
       if (e.altKey && this.point(e, wx, wy)) return;
       if (this.mode.kind !== 'normal') return this.aim(wx, wy, e.shiftKey, false);
-      this.boxStart = { x: e.clientX, y: e.clientY };
-      this.box = null;
+      // a click selects at once. With Shift it may be the start of a box that adds more, so that waits for the release
+      const wide = isWide(e);
+      const hit = !e.shiftKey && this.game.selectAt(wx, wy, false, wide);
+      this.press = hit && wide ? null : { x: wx, y: wy, sx: e.clientX, sy: e.clientY, hit, dragged: false };
     } else if (e.button === 2) {
       if (this.cancel()) return;
       this.game.commandSmart(wx, wy, false, e.shiftKey);
     } else if (e.button === 1) {
       this.grab = { x: e.clientX, y: e.clientY };
-      this.showCursor();
     }
   }
 
@@ -184,12 +193,7 @@ export class Input {
       cam.y -= (e.clientY - this.grab!.y) / (cam.zoom * cam.ky);
       cam.clamp();
       this.grab = { x: e.clientX, y: e.clientY };
-    } else this.letGo();
-  }
-
-  private letGo(): void {
-    this.grab = null;
-    this.showCursor();
+    } else this.grab = null;
   }
 
   /** The wheel zooms wherever the mouse is, except over menus and lists, which it scrolls. */
@@ -214,26 +218,18 @@ export class Input {
       this.game.signal(this.game.hud?.team.wheel.release() ?? 'auto', x, y);
       return;
     }
-    if (e.button === 1 && this.grab) this.letGo();
-    if (e.button !== 0 || !this.boxStart) return;
-    const start = this.boxStart;
-    this.boxStart = null;
-    const cam = this.game.cam;
-    if (this.box) {
-      const b = this.box;
-      this.box = null;
-      this.game.selectBox(
-        cam.wx(Math.min(b.x0, b.x1)), cam.wy(Math.min(b.y0, b.y1)),
-        cam.wx(Math.max(b.x0, b.x1)), cam.wy(Math.max(b.y0, b.y1)), e.shiftKey,
-      );
-    } else {
-      this.game.selectAt(cam.wx(start.x), cam.wy(start.y), e.shiftKey, e.detail >= 2);
-    }
+    if (e.button === 1) this.grab = null;
+    if (e.button !== 0 || !this.press) return;
+    const g = this.game;
+    const { x, y, hit, dragged } = this.press;
+    if (dragged) g.selectBox(this.ground(), e.shiftKey);
+    else if (!hit && !(e.shiftKey && g.selectAt(x, y, true, isWide(e), e.detail >= 2))) g.action('emptyClick');
+    this.press = null;
   }
 
   private dropDrag(): void {
     this.mmDragging = false;
-    this.box = this.boxStart = null;
+    this.press = null;
     this.pointing = null;
     this.game.hud?.team.wheel.cancel();
   }
@@ -247,18 +243,58 @@ export class Input {
     return true;
   }
 
+  /** The selection box in screen pixels, or null. */
+  get box(): Box | null {
+    const { cam } = this.game;
+    return this.press?.dragged ? { x0: cam.sx(this.press.x), y0: cam.sy(this.press.y), x1: this.mouseX, y1: this.mouseY } : null;
+  }
+
+  /** The same box on the ground. */
+  private ground(): Box {
+    const { x, y } = this.press!;
+    const [mx, my] = this.mouseWorld();
+    return { x0: Math.min(x, mx), y0: Math.min(y, my), x1: Math.max(x, mx), y1: Math.max(y, my) };
+  }
+
   // ------------------------------------------------------------------ orders that wait for a target
 
   setMode(m: Mode): void {
     this.chained = false;
     if (m.kind === 'normal' && this.mode.kind === 'normal') return;
     this.mode = m;
-    this.showCursor();
     this.game.hud?.onModeChange();
   }
 
+  /** Every frame, because soldiers walk under a mouse that rests: marks what the next click would hit. */
+  private mark(): void {
+    const g = this.game;
+    const { units, structs } = g.pointed;
+    if (this.box) {
+      const things = inBox(g, this.ground());
+      for (const id of things.units) units.add(id);
+      for (const id of things.structs) structs.add(id);
+    } else if (this.overBoard && !this.grab) {
+      const thing = targetAt(g, ...this.mouseWorld(), this.mode.kind);
+      if (thing) {
+        ('look' in thing ? structs : units).add(thing.id);
+        if (!g.world.allied(thing.owner, g.human)) g.pointed.kind = 'attack';
+      }
+    }
+    this.showCursor();
+  }
+
+  /** The mouse shows what a click does: a crosshair attacks, arrowheads send someone there. */
   private showCursor(): void {
-    this.canvas.style.cursor = this.grab ? 'grabbing' : this.mode.kind === 'normal' ? 'default' : 'crosshair';
+    const { kind } = this.mode;
+    const attack = kind === 'attack' || kind === 'nuke' || (kind === 'normal' && this.game.pointed.kind === 'attack');
+    const order: OrderKind | '' = attack ? 'attack' : kind === 'normal' ? '' : 'go';
+    const cursor = this.grab ? 'grabbing' : order;
+    const key = `${cursor} ${ON_MINIMAP.has(kind)}`;
+    if (key === this.cursor) return;
+    this.cursor = key;
+    const values = order && !this.grab ? orderCursor(order) : [cursor];
+    for (const v of values) this.canvas.style.cursor = v;
+    for (const v of ON_MINIMAP.has(kind) ? values : ['']) this.mm.style.cursor = v;
   }
 
   /** A left-click on the target. Holding Shift keeps the order ready for the next one. */
@@ -335,25 +371,21 @@ export class Input {
       this.setMode({ kind: 'signal', signal: 'auto' });
       return;
     }
-    if (!g.playing && !e.repeat && actionFor('global', key) === 'mute') g.audio?.toggleMute(); // there is music in the main menu too
-    if (!g.playing || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const action = actionFor('global', key);
+    if (!g.playing && !e.repeat && action === 'mute') g.audio?.toggleMute(); // there is music in the main menu too
+    const group = g.playing && !g.hud?.screenOpen && !e.altKey && !!action && action in SELECT;
+    if (group) e.preventDefault(); // Ctrl and a number would open another tab of the browser, also when the key repeats
+    if (!g.playing || e.repeat || e.altKey || ((e.ctrlKey || e.metaKey) && !group)) return;
     if (g.hud?.screenOpen) {
       // the match is covered: only leaving the menu and sound still work
       if (key === 'P') g.hud.closeOverlays();
-      if (actionFor('global', key) === 'mute') g.hud.toggleMute();
+      if (action === 'mute') g.hud.toggleMute();
       return;
     }
-    const action = actionFor('global', key);
+    if (group) return this.group(action, e);
     switch (action) {
-      case 'army':
-      case 'bunkers':
-      case 'builder':
-      case 'upgrades':
-      case 'howitzers':
-        this.recall(action);
-        return;
       case 'center':
-        g.centerOnSelection();
+        g.centerOnSelection(this.taps(action, CONTROLS.stepOn, e));
         return;
       case 'board':
         // steps through the kinds of units in a mixed selection; otherwise shows or hides the scoreboard. Holding it always shows the scores
@@ -379,21 +411,40 @@ export class Input {
     else g.togglePause();
   }
 
-  /** A group's key or tab: selects the group. Twice in a row also shows where it is. */
-  recall(id: string): void {
+  /**
+   * A group's key or tab. It selects the group; twice in a row also shows where most of it is, and once more the next
+   * place. Ctrl puts the selection into one of the player's own groups, Shift adds it.
+   */
+  group(id: string, e: KeyboardEvent | MouseEvent): void {
     const g = this.game;
-    const now = performance.now();
-    const again = this.lastGroup.id === id && now - this.lastGroup.at < CONTROLS.doubleTap * 1000;
-    this.lastGroup = { id, at: now };
-    if (id === 'upgrades') g.hud?.toggleUpgrades();
-    else {
-      SELECT[id](g);
-      if (again) g.centerOnSelection();
+    const make = e.ctrlKey || e.metaKey;
+    if (isOwn(id) && (make || e.shiftKey)) return g.keepAs(id, !make);
+    if (make) {
+      const msg = `The groups on ${keyLabel(keyFor('army'))} to ${keyLabel(keyFor('howitzers'))} fill themselves. Ctrl + ${keyLabel(keyFor(OWN_GROUPS[0]))} makes a group of your own`;
+      g.hud?.notice(msg, 'info', msg);
+      return;
     }
+    const times = this.taps(id, CONTROLS.doubleTap, e);
+    if (SELECT[id](g) && times) g.centerOnSelection(times - 1);
     g.hud?.pressTab(id);
   }
 
+  /**
+   * How often this was already pressed right before, with at most this many seconds in between. The event knows when that
+   * really was: on a slow computer the second press may only be heard of a few frames later.
+   */
+  private taps(id: string, within: number, e: Event): number {
+    const { tapped } = this;
+    const again = tapped.id === id && e.timeStamp - tapped.at < within * 1000;
+    this.tapped = { id, at: e.timeStamp, times: again ? tapped.times + 1 : 0 };
+    return this.tapped.times;
+  }
+
   update(dt: number): void {
+    const { pointed } = this.game;
+    pointed.units.clear();
+    pointed.structs.clear();
+    pointed.kind = 'go';
     if (!this.game.playing || this.game.hud?.screenOpen) return;
     if (!NEEDS[this.mode.kind](this.game)) this.setMode({ kind: 'normal' });
     const { cam } = this.game;
@@ -410,12 +461,13 @@ export class Input {
     const zoom = held('zoomIn') - held('zoomOut');
     if (zoom) this.zoomBy(zoom * CONTROLS.zoom.keys * dt, cam.w / 2, (cam.h - cam.covered) / 2);
     cam.update(dt);
+    this.mark();
   }
 
   /** Where the mouse pushes the camera from the edges of the window. */
   private edgePull(dt: number): [number, number] {
     const g = this.game;
-    if (!edgeScroll.value || this.mmDragging || this.boxStart || this.grab || g.hud?.screenOpen || !document.hasFocus()) return [0, 0];
+    if (!edgeScroll.value || this.mmDragging || this.press || this.grab || g.hud?.screenOpen || !document.hasFocus()) return [0, 0];
     const { window: zone, fullscreen, fade } = CONTROLS.edge;
     if (!this.mouseInside) {
       const { coast } = this;
@@ -428,10 +480,18 @@ export class Input {
     return [side(this.mouseX, g.cam.w, z), side(this.mouseY, g.cam.h, z)];
   }
 
+  /** Where the mouse is in the window: -1 to 1 from left to right and from top to bottom, 0 as long as it has not moved. */
+  get pointed(): [number, number] {
+    const { cam } = this.game;
+    return this.mouseInside ? [(this.mouseX / cam.w) * 2 - 1, (this.mouseY / cam.h) * 2 - 1] : [0, 0];
+  }
+
   /** World position under the mouse. */
   mouseWorld(): [number, number] {
     return [this.game.cam.wx(this.mouseX), this.game.cam.wy(this.mouseY)];
   }
 }
 
+/** Double-click and Ctrl (Cmd on a Mac) mean everything of that kind in view. */
+const isWide = (e: MouseEvent): boolean => e.detail >= 2 || e.ctrlKey || e.metaKey;
 const inTextField = (e: Event): boolean => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;

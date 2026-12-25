@@ -1,5 +1,5 @@
 import {
-  NUKE, SIM_HZ, STRUCT_STATS, TIPS, UT, type Difficulty, type Mode,
+  NUKE, SIM_HZ, STRUCT_STATS, TIPS, UT, type Difficulty, type Mode, type UnitType,
 } from '../config';
 import type { Game } from '../game';
 import { FIRST_SEAT, TEAM, playerLook } from '../render/palette';
@@ -20,7 +20,7 @@ import { fmtTime } from './format';
 import { HoverCard, placementWarning } from './hover';
 import { RESOURCE_ICONS, cardIcon, icon, type IconName } from './icons';
 import { preloadPortraits } from './portraits';
-import { SelectionPanel } from './selection';
+import { STRUCT_ICONS, SelectionPanel } from './selection';
 import { GroupTabs, type GroupId } from './tabs';
 import { Lobby } from './lobby';
 import { Marks } from './marks';
@@ -33,7 +33,10 @@ type NoticeKind = 'info' | 'good' | 'warn' | 'bad' | 'big';
 
 
 /** What has no floor symbol gets a line icon. */
-const LINE_ICONS: Record<string, IconName> = { bunker: 'bunker', [`u${UT.Howitzer}`]: 'howitzer', [`u${UT.Builder}`]: 'builder' };
+const LINE_ICONS: Record<string, IconName> = {
+  bunker: 'bunker', [`u${UT.Howitzer}`]: 'howitzer', [`u${UT.Builder}`]: 'builder',
+  ...Object.fromEntries(Object.entries(STRUCT_ICONS).map(([type, name]) => [`s${type}`, name])),
+};
 
 /** Pressing the same unusable button again repeats its reason after this many milliseconds. */
 const BUTTON_QUIET = 3000;
@@ -103,6 +106,7 @@ export class Hud {
       </div>
       <div id="clockbar"><span id="clock">00:00</span></div>
       <div id="tabs"></div>
+      <div id="groups"></div>
       <div id="notices"></div>
       <div id="hint" class="panel hidden"><div id="hint-text"></div><button id="hint-close" class="icon-btn" data-tip="Got it">✕</button><button id="hint-off" class="link-btn">Turn off tips</button></div>
       <div id="selpanel" class="panel"></div>
@@ -111,7 +115,7 @@ export class Hud {
       <div id="overlay" class="hidden"></div>
       <div id="tooltip" class="hidden"></div>
     `);
-    for (const id of ['clock', 'minerals', 'supply', 'tabs', 'notices', 'hint', 'hint-text', 'selpanel', 'cmdcard', 'overlay', 'modebar']) {
+    for (const id of ['clock', 'minerals', 'supply', 'tabs', 'groups', 'notices', 'hint', 'hint-text', 'selpanel', 'cmdcard', 'overlay', 'modebar']) {
       this.el[id] = document.getElementById(id)!;
     }
     this.tooltip = document.getElementById('tooltip')!;
@@ -131,14 +135,19 @@ export class Hud {
     });
     const plate = document.getElementById('console')!;
     applyUiScale(r, (scale) => {
-      this.g.minimap.setScale(this.g.world, scale);
+      this.g.minimap.setScale(scale);
       this.g.cam.covered = plate.offsetHeight * scale;
       this.g.cam.clamp();
     });
     quality.onLowered = () => this.notice('Graphics lowered to keep the match smooth. You can change this in the settings', 'info');
     this.card = new CommandCard(this.g, () => this.upgradesOpen, (msg) => this.notice(msg, 'warn', msg, BUTTON_QUIET));
     this.selection = new SelectionPanel(this.g, this.el.selpanel, () => this.upgradesOpen, (e) => this.fillIcons(e));
-    this.tabs = new GroupTabs(this.g, this.el.tabs, () => this.group(), (id) => this.g.input.recall(id));
+    this.tabs = new GroupTabs(this.g, this.el.tabs, this.el.groups, () => this.group(), (id, e) => this.g.input.group(id, e), (e) => this.fillIcons(e));
+    this.el.selpanel.addEventListener('pointerdown', (e) => {
+      const { type, struct } = (e.target as HTMLElement).closest<HTMLElement>('[data-type], [data-struct]')?.dataset ?? {};
+      if (e.button === 0 && type) this.g.narrow({ type: +type as UnitType }, e.shiftKey);
+      else if (e.button === 0 && struct) this.g.narrow({ struct: +struct }, e.shiftKey);
+    });
     // pointerdown, so a redraw between press and release never swallows a click
     this.el.cmdcard.addEventListener('pointerdown', (e) => {
       const who = (e.target as HTMLElement).closest<HTMLElement>('[data-whose]');
@@ -253,8 +262,7 @@ export class Hud {
 
   /** The main menu. */
   showStart(): void {
-    this.g.endScenario();
-    this.g.playing = false;
+    this.g.showStage();
     this.endShown = false;
     this.hideOverlay();
     this.match.close();
@@ -506,6 +514,12 @@ export class Hud {
     this.marks.add(GroupTabs.selector(id), 'pressed');
   }
 
+  /** The selection was put into one of the player's own groups. */
+  groupKept(id: string): void {
+    this.renderConsole(); // the tab may have to appear first
+    this.marks.add(GroupTabs.selector(id), 'flash-ok');
+  }
+
   /** A letter key: presses the button of the command card that shows it. */
   handleCardKey(key: string): boolean {
     const c = this.allCells().find((x) => x.bound === key);
@@ -605,6 +619,7 @@ export class Hud {
   // ------------------------------------------------------------------ per-frame update
 
   update(dt: number): void {
+    this.menu.update();
     if (!this.g.playing) return;
     this.marks.update();
     this.acc += dt;
@@ -627,7 +642,7 @@ export class Hud {
     this.el.supply.textContent = `${sum((q) => q.supplyUsed)}/${room}`;
     this.el.supply.style.setProperty('--digits', String(String(room).length));
     this.board.update();
-    this.team.update();
+    this.team.update(since);
     this.renderConsole();
     this.updateTips(since);
     this.hover.update(since);

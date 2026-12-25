@@ -16,13 +16,20 @@ export const FEEDBACK = {
   buildingGap: 0.7,
   /** Share of a building's side that each corner mark covers. */
   corner: 0.24,
+  /** The mark on what the mouse points at, next to that of something selected. */
+  pointed: { alpha: 0.75, line: 0.75 },
+  /** The mouse while an order waits for its target, in CSS pixels. Browsers refuse more than 32. */
+  cursor: { size: 32, radius: 10.5, linePx: 2 },
   marker: { seconds: 0.65, radius: 1.25, minPx: 13, linePx: 2.2 },
   upgrade: { seconds: 1.1, chevrons: 3, rise: 2.3, width: 3.4, minPx: 14, /** Upgrades can be bought many times a second; a bunker shows one at a time. */ everySeconds: 1.5 },
 };
 
 export type OrderKind = 'go' | 'attack';
 
-export interface Marker { x: number; y: number; t: number; kind: OrderKind; /** Radius of what was clicked, or 0 for bare ground. */ size: number }
+/** What the next click would hit, by id. */
+export interface Pointed { kind: OrderKind; units: ReadonlySet<number>; structs: ReadonlySet<number> }
+export interface Spot { x: number; y: number }
+export interface Marker { /** A place, or a unit that the mark follows. */ at: Readonly<Spot>; t: number; kind: OrderKind; /** Radius of what was clicked, or 0 for bare ground. */ size: number }
 export interface Flourish { x: number; y: number; t: number; color: string }
 
 /** Remembers when each thing was selected, so its mark can snap into place instead of just appearing. */
@@ -65,28 +72,18 @@ export function traceCorners(ctx: CanvasRenderingContext2D, x: number, y: number
   }
 }
 
-export function strokeSelection(ctx: CanvasRenderingContext2D, width: number): void {
-  outlined(ctx, FEEDBACK.go, width);
+/** Strokes the marks of selected things, or with `pointed` the lighter ones of what the next click would hit. */
+export function strokeSelection(ctx: CanvasRenderingContext2D, width: number, pointed?: OrderKind): void {
+  if (!pointed) return outlined(ctx, FEEDBACK.go, width);
+  const before = ctx.globalAlpha;
+  ctx.globalAlpha = before * FEEDBACK.pointed.alpha;
+  outlined(ctx, FEEDBACK[pointed], width * FEEDBACK.pointed.line);
+  ctx.globalAlpha = before;
 }
 
-/**
- * Where an order landed. A move is a ring with four arrowheads closing in on the spot; an attack is a crosshair that
- * closes on the target.
- */
-export function drawMarker(ctx: CanvasRenderingContext2D, cam: Camera, m: Marker): void {
-  const M = FEEDBACK.marker;
-  const k = m.t / M.seconds;
-  const close = 1 - (1 - Math.min(1, k * 2.2)) ** 3; // arrives early, then holds
-  const x = cam.sx(m.x);
-  const y = cam.sy(m.y);
-  const r = Math.max(M.minPx, Math.max(M.radius, m.size + FEEDBACK.unitGap) * cam.zoom);
-  const out = r * (1.7 - 0.7 * close);
-  ctx.save();
-  ctx.globalAlpha = k < 0.6 ? 1 : (1 - k) / 0.4;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  if (m.kind === 'attack') {
+/** A move is a ring with four arrowheads around the spot; an attack is a crosshair. `out` is how far the outer parts stand off. */
+function traceOrder(ctx: CanvasRenderingContext2D, kind: OrderKind, x: number, y: number, r: number, out: number): void {
+  if (kind === 'attack') {
     for (let q = 0; q < 4; q++) {
       const a = (q * Math.PI) / 2;
       ctx.moveTo(x + Math.cos(a + 0.35) * out, y + Math.sin(a + 0.35) * out);
@@ -107,8 +104,48 @@ export function drawMarker(ctx: CanvasRenderingContext2D, cam: Camera, m: Marker
       ctx.lineTo(x + c * (out + w) + s * w, y + s * (out + w) - c * w);
     }
   }
+}
+
+/** Where an order landed: its mark closes in on the spot. */
+export function drawMarker(ctx: CanvasRenderingContext2D, cam: Camera, m: Marker): void {
+  const M = FEEDBACK.marker;
+  const k = m.t / M.seconds;
+  const close = 1 - (1 - Math.min(1, k * 2.2)) ** 3; // arrives early, then holds
+  const r = Math.max(M.minPx, Math.max(M.radius, m.size + FEEDBACK.unitGap) * cam.zoom);
+  ctx.save();
+  ctx.globalAlpha = k < 0.6 ? 1 : (1 - k) / 0.4;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  traceOrder(ctx, m.kind, cam.sx(m.at.x), cam.sy(m.at.y), r, r * (1.7 - 0.7 * close));
   outlined(ctx, FEEDBACK[m.kind], M.linePx);
   ctx.restore();
+}
+
+const cursors = new Map<OrderKind, [plain: string, sharp: string]>();
+
+/** The same mark as a mouse pointer, as values for CSS: one every browser knows, then one that is sharp on dense screens. */
+export function orderCursor(kind: OrderKind): readonly string[] {
+  let css = cursors.get(kind);
+  if (!css) {
+    const { size, radius, linePx } = FEEDBACK.cursor;
+    const image = (scale: number): string => {
+      const c = document.createElement('canvas');
+      c.width = c.height = size * scale;
+      const ctx = c.getContext('2d')!;
+      ctx.scale(scale, scale);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      traceOrder(ctx, kind, size / 2, size / 2, radius, radius);
+      outlined(ctx, FEEDBACK[kind], linePx);
+      return `url(${c.toDataURL()})`;
+    };
+    const spot = `${size / 2} ${size / 2}, crosshair`;
+    css = [`${image(1)} ${spot}`, `image-set(${image(1)} 1x, ${image(2)} 2x) ${spot}`];
+    cursors.set(kind, css);
+  }
+  return css;
 }
 
 /** Three arrowheads climbing off a building that was just improved. `yScale` undoes the board's tilt so they stand upright. */
