@@ -15,10 +15,11 @@ const f = (v: number) => v.toFixed(4);
 
 /** Behind each bay the corner of the board is cut off: this far out from the middle of the bay, as a share of half its width. */
 const CUT = 1.54;
+const SIDE = MAP.size / 2 + F.borderWidth;
 
 /** The corners of the board with its border as steps from the middle, clockwise as seen from above. */
 export const OUTLINE: ReadonlyArray<readonly [x: number, z: number]> = (() => {
-  const side = MAP.size / 2 + F.borderWidth;
+  const side = SIDE;
   const cut = MAP.size - side - ((2 - CUT) * MAP.bayTiles * TILE) / 2;
   if (!MAP.bayTiles) return [[side, side], [-side, side], [-side, -side], [side, -side]];
   return [[side, cut], [cut, side], [-cut, side], [-side, cut], [-side, -cut], [-cut, -side], [cut, -side], [side, -cut]];
@@ -116,7 +117,7 @@ export class Floor {
         .replace('#include <common>', `#include <common>\n${HEAD}`)
         .replace('#include <map_fragment>', PAINT)
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gGlow;')
-        .replace('#include <opaque_fragment>', 'outgoingLight = mix((outgoingLight * gPool + uSheen * gSheen) * gKeep, uHaze, gHaze);\n#include <opaque_fragment>');
+        .replace('#include <opaque_fragment>', 'outgoingLight = mix((outgoingLight * gPool + uSheen * gSheen) * gKeep, uHaze, gHaze);\n// less than one step of the screen, so the fade into the dark has no bands\noutgoingLight = max(outgoingLight + (hash(gl_FragCoord.xy) - 0.5) * 0.0006, 0.0);\n#include <opaque_fragment>');
     };
     this.mesh = new Mesh(this.endless, mat);
     this.mesh.rotation.x = -Math.PI / 2;
@@ -296,12 +297,24 @@ const PAINT = /* glsl */ `
       c = mix(c, uBay, clamp(plate / uPx + 0.5, 0.0, 1.0));
       c += uBay * 1.1 * sym(b, ${f(SYMBOL.Upgrade)}, w * 0.64);
       gGlow = uBayTeam[k] * ln(plate - 0.7, 0.1) * smoothstep(w * 0.4, w * 0.56, min(abs(b.x), abs(b.y))) * ${f(F.bayLine)};
-      gKeep = 1.0 - 0.88 * clamp(-(corner + w * ${f(CUT)}) * 0.7071 / uPx + 0.5, 0.0, 1.0);
-    } else {
-      // distance outside the playfield, which is a square with its corners cut out
-      float d = min(max(o.x, cut.y), max(cut.x, o.y));
-      c += uBorder * 1.4 * ln(d - ${f(F.borderWidth - 0.5)}, 0.07);
-      gKeep = 1.0 - 0.88 * clamp((d - ${f(F.borderWidth)}) / uPx + 0.5, 0.0, 1.0);
+    }
+    // the slab the board is: its frame with a lip, the side toward the camera, and the ground it stands on
+    vec2 mid = P - ${f(MAP.size / 2)}, q = abs(mid);
+    const float S = ${f(SIDE)}, D = ${f(OUTLINE[0][0] + OUTLINE[0][1])};
+    float slant = (q.x + q.y - D) * 0.7071, straight = max(q.x, q.y) - S;
+    float e = max(slant, straight);
+    vec2 out2 = sign(mid) * (slant > straight ? vec2(0.7071) : (q.x > q.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0)));
+    float lit = 0.5 + 0.5 * dot(out2, vec2(${f(toLamp[0])}, ${f(toLamp[1])}));
+    c += uBorder * mix(${f(F.slab.shade)}, ${f(F.slab.lit)}, lit * lit) * ln(e + ${f(F.slab.lip / 2)}, ${f(F.slab.lip / 2)});
+    float outside = clamp(e / uPx + 0.5, 0.0, 1.0);
+    if (outside > 0.0) {
+      // how far down the side a spot is: straight down the screen from the edge above it
+      float down = mid.y > 0.0 && q.x < S ? max(q.y - S, q.x + q.y - D) : 1e3;
+      float wall = clamp((${f(F.slab.side)} - down) / uPx + 0.5, 0.0, 1.0);
+      float ground = ${f(F.around.near)} * exp(-max(e, 0.0) / ${f(F.around.fades)}) * smoothstep(0.0, ${f(F.around.fades / 3)}, down > 1e2 ? e + 3.0 : down - ${f(F.slab.side - 1)});
+      float side = mix(${f(F.slab.wall[0])}, ${f(F.slab.wall[1])}, clamp(down / ${f(F.slab.side)}, 0.0, 1.0));
+      gKeep = mix(1.0, mix(ground, side, wall), outside);
+      c = mix(c, uBorder, outside);
     }
   }
   gHaze = uFade.w > 0.0 ? smoothstep(uFade.z, uFade.w, distance(P, uFade.xy)) : 0.0;

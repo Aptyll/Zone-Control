@@ -51,10 +51,12 @@ export const FORGE_UNITS = {
    * metal stays, `cool` its hue, `relief` how much of the fine relief is left, `rough` what is added to its roughness,
    * and `cover` how far metal that faces up turns to the team color, so each body is one mass of color with dark limbs.
    * A Howitzer has large bare plates and would look like plastic, so it gets less.
+   * A Howitzer also gets two clear layers: the hull is dimmed to `hull` and the gun to `gun`, and the bare metal of the
+   * turret takes `turret` of the team color. Otherwise a row of them is one striped block.
    * Skins take their share when they blend toward the plain coat (`calmSkins`). Skins with a shape of their own, like the
    * Knights, take `shapes` of it, because bright steel is what makes them knights.
    */
-  calm: { from: 42, to: 27, metal: 0.6, cool: [0.92, 0.97, 1.08], relief: 0.45, rough: 0.2, cover: 0.42, coverHowitzer: 0.16, shapes: 0.4 },
+  calm: { from: 42, to: 27, metal: 0.6, cool: [0.92, 0.97, 1.08], relief: 0.45, rough: 0.2, cover: 0.42, coverHowitzer: 0.16, howitzer: { hull: 0.58, gun: 0.8, turret: 0.85 }, shapes: 0.4 },
   /** Random brightness difference between units, as a fraction. */
   variation: 0.1,
   envIntensity: 1.0,
@@ -93,10 +95,11 @@ export const FORGE_UNITS = {
   } as Record<number, { start: number; turn: number }>,
 
   /**
-   * Bodies step back from the living: they darken to `darken` and lose `fade` of their team color as they fall. No more
+   * Bodies step back from the living: within `quick` seconds they darken to `darken` and lose `fade` of their team
+   * color, so yellow does not turn into brown and a field of dead never looks like an army. No more
    * than `crowd` lie within `near` world units of each other; the oldest sinks away early to make room.
    */
-  corpse: { lie: 4, sink: 1.2, depth: 0.7, max: 260, darken: 0.3, fade: 0.55, crowd: 2, near: 1.5, friction: 5.5, keepSpeed: 0.55, knock: 1.6 },
+  corpse: { lie: 4, sink: 1.2, depth: 0.7, max: 260, darken: 0.26, fade: 0.85, quick: 0.4, crowd: 2, near: 1.5, friction: 5.5, keepSpeed: 0.55, knock: 1.6 },
   /**
    * Bodies caught in a blast fly away from its middle. `speed` and `up` run from the edge of the blast to its
    * middle, in world units per second. Past `flipUp` a body turns over once in the air.
@@ -105,6 +108,8 @@ export const FORGE_UNITS = {
   /** A hit on a living unit: a short flash and a jolt, at most one per `gap` seconds so sustained fire does not strobe. */
   hit: {
     seconds: 0.13, strength: 0.15, gap: 0.26, squash: 0.07,
+    /** The flash brightens the armor's own colors, so its shapes stay visible. Plain white on top turns it to chalk. */
+    paint: 3.2, white: 0.05,
     jolt: { [UT.Trooper]: 3.4, [UT.Raider]: 3.9, [UT.Brute]: 1.7, [UT.Sniper]: 3.4, [UT.Builder]: 3.0 } as Record<number, number>,
   },
   /** Sparks off the Brute's shield: a few short streaks in the direction the shield faces. */

@@ -193,6 +193,7 @@ export function pieceMaterial(symbols: Texture): MeshStandardMaterial {
         float burnt = min(1.0, fract(vInfo.z + 0.0005) * 2.0);
         if (burnt > 0.0) {
           float soot = blot(vPiece * ${f(ARENA.soot.scale)}) * 0.65 + blot(vPiece * ${f(ARENA.soot.scale * 2.7)}) * 0.35;
+          own = mix(own, vec3(dot(own, vec3(0.3, 0.55, 0.15))), burnt * ${f(ARENA.soot.ash)});
           own *= mix(1.0, mix(${f(ARENA.soot.dark)}, ${f(ARENA.soot.light)}, smoothstep(0.3, 0.7, soot)), burnt);
         }
         diffuseColor.rgb = own * vTeam.a;`)
