@@ -30,18 +30,18 @@ loop() {
 for name in "${names[@]}"; do
   case $name in
     hero)
-      loop hero 12.7 0.7 null; out hero 44 29 0 "${args[@]}"
+      loop hero 12.7 0.7 null; out hero 50 31 0 "${args[@]}"
       # phones held upright get the part where the armies meet
-      loop hero 12.7 0.7 crop=1080:1080:727:0,scale=840:840:flags=lanczos; out hero-tall 44 29 0 "${args[@]}" ;;
+      loop hero 12.7 0.7 crop=1080:1080:727:0,scale=840:840:flags=lanczos; out hero-tall 49 31 0 "${args[@]}" ;;
     story)
       # Five parts of 6.5 seconds, the fourth made of two. Each fades into the next, and the last one back into the first.
       # The seconds at which they start are also in index.html (data-at).
       out story 42 25 0 -i "$from/start.mkv" -i "$from/send.mkv" -i "$from/clash.mkv" -i "$from/place.mkv" -i "$from/made.mkv" -i "$from/last.mkv" -filter_complex \
         "[0:v]split[s][e];[e]trim=0:0.5,setpts=PTS-STARTPTS[e2];[s][1:v]xfade=duration=0.5:offset=6[a];[a][2:v]xfade=duration=0.5:offset=12[b];[b][3:v]xfade=duration=0.5:offset=18[c];[c][4:v]xfade=duration=0.5:offset=21.5[d];[d][5:v]xfade=duration=0.5:offset=25[f];[f][e2]xfade=duration=0.5:offset=31,trim=0.5,setpts=PTS-STARTPTS[v]" ;;
     # two tiles go by in 5.7 seconds, so the floor is in the same place again when it starts over
-    raider) loop raider 6.5 0.8 null; out raider 38 26 1 "${args[@]}" ;;
+    raider) loop raider 6.5 0.8 null; out raider 38 26 0.45 "${args[@]}" ;;
     trooper | brute | sniper) loop "$name" 7 0.8 null; out "$name" 38 26 1 "${args[@]}" ;;
     army) loop army 9 1 null; out army 44 29 0 "${args[@]}" ;;
-    nuke) out nuke 41 27 0 -i "$from/nuke.mkv" -filter_complex '[0:v]null[v]' ;;
+    nuke) out nuke 47 29 0 -i "$from/nuke.mkv" -filter_complex '[0:v]null[v]' ;;
   esac
 done

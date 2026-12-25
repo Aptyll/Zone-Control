@@ -46,7 +46,7 @@ One stranger, one question: "what is this, and do I want to try it?" The first s
 
 ## Filming again
 
-Do this when the look of the game has changed enough that the page shows an old one. The films from 2026-12-25 show the look of commit 5b41523. **Any change to the rules or the computer players makes other matches**, so the seeds and times in `tools/film/scenes.js` belong to one version of the simulation: `src/sim` of commit c6dfe58.
+Do this when the look of the game has changed enough that the page shows an old one. The films from 2026-12-25 show the look of commit 5b41523, and the placing of a bunker (`place`) that of ab4e2b9, which has a new preview for it. **Any change to the rules or the computer players makes other matches**, so the seeds and times in `tools/film/scenes.js` belong to one version of the simulation: `src/sim` of commit c6dfe58, and for `place` also that of ab4e2b9.
 
 1. Make a copy of the game to film. A worktree keeps the old simulation next to the new look: `git worktree add /tmp/filmtree`, there `git checkout c6dfe58 -- src/sim` and a link to `node_modules`, then `npx vite build --outDir /tmp/film` and `npx vite preview --outDir /tmp/film --port 5299`. When the old simulation no longer fits the rest, find new moments instead: `npx tsx tools/film/scout.ts 1 12` plays matches and lists the biggest fights.
 2. `STILLS=0,3,6 node tools/film/film.cjs http://localhost:5299 /tmp/shots hero` saves single frames in seconds. Look at those until the scene is right, then leave `STILLS` out to film. `WORKERS=4` uses four processor cores; without a graphics card everything takes about 25 minutes.

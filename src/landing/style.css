@@ -58,16 +58,16 @@ img, video { display: block; }
 }
 
 /* ---------- buttons ---------- */
-/* the main button is a bunker roof: the player's color with cut corners */
+/* the main button is a bunker roof: the player's color with cut corners. The font sits high, hence the uneven padding. */
 .play {
-  display: inline-block; padding: 0.8rem 2.9rem 0.88rem; border: 0; cursor: pointer; background: var(--you); color: #0b0e13; clip-path: var(--cut);
+  display: inline-block; padding: 0.93rem 2.9rem 0.75rem; border: 0; cursor: pointer; background: var(--you); color: #0b0e13; clip-path: var(--cut);
   font: 700 1.625rem/1.2 var(--font); text-decoration: none; text-align: center; transition: background 0.12s;
 }
 .play:hover { background: color-mix(in srgb, var(--you) 75%, #fff); }
 .play:active { background: color-mix(in srgb, var(--you) 85%, #000); }
 .play:focus-visible { outline: 3px solid #0b0e13; outline-offset: -7px; }
 .ghost {
-  display: inline-block; padding: 0.8rem 1.5rem 0.88rem; border-radius: 3px; border: 1px solid var(--seam); background: var(--key); color: var(--text);
+  display: inline-block; padding: 0.89rem 1.5rem 0.79rem; border-radius: 3px; border: 1px solid var(--seam); background: var(--key); color: var(--text);
   font: 700 1.25rem/1.55 var(--font); text-decoration: none; transition: background 0.12s;
 }
 .ghost:hover { background: var(--key-hover); }
@@ -84,7 +84,7 @@ img, video { display: block; }
 .bar.on { visibility: visible; transform: none; }
 .bar-name { font: 800 1.1875rem/1 var(--display); letter-spacing: 0.12em; color: var(--text); text-decoration: none; }
 .bar-name b, .hero h1 b { font-weight: inherit; color: var(--you); }
-.bar .play { padding: 0.45rem 1.6rem 0.5rem; font-size: 1.1875rem; }
+.bar .play { padding: 0.53rem 1.6rem 0.42rem; font-size: 1.1875rem; }
 
 /* ---------- films ---------- */
 .shot, .cell, .frame { position: relative; overflow: hidden; background: #14171b; }

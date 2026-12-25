@@ -13,7 +13,7 @@ const root = path.join(__dirname, '../..');
 const GOODS = { 'buy-bunker': ['buyBunker', 1], 'buy-elite': ['buyElite', 1], 'buy-howitzer': ['buyHowitzer', 1.33], 'buy-turret': ['buyTurret', 1.1], 'buy-shield': ['buyShield', 1.4], 'buy-depot': ['buyDepot', 1] };
 /** The skins to switch between, as in index.html. The button of each one is the Brute's shield, cut out of its picture. */
 const SKINS = [...fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/data-skin="(\w+)"/g)].map((m) => m[1]);
-const SHIELD = 'crop=180:180:560:410,scale=144:144:flags=lanczos';
+const SHIELD = 'crop=152:152:683:462,scale=144:144:flags=lanczos';
 const ffmpeg = (...args) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...args]);
 
 /** One picture as AVIF for most browsers and JPEG for the rest. */
