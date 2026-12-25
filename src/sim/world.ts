@@ -2672,14 +2672,20 @@ export class World {
         }
       }
       // upgrade bays are cut out of the playfield
-      if (bayAt(u.x, u.y) >= 0 || bayAt(u.x - u.radius, u.y - u.radius) >= 0 || bayAt(u.x + u.radius, u.y + u.radius) >= 0 ||
-        bayAt(u.x - u.radius, u.y + u.radius) >= 0 || bayAt(u.x + u.radius, u.y - u.radius) >= 0) {
+      if (bayWithin(u.x, u.y, u.radius) && (bayAt(u.x, u.y) >= 0 || bayAt(u.x - u.radius, u.y - u.radius) >= 0 || bayAt(u.x + u.radius, u.y + u.radius) >= 0 ||
+        bayAt(u.x - u.radius, u.y + u.radius) >= 0 || bayAt(u.x + u.radius, u.y - u.radius) >= 0)) {
         for (let p = 0; p < 4; p++) pushOutOfBay(u, bayRect(p));
       }
       u.x = clamp(u.x, u.radius, MAP.size - u.radius);
       u.y = clamp(u.y, u.radius, MAP.size - u.radius);
     }
   }
+}
+
+/** A quick no for the units that are nowhere near a corner bay, which is nearly all of them. */
+function bayWithin(x: number, y: number, r: number): boolean {
+  const w = MAP.bayTiles * TILE + r;
+  return (x <= w || x >= MAP.size - w) && (y <= w || y >= MAP.size - w);
 }
 
 function sameTile(x0: number, y0: number, x1: number, y1: number): boolean {
