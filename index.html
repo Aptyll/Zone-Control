@@ -48,7 +48,7 @@
   <meta property="og:image" content="%SITE%share.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Two blue armies running at two red ones in the middle of a dark game board" />
+  <meta property="og:image:alt" content="A handful of blue soldiers run at a red line in front of a burning red bunker, in a huge dark arena" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="canonical" href="%SITE%" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
@@ -57,13 +57,14 @@
 <body>
   <svg width="0" height="0" style="position: absolute" aria-hidden="true">
     <symbol id="s-gem" viewBox="0 0 24 24"><path d="M12 1.500 20 9l-8 13.500L4 9z" /></symbol>
+    %SIGNS%
   </svg>
 
   <header class="bar" id="bar">
     <a class="bar-name" href="#top">%TITLE_1%<b>%TITLE_2%</b></a>
     <a class="play for-new" href="./play?tutorial">Play now</a>
     <a class="play for-back" href="./play">Play</a>
-    <button class="play for-phone" data-send>Send to my computer</button>
+    <button class="play for-phone" data-send>Send link</button>
   </header>
 
   <main>
@@ -73,7 +74,7 @@
           <source media="(max-aspect-ratio: 1/1)" type="image/avif" srcset="./src/landing/media/hero-tall.avif" />
           <source media="(max-aspect-ratio: 1/1)" srcset="./src/landing/media/hero-tall.jpg" />
           <source type="image/avif" srcset="./src/landing/media/hero.avif" />
-          <img src="./src/landing/media/hero.jpg" alt="Two blue armies running at two red ones in the middle of a dark game board" fetchpriority="high" />
+          <img src="./src/landing/media/hero.jpg" alt="A handful of blue soldiers run at a red line in front of a burning red bunker, in a huge dark arena" fetchpriority="high" />
         </picture>
         <video data-film muted loop playsinline preload="none" aria-hidden="true">
           <source media="(max-aspect-ratio: 1/1)" src="./src/landing/media/hero-tall.av1.mp4" type='video/mp4; codecs="av01.0.05M.10"' />
@@ -84,24 +85,23 @@
       </div>
       <div class="hero-text">
         <h1>%TITLE_1%<b>%TITLE_2%</b></h1>
-        <p class="tag">Take the center. Destroy every enemy bunker.</p>
+        <p class="tag">Take the center.<br />Destroy every enemy bunker.</p>
         <p class="you for-back" id="you"></p>
-        <p class="pitch">A real-time strategy game in your browser. Your bunkers make soldiers without end. You tell them where to fight, and every kill pays for more bunkers and bigger guns.</p>
+        <p class="pitch"><span>A real-time strategy game in your browser. </span><span>Your bunkers make the soldiers. </span><span>You decide where they fight.</span></p>
         <div class="go for-new">
           <a class="play" href="./play?tutorial">Play now</a>
-          <a class="ghost" href="./play?choose">Choose a match</a>
-          <p>Your first match is guided and takes about 3 minutes. A first match on Easy then takes about 15 to 25 minutes.</p>
+          <a class="plain" href="./play?choose">Choose a match</a>
         </div>
         <div class="go for-back">
           <a class="play" href="./play">Play</a>
-          <a class="ghost" href="./play?tutorial">Guided match</a>
+          <a class="plain" href="./play?tutorial">Guided match</a>
         </div>
         <div class="go for-phone">
           <button class="play" data-send>Send to my computer</button>
-          <a class="ghost" href="./play">Open it here anyway</a>
-          <p>The game needs a mouse and a keyboard.</p>
+          <a class="plain" href="./play">Open it here anyway</a>
         </div>
-        <p class="fine">Free. No download, no account.<span class="on-computer"> You need a mouse and a keyboard.</span> For now, the computer plays everyone else.</p>
+        <p class="free">Free. No download, no account.<br class="for-new" /><span class="for-new"> The guided first match takes about 3 minutes.</span></p>
+        <p class="fine"><span>You need a mouse and a keyboard.</span> <span>Single player for now.</span></p>
       </div>
       <button class="films" id="films" aria-pressed="false" aria-label="Pause the films" title="Pause the films"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z" /><path class="i-play" d="M8 5l11 7-11 7z" /></svg></button>
     </section>
@@ -115,9 +115,9 @@
         <!-- the second at which each part starts in the film that tools/film/encode.sh puts together -->
         <ol>
           <li><button data-at="0"><b>Your bunker makes soldiers</b><span>A new one every second or two, for free.</span></button></li>
-          <li><button data-at="6"><b>Send them to fight</b><span>Drag a box around them, then right-click where they should go.</span></button></li>
+          <li><button data-at="6"><b>Send them to fight</b><span>Drag a box around them, then right&NoBreak;-&NoBreak;click where they should go.</span></button></li>
           <li><button data-at="12"><b>Every kill pays</b><span>Each enemy that falls earns you minerals.</span></button></li>
-          <li><button data-at="18"><b>Build closer to the center</b><span>%BUNKER_PRICE% minerals buy another bunker. Its tile decides which soldiers it makes.</span></button></li>
+          <li><button data-at="18"><b>Build closer to the center</b><span>%BUNKER_PRICE% minerals buy a bunker. Its tile decides which soldiers it makes.</span></button></li>
           <li><button data-at="25"><b>Destroy every enemy bunker</b><span>A team without bunkers is out. The last one left wins.</span></button></li>
         </ol>
         <div class="frame">
@@ -127,30 +127,36 @@
       </div>
     </section>
 
-    <section class="tile r1" id="soldiers">
-      <div class="head">
-        <h2>The closer to the center, the better your soldiers</h2>
-        <p>Each ring of the board makes its own kind of soldier.</p>
+    <section class="tile r1" id="soldiers" data-rings>
+      <div class="beside">
+        <div class="head">
+          <h2>The closer to the center, the better your soldiers</h2>
+          <p>Each ring of the board makes its own kind of soldier. Hold the tower in the middle, and your team sees the whole center.</p>
+        </div>
+        <div class="map">
+          <picture><source type="image/avif" srcset="./src/landing/media/board.avif" /><img src="./src/landing/media/board.jpg" alt="The board from above: eight by eight tiles, each with the sign of the soldier it makes" loading="lazy" /></picture>
+          %RINGS%
+        </div>
       </div>
       <ul class="soldiers">
         <li>
           <div class="cell"><picture><source type="image/avif" srcset="./src/landing/media/trooper.avif" /><img src="./src/landing/media/trooper.jpg" alt="A row of Troopers firing their rifles" loading="lazy" /></picture><video data-film muted loop playsinline preload="none" aria-hidden="true"><source src="./src/landing/media/trooper.av1.mp4" type='video/mp4; codecs="av01.0.05M.10"' /><source src="./src/landing/media/trooper.mp4" type="video/mp4" /></video></div>
-          <div class="poster"><h3>%TROOPER%</h3><p>Outer ring</p>%RING_0%</div>
+          <div class="poster"><h3>%TROOPER%</h3><p>Outer ring</p><svg aria-hidden="true"><use href="#sign-0" /></svg></div>
           <p>Steady rifle infantry. Everyone starts with these.</p>
         </li>
         <li>
           <div class="cell"><picture><source type="image/avif" srcset="./src/landing/media/raider.avif" /><img src="./src/landing/media/raider.jpg" alt="A pack of Raiders at full speed, their thrusters burning" loading="lazy" /></picture><video data-film muted loop playsinline preload="none" aria-hidden="true"><source src="./src/landing/media/raider.av1.mp4" type='video/mp4; codecs="av01.0.05M.10"' /><source src="./src/landing/media/raider.mp4" type="video/mp4" /></video></div>
-          <div class="poster"><h3>%RAIDER%</h3><p>Second ring</p>%RING_1%</div>
+          <div class="poster"><h3>%RAIDER%</h3><p>Second ring</p><svg aria-hidden="true"><use href="#sign-1" /></svg></div>
           <p>%RAIDER_ABOUT%</p>
         </li>
         <li>
           <div class="cell"><picture><source type="image/avif" srcset="./src/landing/media/brute.avif" /><img src="./src/landing/media/brute.jpg" alt="Brutes behind tall shields" loading="lazy" /></picture><video data-film muted loop playsinline preload="none" aria-hidden="true"><source src="./src/landing/media/brute.av1.mp4" type='video/mp4; codecs="av01.0.05M.10"' /><source src="./src/landing/media/brute.mp4" type="video/mp4" /></video></div>
-          <div class="poster"><h3>%BRUTE%</h3><p>Third ring</p>%RING_2%</div>
+          <div class="poster"><h3>%BRUTE%</h3><p>Third ring</p><svg aria-hidden="true"><use href="#sign-2" /></svg></div>
           <p>%BRUTE_ABOUT%</p>
         </li>
         <li>
           <div class="cell"><picture><source type="image/avif" srcset="./src/landing/media/sniper.avif" /><img src="./src/landing/media/sniper.jpg" alt="Snipers firing long bright shots" loading="lazy" /></picture><video data-film muted loop playsinline preload="none" aria-hidden="true"><source src="./src/landing/media/sniper.av1.mp4" type='video/mp4; codecs="av01.0.05M.10"' /><source src="./src/landing/media/sniper.mp4" type="video/mp4" /></video></div>
-          <div class="poster"><h3>%SNIPER%</h3><p>Center</p>%RING_3%</div>
+          <div class="poster"><h3>%SNIPER%</h3><p>Center</p><svg aria-hidden="true"><use href="#sign-3" /></svg></div>
           <p>%SNIPER_ABOUT%</p>
         </li>
       </ul>
@@ -163,12 +169,12 @@
       </div>
       <div class="nuke-text">
         <h2>Everyone starts with one nuke</h2>
-        <p>Your Builder walks close to launch it, then it lands at once. It hits your own soldiers too. The next one costs <span class="price"><svg aria-hidden="true"><use href="#s-gem" /></svg><span class="sr">minerals: </span>%NUKE_PRICE%</span></p>
+        <p>It lands at once, and it hits your own soldiers too. The next one costs <span class="price"><svg aria-hidden="true"><use href="#s-gem" /></svg><span class="sr">minerals: </span>%NUKE_PRICE%</span></p>
         <div class="go">
-          <button class="play launch">Launch it</button>
+          <button class="play launch">Launch the nuke</button>
+          <button class="ghost after again">Launch again</button>
           <a class="play after for-new" href="./play?tutorial">Play now</a>
           <a class="play after for-back" href="./play">Play</a>
-          <button class="ghost after again">Again</button>
         </div>
       </div>
     </section>
@@ -213,24 +219,21 @@
     </section>
 
     <section class="skins" id="skins" data-skins>
-      <div class="shot"><picture><source type="image/avif" srcset="./src/landing/media/skin-standard.avif" /><img src="./src/landing/media/skin-standard.jpg" alt="A Sniper, a Brute, a Trooper and a Raider side by side in blue armor" loading="lazy" /></picture></div>
+      <div class="shot"><picture><source media="(max-aspect-ratio: 1/1)" type="image/avif" srcset="./src/landing/media/skin-knight-tall.avif" /><source media="(max-aspect-ratio: 1/1)" srcset="./src/landing/media/skin-knight-tall.jpg" /><source type="image/avif" srcset="./src/landing/media/skin-knight.avif" /><img src="./src/landing/media/skin-knight.jpg" alt="A Sniper, a Brute, a Trooper and a Raider side by side in the armor of knights, in a desert at dusk" loading="lazy" /></picture></div>
       <div class="skins-text">
         <h2>Dress your army</h2>
-        <p>%SKINS% skins for your soldiers and %PLACES% backgrounds for your main menu, all earned by playing. Every level gives you a crate, and you keep one of the three things in it. The guided match gives you the first.</p>
+        <p>%SKINS% skins and %PLACES% backgrounds, all earned by playing. Every level gives you a crate: keep one of the three things in it.</p>
       </div>
       <div class="rack">
-        <p><b id="skin-name">%SKIN_STANDARD%</b> <span id="place-name">%PLACE_RIG%</span></p>
+        <p><b id="skin-name">%SKIN_KNIGHT%</b><span>Background: <span id="place-name">%PLACE_DUNES%</span></span></p>
         <div role="group" aria-label="Skins and backgrounds to look at">
-          <button data-skin="standard" data-scene="rig" data-place="%PLACE_RIG%" aria-pressed="true" aria-label="%SKIN_STANDARD%"><picture><source type="image/avif" srcset="./src/landing/media/piece-standard.avif" /><img src="./src/landing/media/piece-standard.jpg" alt="" loading="lazy" /></picture></button>
-          <button data-skin="knight" data-scene="dunes" data-place="%PLACE_DUNES%" aria-pressed="false" aria-label="%SKIN_KNIGHT%"><picture><source type="image/avif" srcset="./src/landing/media/piece-knight.avif" /><img src="./src/landing/media/piece-knight.jpg" alt="" loading="lazy" /></picture></button>
+          <button data-skin="knight" data-scene="dunes" data-place="%PLACE_DUNES%" aria-pressed="true" aria-label="%SKIN_KNIGHT%"><picture><source type="image/avif" srcset="./src/landing/media/piece-knight.avif" /><img src="./src/landing/media/piece-knight.jpg" alt="" loading="lazy" /></picture></button>
           <button data-skin="frost" data-scene="aurora" data-place="%PLACE_AURORA%" aria-pressed="false" aria-label="%SKIN_FROST%"><picture><source type="image/avif" srcset="./src/landing/media/piece-frost.avif" /><img src="./src/landing/media/piece-frost.jpg" alt="" loading="lazy" /></picture></button>
-          <button data-skin="racer" data-scene="orbit" data-place="%PLACE_ORBIT%" aria-pressed="false" aria-label="%SKIN_RACER%"><picture><source type="image/avif" srcset="./src/landing/media/piece-racer.avif" /><img src="./src/landing/media/piece-racer.jpg" alt="" loading="lazy" /></picture></button>
           <button data-skin="tiger" data-scene="forest" data-place="%PLACE_FOREST%" aria-pressed="false" aria-label="%SKIN_TIGER%"><picture><source type="image/avif" srcset="./src/landing/media/piece-tiger.avif" /><img src="./src/landing/media/piece-tiger.jpg" alt="" loading="lazy" /></picture></button>
+          <button data-skin="marble" data-scene="storm" data-place="%PLACE_STORM%" aria-pressed="false" aria-label="%SKIN_MARBLE%"><picture><source type="image/avif" srcset="./src/landing/media/piece-marble.avif" /><img src="./src/landing/media/piece-marble.jpg" alt="" loading="lazy" /></picture></button>
           <button data-skin="blueprint" data-scene="tiles" data-place="%PLACE_TILES%" aria-pressed="false" aria-label="%SKIN_BLUEPRINT%"><picture><source type="image/avif" srcset="./src/landing/media/piece-blueprint.avif" /><img src="./src/landing/media/piece-blueprint.jpg" alt="" loading="lazy" /></picture></button>
           <button data-skin="wave" data-scene="sea" data-place="%PLACE_SEA%" aria-pressed="false" aria-label="%SKIN_WAVE%"><picture><source type="image/avif" srcset="./src/landing/media/piece-wave.avif" /><img src="./src/landing/media/piece-wave.jpg" alt="" loading="lazy" /></picture></button>
-          <button data-skin="bronze" data-scene="dunes" data-place="%PLACE_DUNES%" aria-pressed="false" aria-label="%SKIN_BRONZE%"><picture><source type="image/avif" srcset="./src/landing/media/piece-bronze.avif" /><img src="./src/landing/media/piece-bronze.jpg" alt="" loading="lazy" /></picture></button>
-          <button data-skin="marble" data-scene="storm" data-place="%PLACE_STORM%" aria-pressed="false" aria-label="%SKIN_MARBLE%"><picture><source type="image/avif" srcset="./src/landing/media/piece-marble.avif" /><img src="./src/landing/media/piece-marble.jpg" alt="" loading="lazy" /></picture></button>
-          <button data-skin="ivory" data-scene="orbit" data-place="%PLACE_ORBIT%" aria-pressed="false" aria-label="%SKIN_IVORY%"><picture><source type="image/avif" srcset="./src/landing/media/piece-ivory.avif" /><img src="./src/landing/media/piece-ivory.jpg" alt="" loading="lazy" /></picture></button>
+          <button data-skin="circuit" data-scene="orbit" data-place="%PLACE_ORBIT%" aria-pressed="false" aria-label="%SKIN_CIRCUIT%"><picture><source type="image/avif" srcset="./src/landing/media/piece-circuit.avif" /><img src="./src/landing/media/piece-circuit.jpg" alt="" loading="lazy" /></picture></button>
         </div>
       </div>
     </section>
@@ -241,8 +244,18 @@
         <p>For now the computer plays everyone else: Easy, Normal or Hard. Matches against other people are not open yet.</p>
       </div>
       <div class="modes">
-        <a href="./play?choose=teams">%BOARD_TEAMS%<span><b>Teams</b>You and a partner against three other pairs. You start side by side, see what the other sees, and win together.</span></a>
-        <a href="./play?choose=ffa">%BOARD_FFA%<span><b>Free for all</b>One player in each corner, and nobody on your side.</span></a>
+        <a href="./play?choose=teams">
+          <div class="cell"><picture><source type="image/avif" srcset="./src/landing/media/teams.avif" /><img src="./src/landing/media/teams.jpg" alt="Two bunkers side by side, yours and your partner's, and three other pairs in the far corners" loading="lazy" /></picture><b style="left: 14.5%; top: 47%">Partner</b><b style="left: 85%; top: 47%">You</b></div>
+          <h3>Teams</h3>
+          <p>You and a partner against three other pairs. You start side by side, see what the other sees, and win together.</p>
+          <span class="ghost">Set up a team match</span>
+        </a>
+        <a href="./play?choose=ffa">
+          <div class="cell"><picture><source type="image/avif" srcset="./src/landing/media/ffa.avif" /><img src="./src/landing/media/ffa.jpg" alt="Your bunker in its corner of the board, and one enemy in each of the others" loading="lazy" /></picture><b style="left: 66%; top: 55%">You</b></div>
+          <h3>Free for all</h3>
+          <p>One player in each corner, and nobody on your side.</p>
+          <span class="ghost">Set up a free for all</span>
+        </a>
       </div>
     </section>
 
@@ -252,11 +265,9 @@
       </div>
       <dl class="faq">
         <div><dt>What do I need?</dt><dd>A computer with a mouse and a keyboard, and an up-to-date browser. Chrome is tested the most.</dd></div>
-        <div><dt>How long is a match?</dt><dd>The guided match takes about 3 minutes. A full match takes about half an hour, and often less on Easy. You can pause it.</dd></div>
-        <div><dt>Can I play with a friend?</dt><dd>Not yet. For now the computer plays your partner and everyone against you.</dd></div>
-        <div><dt>I have never played a strategy game.</dt><dd>Start with the guided match. It teaches you by letting you win a small war, one step at a time.</dd></div>
-        <div><dt>Will it run well on mine?</dt><dd>Find out with the <a href="./play?bench">one-minute speed test</a>. If a big fight runs slowly, the game lowers its graphics by itself.</dd></div>
-        <div><dt>Does it remember me?</dt><dd>Yes, in this browser: your name, level, skins and past matches. There is no account, but you can save a copy and load it on another computer.</dd></div>
+        <div><dt>How long is a match?</dt><dd>A full match takes about half an hour, and often less on Easy. You can pause it. The guided one takes about 3 minutes.</dd></div>
+        <div><dt>Will my computer run it?</dt><dd>Find out with the <a href="./play?bench">one-minute speed test</a>. If a big fight runs slowly, the game lowers its graphics by itself.</dd></div>
+        <div><dt>Does it save my progress?</dt><dd>Yes, in this browser: your name, level, skins and past matches. You can save a copy and load it on another computer.</dd></div>
       </dl>
     </section>
 
@@ -270,9 +281,9 @@
         <h2 class="for-back">Your army is waiting</h2>
         <h2 class="for-phone">Your army is waiting</h2>
         <p class="for-new">The guided match shows you how, and your first crate is waiting at the end.</p>
-        <div class="go for-new"><a class="play" href="./play?tutorial">Play now</a><a class="ghost" href="./play?choose">Choose a match</a></div>
-        <div class="go for-back"><a class="play" href="./play">Play</a><a class="ghost" href="./play?tutorial">Guided match</a></div>
-        <div class="go for-phone"><button class="play" data-send>Send to my computer</button><a class="ghost" href="./play">Open it here anyway</a></div>
+        <div class="go for-new"><a class="play" href="./play?tutorial">Play now</a><a class="plain" href="./play?choose">Choose a match</a></div>
+        <div class="go for-back"><a class="play" href="./play">Play</a><a class="plain" href="./play?tutorial">Guided match</a></div>
+        <div class="go for-phone"><button class="play" data-send>Send to my computer</button><a class="plain" href="./play">Open it here anyway</a></div>
       </div>
     </section>
   </main>

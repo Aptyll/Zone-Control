@@ -43,7 +43,8 @@
    * spot it looks at (`x`, `y`, and `up` for the height), how many world units fit into the height of the picture there
    * (`tall`), how steeply it looks down (`pitch`), from where (`yaw`, where 0 is from the south, like a player), its
    * opening (`fov`), all in degrees, and how far the spot is to the `right` of and below (`low`) the middle of the
-   * picture, as a share of its size. What a point leaves out stays as it was.
+   * picture, as a share of its size. What a point leaves out stays as it was. It moves on through every point, unless
+   * that one says `rest`.
    */
   const KEYS = ['x', 'y', 'up', 'tall', 'pitch', 'yaw', 'fov', 'right', 'low'];
   const crane = (points, reach = 90) => {
@@ -52,7 +53,7 @@
     // the speed at each point is the average between its neighbors
     const speed = rows.map((_, i) => {
       const [[t0, a], [t1, b]] = [rows[Math.max(0, i - 1)], rows[Math.min(rows.length - 1, i + 1)]];
-      return a.map((v, k) => (t1 > t0 ? (b[k] - v) / (t1 - t0) : 0));
+      return a.map((v, k) => (t1 > t0 && !points[i][1].rest ? (b[k] - v) / (t1 - t0) : 0));
     });
     return (t) => {
       let i = 0;
@@ -97,7 +98,10 @@
     const w = g.world;
     const s = {
       g, w,
-      /** Where the camera is at each second: [x, y, zoom] for a player's view, or a look from anywhere from `crane`. Set it first. */
+      /**
+       * Where the camera is at each second: [x, y, zoom] for a player's view, or a look from anywhere from `crane`. Set it
+       * first. A look with `then`, another camera, and its `share` of the picture turns into that one.
+       */
       camera: null,
       /** What happens at which second. */
       at: {},
@@ -107,6 +111,8 @@
        * the way it does to a player.
        */
       hand: null,
+      /** Whether the player's minerals stand in the corner. */
+      purse: false,
       build: (owner, type, x, y) => w.addStructure(owner, type, x, y, true),
       bunker: (owner, col, row) => w.addStructure(owner, BUNKER, mid(col), mid(row), true),
       /** `n` soldiers in rows, facing `f`. `kinds` repeats. Returns their ids. */
@@ -183,6 +189,15 @@
     window.film.draw ??= gl.render.bind(gl);
     gl.render = drawn ? window.film.draw : () => {};
     g.frame((clock += ms));
+  }
+
+  /** Puts what the game has drawn into the picture, over what is there if it gets only a share. */
+  function paint(share) {
+    const c = picture.getContext('2d');
+    c.imageSmoothingQuality = 'high';
+    c.globalAlpha = share;
+    for (const id of ['game-gl', 'game']) c.drawImage(document.getElementById(id), 0, 0, picture.width, picture.height);
+    c.globalAlpha = 1;
   }
 
   // ---------- the player's mouse ----------
@@ -270,6 +285,26 @@
     c.restore();
   }
 
+  /** The count of the player's minerals as the game shows it (src/ui/icons.ts), larger. The game keeps it outside of the board. */
+  const PURSE = { size: 30, right: 18, top: 14, gem: [['M12 .5L4.5 10.5 12 13z', '#c9ecfb'], ['M12 .5L19.5 10.5 12 13z', '#7cc4e6'], ['M4.5 10.5L12 23.5V13z', '#55a5ce'], ['M19.5 10.5L12 23.5V13z', '#2f7199']] };
+  function drawPurse(c, scale) {
+    const { size, right, top, gem } = PURSE;
+    const text = String(Math.floor(set.w.players[0].minerals));
+    c.save();
+    c.scale(scale, scale);
+    Object.assign(c, { font: `700 ${size}px Rajdhani`, textAlign: 'right', textBaseline: 'middle', fillStyle: '#fff', shadowColor: '#000', shadowBlur: 4, shadowOffsetY: 1 });
+    const [x, y] = [scene.size[0] - right, top + size / 2];
+    c.fillText(text, x, y + size * 0.06);
+    // the slot is as wide as four digits, so the sign stays where it is
+    c.translate(x - c.measureText('0000').width - size * 1.15, y - size / 2);
+    c.scale(size / 24, size / 24);
+    for (const [d, color] of gem) {
+      c.fillStyle = color;
+      c.fill(new Path2D(d));
+    }
+    c.restore();
+  }
+
   /**
    * Two things are drawn for a look from above and get in the way from low down: spent casings are as long as an arm,
    * and the walls of a new building come down out of the sky. From there the casings stay away and the walls start low.
@@ -312,6 +347,7 @@
       g.stop();
       g.audio = null;
       scene = this.find(name);
+      scale *= scene.scale ?? 1;
       const [W, H] = scene.size.map((v) => Math.round(v * scale));
       for (const id of ['hud', 'boot']) document.getElementById(id).style.display = 'none';
       // the camera works in the film's pixels; the game draws finer than that
@@ -359,69 +395,124 @@
     /** Plays on to frame `to` and returns it as a JPEG in base64. */
     async play(from, to) {
       for (let i = from; i <= to; i++) {
+        const [t, drawn] = [i / this.fps, i === to];
         for (const [at, f] of this.cues) if (at === i) f();
-        look(set.camera(i / this.fps));
-        if (set.hand) moveHand(i / this.fps, i ? (i - 1) / this.fps : -1);
-        advance(1000 / this.fps, i === to);
+        const at = set.camera(t);
+        look(at);
+        if (set.hand && t >= set.hand[0][0]) moveHand(t, i ? (i - 1) / this.fps : -1);
+        advance(1000 / this.fps, drawn);
+        if (drawn) paint(1);
+        if (at.share) {
+          // the same moment from the second camera, over the picture of the first
+          look(at.then);
+          advance(0, drawn);
+          if (drawn) paint(at.share);
+        }
       }
       const c = picture.getContext('2d');
-      c.imageSmoothingQuality = 'high';
-      c.drawImage(document.getElementById('game-gl'), 0, 0, picture.width, picture.height);
-      c.drawImage(document.getElementById('game'), 0, 0, picture.width, picture.height);
-      if (set.hand) await drawHand(c, to / this.fps, this.scale);
-      return picture.toDataURL('image/jpeg', 1).split(',')[1];
+      if (set.purse) drawPurse(c, this.scale);
+      if (set.pointer) await drawHand(c, to / this.fps, this.scale);
+      return this.jpeg();
     },
+
+    /** This moment from another camera: a point as for `crane`, or [x, y, zoom] for a player's view. */
+    see(from) {
+      look(Array.isArray(from) ? from : crane([[0, from]])(0));
+      advance(0, true);
+      paint(1);
+      return this.jpeg();
+    },
+
+    jpeg: () => picture.toDataURL('image/jpeg', 1).split(',')[1],
   };
   const S = window.film.scenes;
 
   // ---------- the opening ----------
 
-  // Blue and Aqua meet Crimson and Rose in the center, Blue's nuke lands, and the camera rises from the shoulders of the
-  // soldiers until it sees the whole board. A moment of one match between computer players, without a cut. It ends before
-  // the enemy's own nuke comes back.
+  /**
+   * The whole game in one shot: Blue charges at a red wall in front of a red bunker, Blue's nuke lands on the wall, the
+   * camera rises from the shoulders of the soldiers to where a player sees the board from, and the player's mouse sends
+   * everyone on to the bunker. What matters stays in the right half of the picture, because words cover the left one.
+   */
   S.hero = {
-    size: [1920, 1080], seconds: 12.7,
+    size: [1920, 1080], seconds: 13.2,
     play(s) {
-      s.camera = crane([
-        [0, { x: 84, y: 126, up: 1.5, tall: 12, pitch: 7, yaw: -14, fov: 24, right: 0.16 }],
-        [2.2, { x: 85, y: 119, tall: 13.5, pitch: 7.5, yaw: -13 }],
-        [4.4, { x: 85, y: 114, tall: 17, pitch: 9, yaw: -12 }],
-        [6.6, { x: 87, y: 112, tall: 22, pitch: 11.5, fov: 26 }],
-        [8, { x: 89, y: 110, up: 1, tall: 34, pitch: 18, yaw: -13, fov: 27 }],
-        [10.6, { x: 96, y: 105, up: 0, tall: 86, pitch: 32, yaw: -15, fov: 26 }],
-        [14, { x: 100, y: 103, tall: 130, pitch: 37, yaw: -17, fov: 24 }],
+      const RISEN = 6;
+      const above = [[RISEN, 117, 101, 30], [8.6, 117, 101, 30], [11.4, 121, 97, 34]];
+      const { at, facing } = turned(114, 116, -30);
+      const away = facing + Math.PI;
+      const rise = crane([
+        [0, { x: 116, y: 114, up: 1.5, tall: 9, pitch: 11, yaw: -36, fov: 34, right: 0.2 }],
+        [2.1, { x: 116.1, y: 111.3, tall: 9.8, pitch: 10, yaw: -34.5, right: 0.21 }],
+        [3.1, { x: 117, y: 107.5, up: 4, tall: 27, pitch: 13, yaw: -31, right: 0.2 }],
+        [4.2, { x: 117, y: 105, up: 2, tall: 33, pitch: 26, yaw: -23, fov: 26, right: 0.13 }],
+        [RISEN, { x: above[0][1], y: above[0][2], up: 0, tall: 1080 / above[0][3], pitch: 60, yaw: 0, fov: 3, right: 0, rest: true }],
       ]);
-      s.match(21, 648.0);
+      const player = path(above);
+      s.camera = (t) => (t > RISEN + 0.6 ? player(t) : { ...rise(t), then: player(t), share: ease(t, RISEN, RISEN + 0.6) });
+      s.clear();
+      const base = s.bunker(2, 5, 3);
+      Object.assign(base, { makesUnits: false, hp: 9000 });
+      const mix = [TROOPER, BRUTE, TROOPER, RAIDER, TROOPER, SNIPER, BRUTE];
+      s.attack(0, s.army(0, 28, mix, ...at(7.5, -4), away, 6, 2.5), ...at(7, -14));
+      s.attack(2, s.army(2, 49, [BRUTE, TROOPER, BRUTE, TROOPER, RAIDER, TROOPER, SNIPER], ...at(6, -17), facing, 7, 2.1), ...at(7, 0));
+      s.skip(0.8);
+      s.at[2.2] = () => s.nuke(0, ...at(5, -32));
+      s.at[3.4] = () => s.attack(0, s.soldiers(0), ...at(8, -14));
+      s.hand = [[RISEN + 0.3, 'move', 113, 108], [6.9, 'press', 112.5, 96], [7.8, 'drop', 134, 116.5], [8.7, 'send', 137.5, 87.5], [10.2, 'move', 131, 98], [13.2, 'move', 132, 99]];
     },
   };
 
   // ---------- how a match goes, from where a player sees it ----------
 
-  /** A moment of a match between computer players. `more` adds the player's mouse, for Blue, who gives no orders after `alone` seconds. */
-  const moment = (from, seconds, camera, length = 6.5, more = () => {}, alone = Infinity) => ({
-    size: [1280, 720], seconds: length,
+  /**
+   * What a player sees in a window of this size, with their minerals in the corner. It is a small window, and the film is
+   * a third larger, so that what the game writes on the board can still be read in a film that is only a part of a page.
+   */
+  const played = (seconds, camera, play) => ({
+    size: [960, 540], scale: 4 / 3, seconds,
     play(s) {
       s.camera = path(camera);
-      s.match(from, seconds, alone);
-      more(s);
+      s.purse = true;
+      play(s);
     },
   });
-  // all but the last from one match
-  S.start = moment(11, 13, [[0, 41, 184.5, 32], [6.5, 43.5, 181.5, 30]], 6.5, () => {}, 0);
-  S.send = moment(11, 30, [[0, 44, 180, 30], [2.6, 44, 180, 30], [6.5, 54, 168, 27]], 6.5, (s) => {
-    s.hand = [[0, 'move', 60, 190], [0.9, 'press', 30, 172], [2.1, 'drop', 55, 191.5], [3.2, 'send', 60, 168], [4.6, 'move', 62, 170], [6.5, 'move', 64, 169]];
+  /** A moment of a match between computer players. `more` adds the player's mouse, for Blue, who gives no orders after `alone` seconds. */
+  const moment = (from, seconds, camera, length = 6.5, more = () => {}, alone = Infinity) => played(length, camera, (s) => {
+    s.match(from, seconds, alone);
+    more(s);
+  });
+  S.start = moment(11, 13, [[0, 41, 184.5, 24], [6.5, 43.5, 181.5, 22.5]], 6.5, () => {}, 0);
+  S.send = moment(11, 30, [[0, 44, 180, 22.5], [2.6, 44, 180, 22.5], [6.5, 54, 168, 20]], 6.5, (s) => {
+    s.hand = [[0, 'move', 60, 190], [0.9, 'press', 30, 172], [2.1, 'drop', 55, 191.5], [3.2, 'send', 56, 171], [4.6, 'move', 60, 171], [6.5, 'move', 62, 170]];
   }, 0);
-  S.clash = moment(11, 209, [[0, 77, 113.5, 28], [6.5, 77, 112, 31]]);
-  S.place = moment(11, 344, [[0, 63, 139, 25], [4, 63, 139, 26]], 4, (s) => {
-    s.w.players[0].minerals = 1200;
+  // few enough to count, on a tile of their own. The reds have been shot at before, so somebody falls every half second.
+  S.clash = played(6.5, [[0, 62.5, 113, 32], [6.5, 63.5, 112, 35]], (s) => {
+    s.clear();
+    s.w.players[0].minerals = 640;
+    s.attack(0, s.army(0, 11, [BRUTE, TROOPER, SNIPER, BRUTE, TROOPER], 57, 117, -0.55, 4, 2.6), 60, 115);
+    const reds = s.army(2, 18, [RAIDER, TROOPER, RAIDER, BRUTE, TROOPER], 71, 108.5, 2.6, 5, 2.5);
+    for (const id of reds) s.w.units[id].hp *= 0.45;
+    s.attack(2, reds, 56, 117);
+    s.skip(0.4);
+  });
+  S.place = moment(11, 344, [[0, 63, 139, 18.8], [4, 63, 139, 19.5]], 4, (s) => {
+    s.w.players[0].minerals = 1240;
     s.at[0.5] = () => {
       s.g.selectBuilders();
       s.g.input.setMode({ kind: 'build', struct: BUNKER });
     };
     s.hand = [[0, 'move', 70, 145], [1.5, 'click', 62.5, 137.5], [2.6, 'move', 70, 146], [4, 'move', 72, 148]];
   }, 318);
-  S.made = moment(11, 433.2, [[0, 63, 139, 26], [4, 63, 139, 28]], 4);
-  S.last = moment(20, 1247.4, [[0, 63, 92, 25], [6.5, 63, 91, 28]]);
+  S.made = moment(11, 433.2, [[0, 63, 139, 19.5], [4, 63, 139, 21]], 4);
+  // one bunker on its tile, and nobody else around
+  S.last = played(6.5, [[0, 87.5, 67.5, 23], [6.5, 87.5, 66.5, 26]], (s) => {
+    s.clear();
+    s.w.players[0].minerals = 385;
+    Object.assign(s.bunker(2, 3, 2), { makesUnits: false, hp: 3500 });
+    s.attack(0, s.army(0, 16, [TROOPER, BRUTE, TROOPER, RAIDER, SNIPER], 87.5, 79, -Math.PI / 2, 8, 2.5), 87.5, 74);
+    s.skip(1.2);
+  });
 
   // ---------- the four soldiers, from close by ----------
 
@@ -433,23 +524,24 @@
   };
   /** A camera that swings this many degrees to each side and is back where it began after so many frames, so the film can start over there (see encode.sh). */
   const sway = (frames, degrees, from, reach) => (t) => crane([[0, { ...from, yaw: from.yaw - degrees * Math.cos((60 * Math.PI * t) / frames) }]], reach)(0);
+  /** All four through the same lens from the same distance, so that a Brute looks as much bigger as it is. */
+  const LENS = { up: 1.2, tall: 3.5, pitch: 8, fov: 30 };
   /** One soldier up close with more of them behind, on the tile that makes them, shooting past the camera. A loop is a whole number of shots. */
   const portrait = (kind, col, row, near, squad, loop) => ({
     size: [640, 800], seconds: 7.5,
     play(s) {
       const { at, facing } = turned(mid(col), mid(row), near.yaw);
       const [x, y] = at(0, 0);
-      s.camera = sway(loop, 5, { x, y, fov: 26, ...near }, 40);
+      s.camera = sway(loop, 5, { x, y, ...LENS, ...near }, 40);
       s.clear();
       for (const spot of [[0, 0], ...squad]) post(s, 0, kind, ...at(...spot), facing + 0.115);
       for (const spot of [[-1, 9.5], [1.8, 9.5], [-3.7, 8.8]]) post(s, 2, BUILDER, ...at(...spot), facing + Math.PI); // who never shoot back
       s.skip(1.5);
     },
   });
-  const behind = [[-0.7, -3.8], [2.4, -4.1], [-4.4, -3.5], [-1.4, -7.6]];
-  S.trooper = portrait(TROOPER, 0, 4, { up: 0.95, tall: 2.9, pitch: 5, yaw: -58 }, behind, 182);
-  S.brute = portrait(BRUTE, 2, 4, { up: 1.25, tall: 3.7, pitch: 3, yaw: -40 }, [[-0.8, -4.5], [2.8, -4.8], [-5.4, -4.2], [-1.8, -8.9]], 193);
-  S.sniper = portrait(SNIPER, 3, 4, { up: 0.95, tall: 2.9, pitch: 5, yaw: -78, right: 0.08 }, behind, 193);
+  S.trooper = portrait(TROOPER, 0, 4, { yaw: -58 }, [[-1.3, -3.6], [1.55, -7.4], [-1.7, -7.8], [0.1, -11.6], [3, -12], [-3.2, -12.2]], 182);
+  S.brute = portrait(BRUTE, 2, 4, { yaw: -40 }, [[1.45, -9.6], [-1.6, -9.4], [0, -14.4], [3.2, -15], [-3.3, -14.8]], 193);
+  S.sniper = portrait(SNIPER, 3, 4, { yaw: -78, right: 0.08 }, [[-1.3, -3.6], [1.2, -7.4], [-2, -7.8], [-0.3, -11.6], [2.4, -12], [-3.6, -12.2]], 193);
 
   /** Raiders racing down the second ring, where every tile makes them, with the lamp in front of them. */
   S.raider = {
@@ -470,7 +562,7 @@
       const before = first.y;
       s.skip(1);
       const [start, speed] = [first.y, first.y - before];
-      const beside = sway(182, 4, { x: x0, y: 0, up: 1, tall: 3, pitch: 5, yaw: -34, fov: 26 }, 40);
+      const beside = sway(182, 4, { x: x0, y: 0, ...LENS, yaw: -34 }, 40);
       s.camera = (t) => {
         const c = beside(t);
         const y = start + speed * t;
@@ -532,25 +624,76 @@
 
   /** What each of the four wears, where that is not the same for all of them. */
   const SETS = { knight: { trooper: 'knight', raider: 'hussar', brute: 'bastion', sniper: 'lancer' } };
+  const wardrobe = (skin) => SETS[skin] ?? { trooper: skin, raider: skin, brute: skin, sniper: skin };
+  /** Places that are turned to the right by some degrees: here for the sun to stand beside the words. */
+  const TURN = { dunes: 11 };
+  /** Who stands where, wide for a computer, and closer together for a phone held upright. */
+  const ROWS = {
+    wide: { size: [1920, 1080], spots: [[SNIPER, -2.55, -0.1, -0.35], [BRUTE, -0.75, 0.1, 0.12], [TROOPER, 1.05, 0.45, -0.15], [RAIDER, 2.7, -0.1, 0.4]] },
+    tall: { size: [1080, 1080], spots: [[SNIPER, -1.95, -1.5, -0.2], [BRUTE, -0.45, 0.1, 0.12], [TROOPER, 1.5, 0.5, -0.15], [RAIDER, 0.72, -1.9, 0.3]] },
+  };
   /** The same four soldiers at the same moment, in one skin and in one place (src/render/three/backgrounds/style.ts). */
-  const four = (skin, place) => ({
-    size: [1920, 1080], seconds: 1, place, skins: SETS[skin] ?? { trooper: skin, raider: skin, brute: skin, sniper: skin },
+  const four = (skin, place, shape = 'wide') => ({
+    size: ROWS[shape].size, seconds: 1, place, skins: wardrobe(skin),
     play(s) {
       // more from the side than the portraits, or the shield would mirror the lamp
       const { at, facing, yaw } = turned(mid(4), mid(4), -30);
       const [x, y] = at(0.05, 0);
-      s.camera = crane([[0, { x, y, up: 1.3, tall: 5.2, pitch: 5, yaw, fov: 24 }]], 40);
+      const from = (yaw) => crane([[0, { x, y, up: 1.3, tall: 5.2, pitch: 5, yaw, fov: 24 }]], 40);
       s.clear();
       s.g.view.wear(0, this.skins);
-      post(s, 0, SNIPER, ...at(-2.55, -0.1), facing - 0.35);
-      post(s, 0, BRUTE, ...at(-0.75, 0.1), facing + 0.12);
-      post(s, 0, TROOPER, ...at(1.05, 0.45), facing - 0.15);
-      post(s, 0, RAIDER, ...at(2.7, -0.1), facing + 0.4);
+      for (const [kind, across, near, turn] of ROWS[shape].spots) post(s, 0, kind, ...at(across, near), facing + turn);
+      // a place turns its best side to the first camera it sees
+      s.camera = from(yaw - (TURN[place] ?? 0));
+      s.skip(0.1);
+      s.camera = from(yaw);
+      s.skip(1.4);
+    },
+  });
+  /** What the button of a skin shows: shield and shoulders of a Brute who wears it, always in the same place. */
+  const piece = (skin) => ({
+    size: [360, 240], seconds: 1, skins: wardrobe(skin),
+    play(s) {
+      const { at, facing, yaw } = turned(mid(4), mid(4), -30);
+      const [x, y] = at(0.42, 0);
+      s.camera = crane([[0, { x, y, up: 1.34, tall: 1.62, pitch: 17, yaw, fov: 18 }]], 40);
+      s.clear();
+      s.g.view.wear(0, this.skins);
+      post(s, 0, BRUTE, ...at(0, 0), facing + 0.12);
       s.skip(1.5);
     },
   });
-  /** A scene by its name. Every skin has one in every place, such as skin-frost-aurora. */
-  window.film.find = (name) => S[name] ?? four(...name.split('-').slice(1));
+  /** A scene by its name. Every skin has a button, such as piece-frost, and one picture in every place, such as skin-frost-aurora. */
+  window.film.find = (name) => {
+    const [kind, ...rest] = name.split('-');
+    return S[name] ?? { skin: four, piece }[kind](...rest);
+  };
+
+  // ---------- the board, and who starts where ----------
+
+  /** The empty board from straight above. */
+  S.board = {
+    size: [960, 960], seconds: 1,
+    play(s) {
+      s.camera = crane([[0, { x: MID, y: MID, up: 0, tall: 201, pitch: 89.9, yaw: 0, fov: 8 }]], 120);
+      s.clear();
+      for (const b of s.w.structures) b.alive = false;
+    },
+  };
+  /** The start of a match as seen from behind your own bunker, which has made its first soldiers. */
+  const beginning = (mode, look) => ({
+    size: [1280, 720], seconds: 1, mode,
+    play(s) {
+      s.camera = crane([[0, look]], 260);
+      for (const b of s.w.structures.filter((b) => b.type === BUNKER)) {
+        const f = Math.atan2(MID - b.y, MID - b.x);
+        s.army(b.owner, 9, [TROOPER], b.x + Math.cos(f) * 12, b.y + Math.sin(f) * 12, f, 5, 2.6);
+      }
+      s.skip(0.5);
+    },
+  });
+  S.teams = beginning('teams', { x: 34, y: 166, up: 2, tall: 41, pitch: 13, yaw: -45, fov: 50, low: 0.02 });
+  S.ffa = beginning('ffa', { x: 42, y: 176, up: 2, tall: 28, pitch: 13, yaw: -45, fov: 50, low: 0.06 });
 
   // ---------- what kills buy ----------
 
@@ -577,12 +720,13 @@
     Object.assign(s.bunker(0, 2, 4), { elite: true, makesUnits: false });
     guard(s, 0, [BRUTE], [at(3.4, 5.5), at(-0.7, 6.9), at(5.9, 2)], facing - 0.18).forEach((u) => (u.elite = true));
   });
-  S.buyHowitzer = goods(1, 2, { tall: 9, across: 0.35, near: 0.6 }, (s, { at, facing }, x, y) => {
+  // dug in, with a bunker far behind the seam under fire
+  S.buyHowitzer = goods(1, 2, { tall: 12.5, pitch: 14, across: 1.6, near: -6, fov: 28 }, (s, { at }, x, y) => {
     const gun = s.w.spawnUnit(0, HOWITZER, x, y);
     gun.siege = gun.siegeGoal = gun.pSiege = 1;
-    gun.facing = gun.turret = facing - 0.73;
-    guard(s, 2, [BRUTE], [at(16.6, 15.6), at(14.3, 17.8), at(13.8, 20.9)], facing + Math.PI);
-    guard(s, 0, [TROOPER], [at(-3.3, 2.8), at(-0.4, 5)], facing - 0.48);
+    const base = Object.assign(s.bunker(2, 2, 1), { makesUnits: false, hp: 16000 });
+    gun.facing = gun.turret = Math.atan2(base.y - y, base.x - x);
+    s.w.issue({ t: 'attack', player: 0, units: [gun.id], target: base.id, isStruct: true });
   });
   S.buyDepot = goods(0, 4, { tall: 8 }, (s, { at, facing }, x, y) => {
     s.build(0, DEPOT, x, y);

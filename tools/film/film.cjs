@@ -1,15 +1,19 @@
 // Films the landing page's footage in the real game, on a stepped clock, so every run gives the same pictures.
 // Usage: node tools/film/film.cjs <server url> <outDir> [scene ...]
 //   env: STILLS=0,3.5,8 for single frames at these seconds instead of a film, SCALE=0.5 for a smaller picture,
-//        SHARP=2 for how many times finer the game draws than the film, WORKERS=2 for how many browsers share the frames
+//        SHARP=2 for how many times finer the game draws than the film, WORKERS=2 for how many browsers share the frames,
+//        LAB=5700 to try out cameras at this port, see `lab`
 // Start a server first, with a built copy of the game. Scenes are in scenes.js. Guide: docs/visuals/landing.md
 const { chromium } = require('playwright');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
+const http = require('node:http');
 const path = require('node:path');
 
 const [url, out, ...pick] = process.argv.slice(2);
-const { STILLS, SCALE = 1, SHARP = 2, WORKERS = 2 } = process.env;
+const { STILLS, LAB, SCALE = 1, SHARP = 2, WORKERS = 2 } = process.env;
+
+const launch = () => chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 
 /** A page with the scene set up and its clock stopped before the first frame. */
 async function open(browser, name) {
@@ -29,10 +33,39 @@ async function open(browser, name) {
   return { page, info };
 }
 
+/**
+ * Keeps one scene open and answers with pictures, in a second or two instead of the half minute a new browser takes.
+ * /open?scene=hero&t=2 plays a scene up to that second and /go?t=3 plays on. /see?from={"x":100,"y":100,"tall":12} shows
+ * the same moment from another camera, a point as for `crane` in scenes.js.
+ */
+function lab(browser) {
+  let now = null;
+  http.createServer(async (request, response) => {
+    const { pathname, searchParams: ask } = new URL(request.url, 'http://lab');
+    try {
+      if (pathname === '/open') {
+        await now?.page.close();
+        now = { ...(await open(browser, ask.get('scene'))), next: 0 };
+      }
+      let data;
+      if (pathname === '/see') data = await now.page.evaluate((from) => window.film.see(from), JSON.parse(ask.get('from')));
+      else {
+        const to = Math.round(+ask.get('t') * now.info.fps);
+        data = await now.page.evaluate(([from, to]) => window.film.play(from, to), [now.next, to]);
+        now.next = to + 1;
+      }
+      response.end(Buffer.from(data, 'base64'));
+    } catch (e) {
+      response.writeHead(500).end(`${e.message}\n`);
+    }
+  }).listen(+LAB, () => console.log(`curl 'localhost:${LAB}/open?scene=hero&t=2' -o still.jpg`));
+}
+
 (async () => {
+  if (LAB) return lab(await launch());
   fs.mkdirSync(out, { recursive: true });
   const names = pick.length ? pick : await (async () => { global.window = {}; require('./scenes.js'); return Object.keys(global.window.film.scenes); })();
-  const browsers = await Promise.all(Array.from({ length: STILLS ? 1 : +WORKERS }, () => chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })));
+  const browsers = await Promise.all(Array.from({ length: STILLS ? 1 : +WORKERS }, launch));
   for (const name of names) {
     const t0 = Date.now();
     const pages = await Promise.all(browsers.map((b) => open(b, name)));
