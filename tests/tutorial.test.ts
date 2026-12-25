@@ -143,6 +143,54 @@ describe('tutorial step triggers', () => {
     expect(r.d.phase).toBe('success');
   });
 
+  it('the partner comes when the player signals the enemy bunker, and says so', () => {
+    const r = rig();
+    const { w, tw, d } = r;
+    while (d.step?.id !== 'call') d.skip();
+    run(r, 0.1);
+    const eb = w.structById(tw.enemyBunker)!;
+    const far = () => { const c = centroid(w, PARTNER)!; return Math.hypot(c.x - eb.x, c.y - eb.y); };
+    const start = far();
+    expect(army(w, PARTNER).length).toBe(TUTORIAL.partnerSquad);
+    expect(d.nudge()).toBeNull();
+    // clicking without Alt, and a signal somewhere else
+    d.onAction('emptyClick');
+    expect(d.nudge()).toContain('{Alt}');
+    w.issue({ t: 'signal', player: 0, kind: 'look', x: 100, y: 180 });
+    d.onAction('signal');
+    run(r, 0.2);
+    expect(d.phase).toBe('active');
+    expect(d.nudge()).toContain('Player 1');
+    // a click beside the bunker counts too
+    w.issue({ t: 'signal', player: 0, kind: 'attack', x: eb.x - eb.half - 3, y: eb.y });
+    w.step();
+    for (const ev of w.events) d.onEvent(ev);
+    w.events.length = 0;
+    d.update(DT);
+    expect(d.phase).toBe('success');
+    w.step();
+    expect(w.events).toContainEqual(expect.objectContaining({ t: 'signal', from: PARTNER, kind: 'going' }));
+    run(r, 9);
+    expect(d.step?.id).toBe('destroy');
+    expect(far()).toBeLessThan(start - 25);
+    expect(army(w, PARTNER).length).toBe(TUTORIAL.partnerSquad); // it waits for the player instead of attacking alone
+  });
+
+  it('the partner comes anyway when the lesson about signals is skipped, without a word', () => {
+    const r = rig();
+    while (r.d.step?.id !== 'destroy') r.d.skip();
+    const x = centroid(r.w, PARTNER)!.x;
+    const said: string[] = [];
+    for (let i = 0; i < 4 * SIM_HZ; i++) {
+      r.w.step();
+      for (const ev of r.w.events) if (ev.t === 'signal') said.push(ev.kind);
+      r.w.events.length = 0;
+      r.d.update(DT);
+    }
+    expect(centroid(r.w, PARTNER)!.x).toBeGreaterThan(x + 10);
+    expect(said).toEqual([]);
+  });
+
   it('the partner attacks together with the player, or alone when the player waits long', () => {
     const r = rig();
     while (r.d.step?.id !== 'destroy') r.d.skip();
@@ -363,9 +411,15 @@ describe('tutorial playthrough', () => {
     expect(d.mem.lostToNuke).toBeLessThan(5);
     host.army = true;
 
-    waitFor(r, 'destroy');
+    waitFor(r, 'call');
     think();
     const eb = w.structById(r.tw.enemyBunker)!;
+    w.issue({ t: 'signal', player: 0, kind: 'attack', x: eb.x, y: eb.y });
+    d.onAction('signal');
+    until(r, 5);
+
+    waitFor(r, 'destroy');
+    think();
     expect(eb.maxHp).toBe(TUTORIAL.enemyBunkerHp);
     d.onAction('attack');
     until(r, 120, () => {

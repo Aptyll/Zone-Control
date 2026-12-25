@@ -103,6 +103,8 @@ export function keyName(e: { key: string; code: string }): string {
 const NAMES: Record<string, string> = { ' ': 'Space', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Backspace: 'Back', Delete: 'Del', Insert: 'Ins', PageUp: 'PgUp', PageDown: 'PgDn' };
 /** What to print on the keycap. */
 export const keyLabel = (key: string): string => NAMES[key] ?? key;
+/** The key for signals to a partner. It cannot be changed, and Apple prints another name on it. */
+export const ALT = /Mac/.test(globalThis.navigator?.platform ?? '') ? 'Option' : 'Alt';
 
 const meet = (a: Action, b: Action): boolean =>
   a !== b && (a.in[0] === 'global' || b.in[0] === 'global' || a.in.some((p) => b.in.includes(p)));
@@ -201,4 +203,4 @@ export const buildKey = (type: number): string => `build${type}`;
 const LESSONS: Record<string, string> = {
   1: 'army', 2: 'bunkers', 3: 'builder', 4: 'upgrades', 5: 'howitzers', A: 'attack', Z: buildKey(ST.Bunker), W: 'up-weapons', N: 'nuke',
 };
-export const lessonKey = (token: string): string => (LESSONS[token] ? keyLabel(keyFor(LESSONS[token])) : token);
+export const lessonKey = (token: string): string => (token === 'Alt' ? ALT : LESSONS[token] ? keyLabel(keyFor(LESSONS[token])) : token);
