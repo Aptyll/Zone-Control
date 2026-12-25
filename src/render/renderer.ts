@@ -3,7 +3,7 @@ import {
 } from '../config';
 import { uiScale } from '../settings/uiScale';
 import { World } from '../sim/world';
-import { words } from '../team/draw';
+import { label } from '../team/draw';
 import { RING_HALF, bayAt, bayRect, ringAt, tileRing } from '../sim/map';
 import { Structure } from '../sim/entities';
 import { WATCHTOWER_RADIUS } from '../sim/map';
@@ -656,14 +656,14 @@ export class Renderer {
       }
       // why it cannot stand here, or what a bunker will make. The other buildings speak for themselves
       const ring = ringAt(x, y);
-      const label = err || (type === ST.Bunker ? `${RING_NAMES[ring]}: spawns ${UNIT_STATS[RING_SPAWN[ring]].plural}` : '');
-      if (label) {
+      const says = err || (type === ST.Bunker ? `${RING_NAMES[ring]}: spawns ${UNIT_STATS[RING_SPAWN[ring]].plural}` : '');
+      if (says) {
         const look = (STRUCT_STATS[type].look ?? STRUCT_STATS[type].size) / 2;
         const up = (look + FEEDBACK.buildingGap) * game.cam.ky + game.view.roofRise({ type, look });
         const u = uiScale();
         ctx.save();
         ctx.scale(u, u / game.cam.ky); // upright, on a board that may be tilted
-        words(ctx, game.cam.sx(x) / u, (game.cam.sy(y) - up * z) / u - FEEDBACK.placing.gap, 0, [[label, ok ? FEEDBACK.placing.text : FEEDBACK.placing.no]]);
+        label(ctx, game.cam.sx(x) / u, (game.cam.sy(y) - up * z) / u - FEEDBACK.placing.gap, says, ok ? FEEDBACK.placing.text : FEEDBACK.placing.no);
         ctx.restore();
       }
     } else if (mode.kind === 'nuke') {

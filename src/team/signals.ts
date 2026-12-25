@@ -1,3 +1,4 @@
+import type { StructType } from '../config';
 import type { Signal, SignalKind, SimEvent } from '../sim/entities';
 
 /** What a signal says. It stands on the battlefield, so two or three words. */
@@ -5,11 +6,19 @@ export const SIGNAL_WORDS: Record<SignalKind, string> = {
   look: 'Look here', attack: 'Attack here', defend: 'Defend here', going: 'On my way', retreat: 'Pull back',
 };
 
+/** The same while its spot is off the screen, where "here" would be the wrong place: followed by the building it is about, or by "there". */
+export const SIGNAL_AWAY: Partial<Record<SignalKind, [onBuilding: string, onGround: string]>> = {
+  look: ['Look at', 'Look'], attack: ['Attack', 'Attack'], defend: ['Defend', 'Defend'],
+};
+
 /** How a computer partner answers. */
 export type Line = (SimEvent & { t: 'say' })['line'];
 const LINES: Record<Line, string> = {
-  gathering: 'needs more soldiers first', busy: 'has to defend first', pullingBack: 'is pulling back',
+  gathering: 'I need more soldiers first', busy: 'I have to defend first', pullingBack: 'Pulling back',
 };
+
+/** Where a player goes. The newest counts, so it takes the place of an older one, wherever that was. A call for help stays. */
+const PLANS: readonly SignalKind[] = ['attack', 'going', 'retreat'];
 
 /** Real seconds and world units. */
 const T = {
@@ -21,18 +30,20 @@ const T = {
   most: 6,
 };
 
+/** Whose building it is and what kind, half the length of its side, and how far up the screen from its middle its roof reaches, in world units. */
+export interface Under { owner: number; type: StructType; half: number; top: number }
+
 export interface SignalMark {
   from: number;
   kind: SignalKind;
   x: number;
   y: number;
-  /** Half the side of the building it is about, or 0 for bare ground, and how far up the screen from its middle its roof reaches, in world units. */
-  size: number;
-  top: number;
+  /** The building it lies on. */
+  on: Under | null;
   /** Seconds it has been there, and when it goes. */
   age: number;
   until: number;
-  /** What the other one answered. */
+  /** What the other one answered. A new answer to something else takes it away. */
   reply: { from: number; text: string } | null;
   /** Where on the edge of the screen it was drawn, while the spot itself is out of sight. */
   edge: { x: number; y: number } | null;
@@ -79,23 +90,23 @@ export class SignalMarks {
   }
 
   /** Shows a signal. An "on my way" to something the other one just signalled becomes the answer to that instead. */
-  add(s: Pick<Signal, 'from' | 'kind' | 'x' | 'y'>, me: number, name: string, size = 0, top = size): void {
+  add(s: Pick<Signal, 'from' | 'kind' | 'x' | 'y'>, me: number, on: Under | null = null): void {
     const close = (m: SignalMark, r: number) => Math.hypot(m.x - s.x, m.y - s.y) < r;
     if (s.kind === 'going') {
       const asked = this.newest((m) => m.from !== s.from && m.kind !== 'going' && m.kind !== 'retreat' && close(m, T.near));
-      if (asked) return this.answer(asked, s.from, s.from === me ? 'You are on the way' : `${name} is on the way`);
+      if (asked) return this.answer(asked, s.from, SIGNAL_WORDS.going);
     }
-    this.list = this.list.filter((m) => m.from !== s.from || !close(m, T.replace));
-    this.list.push({ from: s.from, kind: s.kind, x: s.x, y: s.y, size, top, age: 0, until: s.from === me ? T.own : T.partner, reply: null, edge: null });
+    const old = (m: SignalMark) => m.from === s.from && (close(m, T.replace) || (PLANS.includes(s.kind) && PLANS.includes(m.kind)));
+    this.list = this.list.filter((m) => !old(m));
+    this.list.push({ from: s.from, kind: s.kind, x: s.x, y: s.y, on, age: 0, until: s.from === me ? T.own : T.partner, reply: null, edge: null });
     if (this.list.length > T.most) this.list.shift();
   }
 
   /** A computer partner answers. Gives the words back when no signal of the human's is left to put them on. */
-  say(from: number, line: Line, me: number, name: string): string | null {
-    const text = `${name} ${LINES[line]}`;
+  say(from: number, line: Line, me: number): string | null {
     const mine = this.newest((m) => m.from === me);
-    if (!mine) return text;
-    this.answer(mine, from, text);
+    if (!mine) return LINES[line];
+    this.answer(mine, from, LINES[line]);
     return null;
   }
 
@@ -109,6 +120,7 @@ export class SignalMarks {
   }
 
   private answer(m: SignalMark, from: number, text: string): void {
+    for (const other of this.list) if (other.reply?.from === from) other.reply = null;
     m.reply = { from, text };
     m.until = Math.max(m.until, m.age + T.reply);
   }

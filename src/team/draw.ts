@@ -1,8 +1,9 @@
 import type { Game } from '../game';
 import { TEAM_HUD as TEAM, TEAM_INK } from '../render/palette';
 import { uiScale } from '../settings/uiScale';
+import { STRUCT_STATS } from '../config';
 import type { SignalKind } from '../sim/entities';
-import { SIGNAL_WORDS, together, wayClear, type Block, type SignalMark } from './signals';
+import { SIGNAL_AWAY, SIGNAL_WORDS, together, wayClear, type Block, type SignalMark } from './signals';
 
 /**
  * Look of the signals. A badge is a small dark slab, lit from above like the console, with a line in the player's color around
@@ -22,8 +23,9 @@ export const SIGNAL_STYLE = {
   outline: 'rgba(3, 6, 10, 0.8)',
   text: 16,
   line: 19, // from one line of words to the next
-  apart: 5, // half the room between two of them side by side
-  words: { beside: 1.6, over: 1.3 }, // from the middle of a badge to its words, in half widths
+  /** The words lie on a plate that grows out of the badge, in the material of the console, so nothing on the battlefield runs into them. */
+  plate: { from: 1.4, end: 9, over: 3, low: 1, cut: 7, top: 'rgba(32, 38, 45, 0.88)', bottom: 'rgba(17, 21, 25, 0.88)', light: 'rgba(255, 255, 255, 0.09)' },
+  apart: 3, // half the room between two of them
   together: 2.4, // badges closer than this many half widths share one
   drop: { height: 30, seconds: 0.18 },
   fadeSeconds: 0.5,
@@ -43,12 +45,12 @@ const S = SIGNAL_STYLE;
 /** From the middle of a badge of this size to the end of its tip. The line around it runs out into a point, too. */
 const reach = (size: number, edge: number): number => size * ((1 - edge) * S.tip + edge * Math.hypot(1, (S.tip - Math.cos(S.tipSpread)) / Math.sin(S.tipSpread)));
 const REACH = reach(S.badge, S.edge);
-/** What a badge with its words needs above its tip. */
-const above = (lines: number): number => REACH + S.badge * 1.7 + lines * S.line;
+/** What a badge needs above its tip, clear of the edge of the screen. */
+const ABOVE = REACH + S.badge * 2;
 /** How far a badge's tip stands above the middle of a building whose roof reaches `top` world units up the screen, at this many pixels per world unit. */
 const over = (top: number, zoom: number): number => (top + S.over.bar) * zoom + S.over.gap;
-/** The window pixels a signal and the answer to it take above the middle of a bunker. `half` is half its width. */
-export const signalHeight = (half: number, zoom: number): number => (over(half * S.over.bunker, zoom / uiScale()) + above(2)) * uiScale();
+/** The window pixels a signal takes above the middle of a bunker. `half` is half its width. */
+export const signalHeight = (half: number, zoom: number): number => (over(half * S.over.bunker, zoom / uiScale()) + ABOVE) * uiScale();
 
 /**
  * Signs on a 24 x 24 grid, drawn as lines unless `solid`. Attack is the rifle and defend the wall of the player's own orders
@@ -121,7 +123,7 @@ function drawBadge(ctx: CanvasRenderingContext2D, x: number, y: number, kind: Si
 
 type Words = Array<[text: string, color: string]>;
 
-const FONT = `700 ${S.text}px Rajdhani, system-ui, sans-serif`;
+const FONT = `600 ${S.text}px Rajdhani, system-ui, sans-serif`;
 
 /** How wide the longest of these lines is. */
 function widest(ctx: CanvasRenderingContext2D, lines: Words[]): number {
@@ -129,32 +131,75 @@ function widest(ctx: CanvasRenderingContext2D, lines: Words[]): number {
   return Math.max(...lines.map((l) => ctx.measureText(l.map(([t]) => t).join('')).width));
 }
 
-/** One line of words with a dark edge, in HUD pixels. `side`: 1 starts at x, -1 ends there, 0 is centered on it. */
-export function words(ctx: CanvasRenderingContext2D, x: number, y: number, side: number, parts: Words): void {
+/** One line of words, in HUD pixels. `side`: 1 starts at x, -1 ends there. */
+function words(ctx: CanvasRenderingContext2D, x: number, y: number, side: 1 | -1, parts: Words): void {
   ctx.font = FONT;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.lineJoin = 'round';
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = S.outline;
   const widths = parts.map(([t]) => ctx.measureText(t).width);
   const all = widths.reduce((a, b) => a + b, 0);
   let at = x + ((side - 1) / 2) * all;
   parts.forEach(([text, color], i) => {
-    ctx.strokeText(text, at, y);
     ctx.fillStyle = color;
-    ctx.fillText(text, at, y);
+    ctx.fillText(text, at, y + S.plate.low);
     at += widths[i];
   });
+}
+
+/** A plate for words: from x to `end`, around y, with a cut corner at the end. */
+function drawPlate(ctx: CanvasRenderingContext2D, x: number, end: number, y: number, tall: number): void {
+  const cut = Math.sign(end - x) * S.plate.cut;
+  const [top, bottom] = [y - tall / 2, y + tall / 2];
+  const edge = new Path2D();
+  edge.moveTo(x, top);
+  edge.lineTo(end - cut, top);
+  edge.lineTo(end, top + S.plate.cut);
+  const body = new Path2D(edge);
+  body.lineTo(end, bottom);
+  body.lineTo(x, bottom);
+  body.closePath();
+  ctx.lineJoin = 'miter';
+  ctx.lineWidth = 2 * S.rim; // half of it goes under the body
+  ctx.strokeStyle = S.outline;
+  ctx.stroke(body);
+  const light = ctx.createLinearGradient(0, top, 0, bottom);
+  light.addColorStop(0, S.plate.top);
+  light.addColorStop(1, S.plate.bottom);
+  ctx.fillStyle = light;
+  ctx.fill(body);
+  ctx.save();
+  ctx.clip(body);
+  ctx.strokeStyle = S.plate.light;
+  ctx.stroke(edge);
+  ctx.restore();
+}
+
+/** Words on a plate of their own, centered above this place. */
+export function label(ctx: CanvasRenderingContext2D, x: number, y: number, text: string, color: string): void {
+  const line: Words = [[text, color]];
+  const half = widest(ctx, [line]) / 2 + S.plate.end;
+  const tall = S.line + 2 * S.plate.over;
+  drawPlate(ctx, x - half, x + half, y - tall / 2, tall);
+  words(ctx, x - half + S.plate.end, y - tall / 2, 1, line);
 }
 
 /** What stands on a badge: who asks for what at this place, and the answers. `marks` has the newest one last. */
 function linesOf(marks: readonly SignalMark[], game: Game): Words[] {
   const named = (p: number): [string, string] => [p === game.human ? 'You' : game.playerName(p), TEAM_INK[p]];
   const kinds = [...new Set(marks.map((m) => m.kind))];
+  const asked = (m: SignalMark, from: number[]): Words => {
+    const away = m.edge && SIGNAL_AWAY[m.kind];
+    if (!away) return [[SIGNAL_WORDS[m.kind], S.pale]];
+    if (!m.on) return [[`${away[1]} there`, S.pale]];
+    const what = STRUCT_STATS[m.on.type].name.toLowerCase();
+    if (from.length === 1 && from[0] === m.on.owner) return [[`${away[0]} my ${what}`, S.pale]];
+    if (m.on.owner === game.human) return [[`${away[0]} your ${what}`, S.pale]];
+    return [[`${away[0]} `, S.pale], [game.playerName(m.on.owner), TEAM_INK[m.on.owner]], [`'s ${what}`, S.pale]];
+  };
   const lines: Words[] = kinds.map((kind) => {
-    const from = [...new Set(marks.filter((m) => m.kind === kind).map((m) => m.from))].sort((a, b) => Number(b === game.human) - Number(a === game.human));
-    const what: Words = [[SIGNAL_WORDS[kind], S.pale]];
+    const same = marks.filter((m) => m.kind === kind);
+    const from = [...new Set(same.map((m) => m.from))].sort((a, b) => Number(b === game.human) - Number(a === game.human));
+    const what = asked(same.at(-1)!, from);
     if (kinds.length === 1 && from.length === 1 && from[0] === game.human) return what; // nobody else said anything
     const who = from.flatMap((p, i): Words => (i ? [[' and ', S.pale], named(p)] : [named(p)]));
     who[who.length - 1][0] += ': ';
@@ -163,16 +208,16 @@ function linesOf(marks: readonly SignalMark[], game: Game): Words[] {
   const answers = new Map(marks.filter((m) => m.reply).map((m) => [m.reply!.from, m.reply!.text]));
   for (const [from, text] of answers) {
     const [name, color] = named(from);
-    lines.push(text.startsWith(name) ? [[name, color], [text.slice(name.length), S.pale]] : [[text, S.pale]]);
+    lines.push([[`${name}: `, color], [text, S.pale]]);
   }
   return lines;
 }
 
-/** Where the badge of a signal stands, which way its tip points, and where its words go: beside it (`side`) or above it. They make way for others up the screen or down. */
-interface Spot { mark: SignalMark; x: number; y: number; tip: number; side: number; up: boolean }
+/** Where the badge of a signal stands, which way its tip points, and on which side of it its words begin. They make way for others up the screen or down. */
+interface Spot { mark: SignalMark; x: number; y: number; tip: number; side: 1 | -1; up: boolean }
 
 /**
- * Signals on the battlefield: a badge over the spot, with its meaning in words. While the spot is out of sight, the badge
+ * Signals on the battlefield: a badge over the spot, with its meaning in words beside it. While the spot is out of sight, the badge
  * waits at the edge of the screen and points there. The context has to be upright, in CSS pixels.
  */
 export function drawSignals(ctx: CanvasRenderingContext2D, game: Game): void {
@@ -193,14 +238,13 @@ export function drawSignals(ctx: CanvasRenderingContext2D, game: Game): void {
     const m = mark;
     const x = cam.sx(m.x) / u;
     const y = cam.sy(m.y) / u;
-    const room = above(m.reply ? 2 : 1);
     m.edge = null;
-    if (x >= x0 && x <= x1 && y >= room && y <= low(x)) {
+    if (x >= x0 && x <= x1 && y >= ABOVE && y <= low(x)) {
       ctx.globalAlpha = alphaOf(m);
-      drawRings(ctx, x, y, m.age, ((S.ring.radius + m.size) * cam.zoom) / u, cam.ky, TEAM[m.from]);
+      drawRings(ctx, x, y, m.age, ((S.ring.radius + (m.on?.half ?? 0)) * cam.zoom) / u, cam.ky, TEAM[m.from]);
       const left = 1 - Math.min(1, m.age / S.drop.seconds);
-      const by = Math.max(room, m.size ? y - over(m.top, cam.zoom / u) : y) - REACH - left * left * S.drop.height;
-      return { mark, x, y: by, tip: Math.PI / 2, side: 0, up: true };
+      const by = Math.max(ABOVE, m.on ? y - over(m.on.top, cam.zoom / u) : y) - REACH - left * left * S.drop.height;
+      return { mark, x, y: by, tip: Math.PI / 2, side: 1, up: true };
     }
     const cx = (x0 + x1) / 2;
     const cy = (y0 + y1) / 2;
@@ -210,7 +254,6 @@ export function drawSignals(ctx: CanvasRenderingContext2D, game: Game): void {
     const news = game.hud?.newsReach ?? 0;
     if (news && Math.abs(ex - cam.w / u / 2) < S.newsWidth / 2) ey = Math.max(ey, news + S.badge * 1.4);
     m.edge = { x: ex * u, y: ey * u };
-    // the words stand beside it, toward the middle of the screen. Above it they lay on the roof of a bunker near the lower edge
     return { mark, x: ex, y: ey, tip: Math.atan2(y - cy, x - cx), side: ex > cx ? -1 : 1, up: ey > cy };
   });
   // one place has one badge, whoever asked for what there, and no words lie on others
@@ -220,20 +263,21 @@ export function drawSignals(ctx: CanvasRenderingContext2D, game: Game): void {
     const { mark, x, y, tip, side, up } = place.at(-1)!;
     const lines = linesOf(place.map((p) => p.mark), game);
     const wide = widest(ctx, lines);
-    const tall = lines.length * S.line;
-    const at = (way: number) => {
-      const from = x + way * S.badge * S.words.beside;
-      const left = from + ((way - 1) / 2) * wide;
-      const top = way ? y - tall / 2 : y - S.badge * S.words.over - tall;
-      return { from, way, left: left - S.apart, right: left + wide + S.apart, top, bottom: top + tall };
+    const tall = lines.length * S.line + 2 * S.plate.over;
+    const at = (way: 1 | -1) => {
+      const from = x + way * S.badge * S.plate.from;
+      const end = from + way * (wide + S.plate.end);
+      const [near, far] = [x + way * (S.badge + S.apart), end + way * S.apart];
+      return { from, end, way, left: Math.min(near, far), right: Math.max(near, far), top: y - tall / 2 - S.apart, bottom: y + tall / 2 + S.apart };
     };
     // where something stands beside it, they go to the other side, or else up or down
-    const block = [at(side), at(-side)].find((b) => b.left >= 0 && b.right <= x1 + S.badge && !wayClear(b, taken, -1)) ?? at(side);
+    const block = [at(side), at(side === 1 ? -1 : 1)].find((b) => b.left >= 0 && b.right <= x1 + S.badge && !wayClear(b, taken, -1)) ?? at(side);
     const by = wayClear(block, taken, up ? -1 : 1);
     taken.push({ ...block, top: block.top + by, bottom: block.bottom + by });
     ctx.globalAlpha = alphaOf(mark);
+    drawPlate(ctx, x, block.end, y + by, tall);
     drawBadge(ctx, x, y, mark.kind, mark.from, tip);
-    lines.forEach((l, i) => words(ctx, block.from, block.top + by + (i + 0.5) * S.line, block.way, l));
+    lines.forEach((l, i) => words(ctx, block.from, y + by + (i - (lines.length - 1) / 2) * S.line, block.way, l));
   }
   // while a signal waits for its spot, its badge hangs on the mouse
   if (mode.kind === 'signal') {
@@ -285,7 +329,7 @@ export function drawSignalsOnMinimap(ctx: CanvasRenderingContext2D, d: number, k
       ctx.stroke();
     }
     ctx.globalAlpha = Math.min(1, (m.until - m.age) / S.fadeSeconds);
-    const far = (reach(badge, edge) + (m.size && roof)) * d;
+    const far = (reach(badge, edge) + (m.on ? roof : 0)) * d;
     const by = y - far < half ? y + far : y - far;
     const bx = Math.max(half, Math.min(ctx.canvas.width - half, x));
     drawBadge(ctx, bx, by, m.kind, m.from, Math.atan2(y - by, x - bx), badge * d, edge, d);

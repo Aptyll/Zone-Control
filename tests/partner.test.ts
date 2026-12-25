@@ -375,8 +375,8 @@ describe('signals on screen', () => {
 
   it('go after a while, a partner\'s later than your own', () => {
     const m = new SignalMarks();
-    m.add(at(0, 'attack', 50, 50), 0, 'You');
-    m.add(at(1, 'defend', 150, 50), 0, 'Aqua');
+    m.add(at(0, 'attack', 50, 50), 0);
+    m.add(at(1, 'defend', 150, 50), 0);
     m.update(6);
     expect(m.list.map((s) => s.from)).toEqual([1]);
     m.update(6);
@@ -385,31 +385,51 @@ describe('signals on screen', () => {
 
   it('carry the answer, and stay long enough to read it', () => {
     const m = new SignalMarks();
-    m.add(at(0, 'attack', 50, 50), 0, 'You');
+    m.add(at(0, 'attack', 50, 50), 0);
     m.update(4.5);
-    m.add(at(1, 'going', 55, 50), 0, 'Aqua');
-    expect(m.list).toMatchObject([{ from: 0, kind: 'attack', reply: { from: 1, text: 'Aqua is on the way' } }]);
+    m.add(at(1, 'going', 55, 50), 0);
+    expect(m.list).toMatchObject([{ from: 0, kind: 'attack', reply: { from: 1, text: 'On my way' } }]);
     m.update(3);
-    expect(m.say(1, 'gathering', 0, 'Aqua')).toBeNull();
-    expect(m.list[0].reply!.text).toBe('Aqua needs more soldiers first');
+    expect(m.say(1, 'gathering', 0)).toBeNull();
+    expect(m.list[0].reply!.text).toBe('I need more soldiers first');
     m.update(5);
     expect(m.list).toEqual([]);
-    expect(m.say(1, 'busy', 0, 'Aqua')).toBe('Aqua has to defend first'); // nothing left to put it on: a notice says it
+    expect(m.say(1, 'busy', 0)).toBe('I have to defend first'); // nothing left to put it on: a notice says it
   });
 
   it('show an "on my way" to somewhere else on its own', () => {
     const m = new SignalMarks();
-    m.add(at(0, 'attack', 50, 50), 0, 'You');
-    m.add(at(1, 'going', 150, 150), 0, 'Aqua');
+    m.add(at(0, 'attack', 50, 50), 0);
+    m.add(at(1, 'going', 150, 150), 0);
     expect(m.list.map((s) => s.kind)).toEqual(['attack', 'going']);
   });
 
   it('replace an older one on the same spot instead of piling up', () => {
     const m = new SignalMarks();
-    m.add(at(0, 'look', 50, 50), 0, 'You');
-    m.add(at(0, 'attack', 53, 50), 0, 'You');
-    m.add(at(1, 'defend', 53, 50), 0, 'Aqua');
+    m.add(at(0, 'look', 50, 50), 0);
+    m.add(at(0, 'attack', 53, 50), 0);
+    m.add(at(1, 'defend', 53, 50), 0);
     expect(m.list.map((s) => [s.from, s.kind])).toEqual([[0, 'attack'], [1, 'defend']]);
+  });
+
+  it('give way to where the same player goes next, but a call for help stays', () => {
+    const m = new SignalMarks();
+    m.add(at(0, 'attack', 50, 50), 0);
+    m.add(at(1, 'attack', 90, 50), 0);
+    m.add(at(1, 'defend', 20, 150), 0);
+    m.add(at(0, 'retreat', 20, 180), 0);
+    m.add(at(1, 'going', 150, 150), 0);
+    expect(m.list.map((s) => [s.from, s.kind])).toEqual([[1, 'defend'], [0, 'retreat'], [1, 'going']]);
+  });
+
+  it('show only the newest answer of a partner', () => {
+    const m = new SignalMarks();
+    m.add(at(0, 'defend', 50, 50), 0);
+    m.add(at(1, 'going', 50, 50), 0);
+    m.add(at(0, 'attack', 150, 50), 0);
+    expect(m.list.map((s) => s.reply?.text)).toEqual(['On my way', undefined]);
+    m.say(1, 'busy', 0);
+    expect(m.list.map((s) => s.reply?.text)).toEqual([undefined, 'I have to defend first']);
   });
 
   it('share one badge when they are about the same place, and the newest one gives it its sign', () => {
@@ -429,7 +449,7 @@ describe('signals on screen', () => {
 
   it('can be clicked at the edge of the screen', () => {
     const m = new SignalMarks();
-    m.add(at(1, 'defend', 150, 50), 0, 'Aqua');
+    m.add(at(1, 'defend', 150, 50), 0);
     expect(m.edgeAt(900, 40, 30)).toBeUndefined();
     m.list[0].edge = { x: 905, y: 45 };
     expect(m.edgeAt(900, 40, 30)).toBe(m.list[0]);
