@@ -13,6 +13,8 @@ export const KIND = { Plain: 0, Paint: 1, Light: 2, TeamLight: 3, Meter: 4, Symb
 
 export const white = '#ffffff';
 const f = (v: number) => v.toFixed(4);
+/** Which way the lamp is, seen from above. */
+export const toLamp = (([x, , z]) => [x / Math.hypot(x, z), z / Math.hypot(x, z)])(ARENA.sun.from);
 const rgbOf = (color: string) => { const c = new Color(color); return `vec3(${f(c.r)}, ${f(c.g)}, ${f(c.b)})`; };
 
 /** Bakes a surface kind and color into a geometry so many parts can share one material and one draw call. */
@@ -133,31 +135,41 @@ export function crystalGeometry(shards: number): BufferGeometry {
 
 /** The one material for everything built on the board. */
 export function pieceMaterial(symbols: Texture): MeshStandardMaterial {
-  const m = new MeshStandardMaterial({ roughness: 0.44, metalness: 0.28 });
+  const m = new MeshStandardMaterial({ roughness: B.steel.rough, metalness: B.steel.metal });
   m.onBeforeCompile = (s) => {
     s.uniforms.uSym = { value: symbols };
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec4 aTint; attribute vec4 iTeam; attribute vec4 iInfo;
-        varying vec4 vTint; varying vec4 vTeam; varying vec3 vInfo; varying vec2 vAt;`)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTint = aTint; vTeam = iTeam; vInfo = iInfo.xyz; vAt = uv;');
+        varying vec4 vTint; varying vec4 vTeam; varying vec3 vInfo; varying vec2 vAt; varying vec2 vSpot;`)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTint = aTint; vTeam = iTeam; vInfo = iInfo.xyz; vAt = uv; vSpot = position.xz;');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec4 vTint; varying vec4 vTeam; varying vec3 vInfo; varying vec2 vAt;
+        varying vec4 vTint; varying vec4 vTeam; varying vec3 vInfo; varying vec2 vAt; varying vec2 vSpot;
         uniform sampler2D uSym;
-        vec3 gLight;`)
+        vec3 gLight;
+        const vec2 LAMP = vec2(${f(toLamp[0])}, ${f(toLamp[1])});
+        float sign01(vec2 at) { return texture2D(uSym, vec2((at.x + vInfo.x) / ${f(SYMBOLS)}, 1.0 - at.y)).a; }
+        /** Team paint: glossy, so it is brighter on the side of the lamp. */
+        vec3 enamel() { return vTeam.rgb * ${f(B.paint)} * (1.0 + ${f(B.enamel.falls)} * dot(vSpot, LAMP)); }`)
       .replace('#include <map_fragment>', /* glsl */ `
         int kind = int(vTint.w + 0.5);
         vec3 own = vTint.rgb;
         gLight = vec3(0.0);
-        if (kind == ${KIND.Paint}) own *= vTeam.rgb * ${f(B.paint)};
+        if (kind == ${KIND.Paint}) own *= enamel();
         else if (kind == ${KIND.Light}) { gLight = own; own = vec3(0.0); }
         else if (kind == ${KIND.TeamLight}) { gLight = own * vTeam.rgb * ${f(B.teamLight)}; own = vec3(0.0); }
         else if (kind == ${KIND.Meter}) {
           gLight = vTeam.rgb * ${f(B.teamLight)} * (vAt.x < vInfo.y ? 1.0 : 0.2);
           own = vec3(0.0);
         } else if (kind == ${KIND.Symbol}) {
-          if (texture2D(uSym, vec2((vAt.x + vInfo.x) / ${f(SYMBOLS)}, 1.0 - vAt.y)).a < 0.5) discard;
+          // the plane lies on the paint and brings its own, so the edge of the sign is smooth
+          float s = sign01(vAt), w = max(fwidth(s), 0.02);
+          vec2 toward = vec2(LAMP.x, -LAMP.y) * ${f(B.inlay.edge)};
+          float near = sign01(vAt + toward), far = sign01(vAt - toward);
+          float inside = smoothstep(0.5 - w, 0.5 + w, s);
+          vec3 paint = enamel() * (1.0 + ${f(B.inlay.lit)} * clamp(near - s, 0.0, 1.0));
+          own = mix(paint, own * (1.0 - ${f(B.inlay.dark)} * clamp(s - near, 0.0, 1.0)) + enamel() * 0.12 * clamp(s - far, 0.0, 1.0), inside);
         } else if (kind == ${KIND.Slit}) {
           own = vec3(0.0);
           if (mod(floor(vInfo.z / exp2(floor(vAt.x - 0.5)) + 0.01), 2.0) > 0.5) gLight = ${rgbOf(B.slit)};
@@ -166,6 +178,8 @@ export function pieceMaterial(symbols: Texture): MeshStandardMaterial {
           gLight = vTeam.rgb * ${f(ARENA.crystal.glow)};
         }
         diffuseColor.rgb = own * vTeam.a;`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nif (kind == ${KIND.Paint} || kind == ${KIND.Symbol}) roughnessFactor = ${f(B.enamel.rough)};`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\nif (kind == ${KIND.Paint} || kind == ${KIND.Symbol}) metalnessFactor = 0.0;`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gLight * vTeam.a;');
   };
   return m;

@@ -46,6 +46,7 @@ export function drawUnits(
     if (mark) marked.find((m) => m.mark === mark)!.ids.push(i);
   }
 
+  const U = FEEDBACK.unit;
   // rings under units that are selected, looked at, or what the next click would hit
   for (const { mark, ids } of marked) {
     if (!ids.length) continue;
@@ -54,11 +55,13 @@ export function drawUnits(
       const u = units[i];
       const x = cam.sx(u.px + (u.x - u.px) * alpha);
       const y = cam.sy(u.py + (u.y - u.py) * alpha);
-      const r = (u.radius + FEEDBACK.unitGap) * (mark.soft ? 1 : pop.scale(i, time)) * z;
+      const r = u.radius * U.size * (mark.soft ? 1 : pop.scale(i, time)) * z;
       ctx.moveTo(x + r, y);
       ctx.ellipse(x, y, r, r, 0, 0, Math.PI * 2);
     }
-    strokeMark(ctx, Math.max(1.2, 0.09 * z), mark);
+    ctx.globalAlpha = U.alpha;
+    strokeMark(ctx, Math.max(U.minPx, U.line * z), mark);
+    ctx.globalAlpha = 1;
   }
 
   for (let p = 0; p < MAX_PLAYERS; p++) {

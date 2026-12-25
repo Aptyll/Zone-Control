@@ -55,10 +55,10 @@ export function shade(hex: string, f: number): string {
 }
 
 /**
- * Health bar fills, shared by both renderers. Green to yellow to red as usual, but leaning lime, lemon
- * and orange-red so a bar is not mistaken for the mint, amber or crimson team paint under it.
+ * Health bar fills, shared by both renderers. Green to yellow to red as usual, but muted, because a
+ * full bar must not be louder than the army under it. The HUD uses the same three.
  */
-export const HEALTH = { high: '#a4e635', mid: '#ffe95c', low: '#ff5c26', back: '#0b0d10' };
+export const HEALTH = { high: '#86b85c', mid: '#d9b04a', low: '#e0604c', back: '#0b0d10' };
 export const healthColor = (f: number): string => (f > 0.6 ? HEALTH.high : f > 0.3 ? HEALTH.mid : HEALTH.low);
 
 /** Whether a unit at this share of its health gets a bar, by the player's setting. */
