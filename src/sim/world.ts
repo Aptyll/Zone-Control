@@ -1,5 +1,5 @@
 import {
-  BUILD, COMBAT, CRYSTALS, CRYSTAL_PICKUP_RADIUS, CRYSTAL_SPAWN, DT, EXPERT, GARRISON, GROUP, INCOME, LIMITS, MAP, MAX_WAYPOINTS, MODES, NUKE,
+  BUILD, COMBAT, CROWD, CRYSTALS, CRYSTAL_PICKUP_RADIUS, CRYSTAL_SPAWN, DT, EXPERT, GARRISON, GROUP, INCOME, LIMITS, MAP, MAX_WAYPOINTS, MODES, NUKE,
   RAIDER_CHARGE, RING_SPAWN, SHIELD, SIEGE, SIGNAL, SIM_HZ, SPAWN, ST, START, STIM, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TILE, TRADE, TURRET,
   UNIT_STATS, UPGRADES, UPGRADE_EFFECTS, UT, statsOf, upgradeCost,
   type Difficulty, type Mode, type StructType, type UnitStats, type UnitType,
@@ -7,9 +7,10 @@ import {
 import {
   Leg, Order, Player, Projectile, Structure, Unit, type Crystal, type LegType, type NukeStrike, type Signal, type SignalKind, type SimEvent, type StructOrder, type Waypoint,
 } from './entities';
+import { Crowd, Stance } from './crowd';
 import { atan2, cos, hypot, sin, sq } from './exact';
 import { Fog } from './fog';
-import { Places, freePlace, gather } from './formation';
+import { Places, gather, placeInGroup } from './formation';
 import { bayAt, bayRect, buildMap, nearCorner, overlapsBay, ringAt, startPositions, tileIndex, withinOneTile, type MapData } from './map';
 import { MatchLog } from './matchLog';
 import { Rng } from './rng';
@@ -141,6 +142,7 @@ export class World {
   /** How the match went so far, for the match history. */
   readonly log: MatchLog;
   private readonly ways = new Ways();
+  private readonly crowd = new Crowd();
   readonly hash: SpatialHash;
   /** Only the units that stand still. */
   private readonly standing = new SpatialHash(MAP.size, MAP.hashCell, LIMITS.maxUnits);
@@ -476,7 +478,7 @@ export class World {
     u.slowUntil = 0;
     u.slowFactor = 1;
     u.order = Order.Idle;
-    u.side = u.waited = u.squeezeUntil = 0;
+    u.side = u.squeezeUntil = 0;
     u.waits = false;
     u.anchorX = x;
     u.anchorY = y;
@@ -1678,17 +1680,21 @@ export class World {
     if (looks) this.look(u, { x: u.spotX, y: u.spotY }, { x: u.goalX, y: u.goalY });
     // whoever attacks a building does not stop behind the others: everyone keeps coming until it is in range
     const arriving = u.leg === Leg.Place || (u.leg === Leg.Middle && !this.enemyStructAt(u.spotX, u.spotY, u.owner));
-    if ((arriving || u.leg === Leg.Lost) && this.gotNowhere(u, speed) && (!arriving || this.crowdFills(u, u.legX, u.legY))) {
-      this.stopAt(u);
-      return;
-    }
-    // (in the tick of the order, friends who are about to leave are still standing)
-    if (u.leg === Leg.Place && looks && d < GROUP.lookAhead && this.tick > u.markTick && this.someoneStands(u, u.spotX, u.spotY, u.radius)) {
-      if (last && d < GROUP.shoulder + u.radius) {
+    if (this.gotNowhere(u, speed)) {
+      if (u.leg === Leg.Lost || (arriving && this.crowdFills(u, u.legX, u.legY))) {
         this.stopAt(u);
         return;
       }
-      this.takeFreePlace(u);
+      this.squeeze(u);
+    }
+    // (in the tick of the order, friends who are about to leave are still standing)
+    if (u.leg === Leg.Place && looks && d < GROUP.lookAhead && this.tick > u.markTick && this.someoneStands(u, u.spotX, u.spotY, u.radius)) {
+      // here it is as close to the middle of the group as it would be there
+      const asClose = hypot(u.x - u.goalX, u.y - u.goalY) < hypot(u.spotX - u.goalX, u.spotY - u.goalY) + GROUP.shoulder;
+      if (asClose || !this.takeFreePlace(u)) {
+        this.stopAt(u);
+        return;
+      }
       u.legX = u.spotX;
       u.legY = u.spotY;
     }
@@ -1701,14 +1707,20 @@ export class World {
     u.vy = 0;
   }
 
-  /** Checked once a second: whether the unit has hardly moved since the last time. */
+  /** Checked every now and then while it walks: whether the unit has hardly moved since the last time. */
   private gotNowhere(u: Unit, speed: number): boolean {
-    if (this.tick - u.markTick < GROUP.giveUp * SIM_HZ) return false;
+    const due = u.markTick + GROUP.giveUp * SIM_HZ;
+    if (this.tick < due) return false;
     const moved = hypot(u.x - u.markX, u.y - u.markY);
     u.markX = u.x;
     u.markY = u.y;
     u.markTick = this.tick;
-    return moved < speed * GROUP.giveUp * GROUP.progress;
+    return this.tick === due && moved < speed * GROUP.giveUp * GROUP.progress; // later than due: it was not walking until now
+  }
+
+  /** For a moment, the unit walks right through its friends. */
+  private squeeze(u: Unit): void {
+    u.squeezeUntil = this.tick + CROWD.squeezeFor * SIM_HZ;
   }
 
   /** Whether others stand shoulder to shoulder all the way from this unit to a point: nothing is left to walk to. */
@@ -1740,11 +1752,12 @@ export class World {
   }
 
   /**
-   * Somebody already stands where this unit was going. It takes the closest place to that one that is free and that no
-   * friend is on the way to, on the side it comes from. So soldiers who arrive one by one form a ball around the goal.
+   * Somebody already stands where this unit was going. It takes another place that is free and that no friend is on the
+   * way to, so soldiers who arrive one by one form a ball around the goal. False if it is as close as it gets.
    */
-  private takeFreePlace(u: Unit): void {
-    const reach = 2 * u.radius * GROUP.gap * GROUP.rings;
+  private takeFreePlace(u: Unit): boolean {
+    const goal = { x: u.goalX, y: u.goalY };
+    const reach = hypot(u.x - goal.x, u.y - goal.y) + 2 * MAX_UNIT_RADIUS;
     const taken = new Places();
     for (let i = 0; i < this.unitHigh; i++) {
       const v = this.units[i];
@@ -1753,13 +1766,13 @@ export class World {
       if (walking && !(this.allied(v.owner, u.owner) && walksToSpot(v))) continue;
       const x = walking ? v.spotX : v.x;
       const y = walking ? v.spotY : v.y;
-      if (Math.abs(x - u.spotX) < reach && Math.abs(y - u.spotY) < reach) taken.add({ x, y, radius: v.radius });
+      if (Math.abs(x - goal.x) < reach && Math.abs(y - goal.y) < reach) taken.add({ x, y, radius: v.radius });
     }
-    const near = { x: u.spotX, y: u.spotY, radius: u.radius };
-    const place = freePlace(near, taken, u, { x: u.goalX, y: u.goalY }, this.ground());
-    if (!place) return;
+    const place = placeInGroup(u, goal, taken, this.ground());
+    if (!place) return false;
     u.spotX = place.x;
     u.spotY = place.y;
+    return true;
   }
 
   /**
@@ -1782,7 +1795,7 @@ export class World {
     if (!turn) return go(Leg.Lost, middle);
     // around whoever stands at the corner
     let corner: Point = turn;
-    for (let k = 1; k <= GROUP.cornerSteps && this.occupied(u, corner.x, corner.y); k++) {
+    for (let k = 1; k <= GROUP.cornerSteps && this.tick >= u.squeezeUntil && this.occupied(u, corner.x, corner.y); k++) {
       const farther = { x: turn.x + turn.outX * k * u.radius, y: turn.y + turn.outY * k * u.radius };
       if (!sees(farther)) break;
       corner = farther;
@@ -1792,6 +1805,8 @@ export class World {
 
   /** One step toward something, around whatever is built in between. */
   private walkTo(u: Unit, to: Point, speed: number): void {
+    // not on the way to an enemy: that would pile soldiers up behind the front
+    if ((u.order === Order.Garrison || u.type === UT.Builder) && this.gotNowhere(u, speed)) this.squeeze(u);
     if (this.tick >= u.nextLook) {
       const board = this.board(u.radius);
       const place = board.closest(to.x, to.y);
@@ -1814,14 +1829,7 @@ export class World {
       u.vx = u.vy = 0;
       return;
     }
-    const squeezing = this.tick < u.squeezeUntil;
-    const way = squeezing ? { x: dx / d, y: dy / d } : this.pass(u, dx / d, dy / d, d);
-    // whoever does not get on squeezes through its friends, but not to a target: that would pile them up behind the front
-    u.waited = way && u.moved > speed * DT * GROUP.progress ? 0 : u.waited + 1;
-    if (u.waited > GROUP.squeezeAfter * SIM_HZ && !squeezing && (u.target < 0 || u.order === Order.Garrison || u.type === UT.Builder)) {
-      u.squeezeUntil = this.tick + GROUP.squeezeFor * SIM_HZ;
-      u.waited = 0;
-    }
+    const way = this.tick < u.squeezeUntil ? { x: dx / d, y: dy / d } : this.pass(u, dx / d, dy / d, d);
     u.waits = !way;
     if (!way) {
       u.vx = u.vy = 0;
@@ -1836,86 +1844,34 @@ export class World {
     u.y += way.y * step;
   }
 
+  /** Whether this unit walks, or waits to walk, in about this direction. */
+  private goesToward(v: Unit, dx: number, dy: number): boolean {
+    return v.waits ? (v.legX - v.x) * dx + (v.legY - v.y) * dy > 0 : v.vx * dx + v.vy * dy > 0;
+  }
+
+  private shoots(v: Unit): boolean {
+    return v.target >= 0 && !v.vx && !v.vy && !v.waits;
+  }
+
   /** Whether this unit does not budge when a friend walks into it: it holds, works or is dug in. */
   private firm(v: Unit): boolean {
     return v.siege > 0 || (!v.vx && !v.vy && !v.waits && (v.hold || (v.type === UT.Builder && v.order !== Order.Idle)));
   }
 
-  private readonly inWay = { n: 0, x: new Float64Array(64), y: new Float64Array(64), r: new Float64Array(64), firm: new Uint8Array(64) };
-
-  /**
-   * The direction in which a unit can walk on, as close as possible to the one it wants to go. Undefined if it has to wait.
-   */
+  /** The direction in which a unit walks on past everybody who stands in between, or undefined if it has to wait. */
   private pass(u: Unit, dx: number, dy: number, far: number): Point | undefined {
-    const ahead = Math.min(GROUP.seeAhead, far);
+    const ahead = Math.min(CROWD.ahead, far);
     const n = this.standing.query(u.x, u.y, u.radius + MAX_UNIT_RADIUS + ahead, this.qbuf);
-    const w = this.inWay;
-    w.n = 0;
-    let firmest = -1;
-    for (let k = 0; k < n && w.n < w.x.length; k++) {
+    this.crowd.clear();
+    for (let k = 0; k < n; k++) {
       const v = this.units[this.qbuf[k]];
       if (v === u || !v.alive || v.vx || v.vy) continue;
-      // somebody who waits too is only in the way if it wants to go the same way
-      if (v.waits && (v.legX - v.x) * dx + (v.legY - v.y) * dy <= 0) continue;
-      const i = w.n++;
-      w.x[i] = v.x - u.x;
-      w.y[i] = v.y - u.y;
-      w.r[i] = u.radius + v.radius;
-      w.firm[i] = !this.allied(u.owner, v.owner) || this.firm(v) ? 2 : v.waits ? 1 : 0;
-      if (w.firm[i] > firmest) firmest = w.firm[i];
+      // whoever waits to come the other way is no obstacle: the two get past each other
+      if (v.waits && !this.goesToward(v, dx, dy)) continue;
+      const firm = !this.allied(u.owner, v.owner) || this.firm(v);
+      this.crowd.add(v.x - u.x, v.y - u.y, u.radius + v.radius, firm ? Stance.Firm : v.waits ? Stance.Waits : Stance.Yields);
     }
-    const straight = { x: dx, y: dy };
-    if (this.clear(dx, dy, ahead, 0)) {
-      u.side = 0;
-      return straight;
-    }
-    const way = this.around(u, dx, dy, ahead, 0, GROUP.aside);
-    if (way || firmest === 0) return way ?? straight;
-    if (this.clear(dx, dy, ahead, 1)) return straight;
-    return this.around(u, dx, dy, ahead, 1, GROUP.turnBack) ?? this.around(u, dx, dy, ahead, 2, GROUP.turnBack);
-  }
-
-  /** Whether nobody stands in this direction. `firm` 1 only counts who does not step aside. */
-  private clear(dx: number, dy: number, ahead: number, firm: number): boolean {
-    const w = this.inWay;
-    for (let i = 0; i < w.n; i++) {
-      if (w.firm[i] < firm) continue;
-      const along = w.x[i] * dx + w.y[i] * dy;
-      if (along <= 1e-9) continue;
-      const r = w.r[i] * GROUP.room;
-      const free = r * r - (sq(w.x[i]) + sq(w.y[i]) - along * along);
-      if (free > 0 && along - Math.sqrt(free) < ahead) return false;
-    }
-    return true;
-  }
-
-  /** The closest direction to the wanted one that leads past everybody, if there is one that does not turn more than this. */
-  private around(u: Unit, dx: number, dy: number, ahead: number, firm: number, turn: number): Point | undefined {
-    const w = this.inWay;
-    let best: Point | undefined;
-    let bestScore = turn;
-    let bestSide = 0;
-    for (let i = 0; i < w.n; i++) {
-      if (w.firm[i] < firm) continue;
-      const d = hypot(w.x[i], w.y[i]) || 1e-6;
-      // the two directions that just touch it; for somebody it touches already, a little away from it
-      const sin = Math.min(1, w.r[i] / d);
-      const cos = w.r[i] < d ? Math.sqrt(1 - sin * sin) : -0.05;
-      for (const side of [1, -1]) {
-        const x = (w.x[i] * cos - side * w.y[i] * sin) / d;
-        const y = (w.y[i] * cos + side * w.x[i] * sin) / d;
-        const forward = x * dx + y * dy;
-        if (forward < turn) continue;
-        const onSide = dx * y - dy * x >= 0 ? 1 : -1;
-        const score = u.side && onSide !== u.side ? forward - GROUP.sameSide : forward;
-        if ((best && score <= bestScore) || !this.clear(x, y, ahead, firm)) continue;
-        best = { x, y };
-        bestScore = score;
-        bestSide = onSide;
-      }
-    }
-    if (best) u.side = bestSide;
-    return best;
+    return this.crowd.way(u, dx, dy, ahead);
   }
 
   /** The point where a unit touches a building when it walks straight up to it. */
@@ -2731,6 +2687,15 @@ export class World {
 
   // ------------------------------------------------------------------ collisions
 
+  /** Whether a unit walks right through this friend at the moment. It goes on until it is all the way past. */
+  private squeezesThrough(u: Unit, friend: Unit): boolean {
+    if (this.tick >= u.squeezeUntil || (!u.vx && !u.vy)) return false;
+    // those who go the same way make room soon, and whoever joins an attack stays behind those who already shoot
+    if (this.goesToward(friend, u.vx, u.vy) || (u.order === Order.AttackMove && this.shoots(friend))) return false;
+    if (this.tick + 1 === u.squeezeUntil) u.squeezeUntil++;
+    return true;
+  }
+
   private resolveCollisions(): void {
     this.ground(); // whoever stands on a new site is pushed out right away
     const units = this.units;
@@ -2769,12 +2734,12 @@ export class World {
         const bStill = b.vx === 0 && b.vy === 0;
         const aFirm = this.firm(a) || (!friends && aStill && !a.waits);
         const bFirm = this.firm(b) || (!friends && bStill && !b.waits);
-        if (friends && (this.tick < a.squeezeUntil || this.tick < b.squeezeUntil)) continue;
+        if (friends && (this.squeezesThrough(a, b) || this.squeezesThrough(b, a))) continue;
         let wa = 0.5;
         if (aFirm !== bFirm) wa = aFirm ? 0 : 1;
         else if (!aFirm && aStill !== bStill && !a.waits && !b.waits) {
           const still = aStill ? a : b;
-          const share = still.target >= 0 ? 0.25 : GROUP.yield;
+          const share = this.shoots(still) ? CROWD.shoved : CROWD.steps;
           wa = aStill ? share : 1 - share;
         }
         const wb = 1 - wa;
@@ -2782,7 +2747,7 @@ export class World {
           // the more head-on they walk into each other, the more both step to their right
           const va = hypot(a.vx, a.vy);
           const vb = hypot(b.vx, b.vy);
-          const step = overlap * GROUP.keepRight * Math.max(0, (nx * a.vx + ny * a.vy) / va) * Math.max(0, -(nx * b.vx + ny * b.vy) / vb);
+          const step = overlap * CROWD.keepRight * Math.max(0, (nx * a.vx + ny * a.vy) / va) * Math.max(0, -(nx * b.vx + ny * b.vy) / vb);
           a.x -= (a.vy / va) * step;
           a.y += (a.vx / va) * step;
           b.x -= (b.vy / vb) * step;

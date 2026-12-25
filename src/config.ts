@@ -170,23 +170,32 @@ export const GROUP = {
   shareWay: 2, // units whose targets are about this close together share one way
   keepWays: 64, // ways to different goals that are remembered, for units of each size
   passBy: 1.5, // close enough to a stop that is not the last one
-  giveUp: 1, // seconds: a soldier that moved less than this share of the way it could have, with others standing all the way to its place, stops
+  giveUp: 0.5, // seconds: a soldier that moved less than this share of the way it could have in this time is stuck. It stops if others stand all the way to its place, or squeezes through them
   progress: 0.25,
   shoulder: 2.5, // friends standing this close together leave no room between them
   lookAhead: 25, // from this close, a soldier sees whether somebody stands on its place, and then takes the closest free one
   lookEvery: 5, // ticks
   rings: 16, // how far around its place it looks
+  tight: 6, // how far a soldier walks extra for a free place that is 1 closer to the middle of its group
   fits: 0.95, // a place is free when everybody else is this many times the touching distance away
-  // Crowds: soldiers who shoot, hold, work or are dug in stand firm, and whoever walks goes around them.
-  seeAhead: 4, // world units: who stands farther ahead is not in the way yet
-  aside: 0.5, // cosine of the widest turn to get around an idle friend; if that is not enough, the friend is pushed aside
-  turnBack: -0.5, // the same for somebody who stands firm; if that is not enough, the soldier waits
-  sameSide: 0.6, // how much better the other side has to be before a soldier changes its mind halfway around
+};
+
+/**
+ * How soldiers get past each other. Whoever walks goes around those who stand, and friends with nothing to do step
+ * aside. Nobody moves a soldier who holds its ground, a Builder at work, a dug-in Howitzer or an enemy.
+ */
+export const CROWD = {
+  ahead: 4, // world units: who stands farther away is not in the way yet
+  most: 64, // no more than this many can stand that close
   room: 0.95, // passing somebody at this many times the touching distance counts as past them
-  yield: 0.6, // the share of a push that moves an idle friend; the rest slows down who walks into it
+  smallTurn: 0.5, // cosine of the largest turn to get around somebody who could step aside
+  largeTurn: -0.5, // and around somebody who does not; if that is not enough, the soldier waits
+  letGo: -0.05, // cosine of the direction in which it leaves somebody it touches
+  sameSide: 0.6, // how much shorter the other way around has to be (as a cosine) before it changes its mind halfway
+  steps: 0.6, // share of a push that moves an idle friend; the rest slows down who walks into it
+  shoved: 0.25, // the same for a friend who shoots
   keepRight: 0.25, // two who walk into each other head-on also step to their right, by this share of the push
-  squeezeAfter: 0.5, // seconds: whoever does not get on for that long, and is not after a target, squeezes through its friends
-  squeezeFor: 1, // for this long
+  squeezeFor: 1, // seconds: whoever gets nowhere, and is not after an enemy, walks right through its friends for this long, and until it is past them
 };
 
 /** Stim (players see "Surge"): an order for Troopers and Brutes, once researched. */

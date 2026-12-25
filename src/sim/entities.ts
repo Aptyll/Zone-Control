@@ -71,9 +71,7 @@ export class Unit {
   side = 0;
   /** Nobody in front lets it through, so it stands and waits. */
   waits = false;
-  /** For how many ticks it has not got on, and until when it squeezes through its friends. */
-  waited = 0;
-  squeezeUntil = 0; // tick
+  squeezeUntil = 0; // tick: until then it walks right through its friends
   /** Where it was up to a second ago, to notice that it gets nowhere. */
   markX = 0;
   markY = 0;

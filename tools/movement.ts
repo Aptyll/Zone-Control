@@ -137,7 +137,7 @@ function run(name: string): string {
       k.stoppedAt = u.order !== Order.Idle ? Infinity : Math.min(k.stoppedAt, t / SIM_HZ);
       k.trail.push([u.x, u.y]);
       const then = k.trail.length > HALF_SECOND ? k.trail.shift() : undefined;
-      if (u.vx || u.vy) {
+      if (u.vx || u.vy || u.waits) {
         if (then && Math.hypot(u.x - then[0], u.y - then[1]) < world.unitSpeed(u.owner, u.type) * 0.5 * 0.25) k.stuck += DT;
       } else {
         pushed += moved * SIM_HZ;
