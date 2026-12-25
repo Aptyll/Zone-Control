@@ -492,6 +492,7 @@ const setIntervalAcks = (people: Player[]) => () => people.forEach((p) => p.say(
 describe('what comes in from the network', () => {
   it('lets only well-formed orders through, always for the sender', () => {
     expect(checkOrder({ t: 'move', player: 3, units: [1], x: 5, y: 6, attack: true, extra: 1 }, 2)).toEqual({ t: 'move', player: 2, units: [1], x: 5, y: 6, attack: true });
+    expect(checkOrder({ t: 'build', builder: 1, struct: 2, x: 5, y: 6, queue: true }, 2)).toEqual({ t: 'build', player: 2, builder: 1, struct: 2, x: 5, y: 6, queue: true });
     for (const bad of [
       null, 5, 'move', [], {}, { t: 'control', player: 0, ai: true }, { t: 'constructor' }, { t: 'toString' },
       { t: 'move', units: [1], x: null, y: 6, attack: true }, { t: 'move', units: [1.5], x: 1, y: 6, attack: true },
@@ -499,6 +500,7 @@ describe('what comes in from the network', () => {
       { t: 'give', to: 1, amount: -50 }, { t: 'give', to: 1, amount: 0.5 }, { t: 'upgrade', id: '__proto__' },
       { t: 'build', builder: 1, struct: 99, x: 1, y: 1 }, { t: 'structOrder', struct: 1, order: 'win' }, { t: 'rally', x: 1e300, y: 0 },
       { t: 'signal', kind: 'win', x: 1, y: 1 }, { t: 'signal', x: 1, y: 1 }, { t: 'signal', kind: 'look', x: '1', y: 1 }, { t: 'share' }, { t: 'share', on: 1 },
+      { t: 'attack', units: [1], target: 2, isStruct: true, queue: 1 }, { t: 'stop', units: [1], queue: 'yes' },
     ]) expect(checkOrder(bad, 0), JSON.stringify(bad)).toBeNull();
   });
 
@@ -507,11 +509,12 @@ describe('what comes in from the network', () => {
     const junk = [0, 1, 7, 99, 4199, 999_999];
     const orders: Command[] = [];
     for (const i of junk) {
-      for (const raw of [
-        { t: 'give', to: i, amount: 5 }, { t: 'move', units: junk, x: -i, y: i, attack: true, queue: true }, { t: 'patrol', units: junk, x: i, y: -i },
-        { t: 'attack', units: junk, target: i, isStruct: i % 2 === 0 }, { t: 'stop', units: junk }, { t: 'deploy', units: junk, on: true },
-        { t: 'stim', units: junk }, { t: 'garrison', units: junk, bunker: i }, { t: 'unload', bunkers: junk }, { t: 'rally', x: i, y: i, bunkers: junk },
-        ...[0, 1, 2, 3, 4, 5].map((struct) => ({ t: 'build', builder: i, struct, x: i, y: i })), { t: 'repair', builder: i, struct: i }, { t: 'extraBuilder', builder: i },
+      for (const queue of [undefined, true]) for (const raw of [
+        { t: 'give', to: i, amount: 5 }, { t: 'move', units: junk, x: -i, y: i, attack: true, queue: true }, { t: 'patrol', units: junk, x: i, y: -i, queue },
+        { t: 'attack', units: junk, target: i, isStruct: i % 2 === 0, queue }, { t: 'stop', units: junk, hold: queue, queue }, { t: 'deploy', units: junk, on: true, queue },
+        { t: 'stim', units: junk }, { t: 'garrison', units: junk, bunker: i, queue }, { t: 'unload', bunkers: junk }, { t: 'rally', x: i, y: i, bunkers: junk },
+        ...[0, 1, 2, 3, 4, 5].map((struct) => ({ t: 'build', builder: i, struct, x: i, y: i, queue })), { t: 'repair', builder: i, struct: i, queue }, { t: 'repairUnit', builder: i, unit: i, queue },
+        { t: 'extraBuilder', builder: i },
         { t: 'nuke', x: i, y: i }, { t: 'cancelStruct', struct: i }, { t: 'structOrder', struct: i, order: 'elite' }, { t: 'autoBuy', id: 'weapons', on: true },
         ...['look', 'attack', 'defend', 'going', 'retreat'].map((kind) => ({ t: 'signal', kind, x: -i, y: i })),
       ]) {

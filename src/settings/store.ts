@@ -5,13 +5,13 @@
  * reset. Code that needs it reads `setting.value`, or follows changes with `setting.watch(fn)`.
  */
 
-export type Section = 'display' | 'sound' | 'camera' | 'keys' | 'access';
+export type Section = 'display' | 'game' | 'sound' | 'keys' | 'access';
 
 /** Tabs of the settings screen, in order. A tab without settings is not shown. */
 export const SECTIONS: Array<{ id: Section; name: string }> = [
   { id: 'display', name: 'Display' },
+  { id: 'game', name: 'Game' },
   { id: 'sound', name: 'Sound' },
-  { id: 'camera', name: 'Camera' },
   { id: 'keys', name: 'Hotkeys' },
   { id: 'access', name: 'Accessibility' },
 ];

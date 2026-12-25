@@ -72,6 +72,24 @@ A right-click after M or Y still goes there: someone who found the button and th
 
 To add one: a kind in `Mode`, who it needs in `NEEDS`, a case in `give`, a line in `Hud.onModeChange`, and `...this.aim({ kind })` on its button in `card.ts`.
 
+## Planning ahead with Shift
+
+An order with Shift waits until the ones before it are done, like in StarCraft II, where [most orders can wait](https://news.blizzard.com/en-us/article/4552955/game-guide-special-control): attack this, then that, then walk home and dig in. Or place three towers and repair the bunker, with one Builder. For somebody new it is what lets them look elsewhere; the texts mention it where it helps, and nothing needs it.
+
+- **What can wait:** move, attack-move, patrol, attacks on one target, going into a bunker, Hold and Deploy, and for a Builder every building and repair. Stop, Surge, Load, Unload and nukes happen at once.
+- Whoever has nothing to do starts right away. A repair that a Builder began by itself counts as nothing to do.
+- **An order without Shift replaces the whole plan.** When that takes a Builder off a building, or drops others it was going to build, the game says how to go on and how to have both. New players do this by accident.
+- Hold, Deploy and going into a bunker come last. Another order after them is refused with the reason.
+- What has become impossible is skipped: a target that died, a place that was taken, a bunker that is full.
+- A building is paid when it is ordered. The money comes back for everything that is not placed yet, and counts when the player moves it. Whether StarCraft II takes it then or later we could not find out.
+- Planned places are kept free for the own team; only an enemy's current one is in the way, as before.
+- With several Builders selected, each building goes to the one with the fewest jobs, and of those to the nearest, counted from the end of its way.
+- At most 16 orders in a row (`MAX_ORDERS`). StarCraft II has a limit too; ours is our own number. Rally points keep the original's 5.
+- **The plan is drawn while Shift is down** (`src/render/plans.ts`, look: [arena.md](../visuals/arena.md#answers-to-the-player)), for everybody selected, so it costs no room at other times. A selected Builder always shows the way to its places. Targets that the player cannot see are left out.
+- With Shift most browsers turn the wheel into sideways scrolling. We zoom anyway, because a long plan needs a view from above.
+
+In the simulation a plan is `Unit.path`, a list of `Step`s. `World.give` starts or appends one, `begin` starts a step, and `goOn` goes to the next one whenever an order ends. To let another order wait: a kind of `Step`, a case in `begin` and one in `route` (`src/input/route.ts`), which is what gets drawn.
+
 ## Signals to a partner
 
 StarCraft II's pings, with its keys, for the team modes. Nothing of this is there while nobody would see a signal.

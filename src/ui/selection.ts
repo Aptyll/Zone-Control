@@ -154,7 +154,7 @@ export class SelectionPanel {
       `<span class="portrait" data-face="${u.type}" data-tip="${UNIT_STATS[u.type].blurb}"></span>${STATE}${this.facts(u.type)}`);
     const site = u.type === UT.Builder && u.buildSite >= 0 ? w.structures[u.buildSite] : null;
     this.state(this.whose(u.owner) + elite(u, UNIT_STATS[u.type].name), u.hp, max, {
-      line: u.type === UT.Builder ? builderStatus(u, site) : u.type === UT.Howitzer ? howitzerStatus(u) : soldierStatus(u, w.tick),
+      line: (u.type === UT.Builder ? builderStatus(u, site) : u.type === UT.Howitzer ? howitzerStatus(u) : soldierStatus(u, w.tick)) + andThen(u),
       share: site && site.progress, warn: u.type === UT.Builder && u.order === Order.Idle,
     });
     this.updateFacts([u]);
@@ -297,6 +297,9 @@ export class SelectionPanel {
   }
 }
 
+/** What comes after the current order. On a patrol nothing does: it just goes round. */
+const andThen = (u: Unit): string => (u.patrol || !u.path.length ? '' : `. Then ${u.path.length === 1 ? '1 more order' : `${u.path.length} more orders`}`);
+
 function soldierStatus(u: Unit, tick: number): string {
   if (u.stimUntil > tick) return `Surge: faster for ${Math.ceil((u.stimUntil - tick) / SIM_HZ)}s`;
   if (u.patrol) return 'On patrol: fights everything on the way';
@@ -319,5 +322,5 @@ function builderStatus(u: Unit, site: Structure | null): string {
 
 function howitzerStatus(u: Unit): string {
   if (u.siege !== u.siegeGoal) return u.siegeGoal ? 'Digging in' : 'Packing up';
-  return u.siege ? `Deployed: cannot move, or hit anything closer than ${Math.round(SIEGE.deployed.minRange / U)}` : 'Packed up: it can drive. Deploy it to wreck bunkers from far away.';
+  return u.siege ? `Deployed: cannot move, or hit anything closer than ${Math.round(SIEGE.deployed.minRange / U)}` : 'Packed up: it can drive. Deploy it to wreck bunkers from far away';
 }

@@ -79,6 +79,10 @@ The end screen can show twice in one match: when the player's team is out (`over
 - Leaving or starting over asks first after a minute of play, and always online.
 - A tip in the first match says that Esc opens it.
 
+## The settings
+
+[settings.md](settings.md) has the guide. Over the main menu they leave the top bar in place (`Menu.aside`), so a tab or a second click on their button leads out of them again.
+
 ## The picture of the controls
 
 `mountControls` (`src/menu/controls.ts`) draws the player's own keyboard and mouse, with their own hotkeys, on the "How to play" page and on F1 during a match. It took the place of a list of thirty lines that nobody could take in.

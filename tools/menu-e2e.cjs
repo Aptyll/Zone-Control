@@ -153,6 +153,13 @@ const gameUrl = require('./game-url.cjs');
   await page.click('#menu-settings');
   await page.keyboard.press('Escape');
   check('Esc closes the settings first', (await st()).page === 'learn' && !(await page.isVisible('#settings')));
+  await page.click('#menu-settings');
+  check('the settings leave the top bar and the scene in view', await page.isVisible('nav [data-page="home"]') && !(await page.isVisible('.page-learn')));
+  await page.click('#menu-settings');
+  check('their button closes them too', !(await page.isVisible('#settings')) && await page.isVisible('.page-learn'));
+  await page.click('#menu-settings');
+  await page.click('nav [data-page="learn"]');
+  check('and so does a tab', !(await page.isVisible('#settings')) && await page.isVisible('.page-learn'));
   await page.keyboard.press('Escape');
   check('then returns to the first page', (await st()).page === 'home');
 

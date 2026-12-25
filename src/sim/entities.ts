@@ -24,7 +24,7 @@ export const Leg = {
 } as const;
 export type LegType = (typeof Leg)[keyof typeof Leg];
 
-/** A stop on a unit's planned route. */
+/** A place to walk to. */
 export interface Waypoint {
   /** Where everybody in the group is going. They share the way there. */
   x: number;
@@ -35,8 +35,28 @@ export interface Waypoint {
   attack: boolean;
 }
 
+/** Where a building is going to be. */
+export interface Site {
+  type: StructType;
+  x: number;
+  y: number;
+}
+
+/** One order for one unit, to start now or after what it is doing. */
+export type Step =
+  /** With `patrol` it then walks back and forth between there and `back`, or wherever it came from. */
+  | ({ t: 'go'; patrol?: boolean; back?: Waypoint } & Waypoint)
+  /** `life` tells the unit that is meant from a later one with the same id. Buildings have none. */
+  | { t: 'attack' | 'repair'; target: number; isStruct: boolean; life: number }
+  | { t: 'enter'; bunker: number }
+  /** `cost` is already paid. It comes back when the building is never placed. */
+  | ({ t: 'build'; cost: number } & Site)
+  | { t: 'deploy' | 'hold' };
+
 export class Unit {
   readonly id: number;
+  /** How many units have had this id so far, this one included. */
+  life = 0;
   alive = false;
   owner = 0;
   type: UnitType = 0;
@@ -71,8 +91,8 @@ export class Unit {
   markX = 0;
   markY = 0;
   markTick = 0;
-  /** Where to go after the current move order. */
-  path: Waypoint[] = [];
+  /** What to do after the current order. */
+  path: Step[] = [];
   /** Patrolling: each stop goes back to the end of the path once reached. */
   patrol = false;
   anchorX = 0; // its post: where it stands guard while it is idle
@@ -82,7 +102,7 @@ export class Unit {
   target = -1; // unit id or structure id depending on targetIsStruct
   targetIsStruct = false;
   hold = false; // stand still: shoot what is in range, never chase
-  forcedTarget = false; // explicitly ordered target (not auto acquired)
+  forcedTarget = false; // ordered by the player, not something it picked by itself
   acquirePhase = 0;
   lastHitTick = -9999;
   stuckTicks = 0;

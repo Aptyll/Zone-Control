@@ -53,7 +53,7 @@ export class Camp implements Stage {
   private time = 0;
   /** How far the mouse has pulled the camera, -1 to 1. */
   private pull = [0, 0];
-  /** Where the part of the window begins that the menu leaves free, as a share of its width. */
+  /** Where the part of the window begins that the menu or the settings leave free, as a share of its width. */
   private from = 0;
 
   constructor(private readonly cam: Camera, private readonly low: boolean) {
@@ -97,8 +97,9 @@ export class Camp implements Stage {
 
   private aim(dt: number, mouse: [number, number]): void {
     const { cam, pull } = this;
-    const column = document.querySelector('.home-main')?.getBoundingClientRect();
-    if (column?.width) this.from = column.right / cam.w;
+    const column = (document.querySelector('.set-card') ?? document.querySelector('.home-main'))?.getBoundingClientRect();
+    // there at once in the first picture, and later it glides over
+    if (column?.width) this.from += (column.right / cam.w - this.from) * (this.time === dt ? 1 : 1 - Math.exp(-dt / FOLLOW.seconds));
     const free = (1 - this.from) * (cam.w / cam.h);
     if (!this.low) {
       const [hx, hy] = this.world.starts[0];
