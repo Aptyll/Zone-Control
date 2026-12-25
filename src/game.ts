@@ -1160,6 +1160,7 @@ export class Game {
       viewer: this.human,
       structVisible: this.structVisibility,
       unitVisible: this.unitDrawn,
+      groundVisible: (x, y) => this.isVisibleAt(x, y),
       fogCanvas: r.fogCanvas,
       nukes: w.nukes,
       rallies: [...this.selStructs].map((id) => w.structures[id]).filter((s) => s.rallyX >= 0).map((s) => ({ fromX: s.x, fromY: s.y, x: s.rallyX, y: s.rallyY })),
