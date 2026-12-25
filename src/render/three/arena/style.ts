@@ -51,12 +51,17 @@ export const ARENA = {
   },
 
   building: {
-    shell: '#414852', trim: '#1a1e24', pale: '#7d8794', deck: '#4a515b', deckDark: '#0e1013', 
+    shell: '#3a414b', /** Ribs and frames, a lighter steel than the armor between them. */ rib: '#5b6470', trim: '#1a1e24', pale: '#7d8794', deck: '#4a515b', deckDark: '#0e1013', 
     /** Light inside a manned bunker, seen through its slits. */
     slit: '#e08a3a', icon: '#0b0e13',
     light: '#dfeaff',
     /** Team paint and team lights, as a share of the full team color. */
     paint: 0.5, teamLight: 0.75,
+    /** Bare steel, and team paint as glossy enamel. `falls`: how much darker the paint gets per world unit away from the lamp. */
+    steel: { rough: 0.42, metal: 0.38 },
+    enamel: { rough: 0.3, falls: 0.085 },
+    /** The sign on a roof is let into the paint: how far its edge reaches, as a share of the sign, and how bright and how dark its two sides are. */
+    inlay: { edge: 0.014, lit: 0.5, dark: 0.55 },
   },
   /**
    * Dark contact patch under a figure. It fades from `near` to `far` between two zoom levels (pixels per
@@ -104,7 +109,9 @@ export const ARENA = {
   /** The arch over a Howitzer that is being built: how fast it slides and how far. */
   gantry: { speed: 1.3, reach: 1.5 },
   /** Floor grate the steam around the center zone comes out of. `half` widths in world units, `dark` and `slat` as shares of the panel color. */
-  vent: { half: 0.5, slats: 0.9, dark: 0.45, rim: 0.7 },
+  vent: { half: 0.42, slats: 2.2, dark: 0.3, rim: 0.85 },
+  /** The steam itself, next to the puffs in `render/steam.ts`: a low mist, plain enough to show where nobody can see across, but never brighter than an army. */
+  steam: { color: '#a9bad2', alpha: 0.95, size: 0.68, rise: 0.7 },
 
   crystal: { glow: 0.26, body: 0.7 },
   /** Darkness over what was seen before and over what was never seen. Never black: the tile symbols have to stay readable everywhere. `steam` is how much of the center steam it hides. */
