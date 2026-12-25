@@ -39,8 +39,8 @@ The partner's line (`src/team/line.ts`) sits at the top left, where the original
 | Line | When (`ACTIVITY` in `src/team/activity.ts`) |
 | --- | --- |
 | **Bunker under attack**, in red | Several enemies shoot at one of their bunkers. Shows at once, before everything else |
-| Attacking Olive | A good part of their army goes to an enemy bunker or fights there |
-| Fighting Olive | They fight somewhere else |
+| Attacking Fern | A good part of their army goes to an enemy bunker or fights there |
+| Fighting Fern | They fight somewhere else |
 | Coming to you | They are on the way to where you signalled, or to a bunker of yours under fire |
 | Send 250 | Below the line, from 8:00 on, while you have the minerals |
 
@@ -114,6 +114,7 @@ The partner's line (`src/team/line.ts`) sits at the top left, where the original
 | `5s` | The Builder died, and a new one comes in that many seconds |
 | A dark red tab | Somebody in the group is under fire **where the player is not looking**. Pressing its key twice shows the place |
 
+- The groups the player makes on 6 to 0 have smaller tabs in a row above, with the same signs, and only while somebody is in them. Each key keeps its place in that row, so the others stay put when one goes away. What they do: [controls.md](../design/controls.md#groups-and-jumping).
 - A tab keeps its width and its elements for the whole match, so nothing moves under the mouse. Make a column wide enough for the longest text it can hold.
 - The tabs must never reach the orders. `fit()` measures them and, only when they do not fit, moves the name below the number, and in the tightest windows drops it (the tooltip keeps it). It measures because the width depends on remapped keys and the interface size, so do not replace it with a window width.
 

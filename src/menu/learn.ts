@@ -20,8 +20,9 @@ export const controls = (): string => withKeys(`
     <div><b>Hold Shift</b> Plan several stops, also for rally points</div>
     <div>{howitzers} Select Howitzers, {deploy} Deploy or pack up</div>
     <div><b>Right-click your bunker</b> Soldiers go inside and shoot out</div>
-    <div>{center} Center camera on selection</div>
-    <div><b>Double-tap</b> {army} {bunkers} {builder} to jump to them</div>
+    <div><b>Double-tap</b> {army} {bunkers} {builder} Jump there, again: the next place</div>
+    <div>{center} Center on selection, again: the next place</div>
+    <div><b>Ctrl</b> + {own1} to {own5} Make your own group, <b>Shift</b> adds to it</div>
     <div>{left} {right} {up} {down} / screen edge / minimap: camera</div>
     <div><b>Mouse wheel</b> or {zoomIn} {zoomOut} Zoom, <b>middle button</b> drag the map</div>
     <div><b>Minimap right-click</b> Order there</div>
