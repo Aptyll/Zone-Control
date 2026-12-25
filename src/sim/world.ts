@@ -196,7 +196,7 @@ export class World {
   private shieldTowers: Structure[][] = [];
   private shieldVersion = -1;
   private targeting = new Targeting(this);
-  private readonly front = new FrontRow(this);
+  private readonly front: FrontRow;
 
   constructor(opts: WorldOptions = {}) {
     this.rng = new Rng(opts.seed ?? MAP.seed);
@@ -235,6 +235,7 @@ export class World {
     this.corners = corners;
     this.fog = new Fog(teams);
     this.log = new MatchLog(teams.length);
+    this.front = new FrontRow(this, teams.length);
     for (let i = 0; i < teams.length; i++) {
       const p = new Player(i, teams[i]);
       p.minerals = START.minerals;
@@ -2017,6 +2018,7 @@ export class World {
     const looks = this.tick >= u.nextRoom || u.frontAt < this.tick - 1;
     u.frontAt = this.tick;
     if (looks) this.front.look(u, t, range, this.board(u.radius));
+    else if (u.hasWay && !u.waits && (this.tick - u.lookedAt) % FRONT.lookEvery === 0) this.front.steer(u);
     if (u.waits && hypot(u.wayX - u.x, u.wayY - u.y) < FRONT.slack) {
       u.vx = u.vy = 0;
       u.facing = atan2(t.y - u.y, t.x - u.x);
