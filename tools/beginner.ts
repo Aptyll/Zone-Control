@@ -7,7 +7,8 @@
  * Styles, from least to most help followed:
  *   idle    does nothing at all
  *   save    sends the army to the center once in a while and saves for bunkers, never buys an upgrade
- *   tips    does what the in-match tips say: attack-move, collect crystals, cheap upgrades, then bunkers
+ *   tips    does what the in-match tips say: attack-move, collect crystals, cheap upgrades, then bunkers, more upgrades
+ *           with every bunker, a supply cache, and elite bunkers when there is no room for more
  *
  * With teams it also counts how often the computer partner was there: in the player's own attacks on bunkers, and when
  * the player's bunkers were under attack. `--set` changes config values, see tools/overrides.ts; for a partner that
@@ -18,6 +19,7 @@ import { MAP, MODES, SIM_HZ, ST, STRUCT_STATS, TILE, UPGRADES, UT, type Difficul
 import { AIController, levelFor } from '../src/sim/ai';
 import type { Structure, Unit } from '../src/sim/entities';
 import { World } from '../src/sim/world';
+import { TIP_LIST, type TipCtx } from '../src/ui/tips';
 import { override } from './overrides';
 
 const arg = (name: string, def: string) => {
@@ -35,6 +37,8 @@ const think = Number(arg('think', '15'));
 
 /** One tile further in each time, starting next to home: what a beginner reading the tile symbols would try. */
 const SITES: Array<[number, number]> = [[2, 6], [1, 5], [2, 5], [3, 6], [3, 5], [3, 4]];
+/** Levels of each upgrade it buys before it saves for a bunker. */
+const FIRST_LEVELS = 4;
 
 /** Fights at one bunker, the player's own attacks or attacks on the player, and whether the partner took part. */
 class Fights {
@@ -70,6 +74,7 @@ function play(seed: number): string {
   const mark = (k: string) => (first[k] ??= +(w.time / 60).toFixed(1));
   const army = () => w.units.filter((u) => u.alive && u.owner === 0 && u.type !== UT.Builder);
   const line: string[] = [];
+  const advice: TipCtx = { w, me: 0, host: { human: 0, name: (p) => MODES[mode].names[p], selected: () => 0 }, did: () => false, just: () => false, loss: null, losses: 0 };
   const attacks = new Fights();
   const raids = new Fights();
   while (w.winner < 0 && w.time < maxMin * 60) {
@@ -114,15 +119,38 @@ function play(seed: number): string {
       if (goal) w.issue({ t: 'move', player: 0, units: units.map((u) => u.id), x: goal.x, y: goal.y, attack: true });
       if (cr) w.issue({ t: 'move', player: 0, units: units.slice(0, 3).map((u) => u.id), x: cr.x, y: cr.y, attack: false });
     }
+    const builder = w.units.find((u) => u.alive && u.owner === 0 && u.type === UT.Builder);
     if (style === 'tips') {
       // cheap levels first, then save for a bunker
-      for (const id of ['weapons', 'armor', 'regen', 'range']) {
-        if (me.level(id) < 4 && UPGRADES.some((u) => u.id === id) && me.minerals >= w.upgradeCostFor(0, id)) w.issueUpgrade(0, id);
-      }
+      upgrade(['weapons', 'armor', 'regen', 'range'], FIRST_LEVELS);
+      while (says('levels') && upgrade(['weapons', 'armor', 'regen', 'range'], Math.min(...['weapons', 'armor', 'regen', 'range'].map((id) => me.level(id))) + 1));
+      if (builder && says('cache')) cache(builder);
     }
-    if (me.minerals >= STRUCT_STATS[ST.Bunker].cost) {
-      const b = w.units.find((u) => u.alive && u.owner === 0 && u.type === UT.Builder);
-      if (b) for (const [c, r] of SITES) if (w.issueBuild(0, b.id, ST.Bunker, (c + 0.5) * TILE, (r + 0.5) * TILE)) break;
+    if (me.minerals < STRUCT_STATS[ST.Bunker].cost) return;
+    if (builder) for (const [c, r] of SITES) if (w.issueBuild(0, builder.id, ST.Bunker, (c + 0.5) * TILE, (r + 0.5) * TILE)) return;
+    // no room for another bunker
+    if (style !== 'tips' || !says('elite')) return;
+    const plain = w.structures.find((s) => s.owner === 0 && !w.structOrderError(s, 'elite'));
+    if (plain) w.issueStructOrder(0, plain.id, 'elite');
+    else upgrade(['weapons', 'armor', 'regen', 'range'], Infinity);
+  }
+
+  /** Whether the game would give this advice now (src/ui/tips.ts). */
+  function says(id: string): boolean {
+    const tip = TIP_LIST.find((t) => t.id === id)!;
+    return tip.ready(advice) && !tip.done(advice);
+  }
+
+  /** Buys one level of each of these that it can afford, if it has fewer than `limit`. */
+  function upgrade(ids: string[], limit: number): boolean {
+    return ids.filter((id) => me.level(id) < limit && UPGRADES.some((u) => u.id === id) && me.minerals >= w.upgradeCostFor(0, id) && w.issueUpgrade(0, id)).length > 0;
+  }
+
+  /** A supply cache at the first free spot around home. */
+  function cache(builder: Unit): void {
+    const home = w.structures.find((s) => s.alive && s.owner === 0 && s.type === ST.Bunker)!;
+    for (let dy = -20; dy <= 20; dy += 5) {
+      for (let dx = -20; dx <= 20; dx += 5) if (w.issueBuild(0, builder.id, ST.Depot, home.x + dx, home.y + dy)) return;
     }
   }
 
