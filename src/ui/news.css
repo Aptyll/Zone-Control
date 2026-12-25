@@ -3,21 +3,21 @@
  * Slabs like the console, and only as long as they are needed. Guide: docs/visuals/hud.md.
  */
 
-/* news hang from the upper edge of the screen, the newest first. All have the same width, so the words always start in the same place */
-#notices { --hang: 0px; position: absolute; left: 0; right: 0; top: 0; width: min(400px, 100% - 40px); margin: 0 auto; display: grid; pointer-events: none !important; clip-path: inset(-2px -24px -99px -4px); }
+/* news hang from the upper edge of the screen, the newest first. Each is as wide as its words (news.ts) */
+#notices { --hang: 0px; position: absolute; left: 0; right: 0; top: 0; width: min(440px, 100% - 40px); margin: 0 auto; display: grid; justify-items: center; row-gap: 3px; pointer-events: none !important; clip-path: inset(-2px -24px -99px -24px); }
 /* narrow windows: under the line about the partner. And the line about the connection comes first */
 @container hud (max-width: 1240px) { #notices { --hang: var(--cut); top: 42px; } }
 #hud:has(#netbar:not([hidden])) #notices { --hang: var(--cut); top: 44px; }
 
-.notice { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 4px 14px 4px 16px; font: 700 16px/18px var(--font); color: #eef2f6; transition: opacity 0.4s; }
-.notice:has(.notice-face) { padding-left: 2px; }
-.notice p { flex: 1; margin: 0; text-wrap: balance; }
+.notice { display: flex; align-items: center; gap: 12px; width: max-content; max-width: 100%; min-height: 46px; padding: 4px 18px; font: 700 16px/18px var(--font); color: #eef2f6; transition: opacity 0.4s; }
+.notice:has(.notice-face) { padding-left: var(--half); }
+.notice p { flex: none; max-width: 330px; margin: 0; text-wrap: balance; }
+#notices > .notice { --tl: var(--cut); --tr: var(--cut); --br: var(--cut); --bl: var(--cut); }
 #notices > :first-child { --tl: var(--hang); --tr: var(--hang); }
-#notices > :last-child { --br: var(--cut); --bl: var(--cut); }
 .notice.big { min-height: 58px; font-size: 20px; line-height: 23px; }
 .notice.fade { opacity: 0; }
 .notice b { opacity: 0.6; font-variant-numeric: tabular-nums; }
-.notice > kbd { position: static; flex: none; padding: 0 7px; font-size: 14px; line-height: 20px; color: #eef2f6; }
+.notice > kbd { position: static; flex: none; margin-left: 4px; padding: 0 7px; font-size: var(--small); line-height: 20px; color: #eef2f6; background: #0b0d10; }
 .notice > :is(b, kbd):empty { display: none; }
 /* a new one comes out of the edge and pushes the others down. It goes back in there, unless another one hangs above it. --tall is its height (news.ts) */
 #notices > .notice { animation: noticeIn var(--arrive) var(--ease); }
@@ -25,18 +25,17 @@
 @keyframes noticeIn { from { margin-top: calc(-1 * var(--tall, 46px)); opacity: 0; } }
 
 /* what it is about, in a block of its own like the pictures of the selection panel */
-.notice-face { flex: none; align-self: stretch; position: relative; display: grid; place-items: center; width: 60px; margin: -2px 0; overflow: hidden; border-right: 2px solid var(--seam); clip-path: polygon(var(--tl) 0, 100% 0, 100% 100%, var(--bl) 100%, 0 calc(100% - var(--bl)), 0 var(--tl)); background: radial-gradient(ellipse 62% 80% at 50% 45%, #434d57, #2a3036 60%, #20252a); }
+.notice-face { flex: none; align-self: stretch; position: relative; display: grid; place-items: center; width: 60px; margin: calc(var(--half) - 4px) 0; overflow: hidden; border-right: calc(2 * var(--half)) solid var(--seam); clip-path: polygon(var(--tl) 0, 100% 0, 100% 100%, var(--bl) 100%, 0 calc(100% - var(--bl)), 0 var(--tl)); background: radial-gradient(ellipse 62% 80% at 50% 45%, #434d57, #2a3036 60%, #20252a); }
 .notice-face canvas { position: absolute; left: -1px; top: 0; }
 .notice-face[data-of='building'] canvas { top: -9px; }
 .notice-face .icon { width: 28px; height: 28px; }
-/* a signal is a small bunker roof with its sign on it, like on the battlefield (team/draw.ts) */
-.notice-face i { display: grid; place-items: center; width: 36px; height: 36px; background: linear-gradient(#ffffff24, transparent 50%, #0003) currentColor; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
-.notice-face i svg { width: 78%; height: 78%; color: #0b0f14; }
-/* trouble: the whole slab is red. In a tip about it only the picture's block */
-#notices > :is(.warn, .bad) { --mood: var(--alarm); --lit: 50%; animation: noticeIn var(--arrive) var(--ease), trouble 0.6s; }
-:is(#notices > .warn, #notices > .bad) .notice-face { background: radial-gradient(ellipse 62% 80% at 50% 45%, #8a3b3a, #552828 60%, #3d1f20); }
-/* darker, because an enemy in a tip may be red as well */
-#hint.urgent .notice-face { background: radial-gradient(ellipse 62% 80% at 50% 45%, #612a2b, #3a1c1e 60%, #271416); }
+/* trouble flashes red twice when it comes, for the corner of the eye. After that only a line and the picture's block are red, in a tip about it only the block */
+#notices > :is(.warn, .bad) {
+  --mood: var(--alarm); animation: noticeIn var(--arrive) var(--ease), trouble 1.1s;
+  --tint: linear-gradient(#b8524c 0 0) 0 100% / 100% calc(var(--thick) + var(--thin)) no-repeat, linear-gradient(color-mix(in srgb, var(--mood) var(--lit), transparent) 0 0);
+}
+/* dark, because an enemy may be red as well */
+:is(#hint.urgent, #notices > .warn, #notices > .bad) .notice-face { background: radial-gradient(ellipse 62% 80% at 50% 45%, #612a2b, #3a1c1e 60%, #271416); }
 
 /*
  * Where the console talks: right on top of the tabs and exactly as wide, like a lid. From the bottom up: a tip, or help with
@@ -53,7 +52,7 @@
 .reply > :is(b, kbd) { display: none; }
 
 /* a lid: a picture of what it is about, and the words. With up to two lines it ends exactly as high as the minimap beside it */
-.lid-words { display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; min-height: calc(var(--map) - var(--panel) - var(--tab)); padding: 2px 16px 2px 2px; font: 500 16px/21px var(--font); --tr: var(--cut); animation: lidIn var(--arrive) var(--ease); }
+.lid-words { display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; min-height: calc(var(--map) - var(--panel) - var(--tab)); padding: var(--half) 16px var(--half) var(--half); font: 500 16px/21px var(--font); --tr: var(--cut); animation: lidIn var(--arrive) var(--ease); }
 #groups.any ~ #low .lid-words { --tl: var(--cut); --bl: var(--cut); --br: var(--cut); }
 @keyframes lidIn { from { transform: translateY(100%); } }
 /* the lid is there already: only what it says changes */
@@ -69,7 +68,7 @@
 
 #modebar { display: grid; justify-items: center; width: 100%; }
 #modebar > :empty { display: none; }
-#modebar small { margin-left: auto; font-size: 14px; color: var(--muted); white-space: nowrap; }
+#modebar small { margin-left: auto; font-size: var(--small); color: var(--muted); white-space: nowrap; }
 
 /* a tip (tips.ts). Clicks go through it to the battlefield, and only its buttons take them */
 #hint.hidden { transform: translateY(100%); transition: transform 0.16s ease-in, display 0.16s allow-discrete; animation: none; }
@@ -82,5 +81,5 @@
 #hint button { pointer-events: auto; }
 #hint-close { position: absolute; right: 8px; top: calc(50% - 14px); display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
 #hint-close:hover { color: #fff; }
-#hint-off { visibility: hidden; position: absolute; right: 0; bottom: 100%; padding: 4px 10px 5px; font-size: 14px; color: var(--muted); background: #1a1e22; transition: visibility 0s 0.6s; }
+#hint-off { visibility: hidden; position: absolute; right: 0; bottom: 100%; padding: 4px 10px 5px; font-size: var(--small); color: var(--muted); background: #1a1e22; transition: visibility 0s 0.6s; }
 #hint-close:hover + #hint-off, #hint-off:is(:hover, :focus-visible) { visibility: visible; transition-delay: 0s; }

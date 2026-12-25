@@ -46,8 +46,8 @@
   /* height of the resources at the top right; the scoreboard hangs below them */
   --res-h: 28px;
   --ui: 1;
-  /* under words and signs that stand on the battlefield without a slab: a thin edge, and a soft dark cloud in their own shape */
-  --legible: 0 0 1px #000, 0 0 2px #000, 0 1px 2px #000, 0 0 7px rgba(0, 0, 0, 0.9), 0 0 14px rgba(0, 0, 0, 0.7);
+  /* under words and signs that stand on the battlefield without a slab: an exact dark edge, so that orange words stay readable on orange soldiers, and a soft shade */
+  --legible: 1.2px 0 #07090c, -1.2px 0 #07090c, 0 1.2px #07090c, 0 -1.2px #07090c, 0.9px 0.9px #07090c, -0.9px 0.9px #07090c, 0.9px -0.9px #07090c, -0.9px -0.9px #07090c, 0 0 4px rgba(4, 6, 9, 0.9), 0 0 9px rgba(4, 6, 9, 0.8);
   /* slabs lie a little above the board, and their shadow falls to the right like the soldiers' (sun in arena/style.ts) */
   --lift: 9px 5px 9px rgba(0, 0, 0, 0.6);
   --legible-sign: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000) drop-shadow(0 0 5px rgba(0, 0, 0, 0.8));
@@ -164,7 +164,7 @@ button.slab { padding: 0; border: 0; border-radius: 0; color: inherit; cursor: p
 :is(button, [role='button']).slab:hover { --f1: var(--over1, #414b55); --f2: var(--over2, #353e46); --f3: var(--over3, #2d353c); transition-duration: var(--quick); }
 :is(button, [role='button']).slab:is(:active, .pressed) { --f1: #0f1214; --f2: #121518; --f3: #171a1e; --hi: rgba(0, 0, 0, 0.5); --lo: rgba(255, 255, 255, 0.09); transition-duration: 0s; }
 .slab.on { --lit: 15%; --ring: var(--you); }
-/* trouble makes the whole face red (tabs.css, news.css), with two pulses when it begins */
+/* trouble makes the whole face red, with two pulses when it begins: a tab (tabs.css) stays red, a message (news.css) goes dark again */
 @keyframes trouble { 0%, 50% { --lit: 90%; } 25% { --lit: 40%; } }
 /* the line starts where the light comes from and runs both ways round */
 .slab:is(.on, .aiming)::after { mask: conic-gradient(from var(--start, -45deg), #000 var(--drawn), #0000 0 calc(360deg - var(--drawn)), #000 0); animation: draw 0.18s var(--ease); }
@@ -222,6 +222,8 @@ i.gem { width: 8px; height: 12px; margin: 0 4px 0 0; vertical-align: -1px; }
 #minerals.flash-bad { animation: tooFew 0.4s; }
 @keyframes tooFew { 0%, 70% { color: var(--bad); } }
 #supply { min-width: calc(var(--digits, 2) * 2ch + 0.5ch); }
+/* how many there is room for changes rarely */
+#supply i { font-style: normal; color: #b4bec9; }
 
 /* a player is a small bunker roof */
 .dot { width: 11px; height: 11px; display: inline-block; margin-right: 6px; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }

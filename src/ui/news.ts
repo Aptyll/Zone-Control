@@ -2,6 +2,7 @@ import { wornBy } from '../collection/look';
 import { ST, UT, type StructType, type UnitType } from '../config';
 import type { Game } from '../game';
 import { TEAM_HUD as TEAM } from '../render/palette';
+import { uiScale } from '../settings/uiScale';
 import type { SignalKind, Structure } from '../sim/entities';
 import { signalIcon } from '../team/wheel';
 import { icon, type IconName } from './icons';
@@ -53,7 +54,7 @@ export function drawFace(face: Face, size = FACE.news): Element {
     e.innerHTML = icon(face.icon);
   } else {
     e.style.color = face.color;
-    e.innerHTML = `<i>${signalIcon(face.signal)}</i>`;
+    e.innerHTML = `<span class="signal-badge large">${signalIcon(face.signal)}</span>`;
   }
   return e;
 }
@@ -68,6 +69,7 @@ export class Message {
   private words = document.createElement('p');
   private count = document.createElement('b');
   private key = document.createElement('kbd');
+  private wide = 0;
   private timers: number[] = [];
 
   constructor(readonly text: string, readonly kind: NoticeKind, face?: Face) {
@@ -85,8 +87,22 @@ export class Message {
   /** Says it, or says it again. `at` is a place the player does not see right now. */
   say(at?: Place): void {
     if (at) this.unseen.unshift(at);
-    if (++this.times > 1) this.count.textContent = `×${this.times}`;
+    if (++this.times > 1) {
+      this.count.textContent = `×${this.times}`;
+      this.fit();
+    }
     this.stay();
+  }
+
+  /** Makes it as wide as its words, also when they stand in two lines. It only grows, so nothing moves when the key goes away again. */
+  fit(): void {
+    const { root, words } = this;
+    root.style.minWidth = words.style.width = '';
+    const written = document.createRange();
+    written.selectNodeContents(words);
+    words.style.width = `${Math.ceil(written.getBoundingClientRect().width / uiScale())}px`;
+    this.wide = Math.max(this.wide, root.offsetWidth);
+    root.style.minWidth = `${this.wide}px`;
   }
 
   /** The player looked around: places they see now have done their job. */
@@ -98,7 +114,9 @@ export class Message {
 
   /** Shows the key that takes the view there, or nothing. */
   cap(label: string): void {
-    setText(this.key, label);
+    if (this.key.textContent === label) return;
+    this.key.textContent = label;
+    if (label) this.fit();
   }
 
   stay(): void {
@@ -152,6 +170,7 @@ export class News {
     m.say(place);
     this.list.unshift(m);
     this.top.prepend(m.root);
+    m.fit();
     m.root.style.setProperty('--tall', `${m.root.offsetHeight}px`);
     if (this.list.length <= MOST) return;
     // the oldest makes room, but one that calls the player stays as long as it can

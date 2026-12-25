@@ -732,11 +732,13 @@ export class Game {
         if (ev.to === me) this.hud?.notice(`${this.playerName(ev.from)} sent you ${ev.amount} minerals`, 'good', { face: aboutPlayer(this, ev.from) });
         else if (ev.from === me) this.hud?.notice(`Sent ${ev.amount} minerals to ${this.playerName(ev.to)}`, 'good', { face: aboutPlayer(this, ev.to) });
         break;
-      case 'signal':
+      case 'signal': {
         if (!this.world.allied(ev.from, me) || this.hud?.lobby.mutes(ev.from)) break;
-        this.signals.add(ev, me, this.playerName(ev.from), this.world.structures[ev.struct]?.half);
+        const about = this.world.structures[ev.struct];
+        this.signals.add(ev, me, this.playerName(ev.from), about?.half, about && about.look * this.cam.ky + this.view.roofRise(about));
         this.audio?.signal(ev.kind);
         break;
+      }
       case 'say': {
         if (!this.world.allied(ev.from, me)) break;
         const text = this.signals.say(ev.from, ev.line, me, this.playerName(ev.from));
