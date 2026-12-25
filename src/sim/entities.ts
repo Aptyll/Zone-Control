@@ -66,6 +66,13 @@ export class Unit {
   legX = 0;
   legY = 0;
   nextLook = 0; // tick
+  /** Which side it goes around whoever is in the way: 1 or -1, or 0 while the way is free. */
+  side = 0;
+  /** Nobody in front lets it through, so it stands and waits. */
+  waits = false;
+  /** For how many ticks it has not got on, and until when it squeezes through its friends. */
+  waited = 0;
+  squeezeUntil = 0; // tick
   /** Where it was up to a second ago, to notice that it gets nowhere. */
   markX = 0;
   markY = 0;

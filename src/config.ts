@@ -176,6 +176,16 @@ export const GROUP = {
   lookEvery: 5, // ticks
   rings: 16, // how far around its place it looks
   fits: 0.95, // a place is free when everybody else is this many times the touching distance away
+  // Crowds: soldiers who shoot, hold, work or are dug in stand firm, and whoever walks goes around them.
+  seeAhead: 4, // world units: who stands farther ahead is not in the way yet
+  aside: 0.5, // cosine of the widest turn to get around an idle friend; if that is not enough, the friend is pushed aside
+  turnBack: -0.5, // the same for somebody who stands firm; if that is not enough, the soldier waits
+  sameSide: 0.6, // how much better the other side has to be before a soldier changes its mind halfway around
+  room: 0.95, // passing somebody at this many times the touching distance counts as past them
+  yield: 0.6, // the share of a push that moves an idle friend; the rest slows down who walks into it
+  keepRight: 0.25, // two who walk into each other head-on also step to their right, by this share of the push
+  squeezeAfter: 0.5, // seconds: whoever does not get on for that long, and is not after a target, squeezes through its friends
+  squeezeFor: 1, // for this long
 };
 
 /** Stim (players see "Surge"): an order for Troopers and Brutes, once researched. */
