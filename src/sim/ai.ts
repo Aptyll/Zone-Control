@@ -60,7 +60,7 @@ export class AIController {
   /** The bunker we would run to. */
   private haven = -1;
   /** Soldiers lost and killed at the last few decisions, oldest first. */
-  private toll: Array<{ tick: number; losses: number; kills: number }> = [];
+  private toll: Array<{ tick: number; losses: number; teamLosses: number; kills: number; teamKills: number }> = [];
   /** Where the army meets before the current attack, and until when it waits there. */
   private meet: { id: number; x: number; y: number; until: number } | null = null;
   private grabbers = new Map<number, number>(); // unit id -> crystal id
@@ -196,7 +196,8 @@ export class AIController {
     const [cx, cy] = armyCenter(engaged.length >= Math.max(4, main.length * AI_FIGHT.contactShare) ? engaged : main, myBunkers[0]);
     const friends = this.partnerSoldiers(w);
     const totalValue = main.reduce((a, u) => a + this.value(w, u), 0);
-    const ours = this.sumValue(w, main, cx, cy, AI_RADIUS.army) + this.sumValue(w, friends, cx, cy, AI_RADIUS.army);
+    const help = this.sumValue(w, friends, cx, cy, AI_RADIUS.army);
+    const ours = this.sumValue(w, main, cx, cy, AI_RADIUS.army) + help;
     const theirs = this.enemyForce(w, enemies, cx, cy, AI_RADIUS.enemies);
     const fill = me.supplyUsed / Math.max(1, me.supplyCap);
 
@@ -228,7 +229,7 @@ export class AIController {
       this.modeUntil = tick + AI_PARTNER.pullBack * SIM_HZ;
     }
     // --- a lost fight is left early, while there is still an army to save
-    const losing = this.losing(w, main.length);
+    const losing = this.losing(w, main.length, help > 0);
     if (this.mode === 'retreat') {
       if (tick >= this.modeUntil && (theirs === 0 || ours >= theirs * AI_FIGHT.returnRatio || totalValue >= this.retreatValue * 1.2)) this.mode = 'gather';
     } else if (((theirs > 4 && ours < theirs * this.p.retreatRatio * (this.team.request ? AI_PARTNER.loyalty : 1)) || (losing && !this.team.request)) && tick >= this.modeUntil) {
@@ -339,14 +340,23 @@ export class AIController {
 
   /**
    * Whether soldiers are dying fast and for nothing. That shows a lost fight also when most of the enemies are out of
-   * sight: behind the steam around the center, or far away behind a Howitzer.
+   * sight: behind the steam around the center, or far away behind a Howitzer. A partner who fights beside them counts too.
    */
-  private losing(w: World, army: number): boolean {
+  private losing(w: World, army: number, helped: boolean): boolean {
     const { losses, kills } = w.players[this.player].stats;
-    this.toll.push({ tick: w.tick, losses, kills });
+    let teamLosses = losses;
+    let teamKills = kills;
+    for (const { stats } of w.partners(this.player)) {
+      teamLosses += stats.losses;
+      teamKills += stats.kills;
+    }
+    this.toll.push({ tick: w.tick, losses, teamLosses, kills, teamKills });
     while (this.toll[0].tick < w.tick - AI_FIGHT.tollSeconds * SIM_HZ) this.toll.shift();
-    const lost = losses - this.toll[0].losses;
-    return this.p.countLosses && lost >= AI_FIGHT.tollLeast && lost >= (army + lost) * AI_FIGHT.tollShare && lost > (kills - this.toll[0].kills) * AI_FIGHT.tollTrade;
+    const [before] = this.toll;
+    const lost = losses - before.losses;
+    if (!this.p.countLosses || lost < AI_FIGHT.tollLeast || lost < (army + lost) * AI_FIGHT.tollShare) return false;
+    if (helped) return teamLosses - before.teamLosses > (teamKills - before.teamKills) * AI_FIGHT.tollTrade;
+    return lost > (kills - before.kills) * AI_FIGHT.tollTrade;
   }
 
   private useStim(w: World, main: Unit[], enemyValue: number): void {
