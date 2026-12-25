@@ -38,8 +38,8 @@ for name in "${names[@]}"; do
       # The seconds at which they start are also in index.html (data-at).
       out story 42 25 0 -i "$from/start.mkv" -i "$from/send.mkv" -i "$from/clash.mkv" -i "$from/place.mkv" -i "$from/made.mkv" -i "$from/last.mkv" -filter_complex \
         "[0:v]split[s][e];[e]trim=0:0.5,setpts=PTS-STARTPTS[e2];[s][1:v]xfade=duration=0.5:offset=6[a];[a][2:v]xfade=duration=0.5:offset=12[b];[b][3:v]xfade=duration=0.5:offset=18[c];[c][4:v]xfade=duration=0.5:offset=21.5[d];[d][5:v]xfade=duration=0.5:offset=25[f];[f][e2]xfade=duration=0.5:offset=31,trim=0.5,setpts=PTS-STARTPTS[v]" ;;
-    # two tiles go by in 5.7 seconds, so the floor is in the same place again when it starts over
-    raider) loop raider 6.5 0.8 null; out raider 38 26 0.45 "${args[@]}" ;;
+    # seven of its steps take 182 frames, so its legs are where they were when it starts over; lines on the floor may fade
+    raider) loop raider 6.46667 0.4 null; out raider 38 26 0.85 "${args[@]}" ;;
     trooper | brute | sniper) loop "$name" 7 0.8 null; out "$name" 38 26 1 "${args[@]}" ;;
     army) loop army 9 1 null; out army 44 29 0 "${args[@]}" ;;
     nuke) out nuke 47 29 0 -i "$from/nuke.mkv" -filter_complex '[0:v]null[v]' ;;

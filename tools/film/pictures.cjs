@@ -32,6 +32,7 @@ function shoot(dir, second, scenes) {
 async function share() {
   const browser = await chromium.launch();
   const p = await browser.newPage({ viewport: { width: 1200, height: 630 } });
+  await p.routeWebSocket(/./, () => {}); // a dev server reloads its pages when a picture changes, and then the styles below would be gone
   await p.goto(page);
   // the opening screen without anything to press, and with a name that can be read in a small preview
   await p.addStyleTag({ content: '.hero .go, .hero .fine, .pitch, .films { display: none !important } .hero { min-height: 100svh; padding: 0 0 0 56px } .hero h1 { font-size: 70px } .hero .tag { font-size: 38px; line-height: 1.25 } .hero video { visibility: hidden }' });
