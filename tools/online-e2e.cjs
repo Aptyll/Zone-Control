@@ -4,8 +4,9 @@
 //   VITE_MATCH_SERVER=http://localhost:8787 npx vite --port 5198
 //   NODE_PATH=$(npm root -g) node tools/online-e2e.cjs http://localhost:5198/ [folder for screenshots]
 const { chromium } = require('playwright');
+const gameUrl = require('./game-url.cjs');
 
-const [base = 'http://localhost:5198/', shots] = process.argv.slice(2);
+const [address = 'http://localhost:5198/', shots] = process.argv.slice(2);
 let failed = 0;
 const check = (name, ok, got) => {
   if (!ok) failed++;
@@ -16,11 +17,11 @@ const check = (name, ok, got) => {
   const browser = await chromium.launch();
   const errors = [];
   /** Somebody at their own computer. */
-  const person = async (name, address) => {
+  const person = async (name, at) => {
     const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
     page.setDefaultTimeout(8000);
     page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
-    const url = new URL(address);
+    const url = new URL(at);
     url.searchParams.set('renderer', '2d');
     await page.goto(url.href);
     return page;
@@ -28,7 +29,7 @@ const check = (name, ok, got) => {
   const say = (page) => page.evaluate(() => document.getElementById('notices').textContent);
   const until = (page, what, arg) => page.waitForFunction(what, arg).then(() => true, () => false);
 
-  const ann = await person('Ann', base);
+  const ann = await person('Ann', gameUrl(address));
   await ann.click('#skip-btn'); // a new player is offered the tutorial first
   await ann.click('#friends-btn');
   await ann.fill('#name-field', 'Ann');
