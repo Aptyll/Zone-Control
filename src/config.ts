@@ -26,6 +26,7 @@ export const MAP = {
   lookupCell: 2, // buildings and rocks are found by the square of this size they are in
   fogCell: 2, // fog of war grid cell size
   hashCell: 6, // spatial hash cell size for units
+  touchCell: 3, // the same for who touches whom. Only changes speed, never the outcome
   seed: 1337,
   // The original map is an open grid with no chokepoints, so rock obstacles are off by default.
   rocks: false,

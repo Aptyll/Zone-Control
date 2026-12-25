@@ -81,7 +81,7 @@ export class Targeting {
     this.best = null;
     this.bestRank = above;
     this.bestGap = -1; // so that nothing ties with `above`
-    const n = w.hash.query(from.x, from.y, max + from.radius + from.half * Math.SQRT2 + MAX_UNIT_RADIUS, near);
+    const n = w.hash.queryOthers(w.players[from.owner].team, from.x, from.y, max + from.radius + from.half * Math.SQRT2 + MAX_UNIT_RADIUS, near);
     for (let k = 0; k < n; k++) this.weigh(from, w.units[near[k]], min, max);
     for (const s of this.standing) this.weigh(from, s, min, max);
     return this.best;
@@ -128,12 +128,14 @@ export class Targeting {
       if (v === u || !v.alive || v.owner !== u.owner || v.type === UT.Builder || v.type === UT.Howitzer) continue;
       const d = sq(v.x - u.x) + sq(v.y - u.y);
       if (shoots && d >= bestD) continue;
-      const t = w.targetOf(v);
-      if (!t || this.rank(t) < RANK.Builder) continue;
+      const t: Body | undefined = v.target < 0 ? undefined : v.targetIsStruct ? w.structures[v.target] : w.units[v.target];
+      if (!t) continue;
       const far = gap(v, t);
       const inRange = far <= w.unitRange(v.owner, v.type, v.elite);
       // only behind somebody who is closer to the enemy, so there is always one in front who sees it
       if (!inRange && (shoots || !idle || d >= bestD || far >= gap(u, t))) continue;
+      // last, because most friends are out already and looking up who sees the target takes longest
+      if (!w.targetOf(v) || this.rank(t) < RANK.Builder) continue;
       best = t;
       bestD = d;
       shoots = inRange;

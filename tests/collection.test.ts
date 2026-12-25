@@ -53,8 +53,8 @@ describe('catalog', () => {
   });
 
   it('reads what another player shows, and passes over what it does not know', () => {
-    const look = ['brute.of-tomorrow', 'pic.unicorn', 'pic.owl', 'pic.fox', 'brute.frost', 'brute.tiger', 'raider.hive'];
-    expect(pictureIn(look)).toBe('pic.owl');
+    const look = ['brute.of-tomorrow', 'pic.of-tomorrow', 'pic.radar', 'pic.bunker', 'brute.frost', 'brute.tiger', 'raider.hive'];
+    expect(pictureIn(look)).toBe('pic.radar');
     expect(skinsIn(look)).toEqual({ brute: 'frost', raider: 'hive' });
     expect(pictureIn()).toBe(FIRST_PICTURE);
     expect(skinsIn()).toEqual({});
@@ -172,7 +172,7 @@ describe('opening a crate', () => {
   });
 
   it('lets everybody out within three seconds, each on their own tile', () => {
-    for (const items of [crate('trooper.frost', 'raider.tiger', 'brute.hive'), crate('howitzer.frost', 'builder.onyx', 'sniper.onyx'), crate('pic.fox', 'brute.hive', 'trooper.frost'), crate('raider.onyx')]) {
+    for (const items of [crate('trooper.frost', 'raider.tiger', 'brute.hive'), crate('howitzer.frost', 'builder.onyx', 'sniper.onyx'), crate('pic.bunker', 'brute.hive', 'trooper.frost'), crate('raider.onyx')]) {
       const { show, run } = open(items);
       const early = run(0.3);
       expect([early.figures, early.plaques]).toEqual([[], []]);
@@ -186,7 +186,7 @@ describe('opening a crate', () => {
   });
 
   it('lets a legendary one out last, in the middle', () => {
-    const items = crate('trooper.knight', 'howitzer.frost', 'pic.fox');
+    const items = crate('trooper.knight', 'howitzer.frost', 'pic.bunker');
     expect(items[1].id).toBe('trooper.knight');
     const { show, run } = open(items);
     const order: string[] = [];
@@ -200,12 +200,12 @@ describe('opening a crate', () => {
   });
 
   it('waits for the armor of a special skin, but not forever', () => {
-    const { show, run } = open(crate('trooper.knight', 'raider.frost', 'pic.fox'));
+    const { show, run } = open(crate('trooper.knight', 'raider.frost', 'pic.bunker'));
     run(2, noArmor);
     expect(heard).toEqual([]);
     run(4.5);
     expect(show.settled).toBe(true);
-    const slow = open(crate('trooper.knight', 'raider.frost', 'pic.fox'));
+    const slow = open(crate('trooper.knight', 'raider.frost', 'pic.bunker'));
     slow.run(12, noArmor);
     expect(slow.show.settled).toBe(true);
   });
@@ -252,12 +252,12 @@ describe('the turntable', () => {
 
   it('turns a picture around to show another one', () => {
     const { table, run } = stand();
-    table.show({ picture: 'pic.fox' });
+    table.show({ picture: 'pic.bunker' });
     const [{ yaw }] = run(0.5).plaques!;
-    table.show({ picture: 'pic.wolf' });
-    expect(run(0.1).plaques!.map((p) => p.picture)).toEqual(['pic.fox']);
+    table.show({ picture: 'pic.turret' });
+    expect(run(0.1).plaques!.map((p) => p.picture)).toEqual(['pic.bunker']);
     const after = run(1).plaques!;
-    expect(after.map((p) => p.picture)).toEqual(['pic.wolf']);
+    expect(after.map((p) => p.picture)).toEqual(['pic.turret']);
     expect(Math.abs(after[0].yaw - yaw)).toBeLessThan(0.5);
   });
 
@@ -273,7 +273,7 @@ describe('the turntable', () => {
 
   it('lets a unit run in while the picture flies off', () => {
     const { table, run } = stand();
-    table.show({ picture: 'pic.fox' });
+    table.show({ picture: 'pic.bunker' });
     run(0.5);
     table.show({ unit: 'brute', finish: 'hive' });
     const between = run(0.1);
@@ -333,21 +333,22 @@ describe('store', () => {
   });
 
   it('gives the picture of a milestone when it is reached, and never in a crate', async () => {
-    const win = honorOf('win')!.id;
-    const data = fakeStorage(JSON.stringify({ points: 1e6, owned: { [win]: 1 } }));
+    const honor = ITEMS.find((i) => i.from === 'milestone')!;
+    const gift = honor.id;
+    const data = fakeStorage(JSON.stringify({ points: 1e6, owned: { [gift]: 1 } }));
     const s = await load();
-    s.choose('picture', win);
-    expect([s.owns(win), s.myPicture()]).toEqual([false, FIRST_PICTURE]);
+    s.choose('picture', gift);
+    expect([s.owns(gift), s.myPicture()]).toEqual([false, FIRST_PICTURE]);
     while (s.cratesWaiting()) {
       const crate = s.nextCrate();
       expect(crate.map((i) => i.from)).toEqual(crate.map(() => 'crate'));
       s.takeFromCrate(crate[0].id);
     }
     expect(ITEMS.filter((i) => !s.owns(i.id)).every((i) => i.from === 'milestone')).toBe(true);
-    data['zc-milestones'] = '{"win":{"at":5,"match":"a"}}';
+    data['zc-milestones'] = JSON.stringify({ [honor.milestone!]: { at: 5, match: 'a' } });
     const t = await load();
-    t.choose('picture', win);
-    expect([t.owns(win), t.myPicture(), t.owns(honorOf('win-hard')!.id)]).toEqual([true, win, false]);
+    t.choose('picture', gift);
+    expect([t.owns(gift), t.myPicture()]).toEqual([true, gift]);
   });
 
   it('says which level brings the next legendary item', async () => {

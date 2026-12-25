@@ -9,7 +9,7 @@ const P = STUDIO.plaque;
 
 /** A profile picture that hangs in the air. `y` is the height of its middle. `yaw` is that of a figure: a quarter turn faces the camera. */
 export interface Plaque {
-  /** The id of the item, such as `pic.fox`. */
+  /** The id of the item, such as `pic.bunker`. */
   picture: string;
   x: number;
   y: number;
