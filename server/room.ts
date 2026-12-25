@@ -18,7 +18,7 @@ const T = {
   lobbyGrace: 15_000,
   /** Somebody quick match sent here who never shows up loses the seat after this long. */
   reserved: 30_000,
-  /** A match nobody is watching ends after this long. */
+  /** A match nobody is watching ends after this long. So does a finished one that somebody might still come back to. */
   empty: 120_000,
 };
 /** Messages one person may send: a burst, then so many a second. Fast players give about 5 orders a second. */
@@ -136,7 +136,7 @@ export class Room {
     if (this.openedAt < 0) this.openedAt = now;
     if (!this.created) return now - this.openedAt > T.lobbyGrace;
     if (this.people.some((p) => p.link || (!p.came && now - p.seen < T.reserved))) return false;
-    return now - this.lastPresent > (this.phase === 'match' ? T.empty : T.lobbyGrace);
+    return now - this.lastPresent > (this.phase === 'lobby' ? T.lobbyGrace : T.empty);
   }
 
   // ------------------------------------------------------------------ quick match
@@ -232,6 +232,8 @@ export class Room {
       p = this.people.find((q) => q.token === m.before && !q.link);
       if (p) p.token = m.token;
     }
+    // was away when the match ended, and still has to see how
+    const missedEnd = this.phase === 'over' && !!p && !p.result;
     if (!p) {
       if (this.phase === 'match') return this.refuse(link, 'started');
       const seat = this.freeSeat();
@@ -254,16 +256,20 @@ export class Room {
     if (this.phase !== 'match') p.name = cleanName(m.name) || p.name;
     this.byLink.set(link, p);
     this.lastPresent = now;
+    if (missedEnd) this.catchUp(p, m.have); // before the lobby, or the browser would leave the finished match right away
     this.sendLobby();
     if (p.quiet) this.send(p, { t: 'quiet' });
-    if (this.phase === 'match') {
-      const have = Number(m.have);
-      const to = this.tick;
-      if (Number.isInteger(have) && have >= 0 && have <= to) {
-        p.ready = false;
-        this.send(p, { t: 'resume', log: this.log.filter((e) => e.at >= have), to });
-      } else this.begin(p);
-    }
+    if (this.phase === 'match') this.catchUp(p, m.have);
+  }
+
+  /** Sends what this person missed of the match: a part when their browser still shows it, or else everything. */
+  private catchUp(p: Person, last: unknown): void {
+    const have = Number(last);
+    const to = this.tick;
+    if (Number.isInteger(have) && have >= 0 && have <= to) {
+      p.ready = false;
+      this.send(p, { t: 'resume', log: this.log.filter((e) => e.at >= have), to });
+    } else this.begin(p);
   }
 
   /** The game was updated while people sit in the lobby. Everybody else loads the page again and finds their seat kept. */
@@ -328,9 +334,9 @@ export class Room {
         if (this.phase === 'match' && Array.isArray(m.sum)) this.checkSum(p, Number(m.sum[0]), Number(m.sum[1]));
         return;
       case 'over':
-        if (this.phase !== 'match') return;
+        if (this.phase === 'lobby') return;
         p.result = checkResult(m.result, this.mode);
-        this.checkOver();
+        if (this.phase === 'match') this.checkOver();
         return;
       case 'chat': {
         if ((m.to !== 'team' && m.to !== 'all') || !p.chat.allow(String(m.text), now / 1000)) return;
@@ -341,7 +347,10 @@ export class Room {
         return;
       }
       case 'again':
-        if (this.phase === 'over') this.phase = 'lobby';
+        if (this.phase === 'over') {
+          this.phase = 'lobby';
+          for (const q of this.people) if (!q.link) q.seen = now; // from here on they are holding up a seat
+        }
         return this.sendLobby();
       case 'leave': {
         const link = p.link;
@@ -409,7 +418,8 @@ export class Room {
 
   /** Runs the clock. Call it about every `TURN_MS`. */
   pulse(now: number): void {
-    if (this.phase !== 'match') {
+    if (this.phase === 'over') return; // whoever dropped out keeps the place, to come back and see the end
+    if (this.phase === 'lobby') {
       for (const p of [...this.people]) if (!p.link && now - p.seen > T.lobbyGrace) {
         this.remove(p);
         this.sendLobby();
@@ -523,7 +533,7 @@ export class Room {
     if (done.length * 2 < here.length || !done.length) return;
     this.phase = 'over';
     this.report({ t: 'ended', result: majority(done.map((p) => p.result!)), here: here.map((p) => p.seat) });
-    for (const p of [...this.people]) if (!p.link) this.remove(p);
+    for (const p of [...this.people]) if (p.left) this.remove(p);
     this.sendLobby();
   }
 
