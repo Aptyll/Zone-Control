@@ -35,7 +35,7 @@ for name in "${names[@]}"; do
       loop hero 16 1 crop=1080:1080:791:0,scale=840:840:flags=lanczos; out hero-tall 44 29 0 "${args[@]}" ;;
     story)
       # four moments of 6.5 seconds. Each fades into the next, and the last one back into the first.
-      out story 37 25 0 -i "$from/start.mkv" -i "$from/clash.mkv" -i "$from/build.mkv" -i "$from/last.mkv" -filter_complex \
+      out story 42 25 0 -i "$from/start.mkv" -i "$from/clash.mkv" -i "$from/build.mkv" -i "$from/last.mkv" -filter_complex \
         "[0:v]split[s][e];[e]trim=0:0.5,setpts=PTS-STARTPTS[e2];[s][1:v]xfade=duration=0.5:offset=6[a];[a][2:v]xfade=duration=0.5:offset=12[b];[b][3:v]xfade=duration=0.5:offset=18[c];[c][e2]xfade=duration=0.5:offset=24,trim=0.5,setpts=PTS-STARTPTS[v]" ;;
     # two tiles go by in 5.7 seconds, so the floor is in the same place again when it starts over
     raider) loop raider 6.5 0.8 scale=560:700:flags=lanczos; out raider 38 26 1 "${args[@]}" ;;

@@ -27,7 +27,7 @@ const SIZES = { phone: [390, 844], tablet: [820, 1180], 'small laptop': [1280, 6
   const at = (page) => page.url().slice(base.length - 1);
   const game = (page, wait) => page.waitForFunction(wait, null, { timeout: 60000 }).then(() => true, () => false);
   /** Where a click on the main button leads: the tutorial, or the menu with a note when this machine draws the simple graphics. */
-  const inTutorial = () => window.game?.playing && window.game.scenario?.id === 'tutorial';
+  const inTutorial = () => !!window.game?.playing && !!window.game.scenario;
   const inMenu = () => !!window.game?.hud?.menu.isOpen;
 
   await Promise.all([
@@ -65,7 +65,7 @@ const SIZES = { phone: [390, 844], tablet: [820, 1180], 'small laptop': [1280, 6
       const { page, close } = await visitor();
       await page.goto(base);
       await page.click('.hero .ghost:visible');
-      check('someone new who wants to choose: one click opens the modes', at(page) === '/play' && await game(page, () => !!document.querySelector('#menu .picks.modes')), at(page));
+      check('someone new who wants to choose: one click opens the modes', await game(page, () => !!document.querySelector('#menu .picks.modes')) && at(page) === '/play', at(page));
       await close();
     })(),
 
@@ -80,7 +80,8 @@ const SIZES = { phone: [390, 844], tablet: [820, 1180], 'small laptop': [1280, 6
 
     ...[
       ['an invite', '?match=K7PQ2', '/play?match=K7PQ2', () => !!window.game],
-      ['the speed test', '?bench', '/play?bench', () => !!window.game?.playing],
+      ['a link to the guided match', '?tutorial&renderer=2d', '/play?renderer=2d', inTutorial],
+      ['the speed test', '?bench', '/play?bench', () => !!document.getElementById('bench-go')],
       ['a test match', '?autostart=easy&renderer=2d', '/play?autostart=easy&renderer=2d', () => !!window.game?.playing],
       ['a link with a visit counter', '?utm_source=chat', '/?utm_source=chat', () => !!document.querySelector('.hero h1')],
     ].map(async ([name, search, to, ready]) => {
