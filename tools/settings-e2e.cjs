@@ -56,6 +56,12 @@ const gameUrl = require('./game-url.cjs');
   await page.waitForTimeout(500);
   const room = await page.evaluate(() => { const g = window.game; const s = g.world.structures.find((x) => x.owner === g.human); return { bunker: g.cam.sx(s.x) + g.cam.aside / 2, drawer: document.querySelector('.set-card').getBoundingClientRect().right }; });
   check('the own bunker stays in view beside the settings', room.bunker > room.drawer + 40, room);
+  const cut = await page.evaluate(() => {
+    const edge = document.querySelector('.set-card').getBoundingClientRect().right;
+    const seen = [...document.querySelectorAll('#hud > :not(#settings, #console), #hud > :not(#settings) *')].filter((e) => getComputedStyle(e).visibility === 'visible');
+    return seen.filter((e) => { const r = e.getBoundingClientRect(); return r.left < edge - 1 && r.right > edge + 1; }).map((e) => e.id || e.className);
+  });
+  check('and nothing beside them is cut in half', !cut.length, cut);
   await page.click('[data-section="game"]');
   check('nothing to take back at first', !(await page.isVisible('.set-undo')) && !(await page.isVisible('.set-reset')));
   await page.click('[data-value="always"]');

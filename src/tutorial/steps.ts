@@ -325,6 +325,5 @@ export const STEPS: StepDef[] = [
     },
     anchors: (c) => (c.world.structById(c.tw.enemyBunker)?.alive ? [...bunkerAnchor(c), ...partnerAnchor(c)] : []),
     done: (c) => !c.world.structById(c.tw.enemyBunker)?.alive,
-    success: () => 'Bunker destroyed! Their last one, so your team wins.',
   },
 ];

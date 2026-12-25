@@ -200,3 +200,141 @@ describe('armies', () => {
     }
   });
 });
+
+describe('soldiers in each other\'s way', () => {
+  const speed = UNIT_STATS[UT.Trooper].speed;
+  const spawn = (w: World, type: UnitType, x: number, y: number, owner = 0) => w.spawnUnit(owner, type, x, y)!;
+  /** Two bunkers side by side, as close together as they can be built. One Trooper fits through at a time. */
+  const narrowGap = (w: World) => {
+    for (const y of [133.75, 143.25]) w.addStructure(0, ST.Bunker, 87.75, y, true).makesUnits = false;
+  };
+
+  it('get past each other when they walk straight at each other', () => {
+    const w = quietWorld();
+    const a = spawn(w, UT.Trooper, 70, 138);
+    const b = spawn(w, UT.Trooper, 110, 138);
+    move(w, [a.id], 110, 138);
+    move(w, [b.id], 70, 138);
+    run(w, 40 / speed + 0.5);
+    expect(farFrom(w, a.id, 110, 138)).toBeLessThan(0.1);
+    expect(farFrom(w, b.id, 70, 138)).toBeLessThan(0.1);
+  });
+
+  it('walk around a gun that is dug in', () => {
+    const w = quietWorld();
+    const gun = spawn(w, UT.Howitzer, 90, 138);
+    w.issue({ t: 'deploy', player: 0, units: [gun.id], on: true });
+    run(w, 5);
+    const [x, y] = [gun.x, gun.y];
+    const a = spawn(w, UT.Trooper, 70, 138);
+    move(w, [a.id], 110, 138);
+    run(w, 40 / speed + 0.5);
+    expect(farFrom(w, a.id, 110, 138)).toBeLessThan(0.1);
+    expect(farFrom(w, gun.id, x, y)).toBe(0);
+  });
+
+  it('do not carry along a friend who stands around, nor move one who holds its ground', () => {
+    for (const hold of [false, true]) {
+      const w = quietWorld();
+      const friend = spawn(w, UT.Trooper, 90, 138);
+      friend.hold = hold;
+      const ids = army(w, 60, 65, 138);
+      move(w, ids, 115, 138);
+      run(w, 13);
+      expect(walking(w, ids)).toBe(0);
+      expect(farFrom(w, friend.id, 90, 138)).toBeLessThan(hold ? 0.001 : 2);
+    }
+  });
+
+  it('do not push enemies aside', () => {
+    const w = quietWorld();
+    const enemies = [135, 138, 141].map((y) => spawn(w, UT.Brute, 90, y, 1));
+    const ids = army(w, 20, 70, 138);
+    for (const u of [...enemies, ...ids.map((id) => w.units[id])]) {
+      u.hp = 1e6;
+      u.hold ||= u.owner === 1;
+    }
+    move(w, ids, 110, 138);
+    run(w, 40 / speed + 4);
+    expect(walking(w, ids)).toBe(0);
+    expect(enemies.map((u) => [u.x, u.y])).toEqual([[90, 135], [90, 138], [90, 141]]);
+  });
+
+  it('get into a bunker that their friends stand around', () => {
+    const w = quietWorld();
+    const bunker = w.addStructure(0, ST.Bunker, 87.75, 137.75, true);
+    bunker.makesUnits = false;
+    army(w, 150, 87.75, 137.75);
+    run(w, 3);
+    const ids = army(w, 4, 60, 137);
+    w.issue({ t: 'garrison', player: 0, units: ids, bunker: bunker.id });
+    run(w, 24 / speed + 3);
+    for (const id of ids) expect(w.units[id].inside).toBe(bunker.id);
+  });
+
+  it('swap sides through the narrowest gap', () => {
+    const w = quietWorld();
+    narrowGap(w);
+    const left = army(w, 20, 70, 138.5);
+    const right = army(w, 20, 106, 138.5);
+    move(w, left, 106, 138.5);
+    move(w, right, 70, 138.5);
+    run(w, 36 / speed + 10);
+    expect(walking(w, [...left, ...right])).toBe(0);
+    for (const id of left) expect(w.units[id].x).toBeGreaterThan(95);
+    for (const id of right) expect(w.units[id].x).toBeLessThan(81);
+  });
+
+  it('walk on past friends who stand in the narrowest gap, even if those hold it', () => {
+    const w = quietWorld();
+    narrowGap(w);
+    const guards = [84, 86, 88, 90].map((x) => spawn(w, UT.Trooper, x, 138.5));
+    for (const g of guards) g.hold = true;
+    const ids = army(w, 10, 70, 138.5);
+    move(w, ids, 106, 138.5);
+    run(w, 36 / speed + 6);
+    for (const id of ids) expect(w.units[id].x).toBeGreaterThan(98);
+    expect(guards.map((g) => g.x)).toEqual([84, 86, 88, 90]);
+  });
+
+  it('cannot walk through an enemy who fills a gap', () => {
+    const w = quietWorld();
+    narrowGap(w);
+    const enemy = spawn(w, UT.Trooper, 87.75, 138.5, 1);
+    enemy.hold = true;
+    enemy.hp = 1e6;
+    const ids = army(w, 10, 70, 138.5);
+    for (const id of ids) w.units[id].hp = 1e6;
+    move(w, ids, 106, 138.5);
+    for (let i = 0; i < 12 * SIM_HZ; i++) {
+      w.step();
+      const behind = ids.filter((id) => Math.abs(w.units[id].y - 138.5) < 1.5 && w.units[id].x > 88.5 && w.units[id].x < 91.5);
+      expect(behind).toEqual([]); // some walk around the bunkers instead
+    }
+  });
+
+  it('stop next to friends who already stand where they were sent, on the side they come from', () => {
+    const w = quietWorld();
+    army(w, 60, 100, 138, [UT.Trooper], 1.15);
+    run(w, 2);
+    const late = spawn(w, UT.Trooper, 70, 138);
+    move(w, [late.id], 100, 138);
+    run(w, 30 / speed);
+    expect(walking(w, [late.id])).toBe(0);
+    expect(late.x).toBeLessThan(96);
+    expect(late.x).toBeGreaterThan(84);
+  });
+
+  it('do not pile up behind friends who attack a bunker', () => {
+    const w = quietWorld();
+    const s = w.addStructure(1, ST.Bunker, 100, 60, true);
+    s.makesUnits = false;
+    w.addStructure(0, ST.Sensor, 100, 95, true);
+    const ids = army(w, 120, 100, 108);
+    move(w, ids, s.x, s.y, true);
+    run(w, 16);
+    const touching = 2 * UNIT_STATS[UT.Trooper].radius;
+    const packed = ids.filter((a) => ids.some((b) => a !== b && farFrom(w, a, w.units[b].x, w.units[b].y) < touching * 0.5)).length;
+    expect(packed).toBeLessThan(ids.length * 0.2);
+  });
+});

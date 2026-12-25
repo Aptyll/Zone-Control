@@ -59,7 +59,7 @@
 .home-main .tag { margin: 6px 0 26px; }
 .home-main h3 { margin: 18px 0 8px; font: 700 18px var(--font); color: #fff; }
 .home-main .big-btn { margin: 0; padding: 13px 64px; font-size: 26px; }
-.home-note { margin: 12px 0 0; font-size: 17px; line-height: 1.4; color: var(--muted); }
+.home-note { margin: 12px 0 0; font-size: 17px; line-height: 1.4; color: var(--muted); text-wrap: balance; }
 .home-note b { color: #fff; }
 .home-note .link-btn { padding: 2px 6px; }
 .home-go { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin-top: 24px; }

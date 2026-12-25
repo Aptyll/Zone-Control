@@ -199,12 +199,32 @@ export function freePlace(near: Body, taken: Places, from: Point, middle: Point,
   return undefined;
 }
 
+/**
+ * Where somebody goes whose place is taken: to a free one that is closer to the middle of the group, but rather on the side
+ * it comes from than behind everybody else. Undefined if there is none that is worth the walk.
+ */
+export function placeInGroup(who: Body, middle: Point, taken: Places, ground: Ways): Point | undefined {
+  const gap = 2 * who.radius * GROUP.gap;
+  let place: Body | undefined;
+  let best = apart(who, middle) * GROUP.tight;
+  for (let ring = 0; ring * gap * TALL * GROUP.tight < best; ring++) {
+    for (const [ox, oy] of honeycombRing(ring)) {
+      const p = { x: middle.x + ox * gap, y: middle.y + oy * gap, radius: who.radius };
+      const cost = apart(p, who) + apart(p, middle) * GROUP.tight;
+      if (cost >= best || !taken.hasRoom(p) || !ground.openPlace(middle, p)) continue;
+      best = cost;
+      place = p;
+    }
+  }
+  return place;
+}
+
 const TALL = Math.sqrt(3) / 2;
 const SIDES = [[1, 0], [0.5, TALL], [-0.5, TALL], [-1, 0], [-0.5, -TALL], [0.5, -TALL]];
 
 /** The places in one ring of a honeycomb whose cells are 1 apart, as offsets from its middle. */
 function honeycombRing(ring: number): Array<[number, number]> {
-  const out: Array<[number, number]> = [];
+  const out: Array<[number, number]> = ring ? [] : [[0, 0]];
   for (let side = 0; side < 6; side++) {
     const [cx, cy] = SIDES[side];
     const [tx, ty] = SIDES[(side + 2) % 6];

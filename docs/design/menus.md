@@ -54,7 +54,7 @@ addPage({
 | `player` | The button at the top right of every page. It opens the page `profile`. About 48 pixels high |
 | `home` | Beside the choices on the Play page, for people who have played a match or the tutorial. 320 pixels wide |
 | `end` | The results of a match, between the player's own numbers and the table. About 650 pixels wide. `place` also has `over` and `won` |
-| `tutorial` | The last card of the tutorial, above its buttons |
+| `tutorial` | The last card of the tutorial, under the medal. About 650 pixels wide |
 
 The results can show twice in one match: when the player's team is out (`over: false`) and when the match is decided (`over: true`). Anything that counts a match must count it once.
 
@@ -91,6 +91,7 @@ The results can show twice in one match: when the player's team is out (`over: f
 - When the player's team is out while others still fight, the same comes up with "Keep watching". When the rest is decided later, the results come back without a second finale.
 - A player whose partner fights on gets no end screen but the panel in `src/team/watch.ts`; leaving from there shows the results as they are.
 - The whole map is revealed as soon as the match is decided.
+- **The tutorial ends the same way**, so the first victory of a new player looks like one, and they know the screen when their first match ends. In the place of the results stand the first medal, the first crate and the six keys to remember (`showCard`, filled by `lastCard` in `src/tutorial/ui.ts`).
 
 `node tools/end-e2e.cjs http://localhost:5199/ [folder for screenshots]` ends matches in every way.
 

@@ -7,7 +7,7 @@ import type { SignalMark } from '../team/signals';
 import type { Camera } from './camera';
 import { FEEDBACK } from './feedback';
 import { GROUND, TEAM, TEAM_LIGHT, cornerColor, rgba } from './palette';
-import { STAR, drawSymbol, tracePath } from './symbols';
+import { STAR, symbolCanvas, tracePath } from './symbols';
 
 /** What the player whose map it is may see. */
 export interface MinimapView {
@@ -107,13 +107,9 @@ export class Minimap {
     const d = this.dpr;
     g.fillStyle = S.seam;
     g.fillRect(0, 0, this.bg.width, this.bg.height);
-    const sign = document.createElement('canvas');
-    sign.width = sign.height = Math.round(S.symbol.size * d);
-    const sg = sign.getContext('2d')!;
     for (let ring = 0; ring < 4; ring++) {
-      sg.clearRect(0, 0, sign.width, sign.height);
-      sg.fillStyle = sg.strokeStyle = S.symbol.color;
-      drawSymbol(sg, ring, sign.width);
+      // a canvas of its own for every sign: Safari's engine may draw it only later, and would then use the last one everywhere
+      const sign = symbolCanvas(ring, Math.round(S.symbol.size * d), S.symbol.color);
       for (let row = 0; row < MAP.tiles; row++) {
         for (let col = 0; col < MAP.tiles; col++) {
           if (tileRing(col, row) !== ring) continue;

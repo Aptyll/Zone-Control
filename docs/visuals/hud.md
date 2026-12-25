@@ -71,8 +71,12 @@ The partner's line (`src/team/line.ts`) sits at the top left, where the original
 
 - **Give every message a face**: the picture of the building or unit, a sign, or the player's octagon, in the color of its owner. Then most messages need no reading. White is news, yellow needs you, red is a loss.
 - **Say nothing that can be seen.** A building that finishes or comes under fire on the screen gets no message.
+- **Say nothing that is not the player's business.** Bunkers that other teams take from each other are no news; the original tells nobody about a lost bunker at all [File]. Ours tells about those of the own team and those it took. Blowing up or canceling one's own building is no news either.
+- The watchtower is news once somebody has held it for three seconds (`TOWER_SETTLED`), because in a fight it changes hands all the time.
 - The same message again is counted ("Crimson lost a bunker to you ×2") and stays in its place, so repeated clicks cannot push out real news.
-- `at` is where it happened. Leave it out for a place the player has never seen, such as a bunker that somebody else destroyed in the fog.
+- Nothing else goes where the news stands: a partner's pin at the top edge stays below it (`Hud.newsReach`), and a card at the mouse goes above the mouse before it covers a tip.
+- `at` is where it happened. As long as the player has not looked there, Space goes to it and stands at the end of the line ([controls.md](../design/controls.md#groups-and-jumping)). Leave it out for a place the player has never seen, such as a bunker that somebody else destroyed in the fog.
+- Trouble in a place the player has not looked at stays 6.5 seconds instead of 3.4 and is the last to make room for others. Once seen, it goes.
 
 ## Icons
 
@@ -133,6 +137,7 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 - The tiles are lighter than on the board, because fog and the small size swallow dark shades. Fog lies on the ground only: buildings and soldiers are drawn above it.
 - A rally point shows while its bunker is selected, like on the board.
 - Everything sits on whole pixels, so it is sharp at any interface size.
+- Never draw from a canvas and then change it in the same go. Safari's engine may copy it only later: every tile had the Snipers' sign there until each sign got a canvas of its own.
 - Crystals are on it as small diamonds in their own color, only where your side sees the ground right now (Noah, 2026-12-25). It is unknown whether the original shows them there.
 - No eyeball in the middle (Noah, 2026-12-25: "The middle shouldn't be an eyeball, it should be something stylized").
 
@@ -172,4 +177,4 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 
 ## Checking a change
 
-`HUD=1 node tools/arena-shot.cjs http://localhost:5199 out start pause help end lost army builder bunkercard upgrades`, with `MODE=teams` for four pairs and `W=1280 H=720` for a small window. The full screens tighten below 880 pixels of height and again below 700, so that the main button stays in view.
+`HUD=1 node tools/arena-shot.cjs http://localhost:5199 out start pause help end lost army builder bunkercard upgrades`, with `MODE=teams` for four pairs and `W=1280 H=720` for a small window. Look at it in Firefox and in Safari's engine too: `tools/other-browsers.mjs` opens both. The full screens tighten below 880 pixels of height and again below 700, so that the main button stays in view.

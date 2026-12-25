@@ -111,7 +111,7 @@
 :is(.end-level, .crate-offer) > .ghost-btn[hidden] { display: none; }
 :is(.end-level, .crate-offer) > .ghost-btn .icon { width: 20px; height: 20px; color: var(--you); }
 .end-level > .ghost-btn { animation: fadeIn 0.4s; }
-.tut-parts .crate-offer { margin: 14px 0; }
+.tut-parts .crate-offer { margin-top: 10px; }
 .end-pictures { display: flex; gap: 6px; margin-top: 6px; }
 .end-pictures button { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 4px 14px 4px 6px; border: 1px solid var(--seam); border-radius: 3px; background: var(--key); color: var(--text); text-align: left; cursor: pointer; }
 .end-pictures button:hover { background: var(--key-hover); }

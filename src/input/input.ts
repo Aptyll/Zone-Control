@@ -408,7 +408,7 @@ export class Input {
     if (spot) return this.spot(action, e);
     switch (action) {
       case 'center':
-        g.centerOnSelection(this.taps(action, CONTROLS.stepOn, e));
+        if (!g.hud?.answerCall()) g.centerOnSelection(this.taps(action, CONTROLS.stepOn, e));
         return;
       case 'bases':
         g.showBunkers(this.taps(action, CONTROLS.stepOn, e));

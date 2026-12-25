@@ -336,6 +336,8 @@ button.milestone:hover > .icon { color: #fff; }
   .part-end:has(.end-medals) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin-top: 10px; }
   .part-end:has(.end-medals) > * { margin: 0; }
   .end-medals + .end-match .graph-small, .end-medals small { display: none; }
+  .end-medals button { gap: 8px; padding: 7px 8px; }
+  .end-medals b { font-size: 16px; text-wrap: balance; }
 }
 /* the card is taller than a small laptop's window: let it scroll away with the page */
 @container hud (max-height: 780px) { .me-card { position: static; } }

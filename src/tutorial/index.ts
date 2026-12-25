@@ -9,7 +9,7 @@ import { TutorialDirector, type TutorialHost } from './director';
 import { markTutorialDone } from './done';
 import { SAFE, drawAnchors, readTheme, type TutorialTheme } from './draw';
 import { centroid, countCombat, setupTutorialWorld } from './setup';
-import { TutorialUi } from './ui';
+import { TutorialUi, lastCard } from './ui';
 
 export { onTutorialDone, tutorialDone } from './done';
 
@@ -65,15 +65,13 @@ export class TutorialScenario implements Scenario {
       onButton: () => this.director?.onAction('button'),
       fillIcons: (el) => this.game.hud?.fillIcons(el),
       onExit: () => this.exit(),
-      onPlay: () => this.playRealMatch(),
-      mountParts: (el) => (this.game.hud ? mountParts('tutorial', el, { game: this.game, menu: this.game.hud.menu }) : () => {}),
     });
     this.theme = readTheme();
   }
 
   onEvent(ev: SimEvent): boolean {
     this.director?.onEvent(ev);
-    // The tutorial shows its own finish card instead of the victory screen.
+    // the last step shows its own card (finish)
     return ev.t === 'gameOver';
   }
 
@@ -92,16 +90,24 @@ export class TutorialScenario implements Scenario {
     d.update(dt);
     this.ui?.render(d);
     this.updateCamera(dt);
-    if (d.phase === 'complete' && !this.completed) {
-      this.completed = true;
-      markTutorialDone();
-      this.game.audio?.victory();
-      try {
-        localStorage.setItem('zc-tutorial-last', JSON.stringify(d.log));
-      } catch {
-        /* ignore */
-      }
+    if (d.phase === 'complete' && !this.completed) this.finish(d);
+  }
+
+  private finish(d: TutorialDirector): void {
+    this.completed = true;
+    markTutorialDone();
+    try {
+      localStorage.setItem('zc-tutorial-last', JSON.stringify(d.log));
+    } catch {
+      /* ignore */
     }
+    const { game } = this;
+    const hud = game.hud!;
+    hud.end.showCard(lastCard(d, game.world.time, {
+      onExit: () => this.exit(),
+      onPlay: () => this.playRealMatch(),
+      mountParts: (el) => mountParts('tutorial', el, { game, menu: hud.menu }),
+    }));
   }
 
   /** `r` world units around the spot have to be clear as well. */
