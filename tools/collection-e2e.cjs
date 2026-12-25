@@ -47,14 +47,14 @@ const { chromium } = require('playwright');
       await start({ points: 0 });
       await page.click('#tut-btn');
       await page.locator('.tut-skip').waitFor();
-      while (!(await seen('.tut-complete'))) await page.evaluate(() => document.querySelector('.tut-skip').click());
+      while (!(await seen('.end-card'))) await page.evaluate(() => document.querySelector('.tut-skip').click());
       await shot('tutorial-end');
       await page.click('.tut-parts .ghost-btn');
       await crateReady();
       await page.locator('.crate-item', { hasText: 'Trooper' }).click();
       await page.click('.crate-kept .big-btn');
-      check('the tutorial gives a crate, and its last card is still there after it', (await seen('.tut-complete .tut-actions')) && !(await seen('.crate-offer')));
-      await page.click('.tut-actions [data-act="menu"]');
+      check('the tutorial gives a crate, and its last card is still there after it', (await seen('.end-card #real-btn')) && !(await seen('.crate-offer')));
+      await page.click('.end-card #menu-btn');
       await page.locator('#start-btn').waitFor();
       check('the first page does not offer it again', !(await seen('.crate-offer')) && (await saved()).points === 100, await saved());
     },

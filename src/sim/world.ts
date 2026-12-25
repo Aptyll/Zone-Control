@@ -2740,7 +2740,8 @@ export class World {
   placementError(player: number, type: StructType, x: number, y: number, ignore?: 'plans' | Unit): string {
     const half = STRUCT_STATS[type].size / 2;
     const gap = BUILD.structGap;
-    if (x - half < 1 || y - half < 1 || x + half > MAP.size - 1 || y + half > MAP.size - 1) return 'Too close to the map edge';
+    const edge = BUILD.edgeGap;
+    if (x - half < edge || y - half < edge || x + half > MAP.size - edge || y + half > MAP.size - edge) return 'Too close to the map edge';
     if (overlapsBay(x, y, half + 0.5)) return 'Upgrade bays are off limits';
     if (type === ST.Bunker && MAP.bunkerWithinTile && !withinOneTile(x, y, half)) return 'A bunker must fit inside one tile';
     if (type !== ST.Turret && type !== ST.GunSite && this.keptForGun(player, x, y)) return 'Kept free for a Howitzer. The expert switch in the upgrades opens it';

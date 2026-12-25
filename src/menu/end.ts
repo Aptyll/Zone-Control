@@ -32,6 +32,23 @@ interface Fall {
   team: number;
 }
 
+/** What stands in the drawer. All texts are HTML. */
+export interface EndCard {
+  won: boolean;
+  title: string;
+  /** One sentence below it. */
+  why: string;
+  /** At the top right: what was played, and how long it took. */
+  played: string;
+  body: string;
+  actions: string;
+  /** Wires the buttons and fills the parts. Returns the function that cleans up. */
+  mount(el: HTMLElement): () => void;
+}
+
+/** The big word across the window, and again above the results. */
+const WORD = { won: 'VICTORY', lost: 'DEFEAT', out: 'YOU ARE OUT' };
+
 /**
  * The end of a match. First the finale: the camera goes to the place where it was decided, with the result across the
  * window. Then the results, in a drawer beside that place. Also when the player's team is out while others still fight.
@@ -49,7 +66,8 @@ export class EndScreen {
   private settled = 0;
   /** The numbers have arrived where they belong. */
   private counted = false;
-  private stopParts = (): void => {};
+  private card = (): EndCard => this.match();
+  private stopCard = (): void => {};
 
   constructor(private readonly game: Game, private readonly el: HTMLElement) {
     el.addEventListener('pointerdown', () => this.skip());
@@ -96,17 +114,28 @@ export class EndScreen {
     else if (!this.told && (winner >= 0 || teamOut)) game.audio?.defeat();
     this.told ||= winner >= 0 || teamOut;
     this.winner = winner;
+    this.card = () => this.match();
     if (this.phase === 'finale') return; // the match was decided meanwhile, the results will say so
     const team = w.players[me].team;
     this.place = (asked ? undefined : [...this.falls].reverse().find((f) => winner >= 0 || f.team === team)) ?? null;
-    if (first && this.place) this.finale(won);
+    if (first && this.place) this.finale(won, this.why(won, false));
     else this.results(asked ? 0 : SECONDS.settle);
+  }
+
+  /** What is no match, but won like one, ends the same way with a card of its own: the tutorial. */
+  showCard(card: EndCard): void {
+    this.game.audio?.victory();
+    this.told = true;
+    this.card = () => card;
+    this.place = this.falls.at(-1) ?? null;
+    if (this.place) this.finale(true, card.why);
+    else this.results(SECONDS.settle);
   }
 
   close(): void {
     if (!this.isOpen) return;
-    this.stopParts();
-    this.stopParts = () => {};
+    this.stopCard();
+    this.stopCard = () => {};
     this.phase = 'off';
     this.place = null;
     this.el.className = 'hidden';
@@ -135,12 +164,12 @@ export class EndScreen {
     this.el.innerHTML = html;
   }
 
-  private finale(won: boolean): void {
+  private finale(won: boolean, why: string): void {
     const { cam } = this.game;
     const { x, y } = this.place!;
     // far away it cuts there, like a film: a glide across the whole arena shows nothing
     if (!screenShake.value || Math.abs(cam.sx(x) - cam.w / 2) > CAMERA.jump * cam.w || Math.abs(cam.sy(y) - cam.h / 2) > CAMERA.jump * cam.h) cam.look(x, y);
-    this.open('finale', `<div class="end-word"><h1>${won ? 'VICTORY' : 'DEFEAT'}</h1></div><p class="end-why">${this.why(won, false)}</p>`);
+    this.open('finale', `<div class="end-word"><h1>${won ? WORD.won : WORD.lost}</h1></div><p class="end-why">${why}</p>`);
     this.el.classList.toggle('lost', !won);
   }
 
@@ -168,6 +197,20 @@ export class EndScreen {
 
   private results(settled: number): void {
     this.settled = settled;
+    this.stopCard();
+    const card = this.card();
+    this.open('results', `
+      <div class="end-card ${card.won ? 'won' : 'lost'}">
+        <header><div><h1>${card.title}</h1><p>${card.why}</p></div><p>${card.played}</p></header>
+        <div class="end-body">${card.body}</div>
+        <div class="screen-actions">${card.actions}</div>
+      </div>`);
+    this.counted = false;
+    this.stopCard = card.mount(this.el);
+  }
+
+  /** The results of a match. */
+  private match(): EndCard {
     const { game, winner } = this;
     const { world: w, human: me, online } = game;
     const hud = game.hud!;
@@ -181,35 +224,36 @@ export class EndScreen {
     const own: Array<[label: string, value: number]> = [
       ['Kills', stats.kills], ['Soldiers lost', stats.losses], ['Buildings destroyed', stats.structuresDestroyed], ['Minerals earned', stats.mineralsEarned],
     ];
-    this.open('results', `
-      <div class="end-card ${won ? 'won' : 'lost'}">
-        <header><div><h1>${won ? 'VICTORY' : early ? 'YOU ARE OUT' : 'DEFEAT'}</h1><p>${this.why(won, early)}</p></div>
-          <p>${MODE_TEXT[w.mode][0]}${online ? ' online' : `, ${LEVEL_TEXT[level][0]}`}<b>${fmtTime(w.time)}</b></p></header>
-        <div class="end-body">
-          <div class="end-own">${own.map(([label, value]) => `<div><b data-to="${value}">0</b>${label}</div>`).join('')}</div>
-          ${won ? '' : `<p class="lesson">${lesson.reason} <b>Next time:</b> ${withKeys(lesson.advice)}</p>`}
-          <div class="end-parts"></div>
-          ${this.table()}
-        </div>
-        <div class="screen-actions">
-          ${online ? hud.lobby.endButtons(over) : `<button id="again-btn" class="big-btn">Play again</button>
-          ${harder ? `<button id="harder-btn" class="ghost-btn" data-tip="${lesson.advice || LEVEL_TEXT[harder][1]}">Try ${LEVEL_TEXT[harder][0]}</button>` : ''}
-          ${over ? '' : '<button id="watch-btn" class="ghost-btn">Keep watching</button>'}
-          <button id="menu-btn" class="ghost-btn">Main menu</button>`}
-        </div>
-      </div>`);
-    this.counted = false;
-    this.stopParts();
-    this.stopParts = mountParts('end', this.el.querySelector('.end-parts')!, { game, menu: hud.menu, over, won });
-    if (online) return hud.lobby.bindEnd();
-    const on = (id: string, act: () => void) => this.el.querySelector(`#${id}`)?.addEventListener('click', () => {
-      game.audio?.click();
-      act();
-    });
-    on('again-btn', () => game.restart({}));
-    on('harder-btn', () => play(game, w.mode, harder!));
-    on('watch-btn', () => hud.hideOverlay());
-    on('menu-btn', () => hud.showStart());
+    return {
+      won,
+      title: won ? WORD.won : early ? WORD.out : WORD.lost,
+      why: this.why(won, early),
+      played: `${MODE_TEXT[w.mode][0]}${online ? ' online' : `, ${LEVEL_TEXT[level][0]}`}<b>${fmtTime(w.time)}</b>`,
+      body: `<div class="end-own">${own.map(([label, value]) => `<div><b data-to="${value}">0</b>${label}</div>`).join('')}</div>
+        ${won ? '' : `<p class="lesson">${lesson.reason} <b>Next time:</b> ${withKeys(lesson.advice)}</p>`}
+        <div class="end-parts"></div>
+        ${this.table()}`,
+      actions: online ? hud.lobby.endButtons(over) : `<button id="again-btn" class="big-btn">Play again</button>
+        ${harder ? `<button id="harder-btn" class="ghost-btn" data-tip="${lesson.advice || LEVEL_TEXT[harder][1]}">Try ${LEVEL_TEXT[harder][0]}</button>` : ''}
+        ${over ? '' : '<button id="watch-btn" class="ghost-btn">Keep watching</button>'}
+        <button id="menu-btn" class="ghost-btn">Main menu</button>`,
+      mount: (el) => {
+        const stop = mountParts('end', el.querySelector('.end-parts')!, { game, menu: hud.menu, over, won });
+        if (online) {
+          hud.lobby.bindEnd();
+          return stop;
+        }
+        const on = (id: string, act: () => void) => el.querySelector(`#${id}`)?.addEventListener('click', () => {
+          game.audio?.click();
+          act();
+        });
+        on('again-btn', () => game.restart({}));
+        on('harder-btn', () => play(game, w.mode, harder!));
+        on('watch-btn', () => hud.hideOverlay());
+        on('menu-btn', () => hud.showStart());
+        return stop;
+      },
+    };
   }
 
   private table(): string {

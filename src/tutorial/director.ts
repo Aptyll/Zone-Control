@@ -180,6 +180,7 @@ export class TutorialDirector {
     if (this.phase === 'active') {
       if (step.done(this.ctx)) {
         this.log.push({ id: step.id, seconds: round1(this.t), skipped: false });
+        if (this.index === this.steps.length - 1) return this.next(); // the end of the match says it all
         this.successText = step.success?.(this.ctx) ?? 'Nice!';
         this.phase = 'success';
         this.successLeft = TUTORIAL.successPause;

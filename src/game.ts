@@ -12,6 +12,7 @@ import { Input } from './input/input';
 import { Order, SHARED_ORDERS, type SignalKind, type Structure, type Unit } from './sim/entities';
 import { OwnGroups, places } from './input/groups';
 import { route } from './input/route';
+import { settle, type Place } from './input/place';
 import { enemyStructureAt, enemyUnitAt, inBox, loadableAt, otherAt, ownStructureAt, ownUnitAt, repairableAt, repairableGunAt, structureAt, type Box, type Reach } from './input/pick';
 import { World, byOwner, isInstant, type Command } from './sim/world';
 import { AIController, levelFor } from './sim/ai';
@@ -746,7 +747,7 @@ export class Game {
 
   /** Once the human's whole team is out or the match is decided (or with ?nofog) the whole map is revealed. The opening shows all of it too. */
   get revealAll(): boolean {
-    return this.noFog || this.stage !== null || !!this.intro?.reveals || this.teamOut || (this.world.winner >= 0 && !this.scenario);
+    return this.noFog || this.stage !== null || !!this.intro?.reveals || this.teamOut || this.world.winner >= 0;
   }
 
   /** The world is only something to look at: behind the menu and in the opening of a match. No health bars then. */
@@ -1237,16 +1238,14 @@ export class Game {
   }
 
   /** The building that a click with the mouse at (x, y) would place: where, by whom, and why not, if it cannot stand there. */
-  placement(struct: StructType, x: number, y: number): { x: number; y: number; builder: Unit | undefined; err: string } {
-    [x, y] = World.snap(struct, x, y);
-    const queue = this.input.shift;
+  placement(struct: StructType, x: number, y: number, queue = this.input.shift): Place & { builder: Unit | undefined } {
     const builder = this.builderFor(struct, x, y, queue);
-    return { x, y, builder, err: this.world.placementError(this.focus, struct, x, y, queue ? undefined : builder) };
+    return { ...settle(this.world, this.focus, struct, x, y, queue ? undefined : builder), builder };
   }
 
-  commandBuild(struct: StructType, x: number, y: number, queue = false): boolean {
+  commandBuild(struct: StructType, mx: number, my: number, queue = false): boolean {
     const w = this.world;
-    const builder = this.builderFor(struct, x, y, queue);
+    const { x, y, builder } = this.placement(struct, mx, my, queue);
     if (!builder) return false;
     // online the answer takes a moment, so say at once when it cannot work
     const err = this.online ? w.buildError(builder.owner, builder.id, struct, x, y, queue) : '';
