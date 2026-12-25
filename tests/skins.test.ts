@@ -40,18 +40,18 @@ describe('wardrobe', () => {
   it('dresses one player and one unit type at a time', () => {
     const w = new Wardrobe();
     w.dress(1, { trooper: 'ivory', howitzer: 'onyx' });
-    expect(w.row(1, UT.Trooper)).toBe(rowOf('ivory'));
-    expect(w.row(1, UT.Howitzer)).toBe(rowOf('onyx'));
-    expect(w.row(1, UT.Raider)).toBe(0);
-    expect(w.row(0, UT.Trooper)).toBe(0);
+    expect(w.skin(1, UT.Trooper)).toBe(rowOf('ivory'));
+    expect(w.skin(1, UT.Howitzer)).toBe(rowOf('onyx'));
+    expect(w.skin(1, UT.Raider)).toBe(0);
+    expect(w.skin(0, UT.Trooper)).toBe(0);
     w.dress(1, { raider: 'ivory' });
-    expect([w.row(1, UT.Trooper), w.row(1, UT.Raider)]).toEqual([0, rowOf('ivory')]);
+    expect([w.skin(1, UT.Trooper), w.skin(1, UT.Raider)]).toEqual([0, rowOf('ivory')]);
   });
 
   it('has room for the last player and knows every unit', () => {
     const w = new Wardrobe();
     w.dress(MAX_PLAYERS - 1, Object.fromEntries(SKIN_UNITS.map((u) => [u, 'silver'])));
-    expect(Object.values(UT).filter((t) => w.row(MAX_PLAYERS - 1, t) === rowOf('silver'))).toHaveLength(SKIN_UNITS.length);
+    expect(Object.values(UT).filter((t) => w.skin(MAX_PLAYERS - 1, t) === rowOf('silver'))).toHaveLength(SKIN_UNITS.length);
     expect(Object.keys(UNIT_OF)).toEqual([...SKIN_UNITS]);
   });
 });

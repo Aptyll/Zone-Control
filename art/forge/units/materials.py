@@ -12,6 +12,7 @@ SPEC = {
     'glow': dict(col='#101010', metal=0.0, rough=0.3, wear=0.0, grime=0.0, glow=1),
     'rubber': dict(col='#1b1a19', metal=0.0, rough=0.9, wear=0.0, grime=0.3),
     'heat': dict(col='#4c3f3a', metal=0.9, rough=0.4, wear=0.3, grime=0.7),
+    'brass': dict(col='#8f7747', metal=0.85, rough=0.36, wear=0.2, grime=0.55),
 }
 
 
@@ -66,8 +67,9 @@ class G:
         return nd.outputs[0]
 
 
-def make(name, team_hex='#38b6ff', glow_hex='#ffffff', glow_strength=6.0, height=1.7, bevel=0.016):
-    s = SPEC[name]
+def make(name, team_hex='#38b6ff', glow_hex='#ffffff', glow_strength=6.0, height=1.7, bevel=0.016, look=None):
+    """`look` changes some of the numbers in SPEC for one unit."""
+    s = {**SPEC[name], **(look or {})}
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree

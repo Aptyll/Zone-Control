@@ -378,7 +378,7 @@ export class ThreeView implements WorldView {
   }
 
   wear(player: number, skins: Skins): void {
-    this.models.wardrobe.dress(player, skins);
+    this.models.dress(player, skins);
   }
 
   setWorld(world: World): void {

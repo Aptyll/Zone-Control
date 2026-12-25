@@ -108,7 +108,7 @@ const { chromium } = require('playwright');
       await page.click('#skip-btn');
       await page.click('#start-btn');
       await page.waitForFunction(() => window.game.playing && !window.game.waiting);
-      const worn = await page.evaluate(() => { const on = window.game.view.models?.wardrobe; return on ? [on.row(0, 0) > 0, on.row(1, 0), on.row(2, 0)] : null; });
+      const worn = await page.evaluate(() => { const on = window.game.view.models?.wardrobe; return on ? [on.skin(0, 0) > 0, on.skin(1, 0), on.skin(2, 0)] : null; });
       check('the soldiers of a match wear it, those of the others do not', RENDERER === '2d' ? worn === null : worn.join() === 'true,0,0', worn);
       // a picture in a skin is twice as wide as a portrait
       const inConsole = (player) => page.evaluate(async (player) => {
