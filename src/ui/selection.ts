@@ -8,7 +8,7 @@ import { uiScale } from '../settings/uiScale';
 import { Order, type Structure, type Unit } from '../sim/entities';
 import { icon, type IconName } from './icons';
 import { fillBar, text } from './parts';
-import { portrait } from './portraits';
+import { buildingPicture, portrait } from './portraits';
 import { drawRoster, markCanvas, markSize, matchups } from './roster';
 import './selection.css';
 
@@ -16,6 +16,8 @@ import './selection.css';
 const MARK = 24;
 /** Side of the big picture, as high as the panel's content. */
 const FACE = 100;
+/** Buildings narrower than this go into two rows. */
+const POST = 80;
 const UNIT_BADGES = ['weapons', 'armor', 'range', 'regen', 'speed'];
 const BUILDING_BADGES = ['structArmor', 'structRegen', 'capacity'];
 /** Pictures of what has no portrait. */
@@ -24,6 +26,8 @@ export const STRUCT_ICONS: Record<number, IconName> = {
 };
 
 const whole = (n: number) => Math.round(n).toLocaleString('en-US');
+/** The place for the picture of a building. */
+const face = (s: Structure) => `<span class="portrait${s.type === ST.Sensor ? ' tall' : ''}" data-building="${s.id}"></span>`;
 const elite = (thing: { elite: boolean }, name: string) => (thing.elite ? `Elite ${name}` : name);
 
 /** What something is doing, how far along it is, and whether the player should do something about it. */
@@ -83,6 +87,8 @@ export class SelectionPanel {
     this.fillIcons(this.body);
     const color = TEAM[owner];
     for (const e of this.find('[data-face]')) e.prepend(portrait(+e.dataset.face! as UnitType, color, FACE));
+    for (const e of this.find('[data-building]')) e.prepend(buildingPicture(this.g.world.structures[+e.dataset.building!], color, FACE));
+    for (const c of this.find('.post canvas')) c.removeAttribute('style'); // the style sheet fits these into their boxes
     for (const e of this.find('[data-mark]')) e.append(this.mark(+e.dataset.mark! as UnitType, 20, '#c6cfda'));
   }
 
@@ -197,8 +203,8 @@ export class SelectionPanel {
     const { g } = this;
     const w = g.world;
     const bunker = s.type === ST.Bunker;
-    this.show(`building ${s.id}`, () =>
-      `<span class="portrait"${bunker ? ` data-face="${RING_SPAWN[s.ring]}"` : ''}>${bunker ? '' : icon(STRUCT_ICONS[s.type])}</span>${STATE}${bunker ? '<div class="inside" data-tip="Soldiers inside shoot out and cannot be hit. Select some and right-click the bunker."><span class="sel-seats"></span><span class="seat-text"></span></div>' : ''}`);
+    this.show(`building ${s.id} ${s.elite}`, () =>
+      `${face(s)}${STATE}${bunker ? '<div class="inside" data-tip="Soldiers inside shoot out and cannot be hit. Select some and right-click the bunker."><span class="sel-seats"></span><span class="seat-text"></span></div>' : ''}`);
     this.state(this.whose(s.owner) + elite(s, STRUCT_STATS[s.type].name), s.hp, s.maxHp, this.work(s));
     if (!bunker) return;
     const room = w.garrisonCapacity(s.owner);
@@ -236,14 +242,20 @@ export class SelectionPanel {
   private buildings(structs: Structure[]): void {
     const w = this.g.world;
     const all = [...structs].sort((a, b) => a.type - b.type || b.ring - a.ring || a.id - b.id);
-    this.show(`buildings ${all.map((s) => `${s.id}${s.elite}`)}`, () => `<div class="posts">${all.map((s) => {
+    this.show(`buildings ${this.root.parentElement!.clientWidth} ${all.map((s) => `${s.id}${s.elite}`)}`, () => `<div class="posts">${all.map((s) => {
       const unit = RING_SPAWN[s.ring];
       const bunker = s.type === ST.Bunker;
       const name = elite(s, bunker ? `${UNIT_STATS[unit].name} bunker` : STRUCT_STATS[s.type].name);
       return `<div class="post" data-struct="${s.id}" data-tip="<b>${name}</b><br>${bunker ? `${RING_NAMES[s.ring]}: makes ${UNIT_STATS[unit].plural}` : STRUCT_STATS[s.type].blurb}${PICK.replace('these', 'this one').replace('them', 'it')}">
-        <span class="roof${bunker ? '' : ' plain'}">${bunker ? `<span data-roof="${unit}"></span>` : icon(STRUCT_ICONS[s.type])}</span><span class="post-name"><b>${name}</b><small></small></span><div class="bar"><i></i></div></div>`;
+        ${face(s)}<span class="post-name"><b>${name}</b><small></small></span><div class="bar"><i></i></div></div>`;
     }).join('')}</div>`);
-    for (const e of this.find('[data-roof]:empty')) e.append(this.mark(+e.dataset.roof! as UnitType, 34, '#0b0e13'));
+    const posts = this.one('.posts')!;
+    if (!posts.style.length) {
+      // two rows as soon as one would squeeze the pictures
+      const rows = posts.clientWidth / all.length < POST ? 2 : 1;
+      posts.style.setProperty('--columns', String(Math.ceil(all.length / rows)));
+      posts.classList.toggle('double', rows > 1);
+    }
     for (const s of all) {
       const e = this.one(`[data-struct="${s.id}"]`)!;
       fillBar(e, s.built ? s.hp / s.maxHp : s.progress, s.built ? undefined : 'work');
