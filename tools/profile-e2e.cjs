@@ -69,7 +69,16 @@ const gameUrl = require('./game-url.cjs');
   const reached = () => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('zc-milestones'))).length);
   check('they lead to all milestones', (await count('.milestone')) > 20 && (await count('.milestone.reached')) === await reached(), await reached());
   await shot('2b-milestones');
+  const names = await page.locator('.milestone p b').allTextContents();
   await page.keyboard.press('Escape');
+  const tight = await page.evaluate((all) => {
+    const b = document.querySelector('.end-medals button > span:last-child b');
+    const was = b.textContent;
+    const bad = all.filter((n) => { b.textContent = n; return b.scrollWidth > b.clientWidth || b.offsetHeight > 2.5 * parseFloat(getComputedStyle(b).lineHeight); });
+    b.textContent = was;
+    return bad;
+  }, names);
+  check('and the name of each would fit on the end screen', names.length > 20 && !tight.length, tight);
   await page.click('.end-match');
   check('the end screen leads to the details', await page.isVisible('.match-head.won') && (await count('.board [data-player]')) === 8);
   await page.keyboard.press('Escape');
