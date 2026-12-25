@@ -501,6 +501,25 @@ export const AI_PARTNER = {
   meetGap: 14,
   meetFor: 30,
   meetBefore: 42,
+  /**
+   * It goes along without being asked once this many of the partner's soldiers, and this share of them, are on their way
+   * to an enemy bunker or fight there. When they leave, it leaves `joinHold` seconds later, unless it is there and winning.
+   */
+  joinFrom: 8,
+  joinShare: 0.4,
+  joinHold: 6,
+  /** A soldier is on the way to a bunker when it goes this close to it, and closer than to any bunker of its own team. */
+  joinRadius: 36,
+  /**
+   * An attack together is lost once the computer has less than `lostArmy` of the army it came with, and both armies have
+   * less than `lostFight` times the enemies' strength within `fightRadius` of the fight. When it has fewer than `minArmy`
+   * soldiers' worth there, they need `handful` times that strength. It then saves the rest and comes back with a new
+   * army, instead of sending in soldiers one by one.
+   */
+  lostArmy: 0.6,
+  lostFight: 0.6,
+  handful: 1.5,
+  fightRadius: 40,
   /** On an attack the partner asked for, it only turns back at this share of the strength that normally makes it retreat. */
   loyalty: 0.6,
   /** Asked to pull back, it goes home for this long and starts no attack for that long. */
