@@ -1,4 +1,5 @@
 import { AI, LIMITS, MODES, STRUCT_STATS, UPGRADES, type Difficulty, type Mode } from '../config';
+import { SIGNALS } from '../sim/entities';
 import type { Command } from '../sim/world';
 
 /**
@@ -155,6 +156,7 @@ type Fields<C> = { [K in Exclude<keyof C, 't' | 'player'>]-?: (v: unknown) => bo
 /** The fields of every order. TypeScript complains here when an order is added to the game but not to this list. */
 const ORDERS: { [T in Command['t']]: Fields<Extract<Command, { t: T }>> } = {
   give: { to: id, amount: (v) => id(v) && (v as number) > 0 },
+  signal: { kind: (v) => (SIGNALS as readonly unknown[]).includes(v), x: num, y: num },
   move: { units: ids, x: num, y: num, attack: flag, queue: maybe(flag) },
   patrol: { units: ids, x: num, y: num, queue: maybe(flag) },
   attack: { units: ids, target: id, isStruct: flag },

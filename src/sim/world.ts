@@ -1,11 +1,11 @@
 import {
   BUILD, COMBAT, CRYSTALS, CRYSTAL_PICKUP_RADIUS, CRYSTAL_SPAWN, DT, EXPERT, GARRISON, INCOME, LIMITS, MAP, MAX_WAYPOINTS, MODES, NUKE,
-  RAIDER_CHARGE, RING_SPAWN, SHIELD, SIEGE, SIM_HZ, SPAWN, ST, START, STIM, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TILE, TRADE, TURRET,
+  RAIDER_CHARGE, RING_SPAWN, SHIELD, SIEGE, SIGNAL, SIM_HZ, SPAWN, ST, START, STIM, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TILE, TRADE, TURRET,
   UNIT_STATS, UPGRADES, UPGRADE_EFFECTS, UT, statsOf, upgradeCost,
   type Difficulty, type Mode, type StructType, type UnitStats, type UnitType,
 } from '../config';
 import {
-  Order, Player, Projectile, Structure, Unit, type Crystal, type NukeStrike, type SimEvent, type StructOrder,
+  Order, Player, Projectile, Structure, Unit, type Crystal, type NukeStrike, type Signal, type SignalKind, type SimEvent, type StructOrder,
 } from './entities';
 import { atan2, cos, hypot, sin, sq } from './exact';
 import { FlowFieldCache, type FlowField } from './flowfield';
@@ -28,6 +28,8 @@ export interface WorldOptions {
 export type Command =
   /** Hands minerals to a partner. */
   | { t: 'give'; player: number; to: number; amount: number }
+  /** Shows the partners a spot: attack here, defend here. */
+  | { t: 'signal'; player: number; kind: SignalKind; x: number; y: number }
   /** With `queue`, the units go there after the orders they already have. */
   | { t: 'move'; player: number; units: number[]; x: number; y: number; attack: boolean; queue?: boolean }
   /** Walk between here and there, fighting on the way, until told otherwise. */
@@ -155,6 +157,9 @@ export class World {
   readonly nukes: NukeStrike[] = [];
   readonly crystals: Crystal[] = [];
   private nextCrystal = 0;
+  /** What partners told each other lately, oldest first. */
+  signals: Signal[] = [];
+  private nextSignal = 0;
   /** Shares of blue and red crystals out of 100; the rest is purple. */
   private crystalShare = { blue: 100, red: 0 };
   /** Dead builders waiting to come back. */
@@ -596,7 +601,9 @@ export class World {
 
   private applyCommand(cmd: Command): void {
     const p = this.players[cmd.player];
-    if (!p || !p.alive) return;
+    if (!p) return;
+    if (cmd.t === 'signal') return this.signal(p, cmd.kind, cmd.x, cmd.y);
+    if (!p.alive) return;
     switch (cmd.t) {
       default:
         this.perform(cmd);
@@ -769,6 +776,38 @@ export class World {
         break;
       }
     }
+  }
+
+  /** The building a signal on this spot is about, of those the player knows. A click next to one means it, and bunkers matter most. */
+  signalTarget(player: number, x: number, y: number, allied?: boolean): Structure | null {
+    let about: Structure | null = null;
+    let near = Infinity;
+    for (const s of this.structures) {
+      if (!s.alive || (allied !== undefined && this.allied(s.owner, player) !== allied) || !this.structVisibilityFor(player, s)) continue;
+      const d = this.distToStruct(s, x, y);
+      const rank = d + (s.type === ST.Bunker ? 0 : SIGNAL.snap / 2);
+      if (d <= SIGNAL.snap && rank < near) {
+        near = rank;
+        about = s;
+      }
+    }
+    return about;
+  }
+
+  /** Tells the partners about a spot. Somebody whose bunkers are gone can still do this. */
+  private signal(p: Player, kind: SignalKind, x: number, y: number): void {
+    if (!this.partners(p.id).some((q) => q.alive && q.commander !== p.commander)) return;
+    this.signals = this.signals.filter((s) => this.tick - s.tick < SIGNAL.keep * SIM_HZ);
+    if (this.signals.filter((s) => s.from === p.id && this.tick - s.tick < SIGNAL.per * SIM_HZ).length >= SIGNAL.burst) {
+      this.events.push({ t: 'error', owner: p.id, msg: 'Too many signals. Wait a moment' });
+      return;
+    }
+    x = clamp(x, 0.5, MAP.size - 0.5);
+    y = clamp(y, 0.5, MAP.size - 0.5);
+    const about = kind === 'attack' || kind === 'defend' ? this.signalTarget(p.id, x, y, kind === 'defend') : null;
+    const signal: Signal = { id: this.nextSignal++, from: p.id, kind, x: about?.x ?? x, y: about?.y ?? y, struct: about?.id ?? -1, tick: this.tick };
+    this.signals.push(signal);
+    this.events.push({ t: 'signal', ...signal });
   }
 
   canStim(u: Unit): boolean {

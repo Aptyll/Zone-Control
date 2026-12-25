@@ -1,4 +1,4 @@
-import { DT, EXPERT, GAME_SPEED, MAP, NUKE, SIM_HZ, ST, STRUCT_STATS, TIPS, TRADE, UNIT_STATS, UT, type Difficulty, type Mode, type UnitType } from './config';
+import { DT, EXPERT, GAME_SPEED, MAP, NUKE, SIGNAL, SIM_HZ, ST, STRUCT_STATS, TIPS, TRADE, UNIT_STATS, UT, type Difficulty, type Mode, type UnitType } from './config';
 import { Camera } from './render/camera';
 import { Effects, type FloatingText } from './render/effects';
 import { Minimap, type MinimapView } from './render/minimap';
@@ -7,7 +7,7 @@ import { TEAM, TEAM_LIGHT, setPalette } from './render/palette';
 import { quality } from './render/quality';
 import { createView, type WorldView } from './render/view';
 import { Input } from './input/input';
-import type { Structure, Unit } from './sim/entities';
+import type { SignalKind, Structure, Unit } from './sim/entities';
 import { World, byOwner, isInstant, type Command } from './sim/world';
 import { AIController, levelFor } from './sim/ai';
 import { FrameLog } from './perf/frameLog';
@@ -21,6 +21,7 @@ import type { MatchRecorder } from './profile/recorder';
 import type { Sfx, Spot } from './audio/sfx';
 import { SPACE } from './audio/style';
 import type { Scenario } from './scenario';
+import { SignalMarks } from './team/signals';
 
 /** Frames in a row that may fail before the game gives up and offers a reload. */
 const BROKEN_FRAMES = 30;
@@ -68,6 +69,8 @@ export class Game {
   private last = 0;
   private raf = 0;
   pings: Array<{ x: number; y: number; age: number; color: string }> = [];
+  /** What the human and their partner are pointing at. */
+  readonly signals = new SignalMarks();
   fps = 60;
   frameMs = 0;
   simMs = 0;
@@ -216,6 +219,7 @@ export class Game {
     this.effects.flourishes = [];
     this.effects.shake = 0;
     this.pings = [];
+    this.signals.clear();
     this.acc = 0;
     this.paused = false;
     this.resetCamera();
@@ -313,6 +317,7 @@ export class Game {
     this.effects.update(this.paused ? 0 : dt);
     for (const p of this.pings) p.age += dt;
     this.pings = this.pings.filter((p) => p.age < 1.5);
+    this.signals.update(this.paused ? 0 : dt);
     this.scenario?.update?.(live ? dt : 0);
     this.render(alpha, dt);
     this.recorder?.update();
@@ -504,6 +509,17 @@ export class Game {
         if (ev.to === me) this.hud?.notice(`${this.playerName(ev.from)} sent you ${ev.amount} minerals`, 'good');
         else if (ev.from === me) this.hud?.notice(`Sent ${ev.amount} minerals to ${this.playerName(ev.to)}`, 'good');
         break;
+      case 'signal':
+        if (!this.world.allied(ev.from, me) || this.hud?.lobby.mutes(ev.from)) break;
+        this.signals.add(ev, me, this.playerName(ev.from), this.world.structures[ev.struct]?.half);
+        this.audio?.signal(ev.kind);
+        break;
+      case 'say': {
+        if (!this.world.allied(ev.from, me)) break;
+        const text = this.signals.say(ev.from, ev.line, me, this.playerName(ev.from));
+        if (text) this.hud?.notice(text, 'info', `say${ev.line}`);
+        break;
+      }
       case 'eliminated': {
         const partner = ev.player !== me && this.world.allied(ev.player, me);
         const text = ev.player === me
@@ -556,6 +572,27 @@ export class Game {
         }
         break;
     }
+  }
+
+  /** True while somebody with their own army is on the human's side to see a signal. */
+  get canSignal(): boolean {
+    const w = this.world;
+    return !this.scenario && w.players.some((p) => p.alive && w.allied(p.id, this.human) && !this.mine(p.id));
+  }
+
+  /** What a signal on this spot most likely means: attack what is hostile there, defend what belongs to the team. */
+  signalFor(x: number, y: number): SignalKind {
+    const w = this.world;
+    const s = w.signalTarget(this.human, x, y);
+    const foe = w.findEnemyUnit(this.human, x, y, SIGNAL.foe);
+    if (foe >= 0 && this.unitVisible(foe) && !(s && w.distToStruct(s, x, y) <= 0)) return 'attack';
+    return !s ? 'look' : w.allied(s.owner, this.human) ? 'defend' : 'attack';
+  }
+
+  /** Points the partner at a spot. */
+  signal(kind: SignalKind | 'auto', x: number, y: number): void {
+    this.act({ t: 'signal', player: this.human, kind: kind === 'auto' ? this.signalFor(x, y) : kind, x, y });
+    this.action('signal');
   }
 
   /** Hands minerals to a partner. */
@@ -1102,6 +1139,7 @@ export class Game {
       nukes: w.nukes.map((n) => ({ x: n.x, y: n.y, frac: 0 })),
       rallies: w.structures.filter((s) => s.alive && this.mine(s.owner) && s.rallyX >= 0).map((s) => ({ x: s.rallyX, y: s.rallyY })),
       pings: this.pings,
+      signals: this.signals.list,
     };
     this.minimap.draw(w, this.cam, view, r.time);
   }

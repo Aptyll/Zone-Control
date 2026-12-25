@@ -1,4 +1,5 @@
 import { UT, type UnitType } from '../config';
+import type { SignalKind } from '../sim/entities';
 import { effectsVolume, musicVolume, soundOn } from '../settings/list';
 import { Crowd } from './crowd';
 import type { Sound } from './dsp';
@@ -280,6 +281,10 @@ export class Sfx {
   }
   gift(): void {
     this.own('gift');
+  }
+  /** A signal between partners. */
+  signal(kind: SignalKind): void {
+    this.own(kind === 'attack' ? 'callAttack' : kind === 'defend' ? 'callDefend' : 'call');
   }
   stim(): void {
     this.own('stim');

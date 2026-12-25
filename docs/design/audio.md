@@ -30,6 +30,7 @@ Every sound and the music are computed by our own code when the page opens. Ther
 | You lost a bunker | Three heavy notes going down |
 | A player is out | A gong. The notes rise for an enemy, and fall twice for you or your partner |
 | Upgrade, building done, elite bunker, nuke ready | Three quick glass notes, a clunk and two notes, the same with more on top, a rising hum |
+| A signal between partners | Two wooden notes: up to attack, down to defend, level for the rest |
 | Army full | Two hollow knocks. Again only after the army shrank below 80% |
 
 All notes are from D minor, the key of the music, so they never clash with it.

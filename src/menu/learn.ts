@@ -24,6 +24,7 @@ export const controls = (): string => withKeys(`
     <div>{left} {right} {up} {down} / screen edge / minimap: camera</div>
     <div><b>Mouse wheel</b> or {zoomIn} {zoomOut} Zoom, <b>middle button</b> drag the map</div>
     <div><b>Minimap right-click</b> Order there</div>
+    <div><kbd>Alt</kbd> + <b>click</b> Show your partner where to attack or defend. Hold and drag for more</div>
     <div>{board} Scoreboard, or next unit type</div>
     <div><kbd>Esc</kbd> Menu, {mute} Sound, <kbd>F3</kbd> Frame rate</div>
   </div>
