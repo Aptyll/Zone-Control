@@ -55,6 +55,7 @@ The map file's own defaults are not what people play: the published game overrid
 | Shared control | Off until a player turns it on (Ctrl+T, `-c`, or a box at the top right). The team is told. It is control only, not spending. | [File] |
 | A partner who does nothing | After 60 seconds without an order the team gets shared control over them, and may buy their upgrades | [File] |
 | Rewards | "+N" in the killer's color rises where a bunker, Howitzer, builder, turret or crystal went, for the killer's whole team. A nuke's total is a message to the team. | [File] |
+| Lines on the screen | None when a bunker dies, and ours writes none either (Noah, 2026-12-25). To everybody only when a player is out and when trading opens. We did not check what it writes about other buildings; ours writes nothing there. | [File] |
 | Killing a partner's unit with a nuke | Pays nothing and is not a kill | [Ours], the file does not settle it |
 | Which corner | Random for every team, drawn from the match seed. The tutorial and links with `?autostart` always start the human bottom left. | [File] |
 | Colors | Two shades of one hue per team. The original does this in its anonymous mode. | [File] |
@@ -208,4 +209,3 @@ Do not add to this list without Noah's OK.
 - Computer opponents with three difficulties. On Easy they leave the player alone for the first 10 minutes.
 - The tutorial, the tips (can be turned off), and the cards that explain what the mouse rests on.
 - Idle soldiers defend the building they stand next to, see "Choosing targets". Noah chose this (2026-12-25).
-- Messages about the bunkers your team loses and takes. The original writes nothing on the screen when a bunker dies: it shows the reward to the killer's team and updates the scores [File]. To everybody it only says when a player is out and when trading opens.

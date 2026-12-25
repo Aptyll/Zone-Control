@@ -508,22 +508,10 @@ export class Game {
         // a falling bunker is heard from anywhere, quieter from far away. Other buildings only where the player can see
         if (ev.type === ST.Bunker) this.audio?.structDeath(true, this.spot(ev.x, ev.y, SPACE.farCollapse));
         else if (this.isVisibleAt(ev.x, ev.y)) this.audio?.structDeath(false, this.spot(ev.x, ev.y));
+        // Nothing is written when a building falls, as in the original (Noah, 2026-12-25). The minimap, the tabs and the scores show it
         if (ev.type === ST.Bunker) {
           this.hud?.end.onFall(ev.x, ev.y, ev.owner);
-          if (ev.killer < 0) break; // blown up or canceled by its owner
-          if (my(ev.owner)) this.audio?.bunkerLost();
-          // what other teams take from each other is no news, as in the original
-          const by = my(ev.killer) ? ' to you' : this.world.allied(ev.killer, me) ? ` to ${this.playerName(ev.killer)}` : '';
-          if (by || this.world.allied(ev.owner, me)) {
-            this.hud?.notice(my(ev.owner) ? 'Your bunker was destroyed!' : `${this.playerName(ev.owner)} lost a bunker${by}`, my(ev.owner) ? 'bad' : 'info', {
-              face: aboutBuilding(ev.type, ev.owner),
-              // a place nobody of this side has seen stays a secret
-              at: my(ev.owner) || this.isVisibleAt(ev.x, ev.y) ? ev : undefined,
-            });
-          }
-        } else if (my(ev.owner) && (ev.killer >= 0 || ev.type === ST.Turret)) {
-          const name = STRUCT_STATS[ev.type].name;
-          this.hud?.notice(ev.killer < 0 ? `Your ${name} burned out` : `Your ${name} was destroyed`, ev.killer < 0 ? 'info' : 'bad', { face: aboutBuilding(ev.type, ev.owner), at: ev });
+          if (my(ev.owner) && ev.killer >= 0) this.audio?.bunkerLost(); // not when its owner blew it up or canceled it
         }
         break;
       }
