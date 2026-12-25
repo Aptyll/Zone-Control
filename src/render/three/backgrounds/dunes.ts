@@ -13,7 +13,10 @@ const SKY = /* glsl */ `
   float a = noise(way + noise(way * 0.7 + 0.3).rg * 0.12).r, b = noise(way + vec2(0.0, 0.045)).g;
   float veil = smoothstep(0.46, 0.7, a) * smoothstep(0.02, 0.09, at.y);
   c = mix(c, ${rgb(S.cloud)} * (0.25 + 1.1 * exp(-at.y * 9.0) * (0.5 + b)), veil * 0.55);
-  c += ${rgb(SUN.color, SUN.bright)} * (clamp(0.5 - (to - ${rad(SUN.size)}) / px, 0.0, 1.0) * (1.0 - 0.6 * veil) + 0.16 * exp(-to * to / 0.004));`;
+  // the sun: darker and redder below, where more dust is before it, and a little darker toward its edge
+  float low = clamp((at.y - ${rad(SUN.up)}) / ${rad(SUN.size)} * 0.5 + 0.5, 0.0, 1.0), rim = to / ${rad(SUN.size)};
+  vec3 disc = mix(vec3(0.5, 0.36, 0.3), vec3(1.0), smoothstep(-0.1, 0.9, low)) * (1.0 - 0.3 * rim * rim);
+  c += ${rgb(SUN.color, SUN.bright)} * (clamp(0.5 - (to - ${rad(SUN.size)}) / px, 0.0, 1.0) * disc * (1.0 - 0.6 * veil) + 0.17 * exp(-to * to / 0.004) + 0.12 * exp(-to * to / 0.03));`;
 
 /** One row of dunes after the other: up slowly on the side of the wind, and down steeply behind the crest. */
 function rows(x: number, z: number, long: number, seed: number): number {

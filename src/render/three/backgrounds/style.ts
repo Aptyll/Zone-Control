@@ -95,7 +95,7 @@ export const ORBIT = {
   planet: { size: 17, up: -11, aside: 1.5, sea: '#101c28', land: '#2b3640', cloud: '#a9b8c8', air: '#7fa6cc', turn: 0.0011 },
   /** Where the light comes from: to the right, up, and away from the viewer. */
   sun: [-0.74, 0.55, 0.2],
-  moon: { size: 0.95, up: 8.2, aside: -14, color: '#7f8894' },
+  moon: { size: 0.8, up: 6.1, aside: -9.5, color: '#8b929c' },
 } as const;
 
 /** Snowy mountains at night under northern lights. */
@@ -139,11 +139,11 @@ export const DUNES = {
 export const FOREST = {
   air: {
     horizon: '#212c29', above: '#0a0e0d', below: '#0a0e0c', thins: 0.2, density: 0.0036, tall: 90,
-    glow: { color: '#435750', wide: 36, high: 0.2 },
+    glow: { color: '#46554e', wide: 36, high: 0.2 },
   } satisfies Air,
   bark: '#3d3c36', moss: '#3a4736', earth: '#2c322b',
   /** Light that comes down between the trees. */
-  shaft: '#a9c2ae', shafts: 0.06,
+  shaft: '#b3c4b4', shafts: 0.06,
   /** Trunks: how many, how near and how far, how thick, and how tall. Fewer stand at the front. */
   trees: { count: 170, from: 135, to: 620, thick: [2.2, 6.4], tall: 150, gate: 9, apart: 24 },
   spark: '#d8c98f',

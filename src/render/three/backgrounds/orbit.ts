@@ -37,11 +37,11 @@ const SKY = /* glsl */ `
   c += ${rgb(P.air)} * lit * lit * (0.5 * exp(-max(beyond, 0.0) / 0.0045) + 0.1 * exp(-max(beyond, 0.0) / 0.03)) * (1.0 - disc);
   c = mix(c, ground, disc);
 
-  // its moon, which gets the same light
+  // its moon. The same light would only reach its back, so it gets some from the side
   vec3 there = normalize((F * cos(${rad(M.aside)}) + R * sin(${rad(M.aside)})) * cos(${rad(M.up)}) + U * sin(${rad(M.up)}));
   float past = dot(r, there), over = acos(clamp(past, -1.0, 1.0)) - ${rad(M.size)}, dot_ = length(vec2(dFdx(over), dFdy(over)));
   vec3 M = normalize(r * (past - sqrt(max(past * past - ${n(Math.cos((M.size * Math.PI) / 180) ** 2)}, 0.0))) - there);
-  vec3 dust = ${rgb(M.color)} * (0.65 + 0.7 * noise(M.xy * 0.4 + 0.2).r) * (0.02 + max(0.0, dot(M, sun)));
+  vec3 dust = ${rgb(M.color)} * (0.65 + 0.7 * noise(M.xy * 0.4 + 0.2).r) * (0.02 + max(0.0, dot(M, normalize(sun - F * 0.8))));
   c = mix(c, dust, clamp(0.5 - over / dot_, 0.0, 1.0));`;
 
 /** Space, with a planet behind the armies. */
