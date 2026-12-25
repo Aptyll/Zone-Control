@@ -1,4 +1,4 @@
-import { COMBAT, LIMITS, ST, UNIT_STATS, UT } from '../config';
+import { COMBAT, LIMITS, SIM_HZ, ST, UNIT_STATS, UT } from '../config';
 import { Order, Structure, type Unit } from './entities';
 import { hypot, sq } from './exact';
 import type { World } from './world';
@@ -95,8 +95,10 @@ export class Targeting {
 
   /** The enemy to go for when a soldier sees none from where it is but its friends are in a fight, or null. */
   help(u: Unit): Body | null {
-    const at = this.fightNear(u);
-    if (!at || u.order === Order.AttackMove) return at;
+    const fight = this.fightNear(u);
+    if (u.order === Order.AttackMove) return fight;
+    const at = fight ?? this.raidNear(u);
+    if (!at) return null;
     // an idle soldier stays if it would have to turn back before it gets there
     const reach = COMBAT.idleLeash + this.w.unitRange(u.owner, u.type, u.elite);
     return hypot(at.x - u.anchorX, at.y - u.anchorY) <= reach ? this.partIn(u, at) : null;
@@ -127,6 +129,26 @@ export class Targeting {
       best = t;
       bestD = d;
       shoots = inRange;
+    }
+    return best;
+  }
+
+  /** Whoever shoots at a building of the same player that an idle soldier stands next to, the closest of them. */
+  private raidNear(u: Unit): Unit | null {
+    const { w, near } = this;
+    let best: Unit | null = null;
+    let bestD = Infinity;
+    for (const s of this.standing) {
+      if (s.owner !== u.owner || w.tick - s.lastHitTick >= SIM_HZ || gap(u, s) > COMBAT.helpRadius) continue;
+      const n = w.hash.query(s.x, s.y, COMBAT.raidSight, near);
+      for (let k = 0; k < n; k++) {
+        const v = w.units[near[k]];
+        if (!v.alive || !v.targetIsStruct || v.target !== s.id || !w.fog.isVisible(u.owner, v.x, v.y)) continue;
+        const d = sq(v.x - u.x) + sq(v.y - u.y);
+        if (d >= bestD) continue;
+        best = v;
+        bestD = d;
+      }
     }
     return best;
   }

@@ -394,4 +394,30 @@ describe('an army that stands around', () => {
     const reach = COMBAT.idleLeash + w.unitRange(0, UT.Trooper);
     expect(row.map((u) => u.target >= 0)).toEqual([0, 10, 20, 30, 40].map((d) => d + 12 < reach));
   });
+
+  describe('next to its own bunker', () => {
+    /** Twelve soldiers behind a bunker, four enemies in front of it who shoot at nothing else. */
+    const raid = (gapToWall: number) => {
+      const w = field();
+      const bunker = w.addStructure(0, ST.Bunker, 87.5, 37.5, true);
+      bunker.makesUnits = false;
+      const wall = bunker.x - bunker.half;
+      const guards = Array.from({ length: 12 }, (_, k) => calm(add(w, 0, UT.Trooper, wall - gapToWall - 2 * (k % 3), bunker.y - 3 + 2 * Math.floor(k / 3))));
+      const foes = [-3, -1, 1, 3].map((y) => add(w, 1, UT.Trooper, bunker.x + bunker.half + 12, bunker.y + y));
+      w.issue({ t: 'attack', player: 1, units: foes.map((u) => u.id), target: bunker.id, isStruct: true });
+      run(w, 2);
+      expect(bunker.hp).toBeLessThan(bunker.maxHp);
+      return { w, guards, foes };
+    };
+
+    it('goes after those who shoot at it from the far side', () => {
+      const { w, guards, foes } = raid(3);
+      expect(guards.every((u) => foes.includes(w.targetOf(u) as Unit))).toBe(true);
+    });
+
+    it('stays where it is if the bunker is not close by', () => {
+      const { guards } = raid(COMBAT.helpRadius + 3);
+      expect(guards.every((u) => u.target < 0)).toBe(true);
+    });
+  });
 });
