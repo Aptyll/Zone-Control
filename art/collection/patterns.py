@@ -281,7 +281,7 @@ def chevron():
     t = (U * n + np.abs(V * 2 % 1 - .5) * 2.0) % 1
     e = np.minimum(t, 1 - t)
     k = step(np.abs(t - .5), .22, .235)
-    return .30 + .38 * k, .5 + .12 * k - .06, NONE + (1 - step(np.abs(np.abs(t - .5) - .2275), .0, .022)) * .0
+    return .30 + .38 * k, .5 + .12 * k - .06, 1 - step(np.abs(np.abs(t - .5) - .2275), .022, .034)
 
 
 def wave():

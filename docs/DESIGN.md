@@ -16,6 +16,7 @@ This is the living design guide for Centerfall, called Zone Control until 2026-1
 | [design/balance-testing.md](design/balance-testing.md) | How to use the headless runner: metrics, targets, sample sizes, workflow |
 | [design/player-profile.md](design/player-profile.md) | The profile, the match history and the details of a match: where it is kept, how the screens work, and what accounts would need |
 | [design/collection.md](design/collection.md) | Skins, profile pictures, levels and crates: the rules, what a match pays, how to add an item |
+| [visuals/skins.md](visuals/skins.md) | How unit skins look: the rules that keep teams and unit types readable, how to check them, how to add one |
 | [design/matchmaking.md](design/matchmaking.md) | Quick match, computers in empty seats, new-player protection, leaving, quick messages, skill without accounts |
 | [visuals/rendering-tech.md](visuals/rendering-tech.md) | Which renderer to use (Canvas 2D, PixiJS, three.js, raw WebGL2, Babylon.js, WebGPU), with benchmark numbers and a swap plan |
 | [design/research-notes.md](design/research-notes.md) | What we know about the original Zone Control mods, and every source this guide uses |
@@ -132,6 +133,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-25: Units can wear skins: 20 finishes for all six unit types, from ivory and bronze to frost and dragon scales. The paint keeps the team color, shapes stay the same, nothing glows, and a check measures that no skin is harder to see or to recognize than the standard look. They cannot be earned yet; `?wear=ivory` shows one. Guide: [visuals/skins.md](visuals/skins.md). (Collection thread, at Noah's request.)
 - 2026-12-25: An update of the game no longer splits friends in a lobby: older pages load the new version by themselves and keep their seats, and updates that only change looks interrupt nobody (docs/design/online.md). (Online thread; found by the match-testing thread.)
 - 2026-12-25: Partners can point at things: attack here, defend here, look, on my way, pull back, with StarCraft II's keys (Alt and a click, Alt+G) and two badges above the minimap. Signals are orders of the match, so they work the same online. A computer partner answers them, joins your army before it attacks, asks for help and announces its own attacks. AI against AI matches are unchanged. See `design/controls.md` and `design/ai.md`. (Partner thread.)
 - 2026-12-25: New selection panel: a picture per kind of soldier, one mark per soldier that shows its health, numbers with what upgrades add, and what a soldier is good and weak against. It and the orders are gone when nothing is selected, and so is the heavy bar behind the console. The places are still the original's. Guide: [visuals/hud.md](visuals/hud.md). (HUD thread, for Noah's requests "improve the unit display and stat display" and "aim for invisible UI".)

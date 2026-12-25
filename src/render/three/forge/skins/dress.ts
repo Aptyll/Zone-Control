@@ -77,18 +77,20 @@ async function fetchPatterns(): Promise<void> {
   g.drawImage(img, 0, 0);
   const from = g.getImageData(0, 0, c.width, c.height).data;
   const layers = c.height / SIZE;
-  const at = (layer: number, square: number, x: number, y: number) => from[((layer * SIZE + (y & (SIZE - 1))) * c.width + square * SIZE + (x & (SIZE - 1))) * 4];
+  const last = SIZE - 1;
   // red and green: how the surface tilts there, from the height. blue: light and dark. alpha: the inlaid line.
   const to = new Uint8Array(layers * SIZE * SIZE * 4);
   let o = 0;
-  for (let l = 0; l < layers; l++) {
-    for (let y = 0; y < SIZE; y++) {
-      for (let x = 0; x < SIZE; x++) {
-        to[o++] = 128 + (at(l, 1, x - 1, y) - at(l, 1, x + 1, y));
-        to[o++] = 128 + (at(l, 1, x, y - 1) - at(l, 1, x, y + 1));
-        to[o++] = at(l, 0, x, y);
-        to[o++] = at(l, 2, x, y);
-      }
+  for (let y = 0; y < c.height; y++) {
+    const top = y - (y & last);
+    const row = y * c.width;
+    const above = (top + ((y - 1) & last)) * c.width + SIZE;
+    const below = (top + ((y + 1) & last)) * c.width + SIZE;
+    for (let x = 0; x < SIZE; x++) {
+      to[o++] = 128 + from[(row + SIZE + ((x - 1) & last)) * 4] - from[(row + SIZE + ((x + 1) & last)) * 4];
+      to[o++] = 128 + from[(above + x) * 4] - from[(below + x) * 4];
+      to[o++] = from[(row + x) * 4];
+      to[o++] = from[(row + SIZE * 2 + x) * 4];
     }
   }
   const t = new DataArrayTexture(to, SIZE, SIZE, layers);

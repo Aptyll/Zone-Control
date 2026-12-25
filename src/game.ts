@@ -2,6 +2,7 @@ import { DT, EXPERT, GAME_SPEED, MAP, NUKE, SIGNAL, SIM_HZ, ST, STRUCT_STATS, TI
 import { Camera } from './render/camera';
 import { Effects, type FloatingText } from './render/effects';
 import { Minimap, type MinimapView } from './render/minimap';
+import { mySkins } from './collection/store';
 import { allMatches } from './profile/matches';
 import { TEAM, TEAM_LIGHT, setPalette } from './render/palette';
 import { quality } from './render/quality';
@@ -118,6 +119,11 @@ export class Game {
     this.hud?.readPalette();
   }
 
+  /** Puts everybody's skins on their units. Only the view knows of them, the simulation never does. */
+  dress(): void {
+    for (const p of this.world.players) this.view.wear?.(p.id, p.id === this.human ? mySkins() : {});
+  }
+
   resetCamera(): void {
     const [hx, hy] = this.world.starts[this.human];
     const mid = MAP.size / 2;
@@ -202,6 +208,7 @@ export class Game {
     this.world = world;
     setPalette(world.mode, world.corners);
     this.view.setWorld(this.world);
+    this.dress();
     this.minimap.setWorld(this.world);
     this.selection.clear();
     this.selStructs.clear();

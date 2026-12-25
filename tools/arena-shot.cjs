@@ -1,10 +1,10 @@
 // Stills of the real game in its normal look, on a stepped clock so they are repeatable.
-// Usage: node tools/arena-shot.cjs <url> <outDir> [scene ...]   (env: W, H, DPR, HUD=1, RENDERER=2d, FRAMES=n for a numbered sequence, EVERY=k to draw only each k-th frame of it, MODE=teams for four pairs)
+// Usage: node tools/arena-shot.cjs <url> <outDir> [scene ...]   (env: W, H, DPR, HUD=1, RENDERER=2d, FRAMES=n for a numbered sequence, EVERY=k to draw only each k-th frame of it, MODE=teams for four pairs, WEAR=ivory,tiger,,onyx for a skin per player)
 // Start a server first: npx vite --port 5199
 const { chromium } = require('playwright');
 const fs = require('fs');
 const [url, out, ...pick] = process.argv.slice(2);
-const { W = 1920, H = 1080, DPR = 1, HUD, RENDERER = 'three', FRAMES, EVERY = 1, MODE = 'ffa' } = process.env;
+const { W = 1920, H = 1080, DPR = 1, HUD, RENDERER = 'three', FRAMES, EVERY = 1, MODE = 'ffa', WEAR } = process.env;
 
 // Helpers a scene can use: bunker(owner, col, row), build(owner, type, x, y), army(owner, n, kinds, x, y, facing), go(owner, ids, x, y), look(x, y, zoom), nuke(owner, x, y), run(ticks)
 const SCENES = {
@@ -117,6 +117,14 @@ const SCENES = {
     await p.waitForFunction((three) => window.game?.view && (!three || (window.game.view.infantry && window.game.view.siege.ready)) && !window.game.waiting, RENDERER === 'three', { timeout: 90000 });
     await p.waitForFunction(() => document.getElementById('boot').classList.contains('gone'), null, { timeout: 90000 }); // the loading screen clears only while the match runs
     await p.mouse.move(+W / 2, +H / 2); // keep the pointer off the screen edge, which scrolls the camera
+    if (WEAR) {
+      await p.evaluate(async (names) => {
+        const { loadPatterns } = await import('/src/render/three/forge/skins/dress.ts');
+        await loadPatterns();
+        const units = ['trooper', 'raider', 'brute', 'sniper', 'howitzer', 'builder'];
+        names.split(',').forEach((f, player) => window.game.view.wear(player, Object.fromEntries(units.map((u) => [u, f]))));
+      }, WEAR);
+    }
     await p.evaluate(({ setup, hud, t }) => {
       const g = window.game;
       const w = g.world;

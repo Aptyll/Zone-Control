@@ -1,4 +1,5 @@
 import { SIM_HZ, ST, SPAWN, WATCHTOWER, type UnitType } from '../config';
+import type { Skins } from '../collection/catalog';
 import type { Game } from '../game';
 import { screenShake } from '../settings/list';
 import type { SimEvent } from '../sim/entities';
@@ -41,6 +42,8 @@ export interface WorldView {
   render(game: Game, alpha: number): void;
   /** Player colors changed during a match. */
   repaint(): void;
+  /** Dresses the units of one player. Call after `setWorld`, and when the choice changes. Views without models leave it out. */
+  wear?(player: number, skins: Skins): void;
   /** Sees each simulation event first. Returns true when it draws the effect itself, so the default one is skipped. */
   onSimEvent?(ev: SimEvent, game: Game): boolean;
   /** What the last frame cost, for the frame rate display. */

@@ -60,14 +60,14 @@ export const FINISHES = {
   bronze: { plate: s('#8d7a62', 0.38, 0.75), trim: s('#2f2a26', 0.6, 0.2), cloth: s('#2e2a26', 0.85, 0), coat: { rough: 0.5, metal: 0 } },
   silver: { plate: s('#c3cad2', 0.2, 1), trim: s('#2b2f36', 0.4, 0.4), cloth: DARK_CLOTH, coat: { rough: 0.25, metal: 0.4 } },
   // patterns painted on
-  tiger: { plate: s('#6b727b', 0.45, 0.5), trim: s('#22252a', 0.6, 0), cloth: DARK_CLOTH, coat: { rough: 0.6, metal: 0 }, onPaint: { pattern: 'tiger', size: 0.8, shade: 0.85 } },
-  splinter: { plate: s('#7b838d', 0.5, 0.4), trim: s('#8b9199', 0.6, 0), cloth: DARK_CLOTH, coat: { rough: 0.7, metal: 0 }, onPaint: { pattern: 'splinter', size: 0.9, shade: 0.8 } },
-  digital: { plate: s('#7b838d', 0.5, 0.4), trim: s('#8b9199', 0.6, 0), cloth: DARK_CLOTH, coat: { rough: 0.7, metal: 0 }, onPaint: { pattern: 'digital', size: 0.9, shade: 0.85 } },
-  chevron: { plate: s('#6b727b', 0.42, 0.5), trim: s('#c9c3b2', 0.5, 0), cloth: DARK_CLOTH, coat: { rough: 0.5, metal: 0 }, onPaint: { pattern: 'chevron', size: 0.9, shade: 1 } },
-  board: { plate: s('#757c85', 0.4, 0.5), trim: s('#c9c3b2', 0.5, 0), cloth: DARK_CLOTH, coat: { rough: 0.5, metal: 0 }, onPaint: { pattern: 'board', size: 0.8, shade: 1, line: 0.3 } },
+  tiger: { plate: s('#7d776e', 0.45, 0.4), trim: s('#22252a', 0.6, 0), cloth: DARK_CLOTH, coat: { rough: 0.6, metal: 0 }, onPaint: { pattern: 'tiger', size: 0.8, shade: 0.95 } },
+  splinter: { plate: s('#80827a', 0.6, 0.15), trim: s('#5f625a', 0.7, 0), cloth: s('#3a3c38', 0.85, 0), coat: { rough: 0.75, metal: 0 }, onPaint: { pattern: 'splinter', size: 0.85, shade: 0.95 } },
+  digital: { plate: s('#93989c', 0.6, 0.15), trim: s('#3f444a', 0.6, 0), cloth: s('#55595f', 0.85, 0), coat: { rough: 0.75, metal: 0 }, onPaint: { pattern: 'digital', size: 0.8, shade: 1 } },
+  chevron: { plate: s('#757c86', 0.42, 0.5), trim: s('#dcdfe2', 0.45, 0), cloth: DARK_CLOTH, coat: { rough: 0.45, metal: 0 }, onPaint: { pattern: 'chevron', size: 1.05, shade: 0.8, line: 0.75 } },
+  board: { plate: s('#a0a3a6', 0.45, 0.1), trim: s('#2b2f36', 0.5, 0), cloth: DARK_CLOTH, coat: { rough: 0.45, metal: 0 }, onPaint: { pattern: 'board', size: 0.95, shade: 1 } },
   racer: { plate: s('#7b838d', 0.38, 0.5), trim: s('#d5d0c4', 0.4, 0), cloth: DARK_CLOTH, coat: { rough: 0.3, metal: 0.1 }, onPaint: { pattern: 'racer', size: 2, line: 1 } },
-  contour: { plate: s('#757c85', 0.45, 0.5), trim: s('#b7bcc2', 0.4, 0.5), cloth: DARK_CLOTH, coat: { rough: 0.6, metal: 0 }, onPaint: { pattern: 'contour', size: 1.1, shade: 0.8, line: 0.5 } },
-  blueprint: { plate: s('#7b838d', 0.42, 0.5), trim: s('#d8dce0', 0.5, 0), cloth: DARK_CLOTH, coat: { rough: 0.65, metal: 0 }, onPaint: { pattern: 'blueprint', size: 1, line: 0.7 } },
+  contour: { plate: s('#757c85', 0.45, 0.5), trim: s('#c4c9ce', 0.4, 0.3), cloth: DARK_CLOTH, coat: { rough: 0.6, metal: 0 }, onPaint: { pattern: 'contour', size: 1, shade: 0.9, line: 0.65 } },
+  blueprint: { plate: s('#8b939c', 0.42, 0.3), trim: s('#e2e5e8', 0.5, 0), cloth: s('#3f444c', 0.85, 0), coat: { rough: 0.65, metal: 0 }, onPaint: { pattern: 'blueprint', size: 0.9, line: 0.85 } },
   // carved, woven and inlaid
   carbon: { plate: s('#414449', 0.3, 0.2), trim: s('#b9bfc6', 0.35, 0.3), cloth: s('#747a82', 0.8, 0), coat: { rough: 0.28, metal: 0.1 }, onPlate: { pattern: 'carbon', size: 0.3, shade: 1, cut: 0.7 } },
   hive: { plate: s('#7b838d', 0.42, 0.5), trim: s('#c9c3b2', 0.5, 0), cloth: DARK_CLOTH, coat: { rough: 0.5, metal: 0.1 }, onPaint: { pattern: 'hive', size: 0.75, shade: 0.8, line: 0.35, cut: 1 }, inlay: s('#1d2025', 0.6, 0.2) },
@@ -80,6 +80,9 @@ export const FINISHES = {
 } satisfies Record<string, Finish>;
 
 export type FinishName = keyof typeof FINISHES;
+
+/** A finish by its name. Undefined for the standard look, and for names from a newer version of the game. */
+export const finishOf = (name: string | null | undefined): Finish | undefined => FINISHES[name as FinishName];
 
 /** The order is only used while the game runs, so it can change freely. Row 0 is the standard look. */
 export const FINISH_ROWS = Object.keys(FINISHES) as FinishName[];

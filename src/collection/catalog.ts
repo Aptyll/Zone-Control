@@ -8,6 +8,9 @@
 export const SKIN_UNITS = ['trooper', 'raider', 'brute', 'sniper', 'howitzer', 'builder'] as const;
 export type SkinUnit = (typeof SKIN_UNITS)[number];
 
+/** What the units of one player wear: the name of a finish per unit type. The standard look when left out. */
+export type Skins = Partial<Record<SkinUnit, string>>;
+
 /** Where a chosen item goes: the profile picture, or the look of one unit type. */
 export type Slot = 'picture' | `skin.${SkinUnit}`;
 export const SLOTS: readonly Slot[] = ['picture', ...SKIN_UNITS.map((u) => `skin.${u}` as const)];
@@ -22,6 +25,8 @@ export interface Item {
   tier: Tier;
   /** `start`: everybody has it. `crate`: it can be in a crate. */
   from: 'start' | 'crate';
+  /** For skins: the name of the finish, as in render/three/forge/skins/finishes.ts. */
+  finish?: string;
 }
 
 const picture = (id: string, name: string, tier: Tier = 'common', from: Item['from'] = 'crate'): Item => ({ id: `pic.${id}`, name, slot: 'picture', tier, from });

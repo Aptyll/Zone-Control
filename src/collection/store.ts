@@ -1,7 +1,7 @@
 import { COLLECTION } from '../config';
 import { Saved } from '../profile/saved';
 import type { MatchRecord } from '../profile/record';
-import { FIRST_PICTURE, ITEMS, SLOTS, findItem, fits, type Item, type Slot } from './catalog';
+import { FIRST_PICTURE, ITEMS, SKIN_UNITS, SLOTS, findItem, fits, type Item, type Skins, type Slot } from './catalog';
 import { rollCrate } from './crate';
 import { levelAt, payFor, type Level, type Pay } from './points';
 
@@ -59,6 +59,12 @@ export function choose(slot: Slot, id: string | null): void {
 }
 
 export const myPicture = (): string => chosen('picture') ?? FIRST_PICTURE;
+
+/** The finish every unit wears for a look, with ?wear=<finish>. */
+const tried = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('wear');
+
+/** What the player's units wear. */
+export const mySkins = (): Skins => Object.fromEntries(SKIN_UNITS.map((u) => [u, tried ?? findItem(chosen(`skin.${u}`))?.finish]));
 
 export const playerLevel = (): Level => levelAt(saved.value.points);
 
