@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { COACH, MODES, ST, UT, type UnitType } from '../src/config';
 import type { SimEvent, Unit } from '../src/sim/entities';
 import { World } from '../src/sim/world';
+import { withKeys } from '../src/settings/keys';
 import { FightWatch, type Loss } from '../src/ui/coach';
 
 // The player is 0 with partner 1. Player 2 is an enemy, and so is 4, from another team.
@@ -26,6 +27,14 @@ const squad = (w: World, owner: number, n: number, x: number, y: number, type: U
 
 const charge = (w: World, units: Unit[], x: number, y: number) => w.issue({ t: 'move', player: units[0].owner, units: units.map((u) => u.id), x, y, attack: true });
 
+/** A heading and one line, so it can be read in a fight. Every explanation in these tests goes through here. */
+function brief(loss: Loss): Loss {
+  const [what, why] = withKeys(loss.text).split('</strong>').map((t) => t.replace(/<[^>]+>/g, '').trim());
+  expect(what.length, what).toBeLessThanOrEqual(56);
+  expect(why.length, why).toBeLessThanOrEqual(66);
+  return loss;
+}
+
 /** Plays on and collects what is said about the fights. */
 function follow(w: World, seconds: number, f = new FightWatch(0, name)): Loss[] {
   const said: Loss[] = [];
@@ -34,7 +43,7 @@ function follow(w: World, seconds: number, f = new FightWatch(0, name)): Loss[] 
     for (const e of w.events) f.onEvent(e, w);
     w.events.length = 0;
     const loss = f.update(w);
-    if (loss) said.push(loss);
+    if (loss) said.push(brief(loss));
   }
   return said;
 }
@@ -64,11 +73,11 @@ function witness(w: World, kill: () => void): Loss | null {
     loss = f.update(w);
     w.tick++;
   }
-  return loss;
+  return loss && brief(loss);
 }
 const report = (w: World, kill: () => void): string | null => witness(w, kill)?.text ?? null;
 
-/** The two numbers in "About 24 enemies were shooting at the same time, but only 13 on your side". */
+/** The two numbers in "About 24 against 13": how many were shooting at the same time. */
 const guns = (text: string) => [...text.matchAll(/<b>(\d+)<\/b>/g)].map((m) => Number(m[1]));
 
 /** A shot of player 2 that lands beside the squad at (70, 100). */
@@ -111,7 +120,7 @@ describe('why a fight was lost', () => {
   it('counts how many were shooting at the same time when there were more enemies', () => {
     const w = board();
     const [text, ...more] = battle(w, squad(w, 0, 20, X, Y), squad(w, 2, 34, FAR, Y));
-    expect(text).toMatch(/^<strong>You lost 20 soldiers<\/strong> About .* were shooting at the same time, but only .* on your side\. Wait until your army is full/);
+    expect(text).toMatch(/^<strong>You lost 20 soldiers<\/strong> About .* against .*\. Wait until your army is full/);
     const [foes, ours] = guns(text);
     expect(foes).toBeGreaterThan(ours * COACH.clear);
     expect(foes).toBeLessThanOrEqual(34);
@@ -121,7 +130,7 @@ describe('why a fight was lost', () => {
   it('never tells a full army to come back with a full army', () => {
     const w = board();
     const alone = battle(w, squad(w, 0, 46, X, Y), squad(w, 2, 80, FAR + 8, Y))[0];
-    expect(alone).toContain(`Attack together with ${PARTNER}`);
+    expect(alone).toContain(`call <b>${PARTNER}</b> to help`);
     expect(alone).not.toMatch(/until your army is full/);
     const v = board();
     const ours = [...squad(v, 0, 46, X, Y), ...squad(v, 1, 34, X + 12, Y)];
@@ -131,20 +140,20 @@ describe('why a fight was lost', () => {
 
   it('names stronger soldiers: their kind, elites or upgrades, whichever matters most', () => {
     const w = board();
-    expect(battle(w, squad(w, 0, 20, X, Y), squad(w, 2, 20, FAR, Y, UT.Brute))[0]).toMatch(new RegExp(`10 of ${FOE}'s Brutes fight like 1[2-4] of your Troopers.*Brute symbol`));
+    expect(battle(w, squad(w, 0, 20, X, Y), squad(w, 2, 20, FAR, Y, UT.Brute))[0]).toMatch(new RegExp(`${FOE}'s Brutes beat your Troopers<.*10 of them match <b>1[2-4]</b> of yours.*Brute</b> tile`));
     const v = board();
-    expect(battle(v, squad(v, 0, 20, X, Y), squad(v, 2, 20, FAR, Y, UT.Trooper, true))[0]).toMatch(new RegExp(`10 of ${FOE}'s elite Troopers fight like 1[2-4] of your Troopers.*{elite}`));
+    expect(battle(v, squad(v, 0, 20, X, Y), squad(v, 2, 20, FAR, Y, UT.Trooper, true))[0]).toMatch(new RegExp(`${FOE}'s elite Troopers beat your Troopers<.*10 of them match <b>1[2-4]</b> of yours.*elite`));
     const u = board();
     Object.assign(u.players[2].upgrades, { weapons: 6, armor: 6 });
     (u as unknown as { recomputeDerived(p: number): void }).recomputeDerived(2);
-    expect(battle(u, squad(u, 0, 20, X, Y), squad(u, 2, 20, FAR, Y))[0]).toMatch(new RegExp(`10 of ${FOE}'s Troopers fight like 1[2-4] of yours, thanks to upgrades.*{upgrades}`));
+    expect(battle(u, squad(u, 0, 20, X, Y), squad(u, 2, 20, FAR, Y))[0]).toMatch(new RegExp(`${FOE}'s Troopers beat yours<.*10 of them match <b>1[2-4]</b> of yours.*{upgrades}`));
   });
 
   it('notices soldiers that came one after another', () => {
     const w = board();
     const mine = [0, 1, 2, 3].flatMap((i) => squad(w, 0, 6, X - i * 22, Y));
     const [text] = battle(w, mine, squad(w, 2, 24, FAR, Y));
-    expect(text).toMatch(/one after another.*Gather them first/);
+    expect(text).toMatch(/one after another.*Gather first/);
     expect(guns(text)[0]).toBeLessThan(12);
   });
 
@@ -196,7 +205,7 @@ describe('why a fight was lost', () => {
     const w = board();
     const ours = squad(w, 0, 14, 70, 100);
     const theirs = squad(w, 2, 14, 74, 106);
-    expect(report(w, () => ours.forEach((u, i) => { w.killUnit(u, 2); w.killUnit(theirs[i], 0); }))).toContain('14 enemies died too');
+    expect(report(w, () => ours.forEach((u, i) => { w.killUnit(u, 2); w.killUnit(theirs[i], 0); }))).toContain('You lost 14 soldiers, they lost 14');
   });
 
   it('says nothing about a small fight or one that was won, also when the partner did the killing', () => {
@@ -210,7 +219,7 @@ describe('why a fight was lost', () => {
     squad(u, 0, 14, X - 40, Y); // the rest of the army is not in this fight
     charge(u, squad(u, 1, 30, X - 12, Y, UT.Sniper), FAR, Y);
     const said = battle(u, front, squad(u, 2, 24, FAR, Y));
-    expect(said.filter((t) => !t.includes('enemies died too'))).toEqual([]);
+    expect(said.filter((t) => !t.includes('An even fight'))).toEqual([]);
   });
 
   it('says the same thing only a few times in a match', () => {

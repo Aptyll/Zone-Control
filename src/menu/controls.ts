@@ -34,7 +34,7 @@ const MORE: Array<[keys: string, does: string]> = [
   ['{army} {army}', 'Jump there. Again: the next place'],
   ['<b>Double-click</b>', 'Everyone of that kind in view'],
   ['<b>Right-click</b> your bunker', 'Go inside and shoot from there'],
-  ['<b>Window edge</b>, small map', 'Move the camera'],
+  ['<b>Window edge</b>, minimap', 'Move the camera'],
   [`<kbd>${ALT}</kbd> and a click`, 'Show your partner where'],
 ];
 

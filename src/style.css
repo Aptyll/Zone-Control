@@ -411,9 +411,9 @@ button:disabled { opacity: 0.45; cursor: default; }
 #hud .slab > kbd.next { left: var(--half); top: var(--half); padding: 4px 6px 3px 7px; }
 #hud kbd.spent { color: #77818c; border-color: #2b3138; }
 @keyframes nextKey { to { background: #8d98a5; border-color: #8d98a5; } }
-/* what it talks about when that is no key, like the supply: it breathes */
+/* what it talks about when that is no key, like the supply: a pale plate comes up behind it three times. It must never get fainter itself */
 .tip-glow { animation: tipGlow 1s ease-in-out 6 alternate; }
-@keyframes tipGlow { from { opacity: 1; } to { opacity: 0.25; } }
+@keyframes tipGlow { to { background: #dee6f03d; box-shadow: 0 0 0 6px #dee6f03d; } }
 .goal-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 12px 0 8px; }
 .goal-card { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--key); border: 1px solid var(--seam); border-radius: 3px; text-align: left; font-size: 17px; line-height: 1.3; text-wrap: balance; }
 .goal-card p { margin: 0; }

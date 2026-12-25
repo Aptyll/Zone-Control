@@ -11,8 +11,9 @@
 .sb-row { display: flex; justify-content: space-between; gap: 10px; color: var(--c); text-shadow: var(--legible); }
 /* a long name is cut, but not the shadow around it */
 .sb-row span { margin: -8px 0 -8px -9px; padding: 8px 0 8px 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* a corner is no player: it has no color, and keeps its look when another of its two leads */
-.sb-row.sb-team { color: #d3dbe4; }
+/* a corner is no player: it has no color, and keeps its look when another of its two leads. The player's own is white, the others step back */
+.sb-row.sb-team { color: #a3adb8; }
+.team.own .sb-row.sb-team { color: #fff; }
 .sb-row b { font-variant-numeric: tabular-nums; }
 .team.pair .sb-row:not(.sb-team) { padding-left: 14px; font-weight: 600; }
 .team.pair .sb-row:not(.sb-team, .me) b { font-weight: 600; }

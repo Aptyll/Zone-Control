@@ -933,7 +933,7 @@ export const TIPS = {
   tries: 2, // a tip that stops being true before anybody could read it comes back this often in a match, and then lets it be
   symbolRadius: 7, // how close to the middle of a tile the mouse has to be, in world units
   pingEvery: 1.2, // real seconds between two flashes on the minimap...
-  pingFor: 9, // ...for this long
+  pingLater: 3, // ...and once the tip was read. Its words say that something flashes, so it does as long as they are there
   /** Warn about building where this many enemies are this close. */
   dangerRadius: 32,
   dangerUnits: 5,
