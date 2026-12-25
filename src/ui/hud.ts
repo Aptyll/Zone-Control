@@ -9,16 +9,17 @@ import { keyFor, keyLabel, onKeysChange, withKeys } from '../settings/keys';
 import { teamColors, tips as tipsSetting } from '../settings/list';
 import { customRows } from '../settings/rows';
 import { SettingsScreen } from '../settings/screen';
-import { applyUiScale, uiScale } from '../settings/uiScale';
+import { applyUiScale } from '../settings/uiScale';
 import { MatchMenu } from '../menu/match';
 import { Menu } from '../menu/menu';
 import { mountParts } from '../menu/pages';
 import { tutorialDone } from '../tutorial';
+import { OrderButtons } from './buttons';
 import { CommandCard, type Cell } from './card';
 import { matchLesson } from './coach';
 import { fmtTime } from './format';
 import { HoverCard, placementWarning } from './hover';
-import { RESOURCE_ICONS, cardIcon, icon, type IconName } from './icons';
+import { RESOURCE_ICONS, icon, type IconName } from './icons';
 import { preloadPortraits } from './portraits';
 import { STRUCT_ICONS, SelectionPanel } from './selection';
 import { GroupTabs, type GroupId } from './tabs';
@@ -28,6 +29,7 @@ import { Scoreboard } from './scoreboard';
 import { TeamHud } from '../team/hud';
 import { SIGNAL_WORDS } from '../team/signals';
 import { TipEngine, forgetTips } from './tips';
+import { Tooltip } from './tooltip';
 
 type NoticeKind = 'info' | 'good' | 'warn' | 'bad' | 'big';
 
@@ -55,19 +57,18 @@ export class Hud {
   private glowing: Element[] = [];
   private towerMine = false;
   private noticeKeys = new Map<string, number>();
-  private lastCardKey = '';
   /** The player did something that changes the console: redraw it in this frame, not at the next tenth of a second. */
   private stale = false;
   private shownMinerals = 0;
   private marks: Marks;
   private card!: CommandCard;
+  private buttons!: OrderButtons;
   private selection!: SelectionPanel;
   private tabs!: GroupTabs;
   settings!: SettingsScreen;
   menu!: Menu;
   /** The menu over a match, on Esc. */
   match!: MatchMenu;
-  private cells: Cell[] = [];
   board!: Scoreboard;
   team!: TeamHud;
   private icons: Record<string, HTMLCanvasElement> = {};
@@ -75,7 +76,7 @@ export class Hud {
   /** Cleans up what other modules put on the end screen. */
   private stopEnd = (): void => {};
   private elimShown = false;
-  private tooltip!: HTMLElement;
+  private tooltip!: Tooltip;
   lobby!: Lobby;
   difficulty: Difficulty = 'normal';
   mode: Mode = 'teams';
@@ -110,7 +111,7 @@ export class Hud {
       <div id="notices"></div>
       <div id="hint" class="panel hidden"><div id="hint-text"></div><button id="hint-close" class="icon-btn" data-tip="Got it">✕</button><button id="hint-off" class="link-btn">Turn off tips</button></div>
       <div id="selpanel" class="panel"></div>
-      <div id="cmdcard" class="panel"></div>
+      <div id="cmdcard" data-tips></div>
       <div id="modebar" class="hidden"></div>
       <div id="overlay" class="hidden"></div>
       <div id="tooltip" class="hidden"></div>
@@ -118,19 +119,18 @@ export class Hud {
     for (const id of ['clock', 'minerals', 'supply', 'tabs', 'groups', 'notices', 'hint', 'hint-text', 'selpanel', 'cmdcard', 'overlay', 'modebar']) {
       this.el[id] = document.getElementById(id)!;
     }
-    this.tooltip = document.getElementById('tooltip')!;
+    this.tooltip = new Tooltip(document.getElementById('tooltip')!);
     document.getElementById('hint-close')!.addEventListener('click', () => this.tips.dismiss());
     document.getElementById('hint-off')!.addEventListener('click', () => tipsSetting.set(false));
     this.hover = new HoverCard(this.g, this.tooltip, () => tipsSetting.value && this.g.playing && !this.g.paused && !this.g.scenario);
     this.board = new Scoreboard(this.g, r, (i) => this.playerName(i));
     this.team = new TeamHud(this.g, r);
     this.settings = new SettingsScreen(r, {
-      onOpen: () => this.tooltip.classList.add('hidden'),
+      onOpen: () => this.tooltip.hide(),
       onClose: () => this.match.refresh(),
     }, customRows(this.g));
     onKeysChange(() => {
       this.selection.reset();
-      this.lastCardKey = '';
       this.el['hint-text'].dataset.id = '';
     });
     const plate = document.getElementById('console')!;
@@ -148,52 +148,16 @@ export class Hud {
       if (e.button === 0 && type) this.g.narrow({ type: +type as UnitType }, e.shiftKey);
       else if (e.button === 0 && struct) this.g.narrow({ struct: +struct }, e.shiftKey);
     });
-    // pointerdown, so a redraw between press and release never swallows a click
-    this.el.cmdcard.addEventListener('pointerdown', (e) => {
-      const who = (e.target as HTMLElement).closest<HTMLElement>('[data-whose]');
-      if (who) {
-        this.g.upgradesFor = Number(who.dataset.whose);
-        this.g.audio?.click();
-        this.renderCard();
-        return;
-      }
-      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-cell]');
-      const c = b && this.cells[Number(b.dataset.cell)];
-      if (!c) return;
-      e.preventDefault();
-      if (e.button === 2) {
-        c.auto?.toggle();
-        this.g.audio?.click();
-      } else this.press(c);
-      this.renderConsole();
+    this.buttons = new OrderButtons(this.g, this.el.cmdcard, (i) => this.playerName(i), {
+      press: (c) => { this.press(c); this.renderConsole(); },
+      auto: (c) => { c.auto?.toggle(); this.g.audio?.click(); this.renderConsole(); },
+      whose: (p) => { this.g.upgradesFor = p; this.g.audio?.click(); this.renderConsole(); },
     });
     window.addEventListener('keydown', (e) => {
       if (e.key === 'F1') {
         e.preventDefault();
         if (!e.repeat) this.showHelp();
       }
-    });
-    // tooltips for anything with data-tip
-    document.addEventListener('mouseover', (e) => {
-      const t = (e.target as HTMLElement).closest?.('[data-tip]') as HTMLElement | null;
-      if (!t) {
-        this.tooltip.classList.add('hidden');
-        return;
-      }
-      this.tooltip.innerHTML = t.dataset.tip ?? '';
-      this.tooltip.classList.remove('hidden');
-      // the HUD can be scaled: work in its own pixels
-      const k = uiScale();
-      const at = t.getBoundingClientRect();
-      const rect = { left: at.left / k, top: at.top / k, bottom: at.bottom / k, width: at.width / k };
-      const tw = this.tooltip.offsetWidth;
-      const th = this.tooltip.offsetHeight;
-      let x = rect.left + rect.width / 2 - tw / 2;
-      let y = rect.top - th - 8;
-      if (y < 8) y = rect.bottom + 8;
-      x = Math.max(8, Math.min(window.innerWidth / k - tw - 8, x));
-      this.tooltip.style.left = `${x}px`;
-      this.tooltip.style.top = `${y}px`;
     });
     this.lobby = new Lobby(this.g, this, r);
     this.menu = new Menu(this.g, r, () => this.settings.open());
@@ -233,7 +197,6 @@ export class Hud {
     // screens that are open keep their icons: draw them again
     this.fillIcons(this.root);
     this.selection.reset();
-    this.lastCardKey = '';
   }
 
   toggleMute(): void {
@@ -380,7 +343,6 @@ export class Hud {
     this.elimShown = false;
     this.upgradesOpen = false;
     this.el.notices.innerHTML = '';
-    this.lastCardKey = '';
     this.selection.reset();
     this.tips = this.newTips();
     this.towerMine = false;
@@ -533,7 +495,7 @@ export class Hud {
   }
 
   private allCells(): Cell[] {
-    return this.upgradesOpen ? [...this.card.cells(), this.card.nukeCell(), this.card.expertCell()] : this.card.cells();
+    return this.upgradesOpen ? [...this.card.cells(), ...this.card.extras()] : this.card.cells();
   }
 
   private press(c: Cell): void {
@@ -570,34 +532,10 @@ export class Hud {
     this.el.minerals.textContent = String(this.shownMinerals);
     this.tabs.update();
     this.renderSelection();
-    this.renderCard();
+    this.buttons.update(this.card.view(), this.allCells());
     this.marks.restore();
     this.showGlow();
-  }
-
-  private renderCard(): void {
-    const minerals = this.g.world.players[this.g.focus].minerals;
-    this.cells = this.allCells();
-    const html = (c: Cell, i: number) => {
-      const poor = c.cost !== undefined && minerals < c.cost;
-      const cls = ['cmd', c.blocked ? 'blocked' : poor ? 'poor' : '', c.tone ?? '', c.auto?.on ? 'auto' : '', c.aiming ? 'aiming' : ''].join(' ');
-      const foot = c.note ?? (c.cost !== undefined ? `<i class="gem"></i>${c.cost}` : '');
-      const why = c.blocked ? `<br><span class="why">${c.blocked}</span>` : '';
-      const tip = `${c.id ? '' : `<b>${c.label}</b><br>`}${c.tip}${why}${c.auto?.on ? '<br><span class="on">Automatic is on</span>' : ''}`;
-      return `<button class="${cls}" style="grid-area:${Math.floor(c.slot / 5) + 1}/${(c.slot % 5) + 1}${c.slot === 15 ? '/auto/span 3' : c.slot === 18 ? '/auto/span 2' : ''}" data-cell="${i}" data-key="${c.key}" data-bound="${c.bound}"${c.id ? ` data-up="${c.id}"` : ''} data-tip="${tip.replace(/"/g, '&quot;')}">
-        <kbd>${c.mouse ? icon('rightClick') : keyLabel(c.bound ?? c.key)}</kbd>${c.level !== undefined ? `<u>${c.level}</u>` : ''}${cardIcon(view, c.key, c.id)}<span>${c.label}</span><em>${foot}</em></button>`;
-    };
-    const view = this.card.view();
-    // two armies, two sets of upgrades: a switch between them
-    const both = view === 'upgrades' ? this.g.commanded.filter((p) => this.g.world.players[p].alive) : [];
-    const whose = both.length > 1 ? `<span class="whose">${both.map((p) =>
-      `<button data-whose="${p}" class="${p === this.g.focus ? 'on' : ''}" data-tip="Upgrades for ${p === this.g.human ? 'your own' : `${this.playerName(p)}'s`} soldiers and buildings"><i style="background:${TEAM[p]}"></i>${this.playerName(p)}</button>`).join('')}</span>` : '';
-    const key = `<div class="card-title">${this.card.title()}${whose}</div><div class="card-grid">${Array.from({ length: 15 }, (_, k) => (this.cells.some((c) => c.slot === k) ? '' : `<s style="grid-area:${Math.floor(k / 5) + 1}/${(k % 5) + 1}"></s>`)).join('')}${this.cells.map(html).join('')}</div>`;
-    if (key === this.lastCardKey) return;
-    this.lastCardKey = key;
-    this.el.cmdcard.dataset.view = view;
-    this.el.cmdcard.classList.toggle('hidden', view === 'none');
-    this.el.cmdcard.innerHTML = key;
+    this.tooltip.update();
   }
 
   // ------------------------------------------------------------------ selection panel
@@ -612,7 +550,6 @@ export class Hud {
 
   onSelectionChange(): void {
     this.stale = true;
-    this.lastCardKey = '';
     if (!this.card) return;
     this.card.confirmDestroy = false;
     if (this.g.selection.size || this.g.selStructs.size) this.upgradesOpen = false;

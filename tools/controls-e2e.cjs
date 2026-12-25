@@ -2,10 +2,10 @@
 // Usage: NODE_PATH=$(npm root -g) node tools/controls-e2e.cjs [url] [part ...]
 //   Parts: orders, select, groups, signals, partner, camera, speed. Without one, all of them run. Add ?renderer=three or ?renderer=2d to the url to pick the look.
 const { chromium } = require('playwright');
+const gameUrl = require('./game-url.cjs');
 
 const args = process.argv.slice(2);
-const base = args[0]?.startsWith('http') ? args.shift() : 'http://localhost:5173/';
-const url = new URL(base);
+const url = new URL(gameUrl(args[0]?.startsWith('http') ? args.shift() : undefined));
 url.searchParams.set('autostart', 'normal');
 url.searchParams.set('nofog', '');
 
@@ -231,7 +231,7 @@ const PARTS = {
     });
     await page.waitForTimeout(1200); s = await line();
     check('it says whom they fight', s.shown === 'mate on' && /^Aqua1\dFighting \w+$/.test(s.text), s);
-    await page.hover('.mate-line'); await page.waitForTimeout(80); s = await line();
+    await page.hover('.mate-line'); await page.waitForTimeout(300); s = await line(); // the first tooltip waits a moment
     check('the mouse on it shows both partners side by side', /You.*Aqua.*Soldiers.*Minerals/.test(s.tip), s);
     await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(80);
     const mid = await page.evaluate(() => { const b = window.game.cam.visible(); return [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]; });

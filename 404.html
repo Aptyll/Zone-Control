@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<!-- GitHub Pages shows this for every address that does not exist, at any depth, so it brings its own style and full links. -->
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Nothing here: %NAME%</title>
+  <meta name="robots" content="noindex" />
+  <script>
+    // other spellings of the game's address, such as /Play and /play/. If even /play is not there, its file is.
+    var end = location.pathname.search(/\/play\/?$/i);
+    if (end >= 0) location.replace(location.pathname.slice(0, end) + (/\/play$/.test(location.pathname) ? '/play.html' : '/play') + location.search + location.hash);
+  </script>
+  <style>
+    html { background: #050609; color: #dde3ea; font: 500 20px/1.4 Rajdhani, "Segoe UI", system-ui, sans-serif; }
+    body { display: grid; place-content: center; justify-items: center; gap: 22px; min-height: 100vh; margin: 0; padding: 24px; box-sizing: border-box; text-align: center; }
+    h1, p { margin: 0; }
+    h1 { font-size: 40px; line-height: 1.1; }
+    p { color: #b3bcc7; }
+    a { padding: 13px 40px 14px; background: #38b6ff; color: #0b0e13; font-weight: 700; font-size: 24px; text-decoration: none; clip-path: polygon(11px 0, calc(100% - 11px) 0, 100% 11px, 100% calc(100% - 11px), calc(100% - 11px) 100%, 11px 100%, 0 calc(100% - 11px), 0 11px); }
+  </style>
+</head>
+<body>
+  <h1>Nothing stands on this tile</h1>
+  <p>This address does not exist. The game does.</p>
+  <a href="%SITE%">Go to %NAME%</a>
+</body>
+</html>

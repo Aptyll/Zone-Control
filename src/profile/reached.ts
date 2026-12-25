@@ -2,7 +2,7 @@ import { onTutorialDone, tutorialDone } from '../tutorial';
 import { object } from './clean';
 import { allMatches, matchDetails, onMatchSaved } from './matches';
 import { MILESTONES, broughtBy, findMilestone, type Milestone } from './milestones';
-import { Saved, recall } from './saved';
+import { Saved, keep, recall } from './saved';
 
 /** Which milestones the player has reached. They stay reached when the match is no longer in the history. */
 export interface Reached {
@@ -15,6 +15,7 @@ export interface Reached {
 type Data = Readonly<Record<string, Reached>>;
 
 const KEY = 'zc-milestones';
+const CHECKED = 'zc-milestones-checked';
 const MOST = 500; // in a file that somebody made to do harm
 
 /** Milestones that this version does not know stay: they come from a newer one. */
@@ -72,17 +73,30 @@ function replay(): Data {
 /** `at` is 0 when it was some time before. */
 const reachTutorial = (at: number): void => reach({ tutorial: { at, match: '' } });
 
+/** The newest match and all goals, as they are now. While that stays the same, the history holds nothing new. */
+function stamp(): string {
+  const [newest] = allMatches();
+  return JSON.stringify([newest?.id, newest?.result, ...MILESTONES.map((x) => x.goal)]);
+}
+
+const checked = (): void => void keep(CHECKED, stamp());
+
+/** Finds what the history holds and nobody has noticed yet. */
+function catchUp(): void {
+  if (tutorialDone()) reachTutorial(0);
+  reach(replay());
+  checked();
+}
+
 /** Call once when the game starts. From then on every match counts. */
 export function startMilestones(): void {
-  if (recall(KEY) === null) { // perhaps somebody who played before there were milestones
-    saved.update((now) => now);
-    if (tutorialDone()) reachTutorial(0);
-    reach(replay());
-  }
+  // The first time, after a goal is new or changed, or after a match in a tab that still had an older version of the game.
+  if (recall(CHECKED) !== stamp()) catchUp();
   onTutorialDone(() => reachTutorial(Date.now()));
   onMatchSaved((m) => {
     const brought = broughtBy(allMatches(), () => matchDetails(m.id));
     reach(Object.fromEntries(brought.map((x) => [x.id, { at: m.at, match: m.id }])));
+    checked();
   });
 }
 
@@ -94,6 +108,5 @@ export function takeMilestones(data: unknown): void {
   const there = clean(data);
   const first = (a: Reached, b: Reached | undefined) => (!b || (a.at && (!b.at || a.at <= b.at)) ? a : b);
   saved.update((here) => ({ ...there, ...Object.fromEntries(Object.entries(here).map(([id, r]) => [id, first(r, there[id])])) }));
-  if (tutorialDone()) reachTutorial(0);
-  reach(replay());
+  catchUp();
 }

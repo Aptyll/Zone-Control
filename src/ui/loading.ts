@@ -12,7 +12,7 @@ const TIPS = [
 const TIP_SECONDS = 4;
 
 /**
- * The loading screen. Its markup and style are in index.html, so it is on screen before any script has loaded.
+ * The loading screen. Its markup and style are in play.html, so it is on screen before any script has loaded.
  * The board in it fills from the outer ring to the center as the unit models arrive.
  */
 export class LoadingScreen {

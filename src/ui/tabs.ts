@@ -3,7 +3,7 @@ import type { Game } from '../game';
 import { underFire } from '../input/groups';
 import { OWN_GROUPS, keyFor, keyLabel } from '../settings/keys';
 import { Order } from '../sim/entities';
-import { fillBar, text } from './parts';
+import { fillBar, markup, text } from './parts';
 import './tabs.css';
 
 /** Health below this share is worth a line. */
@@ -89,11 +89,7 @@ export class GroupTabs {
     e.classList.toggle('on', on);
     if (e.dataset.mood !== mood) e.dataset.mood = mood;
     text(e.firstElementChild, key);
-    const number = e.querySelector('b')!;
-    if (number.dataset.is !== count + more) {
-      number.dataset.is = count + more;
-      number.innerHTML = count + (more && `<small>${more}</small>`);
-    }
+    markup(e.querySelector('b')!, count + (more && `<small>${more}</small>`));
     e.querySelector('.bar')!.classList.toggle('hidden', !line);
     if (line) fillBar(e, line.share, line.level);
     const full = tip + (why && `<br><span class="why">${why}</span>`);

@@ -20,9 +20,10 @@ function run(w: World, seconds: number): void {
 describe('things found by random play', () => {
   it('a shot at a dead soldier never hits the next one to spawn', () => {
     const w = quietWorld();
-    const shooter = w.spawnUnit(0, UT.Trooper, 60, 100)!;
+    const shooter = w.spawnUnit(0, UT.Brute, 60, 100)!; // the only soldier whose shots take time to arrive
     const victim = w.spawnUnit(1, UT.Trooper, 71, 100)!;
-    while (!w.projectiles.some((p) => p.alive)) w.step();
+    for (let i = 0; i < 5 * SIM_HZ && !w.projectiles.some((p) => p.alive); i++) w.step();
+    expect(w.projectiles.some((p) => p.alive)).toBe(true);
     const id = victim.id;
     w.killUnit(victim, -1);
     const next = w.spawnUnit(0, UT.Trooper, 62, 100)!; // one of the shooter's own

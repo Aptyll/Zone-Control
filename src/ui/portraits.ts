@@ -1,27 +1,38 @@
-import { UT, type UnitType } from '../config';
+import { ST, UT, type StructType, type UnitType } from '../config';
 import { forgeUrl } from '../render/three/forge/files';
 
-/** Rendered from our own models by art/forge/units/portrait.py. */
-const FILES: Record<UnitType, string> = {
-  [UT.Trooper]: 'trooper', [UT.Raider]: 'raider', [UT.Brute]: 'brute', [UT.Sniper]: 'sniper', [UT.Builder]: 'builder',
-  [UT.Howitzer]: 'howitzer',
+/** Rendered from our own models by the portrait.py in art/forge/units and in art/forge/buildings. */
+const FOLDERS = {
+  trooper: 'units', raider: 'units', brute: 'units', sniper: 'units', builder: 'units', howitzer: 'units',
+  bunker: 'buildings', elite: 'buildings', depot: 'buildings', sensor: 'buildings', shield: 'buildings', turret: 'buildings',
+} as const;
+export type PictureName = keyof typeof FOLDERS;
+
+const UNITS: Record<UnitType, PictureName> = {
+  [UT.Trooper]: 'trooper', [UT.Raider]: 'raider', [UT.Brute]: 'brute', [UT.Sniper]: 'sniper', [UT.Builder]: 'builder', [UT.Howitzer]: 'howitzer',
 };
+const STRUCTS: Record<StructType, PictureName> = {
+  [ST.Bunker]: 'bunker', [ST.Depot]: 'depot', [ST.Sensor]: 'sensor', [ST.Shield]: 'shield', [ST.Turret]: 'turret', [ST.GunSite]: 'howitzer',
+};
+export const unitPicture = (type: UnitType): PictureName => UNITS[type];
+export const structPicture = (type: StructType, elite = false): PictureName => (elite && type === ST.Bunker ? 'elite' : STRUCTS[type]);
+
 const sheets = new Map<string, Promise<HTMLImageElement>>();
 const painted = new Map<string, HTMLCanvasElement>();
 
-function sheet(file: string): Promise<HTMLImageElement> {
-  let p = sheets.get(file);
+function sheet(name: PictureName): Promise<HTMLImageElement> {
+  let p = sheets.get(name);
   if (!p) {
     const img = new Image();
-    img.src = forgeUrl(`units/portraits/${file}.webp`);
+    img.src = forgeUrl(`${FOLDERS[name]}/portraits/${name}.webp`);
     p = img.decode().then(() => img);
-    sheets.set(file, p);
-    p.catch(() => sheets.delete(file)); // try again next time it is needed
+    sheets.set(name, p);
+    p.catch(() => sheets.delete(name)); // try again next time it is needed
   }
   return p;
 }
 
-/** The sheet holds the unit in neutral paint on the left and, on the right, how much each pixel takes the player color. */
+/** The sheet holds the picture in neutral paint on the left and, on the right, how much each pixel takes the player color. */
 function paint(img: HTMLImageElement, color: string): HTMLCanvasElement {
   const s = img.height;
   const c = document.createElement('canvas');
@@ -46,25 +57,24 @@ function paint(img: HTMLImageElement, color: string): HTMLCanvasElement {
 
 /** Loads every sheet ahead of time, so the first selection already shows its picture. */
 export function preloadPortraits(): void {
-  for (const f of Object.values(FILES)) void sheet(f).catch(() => {});
+  for (const name of Object.keys(FOLDERS) as PictureName[]) void sheet(name).catch(() => {});
 }
 
-/** A unit's picture in a player color, `size` CSS pixels square. It is empty until its file has loaded. */
-export function portrait(type: UnitType, color: string, size: number): HTMLCanvasElement {
+/** A picture in a player color, `size` CSS pixels square. It is empty until its file has loaded. */
+export function picture(name: PictureName, color: string, size: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = c.height = Math.round(size * Math.min(3, window.devicePixelRatio || 1));
   c.style.width = c.style.height = `${size}px`;
-  const file = FILES[type];
   const draw = (src: HTMLCanvasElement) => {
     const g = c.getContext('2d')!;
     g.imageSmoothingQuality = 'high';
     g.drawImage(src, 0, 0, c.width, c.height);
   };
-  const key = `${file}${color}`;
+  const key = `${name}${color}`;
   const ready = painted.get(key);
   if (ready) draw(ready);
   else {
-    void sheet(file).then((img) => {
+    void sheet(name).then((img) => {
       const p = painted.get(key) ?? paint(img, color);
       painted.set(key, p);
       draw(p);
@@ -72,3 +82,5 @@ export function portrait(type: UnitType, color: string, size: number): HTMLCanva
   }
   return c;
 }
+
+export const portrait = (type: UnitType, color: string, size: number): HTMLCanvasElement => picture(UNITS[type], color, size);
