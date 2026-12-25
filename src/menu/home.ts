@@ -2,6 +2,7 @@ import { BRAND } from '../brand';
 import type { Difficulty, Mode } from '../config';
 import type { Game } from '../game';
 import { startTutorial, tutorialDone } from '../tutorial';
+import { markChoice } from '../ui/choice';
 import { boardPicture } from './board';
 import { addPage, mountParts } from './pages';
 
@@ -76,7 +77,7 @@ addPage({
         <div class="home-go"><button id="start-btn" class="big-btn">Play</button>${hud.lobby.entry()}</div>
         ${tutorialDone() ? '' : '<p class="home-note">Not sure how it works? <button id="tut-btn" class="link-btn">Play the 3 minute tutorial</button></p>'}</div>
         <div class="home-side"></div>`;
-      const mark = () => host.querySelectorAll<HTMLElement>('.picks button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.m === hud.mode || b.dataset.d === hud.difficulty)));
+      const mark = () => host.querySelectorAll<HTMLElement>('.picks button').forEach((b) => markChoice(b, b.dataset.m === hud.mode || b.dataset.d === hud.difficulty));
       host.querySelectorAll<HTMLElement>('.picks button').forEach((b) => b.addEventListener('click', () => {
         if (b.dataset.m) hud.mode = b.dataset.m as Mode;
         else hud.difficulty = b.dataset.d as Difficulty;

@@ -24,6 +24,7 @@ import { preloadPortraits } from './portraits';
 import { STRUCT_ICONS, SelectionPanel } from './selection';
 import { GroupTabs, type GroupId } from './tabs';
 import { Lobby } from './lobby';
+import { forgetRead } from './learned';
 import { Marks } from './marks';
 import { News, OrderPrompt, aboutBuilding, aboutPlayer, sign, type About, type NoticeKind, type Prompt } from './news';
 import { Scoreboard } from './scoreboard';
@@ -38,6 +39,8 @@ const LINE_ICONS: Record<string, IconName> = {
   ...Object.fromEntries(Object.entries(STRUCT_ICONS).map(([type, name]) => [`s${type}`, name])),
 };
 
+/** Somebody has to hold the watchtower this many real seconds before it is news. In a fight it changes hands all the time. */
+const TOWER_SETTLED = 3;
 /** News with a key waits this many milliseconds before it is told again. */
 const NOTICE_QUIET = 8000;
 
@@ -54,6 +57,7 @@ export class Hud {
   private tipShown: TipEngine['current'] = null;
   private glowing: Element[] = [];
   private towerMine = false;
+  private towerFor = 0;
   private noticeKeys = new Map<string, number>();
   private news!: News;
   private prompt!: OrderPrompt;
@@ -127,7 +131,7 @@ export class Hud {
     this.tooltip = new Tooltip(document.getElementById('tooltip')!);
     document.getElementById('hint-close')!.addEventListener('click', () => this.tips.dismiss());
     document.getElementById('hint-off')!.addEventListener('click', () => tipsSetting.set(false));
-    this.hover = new HoverCard(this.g, this.tooltip, () => tipsSetting.value && this.g.playing && !this.g.paused && !this.g.scenario);
+    this.hover = new HoverCard(this.g, this.tooltip, this.el.hint, () => tipsSetting.value && this.g.playing && !this.g.paused && !this.g.scenario);
     this.board = new Scoreboard(this.g, r, (i) => this.playerName(i));
     this.team = new TeamHud(this.g, r);
     this.settings = new SettingsScreen(r, {
@@ -150,7 +154,7 @@ export class Hud {
       this.console = this.g.cam.covered = plate.offsetHeight * scale;
       this.g.cam.clamp();
     });
-    quality.onLowered = () => this.notice('Graphics lowered to keep the match smooth. You can change this in the settings', 'info');
+    quality.onLowered = () => this.notice('Graphics lowered to keep the match smooth. You can change this in the settings', 'info', { face: sign('settings', '#c3ccd6') });
     this.card = new CommandCard(this.g, () => this.upgradesOpen, (msg) => this.answer(msg));
     this.selection = new SelectionPanel(this.g, this.el.selpanel, () => this.upgradesOpen, (e) => this.fillIcons(e));
     this.tabs = new GroupTabs(this.g, this.el.tabs, this.el.groups, () => this.group(), (id, e) => this.g.input.group(id, e), (e) => this.fillIcons(e));
@@ -175,7 +179,7 @@ export class Hud {
     this.menu = new Menu(this.g, r, this.settings);
     this.match = new MatchMenu(this.g, r, () => {
       forgetTips();
-      OrderPrompt.forget();
+      forgetRead();
       tipsSetting.set(true);
       this.tips = this.newTips(false);
     });
@@ -325,9 +329,21 @@ export class Hud {
     this.selection.reset();
     this.tips = this.newTips();
     this.towerMine = false;
+    this.towerFor = 0;
     this.onSelectionChange();
     const partners = this.g.world.partners(this.g.human);
     if (partners.length && !tipsSetting.value) this.notice(`${partners.map((p) => this.playerName(p.id)).join(' and ')} fights beside you. You see what your partner sees`, 'good', { face: aboutPlayer(partners[0].id) });
+  }
+
+  /** Enter presses the one big button of the menu or the results, unless Tab has picked another one. */
+  confirm(): boolean {
+    const now = document.activeElement;
+    if (now && now !== document.body && now.getAttribute('role') !== 'radio') return false;
+    // online, Enter is the chat's on the end screen
+    const screen = this.menu.isOpen ? '#menu main' : this.end.isOpen && !this.g.online ? '#overlay' : '';
+    const button = screen && document.querySelector<HTMLElement>(`${screen} .big-btn`);
+    if (button) button.click();
+    return !!button;
   }
 
   closeOverlays(): boolean {
@@ -362,6 +378,11 @@ export class Hud {
     const at = this.news.call;
     if (at) this.g.cam.look(at.x, at.y);
     return !!at;
+  }
+
+  /** How far down the news reaches, in HUD pixels. */
+  get newsReach(): number {
+    return this.news.reach;
   }
 
   /** Why what the player just tried did not work, or what to do instead. It stands above the console, where they clicked. */
@@ -414,12 +435,13 @@ export class Hud {
   }
 
   /** Tells the player when their side takes or loses the tower in the middle. */
-  private updateTower(): void {
-    const w = this.g.world;
-    const mine = !!w.fog.towerHolders[this.g.human];
-    if (mine === this.towerMine) return;
+  private updateTower(dt: number): void {
+    const mine = !!this.g.world.fog.towerHolders[this.g.human];
+    this.towerFor = mine === this.towerMine ? 0 : this.towerFor + dt;
+    if (this.towerFor < TOWER_SETTLED) return;
+    this.towerFor = 0;
     this.towerMine = mine;
-    this.notice(mine ? 'You hold the watchtower: you see the whole center' : 'You lost the watchtower', mine ? 'good' : 'info', { key: 'tower', face: sign('tower', mine ? TEAM[this.g.human] : '#c3ccd6') });
+    this.notice(mine ? 'You hold the watchtower: you see the whole center' : 'You lost the watchtower', mine ? 'good' : 'info', { face: sign('tower', mine ? TEAM[this.g.human] : '#c3ccd6') });
   }
 
   onModeChange(): void {
@@ -590,7 +612,7 @@ export class Hud {
     this.renderConsole();
     this.updateTips(since);
     this.hover.update(since);
-    this.updateTower();
+    this.updateTower(since);
     this.prompt.warn(placementWarning(g));
     this.lobby.update();
   }

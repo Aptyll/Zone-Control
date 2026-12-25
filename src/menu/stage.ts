@@ -29,8 +29,8 @@ const SQUAD: Spot[] = [
   [UT.Brute, 2.7, 12.6, 1.3], [UT.Trooper, -0.2, 11.6, 1.4], [UT.Sniper, 5, 12.1, 1.15],
   [UT.Raider, 2.9, 9, 1.25], [UT.Howitzer, -5.5, 3.5, 1.7],
 ];
-/** The partner's soldiers, in front of the bunker in the distance. */
-const PARTNER: Spot[] = [[UT.Brute, 3, 11, 1.3], [UT.Trooper, 6.2, 10, 1.1], [UT.Trooper, 0.4, 12, 1.4], [UT.Raider, 5, 13, 1.2]];
+/** The partner's soldiers, in front of the bunker in the distance. Further left they would stand behind the logo. */
+const PARTNER: Spot[] = [[UT.Brute, 5.2, 11.6, 1.3], [UT.Raider, 7.6, 12.4, 1.2], [UT.Trooper, 9.3, 9.8, 1.1], [UT.Trooper, 6, 7.4, 1.4]];
 /** From above, in the 2D view: how much of the board fits into the window, and its middle as steps from the bunker. */
 const FLAT = { height: 38, right: 2, front: 2 };
 /** Every so many seconds a new soldier marches past the squad and off to the partner, until that bunker hides it. The stops are steps from the player's bunker. */

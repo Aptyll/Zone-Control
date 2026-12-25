@@ -3,15 +3,21 @@
  *
  *   npm run movement                    every scene, about three seconds
  *   npm run movement -- gap friends     only these
+ *   npm run movement -- --repeat 8      every scene eight times, each time with slightly different starts, and the average
  *
+ * A crowd is chaotic: one step more or less at the start and the last soldier arrives a second later. So compare averages.
  * To compare with an older version, run the same command there (git worktree). What the columns mean and what is
  * normal: docs/design/movement.md.
  */
 import { DT, SIM_HZ, ST, UT, type UnitType } from '../src/config';
 import { Order, type Unit } from '../src/sim/entities';
+import { Rng } from '../src/sim/rng';
 import { World } from '../src/sim/world';
 
 const ARMY: UnitType[] = [UT.Trooper, UT.Raider, UT.Trooper, UT.Brute, UT.Trooper, UT.Sniper];
+
+/** How far a soldier starts from its usual place. Nothing in the first run, up to 0.4 units in a repeat. */
+let shift = () => 0;
 
 interface Scene {
   world: World;
@@ -38,7 +44,7 @@ function board(...bunkers: Array<[number, number]>): World {
 function army(w: World, owner: number, n: number, types: UnitType[], x: number, y: number): number[] {
   return Array.from({ length: n }, (_, k) => {
     const r = 1.15 * Math.sqrt(k + 0.5);
-    return w.spawnUnit(owner, types[k % types.length], x + r * Math.cos(k * 2.4), y + r * Math.sin(k * 2.4))!.id;
+    return w.spawnUnit(owner, types[k % types.length], x + r * Math.cos(k * 2.4) + shift(), y + r * Math.sin(k * 2.4) + shift())!.id;
   });
 }
 
@@ -70,6 +76,22 @@ const SCENES: Record<string, () => Scene> = {
     s.world.issue({ t: 'move', player: 0, units: army(s.world, 0, 80, [UT.Trooper], 115, 138), x: 65, y: 138, attack: false });
     return s;
   },
+  // two squads swap sides through the smallest gap that can be built
+  swap: () => {
+    const s = walk(30, 20, [UT.Trooper], [70, 138.5], [106, 138.5], [[87.75, 133.75], [87.75, 143.25]]);
+    s.world.issue({ t: 'move', player: 0, units: army(s.world, 0, 20, [UT.Trooper], 106, 138.5), x: 70, y: 138.5, attack: false });
+    return s;
+  },
+  // four soldiers get into a bunker that 150 friends stand around
+  enter: () => {
+    const world = board([87.75, 137.75]);
+    army(world, 0, 150, [UT.Trooper], 87.75, 137.75);
+    for (let i = 0; i < 3 * SIM_HZ; i++) world.step();
+    const ids = army(world, 0, 4, [UT.Trooper], 60, 137);
+    const bunker = world.structures.find((s) => s.x === 87.75)!;
+    world.issue({ t: 'garrison', player: 0, units: ids, bunker: bunker.id });
+    return { world, army: ids, seconds: 25, goal: [bunker.x, bunker.y] };
+  },
   // soldiers come out of a bunker one after the other
   rally: () => {
     const world = board();
@@ -78,7 +100,7 @@ const SCENES: Record<string, () => Scene> = {
       world, army: ids, seconds: 50, goal: [100, 138],
       onTick: () => {
         if (world.tick % 6 || ids.length === 120) return;
-        const u = world.spawnUnit(0, ARMY[ids.length % 6], 62, 138 + (ids.length % 3))!;
+        const u = world.spawnUnit(0, ARMY[ids.length % 6], 62 + shift(), 138 + (ids.length % 3) + shift())!;
         ids.push(u.id);
         world.issue({ t: 'move', player: 0, units: [u.id], x: 100, y: 138, attack: true });
       },
@@ -114,13 +136,28 @@ interface Track {
   trail: Array<[number, number]>;
 }
 
+/** One line of the table. Times are seconds, `Infinity` for never. */
+interface Result {
+  soldiers: number;
+  straight: number;
+  half: number;
+  all: number;
+  off: number;
+  detour: number;
+  stuck: number;
+  worst: number;
+  pushed: number;
+  /** How many shoot, every four seconds. */
+  shooting: number[];
+}
+
 const mean = (list: number[]) => list.reduce((sum, v) => sum + v, 0) / (list.length || 1);
 const HALF_SECOND = SIM_HZ / 2;
 
-function run(name: string): string {
+function run(name: string): Result {
   const { world, army: ids, seconds, goal, fight, onTick } = SCENES[name]();
   const tracks = new Map<Unit, Track>();
-  const shooting: string[] = [];
+  const shooting: number[] = [];
   let pushed = 0;
   let standing = 0;
   for (let t = 1; t <= seconds * SIM_HZ; t++) {
@@ -145,31 +182,57 @@ function run(name: string): string {
         if (u.target >= 0) shooters++;
       }
     }
-    if (fight && t % (4 * SIM_HZ) === 0) shooting.push(`${shooters} at ${t / SIM_HZ} s`);
+    if (fight && t % (4 * SIM_HZ) === 0) shooting.push(shooters);
   }
   const all = [...tracks];
   const middle = [mean(all.map(([u]) => u.x)), mean(all.map(([u]) => u.y))];
   const stops = all.map(([, k]) => k.stoppedAt).sort((a, b) => a - b);
-  const seconds1 = (v: number) => (v === Infinity ? 'never' : `${v.toFixed(1)} s`);
-  const straight = mean(all.map(([, k]) => Math.hypot(goal[0] - k.startX, goal[1] - k.startY))) / mean(all.map(([u]) => world.unitSpeed(u.owner, u.type)));
-  const cells = [
-    name,
-    seconds1(straight),
-    seconds1(stops[stops.length >> 1]),
-    seconds1(stops[stops.length - 1]),
-    Math.hypot(middle[0] - goal[0], middle[1] - goal[1]).toFixed(1),
-    `+${(100 * (mean(all.map(([u, k]) => k.walked / Math.max(1, Math.hypot(u.x - k.startX, u.y - k.startY)))) - 1)).toFixed(1)}%`,
-    `${mean(all.map(([, k]) => k.stuck)).toFixed(2)} s`,
-    `${Math.max(...all.map(([, k]) => k.stuck)).toFixed(1)} s`,
-    (pushed / (standing || 1)).toFixed(2),
-  ];
-  return row(cells) + (fight ? `  shooting: ${shooting.join(', ')} of ${ids.length}` : '');
+  return {
+    soldiers: ids.length,
+    straight: mean(all.map(([, k]) => Math.hypot(goal[0] - k.startX, goal[1] - k.startY))) / mean(all.map(([u]) => world.unitSpeed(u.owner, u.type))),
+    half: stops[stops.length >> 1],
+    all: stops[stops.length - 1],
+    off: Math.hypot(middle[0] - goal[0], middle[1] - goal[1]),
+    detour: 100 * (mean(all.map(([u, k]) => k.walked / Math.max(1, Math.hypot(u.x - k.startX, u.y - k.startY)))) - 1),
+    stuck: mean(all.map(([, k]) => k.stuck)),
+    worst: Math.max(...all.map(([, k]) => k.stuck)),
+    pushed: pushed / (standing || 1),
+    shooting,
+  };
 }
 
 const row = (cells: string[]) => cells.map((c, i) => (i ? c.padStart(9) : c.padEnd(8))).join('');
 
-const wanted = process.argv.slice(2);
-const unknown = wanted.filter((n) => !SCENES[n]);
+function line(name: string, runs: Result[]): string {
+  const of = (key: Exclude<keyof Result, 'shooting'>) => mean(runs.map((r) => r[key]));
+  const time = (v: number) => (v === Infinity ? 'never' : `${v.toFixed(1)} s`);
+  const cells = [
+    name,
+    time(of('straight')),
+    time(of('half')),
+    time(of('all')),
+    of('off').toFixed(1),
+    `${of('detour') < 0 ? '' : '+'}${of('detour').toFixed(1)}%`,
+    `${of('stuck').toFixed(2)} s`,
+    `${of('worst').toFixed(1)} s`,
+    of('pushed').toFixed(2),
+  ];
+  const shooting = runs[0].shooting.map((_, i) => `${Math.round(mean(runs.map((r) => r.shooting[i])))} at ${4 * (i + 1)} s`);
+  return row(cells) + (shooting.length ? `  shooting: ${shooting.join(', ')} of ${runs[0].soldiers}` : '');
+}
+
+const args = process.argv.slice(2);
+const at = args.indexOf('--repeat');
+const repeat = at < 0 ? 1 : Number(args.splice(at, 2)[1]);
+if (!(repeat >= 1)) throw new Error('--repeat needs a number, such as --repeat 8');
+const unknown = args.filter((n) => !SCENES[n]);
 if (unknown.length) throw new Error(`no such scene: ${unknown.join(', ')}. There are ${Object.keys(SCENES).join(', ')}`);
 console.log(row(['scene', 'straight', 'half', 'all', 'off', 'detour', 'stuck', 'worst', 'pushed']));
-for (const name of wanted.length ? wanted : Object.keys(SCENES)) console.log(run(name));
+for (const name of args.length ? args : Object.keys(SCENES)) {
+  const runs = Array.from({ length: repeat }, (_, i) => {
+    const rng = new Rng(i);
+    shift = () => (i ? 0.8 * (rng.next() - 0.5) : 0);
+    return run(name);
+  });
+  console.log(line(name, runs));
+}

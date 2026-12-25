@@ -8,10 +8,17 @@
  *   idle    does nothing at all
  *   save    sends the army to the center once in a while and saves for bunkers, never buys an upgrade
  *   tips    does what the in-match tips say: attack-move, collect crystals, cheap upgrades, then bunkers
+ *
+ * With teams it also counts how often the computer partner was there: in the player's own attacks on bunkers, and when
+ * the player's bunkers were under attack. `--set` changes config values, see tools/overrides.ts; for a partner that
+ * only follows its own plans: --set AI_PARTNER.joinFrom=9999
  */
+import * as config from '../src/config';
 import { MAP, MODES, SIM_HZ, ST, STRUCT_STATS, TILE, UPGRADES, UT, type Difficulty, type Mode } from '../src/config';
 import { AIController, levelFor } from '../src/sim/ai';
+import type { Structure, Unit } from '../src/sim/entities';
 import { World } from '../src/sim/world';
+import { override } from './overrides';
 
 const arg = (name: string, def: string) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -29,6 +36,32 @@ const think = Number(arg('think', '15'));
 /** One tile further in each time, starting next to home: what a beginner reading the tile symbols would try. */
 const SITES: Array<[number, number]> = [[2, 6], [1, 5], [2, 5], [3, 6], [3, 5], [3, 4]];
 
+/** Fights at one bunker, the player's own attacks or attacks on the player, and whether the partner took part. */
+class Fights {
+  private now = new Map<number, { partner: number; until: number }>();
+  private all = 0;
+  private together = 0;
+  private fell = 0;
+
+  /** `there` says whether soldiers fight at this bunker right now, `partner` how many of the partner's are around it. */
+  see(b: Structure, there: boolean, partner: number, time: number): void {
+    let f = this.now.get(b.id);
+    if (there && !f) this.now.set(b.id, (f = { partner: 0, until: 0 }));
+    if (!f) return;
+    f.partner = Math.max(f.partner, partner);
+    if (there) f.until = time + 10;
+    if (b.alive && time < f.until) return;
+    this.now.delete(b.id);
+    this.all++;
+    if (f.partner >= 8) this.together++;
+    if (!b.alive) this.fell++;
+  }
+
+  toString(): string {
+    return `${this.all}, partner there ${this.together}, bunker fell ${this.fell}`;
+  }
+}
+
 function play(seed: number): string {
   const w = new World({ seed, humanPlayer: true, mode });
   const ais = w.players.filter((p) => p.isAI).map((p) => new AIController(p.id, levelFor(w, p.id, difficulty)));
@@ -37,6 +70,8 @@ function play(seed: number): string {
   const mark = (k: string) => (first[k] ??= +(w.time / 60).toFixed(1));
   const army = () => w.units.filter((u) => u.alive && u.owner === 0 && u.type !== UT.Builder);
   const line: string[] = [];
+  const attacks = new Fights();
+  const raids = new Fights();
   while (w.winner < 0 && w.time < maxMin * 60) {
     for (const ai of ais) ai.update(w);
     if (style !== 'idle' && me.alive && w.tick % (think * SIM_HZ) === 0 && w.tick > 0) decide();
@@ -54,7 +89,18 @@ function play(seed: number): string {
       if (e.t === 'eliminated' && e.player === 0) mark('OUT');
     }
     w.events.length = 0;
+    if (mode === 'teams' && w.tick % 10 === 0) watch();
     if (w.tick % (5 * 60 * SIM_HZ) === 0) line.push(`${Math.round(w.time / 60)}m:${me.bunkerCount}b/${army().length}u/${Math.round(me.stats.mineralsEarned)}m`);
+  }
+
+  function watch(): void {
+    const around = (b: Structure, fits: (u: Unit) => boolean) => w.units.filter((u) => u.alive && u.type !== UT.Builder && fits(u) && Math.hypot(u.x - b.x, u.y - b.y) < 32).length;
+    for (const b of w.structures) {
+      if (b.type !== ST.Bunker) continue;
+      const partner = around(b, (u) => u.owner === w.partners(0)[0].id);
+      if (b.owner === 0) raids.see(b, b.alive && w.tick - b.lastHitTick < SIM_HZ && around(b, (u) => !w.allied(u.owner, 0)) >= 8, partner, w.time);
+      else if (!w.allied(b.owner, 0)) attacks.see(b, b.alive && around(b, (u) => u.owner === 0) >= 10, partner, w.time);
+    }
   }
 
   function decide(): void {
@@ -82,8 +128,10 @@ function play(seed: number): string {
 
   const won = w.winner >= 0 && w.allied(w.winner, 0);
   const end = w.winner < 0 ? `no winner by ${maxMin}` : `${won ? 'WON' : 'lost'} at ${(w.time / 60).toFixed(1)}`;
-  return `seed ${seed}: ${end} | ${Object.entries(first).map(([k, v]) => `${k} ${v}`).join(', ')} | ${line.join(' ')} | kills ${me.stats.kills} losses ${me.stats.losses}`;
+  const team = mode === 'teams' ? ` | own attacks ${attacks} | attacks on own bunkers ${raids}` : '';
+  return `seed ${seed}: ${end} | ${Object.entries(first).map(([k, v]) => `${k} ${v}`).join(', ')} | ${line.join(' ')} | kills ${me.stats.kills} losses ${me.stats.losses}${team}`;
 }
 
+for (const change of override(config)) console.log(change);
 console.log(`${style}, ${mode} (${MODES[mode].names.length} players), ${difficulty}. Times are game minutes; divide by 1.4 for real ones.`);
 for (let g = 0; g < games; g++) console.log(play(seed0 + g));

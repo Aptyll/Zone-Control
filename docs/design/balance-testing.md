@@ -8,10 +8,10 @@
 > | How does a match unfold: army size, income, purchases, minute by minute? | `tools/pace.ts`, see [Match pace](#3-match-pace) |
 > | Does a change make the computer players better? | `tools/ai-against.ts`, new against old in the same match |
 > | Are the difficulty levels still apart? | `tools/ai-levels.ts` |
-> | What is a first match like? | `tools/beginner.ts`, a scripted beginner |
+> | What is a first match like, and is the computer partner there when it counts? | `tools/beginner.ts`, a scripted beginner |
 > | Who wins a small fight? | `tools/duel.ts` |
 >
-> `--set BLOCK.key=value` changes a number for one run in the first three. Corners are random unless you pass `--fixed`. All of them print **game** minutes, and a match is played 1.4 times faster, so 40 game minutes are about 29 real ones.
+> `--set BLOCK.key=value` changes a number for one run in the first three and in `tools/beginner.ts`. Corners are random unless you pass `--fixed`. All of them print **game** minutes, and a match is played 1.4 times faster, so 40 game minutes are about 29 real ones.
 >
 > The numbers copy the original game, so the targets below describe matches; they are not a reason to change a number without asking Noah.
 
@@ -41,6 +41,24 @@ Fights must not all begin on the same tick: units walk in an order that turns ar
 The console and the hover box say "10 of them fight like 13 of your Troopers" (`src/ui/strength.ts`). Two armies are even when each side has as much damage per second times health as the other, both added up over all its soldiers. That is Lanchester's square law, which fits because nearly everybody shoots at the same time. So one Brute is worth `sqrt((damage per second of a Brute on a Trooper x its health) / (damage per second of a Trooper on a Brute x its health))` Troopers. Extra damage, armor and the upgrades of both sides are in there. Range and speed are not.
 
 **[Measured]** 2026-12-25, 20 to 30 a side: less than 10% off for every pair of types, elite soldiers and five levels of each upgrade, with one exception. A Sniper is worth 1.3 Brutes in fights, and it says 1.1. `npx tsx tools/duel.ts --only strength` measures it again, and `tests/strength.test.ts` checks three pairs against real fights.
+
+#### What decides a real fight
+
+**[Measured]** 2026-12-25, 275 fights of computer players and 109 of a scripted beginner in team matches, each seen from one side: **how many times more soldiers one side loses is how many times more enemies were shooting at the same time, times how much better they were, squared** (`worth` in `src/ui/strength.ts`). That names the loser in 93% and 95% of them.
+
+| What you look at | Names the loser, computer players | Beginner |
+| --- | --- | --- |
+| Soldiers shooting at the same time and how good they are | 93% | 95% |
+| Only how many shoot at the same time | 81% | 83% |
+| Only how good they are | 64% | 77% |
+| How many took part in total | 46% | 58% |
+
+The last line is a coin flip because the losing side keeps sending soldiers after those who died. The sentence after a lost fight counts the first line ([onboarding.md](onboarding.md#in-match-help)). Two things to know when you use it:
+
+- Even armies differ by up to 1.2 in who shoots, by chance (`COACH.clear` is above that).
+- The better side also keeps more of its soldiers shooting, because fewer of them die. From equal armies, soldiers that are twice as good end up with about three times as many shooting (2 to the power of `COACH.snowball`). Take that part out before you blame the numbers. Snipers get even more, thanks to their range.
+
+**Why no line says who is winning right now.** It was tried with this formula. In the arena of `tools/duel.ts` it is right 92% to 98% of the time. In 1,209 fights from real matches it was right about the next three seconds in 56% to 63%, and about the rest of the fight in half of them, because soldiers keep arriving. A display that is wrong half of the time is worse than none. The interface says what is certain instead: how strong one soldier is, and after a fight why it was lost. All of this comes from computer players and scripts, not from people.
 
 ### 2. Full matches (slower, run on any economy, AI, or pacing change)
 

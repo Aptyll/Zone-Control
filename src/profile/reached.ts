@@ -1,4 +1,4 @@
-import { onTutorialDone, tutorialDone } from '../tutorial';
+import { onTutorialDone, tutorialDone } from '../tutorial/done';
 import { object } from './clean';
 import { allMatches, matchDetails, onMatchSaved } from './matches';
 import { MILESTONES, broughtBy, findMilestone, type Milestone } from './milestones';

@@ -174,9 +174,11 @@
 .milestone-count b { color: #fff; }
 .milestones h3 { display: flex; align-items: baseline; gap: 12px; }
 .milestones h3 small { font: 500 15px var(--font); color: var(--muted); }
+.milestones { container: milestones / inline-size; }
 .milestones > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+@container milestones (max-width: 860px) { .milestones > div { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .milestone {
-  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 14px; min-height: 92px; padding: 12px 14px 12px 12px; border: 1px solid var(--seam); border-radius: 3px;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 14px; min-height: 92px; padding: 12px 14px 12px 12px; border: 1px solid var(--seam); border-radius: 3px;
   background: var(--well); color: var(--muted); font: 500 16px/1.25 var(--font); text-align: left;
 }
 .milestone p { margin: 0; text-wrap: balance; }
@@ -184,10 +186,12 @@
 .milestone small { display: block; margin-top: 5px; font: 500 14px/1.2 var(--font); color: var(--muted); font-variant-numeric: tabular-nums; }
 .milestone.reached { background: var(--key); color: var(--text); }
 .milestone.reached b { color: #fff; }
-button.milestone { grid-template-columns: auto minmax(0, 1fr) auto; cursor: pointer; }
+button.milestone { cursor: pointer; }
 button.milestone > .icon { width: 18px; height: 18px; color: var(--muted); }
 button.milestone:hover { background: var(--key-hover); }
 button.milestone:hover > .icon { color: #fff; }
+/* the profile picture it will give */
+.milestone-gift { opacity: 0.6; }
 .milestone .milestone-bar { display: flex; align-items: center; gap: 10px; }
 .milestone-bar i { flex: 1; height: 4px; border-radius: 2px; background: var(--seam); overflow: hidden; }
 .milestone-bar i i { display: block; height: 100%; border-radius: 2px; background: #6d7682; }
@@ -333,6 +337,8 @@ button.milestone:hover > .icon { color: #fff; }
   .part-end:has(.end-medals) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin-top: 10px; }
   .part-end:has(.end-medals) > * { margin: 0; }
   .end-medals + .end-match .graph-small, .end-medals small { display: none; }
+  .end-medals button { gap: 8px; padding: 7px 8px; }
+  .end-medals b { font-size: 16px; text-wrap: balance; }
 }
 /* the card is taller than a small laptop's window: let it scroll away with the page */
 @container hud (max-height: 780px) { .me-card { position: static; } }

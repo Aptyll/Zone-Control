@@ -12,6 +12,7 @@ import { Input } from './input/input';
 import { Order, SHARED_ORDERS, type SignalKind, type Structure, type Unit } from './sim/entities';
 import { OwnGroups, places } from './input/groups';
 import { route } from './input/route';
+import { settle, type Place } from './input/place';
 import { enemyStructureAt, enemyUnitAt, inBox, loadableAt, otherAt, ownStructureAt, ownUnitAt, repairableAt, repairableGunAt, structureAt, type Box, type Reach } from './input/pick';
 import { World, byOwner, isInstant, type Command } from './sim/world';
 import { AIController, levelFor } from './sim/ai';
@@ -494,20 +495,22 @@ export class Game {
         }
         this.showEarned(ev.x, ev.y, ev.killer, ev.bounty);
         if (this.onScreen(ev.x, ev.y)) fx.shake = Math.min(1, fx.shake + 0.6);
-        // everyone is told about a lost bunker, so everyone hears it. Other buildings only where the player can see
+        // a falling bunker is heard from anywhere, quieter from far away. Other buildings only where the player can see
         if (ev.type === ST.Bunker) this.audio?.structDeath(true, this.spot(ev.x, ev.y, SPACE.farCollapse));
         else if (this.isVisibleAt(ev.x, ev.y)) this.audio?.structDeath(false, this.spot(ev.x, ev.y));
         if (ev.type === ST.Bunker) {
           this.hud?.end.onFall(ev.x, ev.y, ev.owner);
+          if (ev.killer < 0) break; // blown up or canceled by its owner
           if (my(ev.owner)) this.audio?.bunkerLost();
-          this.hud?.notice(
-            my(ev.owner)
-              ? 'Your bunker was destroyed!'
-              : `${this.playerName(ev.owner)} lost a bunker${my(ev.killer) ? ' to you' : ''}`,
-            my(ev.owner) ? 'bad' : 'info',
-            // the place of a bunker nobody of this side has seen stays a secret
-            { face: aboutBuilding(ev.type, ev.owner), at: my(ev.owner) || this.isVisibleAt(ev.x, ev.y) ? ev : undefined },
-          );
+          // what other teams take from each other is no news, as in the original
+          const by = my(ev.killer) ? ' to you' : this.world.allied(ev.killer, me) ? ` to ${this.playerName(ev.killer)}` : '';
+          if (by || this.world.allied(ev.owner, me)) {
+            this.hud?.notice(my(ev.owner) ? 'Your bunker was destroyed!' : `${this.playerName(ev.owner)} lost a bunker${by}`, my(ev.owner) ? 'bad' : 'info', {
+              face: aboutBuilding(ev.type, ev.owner),
+              // a place nobody of this side has seen stays a secret
+              at: my(ev.owner) || this.isVisibleAt(ev.x, ev.y) ? ev : undefined,
+            });
+          }
         } else if (my(ev.owner) && (ev.killer >= 0 || ev.type === ST.Turret)) {
           const name = STRUCT_STATS[ev.type].name;
           this.hud?.notice(ev.killer < 0 ? `Your ${name} burned out` : `Your ${name} was destroyed`, ev.killer < 0 ? 'info' : 'bad', { face: aboutBuilding(ev.type, ev.owner), at: ev });
@@ -744,7 +747,7 @@ export class Game {
 
   /** Once the human's whole team is out or the match is decided (or with ?nofog) the whole map is revealed. The opening shows all of it too. */
   get revealAll(): boolean {
-    return this.noFog || this.stage !== null || !!this.intro?.reveals || this.teamOut || (this.world.winner >= 0 && !this.scenario);
+    return this.noFog || this.stage !== null || !!this.intro?.reveals || this.teamOut || this.world.winner >= 0;
   }
 
   /** The world is only something to look at: behind the menu and in the opening of a match. No health bars then. */
@@ -1234,17 +1237,21 @@ export class Game {
     return this.selectedBuilders().map((id) => w.units[id]).sort((a, b) => wait(a) - wait(b) || far(a) - far(b))[0];
   }
 
-  /** The building that a click with the mouse at (x, y) would place: where, by whom, and why not, if it cannot stand there. */
-  placement(struct: StructType, x: number, y: number): { x: number; y: number; builder: Unit | undefined; err: string } {
-    [x, y] = World.snap(struct, x, y);
-    const queue = this.input.shift;
-    const builder = this.builderFor(struct, x, y, queue);
-    return { x, y, builder, err: this.world.placementError(this.focus, struct, x, y, queue ? undefined : builder) };
+  /** Buildings that Builders of the player have been told to build and have not begun. */
+  planned(): Array<{ type: StructType; x: number; y: number; owner: number }> {
+    return this.world.units.filter((u) => u.alive && u.type === UT.Builder && this.mine(u.owner))
+      .flatMap((u) => this.world.plannedBy(u).map(({ type, x, y }) => ({ type, x, y, owner: u.owner })));
   }
 
-  commandBuild(struct: StructType, x: number, y: number, queue = false): boolean {
-    const w = this.world;
+  /** The building that a click with the mouse at (x, y) would place: where, by whom, and why not, if it cannot stand there. */
+  placement(struct: StructType, x: number, y: number, queue = this.input.shift): Place & { builder: Unit | undefined } {
     const builder = this.builderFor(struct, x, y, queue);
+    return { ...settle(this.world, this.focus, struct, x, y, queue ? undefined : builder), builder };
+  }
+
+  commandBuild(struct: StructType, mx: number, my: number, queue = false): boolean {
+    const w = this.world;
+    const { x, y, builder } = this.placement(struct, mx, my, queue);
     if (!builder) return false;
     // online the answer takes a moment, so say at once when it cannot work
     const err = this.online ? w.buildError(builder.owner, builder.id, struct, x, y, queue) : '';

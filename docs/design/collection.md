@@ -10,7 +10,8 @@ Noah, 2026-12-24: "a profile picture and maybe a loot system where you can colle
 | Skins on the units: 20 finishes for each of the six types, 120 in all | Built ([../visuals/skins.md](../visuals/skins.md)) |
 | The Collection page and opening crates | Built. `menu.open('collection')`, or with a slot (`'skin.brute'`, `'pictures'`) to open it there |
 | The level bar and the crate after a match, on the last card of the tutorial, and on the first page | Built |
-| More pictures, showing skins to others online, special skins with their own armor | Next |
+| 30 profile pictures: soldiers, armored animals and things of the arena. Nine come from milestones | Built |
+| Showing skins and pictures to others online, special skins with their own armor | Next |
 
 ## Rules
 
@@ -27,13 +28,13 @@ Noah, 2026-12-24: "a profile picture and maybe a loot system where you can colle
 
 ## The page
 
-Left: the unit types and the profile pictures, each as it looks now. Middle: the open one, large, on a tile of the arena; the mouse turns it. Right: the level, and everything there is for it, what the player has first. **One click wears it**, there is no second button. Something locked can be looked at the same way.
+Left: the unit types and the profile pictures, each as it looks now. Middle: the open one, large, on a tile of the arena; the mouse turns it. Right: the level, and everything there is for it: what the player has, then what is still in crates, then what milestones give. **One click wears it**, there is no second button. Something locked can be looked at the same way, and the middle says how to get it.
 
 ## After a match
 
 `reward.ts` puts the level on other screens, through `addPart` ([menus.md](menus.md#add-a-part-to-a-screen)). A crate opens over the screen it was opened from, and closing it goes back there.
 
-- **Results of a match:** one row with the level, the bar, and what paid for it ("+86 for playing, +100 for winning"). The bar fills once, a moment after the results open, because the result comes first. A new level plays the upgrade sound and brings the button "Open crate". With Screen shake off the bar stands there full at once. A match that pays nothing shows no row.
+- **Results of a match:** one row with the level, the bar, and what paid for it ("+86 for playing, +100 for winning"). The bar fills once, a moment after the results open, because the result comes first. A new level plays the upgrade sound and brings the button "Open crate". With Screen shake off the bar stands there full at once. A match that pays nothing shows no row. Below it, a new picture from a milestone of this match, up to three: one click uses it.
 - **Last card of the tutorial:** the first crate, one line and one button, above "Play a real match".
 - **First page:** the same line beside the choices while a crate waits, and nothing when none does. Together with the mark on the tab that is all: no pop-ups and no countdowns.
 
@@ -52,6 +53,22 @@ None of these is a large button: "Play again", "Play a real match" and "Play" st
 
 `src/collection/catalog.ts` lists them all. It is plain data without a browser, so the match server can read it too. Skins come in sets: a finish has a skin for every unit type, so a whole army can match. An id such as `brute.frost` or `pic.trooper` is saved in browsers and sent to other players: **never rename or reuse one.** Three tiers, `common`, `rare` and `legendary`, decide how often an item is in a crate.
 
+An item comes from one place, `from`: everybody has it from the `start`, it is in a `crate`, or a `milestone` gives it. The ones for milestones are never in a crate, so whoever wears the Dragon has won on Hard. Nothing about them is saved here: a player has the picture while they have the milestone ([player-profile.md](player-profile.md#milestones)), so somebody who reached it before the picture existed has it at once.
+
+| Picture | For the milestone |
+| --- | --- |
+| Nuke | Launch a nuke |
+| Eagle | Win a match |
+| Owl | Finish many matches |
+| Rhino | Destroy many buildings in one match |
+| Cobra | Win on Normal or Hard in a short time |
+| Phoenix | Win after being down to the last bunker |
+| Dragon | Win on Hard |
+| Shark | Kill very many enemies in all matches together |
+| Lion | Win both modes on Easy, Normal and Hard |
+
+The first two come early on purpose: a new player sees within a match or two that milestones give pictures. The milestones page of the profile shows the picture beside every milestone that still has one to give.
+
 What a player has is saved under `zc-collection` through `Saved` ([player-profile.md](player-profile.md#where-it-is-kept)). Without accounts nobody can prove what they own: somebody who edits their browser's storage can wear anything. That is fine while items only change looks.
 
 ## Using it from other code
@@ -65,13 +82,18 @@ From `src/collection`: `myPicture()`, `pictureEl(id, px)`, `playerLevel()` (`{ l
 
 ## Profile pictures
 
-Rendered from our own models by `art/collection/pictures.py`, 320 pixels square, 10 to 20 KB each:
+Rendered from our own models by `art/collection/pictures.py`, 320 pixels square, 10 to 20 KB each, about 25 seconds each on four processor cores:
 
 ```
-/path/to/venv/bin/python art/collection/pictures.py trooper     # needs the bpy and pillow packages, see docs/visuals/forge-units.md
+npx tsx tools/building-shapes.ts /tmp/shapes                          # only for the buildings: writes their shapes as the game has them
+/path/to/venv/bin/python art/collection/pictures.py trooper fox bunker   # needs the bpy and pillow packages, see docs/visuals/forge-units.md
 ```
+
+- **Soldiers** are the models of the game in a calm paint.
+- **Animals** (`animals.py`) are heads of armor plates, made of the same steel, rubber and paint as the soldiers, so that they look like machines of this arena. All mammals share one net of points that each one bends its own way; birds have another. An animal that already looks like itself in gray needs little paint.
+- **Things of the arena:** the bunker, the towers and the watchtower come from the same code as in the match. The crystal and the missile are modeled for the picture.
 
 1. One big subject, seen from close by and lighter than the plate behind it. Check it at 24 pixels.
 2. The game cuts the corners off. Keep the subject away from them.
-3. Calm paint, no glow. The lines behind a soldier are those of the floor tile that makes it.
+3. Calm paint, no glow. The lines behind a soldier are those of the floor tile that makes it, behind an animal they are octagons, behind a building a grid.
 4. Add the picture to the catalog. A test checks that its file exists.
