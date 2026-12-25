@@ -125,14 +125,14 @@ export class Hud {
       <div id="low">
         <div id="answer"></div>
         <div id="modebar" class="hidden"></div>
-        <div id="hint" class="slab hidden" data-cut="tl tr br bl"><div id="hint-text"></div><button id="hint-close" data-tip="Got it">${icon('no')}</button><button id="hint-off" class="link-btn">Turn off tips</button></div>
+        <div id="hint" class="slab lid-words hidden"><button id="hint-close" data-tip="Got it">${icon('no')}</button><button id="hint-off" class="link-btn">Turn off tips</button></div>
       </div>
       <div id="selpanel"></div>
       <div id="cmdcard" data-tips></div>
       <div id="overlay" class="hidden"></div>
       <div id="tooltip" class="slab hidden" data-cut="tl tr br bl"></div>
     `);
-    for (const id of ['clock', 'minerals', 'supply', 'tabs', 'groups', 'notices', 'answer', 'modebar', 'hint', 'hint-text', 'selpanel', 'cmdcard', 'overlay']) {
+    for (const id of ['clock', 'minerals', 'supply', 'tabs', 'groups', 'notices', 'answer', 'modebar', 'hint', 'selpanel', 'cmdcard', 'overlay']) {
       this.el[id] = document.getElementById(id)!;
     }
     this.purse = new Counter(this.el.minerals);
@@ -158,7 +158,6 @@ export class Hud {
     }, customRows(this.g));
     onKeysChange(() => {
       this.selection.reset();
-      this.el['hint-text'].dataset.id = '';
     });
     const plate = document.getElementById('console')!;
     applyUiScale(r, (scale) => {
@@ -410,21 +409,20 @@ export class Hud {
 
   private updateTips(dt: number): void {
     const on = tipsSetting.value && !this.g.scenario?.hidesTips && !this.g.replay && !this.end.told;
-    if (on && !this.g.paused && !this.g.intro?.showing) this.tips.update(dt, this.g.world);
+    if (on && !this.g.paused && !this.g.intro?.showing) this.tips.update(dt, this.g.world, this.news.told);
     const tip = on ? this.tips.current : null;
     this.el.hint.classList.toggle('hidden', !tip);
     if (tip !== this.tipShown) {
       this.tipShown = tip;
       this.tipFor = 0;
       if (tip) {
-        this.el['hint-text'].replaceChildren(...drawTip(this.about(tip.def.about), tip.def.label, withKeys(tip.text)));
+        for (const old of this.el.hint.querySelectorAll('.notice-face, p')) old.remove();
+        this.el.hint.prepend(...drawTip(this.about(tip.def.about), tip.def.label, withKeys(tip.text)));
         this.el.hint.classList.toggle('urgent', !!tip.def.urgent);
-        this.el.hint.classList.remove('pop');
-        void this.el.hint.offsetWidth;
-        this.el.hint.classList.add('pop');
         this.g.audio?.click();
       }
     }
+    this.root.classList.toggle('lid', !!tip || !this.el.modebar.classList.contains('hidden'));
     this.showGlow();
     if (tip && this.tipFor >= 0 && this.tipFor < TIPS.pingFor && Math.floor(this.tipFor / TIPS.pingEvery) !== Math.floor((this.tipFor - dt) / TIPS.pingEvery)) {
       for (const p of this.tips.pings(this.g.world)) this.g.pings.push({ ...p, age: 0 });
@@ -471,15 +469,15 @@ export class Hud {
     const color = TEAM[this.g.human];
     const say = (id: IconName, name: string, text: string): Prompt => ({ id, face: sign(id, color), name, text });
     switch (m.kind) {
-      case 'move': return say('move', 'Move', 'Click where they should go. A right-click does the same without the button.');
-      case 'attack': return say('attack', 'Attack', 'Click the ground or the minimap. They fight everything on the way.');
-      case 'patrol': return say('patrol', 'Patrol', 'Click the ground. They walk there and back and fight everything on the way.');
-      case 'rally': return say('rally', 'Rally point', 'Click where new soldiers should go. A right-click does the same without the button.');
-      case 'load': return say('load', 'Load', 'Click a soldier to send it into the bunker.');
-      case 'repair': return say('repair', 'Repair', 'Click one of your buildings or Howitzers. Hold Shift for several.');
-      case 'nuke': return say('nuke', 'Nuke', `Click a target. ${NUKE.warning > 0 ? `${NUKE.warning}s warning, hits` : 'It hits'} everything in the circle, your own side too.`);
-      case 'build': return { id: 'build', face: aboutBuilding(m.struct, this.g.human), name: STRUCT_STATS[m.struct].name, text: m.struct === ST.Turret ? 'Click a green spot.' : 'Click a green spot. Hold Shift to place several.' };
-      case 'signal': return { id: 'signal', face: aboutPlayer(this.g.human), name: m.signal === 'auto' ? 'Signal' : SIGNAL_WORDS[m.signal], text: 'Click the spot, on the map or the minimap. Your partner sees it.' };
+      case 'move': return say('move', 'Move', 'click where they should go. A right-click does the same without the button.');
+      case 'attack': return say('attack', 'Attack', 'click the ground or the minimap. They fight everything on the way.');
+      case 'patrol': return say('patrol', 'Patrol', 'click the ground. They walk there and back and fight everything on the way.');
+      case 'rally': return say('rally', 'Rally point', 'click where new soldiers should go. A right-click does the same without the button.');
+      case 'load': return say('load', 'Load', 'click a soldier to send it into the bunker.');
+      case 'repair': return say('repair', 'Repair', 'click one of your buildings or Howitzers. Hold Shift for several.');
+      case 'nuke': return say('nuke', 'Nuke', `click a target. ${NUKE.warning > 0 ? `${NUKE.warning}s warning, hits` : 'It hits'} everything in the circle, your own side too.`);
+      case 'build': return { id: 'build', face: aboutBuilding(m.struct, this.g.human), name: STRUCT_STATS[m.struct].name, text: m.struct === ST.Turret ? 'click a green spot.' : 'click a green spot. Hold Shift to place several.' };
+      case 'signal': return { id: 'signal', face: aboutPlayer(this.g.human), name: m.signal === 'auto' ? 'Signal' : SIGNAL_WORDS[m.signal], text: 'click the spot, on the map or the minimap. Your partner sees it.' };
       default: return null;
     }
   }
