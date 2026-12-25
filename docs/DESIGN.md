@@ -135,6 +135,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-25: The tutorial ends with the same finale and the same drawer as a match, so the first victory of a new player looks like one. Its buttons and greens are now the ones of the menus: the old green was close to neon. (Menus thread.)
 - 2026-12-25: On the minimap in Safari's engine every tile showed the Snipers' sign. Each sign has a canvas of its own now. The rest of the match HUD looks the same in Chromium, Firefox and WebKit. (HUD thread.)
 - 2026-12-25: A computer partner that lost its army on an attack waits for new soldiers before it goes along again, unless it is asked. It used to say "Pull back" and turn around with a handful of soldiers seconds later. `tools/beginner.ts` now also counts how often the partner is there. Numbers in [design/ai.md](design/ai.md#a-persons-partner). (Partner thread.)
 - 2026-12-25: The preview of a building no longer gives away enemy buildings that the player has never seen. It used to turn red over them with its own text, so moving a bunker over the dark map found every enemy base. Now the Builder finds out when it arrives, and the money comes back. No other rule changed, and two whole matches between computer players came out identical. Details in [design/controls.md](design/controls.md#placing-buildings). (Controls thread.)

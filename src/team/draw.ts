@@ -105,7 +105,7 @@ function linesOf(m: SignalMark, game: Game): Words[] {
 export function drawSignals(ctx: CanvasRenderingContext2D, game: Game): void {
   const { mode } = game.input;
   const marks = game.signals.list;
-  if (!marks.length && mode.kind !== 'signal') return;
+  if ((!marks.length && mode.kind !== 'signal') || game.hud?.end.isOpen) return;
   const cam = game.cam;
   const u = uiScale();
   const C = S.clear;

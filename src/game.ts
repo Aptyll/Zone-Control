@@ -746,7 +746,7 @@ export class Game {
 
   /** Once the human's whole team is out or the match is decided (or with ?nofog) the whole map is revealed. The opening shows all of it too. */
   get revealAll(): boolean {
-    return this.noFog || this.stage !== null || !!this.intro?.reveals || this.teamOut || (this.world.winner >= 0 && !this.scenario);
+    return this.noFog || this.stage !== null || !!this.intro?.reveals || this.teamOut || this.world.winner >= 0;
   }
 
   /** The world is only something to look at: behind the menu and in the opening of a match. No health bars then. */

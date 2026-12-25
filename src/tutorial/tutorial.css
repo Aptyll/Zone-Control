@@ -4,7 +4,7 @@
  */
 :root {
   --tut-accent: var(--you);
-  --tut-go: #7dff9a;
+  --tut-go: var(--good);
   --tut-enemy: #ff5a5a;
   --tut-danger: #ff3b3b;
   --tut-text: #ffffff;
@@ -12,8 +12,8 @@
   --tut-bg: var(--plate);
   --tut-label-bg: rgba(13, 16, 20, 0.88);
   --tut-border: var(--line);
-  --tut-success: #7dff9a;
-  --tut-glow: #7dff9a;
+  --tut-success: var(--good);
+  --tut-glow: var(--good);
   --tut-font: Rajdhani, "Segoe UI", system-ui, sans-serif;
   --tut-display: Orbitron, Rajdhani, system-ui, sans-serif;
   --tut-canvas-font: 700 14px Rajdhani, system-ui, sans-serif;
@@ -71,7 +71,7 @@ body.tut-active #scoreboard { display: none; }
 .tut-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-top: 8px; font: 600 15px var(--tut-font); }
 .tut-strip span { display: inline-flex; align-items: center; gap: 5px; }
 .tut-strip b, .tut-strip em { color: var(--tut-muted); font-style: normal; font-weight: 600; }
-.tut-ok { margin-top: 10px; }
+.tut-card .tut-ok { margin-top: 10px; padding: 7px 32px; font-size: 19px; }
 
 .tut-nudge { margin-top: 8px; font: 600 15px var(--tut-font); color: #ffd23d; }
 
@@ -94,36 +94,14 @@ kbd.tut-key {
   50% { box-shadow: 0 0 0 5px var(--tut-glow); }
 }
 
-/* Completion card. */
-.tut-complete {
-  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: auto;
-  background: rgba(5, 6, 9, 0.7); animation: tutFade 0.4s ease-out;
-}
-@keyframes tutFade { from { opacity: 0; } to { opacity: 1; } }
-.tut-complete-card {
-  width: min(620px, calc(100cqw - 32px)); padding: 26px 30px; border-radius: 3px; text-align: center;
-  background: var(--tut-bg); border: 1px solid var(--seam); color: var(--tut-text);
-  box-shadow: inset 0 0 0 1px var(--tut-border), inset 0 3px 0 var(--tut-success), 0 20px 60px rgba(0, 0, 0, 0.6);
-}
-/* The player's first medal, half above the card. */
-.tut-medal { display: grid; justify-content: center; margin: -72px 0 10px; animation: tutMedal 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) 0.3s backwards; }
-@keyframes tutMedal { from { opacity: 0; transform: scale(1.7); } }
-@media (prefers-reduced-motion: reduce) { .tut-medal { animation: none; } }
-.tut-complete-card .tut-badge { display: inline-block; color: var(--tut-success); border-color: var(--tut-success); }
-.tut-complete-card h2 { font: 700 32px var(--tut-font); margin: 14px 0 12px; }
-.tut-recap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 14px; font: 600 16px var(--tut-font); }
-.tut-recap div { display: flex; align-items: center; gap: 8px; padding: 9px 10px; background: var(--key); border: 1px solid var(--seam); }
-.tut-recap svg { width: 20px; height: 20px; flex: none; color: var(--tut-accent); }
-.tut-recap .tut-mouse svg { width: 1.15em; height: 1.6em; }
-.tut-recap span:last-child { margin-left: auto; text-align: right; }
-.tut-goal { font: 600 17px/1.4 var(--tut-font); margin: 0 0 4px; text-wrap: balance; }
-.tut-goal span { white-space: nowrap; }
-.tut-muted { color: var(--tut-muted); font-size: 14px; margin: 8px 0 0; text-wrap: balance; }
-.tut-actions { display: flex; gap: 12px; justify-content: center; margin-top: 16px; }
-.tut-btn {
-  padding: 10px 22px; border-radius: 3px; cursor: pointer; font: 700 18px var(--tut-font); color: var(--tut-text);
-  background: var(--key); border: 1px solid var(--seam);
-}
-.tut-btn:hover { background: var(--key-hover); }
-.tut-btn.primary { background: var(--tut-success); color: #0b0e13; }
-.tut-btn.primary:hover { filter: brightness(1.1); }
+/* The last card. It stands where a match has its results (menu/end.css). */
+.tut-medal { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border: 1px solid var(--seam); border-radius: 3px; background: var(--key); }
+.tut-medal > :first-child { animation: medalIn 0.4s 0.2s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
+@media (prefers-reduced-motion: reduce) { .tut-medal > :first-child { animation: none; } }
+.tut-medal b { display: block; font: 700 18px/1.2 var(--tut-font); color: #fff; }
+.tut-medal small { font: 500 15px/1.2 var(--tut-font); color: var(--tut-muted); }
+.tut-recap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 10px; }
+.tut-recap div { padding: 7px 12px 9px; border: 1px solid var(--seam); border-radius: 3px; background: var(--well); font: 600 17px/1.2 var(--tut-font); }
+.tut-recap p { display: flex; align-items: center; height: 28px; margin: 0 0 4px; }
+.tut-recap .icon { display: inline-block; width: 19px; height: 19px; margin-right: 7px; vertical-align: -4px; color: var(--tut-accent); }
+.tut-muted { margin: 14px 0 0; font: 500 16px/1.4 var(--tut-font); color: var(--tut-muted); text-wrap: balance; }
