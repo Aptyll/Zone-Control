@@ -109,6 +109,7 @@ describe('a computer partner', () => {
 
   it('joins the player on the way, instead of arriving alone', () => {
     const w = make();
+    for (const s of w.structures) s.makesUnits = false; // whether they meet, not whether they get past the soldiers on the way
     const foe = bunkerOf(w, 6);
     squad(w, 1, 30, 95, 105);
     const mine = squad(w, 0, 30, 40, 170);

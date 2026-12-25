@@ -1,6 +1,6 @@
 # How armies move
 
-> For anyone who touches `src/sim/formation.ts`, `src/sim/flowfield.ts` or the walking code in `src/sim/world.ts`. Numbers live in `GROUP` in `src/config.ts`. Tags are explained in [../DESIGN.md](../DESIGN.md).
+> For anyone who touches `src/sim/formation.ts` (places), `src/sim/ways.ts` (ways around buildings) or the walking code in `src/sim/world.ts`. Numbers live in `GROUP` in `src/config.ts`. Tags are explained in [../DESIGN.md](../DESIGN.md).
 
 ## What we copy
 
@@ -8,6 +8,7 @@ The original has no movement rules of its own: its units walk the way every Star
 
 - **[Researched]** A group walks in a straight line along the shortest way on the ground, and arrives clumped up. The farther away the click, the later it closes up ([TL: concaves](https://tl.net/forum/sc2-strategy/245596-micro-tactic-concave-blinking?page=5), [TL: positioning](https://tl.net/forum/sc2-strategy/187892-positioning-formations-and-tactics), [Blizzard forum](https://us.forums.blizzard.com/en/sc2/t/new-move-command-reposition/16303)).
 - **[Researched]** Moving units push friends who stand around idle out of the way ([TL: dynamic unit movement](https://tl.net/forum/starcraft-2/223889-dynamic-unit-movements-your-thoughts)).
+- **[Researched]** It finds ways on a mesh of the open ground, not on a grid, so units walk in any direction and turn at corners. The posts refer to a talk by one of its programmers ([GameDev.net](https://www.gamedev.net/topic/624135-does-starcraft2-use-navmesh-a-or-grid-a-for-pathfinding/), [Sonar Avoidance](https://lukaschod.github.io/project-dawn-website/blog/sonar-avoidance)); we have not seen the talk itself.
 - **[Judgment]** How dense the crowd is, how soon a soldier gives up, and everything else in `GROUP`.
 
 ## How it works
@@ -15,16 +16,20 @@ The original has no movement rules of its own: its units walk the way every Star
 1. **Everybody gets a place of their own.** An order for a group goes through `gather`. The group becomes a ball around the click: whoever is in front stays in front, whoever is on the left stays on the left, and everybody stands as far from the middle as the soldiers inside need. An army that already stands in a ball moves over as it is, so even a tiny step moves everyone.
 2. **One soldier stands exactly on the click.** So a group sent onto a crystal always picks it up.
 3. **Next to a wall the ball moves over** until most of it stands in the open. Whoever would still stand in a wall gets the closest free place. From the middle of the group, every place is in a straight line.
-4. **The way there is shared.** All soldiers of an order follow one flow field to the middle of the group. As soon as a soldier sees its own place, it walks straight there.
-5. **A place that is taken is given up.** Soldiers from a rally point arrive one by one and all want the same spot. From 25 units away a soldier sees whether somebody stands on its place, and takes the closest free one on its side. That is how the crowd at a rally point stays a ball.
-6. **Nobody pushes forever.** A soldier that has hardly moved for a second, with others standing all the way to where it is going, stops there.
-7. **Attacking a building is different.** Its attackers get no places and never give up. They keep coming until the building is in range, so they end up all around it.
+4. **The way there is the shortest one: straight lines from corner to corner.** Four times a second a soldier looks for the farthest point it can walk straight to: its own place, the middle of the group, or the next corner. So it stops hugging a wall as soon as the ground ahead is open. If somebody stands at a corner, it goes around them.
+5. **It only goes where it fits.** Every size of unit has its own map of walls. Infantry walks through the smallest gap between two buildings (2 units), a Brute needs 2.5 and a Howitzer 3. If there is no way at all, it walks up to the wall and stops.
+6. **A place that is taken is given up.** Soldiers from a rally point arrive one by one and all want the same spot. From 25 units away a soldier sees whether somebody stands on its place, and takes the closest free one on its side. That is how the crowd at a rally point stays a ball.
+7. **Nobody pushes forever.** A soldier that has hardly moved for a second, with others standing all the way to where it is going, stops there.
+8. **Attacking a building is different.** Its attackers get no places and never give up. They keep coming until the building is in range, so they end up all around it.
 
 ## Keep in mind when you change this
 
 - Every browser in an online match computes this. Use `exact.ts`, never the clock or `Math.random` ([online.md](online.md)).
 - `orderMove` takes two points. `goalX/goalY` is where the whole group is going, on open ground; `spotX/spotY` is this soldier's own place. Do not send a group with one `orderMove` per soldier to the same point: use `stopsAt`.
+- `walkTo` is for everything that is not a move order: chasing, building, getting into a bunker. It needs no preparation and may get a new point every tick.
 - Placing 200 soldiers costs about 2 ms and happens once per click, next to a bunker about 3 ms.
+- `ways.ts` grows a tree of corners from the goal outward, only as far as somebody asks, and everybody with the same goal shares it. On open ground nothing is computed. The whole tree costs about 0.4 ms with 30 buildings and 2 ms with 100. A new or lost building throws all trees away.
+- `tests/ways.test.ts` compares the ways with a slow and simple shortest path on random maps.
 
 ## How to measure it
 
@@ -51,8 +56,16 @@ Before and after giving everybody a place of their own (2026-12-25), 100 to 200 
 | Through 80 friends who stand around | 17.8 to 0.1 | 16.5 to 19.1 s (12.0), but they now walk 18 units farther |
 | Attack on a bunker | | After 20 s 128 of 150 shoot, before 97 |
 
+Before and after straight ways around buildings (2026-12-25):
+
+| Situation | Before | After |
+| --- | --- | --- |
+| 80 Brutes around a long row of bunkers with gaps too narrow for them | 8 never arrive, each soldier is stuck for 5.2 s on average | All have arrived after 27 s, stuck for 0.5 s |
+| Army past one bunker | Walks 2.1% farther than needed, nobody waits | 1.3%, but one soldier of 100 waits at the wall for 2 s |
+| Soldiers sent after an enemy who stands behind a bunker | Push against the bunker's wall | Walk around it |
+
 ## Known weak spots
 
-- Around buildings the way still turns in steps of 45 degrees and hugs walls.
+- A big group is squeezed together where it turns around a corner, and one or two soldiers next to the wall wait there for two to four seconds. Giving everybody a lane of their own around the corner was tried and did not arrive any sooner.
 - Soldiers push through friends who stand and shoot, and shove them around. Some take four seconds to get through a crowd.
 - Nobody has compared this side by side with StarCraft II running. The descriptions above are from forum posts, not from measurements.

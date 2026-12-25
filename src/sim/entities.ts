@@ -1,5 +1,4 @@
 import { UNIT_STATS, type StructType, type UnitType } from '../config';
-import type { FlowField } from './flowfield';
 
 export const Order = {
   Idle: 0,
@@ -13,6 +12,16 @@ export const Order = {
   Nuke: 8, // builder walking into range to call a nuke
 } as const;
 export type OrderType = (typeof Order)[keyof typeof Order];
+
+/** What a unit walks straight to right now, on its way to wherever it goes. */
+export const Leg = {
+  Place: 0, // the end of its way: its own place, or its target
+  Middle: 1, // the middle of its group's place, from where it sees its own
+  Corner: 2, // the next corner of a building in the way
+  Out: 3, // out of a gap that is too narrow for it, where others pushed it
+  Lost: 4, // there is no way, so it gets as close as it can
+} as const;
+export type LegType = (typeof Leg)[keyof typeof Leg];
 
 /** A stop on a unit's planned route. */
 export interface Waypoint {
@@ -52,9 +61,11 @@ export class Unit {
   goalY = 0;
   spotX = 0;
   spotY = 0;
-  field: FlowField | null = null;
-  /** Sees its place, and walks straight there. */
-  direct = false;
+  /** The straight piece of its way that it walks now, and where that ends. It looks where to go next every few ticks. */
+  leg: LegType = Leg.Place;
+  legX = 0;
+  legY = 0;
+  nextLook = 0; // tick
   /** Where it was up to a second ago, to notice that it gets nowhere. */
   markX = 0;
   markY = 0;
