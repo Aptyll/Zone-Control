@@ -218,6 +218,7 @@ table.stats td:first-child { text-align: left; font-weight: 700; }
 }
 @container hud (max-height: 700px) {
   .screen-card { padding: 10px 28px; }
+  .end > .tag { display: none; }
 }
 
 /* ---------- playing with friends (src/ui/lobby.ts) ---------- */

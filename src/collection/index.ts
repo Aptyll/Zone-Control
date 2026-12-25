@@ -1,5 +1,5 @@
 import { allMatches, onMatchSaved } from '../profile/matches';
-import { tutorialDone } from '../tutorial';
+import { onTutorialDone, tutorialDone } from '../tutorial';
 import { isNew, payMatch, payTutorial, type Reward } from './store';
 
 /**
@@ -19,5 +19,6 @@ export const lastReward = (): Reward | null => last;
 export function startCollection(): void {
   if (isNew()) for (const m of [...allMatches()].reverse()) payMatch(m); // played before there was a collection
   if (tutorialDone()) payTutorial();
+  onTutorialDone(payTutorial);
   onMatchSaved((m) => void (last = payMatch(m)));
 }

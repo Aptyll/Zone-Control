@@ -1,5 +1,6 @@
 import { ST, TUTORIAL } from '../config';
 import type { Game } from '../game';
+import { mountParts } from '../menu/pages';
 import type { Camera } from '../render/camera';
 import type { Scenario } from '../scenario';
 import type { SimEvent } from '../sim/entities';
@@ -81,6 +82,7 @@ export class TutorialScenario implements Scenario {
       fillIcons: (el) => this.game.hud?.fillIcons(el),
       onExit: () => this.exit(),
       onPlay: () => this.playRealMatch(),
+      mountParts: (el) => (this.game.hud ? mountParts('tutorial', el, { game: this.game, menu: this.game.hud.menu }) : () => {}),
     });
     this.theme = readTheme();
   }

@@ -38,6 +38,8 @@ interface Spots {
   home: Place;
   /** Under the result on the end screen, above the buttons. */
   end: EndPlace;
+  /** On the last card of the tutorial, above the buttons. */
+  tutorial: Place;
 }
 
 const pages = new Map<string, Page>();

@@ -55,6 +55,8 @@ const ICONS = {
   splash: '<circle class="f" cx="12" cy="12" r="2.2"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="9" stroke-dasharray="3.5 3.57"/>',
   // a mouse with its right button lit
   rightClick: '<rect x="5.5" y="2.5" width="13" height="19" rx="6.5"/><path d="M12 2.5V10M5.5 10h13"/><path class="f" d="M12 2.5a6.5 6.5 0 0 1 6.5 6.5v1H12z"/>',
+  // a crate of the collection, with its sign on the front
+  crate: '<path d="M4 8h16v12H4zM4 8l2.5-3.5h11L20 8"/><path class="f" d="M12 11l3 3-3 3-3-3z"/>',
   // small signs in the corner of an order
   lock: '<path d="M7 10.5V8a5 5 0 0 1 10 0v2.5"/><path class="f" d="M5 10.5h14v10H5z"/>',
   repeat: '<path d="M5 11.5a7 7 0 0 1 12.2-4.2l2.3 2.2M19 12.5a7 7 0 0 1-12.2 4.2l-2.3-2.2M19.5 4.5v5h-5M4.5 19.5v-5h5"/>',
