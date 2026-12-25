@@ -1,6 +1,8 @@
 import './profile.css';
 import { STRUCT_STATS, UPGRADES, UT } from '../config';
 import { addPage } from '../menu/pages';
+import { findTape } from '../replay/store';
+import type { Tape } from '../replay/tape';
 import { fmtTime } from '../ui/format';
 import { icon, type IconName } from '../ui/icons';
 import { portrait } from '../ui/portraits';
@@ -32,6 +34,16 @@ function headline(m: MatchRecord, color: string): HTMLElement {
     <dl>${fact('Kills', number(m.stats.kills))}${fact('Losses', number(m.stats.losses))}${fact('Largest army', number(m.stats.army))}${fact('Match time', fmtTime(m.clock))}</dl>`;
   el.querySelector('.head-unit')!.append(portrait(mainSoldier(m.made) ?? UT.Trooper, color, 96));
   return el;
+}
+
+/** `old`: the rules have changed since, so the replay would show another match. */
+function replayButton(tape: Tape | 'old', watch: () => void): HTMLElement {
+  if (tape === 'old') return Object.assign(document.createElement('p'), { className: 'muted head-replay', textContent: 'The game has changed since. This replay no longer plays.' });
+  const b = document.createElement('button');
+  b.className = 'big-btn head-replay';
+  b.innerHTML = `${icon('play')}Watch the replay`;
+  b.addEventListener('click', watch);
+  return b;
 }
 
 /** The big moments as a list. Pointing at one shows it on the graph. */
@@ -87,7 +99,7 @@ function army(host: HTMLElement, p: Pick<MatchPlayer, 'made' | 'killed'> & Parti
 addPage({
   id: 'match',
   title: 'Match details',
-  mount(host, { arg }) {
+  mount(host, { arg, game }) {
     const m = findMatch(String(arg));
     if (!m) {
       host.innerHTML = '<div class="page-col"><section class="plate"><p>This match is no longer in your history.</p></section></div>';
@@ -101,6 +113,9 @@ addPage({
     page.style.setProperty('--you', color); // the player sat in another seat in some online matches
     host.append(page);
     page.append(headline(m, color));
+    void findTape(m.id).then((tape) => {
+      if (tape) page.querySelector('.match-head')!.append(replayButton(tape, () => game.startReplay(tape as Tape)));
+    });
     const armyPlate = document.createElement('section');
     armyPlate.className = 'plate army';
     if (!d) {

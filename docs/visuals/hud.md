@@ -158,6 +158,7 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 | Icons | `src/ui/icons.ts` |
 | Scoreboard | `src/ui/scoreboard.ts` and `scoreboard.css` |
 | Signals and everything about the partner, watching on | `src/team/` |
+| Bar and table of a replay | `src/replay/bar.ts` and `replay.css`, see [replays.md](../design/replays.md) |
 | Minimap picture | `src/render/minimap.ts` |
 
 ## Tabs

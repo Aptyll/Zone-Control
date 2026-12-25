@@ -182,11 +182,23 @@ What gets shot when nobody gives an attack order. The map file changes none of t
 - **Going back:** a soldier that stands idle goes after an enemy, and afterwards walks back to the spot where it stood. It gives up 12 U away from there, and then looks for nobody until it is within 6 U of it again. That idle units give up at some distance, return, and first ignore everybody is StarCraft II's rule ([Acquire Leash Radius and Acquire Leash Reset Radius](https://sc2mapster.wiki.gg/wiki/Data/Units)) [Base]. That they also return after a kill is how we know the game, without a source. Both distances (`COMBAT.idleLeash`, `COMBAT.leashReset`) are our guess. Soldiers with an order stay where it took them.
 - An attack order on one enemy overrides all of this until that enemy is dead. Ours also follow it where nobody on their side sees it; whether StarCraft II's units do is unconfirmed.
 
+## Seen in videos
+
+Watched on 2026-12-25, because a map file does not show how people play: [some fundamentals](https://www.youtube.com/watch?v=jP51EECA3bc), a [crash course](https://www.youtube.com/watch?v=zrYnPRD3JMo) and a [replay with a coach](https://www.youtube.com/watch?v=nyl675EXX1c) of CE, and stills of [End Game](https://www.youtube.com/watch?v=XOT25NPZpNQ), a newer map with rules of its own that people played in March 2026.
+
+- **Replays** with the fog off, a timeline and a table of all upgrades are how players learn and teach. Ours: [replays.md](replays.md).
+- **Kills and a rank of every soldier**, and the kills of a bunker, stand in StarCraft II's selection panel ("Kills: 0, Rank: Recruit"). Ours shows kills per player only.
+- The player's own upgrade levels, and the partner's, are always on the screen at top left. Ours are on key 4.
+- V writes the upgrade levels of selected soldiers over them, to compare with an enemy. Ours says it in the selection panel when you click an enemy.
+- "Upgrade complete" appears at the left whenever a level is done.
+- Names carry a rating, such as "(994)".
+
 ## Where we still differ
 
 Do not add to this list without Noah's OK.
 
 **Missing from ours**
+- Kills and rank of single soldiers and bunkers in the selection panel, see above.
 - Rallying onto a unit, so that new soldiers follow it.
 - Separate upgrade buildings. Ours are all on key 4.
 
@@ -207,5 +219,6 @@ Do not add to this list without Noah's OK.
 - A reward number over every soldier you kill. The original's script shows one only for bunkers, tanks, builders and turrets [File]. For soldiers the file asks for none; we could not check whether StarCraft II adds one by itself.
 - Two nuke and Howitzer cues: a ring at the nuke's blast edge, and a faint arc from a deployed Howitzer to where it hit. The file adds neither and leaves both looks to StarCraft II's own art [Base], which we could not read. Noah chose to keep both (2026-12-24).
 - Computer opponents with three difficulties. On Easy they leave the player alone for the first 10 minutes.
+- The replay's timeline marks, its camera that follows the fights, and its button to the next big moment. StarCraft II's own replays have a timeline, speeds, player views and tables.
 - The tutorial, the tips (can be turned off), and the cards that explain what the mouse rests on.
 - Idle soldiers defend the building they stand next to, see "Choosing targets". Noah chose this (2026-12-25).
