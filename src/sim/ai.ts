@@ -489,10 +489,15 @@ export class AIController {
     }
     // partners do more together: lean toward what a partner's army is already near
     const helped = w.partners(this.player).length ? candidates.filter((b) => this.partnerNear(w, b)) : [];
-    const mate = plans ? this.mate(w) : null;
+    const mate = plans ? this.mate(w) : undefined;
     this.pairTarget = mate ? this.called(w, mate) ?? attackOf(w, mate.id, this.partnerSoldiers(w), () => candidates)?.id ?? 0 : 0;
     const joint = this.pairTarget ? candidates.find((b) => b.id === this.pairTarget) : undefined;
     if (joint && !helped.includes(joint)) helped.push(joint);
+    // what its team can send: a computer partner comes along if its army is ready or on its way there, and a person might
+    const posts = plans ? this.posts(w) : [];
+    const person = w.partners(this.player).some((p) => !p.isAI && p.alive);
+    const partners = plans ? this.partnerSoldiers(w).reduce((v, u) => v + this.value(w, u), 0) * (person ? AI_SCOUT.person : 1) : 0;
+    const ready = person || (mate !== undefined && mate.supplyUsed >= mate.supplyCap * AI_PUSH.partnerReady);
     let best: EnemyBunker | null = null;
     let bestScore = -Infinity;
     // "Reachable": close enough to one of our bunkers. The reach grows with time, so early game is about
@@ -515,7 +520,7 @@ export class AIController {
       let odds = 0;
       if (plans) {
         score += AI_FIGHT.finish / Math.max(1, w.players[b.owner].bunkerCount) * (w.players[b.owner].bunkerCount < 3 ? 1 : 0);
-        odds = this.oddsAt(w, enemies, b, mine, b === joint);
+        odds = (mine + (ready || b === joint ? partners : 0)) / this.resistance(w, enemies, b, posts);
         const least = (AI_SCOUT.odds - AI_SCOUT.oddsLess * (w.time / 60)) * (attacking ? AI_SCOUT.hold : 1);
         if (odds < least && b.hpFrac > AI_FIGHT.lastStandHp) continue;
         score += Math.max(-1, Math.min(1, odds - 1)) * AI_SCOUT.score;
@@ -601,23 +606,23 @@ export class AIController {
     return scores;
   }
 
-  /** How strong its team is, compared with the soldiers it expects at an enemy bunker. */
-  private oddsAt(w: World, enemies: Unit[], b: EnemyBunker, mine: number, joint: boolean): number {
+  /** How many Troopers it expects to meet at an enemy bunker: the army of that team, and soldiers of others who stand there or on the way. */
+  private resistance(w: World, enemies: Unit[], b: EnemyBunker, posts: Structure[]): number {
     const { team } = w.players[b.owner];
-    let theirs = Math.max(this.scout.expected(w, team, enemies, b.x, b.y), this.enemyForce(w, enemies, b.x, b.y, AI_RADIUS.threat));
-    // soldiers of other teams who stand there or on the way
-    const from = nearest(w.structures.filter((s) => s.alive && s.built && s.type === ST.Bunker && w.allied(s.owner, this.player)), b.x, b.y) ?? b;
+    let sum = Math.max(this.scout.expected(w, team, enemies, b.x, b.y), this.enemyForce(w, enemies, b.x, b.y, AI_RADIUS.threat));
+    const from = nearest(posts, b.x, b.y) ?? b;
     const [dx, dy] = [b.x - from.x, b.y - from.y];
     for (const u of enemies) {
       if (w.players[u.owner].team === team || u.type === UT.Builder) continue;
       const k = Math.max(0, Math.min(1, ((u.x - from.x) * dx + (u.y - from.y) * dy) / Math.max(1, sq(dx) + sq(dy))));
-      if (hypot(u.x - from.x - dx * k, u.y - from.y - dy * k) < AI_RADIUS.army) theirs += this.value(w, u) * AI_SCOUT.passing;
+      if (hypot(u.x - from.x - dx * k, u.y - from.y - dy * k) < AI_RADIUS.army) sum += this.value(w, u) * AI_SCOUT.passing;
     }
-    let ours = mine;
-    const mate = this.mate(w);
-    const person = w.partners(this.player).some((p) => !p.isAI && p.alive);
-    if (joint || person || (mate && mate.supplyUsed >= mate.supplyCap * AI_PUSH.partnerReady)) for (const u of this.partnerSoldiers(w)) ours += this.value(w, u) * (person ? AI_SCOUT.person : 1);
-    return ours / Math.max(1, theirs);
+    return Math.max(1, sum);
+  }
+
+  /** The finished bunkers of its team. */
+  private posts(w: World): Structure[] {
+    return w.structures.filter((s) => s.alive && s.built && s.type === ST.Bunker && w.allied(s.owner, this.player));
   }
 
   /** Attack score by owner for being on a team that runs away with the match, which everybody can read on the scoreboard. */
@@ -659,7 +664,7 @@ export class AIController {
     const within = (list: Unit[], x: number, y: number) => list.reduce((n, u) => n + (sq(u.x - x) + sq(u.y - y) < sq(AI_PUSH.radius) ? 1 : 0), 0);
     if (this.meet?.id !== t.id) {
       this.meet = { id: t.id, x: t.x, y: t.y, until: 0 };
-      const from = nearest(w.structures.filter((s) => s.alive && s.built && s.type === ST.Bunker && w.allied(s.owner, this.player)), t.x, t.y);
+      const from = nearest(this.posts(w), t.x, t.y);
       const d = from ? hypot(from.x - t.x, from.y - t.y) : 0;
       const close = hypot(cx - t.x, cy - t.y) < Math.max(AI_FIGHT.meetBefore, Math.min(d, AI_PUSH.close)) && within(main, cx, cy) >= main.length * AI_FIGHT.meetShare;
       if (from && !close) {
