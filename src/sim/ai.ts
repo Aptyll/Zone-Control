@@ -268,8 +268,8 @@ export class AIController {
     if (this.p.attackWave && !this.team.request) {
       for (const id of this.wave) if (!w.units[id].alive || w.units[id].owner !== this.player) this.wave.delete(id);
       if (this.mode !== 'attack') this.wave.clear();
-      else if (!this.wave.size && this.target && tick >= this.waveFrom) {
-        const t = this.target;
+      else if (!this.wave.size && tick >= this.waveFrom) {
+        const t = this.target ?? this.middle(myBunkers);
         const near = main.filter((u) => u.type !== UT.Howitzer).sort((a, b) => sq(a.x - t.x) + sq(a.y - t.y) - sq(b.x - t.x) - sq(b.y - t.y) || a.id - b.id);
         for (const u of near.slice(0, this.p.attackWave)) this.wave.add(u.id);
         this.lastOrderTarget = { x: -1, y: -1 };
