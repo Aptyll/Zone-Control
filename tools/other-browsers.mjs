@@ -15,7 +15,7 @@ import { createRequire } from 'node:module';
 
 const DIR = process.env.BROWSERS ?? '/opt/other-browsers';
 const KEYS = { Escape: '\uE00C', Enter: '\uE007', Tab: '\uE004' };
-const BROWSERS = {
+export const BROWSERS = {
   firefox: {
     port: 4544, screen: ':78', driver: [`${DIR}/geckodriver/bin/geckodriver`, '--port', '4544', '--binary', `${DIR}/firefox/bin/FirefoxApp/firefox`],
     env: { MOZ_X11_EGL: '1' },

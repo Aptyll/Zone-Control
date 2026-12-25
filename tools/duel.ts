@@ -188,10 +188,10 @@ if (isMain) {
       }
     },
     stances() {
-      console.log(`\n${n} that wait against ${n} of the same type that attack-move`);
-      for (const type of TYPES) for (const stance of ['hold', 'idle'] as const) {
-        const [a, b] = many({ type, n, stance }, { type, n, stance: 'attack' }).sides;
-        console.log(`${name(type)} ${stance} | win ${pct(a.wins)}, attackers ${pct(b.wins)} | health left ${pct(a.hpLeft)} and ${pct(b.hpLeft)} | shots ${a.shots.toFixed(0)} and ${b.shots.toFixed(0)}`);
+      console.log(`\nSoldiers that wait against as many of the same type that attack-move`);
+      for (const type of TYPES) for (const [stance, size] of [['hold', n], ['idle', n], ['idle', 3 * n]] as const) {
+        const [a, b] = many({ type, n: size, stance }, { type, n: size, stance: 'attack' }).sides;
+        console.log(`${name(type)} ${String(size).padStart(3)} ${stance} | win ${pct(a.wins)}, attackers ${pct(b.wins)} | health left ${pct(a.hpLeft)} and ${pct(b.hpLeft)} | shots ${a.shots.toFixed(0)} and ${b.shots.toFixed(0)}`);
       }
     },
     matchups() {

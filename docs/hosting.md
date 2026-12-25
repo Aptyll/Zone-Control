@@ -24,7 +24,7 @@ The build packs the models (`tools/pack-models.ts`), 6.9 MB to 2.3 MB. The files
 
 ## Browsers
 
-Recent Chrome, Edge, Firefox or Safari on a computer. Day to day we test in Chromium. On 2026-12-25 the menus, the profile, a match, the menu on Esc and the end screen looked the same in Firefox 162 and in WebKit 2.52, the engine of Safari, both on Linux without a graphics card. Not tried yet: a real Mac or iPhone, and how fast it runs there. To look again: `tools/other-browsers.sh` once to install them, then `tools/other-browsers.mjs`. Phones get a note that a mouse and keyboard are needed.
+Recent Chrome, Edge, Firefox or Safari on a computer. Day to day we test in Chromium. On 2026-12-25 the menus, the profile, a match, the menu on Esc and the end screen looked the same in Firefox 162 and in WebKit 2.52, the engine of Safari, both on Linux without a graphics card. Not tried yet: a real Mac or iPhone, and how fast it runs there. The controls were played through in both with real mouse and keys (`tools/other-controls.mjs`). To look again: `tools/other-browsers.sh` once to install them, then `tools/other-browsers.mjs`. Phones get a note that a mouse and keyboard are needed.
 
 ## Name
 

@@ -13,7 +13,7 @@ import type { ForgeUnits } from '../forge/units/forgeUnits';
 import { DECAL, DecalLayer, SPRITE, SpriteLayer, rgb } from '../layers';
 import { Crate } from './crate';
 import { Plaques, type Plaque } from './plaque';
-import { STUDIO as S } from './style';
+import { STUDIO as S, type Framing } from './style';
 
 const BLACK = [0, 0, 0] as const;
 
@@ -40,9 +40,10 @@ export interface Shot {
   plaques?: readonly Plaque[];
   /** Player color, as in CSS. */
   color: string;
-  /** The camera looks at this spot, and shows `size` world units around it. */
+  /** The camera looks at this spot, and shows `size` world units around it. It looks `down` by this many degrees, or as usual. */
   at: Spot;
   size: number;
+  down?: number;
   /** Tiles of the arena on the floor: middle, half the width, how bright the line in the player's color is, and how much of the tile is there. */
   tiles?: ReadonlyArray<{ x: number; z: number; half: number; light: number; alpha?: number }>;
   /** The crate, `open` from 0 to 1. */
@@ -103,13 +104,18 @@ export class Studio {
     this.ready = Promise.all([modelsReady, siege.loaded, loadPatterns()]).then(() => void (this.loaded = true));
   }
 
+  /** Whether a picture asked for now is there within the next frames. */
+  get isReady(): boolean {
+    return this.loaded;
+  }
+
   /** A picture of one unit. The canvas comes back at once and is filled within the next frames. `face` shows only its head and shoulders. */
   picture(unit: SkinUnit, finish: string | undefined, color: string, width: number, height: number, face = false): HTMLCanvasElement {
     const into = document.createElement('canvas');
     into.width = Math.round(width);
     into.height = Math.round(height);
-    const f = (face ? S.face : S.body)[unit];
-    this.orders.push({ into, shot: { figures: [{ unit, finish, x: 0, z: 0, yaw: Math.PI / 2 - S.turn }], color, at: [f.aside, f.up, 0], size: f.size } });
+    const f: Framing = (face ? S.face : S.body)[unit];
+    this.orders.push({ into, shot: { figures: [{ unit, finish, x: 0, z: 0, yaw: Math.PI / 2 - S.turn }], color, at: [f.aside, f.up, 0], size: f.size, down: f.down } });
     return into;
   }
 
@@ -183,9 +189,9 @@ export class Studio {
   }
 
   /** Points the camera. `frame` is the part of a view of w by h that the shot has to fit into. */
-  private aim({ at, size }: Shot, w: number, h: number, frame: Frame): void {
+  private aim({ at, size, down: degrees = S.pitch }: Shot, w: number, h: number, frame: Frame): void {
     const { cam } = this;
-    const down = (S.pitch * Math.PI) / 180;
+    const down = (degrees * Math.PI) / 180;
     const across = (size * h) / Math.min(frame.width, frame.height);
     const far = across / 2 / Math.tan((S.lens * Math.PI) / 360);
     cam.aspect = w / h;

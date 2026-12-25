@@ -110,6 +110,22 @@ const { chromium } = require('playwright');
       await page.waitForFunction(() => window.game.playing && !window.game.waiting);
       const worn = await page.evaluate(() => { const on = window.game.view.models?.wardrobe; return on ? [on.row(0, 0) > 0, on.row(1, 0), on.row(2, 0)] : null; });
       check('the soldiers of a match wear it, those of the others do not', RENDERER === '2d' ? worn === null : worn.join() === 'true,0,0', worn);
+      // a picture in a skin is twice as wide as a portrait
+      const inConsole = (player) => page.evaluate(async (player) => {
+        const { game } = window;
+        const w = game.world;
+        const soldier = () => w.units.find((u) => u.alive && u.type === 0 && u.owner === player && u.inside < 0);
+        for (let i = 0; i < 2000 && !soldier(); i++) w.step();
+        game.selection.clear();
+        if (player === game.human) game.selection.add(soldier().id);
+        else game.looked = soldier();
+        await new Promise((done) => setTimeout(done, 1500));
+        const c = document.querySelector('#selpanel .portrait canvas');
+        return { shape: c.width / c.height, drawn: c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data[3] === 255 };
+      }, player);
+      const [mine, partners] = [await inConsole(0), await inConsole(1)];
+      check('the console shows my soldier in its skin', mine.drawn && mine.shape === (RENDERER === '2d' ? 1 : 2), mine);
+      check("and the partner's as it is", partners.drawn && partners.shape === 1, partners);
       await shot('match-start');
       await page.evaluate(() => {
         const w = window.game.world;

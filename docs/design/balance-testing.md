@@ -28,7 +28,7 @@ This doc is the method for using that runner to make balance decisions with evid
 | Table | What it shows | Healthy |
 | --- | --- | --- |
 | Even fights | Same type, same number, both attack-move | The left side wins about half: 34% to 66% over 40 fights is noise, 45% to 55% over 400. Only Brutes waste shots. "Enemy in range, not shooting" stays near 0%. |
-| Waiting against coming | Soldiers on Hold or idle against the same number that attack-moves | Idle soldiers and attackers win about equally often. Soldiers on Hold shoot back from the first second, but lose in the open: nobody behind the front row may step forward. |
+| Waiting against coming | Soldiers on Hold or idle against the same number that attack-moves, idle ones also with three times as many | Idle soldiers win about as often as attackers, and a little more often in big armies. If a big army loses almost every time, its last rows do not join in. Soldiers on Hold shoot back from the first second, but lose in the open: nobody behind the front row may step forward. |
 | Type against type | How often each type beats each other one, and its health left | The type from the ring closer to the center wins with 40% to 75% left |
 | One soldier in others | How many soldiers of another kind one is worth: what the interface says, and what is even in fights | Less than 10% apart, Snipers against Brutes 20% |
 
@@ -37,6 +37,34 @@ This doc is the method for using that runner to make balance decisions with evid
 Fights must not all begin on the same tick: units walk in an order that turns around every tick, and whoever sees the other a tick earlier shoots first and wins 60% to 70% of even fights. `duel()` waits a random moment, so this evens out.
 
 **[Measured]** 2026-12-25, no side of the board has an advantage: 40 to 60 soldiers a side, all of one type, the army from the left wins 50.4% and the one from the top 50.3% of 5,745 even fights (before 56.8% and 46.1% of 2,869). Swapping the two player numbers changes nothing at all. `tests/fair.test.ts` watches over it, and [movement.md](movement.md#keep-in-mind-when-you-change-this) says how to keep it that way.
+
+#### An army that stands around
+
+Most armies of a new player stand around when they are attacked, so this has to work without a click.
+
+**[Measured]** 2026-12-25, a ball of idle soldiers against as many who attack-move in a ball:
+
+| Army on each side | Before: idle wins, attackers left | Now |
+| --- | --- | --- |
+| 40 Troopers | 10%, 7 left | 52%, 3 left |
+| 100 Troopers | 0%, 47 left | 47%, 5 left |
+| 40 Brutes | 0%, 14 left | 45%, 3 left |
+| 100 of all four types | 0%, 49 left | 96%, none left |
+| 160 of all four types | 0%, 94 left | 4%, 21 left |
+
+Before, a soldier only joined when somebody within 12.5 units was already shooting. A ball of 100 is 25 units deep, so about 40 of them watched until the fight came to them. Now the word goes from soldier to soldier (`Targeting.help`). In a ball of 160 the last ones still stay, because their post is farther from the enemy than they may chase (`COMBAT.idleLeash`).
+
+An army must not run after everybody, though. Of 100 idle soldiers, this many leave their spot:
+
+| What happens | Before | Now |
+| --- | --- | --- |
+| One Trooper attacks | 44 | 2 |
+| One Raider walks past | 39 | 2 |
+| One Sniper shoots and runs | 5 | 5 |
+| Six Raiders shoot and run | 42 | 20 |
+| Twenty Troopers attack | 63 | 67 |
+
+Whole matches stay about as long: 19 matches of computer players took 44 game minutes (median, 32 to 75), 18 matches before took 41 (26 to 59). On Easy a scripted beginner still wins every match, about 3 game minutes later (20 instead of 17, 12 matches each), because armies that stand around at an enemy's base now fight back too.
 
 #### What the interface says about strength
 

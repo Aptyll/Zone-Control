@@ -122,6 +122,27 @@ describe('hotkeys', () => {
     expect(again.ACTIONS.map((a) => again.keyFor(a.id))).toEqual(before);
   });
 
+  it('has the two sets of StarCraft II, and leaves the camera and the groups alone', async () => {
+    const data = fakeStorage();
+    const k = await keys();
+    expect(k.keySet()).toBe('standard');
+    k.bind('zoomIn', 'F9');
+    k.bind('zoomOut', 'Q');
+    k.bind('attack', 'F');
+    expect(k.keySet()).toBe(null);
+    k.useKeySet('grid');
+    expect(k.keySet()).toBe('grid');
+    expect(['move', 'stop', 'hold', 'patrol', 'attack', 'rally', 'build0', 'nuke', 'zoomIn'].map(k.keyFor)).toEqual(['Q', 'W', 'E', 'R', 'T', 'Q', 'Z', 'G', 'F9']);
+    expect(k.keyFor('zoomOut')).toBe('PageDown'); // Move needs the Q
+    expect(clashes(k)).toEqual([]);
+    vi.resetModules();
+    fakeStorage(data);
+    const again = await keys();
+    expect(again.keySet()).toBe('grid');
+    again.useKeySet('standard');
+    expect([again.keySet(), again.keyFor('attack'), again.keyFor('zoomIn')]).toEqual(['standard', 'A', 'F9']);
+  });
+
   it('repairs saved keys that clash and ignores nonsense', async () => {
     fakeStorage({ 'zc-settings': JSON.stringify({ hotkeys: { attack: 'S', gone: 'Q', hold: 5, patrol: 'Escape' } }) });
     const k = await keys();
@@ -150,6 +171,8 @@ describe('hotkeys', () => {
     expect(keyName({ key: 'ф', code: 'KeyA' })).toBe('A'); // Russian
     expect(keyName({ key: 'a', code: 'KeyQ' })).toBe('A'); // French: the key that says A
     expect(keyName({ key: 'A', code: 'KeyA' })).toBe('A');
+    expect(keyName({ key: 'ㅁ', code: 'KeyA' })).toBe('A'); // Korean
+    expect(keyName({ key: 'Process', code: 'KeyA' })).toBe('A'); // while Chinese or Japanese is typed
   });
 });
 
