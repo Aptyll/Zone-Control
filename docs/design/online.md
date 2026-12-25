@@ -41,7 +41,7 @@ Without `VITE_MATCH_SERVER` the game shows no trace of online play. That is how 
 | Two browsers show different matches (should not happen) | The one in the minority is sent the match again. The server logs it. |
 | The host leaves the lobby | The next person becomes host. |
 
-A replay costs real time: about 2 ms per tick late in a busy match, so coming back by reloading the page after 20 minutes can take up to a minute on this kind of machine. A drop without a reload does not need it.
+A replay costs real time: about 2 ms per tick late in a busy match, so coming back by reloading the page after 20 minutes takes 20 to 60 seconds, depending on the computer. The game spends 100 ms of every frame on it (`CATCH_UP_MS`): the picture is choppy, but nobody plays meanwhile. The browser remembers its seat, so reopening the link after closing the tab goes straight back in. A drop without a reload does not need it.
 
 Measured with four browsers and the local server (2026-12-24): an order takes effect 0.11 to 0.16 seconds after the click without lag, and about 0.4 seconds with 100 ms delay each way plus up to 80 ms of jitter. The picture did not freeze in either case, except in the browser whose connection was cut (0.6 seconds).
 
