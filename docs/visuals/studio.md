@@ -15,7 +15,7 @@ const stop = studio.play((dt) => ({ figures: [{ unit: 'brute', finish: 'frost', 
 ```
 
 - An act returns a `Shot` for every frame: who stands where, profile pictures (`plaques`), tiles, the crate, dust, and where the camera looks. `frame` is the part of the window it has to fit into; HTML goes on top.
-- For HTML, `skinPicture()` in `src/collection/look.ts` is easier. It keeps pictures it has taken, and has an answer for browsers without 3D. `soldierPicture()` is the one for the console.
+- For HTML, `skinPicture()` in `src/collection/look.ts` is easier. It keeps pictures it has taken, and has an answer for browsers without 3D. `soldierPicture()` is the one for the console, where a picture has the crop and the brighter light of the rendered portraits it stands next to (`console` and `portrait` in `style.ts`).
 - An act also gets `isHere(skin)`: whether the armor of a [special skin](skins.md#special-skins) has been downloaded. Asking starts the download, and until then the unit wears the standard look, so an act should wait with showing it off.
 - `Turntable` (the Collection page) and `CrateShow` (opening a crate) are the two acts so far. Both only compute shots, so tests can run them without a browser.
 

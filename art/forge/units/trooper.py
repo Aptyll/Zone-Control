@@ -118,10 +118,19 @@ def model(B):
         B.prism('head', [(.13, .02), (.15, -.05), (.10, -.12), (.0, -.10), (-.05, .02)], .03, 'paint2', plane='xz', at=(.03, .155, .0), r=(0, 0, -10), side=s, bevel=.008)
     # face: mask, slit visor, filter
     B.chunk('head', [(-.10, .15, .17, .05), (-.02, .24, .25, .07), (.05, .25, .27, .07)], 'metal', at=(.045, 0, 0), bevel=.01)
-    B.box('head', (.03, .21, .034), 'glow', at=(.176, 0, -.012), r=(0, 0, 0), bevel=.006)
-    B.box('head', (.05, .03, .06), 'metal', at=(.18, 0, -.012), bevel=.006, detail=1)
-    B.lathe('head', [(0, .05), (.05, .05), (.06, .038)], 'dark', axis='x', at=(.13, 0, -.06), r=(0, 18, 0), n=10)
-    B.lathe('head', [(0, .026), (.07, .026)], 'steel', axis='x', at=(.14, 0, -.063), r=(0, 18, 0), n=8, detail=1)
+    if B.fine == 1:
+        B.box('head', (.03, .21, .034), 'glow', at=(.176, 0, -.012), r=(0, 0, 0), bevel=.006)
+        B.box('head', (.05, .03, .06), 'metal', at=(.18, 0, -.012), bevel=.006, detail=1)
+        B.lathe('head', [(0, .05), (.05, .05), (.06, .038)], 'dark', axis='x', at=(.13, 0, -.06), r=(0, 18, 0), n=10)
+        B.lathe('head', [(0, .026), (.07, .026)], 'steel', axis='x', at=(.14, 0, -.063), r=(0, 18, 0), n=8, detail=1)
+    else:  # from close up: one wide pane under the brim, and a mask with two filters under that
+        B.visor('head', .165, 56, .024, -.066, at=(.024, 0, 0), sy=.94, bulge=.014, lean=.012, nose=.02)
+        B.chunk('head', [(-.035, .10, .10, .03), (.03, .13, .15, .035)], 'metal', at=(.12, 0, -.105), r=(0, 12, 0), bevel=.01)
+        for s in (1, -1):
+            B.lathe('head', [(0, .034), (.05, .034), (.058, .026)], 'dark', axis='x', at=(.155, .052, -.108), r=(0, 14, 26), n=12, side=s, bevel=.004)
+            B.lathe('head', [(.056, .021), (.064, .018)], 'steel', axis='x', at=(.155, .052, -.108), r=(0, 14, 26), n=12, side=s)
+            B.plate('head', (42, 122), (.052, .158), 'paint2', side=s)
+        B.studs('head', [(s * a, z) for s in (1, -1) for a, z in ((56, .068), (108, .068), (60, .142), (104, .142), (24, .058), (140, .058), (165, .058))])
     B.box('head', (.10, .035, .07), 'dark', at=(-.03, .185, .10), r=(6, 0, 0), bevel=.008, side=-1)
     B.box('head', (.10, .035, .07), 'dark', at=(-.03, .185, .10), r=(6, 0, 0), bevel=.008, side=1)
     for y in (-.075, .075):

@@ -1,23 +1,23 @@
-import {
-  RING_NAMES, RING_SPAWN, SIEGE, SIM_HZ, SPAWN, ST, STRUCT_ORDERS, STRUCT_STATS, TURRET, U, UNIT_STATS, UPGRADE_EFFECTS, UT, statsOf, type UnitType,
-} from '../config';
+import { RING_NAMES, RING_SPAWN, SIEGE, SIM_HZ, ST, STRUCT_STATS, TURRET, U, UNIT_STATS, UPGRADE_EFFECTS, UT, statsOf, type UnitType } from '../config';
 import { soldierPicture } from '../collection/look';
 import type { Game } from '../game';
 import { TEAM_HUD as TEAM } from '../render/palette';
-import { spawnFraction } from '../render/view';
 import { uiScale } from '../settings/uiScale';
 import { Order, type Structure, type Unit } from '../sim/entities';
+import { doing, jobOf, looks, supplyOf, workOf, type Work } from './doing';
 import { UNIT_ICONS, icon, type IconName } from './icons';
 import { cutCorners, fillBar, text } from './parts';
-import { buildingPicture } from './portraits';
+import { picture, type PictureName } from './portraits';
 import { rankOf } from './ranks';
 import { drawRoster, markCanvas, markSize, matchups } from './roster';
 import { sumUp } from './strength';
+import { SUMS, hasNext, sumOf } from './sums';
 import { worthBuilding } from './tabs';
 import './selection.css';
 
-/** Largest mark in a roster, in HUD pixels. */
+/** Largest mark in a roster and of a seat in a bunker, in HUD pixels. */
 const MARK = 24;
+const SEAT = 30;
 /** Side of a picture: as wide as a block of the panel, see --u in style.css. */
 const FACE = 148;
 /** Pictures of what has no portrait. */
@@ -26,12 +26,14 @@ export const STRUCT_ICONS: Record<number, IconName> = {
 };
 
 const whole = (n: number) => Math.round(n).toLocaleString('en-US');
-/** The place for the picture of a building. */
-const face = (s: Structure, tip = '') => `<span class="portrait${s.type === ST.Sensor ? ' tall' : ''}" data-building="${s.id}"${tip && ` data-tip="${tip}"`}></span>`;
+/** The place for a picture. A `portrait` is a button, see Hud, and a `still` is not. `ring` is the tile a bunker stands on. */
+const place = (kind: 'portrait' | 'still', { picture: name, ring }: { picture: PictureName; ring: number }, tip = '') =>
+  `<span class="${kind}${name === 'sensor' ? ' tall' : ''}" data-picture="${name}" data-ring="${ring}"${tip && ` data-tip="${tip}"`}></span>`;
+/** The place for a number and what it is. A second, green number behind it is what upgrades add. */
+const stat = (id: string, name: IconName, label: string, tip: string) =>
+  `<span class="sel-stat" data-stat="${id}" data-tip="${tip}"><b></b><i></i><em>${icon(name)}${label}</em></span>`;
 const elite = (thing: { elite: boolean }, name: string) => (thing.elite ? `Elite ${name}` : name);
 
-/** What something is doing, how far along it is, and whether the player should do something about it. */
-interface Work { line: string; share: number | null; warn: boolean }
 /** Pictures of several kinds are buttons, see Game.narrow. */
 const PICK = '<br>Click for only these, Shift + click to leave them out';
 /** With only one there is nothing to pick from, so it shows where they are, see Input.find. */
@@ -51,7 +53,8 @@ export class SelectionPanel {
   /** What each roster was last drawn from. */
   private drawn = new WeakMap<HTMLCanvasElement, string>();
 
-  constructor(private g: Game, private root: HTMLElement, private tabs: () => number, private upgradesOpen: () => boolean, private fillIcons: (root: HTMLElement) => void) {
+  /** `upgrade`: the one under the mouse, an empty text without one, or null while the orders of something else are shown. */
+  constructor(private g: Game, private root: HTMLElement, private tabs: () => number, private upgrade: () => string | null, private fillIcons: (root: HTMLElement) => void) {
     root.innerHTML = '<div id="sel-body"></div>';
     this.body = root.querySelector('#sel-body')!;
   }
@@ -77,9 +80,15 @@ export class SelectionPanel {
     const units = [...g.selection].map((id) => w.units[id]);
     const structs = [...g.selStructs].map((id) => w.structures[id]);
     const { looked } = g;
-    const empty = this.upgradesOpen() || !(looked || units.length || structs.length);
+    const upgrade = this.upgrade();
+    const empty = upgrade === null && !(looked || units.length || structs.length);
     this.root.classList.toggle('hidden', empty);
     if (empty) return;
+    if (upgrade !== null) {
+      this.root.classList.remove('other');
+      this.root.style.setProperty('--you', '');
+      return this.sums(upgrade);
+    }
     // somebody else's: in their color, with an edge around it, so nobody takes it for their own selection
     this.root.classList.toggle('other', !!looked);
     this.root.style.setProperty('--you', looked ? TEAM[looked.owner] : '');
@@ -94,7 +103,7 @@ export class SelectionPanel {
 
   /** Builds the panel for something of this player, unless it already shows that. `columns`: see buildings. */
   private show(what: string, owner: number, html: () => string, columns = 0): void {
-    const key = `${owner} ${what} ${columns} ${Object.values(this.g.skins[owner] ?? {})}`;
+    const key = `${owner} ${what} ${columns} ${Object.values(this.g.skins[owner] ?? {})} ${this.g.view.studio?.isReady}`; // the studio takes the pictures of skins
     if (key === this.built) return;
     this.built = key;
     this.body.innerHTML = html();
@@ -109,7 +118,7 @@ export class SelectionPanel {
     this.fillIcons(this.body);
     const color = TEAM[owner];
     for (const e of this.find('[data-face]')) e.prepend(soldierPicture(this.g, +e.dataset.face! as UnitType, owner, FACE));
-    for (const e of this.find('[data-building]')) e.prepend(buildingPicture(this.g.world.structures[+e.dataset.building!], color, FACE));
+    for (const e of this.find('[data-picture]')) e.prepend(picture(e.dataset.picture as PictureName, color, FACE, +e.dataset.ring!));
     for (const c of this.find('.post canvas')) c.removeAttribute('style'); // the style sheet fits these into their slabs
   }
 
@@ -173,15 +182,19 @@ export class SelectionPanel {
   private unit(u: Unit): void {
     const w = this.g.world;
     const own = this.g.may(u.owner);
-    this.show(`unit ${u.id} ${u.type} ${own}`, u.owner, () =>
-      `<div class="subject slab"><span class="portrait" data-face="${u.type}" data-tip="${UNIT_STATS[u.type].blurb}<br>${WHERE_IT_IS}"></span>${STATE}</div>${this.facts(u.type, own ? 'your' : 'their')}`);
-    const site = own && u.type === UT.Builder && u.buildSite >= 0 ? w.structures[u.buildSite] : null;
+    const job = own && u.type === UT.Builder ? jobOf(u, w) : null;
+    this.show(`unit ${u.id} ${u.type} ${own} ${job?.key}`, u.owner, () =>
+      `<div class="subject slab"><span class="portrait" data-face="${u.type}" data-tip="${UNIT_STATS[u.type].blurb}<br>${WHERE_IT_IS}"></span>${STATE}</div>${
+        job ? `<div class="job slab">${place('still', job)}<b></b><small></small></div>` : this.facts(u.type, own ? 'your' : 'their')}`);
     this.state(u, UNIT_STATS[u.type].name, w.maxHp(u.owner, u.type, u.elite), !own ? this.stranger(u) : {
-      line: (u.type === UT.Builder ? builderStatus(u, site) : u.type === UT.Howitzer ? howitzerStatus(u) : soldierStatus(u, w.tick)) + andThen(u),
-      share: site && site.progress, warn: u.type === UT.Builder && u.order === Order.Idle && worthBuilding(w.players[u.owner]),
+      line: doing(u, w), share: null, warn: u.type === UT.Builder && u.order === Order.Idle && worthBuilding(w.players[u.owner]),
     });
-    this.record(`Kills: ${u.kills}`, `Rank: ${rankOf(u.kills)}`);
-    this.updateFacts([u]);
+    if (u.type !== UT.Builder) this.record(`Kills: ${u.kills}`, `Rank: ${rankOf(u.kills)}`);
+    const e = this.one('.job');
+    if (!job || !e) return this.updateFacts([u]);
+    text(e.querySelector('b'), `${Math.floor(job.share * 100)}%`);
+    text(e.querySelector('small'), job.note);
+    this.site(e, job.share);
   }
 
   /** What this one has done so far. */
@@ -191,40 +204,72 @@ export class SelectionPanel {
 
   /** Numbers of one type, and what it is good and bad against. `whose` upgrades: "your" or "their". */
   private facts(type: UnitType, whose: string): string {
-    if (type === UT.Builder) return '';
-    const stat = (id: string, name: IconName, label: string, tip: string) =>
-      `<span class="sel-stat" data-stat="${id}" data-tip="${tip}"><b></b><i></i><em>${icon(name)}${label}</em></span>`;
+    const builder = type === UT.Builder;
+    const green = `Green is what ${whose} upgrades add.`;
     const { good, buildings, weak } = matchups(type);
     const list = (types: UnitType[]) => types.map((t) => icon(UNIT_ICONS[t])).join('');
     const names = (types: UnitType[]) => types.map((t) => UNIT_STATS[t].plural);
     const strong = list(good) + (buildings ? icon('bunker') : '');
-    return `<div class="facts slab"><div class="sel-stats">${stat('damage', 'weapons', 'damage', `Damage of one shot. Green is what ${whose} upgrades add.`) + stat('armor', 'armor', 'armor', `Taken off every shot that hits it. Green is what ${whose} upgrades add.`) +
-      stat('range', 'range', 'range', 'How far it shoots, in tenths of a tile') + stat('speed', 'speed', 'speed', 'How far it walks in a second, in tenths of a tile') +
-      stat('healing', 'regen', 'healing', `Health it gets back every second, from ${whose} upgrades`)}</div>
-      <div class="versus">${strong ? `<span class="sel-good" data-tip="Its shots do extra damage to ${[...names(good), ...(buildings ? ['buildings'] : [])].join(', ')}">Good vs${strong}</span>` : ''}${type === UT.Howitzer || !weak.length ? '' : `<span class="sel-weak" data-tip="${names(weak).join(', ')} do extra damage to it">Weak vs${list(weak)}</span>`}</div></div>`;
+    const stats = [
+      builder ? '' : stat('damage', 'weapons', 'damage', `Damage of one shot. ${green}`),
+      stat('armor', 'armor', 'armor', `Taken off every shot that hits it. ${green}`),
+      builder ? '' : stat('range', 'range', 'range', 'How far it shoots, in tenths of a tile'),
+      stat('speed', 'speed', 'speed', 'How far it walks in a second, in tenths of a tile'),
+      stat('healing', 'regen', 'healing', `Health it gets back every second, from ${whose} upgrades`),
+    ];
+    const lines = builder ? [`<span class="sel-can" data-tip="Right-click a building or a Howitzer of your team to repair it">Repairs${icon('bunker')}${icon('howitzer')}</span>`] : [
+      strong && `<span class="sel-good" data-tip="Its shots do extra damage to ${[...names(good), ...(buildings ? ['buildings'] : [])].join(', ')}">Good vs${strong}</span>`,
+      type !== UT.Howitzer && weak.length && `<span class="sel-weak" data-tip="${names(weak).join(', ')} do extra damage to it">Weak vs${list(weak)}</span>`,
+    ];
+    return `<div class="facts slab"><div class="sel-stats">${stats.join('')}</div><div class="versus">${lines.filter(Boolean).join('')}</div></div>`;
+  }
+
+  /** Writes a number, and behind it in green what upgrades added to `before`. */
+  private set(id: string, now: number, before = now, digits = 0, end = ''): void {
+    const e = this.one(`[data-stat="${id}"]`);
+    if (!e) return;
+    const more = now - before;
+    text(e.querySelector('b'), now.toFixed(digits) + end);
+    text(e.querySelector('i'), before && more > 0.05 ? `+${more.toFixed(digits)}` : '');
+  }
+
+  /** The same for one that is only there once upgrades brought it. */
+  private setIfAny(id: string, now: number, digits = 0): void {
+    this.set(id, now, now, digits);
+    this.one(`[data-stat="${id}"]`)?.classList.toggle('hidden', !now);
   }
 
   private updateFacts(units: Unit[]): void {
     const [u] = units;
-    if (u.type === UT.Builder) return;
     const w = this.g.world;
     const best = units.every((v) => v.elite);
     const base = statsOf(u.type, best);
     const gun = u.type === UT.Howitzer ? (u.siege > 0.5 ? SIEGE.deployed : SIEGE.mobile) : null;
-    const set = (id: string, now: number, before: number, digits = 0) => {
-      const e = this.one(`[data-stat="${id}"]`);
-      const more = now - before;
-      text(e?.querySelector('b') ?? null, now.toFixed(digits) + (id === 'damage' && base.shots > 1 ? ` ×${base.shots}` : ''));
-      text(e?.querySelector('i') ?? null, before && more > 0.05 ? `+${more.toFixed(digits)}` : '');
-    };
     const damage = gun ? gun.damage + gun.bonusMech : base.damage;
-    set('damage', gun ? damage : w.unitDamage(u.owner, u.type, best), damage);
-    set('armor', w.unitArmor(u.owner, u.type, best), base.armor);
-    set('range', (gun ? gun.range : w.unitRange(u.owner, u.type, best)) / U, (gun ? gun.range : base.range) / U, 1);
-    set('speed', w.unitSpeed(u.owner, u.type, best) / U, base.speed / U, 1);
-    const healing = u.type === UT.Howitzer ? 0 : UPGRADE_EFFECTS.regen * w.players[u.owner].level('regen');
-    set('healing', healing, 0, 1);
-    this.one('[data-stat="healing"]')?.classList.toggle('hidden', !healing);
+    this.set('damage', gun ? damage : w.unitDamage(u.owner, u.type, best), damage, 0, base.shots > 1 ? ` ×${base.shots}` : '');
+    this.set('armor', w.unitArmor(u.owner, u.type, best), base.armor);
+    this.set('range', (gun ? gun.range : w.unitRange(u.owner, u.type, best)) / U, (gun ? gun.range : base.range) / U, 1);
+    this.set('speed', w.unitSpeed(u.owner, u.type, best) / U, base.speed / U, 1);
+    this.setIfAny('healing', u.type === UT.Howitzer ? 0 : UPGRADE_EFFECTS.regen * w.players[u.owner].level('regen'), 1);
+  }
+
+  /** What all upgrades of a player add up to, and what the next level of the one under the mouse brings. */
+  private sums(pointed: string): void {
+    const { g } = this;
+    const p = g.world.players[g.focus];
+    const list = (lines: ReadonlyArray<(typeof SUMS)[keyof typeof SUMS][number]>) =>
+      lines.map(({ id, icon: name, label }) => `<span class="sum" data-sum="${id}"><em>${icon(name)}${label}</em><b></b></span>`).join('');
+    this.show('upgrades', p.id, () =>
+      `<div class="sums slab"><span class="still" data-face="${UT.Trooper}"></span><b class="sel-name">Infantry</b><div class="sum-list">${list(SUMS.infantry)}</div></div>
+      <div class="sums slab">${place('still', { picture: 'bunker', ring: RING_SPAWN.indexOf(UT.Trooper) })}<b class="sel-name">Buildings</b><div class="sum-list">${list(SUMS.buildings)}</div></div>`);
+    for (const line of [...SUMS.infantry, ...SUMS.buildings]) {
+      const e = this.one(`[data-sum="${line.id}"]`)!;
+      const level = p.level(line.id);
+      const next = pointed === line.id && hasNext(line.id, level);
+      text(e.querySelector('b'), sumOf(line, next ? level + 1 : level));
+      e.classList.toggle('none', !level);
+      e.classList.toggle('next', next);
+    }
   }
 
   // ------------------------------------------------------------------ buildings
@@ -234,42 +279,41 @@ export class SelectionPanel {
     const w = g.world;
     const own = g.may(s.owner);
     const bunker = own && s.type === ST.Bunker; // nobody else knows who is inside
-    this.show(`building ${s.id} ${s.elite} ${own}`, s.owner, () =>
-      `<div class="subject slab">${face(s, WHERE_IT_IS)}${STATE}</div>${bunker ? '<div class="inside slab" data-tip="Soldiers inside shoot out and cannot be hit. Select some and right-click the bunker."><span class="sel-seats"></span><span class="seat-text"></span></div>' : ''}`);
-    this.state(s, STRUCT_STATS[s.type].name, s.maxHp, own ? this.work(s) : this.stranger(s));
-    const shoots = s.type === ST.Bunker || s.type === ST.Turret;
-    this.record(...(shoots ? [`Kills: ${s.kills}`] : []));
+    const armor = w.structArmor(s);
+    const repair = UPGRADE_EFFECTS.structRegen * w.players[s.owner].level('structRegen');
+    const depot = s.type === ST.Depot;
+    const gun = s.type === ST.Turret;
+    const facts = bunker || depot || gun || armor > 0 || repair > 0;
+    this.show(`building ${s.id} ${s.elite} ${own} ${facts}`, s.owner, () => {
+      const stats = [
+        bunker && stat('inside', 'capacity', 'inside', 'Soldiers inside shoot out and cannot be hit. Select some and right-click the bunker'),
+        depot && stat('supply', 'depot', 'supply', 'Room for more soldiers in the army'),
+        gun && stat('damage', 'weapons', 'damage', 'Damage of one shot. It shoots very fast') + stat('range', 'range', 'range', 'How far it shoots, in tenths of a tile'),
+        stat('armor', 'armor', 'armor', 'Taken off every shot that hits it'),
+        stat('repair', 'regen', 'repair', 'Health it gets back every second, from upgrades'),
+      ];
+      return `<div class="subject slab">${place('portrait', looks(s), WHERE_IT_IS)}${STATE}</div>${facts ? `<div class="facts slab"><div class="sel-stats">${stats.filter(Boolean).join('')}</div>${bunker ? '<span class="sel-seats"></span>' : ''}</div>` : ''}`;
+    });
+    this.state(s, STRUCT_STATS[s.type].name, s.maxHp, own ? workOf(s, w) : this.stranger(s));
+    this.record(...(own && (s.type === ST.Bunker || gun) ? [`Kills: ${s.kills}`] : [])); // the name of an enemy needs that room
+    this.site(this.one('.subject')!, s.built ? null : s.progress);
+    if (!facts) return;
+    this.setIfAny('armor', armor);
+    this.setIfAny('repair', repair);
+    this.set('supply', supplyOf(s));
+    this.set('damage', TURRET.damage);
+    this.set('range', TURRET.range / U, undefined, 1);
     if (!bunker) return;
     const room = w.garrisonCapacity(s.owner);
     const inside = w.garrisonOf(s);
+    text(this.one('[data-stat="inside"] b'), `${inside.length} / ${room}`);
     const seats = this.one('.sel-seats')!;
     const key = `${room} ${inside.map((u) => u.type)}`;
     if (seats.dataset.key === key) return;
     seats.dataset.key = key;
+    const size = Math.floor(markSize(room, seats.clientWidth, seats.clientHeight, SEAT));
     // a free seat is the dark shape of the soldier it waits for
-    seats.replaceChildren(...Array.from({ length: room }, (_, i) => this.mark(inside[i]?.type ?? UT.Trooper, 26, inside[i] ? '#c6cfda' : '#3a424c')));
-    text(this.one('.seat-text'), `${inside.length} of ${room} inside`);
-  }
-
-  private work(s: Structure): Work {
-    const w = this.g.world;
-    const p = w.players[s.owner];
-    if (!s.built) return { line: `Under construction: ${Math.floor(s.progress * 100)}%`, share: s.progress, warn: false };
-    if (s.morph) {
-      const total = STRUCT_ORDERS[s.morph].time * SIM_HZ;
-      const what = { elite: 'Becoming elite', retire: 'Closing down', unretire: 'Reopening', depot: 'Expanding' }[s.morph];
-      return { line: `${what}: ${Math.ceil(s.morphLeft / SIM_HZ)}s`, share: total ? 1 - s.morphLeft / total : 1, warn: false };
-    }
-    if (s.type === ST.Turret) {
-      const left = s.expiresTick - w.tick;
-      const life = p.level('turretLife') ? TURRET.lifeUpgraded : TURRET.life;
-      return { line: `Burns out in ${Math.ceil(left / SIM_HZ)}s`, share: Math.min(1, left / (life * SIM_HZ)), warn: false };
-    }
-    if (s.type !== ST.Bunker) return { line: STRUCT_STATS[s.type].blurb, share: null, warn: false };
-    if (s.retired) return { line: `Retired: makes no soldiers, gives ${STRUCT_ORDERS.retire.supply} more supply`, share: null, warn: false };
-    if (p.supplyUsed >= p.supplyCap) return { line: 'Your army is full. It waits until there is room.', share: null, warn: true };
-    const unit = UNIT_STATS[RING_SPAWN[s.ring]].name;
-    return { line: `Makes ${s.elite ? 'an elite' : 'a'} ${unit} every ${SPAWN.every} seconds (${RING_NAMES[s.ring].toLowerCase()})`, share: spawnFraction(s) ?? null, warn: false };
+    seats.replaceChildren(...Array.from({ length: room }, (_, i) => this.mark(inside[i]?.type ?? UT.Trooper, size, inside[i] ? '#c6cfda' : '#3a424c')));
   }
 
   private buildings(structs: Structure[]): void {
@@ -286,12 +330,13 @@ export class SelectionPanel {
       const name = elite(s, bunker ? UNIT_STATS[unit].name : STRUCT_STATS[s.type].name);
       const kind = bunker ? ' bunker' : ''; // the picture says that too, so it goes first where room is short
       return `<div class="pick post slab" role="button" data-struct="${s.id}" data-tip="<b>${name}${kind}</b><br>${bunker ? `${RING_NAMES[s.ring]}: makes ${UNIT_STATS[unit].plural}` : STRUCT_STATS[s.type].blurb}${PICK.replace('these', 'this one').replace('them', 'it')}">
-        ${face(s)}<span class="pick-name"><span class="name">${name}</span><small></small></span><div class="bar"><i></i></div></div>`;
+        ${place('portrait', looks(s))}<span class="pick-name"><span class="name">${name}</span><small></small></span><div class="bar"><i></i></div></div>`;
     }).join('') + (free > 0 ? `<div class="slab" style="grid-column: span ${free}"></div>` : ''), columns);
     for (const s of all) {
       const e = this.one(`[data-struct="${s.id}"]`)!;
       fillBar(e, s.built ? s.hp / s.maxHp : s.progress, s.built ? undefined : 'work');
-      e.classList.toggle('off', !s.built || s.retired);
+      e.classList.toggle('off', s.retired);
+      this.site(e, s.built ? null : s.progress);
       const inside = s.type === ST.Bunker ? w.garrisonOf(s).length : 0;
       text(e.querySelector('small'), !s.built ? `${Math.floor(s.progress * 100)}% built` : s.morph ? `ready in ${Math.ceil(s.morphLeft / SIM_HZ)}s` : s.retired ? 'retired' : inside ? `${inside} inside` : '');
     }
@@ -301,6 +346,13 @@ export class SelectionPanel {
 
   private stranger(thing: Unit | Structure): Work {
     return { line: sumUp(this.g, thing), share: null, warn: false };
+  }
+
+  /** The picture in a slab gets its color from the ground up while something is being built. `done` is null when nothing is. */
+  private site(slab: HTMLElement, done: number | null): void {
+    slab.classList.toggle('site', done !== null);
+    slab.classList.toggle('plan', done === 0);
+    if (done !== null) slab.style.setProperty('--done', done.toFixed(3));
   }
 
   /** Name, health and current work of the one thing that is shown. */
@@ -316,32 +368,4 @@ export class SelectionPanel {
     meter.classList.toggle('hidden', share === null);
     (meter.firstElementChild as HTMLElement).style.width = `${100 * (share ?? 0)}%`;
   }
-}
-
-/** What comes after the current order. On a patrol nothing does: it just goes round. */
-const andThen = (u: Unit): string => (u.patrol || !u.path.length ? '' : `. Then ${u.path.length === 1 ? '1 more order' : `${u.path.length} more orders`}`);
-
-function soldierStatus(u: Unit, tick: number): string {
-  if (u.stimUntil > tick) return `Surge: faster for ${Math.ceil((u.stimUntil - tick) / SIM_HZ)}s`;
-  if (u.patrol) return 'On patrol: fights everything on the way';
-  switch (u.order) {
-    case Order.Move: return 'Moving: does not stop to fight';
-    case Order.AttackMove: return 'Attacking: fights everything on the way';
-    case Order.AttackUnit: case Order.AttackStruct: return 'Attacking only the target you clicked';
-    case Order.Return: return 'Going back to where it stood guard';
-    default: return u.hold ? 'Holding this spot: shoots, but never chases' : 'Standing guard: fights whoever comes close';
-  }
-}
-
-function builderStatus(u: Unit, site: Structure | null): string {
-  if (u.order === Order.Nuke) return 'Going to call a nuke';
-  if (u.order === Order.Repair) return 'Repairing';
-  if (site) return `Building: ${STRUCT_STATS[site.type].name}, ${Math.floor(site.progress * 100)}%`;
-  if (u.buildType >= 0) return `On the way to build: ${STRUCT_STATS[u.buildType].name}`;
-  return u.order === Order.Idle ? 'Waiting for a job' : 'Moving';
-}
-
-function howitzerStatus(u: Unit): string {
-  if (u.siege !== u.siegeGoal) return u.siegeGoal ? 'Digging in' : 'Packing up';
-  return u.siege ? `Deployed: cannot move, or hit anything closer than ${Math.round(SIEGE.deployed.minRange / U)}` : 'Packed up: it can drive. Deploy it to wreck bunkers from far away';
 }

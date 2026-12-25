@@ -2,43 +2,53 @@
  * The selection panel in the middle of the console (selection.ts), on the same grid as the tabs above it: a block is one
  * unit (--u) wide. Guide: docs/visuals/hud.md.
  */
-#selpanel { position: absolute; left: var(--block); bottom: 12px; font: 600 15px/1.2 var(--font); }
+#selpanel { --you-ink: color-mix(in srgb, var(--you) 76%, #fff); position: absolute; left: var(--block); bottom: 12px; font: 600 15px/1.2 var(--font); }
 #sel-body { display: flex; width: var(--wide); height: 128px; }
 #sel-body > .slab { flex: 1 1 0; min-width: 0; }
-#sel-body > :is(.facts, .inside) { flex: none; width: calc(1.5 * var(--u)); }
+#sel-body > :is(.facts, .job) { flex: none; width: calc(1.5 * var(--u)); }
 /* something else was picked: its picture and its words are there at once and settle in a moment */
 #sel-body.fresh > .slab > * { animation: settleIn 0.12s ease-out; }
 @keyframes settleIn { from { opacity: 0.4; } }
 
-/* a studio light on the slab itself, so dark armor stands out from it */
-.portrait {
-  position: absolute; left: 2px; top: 2px; bottom: 2px; width: calc(var(--u) - 2px); overflow: hidden; display: grid; justify-items: center; align-items: start; cursor: pointer;
+/* a studio light on the slab itself, so dark armor stands out from it. A portrait is a button, a still is not */
+.portrait, .still {
+  position: absolute; left: 2px; top: 2px; bottom: 2px; width: calc(var(--u) - 2px); overflow: hidden; display: grid; justify-items: center; align-items: start;
   background: radial-gradient(ellipse 62% 70% at 52% 40%, #434d57, #2a3036 55%, transparent);
   clip-path: polygon(0 0, 100% 0, 100% 100%, var(--bl) 100%, 0 calc(100% - var(--bl)));
 }
-.portrait > canvas { display: block; }
-.sel-name { position: absolute; left: calc(var(--u) + 8px); right: 12px; top: 11px; white-space: nowrap; overflow: hidden; font: 700 20px/24px var(--font); color: #eef2f6; }
+.portrait { cursor: pointer; }
+:is(.portrait, .still) > canvas { display: block; }
+/* a building stands in the lower half of its picture */
+[data-picture] > canvas { translate: 0 -15px; }
+.tall > canvas { translate: 0 -3px; }
+/* a shoulder that reaches further than the picture runs out into the slab */
+:is(.subject, .job, .sums, .crew) > :is(.portrait, .still) > canvas { mask-image: linear-gradient(90deg, #000 80%, transparent); }
+/* a building that is not finished gets its color from the ground up */
+.site > :is(.portrait, .still)::after { content: ''; position: absolute; inset: 0 0 calc(100% * var(--done)); background: #15191dc4; border-bottom: 1px solid var(--you); mask-image: linear-gradient(90deg, #000 70%, transparent); }
+.plan > .still::after { border: 0; }
+/* every slab starts with a name on the same line */
+.sel-name, .pick-name { position: absolute; left: calc(var(--u) + 8px); right: 12px; top: 9px; white-space: nowrap; overflow: hidden; font: 700 20px/26px var(--font); color: #eef2f6; font-variant-numeric: tabular-nums; }
 
 /* one of several: a kind of soldier with a mark for each of them, or a building */
 .pick { container: pick / inline-size; cursor: pointer; }
-.pick-name { position: absolute; left: calc(var(--u) + 8px); right: 12px; top: 11px; display: flex; align-items: baseline; gap: 6px; line-height: 26px; white-space: nowrap; overflow: hidden; }
-.pick-name b { font: 700 24px/26px var(--font); color: #eef2f6; font-variant-numeric: tabular-nums; }
-.pick-name small { font-size: 13px; color: var(--muted); }
-.pick .name { font-size: 16px; overflow: hidden; text-overflow: ellipsis; }
+.pick-name { display: flex; align-items: baseline; gap: 6px; }
+.pick-name small { font-weight: 600; font-size: 13px; color: var(--muted); }
+.pick .name { overflow: hidden; text-overflow: ellipsis; }
 .pick .bar { position: absolute; left: calc(var(--u) + 8px); right: 14px; bottom: 14px; height: 4px; border: 0; }
 .crew .bar { display: none; }
 .roster { position: absolute; left: calc(var(--u) + 8px); top: 44px; width: calc(100% - var(--u) - 18px); height: 74px; }
 .post canvas { width: 134px; height: 134px; translate: 0 -4px; }
-.post .pick-name { display: grid; gap: 0; line-height: 20px; }
+.post .pick-name { display: grid; gap: 0; line-height: 20px; top: 12px; }
 .post .pick-name small { font-size: 14px; }
 .post.off canvas { filter: saturate(0.35) brightness(0.6); }
 
 /* no room beside the picture: everything goes on top of it, with the health along the edge */
 @container pick (max-width: 215px) {
   .pick .portrait { width: auto; right: 2px; }
-  .crew .portrait > canvas { width: 100% !important; height: auto !important; }
+  .crew .portrait > canvas { width: 100% !important; height: auto !important; translate: 0 min(0px, (148px - 100cqw) * 0.4); }
+  .pick .portrait > canvas, .site > .portrait::after { mask-image: none; }
   .pick .pick-name { display: flex; gap: 6px; left: 2px; right: 2px; top: auto; bottom: 6px; height: 44px; padding: 16px 8px 0 10px; line-height: 26px; background: linear-gradient(transparent, #14171be6 55%); }
-  .pick-name b { font-size: 20px; }
+  .pick .name { font-size: 16px; font-weight: 600; }
   .pick .bar { display: block; left: 2px; right: 2px; bottom: 2px; }
   .crew small, .roster { display: none; }
   .post canvas { width: 118px; height: 118px; translate: 0 -12px; }
@@ -87,13 +97,26 @@
 .versus { position: absolute; left: 14px; right: 8px; bottom: 10px; display: flex; justify-content: flex-start; gap: 12px; font-size: 13px; white-space: nowrap; }
 .versus > span { display: flex; align-items: center; gap: 4px; line-height: 20px; }
 .versus .icon { width: 17px; height: 17px; color: #c6cfda; }
+.sel-can { color: var(--muted); }
 .sel-good { color: #9cc27a; }
 .sel-weak { color: #e08a7c; }
 
-/* room inside a bunker */
-.inside { padding: 14px; }
-.sel-seats { display: flex; flex-wrap: wrap; gap: 4px; max-height: 64px; overflow: hidden; }
-.seat-text { position: absolute; left: 14px; bottom: 12px; color: var(--muted); font-size: 14px; }
+/* seats in a bunker */
+.sel-seats { position: absolute; left: 14px; right: 12px; top: 60px; bottom: 10px; display: flex; flex-wrap: wrap; align-content: start; overflow: hidden; }
+
+/* what a Builder works on */
+.job > :is(b, small) { position: absolute; right: 14px; top: 9px; font: 700 20px/26px var(--font); color: #eef2f6; font-variant-numeric: tabular-nums; }
+.job > small { top: 35px; font: 600 14px/20px var(--font); color: var(--muted); }
+
+/* what the upgrades add up to. The one under the mouse shows its next level in green */
+.sum-list { position: absolute; left: calc(var(--u) + 8px); right: 14px; top: 38px; display: grid; }
+.sum { display: flex; justify-content: space-between; font-size: 14px; line-height: 16px; }
+.sum em { display: flex; align-items: center; gap: 5px; font-style: normal; color: var(--muted); }
+.sum .icon { width: 13px; height: 13px; }
+.sum b { color: #eef2f6; font-variant-numeric: tabular-nums; }
+.sum.none b { color: #77818c; }
+.sum.next em { color: #eef2f6; }
+.sum.next b { color: var(--good); }
 
 /* the smallest windows: only what matters most */
 .subject { container: subject / inline-size; }

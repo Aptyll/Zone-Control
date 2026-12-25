@@ -167,7 +167,7 @@ export class Hud {
     });
     quality.onLowered = () => this.notice('Graphics lowered to keep the match smooth. You can change this in the settings', 'info', { face: sign('settings', '#c3ccd6') });
     this.card = new CommandCard(this.g, () => this.upgradesOpen, (msg) => this.answer(msg));
-    this.selection = new SelectionPanel(this.g, this.el.selpanel, () => this.tabs.shown, () => this.upgradesOpen, (e) => this.fillIcons(e));
+    this.selection = new SelectionPanel(this.g, this.el.selpanel, () => this.tabs.shown, () => (this.upgradesOpen ? this.buttons.pointed : null), (e) => this.fillIcons(e));
     this.tabs = new GroupTabs(this.g, this.el.tabs, this.el.groups, () => this.group(), (id, e) => this.g.input.group(id, e), (e) => this.fillIcons(e));
     this.el.selpanel.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
@@ -182,6 +182,7 @@ export class Hud {
       press: (c) => { this.press(c); this.renderConsole(); },
       auto: (c) => { c.auto?.toggle(); this.g.audio?.click(); this.renderConsole(); },
       whose: (p) => { this.g.upgradesFor = p; this.g.audio?.click(); this.renderConsole(); },
+      point: () => this.redraw(),
     });
     window.addEventListener('keydown', (e) => {
       if (e.key === 'F1') {

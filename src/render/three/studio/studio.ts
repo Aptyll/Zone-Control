@@ -45,6 +45,8 @@ export interface Shot {
   at: Spot;
   size: number;
   down?: number;
+  /** Lit like a portrait of the console. */
+  portrait?: boolean;
   /** Tiles of the arena on the floor: middle, half the width, how bright the line in the player's color is, and how much of the tile is there. */
   tiles?: ReadonlyArray<{ x: number; z: number; half: number; light: number; alpha?: number }>;
   /** The crate, `open` from 0 to 1. */
@@ -62,6 +64,9 @@ export interface Frame {
   width: number;
   height: number;
 }
+
+/** What a picture of one unit shows: all of it, its head and shoulders, or those the way the portraits of the console do. */
+export type View = 'body' | 'face' | 'console';
 
 /** Whether a skin can be shown. The armor of a special one is only downloaded once somebody asks, and until it is here the unit wears the standard look. */
 export type IsHere = (skin: Pick<Figure, 'unit' | 'finish'>) => boolean;
@@ -122,14 +127,14 @@ export class Studio {
     return this.loaded;
   }
 
-  /** A picture of one unit. The canvas comes back at once and is filled within the next frames, or once the armor of a special skin is here. `face` shows only its head and shoulders. */
-  picture(unit: SkinUnit, finish: string | undefined, color: string, width: number, height: number, face = false): HTMLCanvasElement {
+  /** A picture of one unit. The canvas comes back at once and is filled within the next frames, or once the armor of a special skin is here. */
+  picture(unit: SkinUnit, finish: string | undefined, color: string, width: number, height: number, view: View = 'body'): HTMLCanvasElement {
     const into = document.createElement('canvas');
     into.width = Math.round(width);
     into.height = Math.round(height);
     const special = specialOf(skinNumber(unit, finish));
-    const f: Framing = !face ? S.body[unit] : special ? S.specialFace[special] : S.face[unit];
-    this.orders.push({ into, shot: { figures: [{ unit, finish, x: 0, z: 0, yaw: Math.PI / 2 - S.turn }], color, at: [f.aside, f.up, 0], size: f.size, down: f.down } });
+    const f: Framing = special && view !== 'body' ? S.specialFace[special] : S[view][unit];
+    this.orders.push({ into, shot: { figures: [{ unit, finish, x: 0, z: 0, yaw: Math.PI / 2 - S.turn }], color, at: [f.aside, f.up, 0], size: f.size, down: f.down, portrait: view === 'console' } });
     return into;
   }
 
@@ -192,12 +197,16 @@ export class Studio {
     const k = gl.getPixelRatio();
     const frame = { x: 0, y: 0, width: w, height: h };
     this.aim(shot, w, h, frame);
-    this.wall.light(S.wall.picture, w, h, frame);
+    this.wall.light(shot.portrait ? S.wall.portrait : S.wall.picture, w, h, frame);
     this.floor.lay([], BLACK);
     gl.setScissorTest(true);
     gl.setScissor(0, 0, w / k, h / k);
     gl.setViewport(0, 0, w / k, h / k);
+    const { scene, light: { sun } } = this;
+    const usual = [sun.intensity, scene.environmentIntensity];
+    if (shot.portrait) [sun.intensity, scene.environmentIntensity] = [S.portrait.sun, S.portrait.fill];
     this.draw(shot, time, h / shot.size);
+    [sun.intensity, scene.environmentIntensity] = usual;
     gl.setScissorTest(false);
     gl.setViewport(0, 0, canvas.width / k, canvas.height / k);
     into.getContext('2d')!.drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, w, h);
