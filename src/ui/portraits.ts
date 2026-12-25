@@ -1,4 +1,5 @@
 import { ST, UT, type StructType, type UnitType } from '../config';
+import { calm } from '../render/palette';
 import { symbolCanvas } from '../render/symbols';
 import { forgeUrl } from '../render/three/forge/files';
 import type { Structure } from '../sim/entities';
@@ -96,7 +97,8 @@ export function picture(name: PictureName, color: string, size: number, ring = -
   return c;
 }
 
-export const portrait = (type: UnitType, color: string, size: number): HTMLCanvasElement => picture(UNITS[type], color, size);
+/** A soldier in the menus, painted in a quieter shade of this player color, as in the HUD. */
+export const portrait = (type: UnitType, color: string, size: number): HTMLCanvasElement => picture(UNITS[type], calm(color), size);
 /** A building the way its owner sees it on the board. */
 export const buildingPicture = (s: Structure, color: string, size: number): HTMLCanvasElement =>
   picture(structPicture(s.type, s.elite), color, size, s.type === ST.Bunker ? s.ring : -1);

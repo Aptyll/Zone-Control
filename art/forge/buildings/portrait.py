@@ -1,7 +1,7 @@
 """Pictures of the buildings for the command card and the selection panel, ready to be tinted in the browser.
 
     npx tsx tools/building-shapes.ts /tmp/shapes          (in the repository: the shapes the game itself builds)
-    python portrait.py [name ...] [--shapes /tmp/shapes] [--res 256] [--spp 96] [--out folder]
+    python portrait.py [name ...] [--shapes /tmp/shapes] [--res 384] [--spp 96] [--out folder]
 
 Without names it makes all of them. They get the lamps, the camera and the two-square format of the unit portraits
 (../units/portrait.py), so units and buildings look like one set.
@@ -25,7 +25,6 @@ SHOTS = {
     'turret': dict(at=(.05, -.02, .85), width=6.1, az=-26, el=30),
 }
 PLAIN, PAINT, LIGHT, TEAM_LIGHT, METER, SYMBOL, GEM, SLIT = range(8)  # KIND in src/render/three/arena/pieces.ts
-SIZE = 2.6  # the lamps were set for a unit about this much smaller than a building
 
 
 def load(path):
@@ -36,7 +35,7 @@ def load(path):
     return turn(a[:, 0:3]), turn(a[:, 3:6]), a[:, 6:9], a[:, 9].round().astype(int)
 
 
-def model(s, path):
+def model(s, path, slit=.16):
     at, normal, color, kind = load(path)
     n = len(at)
     me = bpy.data.meshes.new('building')
@@ -49,8 +48,9 @@ def model(s, path):
     glow = np.zeros_like(color)
     glow[kind == LIGHT] = color[kind == LIGHT]
     glow[lamp] = color[lamp] * .75
-    glow[kind == SLIT] = np.array(materials.lin('#e08a3a')[:3]) * .7
-    for name, v in (('look', look), ('glow', glow), ('team', np.repeat((paint | lamp)[:, None].astype(np.float32), 3, 1))):
+    glow[kind == SLIT] = np.array(materials.lin('#e08a3a')[:3]) * slit
+    team = np.stack([paint | lamp, np.zeros(n), paint], 1).astype(np.float32)  # red: takes the player color, blue: varnish
+    for name, v in (('look', look), ('glow', glow), ('team', team)):
         rgba = np.concatenate([v, np.ones((n, 1), np.float32)], 1).astype(np.float32)
         me.color_attributes.new(name, 'FLOAT_COLOR', 'POINT').data.foreach_set('color', rgba.ravel())
     me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool))
@@ -69,31 +69,39 @@ def model(s, path):
     L.new(attribute('look'), bsdf.inputs['Base Color'])
     L.new(attribute('glow'), bsdf.inputs['Emission Color'])
     bsdf.inputs['Emission Strength'].default_value = 1.1
-    bsdf.inputs['Roughness'].default_value = .46
+    bsdf.inputs['Roughness'].default_value = .42
     bsdf.inputs['Metallic'].default_value = .2
+    team, split, varnish = attribute('team'), N.new('ShaderNodeSeparateColor'), N.new('ShaderNodeMath')
+    varnish.operation, varnish.inputs[1].default_value = 'MULTIPLY', portrait.VARNISH[0]
+    L.new(team, split.inputs[0])
+    L.new(split.outputs[2], varnish.inputs[0])
+    L.new(varnish.outputs[0], bsdf.inputs['Coat Weight'])
+    bsdf.inputs['Coat Roughness'].default_value = portrait.VARNISH[1]
     soft = N.new('ShaderNodeBevel')  # edges catch the light, like on the units
     soft.inputs['Radius'].default_value = .035
     L.new(soft.outputs[0], bsdf.inputs['Normal'])
     flat = N.new('ShaderNodeEmission')
-    L.new(attribute('team'), flat.inputs[0])
+    L.new(split.outputs[0], flat.inputs['Strength'])
+    flat.inputs['Color'].default_value = (1, 0, 0, 1)
     me.materials.append(m)
-    return lambda: L.new(flat.outputs[0], end.inputs['Surface'])
+    return lambda: portrait.matte(bsdf), lambda: L.new(flat.outputs[0], end.inputs['Surface'])
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('names', nargs='*'); ap.add_argument('--shapes', default='/tmp/shapes')
-    ap.add_argument('--res', type=int, default=256); ap.add_argument('--spp', type=int, default=96)
+    ap.add_argument('--res', type=int, default=384); ap.add_argument('--spp', type=int, default=96)
     ap.add_argument('--out', default=OUT)
     a = ap.parse_args()
     for name in a.names or SHOTS:
         S = SHOTS[name]
         s = preview.reset()
-        to_mask = model(s, f'{a.shapes}/{name}.f32')
-        portrait.lights(s, SIZE)
+        s.view_settings.look, s.view_settings.exposure = portrait.LOOK, portrait.EXPOSURE
+        to_matte, to_mask = model(s, f'{a.shapes}/{name}.f32')
+        portrait.lights(s, S['at'], S['width'], S['az'], S['el'])
         preview.VIEWS['portrait'] = (S['az'], S['el'])
         preview.camera(s, 'portrait', Vector(S['at']), S['width'])
-        portrait.sheet(s, to_mask, a.res, a.spp, f'{a.out}/{name}.webp', shade=False)
+        portrait.sheet(s, to_matte, to_mask, a.res, a.spp, f'{a.out}/{name}.webp', shade=False)
 
 
 if __name__ == '__main__':

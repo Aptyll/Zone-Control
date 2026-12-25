@@ -1,11 +1,10 @@
 import {
-  NUKE, ST, STRUCT_STATS, TIPS, UT, type Difficulty, type Mode, type UnitType,
+  NUKE, ST, STRUCT_STATS, TIPS, type Difficulty, type Mode, type UnitType,
 } from '../config';
 import type { Game } from '../game';
 import type { Mode as Order } from '../input/input';
 import { FIRST_SEAT, TEAM_HUD as TEAM, playerLook } from '../render/palette';
 import { quality } from '../render/quality';
-import { SYMBOL, symbolCanvas } from '../render/symbols';
 import { keyFor, keyLabel, onKeysChange, withKeys } from '../settings/keys';
 import { teamColors, tips as tipsSetting } from '../settings/list';
 import { customRows } from '../settings/rows';
@@ -20,7 +19,7 @@ import { OrderButtons } from './buttons';
 import { CommandCard, type Cell } from './card';
 import { fmtTime } from './format';
 import { HoverCard, placementWarning } from './hover';
-import { RESOURCE_ICONS, icon, type IconName } from './icons';
+import { RESOURCE_ICONS, UNIT_ICONS, icon, type IconName } from './icons';
 import { preloadPortraits } from './portraits';
 import { STRUCT_ICONS, SelectionPanel } from './selection';
 import { GroupTabs, type GroupId } from './tabs';
@@ -36,11 +35,10 @@ import { SIGNAL_WORDS } from '../team/signals';
 import { TipEngine, forgetTips } from './tips';
 import { Tooltip } from './tooltip';
 
-/** The symbols from the floor and the bunker roofs. */
-const SIGNS: Record<string, number> = { up: SYMBOL.Upgrade, ...Object.fromEntries([UT.Trooper, UT.Raider, UT.Brute, UT.Sniper].map((t) => [`u${t}`, t])) };
-/** What has no floor symbol gets a line icon. */
-const LINE_ICONS: Record<string, IconName> = {
-  bunker: 'bunker', [`u${UT.Howitzer}`]: 'howitzer', [`u${UT.Builder}`]: 'builder',
+/** The sign for every `data-icon`: units by their type, buildings by theirs. */
+const SIGNS: Record<string, IconName> = {
+  up: 'upgrade', bunker: 'bunker',
+  ...Object.fromEntries(Object.entries(UNIT_ICONS).map(([type, name]) => [`u${type}`, name])),
   ...Object.fromEntries(Object.entries(STRUCT_ICONS).map(([type, name]) => [`s${type}`, name])),
 };
 
@@ -263,15 +261,11 @@ export class Hud {
     this.menu.home();
   }
 
-  /** Draws every [data-icon] below `root`, in the text color there: u0 to u3 are the floor symbols of the soldier types. */
+  /** Draws the sign of every [data-icon] below `root`, in the text color there. */
   fillIcons(root: HTMLElement): void {
     root.querySelectorAll<HTMLElement>('[data-icon]').forEach((e) => {
-      const key = e.dataset.icon!;
-      if (key in LINE_ICONS) e.innerHTML = icon(LINE_ICONS[key]);
-      if (!(key in SIGNS)) return;
-      const c = symbolCanvas(SIGNS[key], 78, getComputedStyle(e).color);
-      c.style.width = c.style.height = '26px';
-      e.replaceChildren(c);
+      const name = SIGNS[e.dataset.icon!];
+      if (name) e.innerHTML = icon(name);
     });
   }
 

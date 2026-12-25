@@ -16,6 +16,9 @@ PLACES = {
 }
 
 
+SIZE = 2.6  # a building is about this much larger than a soldier
+
+
 def helper():
     """art/forge/buildings/portrait.py, which has the same name as the one for the soldiers."""
     spec = importlib.util.spec_from_file_location('buildings', os.path.join(HERE, '../forge/buildings/portrait.py'))
@@ -30,10 +33,10 @@ def place(name, res, spp, shapes='/tmp/shapes'):
     buildings = helper()
     s = preview.reset()
     path = f"{shapes}/{S.get('shape', name)}.f32"
-    buildings.model(s, path)
+    buildings.model(s, path, slit=.7)
     _, _, color, kind = buildings.load(path)
     me = bpy.data.objects['building'].data
-    small = 1 / buildings.SIZE  # as large as a soldier, so that scratches and edges have the right size
+    small = 1 / SIZE  # as large as a soldier, so that scratches and edges have the right size
     me.transform(Matrix.Translation(CENTER) @ Matrix.Scale(small, 4) @ Matrix.Translation(-Vector(S['at'])))
     for n in ('paint', 'white', 'metal', 'dark'):
         me.materials.append(materials.make(n, S['paint'], height=2.4, look=dict(col='#24262c') if n == 'dark' else None))

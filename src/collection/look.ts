@@ -4,7 +4,7 @@ import { TEAM_HUD as TEAM } from '../render/palette';
 import { finishOf } from '../render/three/forge/skins/finishes';
 import { UNIT_OF } from '../render/three/forge/skins/wardrobe';
 import { uiScale } from '../settings/uiScale';
-import { portrait } from '../ui/portraits';
+import { picture, unitPicture } from '../ui/portraits';
 import { SKIN_UNITS, type Item, type SkinUnit } from './catalog';
 
 /** The color the player's units are shown in: that of the first player, as in a match against the computer. */
@@ -33,7 +33,7 @@ export function skinPicture(game: Game, unit: SkinUnit, finish: string | undefin
     el.append(taken.get(key)!);
     return el;
   }
-  el.append(portrait(UNIT_OF[unit], myColor(), Math.min(width, height)));
+  el.append(picture(unitPicture(UNIT_OF[unit]), myColor(), Math.min(width, height)));
   const f = finishOf(finish);
   if (f && !face) {
     const swatch = document.createElement('i');
@@ -55,7 +55,7 @@ export function soldierPicture(game: Game, type: UnitType, owner: number, size: 
   const unit = SKIN_UNITS.find((u) => UNIT_OF[u] === type);
   const finish = unit && game.skins[owner]?.[unit];
   const { studio } = game.view;
-  if (!finish || !studio?.isReady) return portrait(type, color, size);
+  if (!finish || !studio?.isReady) return picture(unitPicture(type), color, size);
   const px = Math.round(size * sharpness());
   const key = [unit, finish, color, px].join();
   let c = drafted.get(key);

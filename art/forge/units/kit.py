@@ -30,18 +30,46 @@ def crect(w, h, c):
     return [(a, -b + c), (a, b - c), (a - c, b), (-a + c, b), (-a, b - c), (-a, -b + c), (-a + c, -b), (a - c, -b)]
 
 
-class Builder:
-    """Collects parts per bone. lod 0 has bevels and small detail, lod 1 drops both."""
+def smooth(pts, k, closed):
+    """Puts k - 1 points between every two, on a curve through all of them. Where the line turns by more than 40 degrees it keeps its corner."""
+    P = [Vector(p) for p in pts]
+    n = len(P)
+    if n < 3 or k < 2:
+        return P
 
-    def __init__(self, bones, lod=0):
+    def tangent(i, seg):
+        if not closed and i in (0, n - 1):
+            return seg
+        a, b = P[i] - P[(i - 1) % n], P[(i + 1) % n] - P[i]
+        if a.length < 1e-6 or b.length < 1e-6 or a.angle(b, 0) > math.radians(40):
+            return seg
+        d = (a.normalized() + b.normalized()).normalized()
+        return d * seg.length
+    out = []
+    for i in range(n if closed else n - 1):
+        j = (i + 1) % n
+        seg = P[j] - P[i]
+        m0, m1 = tangent(i, seg), tangent(j, seg)
+        for s in range(k):
+            t = s / k
+            out.append((2 * t ** 3 - 3 * t ** 2 + 1) * P[i] + (t ** 3 - 2 * t ** 2 + t) * m0 + (3 * t ** 2 - 2 * t ** 3) * P[j] + (t ** 3 - t ** 2) * m1)
+    return out if closed else out + [P[-1]]
+
+
+class Builder:
+    """Collects parts per bone. lod 0 has bevels and small detail, lod 1 drops both. `fine` is for pictures from close up:
+    that many times the segments on everything round, and rounded bevels."""
+
+    def __init__(self, bones, lod=0, fine=1):
         self.bones = bones
         self.lod = lod
+        self.fine = fine
         self.bm = {b: bmesh.new() for b in bones}
         self.girth = {}  # bone prefix -> sideways thickness factor
 
     # -- core -----------------------------------------------------------------
     def _commit(self, bone, tmp, mat, m, bevel, seg=2, side=1):
-        seg = 1  # the baked normal map rounds the bevels, so one segment is enough
+        seg = 1 if self.fine == 1 else 3  # in the game the baked normal map rounds the bevels, so one segment is enough
         if self.lod == 0 and bevel > 0:
             bmesh.ops.recalc_face_normals(tmp, faces=tmp.faces)
             edges = [e for e in tmp.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(28)]
@@ -73,6 +101,7 @@ class Builder:
         """Presses a shallow recessed panel into every large plate, following its outline."""
         bmesh.ops.recalc_face_normals(tmp, faces=tmp.faces)
         seen, regions = set(), []
+        flat = math.radians(24 if self.fine == 1 else 2)  # finely divided round plates stay whole, their small faces would fold over
         for f in sorted(tmp.faces, key=lambda f: -f.calc_area()):
             if f in seen or f.calc_area() < 0.0012:
                 continue
@@ -82,25 +111,49 @@ class Builder:
                 c = stack.pop()
                 for e in c.edges:
                     for g in e.link_faces:
-                        if g not in seen and g.normal.angle(c.normal, 0) < math.radians(24) and g.calc_area() > 0.0012:
+                        if g not in seen and g.normal.angle(c.normal, 0) < flat and g.calc_area() > 0.0012:
                             seen.add(g)
                             region.append(g)
                             stack.append(g)
             regions.append(region)
         for region in regions:
             area = sum(f.calc_area() for f in region)
-            short = min(e.calc_length() for f in region for e in f.edges if sum(g in region for g in e.link_faces) == 1) if len(region) < len(tmp.faces) else 0
+            rim = [e.calc_length() for f in region for e in f.edges if sum(g in region for g in e.link_faces) == 1] or [0]
+            short = min(rim) if self.fine == 1 else 2 * area / max(sum(rim), 1e-6)
             if area < 0.014 or short < 0.03:
                 continue
             t = min(0.020, math.sqrt(area) * 0.13)
+            if self.fine > 1 and not self._fits(region, t + 0.006):
+                continue
             bmesh.ops.inset_region(tmp, faces=region, thickness=t, depth=0, use_even_offset=True, use_boundary=True)
             bmesh.ops.inset_region(tmp, faces=region, thickness=0.006, depth=-0.006, use_even_offset=True, use_boundary=True)
 
+    @staticmethod
+    def _fits(region, t):
+        """Whether the outline of a single flat face can move inward by t without folding over."""
+        if len(region) > 1:
+            return False
+        f = region[0]
+        p = [v.co for v in f.verts]
+        n = len(p)
+        q = []
+        for i in range(n):
+            a, b = (p[i] - p[i - 1]).normalized(), (p[(i + 1) % n] - p[i]).normalized()
+            m = f.normal.cross(a) + f.normal.cross(b)
+            if m.length < 0.5:
+                return False
+            q.append(p[i] + m * (2 * t / m.length_squared))
+        return all((q[(i + 1) % n] - q[i]).dot(p[(i + 1) % n] - p[i]) > 0 for i in range(n))
+
     # -- shapes ---------------------------------------------------------------
-    def loft(self, bone, rings, mat, at=(0, 0, 0), r=(0, 0, 0), bevel=0.012, side=1, seg=2, detail=0):
-        """Skins a list of equal-length point rings and caps both ends."""
+    def loft(self, bone, rings, mat, at=(0, 0, 0), r=(0, 0, 0), bevel=0.012, side=1, seg=2, detail=0, around=True, along=True):
+        """Skins a list of equal-length point rings and caps both ends. A fine model gets rounder around the rings and along them."""
         if detail and self.lod:
             return
+        if self.fine > 1 and around:
+            rings = [smooth(ring, self.fine, True) for ring in rings]
+        if self.fine > 1 and along:
+            rings = list(zip(*(smooth(column, self.fine, False) for column in zip(*rings))))
         tmp = bmesh.new()
         vr = [[tmp.verts.new(p) for p in ring] for ring in rings]
         n = len(vr[0])
@@ -110,6 +163,8 @@ class Builder:
                 tmp.faces.new((a[i], a[j], b[j], b[i]))
         tmp.faces.new(vr[0][::-1])
         tmp.faces.new(vr[-1])
+        if self.fine > 1:  # what is flat becomes one face again
+            bmesh.ops.dissolve_limit(tmp, angle_limit=math.radians(0.4), use_dissolve_boundaries=False, verts=tmp.verts, edges=tmp.edges)
         self._commit(bone, tmp, mat, trs(at, r), bevel, seg, side)
 
     # -- primitives -----------------------------------------------------------
@@ -126,7 +181,7 @@ class Builder:
                 rings.append([(t, p[0], p[1]) for p in pts])
             else:
                 rings.append([(p[0], t, p[1]) for p in pts])
-        self.loft(bone, rings, mat, **kw)
+        self.loft(bone, rings, mat, around=False, along=False, **kw)
 
     def box(self, bone, size, mat, at=(0, 0, 0), r=(0, 0, 0), bevel=0.01, side=1, detail=0, taper=1.0):
         if detail and self.lod:
@@ -138,7 +193,7 @@ class Builder:
 
     def lathe(self, bone, prof, mat, axis='z', n=16, at=(0, 0, 0), r=(0, 0, 0), bevel=0.0, side=1, detail=0, sy=1.0):
         """Surface of revolution. prof = [(t, radius), ...]."""
-        n = n if self.lod == 0 else max(5, n // 2)
+        n = max(5, n // 2) if self.lod else n * self.fine if n > 6 else n
         rings = []
         for t, rad in prof:
             ring = []
@@ -147,7 +202,7 @@ class Builder:
                 u, v = rad * math.cos(a), rad * math.sin(a) * sy
                 ring.append({'z': (u, v, t), 'x': (t, u, v), 'y': (u, t, v)}[axis])
             rings.append(ring)
-        self.loft(bone, rings, mat, at=at, r=r, bevel=bevel, side=side, detail=detail)
+        self.loft(bone, rings, mat, at=at, r=r, bevel=bevel, side=side, detail=detail, around=False)
 
     def prism(self, bone, pts, thick, mat, plane='xy', at=(0, 0, 0), r=(0, 0, 0), bevel=0.008, side=1, detail=0, taper=1.0):
         """Extrudes a 2D outline by thick, centered on the plane. taper scales the far side about its centroid."""
@@ -167,7 +222,7 @@ class Builder:
         flare scales the length at the a0 end, cham cuts the corners there."""
         if detail and self.lod:
             return
-        seg = seg if self.lod == 0 else max(2, seg // 2)
+        seg = seg * self.fine if self.lod == 0 else max(2, seg // 2)
         tmp = bmesh.new()
         rows = []
         for i in range(seg + 1):
