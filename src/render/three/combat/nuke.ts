@@ -81,7 +81,7 @@ export class NukeArt {
           float edge = (1.0 - smoothstep(0.0, ${f(N.shockWidth)}, abs(r - front + ${f(N.shockWidth)}))) * over * ${f(N.shockAlpha)};
           float wash = r < front ? exp((r - front) * 7.0) * 0.30 : 0.0;
           vec3 hot = mix(vec3(1.0, 0.82, 0.58), vTeam, ${f(N.shockTeam)});
-          c += vec3(0.9, 0.62, 0.38) * wash * (1.0 - front * 0.6) * over;
+          c += vec3(0.78, 0.64, 0.52) * wash * (1.0 - front * 0.6) * over;
           // it covers the floor instead of adding to it, or it would burn out to white over the lit floor
           c = mix(c, hot, edge);
           a = max(a, edge);

@@ -142,7 +142,7 @@ export const FX = {
    * Light on smoke. The lamp of the arena is on the upper left of the screen (`from`), so that side of every puff is
    * brighter by `side` and the other one darker, however the picture is turned.
    */
-  smokeLight: { from: [-0.86, 0.5] as [number, number], side: 0.75, key: '#fff0dc', keyPower: 1.45, sky: '#6b85b8', skyPower: 0.36 },
+  smokeLight: { from: [-0.86, 0.5] as [number, number], side: 0.75, key: '#f1f1f4', keyPower: 1.12, sky: '#6b85b8', skyPower: 0.4 },
 
   /** Screen shake: pixels at strength 1, and speed of the sway. */
   shake: { pixels: 7, rate: 13 },
