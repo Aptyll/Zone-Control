@@ -1,0 +1,15 @@
+/* A player's picture is an octagon, like a player everywhere else. */
+.pic {
+  --octagon: polygon(29.3% 0, 70.7% 0, 100% 29.3%, 100% 70.7%, 70.7% 100%, 29.3% 100%, 0 70.7%, 0 29.3%);
+  display: inline-block; flex: none; box-sizing: border-box; width: var(--px); height: var(--px); padding: max(1px, calc(var(--px) * 0.03));
+  background: var(--edge, #4a5361); clip-path: var(--octagon);
+}
+.pic img { display: block; width: 100%; height: 100%; clip-path: var(--octagon); user-select: none; }
+
+.pic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 6px; margin-top: 16px; }
+.pic-grid button {
+  display: grid; justify-items: center; gap: 8px; padding: 14px 6px 10px; border: 1px solid var(--seam); border-radius: 3px;
+  background: var(--key); color: var(--text); font: 600 16px/1.2 var(--font); cursor: pointer;
+}
+.pic-grid button:hover { background: var(--key-hover); }
+.pic-grid [aria-checked='true'] { --edge: var(--you); background: var(--you-fill); box-shadow: inset 0 0 0 2px var(--you); color: #fff; }

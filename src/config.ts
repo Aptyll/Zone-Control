@@ -592,6 +592,21 @@ export const HISTORY = {
   keepDetails: 100, // the newest matches also keep their graph and scoreboard, about 10 KB each
 };
 
+// ---------------- Collection ----------------
+
+/** How skins and profile pictures are earned (src/collection). They only change looks. Times are real, not game, minutes. */
+export const COLLECTION = {
+  pointsPerMinute: 10,
+  maxMinutes: 45, // a longer match does not pay more
+  minMinutes: 2, // a shorter one pays nothing
+  win: 100, // on top of the time
+  tutorial: 100, // once, for finishing it: exactly the first level, so a new player opens a crate right away
+  levels: [100, 150, 200, 250, 300], // points from each level to the next; the last one repeats. Every level gives a crate
+  choices: 3, // items in a crate, of which the player takes one
+  /** How likely an item is to be in a crate, next to the others. */
+  chance: { common: 6, rare: 3, legendary: 1 },
+};
+
 // ---------------- Tutorial ----------------
 // The guided first match (src/tutorial). Positions are world units on the 8x8 tile map (25 units per tile);
 // the human always starts on tile (1, 7), bottom left.
