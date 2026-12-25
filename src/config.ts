@@ -23,7 +23,7 @@ export const MAP = {
   bayTiles: 1,
   // A bunker must sit entirely inside one tile, so its unit type is never ambiguous.
   bunkerWithinTile: true,
-  flowCell: 2, // flow field and pathing grid cell size
+  lookupCell: 2, // buildings and rocks are found by the square of this size they are in
   fogCell: 2, // fog of war grid cell size
   hashCell: 6, // spatial hash cell size for units
   seed: 1337,
@@ -162,7 +162,12 @@ export const GROUP = {
   shiftSteps: 8,
   minShift: 1, // a shorter step does not help; then the goal moves back toward the group
   backShift: 4,
-  wallGap: 0.9, // world units a straight walk keeps from walls
+  wallGap: 0.3, // world units between a soldier's place and a wall
+  squeeze: 0.1, // a way may lead this much closer past a wall than a unit can really stand
+  rim: 0.05, // and it turns this far from where a unit touches the corner
+  cornerSteps: 8, // how far outside it looks for room when somebody stands at a corner, in steps of a unit's radius along x and y
+  shareWay: 2, // units whose targets are about this close together share one way
+  keepWays: 64, // ways to different goals that are remembered, for units of each size
   passBy: 1.5, // close enough to a stop that is not the last one
   giveUp: 1, // seconds: a soldier that moved less than this share of the way it could have, with others standing all the way to its place, stops
   progress: 0.25,
