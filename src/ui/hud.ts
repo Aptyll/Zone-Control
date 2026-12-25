@@ -19,7 +19,7 @@ import { CommandCard, bunkerStatus, type Cell } from './card';
 import { matchLesson } from './coach';
 import { fmtTime } from './format';
 import { HoverCard, placementWarning } from './hover';
-import { cardIcon, icon, type IconName } from './icons';
+import { RESOURCE_ICONS, cardIcon, icon, type IconName } from './icons';
 import { portrait, preloadPortraits } from './portraits';
 import { Lobby } from './lobby';
 import { Marks } from './marks';
@@ -51,7 +51,6 @@ export class Hud {
   private tipFor = -1; // real seconds the current tip has been up
   private tipShown: TipEngine['current'] = null;
   private glowing: Element[] = [];
-  private goalHtml = '';
   private towerMine = false;
   private noticeKeys = new Map<string, number>();
   private lastSelKey = '';
@@ -99,17 +98,15 @@ export class Hud {
     r.insertAdjacentHTML('beforeend', `
       <div id="console"></div>
       <div id="topleft"><button id="help-btn" class="icon-btn" data-tip="Controls (F1)">${icon('help')}</button><button id="mute-btn" class="icon-btn"></button><button id="settings-btn" class="icon-btn" aria-label="Settings" data-tip="Settings">${icon('settings')}</button><button id="pause-btn" class="icon-btn" data-tip="Pause (Esc)">${icon('pause')}</button><div id="fps"></div></div>
-      <div id="resources" class="panel">
-        <div class="res" data-tip="Minerals. Everyone gets 5 every 3 seconds. Kills and crystals pay more."><span class="gem"></span><span id="minerals">0</span></div>
-        <div class="res" data-tip="Soldiers / room for soldiers. At the limit your bunkers wait. Each bunker and supply cache adds 5."><span class="sup">${icon('supply')}</span><span id="supply">0/50</span></div>
-        <div class="res" id="nukes-res" data-tip="Nukes ready to use. Only your Builder can call one."><span class="nuk">${icon('nuke')}</span><span id="nukes">1</span></div>
-        <button id="board-btn" data-tip="Show or hide the scoreboard">Scoreboard</button>
+      <div id="resources">
+        <div class="res" data-tip="Minerals. Everyone gets 5 every 3 seconds. Kills and crystals pay more.">${RESOURCE_ICONS.minerals}<span id="minerals">0</span></div>
+        <div class="res" data-tip="Soldiers / room for soldiers. At the limit your bunkers wait. Each bunker and supply cache adds 5.">${RESOURCE_ICONS.soldiers}<span id="supply">0/50</span></div>
       </div>
+      <button id="board-btn" data-tip="Show or hide the scoreboard">Scoreboard</button>
       <div id="players" class="panel"></div>
       <div id="clockbar"><span id="clock">00:00</span></div>
       <div id="tabs"></div>
       <div id="notices"></div>
-      <div id="goal" class="hidden" data-tip="Every square is a bunker of that color. A team is out when it has none left."></div>
       <div id="hint" class="panel hidden"><div id="hint-text"></div><button id="hint-close" class="icon-btn" data-tip="Got it">✕</button><button id="hint-off" class="link-btn">Turn off tips</button></div>
       <div id="selpanel" class="panel"><div id="sel-title"></div><div id="sel-body"></div><div id="sel-badges"></div></div>
       <div id="cmdcard" class="panel"></div>
@@ -117,7 +114,7 @@ export class Hud {
       <div id="overlay" class="hidden"></div>
       <div id="tooltip" class="hidden"></div>
     `);
-    for (const id of ['topleft', 'clock', 'players', 'minerals', 'supply', 'nukes', 'nukes-res', 'board-btn', 'tabs', 'notices', 'hint', 'hint-text', 'goal', 'selpanel',
+    for (const id of ['topleft', 'clock', 'players', 'minerals', 'supply', 'board-btn', 'tabs', 'notices', 'hint', 'hint-text', 'selpanel',
       'sel-title', 'sel-body', 'sel-badges', 'cmdcard', 'overlay', 'modebar', 'fps', 'mute-btn', 'pause-btn', 'help-btn']) {
       this.el[id] = document.getElementById(id)!;
     }
@@ -481,9 +478,7 @@ export class Hud {
 
   private updateTips(dt: number): void {
     const on = tipsSetting.value && !this.g.scenario?.hidesTips && !this.endShown;
-    this.el.goal.classList.toggle('hidden', !on);
     if (on && !this.g.paused) this.tips.update(dt, this.g.world);
-    if (on) this.renderGoal();
     const tip = on ? this.tips.current : null;
     this.el.hint.classList.toggle('hidden', !tip);
     if (tip !== this.tipShown) {
@@ -512,21 +507,6 @@ export class Hud {
     for (const e of this.glowing) if (!glow.includes(e)) e.classList.remove('tip-glow');
     for (const e of glow) e.classList.add('tip-glow');
     this.glowing = glow;
-  }
-
-  /** The goal of the match in one glance: every enemy bunker that still has to fall. */
-  private renderGoal(): void {
-    const w = this.g.world;
-    const foes = w.players.filter((p) => !w.allied(p.id, this.g.human));
-    // counts opponents, not bunkers: they build new ones, and a goal that runs away is no fun
-    const left = new Set(foes.filter((p) => p.alive).map((p) => p.team)).size;
-    const who = w.mode === 'teams' ? 'team' : 'player';
-    const teams = [...new Set(foes.map((p) => p.team))].map((t) => `<span>${foes.filter((p) => p.team === t).map((p) =>
-      (p.bunkerCount > 4 ? `<b style="background:${TEAM[p.id]}"></b><small>${p.bunkerCount}</small>` : `<b style="background:${TEAM[p.id]}"></b>`.repeat(p.bunkerCount))).join('')}</span>`);
-    const html = `<em>Destroy every bunker of ${left === 1 ? `the last ${who}` : `${left} ${who}s`}</em>${teams.join('')}`;
-    if (html === this.goalHtml) return;
-    this.goalHtml = html;
-    this.el.goal.innerHTML = html;
   }
 
   /** Tells the player when their side takes or loses the tower in the middle. */
@@ -811,13 +791,12 @@ export class Hud {
     const both = g.commanded.map((i) => w.players[i]).filter((q) => q.alive || q === p);
     const sum = (n: (q: typeof p) => number) => both.reduce((t, q) => t + n(q), 0);
     this.el.clock.textContent = fmtTime(w.time);
-    this.el.supply.textContent = `${sum((q) => q.supplyUsed)}/${sum((q) => q.supplyCap)}`;
-    this.el.supply.classList.toggle('capped', both.some((q) => q.alive && q.supplyUsed >= q.supplyCap));
+    const room = sum((q) => q.supplyCap);
+    this.el.supply.textContent = `${sum((q) => q.supplyUsed)}/${room}`;
+    this.el.supply.style.setProperty('--digits', String(String(room).length));
     if (new URLSearchParams(location.search).has('debug')) {
       this.el.fps.textContent = `${g.fps.toFixed(0)} fps · frame ${g.frameMs.toFixed(1)}ms · sim ${g.simMs.toFixed(1)}ms`;
     }
-    this.el.nukes.textContent = String(sum((q) => q.nukes));
-    this.el['nukes-res'].classList.toggle('none', !sum((q) => q.nukes));
     const closed = w.time < TRADE.opensAt;
     const row = (i: number) => {
       const pl = w.players[i];

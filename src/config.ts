@@ -545,8 +545,10 @@ export const TIPS = {
   partnerAt: 25,
   rallyAt: 100,
   /** Suggest saving for a bunker after this many upgrade levels, or later anyway. */
-  saveAfterLevels: 5,
+  saveAfterLevels: 3,
   saveAt: 240,
+  /** Advise to wait for more soldiers while the army is smaller than this share of the supply limit. */
+  gatherBelow: 0.6,
   /** An enemy crowd worth a nuke: this many visible soldiers this close together, not before `nukeFrom`. */
   nukeFrom: 60,
   nukeCrowd: 18,
@@ -576,7 +578,8 @@ export const COACH = {
   fullShare: 0.8, // soldiers at the fight, against the supply limit: more than this counts as a full army
   upgradeGap: 3,
   quietSeconds: 40,
-  stuckAfter: 2, // this many lost fights in one match, and the tips suggest a different plan
+  stuckAfter: 2, // this many armies gone without an enemy bunker falling, and the tips suggest a different plan
+  wipeShare: 0.7, // an army that lost this much is gone, also when it took as many enemies with it
   fewUpgrades: 5,
 };
 
