@@ -50,10 +50,12 @@ def model(B):
     B.chunk('torso', [(-.02, .18, .24, .06), (.14, .19, .25, .07), (.33, .28, .42, .09), (.47, .22, .36, .08)], 'dark')
     B.chunk('torso', [(-.03, .08, .19, .03), (.03, .09, .21, .03)], 'metal', at=(.075, 0, .05), bevel=.008)
     for s in (1, -1):
-        rings = []
-        for z, xf, yw, xs in ((.13, .115, .09, .08), (.25, .215, .20, .11), (.37, .235, .245, .09), (.47, .15, .20, .03)):
-            rings.append([(xf, .010, z), (xf - .045, yw * .6, z), (xs, yw, z), (xs - .08, yw, z), (xs - .08, .010, z)])
-        B.loft('torso', rings, 'paint', side=s, bevel=.012)
+        front = lambda *rows: [[(xf, .010, z), (xf - .045, yw * .6, z), (xs, yw, z), (xs - .08, yw, z), (xs - .08, .010, z)] for z, xf, yw, xs in rows]
+        if B.fine == 1:
+            B.loft('torso', front((.13, .115, .09, .08), (.25, .215, .20, .11), (.37, .235, .245, .09), (.47, .15, .20, .03)), 'paint', side=s, bevel=.012)
+        else:  # from close up it is two plates, the painted one over the other
+            B.loft('torso', front((.13, .115, .09, .08), (.25, .215, .20, .11), (.34, .222, .225, .095)), B.shell, side=s, bevel=.008)
+            B.loft('torso', front((.305, .240, .222, .108), (.37, .247, .250, .096), (.475, .158, .205, .036)), 'paint', side=s, bevel=.008)
         B.box('torso', (.03, .11, .02), 'dark', at=(.195, .10, .31), r=(0, -6, 30), side=s, bevel=.004, detail=1)
         B.arc('torso', .15, 12, 80, .08, .03, 'metal', at=(.05, 0, .48), r=(0, 90, 0), side=s, seg=5, bevel=.008)
         B.tube('torso', [(.10, .17, .30), (.02, .24, .20), (-.12, .20, .16), (-.22, .10, .22)], .016, 'rubber', side=s, ribs=1)
@@ -78,6 +80,11 @@ def model(B):
     B.chunk('head', [(-.01, .13, .16, .05, .0), (.07, .09, .12, .035, .02), (.15, .03, .05, .012, .02)], 'metal', axis='x', at=(.03, 0, -.055), bevel=.008)
     if B.fine > 1:  # from close up the band is a tall pane
         B.visor('head', .158, 84, .066, -.022, at=(.012, 0, 0), sy=.86, bulge=.013, lean=.008, ends=.5, rim=.008, beak=.30, frame='dark')
+        for s in (1, -1):
+            B.plate('head', (44, 118), (.100, .152), 'paint', side=s, cut=.2)
+            B.plate('head', (122, 166), (.060, .150), 'metal', side=s, cut=.12)
+            B.studs('head', [(s * 50, .112), (s * 112, .112)], rad=.006)
+        B.sticker('head', 84, .130, [(k * .013, 0, .006, .026, 24) for k in range(-1, 2)], side=-1)
     B.prism('head', [(.10, .13), (-.02, .20), (-.20, .235), (-.33, .22), (-.18, .16), (-.14, .10)], .032, 'paint', plane='xz', bevel=.009, at=(0, 0, .015))
 
     # ---- shoulders: thin swept blades, not cups

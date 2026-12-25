@@ -68,14 +68,21 @@ def model(B):
         B.chunk('torso', [(-.035, .10, .30 + i * .04, .04), (.035, .12, .33 + i * .04, .045)], 'metal', at=(.115, 0, z), r=(0, 8, 0), bevel=.01)
     # breastplate: a keeled prow in two halves with a dark seam between
     for s in (1, -1):
-        rings = []
-        for z, xf, yw, xs in ((.17, .17, .19, .12), (.27, .265, .27, .15), (.40, .285, .315, .13), (.50, .20, .27, .06)):
-            rings.append([(xf, .012, z), (xf - .03, yw * .62, z), (xs, yw, z), (xs - .10, yw + .005, z), (xs - .10, .012, z)])
-        B.loft('torso', rings, 'paint', side=s, bevel=.014)
+        front = lambda *rows: [[(xf, .012, z), (xf - .03, yw * .62, z), (xs, yw, z), (xs - .10, yw + .005, z), (xs - .10, .012, z)] for z, xf, yw, xs in rows]
+        if B.fine == 1:
+            B.loft('torso', front((.17, .17, .19, .12), (.27, .265, .27, .15), (.40, .285, .315, .13), (.50, .20, .27, .06)), 'paint', side=s, bevel=.014)
+        else:  # from close up it is two plates, the painted one over the other
+            B.loft('torso', front((.17, .17, .19, .12), (.27, .265, .27, .15), (.36, .272, .30, .135)), B.shell, side=s, bevel=.008)
+            B.loft('torso', front((.318, .288, .298, .148), (.40, .298, .322, .136), (.505, .208, .275, .066)), 'paint', side=s, bevel=.008)
         B.box('torso', (.05, .10, .035), 'dark', at=(.262, .125, .305), r=(0, -8, 22), side=s, bevel=.006, detail=1)
         B.bolts('torso', [(.0, .315, .40), (.0, .305, .28)], side=s, axis='y', rad=.016)
     B.box('torso', (.05, .036, .26), 'metal', at=(.268, 0, .335), r=(0, 6, 0), bevel=.008)
     B.box('torso', (.02, .034, .018), 'glow', at=(.296, 0, .395), r=(0, 10, 0), bevel=.004, detail=1)
+    if B.fine > 1:  # from close up: painted plates on the breastplate, a strap with a buckle, a hose from the mask
+        for s in (1, -1):
+            B.sticker('torso', 28, .372, [(k * .016, 0, .007, .030, 24) for k in range(-1, 2)], side=-1)
+            B.studs('torso', [(s * 12, .348), (s * 46, .352), (s * 14, .242), (s * 42, .242)])
+        B.strap('torso', [(64, .52), (46, .42), (26, .31), (4, .20)], .062, 'dark', lift=.030, thick=.012)
     # gorget: tall split collar that the helmet sits in
     for s in (1, -1):
         B.arc('torso', .20, 10, 78, .11, .035, 'metal', at=(.03, .0, .53), r=(0, 90, 0), side=s, seg=5, bevel=.01)
@@ -109,7 +116,7 @@ def model(B):
             p = 0.82
             ring.append((L * math.copysign(abs(cx) ** p, cx) + .0, w * math.copysign(abs(sy) ** p, sy), z + (-.055 if cx < 0 else -.0) * abs(cx) * (1 if z < .08 else .2)))
         rings.append(ring)
-    B.loft('head', rings, 'paint', bevel=.006)
+    B.loft('head', rings, B.shell, bevel=.006)
     # crest rail, front to back
     B.prism('head', [(.205, .06), (.178, .165), (.11, .236), (0, .272), (-.11, .256), (-.19, .17), (-.235, .07), (-.17, .07), (-.14, .16), (-.07, .205), (.02, .215), (.09, .19), (.135, .13), (.15, .06)], .06, 'white', plane='xz', bevel=.01)
     # armored brow and hinged cheek plates
@@ -129,7 +136,12 @@ def model(B):
         for s in (1, -1):
             B.lathe('head', [(0, .034), (.05, .034), (.058, .026)], 'dark', axis='x', at=(.155, .052, -.108), r=(0, 14, 26), n=12, side=s, bevel=.004)
             B.lathe('head', [(.056, .021), (.064, .018)], 'steel', axis='x', at=(.155, .052, -.108), r=(0, 14, 26), n=12, side=s)
-            B.plate('head', (42, 122), (.052, .158), 'paint2', side=s)
+            B.plate('head', (12, 47), (.054, .158), 'paint', side=s, cut=.10)
+            B.plate('head', (50, 116), (.044, .146), 'paint', side=s, cut=.10)
+            B.plate('head', (119, 170), (.040, .140), 'metal', side=s, cut=.10)
+            B.plate('head', (17, 84), (.170, .226), B.shell, side=s, cut=.10)
+            B.plate('head', (88, 162), (.156, .220), B.shell, side=s, cut=.10)
+        B.sticker('head', 70, .100, [(-.020, 0, .008, .036, 0), (-.006, .014, .020, .008, 0), (-.006, -.014, .020, .008, 0), (.008, 0, .008, .036, 0), (.028, 0, .009, .036, 12)], side=-1)
         B.studs('head', [(s * a, z) for s in (1, -1) for a, z in ((56, .068), (108, .068), (60, .142), (104, .142), (24, .058), (140, .058), (165, .058))])
     B.box('head', (.10, .035, .07), 'dark', at=(-.03, .185, .10), r=(6, 0, 0), bevel=.008, side=-1)
     B.box('head', (.10, .035, .07), 'dark', at=(-.03, .185, .10), r=(6, 0, 0), bevel=.008, side=1)

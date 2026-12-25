@@ -99,10 +99,11 @@ The console shows a soldier in the skin its owner chose, and so do messages and 
 ```
 npx tsx tools/finishes.ts /tmp/finishes.json        # the numbers and patterns of the game, for Blender
 cd art/forge/units
-python portrait.py --wear <name> --res 320 --spp 24   # all six units, about a minute each on two processor cores
+python portrait.py --wear <name> --res 320 --spp 16   # all six units, about a minute each on two processor cores
 ```
 
 - `--wear ivory,frost` does several, `--wear all --missing` everything that has no picture yet, and a unit's name in front (`portrait.py brute --wear frost`) only that one. `--res 160 --spp 8 --out /tmp/draft` is a quick look.
 - `wear.py` there dresses the model. It is `dress.ts` once more for Blender: the same table, the same pattern file, laid on from the side a surface faces in the rest pose. **Change a rule in one and you have to change it in the other.** What is polished in the numbers is really polished here, so silver mirrors the hall.
-- The special skins have a pose, a lamp and calmer steel of their own (`ARMOR` and `CALM` in `portrait.py`), because their pale plates and plumes would be white in the light that dark armor needs.
+- Every skin gets the seams, the bare corners and the scratches of the standard look (`closeup.py`). On a pattern the seams are only faint (`PATTERNED`), or nobody could read either of the two.
+- The special skins have a pose, a lamp and calmer steel of their own (`ARMOR` and `CALM` in `portrait.py`), because their pale plates and plumes would be white in the light that dark armor needs. Pale finishes are toned down for the same reason (`PALE`).
 - The files are in `public/forge/units/portraits/skins/`, about 24 KB each. A player only downloads those that somebody in the match wears.

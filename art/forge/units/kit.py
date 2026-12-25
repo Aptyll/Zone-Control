@@ -13,6 +13,7 @@ from mathutils.bvhtree import BVHTree
 
 MATS = ['paint', 'metal', 'dark', 'steel', 'white', 'glow', 'rubber', 'heat', 'paint2', 'brass']
 MI = {n: i for i, n in enumerate(MATS)}
+SHARP = .42  # from close up, edges are this much tighter than in the game: wide round ones look like a toy's
 
 
 def rot(rx=0, ry=0, rz=0):
@@ -58,17 +59,21 @@ def smooth(pts, k, closed):
 
 class Builder:
     """Collects parts per bone. lod 0 has bevels and small detail, lod 1 drops both. `fine` is for pictures from close up:
-    that many times the segments on everything round, and rounded bevels."""
+    that many times the segments on everything round, and rounded bevels. `shell` is what the body under the painted plates
+    is made of there."""
 
-    def __init__(self, bones, lod=0, fine=1):
+    def __init__(self, bones, lod=0, fine=1, shell='paint'):
         self.bones = bones
         self.lod = lod
         self.fine = fine
         self.bm = {b: bmesh.new() for b in bones}
         self.girth = {}  # bone prefix -> sideways thickness factor
+        self.shell = shell
 
     # -- core -----------------------------------------------------------------
     def _commit(self, bone, tmp, mat, m, bevel, seg=2, side=1):
+        if self.fine > 1:
+            bevel *= SHARP
         seg = 1 if self.fine == 1 else 3  # in the game the baked normal map rounds the bevels, so one segment is enough
         if self.lod == 0 and bevel > 0:
             bmesh.ops.recalc_face_normals(tmp, faces=tmp.faces)
@@ -315,6 +320,47 @@ class Builder:
                 inner.append(hit - normal * .012)
             rings.append(outer + inner[::-1])
         self.loft(bone, rings, mat, bevel=bevel, around=False, along=False)
+
+    def strap(self, bone, path, wide, mat, lift=.010, thick=.008, bevel=.002):
+        """A band for pictures from close up that lies on the surface, along points given as (angle around the bone, height)."""
+        tree = BVHTree.FromBMesh(self.bm[bone])
+        P = smooth([Vector((a, z * 1000, 0)) for a, z in path], 8, False)
+        spots = []
+        for p in P:
+            a = math.radians(p.x)
+            d = Vector((math.cos(a), math.sin(a), 0))
+            hit, normal = tree.ray_cast(d * .8 + Vector((0, 0, p.y / 1000)), -d, .8)[:2]
+            if hit is not None:
+                spots.append((hit, normal))
+        # a band is stiff: it does not follow every step under it
+        for _ in range(3):
+            spots = [spots[0]] + [((a[0] + 2 * b[0] + c[0]) / 4, (a[1] + 2 * b[1] + c[1]).normalized()) for a, b, c in zip(spots, spots[1:], spots[2:])] + [spots[-1]]
+        rings = []
+        for i, (p, up) in enumerate(spots):
+            along = (spots[min(i + 1, len(spots) - 1)][0] - spots[max(i - 1, 0)][0]).normalized()
+            across = up.cross(along).normalized() * wide / 2
+            rings.append([p + across + up * lift, p - across + up * lift, p - across + up * (lift - thick), p + across + up * (lift - thick)])
+        self.loft(bone, rings, mat, bevel=bevel, around=False, along=False)
+
+    def sticker(self, bone, az, z, bars, mat='white', side=1, turn=0.0, lift=.0012):
+        """A painted sign for pictures from close up: thin bars as (across, up, width, height, lean) around a spot on the surface."""
+        hit, normal = self._on(bone, az * side, z)
+        if hit is None:
+            return
+        up = Vector((0, 0, 1))
+        up = (up - normal * up.dot(normal)).normalized()
+        across = up.cross(normal)
+        frame = Matrix.Translation(hit) @ Matrix((across, up, normal)).transposed().to_4x4() @ Matrix.Rotation(math.radians(turn), 4, 'Z')
+        for x, y, w, h, lean in bars:
+            tmp = bmesh.new()
+            k = h / 2 * math.tan(math.radians(lean))
+            pts = [(x - w / 2 - k, y - h / 2), (x + w / 2 - k, y - h / 2), (x + w / 2 + k, y + h / 2), (x - w / 2 + k, y + h / 2)]
+            lo, hi = ([tmp.verts.new((u, v, t)) for u, v in pts] for t in (-.004, lift))
+            tmp.faces.new(lo[::-1]); tmp.faces.new(hi)
+            for i in range(4):
+                j = (i + 1) % 4
+                tmp.faces.new((lo[i], lo[j], hi[j], hi[i]))
+            self._commit(bone, tmp, mat, frame, 0)
 
     def tube(self, bone, pts, rad, mat, n=8, side=1, detail=1, ribs=0):
         """Cable or hose along a smoothed polyline."""

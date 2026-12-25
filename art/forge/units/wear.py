@@ -124,12 +124,16 @@ def lay(g, bsdf, p, inlay, at, normal, covers=1.0):
     return line
 
 
+def pattern(f, name):
+    """The pattern that a finish lays on this material of a soldier, if any."""
+    return f.get('onPaint') if name in PAINT else f.get('onPlate') if name in PARTS['plate'][1].split() else None
+
+
 def soldier(mats, f):
     """Lays the patterns of a finish over the materials of a soldier. Its colors are in materials.SPEC already."""
     inlay = f.get('inlay', f['trim'])
     for m in mats:
-        name = m.name.split('.')[0]
-        p = f.get('onPaint') if name in PAINT else f.get('onPlate') if name in PARTS['plate'][1].split() else None
+        p = pattern(f, m.name.split('.')[0])
         if not p:
             continue
         ch = materials.CH[m.name]

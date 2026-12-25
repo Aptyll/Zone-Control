@@ -25,10 +25,12 @@ def model(B):
     B.chunk('torso', [(-0.02, .22, .31, .08), (.16, .24, .35, .09), (.34, .29, .47, .10), (.50, .25, .40, .10)], 'dark')
     B.chunk('torso', [(.02, .10, .28, .04), (.13, .12, .31, .045)], 'metal', at=(.10, 0, 0), r=(0, 8, 0), bevel=.01)
     for s in (1, -1):
-        rings = []
-        for z, xf, yw, xs in ((.16, .16, .17, .11), (.27, .235, .23, .14), (.40, .25, .265, .12), (.50, .18, .23, .05)):
-            rings.append([(xf, .010, z), (xf - .03, yw * .62, z), (xs, yw, z), (xs - .10, yw + .005, z), (xs - .10, .010, z)])
-        B.loft('torso', rings, 'paint', side=s, bevel=.014)
+        front = lambda *rows: [[(xf, .010, z), (xf - .03, yw * .62, z), (xs, yw, z), (xs - .10, yw + .005, z), (xs - .10, .010, z)] for z, xf, yw, xs in rows]
+        if B.fine == 1:
+            B.loft('torso', front((.16, .16, .17, .11), (.27, .235, .23, .14), (.40, .25, .265, .12), (.50, .18, .23, .05)), 'paint', side=s, bevel=.014)
+        else:  # from close up it is two plates, the painted one over the other
+            B.loft('torso', front((.16, .16, .17, .11), (.27, .235, .23, .14), (.36, .246, .252, .125)), B.shell, side=s, bevel=.008)
+            B.loft('torso', front((.320, .258, .252, .142), (.40, .264, .272, .128), (.505, .190, .236, .058)), 'paint', side=s, bevel=.008)
     B.box('torso', (.05, .03, .24), 'metal', at=(.235, 0, .335), r=(0, 6, 0), bevel=.008)
     # mantle: overlapping plates that narrow to a tail, the outline the Sniper is known by
     B.loft('torso', [
@@ -61,8 +63,11 @@ def model(B):
     else:
         B.lens('head', .050, (.232, -.055, .02))
         for s in (1, -1):
-            B.plate('head', (48, 128), (.035, .150), 'paint2', side=s)
+            B.plate('head', (50, 126), (.035, .150), 'paint', side=s, cut=.12)
+            B.plate('head', (130, 170), (.030, .150), 'metal', side=s, cut=.12)
             B.studs('head', [(s * a, z) for a, z in ((60, .055), (116, .055), (64, .132), (112, .132))])
+    if B.fine > 1:
+        B.sticker('head', 88, .092, [(-.022, 0, .008, .038, 0), (.004, .015, .026, .008, 0), (.004, -.015, .026, .008, 0), (.013, 0, .008, .038, 0), (-.005, 0, .008, .038, 0)], side=-1)
     B.box('head', (.10, .10, .03), 'metal', at=(.12, .05, .0), bevel=.008)
     B.lathe('head', [(0, .012), (.26, .006)], 'steel', at=(-.10, .165, .06), r=(0, -16, 0), n=6, detail=1)
 

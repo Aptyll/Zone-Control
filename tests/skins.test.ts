@@ -6,7 +6,7 @@ import { MAX_PLAYERS, UT } from '../src/config';
 import { FINISHES, FINISH_ROWS, PATTERNS, finishOf, rowOf, type Finish } from '../src/render/three/forge/skins/finishes';
 import { SPECIALS, skinNumber, specialOf } from '../src/render/three/forge/skins/specials';
 import { UNIT_OF, Wardrobe } from '../src/render/three/forge/skins/wardrobe';
-import { portraitFile, turnFile } from '../src/ui/portraits';
+import { portraitFile, turnFile, WIDE } from '../src/ui/portraits';
 
 const all = Object.entries(FINISHES) as Array<[string, Finish]>;
 
@@ -29,6 +29,15 @@ describe('portraits', () => {
   it('are there for every skin of the collection', () => {
     const missing = ITEMS.flatMap((i) => (i.slot.startsWith('skin.') && i.finish ? [portraitFile(unitOf(i.slot)!, i.finish)] : [])).filter((file) => !existsSync(`public/forge/${file}`));
     expect(missing, 'render them: docs/visuals/skins.md, "Portraits"').toEqual([]);
+  });
+
+  it('are wide enough for both shoulders', () => {
+    const files = ITEMS.flatMap((i) => (i.slot.startsWith('skin.') ? [portraitFile(unitOf(i.slot)!, i.finish)] : []));
+    for (const file of files) {
+      const webp = readFileSync(`public/forge/${file}`);
+      const [width, height] = [24, 27].map((at) => webp.readUIntLE(at, 3) + 1); // where a picture with transparency has its size
+      expect(width / 2 / height, `${file}: the picture and the mask are each half as wide again as they are high`).toBeCloseTo(WIDE);
+    }
   });
 
   it('can turn their heads, also in armor of their own', () => {

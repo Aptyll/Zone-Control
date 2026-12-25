@@ -4,15 +4,15 @@ import { keyLabel } from '../settings/keys';
 import type { CardView, Cell } from './card';
 import { cardIcon, icon } from './icons';
 import { cardHead, cutCorners, markup, text } from './parts';
-import { picture, type PictureName } from './portraits';
+import { picture, type PictureName, showsSoldier, WIDE } from './portraits';
 import './buttons.css';
 
 const COLUMNS = 5;
 /** The grid, and above it the buttons that only the upgrades have. */
 const GRID = 15;
 const EXTRAS = 2;
-/** Side of a picture and how far it is pushed up, in HUD pixels, so that its subject stands between the upper edge and the name. */
-const FRAME: Partial<Record<PictureName, [side: number, up: number]>> = { bunker: [64, 13], elite: [64, 13], depot: [66, 14], sensor: [62, -1], shield: [68, 14], turret: [66, 15], howitzer: [76, 9], builder: [78, 9] };
+/** Height of a picture and how far it is pushed up, in HUD pixels, so that its subject stands between the upper edge and the name. */
+const FRAME: Partial<Record<PictureName, [height: number, up: number]>> = { bunker: [64, 13], elite: [64, 13], depot: [66, 14], sensor: [62, -1], shield: [68, 14], turret: [66, 15], howitzer: [58, 0], builder: [66, 1] };
 /** What marks.ts puts on a button that was just pressed, and the light of one that can be paid now. */
 const MARKS = ['pressed', 'flash-ok', 'flash-bad', 'can-now'];
 
@@ -91,8 +91,8 @@ class Square {
       this.look = look;
       face.innerHTML = sign;
       if (c.picture) {
-        const [side, up] = FRAME[c.picture] ?? [64, 8];
-        const p = picture(c.picture, color, side);
+        const [height, up] = FRAME[c.picture] ?? [64, 8];
+        const p = picture(c.picture, color, height, { wide: showsSoldier(c.picture) ? WIDE : 1 });
         p.style.top = `${-up}px`;
         face.prepend(p);
       }

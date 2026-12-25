@@ -23,7 +23,11 @@ def model(B):
 
     # ---- torso: barrel chest
     B.chunk('torso', [(-0.02, .27, .38, .10), (.16, .32, .46, .12), (.36, .36, .56, .14), (.52, .30, .48, .14)], 'dark')
-    B.chunk('torso', [(.10, .15, .34, .05), (.28, .20, .46, .07), (.46, .15, .42, .06)], 'paint', at=(.12, 0, 0), bevel=.016)
+    B.chunk('torso', [(.10, .15, .34, .05), (.28, .20, .46, .07), (.46, .15, .42, .06)], B.shell, at=(.12, 0, 0), bevel=.016)
+    if B.fine > 1:  # from close up: two painted plates, straps of a harness
+        for s in (1, -1):
+            B.chunk('torso', [(.30, .03, .135, .02), (.45, .03, .120, .02)], 'paint', at=(.205, .108, 0), r=(0, 12, 14), side=s, bevel=.012)
+            B.strap('torso', [(34 * s, .54), (30 * s, .42), (24 * s, .28), (20 * s, .14)], .040, 'dark', lift=.016, thick=.012)
     B.box('torso', (.03, .20, .07), 'glow' if B.fine == 1 else 'dark', at=(.222, 0, .33), bevel=.008)
     # fabricator pack: a wide flat deck, the shape that reads from above
     B.chunk('torso', [(.08, .24, .50, .06), (.20, .34, .66, .08), (.50, .34, .66, .08), (.58, .28, .58, .08)], 'metal', at=(-.33, 0, 0), bevel=.016)
@@ -53,7 +57,11 @@ def model(B):
         for y in (-.085, 0, .085):
             r = math.sqrt(.235 ** 2 - y ** 2)
             hoop = [(r * math.cos(a), .04 + (r - .045 + abs(y) * .1) * math.sin(a)) for a in (math.pi * k / 12 for k in range(13))]
-            B.prism('head', [(x * 1.03, z + .012 * math.sin(math.pi * i / 12)) for i, (x, z) in enumerate(hoop)] + [(x * .9, z - .02) for x, z in reversed(hoop)], .030, 'paint', plane='xz', at=(0, y, 0), bevel=.007)
+            B.prism('head', [(x * 1.03, z + .012 * math.sin(math.pi * i / 12)) for i, (x, z) in enumerate(hoop)] + [(x * .9, z - .02) for x, z in reversed(hoop)], .030, 'metal', plane='xz', at=(0, y, 0), bevel=.007)
+        for s in (1, -1):
+            B.plate('head', (42, 138), (.050, .140), 'paint', side=s, cut=.16)
+            B.studs('head', [(s * 48, .066), (s * 132, .066)])
+        B.sticker('head', 58, .098, [(0, 0, .010, .036, 0), (0, 0, .036, .010, 0)], side=-1)
     B.lathe('head', [(0, .035), (.05, .035), (.06, .02)], 'glow', at=(-.02, 0, .22), n=10)
 
     # ---- shoulders: matching round caps

@@ -51,19 +51,20 @@ export function sheet(file: string): Promise<HTMLImageElement> {
 
 /** The sheet holds the picture in neutral paint on the left and, on the right, how much each pixel takes the player color. */
 function paint(img: HTMLImageElement, color: string): HTMLCanvasElement {
-  const s = img.height;
+  const [w, h] = [img.width / 2, img.height];
   const c = document.createElement('canvas');
-  c.width = c.height = s;
+  c.width = w;
+  c.height = h;
   const g = c.getContext('2d', { willReadFrequently: true })!;
   g.fillStyle = color;
   g.fillRect(0, 0, 1, 1);
   const tint = g.getImageData(0, 0, 1, 1).data;
-  g.clearRect(0, 0, s, s);
-  g.drawImage(img, s, 0, s, s, 0, 0, s, s);
-  const mask = g.getImageData(0, 0, s, s).data;
-  g.clearRect(0, 0, s, s);
-  g.drawImage(img, 0, 0, s, s, 0, 0, s, s);
-  const look = g.getImageData(0, 0, s, s);
+  g.clearRect(0, 0, w, h);
+  g.drawImage(img, w, 0, w, h, 0, 0, w, h);
+  const mask = g.getImageData(0, 0, w, h).data;
+  g.clearRect(0, 0, w, h);
+  g.drawImage(img, 0, 0, w, h, 0, 0, w, h);
+  const look = g.getImageData(0, 0, w, h);
   for (let i = 0; i < mask.length; i += 4) {
     const k = mask[i] / 255;
     for (let n = 0; n < 3; n++) look.data[i + n] *= 1 - k + (k * tint[n]) / 255;
@@ -88,18 +89,27 @@ function paintSign(g: CanvasRenderingContext2D, ring: number, s: number): void {
   g.drawImage(sign, ROOF.x * s - px / 2, ROOF.y * s - (px * ROOF.flat) / 2, px, px * ROOF.flat);
 }
 
+/** How wide the pictures of units are, as a share of their height. */
+export const WIDE = 1.5;
+/** The least of a picture that is shown: a head is still a face without its shoulders, but a Howitzer without its ends is nothing. */
+const WHOLE: Partial<Record<PictureName, number>> = { howitzer: 1.2 };
+
 /**
- * A picture in a player color, `size` HUD pixels square. A bunker has the sign of its tile `ring` on the roof, and a unit
- * may wear a `skin`. The canvas is empty until its file has loaded.
+ * A picture in a player color, `size` HUD pixels high and as wide, or `wide` times that: then a soldier shows both shoulders.
+ * A bunker has the sign of its tile `ring` on the roof, and a unit may wear a `skin`. The canvas is empty until its file has loaded.
  */
-export function picture(name: PictureName, color: string, size: number, { ring = -1, skin = '' } = {}): HTMLCanvasElement {
+export function picture(name: PictureName, color: string, size: number, { ring = -1, skin = '', wide = 1 } = {}): HTMLCanvasElement {
   const c = document.createElement('canvas');
-  c.width = c.height = Math.round(size * sharpness());
-  c.style.width = c.style.height = `${size}px`;
+  c.width = Math.round(size * wide * sharpness());
+  c.height = Math.round(size * sharpness());
+  c.style.width = `${size * wide}px`;
+  c.style.height = `${size}px`;
   const draw = (src: HTMLCanvasElement) => {
     const g = c.getContext('2d')!;
     g.imageSmoothingQuality = 'high';
-    g.drawImage(src, 0, 0, c.width, c.height);
+    const w = src.height * Math.max(wide, WHOLE[name] ?? 0); // the middle of it
+    const h = (c.width * src.height) / w;
+    g.drawImage(src, (src.width - w) / 2, 0, w, src.height, 0, (c.height - h) / 2, c.width, h);
     if (ring >= 0) paintSign(g, ring, c.width);
     filled.add(c);
   };
