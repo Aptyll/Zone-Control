@@ -109,4 +109,4 @@
 :is(.end-level, .crate-offer) > .ghost-btn[hidden] { display: none; }
 :is(.end-level, .crate-offer) > .ghost-btn .icon { width: 20px; height: 20px; color: var(--you); }
 .end-level > .ghost-btn { animation: fadeIn 0.4s; }
-.tut-parts .crate-offer { margin: 14px 0; }
+.tut-parts .crate-offer { margin-top: 10px; }

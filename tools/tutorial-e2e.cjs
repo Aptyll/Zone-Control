@@ -231,18 +231,21 @@ const scale = Number(process.argv[4] || 1);
     await page.mouse.click(p[0], p[1]);
     if (!pushed) { pushed = true; await page.waitForTimeout(1300); await shot('push'); }
   });
-  await page.waitForTimeout(2200);
+  await page.waitForTimeout(1500);
+  await shot('finale');
+  const finale = await page.evaluate(() => document.querySelector('.end-word')?.textContent);
+  await page.waitForSelector('.end-card', { timeout: 10000 });
+  await page.waitForTimeout(1500);
   await shot('complete');
 
   const final = await page.evaluate(() => ({
     phase: window.game.scenario.director.phase,
     log: window.game.scenario.director.log,
     simSeconds: Math.round(window.game.world.time),
-    victoryScreen: !!document.querySelector('.end-finale, .end-card'),
     done: localStorage.getItem('zc-tutorial-done'),
-    medal: !!document.querySelector('.tut-complete .medal') && 'tutorial' in JSON.parse(localStorage.getItem('zc-milestones') ?? '{}'),
+    medal: !!document.querySelector('.end-card .medal') && 'tutorial' in JSON.parse(localStorage.getItem('zc-milestones') ?? '{}'),
   }));
-  await page.click('.tut-complete [data-act="play"]');
+  await page.click('#real-btn');
   await page.waitForTimeout(800);
   const after = await page.evaluate(() => ({
     scenario: window.game.scenario ? window.game.scenario.id : null,
@@ -252,9 +255,9 @@ const scale = Number(process.argv[4] || 1);
     alivePlayers: window.game.world.players.filter((p) => p.alive).length,
   }));
   await shot('real-match');
-  console.log(JSON.stringify({ final, lostToNuke: lost, after }, null, 1));
+  console.log(JSON.stringify({ finale, final, lostToNuke: lost, after }, null, 1));
   console.log(errors.length ? errors.join('\n') : 'no console errors');
   await browser.close();
   if (skipped.length) console.log('skipped by the script:', skipped.join(', '));
-  if (final.phase !== 'complete' || !final.medal || errors.length || after.scenario || after.tutDom) process.exit(1);
+  if (finale !== 'VICTORY' || final.phase !== 'complete' || !final.medal || errors.length || after.scenario || after.tutDom) process.exit(1);
 })().catch((e) => { console.error(e); process.exit(1); });
