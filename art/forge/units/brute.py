@@ -25,10 +25,12 @@ def model(B):
     B.chunk('torso', [(-.02, .40, .50, .10), (.14, .46, .62, .12), (.36, .60, .92, .16), (.62, .56, .92, .16), (.74, .40, .70, .12, -.04)], 'dark')
     # front glacis: two stepped plates either side of the head slot
     for s in (1, -1):
-        rings = []
-        for z, xf, y0, y1, xs in ((.08, .27, .02, .26, .20), (.26, .40, .02, .40, .26), (.46, .42, .02, .47, .26), (.52, .39, .02, .47, .24)):
-            rings.append([(xf, y0, z), (xf - .015, y1 * .55, z), (xs, y1, z), (xs - .16, y1, z), (xs - .16, y0, z)])
-        B.loft('torso', rings, 'paint', side=s, bevel=.018)
+        front = lambda *rows: [[(xf, y0, z), (xf - .015, y1 * .55, z), (xs, y1, z), (xs - .16, y1, z), (xs - .16, y0, z)] for z, xf, y0, y1, xs in rows]
+        if B.fine == 1:
+            B.loft('torso', front((.08, .27, .02, .26, .20), (.26, .40, .02, .40, .26), (.46, .42, .02, .47, .26), (.52, .39, .02, .47, .24)), 'paint', side=s, bevel=.018)
+        else:  # from close up it is two plates, the painted one over the other
+            B.loft('torso', front((.08, .27, .02, .26, .20), (.26, .40, .02, .40, .26), (.44, .417, .02, .46, .26)), B.shell, side=s, bevel=.010)
+            B.loft('torso', front((.375, .428, .024, .452, .272), (.46, .438, .024, .478, .272), (.525, .405, .024, .478, .25)), 'paint', side=s, bevel=.010)
         # shoulder decks beside the cowl
         B.chunk('torso', [(.52, .56, .28, .05, -.02), (.70, .46, .25, .05, -.05), (.76, .36, .20, .04, -.07)], 'paint', at=(.0, .335, 0), side=s, bevel=.018)
         B.box('torso', (.30, .075, .014), 'white', at=(-.07, .40, .763), side=s, bevel=.004)
@@ -77,6 +79,11 @@ def model(B):
             B.box('head', (.012, .016, .036), 'dark', at=(.176, y, -.066), r=(0, 10, 0), bevel=.003)
         for s in (1, -1):
             B.prism('head', [(.125, .040), (.145, -.030), (.085, -.095), (-.03, -.085), (-.07, .0), (-.03, .045)], .034, 'metal', plane='xz', at=(.0, .150, .0), r=(0, 0, -8), side=s, bevel=.008)
+        for s in (1, -1):
+            B.plate('head', (14, 66), (.066, .138), 'paint', side=s, cut=.12)
+            B.plate('head', (70, 124), (.050, .138), 'paint', side=s, cut=.12)
+            B.plate('head', (128, 170), (.045, .130), 'metal', side=s, cut=.12)
+        B.sticker('head', 97, .096, [(-.012, 0, .009, .034, 0), (.004, 0, .009, .034, 0), (.024, 0, .009, .034, -16), (.036, 0, .009, .034, 16)], side=-1)
         B.studs('head', [(a, .080) for a in (-150, -115, -80, -45, 45, 80, 115, 150)], rad=.009)
 
     # ---- shoulders: slab roofs

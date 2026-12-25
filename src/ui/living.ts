@@ -28,7 +28,7 @@ export const LIVE = {
   step: 0.12,
 } as const;
 
-/** What the brightness in a map stands for: widths of the picture in front of the neck. The same numbers are in turn.py. */
+/** What the brightness in a map stands for: heights of the picture in front of the neck. The same numbers are in turn.py. */
 const MAP = { from: -0.15, range: 0.5 } as const;
 
 type Random = () => number;
@@ -94,8 +94,8 @@ void main() { gl_Position = vec4(vec2(gl_VertexID == 1 ? 3 : -1, gl_VertexID == 
 const FRAGMENT = `#version 300 es
 precision highp float;
 uniform sampler2D look, turn;
-uniform vec2 head;
-uniform float breath, size;
+uniform vec2 head, size;
+uniform float breath;
 out vec4 color;
 
 // as sharp between two pixels as on one
@@ -109,11 +109,12 @@ vec4 at(vec2 p) {
 }
 
 void main() {
-  vec2 p = vec2(gl_FragCoord.x, size - gl_FragCoord.y) / size;
+  // everything counts in heights of the picture
+  vec2 p = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y) / size.y;
   p.y += breath * smoothstep(0., 1., (1. - p.y) / ${(1 - LIVE.neck).toFixed(3)});
   vec2 from = p;
-  for (int i = 0; i < 6; i++) from = p - head * (texture(turn, from).r * ${MAP.range.toFixed(3)} + ${MAP.from.toFixed(3)});
-  color = clamp(at(from * size), 0., 1.);
+  for (int i = 0; i < 6; i++) from = p - head * (texture(turn, from * size.y / size).r * ${MAP.range.toFixed(3)} + ${MAP.from.toFixed(3)});
+  color = clamp(at(from * size.y), 0., 1.);
   color.rgb = min(color.rgb, color.a);
 }`;
 
@@ -170,16 +171,17 @@ class Bender {
 
   draw(look: HTMLCanvasElement, turn: HTMLImageElement, yaw: number, pitch: number, breath: number): ImageBitmap {
     const { gl, canvas } = this;
-    const size = look.width;
-    if (canvas.width !== size) canvas.width = canvas.height = size;
-    gl.viewport(0, 0, size, size);
+    const { width, height } = look;
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    gl.viewport(0, 0, width, height);
     for (const [unit, picture] of [look, turn].entries()) {
       gl.activeTexture(gl.TEXTURE0 + unit);
       gl.bindTexture(gl.TEXTURE_2D, this.texture(picture));
     }
     gl.uniform2f(this.at.head, (yaw * Math.PI) / 180, (pitch * Math.PI) / 180);
     gl.uniform1f(this.at.breath, breath);
-    gl.uniform1f(this.at.size, size);
+    gl.uniform2f(this.at.size, width, height);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     return canvas.transferToImageBitmap();
   }
@@ -224,7 +226,8 @@ export class Living {
     if (!out) return;
     const gaze = this.gazes.get(who) ?? new Gaze();
     this.gazes.set(who, gaze);
-    moving.width = moving.height = still.width;
+    moving.width = still.width;
+    moving.height = still.height;
     moving.style.cssText = still.style.cssText;
     const a: Alive = { still, turn: null, gaze, moving, out, drawn: null, late: who * 1.3 };
     this.alive.set(who, a);
@@ -267,7 +270,7 @@ export class Living {
       const { gaze, turn } = a;
       if (!turn || !isFilled(a.still)) continue;
       const breath = (LIVE.rise * (1 - Math.cos(((this.clock + a.late) * 2 * Math.PI) / LIVE.breath))) / 2;
-      const size = a.still.width;
+      const size = a.still.height;
       const moved = a.drawn && size * (Math.abs(breath - a.drawn.breath) + (Math.hypot(gaze.yaw - a.drawn.yaw, gaze.pitch - a.drawn.pitch) * Math.PI) / 180 / 3);
       if (moved !== null && moved < LIVE.step) continue;
       a.out.transferFromImageBitmap(this.bender.draw(a.still, turn, gaze.yaw, gaze.pitch, breath));

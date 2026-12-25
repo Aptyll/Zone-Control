@@ -16,8 +16,8 @@
 
 /* a studio light on the slab itself, so dark armor stands out from it. A portrait is a button, a still is not */
 .portrait, .still {
-  position: absolute; left: 2px; top: 2px; bottom: 2px; width: calc(var(--u) - 2px); overflow: hidden; display: grid; justify-items: center; align-items: start;
-  background: radial-gradient(ellipse 62% 70% at 52% 40%, #434d57, #2a3036 55%, transparent);
+  position: absolute; left: 2px; top: 2px; bottom: 2px; width: calc(var(--u) - 2px); overflow: hidden; display: grid; place-content: start center;
+  background: radial-gradient(ellipse 50% 72% at var(--light, 50%) 40%, #434d57, #2a3036 58%, #2a303600);
   clip-path: polygon(0 0, 100% 0, 100% 100%, var(--bl) 100%, 0 calc(100% - var(--bl)));
 }
 .portrait { cursor: pointer; }
@@ -25,8 +25,10 @@
 /* a building stands in the lower half of its picture */
 [data-picture] > canvas { translate: 0 -15px; }
 .tall > canvas { translate: 0 -3px; }
-/* a shoulder that reaches further than the picture runs out into the slab */
+/* what reaches further than the picture runs out into the slab, a soldier's shoulder even under the first letters */
 :is(.subject, .job, .sums, .crew) > :is(.portrait, .still) > canvas { mask-image: linear-gradient(90deg, #000 80%, transparent); }
+:is(.subject, .job, .sums, .crew) > [data-face] { --light: 44%; width: calc(var(--u) + 28px); justify-content: start; }
+:is(.subject, .job, .sums, .crew) > [data-face] > canvas { margin-left: calc((var(--u) - 222px) / 2); mask-image: linear-gradient(90deg, #000 60%, transparent 92%); }
 /* a building that is not finished gets its color from the ground up */
 .site > :is(.portrait, .still)::after { content: ''; position: absolute; inset: 0 0 calc(100% * var(--done)); background: #15191dc4; border-bottom: 1px solid var(--you); mask-image: linear-gradient(90deg, #000 70%, transparent); }
 .plan > .still::after { border: 0; }
@@ -53,9 +55,9 @@
 
 /* no room beside the picture: everything goes on top of it, with the health along the edge */
 @container pick (max-width: 280px) {
-  .pick .portrait { width: auto; right: 2px; }
-  .crew .portrait > canvas { width: 100% !important; height: auto !important; translate: 0 min(0px, (148px - 100cqw) * 0.4); }
-  .pick .portrait > canvas, .site > .portrait::after { mask-image: none; }
+  .pick > .portrait { --light: 50%; width: auto; right: 2px; justify-content: center; }
+  .crew > .portrait > canvas { width: max(222px, 100cqw) !important; height: auto !important; margin: 0; }
+  .pick > .portrait > canvas, .site > .portrait::after { mask-image: none; }
   .pick .pick-name { display: flex; gap: 6px; left: 2px; right: 2px; top: auto; bottom: 6px; height: 44px; padding: 16px 8px 0 10px; line-height: 26px; background: linear-gradient(transparent, #14171be6 55%); }
   .pick .name { font-size: 16px; font-weight: 600; }
   .pick .bar { display: block; left: 2px; right: 2px; bottom: 2px; }

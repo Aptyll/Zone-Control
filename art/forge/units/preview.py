@@ -20,13 +20,13 @@ def reset():
     return s
 
 
-def build(name, team=TEAMS[0], lod=0, fine=1):
+def build(name, team=TEAMS[0], lod=0, fine=1, shell='paint'):
     U = importlib.import_module(name)
     look = getattr(U, 'LOOK', {})
     mats = [materials.make(n, team, GLOW.get(getattr(U, 'MOVES_LIKE', name), '#ffd9a0'), height=U.HEIGHT, look=look.get(n)) for n in kit.MATS]
     for m, n in zip(mats, kit.MATS):
         pass
-    B = kit.Builder(rig.BONES, lod, fine)
+    B = kit.Builder(rig.BONES, lod, fine, shell)
     U.model(B)
     obs = B.objects(mats)
     bind = rig.solve(U.D, U.BIND())

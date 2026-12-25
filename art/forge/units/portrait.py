@@ -2,8 +2,9 @@
 python portrait.py [unit ...] [--res 384] [--spp 96] [--out folder]   (writes public/forge/units/portraits/<unit>.webp)
 With --wear ivory,tiger or --wear all it renders the units in these skins instead (skins/<unit>-<skin>.webp), see wear.py.
 
-The picture is two squares side by side: left the unit in neutral paint with transparency, right how much each
-pixel takes the player color. What the paint only mirrors keeps the color of the lamp, so highlights stay white.
+The file holds two pictures side by side, each half as wide again as it is high: left the unit in neutral paint with
+transparency, right how much each pixel takes the player color. What the paint only mirrors keeps the color of the lamp,
+so highlights stay white.
 """
 import argparse, importlib, math, os, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -11,55 +12,59 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 from PIL import Image
-import materials, preview, rig, wear
+import closeup, materials, preview, rig, wear
 
 OUT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../public/forge/units/portraits'))
-# where the camera looks, relative to a bone, how wide the picture is, and from where; +x is forward. `head`: how much larger the head is than in the game
+# where the camera looks, relative to a bone, how much of the unit the picture shows from top to bottom, and from where; +x is forward. `head`: how much larger the head is than in the game
 SHOTS = {
-    'trooper': dict(clip='idle', t=.0, yaw=-2, bone='head', at=(.05, -.01, -.13), width=.72, az=-34, el=-4),
-    'raider': dict(clip='idle', t=.3, yaw=4, bone='head', at=(-.02, .03, -.13), width=.78, az=-38, el=-2),
-    'brute': dict(clip='idle', t=.0, yaw=0, bone='head', at=(.0, .10, -.25), width=1.42, az=-34, el=-9, head=1.9),
-    'sniper': dict(clip='fire', t=.6, yaw=-16, bone='head', at=(.14, -.03, -.13), width=.80, az=-40, el=0),
-    'builder': dict(clip='idle', t=.0, yaw=-14, bone='head', at=(.03, -.01, -.13), width=.80, az=-34, el=-6),
-    'howitzer': dict(frame=0, at=(.21, .11, .60), width=3.6, az=-40, el=13),
+    'trooper': dict(clip='idle', t=.0, yaw=-2, bone='head', at=(.05, -.01, -.13), size=.72, az=-34, el=-4),
+    'raider': dict(clip='idle', t=.3, yaw=4, bone='head', at=(-.02, .03, -.13), size=.78, az=-38, el=-2),
+    'brute': dict(clip='idle', t=.0, yaw=0, bone='head', at=(.0, .10, -.25), size=1.42, az=-34, el=-9, head=1.9),
+    'sniper': dict(clip='fire', t=.6, yaw=-16, bone='head', at=(.14, -.03, -.13), size=.80, az=-40, el=0),
+    'builder': dict(clip='idle', t=.0, yaw=-14, bone='head', at=(.03, -.01, -.13), size=.80, az=-34, el=-6),
+    'howitzer': dict(frame=0, at=(.21, .11, .60), size=3.6, az=-40, el=13),
 }
 # skins with armor of their own, by the unit that wears them. Their pale metal and plumes are too bright for a lamp this close
-CALM = {'metal': dict(col='#6f7884'), 'white': dict(col='#98948a')}
+CALM = {'metal': dict(col='#4b535e', rough=.40), 'white': dict(col='#474439', rough=.50)}
 ARMOR = {
-    'trooper': ('knight', dict(clip='idle', t=.0, yaw=-2, bone='head', at=(-.05, .0, .0), width=.94, az=-36, el=-2)),
-    'raider': ('hussar', dict(clip='idle', t=.3, yaw=4, bone='head', at=(-.05, .01, -.02), width=.92, az=-38, el=-1)),
-    'brute': ('bastion', dict(clip='idle', t=.0, yaw=0, bone='head', at=(.0, .08, -.10), width=1.46, az=-34, el=-6, head=1.6)),
-    'sniper': ('lancer', dict(clip='fire', t=.6, yaw=-16, bone='head', at=(.10, -.02, -.06), width=.90, az=-40, el=1)),
+    'trooper': ('knight', dict(clip='idle', t=.0, yaw=-2, bone='head', at=(-.05, .0, .0), size=.94, az=-36, el=-2)),
+    'raider': ('hussar', dict(clip='idle', t=.3, yaw=4, bone='head', at=(-.05, .01, -.02), size=.92, az=-38, el=-1)),
+    'brute': ('bastion', dict(clip='idle', t=.0, yaw=0, bone='head', at=(.0, .08, -.10), size=1.46, az=-34, el=-6, head=1.6)),
+    'sniper': ('lancer', dict(clip='fire', t=.6, yaw=-16, bone='head', at=(.10, -.02, -.06), size=.90, az=-40, el=1)),
 }
-# seen in the picture: how far to the right, up and toward the viewer a lamp hangs, and how large it is, in widths of the picture
+# seen in the picture: how far to the right, up and toward the viewer a lamp hangs, and how large it is, in heights of the picture
 EDGES = [
     dict(at=(3.0, 1.0, -2.2), size=(.7, 2.6), power=700, color=(.60, .77, 1)),    # a cool edge from behind on the right
     dict(at=(-2.6, 1.4, -2.6), size=(.6, 2.2), power=300, color=(.66, .80, 1)),   # and a thinner one on the left
     dict(at=(1.4, .6, 3.4), size=(.4, 3.0), power=30, color=(.74, .85, 1)),       # a narrow one from the viewer's side
 ]
 WARM = (1, .93, .83)
-# the hall's lamp hangs beside a face, so one half of it is lit and the other is not, but over a vehicle or a building.
-# `hall`: how much light comes from the hall itself, from the floor to the ceiling
-FACE = dict(lamps=[dict(at=(-2.8, 1.8, .4), size=(.8, 1.6), power=760, color=WARM), *EDGES], hall=[(.35, (.004, .005, .006)), (.55, (.010, .012, .016)), (1, (.05, .065, .09))])
+# the hall's lamp hangs beside a face, so one half of it is lit and the other is not, but over a vehicle or a building. It is
+# far enough away that the shoulder next to it does not turn white. `hall`: how much light comes from the hall itself, from the floor to the ceiling
+FACE = dict(lamps=[dict(at=(-4.6, 3.5, .9), size=(1.3, 1.9), power=3950, color=WARM), *(dict(l, power=p) for l, p in zip(EDGES, (840, 360, 90)))], hall=[(.35, (.004, .005, .006)), (.55, (.010, .012, .016)), (1, (.05, .065, .09))])
 WHOLE = dict(lamps=[dict(at=(-2.4, 3.0, .8), size=(1.5, 1.5), power=420, color=WARM), *EDGES], hall=[(.35, (.008, .010, .012)), (.55, (.020, .024, .032)), (1, (.08, .10, .14))])
 # what of the hall shows in polished metal
 MIRROR = [(.0, (.02, .024, .03)), (.40, (.03, .036, .046)), (.485, (.10, .12, .15)), (.505, (.62, .72, .84)), (.62, (.95, 1.05, 1.18)), (.85, (.30, .36, .45)), (1, (.16, .2, .26))]
 LOOK, EXPOSURE = 'AgX - High Contrast', .35
+WIDE = 1.5  # the pictures of units, as a share of their height
 FINE = 3  # times the segments of the models in the game
 STANDARD = {m: dict(look) for m, look in materials.SPEC.items()}
+# painted plates over dark satin steel. What is worn comes from closeup.py, not from the game's materials
 FINISH = {
-    'paint': dict(col='#a4a4a4', rough=.42, wear=.9), 'dark': dict(col='#22252a'), 'metal': dict(col='#6b7480', metal=.75, rough=.36),
-    'steel': dict(rough=.25), 'white': dict(rough=.45), 'heat': dict(col='#3a3d42'),
+    'paint': dict(col='#8f8f8f', rough=.50, wear=0, grime=.5), 'paint2': dict(col='#747474', rough=.52, wear=0, grime=.5),
+    'metal': dict(col='#1c2127', metal=.30, rough=.56, wear=0), 'steel': dict(col='#5b6168', rough=.34), 'white': dict(col='#7d796f', rough=.45, wear=0),
+    'dark': dict(col='#22252a'), 'heat': dict(col='#3a3d42'),
 }
-VARNISH = (1, .16)  # how much clear coat lies on the paint, and how rough it is
+VARNISH = (.35, .22)  # how much clear coat lies on the paint, and how rough it is. More looks like a toy
+PALE = (.12, .35)  # what a skin has that is lighter than this, comes that much closer to it, or the lamp burns it white
 # what visors, lenses and lamps show of the hall: a dark floor, a sharp horizon and a bright ceiling. By how far up they mirror, from straight down to straight up
-PANE = [(.0, .015), (.22, .04), (.27, .11), (.295, .95), (.42, .72), (.60, .34), (.76, .17), (1, .12)]
+PANE = [(.0, .015), (.24, .03), (.30, .06), (.335, .90), (.40, .70), (.50, .26), (.66, .10), (1, .05)]
 PANE_COLOR = '#dcebfb'
-PANE_TINT = .38  # how much of the player color they take
+PANE_TINT = .5  # how much of the player color they take
 
 
-def lights(s, target, width, az, el, light):
-    """The lamps of a picture (FACE or WHOLE), hung relative to it, so everything is lit alike."""
+def lights(s, target, size, az, el, light):
+    """The lamps of a picture (FACE or WHOLE), hung relative to it, so everything is lit alike. `size`: how much the picture shows from top to bottom."""
     az, el = math.radians(az), math.radians(el)
     near = Vector((math.cos(az) * math.cos(el), math.sin(az) * math.cos(el), math.sin(el)))
     right = Vector((-math.sin(az), math.cos(az), 0))
@@ -67,10 +72,10 @@ def lights(s, target, width, az, el, light):
     for i, l in enumerate(light['lamps']):
         d = bpy.data.lights.new(f'lamp{i}', 'AREA')
         d.shape = 'RECTANGLE'
-        d.energy, d.color, (d.size, d.size_y) = l['power'] * width ** 2, l['color'], (v * width for v in l['size'])
+        d.energy, d.color, (d.size, d.size_y) = l['power'] * size ** 2, l['color'], (v * size for v in l['size'])
         o = bpy.data.objects.new(d.name, d)
         away = right * l['at'][0] + up * l['at'][1] + near * l['at'][2]
-        o.location = Vector(target) + away * width
+        o.location = Vector(target) + away * size
         o.rotation_euler = (-away).to_track_quat('-Z', 'Y').to_euler()
         s.collection.objects.link(o)
     w = s.world = bpy.data.worlds.new('hall')
@@ -189,12 +194,20 @@ def grade(im):
     return Image.fromarray(a.clip(0, 255).astype(np.uint8))
 
 
-def sheet(s, to_matte, to_mask, res, spp, out, shade=True):
+def shape(s, res, wide=WIDE):
+    """The format of a picture, after its camera: `res` high, and what it gets wider, it shows more."""
+    s.render.resolution_x, s.render.resolution_y = round(res * wide), res
+    lens = s.camera.data
+    angle, lens.sensor_fit = lens.angle, 'VERTICAL'
+    lens.angle = angle
+
+
+def sheet(s, to_matte, to_mask, res, spp, out, shade=True, wide=WIDE):
     """Renders the scene, then without what it mirrors, then its paint mask (red: paint, green: glass), and saves
     picture and mask side by side. The functions switch the materials over."""
     s.render.film_transparent = True
     s.render.image_settings.color_mode = 'RGBA'
-    s.render.resolution_x = s.render.resolution_y = res
+    shape(s, res, wide)
     folder = tempfile.mkdtemp()
 
     def shoot(name, samples):
@@ -211,12 +224,18 @@ def sheet(s, to_matte, to_mask, res, spp, out, shade=True):
     mask = share(shoot('mask', min(32, spp)))
     team = np.maximum(mask[..., 0] * scattered.clip(0, 1), mask[..., 1] * PANE_TINT)
     team = Image.fromarray((team * 255).round().astype(np.uint8))
-    both = Image.new('RGBA', (res * 2, res))
+    both = Image.new('RGBA', (look.width * 2, res))
     both.paste(grade(look) if shade else look, (0, 0))
-    both.paste(Image.merge('RGBA', (team, team, team, Image.new('L', team.size, 255))), (res, 0))
+    both.paste(Image.merge('RGBA', (team, team, team, Image.new('L', team.size, 255))), (look.width, 0))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     both.save(out, quality=92, method=6)
     print('DONE', out, os.path.getsize(out))
+
+
+def dimmed(col):
+    c = materials.lin(col)[:3]
+    light, (most, k) = wear.light(c), PALE
+    return wear.hexed([x * (most + (light - most) * k) / light for x in c]) if light > most else col
 
 
 def soldier(name, S, finish=None):
@@ -225,14 +244,16 @@ def soldier(name, S, finish=None):
         materials.SPEC[m] = {**look, **FINISH.get(m, {})}
     if finish:
         for m, look in wear.surfaces(finish, {m: dict(s) for m, s in materials.SPEC.items()}).items():
-            materials.SPEC[m].update(look)
+            materials.SPEC[m].update({**look, 'col': dimmed(look['col'])} if 'col' in look else look)
     U = importlib.import_module(name)
     if name in (armor for armor, _ in ARMOR.values()):
         U.LOOK = {m: {**look, **CALM.get(m, {})} for m, look in U.LOOK.items()}
-    U, obs, bind, mats = preview.build(name, '#ffffff', fine=FINE)
+    # a skin is there to be seen, so it covers the body under the plates as well
+    U, obs, bind, mats = preview.build(name, '#ffffff', fine=FINE, shell='paint' if finish else 'metal')
+    wear.turns(obs, bind)
     if finish:
-        wear.turns(obs, bind)
         wear.soldier(mats, finish)
+    closeup.used(mats, engraved=name in SHOTS, patterned=lambda m: bool(finish and wear.pattern(finish, m)))
     M = rig.solve(U.D, U.CLIPS[S['clip']][0](S['t']))
     W = Matrix.Rotation(math.radians(S['yaw']), 4, 'Z')
     for b, ob in obs.items():
@@ -269,9 +290,9 @@ def main():
             target, (to_matte, to_mask) = Vector(S['at']), howitzer(s, S['frame'], finish=finish)
         else:
             target, to_matte, to_mask = soldier(model, S, finish)
-        lights(s, target, S['width'], S['az'], S['el'], WHOLE if unit == 'howitzer' else FACE)
+        lights(s, target, S['size'], S['az'], S['el'], WHOLE if unit == 'howitzer' else FACE)
         preview.VIEWS['portrait'] = (S['az'], S['el'])
-        preview.camera(s, 'portrait', target, S['width'])
+        preview.camera(s, 'portrait', target, S['size'])
         sheet(s, to_matte, to_mask, a.res, a.spp, f'{a.out}/{file}')
 
 

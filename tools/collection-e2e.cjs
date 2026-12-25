@@ -16,6 +16,7 @@ const { chromium } = require('playwright');
   /** Opens the game for a player with this collection. */
   const start = async (collection) => {
     page = await (await browser.newContext({ viewport: { width: +W, height: +H } })).newPage();
+    await page.addInitScript(() => performance.setResourceTimingBufferSize(5000)); // the files of the development server alone are more than the usual 250
     page.setDefaultTimeout(60000);
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -47,7 +48,8 @@ const { chromium } = require('playwright');
     else game.looked = soldier();
     await new Promise((done) => setTimeout(done, 1500));
     const c = document.querySelector('#selpanel .portrait canvas');
-    return { shape: c.width / c.height, drawn: c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data[3] === 255 };
+    const files = performance.getEntriesByType('resource').flatMap((r) => r.name.match(/portraits\/((?:skins\/)?[\w-]+)\.webp/)?.[1] ?? []);
+    return { files, drawn: c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data[3] === 255 };
   }, player);
 
   const parts = {
@@ -183,7 +185,7 @@ const { chromium } = require('playwright');
       await page.goto(`${url}?renderer=${RENDERER}`);
       await play();
       const mine = await inConsole(0);
-      check('the console shows a Knight', mine.drawn && mine.shape === (RENDERER === '2d' ? 1 : 2), mine);
+      check('the console shows a Knight', mine.drawn && mine.files.includes('skins/trooper-knight'), mine);
       if (RENDERER !== '2d') {
         await page.waitForFunction(() => window.game.view.models.special.some((l) => l?.n)); // the opening of a match shows the whole board first
         const lit = await page.evaluate(() => window.game.view.models.special.find(Boolean).mats.every((m) => window.game.view.lit.has(m.body)));
@@ -198,8 +200,8 @@ const { chromium } = require('playwright');
       const worn = await page.evaluate(() => { const on = window.game.view.models?.wardrobe; return on ? [on.skin(0, 0) > 0, on.skin(1, 0), on.skin(2, 0)] : null; });
       check('the soldiers of a match wear it, those of the others do not', RENDERER === '2d' ? worn === null : worn.join() === 'true,0,0', worn);
       const [mine, partners] = [await inConsole(0), await inConsole(1)];
-      check('the console shows my soldier in its skin', mine.drawn && mine.shape === (RENDERER === '2d' ? 1 : 2), mine);
-      check("and the partner's as it is", partners.drawn && partners.shape === 1, partners);
+      check('the console shows my soldier in its skin', mine.drawn && mine.files.includes('skins/trooper-frost'), mine);
+      check("and the partner's as it is", partners.drawn && partners.files.includes('trooper') && partners.files.filter((f) => f.startsWith('skins/')).length === 1, partners);
       await shot('match-start');
       await page.evaluate(() => {
         const w = window.game.world;

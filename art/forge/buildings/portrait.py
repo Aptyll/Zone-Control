@@ -3,8 +3,8 @@
     npx tsx tools/building-shapes.ts /tmp/shapes          (in the repository: the shapes the game itself builds)
     python portrait.py [name ...] [--shapes /tmp/shapes] [--res 384] [--spp 96] [--out folder]
 
-Without names it makes all of them. They get the lamps, the camera and the two-square format of the unit portraits
-(../units/portrait.py), so units and buildings look like one set.
+Without names it makes all of them. They get the lamps, the camera and the format of the unit portraits (../units/portrait.py),
+but square, so units and buildings look like one set.
 """
 import argparse, math, os, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -17,13 +17,14 @@ import materials, portrait, preview
 OUT = os.path.normpath(os.path.join(HERE, '../../../public/forge/buildings/portraits'))
 # where the camera looks, how wide the picture is, and from where, in the units the models were made in
 SHOTS = {
-    'bunker': dict(at=(0, 0, 1.05), width=7.9, az=-24, el=36),
-    'elite': dict(at=(0, 0, 1.05), width=7.9, az=-24, el=36),
-    'depot': dict(at=(0, 0, .6), width=5.9, az=-32, el=36),
-    'sensor': dict(at=(.1, 0, 1.72), width=5.1, az=-26, el=20),
-    'shield': dict(at=(0, 0, .75), width=4.5, az=-28, el=32),
-    'turret': dict(at=(.05, -.02, .85), width=6.1, az=-26, el=30),
+    'bunker': dict(at=(0, 0, 1.05), size=7.9, az=-24, el=36),
+    'elite': dict(at=(0, 0, 1.05), size=7.9, az=-24, el=36),
+    'depot': dict(at=(0, 0, .6), size=5.9, az=-32, el=36),
+    'sensor': dict(at=(.1, 0, 1.72), size=5.1, az=-26, el=20),
+    'shield': dict(at=(0, 0, .75), size=4.5, az=-28, el=32),
+    'turret': dict(at=(.05, -.02, .85), size=6.1, az=-26, el=30),
 }
+VARNISH = (1, .16)  # how much clear coat lies on the paint, and how rough it is
 PLAIN, PAINT, LIGHT, TEAM_LIGHT, METER, SYMBOL, GEM, SLIT = range(8)  # KIND in src/render/three/arena/pieces.ts
 
 
@@ -71,11 +72,11 @@ def model(s, path):
     bsdf.inputs['Roughness'].default_value = .42
     bsdf.inputs['Metallic'].default_value = .2
     team, split, varnish = attribute('team'), N.new('ShaderNodeSeparateColor'), N.new('ShaderNodeMath')
-    varnish.operation, varnish.inputs[1].default_value = 'MULTIPLY', portrait.VARNISH[0]
+    varnish.operation, varnish.inputs[1].default_value = 'MULTIPLY', VARNISH[0]
     L.new(team, split.inputs[0])
     L.new(split.outputs[2], varnish.inputs[0])
     L.new(varnish.outputs[0], bsdf.inputs['Coat Weight'])
-    bsdf.inputs['Coat Roughness'].default_value = portrait.VARNISH[1]
+    bsdf.inputs['Coat Roughness'].default_value = VARNISH[1]
     soft = N.new('ShaderNodeBevel')  # edges catch the light, like on the units
     soft.inputs['Radius'].default_value = .035
     L.new(soft.outputs[0], bsdf.inputs['Normal'])
@@ -97,10 +98,10 @@ def main():
         s = preview.reset()
         s.view_settings.look, s.view_settings.exposure = portrait.LOOK, portrait.EXPOSURE
         to_matte, to_mask = model(s, f'{a.shapes}/{name}.f32')
-        portrait.lights(s, S['at'], S['width'], S['az'], S['el'], portrait.WHOLE)
+        portrait.lights(s, S['at'], S['size'], S['az'], S['el'], portrait.WHOLE)
         preview.VIEWS['portrait'] = (S['az'], S['el'])
-        preview.camera(s, 'portrait', Vector(S['at']), S['width'])
-        portrait.sheet(s, to_matte, to_mask, a.res, a.spp, f'{a.out}/{name}.webp', shade=False)
+        preview.camera(s, 'portrait', Vector(S['at']), S['size'])
+        portrait.sheet(s, to_matte, to_mask, a.res, a.spp, f'{a.out}/{name}.webp', shade=False, wide=1)
 
 
 if __name__ == '__main__':
