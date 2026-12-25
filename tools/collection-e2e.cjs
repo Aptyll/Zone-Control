@@ -1,7 +1,7 @@
-// Walks through the collection in a real browser: a new player, the crate for the tutorial, skins and pictures, wearing
-// them in a match, and the level bar after it.
+// Walks through the collection in a real browser: a new player, the crate for the tutorial, skins and pictures, a
+// legendary skin, wearing them in a match, and the level bar after it.
 // Usage: NODE_PATH=$(npm root -g) node tools/collection-e2e.cjs [url] [screenshotDir]
-//   env: W, H, RENDERER=three (slow without a graphics card), PARTS=new,tutorial,crates,match to walk only some of them,
+//   env: W, H, RENDERER=three (slow without a graphics card), PARTS=new,tutorial,crates,legend,match to walk only some of them,
 //   which can run at the same time as the others
 const { chromium } = require('playwright');
 (async () => {
@@ -31,13 +31,31 @@ const { chromium } = require('playwright');
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('zc-collection')));
   const tab = '[data-page="collection"]';
   const crateReady = () => page.locator('.crate-layer.ready:not(.done)').waitFor();
+  const play = async () => {
+    await page.click('#skip-btn');
+    await page.click('#start-btn');
+    await page.waitForFunction(() => window.game.playing && !window.game.waiting);
+  };
+  /** Selects a Trooper of a player, or clicks on one of somebody else's. Returns its picture: one in a skin is twice as wide as a portrait. */
+  const inConsole = (player) => page.evaluate(async (player) => {
+    const { game } = window;
+    const w = game.world;
+    const soldier = () => w.units.find((u) => u.alive && u.type === 0 && u.owner === player && u.inside < 0);
+    for (let i = 0; i < 2000 && !soldier(); i++) w.step();
+    game.selection.clear();
+    if (player === game.human) game.selection.add(soldier().id);
+    else game.looked = soldier();
+    await new Promise((done) => setTimeout(done, 1500));
+    const c = document.querySelector('#selpanel .portrait canvas');
+    return { shape: c.width / c.height, drawn: c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data[3] === 255 };
+  }, player);
 
   const parts = {
     async new() {
       await start({ points: 0 });
       await page.click(`nav ${tab}`);
       check('a new player reads how to get crates', /Play matches/.test(await text('.coll-level')) && !(await seen('.coll-level .big-btn')));
-      check('and has the standard look and the first pictures', (await text('.coll-kind small')) === '1 of 21' && /6 of 30/.test(await page.locator('.coll-kind').last().innerText()));
+      check('and has the standard look and the first pictures', (await text('.coll-kind small')) === '1 of 22' && /6 of 30/.test(await page.locator('.coll-kind').last().innerText()));
       await page.locator('.coll-grid .locked').first().click();
       check('a locked skin can be looked at, but is not worn', /Not yours yet/.test(await text('.coll-name')) && !(await saved()).chosen?.['skin.trooper']);
       await shot('new-locked');
@@ -103,26 +121,35 @@ const { chromium } = require('playwright');
       await shot('crates-milestone');
     },
 
+    async legend() {
+      await start({ points: 700, opened: 3, owned: { 'trooper.frost': 1 }, chosen: { 'skin.trooper': 'trooper.frost' } });
+      await page.click(`nav ${tab}`);
+      check('the crate of level 5 is said to have a legendary skin', /with a legendary skin/.test(await text('.coll-level')), await text('.coll-level'));
+      await page.click('.coll-level .big-btn');
+      await crateReady();
+      const middle = page.locator('.crate-item').nth(1);
+      check('it stands in the middle', /Knight Trooper\s+Legendary/.test(await middle.innerText()), await middle.innerText());
+      await shot('legend-choose');
+      await middle.click();
+      await page.click('.crate-kept .big-btn');
+      check('and is worn at once', (await saved()).chosen['skin.trooper'] === 'trooper.knight' && /Knight Trooper/.test(await text('.coll-name')));
+      await page.goto(`${url}?renderer=${RENDERER}`);
+      await play();
+      const mine = await inConsole(0);
+      check('the console shows a Knight', mine.drawn && mine.shape === (RENDERER === '2d' ? 1 : 2), mine);
+      if (RENDERER !== '2d') {
+        await page.waitForFunction(() => window.game.view.models.special.some((l) => l?.n)); // the opening of a match shows the whole board first
+        const lit = await page.evaluate(() => window.game.view.models.special.find(Boolean).mats.every((m) => window.game.view.lit.has(m.body)));
+        check('Knights stand on the board, in the same light as the others', lit);
+      }
+      await shot('legend-match');
+    },
+
     async match() {
       await start({ points: 330, opened: 2, owned: { 'trooper.frost': 1 }, chosen: { 'skin.trooper': 'trooper.frost' } });
-      await page.click('#skip-btn');
-      await page.click('#start-btn');
-      await page.waitForFunction(() => window.game.playing && !window.game.waiting);
+      await play();
       const worn = await page.evaluate(() => { const on = window.game.view.models?.wardrobe; return on ? [on.skin(0, 0) > 0, on.skin(1, 0), on.skin(2, 0)] : null; });
       check('the soldiers of a match wear it, those of the others do not', RENDERER === '2d' ? worn === null : worn.join() === 'true,0,0', worn);
-      // a picture in a skin is twice as wide as a portrait
-      const inConsole = (player) => page.evaluate(async (player) => {
-        const { game } = window;
-        const w = game.world;
-        const soldier = () => w.units.find((u) => u.alive && u.type === 0 && u.owner === player && u.inside < 0);
-        for (let i = 0; i < 2000 && !soldier(); i++) w.step();
-        game.selection.clear();
-        if (player === game.human) game.selection.add(soldier().id);
-        else game.looked = soldier();
-        await new Promise((done) => setTimeout(done, 1500));
-        const c = document.querySelector('#selpanel .portrait canvas');
-        return { shape: c.width / c.height, drawn: c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data[3] === 255 };
-      }, player);
       const [mine, partners] = [await inConsole(0), await inConsole(1)];
       check('the console shows my soldier in its skin', mine.drawn && mine.shape === (RENDERER === '2d' ? 1 : 2), mine);
       check("and the partner's as it is", partners.drawn && partners.shape === 1, partners);
