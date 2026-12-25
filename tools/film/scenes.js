@@ -37,12 +37,12 @@
    * A camera that is not bound to a player's view, on one smooth curve through [seconds, {...}] points. Each says which
    * spot it looks at (`x`, `y`, and `up` for the height), how many world units fit into the height of the picture there
    * (`tall`), how steeply it looks down (`pitch`), from where (`yaw`, where 0 is from the south, like a player), its
-   * opening (`fov`), all in degrees, and where the spot is in the picture (`right` and `high`, as a share of its size).
-   * What a point leaves out stays as it was.
+   * opening (`fov`), all in degrees, and how far the spot is to the `right` of and below (`low`) the middle of the
+   * picture, as a share of its size. What a point leaves out stays as it was.
    */
-  const KEYS = ['x', 'y', 'up', 'tall', 'pitch', 'yaw', 'fov', 'right', 'high'];
+  const KEYS = ['x', 'y', 'up', 'tall', 'pitch', 'yaw', 'fov', 'right', 'low'];
   const crane = (points, { reach = 90, fade = [40, 130] } = {}) => {
-    const full = { x: 0, y: 0, up: 1, tall: 10, pitch: 10, yaw: 0, fov: 30, right: 0, high: 0 };
+    const full = { x: 0, y: 0, up: 1, tall: 10, pitch: 10, yaw: 0, fov: 30, right: 0, low: 0 };
     const rows = points.map(([t, p]) => [t, KEYS.map((k) => (k === 'tall' ? Math.log(Object.assign(full, p)[k]) : Object.assign(full, p)[k]))]);
     // the speed at each point is the average between its neighbors
     const speed = rows.map((_, i) => {
@@ -65,7 +65,7 @@
         at: [p.x, p.up, p.y],
         eye: [p.x + far * Math.cos(pitch) * Math.sin(yaw), p.up + far * Math.sin(pitch), p.y + far * Math.cos(pitch) * Math.cos(yaw)],
         fov: p.fov,
-        shift: [p.right, p.high],
+        shift: [p.right, p.low],
         // more of the board has to be there the more of it is in the picture
         reach: reach + tall * 0.6,
         fade: fade.map((v) => far + v + tall * 2),
@@ -477,7 +477,7 @@
   S.army = {
     size: [1920, 1080], seconds: 9,
     play(s) {
-      s.camera = crane([[0, { x: 100, y: 113, up: 3.7, tall: 12, pitch: 4, yaw: -8, fov: 32 }], [9, { yaw: 8 }]], { reach: 70, fade: [25, 90] });
+      s.camera = crane([[0, { x: 100, y: 113, up: 3.7, tall: 10, pitch: 4, yaw: -8, fov: 32, low: 0.01 }], [9, { yaw: 8 }]], { reach: 70, fade: [25, 90] });
       s.clear();
       const f = Math.PI / 2;
       const line = (kinds, n, y, gap) => {
@@ -500,10 +500,10 @@
   const FINISHES = ['standard', 'ivory', 'onyx', 'bronze', 'silver', 'splinter', 'digital', 'chevron', 'board', 'tiger', 'racer', 'contour', 'blueprint', 'carbon', 'hive', 'feather', 'wave', 'scales', 'frost', 'circuit', 'marble'];
   for (const finish of FINISHES) {
     S[`skin-${finish}`] = {
-      size: [1600, 720], seconds: 1,
+      size: [1600, 900], seconds: 1,
       play(s) {
         const [x, y] = [mid(4), mid(4)];
-        s.camera = crane([[0, { x: x + 0.05, y, up: 1.3, tall: 3.75, pitch: 6, yaw: 0, fov: 24 }]], { reach: 40, fade: [10, 50] });
+        s.camera = crane([[0, { x: x + 0.05, y, up: 1.3, tall: 4.7, pitch: 6, yaw: 0, fov: 24, low: 0.06 }]], { reach: 40, fade: [10, 50] });
         s.clear();
         s.g.view.wear(0, Object.fromEntries(['trooper', 'raider', 'brute', 'sniper'].map((unit) => [unit, finish])));
         const f = Math.PI / 2;

@@ -50,7 +50,8 @@ addPage({
   mount(host, { game, menu, arg }) {
     const hud = game.hud!;
     const last = lastChoice();
-    hud.mode = last.mode;
+    // `arg` skips the welcome. It can be the mode somebody already picked, on the landing page for example.
+    hud.mode = typeof arg === 'string' && arg in MODE_TEXT ? (arg as Mode) : last.mode;
     hud.difficulty = last.difficulty;
     const title = `<h1>${BRAND.title[0]}<span>${BRAND.title[1]}</span></h1><p class="tag">${BRAND.tagline}</p>`;
 
@@ -88,7 +89,7 @@ addPage({
       if (!last.first) stop = mountParts('home', host.querySelector('.home-side')!, { game, menu });
     };
 
-    if (last.first && !tutorialDone() && arg !== 'choose') welcome();
+    if (last.first && !tutorialDone() && !arg) welcome();
     else choose();
     return () => stop();
   },

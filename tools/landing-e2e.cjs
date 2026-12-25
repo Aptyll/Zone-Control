@@ -102,16 +102,34 @@ const SIZES = { phone: [390, 844], tablet: [820, 1180], 'small laptop': [1280, 6
       await show('#match');
       check('films: the opening rests when nobody sees it', await film('.hero', 'v.paused'));
       check('films: the match plays, with its first caption lit', await film('#match', 'v.currentTime > 0.5 && document.querySelector("#match li").className === "on"'));
-      await page.click('[data-at="18"]');
-      check('films: a caption jumps to its moment', await film('#match', 'v.currentTime > 18 && v.currentTime < 22 && document.querySelector("#match li:last-child").className === "on"'));
+      await page.click('[data-at="25"]');
+      check('films: a caption jumps to its moment', await film('#match', 'v.currentTime > 25 && v.currentTime < 30 && document.querySelector("#match li:last-child").className === "on"'));
       await show('#nuke');
-      check('films: the nuke comes by itself, once', await film('#nuke', 'v.currentTime > 3 && document.querySelector(".launch").innerText === "Again"'));
-      await page.click('.launch');
-      check('films: and again for whoever asks', await film('#nuke', '!v.paused && v.currentTime > 2.6 && v.currentTime < 5'));
+      check('nuke: it comes by itself, once, and then offers the game', await film('#nuke', 'v.currentTime > 3') && await page.locator('#nuke a.play:visible').isVisible() && !(await page.locator('.launch').isVisible()));
+      await page.click('.again');
+      check('nuke: and again for whoever asks', await film('#nuke', '!v.paused && v.currentTime > 2.6 && v.currentTime < 5'));
       await show('#top');
       await page.click('#films');
-      check('films: one button stops them', await film('.hero', 'v.paused') && (await page.locator('#films').innerText()) === 'Play film');
+      check('films: one button stops them', await film('.hero', 'v.paused') && (await page.getAttribute('#films', 'aria-label')) === 'Play the films');
       check('films: no errors', !errors.length, errors.join(' | '));
+      await close();
+    })(),
+
+    (async () => {
+      const { page, errors, close } = await visitor();
+      await page.goto(base);
+      await page.evaluate(() => document.querySelector('#skins').scrollIntoView({ behavior: 'instant' }));
+      const worn = () => page.evaluate(() => document.querySelector('#skins .shot picture:last-child img').currentSrc);
+      const first = await worn();
+      check('skins: they change by themselves', await page.waitForFunction((was) => document.querySelector('#skins .shot picture:last-child img').currentSrc !== was, first, { timeout: 20000 }).then(() => true, () => false));
+      await page.click('[data-skin="frost"]');
+      const frost = () => /skin-frost/.test(document.querySelector('#skins .shot picture:last-child img').currentSrc) && document.getElementById('skin-name').textContent === 'Frost';
+      check('skins: a press shows the one you want', await page.waitForFunction(frost, null, { timeout: 20000 }).then(() => true, () => false), await worn());
+      await page.waitForTimeout(3500);
+      check('skins: and it stays', await page.evaluate(frost));
+      await page.click('#modes a:last-child');
+      check('modes: a press opens the chooser with that mode', await game(page, () => !!document.querySelector('#menu [data-m="ffa"][aria-checked="true"]')) && at(page) === '/play', at(page));
+      check('skins and modes: no errors', !errors.length, errors.join(' | '));
       await close();
     })(),
 
