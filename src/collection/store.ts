@@ -2,7 +2,7 @@ import { COLLECTION } from '../config';
 import { Saved } from '../profile/saved';
 import { milestoneReached, onMilestonesChange } from '../profile/reached';
 import type { MatchRecord } from '../profile/record';
-import { FIRST_PICTURE, ITEMS, SKIN_UNITS, SLOTS, findItem, fits, isLegendary, type Item, type Skins, type Slot } from './catalog';
+import { FIRST_PICTURE, ITEMS, SKIN_UNITS, SLOTS, findItem, fits, idNow, isLegendary, type Item, type Skins, type Slot } from './catalog';
 import { FIRST_LEVEL, hasLegendary, rollCrate } from './crate';
 import { levelAt, payFor, type Level, type Pay } from './points';
 
@@ -33,10 +33,12 @@ const numbers = (v: unknown) => Object.fromEntries(Object.entries(object(v)).fil
 function clean(data: unknown): Data {
   const d = object(data);
   const chosen = object(d.chosen);
+  const wears = (s: Slot) => idNow(chosen[s]);
   return {
-    points: count(d.points), opened: count(d.opened), owned: numbers(d.owned), paid: numbers(d.paid),
-    chosen: Object.fromEntries(SLOTS.filter((s) => fits(s, chosen[s])).map((s) => [s, chosen[s]])),
-    crate: Array.isArray(d.crate) ? d.crate.filter((id) => findItem(id)) : [],
+    points: count(d.points), opened: count(d.opened), paid: numbers(d.paid),
+    owned: Object.fromEntries(Object.entries(numbers(d.owned)).map(([id, at]) => [idNow(id), at])),
+    chosen: Object.fromEntries(SLOTS.filter((s) => fits(s, wears(s))).map((s) => [s, wears(s)])),
+    crate: Array.isArray(d.crate) ? d.crate.map(idNow).filter((id) => findItem(id)) : [],
   };
 }
 

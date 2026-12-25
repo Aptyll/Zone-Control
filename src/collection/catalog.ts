@@ -86,9 +86,55 @@ export const ITEMS: readonly Item[] = [
   picture('radar', 'Sensor Tower'),
   picture('shield', 'Shield Tower'),
   picture('crystal', 'Crystal'),
+  picture('ivory-helmet', 'Ivory Helmet'),
+  picture('white-knight', 'White Knight'),
+  picture('black-knight', 'Black Knight'),
+  picture('bulwark', 'Bulwark'),
   picture('watchtower', 'Watchtower', 'rare'),
+  picture('blue-knight', 'Blue Knight', 'rare'),
+  picture('covering-fire', 'Covering Fire', 'rare'),
+  picture('liftoff', 'Liftoff', 'rare'),
+  picture('shield-wall', 'Shield Wall', 'rare'),
+  picture('red-eye', 'Red Eye', 'rare'),
+  picture('artillery', 'Heavy Artillery', 'rare'),
+  picture('sparks', 'Sparks Fly', 'rare'),
   honor('nuke', 'nuke', 'Nuke'),
+  honor('win', 'rifles', 'Crossed Rifles'),
+  honor('win-ffa', 'north-star', 'North Star'),
+  honor('comeback', 'mended', 'Mended Shield'),
+  honor('win-hard', 'valor', 'Star of Valor'),
+  honor('wreck', 'sledgehammer', 'Sledgehammer'),
+  honor('fast', 'lightning', 'Lightning'),
+  honor('matches', 'laurels', 'Laurels'),
+  honor('all-kills-2', 'storm', 'Storm'),
+  honor('streak', 'wings', 'Wings'),
+  honor('ladder', 'crown', 'Crown'),
 ];
+
+/** Pictures that left the game, and what whoever had one has instead. Their ids are still in saved data, so they stay taken. */
+const GONE = new Map<unknown, string>([
+  ['pic.fox', 'pic.ivory-helmet'],
+  ['pic.boar', 'pic.bulwark'],
+  ['pic.ram', 'pic.white-knight'],
+  ['pic.raven', 'pic.black-knight'],
+  ['pic.wolf', 'pic.covering-fire'],
+  ['pic.bear', 'pic.shield-wall'],
+  ['pic.lynx', 'pic.red-eye'],
+  ['pic.tiger', 'pic.liftoff'],
+  ['pic.stag', 'pic.artillery'],
+  // these came from milestones, which now give another picture
+  ['pic.eagle', 'pic.rifles'],
+  ['pic.owl', 'pic.laurels'],
+  ['pic.rhino', 'pic.sledgehammer'],
+  ['pic.cobra', 'pic.lightning'],
+  ['pic.phoenix', 'pic.mended'],
+  ['pic.dragon', 'pic.valor'],
+  ['pic.shark', 'pic.storm'],
+  ['pic.lion', 'pic.crown'],
+]);
+
+/** The id to use for one that was saved, or sent, by any version of the game. */
+export const idNow = <T>(id: T): T | string => GONE.get(id) ?? id;
 
 export const isLegendary = (i: Item): boolean => i.tier === 'legendary';
 
@@ -111,7 +157,7 @@ export const fits = (slot: Slot, id: unknown): id is string => findItem(id)?.slo
  */
 export type Look = readonly string[];
 
-export const pictureIn = (look: Look = []): string => look.find((id) => fits('picture', id)) ?? FIRST_PICTURE;
+export const pictureIn = (look: Look = []): string => look.map(idNow).find((id) => fits('picture', id)) ?? FIRST_PICTURE;
 
 export const skinsIn = (look: Look = []): Skins =>
   Object.fromEntries(SKIN_UNITS.map((u) => [u, findItem(look.find((id) => fits(`skin.${u}`, id)))?.finish]));
