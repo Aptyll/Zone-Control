@@ -15,7 +15,7 @@ import type { Command } from '../sim/world';
  * Raise this with every change that makes the same orders play out differently: rules, numbers, computer players or
  * these messages.
  */
-export const PROTOCOL = 4;
+export const PROTOCOL = 5;
 
 /** Simulation ticks per message from the server's clock. */
 export const TURN_TICKS = 2;
@@ -160,6 +160,7 @@ type Fields<C> = { [K in Exclude<keyof C, 't' | 'player'>]-?: (v: unknown) => bo
 /** The fields of every order. TypeScript complains here when an order is added to the game but not to this list. */
 const ORDERS: { [T in Command['t']]: Fields<Extract<Command, { t: T }>> } = {
   give: { to: id, amount: (v) => id(v) && (v as number) > 0 },
+  share: { on: flag },
   signal: { kind: (v) => (SIGNALS as readonly unknown[]).includes(v), x: num, y: num },
   move: { units: ids, x: num, y: num, attack: flag, queue: maybe(flag) },
   patrol: { units: ids, x: num, y: num, queue: maybe(flag) },

@@ -50,6 +50,8 @@ const FOR_BUILDINGS: Record<string, PictureName> = { structArmor: 'bunker', stru
 
 const KEYS = 'QWERTASDFGZXCVB';
 const slotOf = (key: string) => KEYS.indexOf(key);
+/** What is left of each card for the army of a partner who shares control: like `SHARED_ORDERS`, by key. */
+const SHARED_KEYS: Partial<Record<CardView, string>> = { army: 'MSHPAZD', builder: 'MS', bunker: 'YSDT' };
 const sameMode = (a: Mode, b: Mode) => a.kind === b.kind && (a.kind !== 'build' || b.kind !== 'build' || a.struct === b.struct);
 
 /** Builds the buttons for whatever is selected. Positions and keys follow the original's command card. */
@@ -74,7 +76,9 @@ export class CommandCard {
   cells(): Cell[] {
     const view = this.view();
     const { mode } = this.g.input;
-    return this.build().map((c) => ({ ...c, bound: cardKey(view, c.key), aiming: !!c.starts && sameMode(c.starts, mode) }));
+    const all = this.build();
+    const cells = this.g.mine(this.g.focus) ? all : all.filter((c) => SHARED_KEYS[view]?.includes(c.key));
+    return cells.map((c) => ({ ...c, bound: cardKey(view, c.key), aiming: !!c.starts && sameMode(c.starts, mode) }));
   }
 
   /** For buttons whose order needs a target. */

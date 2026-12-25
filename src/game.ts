@@ -9,7 +9,7 @@ import { TEAM, TEAM_LIGHT, setPalette } from './render/palette';
 import { quality } from './render/quality';
 import { createView, type WorldView } from './render/view';
 import { Input } from './input/input';
-import type { SignalKind, Unit } from './sim/entities';
+import { SHARED_ORDERS, type SignalKind, type Unit } from './sim/entities';
 import { OwnGroups, places } from './input/groups';
 import { enemyStructureAt, enemyUnitAt, inBox, loadableAt, ownStructureAt, ownUnitAt, repairableAt, repairableGunAt, structureAt, type Box, type Reach } from './input/pick';
 import { World, byOwner, isInstant, type Command } from './sim/world';
@@ -186,7 +186,7 @@ export class Game {
   act(cmd: Command): boolean {
     let ok = false;
     for (const c of byOwner(this.world, cmd)) {
-      if (!this.mine(c.player)) continue;
+      if (!this.mine(c.player) && !(this.may(c.player) && SHARED_ORDERS.has(c.t))) continue;
       if (this.online) {
         this.online.order(c);
         ok = true;
@@ -202,6 +202,23 @@ export class Game {
   /** True for the human, and for a partner who left and whose army the human commands. */
   mine(player: number): boolean {
     return this.world.players[player].commander === this.human;
+  }
+
+  /** Whether the human may give this player's soldiers orders: `mine`, or a partner who shares control. */
+  may(player: number): boolean {
+    return this.mine(player) || this.world.shares(player, this.human);
+  }
+
+  /** The partner who could be given shared control: a person who gives their own orders. -1 when there is none. */
+  get sharePartner(): number {
+    const { world: w, online, human } = this;
+    if (!online || online.covered || !w.players[human].alive) return -1;
+    return w.players.findIndex((p) => p.id !== human && w.allied(p.id, human) && p.alive && p.commander === p.id && !online.sim.isAI(p.id));
+  }
+
+  /** Lets the partner command the human's army too, or ends that. */
+  toggleSharing(): void {
+    if (this.sharePartner >= 0) this.act({ t: 'share', player: this.human, on: !this.world.players[this.human].sharing });
   }
 
   /** Every player the human commands, the human first. */
@@ -388,9 +405,9 @@ export class Game {
     const p = w.players[this.human];
     if (p.alive) this.audio?.supply(p.supplyUsed, p.supplyCap);
     if (w.tick === 1 && !this.scenario && allMatches().length >= EXPERT.afterMatches) this.act({ t: 'expert', player: this.human });
-    for (const id of this.selection) if (!w.units[id].alive || !this.mine(w.units[id].owner) || w.units[id].inside >= 0) this.selection.delete(id);
-    for (const id of this.selStructs) if (!w.structures[id].alive) this.selStructs.delete(id);
-    this.groups.prune(w, (p) => this.mine(p));
+    for (const id of this.selection) if (!w.units[id].alive || !this.may(w.units[id].owner) || w.units[id].inside >= 0) this.selection.delete(id);
+    for (const id of this.selStructs) if (!w.structures[id].alive || !this.may(w.structures[id].owner)) this.selStructs.delete(id);
+    this.groups.prune(w, (p) => this.may(p));
     if (this.subgroup !== null && ![...this.selection].some((id) => w.units[id].type === this.subgroup)) this.subgroup = null;
   }
 
@@ -562,6 +579,11 @@ export class Game {
         this.clearSelection();
         break;
       }
+      case 'share':
+        if (ev.player === me) this.hud?.notice(ev.on ? `${this.playerName(this.sharePartner)} can command your army too now` : 'Only you command your army again', 'good');
+        else if (this.world.allied(ev.player, me)) this.hud?.notice(`${this.playerName(ev.player)} ${ev.on ? 'shares control: you can command their army too' : 'no longer shares control'}`, 'good');
+        this.hud?.sharingChanged();
+        break;
       case 'gift':
         if (ev.to === me || ev.from === me) this.audio?.gift();
         if (ev.to === me) this.hud?.notice(`${this.playerName(ev.from)} sent you ${ev.amount} minerals`, 'good');
@@ -728,7 +750,7 @@ export class Game {
   }
 
   /**
-   * Left-click on something of the player's. With `add` it joins the selection, or leaves it. `wide` takes everything of
+   * Left-click on something of the player's, or of a partner who shares control. With `add` it joins the selection, or leaves it. `wide` takes everything of
    * its kind in view. `again` is the second click of a double-click, whose first one is already done. False when there is
    * nothing here: a click on the ground keeps the selection, as in StarCraft II.
    */
@@ -742,11 +764,13 @@ export class Game {
     const leave = add && all.has(id) !== again;
     if (!add) this.clearSelection();
     let ids = [id];
+    const { owner } = (unit ?? s)!;
+    const same = (o: number) => o === owner || (this.mine(o) && this.mine(owner));
     if (wide && unit) {
       const b = this.cam.visible();
-      ids = w.units.filter((u) => u.alive && u.inside < 0 && this.mine(u.owner) && u.type === unit.type &&
+      ids = w.units.filter((u) => u.alive && u.inside < 0 && same(u.owner) && u.type === unit.type &&
         u.x > b.x0 && u.x < b.x1 && u.y > b.y0 && u.y < b.y1).map((u) => u.id);
-    } else if (wide) ids = w.structures.filter((t) => t.alive && this.mine(t.owner) && t.type === s!.type).map((t) => t.id);
+    } else if (wide) ids = w.structures.filter((t) => t.alive && same(t.owner) && t.type === s!.type).map((t) => t.id);
     if (leave) {
       for (const i of ids) all.delete(i);
       this.audio?.select();
@@ -887,7 +911,8 @@ export class Game {
     const army = this.selectedArmy();
     const builders = this.selectedBuilders();
     if (!army.length && !builders.length) return this.commandRally(x, y, queue);
-    const own = fromMinimap ? null : structureAt(this, x, y, (s) => s.built && this.mine(s.owner) && s.type === ST.Bunker);
+    // soldiers only go into bunkers of their own player
+    const own = fromMinimap ? null : structureAt(this, x, y, (s) => s.built && s.type === ST.Bunker && army.some((id) => this.world.units[id].owner === s.owner));
     if (army.length && own) {
       this.act({ t: 'garrison', player: this.human, units: army, bunker: own.id });
       this.effects.marker(own, 'go', own.look);
