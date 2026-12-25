@@ -6,6 +6,9 @@
 #sel-body { display: flex; width: calc(var(--tabs) * var(--u)); height: 128px; }
 #sel-body > .slab { flex: 1 1 0; min-width: 0; }
 #sel-body > :is(.facts, .inside) { flex: none; width: calc(1.5 * var(--u)); }
+/* something else was picked: its picture and its words are there at once and settle in a moment */
+#sel-body.fresh > .slab > * { animation: settleIn 0.12s ease-out; }
+@keyframes settleIn { from { opacity: 0.4; } }
 
 /* a studio light on the slab itself, so dark armor stands out from it */
 .portrait {
@@ -18,7 +21,6 @@
 
 /* one of several: a kind of soldier with a mark for each of them, or a building */
 .pick { container: pick / inline-size; cursor: pointer; }
-.pick:hover { --face: var(--face-hover); }
 .pick-name { position: absolute; left: calc(var(--u) + 8px); right: 12px; top: 11px; display: flex; align-items: baseline; gap: 6px; line-height: 26px; white-space: nowrap; overflow: hidden; }
 .pick-name b { font: 700 24px/26px var(--font); color: #eef2f6; font-variant-numeric: tabular-nums; }
 .pick-name small { font-size: 13px; color: var(--muted); }

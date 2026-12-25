@@ -13,8 +13,8 @@ const GRID = 15;
 const EXTRAS = 2;
 /** Side of a picture and how far it is pushed up, in HUD pixels, so that its subject stands between the upper edge and the name. */
 const FRAME: Partial<Record<PictureName, [side: number, up: number]>> = { bunker: [64, 13], elite: [64, 13], depot: [66, 14], sensor: [62, -1], shield: [68, 14], turret: [66, 15], howitzer: [66, 12], builder: [66, 6] };
-/** What marks.ts puts on a button that was just pressed. */
-const MARKS = ['pressed', 'flash-ok', 'flash-bad'];
+/** What marks.ts puts on a button that was just pressed, and the light of one that can be paid now. */
+const MARKS = ['pressed', 'flash-ok', 'flash-bad', 'can-now'];
 
 /** What a press does is in card.ts. */
 interface Presses {
@@ -50,6 +50,7 @@ class Square {
   cell: Cell | undefined;
   private is = '';
   private look = '';
+  private poor = false;
 
   constructor(readonly e: HTMLElement) {
     e.innerHTML = '<span class="cmd-face"></span><span class="cmd-wait"></span><kbd></kbd><u></u><span class="cmd-name"></span><em></em>';
@@ -59,7 +60,8 @@ class Square {
     const { e } = this;
     this.cell = c;
     const is = c ? `${view} ${c.key}` : '';
-    if (this.is !== is) {
+    const changed = this.is !== is;
+    if (changed) {
       this.is = is;
       e.classList.toggle('hidden', !c);
       e.classList.remove(...MARKS); // the order that was here before was pressed, not this one
@@ -71,6 +73,10 @@ class Square {
       blocked: !!c.blocked, poor: !c.blocked && c.cost !== undefined && (c.purse ?? minerals) < c.cost, danger: c.tone === 'danger', done: c.tone === 'done', waiting: !!c.wait, auto: !!c.auto?.on, aiming: !!c.aiming,
     };
     for (const [name, on] of Object.entries(states)) e.classList.toggle(name, on);
+    // there are enough minerals for it now: a light runs around it once, unless it is bought by itself
+    if (states.poor || states.blocked || states.auto) e.classList.remove('can-now');
+    else if (this.poor && !changed) e.classList.add('can-now');
+    this.poor = states.poor;
     const [face, wait, key, corner, name, foot] = e.children as HTMLCollectionOf<HTMLElement>;
     // a building shows itself; an upgrade shows what it does on top of whom it is for
     const sign = c.picture && !c.id ? '' : cardIcon(view, c.key, c.id);
@@ -125,7 +131,10 @@ export class OrderButtons {
   update(view: CardView, cells: Cell[]): void {
     const { g } = this;
     const { minerals } = g.world.players[g.focus];
-    this.root.dataset.view = view;
+    if (this.root.dataset.view !== view) {
+      this.root.dataset.view = view;
+      this.root.dataset.turn = this.root.dataset.turn === 'a' ? 'b' : 'a'; // two names for one animation, so that it runs again
+    }
     this.squares.forEach((s, i) => s.draw(view, cells.find((c) => c.slot === i), minerals, TEAM[g.focus]));
     this.squares.forEach((s, i) => cutCorners(s.e, outerCorners(i, (slot) => !!this.squares[slot]?.cell)));
     this.question.classList.toggle('hidden', view !== 'destroy');

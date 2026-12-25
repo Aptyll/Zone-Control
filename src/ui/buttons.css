@@ -19,8 +19,18 @@
 .cmd em { position: absolute; left: 0; right: 0; top: 60px; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 13px; line-height: 12px; color: var(--mineral); font-variant-numeric: tabular-nums; }
 .cmd em:empty { display: none; }
 
+/* other orders: they are there at once and settle in a moment */
+#cmdcard[data-turn='a'] .cmd-face > * { animation: turnA 0.12s ease-out; }
+#cmdcard[data-turn='b'] .cmd-face > * { animation: turnB 0.12s ease-out; }
+@keyframes turnA { from { opacity: 0.4; } }
+@keyframes turnB { from { opacity: 0.4; } }
+
 /* not enough minerals */
 .cmd.poor .cmd-face { opacity: 0.5; }
+/* it can be paid now: a light runs around it once */
+.cmd.can-now:not(.aiming)::after { --ring: conic-gradient(from var(--run), #0000 60%, #dfe6ee 94%, #0000); animation: canNow 0.7s ease-in-out both; }
+@property --run { syntax: '<angle>'; inherits: true; initial-value: 0deg; }
+@keyframes canNow { from { --run: -80deg; } 75% { opacity: 1; } to { --run: 280deg; opacity: 0; } }
 .cmd.poor em { color: #e08a7c; }
 /* not now, or not yet */
 .cmd.blocked { color: #6d7682 !important; }
@@ -39,13 +49,14 @@
 /* its order waits for a left-click on the target */
 .cmd.aiming { --ring: var(--you); color: #fff !important; }
 .cmd.danger.aiming { --ring: var(--bad); }
-/* accepted: the flash lies on top of the picture */
-.cmd.flash-ok { animation: none; }
-.cmd.flash-ok .cmd-wait { animation: cmdOk 0.4s; }
-@keyframes cmdOk { 0% { background: color-mix(in srgb, var(--good) 45%, transparent); } }
+/* accepted: the picture settles, and the new level stands out for a moment */
+.cmd.flash-ok .cmd-face { animation: settle 0.3s var(--ease); }
+.cmd.flash-ok u { animation: newLevel 0.4s; }
+@keyframes settle { from { scale: 1.12; } }
+@keyframes newLevel { 0%, 60% { color: #fff; } }
 /* just pressed, with the mouse or with its key */
-.cmd:is(:active, .pressed) { --face: var(--face-down); }
-.cmd:is(:active, .pressed) > :not(.cmd-wait) { translate: 0 1px; }
+.cmd > :not(.cmd-wait) { transition: translate var(--settle), opacity 0.2s; }
+.cmd:is(:active, .pressed) > :not(.cmd-wait) { translate: 0 1px; transition-duration: 0s; }
 
 .cmd-ask { grid-area: 3 / 2 / auto / span 3; align-self: center; text-align: center; font-size: 18px; color: #fff; text-shadow: 0 0 3px #000, 0 1px 4px #000; }
 

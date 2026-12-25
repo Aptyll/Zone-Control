@@ -109,6 +109,11 @@ export class Message {
     ];
   }
 
+  /** Fades away now. */
+  leave(): void {
+    this.leaveIn(0);
+  }
+
   get gone(): boolean {
     return !this.root.isConnected;
   }
@@ -141,11 +146,12 @@ export class News {
     m.say(place);
     this.list.unshift(m);
     this.top.prepend(m.root);
+    m.root.style.setProperty('--tall', `${m.root.offsetHeight}px`);
     if (this.list.length <= MOST) return;
     // the oldest makes room, but one that calls the player stays as long as it can
     const old = this.list.slice(1).reverse().find((o) => !o.calls) ?? this.list[MOST];
     this.list.splice(this.list.indexOf(old), 1);
-    old.root.remove();
+    old.leave();
   }
 
   answer(text: string, kind: NoticeKind): void {
