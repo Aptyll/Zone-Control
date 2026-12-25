@@ -101,6 +101,48 @@ describe('a computer player and its army', () => {
     });
     expect(near).toBeGreaterThan(25);
   });
+
+  it('lets a beaten army recover at a bunker, although the enemies are gone', () => {
+    const w = field();
+    const ai = new AIController(0, 'normal');
+    const home = w.structures.find((s) => s.owner === 0)!;
+    const away = () => distance(middle(w, 0), home);
+    squad(w, 0, 24, 62, 138);
+    const foes = squad(w, 2, 45, 66, 112);
+    w.issue({ t: 'move', player: 2, units: foes.map((u) => u.id), x: 62, y: 138, attack: true });
+    play(w, ai, 6);
+    for (const u of soldiers(w, 2)) w.killUnit(u, -1);
+    for (const u of soldiers(w, 0).slice(12)) w.killUnit(u, -1);
+    play(w, ai, 20);
+    expect(away()).toBeLessThan(20);
+    squad(w, 0, 27, 34, 166);
+    play(w, ai, 12);
+    expect(away()).toBeGreaterThan(24); // enough for the collecting point, not yet for an attack
+  });
+
+  it('turns on a team that runs away with the match, unless there is a person on it', () => {
+    /** Which of two bunkers at the same distance it attacks. */
+    const attacked = (person: boolean) => {
+      const w = field();
+      bunker(w, 0, C - 37.5, C + 37.5);
+      const other = bunker(w, 2, C - 37.5, C - 12.5);
+      const leader = bunker(w, 4, C + 12.5, C + 37.5);
+      other.hp *= 0.9; // which makes it the better target of the two
+      for (const b of [other, leader]) squad(w, 1, 1, b.x + 7, b.y + 9); // a partner's soldier has both in sight
+      w.players.forEach((p) => (p.stats.score = p.team === 2 ? 9000 : 4000));
+      w.players[5].isAI = !person;
+      squad(w, 0, 48, C - 42, C + 42);
+      const ai = new AIController(0, 'normal');
+      let [toOther, toLeader] = [Infinity, Infinity];
+      play(w, ai, 14, () => {
+        toOther = Math.min(toOther, distance(middle(w, 0), other));
+        toLeader = Math.min(toLeader, distance(middle(w, 0), leader));
+      });
+      return toLeader < toOther ? 'leader' : 'other';
+    };
+    expect(attacked(false)).toBe('leader');
+    expect(attacked(true)).toBe('other');
+  });
 });
 
 describe('a bunker under siege', () => {
@@ -157,5 +199,73 @@ describe('a computer player and its nuke', () => {
     expect(half).toBeGreaterThan(0);
     expect(half).toBeLessThan(seeds.length);
     expect(at((nukeFrom + nukeSpread) / 60 + 1)).toBe(seeds.length);
+  });
+});
+
+describe('a computer player and its Howitzers', () => {
+  const howitzer = (w: World, x: number, y: number) => w.spawnUnit(0, UT.Howitzer, x, y)!;
+
+  it('puts one behind the waiting soldiers and digs it in before anybody comes', () => {
+    const w = field();
+    const ai = new AIController(0, 'normal');
+    squad(w, 0, 25, 60, 160);
+    const gun = howitzer(w, 66, 150);
+    play(w, ai, 25);
+    const home = w.structures.find((s) => s.owner === 0)!;
+    expect(gun.siege).toBe(1);
+    expect(distance([gun.x, gun.y], home)).toBeLessThan(distance(middle(w, 0), home) - 6);
+  });
+
+  it('sends soldiers and not the Howitzer when a few enemies raid a bunker', () => {
+    const w = field();
+    const ai = new AIController(0, 'normal');
+    const raided = bunker(w, 0, 37.5, 87.5);
+    squad(w, 0, 30, 60, 150);
+    const gun = howitzer(w, 50, 160);
+    play(w, ai, 15);
+    const [x, y] = [gun.x, gun.y];
+    const raid = squad(w, 2, 6, 37.5, 76);
+    w.issue({ t: 'attack', player: 2, units: raid.map((u) => u.id), target: raided.id, isStruct: true });
+    let helpers = 0;
+    play(w, ai, 14, () => {
+      helpers = Math.max(helpers, soldiers(w, 0).filter((u) => u.type === UT.Trooper && distance([u.x, u.y], raided) < 24).length);
+    });
+    expect(helpers).toBeGreaterThan(5);
+    expect(distance([gun.x, gun.y], { x, y })).toBeLessThan(4);
+  });
+
+  it('saves one from a lost fight when there is time to pack up, and goes on shooting when there is not', () => {
+    const flees = (enemyAt: number) => {
+      const w = field();
+      const ai = new AIController(0, 'normal');
+      squad(w, 0, 12, 75, 140);
+      const gun = howitzer(w, 68, 147);
+      w.issue({ t: 'deploy', player: 0, units: [gun.id], on: true });
+      for (let i = 0; i < 5 * SIM_HZ; i++) w.step();
+      const foes = squad(w, 2, 104, 72, 147 - enemyAt - 24); // 13 rows, the last one is this close
+      w.issue({ t: 'move', player: 2, units: foes.map((u) => u.id), x: 68, y: 147, attack: true });
+      let packed = false;
+      play(w, ai, 4, () => {
+        if (gun.alive && gun.siegeGoal === 0) packed = true;
+      });
+      return packed;
+    };
+    expect(flees(34)).toBe(true);
+    expect(flees(18)).toBe(false);
+  });
+
+  it('has a builder repair a damaged one', () => {
+    const w = field();
+    const ai = new AIController(0, 'normal');
+    squad(w, 0, 20, 40, 170);
+    const gun = howitzer(w, 40, 165);
+    gun.hp *= 0.4;
+    const hurt = gun.hp;
+    for (let i = 0; i < 30 * SIM_HZ; i++) {
+      w.players[0].minerals = 100;
+      ai.update(w);
+      w.step();
+    }
+    expect(gun.hp).toBeGreaterThan(hurt * 1.3);
   });
 });
