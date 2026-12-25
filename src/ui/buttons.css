@@ -17,8 +17,8 @@
 .cmd.slab { color: #77818c; }
 .cmd.slab.able { color: #eef2f6; }
 .cmd { --f1: #191d21; --f2: #16191c; --f3: #131619; --hi: rgba(255, 255, 255, 0.06); --over1: #22272c; --over2: #1d2125; --over3: #1a1d21; }
-.cmd:where(.able) { --f1: #38414a; --f2: #2d353d; --f3: #262d34; --hi: rgba(255, 255, 255, 0.16); --over1: #47525d; --over2: #3a444e; --over3: #323b44; }
-.cmd-face { position: absolute; left: var(--half); right: var(--half); top: var(--half); height: 44px; overflow: hidden; color: #d3dbe4; }
+.cmd:where(.able) { --f1: #262c32; --f2: #22282d; --f3: #1f242a; --hi: rgba(255, 255, 255, 0.13); --over1: #38414a; --over2: #2d353d; --over3: #262d34; }
+.cmd-face { position: absolute; left: var(--half); right: var(--half); top: var(--half); height: 44px; overflow: hidden; color: #c6cfda; }
 .cmd:not(.able) .cmd-face { filter: grayscale(1); opacity: 0.38; }
 /* a picture needs more light than a sign to be recognized in gray */
 .cmd.blocked .cmd-face:has(canvas):not(:has(.icon)) { filter: grayscale(1) brightness(1.5) contrast(0.62); opacity: 0.55; }
@@ -43,7 +43,7 @@
 .cmd.poor > :is(.cmd-name, em, u) { color: #98a3ae; }
 .cmd.poor .cmd-face { filter: none; opacity: 0.6; }
 .cmd.poor .gem { filter: none; opacity: 0.7; }
-.cmd.poor .cmd-wait { --rise: calc((var(--cell) - 2 * var(--half)) * var(--saved)); z-index: -1; top: auto; height: var(--rise); height: round(var(--rise), var(--dot)); background: linear-gradient(#3a434c, #2b3239 9px, #262c33); transform: none; }
+.cmd.poor .cmd-wait { z-index: -1; top: auto; height: calc(1.2 * (var(--cell) - 2 * var(--half)) * var(--saved)); background: linear-gradient(transparent, #21272c 22px, #262c32); transform: none; }
 .cmd.done { --f1: #14171a; --f2: #14171a; --f3: #14171a; --hi: transparent; --lo: transparent; color: #aeb8c2; }
 .cmd.done .cmd-face { filter: none; opacity: 0.8; }
 .cmd.done em .icon { width: 14px; height: 14px; color: var(--good); }

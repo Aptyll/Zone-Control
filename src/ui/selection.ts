@@ -11,7 +11,7 @@ import { Living } from './living';
 import { cardHead, fillBar, markup, quoted, text } from './parts';
 import { picture, turnFile, unitPicture, type PictureName } from './portraits';
 import { rankOf } from './ranks';
-import { drawRoster, markCanvas, markSize, matchups } from './roster';
+import { drawLine, drawRoster, markCanvas, markSize, matchups, needsLine } from './roster';
 import { prize, sumUp } from './strength';
 import { SUMS, hasNext, sumOf } from './sums';
 import { worthBuilding } from './tabs';
@@ -252,7 +252,9 @@ export class SelectionPanel {
       const key = `${size} ${canvas.clientWidth} ${canvas.clientHeight} ${sharpness()} ${healths.map((h) => Math.ceil(h * 12))}`;
       if (!size || this.drawn.get(canvas) === key) continue;
       this.drawn.set(canvas, key);
-      drawRoster(canvas, type, healths, size, sharpness());
+      const alone = types.length === 1;
+      if (alone && needsLine(healths.length, canvas.clientWidth)) drawLine(canvas, healths, sharpness());
+      else drawRoster(canvas, type, healths, size, sharpness(), alone);
     }
     if (types.length === 1) this.updateFacts(units);
   }
