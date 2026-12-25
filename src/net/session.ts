@@ -4,8 +4,8 @@ import type { SimEvent } from '../sim/entities';
 import type { Command } from '../sim/world';
 import { MatchSim } from './sim';
 import {
-  ACK_MS, CHECK_TICKS, PROTOCOL, cleanCode, randomCode,
-  type ChatTo, type ClientMessage, type LobbyState, type LogEntry, type MatchSetup, type Order, type ServerMessage,
+  ACK_MS, CHECK_TICKS, PROTOCOL, cleanCode, cleanLook, randomCode,
+  type ChatTo, type ClientMessage, type LobbyPlayer, type LobbyState, type LogEntry, type MatchSetup, type Order, type ServerMessage,
 } from './protocol';
 
 declare const __MATCH_VERSION__: string;
@@ -54,9 +54,16 @@ export class OnlineMatch {
   sum: [number, number] | undefined;
   /** With strangers from quick match, not with friends by link. */
   quick = false;
+  /** What the person in each seat shows to others. It stays when they leave, because their army stays too. */
+  readonly looks: string[][] = [];
 
   constructor(readonly setup: MatchSetup, readonly seat: number, private readonly session: OnlineSession) {
     this.sim = new MatchSim(setup);
+  }
+
+  /** Notes what the people in the room show. */
+  see(people: readonly LobbyPlayer[]): void {
+    for (const p of people) this.looks[p.seat] = cleanLook(p.look);
   }
 
   get tick(): number {
@@ -176,8 +183,11 @@ export class OnlineSession {
   private returning = false;
   private readonly timer: ReturnType<typeof setInterval>;
 
-  /** Without a code, opens a new room with these settings. `ticket` is the token quick match reserved a seat with. */
-  constructor(private name: string, code: string | null, private readonly create: { mode: Mode; difficulty: Difficulty } | undefined, ticket?: string, private readonly server = MATCH_SERVER) {
+  /**
+   * `look`: what others see of this person, as in `LobbyPlayer`. Without a code, opens a new room with these settings.
+   * `ticket` is the token quick match reserved a seat with.
+   */
+  constructor(private name: string, private look: string[], code: string | null, private readonly create: { mode: Mode; difficulty: Difficulty } | undefined, ticket?: string, private readonly server = MATCH_SERVER) {
     this.code = code ?? randomCode();
     const key = `zc-match-${this.code}`;
     const mine = ticket ?? read(sessionStorage, key);
@@ -210,6 +220,12 @@ export class OnlineSession {
   rename(name: string): void {
     this.name = name;
     this.send({ t: 'name', name });
+  }
+  /** Shows something else to the others from now on. */
+  wear(look: string[]): void {
+    if (look.join() === this.look.join()) return;
+    this.look = look;
+    this.send({ t: 'look', look });
   }
   sit(seat: number): void {
     this.send({ t: 'seat', seat });
@@ -252,7 +268,7 @@ export class OnlineSession {
       const have = this.match && !this.saidOver ? this.match.horizon : undefined;
       this.returning = have !== undefined;
       // only the very first connection may create the room, or a finished one would come back empty
-      this.send({ t: 'join', v: version, made, token: this.token, before: this.before, name: this.name, create: this.lobby ? undefined : this.create, have });
+      this.send({ t: 'join', v: version, made, token: this.token, before: this.before, name: this.name, look: this.look, create: this.lobby ? undefined : this.create, have });
     };
     s.onmessage = (e) => {
       if (this.socket !== s) return;
@@ -299,12 +315,14 @@ export class OnlineSession {
         if (this.returning && m.lobby.phase === 'lobby') this.match = null;
         this.returning = false;
         this.lobby = m.lobby;
+        this.match?.see(m.lobby.players);
         this.you = m.you;
         this.link = 'open';
         this.onChange();
         break;
       case 'begin':
         this.match = new OnlineMatch(m.setup, m.seat, this);
+        if (this.lobby) this.match.see(this.lobby.players);
         this.match.extend(m.to, m.log);
         this.saidReady = this.saidOver = false;
         this.sentSum = -1;
