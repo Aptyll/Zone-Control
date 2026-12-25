@@ -55,6 +55,8 @@ Buildings get the same treatment, with the same lamps and the same two squares: 
 
 Every skin of the collection has such a picture, too: [skins.md](skins.md#portraits).
 
+**Soldiers can turn their heads** in the console, although each is only one picture. `python turn.py [unit or armor ...]` writes a small map for each (`portraits/turn/`, 2 KB, two seconds): how far every spot of the head lies in front of the neck. A shader in the browser moves each spot by that times the angle (`Bender` in `src/ui/living.ts`), so the picture stays as sharp and as well lit as it was rendered. Around the head the map runs out softly over what lies behind it, but not over what stands in front, so nothing tears and the Sniper's scope stays where it is. It holds up to about 8 degrees. After changing a pose, a crop or a head, render its map again. A finish needs no map of its own, armor of its own does, and the Howitzer and buildings stand still.
+
 ## Looking at them
 
 - Model viewer: run `npx vite --port 5199` and open `/art/forge/units/viewer.html`. Keys: 1 to 3 unit, i/r/f/d clip, l level of detail, t team.

@@ -3,6 +3,8 @@ import { ST, UT, type StructType, type UnitType } from '../config';
 import { calm } from '../render/palette';
 import { symbolCanvas } from '../render/symbols';
 import { forgeUrl } from '../render/three/forge/files';
+import { SPECIALS } from '../render/three/forge/skins/specials';
+import { sharpness } from '../settings/uiScale';
 
 /** Rendered from our own models by the portrait.py in art/forge/units and in art/forge/buildings. */
 const FOLDERS = {
@@ -24,11 +26,18 @@ export const structPicture = (type: StructType, elite = false): PictureName => (
 
 const sheets = new Map<string, Promise<HTMLImageElement>>();
 const painted = new Map<string, HTMLCanvasElement>();
+const filled = new WeakSet<HTMLCanvasElement>();
+/** Whether a picture has arrived in its canvas, see `picture`. */
+export const isFilled = (c: HTMLCanvasElement): boolean => filled.has(c);
 
 /** Where the rendered picture is, in public/forge. `skin` is one of the collection, for units. */
 export const portraitFile = (name: PictureName, skin = ''): string => `${FOLDERS[name]}/portraits/${skin ? `skins/${name}-${skin}` : name}.webp`;
+/** The map that lets a soldier turn their head, see living.ts. Only skins with armor of their own need another one. A Howitzer has none. */
+export const turnFile = (name: PictureName, skin = ''): string | null =>
+  name === 'howitzer' || !showsSoldier(name) ? null : `units/portraits/turn/${Object.hasOwn(SPECIALS, skin) ? `${name}-${skin}` : name}.webp`;
 
-function sheet(file: string): Promise<HTMLImageElement> {
+/** A picture from public/forge, decoded. */
+export function sheet(file: string): Promise<HTMLImageElement> {
   let p = sheets.get(file);
   if (!p) {
     const img = new Image();
@@ -80,18 +89,19 @@ function paintSign(g: CanvasRenderingContext2D, ring: number, s: number): void {
 }
 
 /**
- * A picture in a player color, `size` CSS pixels square. A bunker has the sign of its tile `ring` on the roof, and a unit
+ * A picture in a player color, `size` HUD pixels square. A bunker has the sign of its tile `ring` on the roof, and a unit
  * may wear a `skin`. The canvas is empty until its file has loaded.
  */
 export function picture(name: PictureName, color: string, size: number, { ring = -1, skin = '' } = {}): HTMLCanvasElement {
   const c = document.createElement('canvas');
-  c.width = c.height = Math.round(size * Math.min(3, window.devicePixelRatio || 1));
+  c.width = c.height = Math.round(size * sharpness());
   c.style.width = c.style.height = `${size}px`;
   const draw = (src: HTMLCanvasElement) => {
     const g = c.getContext('2d')!;
     g.imageSmoothingQuality = 'high';
     g.drawImage(src, 0, 0, c.width, c.height);
     if (ring >= 0) paintSign(g, ring, c.width);
+    filled.add(c);
   };
   const file = portraitFile(name, skin);
   const key = `${file}${color}`;

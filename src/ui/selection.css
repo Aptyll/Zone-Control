@@ -17,7 +17,7 @@
   clip-path: polygon(0 0, 100% 0, 100% 100%, var(--bl) 100%, 0 calc(100% - var(--bl)));
 }
 .portrait { cursor: pointer; }
-:is(.portrait, .still) > canvas { display: block; }
+:is(.portrait, .still) > canvas { display: block; grid-area: 1 / 1; }
 /* a building stands in the lower half of its picture */
 [data-picture] > canvas { translate: 0 -15px; }
 .tall > canvas { translate: 0 -3px; }
