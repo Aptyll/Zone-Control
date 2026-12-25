@@ -2,11 +2,10 @@ import { MODES, type Mode } from '../config';
 import { healthBars, teamColors } from '../settings/list';
 
 /**
- * Board colors, shared by both renderers and the minimap. This is the one place to change them.
- *
- * These are the Canvas 2D fallback's and the minimap's version of the Light Lines floor (the three.js
- * one is painted in three/arena/style.ts): dim neutral greys, one small step lighter with every ring
- * inward, so the team colors and crystals are always the brightest things on the board.
+ * The Canvas 2D fallback's version of the Light Lines floor. The three.js one is painted in
+ * three/arena/style.ts, and the minimap has lighter shades of its own (minimap.ts): dim neutral greys,
+ * one small step lighter with every ring inward, so the team colors and crystals are always the
+ * brightest things on the board.
  */
 export const GROUND = {
   void: '#030405',

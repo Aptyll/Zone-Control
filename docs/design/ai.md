@@ -73,9 +73,20 @@ A computer player treats an attack on its partner's bunker like one on its own, 
 | Look here, On my way | Goes there for a moment |
 | Pull back | Retreats, and does not attack again right away |
 
-Its own bunker comes first when that is in real trouble. It answers every request: on the way, needs more soldiers first, has to defend first. By itself it asks for help when a bunker is about to fall, says where it attacks, and says when it pulls back, never more often than `sayAgain` allows.
+Its own bunker comes first when that is in real trouble. It answers every request: on the way, needs more soldiers first, has to defend first. By itself it asks for help when a bunker is about to fall, says where it attacks, and says when it falls back, never more often than `sayAgain` allows.
 
-Measured on 2026-12-25 with scripted matches: a person's army attacks the nearest enemy bunker at minute 5, six seeds each on Easy and Normal. The bunker fell within three game minutes in 10 of 12 matches with a signal, and in 1 of 12 without. A script is not a person, so treat this as "signals work", not as a win rate.
+Nobody has to know about signals to get its help. When at least `joinFrom` soldiers and `joinShare` of the person's army go to an enemy bunker, it says that it is on the way and goes along. When they leave, it leaves too, except when it is there and winning: then it finishes the bunker. A signal always goes before what it guesses, and it does not leave an attack of its own in the middle of the fight.
+
+An attack together can fail. Once it has lost a good part of its army and the enemies near the target are clearly stronger (`lostArmy`, `lostFight`), it says that it falls back, saves the rest, and does not go along again for `restAfter` seconds unless asked. This is judged where the fight is. The rule under [Retreat with hysteresis](#retreat-with-hysteresis) looks around the middle of the whole army, which new soldiers at home pull away from the front.
+
+Measured on 2026-12-25 with scripted matches: a person's army attacks the nearest enemy bunker at minute 5, twelve seeds each on Easy and Normal. How often the bunker fell within three game minutes:
+
+| | With a signal | Without |
+| --- | --- | --- |
+| Only answers signals | 15 of 24 | 0 of 24 |
+| Also goes along by itself | 16 of 24 | 12 of 24 |
+
+A script is not a person, so treat this as "it comes in time now", not as a win rate.
 
 ### Retreat with hysteresis
 

@@ -131,7 +131,7 @@ export class Hud {
     });
     const plate = document.getElementById('console')!;
     applyUiScale(r, (scale) => {
-      this.g.minimap.setScale(this.g.world, scale);
+      this.g.minimap.setScale(scale);
       this.g.cam.covered = plate.offsetHeight * scale;
       this.g.cam.clamp();
     });
