@@ -55,6 +55,7 @@ Built in `src/menu/` ([menus.md](menus.md)).
 | Crystal | One is in sight; it flashes on the minimap | One is collected |
 | New soldiers are not in your group (`again`) | 12 or more were left out of the selection | The army is selected again |
 | Rally | 1:40 (not after the tutorial) | A rally point is set |
+| Soldiers inside the bunker (`inside`) | An attack on the player's base is over, soldiers stand at a bunker, and nobody is in it | Soldiers were sent in |
 | Second bunker / save up for one / elite | Affordable / after three upgrade levels / two bunkers and enough minerals | Done |
 | Keep upgrading (`levels`) | Two bunkers or more, fewer than 10 upgrade levels for each of them, and enough minerals | It has that many |
 | Supply Cache (`cache`) | The army is full, there are two bunkers and enough minerals, but no Supply Cache | One is started |
@@ -241,6 +242,8 @@ Whether the two tips against early losses help real people is not tested. What `
 After those changes a fourth helper took the first bunker at 2:38, lost a whole army to the next team at 3:27 and called it fun and rarely dull. When the budget ran out at 12:53 it was far ahead. Its findings are in as well: no "Try another plan" in the middle of an attack, and the texts promise faster soldiers from a second bunker, not a bigger army (the limit only goes from 50 to 55).
 
 Open: the partner does most of the killing, a bunker at 4% was repaired in a minute and a half with nothing on the screen saying so, and a bunker cannot be placed on the minimap.
+
+**Soldiers inside a bunker** were never mentioned before 2026-12-25, although the first four places are free. **[Measured]** by the match pacing thread in small scenes, 60 attackers against 30 defenders at a bunker: 39 attackers are left with nobody inside, 32 with two inside (as many as with 38 defenders outside) and 27 with four inside (as many as with 42). So one inside is worth about three or four outside. The tip `inside` says so in the quiet after an attack, because during one there is no time to read it. Not tested with players yet.
 
 **Going on with upgrades** decides whether a beginner alone wins on Easy. **[Measured]** 2026-12-25 on main eef0fd0, 8 matches each. "Without" is the script as it was, which stopped at level 4 because no tip said anything else. "With" follows the new tip `levels`, which comes right after the second bunker:
 
