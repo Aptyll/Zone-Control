@@ -29,6 +29,10 @@ Names and one score at the top right, best first, in each player's color, straig
 - Clicks go through the list to the battlefield. Only its buttons, and the word Score with its explanation, catch the mouse.
 - It sits under the resource display. `--res-h` in `style.css` is the height of that.
 
+## Signals and the partner
+
+Badges for signals are small bunker roofs: an octagon in the sender's color with a dark symbol (`SIGNAL_ICONS`). The same badge is the button above the minimap, the mark on the minimap, and the pin on the battlefield, so one teaches the other. A pin stands above a building's health bar, or on the ground, with two or three words over it; the answer appears in a second line. While its spot is out of sight it waits at the edge of the screen and points there. All numbers are in `SIGNAL_STYLE` in `src/team/draw.ts`. The two buttons are there only while a partner can see a signal.
+
 ## Icons
 
 - **Units** use the floor's symbol for the ring that makes them (`symbolCanvas`), so the board, bunker roof, tabs and selection panel all say the same thing.
@@ -62,6 +66,7 @@ Names and one score at the top right, best first, in each player's color, straig
 | Selection panel | `src/ui/selection.ts`, `src/ui/selection.css`, `src/ui/roster.ts` |
 | Icons | `src/ui/icons.ts` |
 | Scoreboard | `src/ui/scoreboard.ts` and `scoreboard.css` |
+| Signals and everything about the partner | `src/team/` |
 | Minimap picture | `src/render/minimap.ts` |
 
 ## Tabs in narrow windows

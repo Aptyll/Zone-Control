@@ -1,10 +1,11 @@
 import {
-  AI, AI_DEFEND, AI_FIGHT, AI_MICRO, AI_RADIUS, AI_SHARE, AI_SPEND, AI_STYLES, AI_TURRET, MAP, NUKE, SIEGE, SIM_HZ, ST, STIM, STRUCT_ORDERS, STRUCT_STATS,
-  SUPPLY, TILE, TRADE, TURRET, UPGRADES, UT, statsOf, type AIParams, type AIStyle, type Difficulty, type StructType, type UnitType,
+  AI, AI_DEFEND, AI_FIGHT, AI_MICRO, AI_PARTNER, AI_RADIUS, AI_SHARE, AI_SPEND, AI_STYLES, AI_TURRET, MAP, NUKE, SIEGE, SIM_HZ, ST, STIM, STRUCT_ORDERS,
+  STRUCT_STATS, SUPPLY, TILE, TRADE, TURRET, UPGRADES, UT, statsOf, type AIParams, type AIStyle, type Difficulty, type StructType, type UnitType,
 } from '../config';
 import { Order, type Crystal, type Structure, type Unit } from './entities';
 import { cos, hypot, sin, sq } from './exact';
 import { ringAt, tileIndex } from './map';
+import { Teamwork, type Situation } from './partner';
 import { World } from './world';
 
 type Mode = 'gather' | 'attack' | 'retreat' | 'defend';
@@ -91,17 +92,20 @@ export class AIController {
   private defenders = new Set<number>();
   private defendSite = -1;
   private lastDefendOrder = -9999;
+  /** What a human partner asks for, and what we tell them. Does nothing among computers. */
+  private readonly team: Teamwork;
 
   constructor(player: number, difficulty: Difficulty) {
     this.player = player;
     this.difficulty = difficulty;
     this.p = AI[difficulty];
+    this.team = new Teamwork(player);
     // stagger AIs so they don't all think on the same tick
     this.nextThink = 10 + player * 7;
   }
 
   update(w: World): void {
-    if (w.tick < this.nextThink || !w.players[this.player].alive || w.winner >= 0) return;
+    if (!w.players[this.player].alive || w.winner >= 0 || (!this.team.listen(w) && w.tick < this.nextThink)) return;
     this.home = w.starts[this.player];
     this.nextThink = w.tick + Math.max(1, Math.round(this.p.thinkInterval * SIM_HZ));
     this.think(w);
@@ -210,10 +214,15 @@ export class AIController {
     const haven = this.havenPoint(w, guarded, friends, enemies, cx, cy);
     const waiting = this.gatherPoint(w, myBunkers, main, friends, enemies, fill, haven);
 
+    if (this.team.recalled(w)) {
+      this.mode = 'retreat';
+      this.retreatValue = totalValue;
+      this.modeUntil = tick + AI_PARTNER.pullBack * SIM_HZ;
+    }
     // --- a lost fight is left early, while there is still an army to save
     if (this.mode === 'retreat') {
       if (tick >= this.modeUntil && (theirs === 0 || ours >= theirs * AI_FIGHT.returnRatio || totalValue >= this.retreatValue * 1.2)) this.mode = 'gather';
-    } else if (theirs > 4 && ours < theirs * this.p.retreatRatio && tick >= this.modeUntil) {
+    } else if (theirs > 4 && ours < theirs * this.p.retreatRatio * (this.team.request ? AI_PARTNER.loyalty : 1) && tick >= this.modeUntil) {
       this.mode = 'retreat';
       this.retreatValue = totalValue;
       this.modeUntil = tick + 4 * SIM_HZ;
@@ -247,7 +256,7 @@ export class AIController {
     const full = fill >= this.p.attackFill || me.supplyUsed >= me.supplyCap - 2;
     const goes = this.target !== null || this.p.contestCenter > 0;
     if (this.mode === 'gather' && goes && (full || (following && fill >= AI_DEFEND.followFill))) this.mode = 'attack';
-    if (this.p.attackWave) {
+    if (this.p.attackWave && !this.team.request) {
       for (const id of this.wave) if (!w.units[id].alive || w.units[id].owner !== this.player) this.wave.delete(id);
       if (this.mode !== 'attack') this.wave.clear();
       else if (!this.wave.size && this.target && tick >= this.waveFrom) {
@@ -264,11 +273,26 @@ export class AIController {
     }
     // a small army goes on only while nobody stops it
     if (this.mode === 'attack' && fill < this.p.keepFill && (theirs > ours * AI_FIGHT.easyWin || fill < this.p.keepFill * 0.5)) this.mode = 'gather';
+    if (this.mode === 'attack' && this.team.resting(w)) this.mode = 'gather';
+
+    // --- a human partner's request goes before our own plans
+    const now: Situation = {
+      mode: this.mode, army: main, x: cx, y: cy, target: this.target, threatened, threat: threatValue, strength: totalValue,
+      helping: this.mode === 'defend' || this.defenders.size > 0, enemiesAt: (x, y) => this.sumValue(w, enemies, x, y, AI_RADIUS.threat),
+    };
+    const asked = this.team.plan(w, now);
+    if (asked) {
+      this.wave.clear();
+      this.mode = asked.struct < 0 ? 'gather' : 'attack';
+      if (asked.struct >= 0) this.target = { x: asked.at.x, y: asked.at.y, id: asked.struct, since: tick };
+    }
+    this.team.report(w, { ...now, mode: this.mode });
 
     // --- orders
     if (this.mode !== 'attack') this.meet = null;
     let goal: { x: number; y: number; attack: boolean };
     if (this.mode === 'retreat') goal = { ...haven, attack: false };
+    else if (asked) goal = { x: asked.x, y: asked.y, attack: true };
     else if (this.mode === 'defend' && threatened) goal = { x: threatened.x, y: threatened.y, attack: true };
     else if (fight && !(this.mode === 'attack' && following)) goal = { x: fight.x, y: fight.y, attack: true };
     else if (this.mode === 'attack' && this.target) goal = this.advance(w, main, this.target, theirs, cx, cy);

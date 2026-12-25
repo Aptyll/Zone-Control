@@ -26,6 +26,13 @@ const horn = (p: Patch, at: number, note: number, dur: number, gain: number, att
   return p;
 };
 
+/** Two notes from a partner, on something like a wooden bar. */
+const call = (first: number, second: number): Recipe => ({ make: (seed) => {
+  const p = new Patch(0.9, seed);
+  [first, second].forEach((n, i) => p.tone({ at: i * 0.1, dur: i ? 0.35 : 0.14, from: midiHz(n), shape: 'triangle', gain: 0.9, attack: 0.004, decay: 0.55 }).strike(i * 0.1, 0.05, [midiHz(n) * 2.7], 0.3));
+  return p.stereo({ wet: 0.25, seconds: 0.6 });
+} });
+
 /** Broken pieces landing. */
 const debris = (p: Patch, from: number, to: number, count: number, gain: number) => {
   for (let i = 0; i < count; i++) {
@@ -256,6 +263,10 @@ export const RECIPES = {
     [E5, A5, E5 + 12].forEach((n, i) => p.strike(i * 0.06, 0.25, [midiHz(n), midiHz(n) * 2.76], 0.8));
     return p.stereo({ wet: 0.2, seconds: 0.5 });
   } },
+  /** Signals between partners: up to attack, down to defend, level for the rest. */
+  callAttack: call(D5, A5),
+  callDefend: call(A5, D5),
+  call: call(A5, A5),
   stim: { make: (seed) => {
     const p = new Patch(0.7, seed);
     p.noise({ dur: 0.4, pass: 'high', from: 2200, to: 4500, gain: 0.45, attack: 0.05 }).tone({ dur: 0.16, from: 95, to: 48, gain: 1.2 }).tone({ at: 0.19, dur: 0.2, from: 105, to: 48, gain: 1.2 });

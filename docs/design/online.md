@@ -19,6 +19,8 @@ Every browser runs the whole simulation. The server simulates nothing: it collec
 
 `npx tsx tools/sync-check.ts` prints fingerprints of two long matches. They must be identical in every engine. Last checked 2026-12-24: Node 22 (Chrome's V8), Bun 1.5 (Safari's JavaScriptCore) and Firefox 162 all agreed, on an x86 machine. ARM machines (phones, newer Macs) are not checked, but follow the same number standard.
 
+**Versions.** Everybody in a match must run the same rules. The build makes a fingerprint of `src/net/sim.ts`, `src/net/protocol.ts` and every file they import (`matchVersion` in `vite.config.ts`), so `src/config.ts` and all of `src/sim` count, and drawing, sound and menus do not. Keep numbers that only concern looks out of `src/config.ts`: each change there cuts running matches off from people who reload.
+
 ## Trying it on your own machine
 
 ```
@@ -40,6 +42,9 @@ Without `VITE_MATCH_SERVER` the game shows no trace of online play. That is how 
 | They open the link again | Their browser replays the match quickly, then gets the seat back. |
 | Two browsers show different matches (should not happen) | The one in the minority is sent the match again. The server logs it. |
 | The host leaves the lobby | The next person becomes host. |
+| The game is updated, and nothing that decides a match changed | Nothing. Old and new pages play together. |
+| The game is updated while people sit in a lobby | As soon as somebody arrives with the new version, the other pages load it by themselves and keep their seats. |
+| The game is updated during a match | The match goes on. Whoever reloads the page cannot get back in and is told why. |
 
 A replay costs real time: about 2 ms per tick late in a busy match, so coming back by reloading the page after 20 minutes can take up to a minute on this kind of machine. A drop without a reload does not need it.
 

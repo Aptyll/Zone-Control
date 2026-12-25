@@ -49,6 +49,10 @@ The map file's own defaults are not what people play: the published game overrid
 | Winning | The last team with a bunker wins, both partners together | [File] |
 | Shield towers | Also cover a partner's units | [File] |
 | Repairs | A builder can repair a partner's finished buildings and Howitzers, and pays for it | [Base] |
+| Pings | StarCraft II's own: Alt and a click, or Alt+G, and by dragging attack, defend, on my way, pull back. The button for it is only hidden for spectators. | [File], [Base] |
+| Team panel | At the top left, one row per living partner in their color: upgrade levels, Howitzers, builders, nukes, minerals, supply, losses | [File] |
+| Shared control | Off until a player turns it on (Ctrl+T, `-c`, or a box at the top right). The team is told. | [File] |
+| Rewards | "+N" in the killer's color rises where a bunker, Howitzer, builder, turret or crystal went, for the killer's whole team. A nuke's total is a message to the team. | [File] |
 | Killing a partner's unit with a nuke | Pays nothing and is not a kill | [Ours], the file does not settle it |
 | Which corner | Random for every team, drawn from the match seed. The tutorial and links with `?autostart` always start the human bottom left. | [File] |
 | Colors | Two shades of one hue per team. The original does this in its anonymous mode. | [File] |
