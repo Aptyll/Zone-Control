@@ -9,9 +9,7 @@
   --tut-danger: #ff3b3b;
   --tut-text: #ffffff;
   --tut-muted: #929ca9;
-  --tut-bg: var(--plate);
   --tut-label-bg: rgba(13, 16, 20, 0.88);
-  --tut-border: var(--line);
   --tut-success: var(--good);
   --tut-glow: var(--good);
   --tut-font: Rajdhani, "Segoe UI", system-ui, sans-serif;
@@ -27,24 +25,22 @@ body.tut-active #scoreboard { display: none; }
 #tut-root { position: absolute; inset: 0; pointer-events: none; z-index: 5; font-family: var(--tut-font); }
 #tut-root .hidden { display: none !important; }
 
-.tut-card {
+/* a slab (style.css), like the tips. Done: its inlaid line says so */
+.tut-card.slab {
   position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
-  width: min(620px, calc(100cqw - 520px)); min-width: 360px;
-  padding: 10px 16px 12px; border-radius: 3px; pointer-events: auto;
-  background: var(--tut-bg); border: 1px solid var(--seam);
-  box-shadow: inset 0 0 0 1px var(--tut-border), inset 0 3px 0 var(--tut-accent), 0 8px 24px rgba(0, 0, 0, 0.45);
-  color: var(--tut-text); transition: box-shadow 0.2s;
+  width: min(620px, calc(100cqw - 520px)); min-width: 360px; padding: 13px 20px 15px;
+  pointer-events: auto; color: var(--tut-text);
 }
-.tut-card.pop { animation: tutPop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1); }
-.tut-card.success { box-shadow: inset 0 0 0 1px var(--tut-border), inset 0 3px 0 var(--tut-success), 0 8px 24px rgba(0, 0, 0, 0.45); }
-@keyframes tutPop { from { transform: translateX(-50%) translateY(-10px) scale(0.97); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
+.tut-card.pop { animation: tutPop 0.25s ease-out; }
+.tut-card.success { --ring: var(--tut-success); }
+@keyframes tutPop { from { transform: translateX(-50%) translateY(-10px); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
 
 .tut-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 6px; }
 .tut-badge {
   font: 700 15px var(--tut-font); color: var(--tut-accent);
 }
 .tut-dots { display: flex; gap: 4px; }
-.tut-dots i { width: 14px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.14); transition: background 0.3s; }
+.tut-dots i { width: 14px; height: 4px; background: rgba(255, 255, 255, 0.14); transition: background 0.3s; }
 .tut-dots i.done { background: var(--tut-success); }
 .tut-dots i.now { background: var(--tut-accent); }
 .tut-chapters { display: flex; gap: 18px; }
@@ -64,7 +60,7 @@ body.tut-active #scoreboard { display: none; }
 
 .tut-tasks { display: flex; gap: 16px; margin-top: 8px; }
 .tut-task { display: inline-flex; align-items: center; gap: 6px; font: 600 15px var(--tut-font); color: var(--tut-muted); }
-.tut-task i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--tut-muted); box-sizing: border-box; }
+.tut-task i { width: 13px; height: 13px; border: 2px solid var(--tut-muted); box-sizing: border-box; }
 .tut-task.done { color: var(--tut-success); }
 .tut-task.done i { border-color: var(--tut-success); background: var(--tut-success); }
 
@@ -78,8 +74,7 @@ body.tut-active #scoreboard { display: none; }
 kbd.tut-key {
   display: inline-flex; align-items: center; justify-content: center; min-width: 1.6em; height: 1.55em; padding: 0 0.35em;
   margin: 0 0.12em; vertical-align: 0.05em; box-sizing: border-box;
-  font: 700 0.9em var(--tut-font); color: #fff; border-radius: 3px;
-  background: #3a4149; border: 1px solid var(--line-strong); border-bottom-width: 2px;
+  font: 700 0.9em var(--tut-font); color: #eef2f6; background: #0b0d10; border: 1px solid #434b54;
 }
 
 .tut-mouse { display: inline-block; vertical-align: -0.3em; margin: 0 0.15em; }
@@ -89,8 +84,12 @@ kbd.tut-key {
 
 /* HUD elements a step points at. */
 .tut-card [data-action] { cursor: pointer; }
-.tut-card [data-action]:hover { background: #4b545e; }
+.tut-card [data-action]:hover { background: var(--key-hover); }
 .tut-glow { animation: tutGlow 1.1s ease-in-out infinite; position: relative; z-index: 2; }
+/* a slab says it with its inlaid line */
+.slab.tut-glow { --ring: var(--tut-glow); animation: none; }
+.slab.tut-glow::after { --w: 3px; animation: tutRing 1.1s ease-in-out infinite; }
+@keyframes tutRing { 50% { opacity: 0.3; } }
 @keyframes tutGlow {
   0%, 100% { box-shadow: 0 0 0 2px var(--tut-glow); }
   50% { box-shadow: 0 0 0 5px var(--tut-glow); }

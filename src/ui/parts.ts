@@ -4,6 +4,11 @@ export const text = (e: Element | null, value: string): void => {
   if (e && e.textContent !== value) e.textContent = value;
 };
 
+/** Which corners of a slab are cut, because its group ends there: some of "tl tr br bl". */
+export const cutCorners = (e: HTMLElement, corners: string): void => {
+  if (e.dataset.cut !== corners) e.dataset.cut = corners;
+};
+
 const drawn = new WeakMap<Element, string>();
 /** The same for markup. Nothing else may change what is inside `e`. */
 export function markup(e: Element, value: string): void {

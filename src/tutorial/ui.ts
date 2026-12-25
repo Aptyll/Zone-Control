@@ -98,7 +98,7 @@ export class TutorialUi {
     this.root = document.createElement('div');
     this.root.id = 'tut-root';
     this.root.innerHTML = `
-      <div class="tut-card" role="status" aria-live="polite">
+      <div class="tut-card slab" data-cut="tl tr br bl" role="status" aria-live="polite">
         <div class="tut-head">
           <div class="tut-chapters"></div>
           <span class="tut-spacer"></span>

@@ -1,55 +1,43 @@
 /* The groups above the selection panel (tabs.ts). Guide: docs/visuals/hud.md. */
-#tabs { position: absolute; left: 252px; right: 402px; bottom: 137px; display: flex; gap: 4px; pointer-events: none !important; }
-.tab {
-  --text: 60px;
-  position: relative; flex: none; display: grid; grid-template: 'key icon count' 19px 'key icon name' 15px / auto 26px var(--text); align-content: center; align-items: center; column-gap: 9px;
-  height: 42px; padding: 0 9px; overflow: hidden; pointer-events: auto; cursor: pointer; text-align: left;
-  border: 1px solid var(--seam); border-radius: 3px; background: rgba(24, 28, 32, 0.88); color: #a9b3bf;
-}
-.tab[data-tab='1'] { --text: 36px; }
-.tab[data-tab='2'], .tab[data-tab='3'] { --text: 52px; }
-.tab kbd { grid-area: key; padding: 0 0.3em; min-width: 19px; font: 700 13px/18px var(--font); }
-.tab .ico { grid-area: icon; }
-.tab .icon, .tab canvas { display: block; width: 26px !important; height: 26px !important; }
-.tab b { grid-area: count; font: 700 18px/19px var(--font); color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#tabs { position: absolute; left: 254px; bottom: 140px; display: flex; }
+.tab { flex: none; width: var(--u); height: 44px; pointer-events: auto; color: var(--muted); text-align: left; container: tab / inline-size; }
+.tab .ico { position: absolute; left: 33px; top: 10px; color: #c6cfda; }
+.tab .icon, .tab canvas { display: block; width: 24px !important; height: 24px !important; }
+/* how it is doing, below its picture */
+.tab:has(.bar:not(.hidden)) .ico { top: 6px; }
+.tab b { position: absolute; left: 68px; top: 6px; font: 700 19px/18px var(--font); color: #eef2f6; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tab b small { margin-left: 4px; font-size: 14px; color: var(--muted); }
-.tab .name { grid-area: name; font: 600 13px/14px var(--font); white-space: nowrap; }
+.tab .name { position: absolute; left: 68px; top: 24px; font: 600 13px/14px var(--font); white-space: nowrap; }
 /* no number: the name takes its place */
 .tab b:empty { display: none; }
-.tab b:empty + .name { grid-row: 1 / 3; font-size: 15px; }
-.tab .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; border: 0; }
-.tab:hover { background: var(--key); color: var(--text); }
-.tab.on { background: color-mix(in srgb, var(--you) 24%, #1b2025); color: #fff; box-shadow: inset 0 2px 0 var(--you); }
+.tab b:empty + .name { top: 14px; font-size: 16px; line-height: 16px; color: #c6cfda; }
+.tab .bar { position: absolute; left: 31px; width: 28px; top: 33px; height: 3px; border: 0; }
 
-.tab[data-mood='idle'] kbd { background: #6b5510; border-color: var(--warn); }
-.tab[data-mood='idle'] .ico, .tab[data-mood='idle'] b { color: var(--warn); }
+.tab[data-mood='idle'] b { color: var(--warn); }
 .tab[data-mood='none'] .ico, .tab[data-mood='none'] .name { opacity: 0.45; }
-.tab[data-mood='alarm'] { border-color: #a33d42; background: rgba(64, 30, 34, 0.92); }
-.tab[data-mood='alarm'] .name { color: #ff8b8b; }
+.tab[data-mood='alarm'] { --ring: repeating-linear-gradient(45deg, var(--bad) 0 6px, transparent 6px 11.3px) 0 0 / 16px 16px; }
+.tab[data-mood='alarm']::after { animation: march 2s linear infinite; }
+@keyframes march { to { background-position: 16px 16px; } }
 .tab[data-tab='5'][data-mood='none'] { display: none; }
 
+/* narrow: the number below the picture instead of beside it */
+@container tab (max-width: 124px) {
+  .tab > .ico, .tab:has(.bar:not(.hidden)) > .ico { left: calc(50% - 10px); top: 5px; }
+  .tab .icon, .tab canvas { width: 20px !important; height: 20px !important; }
+  .tab > b { left: 0; right: 0; top: 25px; text-align: center; font-size: 15px; line-height: 14px; }
+  .tab > b small { margin-left: 2px; font-size: 13px; }
+  .tab > .name { display: none; }
+  .tab > b:empty + .name + .bar { display: none; }
+  .tab > .bar { left: 8px; right: 8px; width: auto; top: auto; bottom: 3px; height: 2px; }
+}
+
 /* just pressed, with the mouse or with its key */
-.tab.pressed { background: var(--well); transform: translateY(1px); }
-.tab.pressed kbd { background: var(--text); color: var(--well); }
+.tab.pressed { --face: var(--face-down); }
 
 /* the player's own groups, a row higher. Each key has its place, so the others stay where they are when a group dies */
-#groups { position: absolute; left: 252px; bottom: 187px; display: grid; grid-template-columns: repeat(5, 76px); gap: 4px; pointer-events: none !important; }
-.tab.group { grid-template: 'key icon count' 26px / auto 18px 1fr; column-gap: 6px; height: 28px; padding: 0 6px; }
-.tab.group kbd { min-width: 17px; font: 700 12px/16px var(--font); }
+#groups { position: absolute; left: 254px; bottom: 190px; display: grid; grid-template-columns: repeat(5, 76px); gap: 4px; pointer-events: none !important; }
+.tab.group { height: 32px; width: 76px; }
+.tab.group .ico { left: 26px; top: 7px; }
 .tab.group .icon, .tab.group canvas { width: 18px !important; height: 18px !important; }
-.tab.group b { font-size: 15px; }
+.tab.group b { left: 50px; top: 8px; font-size: 16px; line-height: 16px; }
 .tab.group .name { display: none; }
-
-@container hud (max-width: 1000px) { #tabs { right: 352px; } }
-/* narrow windows, see fit() */
-#tabs.short .tab, #tabs.tiny .tab { width: 74px; height: 46px; padding: 0; grid-template: 'icon count' 26px 'name name' 15px / auto auto; justify-content: center; column-gap: 6px; }
-#tabs.short kbd, #tabs.tiny kbd { position: absolute; left: 3px; top: 3px; min-width: 15px; font: 700 11px/14px var(--font); }
-#tabs.short .icon, #tabs.short canvas, #tabs.tiny .icon, #tabs.tiny canvas { width: 22px !important; height: 22px !important; }
-#tabs.short .ico, #tabs.tiny .ico { padding-left: 14px; }
-#tabs.short b, #tabs.tiny b { font-size: 16px; }
-#tabs.short small, #tabs.tiny small { margin-left: 2px; font-size: 12px; }
-#tabs.short .name { grid-row: 2; font-size: 13px; text-align: center; }
-#tabs.tiny .tab { width: 63px; height: 34px; column-gap: 3px; }
-#tabs.tiny .icon, #tabs.tiny canvas { width: 18px !important; height: 18px !important; }
-#tabs.tiny b { font-size: 15px; }
-#tabs.tiny .name, #tabs.tiny small { display: none; }

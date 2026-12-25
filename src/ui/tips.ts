@@ -168,7 +168,7 @@ export const TIP_LIST: TipDef[] = [
     text: (c) => `<b>${c.host.name(c.w.partners(c.me)[0].id)}</b> is your partner. You see the same things and win together. Attack where your partner's army is, and you are twice as strong.`,
   },
   {
-    id: 'signal', seconds: 25, glow: '#signals',
+    id: 'signal', seconds: 25, glow: '#signals button',
     ready: (c) => army(c) >= c.w.players[c.me].supplyCap * TIPS.gatherBelow && partnerAway(c), still: partnerAway,
     done: (c) => c.did('signal'),
     text: (c) => `You found an enemy bunker. Hold <kbd>${ALT}</kbd> and click it to call <b>${c.host.name(c.w.partners(c.me)[0].id)}</b> there. Wait until that army arrives, then attack together.`,

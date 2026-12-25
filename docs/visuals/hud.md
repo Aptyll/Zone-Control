@@ -4,14 +4,14 @@ How the console, minimap, scoreboard and full screens look, and how to add to th
 
 ## The idea
 
-The HUD is made of the same things as the arena floor: satin gray plates, dark seams and thin inlaid lines. It is dim and still, so units and team colors stay the brightest things on screen.
+The HUD is made of the same things as the arena floor: slabs of dim gray, black seams between them, corners cut at 45 degrees and thin inlaid lines. It is dim and still, so units and team colors stay the brightest things on screen. How that works in the match console: [Slabs](#slabs).
 
 **Aim for an invisible interface** (Noah, 2026-12-25). Show only what the player needs at that moment, and take away the rest: no text that good players would call redundant, no background where a number can stand on the battlefield by itself, and nothing that changes size while it is in use. The resources at the top right are the model: two pictures and two numbers, no plate, each in a slot as wide as it can get, so nothing moves when a number changes. How many nukes are ready stands on the Builder's nuke button, like in the original.
 
 ## Rules
 
 0. **Invisible first** (Noah, 2026-12-25). The match screen shows what a player reads or presses all the time, and nothing else. What is needed once in a match belongs in the [menu on Esc](../design/menus.md#the-menu-during-a-match), and what is needed once ever in a tip.
-1. **Plates.** `--plate` fill, `--seam` edge, one inner line in `--line`, 3 pixel corners. No glow, no blur, no bevels.
+1. **Surfaces.** On the match screen everything with a surface is a [slab](#slabs). Full screens and drawers still use the older plate: `--plate` fill, `--seam` edge, one inner line in `--line`, 3 pixel corners. No glow and no blur anywhere.
 2. **Your color means yours.** `--you` is the player's team color, set by `hud.ts` on the HUD root. Use it only for what is active or belongs to the player: the open tab, a chosen option, your symbols, the main button.
 3. **Other colors keep one meaning.** Mineral blue is a price, green is good or healthy, red is danger, yellow asks for attention (an idle builder).
 4. **One main button per choice** (`.big-btn`). It has the cut corners of a bunker roof and the team color. Everything else is a quiet `.ghost-btn`.
@@ -20,6 +20,18 @@ The HUD is made of the same things as the arena floor: satin gray plates, dark s
 7. **Form controls are ours.** Checkboxes and text fields use the well and plate colors, never the browser's look.
 8. **Type.** Rajdhani for everything. Orbitron only for the logo and the Victory or Defeat title.
 9. **A class name belongs to one style file.** Every style file applies to the whole game, so a second `.row` somewhere else changes yours. Give a class a name of its own (`.history-row`) or name the place first (`.my-page .row`). `tests/styles.test.ts` finds the names that two files fight over.
+
+## Slabs
+
+`.slab` in `src/style.css` is what the match console is made of: tabs, blocks of the selection panel, orders, the minimap, tips, the card at the mouse, the controls of a replay. (Agreed with the look of the board on 2026-12-25, so both are the same material.)
+
+- **One slab is one thing.** Every slab brings its own black edge. Side by side, two edges make one seam, as wide as the gaps between tiles. So there is never a frame around a group, or a slab on a slab.
+- **A group ends in cut corners.** Name them on the element: `data-cut="tl tr br bl"`, or `cutCorners` in `src/ui/parts.ts`. Only the outer corners of a group are cut, always by `--cut`.
+- **Light comes from the upper left**, on the slabs as on the board: a lit edge above and at the left, a dark one below and at the right.
+- **What a slab wants to say, it says with its inlaid line** (`--ring`), like the tile of a bunker does. Chosen: your color, with a little of it on the face too (`.on`). Under fire where you are not looking: red dashes that march. Suggested by a tip: four white corners. The tutorial points with a green line.
+- **The grid.** An order takes one cell (`--cell`, 76 pixels). A tab and a block of the selection panel are one unit wide (`--u`, 148 pixels, less in narrow windows). The tabs and the panel below them are always exactly as wide as each other. Give a new part of the console a size out of these.
+- **No shade behind the console.** It was tried with a strong shade, a weak one and none, on a busy fight: the slabs stand out by themselves, and the battlefield keeps its light down to the lower edge of the screen.
+- **Colors.** The HUD uses quieter player colors than the battlefield (`TEAM_HUD` in `src/render/palette.ts`), because its surfaces are larger. Only the minimap has the full ones. Icons are pale gray, whoever plays. Good, warning and bad are `--good`, `--warn` and `--bad`.
 
 ## Scoreboard
 
@@ -86,44 +98,44 @@ The original raises StarCraft II's alert at the left for every level [File, Base
 ## Icons
 
 - **Units** use the floor's symbol for the ring that makes them (`symbolCanvas`), so the board, bunker roof, tabs and selection panel all say the same thing.
-- **Unit portraits** (`src/ui/portraits.ts`, `.portrait`) show every kind of soldier and every building that is selected, 100 pixels square in the player's color. A bunker carries the sign of its soldiers on its roof, like on the board (`buildingPicture`). How to render them: [forge-units.md](forge-units.md#portraits). A soldier whose owner chose a skin for it appears in that skin, also somebody else's (`soldierPicture` in `src/collection/look.ts`).
+- **Unit portraits** (`src/ui/portraits.ts`, `.portrait`) show every kind of soldier and every building that is selected, one unit (`--u`) wide in the player's color. The picture fades into its slab, without a frame. A bunker carries the sign of its soldiers on its roof, like on the board (`buildingPicture`). How to render them: [forge-units.md](forge-units.md#portraits). A soldier whose owner chose a skin for it appears in that skin, also somebody else's (`soldierPicture` in `src/collection/look.ts`).
 - **Buildings** have pictures too (`structPicture`), rendered from the very shapes that stand on the board, so a button shows what you will get.
 - **Commands and upgrades** are line icons in `src/ui/icons.ts`, drawn on a 24 by 24 grid with one stroke width. Add an entry to `ICONS`, then map the button in `cardIcon`.
 - Every command keeps its hotkey in the corner and its name below. The icon helps you find it again; the name teaches it.
 
 ## The selection panel
 
-`src/ui/selection.ts` with `selection.css`, and the drawing of the marks in `roster.ts`. It sits between the map and the orders, is only as wide as what it shows, and is gone when nothing is selected. There is no bar behind the console: the battlefield reaches the bottom of the screen.
+`src/ui/selection.ts` with `selection.css`, and the drawing of the marks in `roster.ts`. It sits below the tabs, is always exactly as wide as they are, and is gone when nothing is selected. There is no bar behind the console: the battlefield reaches the bottom of the screen.
 
 | Selected | Shown |
 | --- | --- |
-| An army | One block per kind: picture, number, and **one mark per soldier** in the shape of its floor symbol. The healthiest come first. A mark empties as its soldier gets hurt and turns yellow, then red, so only what needs attention has color. All marks have the same size, so more marks always means more soldiers. |
-| One kind | The same block, then its numbers with what upgrades add in green, and what it is good and weak against. Both lists come from the unit stats (`matchups`), so they cannot go stale. |
+| An army | One block per kind, all the same width: picture, number, and the health of all together along the lower edge. With two kinds there is room for **one mark per soldier** as well. |
+| One kind | Picture, number and one mark per soldier in the shape of its floor symbol. The healthiest come first. A mark empties as its soldier gets hurt and turns yellow, then red, so only what needs attention has color. All marks have the same size, so more marks always means more soldiers. Beside it its numbers with what upgrades add in green, and what it is good and weak against. Both lists come from the unit stats (`matchups`), so they cannot go stale. |
 | One soldier | Health, its kills and rank, and what it is doing, in words that teach: "Moving: does not stop to fight". |
 | A bunker | Health, the kills of the soldiers inside, what it makes and when the next one is ready, and its seats: a dark shape is a free one. |
 | Somebody else's | A click on an enemy's or the partner's soldier or building ([controls.md](../design/controls.md#looking-at-somebody-elses)). Everything is in the color of its owner, with a thin edge around the panel, so nobody takes it for their own. In place of what it is doing comes one line that says what it means for the player (`sumUp` in `strength.ts`): "10 of them fight like 13 of your Troopers", "Makes Raiders. Destroy it for 500 minerals". The upgrades of both sides are in that number. How often it is right: [balance-testing.md](../design/balance-testing.md#what-the-interface-says-about-strength). |
-| Several buildings | Their pictures with name, health and what is going on. Where there is no room for the names, only picture and health; where one row would squeeze the pictures under 80 pixels, two rows. |
+| Several buildings | Their pictures with name, health and what is going on. More of them than there are tabs go into two rows, and more than four times as many into three, with only picture and health. |
 
 - **Kills and rank** stand under the health of a single soldier, as in StarCraft II, for enemies too. Ranks are in `src/ui/ranks.ts` and change nothing in a fight. A sentry turret and a bunker show kills without a rank.
 - Every picture is a button. With several kinds or buildings a click keeps only that one, and with only one it shows where they are. The card at the mouse says which.
 - It is only rebuilt when it has to show something else. Numbers, health and marks change in place, so a click never lands on an element that was just replaced. Kinds carry `data-type`, buildings `data-struct`.
-- Upgrade levels stand at the right end for a mixed army and for buildings. One kind of soldier shows them in its own numbers instead, so nothing is said twice.
+- What the upgrades add shows in the numbers of one kind of soldier. The levels themselves are on tab 4, so they are not repeated here.
 - The kind comes first and whose it is small behind it. Where there is no room the name of the player is cut, never the kind.
-- Narrow windows: first the words beside the numbers go, then the numbers, then the marks. The picture, the number of soldiers and a health bar always stay.
+- Every block looks at its own width (container queries): where there is no room beside the picture, name and number go on top of it. The picture, the number of soldiers and a health bar always stay.
 
 ## Command card
 
-What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts` with `buttons.css`. Five by three squares at fixed places, like the original, with dark keys that stand on the battlefield by themselves: no plate, no title, and **nothing at all where there is no order**. The gap between two buttons belongs to them, and everywhere else a click reaches the battlefield.
+What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts` with `buttons.css`. Five by three squares at fixed places, like the original, that stand on the battlefield by themselves: no title, and **nothing at all where there is no order**, so keys that touch look like one small board with cut corners. The seam between two buttons belongs to them, and everywhere else a click reaches the battlefield. The picture has the upper part to itself, name and price the lower one.
 
 | Shown | Means |
 | --- | --- |
-| A picture | What the button builds, in your color. An upgrade shows whom it is for, darker, under the icon of what it does. Armor, weapons and the other three for every soldier have only the icon. |
+| A picture | What the button builds, in your color. An upgrade shows the icon of what it does. |
 | Gray with a lock | Something else has to be there first. The tooltip says what. |
 | Gray without a lock | Not now: nobody inside to unload, for example. |
 | A red price | Not enough minerals yet. |
 | A dark part that runs off clockwise, and seconds | The next turret or nuke is on its way. |
 | Two arrows in your color | It repeats by itself. Right-click switches that on and off. |
-| A frame in your color | The order waits for a click on its target. |
+| An inlaid line in your color | The order waits for a click on its target. |
 
 - An order that cannot apply is not shown: Reopen is only there for a retired bunker, Elite only while there is one left to improve, and a bunker under construction has only its rally point and Cancel.
 - The upgrades fill all fifteen squares, so the two buttons that only they have (a nuke, the expert rules) stand above them on the right. The fifteen never move.
@@ -152,7 +164,7 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 
 | What | Where |
 | --- | --- |
-| Colors, plates, console, screens | `src/style.css` (variables at the top) |
+| Colors, slabs, plates, console, screens | `src/style.css` (variables at the top) |
 | Main menu | `src/menu/menu.css`, see [menus.md](../design/menus.md) |
 | Tutorial panel | `src/tutorial/tutorial.css` |
 | Selection panel | `src/ui/selection.ts`, `src/ui/selection.css`, `src/ui/roster.ts`, `src/ui/strength.ts` |
@@ -168,20 +180,20 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 
 ## Tabs
 
-`src/ui/tabs.ts` with `tabs.css`. One tab per group: its key as a key cap (the same picture the tips use), its icon, how many there are, and its name. The rest only shows when the player needs it:
+`src/ui/tabs.ts` with `tabs.css`. One tab per group, all equally wide: its key, its icon, how many there are, and its name. The rest only shows when the player needs it:
 
 | Sign | Meaning |
 | --- | --- |
-| A line at the bottom, green to red | The group is hurt: average health of the army, or the weakest bunker |
+| A line below the icon, green to red | The group is hurt: average health of the army, or the weakest bunker |
 | A line in the player's color, and a percentage | How far the Builder is with what it builds |
 | `+1` | A bunker under construction |
 | Yellow "Idle" | The Builder waits for a job |
 | `5s` | The Builder died, and a new one comes in that many seconds |
-| A dark red tab | Somebody in the group is under fire **where the player is not looking**. Pressing its key twice shows the place |
+| Red dashes that march around it | Somebody in the group is under fire **where the player is not looking**. Pressing its key twice shows the place |
 
 - The groups the player makes on 6 to 0 have smaller tabs in a row above, with the same signs, and only while somebody is in them. Each key keeps its place in that row, so the others stay put when one goes away. What they do: [controls.md](../design/controls.md#groups-and-jumping).
-- A tab keeps its width and its elements for the whole match, so nothing moves under the mouse. Make a column wide enough for the longest text it can hold.
-- The tabs must never reach the orders. `fit()` measures them and, only when they do not fit, moves the name below the number, and in the tightest windows drops it (the tooltip keeps it). It measures because the width depends on remapped keys and the interface size, so do not replace it with a window width.
+- A tab keeps its width and its elements for the whole match, so nothing moves under the mouse. Only the first Howitzer changes it, because it brings a fifth tab.
+- The tabs never reach the orders: `--u` gets smaller first, and a tab under 124 pixels shows its number below the icon and drops the name (the tooltip keeps it).
 
 ## Checking a change
 

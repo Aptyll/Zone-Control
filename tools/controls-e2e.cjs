@@ -580,7 +580,8 @@ const PARTS = {
     await page.keyboard.press('Escape'); await page.waitForTimeout(60); s = await page.evaluate(() => [window.game.looked, window.game.paused]);
     check('Esc ends that and does not open the menu', s[0] === null && !s[1], s);
 
-    // buildings
+    // buildings. How far the camera moved above depends on the frame rate, and the resources may lie on the bunker now
+    await page.evaluate(() => window.game.cam.look(72, 78)); await page.waitForTimeout(40);
     await click(87.5, 62.5); s = await now(); check('a click selects a bunker', s.structs.length === 1 && !s.sel.length, s);
     await page.evaluate(() => window.game.cam.look(...[window.home.x, window.home.y])); await page.waitForTimeout(40);
     await page.keyboard.down('Shift'); await click(...await page.evaluate(() => [window.home.x, window.home.y])); await page.keyboard.up('Shift'); s = await now();

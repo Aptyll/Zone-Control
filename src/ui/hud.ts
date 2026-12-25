@@ -3,7 +3,7 @@ import {
 } from '../config';
 import type { Game } from '../game';
 import type { Mode as Order } from '../input/input';
-import { FIRST_SEAT, TEAM, playerLook } from '../render/palette';
+import { FIRST_SEAT, TEAM_HUD as TEAM, playerLook } from '../render/palette';
 import { quality } from '../render/quality';
 import { SYMBOL, symbolCanvas } from '../render/symbols';
 import { keyFor, keyLabel, onKeysChange, withKeys } from '../settings/keys';
@@ -36,6 +36,8 @@ import { SIGNAL_WORDS } from '../team/signals';
 import { TipEngine, forgetTips } from './tips';
 import { Tooltip } from './tooltip';
 
+/** The symbols from the floor and the bunker roofs. */
+const SIGNS: Record<string, number> = { up: SYMBOL.Upgrade, ...Object.fromEntries([UT.Trooper, UT.Raider, UT.Brute, UT.Sniper].map((t) => [`u${t}`, t])) };
 /** What has no floor symbol gets a line icon. */
 const LINE_ICONS: Record<string, IconName> = {
   bunker: 'bunker', [`u${UT.Howitzer}`]: 'howitzer', [`u${UT.Builder}`]: 'builder',
@@ -85,7 +87,6 @@ export class Hud {
   team!: TeamHud;
   /** The controls of a replay. */
   replay!: ReplayBar;
-  private icons: Record<string, HTMLCanvasElement> = {};
   private tooltip!: Tooltip;
   lobby!: Lobby;
   difficulty: Difficulty = 'normal';
@@ -117,19 +118,19 @@ export class Hud {
         <div class="res" data-tip="Soldiers / room for soldiers. At the limit your bunkers wait. Each bunker and supply cache adds 5.">${RESOURCE_ICONS.soldiers}<span id="supply">0/50</span></div>
       </div>
       <div id="bought"></div>
-      <div id="clockbar"><span id="clock">00:00</span></div>
+      <div id="mapbar"><div id="clockbar" class="slab"><span id="clock">00:00</span></div></div>
       <div id="tabs"></div>
       <div id="groups"></div>
       <div id="notices"></div>
       <div id="low">
         <div id="answer"></div>
         <div id="modebar" class="hidden"></div>
-        <div id="hint" class="panel hidden"><div id="hint-text"></div><button id="hint-close" class="icon-btn" data-tip="Got it">✕</button><button id="hint-off" class="link-btn">Turn off tips</button></div>
+        <div id="hint" class="slab hidden" data-cut="tl tr br bl"><div id="hint-text"></div><button id="hint-close" data-tip="Got it">${icon('no')}</button><button id="hint-off" class="link-btn">Turn off tips</button></div>
       </div>
-      <div id="selpanel" class="panel"></div>
+      <div id="selpanel"></div>
       <div id="cmdcard" data-tips></div>
       <div id="overlay" class="hidden"></div>
-      <div id="tooltip" class="hidden"></div>
+      <div id="tooltip" class="slab hidden" data-cut="tl tr br bl"></div>
     `);
     for (const id of ['clock', 'minerals', 'supply', 'tabs', 'groups', 'notices', 'answer', 'modebar', 'hint', 'hint-text', 'selpanel', 'cmdcard', 'overlay']) {
       this.el[id] = document.getElementById(id)!;
@@ -166,7 +167,7 @@ export class Hud {
     });
     quality.onLowered = () => this.notice('Graphics lowered to keep the match smooth. You can change this in the settings', 'info', { face: sign('settings', '#c3ccd6') });
     this.card = new CommandCard(this.g, () => this.upgradesOpen, (msg) => this.answer(msg));
-    this.selection = new SelectionPanel(this.g, this.el.selpanel, () => this.upgradesOpen, (e) => this.fillIcons(e));
+    this.selection = new SelectionPanel(this.g, this.el.selpanel, () => this.tabs.shown, () => this.upgradesOpen, (e) => this.fillIcons(e));
     this.tabs = new GroupTabs(this.g, this.el.tabs, this.el.groups, () => this.group(), (id, e) => this.g.input.group(id, e), (e) => this.fillIcons(e));
     this.el.selpanel.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
@@ -218,13 +219,6 @@ export class Hud {
     const { style } = document.documentElement;
     if (!again && style.getPropertyValue('--you') === color) return;
     style.setProperty('--you', color);
-    const symbol = (kind: number) => {
-      const c = symbolCanvas(kind, 52, color);
-      c.style.width = c.style.height = '26px';
-      return c;
-    };
-    this.icons.up = symbol(SYMBOL.Upgrade);
-    for (const t of [UT.Trooper, UT.Raider, UT.Brute, UT.Sniper]) this.icons[`u${t}`] = symbol(t);
     // screens that are open keep their icons: draw them again
     this.fillIcons(this.root);
     this.selection.reset();
@@ -269,22 +263,14 @@ export class Hud {
     this.menu.home();
   }
 
-  /** Draws every [data-icon] below `root`: u0 to u3 are the floor symbols of the soldier types. */
+  /** Draws every [data-icon] below `root`, in the text color there: u0 to u3 are the floor symbols of the soldier types. */
   fillIcons(root: HTMLElement): void {
     root.querySelectorAll<HTMLElement>('[data-icon]').forEach((e) => {
       const key = e.dataset.icon!;
-      const src = this.icons[key];
-      if (!src) {
-        const drawn = LINE_ICONS[key];
-        if (drawn) e.innerHTML = icon(drawn);
-        return;
-      }
-      const c = document.createElement('canvas');
-      c.width = src.width;
-      c.height = src.height;
-      c.style.width = src.style.width;
-      c.style.height = src.style.height;
-      c.getContext('2d')!.drawImage(src, 0, 0);
+      if (key in LINE_ICONS) e.innerHTML = icon(LINE_ICONS[key]);
+      if (!(key in SIGNS)) return;
+      const c = symbolCanvas(SIGNS[key], 78, getComputedStyle(e).color);
+      c.style.width = c.style.height = '26px';
       e.replaceChildren(c);
     });
   }
@@ -432,7 +418,7 @@ export class Hud {
       this.tipShown = tip;
       this.tipFor = 0;
       if (tip) {
-        this.el['hint-text'].innerHTML = `<span class="step">${tip.def.label ?? 'Tip'}</span> ${withKeys(tip.text)}`;
+        this.el['hint-text'].innerHTML = `<span class="step">${tip.def.label ?? 'Tip'}</span><span>${withKeys(tip.text)}</span>`;
         this.el.hint.classList.toggle('urgent', !!tip.def.urgent);
         this.el.hint.classList.remove('pop');
         void this.el.hint.offsetWidth;

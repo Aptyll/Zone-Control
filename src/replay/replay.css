@@ -1,35 +1,37 @@
 /* Watching a match again: controls below, every player's upgrades at the top left. Guide: docs/design/replays.md */
 #hud.replaying :is(#tabs, #groups, #resources, #mates, #watch, #cmdcard, #hint) { display: none; }
-#hud.replaying #selpanel { bottom: 104px; max-width: calc(100% - 262px); }
+/* the panel stands alone then, above the controls */
+#hud.replaying #selpanel { bottom: 98px; }
+#hud.replaying #sel-body > :first-child { --tl: var(--cut); }
+#hud.replaying #sel-body > :last-child { --tr: var(--cut); }
 
-#replay-bar { position: absolute; left: 252px; right: 10px; bottom: 10px; height: 84px; padding: 10px 12px; background: rgba(24, 28, 32, 0.92); animation: watchIn 0.35s ease-out; }
+#replay-bar { position: absolute; left: 254px; right: 12px; bottom: 12px; animation: watchIn 0.35s ease-out; }
 #replay-bar[hidden], #replay-table[hidden] { display: none; }
 
 /* the match as a line, with a mark for every nuke and every bunker that fell */
-.replay-line { position: relative; height: 24px; margin: 0 8px 6px; cursor: pointer; touch-action: none; }
-.replay-line::before, .replay-done { content: ''; position: absolute; left: 0; right: 0; top: 10px; height: 4px; border-radius: 2px; background: var(--line); }
-.replay-done { right: auto; width: var(--done); background: var(--text); }
-.replay-handle { position: absolute; left: var(--at); top: 3px; width: 6px; height: 18px; margin-left: -3px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 2px var(--plate); pointer-events: none; }
-.replay-line button { position: absolute; top: 2px; width: 20px; height: 20px; margin-left: -10px; padding: 0; border: 0; border-radius: 3px; background: var(--plate); cursor: pointer; display: grid; place-items: center; }
+.replay-top { height: 38px; padding: 7px 22px; }
+.replay-line { position: relative; height: 24px; cursor: pointer; touch-action: none; }
+.replay-line::before, .replay-done { content: ''; position: absolute; left: 0; right: 0; top: 10px; height: 4px; background: var(--seam); }
+.replay-done { right: auto; width: var(--done); background: #c6cfda; }
+.replay-handle { position: absolute; left: var(--at); top: 3px; width: 6px; height: 18px; margin-left: -3px; background: #eef2f6; box-shadow: 0 0 0 2px var(--seam); pointer-events: none; }
+.replay-line button { position: absolute; top: 2px; width: 20px; height: 20px; margin-left: -10px; padding: 0; border: 0; background: #1d2125; cursor: pointer; display: grid; place-items: center; }
 .replay-line button:is(:hover, :focus-visible) { z-index: 1; background: var(--key-hover); scale: 1.25; }
 .replay-line button :is(i, svg) { display: block; width: 16px; height: 16px; }
 .replay-line button i { color: var(--warn); }
 
-.replay-do { display: flex; align-items: center; gap: 8px; }
-.replay-do button { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px 0 9px; border: 1px solid var(--seam); border-radius: 3px; background: var(--key); box-shadow: inset 0 0 0 1px var(--line); color: var(--text); font: 700 16px/1 var(--font); white-space: nowrap; cursor: pointer; }
-.replay-do button:hover { background: var(--key-hover); }
-.replay-do button.on { color: #fff; box-shadow: inset 0 0 0 1px var(--text); }
-.replay-do button:disabled { opacity: 0.45; cursor: default; }
-.replay-do .replay-play { width: 48px; padding: 0; justify-content: center; }
+.replay-do { display: flex; }
+.replay-do .words { height: 40px; }
+.replay-do .words.on { --ring: #aeb8c4; --tint: none; color: #fff; }
+.replay-do .words:disabled { opacity: 1; color: #5d6671; }
+.replay-do .replay-play { width: 56px; padding: 0; }
 .replay-play .icon { width: 22px; height: 22px; }
-.replay-clock { min-width: 122px; padding-left: 4px; color: var(--muted); font: 600 17px/1 var(--font); font-variant-numeric: tabular-nums; }
-.replay-clock b { color: #fff; }
-.replay-speeds { display: flex; margin-left: auto; }
-.replay-speeds button { min-width: 38px; padding: 0 8px; justify-content: center; border-radius: 0; }
-.replay-speeds button:first-child { border-radius: 3px 0 0 3px; }
-.replay-speeds button:last-child { border-radius: 0 3px 3px 0; }
-.replay-wait { color: var(--muted); font: 600 16px/1 var(--font); visibility: hidden; }
-.seeking .replay-wait { visibility: visible; }
+.replay-clock { display: flex; justify-content: center; align-items: center; min-width: 140px; color: var(--muted); font: 600 17px/1 var(--font); font-variant-numeric: tabular-nums; white-space: pre; }
+.replay-clock b { color: #eef2f6; }
+.replay-speeds { display: flex; }
+.replay-speeds .words { min-width: 44px; padding: 0 8px; }
+.replay-wait { flex: 1; display: grid; place-items: center; color: var(--muted); font: 600 16px/1 var(--font); }
+.replay-wait span { visibility: hidden; }
+.seeking .replay-wait span { visibility: visible; }
 
 /* like the scoreboard on the other side: straight on the battlefield, no panel */
 #replay-table { position: absolute; left: 10px; top: 8px; font: 700 15px/1 var(--font); font-variant-numeric: tabular-nums; }
@@ -48,4 +50,4 @@
 #replay-table tbody::before { content: ''; display: block; height: 4px; }
 #replay-table .out { color: var(--muted); opacity: 0.6; }
 
-@container hud (max-width: 1180px) { .replay-do button[data-do]:is([data-do='next'], [data-do='follow'], [data-do='leave']) { width: 38px; padding: 0; justify-content: center; font-size: 0; gap: 0; } .replay-wait { display: none; } }
+@container hud (max-width: 1320px) { .replay-do .words:is([data-do='next'], [data-do='follow'], [data-do='leave']) { width: 44px; padding: 0; font-size: 0; gap: 0; } }
