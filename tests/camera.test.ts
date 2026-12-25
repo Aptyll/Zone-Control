@@ -58,6 +58,8 @@ describe('Camera framing', () => {
     c.look(100, 100);
     expect(c.sx(100)).toBeCloseTo(c.w / 2, 9);
     expect(c.sy(100)).toBeCloseTo((c.h - c.covered) / 2, 9);
+    expect(c.middle().x).toBeCloseTo(100, 9);
+    expect(c.middle().y).toBeCloseTo(100, 9);
     const v = c.visible();
     expect(c.sy(v.y1)).toBeCloseTo(c.h - c.covered, 9);
     expect((v.y0 + v.y1) / 2).toBeCloseTo(100, 9);

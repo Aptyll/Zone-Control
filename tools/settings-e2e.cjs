@@ -25,7 +25,7 @@ const gameUrl = require('./game-url.cjs');
   check('says what moved', /Camera left is now Q/.test(await page.textContent('.key-note')), await page.textContent('.key-note'));
   await page.click('[data-action="stop"]'); await page.keyboard.press('Escape');
   check('Esc stops waiting and keeps the screen', (await st()).open, await st());
-  await page.click('[data-action="stop"]'); await page.keyboard.press('F5');
+  await page.click('[data-action="stop"]'); await page.keyboard.press('F12');
   check('browser keys are refused', /cannot be changed/.test(await page.textContent('.key-note')));
   await page.keyboard.press('Escape');
   await page.click('[data-section="access"]'); await page.click('[data-value="safe"]');

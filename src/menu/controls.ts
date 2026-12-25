@@ -21,7 +21,7 @@ const FIXED: Record<string, [name: string, does: string]> = {
 type Cap = [code: string, width?: number];
 const letters = (s: string): Cap[] => [...s].map((c) => [`Key${c}`]);
 const BLOCK: Cap[][] = [
-  [['Escape'], ...[...'1234567890'].map((d): Cap => [`Digit${d}`]), ['Minus']],
+  [['Escape'], ...[...'1234567890'].map((d): Cap => [`Digit${d}`]), ['Backspace']],
   [['Tab', 1.5], ...letters('QWERTYUIOP'), ['BracketLeft', 0.5]],
   [['CapsLock', 1.75], ...letters('ASDFGHJKL'), ['Semicolon'], ['Quote', 0.25]],
   [['ShiftLeft', 2.25], ...letters('ZXCVBNM'), ['Comma'], ['Period'], ['Slash', 0.75]],
@@ -74,7 +74,7 @@ export function mountControls(host: HTMLElement, first: Selected = 'army'): () =
         <div class="kb-block">${BLOCK.map((r) => `<div class="kb-row">${r.map(cap).join('')}</div>`).join('')}</div>
         <div class="kb-side">${SIDE.map((code) => cap([code])).join('')}</div>
       </div>
-      ${elsewhere.length ? `<p class="kb-else">${elsewhere.map((a) => `${withKeys(`{${a.id}}`)} ${escape(a.short ?? a.label)}`).join('')}</p>` : ''}
+      ${elsewhere.length ? `<p class="kb-else">${elsewhere.map((a) => `${withKeys(`{${a.id}}`)}<span>${escape(a.short ?? a.label)}</span>`).join('')}</p>` : ''}
       <div class="kb-more">
         <div class="kb-mouse"><p><b>Left button</b>${l.left}</p>${MOUSE}<p><b>Right button</b>${l.right}</p><p class="kb-roll"><b>Wheel</b>Zoom. Press it to drag the map</p></div>
         <div class="kb-combos">${MORE.map(([keys, does]) => `<p><span>${withKeys(keys)}</span>${does}</p>`).join('')}</div>
