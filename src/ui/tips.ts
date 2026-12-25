@@ -103,13 +103,13 @@ export const TIP_LIST: TipDef[] = [
   },
   {
     id: 'goal', seconds: 14,
-    ready: (c) => c.w.time >= TIPS.goalAt, done: () => false, glow: '#goal',
+    ready: (c) => c.w.time >= TIPS.goalAt, done: () => false, glow: '#minimap-wrap',
     pings: (c) => c.w.structures.filter((s) => s.type === ST.Bunker && !c.w.allied(s.owner, c.me) && s.id < c.w.players.length).map((s) => ({ x: s.x, y: s.y, color: '#ff4a5a' })),
     text: () => 'The enemies start in the <b>other three corners</b>, flashing on the map at the bottom left. Destroy all their bunkers to win.',
   },
   {
     id: 'nuke', seconds: 20,
-    ready: (c) => c.w.time >= TIPS.nukeFrom && c.w.players[c.me].nukes > 0 && !!crowd(c), done: (c) => c.did('nuke'), glow: '#nukes-res',
+    ready: (c) => c.w.time >= TIPS.nukeFrom && c.w.players[c.me].nukes > 0 && !!crowd(c), done: (c) => c.did('nuke'), glow: '[data-tab="3"], #cmdcard[data-view="builder"] [data-key="N"]',
     pings: (c) => { const k = crowd(c); return k ? [{ ...k, color: '#ff4a5a' }] : []; },
     text: () => 'A big enemy crowd, flashing on the map. You have <b>one nuke</b>: press {builder}, {nuke}, then left-click them. Your Builder has to walk close.',
   },

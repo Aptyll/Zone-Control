@@ -13,7 +13,7 @@ export const controls = (online = false): string => withKeys(`
     <div>{builder} Select builder</div>
     <div>{upgrades} Upgrades</div>
     <div><b>Right-click</b> Move / attack target / set rally</div>
-    <div>{attack} + <b>left-click</b> Attack-move</div>
+    <div>{attack} + <b>left-click</b> Attack-move, {move} + <b>left-click</b> Move</div>
     <div><b>Drag</b> Box select, <b>double-click</b> select type</div>
     <div>{stop} Stop, {hold} Hold position, {patrol} Patrol</div>
     <div><b>Hold Shift</b> Plan several stops, also for rally points</div>
