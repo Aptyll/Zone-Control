@@ -6,7 +6,7 @@ import { Minimap, type MinimapView } from './render/minimap';
 import { skinsIn, type Skins } from './collection/catalog';
 import { myBackground, mySkins } from './collection/store';
 import { allMatches } from './profile/matches';
-import { TEAM, TEAM_LIGHT, setPalette } from './render/palette';
+import { DANGER, TEAM, TEAM_LIGHT, setPalette } from './render/palette';
 import { quality } from './render/quality';
 import { createView, type WorldView } from './render/view';
 import { Input } from './input/input';
@@ -705,7 +705,7 @@ export class Game {
           const hit = this.structAt(ev.owner, ev.x, ev.y);
           // a partner's trouble stands in their line at the top left
           if (mine && hit && !this.inView(ev.x, ev.y)) this.hud?.notice(`Your ${STRUCT_STATS[hit.type].name} is under attack`, 'warn', { face: aboutStructure(hit), at: hit });
-          this.pings.push({ x: ev.x, y: ev.y, age: 0, color: mine ? '#ff4a5a' : TEAM[ev.owner] });
+          this.pings.push({ x: ev.x, y: ev.y, age: 0, color: mine ? DANGER : TEAM[ev.owner] });
           this.audio?.underAttack(mine);
         }
         break;
@@ -757,7 +757,7 @@ export class Game {
       case 'nukeLaunch':
         if (NUKE.warning <= 0) break; // the blast itself is the news
         this.hud?.notice(my(ev.owner) ? 'Nuke launched' : 'Nuke incoming!', my(ev.owner) ? 'info' : 'bad', { face: sign('nuke', TEAM[ev.owner]) });
-        this.pings.push({ x: ev.x, y: ev.y, age: 0, color: '#ff3030' });
+        this.pings.push({ x: ev.x, y: ev.y, age: 0, color: DANGER });
         this.audio?.underAttack(true);
         break;
       case 'nukeBlast':
@@ -774,7 +774,7 @@ export class Game {
           this.hud?.notice(`${whose} nuke hit: ${ev.kills} ${ev.kills === 1 ? 'kill' : 'kills'}, +${ev.minerals} minerals`, 'good', { face: sign('nuke', TEAM[ev.owner]), at: ev });
         } else this.hud?.notice(`${this.playerName(ev.owner)} used a nuke!`, 'bad', { face: sign('nuke', TEAM[ev.owner]), at: ev });
         if (my(ev.owner)) this.nukeRewards.push({ x: ev.x, y: ev.y, sum: 0, label: null });
-        else this.pings.push({ x: ev.x, y: ev.y, age: 0, color: this.world.allied(ev.owner, me) ? TEAM[ev.owner] : '#ff3030' });
+        else this.pings.push({ x: ev.x, y: ev.y, age: 0, color: this.world.allied(ev.owner, me) ? TEAM[ev.owner] : DANGER });
         this.audio?.nukeBlast(this.onScreen(ev.x, ev.y));
         break;
       case 'gameOver':

@@ -59,6 +59,8 @@ export function shade(hex: string, f: number): string {
  * full bar must not be louder than the army under it. The HUD uses the same three.
  */
 export const HEALTH = { high: '#86b85c', mid: '#d9b04a', low: '#e0604c', back: '#0b0d10' };
+/** Trouble on the minimap: an attack on the player's side, a nuke. No player has this red. */
+export const DANGER = '#f0604c';
 export const healthColor = (f: number): string => (f > 0.6 ? HEALTH.high : f > 0.3 ? HEALTH.mid : HEALTH.low);
 
 /** Whether a unit at this share of its health gets a bar, by the player's setting. */

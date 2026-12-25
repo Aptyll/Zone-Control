@@ -33,6 +33,11 @@
 .pick { container: pick / inline-size; cursor: pointer; }
 .pick-name { display: flex; align-items: baseline; gap: 6px; }
 .pick-name small { font-weight: 600; font-size: 13px; color: var(--muted); }
+.crew .pick-name { right: 4px; }
+/* how many of them are elite, a star alone for all */
+.crew .pick-name small { display: flex; align-items: center; gap: 2px; font-weight: 700; color: #c6cfda; }
+.crew .pick-name small:empty { display: none; }
+.pick-name small .icon { width: 14px; height: 14px; }
 .pick .name { overflow: hidden; text-overflow: ellipsis; }
 .pick .bar { position: absolute; left: calc(var(--u) + 8px); right: 14px; bottom: 14px; height: 4px; border: 0; }
 .crew .bar { display: none; }
@@ -43,14 +48,14 @@
 .post.off canvas { filter: saturate(0.35) brightness(0.6); }
 
 /* no room beside the picture: everything goes on top of it, with the health along the edge */
-@container pick (max-width: 215px) {
+@container pick (max-width: 280px) {
   .pick .portrait { width: auto; right: 2px; }
   .crew .portrait > canvas { width: 100% !important; height: auto !important; translate: 0 min(0px, (148px - 100cqw) * 0.4); }
   .pick .portrait > canvas, .site > .portrait::after { mask-image: none; }
   .pick .pick-name { display: flex; gap: 6px; left: 2px; right: 2px; top: auto; bottom: 6px; height: 44px; padding: 16px 8px 0 10px; line-height: 26px; background: linear-gradient(transparent, #14171be6 55%); }
   .pick .name { font-size: 16px; font-weight: 600; }
   .pick .bar { display: block; left: 2px; right: 2px; bottom: 2px; }
-  .crew small, .roster { display: none; }
+  .roster { display: none; }
   .post canvas { width: 118px; height: 118px; translate: 0 -12px; }
 }
 
@@ -61,20 +66,20 @@
 }
 
 /* many buildings: rows of small ones */
-#sel-body.rows { display: grid; grid-template-columns: repeat(var(--columns), 1fr); grid-auto-rows: 1fr; }
+#sel-body.rows { flex-wrap: wrap; }
+#sel-body.rows > .slab { flex: 1 0 calc(100% / var(--columns) - 1px); height: calc(100% / var(--rows)); }
 .rows .portrait { width: 66px; right: auto; }
 .rows .post canvas { width: 72px; height: 72px; translate: 0 -8px; }
 .rows .pick-name { display: grid; left: 72px; right: 6px; top: 11px; bottom: auto; height: auto; padding: 0; line-height: 17px; background: none; }
 .rows .pick .name { font-size: 14px; }
 .rows .pick .bar { left: 72px; right: 10px; bottom: 11px; }
-@container pick (max-width: 125px) {
-  .rows .portrait { width: auto; right: 2px; }
-  .rows .pick-name { display: none; }
-  .rows .pick .bar { left: 2px; right: 2px; bottom: 2px; }
-}
+/* no room for words */
+.tight .portrait { width: auto; right: 2px; }
+.tight .pick .pick-name { display: none; }
+.tight .pick .bar { left: 2px; right: 2px; bottom: 2px; }
 
 /* one soldier or building */
-.subject .bar { position: absolute; left: calc(var(--u) + 8px); right: 14px; top: 58px; height: 6px; border: 0; }
+.subject .bar { position: absolute; left: calc(var(--u) + 8px); right: 14px; top: 59px; height: 4px; border: 0; }
 .sel-sub { position: absolute; left: calc(var(--u) + 8px); right: 14px; top: 36px; display: flex; gap: 10px; font-size: 14px; line-height: 18px; color: var(--muted); white-space: pre; font-variant-numeric: tabular-nums; }
 .sel-sub :empty { display: none; }
 .sel-sub small { font-size: 14px; color: var(--you-ink); overflow: hidden; text-overflow: ellipsis; }

@@ -2,12 +2,14 @@ import { BUILD, SIM_HZ, ST, STRUCT_STATS, UNIT_STATS, UT } from '../config';
 import type { Game } from '../game';
 import { underFire } from '../input/groups';
 import { OWN_GROUPS, keyFor, keyLabel } from '../settings/keys';
-import { Order, type Player } from '../sim/entities';
-import { cutCorners, fillBar, markup, text } from './parts';
+import { Order, type Player, type Structure, type Unit } from '../sim/entities';
+import { cardHead, cutCorners, fillBars, markup, text, type Share } from './parts';
 import './tabs.css';
 
 /** Health below this share is worth a line. */
 const HURT = 0.97;
+/** A group calls the player once this many of its soldiers are under fire out of sight, and more of them than in sight. */
+const CALL = 3;
 const UNSEEN = 'Under fire where you are not looking';
 
 /** Left to right. The id is also the name of the group's key in the settings. */
@@ -34,14 +36,17 @@ interface Look {
   count?: string;
   /** Not there yet, like a bunker under construction. */
   more?: string;
-  line?: { share: number; level?: string };
+  /** One line for all of them, or one for each. */
+  lines?: Share[];
   mood?: 'idle' | 'alarm' | 'none';
   /** Why it has that mood. */
   why?: string;
 }
 
+const health = (share: number): Share[] => (share < HURT ? [{ share }] : []);
+
 const tab = (i: number, icon: string, name: string, extra = ''): string =>
-  `<button class="tab slab${extra}" data-tab="${i + 1}"><kbd></kbd><span class="ico" data-icon="${icon}"></span><b></b><span class="name">${name}</span><span class="bar"><i></i></span></button>`;
+  `<button class="tab slab${extra}" data-tab="${i + 1}"><kbd></kbd><span class="ico" data-icon="${icon}"></span><b></b><span class="name">${name}</span><span class="bars"></span></button>`;
 
 /**
  * One tab per group above the selection panel: its key, how many there are, and whether it needs the player. Tabs keep
@@ -81,7 +86,7 @@ export class GroupTabs {
     const open = this.open();
     const keys = GROUPS.map(({ id }) => keyLabel(keyFor(id)));
     this.tabs.forEach((e, i) => text(e.querySelector('.name'), looks[i].name ?? GROUPS[i].name));
-    this.tabs.forEach((e, i) => this.fill(e, looks[i], keys[i], open === GROUPS[i].id, `<b>${GROUPS[i].name}</b> (${keys[i]})<br>${GROUPS[i].tip}`));
+    this.tabs.forEach((e, i) => this.fill(e, looks[i], keys[i], open === GROUPS[i].id, cardHead(GROUPS[i].name, keys[i]) + GROUPS[i].tip));
     this.shown = looks[4].mood === 'none' ? 4 : 5;
     this.root.parentElement!.style.setProperty('--tabs', String(this.shown));
     this.tabs.forEach((e, i) => cutCorners(e, i === 0 ? 'tl' : i === this.shown - 1 ? 'tr' : ''));
@@ -89,13 +94,12 @@ export class GroupTabs {
   }
 
   private fill(e: HTMLElement, look: Look, key: string, on: boolean, tip: string): void {
-    const { count = '', more = '', line, mood = '', why = '' } = look;
+    const { count = '', more = '', lines = [], mood = '', why = '' } = look;
     e.classList.toggle('on', on);
     if (e.dataset.mood !== mood) e.dataset.mood = mood;
     text(e.firstElementChild, key);
     markup(e.querySelector('b')!, count + (more && `<small>${more}</small>`));
-    e.querySelector('.bar')!.classList.toggle('hidden', !line);
-    if (line) fillBar(e, line.share, line.level);
+    fillBars(e.querySelector('.bars')!, lines);
     const full = tip + (why && `<br><span class="why">${why}</span>`);
     if (e.dataset.tip !== full) e.dataset.tip = full;
   }
@@ -103,7 +107,6 @@ export class GroupTabs {
   private updateOwn(): void {
     const { g } = this;
     const w = g.world;
-    const away = this.away();
     this.own.forEach((e, i) => {
       const { units, structs } = g.groups.get(OWN_GROUPS[i])!;
       const soldiers = [...units].map((id) => w.units[id]);
@@ -123,7 +126,7 @@ export class GroupTabs {
       }
       const hp = members.reduce((n, m) => n + m.hp, 0);
       const max = soldiers.reduce((n, u) => n + w.maxHp(u.owner, u.type, u.elite), 0) + [...structs].reduce((n, id) => n + w.structures[id].maxHp, 0);
-      const hit = members.some(away);
+      const hit = this.calls(members);
       const outside = soldiers.filter((u) => u.inside < 0).length;
       const on = units.size ? outside > 0 && outside === g.selection.size && [...g.selection].every((id) => units.has(id))
         : structs.size === g.selStructs.size && [...g.selStructs].every((id) => structs.has(id));
@@ -133,26 +136,37 @@ export class GroupTabs {
         return `${n} ${n === 1 ? stats.name : 'plural' in stats ? stats.plural : `${stats.name}s`}`;
       });
       this.fill(e, {
-        count: String(members.length), line: hp / max < HURT ? { share: hp / max } : undefined,
+        count: String(members.length), lines: health(hp / max),
         mood: hit ? 'alarm' : undefined, why: hit ? UNSEEN : '',
-      }, key, on, `<b>Your group ${key}</b><br>${names.join(', ')}<br>Twice shows where it is. Ctrl + ${key} replaces it with your selection, Shift + ${key} adds to it.`);
+      }, key, on, `${cardHead('Your group', key)}${names.join(', ')}<br>Twice shows where it is. Ctrl + ${key} replaces it with your selection, Shift + ${key} adds to it.`);
     });
     this.ownRoot.classList.toggle('any', this.own.some((e) => !e.classList.contains('hidden')));
   }
 
-  /** Whether something was hit a moment ago where the player is not looking. */
-  private away(): (t: { x: number; y: number; lastHitTick: number }) => boolean {
+  /**
+   * Whether these are in a fight that the player does not see. A few hits at the edge of a fight in plain sight are not
+   * one: an army is under fire all the time, and a color that is always there says nothing. A building always calls.
+   */
+  private calls(members: ReadonlyArray<Unit | Structure>): boolean {
     const { world, cam } = this.g;
-    const seen = cam.visible();
-    return (t) => underFire(t, world.tick) && (t.x < seen.x0 || t.x > seen.x1 || t.y < seen.y0 || t.y > seen.y1);
+    const { x0, x1, y0, y1 } = cam.visible();
+    let seen = 0;
+    let unseen = 0;
+    for (const m of members) {
+      if (!underFire(m, world.tick)) continue;
+      if (m.x >= x0 && m.x <= x1 && m.y >= y0 && m.y <= y1) seen++;
+      else if ('look' in m) return true;
+      else unseen++;
+    }
+    return unseen > seen && unseen >= Math.min(CALL, members.length);
   }
 
   private looks(): Look[] {
     const { g } = this;
     const w = g.world;
-    const alarm = this.away();
 
-    const troops = [UT.Trooper, UT.Howitzer].map(() => ({ count: 0, hp: 0, max: 0, alarm: false }));
+    const soldiers: Unit[] = [];
+    const howitzers: Unit[] = [];
     let builders = 0;
     let idle = false;
     let work = -1;
@@ -165,25 +179,23 @@ export class GroupTabs {
         if (u.buildSite >= 0) work = w.structures[u.buildSite].progress;
         continue;
       }
-      const group = troops[u.type === UT.Howitzer ? 1 : 0];
-      group.count++;
-      group.hp += u.hp;
-      group.max += w.maxHp(u.owner, u.type, u.elite);
-      group.alarm ||= alarm(u);
+      (u.type === UT.Howitzer ? howitzers : soldiers).push(u);
     }
-    const [army, guns] = troops.map(({ count, hp, max, alarm: hit }): Look => ({
-      count: String(count), line: count && hp / max < HURT ? { share: hp / max } : undefined,
-      mood: hit ? 'alarm' : count ? undefined : 'none', why: hit ? UNSEEN : '',
-    }));
+    const [army, guns] = [soldiers, howitzers].map((all): Look => {
+      const hit = this.calls(all);
+      const hp = all.reduce((n, u) => n + u.hp, 0) / all.reduce((n, u) => n + w.maxHp(u.owner, u.type, u.elite), 0);
+      return { count: String(all.length), lines: health(hp), mood: hit ? 'alarm' : all.length ? undefined : 'none', why: hit ? UNSEEN : '' };
+    });
     if (guns.count === '1') guns.name = 'Howitzer';
 
     const posts = w.structures.filter((s) => s.alive && s.type === ST.Bunker && g.mine(s.owner));
     const built = posts.filter((s) => s.built);
-    const weakest = Math.min(1, ...built.map((s) => s.hp / s.maxHp));
-    const hit = posts.some(alarm);
+    const hit = this.calls(posts);
     const bunkers: Look = {
       name: posts.length === 1 ? 'Bunker' : undefined, count: String(built.length), more: posts.length > built.length ? `+${posts.length - built.length}` : '',
-      line: weakest < HURT ? { share: weakest } : undefined, mood: hit ? 'alarm' : undefined, why: hit ? UNSEEN : '',
+      // a piece of the line for each of them, once one is hurt or on its way
+      lines: posts.some((s) => !s.built || s.hp / s.maxHp < HURT) ? posts.map((s) => (s.built ? { share: s.hp / s.maxHp } : { share: s.progress, level: 'work' })) : [],
+      mood: hit ? 'alarm' : undefined, why: hit ? UNSEEN : '',
     };
 
     const builder: Look = {};
@@ -192,7 +204,8 @@ export class GroupTabs {
     else if (!builders && back) builder.count = `${Math.ceil((back.tick - w.tick) / SIM_HZ)}s`;
     else if (idle) builder.count = 'Idle';
     else if (work >= 0) builder.count = `${Math.floor(work * 100)}%`;
-    if (work >= 0) builder.line = { share: work, level: 'work' };
+    else if (builders) builder.count = 'Busy';
+    if (work >= 0) builder.lines = [{ share: work, level: 'work' }];
     if (idle) Object.assign(builder, { mood: worthBuilding(w.players[g.focus]) ? 'idle' : undefined, why: 'Waits for a job' });
     else if (!builders) Object.assign(builder, { mood: 'none', why: `Dead. A new one comes ${BUILD.builderRespawn} seconds later, for free` });
 

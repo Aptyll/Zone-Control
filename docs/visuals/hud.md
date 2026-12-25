@@ -139,7 +139,7 @@ Whatever is selected, it is built the same way, so the eye learns it once: a sla
 
 | Selected | Shown |
 | --- | --- |
-| An army | One block per kind, all the same width: picture, number, and the health of all together along the lower edge. With two kinds there is room for **one mark per soldier** as well. |
+| An army | One block per kind, all the same width: picture, number, and the health of all together along the lower edge. With two kinds there is room for **one mark per soldier** as well. A star counts the elite ones, and stands alone when all of them are. |
 | One kind | Picture, number and one mark per soldier in the shape of its floor symbol. The healthiest come first. A mark empties as its soldier gets hurt and turns yellow, then red, so only what needs attention has color. All marks have the same size, so more marks always means more soldiers. Beside it its numbers with what upgrades add in green, and what it is good and weak against. Both lists come from the unit stats (`matchups`), so they cannot go stale. |
 | One soldier | Health, its kills and rank, and what it is doing, in words that teach: "Moving: does not stop to fight" (`doing.ts`). |
 | A Builder | At the right a picture of **what it builds, is on its way to build, or repairs**. It gets its color from the ground up as the work goes on, like the building on the board, with the percentage and the seconds that are left. Without a job its own numbers stand there. |
@@ -147,7 +147,7 @@ Whatever is selected, it is built the same way, so the eye learns it once: a sla
 | Another building | What it is good for, now that it stands ("Room for 5 more soldiers"), and its numbers. |
 | The upgrades (tab 4) | What all levels together add to infantry and to buildings (`sums.ts`). The one under the mouse shows in green what it adds after the next level. |
 | Somebody else's | A click on an enemy's or the partner's soldier or building ([controls.md](../design/controls.md#looking-at-somebody-elses)). Everything is in the color of its owner, with a thin edge around the panel, so nobody takes it for their own. In place of what it is doing comes one line that says what it means for the player (`sumUp` in `strength.ts`): "10 of them fight like 13 of your Troopers", "Makes Raiders. Destroy it for 500 minerals". The upgrades of both sides are in that number. How often it is right: [balance-testing.md](../design/balance-testing.md#what-the-interface-says-about-strength). |
-| Several buildings | Their pictures with name, health and what is going on. More of them than there are tabs go into two rows, and more than four times as many into three, with only picture and health. |
+| Several buildings | Their pictures with name, health and what is going on. Up to one more than there are tabs stand side by side. More go into two rows, and more than four times as many as tabs into three, soon with only picture and health. A last row that is not full gets wider slabs: an empty slab looks like a mistake. |
 
 - **Kills and rank** stand under the health of a single soldier, as in StarCraft II, for enemies too. Ranks are in `src/ui/ranks.ts` and change nothing in a fight. A sentry turret and a bunker show kills without a rank.
 - Every picture is a button. With several kinds or buildings a click keeps only that one, and with only one it shows where they are. The card at the mouse says which.
@@ -188,7 +188,7 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 | Who holds what? | The tile of a bunker takes its owner's color with a line around it, like the lit frame on the board, and a roof with a light and a dark side. Paler means it was seen earlier, not now. Only the edge of a roof means it is under construction. The lines in the four corners have the color of the team that started there and go gray when that team is out. The star in the middle has the color of whoever holds the watchtower. The tower's roof carries the same star (`STAR` in `src/render/symbols.ts`). |
 | Where are the armies? | Round dots with one dark edge around the whole group, your own on top. Soldiers flash white when they are hit, so a fight sparkles. (A lighter shade of their own color looked like the partner's soldiers.) |
 | Where am I looking? | A thin white frame. It never leaves the picture. |
-| Where am I needed? | The tile of a bunker of your side turns red and pulses while it is under fire. Rings close in on the spot of an alert. What the alert says: [Messages](#messages). |
+| Where am I needed? | The tile of a bunker of your side turns red and pulses while it is under fire. Rings close in on the spot of an alert, in one red that no player has (`DANGER`). A tip that points at an enemy uses the color of that enemy. What the alert says: [Messages](#messages). |
 
 - The tiles are lighter than on the board, because fog and the small size swallow dark shades. The sign of each tile is lighter than its tile, as on the board.
 - The players' colors are calmer than on the board (`S.player`) and a little lighter, so that the two closest ones are not harder to tell apart than before (measured in OKLab: 11.3 instead of 10.8, for red-green blind eyes 3.8 instead of 3.5).
@@ -224,12 +224,13 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 
 | Sign | Meaning |
 | --- | --- |
-| A line below the words, green to red | The group is hurt: average health of the army, or the weakest bunker |
+| A line below the words, green to red | The group is hurt: average health of the army, or a piece of the line for each bunker, in the order they were built. A blue piece is one under construction |
 | A line in the player's color, and a percentage | How far the Builder is with what it builds |
 | `+1` | A bunker under construction |
 | "Idle" | The Builder waits for a job. It turns yellow when there is money for a bunker (`worthBuilding`): it waits most of the match, and a sign that is always on is not a sign |
+| "Busy" | It walks or repairs. A tab always says how it is doing in the same place, so its name never jumps |
 | `5s` | The Builder died, and a new one comes in that many seconds |
-| The whole tab is red | Somebody in the group is under fire **where the player is not looking**. Pressing its key twice shows the place |
+| The whole tab is red | A bunker, or most of the fight of an army, is under fire **where the player is not looking** (`GroupTabs.calls`). Pressing its key twice shows the place. It used to be red as soon as one soldier was hit outside the picture: in 14 of 33 moments of three matches, so it said nothing |
 
 - The groups the player makes on 6 to 0 have smaller tabs in a row above, with the same signs, and only while somebody is in them. Each key keeps its place in that row, so the others stay put when one goes away. What they do: [controls.md](../design/controls.md#groups-and-jumping).
 - A tab keeps its width and its elements for the whole match, so nothing moves under the mouse. Only the first Howitzer changes it, because it brings a fifth tab.

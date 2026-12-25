@@ -19,12 +19,34 @@ export function markup(e: Element, value: string): void {
   e.innerHTML = value;
 }
 
-/** Fills the `.bar` inside `box`, in the three colors of the health bars on the board. Work in progress takes the player's color. */
-export function fillBar(box: Element, share: number, level = share > 0.995 ? 'full' : share > 0.6 ? 'high' : share > 0.3 ? 'mid' : 'low'): void {
-  const bar = box.querySelector<HTMLElement>('.bar')!;
+/** How far along something is. Health has a color of its own unless `level` says otherwise. */
+export interface Share {
+  share: number;
+  level?: string;
+}
+
+/** Fills a `.bar`, in the three colors of the health bars on the board. Work in progress takes the player's color. */
+function fill(bar: HTMLElement, { share, level = share > 0.995 ? 'full' : share > 0.6 ? 'high' : share > 0.3 ? 'mid' : 'low' }: Share): void {
   (bar.firstElementChild as HTMLElement).style.width = `${100 * Math.max(0, Math.min(1, share))}%`;
   bar.dataset.level = level;
 }
+
+/** Fills the `.bar` inside `box`. */
+export const fillBar = (box: Element, share: number, level?: string): void => fill(box.querySelector<HTMLElement>('.bar')!, { share, level });
+
+/** Fills `row` with one bar for each of these. */
+export function fillBars(row: Element, shares: readonly Share[]): void {
+  while (row.childElementCount > shares.length) row.lastElementChild!.remove();
+  while (row.childElementCount < shares.length) row.insertAdjacentHTML('beforeend', '<span class="bar"><i></i></span>');
+  shares.forEach((s, i) => fill(row.children[i] as HTMLElement, s));
+}
+
+/** The first line of every card at the mouse: what it is, its key, and what it costs or whose it is. */
+export const cardHead = (title: string, key = '', end = ''): string =>
+  `<div class="tip-head"><b>${title}</b>${key && `<kbd>${key}</kbd>`}${end && `<em>${end}</em>`}</div>`;
+
+/** Markup inside an attribute. */
+export const quoted = (html: string): string => html.replaceAll('"', '&quot;');
 
 /** A number that runs to its new value within about a quarter of a second, and faster when it falls: that was a purchase. */
 export class Counter {

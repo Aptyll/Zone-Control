@@ -6,7 +6,7 @@ import { drawSignalsOnMinimap } from '../team/draw';
 import type { SignalMark } from '../team/signals';
 import type { Camera } from './camera';
 import { FEEDBACK, drawMarker, type Marker } from './feedback';
-import { GROUND, TEAM, TEAM_HUD, calm, cornerColor, rgba, shade } from './palette';
+import { DANGER, GROUND, TEAM, TEAM_HUD, calm, cornerColor, rgba, shade } from './palette';
 import { STAR, SYMBOL, symbolCanvas, tracePath } from './symbols';
 
 /** What the player whose map it is may see. */
@@ -54,7 +54,7 @@ const S = {
   /** A soldier flashes this long after a hit, so fights sparkle. */
   hit: { seconds: 0.12, color: 'rgba(255, 255, 255, 0.75)' },
   /** The tile of a bunker of your side is red and pulses this long after a hit. */
-  alarm: { seconds: 2, color: '#f0604c', speed: 9, line: 2, fill: 0.7 },
+  alarm: { seconds: 2, color: DANGER, speed: 9, line: 2, fill: 0.7 },
   tower: { reach: 9.5, free: '#c3ccd6', shade: 'rgba(6, 8, 11, 0.34)' },
   crystal: { size: 3.2, shine: 'rgba(255, 255, 255, 0.6)' },
   ping: { from: 24, to: 5, seconds: 0.6, count: 2, gap: 0.35 },

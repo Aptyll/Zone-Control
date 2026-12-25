@@ -1,9 +1,12 @@
 import { CONTROLS, CRYSTALS, MAP, NUKE, RING_NAMES, RING_SPAWN, ST, STRUCT_STATS, TILE, TIPS, UNIT_STATS, WATCHTOWER } from '../config';
 import type { Game } from '../game';
 import { structureAt, unitAt } from '../input/pick';
+import { TEAM_HUD as TEAM } from '../render/palette';
 import { kbd } from '../settings/keys';
+import type { Structure, Unit } from '../sim/entities';
 import { bayAt, ringAt } from '../sim/map';
 import { markRead, timesRead } from './learned';
+import { cardHead } from './parts';
 import { sumUp } from './strength';
 import type { Tooltip } from './tooltip';
 
@@ -14,31 +17,35 @@ interface Card {
   id?: string;
 }
 
+/** The name of something, and whose it is in their color. */
+const head = (g: Game, thing: Unit | Structure, name: string): string =>
+  cardHead(`${thing.elite ? 'Elite ' : ''}${name}`, '', `<span style="color:${TEAM[thing.owner]}">${g.sideOf(thing.owner)}</span>`);
+
 /** What the player is pointing at, or null for plain ground. */
 export function describeAt(g: Game, x: number, y: number): Card | null {
   const w = g.world;
   if (x < 0 || y < 0 || x >= MAP.size || y >= MAP.size) return null;
   const u = unitAt(g, x, y, CONTROLS.reach.near, (v) => g.unitDrawn(v.id) && !g.unitSensorOnly(v.id));
   // no card over the player's own soldiers: the mouse rests there all the time during a fight
-  if (u) return g.mine(u.owner) || u === g.looked ? null : { html: `<b>${u.elite ? 'Elite ' : ''}${UNIT_STATS[u.type].name}</b> (${g.sideOf(u.owner)})<br>${sumUp(g, u)}` };
+  if (u) return g.mine(u.owner) || u === g.looked ? null : { html: head(g, u, UNIT_STATS[u.type].name) + sumUp(g, u) };
   const s = structureAt(g, x, y, (b) => g.structVisibility(b.id) > 0);
   if (s) {
     const what = s.type === ST.Bunker ? `Makes ${UNIT_STATS[RING_SPAWN[s.ring]].plural}, because of the tile it stands on.` : STRUCT_STATS[s.type].blurb;
-    return { id: `struct${s.type}`, html: `<b>${s.elite ? 'Elite ' : ''}${STRUCT_STATS[s.type].name}</b> (${g.sideOf(s.owner)})<br>${what}` };
+    return { id: `struct${s.type}`, html: head(g, s, STRUCT_STATS[s.type].name) + what };
   }
   const c = w.crystals.find((k) => Math.hypot(k.x - x, k.y - y) < 2 && g.isVisibleAt(k.x, k.y));
-  if (c) return { id: 'crystal', html: `<b>${CRYSTALS[c.kind].name}</b><br>Walk a soldier over it for +${CRYSTALS[c.kind].value} minerals.` };
+  if (c) return { id: 'crystal', html: `${cardHead(CRYSTALS[c.kind].name, '', `<i class="gem"></i>+${CRYSTALS[c.kind].value}`)}Walk a soldier over it to pick it up.` };
   const mid = MAP.size / 2;
   if (Math.hypot(x - mid, y - mid) < 3) {
-    return { id: 'watchtower', html: `<b>Watchtower</b><br>Stand soldiers within ${Math.round(WATCHTOWER.captureRadius)} steps, without enemies near, and you see the whole center.` };
+    return { id: 'watchtower', html: `${cardHead('Watchtower')}Stand soldiers within ${Math.round(WATCHTOWER.captureRadius)} steps, without enemies near, and you see the whole center.` };
   }
-  if (bayAt(x, y) >= 0) return { id: 'bay', html: `<b>Corner bay</b><br>Nobody can walk or build here. Upgrades are on key ${kbd('upgrades')}.` };
+  if (bayAt(x, y) >= 0) return { id: 'bay', html: `${cardHead('Corner bay')}Nobody can walk or build here. Upgrades are on key ${kbd('upgrades')}.` };
   const tx = (Math.floor(x / TILE) + 0.5) * TILE;
   const ty = (Math.floor(y / TILE) + 0.5) * TILE;
   if (Math.hypot(x - tx, y - ty) > TIPS.symbolRadius) return null;
   const ring = ringAt(x, y);
   const unit = UNIT_STATS[RING_SPAWN[ring]];
-  return { id: `ring${ring}`, html: `<b>${RING_NAMES[ring]}</b><br>A bunker built here makes <b>${unit.plural}</b>. ${unit.blurb}` };
+  return { id: `ring${ring}`, html: `${cardHead(RING_NAMES[ring])}A bunker built here makes <b>${unit.plural}</b>. ${unit.blurb}` };
 }
 
 /** Shows `describeAt` in the HUD tooltip once the mouse rests on the board, and only while that is still under it. */

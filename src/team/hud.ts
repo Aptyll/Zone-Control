@@ -5,6 +5,7 @@ import { ALT } from '../settings/keys';
 import type { SignalKind } from '../sim/entities';
 import type { World } from '../sim/world';
 import { aboutPlayer } from '../ui/news';
+import { cardHead, quoted } from '../ui/parts';
 import { PartnerLine } from './line';
 import { WatchPanel } from './watch';
 import { SignalWheel, signalIcon } from './wheel';
@@ -28,7 +29,7 @@ export class TeamHud {
   constructor(private g: Game, private readonly parent: HTMLElement) {
     this.signals.id = 'signals';
     this.signals.innerHTML = BUTTONS.map(([kind, title, text]) =>
-      `<button class="slab" data-signal="${kind}" aria-label="${title}" data-tip="<b>${title}</b><br>${text}<br><span class='muted'>Quicker: hold <kbd>${ALT}</kbd> and click the spot</span>">${signalIcon(kind)}</button>`).join('');
+      `<button class="slab" data-signal="${kind}" aria-label="${title}" data-tip="${quoted(`${cardHead(title)}${text}<br><span class="muted">Quicker: hold <kbd>${ALT}</kbd> and click the spot</span>`)}">${signalIcon(kind)}</button>`).join('');
     this.mates.id = 'mates';
     document.getElementById('mapbar')!.append(this.signals);
     parent.append(this.mates);
