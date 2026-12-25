@@ -13,7 +13,7 @@ The HUD is made of the same things as the arena floor: slabs of dim gray, black 
 0. **Invisible first** (Noah, 2026-12-25). The match screen shows what a player reads or presses all the time, and nothing else. What is needed once in a match belongs in the [menu on Esc](../design/menus.md#the-menu-during-a-match), and what is needed once ever in a tip.
 1. **Surfaces.** On the match screen everything with a surface is a [slab](#slabs). Full screens and drawers still use the older plate: `--plate` fill, `--seam` edge, one inner line in `--line`, 3 pixel corners. No glow and no blur anywhere.
 2. **Your color means yours.** `--you` is the player's team color, set by `hud.ts` on the HUD root. Use it only for what is active or belongs to the player: the open tab, a chosen option, your symbols, the main button.
-3. **Colors belong to the players, and the HUD is neutral.** White is what counts now, pale gray is the rest, dark gray is what is not possible. Every other color looks like one of the eight players, so there are only three signals: **red** is trouble now, **yellow** asks for attention soon (a hurt soldier, an idle Builder when there is money for a bunker), and **green** is what an upgrade adds. Prices are white with a blue crystal in front. What is unhurt has no color at all: its health is a thin gray line, and only a hurt one gets the green, yellow and red of the bars on the board.
+3. **Colors belong to the players, and the HUD is neutral.** White is what counts now, pale gray is the rest, dark gray is what is not possible. Every other color looks like one of the eight players, so there are only three signals: **red** is trouble now, **yellow** asks for attention soon (a hurt soldier, an idle Builder when there is money for a bunker), and **green** is what an upgrade adds. Prices are white with a blue crystal in front. Health has no color either while there is enough of it: the line is pale and gets shorter, yellow from 60% down and red from 30%, everywhere in the console. (It was green like the bars on the board. Five green lines at once were the loudest thing in a panel where nothing was wrong.)
 4. **One main button per choice** (`.big-btn`). It has the cut corners of a bunker roof and the team color. Everything else is a quiet `.ghost-btn`.
 5. **A player is an octagon** in their team color: a plain one on the small boards of the menu, and the frame of their picture where people meet, as in the lobby, the opening and the results of a match (`playerFace` in `src/collection/faces.ts`).
 6. **Rings are tiles.** Where a ring is named, draw it as its floor tile: panel color, inlaid line, dark seam (`.ring-tile`).
@@ -140,7 +140,7 @@ Everything in `src/ui/icons.ts` is **cut from metal**, like the slabs it stands 
 
 `src/ui/selection.ts` with `selection.css`, and the drawing of the marks in `roster.ts`. It sits below the tabs, is always exactly as wide as they are, and is gone when nothing is selected. There is no bar behind the console: the battlefield reaches the bottom of the screen.
 
-**One thing has one slab**, over the whole width: one soldier, one kind of them, or one building. It is always built the same way, so the eye learns it once. The **picture** has one and a half tabs and shows both shoulders. The words begin behind it, and from the top down they say **who it is**, **how it is doing**, and its **numbers**, half a tab apart, so every second number stands below the first letter of a tab. The line between words and numbers is the health: thin and gray while nothing is missing, else green, yellow or red.
+**One thing has one slab**, over the whole width: one soldier, one kind of them, or one building. It is always built the same way, so the eye learns it once. The **picture** has one and a half tabs and shows both shoulders. The words begin behind it, and from the top down they say **who it is**, **how it is doing**, and its **numbers**, half a tab apart, so every second number stands below the first letter of a tab. The line between words and numbers is the health: hair-thin while nothing is missing, then pale, yellow and red.
 
 **Several things have one slab each, and every seam goes on from a seam of the tabs.** Two share the width, three or more have one tab each. Until 2026-12-25 the seams stood in the middle of the tabs above them, and the numbers lay beside the words in two rows of three.
 
@@ -161,7 +161,7 @@ Everything in `src/ui/icons.ts` is **cut from metal**, like the slabs it stands 
 - Every picture is a button. With several kinds or buildings a click keeps only that one, and with only one it shows where they are. The card at the mouse says which.
 - It is only rebuilt when it has to show something else. Numbers, health and marks change in place, so a click never lands on an element that was just replaced. Kinds carry `data-type`, buildings `data-struct`.
 - A number that only upgrades bring, such as healing, is not there at zero.
-- A building under construction is dark from the top down to how far it has come, wherever its picture shows.
+- A building under construction is dark from the top down to how far it has come, wherever its picture shows. The same was tried for the health of soldiers, with the picture as the gauge instead of a bar (idea of a critic, 2026-12-25), and dropped: after ten seconds of a fight every helmet is dark gray with a line through its face, and a dark picture looks like something that cannot be used.
 - The kind comes first and whose it is small behind it. Where there is no room the name of the player is cut, never the kind.
 - Every block looks at its own width (container queries): where there is no room beside the picture, name and number go on top of it. The picture, the number of soldiers and a health bar always stay.
 
@@ -234,7 +234,7 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 
 | Sign | Meaning |
 | --- | --- |
-| A line below the words, green to red | The group is hurt: average health of the army, or a piece of the line for each bunker, in the order they were built. A blue piece is one under construction |
+| A line below the words, pale, yellow or red | The group is hurt: average health of the army, or a piece of the line for each bunker, in the order they were built. A blue piece is one under construction |
 | A line in the player's color, and `23s` | How far the Builder is with what it builds, and how long that still takes. Seconds help more than a percentage: they tell whether it is worth waiting for |
 | `+1` | A bunker under construction |
 | "Idle" | The Builder waits for a job. It turns yellow when there is money for a bunker (`worthBuilding`): it waits most of the match, and a sign that is always on is not a sign |
