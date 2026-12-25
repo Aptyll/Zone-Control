@@ -1,4 +1,4 @@
-import { CONTROLS, type StructType } from '../config';
+import { CONTROLS, TIPS, type StructType } from '../config';
 import type { Game } from '../game';
 import { orderCursor, type OrderKind } from '../render/feedback';
 import { isFullscreen } from '../settings/fullscreen';
@@ -8,7 +8,8 @@ import { uiScale } from '../settings/uiScale';
 import type { SignalKind } from '../sim/entities';
 import { SIGNAL_STYLE } from '../team/draw';
 import { arrowChoice } from '../ui/choice';
-import { guardMatch, onlyOurs } from './browser';
+import { markRead, timesRead } from '../ui/learned';
+import { guardMatch, onBrowserMenu, onlyOurs } from './browser';
 import { inBox, targetAt, type Box } from './pick';
 import { wheelNotches } from './wheel';
 
@@ -98,6 +99,11 @@ export class Input {
     this.canvas = canvas;
     this.mm = minimap;
     guardMatch(game);
+    onBrowserMenu(() => {
+      if (!game.playing || game.hud?.screenOpen || timesRead('browserMenu') >= TIPS.cardReads) return;
+      markRead('browserMenu');
+      game.hud?.answer(`Firefox opens its own menu on Shift + right-click. ${keyLabel(keyFor('move'))}, then Shift + click plans the way without it`, 'info');
+    });
     for (const type of ['keydown', 'keyup', 'mousemove', 'mousedown'] as const) {
       window.addEventListener(type, (e) => this.setShift(e.shiftKey && !inTextField(e)), true); // before anybody asks for it
     }
@@ -133,7 +139,7 @@ export class Input {
       const { press } = this;
       if (press && Math.max(Math.abs(e.clientX - press.sx), Math.abs(e.clientY - press.sy)) > CONTROLS.dragStart) press.dragged = true;
     });
-    document.addEventListener('mouseleave', (e) => {
+    document.documentElement.addEventListener('mouseleave', (e) => { // Firefox and Safari do not tell the document itself
       this.mouseInside = this.overBoard = false;
       const { cam } = this.game;
       const zone = CONTROLS.edge.window;
@@ -400,6 +406,10 @@ export class Input {
       this.setMode({ kind: 'signal', signal: 'auto' });
       return;
     }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && key === 'F' && inMatch) {
+      if (!e.repeat) this.find(e); // StarCraft II's key for it
+      return;
+    }
     const action = actionFor('global', key);
     if (!g.playing && !e.repeat && action === 'mute') g.audio?.toggleMute(); // there is music in the main menu too
     const group = !!action && action in SELECT;
@@ -425,7 +435,7 @@ export class Input {
         return;
       case 'board':
         // steps through the kinds of units in a mixed selection; otherwise shows or hides the scoreboard. Holding it always shows the scores
-        if (g.nextSubgroup()) g.hud?.board.peek(true);
+        if (g.nextSubgroup(e.shiftKey)) g.hud?.board.peek(true);
         else g.hud?.board.toggle();
         return;
       case 'mute':
@@ -465,6 +475,13 @@ export class Input {
     const times = this.taps(id, CONTROLS.doubleTap, e);
     if (SELECT[id](g) && times) g.centerOnSelection(times - 1);
     g.hud?.pressTab(id);
+  }
+
+  /** Shows whoever the console shows, whatever else happens. Once more right after that goes on to their next place. */
+  find(e: Event): void {
+    const { looked, cam } = this.game;
+    if (looked) cam.look(looked.x, looked.y);
+    else this.game.centerOnSelection(this.taps('find', CONTROLS.stepOn, e));
   }
 
   /** One of the camera's own keys. With Ctrl it keeps the place the player sees. Shift does too: a Mac wants Ctrl and the F keys for itself. */

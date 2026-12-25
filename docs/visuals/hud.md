@@ -81,7 +81,7 @@ The partner's line (`src/team/line.ts`) sits at the top left, where the original
 ## Icons
 
 - **Units** use the floor's symbol for the ring that makes them (`symbolCanvas`), so the board, bunker roof, tabs and selection panel all say the same thing.
-- **Unit portraits** (`src/ui/portraits.ts`, `.portrait`) show every kind of soldier and every building that is selected, 100 pixels square in the player's color. A bunker carries the sign of its soldiers on its roof, like on the board (`buildingPicture`). How to render them: [forge-units.md](forge-units.md#portraits).
+- **Unit portraits** (`src/ui/portraits.ts`, `.portrait`) show every kind of soldier and every building that is selected, 100 pixels square in the player's color. A bunker carries the sign of its soldiers on its roof, like on the board (`buildingPicture`). How to render them: [forge-units.md](forge-units.md#portraits). A soldier whose owner chose a skin for it appears in that skin, also somebody else's (`soldierPicture` in `src/collection/look.ts`).
 - **Buildings** have pictures too (`structPicture`), rendered from the very shapes that stand on the board, so a button shows what you will get.
 - **Commands and upgrades** are line icons in `src/ui/icons.ts`, drawn on a 24 by 24 grid with one stroke width. Add an entry to `ICONS`, then map the button in `cardIcon`.
 - Every command keeps its hotkey in the corner and its name below. The icon helps you find it again; the name teaches it.
@@ -99,6 +99,7 @@ The partner's line (`src/team/line.ts`) sits at the top left, where the original
 | Somebody else's | A click on an enemy's or the partner's soldier or building ([controls.md](../design/controls.md#looking-at-somebody-elses)). Everything is in the color of its owner, with a thin edge around the panel, so nobody takes it for their own. In place of what it is doing comes one line that says what it means for the player (`sumUp` in `strength.ts`): "10 of them fight like 13 of your Troopers", "Makes Raiders. Destroy it for 500 minerals". The upgrades of both sides are in that number. How often it is right: [balance-testing.md](../design/balance-testing.md#what-the-interface-says-about-strength). |
 | Several buildings | Their pictures with name, health and what is going on. Where there is no room for the names, only picture and health; where one row would squeeze the pictures under 80 pixels, two rows. |
 
+- Every picture is a button. With several kinds or buildings a click keeps only that one, and with only one it shows where they are. The card at the mouse says which.
 - It is only rebuilt when it has to show something else. Numbers, health and marks change in place, so a click never lands on an element that was just replaced. Kinds carry `data-type`, buildings `data-struct`.
 - Upgrade levels stand at the right end for a mixed army and for buildings. One kind of soldier shows them in its own numbers instead, so nothing is said twice.
 - The kind comes first and whose it is small behind it. Where there is no room the name of the player is cut, never the kind.

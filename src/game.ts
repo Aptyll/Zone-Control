@@ -3,7 +3,7 @@ import { Camera } from './render/camera';
 import { Effects, type FloatingText } from './render/effects';
 import { FEEDBACK, MARKS, type Mark, type OrderKind } from './render/feedback';
 import { Minimap, type MinimapView } from './render/minimap';
-import { skinsIn } from './collection/catalog';
+import { skinsIn, type Skins } from './collection/catalog';
 import { mySkins } from './collection/store';
 import { allMatches } from './profile/matches';
 import { TEAM, TEAM_LIGHT, setPalette } from './render/palette';
@@ -143,9 +143,13 @@ export class Game {
     this.hud?.readPalette();
   }
 
-  /** Puts everybody's skins on their units. Only the view knows of them, the simulation never does. */
+  /** What each player's units wear. Only for drawing: the simulation never knows of it. */
+  skins: Skins[] = [];
+
+  /** Puts everybody's skins on their units. */
   dress(): void {
-    for (const p of this.world.players) this.view.wear?.(p.id, p.id === this.human ? mySkins() : skinsIn(this.online?.looks[p.id]));
+    this.skins = this.world.players.map((p) => (p.id === this.human ? mySkins() : skinsIn(this.online?.looks[p.id])));
+    this.skins.forEach((skins, player) => this.view.wear?.(player, skins));
   }
 
   resetCamera(): void {
@@ -948,13 +952,13 @@ export class Game {
     this.hud?.groupKept(id);
   }
 
-  /** Tab: the next kind of unit in the selection, then all of them again. False when there is nothing to step through. */
-  nextSubgroup(): boolean {
-    const types = [...new Set([...this.selection].map((id) => this.world.units[id].type))].sort((a, b) => b - a);
-    if (types.length < 2) return false;
+  /** Tab: the next kind of unit in the selection, then all of them again. With Shift the other way round. False when there is nothing to step through. */
+  nextSubgroup(back = false): boolean {
+    const types = [null, ...[...new Set([...this.selection].map((id) => this.world.units[id].type))].sort((a, b) => b - a)];
+    if (types.length < 3) return false;
     this.input.setMode({ kind: 'normal' });
-    const at = this.subgroup === null ? -1 : types.indexOf(this.subgroup);
-    this.subgroup = types[at + 1] ?? null;
+    const at = Math.max(0, types.indexOf(this.subgroup));
+    this.subgroup = types[(at + (back ? types.length - 1 : 1)) % types.length];
     this.hud?.onSelectionChange();
     return true;
   }

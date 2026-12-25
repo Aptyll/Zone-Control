@@ -32,3 +32,22 @@ export function guardMatch(game: Game): void {
     });
   }
 }
+
+/** A browser that asks the page before it opens its menu does so within this many milliseconds. */
+const MENU_ASKS = 400;
+
+/**
+ * Firefox opens its own menu on Shift + right-click without asking the page, and the next click only closes it
+ * (https://bugzilla.mozilla.org/show_bug.cgi?id=1759303). The order counts, but nobody can plan a way like that.
+ * `tell` is called every time it happens, once that menu is gone: the page hears nothing of the mouse before.
+ */
+export function onBrowserMenu(tell: () => void): void {
+  if (!/Firefox\//.test(navigator.userAgent)) return;
+  let asked = -Infinity;
+  window.addEventListener('contextmenu', () => (asked = performance.now()), true);
+  window.addEventListener('mousedown', (e) => {
+    if (e.button !== 2 || !e.shiftKey) return;
+    const pressed = performance.now();
+    setTimeout(() => { if (asked < pressed) window.addEventListener('mousemove', tell, { once: true }); }, MENU_ASKS);
+  }, true);
+}

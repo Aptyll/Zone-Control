@@ -16,7 +16,7 @@
 
 /* a studio backdrop, so dark armor stands out from the plate */
 .portrait {
-  position: relative; flex: none; width: 100px; height: 100px; overflow: hidden; display: grid; place-items: center; color: var(--you);
+  position: relative; flex: none; width: 100px; height: 100px; overflow: hidden; display: grid; grid-template: 100% / 100%; place-items: center; color: var(--you);
   background: radial-gradient(circle at 58% 34%, #4b545f, #23282e 58%, #15181c); border: 1px solid var(--seam); border-radius: 2px;
 }
 .portrait > canvas { display: block; }
@@ -108,6 +108,7 @@
 }
 @container hud (max-width: 1000px) { #selpanel { max-width: calc(100% - 600px); } }
 
-/* with several kinds or buildings each picture is a button: a click keeps only that one */
-#sel-body:has(.crew ~ .crew) .crew, .post { cursor: pointer; }
-#sel-body:has(.crew ~ .crew) .crew:hover, .post:hover { box-shadow: inset 0 0 0 1px var(--muted); }
+/* each picture is a button. With several kinds or buildings a click keeps only that one, and with only one it shows where they are */
+.portrait, .crew, .post { cursor: pointer; }
+.crew:hover, .post:hover { box-shadow: inset 0 0 0 1px var(--muted); }
+#sel-body > .portrait:hover { border-color: var(--muted); }

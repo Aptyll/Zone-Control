@@ -86,6 +86,15 @@ export const ACTIONS: Action[] = [
   ...['First', 'Second', 'Third', 'Fourth'].map((n, i): Action => ({ id: SPOTS[i], label: `${n} spot`, short: i < 3 ? '' : 'Camera spots', group: SPOT, key: `F${5 + i}`, in: ['global'] })),
 ];
 
+/**
+ * StarCraft II's other set of keys, Grid: the key of an order is where its button is on the command card, from Q to T,
+ * A to G and Z to B. Most of the original's own orders have it there anyway, so these are only the others.
+ */
+const GRID: Record<string, string> = {
+  move: 'Q', stop: 'W', hold: 'E', patrol: 'R', attack: 'T', rally: 'Q', [`build${ST.GunSite}`]: 'D', extraBuilder: 'F', nuke: 'G',
+};
+export type KeySet = 'standard' | 'grid';
+
 /** StarCraft II's key for the whole army, next to the original's. Works as long as no action is given that key. */
 const SECOND: Record<string, string> = { F2: 'army' };
 
@@ -100,9 +109,11 @@ export const canBind = (key: string): boolean => KEY_NAME.test(key) && !FIXED.te
 /**
  * The name of a pressed key. Letters are upper case. The digit row counts as digits on keyboards where digits need Shift
  * (French), and on keyboards without Latin letters (Russian, Greek, Hebrew) a key goes by its place on a US keyboard.
+ * So it does while Chinese, Japanese or Korean is typed, when the browser only says `Process`.
  */
 export function keyName(e: { key: string; code: string }): string {
   if (/^Digit\d$/.test(e.code)) return e.code[5];
+  if (e.key === 'Process' && /^Key[A-Z]$/.test(e.code)) return e.code[3];
   if (e.key.length !== 1) return e.key;
   if (/^Key[A-Z]$/.test(e.code) && !/^[a-z]$/i.test(e.key) && e.key.charCodeAt(0) > 0x24f) return e.code[3];
   return e.key.toUpperCase();
@@ -127,12 +138,19 @@ function clash(of: (a: Action) => string): [Action, Action] | null {
 let changed: Record<string, string> = {};
 const current = (a: Action): string => changed[a.id] ?? a.key;
 
+/** Takes changed keys back until no key does two things. The camera and the groups give way to an order. */
+function settle(): void {
+  for (let c = clash(current); c; c = clash(current)) {
+    const mine = c.filter((a) => a.id in changed);
+    delete changed[(mine.find((a) => a.in[0] === 'global') ?? mine[0]).id];
+  }
+}
+
 function read(): void {
   const old = savedValue('hotkeys');
   if (!old || typeof old !== 'object') return;
   for (const [id, key] of Object.entries(old)) if (byId.has(id) && typeof key === 'string' && canBind(key)) changed[id] = key;
-  // a newer version of the game may have given a default to a key the player had picked: the default wins
-  for (let c = clash(current); c; c = clash(current)) delete changed[changed[c[0].id] !== undefined ? c[0].id : c[1].id];
+  settle(); // a newer version of the game may have given a default to a key the player had picked: the default wins
 }
 read();
 
@@ -185,6 +203,20 @@ export function bind(id: string, key: string): Action[] {
   for (const [a, k] of next) changed[a.id] = k;
   commit();
   return [...next.keys()].filter((a) => a !== first && a.group);
+}
+
+const ORDERS = ACTIONS.filter((a) => a.in[0] !== 'global');
+const keyIn = (set: KeySet, a: Action): string => (set === 'grid' ? GRID[a.id] : undefined) ?? a.key;
+
+/** Which set of keys the orders have, or null when the player changed some of them. */
+export const keySet = (): KeySet | null =>
+  (['standard', 'grid'] as const).find((set) => ORDERS.every((a) => current(a) === keyIn(set, a))) ?? null;
+
+/** Gives every order its key of that set. The camera and the groups keep what the player gave them. */
+export function useKeySet(set: KeySet): void {
+  for (const a of ORDERS) changed[a.id] = keyIn(set, a);
+  settle();
+  commit();
 }
 
 export function resetKeys(): void {

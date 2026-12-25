@@ -1,6 +1,7 @@
 import {
   RING_NAMES, RING_SPAWN, SIEGE, SIM_HZ, SPAWN, ST, STRUCT_ORDERS, STRUCT_STATS, TURRET, U, UNIT_STATS, UPGRADES, UPGRADE_EFFECTS, UT, statsOf, type UnitType,
 } from '../config';
+import { soldierPicture } from '../collection/look';
 import type { Game } from '../game';
 import { TEAM } from '../render/palette';
 import { spawnFraction } from '../render/view';
@@ -8,7 +9,7 @@ import { uiScale } from '../settings/uiScale';
 import { Order, type Structure, type Unit } from '../sim/entities';
 import { icon, type IconName } from './icons';
 import { fillBar, text } from './parts';
-import { buildingPicture, portrait } from './portraits';
+import { buildingPicture } from './portraits';
 import { drawRoster, markCanvas, markSize, matchups } from './roster';
 import { sumUp } from './strength';
 import './selection.css';
@@ -28,13 +29,16 @@ export const STRUCT_ICONS: Record<number, IconName> = {
 
 const whole = (n: number) => Math.round(n).toLocaleString('en-US');
 /** The place for the picture of a building. */
-const face = (s: Structure) => `<span class="portrait${s.type === ST.Sensor ? ' tall' : ''}" data-building="${s.id}"></span>`;
+const face = (s: Structure, tip = '') => `<span class="portrait${s.type === ST.Sensor ? ' tall' : ''}" data-building="${s.id}"${tip && ` data-tip="${tip}"`}></span>`;
 const elite = (thing: { elite: boolean }, name: string) => (thing.elite ? `Elite ${name}` : name);
 
 /** What something is doing, how far along it is, and whether the player should do something about it. */
 interface Work { line: string; share: number | null; warn: boolean }
 /** Pictures of several kinds are buttons, see Game.narrow. */
 const PICK = '<br>Click for only these, Shift + click to leave them out';
+/** With only one there is nothing to pick from, so it shows where they are, see Input.find. */
+const WHERE = 'Click to see where they are';
+const WHERE_IT_IS = 'Click to see where it is';
 const STATE = '<div class="state"><div class="sel-who"><b></b><small></small><span class="hp"></span></div><div class="bar"><i></i></div><span class="status"></span><div class="meter"><i></i></div></div>';
 
 /**
@@ -54,6 +58,11 @@ export class SelectionPanel {
     root.innerHTML = '<div id="sel-body"></div><div id="sel-badges"></div>';
     this.body = root.querySelector('#sel-body')!;
     this.badges = root.querySelector('#sel-badges')!;
+  }
+
+  /** Whether only one thing or one kind of soldier is shown. */
+  get single(): boolean {
+    return this.find('.portrait').length === 1;
   }
 
   /** Builds everything again at the next update, for a new color or new keys. */
@@ -89,13 +98,13 @@ export class SelectionPanel {
 
   /** Builds the panel for something of this player, unless it already shows that. */
   private show(what: string, owner: number, html: () => string): void {
-    const key = `${owner} ${what}`;
+    const key = `${owner} ${what} ${Object.values(this.g.skins[owner] ?? {})}`;
     if (key === this.built) return;
     this.built = key;
     this.body.innerHTML = html();
     this.fillIcons(this.body);
     const color = TEAM[owner];
-    for (const e of this.find('[data-face]')) e.prepend(portrait(+e.dataset.face! as UnitType, color, FACE));
+    for (const e of this.find('[data-face]')) e.prepend(soldierPicture(this.g, +e.dataset.face! as UnitType, owner, FACE));
     for (const e of this.find('[data-building]')) e.prepend(buildingPicture(this.g.world.structures[+e.dataset.building!], color, FACE));
     for (const c of this.find('.post canvas')) c.removeAttribute('style'); // the style sheet fits these into their boxes
     for (const e of this.find('[data-mark]')) e.append(this.mark(+e.dataset.mark! as UnitType, 20, '#c6cfda'));
@@ -128,7 +137,7 @@ export class SelectionPanel {
     for (const u of units) squads.set(u.type, [...(squads.get(u.type) ?? []), u]);
     const types = [...squads.keys()].sort((a, b) => a - b);
     this.show(`army ${types}`, units[0].owner, () =>
-      types.map((t) => `<div class="crew" data-type="${t}" data-tip="${UNIT_STATS[t].blurb}${types.length > 1 ? PICK : ''}"><span class="portrait" data-face="${t}"></span>
+      types.map((t) => `<div class="crew" data-type="${t}" data-tip="${UNIT_STATS[t].blurb}${types.length > 1 ? PICK : `<br>${WHERE}`}"><span class="portrait" data-face="${t}"></span>
         <div class="crew-name"><b></b><span class="name"></span><small></small></div><canvas class="roster"></canvas><div class="bar"><i></i></div></div>`).join('') +
       (types.length === 1 ? this.facts(types[0], 'your') : ''));
     const crews = types.map((type) => {
@@ -160,7 +169,7 @@ export class SelectionPanel {
     const w = this.g.world;
     const own = this.g.may(u.owner);
     this.show(`unit ${u.id} ${u.type} ${own}`, u.owner, () =>
-      `<span class="portrait" data-face="${u.type}" data-tip="${UNIT_STATS[u.type].blurb}"></span>${STATE}${this.facts(u.type, own ? 'your' : 'their')}`);
+      `<span class="portrait" data-face="${u.type}" data-tip="${UNIT_STATS[u.type].blurb}<br>${WHERE_IT_IS}"></span>${STATE}${this.facts(u.type, own ? 'your' : 'their')}`);
     const site = own && u.type === UT.Builder && u.buildSite >= 0 ? w.structures[u.buildSite] : null;
     this.state(u, UNIT_STATS[u.type].name, w.maxHp(u.owner, u.type, u.elite), !own ? this.stranger(u) : {
       line: (u.type === UT.Builder ? builderStatus(u, site) : u.type === UT.Howitzer ? howitzerStatus(u) : soldierStatus(u, w.tick)) + andThen(u),
@@ -214,7 +223,7 @@ export class SelectionPanel {
     const own = g.may(s.owner);
     const bunker = own && s.type === ST.Bunker; // nobody else knows who is inside
     this.show(`building ${s.id} ${s.elite} ${own}`, s.owner, () =>
-      `${face(s)}${STATE}${bunker ? '<div class="inside" data-tip="Soldiers inside shoot out and cannot be hit. Select some and right-click the bunker."><span class="sel-seats"></span><span class="seat-text"></span></div>' : ''}`);
+      `${face(s, WHERE_IT_IS)}${STATE}${bunker ? '<div class="inside" data-tip="Soldiers inside shoot out and cannot be hit. Select some and right-click the bunker."><span class="sel-seats"></span><span class="seat-text"></span></div>' : ''}`);
     this.state(s, STRUCT_STATS[s.type].name, s.maxHp, own ? this.work(s) : this.stranger(s));
     if (!bunker) return;
     const room = w.garrisonCapacity(s.owner);
