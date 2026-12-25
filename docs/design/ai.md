@@ -13,17 +13,19 @@ Tags are explained in [../DESIGN.md](../DESIGN.md).
 - **Collect, then go.** The army fills up between its front bunker and the center, farther out the fuller it is, and goes out once the supply limit is nearly reached (`attackFill`). With too few left (`keepFill`) it comes home to fill up again, unless nobody is in the way.
 - **Arrive together.** It meets a little before the enemy bunker (`meetBefore`) and goes in once most of it is there. New soldiers walk to the collecting point and go to the front as a group.
 - **Leave lost fights early.** It counts both partners' soldiers, and enemies that are busy with somebody else count less. At bad odds (`retreatRatio`) it runs to the safest bunker of the team. It also leaves when it loses soldiers fast and kills few (`tollShare`), because most of the enemies around the center are hidden by the steam and at a Howitzer's range nobody sees them.
+- **Recover first.** A beaten army goes to a bunker and stays there until it has most of the soldiers it goes out with (`recover`). Until 2026-12-25 it stepped back for 4 seconds and walked into the same enemies again, more than twice a minute.
 - **Do not feed a siege.** It defends a bunker when it has a chance to (`defendRatio`), or when the bunker is the last one or about to fall. Otherwise it collects somewhere safe first. Meanwhile the builder drops sentry turrets beside the bunker (`AI_TURRET`), and a nuke may hit the besiegers if the bunker survives it.
 - **Pick weak targets.** Defenders in sight make a bunker less attractive (`defended`), and the last bunkers of a player more (`finish`), whoever owns them.
+- **Finish off the weakest, then turn on the strongest.** While all teams are in, those with fewer bunkers than the average are more attractive (`weakTeam`). Once a team is out, the ones with more are (`strongTeam`), as in the recorded matches, where the survivors ganged up on the leader. A person's team is left out of both, so the computers never gang up on a person.
 - **Fight for the center.** A full army with nothing to attack goes there, because kills are the income.
 
 **Everything else**
 
-- **Saving up.** Each computer player draws a style per match (`AI_STYLES`: all-rounder, expander, gunner, elite army and nukes) and saves for one goal at a time, weighted by that style and by how soon it can afford it. A player with one bunker always saves for a second.
+- **Saving up.** Each computer player draws a style per match (`AI_STYLES`) and saves for one goal at a time, weighted by that style and by how soon it can afford it. A player with one bunker always saves for a second. After that the expander wants four bunkers before anything else, and the gunner an elite bunker and a Howitzer, for which it buys fewer upgrades. The all-rounder and the player with the elite army and the nukes have no fixed plan.
 - **Upgrades.** It buys the one with the lowest price for its worth (`AI_UPGRADES`), out of a fixed share of everything it earns.
 - **Spare money.** What is left beside the goal buys what needs no builder (a nuke, elite bunkers, bigger supply caches) and one more builder (`spendSpare`). Without that, two rich players could trade bunkers for more than an hour while 20,000 minerals lay around.
 - **Nukes.** Each computer player draws its own moment for the nuke it starts with (`nukeFrom`, `nukeSpread`) and then waits for a big crowd (`nukeMinValue`). Only a bunker about to fall makes it use the nuke earlier, and for less. Until 2026-12-25 nearly all eight came in the same minute, at 10:00.
-- **Howitzers** follow the army, dig in once a building is in range, and stay on that building until it falls.
+- **Howitzers** (numbers in `AI_GUNS`) stand behind the soldiers and are dug in before the enemy is there, because digging in takes 4 seconds. An enemy building in range goes first, and they stay on it until it falls. In a lost fight they leave while there is time to pack up, and go on shooting when there is not. They are never sent out alone against a raid, and builders repair them.
 - **Partners** join a fight near their army and an attack on a bunker at every difficulty (`AI_DEFEND`). From 8:00 they send minerals (`AI_SHARE`): to a partner on its last bunker, when they are far ahead, or when they have more than they need.
 - Two computer partners join each other's fight only on their own side of the board, and only when it can still be won. Without the first rule they dragged each other into enemy bases with everything they had. A human partner is followed anywhere.
 
@@ -65,6 +67,15 @@ So it was neither the rules nor the economy: those are the same in every row. Go
 - New soldiers walked to the front one by one, and died one by one.
 - Any siege pulled the whole army home, again one by one, into an enemy that was already standing there.
 - Around the center the steam hides most of an enemy army, so the computer kept fighting a handful of visible soldiers while forty were shooting.
+
+### Tried and dropped
+
+**[Measured]** 2026-12-25, so that nobody has to try these again without a new idea. Shares are of all minerals earned by both sides, when two pairs with the change meet two without it (`tools/ai-against.ts`, 12 to 24 matches, noise 1 to 3 points).
+
+- **One impatient pair per match**, which goes out with half an army and does not count its losses, so that somebody falls early. It did fall first, but the others fell right after it, and matches shrank to 32 minutes.
+- **A siege**: the soldiers stop beside the Howitzer and shield it, instead of going in. No stronger than going in (53.5% against 53.6%).
+- **Everybody wants the first elite bunker more**, to get to Howitzers sooner. Weaker at 20:00 (58.2% against 61.3%). Only the gunner does it now.
+- **A longer recovery** after a lost fight, up to the full strength an army goes out with. Weaker at 20:00 (47.8% against 50.4%): the others take the center meanwhile.
 
 ## Goals
 
