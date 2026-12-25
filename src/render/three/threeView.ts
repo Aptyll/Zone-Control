@@ -325,9 +325,9 @@ export class ThreeView implements WorldView {
     }
   }
 
-  /** Lets every solid material in the scene take light from flashes. Runs when something was added to the scene. */
+  /** Lets every solid material in the scene take light from flashes. Runs when something was added to the scene, or the armor of a special skin has come. */
   private lightMaterials(): void {
-    const n = this.scene.children.length;
+    const n = this.scene.children.length + this.models.group.children.length;
     if (n === this.litObjects) return;
     this.litObjects = n;
     this.scene.traverse((o) => {
@@ -378,7 +378,7 @@ export class ThreeView implements WorldView {
   }
 
   wear(player: number, skins: Skins): void {
-    this.models.wardrobe.dress(player, skins);
+    this.models.dress(player, skins);
   }
 
   setWorld(world: World): void {
@@ -475,6 +475,7 @@ export class ThreeView implements WorldView {
     const w = game.world;
     this.applyQuality(cam);
     const dt = (this.frameDt = Math.min(0.1, Math.max(0, this.time - this.lastTime)));
+    if (!FORGE) this.lightMaterials(); // the studio draws with the same shaders
     if (this.room?.update(this.time, dt, cam.w, cam.h)) {
       this.lastTime = this.time;
       this.overlay.clear();

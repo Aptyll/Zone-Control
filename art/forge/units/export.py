@@ -6,6 +6,7 @@ Output per unit
   <unit>_{0,1}_{a,m,n}.webp   a: albedo. m: team mask, roughness (0 = glowing), metalness. n: normal xy, occlusion
   <unit>.bin        float32 bone matrices, 3 rows of 4 per bone, bones * frames, in three.js space
   <unit>.json       clip ranges, sockets per frame, stride length
+A special skin that moves like its unit (MOVES_LIKE in its script) has no .bin and no .json: the game uses the unit's.
 """
 import sys, os, json, argparse, time, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -144,7 +145,8 @@ if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     s = preview.reset()
     U, obs, bind, mats = preview.build(a.unit)
-    meta = animation(U, bind)
+    own = not hasattr(U, 'MOVES_LIKE')
+    meta = animation(U, bind) if own else {}
     p = f'{OUT}/{a.unit}.json'
     if a.anim_only:
         meta['tris'] = json.load(open(p))['tris']
@@ -180,5 +182,6 @@ if __name__ == '__main__':
         o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=f'{OUT}/{a.unit}.glb', export_format='GLB', use_selection=True, export_attributes=True,
                               export_materials='NONE', export_animations=False, export_yup=True)
-    json.dump(meta, open(p, 'w'), separators=(',', ':'))
-    print('DONE', a.unit, meta['tris'], meta['frames'])
+    if own:
+        json.dump(meta, open(p, 'w'), separators=(',', ':'))
+    print('DONE', a.unit, meta)

@@ -8,7 +8,7 @@
 export const SKIN_UNITS = ['trooper', 'raider', 'brute', 'sniper', 'howitzer', 'builder'] as const;
 export type SkinUnit = (typeof SKIN_UNITS)[number];
 
-/** What the units of one player wear: the name of a finish per unit type. The standard look when left out. */
+/** What the units of one player wear: the name of a finish or of a special skin per unit type. The standard look when left out. */
 export type Skins = Partial<Record<SkinUnit, string>>;
 
 /** Where a chosen item goes: the profile picture, or the look of one unit type. */
@@ -31,8 +31,9 @@ export interface Item {
   from: 'start' | 'crate' | 'milestone';
   /** The id of the milestone (src/profile/milestones.ts). */
   milestone?: string;
-  /** For skins: the name of the finish, as in render/three/forge/skins/finishes.ts, and of the set it makes. */
+  /** For skins: the name of the finish (render/three/forge/skins/finishes.ts) or of the special skin (specials.ts next to it). */
   finish?: string;
+  /** For skins: what players call it where the unit is clear. */
   set?: string;
 }
 
@@ -63,14 +64,22 @@ const SETS: ReadonlyArray<readonly [finish: string, name: string, tier: Tier]> =
   ['marble', 'Porcelain', 'rare'],
 ];
 
+/** Skins with armor of their own, each for one unit. */
+const SPECIALS: ReadonlyArray<readonly [skin: string, name: string, unit: SkinUnit]> = [
+  ['knight', 'Knight', 'trooper'],
+];
+
 /** A unit's name as players see it. */
 export const unitName = (unit: SkinUnit): string => unit[0].toUpperCase() + unit.slice(1);
 
 const picture = (id: string, name: string, tier: Tier = 'common', from: Item['from'] = 'crate'): Item => ({ id: `pic.${id}`, name, slot: 'picture', tier, from });
 const honor = (milestone: string, id: string, name: string): Item => ({ ...picture(id, name, 'common', 'milestone'), milestone });
 
+const skin = (unit: SkinUnit, finish: string, set: string, tier: Tier): Item => ({ id: `${unit}.${finish}`, name: `${set} ${unitName(unit)}`, slot: `skin.${unit}`, tier, from: 'crate', finish, set });
+
 export const ITEMS: readonly Item[] = [
-  ...SKIN_UNITS.flatMap((unit) => SETS.map(([finish, set, tier]): Item => ({ id: `${unit}.${finish}`, name: `${set} ${unitName(unit)}`, slot: `skin.${unit}`, tier, from: 'crate', finish, set }))),
+  ...SPECIALS.map(([name, set, unit]) => skin(unit, name, set, 'legendary')),
+  ...SKIN_UNITS.flatMap((unit) => SETS.map(([finish, set, tier]) => skin(unit, finish, set, tier))),
   ...SKIN_UNITS.map((unit) => picture(unit, unitName(unit), 'common', 'start')),
   picture('fox', 'Fox'),
   picture('boar', 'Boar'),
@@ -97,6 +106,8 @@ export const ITEMS: readonly Item[] = [
   honor('all-kills-2', 'shark', 'Shark'),
   honor('ladder', 'lion', 'Lion'),
 ];
+
+export const isLegendary = (i: Item): boolean => i.tier === 'legendary';
 
 /** The picture of somebody who never chose one. */
 export const FIRST_PICTURE = 'pic.trooper';

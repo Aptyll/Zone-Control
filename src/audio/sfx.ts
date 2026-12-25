@@ -282,9 +282,9 @@ export class Sfx {
   gift(): void {
     this.own('gift');
   }
-  /** A crate of the collection lands, opens and flies off again, and the player keeps something from it. */
-  crate(what: 'land' | 'open' | 'leave' | 'keep'): void {
-    this.own(({ land: 'crateLand', open: 'crateOpen', leave: 'crateLeave', keep: 'crateKeep' } as const)[what]);
+  /** A crate of the collection lands, opens, lets something legendary out and flies off again, and the player keeps something from it. */
+  crate(what: 'land' | 'open' | 'legend' | 'leave' | 'keep'): void {
+    this.own(({ land: 'crateLand', open: 'crateOpen', legend: 'crateLegend', leave: 'crateLeave', keep: 'crateKeep' } as const)[what]);
   }
   /** A signal between partners. */
   signal(kind: SignalKind): void {

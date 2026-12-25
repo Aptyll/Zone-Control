@@ -7,7 +7,7 @@ It borrows the models, the light and the canvas of the game. So a unit in the st
 ```ts
 const { studio } = game.view; // undefined without 3D
 
-// a picture: the canvas comes back at once and is filled within the next frames
+// a picture: the canvas comes back at once and is filled within the next frames, or once the armor of a special skin is here
 studio.picture('brute', 'frost', '#2f8fe0', 200, 220);
 
 // an act fills the window until the returned function is called; the match behind it is not drawn meanwhile
@@ -16,6 +16,7 @@ const stop = studio.play((dt) => ({ figures: [{ unit: 'brute', finish: 'frost', 
 
 - An act returns a `Shot` for every frame: who stands where, profile pictures (`plaques`), tiles, the crate, dust, and where the camera looks. `frame` is the part of the window it has to fit into; HTML goes on top.
 - For HTML, `skinPicture()` in `src/collection/look.ts` is easier. It keeps pictures it has taken, and has an answer for browsers without 3D. `soldierPicture()` is the one for the console.
+- An act also gets `isHere(skin)`: whether the armor of a [special skin](skins.md#special-skins) has been downloaded. Asking starts the download, and until then the unit wears the standard look, so an act should wait with showing it off.
 - `Turntable` (the Collection page) and `CrateShow` (opening a crate) are the two acts so far. Both only compute shots, so tests can run them without a browser.
 
 ## Look

@@ -1,9 +1,10 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { Color } from 'three';
 import { describe, expect, it } from 'vitest';
-import { SKIN_UNITS } from '../src/collection/catalog';
+import { SKIN_UNITS, type SkinUnit } from '../src/collection/catalog';
 import { MAX_PLAYERS, UT } from '../src/config';
 import { FINISHES, FINISH_ROWS, PATTERNS, finishOf, rowOf, type Finish } from '../src/render/three/forge/skins/finishes';
+import { SPECIALS, skinNumber, specialOf } from '../src/render/three/forge/skins/specials';
 import { UNIT_OF, Wardrobe } from '../src/render/three/forge/skins/wardrobe';
 
 const all = Object.entries(FINISHES) as Array<[string, Finish]>;
@@ -20,6 +21,40 @@ describe('finishes', () => {
   it('keeps every color that covers much of a unit grey enough not to pass for a team color', () => {
     const colorful = (hex: string) => new Color(hex).getHSL({ h: 0, s: 0, l: 0 }, 'srgb').s;
     for (const [name, f] of all) for (const part of [f.plate, f.cloth]) expect(colorful(part.color), name).toBeLessThan(0.2);
+  });
+});
+
+describe('special skins', () => {
+  const special = Object.entries(SPECIALS) as Array<[string, SkinUnit]>;
+
+  it('have a number of their own, and only on their own unit', () => {
+    const taken = new Set([0, ...FINISH_ROWS.map(rowOf)]);
+    for (const [name, unit] of special) {
+      const n = skinNumber(unit, name);
+      expect(taken.has(n), name).toBe(false);
+      taken.add(n);
+      expect(specialOf(n)).toBe(name);
+      for (const other of SKIN_UNITS) if (other !== unit) expect(skinNumber(other, name)).toBe(0);
+    }
+    expect([undefined, null, 'from a newer version'].map((name) => skinNumber('brute', name))).toEqual([0, 0, 0]);
+    expect(skinNumber('brute', 'ivory')).toBe(rowOf('ivory'));
+    expect([0, rowOf('ivory')].map(specialOf)).toEqual([undefined, undefined]);
+  });
+
+  /** Triangles of each level of detail in a model file. */
+  const triangles = (file: string): number[] => {
+    const glb = readFileSync(`public/forge/units/${file}.glb`);
+    const g = JSON.parse(glb.toString('utf8', 20, 20 + glb.readUInt32LE(12)));
+    return g.nodes.map((n: { name: string; mesh: number }) => [n.name, g.accessors[g.meshes[n.mesh].primitives[0].indices].count / 3]).sort().map(([, count]: [string, number]) => count);
+  };
+
+  it('have all their files, and are not much heavier than their unit', () => {
+    for (const [name, unit] of special) {
+      for (const lod of [0, 1]) for (const map of ['a', 'm', 'n']) expect(existsSync(`public/forge/units/${name}_${lod}_${map}.webp`), name).toBe(true);
+      const [own, usual] = [triangles(name), triangles(unit)];
+      expect(own).toHaveLength(3);
+      own.forEach((n, lod) => expect(n / usual[lod], `${name}, level of detail ${lod}`).toBeLessThan(1.6));
+    }
   });
 });
 
@@ -40,18 +75,20 @@ describe('wardrobe', () => {
   it('dresses one player and one unit type at a time', () => {
     const w = new Wardrobe();
     w.dress(1, { trooper: 'ivory', howitzer: 'onyx' });
-    expect(w.row(1, UT.Trooper)).toBe(rowOf('ivory'));
-    expect(w.row(1, UT.Howitzer)).toBe(rowOf('onyx'));
-    expect(w.row(1, UT.Raider)).toBe(0);
-    expect(w.row(0, UT.Trooper)).toBe(0);
+    expect(w.skin(1, UT.Trooper)).toBe(rowOf('ivory'));
+    expect(w.skin(1, UT.Howitzer)).toBe(rowOf('onyx'));
+    expect(w.skin(1, UT.Raider)).toBe(0);
+    expect(w.skin(0, UT.Trooper)).toBe(0);
     w.dress(1, { raider: 'ivory' });
-    expect([w.row(1, UT.Trooper), w.row(1, UT.Raider)]).toEqual([0, rowOf('ivory')]);
+    expect([w.skin(1, UT.Trooper), w.skin(1, UT.Raider)]).toEqual([0, rowOf('ivory')]);
+    w.dress(1, { trooper: 'knight', raider: 'knight' });
+    expect([w.skin(1, UT.Trooper), w.skin(1, UT.Raider)]).toEqual([skinNumber('trooper', 'knight'), 0]);
   });
 
   it('has room for the last player and knows every unit', () => {
     const w = new Wardrobe();
     w.dress(MAX_PLAYERS - 1, Object.fromEntries(SKIN_UNITS.map((u) => [u, 'silver'])));
-    expect(Object.values(UT).filter((t) => w.row(MAX_PLAYERS - 1, t) === rowOf('silver'))).toHaveLength(SKIN_UNITS.length);
+    expect(Object.values(UT).filter((t) => w.skin(MAX_PLAYERS - 1, t) === rowOf('silver'))).toHaveLength(SKIN_UNITS.length);
     expect(Object.keys(UNIT_OF)).toEqual([...SKIN_UNITS]);
   });
 });
