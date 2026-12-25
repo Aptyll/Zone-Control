@@ -29,6 +29,8 @@ import { SignalMarks } from './team/signals';
 
 /** Frames in a row that may fail before the game gives up and offers a reload. */
 const BROKEN_FRAMES = 30;
+/** While a match is played again to catch up, the world is drawn this often, in milliseconds. */
+const CATCH_UP_PICTURE_MS = 500;
 
 export interface GameOptions {
   difficulty: Difficulty;
@@ -73,6 +75,9 @@ export class Game {
   private acc = 0;
   private dpr = window.devicePixelRatio;
   private last = 0;
+  /** When the world was last drawn, and whether the last frame was spent on catching up with an online match. */
+  private drawnAt = 0;
+  private caughtUp = false;
   private raf = 0;
   pings: Array<{ x: number; y: number; age: number; color: string }> = [];
   /** What the human and their partner are pointing at. */
@@ -92,7 +97,7 @@ export class Game {
     this.options = options;
     this.world = this.createWorld();
     this.view = createView(canvas, this.world, new URLSearchParams(location.search).get('renderer'));
-    this.minimap = new Minimap(minimapCanvas, this.world);
+    this.minimap = new Minimap(minimapCanvas);
     this.input = new Input(this, canvas, minimapCanvas);
     this.resize();
     this.resetCamera();
@@ -122,7 +127,7 @@ export class Game {
   repaint(): void {
     setPalette(this.world.mode, this.world.corners);
     this.view.repaint();
-    this.minimap.setWorld(this.world);
+    this.minimap.redraw();
     this.hud?.readPalette();
   }
 
@@ -239,7 +244,7 @@ export class Game {
     setPalette(world.mode, world.corners);
     this.view.setWorld(this.world);
     this.dress();
-    this.minimap.setWorld(this.world);
+    this.minimap.redraw();
     this.selection.clear();
     this.selStructs.clear();
     this.toldDeploy = false;
@@ -349,14 +354,23 @@ export class Game {
     this.pings = this.pings.filter((p) => p.age < 1.5);
     this.signals.update(this.paused ? 0 : dt);
     this.scenario?.update?.(live ? dt : 0);
-    this.render(alpha, dt);
+    // on a computer with slow graphics, drawing every step of the way would double the wait
+    const catchingUp = this.playing && !!this.online && this.online.catchingUp !== null;
+    if (!catchingUp || now - this.drawnAt > CATCH_UP_PICTURE_MS) {
+      this.render(alpha, dt);
+      this.drawnAt = performance.now();
+    }
     this.recorder?.update();
     this.hud?.update(dt);
     this.audio?.update();
     const work = performance.now() - t0;
     this.frameMs = this.frameMs * 0.9 + work * 0.1;
-    if (this.playing && !this.paused) this.frames.add(gap, work, sm);
-    if (live) quality.frame(gap);
+    // long frames are on purpose while catching up, and must not count as slow graphics; nor may the first gap after it
+    if (!catchingUp && !this.caughtUp) {
+      if (this.playing && !this.paused) this.frames.add(gap, work, sm);
+      if (live) quality.frame(gap);
+    }
+    this.caughtUp = catchingUp;
   }
 
   /** Runs after each simulation step: consumes events and prunes dead selections. */
@@ -1096,11 +1110,12 @@ export class Game {
     r.render(this, alpha);
 
     const view: MinimapView = {
+      viewer: this.human,
       structVisible: this.structVisibility,
       unitVisible: this.unitDrawn,
       fogCanvas: r.fogCanvas,
-      nukes: w.nukes.map((n) => ({ x: n.x, y: n.y, frac: 0 })),
-      rallies: w.structures.filter((s) => s.alive && this.mine(s.owner) && s.rallyX >= 0).map((s) => ({ x: s.rallyX, y: s.rallyY })),
+      nukes: w.nukes,
+      rallies: [...this.selStructs].map((id) => w.structures[id]).filter((s) => s.rallyX >= 0).map((s) => ({ fromX: s.x, fromY: s.y, x: s.rallyX, y: s.rallyY })),
       pings: this.pings,
       signals: this.signals.list,
     };

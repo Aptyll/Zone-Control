@@ -10,11 +10,15 @@ interface Request {
   y: number;
   /** The building it is about, or -1. */
   struct: number;
+  /** Nobody asked: the partner's soldiers are on their way there. */
+  implied: boolean;
   /** The tick it is given up. */
   until: number;
   /** On the way with enough soldiers, and arrived. */
   started: boolean;
   there: boolean;
+  /** Its own strength at the best moment of the attack. */
+  best: number;
   /** The tick it stops trying to join the partner's army first. */
   meetUntil: number;
   /** Answers already given, so each is heard once. */
@@ -29,6 +33,13 @@ interface Plan {
   at: { x: number; y: number };
 }
 
+/** An enemy bunker the computer knows about. A negative id stands for a start corner nobody has looked at yet. */
+interface Known {
+  id: number;
+  x: number;
+  y: number;
+}
+
 /** How things stand for the computer player in this decision. Strength is counted in Troopers. */
 export interface Situation {
   mode: 'gather' | 'attack' | 'retreat' | 'defend';
@@ -36,14 +47,17 @@ export interface Situation {
   /** Middle of the army. */
   x: number;
   y: number;
-  target: { x: number; y: number; id: number } | null;
+  target: Known | null;
+  /** The enemy bunkers it knows about. */
+  bunkers(): readonly Known[];
   /** The bunker in most danger, its own or a partner's, how strong the attackers are, and whether soldiers are sent there. */
   threatened: Structure | null;
   threat: number;
   helping: boolean;
   strength: number;
-  /** How strong the enemies are that can be seen around a spot. */
-  enemiesAt(x: number, y: number): number;
+  /** The enemies it can see, and how strong a number of units is within a radius of a spot. */
+  enemies: readonly Unit[];
+  worth(units: readonly Unit[], x: number, y: number, radius: number): number;
 }
 
 /**
@@ -53,7 +67,8 @@ export interface Situation {
 export class Teamwork {
   request: Request | null = null;
   private heard = -1;
-  private recall = false;
+  /** It pulls back at the next decision: the partner asked it to, or the attack is lost. */
+  private recall: 'asked' | 'lost' | null = null;
   private restUntil = 0;
   private lastTalk = -Infinity;
   private readonly lastSaid = new Map<SignalKind, number>();
@@ -80,27 +95,70 @@ export class Teamwork {
     if (!news || news.kind === 'going') return false;
     if (news.kind === 'retreat') {
       this.request = null;
-      this.recall = true;
+      this.recall = 'asked';
       return true;
     }
     const { kind, x, y, struct } = news;
     const time = kind === 'attack' ? AI_PARTNER.attackFor : AI_PARTNER.travelFor;
-    this.request = { kind, x, y, struct, until: w.tick + time * SIM_HZ, started: false, there: false, meetUntil: Infinity, said: new Set() };
+    this.request = { kind, x, y, struct, implied: false, until: w.tick + time * SIM_HZ, started: false, there: false, best: 0, meetUntil: Infinity, said: new Set() };
     this.restUntil = 0;
     return true;
   }
 
-  /** True once after the partner asked it to pull back. */
+  /** Sees that the partner attacks a bunker and goes along, without a word from them. A request they did make goes first. */
+  private follow(w: World, s: Situation): void {
+    const r = this.request;
+    if ((r && !r.implied) || this.resting(w)) return;
+    const going = this.heading(w, s);
+    if (!going) return;
+    const until = w.tick + AI_PARTNER.joinHold * SIM_HZ;
+    if (r && hypot(r.x - going.x, r.y - going.y) < AI_PARTNER.thereRadius / 2) {
+      r.until = Math.max(r.until, until);
+      return;
+    }
+    // it does not walk out of an attack of its own that is already being fought
+    if (!r && s.mode === 'attack' && s.target && hypot(s.x - s.target.x, s.y - s.target.y) < AI_RADIUS.enemies && s.worth(s.enemies, s.target.x, s.target.y, AI_RADIUS.enemies) > 0) return;
+    this.request = { kind: 'attack', x: going.x, y: going.y, struct: Math.max(-1, going.id), implied: true, until, started: false, there: false, best: 0, meetUntil: Infinity, said: new Set() };
+  }
+
+  /** The enemy bunker that a good part of the partner's soldiers is walking to or fighting at. */
+  private heading(w: World, s: Situation): Known | null {
+    const soldiers = this.friends(w).filter((u) => u.type !== UT.Howitzer);
+    const need = Math.max(AI_PARTNER.joinFrom, soldiers.length * AI_PARTNER.joinShare);
+    if (soldiers.length < need) return null;
+    const bunkers = s.bunkers();
+    const ours = w.structures.filter((b) => b.alive && b.type === ST.Bunker && w.allied(b.owner, this.player));
+    const count = new Map<Known, number>();
+    for (const u of soldiers) {
+      const walking = u.order === Order.Move || u.order === Order.AttackMove;
+      const x = walking ? u.goalX : u.x;
+      const y = walking ? u.goalY : u.y;
+      let to: Known | null = null;
+      let near = Math.min(AI_PARTNER.joinRadius, ...ours.map((b) => hypot(b.x - x, b.y - y)));
+      for (const b of bunkers) {
+        const d = u.order === Order.AttackStruct && u.target === b.id ? 0 : hypot(b.x - x, b.y - y);
+        if (d >= near) continue;
+        near = d;
+        to = b;
+      }
+      if (to) count.set(to, (count.get(to) ?? 0) + 1);
+    }
+    let best: Known | null = null;
+    for (const [b, n] of count) if (n >= need && (!best || n > count.get(best)!)) best = b;
+    return best;
+  }
+
+  /** True once when it has to pull back: the partner asked for that, or their attack together is lost. */
   recalled(w: World): boolean {
     if (!this.recall) return false;
-    this.recall = false;
+    if (this.recall === 'asked') w.events.push({ t: 'say', from: this.player, line: 'pullingBack' });
+    this.recall = null;
     this.committed = false;
     this.restUntil = w.tick + AI_PARTNER.restAfter * SIM_HZ;
-    w.events.push({ t: 'say', from: this.player, line: 'pullingBack' });
     return true;
   }
 
-  /** The partner asked it to pull back a moment ago, so it starts no attack by itself. */
+  /** It pulled back a moment ago, so it starts no attack by itself. */
   resting(w: World): boolean {
     return w.tick < this.restUntil;
   }
@@ -118,6 +176,7 @@ export class Teamwork {
 
   /** Where the army should go for the partner right now, or null when nothing was asked or its own plan comes first. */
   plan(w: World, s: Situation): Plan | null {
+    this.follow(w, s);
     const r = this.request;
     if (!r) return null;
     const about = r.struct >= 0 ? w.structById(r.struct) : undefined;
@@ -125,7 +184,7 @@ export class Teamwork {
       this.request = null;
       return null;
     }
-    const enemies = s.enemiesAt(r.x, r.y);
+    const enemies = s.worth(s.enemies, r.x, r.y, AI_RADIUS.threat);
     // its own bunker comes first, unless the place it is called to is in more trouble
     const trouble = s.mode === 'defend' && s.threatened?.owner === this.player && s.threatened.id !== r.struct;
     if (trouble && (r.kind === 'attack' || enemies <= s.threat)) {
@@ -161,6 +220,14 @@ export class Teamwork {
       return null;
     }
     r.started = true;
+    r.best = Math.max(r.best, s.strength);
+    if (s.strength < r.best * AI_PARTNER.lostArmy && this.beaten(w, r, s)) {
+      this.request = null;
+      this.recall = 'lost';
+      this.tell(w, 'retreat', s.x, s.y);
+      return null;
+    }
+    if (r.implied && r.there && s.strength > enemies) r.until = Math.max(r.until, w.tick + AI_PARTNER.joinHold * SIM_HZ); // it is winning: finish the bunker
     this.answer(w, r, 'going');
     const gap = hypot(partner.x - s.x, partner.y - s.y);
     const toGo = partner.distance - AI_PARTNER.meetBefore;
@@ -172,6 +239,25 @@ export class Teamwork {
       return { x: partner.x + (r.x - partner.x) * k, y: partner.y + (r.y - partner.y) * k, struct: r.struct, at: r };
     }
     return { x: r.x, y: r.y, struct: r.struct, at: r };
+  }
+
+  /** Whether the enemies near the target are too strong for what both partners have there. */
+  private beaten(w: World, r: Request, s: Situation): boolean {
+    let n = 0;
+    let x = 0;
+    let y = 0;
+    for (const e of s.enemies) {
+      if (hypot(e.x - r.x, e.y - r.y) > AI_PARTNER.fightRadius * 1.5) continue;
+      n++;
+      x += e.x;
+      y += e.y;
+    }
+    if (!n) return false;
+    x /= n;
+    y /= n;
+    const mine = s.worth(s.army, x, y, AI_PARTNER.fightRadius);
+    const both = mine + s.worth(this.friends(w), x, y, AI_PARTNER.fightRadius);
+    return both < s.worth(s.enemies, x, y, AI_PARTNER.fightRadius) * (mine < AI_PARTNER.minArmy ? AI_PARTNER.handful : AI_PARTNER.lostFight);
   }
 
   /** Signals what the computer is doing on its own account. */
@@ -194,7 +280,7 @@ export class Teamwork {
   }
 
   private tell(w: World, kind: SignalKind, x: number, y: number): boolean {
-    if (w.tick - this.lastTalk < AI_PARTNER.talkGap * SIM_HZ) return false;
+    if (kind !== 'retreat' && w.tick - this.lastTalk < AI_PARTNER.talkGap * SIM_HZ) return false;
     if (w.tick - (this.lastSaid.get(kind) ?? -Infinity) < AI_PARTNER.sayAgain[kind] * SIM_HZ) return false;
     this.lastTalk = w.tick;
     this.lastSaid.set(kind, w.tick);
@@ -205,6 +291,11 @@ export class Teamwork {
   private answer(w: World, r: Request, line: 'going' | 'gathering' | 'busy'): void {
     if (r.said.has(line)) return;
     r.said.add(line);
+    if (r.implied) {
+      // nobody asked, so it makes no excuses, and says nothing when it is there already
+      if (line === 'going' && !r.there) this.tell(w, 'going', r.x, r.y);
+      return;
+    }
     this.lastTalk = w.tick;
     if (line === 'going') w.issue({ t: 'signal', player: this.player, kind: 'going', x: r.x, y: r.y });
     else w.events.push({ t: 'say', from: this.player, line });

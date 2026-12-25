@@ -89,7 +89,7 @@ function nameRow(host: HTMLElement, menu: Menu): void {
 
 function matchRow(m: MatchRecord): HTMLElement {
   const b = document.createElement('button');
-  b.className = `match-row ${m.result}`;
+  b.className = `history-row ${m.result}`;
   b.dataset.id = m.id;
   b.innerHTML = `
     <span class="row-unit"></span>
@@ -122,7 +122,7 @@ function matches(host: HTMLElement, menu: Menu, redraw: () => void): void {
   }
   if (!list.length) el.innerHTML = '<p class="no-rows">No match fits this choice.</p>';
   el.addEventListener('click', (e) => {
-    const id = (e.target as HTMLElement).closest<HTMLElement>('.match-row')?.dataset.id;
+    const id = (e.target as HTMLElement).closest<HTMLElement>('.history-row')?.dataset.id;
     if (id) menu.open('match', id);
   });
   host.append(el);
@@ -154,7 +154,7 @@ function statistics(host: HTMLElement, menu: Menu): void {
   const decided = all.places.reduce((a, b) => a + b, 0);
   const modes = view.mode === 'all' ? MODES_LIST : [view.mode];
   const levels = Object.keys(LEVEL_NAMES) as Difficulty[];
-  const tile = (label: string, value: string, note = '') => `<div class="stat"><span>${label}</span><b>${value}</b>${note ? `<small>${note}</small>` : ''}</div>`;
+  const tile = (label: string, value: string, note = '') => `<div class="stat-tile"><span>${label}</span><b>${value}</b>${note ? `<small>${note}</small>` : ''}</div>`;
   host.insertAdjacentHTML('beforeend', `
     <div class="stat-row">
       ${tile('Wins', `${number(all.won)} of ${number(decided)}`, all.streak > 1 ? `${all.streak} in a row right now` : `Best streak: ${count(all.bestStreak, 'win')}`)}
@@ -200,12 +200,12 @@ addPage({
   title: 'Profile',
   tab: 30,
   mount(host, { menu }) {
-    host.innerHTML = '<div class="profile"><aside class="plate me"></aside><div class="profile-main"></div></div>';
+    host.innerHTML = '<div class="profile"><aside class="plate me-card"></aside><div class="profile-main"></div></div>';
     const main = host.querySelector<HTMLElement>('.profile-main')!;
     const foot = copyFoot(menu);
     const draw = () => {
       const list = allMatches();
-      card(host.querySelector('.me')!, careerOf(list), menu, foot);
+      card(host.querySelector('.me-card')!, careerOf(list), menu, foot);
       if (!list.length) return empty(main, menu);
       main.innerHTML = `<div class="profile-bar"><div class="profile-tabs" role="tablist">
         <button role="tab" data-tab="matches" aria-selected="${view.tab === 'matches'}">Matches</button><button role="tab" data-tab="stats" aria-selected="${view.tab === 'stats'}">Statistics</button></div></div>`;

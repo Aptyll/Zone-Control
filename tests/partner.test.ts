@@ -96,8 +96,6 @@ describe('a computer partner', () => {
     const w = make();
     for (const s of w.structures) s.makesUnits = false; // whether the partner goes, not who wins the fight there
     const foe = bunkerOf(w, 6);
-    // about going there, not about winning on the way: its road passes close to the army of the enemy's partner
-    for (const s of w.structures) if (!w.allied(s.owner, 1)) s.makesUnits = false;
     squad(w, 1, 30, 60, 150);
     const ai = new AIController(1, 'normal');
     play(w, 4, [ai]);
@@ -125,6 +123,80 @@ describe('a computer partner', () => {
       if (gap === Infinity && Math.hypot(x - foe.x, y - foe.y) < 45) gap = armyAt(w, 1, x, y);
     });
     expect(gap).toBeLessThan(30);
+  });
+
+  it('goes along by itself when the player attacks a bunker, and goes home with them', () => {
+    const w = make();
+    for (const s of w.structures) s.makesUnits = false;
+    const foe = bunkerOf(w, 6);
+    const mine = squad(w, 0, 24, 60, 175);
+    squad(w, 1, 24, 50, 140);
+    const ai = new AIController(1, 'normal');
+    expect(said(play(w, 5, [ai]), 1)).toEqual([]);
+    // two steps, as players do: first to the front of the enemy's bunker, then at it
+    w.issue({ t: 'move', player: 0, units: mine, x: foe.x - foe.half - 18, y: foe.y, attack: true });
+    expect(said(play(w, 3, [ai]), 1)).toEqual(['going']);
+    play(w, 15, [ai]);
+    w.issue({ t: 'attack', player: 0, units: mine, target: foe.id, isStruct: true });
+    play(w, 15, [ai]);
+    expect(armyAt(w, 1, foe.x, foe.y)).toBeLessThan(AI_PARTNER.thereRadius + 5);
+    expect(foe.hp).toBeLessThan(foe.maxHp);
+    foe.hp = foe.maxHp = 1e6;
+    w.issue({ t: 'move', player: 0, units: mine, x: 30, y: 175, attack: false });
+    w.spawnUnit(6, UT.Howitzer, foe.x + 8, foe.y - 8);
+    play(w, AI_PARTNER.joinHold + 14, [ai]);
+    expect(armyAt(w, 1, foe.x, foe.y)).toBeGreaterThan(40);
+  });
+
+  it('stays to finish a bunker once it has won the fight there', () => {
+    const w = make();
+    for (const s of w.structures) s.makesUnits = false;
+    const foe = bunkerOf(w, 6);
+    const mine = squad(w, 0, 10, foe.x - 20, foe.y);
+    squad(w, 1, 20, foe.x - 24, foe.y - 14);
+    const ai = new AIController(1, 'normal');
+    w.issue({ t: 'attack', player: 0, units: mine, target: foe.id, isStruct: true });
+    play(w, 8, [ai]);
+    for (const id of mine) w.killUnit(w.units[id], 6);
+    play(w, AI_PARTNER.joinHold * 2, [ai]);
+    const left = foe.hp;
+    play(w, AI_PARTNER.joinHold * 2, [ai]);
+    expect(foe.hp).toBeLessThan(left);
+  });
+
+  it('does not run after a handful of soldiers', () => {
+    const w = make();
+    for (const s of w.structures) s.makesUnits = false;
+    const foe = bunkerOf(w, 6);
+    const mine = squad(w, 0, 24, 60, 175);
+    squad(w, 1, 24, 50, 140);
+    const ai = new AIController(1, 'normal');
+    w.issue({ t: 'attack', player: 0, units: mine.slice(0, AI_PARTNER.joinFrom - 1), target: foe.id, isStruct: true });
+    expect(said(play(w, 8, [ai]), 1)).toEqual([]);
+    // more of them, but still a small part of the army
+    squad(w, 0, 40, 30, 180);
+    w.issue({ t: 'attack', player: 0, units: mine.slice(0, AI_PARTNER.joinFrom + 2), target: foe.id, isStruct: true });
+    expect(said(play(w, 8, [ai]), 1)).toEqual([]);
+  });
+
+  it('saves the rest of its army when an attack is lost, says so, and waits before the next', () => {
+    const w = make();
+    for (const s of w.structures) s.makesUnits = false;
+    const foe = bunkerOf(w, 6);
+    const mine = squad(w, 0, 16, foe.x - 45, foe.y);
+    squad(w, 1, 24, foe.x - 45, foe.y - 12);
+    squad(w, 6, 60, foe.x - 12, foe.y);
+    const ai = new AIController(1, 'normal');
+    w.issue({ t: 'move', player: 0, units: mine, x: foe.x, y: foe.y, attack: true });
+    const got = play(w, 30, [ai]);
+    expect(said(got, 1)).toContain('retreat');
+    const left = w.units.filter((u) => u.alive && u.owner === 1 && u.type !== UT.Builder).length;
+    expect(left).toBeGreaterThan(3);
+    expect(armyAt(w, 1, foe.x, foe.y)).toBeGreaterThan(60);
+    // the player sends in new soldiers right away
+    const more = squad(w, 0, 16, foe.x - 60, foe.y);
+    w.issue({ t: 'move', player: 0, units: more, x: foe.x, y: foe.y, attack: true });
+    expect(said(play(w, 5, [ai]), 1)).toEqual([]);
   });
 
   it('comes to defend and stays for a while', () => {
