@@ -112,7 +112,7 @@ export const STEPS: StepDef[] = [
   {
     id: 'attack',
     chapter: 'Fight',
-    text: 'Enemies! Press {A}, then {LMB} left-click near them. Your units fight everything on the way.',
+    text: 'Enemies! Press {A}, then {LMB} left-click near them. Your soldiers fight everything on the way.',
     army: 'Press {A} first, then {LMB} left-click.',
     nudge: (c) => selectArmyFirst(c) ?? (c.acted('move') ? 'That only walks there. Press {A} first, then {LMB} left-click, and they shoot on the way.' : null),
     enter: (c) => {
@@ -178,10 +178,10 @@ export const STEPS: StepDef[] = [
   {
     id: 'upgrade',
     chapter: 'Grow',
-    text: 'Your <b>minerals</b> are at the top right. Spend some: press {4} for the upgrades, then {W} for stronger weapons.',
+    text: 'Your <b>minerals</b> are at the top right. Spend some: press {4} for the upgrades, then {W} for more damage.',
     tasks: [
       { label: '{4} Upgrades', done: (c) => c.host.upgradesOpen() || c.saw('upgrade') },
-      { label: '{W} Weapons', done: (c) => c.saw('upgrade') },
+      { label: '{W} Damage', done: (c) => c.saw('upgrade') },
     ],
     enter: (c) => {
       const cost = c.world.upgradeCostFor(c.tw.human, 'weapons');

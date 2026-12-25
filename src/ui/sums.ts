@@ -10,21 +10,23 @@ interface Line {
   digits: number;
 }
 
-const line = (id: string, label: string, icon: IconName, step: number, digits = 0): Line => ({ id, label, icon, step, digits });
+/** The name on its button. The heading above the list says already whose it is. */
+const word = (id: string): string => UPGRADES.find((d) => d.id === id)!.name.replace('Base ', '').toLowerCase();
+const line = (id: string, icon: IconName, step: number, digits = 0): Line => ({ id, label: word(id), icon, step, digits });
 
 /** What the levels of the upgrades add up to, in the order of their buttons. */
 export const SUMS = {
-  infantry: [
-    line('armor', 'armor', 'armor', E.armor),
-    line('weapons', 'damage', 'weapons', E.weapons),
-    line('range', 'range', 'range', E.range / U, 1),
-    line('regen', 'healing', 'regen', E.regen, 1),
-    line('speed', 'speed', 'speed', E.speed / U, 1),
+  soldiers: [
+    line('armor', 'armor', E.armor),
+    line('weapons', 'weapons', E.weapons),
+    line('range', 'range', E.range / U, 1),
+    line('regen', 'regen', E.regen, 1),
+    line('speed', 'speed', E.speed / U, 1),
   ],
-  buildings: [
-    line('structArmor', 'armor', 'armor', E.structArmor),
-    line('structRegen', 'repair', 'regen', E.structRegen),
-    line('capacity', 'gunners', 'capacity', E.capacity),
+  base: [
+    line('structArmor', 'armor', E.structArmor),
+    line('structRegen', 'regen', E.structRegen),
+    line('capacity', 'capacity', E.capacity),
   ],
 } satisfies Record<string, Line[]>;
 

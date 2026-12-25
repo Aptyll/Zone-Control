@@ -322,7 +322,7 @@ export class FightWatch {
     const byUpgrades = worth(w, them, own(them.type, them.elite));
     const byElite = worth(w, own(them.type, them.elite), own(them.type, mine.elite));
     const byKind = worth(w, own(them.type, mine.elite), mine);
-    if (byUpgrades > byElite && byUpgrades > byKind) return ['upgrades', stronger('Upgrade your weapons: {upgrades}, {up-weapons}.'), by];
+    if (byUpgrades > byElite && byUpgrades > byKind) return ['upgrades', stronger('Upgrade your damage: {upgrades}, {up-weapons}.'), by];
     if (byKind > byElite) return ['kind', stronger(`Build next on a <b>${UNIT_STATS[them.type].name}</b> tile.`), by];
     return ['elite', stronger(w.players[this.me].bunkerCount < STRUCT_ORDERS.elite.needBunkers ? 'With two bunkers, one can be elite.' : 'Make a bunker elite: {bunkers}, {elite}.'), by];
   }
@@ -340,7 +340,7 @@ export function matchLesson(w: World, me: number, won: boolean, easy: boolean, n
   const reason = p.eliminatedTick >= 0 && last ? `${name(last.lastKiller)} destroyed your last bunker at ${fmtTime(p.eliminatedTick * w.time / Math.max(1, w.tick))}.` : '';
   const bought = levels(w, me);
   let advice = 'Pick your moment: attack a team while it is busy fighting someone else.';
-  if (bought < COACH.fewUpgrades) advice = `You bought ${bought || 'no'} soldier upgrade${bought === 1 ? '' : 's'}. The first levels cost only 25 to 100 and help every soldier: press {upgrades}, then start with Weapons and Armor.`;
+  if (bought < COACH.fewUpgrades) advice = `You bought ${bought || 'no'} soldier upgrade${bought === 1 ? '' : 's'}. The first levels cost only 25 to 100 and help every soldier: press {upgrades}, then start with Damage and Armor.`;
   else if (s.bunkersBuilt <= 1) advice = 'You never built a second bunker. Save 1,000 minerals, then press {builder} and {build0}: more bunkers mean more soldiers, and one more life.';
   else if (s.losses > s.kills * 2) advice = `You lost ${s.losses} soldiers for ${s.kills} kills. Gather a full army before you attack, and use {attack} so they shoot on the way.`;
   return { reason, advice };

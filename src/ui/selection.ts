@@ -73,15 +73,19 @@ const numbersOf = (type: UnitType) => [
   stat('healing', 'healing', 'Health it gets back every second, from upgrades'),
 ].join('');
 
-/** The signs of who a soldier is good and bad against, or of what a Builder repairs. */
+/** Who a soldier is good and bad against, or what a Builder repairs: in words, and in signs where there is no room for those. */
 function versus(type: UnitType): string {
-  const signs = (kind: string, words: string, why: string, icons: IconName[]) => (icons.length ? `<span class="${kind}" ${tip(why)}>${words}${icons.map((i) => icon(i)).join('')}</span>` : '');
-  const { good, buildings, weak } = matchups(type);
+  const line = (kind: string, lead: string, whom: string[], signs: IconName[], why: string) =>
+    (whom.length ? `<span class="${kind}" ${tip(why)}>${lead}<em>${whom.join(', ')}</em>${signs.map((i) => icon(i)).join('')}</span>` : '');
   const names = (types: UnitType[]) => types.map((t) => UNIT_STATS[t].plural);
-  const list = type === UT.Builder ? signs('', 'Repairs', 'Right-click a building or a Howitzer of your team to repair it', ['bunker', 'howitzer'])
-    : signs('good', 'Good vs', `Its shots do extra damage to ${[...names(good), ...(buildings ? ['buildings'] : [])].join(', ')}`, [...good.map((t) => UNIT_ICONS[t]), ...(buildings ? ['bunker' as const] : [])])
-      + (type === UT.Howitzer ? '' : signs('weak', 'Weak vs', `${names(weak).join(', ')} do extra damage to it`, weak.map((t) => UNIT_ICONS[t])));
-  return `<span class="versus">${list}</span>`;
+  const signs = (types: UnitType[]) => types.map((t) => UNIT_ICONS[t]);
+  const { good, buildings, weak } = matchups(type);
+  const foes = [...names(good), ...(buildings ? ['buildings'] : [])];
+  const lines = type === UT.Builder
+    ? line('', 'Repairs', ['buildings', 'Howitzers'], ['bunker', 'howitzer'], 'Right-click a building or a Howitzer of your team to repair it')
+    : line('good', 'Good vs', good.length > 2 ? ['everything'] : foes, [...signs(good), ...(buildings ? ['bunker' as const] : [])], `Its shots do extra damage to ${foes.join(', ')}`)
+      + (type === UT.Howitzer ? '' : line('weak', 'Weak vs', names(weak), signs(weak), `${names(weak).join(', ')} do extra damage to it`));
+  return `<span class="versus">${lines}</span>`;
 }
 
 /**
@@ -326,9 +330,9 @@ export class SelectionPanel {
     const list = (lines: ReadonlyArray<(typeof SUMS)[keyof typeof SUMS][number]>) =>
       lines.map(({ id, icon: name, label }) => `<span class="sum" data-sum="${id}"><em>${icon(name)}${label}</em><b></b></span>`).join('');
     this.show('upgrades', p.id, () =>
-      `<div class="sums slab"><span class="still" data-face="${UT.Trooper}"></span><b class="sel-name">Infantry</b><div class="sum-list">${list(SUMS.infantry)}</div></div>
-      <div class="sums slab">${place('still', { picture: 'bunker', ring: RING_SPAWN.indexOf(UT.Trooper) })}<b class="sel-name">Buildings</b><div class="sum-list">${list(SUMS.buildings)}</div></div>`);
-    for (const line of [...SUMS.infantry, ...SUMS.buildings]) {
+      `<div class="sums slab"><span class="still" data-face="${UT.Trooper}"></span><b class="sel-name">Soldiers</b><div class="sum-list">${list(SUMS.soldiers)}</div></div>
+      <div class="sums slab">${place('still', { picture: 'bunker', ring: RING_SPAWN.indexOf(UT.Trooper) })}<b class="sel-name">Base</b><div class="sum-list">${list(SUMS.base)}</div></div>`);
+    for (const line of [...SUMS.soldiers, ...SUMS.base]) {
       const e = this.one(`[data-sum="${line.id}"]`)!;
       const level = p.level(line.id);
       const next = pointed === line.id && hasNext(line.id, level);
@@ -394,10 +398,11 @@ export class SelectionPanel {
     this.show(`buildings ${all.map((s) => `${s.id}${s.elite}`)}`, all[0].owner, () => all.map((s) => {
       const unit = RING_SPAWN[s.ring];
       const bunker = s.type === ST.Bunker;
-      const name = elite(s, bunker ? UNIT_STATS[unit].name : STRUCT_STATS[s.type].name);
-      const kind = bunker ? ' bunker' : ''; // the picture says that too, so it goes first where room is short
-      return `<div class="pick post slab" role="button" data-struct="${s.id}" ${tip(cardHead(name + kind) + (bunker ? `${RING_NAMES[s.ring]}: makes ${UNIT_STATS[unit].plural}` : STRUCT_STATS[s.type].blurb) + PICK.replace('these', 'this one').replace('them', 'it'))}>
-        ${place('portrait', looks(s))}<span class="pick-name"><span class="name">${rows < 2 ? (bunker ? elite(s, UNIT_STATS[unit].plural) : name) : (bunker ? UNIT_STATS[unit].plural : shortName(s.type)) + (s.elite ? icon('elite') : '')}</span><small></small></span><span class="hp"></span><div class="bar"><i></i></div></div>`;
+      const name = bunker ? `${UNIT_STATS[unit].name} bunker` : STRUCT_STATS[s.type].name;
+      // what tells them apart leads. All of them are bunkers, and the picture says so too, so that word is small and goes first where room is short
+      const short = bunker ? `${UNIT_STATS[unit].name}<i>bunker</i>` : rows < 2 ? name : shortName(s.type);
+      return `<div class="pick post slab" role="button" data-struct="${s.id}" ${tip(cardHead(elite(s, name)) + (bunker ? `${RING_NAMES[s.ring]}: makes ${UNIT_STATS[unit].plural}` : STRUCT_STATS[s.type].blurb) + PICK.replace('these', 'this one').replace('them', 'it'))}>
+        ${place('portrait', looks(s))}<span class="pick-name"><span class="name">${short}${s.elite ? icon('elite') : ''}</span><small></small></span><span class="hp"></span><div class="bar"><i></i></div></div>`;
     }).join(''), rows, perTab);
     for (const s of all) {
       const e = this.one(`[data-struct="${s.id}"]`)!;

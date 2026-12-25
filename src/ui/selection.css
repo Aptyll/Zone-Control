@@ -59,11 +59,12 @@
 .pick-name small { font-weight: 600; font-size: var(--small); color: var(--muted); }
 .crew .pick-name { right: 4px; }
 /* how many of them are elite, a star alone for all */
-.crew .pick-name small { display: flex; align-items: center; gap: 2px; font-weight: 700; color: #c6cfda; }
-.crew .pick-name small:empty { display: none; }
-.pick-name small .icon { width: 14px; height: 14px; }
+.crew .pick-name small, .one > .sel-who > .name + small { display: flex; align-items: center; gap: 2px; font-weight: 700; color: #c6cfda; }
+:is(.pick-name, .sel-who) small:empty { display: none; }
+:is(.pick-name, .sel-who) small .icon { width: 14px; height: 14px; }
 .pick .name { overflow: hidden; text-overflow: ellipsis; }
 .pick .name .icon { display: inline-block; width: 14px; height: 14px; margin-left: 4px; vertical-align: -2px; }
+.pick .name i { margin-left: 5px; font: 600 var(--small)/1 var(--font); color: var(--muted); }
 .pick .bar { position: absolute; left: var(--words); right: 14px; top: 62px; height: 3px; border: 0; }
 .crew .bar { display: none; }
 .roster { position: absolute; left: var(--words); top: 44px; width: calc(100% - var(--words) - 10px); height: 74px; }
@@ -78,6 +79,7 @@
   .crew > .portrait > canvas { width: max(222px, 100cqw) !important; height: auto !important; margin: 0; }
   .pick .pick-name { display: flex; gap: 6px; left: var(--half); right: var(--half); top: auto; bottom: var(--half); height: 48px; padding: 15px 8px 0 10px; line-height: 26px; background: linear-gradient(transparent, #14171be6 50%); }
   .pick .name { font-size: 16px; font-weight: 600; }
+  .post .pick-name:has(small:not(:empty)) i { display: none; }
   .pick .bar { display: block; left: var(--half); right: var(--half); top: auto; bottom: var(--half); }
   .pick .bar[data-level='full'], .roster, .pick .hp { display: none; }
 }
@@ -92,6 +94,7 @@
 .rows .pick > .portrait { --soft: 24px; width: 76px; right: auto; padding-right: 10px; mask: linear-gradient(90deg, #000 calc(100% - var(--soft)), transparent); }
 .rows .pick-name { display: grid; left: 72px; right: 6px; top: 11px; bottom: auto; height: auto; padding: 0; line-height: 17px; background: none; }
 .rows .pick .name { font-size: var(--small); }
+.rows .pick .name i { display: none; }
 .rows .pick .bar { left: 72px; right: 10px; top: auto; bottom: 11px; }
 /* no room for words */
 .tight .pick > .portrait { width: auto; right: var(--half); padding: 0; mask: none; }
@@ -110,9 +113,12 @@
 .sel-who small, .record { font: 600 var(--small)/28px var(--font); color: var(--muted); }
 .sel-who small { color: var(--ink); }
 :is(.sel-who, .names) > :empty { display: none; }
-.versus { margin-left: auto; display: flex; gap: 14px; font: 600 var(--small)/28px var(--font); }
-.versus > span { display: flex; align-items: center; gap: 4px; color: var(--muted); }
-.versus .icon { width: 17px; height: 17px; color: #c6cfda; }
+/* one line stands on the line of the name. Two share its height, the lists one below the other */
+.versus { margin-left: auto; flex: none; display: grid; grid-template-columns: auto auto; column-gap: 6px; font: 600 var(--small)/28px var(--font); }
+.versus:has(> :nth-child(2)) { align-self: center; line-height: 15px; }
+.versus > span { display: grid; grid-template-columns: subgrid; grid-column: span 2; color: var(--muted); }
+.versus em { font-style: normal; color: #c6cfda; }
+.versus .icon { display: none; width: 17px; height: 17px; color: #c6cfda; }
 .versus > .good { color: #9cc27a; }
 .versus > .weak { color: #e08a7c; }
 .sel-how { top: 38px; line-height: 20px; }
@@ -146,8 +152,10 @@
 /* the smallest windows, and a large interface: only what matters most */
 @container one (max-width: 480px) {
   .one > .roster, .sel-who, .sel-how, .one > .bar, .numbers { margin-right: -6px; }
-  .versus { gap: 6px; }
-  .versus > span { gap: 1px; font-size: 0; }
+  .versus { display: flex; align-self: center; gap: 6px; }
+  .versus > span { display: flex; align-items: center; gap: 1px; font-size: 0; }
+  .versus em { display: none; }
+  .versus .icon { display: block; }
   .versus > .good::before { content: '+'; font-size: 16px; }
   .versus > .weak::before { content: '−'; font-size: 16px; }
   .sel-how { gap: 8px; }

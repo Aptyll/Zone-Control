@@ -32,7 +32,7 @@ type Row = World['players'][number];
 /** The columns of the table, in the order of the original's team panel. */
 const COLUMNS: Array<{ id: string; icon: string; tip: string; of: (p: Row, w: World) => number | string; gap?: boolean }> = [
   { id: 'armor', icon: icon('armor'), tip: 'Armor of the soldiers', of: (p) => p.level('armor') },
-  { id: 'weapons', icon: icon('weapons'), tip: 'Weapons', of: (p) => p.level('weapons') },
+  { id: 'weapons', icon: icon('weapons'), tip: 'Damage', of: (p) => p.level('weapons') },
   { id: 'range', icon: icon('range'), tip: 'Range', of: (p) => p.level('range') },
   { id: 'regen', icon: icon('regen'), tip: 'Healing', of: (p) => p.level('regen') },
   { id: 'speed', icon: icon('speed'), tip: 'Speed', of: (p) => p.level('speed') },
