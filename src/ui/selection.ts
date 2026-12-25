@@ -74,12 +74,14 @@ export class SelectionPanel {
   }
 
   /** Builds the panel for `key`, unless it already shows that. */
-  private show(key: string, html: () => string): void {
+  private show(what: string, html: () => string): void {
+    const owner = this.g.focus; // a partner's, when they share control
+    const key = `${owner} ${what}`;
     if (key === this.built) return;
     this.built = key;
     this.body.innerHTML = html();
     this.fillIcons(this.body);
-    const color = TEAM[this.g.human];
+    const color = TEAM[owner];
     for (const e of this.find('[data-face]')) e.prepend(portrait(+e.dataset.face! as UnitType, color, FACE));
     for (const e of this.find('[data-mark]')) e.append(this.mark(+e.dataset.mark! as UnitType, 20, '#c6cfda'));
   }
@@ -145,7 +147,7 @@ export class SelectionPanel {
     this.show(`unit ${u.id} ${u.type}`, () =>
       `<span class="portrait" data-face="${u.type}" data-tip="${UNIT_STATS[u.type].blurb}"></span>${STATE}${this.facts(u.type)}`);
     const site = u.type === UT.Builder && u.buildSite >= 0 ? w.structures[u.buildSite] : null;
-    this.state(elite(u, UNIT_STATS[u.type].name), u.hp, max, {
+    this.state(this.whose(u.owner) + elite(u, UNIT_STATS[u.type].name), u.hp, max, {
       line: u.type === UT.Builder ? builderStatus(u, site) : u.type === UT.Howitzer ? howitzerStatus(u) : soldierStatus(u, w.tick),
       share: site && site.progress, warn: u.type === UT.Builder && u.order === Order.Idle,
     });
@@ -197,7 +199,7 @@ export class SelectionPanel {
     const bunker = s.type === ST.Bunker;
     this.show(`building ${s.id}`, () =>
       `<span class="portrait"${bunker ? ` data-face="${RING_SPAWN[s.ring]}"` : ''}>${bunker ? '' : icon(STRUCT_ICONS[s.type])}</span>${STATE}${bunker ? '<div class="inside" data-tip="Soldiers inside shoot out and cannot be hit. Select some and right-click the bunker."><span class="sel-seats"></span><span class="seat-text"></span></div>' : ''}`);
-    this.state(elite(s, STRUCT_STATS[s.type].name), s.hp, s.maxHp, this.work(s));
+    this.state(this.whose(s.owner) + elite(s, STRUCT_STATS[s.type].name), s.hp, s.maxHp, this.work(s));
     if (!bunker) return;
     const room = w.garrisonCapacity(s.owner);
     const inside = w.garrisonOf(s);
@@ -252,6 +254,11 @@ export class SelectionPanel {
   }
 
   // ------------------------------------------------------------------ shared parts
+
+  /** The name in front of something that belongs to a partner who shares control. */
+  private whose(owner: number): string {
+    return this.g.mine(owner) ? '' : `${this.g.playerName(owner)}'s `;
+  }
 
   /** Health and current work of the one thing that is selected. */
   private state(name: string, hp: number, max: number, { line, share, warn }: Work): void {

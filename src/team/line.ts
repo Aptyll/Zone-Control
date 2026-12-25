@@ -2,6 +2,7 @@ import { TRADE, UPGRADES, UT } from '../config';
 import type { Game } from '../game';
 import { TEAM } from '../render/palette';
 import type { World } from '../sim/world';
+import { escapeHtml } from '../ui/format';
 import { RESOURCE_ICONS } from '../ui/icons';
 import { text } from '../ui/parts';
 import { Calm, activityOf, type Activity } from './activity';
@@ -48,14 +49,12 @@ export class PartnerLine {
     text(root.querySelector('b'), this.name());
     text(root.querySelector('.mate-army i'), String(soldiers(w, partner)));
     const words = !now ? '' : now.kind === 'threat' ? 'Bunker under attack' : now.kind === 'help' ? 'Coming to you'
-      : `${now.kind === 'attack' ? 'Attacking' : 'Fighting'} <i style="color:${TEAM[now.enemy]}">${escape(g.playerName(now.enemy))}</i>`;
+      : `${now.kind === 'attack' ? 'Attacking' : 'Fighting'} <i style="color:${TEAM[now.enemy]}">${escapeHtml(g.playerName(now.enemy))}</i>`;
     // the words stay while the line fades out
     if (now && this.does.dataset.is !== words) this.does.innerHTML = this.does.dataset.is = words;
     this.does.classList.toggle('none', !now);
   }
 }
-
-const escape = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 const soldiers = (w: World, player: number) => w.units.filter((u) => u.alive && u.owner === player && u.type !== UT.Builder && u.type !== UT.Howitzer).length;
 
@@ -81,7 +80,7 @@ export function teamCard(g: Game, partner: number, name: string): string {
     ...UPGRADES.filter((u) => u.maxLevel > 1).map((u): [string, number, number] => [u.name, both[0].level(u.id), both[1].level(u.id)]),
     ['Soldiers lost', both[0].stats.losses, both[1].stats.losses],
   ];
-  const head = both.map((p) => `<th style="color:${TEAM[p.id]}">${p.id === g.human ? 'You' : escape(name)}</th>`).join('');
+  const head = both.map((p) => `<th style="color:${TEAM[p.id]}">${p.id === g.human ? 'You' : escapeHtml(name)}</th>`).join('');
   return `<table class="team-card"><tr><th></th>${head}</tr>${rows.filter(([, a, b]) => a || b).map(([label, a, b]) =>
-    `<tr><td>${label}</td><td>${a}</td><td>${b}</td></tr>`).join('')}</table><span class="muted">Click to look there</span>`;
+    `<tr><td>${label}</td><td>${a}</td><td>${b}</td></tr>`).join('')}</table>${w.shares(partner, g.human) ? '<div>Shares control: you can command their army</div>' : ''}<span class="muted">Click to look there</span>`;
 }

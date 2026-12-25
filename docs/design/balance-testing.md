@@ -10,15 +10,17 @@ This doc is the method for using that runner to make balance decisions with evid
 
 ### 1. Duels (fast, run on every combat change)
 
-`npx tsx tools/duel.ts` puts small armies into an empty arena without computer players and prints three tables in about 20 seconds. `--only matchups --size 40 --seeds 40` picks one table, the number of soldiers per side and the number of fights. Every seed is fought from both ends of the field. Other setups (upgrades, elite soldiers, Howitzers) go through `duel()` in the same file.
+`npx tsx tools/duel.ts` puts small armies into an empty arena without computer players and prints three tables in about 20 seconds. `--only matchups --size 40 --seeds 40` picks one table, the number of soldiers per side and the number of fights. Every seed is fought from both ends of the field, with its own small differences in how the soldiers stand. Other setups (upgrades, elite soldiers, Howitzers) go through `duel()` in the same file.
 
 | Table | What it shows | Healthy |
 | --- | --- | --- |
-| Even fights | Same type, same number, both attack-move | The left side wins about half: 39% to 61% over 80 fights is noise. "Enemy in range, not shooting" stays near 0%. |
-| Waiting against coming | Soldiers on Hold or idle against the same number that attack-moves | Idle soldiers win, because they stand still and shoot first. Soldiers on Hold shoot back from the first second, but lose in the open: nobody behind the front row may step forward. |
-| Type against type | How often each type beats each other one, and its health left | The type from the ring closer to the center wins with 40% to 70% left |
+| Even fights | Same type, same number, both attack-move | The left side wins about half: 34% to 66% over 40 fights is noise, 45% to 55% over 400. Only Brutes waste shots. "Enemy in range, not shooting" stays near 0%. |
+| Waiting against coming | Soldiers on Hold or idle against the same number that attack-moves | Idle soldiers and attackers win about equally often. Soldiers on Hold shoot back from the first second, but lose in the open: nobody behind the front row may step forward. |
+| Type against type | How often each type beats each other one, and its health left | The type from the ring closer to the center wins with 40% to 75% left |
 
-**[Measured]** 2026-12-25, 20 against 20, 20 fights each: Raiders beat Troopers with 43% of their health left, Brutes beat Troopers with 50% and Raiders with 69%, Snipers beat Troopers with 67%, Raiders with 69% and Brutes with 54%. The winner won every time.
+**[Measured]** 2026-12-25, 20 against 20, 40 fights each: Raiders beat Troopers with 46% of their health left, Brutes beat Troopers with 53% and Raiders with 71%, Snipers beat Troopers with 71%, Raiders with 71% and Brutes with 54%. The winner won every time.
+
+Fights must not all begin on the same tick: units walk in an order that turns around every tick, and whoever sees the other a tick earlier shoots first and wins 60% to 70% of even fights. `duel()` waits a random moment, so this evens out.
 
 ### 2. Full matches (slower, run on any economy, AI, or pacing change)
 

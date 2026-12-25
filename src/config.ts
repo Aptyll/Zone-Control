@@ -23,7 +23,7 @@ export const MAP = {
   bayTiles: 1,
   // A bunker must sit entirely inside one tile, so its unit type is never ambiguous.
   bunkerWithinTile: true,
-  flowCell: 2, // flow field and pathing grid cell size
+  lookupCell: 2, // buildings and rocks are found by the square of this size they are in
   fogCell: 2, // fog of war grid cell size
   hashCell: 6, // spatial hash cell size for units
   seed: 1337,
@@ -70,7 +70,7 @@ export interface UnitStats {
   supply: number;
   armor: number; // flat damage removed from every shot
   sight: number;
-  projectileSpeed: number;
+  projectileSpeed: number; // 0: hits the moment it is fired
   splash: number; // splash radius (0 = single target)
   blurb: string;
 }
@@ -79,13 +79,13 @@ export const UNIT_STATS: UnitStats[] = [
   {
     name: 'Trooper', plural: 'Troopers', hp: 200, cls: 'light', damage: 30, bonusLight: 0, bonusArmored: 0, shots: 1,
     range: 4.6 * U, speed: 2 * U, cooldown: 0.86, radius: 0.375 * U, bounty: 5, supply: 1, armor: 0, sight: 9 * U,
-    projectileSpeed: 110, splash: 0,
+    projectileSpeed: 0, splash: 0,
     blurb: 'Steady rifle infantry from outer ring bunkers.',
   },
   {
     name: 'Raider', plural: 'Raiders', hp: 250, cls: 'light', damage: 14, bonusLight: 7, bonusArmored: 0, shots: 2,
     range: 4.3 * U, speed: 2.5 * U, cooldown: 1.1, radius: 0.375 * U, bounty: 10, supply: 1, armor: 0, sight: 9 * U,
-    projectileSpeed: 110, splash: 0,
+    projectileSpeed: 0, splash: 0,
     blurb: 'Fast. Strong against Troopers and other Raiders. Throws charges at buildings.',
   },
   {
@@ -97,7 +97,7 @@ export const UNIT_STATS: UnitStats[] = [
   {
     name: 'Sniper', plural: 'Snipers', hp: 325, cls: 'none', damage: 50, bonusLight: 10, bonusArmored: 10, shots: 1,
     range: 5.2 * U, speed: 2.25 * U, cooldown: 1.5, radius: 0.375 * U, bounty: 15, supply: 1, armor: 0, sight: 11 * U,
-    projectileSpeed: 160, splash: 0,
+    projectileSpeed: 0, splash: 0,
     blurb: 'The best infantry: longest range and no weakness.',
   },
   {
@@ -129,7 +129,7 @@ export function statsOf(type: UnitType, elite: boolean): UnitStats {
 }
 
 /** Raiders swap their pistols for charges against buildings. */
-export const RAIDER_CHARGE = { damage: 125, eliteDamage: 150, cooldown: 1.95 };
+export const RAIDER_CHARGE = { damage: 125, eliteDamage: 150, cooldown: 1.95, projectileSpeed: 110 };
 
 // Which unit each ring's bunkers spawn (index = ring).
 export const RING_SPAWN: UnitType[] = [UT.Trooper, UT.Raider, UT.Brute, UT.Sniper];
@@ -162,7 +162,12 @@ export const GROUP = {
   shiftSteps: 8,
   minShift: 1, // a shorter step does not help; then the goal moves back toward the group
   backShift: 4,
-  wallGap: 0.9, // world units a straight walk keeps from walls
+  wallGap: 0.3, // world units between a soldier's place and a wall
+  squeeze: 0.1, // a way may lead this much closer past a wall than a unit can really stand
+  rim: 0.05, // and it turns this far from where a unit touches the corner
+  cornerSteps: 8, // how far outside it looks for room when somebody stands at a corner, in steps of a unit's radius along x and y
+  shareWay: 2, // units whose targets are about this close together share one way
+  keepWays: 64, // ways to different goals that are remembered, for units of each size
   passBy: 1.5, // close enough to a stop that is not the last one
   giveUp: 1, // seconds: a soldier that moved less than this share of the way it could have, with others standing all the way to its place, stops
   progress: 0.25,
@@ -186,7 +191,7 @@ export const SIEGE = {
   hullTurnRate: 2.6, // radians per second
   minTurnSpeed: 0.12, // share of full speed kept while the hull still has to swing around
   turretX: -0.42, // turret pivot along the hull axis, world units (matches the model)
-  /** Deployed shells hit the moment they are fired, like the original. */
+  /** Shells hit the moment they are fired, like the original. If not, the speeds and arcs below count. */
   instantShells: true,
   aimTolerance: 0.05, // the gun fires once it points this close to the target, radians
   mobile: { damage: 420, bonusMech: 0, range: 8 * U, minRange: 0, cooldown: 1.25, splash: 0, projectileSpeed: 90, turretRate: 5, muzzle: 2.1, muzzleHeight: 1.6, arc: 0 },

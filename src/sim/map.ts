@@ -1,4 +1,5 @@
 import { MAP, MODES, START, TILE, type Mode } from '../config';
+import type { Block } from './ways';
 
 export interface Rock {
   x: number;
@@ -101,9 +102,8 @@ const ROCK_BLOBS: Array<Array<[number, number, number]>> = [
 
 export interface MapData {
   rocks: Rock[];
-  /** Static blocked flow cells (rocks, watchtower base). */
-  staticBlocked: Uint8Array;
-  flowW: number;
+  /** What is in everybody's way from the start: the corner bays, the watchtower and rocks. */
+  blocks: Block[];
   center: number;
 }
 
@@ -116,30 +116,10 @@ export function buildMap(): MapData {
       for (const [x, y] of mirror8(dx, dy)) rocks.push({ x, y, r });
     }
   }
-  const flowW = Math.ceil(MAP.size / MAP.flowCell);
-  const staticBlocked = new Uint8Array(flowW * flowW);
-  const cs = MAP.flowCell;
-  const blockers: Rock[] = [...rocks, { x: C, y: C, r: WATCHTOWER_RADIUS }];
-  for (let cy = 0; cy < flowW; cy++) {
-    for (let cx = 0; cx < flowW; cx++) {
-      const px = (cx + 0.5) * cs;
-      const py = (cy + 0.5) * cs;
-      if (bayAt(px, py) >= 0) {
-        staticBlocked[cy * flowW + cx] = 1;
-        continue;
-      }
-      for (const b of blockers) {
-        const dx = px - b.x;
-        const dy = py - b.y;
-        const rr = b.r + cs * 0.35;
-        if (dx * dx + dy * dy < rr * rr) {
-          staticBlocked[cy * flowW + cx] = 1;
-          break;
-        }
-      }
-    }
-  }
-  return { rocks, staticBlocked, flowW, center: C };
+  const bays = [0, 1, 2, 3].map(bayRect).filter(([x0, , x1]) => x1 > x0);
+  const blocks: Block[] = bays.map(([x0, y0, x1, y1]) => ({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, halfX: (x1 - x0) / 2, halfY: (y1 - y0) / 2 }));
+  for (const r of [...rocks, { x: C, y: C, r: WATCHTOWER_RADIUS }]) blocks.push({ x: r.x, y: r.y, halfX: r.r, halfY: r.r });
+  return { rocks, blocks, center: C };
 }
 
 /**

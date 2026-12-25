@@ -286,7 +286,7 @@ export class ThreeView implements WorldView {
       this.nuke.blast(ev.x, ev.y, this.team[ev.owner]);
       return this.kit.ready;
     }
-    const drawn = this.weapons.onEvent(ev, game, this.teamLight);
+    const drawn = this.weapons.onEvent(ev, game, this.teamLight, ev.t === 'hit' ? this.garrison?.muzzle(ev.unit) ?? null : null);
     return this.siege.onEvent(ev, game) || drawn;
   }
 

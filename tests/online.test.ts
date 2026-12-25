@@ -246,6 +246,41 @@ describe('online match', () => {
     expect(back.sim!.world.checksum()).toBe(w.checksum());
   });
 
+  it('lets a partner command the army of somebody who shares control, but not their minerals', () => {
+    const { table, people: [a, b, c] } = started(3);
+    const run = (seconds = 1) => table.run(seconds, () => c.play());
+    run(2);
+    const w = c.sim!.world;
+    const tell = (p: Player, x: number) => {
+      p.order({ t: 'rally', player: 1, x, y: 20 });
+      run();
+      return w.structures.find((s) => s.owner === 1 && s.type === ST.Bunker)!.rallyX;
+    };
+    a.order({ t: 'share', player: 1, on: true }); // nobody decides this for somebody else: a shares with b
+    expect([tell(a, 10), w.players[0].sharing, w.players[1].sharing]).toEqual([-1, true, false]);
+    b.order({ t: 'share', player: 1, on: true });
+    expect([tell(a, 11), tell(b, 12), tell(c, 13)]).toEqual([11, 12, 12]); // the partner, the player, but never an enemy
+    a.order({ t: 'autoRepair', player: 1, on: true });
+    run();
+    expect(w.players[1].autoRepair).toBe(false);
+    b.order({ t: 'share', player: 1, on: false });
+    expect(tell(a, 14)).toBe(12);
+    // somebody leaves: whoever sits there next was not meant
+    b.order({ t: 'share', player: 1, on: true });
+    expect(tell(a, 15)).toBe(15);
+    a.say({ t: 'leave' });
+    run();
+    expect([w.players[0].sharing, w.players[1].sharing, w.players[0].commander]).toEqual([false, false, 1]);
+    const back = new Player(table, 'P0', a.token).join();
+    back.play();
+    back.say({ t: 'ready' });
+    run();
+    expect([w.players[0].commander, tell(back, 16)]).toEqual([0, 15]);
+    expect(back.sim!.world.checksum()).not.toBe(0);
+    back.play();
+    expect(back.sim!.world.checksum()).toBe(w.checksum());
+  });
+
   it('resumes after a short drop with only what was missed', () => {
     const { table, people: [a, b] } = started(2);
     table.run(3, () => b.play());
@@ -463,7 +498,7 @@ describe('what comes in from the network', () => {
       { t: 'move', units: [-1], x: 1, y: 6, attack: true }, { t: 'move', units: 'all', x: 1, y: 6, attack: true },
       { t: 'give', to: 1, amount: -50 }, { t: 'give', to: 1, amount: 0.5 }, { t: 'upgrade', id: '__proto__' },
       { t: 'build', builder: 1, struct: 99, x: 1, y: 1 }, { t: 'structOrder', struct: 1, order: 'win' }, { t: 'rally', x: 1e300, y: 0 },
-      { t: 'signal', kind: 'win', x: 1, y: 1 }, { t: 'signal', x: 1, y: 1 }, { t: 'signal', kind: 'look', x: '1', y: 1 },
+      { t: 'signal', kind: 'win', x: 1, y: 1 }, { t: 'signal', x: 1, y: 1 }, { t: 'signal', kind: 'look', x: '1', y: 1 }, { t: 'share' }, { t: 'share', on: 1 },
     ]) expect(checkOrder(bad, 0), JSON.stringify(bad)).toBeNull();
   });
 

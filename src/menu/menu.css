@@ -98,6 +98,7 @@
 .match-row:hover { background: var(--key-hover); color: #fff; }
 .match-row .icon { width: 20px; height: 20px; color: var(--muted); }
 .match-row span { flex: 1; }
+.match-row i { font-style: normal; font-weight: 600; color: var(--muted); }
 .match-quick { display: flex; gap: 5px; margin-top: 7px; }
 .match-quick .match-row { flex: 1; gap: 8px; padding: 0 10px; font-size: 16px; font-weight: 600; }
 .match-ask { display: flex; gap: 6px; }

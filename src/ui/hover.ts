@@ -2,8 +2,8 @@ import { CONTROLS, CRYSTALS, MAP, NUKE, RING_NAMES, RING_SPAWN, ST, STRUCT_STATS
 import type { Game } from '../game';
 import { structureAt, unitAt } from '../input/pick';
 import { kbd } from '../settings/keys';
-import { uiScale } from '../settings/uiScale';
 import { bayAt, ringAt } from '../sim/map';
+import type { Tooltip } from './tooltip';
 
 /** What the player is pointing at, in one or two short lines, or null for plain ground. */
 export function describeAt(g: Game, x: number, y: number): string | null {
@@ -41,7 +41,7 @@ export class HoverCard {
   private overBoard = false;
   private shown = false;
 
-  constructor(private g: Game, private tooltip: HTMLElement, private enabled: () => boolean) {
+  constructor(private g: Game, private tooltip: Tooltip, private enabled: () => boolean) {
     window.addEventListener('mousemove', (e) => {
       // a resting hand trembles: only a real move starts over
       if (Math.hypot(e.clientX - this.x, e.clientY - this.y) < 4) return;
@@ -58,7 +58,7 @@ export class HoverCard {
   }
 
   private hide(): void {
-    if (this.shown) this.tooltip.classList.add('hidden');
+    if (this.shown) this.tooltip.offBoard();
     this.shown = false;
   }
 
@@ -67,15 +67,7 @@ export class HoverCard {
     if (this.shown || !this.overBoard || this.since < TIPS.hoverDelay || this.g.input.mode.kind !== 'normal' || !this.enabled()) return;
     const cam = this.g.cam;
     const html = describeAt(this.g, cam.wx(this.x), cam.wy(this.y));
-    if (!html) return;
-    this.shown = true;
-    this.tooltip.innerHTML = html;
-    this.tooltip.classList.remove('hidden');
-    const k = uiScale();
-    const x = this.x / k + 18;
-    const y = this.y / k + 18;
-    this.tooltip.style.left = `${Math.min(x, window.innerWidth / k - this.tooltip.offsetWidth - 8)}px`;
-    this.tooltip.style.top = `${Math.min(y, window.innerHeight / k - this.tooltip.offsetHeight - 8)}px`;
+    if (html) this.shown = this.tooltip.onBoard(html, this.x, this.y);
   }
 }
 

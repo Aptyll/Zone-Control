@@ -136,6 +136,27 @@ describe('what the player has reached', () => {
     expect(ids(g).at(-1)).toBe('tutorial');
   });
 
+  it('counts them again for a goal that is new or changed, and when a tab with an older version saved a match', async () => {
+    const b = browser();
+    const g = await b.visit();
+    g.startMilestones();
+    play(g, match({ nukes: 1 }, {}, 'a', 1000));
+    const [stored, stamp] = ['zc-milestones', 'zc-milestones-checked'].map((k) => JSON.parse(b.data[k]));
+    delete stored.nuke;
+    b.data['zc-milestones'] = JSON.stringify(stored);
+    const same = await b.visit();
+    same.startMilestones();
+    expect(same.milestoneReached('nuke')).toBe(false); // it does not read everything at every start
+    b.data['zc-milestones-checked'] = JSON.stringify(stamp.filter((x: string) => x !== findMilestone('nuke')!.goal));
+    const g2 = await b.visit();
+    g2.startMilestones();
+    expect(g2.reachedAt('nuke')).toEqual({ at: 1000, match: 'a' });
+    play(await b.visit(), won({ id: 'b', at: 2000 })); // no startMilestones there, like before there were milestones
+    const g3 = await b.visit();
+    g3.startMilestones();
+    expect(g3.reachedAt('win')).toEqual({ at: 2000, match: 'b' });
+  });
+
   it('stays when the match is gone, and comes with a match that was left first and finished later', async () => {
     const b = browser();
     const g = await b.visit();

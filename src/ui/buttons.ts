@@ -1,0 +1,126 @@
+import type { Game } from '../game';
+import { TEAM } from '../render/palette';
+import { keyLabel } from '../settings/keys';
+import type { CardView, Cell } from './card';
+import { cardIcon, icon } from './icons';
+import { markup, text } from './parts';
+import { picture, type PictureName } from './portraits';
+import './buttons.css';
+
+const COLUMNS = 5;
+/** The grid, and above it the buttons that only the upgrades have. */
+const GRID = 15;
+const EXTRAS = 2;
+/** Side of a picture, in HUD pixels: a little wider than a button, so its edges never show. */
+const PICTURE = 78;
+/** How far a picture is pushed up, so that its subject stands above the name. What fills its picture up to the upper edge stays where it is. */
+const PUSH: Partial<Record<PictureName, number>> = { bunker: 15, elite: 15, depot: 15, shield: 13, turret: 14, howitzer: 11 };
+/** What marks.ts puts on a button that was just pressed. */
+const MARKS = ['pressed', 'flash-ok', 'flash-bad'];
+
+/** What a press does is in card.ts. */
+interface Presses {
+  press: (c: Cell) => void;
+  /** Right-click: switch automatic use on or off. */
+  auto: (c: Cell) => void;
+  /** Whose upgrades to show, for a player who commands two armies. */
+  whose: (player: number) => void;
+}
+
+const price = (c: Cell) => (c.cost === undefined ? '' : `<i class="gem"></i>${c.cost}`);
+const keyOf = (c: Cell) => (c.mouse ? icon('rightClick') : keyLabel(c.bound ?? c.key));
+
+function tip(c: Cell): string {
+  const words = c.blocked ? c.tip.replace(`${c.blocked}.`, '') : c.tip; // the reason gets a line of its own
+  const extra = [c.blocked && `<span class="why">${c.blocked}</span>`, c.auto?.on && '<span class="on">Automatic is on</span>'].filter(Boolean);
+  return `<div class="tip-head"><b>${c.title ?? c.label}</b><kbd>${keyOf(c)}</kbd><em>${price(c)}</em></div>${[words, ...extra].join('<br>')}`;
+}
+
+/** One button. It keeps its elements for the whole match and only changes what is different, so a click never lands on a replaced one. */
+class Square {
+  cell: Cell | undefined;
+  private is = '';
+  private look = '';
+
+  constructor(readonly e: HTMLElement) {
+    e.innerHTML = '<span class="cmd-face"></span><span class="cmd-wait"></span><kbd></kbd><u></u><span class="cmd-name"></span><em></em>';
+  }
+
+  draw(view: CardView, c: Cell | undefined, minerals: number, color: string): void {
+    const { e } = this;
+    this.cell = c;
+    const is = c ? `${view} ${c.key}` : '';
+    if (this.is !== is) {
+      this.is = is;
+      e.classList.toggle('hidden', !c);
+      e.classList.remove(...MARKS); // the order that was here before was pressed, not this one
+      e.dataset.key = c?.key ?? '';
+      e.dataset.up = c?.id ?? '';
+    }
+    if (!c) return;
+    const states = {
+      blocked: !!c.blocked, poor: !c.blocked && c.cost !== undefined && minerals < c.cost, danger: c.tone === 'danger', done: c.tone === 'done', waiting: !!c.wait, auto: !!c.auto?.on, aiming: !!c.aiming,
+    };
+    for (const [name, on] of Object.entries(states)) e.classList.toggle(name, on);
+    const [face, wait, key, corner, name, foot] = e.children as HTMLCollectionOf<HTMLElement>;
+    // a building shows itself; an upgrade shows what it does on top of whom it is for
+    const sign = c.picture && !c.id ? '' : cardIcon(view, c.key, c.id);
+    const look = `${c.picture} ${color} ${sign}`;
+    if (this.look !== look) {
+      this.look = look;
+      face.innerHTML = sign;
+      if (c.picture) {
+        const p = picture(c.picture, color, PICTURE);
+        p.style.top = `${-(PUSH[c.picture] ?? 0)}px`;
+        face.prepend(p);
+      }
+    }
+    wait.style.setProperty('--left', `${c.wait ?? 0}turn`);
+    markup(key, keyOf(c));
+    markup(corner, `${c.locked ? icon('lock') : c.auto?.on ? icon('repeat') : ''}${c.level ?? ''}`);
+    text(name, c.label);
+    markup(foot, c.note ?? price(c));
+    const full = tip(c);
+    if (e.dataset.tip !== full) e.dataset.tip = full;
+  }
+}
+
+/** Draws the command card: every order at its fixed place in a grid of five by three, and nothing where there is no order. */
+export class OrderButtons {
+  private squares: Square[];
+  private side: HTMLElement;
+  private question: HTMLElement;
+
+  constructor(private g: Game, private root: HTMLElement, private playerName: (i: number) => string, on: Presses) {
+    const some = (n: number, style: (i: number) => string) => Array.from({ length: n }, (_, i) => `<button class="cmd hidden"${style(i)}></button>`).join('');
+    root.innerHTML = `<div class="cmd-grid">${some(GRID, (i) => ` style="grid-area:${Math.floor(i / COLUMNS) + 1}/${(i % COLUMNS) + 1}"`)}<b class="cmd-ask">Blow it up?</b></div>
+      <div class="cmd-extras">${some(EXTRAS, (i) => ` style="grid-area:1/${COLUMNS - i}"`)}<span class="whose"></span></div>`;
+    this.squares = [...root.querySelectorAll<HTMLElement>('.cmd')].map((e) => new Square(e));
+    this.side = root.querySelector('.whose')!;
+    this.question = root.querySelector('.cmd-ask')!;
+    // on press, not click, like every button of the console
+    root.addEventListener('pointerdown', (e) => {
+      const at = e.target as HTMLElement;
+      const who = at.closest<HTMLElement>('[data-whose]');
+      if (who) return on.whose(Number(who.dataset.whose));
+      const button = at.closest('.cmd');
+      const c = this.squares.find((s) => s.e === button)?.cell;
+      if (!c) return;
+      e.preventDefault();
+      if (e.button !== 2) on.press(c);
+      else if (c.auto) on.auto(c);
+    });
+  }
+
+  update(view: CardView, cells: Cell[]): void {
+    const { g } = this;
+    const { minerals } = g.world.players[g.focus];
+    this.root.dataset.view = view;
+    this.squares.forEach((s, i) => s.draw(view, cells.find((c) => c.slot === i), minerals, TEAM[g.focus]));
+    this.question.classList.toggle('hidden', view !== 'destroy');
+    // two armies, two sets of upgrades: a switch between them
+    const both = view === 'upgrades' ? g.commanded.filter((p) => g.world.players[p].alive) : [];
+    markup(this.side, both.length < 2 ? '' : both.map((p) =>
+      `<button data-whose="${p}" class="${p === g.focus ? 'on' : ''}" data-tip="Upgrades for ${p === g.human ? 'your own' : `${this.playerName(p)}'s`} soldiers and buildings"><i style="background:${TEAM[p]}"></i>${this.playerName(p)}</button>`).join(''));
+  }
+}
