@@ -632,7 +632,7 @@ export class Hud {
     this.el.supply.textContent = `${sum((q) => q.supplyUsed)}/${room}`;
     this.el.supply.style.setProperty('--digits', String(String(room).length));
     this.board.update();
-    this.team.update();
+    this.team.update(since);
     this.renderConsole();
     this.updateTips(since);
     this.hover.update(since);

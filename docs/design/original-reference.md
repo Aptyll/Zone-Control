@@ -187,6 +187,7 @@ Do not add to this list without Noah's OK.
 **Different in ours**
 - The depot's footprint is a square, and the Howitzer's size follows our model.
 - A turret still blocks the small spot it stands on; in the original it has no footprint. Turrets and shield towers are drawn larger than the ground they take.
+- The team panel is one slim line that is only there while the partner does something the player should know, because Noah wants an interface that stays out of sight until it is needed (2026-12-25). The original's list is on the mouse. Saying in words what the partner is doing is [Ours]; he has been told and can veto it.
 
 **Still unconfirmed**
 - Nuke damage in its outer rings, how far soldiers notice each other's fights, the attack times of the elite Brute and elite Raider, a building site's starting health, and whether the sensor tower's range is 22 or 30.
