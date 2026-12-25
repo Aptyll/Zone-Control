@@ -14,6 +14,9 @@ export const SIGNAL_STYLE = {
   /** Its tip stands this far above a building: a share of the building's size, and the health bar. */
   over: { size: 1.35, bar: 10 },
   ink: '#0b0f14',
+  /** On the minimap: a dark badge with a pale sign. */
+  dark: '#12161a',
+  pale: '#eef2f6',
   outline: 'rgba(3, 6, 10, 0.8)',
   text: 17,
   line: 19, // from one line of words to the next
@@ -57,9 +60,10 @@ function octagon(ctx: CanvasRenderingContext2D, x: number, y: number, r: number)
   ctx.closePath();
 }
 
-export function drawBadge(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, kind: SignalKind, color: string): void {
-  octagon(ctx, x, y, r * 1.14);
-  ctx.fillStyle = S.outline;
+/** A bunker roof with the sign of what is asked for. */
+export function drawBadge(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, kind: SignalKind, color: string, edge = S.outline, ink = S.ink): void {
+  octagon(ctx, x, y, r * (edge === S.outline ? 1.14 : 1.22));
+  ctx.fillStyle = edge;
   ctx.fill();
   octagon(ctx, x, y, r);
   ctx.fillStyle = color;
@@ -70,7 +74,7 @@ export function drawBadge(ctx: CanvasRenderingContext2D, x: number, y: number, r
   ctx.translate(x, y);
   ctx.scale(r / 16, r / 16);
   ctx.translate(-12, -12);
-  ctx.fillStyle = ctx.strokeStyle = S.ink;
+  ctx.fillStyle = ctx.strokeStyle = ink;
   ctx.lineWidth = kind === 'look' ? 4.4 : 2.7;
   ctx.lineCap = ctx.lineJoin = 'round';
   if (solid) ctx.fill(path);
@@ -219,7 +223,8 @@ export function drawSignalsOnMinimap(ctx: CanvasRenderingContext2D, d: number, k
       ctx.stroke();
     }
     ctx.globalAlpha = Math.min(1, (m.until - m.age) / S.fadeSeconds);
-    drawBadge(ctx, x, y, r, m.kind, TEAM[m.from]);
+    // the other way round than on the board: here a full octagon is a bunker
+    drawBadge(ctx, x, y, r, m.kind, S.dark, TEAM[m.from], S.pale);
   }
   ctx.globalAlpha = 1;
 }

@@ -6,8 +6,8 @@ import { drawSignalsOnMinimap } from '../team/draw';
 import type { SignalMark } from '../team/signals';
 import type { Camera } from './camera';
 import { FEEDBACK, drawMarker, type Marker } from './feedback';
-import { GROUND, TEAM, TEAM_LIGHT, cornerColor, rgba } from './palette';
-import { STAR, symbolCanvas, tracePath } from './symbols';
+import { GROUND, TEAM, TEAM_HUD, calm, cornerColor, rgba, shade } from './palette';
+import { STAR, SYMBOL, symbolCanvas, tracePath } from './symbols';
 
 /** What the player whose map it is may see. */
 export interface MinimapView {
@@ -28,27 +28,35 @@ export interface MinimapView {
 /** The look. Sizes are HUD pixels, times are seconds. Guide: docs/visuals/hud.md. */
 const S = {
   /** The board's colors one step lighter, because fog and the small size swallow the difference between the rings. */
-  ground: ['#343b42', '#3f464f', '#4c545e', '#5b6571'],
-  seam: '#0b0d10',
-  symbol: { size: 13, color: 'rgba(8, 10, 13, 0.3)' },
-  bay: '#121519',
+  ground: ['#30363c', '#3b424a', '#48505a', '#57606c'],
+  seam: '#08090b',
+  /** The light of the arena: from the upper left over everything, and on the upper and left edge of every tile. */
+  light: ['rgba(255, 255, 255, 0.08)', 'rgba(255, 255, 255, 0)', 'rgba(0, 0, 0, 0.2)'],
+  edge: 'rgba(255, 255, 255, 0.075)',
+  symbol: { size: 13, color: 'rgba(8, 10, 13, 0.34)' },
+  /** The frame around the four tiles in the middle. */
+  middle: 'rgba(196, 212, 232, 0.3)',
+  /** The corners, where the upgrades are: a dark floor with a cut corner, thin lines and the sign of the upgrades. */
+  bay: { floor: '#121519', cut: 7, inset: 3, arm: 5, sign: 12, line: 0.8, tint: 0.09, mark: 0.45, out: 0.5 },
   /** Lighter than on the board: here the shape of the map matters more. */
   fog: 0.62,
   /** The tile of a bunker takes its owner's color. `memory` is for what was only seen earlier. */
-  held: { fill: 0.34, line: 0.9, memory: 0.55 },
-  bunker: 5.2, // half its width
+  held: { fill: 0.3, line: 0.95, memory: 0.55 },
+  bunker: { size: 5, lit: 1.22, dark: 0.68, ring: 1.6 }, // half its width, its light and dark side, and the line of one under construction
   building: { min: 2, max: 3.4 },
-  unit: 1.35,
-  gun: 2.3,
+  /** Half the width of a soldier and of a Howitzer, and the dark edge around an army. */
+  unit: 1.55,
+  gun: 2.5,
+  rim: 0.95,
   outline: '#07090c',
   /** A soldier flashes this long after a hit, so fights sparkle. */
-  hit: 0.15,
-  /** The tile of a bunker of your side blinks this long after a hit. */
-  alarm: { seconds: 2, color: '#ff4a4a', speed: 9 },
+  hit: { seconds: 0.12, color: 'rgba(255, 255, 255, 0.75)' },
+  /** The tile of a bunker of your side is red and pulses this long after a hit. */
+  alarm: { seconds: 2, color: '#f0604c', speed: 9, line: 2, fill: 0.7 },
   tower: { reach: 9.5, free: '#c3ccd6', shade: 'rgba(6, 8, 11, 0.34)' },
   crystal: { size: 3.2, shine: 'rgba(255, 255, 255, 0.6)' },
   ping: { from: 24, to: 5, seconds: 0.6, count: 2, gap: 0.35 },
-  frame: { corner: 8 },
+  frame: { line: 'rgba(255, 255, 255, 0.92)', shade: 'rgba(0, 0, 0, 0.5)', inside: 'rgba(255, 255, 255, 0.05)', cut: 3 },
   cut: 8,
 };
 
@@ -65,6 +73,8 @@ export class Minimap {
   private live = document.createElement('canvas');
   private liveAt = -1;
   private dpr = 1;
+  /** The sign in the corners, by color. */
+  private signs = new Map<string, HTMLCanvasElement>();
   /** Visible units by owner, to draw one color at a time. */
   private seen: number[][] = [];
 
@@ -87,6 +97,7 @@ export class Minimap {
   /** Repaints the board, for a new match or new colors. */
   redraw(): void {
     this.liveAt = -1;
+    this.signs.clear();
     this.drawBoard();
   }
 
@@ -106,7 +117,7 @@ export class Minimap {
   /** What never changes: the tiles, each with the sign of the soldiers that are made there. */
   private drawBoard(): void {
     const g = this.bg.getContext('2d')!;
-    const d = this.dpr;
+    const { dpr: d, px } = this;
     g.fillStyle = S.seam;
     g.fillRect(0, 0, this.bg.width, this.bg.height);
     for (let ring = 0; ring < 4; ring++) {
@@ -118,10 +129,26 @@ export class Minimap {
           const [x, y, w, h] = this.tile(col, row);
           g.fillStyle = S.ground[ring];
           g.fillRect(x, y, w, h);
+          g.fillStyle = S.edge;
+          g.fillRect(x, y, w, px);
+          g.fillRect(x, y + px, px, h - px);
           g.drawImage(sign, Math.round(x + (w - sign.width) / 2), Math.round(y + (h - sign.height) / 2));
         }
       }
     }
+    const all = this.bg.width;
+    const light = g.createLinearGradient(0, 0, all, all);
+    S.light.forEach((color, i) => light.addColorStop(i / (S.light.length - 1), color));
+    g.fillStyle = light;
+    g.fillRect(0, 0, all, all);
+    const [x0, y0] = this.tile(MAP.tiles / 2 - 1, MAP.tiles / 2 - 1);
+    const [x1, y1, w, h] = this.tile(MAP.tiles / 2, MAP.tiles / 2);
+    outline(g, x0, y0, x1 + w - x0, y1 + h - y0, px, S.middle);
+  }
+
+  /** One HUD pixel in whole canvas pixels: a line this wide is sharp at every size. */
+  private get px(): number {
+    return Math.max(1, Math.round(this.dpr));
   }
 
   /** Converts a minimap pixel (CSS px relative to canvas) to world coords. */
@@ -133,8 +160,7 @@ export class Minimap {
   /** Everything that moves slowly at this size. */
   private drawLive(world: World, view: MinimapView): void {
     const g = this.live.getContext('2d')!;
-    const d = this.dpr;
-    const { k } = this;
+    const { px } = this;
     g.drawImage(this.bg, 0, 0);
     if (view.fogCanvas) {
       g.imageSmoothingEnabled = true;
@@ -154,43 +180,79 @@ export class Minimap {
     for (const [s, strength] of known) {
       if (s.type !== ST.Bunker) continue;
       const [x, y, w, h] = this.tile(tileIndex(s.x), tileIndex(s.y));
-      const line = Math.max(1, Math.round(d));
-      g.fillStyle = rgba(TEAM[s.owner], S.held.fill * strength);
+      g.fillStyle = rgba(TEAM_HUD[s.owner], S.held.fill * strength);
       g.fillRect(x, y, w, h);
-      g.strokeStyle = rgba(TEAM[s.owner], S.held.line * strength);
-      g.lineWidth = line;
-      g.strokeRect(x + line / 2, y + line / 2, w - line, h - line);
+      outline(g, x + px, y + px, w - 2 * px, h - 2 * px, px, rgba(TEAM_HUD[s.owner], S.held.line * strength));
     }
-    for (const [s, strength] of known) {
-      const bunker = s.type === ST.Bunker;
-      const r = (bunker ? S.bunker : Math.max(S.building.min, Math.min(S.building.max, (s.look * k) / d))) * d;
-      const shape = (size: number) => (bunker ? octagon(g, s.x * k, s.y * k, size) : square(g, s.x * k, s.y * k, size));
-      shape(r + d);
-      g.fillStyle = S.outline;
-      g.fill();
-      shape(r);
-      g.globalAlpha = strength;
-      g.fillStyle = s.built ? TEAM[s.owner] : rgba(TEAM[s.owner], 0.4);
-      g.fill();
-      g.globalAlpha = 1;
-    }
+    for (const [s, strength] of known) this.drawBuilding(g, s, strength);
     this.drawUnits(g, world, view);
+  }
+
+  /** A roof with the light from the upper left, or only its edge while it is under construction. */
+  private drawBuilding(g: CanvasRenderingContext2D, s: Structure, strength = 1): void {
+    const { dpr: d, k } = this;
+    const bunker = s.type === ST.Bunker;
+    const [x, y] = [s.x * k, s.y * k];
+    const r = (bunker ? S.bunker.size : Math.max(S.building.min, Math.min(S.building.max, (s.look * k) / d))) * d;
+    const shape = (size: number) => (bunker ? octagon(g, x, y, size) : square(g, x, y, size));
+    shape(r + d);
+    g.fillStyle = S.outline;
+    g.fill();
+    g.globalAlpha = strength;
+    if (s.built) {
+      const roof = g.createLinearGradient(x - r * 0.7, y - r * 0.7, x + r * 0.7, y + r * 0.7);
+      roof.addColorStop(0.35, shade(TEAM[s.owner], S.bunker.lit));
+      roof.addColorStop(0.65, shade(TEAM[s.owner], S.bunker.dark));
+      shape(r);
+      g.fillStyle = bunker ? roof : TEAM[s.owner];
+      g.fill();
+    } else {
+      shape(r - (S.bunker.ring * d) / 2);
+      g.lineWidth = S.bunker.ring * d;
+      g.strokeStyle = TEAM[s.owner];
+      g.stroke();
+    }
+    g.globalAlpha = 1;
   }
 
   /** Whose corner is whose. It goes gray when that team is out. */
   private drawCorners(g: CanvasRenderingContext2D, world: World): void {
-    const d = this.dpr;
+    const { dpr: d, px } = this;
+    const B = S.bay;
     for (let corner = 0; corner < 4; corner++) {
       const [x0, y0, x1] = bayRect(corner);
       if (x1 <= x0) continue;
       const [x, y, w, h] = this.tile(tileIndex(x0), tileIndex(y0));
       const alive = world.players.some((p) => p.alive && p.team === world.corners[corner]);
-      const color = alive ? cornerColor(corner) : GROUND.ringLine[3];
-      g.fillStyle = S.bay;
+      const color = alive ? calm(cornerColor(corner)) : GROUND.ringLine[3];
+      const strength = alive ? 1 : B.out;
+      g.fillStyle = B.floor;
       g.fillRect(x, y, w, h);
-      g.fillStyle = rgba(color, alive ? 0.2 : 0.1);
+      g.fillStyle = rgba(color, B.tint * strength);
       g.fillRect(x, y, w, h);
-      brackets(g, x + 3 * d, y + 3 * d, w - 6 * d, h - 6 * d, 6 * d, 1.5 * d, rgba(color, alive ? 0.9 : 0.4));
+      const paint = rgba(color, B.mark * strength);
+      const sign = this.signs.get(paint) ?? symbolCanvas(SYMBOL.Upgrade, Math.round(B.sign * d), paint);
+      this.signs.set(paint, sign);
+      g.drawImage(sign, Math.round(x + (w - sign.width) / 2), Math.round(y + (h - sign.height) / 2));
+      // the outer corner is cut, like the board's
+      const [ox, oy] = [x0 === 0 ? -1 : 1, y0 === 0 ? -1 : 1];
+      tracePath(g, [[0, 0], [-ox, 0], [0, -oy]], ox < 0 ? x : x + w, oy < 0 ? y : y + h, B.cut * d);
+      g.fillStyle = S.seam;
+      g.fill();
+      const half = (w - 2 * B.inset * d - px) / 2;
+      const [cx, cy, arm, cut] = [x + w / 2, y + h / 2, B.arm * d, (B.cut - 1) * d];
+      g.strokeStyle = rgba(color, B.line * strength);
+      g.lineWidth = px;
+      g.beginPath();
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        const c = sx === ox && sy === oy ? cut : 0;
+        const at = (dx: number, dy: number) => [Math.round(cx + sx * (half - dx) - px / 2) + px / 2, Math.round(cy + sy * (half - dy) - px / 2) + px / 2] as const;
+        g.moveTo(...at(c + arm, 0));
+        g.lineTo(...at(c, 0));
+        g.lineTo(...at(0, c));
+        g.lineTo(...at(0, c + arm));
+      }
+      g.stroke();
     }
   }
 
@@ -240,20 +302,30 @@ export class Minimap {
     while (seen.length < world.players.length) seen.push([]);
     for (const list of seen) list.length = 0;
     for (let i = 0; i < world.unitHigh; i++) if (world.units[i].alive && view.unitVisible(i)) seen[world.units[i].owner].push(i);
-    const dot = (i: number, grow: number) => {
-      const u = world.units[i];
-      const size = Math.max(2, Math.round((u.type === UT.Howitzer ? S.gun : S.unit) * 2 * d)) + 2 * grow;
-      g.fillRect(Math.round(u.x * k - size / 2), Math.round(u.y * k - size / 2), size, size);
+    const dots = (list: number[], grow: number, color: string) => {
+      g.beginPath();
+      for (const i of list) {
+        const u = world.units[i];
+        const [x, y, r] = [u.x * k, u.y * k, (u.type === UT.Howitzer ? S.gun : S.unit) * d + grow];
+        // eight corners look round at this size and cost half of a circle
+        const c = r * 0.42;
+        g.moveTo(x - c, y - r);
+        g.lineTo(x + c, y - r);
+        g.lineTo(x + r, y - c);
+        g.lineTo(x + r, y + c);
+        g.lineTo(x + c, y + r);
+        g.lineTo(x - c, y + r);
+        g.lineTo(x - r, y + c);
+        g.lineTo(x - r, y - c);
+      }
+      g.fillStyle = color;
+      g.fill();
     };
-    const edge = Math.max(1, Math.round(d * 0.8));
-    g.fillStyle = S.outline;
-    for (const list of seen) for (const i of list) dot(i, edge);
+    for (const list of seen) dots(list, S.rim * d, S.outline);
     const order = world.players.map((p) => p.id).sort((a, b) => Number(a === view.viewer) - Number(b === view.viewer));
     for (const p of order) {
-      g.fillStyle = TEAM[p];
-      for (const i of seen[p]) dot(i, 0);
-      g.fillStyle = TEAM_LIGHT[p];
-      for (const i of seen[p]) if (world.tick - world.units[i].lastHitTick < S.hit * SIM_HZ) dot(i, 0);
+      dots(seen[p], 0, TEAM[p]);
+      dots(seen[p].filter((i) => world.tick - world.units[i].lastHitTick < S.hit.seconds * SIM_HZ), 0, S.hit.color);
     }
   }
 
@@ -272,9 +344,11 @@ export class Minimap {
     for (const s of world.structures) {
       if (!s.alive || s.type !== ST.Bunker || !world.allied(s.owner, view.viewer) || world.tick - s.lastHitTick > S.alarm.seconds * SIM_HZ) continue;
       const [x, y, w, h] = this.tile(tileIndex(s.x), tileIndex(s.y));
-      g.strokeStyle = rgba(S.alarm.color, 0.55 + 0.45 * Math.sin(time * S.alarm.speed));
-      g.lineWidth = 2.5 * d;
-      g.strokeRect(x, y, w, h);
+      const heat = 0.55 + 0.45 * Math.sin(time * S.alarm.speed);
+      g.fillStyle = rgba(S.alarm.color, S.alarm.fill * heat);
+      g.fillRect(x, y, w, h);
+      outline(g, x, y, w, h, S.alarm.line * this.px, rgba(S.alarm.color, heat));
+      this.drawBuilding(g, s);
     }
 
     for (const r of view.rallies) {
@@ -335,20 +409,36 @@ export class Minimap {
 
   /** What the player sees on the screen. Where the view goes past the board, the frame stays at its edge. */
   private drawFrame(cam: Camera): void {
-    const g = this.ctx;
-    const d = this.dpr;
+    const { ctx: g, k, px } = this;
     const v = cam.visible();
-    const max = this.canvas.width - d;
-    const on = (w: number) => Math.round(Math.max(d, Math.min(max, w * this.k))) + 0.5;
-    const [x, y, w, h] = [on(v.x0), on(v.y0), on(v.x1) - on(v.x0), on(v.y1) - on(v.y0)];
-    g.strokeStyle = 'rgba(0, 0, 0, 0.55)';
-    g.lineWidth = 3 * d;
-    g.strokeRect(x, y, w, h);
-    g.strokeStyle = 'rgba(255, 255, 255, 0.6)';
-    g.lineWidth = d;
-    g.strokeRect(x, y, w, h);
-    brackets(g, x, y, w, h, Math.min(S.frame.corner * d, w / 3, h / 3), 2 * d, '#fff');
+    const max = this.canvas.width - px;
+    const on = (w: number) => Math.round(Math.max(px, Math.min(max, w * k)));
+    const [x, y] = [on(v.x0), on(v.y0)];
+    const [w, h] = [on(v.x1) - x, on(v.y1) - y];
+    g.fillStyle = S.frame.inside;
+    g.fillRect(x, y, w, h);
+    // cut corners, like everything in the HUD
+    const c = Math.min(S.frame.cut * this.dpr, w / 3, h / 3);
+    const [l, t, r, b] = [x + px / 2, y + px / 2, x + w - px / 2, y + h - px / 2];
+    g.beginPath();
+    for (const [i, j] of [[l + c, t], [r - c, t], [r, t + c], [r, b - c], [r - c, b], [l + c, b], [l, b - c], [l, t + c]]) g.lineTo(i, j);
+    g.closePath();
+    g.lineJoin = 'miter';
+    for (const [width, color] of [[3 * px, S.frame.shade], [px, S.frame.line]] as const) {
+      g.lineWidth = width;
+      g.strokeStyle = color;
+      g.stroke();
+    }
   }
+}
+
+/** A frame inside a rectangle, `line` wide, on whole pixels. */
+function outline(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, line: number, color: string): void {
+  g.fillStyle = color;
+  g.fillRect(x, y, w, line);
+  g.fillRect(x, y + h - line, w, line);
+  g.fillRect(x, y + line, line, h - 2 * line);
+  g.fillRect(x + w - line, y + line, line, h - 2 * line);
 }
 
 function octagon(g: CanvasRenderingContext2D, x: number, y: number, r: number): void {
@@ -361,18 +451,4 @@ function octagon(g: CanvasRenderingContext2D, x: number, y: number, r: number): 
 function square(g: CanvasRenderingContext2D, x: number, y: number, r: number): void {
   g.beginPath();
   g.rect(x - r, y - r, 2 * r, 2 * r);
-}
-
-/** The four corners of a rectangle, `arm` long. */
-function brackets(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, arm: number, width: number, color: string): void {
-  g.strokeStyle = color;
-  g.lineWidth = width;
-  g.lineJoin = 'miter';
-  g.beginPath();
-  for (const [cx, cy, sx, sy] of [[x, y, 1, 1], [x + w, y, -1, 1], [x + w, y + h, -1, -1], [x, y + h, 1, -1]]) {
-    g.moveTo(cx + sx * arm, cy);
-    g.lineTo(cx, cy);
-    g.lineTo(cx, cy + sy * arm);
-  }
-  g.stroke();
 }

@@ -56,7 +56,7 @@ Names and one score at the top right, best first, in each player's color, straig
 
 ## Signals and the partner
 
-Badges for signals are small bunker roofs: an octagon in the sender's color with a dark symbol (`SIGNAL_ICONS`). The same badge is the button above the minimap, the mark on the minimap, and the pin on the battlefield, so one teaches the other. A pin stands above a building's health bar, or on the ground, with two or three words over it; the answer appears in a second line. While its spot is out of sight it waits at the edge of the screen and points there. All numbers are in `SIGNAL_STYLE` in `src/team/draw.ts`. The two buttons are there only while a partner can see a signal.
+Badges for signals are small bunker roofs: an octagon in the sender's color with a dark symbol (`SIGNAL_ICONS`). The same sign is on the button above the minimap, on the mark on the minimap, and on the pin on the battlefield, so one teaches the other. On the minimap the colors swap: a dark badge with a pale sign and an edge in the sender's color, because a full octagon in a player's color is a bunker there. A pin stands above a building's health bar, or on the ground, with two or three words over it; the answer appears in a second line. While its spot is out of sight it waits at the edge of the screen and points there. All numbers are in `SIGNAL_STYLE` in `src/team/draw.ts`. The two buttons are there only while a partner can see a signal.
 
 The partner's line (`src/team/line.ts`) sits at the top left, where the original has its team panel: name, number of soldiers and a few words, without a background, like the resources on the other side. It is only there while it says something the player should know:
 
@@ -163,14 +163,14 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 
 ## Minimap
 
-`src/render/minimap.ts`, one drawing for both renderers. Its numbers are in `S` at the top. It answers four questions at a glance:
+`src/render/minimap.ts`, one drawing for both renderers. Its numbers are in `S` at the top. It is a small copy of the real arena: the same light from the upper left on every tile, the thin frame around the four tiles in the middle, and corners with a cut edge, thin lines and the sign of the upgrades. Whoever knows one finds their way on the other. It answers four questions at a glance:
 
 | Question | Answer |
 | --- | --- |
-| Who holds what? | The tile of a bunker takes its owner's color, with a roof on it. Paler means it was seen earlier, not now. A dark roof is under construction. The four corners carry the color of the team that started there and go gray when that team is out. The star in the middle has the color of whoever holds the watchtower. The tower's roof carries the same star (`STAR` in `src/render/symbols.ts`). |
-| Where are the armies? | Dots with one dark edge around the whole group, your own on top. Soldiers flash lighter when they are hit, so a fight sparkles. |
-| Where am I looking? | A white frame with strong corners. It never leaves the picture. |
-| Where am I needed? | The tile of a bunker of your side blinks red while it is under fire. Rings close in on the spot of an alert. What the alert says: [Messages](#messages). |
+| Who holds what? | The tile of a bunker takes its owner's color with a line around it, like the lit frame on the board, and a roof with a light and a dark side. Paler means it was seen earlier, not now. Only the edge of a roof means it is under construction. The lines in the four corners have the color of the team that started there and go gray when that team is out. The star in the middle has the color of whoever holds the watchtower. The tower's roof carries the same star (`STAR` in `src/render/symbols.ts`). |
+| Where are the armies? | Round dots with one dark edge around the whole group, your own on top. Soldiers flash white when they are hit, so a fight sparkles. (A lighter shade of their own color looked like the partner's soldiers.) |
+| Where am I looking? | A thin white frame. It never leaves the picture. |
+| Where am I needed? | The tile of a bunker of your side turns red and pulses while it is under fire. Rings close in on the spot of an alert. What the alert says: [Messages](#messages). |
 
 - The tiles are lighter than on the board, because fog and the small size swallow dark shades. Fog lies on the ground only: buildings and soldiers are drawn above it.
 - A rally point shows while its bunker is selected, like on the board.
