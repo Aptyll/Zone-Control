@@ -186,6 +186,23 @@ describe('armies', () => {
     for (const id of ids) expect(w.units[id].x).toBeLessThan(86);
   });
 
+  it('walk off a site where a building goes up, instead of jumping', () => {
+    const w = quietWorld();
+    const ids = army(w, 60, 62.5, 137.5, [UT.Trooper, UT.Brute, UT.Sniper]);
+    run(w, 3);
+    const site = w.addStructure(0, ST.Bunker, 62.5, 137.5, false);
+    const onSite = () => ids.filter((id) => w.distToStruct(site, w.units[id].x, w.units[id].y) < w.units[id].radius - 0.01).length;
+    expect(onSite()).toBeGreaterThan(15);
+    let longest = 0;
+    for (let i = 0; i < 2.5 * SIM_HZ; i++) {
+      const before = ids.map((id) => [w.units[id].x, w.units[id].y]);
+      w.step();
+      ids.forEach((id, k) => { longest = Math.max(longest, farFrom(w, id, before[k][0], before[k][1])); });
+    }
+    expect(onSite()).toBe(0);
+    expect(longest).toBeLessThan((2 * UNIT_STATS[UT.Trooper].speed) / SIM_HZ);
+  });
+
   it('of any size pick up the crystal they are sent to, also next to a wall', () => {
     for (const [x, y] of [[90, 130], [82.6, 136], [100, 197]]) {
       for (const n of [1, 2, 3, 4, 7, 12, 30]) {
@@ -260,6 +277,16 @@ describe('soldiers in each other\'s way', () => {
     expect(enemies.map((u) => [u.x, u.y])).toEqual([[90, 135], [90, 138], [90, 141]]);
   });
 
+  it('walk through a crowd of friends without leaving anybody behind', () => {
+    const w = quietWorld();
+    army(w, 80, 90, 138);
+    const ids = army(w, 60, 62, 138, [UT.Brute, UT.Trooper, UT.Sniper]);
+    move(w, ids, 118, 138);
+    run(w, 56 / UNIT_STATS[UT.Brute].speed + 2);
+    expect(walking(w, ids)).toBe(0);
+    for (const id of ids) expect(farFrom(w, id, 118, 138)).toBeLessThan(16);
+  });
+
   it('get into a bunker that their friends stand around', () => {
     const w = quietWorld();
     const bunker = w.addStructure(0, ST.Bunker, 87.75, 137.75, true);
@@ -279,7 +306,7 @@ describe('soldiers in each other\'s way', () => {
     const right = army(w, 20, 106, 138.5);
     move(w, left, 106, 138.5);
     move(w, right, 70, 138.5);
-    run(w, 36 / speed + 10);
+    run(w, 36 / speed + 4);
     expect(walking(w, [...left, ...right])).toBe(0);
     for (const id of left) expect(w.units[id].x).toBeGreaterThan(95);
     for (const id of right) expect(w.units[id].x).toBeLessThan(81);
@@ -292,7 +319,7 @@ describe('soldiers in each other\'s way', () => {
     for (const g of guards) g.hold = true;
     const ids = army(w, 10, 70, 138.5);
     move(w, ids, 106, 138.5);
-    run(w, 36 / speed + 6);
+    run(w, 36 / speed + 4);
     for (const id of ids) expect(w.units[id].x).toBeGreaterThan(98);
     expect(guards.map((g) => g.x)).toEqual([84, 86, 88, 90]);
   });

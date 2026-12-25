@@ -142,6 +142,8 @@ An attack together can fail. Once it has lost a good part of its army and the en
 
 A script is not a person, and eight matches are few: this says that going along helps and that the partner is nearly always there, not how often a person wins.
 
+The same seeds once more after soldiers learned to move through a crowd of friends (#164, #170): Easy 6 of 8 won, 116 bunkers, partner there in 210 of 244 attacks and 13 of 13 raids; Normal 0 of 8, 36 bunkers, 242 of 310 and 93 of 100. So the partner keeps up as before.
+
 ### Retreat with hysteresis
 
 - **[Spec]** Retreat when local value is below 60% of nearby enemy value. **[Updated 2026-12-25]** The code leaves at 75% on Normal and Hard (`retreatRatio`). The soldiers walk home as fast as the enemy follows, so whoever leaves at 60% has lost most of the army before anyone is safe.

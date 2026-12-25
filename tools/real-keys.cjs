@@ -10,7 +10,7 @@ const args = process.argv.slice(2);
 const url = new URL(gameUrl(args[0]?.startsWith('http') ? args.shift() : undefined));
 url.searchParams.set('autostart', 'normal');
 url.searchParams.set('renderer', '2d');
-const KEYS = args.length ? args : ('F5 ctrl+F5 F6 F7 F10 BackSpace Tab slash apostrophe alt+Left alt+d alt+f button8 '
+const KEYS = args.length ? args : ('F5 ctrl+F5 F6 F7 F10 Pause BackSpace Tab slash apostrophe alt+Left alt+d alt+f button8 '
   + 'ctrl+s ctrl+p ctrl+d ctrl+f ctrl+g ctrl+h ctrl+j ctrl+u ctrl+o ctrl+e ctrl+l ctrl+a ctrl+1 ctrl+6 ctrl+r ctrl+w ctrl+t ctrl+n').split(' ');
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -42,7 +42,11 @@ async function press(key) {
   if (page.isClosed()) did.push('closes the match');
   else {
     await soon(page.waitForFunction(() => window.game), 5000); // it may be loading again
-    await soon(page.evaluate(() => window.game.clearSelection()));
+    if (await soon(page.evaluate(() => { const open = window.game.hud.screenOpen; window.game.clearSelection(); return open; }))) {
+      did.push('opens the menu');
+      x('key', 'Escape');
+      await wait(250);
+    }
     x('key', '1'); // does the match hear the next hotkey?
     await wait(250);
     const now = await soon(page.evaluate(() => ({ born: performance.timeOrigin, hears: window.game?.selection.size > 0 })));

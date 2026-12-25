@@ -23,12 +23,21 @@ export const SIGNAL_STYLE = {
   ring: { radius: 6, seconds: 0.9, count: 2 },
   /** Room kept for the panels: a spot below them, or off the screen, gets its badge at the edge of what is left. */
   clear: { left: 40, right: 40, board: 256, top: 44, bottom: 300 },
+  /** Between the minimap and the orders the panels are lower, and a spot above them is in plain sight. */
+  between: { map: 252, orders: 400, bottom: 200 },
   newsWidth: 720, // the news in the middle at the top. A badge at the edge stays below it
   clickReach: 32,
   minimap: 7.5,
   minimapRing: { from: 26, to: 6, seconds: 0.7, count: 3 },
 };
 const S = SIGNAL_STYLE;
+
+/** What a badge with its words needs above its tip. */
+const above = (lines: number): number => S.badge * (S.tip + 1.7) + lines * S.line;
+/** How far a badge's tip stands above the middle of a building, at this many pixels per world unit. `size` is half its width. */
+const over = (size: number, zoom: number): number => size * S.over.size * zoom + S.over.bar;
+/** The window pixels a signal and the answer to it take above the middle of a building. */
+export const signalHeight = (size: number, zoom: number): number => (over(size, zoom / uiScale()) + above(2)) * uiScale();
 
 /** Symbols on a 24 x 24 grid, drawn as lines unless `solid`. The buttons in the HUD use the same ones. */
 export const SIGNAL_ICONS: Record<SignalKind, { d: string; solid?: boolean }> = {
@@ -113,6 +122,7 @@ export function drawSignals(ctx: CanvasRenderingContext2D, game: Game): void {
   const y0 = C.top;
   const x1 = cam.w / u - (game.hud?.board.open ? C.board : C.right);
   const y1 = cam.h / u - C.bottom;
+  const low = (x: number) => (x > S.between.map && x < cam.w / u - S.between.orders ? cam.h / u - S.between.bottom : y1);
   ctx.save();
   ctx.scale(u, u);
   for (const m of marks) {
@@ -122,8 +132,8 @@ export function drawSignals(ctx: CanvasRenderingContext2D, game: Game): void {
     const lines = linesOf(m, game);
     ctx.globalAlpha = Math.min(1, (m.until - m.age) / S.fadeSeconds);
     m.edge = null;
-    const room = S.badge * (S.tip + 1.7) + lines.length * S.line; // what a badge with its words needs above its tip
-    if (x < x0 || x > x1 || y < room || y > y1) {
+    const room = above(lines.length);
+    if (x < x0 || x > x1 || y < room || y > low(x)) {
       const cx = (x0 + x1) / 2;
       const cy = (y0 + y1) / 2;
       const k = Math.min((x1 - x0) / 2 / Math.max(1, Math.abs(x - cx)), (y1 - y0) / 2 / Math.max(1, Math.abs(y - cy)));
@@ -142,8 +152,7 @@ export function drawSignals(ctx: CanvasRenderingContext2D, game: Game): void {
     }
     drawRings(ctx, x, y, m.age, ((S.ring.radius + m.size) * cam.zoom) / u, cam.ky, color);
     const left = 1 - Math.min(1, m.age / S.drop.seconds);
-    const over = m.size ? (m.size * S.over.size * cam.zoom) / u + S.over.bar : 0;
-    const by = Math.max(room, y - over) - S.badge * S.tip - left * left * S.drop.height;
+    const by = Math.max(room, m.size ? y - over(m.size, cam.zoom / u) : y) - S.badge * S.tip - left * left * S.drop.height;
     drawPointer(ctx, x, by, Math.PI / 2, color);
     drawBadge(ctx, x, by, S.badge, m.kind, color);
     lines.forEach((l, i) => words(ctx, x, by - S.badge * 1.7 - (lines.length - 1 - i) * S.line, 0, l));

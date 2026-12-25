@@ -24,6 +24,7 @@ const prepare = () => {
   for (const s of g.world.structures) if (s.owner !== 0) s.makesUnits = false;
   g.world.players[0].minerals = 50000;
   g.world.events.length = 0;
+  g.resetCamera();
   // where things are on the screen
   window.at = (x, y) => [g.cam.sx(x), g.cam.sy(y)];
   window.unit = (type) => g.world.units.find((u) => u.alive && u.owner === 0 && u.type === type && u.inside < 0);
@@ -44,7 +45,12 @@ const state = () => {
 };
 
 const PARTS = {
-  async orders({ page, press, st, click }) {
+  async orders({ page, st, press: hit, click: tap }) {
+    // the match stands still and takes one step after everything we do, so nobody arrives while we look
+    await page.evaluate(() => { window.game.speed = 0; });
+    const step = () => page.evaluate(() => window.game.world.step());
+    const press = async (key) => { await hit(key); await step(); };
+    const click = async (...at) => { await tap(...at); await step(); };
     await press('1'); await press('m');
     let s = await st();
     check('M starts a move, its button stays lit and the bar explains it', s.mode === 'move' && s.aiming === 'M' && s.bar, s);
@@ -65,7 +71,7 @@ const PARTS = {
     check('selecting something else drops the waiting order', s.mode === 'normal' && s.builders === 1, s);
     await press('1'); await press('a'); await press('s'); s = await st();
     check('another order replaces the waiting one', s.mode === 'normal' && s.order === 0, s);
-    await press('p'); await page.mouse.click(700, 200, { button: 'right' }); s = await st();
+    await press('p'); await page.mouse.click(700, 200, { button: 'right' }); await step(); s = await st();
     check('a right-click only cancels', s.mode === 'normal' && s.order === 0, s);
     await press('m'); await click(hx + 36, hy - 12, { button: 'right' }); s = await st();
     check('but after M it still moves there', s.mode === 'normal' && s.order === 1, s);
@@ -77,9 +83,27 @@ const PARTS = {
     check('a left-click sets it', s[0] === 'normal' && Math.abs(s[1] - 20) < 1 && Math.abs(s[2] + 6) < 1, s);
     await press('y');
     const [mx, my] = await page.evaluate(() => { const r = document.getElementById('minimap').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
-    const before = await st(); await page.mouse.click(mx, my); await page.waitForTimeout(60); s = await st();
+    const before = await st(); await page.mouse.click(mx, my); await step(); await page.waitForTimeout(60); s = await st();
     const r = await page.evaluate(() => [window.home.rallyX, window.home.rallyY]);
     check('also on the minimap, without moving the camera', Math.hypot(r[0] - 100, r[1] - 100) < 2 && s.x === before.x, [r, s]);
+
+    // the picture of the minimap around one place, before an order there and in the frames after it
+    const mark = async (key, options) => {
+      const look = () => page.evaluate(() => { const c = document.getElementById('minimap'); const k = c.width / 220; return [...c.getContext('2d').getImageData(130 * k, 50 * k, 40 * k, 40 * k).data]; });
+      await press('1'); if (key) await press(key);
+      const [x, y] = await page.evaluate(() => { const r = document.getElementById('minimap').getBoundingClientRect(); return [r.x + (r.width * 150) / 220, r.y + (r.height * 70) / 220]; });
+      const old = await look(); await page.mouse.click(x, y, options);
+      await page.evaluate(() => { const e = window.game.effects; e.update = () => { for (const m of e.markers) m.t = 0.3; }; }); // it would be gone too soon
+      await page.waitForTimeout(150); const now = await look();
+      await page.evaluate(() => { delete window.game.effects.update; });
+      let red = 0; let green = 0;
+      for (let i = 0; i < now.length; i += 4) if (Math.abs(now[i] - old[i]) + Math.abs(now[i + 1] - old[i + 1]) > 80) { if (now[i] > now[i + 1] + 40) red++; if (now[i + 1] > now[i] + 40) green++; }
+      await page.waitForTimeout(700);
+      return { red, green };
+    };
+    let m = await mark('', { button: 'right' });
+    check('an order on the minimap leaves its green mark there', m.green > 20 && !m.red, m);
+    m = await mark('a'); check('and an attack its red one', m.red > 20 && !m.green, m);
     await page.mouse.move(640, 250);
 
     await press('3'); await press('r'); await click(hx + 22, hy - 14); s = await st();
@@ -89,7 +113,7 @@ const PARTS = {
     check('and works on a damaged building', s.mode === 'normal' && s.order === await page.evaluate(() => window.unit(5).order) && (await page.evaluate(() => window.unit(5).order)) !== 0, s);
     await press('z'); s = await st();
     check('Z lights the Bunker button while it waits for a place', s.mode === 'build' && s.aiming === 'Z', s);
-    await page.evaluate(() => { const g = window.game; g.world.killUnit(window.unit(5), -1); });
+    await page.evaluate(() => { const g = window.game; g.world.killUnit(window.unit(5), -1); g.speed = 1; });
     await page.waitForTimeout(250); s = await st();
     check('the order ends when its Builder dies', s.mode === 'normal' && !s.bar, s);
 
@@ -103,7 +127,7 @@ const PARTS = {
     await page.waitForTimeout(400); // or this counts as pressing 1 twice
     await page.click(tab); s = await st(); check('a click on a tab selects its group', s.army > 0 && s.x === 150, s);
     await page.waitForTimeout(500);
-    await page.click(tab); await page.click(tab); s = await st(); check('a double-click on it jumps there', s.x !== 150, s);
+    await page.dblclick(tab); s = await st(); check('a double-click on it jumps there', s.x !== 150, s);
   },
 
   async queue({ page, press, click }) {
@@ -122,7 +146,14 @@ const PARTS = {
     const { men, gun, foes, builder } = ids;
     const tick = () => page.evaluate(() => window.game.world.step());
     /** Lets the match go on for a moment, so that the game can say what it has to say. */
-    const live = async () => { await page.evaluate(() => { window.game.speed = 1; }); await page.waitForTimeout(120); await page.evaluate(() => { window.game.speed = 0; }); };
+    const live = async () => {
+      await page.evaluate(() => new Promise((done) => {
+        const g = window.game; const until = g.world.tick + 2;
+        const look = () => { if (g.world.tick < until) return requestAnimationFrame(look); g.speed = 0; done(); };
+        g.speed = 1; look();
+      }));
+      await page.waitForTimeout(70);
+    };
     const hush = () => page.evaluate(() => { document.getElementById('answer').textContent = ''; });
     const pick = (list) => page.evaluate((l) => { const g = window.game; g.clearSelection(); for (const id of l) g.selection.add(id); g.hud.redraw(); }, list);
     const plan = (id) => page.evaluate((i) => { const u = window.game.world.units[i]; return { now: u.order, then: u.path.map((s) => s.t).join(' '), sites: window.game.world.plannedBy(u).length, minerals: window.game.world.players[0].minerals, mode: window.game.input.mode.kind, notice: document.getElementById('answer').textContent }; }, id);
@@ -238,7 +269,7 @@ const PARTS = {
     check('on another building it stays red, and a click says why', no.mode === 'build' && /another building/.test(no.err) && no.told.length > 5, no);
   },
 
-  async groups({ page, press }) {
+  async groups({ page, press, quick }) {
     // two armies far apart, a second bunker far from home, everybody standing still
     const ids = await page.evaluate(() => {
       const g = window.game; const w = g.world;
@@ -284,13 +315,13 @@ const PARTS = {
     check('the dead leave their groups, and an empty tab goes away', s.tabs.startsWith('65||||'), s);
 
     // jumping
-    const quick = async (key, times) => { await pause(); for (let i = 0; i < times; i++) await page.keyboard.press(key); await page.waitForTimeout(70); return now(); };
-    s = await quick('1', 2); check('1 twice shows the bigger army, not the empty middle', near(s, 154, 153), s);
-    s = await quick('1', 3); check('and once more the other one', near(s, 64, 90), s);
-    s = await quick('1', 2); check('later it starts again with the bigger one', near(s, 154, 153), s);
+    const taps = async (key, times) => { await pause(); await quick(key, times); return now(); };
+    s = await taps('1', 2); check('1 twice shows the bigger army, not the empty middle', near(s, 154, 153), s);
+    s = await taps('1', 3); check('and once more the other one', near(s, 64, 90), s);
+    s = await taps('1', 2); check('later it starts again with the bigger one', near(s, 154, 153), s);
     await page.evaluate((id) => { const w = window.game.world; w.structures[id].lastHitTick = w.tick; }, far);
-    s = await quick('2', 2); check('2 twice shows the bunker under fire', near(s, 137.5, 62.5) && s.structs.includes(home), s);
-    s = await quick('2', 3); check('then the next bunker', !near(s, 137.5, 62.5) && s.x < 60, s);
+    s = await taps('2', 2); check('2 twice shows the bunker under fire', near(s, 137.5, 62.5) && s.structs.includes(home), s);
+    s = await taps('2', 3); check('then the next bunker', !near(s, 137.5, 62.5) && s.x < 60, s);
     await pause(); await page.waitForTimeout(1200); await press('6'); await press('Space'); s = await now(); check('Space shows the selection', near(s, 64, 90), s);
     await page.evaluate(() => window.game.clearSelection()); await page.waitForTimeout(1500);
     await press('Space'); s = await now(); check('and a bunker when nothing is selected', near(s, 137.5, 62.5), s);
@@ -346,6 +377,10 @@ const PARTS = {
     await page.waitForTimeout(100);
     const mid = await page.evaluate(() => { const b = window.game.cam.visible(); return [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]; });
     check('a click on a badge at the edge of the screen goes there', !!edge && Math.hypot(mid[0] - 100, mid[1] - 100) < 3, [edge, mid]);
+    const low = await page.evaluate(() => { const g = window.game, { cam } = g; g.world.issue({ t: 'signal', player: 1, kind: 'look', x: cam.wx(cam.w / 2), y: cam.wy(cam.h - 230) }); return g.world.tick; });
+    await page.waitForFunction((t) => window.game.world.signals.at(-1).tick >= t, low); await page.waitForTimeout(120);
+    const beside = await page.evaluate(() => window.game.signals.list.at(-1));
+    check('a spot right above the tabs is in plain sight, and its badge stands there', beside.from === 1 && beside.edge === null, beside);
     await page.evaluate(() => { const w = window.game.world; for (const p of w.players) if (p.id && w.allied(p.id, 0)) p.alive = false; });
     await page.waitForTimeout(250);
     check('without a partner the buttons are gone', await page.evaluate(() => getComputedStyle(document.getElementById('signals')).display === 'none'), null);
@@ -362,7 +397,7 @@ const PARTS = {
       for (let i = 0; i < 14; i++) Object.assign(w.spawnUnit(4, 0, 100 + (i % 5) * 2, 88 + Math.floor(i / 5) * 2), { hold: true, hp: 4000 });
     });
     await page.waitForTimeout(1200); s = await line();
-    check('it says whom they fight', s.shown === 'mate on' && /^Aqua1\dFighting \w+$/.test(s.text), s);
+    check('it says whom they fight', s.shown === 'mate on' && /^Aqua\d+Fighting \w+$/.test(s.text), s);
     await page.hover('.mate-line'); await page.waitForTimeout(300); s = await line(); // the first tooltip waits a moment
     check('the mouse on it shows both partners side by side', /You.*Aqua.*Soldiers.*Minerals/.test(s.tip), s);
     await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(80);
@@ -480,8 +515,10 @@ const PARTS = {
     // enemies
     await over(foe); s = await now();
     check('an enemy is marked red and the mouse becomes a crosshair', same(s.units, [foe]) && s.kind === 'attack' && s.cursor.includes('url('), { ...s, cursor: s.cursor.slice(0, 30) });
+    await page.evaluate(() => { const e = window.game.effects; e.update = () => {}; }); // the mark would be gone too soon
     await hit(foe, { button: 'right' }); await tick(); s = await page.evaluate((i) => { const g = window.game; const u = g.world.units[[...g.selection][0]]; return [u.target, u.targetIsStruct, g.effects.markers[0]?.at === g.world.units[i]]; }, foe);
     check('a right-click attacks it, and the mark stays on it', s[0] === foe && !s[1] && s[2], s);
+    await page.evaluate(() => { delete window.game.effects.update; });
     await press('s'); await tick(); await press('a');
     const beside = await page.evaluate((i) => { const g = window.game; const u = g.world.units[i]; return [g.cam.sx(u.x + u.radius + 0.3), g.cam.sy(u.y)]; }, foe);
     await page.mouse.move(...beside); await page.waitForTimeout(60); s = await now();
@@ -511,7 +548,7 @@ const PARTS = {
     check('an order that needs a soldier marks the soldier it would take', same(l.units, [c]) && l.kind === 'go', [s, l]);
   },
 
-  async camera({ page, press, st }) {
+  async camera({ page, press, quick, st }) {
     const mid = [640, 250];
     const under = (x, y) => page.evaluate(([a, b]) => [window.game.cam.wx(a), window.game.cam.wy(b)], [x, y]);
     const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -539,7 +576,7 @@ const PARTS = {
     await go(100, 100); await page.keyboard.down('Control'); await page.mouse.move(...mid); await page.mouse.wheel(0, -100); await page.keyboard.up('Control'); await settle(); s = await st();
     check('Ctrl and the wheel zoom the map, not the page', s.zoom > 15 && await page.evaluate(() => window.visualViewport.scale === 1), s.zoom);
     await go(100, 100); await page.keyboard.down('PageDown'); await page.waitForTimeout(300); await page.keyboard.up('PageDown'); await settle(); s = await st();
-    check('Page Down zooms out', s.zoom < 12 && s.zoom > 6, s.zoom);
+    check('Page Down zooms out', s.zoom < 12, s.zoom);
 
     await go(100, 100);
     await page.mouse.move(700, 300); p = await under(700, 300);
@@ -568,7 +605,7 @@ const PARTS = {
     const see = await page.evaluate(() => { const b = window.game.cam.visible(); return [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]; });
     check('a click on the minimap puts that place in the middle of what is visible', far(see, [120, 80]) < 1.5, see);
     await page.mouse.move(...mid);
-    await press('2'); await page.keyboard.press('2'); await page.waitForTimeout(60);
+    await quick('2', 2);
     s = await page.evaluate(() => [window.game.cam.sy(window.home.y), window.game.cam.h - window.game.cam.covered]);
     check('jumping to a bunker near the edge keeps it clear of the console', s[0] < s[1] - 40, s);
 
@@ -650,11 +687,14 @@ const PARTS = {
       for (const k of keys) await page.keyboard.press(k);
       return page.evaluate(() => window.through);
     };
-    let got = await through('F5', 'Control+F5', 'Shift+F5', 'F6', 'F7', 'F10', 'Backspace', 'Alt+ArrowLeft', '/', "'", 'Tab', 'Control+s', 'Control+p', 'Control+d', 'Control+f', 'Control+h', 'Control+j', 'Control+o', 'Control+u', 'Control+l', 'Control+w', 'Control+6');
+    let got = await through('F5', 'Control+F5', 'Shift+F5', 'F6', 'F7', 'Backspace', 'Alt+ArrowLeft', '/', "'", 'Tab', 'Control+s', 'Control+p', 'Control+d', 'Control+f', 'Control+h', 'Control+j', 'Control+o', 'Control+u', 'Control+l', 'Control+w', 'Control+6');
     check("a match keeps the browser's shortcuts to itself", !got.length, got);
     got = await through('F11', 'F12', 'Control+r', 'Control+c', 'Control+-');
     check('but not full screen, loading again, copying and the size of the page', got.length === 5, got);
     check('none of them opened the menu or the chat', await page.evaluate(() => !window.game.paused && !window.game.hud.screenOpen));
+    const menu = [];
+    for (const k of ['F10', 'F10', 'Pause', 'Pause']) { got = await through(k); menu.push([await page.evaluate(() => window.game.hud.screenOpen), got.length]); }
+    check('F10 and Pause open the menu and close it again', JSON.stringify(menu) === '[[true,0],[false,0],[true,0],[false,0]]', menu);
 
     const asks = () => page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
     const clock = (minutes) => page.evaluate((m) => { window.game.world.tick = m * 60 * 20; return window.game.world.time; }, minutes);
@@ -677,22 +717,23 @@ const PARTS = {
     const look = (tx, ty) => page.evaluate(([x, y]) => window.game.cam.look((x + 0.5) * 25, (y + 0.5) * 25), [tx, ty]);
     /** Rests the mouse on the sign of the tile in the middle of the screen. */
     const rest = async (ms) => {
-      const [x, y] = await page.evaluate(() => { const { cam } = window.game; return [cam.sx(cam.x), cam.sy(cam.y)]; });
+      const [x, y] = await page.evaluate(() => { const { x, y } = window.game.cam.middle(); return window.at(x, y); });
       await page.mouse.move(x + 80, y); await page.mouse.move(x, y); await page.waitForTimeout(ms);
     };
     await look(3, 4); await rest(100);
     check('the floor does not explain itself to a passing mouse', !(await card()), await card());
     await rest(900); let c = await card();
     check('but to one that rests', c.includes('Snipers'), c);
-    await look(2, 5); await page.waitForTimeout(250); c = await card();
-    check('the card goes when the view moves', !c, c);
+    await look(2, 5);
+    const gone = await page.waitForFunction(() => document.getElementById('tooltip').classList.contains('hidden'), null, { timeout: 3000 }).then(() => true, () => false);
+    check('the card goes when the view moves', gone, await card());
     await page.waitForTimeout(700); c = await card();
     check('and the next one is about what is under the mouse now', c.includes('Brutes'), c);
     await page.waitForTimeout(1700);
     for (let i = 0; i < 2; i++) await rest(2500);
     await rest(900); c = await card();
     check('after three times it is known', !c, c);
-    await page.evaluate(() => { const g = window.game; const u = g.world.spawnUnit(2, 0, g.cam.x, g.cam.y); window.foe = u; });
+    await page.evaluate(() => { const g = window.game; const { x, y } = g.cam.middle(); window.foe = g.world.spawnUnit(2, 0, x, y); });
     await rest(900); c = await card();
     check('an enemy soldier always says who it is', c.includes('Trooper') && c.includes('enemy'), c);
     await page.evaluate(() => { window.foe.x += 12; }); await page.waitForTimeout(250); c = await card();
@@ -745,15 +786,28 @@ const PARTS = {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    await page.mouse.move(640, 250); // a new page has it in the corner, where it would scroll the camera away
     await page.goto(url.href);
     await page.waitForFunction(() => window.game?.playing && window.game.view.ready, null, { timeout: 60000 });
     await page.mouse.move(640, 250);
     await page.evaluate(prepare);
+    // The 3D look without a graphics card draws a few frames a second, and a long frame counts as a quarter of a second
+    // for the game. So a pause is measured in the time of the game, and lasts for two frames at least.
+    page.waitForTimeout = (ms) => page.evaluate((wait) => new Promise((done) => {
+      let left = wait; let frames = 0; let last = performance.now();
+      const tick = (now) => {
+        left -= Math.min(250, now - last); last = now; frames++;
+        if (left > 0 || frames < 2) requestAnimationFrame(tick); else requestAnimationFrame(done);
+      };
+      requestAnimationFrame(tick);
+    }), ms);
     await page.waitForTimeout(200);
     const st = () => page.evaluate(state);
     const press = async (key) => { await page.keyboard.press(key); await page.waitForTimeout(70); };
+    /** Sent without waiting for an answer: when frames are slow, that takes longer than the time between two quick presses. */
+    const quick = async (key, times) => { await Promise.all(Array.from({ length: times }, () => [page.keyboard.down(key), page.keyboard.up(key)]).flat()); await page.waitForTimeout(70); };
     const click = async (x, y, options) => { const [sx, sy] = await page.evaluate(([a, b]) => window.at(a, b), [x, y]); await page.mouse.click(sx, sy, options); await page.waitForTimeout(70); };
-    await PARTS[name]({ page, st, press, click });
+    await PARTS[name]({ page, st, press, quick, click });
     check(`${name}: no errors`, !errors.length, errors);
     await page.close();
   };

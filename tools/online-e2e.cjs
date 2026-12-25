@@ -16,9 +16,10 @@ const check = (name, ok, got) => {
 (async () => {
   const browser = await chromium.launch();
   const errors = [];
-  /** Somebody at their own computer. */
-  const person = async (name, at) => {
+  /** Somebody at their own computer, who has these items from the collection and wears them. */
+  const person = async (name, at, items = {}) => {
     const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+    await page.addInitScript((s) => localStorage.setItem('zc-collection', s), JSON.stringify({ chosen: items, owned: Object.fromEntries(Object.values(items).map((id) => [id, 1])) }));
     page.setDefaultTimeout(8000);
     page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(`${name}: ${m.text()}`); }); // the game survives an error in one frame
@@ -30,20 +31,24 @@ const check = (name, ok, got) => {
   const say = (page) => page.evaluate(() => document.getElementById('notices').textContent);
   const until = (page, what, arg) => page.waitForFunction(what, arg).then(() => true, () => false);
 
-  const ann = await person('Ann', gameUrl(address));
+  const ann = await person('Ann', gameUrl(address), { picture: 'pic.fox', 'skin.trooper': 'trooper.frost' });
   await ann.click('#skip-btn'); // a new player is offered the tutorial first
   await ann.click('#friends-btn');
   await ann.fill('#name-field', 'Ann');
   await ann.click('[value="create"]');
   const link = await ann.inputValue('#link-field');
-  const ben = await person('Ben', link);
+  const ben = await person('Ben', link, { picture: 'pic.wolf' });
   await ben.fill('#name-field', 'Ben');
   await ben.click('.screen-card .big-btn');
   await ben.waitForSelector('.lobby');
+  const pictures = () => [...document.querySelectorAll('.seat.taken img')].map((e) => /(\w+)\.webp/.exec(e.src)?.[1]).join(' ');
+  for (const [name, p] of [['Ann', ann], ['Ben', ben]]) check(`the lobby shows everybody's picture to ${name}`, await until(p, `(${pictures})() === 'fox wolf'`), await p.evaluate(pictures));
   await ann.click('#online-start:enabled');
   for (const p of [ann, ben]) await p.waitForFunction(() => window.game.online && window.game.world.tick > 60, null, { timeout: 40000 });
   const seats = [await ann.evaluate(() => window.game.human), await ben.evaluate(() => window.game.human)];
   check('both sit in one team', seats[0] === 0 && seats[1] === 1, seats);
+  const shows = await ben.evaluate(() => window.game.online.looks[0]);
+  check('Ben\'s game knows what Ann\'s soldiers wear', shows.includes('trooper.frost'), shows);
   /** Both look at Ann's first bunker, and this is where it is on the screen. */
   const post = (page) => page.evaluate(() => {
     const g = window.game, s = g.world.structures.find((q) => q.owner === 0 && q.type === 0);

@@ -37,6 +37,14 @@ export const STUDIO = {
     /** Seconds a new finish takes from the feet to `top`, in world units. */
     wipe: 0.5, top: 2.5,
   },
+  /**
+   * A profile picture as a plaque: half its height, how thick it is and the width of its rim. It hangs with its middle
+   * `up` above its tile, half as wide as `tile`, and moves up and down by `bob`. `turn` and `sway` are as on the
+   * turntable. On the way out of a crate it rises by `arc` and turns around once, and on the page another picture comes
+   * with a turn of `flip` seconds. `size` is what a camera shows around it. `dim` is how much light is left in a
+   * picture that has turned away, and `gloss` how rough the glass over it is.
+   */
+  plaque: { half: 0.98, thick: 0.18, rim: 0.1, up: 1.18, tile: 1.35, bob: { height: 0.025, speed: 1.7 }, turn: 0.32, sway: 0.7, arc: 0.45, flip: 0.55, size: 2.3, dim: 0.45, gloss: 0.32, most: 2 },
   /** Half the width of the tile under a unit. */
   tile: { trooper: 1.35, raider: 1.35, brute: 1.6, sniper: 1.35, howitzer: 2.4, builder: 1.5 } satisfies Record<SkinUnit, number>,
   /** The light on the wall behind an act and behind a picture: its colors, its reach next to the frame, and how far up in it. */
@@ -62,8 +70,6 @@ export const STUDIO = {
     crate: -4.5, tiles: 1.2, gap: 0.45,
     /** Where a Howitzer starts, from the middle of the crate. It is too long to stand in it. */
     deep: -4.2,
-    /** Half the width of the tile under a profile picture. */
-    picture: 1.35,
     /**
      * What the camera shows: at least `size` world units, around the height `up`, and the whole row with some room at its
      * `sides`. `close` is the room around the one that stays.
@@ -77,8 +83,8 @@ export const STUDIO = {
     /** How the crate takes off again, in world units per second, and how that grows with its height. */
     leave: { start: 2.5, gain: 5 },
   },
-  /** Dark patch under a figure: its strength, and its size next to the figure's radius. */
-  contact: { alpha: 0.6, reach: 1.5 },
+  /** Dark patch under a figure: its strength, and its size next to the figure's radius, and next to half of a plaque. */
+  contact: { alpha: 0.6, reach: 1.5, plaque: 0.6 },
   /** Milliseconds per frame for taking pictures. At least one is taken. */
   budget: 6,
   radius: { trooper: 0.62, raider: 0.62, brute: 0.85, sniper: 0.6, howitzer: 1.9, builder: 0.75 } satisfies Record<SkinUnit, number>,

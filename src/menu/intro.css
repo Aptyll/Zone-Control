@@ -25,8 +25,6 @@
 .intro-player small { display: block; font: 500 16px/1.2 var(--font); color: var(--muted); }
 .intro-player small:empty { display: none; }
 .intro-team.own .intro-player b { font-size: 25px; }
-/* computer players get the same frame as the picture of a person */
-.intro-player canvas { display: block; width: 100% !important; height: 100% !important; background: radial-gradient(#39424d, #171b20); clip-path: var(--octagon); }
 @keyframes introRise { from { opacity: 0; margin-top: 8px; } }
 
 @container hud (max-width: 1100px) {

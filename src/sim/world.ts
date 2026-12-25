@@ -280,6 +280,7 @@ export class World {
     s.ring = ringAt(x, y);
     s.maxHp = this.structMaxHp(s);
     s.hp = s.maxHp;
+    s.clearUntil = this.tick + GROUP.leaveSite * SIM_HZ;
     if (!built) s.hp = Math.max(1, s.maxHp * BUILD.constructionStartHpFrac);
     this.structures.push(s);
     this.structVersion++;
@@ -1783,13 +1784,12 @@ export class World {
     if (looks) this.look(u, { x: u.spotX, y: u.spotY }, { x: u.goalX, y: u.goalY });
     // whoever attacks a building does not stop behind the others: everyone keeps coming until it is in range
     const arriving = u.leg === Leg.Place || (u.leg === Leg.Middle && !this.enemyStructAt(u.spotX, u.spotY, u.owner));
-    if (this.gotNowhere(u, speed)) {
-      if (u.leg === Leg.Lost || (arriving && this.crowdFills(u, u.legX, u.legY))) {
-        this.stopAt(u);
-        return;
-      }
-      this.squeeze(u);
+    const headway = this.headway(u, speed);
+    if (headway < GROUP.stuck && (u.leg === Leg.Lost || (arriving && this.crowdFills(u, u.legX, u.legY)))) {
+      this.stopAt(u);
+      return;
     }
+    if (headway < CROWD.slow) this.squeeze(u, headway);
     // (in the tick of the order, friends who are about to leave are still standing)
     if (u.leg === Leg.Place && looks && d < GROUP.lookAhead && this.tick > u.markTick && this.someoneStands(u, u.spotX, u.spotY, u.radius)) {
       // here it is as close to the middle of the group as it would be there
@@ -1810,21 +1810,21 @@ export class World {
     u.vy = 0;
   }
 
-  /** Checked every now and then while it walks: whether the unit has hardly moved since the last time. */
-  private gotNowhere(u: Unit, speed: number): boolean {
+  /** Checked every now and then while it walks: how far the unit has come since the last time, as a share of how far it could have. */
+  private headway(u: Unit, speed: number): number {
     const due = u.markTick + Math.ceil(GROUP.giveUp * SIM_HZ);
-    if (this.tick < due) return false;
+    if (this.tick < due) return 1;
     const moved = hypot(u.x - u.markX, u.y - u.markY);
     u.markX = u.x;
     u.markY = u.y;
     u.markTick = this.tick;
-    return this.tick === due && moved < speed * GROUP.giveUp * GROUP.progress; // later than due: it was not walking until now
+    return this.tick === due ? moved / (speed * GROUP.giveUp) : 1; // later than due: it was not walking until now
   }
 
-  /** For a moment, the unit walks right through its friends. It tries the other side of whoever is not one. */
-  private squeeze(u: Unit): void {
+  /** For a moment, the unit walks right through its friends. If it got nowhere, it tries the other side of whoever is not one. */
+  private squeeze(u: Unit, headway: number): void {
     u.squeezeUntil = this.tick + CROWD.squeezeFor * SIM_HZ;
-    u.side = -u.side;
+    if (headway < GROUP.stuck) u.side = -u.side;
   }
 
   /** Whether others stand shoulder to shoulder all the way from this unit to a point: nothing is left to walk to. */
@@ -1910,7 +1910,8 @@ export class World {
   /** One step toward something, around whatever is built in between. */
   private walkTo(u: Unit, to: Point, speed: number): void {
     // not on the way to an enemy: that would pile soldiers up behind the front
-    if ((u.order === Order.Garrison || u.type === UT.Builder) && this.gotNowhere(u, speed)) this.squeeze(u);
+    const headway = u.order === Order.Garrison || u.type === UT.Builder ? this.headway(u, speed) : 1;
+    if (headway < CROWD.slow) this.squeeze(u, headway);
     if (this.tick >= u.nextLook) {
       const board = this.board(u.radius);
       const place = board.closest(to.x, to.y);
@@ -2773,11 +2774,23 @@ export class World {
 
   // ------------------------------------------------------------------ collisions
 
+  /** A unit was pushed off a new building site, away from (x, y). It walks instead of jumping that far. */
+  private walkOff(u: Unit, x: number, y: number): void {
+    const dx = u.x - x;
+    const dy = u.y - y;
+    const d = hypot(dx, dy);
+    const step = this.currentSpeed(u) * DT;
+    if (d <= step) return;
+    u.x = x + (dx / d) * step;
+    u.y = y + (dy / d) * step;
+    if (u.target < 0) u.facing = atan2(dy, dx);
+  }
+
   /** Whether a unit walks right through this friend at the moment. It goes on until it is all the way past. */
   private squeezesThrough(u: Unit, friend: Unit): boolean {
     if (this.tick >= u.squeezeUntil || (!u.vx && !u.vy)) return false;
     // those who go the same way make room soon, and whoever joins an attack stays behind those who already shoot
-    const sameWay = u.vx * friend.vx + u.vy * friend.vy > 0;
+    const sameWay = u.vx * friend.vx + u.vy * friend.vy > 0 && this.tick >= friend.squeezeUntil;
     const shoots = friend.target >= 0 && !friend.vx && !friend.vy;
     if (sameWay || (shoots && u.order === Order.AttackMove)) return false;
     if (this.tick + 1 === u.squeezeUntil) u.squeezeUntil++;
@@ -2785,7 +2798,7 @@ export class World {
   }
 
   private resolveCollisions(): void {
-    this.ground(); // whoever stands on a new site is pushed out right away
+    this.ground();
     const units = this.units;
     const buf = this.qbuf;
     const strength = COMBAT.separationStrength;
@@ -2793,14 +2806,16 @@ export class World {
     const cs = MAP.lookupCell;
     const rocks = this.map.rocks;
     const maxR = MAX_UNIT_RADIUS;
+    // Every push changes what the next one finds, so they go by id and never by where somebody stands: from the top left to the
+    // bottom right, the armies from one side of the board would win more even fights.
     for (let i = 0; i < this.unitHigh; i++) {
       const a = units[i];
       if (!a.alive || a.inside >= 0) continue;
-      const n = this.hash.query(a.x, a.y, a.radius + maxR, buf);
+      const n = after(i, buf, this.hash.query(a.x, a.y, a.radius + maxR, buf));
+      if (!n) continue;
       const aStill = a.vx === 0 && a.vy === 0;
       for (let k = 0; k < n; k++) {
         const j = buf[k];
-        if (j <= i) continue;
         const b = units[j];
         if (!b.alive) continue;
         let dx = b.x - a.x;
@@ -2880,6 +2895,8 @@ export class World {
         }
       }
       // structures in the 3x3 neighbouring cells
+      const { x, y } = u;
+      let leaves = false; // a site where it stood when the building went up
       for (let oy = -2; oy <= 2; oy++) {
         const yy = cy + oy;
         if (yy < 0 || yy >= fw) continue;
@@ -2890,9 +2907,10 @@ export class World {
           if (sid < 0) continue;
           const s = this.structures[sid];
           if (!s.alive) continue;
-          pushOutOfRect(u, s.x, s.y, s.half);
+          if (pushOutOfRect(u, s.x, s.y, s.half) && this.tick < s.clearUntil) leaves = true;
         }
       }
+      if (leaves) this.walkOff(u, x, y);
       // upgrade bays are cut out of the playfield
       if (bayWithin(u.x, u.y, u.radius) && (bayAt(u.x, u.y) >= 0 || bayAt(u.x - u.radius, u.y - u.radius) >= 0 || bayAt(u.x + u.radius, u.y + u.radius) >= 0 ||
         bayAt(u.x - u.radius, u.y + u.radius) >= 0 || bayAt(u.x + u.radius, u.y - u.radius) >= 0)) {
@@ -2902,6 +2920,19 @@ export class World {
       u.y = clamp(u.y, u.radius, MAP.size - u.radius);
     }
   }
+}
+
+/** Keeps those of the first `n` ids that come after `id`, in order, and says how many. There are only a few, so `sort` would be slower. */
+function after(id: number, list: Int32Array, n: number): number {
+  let kept = 0;
+  for (let i = 0; i < n; i++) {
+    const v = list[i];
+    if (v <= id) continue;
+    let k = kept++;
+    for (; k > 0 && list[k - 1] > v; k--) list[k] = list[k - 1];
+    list[k] = v;
+  }
+  return kept;
 }
 
 function mean(list: readonly Unit[], key: 'x' | 'y'): number {
@@ -2959,18 +2990,19 @@ function pushOutOfBay(u: Unit, r: [number, number, number, number]): void {
   u.y = best[1];
 }
 
-function pushOutOfRect(u: Unit, sx: number, sy: number, half: number): void {
+/** Moves a unit that overlaps a square out of it. False if it did not overlap. */
+function pushOutOfRect(u: Unit, sx: number, sy: number, half: number): boolean {
   const qx = clamp(u.x, sx - half, sx + half);
   const qy = clamp(u.y, sy - half, sy + half);
   let dx = u.x - qx;
   let dy = u.y - qy;
   const d2 = dx * dx + dy * dy;
-  if (d2 >= u.radius * u.radius) return;
+  if (d2 >= u.radius * u.radius) return false;
   if (d2 > 1e-8) {
     const d = Math.sqrt(d2);
     u.x = qx + (dx / d) * u.radius;
     u.y = qy + (dy / d) * u.radius;
-    return;
+    return true;
   }
   // center inside the rectangle: push out through the nearest side
   dx = u.x - sx;
@@ -2979,6 +3011,7 @@ function pushOutOfRect(u: Unit, sx: number, sy: number, half: number): void {
   const py = half - Math.abs(dy);
   if (px < py) u.x = sx + Math.sign(dx || 1) * (half + u.radius);
   else u.y = sy + Math.sign(dy || 1) * (half + u.radius);
+  return true;
 }
 
 /** Signed shortest turn from angle a to angle b, in (-PI, PI]. */

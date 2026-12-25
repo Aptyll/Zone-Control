@@ -1,7 +1,8 @@
 import { TEAM, playerLook } from '../render/palette';
 import { AI, FAIR_PLAY, MODES, type Difficulty, type Mode } from '../config';
+import { computerFace, myLook, onCollectionChange, pictureEl, pictureIn, playerFace } from '../collection';
 import type { Game } from '../game';
-import { MAX_NAME, cleanCode, cleanName, type LobbyPlayer, type LobbyState } from '../net/protocol';
+import { MAX_NAME, cleanCode, cleanLook, cleanName, type LobbyPlayer, type LobbyState } from '../net/protocol';
 import { MATCH_SERVER, OnlineSession, inviteLink, invitedTo, version, type OnlineMatch, type Problem } from '../net/session';
 import { nickname, playerName, rename, typedName } from '../profile/profile';
 import { ChatBox } from './chat';
@@ -25,6 +26,9 @@ const PROBLEMS: Record<Problem, { title: string; text: string; button: string }>
   updated: { title: 'The game was updated', text: 'This match runs on the version from before the update, so you cannot get back in. Sorry about that.', button: 'New match' },
   unreachable: { title: 'No connection', text: 'We cannot reach the match server. Check your internet and try again.', button: 'Try again' },
 };
+
+/** In CSS pixels. */
+const SEAT_PICTURE = 46;
 
 /** Where this browser remembers that its match came from the queue, for somebody who refreshes or closes the tab in the middle of it. */
 const QUICK_KEY = 'zc-quick';
@@ -63,6 +67,7 @@ export class Lobby {
     root.append(this.banner);
     this.chat = new ChatBox(root);
     this.finder = new QuickPlay(game, hud, (code, token) => this.enter(code, undefined, token), () => this.hud.showStart());
+    onCollectionChange(() => this.session?.wear(myLook()));
   }
 
   // ------------------------------------------------------------------ start screen
@@ -176,7 +181,7 @@ export class Lobby {
     this.quick = code !== null && remembered(QUICK_KEY) === code;
     this.quiet = this.avoiding = this.reportedPartner = false;
     this.chatting = null;
-    const s = new OnlineSession(this.quick ? nickname() : playerName(), code, create, ticket);
+    const s = new OnlineSession(this.quick ? nickname() : playerName(), myLook(), code, create, ticket);
     s.onChat = (from, to, text) => {
       if (this.session === s) this.chat.receive(from, to, text);
     };
@@ -218,7 +223,7 @@ export class Lobby {
       if (s.problem) this.showProblem(s.problem, s.code);
       return;
     }
-    if (s.match) return; // the match is on screen, and `update` watches over it
+    if (s.match) return this.game.dress(); // `update` watches over the match, but somebody may have come in or put on something else
     this.game.endOnline(); // it may still be there when it ended without us
     this.banner.hidden = true;
     if (s.lobby && location.href !== inviteLink(s.code)) history.replaceState(null, '', inviteLink(s.code)); // a refresh comes back here
@@ -245,11 +250,11 @@ export class Lobby {
     this.hud.tint(colors[me?.seat ?? 0]);
     const seat = (i: number): string => {
       const p = l.players.find((q) => q.seat === i);
-      const dot = `<span class="dot" style="background:${colors[i]}"></span>`;
-      if (p) return takenSeat(p, l, s.you, dot);
+      const color = `style="--c:${colors[i]}"`;
+      if (p) return takenSeat(p, l, s.you, color);
       return waiting
-        ? `<button class="seat free" data-seat="${i}">${dot}<span class="who"><span class="ai">AI</span><span class="sit">Sit here</span></span></button>`
-        : `<div class="seat">${dot}<span class="who"><span class="ai">AI</span></span></div>`;
+        ? `<button class="seat free" data-seat="${i}" ${color}><i data-face></i><span class="who"><span class="ai">AI</span><span class="sit">Sit here</span></span></button>`
+        : `<div class="seat" ${color}><i data-face></i><span class="who"><span class="ai">AI</span></span></div>`;
     };
     const teams = Array.from({ length: colors.length / teamSize }, (_, t) => {
       const seats = Array.from({ length: teamSize }, (_, k) => t * teamSize + k);
@@ -285,6 +290,7 @@ export class Lobby {
     if (html === this.shown && this.hud.overlayHas('.lobby')) return;
     const focused = focusKey(document.activeElement);
     const o = this.screen(html);
+    o.querySelectorAll<HTMLElement>('[data-face]').forEach((e, i) => e.replaceWith(e.dataset.face ? pictureEl(e.dataset.face, SEAT_PICTURE) : computerFace(colors[i], SEAT_PICTURE)));
     const link = o.querySelector<HTMLInputElement>('#link-field')!;
     link.addEventListener('click', () => link.select());
     const copyButton = o.querySelector<HTMLButtonElement>('#copy-btn')!;
@@ -492,6 +498,8 @@ export class Lobby {
     row.innerHTML = `<span>Your partner was <b>${this.personName(seat)}</b></span>
       <button data-tip="You can still meet as opponents. They are not told">Not my partner again</button>
       <button data-tip="For insults or ruining the match on purpose. Reports in several matches switch their chat off">Report</button>`;
+    row.style.setProperty('--edge', TEAM[seat]);
+    row.prepend(playerFace(this.game, seat, 32));
     const [avoid, report] = row.querySelectorAll('button');
     const draw = () => {
       avoid.classList.toggle('on', this.avoiding);
@@ -516,9 +524,9 @@ export class Lobby {
 
 // ------------------------------------------------------------------ small parts
 
-function takenSeat(p: LobbyPlayer, l: LobbyState, you: number, dot: string): string {
+function takenSeat(p: LobbyPlayer, l: LobbyState, you: number, color: string): string {
   const tags = [p.id === you ? 'You' : '', p.id === l.host ? 'Host' : '', p.online ? '' : 'Offline'].filter(Boolean).join(', ');
-  return `<div class="seat taken${p.id === you ? ' me' : ''}${p.online ? '' : ' away'}">${dot}<span class="who"><b>${cleanName(p.name)}</b>${tags ? `<small>${tags}</small>` : ''}</span></div>`;
+  return `<div class="seat taken${p.id === you ? ' me' : ''}${p.online ? '' : ' away'}" ${color}><i data-face="${pictureIn(cleanLook(p.look))}"></i><span class="who"><b>${cleanName(p.name)}</b>${tags ? `<small>${tags}</small>` : ''}</span></div>`;
 }
 
 const nameField = (): string =>

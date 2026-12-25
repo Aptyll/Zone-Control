@@ -36,6 +36,8 @@ This doc is the method for using that runner to make balance decisions with evid
 
 Fights must not all begin on the same tick: units walk in an order that turns around every tick, and whoever sees the other a tick earlier shoots first and wins 60% to 70% of even fights. `duel()` waits a random moment, so this evens out.
 
+**[Measured]** 2026-12-25, no side of the board has an advantage: 40 to 60 soldiers a side, all of one type, the army from the left wins 50.4% and the one from the top 50.3% of 5,745 even fights (before 56.8% and 46.1% of 2,869). Swapping the two player numbers changes nothing at all. `tests/fair.test.ts` watches over it, and [movement.md](movement.md#keep-in-mind-when-you-change-this) says how to keep it that way.
+
 #### What the interface says about strength
 
 The console and the hover box say "10 of them fight like 13 of your Troopers" (`src/ui/strength.ts`). Two armies are even when each side has as much damage per second times health as the other, both added up over all its soldiers. That is Lanchester's square law, which fits because nearly everybody shoots at the same time. So one Brute is worth `sqrt((damage per second of a Brute on a Trooper x its health) / (damage per second of a Trooper on a Brute x its health))` Troopers. Extra damage, armor and the upgrades of both sides are in there. Range and speed are not.

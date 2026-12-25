@@ -7,6 +7,7 @@ import { cameraSpeed, edgeScroll, zoomSpeed } from '../settings/list';
 import { uiScale } from '../settings/uiScale';
 import type { SignalKind } from '../sim/entities';
 import { SIGNAL_STYLE } from '../team/draw';
+import { arrowChoice } from '../ui/choice';
 import { guardMatch, onlyOurs } from './browser';
 import { inBox, targetAt, type Box } from './pick';
 import { wheelNotches } from './wheel';
@@ -36,6 +37,8 @@ const NEEDS: Record<Mode['kind'], (g: Game) => boolean> = {
   signal: (g) => g.canSignal,
 };
 
+/** Keys that open and close the menu like Esc, when no button uses them. F10 and Pause are StarCraft II's. */
+const OPENS_MENU = new Set(['P', 'F10', 'Pause']);
 /** Orders that can be aimed on the minimap. With the others a click there still moves the camera. */
 const ON_MINIMAP = new Set<Mode['kind']>(['move', 'attack', 'patrol', 'rally', 'nuke', 'signal']);
 
@@ -169,13 +172,16 @@ export class Input {
     const [wx, wy] = this.minimapWorld(e);
     if (e.button === 0) {
       if (e.altKey && this.point(e, wx, wy)) return;
-      if (ON_MINIMAP.has(this.mode.kind)) return this.aim(wx, wy, e.shiftKey, true);
-      this.mmDragging = true;
-      this.minimapJump(e);
+      if (!ON_MINIMAP.has(this.mode.kind)) {
+        this.mmDragging = true;
+        return this.minimapJump(e);
+      }
+      this.aim(wx, wy, e.shiftKey, true);
     } else if (e.button === 2) {
       if (this.cancel()) return;
       this.game.commandSmart(wx, wy, true, e.shiftKey);
     }
+    this.game.effects.givenOnMinimap();
   }
 
   // ------------------------------------------------------------------ canvas mouse
@@ -388,6 +394,7 @@ export class Input {
       if (!e.repeat) this.escape();
       return;
     }
+    if (!inMatch && (arrowChoice(e) || (key === 'Enter' && !e.repeat && g.hud?.confirm()))) return e.preventDefault();
     if (e.altKey && e.code === 'KeyG' && inMatch && g.canSignal) {
       // StarCraft II's key for a ping. By its place on the keyboard, because with Alt a Mac types another letter
       this.setMode({ kind: 'signal', signal: 'auto' });
@@ -400,7 +407,10 @@ export class Input {
     if (!g.playing || e.repeat || e.altKey || ((e.ctrlKey || e.metaKey) && !group && !spot)) return;
     if (g.hud?.screenOpen) {
       // the match is covered: only leaving the menu and sound still work
-      if (key === 'P') g.hud.closeOverlays();
+      if (OPENS_MENU.has(key)) {
+        e.preventDefault(); // F10 is the browser's own menu too
+        g.hud.closeOverlays();
+      }
       if (action === 'mute') g.hud.toggleMute();
       return;
     }
@@ -422,8 +432,8 @@ export class Input {
         g.hud?.toggleMute();
         return;
       case undefined:
-        // everything else belongs to the command card. P also pauses when no button uses it, like Esc
-        if (!g.hud?.handleCardKey(key) && key === 'P') g.togglePause();
+        // everything else belongs to the command card
+        if (!g.hud?.handleCardKey(key) && OPENS_MENU.has(key)) g.togglePause();
     }
   }
 
@@ -435,7 +445,8 @@ export class Input {
     if (g.hud?.closeOverlays()) return;
     if (this.mode.kind !== 'normal') this.setMode({ kind: 'normal' });
     else if (g.looked) g.looked = null;
-    else g.togglePause();
+    else if (g.playing) g.togglePause();
+    else if (g.hud?.menu.isOpen) g.hud.settings.open(); // the first page of the main menu: there is nothing to go back to
   }
 
   /**

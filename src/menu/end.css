@@ -40,14 +40,15 @@
 
 .end-teams { width: 100%; margin-top: 14px; border-collapse: collapse; font: 600 16px/1.2 var(--font); font-variant-numeric: tabular-nums; }
 .end-teams th { padding: 3px 8px; font: 600 14px var(--font); color: var(--muted); text-align: right; }
-.end-teams td { padding: 5px 8px; text-align: right; }
-.end-teams :is(th:nth-child(2), th:nth-child(3)), .end-teams [style], .end-teams [style] + td { text-align: left; }
-.end-teams [style] + td { color: var(--muted); }
+.end-teams td { padding: 2px 8px; text-align: right; }
+.end-teams :is(th:nth-child(2), th:nth-child(3), .end-name, .end-name + td) { text-align: left; }
+.end-teams .end-name + td { color: var(--muted); }
+.end-name { --rim: 2px; --edge: color-mix(in srgb, var(--team) 80%, #14171b); white-space: nowrap; }
+.end-name i { display: inline-block; width: 32px; height: 32px; margin-right: 9px; vertical-align: middle; }
+.end-name i > * { width: 100%; height: 100%; }
 .end-teams tbody { border-top: 1px solid var(--line); }
 .end-teams .own { background: var(--key); }
 .end-teams [rowspan] { width: 34px; font: 700 22px var(--font); color: #fff; text-align: center; }
-/* the eight-sided roof of a bunker, in the player's color */
-.end-teams [style]::before { content: ''; display: inline-block; width: 13px; height: 13px; margin-right: 9px; vertical-align: -1px; background: var(--team); clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
 
 /* only after a quick match (lobby.ts) */
 .end-card .partner-row { flex: none; justify-content: flex-start; margin: 6px 26px 11px; }
@@ -55,6 +56,7 @@
 .end-card .screen-actions > * { margin: 0; padding: 10px 24px; }
 .end-card .screen-actions .big-btn { padding: 10px 48px; }
 
+@container hud (max-height: 900px) { .end-name i { width: 26px; height: 26px; } }
 @container hud (max-height: 760px) {
   .end-card header { padding: 14px 26px 11px; }
   .end-card h1 { font-size: 34px; margin-bottom: 4px; }
@@ -64,7 +66,8 @@
   .end-own b { font-size: 25px; }
   .end-body .lesson { margin-top: 7px; padding: 6px 14px; font-size: 16px; line-height: 1.3; }
   .end-teams { margin-top: 8px; font-size: 15px; }
-  .end-teams td { padding: 2px 8px; }
+  .end-teams td { padding: 1px 8px; }
+  .end-name i { width: 22px; height: 22px; }
   .end-card .screen-actions { padding: 9px 26px 11px; }
   .end-card .screen-actions > *, .end-card .screen-actions .big-btn { padding-top: 7px; padding-bottom: 7px; }
 }

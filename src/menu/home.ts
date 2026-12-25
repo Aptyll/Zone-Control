@@ -2,6 +2,7 @@ import { BRAND } from '../brand';
 import type { Difficulty, Mode } from '../config';
 import type { Game } from '../game';
 import { startTutorial, tutorialDone } from '../tutorial';
+import { markChoice } from '../ui/choice';
 import { boardPicture } from './board';
 import { addPage, mountParts } from './pages';
 
@@ -50,7 +51,8 @@ addPage({
   mount(host, { game, menu, arg }) {
     const hud = game.hud!;
     const last = lastChoice();
-    hud.mode = last.mode;
+    // `arg` skips the welcome. It can be the mode somebody already picked, on the landing page for example.
+    hud.mode = typeof arg === 'string' && arg in MODE_TEXT ? (arg as Mode) : last.mode;
     hud.difficulty = last.difficulty;
     const title = `<h1>${BRAND.title[0]}<span>${BRAND.title[1]}</span></h1><p class="tag">${BRAND.tagline}</p>`;
 
@@ -75,7 +77,7 @@ addPage({
         <div class="home-go"><button id="start-btn" class="big-btn">Play</button>${hud.lobby.entry()}</div>
         ${tutorialDone() ? '' : '<p class="home-note">Not sure how it works? <button id="tut-btn" class="link-btn">Play the 3 minute tutorial</button></p>'}</div>
         <div class="home-side"></div>`;
-      const mark = () => host.querySelectorAll<HTMLElement>('.picks button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.m === hud.mode || b.dataset.d === hud.difficulty)));
+      const mark = () => host.querySelectorAll<HTMLElement>('.picks button').forEach((b) => markChoice(b, b.dataset.m === hud.mode || b.dataset.d === hud.difficulty));
       host.querySelectorAll<HTMLElement>('.picks button').forEach((b) => b.addEventListener('click', () => {
         if (b.dataset.m) hud.mode = b.dataset.m as Mode;
         else hud.difficulty = b.dataset.d as Difficulty;
@@ -88,7 +90,7 @@ addPage({
       if (!last.first || tutorialDone()) stop = mountParts('home', host.querySelector('.home-side')!, { game, menu });
     };
 
-    if (last.first && !tutorialDone() && arg !== 'choose') welcome();
+    if (last.first && !tutorialDone() && !arg) welcome();
     else choose();
     return () => stop();
   },

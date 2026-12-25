@@ -1,13 +1,12 @@
 import './intro.css';
-import { MAP, UT } from '../config';
-import { myPicture, pictureEl } from '../collection';
+import { MAP } from '../config';
+import { playerFace } from '../collection';
 import type { Game } from '../game';
 import { allMatches } from '../profile/matches';
 import { playerName } from '../profile/profile';
 import { TEAM } from '../render/palette';
 import { screenShake } from '../settings/list';
 import { uiScale } from '../settings/uiScale';
-import { portrait } from '../ui/portraits';
 import { LEVEL_TEXT, MODE_TEXT } from './home';
 
 /**
@@ -98,7 +97,8 @@ export class Intro {
 
   private onKey(e: KeyboardEvent): void {
     const { hud } = this.game;
-    if (!this.showing || hud?.match.isOpen || hud?.menu.isOpen || ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
+    // a key that is still held is the one that started the match
+    if (!this.showing || e.repeat || hud?.match.isOpen || hud?.menu.isOpen || ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
     this.skipped = true;
     if (this.loading) return e.stopImmediatePropagation();
     this.leave();
@@ -146,19 +146,13 @@ export class Intro {
   private card(player: number, own: boolean): HTMLElement {
     const { game } = this;
     const me = player === game.human;
-    const size = own ? PICTURE.own : PICTURE.others;
     const el = document.createElement('div');
     el.className = 'intro-player';
     el.style.setProperty('--team', TEAM[player]);
     el.innerHTML = '<div><b></b><small></small></div>';
     el.querySelector('b')!.textContent = me ? 'You' : game.hud!.playerName(player);
     el.querySelector('small')!.textContent = me ? playerName() : own ? 'Your partner' : game.online?.sim.isAI(player) ? 'AI' : '';
-    let face = pictureEl(myPicture(), size);
-    if (!me) {
-      face = face.cloneNode() as HTMLElement;
-      face.append(portrait(UT.Trooper, TEAM[player], size));
-    }
-    el.prepend(face);
+    el.prepend(playerFace(game, player, own ? PICTURE.own : PICTURE.others));
     return el;
   }
 

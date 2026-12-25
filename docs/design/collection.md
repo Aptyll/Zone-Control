@@ -11,7 +11,8 @@ Noah, 2026-12-24: "a profile picture and maybe a loot system where you can colle
 | The Collection page and opening crates | Built. `menu.open('collection')`, or with a slot (`'skin.brute'`, `'pictures'`) to open it there |
 | The level bar and the crate after a match, on the last card of the tutorial, and on the first page | Built |
 | 30 profile pictures: soldiers, armored animals and things of the arena. Nine come from milestones | Built |
-| Showing skins and pictures to others online, special skins with their own armor | Next |
+| In online matches everybody sees the skins and pictures of the others | Built |
+| Special skins with their own armor | Next |
 
 ## Rules
 
@@ -42,7 +43,7 @@ None of these is a large button: "Play again", "Play a real match" and "Play" st
 
 ## Opening a crate
 
-`crateShow.ts` moves it, `crateLayer.ts` has the words and buttons. The crate drops in, its front falls open, and what is in it comes out onto three tiles, the largest in the middle. The player picks one: the others go back inside, the crate leaves, and the camera goes to the one that stays. It is worn at once, and one click takes the old look back.
+`crateShow.ts` moves it, `crateLayer.ts` has the words and buttons. The crate drops in, its front falls open, and what is in it comes out onto three tiles, the largest in the middle: soldiers run, and a picture flies out as a plaque that turns around once. The player picks one: the others go back inside, the crate leaves, and the camera goes to the one that stays. It is worn at once, and one click takes the old look back.
 
 - About two seconds from the button to the choice. A click anywhere skips even that, and so does turning off Screen shake.
 - "Decide later" and Esc lose nothing: the crate waits with the same three items.
@@ -51,7 +52,7 @@ None of these is a large button: "Play again", "Play a real match" and "Play" st
 
 ## Items
 
-`src/collection/catalog.ts` lists them all. It is plain data without a browser, so the match server can read it too. Skins come in sets: a finish has a skin for every unit type, so a whole army can match. An id such as `brute.frost` or `pic.trooper` is saved in browsers and sent to other players: **never rename or reuse one.** Three tiers, `common`, `rare` and `legendary`, decide how often an item is in a crate.
+`src/collection/catalog.ts` lists them all. It is plain data that needs no browser. Skins come in sets: a finish has a skin for every unit type, so a whole army can match. An id such as `brute.frost` or `pic.trooper` is saved in browsers and sent to other players: **never rename or reuse one.** Three tiers, `common`, `rare` and `legendary`, decide how often an item is in a crate.
 
 An item comes from one place, `from`: everybody has it from the `start`, it is in a `crate`, or a `milestone` gives it. The ones for milestones are never in a crate, so whoever wears the Dragon has won on Hard. Nothing about them is saved here: a player has the picture while they have the milestone ([player-profile.md](player-profile.md#milestones)), so somebody who reached it before the picture existed has it at once.
 
@@ -71,9 +72,20 @@ The first two come early on purpose: a new player sees within a match or two tha
 
 What a player has is saved under `zc-collection` through `Saved` ([player-profile.md](player-profile.md#where-it-is-kept)). Without accounts nobody can prove what they own: somebody who edits their browser's storage can wear anything. That is fine while items only change looks.
 
+## What the others see
+
+A `Look` is the short list of ids that a player wears (`myLook()`): the picture and up to six skins. In an online match the server passes it on with the names ([online.md](online.md#skins-and-pictures)), and `Game.dress()` puts the skins on everybody's units. `playerFace(game, player, px)` is the picture of anybody in the match on screen, and `computerFace(color, px)` is what a computer player has in place of one: a Trooper in its color.
+
+- **In the lobby** every seat shows its picture with a rim in the color of the seat. Seats of computers are dim, so the people stand out.
+- **In the opening of a match** everybody's picture stands at their corner ([menus.md](menus.md)).
+- **In the results** everybody's picture stands beside their name, and after a quick match also beside the question about the partner. A new picture that the player clicks there changes in the table at once.
+- **On the board** units wear the skins of the player they belong to, also when a partner or a computer commands them for a while.
+
+An id that this version of the game does not know counts as nothing, and the standard look or the first picture takes its place. Two pages of different ages can meet in one match, because a change that is only about looks does not lock anybody out.
+
 ## Using it from other code
 
-From `src/collection`: `myPicture()`, `pictureEl(id, px)`, `playerLevel()` (`{ level, have, need }`), `cratesWaiting()`, `chosen(slot)`, `lastReward()` and `onCollectionChange(f)`. A picture is an octagon, like a player everywhere else; set `--edge` on it for a rim in a player's color.
+From `src/collection`: `myPicture()`, `pictureEl(id, px)`, `playerFace(game, player, px)`, `playerLevel()` (`{ level, have, need }`), `cratesWaiting()`, `chosen(slot)`, `lastReward()` and `onCollectionChange(f)`. A picture is an octagon, like a player everywhere else; set `--edge` on it, or on what it stands in, for a rim in a player's color, and `--rim` for its width.
 
 ## Checking a change
 
