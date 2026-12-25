@@ -1,5 +1,5 @@
 import type { StructType, UnitType } from '../config';
-import { TEAM } from '../render/palette';
+import { TEAM_HUD as TEAM } from '../render/palette';
 import { icon, type IconName } from './icons';
 import { markRead, timesRead } from './learned';
 import { text as setText } from './parts';

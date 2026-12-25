@@ -1,9 +1,9 @@
 import type { Game } from '../game';
-import { TEAM } from '../render/palette';
+import { TEAM_HUD as TEAM } from '../render/palette';
 import { keyLabel } from '../settings/keys';
 import type { CardView, Cell } from './card';
 import { cardIcon, icon } from './icons';
-import { markup, text } from './parts';
+import { cutCorners, markup, text } from './parts';
 import { picture, type PictureName } from './portraits';
 import './buttons.css';
 
@@ -11,10 +11,8 @@ const COLUMNS = 5;
 /** The grid, and above it the buttons that only the upgrades have. */
 const GRID = 15;
 const EXTRAS = 2;
-/** Side of a picture, in HUD pixels: a little wider than a button, so its edges never show. */
-const PICTURE = 78;
-/** How far a picture is pushed up, so that its subject stands above the name. What fills its picture up to the upper edge stays where it is. */
-const PUSH: Partial<Record<PictureName, number>> = { bunker: 15, elite: 15, depot: 15, shield: 13, turret: 14, howitzer: 11 };
+/** Side of a picture and how far it is pushed up, in HUD pixels, so that its subject stands between the upper edge and the name. */
+const FRAME: Partial<Record<PictureName, [side: number, up: number]>> = { bunker: [64, 13], elite: [64, 13], depot: [66, 14], sensor: [62, -1], shield: [68, 14], turret: [66, 15], howitzer: [66, 12], builder: [66, 6] };
 /** What marks.ts puts on a button that was just pressed. */
 const MARKS = ['pressed', 'flash-ok', 'flash-bad'];
 
@@ -34,6 +32,17 @@ function tip(c: Cell): string {
   const words = c.blocked ? c.tip.replace(`${c.blocked}.`, '') : c.tip; // the reason gets a line of its own
   const extra = [c.blocked && `<span class="why">${c.blocked}</span>`, c.auto?.on && '<span class="on">Automatic is on</span>'].filter(Boolean);
   return `<div class="tip-head"><b>${c.title ?? c.label}</b><kbd>${keyOf(c)}</kbd><em>${price(c)}</em></div>${[words, ...extra].join('<br>')}`;
+}
+
+/** Where each button lies, as row and column. The extra ones stand above the right end of the grid. */
+const place = (slot: number) => (slot < GRID ? [Math.floor(slot / COLUMNS), slot % COLUMNS] : [-1, COLUMNS - 1 - (slot - GRID)]);
+const SLOTS = new Map(Array.from({ length: GRID + EXTRAS }, (_, i) => [String(place(i)), i]));
+
+/** The corners of a button where a group of buttons ends: nothing lies beside it there, and nothing above or below it. */
+function outerCorners(slot: number, there: (slot: number) => boolean): string {
+  const [row, column] = place(slot);
+  const empty = (r: number, c: number) => !there(SLOTS.get(String([row + r, column + c])) ?? -1);
+  return [['tl', -1, -1], ['tr', -1, 1], ['br', 1, 1], ['bl', 1, -1]].filter(([, r, c]) => empty(r as number, 0) && empty(0, c as number)).map(([name]) => name).join(' ');
 }
 
 /** One button. It keeps its elements for the whole match and only changes what is different, so a click never lands on a replaced one. */
@@ -70,8 +79,9 @@ class Square {
       this.look = look;
       face.innerHTML = sign;
       if (c.picture) {
-        const p = picture(c.picture, color, PICTURE);
-        p.style.top = `${-(PUSH[c.picture] ?? 0)}px`;
+        const [side, up] = FRAME[c.picture] ?? [64, 8];
+        const p = picture(c.picture, color, side);
+        p.style.top = `${-up}px`;
         face.prepend(p);
       }
     }
@@ -92,7 +102,7 @@ export class OrderButtons {
   private question: HTMLElement;
 
   constructor(private g: Game, private root: HTMLElement, private playerName: (i: number) => string, on: Presses) {
-    const some = (n: number, style: (i: number) => string) => Array.from({ length: n }, (_, i) => `<button class="cmd hidden"${style(i)}></button>`).join('');
+    const some = (n: number, style: (i: number) => string) => Array.from({ length: n }, (_, i) => `<button class="cmd slab hidden"${style(i)}></button>`).join('');
     root.innerHTML = `<div class="cmd-grid">${some(GRID, (i) => ` style="grid-area:${Math.floor(i / COLUMNS) + 1}/${(i % COLUMNS) + 1}"`)}<b class="cmd-ask">Blow it up?</b></div>
       <div class="cmd-extras">${some(EXTRAS, (i) => ` style="grid-area:1/${COLUMNS - i}"`)}<span class="whose"></span></div>`;
     this.squares = [...root.querySelectorAll<HTMLElement>('.cmd')].map((e) => new Square(e));
@@ -117,6 +127,7 @@ export class OrderButtons {
     const { minerals } = g.world.players[g.focus];
     this.root.dataset.view = view;
     this.squares.forEach((s, i) => s.draw(view, cells.find((c) => c.slot === i), minerals, TEAM[g.focus]));
+    this.squares.forEach((s, i) => cutCorners(s.e, outerCorners(i, (slot) => !!this.squares[slot]?.cell)));
     this.question.classList.toggle('hidden', view !== 'destroy');
     // two armies, two sets of upgrades: a switch between them
     const both = view === 'upgrades' ? g.commanded.filter((p) => g.world.players[p].alive) : [];

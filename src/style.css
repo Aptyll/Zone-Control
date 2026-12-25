@@ -12,23 +12,33 @@
   --key: #282d33;
   --key-hover: #353b43;
   --seam: #050608;
+  /* half a seam, see .slab */
+  --half: 2px;
+  --cut: 10px;
+  --face: linear-gradient(168deg, #22272c, #1a1e22 58%, #16191d);
+  --face-hover: linear-gradient(168deg, #2e353c, #252b31 58%, #20252a);
+  --face-down: linear-gradient(168deg, #111417, #15181b);
+  /* the grid of the console: an order takes one cell. For the rest see --u below */
+  --cell: 76px;
+  --tabs: 4;
   --line: #343a42;
   --line-strong: #59626e;
   --text: #dde3ea;
   --muted: #929ca9;
-  --you: #38b6ff;
+  --you: #519bc5;
+  --you-ink: color-mix(in srgb, var(--you) 76%, #fff);
   --accent: var(--you);
   --you-dim: color-mix(in srgb, var(--you) 45%, #14171b);
   --you-fill: color-mix(in srgb, var(--you) 20%, #1c2024);
   /* up to the upper edge of the tabs */
-  --console: 182px;
+  --console: 186px;
   /* height of the resources at the top right; the scoreboard hangs below them */
   --res-h: 28px;
   --ui: 1;
-  --good: #86dfa1;
-  --warn: #ffd23d;
-  --bad: #ff5a5a;
-  --mineral: #7cc8ee;
+  --good: #86b85c;
+  --warn: #d9b04a;
+  --bad: #e0604c;
+  --mineral: #8fc3dc;
   --font: Rajdhani, "Segoe UI", system-ui, sans-serif;
   --display: Orbitron, Rajdhani, system-ui, sans-serif;
   /* four corner lines in the player's color, like the ones on the upgrade bays */
@@ -48,31 +58,76 @@ canvas#game { position: fixed; inset: 0; display: block; cursor: default; }
   container: hud / size; pointer-events: none;
 }
 #hud > * { pointer-events: auto; }
-/* a plate: black seam outside, one thin lighter line inside it */
-.panel {
-  background: var(--plate);
-  border: 1px solid var(--seam);
-  border-radius: 3px;
-  box-shadow: inset 0 0 0 1px var(--line), 0 4px 14px rgba(0, 0, 0, 0.4);
+/* The rest of the grid: a tab, and a block of the selection panel below it, are one unit wide. All of them end before the orders. */
+@property --u { syntax: '<length>'; inherits: true; initial-value: 148px; }
+#hud > * { --u: min(148px, (100cqw - 280px - 5 * var(--cell)) / var(--tabs)); }
+/*
+ * What the console is made of: slabs with black edges, lit from the upper left like the tiles. Side by side, two edges make
+ * one seam. Where a group of slabs ends, its corners are cut at 45 degrees: --tl, --tr, --br and --bl say by how much, and
+ * only `--cut` or nothing. What a slab wants to say, it says with the line inlaid near its edge, like the tile of a bunker.
+ */
+.slab {
+  --tl: 0px; --tr: 0px; --br: 0px; --bl: 0px; --out: calc(-1 * var(--half));
+  position: relative; isolation: isolate; background: var(--seam); box-shadow: 0 0 0 var(--half) var(--seam);
+  clip-path: polygon(
+    calc(var(--tl) * 1.24 + var(--out)) var(--out), calc(100% - var(--tr) * 1.24 - var(--out)) var(--out), calc(100% - var(--out)) calc(var(--tr) * 1.24 + var(--out)), calc(100% - var(--out)) calc(100% - var(--br) * 1.24 - var(--out)),
+    calc(100% - var(--br) * 1.24 - var(--out)) calc(100% - var(--out)), calc(var(--bl) * 1.24 + var(--out)) calc(100% - var(--out)), var(--out) calc(100% - var(--bl) * 1.24 - var(--out)), var(--out) calc(var(--tl) * 1.24 + var(--out)));
 }
+.slab::before, .within {
+  position: absolute; inset: var(--half);
+  clip-path: polygon(var(--tl) 0, calc(100% - var(--tr)) 0, 100% var(--tr), 100% calc(100% - var(--br)), calc(100% - var(--br)) 100%, var(--bl) 100%, 0 calc(100% - var(--bl)), 0 var(--tl));
+}
+.slab::before {
+  content: ''; z-index: -1; pointer-events: none; box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.1), inset -1px -1px 0 rgba(0, 0, 0, 0.35);
+  /* the cut corners have an edge, too */
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.16) calc(var(--tl) * 0.707 + 1px), transparent 0) 0 0 / calc(var(--tl) + 2px) calc(var(--tl) + 2px) no-repeat,
+    linear-gradient(225deg, rgba(255, 255, 255, 0.07) calc(var(--tr) * 0.707 + 1px), transparent 0) 100% 0 / calc(var(--tr) + 2px) calc(var(--tr) + 2px) no-repeat,
+    var(--tint, none), var(--face);
+}
+/* the outer corners of a group, by name */
+.slab[data-cut~='tl'] { --tl: var(--cut); }
+.slab[data-cut~='tr'] { --tr: var(--cut); }
+.slab[data-cut~='br'] { --br: var(--cut); }
+.slab[data-cut~='bl'] { --bl: var(--cut); }
+/* the inlaid line: a ring that follows the cut corners. --ring is its paint */
+.slab::after {
+  content: ''; position: absolute; inset: calc(var(--half) + 2px); z-index: 1; pointer-events: none; background: var(--ring, none);
+  --w: 2px;
+  --a: max(0px, var(--tl) - 1.2px); --b: max(0px, var(--tr) - 1.2px); --c: max(0px, var(--br) - 1.2px); --d: max(0px, var(--bl) - 1.2px);
+  --e: calc(var(--w) + max(0px, var(--a) - 1.2px)); --f: calc(var(--w) + max(0px, var(--b) - 1.2px)); --g: calc(var(--w) + max(0px, var(--c) - 1.2px)); --h: calc(var(--w) + max(0px, var(--d) - 1.2px));
+  clip-path: polygon(evenodd,
+    var(--a) 0, calc(100% - var(--b)) 0, 100% var(--b), 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, var(--d) 100%, 0 calc(100% - var(--d)), 0 var(--a), var(--a) 0,
+    var(--e) var(--w), calc(100% - var(--f)) var(--w), calc(100% - var(--w)) var(--f), calc(100% - var(--w)) calc(100% - var(--g)), calc(100% - var(--g)) calc(100% - var(--w)), var(--h) calc(100% - var(--w)), var(--w) calc(100% - var(--h)), var(--w) var(--e), var(--e) var(--w));
+}
+button.slab { padding: 0; border: 0; border-radius: 0; color: inherit; cursor: pointer; }
+button.slab:hover { --face: var(--face-hover); }
+.slab.on { --ring: var(--you); --tint: linear-gradient(color-mix(in srgb, var(--you) 15%, transparent), color-mix(in srgb, var(--you) 15%, transparent)); }
+/* the key that does it, in the upper left corner */
+.slab > kbd {
+  position: absolute; left: 8px; top: 8px; min-width: 15px; padding: 0 3px; border: 0; border-radius: 0;
+  background: rgba(4, 5, 7, 0.6); color: #c6cfda; font: 700 12px/15px var(--font);
+}
+/* a button that says in words what it does */
+button.slab.words { display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px 0 12px; color: var(--text); font: 700 16px/1 var(--font); white-space: nowrap; }
 .icon { width: 18px; height: 18px; display: block; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .icon .f { fill: currentColor; stroke: none; }
 
 /* The bottom console, laid out like the original's: map, selection, 5 x 3 command card. */
-/* No bar: only a soft shade behind the panels. Its height is what the panels cover in the middle, and the camera centers above that. */
+/* No bar and no shade: slabs on the battlefield. Its height is what they cover in the middle, and the camera centers above that. */
 #console { position: absolute; left: 0; right: 0; bottom: 0; height: var(--console); pointer-events: none !important; }
-#console::before { content: ''; position: absolute; inset: -80px 0 0; background: linear-gradient(transparent, rgba(5, 6, 9, 0.55)); }
-#minimap-wrap { position: absolute; z-index: 1; left: 10px; bottom: 10px; padding: 5px; line-height: 0; }
-#clockbar {
-  position: absolute; left: 10px; bottom: 241px; padding: 2px 12px 3px; border-radius: 3px 3px 0 0; background: var(--plate);
-  border: 1px solid var(--seam); border-bottom: 0; box-shadow: inset 1px 1px 0 var(--line), inset -1px 0 0 var(--line);
-}
+#minimap-wrap { position: absolute; z-index: 1; left: 12px; bottom: 12px; padding: 4px; line-height: 0; }
+/* the clock and the signals stand on the minimap */
+#mapbar { position: absolute; left: 12px; bottom: 240px; display: flex; }
+#mapbar > :first-child { --tl: var(--cut); }
+#mapbar > :last-child, #mapbar > :has(+ [hidden]) { --tr: var(--cut); }
+#clockbar { display: grid; place-items: center; width: 84px; height: 32px; }
 #minimap { cursor: crosshair; }
 
 /* ---------- HUD ---------- */
 kbd {
-  display: inline-block; min-width: 1.5em; padding: 0 0.35em; border-radius: 3px; text-align: center;
-  font: 700 0.85em/1.45 var(--font); color: #fff; background: #3a4149; border: 1px solid var(--line-strong); border-bottom-width: 2px;
+  display: inline-block; min-width: 1.5em; padding: 0 0.35em; text-align: center;
+  font: 700 0.85em/1.4 var(--font); color: #eef2f6; background: #0b0d10; border: 1px solid #434b54;
 }
 .muted { color: var(--muted); }
 .small { font-size: 14px; }
@@ -89,7 +144,7 @@ kbd {
 }
 i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
 
-#clock { font: 700 20px/1.2 var(--font); letter-spacing: 1px; color: #fff; font-variant-numeric: tabular-nums; }
+#clock { font: 700 19px/1 var(--font); letter-spacing: 1px; color: #fff; font-variant-numeric: tabular-nums; }
 /* No plate, like the original: just the numbers over the battlefield. Each has a slot as wide as it can get, so nothing moves when it changes. */
 #resources { position: absolute; right: 12px; top: 8px; height: var(--res-h); display: flex; gap: 16px; }
 .res { display: flex; align-items: center; gap: 6px; font: 700 22px/1 var(--font); color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 0 2px #000, 0 1px 3px #000; }
@@ -102,21 +157,20 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
 /* a player is a small bunker roof */
 .dot { width: 11px; height: 11px; display: inline-block; margin-right: 6px; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
 
-#hint {
-  position: relative; max-width: 640px; padding: 10px 46px 10px 16px;
-  font-size: 17px; line-height: 1.45;
-}
-#hint .step { color: var(--you); font-weight: 700; margin-right: 6px; font-size: 14px; }
+#hint { width: max-content; max-width: 560px; padding: 13px 44px 13px 18px; font: 500 16px/22px var(--font); }
+#hint-text { display: flex; gap: 14px; text-wrap: pretty; }
+#hint .step { flex: none; max-width: 90px; color: var(--muted); font-weight: 700; font-size: 14px; }
 #hint b { color: #fff; }
-#hint-close { position: absolute; right: 8px; top: 8px; width: 24px; height: 24px; }
+#hint-close { position: absolute; right: 8px; top: 8px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
+#hint-close:hover { color: #fff; }
 #hint.pop { animation: hintPop 0.35s ease-out; }
 @keyframes hintPop { from { transform: translateY(8px); opacity: 0; } }
 
 /* health, in the colors of the bars on the board, or work in progress. parts.ts fills it */
 .bar { height: 8px; background: var(--seam); border: 1px solid var(--seam); overflow: hidden; }
-.bar i { display: block; height: 100%; background: linear-gradient(#a6e84a, #7fbf2c); }
-.bar[data-level='mid'] i { background: linear-gradient(#ffe95c, #d6b92c); }
-.bar[data-level='low'] i { background: linear-gradient(#ff7a4d, #e0461a); }
+.bar i { display: block; height: 100%; background: var(--good); }
+.bar[data-level='mid'] i { background: var(--warn); }
+.bar[data-level='low'] i { background: var(--bad); }
 .bar[data-level='work'] i { background: var(--you); }
 .ico { display: inline-flex; line-height: 0; color: var(--you); }
 
@@ -127,12 +181,9 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
 @keyframes flashOk { 0% { background: var(--good); } }
 @keyframes flashBad { 0%, 100% { transform: none; } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
 
-#tooltip {
-  position: fixed; z-index: 50; max-width: 290px; padding: 8px 11px; border-radius: 3px; background: #0f1216; border: 1px solid var(--line-strong);
-  font-size: 15px; line-height: 1.35; pointer-events: none !important; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
-}
-.tip-head { display: flex; align-items: center; gap: 8px; margin-bottom: 3px; font-size: 17px; }
-.tip-head b { color: #fff; }
+#tooltip { position: fixed; z-index: 50; max-width: 270px; padding: 10px 15px 12px; font: 500 15px/20px var(--font); color: #bcc6d0; pointer-events: none !important; }
+#tooltip b { color: #eef2f6; }
+.tip-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 17px; }
 .tip-head .icon { width: 15px; height: 20px; }
 .tip-head em { margin-left: auto; font-style: normal; font-weight: 700; color: var(--mineral); }
 
@@ -292,10 +343,15 @@ button:disabled { opacity: 0.45; cursor: default; }
 #hint button { pointer-events: auto; }
 #hint-off { visibility: hidden; position: absolute; right: 0; bottom: 100%; padding: 4px 8px 5px; font-size: 14px; color: var(--muted); background: var(--plate); transition: visibility 0s 0.6s; }
 #hint-close:hover + #hint-off, #hint-off:hover, #hint-off:focus-visible { visibility: visible; transition-delay: 0s; }
-#hint.urgent { box-shadow: inset 3px 0 0 var(--warn); }
 #hint.urgent .step { color: var(--warn); }
-.tip-glow { outline: 2px solid var(--you); outline-offset: 1px; animation: tipGlow 1.2s ease-in-out infinite alternate; }
-@keyframes tipGlow { from { outline-color: transparent; } to { outline-color: var(--you); } }
+/* what a tip talks about: four corners light up, breathe three times and stay */
+.slab.tip-glow:not(.on) {
+  --l: linear-gradient(#eef2f6, #eef2f6) no-repeat;
+  --ring: var(--l) 0 0 / 11px 11px, var(--l) 100% 0 / 11px 11px, var(--l) 100% 100% / 11px 11px, var(--l) 0 100% / 11px 11px;
+}
+.slab.tip-glow::after { animation: tipGlow 1s ease-in-out 6 alternate; }
+.tip-glow:not(.slab) { animation: tipGlow 1s ease-in-out 6 alternate; }
+@keyframes tipGlow { from { opacity: 1; } to { opacity: 0.25; } }
 .goal-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 12px 0 8px; }
 .goal-card { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--key); border: 1px solid var(--seam); border-radius: 3px; text-align: left; font-size: 17px; line-height: 1.3; text-wrap: balance; }
 .goal-card p { margin: 0; }

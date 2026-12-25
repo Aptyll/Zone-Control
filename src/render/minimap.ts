@@ -49,6 +49,7 @@ const S = {
   crystal: { size: 3.2, shine: 'rgba(255, 255, 255, 0.6)' },
   ping: { from: 24, to: 5, seconds: 0.6, count: 2, gap: 0.35 },
   frame: { corner: 8 },
+  cut: 8,
 };
 
 /** Buildings, units and fog are redrawn this many times a second. A unit crosses one dot in about half a second. */
@@ -318,6 +319,18 @@ export class Minimap {
     for (const m of view.orders) if (m.onMap) drawMarker(g, small, m, FEEDBACK.marker.mapPx);
     g.restore();
     drawSignalsOnMinimap(g, d, k, view.signals);
+    this.cutCorners(g);
+  }
+
+  /** The frame around the map has cut corners, all but the one below the clock. */
+  private cutCorners(g: CanvasRenderingContext2D): void {
+    const c = S.cut * this.dpr;
+    const { width: w } = this.canvas;
+    g.fillStyle = S.seam;
+    for (const [x, y, sx, sy] of [[w, 0, -1, 1], [w, w, -1, -1], [0, w, 1, -1]]) {
+      tracePath(g, [[0, 0], [sx, 0], [0, sy]], x, y, c);
+      g.fill();
+    }
   }
 
   /** What the player sees on the screen. Where the view goes past the board, the frame stays at its edge. */

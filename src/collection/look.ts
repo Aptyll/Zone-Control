@@ -1,6 +1,6 @@
 import type { UnitType } from '../config';
 import type { Game } from '../game';
-import { TEAM } from '../render/palette';
+import { TEAM_HUD as TEAM } from '../render/palette';
 import { finishOf } from '../render/three/forge/skins/finishes';
 import { UNIT_OF } from '../render/three/forge/skins/wardrobe';
 import { uiScale } from '../settings/uiScale';

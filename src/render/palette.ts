@@ -64,8 +64,17 @@ export const healthColor = (f: number): string => (f > 0.6 ? HEALTH.high : f > 0
 /** Whether a unit at this share of its health gets a bar, by the player's setting. */
 export const barShown = (f: number): boolean => (healthBars.value === 'damaged' ? f < 1 : healthBars.value === 'always');
 
+/** Paint looks calmer on the board than its color says, because of the light there. The HUD uses it the way it looks there. */
+export function calm(hex: string): string {
+  const [r, g, b] = hexRgb(hex);
+  const gray = 0.299 * r + 0.587 * g + 0.114 * b;
+  return `#${[r, g, b].map((v) => Math.round((v + (gray - v) * 0.35) * 0.9).toString(16).padStart(2, '0')).join('')}`;
+}
+
 /** Colors by player for the current match. `setPalette` refills them in place when the mode changes. */
 export const TEAM: string[] = [];
+/** The same for everything in the HUD. */
+export const TEAM_HUD: string[] = [];
 export const TEAM_DARK: string[] = [];
 export const TEAM_LIGHT: string[] = [];
 
@@ -86,6 +95,7 @@ export function setPalette(mode: Mode, inCorner: readonly number[] = [0, 1, 2, 3
   const { colors } = playerLook(mode);
   const fill = (list: string[], f: (c: string) => string) => list.splice(0, list.length, ...colors.map(f));
   fill(TEAM, (c) => c);
+  fill(TEAM_HUD, calm);
   fill(TEAM_DARK, (c) => shade(c, 0.35));
   fill(TEAM_LIGHT, (c) => shade(c, 1.45));
 }

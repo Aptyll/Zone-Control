@@ -1,7 +1,7 @@
 import './scoreboard.css';
 import { MODES } from '../config';
 import type { Game } from '../game';
-import { TEAM } from '../render/palette';
+import { TEAM_HUD as TEAM } from '../render/palette';
 import { keyFor, keyLabel } from '../settings/keys';
 import { saveValue, savedValue } from '../settings/store';
 import type { World } from '../sim/world';

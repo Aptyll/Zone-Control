@@ -3,7 +3,7 @@ import type { Game } from '../game';
 import { underFire } from '../input/groups';
 import { OWN_GROUPS, keyFor, keyLabel } from '../settings/keys';
 import { Order } from '../sim/entities';
-import { fillBar, markup, text } from './parts';
+import { cutCorners, fillBar, markup, text } from './parts';
 import './tabs.css';
 
 /** Health below this share is worth a line. */
@@ -36,7 +36,7 @@ interface Look {
 }
 
 const tab = (i: number, icon: string, name: string, extra = ''): string =>
-  `<button class="tab${extra}" data-tab="${i + 1}"><kbd></kbd><span class="ico" data-icon="${icon}"></span><b></b><span class="name">${name}</span><span class="bar"><i></i></span></button>`;
+  `<button class="tab slab${extra}" data-tab="${i + 1}"><kbd></kbd><span class="ico" data-icon="${icon}"></span><b></b><span class="name">${name}</span><span class="bar"><i></i></span></button>`;
 
 /**
  * One tab per group above the selection panel: its key, how many there are, and whether it needs the player. Tabs keep
@@ -46,7 +46,8 @@ const tab = (i: number, icon: string, name: string, extra = ''): string =>
 export class GroupTabs {
   private tabs: HTMLElement[];
   private own: HTMLElement[];
-  private keys = '';
+  /** How many there are: the last one only appears with the first Howitzer. */
+  shown = 4;
 
   constructor(
     private g: Game, private root: HTMLElement, private ownRoot: HTMLElement, private open: () => GroupId | null,
@@ -63,7 +64,6 @@ export class GroupTabs {
       e.preventDefault();
       press(ALL[Number(t.dataset.tab) - 1], e);
     });
-    new ResizeObserver(() => this.fit()).observe(root);
   }
 
   /** Finds a group's tab. */
@@ -76,11 +76,9 @@ export class GroupTabs {
     const open = this.open();
     const keys = GROUPS.map(({ id }) => keyLabel(keyFor(id)));
     this.tabs.forEach((e, i) => this.fill(e, looks[i], keys[i], open === GROUPS[i].id, `<b>${GROUPS[i].name}</b> (${keys[i]})<br>${GROUPS[i].tip}`));
-    const layout = `${keys} ${looks[4].mood}`;
-    if (layout !== this.keys) {
-      this.keys = layout;
-      this.fit();
-    }
+    this.shown = looks[4].mood === 'none' ? 4 : 5;
+    this.root.parentElement!.style.setProperty('--tabs', String(this.shown));
+    this.tabs.forEach((e, i) => cutCorners(e, i === 0 ? 'tl' : i === this.shown - 1 ? 'tr' : ''));
     this.updateOwn();
   }
 
@@ -192,15 +190,5 @@ export class GroupTabs {
     else if (!builders) Object.assign(builder, { mood: 'none', why: `Dead. A new one comes ${BUILD.builderRespawn} seconds later, for free` });
 
     return [army, bunkers, builder, {}, guns];
-  }
-
-  /** Keeps every tab clear of the orders. In a narrow window the name goes below the number; if that is not enough, it goes away (the tooltip keeps it). */
-  private fit(): void {
-    const { root } = this;
-    root.className = '';
-    for (const step of ['short', 'tiny']) {
-      if (root.scrollWidth <= root.clientWidth) return;
-      root.className = step;
-    }
   }
 }
