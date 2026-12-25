@@ -45,7 +45,7 @@ const cardHtml = (title, big, names, current) => `<style>
   li { padding-left: 16px; border-left: 3px solid #1b2a44; opacity: 0.6; }
   li.done { opacity: 0.35; }
   li.now { opacity: 1; color: #56d6cd; border-color: #56d6cd; font-weight: 700; }
-</style><small>Zone Control / ${title}</small><h1>${big}</h1>
+</style><small>Centerfall / ${title}</small><h1>${big}</h1>
 <ol>${names.map((n, i) => `<li class="${i < current ? 'done' : i === current ? 'now' : ''}">${n}</li>`).join('')}</ol>`;
 
 async function card(browser, name, wav, mp4) {
