@@ -356,7 +356,7 @@ export class AIController {
     }
     this.call(w);
     this.manageGuns(w, army, friends, enemies, guarded, goal, waits, haven, cx, cy);
-    if (this.p.garrison) this.manageGarrisons(w, main, enemies, myBunkers);
+    if (this.teamsOut(w) >= this.p.garrisonFrom) this.manageGarrisons(w, main, enemies, myBunkers);
     if (this.p.useStim) this.useStim(w, main, theirs);
     if (this.p.focusFire && this.mode !== 'retreat') this.focusFire(w, main, enemies, goal);
     this.issueArmyOrders(w, main.filter((u) => u.type !== UT.Howitzer && (!this.wave.size || this.wave.has(u.id))), goal);
@@ -626,6 +626,10 @@ export class AIController {
     return { team: top, score: AI_PREY.strongest, weakest: false };
   }
 
+  private teamsOut(w: World): number {
+    return new Set(w.players.map((p) => p.team)).size - this.teamScores(w).size;
+  }
+
   /** What every team that is still in has on the scoreboard. */
   private teamScores(w: World): Map<number, number> {
     const scores = new Map<number, number>();
@@ -855,17 +859,26 @@ export class AIController {
     return ours < theirs ? { x, y } : null;
   }
 
-  /** Keeps every bunker full: the closest free soldiers go inside. */
+  /** Fills every bunker with enemies around with the closest soldiers, and lets them out again once those are gone. */
   private manageGarrisons(w: World, main: Unit[], enemies: Unit[], myBunkers: Structure[]): void {
+    const clear: number[] = [];
     for (const b of myBunkers) {
       if (!b.built) continue;
-      const room = w.garrisonCapacity(this.player) - w.garrisonOf(b).length;
-      if (room <= 0 || this.sumValue(w, enemies, b.x, b.y, AI_RADIUS.threat) < 1) continue;
+      const inside = w.garrisonOf(b).length;
+      if (this.sumValue(w, enemies, b.x, b.y, AI_RADIUS.threat) < 1) {
+        const quiet = w.tick - b.lastHitTick > AI_DEFEND.clearSeconds * SIM_HZ && this.sumValue(w, enemies, b.x, b.y, AI_DEFEND.clearRadius) < 1;
+        if (inside && quiet) clear.push(b.id);
+        continue;
+      }
+      const onTheWay = main.filter((u) => u.order === Order.Garrison && u.target === b.id).length;
+      const room = w.garrisonCapacity(this.player) - inside - onTheWay;
+      if (room <= 0) continue;
       const near = main.filter((u) => u.type !== UT.Howitzer && u.order !== Order.Garrison && hypot(u.x - b.x, u.y - b.y) < AI_RADIUS.builder);
       near.sort((p, q) => sq(p.x - b.x) + sq(p.y - b.y) - sq(q.x - b.x) - sq(q.y - b.y) || p.id - q.id);
       const ids = near.slice(0, room).map((u) => u.id);
       if (ids.length) w.issue({ t: 'garrison', player: this.player, units: ids, bunker: b.id });
     }
+    if (clear.length) w.issue({ t: 'unload', player: this.player, bunkers: clear });
   }
 
   /** Whether a partner has a real force at this bunker. */

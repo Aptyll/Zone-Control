@@ -15,6 +15,7 @@ Tags are explained in [../DESIGN.md](../DESIGN.md).
 - **Leave lost fights early.** It counts both partners' soldiers, and enemies that are busy with somebody else count less. At bad odds (`retreatRatio`) it runs to the safest bunker of the team. It also leaves when it loses soldiers fast and kills few (`tollShare`), because most of the enemies around the center are hidden by the steam and at a Howitzer's range nobody sees them. With a partner at its side it counts what both lost and killed: whoever waits behind [the front row](movement.md#the-front-row) kills nobody, and would leave a fight that the team is winning.
 - **Recover first.** A beaten army goes to a bunker and stays there until it has most of the soldiers it goes out with (`recover`). Until 2026-12-25 it stepped back for 4 seconds and walked into the same enemies again, more than twice a minute.
 - **Do not feed a siege.** It defends a bunker when it has a chance to (`defendRatio`), or when the bunker is the last one or about to fall. Otherwise it collects somewhere safe first. Meanwhile the builder drops sentry turrets beside the bunker (`AI_TURRET`), and a nuke may hit the besiegers if the bunker survives it.
+- **Dig in once a team is out.** From then on Normal fills every bunker that has enemies around with soldiers, which Hard does from the start (`garrisonFrom`). They shoot out and cannot be hit, so each is worth about four outside. When the enemies are gone they come out and go along with the army again (`clearSeconds`, `clearRadius`). That keeps the rest of the match [open for longer](#what-an-early-knockout-costs-and-what-wins-it-back).
 - **Pick weak targets.** Low health makes a bunker more attractive, and so does being one of the last of its player (`finish`), whoever owns it. On Normal and Hard so do [few defenders](#a-push).
 - **Read the scoreboard.** A team that runs away with the match is a better target the farther its score is above the average (`strongTeam`), as in the recorded matches, where "being far ahead on score draws everyone onto you". Without that, one team earned five times as much as the others from minute 20 on, and ran over everybody. A person's team is left out, so the computers never gang up on a person.
 - **Fight for the center.** An army with nothing to attack goes there, because kills are the income. On Easy that is a group of 18 (`attackWave`) and the next one leaves a minute after it is gone (`wavePause`), while the rest stay home. Until 2026-12-25 the whole army stayed home on Easy, so a beginner stood in an empty center, and every early attack on a bunker ran into 50 soldiers ([onboarding.md](onboarding.md#easy-difficulty-as-an-onboarding-tool) has the numbers).
@@ -71,7 +72,7 @@ What sets the levels apart (all in `AI` in `src/config.ts`, none of it changes s
 | Bunkers | At most 3, and 30 s between purchases | No limit | No limit |
 | Soldiers under 40% health | Fight on | Fight on | Step back for a few seconds |
 | Weak enemies | Shot at random | Shot at random | Up to 10 soldiers aim at one |
-| Soldiers inside bunkers under attack | No | No | Yes |
+| Soldiers inside bunkers under attack | No | As many as fit, once a team is out | As many as fit |
 
 On Easy a human's partner plays at Normal strength (`levelFor`).
 
@@ -111,13 +112,44 @@ So it was neither the rules nor the economy: those are the same in every row. Go
 
 A person's team is never the one everybody goes for. A scripted beginner on Normal (`tools/beginner.ts`) was on the first team to fall in 4 of 8 matches before, and in none of 6 now. It lost all 6 later on, and 5 of the 8 before, which may be chance. On Easy only a person's own partner plans its attacks. The beginner still wins there every time, after 23 game minutes as before (6 matches each), and a [first attack](#easy-is-careless-at-first) still works in 77 of 80 matches.
 
-**What the first knockout costs.** The match is over about 12 minutes sooner, after 36 instead of 48. Kills are about four fifths of a computer player's income, and good attacks pay the attacker best: at the bunkers of the others the strongest team kills two or three soldiers for each one it loses. So the better everybody attacks, the faster one team pulls away. Nothing we tried brings the end back for certain:
+### What an early knockout costs, and what wins it back
+
+Better attacks alone made the whole match 12 minutes shorter: 36 instead of 48. Kills are about four fifths of a computer player's income, and whoever attacks a bunker gains by it. In six matches the strongest team killed 2.3 soldiers for each one it lost there, the others 1.5. So the better everybody attacks, the faster one team pulls away.
+
+What was missing was a defense to go with it, and the original has one that costs nothing: up to four soldiers inside each bunker. **[Measured]** 60 attackers against a bunker, without new soldiers, ten fights each:
+
+| Defenders | Attackers left |
+| --- | --- |
+| 30 outside | 39 |
+| 30, one of them inside | 36, as with 34 outside |
+| 30, two of them inside | 32, as with 38 outside |
+| 30, four of them inside | 27, as with 42 outside |
+
+Only Hard used that. How whole matches between eight Normal computers go with it, on the same seeds:
+
+| Soldiers inside every bunker that is attacked | Matches | First team out | End | Open for how long after the first knockout | Then until the end |
+| --- | --- | --- | --- | --- | --- |
+| None | 24 | 27 | 36 | 5 minutes | 6 minutes |
+| Two, once a team is out, for good | 24 | 27 | 40 | 8 minutes | 7 minutes |
+| As many as fit (four), once a team is out, for good | 24 | 27 | 42 | 8 minutes | 9 minutes |
+| **As many as fit, once a team is out, until the enemies are gone** | 24 | 27 | 41, one undecided after 70 | 9 minutes | 7 minutes |
+| As many as fit, from the start, for good | 8 | 50 | over 59, two of them undecided after 70 | 3 minutes | 6 minutes |
+| The same, but only against a team with 1.3 times the average score | 10 | 30, without it 26 | 42, without it 34 | 3 minutes | 7 minutes |
+
+A match is open until one team earns more than half of everything for good.
+
+- **"For good" was a mistake that Hard made all along.** Nothing ever told soldiers to come out again. In two matches a quarter of all soldiers sat in bunkers, two thirds of them with no enemy within 35 units. Now it is a tenth, nearly all with somebody to shoot at.
+- **From the start** nobody falls any more before one team has run away with the match, as before the planned attacks.
+- **Only against the team that is far ahead** helps whoever is behind the most. But that team is usually the one that knocks out the first, so the first knockout came later.
+- **It cannot save a match that is lost.** The gain was 5 minutes on average, give or take 2, in the matches that were still open when the first team fell, and 2 in those that one team had won by then.
+
+Before that we tried to win the time back in other ways. None did it for certain:
 
 | Tried | Matches | First team out | End |
 | --- | --- | --- | --- |
-| **Now:** goes only where its team is 1.5 times as strong | 24 | 27 | 36 |
+| Goes only where its team is 1.5 times as strong, as now | 24 | 27 | 36 |
 | Goes where it is 1.2 times as strong, later on a little less | 5 | 24 to 27 | 32 |
-| Only where it is 1.8 or 2 times as strong | 9 | 20 to 31 | 36 to 40 |
+| Only where it is 1.8 or 2 times as strong | 13 | 23 to 31 | 36 to 38 |
 | Everybody turns on a team 25% ahead of the average while four teams stand | 4 | 38 | 45 |
 | The same at 50% ahead | 5 | 21 | 35 |
 | The strongest team leaves the weakest one to the others | 4 | 29 | 36 |
@@ -127,6 +159,7 @@ A person's team is never the one everybody goes for. A scripted beginner on Norm
 | Nobody builds in the center, or not before 28:00 | 16 | 24 | 38 to 40 |
 | Everybody goes for a bunker in the center | 8 | 27 | 36 |
 | A team that is behind saves for Howitzers, and keeps one at home | 8 | 25 to 26 | 32 to 33 |
+| Everybody saves for Howitzers from 12:00 on | 8 | 28 | 34 |
 | Turrets as soon as soldiers beside a bunker are shot at, and a shield tower at every bunker | 8 | 19 | 32 |
 
 Medians for the first team, means for the end. Read it with care: the mean of 24 matches is off by up to 3 minutes, of 8 by 6, of 4 by 8 or more, so the rows cannot be ranked. To see a difference of 5 minutes takes about 50 matches a side.
