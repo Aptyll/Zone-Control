@@ -21,6 +21,13 @@ export interface Career {
   bestStreak: number;
 }
 
+/** Wins in a row up to the newest match. Matches the player left do not count. */
+export function streakOf(matches: readonly MatchRecord[]): number {
+  const decided = matches.filter((m) => m.result !== 'left');
+  const end = decided.findIndex((m) => m.result !== 'won');
+  return end < 0 ? decided.length : end;
+}
+
 const sum = (list: readonly MatchRecord[], of: (m: MatchRecord) => number) => list.reduce((n, m) => n + of(m), 0);
 
 /** `matches` with the newest first. */
@@ -39,7 +46,7 @@ export function careerOf(matches: readonly MatchRecord[]): Career {
     places: Array.from({ length: Math.max(0, ...matches.map((m) => m.teams)) }, (_, i) => decided.filter((m) => m.place === i + 1).length),
     made: perType((m) => m.made),
     killed: perType((m) => m.killed),
-    streak: runs[0],
+    streak: streakOf(matches),
     bestStreak: Math.max(...runs),
   };
 }
