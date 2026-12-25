@@ -1,4 +1,5 @@
 import { AI, COACH, CRYSTALS, NUKE, ST, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TIPS, TRADE, UPGRADES, UT, type StructType } from '../config';
+import { underFire } from '../input/groups';
 import { ALT, buildKey } from '../settings/keys';
 import type { SimEvent, Structure } from '../sim/entities';
 import type { World } from '../sim/world';
@@ -112,7 +113,7 @@ export const TIP_LIST: TipDef[] = [
   },
   {
     id: 'attacked', about: { show: 'bunker' }, label: 'Your base is under attack', urgent: true, seconds: 12,
-    ready: (c) => c.just('attacked'), done: (c) => c.just('attack'),
+    ready: (c) => c.just('attacked') && c.w.structures.some((s) => s.alive && s.owner === c.me && underFire(s, c.w.tick)), done: (c) => c.just('attack'),
     text: () => 'Press {bunkers} twice to look there, then {army}, {attack} and <b>left-click</b> the enemies.',
   },
   {
@@ -309,8 +310,8 @@ export class TipEngine {
     else if (ev.t === 'death' && ev.owner === me && ev.type !== UT.Builder) this.onAction('loss1');
   }
 
-  /** Call several times per second. dt is in real seconds. */
-  update(dt: number, w: World): void {
+  /** Call several times per second. dt is in real seconds. While `news` is told nothing new comes up, because nobody reads two things at once. */
+  update(dt: number, w: World, news = false): void {
     if (!w.players[this.host.human].alive) {
       this.current = null;
       return;
@@ -334,7 +335,7 @@ export class TipEngine {
     } else {
       this.gap -= dt;
     }
-    if (this.current && this.current.def.urgent) return;
+    if (news || this.current?.def.urgent) return;
     if (!this.current && this.gap > 0 && !this.list.some((d) => d.urgent && this.fits(d, c))) return;
     const next = this.list.find((d) => (!this.current || d.urgent) && this.fits(d, c));
     if (!next) return;

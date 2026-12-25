@@ -84,7 +84,12 @@ canvas#game { position: fixed; inset: 0; display: block; cursor: default; }
 @property --drawn { syntax: '<angle>'; inherits: true; initial-value: 180deg; }
 /* The rest of the grid: a tab, and a block of the selection panel below it, are one unit wide. All of them end before the orders. */
 @property --u { syntax: '<length>'; inherits: true; initial-value: 148px; }
-#hud > * { --u: min(148px, (100cqw - 280px - 5 * var(--cell)) / var(--tabs)); }
+#hud > * {
+  --u: min(148px, (100cqw - 280px - 5 * var(--cell)) / var(--tabs));
+  /* tabs, selection panel and what the console says: the left edge and the width they share */
+  --block: 254px;
+  --wide: calc(var(--tabs) * var(--u));
+}
 /*
  * What the console is made of: slabs with black edges, lit from the upper left like the tiles. Side by side, two edges make
  * one seam. Where a group of slabs ends, its corners are cut at 45 degrees: --tl, --tr, --br and --bl say by how much, and

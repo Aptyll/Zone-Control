@@ -35,7 +35,7 @@ Built in `src/menu/` ([menus.md](menus.md)).
 
 ## In-match help
 
-**Tips** (`src/ui/tips.ts`, numbers in `TIPS` in `src/config.ts`). One at a time, just above the console. Each waits for its moment and closes when the player does what it says. A tip that was learned never returns, also not in later matches. The highlighted part of the screen is the one it talks about. The list is in order of priority:
+**Tips** (`src/ui/tips.ts`, numbers in `TIPS` in `src/config.ts`). One at a time, right on top of the tabs and as wide as they are. Each waits for its moment, and for the news at the top of the screen to be over, and closes when the player does what it says. A tip that was learned never returns, also not in later matches. The highlighted part of the screen is the one it talks about. The list is in order of priority:
 
 | Tip | Appears when | Closes when |
 | --- | --- | --- |

@@ -35,36 +35,45 @@
 #notices > :is(.warn, .bad) { --mood: var(--alarm); --lit: 50%; animation: noticeIn var(--arrive) var(--ease), trouble 0.6s; }
 :is(#notices > .warn, #notices > .bad, #hint.urgent) .notice-face { background: radial-gradient(ellipse 62% 80% at 50% 45%, #8a3b3a, #552828 60%, #3d1f20); }
 
-/* the middle above the console, from the bottom up: a tip, or help with the order that waits, and the answer to the last click */
-#low { position: absolute; left: 20px; right: 20px; bottom: 254px; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none !important; }
-/* lower where the player's own groups and the upper row of orders are not in the way */
-@container hud (min-width: 1500px) { #groups:not(.any) ~ #low { bottom: calc(var(--console) + 16px); } }
-#answer .notice { min-height: 36px; padding: 6px 18px; animation: wordsIn 0.16s var(--ease); }
+/*
+ * Where the console talks: right on top of the tabs and exactly as wide, like a lid. From the bottom up: a tip, or help with
+ * the order that waits, and the answer to the last click. It comes out from behind the tabs, so nothing is drawn below them.
+ */
+#low { position: absolute; left: var(--block); width: var(--wide); bottom: 184px; display: grid; justify-items: center; clip-path: inset(-100cqh -100cqw -2px); pointer-events: none !important; }
+#groups.any ~ #low { bottom: 228px; }
 @keyframes wordsIn { from { transform: translateY(6px); opacity: 0; } }
-#answer .warn { color: #e8c477; }
+/* an answer, and why a spot is a bad one: plain words on the battlefield, like the scores */
+.reply { margin: 0 0 8px; font: 700 18px/22px var(--font); text-align: center; text-wrap: balance; color: #eef2f6; text-shadow: var(--legible); transition: opacity 0.4s; animation: wordsIn 0.16s var(--ease); }
+.reply.warn { color: #f0ce84; }
+.reply.fade { opacity: 0; }
+.reply p { margin: 0; }
+.reply > :is(b, kbd) { display: none; }
 
-#modebar { display: grid; justify-items: center; gap: 6px; font: 600 17px/20px var(--font); }
+/* a lid: a picture of what it is about, and the words */
+.lid-words { display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; min-height: 46px; padding: 2px 42px 2px 2px; font: 500 16px/21px var(--font); --tl: var(--cut); --tr: var(--cut); animation: lidIn var(--arrive) var(--ease); }
+#groups.any ~ #low .lid-words { --bl: var(--cut); --br: var(--cut); }
+@keyframes lidIn { from { transform: translateY(100%); } }
+/* the lid is there already: only what it says changes */
+.lid-words > :is(.notice-face, p) { animation: settleIn 0.12s ease-out; }
+#modebar:has(+ #hint:not(.hidden)) .lid-words { animation: none; }
+.lid-words p { margin: 0; padding: 9px 0 10px; text-wrap: pretty; }
+.lid-words strong { display: block; color: #eef2f6; }
+.lid-words b { color: #fff; }
+.lid-words .notice-face { width: 72px; margin: 0; }
+.lid-words .notice-face .icon { width: 34px; height: 34px; }
+.lid-words .notice-face i { width: 26px; height: 26px; }
+.lid-words canvas { left: 50%; translate: -50%; }
+.lid-words .notice-face[data-of='building'] canvas { top: 50%; translate: -50% -58%; }
+
+#modebar { display: grid; justify-items: center; width: 100%; }
 #modebar > :empty { display: none; }
-#modebar > div { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 4px 16px 4px 2px; animation: wordsIn 0.16s var(--ease); }
-#modebar b { color: #eef2f6; white-space: nowrap; }
-#modebar small { font-size: 14px; color: var(--muted); white-space: nowrap; }
-#modebar strong { padding: 6px 18px; color: #e8c477; }
+#modebar small { margin-left: auto; font-size: 14px; color: var(--muted); white-space: nowrap; }
 
-/* a tip (tips.ts), with its picture in front. It sits over the battlefield, so clicks go through it, and only its buttons take them */
-#hint { width: max-content; max-width: 564px; padding: 2px 42px 2px 2px; font: 500 16px/21px var(--font); }
-#hint.pop { animation: wordsIn var(--arrive) var(--ease); }
-#hint.hidden { opacity: 0; transition: opacity 0.16s, display 0.16s allow-discrete; }
+/* a tip (tips.ts). Clicks go through it to the battlefield, and only its buttons take them */
+#hint { min-height: 66px; }
+#hint.hidden { transform: translateY(100%); transition: transform 0.16s ease-in, display 0.16s allow-discrete; animation: none; }
 #modebar:not(.hidden) + #hint { display: none; }
-#hint-text { display: flex; gap: 14px; min-height: 62px; }
-#hint p { align-self: center; margin: 0; padding: 9px 0 10px; text-wrap: pretty; }
-#hint strong { display: block; color: #eef2f6; }
-#hint b { color: #fff; }
 .tip-keys { white-space: nowrap; }
-#hint .notice-face { width: 72px; margin: 0; }
-#hint .notice-face .icon { width: 34px; height: 34px; }
-#hint .notice-face i { width: 26px; height: 26px; }
-#hint canvas { left: 50%; translate: -50%; }
-#hint .notice-face[data-of='building'] canvas { top: 50%; translate: -50% -58%; }
 #hint button { pointer-events: auto; }
 #hint-close { position: absolute; right: 8px; top: 8px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
 #hint-close:hover { color: #fff; }
