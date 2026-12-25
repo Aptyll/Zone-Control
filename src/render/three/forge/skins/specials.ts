@@ -5,7 +5,7 @@ import { FINISH_ROWS, rowOf } from './finishes';
  * Special skins and the unit each is for. A finish repaints a unit, a special skin is armor of its own: a model built
  * by art/forge/units/<name>.py that stands, moves and shoots exactly like its unit. Rules: docs/visuals/skins.md.
  */
-export const SPECIALS = { knight: 'trooper', hussar: 'raider' } as const satisfies Record<string, SkinUnit>;
+export const SPECIALS = { knight: 'trooper', hussar: 'raider', bastion: 'brute' } as const satisfies Record<string, SkinUnit>;
 export type SpecialName = keyof typeof SPECIALS;
 
 export const SPECIAL_NAMES = Object.keys(SPECIALS) as SpecialName[];

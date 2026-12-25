@@ -118,5 +118,6 @@ export const STUDIO = {
   specialFace: {
     knight: { size: 1.1, up: 1.37, aside: -0.02, down: 3 },
     hussar: { size: 1.1, up: 1.4, aside: -0.05, down: 4 },
+    bastion: { size: 1.6, up: 1.5, aside: 0, down: 4 },
   } satisfies Record<SpecialName, Framing>,
 } as const;
