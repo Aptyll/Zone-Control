@@ -89,7 +89,6 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
 .sup, .nuk { display: inline-flex; margin-right: 6px; color: var(--muted); }
 .nuk { color: var(--bad); }
 
-#topleft { position: absolute; left: 10px; top: 10px; display: flex; align-items: center; gap: 4px; }
 #clock { font: 700 20px/1.2 var(--font); letter-spacing: 1px; color: #fff; font-variant-numeric: tabular-nums; }
 #resources { position: absolute; right: 10px; top: 10px; height: 42px; padding: 0 7px 0 14px; display: flex; gap: 20px; align-items: center; }
 .res { display: flex; align-items: center; font: 700 23px var(--font); color: #fff; font-variant-numeric: tabular-nums; }
@@ -98,8 +97,6 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
 #nukes-res.none { opacity: 0.4; }
 #board-btn { height: 28px; padding: 0 12px; border-radius: 3px; border: 1px solid var(--seam); background: var(--key); color: var(--text); font: 700 14px var(--font); cursor: pointer; }
 #board-btn:hover { background: var(--key-hover); }
-#fps { font: 600 12px var(--font); color: var(--muted); }
-#fps:empty { display: none; }
 
 #players { position: absolute; right: 10px; top: 56px; padding: 9px 13px 10px; display: grid; gap: 3px; }
 .pl { display: grid; grid-template-columns: 14px 74px 54px 44px 56px; align-items: center; gap: 4px; font-size: 15px; font-weight: 600; }
@@ -240,8 +237,7 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
   background: rgba(5, 6, 9, 0.72); animation: fadeIn 0.3s;
 }
 /* a full screen has the arena behind it, not the console */
-#hud:has(> #overlay.screen:not(.dim)) > :not(#overlay, #tooltip, #settings) { visibility: hidden; }
-#overlay.screen.dim { background: rgba(5, 6, 9, 0.5); }
+#hud:has(> #overlay.screen) > :not(#overlay, #tooltip, #settings) { visibility: hidden; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 .screen-card {
   width: min(860px, calc(100cqw - 32px)); max-height: calc(100cqh - 32px); overflow: auto; padding: 28px 36px; border-radius: 3px; text-align: center;
@@ -279,7 +275,7 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
 .link-btn { display: inline-flex; align-items: center; gap: 7px; padding: 4px 8px; border: 0; border-radius: 3px; background: none; color: var(--text); font: 700 17px var(--font); cursor: pointer; }
 .link-btn:hover { background: var(--key-hover); }
 .screen-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
-.help .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; text-align: left; font-size: 17px; }
+.keys { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; text-align: left; font-size: 17px; }
 .end.won h1 { color: var(--good); }
 .end.lost h1 { color: var(--bad); }
 table.stats { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 16px; font-variant-numeric: tabular-nums; }
@@ -301,8 +297,7 @@ table.stats td:first-child { text-align: left; font-weight: 700; }
   .screen-card h2 { font-size: 26px; margin-bottom: 6px; }
   .screen-card h3 { font-size: 16px; margin: 8px 0 4px; }
   .tag { font-size: 16px; margin: 2px 0 4px; }
-  .help .keys { font-size: 15px; line-height: 1.35; }
-  .help .keys { row-gap: 3px; }
+  .keys { row-gap: 3px; font-size: 15px; line-height: 1.35; }
   .diff button { padding: 5px 9px; font-size: 17px; gap: 0; }
   .big-btn, .ghost-btn { margin-top: 12px; padding-top: 7px; padding-bottom: 7px; font-size: 19px; }
   table.stats td { padding: 4px 6px; }
@@ -374,11 +369,7 @@ button:disabled { opacity: 0.45; cursor: default; }
   font: 600 17px var(--font); color: #fff; white-space: nowrap; font-variant-numeric: tabular-nums;
 }
 #netbar.lost { color: var(--warn); box-shadow: inset 3px 0 0 var(--warn); }
-#netbar[hidden], #online-menu[hidden] { display: none; }
-#online-menu { position: absolute; z-index: 10; left: 50%; top: 24%; transform: translateX(-50%); width: min(620px, calc(100cqw - 32px)); padding: 16px 24px; text-align: center; }
-#online-menu h2 { margin: 0; font: 700 24px var(--font); color: #fff; }
-#online-menu .screen-actions > * { margin-top: 12px; }
-#online-menu p { margin: 12px 0 0; }
+#netbar[hidden] { display: none; }
 
 /* names people chose are longer than the names of colors */
 #players.online .pl { grid-template-columns: 14px 124px 54px 44px 56px; }

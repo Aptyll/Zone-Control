@@ -5,11 +5,11 @@ import { startTutorial, tutorialDone } from '../tutorial';
 import { boardPicture } from './board';
 import { addPage, mountParts } from './pages';
 
-const MODE_TEXT: Record<Mode, [string, string]> = {
+export const MODE_TEXT: Record<Mode, [string, string]> = {
   teams: ['Teams', 'You and an AI partner against three pairs'],
   ffa: ['Free for all', 'You alone against three AIs'],
 };
-const LEVEL_TEXT: Record<Difficulty, [string, string]> = {
+export const LEVEL_TEXT: Record<Difficulty, [string, string]> = {
   easy: ['Easy', 'Best for a first match'],
   normal: ['Normal', 'Fair fight, no cheats'],
   hard: ['Hard', 'Sharp and aggressive'],

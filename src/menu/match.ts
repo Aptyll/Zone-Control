@@ -1,0 +1,167 @@
+import type { Game } from '../game';
+import { canFullscreen, isFullscreen, setFullscreen } from '../settings/fullscreen';
+import { tips } from '../settings/list';
+import { startTutorial, tutorialRuns } from '../tutorial';
+import { fmtTime } from '../ui/format';
+import { icon, type IconName } from '../ui/icons';
+import { LEVEL_TEXT, MODE_TEXT } from './home';
+import { controls } from './learn';
+
+type View = 'menu' | 'controls' | 'restart' | 'leave';
+
+/** Leaving or starting over this soon loses nothing, so it happens without a question. */
+const ASK_AFTER = 60;
+
+/**
+ * The menu over a match. Esc opens it, so nothing has to sit on the screen for it. The match stands still behind it,
+ * except online, where nobody can stop the clock for everyone else. The game opens and closes it: see Hud.onPause.
+ */
+export class MatchMenu {
+  private readonly el = document.createElement('div');
+  private view: View | null = null;
+  /** The controls were opened straight from the match, so closing them leads back there. */
+  private direct = false;
+
+  constructor(private readonly game: Game, hud: HTMLElement, private readonly showTipsAgain: () => void) {
+    this.el.id = 'match-menu';
+    this.el.hidden = true;
+    this.el.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-do]');
+      if (b) this.press(b.dataset.do!);
+      else if (e.target === this.el) this.leaveMenu();
+    });
+    this.el.addEventListener('keydown', (e) => this.step(e));
+    document.addEventListener('fullscreenchange', () => this.isOpen && this.show(this.view!));
+    hud.append(this.el);
+  }
+
+  get isOpen(): boolean {
+    return this.view !== null;
+  }
+
+  open(): void {
+    this.direct = false;
+    this.el.classList.remove('keys');
+    this.show('menu');
+    this.game.hud?.hint('menu');
+  }
+
+  close(): void {
+    this.view = null;
+    this.el.hidden = true;
+    this.el.replaceChildren();
+  }
+
+  /** The list of controls, from anywhere in a match. Closes it when it is open. */
+  toggleControls(): void {
+    if (this.view === 'controls') return this.goBack();
+    const direct = !this.isOpen;
+    if (direct) this.game.togglePause();
+    this.direct = direct;
+    this.show('controls');
+  }
+
+  /** One step back. False when the menu itself is all that is open, or nothing is. */
+  back(): boolean {
+    if (!this.isOpen || this.view === 'menu') return false;
+    this.goBack();
+    return true;
+  }
+
+  /** The sound was switched somewhere else. */
+  refresh(): void {
+    if (this.view === 'menu') this.show('menu');
+  }
+
+  private goBack(): void {
+    if (this.view === 'controls' && this.direct) this.leaveMenu();
+    else this.show('menu');
+  }
+
+  private leaveMenu(): void {
+    this.game.togglePause();
+  }
+
+  private show(view: View): void {
+    const { game } = this;
+    const again = view === this.view;
+    const at = again ? (document.activeElement as HTMLElement | null)?.dataset.do : undefined;
+    this.view = view;
+    this.el.classList.toggle('live', !!game.online);
+    this.el.hidden = false;
+    this.el.innerHTML = `<div class="match-card ${view}" role="dialog" aria-modal="true" aria-label="Menu">${this.body(view)}</div>`;
+    (this.el.querySelector<HTMLElement>(`[data-do="${at}"]`) ?? this.el.querySelector<HTMLElement>('[data-do="back"]'))?.focus({ preventScroll: true });
+  }
+
+  private body(view: View): string {
+    const { game } = this;
+    const { world, online } = game;
+    if (view === 'controls') {
+      return `<h2>Controls</h2>${controls()}
+        <div class="screen-actions"><button data-do="back" class="big-btn">${this.direct ? 'Back to the match' : 'Back'}</button>
+        <button data-do="tips" class="ghost-btn">${tips.value ? 'Show all tips again' : 'Turn tips on'}</button></div>`;
+    }
+    if (view === 'leave' || view === 'restart') {
+      const [title, text, yes] = view === 'restart' ? ['Start over?', 'This match ends and a new one begins.', 'Start over']
+        : ['Leave this match?', online ? game.hud!.lobby.leaveNote() : 'The match ends here.', 'Leave'];
+      return `<h2>${title}</h2><p>${text}</p>
+        <div class="match-ask"><button data-do="${view}-now" class="ghost-btn">${yes}</button><button data-do="back" class="ghost-btn">Keep playing</button></div>`;
+    }
+    const row = (id: string, pic: IconName, text: string, extra = '') => `<button data-do="${id}" class="match-row">${icon(pic)}<span>${text}</span>${extra}</button>`;
+    const muted = !!game.audio?.muted;
+    const lesson = tutorialRuns(game);
+    const now = lesson ? 'Tutorial' : `${MODE_TEXT[world.mode][0]}${online ? '' : `, ${LEVEL_TEXT[game.options.difficulty][0]}`}`;
+    return `<h2>${online ? 'Menu' : 'Paused'}</h2>
+      <p>${online ? 'The match keeps running' : now}<span class="match-time">${fmtTime(world.time)}</span></p>
+      <button data-do="back" class="big-btn">${online ? 'Back to the match' : 'Resume'}</button>
+      ${row('settings', 'settings', 'Settings')}
+      ${row('controls', 'help', 'Controls', '<kbd>F1</kbd>')}
+      ${online ? '' : row('restart', 'reopen', lesson ? 'Start the tutorial again' : 'Start over')}
+      ${row('leave', 'leave', lesson ? 'Leave the tutorial' : 'Leave match')}
+      <div class="match-quick">
+        ${row('sound', muted ? 'muted' : 'sound', muted ? 'Sound off' : 'Sound on')}
+        ${canFullscreen() ? row('fullscreen', 'fullscreen', isFullscreen() ? 'Leave fullscreen' : 'Fullscreen') : ''}
+      </div>`;
+  }
+
+  private press(what: string): void {
+    const { game } = this;
+    const hud = game.hud!;
+    game.audio?.click();
+    const early = game.world.time < ASK_AFTER || tutorialRuns(game);
+    switch (what) {
+      case 'back': return this.view === 'menu' ? this.leaveMenu() : this.goBack();
+      case 'settings': return hud.settings.open();
+      case 'controls': return this.toggleControls();
+      case 'sound': return hud.toggleMute();
+      case 'fullscreen': return void setFullscreen(!isFullscreen());
+      case 'tips':
+        this.showTipsAgain();
+        return this.leaveMenu();
+      case 'restart': return early ? this.restart() : this.show('restart');
+      case 'restart-now': return this.restart();
+      case 'leave': return early && !game.online ? this.leave() : this.show('leave');
+      case 'leave-now': return this.leave();
+    }
+  }
+
+  private restart(): void {
+    if (tutorialRuns(this.game)) startTutorial(this.game);
+    else this.game.restart({});
+  }
+
+  private leave(): void {
+    if (this.game.online) this.game.hud!.lobby.leave();
+    else this.game.hud!.showStart();
+  }
+
+  /** Tab and the arrow keys walk through the buttons, and never on to the match behind them. */
+  private step(e: KeyboardEvent): void {
+    const by = e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey) ? 1 : e.key === 'ArrowUp' || e.key === 'Tab' ? -1 : 0;
+    if (!by) return;
+    e.preventDefault();
+    this.el.classList.add('keys'); // from here on it shows which button is next
+    const all = [...this.el.querySelectorAll<HTMLElement>('button')];
+    all[(all.indexOf(document.activeElement as HTMLElement) + by + all.length) % all.length]?.focus();
+  }
+}

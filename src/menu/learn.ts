@@ -5,8 +5,8 @@ import { startTutorial, tutorialDone } from '../tutorial';
 import { icon } from '../ui/icons';
 import { addPage } from './pages';
 
-/** Every control, for the help screen of a match and the How to play page. */
-export const controls = (online = false): string => withKeys(`
+/** Every control, for the menu of a match and the How to play page. */
+export const controls = (): string => withKeys(`
   <div class="keys">
     <div>{army} Select all army units</div>
     <div>{bunkers} Select all bunkers</div>
@@ -24,8 +24,8 @@ export const controls = (online = false): string => withKeys(`
     <div>{left} {right} {up} {down} / screen edge / minimap: camera</div>
     <div><b>Mouse wheel</b> Zoom</div>
     <div><b>Minimap right-click</b> Order there</div>
-    <div>{board} Scoreboard, or next unit type. <kbd>Esc</kbd> ${online ? 'Menu' : 'Pause'}, {mute} Mute</div>
-    <div><kbd>F3</kbd> Frame rate</div>
+    <div>{board} Scoreboard, or next unit type</div>
+    <div><kbd>Esc</kbd> Menu, {mute} Sound, <kbd>F3</kbd> Frame rate</div>
   </div>
   <h3>Builder (press {builder})</h3>
   <div class="keys">
@@ -63,7 +63,7 @@ addPage({
         <div class="ring-strip"><span>Edge of the map</span>${rings}<span>Center: strongest</span></div>
         <label class="tips-toggle"><input type="checkbox" id="tips-box" ${tips.value ? 'checked' : ''}> Show tips during a match</label>
       </section>
-      <section class="plate help"><h3>Controls</h3>${controls()}</section></div>`;
+      <section class="plate"><h3>Controls</h3>${controls()}</section></div>`;
     game.hud!.fillIcons(host);
     host.querySelector('#tut-btn')!.addEventListener('click', () => startTutorial(game));
     host.querySelector('#tips-box')!.addEventListener('change', (e) => tips.set((e.target as HTMLInputElement).checked));

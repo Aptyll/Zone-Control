@@ -1,4 +1,5 @@
 import type { Game } from '../game';
+import { isFullscreen } from '../settings/fullscreen';
 import { actionFor, keyFor, keyName } from '../settings/keys';
 import { cameraSpeed, edgeScroll, zoomSpeed } from '../settings/list';
 
@@ -6,6 +7,8 @@ const EDGE = 14; // px from the window edge that triggers edge scrolling
 const PAN_SPEED = 900; // px per second
 const ZOOM_STEP = 1.12; // per notch of the mouse wheel
 const DRAG_THRESHOLD = 6;
+/** Where Esc is ours in fullscreen, holding it leaves fullscreen. That takes less than this many milliseconds. */
+const ESC_HOLD = 3000;
 
 export type Mode =
   | { kind: 'normal' }
@@ -30,6 +33,7 @@ export class Input {
   private boxStart: { x: number; y: number } | null = null;
   mode: Mode = { kind: 'normal' };
   private lastKeyTime: Record<string, number> = {};
+  private escapedAt = -Infinity;
 
   constructor(game: Game, canvas: HTMLCanvasElement, minimap: HTMLCanvasElement) {
     this.game = game;
@@ -38,6 +42,11 @@ export class Input {
     window.addEventListener('keydown', (e) => this.onKeyDown(e));
     window.addEventListener('keyup', (e) => this.keys.delete(keyName(e)));
     window.addEventListener('blur', () => this.keys.clear());
+    // some browsers keep Esc for themselves in fullscreen, so leaving fullscreen counts as pressing it
+    document.addEventListener('fullscreenchange', () => {
+      const pressed = performance.now() - this.escapedAt < ESC_HOLD;
+      if (!isFullscreen() && !pressed && this.game.playing && !this.game.hud?.screenOpen) this.escape();
+    });
     window.addEventListener('mousemove', (e) => {
       this.mouseX = e.clientX;
       this.mouseY = e.clientY;
@@ -198,21 +207,14 @@ export class Input {
     // in the menus these keys move between the buttons and press them; in a match they must not press the last button clicked again
     if (g.playing && !g.hud?.screenOpen && (key.startsWith('Arrow') || key === ' ' || key === 'Tab' || key === 'Enter')) e.preventDefault();
     if (key === 'Escape') {
-      if (e.repeat) return;
-      this.dropDrag();
-      if (g.hud?.closeOverlays()) return;
-      if (this.mode.kind !== 'normal' && !g.paused) this.setMode({ kind: 'normal' });
-      else g.togglePause();
+      if (!e.repeat) this.escape();
       return;
     }
     if (!g.playing || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (g.hud?.screenOpen) {
-      // the match is covered: only pausing and sound still work
-      if (key === 'P' && g.paused && !g.hud.closeOverlays()) g.togglePause();
-      if (actionFor('global', key) === 'mute') {
-        g.audio?.toggleMute();
-        g.hud.refreshMute();
-      }
+      // the match is covered: only leaving the menu and sound still work
+      if (key === 'P') g.hud.closeOverlays();
+      if (actionFor('global', key) === 'mute') g.hud.toggleMute();
       return;
     }
     const now = performance.now();
@@ -247,13 +249,22 @@ export class Input {
         if (!g.nextSubgroup()) g.hud?.toggleBoard();
         return;
       case 'mute':
-        g.audio?.toggleMute();
-        g.hud?.refreshMute();
+        g.hud?.toggleMute();
         return;
       case undefined:
         // everything else belongs to the command card. P also pauses when no button uses it, like Esc
         if (!g.hud?.handleCardKey(key) && key === 'P') g.togglePause();
     }
+  }
+
+  /** Closes or cancels the topmost thing. Only when there is none does it open the menu. */
+  private escape(): void {
+    const g = this.game;
+    this.escapedAt = performance.now();
+    this.dropDrag();
+    if (g.hud?.closeOverlays()) return;
+    if (this.mode.kind !== 'normal') this.setMode({ kind: 'normal' });
+    else g.togglePause();
   }
 
   update(dt: number): void {

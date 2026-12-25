@@ -11,7 +11,7 @@ import { teamColors, tips as tipsSetting } from '../settings/list';
 import { customRows } from '../settings/rows';
 import { SettingsScreen } from '../settings/screen';
 import { applyUiScale, uiScale } from '../settings/uiScale';
-import { controls } from '../menu/learn';
+import { MatchMenu } from '../menu/match';
 import { Menu } from '../menu/menu';
 import { mountParts } from '../menu/pages';
 import { tutorialDone } from '../tutorial';
@@ -58,8 +58,8 @@ export class Hud {
   private card!: CommandCard;
   settings!: SettingsScreen;
   menu!: Menu;
-  /** The settings screen paused a running match and has to start it again. */
-  private resumeAfter = false;
+  /** The menu over a match, on Esc. */
+  match!: MatchMenu;
   private cells: Cell[] = [];
   private boardOpen = true;
   private boardHtml = '';
@@ -92,7 +92,6 @@ export class Hud {
     const r = this.root;
     r.insertAdjacentHTML('beforeend', `
       <div id="console"></div>
-      <div id="topleft"><button id="help-btn" class="icon-btn" data-tip="Controls (F1)">${icon('help')}</button><button id="mute-btn" class="icon-btn" data-tip="Mute sound (M)"></button><button id="settings-btn" class="icon-btn" aria-label="Settings" data-tip="Settings">${icon('settings')}</button><button id="pause-btn" class="icon-btn" data-tip="Pause (Esc)">${icon('pause')}</button><div id="fps"></div></div>
       <div id="resources" class="panel">
         <div class="res" data-tip="Minerals. Everyone gets 5 every 3 seconds. Kills and crystals pay more."><span class="gem"></span><span id="minerals">0</span></div>
         <div class="res" data-tip="Soldiers / room for soldiers. At the limit your bunkers wait. Each bunker and supply cache adds 5."><span class="sup">${icon('supply')}</span><span id="supply">0/50</span></div>
@@ -111,8 +110,8 @@ export class Hud {
       <div id="overlay" class="hidden"></div>
       <div id="tooltip" class="hidden"></div>
     `);
-    for (const id of ['topleft', 'clock', 'players', 'minerals', 'supply', 'nukes', 'nukes-res', 'board-btn', 'tabs', 'notices', 'hint', 'hint-text', 'goal', 'selpanel',
-      'sel-title', 'sel-body', 'sel-badges', 'cmdcard', 'overlay', 'modebar', 'fps', 'mute-btn', 'pause-btn', 'help-btn']) {
+    for (const id of ['clock', 'players', 'minerals', 'supply', 'nukes', 'nukes-res', 'board-btn', 'tabs', 'notices', 'hint', 'hint-text', 'goal', 'selpanel',
+      'sel-title', 'sel-body', 'sel-badges', 'cmdcard', 'overlay', 'modebar']) {
       this.el[id] = document.getElementById(id)!;
     }
     this.tooltip = document.getElementById('tooltip')!;
@@ -120,12 +119,6 @@ export class Hud {
     document.getElementById('hint-off')!.addEventListener('click', () => tipsSetting.set(false));
     new ResizeObserver(() => this.fitTabs()).observe(this.el.tabs);
     this.hover = new HoverCard(this.g, this.tooltip, () => tipsSetting.value && this.g.playing && !this.g.paused && !this.g.scenario);
-    this.el['mute-btn'].addEventListener('click', () => {
-      this.g.audio?.toggleMute();
-      this.refreshMute();
-    });
-    this.el['pause-btn'].addEventListener('click', () => this.g.togglePause());
-    this.el['help-btn'].addEventListener('click', () => this.showHelp());
     this.el['board-btn'].addEventListener('click', () => this.toggleBoard());
     // on press, not click: the board redraws often enough to swallow the release
     this.el.players.addEventListener('pointerdown', (e) => {
@@ -133,16 +126,9 @@ export class Hud {
       if (b) this.g.sendMinerals(Number(b.dataset.to));
     });
     this.settings = new SettingsScreen(r, {
-      onOpen: () => {
-        this.tooltip.classList.add('hidden');
-        this.resumeAfter = this.g.playing && !this.g.paused && !this.g.online;
-        if (this.resumeAfter) this.g.togglePause();
-      },
-      onClose: () => {
-        if (this.resumeAfter && this.g.paused) this.g.togglePause();
-      },
+      onOpen: () => this.tooltip.classList.add('hidden'),
+      onClose: () => this.match.refresh(),
     }, customRows(this.g));
-    document.getElementById('settings-btn')!.addEventListener('click', () => this.settings.open());
     onKeysChange(() => {
       this.lastSelKey = this.lastCardKey = '';
       this.el['hint-text'].dataset.id = '';
@@ -205,6 +191,11 @@ export class Hud {
     });
     this.lobby = new Lobby(this.g, this, r);
     this.menu = new Menu(this.g, r, () => this.settings.open());
+    this.match = new MatchMenu(this.g, r, () => {
+      forgetTips();
+      tipsSetting.set(true);
+      this.tips = this.newTips(false);
+    });
     this.readPalette();
     let first = true;
     teamColors.watch(() => {
@@ -212,7 +203,6 @@ export class Hud {
       first = false;
     });
     preloadPortraits();
-    this.refreshMute();
   }
 
   readPalette(): void {
@@ -240,10 +230,12 @@ export class Hud {
     delete this.el.tabs.dataset.key;
   }
 
-  refreshMute(): void {
-    const m = this.g.audio?.muted;
-    this.el['mute-btn'].innerHTML = icon(m ? 'muted' : 'sound');
-    this.el['mute-btn'].classList.toggle('off', !!m);
+  toggleMute(): void {
+    const { audio } = this.g;
+    if (!audio) return;
+    audio.toggleMute();
+    if (!this.match.isOpen) this.notice(audio.muted ? `Sound off. ${keyLabel(keyFor('mute'))} turns it on again` : 'Sound on', 'info');
+    this.match.refresh();
   }
 
   toggleBoard(): void {
@@ -256,6 +248,7 @@ export class Hud {
   /** Shows a full screen with this content. */
   screen(html: string): HTMLElement {
     this.menu.close();
+    this.match.close();
     this.stopEnd();
     this.el.overlay.className = 'screen';
     this.el.overlay.innerHTML = html;
@@ -272,6 +265,7 @@ export class Hud {
     this.g.playing = false;
     this.endShown = false;
     this.hideOverlay();
+    this.match.close();
     this.menu.home();
   }
 
@@ -301,55 +295,21 @@ export class Hud {
     this.el.overlay.innerHTML = '';
   }
 
+  /** F1: the list of controls during a match, and How to play in the menu. */
   showHelp(): void {
-    if (this.el.overlay.querySelector('.help')) {
-      this.closeOverlays();
-      return;
-    }
-    if (this.el.overlay.querySelector('.end') || !this.g.playing) return;
-    const o = this.el.overlay;
-    o.className = 'screen';
-    o.innerHTML = `
-      <div class="screen-card help">
-        <h2>Controls</h2>
-        ${controls(!!this.g.online)}
-        <div class="screen-actions">
-          <button id="help-close" class="big-btn">Back to battle</button>
-          <button id="help-tips" class="ghost-btn">${tipsSetting.value ? 'Show all tips again' : 'Turn tips on'}</button>
-        </div>
-      </div>`;
-    if (!this.g.paused && !this.g.online) this.g.togglePause();
-    document.getElementById('help-close')!.addEventListener('click', () => {
-      this.hideOverlay();
-      if (this.g.paused) this.g.togglePause();
-    });
-    document.getElementById('help-tips')!.addEventListener('click', () => {
-      forgetTips();
-      tipsSetting.set(true);
-      this.tips = this.newTips(false);
-      this.hideOverlay();
-      if (this.g.paused) this.g.togglePause();
-    });
+    if (!this.g.playing) {
+      if (this.menu.isOpen) this.menu.go('learn');
+    } else if (!this.menu.isOpen && this.el.overlay.className === 'hidden') this.match.toggleControls();
   }
 
   /** Esc during an online match, which cannot be paused. */
   toggleOnlineMenu(): void {
-    this.lobby.toggleMenu();
+    this.onPause(!this.match.isOpen);
   }
 
   onPause(paused: boolean): void {
-    const o = this.el.overlay;
-    this.el['pause-btn'].innerHTML = icon(paused ? 'play' : 'pause');
-    if (paused && o.className === 'hidden') {
-      o.className = 'screen dim';
-      o.innerHTML = `<div class="screen-card pause"><h2>Paused</h2><p>Press <kbd>Esc</kbd> to resume.</p>
-        <div class="screen-actions"><button id="resume-btn" class="big-btn">Resume</button><button id="pause-settings" class="ghost-btn">Settings</button><button id="quit-btn" class="ghost-btn">Quit to menu</button></div></div>`;
-      document.getElementById('resume-btn')!.addEventListener('click', () => this.g.togglePause());
-      document.getElementById('pause-settings')!.addEventListener('click', () => this.settings.open());
-      document.getElementById('quit-btn')!.addEventListener('click', () => this.showStart());
-    } else if (!paused && o.classList.contains('dim')) {
-      this.hideOverlay();
-    }
+    if (paused) this.match.open();
+    else this.match.close();
   }
 
   /** Called when the human is eliminated or the match ends. */
@@ -363,6 +323,7 @@ export class Hud {
     const winners = winner < 0 ? '' : w.players.filter((p) => w.allied(p.id, winner)).map((p) => this.playerName(p.id)).join(' and ');
     const over = winner >= 0;
     this.endShown = true;
+    this.match.close();
     if (won) this.g.audio?.victory();
     else if (!this.elimShown) this.g.audio?.defeat();
     this.elimShown = true;
@@ -400,9 +361,9 @@ export class Hud {
     document.getElementById('watch-btn')?.addEventListener('click', () => this.hideOverlay());
   }
 
-  /** A full screen card (start, pause, help or end) covers the match, so orders must not reach it. */
+  /** A menu or a full screen card covers the match, so orders must not reach it. */
   get screenOpen(): boolean {
-    return this.el.overlay.className !== 'hidden';
+    return this.match.isOpen || this.el.overlay.className !== 'hidden';
   }
 
   onRestart(): void {
@@ -411,8 +372,6 @@ export class Hud {
     this.noticeKeys.clear();
     this.tint(TEAM[this.g.human]);
     this.el.players.classList.toggle('online', !!this.g.online);
-    this.el['pause-btn'].innerHTML = icon(this.g.online ? 'menu' : 'pause');
-    this.el['pause-btn'].dataset.tip = this.g.online ? 'Menu (Esc)' : 'Pause (Esc)';
     this.endShown = false;
     this.elimShown = false;
     this.upgradesOpen = false;
@@ -428,10 +387,8 @@ export class Hud {
 
   closeOverlays(): boolean {
     if (this.menu.back()) return true;
-    if (this.lobby.closeMenu()) return true;
-    if (this.el.overlay.querySelector('.help')) {
-      this.hideOverlay();
-      if (this.g.paused) this.g.togglePause();
+    if (this.match.isOpen) {
+      if (!this.match.back()) this.g.togglePause();
       return true;
     }
     if (this.el.overlay.querySelector('.end')) return true; // its buttons are the way out
