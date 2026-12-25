@@ -122,7 +122,8 @@ const { chromium } = require('playwright');
     },
 
     async legend() {
-      await start({ points: 700, opened: 3, owned: { 'trooper.frost': 1 }, chosen: { 'skin.trooper': 'trooper.frost' } });
+      // somebody who has the other legendary skins, so that the Knight Trooper is the one that is left
+      await start({ points: 700, opened: 3, owned: { 'trooper.frost': 1, 'raider.hussar': 1 }, chosen: { 'skin.trooper': 'trooper.frost' } });
       await page.click(`nav ${tab}`);
       check('the crate of level 5 is said to have a legendary skin', /with a legendary skin/.test(await text('.coll-level')), await text('.coll-level'));
       await page.click('.coll-level .big-btn');
