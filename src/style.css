@@ -95,35 +95,22 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
 .res { display: flex; align-items: center; gap: 6px; font: 700 22px/1 var(--font); color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 0 2px #000, 0 1px 3px #000; }
 .res svg { width: 22px; height: 22px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000); }
 #minerals { min-width: 4ch; }
+#minerals.flash-bad { animation: tooFew 0.4s; }
+@keyframes tooFew { 0%, 70% { color: var(--bad); } }
 #supply { min-width: calc(var(--digits, 2) * 2ch + 0.5ch); }
 
 /* a player is a small bunker roof */
 .dot { width: 11px; height: 11px; display: inline-block; margin-right: 6px; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
 
-#notices { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 5px; pointer-events: none !important; }
-.notice {
-  --edge: var(--line-strong);
-  padding: 5px 16px; border-radius: 3px; font: 700 17px var(--font); background: var(--plate); border: 1px solid var(--seam); 
-  box-shadow: inset 3px 0 0 var(--edge); animation: noticeIn 0.25s ease-out; transition: opacity 0.6s; white-space: nowrap;
-}
-.notice.good { --edge: var(--good); }
-.notice.warn { --edge: var(--warn); color: var(--warn); }
-.notice.bad { --edge: var(--bad); color: #ff8b8b; }
-.notice.big { font-size: 24px; color: #fff; padding: 9px 26px; }
-.notice.fade { opacity: 0; }
-@keyframes noticeIn { from { transform: translateY(-10px); opacity: 0; } to { transform: none; opacity: 1; } }
-
 #hint {
-  position: absolute; left: 50%; bottom: 254px; transform: translateX(-50%); max-width: 640px; padding: 10px 46px 10px 16px;
+  position: relative; max-width: 640px; padding: 10px 46px 10px 16px;
   font-size: 17px; line-height: 1.45;
 }
 #hint .step { color: var(--you); font-weight: 700; margin-right: 6px; font-size: 14px; }
 #hint b { color: #fff; }
 #hint-close { position: absolute; right: 8px; top: 8px; width: 24px; height: 24px; }
 #hint.pop { animation: hintPop 0.35s ease-out; }
-@keyframes hintPop { from { transform: translateX(-50%) translateY(8px); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
-
-#modebar { position: absolute; left: 50%; top: 110px; transform: translateX(-50%); padding: 8px 16px; border-radius: 3px; background: var(--plate); border: 1px solid var(--seam); box-shadow: inset 3px 0 0 var(--bad); font-size: 16px; pointer-events: none !important; }
+@keyframes hintPop { from { transform: translateY(8px); opacity: 0; } }
 
 /* health, in the colors of the bars on the board, or work in progress. parts.ts fills it */
 .bar { height: 8px; background: var(--seam); border: 1px solid var(--seam); overflow: hidden; }
@@ -193,8 +180,6 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
 .link-btn { display: inline-flex; align-items: center; gap: 7px; padding: 4px 8px; border: 0; border-radius: 3px; background: none; color: var(--text); font: 700 17px var(--font); cursor: pointer; }
 .link-btn:hover { background: var(--key-hover); }
 .screen-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
-.end.won h1 { color: var(--good); }
-.end.lost h1 { color: var(--bad); }
 table.stats { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 16px; font-variant-numeric: tabular-nums; }
 table.stats th { font-size: 14px; line-height: 1.15; color: var(--muted); font-weight: 600; padding: 6px; vertical-align: bottom; }
 table.stats td { padding: 7px 6px; border-top: 1px solid var(--line); }
@@ -203,8 +188,6 @@ table.stats tr.split td { border-top: 2px solid var(--line-strong); }
 table.stats td:first-child { text-align: left; font-weight: 700; }
 .win { color: var(--good); font-weight: 700; }
 
-/* wide enough for the tip to stand between the map and the orders */
-@container hud (min-width: 1500px) { #hint { bottom: calc(var(--console) + 16px); } }
 /* short windows (a laptop with browser bars): tighten the full screens so the main button stays in view */
 @container hud (max-height: 880px) {
   .screen-card { padding: 14px 32px; }
@@ -304,7 +287,6 @@ button:disabled { opacity: 0.45; cursor: default; }
 
 /* ---------- guidance for new players ---------- */
 /* the tip sits over the battlefield, so clicks go through it; only its buttons take them */
-#hint { pointer-events: none !important; }
 #hint button { pointer-events: auto; }
 #hint-off { visibility: hidden; position: absolute; right: 0; bottom: 100%; padding: 4px 8px 5px; font-size: 14px; color: var(--muted); background: var(--plate); transition: visibility 0s 0.6s; }
 #hint-close:hover + #hint-off, #hint-off:hover, #hint-off:focus-visible { visibility: visible; transition-delay: 0s; }
@@ -312,8 +294,6 @@ button:disabled { opacity: 0.45; cursor: default; }
 #hint.urgent .step { color: var(--warn); }
 .tip-glow { outline: 2px solid var(--you); outline-offset: 1px; animation: tipGlow 1.2s ease-in-out infinite alternate; }
 @keyframes tipGlow { from { outline-color: transparent; } to { outline-color: var(--you); } }
-#modebar .why { display: block; margin-top: 3px; }
-#modebar .why:empty { display: none; }
 .goal-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 12px 0 8px; }
 .goal-card { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--key); border: 1px solid var(--seam); border-radius: 3px; text-align: left; font-size: 17px; line-height: 1.3; text-wrap: balance; }
 .goal-card p { margin: 0; }

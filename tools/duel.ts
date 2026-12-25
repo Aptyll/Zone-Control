@@ -1,7 +1,7 @@
 /**
  * Small armies in an empty arena, no computer players: how well soldiers fight and which type beats which.
  *
- *   npx tsx tools/duel.ts                                  every table, about a minute
+ *   npx tsx tools/duel.ts                                  every table, about half a minute
  *   npx tsx tools/duel.ts --only matchups --size 40 --seeds 40
  *
  * How to read the tables: docs/design/balance-testing.md.
@@ -10,6 +10,7 @@ import { MAP, SIM_HZ, UNIT_STATS, UT, type UnitType } from '../src/config';
 import type { Unit } from '../src/sim/entities';
 import { Rng } from '../src/sim/rng';
 import { World } from '../src/sim/world';
+import { worth } from '../src/ui/strength';
 
 export type Stance = 'attack' | 'hold' | 'idle' | 'move';
 export interface Side {
@@ -202,6 +203,22 @@ if (isMain) {
           return `${pct(a.wins)} (${pct(a.hpLeft).trim()})`.padEnd(14);
         });
         console.log(`${name(type)} ${cells.join('')}`);
+      }
+    },
+    strength() {
+      console.log(`\nOne soldier is worth how many others: what the interface says, and what is even with ${n} of them in fights`);
+      const w = arena(1);
+      const pairs = TYPES.flatMap((type) => [...TYPES.filter((foe) => foe < type).map((foe) => [type, false, foe] as const), [type, true, type] as const]);
+      for (const [type, elite, foe] of pairs) {
+        const says = worth(w, { owner: 0, type, elite }, { owner: 1, type: foe, elite: false });
+        let few = Math.floor(n / says / 1.4);
+        let enough = Math.ceil((n / says) * 1.4);
+        while (enough - few > 1) {
+          const half = (few + enough) >> 1;
+          if (many({ type, elite, n: half, stance: 'attack' }, { type: foe, n, stance: 'attack' }).sides[0].wins >= 0.5) enough = half;
+          else few = half;
+        }
+        console.log(`${(elite ? 'Elite ' : '') + name(type)} in ${name(foe)} | says ${says.toFixed(2)} | fights ${(n / (enough - 0.5)).toFixed(2)}`);
       }
     },
   };

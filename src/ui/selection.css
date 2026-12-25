@@ -3,6 +3,8 @@
   position: absolute; left: 252px; bottom: 10px; max-width: calc(100% - 652px); height: 122px; padding: 10px; overflow: hidden;
   display: flex; gap: 14px; font-size: 16px; line-height: 1.3; background: rgba(24, 28, 32, 0.9);
 }
+/* somebody else's soldier or building: --you is its owner's color then */
+#selpanel.other { box-shadow: inset 0 0 0 1px var(--you); }
 #sel-badges:empty { display: none; }
 #sel-body { min-width: 0; display: flex; gap: 6px; }
 /* what the upgrades add to everything selected, like the icons under a unit in the original */
@@ -43,8 +45,9 @@
 }
 
 .state { flex: none; width: 320px; max-width: calc(100% - 100px); min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 0 10px; }
-.sel-who { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; white-space: nowrap; }
-.sel-who b { font: 700 20px/1.1 var(--font); color: #fff; overflow: hidden; text-overflow: ellipsis; }
+.sel-who { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; }
+.sel-who b { font: 700 20px/1.1 var(--font); color: #fff; }
+.sel-who small { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 14px; color: var(--you); }
 .hp { font-variant-numeric: tabular-nums; }
 .status { color: var(--muted); }
 .status.warn { color: var(--warn); }
@@ -97,7 +100,10 @@
   .sel-stat em { display: none; }
   .state { width: 250px; }
 }
-@container hud (max-width: 1440px) { .facts, .inside { display: none; } }
+@container hud (max-width: 1440px) {
+  .facts, .inside { display: none; }
+  .state { width: 320px; }
+}
 @container hud (max-width: 1000px) { #selpanel { max-width: calc(100% - 600px); } }
 
 /* with several kinds or buildings each picture is a button: a click keeps only that one */

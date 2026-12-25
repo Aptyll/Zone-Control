@@ -124,7 +124,7 @@ const gameUrl = require('./game-url.cjs');
   await esc(); await page.click('[data-do="sound"]');
   check('the menu switches the sound', await muted() === loud);
   await esc(); await page.keyboard.press('u');
-  check('and so does its key, which says so', await muted() !== loud && (await page.textContent('#notices')).includes('Sound'));
+  check('and so does its key, which says so', await muted() !== loud && (await page.textContent('#answer')).includes('Sound'));
 
   await page.evaluate(() => { window.game.world.tick = 20 * 90; });
   await esc(); await page.click('[data-do="restart"]');
@@ -153,6 +153,13 @@ const gameUrl = require('./game-url.cjs');
   await page.click('#menu-settings');
   await page.keyboard.press('Escape');
   check('Esc closes the settings first', (await st()).page === 'learn' && !(await page.isVisible('#settings')));
+  await page.click('#menu-settings');
+  check('the settings leave the top bar and the scene in view', await page.isVisible('nav [data-page="home"]') && !(await page.isVisible('.page-learn')));
+  await page.click('#menu-settings');
+  check('their button closes them too', !(await page.isVisible('#settings')) && await page.isVisible('.page-learn'));
+  await page.click('#menu-settings');
+  await page.click('nav [data-page="learn"]');
+  check('and so does a tab', !(await page.isVisible('#settings')) && await page.isVisible('.page-learn'));
   await page.keyboard.press('Escape');
   check('then returns to the first page', (await st()).page === 'home');
 
@@ -183,6 +190,7 @@ const gameUrl = require('./game-url.cjs');
   check('but not over a match', await page.evaluate(() => window.own === null && window.game.playing));
   await page.keyboard.press('Escape');
   await page.evaluate(() => window.game.hud.showEnd(0));
+  await page.waitForTimeout(600); // a click right when it comes up does nothing
   check('the end screen shows its parts and the main button', await page.isVisible('#probe') && await inView('#again-btn'));
   await shot('6-end');
   await page.click('#probe');

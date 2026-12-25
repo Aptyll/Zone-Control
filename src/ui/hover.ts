@@ -3,20 +3,20 @@ import type { Game } from '../game';
 import { structureAt, unitAt } from '../input/pick';
 import { kbd } from '../settings/keys';
 import { bayAt, ringAt } from '../sim/map';
+import { sumUp } from './strength';
 import type { Tooltip } from './tooltip';
 
 /** What the player is pointing at, in one or two short lines, or null for plain ground. */
 export function describeAt(g: Game, x: number, y: number): string | null {
   const w = g.world;
   if (x < 0 || y < 0 || x >= MAP.size || y >= MAP.size) return null;
-  const whose = (o: number) => (g.mine(o) ? 'yours' : w.allied(o, g.human) ? `${g.playerName(o)}, your partner` : `${g.playerName(o)}, enemy`);
   const u = unitAt(g, x, y, CONTROLS.reach.near, (v) => g.unitDrawn(v.id) && !g.unitSensorOnly(v.id));
   // no card over the player's own soldiers: the mouse rests there all the time during a fight
-  if (u) return g.mine(u.owner) ? null : `<b>${u.elite ? 'Elite ' : ''}${UNIT_STATS[u.type].name}</b> (${whose(u.owner)})`;
+  if (u) return g.mine(u.owner) || u === g.looked ? null : `<b>${u.elite ? 'Elite ' : ''}${UNIT_STATS[u.type].name}</b> (${g.sideOf(u.owner)})<br>${sumUp(g, u)}`;
   const s = structureAt(g, x, y, (b) => g.structVisibility(b.id) > 0);
   if (s) {
     const what = s.type === ST.Bunker ? `Makes ${UNIT_STATS[RING_SPAWN[s.ring]].plural}, because of the tile it stands on.` : STRUCT_STATS[s.type].blurb;
-    return `<b>${s.elite ? 'Elite ' : ''}${STRUCT_STATS[s.type].name}</b> (${whose(s.owner)})<br>${what}`;
+    return `<b>${s.elite ? 'Elite ' : ''}${STRUCT_STATS[s.type].name}</b> (${g.sideOf(s.owner)})<br>${what}`;
   }
   const c = w.crystals.find((k) => Math.hypot(k.x - x, k.y - y) < 2 && g.isVisibleAt(k.x, k.y));
   if (c) return `<b>${CRYSTALS[c.kind].name}</b><br>Walk a soldier over it for +${CRYSTALS[c.kind].value} minerals.`;

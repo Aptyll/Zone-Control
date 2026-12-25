@@ -53,9 +53,9 @@ addPage({
 | --- | --- |
 | `player` | The button at the top right of every page. It opens the page `profile`. About 48 pixels high |
 | `home` | Beside the choices on the Play page, for people who have played before. 320 pixels wide |
-| `end` | The end screen, under the result and above the buttons. `place` also has `over` and `won` |
+| `end` | The results of a match, between the player's own numbers and the table. About 650 pixels wide. `place` also has `over` and `won` |
 
-The end screen can show twice in one match: when the player's team is out (`over: false`) and when the match is decided (`over: true`). Anything that counts a match must count it once.
+The results can show twice in one match: when the player's team is out (`over: false`) and when the match is decided (`over: true`). Anything that counts a match must count it once.
 
 ## The opening of a match
 
@@ -78,6 +78,24 @@ The end screen can show twice in one match: when the player's team is out (`over
 - In it: settings, the controls (also on F1), starting over, leaving, sound and fullscreen. Every one of them leads back to it.
 - Leaving or starting over asks first after a minute of play, and always online.
 - A tip in the first match says that Esc opens it.
+
+## The end of a match
+
+`EndScreen` (`src/menu/end.ts`), in two steps:
+
+1. **The finale.** The camera goes to the place where the last bunker falls, and the result stands above it for 3.6 seconds. Before, a card covered that explosion in the moment it happened, which hid the best picture of the match. Any key or click leads on, but not in the first 0.9 seconds: those clicks were meant for the fight.
+2. **The results**, in a drawer beside that place, like the settings: the result, the player's own four numbers, after a defeat one thing to try next time, what other modules add (`addPart('end', ...)`), and the teams in the order they finished. Everything else about the match is one click away under "Match details".
+
+- **The buttons stay in view** at the bottom, whatever is above them. "Play again" is the big one. After a win the next level is offered ("Try Normal"). Clicks do nothing in the first 0.4 seconds.
+- When the player's team is out while others still fight, the same comes up with "Keep watching". When the rest is decided later, the results come back without a second finale.
+- A player whose partner fights on gets no end screen but the panel in `src/team/watch.ts`; leaving from there shows the results as they are.
+- The whole map is revealed as soon as the match is decided.
+
+`node tools/end-e2e.cjs http://localhost:5199/ [folder for screenshots]` ends matches in every way.
+
+## The settings
+
+[settings.md](settings.md) has the guide. Over the main menu they leave the top bar in place (`Menu.aside`), so a tab or a second click on their button leads out of them again.
 
 ## The picture of the controls
 

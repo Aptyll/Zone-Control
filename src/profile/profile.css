@@ -308,7 +308,7 @@ button.milestone:hover > .icon { color: #fff; }
 }
 .end-medals button:hover { background: var(--key-hover); }
 .end-medals button > span:last-child { min-width: 0; }
-.end-medals b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 17px/1.2 var(--font); color: #fff; }
+.end-medals b { display: block; font: 700 17px/1.2 var(--font); color: #fff; }
 .end-medals small { display: block; font: 500 14px/1.15 var(--font); color: var(--muted); text-wrap: balance; }
 .end-medals .more { flex: none; justify-content: center; min-width: 48px; font: 700 17px var(--font); }
 .end-medals .medal { animation: medalIn 0.4s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
@@ -333,7 +333,6 @@ button.milestone:hover > .icon { color: #fff; }
   .part-end:has(.end-medals) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin-top: 10px; }
   .part-end:has(.end-medals) > * { margin: 0; }
   .end-medals + .end-match .graph-small, .end-medals small { display: none; }
-  .end-medals b { white-space: normal; }
 }
 /* the card is taller than a small laptop's window: let it scroll away with the page */
 @container hud (max-height: 780px) { .me-card { position: static; } }

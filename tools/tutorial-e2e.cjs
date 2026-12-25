@@ -227,7 +227,7 @@ const scale = Number(process.argv[4] || 1);
     phase: window.game.scenario.director.phase,
     log: window.game.scenario.director.log,
     simSeconds: Math.round(window.game.world.time),
-    victoryScreen: !!document.querySelector('.screen-card.end'),
+    victoryScreen: !!document.querySelector('.end-finale, .end-card'),
     done: localStorage.getItem('zc-tutorial-done'),
     medal: !!document.querySelector('.tut-complete .medal') && 'tutorial' in JSON.parse(localStorage.getItem('zc-milestones') ?? '{}'),
   }));

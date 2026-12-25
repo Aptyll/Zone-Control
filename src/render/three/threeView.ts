@@ -14,7 +14,7 @@ import { backdrop } from './backdrop';
 import { BarLayer } from './healthBars';
 import { TEAM, TEAM_LIGHT, barShown, cornerColor, healthColor } from '../palette';
 import { Renderer } from '../renderer';
-import { shakeOffset, spawnFraction, type ViewStats, type WorldView } from '../view';
+import { spawnFraction, viewOffset, type ViewStats, type WorldView } from '../view';
 import { FlashLight } from './flashLight';
 import { FORGE } from './forge/flag';
 import { ArenaMap, studioLight } from './arena';
@@ -476,7 +476,7 @@ export class ThreeView implements WorldView {
       this.overlay.clear();
       return;
     }
-    const [ox, oy] = shakeOffset(game);
+    const [ox, oy] = viewOffset(game);
     cam.x += ox;
     cam.y += oy;
     this.syncCamera(cam);
@@ -542,10 +542,8 @@ export class ThreeView implements WorldView {
     const cam = game.cam;
     const px = 1 / cam.zoom;
     const b = cam.bounds(4);
-    const sel = rgb(FEEDBACK.go);
-    const aim = rgb(FEEDBACK[game.pointed.kind]);
-    this.pop.keep(game.selection);
-    this.popStructs.keep(game.selStructs);
+    this.pop.keep((id) => game.markOf(w.units[id])?.soft === false);
+    this.popStructs.keep((id) => game.markOf(w.structures[id])?.soft === false);
     const hb = S.healthBar;
     const scale = S.unitScale;
     const visibleAt = (x: number, y: number) => game.isVisibleAt(x, y);
@@ -597,13 +595,13 @@ export class ThreeView implements WorldView {
         const rr = r + 0.12;
         this.decals.add(DECAL.Ring, x, 0.045, y, rr, this.teamLight[u.owner], S.eliteRing, 1, Math.max(px, 0.07) / rr);
       }
-      const selected = game.selection.has(i);
-      if (selected || game.pointed.units.has(i)) {
-        const { alpha: soft, line: thin } = FEEDBACK.pointed;
-        const line = Math.max(1.4 * px, 0.09) * (selected ? 1 : thin);
-        const rr = (r + FEEDBACK.unitGap) * (selected ? this.pop.scale(i, this.time) : 1);
-        this.decals.add(DECAL.Ring, x, 0.049, y, rr + px, BLACK, 0.55 * (selected ? 1 : soft), 1, (line + 2 * px) / (rr + px));
-        this.decals.add(DECAL.Ring, x, 0.05, y, rr, selected ? sel : aim, selected ? 1 : soft, 1, line / rr);
+      const mark = game.markOf(u);
+      if (mark) {
+        const tone = mark.soft ? FEEDBACK.pointed.alpha : 1;
+        const line = Math.max(1.4 * px, 0.09) * (mark.soft ? FEEDBACK.pointed.line : 1);
+        const rr = (r + FEEDBACK.unitGap) * (mark.soft ? 1 : this.pop.scale(i, this.time));
+        this.decals.add(DECAL.Ring, x, 0.049, y, rr + px, BLACK, 0.55 * tone, 1, (line + 2 * px) / (rr + px));
+        this.decals.add(DECAL.Ring, x, 0.05, y, rr, rgb(FEEDBACK[mark.kind]), tone, 1, line / rr);
       }
       if (sensorOnly) {
         const rr = r + 0.5;
@@ -695,13 +693,13 @@ export class ThreeView implements WorldView {
     const hb = S.healthBar;
     const wide = 2 * s.look * game.cam.zoom;
     const thick = Math.max(hb.building.minThicknessPx, Math.min(hb.building.maxThicknessPx, hb.building.thickness * game.cam.zoom));
-    const selected = game.selStructs.has(s.id);
-    if (selected || game.pointed.structs.has(s.id)) {
-      const { alpha: soft, line: thin } = FEEDBACK.pointed;
-      const line = Math.max(2 * px, 0.16) * (selected ? 1 : thin);
-      const rr = (s.look + FEEDBACK.buildingGap) * (selected ? this.popStructs.scale(s.id, this.time) : 1);
-      this.decals.add(DECAL.Corners, s.x, 0.049, s.y, rr + px, BLACK, 0.55 * (selected ? 1 : soft), 2 * FEEDBACK.corner + px / rr, (line + 2 * px) / (rr + px));
-      this.decals.add(DECAL.Corners, s.x, 0.05, s.y, rr, rgb(FEEDBACK[selected ? 'go' : game.pointed.kind]), selected ? 1 : soft, 2 * FEEDBACK.corner, line / rr);
+    const mark = game.markOf(s);
+    if (mark) {
+      const tone = mark.soft ? FEEDBACK.pointed.alpha : 1;
+      const line = Math.max(2 * px, 0.16) * (mark.soft ? FEEDBACK.pointed.line : 1);
+      const rr = (s.look + FEEDBACK.buildingGap) * (mark.soft ? 1 : this.popStructs.scale(s.id, this.time));
+      this.decals.add(DECAL.Corners, s.x, 0.049, s.y, rr + px, BLACK, 0.55 * tone, 2 * FEEDBACK.corner + px / rr, (line + 2 * px) / (rr + px));
+      this.decals.add(DECAL.Corners, s.x, 0.05, s.y, rr, rgb(FEEDBACK[mark.kind]), tone, 2 * FEEDBACK.corner, line / rr);
     }
     if (!s.built) this.bars.add(s.x, 0, s.y + s.look + 0.7, wide, thick, s.progress, 0, rgb(hb.progress), 1);
     if (s.type === ST.Bunker || s.hp < s.maxHp) {
