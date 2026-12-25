@@ -597,7 +597,7 @@ export const AI_SPEND = {
   patienceMinutes: 3, // a goal this many minutes of income away is half as attractive
   maxHowitzers: 4,
   openingMinutes: 18, // the first plans of its style count until this game minute
-  nextHowitzer: 0, // how much it wants the supply cache that makes room for one more Howitzer, compared with the Howitzer
+  nextHowitzer: 0.7, // how much it wants the supply cache that makes room for one more Howitzer, compared with the Howitzer
   nukeFromBunkers: 3,
   maxBuilders: 2,
 };
