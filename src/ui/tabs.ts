@@ -4,14 +4,14 @@ import { underFire } from '../input/groups';
 import { OWN_GROUPS, keyFor, keyLabel, withKeys } from '../settings/keys';
 import { Order, type Player, type Structure, type Unit } from '../sim/entities';
 import { inOrder, timeLeft } from './doing';
+import { Losses } from './losses';
 import { cardHead, cutCorners, fillBars, markup, text, type Share } from './parts';
 import './tabs.css';
 
 /** Health below this share is worth a line. */
 const HURT = 0.97;
-/** A group calls the player once this many of its soldiers are under fire out of sight, and more of them than in sight. */
-const CALL = 3;
 const UNSEEN = 'Under fire where you are not looking';
+const FALLING = 'Dying where you are not looking';
 
 /** Left to right. The id is also the name of the group's key in the settings. */
 const GROUPS = [
@@ -57,6 +57,8 @@ const tab = (i: number, icon: string, name: string, extra = ''): string =>
 export class GroupTabs {
   private tabs: HTMLElement[];
   private own: HTMLElement[];
+  /** The army, and each of the player's own groups. */
+  private losses = new Map<string, Losses>(['army', ...OWN_GROUPS].map((id) => [id, new Losses()]));
   /** How many there are: the last one only appears with the first Howitzer. */
   shown = 4;
 
@@ -131,7 +133,7 @@ export class GroupTabs {
       }
       const hp = members.reduce((n, m) => n + m.hp, 0);
       const max = soldiers.reduce((n, u) => n + w.maxHp(u.owner, u.type, u.elite), 0) + [...structs].reduce((n, id) => n + w.structures[id].maxHp, 0);
-      const hit = this.calls(members);
+      const hit = units.size ? this.losses.get(OWN_GROUPS[i])!.look(w.time, soldiers.length, ...this.fire(soldiers)) : this.calls([...structs].map((id) => w.structures[id]));
       const outside = soldiers.filter((u) => u.inside < 0).length;
       const on = units.size ? outside > 0 && outside === g.selection.size && [...g.selection].every((id) => units.has(id))
         : structs.size === g.selStructs.size && [...g.selStructs].every((id) => structs.has(id));
@@ -142,28 +144,24 @@ export class GroupTabs {
       });
       this.fill(e, {
         count: String(members.length), lines: health(hp / max),
-        mood: hit ? (units.size ? 'fight' : 'alarm') : undefined, why: hit ? UNSEEN : '',
+        mood: hit ? (units.size ? 'fight' : 'alarm') : undefined, why: hit ? (units.size ? FALLING : UNSEEN) : '',
       }, key, on, `${cardHead('Your group', key)}${names.join(', ')}<br>${withKeys(`Twice shows where it is. {Ctrl} + {${OWN_GROUPS[i]}} replaces it with your selection, {Shift} + {${OWN_GROUPS[i]}} adds to it.`)}`);
     });
     this.ownRoot.classList.toggle('any', this.own.some((e) => !e.classList.contains('hidden')));
   }
 
-  /**
-   * Whether these are in a fight that the player does not see. A few hits at the edge of a fight in plain sight are not
-   * one: an army is under fire all the time, and a color that is always there says nothing. A building always calls.
-   */
-  private calls(members: ReadonlyArray<Unit | Structure>): boolean {
+  /** How many of these are under fire where the player is looking, and how many elsewhere. */
+  private fire(members: ReadonlyArray<Unit | Structure>): [seen: number, unseen: number] {
     const { world, cam } = this.g;
     const { x0, x1, y0, y1 } = cam.visible();
-    let seen = 0;
-    let unseen = 0;
-    for (const m of members) {
-      if (!underFire(m, world.tick)) continue;
-      if (m.x >= x0 && m.x <= x1 && m.y >= y0 && m.y <= y1) seen++;
-      else if ('look' in m) return true;
-      else unseen++;
-    }
-    return unseen > seen && unseen >= Math.min(CALL, members.length);
+    const hit = members.filter((m) => underFire(m, world.tick));
+    const seen = hit.filter((m) => m.x >= x0 && m.x <= x1 && m.y >= y0 && m.y <= y1).length;
+    return [seen, hit.length - seen];
+  }
+
+  /** A building or a Howitzer calls as soon as it is under fire out of sight, because losing one costs a lot. */
+  private calls(members: ReadonlyArray<Unit | Structure>): boolean {
+    return this.fire(members)[1] > 0;
   }
 
   private looks(): Look[] {
@@ -187,9 +185,9 @@ export class GroupTabs {
       (u.type === UT.Howitzer ? howitzers : soldiers).push(u);
     }
     const [army, guns] = [soldiers, howitzers].map((all): Look => {
-      const hit = this.calls(all);
+      const hit = all === howitzers ? this.calls(all) : this.losses.get('army')!.look(w.time, all.length, ...this.fire(all));
       const hp = all.reduce((n, u) => n + u.hp, 0) / all.reduce((n, u) => n + w.maxHp(u.owner, u.type, u.elite), 0);
-      return { count: String(all.length), lines: health(hp), mood: hit ? 'fight' : all.length ? undefined : 'none', why: hit ? UNSEEN : '' };
+      return { count: String(all.length), lines: health(hp), mood: hit ? 'fight' : all.length ? undefined : 'none', why: hit ? (all === howitzers ? UNSEEN : FALLING) : '' };
     });
     if (guns.count === '1') guns.name = 'Howitzer';
 
