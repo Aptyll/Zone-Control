@@ -37,16 +37,18 @@ Whoever walks looks 3 units ahead for anybody who stands there (`Crowd.way`):
 
 ### The front row
 
-In StarCraft II whoever shoots stands firm. Here the second row presses on from behind until it is in range too, and that pushes the first row forward by about half a unit per second in a big fight. It has been like this since before anybody thought about it. Both ways were built and measured (2026-12-25, average of six fights between equal armies):
+In StarCraft II whoever shoots stands firm. Here the second row presses on from behind until it is in range too, and that pushes the first row forward by about half a unit per second in a big fight. It has been like this since before anybody thought about it. Both ways were built and measured (2026-12-25, averages of six fights with slightly different starts):
 
-| Fight | Here | Nobody pushes, those behind go to the closest room beside them |
+| | Here | Like StarCraft II: whoever shoots stands firm, the others go to the closest room beside them |
 | --- | --- | --- |
-| 40 against 40, mixed | 22 s, a soldier shoots 70% of the time | 27 s, 43% |
-| 60 against 60 Troopers | 18 s, 64% | 24 s, 40% |
-| 60 against 60, mixed | 24 s, 65% | 29 s, 37% |
-| 100 against 100, mixed | 33 s, 60% | 42 s, 29% |
+| 40 against 40, mixed | 20 s, a soldier shoots 70% of the time | 26 s, 43% |
+| 60 against 60 Troopers | 19 s, 64% | 28 s, 38% |
+| 100 against 100, mixed | 26 s, 61% | 43 s, 30% |
+| 40 at a lone bunker | It falls after 35 s | 39 s |
+| 40 at the first of three bunkers in a row | 35 s | 72 s |
+| 40 at a bunker behind two turrets | 91 s, 17 come out alive | It still stands after 150 s, 6 are alive |
 
-Here the armies meet as two compact walls. The other way they stretch into two long thin lines. It would make every fight longer, so it needs Noah's yes.
+Which unit type beats which is the same both ways (`tools/duel.ts --only matchups`, 20 and 60 a side), and a bigger army wins by nearly as much. Here two armies meet as compact walls; the other way they stretch into long thin lines, and an attack becomes a ring around the bunker. How StarCraft II does it comes from guides and forum posts, not from measuring it. Which way Centerfall should go is D36 in [DESIGN.md](../DESIGN.md#open-decisions-for-noah).
 
 **Tried and left out:** only when they attack a building, soldiers behind the front row go to the closest room beside it, if that is no more than 5 units farther. Around a lone bunker this makes a crescent instead of a crowd, the bunker falls just as fast (35.6 instead of 35.3 s with 40 soldiers) and the front row is pushed half as much. But with two turrets in front of the bunker only 13.5 instead of 17 of the 40 come out alive, and in a row of three bunkers the first one takes 40 instead of 35 s, because those at the ends shoot at its neighbors. Close together is simply the better way to attack here.
 
@@ -68,6 +70,8 @@ Here the armies meet as two compact walls. The other way they stretch into two l
 `npm run movement` puts big armies into fixed situations and prints one line for each. It takes about three seconds. Run it before and after a change, and put both tables in your pull request.
 
 A crowd is chaotic: if everybody starts half a step to the side, the last soldier arrives a second or two sooner or later. So compare averages: `npm run movement -- --repeat 8` does everything eight times, each time with slightly different starts, in about 20 seconds.
+
+To see it in the real game, `FRAMES=300 node tools/arena-shot.cjs <url> out send around swap friends meet attack site` films seven situations frame by frame.
 
 | Column | Meaning | Good |
 | --- | --- | --- |
