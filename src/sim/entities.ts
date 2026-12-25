@@ -16,10 +16,13 @@ export type OrderType = (typeof Order)[keyof typeof Order];
 
 /** A stop on a unit's planned route. */
 export interface Waypoint {
+  /** Where everybody in the group is going. They share the way there. */
   x: number;
   y: number;
+  /** This unit's own place around it. */
+  spotX: number;
+  spotY: number;
   attack: boolean;
-  group: number;
 }
 
 export class Unit {
@@ -44,12 +47,13 @@ export class Unit {
   inside = -1; // id of the bunker this unit is garrisoned in
 
   order: OrderType = Order.Idle;
-  goalX = 0;
+  goalX = 0; // where the whole group is going, see Waypoint
   goalY = 0;
+  spotX = 0;
+  spotY = 0;
   field: FlowField | null = null;
-  group = 0; // order group id for arrival propagation
-  groupSize = 1;
-  arrived = false;
+  lastDist = Infinity; // how far its place was a tick ago, once the way there is straight
+  heldTicks = 0; // how long it has not come closer
   /** Where to go after the current move order. */
   path: Waypoint[] = [];
   /** Patrolling: each stop goes back to the end of the path once reached. */
@@ -110,9 +114,8 @@ export class Structure {
   morphLeft = 0; // ticks
   rallyX = -1;
   rallyY = -1;
-  rallyGroup = 0;
   /** Further stops after the rally point. */
-  rallyPath: Array<{ x: number; y: number; group: number }> = [];
+  rallyPath: Array<{ x: number; y: number }> = [];
   expiresTick = -1; // sentry turrets burn out
   cooldown = 0; // sentry turret: ticks until the next shot
   target = -1;

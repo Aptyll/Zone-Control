@@ -149,6 +149,30 @@ export const COMBAT = {
   slowDuration: 1.8,
 };
 
+/**
+ * How a group walks and where it stops: straight there, closing up into a ball around the goal, like a StarCraft II
+ * army. The original's map file holds no numbers for this, so these are judged by eye.
+ */
+export const GROUP = {
+  density: 0.76, // share of the ground under a standing group that is covered by soldiers; touching circles reach 0.91
+  gap: 1.04, // members get places this many times their touching distance apart
+  settleSteps: 16, // rounds of pushing places apart
+  openShare: 0.75, // a goal next to a wall moves away from it until this share of the group fits, in this many steps
+  shiftSteps: 8,
+  minShift: 1, // a shorter step does not help; then the goal moves back toward the group
+  backShift: 4,
+  pullSteps: 8,
+  wallGap: 0.9, // world units a straight walk keeps from walls
+  passBy: 1.5, // close enough to a stop that is not the last one
+  progress: 0.4, // a soldier that comes closer at less than this share of its speed is held up
+  giveUp: 1, // held up this many seconds with friends standing all the way to its place, it stops where it is
+  shoulder: 2.5, // friends standing this close together leave no room between them
+  lookAhead: 25, // from this close, a soldier sees whether somebody stands on its place, and then takes the closest free one
+  lookEvery: 5, // ticks
+  rings: 16, // how far around its place it looks
+  fits: 0.95, // a place is free when everybody else is this many times the touching distance away
+};
+
 /** Stim (players see "Surge"): an order for Troopers and Brutes, once researched. */
 export const STIM = { hpCost: 70, boost: 1.3, duration: 8 };
 

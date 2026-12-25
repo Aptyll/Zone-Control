@@ -1,4 +1,4 @@
-import { MAP } from '../config';
+import { GROUP, MAP } from '../config';
 import { hypot } from './exact';
 
 const SQRT2 = Math.SQRT2;
@@ -87,6 +87,8 @@ export class FlowFieldCache {
   private done: Uint8Array;
   private escape: Float32Array;
   private maxEntries = 48;
+  private blocked: Uint8Array;
+  private version = -1;
   computeCount = 0;
 
   constructor() {
@@ -98,6 +100,14 @@ export class FlowFieldCache {
     this.done = new Uint8Array(this.n);
     this.escape = new Float32Array(this.n);
     this.sums = new Int32Array((this.w + 1) * (this.w + 1));
+    this.blocked = new Uint8Array(this.n);
+  }
+
+  /** Tells the cache which cells are blocked. A new version makes every older field stale. */
+  setGround(blocked: Uint8Array, version: number): void {
+    this.blocked = blocked;
+    this.version = version;
+    this.sumBlocked(blocked);
   }
 
   cellOf(x: number, y: number): number {
@@ -111,7 +121,8 @@ export class FlowFieldCache {
   }
 
   /** Returns a cached field for the destination or computes one. */
-  get(x: number, y: number, blocked: Uint8Array, version: number, tick: number): FlowField {
+  get(x: number, y: number, tick: number): FlowField {
+    const { blocked, version } = this;
     let goal = this.cellOf(x, y);
     if (blocked[goal]) goal = this.nearestOpen(goal, blocked);
     const hit = this.cache.get(goal);
@@ -193,6 +204,23 @@ export class FlowFieldCache {
     return s[b + r] - s[t + r] - s[b + l] + s[t + l] === 0;
   }
 
+  /** True if a soldier can walk straight from one point to another, in world units, without brushing a blocked cell or the map edge. */
+  openLine(x0: number, y0: number, x1: number, y1: number): boolean {
+    const m = GROUP.wallGap;
+    const c = this.cell;
+    const l = Math.min(x0, x1) - m;
+    const r = Math.max(x0, x1) + m;
+    const t = Math.min(y0, y1) - m;
+    const b = Math.max(y0, y1) + m;
+    if (l < 0 || t < 0 || r >= MAP.size || b >= MAP.size) return false;
+    if (this.openBetween((l / c) | 0, (t / c) | 0, (r / c) | 0, (b / c) | 0)) return true;
+    // something is blocked in the box around the line: look at both halves, down to pieces of half a cell
+    if (r - l < c / 2 + 2 * m && b - t < c / 2 + 2 * m) return false;
+    const mx = (x0 + x1) / 2;
+    const my = (y0 + y1) / 2;
+    return this.openLine(x0, y0, mx, my) && this.openLine(mx, my, x1, y1);
+  }
+
   /** True if the segment between two cell centers stays clear of blocked cells, with a little clearance. */
   private clearLine(x0: number, y0: number, x1: number, y1: number, blocked: Uint8Array): boolean {
     // on open ground, which is most of the board, there is nothing to walk along the line for
@@ -216,7 +244,6 @@ export class FlowFieldCache {
 
   private compute(goal: number, blocked: Uint8Array, version: number): FlowField {
     this.computeCount++;
-    this.sumBlocked(blocked);
     const w = this.w;
     const n = this.n;
     const f = new FlowField(goal, version, n);
