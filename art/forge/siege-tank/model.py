@@ -128,8 +128,6 @@ def chassis():
             p.box(x0, x1, *sorted((s * 0.755, s * 1.095)), 0.983, 1.003, paint, top=0.012, bevel=0.5)
             for x in (x0 + 0.05, x1 - 0.05):
                 p.bolts([(x, s * 0.82, 0.999), (x, s * 1.02, 0.999)], 0.012, 0.009, "steel")
-        for k in range(5):
-            p.box(-0.36 + k * 0.14, -0.29 + k * 0.14, *sorted((s * 0.84, s * 1.0)), 0.998, 1.008, "dark", bevel=0)
     # antenna base and cable runs along the deck
     p.strut((0.28, 0.70, 1.0), (0.28, 0.70, 1.10), 0.03, "dark")
     p.strut((-0.98, -0.70, 1.012), (0.30, -0.70, 1.012), 0.014, "dark", seg=6)
@@ -239,10 +237,10 @@ def turret():
         hi = [(-0.58, s * 0.24), (0.28, s * 0.24), (0.40, s * 0.30), (0.29, s * 0.50), (-0.46, s * 0.50), (-0.60, s * 0.41)]
         p.loft(lo, hi, 1.12, 1.46, "plate", c)
         # team roof plates
-        lo = [(-0.55, s * 0.26), (0.25, s * 0.26), (0.36, s * 0.31), (0.27, s * 0.485), (-0.44, s * 0.485), (-0.57, s * 0.40)]
-        hi = [(-0.52, s * 0.285), (0.23, s * 0.285), (0.31, s * 0.32), (0.24, s * 0.45), (-0.42, s * 0.45), (-0.53, s * 0.385)]
+        # one broad plain plate per side: from the game's camera the roof is all there is of the turret
+        lo = [(-0.61, s * 0.25), (0.32, s * 0.25), (0.45, s * 0.30), (0.33, s * 0.535), (-0.48, s * 0.535), (-0.63, s * 0.43)]
+        hi = [(-0.59, s * 0.262), (0.30, s * 0.262), (0.41, s * 0.31), (0.30, s * 0.505), (-0.46, s * 0.505), (-0.60, s * 0.415)]
         p.loft(lo, hi, 1.455, 1.53, "team", c)
-        p.bolts([(TURRET_X - 0.46, s * 0.30, 1.529), (TURRET_X + 0.13, s * 0.30, 1.529), (TURRET_X - 0.38, s * 0.395, 1.529)], 0.013, 0.01, "steel")
         # hinge posts for the shield leaves
         p.tube([(1.16, 0.045), (1.60, 0.045)], "steel", c @ at(0.46, s * 0.50, 0), seg=10, axis="Z")
         p.box(0.36, 0.47, *sorted((s * 0.40, s * 0.52)), 1.20, 1.27, "dark", c)
@@ -257,6 +255,12 @@ def turret():
     for s in (1, -1):
         p.prism([(-0.62, 1.14), (-1.16, 1.18), (-1.16, 1.34), (-1.04, 1.44), (-0.62, 1.44)], *sorted((s * 0.36, s * 0.42)), "plate", c)
     p.box(-1.22, -1.14, -0.42, 0.42, 1.17, 1.33, "metal", c)
+    # armored hood over the magazine. Without it the shells are a dark striped hole in the middle of the turret
+    for s in (1, -1):
+        p.prism([(-0.70, 1.42), (-1.14, 1.42), (-1.10, 1.70), (-0.74, 1.70)], *sorted((s * 0.36, s * 0.40)), "plate", c)
+    lo = [(-0.66, -0.43), (-1.12, -0.43), (-1.24, -0.30), (-1.24, 0.30), (-1.12, 0.43), (-0.66, 0.43)]
+    hi = [(-0.68, -0.40), (-1.10, -0.40), (-1.20, -0.285), (-1.20, 0.285), (-1.10, 0.40), (-0.68, 0.40)]
+    p.loft(lo, hi, 1.68, 1.755, "team", c)
     p.box(-1.225, -1.215, -0.10, 0.10, 1.22, 1.27, "glow", c, bevel=0)
     # sight box, front left
     p.box(0.05, 0.30, 0.47, 0.60, 1.30, 1.44, "metal", c)
@@ -305,7 +309,8 @@ def cradle():
         for x in (-0.12, 0.38):
             p.tube([(x, 0.083), (x + 0.05, 0.083)], "metal", m @ at(0, y, 0.315), seg=14, axis="X")
     p.box(-0.16, 0.46, -0.05, 0.05, 0.285, 0.365, "metal", m, bevel=0.6)
-    p.box(-0.06, 0.34, -0.115, 0.115, 0.385, 0.43, "team", m, top=0.012)
+    # its armor closes the slot between the two halves of the roof
+    p.cut_box(-0.30, 0.60, -0.20, 0.20, 0.385, 0.445, 0.05, "team", m, top=0.02)
     # front collar the barrel slides through
     p.tube([(0.60, 0.255), (0.63, 0.275), (0.74, 0.275), (0.77, 0.245)], "metal", m, seg=8, axis="X", phase=0.5, bevel=0.6)
     return p.build()
