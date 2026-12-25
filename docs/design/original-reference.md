@@ -125,6 +125,7 @@ All infantry share them. Levels cost 25 for the first and 25 more for each next 
 - Hold Shift with a move, attack or patrol order to add stops. Ours only queues ground targets, not a specific enemy or a building job.
 - Stop, Hold, Patrol (P), Attack (A), Stim, Load and Unload. P pauses only when no soldiers are selected; Esc always pauses.
 - Tab steps through the kinds of units in a mixed selection. With nothing to step through, it shows or hides the scoreboard, which is [Ours].
+- A group walks straight, closes up into a ball and stops around the point it was sent to [Base]. Details and sources: [movement.md](movement.md).
 - Deployed Howitzer shells hit the moment they are fired [Base].
 - Soldiers that stand idle or attack-move join the fight of a soldier next to them, also when the enemy is still out of their own sight range, and look farther for a second after being hit. Soldiers on Hold do not [Base]. How far this reaches (`COMBAT.helpRadius`, `COMBAT.alertSight`) is our guess, because the file does not hold it.
 

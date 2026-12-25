@@ -204,21 +204,36 @@ export class FlowFieldCache {
     return s[b + r] - s[t + r] - s[b + l] + s[t + l] === 0;
   }
 
-  /** True if a soldier can walk straight from one point to another, in world units, without brushing a blocked cell or the map edge. */
-  openLine(x0: number, y0: number, x1: number, y1: number): boolean {
-    const m = GROUP.wallGap;
+  /** True if no blocked cell lies in this rectangle, in world units, and it is on the map. */
+  openBox(x0: number, y0: number, x1: number, y1: number): boolean {
     const c = this.cell;
-    const l = Math.min(x0, x1) - m;
-    const r = Math.max(x0, x1) + m;
-    const t = Math.min(y0, y1) - m;
-    const b = Math.max(y0, y1) + m;
-    if (l < 0 || t < 0 || r >= MAP.size || b >= MAP.size) return false;
-    if (this.openBetween((l / c) | 0, (t / c) | 0, (r / c) | 0, (b / c) | 0)) return true;
-    // something is blocked in the box around the line: look at both halves, down to pieces of half a cell
-    if (r - l < c / 2 + 2 * m && b - t < c / 2 + 2 * m) return false;
-    const mx = (x0 + x1) / 2;
-    const my = (y0 + y1) / 2;
-    return this.openLine(x0, y0, mx, my) && this.openLine(mx, my, x1, y1);
+    return x0 >= 0 && y0 >= 0 && x1 < MAP.size && y1 < MAP.size && this.openBetween((x0 / c) | 0, (y0 / c) | 0, (x1 / c) | 0, (y1 / c) | 0);
+  }
+
+  /** True if a soldier can walk straight from one point to another, in world units, and keep this far from blocked cells and the map edge. */
+  openLine(x0: number, y0: number, x1: number, y1: number, gap: number = GROUP.wallGap): boolean {
+    if (this.openBox(Math.min(x0, x1) - gap, Math.min(y0, y1) - gap, Math.max(x0, x1) + gap, Math.max(y0, y1) + gap)) return true;
+    // look at the piece of the line in each row of cells, or in each column if that is fewer
+    return Math.abs(x1 - x0) >= Math.abs(y1 - y0) ? this.openRows(x0, y0, x1, y1, gap, false) : this.openRows(y0, x0, y1, x1, gap, true);
+  }
+
+  private openRows(x0: number, y0: number, x1: number, y1: number, gap: number, columns: boolean): boolean {
+    const c = this.cell;
+    const low = Math.min(y0, y1) - gap;
+    const high = Math.max(y0, y1) + gap;
+    if (low < 0 || high >= MAP.size || Math.min(x0, x1) - gap < 0 || Math.max(x0, x1) + gap >= MAP.size) return false;
+    const slope = y1 === y0 ? 0 : (x1 - x0) / (y1 - y0);
+    for (let row = (low / c) | 0; row * c <= high; row++) {
+      // where the line enters this row, a gap early, and where it leaves it, a gap late
+      const from = clamp(row * c - gap, Math.min(y0, y1), Math.max(y0, y1));
+      const to = clamp((row + 1) * c + gap, Math.min(y0, y1), Math.max(y0, y1));
+      const a = slope ? x0 + (from - y0) * slope : x0;
+      const b = slope ? x0 + (to - y0) * slope : x1;
+      const l = ((Math.min(a, b) - gap) / c) | 0;
+      const r = ((Math.max(a, b) + gap) / c) | 0;
+      if (!(columns ? this.openBetween(row, l, row, r) : this.openBetween(l, row, r, row))) return false;
+    }
+    return true;
   }
 
   /** True if the segment between two cell centers stays clear of blocked cells, with a little clearance. */
@@ -377,4 +392,8 @@ export class FlowFieldCache {
   clear(): void {
     this.cache.clear();
   }
+}
+
+function clamp(v: number, low: number, high: number): number {
+  return v < low ? low : v > high ? high : v;
 }

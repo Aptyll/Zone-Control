@@ -52,8 +52,12 @@ export class Unit {
   spotX = 0;
   spotY = 0;
   field: FlowField | null = null;
-  lastDist = Infinity; // how far its place was a tick ago, once the way there is straight
-  heldTicks = 0; // how long it has not come closer
+  /** Sees its place, and walks straight there. */
+  direct = false;
+  /** Where it was up to a second ago, to notice that it gets nowhere. */
+  markX = 0;
+  markY = 0;
+  markTick = 0;
   /** Where to go after the current move order. */
   path: Waypoint[] = [];
   /** Patrolling: each stop goes back to the end of the path once reached. */

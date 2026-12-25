@@ -1,4 +1,4 @@
-import { GROUP, MAP } from '../config';
+import { GROUP, UNIT_STATS } from '../config';
 import { cos, hypot, sin } from './exact';
 
 export interface Point {
@@ -13,15 +13,16 @@ export interface Body extends Point {
 export interface Ground {
   /** True if a soldier can walk straight from the first point to the second. */
   openLine(x0: number, y0: number, x1: number, y1: number): boolean;
+  /** True if nothing is in the way anywhere in this rectangle. */
+  openBox(x0: number, y0: number, x1: number, y1: number): boolean;
 }
 
-/**
- * Its point is the middle of the group once it is there. Everybody's place can be reached from there in a straight line,
- * except the place of the member who stands on the goal itself.
- */
-export interface Gathering extends Point {
+export interface Gathering {
+  /** The middle of the group once it is there. Everybody's place is in a straight line from it, except the one on the goal. */
+  middle: Point;
   /** One place per member, in the order of the members. */
-  spots: Array<[number, number]>;
+  places: Point[];
+  /** The member who stands on the goal itself, so a group that is sent onto a crystal picks it up. */
   onGoal: number;
 }
 
@@ -29,154 +30,179 @@ export interface Gathering extends Point {
  * Where each member of a group stands when the group arrives at a goal. `open` is the goal too, or the closest point to
  * it with room to walk.
  *
- * Whoever is in front stays in front and whoever is on the left stays on the left. A group that already stands close
- * together moves over as it is; a scattered one closes up into a ball, like a StarCraft II army does. One member stands
- * on the goal itself, so a group that is sent onto a crystal picks it up.
+ * The group closes up into a ball around the goal, like a StarCraft II army does: whoever is in front stays in front and
+ * whoever is on the left stays on the left, so an army that already stands in a ball moves over as it is.
  */
 export function gather(group: readonly Body[], goal: Point, open: Point, ground: Ground): Gathering {
-  const n = group.length;
-  let { x, y } = open;
-  if (n === 1) return { x, y, spots: [[goal.x, goal.y]], onGoal: 0 };
-  let cx = 0;
-  let cy = 0;
+  if (group.length === 1) return { middle: open, places: [goal], onGoal: 0 };
+  const from = { x: 0, y: 0 };
   for (const b of group) {
-    cx += b.x / n;
-    cy += b.y / n;
+    from.x += b.x / group.length;
+    from.y += b.y / group.length;
   }
-  const ox = group.map((b) => b.x - cx);
-  const oy = group.map((b) => b.y - cy);
-
-  // Nobody ends up farther out than the ground that everyone closer to the middle needs.
-  const byDistance = group.map((_, i) => i).sort((a, b) => hypot(ox[a], oy[a]) - hypot(ox[b], oy[b]) || a - b);
+  // Everybody ends up exactly as far out as the ground that everyone closer to the middle needs.
+  const places = group.map((b) => ({ x: b.x - from.x, y: b.y - from.y, radius: b.radius }));
+  const outward = [...places].sort((a, b) => hypot(a.x, a.y) - hypot(b.x, b.y));
   let inside = 0;
-  for (const i of byDistance) {
-    const area = group[i].radius * group[i].radius;
-    const far = Math.sqrt((inside + area / 2) / GROUP.density);
-    const d = hypot(ox[i], oy[i]);
-    if (d > far) {
-      ox[i] *= far / d;
-      oy[i] *= far / d;
-    }
+  for (const p of outward) {
+    const area = p.radius * p.radius;
+    const scale = Math.sqrt((inside + area / 2) / GROUP.density) / (hypot(p.x, p.y) || 1);
+    p.x *= scale;
+    p.y *= scale;
     inside += area;
   }
 
-  // Next to a wall the ball moves over until most of it is on open ground: away from the wall, or if that is no way
-  // out, as in a narrow strip, back to where the group comes from.
-  for (let k = 0; k < GROUP.shiftSteps; k++) {
-    let open = 0;
-    let sx = 0;
-    let sy = 0;
-    for (let i = 0; i < n; i++) {
-      if (!ground.openLine(x, y, x + ox[i], y + oy[i])) continue;
-      open++;
-      sx += ox[i];
-      sy += oy[i];
-    }
-    if (open >= n * GROUP.openShare) break;
-    sx /= open || 1;
-    sy /= open || 1;
-    if (hypot(sx, sy) < GROUP.minShift) {
-      const d = hypot(cx - x, cy - y) || 1;
-      const step = Math.min(GROUP.backShift, d);
-      sx = ((cx - x) / d) * step;
-      sy = ((cy - y) / d) * step;
-    }
-    if (!ground.openLine(x, y, x + sx, y + sy)) break;
-    x += sx;
-    y += sy;
+  const middle = roomyMiddle(places, Math.sqrt(inside / GROUP.density), from, open, ground);
+  for (const p of places) {
+    p.x += middle.x;
+    p.y += middle.y;
   }
-
-  const px = ox.map((o) => x + o);
-  const py = oy.map((o) => y + o);
-  const toGoal = (i: number) => hypot(px[i] - goal.x, py[i] - goal.y);
   let onGoal = 0;
-  for (let i = 1; i < n; i++) if (toGoal(i) < toGoal(onGoal)) onGoal = i;
-  px[onGoal] = goal.x;
-  py[onGoal] = goal.y;
-  const keepReachable = (i: number) => {
-    if (i === onGoal) return;
-    const r = group[i].radius;
-    px[i] = Math.max(r, Math.min(MAP.size - r, px[i]));
-    py[i] = Math.max(r, Math.min(MAP.size - r, py[i]));
-    for (let k = 0; k < GROUP.pullSteps && !ground.openLine(x, y, px[i], py[i]); k++) {
-      px[i] += (x - px[i]) / (GROUP.pullSteps - k);
-      py[i] += (y - py[i]) / (GROUP.pullSteps - k);
-    }
-  };
+  for (let i = 1; i < places.length; i++) if (apart(places[i], goal) < apart(places[onGoal], goal)) onGoal = i;
+  const first = places[onGoal];
+  first.x = goal.x;
+  first.y = goal.y;
 
-  // Push places apart until nobody has to share one.
-  const reach = 2 * Math.max(...group.map((b) => b.radius)) * GROUP.gap;
-  const row = group.map((_, i) => i);
-  for (let step = 0; step < GROUP.settleSteps; step++) {
-    for (let i = 0; i < n; i++) keepReachable(i);
-    row.sort((a, b) => px[a] - px[b] || a - b);
-    let crowded = false;
-    for (let k = 0; k < n; k++) {
-      const a = row[k];
-      for (let l = k + 1; l < n && px[row[l]] - px[a] < reach; l++) {
-        const b = row[l];
-        const want = (group[a].radius + group[b].radius) * GROUP.gap;
-        let dx = px[b] - px[a];
-        let dy = py[b] - py[a];
-        let d = hypot(dx, dy);
-        if (d >= want) continue;
-        const push = want - d;
-        const share = a === onGoal ? 0 : b === onGoal ? 1 : 0.5; // the one on the goal stays there
-        if (d < 1e-3) {
-          // the very same place: part in a direction that differs from pair to pair
-          dx = cos(a * 2.4 + b);
-          dy = sin(a * 2.4 + b);
-          d = 1;
-        }
-        px[a] -= (dx / d) * push * share;
-        py[a] -= (dy / d) * push * share;
-        px[b] += (dx / d) * push * (1 - share);
-        py[b] += (dy / d) * push * (1 - share);
-        crowded = true;
-      }
+  const reachable = (p: Point) => p === first || ground.openLine(middle.x, middle.y, p.x, p.y);
+  settle(places.filter(reachable), first, reachable);
+  // Whoever would stand in a wall or still has to share gets the closest free place.
+  const taken = new Places();
+  taken.add(first);
+  const without: Body[] = [];
+  for (const p of outward) {
+    if (p === first) continue;
+    if (reachable(p) && taken.hasRoom(p)) taken.add(p);
+    else without.push(p);
+  }
+  for (const p of without) {
+    const place = freePlace(p, taken, group[places.indexOf(p)], middle, ground);
+    if (place) {
+      p.x = place.x;
+      p.y = place.y;
     }
-    if (!crowded) break;
+    taken.add(p);
   }
-  for (let i = 0; i < n; i++) keepReachable(i);
-
-  // Between walls that is not enough. Whoever still shares a place gets the closest free one.
-  const spots: Array<[number, number]> = px.map((v, i) => [v, py[i]]);
-  const taken: Body[] = [];
-  for (const i of [onGoal, ...byDistance]) {
-    const { radius } = group[i];
-    if (i === onGoal && taken.length) continue;
-    if (!isFree(px[i], py[i], radius, taken)) spots[i] = freePlace({ x: px[i], y: py[i], radius }, taken, group[i], { x, y }, ground) ?? spots[i];
-    taken.push({ x: spots[i][0], y: spots[i][1], radius });
-  }
-  return { x, y, spots, onGoal };
+  return { middle, places, onGoal };
 }
 
-function isFree(x: number, y: number, radius: number, taken: readonly Body[]): boolean {
-  for (const b of taken) {
-    const min = (b.radius + radius) * GROUP.fits;
-    const dx = b.x - x;
-    const dy = b.y - y;
-    if (dx * dx + dy * dy < min * min) return false;
-  }
-  return true;
-}
+const apart = (a: Point, b: Point) => hypot(a.x - b.x, a.y - b.y);
 
 /**
- * The closest place to `near` that nobody has taken yet, on the side that `from` comes from. It can be reached from the
- * middle of the group in a straight line.
+ * Next to a wall the ball moves over until most of it is on open ground: away from the wall, or if that is no way out,
+ * as in a narrow strip, back to where the group comes from.
  */
-export function freePlace(near: Body, taken: readonly Body[], from: Point, middle: Point, ground: Ground): [number, number] | undefined {
+function roomyMiddle(offsets: readonly Point[], radius: number, from: Point, open: Point, ground: Ground): Point {
+  const m = { x: open.x, y: open.y };
+  const r = radius + GROUP.passBy;
+  for (let k = 0; k < GROUP.shiftSteps && !ground.openBox(m.x - r, m.y - r, m.x + r, m.y + r); k++) {
+    const fit = offsets.filter((o) => ground.openLine(m.x, m.y, m.x + o.x, m.y + o.y));
+    if (fit.length >= offsets.length * GROUP.openShare) break;
+    const step = { x: 0, y: 0 };
+    for (const o of fit) {
+      step.x += o.x / fit.length;
+      step.y += o.y / fit.length;
+    }
+    if (hypot(step.x, step.y) < GROUP.minShift) {
+      const share = Math.min(1, GROUP.backShift / (apart(from, m) || 1));
+      step.x = (from.x - m.x) * share;
+      step.y = (from.y - m.y) * share;
+    }
+    if (!ground.openLine(m.x, m.y, m.x + step.x, m.y + step.y)) break;
+    m.x += step.x;
+    m.y += step.y;
+  }
+  return m;
+}
+
+/** Pushes places apart until nobody has to share one. Nobody is pushed out of reach, and `fixed` stays where it is. */
+function settle(places: Body[], fixed: Body, reachable: (p: Point) => boolean): void {
+  const reach = 2 * GROUP.gap * Math.max(...places.map((p) => p.radius));
+  let crowded = true;
+  for (let step = 0; step < GROUP.settleSteps && crowded; step++) {
+    crowded = false;
+    places.sort((a, b) => a.x - b.x);
+    const before = places.map((p) => [p.x, p.y]);
+    for (let i = 0; i < places.length; i++) {
+      const a = places[i];
+      for (let k = i + 1; k < places.length && places[k].x - a.x < reach; k++) {
+        const b = places[k];
+        const touching = a.radius + b.radius;
+        const want = touching * GROUP.gap;
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        if (dy >= want || dy <= -want) continue;
+        let d = Math.sqrt(dx * dx + dy * dy);
+        if (d >= want) continue;
+        if (d < touching * GROUP.fits) crowded = true;
+        const push = (want - d) * GROUP.settlePush;
+        if (d < 1e-3) {
+          // the very same place: part in a direction that differs from pair to pair
+          dx = cos(i * 2.4 + k);
+          dy = sin(i * 2.4 + k);
+          d = 1;
+        }
+        const share = a === fixed ? 0 : b === fixed ? 1 : 0.5;
+        a.x -= (dx / d) * push * share;
+        a.y -= (dy / d) * push * share;
+        b.x += (dx / d) * push * (1 - share);
+        b.y += (dy / d) * push * (1 - share);
+      }
+    }
+    places.forEach((p, i) => {
+      if (!reachable(p)) [p.x, p.y] = before[i];
+    });
+  }
+}
+
+/** Places that are taken, sorted into square cells, so that a question about one spot only looks at its neighbors. */
+export class Places {
+  private readonly cells = new Map<number, Body[]>();
+
+  add(b: Body): void {
+    const c = this.cell(b);
+    const list = this.cells.get(c);
+    if (list) list.push(b);
+    else this.cells.set(c, [b]);
+  }
+
+  /** Whether somebody can stand here without pushing the others. */
+  hasRoom(b: Body): boolean {
+    const c = this.cell(b);
+    for (let row = -PLACES_ROW; row <= PLACES_ROW; row += PLACES_ROW) {
+      for (let col = -1; col <= 1; col++) {
+        for (const o of this.cells.get(c + row + col) ?? []) {
+          const min = (o.radius + b.radius) * GROUP.fits;
+          if ((o.x - b.x) * (o.x - b.x) + (o.y - b.y) * (o.y - b.y) < min * min) return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  private cell(p: Point): number {
+    return Math.floor(p.y / PLACES_CELL) * PLACES_ROW + Math.floor(p.x / PLACES_CELL);
+  }
+}
+
+/** Cells as wide as the two biggest soldiers need between them. */
+const PLACES_CELL = 2 * Math.max(...UNIT_STATS.map((s) => s.radius));
+const PLACES_ROW = 1000;
+
+/**
+ * The closest place to `near` that nobody has taken yet, on the side that `from` comes from. It is in a straight line
+ * from the middle of the group.
+ */
+export function freePlace(near: Body, taken: Places, from: Point, middle: Point, ground: Ground): Point | undefined {
   const gap = 2 * near.radius * GROUP.gap;
   for (let ring = 1; ring <= GROUP.rings; ring++) {
-    let place: [number, number] | undefined;
+    let place: Body | undefined;
     let best = Infinity;
     for (const [ox, oy] of honeycombRing(ring)) {
-      const x = near.x + ox * gap;
-      const y = near.y + oy * gap;
-      const d = hypot(x - from.x, y - from.y);
-      if (d >= best || !isFree(x, y, near.radius, taken) || !ground.openLine(middle.x, middle.y, x, y)) continue;
+      const p = { x: near.x + ox * gap, y: near.y + oy * gap, radius: near.radius };
+      const d = apart(p, from);
+      if (d >= best || !taken.hasRoom(p) || !ground.openLine(middle.x, middle.y, p.x, p.y)) continue;
       best = d;
-      place = [x, y];
+      place = p;
     }
     if (place) return place;
   }

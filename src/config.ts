@@ -156,16 +156,16 @@ export const COMBAT = {
 export const GROUP = {
   density: 0.76, // share of the ground under a standing group that is covered by soldiers; touching circles reach 0.91
   gap: 1.04, // members get places this many times their touching distance apart
-  settleSteps: 16, // rounds of pushing places apart
+  settleSteps: 12, // rounds of pushing places apart, a little farther than needed so that fewer rounds do
+  settlePush: 1.4,
   openShare: 0.75, // a goal next to a wall moves away from it until this share of the group fits, in this many steps
   shiftSteps: 8,
   minShift: 1, // a shorter step does not help; then the goal moves back toward the group
   backShift: 4,
-  pullSteps: 8,
   wallGap: 0.9, // world units a straight walk keeps from walls
   passBy: 1.5, // close enough to a stop that is not the last one
-  progress: 0.4, // a soldier that comes closer at less than this share of its speed is held up
-  giveUp: 1, // held up this many seconds with friends standing all the way to its place, it stops where it is
+  giveUp: 1, // seconds: a soldier that moved less than this share of the way it could have, with others standing all the way to its place, stops
+  progress: 0.25,
   shoulder: 2.5, // friends standing this close together leave no room between them
   lookAhead: 25, // from this close, a soldier sees whether somebody stands on its place, and then takes the closest free one
   lookEvery: 5, // ticks
