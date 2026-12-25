@@ -827,6 +827,13 @@ export const TIPS = {
   leftBehind: 12,
 };
 
+/**
+ * "10 of them fight like 13 of your Troopers" (src/ui/strength.ts). A soldier that is twice as strong, in damage times
+ * health, is worth 2 ** `power` others: 0.5 if everybody can always shoot (Lanchester's square law), 1 if there is only
+ * room for a few at a time (his linear law). Fights are in between: npx tsx tools/duel.ts --only strength
+ */
+export const STRENGTH = { power: 0.65 };
+
 /** How a lost fight is explained (src/ui/coach.ts). Game seconds and world units. */
 export const COACH = {
   radius: 36, // a shot that hits this close to the middle of a fight is part of it...
@@ -839,7 +846,7 @@ export const COACH = {
   /** A cause is named when it alone makes the losses this uneven. Even armies differ by 1.2 on average, by chance. */
   clear: 1.25,
   nukeShare: 0.35, // a nuke that killed this share of the lost soldiers is the reason
-  snowball: 1.2, // soldiers that are twice as good end up with 2 ** this times as many shooting, from equal armies
+  snowball: 0.9, // soldiers that are worth twice as many end up with 2 ** this times as many shooting, from equal armies
   better: 12, // ...and stronger soldiers only when 10 of them fight like at least this many
   otherTeam: 0.25, // this share of the shooting, and a second team was in the fight
   bunkerRadius: 22,

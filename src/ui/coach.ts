@@ -1,4 +1,4 @@
-import { AI_TURRET, COACH, SIM_HZ, ST, STRUCT_ORDERS, STRUCT_STATS, UNIT_STATS, UT, type UnitType } from '../config';
+import { AI_TURRET, COACH, SIM_HZ, ST, STRENGTH, STRUCT_ORDERS, STRUCT_STATS, UNIT_STATS, UT, type UnitType } from '../config';
 import { ALT, buildKey } from '../settings/keys';
 import { Order, type SimEvent, type Structure, type Unit } from '../sim/entities';
 import type { World } from '../sim/world';
@@ -213,7 +213,7 @@ export class FightWatch {
     const quality = this.quality(w, f);
     // better soldiers also end up with more of them shooting, because fewer of them die: that part is not about numbers
     const more = foes / Math.max(1, ours) / quality ** COACH.snowball;
-    const better = quality ** (2 + COACH.snowball);
+    const better = quality ** (1 / STRENGTH.power + COACH.snowball);
     const numbers = more >= COACH.clear && foes >= ours * COACH.clear ? this.fewer(w, f, ours, foes) : null;
     const skill = better >= COACH.clear ? this.weaker(w, f) : null;
     return more > better ? numbers ?? skill : skill ?? numbers;
