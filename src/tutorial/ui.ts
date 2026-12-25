@@ -128,7 +128,7 @@ export class TutorialUi {
       this.nudge.innerHTML = nudge ? renderTokens(nudge) : '';
       this.nudge.classList.toggle('hidden', !nudge);
       this.card.classList.toggle('success', d.phase === 'success');
-      // the build bar and the notices sit below the card, however tall it is
+      // the news sits below the card, however tall it is
       document.body.style.setProperty('--tut-card', `${this.card.offsetHeight}px`);
       if (newStep) {
         this.card.classList.remove('pop');

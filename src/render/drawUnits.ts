@@ -1,15 +1,15 @@
 import { MAX_PLAYERS, UT, type UnitType } from '../config';
+import type { Unit } from '../sim/entities';
 import type { World } from '../sim/world';
 import type { Camera } from './camera';
 import type { QuickShot } from './effects';
-import { FEEDBACK, SelectionPop, strokeSelection, type Pointed } from './feedback';
+import { FEEDBACK, MARKS, SelectionPop, strokeMark, type Mark } from './feedback';
 import { HEALTH, TEAM, TEAM_LIGHT, barShown } from './palette';
 import { traceUnitShape } from './shapes';
 
 const buckets: number[][] = Array.from({ length: MAX_PLAYERS * 6 }, () => []);
 const damaged: number[] = [];
-const selectedBuf: number[] = [];
-const pointedBuf: number[] = [];
+const marked = [MARKS.firm.go, MARKS.firm.attack, MARKS.soft.go, MARKS.soft.attack].map((mark) => ({ mark, ids: [] as number[] }));
 const pop = new SelectionPop();
 
 /**
@@ -22,19 +22,17 @@ export function drawUnits(
   cam: Camera,
   alpha: number,
   visible: (id: number) => boolean,
-  selected: Set<number>,
-  pointed: Pointed,
+  markOf: (u: Unit) => Mark | null,
   sensorOnly: (id: number) => boolean,
   time: number,
 ): void {
-  pop.keep(selected);
+  const units = world.units;
+  pop.keep((id) => markOf(units[id])?.soft === false);
   const z = cam.zoom;
   const b = cam.bounds(2);
   for (const arr of buckets) arr.length = 0;
   damaged.length = 0;
-  selectedBuf.length = 0;
-  pointedBuf.length = 0;
-  const units = world.units;
+  for (const m of marked) m.ids.length = 0;
   for (let i = 0; i < world.unitHigh; i++) {
     const u = units[i];
     if (!u.alive) continue;
@@ -44,23 +42,23 @@ export function drawUnits(
     if (!visible(i)) continue;
     buckets[u.owner * 6 + u.type].push(i);
     if (barShown(u.hp / world.maxHp(u.owner, u.type))) damaged.push(i);
-    if (selected.has(i)) selectedBuf.push(i);
-    else if (pointed.units.has(i)) pointedBuf.push(i);
+    const mark = markOf(u);
+    if (mark) marked.find((m) => m.mark === mark)!.ids.push(i);
   }
 
-  // rings under selected units, and under what the next click would hit
-  for (const list of [selectedBuf, pointedBuf]) {
-    if (!list.length) continue;
+  // rings under units that are selected, looked at, or what the next click would hit
+  for (const { mark, ids } of marked) {
+    if (!ids.length) continue;
     ctx.beginPath();
-    for (const i of list) {
+    for (const i of ids) {
       const u = units[i];
       const x = cam.sx(u.px + (u.x - u.px) * alpha);
       const y = cam.sy(u.py + (u.y - u.py) * alpha);
-      const r = (u.radius + FEEDBACK.unitGap) * (list === selectedBuf ? pop.scale(i, time) : 1) * z;
+      const r = (u.radius + FEEDBACK.unitGap) * (mark.soft ? 1 : pop.scale(i, time)) * z;
       ctx.moveTo(x + r, y);
       ctx.ellipse(x, y, r, r, 0, 0, Math.PI * 2);
     }
-    strokeSelection(ctx, Math.max(1.2, 0.09 * z), list === selectedBuf ? undefined : pointed.kind);
+    strokeMark(ctx, Math.max(1.2, 0.09 * z), mark);
   }
 
   for (let p = 0; p < MAX_PLAYERS; p++) {

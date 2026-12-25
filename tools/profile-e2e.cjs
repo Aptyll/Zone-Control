@@ -60,7 +60,7 @@ const gameUrl = require('./game-url.cjs');
     for (let i = 0; i < 20 * 120; i++) w.step();
     for (const s of w.structures) if (s.alive && s.owner > 1 && s.type === 0) w.destroyStruct(s, 0);
   });
-  await page.waitForSelector('.screen-card.end');
+  await page.waitForSelector('.end-card');
   await page.waitForTimeout(800); // the medals come in one after the other
   await shot('2-end-screen');
   const inView = async (sel) => { const b = await page.locator(sel).first().boundingBox(); return b.y >= 0 && b.y + b.height <= +H; };
@@ -73,7 +73,7 @@ const gameUrl = require('./game-url.cjs');
   await page.click('.end-match');
   check('the end screen leads to the details', await page.isVisible('.match-head.won') && (await count('.board [data-player]')) === 8);
   await page.keyboard.press('Escape');
-  check('and Esc leads back', await page.isVisible('.screen-card.end'));
+  check('and Esc leads back', await page.isVisible('.end-card'));
   await open();
   check('the match is still there after a refresh', (await text('.last-match b')) === 'Victory' && (await text('.menu-player b')) === 'Robin');
   await shot('3-play-page');

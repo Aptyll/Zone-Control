@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AI_PARTNER, MAP, SIGNAL, SIM_HZ, ST, UT } from '../src/config';
+import { AI, AI_PARTNER, MAP, SIGNAL, SIM_HZ, ST, UT } from '../src/config';
 import { AIController } from '../src/sim/ai';
 import { Order, type SignalKind, type SimEvent } from '../src/sim/entities';
 import { World } from '../src/sim/world';
@@ -236,6 +236,19 @@ describe('a computer partner', () => {
     expect(armyAt(w, 1, foe.x, foe.y)).toBeGreaterThan(before + 10);
   });
 
+  it('answers a player whose bunkers are gone, and goes where they point', () => {
+    const w = make();
+    const foe = w.addStructure(6, ST.Bunker, 62.5, 162.5, true);
+    w.destroyStruct(bunkerOf(w, 0), 2);
+    squad(w, 1, 30, 25, 110);
+    play(w, 1);
+    expect(w.players[0].alive).toBe(false);
+    const from = armyAt(w, 1, foe.x, foe.y);
+    signal(w, 0, 'attack', foe.x, foe.y);
+    expect(said(play(w, 6, [new AIController(1, 'normal')]), 1)).toEqual(['going']);
+    expect(armyAt(w, 1, foe.x, foe.y)).toBeLessThan(from - 15);
+  });
+
   it('listens only to a person on its own team', () => {
     const w = make();
     squad(w, 1, 20, 90, 110);
@@ -288,7 +301,8 @@ describe('a computer partner', () => {
     const crowd = (away: number) => {
       const w = make();
       for (const s of w.structures) s.makesUnits = false;
-      w.tick = 900 * SIM_HZ;
+      w.tick = (AI.normal.nukeFrom + AI.normal.nukeSpread) * SIM_HZ;
+      for (const p of [0, 4]) w.players[p].upgrades.armor = 30; // only a nuke can kill here
       w.issue({ t: 'stop', player: 4, units: squad(w, 4, 40, 60, 60), hold: true });
       for (const x of [36, 84]) w.spawnUnit(1, UT.Trooper, x, 64);
       const builder = w.units.find((u) => u.alive && u.owner === 1 && u.type === UT.Builder)!;

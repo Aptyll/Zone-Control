@@ -1,0 +1,70 @@
+/*
+ * The end of a match (end.ts): first the place where it was decided, with the result across the window, then the
+ * results in a drawer beside that place, like the settings. Variables are at the top of style.css.
+ */
+#overlay.end-finale, #overlay.end-results { display: block; background: none; animation: none; }
+#overlay.end-finale { background: linear-gradient(rgba(5, 6, 9, 0.75), transparent 48%); animation: fadeIn 0.4s; }
+/* two bars close in, as in a film: nothing is left to command */
+#overlay.end-finale::before, #overlay.end-finale::after { content: ''; position: absolute; left: 0; right: 0; height: 8cqh; background: #000; animation: endBar 0.5s ease-out backwards; }
+#overlay.end-finale::before { top: 0; --from: -100%; }
+#overlay.end-finale::after { bottom: 0; --from: 100%; }
+@keyframes endBar { from { transform: translateY(var(--from)); } }
+
+.end-word { position: absolute; left: 0; right: 0; top: 13cqh; display: flex; align-items: center; gap: 2.5cqw; animation: fadeIn 0.5s 0.3s backwards; }
+.end-word::before, .end-word::after { content: ''; flex: 1; height: 2px; background: linear-gradient(90deg, transparent, var(--you)); transform-origin: right; animation: endLine 0.8s 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.end-word::after { background: linear-gradient(270deg, transparent, var(--you)); transform-origin: left; }
+.end-word h1 { margin: 0 -0.14em 0 0; font: 800 min(104px, 9.5cqw) / 1 var(--display); letter-spacing: 0.14em; color: #fff; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.6); }
+.end-why { position: absolute; left: 0; right: 0; top: calc(13cqh + min(104px, 9.5cqw) + 14px); margin: 0; text-align: center; font: 600 24px var(--font); color: var(--text); text-shadow: 0 1px 5px #000; animation: fadeIn 0.5s 0.7s backwards; }
+#overlay.lost .end-word h1 { color: #b9c1cb; }
+#overlay.lost .end-word::before { background: linear-gradient(90deg, transparent, var(--line-strong)); }
+#overlay.lost .end-word::after { background: linear-gradient(270deg, transparent, var(--line-strong)); }
+@keyframes endLine { from { transform: scaleX(0); } }
+
+.end-card {
+  --side: #59b877; --word: #86dfa1;
+  width: min(700px, 100cqw); height: 100%; display: flex; flex-direction: column; animation: endIn 0.3s ease-out;
+  background: var(--plate); border-right: 1px solid var(--seam); box-shadow: inset -1px 0 0 var(--line), 0 0 60px rgba(0, 0, 0, 0.6);
+}
+.end-card.lost { --side: #b8515a; --word: #ec8d94; }
+@keyframes endIn { from { opacity: 0; transform: translateX(-40px); } }
+.end-card header { flex: none; display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding: 22px 26px 16px; box-shadow: inset 5px 0 0 var(--side), inset 0 -1px 0 var(--line); }
+.end-card h1 { margin: 0 0 6px; font: 800 44px/1 var(--display); letter-spacing: 3px; color: var(--word); }
+.end-card header p { margin: 0; font: 600 18px/1.25 var(--font); color: var(--text); }
+.end-card header > p { flex: none; text-align: right; color: var(--muted); }
+.end-card header b { display: block; font: 700 24px/1.1 var(--font); font-variant-numeric: tabular-nums; color: #fff; }
+.end-body { flex: 1; min-height: 0; overflow: auto; padding: 16px 26px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.end-own { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.end-own div { padding: 10px 14px 9px; border: 1px solid var(--seam); border-radius: 3px; background: var(--well); font: 600 15px/1.2 var(--font); color: var(--muted); }
+.end-own b { display: block; font: 700 32px/1 var(--font); font-variant-numeric: tabular-nums; color: #fff; }
+.end-body .lesson { width: auto; max-width: none; margin: 10px 0 0; font-size: 17px; }
+
+.end-teams { width: 100%; margin-top: 14px; border-collapse: collapse; font: 600 16px/1.2 var(--font); font-variant-numeric: tabular-nums; }
+.end-teams th { padding: 3px 8px; font: 600 14px var(--font); color: var(--muted); text-align: right; }
+.end-teams td { padding: 5px 8px; text-align: right; }
+.end-teams :is(th:nth-child(2), th:nth-child(3)), .end-teams [style], .end-teams [style] + td { text-align: left; }
+.end-teams [style] + td { color: var(--muted); }
+.end-teams tbody { border-top: 1px solid var(--line); }
+.end-teams .own { background: var(--key); }
+.end-teams [rowspan] { width: 34px; font: 700 22px var(--font); color: #fff; text-align: center; }
+/* the eight-sided roof of a bunker, in the player's color */
+.end-teams [style]::before { content: ''; display: inline-block; width: 13px; height: 13px; margin-right: 9px; vertical-align: -1px; background: var(--team); clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
+
+/* only after a quick match (lobby.ts) */
+.end-card .partner-row { flex: none; justify-content: flex-start; margin: 6px 26px 11px; }
+.end-card .screen-actions { flex: none; flex-wrap: nowrap; justify-content: flex-start; align-items: stretch; margin: 0 1px 0 0; padding: 13px 26px 15px; box-shadow: inset 0 1px 0 var(--line); }
+.end-card .screen-actions > * { margin: 0; padding: 10px 24px; }
+.end-card .screen-actions .big-btn { padding: 10px 48px; }
+
+@container hud (max-height: 760px) {
+  .end-card header { padding: 14px 26px 11px; }
+  .end-card h1 { font-size: 34px; margin-bottom: 4px; }
+  .end-card header p { font-size: 16px; }
+  .end-body { padding: 11px 26px; }
+  .end-own div { padding: 6px 12px 5px; font-size: 14px; }
+  .end-own b { font-size: 25px; }
+  .end-body .lesson { margin-top: 7px; padding: 6px 14px; font-size: 16px; line-height: 1.3; }
+  .end-teams { margin-top: 8px; font-size: 15px; }
+  .end-teams td { padding: 2px 8px; }
+  .end-card .screen-actions { padding: 9px 26px 11px; }
+  .end-card .screen-actions > *, .end-card .screen-actions .big-btn { padding-top: 7px; padding-bottom: 7px; }
+}

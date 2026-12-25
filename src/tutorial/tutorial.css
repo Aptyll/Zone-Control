@@ -20,8 +20,7 @@
 }
 
 /* Make room for the prompt at the top center while the tutorial runs. */
-body.tut-active #notices { top: calc(var(--tut-card, 160px) + 72px); }
-body.tut-active #modebar { top: calc(var(--tut-card, 160px) + 22px); }
+body.tut-active #notices { top: calc(var(--tut-card, 160px) + 22px); }
 /* one opponent and one lesson at a time: the scoreboard waits for a real match */
 body.tut-active #scoreboard { display: none; }
 

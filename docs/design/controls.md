@@ -34,7 +34,7 @@ Measured with real key presses at 60 frames a second, 2026-12-25 (from the key p
 What the mouse touches is decided in one place, `src/input/pick.ts`, for selecting, orders, marks and hover cards alike.
 
 - **The picture counts, not the feet.** Our camera is tilted, so a soldier's head is well above the spot it stands on, and a click there used to miss. A body now reaches from its boots to its health bar, and a building from its front wall to its roof. Each renderer says how high things reach (`unitRise`, `roofRise`).
-- **It lights up before you click.** `Game.pointed` is what the next click would hit: a thin ring in green for something to select, in red for an enemy that a right-click or A would attack. Soldiers in a box light up while it is drawn. The same code picks both, so the mark never lies.
+- **It lights up before you click.** `Game.pointed` is what the next click would hit: a thin ring in green for something to select, in red for an enemy. The mouse turns into a crosshair as well once somebody is selected who can attack it. Soldiers in a box light up while it is drawn. The same code picks both, so the mark never lies.
 - **The mouse says what a click does.** Green arrowheads send someone there, a red crosshair attacks. They are the same shapes as the marks an order leaves (`orderCursor`).
 - **A press selects**, not the release, which is about a tenth of a second sooner. With Shift it waits for the release, because it may be the start of a box.
 - **Nothing is lost by accident.** A click or a box on bare ground keeps the selection, as in StarCraft II (from memory, no written source found). New players click twice after A, and the second click used to drop their army.
@@ -42,6 +42,16 @@ What the mouse touches is decided in one place, `src/input/pick.ts`, for selecti
 - In the console a click on a kind of soldier keeps only that kind, Shift + click takes it out. The same goes for buildings.
 - A right-click may miss an enemy a little and still means it. A + click has to hit, because the ground next to an enemy is the usual target there: before, an army sent into a fight this way often chased one soldier. The numbers are `CONTROLS.reach`.
 - A box takes soldiers, or else Builders, or else buildings, so a Builder is not dragged into a fight.
+
+### Looking at somebody else's
+
+A left-click on an enemy's or the partner's soldier or building shows its numbers in the console, upgrades included, as in StarCraft II ([hud.md](../visuals/hud.md#the-selection-panel)). Before, the click did nothing, and the only way to learn that an enemy had better weapons was to lose to them.
+
+- **Your own selection stays**, and the next order still goes to it. In StarCraft II the enemy takes its place, so a click into a fight costs a new player their army. **[Ours]**
+- The look ends with the next click, selection, group key, order or Esc. The first Esc ends it, only the next one opens the menu.
+- The marks say what is what: a full ring in red for the enemy you look at, in green for the partner's (`Game.markOf`).
+- Only what the player sees counts: nothing in the fog, no remembered buildings, no dots from a sensor tower (`Game.inSight`). What a soldier was told to do and who is inside a bunker stays secret.
+- When the soldier falls, the next one of its kind close by takes over (`CONTROLS.lookOn`). Soldiers fall every second or two in a fight, too fast to read anything.
 
 ## Groups and jumping
 
