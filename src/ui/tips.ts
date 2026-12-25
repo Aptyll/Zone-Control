@@ -103,7 +103,7 @@ export const TIP_LIST: TipDef[] = [
   },
   {
     id: 'goal', seconds: 14,
-    ready: (c) => c.w.time >= TIPS.goalAt, done: () => false, glow: '#goal',
+    ready: (c) => c.w.time >= TIPS.goalAt, done: () => false, glow: '#minimap-wrap',
     pings: (c) => c.w.structures.filter((s) => s.type === ST.Bunker && !c.w.allied(s.owner, c.me) && s.id < c.w.players.length).map((s) => ({ x: s.x, y: s.y, color: '#ff4a5a' })),
     text: () => 'The enemies start in the <b>other three corners</b>, flashing on the map at the bottom left. Destroy all their bunkers to win.',
   },
