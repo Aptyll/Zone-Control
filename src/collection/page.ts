@@ -138,13 +138,13 @@ class CollectionPage {
   private drawView(): void {
     const item = findItem(this.look);
     const unit = unitOf(this.slot);
-    this.table.show(unit, item?.finish);
+    this.table.show(unit ? { unit, finish: item?.finish } : { picture: this.look ?? myPicture() });
     const has = !this.look || owns(this.look);
     this.view.innerHTML = `<div class="coll-name"><h2>${item?.name ?? `Standard ${unitName(unit!)}`}</h2><p>${source(item, unit)}</p>
       <p class="${has ? 'have' : ''}">${has ? `${icon('yes')} ${unit ? `Your ${unitName(unit)}s wear this` : 'This is your picture'}` : howToGet(item!)}</p></div>`;
-    if (!unit) this.view.prepend(pictureEl(this.look ?? myPicture(), 240));
-    else if (!this.game.view.studio) {
-      this.view.prepend(skinPicture(this.game, unit, item?.finish, 260, 260));
+    if (this.game.view.studio) return;
+    this.view.prepend(unit ? skinPicture(this.game, unit, item?.finish, 260, 260) : pictureEl(this.look ?? myPicture(), 240));
+    if (unit) {
       this.view.lastElementChild!.insertAdjacentHTML('beforeend', '<p>You see skins in 3D. This browser shows the simple look.</p>');
     }
   }

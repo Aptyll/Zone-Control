@@ -5,6 +5,7 @@ import { FIRST_PICTURE, ITEMS, SKIN_UNITS, SLOTS, findItem, honorOf, unitOf, typ
 import { rollCrate } from '../src/collection/crate';
 import { CrateShow, inRow } from '../src/collection/crateShow';
 import { levelAt, payFor } from '../src/collection/points';
+import { Turntable } from '../src/collection/turntable';
 import { findMilestone } from '../src/profile/milestones';
 import { screenShake } from '../src/settings/list';
 import { FINISHES } from '../src/render/three/forge/skins/finishes';
@@ -118,8 +119,9 @@ describe('crates', () => {
   });
 });
 
+const frame = () => ({ x: 0, y: 0, width: 1280, height: 500 });
+
 describe('opening a crate', () => {
-  const frame = () => ({ x: 0, y: 0, width: 1280, height: 500 });
   const crate = (...ids: string[]) => inRow(ids.map((id) => findItem(id)!));
   const heard: string[] = [];
   const open = (items: Item[]) => {
@@ -141,17 +143,15 @@ describe('opening a crate', () => {
   });
 
   it('lets everybody out within three seconds, each on their own tile', () => {
-    for (const items of [crate('trooper.frost', 'raider.tiger', 'brute.hive'), crate('howitzer.frost', 'builder.onyx', 'sniper.onyx'), crate('raider.onyx')]) {
+    for (const items of [crate('trooper.frost', 'raider.tiger', 'brute.hive'), crate('howitzer.frost', 'builder.onyx', 'sniper.onyx'), crate('pic.fox', 'brute.hive', 'trooper.frost'), crate('raider.onyx')]) {
       const { show, run } = open(items);
-      expect(run(0.3).figures).toHaveLength(0);
-      const { figures, tiles } = run(2.7);
+      const early = run(0.3);
+      expect([early.figures, early.plaques]).toEqual([[], []]);
+      const { figures, plaques, tiles } = run(2.7);
       expect(show.settled).toBe(true);
       expect(heard).toEqual(['land', 'open']);
-      expect(figures.map((f) => f.finish)).toEqual(items.map((i) => i.finish));
-      figures.forEach((f, i) => {
-        expect(f.x).toBeCloseTo(tiles![i].x, 3);
-        expect(f.z).toBeCloseTo(tiles![i].z, 3);
-      });
+      expect([...figures.map((f) => `${f.unit}.${f.finish}`), ...plaques!.map((p) => p.picture)].sort()).toEqual(items.map((i) => i.id).sort());
+      for (const { x, z } of [...figures, ...plaques!]) expect(tiles!.filter((t) => Math.hypot(t.x - x, t.z - z) < 0.01)).toHaveLength(1);
       tiles!.slice(1).forEach((t, i) => expect(t.x - t.half).toBeGreaterThan(tiles![i].x + tiles![i].half));
     }
   });
@@ -182,6 +182,41 @@ describe('opening a crate', () => {
     show.skip();
     expect(run(0.02).figures).toHaveLength(3);
     expect(show.settled).toBe(true);
+  });
+});
+
+describe('the turntable', () => {
+  const stand = () => {
+    const table = new Turntable(frame);
+    const run = (seconds: number) => {
+      let shot = table.act(1 / 60);
+      for (let t = 1 / 60; t < seconds; t += 1 / 60) shot = table.act(1 / 60);
+      return shot;
+    };
+    return { table, run };
+  };
+
+  it('turns a picture around to show another one', () => {
+    const { table, run } = stand();
+    table.show({ picture: 'pic.fox' });
+    const [{ yaw }] = run(0.5).plaques!;
+    table.show({ picture: 'pic.wolf' });
+    expect(run(0.1).plaques!.map((p) => p.picture)).toEqual(['pic.fox']);
+    const after = run(1).plaques!;
+    expect(after.map((p) => p.picture)).toEqual(['pic.wolf']);
+    expect(Math.abs(after[0].yaw - yaw)).toBeLessThan(0.5);
+  });
+
+  it('lets a unit run in while the picture flies off', () => {
+    const { table, run } = stand();
+    table.show({ picture: 'pic.fox' });
+    run(0.5);
+    table.show({ unit: 'brute', finish: 'hive' });
+    const between = run(0.1);
+    expect([between.figures.length, between.plaques!.length]).toEqual([1, 1]);
+    const { figures, plaques } = run(3);
+    expect(plaques).toEqual([]);
+    expect(figures).toMatchObject([{ unit: 'brute', finish: 'hive', x: 0 }]);
   });
 });
 
