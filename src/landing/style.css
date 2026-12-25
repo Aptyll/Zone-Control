@@ -96,7 +96,7 @@ video.on { opacity: 1; }
 .hero .shot img, .hero .shot video { object-position: 94% 50%; }
 .hero .shot::after {
   content: ''; position: absolute; inset: 0;
-  background: linear-gradient(90deg, rgba(5, 6, 9, 0.94) 0, rgba(5, 6, 9, 0.8) 26%, rgba(5, 6, 9, 0.35) 44%, rgba(5, 6, 9, 0) 58%), linear-gradient(0deg, #050609 0, rgba(5, 6, 9, 0) 16%);
+  background: linear-gradient(90deg, rgba(5, 6, 9, 0.94) 0, rgba(5, 6, 9, 0.84) 26%, rgba(5, 6, 9, 0.5) 42%, rgba(5, 6, 9, 0) 60%), linear-gradient(0deg, #050609 0, rgba(5, 6, 9, 0) 16%);
 }
 .hero-text { max-width: 38rem; }
 .hero h1 { font: 800 clamp(38px, 4.35vw, 112px)/1 var(--display); letter-spacing: 0.07em; white-space: nowrap; view-transition-name: name; }
