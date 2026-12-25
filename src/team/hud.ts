@@ -4,15 +4,16 @@ import type { Game } from '../game';
 import { ALT } from '../settings/keys';
 import type { SignalKind } from '../sim/entities';
 import type { World } from '../sim/world';
+import { icon, type IconName } from '../ui/icons';
 import { aboutPlayer } from '../ui/news';
 import { cardHead, quoted } from '../ui/parts';
 import { PartnerLine } from './line';
 import { WatchPanel } from './watch';
-import { SignalWheel, signalIcon } from './wheel';
+import { SignalWheel } from './wheel';
 
-const BUTTONS: Array<[kind: SignalKind, title: string, text: string]> = [
-  ['attack', 'Attack here', 'Click this, then an enemy bunker, on the map or the minimap. Your partner attacks it too.'],
-  ['defend', 'Defend here', 'Click this, then a bunker of your team. Your partner comes to protect it.'],
+const BUTTONS: Array<[kind: SignalKind, sign: IconName, title: string, text: string]> = [
+  ['attack', 'attack', 'Attack here', 'Click this, then an enemy bunker, on the map or the minimap. Your partner attacks it too.'],
+  ['defend', 'hold', 'Defend here', 'Click this, then a bunker of your team. Your partner comes to protect it.'],
 ];
 
 /** What the HUD shows about playing with a partner. Without one, nothing of it is there. */
@@ -28,8 +29,8 @@ export class TeamHud {
 
   constructor(private g: Game, private readonly parent: HTMLElement) {
     this.signals.id = 'signals';
-    this.signals.innerHTML = BUTTONS.map(([kind, title, text]) =>
-      `<button class="slab" data-signal="${kind}" aria-label="${title}" data-tip="${quoted(`${cardHead(title)}${text}<br><span class="muted">Quicker: hold <kbd>${ALT}</kbd> and click the spot</span>`)}">${signalIcon(kind)}</button>`).join('');
+    this.signals.innerHTML = BUTTONS.map(([kind, sign, title, text]) =>
+      `<button class="slab" data-signal="${kind}" aria-label="${title}" data-tip="${quoted(`${cardHead(title)}${text}<br><span class="muted">Quicker: hold <kbd>${ALT}</kbd> and click the spot</span>`)}">${icon(sign)}</button>`).join('');
     this.mates.id = 'mates';
     document.getElementById('mapbar')!.append(this.signals);
     parent.append(this.mates);
@@ -63,7 +64,7 @@ export class TeamHud {
     for (const line of this.lines) line.update(dt);
     // the original announces this to everybody
     const trading = g.world.time >= TRADE.opensAt;
-    if (trading && this.trading === false && g.tradePartner >= 0) g.hud?.notice(`You can send minerals to ${g.playerName(g.tradePartner)} now (Esc)`, 'info', { face: aboutPlayer(g.tradePartner) });
+    if (trading && this.trading === false && g.tradePartner >= 0) g.hud?.notice(`You can send minerals to ${g.playerName(g.tradePartner)} now (Esc)`, 'info', { face: aboutPlayer(g, g.tradePartner) });
     this.trading = trading;
     // without anything left to command, the tabs, the resources and the orders go away, and the panel has these buttons
     this.parent.classList.toggle('watching', g.fallen && !g.scenario && !g.replay);

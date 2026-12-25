@@ -193,7 +193,7 @@ kbd {
 }
 i.gem { width: 8px; height: 12px; margin: 0 4px 0 0; vertical-align: -1px; }
 
-#clock { font: 700 19px/1 var(--font); letter-spacing: 1px; color: #aeb8c2; font-variant-numeric: tabular-nums; }
+#clock { font: 700 16px/1 var(--font); letter-spacing: 1px; color: #aeb8c2; font-variant-numeric: tabular-nums; }
 /* No plate, like the original: just the numbers over the battlefield. Each has a slot as wide as it can get, so nothing moves when it changes. */
 #resources { position: absolute; right: 12px; top: 8px; height: var(--res-h); display: flex; gap: 14px; }
 .res { display: flex; align-items: center; gap: 6px; font: 700 24px/1 var(--font); color: #fff; font-variant-numeric: tabular-nums; text-shadow: var(--legible); }
@@ -224,9 +224,9 @@ i.gem { width: 8px; height: 12px; margin: 0 4px 0 0; vertical-align: -1px; }
 @keyframes flashOk { from { --lit: 60%; } }
 @keyframes flashBad { 0% { translate: 0; --lit: 40%; } 15% { translate: -3px; } 40% { translate: 3px; } 65% { translate: -2px; } 85% { translate: 1px; } }
 
-#tooltip { position: fixed; z-index: 50; max-width: 270px; padding: 10px 15px 12px; font: 500 15px/20px var(--font); color: #bcc6d0; pointer-events: none !important; animation: fadeIn var(--quick); }
+#tooltip { position: fixed; z-index: 50; max-width: 270px; padding: 10px 15px 12px; font: 500 16px/20px var(--font); text-wrap: pretty; color: #bcc6d0; pointer-events: none !important; animation: fadeIn var(--quick); }
 #tooltip b { color: #eef2f6; }
-.tip-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 17px; }
+.tip-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 20px; }
 .tip-head .icon { width: 15px; height: 20px; }
 .tip-head em { margin-left: auto; font-style: normal; font-weight: 700; color: #eef2f6; }
 

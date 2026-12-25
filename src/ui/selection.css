@@ -2,7 +2,7 @@
  * The selection panel in the middle of the console (selection.ts), on the same grid as the tabs above it: a block is one
  * unit (--u) wide. Guide: docs/visuals/hud.md.
  */
-#selpanel { --you-ink: color-mix(in srgb, var(--you) 76%, #fff); position: absolute; left: var(--block); bottom: 12px; font: 600 15px/1.2 var(--font); }
+#selpanel { --you-ink: color-mix(in srgb, var(--you) 76%, #fff); position: absolute; left: var(--block); bottom: 12px; font: 600 16px/1.2 var(--font); }
 #sel-body { display: flex; width: var(--wide); height: 128px; }
 #sel-body > .slab { flex: 1 1 0; min-width: 0; }
 #sel-body > :is(.facts, .job) { flex: none; width: calc(1.5 * var(--u)); }
@@ -32,7 +32,7 @@
 /* one of several: a kind of soldier with a mark for each of them, or a building */
 .pick { container: pick / inline-size; cursor: pointer; }
 .pick-name { display: flex; align-items: baseline; gap: 6px; }
-.pick-name small { font-weight: 600; font-size: 13px; color: var(--muted); }
+.pick-name small { font-weight: 600; font-size: 14px; color: var(--muted); }
 .crew .pick-name { right: 4px; }
 /* how many of them are elite, a star alone for all */
 .crew .pick-name small { display: flex; align-items: center; gap: 2px; font-weight: 700; color: #c6cfda; }
@@ -61,7 +61,7 @@
 
 @container pick (max-width: 125px) {
   .pick .pick-name { gap: 4px; padding: 17px 4px 0 6px; }
-  .pick-name b { font-size: 18px; }
+  .pick-name b { font-size: 16px; }
   .pick .name { font-size: 14px; }
 }
 
@@ -95,11 +95,11 @@
 .facts { padding: 12px 6px 0 14px; }
 .sel-stats { display: grid; grid-template-columns: 39% 31% 30%; gap: 8px 0; }
 .sel-stat { white-space: nowrap; line-height: 18px; }
-.sel-stat b { color: #eef2f6; font-size: 18px; font-variant-numeric: tabular-nums; }
-.sel-stat i { margin-left: 3px; font-style: normal; font-weight: 700; font-size: 13px; color: var(--good); }
-.sel-stat em { display: flex; align-items: center; gap: 4px; font-style: normal; font-size: 13px; line-height: 14px; color: var(--muted); }
+.sel-stat b { color: #eef2f6; font-size: 20px; font-variant-numeric: tabular-nums; }
+.sel-stat i { margin-left: 3px; font-style: normal; font-weight: 700; font-size: 14px; color: var(--good); }
+.sel-stat em { display: flex; align-items: center; gap: 4px; font-style: normal; font-size: 14px; line-height: 14px; color: var(--muted); }
 .sel-stat .icon { width: 13px; height: 13px; }
-.versus { position: absolute; left: 14px; right: 8px; bottom: 10px; display: flex; justify-content: flex-start; gap: 12px; font-size: 13px; white-space: nowrap; }
+.versus { position: absolute; left: 14px; right: 8px; bottom: 10px; display: flex; justify-content: flex-start; gap: 12px; font-size: 14px; white-space: nowrap; }
 .versus > span { display: flex; align-items: center; gap: 4px; line-height: 20px; }
 .versus .icon { width: 17px; height: 17px; color: #c6cfda; }
 .sel-can { color: var(--muted); }

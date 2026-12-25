@@ -1,13 +1,12 @@
 import type { Game } from '../game';
 import { TEAM_HUD as TEAM } from '../render/palette';
 import type { SignalKind } from '../sim/entities';
-import { icon } from '../ui/icons';
+import { icon, type IconName } from '../ui/icons';
 import { escapeHtml } from '../ui/format';
 import { markup, text } from '../ui/parts';
 import type { Activity } from './activity';
 import { armyAt } from './line';
 import { SIGNAL_WORDS } from './signals';
-import { signalIcon } from './wheel';
 
 /** Times in seconds. */
 export const WATCH = {
@@ -57,9 +56,9 @@ export class Follower {
   }
 }
 
-const SIGNALS: Array<[kind: SignalKind, tip: string]> = [
-  ['attack', 'Click this, then an enemy bunker, on the map or the minimap.'],
-  ['defend', 'Click this, then a bunker of your team, on the map or the minimap.'],
+const SIGNALS: Array<[kind: SignalKind, sign: IconName, tip: string]> = [
+  ['attack', 'attack', 'Click this, then an enemy bunker, on the map or the minimap.'],
+  ['defend', 'hold', 'Click this, then a bunker of your team, on the map or the minimap.'],
 ];
 
 /**
@@ -81,7 +80,7 @@ export class WatchPanel {
     this.el.dataset.tips = ''; // tooltips stand above the panel
     this.el.innerHTML = `<p class="slab"><b></b><span></span></p><div class="watch-do">
       <button class="slab words" data-watch="command" data-tip="Their soldiers, bunkers and minerals listen to you from now on.">${icon('command')}Take command</button>
-      ${SIGNALS.map(([kind, tip]) => `<button class="slab words" data-watch="${kind}" data-tip="${tip}">${signalIcon(kind)}${SIGNAL_WORDS[kind]}</button>`).join('')}
+      ${SIGNALS.map(([kind, sign, tip]) => `<button class="slab words" data-watch="${kind}" data-tip="${tip}">${icon(sign)}${SIGNAL_WORDS[kind]}</button>`).join('')}
       <button class="slab words" data-watch="follow" data-tip="The picture stays with their army until you move it.">${icon('follow')}<span></span></button>
       <button class="slab words" data-watch="leave">${icon('leave')}Leave match</button></div>`;
     parent.append(this.el);

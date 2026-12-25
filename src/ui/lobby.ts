@@ -416,7 +416,7 @@ export class Lobby {
       m.sim.names.forEach((name, i) => {
         if (name === null || i === m.seat || !players[i].alive) return;
         const by = players[i].commander;
-        const face = aboutPlayer(i);
+        const face = aboutPlayer(this.game, i);
         // my own partner: the game itself says so
         if (by !== this.commanders[i] && !now[i] && !this.covered![i] && players[i].team !== players[m.seat].team) {
           return this.hud.notice(by === i ? `${this.nameOf(m, i)} is back` : `${this.nameOf(m, i)} left. ${this.nameOf(m, by)} commands both armies`, 'info', { face });

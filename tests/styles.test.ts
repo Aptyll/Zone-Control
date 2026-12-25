@@ -40,7 +40,17 @@ function fights(styles: Record<string, string>): string[] {
   })).filter((line, i, lines) => lines.indexOf(line) === i);
 }
 
+/** The text sizes of a style file that the match screen does not have. */
+const SIZES = new Set([24, 20, 16, 14, 12]);
+const oddSizes = (css: string): string[] =>
+  [...css.matchAll(/font(?:-size)?:\s*([^;}]+)/g)].flatMap(([rule, value]) => [...value.matchAll(/(?<![/\d.])(\d+(?:\.\d+)?)px/g)].filter((m) => !SIZES.has(+m[1]) && +m[1] > 0).map(() => rule));
+
 describe('style files', () => {
+  it('of the match screen use five text sizes', () => {
+    expect(oddSizes('.a { font: 700 16px/18px var(--font); } .b { font-size: 13px; }')).toEqual(['font-size: 13px']);
+    for (const f of ['bought', 'buttons', 'chat', 'news', 'scoreboard', 'selection', 'tabs'].map((n) => `src/ui/${n}.css`).concat('src/team/team.css')) expect(oddSizes(readFileSync(f, 'utf8')), f).toEqual([]);
+  });
+
   it('finds a class name that two files use', () => {
     expect(fights({ 'a.css': '.row { color: red; }', 'b.css': '.row b { color: blue; }' })).toEqual(['row: a.css, b.css']);
     expect(fights({ 'a.css': '.row:hover { color: red; }', 'b.css': '@container hud (width > 9px) { table.row { color: blue; } }' })).toEqual(['row: a.css, b.css']);

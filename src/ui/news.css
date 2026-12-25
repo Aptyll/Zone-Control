@@ -9,15 +9,15 @@
 @container hud (max-width: 1240px) { #notices { --hang: var(--cut); top: 42px; } }
 #hud:has(#netbar:not([hidden])) #notices { --hang: var(--cut); top: 44px; }
 
-.notice { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 4px 14px 4px 16px; font: 700 17px/18px var(--font); color: #eef2f6; transition: opacity 0.4s; }
+.notice { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 4px 14px 4px 16px; font: 700 16px/18px var(--font); color: #eef2f6; transition: opacity 0.4s; }
 .notice:has(.notice-face) { padding-left: 2px; }
 .notice p { flex: 1; margin: 0; text-wrap: balance; }
 #notices > :first-child { --tl: var(--hang); --tr: var(--hang); }
 #notices > :last-child { --br: var(--cut); --bl: var(--cut); }
-.notice.big { min-height: 58px; font-size: 22px; line-height: 24px; }
+.notice.big { min-height: 58px; font-size: 20px; line-height: 23px; }
 .notice.fade { opacity: 0; }
 .notice b { opacity: 0.6; font-variant-numeric: tabular-nums; }
-.notice > kbd { position: static; flex: none; padding: 0 7px; font-size: 13px; line-height: 20px; color: #eef2f6; }
+.notice > kbd { position: static; flex: none; padding: 0 7px; font-size: 14px; line-height: 20px; color: #eef2f6; }
 .notice > :is(b, kbd):empty { display: none; }
 /* a new one comes out of the edge and pushes the others down. It goes back in there, unless another one hangs above it. --tall is its height (news.ts) */
 #notices > .notice { animation: noticeIn var(--arrive) var(--ease); }
@@ -29,8 +29,8 @@
 .notice-face canvas { position: absolute; left: -1px; top: 0; }
 .notice-face[data-of='building'] canvas { top: -9px; }
 .notice-face .icon { width: 28px; height: 28px; }
-/* a player is a small bunker roof, and a signal has its sign on it, like on the battlefield (team/draw.ts) */
-.notice-face i { display: grid; place-items: center; width: 20px; height: 20px; background: linear-gradient(#ffffff24, transparent 50%, #0003) currentColor; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
+/* a signal is a small bunker roof with its sign on it, like on the battlefield (team/draw.ts) */
+.notice-face i { display: grid; place-items: center; width: 36px; height: 36px; background: linear-gradient(#ffffff24, transparent 50%, #0003) currentColor; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
 .notice-face i svg { width: 78%; height: 78%; color: #0b0f14; }
 /* trouble: the whole slab is red. In a tip about it only the picture's block */
 #notices > :is(.warn, .bad) { --mood: var(--alarm); --lit: 50%; animation: noticeIn var(--arrive) var(--ease), trouble 0.6s; }
@@ -46,7 +46,7 @@
 #groups.any ~ #low { bottom: 228px; }
 @keyframes wordsIn { from { transform: translateY(6px); opacity: 0; } }
 /* an answer, and why a spot is a bad one: plain words on the battlefield, like the scores */
-.reply { margin: 0 0 8px; font: 700 18px/22px var(--font); text-align: center; text-wrap: balance; color: #eef2f6; text-shadow: var(--legible); transition: opacity 0.4s; animation: wordsIn 0.16s var(--ease); }
+.reply { margin: 0 0 8px; font: 700 20px/24px var(--font); text-align: center; text-wrap: balance; color: #eef2f6; text-shadow: var(--legible); transition: opacity 0.4s; animation: wordsIn 0.16s var(--ease); }
 .reply.warn { color: #f0ce84; }
 .reply.fade { opacity: 0; }
 .reply p { margin: 0; }
@@ -64,8 +64,6 @@
 .lid-words b { color: #fff; }
 .lid-words .notice-face { width: 72px; margin: 0; }
 .lid-words .notice-face .icon { width: 34px; height: 34px; }
-.lid-words .notice-face i { width: 28px; height: 28px; }
-.lid-words .notice-face i:has(svg) { width: 36px; height: 36px; }
 .lid-words canvas { left: 50%; translate: -50%; }
 .lid-words .notice-face[data-of='building'] canvas { top: 50%; translate: -50% -58%; }
 
