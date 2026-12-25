@@ -39,7 +39,7 @@ const state = () => {
     paused: g.paused, muted: g.audio.muted, x: g.cam.x, y: g.cam.y, zoom: g.cam.zoom, upgrades: g.hud.upgradesOpen,
     bar: document.getElementById('modebar').className !== 'hidden', aiming: [...document.querySelectorAll('.cmd.aiming')].map((e) => e.dataset.key).join(''),
     order: lead?.order, stops: lead ? lead.path.length : 0, // after the one they are walking to
-    goal: lead ? [lead.goalX, lead.goalY] : null, notice: document.getElementById('notices').textContent,
+    goal: lead ? [lead.goalX, lead.goalY] : null, notice: document.getElementById('answer').textContent,
   };
 };
 
@@ -208,7 +208,7 @@ const PARTS = {
     const pick = (list) => page.evaluate((l) => { const g = window.game; g.clearSelection(); for (const id of l) g.selection.add(id); }, list);
     const now = () => page.evaluate(() => {
       const g = window.game; const b = g.cam.visible(); const t = (n) => document.querySelector(`[data-tab="${n}"]`);
-      return { sel: [...g.selection], structs: [...g.selStructs], x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, notice: document.getElementById('notices').textContent,
+      return { sel: [...g.selection], structs: [...g.selStructs], x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, notice: document.getElementById('answer').textContent,
         tabs: [6, 7, 8, 9, 10].map((n) => (t(n).classList.contains('hidden') ? '' : t(n).textContent.trim() + (t(n).classList.contains('on') ? '*' : ''))).join('|') };
     });
     const same = (x, y) => x.length === y.length && [...x].sort().join() === [...y].sort().join();

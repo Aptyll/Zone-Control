@@ -124,7 +124,7 @@ const gameUrl = require('./game-url.cjs');
   await esc(); await page.click('[data-do="sound"]');
   check('the menu switches the sound', await muted() === loud);
   await esc(); await page.keyboard.press('u');
-  check('and so does its key, which says so', await muted() !== loud && (await page.textContent('#notices')).includes('Sound'));
+  check('and so does its key, which says so', await muted() !== loud && (await page.textContent('#answer')).includes('Sound'));
 
   await page.evaluate(() => { window.game.world.tick = 20 * 90; });
   await esc(); await page.click('[data-do="restart"]');

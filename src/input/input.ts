@@ -440,7 +440,7 @@ export class Input {
     if (isOwn(id) && (make || e.shiftKey)) return g.keepAs(id, !make);
     if (make) {
       const msg = `The groups on ${keyLabel(keyFor('army'))} to ${keyLabel(keyFor('howitzers'))} fill themselves. Ctrl + ${keyLabel(keyFor(OWN_GROUPS[0]))} makes a group of your own`;
-      g.hud?.notice(msg, 'info', msg);
+      g.hud?.answer(msg, 'info');
       return;
     }
     const times = this.taps(id, CONTROLS.doubleTap, e);
