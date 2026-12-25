@@ -3,6 +3,7 @@ import { AI, FAIR_PLAY, MODES, type Difficulty, type Mode } from '../config';
 import type { Game } from '../game';
 import { MAX_NAME, cleanCode, cleanName, type LobbyPlayer, type LobbyState } from '../net/protocol';
 import { MATCH_SERVER, OnlineSession, inviteLink, invitedTo, type OnlineMatch, type Problem } from '../net/session';
+import { nickname, playerName, rename, typedName } from '../profile/profile';
 import { ChatBox } from './chat';
 import type { Hud } from './hud';
 import { QuickPlay } from './quick';
@@ -156,7 +157,7 @@ export class Lobby {
         name.focus();
         return;
       }
-      stored(() => localStorage.setItem('zc-name', clean));
+      rename(clean);
       this.game.audio?.click();
       error.textContent = go(((e as SubmitEvent).submitter as HTMLButtonElement | null)?.value ?? '');
     });
@@ -174,7 +175,7 @@ export class Lobby {
     this.quick = code !== null && stored(() => sessionStorage.getItem(QUICK_KEY)) === code;
     this.quiet = this.avoiding = this.reportedPartner = false;
     this.chatting = null;
-    const s = new OnlineSession(myName(), code, create, ticket);
+    const s = new OnlineSession(this.quick ? nickname() : playerName(), code, create, ticket);
     s.onChat = (from, to, text) => {
       if (this.session === s) this.chat.receive(from, to, text);
     };
@@ -534,10 +535,8 @@ function takenSeat(p: LobbyPlayer, l: LobbyState, you: number, dot: string): str
   return `<div class="seat taken${p.id === you ? ' me' : ''}${p.online ? '' : ' away'}">${dot}<span class="who"><b>${cleanName(p.name)}</b>${tags ? `<small>${tags}</small>` : ''}</span></div>`;
 }
 
-const myName = (): string => cleanName(stored(() => localStorage.getItem('zc-name')) ?? '');
-
 const nameField = (): string =>
-  `<label class="field"><span>Your name</span><input id="name-field" class="text-field" maxlength="${MAX_NAME}" autocomplete="nickname" spellcheck="false" placeholder="What friends call you" value="${myName()}"></label>`;
+  `<label class="field"><span>Your name</span><input id="name-field" class="text-field" maxlength="${MAX_NAME}" autocomplete="nickname" spellcheck="false" placeholder="What friends call you" value="${typedName()}"></label>`;
 
 /** Takes the match out of the address, so that a refresh does not go back there. */
 function clearAddress(): void {
