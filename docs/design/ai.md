@@ -59,7 +59,7 @@ On Easy a human's partner plays at Normal strength (`levelFor`).
 | The same, but idle soldiers do not help each other | 33 | 7 |
 | The same, also without joining a partner's fight or attack, sharing, and the new way of saving | 40 | 7 |
 | The aggressive version without the fight for the center | 26 | 15 |
-| Now | 43 | 7 |
+| After the change | 43 | 7 |
 
 So it was neither the rules nor the economy: those are the same in every row. Going back was no answer, though. Soldiers that help each other are part of how StarCraft II plays, partners who fight together are the point of the default mode, and without the fight for the center nobody can pay for a second bunker in time (real players: 7 to 8). What the computer players did together, they did badly:
 
@@ -70,12 +70,18 @@ So it was neither the rules nor the economy: those are the same in every row. Go
 
 ### Tried and dropped
 
-**[Measured]** 2026-12-25, so that nobody has to try these again without a new idea. Shares are of all minerals earned by both sides, when two pairs with the change meet two without it (`tools/ai-against.ts`, 12 to 24 matches, noise 1 to 3 points).
+**[Measured]** 2026-12-25, so that nobody has to try these again without a new idea. Shares are of all minerals earned by both sides when two pairs with the change meet two without it (`tools/ai-against.ts`, 12 to 24 matches, noise 1 to 3 points). Match lengths are medians of 8 matches, with a lot of luck in them.
 
-- **One impatient pair per match**, which goes out with half an army and does not count its losses, so that somebody falls early. It did fall first, but the others fell right after it, and matches shrank to 32 minutes.
 - **A siege**: the soldiers stop beside the Howitzer and shield it, instead of going in. No stronger than going in (53.5% against 53.6%).
-- **Everybody wants the first elite bunker more**, to get to Howitzers sooner. Weaker at 20:00 (58.2% against 61.3%). Only the gunner does it now.
+- **Everybody wants the first elite bunker more**, to get to Howitzers sooner. Weaker at 20:00 (58.2% against 61.3%). Only the gunner does it now, which costs it nothing (47% for every style alone against the usual mix).
 - **A longer recovery** after a lost fight, up to the full strength an army goes out with. Weaker at 20:00 (47.8% against 50.4%): the others take the center meanwhile.
+
+**For somebody to fall earlier**, as in real matches (7 and 28 minutes, against 43 here). Each of these did that, but the strongest team ate the one that fell and won a few minutes later, so the whole match became too short:
+
+- One impatient pair per match, which goes out with half an army and does not count its losses: first out at 29, over at 32.
+- Everybody finishes off the team with the lowest score, and one pair plays worse than the rest: 28 and 34.
+- The same, but only the teams that are behind go for it: 34 and 37, or without the weaker pair 40 and 43, no different from now.
+- One pair plays worse, and nobody is drawn to it: it still falls at the end like everybody, 42 and 44.
 
 ## Goals
 
