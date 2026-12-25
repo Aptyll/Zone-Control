@@ -193,7 +193,6 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
 .link-btn { display: inline-flex; align-items: center; gap: 7px; padding: 4px 8px; border: 0; border-radius: 3px; background: none; color: var(--text); font: 700 17px var(--font); cursor: pointer; }
 .link-btn:hover { background: var(--key-hover); }
 .screen-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
-.keys { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; text-align: left; font-size: 17px; }
 .end.won h1 { color: var(--good); }
 .end.lost h1 { color: var(--bad); }
 table.stats { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 16px; font-variant-numeric: tabular-nums; }
@@ -213,7 +212,6 @@ table.stats td:first-child { text-align: left; font-weight: 700; }
   .screen-card h2 { font-size: 26px; margin-bottom: 6px; }
   .screen-card h3 { font-size: 16px; margin: 8px 0 4px; }
   .tag { font-size: 16px; margin: 2px 0 4px; }
-  .keys { row-gap: 3px; font-size: 15px; line-height: 1.35; }
   .diff button { padding: 5px 9px; font-size: 17px; gap: 0; }
   .big-btn, .ghost-btn { margin-top: 12px; padding-top: 7px; padding-bottom: 7px; font-size: 19px; }
   table.stats td { padding: 4px 6px; }

@@ -135,6 +135,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-25: The list of controls is a picture of the player's own keyboard and mouse. It shows what the keys do with soldiers, bunkers, the Builder or the upgrades selected, and pressed keys light up in it. See [design/menus.md](design/menus.md#the-picture-of-the-controls). (Menus thread.)
 - 2026-12-25: The last card of the tutorial shows the player's first medal, half above its edge. It is the first thing a new player finishes, so it should feel like something. (Profile thread.)
 - 2026-12-25: Computer players count their partner's soldiers before they use a nuke, a person's three times, and turn back when friends walk into the blast. Before, a computer partner could nuke the player's army (16 nukes killed 51 soldiers of the own team in two test matches, now none). A computer partner's builder also repairs the player's buildings now, which the original allows partners. Found by the partner thread. See [design/ai.md](design/ai.md).
 - 2026-12-25: Skins can be earned and worn. Every level brings a crate: it drops in, three soldiers come out, and the player keeps one, which their army wears at once. The new Collection page shows all 120 skins on large, turning units. A crate is a choice and never holds something twice; the first one has a Trooper, a Raider and a Brute. Guide: [design/collection.md](design/collection.md). (Collection thread, after Noah's "loot system where you can collect skins".)
