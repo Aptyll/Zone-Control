@@ -254,7 +254,7 @@ export function apronLayer(capacity: number): PieceLayer {
         // distance to an octagon
         vec2 q = abs(vP);
         float d = max(max(q.x, q.y), (q.x + q.y) * 0.7071) - 3.2;
-        float shade = ${f(ARENA.contact.building)} * pow(1.0 - smoothstep(0.0, 2.4, d), 1.6);
+        float shade = ${f(ARENA.contact.building)} * pow(1.0 - smoothstep(0.0, ${f(ARENA.contact.spread * 1.6)}, d), 1.6);
         if (shade < 0.003) discard;
         gl_FragColor = vec4(0.0, 0.0, 0.0, shade * vTone);
       }`,

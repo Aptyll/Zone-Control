@@ -1,4 +1,5 @@
-import { Color, DataTexture, Matrix4, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, Vector3, Vector4, type WebGLRenderer } from 'three';
+import { Color, DataTexture, Matrix4, Mesh, MeshStandardMaterial, PMREMGenerator, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, Vector3, Vector4, type Texture, type WebGLRenderer } from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { SkinUnit } from '../../../collection/catalog';
 import { UT } from '../../../config';
 import { Camera } from '../../camera';
@@ -68,6 +69,14 @@ export type IsHere = (skin: Pick<Figure, 'unit' | 'finish'>) => boolean;
 /** What the window shows in place of the match. Called every frame with the seconds since the last one. */
 export type Act = (dt: number, isHere: IsHere) => Shot & { frame: Frame };
 
+/** The same soft light from every side, for units that turn in front of the camera. */
+function evenLight(gl: WebGLRenderer, intensity: number): { map: Texture; intensity: number } {
+  const pm = new PMREMGenerator(gl);
+  const map = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+  pm.dispose();
+  return { map, intensity };
+}
+
 /**
  * A place apart from the board where units can be looked at from close by. It borrows the models, light and canvas of
  * the game, so a unit in here looks exactly like in a match and nothing is loaded twice.
@@ -98,7 +107,7 @@ export class Studio {
 
   /** `home` is the scene the models live in while the studio is not using them. */
   constructor(private readonly gl: WebGLRenderer, private readonly home: Scene, private readonly models: ForgeUnits, private readonly siege: SiegeArt, modelsReady: Promise<unknown>) {
-    this.light = createForgeLighting(gl, this.scene, { ...ARENA, shadow: { ...ARENA.shadow, size: S.shadow } }, { map: home.environment!, intensity: ARENA.fill * S.fill });
+    this.light = createForgeLighting(gl, this.scene, { ...ARENA, sun: S.light.sun, shadow: { ...ARENA.shadow, size: S.shadow } }, evenLight(gl, S.light.fill * S.fill));
     this.scene.add(this.wall.mesh, this.floor.mesh, this.shade.mesh, this.sprites.mesh, this.dust.mesh);
     this.shade.mesh.renderOrder = 1;
     this.dust.mesh.renderOrder = 2;
