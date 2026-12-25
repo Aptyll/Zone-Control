@@ -3,6 +3,8 @@ import { RING_HALF, bayRect } from '../sim/map';
 import type { World } from '../sim/world';
 import type { Camera } from './camera';
 import { FEEDBACK } from './feedback';
+import { drawSignalsOnMinimap } from '../team/draw';
+import type { SignalMark } from '../team/signals';
 import { GROUND, TEAM, cornerColor, rgba } from './palette';
 
 export interface MinimapView {
@@ -13,6 +15,7 @@ export interface MinimapView {
   nukes: Array<{ x: number; y: number; frac: number }>;
   rallies: Array<{ x: number; y: number }>;
   pings: Array<{ x: number; y: number; age: number; color: string }>;
+  signals: readonly SignalMark[];
 }
 
 /** Buildings, units and fog are redrawn this many times a second. A unit crosses one dot in about half a second. */
@@ -178,5 +181,7 @@ export class Minimap {
     ctx.strokeStyle = 'rgba(255,255,255,0.85)';
     ctx.lineWidth = 1.2 * d;
     ctx.strokeRect(b.x0 * k, b.y0 * k, (b.x1 - b.x0) * k, (b.y1 - b.y0) * k);
+
+    drawSignalsOnMinimap(ctx, d, k, view.signals);
   }
 }

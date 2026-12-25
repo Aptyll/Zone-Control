@@ -178,6 +178,20 @@ describe('tips', () => {
     expect(def.ready(c)).toBe(false);
   });
 
+  it('suggests calling the partner once an enemy bunker is known and the army is big enough', () => {
+    const w = make();
+    const def = TIP_LIST.find((d) => d.id === 'signal')!;
+    const c = { w, me: 0, host: { human: 0, name, selected: () => 0 }, did: () => false, just: () => false, loss: null, losses: 0 };
+    const foe = w.structures.find((s) => s.owner === 6 && s.type === ST.Bunker)!;
+    squad(w, 0, 40, foe.x - 14, foe.y - 14);
+    expect(def.ready(c)).toBe(false); // nobody has looked yet
+    for (let i = 0; i < 20; i++) w.step();
+    expect(def.ready(c)).toBe(true);
+    expect(def.text(c)).toContain('Aqua');
+    w.players[1].alive = false;
+    expect(def.ready(c)).toBe(false);
+  });
+
   it('only uses hotkeys that exist, so every keycap can be drawn', () => {
     const c = { w: make(), me: 0, host: { human: 0, name, selected: () => 0 }, did: () => false, just: () => false, loss: '', losses: 1 };
     for (const d of TIP_LIST) expect(withKeys(d.text(c)), d.id).not.toMatch(/<kbd>([a-z]|up-)/);

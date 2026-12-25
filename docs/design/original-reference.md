@@ -47,8 +47,13 @@ The map file's own defaults are not what people play: the published game overrid
 | Giving minerals | To a partner, in steps of 250, once the match clock reaches 8:00 | [File], [Lobby] |
 | A player with no bunkers | Is out. Units vanish and the minerals are split between living partners. | [File] |
 | Winning | The last team with a bunker wins, both partners together | [File] |
+| Last bunkers fall in the same moment | Players go out one at a time, in the order their last bunkers fall, so the team whose bunker falls last wins. There is no draw. | [File], the order inside one tick is [Ours] |
 | Shield towers | Also cover a partner's units | [File] |
 | Repairs | A builder can repair a partner's finished buildings and Howitzers, and pays for it | [Base] |
+| Pings | StarCraft II's own: Alt and a click, or Alt+G, and by dragging attack, defend, on my way, pull back. The button for it is only hidden for spectators. | [File], [Base] |
+| Team panel | At the top left, one row per living partner in their color: upgrade levels, Howitzers, builders, nukes, minerals, supply, losses | [File] |
+| Shared control | Off until a player turns it on (Ctrl+T, `-c`, or a box at the top right). The team is told. | [File] |
+| Rewards | "+N" in the killer's color rises where a bunker, Howitzer, builder, turret or crystal went, for the killer's whole team. A nuke's total is a message to the team. | [File] |
 | Killing a partner's unit with a nuke | Pays nothing and is not a kill | [Ours], the file does not settle it |
 | Which corner | Random for every team, drawn from the match seed. The tutorial and links with `?autostart` always start the human bottom left. | [File] |
 | Colors | Two shades of one hue per team. The original does this in its anonymous mode. | [File] |
@@ -152,7 +157,23 @@ Seen in [a ZC4 guide](https://www.youtube.com/watch?v=qPINjiugyIA) (from 4:00) a
 - Move (M), Stop, Hold, Patrol (P), Attack (A), Rally (Y), Stim, Load and Unload. P pauses only when no soldiers are selected; Esc always pauses.
 - Tab steps through the kinds of units in a mixed selection. With nothing to step through, it shows or hides the scoreboard, which is [Ours]. Holding it always shows the scoreboard.
 - Deployed Howitzer shells hit the moment they are fired [Base].
-- Soldiers that stand idle or attack-move join the fight of a soldier next to them, also when the enemy is still out of their own sight range, and look farther for a second after being hit. Soldiers on Hold do not [Base]. How far this reaches (`COMBAT.helpRadius`, `COMBAT.alertSight`) is our guess, because the file does not hold it.
+
+## Choosing targets
+
+What gets shot when nobody gives an attack order. The map file changes none of this, so StarCraft II's own rules apply [Base]: [Automatic Targeting](https://liquipedia.net/starcraft2/Automatic_Targeting), and Blizzard's [guide to Stop, Hold and Patrol](https://news.blizzard.com/en-us/starcraft2/4552956/game-guide-basic-unit-controls). Code: `src/sim/targeting.ts`.
+
+- **Who looks for targets:** soldiers that stand idle, hold, patrol or attack-move, soldiers in bunkers, sentry turrets and Howitzers. Soldiers on a plain Move do not.
+- **How far:** 5 U, or the weapon's range plus 0.5 U if that is more, from edge to edge like weapon ranges. Whoever cannot or may not move (Hold, bunkers, turrets, deployed Howitzers) looks as far as the weapon shoots.
+- **What first:**
+  1. Everything that can shoot back: soldiers, Howitzers, sentry turrets and bunkers with soldiers inside. A Builder that repairs a Howitzer, a turret or a manned bunker counts as one of them.
+  2. Builders.
+  3. Empty bunkers.
+  4. All other buildings.
+
+  Among equals, the nearest.
+- **How long:** until the target dies, leaves weapon range or goes out of sight, or something higher on the list comes into range. A closer enemy of the same kind is no reason to change.
+- **Joining in:** soldiers that stand idle or attack-move join the fight of a soldier next to them, also when the enemy is still out of their own sight, and look farther for a second after being hit. Soldiers on Hold do not. How far this reaches (`COMBAT.helpRadius`, `COMBAT.alertSight`) is our guess, because the file does not hold it.
+- An attack order on one enemy overrides all of this until that enemy is dead.
 
 ## Where we still differ
 

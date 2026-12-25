@@ -39,13 +39,13 @@ export class Scoreboard {
   private root: HTMLElement;
   private list: HTMLElement;
   private toggleBtn: HTMLButtonElement;
-  private open = savedValue('scoreboardOpen') !== false;
+  open = savedValue('scoreboardOpen') !== false;
   private html = '';
 
   constructor(private g: Game, parent: HTMLElement, private name: (player: number) => string) {
     this.root = document.createElement('div');
     this.root.id = 'scoreboard';
-    this.root.innerHTML = '<div class="sb-head"><span class="sb-title" data-tip="Minerals won from kills and crystals since the start. The income everyone gets does not count.">Score</span><button class="sb-toggle"></button></div><div class="sb-list"></div>';
+    this.root.innerHTML = '<button class="sb-toggle"></button><div class="sb-list"></div>';
     parent.append(this.root);
     this.list = this.root.querySelector('.sb-list')!;
     this.toggleBtn = this.root.querySelector('.sb-toggle')!;
@@ -79,7 +79,7 @@ export class Scoreboard {
 
   /** The key can change in the settings at any time. */
   private label(): void {
-    const tip = `${this.open ? 'Minimize' : 'Show the scores'} (${keyLabel(keyFor('board'))})`;
+    const tip = `${this.open ? 'Minimize' : 'Show'} the scores (${keyLabel(keyFor('board'))}). They count minerals won from kills and crystals.`;
     if (this.toggleBtn.dataset.tip !== tip) this.toggleBtn.dataset.tip = tip;
   }
 

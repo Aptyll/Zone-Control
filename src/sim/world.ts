@@ -1,11 +1,11 @@
 import {
   BUILD, COMBAT, CRYSTALS, CRYSTAL_PICKUP_RADIUS, CRYSTAL_SPAWN, DT, EXPERT, GARRISON, INCOME, LIMITS, MAP, MAX_WAYPOINTS, MODES, NUKE,
-  RAIDER_CHARGE, RING_SPAWN, SHIELD, SIEGE, SIM_HZ, SPAWN, ST, START, STIM, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TILE, TRADE, TURRET,
+  RAIDER_CHARGE, RING_SPAWN, SHIELD, SIEGE, SIGNAL, SIM_HZ, SPAWN, ST, START, STIM, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TILE, TRADE, TURRET,
   UNIT_STATS, UPGRADES, UPGRADE_EFFECTS, UT, statsOf, upgradeCost,
   type Difficulty, type Mode, type StructType, type UnitStats, type UnitType,
 } from '../config';
 import {
-  Order, Player, Projectile, Structure, Unit, type Crystal, type NukeStrike, type SimEvent, type StructOrder,
+  Order, Player, Projectile, Structure, Unit, type Crystal, type NukeStrike, type Signal, type SignalKind, type SimEvent, type StructOrder,
 } from './entities';
 import { atan2, cos, hypot, sin, sq } from './exact';
 import { FlowFieldCache, type FlowField } from './flowfield';
@@ -14,6 +14,7 @@ import { bayAt, bayRect, buildMap, nearCorner, overlapsBay, ringAt, startPositio
 import { MatchLog } from './matchLog';
 import { Rng } from './rng';
 import { SpatialHash } from './spatial';
+import { RANK, Targeting, gap, type Body } from './targeting';
 
 export interface WorldOptions {
   seed?: number;
@@ -28,6 +29,8 @@ export interface WorldOptions {
 export type Command =
   /** Hands minerals to a partner. */
   | { t: 'give'; player: number; to: number; amount: number }
+  /** Shows the partners a spot: attack here, defend here. */
+  | { t: 'signal'; player: number; kind: SignalKind; x: number; y: number }
   /** With `queue`, the units go there after the orders they already have. */
   | { t: 'move'; player: number; units: number[]; x: number; y: number; attack: boolean; queue?: boolean }
   /** Walk between here and there, fighting on the way, until told otherwise. */
@@ -142,6 +145,8 @@ export class World {
   private blockedVersion = -1;
   /** A living player of the team that won, or -1 while the match is on. */
   winner = -1;
+  /** Bunkers destroyed so far, in the whole match. */
+  private bunkersFallen = 0;
   private nextStructId = 0;
   private nextGroup = 1;
   private queue: Command[] = [];
@@ -153,6 +158,9 @@ export class World {
   readonly nukes: NukeStrike[] = [];
   readonly crystals: Crystal[] = [];
   private nextCrystal = 0;
+  /** What partners told each other lately, oldest first. */
+  signals: Signal[] = [];
+  private nextSignal = 0;
   /** Shares of blue and red crystals out of 100; the rest is purple. */
   private crystalShare = { blue: 100, red: 0 };
   /** Dead builders waiting to come back. */
@@ -160,6 +168,7 @@ export class World {
   /** Completed shield towers per team, rebuilt when structures change. */
   private shieldTowers: Structure[][] = [];
   private shieldVersion = -1;
+  private targeting = new Targeting(this);
 
   constructor(opts: WorldOptions = {}) {
     this.rng = new Rng(opts.seed ?? MAP.seed);
@@ -594,7 +603,9 @@ export class World {
 
   private applyCommand(cmd: Command): void {
     const p = this.players[cmd.player];
-    if (!p || !p.alive) return;
+    if (!p) return;
+    if (cmd.t === 'signal') return this.signal(p, cmd.kind, cmd.x, cmd.y);
+    if (!p.alive) return;
     switch (cmd.t) {
       default:
         this.perform(cmd);
@@ -769,6 +780,38 @@ export class World {
     }
   }
 
+  /** The building a signal on this spot is about, of those the player knows. A click next to one means it, and bunkers matter most. */
+  signalTarget(player: number, x: number, y: number, allied?: boolean): Structure | null {
+    let about: Structure | null = null;
+    let near = Infinity;
+    for (const s of this.structures) {
+      if (!s.alive || (allied !== undefined && this.allied(s.owner, player) !== allied) || !this.structVisibilityFor(player, s)) continue;
+      const d = this.distToStruct(s, x, y);
+      const rank = d + (s.type === ST.Bunker ? 0 : SIGNAL.snap / 2);
+      if (d <= SIGNAL.snap && rank < near) {
+        near = rank;
+        about = s;
+      }
+    }
+    return about;
+  }
+
+  /** Tells the partners about a spot. Somebody whose bunkers are gone can still do this. */
+  private signal(p: Player, kind: SignalKind, x: number, y: number): void {
+    if (!this.partners(p.id).some((q) => q.alive && q.commander !== p.commander)) return;
+    this.signals = this.signals.filter((s) => this.tick - s.tick < SIGNAL.keep * SIM_HZ);
+    if (this.signals.filter((s) => s.from === p.id && this.tick - s.tick < SIGNAL.per * SIM_HZ).length >= SIGNAL.burst) {
+      this.events.push({ t: 'error', owner: p.id, msg: 'Too many signals. Wait a moment' });
+      return;
+    }
+    x = clamp(x, 0.5, MAP.size - 0.5);
+    y = clamp(y, 0.5, MAP.size - 0.5);
+    const about = kind === 'attack' || kind === 'defend' ? this.signalTarget(p.id, x, y, kind === 'defend') : null;
+    const signal: Signal = { id: this.nextSignal++, from: p.id, kind, x: about?.x ?? x, y: about?.y ?? y, struct: about?.id ?? -1, tick: this.tick };
+    this.signals.push(signal);
+    this.events.push({ t: 'signal', ...signal });
+  }
+
   canStim(u: Unit): boolean {
     return (u.type === UT.Trooper || u.type === UT.Brute) && u.hp > STIM.hpCost && u.stimUntil <= this.tick;
   }
@@ -829,19 +872,19 @@ export class World {
   private updateGarrisoned(u: Unit): void {
     const s = this.structures[u.inside];
     const range = this.derived[u.owner].range[slotOf(u.type, u.elite)] + GARRISON.rangeBonus;
-    if (u.cooldown > 0) return;
-    if ((this.tick + u.acquirePhase) % COMBAT.acquireEveryTicks !== 0) return;
-    u.target = this.findEnemyUnit(u.owner, s.x, s.y, range + s.half);
-    u.targetIsStruct = false;
-    if (u.target < 0) {
-      u.target = this.findEnemyStruct(u.owner, s.x, s.y, range + s.half);
-      u.targetIsStruct = u.target >= 0;
-    }
-    if (u.target < 0) return;
+    if (!this.aimFrom(s, u, range, u.acquirePhase) || u.cooldown > 0) return;
     const [tx, ty] = this.targetPoint(u);
     u.facing = atan2(ty - s.y, tx - s.x);
     this.fire(u, tx, ty, s.half);
-    u.target = -1;
+  }
+
+  /** Keeps or renews the target of a gun that cannot move: `gun` is the soldier or turret, `at` the building it shoots from. */
+  private aimFrom(at: Structure, gun: Body, range: number, phase: number): boolean {
+    let t = this.targetOf(gun);
+    if (t && gap(at, t) > range) t = null;
+    if ((!t && gun.target >= 0) || (this.tick + phase) % COMBAT.acquireEveryTicks === 0) t = this.targeting.choose(at, t, range);
+    this.setTarget(gun, t);
+    return t !== null;
   }
 
   /** Cancels a builder's current job, refunding a build that was never placed. */
@@ -919,6 +962,7 @@ export class World {
       const u = units[i];
       if (u.alive && u.inside < 0) h.insert(i, u.x, u.y);
     }
+    this.targeting.update();
   }
 
   private updateIncome(): void {
@@ -999,23 +1043,17 @@ export class World {
 
   private updateTurret(s: Structure): void {
     if (s.cooldown > 0) s.cooldown--;
-    const range = TURRET.range; // the infantry range upgrade does not count here
-    if ((this.tick + s.id) % COMBAT.acquireEveryTicks === 0) s.target = this.findEnemyUnit(s.owner, s.x, s.y, range + s.half);
-    if (s.target < 0) return;
-    const v = this.units[s.target];
-    if (!v.alive || this.allied(v.owner, s.owner) || v.inside >= 0) {
-      s.target = -1;
-      return;
-    }
-    s.aim = atan2(v.y - s.y, v.x - s.x);
+    if (!this.aimFrom(s, s, TURRET.range, s.id)) return; // the infantry range upgrade does not count here
+    const [tx, ty] = this.targetPoint(s);
+    s.aim = atan2(ty - s.y, tx - s.x);
     if (s.cooldown > 0) return;
     s.cooldown = Math.round(TURRET.period * SIM_HZ);
     const x = s.x + cos(s.aim) * s.half;
     const y = s.y + sin(s.aim) * s.half;
-    this.events.push({ t: 'shot', owner: s.owner, type: UT.Trooper, x, y, tx: v.x, ty: v.y, unit: -1 });
+    this.events.push({ t: 'shot', owner: s.owner, type: UT.Trooper, x, y, tx, ty, unit: -1 });
     const p = this.allocProjectile();
     if (!p) return;
-    this.launch(p, s.owner, UT.Trooper, x, y, v.x, v.y, v.id, false);
+    this.launch(p, s.owner, UT.Trooper, x, y, tx, ty, s.target, s.targetIsStruct);
     p.fromTurret = true;
     p.damage = TURRET.damage + UPGRADE_EFFECTS.weapons * this.players[s.owner].level('weapons');
   }
@@ -1027,7 +1065,7 @@ export class World {
     return hypot(dx, dy);
   }
 
-  /** Finds the nearest enemy unit within radius, or -1. */
+  /** The enemy unit nearest to a point, for clicks, or -1. What soldiers shoot at is up to `Targeting`. */
   findEnemyUnit(owner: number, x: number, y: number, radius: number): number {
     const n = this.hash.query(x, y, radius, this.qbuf);
     let best = -1;
@@ -1039,51 +1077,6 @@ export class World {
       if (d < bestD) {
         bestD = d;
         best = v.id;
-      }
-    }
-    return best;
-  }
-
-  /** The enemy unit that the nearest fighting soldier of the same player is after, or -1. */
-  private findHelpTarget(u: Unit): number {
-    const n = this.hash.query(u.x, u.y, COMBAT.helpRadius, this.qbuf);
-    let best = -1;
-    let bestD = Infinity;
-    for (let k = 0; k < n; k++) {
-      const v = this.units[this.qbuf[k]];
-      if (v === u || !v.alive || v.owner !== u.owner || v.target < 0 || v.targetIsStruct || v.type === UT.Builder) continue;
-      const d = sq(v.x - u.x) + sq(v.y - u.y);
-      if (d >= bestD) continue;
-      const e = this.units[v.target];
-      if (!e.alive || e.inside >= 0 || this.allied(e.owner, u.owner) || !this.fog.isVisible(u.owner, e.x, e.y)) continue;
-      bestD = d;
-      best = v.target;
-    }
-    return best;
-  }
-
-  /** Finds the nearest enemy structure whose footprint is within radius, or -1. */
-  findEnemyStruct(owner: number, x: number, y: number, radius: number): number {
-    const fw = this.flow.w;
-    const cs = MAP.flowCell;
-    const r = radius + 0.01;
-    const x0 = Math.max(0, Math.floor((x - r) / cs));
-    const x1 = Math.min(fw - 1, Math.floor((x + r) / cs));
-    const y0 = Math.max(0, Math.floor((y - r) / cs));
-    const y1 = Math.min(fw - 1, Math.floor((y + r) / cs));
-    let best = -1;
-    let bestD = Infinity;
-    for (let cy = y0; cy <= y1; cy++) {
-      for (let cx = x0; cx <= x1; cx++) {
-        const sid = this.structCell[cy * fw + cx];
-        if (sid < 0 || sid === best) continue;
-        const s = this.structures[sid];
-        if (!s.alive || this.allied(s.owner, owner)) continue;
-        const d = this.distToStruct(s, x, y);
-        if (d <= radius && d < bestD && this.fog.footprintVisible(owner, s)) {
-          bestD = d;
-          best = sid;
-        }
       }
     }
     return best;
@@ -1515,14 +1508,16 @@ export class World {
     if (u) this.events.push({ t: 'spawn', owner, type: UT.Builder, x: u.x, y: u.y });
   }
 
+  /**
+   * Players go out one at a time, in the order their last bunkers fell, and the match is over as soon as one team is
+   * left. So there is always a winner: when the last bunkers go in one blast, the one that falls last wins.
+   */
   private checkElimination(): void {
     if (this.winner >= 0) return;
-    let changed = false;
-    for (const p of this.players) {
-      if (!p.alive || p.bunkerCount > 0) continue;
+    const fallen = this.players.filter((p) => p.alive && p.bunkerCount === 0).sort((a, b) => a.fellAs - b.fellAs || a.id - b.id);
+    for (const p of fallen) {
       p.alive = false;
       p.eliminatedTick = this.tick;
-      changed = true;
       // remaining units die (no bounty) and remaining structures crumble
       for (let i = 0; i < this.unitHigh; i++) {
         const u = this.units[i];
@@ -1546,24 +1541,27 @@ export class World {
       p.purse = { minerals: 0 };
       this.events.push({ t: 'eliminated', player: p.id, by, shared });
       this.log.moments.push({ t: 'out', tick: this.tick, player: p.id, by });
-    }
-    if (changed) {
-      const alive = this.players.filter((p) => p.alive);
-      if (alive.every((p) => p.team === alive[0].team)) {
-        this.winner = alive.length ? alive[0].id : -1;
+      const alive = this.players.filter((q) => q.alive);
+      if (alive.every((q) => q.team === alive[0].team)) {
+        this.winner = alive[0]?.id ?? -1; // -1 only where a test takes everybody out
         this.events.push({ t: 'gameOver', winner: this.winner });
+        return;
       }
     }
   }
 
-  private targetValid(u: Unit): boolean {
-    if (u.target < 0) return false;
-    if (u.targetIsStruct) {
-      const s = this.structures[u.target];
-      return !!s && s.alive && !this.allied(s.owner, u.owner);
-    }
-    const v = this.units[u.target];
-    return v.alive && !this.allied(v.owner, u.owner) && v.inside < 0;
+  /** What a soldier or turret is after, or null if that is gone. Only an order lets a soldier follow what nobody on its side sees. */
+  targetOf(b: Body): Body | null {
+    if (b.target < 0) return null;
+    const t = b.targetIsStruct ? this.structures[b.target] : this.units[b.target];
+    if (!t || !t.alive || this.allied(t.owner, b.owner)) return null;
+    if (t instanceof Structure) return t;
+    return t.inside < 0 && ((b instanceof Unit && b.forcedTarget) || this.fog.isVisible(b.owner, t.x, t.y)) ? t : null;
+  }
+
+  private setTarget(b: Body, t: Body | null): void {
+    b.target = t ? t.id : -1;
+    b.targetIsStruct = t instanceof Structure;
   }
 
   private updateCombatUnit(u: Unit, tick: number): void {
@@ -1573,35 +1571,19 @@ export class World {
     const acquire = u.hold ? range : this.acquireRadius(owner, type, u.elite);
     const speed = this.currentSpeed(u);
 
-    if (!this.targetValid(u)) {
-      if (u.forcedTarget) {
-        u.forcedTarget = false;
-        u.target = -1;
-        this.setIdle(u);
-      }
+    let t = this.targetOf(u);
+    const lost = !t && u.target >= 0;
+    if (lost) {
       u.target = -1;
+      if (u.forcedTarget) this.setIdle(u);
     }
-
-    // Auto acquisition for idle and attack-moving units (and units whose explicit target died).
-    const canAcquire = u.order === Order.Idle || u.order === Order.AttackMove;
-    if (canAcquire && (tick + u.acquirePhase) % COMBAT.acquireEveryTicks === 0) {
-      const curIsUnitInRange = u.target >= 0 && !u.targetIsStruct &&
-        this.unitEdgeDist(u, this.units[u.target]) <= range;
-      if (!curIsUnitInRange) {
-        const look = !u.hold && tick - u.lastHitTick < SIM_HZ ? acquire * COMBAT.alertSight : acquire;
-        let e = this.findEnemyUnit(owner, u.x, u.y, look);
-        if (e < 0 && u.target < 0 && !u.hold) e = this.findHelpTarget(u);
-        if (e >= 0) {
-          u.target = e;
-          u.targetIsStruct = false;
-        } else if (u.target < 0) {
-          const s = this.findEnemyStruct(owner, u.x, u.y, acquire);
-          if (s >= 0) {
-            u.target = s;
-            u.targetIsStruct = true;
-          }
-        }
-      }
+    // idle and attack-moving soldiers choose their own targets
+    if ((u.order === Order.Idle || u.order === Order.AttackMove) && (lost || (tick + u.acquirePhase) % COMBAT.acquireEveryTicks === 0)) {
+      const alert = !u.hold && tick - u.lastHitTick < SIM_HZ;
+      const before = t;
+      t = this.targeting.choose(u, t, range, alert ? acquire * COMBAT.alertSight : acquire);
+      if (!u.hold && (!t || (t !== before && this.targeting.rank(t) < RANK.Builder))) t = this.targeting.help(u) ?? t;
+      this.setTarget(u, t);
     }
 
     if (u.target >= 0) {
@@ -1619,8 +1601,7 @@ export class World {
         ty = v.y;
         dist = this.unitEdgeDist(u, v);
       }
-      // Auto targets are dropped if they run too far away.
-      if ((u.hold && dist > range) || (!u.forcedTarget && dist > acquire + COMBAT.helpRadius)) {
+      if (u.hold && dist > range) {
         u.target = -1;
       } else if (u.order === Order.Idle && !u.forcedTarget &&
         sq(u.x - u.anchorX) + sq(u.y - u.anchorY) > sq(COMBAT.idleLeash)) {
@@ -1781,23 +1762,6 @@ export class World {
     return deployed ? SIEGE.deployed.range : SIEGE.mobile.range;
   }
 
-  /** Nearest enemy unit whose edge lies between two distances from this unit's edge, or -1. */
-  private findUnitInBand(u: Unit, min: number, max: number): number {
-    const n = this.hash.query(u.x, u.y, max + u.radius + MAX_UNIT_RADIUS, this.qbuf);
-    let best = -1;
-    let bestD = Infinity;
-    for (let k = 0; k < n; k++) {
-      const v = this.units[this.qbuf[k]];
-      if (!v.alive || this.allied(v.owner, u.owner) || !this.fog.isVisible(u.owner, v.x, v.y)) continue;
-      const d = this.unitEdgeDist(u, v);
-      if (d >= min && d <= max && d < bestD) {
-        bestD = d;
-        best = v.id;
-      }
-    }
-    return best;
-  }
-
   /**
    * One tick of a Howitzer. It moves and fires like any unit while packed. Deploying
    * and packing drive `siege` between 0 and 1 and can be reversed at any point. Move orders pack it up
@@ -1807,7 +1771,9 @@ export class World {
     u.pSiege = u.siege;
     u.pTurret = u.turret;
     u.pFacing = u.facing;
-    if (!this.targetValid(u)) {
+    const now = this.targetOf(u);
+    const lost = !now && u.target >= 0;
+    if (lost) {
       if (u.forcedTarget) this.setIdle(u);
       u.target = -1;
     }
@@ -1822,20 +1788,10 @@ export class World {
     const mode = u.siegeGoal === 1 ? SIEGE.deployed : SIEGE.mobile;
     const range = this.siegeRange(u.siegeGoal === 1);
 
-    if ((u.order === Order.Idle || u.order === Order.AttackMove) && (tick + u.acquirePhase) % COMBAT.acquireEveryTicks === 0) {
-      const d = u.target >= 0 ? this.targetDist(u) : Infinity;
-      if (u.targetIsStruct || d > range || d < mode.minRange) {
-        // an anchored gun only looks at what it can hit; a packed one also closes in on nearby enemies
-        const reach = anchored ? range : Math.max(COMBAT.acquireMin, range + COMBAT.acquireExtra);
-        const e = this.findUnitInBand(u, mode.minRange, reach);
-        if (e >= 0) {
-          u.target = e;
-          u.targetIsStruct = false;
-        } else {
-          u.target = this.findEnemyStruct(u.owner, u.x, u.y, reach + u.radius);
-          u.targetIsStruct = u.target >= 0;
-        }
-      }
+    if ((u.order === Order.Idle || u.order === Order.AttackMove) && (lost || (tick + u.acquirePhase) % COMBAT.acquireEveryTicks === 0)) {
+      // an anchored gun only looks at what it can hit; a packed one also closes in on nearby enemies
+      const reach = anchored ? range : Math.max(COMBAT.acquireMin, range + COMBAT.acquireExtra);
+      this.setTarget(u, this.targeting.choose(u, now, range, reach, mode.minRange));
     }
 
     let aim = u.siegeGoal === 1 ? u.turret : u.facing; // packed guns rest facing forward
@@ -1891,16 +1847,14 @@ export class World {
     return [u.x + cos(u.facing) * SIEGE.turretX, u.y + sin(u.facing) * SIEGE.turretX];
   }
 
-  private targetPoint(u: Unit): [number, number] {
-    if (!u.targetIsStruct) return [this.units[u.target].x, this.units[u.target].y];
-    const s = this.structures[u.target];
-    return [clamp(u.x, s.x - s.half, s.x + s.half), clamp(u.y, s.y - s.half, s.y + s.half)];
+  /** Where a shot at the target goes: its middle, or the nearest spot of a building. */
+  private targetPoint(b: Body): [number, number] {
+    const t = b.targetIsStruct ? this.structures[b.target] : this.units[b.target];
+    return [clamp(b.x, t.x - t.half, t.x + t.half), clamp(b.y, t.y - t.half, t.y + t.half)];
   }
 
   private targetDist(u: Unit): number {
-    if (!u.targetIsStruct) return this.unitEdgeDist(u, this.units[u.target]);
-    const [tx, ty] = this.targetPoint(u);
-    return hypot(tx - u.x, ty - u.y) - u.radius;
+    return gap(u, u.targetIsStruct ? this.structures[u.target] : this.units[u.target]);
   }
 
   /** Straight at the target when close, along a flow field when it is far away. */
@@ -2087,7 +2041,10 @@ export class World {
     s.hp = 0;
     s.lastKiller = killer;
     s.morph = null;
-    if (s.type === ST.Bunker) this.unload(s); // whoever was inside gets out
+    if (s.type === ST.Bunker) {
+      this.unload(s); // whoever was inside gets out
+      this.players[s.owner].fellAs = ++this.bunkersFallen;
+    }
     let bounty = 0;
     if (killer >= 0 && !this.allied(killer, s.owner)) {
       bounty = s.elite ? STRUCT_ORDERS.elite.bounty : STRUCT_STATS[s.type].bounty;

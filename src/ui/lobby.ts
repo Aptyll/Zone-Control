@@ -2,7 +2,7 @@ import { TEAM, playerLook } from '../render/palette';
 import { AI, FAIR_PLAY, MODES, type Difficulty, type Mode } from '../config';
 import type { Game } from '../game';
 import { MAX_NAME, cleanCode, cleanName, type LobbyPlayer, type LobbyState } from '../net/protocol';
-import { MATCH_SERVER, OnlineSession, inviteLink, invitedTo, type OnlineMatch, type Problem } from '../net/session';
+import { MATCH_SERVER, OnlineSession, inviteLink, invitedTo, version, type OnlineMatch, type Problem } from '../net/session';
 import { nickname, playerName, rename, typedName } from '../profile/profile';
 import { ChatBox } from './chat';
 import type { Hud } from './hud';
@@ -20,12 +20,15 @@ const PROBLEMS: Record<Problem, { title: string; text: string; button: string }>
   started: { title: 'Already running', text: 'This match has started without you. Ask your friend to let you into the next one.', button: 'Try again' },
   full: { title: 'Match is full', text: 'Every seat in this match is taken by a person.', button: 'Try again' },
   taken: { title: 'Open in another tab', text: 'You opened this match in another tab, so this one has stopped.', button: 'Play in this tab' },
-  version: { title: 'New version', text: 'The game was updated. Refresh the page to play this match.', button: 'Refresh' },
+  version: { title: 'New version', text: 'The game was updated. Refresh the page to play this match. If that does not help, try again in a few minutes.', button: 'Refresh' },
+  updated: { title: 'The game was updated', text: 'This match runs on the version from before the update, so you cannot get back in. Sorry about that.', button: 'New match' },
   unreachable: { title: 'No connection', text: 'We cannot reach the match server. Check your internet and try again.', button: 'Try again' },
 };
 
-/** Where this tab remembers that its match came from the queue, for a refresh in the middle of it. */
+/** Where this browser remembers that its match came from the queue, for somebody who refreshes or closes the tab in the middle of it. */
 const QUICK_KEY = 'zc-quick';
+/** The version this tab has already refreshed itself to get away from. */
+const REFRESHED_KEY = 'zc-refreshed';
 
 /** Playing with people: the screens before and after an online match, and the messages during one. */
 export class Lobby {
@@ -87,7 +90,7 @@ export class Lobby {
   openInvite(): boolean {
     const code = invitedTo();
     if (!MATCH_SERVER || !code) return false;
-    if (stored(() => sessionStorage.getItem(`zc-match-${code}`))) this.enter(code); // this tab already has a seat there
+    if (remembered(`zc-match-${code}`)) this.enter(code); // this browser already has a seat there, maybe from a tab that was closed
     else this.showJoin(code);
     return true;
   }
@@ -168,8 +171,8 @@ export class Lobby {
   private enter(code: string | null, create?: { mode: Mode; difficulty: Difficulty }, ticket?: string): void {
     this.drop();
     this.leftCode = '';
-    if (ticket) stored(() => sessionStorage.setItem(QUICK_KEY, code!));
-    this.quick = code !== null && stored(() => sessionStorage.getItem(QUICK_KEY)) === code;
+    if (ticket) for (const store of STORES) stored(() => store().setItem(QUICK_KEY, code!));
+    this.quick = code !== null && remembered(QUICK_KEY) === code;
     this.quiet = this.avoiding = this.reportedPartner = false;
     this.chatting = null;
     const s = new OnlineSession(this.quick ? nickname() : playerName(), code, create, ticket);
@@ -206,6 +209,11 @@ export class Lobby {
       this.banner.hidden = true;
       this.chat.start(null);
       this.game.endOnline();
+      // after an update the lobby waits for the new version: get it without asking, but not twice in vain
+      if (s.problem === 'version' && !s.match && stored(() => sessionStorage.getItem(REFRESHED_KEY)) !== version) {
+        stored(() => sessionStorage.setItem(REFRESHED_KEY, version));
+        return refresh(s.code);
+      }
       if (s.problem) this.showProblem(s.problem, s.code);
       return;
     }
@@ -302,14 +310,12 @@ export class Lobby {
       </div>`);
     o.querySelector('#problem-btn')!.addEventListener('click', () => {
       this.game.audio?.click();
-      if (lostMatch) this.again(code);
-      else if (why === 'missing') {
+      if (lostMatch || (this.quick && why === 'updated')) this.again(code);
+      else if (why === 'missing' || why === 'updated') {
         clearAddress();
         this.showFriends();
-      } else if (why === 'version') {
-        history.replaceState(null, '', inviteLink(code));
-        location.reload();
-      } else this.enter(code);
+      } else if (why === 'version') refresh(code);
+      else this.enter(code);
     });
     o.querySelector('#online-back')!.addEventListener('click', () => this.leave());
   }
@@ -366,6 +372,11 @@ export class Lobby {
     });
     if (this.quiet) this.chat.note(quietNote);
     else if (match.sim.names.some((n, i) => n !== null && i !== match.seat)) this.chat.note('Press Enter to write to your partner, Shift+Enter to everyone.');
+  }
+
+  /** True when the player muted the person in this seat. */
+  mutes(seat: number): boolean {
+    return this.chat.mutes(seat);
   }
 
   /** Ten times a second while a match is on screen. */
@@ -535,6 +546,11 @@ async function copyLink(field: HTMLInputElement, button: HTMLButtonElement): Pro
   setTimeout(() => (button.textContent = 'Copy link'), 2500);
 }
 
+/** This tab first, so that two tabs of one browser can be two players. The other one outlives the tab. */
+const STORES = [() => sessionStorage, () => localStorage];
+
+const remembered = (key: string): string | null => stored(() => sessionStorage.getItem(key)) ?? stored(() => localStorage.getItem(key));
+
 /** Private windows may refuse storage; nothing here depends on it. */
 function stored<T>(use: () => T): T | null {
   try {
@@ -542,4 +558,10 @@ function stored<T>(use: () => T): T | null {
   } catch {
     return null;
   }
+}
+
+/** Loads the page again and comes back to this match. */
+function refresh(code: string): void {
+  history.replaceState(null, '', inviteLink(code));
+  location.reload();
 }
