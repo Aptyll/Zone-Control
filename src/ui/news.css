@@ -32,8 +32,8 @@
 /* a player is a small bunker roof */
 .notice-face i { width: 20px; height: 20px; background: currentColor; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
 /* trouble: the whole slab is red. In a tip about it only the picture's block */
-#notices > :is(.warn, .bad) { --mood: var(--bad); --lit: 22%; animation: noticeIn var(--arrive) var(--ease), trouble 0.6s; }
-:is(#notices > .warn, #notices > .bad, #hint.urgent) .notice-face { background: radial-gradient(ellipse 62% 80% at 50% 45%, #84453b, #502d28 60%, #3c2422); }
+#notices > :is(.warn, .bad) { --mood: var(--alarm); --lit: 50%; animation: noticeIn var(--arrive) var(--ease), trouble 0.6s; }
+:is(#notices > .warn, #notices > .bad, #hint.urgent) .notice-face { background: radial-gradient(ellipse 62% 80% at 50% 45%, #8a3b3a, #552828 60%, #3d1f20); }
 
 /* the middle above the console, from the bottom up: a tip, or help with the order that waits, and the answer to the last click */
 #low { position: absolute; left: 20px; right: 20px; bottom: 254px; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none !important; }
@@ -58,7 +58,6 @@
 #hint-text { display: flex; gap: 14px; min-height: 62px; }
 #hint p { align-self: center; margin: 0; padding: 9px 0 10px; text-wrap: pretty; }
 #hint strong { display: block; color: #eef2f6; }
-#hint.urgent strong { color: #e8c477; }
 #hint b { color: #fff; }
 .tip-keys { white-space: nowrap; }
 #hint .notice-face { width: 72px; margin: 0; }

@@ -13,7 +13,7 @@ The HUD is made of the same things as the arena floor: slabs of dim gray, black 
 0. **Invisible first** (Noah, 2026-12-25). The match screen shows what a player reads or presses all the time, and nothing else. What is needed once in a match belongs in the [menu on Esc](../design/menus.md#the-menu-during-a-match), and what is needed once ever in a tip.
 1. **Surfaces.** On the match screen everything with a surface is a [slab](#slabs). Full screens and drawers still use the older plate: `--plate` fill, `--seam` edge, one inner line in `--line`, 3 pixel corners. No glow and no blur anywhere.
 2. **Your color means yours.** `--you` is the player's team color, set by `hud.ts` on the HUD root. Use it only for what is active or belongs to the player: the open tab, a chosen option, your symbols, the main button.
-3. **Other colors keep one meaning.** Mineral blue is a price, green is good or healthy, red is danger, yellow asks for attention (an idle builder).
+3. **Colors belong to the players, and the HUD is neutral.** White is what counts now, pale gray is the rest, dark gray is what is not possible. Every other color looks like one of the eight players, so there are only three signals: **red** is trouble now, **yellow** asks for attention soon (a hurt soldier, an idle Builder when there is money for a bunker), and **green** is what an upgrade adds. Prices are white with a blue crystal in front. What is unhurt has no color at all: its health is a thin gray line, and only a hurt one gets the green, yellow and red of the bars on the board.
 4. **One main button per choice** (`.big-btn`). It has the cut corners of a bunker roof and the team color. Everything else is a quiet `.ghost-btn`.
 5. **A player is an octagon** in their team color: a plain one on the small boards of the menu, and the frame of their picture where people meet, as in the lobby, the opening and the results of a match (`playerFace` in `src/collection/faces.ts`).
 6. **Rings are tiles.** Where a ring is named, draw it as its floor tile: panel color, inlaid line, dark seam (`.ring-tile`).
@@ -31,7 +31,7 @@ The HUD is made of the same things as the arena floor: slabs of dim gray, black 
 - **What a slab wants to say, it says with its inlaid line** (`--ring`), like the tile of a bunker does. Chosen: your color, with a little of it on the face too (`.on`). Suggested by a tip: four white corners. **Trouble is the exception and turns the whole face red** (`--mood` and `--lit`), on a tab as in the news. The tutorial points with a green line.
 - **The grid.** An order takes one cell (`--cell`, 76 pixels). A tab and a block of the selection panel are one unit wide (`--u`, 148 pixels, less in narrow windows). The tabs and the panel below them are always exactly as wide as each other. Give a new part of the console a size out of these.
 - **No shade behind the console.** It was tried with a strong shade, a weak one and none, on a busy fight: the slabs stand out by themselves, and the battlefield keeps its light down to the lower edge of the screen.
-- **Colors.** The HUD uses quieter player colors than the battlefield (`TEAM_HUD` in `src/render/palette.ts`), because its surfaces are larger. Only the minimap has the full ones. Icons are pale gray, whoever plays. Good, warning and bad are `--good`, `--warn` and `--bad`.
+- **Colors.** The HUD uses quieter player colors than the battlefield (`TEAM_HUD` in `src/render/palette.ts`), because its surfaces are larger. Only the minimap has the full ones. Icons are pale gray, whoever plays. Good, warning and bad are `--good`, `--warn` and `--bad`, and `--alarm` is the red face of a slab in trouble: a cold, deep red, because the lighter one turned brown on the dark slabs and looked like rust.
 
 ## Motion
 
@@ -152,10 +152,11 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 
 | Shown | Means |
 | --- | --- |
+| **A light key** | You can do it now (`.able`). In the middle of a fight this is the question a player has, so the whole key answers it. |
+| **A dark, gray key** | Not now, whatever the reason: not enough minerals, nobody inside to unload, bought already. A press or the tooltip says why. |
+| A lock on it | Something else has to be there first. The tooltip says what. |
+| A light that runs around it once | There is enough money for it from this moment on. |
 | A picture | What the button builds, in your color. An upgrade shows the icon of what it does. |
-| Gray with a lock | Something else has to be there first. The tooltip says what. |
-| Gray without a lock | Not now: nobody inside to unload, for example. |
-| A red price | Not enough minerals yet. |
 | A dark part that runs off clockwise, and seconds | The next turret or nuke is on its way. |
 | Two arrows in your color | It repeats by itself. Right-click switches that on and off. |
 | An inlaid line in your color | The order waits for a click on its target. |
@@ -213,7 +214,7 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 | A line below the icon, green to red | The group is hurt: average health of the army, or the weakest bunker |
 | A line in the player's color, and a percentage | How far the Builder is with what it builds |
 | `+1` | A bunker under construction |
-| Yellow "Idle" | The Builder waits for a job |
+| "Idle" | The Builder waits for a job. It turns yellow when there is money for a bunker (`worthBuilding`): it waits most of the match, and a sign that is always on is not a sign |
 | `5s` | The Builder died, and a new one comes in that many seconds |
 | The whole tab is red | Somebody in the group is under fire **where the player is not looking**. Pressing its key twice shows the place |
 

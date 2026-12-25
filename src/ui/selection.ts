@@ -13,6 +13,7 @@ import { buildingPicture } from './portraits';
 import { rankOf } from './ranks';
 import { drawRoster, markCanvas, markSize, matchups } from './roster';
 import { sumUp } from './strength';
+import { worthBuilding } from './tabs';
 import './selection.css';
 
 /** Largest mark in a roster, in HUD pixels. */
@@ -177,7 +178,7 @@ export class SelectionPanel {
     const site = own && u.type === UT.Builder && u.buildSite >= 0 ? w.structures[u.buildSite] : null;
     this.state(u, UNIT_STATS[u.type].name, w.maxHp(u.owner, u.type, u.elite), !own ? this.stranger(u) : {
       line: (u.type === UT.Builder ? builderStatus(u, site) : u.type === UT.Howitzer ? howitzerStatus(u) : soldierStatus(u, w.tick)) + andThen(u),
-      share: site && site.progress, warn: u.type === UT.Builder && u.order === Order.Idle,
+      share: site && site.progress, warn: u.type === UT.Builder && u.order === Order.Idle && worthBuilding(w.players[u.owner]),
     });
     this.record(`Kills: ${u.kills}`, `Rank: ${rankOf(u.kills)}`);
     this.updateFacts([u]);
