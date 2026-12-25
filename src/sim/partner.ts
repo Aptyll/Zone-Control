@@ -91,7 +91,8 @@ export interface Situation {
 
 /**
  * How a computer player works with a person on its team, like StarCraft II's computer allies: it goes where a signal
- * asks it to, and signals its own attacks, its trouble and its help. Among computers it stays silent and changes nothing.
+ * asks it to, and signals its own attacks, its trouble and its help. Among computers it stays silent and changes nothing:
+ * those only tell each other where they attack (AIController.call).
  */
 export class Teamwork {
   request: Request | null = null;

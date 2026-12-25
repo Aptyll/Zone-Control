@@ -523,7 +523,7 @@ export class AIController {
       let odds = 0;
       if (plans) {
         score += AI_FIGHT.finish / Math.max(1, w.players[b.owner].bunkerCount) * (w.players[b.owner].bunkerCount < 3 ? 1 : 0);
-        odds = (mine + (ready || b === joint ? partners : 0)) / this.resistance(w, enemies, b, posts);
+        odds = (mine + (ready || b === joint ? partners : 0)) / this.resistance(w, enemies, b, posts, hunted && !prey.weakest ? AI_PREY.shared : 1);
         const least = (AI_SCOUT.odds - AI_SCOUT.oddsLess * (w.time / 60)) * (attacking ? AI_SCOUT.hold : 1);
         if (odds < least && b.hpFrac > AI_FIGHT.lastStandHp) continue;
         score += Math.max(-1, Math.min(1, odds - 1)) * AI_SCOUT.score;
@@ -593,14 +593,14 @@ export class AIController {
     const scores = this.teamScores(w);
     const order = [...scores.keys()].sort((a, b) => scores.get(a)! - scores.get(b)! || a - b);
     const { team: mine } = w.players[this.player];
-    if (order.length > 3) {
-      const team = order.find((t) => !person(t)) ?? -1;
-      return team === mine ? nobody : { team, score: AI_PREY.weakest, weakest: true };
-    }
-    const team = order[order.length - 1];
+    const all = order.length > 3;
+    const top = order[order.length - 1];
     const average = [...scores.values()].reduce((a, b) => a + b, 0) / order.length;
-    if (order.length < 3 || team === mine || person(team) || scores.get(team)! < average * (1 + AI_PREY.strongestFrom)) return nobody;
-    return { team, score: AI_PREY.strongest, weakest: false };
+    if (order.length > 2 && !person(top) && scores.get(top)! >= average * (1 + (all ? AI_PREY.runaway : AI_PREY.strongestFrom))) {
+      return top === mine ? nobody : { team: top, score: AI_PREY.strongest, weakest: false };
+    }
+    const low = all ? order.find((t) => !person(t)) : undefined;
+    return low === undefined || low === mine ? nobody : { team: low, score: AI_PREY.weakest, weakest: true };
   }
 
   /** What every team that is still in has on the scoreboard. */
@@ -610,10 +610,10 @@ export class AIController {
     return scores;
   }
 
-  /** How many Troopers it expects to meet at an enemy bunker: the army of that team, and soldiers of others who stand there or on the way. */
-  private resistance(w: World, enemies: Unit[], b: EnemyBunker, posts: Structure[]): number {
+  /** How many Troopers it expects to meet at an enemy bunker: this share of that team's army, and soldiers of others who stand there or on the way. */
+  private resistance(w: World, enemies: Unit[], b: EnemyBunker, posts: Structure[], share: number): number {
     const { team } = w.players[b.owner];
-    let sum = Math.max(this.scout.expected(w, team, enemies, b.x, b.y), this.enemyForce(w, enemies, b.x, b.y, AI_RADIUS.threat));
+    let sum = Math.max(this.scout.expected(w, team, enemies, b.x, b.y) * share, this.enemyForce(w, enemies, b.x, b.y, AI_RADIUS.threat));
     const from = nearest(posts, b.x, b.y) ?? b;
     const [dx, dy] = [b.x - from.x, b.y - from.y];
     for (const u of enemies) {

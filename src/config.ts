@@ -605,14 +605,16 @@ export const AI_PUSH = {
 
 /**
  * Whom everybody goes for, as in real matches. While all teams stand it is the one with the lowest score, so somebody is out before one team has run away with the
- * match. With three teams left it is the strongest. Never a team with a person on it: nobody gangs up on them.
+ * match. When one does run away, or with three teams left, it is the strongest. Never a team with a person on it: nobody gangs up on them.
  */
 export const AI_PREY = {
   from: 8, // game minutes
   weakest: 1, // attack score
   reach: 2.5, // goes this many times as far for it
   strongest: 1,
-  strongestFrom: 0.05, // ...once its score is this much above the average
+  runaway: 0.5, // four teams go for the strongest once its score is this much above the average...
+  strongestFrom: 0.05, // ...and three teams already here
+  shared: 0.6, // each of them expects this share of its army, because it cannot be everywhere at once
   /**
    * A weakest team with this many bunkers or fewer is nearly out, and everybody wants to finish it: `finish` more attack score, an army that fills `finishFill` of
    * its supply limit goes, alone if need be, and it turns around only for enemies at home worth `finishTurn` times its army.
