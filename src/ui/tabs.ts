@@ -1,25 +1,28 @@
-import { BUILD, SIM_HZ, ST, UT } from '../config';
+import { BUILD, SIM_HZ, ST, STRUCT_STATS, UNIT_STATS, UT } from '../config';
 import type { Game } from '../game';
-import { keyFor, keyLabel } from '../settings/keys';
+import { underFire } from '../input/groups';
+import { OWN_GROUPS, keyFor, keyLabel } from '../settings/keys';
 import { Order } from '../sim/entities';
 import { fillBar, text } from './parts';
 import './tabs.css';
 
-/** Seconds a group stays red after a hit that the player did not see. */
-const ALARM = 2;
 /** Health below this share is worth a line. */
 const HURT = 0.97;
+const UNSEEN = 'Under fire where you are not looking';
 
 /** Left to right. The id is also the name of the group's key in the settings. */
 const GROUPS = [
-  { id: 'army', name: 'Army', icon: 'u0', tip: 'All your soldiers. Twice shows where they are.' },
-  { id: 'bunkers', name: 'Bunkers', icon: 'bunker', tip: 'All your bunkers. Twice shows where they are.' },
+  { id: 'army', name: 'Army', icon: 'u0', tip: 'All your soldiers. Twice shows where most of them are.' },
+  { id: 'bunkers', name: 'Bunkers', icon: 'bunker', tip: 'All your bunkers. Twice shows one, first the one under fire. Again the next.' },
   { id: 'builder', name: 'Builder', icon: 'u5', tip: 'Builds, repairs and calls nukes. Twice shows where it is.' },
   { id: 'upgrades', name: 'Upgrades', icon: 'up', tip: 'Make every soldier and building stronger, for the whole match.' },
   { id: 'howitzers', name: 'Howitzers', icon: 'u4', tip: 'All your Howitzers. Twice shows where they are.' },
 ] as const;
 
 export type GroupId = (typeof GROUPS)[number]['id'];
+
+/** Of all groups, in the order of their tabs: `data-tab` counts from 1. */
+const ALL: readonly string[] = [...GROUPS.map((group) => group.id), ...OWN_GROUPS];
 
 /** What a tab says besides its name. */
 interface Look {
@@ -32,67 +35,122 @@ interface Look {
   why?: string;
 }
 
+const tab = (i: number, icon: string, name: string, extra = ''): string =>
+  `<button class="tab${extra}" data-tab="${i + 1}"><kbd></kbd><span class="ico" data-icon="${icon}"></span><b></b><span class="name">${name}</span><span class="bar"><i></i></span></button>`;
+
 /**
  * One tab per group above the selection panel: its key, how many there are, and whether it needs the player. Tabs keep
- * their width and their elements for the whole match, so nothing moves under the mouse.
+ * their width and their elements for the whole match, so nothing moves under the mouse. The player's own groups have a
+ * row above that, where each key has its place, and show only while there is somebody in them.
  */
 export class GroupTabs {
   private tabs: HTMLElement[];
+  private own: HTMLElement[];
   private keys = '';
 
-  constructor(private g: Game, private root: HTMLElement, private open: () => GroupId | null, press: (id: GroupId) => void) {
-    root.innerHTML = GROUPS.map(({ name, icon }, i) =>
-      `<button class="tab" data-tab="${i + 1}"><kbd></kbd><span class="ico" data-icon="${icon}"></span><b></b><span class="name">${name}</span><span class="bar"><i></i></span></button>`).join('');
+  constructor(
+    private g: Game, private root: HTMLElement, private ownRoot: HTMLElement, private open: () => GroupId | null,
+    press: (id: string, e: PointerEvent) => void, private fillIcons: (root: HTMLElement) => void,
+  ) {
+    root.innerHTML = GROUPS.map(({ name, icon }, i) => tab(i, icon, name)).join('');
+    ownRoot.innerHTML = OWN_GROUPS.map((_id, i) => tab(GROUPS.length + i, '', '', ` group hidden" style="grid-column: ${i + 1}`)).join('');
     this.tabs = [...root.children] as HTMLElement[];
+    this.own = [...ownRoot.children] as HTMLElement[];
     // on press, not click, like every button of the console
-    root.addEventListener('pointerdown', (e) => {
-      const i = this.tabs.indexOf((e.target as HTMLElement).closest<HTMLElement>('.tab')!);
-      if (i < 0) return;
+    for (const row of [root, ownRoot]) row.addEventListener('pointerdown', (e) => {
+      const t = (e.target as HTMLElement).closest<HTMLElement>('.tab');
+      if (!t) return;
       e.preventDefault();
-      press(GROUPS[i].id);
+      press(ALL[Number(t.dataset.tab) - 1], e);
     });
     new ResizeObserver(() => this.fit()).observe(root);
   }
 
   /** Finds a group's tab. */
   static selector(id: string): string {
-    return `[data-tab="${GROUPS.findIndex((group) => group.id === id) + 1}"]`;
+    return `[data-tab="${ALL.indexOf(id) + 1}"]`;
   }
 
   update(): void {
     const looks = this.looks();
     const open = this.open();
     const keys = GROUPS.map(({ id }) => keyLabel(keyFor(id)));
-    this.tabs.forEach((e, i) => {
-      const { count = '', more = '', line, mood = '', why = '' } = looks[i];
-      const { id, name, tip } = GROUPS[i];
-      e.classList.toggle('on', open === id);
-      if (e.dataset.mood !== mood) e.dataset.mood = mood;
-      text(e.firstElementChild, keys[i]);
-      const number = e.querySelector('b')!;
-      if (number.dataset.is !== count + more) {
-        number.dataset.is = count + more;
-        number.innerHTML = count + (more && `<small>${more}</small>`);
-      }
-      const bar = e.querySelector('.bar')!;
-      bar.classList.toggle('hidden', !line);
-      if (line) fillBar(e, line.share, line.level);
-      const full = `<b>${name}</b> (${keys[i]})<br>${tip}${why && `<br><span class="why">${why}</span>`}`;
-      if (e.dataset.tip !== full) e.dataset.tip = full;
-    });
+    this.tabs.forEach((e, i) => this.fill(e, looks[i], keys[i], open === GROUPS[i].id, `<b>${GROUPS[i].name}</b> (${keys[i]})<br>${GROUPS[i].tip}`));
     const layout = `${keys} ${looks[4].mood}`;
     if (layout !== this.keys) {
       this.keys = layout;
       this.fit();
     }
+    this.updateOwn();
+  }
+
+  private fill(e: HTMLElement, look: Look, key: string, on: boolean, tip: string): void {
+    const { count = '', more = '', line, mood = '', why = '' } = look;
+    e.classList.toggle('on', on);
+    if (e.dataset.mood !== mood) e.dataset.mood = mood;
+    text(e.firstElementChild, key);
+    const number = e.querySelector('b')!;
+    if (number.dataset.is !== count + more) {
+      number.dataset.is = count + more;
+      number.innerHTML = count + (more && `<small>${more}</small>`);
+    }
+    e.querySelector('.bar')!.classList.toggle('hidden', !line);
+    if (line) fillBar(e, line.share, line.level);
+    const full = tip + (why && `<br><span class="why">${why}</span>`);
+    if (e.dataset.tip !== full) e.dataset.tip = full;
+  }
+
+  private updateOwn(): void {
+    const { g } = this;
+    const w = g.world;
+    const away = this.away();
+    this.own.forEach((e, i) => {
+      const { units, structs } = g.groups.get(OWN_GROUPS[i])!;
+      const soldiers = [...units].map((id) => w.units[id]);
+      const members = [...soldiers, ...[...structs].map((id) => w.structures[id])];
+      e.classList.toggle('hidden', !members.length);
+      if (!members.length) return;
+      const kinds = new Map<string, number>();
+      for (const m of members) {
+        const kind = (units.size ? 'u' : 's') + m.type;
+        kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
+      }
+      const sorted = [...kinds].sort((a, b) => b[1] - a[1]);
+      const ico = e.querySelector<HTMLElement>('.ico')!;
+      if (ico.dataset.icon !== sorted[0][0]) {
+        ico.dataset.icon = sorted[0][0];
+        this.fillIcons(e);
+      }
+      const hp = members.reduce((n, m) => n + m.hp, 0);
+      const max = soldiers.reduce((n, u) => n + w.maxHp(u.owner, u.type, u.elite), 0) + [...structs].reduce((n, id) => n + w.structures[id].maxHp, 0);
+      const hit = members.some(away);
+      const outside = soldiers.filter((u) => u.inside < 0).length;
+      const on = units.size ? outside > 0 && outside === g.selection.size && [...g.selection].every((id) => units.has(id))
+        : structs.size === g.selStructs.size && [...g.selStructs].every((id) => structs.has(id));
+      const key = keyLabel(keyFor(OWN_GROUPS[i]));
+      const names = sorted.map(([kind, n]) => {
+        const stats = (kind[0] === 'u' ? UNIT_STATS : STRUCT_STATS)[Number(kind.slice(1))];
+        return `${n} ${n === 1 ? stats.name : 'plural' in stats ? stats.plural : `${stats.name}s`}`;
+      });
+      this.fill(e, {
+        count: String(members.length), line: hp / max < HURT ? { share: hp / max } : undefined,
+        mood: hit ? 'alarm' : undefined, why: hit ? UNSEEN : '',
+      }, key, on, `<b>Your group ${key}</b><br>${names.join(', ')}<br>Twice shows where it is. Ctrl + ${key} replaces it with your selection, Shift + ${key} adds to it.`);
+    });
+    this.ownRoot.classList.toggle('any', this.own.some((e) => !e.classList.contains('hidden')));
+  }
+
+  /** Whether something was hit a moment ago where the player is not looking. */
+  private away(): (t: { x: number; y: number; lastHitTick: number }) => boolean {
+    const { world, cam } = this.g;
+    const seen = cam.visible();
+    return (t) => underFire(t, world.tick) && (t.x < seen.x0 || t.x > seen.x1 || t.y < seen.y0 || t.y > seen.y1);
   }
 
   private looks(): Look[] {
     const { g } = this;
     const w = g.world;
-    const seen = g.cam.visible();
-    const alarm = (t: { x: number; y: number; lastHitTick: number }) =>
-      w.tick - t.lastHitTick < ALARM * SIM_HZ && (t.x < seen.x0 || t.x > seen.x1 || t.y < seen.y0 || t.y > seen.y1);
+    const alarm = this.away();
 
     const troops = [UT.Trooper, UT.Howitzer].map(() => ({ count: 0, hp: 0, max: 0, alarm: false }));
     let builders = 0;
@@ -115,7 +173,7 @@ export class GroupTabs {
     }
     const [army, guns] = troops.map(({ count, hp, max, alarm: hit }): Look => ({
       count: String(count), line: count && hp / max < HURT ? { share: hp / max } : undefined,
-      mood: hit ? 'alarm' : count ? undefined : 'none', why: hit ? 'Under fire where you are not looking' : '',
+      mood: hit ? 'alarm' : count ? undefined : 'none', why: hit ? UNSEEN : '',
     }));
 
     const posts = w.structures.filter((s) => s.alive && s.type === ST.Bunker && g.mine(s.owner));
@@ -124,7 +182,7 @@ export class GroupTabs {
     const hit = posts.some(alarm);
     const bunkers: Look = {
       count: String(built.length), more: posts.length > built.length ? `+${posts.length - built.length}` : '',
-      line: weakest < HURT ? { share: weakest } : undefined, mood: hit ? 'alarm' : undefined, why: hit ? 'Under fire where you are not looking' : '',
+      line: weakest < HURT ? { share: weakest } : undefined, mood: hit ? 'alarm' : undefined, why: hit ? UNSEEN : '',
     };
 
     const builder: Look = {};
