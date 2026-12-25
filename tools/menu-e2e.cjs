@@ -43,9 +43,12 @@ const gameUrl = require('./game-url.cjs');
   await page.keyboard.press('Escape');
   check('Esc goes back', await page.isVisible('#skip-btn'));
   await page.click('#skip-btn');
-  await page.click('[data-m="ffa"]');
+  await page.click('[data-m="teams"]');
+  await page.keyboard.press('ArrowRight');
+  check('the arrow keys go through the choices', await page.isVisible('[data-m="ffa"][aria-checked="true"]'));
   await page.click('[data-d="hard"]');
-  await page.click('#start-btn');
+  // Enter means Play, whatever was clicked last. Held down a little too long, it must not end the opening as well
+  await page.keyboard.down('Enter'); await page.keyboard.down('Enter');
   // the opening: the whole arena, everybody's name, and only then the match
   await page.waitForFunction(() => window.game.playing && !window.game.waiting, null, { timeout: 60000 });
   const opening = await page.evaluate(() => {
@@ -65,6 +68,7 @@ const gameUrl = require('./game-url.cjs');
   });
   check('a match opens with the whole arena and a name at every corner', opening.showing && opening.all && opening.count === 4 && opening.seen && opening.beside, opening);
   check('while its clock stands still and nothing else is on the screen', opening.time === 0 && opening.hud === 'hidden', opening);
+  await page.keyboard.up('Enter');
   await shot('2-opening');
   const home = () => page.waitForFunction(() => {
     const { cam, world, human, intro, playing } = window.game;
@@ -162,6 +166,10 @@ const gameUrl = require('./game-url.cjs');
   check('and so does a tab', !(await page.isVisible('#settings')) && await page.isVisible('.page-learn'));
   await page.keyboard.press('Escape');
   check('then returns to the first page', (await st()).page === 'home');
+  await page.keyboard.press('Escape');
+  check('where Esc opens the settings', await page.isVisible('#settings'));
+  await page.keyboard.press('Escape');
+  check('and closes them', (await st()).page === 'home' && !(await page.isVisible('#settings')));
 
   // a page and an end screen part from another module
   await page.evaluate(async () => {
@@ -197,9 +205,9 @@ const gameUrl = require('./game-url.cjs');
   check('a part opens a page with an argument', (await page.textContent('.page-probe')) === 'probe true');
   await page.keyboard.press('Escape');
   check('Esc returns to the end screen', await page.isVisible('#again-btn') && !(await st()).menu);
-  await page.click('#again-btn');
-  await page.waitForFunction(() => window.game.playing && !window.game.waiting, null, { timeout: 60000 });
-  check('playing again closes everything', (await page.evaluate(() => window.log.join())) === 'page closed,part closed' && !(await page.isVisible('#overlay')));
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.game.playing && !window.game.waiting && !window.game.hud.end.isOpen, null, { timeout: 60000 });
+  check('Enter plays again and closes everything', (await page.evaluate(() => window.log.join())) === 'page closed,part closed' && !(await page.isVisible('#overlay')));
 
   console.log(errors.length ? errors.join('\n') : 'no console errors');
   await browser.close();
