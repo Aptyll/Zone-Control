@@ -20,6 +20,7 @@ async function open(browser, name) {
   page.setDefaultTimeout(120000); // several browsers start at once, without a graphics card
   await page.goto(`${url}/play?renderer=three&quality=high&autostart=normal&nofog&seed=5`);
   await page.waitForFunction(() => window.game?.view.ready && window.game.view.infantry && window.game.view.siege.ready && window.game.view.kit.ready);
+  await page.evaluate(() => window.game.view.wear(0, { brute: 'tiger' })); // the patterns of the skins only load when somebody wears one
   await page.waitForLoadState('networkidle'); // close-up textures come last
   await page.waitForTimeout(500);
   await page.evaluate(() => document.fonts.ready);
