@@ -25,7 +25,7 @@ const PROBLEMS: Record<Problem, { title: string; text: string; button: string }>
   unreachable: { title: 'No connection', text: 'We cannot reach the match server. Check your internet and try again.', button: 'Try again' },
 };
 
-/** Where this tab remembers that its match came from the queue, for a refresh in the middle of it. */
+/** Where this browser remembers that its match came from the queue, for somebody who refreshes or closes the tab in the middle of it. */
 const QUICK_KEY = 'zc-quick';
 /** The version this tab has already refreshed itself to get away from. */
 const REFRESHED_KEY = 'zc-refreshed';
@@ -90,7 +90,7 @@ export class Lobby {
   openInvite(): boolean {
     const code = invitedTo();
     if (!MATCH_SERVER || !code) return false;
-    if (stored(() => sessionStorage.getItem(`zc-match-${code}`))) this.enter(code); // this tab already has a seat there
+    if (remembered(`zc-match-${code}`)) this.enter(code); // this browser already has a seat there, maybe from a tab that was closed
     else this.showJoin(code);
     return true;
   }
@@ -171,8 +171,8 @@ export class Lobby {
   private enter(code: string | null, create?: { mode: Mode; difficulty: Difficulty }, ticket?: string): void {
     this.drop();
     this.leftCode = '';
-    if (ticket) stored(() => sessionStorage.setItem(QUICK_KEY, code!));
-    this.quick = code !== null && stored(() => sessionStorage.getItem(QUICK_KEY)) === code;
+    if (ticket) for (const store of STORES) stored(() => store().setItem(QUICK_KEY, code!));
+    this.quick = code !== null && remembered(QUICK_KEY) === code;
     this.quiet = this.avoiding = this.reportedPartner = false;
     this.chatting = null;
     const s = new OnlineSession(this.quick ? nickname() : playerName(), code, create, ticket);
@@ -218,6 +218,8 @@ export class Lobby {
       return;
     }
     if (s.match) return; // the match is on screen, and `update` watches over it
+    this.game.endOnline(); // it may still be there when it ended without us
+    this.banner.hidden = true;
     if (s.lobby && location.href !== inviteLink(s.code)) history.replaceState(null, '', inviteLink(s.code)); // a refresh comes back here
     if (this.quick && s.lobby?.phase === 'over') return this.again(s.code); // refreshed after the end
     if (!s.lobby || this.quick) {
@@ -545,6 +547,11 @@ async function copyLink(field: HTMLInputElement, button: HTMLButtonElement): Pro
   button.textContent = ok ? 'Copied' : 'Press Ctrl+C';
   setTimeout(() => (button.textContent = 'Copy link'), 2500);
 }
+
+/** This tab first, so that two tabs of one browser can be two players. The other one outlives the tab. */
+const STORES = [() => sessionStorage, () => localStorage];
+
+const remembered = (key: string): string | null => stored(() => sessionStorage.getItem(key)) ?? stored(() => localStorage.getItem(key));
 
 /** Private windows may refuse storage; nothing here depends on it. */
 function stored<T>(use: () => T): T | null {

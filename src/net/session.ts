@@ -18,8 +18,8 @@ const made = typeof __MADE_AT__ === 'number' ? __MADE_AT__ : 0;
 const TICKS_PER_SECOND = SIM_HZ * GAME_SPEED;
 /** Further behind than this, the match is played quickly and silently instead of a little faster. */
 const FAR_BEHIND = 3 * TICKS_PER_SECOND;
-/** Milliseconds of each frame to spend on catching up. */
-const CATCH_UP_MS = 30;
+/** Milliseconds of each frame to spend on catching up. Long frames get there sooner, and nobody plays meanwhile. */
+const CATCH_UP_MS = 100;
 /** Give up on a lost connection after this long. */
 const RETRY_FOR = 90_000;
 /** During a match a message arrives many times a second, so this much silence means the connection is dead. */
@@ -172,6 +172,8 @@ export class OnlineSession {
   private saidReady = false;
   private saidOver = false;
   private sentSum = -1;
+  /** Connected again to a match that is still on screen, and waiting to hear what became of it. */
+  private returning = false;
   private readonly timer: ReturnType<typeof setInterval>;
 
   /** Without a code, opens a new room with these settings. `ticket` is the token quick match reserved a seat with. */
@@ -248,6 +250,7 @@ export class OnlineSession {
     this.heardAt = performance.now();
     s.onopen = () => {
       const have = this.match && !this.saidOver ? this.match.horizon : undefined;
+      this.returning = have !== undefined;
       // only the very first connection may create the room, or a finished one would come back empty
       this.send({ t: 'join', v: version, made, token: this.token, before: this.before, name: this.name, create: this.lobby ? undefined : this.create, have });
     };
@@ -292,6 +295,9 @@ export class OnlineSession {
   private hear(m: ServerMessage): void {
     switch (m.t) {
       case 'lobby':
+        // the match ended while we were away, and the others are already back in the lobby
+        if (this.returning && m.lobby.phase === 'lobby') this.match = null;
+        this.returning = false;
         this.lobby = m.lobby;
         this.you = m.you;
         this.link = 'open';
