@@ -10,6 +10,7 @@ The original has no movement rules of its own: its units walk the way every Star
 - **[Researched]** Moving units push friends who stand around idle out of the way, but not friends on Hold Position ([TL: dynamic unit movement](https://tl.net/forum/starcraft-2/223889-dynamic-unit-movements-your-thoughts)). Which unit can push which is a number in the unit's data ([SC2Mapster: Push Priority](https://sc2mapster.wiki.gg/wiki/Data/Units)).
 - **[Researched]** Units steer around each other, and in the worst case they stop minding each other's size and pass right through ([TL: the mechanics of SC2](https://tl.net/forum/starcraft-2/132171-the-mechanics-of-sc2-part-1?view=all)).
 - **[Researched]** It finds ways on a mesh of the open ground, not on a grid, so units walk in any direction and turn at corners. The posts refer to a talk by one of its programmers ([GameDev.net](https://www.gamedev.net/topic/624135-does-starcraft2-use-navmesh-a-or-grid-a-for-pathfinding/), [Sonar Avoidance](https://lukaschod.github.io/project-dawn-website/blog/sonar-avoidance)); we have not seen the talk itself.
+- **[Researched]** In a fight, whoever has an enemy in range stops and stands firm. Those behind cannot push. They wait or walk around to the sides, so the front gets wider and wider ([TL: modeling an engagement](https://tl.net/blogs/347687-starcraft-math-modeling-an-engagement), [TL: stutter step](https://tl.net/forum/sc2-strategy/249141-what-is-the-importance-of-stutter-step), [Blizzard: unit positioning](https://news.blizzard.com/en-us/article/6640646/game-guide-unit-positioning)). **Here it is different**, see [the front row](#the-front-row).
 - **[Judgment]** How dense the crowd is, how soon a soldier gives up, how wide a turn it makes, and everything else in `GROUP` and `CROWD`.
 
 ## How it works
@@ -22,6 +23,7 @@ The original has no movement rules of its own: its units walk the way every Star
 6. **A place that is taken is given up.** Soldiers from a rally point arrive one by one and all want the same spot. From 25 units away a soldier sees whether somebody stands on its place, and takes a free one: close to the middle of the group, but rather on its own side than behind everybody else. That is how the crowd at a rally point stays a ball. If it is already as close to the middle as its place was, it stops right there.
 7. **Nobody pushes forever.** A soldier that has hardly moved for half a second, with others standing all the way to where it is going, stops there.
 8. **Attacking a building is different.** Its attackers get no places and never give up. They keep coming until the building is in range, so they end up all around it.
+9. **Whoever stands where a building goes up walks off the site** at its own speed (`GROUP.leaveSite`). Before, it jumped up to 4.7 units in one tick. After two seconds nobody is left on it, not even in a crowd of 150, and from then on the building is a wall like any other.
 
 ### Getting past each other
 
@@ -32,6 +34,21 @@ Whoever walks looks 3 units ahead for anybody who stands there (`Crowd.way`):
 3. **Some stand firm:** whoever is on Hold Position, a Builder at work, a dug-in Howitzer, and every enemy who stands. Nobody moves them. A walker goes around them, back the way it came if it has to.
 4. **Two who walk into each other both step to their right.** Before, two soldiers who came straight at each other pushed until one got a new order.
 5. **Whoever is held up squeezes through.** A soldier that made less than 70% of its way in half a second walks right through its friends for a second, and until it is past them. That is what gets two squads through a gap that is one soldier wide, and a big Brute out of a crowd. It does not work on enemies, for soldiers who are after an enemy, and for an attack that would push into friends who already shoot, so nobody piles up behind a front. Friends who go the same way are left alone too, unless they are squeezing through as well. (Without that exception, two of them can push each other back and forth in front of a gap forever.)
+
+### The front row
+
+In StarCraft II whoever shoots stands firm. Here the second row presses on from behind until it is in range too, and that pushes the first row forward by about half a unit per second in a big fight. It has been like this since before anybody thought about it. Both ways were built and measured (2026-12-25, average of six fights between equal armies):
+
+| Fight | Here | Nobody pushes, those behind go to the closest room beside them |
+| --- | --- | --- |
+| 40 against 40, mixed | 22 s, a soldier shoots 70% of the time | 27 s, 43% |
+| 60 against 60 Troopers | 18 s, 64% | 24 s, 40% |
+| 60 against 60, mixed | 24 s, 65% | 29 s, 37% |
+| 100 against 100, mixed | 33 s, 60% | 42 s, 29% |
+
+Here the armies meet as two compact walls. The other way they stretch into two long thin lines. It would make every fight longer, so it needs Noah's yes.
+
+**Tried and left out:** only when they attack a building, soldiers behind the front row go to the closest room beside it, if that is no more than 5 units farther. Around a lone bunker this makes a crescent instead of a crowd, the bunker falls just as fast (35.6 instead of 35.3 s with 40 soldiers) and the front row is pushed half as much. But with two turrets in front of the bunker only 13.5 instead of 17 of the 40 come out alive, and in a row of three bunkers the first one takes 40 instead of 35 s, because those at the ends shoot at its neighbors. Close together is simply the better way to attack here.
 
 ## Keep in mind when you change this
 
@@ -109,7 +126,8 @@ At 80% instead of 70% they would be a little faster still, but in a crowd they w
 
 ## Known weak spots
 
-- In a big attack the second row still pushes the first one forward, by about half a unit per second. In StarCraft II whoever has a target in range stands firm, and the others slide around the sides until they find room, so the front becomes an arc. We tried it: it looks right, but far fewer soldiers of a big army get to shoot at a bunker (42 of 150 instead of 137). It would change the balance and is not decided.
+- In a big attack the second row pushes the first one forward (see [the front row](#the-front-row)).
+- An enemy who stands on a building site walks off it like a friend. In StarCraft II, as far as we know, an enemy in the way keeps a building from being placed.
 - Brutes are squeezed together where a big group of them turns around the end of a row, and the last one takes almost twice as long as a single Brute would. Giving everybody a lane of their own around the corner was tried and did not arrive any sooner.
 - The last soldiers of a long queue walk through the finished group if their place is on its far side.
 - An army that is told to walk, not attack, through a closed line of enemies queues up along it. They find the ends of the line, but slowly: 8 of 30 were around it after 20 seconds.
