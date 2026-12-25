@@ -369,6 +369,7 @@ const PARTS = {
     check('leaving shows the results first, with a way back', early === 'YOU ARE OUT' && s.end === '' && s.panel, [early, s]);
     await fall(1); await page.waitForTimeout(400); s = await shown();
     check('when the partner falls too, the match is lost', s.end === 'DEFEAT', s);
+    await page.waitForSelector('.end-card'); await page.waitForTimeout(600);
     await page.click('#watch-btn'); await page.waitForTimeout(150); s = await shown();
     check('watching on leaves one button', s.panel && s.buttons === 1 && s.text === 'Your team is out', s);
     await page.click('[data-watch="leave"]'); await page.waitForTimeout(150); s = await shown();

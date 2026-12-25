@@ -66,7 +66,7 @@ Built in `src/menu/` ([menus.md](menus.md)).
 
 **Rest the mouse on something** (`src/ui/hover.ts`): floor symbols say which soldiers a bunker there makes; buildings, crystals, the watchtower and the corner bay each explain themselves in a sentence. Enemy soldiers say how strong they are in soldiers the player knows: "10 of them fight like 13 of your Troopers". A click shows all their numbers. While placing, a warning appears for a bunker close to enemies and for a nuke that would hit your own side.
 
-**End screen:** who took your last bunker and when, then one tip for next time that fits what happened in the match (`matchLesson`).
+**Results after a defeat:** who took your last bunker and when, then one tip for next time that fits what happened in the match (`matchLesson`).
 
 Rules for tips:
 

@@ -190,6 +190,7 @@ const gameUrl = require('./game-url.cjs');
   check('but not over a match', await page.evaluate(() => window.own === null && window.game.playing));
   await page.keyboard.press('Escape');
   await page.evaluate(() => window.game.hud.showEnd(0));
+  await page.waitForTimeout(600); // a click right when it comes up does nothing
   check('the end screen shows its parts and the main button', await page.isVisible('#probe') && await inView('#again-btn'));
   await shot('6-end');
   await page.click('#probe');

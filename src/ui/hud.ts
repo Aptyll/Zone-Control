@@ -1,5 +1,5 @@
 import {
-  NUKE, SIM_HZ, STRUCT_STATS, TIPS, UT, type Difficulty, type Mode, type UnitType,
+  NUKE, STRUCT_STATS, TIPS, UT, type Difficulty, type Mode, type UnitType,
 } from '../config';
 import type { Game } from '../game';
 import type { Mode as Order } from '../input/input';
@@ -11,13 +11,12 @@ import { teamColors, tips as tipsSetting } from '../settings/list';
 import { customRows } from '../settings/rows';
 import { SettingsScreen } from '../settings/screen';
 import { applyUiScale } from '../settings/uiScale';
+import { EndScreen } from '../menu/end';
 import { MatchMenu } from '../menu/match';
 import { Menu } from '../menu/menu';
-import { mountParts } from '../menu/pages';
 import { tutorialDone } from '../tutorial';
 import { OrderButtons } from './buttons';
 import { CommandCard, type Cell } from './card';
-import { matchLesson } from './coach';
 import { fmtTime } from './format';
 import { HoverCard, placementWarning } from './hover';
 import { RESOURCE_ICONS, icon, type IconName } from './icons';
@@ -61,6 +60,8 @@ export class Hud {
   /** The player did something that changes the console: redraw it in this frame, not at the next tenth of a second. */
   private stale = false;
   private shownMinerals = 0;
+  /** How much of the window the console covers, in pixels from below. */
+  private console = 0;
   private marks: Marks;
   private card!: CommandCard;
   private buttons!: OrderButtons;
@@ -70,13 +71,11 @@ export class Hud {
   menu!: Menu;
   /** The menu over a match, on Esc. */
   match!: MatchMenu;
+  /** The end of a match, in the overlay. */
+  end!: EndScreen;
   board!: Scoreboard;
   team!: TeamHud;
   private icons: Record<string, HTMLCanvasElement> = {};
-  private endShown = false;
-  /** Cleans up what other modules put on the end screen. */
-  private stopEnd = (): void => {};
-  private elimShown = false;
   private tooltip!: Tooltip;
   lobby!: Lobby;
   difficulty: Difficulty = 'normal';
@@ -148,7 +147,7 @@ export class Hud {
     const plate = document.getElementById('console')!;
     applyUiScale(r, (scale) => {
       this.g.minimap.setScale(scale);
-      this.g.cam.covered = plate.offsetHeight * scale;
+      this.console = this.g.cam.covered = plate.offsetHeight * scale;
       this.g.cam.clamp();
     });
     quality.onLowered = () => this.notice('Graphics lowered to keep the match smooth. You can change this in the settings', 'info');
@@ -171,6 +170,7 @@ export class Hud {
         if (!e.repeat) this.showHelp();
       }
     });
+    this.end = new EndScreen(this.g, this.el.overlay);
     this.lobby = new Lobby(this.g, this, r);
     this.menu = new Menu(this.g, r, this.settings);
     this.match = new MatchMenu(this.g, r, () => {
@@ -232,7 +232,7 @@ export class Hud {
     this.menu.close();
     this.match.close();
     this.g.intro?.cut();
-    this.stopEnd();
+    this.end.close();
     this.el.overlay.className = 'screen';
     this.el.overlay.innerHTML = html;
     return this.el.overlay;
@@ -245,7 +245,7 @@ export class Hud {
   /** The main menu. */
   showStart(): void {
     this.g.showStage();
-    this.endShown = false;
+    this.end.reset();
     this.hideOverlay();
     this.match.close();
     this.menu.home();
@@ -272,7 +272,7 @@ export class Hud {
   }
 
   hideOverlay(): void {
-    this.stopEnd();
+    this.end.close();
     this.el.overlay.className = 'hidden';
     this.el.overlay.innerHTML = '';
   }
@@ -303,52 +303,10 @@ export class Hud {
 
   /** The results: when the match ends, when the player's whole team is out, or whenever a player without bunkers asks for them. */
   showEnd(winner: number, asked = false): void {
-    if (this.endShown && winner < 0 && !asked) return;
-    const early = winner < 0 && !this.g.teamOut; // the partner may still win this
-    const me = this.g.human;
-    const w = this.g.world;
-    const won = winner >= 0 && w.allied(winner, me);
-    const lesson = matchLesson(w, me, won, !this.g.online && this.g.options.difficulty === 'easy', (i) => this.playerName(i));
-    const teams = w.mode === 'teams';
-    const winners = winner < 0 ? '' : w.players.filter((p) => w.allied(p.id, winner)).map((p) => this.playerName(p.id)).join(' and ');
-    const over = winner >= 0;
     this.match.close();
+    this.settings.close();
     this.g.intro?.cut();
-    if (won) this.g.audio?.victory();
-    else if (!this.elimShown && !early) this.g.audio?.defeat();
-    this.endShown = this.elimShown = !early;
-    const mins = Math.floor(w.time / 60);
-    const secs = Math.floor(w.time % 60);
-    const rows = w.players.map((p, i) => {
-      const s = p.stats;
-      const status = winner >= 0 && w.allied(i, winner) ? '<span class="win">Winner</span>' : p.alive ? '<span class="muted">Alive</span>' : `<span class="muted">Out at ${fmtTime(p.eliminatedTick / SIM_HZ)}</span>`;
-      return `<tr class="${teams && i > 0 && w.players[i - 1].team !== p.team ? 'split' : ''}"><td><span class="dot" style="background:${TEAM[i]}"></span>${this.playerName(i)}</td><td>${status}</td><td>${s.kills}</td><td>${s.losses}</td><td>${s.mineralsEarned}</td><td>${s.bunkersBuilt}</td><td>${s.bunkersLost}</td><td>${s.structuresDestroyed}</td><td>${s.nukes}</td><td>${s.score}</td></tr>`;
-    }).join('');
-    const o = this.el.overlay;
-    o.className = 'screen';
-    o.innerHTML = `
-      <div class="screen-card end ${won ? 'won' : 'lost'}">
-        <h1>${won ? 'VICTORY' : early ? 'YOU ARE OUT' : 'DEFEAT'}</h1>
-        <p class="tag">${won ? 'Every enemy bunker is rubble. The zone is yours.' : over ? `${winners} ${teams ? 'control' : 'controls'} the zone.` : early ? 'Your bunkers are gone, but your partner fights on.' : teams ? 'Your team has no bunkers left.' : 'All of your bunkers have fallen.'}</p>
-        ${lesson.reason || lesson.advice ? `<p class="lesson">${lesson.reason} ${lesson.advice ? `<b>Next time:</b> ${withKeys(lesson.advice)}` : ''}</p>` : ''}
-        <p class="small muted">Match time ${mins}:${String(secs).padStart(2, '0')}</p>
-        <table class="stats"><thead><tr><th>Player</th><th></th><th>Kills</th><th>Losses</th><th>Minerals earned</th><th>Bunkers built</th><th>Bunkers lost</th><th>Buildings razed</th><th>Nukes</th><th>Score</th></tr></thead><tbody>${rows}</tbody></table>
-        <div class="end-parts"></div>
-        <div class="screen-actions">
-          ${this.g.online ? this.lobby.endButtons(over) : `<button id="again-btn" class="big-btn">Play again</button>
-          <button id="menu-btn" class="ghost-btn">Change mode or difficulty</button>
-          ${!over ? '<button id="watch-btn" class="ghost-btn">Keep watching</button>' : ''}`}
-        </div>
-      </div>`;
-    this.stopEnd();
-    this.stopEnd = mountParts('end', o.querySelector('.end-parts')!, { game: this.g, menu: this.menu, over, won });
-    if (this.g.online) return this.lobby.bindEnd();
-    document.getElementById('again-btn')!.addEventListener('click', () => {
-      this.hideOverlay();
-      this.g.restart({});
-    });
-    document.getElementById('menu-btn')!.addEventListener('click', () => this.showStart());
-    document.getElementById('watch-btn')?.addEventListener('click', () => this.hideOverlay());
+    this.end.show(winner, asked);
   }
 
   /** A menu or a full screen card covers the match, so orders must not reach it. */
@@ -361,8 +319,7 @@ export class Hud {
     this.onPause(false);
     this.noticeKeys.clear();
     this.tint(TEAM[this.g.human]);
-    this.endShown = false;
-    this.elimShown = false;
+    this.end.reset();
     this.upgradesOpen = false;
     this.news.clear();
     this.selection.reset();
@@ -379,7 +336,7 @@ export class Hud {
       if (!this.match.back()) this.g.togglePause();
       return true;
     }
-    if (this.el.overlay.querySelector('.end')) return true; // its buttons are the way out
+    if (this.end.isOpen) return true; // its buttons are the way out
     if (this.upgradesOpen || this.card.confirmDestroy) {
       this.upgradesOpen = this.card.confirmDestroy = false;
       this.stale = true;
@@ -417,7 +374,7 @@ export class Hud {
   }
 
   private updateTips(dt: number): void {
-    const on = tipsSetting.value && !this.g.scenario?.hidesTips && !this.endShown;
+    const on = tipsSetting.value && !this.g.scenario?.hidesTips && !this.end.told;
     if (on && !this.g.paused && !this.g.intro?.showing) this.tips.update(dt, this.g.world);
     const tip = on ? this.tips.current : null;
     this.el.hint.classList.toggle('hidden', !tip);
@@ -583,10 +540,11 @@ export class Hud {
     this.selection.update();
   }
 
-  /** What the player looked at in a match stays in view beside the settings. Closing them puts it back where it was. */
+  /** What the player looked at in a match stays in view beside the settings or the results. Closing them puts it back where it was. */
   private makeRoom(dt: number): void {
     const { cam, playing } = this.g;
-    const to = playing ? this.settings.covers() : 0;
+    cam.covered = this.end.isOpen ? 0 : this.console;
+    const to = playing ? Math.max(this.settings.covers(), this.end.covers()) : 0;
     cam.aside = Math.abs(to - cam.aside) < 1 ? to : cam.aside + (to - cam.aside) * (1 - Math.exp(-dt / 0.05));
   }
 
@@ -596,7 +554,8 @@ export class Hud {
     this.menu.update();
     this.makeRoom(dt);
     if (!this.g.playing) return;
-    if (!this.g.paused) this.team.frame(dt);
+    this.end.update(dt);
+    if (!this.g.paused && !this.end.isOpen) this.team.frame(dt);
     this.marks.update();
     this.acc += dt;
     if (this.acc < 0.1) {
@@ -626,10 +585,5 @@ export class Hud {
     this.updateTower();
     this.prompt.warn(placementWarning(g));
     this.lobby.update();
-    if (g.teamOut && !this.elimShown) {
-      this.elimShown = true;
-      this.g.audio?.defeat();
-      this.showEnd(w.winner);
-    }
   }
 }
