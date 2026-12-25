@@ -24,6 +24,7 @@ import { keyFor, keyLabel } from './settings/keys';
 import { report } from './report';
 import type { Hud } from './ui/hud';
 import type { LoadingScreen } from './ui/loading';
+import { aboutBuilding, aboutPlayer, aboutSoldier, sign } from './ui/news';
 import type { MatchRecorder } from './profile/recorder';
 import type { Sfx, Spot } from './audio/sfx';
 import { SPACE } from './audio/style';
@@ -32,8 +33,6 @@ import { SignalMarks } from './team/signals';
 
 /** Frames in a row that may fail before the game gives up and offers a reload. */
 const BROKEN_FRAMES = 30;
-/** The same answer to a key shows at most once in this many milliseconds. */
-const NOTICE_QUIET = 3000;
 /** While a match is played again to catch up, the world is drawn this often, in milliseconds. */
 const CATCH_UP_PICTURE_MS = 500;
 
@@ -457,7 +456,7 @@ export class Game {
     if (!this.scenario) this.hud?.tips.onEvent(ev, this.world);
     switch (ev.t) {
       case 'death': {
-        if (my(ev.owner) && ev.type === UT.Builder && ev.killer >= 0) this.hud?.notice('Your Builder died. A new one comes free in a few seconds', 'warn', 'builderDied');
+        if (my(ev.owner) && ev.type === UT.Builder && ev.killer >= 0) this.hud?.notice('Your Builder died. A new one comes free in a few seconds', 'warn', { key: 'builderDied', face: aboutSoldier(UT.Builder, ev.owner), at: ev });
         const soldier = UNIT_STATS[ev.type].supply > 0;
         if (!soldier) this.showEarned(ev.x, ev.y - 0.6, ev.killer, ev.bounty);
         const paid = soldier && my(ev.killer) && ev.bounty > 0;
@@ -497,10 +496,12 @@ export class Game {
               ? 'Your bunker was destroyed!'
               : `${this.playerName(ev.owner)} lost a bunker${my(ev.killer) ? ' to you' : ''}`,
             my(ev.owner) ? 'bad' : 'info',
+            // the place of a bunker nobody of this side has seen stays a secret
+            { face: aboutBuilding(ev.type, ev.owner), at: my(ev.owner) || this.isVisibleAt(ev.x, ev.y) ? ev : undefined },
           );
         } else if (my(ev.owner) && (ev.killer >= 0 || ev.type === ST.Turret)) {
           const name = STRUCT_STATS[ev.type].name;
-          this.hud?.notice(ev.killer < 0 ? `Your ${name} burned out` : `Your ${name} was destroyed`, ev.killer < 0 ? 'info' : 'bad');
+          this.hud?.notice(ev.killer < 0 ? `Your ${name} burned out` : `Your ${name} was destroyed`, ev.killer < 0 ? 'info' : 'bad', { face: aboutBuilding(ev.type, ev.owner), at: ev });
         }
         break;
       }
@@ -535,7 +536,8 @@ export class Game {
         break;
       case 'built':
         if (my(ev.owner)) {
-          this.hud?.notice(`${STRUCT_STATS[ev.type].name} complete`, 'good');
+          // who sees it finish needs no message
+          if (!this.onScreen(ev.x, ev.y)) this.hud?.notice(`${STRUCT_STATS[ev.type].name} complete`, 'good', { face: aboutBuilding(ev.type, ev.owner), at: ev });
           this.audio?.built();
           fx.ring(ev.x, ev.y, 1, 6, 0.6, TEAM[ev.owner], 0.3);
         }
@@ -543,7 +545,7 @@ export class Game {
       case 'structOrder':
         if (my(ev.owner) && ev.done) {
           const s = this.world.structures[ev.id];
-          this.hud?.notice({ elite: 'Elite bunker ready', retire: 'Bunker retired: +5 supply, no more units', unretire: 'Bunker back in service', depot: 'Supply cache expanded: +5 supply' }[ev.order], 'good');
+          this.hud?.notice({ elite: 'Elite bunker ready', retire: 'Bunker retired: +5 supply, no more units', unretire: 'Bunker back in service', depot: 'Supply cache expanded: +5 supply' }[ev.order], 'good', { face: aboutBuilding(s.type, ev.owner, s.elite), at: s });
           if (ev.order === 'elite') this.audio?.elite();
           else this.audio?.built();
           if (ev.order !== 'retire') fx.flourish(s.x, s.y, TEAM_LIGHT[ev.owner]);
@@ -560,13 +562,13 @@ export class Game {
         break;
       case 'nukeBought':
         if (my(ev.owner)) {
-          this.hud?.notice(`Nuke on its way: ready in ${NUKE.armTime} seconds`, 'good');
+          this.hud?.notice(`Nuke on its way: ready in ${NUKE.armTime} seconds`, 'good', { face: sign('nuke', TEAM[ev.owner]) });
           this.audio?.order();
         }
         break;
       case 'nukeReady':
         if (my(ev.owner)) {
-          this.hud?.notice(`Nuke ready: select the Builder and press ${keyLabel(keyFor('nuke'))}`, 'good');
+          this.hud?.notice(`Nuke ready: select the Builder and press ${keyLabel(keyFor('nuke'))}`, 'good', { face: sign('nuke', TEAM[ev.owner]) });
           this.audio?.nukeReady();
         }
         break;
@@ -581,7 +583,7 @@ export class Game {
           const mine = my(ev.owner);
           const hit = this.world.structures.find((s) => s.alive && s.owner === ev.owner && s.x === ev.x && s.y === ev.y);
           // a partner's trouble stands in their line at the top left
-          if (mine) this.hud?.notice(`Your ${hit ? STRUCT_STATS[hit.type].name : 'base'} is under attack`, 'warn', `underAttack${ev.owner}`);
+          if (mine && hit && !this.onScreen(ev.x, ev.y)) this.hud?.notice(`Your ${STRUCT_STATS[hit.type].name} is under attack`, 'warn', { key: `underAttack${ev.owner}`, face: aboutBuilding(hit.type, ev.owner, hit.elite), at: hit });
           this.pings.push({ x: ev.x, y: ev.y, age: 0, color: mine ? '#ff4a5a' : TEAM[ev.owner] });
           this.audio?.underAttack(mine);
         }
@@ -590,21 +592,21 @@ export class Game {
         if (ev.player === me || !this.world.allied(ev.player, me)) break;
         const name = this.playerName(ev.player);
         if (ev.by === me) {
-          this.hud?.notice(`${name} left. You command both armies now, and all their minerals`, 'big');
+          this.hud?.notice(`${name} left. You command both armies now, and all their minerals`, 'big', { face: aboutPlayer(ev.player) });
           this.audio?.command();
-        } else this.hud?.notice(`${name}'s army has its own commander again`, 'good');
+        } else this.hud?.notice(`${name}'s army has its own commander again`, 'good', { face: aboutPlayer(ev.player) });
         this.clearSelection();
         break;
       }
       case 'share':
-        if (ev.player === me) this.hud?.notice(ev.on ? `${this.playerName(this.sharePartner)} can command your army too now` : 'Only you command your army again', 'good');
-        else if (this.world.allied(ev.player, me)) this.hud?.notice(`${this.playerName(ev.player)} ${ev.on ? 'shares control: you can command their army too' : 'no longer shares control'}`, 'good');
+        if (ev.player === me) this.hud?.notice(ev.on ? `${this.playerName(this.sharePartner)} can command your army too now` : 'Only you command your army again', 'good', { face: aboutPlayer(this.sharePartner) });
+        else if (this.world.allied(ev.player, me)) this.hud?.notice(`${this.playerName(ev.player)} ${ev.on ? 'shares control: you can command their army too' : 'no longer shares control'}`, 'good', { face: aboutPlayer(ev.player) });
         this.hud?.sharingChanged();
         break;
       case 'gift':
         if (ev.to === me || ev.from === me) this.audio?.gift();
-        if (ev.to === me) this.hud?.notice(`${this.playerName(ev.from)} sent you ${ev.amount} minerals`, 'good');
-        else if (ev.from === me) this.hud?.notice(`Sent ${ev.amount} minerals to ${this.playerName(ev.to)}`, 'good');
+        if (ev.to === me) this.hud?.notice(`${this.playerName(ev.from)} sent you ${ev.amount} minerals`, 'good', { face: aboutPlayer(ev.from) });
+        else if (ev.from === me) this.hud?.notice(`Sent ${ev.amount} minerals to ${this.playerName(ev.to)}`, 'good', { face: aboutPlayer(ev.to) });
         break;
       case 'signal':
         if (!this.world.allied(ev.from, me) || this.hud?.lobby.mutes(ev.from)) break;
@@ -614,22 +616,22 @@ export class Game {
       case 'say': {
         if (!this.world.allied(ev.from, me)) break;
         const text = this.signals.say(ev.from, ev.line, me, this.playerName(ev.from));
-        if (text) this.hud?.notice(text, 'info', `say${ev.line}`);
+        if (text) this.hud?.notice(text, 'info', { key: `say${ev.line}`, face: aboutPlayer(ev.from) });
         break;
       }
       case 'eliminated': {
         const partner = ev.player !== me && this.world.allied(ev.player, me);
         if (ev.player !== me) {
-          this.hud?.notice(`${this.playerName(ev.player)} has been eliminated${partner && ev.shared > 0 ? ` and left you ${ev.shared} minerals` : ''}`, partner ? 'bad' : 'big');
+          this.hud?.notice(`${this.playerName(ev.player)} has been eliminated${partner && ev.shared > 0 ? ` and left you ${ev.shared} minerals` : ''}`, partner ? 'bad' : 'big', { face: aboutPlayer(ev.player) });
         } else if (!this.fallen) {
-          this.hud?.notice('Your own bunkers are gone. You still command the army of your partner', 'bad');
+          this.hud?.notice('Your own bunkers are gone. You still command the army of your partner', 'bad', { face: aboutPlayer(me) });
         } else this.hud?.onFall();
         this.audio?.eliminated(this.world.allied(ev.player, me));
         break;
       }
       case 'nukeLaunch':
         if (NUKE.warning <= 0) break; // the blast itself is the news
-        this.hud?.notice(my(ev.owner) ? 'Nuke launched' : 'Nuke incoming!', my(ev.owner) ? 'info' : 'bad');
+        this.hud?.notice(my(ev.owner) ? 'Nuke launched' : 'Nuke incoming!', my(ev.owner) ? 'info' : 'bad', { face: sign('nuke', TEAM[ev.owner]) });
         this.pings.push({ x: ev.x, y: ev.y, age: 0, color: '#ff3030' });
         this.audio?.underAttack(true);
         break;
@@ -644,8 +646,8 @@ export class Game {
         if (this.onScreen(ev.x, ev.y)) fx.shake = Math.max(fx.shake, 1);
         if (this.world.allied(ev.owner, me)) {
           const whose = my(ev.owner) ? 'Your' : `${this.playerName(ev.owner)}'s`;
-          this.hud?.notice(`${whose} nuke hit: ${ev.kills} ${ev.kills === 1 ? 'kill' : 'kills'}, +${ev.minerals} minerals`, 'good');
-        } else this.hud?.notice(`${this.playerName(ev.owner)} used a nuke!`, 'bad');
+          this.hud?.notice(`${whose} nuke hit: ${ev.kills} ${ev.kills === 1 ? 'kill' : 'kills'}, +${ev.minerals} minerals`, 'good', { face: sign('nuke', TEAM[ev.owner]), at: ev });
+        } else this.hud?.notice(`${this.playerName(ev.owner)} used a nuke!`, 'bad', { face: sign('nuke', TEAM[ev.owner]), at: ev });
         if (my(ev.owner)) this.nukeRewards.push({ x: ev.x, y: ev.y, sum: 0, label: null });
         else this.pings.push({ x: ev.x, y: ev.y, age: 0, color: this.world.allied(ev.owner, me) ? TEAM[ev.owner] : '#ff3030' });
         this.audio?.nukeBlast(this.onScreen(ev.x, ev.y));
@@ -659,12 +661,12 @@ export class Game {
       case 'spawn':
         if (my(ev.owner) && ev.type === UT.Howitzer && !this.toldDeploy) {
           this.toldDeploy = true;
-          this.hud?.notice(`Howitzer ready, already deployed. Press ${keyLabel(keyFor('deploy'))} to pack it up and drive`, 'good');
+          this.hud?.notice(`Howitzer ready, already deployed. Press ${keyLabel(keyFor('deploy'))} to pack it up and drive`, 'good', { face: aboutSoldier(UT.Howitzer, ev.owner), at: ev });
         }
         break;
       case 'error':
         if (my(ev.owner)) {
-          this.hud?.notice(ev.msg, 'warn');
+          this.hud?.answer(ev.msg);
           this.audio?.error();
         }
         break;
@@ -917,7 +919,7 @@ export class Game {
     const now = { units: this.selection, structs: this.selStructs };
     const key = keyLabel(keyFor(id));
     const say = (msg: string) => {
-      this.hud?.notice(msg, 'warn', msg, NOTICE_QUIET);
+      this.hud?.answer(msg);
       this.audio?.error();
     };
     if (!now.units.size && !now.structs.size) return say(`Select something first. Ctrl + ${key} then makes it group ${key}`);
@@ -1030,7 +1032,7 @@ export class Game {
   }
 
   private hint(msg: string): void {
-    if (msg) this.hud?.notice(msg, 'info', msg, NOTICE_QUIET);
+    if (msg) this.hud?.answer(msg, 'info');
   }
 
   /** Move + left-click: everyone selected goes exactly there, whatever stands on that spot. */
@@ -1059,7 +1061,7 @@ export class Game {
     const gun = repairableGunAt(this, x, y);
     const s = repairableAt(this, x, y);
     if (!s && !gun) {
-      this.hud?.notice('Click a damaged or unfinished building, or a damaged Howitzer', 'warn');
+      this.hud?.answer('Click a damaged or unfinished building, or a damaged Howitzer');
       this.audio?.error();
       return false;
     }
@@ -1086,7 +1088,7 @@ export class Game {
     const bunker = this.selectedBunkers().map((id) => w.structures[id]).filter((s) => s.built && w.garrisonOf(s).length < cap)
       .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
     if (!pick || !bunker) {
-      this.hud?.notice(bunker ? 'Click one of your soldiers' : 'No room inside', 'warn');
+      this.hud?.answer(bunker ? 'Click one of your soldiers' : 'No room inside');
       this.audio?.error();
       return false;
     }
@@ -1222,7 +1224,7 @@ export class Game {
     if (!builder) return false;
     // online the answer takes a moment, so say at once when it cannot work
     const err = this.online ? w.buildError(builder.owner, builder.id, struct, x, y, queue) : '';
-    if (err) this.hud?.notice(err, 'warn');
+    if (err) this.hud?.answer(err);
     const hint = queue ? '' : this.dropped([builder.id], w.plannedBy(builder).length > 0);
     const ok = !err && this.act({ t: 'build', player: this.human, builder: builder.id, struct, x, y, queue });
     if (ok) {
