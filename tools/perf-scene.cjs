@@ -4,6 +4,7 @@
 // There is no GPU in most containers, so this never reports a frame rate. Script time is taken with the actual drawing
 // switched off, because a software rasterizer would compete with the game for the same processor cores.
 const { chromium } = require('playwright');
+const gameUrl = require('./game-url.cjs');
 const [url = 'http://localhost:5199/', quality = ''] = process.argv.slice(2);
 const { UNITS = 800, SECONDS = 8, SHOTS, RENDERER = 'three' } = process.env;
 
@@ -24,7 +25,7 @@ const { UNITS = 800, SECONDS = 8, SHOTS, RENDERER = 'three' } = process.env;
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   });
-  await page.goto(`${url}?renderer=${RENDERER}&seed=1${quality ? `&quality=${quality}` : ''}`);
+  await page.goto(`${gameUrl(url)}?renderer=${RENDERER}&seed=1${quality ? `&quality=${quality}` : ''}`);
   await page.waitForFunction(() => window.game && (window.game.view.name === '2d' || (window.game.view.infantry && window.game.view.kit.ready && window.game.view.siege.ready && window.game.view.ready)), null, { timeout: 60000 });
   await page.evaluate(async (units) => {
     const { stressScenario } = await import('/src/perf/stress.ts');

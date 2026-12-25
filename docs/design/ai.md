@@ -1,6 +1,6 @@
 # AI design
 
-> **Updated 2026-12-24.** The rules now match the original game ([original-reference.md](original-reference.md)). What the AI really uses is the `AI` block in `src/config.ts` and `src/sim/ai.ts`. Since then: army value is counted in healthy Troopers; a nuke costs 3,500, so AIs keep their first one until 8 to 15 minutes in (`nukeFrom`) unless a bunker is about to fall; Easy leaves the human alone for 3 minutes. The older numbers below are history. Spending, guns and partners were rebuilt later the same day, see "How it plays now". **Known weak spots [Measured]:** most matches still end before anyone affords a Howitzer or a second nuke, and the three levels finish too close together in team matches.
+> **Updated 2026-12-24.** The rules now match the original game ([original-reference.md](original-reference.md)). What the AI really uses is the `AI` block in `src/config.ts` and `src/sim/ai.ts`. Since then: army value is counted in healthy Troopers; a nuke costs 3,500, so AIs keep their first one until 8 to 15 minutes in (`nukeFrom`) unless a bunker is about to fall; Easy leaves the human alone for 3 minutes. The older numbers below are history. Spending, guns and partners were rebuilt later the same day, see "How it plays now". **Known weak spots [Measured]:** most matches still end before anyone affords a Howitzer or a second nuke.
 
 **[Spec]** Three difficulty levels. Each AI rallies toward its target, attack-moves at the weakest reachable enemy bunker, retreats when its local army value is under 60% of the enemy's, buys a bunker in the innermost ring it can hold or else the cheapest upgrade, nukes large enemy clumps or low bunkers but never its own army, and grabs crystals with a few idle units. No vision or income cheats at normal difficulty.
 
@@ -11,7 +11,21 @@ Tags are explained in [../DESIGN.md](../DESIGN.md).
 - **Saving up.** Each computer player draws a style per match (`AI_STYLES`: all-rounder, expander, gunner, elite army and nukes) and saves for one goal at a time, weighted by that style and by how soon it can afford it. A player with one bunker always saves for a second.
 - **Howitzers** follow the army, dig in once a building is in range, and stay on that building until it falls.
 - **Partners** join a fight near their army and an attack on a bunker at every difficulty (`AI_DEFEND`). From 8:00 they send minerals (`AI_SHARE`): to a partner on its last bunker, when they are far ahead, or when they have more than they need.
-- **Hard** also puts soldiers inside a bunker that is under attack, where they shoot out and cannot be hit.
+- Two computer partners join each other's fight only on their own side of the board. Without that rule they dragged each other into enemy bases with everything they had. A human partner is followed anywhere.
+
+What sets the levels apart (all in `AI` in `src/config.ts`, none of it changes stats, income or vision):
+
+| | Easy | Normal | Hard |
+| --- | --- | --- | --- |
+| Attacks | Waves of 18, a minute apart, the rest stay home | Everyone | Everyone |
+| A human's bunkers, or their partner's | Left alone for 10 game minutes | No grace | No grace |
+| Fights for the center | No | Yes | Yes |
+| Bunkers | At most 3, and 30 s between purchases | No limit | No limit |
+| Soldiers under 40% health | Fight on | Fight on | Step back for a few seconds |
+| Weak enemies | Shot at random | Shot at random | Up to 10 soldiers aim at one |
+| Soldiers inside bunkers under attack | No | No | Yes |
+
+On Easy a human's partner plays at Normal strength (`levelFor`).
 
 ## Goals
 
@@ -47,6 +61,21 @@ Pick the highest score, but keep the current target for at least 20 seconds unle
 ### Partners (2v2v2v2)
 
 A computer player treats an attack on its partner's bunker like one on its own, only a little less urgent (`AI_DEFEND.partnerShare`), and prefers a target where its partner already has a real force (`joinPartner`, `joinMin`). It never nukes near a partner's building.
+
+### A person's partner
+
+`Teamwork` in `src/sim/partner.ts`, numbers in `AI_PARTNER`. A computer that plays beside a person listens to that person's signals and gives its own. Between two computers none of this runs, so AI against AI matches play exactly as before.
+
+| It hears | It does |
+| --- | --- |
+| Attack here | Collects at least `minArmy` soldiers, goes to the person's army first when that is on the way, attacks with it, and stays loyal longer than it would for itself |
+| Defend here | Comes at once and stays until it has been calm there |
+| Look here, On my way | Goes there for a moment |
+| Pull back | Retreats, and does not attack again right away |
+
+Its own bunker comes first when that is in real trouble. It answers every request: on the way, needs more soldiers first, has to defend first. By itself it asks for help when a bunker is about to fall, says where it attacks, and says when it pulls back, never more often than `sayAgain` allows.
+
+Measured on 2026-12-25 with scripted matches: a person's army attacks the nearest enemy bunker at minute 5, six seeds each on Easy and Normal. The bunker fell within three game minutes in 10 of 12 matches with a signal, and in 1 of 12 without. A script is not a person, so treat this as "signals work", not as a win rate.
 
 ### Retreat with hysteresis
 

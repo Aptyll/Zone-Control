@@ -12,7 +12,7 @@ export function deviceProblem(game: Game): string | null {
   return null;
 }
 
-/** A line above the start screen when the player's device will spoil the game. Goes away when closed or when a match starts. */
+/** A line over the main menu when the player's device will spoil the game. Goes away when closed or when a match starts. */
 export function showDeviceNotes(game: Game): void {
   const text = deviceProblem(game);
   if (!text) return;
@@ -20,5 +20,5 @@ export function showDeviceNotes(game: Game): void {
   el.id = 'device-note';
   el.innerHTML = `<span>${text}</span><button aria-label="Close">✕</button>`;
   el.querySelector('button')!.addEventListener('click', () => el.remove());
-  document.getElementById('overlay')!.append(el); // the overlay is emptied when a match starts
+  document.getElementById('menu')!.append(el);
 }

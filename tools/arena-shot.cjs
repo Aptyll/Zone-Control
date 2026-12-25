@@ -2,6 +2,7 @@
 // Usage: node tools/arena-shot.cjs <url> <outDir> [scene ...]   (env: W, H, DPR, HUD=1, RENDERER=2d, FRAMES=n for a numbered sequence, EVERY=k to draw only each k-th frame of it, MODE=teams for four pairs)
 // Start a server first: npx vite --port 5199
 const { chromium } = require('playwright');
+const gameUrl = require('./game-url.cjs');
 const fs = require('fs');
 const [url, out, ...pick] = process.argv.slice(2);
 const { W = 1920, H = 1080, DPR = 1, HUD, RENDERER = 'three', FRAMES, EVERY = 1, MODE = 'ffa' } = process.env;
@@ -97,6 +98,7 @@ const SCENES = {
   upgrades: `w.players[0].minerals=90; w.players[0].upgrades={weapons:3,armor:2}; w.players[0].autoBuy.add('weapons'); g.hud.toggleUpgrades(); run(12);`,
   // the full screens; HUD=1. end shows a won match, lost an early exit
   start: `g.playing=false; g.hud.showStart();`,
+  pause: `g.togglePause();`,
   help: `g.hud.showHelp();`,
   end: `real(120); run(12); g.hud.showEnd(0);`,
   lost: `real(120); run(12); g.hud.showEnd(w.mode==='teams'?2:1);`,
@@ -112,7 +114,7 @@ const SCENES = {
     p.on('console', (m) => { if (/error|warn/.test(m.type()) && !/GL Driver Message/.test(m.text())) console.log(scene, m.type(), m.text().slice(0, 700)); });
     p.on('pageerror', (e) => console.log(scene, 'pageerror', e.message));
     await p.addInitScript(() => { let s = 7; Math.random = () => ((s = (s * 16807) % 2147483647) / 2147483647); });
-    await p.goto(`${url}/?renderer=${RENDERER}&autostart=normal&mode=${MODE}&seed=5${HUD ? '' : '&nofog'}`);
+    await p.goto(`${gameUrl(url)}?renderer=${RENDERER}&autostart=normal&mode=${MODE}&seed=5${HUD ? '' : '&nofog'}`);
     await p.waitForFunction((three) => window.game?.view && (!three || (window.game.view.infantry && window.game.view.siege.ready)) && !window.game.waiting, RENDERER === 'three', { timeout: 90000 });
     await p.waitForFunction(() => document.getElementById('boot').classList.contains('gone'), null, { timeout: 90000 }); // the loading screen clears only while the match runs
     await p.mouse.move(+W / 2, +H / 2); // keep the pointer off the screen edge, which scrolls the camera

@@ -5,6 +5,7 @@ import '@fontsource/orbitron/latin-600.css';
 import '@fontsource/orbitron/latin-800.css';
 import './style.css';
 import { Sfx } from './audio/sfx';
+import { startCollection } from './collection';
 import { Game } from './game';
 import { showBench } from './perf/bench';
 import { MatchRecorder } from './profile/recorder';
@@ -33,6 +34,7 @@ game.recorder = new MatchRecorder(game);
 game.hud = new Hud(game, document.getElementById('hud')!);
 new PerfPanel(game);
 game.loading = loading;
+startCollection();
 game.start();
 // The landing page's button for someone new goes straight into the tutorial. Reloading the page later opens the menu.
 const straightIn = params.has('tutorial');

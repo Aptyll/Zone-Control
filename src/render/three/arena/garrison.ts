@@ -150,8 +150,8 @@ export class Garrison {
     if (m.port < 0) return;
     m.out = 1;
     const gun = this.place(m, u, s);
-    const sx = s.x + Math.cos(u.facing) * s.half;
-    const sy = s.y + Math.sin(u.facing) * s.half;
+    const sx = s.x + Math.cos(u.facing) * s.look;
+    const sy = s.y + Math.sin(u.facing) * s.look;
     for (let k = 0; k < world.projHigh; k++) {
       const p = world.projectiles[k];
       const old = this.shots.get(k);
@@ -201,7 +201,7 @@ export class Garrison {
 
   private place(m: Soldier, u: Unit, s: Structure): Gun {
     const G = ARENA.garrison;
-    const k = s.half / BUNKER.half;
+    const k = s.look / BUNKER.half;
     const [px, pz, ph] = portAt(m.port);
     const slit = slitAngle(PORTS[m.port].slit);
     const yaw = m.sinceShot < G.watch ? slit + Math.max(-G.swing, Math.min(G.swing, wrap(u.facing - slit))) : slit;
@@ -212,7 +212,7 @@ export class Garrison {
   }
 
   private outside(s: Structure, x: number, y: number): Array<[number, number]> {
-    return wayOut([s.x, s.y, s.half / BUNKER.half], x, y);
+    return wayOut([s.x, s.y, s.look / BUNKER.half], x, y);
   }
 
   private go(m: Soldier, path: Array<[number, number]>, leaving: boolean): void {

@@ -4,8 +4,9 @@
 // Add &renderer=three to force three.js; there the fps is software rasterizing and says nothing about a real GPU,
 // so compare frameMs minus simMs (script time spent rendering) instead.
 const { chromium } = require('playwright');
+const gameUrl = require('./game-url.cjs');
 (async () => {
-  const url = process.argv[2] || 'http://localhost:5173/?autostart=normal&debug&nofog';
+  const url = gameUrl(process.argv[2] || 'http://localhost:5173/?autostart=normal&debug&nofog');
   const out = process.argv[3] || 'perf800.png';
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });

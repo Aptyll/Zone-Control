@@ -156,7 +156,8 @@ describe('combat', () => {
     expect(aliveOf(w, 1).length).toBe(0);
     const survivors = mine.filter((id) => w.units[id].alive);
     expect(survivors.length).toBeGreaterThan(5);
-    for (const id of survivors) expect(Math.hypot(w.units[id].x - 90, w.units[id].y - 100)).toBeLessThan(10);
+    // a crowd stops in a loose blob: touching somebody who arrived counts from 8.7 away, and the last ones stand behind that
+    for (const id of survivors) expect(Math.hypot(w.units[id].x - 90, w.units[id].y - 100)).toBeLessThan(11);
   });
 
   it('bonus damage depends on the target class, and armor is a flat amount off every shot', () => {
@@ -336,7 +337,7 @@ describe('builder and economy', () => {
     p.minerals = 2000;
     w.fog.explored[0].fill(1);
     const b = builderOf(w, 0);
-    const [x, y] = World.snap(ST.Bunker, TILE * 1.5, TILE * 6.5);
+    const [x, y] = World.snap(ST.Bunker, TILE * 2.5, TILE * 6.5);
     expect(w.issueBuild(0, b.id, ST.Bunker, x, y)).toBe(true);
     expect(p.minerals).toBe(1000);
     run(w, 75);
@@ -647,8 +648,15 @@ describe('nuke', () => {
     expect(w.issueNuke(0, 100, 60)).toBe(false); // used up
     w.players[0].minerals = NUKE.cost;
     expect(w.issueBuyNuke(0)).toBe(true);
-    expect(w.players[0].nukes).toBe(1);
     expect(w.players[0].minerals).toBe(0);
+    w.players[0].minerals = NUKE.cost;
+    expect(w.issueBuyNuke(0)).toBe(false); // one at a time
+    expect(w.players[0].minerals).toBe(NUKE.cost);
+    run(w, NUKE.armTime - 1);
+    expect(w.players[0].nukes).toBe(0);
+    run(w, 1.1);
+    expect(w.players[0].nukes).toBe(1);
+    expect(w.issueBuyNuke(0)).toBe(false); // and only one held
   });
 
   it('a builder that is too far away walks into range first', () => {

@@ -1,8 +1,9 @@
 // Plays a whole match in headless Chromium (the human idles, the 3 AIs play) at high game speed.
 // Usage: NODE_PATH=$(npm root -g) node tools/e2e-match.cjs [url] [outDir] [maxRealSeconds]
 const { chromium } = require('playwright');
+const gameUrl = require('./game-url.cjs');
 (async () => {
-  const url = process.argv[2] || 'http://localhost:5173/?autostart=normal&seed=2&debug';
+  const url = gameUrl(process.argv[2] || 'http://localhost:5173/?autostart=normal&seed=2&debug');
   const out = process.argv[3] || '.';
   const maxS = Number(process.argv[4] || 600);
   const browser = await chromium.launch();

@@ -1,13 +1,15 @@
-import { DT, GAME_SPEED, MAP, NUKE, SIM_HZ, ST, STRUCT_STATS, TIPS, TRADE, UNIT_STATS, UT, type Difficulty, type Mode, type UnitType } from './config';
+import { DT, EXPERT, GAME_SPEED, MAP, NUKE, SIGNAL, SIM_HZ, ST, STRUCT_STATS, TIPS, TRADE, UNIT_STATS, UT, type Difficulty, type Mode, type UnitType } from './config';
 import { Camera } from './render/camera';
 import { Effects, type FloatingText } from './render/effects';
 import { Minimap, type MinimapView } from './render/minimap';
+import { allMatches } from './profile/matches';
 import { TEAM, TEAM_LIGHT, setPalette } from './render/palette';
 import { quality } from './render/quality';
 import { createView, type WorldView } from './render/view';
 import { Input } from './input/input';
+import type { SignalKind, Structure, Unit } from './sim/entities';
 import { World, byOwner, isInstant, type Command } from './sim/world';
-import { AIController } from './sim/ai';
+import { AIController, levelFor } from './sim/ai';
 import { FrameLog } from './perf/frameLog';
 import { FX } from './render/three/combat/style';
 import type { OnlineMatch } from './net/session';
@@ -16,8 +18,10 @@ import { report } from './report';
 import type { Hud } from './ui/hud';
 import type { LoadingScreen } from './ui/loading';
 import type { MatchRecorder } from './profile/recorder';
-import type { Sfx } from './audio/sfx';
+import type { Sfx, Spot } from './audio/sfx';
+import { SPACE } from './audio/style';
 import type { Scenario } from './scenario';
+import { SignalMarks } from './team/signals';
 
 /** Frames in a row that may fail before the game gives up and offers a reload. */
 const BROKEN_FRAMES = 30;
@@ -61,9 +65,12 @@ export class Game {
   paused = false;
   speed = 1;
   private acc = 0;
+  private dpr = window.devicePixelRatio;
   private last = 0;
   private raf = 0;
   pings: Array<{ x: number; y: number; age: number; color: string }> = [];
+  /** What the human and their partner are pointing at. */
+  readonly signals = new SignalMarks();
   fps = 60;
   frameMs = 0;
   simMs = 0;
@@ -79,9 +86,15 @@ export class Game {
     this.view = createView(canvas, this.world, new URLSearchParams(location.search).get('renderer'));
     this.minimap = new Minimap(minimapCanvas, this.world);
     this.input = new Input(this, canvas, minimapCanvas);
+    this.resize();
     this.resetCamera();
+    window.addEventListener('resize', () => this.resize());
+  }
+
+  private resize(): void {
+    this.dpr = window.devicePixelRatio;
     this.view.resize(this.cam);
-    window.addEventListener('resize', () => this.view.resize(this.cam));
+    this.cam.fit();
   }
 
   private createWorld(): World {
@@ -93,7 +106,7 @@ export class Game {
     const w = new World({ seed, humanPlayer: true, mode, randomCorners: !fixed });
     setPalette(mode, w.corners);
     this.scenario?.setupWorld?.(w); // runs first so a scenario can turn AI players off
-    this.ais = w.players.filter((p) => p.isAI).map((p) => new AIController(p.id, d));
+    this.ais = w.players.filter((p) => p.isAI).map((p) => new AIController(p.id, levelFor(w, p.id, d)));
     return w;
   }
 
@@ -107,9 +120,9 @@ export class Game {
 
   resetCamera(): void {
     const [hx, hy] = this.world.starts[this.human];
-    this.cam.x = hx + (hx < MAP.size / 2 ? 14 : -14);
-    this.cam.y = hy + 3; // bunker sits just above the bottom HUD panels
-    this.cam.zoom = 14;
+    const mid = MAP.size / 2;
+    this.cam.zoom = this.cam.startZoom;
+    this.cam.look(hx + Math.sign(mid - hx) * 14, hy + Math.sign(mid - hy) * 10); // home, the partner next door, and the way to the enemies
   }
 
   /** Starts a new match. Pass a scenario to run it on top; any previous scenario is disposed. */
@@ -193,18 +206,27 @@ export class Game {
     this.selection.clear();
     this.selStructs.clear();
     this.toldDeploy = false;
+    this.subgroup = null;
+    this.effects.n = 0;
     this.upgradesFor = this.human;
     this.frames.clear();
     quality.matchStarted();
     this.effects.rings = [];
     this.effects.burns = [];
     this.effects.texts = [];
+    this.effects.flashes = [];
+    this.effects.markers = [];
+    this.effects.flourishes = [];
+    this.effects.shake = 0;
     this.pings = [];
+    this.signals.clear();
     this.acc = 0;
     this.paused = false;
     this.resetCamera();
     this.input.setMode({ kind: 'normal' });
     this.hud?.onRestart();
+    this.audio?.setPaused(false);
+    this.audio?.begin();
     this.playing = true;
   }
 
@@ -254,11 +276,14 @@ export class Game {
       return;
     }
     this.paused = !this.paused;
+    this.audio?.setPaused(this.paused);
     this.hud?.onPause(this.paused);
   }
 
   private frame(now: number): void {
     const t0 = performance.now();
+    // moving the window to a sharper screen does not always send a resize event
+    if (window.devicePixelRatio !== this.dpr) this.resize();
     const gap = now - this.last;
     let dt = gap / 1000;
     let sm = 0;
@@ -292,10 +317,12 @@ export class Game {
     this.effects.update(this.paused ? 0 : dt);
     for (const p of this.pings) p.age += dt;
     this.pings = this.pings.filter((p) => p.age < 1.5);
+    this.signals.update(this.paused ? 0 : dt);
     this.scenario?.update?.(live ? dt : 0);
     this.render(alpha, dt);
     this.recorder?.update();
     this.hud?.update(dt);
+    this.audio?.update();
     const work = performance.now() - t0;
     this.frameMs = this.frameMs * 0.9 + work * 0.1;
     if (this.playing && !this.paused) this.frames.add(gap, work, sm);
@@ -309,6 +336,9 @@ export class Game {
     for (const ev of w.events) if (!this.scenario?.onEvent?.(ev)) this.onEvent(ev);
     w.events.length = 0;
     this.scenario?.afterStep?.(w);
+    const p = w.players[this.human];
+    if (p.alive) this.audio?.supply(p.supplyUsed, p.supplyCap);
+    if (w.tick === 1 && !this.scenario && allMatches().length >= EXPERT.afterMatches) this.act({ t: 'expert', player: this.human });
     for (const id of this.selection) if (!w.units[id].alive || !this.mine(w.units[id].owner) || w.units[id].inside >= 0) this.selection.delete(id);
     for (const id of this.selStructs) if (!w.structures[id].alive) this.selStructs.delete(id);
     if (this.subgroup !== null && ![...this.selection].some((id) => w.units[id].type === this.subgroup)) this.subgroup = null;
@@ -352,7 +382,7 @@ export class Game {
           fx.ring(ev.x, ev.y, 0.2, big ? 3 : 1.6, 0.35, col, 0.18);
         }
         if (paid && !counted) fx.text(ev.x, ev.y - 0.6, `+${ev.bounty}`, '#6fd3ff', 0.9);
-        this.audio?.death(ev.type, this.onScreen(ev.x, ev.y));
+        this.audio?.death(ev.type, this.spot(ev.x, ev.y));
         break;
       }
       case 'structDeath': {
@@ -365,8 +395,11 @@ export class Game {
         }
         if (my(ev.killer) && ev.bounty > 0) fx.text(ev.x, ev.y, `+${ev.bounty}`, '#6fd3ff', 1.6, 1.6);
         if (this.onScreen(ev.x, ev.y)) fx.shake = Math.min(1, fx.shake + 0.6);
-        this.audio?.structDeath(this.onScreen(ev.x, ev.y));
+        // everyone is told about a lost bunker, so everyone hears it. Other buildings only where the player can see
+        if (ev.type === ST.Bunker) this.audio?.structDeath(true, this.spot(ev.x, ev.y, SPACE.farCollapse));
+        else if (this.isVisibleAt(ev.x, ev.y)) this.audio?.structDeath(false, this.spot(ev.x, ev.y));
         if (ev.type === ST.Bunker) {
+          if (my(ev.owner)) this.audio?.bunkerLost();
           this.hud?.notice(
             my(ev.owner)
               ? 'Your bunker was destroyed!'
@@ -380,21 +413,23 @@ export class Game {
         break;
       }
       case 'hit':
+        // a Raider's charge going off at a building
+        if (ev.type === UT.Raider && ev.struct && !ev.turret && this.isVisibleAt(ev.x, ev.y)) this.audio?.blast(this.spot(ev.x, ev.y), false);
         if (ev.splash > 0 && this.isVisibleAt(ev.x, ev.y)) {
           if (!drawn) {
             fx.burst(ev.x, ev.y, 10, 8, 0.4, 0.35, '#ffb347');
             fx.ring(ev.x, ev.y, 0.3, ev.splash, 0.3, '#ffcf87', 0.25);
           }
-          if (ev.arc) this.audio?.shellImpact(this.onScreen(ev.x, ev.y));
-          else this.audio?.boom(this.onScreen(ev.x, ev.y), 0.5);
+          this.audio?.blast(this.spot(ev.x, ev.y), ev.arc);
         } else if (!drawn && this.cam.zoom > 9 && this.isVisibleAt(ev.x, ev.y) && Math.random() < 0.5) {
           fx.particle(ev.x, ev.y, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, 0.15, 0.25, '#fff4d6');
         }
         break;
       case 'shot':
         if (this.onScreen(ev.x, ev.y) && this.isVisibleAt(ev.x, ev.y)) {
-          if (ev.type === UT.Howitzer && this.world.units[ev.unit]?.siege >= 1) this.audio?.siegeShot();
-          else this.audio?.shot(ev.type);
+          const u = this.world.units[ev.unit]; // none for a sentry turret
+          const throwing = ev.type === UT.Raider && u?.targetIsStruct; // silent until the charge goes off
+          if (!throwing) this.audio?.shot(ev.type, this.spot(ev.x, ev.y), { turret: !u, deployed: ev.type === UT.Howitzer && u?.siege >= 1 });
           // muzzle flash; only the GPU renderer draws flashes cheaply enough for every shot
           // animated models draw their own at the muzzle
           if (this.view.name === 'three' && !drawn && !this.view.animates?.(ev.type)) fx.flash(ev.x, ev.y, ev.type === UT.Howitzer ? 2.2 : 0.9, 0.09, TEAM_LIGHT[ev.owner]);
@@ -418,20 +453,30 @@ export class Game {
         if (my(ev.owner) && ev.done) {
           const s = this.world.structures[ev.id];
           this.hud?.notice({ elite: 'Elite bunker ready', retire: 'Bunker retired: +5 supply, no more units', unretire: 'Bunker back in service', depot: 'Supply cache expanded: +5 supply' }[ev.order], 'good');
-          this.audio?.built();
+          if (ev.order === 'elite') this.audio?.elite();
+          else this.audio?.built();
           if (ev.order !== 'retire') fx.flourish(s.x, s.y, TEAM_LIGHT[ev.owner]);
         }
         break;
       case 'stim':
         if (my(ev.owner)) {
           fx.ring(ev.x, ev.y, 1, 6, 0.4, '#ff8a6a', 0.3);
-          this.audio?.order();
+          this.audio?.stim();
         }
+        break;
+      case 'expert':
+        if (my(ev.owner)) this.hud?.notice(ev.help ? 'You are behind: supply caches and elite bunkers no longer need 2 bunkers' : 'Expert rules are on for this match', 'good');
         break;
       case 'nukeBought':
         if (my(ev.owner)) {
+          this.hud?.notice(`Nuke on its way: ready in ${NUKE.armTime} seconds`, 'good');
+          this.audio?.order();
+        }
+        break;
+      case 'nukeReady':
+        if (my(ev.owner)) {
           this.hud?.notice(`Nuke ready: select the Builder and press ${keyLabel(keyFor('nuke'))}`, 'good');
-          this.audio?.built();
+          this.audio?.nukeReady();
         }
         break;
       case 'upgrade':
@@ -446,7 +491,7 @@ export class Game {
           const hit = this.world.structures.find((s) => s.alive && s.owner === ev.owner && s.x === ev.x && s.y === ev.y);
           this.hud?.notice(mine ? `Your ${hit ? STRUCT_STATS[hit.type].name : 'base'} is under attack` : `${this.playerName(ev.owner)}'s base is under attack`, mine ? 'warn' : 'info', `underAttack${ev.owner}`);
           this.pings.push({ x: ev.x, y: ev.y, age: 0, color: mine ? '#ff4a5a' : TEAM[ev.owner] });
-          if (mine) this.audio?.alert();
+          this.audio?.underAttack(mine);
         }
         break;
       case 'command': {
@@ -454,29 +499,41 @@ export class Game {
         const name = this.playerName(ev.player);
         if (ev.by === me) {
           this.hud?.notice(`${name} left. You command both armies now, and all their minerals`, 'big');
-          this.audio?.alert();
+          this.audio?.command();
         } else this.hud?.notice(`${name}'s army has its own commander again`, 'good');
         this.clearSelection();
         break;
       }
       case 'gift':
+        if (ev.to === me || ev.from === me) this.audio?.gift();
         if (ev.to === me) this.hud?.notice(`${this.playerName(ev.from)} sent you ${ev.amount} minerals`, 'good');
         else if (ev.from === me) this.hud?.notice(`Sent ${ev.amount} minerals to ${this.playerName(ev.to)}`, 'good');
         break;
+      case 'signal':
+        if (!this.world.allied(ev.from, me) || this.hud?.lobby.mutes(ev.from)) break;
+        this.signals.add(ev, me, this.playerName(ev.from), this.world.structures[ev.struct]?.half);
+        this.audio?.signal(ev.kind);
+        break;
+      case 'say': {
+        if (!this.world.allied(ev.from, me)) break;
+        const text = this.signals.say(ev.from, ev.line, me, this.playerName(ev.from));
+        if (text) this.hud?.notice(text, 'info', `say${ev.line}`);
+        break;
+      }
       case 'eliminated': {
         const partner = ev.player !== me && this.world.allied(ev.player, me);
         const text = ev.player === me
           ? this.teamOut ? 'You have been eliminated' : 'Your bunkers are gone. Your partner fights on!'
           : `${this.playerName(ev.player)} has been eliminated${partner && ev.shared > 0 ? ` and left you ${ev.shared} minerals` : ''}`;
         this.hud?.notice(text, ev.player === me || partner ? 'bad' : 'big');
-        this.audio?.eliminated();
+        this.audio?.eliminated(this.world.allied(ev.player, me));
         break;
       }
       case 'nukeLaunch':
         if (NUKE.warning <= 0) break; // the blast itself is the news
         this.hud?.notice(my(ev.owner) ? 'Nuke launched' : 'Nuke incoming!', my(ev.owner) ? 'info' : 'bad');
         this.pings.push({ x: ev.x, y: ev.y, age: 0, color: '#ff3030' });
-        this.audio?.nukeWarning();
+        this.audio?.underAttack(true);
         break;
       case 'nukeBlast':
         if (!drawn) {
@@ -491,16 +548,16 @@ export class Game {
           this.hud?.notice(`Your nuke hit: ${ev.kills} ${ev.kills === 1 ? 'kill' : 'kills'}, +${ev.minerals} minerals`, 'good');
           this.nukeRewards.push({ x: ev.x, y: ev.y, sum: 0, label: null });
         } else {
-          this.hud?.notice(`${this.playerName(ev.owner)} used a nuke!`, 'bad');
+          this.hud?.notice(`${this.playerName(ev.owner)} used a nuke!`, this.world.allied(ev.owner, me) ? 'info' : 'bad');
           this.pings.push({ x: ev.x, y: ev.y, age: 0, color: '#ff3030' });
         }
-        this.audio?.nukeBlast();
+        this.audio?.nukeBlast(this.onScreen(ev.x, ev.y));
         break;
       case 'gameOver':
         this.hud?.showEnd(ev.winner);
         break;
       case 'siege':
-        if (this.onScreen(ev.x, ev.y) && this.isVisibleAt(ev.x, ev.y)) this.audio?.transform(ev.deploy);
+        if (this.onScreen(ev.x, ev.y) && this.isVisibleAt(ev.x, ev.y)) this.audio?.transform(ev.deploy, this.spot(ev.x, ev.y));
         break;
       case 'spawn':
         if (my(ev.owner) && ev.type === UT.Howitzer && !this.toldDeploy) {
@@ -517,6 +574,27 @@ export class Game {
     }
   }
 
+  /** True while somebody with their own army is on the human's side to see a signal. */
+  get canSignal(): boolean {
+    const w = this.world;
+    return !this.scenario && w.players.some((p) => p.alive && w.allied(p.id, this.human) && !this.mine(p.id));
+  }
+
+  /** What a signal on this spot most likely means: attack what is hostile there, defend what belongs to the team. */
+  signalFor(x: number, y: number): SignalKind {
+    const w = this.world;
+    const s = w.signalTarget(this.human, x, y);
+    const foe = w.findEnemyUnit(this.human, x, y, SIGNAL.foe);
+    if (foe >= 0 && this.unitVisible(foe) && !(s && w.distToStruct(s, x, y) <= 0)) return 'attack';
+    return !s ? 'look' : w.allied(s.owner, this.human) ? 'defend' : 'attack';
+  }
+
+  /** Points the partner at a spot. */
+  signal(kind: SignalKind | 'auto', x: number, y: number): void {
+    this.act({ t: 'signal', player: this.human, kind: kind === 'auto' ? this.signalFor(x, y) : kind, x, y });
+    this.action('signal');
+  }
+
   /** Hands minerals to a partner. */
   sendMinerals(to: number): void {
     this.act({ t: 'give', player: this.human, to, amount: TRADE.step });
@@ -530,6 +608,16 @@ export class Game {
   onScreen(x: number, y: number): boolean {
     const b = this.cam.bounds(2);
     return x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
+  }
+
+  /** Where the player hears something at this place from, or null when it is off screen and `far` is 0. */
+  spot(x: number, y: number, far = 0): Spot {
+    const cam = this.cam;
+    const dx = Math.max(-1, Math.min(1, (cam.sx(x) / cam.w) * 2 - 1));
+    if (!this.onScreen(x, y)) return far > 0 ? { pan: dx * SPACE.pan, level: far } : null;
+    const dy = (cam.sy(y) / cam.h) * 2 - 1;
+    const zoom = Math.min(SPACE.zoomMax, Math.max(SPACE.zoomMin, (cam.zoom / cam.startZoom) ** SPACE.zoomPower));
+    return { pan: dx * SPACE.pan, level: zoom * (1 - (1 - SPACE.edge) * Math.min(1, Math.hypot(dx, dy))) };
   }
 
   // ------------------------------------------------------------------ visibility (fog hooks)
@@ -593,7 +681,7 @@ export class Game {
       return;
     }
     const structs = w.structures.filter((s) => s.alive && this.mine(s.owner) &&
-      s.x + s.half >= x0 && s.x - s.half <= x1 && s.y + s.half >= y0 && s.y - s.half <= y1);
+      s.x + s.look >= x0 && s.x - s.look <= x1 && s.y + s.look >= y0 && s.y - s.look <= y1);
     if (structs.length) {
       if (!add) this.clearSelection();
       this.selection.clear();
@@ -622,7 +710,7 @@ export class Game {
       const type = w.units[best].type;
       if (!add) this.clearSelection();
       if (double) {
-        const b = this.cam.bounds();
+        const b = this.cam.visible();
         for (let i = 0; i < w.unitHigh; i++) {
           const u = w.units[i];
           if (u.alive && u.inside < 0 && this.mine(u.owner) && u.type === type && u.x > b.x0 && u.x < b.x1 && u.y > b.y0 && u.y < b.y1) {
@@ -639,12 +727,12 @@ export class Game {
       this.hud?.onSelectionChange();
       return;
     }
-    const s = w.structures.find((s) => s.alive && Math.abs(s.x - x) <= s.half && Math.abs(s.y - y) <= s.half);
+    const s = w.structures.find((s) => s.alive && Math.abs(s.x - x) <= s.look && Math.abs(s.y - y) <= s.look);
     if (s && this.mine(s.owner)) {
       if (!add) this.clearSelection();
       this.selection.clear();
       if (double && s.type === ST.Bunker) this.selectBunkers();
-      else this.selStructs.add(s.id);
+      else if (!add || !this.selStructs.delete(s.id)) this.selStructs.add(s.id);
       this.audio?.select();
     } else if (!add) {
       this.action('emptyClick');
@@ -655,6 +743,7 @@ export class Game {
   }
 
   clearSelection(): void {
+    this.input.setMode({ kind: 'normal' }); // an order that waits for its target belongs to who was selected
     this.selection.clear();
     this.selStructs.clear();
     this.subgroup = null;
@@ -711,6 +800,7 @@ export class Game {
   nextSubgroup(): boolean {
     const types = [...new Set([...this.selection].map((id) => this.world.units[id].type))].sort((a, b) => b - a);
     if (types.length < 2) return false;
+    this.input.setMode({ kind: 'normal' });
     const at = this.subgroup === null ? -1 : types.indexOf(this.subgroup);
     this.subgroup = types[at + 1] ?? null;
     this.hud?.onSelectionChange();
@@ -757,9 +847,7 @@ export class Game {
       sy = home.y;
       n = 1;
     }
-    this.cam.x = sx / n;
-    this.cam.y = sy / n;
-    this.cam.clamp();
+    this.cam.look(sx / n, sy / n);
   }
 
   // ------------------------------------------------------------------ commands
@@ -769,21 +857,12 @@ export class Game {
     const w = this.world;
     const army = this.selectedArmy();
     const builders = this.selectedBuilders();
-    if (!army.length && !builders.length) {
-      const bunkers = [...this.selStructs].filter((id) => w.structures[id].type === ST.Bunker);
-      if (bunkers.length) {
-        this.act({ t: 'rally', player: this.human, x, y, bunkers, queue });
-        this.effects.marker(x, y, 'go');
-        this.action('rally');
-        this.audio?.order();
-      }
-      return;
-    }
+    if (!army.length && !builders.length) return this.commandRally(x, y, queue);
     const own = fromMinimap ? undefined : w.structures.find((s) => s.alive && s.built && this.mine(s.owner) && s.type === ST.Bunker &&
-      Math.abs(s.x - x) <= s.half && Math.abs(s.y - y) <= s.half);
+      Math.abs(s.x - x) <= s.look && Math.abs(s.y - y) <= s.look);
     if (army.length && own) {
       this.act({ t: 'garrison', player: this.human, units: army, bunker: own.id });
-      this.effects.marker(own.x, own.y, 'go', own.half);
+      this.effects.marker(own.x, own.y, 'go', own.look);
       this.action('garrison');
       this.audio?.order();
     } else if (army.length) {
@@ -795,22 +874,23 @@ export class Game {
           targeted = { x: w.units[e].x, y: w.units[e].y, size: w.units[e].radius };
         } else {
           const s = w.structures.find((s) => s.alive && !w.allied(s.owner, this.human) &&
-            Math.abs(s.x - x) <= s.half && Math.abs(s.y - y) <= s.half && this.structVisibility(s.id) > 0);
+            Math.abs(s.x - x) <= s.look && Math.abs(s.y - y) <= s.look && this.structVisibility(s.id) > 0);
           if (s) {
             this.act({ t: 'attack', player: this.human, units: army, target: s.id, isStruct: true });
-            targeted = { x: s.x, y: s.y, size: s.half };
+            targeted = { x: s.x, y: s.y, size: s.look };
             this.focusFire(s);
           }
         }
       }
       if (targeted) {
         this.effects.marker(targeted.x, targeted.y, 'attack', targeted.size);
+        this.audio?.order(true);
       } else {
         this.act({ t: 'move', player: this.human, units: army, x, y, attack: false, queue });
         this.effects.marker(x, y, 'go');
         this.action('move');
+        this.audio?.order();
       }
-      this.audio?.order();
     }
     if (builders.length) {
       this.builderSmart(builders, x, y, queue);
@@ -820,15 +900,64 @@ export class Game {
 
   /** Builder right-click behaviour (repair / resume construction / move). */
   builderSmart(builders: number[], x: number, y: number, queue = false): void {
-    const w = this.world;
-    const s = w.structures.find((s) => s.alive && this.mine(s.owner) &&
-      Math.abs(s.x - x) <= s.half + 0.5 && Math.abs(s.y - y) <= s.half + 0.5);
-    if (s && (!s.built || s.hp < s.maxHp)) {
+    const gun = this.repairableGun(x, y);
+    const s = this.repairable(x, y);
+    if (gun) {
+      for (const b of builders) this.act({ t: 'repairUnit', player: this.human, builder: b, unit: gun.id });
+    } else if (s) {
       for (const b of builders) this.act({ t: 'repair', player: this.human, builder: b, struct: s.id });
     } else {
       this.act({ t: 'move', player: this.human, units: builders, x, y, attack: false, queue });
     }
     this.audio?.order();
+  }
+
+  /** Move + left-click: everyone selected goes exactly there, whatever stands on that spot. */
+  commandMove(x: number, y: number, queue = false): void {
+    const units = [...this.selection];
+    if (!units.length) return;
+    this.act({ t: 'move', player: this.human, units, x, y, attack: false, queue });
+    this.effects.marker(x, y, 'go');
+    this.audio?.order();
+    this.action('move');
+  }
+
+  /** Where the selected bunkers send their new soldiers. */
+  commandRally(x: number, y: number, queue = false): void {
+    const bunkers = this.selectedBunkers();
+    if (!bunkers.length) return;
+    this.act({ t: 'rally', player: this.human, x, y, bunkers, queue });
+    this.effects.marker(x, y, 'go');
+    this.audio?.order();
+    this.action('rally');
+  }
+
+  /** Repair + left-click on a building. */
+  commandRepair(x: number, y: number): boolean {
+    const gun = this.repairableGun(x, y);
+    const s = this.repairable(x, y);
+    if (!s && !gun) {
+      this.hud?.notice('Click a damaged or unfinished building, or a damaged Howitzer', 'warn');
+      this.audio?.error();
+      return false;
+    }
+    this.builderSmart(this.selectedBuilders(), x, y);
+    if (gun) this.effects.marker(gun.x, gun.y, 'go', gun.radius);
+    else if (s) this.effects.marker(s.x, s.y, 'go', s.look);
+    return true;
+  }
+
+  /** The building at this spot that a Builder of the player could work on. */
+  private repairable(x: number, y: number): Structure | undefined {
+    const w = this.world;
+    return w.structures.find((s) => s.alive && (this.mine(s.owner) || w.mayRepair(this.human, s)) && (!s.built || s.hp < s.maxHp) &&
+      Math.abs(s.x - x) <= s.look + 0.5 && Math.abs(s.y - y) <= s.look + 0.5);
+  }
+
+  /** The damaged Howitzer at this spot that a Builder of the player could work on. */
+  private repairableGun(x: number, y: number): Unit | undefined {
+    const w = this.world;
+    return w.units.find((u) => w.mayRepairUnit(this.human, u) && u.hp < w.maxHp(u.owner, u.type, u.elite) && Math.hypot(u.x - x, u.y - y) <= u.radius + 0.5);
   }
 
   commandPatrol(x: number, y: number, queue = false): void {
@@ -870,7 +999,7 @@ export class Game {
     if (!army.length) return;
     this.act({ t: 'move', player: this.human, units: army, x, y, attack: true, queue });
     this.effects.marker(x, y, 'attack');
-    this.audio?.order();
+    this.audio?.order(true);
     this.action('attack');
   }
 
@@ -883,16 +1012,16 @@ export class Game {
     if (e >= 0 && this.unitVisible(e)) {
       this.act({ t: 'attack', player: this.human, units: army, target: e, isStruct: false });
       this.effects.marker(w.units[e].x, w.units[e].y, 'attack', w.units[e].radius);
-      this.audio?.order();
+      this.audio?.order(true);
       this.action('attack');
       return;
     }
     const s = w.structures.find((s) => s.alive && !w.allied(s.owner, this.human) &&
-      Math.abs(s.x - x) <= s.half && Math.abs(s.y - y) <= s.half && this.structVisibility(s.id) > 0);
+      Math.abs(s.x - x) <= s.look && Math.abs(s.y - y) <= s.look && this.structVisibility(s.id) > 0);
     if (s) {
       this.act({ t: 'attack', player: this.human, units: army, target: s.id, isStruct: true });
-      this.effects.marker(s.x, s.y, 'attack', s.half);
-      this.audio?.order();
+      this.effects.marker(s.x, s.y, 'attack', s.look);
+      this.audio?.order(true);
       this.action('attack');
       this.focusFire(s);
       return;
@@ -909,7 +1038,9 @@ export class Game {
   /** Stop, or stand still with `hold`. */
   commandStop(hold = false): void {
     const ids = [...this.selection];
-    if (ids.length) this.act({ t: 'stop', player: this.human, units: ids, hold });
+    if (!ids.length) return;
+    this.act({ t: 'stop', player: this.human, units: ids, hold });
+    this.audio?.order();
   }
 
   selectedHowitzers(): number[] {
@@ -1008,6 +1139,7 @@ export class Game {
       nukes: w.nukes.map((n) => ({ x: n.x, y: n.y, frac: 0 })),
       rallies: w.structures.filter((s) => s.alive && this.mine(s.owner) && s.rallyX >= 0).map((s) => ({ x: s.rallyX, y: s.rallyY })),
       pings: this.pings,
+      signals: this.signals.list,
     };
     this.minimap.draw(w, this.cam, view, r.time);
   }

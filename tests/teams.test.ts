@@ -126,6 +126,22 @@ describe('2v2v2v2', () => {
     expect(w.allied(w.winner, 0) && w.allied(w.winner, 1)).toBe(true);
   });
 
+  it('when the last bunkers fall in the same moment, the one that falls last wins', () => {
+    for (const order of [[0, 1, 6, 7], [6, 1, 7, 0], [7, 6, 0, 1]]) {
+      const w = make();
+      for (const p of [2, 3, 4, 5]) w.destroyStruct(bunkerOf(w, p), 0);
+      run(w, 1);
+      expect(w.winner).toBe(-1);
+      for (const p of order) w.destroyStruct(bunkerOf(w, p), -1);
+      const overs = () => w.events.filter((e) => e.t === 'gameOver').length;
+      run(w, 1);
+      expect(w.allied(w.winner, order[3])).toBe(true);
+      run(w, 20);
+      expect(overs()).toBeLessThanOrEqual(1);
+      expect(w.allied(w.winner, order[3])).toBe(true);
+    }
+  });
+
   it('computer partners never target each other', () => {
     const w = make();
     const ais = w.players.map((p) => new AIController(p.id, 'normal'));

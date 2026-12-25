@@ -33,7 +33,7 @@ class Player {
     this.table.room.receive(this.link, JSON.stringify(m), this.table.now);
   }
   join(extra: Partial<ClientMessage & { t: 'join' }> = {}): this {
-    this.say({ t: 'join', v: '1', token: this.token, name: this.name, ...extra });
+    this.say({ t: 'join', v: '1', made: 1, token: this.token, name: this.name, ...extra });
     return this;
   }
   hear(m: ServerMessage): void {
@@ -123,7 +123,24 @@ describe('lobby', () => {
     expect(new Player(table, 'fifth').join().got.at(-1)).toEqual({ t: 'error', why: 'full' });
     people[0].say({ t: 'start' });
     expect(new Player(table, 'late').join().got.at(-1)).toEqual({ t: 'error', why: 'started' });
-    expect(new Player(table, 'old').join({ v: '0' }).got.at(-1)).toEqual({ t: 'error', why: 'version' });
+    expect(new Player(table, 'old').join({ v: '0' }).got.at(-1)).toEqual({ t: 'error', why: 'updated' });
+  });
+
+  it('moves a lobby to the newest version of the game, and everybody keeps their seat', () => {
+    const { table, people: [a, b] } = lobbyOf(2);
+    b.say({ t: 'seat', seat: 5 });
+    expect(new Player(table, 'old').join({ v: '0', made: 0 }).got.at(-1)).toEqual({ t: 'error', why: 'version' });
+    expect([a.closed, b.closed]).toEqual([false, false]);
+    const c = new Player(table, 'new').join({ v: '2', made: 2 });
+    for (const p of [a, b]) {
+      expect(p.got.at(-1)).toEqual({ t: 'error', why: 'version' });
+      expect(p.closed).toBe(true);
+    }
+    table.run(5);
+    const again = [a, b].map((p) => new Player(table, p.name, p.token).join({ v: '2', made: 2 }));
+    expect(c.lobby.players.map((p) => [p.name, p.seat, p.online])).toEqual([['P0', 0, true], ['P1', 5, true], ['new', 1, true]]);
+    again[0].say({ t: 'start' }); // still the host
+    expect(c.lobby.phase).toBe('match');
   });
 
   it('passes the host on when the host leaves', () => {
@@ -157,6 +174,25 @@ describe('online match', () => {
     // b claimed to be player 0; the order counts for b's own seat
     expect(a.sim!.world.players[0].level('weapons')).toBe(0);
     expect(a.sim!.world.structures.find((s) => s.owner === 2 && s.type === ST.Bunker)!.rallyX).toBe(90);
+  });
+
+  it('carries signals: a computer partner answers a person, the same in every browser', () => {
+    const { table, people: [a, b] } = lobbyOf(2);
+    b.say({ t: 'seat', seat: 2 }); // so both of them have a computer on their side
+    a.say({ t: 'start' });
+    for (const p of [a, b]) p.say({ t: 'ready' });
+    let n = 0;
+    table.run(20, () => {
+      a.play();
+      b.play();
+      if (n++ === 60) a.order({ t: 'signal', player: 5, kind: 'defend', x: 60, y: 60 });
+    });
+    const heard = a.sim!.world.signals;
+    expect(heard[0]).toMatchObject({ from: 0, kind: 'defend' }); // from the sender's seat, whatever it claimed
+    expect(heard.some((s) => s.from === 1)).toBe(true);
+    expect(b.sim!.world.signals).toEqual(heard);
+    expect(a.sums.size).toBeGreaterThan(4);
+    expect([...b.sums]).toEqual([...a.sums]);
   });
 
   it('covers for a dropped player with a computer, and gives the seat back after a replay', () => {
@@ -391,6 +427,7 @@ describe('what comes in from the network', () => {
       { t: 'move', units: [-1], x: 1, y: 6, attack: true }, { t: 'move', units: 'all', x: 1, y: 6, attack: true },
       { t: 'give', to: 1, amount: -50 }, { t: 'give', to: 1, amount: 0.5 }, { t: 'upgrade', id: '__proto__' },
       { t: 'build', builder: 1, struct: 99, x: 1, y: 1 }, { t: 'structOrder', struct: 1, order: 'win' }, { t: 'rally', x: 1e300, y: 0 },
+      { t: 'signal', kind: 'win', x: 1, y: 1 }, { t: 'signal', x: 1, y: 1 }, { t: 'signal', kind: 'look', x: '1', y: 1 },
     ]) expect(checkOrder(bad, 0), JSON.stringify(bad)).toBeNull();
   });
 
@@ -405,6 +442,7 @@ describe('what comes in from the network', () => {
         { t: 'stim', units: junk }, { t: 'garrison', units: junk, bunker: i }, { t: 'unload', bunkers: junk }, { t: 'rally', x: i, y: i, bunkers: junk },
         ...[0, 1, 2, 3, 4, 5].map((struct) => ({ t: 'build', builder: i, struct, x: i, y: i })), { t: 'repair', builder: i, struct: i }, { t: 'extraBuilder', builder: i },
         { t: 'nuke', x: i, y: i }, { t: 'cancelStruct', struct: i }, { t: 'structOrder', struct: i, order: 'elite' }, { t: 'autoBuy', id: 'weapons', on: true },
+        ...['look', 'attack', 'defend', 'going', 'retreat'].map((kind) => ({ t: 'signal', kind, x: -i, y: i })),
       ]) {
         const o = checkOrder(raw, i % 8);
         if (o) orders.push(o);

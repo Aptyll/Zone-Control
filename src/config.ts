@@ -95,7 +95,7 @@ export const UNIT_STATS: UnitStats[] = [
     blurb: 'Slow and armored. Strong against Brutes and buildings.',
   },
   {
-    name: 'Sniper', plural: 'Snipers', hp: 325, cls: 'none', damage: 50, bonusLight: 0, bonusArmored: 10, shots: 1,
+    name: 'Sniper', plural: 'Snipers', hp: 325, cls: 'none', damage: 50, bonusLight: 10, bonusArmored: 10, shots: 1,
     range: 5.2 * U, speed: 2.25 * U, cooldown: 1.5, radius: 0.375 * U, bounty: 15, supply: 1, armor: 0, sight: 11 * U,
     projectileSpeed: 160, splash: 0,
     blurb: 'The best infantry: longest range and no weakness.',
@@ -157,8 +157,8 @@ export const STIM = { hpCost: 70, boost: 1.3, duration: 8 };
  * hurt friend and foe and wreck buildings.
  */
 export const SIEGE = {
-  deployTime: 2.6,
-  packTime: 2.0,
+  deployTime: 4,
+  packTime: 3.5,
   hullTurnRate: 2.6, // radians per second
   minTurnSpeed: 0.12, // share of full speed kept while the hull still has to swing around
   turretX: -0.42, // turret pivot along the hull axis, world units (matches the model)
@@ -200,6 +200,8 @@ export interface StructStats {
   size: number; // square footprint edge length
   cost: number;
   buildTime: number;
+  repairTime: number; // seconds one builder needs to repair it from nothing
+  look?: number; // drawn and clicked at this width when it stands on less ground than it seems to
   armor: number;
   sight: number;
   bounty: number;
@@ -208,24 +210,24 @@ export interface StructStats {
 }
 
 export const STRUCT_STATS: StructStats[] = [
-  { name: 'Bunker', hp: 50000, size: 3 * U, cost: 1000, buildTime: 60, armor: 0, sight: 10 * U, bounty: 500, hotkey: 'Z',
+  { name: 'Bunker', hp: 50000, size: 3 * U, cost: 1000, buildTime: 60, repairTime: 100, armor: 0, sight: 10 * U, bounty: 500, hotkey: 'Z',
     blurb: 'Makes a free unit every 2 seconds, forever. The tile it stands on decides which. +5 supply. One per tile.' },
-  { name: 'Supply Cache', hp: 20000, size: 2.5 * U, cost: 350, buildTime: 20, armor: 0, sight: 10 * U, bounty: 150, hotkey: 'X',
+  { name: 'Supply Cache', hp: 20000, size: 2.5 * U, cost: 350, buildTime: 20, repairTime: 40, armor: 0, sight: 9 * U, bounty: 150, hotkey: 'X',
     blurb: '+5 supply. Can be upgraded for 5 more. Needs 2 bunkers.' },
-  { name: 'Sensor Tower', hp: 10000, size: 1 * U, cost: 125, buildTime: 15, armor: 0, sight: 12 * U, bounty: 50, hotkey: 'C',
+  { name: 'Sensor Tower', hp: 10000, size: 1 * U, cost: 125, buildTime: 15, repairTime: 20, armor: 0, sight: 12 * U, bounty: 50, hotkey: 'C',
     blurb: 'Shows enemy units through fog, two tiles around.' },
-  { name: 'Shield Tower', hp: 10000, size: 2 * U, cost: 125, buildTime: 15, armor: 0, sight: 9 * U, bounty: 50, hotkey: 'V',
-    blurb: 'Every shot at allies near it does 6 less damage.' },
-  { name: 'Sentry Turret', hp: 7000, size: 2 * U, cost: 225, buildTime: 0, armor: 0, sight: 9 * U, bounty: 100, hotkey: 'B',
+  { name: 'Shield Tower', hp: 10000, size: 1 * U, look: 2 * U, cost: 125, buildTime: 15, repairTime: 20, armor: 0, sight: 9 * U, bounty: 50, hotkey: 'V',
+    blurb: 'Every shot at soldiers near it does 6 less damage. Does not cover buildings.' },
+  { name: 'Sentry Turret', hp: 7000, size: 0.75 * U, look: 2 * U, cost: 225, buildTime: 0, repairTime: 20, armor: 0, sight: 9 * U, bounty: 100, hotkey: 'B',
     blurb: 'Drops in at once, shoots very fast, and burns out after a minute.' },
-  { name: 'Howitzer', hp: 25000, size: 2 * U, cost: 1500, buildTime: 90, armor: 0, sight: 9 * U, bounty: 750, hotkey: 'G',
+  { name: 'Howitzer', hp: 25000, size: 2 * U, cost: 1500, buildTime: 90, repairTime: 70, armor: 0, sight: 9 * U, bounty: 750, hotkey: 'G',
     blurb: 'A giant gun that wrecks bunkers from far away. Needs an elite bunker. One at a time, plus one per expanded supply cache.' },
 ];
 
 /** Upgrades and orders on finished buildings. */
 export const STRUCT_ORDERS = {
   /** Elite bunker: makes the elite version of its tile's unit. */
-  elite: { cost: 1500, time: 30, hp: 55000, armor: 5, bounty: 650, needBunkers: 2 },
+  elite: { cost: 1500, time: 30, hp: 55000, armor: 5, bounty: 650, needBunkers: 2, repairTime: 110 },
   /** A retired bunker stops making units and gives more supply. */
   retire: { cost: 550, time: 3, supply: 5 },
   unretire: { cost: 500, time: 0 },
@@ -245,11 +247,21 @@ export const TURRET = {
 /** Infantry inside a bunker shoot out of it and cannot be hit. */
 export const GARRISON = { capacity: 4, rangeBonus: 1 * U };
 
+/**
+ * The switch for experienced players. Until it is on, supply caches and elite bunkers need two bunkers, and one tile
+ * next to the start is kept free for a Howitzer. It turns itself on for teams that are far behind late in the match.
+ */
+export const EXPERT = {
+  afterMatches: 5, // players with this many matches behind them start with it on
+  helpFrom: 900, // seconds; from here on it is turned on for a team with too few bunkers...
+  helpEvery: 300, // ...checked this often...
+  helpBelow: 2, // ...when it has fewer than this many per player
+};
+
 export const BUILD = {
   structGap: 2, // min empty gap between structures, wide enough to walk through
   buildRange: 2.5, // builder must be this close to the footprint edge
-  /** Seconds one builder needs to repair a building from nothing, and the share of its price that costs. */
-  bunkerRepairTime: 100,
+  /** The share of a building's price that a full repair costs. Repair times are with the buildings. */
   repairCostShare: 0.25,
   autoRepairRadius: 5 * U,
   constructionStartHpFrac: 0.1,
@@ -294,6 +306,8 @@ export const SIGHT_BLOCK = { half: 9.5 * U, width: 1 * U };
 export const NUKE = {
   start: 1, // everyone starts with one
   cost: 3500,
+  armTime: 60, // seconds until a bought one is ready
+  max: 1, // nobody holds more than this, the one on its way included
   castRange: 12 * U, // how close the builder has to be
   warning: 0, // seconds between the order and the blast; none, like the original (Noah, D32)
   damage: 5000,
@@ -383,6 +397,8 @@ export interface AIParams {
   thinkInterval: number; // seconds between decisions
   retreatRatio: number; // retreat when local army value < ratio * enemy value
   attackArmyMin: number; // minimum army size before pushing out
+  attackWave: number; // sends only this many soldiers on an attack, the rest stay home; 0 = everyone
+  wavePause: number; // seconds between two such waves
   upgradeShare: number; // share of income that goes to upgrades while saving for a bunker
   nukeFrom: number; // game seconds before the first nuke, unless a bunker is about to fall
   nukeMinValue: number; // minimum enemy value (in Troopers) in a clump to nuke
@@ -391,11 +407,15 @@ export interface AIParams {
   useTowers: boolean;
   buyNukes: boolean;
   useStim: boolean;
+  maxBunkers: number; // builds no more than this many at a time
+  spendDelay: number; // seconds after a purchase before it looks at its money again
+  saveHurt: number; // soldiers under this share of their health step back behind the others; 0 = never
+  focusFire: number; // soldiers sent at one weak enemy at a time; 0 = never
   garrison: boolean; // keeps soldiers inside its bunkers, where they shoot out and cannot be hit
   reactionDelay: number; // seconds of hesitation before reacting to threats
-  graceSeconds: number; // no attacks on the human before this time (D9)
+  graceSeconds: number; // no attacks on a human's bunkers, or on a human's partner, before this time (D9)
   gatherDistance: number; // how far toward the center the army waits before attacking
-  contestCenter: number; // how close to the center a full army goes to fight for it
+  contestCenter: number; // how close to the center a full army goes to fight for it; 0 = it does not
   reachBase: number; // enemy bunkers farther than this from all our bunkers are not attacked...
   reachPerMinute: number; // ...but the reach grows every minute so games always end
 }
@@ -417,6 +437,14 @@ export const AI_DEFEND = {
   fightMin: 4,
   /** With this many soldiers of our own, go along when a partner attacks a bunker, whatever the plan was. */
   followMin: 15,
+};
+
+/** How a computer player handles soldiers one by one, when its level does that (`saveHurt`, `focusFire`). */
+export const AI_MICRO = {
+  dangerRange: 25,
+  stepBack: 14,
+  restSeconds: 4,
+  focusGroups: 4, // groups given a target per decision
 };
 
 /** Army value is counted in Troopers: 1 is a healthy basic Trooper. Shared radii for local fights, in world units. */
@@ -449,15 +477,53 @@ export const AI_SHARE = {
   richEvery: 60,
 };
 
+/** How a computer player works with a person on its team: it follows their signals and says what it is up to (src/sim/partner.ts). */
+export const AI_PARTNER = {
+  answerAfter: 0.4, // seconds between a signal and the answer
+  stale: 10, // signals older than this are not answered any more
+  /** An attack is given up after `attackFor` seconds. A place to defend or look at is reached within `travelFor`, or forgotten. */
+  attackFor: 150,
+  travelFor: 90,
+  /** Once there, the army stays this long, and longer while enemies are around. */
+  defendFor: 35,
+  lookFor: 12,
+  calm: 12,
+  /** The army is there once this share of its soldiers is this close. */
+  thereShare: 0.5,
+  thereRadius: 24,
+  /** With fewer soldiers than this it does not attack alone. It joins a partner's attack with any number. */
+  minArmy: 10,
+  /**
+   * Two armies side by side beat two that arrive one after the other. While the partner's army is on the way to the same
+   * target, it joins that army first if it is further than `meetGap` away, for up to `meetFor` seconds, unless the
+   * partner is already `meetBefore` from the target.
+   */
+  meetGap: 14,
+  meetFor: 30,
+  meetBefore: 42,
+  /** On an attack the partner asked for, it only turns back at this share of the strength that normally makes it retreat. */
+  loyalty: 0.6,
+  /** Asked to pull back, it goes home for this long and starts no attack for that long. */
+  pullBack: 6,
+  restAfter: 30,
+  /** Its own signals: the shortest time between any two, and between two of a kind. */
+  talkGap: 8,
+  sayAgain: { look: 60, attack: 75, defend: 60, going: 45, retreat: 30 },
+  /** It asks for help when the attackers are worth this many times its own army. */
+  helpAt: 0.9,
+  /** No announcement for an attack on something this close: the fight is already on. */
+  announceFrom: 40,
+};
+
 export const AI: Record<Difficulty, AIParams> = {
-  easy: { thinkInterval: 2.5, retreatRatio: 0.4, attackArmyMin: 25, upgradeShare: 0.25, nukeFrom: 900, nukeMinValue: 25,
-    crystalGrabbers: 1, useHowitzers: false, useTowers: false, buyNukes: false, useStim: false, garrison: false,
-    reactionDelay: 3, graceSeconds: 180, gatherDistance: 40, contestCenter: 20, reachBase: 45, reachPerMinute: 2.5 },
-  normal: { thinkInterval: 1.2, retreatRatio: 0.6, attackArmyMin: 35, upgradeShare: 0.45, nukeFrom: 600, nukeMinValue: 20,
-    crystalGrabbers: 2, useHowitzers: true, useTowers: true, buyNukes: true, useStim: true, garrison: false,
+  easy: { thinkInterval: 2.5, retreatRatio: 0.4, attackArmyMin: 25, attackWave: 18, wavePause: 60, upgradeShare: 0.25, nukeFrom: 900, nukeMinValue: 25,
+    crystalGrabbers: 1, useHowitzers: false, useTowers: false, buyNukes: false, useStim: false, garrison: false, maxBunkers: 3, spendDelay: 30, saveHurt: 0, focusFire: 0,
+    reactionDelay: 3, graceSeconds: 600, gatherDistance: 40, contestCenter: 0, reachBase: 45, reachPerMinute: 2.5 },
+  normal: { thinkInterval: 1.2, retreatRatio: 0.6, attackArmyMin: 35, attackWave: 0, wavePause: 0, upgradeShare: 0.45, nukeFrom: 600, nukeMinValue: 20,
+    crystalGrabbers: 2, useHowitzers: true, useTowers: true, buyNukes: true, useStim: true, garrison: false, maxBunkers: 99, spendDelay: 0, saveHurt: 0, focusFire: 0,
     reactionDelay: 1, graceSeconds: 0, gatherDistance: 55, contestCenter: 3, reachBase: 50, reachPerMinute: 3 },
-  hard: { thinkInterval: 0.6, retreatRatio: 0.6, attackArmyMin: 38, upgradeShare: 0.45, nukeFrom: 480, nukeMinValue: 18,
-    crystalGrabbers: 3, useHowitzers: true, useTowers: true, buyNukes: true, useStim: true, garrison: true,
+  hard: { thinkInterval: 0.6, retreatRatio: 0.6, attackArmyMin: 38, attackWave: 0, wavePause: 0, upgradeShare: 0.45, nukeFrom: 480, nukeMinValue: 18,
+    crystalGrabbers: 3, useHowitzers: true, useTowers: true, buyNukes: true, useStim: true, garrison: true, maxBunkers: 99, spendDelay: 0, saveHurt: 0.4, focusFire: 10,
     reactionDelay: 0, graceSeconds: 0, gatherDistance: 60, contestCenter: 3, reachBase: 55, reachPerMinute: 3.5 },
 };
 
@@ -497,6 +563,15 @@ export const MODES: Record<Mode, ModeDef> = {
 /** Minerals can be handed to a partner in steps of `step`, from `opensAt` game seconds on. */
 export const TRADE = { step: 250, opensAt: 480 };
 
+/** Signals partners give each other on the map, like StarCraft II's pings. Distances are world units, times game seconds. */
+export const SIGNAL = {
+  burst: 4, // at most this many from one player...
+  per: 8, // ...in this long
+  snap: TILE / 2, // a signal this close to a building's wall is about that building
+  foe: 4, // a click this close to an enemy soldier means attack
+  keep: 60, // the match remembers a signal this long
+};
+
 export const MAX_PLAYERS = 8;
 
 export const LIMITS = {
@@ -529,10 +604,13 @@ export const TIPS = {
   gap: 2.5, // real seconds without a tip between two tips
   goalAt: 6, // the reminder where the enemies are
   partnerAt: 25,
+  menuAt: 40, // where the settings and the sound are, when nothing else needs saying
   rallyAt: 100,
   /** Suggest saving for a bunker after this many upgrade levels, or later anyway. */
-  saveAfterLevels: 5,
+  saveAfterLevels: 3,
   saveAt: 240,
+  /** Advise to wait for more soldiers while the army is smaller than this share of the supply limit. */
+  gatherBelow: 0.6,
   /** An enemy crowd worth a nuke: this many visible soldiers this close together, not before `nukeFrom`. */
   nukeFrom: 60,
   nukeCrowd: 18,
@@ -562,7 +640,8 @@ export const COACH = {
   fullShare: 0.8, // soldiers at the fight, against the supply limit: more than this counts as a full army
   upgradeGap: 3,
   quietSeconds: 40,
-  stuckAfter: 2, // this many lost fights in one match, and the tips suggest a different plan
+  stuckAfter: 2, // this many armies gone without an enemy bunker falling, and the tips suggest a different plan
+  wipeShare: 0.7, // an army that lost this much is gone, also when it took as many enemies with it
   fewUpgrades: 5,
 };
 
@@ -578,6 +657,21 @@ export const HISTORY = {
   keepDetails: 100, // the newest matches also keep their graph and scoreboard, about 10 KB each
 };
 
+// ---------------- Collection ----------------
+
+/** How skins and profile pictures are earned (src/collection). They only change looks. Times are real, not game, minutes. */
+export const COLLECTION = {
+  pointsPerMinute: 10,
+  maxMinutes: 45, // a longer match does not pay more
+  minMinutes: 2, // a shorter one pays nothing
+  win: 100, // on top of the time
+  tutorial: 100, // once, for finishing it: exactly the first level, so a new player opens a crate right away
+  levels: [100, 150, 200, 250, 300], // points from each level to the next; the last one repeats. Every level gives a crate
+  choices: 3, // items in a crate, of which the player takes one
+  /** How likely an item is to be in a crate, next to the others. */
+  chance: { common: 6, rare: 3, legendary: 1 },
+};
+
 // ---------------- Tutorial ----------------
 // The guided first match (src/tutorial). Positions are world units on the 8x8 tile map (25 units per tile);
 // the human always starts on tile (1, 7), bottom left.
@@ -590,7 +684,7 @@ export const TUTORIAL = {
   crystalSpot: [37.5, 112.5] as const, // a blue crystal for the camera lesson: off screen, so the player has to look for it
   lookDistance: 6, // how far the player has to move the camera themselves in that lesson, in world units
   goalSeconds: 10, // the opening "this is the goal" card moves on by itself after this
-  buildSpot: [37.5, 162.5] as const, // suggested bunker spot: center of the second-ring tile above home
+  buildSpot: [62.5, 162.5] as const, // suggested bunker spot: a second-ring tile near home. The one above home is kept free for a Howitzer
   enemyBunker: [87.5, 137.5] as const, // the training bunker (a tile center) destroyed in the last step
   enemyBunkerHp: 6000, // low so the final push is quick
   defenders: 9, // Troopers guarding the training bunker in the last step
@@ -603,6 +697,27 @@ export const TUTORIAL = {
   buildSpeed: 6, // training buildings go up this many times faster
   minZoom: 9, // the camera zooms out this far at most to show the army and the next target together
   successPause: 1.3, // seconds the "done" state shows before the next step
+};
+
+// ---------------- Mouse, keys and camera ----------------
+// Real seconds and screen pixels. Guide: docs/design/controls.md.
+
+export const CONTROLS = {
+  doubleTap: 0.35, // seconds between two presses of a group's key that also show where the group is
+  dragStart: 6, // how far the mouse moves before a click becomes a box
+  /**
+   * Zoom is pixels per world unit. `start` and `max` are for a window `window` pixels high and grow with it, up to
+   * `grow` times. `step` is one notch of the wheel, `keys` how many notches a second a held key gives, and `glide` how
+   * softly it gets there (seconds for two thirds of the way).
+   */
+  zoom: { start: 14, min: 5, max: 32, window: 720, grow: 2.2, step: 1.15, keys: 9, glide: 0.055 },
+  pan: 0.7, // widths of the window per second, so every screen crosses the board equally fast
+  /**
+   * How close to the window's edge the mouse scrolls. A mouse that leaves through an edge cannot be followed, so the
+   * camera rolls on for `coast` seconds and slows down over the last `fade`.
+   */
+  edge: { window: 14, fullscreen: 3, coast: 0.8, fade: 0.4 },
+  beyond: 0.2, // share of the view that may lie beyond the edge of the board
 };
 
 // ---------------- Online: rating, queue, fair play ----------------

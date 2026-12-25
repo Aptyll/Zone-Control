@@ -64,6 +64,39 @@ describe('why a fight was lost', () => {
     expect(text).not.toMatch(/until your army is full/);
   });
 
+  it('explains an army that is gone after an even fight', () => {
+    const w = make();
+    const ours = squad(w, 0, 14, 70, 100);
+    const theirs = squad(w, 2, 14, 74, 106);
+    expect(report(w, () => ours.forEach((u, i) => { w.killUnit(u, 2); w.killUnit(theirs[i], 0); }))).toContain('took 1');
+  });
+
+  it('counts lost armies in a row, but not nukes, and starts over when an enemy bunker falls', () => {
+    const w = make();
+    const f = new FightWatch(0, name);
+    const lose = (nuke: boolean) => {
+      const mine = squad(w, 0, 14, 70, 100);
+      squad(w, 2, 40, 74, 108);
+      see(w);
+      w.events.length = 0;
+      if (nuke) w.detonate(4, 75, 102);
+      else mine.forEach((u) => w.killUnit(u, 2));
+      for (const e of w.events) f.onEvent(e, w);
+      w.events.length = 0;
+      for (let i = 0; i < 200; i++) { f.update(w); w.tick++; }
+    };
+    lose(false);
+    lose(false);
+    expect(f.setbacks).toBe(2);
+    lose(true);
+    expect(f.setbacks).toBe(2);
+    // blown up by its owner: nobody's success, and no killer to look up
+    f.onEvent({ t: 'structDeath', x: 0, y: 0, owner: 2, type: ST.Bunker, killer: -1 } as Parameters<FightWatch['onEvent']>[0], w);
+    expect(f.setbacks).toBe(2);
+    f.onEvent({ t: 'structDeath', x: 0, y: 0, owner: 2, type: ST.Bunker, killer: 1 } as Parameters<FightWatch['onEvent']>[0], w);
+    expect(f.setbacks).toBe(0);
+  });
+
   it('notices being outnumbered, and counts only enemies in view', () => {
     const w = make();
     const mine = squad(w, 0, 14, 70, 100);
@@ -76,7 +109,7 @@ describe('why a fight was lost', () => {
     const mine = squad(w, 0, 14, 70, 100);
     expect(report(w, () => mine.slice(0, COACH.minLosses - 1).forEach((u) => w.killUnit(u, 2)))).toBeNull();
     const v = make();
-    const ours = squad(v, 0, 14, 70, 100);
+    const ours = squad(v, 0, 20, 70, 100);
     const theirs = squad(v, 2, 14, 74, 106);
     expect(report(v, () => ours.slice(0, 12).forEach((u, i) => { v.killUnit(u, 2); v.killUnit(theirs[i], 0); }))).toBeNull();
   });
@@ -142,6 +175,20 @@ describe('tips', () => {
     eye.x = eye.y = 30;
     expect(def.ready(c)).toBe(true);
     eye.x = 95; eye.y = 97;
+    expect(def.ready(c)).toBe(false);
+  });
+
+  it('suggests calling the partner once an enemy bunker is known and the army is big enough', () => {
+    const w = make();
+    const def = TIP_LIST.find((d) => d.id === 'signal')!;
+    const c = { w, me: 0, host: { human: 0, name, selected: () => 0 }, did: () => false, just: () => false, loss: null, losses: 0 };
+    const foe = w.structures.find((s) => s.owner === 6 && s.type === ST.Bunker)!;
+    squad(w, 0, 40, foe.x - 14, foe.y - 14);
+    expect(def.ready(c)).toBe(false); // nobody has looked yet
+    for (let i = 0; i < 20; i++) w.step();
+    expect(def.ready(c)).toBe(true);
+    expect(def.text(c)).toContain('Aqua');
+    w.players[1].alive = false;
     expect(def.ready(c)).toBe(false);
   });
 

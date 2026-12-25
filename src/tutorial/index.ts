@@ -183,10 +183,7 @@ export class TutorialScenario implements Scenario {
   }
 
   private exit(): void {
-    const g = this.game;
-    g.endScenario();
-    g.playing = false;
-    g.hud?.showStart();
+    this.game.hud?.showStart();
   }
 
   private playRealMatch(): void {
@@ -201,8 +198,9 @@ export class TutorialScenario implements Scenario {
   }
 }
 
+export const tutorialRuns = (game: Game): boolean => game.scenario instanceof TutorialScenario;
+
 /** Starts the tutorial match. */
 export function startTutorial(game: Game): void {
-  game.hud?.hideOverlay();
   game.restart({ difficulty: 'easy' }, new TutorialScenario(game));
 }
