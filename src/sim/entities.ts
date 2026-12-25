@@ -87,7 +87,10 @@ export class Unit {
   legX = 0;
   legY = 0;
   nextLook = 0; // tick
-  /** Where it was up to a second ago, to notice that it gets nowhere. */
+  /** Which side it goes around whoever is in the way: 1 or -1, or 0 while the way is free. */
+  side = 0;
+  squeezeUntil = 0; // tick: until then it walks right through its friends
+  /** Where it was up to half a second ago, to notice that it gets nowhere. */
   markX = 0;
   markY = 0;
   markTick = 0;

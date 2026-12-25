@@ -13,7 +13,7 @@ This is the living design guide for Centerfall, called Zone Control until 2026-1
 | [design/controls.md](design/controls.md) | How fast and how the game answers clicks and keys, orders that wait for a target, how to test controls |
 | [design/menus.md](design/menus.md) | The main menu, pause and end screens: how they are put together, and how to add a page or a part |
 | [design/ai.md](design/ai.md) | AI behaviors, army value, retreat logic, difficulty levels without cheating |
-| [design/movement.md](design/movement.md) | How armies walk, where each soldier stops, and how to measure it |
+| [design/movement.md](design/movement.md) | How armies walk, where each soldier stops, how they get past each other, and how to measure it |
 | [design/balance-testing.md](design/balance-testing.md) | How to use the headless runner: metrics, targets, sample sizes, workflow |
 | [design/player-profile.md](design/player-profile.md) | The profile, the match history and the details of a match: where it is kept, how the screens work, and what accounts would need |
 | [design/collection.md](design/collection.md) | Skins, profile pictures, levels and crates: the rules, what a match pays, how to add an item |
@@ -135,6 +135,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-25: Soldiers get past each other the way those of StarCraft II do. Whoever walks goes around those who stand, idle friends step aside instead of being carried along, and a soldier who is stuck for half a second walks right through its friends. So two squads can swap sides through the smallest gap, where most of them never arrived before, and soldiers reach a bunker with a crowd around it. Nobody can shove away an enemy, a soldier on Hold Position, a Builder at work or a dug-in Howitzer anymore. Attacks work as before: as many soldiers of a big army get to shoot. No rule and no number of the original changed. Ten new tests and two new scenes in `npm run movement`. See [design/movement.md](design/movement.md#getting-past-each-other). (Movement thread.)
 - 2026-12-25: The preview of a building settles where the building fits. A bunker has to keep inside one tile, and because of that the preview was red on half of every free tile. Now it slides to the nearest place that is free, as long as the mouse stays on it, and the click builds exactly there. Every place it finds was allowed before, so no rule changed. Why: new players could not tell why a free tile refused their bunker. Details in [design/controls.md](design/controls.md#placing-buildings). (Controls thread.)
 - 2026-12-25: The tutorial ends with the same finale and the same drawer as a match, so the first victory of a new player looks like one. Its buttons and greens are now the ones of the menus: the old green was close to neon. (Menus thread.)
 - 2026-12-25: On the minimap in Safari's engine every tile showed the Snipers' sign. Each sign has a canvas of its own now. The rest of the match HUD looks the same in Chromium, Firefox and WebKit. (HUD thread.)
