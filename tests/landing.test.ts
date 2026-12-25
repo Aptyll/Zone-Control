@@ -5,8 +5,10 @@ import { fill } from '../src/landing/facts';
 
 const landing = readFileSync('index.html', 'utf8');
 const game = readFileSync('play.html', 'utf8');
+const missing = readFileSync('404.html', 'utf8');
 /** The script in the head that runs before anything else. */
-const first = landing.match(/<script>([\s\S]*?)<\/script>/)![1];
+const firstScript = (page: string) => page.match(/<script>([\s\S]*?)<\/script>/)![1];
+const first = firstScript(landing);
 
 /** Opens the landing page at this address and tells where the visitor ends up. */
 function visit(address: string, { title = 'Centerfall', stored = {} as Record<string, string>, blocked = false } = {}) {
@@ -39,6 +41,18 @@ describe('the landing page sends old addresses of the game on to /play', () => {
   });
 });
 
+describe('an address that does not exist', () => {
+  it.each([
+    ['/Zone-Control/play/', '/Zone-Control/play'], ['/Zone-Control/Play', '/Zone-Control/play'], ['/play/', '/play'],
+    ['/Zone-Control/play', '/Zone-Control/play.html'], // never to itself, or the page would reload forever
+    ['/Zone-Control/game', null], ['/Zone-Control/display', null],
+  ])('%s', (pathname, to) => {
+    let went: string | null = null;
+    new Function('location', firstScript(missing))({ pathname, search: '?bench', hash: '', replace: (a: string) => (went = a) });
+    expect(went).toBe(to && `${to}?bench`);
+  });
+});
+
 describe('the landing page', () => {
   it('greets someone who has played before differently', () => {
     expect(visit('').state).toBe('');
@@ -52,7 +66,7 @@ describe('the landing page', () => {
   });
 
   it('has an answer for every word the build fills in, taken from the config', () => {
-    for (const page of [landing, game]) expect(fill(page)).not.toMatch(/%[A-Z]/);
+    for (const page of [landing, game, missing]) expect(fill(page)).not.toMatch(/%[A-Z]/);
     expect(fill('%BUNKER_PRICE%')).toBe(STRUCT_STATS[ST.Bunker].cost.toLocaleString('en-US'));
     expect(fill('100% %NOT_A_WORD%')).toBe('100% %NOT_A_WORD%');
   });
@@ -64,6 +78,6 @@ describe('the landing page', () => {
   });
 
   it('stays out of search engines, like the game, until Noah launches it', () => {
-    for (const page of [landing, game]) expect(page).toContain('<meta name="robots" content="noindex" />');
+    for (const page of [landing, game, missing]) expect(page).toContain('<meta name="robots" content="noindex" />');
   });
 });

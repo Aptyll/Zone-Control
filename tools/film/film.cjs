@@ -1,8 +1,8 @@
 // Films the landing page's footage in the real game, on a stepped clock, so every run gives the same pictures.
-// Usage: node tools/film/film.cjs <dev server url> <outDir> [scene ...]
+// Usage: node tools/film/film.cjs <server url> <outDir> [scene ...]
 //   env: STILLS=0,3.5,8 for single frames at these seconds instead of a film, SCALE=0.5 for a smaller picture,
 //        SHARP=2 for how many times finer the game draws than the film, WORKERS=2 for how many browsers share the frames
-// Start a server first: npx vite --port 5199. Scenes are in scenes.js. Guide: docs/visuals/landing.md
+// Start a server first, with a built copy of the game. Scenes are in scenes.js. Guide: docs/visuals/landing.md
 const { chromium } = require('playwright');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -17,8 +17,9 @@ async function open(browser, name) {
   page.on('console', (m) => { if (m.type() === 'error') console.log(name, m.text().slice(0, 500)); });
   page.on('pageerror', (e) => console.log(name, 'pageerror', e.message));
   await page.addInitScript({ path: path.join(__dirname, 'scenes.js') });
+  page.setDefaultTimeout(120000); // several browsers start at once, without a graphics card
   await page.goto(`${url}/play?renderer=three&quality=high&autostart=normal&nofog&seed=5`);
-  await page.waitForFunction(() => window.game?.view.ready && window.game.view.infantry && window.game.view.siege.ready && window.game.view.kit.ready, null, { timeout: 90000 });
+  await page.waitForFunction(() => window.game?.view.ready && window.game.view.infantry && window.game.view.siege.ready && window.game.view.kit.ready);
   await page.waitForLoadState('networkidle'); // close-up textures come last
   await page.waitForTimeout(500);
   await page.evaluate(() => document.fonts.ready);

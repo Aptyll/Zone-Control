@@ -2,6 +2,7 @@
 # Turns the films from film.cjs into the files the landing page serves. Guide: docs/visuals/landing.md
 # Usage: tools/film/encode.sh <folder with the .mkv films> [film ...]
 # Every film becomes AV1 (small, for most browsers), H.264 (for the rest), and a still that shows until it plays.
+# Not while film.cjs runs: the AV1 encoder takes the whole processor, and pages then fail to load.
 set -euo pipefail
 from=$1; shift
 to=$(dirname "$0")/../../src/landing/media

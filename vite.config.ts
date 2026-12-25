@@ -85,8 +85,8 @@ function packModels(): Plugin {
 
 export default defineConfig(({ command }) => ({
   base: './',
-  // the landing page and the game are two pages: / and /play
-  build: { target: 'es2022', rolldownOptions: { input: { index: 'index.html', play: 'play.html' } } },
+  // the landing page and the game are two pages, / and /play, and GitHub Pages shows 404.html for any other address
+  build: { target: 'es2022', rolldownOptions: { input: { index: 'index.html', play: 'play.html', 404: '404.html' } } },
   define: command === 'build' ? {
     __BUILD__: JSON.stringify(commit()), __ART__: JSON.stringify(artVersion()), __MATCH_VERSION__: JSON.stringify(matchVersion()), __MADE_AT__: String(madeAt()),
   } : {},

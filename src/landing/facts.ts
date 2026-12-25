@@ -43,7 +43,7 @@ function starts(mode: Mode, label: string): string {
 
 /**
  * Everything the landing page says about the game that the config decides: names, prices, starting places. The build
- * puts these in for the %WORDS% in index.html and play.html, so the page cannot fall behind the game.
+ * puts these in for the %WORDS% in index.html, play.html and 404.html, so the page cannot fall behind the game.
  */
 export function facts(): Record<string, string> {
   const units = Object.entries({ TROOPER: UT.Trooper, RAIDER: UT.Raider, BRUTE: UT.Brute, SNIPER: UT.Sniper });
@@ -53,6 +53,7 @@ export function facts(): Record<string, string> {
     TITLE_1: BRAND.title[0],
     TITLE_2: BRAND.title[1],
     TAGLINE: BRAND.tagline,
+    SITE: BRAND.site,
     SPAWN_EVERY: String(SPAWN.every),
     KILL_FROM: String(UNIT_STATS[UT.Trooper].bounty),
     UPGRADE_FROM: price(Math.min(...UPGRADES.map((u) => u.baseCost))),
