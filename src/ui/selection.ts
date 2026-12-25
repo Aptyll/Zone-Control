@@ -28,6 +28,8 @@ const elite = (thing: { elite: boolean }, name: string) => (thing.elite ? `Elite
 
 /** What something is doing, how far along it is, and whether the player should do something about it. */
 interface Work { line: string; share: number | null; warn: boolean }
+/** Pictures of several kinds are buttons, see Game.narrow. */
+const PICK = '<br>Click for only these, Shift + click to leave them out';
 const STATE = '<div class="state"><div class="who"><b></b><span class="hp"></span></div><div class="bar"><i></i></div><span class="status"></span><div class="meter"><i></i></div></div>';
 
 /**
@@ -109,7 +111,7 @@ export class SelectionPanel {
     for (const u of units) squads.set(u.type, [...(squads.get(u.type) ?? []), u]);
     const types = [...squads.keys()].sort((a, b) => a - b);
     this.show(`army ${types}`, () =>
-      types.map((t) => `<div class="crew" data-type="${t}" data-tip="${UNIT_STATS[t].blurb}"><span class="portrait" data-face="${t}"></span>
+      types.map((t) => `<div class="crew" data-type="${t}" data-tip="${UNIT_STATS[t].blurb}${types.length > 1 ? PICK : ''}"><span class="portrait" data-face="${t}"></span>
         <div class="crew-name"><b></b><span class="name"></span><small></small></div><canvas class="roster"></canvas><div class="bar"><i></i></div></div>`).join('') +
       (types.length === 1 ? this.facts(types[0]) : ''));
     const crews = types.map((type) => {
@@ -236,7 +238,7 @@ export class SelectionPanel {
       const unit = RING_SPAWN[s.ring];
       const bunker = s.type === ST.Bunker;
       const name = elite(s, bunker ? `${UNIT_STATS[unit].name} bunker` : STRUCT_STATS[s.type].name);
-      return `<div class="post" data-struct="${s.id}" data-tip="<b>${name}</b><br>${bunker ? `${RING_NAMES[s.ring]}: makes ${UNIT_STATS[unit].plural}` : STRUCT_STATS[s.type].blurb}">
+      return `<div class="post" data-struct="${s.id}" data-tip="<b>${name}</b><br>${bunker ? `${RING_NAMES[s.ring]}: makes ${UNIT_STATS[unit].plural}` : STRUCT_STATS[s.type].blurb}${PICK.replace('these', 'this one').replace('them', 'it')}">
         <span class="roof${bunker ? '' : ' plain'}">${bunker ? `<span data-roof="${unit}"></span>` : icon(STRUCT_ICONS[s.type])}</span><span class="post-name"><b>${name}</b><small></small></span><div class="bar"><i></i></div></div>`;
     }).join('')}</div>`);
     for (const e of this.find('[data-roof]:empty')) e.append(this.mark(+e.dataset.roof! as UnitType, 34, '#0b0e13'));
