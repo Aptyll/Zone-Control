@@ -46,8 +46,8 @@
   /* height of the resources at the top right; the scoreboard hangs below them */
   --res-h: 28px;
   --ui: 1;
-  /* under words and signs that stand on the battlefield without a slab: an exact dark edge, so that orange words stay readable on orange soldiers, and a soft shade */
-  --legible: 1.2px 0 #07090c, -1.2px 0 #07090c, 0 1.2px #07090c, 0 -1.2px #07090c, 0.9px 0.9px #07090c, -0.9px 0.9px #07090c, 0.9px -0.9px #07090c, -0.9px -0.9px #07090c, 0 0 4px rgba(4, 6, 9, 0.9), 0 0 9px rgba(4, 6, 9, 0.8);
+  /* under words and signs that stand on the battlefield without a slab: dark right beside the letters, so that orange words stay readable on an orange roof, and fading out from there. Without the blur it looks like subtitles */
+  --legible: 0.8px 0.8px 1px #05070a, -0.8px 0.8px 1px #05070a, 0.8px -0.8px 1px #05070a, -0.8px -0.8px 1px #05070a, 0 0 3px #05070a, 0 0 8px rgba(4, 6, 9, 0.85), 0 0 14px rgba(4, 6, 9, 0.6);
   /* slabs lie a little above the board, and their shadow falls to the right like the soldiers' (sun in arena/style.ts) */
   --lift: 9px 5px 9px rgba(0, 0, 0, 0.6);
   --drop: 9px 5px 4.5px rgba(0, 0, 0, 0.6); /* the same as a filter, which counts the blur half as wide */
