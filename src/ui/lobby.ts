@@ -1,6 +1,6 @@
 import { TEAM, playerLook } from '../render/palette';
 import { AI, FAIR_PLAY, MODES, type Difficulty, type Mode } from '../config';
-import { computerFace, myLook, onCollectionChange, pictureEl, pictureIn } from '../collection';
+import { computerFace, myLook, onCollectionChange, pictureEl, pictureIn, playerFace } from '../collection';
 import type { Game } from '../game';
 import { MAX_NAME, cleanCode, cleanLook, cleanName, type LobbyPlayer, type LobbyState } from '../net/protocol';
 import { MATCH_SERVER, OnlineSession, inviteLink, invitedTo, version, type OnlineMatch, type Problem } from '../net/session';
@@ -498,6 +498,8 @@ export class Lobby {
     row.innerHTML = `<span>Your partner was <b>${this.personName(seat)}</b></span>
       <button data-tip="You can still meet as opponents. They are not told">Not my partner again</button>
       <button data-tip="For insults or ruining the match on purpose. Reports in several matches switch their chat off">Report</button>`;
+    row.style.setProperty('--edge', TEAM[seat]);
+    row.prepend(playerFace(this.game, seat, 32));
     const [avoid, report] = row.querySelectorAll('button');
     const draw = () => {
       avoid.classList.toggle('on', this.avoiding);
