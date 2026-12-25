@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { COLLECTION } from '../src/config';
-import { FIRST_PICTURE, ITEMS, SKIN_UNITS, SLOTS, findItem, honorOf, isLegendary, pictureIn, skinsIn, unitOf, type Item, type Slot } from '../src/collection/catalog';
+import { FIRST_PICTURE, ITEMS, SKIN_UNITS, SLOTS, findItem, honorOf, idNow, isLegendary, pictureIn, skinsIn, unitOf, type Item, type Slot } from '../src/collection/catalog';
 import { FIRST_LEVEL, rollCrate } from '../src/collection/crate';
 import { CrateShow, inRow } from '../src/collection/crateShow';
 import { levelAt, payFor } from '../src/collection/points';
@@ -39,6 +39,18 @@ describe('catalog', () => {
       expect(honorOf(i.milestone!), i.id).toBe(i);
     }
     expect(ITEMS.filter((i) => i.milestone)).toEqual(honors);
+  });
+
+  it('has another picture for everybody who had one that left the game', () => {
+    const crate = ['fox', 'boar', 'ram', 'raven', 'wolf', 'bear', 'lynx', 'tiger', 'stag'];
+    const milestone = ['eagle', 'owl', 'rhino', 'cobra', 'phoenix', 'dragon', 'shark', 'lion'];
+    const next = (name: string) => findItem(idNow(`pic.${name}`))!;
+    for (const n of [...crate, ...milestone]) expect(findItem(`pic.${n}`), n).toBeUndefined();
+    expect(new Set([...crate, ...milestone].map(next)).size).toBe(17);
+    expect([...crate, ...milestone].map((n) => next(n).slot)).toEqual(Array(17).fill('picture'));
+    expect(crate.map((n) => next(n).from)).toEqual(crate.map(() => 'crate'));
+    expect(milestone.map((n) => next(n).milestone)).toEqual(['win', 'matches', 'wreck', 'fast', 'comeback', 'win-hard', 'all-kills-2', 'ladder']);
+    expect(pictureIn(['pic.owl'])).toBe('pic.laurels'); // from somebody whose page is older
   });
 
   it('has a skin of every finish for every unit, so that a whole army can match', () => {
@@ -330,6 +342,16 @@ describe('store', () => {
     const t = await load();
     t.choose('picture', 'pic.brute');
     expect(JSON.parse(data['zc-collection']).owned).toEqual({ 'pic.future': 1 });
+  });
+
+  it('gives another picture for one that left the game, wherever it was', async () => {
+    fakeStorage(JSON.stringify({ points: 1000, opened: 1, owned: { 'pic.wolf': 5, 'brute.frost': 6 }, chosen: { picture: 'pic.wolf' }, crate: ['brute.onyx', 'pic.fox', 'sniper.onyx'] }));
+    const s = await load();
+    const [wolf, fox] = [idNow('pic.wolf'), idNow('pic.fox')];
+    expect([s.owns(wolf), s.owns('brute.frost'), s.owns(fox), s.myPicture()]).toEqual([true, true, false, wolf]);
+    expect(s.nextCrate().map((i) => i.id)).toEqual(['brute.onyx', fox, 'sniper.onyx']);
+    s.takeFromCrate(fox);
+    expect([s.owns(wolf), s.owns(fox), s.myPicture()]).toEqual([true, true, wolf]);
   });
 
   it('gives the picture of a milestone when it is reached, and never in a crate', async () => {
