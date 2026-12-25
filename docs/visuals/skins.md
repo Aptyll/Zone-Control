@@ -48,23 +48,25 @@ A special skin is another model for one unit, and a legendary item. `SPECIALS` i
 | Skin | Unit | What is new |
 | --- | --- | --- |
 | Knight | Trooper | A pointed helm with a plume of steel feathers, brass edges on polished plates, a shield on the back, pointed shoes, and a carbine with the hand guard of a lance |
+| Hussar, "Knight Raider" in the game | Raider | Two knight's shields as wings, with a steel rim and two stripes; a helmet with a brow, a brass comb and a painted plume; layered shoulders and spurs |
 
 The simulation knows nothing of it, so it must never look like anything else than its unit:
 
 1. **It is the unit in other armor.** Same size, stance, movements, points where shots come from, and length of the weapon.
-2. **It keeps what the unit is known by from above.** For the Trooper that is a pale ridge on a painted helmet, one painted and one bare shoulder, a painted pack and a long rifle. The plume is the pale ridge, and the shield is part of the painted pack. No cape, because a mantle is the sign of the Sniper.
-3. **As much paint as the unit has, in the same places.** The brass is dull and only a thin edge.
+2. **It keeps what the unit is known by from above.** For the Trooper that is a pale ridge on a painted helmet, one painted and one bare shoulder, a painted pack and a long rifle. The plume is the pale ridge, and the shield is part of the painted pack. No cape, because a mantle is the sign of the Sniper. For the Raider it is a painted delta that spreads at speed, two jets behind it, and a pointed painted helmet.
+3. **As much paint as the unit has, in the same places.** The brass is dull and only a thin edge. Paint in its darker shade, or cut up into narrow blades, made the gold team look like the copper one on the first Knight Raider (0.97 of 1). Broad flat paint fixed it.
 4. **At most 1.6 times the triangles of its unit** at each level of detail. A test checks it.
 5. **From far away it is the plain model.** Under 11 pixels per world unit nobody can tell them apart, so the armor is not drawn there.
+6. **No animal, from any distance.** Look at a group of them from above. The Raider's first wings were made of sword blades, and a group of them was a flock of blue birds. Round shields were moths, and a stud on a dark field was the eye on the wing of a butterfly. Straight edges, a steel rim and stripes look like armor.
 
-How it is drawn: every special skin that somebody wears is one more layer of units, with the shaders, the movements and the instance data of its unit. That is two draw calls, one of them for shadows. Its files, about 1.6 MB, are only downloaded when a player in the match wears it or somebody looks at it. Until they are here, and if they never come, the units wear the standard look. The studio waits for them: a picture stays empty, the crate does not fall yet, and on the Collection page the unit keeps its old look a moment longer.
+How it is drawn: every special skin that somebody wears is one more layer of units, with the shaders, the movements and the instance data of its unit. That is two draw calls, one of them for shadows. Its files, about 1.6 MB for each, are only downloaded when a player in the match wears it or somebody looks at it. Until they are here, and if they never come, the units wear the standard look. The studio waits for them: a picture stays empty, the crate does not fall yet, and on the Collection page the unit keeps its old look a moment longer.
 
-Measured for the Knight: team at most 0.33, type at most 0.55, contrast at least 0.87, at zoom 11, 14 and 22. In the heavy scene (`WEAR=knight node tools/perf-scene.cjs`, zoom 14, 730 units, all four armies in Knight armor) 42 draw calls and 3 ms of script for the view, the same as without, and 12% more triangles. Not measured on a real graphics card.
+Measured for the Knight: team at most 0.33, type at most 0.55, contrast at least 0.87, at zoom 11, 14 and 22. In the heavy scene (`WEAR=knight node tools/perf-scene.cjs`, zoom 14, 730 units, all four armies in Knight armor) 42 draw calls and 3 ms of script for the view, the same as without, and 12% more triangles. For the Knight Raider: team at most 0.25, type at most 0.50, contrast at least 1.04, and in the same scene the same number of draw calls and 3% more triangles. Not measured on a real graphics card.
 
 ### Add a special skin
 
 1. Write `art/forge/units/<name>.py` like `knight.py`: `MOVES_LIKE` names the unit, bones, clips and named points come from its script, and `LOOK` changes the materials. Build it with `python export.py <name> --res 1024 --spp 6` ([forge-units.md](forge-units.md#pipeline)).
-2. Look at it with `preview.py` from the camera of a match (`--view game`), and while it runs (`--clip run --t 0,.25,.5,.75`): large new parts like to cut through each other there.
+2. Look at it with `preview.py` from the camera of a match (`--view game`), and while it runs (`--clip run --t 0,.25,.5,.75`): large new parts like to cut through each other there. Then look at a group of them in the game.
 3. Add it to `SPECIALS`, and give it a picture of head and shoulders in `specialFace` (`studio/style.ts`).
 4. Add it to `SPECIALS` in `src/collection/catalog.ts`, so that players can get it, and run the check above. A Howitzer cannot have one yet, because `siege/tankLayer.ts` draws it.
 
