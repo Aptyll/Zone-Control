@@ -1,5 +1,6 @@
 /*
- * Writes the shape of every building to a folder, for the Blender script that renders the console pictures:
+ * Writes the shape of every building to a folder, for the Blender scripts that render the console pictures and the
+ * profile pictures:
  *   npx tsx tools/building-shapes.ts <folder>
  * One file per building, ten 32-bit floats per corner: position, normal, color and surface kind (KIND in pieces.ts).
  */
@@ -8,8 +9,9 @@ import { join } from 'node:path';
 import type { BufferGeometry } from 'three';
 import { ST } from '../src/config';
 import { eliteGeometry, bunkerGeometry } from '../src/render/three/arena/bunker';
-import { PLANS } from '../src/render/three/arena/buildings';
+import { PLANS, towerGeometry } from '../src/render/three/arena/buildings';
 import { join as merge } from '../src/render/three/arena/pieces';
+import { WATCHTOWER_RADIUS } from '../src/sim/map';
 
 const folder = process.argv[2];
 if (!folder) throw new Error('usage: npx tsx tools/building-shapes.ts <folder>');
@@ -27,6 +29,7 @@ const shapes: Record<string, BufferGeometry> = {
   sensor: whole(ST.Sensor, { dish: -0.9 }),
   shield: whole(ST.Shield),
   turret: whole(ST.Turret, { gun: -0.75 }),
+  watchtower: towerGeometry(WATCHTOWER_RADIUS),
 };
 mkdirSync(folder, { recursive: true });
 for (const [name, g] of Object.entries(shapes)) {
