@@ -1,4 +1,5 @@
 import type { SkinUnit } from '../../../collection/catalog';
+import type { SpecialName } from '../forge/skins/specials';
 
 /**
  * How a unit fills a picture: `size` world units around a point `up` above the floor and `aside` to the right of its
@@ -71,7 +72,11 @@ export const STUDIO = {
    */
   opening: {
     height: 15, fall: 0.5, wait: 0.28, ramp: 0.34, after: 0.2, speed: 7.5,
+    /** Seconds the crate waits up there for the armor of a special skin to download. */
+    patience: 6,
     crate: -4.5, tiles: 1.2, gap: 0.45,
+    /** A legendary one waits longer, walks at this share of the speed, and the camera comes closer until it is this far along its way. */
+    legend: { wait: 0.3, pace: 0.58, close: 0.86, until: 0.8 },
     /** Where a Howitzer starts, from the middle of the crate. It is too long to stand in it. */
     deep: -4.2,
     /**
@@ -109,4 +114,8 @@ export const STUDIO = {
     howitzer: { size: 2.9, up: 1.0, aside: 0.3, down: 9 },
     builder: { size: 1.35, up: 1.6, aside: 0, down: 4 },
   } satisfies Record<SkinUnit, Framing>,
+  /** The same for special skins. */
+  specialFace: {
+    knight: { size: 1.1, up: 1.37, aside: -0.02, down: 3 },
+  } satisfies Record<SpecialName, Framing>,
 } as const;

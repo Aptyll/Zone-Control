@@ -18,6 +18,8 @@ The designs are original to Zone Control. References were used for craft (readab
 2. `python export.py <unit> --res 1024 --spp 6` writes `public/forge/units/`. Use `--anim-only` after changing only a clip. It needs the `bpy` Python package; 5.3.1 was used, and three full exports took about 2.5 minutes in parallel on this project's container.
 3. `src/render/three/forge/units/` loads and draws them. Every style number is in `style.ts` there.
 
+A special skin such as the Knight (`knight.py`) is built the same way. Its script says which unit it moves like, and takes bones, clips and named points from there, so only its shapes and textures are exported ([skins.md](skins.md#special-skins)). To see a model before exporting it: `python preview.py knight out.png --view hero,back,game --clip run --t 0,.5`.
+
 Each body part is rigid and follows one bone. Bone matrices are stored per frame in a texture and read in the vertex shader, so an army of one type is one draw call plus its shadow. There are three levels of detail, chosen by zoom and a triangle budget.
 
 ## Motion

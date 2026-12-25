@@ -20,7 +20,6 @@ export interface UnitMeta {
   sockets: Record<string, Array<[number, number, number]>>;
   stride: number;
   height: number;
-  tris: number[];
 }
 
 export interface TextureSet {
@@ -32,6 +31,8 @@ export interface TextureSet {
 export interface UnitAsset {
   meta: UnitMeta;
   lods: BufferGeometry[];
+  /** Triangles per level of detail. */
+  tris: number[];
   /** Texture set per level of detail. Levels 1 and 2 share one. */
   maps: TextureSet[];
   bones: DataTexture;
@@ -83,25 +84,36 @@ export async function loadDetail(type: number, asset: UnitAsset): Promise<void> 
   }
 }
 
-/** Loads what a unit needs to be drawn well at play zoom. */
-export async function loadUnit(type: number): Promise<UnitAsset> {
-  const name = FORGE_UNITS.files[type];
-  const [meta, bin, gltf, m1] = await Promise.all([
-    essential(get(`${name}.json`).then((r) => r.json() as Promise<UnitMeta>)),
-    essential(get(`${name}.bin`).then((r) => r.arrayBuffer())),
-    essential(modelLoader().loadAsync(url(`${name}.glb`))),
-    essential(loadMaps(name, 1)),
-  ]);
+async function loadShapes(name: string): Promise<Pick<UnitAsset, 'lods' | 'tris'>> {
+  const gltf = await modelLoader().loadAsync(url(`${name}.glb`));
   const lods: BufferGeometry[] = [];
   gltf.scene.traverse((o) => {
     if (o instanceof Mesh) lods[Number(o.name.slice(3))] = o.geometry;
   });
   if (lods.length !== 3) throw new Error(`${name}: expected 3 levels of detail, got ${lods.length}`);
+  return { lods, tris: lods.map((g) => g.index!.count / 3) };
+}
+
+/** Loads the armor of a special skin, close-up textures included. Its movements are those of the unit it is for. */
+export async function loadSpecial(name: string, unit: UnitAsset): Promise<UnitAsset> {
+  const [shapes, m0, m1] = await Promise.all([loadShapes(name), loadMaps(name, 0), loadMaps(name, 1)]);
+  return { ...unit, ...shapes, maps: [m0, m1, m1] };
+}
+
+/** Loads what a unit needs to be drawn well at play zoom. */
+export async function loadUnit(type: number): Promise<UnitAsset> {
+  const name = FORGE_UNITS.files[type];
+  const [meta, bin, shapes, m1] = await Promise.all([
+    essential(get(`${name}.json`).then((r) => r.json() as Promise<UnitMeta>)),
+    essential(get(`${name}.bin`).then((r) => r.arrayBuffer())),
+    essential(loadShapes(name)),
+    essential(loadMaps(name, 1)),
+  ]);
   // one row per frame, three texels (matrix rows) per bone
   const bones = new DataTexture(new Float32Array(bin), meta.bones * 3, meta.frames, RGBAFormat, FloatType);
   bones.minFilter = bones.magFilter = NearestFilter;
   bones.generateMipmaps = false;
   bones.needsUpdate = true;
   const m0 = { albedo: m1.albedo.clone(), mask: m1.mask.clone(), normal: m1.normal.clone() };
-  return { meta, lods, maps: [m0, m1, m1], bones };
+  return { meta, ...shapes, maps: [m0, m1, m1], bones };
 }

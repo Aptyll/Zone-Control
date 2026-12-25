@@ -94,7 +94,7 @@ export class Turntable {
     this.tile += (tile - this.tile) * k;
   }
 
-  readonly act: Act = (dt) => {
+  readonly act: Act = (dt, isHere) => {
     const { on, off } = this;
     this.clock += dt;
     this.since += dt;
@@ -118,7 +118,9 @@ export class Turntable {
         on.yaw = this.since === 0 ? goal : ease(on.yaw, goal, T.turnRate, dt);
       }
     }
-    if (this.wipe && (this.wipe.at += dt / T.wipe) > 1) this.wipe = null;
+    // the armor of a special skin may still be on its way: the unit waits for it in what it wore before
+    if (on && isUnit(on) && !isHere(on) && !calmMotion()) this.wipe ??= { at: 0, finish: undefined };
+    else if (this.wipe && (this.wipe.at += dt / T.wipe) > 1) this.wipe = null;
     if (this.flip && (this.flip.at += dt / P.flip) > 1) this.flip = null;
     const bodies = [this.on, this.off].filter((b) => b !== null);
     const frame = this.frame();

@@ -1,6 +1,6 @@
 import type { Act, Figure, Frame, Shot } from '../render/three/studio/studio';
 import { STUDIO } from '../render/three/studio/style';
-import { unitOf, type Item, type SkinUnit } from './catalog';
+import { isLegendary, unitOf, type Item, type SkinUnit } from './catalog';
 import { myColor } from './look';
 import { bob, calmMotion } from './turntable';
 
@@ -38,11 +38,10 @@ interface Dust { x: number; z: number; vx: number; vz: number; size: number; age
 /** Half the width of the tile an item stands on. */
 const halfOf = ({ slot }: Item): number => (slot === 'picture' ? P.tile : STUDIO.tile[unitOf(slot)!]);
 
-/** The items as they stand next to each other: of three, the largest is in the middle. */
+/** The items as they stand next to each other. Of three, a legendary one is in the middle, or else the largest. */
 export function inRow(items: readonly Item[]): Item[] {
-  if (items.length < 3) return [...items];
-  const [large, ...others] = [...items].sort((a, b) => halfOf(b) - halfOf(a));
-  return [others[0], large, others[1]];
+  const row = [...items].sort((a, b) => Number(isLegendary(a)) - Number(isLegendary(b)) || halfOf(a) - halfOf(b));
+  return row.length === 3 ? [row[0], row[2], row[1]] : row;
 }
 
 /** The way out: straight down the ramp, then in a curve to the tile. Returns the spot and the direction of the way there. */
@@ -50,7 +49,7 @@ function path({ x, unit, turn }: Pick<Prize, 'x' | 'unit' | 'turn'>, way: number
   // soldiers wait side by side; a Howitzer comes from the dark behind them, through the back wall
   const inside = C.crate + (unit === 'howitzer' ? C.deep : 0.9 - turn * 1.1);
   const [door, tile] = [C.crate + 3.3, C.tiles];
-  const side = Math.sign(x) * (unit ? 0.5 : 0.3); // a picture fills most of the door
+  const side = Math.sign(Math.round(x)) * (unit ? 0.5 : 0.3); // a picture fills most of the door
   const straight = 0.5;
   if (way < straight) return { x: side, z: inside + ((door - inside) * way) / straight, dx: 0, dz: (door - inside) / straight };
   const t = (way - straight) / (1 - straight);
@@ -68,8 +67,8 @@ const afterDoor = (way: number): number => clamp((way - 0.45) / 0.55);
 
 /**
  * What happens when a crate is opened, as an act for the studio: it drops from above, its front falls open, the
- * soldiers in it run to their tiles, and a picture flies to its own. After the choice the others go back inside, the crate leaves, and the camera
- * goes to the one that stays.
+ * soldiers in it run to their tiles, and a picture flies to its own. A legendary one takes its time and comes last.
+ * After the choice the others go back inside, the crate leaves, and the camera goes to the one that stays.
  */
 export class CrateShow {
   readonly prizes: Prize[];
@@ -77,6 +76,8 @@ export class CrateShow {
   hover = -1;
   private chosen = -1;
   private time = 0;
+  /** Seconds it has waited for the armor of a special skin. */
+  private waited = 0;
   private landed = false;
   private opened = false;
   private crate = { x: 0, y: C.height as number, z: C.crate, open: 0 };
@@ -84,8 +85,8 @@ export class CrateShow {
   private shake = 0;
   private view = { x: 0, y: 0, size: 0 };
 
-  /** `frame` is the part of the window the show has. `onStep` hears the crate land and open. */
-  constructor(items: readonly Item[], private readonly frame: () => Frame, private readonly onStep: (what: 'land' | 'open' | 'leave') => void) {
+  /** `frame` is the part of the window the show has. `onStep` hears what happens. */
+  constructor(items: readonly Item[], private readonly frame: () => Frame, private readonly onStep: (what: 'land' | 'open' | 'legend' | 'leave') => void) {
     const halves = items.map(halfOf);
     let x = -(halves.reduce((n, h) => n + 2 * h, 0) + C.gap * (items.length - 1)) / 2;
     this.prizes = items.map((item, i) => {
@@ -122,8 +123,9 @@ export class CrateShow {
     this.prizes.forEach((p, i) => i === index || Object.assign(p, { way: 0, tile: 0 }));
   }
 
-  readonly act: Act = (dt) => {
-    this.time += dt;
+  readonly act: Act = (dt, isHere) => {
+    const missing = this.prizes.filter(({ unit, item }) => unit && !isHere({ unit, finish: item.finish }));
+    if (this.time > 0 || !missing.length || (this.waited += dt) > C.patience) this.time += dt;
     this.moveCrate(dt);
     this.prizes.forEach((p, i) => this.movePrize(p, i, dt));
     this.moveDust(dt);
@@ -171,9 +173,11 @@ export class CrateShow {
       this.go(p, -1, dt);
       return;
     }
-    const start = C.fall + C.wait + C.ramp + C.after * p.turn;
     if (p.way < 1) {
-      if (this.time > start) this.go(p, 1, dt);
+      const start = C.fall + C.wait + C.ramp + C.after * p.turn + (isLegendary(p.item) ? C.legend.wait : 0);
+      if (this.time <= start) return;
+      if (p.way === 0 && isLegendary(p.item)) this.onStep('legend');
+      this.go(p, 1, dt);
       return;
     }
     p.run = toward(p.run, 0, 10, dt);
@@ -188,7 +192,7 @@ export class CrateShow {
     const reverse = sign < 0 && p.unit === 'howitzer'; // it does not turn around, it backs up
     const out = afterDoor(p.way);
     // the last steps are slower
-    const speed = C.speed * (sign > 0 ? Math.min(1, 0.35 + (1 - p.way) * 4) : 1);
+    const speed = C.speed * (sign < 0 ? 1 : Math.min(isLegendary(p.item) ? C.legend.pace : 1, 0.35 + (1 - p.way) * 4));
     p.way = clamp(p.way + (sign * speed * dt) / length);
     p.ran += reverse ? -speed * dt : speed * dt;
     p.run = toward(p.run, speed / C.speed, 14, dt);
@@ -226,7 +230,7 @@ export class CrateShow {
     this.shake = toward(this.shake, 0, 7, dt);
   }
 
-  /** The camera shows the whole row, and after the choice only the one that stays. */
+  /** The camera shows the whole row, comes a little closer while a legendary one walks out, and after the choice shows only the one that stays. */
   private shot(dt: number): Shot {
     const { prizes, view } = this;
     const { width, height } = this.frame();
@@ -234,7 +238,8 @@ export class CrateShow {
     const wide = (prizes[prizes.length - 1].x + prizes[prizes.length - 1].half - prizes[0].x + prizes[0].half) * C.sides;
     const row = Math.max(C.size, (wide * Math.min(width, height)) / width);
     const { up, size } = kept?.unit ? STUDIO.body[kept.unit] : P;
-    const goal = kept ? { x: kept.x, y: up - STUDIO.turntable.lower, size: size * C.close } : { x: 0, y: C.up, size: row };
+    const walk = prizes.some((p) => isLegendary(p.item) && p.way > 0 && p.way < C.legend.until);
+    const goal = kept ? { x: kept.x, y: up - STUDIO.turntable.lower, size: size * C.close } : { x: 0, y: C.up, size: walk ? row * C.legend.close : row };
     if (!view.size || calmMotion()) Object.assign(view, goal);
     for (const k of ['x', 'y', 'size'] as const) view[k] = toward(view[k], goal[k], C.camera, dt);
     const out = prizes.filter((p) => p.way > 0 || this.crate.open > 0);

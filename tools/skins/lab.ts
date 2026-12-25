@@ -8,7 +8,8 @@ import { createForgeLighting } from '../../src/render/three/forge/lighting';
 import { loadHowitzer } from '../../src/render/three/forge/siege/asset';
 import { TankLayer } from '../../src/render/three/forge/siege/tankLayer';
 import { loadPatterns } from '../../src/render/three/forge/skins/dress';
-import { FINISH_ROWS, rowOf } from '../../src/render/three/forge/skins/finishes';
+import { FINISH_ROWS } from '../../src/render/three/forge/skins/finishes';
+import { SPECIALS, SPECIAL_NAMES, skinNumber } from '../../src/render/three/forge/skins/specials';
 import { UNIT_OF } from '../../src/render/three/forge/skins/wardrobe';
 import { ForgeUnits } from '../../src/render/three/forge/units/forgeUnits';
 import { SpriteLayer, rgb } from '../../src/render/three/layers';
@@ -25,6 +26,8 @@ const q = new URLSearchParams(location.search);
 const num = (k: string, d: number) => Number(q.get(k) ?? d);
 const ALL = Object.keys(UNIT_OF) as SkinUnit[];
 const FACING = Math.PI / 2 - 0.55;
+/** What a unit can wear: the standard look, every finish, and the special skins made for it. */
+const looksOf = (unit: SkinUnit): string[] => ['', ...FINISH_ROWS, ...SPECIAL_NAMES.filter((name) => SPECIALS[name] === unit)];
 
 const gl = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 gl.setPixelRatio(devicePixelRatio);
@@ -40,6 +43,8 @@ scene.add(floor);
 const forge = new ForgeUnits();
 const [howitzer] = await Promise.all([loadHowitzer(SIEGE.turretX), forge.load(), loadPatterns()]);
 if (!q.has('check')) await forge.loadDetail();
+const specials = SPECIAL_NAMES.map((name) => skinNumber(SPECIALS[name], name));
+while (!specials.map((skin) => forge.hasSkin(skin)).every(Boolean)) await new Promise((r) => setTimeout(r, 50));
 const tanks = new TankLayer(howitzer, 256, SIEGE.turretX);
 scene.add(forge.group, ...tanks.meshes, tanks.shadow);
 const sprites = new SpriteLayer(16, true);
@@ -71,7 +76,7 @@ function draw(figures: Figure[], team: readonly number[], zoom: number): void {
   tanks.begin();
   for (const { unit, finish, x, z, yaw } of figures) {
     const type = UNIT_OF[unit];
-    const skin = rowOf(finish);
+    const skin = skinNumber(unit, finish);
     if (type !== UT.Howitzer) forge.statue(type, x, 0, z, forge.size(type), yaw, team, 1, skin);
     else {
       tanks.add({
@@ -88,10 +93,11 @@ function draw(figures: Figure[], team: readonly number[], zoom: number): void {
 /** A labeled picture of some units in some finishes. */
 function show(): void {
   const units = q.get('unit') === 'all' ? ALL : ((q.get('unit') ?? 'trooper').split(',') as SkinUnit[]);
-  const finishes = q.get('finish')?.split(',') ?? ['', ...FINISH_ROWS];
-  const cols = num('cols', units.length > 1 && finishes.length > 1 ? finishes.length : Math.min(units.length * finishes.length, 7));
-  const list = units.flatMap((unit) => finishes.map((finish) => ({ unit, finish })));
-  const rows = Math.ceil(list.length / cols);
+  const looks = units.map((unit) => q.get('finish')?.split(',') ?? looksOf(unit));
+  const most = Math.max(...looks.map((l) => l.length));
+  const list = units.flatMap((unit, u) => looks[u].map((finish, k) => ({ unit, finish, spot: u * most + k })));
+  const cols = num('cols', units.length > 1 && most > 1 ? most : Math.min(units.length * most, 7));
+  const rows = Math.ceil((units.length * most) / cols);
   const pitch = (num('elevation', 24) * Math.PI) / 180;
   const [wide, tall] = units.includes('howitzer') ? [5.2, 3.6] : units.includes('brute') ? [2.3, 2.6] : [1.75, 2.35];
   const gap = num('gap', wide);
@@ -99,7 +105,7 @@ function show(): void {
   const zoom = num('zoom', Math.min(innerWidth / (cols * gap + 0.2), innerHeight / (rows * tall + 0.35)));
   look(new Vector3(((cols - 1) * gap) / 2, num('up', 0.72), ((rows - 1) * deep) / 2), pitch, zoom, innerWidth, innerHeight);
   const m = MODES[q.get('mode') === 'teams' ? 'teams' : 'ffa'];
-  const figures = list.map((f, i) => ({ ...f, x: (i % cols) * gap, z: Math.floor(i / cols) * deep, yaw: FACING + (num('turn', 0) * Math.PI) / 180 }));
+  const figures = list.map((f) => ({ ...f, x: (f.spot % cols) * gap, z: Math.floor(f.spot / cols) * deep, yaw: FACING + (num('turn', 0) * Math.PI) / 180 }));
   draw(figures, rgb((q.has('safe') ? m.safeColors : m.colors)[num('team', 0)]), num('px', zoom));
   if (q.has('bare')) return;
   for (const f of figures) {
@@ -117,9 +123,8 @@ function check(): Report[] {
   const STEP = 5;
   const YAWS = [0.4, 2.2];
   const pitch = (STYLE3D.pitchDeg * Math.PI) / 180;
-  const finishes = ['', ...FINISH_ROWS];
   const across = ALL.length * YAWS.length;
-  const down = finishes.length;
+  const down = Math.max(...ALL.map((unit) => looksOf(unit).length));
   const at = new Vector3(((across - 1) * STEP) / 2, 0.5, ((down - 1) * STEP) / 2);
   const reports: Report[] = [];
   light.setShadows(0);
@@ -134,7 +139,7 @@ function check(): Report[] {
       g.readPixels(0, 0, w, h, g.RGBA, g.UNSIGNED_BYTE, px);
       return px;
     };
-    const figures = finishes.flatMap((finish, r) => ALL.flatMap((unit, u) => YAWS.map((yaw, k) => ({ unit, finish, yaw, x: (u * YAWS.length + k) * STEP, z: r * STEP }))));
+    const figures = ALL.flatMap((unit, u) => looksOf(unit).flatMap((finish, r) => YAWS.map((yaw, k) => ({ unit, finish, yaw, x: (u * YAWS.length + k) * STEP, z: r * STEP }))));
     const empty = read([], [0, 0, 0]);
     const side = Math.floor(STEP * zoom * 0.84);
     for (const [name, colors, names] of [

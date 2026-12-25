@@ -64,6 +64,8 @@ An army must not run after everybody, though. Of 100 idle soldiers, this many le
 | Six Raiders shoot and run | 42 | 20 |
 | Twenty Troopers attack | 63 | 67 |
 
+Nor after the shells of its own Howitzer. Of 20 idle soldiers around one that shells enemies 26 units away, none leaves it. (For half a day all 20 did, because the gun counted as a friend in a fight.) In 24 whole matches with this fix and 24 without it, computer players took 43 and 41 game minutes on average, which is within chance (plus or minus 2.4).
+
 A Howitzer is as tough as a building, so everybody goes for it. 60 idle Troopers kill a deployed one 12 units away within 20 seconds. For half a day it counted like one soldier: then only 12 of them shot at it, and it had 81% of its health left after 30 seconds.
 
 Whole matches stay about as long: 19 matches of computer players took 44 game minutes (median, 32 to 75), 18 matches before took 41 (26 to 59). On Easy a scripted beginner still wins every match, about 3 game minutes later (20 instead of 17, 12 matches each), because armies that stand around at an enemy's base now fight back too.
