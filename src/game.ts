@@ -961,13 +961,13 @@ export class Game {
     this.hud?.groupKept(id);
   }
 
-  /** Tab: the next kind of unit in the selection, then all of them again. False when there is nothing to step through. */
-  nextSubgroup(): boolean {
-    const types = [...new Set([...this.selection].map((id) => this.world.units[id].type))].sort((a, b) => b - a);
-    if (types.length < 2) return false;
+  /** Tab: the next kind of unit in the selection, then all of them again. With Shift the other way round. False when there is nothing to step through. */
+  nextSubgroup(back = false): boolean {
+    const types = [null, ...[...new Set([...this.selection].map((id) => this.world.units[id].type))].sort((a, b) => b - a)];
+    if (types.length < 3) return false;
     this.input.setMode({ kind: 'normal' });
-    const at = this.subgroup === null ? -1 : types.indexOf(this.subgroup);
-    this.subgroup = types[at + 1] ?? null;
+    const at = Math.max(0, types.indexOf(this.subgroup));
+    this.subgroup = types[(at + (back ? types.length - 1 : 1)) % types.length];
     this.hud?.onSelectionChange();
     return true;
   }

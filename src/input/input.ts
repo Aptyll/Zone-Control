@@ -406,6 +406,10 @@ export class Input {
       this.setMode({ kind: 'signal', signal: 'auto' });
       return;
     }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && key === 'F' && inMatch) {
+      if (!e.repeat) this.find(e); // StarCraft II's key for it
+      return;
+    }
     const action = actionFor('global', key);
     if (!g.playing && !e.repeat && action === 'mute') g.audio?.toggleMute(); // there is music in the main menu too
     const group = !!action && action in SELECT;
@@ -431,7 +435,7 @@ export class Input {
         return;
       case 'board':
         // steps through the kinds of units in a mixed selection; otherwise shows or hides the scoreboard. Holding it always shows the scores
-        if (g.nextSubgroup()) g.hud?.board.peek(true);
+        if (g.nextSubgroup(e.shiftKey)) g.hud?.board.peek(true);
         else g.hud?.board.toggle();
         return;
       case 'mute':
@@ -471,6 +475,13 @@ export class Input {
     const times = this.taps(id, CONTROLS.doubleTap, e);
     if (SELECT[id](g) && times) g.centerOnSelection(times - 1);
     g.hud?.pressTab(id);
+  }
+
+  /** Shows whoever the console shows, whatever else happens. Once more right after that goes on to their next place. */
+  find(e: Event): void {
+    const { looked, cam } = this.game;
+    if (looked) cam.look(looked.x, looked.y);
+    else this.game.centerOnSelection(this.taps('find', CONTROLS.stepOn, e));
   }
 
   /** One of the camera's own keys. With Ctrl it keeps the place the player sees. Shift does too: a Mac wants Ctrl and the F keys for itself. */
