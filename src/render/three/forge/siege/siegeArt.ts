@@ -8,6 +8,7 @@ import { casings, shellMesh, type ChunkLayer } from '../../combat/debris';
 import { ASH, EMBER, PALE, SMOKE, SOOT, lerp, rnd, type FxKit } from '../../combat/kit';
 import { MARK } from '../../combat/marks';
 import { SHEET } from '../../combat/puffs';
+import type { Wardrobe } from '../skins/wardrobe';
 import { loadHowitzer, type HowitzerAsset } from './asset';
 import { LOOK } from './look';
 import { TankLayer, type TankPose } from './tankLayer';
@@ -141,7 +142,7 @@ export class SiegeArt {
     return false;
   }
 
-  render(game: Game, alpha: number, dt: number, team: ReadonlyArray<readonly number[]>): void {
+  render(game: Game, alpha: number, dt: number, team: ReadonlyArray<readonly number[]>, wardrobe: Wardrobe): void {
     if (!this.ready) return;
     this.clock += dt;
     this.frame++;
@@ -156,7 +157,7 @@ export class SiegeArt {
       const u = w.units[i];
       if (!u.alive || u.type !== UT.Howitzer) continue;
       const visible = game.unitVisible(i);
-      this.howitzer(u, now, alpha, dt, team[u.owner], visible, onView, game.unitSensorOnly(i), u.hp / w.maxHp(u.owner, u.type),
+      this.howitzer(u, now, alpha, dt, team[u.owner], wardrobe.row(u.owner, UT.Howitzer), visible, onView, game.unitSensorOnly(i), u.hp / w.maxHp(u.owner, u.type),
         u.target < 0 ? null : u.targetIsStruct ? w.structures[u.target] : w.units[u.target]);
     }
     for (const [id, r] of this.rigs) if (r.seen !== this.frame) this.rigs.delete(id);
@@ -171,7 +172,7 @@ export class SiegeArt {
   // ------------------------------------------------------------------ the vehicle
 
   private howitzer(
-    u: Omit<Pose, 'cooldown' | 'tick'>, now: number, alpha: number, dt: number, color: readonly number[], visible: boolean,
+    u: Omit<Pose, 'cooldown' | 'tick'>, now: number, alpha: number, dt: number, color: readonly number[], skin: number, visible: boolean,
     onView: (x: number, z: number) => boolean, sensorOnly: boolean, health: number, target: { x: number; y: number } | null,
   ): void {
     const x = lerp(u.px, u.x, alpha);
@@ -287,7 +288,7 @@ export class SiegeArt {
       x, z, heave: bob, hull, turret, siege, lift: r.lift,
       recoil, drum: (r.shots - 1 + ease(drumT)) * LOOK.drumStep,
       wheelL: r.wheelL, wheelR: r.wheelR, pitch: r.pitch, roll: r.roll,
-      color, shade: sensorOnly ? 0.45 : 1 + R.hitFlash * Math.max(0, 1 - r.hurt / R.hitSeconds), burn: 0,
+      color, shade: sensorOnly ? 0.45 : 1 + R.hitFlash * Math.max(0, 1 - r.hurt / R.hitSeconds), burn: 0, skin,
     });
   }
 
@@ -509,7 +510,7 @@ export class SiegeArt {
     const r = near.r;
     this.wrecks.push({
       x: r.x, z: r.z, heave: -0.06, hull: r.hull, turret: angleDiff(r.hull, u.turret) + rnd(-0.25, 0.25), siege: r.siege, lift: -r.siege * 0.35 - 0.05, recoil: 0.12,
-      drum: 0, wheelL: r.wheelL, wheelR: r.wheelR, pitch: 0.02, roll: rnd(-0.06, 0.06), color: [0.05, 0.05, 0.05], shade: 1, burn: 0, born: this.clock, smoke: 0,
+      drum: 0, wheelL: r.wheelL, wheelR: r.wheelR, pitch: 0.02, roll: rnd(-0.06, 0.06), color: [0.05, 0.05, 0.05], shade: 1, burn: 0, skin: 0, born: this.clock, smoke: 0,
     });
     this.rigs.delete(near.id);
   }

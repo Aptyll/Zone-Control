@@ -8,7 +8,7 @@ import type { Structure } from '../sim/entities';
 import { WATCHTOWER_RADIUS } from '../sim/map';
 import type { Game } from '../game';
 import type { Camera } from './camera';
-import { FEEDBACK, strokeSelection, traceCorners } from './feedback';
+import { FEEDBACK, strokeSelection, traceCorners, type OrderKind } from './feedback';
 import { FOG_VIEW, GROUND, TEAM, TEAM_DARK, TEAM_LIGHT, cornerColor, healthColor, rgba } from './palette';
 import { traceUnitShape } from './shapes';
 import { steamPuffs } from './steam';
@@ -258,7 +258,7 @@ export class Renderer {
     ctx.setLineDash([]);
   }
 
-  drawStructure(cam: Camera, s: Structure, opts: { selected: boolean; remembered?: boolean; spawnFrac?: number }): void {
+  drawStructure(cam: Camera, s: Structure, opts: { selected: boolean; pointed?: OrderKind; remembered?: boolean; spawnFrac?: number }): void {
     const ctx = this.ctx;
     const z = cam.zoom;
     const sx = cam.sx(s.x);
@@ -267,10 +267,10 @@ export class Renderer {
     const col = TEAM[s.owner];
     const alphaMul = opts.remembered ? 0.45 : s.retired ? 0.65 : 1;
     ctx.globalAlpha = alphaMul;
-    if (opts.selected) {
+    if (opts.selected || opts.pointed) {
       ctx.beginPath();
       traceCorners(ctx, sx, sy, (s.look + FEEDBACK.buildingGap) * z);
-      strokeSelection(ctx, Math.max(1.5, 0.15 * z));
+      strokeSelection(ctx, Math.max(1.5, 0.15 * z), opts.selected ? undefined : opts.pointed);
     }
     const r = Math.min(hs * 0.35, 0.9 * z);
     roundRect(ctx, sx - hs, sy - hs, 2 * hs, 2 * hs, r);

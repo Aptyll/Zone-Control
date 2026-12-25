@@ -1,13 +1,14 @@
 import { MAX_PLAYERS, UT, type UnitType } from '../config';
 import type { World } from '../sim/world';
 import type { Camera } from './camera';
-import { FEEDBACK, SelectionPop, strokeSelection } from './feedback';
+import { FEEDBACK, SelectionPop, strokeSelection, type Pointed } from './feedback';
 import { HEALTH, TEAM, TEAM_LIGHT, barShown } from './palette';
 import { traceUnitShape } from './shapes';
 
 const buckets: number[][] = Array.from({ length: MAX_PLAYERS * 6 }, () => []);
 const damaged: number[] = [];
 const selectedBuf: number[] = [];
+const pointedBuf: number[] = [];
 const pop = new SelectionPop();
 
 /**
@@ -21,6 +22,7 @@ export function drawUnits(
   alpha: number,
   visible: (id: number) => boolean,
   selected: Set<number>,
+  pointed: Pointed,
   sensorOnly: (id: number) => boolean,
   time: number,
 ): void {
@@ -30,6 +32,7 @@ export function drawUnits(
   for (const arr of buckets) arr.length = 0;
   damaged.length = 0;
   selectedBuf.length = 0;
+  pointedBuf.length = 0;
   const units = world.units;
   for (let i = 0; i < world.unitHigh; i++) {
     const u = units[i];
@@ -41,20 +44,22 @@ export function drawUnits(
     buckets[u.owner * 6 + u.type].push(i);
     if (barShown(u.hp / world.maxHp(u.owner, u.type))) damaged.push(i);
     if (selected.has(i)) selectedBuf.push(i);
+    else if (pointed.units.has(i)) pointedBuf.push(i);
   }
 
-  // selection rings under units
-  if (selectedBuf.length) {
+  // rings under selected units, and under what the next click would hit
+  for (const list of [selectedBuf, pointedBuf]) {
+    if (!list.length) continue;
     ctx.beginPath();
-    for (const i of selectedBuf) {
+    for (const i of list) {
       const u = units[i];
       const x = cam.sx(u.px + (u.x - u.px) * alpha);
       const y = cam.sy(u.py + (u.y - u.py) * alpha);
-      const r = (u.radius + FEEDBACK.unitGap) * pop.scale(i, time) * z;
+      const r = (u.radius + FEEDBACK.unitGap) * (list === selectedBuf ? pop.scale(i, time) : 1) * z;
       ctx.moveTo(x + r, y);
       ctx.ellipse(x, y, r, r, 0, 0, Math.PI * 2);
     }
-    strokeSelection(ctx, Math.max(1.2, 0.09 * z));
+    strokeSelection(ctx, Math.max(1.2, 0.09 * z), list === selectedBuf ? undefined : pointed.kind);
   }
 
   for (let p = 0; p < MAX_PLAYERS; p++) {

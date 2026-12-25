@@ -1,13 +1,16 @@
-import { DT, EXPERT, GAME_SPEED, MAP, NUKE, SIGNAL, SIM_HZ, ST, STRUCT_STATS, TIPS, TRADE, UNIT_STATS, UT, type Difficulty, type Mode, type UnitType } from './config';
+import { CONTROLS, DT, EXPERT, GAME_SPEED, MAP, NUKE, SIGNAL, SIM_HZ, ST, STRUCT_STATS, TIPS, TRADE, UNIT_STATS, UT, type Difficulty, type Mode, type UnitType } from './config';
 import { Camera } from './render/camera';
 import { Effects, type FloatingText } from './render/effects';
+import type { OrderKind } from './render/feedback';
 import { Minimap, type MinimapView } from './render/minimap';
+import { mySkins } from './collection/store';
 import { allMatches } from './profile/matches';
 import { TEAM, TEAM_LIGHT, setPalette } from './render/palette';
 import { quality } from './render/quality';
 import { createView, type WorldView } from './render/view';
 import { Input } from './input/input';
-import type { SignalKind, Structure, Unit } from './sim/entities';
+import type { SignalKind } from './sim/entities';
+import { enemyStructureAt, enemyUnitAt, inBox, loadableAt, ownStructureAt, ownUnitAt, repairableAt, repairableGunAt, structureAt, type Box, type Reach } from './input/pick';
 import { World, byOwner, isInstant, type Command } from './sim/world';
 import { AIController, levelFor } from './sim/ai';
 import { FrameLog } from './perf/frameLog';
@@ -25,6 +28,8 @@ import { SignalMarks } from './team/signals';
 
 /** Frames in a row that may fail before the game gives up and offers a reload. */
 const BROKEN_FRAMES = 30;
+/** While a match is played again to catch up, the world is drawn this often, in milliseconds. */
+const CATCH_UP_PICTURE_MS = 500;
 
 export interface GameOptions {
   difficulty: Difficulty;
@@ -59,6 +64,8 @@ export class Game {
   private nukeRewards: Array<{ x: number; y: number; sum: number; label: FloatingText | null }> = [];
   readonly selection = new Set<number>();
   readonly selStructs = new Set<number>();
+  /** What the next click would hit, or what the box being dragged would select. The views mark it. */
+  readonly pointed = { kind: 'go' as OrderKind, units: new Set<number>(), structs: new Set<number>() };
   /** In a mixed selection: the unit type whose orders the command card shows (Tab), or null for all of them. */
   subgroup: UnitType | null = null;
   playing = false;
@@ -67,6 +74,9 @@ export class Game {
   private acc = 0;
   private dpr = window.devicePixelRatio;
   private last = 0;
+  /** When the world was last drawn, and whether the last frame was spent on catching up with an online match. */
+  private drawnAt = 0;
+  private caughtUp = false;
   private raf = 0;
   pings: Array<{ x: number; y: number; age: number; color: string }> = [];
   /** What the human and their partner are pointing at. */
@@ -84,7 +94,7 @@ export class Game {
     this.options = options;
     this.world = this.createWorld();
     this.view = createView(canvas, this.world, new URLSearchParams(location.search).get('renderer'));
-    this.minimap = new Minimap(minimapCanvas, this.world);
+    this.minimap = new Minimap(minimapCanvas);
     this.input = new Input(this, canvas, minimapCanvas);
     this.resize();
     this.resetCamera();
@@ -114,8 +124,13 @@ export class Game {
   repaint(): void {
     setPalette(this.world.mode, this.world.corners);
     this.view.repaint();
-    this.minimap.setWorld(this.world);
+    this.minimap.redraw();
     this.hud?.readPalette();
+  }
+
+  /** Puts everybody's skins on their units. Only the view knows of them, the simulation never does. */
+  dress(): void {
+    for (const p of this.world.players) this.view.wear?.(p.id, p.id === this.human ? mySkins() : {});
   }
 
   resetCamera(): void {
@@ -202,7 +217,8 @@ export class Game {
     this.world = world;
     setPalette(world.mode, world.corners);
     this.view.setWorld(this.world);
-    this.minimap.setWorld(this.world);
+    this.dress();
+    this.minimap.redraw();
     this.selection.clear();
     this.selStructs.clear();
     this.toldDeploy = false;
@@ -319,14 +335,23 @@ export class Game {
     this.pings = this.pings.filter((p) => p.age < 1.5);
     this.signals.update(this.paused ? 0 : dt);
     this.scenario?.update?.(live ? dt : 0);
-    this.render(alpha, dt);
+    // on a computer with slow graphics, drawing every step of the way would double the wait
+    const catchingUp = this.playing && !!this.online && this.online.catchingUp !== null;
+    if (!catchingUp || now - this.drawnAt > CATCH_UP_PICTURE_MS) {
+      this.render(alpha, dt);
+      this.drawnAt = performance.now();
+    }
     this.recorder?.update();
     this.hud?.update(dt);
     this.audio?.update();
     const work = performance.now() - t0;
     this.frameMs = this.frameMs * 0.9 + work * 0.1;
-    if (this.playing && !this.paused) this.frames.add(gap, work, sm);
-    if (live) quality.frame(gap);
+    // long frames are on purpose while catching up, and must not count as slow graphics; nor may the first gap after it
+    if (!catchingUp && !this.caughtUp) {
+      if (this.playing && !this.paused) this.frames.add(gap, work, sm);
+      if (live) quality.frame(gap);
+    }
+    this.caughtUp = catchingUp;
   }
 
   /** Runs after each simulation step: consumes events and prunes dead selections. */
@@ -661,84 +686,59 @@ export class Game {
 
   // ------------------------------------------------------------------ selection
 
-  selectBox(x0: number, y0: number, x1: number, y1: number, add: boolean): void {
+  /** Selects what the box touches. A box around nothing changes nothing, as in StarCraft II. */
+  selectBox(box: Box, add: boolean): void {
+    const { units, structs } = inBox(this, box);
+    if (!units.length && !structs.length) return;
+    if (!add) this.clearSelection();
+    this.select(units, structs);
+  }
+
+  /**
+   * Left-click on something of the player's. With `add` it joins the selection, or leaves it. `wide` takes everything of
+   * its kind in view. `again` is the second click of a double-click, whose first one is already done. False when there is
+   * nothing here: a click on the ground keeps the selection, as in StarCraft II.
+   */
+  selectAt(x: number, y: number, add: boolean, wide: boolean, again = false): boolean {
     const w = this.world;
-    const army: number[] = [];
-    const builders: number[] = [];
-    for (let i = 0; i < w.unitHigh; i++) {
-      const u = w.units[i];
-      if (!u.alive || !this.mine(u.owner) || u.inside >= 0) continue;
-      if (u.x + u.radius < x0 || u.x - u.radius > x1 || u.y + u.radius < y0 || u.y - u.radius > y1) continue;
-      (u.type === UT.Builder ? builders : army).push(i);
-    }
-    const picked = army.length ? army : builders;
-    if (picked.length) {
-      if (!add) this.clearSelection();
-      this.selStructs.clear();
-      for (const id of picked) this.selection.add(id);
+    const unit = ownUnitAt(this, x, y);
+    const s = unit ? null : ownStructureAt(this, x, y);
+    if (!unit && !s) return false;
+    const all: Set<number> = unit ? this.selection : this.selStructs;
+    const { id } = (unit ?? s)!;
+    const leave = add && all.has(id) !== again;
+    if (!add) this.clearSelection();
+    let ids = [id];
+    if (wide && unit) {
+      const b = this.cam.visible();
+      ids = w.units.filter((u) => u.alive && u.inside < 0 && this.mine(u.owner) && u.type === unit.type &&
+        u.x > b.x0 && u.x < b.x1 && u.y > b.y0 && u.y < b.y1).map((u) => u.id);
+    } else if (wide) ids = w.structures.filter((t) => t.alive && this.mine(t.owner) && t.type === s!.type).map((t) => t.id);
+    if (leave) {
+      for (const i of ids) all.delete(i);
       this.audio?.select();
       this.hud?.onSelectionChange();
-      return;
-    }
-    const structs = w.structures.filter((s) => s.alive && this.mine(s.owner) &&
-      s.x + s.look >= x0 && s.x - s.look <= x1 && s.y + s.look >= y0 && s.y - s.look <= y1);
-    if (structs.length) {
-      if (!add) this.clearSelection();
-      this.selection.clear();
-      for (const s of structs) this.selStructs.add(s.id);
-      this.audio?.select();
-    } else if (!add) {
-      this.clearSelection();
-    }
+    } else this.select(unit ? ids : [], unit ? [] : ids);
+    if (wide && s?.type === ST.Bunker) this.action('bunkers');
+    return true;
+  }
+
+  /** Adds to the selection. Soldiers and buildings are never selected together. */
+  private select(units: readonly number[], structs: readonly number[]): void {
+    (units.length ? this.selStructs : this.selection).clear();
+    for (const id of units) this.selection.add(id);
+    for (const id of structs) this.selStructs.add(id);
+    this.audio?.select();
     this.hud?.onSelectionChange();
   }
 
-  selectAt(x: number, y: number, add: boolean, double: boolean): void {
-    const w = this.world;
-    let best = -1;
-    let bestD = Infinity;
-    for (let i = 0; i < w.unitHigh; i++) {
-      const u = w.units[i];
-      if (!u.alive || !this.mine(u.owner) || u.inside >= 0) continue;
-      const d = Math.hypot(u.x - x, u.y - y) - u.radius;
-      if (d < 0.6 && d < bestD) {
-        bestD = d;
-        best = i;
-      }
-    }
-    if (best >= 0) {
-      const type = w.units[best].type;
-      if (!add) this.clearSelection();
-      if (double) {
-        const b = this.cam.visible();
-        for (let i = 0; i < w.unitHigh; i++) {
-          const u = w.units[i];
-          if (u.alive && u.inside < 0 && this.mine(u.owner) && u.type === type && u.x > b.x0 && u.x < b.x1 && u.y > b.y0 && u.y < b.y1) {
-            this.selection.add(i);
-          }
-        }
-      } else if (add && this.selection.has(best)) {
-        this.selection.delete(best);
-      } else {
-        this.selection.add(best);
-      }
-      this.selStructs.clear();
-      this.audio?.select();
-      this.hud?.onSelectionChange();
-      return;
-    }
-    const s = w.structures.find((s) => s.alive && Math.abs(s.x - x) <= s.look && Math.abs(s.y - y) <= s.look);
-    if (s && this.mine(s.owner)) {
-      if (!add) this.clearSelection();
-      this.selection.clear();
-      if (double && s.type === ST.Bunker) this.selectBunkers();
-      else if (!add || !this.selStructs.delete(s.id)) this.selStructs.add(s.id);
-      this.audio?.select();
-    } else if (!add) {
-      this.action('emptyClick');
-      if (this.scenario?.holdsSelection?.()) return;
-      this.clearSelection();
-    }
+  /** A click on a kind of soldier or a building in the console: only that stays selected, or with `out` it is taken out. */
+  narrow(to: { type: UnitType } | { struct: number }, out: boolean): void {
+    this.input.setMode({ kind: 'normal' });
+    if ('type' in to) for (const id of this.selection) if ((this.world.units[id].type === to.type) === out) this.selection.delete(id);
+    if ('struct' in to) for (const id of this.selStructs) if ((id === to.struct) === out) this.selStructs.delete(id);
+    this.subgroup = null;
+    this.audio?.select();
     this.hud?.onSelectionChange();
   }
 
@@ -854,54 +854,45 @@ export class Game {
 
   /** Right-click: move, attack, rally, or builder action depending on selection and target. */
   commandSmart(x: number, y: number, fromMinimap: boolean, queue = false): void {
-    const w = this.world;
     const army = this.selectedArmy();
     const builders = this.selectedBuilders();
     if (!army.length && !builders.length) return this.commandRally(x, y, queue);
-    const own = fromMinimap ? undefined : w.structures.find((s) => s.alive && s.built && this.mine(s.owner) && s.type === ST.Bunker &&
-      Math.abs(s.x - x) <= s.look && Math.abs(s.y - y) <= s.look);
+    const own = fromMinimap ? null : structureAt(this, x, y, (s) => s.built && this.mine(s.owner) && s.type === ST.Bunker);
     if (army.length && own) {
       this.act({ t: 'garrison', player: this.human, units: army, bunker: own.id });
-      this.effects.marker(own.x, own.y, 'go', own.look);
+      this.effects.marker(own, 'go', own.look);
       this.action('garrison');
       this.audio?.order();
     } else if (army.length) {
-      let targeted: { x: number; y: number; size: number } | null = null;
-      if (!fromMinimap) {
-        const e = w.findEnemyUnit(this.human, x, y, 1.2);
-        if (e >= 0 && this.unitVisible(e)) {
-          this.act({ t: 'attack', player: this.human, units: army, target: e, isStruct: false });
-          targeted = { x: w.units[e].x, y: w.units[e].y, size: w.units[e].radius };
-        } else {
-          const s = w.structures.find((s) => s.alive && !w.allied(s.owner, this.human) &&
-            Math.abs(s.x - x) <= s.look && Math.abs(s.y - y) <= s.look && this.structVisibility(s.id) > 0);
-          if (s) {
-            this.act({ t: 'attack', player: this.human, units: army, target: s.id, isStruct: true });
-            targeted = { x: s.x, y: s.y, size: s.look };
-            this.focusFire(s);
-          }
-        }
-      }
-      if (targeted) {
-        this.effects.marker(targeted.x, targeted.y, 'attack', targeted.size);
-        this.audio?.order(true);
-      } else {
+      if (fromMinimap || !this.attackThing(army, x, y, CONTROLS.reach.near)) {
         this.act({ t: 'move', player: this.human, units: army, x, y, attack: false, queue });
-        this.effects.marker(x, y, 'go');
+        this.effects.marker({ x, y }, 'go');
         this.action('move');
-        this.audio?.order();
       }
+      this.audio?.order();
     }
     if (builders.length) {
       this.builderSmart(builders, x, y, queue);
-      if (!army.length) this.effects.marker(x, y, 'go');
+      if (!army.length) this.effects.marker({ x, y }, 'go');
     }
+  }
+
+  /** Orders an attack on the enemy at this place. False when there is none. */
+  private attackThing(army: number[], x: number, y: number, reach: Reach): boolean {
+    const u = enemyUnitAt(this, x, y, reach);
+    const s = u ? null : enemyStructureAt(this, x, y);
+    const target = u ?? s;
+    if (!target) return false;
+    this.act({ t: 'attack', player: this.human, units: army, target: target.id, isStruct: !u });
+    this.effects.marker(target, 'attack', u ? u.radius : s!.look);
+    if (s) this.focusFire(s);
+    return true;
   }
 
   /** Builder right-click behaviour (repair / resume construction / move). */
   builderSmart(builders: number[], x: number, y: number, queue = false): void {
-    const gun = this.repairableGun(x, y);
-    const s = this.repairable(x, y);
+    const gun = repairableGunAt(this, x, y);
+    const s = repairableAt(this, x, y);
     if (gun) {
       for (const b of builders) this.act({ t: 'repairUnit', player: this.human, builder: b, unit: gun.id });
     } else if (s) {
@@ -917,7 +908,7 @@ export class Game {
     const units = [...this.selection];
     if (!units.length) return;
     this.act({ t: 'move', player: this.human, units, x, y, attack: false, queue });
-    this.effects.marker(x, y, 'go');
+    this.effects.marker({ x, y }, 'go');
     this.audio?.order();
     this.action('move');
   }
@@ -927,44 +918,31 @@ export class Game {
     const bunkers = this.selectedBunkers();
     if (!bunkers.length) return;
     this.act({ t: 'rally', player: this.human, x, y, bunkers, queue });
-    this.effects.marker(x, y, 'go');
+    this.effects.marker({ x, y }, 'go');
     this.audio?.order();
     this.action('rally');
   }
 
   /** Repair + left-click on a building. */
   commandRepair(x: number, y: number): boolean {
-    const gun = this.repairableGun(x, y);
-    const s = this.repairable(x, y);
+    const gun = repairableGunAt(this, x, y);
+    const s = repairableAt(this, x, y);
     if (!s && !gun) {
       this.hud?.notice('Click a damaged or unfinished building, or a damaged Howitzer', 'warn');
       this.audio?.error();
       return false;
     }
     this.builderSmart(this.selectedBuilders(), x, y);
-    if (gun) this.effects.marker(gun.x, gun.y, 'go', gun.radius);
-    else if (s) this.effects.marker(s.x, s.y, 'go', s.look);
+    if (gun) this.effects.marker(gun, 'go', gun.radius);
+    else if (s) this.effects.marker(s, 'go', s.look);
     return true;
-  }
-
-  /** The building at this spot that a Builder of the player could work on. */
-  private repairable(x: number, y: number): Structure | undefined {
-    const w = this.world;
-    return w.structures.find((s) => s.alive && (this.mine(s.owner) || w.mayRepair(this.human, s)) && (!s.built || s.hp < s.maxHp) &&
-      Math.abs(s.x - x) <= s.look + 0.5 && Math.abs(s.y - y) <= s.look + 0.5);
-  }
-
-  /** The damaged Howitzer at this spot that a Builder of the player could work on. */
-  private repairableGun(x: number, y: number): Unit | undefined {
-    const w = this.world;
-    return w.units.find((u) => w.mayRepairUnit(this.human, u) && u.hp < w.maxHp(u.owner, u.type, u.elite) && Math.hypot(u.x - x, u.y - y) <= u.radius + 0.5);
   }
 
   commandPatrol(x: number, y: number, queue = false): void {
     const army = this.selectedArmy();
     if (!army.length) return;
     this.act({ t: 'patrol', player: this.human, units: army, x, y, queue });
-    this.effects.marker(x, y, 'attack');
+    this.effects.marker({ x, y }, 'attack');
     this.audio?.order();
     this.action('patrol');
   }
@@ -972,13 +950,7 @@ export class Game {
   /** Load: sends the clicked soldier into the nearest selected bunker with room. */
   commandLoad(x: number, y: number): boolean {
     const w = this.world;
-    let pick: { id: number; d: number } | null = null;
-    for (let i = 0; i < w.unitHigh; i++) {
-      const u = w.units[i];
-      if (!u.alive || !this.mine(u.owner) || u.inside >= 0 || u.type === UT.Builder || u.type === UT.Howitzer) continue;
-      const d = Math.hypot(u.x - x, u.y - y) - u.radius;
-      if (d < 1 && (!pick || d < pick.d)) pick = { id: i, d };
-    }
+    const pick = loadableAt(this, x, y);
     const cap = w.garrisonCapacity(this.focus);
     const bunker = this.selectedBunkers().map((id) => w.structures[id]).filter((s) => s.built && w.garrisonOf(s).length < cap)
       .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
@@ -988,7 +960,7 @@ export class Game {
       return false;
     }
     this.act({ t: 'garrison', player: this.human, units: [pick.id], bunker: bunker.id });
-    this.effects.marker(x, y, 'go');
+    this.effects.marker({ x, y }, 'go');
     this.audio?.order();
     this.action('garrison');
     return true;
@@ -998,32 +970,18 @@ export class Game {
     const army = this.selectedArmy();
     if (!army.length) return;
     this.act({ t: 'move', player: this.human, units: army, x, y, attack: true, queue });
-    this.effects.marker(x, y, 'attack');
+    this.effects.marker({ x, y }, 'attack');
     this.audio?.order(true);
     this.action('attack');
   }
 
   /** A + left click: attack a clicked enemy directly, otherwise attack-move to the point. */
   commandAttackClick(x: number, y: number, queue = false): void {
-    const w = this.world;
     const army = this.selectedArmy();
     if (!army.length) return;
-    const e = w.findEnemyUnit(this.human, x, y, 1.2);
-    if (e >= 0 && this.unitVisible(e)) {
-      this.act({ t: 'attack', player: this.human, units: army, target: e, isStruct: false });
-      this.effects.marker(w.units[e].x, w.units[e].y, 'attack', w.units[e].radius);
-      this.audio?.order(true);
+    if (this.attackThing(army, x, y, CONTROLS.reach.exact)) {
+      this.audio?.order();
       this.action('attack');
-      return;
-    }
-    const s = w.structures.find((s) => s.alive && !w.allied(s.owner, this.human) &&
-      Math.abs(s.x - x) <= s.look && Math.abs(s.y - y) <= s.look && this.structVisibility(s.id) > 0);
-    if (s) {
-      this.act({ t: 'attack', player: this.human, units: army, target: s.id, isStruct: true });
-      this.effects.marker(s.x, s.y, 'attack', s.look);
-      this.audio?.order(true);
-      this.action('attack');
-      this.focusFire(s);
       return;
     }
     this.commandAttackMove(x, y, queue);
@@ -1110,7 +1068,7 @@ export class Game {
     const ok = !err && this.act({ t: 'build', player: this.human, builder: builders[0], struct, x, y });
     if (ok) {
       this.audio?.order();
-      this.effects.marker(x, y, 'go');
+      this.effects.marker({ x, y }, 'go');
     } else {
       this.audio?.error();
     }
@@ -1133,11 +1091,12 @@ export class Game {
     r.render(this, alpha);
 
     const view: MinimapView = {
+      viewer: this.human,
       structVisible: this.structVisibility,
       unitVisible: this.unitDrawn,
       fogCanvas: r.fogCanvas,
-      nukes: w.nukes.map((n) => ({ x: n.x, y: n.y, frac: 0 })),
-      rallies: w.structures.filter((s) => s.alive && this.mine(s.owner) && s.rallyX >= 0).map((s) => ({ x: s.rallyX, y: s.rallyY })),
+      nukes: w.nukes,
+      rallies: [...this.selStructs].map((id) => w.structures[id]).filter((s) => s.rallyX >= 0).map((s) => ({ fromX: s.x, fromY: s.y, x: s.rallyX, y: s.rallyY })),
       pings: this.pings,
       signals: this.signals.list,
     };

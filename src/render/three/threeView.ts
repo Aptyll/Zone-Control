@@ -3,10 +3,11 @@ import {
   type InstancedBufferGeometry, type InstancedMesh,
 } from 'three';
 import {
-  CRYSTALS, LIMITS, MAP, NUKE, RING_SPAWN, ST, SIM_HZ, TILE, TURRET, UT, WATCHTOWER, type UnitType,
+  CRYSTALS, LIMITS, MAP, NUKE, RING_SPAWN, ST, SIM_HZ, TILE, TURRET, UNIT_STATS, UT, WATCHTOWER, type UnitType,
 } from '../../config';
+import type { Skins } from '../../collection/catalog';
 import type { Game } from '../../game';
-import type { SimEvent } from '../../sim/entities';
+import type { SimEvent, Structure } from '../../sim/entities';
 import type { World } from '../../sim/world';
 import { Camera } from '../camera';
 import { BarLayer } from './healthBars';
@@ -326,6 +327,16 @@ export class ThreeView implements WorldView {
     return this.infantry?.has(type) ?? false;
   }
 
+  unitRise(type: UnitType): number {
+    const fit = S.healthBar.fit[type];
+    if (fit && this.infantry?.has(type)) return fit.rise * this.infantry.size(type);
+    return S.unitTop[type] * UNIT_STATS[type].radius * S.unitScale * this.tilt;
+  }
+
+  roofRise(s: Structure): number {
+    return this.map.loaded ? this.map.roof(s.type, s.look) * this.tilt : 0;
+  }
+
   private gpu: string | null = null;
 
   stats(): ViewStats {
@@ -348,6 +359,10 @@ export class ThreeView implements WorldView {
   repaint(): void {
     this.readPalette();
     if (this.map instanceof ArenaMap) this.map.setCorners(this.corners());
+  }
+
+  wear(player: number, skins: Skins): void {
+    this.models.wardrobe.dress(player, skins);
   }
 
   setWorld(world: World): void {
@@ -467,7 +482,7 @@ export class ThreeView implements WorldView {
     this.glow.end();
     this.sprites.end();
     this.bars.end();
-    this.siege.render(game, alpha, dt, this.team);
+    this.siege.render(game, alpha, dt, this.team, this.models.wardrobe);
     this.kit.end();
     this.lastTime = this.time;
     this.map.end(this.time, cam);
@@ -497,6 +512,7 @@ export class ThreeView implements WorldView {
     const px = 1 / cam.zoom;
     const b = cam.bounds(4);
     const sel = rgb(FEEDBACK.go);
+    const aim = rgb(FEEDBACK[game.pointed.kind]);
     this.pop.keep(game.selection);
     this.popStructs.keep(game.selStructs);
     const hb = S.healthBar;
@@ -550,11 +566,13 @@ export class ThreeView implements WorldView {
         const rr = r + 0.12;
         this.decals.add(DECAL.Ring, x, 0.045, y, rr, this.teamLight[u.owner], S.eliteRing, 1, Math.max(px, 0.07) / rr);
       }
-      if (game.selection.has(i)) {
-        const line = Math.max(1.4 * px, 0.09);
-        const rr = (r + FEEDBACK.unitGap) * this.pop.scale(i, this.time);
-        this.decals.add(DECAL.Ring, x, 0.049, y, rr + px, BLACK, 0.55, 1, (line + 2 * px) / (rr + px));
-        this.decals.add(DECAL.Ring, x, 0.05, y, rr, sel, 1, 1, line / rr);
+      const selected = game.selection.has(i);
+      if (selected || game.pointed.units.has(i)) {
+        const { alpha: soft, line: thin } = FEEDBACK.pointed;
+        const line = Math.max(1.4 * px, 0.09) * (selected ? 1 : thin);
+        const rr = (r + FEEDBACK.unitGap) * (selected ? this.pop.scale(i, this.time) : 1);
+        this.decals.add(DECAL.Ring, x, 0.049, y, rr + px, BLACK, 0.55 * (selected ? 1 : soft), 1, (line + 2 * px) / (rr + px));
+        this.decals.add(DECAL.Ring, x, 0.05, y, rr, selected ? sel : aim, selected ? 1 : soft, 1, line / rr);
       }
       if (sensorOnly) {
         const rr = r + 0.5;
@@ -646,11 +664,13 @@ export class ThreeView implements WorldView {
     const hb = S.healthBar;
     const wide = 2 * s.look * game.cam.zoom;
     const thick = Math.max(hb.building.minThicknessPx, Math.min(hb.building.maxThicknessPx, hb.building.thickness * game.cam.zoom));
-    if (game.selStructs.has(s.id)) {
-      const line = Math.max(2 * px, 0.16);
-      const rr = (s.look + FEEDBACK.buildingGap) * this.popStructs.scale(s.id, this.time);
-      this.decals.add(DECAL.Corners, s.x, 0.049, s.y, rr + px, BLACK, 0.55, 2 * FEEDBACK.corner + px / rr, (line + 2 * px) / (rr + px));
-      this.decals.add(DECAL.Corners, s.x, 0.05, s.y, rr, rgb(FEEDBACK.go), 1, 2 * FEEDBACK.corner, line / rr);
+    const selected = game.selStructs.has(s.id);
+    if (selected || game.pointed.structs.has(s.id)) {
+      const { alpha: soft, line: thin } = FEEDBACK.pointed;
+      const line = Math.max(2 * px, 0.16) * (selected ? 1 : thin);
+      const rr = (s.look + FEEDBACK.buildingGap) * (selected ? this.popStructs.scale(s.id, this.time) : 1);
+      this.decals.add(DECAL.Corners, s.x, 0.049, s.y, rr + px, BLACK, 0.55 * (selected ? 1 : soft), 2 * FEEDBACK.corner + px / rr, (line + 2 * px) / (rr + px));
+      this.decals.add(DECAL.Corners, s.x, 0.05, s.y, rr, rgb(FEEDBACK[selected ? 'go' : game.pointed.kind]), selected ? 1 : soft, 2 * FEEDBACK.corner, line / rr);
     }
     if (!s.built) this.bars.add(s.x, 0, s.y + s.look + 0.7, wide, thick, s.progress, 0, rgb(hb.progress), 1);
     if (s.type === ST.Bunker || s.hp < s.maxHp) {

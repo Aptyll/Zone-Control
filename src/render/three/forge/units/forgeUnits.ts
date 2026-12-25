@@ -3,6 +3,8 @@ import { LIMITS, SIM_HZ, UNIT_STATS, UT, type UnitType } from '../../../../confi
 import { Order, type Unit } from '../../../../sim/entities';
 import { SHADOW_LAYER } from '../../style';
 import { SPRITE, rgb, type SpriteLayer } from '../../layers';
+import { calmSkins } from '../skins/dress';
+import { Wardrobe } from '../skins/wardrobe';
 import { loadDetail, loadUnit, waitingFor, type Clip, type UnitAsset } from './assets';
 import { unitMaterial, type UnitMaterial } from './material';
 import { FORGE_UNITS as F, farTint } from './style';
@@ -59,6 +61,7 @@ export class TypeLayer {
   private blend = new InstancedBufferAttribute(new Float32Array(CAP * 4), 4).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
   private motion = new InstancedBufferAttribute(new Float32Array(CAP * 4), 4).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
   private team = new InstancedBufferAttribute(new Float32Array(CAP * 4), 4).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
+  private skin = new InstancedBufferAttribute(new Float32Array(CAP), 1).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
   private mat = new InstancedBufferAttribute(this.m, 16).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
 
   constructor(readonly type: number, readonly asset: UnitAsset) {
@@ -68,6 +71,7 @@ export class TypeLayer {
       geo.setAttribute('iBlend', this.blend);
       geo.setAttribute('iMotion', this.motion);
       geo.setAttribute('iTeam', this.team);
+      geo.setAttribute('iSkin', this.skin);
       const mesh = new InstancedMesh(geo, um.body, 1);
       mesh.instanceMatrix = this.mat;
       mesh.customDepthMaterial = um.depth;
@@ -86,7 +90,7 @@ export class TypeLayer {
     this.shadow.layers.set(SHADOW_LAYER);
   }
 
-  add(x: number, y: number, z: number, s: number, yaw: number, pose: Readonly<Pose>, col: readonly number[], shade: number): void {
+  add(x: number, y: number, z: number, s: number, yaw: number, pose: Readonly<Pose>, col: readonly number[], shade: number, skin: number): void {
     if (this.n >= CAP) return;
     const o = this.n * 16;
     const m = this.m;
@@ -106,6 +110,7 @@ export class TypeLayer {
     b[k] = pose.legRun; b[k + 1] = pose.legFire; b[k + 2] = pose.topRun; b[k + 3] = pose.topFire;
     v[k] = pose.twist; v[k + 1] = pose.leanX; v[k + 2] = pose.leanZ; v[k + 3] = pose.squash;
     t[k] = col[0]; t[k + 1] = col[1]; t[k + 2] = col[2]; t[k + 3] = shade;
+    (this.skin.array as Float32Array)[this.n] = skin;
     this.n++;
   }
 
@@ -138,7 +143,7 @@ export class TypeLayer {
   }
 
   flush(lod: number, teamGain: number, far: number, tint: number): void {
-    for (const a of [this.mat, this.pose, this.blend, this.motion, this.team] as BufferAttribute[]) {
+    for (const a of [this.mat, this.pose, this.blend, this.motion, this.team, this.skin] as BufferAttribute[]) {
       a.clearUpdateRanges();
       if (this.n) {
         a.addUpdateRange(0, this.n * a.itemSize);
@@ -199,6 +204,8 @@ interface Spark {
  */
 export class ForgeUnits {
   readonly group = new Group();
+  /** Who wears which skin. */
+  readonly wardrobe = new Wardrobe();
   /** Visible triangles allowed before a coarser level is used. */
   triangleBudget: number = F.triangleBudget;
   private layers: Array<TypeLayer | undefined> = [];
@@ -492,7 +499,7 @@ export class ForgeUnits {
     q.leanX = this.leanX[i];
     q.leanZ = this.leanZ[i];
     q.squash = hurt * F.hit.squash;
-    l.add(x, 0, y, s, this.yaw[i], q, col, shade * (1 - (((i * 37) % 17) / 17) * F.variation));
+    l.add(x, 0, y, s, this.yaw[i], q, col, shade * (1 - (((i * 37) % 17) / 17) * F.variation), this.wardrobe.row(this.owner[i], type));
 
     if (this.px < 9 || shade < 1) return;
     // where a named point of the upper body is, with its turn and lean
@@ -543,11 +550,11 @@ export class ForgeUnits {
   }
 
   /** A still figure, used on bunker roofs to show what the bunker makes. */
-  statue(type: number, x: number, y: number, z: number, scale: number, yaw: number, col: readonly number[], shade: number): void {
+  statue(type: number, x: number, y: number, z: number, scale: number, yaw: number, col: readonly number[], shade: number, skin = 0): void {
     const l = this.layers[type]!;
     const q = Object.assign(this.pose, REST);
     q.idle = l.asset.meta.clips.idle.start;
-    l.add(x, y, z, scale, yaw, q, col, shade);
+    l.add(x, y, z, scale, yaw, q, col, shade, skin);
   }
 
   drawCorpses(team: ReadonlyArray<readonly number[]>, visible: (x: number, y: number) => boolean, solid: (x: number, y: number) => boolean): void {
@@ -599,7 +606,7 @@ export class ForgeUnits {
       q.idle = this.frame(clips.death, t, fps);
       q.tumble = turn * TAU;
       q.axis = b.axis;
-      l.add(b.x, b.h - c.depth * sink * sink, b.y, this.size(b.type), b.yaw, q, this.bodyColor, dark);
+      l.add(b.x, b.h - c.depth * sink * sink, b.y, this.size(b.type), b.yaw, q, this.bodyColor, dark, this.wardrobe.row(b.owner, b.type));
     }
     this.corpses.length = keep;
     this.blasts.length = 0;
@@ -633,6 +640,7 @@ export class ForgeUnits {
     this.lod = lod;
     const far = Math.max(0, Math.min(1, (F.far.from - this.px) / (F.far.from - F.far.to)));
     const gain = F.teamGain + (F.teamGainFar - F.teamGain) * far;
+    calmSkins(this.zoom);
     for (const l of this.layers) l?.flush(lod, gain, far, farTint(this.zoom));
   }
 }
