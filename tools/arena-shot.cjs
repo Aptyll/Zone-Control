@@ -103,6 +103,22 @@ const SCENES = {
   end: `real(120); run(12); g.hud.showEnd(0);`,
   lost: `real(120); run(12); g.hud.showEnd(w.mode==='teams'?2:1);`,
   match: `real(+(t||240)); run(12); look(100,100,5.5); run(1);`,
+  // how armies move (docs/design/movement.md), FRAMES=300 each:
+  // two armies of 50 walk into each other
+  meet: `alone(); const a=army(0,50,[0,0,1,2,3],60,150,0), b=army(1,50,[0,0,1,2,3],116,150,3.14); run(30); look(88,150,17); cue[10]=()=>{ go(0,a,112,150); go(1,b,64,150); };`,
+  // 70 soldiers attack a bunker
+  attack: `alone(); const s=build(1,0,100,150); alone(); const a=army(0,70,[0,0,1,2,3],58,150,0); run(30); look(90,150,17); cue[10]=()=>go(0,a,100,150);`,
+  // 100 soldiers are sent to a spot
+  send: `alone(); const a=army(0,100,[0,1,0,2,0,3],64,150,0); run(30); look(84,150,17); a.forEach(i=>g.selection.add(i)); cue[15]=()=>g.commandSmart(110,150,false);`,
+  // the same army, with a bunker in the way
+  around: `alone(); bunker(0,3,5); alone(); const a=army(0,100,[0,1,0,2,0,3],62,137.5,0); run(30); look(84,137.5,17); a.forEach(i=>g.selection.add(i)); cue[15]=()=>g.commandSmart(110,137.5,false);`,
+  // two squads swap sides through a gap
+  swap: `alone(); build(0,0,87.75,133.75); build(0,0,87.75,143.25); alone(); const a=army(0,20,[0],72,138.5,0), b=army(0,20,[1],104,138.5,3.14); run(30); look(88,138.5,20); a.forEach(i=>g.selection.add(i));
+    cue[15]=()=>{ w.issue({t:'move',player:0,units:a,x:104,y:138.5,attack:false}); w.issue({t:'move',player:0,units:b,x:72,y:138.5,attack:false}); };`,
+  // a building goes up where soldiers stand
+  site: `alone(); army(0,44,[0,1,2,3],62.5,137.5,0).forEach((id,k)=>{ const r=1.05*Math.sqrt(k+0.5), u=w.units[id]; u.x=u.px=62.5+r*Math.cos(k*2.4); u.y=u.py=137.5+r*Math.sin(k*2.4); u.anchorX=u.x; u.anchorY=u.y; }); run(60); look(62.5,138.5,27); cue[10]=()=>{ const s=w.addStructure(0,0,62.5,137.5,false); s.progress=0.02; };`,
+  // through friends who stand around
+  friends: `alone(); army(0,60,[0,1],88,150,0); const a=army(0,60,[2,0,3],64,150,0); run(30); look(86,150,17); a.forEach(i=>g.selection.add(i)); cue[15]=()=>g.commandSmart(111,150,false);`,
 };
 
 (async () => {
