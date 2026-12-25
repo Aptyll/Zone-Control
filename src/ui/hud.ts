@@ -432,7 +432,8 @@ export class Hud {
     this.root.classList.toggle('lid', lid);
     this.g.minimap.square = lid;
     this.showGlow();
-    if (tip && this.tipFor >= 0 && this.tipFor < TIPS.pingFor && Math.floor(this.tipFor / TIPS.pingEvery) !== Math.floor((this.tipFor - dt) / TIPS.pingEvery)) {
+    const every = tip && this.tipFor > tip.read ? TIPS.pingLater : TIPS.pingEvery;
+    if (tip && this.tipFor >= 0 && Math.floor(this.tipFor / every) !== Math.floor((this.tipFor - dt) / every)) {
       for (const p of this.tips.pings(this.g.world)) this.g.pings.push({ ...p, age: 0 });
     }
     this.tipFor += dt;

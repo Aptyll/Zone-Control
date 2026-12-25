@@ -146,7 +146,7 @@ export const STEPS: StepDef[] = [
   {
     id: 'look',
     chapter: 'Grow',
-    text: 'A crystal dropped nearby. Look for it: push the mouse against the <b>edge of the screen</b>, hold an arrow key, or click the map at the bottom left.',
+    text: 'A crystal dropped nearby. Look for it: push the mouse against the <b>edge of the screen</b>, hold an arrow key, or click the <b>minimap</b> at the bottom left.',
     freeCamera: true,
     enter: (c) => {
       c.mem.crystal = placeCrystal(c.world);
@@ -307,7 +307,7 @@ export const STEPS: StepDef[] = [
     nudge: (c) => {
       if (c.acted('signal')) return `${c.host.playerName(PARTNER)} sees that spot now. Next, the enemy bunker.`;
       const tried = ['emptyClick', 'move', 'attack', 'focus'].some((a) => c.acted(a));
-      return tried || c.t > TUTORIAL.callHint ? 'Keep {Alt} down while you click. Or click the target sign above the map first, then the bunker.' : null;
+      return tried || c.t > TUTORIAL.callHint ? 'Keep {Alt} down while you click. Or click the rifle above the minimap first, then the bunker.' : null;
     },
     enter: (c) => {
       c.world.players[c.tw.human].nukes = 0; // the bunker is for the army
