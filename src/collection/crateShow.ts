@@ -1,6 +1,6 @@
 import type { Act, Figure, Frame, Shot } from '../render/three/studio/studio';
 import { STUDIO } from '../render/three/studio/style';
-import type { Item, SkinUnit } from './catalog';
+import { unitOf, type Item, type SkinUnit } from './catalog';
 import { myColor } from './look';
 import { calmMotion } from './turntable';
 
@@ -27,16 +27,29 @@ interface Prize {
   ran: number;
   run: number;
   yaw: number;
-  /** Brightness of the line on its tile. */
+  /** Brightness of the line on its tile, and how much of the tile is there. */
   light: number;
+  tile: number;
 }
 
 interface Dust { x: number; z: number; vx: number; vz: number; size: number; age: number }
 
-/** The way out: straight down the ramp, then in a curve to the tile at `x`. `turn` is who goes first. Returns the spot and the direction of the way there. */
-function path(x: number, turn: number, way: number): { x: number; z: number; dx: number; dz: number } {
-  const [inside, door, tile] = [C.crate + 0.9 - turn * 1.1, C.crate + 3.3, C.tiles];
-  const side = Math.sign(x) * 0.5; // they wait side by side and leave the same way
+/** Half the width of the tile an item stands on. */
+const halfOf = ({ slot }: Item): number => (slot === 'picture' ? C.picture : STUDIO.tile[unitOf(slot)!]);
+
+/** The items as they stand next to each other: of three, the largest is in the middle. */
+export function inRow(items: readonly Item[]): Item[] {
+  if (items.length < 3) return [...items];
+  const [large, ...others] = [...items].sort((a, b) => halfOf(b) - halfOf(a));
+  return [others[0], large, others[1]];
+}
+
+/** The way out: straight down the ramp, then in a curve to the tile. Returns the spot and the direction of the way there. */
+function path({ x, unit, turn }: Pick<Prize, 'x' | 'unit' | 'turn'>, way: number): { x: number; z: number; dx: number; dz: number } {
+  // soldiers wait side by side; a Howitzer comes from the dark behind them, through the back wall
+  const inside = C.crate + (unit === 'howitzer' ? C.deep : 0.9 - turn * 1.1);
+  const [door, tile] = [C.crate + 3.3, C.tiles];
+  const side = Math.sign(x) * 0.5;
   const straight = 0.5;
   if (way < straight) return { x: side, z: inside + ((door - inside) * way) / straight, dx: 0, dz: (door - inside) / straight };
   const t = (way - straight) / (1 - straight);
@@ -62,8 +75,6 @@ export class CrateShow {
   private time = 0;
   private landed = false;
   private opened = false;
-  /** Seconds since the choice. */
-  private since = 0;
   private crate = { x: 0, y: C.height as number, z: C.crate, open: 0 };
   private dust: Dust[] = [];
   private shake = 0;
@@ -71,12 +82,12 @@ export class CrateShow {
 
   /** `frame` is the part of the window the show has. `onStep` hears the crate land and open. */
   constructor(items: readonly Item[], private readonly frame: () => Frame, private readonly onStep: (what: 'land' | 'open' | 'leave') => void) {
-    const halves = items.map((i) => (i.slot === 'picture' ? C.picture : STUDIO.tile[i.slot.slice('skin.'.length) as SkinUnit]));
+    const halves = items.map(halfOf);
     let x = -(halves.reduce((n, h) => n + 2 * h, 0) + C.gap * (items.length - 1)) / 2;
     this.prizes = items.map((item, i) => {
       const half = halves[i];
       x += half;
-      const p: Prize = { item, unit: item.slot === 'picture' ? undefined : (item.slot.slice('skin.'.length) as SkinUnit), x, half, turn: items.length === 3 ? ORDER[i] : i, way: 0, ran: 0, run: 0, yaw: FRONT, light: 0 };
+      const p: Prize = { item, unit: unitOf(item.slot) ?? undefined, x, half, turn: items.length === 3 ? ORDER[i] : i, way: 0, ran: 0, run: 0, yaw: FRONT, light: 0, tile: 1 };
       x += half + C.gap;
       return p;
     });
@@ -102,7 +113,9 @@ export class CrateShow {
   choose(index: number): void {
     this.skip();
     this.chosen = index;
-    this.since = 0;
+    if (!calmMotion()) return;
+    Object.assign(this.crate, { y: C.height, open: 0 });
+    this.prizes.forEach((p, i) => i === index || Object.assign(p, { way: 0, tile: 0 }));
   }
 
   readonly act: Act = (dt) => {
@@ -116,13 +129,11 @@ export class CrateShow {
   private moveCrate(dt: number): void {
     const { crate } = this;
     if (this.chosen >= 0) {
-      this.since += dt;
-      const back = calmMotion() || this.prizes.every((p, i) => i === this.chosen || p.way <= 0);
-      if (!back) return;
+      if (this.prizes.some((p, i) => i !== this.chosen && p.way > 0)) return;
       crate.open = Math.max(0, crate.open - dt / C.ramp);
       if (crate.open > 0) return;
       if (crate.y === 0) this.onStep('leave');
-      crate.y += (C.leave.start + crate.y * C.leave.gain) * dt;
+      crate.y = Math.min(C.height, crate.y + (C.leave.start + crate.y * C.leave.gain) * dt);
       return;
     }
     const fall = this.time / C.fall;
@@ -152,6 +163,7 @@ export class CrateShow {
     const kept = i === this.chosen;
     p.light = toward(p.light, kept || i === this.hover ? 1 : p.way >= 1 && this.chosen < 0 ? 0.45 : 0, 10, dt);
     if (this.chosen >= 0 && !kept) {
+      if (p.way < 0.5) p.tile = toward(p.tile, 0, 6, dt);
       this.go(p, -1, dt);
       return;
     }
@@ -161,20 +173,21 @@ export class CrateShow {
       return;
     }
     p.run = toward(p.run, 0, 10, dt);
-    p.yaw = toward(p.yaw, FRONT - (p.unit ? STUDIO.turntable.turn[p.unit] : 0), 9, dt);
+    const turn = p.unit ? STUDIO.turntable.turn[p.unit] : 0;
+    p.yaw = toward(p.yaw, FRONT - turn * (i === this.hover && !kept ? 1 - C.look : 1), 9, dt);
   }
 
   /** A step on the way out (1) or back (-1). */
   private go(p: Prize, sign: 1 | -1, dt: number): void {
-    if (calmMotion()) p.way = sign > 0 ? 1 : 0;
-    const at = path(p.x, p.turn, p.way);
+    const at = path(p, p.way);
     const length = Math.hypot(at.dx, at.dz);
+    const reverse = sign < 0 && p.unit === 'howitzer'; // it does not turn around, it backs up
     // the last steps are slower
     const speed = C.speed * (sign > 0 ? Math.min(1, 0.35 + (1 - p.way) * 4) : 1);
     p.way = clamp(p.way + (sign * speed * dt) / length);
-    p.ran += speed * dt;
+    p.ran += reverse ? -speed * dt : speed * dt;
     p.run = toward(p.run, speed / C.speed, 14, dt);
-    const goal = Math.atan2(sign * at.dz, sign * at.dx);
+    const goal = reverse ? FRONT : Math.atan2(sign * at.dz, sign * at.dx);
     const turn = Math.atan2(Math.sin(goal - p.yaw), Math.cos(goal - p.yaw));
     p.yaw += turn * (1 - Math.exp(-(sign > 0 ? 14 : 11) * dt));
   }
@@ -209,14 +222,14 @@ export class CrateShow {
     const { prizes, view } = this;
     const { width, height } = this.frame();
     const kept = prizes[this.chosen];
-    const wide = prizes[prizes.length - 1].x + prizes[prizes.length - 1].half - prizes[0].x + prizes[0].half + 0.6;
+    const wide = (prizes[prizes.length - 1].x + prizes[prizes.length - 1].half - prizes[0].x + prizes[0].half) * C.sides;
     const row = Math.max(C.size, (wide * Math.min(width, height)) / width);
-    const goal = kept ? { x: kept.x, y: kept.unit ? STUDIO.body[kept.unit].up : 1, size: (kept.unit ? STUDIO.body[kept.unit].size : 2.2) * C.close } : { x: 0, y: C.up, size: row };
+    const goal = kept ? { x: kept.x, y: (kept.unit ? STUDIO.body[kept.unit].up : 1) - STUDIO.turntable.lower, size: (kept.unit ? STUDIO.body[kept.unit].size : 2.2) * C.close } : { x: 0, y: C.up, size: row };
     if (!view.size || calmMotion()) Object.assign(view, goal);
     for (const k of ['x', 'y', 'size'] as const) view[k] = toward(view[k], goal[k], C.camera, dt);
     const out = prizes.filter((p) => p.way > 0 || this.crate.open > 0);
     const figures: Figure[] = out.filter((p) => p.unit).map((p) => {
-      const at = path(p.x, p.turn, p.way);
+      const at = path(p, p.way);
       return { unit: p.unit!, finish: p.item.finish, x: at.x, z: at.z, yaw: p.yaw, run: p.run, ran: p.ran };
     });
     const tremble = this.shake * C.shake;
@@ -225,7 +238,7 @@ export class CrateShow {
       color: myColor(),
       at: [view.x + Math.sin(this.time * 71) * tremble, view.y + Math.sin(this.time * 83) * tremble, C.tiles - 0.6],
       size: view.size,
-      tiles: prizes.map((p) => ({ x: p.x, z: C.tiles, half: p.half, light: p.light })),
+      tiles: prizes.map((p) => ({ x: p.x, z: C.tiles, half: p.half, light: p.light, alpha: p.tile })),
       crate: this.crate.y < C.height ? this.crate : undefined,
       dust: this.dust.map((d) => ({ x: d.x, y: 0.25, z: d.z, size: d.size, alpha: STUDIO.dust.alpha * (1 - d.age / STUDIO.dust.seconds) ** 2 })),
     };

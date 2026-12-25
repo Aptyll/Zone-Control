@@ -728,6 +728,7 @@ export const COLLECTION = {
   tutorial: 100, // once, for finishing it: exactly the first level, so a new player opens a crate right away
   levels: [100, 150, 200, 250, 300], // points from each level to the next; the last one repeats. Every level gives a crate
   choices: 3, // items in a crate, of which the player takes one
+  firstCrate: ['trooper', 'raider', 'brute'] as const, // it has one skin for each of these, because they come first in a match
   /** How likely an item is to be in a crate, next to the others. */
   chance: { common: 6, rare: 3, legendary: 1 },
 };

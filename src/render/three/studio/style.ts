@@ -23,8 +23,8 @@ export const STUDIO = {
   floor: { color: '#14171b', panel: '#2b3036', rough: 0.55, tiles: 3, frame: 0.24, team: 0.1, line: 0.014, seam: 0.03, lift: 1.1, light: 0.3, fade: [1.5, 8] },
   /** The unit in the middle of the Collection page. */
   turntable: {
-    /** Room around the unit, next to a picture, and how much lower the camera looks, which leaves space for its tile. */
-    room: 1.32, lower: 0.13,
+    /** Room around the unit, next to a picture, room at the sides of its tile, and how much lower the camera looks, which leaves space for the tile. */
+    room: 1.32, sides: 1.2, lower: 0.13,
     /** How far each unit stands turned away from the camera, in radians, and how it sways around that. */
     turn: { trooper: 0.4, raider: 0.45, brute: 0.3, sniper: 0.45, howitzer: 0.75, builder: 0.4 } satisfies Record<SkinUnit, number>,
     sway: { width: 0.42, speed: 0.4 },
@@ -38,7 +38,7 @@ export const STUDIO = {
     wipe: 0.5, top: 2.5,
   },
   /** Half the width of the tile under a unit. */
-  tile: { trooper: 1.35, raider: 1.35, brute: 1.6, sniper: 1.35, howitzer: 2.9, builder: 1.5 } satisfies Record<SkinUnit, number>,
+  tile: { trooper: 1.35, raider: 1.35, brute: 1.6, sniper: 1.35, howitzer: 2.4, builder: 1.5 } satisfies Record<SkinUnit, number>,
   /** The light on the wall behind an act and behind a picture: its colors, its reach next to the frame, and how far up in it. */
   wall: {
     act: { near: '#262d36', far: '#07090c', reach: 0.8, up: 0.55 },
@@ -59,11 +59,20 @@ export const STUDIO = {
    */
   opening: {
     height: 15, fall: 0.5, wait: 0.28, ramp: 0.34, after: 0.2, speed: 7.5,
-    crate: -5, tiles: 1.2, gap: 0.45,
+    crate: -4.5, tiles: 1.2, gap: 0.45,
+    /** Where a Howitzer starts, from the middle of the crate. It is too long to stand in it. */
+    deep: -4.2,
     /** Half the width of the tile under a profile picture. */
     picture: 1.35,
-    /** What the camera shows: at least this many world units, around this height. `close` is the room around the one that stays. */
-    size: 4.6, up: 0.95, close: 1.5, camera: 4,
+    /**
+     * What the camera shows: at least `size` world units, around the height `up`, and the whole row with some room at its
+     * `sides`. `close` is the room around the one that stays.
+     */
+    size: 4.3, up: 1.42, sides: 1.2, close: 1.3, camera: 4,
+    /** HUD pixels that stay free over and under the show for the text: during the choice, and after it. */
+    margins: [120, 132], keptMargins: [48, 222],
+    /** How much of its turn the unit under the mouse gives up to look at the player. */
+    look: 0.75,
     shake: 0.07,
     /** How the crate takes off again, in world units per second, and how that grows with its height. */
     leave: { start: 2.5, gain: 5 },

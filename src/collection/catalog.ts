@@ -15,6 +15,9 @@ export type Skins = Partial<Record<SkinUnit, string>>;
 export type Slot = 'picture' | `skin.${SkinUnit}`;
 export const SLOTS: readonly Slot[] = ['picture', ...SKIN_UNITS.map((u) => `skin.${u}` as const)];
 
+/** The unit a slot belongs to, or null for the picture. */
+export const unitOf = (slot: Slot): SkinUnit | null => SKIN_UNITS.find((u) => slot === `skin.${u}`) ?? null;
+
 export const TIERS = ['common', 'rare', 'legendary'] as const;
 export type Tier = (typeof TIERS)[number];
 

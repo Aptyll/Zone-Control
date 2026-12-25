@@ -1,4 +1,4 @@
-import { Color, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, Vector3, Vector4, type WebGLRenderer } from 'three';
+import { Color, Matrix4, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, Vector3, Vector4, type WebGLRenderer } from 'three';
 import type { SkinUnit } from '../../../collection/catalog';
 import { UT } from '../../../config';
 import { Camera } from '../../camera';
@@ -39,8 +39,8 @@ export interface Shot {
   /** The camera looks at this spot, and shows `size` world units around it. */
   at: Spot;
   size: number;
-  /** Tiles of the arena on the floor: middle, half the width, and how bright the line in the player's color is, 0 to 1. */
-  tiles?: ReadonlyArray<{ x: number; z: number; half: number; light: number }>;
+  /** Tiles of the arena on the floor: middle, half the width, how bright the line in the player's color is, and how much of the tile is there. */
+  tiles?: ReadonlyArray<{ x: number; z: number; half: number; light: number; alpha?: number }>;
   /** The crate, `open` from 0 to 1. */
   crate?: { x: number; y: number; z: number; open: number };
   /** Soft clouds of dust. */
@@ -82,6 +82,8 @@ export class Studio {
   private readonly area = new Camera();
   private readonly orders: Array<{ shot: Shot; into: HTMLCanvasElement }> = [];
   private act: Act | null = null;
+  /** From the act's world to the window, as in its last frame. Pictures use the same camera, so it is kept apart. */
+  private readonly seen = new Matrix4();
   private loaded = false;
 
   /** `home` is the scene the models live in while the studio is not using them. */
@@ -125,6 +127,7 @@ export class Studio {
     const shot = this.act(dt);
     const density = shot.frame.height / shot.size;
     this.aim(shot, w, h, shot.frame);
+    this.seen.multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse);
     this.wall.light(S.wall.act, w, h, shot.frame);
     this.floor.lay(shot.tiles ?? [], rgb(shot.color));
     this.draw(shot, time, density);
@@ -145,7 +148,7 @@ export class Studio {
 
   /** Where a spot of the act is in the window, in CSS pixels. */
   toWindow(at: Spot, w: number, h: number): { x: number; y: number } {
-    const p = new Vector3(...at).project(this.cam);
+    const p = new Vector3(...at).applyMatrix4(this.seen);
     return { x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h };
   }
 
@@ -262,18 +265,20 @@ class Floor {
   readonly mesh: Mesh;
   /** Middle, half the width, and how bright the line is. */
   private readonly tiles = Array.from({ length: S.floor.tiles }, () => new Vector4());
+  private readonly there = this.tiles.map(() => 1);
   private readonly team = new Color();
 
   constructor() {
     const F = S.floor;
     const mat = new MeshStandardMaterial({ roughness: F.rough, metalness: 0.1, transparent: true, depthWrite: false });
     mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { uTile: { value: this.tiles }, uTeam: { value: this.team }, uBase: { value: new Color(F.color) }, uPanel: { value: new Color(F.panel) } });
+      Object.assign(s.uniforms, { uTile: { value: this.tiles }, uThere: { value: this.there }, uTeam: { value: this.team }, uBase: { value: new Color(F.color) }, uPanel: { value: new Color(F.panel) } });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = vec2(position.x, -position.y);');
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', /* glsl */ `#include <common>
           varying vec2 vAt;
           uniform vec4 uTile[${F.tiles}];
+          uniform float uThere[${F.tiles}];
           uniform vec3 uTeam;
           uniform vec3 uBase;
           uniform vec3 uPanel;
@@ -289,10 +294,11 @@ class Floor {
             float edge = t.z - max(q.x, q.y);
             float p = max(fwidth(edge), 1e-4);
             if (t.z <= 0.0) continue;
-            paint = mix(paint, uPanel, clamp(edge / p + 0.5, 0.0, 1.0));
-            paint += uPanel * ${F.lift.toFixed(2)} * ln(edge - ${F.frame.toFixed(3)}, ${F.line.toFixed(3)}, p);
-            keep *= 1.0 - 0.9 * ln(edge, ${F.seam.toFixed(3)}, p);
-            lit += uTeam * t.w * ln(edge - ${F.team.toFixed(3)}, ${F.line.toFixed(3)}, p);
+            float k = uThere[i];
+            paint = mix(paint, uPanel, k * clamp(edge / p + 0.5, 0.0, 1.0));
+            paint += uPanel * ${F.lift.toFixed(2)} * k * ln(edge - ${F.frame.toFixed(3)}, ${F.line.toFixed(3)}, p);
+            keep *= 1.0 - 0.9 * k * ln(edge, ${F.seam.toFixed(3)}, p);
+            lit += uTeam * k * t.w * ln(edge - ${F.team.toFixed(3)}, ${F.line.toFixed(3)}, p);
           }
           diffuseColor.rgb = paint;`)
         .replace('#include <opaque_fragment>', `outgoingLight = outgoingLight * keep + lit;
@@ -307,8 +313,9 @@ class Floor {
   lay(tiles: NonNullable<Shot['tiles']>, color: readonly number[]): void {
     this.team.setRGB(color[0], color[1], color[2]);
     this.tiles.forEach((t, i) => {
-      const { x, z, half, light } = tiles[i] ?? { x: 0, z: 0, half: 0, light: 0 };
+      const { x, z, half, light, alpha = 1 } = tiles[i] ?? { x: 0, z: 0, half: 0, light: 0 };
       t.set(x, z, half, light * S.floor.light);
+      this.there[i] = alpha;
     });
   }
 }

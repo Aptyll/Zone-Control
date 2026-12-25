@@ -9,6 +9,9 @@ import type { Item, SkinUnit } from './catalog';
 /** The color the player's units are shown in: that of the first player, as in a match against the computer. */
 export const myColor = (): string => TEAM[0];
 
+/** Pictures taken so far, so that building a page again does not take them again. Each one can be in one place at a time. */
+const taken = new Map<string, HTMLCanvasElement>();
+
 /**
  * A picture of one unit, `width` by `height` CSS pixels, in a finish or in the standard look. `face` shows only its
  * head and shoulders. Without 3D it is the unit's portrait, with the colors of the finish in a corner.
@@ -20,7 +23,10 @@ export function skinPicture(game: Game, unit: SkinUnit, finish: string | undefin
   const { studio } = game.view;
   if (studio) {
     const sharp = Math.min(3, (window.devicePixelRatio || 1) * uiScale());
-    el.append(studio.picture(unit, finish, myColor(), width * sharp, height * sharp, face));
+    const size = [Math.round(width * sharp), Math.round(height * sharp)] as const;
+    const key = [unit, finish, myColor(), ...size, face].join();
+    if (!taken.has(key)) taken.set(key, studio.picture(unit, finish, myColor(), ...size, face));
+    el.append(taken.get(key)!);
     return el;
   }
   el.append(portrait(UNIT_OF[unit], myColor(), Math.min(width, height)));

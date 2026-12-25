@@ -27,6 +27,8 @@ export class Turntable {
   private clock = 0;
   private size = 0;
   private tile = 0;
+  /** How much of the tile is there: it goes away while there is no unit. */
+  private there = 0;
   private up = 0;
 
   /** `frame` tells where in the window it stands. */
@@ -86,15 +88,18 @@ export class Turntable {
         on.yaw = this.since === 0 ? FRONT - T.turn[on.unit] + sway - this.turned : ease(on.yaw, FRONT - T.turn[on.unit] + sway - this.turned, T.turnRate, dt);
       }
     }
+    this.there = calmMotion() ? Number(!!on) : ease(this.there, on ? 1 : 0, T.turnRate, dt);
     if (this.wipe && (this.wipe.at += dt / T.wipe) > 1) this.wipe = null;
     const figures = [this.on, this.off].filter((f) => f !== null);
+    const frame = this.frame();
+    const wide = 2 * this.tile * T.sides * Math.min(1, frame.height / frame.width); // in a narrow window the whole tile has to fit
     return {
       figures,
       color: myColor(),
       at: [0, this.up, 0],
-      size: this.size || STUDIO.body.trooper.size * T.room,
-      frame: this.frame(),
-      tiles: [{ x: 0, z: 0, half: this.tile, light: 1 }],
+      size: Math.max(this.size || STUDIO.body.trooper.size * T.room, wide),
+      frame,
+      tiles: [{ x: 0, z: 0, half: this.tile, light: 1, alpha: this.there }],
       wipe: this.wipe && this.on ? { height: this.wipe.at * T.top, before: [{ ...this.on, finish: this.wipe.finish }] } : undefined,
     };
   };
