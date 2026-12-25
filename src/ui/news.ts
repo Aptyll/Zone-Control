@@ -87,14 +87,11 @@ export class Message {
   /** Says it, or says it again. `at` is a place the player does not see right now. */
   say(at?: Place): void {
     if (at) this.unseen.unshift(at);
-    if (++this.times > 1) {
-      this.count.textContent = `×${this.times}`;
-      this.fit();
-    }
+    if (++this.times > 1) this.count.textContent = `×${this.times}`;
     this.stay();
   }
 
-  /** Makes it as wide as its words, also when they stand in two lines. It only grows, so nothing moves when the key goes away again. */
+  /** Makes it as wide as its words, also when they stand in two lines, and as those beside it. It only grows, so nothing moves when the key or another message goes away. */
   fit(): void {
     const { root, words } = this;
     root.style.minWidth = words.style.width = '';
@@ -112,11 +109,11 @@ export class Message {
     if (called && !this.calls) this.leaveIn(STAY.normal - (performance.now() - this.toldAt) / 1000);
   }
 
-  /** Shows the key that takes the view there, or nothing. */
-  cap(label: string): void {
-    if (this.key.textContent === label) return;
+  /** Shows the key that takes the view there, or nothing. Tells whether it needs more room than before. */
+  cap(label: string): boolean {
+    if (this.key.textContent === label) return false;
     this.key.textContent = label;
-    if (label) this.fit();
+    return label !== '';
   }
 
   stay(): void {
@@ -165,18 +162,26 @@ export class News {
     this.list = this.list.filter((m) => !m.gone);
     const place = at && !this.sees(at) ? at : undefined;
     const same = this.list.find((m) => m.text === text);
-    if (same) return same.say(place);
+    if (same) {
+      same.say(place);
+      return this.fit();
+    }
     const m = new Message(text, kind, face);
     m.say(place);
     this.list.unshift(m);
     this.top.prepend(m.root);
-    m.fit();
+    this.fit();
     m.root.style.setProperty('--tall', `${m.root.offsetHeight}px`);
     if (this.list.length <= MOST) return;
     // the oldest makes room, but one that calls the player stays as long as it can
     const old = this.list.slice(1).reverse().find((o) => !o.calls) ?? this.list[MOST];
     this.list.splice(this.list.indexOf(old), 1);
     old.leave();
+  }
+
+  /** They hang there as one block. */
+  private fit(): void {
+    for (const m of this.list) m.fit();
   }
 
   answer(text: string, kind: NoticeKind): void {
@@ -201,7 +206,9 @@ export class News {
   update(key: string): void {
     for (const m of this.list) m.look(this.sees);
     const next = this.next();
-    for (const m of this.list) m.cap(m === next ? key : '');
+    let wider = false;
+    for (const m of this.list) wider = m.cap(m === next ? key : '') || wider;
+    if (wider) this.fit();
   }
 
   /** Something is being told at the top of the screen. */

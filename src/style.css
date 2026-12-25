@@ -50,6 +50,7 @@
   --legible: 1.2px 0 #07090c, -1.2px 0 #07090c, 0 1.2px #07090c, 0 -1.2px #07090c, 0.9px 0.9px #07090c, -0.9px 0.9px #07090c, 0.9px -0.9px #07090c, -0.9px -0.9px #07090c, 0 0 4px rgba(4, 6, 9, 0.9), 0 0 9px rgba(4, 6, 9, 0.8);
   /* slabs lie a little above the board, and their shadow falls to the right like the soldiers' (sun in arena/style.ts) */
   --lift: 9px 5px 9px rgba(0, 0, 0, 0.6);
+  --drop: 9px 5px 4.5px rgba(0, 0, 0, 0.6); /* the same as a filter, which counts the blur half as wide */
   --legible-sign: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000) drop-shadow(0 0 5px rgba(0, 0, 0, 0.8));
   --good: #86b85c;
   --warn: #d9b04a;
@@ -135,17 +136,20 @@ canvas#game { position: fixed; inset: 0; display: block; cursor: default; }
     var(--tint), linear-gradient(168deg, var(--f1), var(--f2) 58%, var(--f3));
 }
 /* the outer corners of a group, by name */
-.slab[data-cut~='tl'] { --tl: var(--cut); }
-.slab[data-cut~='tr'] { --tr: var(--cut); }
-.slab[data-cut~='br'] { --br: var(--cut); }
-.slab[data-cut~='bl'] { --bl: var(--cut); }
+:is(.slab[data-cut~='tl'], [data-cut~='tl'] + .lift) { --tl: var(--cut); }
+:is(.slab[data-cut~='tr'], [data-cut~='tr'] + .lift) { --tr: var(--cut); }
+:is(.slab[data-cut~='br'], [data-cut~='br'] + .lift) { --br: var(--cut); }
+:is(.slab[data-cut~='bl'], [data-cut~='bl'] + .lift) { --bl: var(--cut); }
 /*
  * The shadow of the slabs. A slab cuts off all that is outside its shape, so this is a layer of its own below the whole HUD.
  * It is painted once and hardly costs anything per frame. A filter does, so only what is small and comes and goes has one.
+ * What stands together has one shadow: no gaps where two slabs meet. Nothing is painted inside of its box, so that has to
+ * be rounder than a cut corner, or a pale sickle shows beside it.
  */
-.lift, :is(#mapbar, #tabs, #selpanel)::before, #mapbar::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: var(--cut); box-shadow: var(--lift); }
+.lift, :is(#mapbar, #tabs, #selpanel)::before, #mapbar::after { --r: calc(1.8 * var(--cut)); content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: 0 var(--r) 0 0; box-shadow: var(--lift); }
+.lift { border-radius: calc(1.8 * var(--tl, 0px)) calc(1.8 * var(--tr, 0px)) calc(1.8 * var(--br, 0px)) calc(1.8 * var(--bl, 0px)); }
 #mapbar::after { inset: 100% auto auto 0; width: var(--map); height: var(--map); }
-:is(#low, #notices, #bought) { filter: drop-shadow(var(--lift)); }
+:is(#low, #notices, #bought) { filter: drop-shadow(var(--drop)); }
 /* the inlaid line: a ring that follows the cut corners. --ring is its paint */
 .slab::after {
   content: ''; position: absolute; inset: calc(var(--half) + var(--thick)); z-index: 1; pointer-events: none; background: var(--ring, none);

@@ -1,7 +1,8 @@
 /* The groups above the selection panel (tabs.ts). Guide: docs/visuals/hud.md. */
 #tabs { position: absolute; z-index: 1; left: var(--block); bottom: calc(var(--foot) + var(--panel)); display: flex; }
-/* their shadow does not fall on the panel below them */
-#tabs::before { clip-path: inset(-30px -30px 0); }
+/* their shadow is that of the panel below them (selection.css), unless nothing is selected */
+#tabs:not(:has(~ #selpanel.hidden))::before { content: none; }
+#tabs::before { border-bottom-right-radius: var(--r); }
 .tab { flex: none; display: flex; align-items: baseline; gap: 6px; width: var(--u); height: var(--tab); pointer-events: auto; text-align: left; white-space: nowrap; container: tab / inline-size; }
 .tab.slab { padding-left: 28px; color: #aeb8c2; --f1: #1c2126; --f2: #191d21; --f3: #171b1f; --hi: rgba(255, 255, 255, 0.07); --over1: #272d33; --over2: #22272c; --over3: #1f2429; }
 .tab .ico { flex: none; align-self: flex-start; margin-top: 10px; color: #c6cfda; }
@@ -42,6 +43,7 @@
 #tabs:has(~ #selpanel.hidden) > [data-cut~='tr'] { --br: var(--cut); }
 /* a tip or help with an order lies on them like a lid (#low in news.css): one block, so no cut corners in between */
 #hud.lid:not(:has(#groups.any)) .tab { --tl: 0px; --tr: 0px; }
+#hud.lid:not(:has(#groups.any)) > :is(#tabs, #selpanel)::before { border-top-right-radius: 0; }
 
 /* narrow: first without the icon, because the word says more, then without the word. (The 28 pixels in front of them do not count here) */
 @container tab (max-width: 118px) { .tab > .ico { display: none; } }
