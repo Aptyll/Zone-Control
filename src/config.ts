@@ -149,6 +149,30 @@ export const COMBAT = {
   slowDuration: 1.8,
 };
 
+/**
+ * How a group walks and where it stops: straight there, closing up into a ball around the goal, like a StarCraft II
+ * army. The original's map file holds no numbers for this, so these are judged by eye.
+ */
+export const GROUP = {
+  density: 0.76, // share of the ground under a standing group that is covered by soldiers; touching circles reach 0.91
+  gap: 1.04, // members get places this many times their touching distance apart
+  settleSteps: 12, // rounds of pushing places apart, a little farther than needed so that fewer rounds do
+  settlePush: 1.4,
+  openShare: 0.75, // a goal next to a wall moves away from it until this share of the group fits, in this many steps
+  shiftSteps: 8,
+  minShift: 1, // a shorter step does not help; then the goal moves back toward the group
+  backShift: 4,
+  wallGap: 0.9, // world units a straight walk keeps from walls
+  passBy: 1.5, // close enough to a stop that is not the last one
+  giveUp: 1, // seconds: a soldier that moved less than this share of the way it could have, with others standing all the way to its place, stops
+  progress: 0.25,
+  shoulder: 2.5, // friends standing this close together leave no room between them
+  lookAhead: 25, // from this close, a soldier sees whether somebody stands on its place, and then takes the closest free one
+  lookEvery: 5, // ticks
+  rings: 16, // how far around its place it looks
+  fits: 0.95, // a place is free when everybody else is this many times the touching distance away
+};
+
 /** Stim (players see "Surge"): an order for Troopers and Brutes, once researched. */
 export const STIM = { hpCost: 70, boost: 1.3, duration: 8 };
 
@@ -551,12 +575,31 @@ export const AI_PARTNER = {
   meetGap: 14,
   meetFor: 30,
   meetBefore: 42,
+  /**
+   * It goes along without being asked once this many of the partner's soldiers, and this share of them, are on their way
+   * to an enemy bunker or fight there. When they leave, it leaves `joinHold` seconds later, unless it is there and winning.
+   */
+  joinFrom: 8,
+  joinShare: 0.4,
+  joinHold: 6,
+  /** A soldier is on the way to a bunker when it goes this close to it, and closer than to any bunker of its own team. */
+  joinRadius: 36,
+  /**
+   * An attack together is lost once the computer has less than `lostArmy` of the army it came with, and both armies have
+   * less than `lostFight` times the enemies' strength within `fightRadius` of the fight. When it has fewer than `minArmy`
+   * soldiers' worth there, they need `handful` times that strength. It then saves the rest and comes back with a new
+   * army, instead of sending in soldiers one by one.
+   */
+  lostArmy: 0.7,
+  lostFight: 0.6,
+  handful: 1.5,
+  fightRadius: 40,
   /** On an attack the partner asked for, it only turns back at this share of the strength that normally makes it retreat. */
   loyalty: 0.6,
   /** Asked to pull back, it goes home for this long and starts no attack for that long. */
   pullBack: 6,
   restAfter: 30,
-  /** Its own signals: the shortest time between any two, and between two of a kind. */
+  /** Its own signals: the shortest time between any two, except when it falls back, and between two of a kind. */
   talkGap: 8,
   sayAgain: { look: 60, attack: 75, defend: 60, going: 45, retreat: 30 },
   /** It asks for help when the attackers are worth this many times its own army. */
@@ -755,6 +798,11 @@ export const TUTORIAL = {
 export const CONTROLS = {
   doubleTap: 0.35, // seconds between two presses of a group's key that also show where the group is
   dragStart: 6, // how far the mouse moves before a click becomes a box
+  /**
+   * How far beside a soldier a click still means that soldier: world units, or pixels when the camera is far away.
+   * `exact` is for A and a click, where the ground next to an enemy is the usual target. `building` is in world units.
+   */
+  reach: { near: { units: 0.4, px: 7 }, exact: { units: 0.1, px: 3 }, building: 0.5 },
   /**
    * Zoom is pixels per world unit. `start` and `max` are for a window `window` pixels high and grow with it, up to
    * `grow` times. `step` is one notch of the wheel, `keys` how many notches a second a held key gives, and `glide` how

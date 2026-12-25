@@ -68,7 +68,7 @@ const { chromium } = require('playwright');
   check('the match is still there after a refresh', (await text('.last-match b')) === 'Victory' && (await text('.menu-player b')) === 'Robin');
   await shot('3-play-page');
   await page.click('.menu-player');
-  check('the history has one match', (await count('.match-row')) === 1 && (await text('.me-facts dd')) === '1');
+  check('the history has one match', (await count('.history-row')) === 1 && (await text('.me-facts dd')) === '1');
   await page.close();
 
   // ---------------------------------------------------------------- somebody who has played a lot
@@ -77,18 +77,18 @@ const { chromium } = require('playwright');
     await page.click('.menu-player');
     const all = await page.evaluate(() => JSON.parse(localStorage.getItem('zc-matches')));
     await shot('4-matches');
-    check('the newest 25 matches come first', (await count('.match-row')) === Math.min(25, all.length));
+    check('the newest 25 matches come first', (await count('.history-row')) === Math.min(25, all.length));
     if (all.length > 25) {
       await page.click('.profile-main > .ghost-btn');
-      check('and the others on request', (await count('.match-row')) === Math.min(50, all.length));
+      check('and the others on request', (await count('.history-row')) === Math.min(50, all.length));
     }
     await page.click('[data-v="ffa"]');
     await page.click('[data-v="won"]');
     const fits = all.filter((m) => m.mode === 'ffa' && m.result === 'won').length;
-    check('the choices filter the list', (await count('.match-row')) === fits, { rows: await count('.match-row'), fits });
+    check('the choices filter the list', (await count('.history-row')) === fits, { rows: await count('.history-row'), fits });
     await page.click('[data-v="all"] >> nth=0');
     await page.click('[data-v="all"] >> nth=1');
-    const row = page.locator('.match-row').nth(12);
+    const row = page.locator('.history-row').nth(12);
     await row.scrollIntoViewIfNeeded();
     const before = await page.evaluate(() => document.querySelector('#menu main').scrollTop);
     await row.click();
@@ -109,6 +109,28 @@ const { chromium } = require('playwright');
     check('the statistics agree with the list', (await text('.stat b')).startsWith(`${all.filter((m) => m.result === 'won').length} of `));
     const wide = await page.evaluate(() => { const m = document.querySelector('#menu main'); return m.scrollWidth - m.clientWidth; });
     check('nothing sticks out of the window', wide <= 0, wide);
+
+    // -------------------------------------------------------------- the same player on another computer
+    const [saved] = await Promise.all([page.waitForEvent('download'), page.click('.me footer button >> nth=0')]);
+    const file = await saved.path();
+    check('a copy is saved with a name and a date', /^\w+(-[\p{L}\p{N}]+)+-\d{4}-\d\d-\d\d\.json$/u.test(saved.suggestedFilename()), saved.suggestedFilename());
+    const name = await text('.me-name h2');
+    ({ page, shot, text, count } = await visit());
+    await page.click('.menu-player');
+    const pick = async (button, what) => {
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click(button)]);
+      await chooser.setFiles(what);
+      await page.waitForSelector('.copy-card');
+    };
+    await pick('.first-match .link-btn', { name: 'other.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
+    check('another file is refused', (await count('.copy-card .pic')) === 0);
+    await pick('.copy-card .big-btn', file);
+    await page.waitForSelector('.copy-card .pic');
+    check('the right one shows whose it is, before anything changes', (await text('.copy-card h2')) === name && (await count('.history-row')) === 0);
+    await shot('8-load-a-copy');
+    await page.click('.copy-card .big-btn');
+    const got = await page.evaluate(() => JSON.parse(localStorage.getItem('zc-matches')).length);
+    check('and brings everything back', got === all.length && (await text('.me-name h2')) === name && (await text('.menu-player b')) === name, { got });
   }
   check('no errors in the console', !errors.length, errors);
   await browser.close();

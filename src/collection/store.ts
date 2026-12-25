@@ -1,7 +1,7 @@
 import { COLLECTION } from '../config';
 import { Saved } from '../profile/saved';
 import type { MatchRecord } from '../profile/record';
-import { FIRST_PICTURE, ITEMS, SLOTS, findItem, fits, type Item, type Slot } from './catalog';
+import { FIRST_PICTURE, ITEMS, SKIN_UNITS, SLOTS, findItem, fits, type Item, type Skins, type Slot } from './catalog';
 import { rollCrate } from './crate';
 import { levelAt, payFor, type Level, type Pay } from './points';
 
@@ -21,10 +21,11 @@ interface Data {
 }
 
 const PAID_KEPT = 50; // matches
+const MOST = 1e7; // points; more is damaged data
 const TUTORIAL = 'tutorial'; // its id in `paid`
 
 const object = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
-const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
+const count = (v: unknown): number => (typeof v === 'number' && v > 0 ? Math.floor(Math.min(v, MOST)) : 0);
 const numbers = (v: unknown) => Object.fromEntries(Object.entries(object(v)).filter((e): e is [string, number] => typeof e[1] === 'number'));
 
 /** Items this version does not know stay in `owned`: they come from a newer one. */
@@ -59,6 +60,12 @@ export function choose(slot: Slot, id: string | null): void {
 }
 
 export const myPicture = (): string => chosen('picture') ?? FIRST_PICTURE;
+
+/** The finish every unit wears for a look, with ?wear=<finish>. */
+const tried = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('wear');
+
+/** What the player's units wear. */
+export const mySkins = (): Skins => Object.fromEntries(SKIN_UNITS.map((u) => [u, tried ?? findItem(chosen(`skin.${u}`))?.finish]));
 
 export const playerLevel = (): Level => levelAt(saved.value.points);
 
@@ -110,6 +117,36 @@ function pay(id: string, what: Pay): Reward {
 export const payMatch = (m: Pick<MatchRecord, 'id' | 'kind' | 'result' | 'seconds'>): Reward => pay(m.id, payFor(m));
 
 export const payTutorial = (): Reward => pay(TUTORIAL, { time: COLLECTION.tutorial, win: 0 });
+
+/** Everything about the collection, to save it somewhere else. `takeCollection` takes it. */
+export const collectionData = (): unknown => saved.value;
+
+/** The picture and the level in such data. */
+export function lookInto(data: unknown): { picture: string; level: number } {
+  const d = clean(data);
+  return { picture: d.chosen.picture ?? FIRST_PICTURE, level: levelAt(d.points).level };
+}
+
+/**
+ * Puts the collections of two places together. The player gets the items of both, and wears what the data says.
+ * `matches`: those of the other place that were not in this browser. They pay on top of what was earned here.
+ */
+export function takeCollection(data: unknown, matches: ReadonlyArray<Pick<MatchRecord, 'kind' | 'result' | 'seconds'>>): void {
+  const there = clean(data);
+  saved.update((here) => {
+    const worth = matches.map(payFor).reduce((n, p) => n + p.time + p.win, 0);
+    const twice = Object.keys(there.owned).filter((id) => id in here.owned).length;
+    return {
+      ...here,
+      points: Math.max(there.points, here.points + worth),
+      owned: { ...there.owned, ...here.owned },
+      chosen: { ...here.chosen, ...there.chosen },
+      opened: here.opened + there.opened - twice, // an item from both places leaves one crate to open again
+      crate: here.crate.length ? here.crate : there.crate,
+      paid: { ...there.paid, ...here.paid },
+    };
+  });
+}
 
 /** Whether nothing was ever earned in this browser. */
 export const isNew = (): boolean => saved.value.points === 0;

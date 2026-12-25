@@ -1,7 +1,8 @@
 import { SIM_HZ, ST, SPAWN, WATCHTOWER, type UnitType } from '../config';
+import type { Skins } from '../collection/catalog';
 import type { Game } from '../game';
 import { screenShake } from '../settings/list';
-import type { SimEvent } from '../sim/entities';
+import type { SimEvent, Structure } from '../sim/entities';
 import type { World } from '../sim/world';
 import type { Camera } from './camera';
 import { drawProjectiles, drawUnits } from './drawUnits';
@@ -41,12 +42,17 @@ export interface WorldView {
   render(game: Game, alpha: number): void;
   /** Player colors changed during a match. */
   repaint(): void;
+  /** Dresses the units of one player. Call after `setWorld`, and when the choice changes. Views without models leave it out. */
+  wear?(player: number, skins: Skins): void;
   /** Sees each simulation event first. Returns true when it draws the effect itself, so the default one is skipped. */
   onSimEvent?(ev: SimEvent, game: Game): boolean;
   /** What the last frame cost, for the frame rate display. */
   stats?(): ViewStats;
   /** True when this unit type is drawn with its own muzzle flash and death animation. */
   animates?(type: UnitType): boolean;
+  /** How far a soldier or a building reaches up the screen from the ground it stands on, in world units. Clicks follow the picture. */
+  unitRise(type: UnitType): number;
+  roofRise(s: Structure): number;
 }
 
 /** Screen shake as a camera offset in world units. Applied before drawing and removed after. */
@@ -96,6 +102,14 @@ export class Canvas2DView implements WorldView {
     // reads the palette every frame
   }
 
+  unitRise(): number {
+    return 0; // seen from straight above
+  }
+
+  roofRise(): number {
+    return 0;
+  }
+
   render(game: Game, alpha: number): void {
     const r = this.r;
     const cam = game.cam;
@@ -116,11 +130,11 @@ export class Canvas2DView implements WorldView {
       if (s.x < b.x0 || s.x > b.x1 || s.y < b.y0 || s.y > b.y1) continue;
       const vis = game.structVisibility(s.id);
       if (!vis) continue;
-      r.drawStructure(cam, s, { selected: game.selStructs.has(s.id), remembered: vis === 2, spawnFrac: spawnFraction(s) });
+      r.drawStructure(cam, s, { selected: game.selStructs.has(s.id), pointed: game.pointed.structs.has(s.id) ? game.pointed.kind : undefined, remembered: vis === 2, spawnFrac: spawnFraction(s) });
     }
     r.drawVents(cam);
     r.drawStructureExtras(cam, game);
-    drawUnits(r.ctx, w, cam, alpha, game.unitDrawn, game.selection, game.unitSensorOnly, r.time);
+    drawUnits(r.ctx, w, cam, alpha, game.unitDrawn, game.selection, game.pointed, game.unitSensorOnly, r.time);
     drawProjectiles(r.ctx, w, cam, alpha, (x, y) => game.isVisibleAt(x, y));
     if (!game.revealAll) r.drawFog(cam, w, game.human);
     else r.fogCanvas = null;

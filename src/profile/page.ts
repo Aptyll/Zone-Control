@@ -11,8 +11,9 @@ import { icon } from '../ui/icons';
 import { portrait } from '../ui/portraits';
 import { armyShape } from './graph';
 import { allMatches, onMatchesChange } from './matches';
+import { copyFoot, openCopy } from './copyUi';
 import { choices, unitBars } from './pieces';
-import { nickname, playerName, playingSince, rename, typedName } from './profile';
+import { nickname, playerName, rename, typedName } from './profile';
 import type { MatchRecord, Result } from './record';
 import { against, bestsOf, careerOf, mainSoldier, type Best, type Career } from './stats';
 import { LEVEL_NAMES, MODE_NAMES, RESULT_NAMES, colorsOf, count, dayName, duration, number, ordinal, rivals, timeOfDay } from './text';
@@ -29,7 +30,7 @@ const kept = (m: MatchRecord) => (view.mode === 'all' || m.mode === view.mode);
 
 // ------------------------------------------------------------------ the player
 
-function card(host: HTMLElement, all: Career, menu: Menu): void {
+function card(host: HTMLElement, all: Career, menu: Menu, foot: (host: HTMLElement) => void): void {
   const recent = allMatches().slice(0, 10);
   const favorite = mainSoldier(all.made);
   const { level, have, need } = playerLevel();
@@ -46,7 +47,8 @@ function card(host: HTMLElement, all: Career, menu: Menu): void {
     ${recent.length ? `<h3>Last matches</h3><div class="me-form">${recent.map((m) =>
       `<button class="${m.result}" data-id="${m.id}" aria-label="${RESULT_NAMES[m.result]}, ${dayName(m.at)}" data-tip="${RESULT_NAMES[m.result]}, ${MODE_NAMES[m.mode]}, ${rivals(m)}. ${dayName(m.at)}"></button>`).join('')}</div>` : ''}
     ${favorite === null ? '' : `<div class="me-favorite"><span></span><p>Favorite soldier<b>${UNIT_STATS[favorite].name}</b></p></div>`}
-    <p class="small muted">Playing since ${playingSince().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}. Your profile is kept in this browser.</p>`;
+    ${all.played ? '<footer></footer>' : ''}`;
+  if (all.played) foot(host.querySelector('footer')!);
   const picture = host.querySelector<HTMLElement>('.me-picture')!;
   picture.prepend(pictureEl(myPicture(), 168));
   picture.addEventListener('click', () => menu.open('collection', 'pictures'));
@@ -87,7 +89,7 @@ function nameRow(host: HTMLElement, menu: Menu): void {
 
 function matchRow(m: MatchRecord): HTMLElement {
   const b = document.createElement('button');
-  b.className = `match-row ${m.result}`;
+  b.className = `history-row ${m.result}`;
   b.dataset.id = m.id;
   b.innerHTML = `
     <span class="row-unit"></span>
@@ -120,7 +122,7 @@ function matches(host: HTMLElement, menu: Menu, redraw: () => void): void {
   }
   if (!list.length) el.innerHTML = '<p class="no-rows">No match fits this choice.</p>';
   el.addEventListener('click', (e) => {
-    const id = (e.target as HTMLElement).closest<HTMLElement>('.match-row')?.dataset.id;
+    const id = (e.target as HTMLElement).closest<HTMLElement>('.history-row')?.dataset.id;
     if (id) menu.open('match', id);
   });
   host.append(el);
@@ -152,7 +154,7 @@ function statistics(host: HTMLElement, menu: Menu): void {
   const decided = all.places.reduce((a, b) => a + b, 0);
   const modes = view.mode === 'all' ? MODES_LIST : [view.mode];
   const levels = Object.keys(LEVEL_NAMES) as Difficulty[];
-  const tile = (label: string, value: string, note = '') => `<div class="stat"><span>${label}</span><b>${value}</b>${note ? `<small>${note}</small>` : ''}</div>`;
+  const tile = (label: string, value: string, note = '') => `<div class="stat-tile"><span>${label}</span><b>${value}</b>${note ? `<small>${note}</small>` : ''}</div>`;
   host.insertAdjacentHTML('beforeend', `
     <div class="stat-row">
       ${tile('Wins', `${number(all.won)} of ${number(decided)}`, all.streak > 1 ? `${all.streak} in a row right now` : `Best streak: ${count(all.bestStreak, 'win')}`)}
@@ -186,9 +188,11 @@ function empty(host: HTMLElement, menu: Menu): void {
     <div class="first-units"></div>
     <h2>Your first match will show up here</h2>
     <p class="muted">See how your army grew, what turned the fight, and how you compare with the others. Every match you play is kept.</p>
-    <button class="big-btn">Play a match</button></div>`;
+    <button class="big-btn">Play a match</button>
+    <p class="muted small">Played before in another browser? <button class="link-btn">Load a copy of your profile</button></p></div>`;
   host.querySelector('.first-units')!.append(...RING_SPAWN.map((t) => portrait(t, playerLook('teams').colors[0], 96)));
   host.querySelector('.big-btn')!.addEventListener('click', () => menu.home());
+  host.querySelector('.link-btn')!.addEventListener('click', () => openCopy(menu));
 }
 
 addPage({
@@ -196,11 +200,12 @@ addPage({
   title: 'Profile',
   tab: 30,
   mount(host, { menu }) {
-    host.innerHTML = '<div class="profile"><aside class="plate me"></aside><div class="profile-main"></div></div>';
+    host.innerHTML = '<div class="profile"><aside class="plate me-card"></aside><div class="profile-main"></div></div>';
     const main = host.querySelector<HTMLElement>('.profile-main')!;
+    const foot = copyFoot(menu);
     const draw = () => {
       const list = allMatches();
-      card(host.querySelector('.me')!, careerOf(list), menu);
+      card(host.querySelector('.me-card')!, careerOf(list), menu, foot);
       if (!list.length) return empty(main, menu);
       main.innerHTML = `<div class="profile-bar"><div class="profile-tabs" role="tablist">
         <button role="tab" data-tab="matches" aria-selected="${view.tab === 'matches'}">Matches</button><button role="tab" data-tab="stats" aria-selected="${view.tab === 'stats'}">Statistics</button></div></div>`;

@@ -1,5 +1,6 @@
-import { CRYSTALS, MAP, NUKE, RING_NAMES, RING_SPAWN, ST, STRUCT_STATS, TILE, TIPS, UNIT_STATS, WATCHTOWER } from '../config';
+import { CONTROLS, CRYSTALS, MAP, NUKE, RING_NAMES, RING_SPAWN, ST, STRUCT_STATS, TILE, TIPS, UNIT_STATS, WATCHTOWER } from '../config';
 import type { Game } from '../game';
+import { structureAt, unitAt } from '../input/pick';
 import { kbd } from '../settings/keys';
 import { uiScale } from '../settings/uiScale';
 import { bayAt, ringAt } from '../sim/map';
@@ -9,10 +10,10 @@ export function describeAt(g: Game, x: number, y: number): string | null {
   const w = g.world;
   if (x < 0 || y < 0 || x >= MAP.size || y >= MAP.size) return null;
   const whose = (o: number) => (g.mine(o) ? 'yours' : w.allied(o, g.human) ? `${g.playerName(o)}, your partner` : `${g.playerName(o)}, enemy`);
-  const u = w.units.find((v) => v.alive && Math.hypot(v.x - x, v.y - y) <= v.radius + 0.4 && g.unitDrawn(v.id) && !g.unitSensorOnly(v.id));
+  const u = unitAt(g, x, y, CONTROLS.reach.near, (v) => g.unitDrawn(v.id) && !g.unitSensorOnly(v.id));
   // no card over the player's own soldiers: the mouse rests there all the time during a fight
   if (u) return g.mine(u.owner) ? null : `<b>${u.elite ? 'Elite ' : ''}${UNIT_STATS[u.type].name}</b> (${whose(u.owner)})`;
-  const s = w.structures.find((b) => b.alive && Math.abs(b.x - x) <= b.look && Math.abs(b.y - y) <= b.look && g.structVisibility(b.id) > 0);
+  const s = structureAt(g, x, y, (b) => g.structVisibility(b.id) > 0);
   if (s) {
     const what = s.type === ST.Bunker ? `Makes ${UNIT_STATS[RING_SPAWN[s.ring]].plural}, because of the tile it stands on.` : STRUCT_STATS[s.type].blurb;
     return `<b>${s.elite ? 'Elite ' : ''}${STRUCT_STATS[s.type].name}</b> (${whose(s.owner)})<br>${what}`;
