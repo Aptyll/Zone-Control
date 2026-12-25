@@ -10,7 +10,7 @@ Noah, 2026-12-24: "a profile picture and maybe a loot system where you can colle
 | Skins on the units: 20 finishes for each of the six types, 120 in all | Built ([../visuals/skins.md](../visuals/skins.md)) |
 | The Collection page and opening crates | Built. `menu.open('collection')`, or with a slot (`'skin.brute'`, `'pictures'`) to open it there |
 | The level bar and the crate after a match, on the last card of the tutorial, and on the first page | Built |
-| 13 profile pictures: soldiers and things of the arena. One comes from a milestone | Built. More are coming: see [Profile pictures](#profile-pictures) |
+| 34 profile pictures: soldiers, pieces of armor, things of the arena, and insignia for 11 milestones | Built. See [Profile pictures](#profile-pictures) |
 | In online matches everybody sees the skins and pictures of the others | Built |
 | Special skins with their own armor, as legendary items | The first one is built: the Knight Trooper ([../visuals/skins.md](../visuals/skins.md#special-skins)) |
 
@@ -55,13 +55,23 @@ None of these is a large button: "Play again", "Play a real match" and "Play" st
 
 `src/collection/catalog.ts` lists them all. It is plain data that needs no browser. Skins come in sets: a finish has a skin for every unit type, so a whole army can match. A special skin is for one unit only. An id such as `brute.frost` or `pic.trooper` is saved in browsers and sent to other players: **never rename or reuse one.** Three tiers, `common`, `rare` and `legendary`, decide how often an item is in a crate.
 
-An item comes from one place, `from`: everybody has it from the `start`, it is in a `crate`, or a `milestone` gives it. The ones for milestones are never in a crate, so whoever wears the Nuke has launched one. Nothing about them is saved here: a player has the picture while they have the milestone ([player-profile.md](player-profile.md#milestones)), so somebody who reached it before the picture existed has it at once.
+An item comes from one place, `from`: everybody has it from the `start`, it is in a `crate`, or a `milestone` gives it. The ones for milestones are never in a crate, so whoever wears the Crown has won both modes on every level. Nothing about them is saved here: a player has the picture while they have the milestone ([player-profile.md](player-profile.md#milestones)), so somebody who reached it before the picture existed has it at once.
 
 | Picture | For the milestone |
 | --- | --- |
 | Nuke | Launch a nuke |
+| Crossed Rifles | Win a match |
+| North Star | Win a Free for all |
+| Mended Shield | Win after being down to the last bunker |
+| Star of Valor | Win on Hard |
+| Sledgehammer | Destroy 15 buildings in one match |
+| Lightning | Win on Normal or Hard in under 15 minutes |
+| Laurels | Finish 25 matches |
+| Storm | Kill 100,000 enemies |
+| Wings | Win 3 matches in a row |
+| Crown | Win both modes on Easy, Normal and Hard |
 
-It comes early on purpose: a new player sees within a match or two that milestones give pictures. The milestones page of the profile shows the picture beside every milestone that still has one to give.
+The first two come early on purpose: a new player sees within a match or two that milestones give pictures. The milestones page of the profile shows the picture beside every milestone that still has one to give.
 
 What a player has is saved under `zc-collection` through `Saved` ([player-profile.md](player-profile.md#where-it-is-kept)). Without accounts nobody can prove what they own: somebody who edits their browser's storage can wear anything. That is fine while items only change looks.
 
@@ -88,18 +98,29 @@ From `src/collection`: `myPicture()`, `pictureEl(id, px)`, `playerFace(game, pla
 
 ## Profile pictures
 
-Rendered from our own models by `art/collection/pictures.py`, 512 pixels square, because the plaque in the crate and on the page shows them more than 400 pixels high on a sharp screen. 11 to 32 KB each, about a minute each on four processor cores:
+Noah, 2026-12-25: "i'm not liking the animal profile pictures, i don't like that". There were 17 heads of armored animals. They are out of the game, and **nothing gets an animal theme again**, neither pictures nor skins. Whoever had one has one of the new pictures instead: `GONE` in the catalog says which, and it works on saved data, on a copy of a profile, and on what other players send. The old ids stay taken.
+
+All pictures come from the game itself, in four kinds:
+
+| Kind | Where from | What |
+| --- | --- | --- |
+| Soldiers | Six from the start; seven rare ones in crates | The models of the game. The six stand ready to fight; the others show what a soldier is best at: Covering Fire, Liftoff, Shield Wall, Red Eye, Heavy Artillery, Sparks Fly, and the Knight |
+| Armor | Crates, common | Three helmets and the shield of a Brute, alone and in other metals |
+| Things of the arena | Crates; the Nuke comes from a milestone | The bunker, the towers and the watchtower come from the same code as in the match. The crystal and the missile are modeled for the picture |
+| Insignia | Milestones | Badges of steel, brass and enamel, because something earned should look awarded |
+
+`art/collection/` renders them, 512 pixels square, because the plaque in the crate and on the page shows them more than 400 pixels high on a sharp screen. A minute or two each on four processor cores:
 
 ```
 npx tsx tools/building-shapes.ts /tmp/shapes                          # only for the buildings: writes their shapes as the game has them
-/path/to/venv/bin/python art/collection/pictures.py trooper bunker   # needs the bpy and pillow packages, see docs/visuals/forge-units.md
+/path/to/venv/bin/python art/collection/pictures.py trooper crown    # needs the bpy and pillow packages, see docs/visuals/forge-units.md
 ```
 
-- **Soldiers** are the models of the game in a calm paint.
-- **Things of the arena:** the bunker, the towers and the watchtower come from the same code as in the match. The crystal and the missile are modeled for the picture.
-- **No animals.** Noah, 2026-12-25: "i'm not liking the animal profile pictures, i don't like that". There were 17 heads of armored animals, eight of them for milestones. They are out of the game. Somebody who owned one from a crate still has its id under `owned`, so that they can get another picture for it. New pictures come from the game itself: he has samples of soldiers, helmets and insignia to choose from.
+`scene.py` has what they share, and that is what makes them one set: a dark room, a narrow lamp from the front, a strong edge from behind, one soft patch of lit smoke, and thin lines like those of the arena floor. `soldiers.py`, `arena.py` and `insignia.py` have one table row per picture, with its paint, its moment and its camera.
 
-1. One big subject, seen from close by and lighter than the plate behind it. Check it at 24 pixels.
+1. One big subject, seen from close by and lighter than what is behind it. Check it at 24 pixels, in its frame.
 2. The game cuts the corners off. Keep the subject away from them.
-3. Calm paint, no glow. The lines behind a soldier are those of the floor tile that makes it, behind a building a grid.
-4. Add the picture to the catalog. A test checks that its file exists.
+3. Calm paint. Light may come from a shot, an engine, a welder or a lens, never from the armor itself.
+4. The lines behind a soldier are those of the floor tile that makes it.
+5. Look at it small once more: a helmet with fins turned into the head of a bird, and spread wings into the ears of a rabbit. Both got another view.
+6. Add the picture to the catalog. A test checks that its file exists.
