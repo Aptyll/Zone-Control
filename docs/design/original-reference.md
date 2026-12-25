@@ -187,10 +187,10 @@ What gets shot when nobody gives an attack order. The map file changes none of t
 Watched on 2026-12-25, because a map file does not show how people play: [some fundamentals](https://www.youtube.com/watch?v=jP51EECA3bc), a [crash course](https://www.youtube.com/watch?v=zrYnPRD3JMo) and a [replay with a coach](https://www.youtube.com/watch?v=nyl675EXX1c) of CE, and stills of [End Game](https://www.youtube.com/watch?v=XOT25NPZpNQ), a newer map with rules of its own that people played in March 2026.
 
 - **Replays** with the fog off, a timeline and a table of all upgrades are how players learn and teach. Ours: [replays.md](replays.md).
-- **Kills and a rank of every soldier**, and the kills of a bunker, stand in StarCraft II's selection panel ("Kills: 0, Rank: Recruit"). Ours shows kills per player only.
+- **Kills and a rank of every soldier**, and the kills of a bunker, stand in StarCraft II's selection panel ("Kills: 0, Rank: Recruit"). Ours too since 2026-12-25. Five kills make a rank, up to twenty ([Unit rank](https://starcraft.fandom.com/wiki/Unit_rank)), and the file changes nothing about it. The kills of a nuke count for the Builder who called it [File]. Our guesses, because we could not check them: buildings count as kills, friends do not, and a shot from inside a bunker counts for the soldier and for the bunker.
 - The player's own upgrade levels, and the partner's, are always on the screen at top left. Ours are on key 4.
 - V writes the upgrade levels of selected soldiers over them, to compare with an enemy. Ours says it in the selection panel when you click an enemy.
-- "Upgrade complete" appears at the left whenever a level is done.
+- "Upgrade complete" appears at the left whenever a level is done. In the file every level is done the moment it is paid, with StarCraft II's own alert [File, Base]. Ours names the upgrade and its level, and says nothing while the upgrades are open.
 - Names carry a rating, such as "(994)".
 
 ## Where we still differ
@@ -198,7 +198,6 @@ Watched on 2026-12-25, because a map file does not show how people play: [some f
 Do not add to this list without Noah's OK.
 
 **Missing from ours**
-- Kills and rank of single soldiers and bunkers in the selection panel, see above.
 - Rallying onto a unit, so that new soldiers follow it.
 - Separate upgrade buildings. Ours are all on key 4.
 

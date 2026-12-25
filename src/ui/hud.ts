@@ -29,6 +29,7 @@ import { forgetRead } from './learned';
 import { Marks } from './marks';
 import { News, OrderPrompt, aboutBuilding, aboutPlayer, sign, type About, type NoticeKind, type Prompt } from './news';
 import { Scoreboard } from './scoreboard';
+import { Bought } from './bought';
 import { ReplayBar } from '../replay/bar';
 import { TeamHud } from '../team/hud';
 import { SIGNAL_WORDS } from '../team/signals';
@@ -51,6 +52,7 @@ export class Hud {
   private root: HTMLElement;
   private el: Record<string, HTMLElement> = {};
   upgradesOpen = false;
+  private bought!: Bought;
   private acc = 0;
   /** Picks the advice shown during a match. A new one for every match. */
   tips!: TipEngine;
@@ -114,6 +116,7 @@ export class Hud {
         <div class="res" data-tip="Minerals. Everyone gets 5 every 3 seconds. Kills and crystals pay more.">${RESOURCE_ICONS.minerals}<span id="minerals">0</span></div>
         <div class="res" data-tip="Soldiers / room for soldiers. At the limit your bunkers wait. Each bunker and supply cache adds 5.">${RESOURCE_ICONS.soldiers}<span id="supply">0/50</span></div>
       </div>
+      <div id="bought"></div>
       <div id="clockbar"><span id="clock">00:00</span></div>
       <div id="tabs"></div>
       <div id="groups"></div>
@@ -132,6 +135,7 @@ export class Hud {
       this.el[id] = document.getElementById(id)!;
     }
     this.news = new News(this.el.notices, this.el.answer, (at) => this.g.inView(at.x, at.y));
+    this.bought = new Bought(document.getElementById('bought')!);
     this.prompt = new OrderPrompt(this.el.modebar);
     this.tooltip = new Tooltip(document.getElementById('tooltip')!);
     document.getElementById('hint-close')!.addEventListener('click', () => this.tips.dismiss());
@@ -343,6 +347,7 @@ export class Hud {
     this.end.reset();
     this.upgradesOpen = false;
     this.news.clear();
+    this.bought.clear();
     this.selection.reset();
     this.tips = this.newTips();
     this.towerMine = false;
@@ -486,6 +491,11 @@ export class Hud {
   }
 
   // ------------------------------------------------------------------ command card
+
+  /** An upgrade is done. Whoever has the upgrades open sees it on its button. */
+  onUpgrade(id: string, level: number): void {
+    if (!this.upgradesOpen) this.bought.show(id, level);
+  }
 
   toggleUpgrades(): void {
     if (this.g.fallen) return;

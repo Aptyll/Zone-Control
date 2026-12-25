@@ -69,6 +69,8 @@ export class Unit {
   vy = 0;
   facing = 0;
   hp = 0;
+  /** Enemy soldiers and buildings it finished off. A nuke counts for the Builder who called it. Only for show. */
+  kills = 0;
   radius = 0.5;
   readonly half = 0; // see Body in targeting.ts
   cooldown = 0; // ticks until next shot
@@ -170,6 +172,8 @@ export class Structure {
   lastHitTick = -9999;
   spawnCount = 0;
   lastKiller = -1;
+  /** What a sentry turret, or the soldiers inside a bunker, finished off. Only for show. */
+  kills = 0;
 
   constructor(id: number, owner: number, type: StructType, x: number, y: number, half: number, maxHp: number, built: boolean) {
     this.id = id;
@@ -204,6 +208,8 @@ export class Projectile {
   fromTurret = false; // a sentry turret's shot, which borrows the Trooper's type. For drawing only
   deployed = false; // fired by a deployed Howitzer
   shooter = -1; // the unit that fired it, or -1 for a sentry turret. A Howitzer's own shell never hurts it
+  /** The sentry turret that fired it, or the bunker its shooter stands in, or -1. */
+  post = -1;
   splash = 0;
   // Launch point and arc, for drawing shells that climb and fall. The simulation itself stays flat.
   sx = 0;
@@ -221,6 +227,8 @@ export interface Crystal {
 
 export interface NukeStrike {
   owner: number;
+  /** The Builder who called it. */
+  builder: number;
   x: number;
   y: number;
   detonateTick: number;

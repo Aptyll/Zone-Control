@@ -79,6 +79,10 @@ The partner's line (`src/team/line.ts`) sits at the top left, where the original
 - `at` is where it happened. As long as the player has not looked there, Space goes to it and stands at the end of the line ([controls.md](../design/controls.md#groups-and-jumping)). Leave it out for a place the player has never seen.
 - Trouble in a place the player has not looked at stays 6.5 seconds instead of 3.4 and is the last to make room for others. Once seen, it goes.
 
+### Upgrades that were just bought
+
+The original raises StarCraft II's alert at the left for every level [File, Base]. Ours is a small line in the same place, above the clock: the sign, the name and the new level, for three seconds (`src/ui/bought.ts`). Buying more of the same changes the number in place, and there are never more than three lines. It stays away while the upgrades are open, because the button that was clicked shows the new level already. So it is mostly there for what "keep buying" buys, and for nothing in a replay.
+
 ## Icons
 
 - **Units** use the floor's symbol for the ring that makes them (`symbolCanvas`), so the board, bunker roof, tabs and selection panel all say the same thing.
@@ -95,11 +99,12 @@ The partner's line (`src/team/line.ts`) sits at the top left, where the original
 | --- | --- |
 | An army | One block per kind: picture, number, and **one mark per soldier** in the shape of its floor symbol. The healthiest come first. A mark empties as its soldier gets hurt and turns yellow, then red, so only what needs attention has color. All marks have the same size, so more marks always means more soldiers. |
 | One kind | The same block, then its numbers with what upgrades add in green, and what it is good and weak against. Both lists come from the unit stats (`matchups`), so they cannot go stale. |
-| One soldier | Health and what it is doing, in words that teach: "Moving: does not stop to fight". |
-| A bunker | Health, what it makes and when the next one is ready, and its seats: a dark shape is a free one. |
+| One soldier | Health, its kills and rank, and what it is doing, in words that teach: "Moving: does not stop to fight". |
+| A bunker | Health, the kills of the soldiers inside, what it makes and when the next one is ready, and its seats: a dark shape is a free one. |
 | Somebody else's | A click on an enemy's or the partner's soldier or building ([controls.md](../design/controls.md#looking-at-somebody-elses)). Everything is in the color of its owner, with a thin edge around the panel, so nobody takes it for their own. In place of what it is doing comes one line that says what it means for the player (`sumUp` in `strength.ts`): "10 of them fight like 13 of your Troopers", "Makes Raiders. Destroy it for 500 minerals". The upgrades of both sides are in that number. How often it is right: [balance-testing.md](../design/balance-testing.md#what-the-interface-says-about-strength). |
 | Several buildings | Their pictures with name, health and what is going on. Where there is no room for the names, only picture and health; where one row would squeeze the pictures under 80 pixels, two rows. |
 
+- **Kills and rank** stand under the health of a single soldier, as in StarCraft II, for enemies too. Ranks are in `src/ui/ranks.ts` and change nothing in a fight. A sentry turret and a bunker show kills without a rank.
 - Every picture is a button. With several kinds or buildings a click keeps only that one, and with only one it shows where they are. The card at the mouse says which.
 - It is only rebuilt when it has to show something else. Numbers, health and marks change in place, so a click never lands on an element that was just replaced. Kinds carry `data-type`, buildings `data-struct`.
 - Upgrade levels stand at the right end for a mixed army and for buildings. One kind of soldier shows them in its own numbers instead, so nothing is said twice.
