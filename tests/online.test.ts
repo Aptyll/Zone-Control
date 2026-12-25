@@ -278,6 +278,33 @@ describe('online match', () => {
     expect(back.sim!.world.checksum()).toBe(w.checksum());
   });
 
+  it('lets a person without bunkers command the army of their computer partner', () => {
+    const { table, people: [a, b, c] } = started(3); // c plays with a computer
+    const run = (seconds = 1) => table.run(seconds, () => [a, c].forEach((p) => p.play()));
+    run(2);
+    const w = c.sim!.world;
+    const bunker = (owner: number) => w.structures.find((s) => s.alive && s.owner === owner && s.type === ST.Bunker)!;
+    const tell = (p: Player, x: number) => {
+      p.order({ t: 'rally', player: 3, x, y: 20 });
+      run();
+      return bunker(3).rallyX === x;
+    };
+    c.order({ t: 'takeOver', player: 2 });
+    expect(tell(c, 11)).toBe(false); // still has a bunker
+    c.order({ t: 'selfDestruct', player: 2, struct: bunker(2).id });
+    run(1);
+    expect(w.players[2].alive).toBe(false);
+    expect(tell(c, 12)).toBe(false); // has not asked for it
+    a.order({ t: 'takeOver', player: 2 }); // nobody else can ask for it
+    run(1);
+    expect(w.players[3].commander).toBe(3);
+    c.order({ t: 'takeOver', player: 2 });
+    run(1);
+    expect(w.players[3].commander).toBe(2);
+    expect([tell(c, 13), tell(a, 14), tell(b, 15)]).toEqual([true, false, false]);
+    expect(a.sim!.world.checksum()).toBe(w.checksum());
+  });
+
   it('lets a partner command the army of somebody who shares control, but not their minerals', () => {
     const { table, people: [a, b, c] } = started(3);
     const run = (seconds = 1) => table.run(seconds, () => c.play());

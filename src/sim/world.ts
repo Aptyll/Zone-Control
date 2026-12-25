@@ -35,6 +35,8 @@ export type Command =
   | { t: 'give'; player: number; to: number; amount: number }
   /** Lets the partners command this player's army too, or no longer. */
   | { t: 'share'; player: number; on: boolean }
+  /** A player without bunkers leads the army of a computer partner from now on. */
+  | { t: 'takeOver'; player: number }
   /** Shows the partners a spot: attack here, defend here. */
   | { t: 'signal'; player: number; kind: SignalKind; x: number; y: number }
   | { t: 'move'; player: number; units: number[]; x: number; y: number; attack: boolean; queue?: boolean }
@@ -560,15 +562,19 @@ export class World {
   }
 
   /**
-   * A player left: the partner `to` commands both armies from now on and both spend from one purse.
+   * A player left, or is a computer whose partner takes over: `to` commands both armies from now on and both spend from
+   * one purse. Without bunkers `to` has nothing to spend on, so the purse stays where it is.
    * Soldiers, buildings, upgrades and supply stay with their own player, so everything can be given back.
    */
   handOver(player: number, to: number): void {
     const p = this.players[player];
     const q = this.players[to];
-    if (player === to || !this.allied(player, to) || p.purse === q.purse) return;
-    q.minerals += p.minerals;
-    p.purse = q.purse;
+    if (player === to || !this.allied(player, to) || p.commander === to) return;
+    if (q.commander === player) this.takeBack(to); // one leaves in the same moment as the other returns
+    if (q.alive) {
+      q.minerals += p.minerals;
+      p.purse = q.purse;
+    }
     p.commander = to;
     p.autoBuy.clear(); // or it would quietly spend the partner's minerals
     this.events.push({ t: 'command', player, by: to });
@@ -586,6 +592,12 @@ export class World {
       p.purse = { minerals: half };
     }
     this.events.push({ t: 'command', player, by: player });
+  }
+
+  /** The computer partner whose army this player may take over, or -1. Only somebody without bunkers of their own may. */
+  successor(player: number): number {
+    if (this.players[player].alive) return -1;
+    return this.partners(player).find((q) => q.alive && q.isAI && q.commander === q.id)?.id ?? -1;
   }
 
   /** Whether `to` may command the army of their partner `player`, who shares control. */
@@ -815,7 +827,13 @@ export class World {
   private applyCommand(cmd: Command): void {
     const p = this.players[cmd.player];
     if (!p) return;
+    // these two are for players without bunkers too
     if (cmd.t === 'signal') return this.signal(p, cmd.kind, cmd.x, cmd.y);
+    if (cmd.t === 'takeOver') {
+      const partner = this.successor(p.id);
+      if (partner >= 0) this.handOver(partner, p.id);
+      return;
+    }
     if (!p.alive) return;
     switch (cmd.t) {
       default:

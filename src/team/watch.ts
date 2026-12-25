@@ -64,7 +64,8 @@ const SIGNALS: Array<[kind: SignalKind, tip: string]> = [
 
 /**
  * What is left to do for a player without bunkers: while a partner fights on, show them where to go or follow their
- * army, and always a way to leave. It stands where the tabs and the orders were, which have nothing to command any more.
+ * army, lead it instead if the partner is a computer, and always a way to leave. It stands where the tabs and the orders
+ * were, which have nothing to command any more.
  */
 export class WatchPanel {
   private readonly el = document.createElement('div');
@@ -79,6 +80,7 @@ export class WatchPanel {
     this.el.className = 'panel hidden';
     this.el.dataset.tips = ''; // tooltips stand above the panel
     this.el.innerHTML = `<p><b></b><span></span></p><div class="watch-do">
+      <button data-watch="command" data-tip="Their soldiers, bunkers and minerals listen to you from now on.">${icon('command')}Take command</button>
       ${SIGNALS.map(([kind, tip]) => `<button data-watch="${kind}" data-tip="${tip}"><i class="signal-badge">${signalIcon(kind)}</i>${SIGNAL_WORDS[kind]}</button>`).join('')}
       <button data-watch="follow" data-tip="The picture stays with their army until you move it.">${icon('follow')}<span></span></button>
       <button data-watch="leave">${icon('leave')}Leave match</button></div>`;
@@ -96,8 +98,16 @@ export class WatchPanel {
     g.audio?.click();
     if (what === 'follow') this.follower.set(!this.follower.on);
     else if (what === 'leave') g.hud?.showEnd(-1, true);
+    else if (what === 'command') this.takeCommand();
     else g.input.toggleSignal(what as SignalKind);
     this.show();
+  }
+
+  private takeCommand(): void {
+    const { g } = this;
+    const at = armyAt(g.world, this.partner);
+    if (at && !g.inView(at.x, at.y)) g.cam.look(at.x, at.y); // whoever takes over an army wants to see it
+    g.takeCommand();
   }
 
   /** Several times per second. */
@@ -122,6 +132,7 @@ export class WatchPanel {
     el.classList.toggle('alone', partner < 0);
     text(el.querySelector('p b'), partner >= 0 ? 'Your bunkers are gone' : g.world.partners(g.human).length ? 'Your team is out' : 'You are out');
     if (partner < 0) return;
+    el.querySelector('[data-watch="command"]')!.classList.toggle('hidden', g.world.successor(g.human) < 0);
     const name = `<i style="color:${TEAM[partner]}">${escapeHtml(g.playerName(partner))}</i>`;
     const { mode } = g.input;
     markup(el.querySelector('p span')!, `${name} fights on. If ${name} wins, you win too.`);
