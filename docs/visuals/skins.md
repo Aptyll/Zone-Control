@@ -1,13 +1,13 @@
 # Skins
 
-A skin is a finish that one unit type wears: Ivory Trooper, Frost Brute. How skins are earned is in [../design/collection.md](../design/collection.md); this file is about how they look. Code: `src/render/three/forge/skins/`. Every number is in `finishes.ts` there.
+Most skins are a finish that one unit type wears: Ivory Trooper, Frost Brute. A few are [special](#special-skins): armor of their own, such as the Knight Trooper. How skins are earned is in [../design/collection.md](../design/collection.md); this file is about how they look. Code: `src/render/three/forge/skins/`. Every number of a finish is in `finishes.ts` there.
 
-Try one on your whole army in the real game: add `?wear=ivory` to the address, or any other name from `FINISHES`.
+Try one on your whole army in the real game: add `?wear=ivory` to the address, or any other name from `FINISHES` or `SPECIALS`.
 
 ## Rules
 
 1. **The paint belongs to the team.** A finish may change the bare metal, the trim, the joints, how shiny the paint is, and lay a pattern of lighter and darker paint over it. It never changes the hue of the paint.
-2. **The shape stays.** Same models, same animations.
+2. **The shape stays**, for a finish: same models, same animations. A special skin has its own shape within the limits [below](#special-skins).
 3. **No glow**, like on every unit.
 4. **Never harder to see than the standard look.** Dark plates make up for it with pale joints and trim. Large parts stay nearly grey, because a colorful metal looks like another team's paint from far away. The smaller units are on screen, the more of the standard look comes back (`CALM`), and on the whole board every skin looks like the standard one.
 5. **Computers wear the standard look**, and so does everybody without a choice.
@@ -19,7 +19,7 @@ npx vite --port 5199 &
 node tools/skins/check.cjs http://localhost:5199          # about a minute; one zoom, such as 14, takes 25 s
 ```
 
-It draws every finish on every unit in every team color at the size and angle of a match, and compares them with the standard looks, in colors that weigh differences about as the eye does (OKLab):
+It draws every skin on every unit in every team color at the size and angle of a match, and compares them with the standard looks, in colors that weigh differences about as the eye does (OKLab):
 
 | Number | Meaning | Limit |
 | --- | --- | --- |
@@ -29,7 +29,7 @@ It draws every finish on every unit in every team color at the size and angle of
 
 These limits are our choice; the real test is people playing. Partners wear two shades of one color, so the check does not tell them apart.
 
-`tools/skins/lab.html` shows finishes large and next to each other. Its options are at the top of the file. `WEAR=ivory,tiger,,onyx node tools/arena-shot.cjs ...` puts a finish on each player in any scene.
+`tools/skins/lab.html` shows skins large and next to each other. Its options are at the top of the file. `WEAR=ivory,tiger,,onyx node tools/arena-shot.cjs ...` puts a finish on each player in any scene.
 
 ## How it works
 
@@ -40,6 +40,33 @@ Patterns are laid on from the side a surface faces, in the pose the model was bu
 `Wardrobe` keeps who wears what. It belongs to the view: the simulation knows nothing of skins, so they cannot change a match. `Game.dress()` fills it.
 
 Measured with `tools/perf-scene.cjs` at zoom 14 with 804 units: 44 draw calls before and after, the same script time, and pixel for pixel the same picture while nobody wears a skin. The cost on a real graphics card is not measured.
+
+## Special skins
+
+A special skin is another model for one unit, and a legendary item. `SPECIALS` in `specials.ts` says whose each one is.
+
+| Skin | Unit | What is new |
+| --- | --- | --- |
+| Knight | Trooper | A pointed helm with a plume of steel feathers, brass edges on polished plates, a shield on the back, pointed shoes, and a carbine with the hand guard of a lance |
+
+The simulation knows nothing of it, so it must never look like anything else than its unit:
+
+1. **It is the unit in other armor.** Same size, stance, movements, points where shots come from, and length of the weapon.
+2. **It keeps what the unit is known by from above.** For the Trooper that is a pale ridge on a painted helmet, one painted and one bare shoulder, a painted pack and a long rifle. The plume is the pale ridge, and the shield is part of the painted pack. No cape, because a mantle is the sign of the Sniper.
+3. **As much paint as the unit has, in the same places.** The brass is dull and only a thin edge.
+4. **At most 1.6 times the triangles of its unit** at each level of detail. A test checks it.
+5. **From far away it is the plain model.** Under 11 pixels per world unit nobody can tell them apart, so the armor is not drawn there.
+
+How it is drawn: every special skin that somebody wears is one more layer of units, with the shaders, the movements and the instance data of its unit. That is two draw calls, one of them for shadows. Its files, about 1.5 MB, are only downloaded when a player in the match wears it or somebody looks at it. Until they are here, and if they never come, the units wear the standard look. The studio waits for them: a picture stays empty, the crate does not fall yet, and on the Collection page the unit keeps its old look a moment longer.
+
+Measured for the Knight: team at most 0.27, type at most 0.55, contrast at least 0.86, at zoom 11, 14 and 22. In the heavy scene (`WEAR=knight node tools/perf-scene.cjs`, zoom 14, 730 units, all four armies in Knight armor) 42 draw calls and 3 ms of script for the view, the same as without, and 12% more triangles. Not measured on a real graphics card.
+
+### Add a special skin
+
+1. Write `art/forge/units/<name>.py` like `knight.py`: `MOVES_LIKE` names the unit, bones, clips and named points come from its script, and `LOOK` changes the materials. Build it with `python export.py <name> --res 1024 --spp 6` ([forge-units.md](forge-units.md#pipeline)).
+2. Look at it with `preview.py` from the camera of a match (`--view game`), and while it runs (`--clip run --t 0,.25,.5,.75`): large new parts like to cut through each other there.
+3. Add it to `SPECIALS`, and give it a picture of head and shoulders in `specialFace` (`studio/style.ts`).
+4. Add it to `SPECIALS` in `src/collection/catalog.ts`, so that players can get it, and run the check above. A Howitzer cannot have one yet, because `siege/tankLayer.ts` draws it.
 
 ## Add a finish
 
