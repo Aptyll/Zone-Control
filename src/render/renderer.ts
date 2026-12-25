@@ -45,6 +45,7 @@ export class Renderer {
   setWorld(world: World): void {
     this.buildRockShapes(world);
     this.fogCanvas = null;
+    this.lifted = false;
   }
 
   private buildRockShapes(world: World): void {
@@ -490,7 +491,16 @@ export class Renderer {
   private fogSoft = new Float32Array(0);
   private fogSettled = false;
   private fogTime = 0;
+  private lifted = false;
+  /** Health bars are off while the world is only something to look at. */
+  bars = true;
   private lost: LostSight | null = null;
+
+  /** No fog for now. When it comes back in the same match, it closes in softly. */
+  liftFog(): void {
+    this.fogCanvas = null;
+    this.lifted = true;
+  }
 
   /** Soft fog overlay: unexplored is near black, explored but not visible is dimmed. */
   drawFog(cam: Camera, world: World, player: number): void {
@@ -517,8 +527,10 @@ export class Renderer {
       this.fogShown = new Float32Array(w * w);
       this.fogSoft = new Float32Array(w * w);
       this.fogVersion = -1;
+      if (this.lifted) this.fogTime = time;
     }
-    const first = this.fogVersion < 0;
+    const first = this.fogVersion < 0 && !this.lifted;
+    this.lifted = false;
     this.lost ??= new LostSight(w);
     const lost = this.lost;
     lost.update(world, player);
@@ -792,6 +804,7 @@ export class Renderer {
   }
 
   healthBar(cx: number, y: number, w: number, h: number, frac: number, col: string): void {
+    if (!this.bars) return;
     const ctx = this.ctx;
     ctx.fillStyle = 'rgba(0,0,0,0.65)';
     ctx.fillRect(cx - w / 2 - 1, y - 1, w + 2, h + 2);

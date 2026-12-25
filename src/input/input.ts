@@ -467,7 +467,7 @@ export class Input {
   /** Where the mouse pushes the camera from the edges of the window. */
   private edgePull(dt: number): [number, number] {
     const g = this.game;
-    if (!edgeScroll.value || this.mmDragging || this.press || this.grab || g.hud?.screenOpen || !document.hasFocus()) return [0, 0];
+    if (!edgeScroll.value || this.mmDragging || this.press || this.grab || g.hud?.screenOpen || g.intro?.on || !document.hasFocus()) return [0, 0];
     const { window: zone, fullscreen, fade } = CONTROLS.edge;
     if (!this.mouseInside) {
       const { coast } = this;
