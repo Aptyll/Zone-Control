@@ -458,6 +458,8 @@ export class Hud {
       if (performance.now() - last < quiet) return;
       this.noticeKeys.set(key, performance.now());
     }
+    // the same words again replace the line that is still showing, so repeated clicks cannot push out real news
+    for (const old of [...this.el.notices.children]) if (old.textContent === msg) old.remove();
     const n = document.createElement('div');
     n.className = `notice ${kind}`;
     n.textContent = msg;
