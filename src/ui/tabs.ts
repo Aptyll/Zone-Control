@@ -3,6 +3,7 @@ import type { Game } from '../game';
 import { underFire } from '../input/groups';
 import { OWN_GROUPS, keyFor, keyLabel } from '../settings/keys';
 import { Order, type Player, type Structure, type Unit } from '../sim/entities';
+import { timeLeft } from './doing';
 import { cardHead, cutCorners, fillBars, markup, text, type Share } from './parts';
 import './tabs.css';
 
@@ -169,14 +170,14 @@ export class GroupTabs {
     const howitzers: Unit[] = [];
     let builders = 0;
     let idle = false;
-    let work = -1;
+    let site: Structure | undefined;
     for (let i = 0; i < w.unitHigh; i++) {
       const u = w.units[i];
       if (!u.alive || !g.mine(u.owner)) continue;
       if (u.type === UT.Builder) {
         builders++;
         idle ||= u.order === Order.Idle;
-        if (u.buildSite >= 0) work = w.structures[u.buildSite].progress;
+        site = w.structures[u.buildSite] ?? site;
         continue;
       }
       (u.type === UT.Howitzer ? howitzers : soldiers).push(u);
@@ -203,9 +204,9 @@ export class GroupTabs {
     if (builders > 1) Object.assign(builder, { count: String(builders), name: 'Builders' });
     else if (!builders && back) builder.count = `${Math.ceil((back.tick - w.tick) / SIM_HZ)}s`;
     else if (idle) builder.count = 'Idle';
-    else if (work >= 0) builder.count = `${Math.floor(work * 100)}%`;
+    else if (site) builder.count = `${timeLeft(site)}s`;
     else if (builders) builder.count = 'Busy';
-    if (work >= 0) builder.lines = [{ share: work, level: 'work' }];
+    if (site) builder.lines = [{ share: site.progress, level: 'work' }];
     if (idle) Object.assign(builder, { mood: worthBuilding(w.players[g.focus]) ? 'idle' : undefined, why: 'Waits for a job' });
     else if (!builders) Object.assign(builder, { mood: 'none', why: `Dead. A new one comes ${BUILD.builderRespawn} seconds later, for free` });
 

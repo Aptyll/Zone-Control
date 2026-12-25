@@ -23,33 +23,35 @@ function site() {
 describe('what a Builder is doing', () => {
   it('shows the building it goes to, then how much of it stands, then nothing', () => {
     const { w, b, run, build } = site();
-    expect([doing(b, w), jobOf(b, w)]).toEqual(['Waiting for a job', null]);
+    expect([doing(b, w), jobOf(b, w)]).toEqual([{ line: 'Waiting for a job', more: 0 }, null]);
     build(60.25);
-    expect(doing(b, w)).toBe('On the way to build: Sensor Tower');
-    expect(jobOf(b, w)).toMatchObject({ picture: 'sensor', ring: -1, share: 0, note: '' });
+    expect(doing(b, w).line).toBe('On the way');
+    expect(jobOf(b, w)).toMatchObject({ name: 'Sensor Tower', picture: 'sensor', ring: -1, share: 0, now: `${STRUCT_STATS[ST.Sensor].buildTime}s` });
     run(30, () => w.structures.some((s) => s.type === ST.Sensor));
     const { key } = jobOf(b, w)!;
-    expect(doing(b, w)).toBe('Building: Sensor Tower');
+    expect(doing(b, w).line).toBe('Building');
     let last = 0;
+    let left = STRUCT_STATS[ST.Sensor].buildTime + 1;
     for (let i = 0; i < 4; i++) {
       run(STRUCT_STATS[ST.Sensor].buildTime / 6);
       const job = jobOf(b, w)!;
       expect(job.key).toBe(key); // the panel is not built again, only its numbers change
       expect(job.share).toBeGreaterThan(last);
-      expect(job.note).toMatch(/^\d+s left$/);
+      expect(parseInt(job.now)).toBeLessThan(left);
       last = job.share;
+      left = parseInt(job.now);
     }
     run(30, () => !jobOf(b, w));
-    expect(doing(b, w)).toBe('Waiting for a job');
+    expect(doing(b, w).line).toBe('Waiting for a job');
   });
 
   it('counts the orders that wait', () => {
     const { w, b, build } = site();
     build(60.25);
     build(70.25, true);
-    expect(doing(b, w)).toBe('On the way to build: Sensor Tower. Then 1 more order');
+    expect(doing(b, w)).toEqual({ line: 'On the way', more: 1 });
     build(80.25, true);
-    expect(doing(b, w)).toBe('On the way to build: Sensor Tower. Then 2 more orders');
+    expect(doing(b, w)).toEqual({ line: 'On the way', more: 2 });
   });
 
   it('shows the health of what it repairs', () => {
@@ -57,14 +59,14 @@ describe('what a Builder is doing', () => {
     const s = w.addStructure(0, ST.Sensor, 50, 95, true);
     s.hp = s.maxHp / 4;
     w.issueRepair(0, b.id, s.id);
-    expect(doing(b, w)).toBe('Repairing: Sensor Tower');
-    expect(jobOf(b, w)).toMatchObject({ picture: 'sensor', note: 'health' });
+    expect(doing(b, w).line).toBe('Repairing');
+    expect(jobOf(b, w)).toMatchObject({ name: 'Sensor Tower', picture: 'sensor', now: expect.stringMatching(/^2[45]%$/) });
     expect(jobOf(b, w)!.share).toBeCloseTo(0.25, 1);
     const gun = w.spawnUnit(0, UT.Howitzer, 44, 95)!;
     gun.hp /= 2;
     w.issueRepairUnit(0, b.id, gun.id);
-    expect(doing(b, w)).toBe('Repairing: Howitzer');
-    expect(jobOf(b, w)).toMatchObject({ picture: 'howitzer', ring: -1 });
+    expect(doing(b, w).line).toBe('Repairing');
+    expect(jobOf(b, w)).toMatchObject({ name: 'Howitzer', picture: 'howitzer', ring: -1 });
     expect(jobOf(b, w)!.share).toBeCloseTo(0.5, 1);
   });
 });
@@ -73,7 +75,7 @@ describe('what a building is doing', () => {
   it('says what a bunker makes, and warns when there is no room for more', () => {
     const { w } = site();
     const [bunker] = w.structures.filter((s) => s.owner === 0 && s.type === ST.Bunker);
-    expect(workOf(bunker, w)).toMatchObject({ line: expect.stringMatching(/^Makes a \w+ every 2 seconds/), warn: false });
+    expect(workOf(bunker, w)).toMatchObject({ line: expect.stringMatching(/^Makes \w+s$/), why: expect.stringMatching(/^One \w+ every 2 seconds/), warn: false });
     w.players[0].supplyUsed = w.players[0].supplyCap;
     expect(workOf(bunker, w)).toMatchObject({ share: null, warn: true });
   });
@@ -81,9 +83,9 @@ describe('what a building is doing', () => {
   it('says what the others are good for once they stand', () => {
     const { w } = site();
     const line = (type: typeof ST.Depot | typeof ST.Sensor | typeof ST.Shield) => workOf(w.addStructure(0, type, 60, 95, true), w).line;
-    expect(line(ST.Depot)).toBe('Room for 5 more soldiers. Expand it for another 5');
-    expect(line(ST.Sensor)).toBe('Shows enemies through the fog, 2 tiles around');
-    expect(line(ST.Shield)).toBe('Soldiers near it take 6 less damage from every shot');
+    expect(line(ST.Depot)).toBe('Makes room for more soldiers');
+    expect(line(ST.Sensor)).toBe('Sees enemies through the fog');
+    expect(line(ST.Shield)).toBe('Protects soldiers near it');
   });
 });
 

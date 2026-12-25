@@ -3,7 +3,8 @@ import { ST, UT, type UnitType } from '../src/config';
 import type { Game } from '../src/game';
 import type { Unit } from '../src/sim/entities';
 import { World } from '../src/sim/world';
-import { sumUp, worth } from '../src/ui/strength';
+import { purpose } from '../src/ui/doing';
+import { prize, sumUp, worth } from '../src/ui/strength';
 import { arena, duel } from '../tools/duel';
 
 const FOOT: UnitType[] = [UT.Trooper, UT.Raider, UT.Brute, UT.Sniper];
@@ -66,14 +67,14 @@ describe('the line about somebody else\'s soldier or building', () => {
 
   it('tells what a bunker makes, not who is inside', () => {
     const post = w.addStructure(enemy, ST.Bunker, 112.5, 87.5, true);
-    expect(sumUp(g, post)).toMatch(/^Makes \w+s\. Destroy it for 500 minerals$/);
-    const before = sumUp(g, post);
+    expect(purpose(post).line).toMatch(/^Makes \w+s$/);
+    const before = purpose(post);
     const u = w.spawnUnit(enemy, UT.Trooper, post.x + 6, post.y)!;
     w.issue({ t: 'garrison', player: enemy, units: [u.id], bunker: post.id });
     for (let i = 0; i < 600 && u.inside < 0; i++) w.step();
     expect(u.inside).toBe(post.id);
-    expect(sumUp(g, post)).toBe(before);
-    expect(sumUp(g, w.addStructure(partner, ST.Bunker, 62.5, 87.5, true))).toMatch(/^Makes \w+s$/);
-    expect(sumUp(g, w.addStructure(enemy, ST.Bunker, 87.5, 112.5, false))).toBe('Under construction. Destroy it for 500 minerals');
+    expect(purpose(post)).toEqual(before);
+    expect(prize(g, post)).toBe(500);
+    expect(prize(g, w.addStructure(partner, ST.Bunker, 62.5, 87.5, true))).toBe(0);
   });
 });

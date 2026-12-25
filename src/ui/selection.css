@@ -3,13 +3,18 @@
  * unit (--u) wide. Guide: docs/visuals/hud.md.
  */
 #selpanel { --you-ink: color-mix(in srgb, var(--you) 76%, #fff); position: absolute; left: var(--block); bottom: var(--foot); font: 600 16px/1.2 var(--font); }
-#sel-body { display: flex; width: var(--wide); height: var(--panel); }
+#sel-body { display: grid; grid-template: repeat(var(--rows), minmax(0, 1fr)) / repeat(var(--columns), minmax(0, 1fr)); width: var(--wide); height: var(--panel); }
+/* every seam goes on from one between two tabs: one thing has all the room, of two the second has two places */
+#sel-body > :only-child { grid-column: 1 / -1; }
+#sel-body > :first-child:nth-last-child(2) { grid-column: 1 / -3; }
+#sel-body > :first-child + :last-child { grid-column: -3 / -1; }
 /* these blocks show something, so they lie deeper than the tabs, which can be pressed */
 #selpanel .slab { --f1: #14171b; --f2: #171b1f; --f3: #1a1e22; }
 #selpanel .slab::before { box-shadow: inset 0 3px 7px rgba(0, 0, 0, 0.6), inset -1px -1px 0 rgba(255, 255, 255, 0.05); }
 #selpanel button.slab:hover { --f1: #1b2025; --f2: #1f242a; --f3: #22282e; }
-#sel-body > .slab { flex: 1 1 0; min-width: 0; }
-#sel-body > :is(.facts, .job) { flex: none; width: calc(1.5 * var(--u)); }
+/* a place that is free lies deeper still. The sign is cut into it: dark, with light on its lower edge */
+#selpanel .vacant { --f1: #0e1013; --f2: #101316; --f3: #13161a; display: grid; place-items: center; }
+.vacant .icon { width: 52px; height: 52px; color: #08090b; filter: drop-shadow(1px 1px 0 #ffffff1c); }
 /* something else was picked: its picture and its words are there at once and settle in a moment */
 #sel-body.fresh > .slab > * { animation: settleIn 0.12s ease-out; }
 @keyframes settleIn { from { opacity: 0.4; } }
@@ -26,9 +31,9 @@
 [data-picture] > canvas { translate: 0 -15px; }
 .tall > canvas { translate: 0 -3px; }
 /* what reaches further than the picture runs out into the slab, a soldier's shoulder even under the first letters */
-:is(.subject, .job, .sums, .crew) > :is(.portrait, .still) > canvas { mask-image: linear-gradient(90deg, #000 80%, transparent); }
-:is(.subject, .job, .sums, .crew) > [data-face] { --light: 44%; width: calc(var(--u) + 28px); justify-content: start; }
-:is(.subject, .job, .sums, .crew) > [data-face] > canvas { margin-left: calc((var(--u) - 222px) / 2); mask-image: linear-gradient(90deg, #000 60%, transparent 92%); }
+.sums > .still > canvas { mask-image: linear-gradient(90deg, #000 80%, transparent); }
+:is(.sums, .crew) > [data-face] { --light: 44%; width: calc(var(--u) + 28px); justify-content: start; }
+:is(.sums, .crew) > [data-face] > canvas { margin-left: calc((var(--u) - 222px) / 2); mask-image: linear-gradient(90deg, #000 66%, transparent 88%); }
 /* a building that is not finished gets its color from the ground up */
 .site > :is(.portrait, .still)::after { content: ''; position: absolute; inset: 0 0 calc(100% * var(--done)); background: #15191dc4; border-bottom: 1px solid var(--you); mask-image: linear-gradient(90deg, #000 70%, transparent); }
 .plan > .still::after { border: 0; }
@@ -46,6 +51,7 @@
 .pick-name small .icon { width: 14px; height: 14px; }
 .pick .name { overflow: hidden; text-overflow: ellipsis; }
 .pick .bar { position: absolute; left: calc(var(--u) + 8px); right: 14px; bottom: 14px; height: 4px; border: 0; }
+.pick .bar[data-level='full'] { visibility: hidden; }
 .crew .bar { display: none; }
 .roster { position: absolute; left: calc(var(--u) + 8px); top: 44px; width: calc(100% - var(--u) - 18px); height: 74px; }
 .post canvas { width: 134px; height: 134px; translate: 0 -4px; }
@@ -72,8 +78,6 @@
 }
 
 /* many buildings: rows of small ones */
-#sel-body.rows { flex-wrap: wrap; }
-#sel-body.rows > .slab { flex: 1 0 calc(100% / var(--columns) - 1px); height: calc(100% / var(--rows)); }
 .rows .portrait { width: 66px; right: auto; }
 .rows .post canvas { width: 72px; height: 72px; translate: 0 -8px; }
 .rows .pick-name { display: grid; left: 72px; right: 6px; top: 11px; bottom: auto; height: auto; padding: 0; line-height: 17px; background: none; }
@@ -84,43 +88,71 @@
 .tight .pick .pick-name { display: none; }
 .tight .pick .bar { left: 2px; right: 2px; bottom: 2px; }
 
-/* one soldier or building */
-.subject .bar { position: absolute; left: calc(var(--u) + 8px); right: 14px; top: 59px; height: 4px; border: 0; }
-.sel-sub { position: absolute; left: calc(var(--u) + 8px); right: 14px; top: 36px; display: flex; gap: 10px; font-size: 14px; line-height: 18px; color: var(--muted); white-space: pre; font-variant-numeric: tabular-nums; }
-.sel-sub :empty { display: none; }
-.sel-sub small { font-size: 14px; color: var(--you-ink); overflow: hidden; text-overflow: ellipsis; }
-.hp { margin-left: auto; color: var(--text); }
-.status { position: absolute; left: calc(var(--u) + 8px); right: 12px; top: 72px; color: var(--text); }
-.status.warn { color: var(--warn); }
-.meter { position: absolute; left: calc(var(--u) + 8px); right: 14px; bottom: 12px; height: 4px; background: var(--seam); }
-.meter i { display: block; height: 100%; background: var(--you); }
-/* somebody else's soldier or building: --you is its owner's color then */
-#selpanel.other .subject { --ring: var(--you); }
-
-/* its numbers */
-.facts { padding: 12px 6px 0 14px; }
-.sel-stats { display: grid; grid-template-columns: 39% 31% 30%; gap: 8px 0; }
-.sel-stat { white-space: nowrap; line-height: 18px; }
-.sel-stat b { color: #eef2f6; font-size: 20px; font-variant-numeric: tabular-nums; }
-.sel-stat i { margin-left: 3px; font-style: normal; font-weight: 700; font-size: 14px; color: var(--good); }
-.sel-stat em { display: flex; align-items: center; gap: 4px; font-style: normal; font-size: 14px; line-height: 14px; color: var(--muted); }
-.sel-stat .icon { width: 13px; height: 13px; }
-/* a row of its own, or a Builder's block looks as if something was missing */
-.sel-can { grid-area: 2 / 1; }
-.sel-can b { display: flex; gap: 6px; height: 18px; align-items: center; }
-.sel-can b .icon { width: 19px; height: 19px; color: #c6cfda; }
-.versus { position: absolute; left: 14px; right: 8px; bottom: 10px; display: flex; justify-content: flex-start; gap: 12px; font-size: 14px; white-space: nowrap; }
-.versus > span { display: flex; align-items: center; gap: 4px; line-height: 20px; }
+/*
+ * One soldier, one kind of them or one building: the picture has one and a half places and shows both shoulders. The words
+ * and numbers begin there, and the numbers stand half a place apart, so every second one is below the first letter of a tab.
+ */
+.one { --words: calc(1.5 * var(--u) + 8px); container: one / inline-size; }
+.one > .portrait { --light: 48%; width: calc(1.5 * var(--u)); }
+.one > .portrait > canvas { mask-image: linear-gradient(90deg, #000 78%, transparent 97%); }
+.one > .portrait[data-face] > canvas { margin-left: calc((1.5 * var(--u) - 222px) / 2); }
+.one > :is(.sel-who, .sel-how, .bar, .roster, .numbers) { position: absolute; left: var(--words); right: 14px; }
+.sel-who, .sel-how { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sel-who { top: 9px; font: 700 20px/26px var(--font); color: #eef2f6; }
+.one .name { margin-left: -4px; }
+.sel-who small, .record { font: 600 14px/26px var(--font); color: var(--muted); }
+.sel-who small { color: var(--you-ink); }
+.sel-who > :empty { display: none; }
+.versus { margin-left: auto; display: flex; gap: 14px; font: 600 14px/26px var(--font); }
+.versus > span { display: flex; align-items: center; gap: 4px; color: var(--muted); }
 .versus .icon { width: 17px; height: 17px; color: #c6cfda; }
-.sel-good { color: #9cc27a; }
-.sel-weak { color: #e08a7c; }
-
+.versus > .good { color: #9cc27a; }
+.versus > .weak { color: #e08a7c; }
+.sel-how { top: 36px; line-height: 20px; }
+.hp { font-size: 14px; color: var(--muted); }
+.status { color: #c6cfda; }
+.status.warn { color: var(--warn); }
+.meter { flex: 1; align-self: center; height: 4px; background: var(--seam); }
+.meter i { display: block; height: 100%; background: var(--you); }
+/* the line between words and numbers is the health. Nothing is missing: only a thin line */
+.one > .bar { top: 63px; height: 3px; border: 0; }
+.one > .bar[data-level='full'] { height: 1px; margin-top: 1px; background: #ffffff1a; }
+.one > .bar[data-level='full'] i { display: none; }
+.numbers { bottom: 11px; display: flex; }
+.num { flex: none; box-sizing: border-box; min-width: calc(0.5 * var(--u)); padding-right: 8px; white-space: nowrap; line-height: 22px; }
+.num b { display: block; color: #eef2f6; font-size: 20px; font-variant-numeric: tabular-nums; }
+.num > .gem { float: left; margin: 5px 5px 0 0; }
+.num em { font-style: normal; font-size: 14px; line-height: 16px; color: var(--muted); }
+/* the marks show the health of each one, so there is no line for all of them */
+.one > .roster { top: 37px; width: calc(100% - var(--words) - 14px); height: 34px; }
+.one > .roster + .bar { display: none; }
 /* seats in a bunker */
-.sel-seats { position: absolute; left: 14px; right: 12px; top: 60px; bottom: 10px; display: flex; flex-wrap: wrap; align-content: start; overflow: hidden; }
-
-/* what a Builder works on */
-.job > :is(b, small) { position: absolute; right: 14px; top: 9px; font: 700 20px/26px var(--font); color: #eef2f6; font-variant-numeric: tabular-nums; }
-.job > small { top: 35px; font: 600 14px/20px var(--font); color: var(--muted); }
+.sel-seats { flex: 1; display: flex; flex-wrap: wrap; align-content: start; height: 36px; overflow: hidden; }
+/* what a Builder works on stands at the other end */
+.works { position: absolute; right: 0; top: 0; bottom: 0; width: var(--u); }
+.one:has(> .works) > :is(.sel-how, .bar) { right: calc(var(--u) + 8px); }
+.one:has(> .works) .num { min-width: var(--u); }
+.works > .still { left: auto; right: 2px; }
+.works > .still > canvas { width: 100% !important; height: auto !important; margin-top: calc((148px - var(--u)) / 2); }
+.works > .still::after { mask-image: linear-gradient(270deg, #000 70%, transparent); }
+/* somebody else's soldier or building: --you is its owner's color then */
+#selpanel.other .one { --ring: var(--you); }
+/* the smallest windows, and a large interface: only what matters most */
+@container one (max-width: 480px) {
+  .one > .roster, .sel-who, .sel-how, .one > .bar, .numbers { margin-right: -6px; }
+  .versus { gap: 6px; }
+  .versus > span { gap: 1px; font-size: 0; }
+  .versus > .good::before { content: '+'; font-size: 16px; }
+  .versus > .weak::before { content: '−'; font-size: 16px; }
+  .sel-how { gap: 8px; }
+  .status { font-size: 14px; line-height: 15px; white-space: normal; }
+  .meter, .record, .sel-seats, #selpanel.other .hp, .one:has(> .works) .hp { display: none; }
+  .one > .bar { top: 68px; }
+  .numbers { justify-content: space-between; }
+  .num { min-width: 0; padding-right: 0; }
+  .num b { font-size: 16px; }
+  .num em { font-size: 12px; }
+}
 
 /* what the upgrades add up to. The one under the mouse shows its next level in green */
 .sum-list { position: absolute; left: calc(var(--u) + 8px); right: 14px; top: 38px; display: grid; }
@@ -131,20 +163,3 @@
 .sum.none b { color: #77818c; }
 .sum.next em { color: #eef2f6; }
 .sum.next b { color: var(--good); }
-
-/* the smallest windows: only what matters most */
-.subject { container: subject / inline-size; }
-.facts { container: facts / inline-size; }
-@container subject (max-width: 260px) {
-  .record { display: none; }
-  .status { top: 68px; font-size: 14px; line-height: 16px; }
-}
-@container facts (max-width: 165px) {
-  .sel-stats { margin-left: -4px; grid-template-columns: 38% 32% 30%; }
-  .sel-stat b { font-size: 16px; }
-  .sel-stat i, .sel-stat .icon { display: none; }
-  .versus { left: 10px; gap: 8px; }
-  .versus > span { font-size: 0; gap: 1px; }
-  .versus > span::before { content: '+'; font-size: 16px; }
-  .versus > .sel-weak::before { content: '−'; }
-}
