@@ -15,7 +15,7 @@ The HUD is made of the same things as the arena floor: satin gray plates, dark s
 2. **Your color means yours.** `--you` is the player's team color, set by `hud.ts` on the HUD root. Use it only for what is active or belongs to the player: the open tab, a chosen option, your symbols, the main button.
 3. **Other colors keep one meaning.** Mineral blue is a price, green is good or healthy, red is danger, yellow asks for attention (an idle builder).
 4. **One main button per choice** (`.big-btn`). It has the cut corners of a bunker roof and the team color. Everything else is a quiet `.ghost-btn`.
-5. **A player is an octagon** in their team color, on the small boards of the menu and the end screen.
+5. **A player is an octagon** in their team color: a plain one on the small boards of the menu, and the frame of their picture where people meet, as in the lobby, the opening and the results of a match (`playerFace` in `src/collection/faces.ts`).
 6. **Rings are tiles.** Where a ring is named, draw it as its floor tile: panel color, inlaid line, dark seam (`.ring-tile`).
 7. **Form controls are ours.** Checkboxes and text fields use the well and plate colors, never the browser's look.
 8. **Type.** Rajdhani for everything. Orbitron only for the logo and the Victory or Defeat title.

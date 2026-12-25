@@ -1,5 +1,6 @@
 import './end.css';
 import { SIM_HZ, type Difficulty } from '../config';
+import { onCollectionChange, playerFace } from '../collection';
 import type { Game } from '../game';
 import { number } from '../profile/text';
 import { TEAM } from '../render/palette';
@@ -23,6 +24,9 @@ const SECONDS = {
 };
 /** The camera goes there in about this many seconds, closer than a match starts, and further than this share of the window it jumps. */
 const CAMERA = { glide: 0.3, near: 1.2, jump: 1.2 };
+
+/** The players' pictures in the table, in CSS pixels. Lower windows show them smaller. */
+const FACE = 32;
 
 const HARDER: Partial<Record<Difficulty, Difficulty>> = { easy: 'normal', normal: 'hard' };
 
@@ -238,7 +242,10 @@ export class EndScreen {
         ${over ? '' : '<button id="watch-btn" class="ghost-btn">Keep watching</button>'}
         <button id="menu-btn" class="ghost-btn">Main menu</button>`,
       mount: (el) => {
-        const stop = mountParts('end', el.querySelector('.end-parts')!, { game, menu: hud.menu, over, won });
+        const faces = () => el.querySelectorAll<HTMLElement>('[data-face]').forEach((e) => e.replaceChildren(playerFace(game, Number(e.dataset.face), FACE)));
+        faces();
+        const stops = [mountParts('end', el.querySelector('.end-parts')!, { game, menu: hud.menu, over, won }), onCollectionChange(faces)];
+        const stop = () => stops.forEach((f) => f());
         if (online) {
           hud.lobby.bindEnd();
           return stop;
@@ -263,7 +270,7 @@ export class EndScreen {
       const p = w.players[i];
       const s = p.stats;
       const fate = place === 1 ? 'Winner' : p.alive ? 'Still in' : `Out at ${fmtTime(p.eliminatedTick / SIM_HZ)}`;
-      return `<tr>${k ? '' : `<td rowspan="${players.length}">${place ?? ''}</td>`}<td style="--team:${TEAM[i]}">${escapeHtml(game.playerName(i))}</td><td>${fate}</td>
+      return `<tr>${k ? '' : `<td rowspan="${players.length}">${place ?? ''}</td>`}<td class="end-name" style="--team:${TEAM[i]}"><i data-face="${i}"></i>${escapeHtml(game.playerName(i))}</td><td>${fate}</td>
         ${[s.kills, s.losses, s.structuresDestroyed, s.score].map((n) => `<td>${number(n)}</td>`).join('')}</tr>`;
     }).join('')}</tbody>`).join('');
     return `<table class="end-teams"><thead><tr><th></th><th>Player</th><th></th><th>Kills</th><th>Losses</th><th>Destroyed</th><th>Score</th></tr></thead>${rows}</table>`;
