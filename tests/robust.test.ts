@@ -80,6 +80,7 @@ describe('things found by random play', () => {
     const w = quietWorld();
     w.players[0].minerals = 1000;
     const b = w.spawnUnit(0, UT.Builder, 37.5, 145)!;
+    w.players[0].expert = true; // the site is on the tile kept for a Howitzer
     run(w, 0.5);
     expect(w.issueBuild(0, b.id, ST.Bunker, 37.5, 162.5)).toBe(true);
     for (let i = 0; i < 12 * SIM_HZ; i++) {

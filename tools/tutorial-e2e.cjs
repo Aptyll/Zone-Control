@@ -76,7 +76,7 @@ const scale = Number(process.argv[4] || 1);
     }
     return n ? [sx / n, sy / n] : null;
   }, owner);
-  const cfg = { moveSpot: [52, 165], crystal: [37.5, 112.5], build: [37.5, 162.5] }; // keep in sync with TUTORIAL in config.ts
+  const cfg = { moveSpot: [52, 165], crystal: [37.5, 112.5], build: [62.5, 162.5] }; // keep in sync with TUTORIAL in config.ts
 
   await page.goto(url);
   await page.waitForTimeout(600);

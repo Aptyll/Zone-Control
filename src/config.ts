@@ -95,7 +95,7 @@ export const UNIT_STATS: UnitStats[] = [
     blurb: 'Slow and armored. Strong against Brutes and buildings.',
   },
   {
-    name: 'Sniper', plural: 'Snipers', hp: 325, cls: 'none', damage: 50, bonusLight: 0, bonusArmored: 10, shots: 1,
+    name: 'Sniper', plural: 'Snipers', hp: 325, cls: 'none', damage: 50, bonusLight: 10, bonusArmored: 10, shots: 1,
     range: 5.2 * U, speed: 2.25 * U, cooldown: 1.5, radius: 0.375 * U, bounty: 15, supply: 1, armor: 0, sight: 11 * U,
     projectileSpeed: 160, splash: 0,
     blurb: 'The best infantry: longest range and no weakness.',
@@ -157,8 +157,8 @@ export const STIM = { hpCost: 70, boost: 1.3, duration: 8 };
  * hurt friend and foe and wreck buildings.
  */
 export const SIEGE = {
-  deployTime: 2.6,
-  packTime: 2.0,
+  deployTime: 4,
+  packTime: 3.5,
   hullTurnRate: 2.6, // radians per second
   minTurnSpeed: 0.12, // share of full speed kept while the hull still has to swing around
   turretX: -0.42, // turret pivot along the hull axis, world units (matches the model)
@@ -200,6 +200,8 @@ export interface StructStats {
   size: number; // square footprint edge length
   cost: number;
   buildTime: number;
+  repairTime: number; // seconds one builder needs to repair it from nothing
+  look?: number; // drawn and clicked at this width when it stands on less ground than it seems to
   armor: number;
   sight: number;
   bounty: number;
@@ -208,24 +210,24 @@ export interface StructStats {
 }
 
 export const STRUCT_STATS: StructStats[] = [
-  { name: 'Bunker', hp: 50000, size: 3 * U, cost: 1000, buildTime: 60, armor: 0, sight: 10 * U, bounty: 500, hotkey: 'Z',
+  { name: 'Bunker', hp: 50000, size: 3 * U, cost: 1000, buildTime: 60, repairTime: 100, armor: 0, sight: 10 * U, bounty: 500, hotkey: 'Z',
     blurb: 'Makes a free unit every 2 seconds, forever. The tile it stands on decides which. +5 supply. One per tile.' },
-  { name: 'Supply Cache', hp: 20000, size: 2.5 * U, cost: 350, buildTime: 20, armor: 0, sight: 10 * U, bounty: 150, hotkey: 'X',
+  { name: 'Supply Cache', hp: 20000, size: 2.5 * U, cost: 350, buildTime: 20, repairTime: 40, armor: 0, sight: 9 * U, bounty: 150, hotkey: 'X',
     blurb: '+5 supply. Can be upgraded for 5 more. Needs 2 bunkers.' },
-  { name: 'Sensor Tower', hp: 10000, size: 1 * U, cost: 125, buildTime: 15, armor: 0, sight: 12 * U, bounty: 50, hotkey: 'C',
+  { name: 'Sensor Tower', hp: 10000, size: 1 * U, cost: 125, buildTime: 15, repairTime: 20, armor: 0, sight: 12 * U, bounty: 50, hotkey: 'C',
     blurb: 'Shows enemy units through fog, two tiles around.' },
-  { name: 'Shield Tower', hp: 10000, size: 2 * U, cost: 125, buildTime: 15, armor: 0, sight: 9 * U, bounty: 50, hotkey: 'V',
-    blurb: 'Every shot at allies near it does 6 less damage.' },
-  { name: 'Sentry Turret', hp: 7000, size: 2 * U, cost: 225, buildTime: 0, armor: 0, sight: 9 * U, bounty: 100, hotkey: 'B',
+  { name: 'Shield Tower', hp: 10000, size: 1 * U, look: 2 * U, cost: 125, buildTime: 15, repairTime: 20, armor: 0, sight: 9 * U, bounty: 50, hotkey: 'V',
+    blurb: 'Every shot at soldiers near it does 6 less damage. Does not cover buildings.' },
+  { name: 'Sentry Turret', hp: 7000, size: 0.75 * U, look: 2 * U, cost: 225, buildTime: 0, repairTime: 20, armor: 0, sight: 9 * U, bounty: 100, hotkey: 'B',
     blurb: 'Drops in at once, shoots very fast, and burns out after a minute.' },
-  { name: 'Howitzer', hp: 25000, size: 2 * U, cost: 1500, buildTime: 90, armor: 0, sight: 9 * U, bounty: 750, hotkey: 'G',
+  { name: 'Howitzer', hp: 25000, size: 2 * U, cost: 1500, buildTime: 90, repairTime: 70, armor: 0, sight: 9 * U, bounty: 750, hotkey: 'G',
     blurb: 'A giant gun that wrecks bunkers from far away. Needs an elite bunker. One at a time, plus one per expanded supply cache.' },
 ];
 
 /** Upgrades and orders on finished buildings. */
 export const STRUCT_ORDERS = {
   /** Elite bunker: makes the elite version of its tile's unit. */
-  elite: { cost: 1500, time: 30, hp: 55000, armor: 5, bounty: 650, needBunkers: 2 },
+  elite: { cost: 1500, time: 30, hp: 55000, armor: 5, bounty: 650, needBunkers: 2, repairTime: 110 },
   /** A retired bunker stops making units and gives more supply. */
   retire: { cost: 550, time: 3, supply: 5 },
   unretire: { cost: 500, time: 0 },
@@ -245,11 +247,21 @@ export const TURRET = {
 /** Infantry inside a bunker shoot out of it and cannot be hit. */
 export const GARRISON = { capacity: 4, rangeBonus: 1 * U };
 
+/**
+ * The switch for experienced players. Until it is on, supply caches and elite bunkers need two bunkers, and one tile
+ * next to the start is kept free for a Howitzer. It turns itself on for teams that are far behind late in the match.
+ */
+export const EXPERT = {
+  afterMatches: 5, // players with this many matches behind them start with it on
+  helpFrom: 900, // seconds; from here on it is turned on for a team with too few bunkers...
+  helpEvery: 300, // ...checked this often...
+  helpBelow: 2, // ...when it has fewer than this many per player
+};
+
 export const BUILD = {
   structGap: 2, // min empty gap between structures, wide enough to walk through
   buildRange: 2.5, // builder must be this close to the footprint edge
-  /** Seconds one builder needs to repair a building from nothing, and the share of its price that costs. */
-  bunkerRepairTime: 100,
+  /** The share of a building's price that a full repair costs. Repair times are with the buildings. */
   repairCostShare: 0.25,
   autoRepairRadius: 5 * U,
   constructionStartHpFrac: 0.1,
@@ -294,6 +306,8 @@ export const SIGHT_BLOCK = { half: 9.5 * U, width: 1 * U };
 export const NUKE = {
   start: 1, // everyone starts with one
   cost: 3500,
+  armTime: 60, // seconds until a bought one is ready
+  max: 1, // nobody holds more than this, the one on its way included
   castRange: 12 * U, // how close the builder has to be
   warning: 0, // seconds between the order and the blast; none, like the original (Noah, D32)
   damage: 5000,
@@ -623,7 +637,7 @@ export const TUTORIAL = {
   crystalSpot: [37.5, 112.5] as const, // a blue crystal for the camera lesson: off screen, so the player has to look for it
   lookDistance: 6, // how far the player has to move the camera themselves in that lesson, in world units
   goalSeconds: 10, // the opening "this is the goal" card moves on by itself after this
-  buildSpot: [37.5, 162.5] as const, // suggested bunker spot: center of the second-ring tile above home
+  buildSpot: [62.5, 162.5] as const, // suggested bunker spot: a second-ring tile near home. The one above home is kept free for a Howitzer
   enemyBunker: [87.5, 137.5] as const, // the training bunker (a tile center) destroyed in the last step
   enemyBunkerHp: 6000, // low so the final push is quick
   defenders: 9, // Troopers guarding the training bunker in the last step
