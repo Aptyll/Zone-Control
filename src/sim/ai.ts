@@ -101,6 +101,10 @@ export class AIController {
   private readonly scout = new Scout();
   /** How strong its team is, compared with the soldiers it expects at the target. */
   private odds = 0;
+  /** What its last nuke had to be worth. */
+  private nukeLeast = 0;
+  /** The builder who comes along on a push with a nuke, or -1. */
+  private bomber = -1;
   /** Everybody shoots at the bunker until this tick, whatever the enemies there do. */
   private stormUntil = 0;
   /** The enemy bunker a computer partner is on its way to, or 0. */
@@ -353,7 +357,7 @@ export class AIController {
     this.spend(w, army, builders, myBunkers, enemies, cx, cy);
     this.manageBuilders(w, army, builders, myBunkers, enemies);
     const calling = builders.some((b) => b.order === Order.Nuke);
-    if (calling || tick - this.lastNukeCheck >= SIM_HZ * 2) {
+    if (calling || this.bomber >= 0 || tick - this.lastNukeCheck >= SIM_HZ * 2) {
       this.lastNukeCheck = tick;
       this.considerNuke(w, army, friends, enemies, builders);
     }
@@ -1266,8 +1270,9 @@ export class AIController {
   }
 
   private manageBuilders(w: World, army: Unit[], builders: Unit[], myBunkers: Structure[], enemies: Unit[]): void {
+    this.bringNuke(w, army, builders);
     for (const b of builders) {
-      if (b.order === Order.Build || b.order === Order.Nuke) continue;
+      if (b.order === Order.Build || b.order === Order.Nuke || b.id === this.bomber) continue;
       // flee from nearby enemies toward the safest bunker
       const danger = this.sumValue(w, enemies, b.x, b.y, AI_RADIUS.builder);
       if (danger > 2) {
@@ -1314,6 +1319,27 @@ export class AIController {
         });
       }
     }
+  }
+
+  /** On a push a builder with a nuke waits where the army collects, and then walks behind its front row. */
+  private bringNuke(w: World, army: Unit[], builders: Unit[]): void {
+    this.bomber = -1;
+    const { target: t, meet } = this;
+    if (!AI_NUKE.push || !this.p.plansAttacks || this.mode !== 'attack' || !t || !meet || w.players[this.player].nukes <= 0 || w.time < AI_NUKE.pushFrom * 60) return;
+    const soldiers = army.filter((u) => u.type !== UT.Howitzer && !this.defenders.has(u.id) && !this.grabbers.has(u.id));
+    const b = nearest(builders.filter((u) => u.order !== Order.Build && u.order !== Order.Nuke), t.x, t.y);
+    if (!b || soldiers.length < AI_NUKE.pushArmy) return;
+    this.bomber = b.id;
+    let { x, y } = meet;
+    if (!meet.until) {
+      const front = soldiers.map((u) => ({ u, d: hypot(u.x - t.x, u.y - t.y) })).sort((p, q) => p.d - q.d || p.u.id - q.u.id).slice(2, 12);
+      x = front.reduce((n, f) => n + f.u.x, 0) / front.length;
+      y = front.reduce((n, f) => n + f.u.y, 0) / front.length;
+      const d = hypot(x - t.x, y - t.y) || 1;
+      x += ((x - t.x) / d) * AI_NUKE.behindFront;
+      y += ((y - t.y) / d) * AI_NUKE.behindFront;
+    }
+    if (hypot(b.x - x, b.y - y) > 4) w.issue({ t: 'move', player: this.player, units: [b.id], x, y, attack: false });
   }
 
   // ------------------------------------------------------------------ crystals
@@ -1365,30 +1391,36 @@ export class AIController {
 
   private considerNuke(w: World, army: Unit[], friends: Unit[], enemies: Unit[], builders: Unit[]): void {
     if (w.players[this.player].nukes <= 0 || !builders.length) return;
-    const inTrouble = !this.careless(w) && w.structures.some((s) => s.alive && s.owner === this.player && s.type === ST.Bunker && s.hp < s.maxHp * 0.6 && w.tick - s.lastHitTick < 5 * SIM_HZ);
-    if (this.nukeFrom < 0) this.nukeFrom = this.p.nukeFrom + w.rng.next() * this.p.nukeSpread;
-    if (w.time < this.nukeFrom && !inTrouble) return;
-    const enough = this.p.nukeMinValue * (inTrouble ? AI_NUKE.trouble : 1);
     const caller = builders.find((b) => b.order === Order.Nuke);
     if (caller) {
-      // on the way: call it off if the target has moved on
-      if (this.nukeScore(w, army, friends, enemies, caller.anchorX, caller.anchorY) < enough * 0.6) w.issue({ t: 'stop', player: this.player, units: [caller.id] });
+      // on the way: call it off if the target has moved on, or a partner's nuke was faster
+      if (this.nukeScore(w, army, friends, enemies, caller.anchorX, caller.anchorY) < this.nukeLeast * 0.6) w.issue({ t: 'stop', player: this.player, units: [caller.id] });
       return;
     }
-    const spot = this.nukeSpot(w, army, friends, enemies, builders);
+    const inTrouble = !this.careless(w) && w.structures.some((s) => s.alive && s.owner === this.player && s.type === ST.Bunker && s.hp < s.maxHp * 0.6 && w.tick - s.lastHitTick < 5 * SIM_HZ);
+    if (this.nukeFrom < 0) this.nukeFrom = this.p.nukeFrom + w.rng.next() * this.p.nukeSpread;
+    const { target } = this;
+    const opening = !inTrouble && this.bomber >= 0 && !this.meet?.until ? target : null;
+    if (w.time < this.nukeFrom && !inTrouble && !opening) return;
+    const enough = this.p.nukeMinValue * (inTrouble ? AI_NUKE.trouble : opening ? AI_NUKE.push : 1);
+    const among = opening ? enemies.filter((e) => hypot(e.x - opening.x, e.y - opening.y) < AI_NUKE.pushRange) : enemies;
+    const spot = this.nukeSpot(w, army, friends, enemies, builders, among, NUKE.castRange + (opening ? AI_NUKE.pushReach : AI_NUKE.reach));
+    if (!spot || spot.score < enough) return;
+    this.nukeLeast = enough;
     // in line behind the other orders of this decision, or a builder told to run from the enemy would run and forget the nuke
-    if (spot && spot.score >= enough) w.issue({ t: 'nuke', player: this.player, x: spot.x, y: spot.y });
+    w.issue({ t: 'nuke', player: this.player, x: spot.x, y: spot.y });
   }
 
-  /** The best place for a nuke that a builder can reach, and what it is worth in Troopers. */
-  private nukeSpot(w: World, army: Unit[], friends: Unit[], enemies: Unit[], builders: Unit[]): { x: number; y: number; score: number } | null {
+  /** The best place for a nuke that a builder can reach, and what it is worth in Troopers. It is one of the enemies in `among`, or a bunker that it would finish. */
+  private nukeSpot(w: World, army: Unit[], friends: Unit[], enemies: Unit[], builders: Unit[], among: Unit[], reach: number): { x: number; y: number; score: number } | null {
     let best: { x: number; y: number; score: number } | null = null;
     // sample enemy positions as clump centers
-    const stride = Math.max(1, Math.floor(enemies.length / 30));
-    const spots: Array<{ x: number; y: number }> = enemies.filter((_, i) => i % stride === 0);
+    const stride = Math.max(1, Math.floor(among.length / 30));
+    const spots: Array<{ x: number; y: number }> = among.filter((_, i) => i % stride === 0);
     for (const s of w.structures) if (s.alive && !w.allied(s.owner, this.player) && s.type === ST.Bunker && s.hp < NUKE.structDamage) spots.push(s);
+    const taken = w.units.filter((u) => u.alive && u.type === UT.Builder && u.order === Order.Nuke && u.owner !== this.player && w.allied(u.owner, this.player));
     for (const { x, y } of spots) {
-      if (!builders.some((b) => hypot(b.x - x, b.y - y) < NUKE.castRange + 60)) continue;
+      if (!builders.some((b) => hypot(b.x - x, b.y - y) < reach) || taken.some((b) => hypot(b.anchorX - x, b.anchorY - y) < NUKE.radius * 2)) continue;
       const score = this.nukeScore(w, army, friends, enemies, x, y);
       if (!best || score > best.score) best = { x, y, score };
     }
@@ -1420,7 +1452,7 @@ export class AIController {
         if (!this.p.nukeHome || person(s.owner) || s.hp <= NUKE.structDamage * k * 1.2) return -1;
         v -= ((NUKE.structDamage * k) / s.maxHp) * AI_NUKE.homeCost;
       } else if (s.type === ST.Bunker && w.structVisibilityFor(this.player, s) === 1 && s.hp <= NUKE.structDamage * k * 0.95) {
-        v += this.p.nukeMinValue * 1.5; // a bunker the blast would finish is worth it by itself
+        if (s.id !== this.target?.id || w.tick >= this.stormUntil) v += this.p.nukeMinValue * 1.5; // a bunker the blast would finish is worth it by itself, unless the soldiers do that right now
       }
     }
     return v;

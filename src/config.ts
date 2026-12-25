@@ -711,6 +711,17 @@ export const AI_NUKE = {
   ahead: 1.5, // seconds: a friend who walks into the blast within this time counts as well
   homeCost: 40, // the price of a whole building of its own or of a computer partner, in Troopers. A person's is never hit
   trouble: 0.5, // with a bunker of its own about to fall, a target worth this share of `nukeMinValue` will do
+  /**
+   * On a push (AI_PUSH) a builder with a nuke walks `behindFront` behind the front row, and the nuke opens the fight at the bunker: it goes off on defenders
+   * worth this share of `nukeMinValue`, no farther than `pushRange` from the bunker. From game minute `pushFrom` on. 0 = never.
+   */
+  push: 0.6,
+  pushFrom: 8,
+  pushRange: 35,
+  pushArmy: 15, // with fewer soldiers than this the builder stays home
+  reach: 60, // a builder sets out for a target this much farther away than he has to be...
+  pushReach: 20, // ...and on a push only this much, because he would come late and alone
+  behindFront: 4,
 };
 
 /** When a computer player sends minerals to its partner. */
