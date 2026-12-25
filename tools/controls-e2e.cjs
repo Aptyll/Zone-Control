@@ -684,7 +684,7 @@ const PARTS = {
       const g = window.game;
       const [a, b] = [[162.5, 162.5], [62.5, 37.5]].map(([x, y]) => g.world.addStructure(0, 0, x, y, true));
       g.world.recountPlayers(); g.world.events.length = 0;
-      window.shows = () => [...document.querySelectorAll('.notice')].filter((e) => !e.classList.contains('fade')).map((e) => ({ text: e.textContent, cap: e.querySelector('kbd').textContent }));
+      window.shows = () => [...document.querySelectorAll('.notice')].filter((e) => !e.classList.contains('fade')).map((e) => ({ text: e.textContent, cap: e.querySelector('small').textContent.replace('look', '') }));
       window.sees = (s) => { const v = g.cam.visible(); return s.x > v.x0 && s.x < v.x1 && s.y > v.y0 && s.y < v.y1; };
       window.hit = (id) => { const s = g.world.structures[id]; g.world.events.push({ t: 'underAttack', owner: 0, x: s.x, y: s.y }); };
       window.done = (id) => { const s = g.world.structures[id]; g.world.events.push({ t: 'built', owner: 0, type: 0, x: s.x, y: s.y }); };

@@ -1,6 +1,6 @@
 import type { Game } from '../game';
 import { TEAM_HUD as TEAM } from '../render/palette';
-import { buttonOf, keyLabel } from '../settings/keys';
+import { buttonOf, keyLabel, withKeys } from '../settings/keys';
 import type { CardView, Cell } from './card';
 import { cardIcon, icon } from './icons';
 import { cardHead, cutCorners, markup, text } from './parts';
@@ -35,7 +35,7 @@ const keyOf = (c: Cell) => (c.mouse ? icon('rightClick') : keyLabel(c.bound ?? c
 function tip(c: Cell): string {
   const words = c.blocked ? c.tip.replace(`${c.blocked}.`, '') : c.tip; // the reason gets a line of its own
   const extra = [c.blocked && `<span class="why">${c.blocked}</span>`, c.auto?.on && '<span class="on">Automatic is on</span>'].filter(Boolean);
-  return cardHead(c.title ?? c.label, keyOf(c), price(c)) + [words, ...extra].join('<br>');
+  return cardHead(c.title ?? c.label, keyOf(c), price(c)) + withKeys([words, ...extra].join('<br>'));
 }
 
 /** Where each button lies, as row and column. The extra ones stand above the right end of the grid. */

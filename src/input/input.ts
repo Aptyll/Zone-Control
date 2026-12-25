@@ -2,7 +2,7 @@ import { CONTROLS, TIPS, type StructType } from '../config';
 import type { Game } from '../game';
 import { orderCursor, type OrderKind } from '../render/feedback';
 import { isFullscreen } from '../settings/fullscreen';
-import { OWN_GROUPS, SPOTS, actionFor, keyFor, keyLabel, keyName } from '../settings/keys';
+import { OWN_GROUPS, SPOTS, actionFor, keyFor, keyName } from '../settings/keys';
 import { cameraSpeed, edgeScroll, zoomSpeed } from '../settings/list';
 import { uiScale } from '../settings/uiScale';
 import type { SignalKind } from '../sim/entities';
@@ -102,7 +102,7 @@ export class Input {
     onBrowserMenu(() => {
       if (!game.playing || game.hud?.screenOpen || timesRead('browserMenu') >= TIPS.reads) return;
       markRead('browserMenu');
-      game.hud?.answer(`Firefox opens its own menu on Shift + right-click. ${keyLabel(keyFor('move'))}, then Shift + click plans the way without it`, 'info');
+      game.hud?.answer('{Shift} + right-click belongs to Firefox. Press {move}, then {Shift} + click instead', 'info');
     });
     for (const type of ['keydown', 'keyup', 'mousemove', 'mousedown'] as const) {
       window.addEventListener(type, (e) => this.setShift(e.shiftKey && !inTextField(e)), true); // before anybody asks for it
@@ -472,8 +472,7 @@ export class Input {
     const make = e.ctrlKey || e.metaKey;
     if (isOwn(id) && (make || e.shiftKey)) return g.keepAs(id, !make);
     if (make) {
-      const msg = `The groups on ${keyLabel(keyFor('army'))} to ${keyLabel(keyFor('howitzers'))} fill themselves. Ctrl + ${keyLabel(keyFor(OWN_GROUPS[0]))} makes a group of your own`;
-      g.hud?.answer(msg, 'info');
+      g.hud?.answer(`The groups on {army} to {howitzers} fill themselves. {Ctrl} + {${OWN_GROUPS[0]}} makes a group of your own`, 'info');
       return;
     }
     const times = this.taps(id, CONTROLS.doubleTap, e);
@@ -491,13 +490,12 @@ export class Input {
   /** One of the camera's own keys. With Ctrl it keeps the place the player sees. Shift does too: a Mac wants Ctrl and the F keys for itself. */
   private spot(id: string, e: KeyboardEvent): void {
     const { cam, spots, hud } = this.game;
-    const key = keyLabel(keyFor(id));
     const spot = spots.get(id);
     if (e.ctrlKey || e.metaKey || e.shiftKey) {
       spots.set(id, cam.middle());
-      hud?.answer(`${key} brings you back to this place`, 'info');
+      hud?.answer(`{${id}} brings you back to this place`, 'info');
     } else if (spot) cam.look(spot.x, spot.y);
-    else hud?.answer(`No place on ${key} yet. Ctrl + ${key} keeps the one you see`, 'info');
+    else hud?.answer(`No place on {${id}} yet. {Ctrl} + {${id}} keeps the one you see`, 'info');
   }
 
   /**

@@ -2,9 +2,11 @@ import { wornBy } from '../collection/look';
 import { ST, UT, type StructType, type UnitType } from '../config';
 import type { Game } from '../game';
 import { TEAM_HUD as TEAM } from '../render/palette';
+import { withKeys } from '../settings/keys';
 import { uiScale } from '../settings/uiScale';
 import type { SignalKind, Structure } from '../sim/entities';
 import { signalIcon } from '../team/wheel';
+import { escapeHtml } from './format';
 import { icon, type IconName } from './icons';
 import { markRead, timesRead } from './learned';
 import { text as setText } from './parts';
@@ -27,6 +29,10 @@ export const sign = (name: IconName, color: string): Face => ({ icon: name, colo
 
 export interface Place { x: number; y: number }
 
+/** A key and what it does, at the end of a message. */
+export interface Press { key: string; does: string }
+export const MENU: Press = { key: 'Esc', does: 'menu' };
+
 /** What else is known about a message. */
 export interface About {
   /** Messages with the same key wait a while before they are told again. */
@@ -34,6 +40,8 @@ export interface About {
   face?: Face;
   /** Where on the board it happened. */
   at?: Place;
+  /** What to press now. A place out of sight has the key that goes there. */
+  press?: Press;
 }
 
 /** Pictures of messages and of tips are this wide, in HUD pixels: at least as wide as their place in the style files. */
@@ -69,14 +77,17 @@ export class Message {
   private words = document.createElement('p');
   private count = document.createElement('b');
   private key = document.createElement('kbd');
+  private does = document.createElement('small');
   private wide = 0;
   private timers: number[] = [];
 
-  constructor(readonly text: string, readonly kind: NoticeKind, face?: Face) {
+  /** Keys in the `text` stand there as in `withKeys`. */
+  constructor(readonly text: string, readonly kind: NoticeKind, face?: Face, private press?: Press) {
     this.root.className = `notice slab ${kind}`;
     if (face) this.root.append(drawFace(face));
-    this.words.textContent = text;
-    this.root.append(this.words, this.count, this.key);
+    this.words.innerHTML = withKeys(escapeHtml(text));
+    this.root.append(this.words, this.count, this.does);
+    this.cap();
   }
 
   /** Something is wrong in a place that the player has not looked at. */
@@ -109,11 +120,12 @@ export class Message {
     if (called && !this.calls) this.leaveIn(STAY.normal - (performance.now() - this.toldAt) / 1000);
   }
 
-  /** Shows the key that takes the view there, or nothing. Tells whether it needs more room than before. */
-  cap(label: string): boolean {
-    if (this.key.textContent === label) return false;
-    this.key.textContent = label;
-    return label !== '';
+  /** Shows what to press: the key that takes the view there, or its own one, or none. Tells whether it needs more room than before. */
+  cap(press = this.press): boolean {
+    if (this.key.textContent === (press?.key ?? '')) return false;
+    this.key.textContent = press?.key ?? '';
+    this.does.replaceChildren(...(press ? [this.key, press.does] : []));
+    return !!press;
   }
 
   stay(): void {
@@ -158,7 +170,7 @@ export class News {
     }).observe(top);
   }
 
-  show(text: string, kind: NoticeKind, { face, at }: About): void {
+  show(text: string, kind: NoticeKind, { face, at, press }: About): void {
     this.list = this.list.filter((m) => !m.gone);
     const place = at && !this.sees(at) ? at : undefined;
     const same = this.list.find((m) => m.text === text);
@@ -166,7 +178,7 @@ export class News {
       same.say(place);
       return this.fit();
     }
-    const m = new Message(text, kind, face);
+    const m = new Message(text, kind, face, press);
     m.say(place);
     this.list.unshift(m);
     this.top.prepend(m.root);
@@ -202,12 +214,12 @@ export class News {
     return away.find((m) => m.calls) ?? away[0];
   }
 
-  /** Every frame. `key` goes to `call`, and stands on the message that is about that place. */
-  update(key: string): void {
+  /** Every frame. `go` takes the view to `call`, and stands on the message that is about that place. */
+  update(go: Press): void {
     for (const m of this.list) m.look(this.sees);
     const next = this.next();
     let wider = false;
-    for (const m of this.list) wider = m.cap(m === next ? key : '') || wider;
+    for (const m of this.list) wider = m.cap(m === next ? go : undefined) || wider;
     if (wider) this.fit();
   }
 
@@ -244,7 +256,7 @@ export class OrderPrompt {
     this.words.replaceChildren();
     if (p && help && timesRead(p.id) < READ) {
       markRead(p.id);
-      this.words.innerHTML = `<p><b>${p.name}:</b> ${p.text}</p><small><kbd>Esc</kbd> cancels</small>`;
+      this.words.innerHTML = withKeys(`<p><b>${p.name}:</b> ${p.text}</p><small>{Esc}cancel</small>`);
       this.words.prepend(drawFace(p.face));
     }
     this.warn('');

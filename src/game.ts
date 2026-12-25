@@ -24,7 +24,6 @@ import { FX } from './render/three/combat/style';
 import type { Intro } from './menu/intro';
 import { Camp, type Stage } from './menu/stage';
 import type { OnlineMatch } from './net/session';
-import { keyFor, keyLabel } from './settings/keys';
 import { report } from './report';
 import { called } from './ui/doing';
 import type { Hud } from './ui/hud';
@@ -689,7 +688,7 @@ export class Game {
         break;
       case 'nukeReady':
         if (my(ev.owner)) {
-          this.hud?.notice(`Nuke ready: select the Builder and press ${keyLabel(keyFor('nuke'))}`, 'good', { face: aboutNuke(ev.owner) });
+          this.hud?.notice('Nuke ready. Press {builder}, then {nuke}', 'good', { face: aboutNuke(ev.owner) });
           this.audio?.nukeReady();
         }
         break;
@@ -790,7 +789,7 @@ export class Game {
       case 'spawn':
         if (my(ev.owner) && ev.type === UT.Howitzer && !this.toldDeploy) {
           this.toldDeploy = true;
-          this.hud?.notice(`Howitzer ready, already deployed. Press ${keyLabel(keyFor('deploy'))} to pack it up and drive`, 'good', { face: aboutSoldier(this, UT.Howitzer, ev.owner), at: ev });
+          this.hud?.notice('Howitzer ready, already deployed. {deploy} packs it up, so it can drive', 'good', { face: aboutSoldier(this, UT.Howitzer, ev.owner), at: ev });
         }
         break;
       case 'error':
@@ -1021,8 +1020,7 @@ export class Game {
   /** One of the groups on 6 to 0. */
   selectOwn(id: string): boolean {
     const { units, structs } = this.groups.get(id)!;
-    const key = keyLabel(keyFor(id));
-    return this.pick('own', this.ownUnits((u) => units.has(u.id)), [...structs], units.size ? `Everyone in group ${key} is inside a bunker` : `Group ${key} is empty. Ctrl + ${key} puts what you have selected into it`);
+    return this.pick('own', this.ownUnits((u) => units.has(u.id)), [...structs], units.size ? 'Everyone in this group is inside a bunker' : `This group is empty. {Ctrl} + {${id}} puts what you have selected into it`);
   }
 
   private ownUnits(ok: (u: Unit) => boolean): number[] {
@@ -1047,14 +1045,13 @@ export class Game {
   /** Makes the selection one of the player's own groups, or adds it to one. */
   keepAs(id: string, add: boolean): void {
     const now = { units: this.selection, structs: this.selStructs };
-    const key = keyLabel(keyFor(id));
     const say = (msg: string) => {
       this.hud?.answer(msg);
       this.audio?.error();
     };
-    if (!now.units.size && !now.structs.size) return say(`Select something first. Ctrl + ${key} then makes it group ${key}`);
+    if (!now.units.size && !now.structs.size) return say(`Select something first. {Ctrl} + {${id}} then makes it a group`);
     if (!add) this.groups.set(id, now);
-    else if (!this.groups.add(id, now)) return say(`Soldiers and buildings cannot share a group. Ctrl + ${key} replaces group ${key}`);
+    else if (!this.groups.add(id, now)) return say(`Soldiers and buildings cannot share a group. {Ctrl} + {${id}} replaces this one`);
     this.audio?.select();
     this.hud?.groupKept(id);
   }
@@ -1166,8 +1163,8 @@ export class Game {
   /** What a new order takes these Builders off, in words. New players do that by accident, so it also says how to go on, or how to have both. */
   private dropped(builders: number[], another = false): string {
     const left = builders.map((id) => this.world.units[id]).find((u) => u.type === UT.Builder && u.order === Order.Build && u.buildSite >= 0);
-    if (left) return `The ${STRUCT_STATS[left.buildType].name} is not finished. Right-click it to go on. Shift + click plans something for afterwards`;
-    return another ? 'It builds only this one now. Shift + click builds one after the other' : '';
+    if (left) return `The ${STRUCT_STATS[left.buildType].name} is not finished. Right-click it to go on. {Shift} + click plans something for afterwards`;
+    return another ? 'It builds only this one now. {Shift} + click builds one after the other' : '';
   }
 
   private hint(msg: string): void {

@@ -3,6 +3,7 @@ import { soldierPicture, wornBy } from '../collection/look';
 import type { Game } from '../game';
 import type { Marker, Spot } from '../render/feedback';
 import { TEAM_HUD as TEAM, TEAM_INK, healthColor } from '../render/palette';
+import { withKeys } from '../settings/keys';
 import { sharpness } from '../settings/uiScale';
 import { Order, type Structure, type Unit } from '../sim/entities';
 import { called, doing, inOrder, jobOf, looks, purpose, shortName, supplyOf, timeLeft, workOf, type Work } from './doing';
@@ -47,7 +48,7 @@ const vacant = (type: UnitType) =>
   `<div class="vacant slab" ${tip(`${cardHead(UNIT_STATS[type].plural)}None selected. ${UNIT_STATS[type].blurb}`)}>${icon(UNIT_ICONS[type])}</div>`;
 
 /** Pictures of several kinds are buttons, see Game.narrow. */
-const PICK = '<br>Click for only these, Shift + click to leave them out';
+const PICK = `<br>${withKeys('Click for only these, {Shift} + click to leave them out')}`;
 /** With only one there is nothing to pick from, so it shows where they are, see Input.find. */
 const WHERE = 'Click to see where they are';
 const WHERE_IT_IS = 'Click to see where it is';

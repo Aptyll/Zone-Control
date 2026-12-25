@@ -4,7 +4,7 @@ import type { Game } from '../game';
 import { ALT } from '../settings/keys';
 import type { SignalKind } from '../sim/entities';
 import type { World } from '../sim/world';
-import { aboutPlayer } from '../ui/news';
+import { MENU, aboutPlayer } from '../ui/news';
 import { cardHead, quoted } from '../ui/parts';
 import { PartnerLine } from './line';
 import { WatchPanel } from './watch';
@@ -63,7 +63,7 @@ export class TeamHud {
     for (const line of this.lines) line.update(dt);
     // the original announces this to everybody
     const trading = g.world.time >= TRADE.opensAt;
-    if (trading && this.trading === false && g.tradePartner >= 0) g.hud?.notice(`You can send minerals to ${g.playerName(g.tradePartner)} now (Esc)`, 'info', { face: aboutPlayer(g, g.tradePartner) });
+    if (trading && this.trading === false && g.tradePartner >= 0) g.hud?.notice(`You can send minerals to ${g.playerName(g.tradePartner)} now`, 'info', { face: aboutPlayer(g, g.tradePartner), press: MENU });
     this.trading = trading;
     // without anything left to command, the tabs, the resources and the orders go away, and the panel has these buttons
     this.parent.classList.toggle('watching', g.fallen && !g.scenario && !g.replay);

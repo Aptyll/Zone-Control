@@ -233,7 +233,7 @@ export function fillKeys(keys: unknown): void {
 }
 
 export const kbd = (id: string): string => `<kbd data-does="${id}">${keyLabel(keyFor(id))}</kbd>`;
-/** Puts keycaps into a text: `Press {army}`. */
+/** Puts keycaps into a text: `Press {army}`, or `{Ctrl} + {own1}` with one that nobody can change. */
 export const withKeys = (text: string): string => text.replace(/\{([\w-]+)\}/g, (_m, id: string) => kbd(id));
 
 /** Which button of the command card gives an order: the view it is in, and the original's key for it. */
