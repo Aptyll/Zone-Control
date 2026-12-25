@@ -9,12 +9,14 @@ import { TEAM, TEAM_LIGHT, setPalette } from './render/palette';
 import { quality } from './render/quality';
 import { createView, type WorldView } from './render/view';
 import { Input } from './input/input';
-import type { SignalKind } from './sim/entities';
+import type { SignalKind, Unit } from './sim/entities';
+import { OwnGroups, places } from './input/groups';
 import { enemyStructureAt, enemyUnitAt, inBox, loadableAt, ownStructureAt, ownUnitAt, repairableAt, repairableGunAt, structureAt, type Box, type Reach } from './input/pick';
 import { World, byOwner, isInstant, type Command } from './sim/world';
 import { AIController, levelFor } from './sim/ai';
 import { FrameLog } from './perf/frameLog';
 import { FX } from './render/three/combat/style';
+import { Camp, type Stage } from './menu/stage';
 import type { OnlineMatch } from './net/session';
 import { keyFor, keyLabel } from './settings/keys';
 import { report } from './report';
@@ -28,6 +30,8 @@ import { SignalMarks } from './team/signals';
 
 /** Frames in a row that may fail before the game gives up and offers a reload. */
 const BROKEN_FRAMES = 30;
+/** The same answer to a key shows at most once in this many milliseconds. */
+const NOTICE_QUIET = 3000;
 /** While a match is played again to catch up, the world is drawn this often, in milliseconds. */
 const CATCH_UP_PICTURE_MS = 500;
 
@@ -64,6 +68,7 @@ export class Game {
   private nukeRewards: Array<{ x: number; y: number; sum: number; label: FloatingText | null }> = [];
   readonly selection = new Set<number>();
   readonly selStructs = new Set<number>();
+  readonly groups = new OwnGroups();
   /** What the next click would hit, or what the box being dragged would select. The views mark it. */
   readonly pointed = { kind: 'go' as OrderKind, units: new Set<number>(), structs: new Set<number>() };
   /** In a mixed selection: the unit type whose orders the command card shows (Tab), or null for all of them. */
@@ -89,6 +94,8 @@ export class Game {
   options: GameOptions;
   /** One controller per computer player (players whose isAI flag is set when the match starts). */
   ais: AIController[] = [];
+  /** What is to be seen behind the main menu, until a match starts. */
+  private stage: Stage | null = null;
 
   constructor(canvas: HTMLCanvasElement, minimapCanvas: HTMLCanvasElement, options: GameOptions) {
     this.options = options;
@@ -136,6 +143,7 @@ export class Game {
   resetCamera(): void {
     const [hx, hy] = this.world.starts[this.human];
     const mid = MAP.size / 2;
+    this.cam.shot = null;
     this.cam.zoom = this.cam.startZoom;
     this.cam.look(hx + Math.sign(mid - hx) * 14, hy + Math.sign(mid - hy) * 10); // home, the partner next door, and the way to the enemies
   }
@@ -213,7 +221,29 @@ export class Game {
     return this.commanded.find((p) => w.players[p].alive) ?? this.human;
   }
 
+  /** Leaves the match, if there is one, for something to look at behind the menu: the player's camp, or what a page brings along. */
+  showStage(stage?: Stage): void {
+    this.endScenario();
+    this.playing = false;
+    if (!stage && this.stage instanceof Camp) return;
+    this.ais = [];
+    this.stage = stage ?? new Camp(this.cam, this.view.name === 'three');
+    this.setWorld(this.stage.world);
+  }
+
   private show(world: World): void {
+    this.stage = null;
+    this.setWorld(world);
+    this.resetCamera();
+    this.frames.clear();
+    quality.matchStarted();
+    this.hud?.onRestart();
+    this.audio?.setPaused(false);
+    this.audio?.begin();
+    this.playing = true;
+  }
+
+  private setWorld(world: World): void {
     this.world = world;
     setPalette(world.mode, world.corners);
     this.view.setWorld(this.world);
@@ -221,12 +251,11 @@ export class Game {
     this.minimap.redraw();
     this.selection.clear();
     this.selStructs.clear();
+    this.groups.clear();
     this.toldDeploy = false;
     this.subgroup = null;
     this.effects.n = 0;
     this.upgradesFor = this.human;
-    this.frames.clear();
-    quality.matchStarted();
     this.effects.rings = [];
     this.effects.burns = [];
     this.effects.texts = [];
@@ -238,12 +267,7 @@ export class Game {
     this.signals.clear();
     this.acc = 0;
     this.paused = false;
-    this.resetCamera();
     this.input.setMode({ kind: 'normal' });
-    this.hud?.onRestart();
-    this.audio?.setPaused(false);
-    this.audio?.begin();
-    this.playing = true;
   }
 
   start(): void {
@@ -329,7 +353,7 @@ export class Game {
       sm = performance.now() - s0;
       this.simMs = this.simMs * 0.9 + sm * 0.1;
     }
-    const alpha = live ? Math.min(1, this.acc * SIM_HZ) : 1;
+    const alpha = this.stage ? this.stage.update(dt, this.input.pointed) : live ? Math.min(1, this.acc * SIM_HZ) : 1;
     this.effects.update(this.paused ? 0 : dt);
     for (const p of this.pings) p.age += dt;
     this.pings = this.pings.filter((p) => p.age < 1.5);
@@ -366,6 +390,7 @@ export class Game {
     if (w.tick === 1 && !this.scenario && allMatches().length >= EXPERT.afterMatches) this.act({ t: 'expert', player: this.human });
     for (const id of this.selection) if (!w.units[id].alive || !this.mine(w.units[id].owner) || w.units[id].inside >= 0) this.selection.delete(id);
     for (const id of this.selStructs) if (!w.structures[id].alive) this.selStructs.delete(id);
+    this.groups.prune(w, (p) => this.mine(p));
     if (this.subgroup !== null && ![...this.selection].some((id) => w.units[id].type === this.subgroup)) this.subgroup = null;
   }
 
@@ -514,7 +539,8 @@ export class Game {
         if (this.world.allied(ev.owner, me)) {
           const mine = my(ev.owner);
           const hit = this.world.structures.find((s) => s.alive && s.owner === ev.owner && s.x === ev.x && s.y === ev.y);
-          this.hud?.notice(mine ? `Your ${hit ? STRUCT_STATS[hit.type].name : 'base'} is under attack` : `${this.playerName(ev.owner)}'s base is under attack`, mine ? 'warn' : 'info', `underAttack${ev.owner}`);
+          // a partner's trouble stands in their line at the top left
+          if (mine) this.hud?.notice(`Your ${hit ? STRUCT_STATS[hit.type].name : 'base'} is under attack`, 'warn', `underAttack${ev.owner}`);
           this.pings.push({ x: ev.x, y: ev.y, age: 0, color: mine ? '#ff4a5a' : TEAM[ev.owner] });
           this.audio?.underAttack(mine);
         }
@@ -623,6 +649,7 @@ export class Game {
   /** Hands minerals to a partner. */
   sendMinerals(to: number): void {
     this.act({ t: 'give', player: this.human, to, amount: TRADE.step });
+    this.action('send');
     this.audio?.click();
   }
 
@@ -649,7 +676,7 @@ export class Game {
 
   /** Once the human's whole team is out (or with ?nofog) the whole map is revealed for spectating. */
   get revealAll(): boolean {
-    return this.noFog || this.teamOut;
+    return this.noFog || this.stage !== null || this.teamOut;
   }
 
   /** True when neither the human nor a partner is left. */
@@ -750,50 +777,61 @@ export class Game {
     this.hud?.onSelectionChange();
   }
 
-  selectArmy(): void {
-    this.clearSelection();
-    const w = this.world;
-    for (let i = 0; i < w.unitHigh; i++) {
-      const u = w.units[i];
-      if (u.alive && u.inside < 0 && this.mine(u.owner) && u.type !== UT.Builder && u.type !== UT.Howitzer) this.selection.add(i);
-    }
-    this.audio?.select();
-    this.hud?.onSelectionChange();
-    this.action('army');
+  selectArmy(): boolean {
+    return this.pick('army', this.ownUnits((u) => u.type !== UT.Builder && u.type !== UT.Howitzer), [], 'No soldiers right now. Your bunkers make new ones');
   }
 
-  selectHowitzers(): void {
-    this.clearSelection();
-    const w = this.world;
-    for (let i = 0; i < w.unitHigh; i++) {
-      const u = w.units[i];
-      if (u.alive && this.mine(u.owner) && u.type === UT.Howitzer) this.selection.add(i);
-    }
-    this.audio?.select();
-    this.hud?.onSelectionChange();
-    this.action('howitzers');
+  selectHowitzers(): boolean {
+    return this.pick('howitzers', this.ownUnits((u) => u.type === UT.Howitzer), [], 'You have no Howitzer. An elite bunker lets your Builder make one');
   }
 
-  selectBunkers(): void {
-    this.clearSelection();
-    for (const s of this.world.structures) {
-      if (s.alive && this.mine(s.owner) && s.type === ST.Bunker) this.selStructs.add(s.id);
-    }
-    this.audio?.select();
-    this.hud?.onSelectionChange();
-    this.action('bunkers');
+  selectBunkers(): boolean {
+    return this.pick('bunkers', [], this.world.structures.filter((s) => s.alive && this.mine(s.owner) && s.type === ST.Bunker).map((s) => s.id), 'You have no bunker');
   }
 
-  selectBuilders(): void {
-    this.clearSelection();
-    const w = this.world;
-    for (let i = 0; i < w.unitHigh; i++) {
-      const u = w.units[i];
-      if (u.alive && this.mine(u.owner) && u.type === UT.Builder) this.selection.add(i);
+  selectBuilders(): boolean {
+    return this.pick('builder', this.ownUnits((u) => u.type === UT.Builder), [], 'Your Builder is dead. A new one is on its way');
+  }
+
+  /** One of the groups on 6 to 0. */
+  selectOwn(id: string): boolean {
+    const { units, structs } = this.groups.get(id)!;
+    const key = keyLabel(keyFor(id));
+    return this.pick('own', this.ownUnits((u) => units.has(u.id)), [...structs], units.size ? `Everyone in group ${key} is inside a bunker` : `Group ${key} is empty. Ctrl + ${key} puts what you have selected into it`);
+  }
+
+  private ownUnits(ok: (u: Unit) => boolean): number[] {
+    return this.world.units.filter((u) => u.alive && u.inside < 0 && this.mine(u.owner) && ok(u)).map((u) => u.id);
+  }
+
+  /** Selects a group. An empty one keeps the selection, as in StarCraft II, and says why nothing happened. */
+  private pick(name: string, units: number[], structs: number[], nobody: string): boolean {
+    if (units.length || structs.length) {
+      this.clearSelection();
+      this.select(units, structs);
+      this.action(name);
+      return true;
     }
+    if (this.world.players[this.human].alive) {
+      this.hud?.notice(nobody, 'info', nobody, NOTICE_QUIET);
+      this.audio?.error();
+    }
+    return false;
+  }
+
+  /** Makes the selection one of the player's own groups, or adds it to one. */
+  keepAs(id: string, add: boolean): void {
+    const now = { units: this.selection, structs: this.selStructs };
+    const key = keyLabel(keyFor(id));
+    const say = (msg: string) => {
+      this.hud?.notice(msg, 'warn', msg, NOTICE_QUIET);
+      this.audio?.error();
+    };
+    if (!now.units.size && !now.structs.size) return say(`Select something first. Ctrl + ${key} then makes it group ${key}`);
+    if (!add) this.groups.set(id, now);
+    else if (!this.groups.add(id, now)) return say(`Soldiers and buildings cannot share a group. Ctrl + ${key} replaces group ${key}`);
     this.audio?.select();
-    this.hud?.onSelectionChange();
-    this.action('builder');
+    this.hud?.groupKept(id);
   }
 
   /** Tab: the next kind of unit in the selection, then all of them again. False when there is nothing to step through. */
@@ -825,29 +863,15 @@ export class Game {
     return [...this.selection].filter((id) => this.world.units[id].type !== UT.Builder);
   }
 
-  centerOnSelection(): void {
+  /** Shows where the selection is, or the player's bunkers: the place with most of it, and further on the `step`-th after that. */
+  centerOnSelection(step = 0): void {
     const w = this.world;
-    let sx = 0;
-    let sy = 0;
-    let n = 0;
-    for (const id of this.selection) {
-      sx += w.units[id].x;
-      sy += w.units[id].y;
-      n++;
-    }
-    for (const id of this.selStructs) {
-      sx += w.structures[id].x;
-      sy += w.structures[id].y;
-      n++;
-    }
-    if (!n) {
-      const home = w.structures.find((s) => s.alive && this.mine(s.owner) && s.type === ST.Bunker);
-      if (!home) return;
-      sx = home.x;
-      sy = home.y;
-      n = 1;
-    }
-    this.cam.look(sx / n, sy / n);
+    const units = [...this.selection].map((id) => w.units[id]);
+    const structs = this.selStructs.size ? [...this.selStructs].map((id) => w.structures[id])
+      : units.length ? [] : w.structures.filter((s) => s.alive && this.mine(s.owner) && s.type === ST.Bunker);
+    const seen = this.cam.visible();
+    const all = places([...units, ...structs], Math.min(seen.x1 - seen.x0, seen.y1 - seen.y0) / 2, w.tick);
+    if (all.length) this.cam.look(all[step % all.length].x, all[step % all.length].y);
   }
 
   // ------------------------------------------------------------------ commands

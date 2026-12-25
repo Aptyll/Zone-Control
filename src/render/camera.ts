@@ -4,6 +4,23 @@ const Z = CONTROLS.zoom;
 
 const between = (v: number, lo: number, hi: number): number => (lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v)));
 
+/**
+ * A look across the board from low down, for the scene behind the menu. Points are [x, height, y]. Only the three.js
+ * view knows it. The screen-to-world math of `Camera` does not hold while it is set, so nothing may be clicked then.
+ */
+export interface Shot {
+  eye: [number, number, number];
+  at: [number, number, number];
+  /** Vertical opening in degrees. */
+  fov: number;
+  /** Where `at` sits in the window: how far from the middle, as a share of its size. */
+  shift: [number, number];
+  /** Nothing further from `at` than this is drawn. */
+  reach: number;
+  /** The floor sinks into the haze at the horizon between these two distances from `at`. */
+  fade: [number, number];
+}
+
 export class Camera {
   x = MAP.size / 2;
   y = MAP.size / 2;
@@ -34,6 +51,8 @@ export class Camera {
   set zoom(v: number) {
     this.z = this.goal = v;
   }
+  /** Set while the board is seen from low down. `zoom` then only says how detailed the models have to be. */
+  shot: Shot | null = null;
 
   sx(wx: number): number {
     return (wx - this.x) * this.z + this.w / 2;
@@ -50,6 +69,11 @@ export class Camera {
 
   /** World-space bounds of the view, with a margin in world units. */
   bounds(margin = 0): { x0: number; y0: number; x1: number; y1: number } {
+    if (this.shot) {
+      const [x, , y] = this.shot.at;
+      const r = this.shot.reach + margin;
+      return { x0: x - r, y0: y - r, x1: x + r, y1: y + r };
+    }
     const hw = this.w / 2 / this.z + margin;
     const hh = this.h / 2 / (this.z * this.ky) + margin;
     return { x0: this.x - hw, y0: this.y - hh, x1: this.x + hw, y1: this.y + hh };

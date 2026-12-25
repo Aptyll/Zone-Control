@@ -1,8 +1,9 @@
 import {
-  CanvasTexture, Color, DataTexture, FloatType, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, NearestFilter, PlaneGeometry, RGBAFormat,
+  CanvasTexture, Color, DataTexture, FloatType, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, NearestFilter, PlaneGeometry, RGBAFormat, Vector4,
 } from 'three';
 import { MAP, SIGHT_BLOCK, TILE } from '../../../config';
 import { SYMBOLS, SYMBOL, symbolCanvas } from '../../symbols';
+import type { Shot } from '../../camera';
 import { ARENA } from './style';
 
 const F = ARENA.floor;
@@ -34,6 +35,7 @@ export class Floor {
   private held = new DataTexture(new Float32Array(N * N * 4), N, N, RGBAFormat, FloatType);
   private next = new Float32Array(N * N * 4);
   private px = { value: 0.1 };
+  private fade = { value: new Vector4() };
   private bayTeam: { value: Color[] };
 
   constructor(symbols: CanvasTexture, team: ReadonlyArray<readonly number[]>) {
@@ -49,7 +51,9 @@ export class Floor {
       uBayTeam: this.bayTeam,
       uHeld: { value: this.held },
       uSym: { value: symbols },
-      uPx: this.px,
+      uPixel: this.px,
+      uFade: this.fade,
+      uHaze: { value: new Color(ARENA.haze) },
     };
     const mat = new MeshStandardMaterial({ roughness: 0.5, metalness: 0.1 });
     mat.userData.flat = true; // see FlashLight.receive
@@ -62,7 +66,7 @@ export class Floor {
         .replace('#include <common>', `#include <common>\n${HEAD}`)
         .replace('#include <map_fragment>', PAINT)
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gGlow;')
-        .replace('#include <opaque_fragment>', 'outgoingLight *= gKeep;\n#include <opaque_fragment>');
+        .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight * gKeep, uHaze, gHaze);\n#include <opaque_fragment>');
     };
     this.mesh = new Mesh(new PlaneGeometry(MAP.size * 4, MAP.size * 4), mat);
     this.mesh.rotation.x = -Math.PI / 2;
@@ -86,8 +90,11 @@ export class Floor {
     this.next.set([col[0], col[1], col[2], strength], o);
   }
 
-  end(worldPerPixel: number): void {
-    this.px.value = worldPerPixel;
+  end(worldPerPixel: number, shot: Shot | null): void {
+    // from low down a pixel covers more floor the further away it is, so the shader has to find out itself
+    this.px.value = shot ? 0 : worldPerPixel;
+    if (shot) this.fade.value.set(shot.at[0], shot.at[2], ...shot.fade);
+    else this.fade.value.set(0, 0, 0, 0);
     const now = this.held.image.data as Float32Array;
     if (now.some((v, i) => v !== this.next[i])) {
       now.set(this.next);
@@ -106,7 +113,11 @@ const HEAD = /* glsl */ `
   uniform vec3 uBayTeam[4];
   uniform sampler2D uHeld;
   uniform sampler2D uSym;
-  uniform float uPx;
+  uniform float uPixel; // world units a pixel covers, or 0 when that differs across the picture
+  uniform vec4 uFade; // middle, and the distances where the floor starts to sink into the haze and is gone
+  uniform vec3 uHaze;
+  float gHaze;
+  float uPx;
   const float T = ${f(TILE)};
   const float H = ${f(TILE / 2)};
   const float N = ${f(N)};
@@ -137,6 +148,7 @@ const HEAD = /* glsl */ `
 const PAINT = /* glsl */ `
   gGlow = vec3(0.0);
   gKeep = 1.0;
+  uPx = uPixel > 0.0 ? uPixel : sqrt(length(dFdx(vBoard)) * length(dFdy(vBoard)));
   vec2 P = vBoard;
   vec2 ti = floor(P / T);
   vec2 q = P - (ti + 0.5) * T;
@@ -210,4 +222,5 @@ const PAINT = /* glsl */ `
       gKeep = 1.0 - 0.88 * clamp((d - ${f(F.borderWidth)}) / uPx + 0.5, 0.0, 1.0);
     }
   }
+  gHaze = uFade.w > 0.0 ? smoothstep(uFade.z, uFade.w, distance(P, uFade.xy)) : 0.0;
   diffuseColor.rgb = c;`;

@@ -129,7 +129,7 @@ describe('hotkeys', () => {
   });
 });
 
-describe('color-blind friendly player colors', () => {
+describe('player colors', () => {
   // how the three kinds of color blindness see linear light (Machado and others, 2009, full strength)
   const SEE: Record<string, number[][]> = {
     none: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
@@ -144,24 +144,27 @@ describe('color-blind friendly player colors', () => {
     const lms = mul([[0.4122, 0.5363, 0.0514], [0.2119, 0.6807, 0.1074], [0.0883, 0.2817, 0.63]], seen).map(Math.cbrt);
     return mul([[0.2105, 0.7936, -0.0041], [1.978, -2.4286, 0.4506], [0.0259, 0.7828, -0.8087]], lms);
   };
-  /** The smallest difference between two players of different teams, times 100. */
-  const closest = (colors: string[], size: number, kind: string) => {
-    let min = Infinity;
-    for (let i = 0; i < colors.length; i++) {
-      for (let j = i + 1; j < colors.length; j++) {
-        if (Math.floor(i / size) === Math.floor(j / size)) continue;
-        const [a, b] = [oklab(colors[i], kind), oklab(colors[j], kind)];
-        min = Math.min(min, 100 * Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]));
-      }
-    }
-    return min;
+  /** The differences between every two partners, or between every two players of different teams, times 100. */
+  const pairs = (colors: string[], size: number, kind: string, partners: boolean) => {
+    const seen = colors.map((c) => oklab(c, kind));
+    return seen.flatMap((a, i) => seen.flatMap((b, j) => (j > i && (Math.floor(i / size) === Math.floor(j / size)) === partners
+      ? [100 * Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])] : [])));
   };
+  const closest = (colors: string[], size: number, kind: string) => Math.min(...pairs(colors, size, kind, false));
 
-  it.each(Object.keys(SEE))('keeps teams apart: %s', async (kind) => {
+  it.each(Object.keys(SEE))('keeps teams apart in the color-blind friendly set: %s', async (kind) => {
     fakeStorage();
     const { MODES } = await import('../src/config');
     expect(closest(MODES.teams.safeColors, 2, kind)).toBeGreaterThan(16);
     expect(closest(MODES.ffa.safeColors, 1, kind)).toBeGreaterThan(18);
+  });
+
+  it.each(['colors', 'safeColors'] as const)('makes partners look more like each other than like any enemy: %s', async (set) => {
+    fakeStorage();
+    const { MODES } = await import('../src/config');
+    const partners = pairs(MODES.teams[set], 2, 'none', true);
+    expect(Math.max(...partners)).toBeLessThan(closest(MODES.teams[set], 2, 'none') - 2);
+    expect(Math.min(...partners)).toBeGreaterThan(9); // but still two players
   });
 });
 

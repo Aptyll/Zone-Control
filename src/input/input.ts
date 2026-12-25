@@ -2,7 +2,7 @@ import { CONTROLS } from '../config';
 import type { Game } from '../game';
 import { orderCursor, type OrderKind } from '../render/feedback';
 import { isFullscreen } from '../settings/fullscreen';
-import { actionFor, keyFor, keyName } from '../settings/keys';
+import { OWN_GROUPS, actionFor, keyFor, keyLabel, keyName } from '../settings/keys';
 import { cameraSpeed, edgeScroll, zoomSpeed } from '../settings/list';
 import { uiScale } from '../settings/uiScale';
 import type { SignalKind } from '../sim/entities';
@@ -44,12 +44,16 @@ const ONCE = new Set<Mode['kind']>(['repair', 'nuke', 'signal']);
 /** Which end of the window a mouse position touches: -1, 0 or 1. */
 const side = (at: number, size: number, zone: number): number => (at <= zone ? -1 : at >= size - zone ? 1 : 0);
 
-const SELECT: Record<string, (g: Game) => void> = {
+/** The groups that fill themselves, and the player's own. Each says whether it selected somebody. */
+const SELECT: Record<string, (g: Game) => boolean> = {
   army: (g) => g.selectArmy(),
   bunkers: (g) => g.selectBunkers(),
   builder: (g) => g.selectBuilders(),
+  upgrades: (g) => (g.hud?.toggleUpgrades(), false),
   howitzers: (g) => g.selectHowitzers(),
+  ...Object.fromEntries(OWN_GROUPS.map((id) => [id, (g: Game) => g.selectOwn(id)])),
 };
+const isOwn = (id: string): boolean => (OWN_GROUPS as readonly string[]).includes(id);
 
 export class Input {
   private game: Game;
@@ -75,7 +79,8 @@ export class Input {
   mode: Mode = { kind: 'normal' };
   /** Shift has kept the current order going for another target. */
   private chained = false;
-  private lastGroup = { id: '', at: 0 };
+  /** The last key that shows where something is, and how often in a row it was pressed. */
+  private tapped = { id: '', at: -Infinity, times: 0 };
   /** Where Alt and the left button were pressed: a signal that waits for the button to be let go. */
   private pointing: { x: number; y: number } | null = null;
   private escapedAt = -Infinity;
@@ -366,25 +371,21 @@ export class Input {
       this.setMode({ kind: 'signal', signal: 'auto' });
       return;
     }
-    if (!g.playing && !e.repeat && actionFor('global', key) === 'mute') g.audio?.toggleMute(); // there is music in the main menu too
-    if (!g.playing || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const action = actionFor('global', key);
+    if (!g.playing && !e.repeat && action === 'mute') g.audio?.toggleMute(); // there is music in the main menu too
+    const group = g.playing && !g.hud?.screenOpen && !e.altKey && !!action && action in SELECT;
+    if (group) e.preventDefault(); // Ctrl and a number would open another tab of the browser, also when the key repeats
+    if (!g.playing || e.repeat || e.altKey || ((e.ctrlKey || e.metaKey) && !group)) return;
     if (g.hud?.screenOpen) {
       // the match is covered: only leaving the menu and sound still work
       if (key === 'P') g.hud.closeOverlays();
-      if (actionFor('global', key) === 'mute') g.hud.toggleMute();
+      if (action === 'mute') g.hud.toggleMute();
       return;
     }
-    const action = actionFor('global', key);
+    if (group) return this.group(action, e);
     switch (action) {
-      case 'army':
-      case 'bunkers':
-      case 'builder':
-      case 'upgrades':
-      case 'howitzers':
-        this.recall(action);
-        return;
       case 'center':
-        g.centerOnSelection();
+        g.centerOnSelection(this.taps(action, CONTROLS.stepOn, e));
         return;
       case 'board':
         // steps through the kinds of units in a mixed selection; otherwise shows or hides the scoreboard. Holding it always shows the scores
@@ -410,18 +411,33 @@ export class Input {
     else g.togglePause();
   }
 
-  /** A group's key or tab: selects the group. Twice in a row also shows where it is. */
-  recall(id: string): void {
+  /**
+   * A group's key or tab. It selects the group; twice in a row also shows where most of it is, and once more the next
+   * place. Ctrl puts the selection into one of the player's own groups, Shift adds it.
+   */
+  group(id: string, e: KeyboardEvent | MouseEvent): void {
     const g = this.game;
-    const now = performance.now();
-    const again = this.lastGroup.id === id && now - this.lastGroup.at < CONTROLS.doubleTap * 1000;
-    this.lastGroup = { id, at: now };
-    if (id === 'upgrades') g.hud?.toggleUpgrades();
-    else {
-      SELECT[id](g);
-      if (again) g.centerOnSelection();
+    const make = e.ctrlKey || e.metaKey;
+    if (isOwn(id) && (make || e.shiftKey)) return g.keepAs(id, !make);
+    if (make) {
+      const msg = `The groups on ${keyLabel(keyFor('army'))} to ${keyLabel(keyFor('howitzers'))} fill themselves. Ctrl + ${keyLabel(keyFor(OWN_GROUPS[0]))} makes a group of your own`;
+      g.hud?.notice(msg, 'info', msg);
+      return;
     }
+    const times = this.taps(id, CONTROLS.doubleTap, e);
+    if (SELECT[id](g) && times) g.centerOnSelection(times - 1);
     g.hud?.pressTab(id);
+  }
+
+  /**
+   * How often this was already pressed right before, with at most this many seconds in between. The event knows when that
+   * really was: on a slow computer the second press may only be heard of a few frames later.
+   */
+  private taps(id: string, within: number, e: Event): number {
+    const { tapped } = this;
+    const again = tapped.id === id && e.timeStamp - tapped.at < within * 1000;
+    this.tapped = { id, at: e.timeStamp, times: again ? tapped.times + 1 : 0 };
+    return this.tapped.times;
   }
 
   update(dt: number): void {
@@ -462,6 +478,12 @@ export class Input {
     // in fullscreen the mouse stops at the edge, so the very edge is enough and nothing scrolls by accident
     const z = window.innerWidth >= screen.width && window.innerHeight >= screen.height ? fullscreen : zone;
     return [side(this.mouseX, g.cam.w, z), side(this.mouseY, g.cam.h, z)];
+  }
+
+  /** Where the mouse is in the window: -1 to 1 from left to right and from top to bottom, 0 as long as it has not moved. */
+  get pointed(): [number, number] {
+    const { cam } = this.game;
+    return this.mouseInside ? [(this.mouseX / cam.w) * 2 - 1, (this.mouseY / cam.h) * 2 - 1] : [0, 0];
   }
 
   /** World position under the mouse. */
