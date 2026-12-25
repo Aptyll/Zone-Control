@@ -1,15 +1,30 @@
 /* The groups above the selection panel (tabs.ts). Guide: docs/visuals/hud.md. */
-#tabs { position: absolute; left: var(--block); bottom: calc(var(--foot) + var(--panel)); display: flex; }
+#tabs { position: absolute; z-index: 1; left: var(--block); bottom: calc(var(--foot) + var(--panel)); display: flex; }
+/* their shadow does not fall on the panel below them */
+#tabs::before { clip-path: inset(-30px -30px 0); }
 .tab { flex: none; display: flex; align-items: baseline; gap: 6px; width: var(--u); height: var(--tab); pointer-events: auto; text-align: left; white-space: nowrap; container: tab / inline-size; }
-.tab.slab { padding-left: 28px; color: #b6c0cb; }
+.tab.slab { padding-left: 28px; color: #aeb8c2; --f1: #1c2126; --f2: #191d21; --f3: #171b1f; --hi: rgba(255, 255, 255, 0.07); --over1: #272d33; --over2: #22272c; --over3: #1f2429; }
 .tab .ico { flex: none; align-self: flex-start; margin-top: 10px; color: #c6cfda; }
 .tab .icon { width: 21px; height: 21px; }
-.tab b { font: 700 20px/41px var(--font); color: #eef2f6; font-variant-numeric: tabular-nums; }
-.tab b small { margin-left: 3px; font-size: 14px; color: var(--muted); }
-.tab .name { font: 600 14px/41px var(--font); }
+.tab b { font: 700 20px/41px var(--font); color: #d5dce4; font-variant-numeric: tabular-nums; }
+.tab b small { margin-left: 3px; font-size: var(--small); color: var(--muted); }
+.tab .name { font: 600 var(--small)/41px var(--font); }
 /* no number: the name takes its place */
 .tab b:empty { display: none; }
-.tab b:empty + .name { font-size: 16px; color: #dde3ea; }
+.tab b:empty + .name { font-size: 16px; color: #d5dce4; }
+/*
+ * The open one is the tongue of the panel below: the same plate, no seam in between, and a line in the player's color on
+ * its upper edge, which runs across when it opens. The others step back.
+ */
+@property --lead { syntax: '<percentage>'; inherits: true; initial-value: 100%; }
+@keyframes lead { from { --lead: 0%; } }
+.tab.on {
+  --open: calc(-1 * var(--half)); --f1: #2b3239; --f2: #23292f; --f3: #1f2429; --over1: #2f363e; --over2: #262d33; --over3: #1f2429; --hi: rgba(255, 255, 255, 0.1); --lo: transparent; --lit: 0%; --ring: none;
+  --tint: linear-gradient(var(--edge, var(--you)) 0 0) 0 0 / var(--lead) var(--thick) no-repeat, linear-gradient(color-mix(in srgb, var(--mood, var(--you)) var(--lit), transparent) 0 0);
+}
+.tab.on::before { animation: lead 0.18s var(--ease); }
+.tab.on > :is(b, b:empty + .name) { color: #fff; }
+.tab.on > kbd { color: #dde3ea; }
 /* how it is doing, below all of it: one line, or one for each bunker */
 .tab .bars { position: absolute; left: 29px; right: 11px; top: 34px; display: flex; gap: 3px; }
 .tab .bar { flex: 1; height: 3px; border: 0; }
@@ -19,9 +34,8 @@
 /* a bunker under fire that the player does not see: losing it can lose the match */
 .tab[data-mood='alarm'] { --mood: var(--alarm); --lit: 60%; animation: trouble 0.6s; }
 .tab[data-mood='alarm'] .name { color: #f3dcd9; }
-/* soldiers in a fight that the player does not see: that is so half of the time, so it is only a line */
-.tab[data-mood='fight'] { --tint: linear-gradient(#b04842 0 0) 0 0 / 100% 3px no-repeat, linear-gradient(color-mix(in srgb, var(--you) var(--lit), transparent) 0 0); }
-.tab.on[data-mood='fight'] { --ring: linear-gradient(#b04842 3px, var(--you) 0); }
+/* soldiers in a fight that the player does not see: that is so half of the time, so it is only the line */
+.tab[data-mood='fight'] { --edge: #b04842; --tint: linear-gradient(var(--edge) 0 0) 0 0 / 100% var(--thick) no-repeat; }
 .tab[data-tab='5'][data-mood='none'] { display: none; }
 /* nothing is selected, so they end below, too */
 #tabs:has(~ #selpanel.hidden) > [data-cut~='tr'] { --br: var(--cut); }
@@ -32,6 +46,7 @@
 @container tab (max-width: 118px) { .tab > .ico { display: none; } }
 @container tab (max-width: 90px) { .tab > .ico { display: block; } .tab > .name { display: none; } }
 @container tab (max-width: 68px) { .tab > b { font-size: 16px; } .tab > .ico { margin-right: -3px; } }
+@container tab (max-width: 44px) { .tab > .ico { margin: 12px 0 0 -5px; } .tab .icon { width: 17px; height: 17px; } .tab > b { margin-left: -4px; } .tab > b > small { display: none; } }
 
 /* just pressed, with the mouse or with its key */
 .tab { --start: -73deg; }
@@ -39,8 +54,8 @@
 .tab:is(:active, .pressed) > * { translate: 0 1px; transition-duration: 0s; }
 
 /* the player's own groups, a row higher. Each key has its place, so the others stay where they are when a group dies */
-#groups { position: absolute; left: var(--block); bottom: calc(var(--console) + 4px); display: grid; grid-template-columns: repeat(5, 76px); gap: 4px; pointer-events: none !important; }
-.tab.group { height: 32px; width: 76px; padding-left: 27px; }
+#groups { position: absolute; left: var(--block); bottom: calc(var(--console) + 4px); display: grid; grid-template-columns: repeat(5, var(--cell)); gap: 2px; pointer-events: none !important; }
+.tab.group { --open: var(--half); height: var(--ledge); width: var(--cell); padding-left: 27px; }
 .tab.group .ico { display: block; margin: 6px -1px 0 0; }
 .tab.group .icon { width: 18px; height: 18px; }
 .tab.group b { font-size: 16px; line-height: 30px; }

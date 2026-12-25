@@ -111,17 +111,19 @@ canvas#game { position: fixed; inset: 0; display: block; cursor: default; }
  * What the console is made of: slabs with black edges, lit from the upper left like the tiles. Side by side, two edges make
  * one seam. Where a group of slabs ends, its corners are cut at 45 degrees: --tl, --tr, --br and --bl say by how much, and
  * only `--cut` or nothing. What a slab wants to say, it says with the line inlaid near its edge, like the tile of a bunker.
+ * Where it belongs to the slab below, its face goes on over the seam: --open is where it ends, seen from the lower edge.
  */
 .slab {
   --tl: 0px; --tr: 0px; --br: 0px; --bl: 0px; --out: calc(-1 * var(--half));
   --tint: linear-gradient(color-mix(in srgb, var(--mood, var(--you)) var(--lit), transparent) 0 0);
+  --open: var(--half);
   position: relative; isolation: isolate; background: var(--seam); box-shadow: 0 0 0 var(--half) var(--seam);
   clip-path: polygon(
     calc(var(--tl) * 1.24 + var(--out)) var(--out), calc(100% - var(--tr) * 1.24 - var(--out)) var(--out), calc(100% - var(--out)) calc(var(--tr) * 1.24 + var(--out)), calc(100% - var(--out)) calc(100% - var(--br) * 1.24 - var(--out)),
     calc(100% - var(--br) * 1.24 - var(--out)) calc(100% - var(--out)), calc(var(--bl) * 1.24 + var(--out)) calc(100% - var(--out)), var(--out) calc(100% - var(--bl) * 1.24 - var(--out)), var(--out) calc(var(--tl) * 1.24 + var(--out)));
 }
 .slab::before, .within {
-  position: absolute; inset: var(--half);
+  position: absolute; inset: var(--half) var(--half) var(--open);
   clip-path: polygon(var(--tl) 0, calc(100% - var(--tr)) 0, 100% var(--tr), 100% calc(100% - var(--br)), calc(100% - var(--br)) 100%, var(--bl) 100%, 0 calc(100% - var(--bl)), 0 var(--tl));
 }
 .slab::before {
@@ -167,10 +169,10 @@ button.slab { padding: 0; border: 0; border-radius: 0; color: inherit; cursor: p
 /* the line starts where the light comes from and runs both ways round */
 .slab:is(.on, .aiming)::after { mask: conic-gradient(from var(--start, -45deg), #000 var(--drawn), #0000 0 calc(360deg - var(--drawn)), #000 0); animation: draw 0.18s var(--ease); }
 @keyframes draw { from { --drawn: 0deg; } }
-/* the key that does it, in the upper left corner */
+/* the key that does it: small and quiet in the upper left corner. When a tip says to press it, it lights up (`.next` below) */
 .slab > kbd {
-  position: absolute; left: 8px; top: 8px; min-width: 15px; padding: 0 3px; border: 0; border-radius: 0;
-  background: #0b0d0f; color: #c6cfda; font: 700 12px/15px var(--font);
+  position: absolute; left: 8px; top: 5px; min-width: 0; padding: 0; border: 0; border-radius: 0;
+  background: none; color: #a3adb9; font: 700 var(--small)/15px var(--font);
 }
 /* a button that says in words what it does */
 button.slab.words { display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px 0 12px; color: var(--text); font: 700 16px/1 var(--font); white-space: nowrap; }
@@ -404,6 +406,7 @@ button:disabled { opacity: 0.45; cursor: default; }
  * done its work goes dim and the next one lights up. It breathes three times and stays.
  */
 #hud kbd.next { color: #0e1114; background: #dee6f0; border-color: #dee6f0; animation: nextKey 0.8s ease-in-out 6 alternate; }
+#hud .slab > kbd.next { left: var(--half); top: var(--half); padding: 4px 6px 3px 7px; }
 #hud kbd.spent { color: #77818c; border-color: #2b3138; }
 @keyframes nextKey { to { background: #8d98a5; border-color: #8d98a5; } }
 /* what it talks about when that is no key, like the supply: it breathes */
