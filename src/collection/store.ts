@@ -2,8 +2,8 @@ import { COLLECTION } from '../config';
 import { Saved } from '../profile/saved';
 import { milestoneReached, onMilestonesChange } from '../profile/reached';
 import type { MatchRecord } from '../profile/record';
-import { FIRST_PICTURE, ITEMS, SKIN_UNITS, SLOTS, findItem, fits, type Item, type Skins, type Slot } from './catalog';
-import { rollCrate } from './crate';
+import { FIRST_PICTURE, ITEMS, SKIN_UNITS, SLOTS, findItem, fits, isLegendary, type Item, type Skins, type Slot } from './catalog';
+import { FIRST_LEVEL, hasLegendary, rollCrate } from './crate';
 import { levelAt, payFor, type Level, type Pay } from './points';
 
 /** What the player owns, wears and has earned. */
@@ -83,12 +83,23 @@ const stillToGet = (): Item[] => ITEMS.filter((i) => i.from === 'crate' && !owns
 /** Crates waiting to be opened. None once the player owns everything. */
 export const cratesWaiting = (): number => (stillToGet().length ? Math.max(0, playerLevel().level - 1 - saved.value.opened) : 0);
 
+/** The level that brings the crate the player opens next. */
+const nextCrateLevel = (): number => saved.value.opened + FIRST_LEVEL;
+
+/** The next level whose crate has a legendary item in it, or null when the player owns them all. */
+export function legendaryLevel(): number | null {
+  if (!stillToGet().some(isLegendary)) return null;
+  let level = nextCrateLevel();
+  while (!hasLegendary(level)) level++;
+  return level;
+}
+
 /** The items to choose from in the next crate, or none when no crate is waiting. */
 export function nextCrate(): Item[] {
   if (!cratesWaiting()) return [];
   const kept = saved.value.crate.filter((id) => !owns(id));
   if (kept.length) return kept.map((id) => findItem(id)!);
-  const crate = rollCrate(stillToGet(), saved.value.opened === 0);
+  const crate = rollCrate(stillToGet(), nextCrateLevel());
   saved.update((d) => ({ ...d, crate: crate.map((i) => i.id) }));
   return crate;
 }

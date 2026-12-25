@@ -26,6 +26,7 @@ export const MAP = {
   lookupCell: 2, // buildings and rocks are found by the square of this size they are in
   fogCell: 2, // fog of war grid cell size
   hashCell: 6, // spatial hash cell size for units
+  touchCell: 3, // the same for who touches whom. Only changes speed, never the outcome
   seed: 1337,
   // The original map is an open grid with no chokepoints, so rock obstacles are off by default.
   rocks: false,
@@ -141,6 +142,8 @@ export const COMBAT = {
   acquireEveryTicks: 4, // staggered target search frequency
   helpRadius: 5 * U, // idle and attack-moving units join a fight that one of their own is in this close by
   helpOdds: 3, // idle units stay where they are if this many friends for every enemy are closer to the fight
+  raidSight: 15 * U, // how far from a building idle units next to it look for whoever shoots it
+  gunRaidSight: 9 * U, // the same for a Howitzer: as far as any soldier can shoot, not as far as another Howitzer
   alertSight: 1.5, // a unit that was just hit looks this many times farther for the shooter
   idleLeash: 12 * U, // an idle unit gives up chasing this far from its post
   leashReset: 6 * U, // and looks for enemies again once it is back within this distance
@@ -241,16 +244,6 @@ export const SIEGE = {
   /** Shells are aimed at the ground. This share of the target's movement during the flight is led. */
   lead: 0.6,
   blurb: 'Giant gun. Arrives deployed: it cannot move, but wrecks bunkers from far away. Pack it up to drive.',
-  /** AI: deploys when a target is inside this share of siege range, and packs up after this long without one. */
-  aiDeployRange: 0.92,
-  aiIdleSeconds: 5,
-  /** AI: with only soldiers in range, each gun packs up and moves forward for this long, once per cycle. */
-  aiAdvanceEvery: 40,
-  aiAdvanceSeconds: 9,
-  /** AI: in a long match the guns move more and dig in less, so dug-in lines cannot stall it. Minutes, and the final share of the cycle. */
-  aiAdvanceMoreFrom: 18,
-  aiAdvanceMoreTo: 28,
-  aiAdvanceMaxShare: 0.9,
 };
 
 export const ST = {
@@ -524,6 +517,7 @@ export const AI_FIGHT = {
   contactShare: 0.3, // the fight is where this share of the soldiers is shooting or being shot at
   busyEnemy: 0.4, // how much an enemy counts that is shooting at another team
   returnRatio: 1, // comes back once the odds are at least this
+  recover: 0.82, // a beaten army stays beside a bunker until it has this share of the soldiers it goes out with; 0 = it goes back at once
   /** A fight is lost as well when at least `tollShare` of the army died in `tollSeconds`, more than `tollTrade` for every enemy killed. */
   tollSeconds: 4,
   tollShare: 0.25,
@@ -544,6 +538,40 @@ export const AI_FIGHT = {
   groupMin: 8,
   defended: 0.6, // attack score lost by a bunker whose defenders in sight are as strong as our army
   finish: 0.2, // attack score of the last bunker a player has; half as much for the last two
+  grudge: 0.08, // attack score by which it likes one enemy less than another, by chance
+  leader: 0.15, // attack score of the player with the most bunkers...
+  leaderFrom: 3, // ...once that is this many
+  /**
+   * Computer players read the scoreboard, like everybody, and turn on a team that runs away with the match. Attack score for
+   * each 100% by which a team's score is more than `strongFrom` above the average. A person's team is left out, so nobody
+   * gangs up on them.
+   */
+  strongTeam: 1.5,
+  strongFrom: 0.15,
+};
+
+/**
+ * How a computer player uses its Howitzers. Digging in takes 4 seconds and packing up 3.5, so a Howitzer in the front row
+ * dies before it fires. It stands behind the soldiers and is dug in before the enemy is there. Distances are world units.
+ */
+export const AI_GUNS = {
+  deployRange: 0.92, // digs in when a target is inside this share of its range...
+  idleSeconds: 5, // ...and may drive on after this long without one
+  behind: 14, // its place: this far behind the soldiers...
+  spread: 9, // ...and this far beside the next Howitzer
+  offWall: 4, // ...and this far from the wall of a bunker, behind it when there is no room in front
+  slack: 15, // a dug-in one stays while its place is no farther away than this
+  orderEvery: 4, // seconds between two orders to drive somewhere
+  caught: 24, // with a stronger enemy this close there is no time to pack up, so it goes on shooting
+  meleeRange: 20, // against soldiers closer than this it fights packed up, when it is not dug in already
+  /** With only soldiers in range, each one on an attack packs up and moves forward for `advanceSeconds`, once per cycle. */
+  advanceEvery: 40,
+  advanceSeconds: 9,
+  /** In a long match they move more and dig in less, so that dug-in lines cannot stall it. Minutes, and the final share of the cycle. */
+  advanceMoreFrom: 18,
+  advanceMoreTo: 28,
+  advanceMaxShare: 0.9,
+  repairBelow: 0.85, // a builder repairs one with less health than this
 };
 
 /** When a computer player drops sentry turrets beside a bunker under siege. Strength is counted in Troopers. */
@@ -571,18 +599,26 @@ export const AI_RADIUS = { army: 30, enemies: 36, threat: 30, site: 32, builder:
  * What each computer player likes to save up for. One style is drawn per player and match, so opponents
  * differ and a player can read them: one digs in with guns, another floods the map with bunkers.
  */
-export interface AIStyle { bunker: number; elite: number; howitzer: number; nuke: number }
+export interface AIStyle {
+  bunker: number; elite: number; howitzer: number; nuke: number;
+  /** Before anything else it wants this many bunkers, and then, with `gunFirst`, an elite bunker and a Howitzer... */
+  firstBunkers: number; gunFirst: boolean;
+  /** ...and until then it spends this share of what it usually spends on upgrades. */
+  firstUpgrades: number;
+}
 export const AI_STYLES: AIStyle[] = [
-  { bunker: 5, elite: 3, howitzer: 3, nuke: 1 }, // all-rounder
-  { bunker: 8, elite: 1.5, howitzer: 1.5, nuke: 0.7 }, // expander
-  { bunker: 3.5, elite: 4, howitzer: 6, nuke: 0.7 }, // gunner
-  { bunker: 4, elite: 5, howitzer: 1.5, nuke: 2.5 }, // elite army and nukes
+  { bunker: 5, elite: 3, howitzer: 3, nuke: 1, firstBunkers: 2, gunFirst: false, firstUpgrades: 1 }, // all-rounder
+  { bunker: 8, elite: 1.5, howitzer: 1.5, nuke: 0.7, firstBunkers: 4, gunFirst: false, firstUpgrades: 1 }, // expander
+  { bunker: 3.5, elite: 4, howitzer: 6, nuke: 0.7, firstBunkers: 2, gunFirst: true, firstUpgrades: 0.6 }, // gunner
+  { bunker: 4, elite: 5, howitzer: 1.5, nuke: 2.5, firstBunkers: 2, gunFirst: false, firstUpgrades: 1 }, // elite army and nukes
 ];
 
 export const AI_SPEND = {
   goalSeconds: 300, // longest time to save for one thing
   patienceMinutes: 3, // a goal this many minutes of income away is half as attractive
   maxHowitzers: 4,
+  openingMinutes: 18, // the first plans of its style count until this game minute
+  nextHowitzer: 0.7, // how much it wants the supply cache that makes room for one more Howitzer, compared with the Howitzer
   nukeFromBunkers: 3,
   maxBuilders: 2,
 };
@@ -848,6 +884,7 @@ export const COLLECTION = {
   levels: [100, 150, 200, 250, 300], // points from each level to the next; the last one repeats. Every level gives a crate
   choices: 3, // items in a crate, of which the player takes one
   firstCrate: ['trooper', 'raider', 'brute'] as const, // it has one skin for each of these, because they come first in a match
+  legendaryEvery: 5, // the crate of every fifth level has a legendary item in it
   /** How likely an item is to be in a crate, next to the others. */
   chance: { common: 6, rare: 3, legendary: 1 },
 };

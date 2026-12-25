@@ -1,4 +1,4 @@
-import { COMBAT, LIMITS, ST, UNIT_STATS, UT } from '../config';
+import { COMBAT, LIMITS, SIM_HZ, ST, UNIT_STATS, UT } from '../config';
 import { Order, Structure, type Unit } from './entities';
 import { hypot, sq } from './exact';
 import type { World } from './world';
@@ -24,6 +24,7 @@ export function gap(a: Body, b: Body): number {
 export class Targeting {
   private near = new Int32Array(LIMITS.maxUnits);
   private standing: Structure[] = [];
+  private howitzers: Unit[] = [];
   /** Soldiers shooting out of each building, by building id. */
   private gunners: number[] = [];
   // the best target of a search so far
@@ -41,7 +42,13 @@ export class Targeting {
       this.gunners[s.id] = 0;
       if (s.alive) this.standing.push(s);
     }
-    for (let i = 0; i < unitHigh; i++) if (units[i].alive && units[i].inside >= 0) this.gunners[units[i].inside]++;
+    this.howitzers.length = 0;
+    for (let i = 0; i < unitHigh; i++) {
+      const u = units[i];
+      if (!u.alive) continue;
+      if (u.inside >= 0) this.gunners[u.inside]++;
+      if (u.type === UT.Howitzer) this.howitzers.push(u);
+    }
   }
 
   /** Sentry turrets, and bunkers with soldiers inside. */
@@ -74,7 +81,7 @@ export class Targeting {
     this.best = null;
     this.bestRank = above;
     this.bestGap = -1; // so that nothing ties with `above`
-    const n = w.hash.query(from.x, from.y, max + from.radius + from.half * Math.SQRT2 + MAX_UNIT_RADIUS, near);
+    const n = w.hash.queryOthers(w.players[from.owner].team, from.x, from.y, max + from.radius + from.half * Math.SQRT2 + MAX_UNIT_RADIUS, near);
     for (let k = 0; k < n; k++) this.weigh(from, w.units[near[k]], min, max);
     for (const s of this.standing) this.weigh(from, s, min, max);
     return this.best;
@@ -95,8 +102,10 @@ export class Targeting {
 
   /** The enemy to go for when a soldier sees none from where it is but its friends are in a fight, or null. */
   help(u: Unit): Body | null {
-    const at = this.fightNear(u);
-    if (!at || u.order === Order.AttackMove) return at;
+    const fight = this.fightNear(u);
+    if (u.order === Order.AttackMove) return fight;
+    const at = fight ?? this.raidNear(u);
+    if (!at) return null;
     // an idle soldier stays if it would have to turn back before it gets there
     const reach = COMBAT.idleLeash + this.w.unitRange(u.owner, u.type, u.elite);
     return hypot(at.x - u.anchorX, at.y - u.anchorY) <= reach ? this.partIn(u, at) : null;
@@ -105,6 +114,7 @@ export class Targeting {
   /**
    * What the nearest soldier of the same player who shoots is shooting at. Idle soldiers who stand together fight together:
    * with no shooter around them they follow a friend who is on the way, so in a big army the word gets to the last row.
+   * Nobody runs after the shells of a Howitzer, which land far away.
    */
   private fightNear(u: Unit): Body | null {
     const { w, near } = this;
@@ -115,15 +125,17 @@ export class Targeting {
     let shoots = false;
     for (let k = 0; k < n; k++) {
       const v = w.units[near[k]];
-      if (v === u || !v.alive || v.owner !== u.owner || v.type === UT.Builder) continue;
+      if (v === u || !v.alive || v.owner !== u.owner || v.type === UT.Builder || v.type === UT.Howitzer) continue;
       const { inRange } = v;
       if (!inRange && (shoots || !idle)) continue;
       const d = sq(v.x - u.x) + sq(v.y - u.y);
       if (d >= bestD && (shoots || !inRange)) continue;
-      const t = w.targetOf(v);
-      if (!t || this.rank(t) < RANK.Builder) continue;
+      const t: Body | undefined = v.target < 0 ? undefined : v.targetIsStruct ? w.structures[v.target] : w.units[v.target];
+      if (!t) continue;
       // only behind somebody who is closer to the enemy, so there is always one in front who sees it
       if (!inRange && gap(v, t) >= gap(u, t)) continue;
+      // last, because most friends are out already and looking up who sees the target takes longest
+      if (!w.targetOf(v) || this.rank(t) < RANK.Builder) continue;
       best = t;
       bestD = d;
       shoots = inRange;
@@ -132,8 +144,37 @@ export class Targeting {
   }
 
   /**
+   * Whoever shoots at a building or Howitzer of the same player that an idle soldier stands next to, the closest of them.
+   * Not a sentry turret: it burns out by itself, and running at it costs more than it does to the building.
+   */
+  private raidNear(u: Unit): Body | null {
+    this.best = null;
+    this.bestGap = Infinity;
+    for (const s of this.standing) this.seekRaider(u, s, COMBAT.raidSight);
+    for (const h of this.howitzers) this.seekRaider(u, h, COMBAT.gunRaidSight);
+    return this.best;
+  }
+
+  private seekRaider(u: Unit, own: Body, sight: number): void {
+    const { w, near } = this;
+    if (own.owner !== u.owner || w.tick - own.lastHitTick >= SIM_HZ || gap(u, own) > COMBAT.helpRadius) return;
+    const isStruct = own instanceof Structure;
+    const n = w.hash.query(own.x, own.y, sight, near);
+    for (let k = 0; k < n; k++) {
+      const v = w.units[near[k]];
+      // (a Builder that repairs it has it as its target too)
+      if (!v.alive || v.target !== own.id || v.targetIsStruct !== isStruct || w.allied(v.owner, u.owner)) continue;
+      const d = gap(u, v);
+      if (d >= this.bestGap || !w.fog.isVisible(u.owner, v.x, v.y)) continue;
+      this.best = v;
+      this.bestGap = d;
+    }
+  }
+
+  /**
    * Whom an idle soldier goes for in the fight around `at`: the enemy closest to it, so that the army spreads out along the
-   * front. Null if enough friends are closer already: a single enemy does not pull a whole army away. A building needs everybody.
+   * front. Null if enough friends are closer already: a single soldier does not pull a whole army away. A building or a Howitzer
+   * needs everybody.
    */
   private partIn(u: Unit, at: Body): Body | null {
     if (at instanceof Structure) return at;
@@ -152,7 +193,7 @@ export class Targeting {
       if (w.allied(v.owner, u.owner)) {
         if (d < way && v.target >= 0 && !v.targetIsStruct) friends++;
       } else if (d < around && w.fog.isVisible(u.owner, v.x, v.y)) {
-        enemies++;
+        enemies += v.type === UT.Howitzer ? Infinity : 1; // as tough as a building
         const away = hypot(u.x - v.x, u.y - v.y);
         if (away >= closestD) continue;
         closest = v;

@@ -1,11 +1,13 @@
 import { DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, type BufferAttribute } from 'three';
+import type { Skins } from '../../../../collection/catalog';
 import { LIMITS, SIM_HZ, UNIT_STATS, UT, type UnitType } from '../../../../config';
 import { Order, type Unit } from '../../../../sim/entities';
 import { SHADOW_LAYER } from '../../style';
 import { SPRITE, rgb, type SpriteLayer } from '../../layers';
 import { calmSkins } from '../skins/dress';
-import { Wardrobe } from '../skins/wardrobe';
-import { loadDetail, loadUnit, waitingFor, type Clip, type UnitAsset } from './assets';
+import { SPECIALS, specialOf, type SpecialName } from '../skins/specials';
+import { UNIT_OF, Wardrobe } from '../skins/wardrobe';
+import { loadDetail, loadSpecial, loadUnit, waitingFor, type Clip, type UnitAsset } from './assets';
 import { unitMaterial, type UnitMaterial } from './material';
 import { FORGE_UNITS as F, farTint } from './style';
 
@@ -209,6 +211,14 @@ export class ForgeUnits {
   /** Visible triangles allowed before a coarser level is used. */
   triangleBudget: number = F.triangleBudget;
   private layers: Array<TypeLayer | undefined> = [];
+  /** Armor of the special skins that are here, by the number of the skin. */
+  private special: Array<TypeLayer | undefined> = [];
+  /** Downloads of special skins: false once one has failed. */
+  private asked = new Map<number, boolean>();
+  private all: TypeLayer[] = [];
+  private loaded: Promise<void> | null = null;
+  /** Bodies are so small that a special skin could not be told from the standard look. */
+  private tiny = false;
   private lod = 1;
   private dt = 0;
   private px = 1;
@@ -248,12 +258,43 @@ export class ForgeUnits {
   private time = 0;
 
   /** Loads all models. Until it resolves the caller keeps drawing the old shapes. */
-  async load(): Promise<void> {
-    await Promise.all(F.types.map(async (t) => {
-      const layer = new TypeLayer(t, await loadUnit(t));
-      this.layers[t] = layer;
-      this.group.add(...layer.meshes, layer.shadow);
-    }));
+  load(): Promise<void> {
+    return (this.loaded ??= Promise.all(F.types.map(async (t) => this.enter(this.layers, t, new TypeLayer(t, await loadUnit(t))))).then(() => undefined));
+  }
+
+  private enter(among: Array<TypeLayer | undefined>, at: number, layer: TypeLayer): void {
+    among[at] = layer;
+    this.all.push(layer);
+    this.group.add(...layer.meshes, layer.shadow);
+  }
+
+  /**
+   * Whether a skin can be drawn. The armor of a special one is only downloaded once somebody asks here, and until it
+   * has come its units wear the standard look. If it never comes, that is what they keep.
+   */
+  hasSkin(skin: number): boolean {
+    const name = specialOf(skin);
+    if (!name || this.special[skin]) return true;
+    if (!this.asked.has(skin)) {
+      this.asked.set(skin, true);
+      this.fetchSpecial(skin, name).catch((err) => {
+        this.asked.set(skin, false);
+        console.warn(`special skin ${name} could not load:`, err);
+      });
+    }
+    return !this.asked.get(skin);
+  }
+
+  private async fetchSpecial(skin: number, name: SpecialName): Promise<void> {
+    await this.load();
+    const type = UNIT_OF[SPECIALS[name]];
+    this.enter(this.special, skin, new TypeLayer(type, await loadSpecial(name, this.layers[type]!.asset)));
+  }
+
+  /** Changes what the units of a player wear. */
+  dress(owner: number, skins: Skins): void {
+    this.wardrobe.dress(owner, skins);
+    for (const type of F.types) this.hasSkin(this.wardrobe.skin(owner, type));
   }
 
   /** Share of the files `load` waits for that are here, 0 to 1. */
@@ -292,8 +333,15 @@ export class ForgeUnits {
     this.time = time;
     this.px = zoom * dpr;
     this.zoom = zoom;
+    this.tiny = this.px < F.lodPixels[1];
     this.sprites = sprites;
-    for (const l of this.layers) if (l) l.n = 0;
+    for (const l of this.all) l.n = 0;
+  }
+
+  /** Adds a body to the layer that has its armor: that of its type, or of a special skin. */
+  private put(type: number, skin: number, x: number, y: number, z: number, s: number, yaw: number, pose: Readonly<Pose>, col: readonly number[], shade: number): void {
+    const own = this.tiny ? undefined : this.special[skin];
+    (own ?? this.layers[type]!).add(x, y, z, s, yaw, pose, col, shade, specialOf(skin) ? 0 : skin);
   }
 
   /** Remembers an explosion until the end of the frame, so bodies it leaves are thrown away from it. */
@@ -500,7 +548,7 @@ export class ForgeUnits {
     q.leanZ = this.leanZ[i];
     q.squash = hurt * F.hit.squash;
     q.tumble = 0; // the pose is shared, and the last one drawn may have been a body in the air
-    l.add(x, 0, y, s, this.yaw[i], q, col, shade * (1 - (((i * 37) % 17) / 17) * F.variation), this.wardrobe.row(this.owner[i], type));
+    this.put(type, this.wardrobe.skin(this.owner[i], type), x, 0, y, s, this.yaw[i], q, col, shade * (1 - (((i * 37) % 17) / 17) * F.variation));
 
     if (this.px < 9 || shade < 1) return;
     // where a named point of the upper body is, with its turn and lean
@@ -555,7 +603,7 @@ export class ForgeUnits {
     const l = this.layers[type]!;
     const q = Object.assign(this.pose, REST);
     q.idle = l.asset.meta.clips.idle.start;
-    l.add(x, y, z, scale, yaw, q, col, shade, skin);
+    this.put(type, skin, x, y, z, scale, yaw, q, col, shade);
   }
 
   /** A figure outside of a match. It breathes with the view clock, and runs by the share `run` once it has come `ran` world units. */
@@ -567,7 +615,7 @@ export class ForgeUnits {
     q.idle = this.frame(clips.idle, this.time, fps);
     q.run = clips.run.start + ((ran / (stride * s)) % 1) * clips.run.frames;
     q.legRun = q.topRun = run;
-    l.add(x, 0, z, s, yaw, q, col, 1, skin);
+    this.put(type, skin, x, 0, z, s, yaw, q, col, 1);
   }
 
   drawCorpses(team: ReadonlyArray<readonly number[]>, visible: (x: number, y: number) => boolean, solid: (x: number, y: number) => boolean): void {
@@ -619,7 +667,7 @@ export class ForgeUnits {
       q.idle = this.frame(clips.death, t, fps);
       q.tumble = turn * TAU;
       q.axis = b.axis;
-      l.add(b.x, b.h - c.depth * sink * sink, b.y, this.size(b.type), b.yaw, q, this.bodyColor, dark, this.wardrobe.row(b.owner, b.type));
+      this.put(b.type, this.wardrobe.skin(b.owner, b.type), b.x, b.h - c.depth * sink * sink, b.y, this.size(b.type), b.yaw, q, this.bodyColor, dark);
     }
     this.corpses.length = keep;
     this.blasts.length = 0;
@@ -647,13 +695,13 @@ export class ForgeUnits {
 
   end(): void {
     let lod = this.px >= F.lodPixels[0] ? 0 : this.px >= F.lodPixels[1] ? 1 : 2;
-    const tris = (k: number) => this.layers.reduce((s, l) => s + (l ? l.n * l.asset.meta.tris[k] : 0), 0);
+    const tris = (k: number) => this.all.reduce((s, l) => s + l.n * l.asset.tris[k], 0);
     // small margin so a crowd hovering at the budget does not flip back and forth
     while (lod < 2 && tris(lod) > this.triangleBudget * (lod < this.lod ? 0.85 : 1)) lod++;
     this.lod = lod;
     const far = Math.max(0, Math.min(1, (F.far.from - this.px) / (F.far.from - F.far.to)));
     const gain = F.teamGain + (F.teamGainFar - F.teamGain) * far;
     calmSkins(this.zoom);
-    for (const l of this.layers) l?.flush(lod, gain, far, farTint(this.zoom));
+    for (const l of this.all) l.flush(lod, gain, far, farTint(this.zoom));
   }
 }

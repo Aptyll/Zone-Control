@@ -22,7 +22,8 @@ def reset():
 
 def build(name, team=TEAMS[0], lod=0):
     U = importlib.import_module(name)
-    mats = [materials.make(n, team, GLOW[name], height=U.HEIGHT) for n in kit.MATS]
+    look = getattr(U, 'LOOK', {})
+    mats = [materials.make(n, team, GLOW.get(name, '#ffd9a0'), height=U.HEIGHT, look=look.get(n)) for n in kit.MATS]
     for m, n in zip(mats, kit.MATS):
         pass
     B = kit.Builder(rig.BONES, lod)

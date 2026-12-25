@@ -64,7 +64,13 @@ An army must not run after everybody, though. Of 100 idle soldiers, this many le
 | Six Raiders shoot and run | 42 | 20 |
 | Twenty Troopers attack | 63 | 67 |
 
+Nor after the shells of its own Howitzer. Of 20 idle soldiers around one that shells enemies 26 units away, none leaves it. (For half a day all 20 did, because the gun counted as a friend in a fight.) In 24 whole matches with this fix and 24 without it, computer players took 43 and 41 game minutes on average, which is within chance (plus or minus 2.4).
+
+A Howitzer is as tough as a building, so everybody goes for it. 60 idle Troopers kill a deployed one 12 units away within 20 seconds. For half a day it counted like one soldier: then only 12 of them shot at it, and it had 81% of its health left after 30 seconds.
+
 Whole matches stay about as long: 19 matches of computer players took 44 game minutes (median, 32 to 75), 18 matches before took 41 (26 to 59). On Easy a scripted beginner still wins every match, about 3 game minutes later (20 instead of 17, 12 matches each), because armies that stand around at an enemy's base now fight back too.
+
+**Next to their own bunker:** 30 idle Troopers stand 9 units from the middle of a bunker, and 20 enemies shoot it from the far side. Before, all 30 watched, and after a minute the bunker was down to 21%. Now they go after 0.1 seconds, the bunker keeps 95%, and all 20 enemies fall. From 27 units away nobody goes, before and now. 13 whole matches of computer players took 46.5 game minutes on average (46.6 in 19 matches before), and the scripted beginner on Easy won 12 of 12 after 20.7 minutes (12 of 12 after 20.3).
 
 #### What the interface says about strength
 
@@ -103,23 +109,24 @@ npx tsx tools/pace.ts --seed 1 --games 2 > /tmp/now-1.jsonl
 npx tsx tools/pace.ts --report /tmp/before-*.jsonl -- /tmp/now-*.jsonl
 ```
 
-**[Measured]** 2026-12-25, all-computer 2v2v2v2 on Normal, seeds 1 to 8, medians in game minutes. "Before" is main at 3766008, "now" the same with the new computer players ([ai.md](ai.md#how-it-plays-now)). No rule changed in between.
+**[Measured]** 2026-12-25, all-computer 2v2v2v2 on Normal, medians in game minutes. No number of the original changed in between. "Before" is main at 3766008, 8 matches. "Now" is the computer players of [ai.md](ai.md#how-it-plays-now), 24 matches; idle soldiers also defend themselves better since then.
 
 | | Before | Now | Recorded matches of the original |
 | --- | --- | --- | --- |
-| Match length | 24 (20 to 26) | 43 (33 to over 70) | 43 and 49 |
-| First player out | 19 (12 to 22) | 37 (14 to 69) | 7 and 28 |
-| Second bunker | 6.6 | 6.6 | 7 to 8 |
-| Third bunker | 10.7 | 10.9 | 13 to 14 |
-| First Howitzer of the match | 19 | 22 | 14 to 17 |
-| Soldiers of a player at 5:00 | 28 | 36 | 37 to 42 |
-| ... at 10:00 | 27 | 32 | 37 to 42 |
-| ... at 20:00 | 27 | 41 | 60 |
-| Supply limit filled at 10:00 | 51% | 58% | 88% |
-| Whole armies lost, per player and 10 minutes | 1.6 | 0.8 | not known |
+| Match length | 24 (20 to 26) | 43 (32 to over 70) | 43 and 49 |
+| First player out | 19 (12 to 22) | 40 (18 to over 70) | 7 and 28 |
+| Second bunker | 6.6 | 6.8 | 7 to 8 |
+| Third bunker | 10.7 | 11.1 | 13 to 14 |
+| First Howitzer of the match | 19 | 17 | 14 to 17 |
+| Howitzers built per player | 0.2 | 1.5 | not known |
+| Soldiers of a player at 5:00 | 28 | 37 | 37 to 42 |
+| ... at 10:00 | 27 | 39 | 37 to 42 |
+| ... at 20:00 | 27 | 38 | 60 |
+| Supply limit filled at 10:00 | 51% | 69% | 88% |
+| Whole armies lost, per player and 10 minutes | 1.6 | 1.1 | not known |
 | Nukes per match | 8 | 14 | not known |
 
-Still off: armies at 10:00 are smaller than those of real players, Howitzers come late and are few (about one per player and match), the pairs tend to fall one right after the other instead of spread over the match, and one of the eight matches was undecided after 70 minutes.
+Still off: in most matches nobody falls before the last few minutes, armies do not grow after 10:00, and two of the 24 matches were undecided after 70 minutes. What was tried against the first is in [ai.md](ai.md#tried-and-dropped). A match with people in it is less even than one between computers of one level, so there somebody should fall earlier.
 
 ### 4. New computer players against the old ones
 

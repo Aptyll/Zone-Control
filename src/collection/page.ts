@@ -6,11 +6,11 @@ import { medal } from '../profile/medals';
 import { findMilestone, progress } from '../profile/milestones';
 import { number } from '../profile/text';
 import { icon } from '../ui/icons';
-import { ITEMS, SLOTS, findItem, unitName, unitOf, type Item, type Slot } from './catalog';
+import { ITEMS, SLOTS, findItem, isLegendary, unitName, unitOf, type Item, type Slot } from './catalog';
 import { openCrate } from './crateLayer';
 import { TIER_NAMES, skinPicture, tierMark } from './look';
 import { pictureEl } from './pictures';
-import { choose, chosen, cratesWaiting, myPicture, onCollectionChange, owns, playerLevel } from './store';
+import { choose, chosen, cratesWaiting, legendaryLevel, myPicture, onCollectionChange, owns, playerLevel } from './store';
 import { Turntable } from './turntable';
 
 /** The kind of item that was open last, so coming back shows the same. */
@@ -38,6 +38,7 @@ function source(item: Item | undefined, unit: string | null): string {
 /** How to get an item the player does not have. */
 function howToGet(item: Item): string {
   const honor = findMilestone(item.milestone ?? '');
+  if (isLegendary(item)) return `Not yours yet. The crate you get at level ${legendaryLevel()} has a legendary skin in it.`;
   if (!honor) return 'Not yours yet. It can be in any crate.';
   const have = honor.need > 1 ? ` (${number(progress(honor, allMatches(), matchDetails))} of ${number(honor.need)})` : '';
   return `Not yours yet. ${honor.goal} to get it${have}.`;
@@ -153,9 +154,11 @@ class CollectionPage {
     const unit = unitOf(this.slot);
     const { level, have, need } = playerLevel();
     const crates = cratesWaiting();
+    const legend = legendaryLevel();
+    const waiting = crates > 1 ? `${crates} crates are waiting for you.` : `A crate ${legend === level ? 'with a legendary skin ' : ''}is waiting for you.`;
     this.side.innerHTML = `<section class="plate coll-level">
         <div class="level-line"><b>Level ${level}</b><small>${have} of ${need} points</small><i><i style="width:${(100 * have) / need}%"></i></i></div>
-        ${crates ? `<p>${crates > 1 ? `${crates} crates are waiting for you.` : 'A crate is waiting for you.'}</p><button class="big-btn">Open crate</button>` : '<p class="muted">Play matches to fill the bar. Every full bar brings a crate, and you keep one of three items in it.</p>'}
+        ${crates ? `<p>${waiting}</p><button class="big-btn">Open crate</button>` : `<p class="muted">Play matches to fill the bar. Every full bar brings a crate, and you keep one of three items in it.${legend ? ` Level ${legend} brings a legendary skin.` : ''}</p>`}
       </section>
       <section class="plate coll-shelf"><h3>${unit ? `${unitName(unit)} skins` : 'Profile pictures'}</h3><div class="coll-grid" role="radiogroup" aria-label="${unit ? `${unitName(unit)} skins` : 'Profile pictures'}"></div></section>`;
     this.side.querySelector('.big-btn')?.addEventListener('click', () => openCrate(this.game, this.menu, (kept) => kept && this.open(kept.slot)));
