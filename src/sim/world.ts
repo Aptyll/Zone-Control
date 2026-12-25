@@ -2793,14 +2793,16 @@ export class World {
     const cs = MAP.lookupCell;
     const rocks = this.map.rocks;
     const maxR = MAX_UNIT_RADIUS;
+    // Every push changes what the next one finds, so they go by id and never by where somebody stands: from the top left to the
+    // bottom right, the armies from one side of the board would win more even fights.
     for (let i = 0; i < this.unitHigh; i++) {
       const a = units[i];
       if (!a.alive || a.inside >= 0) continue;
-      const n = this.hash.query(a.x, a.y, a.radius + maxR, buf);
+      const n = after(i, buf, this.hash.query(a.x, a.y, a.radius + maxR, buf));
+      if (!n) continue;
       const aStill = a.vx === 0 && a.vy === 0;
       for (let k = 0; k < n; k++) {
         const j = buf[k];
-        if (j <= i) continue;
         const b = units[j];
         if (!b.alive) continue;
         let dx = b.x - a.x;
@@ -2902,6 +2904,19 @@ export class World {
       u.y = clamp(u.y, u.radius, MAP.size - u.radius);
     }
   }
+}
+
+/** Keeps those of the first `n` ids that come after `id`, in order, and says how many. There are only a few, so `sort` would be slower. */
+function after(id: number, list: Int32Array, n: number): number {
+  let kept = 0;
+  for (let i = 0; i < n; i++) {
+    const v = list[i];
+    if (v <= id) continue;
+    let k = kept++;
+    for (; k > 0 && list[k - 1] > v; k--) list[k] = list[k - 1];
+    list[k] = v;
+  }
+  return kept;
 }
 
 function mean(list: readonly Unit[], key: 'x' | 'y'): number {
