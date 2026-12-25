@@ -29,7 +29,7 @@ interface Presses {
 
 const price = (c: Cell) => (c.cost === undefined ? '' : `<i class="gem"></i>${c.cost}`);
 /** What stands below the name. */
-const foot = (c: Cell) => c.note ?? price(c);
+const foot = (c: Cell) => (c.tone === 'done' ? icon('check') : c.note ?? price(c));
 const keyOf = (c: Cell) => (c.mouse ? icon('rightClick') : keyLabel(c.bound ?? c.key));
 
 function tip(c: Cell): string {
@@ -73,8 +73,9 @@ class Square {
       e.dataset.up = c?.id ?? '';
     }
     if (!c) return;
+    const saved = c.cost ? (c.purse ?? minerals) / c.cost : 1;
     const states = {
-      blocked: !!c.blocked, poor: !c.blocked && c.cost !== undefined && (c.purse ?? minerals) < c.cost, danger: c.tone === 'danger', done: c.tone === 'done', waiting: !!c.wait, auto: !!c.auto?.on, aiming: !!c.aiming, able: false,
+      blocked: !!c.blocked, poor: !c.blocked && saved < 1, danger: c.tone === 'danger', done: c.tone === 'done', waiting: !!c.wait, auto: !!c.auto?.on, aiming: !!c.aiming, able: false,
     };
     states.able = !(states.blocked || states.poor || states.done || states.waiting);
     for (const [name, on] of Object.entries(states)) e.classList.toggle(name, on);
@@ -97,6 +98,7 @@ class Square {
       }
     }
     wait.style.setProperty('--left', `${c.wait ?? 0}turn`);
+    wait.style.setProperty('--saved', states.poor ? `${Math.floor(saved * 50) * 2}%` : '0%');
     markup(key, keyOf(c));
     markup(corner, `${c.locked ? icon('lock') : c.auto?.on ? icon('repeat') : ''}${c.level ?? ''}`);
     text(name, c.label);

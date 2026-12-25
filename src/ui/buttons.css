@@ -8,7 +8,11 @@
 
 .cmd.hidden + .lift { display: none; }
 .cmd { min-width: 0; pointer-events: auto; font: 600 14px/14px var(--font); white-space: nowrap; }
-/* Can I do it now? The key says it itself: a light one can be pressed. A dark one cannot, whatever the reason, and is all gray */
+/*
+ * Can I do it now? The key says it itself. A light one can be pressed. A dark one cannot, and why is easy to tell: all gray and
+ * with a lock, something else has to come first. In its colors, it only costs too much, and light rises in it while the
+ * minerals come in. Flat and with a check mark, it is done.
+ */
 .cmd.slab { color: #77818c; }
 .cmd.slab.able { color: #eef2f6; }
 .cmd { --f1: #191d21; --f2: #16191c; --f3: #131619; --hi: rgba(255, 255, 255, 0.06); --over1: #22272c; --over2: #1d2125; --over3: #1a1d21; }
@@ -19,7 +23,8 @@
 .cmd-face canvas { position: absolute; left: 50%; translate: -50% 0; }
 .cmd-face canvas:has(+ .icon) { display: none; }
 
-.cmd kbd .icon { width: 11px; height: 15px; margin: 0 1px; }
+.cmd > kbd { left: 7px; top: 7px; min-width: 14px; padding: 0 2px; line-height: 14px; }
+.cmd kbd .icon { width: 11px; height: 14px; margin: 0 1px; }
 .cmd u { position: absolute; right: 8px; top: 8px; display: flex; align-items: center; gap: 2px; text-decoration: none; font: 700 13px/15px var(--font); }
 .cmd.able u { color: #aeb8c2; }
 .cmd u .icon { width: 12px; height: 12px; }
@@ -28,6 +33,14 @@
 .cmd.able em { color: #c6cfda; }
 .cmd:not(.able) .gem { filter: grayscale(1); opacity: 0.5; }
 .cmd:not(.able) kbd { color: #7a838e; }
+.cmd.poor { color: #aeb8c2; }
+.cmd.poor .cmd-face { filter: none; opacity: 0.66; }
+.cmd.poor :is(em, kbd) { color: #aeb8c2; }
+.cmd.poor .gem { filter: none; opacity: 0.85; }
+.cmd.poor .cmd-wait { background: linear-gradient(rgba(170, 195, 220, 0.14) 0 0) 0 100% / 100% var(--saved) no-repeat; transform: none; }
+.cmd.done { --f1: #14171a; --f2: #14171a; --f3: #14171a; --hi: transparent; --lo: transparent; color: #aeb8c2; }
+.cmd.done .cmd-face { filter: none; opacity: 0.8; }
+.cmd.done em .icon { width: 14px; height: 14px; color: var(--good); }
 .cmd em:empty { display: none; }
 
 /* no order of this row has a price: sign and name stand in the middle */

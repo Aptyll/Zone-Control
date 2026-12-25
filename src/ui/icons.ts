@@ -85,6 +85,7 @@ const ICONS = {
   crate: cut('M6 3.5h12l3.5 4.7h-19z', 'M3 9.8h18v11.7H3zM12 11.6L8 15.6l4 4 4-4z'),
   // small signs in the corner of an order
   lock: cut('M4 10.5h16v11H4z') + '<path class="s d" d="M7.5 10.5V7.2L9.5 4h5l2 3.2v3.3"/>',
+  check: cut('M3 12.4L6.1 9.3 10.3 13.5 10.3 19.7z', 'M10.3 13.5L18.5 5.3 21.6 8.4 10.3 19.7z'),
   repeat: cut('M15 1.5L21.5 6.5 15 11.5zM9 12.5L2.5 17.5 9 22.5z') + '<path class="s d" d="M3.7 12V6.5H15M20.3 12v5.5H9"/>',
   // scoreboard: three places, and a bar to shrink it
   scores: cut('M9 3h6v18.5H9z', 'M2.2 9.5h5.6v12H2.2zM16.2 13.5h5.6v8h-5.6z'),
