@@ -1,14 +1,17 @@
 import type { Game } from '../game';
 import type { Menu } from '../menu/menu';
 import { addPart } from '../menu/pages';
+import { milestonesOf } from '../profile/reached';
 import { icon } from '../ui/icons';
+import { honorOf } from './catalog';
 import { openCrate } from './crateLayer';
 import { lastReward } from './index';
+import { pictureEl } from './pictures';
 import type { Level } from './points';
-import { cratesWaiting, onCollectionChange } from './store';
+import { choose, cratesWaiting, myPicture, onCollectionChange } from './store';
 import { calmMotion } from './turntable';
 
-/** What the collection puts on other screens: the level bar after a match, and the crates that are waiting. */
+/** What the collection puts on other screens: the level bar and new pictures after a match, and the crates that are waiting. */
 
 const WAIT = 800; // milliseconds until the bar starts to fill, so that the result is read first
 const FILL = 900; // and for a whole bar
@@ -81,4 +84,29 @@ addPart('end', 20, (host, { game, menu }) => {
     await run(at, r.after.have / r.after.need, delay);
   })().catch(() => show(r.after)); // the screen was closed halfway
   return stop;
+});
+
+/** Pictures that the milestones of this match gave. One click uses one. */
+addPart('end', 22, (host, { game }) => {
+  game.recorder?.update();
+  const fresh = milestonesOf(game.recorder?.id ?? '').flatMap((x) => honorOf(x.id) ?? []).slice(-3);
+  if (!fresh.length) return;
+  host.innerHTML = '<div class="end-pictures"></div>';
+  const buttons = fresh.map((item) => {
+    const b = document.createElement('button');
+    b.addEventListener('click', () => {
+      game.audio?.click();
+      choose('picture', item.id);
+    });
+    return b;
+  });
+  const draw = () => fresh.forEach((item, i) => {
+    const used = myPicture() === item.id;
+    buttons[i].setAttribute('aria-pressed', String(used));
+    buttons[i].innerHTML = `<span><b>${item.name}</b>${used ? 'This is your picture now' : 'New picture. Click to use it'}</span>${used ? icon('yes') : ''}`;
+    buttons[i].prepend(pictureEl(item.id, 44));
+  });
+  draw();
+  host.firstElementChild!.append(...buttons);
+  return onCollectionChange(draw);
 });

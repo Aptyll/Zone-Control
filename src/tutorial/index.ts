@@ -6,33 +6,12 @@ import type { Scenario } from '../scenario';
 import type { SimEvent } from '../sim/entities';
 import type { World } from '../sim/world';
 import { TutorialDirector, type TutorialHost } from './director';
+import { markTutorialDone } from './done';
 import { SAFE, drawAnchors, readTheme, type TutorialTheme } from './draw';
 import { centroid, countCombat, setupTutorialWorld } from './setup';
 import { TutorialUi, lastCard } from './ui';
 
-const DONE_KEY = 'zc-tutorial-done';
-
-export function tutorialDone(): boolean {
-  try {
-    return localStorage.getItem(DONE_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-const doneListeners = new Set<() => void>();
-
-/** Runs when the player finishes the tutorial, also when they had finished it before. */
-export const onTutorialDone = (f: () => void): void => void doneListeners.add(f);
-
-function markTutorialDone(): void {
-  try {
-    localStorage.setItem(DONE_KEY, '1');
-  } catch {
-    /* storage can be blocked; the tutorial still works */
-  }
-  doneListeners.forEach((f) => f());
-}
+export { onTutorialDone, tutorialDone } from './done';
 
 /** The guided first match, run as a Scenario on top of a normal Game. */
 export class TutorialScenario implements Scenario {

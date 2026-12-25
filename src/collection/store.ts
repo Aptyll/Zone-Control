@@ -1,5 +1,6 @@
 import { COLLECTION } from '../config';
 import { Saved } from '../profile/saved';
+import { milestoneReached, onMilestonesChange } from '../profile/reached';
 import type { MatchRecord } from '../profile/record';
 import { FIRST_PICTURE, ITEMS, SKIN_UNITS, SLOTS, findItem, fits, type Item, type Skins, type Slot } from './catalog';
 import { rollCrate } from './crate';
@@ -41,12 +42,16 @@ function clean(data: unknown): Data {
 
 const saved = new Saved<Data>('zc-collection', clean);
 
-const ownedIn = (d: Data) => (id: string): boolean => findItem(id)?.from === 'start' || id in d.owned;
-
-export const owns = (id: string): boolean => ownedIn(saved.value)(id);
+export function owns(id: string): boolean {
+  const item = findItem(id);
+  return item?.from === 'milestone' ? milestoneReached(item.milestone!) : item?.from === 'start' || id in saved.value.owned;
+}
 
 /** Calls `f` after every change to the collection, also from another tab. Returns a function that stops it. */
-export const onCollectionChange = (f: () => void): (() => void) => saved.watch(f);
+export function onCollectionChange(f: () => void): () => void {
+  const stops = [saved.watch(f), onMilestonesChange(f)];
+  return () => stops.forEach((stop) => stop());
+}
 
 /** The item in a slot, or null for the standard look. */
 export function chosen(slot: Slot): string | null {
