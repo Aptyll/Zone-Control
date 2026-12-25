@@ -438,7 +438,7 @@ export class AIController {
         leader = pl.id;
       }
     }
-    const crowd = this.p.countDefenders ? this.teamMood(w) : [];
+    const ahead = this.p.countDefenders ? this.runaway(w) : [];
     const home = nearest(myBunkers, cx, cy)!;
     if (w.tick >= this.grudgeUntil) {
       this.grudge = w.players.map(() => w.rng.next());
@@ -459,7 +459,7 @@ export class AIController {
       const dist = hypot(b.x - cx, b.y - cy) * 0.6 + hypot(b.x - home.x, b.y - home.y) * 0.4;
       let score = (1 - b.hpFrac) * 2 + 1 / (1 + dist / 50) + this.grudge[b.owner] * AI_FIGHT.grudge;
       if (this.difficulty !== 'easy' && b.owner === leader && most >= AI_FIGHT.leaderFrom) score += AI_FIGHT.leader;
-      score += crowd[b.owner] ?? 0;
+      score += ahead[b.owner] ?? 0;
       if (helped.includes(b)) score += AI_DEFEND.joinPartner;
       if (this.p.countDefenders) score += AI_FIGHT.finish / Math.max(1, w.players[b.owner].bunkerCount) * (w.players[b.owner].bunkerCount < 3 ? 1 : 0);
       if (this.p.countDefenders) score -= Math.min(1, this.enemyForce(w, enemies, b.x, b.y, AI_RADIUS.threat) / Math.max(1, mine)) * AI_FIGHT.defended;
@@ -485,17 +485,14 @@ export class AIController {
     return helped.some((b) => b.id === now.id);
   }
 
-  /** Attack score by owner for being on a team that is far behind, or on one that runs away with the match. */
-  private teamMood(w: World): number[] {
+  /** Attack score by owner for being on a team that runs away with the match, which everybody can read on the scoreboard. */
+  private runaway(w: World): number[] {
     const scores = new Map<number, number>();
     for (const p of w.players) if (p.alive) scores.set(p.team, (scores.get(p.team) ?? 0) + p.stats.score);
     const average = Math.max(1, [...scores.values()].reduce((a, b) => a + b, 0) / scores.size);
-    const allIn = w.players.every((p) => scores.has(p.team));
     return w.players.map((p) => {
-      const score = scores.get(p.team);
-      if (score === undefined || w.players.some((q) => !q.isAI && q.team === p.team)) return 0;
-      const over = score / average - 1;
-      return Math.max(0, over - AI_FIGHT.strongFrom) * AI_FIGHT.strongTeam + (allIn ? Math.max(0, -over) * AI_FIGHT.weakTeam : 0);
+      if (!p.alive || w.players.some((q) => !q.isAI && q.team === p.team)) return 0;
+      return Math.max(0, scores.get(p.team)! / average - 1 - AI_FIGHT.strongFrom) * AI_FIGHT.strongTeam;
     });
   }
 

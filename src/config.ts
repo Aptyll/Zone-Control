@@ -518,11 +518,10 @@ export const AI_FIGHT = {
   leader: 0.15, // attack score of the player with the most bunkers...
   leaderFrom: 3, // ...once that is this many
   /**
-   * Computer players read the scoreboard, like everybody. While all teams are in, they finish off one that is behind, and at
-   * any time they turn on one that runs away with the match. Attack score for each 100% that a team's score is below the
-   * average, or more than `strongFrom` above it. A person's team is left out of both, so nobody gangs up on them.
+   * Computer players read the scoreboard, like everybody, and turn on a team that runs away with the match. Attack score for
+   * each 100% by which a team's score is more than `strongFrom` above the average. A person's team is left out, so nobody
+   * gangs up on them.
    */
-  weakTeam: 1,
   strongTeam: 1.5,
   strongFrom: 0.15,
 };

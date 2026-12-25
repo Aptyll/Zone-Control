@@ -16,7 +16,7 @@ Tags are explained in [../DESIGN.md](../DESIGN.md).
 - **Recover first.** A beaten army goes to a bunker and stays there until it has most of the soldiers it goes out with (`recover`). Until 2026-12-25 it stepped back for 4 seconds and walked into the same enemies again, more than twice a minute.
 - **Do not feed a siege.** It defends a bunker when it has a chance to (`defendRatio`), or when the bunker is the last one or about to fall. Otherwise it collects somewhere safe first. Meanwhile the builder drops sentry turrets beside the bunker (`AI_TURRET`), and a nuke may hit the besiegers if the bunker survives it.
 - **Pick weak targets.** Defenders in sight make a bunker less attractive (`defended`), and the last bunkers of a player more (`finish`), whoever owns them.
-- **Finish off the weakest, then turn on the strongest.** While all teams are in, those with fewer bunkers than the average are more attractive (`weakTeam`). Once a team is out, the ones with more are (`strongTeam`), as in the recorded matches, where the survivors ganged up on the leader. A person's team is left out of both, so the computers never gang up on a person.
+- **Read the scoreboard.** A team that runs away with the match is a better target the farther its score is above the average (`strongTeam`), as in the recorded matches, where "being far ahead on score draws everyone onto you". Without that, one team earned five times as much as the others from minute 20 on, and ran over everybody. A person's team is left out, so the computers never gang up on a person.
 - **Fight for the center.** A full army with nothing to attack goes there, because kills are the income.
 
 **Everything else**
