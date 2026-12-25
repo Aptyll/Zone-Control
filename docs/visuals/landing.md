@@ -23,7 +23,7 @@ One stranger, one question: "what is this, and do I want to try it?" The first s
 2. **Only real footage.** Every film is the real simulation drawn by the real renderer. The opening and the match story are matches between computer players. The soldiers, the shop, the nuke, the skins and the end are set up like a test scene, inside the game's rules.
 3. **Low cameras sell, the player's camera explains.** Films may look from where no player can (`crane` in `tools/film/scenes.js`), because that is where the models are at their best. "How a match goes" is always filmed from above, exactly as a player sees it, and says so, so nobody is surprised after the click.
 4. **You are blue, and blue is what you can press.** Nothing glows, no bright or neon colors (Noah, 2026-11-28).
-5. **One left edge.** Every headline, picture and line of text starts at `--side`. Text never covers a soldier: pictures as wide as the window leave room for it over their heads, where the page makes the hall darker.
+5. **One left edge.** Every headline, picture and line of text starts at `--side`. Text never covers a soldier: pictures leave room for it over their heads, where the page makes the hall darker so that no lamp gets into the words.
 6. **One walk to the center.** Every section with words is a tile: a black seam, an inlaid line, and the floor pattern of its ring, a shade lighter each time.
 7. **It stays light.** The words and one picture show at once. Every film but the first loads when it comes near.
 8. **It works without its script:** words, still pictures and every link. Films wait for someone who asks their system for less motion or less data.
