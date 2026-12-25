@@ -159,7 +159,7 @@ export class SelectionPanel {
   private unit(u: Unit): void {
     const w = this.g.world;
     const own = this.g.may(u.owner);
-    this.show(`unit ${u.id} ${u.type}`, u.owner, () =>
+    this.show(`unit ${u.id} ${u.type} ${own}`, u.owner, () =>
       `<span class="portrait" data-face="${u.type}" data-tip="${UNIT_STATS[u.type].blurb}"></span>${STATE}${this.facts(u.type, own ? 'your' : 'their')}`);
     const site = own && u.type === UT.Builder && u.buildSite >= 0 ? w.structures[u.buildSite] : null;
     this.state(u, UNIT_STATS[u.type].name, w.maxHp(u.owner, u.type, u.elite), !own ? this.stranger(u) : {
@@ -213,7 +213,7 @@ export class SelectionPanel {
     const w = g.world;
     const own = g.may(s.owner);
     const bunker = own && s.type === ST.Bunker; // nobody else knows who is inside
-    this.show(`building ${s.id} ${s.elite}`, s.owner, () =>
+    this.show(`building ${s.id} ${s.elite} ${own}`, s.owner, () =>
       `${face(s)}${STATE}${bunker ? '<div class="inside" data-tip="Soldiers inside shoot out and cannot be hit. Select some and right-click the bunker."><span class="sel-seats"></span><span class="seat-text"></span></div>' : ''}`);
     this.state(s, STRUCT_STATS[s.type].name, s.maxHp, own ? this.work(s) : this.stranger(s));
     if (!bunker) return;

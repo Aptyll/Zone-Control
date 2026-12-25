@@ -445,7 +445,12 @@ const PARTS = {
     s = await page.evaluate(() => { const g = window.game; return g.world.units[[...g.selection][0]].target; });
     check('but a right-click there still means the enemy', s === foe, s);
     await page.evaluate(() => window.game.clearSelection()); await over(foe); s = await now();
-    check('with nobody selected an enemy is not marked', !s.units.length && s.cursor === '' && s.mm === '', s);
+    check('with nobody selected an enemy lights up to be looked at, and the mouse promises no attack', s.units.join() === String(foe) && s.cursor === '' && s.mm === '', s);
+    await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(60);
+    s = await page.evaluate(() => [window.game.looked?.id, window.game.selection.size, document.getElementById('selpanel').classList.contains('other')]);
+    check('a click shows it and selects nobody', s[0] === foe && s[1] === 0 && s[2], s);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(60); s = await page.evaluate(() => [window.game.looked, window.game.paused]);
+    check('Esc ends that and does not open the menu', s[0] === null && !s[1], s);
 
     // buildings
     await click(87.5, 62.5); s = await now(); check('a click selects a bunker', s.structs.length === 1 && !s.sel.length, s);
