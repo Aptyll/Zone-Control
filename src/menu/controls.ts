@@ -39,7 +39,7 @@ const MORE: Array<[keys: string, does: string]> = [
 ];
 
 const MOUSE = `<svg viewBox="0 0 76 112" aria-hidden="true"><path class="kb-left" d="M36 3H30Q4 3 4 34v14h32z"/><path class="kb-right" d="M40 3h6q26 0 26 31v14H40z"/>
-  <path d="M4 52h68v20q0 37-34 37T4 72z"/><rect class="kb-wheel" x="31.500" y="13" width="13" height="25" rx="4"/></svg>`;
+  <path d="M4 52h68v20q0 37-34 37T4 72z"/><rect class="kb-wheel" x="31.5" y="13" width="13" height="25" rx="4"/></svg>`;
 
 const escape = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
@@ -95,6 +95,7 @@ export function mountControls(host: HTMLElement, first: Selected = 'army'): () =
   const light = (e: KeyboardEvent, on: boolean) => el.querySelector(`[data-code="${CSS.escape(e.code)}"]`)?.classList.toggle('down', on);
   const down = (e: KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest?.('input, textarea')) return;
+    if (el.closest('[inert]')) return; // behind the settings, where the player may be choosing a new key
     const id = actionFor('global', keyAt(e.code));
     if (id && id in LAYERS && !e.repeat) show(id as Selected);
     light(e, true);

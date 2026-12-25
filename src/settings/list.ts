@@ -21,23 +21,6 @@ export const interfaceSize = choice({
   ],
 });
 
-export const healthBars = choice({
-  id: 'healthBars',
-  section: 'display',
-  label: 'Soldier health bars',
-  hint: 'Bunkers always show theirs.',
-  default: 'damaged',
-  options: [
-    { value: 'damaged', label: 'When hurt' },
-    { value: 'always', label: 'Always' },
-    { value: 'never', label: 'Never' },
-  ],
-});
-
-export const tips = toggle({
-  id: 'tips', section: 'display', label: 'Tips', hint: 'Short advice during a match, and what things are when the mouse rests on them.', default: true,
-});
-
 export const graphicsQuality = choice({
   id: 'graphicsQuality',
   section: 'display',
@@ -58,6 +41,35 @@ export const showFrameRate = toggle({
   id: 'showFrameRate', section: 'display', label: 'Show frame rate', hint: 'Also with F3.', default: false,
 });
 
+export const tips = toggle({
+  id: 'tips', section: 'game', label: 'Tips', hint: 'Short advice during a match, and what things are when the mouse rests on them.', default: true,
+});
+
+export const healthBars = choice({
+  id: 'healthBars',
+  section: 'game',
+  label: 'Soldier health bars',
+  hint: 'Bunkers always show theirs.',
+  default: 'damaged',
+  options: [
+    { value: 'damaged', label: 'When hurt' },
+    { value: 'always', label: 'Always' },
+    { value: 'never', label: 'Never' },
+  ],
+});
+
+export const cameraSpeed = slider({
+  id: 'cameraSpeed', section: 'game', label: 'Camera speed', hint: 'For the arrow keys and the screen edges.', default: 1, min: 0.4, max: 2.5, step: 0.1,
+});
+
+export const edgeScroll = toggle({
+  id: 'edgeScroll', section: 'game', label: 'Move the camera at the screen edges', hint: 'Touch an edge of the window with the mouse to look that way.', default: true,
+});
+
+export const zoomSpeed = slider({
+  id: 'zoomSpeed', section: 'game', label: 'Zoom speed', hint: 'For the mouse wheel and a trackpad.', default: 1, min: 0.4, max: 2.5, step: 0.1,
+});
+
 export const soundOn = toggle({ id: 'soundOn', section: 'sound', label: 'Sound', default: true });
 
 /** Volumes are 0 to 1. The default is where everything was balanced, so there is room to go louder. */
@@ -65,18 +77,6 @@ export const musicVolume = slider({ id: 'musicVolume', section: 'sound', label: 
 
 export const effectsVolume = slider({
   id: 'effectsVolume', section: 'sound', label: 'Effects', hint: 'Weapons, blasts, warnings and clicks.', default: 0.7, min: 0, max: 1, step: 0.05,
-});
-
-export const cameraSpeed = slider({
-  id: 'cameraSpeed', section: 'camera', label: 'Camera speed', hint: 'For the arrow keys and the screen edges.', default: 1, min: 0.4, max: 2.5, step: 0.1,
-});
-
-export const edgeScroll = toggle({
-  id: 'edgeScroll', section: 'camera', label: 'Move the camera at the screen edges', hint: 'Touch an edge of the window with the mouse to look that way.', default: true,
-});
-
-export const zoomSpeed = slider({
-  id: 'zoomSpeed', section: 'camera', label: 'Zoom speed', hint: 'For the mouse wheel and a trackpad.', default: 1, min: 0.4, max: 2.5, step: 0.1,
 });
 
 export const teamColors = choice({
