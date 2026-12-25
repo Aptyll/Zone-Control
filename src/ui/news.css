@@ -18,8 +18,10 @@
 .notice.big { min-height: 58px; font-size: 20px; line-height: 23px; }
 .notice.fade { opacity: 0; }
 .notice b { opacity: 0.6; font-variant-numeric: tabular-nums; }
-.notice > kbd { position: static; flex: none; margin-left: auto; padding: 0 7px; font-size: var(--small); line-height: 20px; color: #eef2f6; background: #0b0d10; }
-.notice > :is(b, kbd):empty { display: none; }
+/* what to press now, and what that does: the same at the end of every message and of the help with an order */
+.notice > small, #modebar small { flex: none; margin-left: auto; font: 600 var(--small)/20px var(--font); color: #c6cfda; white-space: nowrap; }
+:is(.notice, #modebar) small > kbd { margin-right: 6px; padding: 0 7px; font: inherit; font-weight: 700; }
+.notice > :empty { display: none; }
 /* a new one comes out of the edge and pushes the others down. It goes back in there, unless another one hangs above it. --tall is its height (news.ts) */
 #notices > .notice { animation: noticeIn var(--arrive) var(--ease); }
 #notices > .notice.fade:first-child { margin-top: calc(-1 * var(--tall, 46px)); transition: margin-top 0.34s ease-in, opacity 0.4s; }
@@ -50,7 +52,7 @@
 .reply.warn { color: #f0ce84; }
 .reply.fade { opacity: 0; }
 .reply p { margin: 0; }
-.reply > :is(b, kbd) { display: none; }
+.reply > :is(b, small) { display: none; }
 
 /* a lid: a picture of what it is about, and the words. With up to two lines it ends exactly as high as the minimap beside it */
 .lid-words { display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; min-height: calc(var(--map) - var(--panel) - var(--tab)); padding: var(--half) 16px var(--half) var(--half); font: 500 16px/21px var(--font); --tr: var(--cut); animation: lidIn var(--arrive) var(--ease); }
@@ -69,7 +71,6 @@
 
 #modebar { display: grid; justify-items: center; width: 100%; }
 #modebar > :empty { display: none; }
-#modebar small { margin-left: auto; font-size: var(--small); color: var(--muted); white-space: nowrap; }
 
 /* a tip (tips.ts). Clicks go through it to the battlefield, and only its buttons take them */
 #hint.hidden { transform: translateY(100%); transition: transform 0.16s ease-in, display 0.16s allow-discrete; animation: none; }

@@ -173,8 +173,8 @@ button.slab { padding: 0; border: 0; border-radius: 0; color: inherit; cursor: p
 /* the line starts where the light comes from and runs both ways round */
 .slab:is(.on, .aiming)::after { mask: conic-gradient(from var(--start, -45deg), #000 var(--drawn), #0000 0 calc(360deg - var(--drawn)), #000 0); animation: draw 0.18s var(--ease); }
 @keyframes draw { from { --drawn: 0deg; } }
-/* the key that does it: small and quiet in the upper left corner. When a tip says to press it, it lights up (`.next` below) */
-.slab > kbd {
+/* the key that does it: small and quiet in the upper left corner. When a tip says to press it, it lights up (`.next` below). In a tooltip it is part of a sentence */
+.slab:where(:not(#tooltip)) > kbd {
   position: absolute; left: 8px; top: 5px; min-width: 0; padding: 0; border: 0; border-radius: 0;
   background: none; color: #a3adb9; font: 700 var(--small)/15px var(--font);
 }
@@ -201,6 +201,8 @@ kbd {
   display: inline-block; min-width: 1.5em; padding: 0 0.35em; text-align: center;
   font: 700 0.85em/1.4 var(--font); color: #eef2f6; background: #0b0d10; border: 1px solid #434b54;
 }
+/* in a sentence it stands at the height of the letters */
+:is(p, #tooltip) > kbd { position: relative; top: -1px; }
 .muted { color: var(--muted); }
 .small { font-size: 14px; }
 .hidden { display: none !important; }

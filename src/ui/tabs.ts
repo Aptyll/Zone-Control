@@ -1,7 +1,7 @@
 import { BUILD, SIM_HZ, ST, STRUCT_STATS, UNIT_STATS, UT } from '../config';
 import type { Game } from '../game';
 import { underFire } from '../input/groups';
-import { OWN_GROUPS, keyFor, keyLabel } from '../settings/keys';
+import { OWN_GROUPS, keyFor, keyLabel, withKeys } from '../settings/keys';
 import { Order, type Player, type Structure, type Unit } from '../sim/entities';
 import { inOrder, timeLeft } from './doing';
 import { cardHead, cutCorners, fillBars, markup, text, type Share } from './parts';
@@ -143,7 +143,7 @@ export class GroupTabs {
       this.fill(e, {
         count: String(members.length), lines: health(hp / max),
         mood: hit ? (units.size ? 'fight' : 'alarm') : undefined, why: hit ? UNSEEN : '',
-      }, key, on, `${cardHead('Your group', key)}${names.join(', ')}<br>Twice shows where it is. Ctrl + ${key} replaces it with your selection, Shift + ${key} adds to it.`);
+      }, key, on, `${cardHead('Your group', key)}${names.join(', ')}<br>${withKeys(`Twice shows where it is. {Ctrl} + {${OWN_GROUPS[i]}} replaces it with your selection, {Shift} + {${OWN_GROUPS[i]}} adds to it.`)}`);
     });
     this.ownRoot.classList.toggle('any', this.own.some((e) => !e.classList.contains('hidden')));
   }

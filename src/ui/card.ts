@@ -1,12 +1,10 @@
 import { BUILD, EXPERT, GARRISON, NUKE, RING_SPAWN, SIEGE, SIM_HZ, ST, STIM, STRUCT_ORDERS, STRUCT_STATS, TURRET, UNIT_STATS, UPGRADES, UT, type StructType } from '../config';
 import type { Game } from '../game';
 import type { Mode } from '../input/input';
-import { cardKey, keyFor, keyLabel } from '../settings/keys';
+import { cardKey } from '../settings/keys';
 import type { StructOrder, Structure } from '../sim/entities';
 import { shortName } from './doing';
 import { structPicture, unitPicture, type PictureName } from './portraits';
-
-const hint = (id: string): string => keyLabel(keyFor(id));
 
 /** One button of the 5 x 3 command card. */
 export interface Cell {
@@ -114,10 +112,10 @@ export class CommandCard {
     const g = this.g;
     const p = g.world.players[g.focus];
     const cells: Cell[] = [
-      { slot: 0, key: 'M', mouse: true, label: 'Move', tip: `Right-click the ground to move without stopping to fight. Right-click an enemy to attack only that one. Right-click your own bunker to go inside. Hold Shift to give several orders in a row. ${hint('move')} and a left-click moves to exactly that spot.`, ...this.aim({ kind: 'move' }) },
+      { slot: 0, key: 'M', mouse: true, label: 'Move', tip: `Right-click the ground to move without stopping to fight. Right-click an enemy to attack only that one. Right-click your own bunker to go inside. Hold {Shift} to give several orders in a row. {move} and a left-click moves to exactly that spot.`, ...this.aim({ kind: 'move' }) },
       this.stop(),
       { slot: 2, key: 'H', label: 'Hold', tip: 'Stand still. Shoot what comes into range, but never chase.', run: () => g.commandStop(true, g.input.shift) },
-      { slot: 3, key: 'P', label: 'Patrol', tip: 'Then left-click the ground: they walk back and forth and fight everything on the way. Hold Shift to add stops.', ...this.aim({ kind: 'patrol' }) },
+      { slot: 3, key: 'P', label: 'Patrol', tip: 'Then left-click the ground: they walk back and forth and fight everything on the way. Hold {Shift} to add stops.', ...this.aim({ kind: 'patrol' }) },
       { slot: 4, key: 'A', label: 'Attack', tip: 'Then left-click the ground: they walk there and fight everything on the way.', ...this.aim({ kind: 'attack' }) },
     ];
     const types = g.subgroup !== null ? [g.subgroup] : g.selectedArmy().map((id) => g.world.units[id].type);
@@ -163,7 +161,7 @@ export class CommandCard {
       };
     };
     return [
-      { slot: 0, key: 'M', mouse: true, label: 'Move', tip: `Right-click the ground to move. Right-click a damaged or unfinished building to repair or finish it, or a damaged Howitzer. ${hint('move')} and a left-click moves to exactly that spot.`, ...this.aim({ kind: 'move' }) },
+      { slot: 0, key: 'M', mouse: true, label: 'Move', tip: `Right-click the ground to move. Right-click a damaged or unfinished building to repair or finish it, or a damaged Howitzer. {move} and a left-click moves to exactly that spot.`, ...this.aim({ kind: 'move' }) },
       this.stop(),
       {
         slot: 3, key: 'R', label: 'Repair', tip: 'Then left-click a building or a Howitzer. Repairs cost a little. Right-click this button to repair automatically.',
@@ -180,7 +178,7 @@ export class CommandCard {
       },
       {
         slot: 9, key: 'N', label: 'Nuke', tone: 'danger', picture: 'nuke', note: p.nukes ? 'ready' : p.nukeArm ? `${Math.ceil(p.nukeArm / SIM_HZ)}s` : 'none', wait: this.arming(),
-        tip: `Then left-click a target. The Builder walks into range and it goes off${NUKE.warning > 0 ? ` after ${NUKE.warning} seconds` : ' at once'}. Kills all soldiers in the middle and hits <b>your own side too</b>. Everyone starts with one; another costs ${NUKE.cost} in the upgrades (${hint('upgrades')}, then ${hint('buyNuke')}).`,
+        tip: `Then left-click a target. The Builder walks into range and it goes off${NUKE.warning > 0 ? ` after ${NUKE.warning} seconds` : ' at once'}. Kills all soldiers in the middle and hits <b>your own side too</b>. Everyone starts with one; another costs ${NUKE.cost} in the upgrades ({upgrades}, then {buyNuke}).`,
         blocked: p.nukes ? '' : p.nukeArm ? w.buyNukeError(g.focus) : `No nuke. Buy one in the upgrades for ${NUKE.cost}`, ...this.aim({ kind: 'nuke' }),
       },
     ];
@@ -192,7 +190,7 @@ export class CommandCard {
     const bunkers = this.structs().filter((s) => s.type === ST.Bunker);
     const inside = bunkers.flatMap((s) => w.garrisonOf(s));
     const cap = w.garrisonCapacity(g.focus);
-    const rally: Cell = { slot: 0, key: 'Y', mouse: true, label: 'Rally', tip: `Right-click the ground: new soldiers walk there, fighting on the way. Each bunker has its own rally point. Hold Shift to add up to 5 stops. ${hint('rally')} and a left-click does the same.`, ...this.aim({ kind: 'rally' }) };
+    const rally: Cell = { slot: 0, key: 'Y', mouse: true, label: 'Rally', tip: `Right-click the ground: new soldiers walk there, fighting on the way. Each bunker has its own rally point. Hold {Shift} to add up to 5 stops. {rally} and a left-click does the same.`, ...this.aim({ kind: 'rally' }) };
     if (!bunkers.some((s) => s.built)) return [rally, ...this.common()];
     const cells: Cell[] = [
       rally,
@@ -296,7 +294,7 @@ export class CommandCard {
     const { nukeArm } = g.world.players[g.focus];
     return {
       slot: 15, key: 'N', bound: cardKey('upgrades', 'N'), label: 'Buy nuke', picture: 'nuke', cost: NUKE.cost, note: nukeArm ? `${Math.ceil(nukeArm / SIM_HZ)}s` : undefined, wait: this.arming(),
-      tip: `Your Builder calls it (${hint('builder')}, then ${hint('nuke')}). Takes ${NUKE.armTime} seconds to get ready. You can hold one at a time.`,
+      tip: `Your Builder calls it ({builder}, then {nuke}). Takes ${NUKE.armTime} seconds to get ready. You can hold one at a time.`,
       blocked: g.world.buyNukeError(g.focus),
       run: () => { if (this.canPay(NUKE.cost)) g.act({ t: 'buyNuke', player: g.focus }); },
     };
