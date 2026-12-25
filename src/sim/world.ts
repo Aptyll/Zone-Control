@@ -91,6 +91,8 @@ const isSpawnTick = (tick: number) => tick % SPAWN_TICKS === 0 || EXTRA_SPAWNS.h
 const PACK = UNIT_STATS[UT.Trooper].radius / 0.55;
 const MAX_UNIT_RADIUS = Math.max(...UNIT_STATS.map((s) => s.radius));
 const REGEN_TICKS = 4;
+/** A dead unit's id is not reused for this long, so shots and orders still aimed at it cannot land on whoever comes next. */
+const ID_REUSE_TICKS = 3 * SIM_HZ;
 
 interface Derived {
   hp: number[];
@@ -142,6 +144,8 @@ export class World {
   private nextGroup = 1;
   private queue: Command[] = [];
   private freeUnits: number[] = [];
+  /** Pool slots of units that died a moment ago, oldest first. */
+  private coolingUnits: Array<{ id: number; tick: number }> = [];
   private qbuf: Int32Array;
   readonly fog: Fog;
   readonly nukes: NukeStrike[] = [];
@@ -252,6 +256,7 @@ export class World {
     if (!built) s.hp = Math.max(1, s.maxHp * BUILD.constructionStartHpFrac);
     this.structures.push(s);
     this.structVersion++;
+    for (const c of this.crystals) this.freeCrystal(c, s);
     return s;
   }
 
@@ -292,7 +297,9 @@ export class World {
       const y1 = Math.min(fw - 1, Math.floor((s.y + s.half - 0.001) / cs));
       for (let cy = y0; cy <= y1; cy++) {
         for (let cx = x0; cx <= x1; cx++) {
-          this.blocked[cy * fw + cx] = 1;
+          // 1: the middle of the cell is inside the building; 2: only a part of the cell is, so a unit may be in it
+          const inside = Math.abs((cx + 0.5) * cs - s.x) < s.half - 0.1 && Math.abs((cy + 0.5) * cs - s.y) < s.half - 0.1;
+          this.blocked[cy * fw + cx] = inside ? 1 : 2;
           this.structCell[cy * fw + cx] = s.id;
         }
       }
@@ -391,7 +398,7 @@ export class World {
   // ------------------------------------------------------------------ units
 
   spawnUnit(owner: number, type: UnitType, x: number, y: number, elite = false): Unit | null {
-    const id = this.freeUnits.pop();
+    const id = this.freeUnits.pop() ?? this.coolingUnits.shift()?.id;
     if (id === undefined) return null;
     const u = this.units[id];
     const st = UNIT_STATS[type];
@@ -447,7 +454,7 @@ export class World {
     u.alive = false;
     u.field = null;
     this.players[u.owner].supplyUsed -= UNIT_STATS[u.type].supply;
-    this.freeUnits.push(u.id);
+    this.coolingUnits.push({ id: u.id, tick: this.tick });
   }
 
   killUnit(u: Unit, killer: number): void {
@@ -608,8 +615,7 @@ export class World {
           return u && u.alive && u.owner === cmd.player && u.inside < 0;
         });
         if (!ids.length) return;
-        const x = clamp(cmd.x, 0.5, MAP.size - 0.5);
-        const y = clamp(cmd.y, 0.5, MAP.size - 0.5);
+        const [x, y] = playfieldPoint(cmd.x, cmd.y);
         const field = this.getField(x, y);
         const group = this.nextGroup++;
         for (const id of ids) {
@@ -625,8 +631,7 @@ export class World {
         break;
       }
       case 'patrol': {
-        const x = clamp(cmd.x, 0.5, MAP.size - 0.5);
-        const y = clamp(cmd.y, 0.5, MAP.size - 0.5);
+        const [x, y] = playfieldPoint(cmd.x, cmd.y);
         const ids = cmd.units.filter((id) => {
           const u = this.units[id];
           return u && u.alive && u.owner === cmd.player && u.inside < 0 && u.type !== UT.Builder;
@@ -739,8 +744,7 @@ export class World {
         break;
       }
       case 'rally': {
-        const x = clamp(cmd.x, 0.5, MAP.size - 0.5);
-        const y = clamp(cmd.y, 0.5, MAP.size - 0.5);
+        const [x, y] = playfieldPoint(cmd.x, cmd.y);
         const group = this.nextGroup++;
         for (const s of this.structures) {
           if (!s.alive || s.owner !== cmd.player || s.type !== ST.Bunker) continue;
@@ -849,6 +853,9 @@ export class World {
 
   step(): void {
     this.tick++;
+    let cooled = 0;
+    while (cooled < this.coolingUnits.length && this.tick - this.coolingUnits[cooled].tick >= ID_REUSE_TICKS) this.freeUnits.push(this.coolingUnits[cooled++].id);
+    if (cooled) this.coolingUnits.splice(0, cooled);
     if (this.queue.length) {
       const q = this.queue;
       this.queue = [];
@@ -1085,6 +1092,7 @@ export class World {
       const i = tick & 1 ? high - 1 - n : n;
       const u = units[i];
       if (!u.alive) continue;
+      u.moved = hypot(u.x - u.px, u.y - u.py);
       u.px = u.x;
       u.py = u.y;
       if (u.cooldown > 0) u.cooldown--;
@@ -1207,8 +1215,7 @@ export class World {
     u.x += u.vx * DT;
     u.y += u.vy * DT;
     // stuck tracking uses last tick's net movement (collisions push the builder back after this)
-    const moved = hypot(u.x - u.px, u.y - u.py);
-    if (moved < speed * DT * 0.25) u.stuckTicks++;
+    if (u.moved < speed * DT * 0.25) u.stuckTicks++;
     else if (u.stuckTicks > 0) u.stuckTicks--;
     return false;
   }
@@ -1396,6 +1403,16 @@ export class World {
     }
   }
 
+  /** Slides a crystal out from under a new building, where nobody could reach it. */
+  private freeCrystal(c: Crystal, s: Structure): void {
+    if (Math.abs(c.x - s.x) >= s.half || Math.abs(c.y - s.y) >= s.half) return;
+    const out = s.half + 0.5;
+    const spots: Array<[number, number]> = [[s.x - out, c.y], [s.x + out, c.y], [c.x, s.y - out], [c.x, s.y + out]];
+    const away = ([x, y]: [number, number]) => hypot(x - c.x, y - c.y);
+    const open = spots.filter(([x, y]) => x > 2 && y > 2 && x < MAP.size - 2 && y < MAP.size - 2 && !overlapsBay(x, y, 1)).sort((a, b) => away(a) - away(b))[0];
+    if (open) [c.x, c.y] = open;
+  }
+
   addCrystal(kind: number, x: number, y: number): Crystal {
     const c = { id: this.nextCrystal++, x, y, kind };
     this.crystals.push(c);
@@ -1469,6 +1486,7 @@ export class World {
       for (let i = 0; i < this.unitHigh; i++) {
         const u = this.units[i];
         if (u.alive && u.owner === p.id) {
+          if (u.type === UT.Builder) this.cancelBuilderTask(u); // gives back what it was about to spend
           this.events.push({ t: 'death', owner: u.owner, type: u.type, x: u.x, y: u.y, killer: -1, bounty: 0 });
           this.players[p.id].stats.losses++;
           this.releaseUnit(u);
@@ -1617,7 +1635,7 @@ export class World {
     const gy = u.goalY - u.y;
     const d = hypot(gx, gy);
     const arriveR = World.arriveRadius(u.groupSize);
-    if (d < arriveR || u.arrived) {
+    if (d < arriveR || u.arrived || (this.blocked[this.flow.cellOf(u.goalX, u.goalY)] === 1 && this.fieldEndDist(u) < arriveR)) {
       this.arrive(u);
       u.vx = 0;
       u.vy = 0;
@@ -1647,10 +1665,19 @@ export class World {
     u.x += u.vx * DT;
     u.y += u.vy * DT;
     // stuck detection: crowded destinations make units jostle forever otherwise
-    const moved = hypot(u.x - u.px, u.y - u.py);
-    if (moved < speed * DT * 0.25) u.stuckTicks += 2;
+    if (u.moved < speed * DT * 0.25) u.stuckTicks += 2;
     else if (u.stuckTicks > 0) u.stuckTicks--;
-    if (u.stuckTicks > SIM_HZ * 4 && d < World.arriveRadius(u.groupSize) * 3) u.arrived = true;
+    // a goal inside a building is out of reach: the closest open spot is as good
+    if (u.stuckTicks > SIM_HZ * 4 && (d < World.arriveRadius(u.groupSize) * 3 || this.fieldEndDist(u) < World.arriveRadius(u.groupSize) * 3)) u.arrived = true;
+  }
+
+  /** Distance to where the unit's flow field ends: the open spot nearest to a goal that lies inside a building. */
+  private fieldEndDist(u: Unit): number {
+    if (!u.field) return Infinity;
+    const cs = MAP.flowCell;
+    const x = ((u.field.goal % this.flow.w) + 0.5) * cs;
+    const y = (Math.floor(u.field.goal / this.flow.w) + 0.5) * cs;
+    return hypot(x - u.x, y - u.y);
   }
 
   unitEdgeDist(a: Unit, b: Unit): number {
@@ -2543,6 +2570,20 @@ export class World {
 
 function sameTile(x0: number, y0: number, x1: number, y1: number): boolean {
   return tileIndex(x0) === tileIndex(x1) && tileIndex(y0) === tileIndex(y1);
+}
+
+/** The spot on the playfield closest to a clicked one: inside the map, outside the corner bays. */
+function playfieldPoint(px: number, py: number): [number, number] {
+  let x = clamp(px, 0.5, MAP.size - 0.5);
+  let y = clamp(py, 0.5, MAP.size - 0.5);
+  const corner = bayAt(x, y);
+  if (corner < 0) return [x, y];
+  const [x0, y0, x1, y1] = bayRect(corner);
+  const toX = x0 > 0 ? x0 - 1 : x1 + 1;
+  const toY = y0 > 0 ? y0 - 1 : y1 + 1;
+  if (Math.abs(toX - x) < Math.abs(toY - y)) x = toX;
+  else y = toY;
+  return [x, y];
 }
 
 /** Pushes a unit out of a corner rectangle along the shorter way back onto the playfield. */

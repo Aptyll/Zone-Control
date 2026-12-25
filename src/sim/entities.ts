@@ -63,6 +63,7 @@ export class Unit {
   acquirePhase = 0;
   lastHitTick = -9999;
   stuckTicks = 0;
+  moved = 0; // how far the last tick really took it, after collisions
 
   // Builder state
   buildType = -1; // StructType for a Build order

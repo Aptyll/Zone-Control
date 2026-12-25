@@ -61,6 +61,7 @@ export class Game {
   paused = false;
   speed = 1;
   private acc = 0;
+  private dpr = window.devicePixelRatio;
   private last = 0;
   private raf = 0;
   pings: Array<{ x: number; y: number; age: number; color: string }> = [];
@@ -81,7 +82,12 @@ export class Game {
     this.input = new Input(this, canvas, minimapCanvas);
     this.resetCamera();
     this.view.resize(this.cam);
-    window.addEventListener('resize', () => this.view.resize(this.cam));
+    window.addEventListener('resize', () => this.resize());
+  }
+
+  private resize(): void {
+    this.dpr = window.devicePixelRatio;
+    this.view.resize(this.cam);
   }
 
   private createWorld(): World {
@@ -193,12 +199,18 @@ export class Game {
     this.selection.clear();
     this.selStructs.clear();
     this.toldDeploy = false;
+    this.subgroup = null;
+    this.effects.n = 0;
     this.upgradesFor = this.human;
     this.frames.clear();
     quality.matchStarted();
     this.effects.rings = [];
     this.effects.burns = [];
     this.effects.texts = [];
+    this.effects.flashes = [];
+    this.effects.markers = [];
+    this.effects.flourishes = [];
+    this.effects.shake = 0;
     this.pings = [];
     this.acc = 0;
     this.paused = false;
@@ -259,6 +271,8 @@ export class Game {
 
   private frame(now: number): void {
     const t0 = performance.now();
+    // moving the window to a sharper screen does not always send a resize event
+    if (window.devicePixelRatio !== this.dpr) this.resize();
     const gap = now - this.last;
     let dt = gap / 1000;
     let sm = 0;
@@ -644,7 +658,7 @@ export class Game {
       if (!add) this.clearSelection();
       this.selection.clear();
       if (double && s.type === ST.Bunker) this.selectBunkers();
-      else this.selStructs.add(s.id);
+      else if (!add || !this.selStructs.delete(s.id)) this.selStructs.add(s.id);
       this.audio?.select();
     } else if (!add) {
       this.action('emptyClick');
@@ -821,7 +835,7 @@ export class Game {
   /** Builder right-click behaviour (repair / resume construction / move). */
   builderSmart(builders: number[], x: number, y: number, queue = false): void {
     const w = this.world;
-    const s = w.structures.find((s) => s.alive && this.mine(s.owner) &&
+    const s = w.structures.find((s) => s.alive && (this.mine(s.owner) || w.mayRepair(this.human, s)) &&
       Math.abs(s.x - x) <= s.half + 0.5 && Math.abs(s.y - y) <= s.half + 0.5);
     if (s && (!s.built || s.hp < s.maxHp)) {
       for (const b of builders) this.act({ t: 'repair', player: this.human, builder: b, struct: s.id });

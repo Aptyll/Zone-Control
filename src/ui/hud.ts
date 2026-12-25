@@ -35,6 +35,9 @@ const FIRST_SEAT = 'Azure';
 /** What has no floor symbol gets a line icon. */
 const LINE_ICONS: Record<string, IconName> = { bunker: 'bunker', [`u${UT.Howitzer}`]: 'howitzer', [`u${UT.Builder}`]: 'builder' };
 
+/** Pressing the same unusable button again repeats its reason after this many milliseconds. */
+const BUTTON_QUIET = 3000;
+
 export class Hud {
   private g: Game;
   private root: HTMLElement;
@@ -146,7 +149,7 @@ export class Hud {
     });
     applyUiScale(r, (scale) => this.g.minimap.setScale(this.g.world, scale));
     quality.onLowered = () => this.notice('Graphics lowered to keep the match smooth. You can change this in the settings', 'info');
-    this.card = new CommandCard(this.g, () => this.upgradesOpen, (msg) => this.notice(msg, 'warn', msg));
+    this.card = new CommandCard(this.g, () => this.upgradesOpen, (msg) => this.notice(msg, 'warn', msg, BUTTON_QUIET));
     // pointerdown, so a redraw between press and release never swallows a click
     this.el.cmdcard.addEventListener('pointerdown', (e) => {
       const who = (e.target as HTMLElement).closest<HTMLElement>('[data-whose]');
@@ -175,7 +178,7 @@ export class Hud {
     window.addEventListener('keydown', (e) => {
       if (e.key === 'F1') {
         e.preventDefault();
-        this.showHelp();
+        if (!e.repeat) this.showHelp();
       }
     });
     // tooltips for anything with data-tip
@@ -299,11 +302,11 @@ export class Hud {
   }
 
   showHelp(): void {
-    if (this.el.overlay.className === 'screen' && this.el.overlay.querySelector('.help')) {
-      this.hideOverlay();
+    if (this.el.overlay.querySelector('.help')) {
+      this.closeOverlays();
       return;
     }
-    if (this.endShown || !this.g.playing) return;
+    if (this.el.overlay.querySelector('.end') || !this.g.playing) return;
     const o = this.el.overlay;
     o.className = 'screen';
     o.innerHTML = `
@@ -397,8 +400,15 @@ export class Hud {
     document.getElementById('watch-btn')?.addEventListener('click', () => this.hideOverlay());
   }
 
+  /** A full screen card (start, pause, help or end) covers the match, so orders must not reach it. */
+  get screenOpen(): boolean {
+    return this.el.overlay.className !== 'hidden';
+  }
+
   onRestart(): void {
     this.menu.close();
+    this.onPause(false);
+    this.noticeKeys.clear();
     this.tint(TEAM[this.g.human]);
     this.el.players.classList.toggle('online', !!this.g.online);
     this.el['pause-btn'].innerHTML = icon(this.g.online ? 'menu' : 'pause');
@@ -424,6 +434,7 @@ export class Hud {
       if (this.g.paused) this.g.togglePause();
       return true;
     }
+    if (this.el.overlay.querySelector('.end')) return true; // its buttons are the way out
     if (this.upgradesOpen || this.card.confirmDestroy) {
       this.upgradesOpen = this.card.confirmDestroy = false;
       return true;
@@ -433,10 +444,11 @@ export class Hud {
 
   // ------------------------------------------------------------------ notices and hints
 
-  notice(msg: string, kind: NoticeKind = 'info', key?: string): void {
+  /** A notice with a key shows at most once every `quiet` milliseconds. */
+  notice(msg: string, kind: NoticeKind = 'info', key?: string, quiet = 8000): void {
     if (key) {
-      const last = this.noticeKeys.get(key) ?? 0;
-      if (performance.now() - last < 8000) return;
+      const last = this.noticeKeys.get(key) ?? -Infinity;
+      if (performance.now() - last < quiet) return;
       this.noticeKeys.set(key, performance.now());
     }
     const n = document.createElement('div');
@@ -558,7 +570,7 @@ export class Hud {
 
   private press(c: Cell): void {
     if (c.blocked) {
-      this.notice(c.blocked, 'warn', c.blocked);
+      this.notice(c.blocked, 'warn', c.blocked, BUTTON_QUIET);
       this.g.audio?.error();
       return;
     }
