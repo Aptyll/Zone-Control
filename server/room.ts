@@ -106,7 +106,9 @@ export class Room {
   private host = -1;
   private created = false;
   private openedAt = -1;
+  /** Everybody connected runs this version, made at this time. */
   private version = '';
+  private made = 0;
 
   private setup: MatchSetup | null = null;
   private log: LogEntry[] = [];
@@ -217,10 +219,14 @@ export class Room {
       if (!m.create || !isMode(m.create.mode) || !isDifficulty(m.create.difficulty)) return this.refuse(link, 'missing');
       this.created = true;
       this.version = String(m.v);
+      this.made = Number(m.made) || 0;
       this.mode = m.create.mode;
       this.difficulty = m.create.difficulty;
     }
-    if (String(m.v) !== this.version) return this.refuse(link, 'version');
+    if (String(m.v) !== this.version) {
+      if (this.phase !== 'lobby') return this.refuse(link, 'updated');
+      if (!(Number(m.made) > this.made)) return this.refuse(link, 'version');
+    }
     let p = this.people.find((q) => q.token === m.token);
     if (!p && typeof m.before === 'string') {
       p = this.people.find((q) => q.token === m.before && !q.link);
@@ -234,6 +240,7 @@ export class Room {
       this.people.push(p);
       if (this.host < 0) this.host = p.id;
     }
+    if (String(m.v) !== this.version) this.moveTo(String(m.v), Number(m.made), now);
     if (p.link && p.link !== link) {
       const old = p.link;
       this.byLink.delete(old);
@@ -256,6 +263,20 @@ export class Room {
         p.ready = false;
         this.send(p, { t: 'resume', log: this.log.filter((e) => e.at >= have), to });
       } else this.begin(p);
+    }
+  }
+
+  /** The game was updated while people sit in the lobby. Everybody else loads the page again and finds their seat kept. */
+  private moveTo(version: string, made: number, now: number): void {
+    this.version = version;
+    this.made = made;
+    for (const p of this.people) {
+      const { link } = p;
+      if (!link) continue;
+      this.byLink.delete(link);
+      p.link = null;
+      p.seen = now;
+      this.refuse(link, 'version');
     }
   }
 
