@@ -805,6 +805,11 @@ export const TIPS = {
   levelsPerBunker: 10, // from the second bunker on, says to go on upgrading below this many levels for each of them
   /** Advise to wait for more soldiers while the army is smaller than this share of the supply limit. */
   gatherBelow: 0.6,
+  gatherUntil: 80, // later the explanations of lost fights say it better
+  /** When the first full army is about to leave: say that a corner holds, and where to fight instead. */
+  planAt: 70,
+  planUntil: 240,
+  nearlyFull: 0.9, // tips about a full army go away below this share of the supply limit
   /** An enemy crowd worth a nuke: this many visible soldiers this close together, not before `nukeFrom`. */
   nukeFrom: 60,
   nukeCrowd: 18,
@@ -833,6 +838,7 @@ export const COACH = {
   fairTrade: 0.8, // no comment on a fight that went at least this well: kills per loss
   /** A cause is named when it alone makes the losses this uneven. Even armies differ by up to 1.2 by chance. */
   clear: 1.25,
+  nukeShare: 0.35, // a nuke that killed this share of the lost soldiers is the reason
   snowball: 1.6, // soldiers that are twice as good end up with 2 ** this times as many shooting, from equal armies
   better: 12, // ...and stronger soldiers only when 10 of them fight like at least this many
   otherTeam: 0.25, // this share of the shooting, and a second team was in the fight
@@ -911,10 +917,14 @@ export const TUTORIAL = {
   squadTries: 3, // a squad that dies before its lesson is learned comes back this often
   partnerSpawn: [22, 150] as const, // the partner's squad stands here, beside the partner's bunker, until it is called...
   partnerMeet: [58, 134] as const, // ...and waits here for the last push
+  lookHint: 8, // seconds until the camera lesson points at the arrow
+  lockedSeconds: 4, // the note that the training bunker is still locked stays this long...
+  lockedNotes: 2, // ...and comes this often in the whole tutorial
   callHint: 9, // seconds without a signal until the lesson about it names another way
   partnerSquad: 14,
   partnerWait: 25, // the partner attacks by itself if the player takes longer than this
-  nukeSpot: [88, 165] as const, // enemy squad for the nuke lesson: far enough that the blast misses the player's army
+  /** The enemy squad for the nuke lesson stands on the first of these with nothing of the player's in the blast. The first is far from the army too. */
+  nukeSpots: [[88, 165], [113, 163], [88, 187], [63, 137]] as ReadonlyArray<readonly [number, number]>,
   nukeSquad: 12,
   buildSpeed: 6, // training buildings go up this many times faster
   minZoom: 9, // the camera zooms out this far at most to show the army and the next target together

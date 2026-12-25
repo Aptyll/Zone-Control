@@ -14,6 +14,7 @@ import { applyUiScale } from '../settings/uiScale';
 import { EndScreen } from '../menu/end';
 import { MatchMenu } from '../menu/match';
 import { Menu } from '../menu/menu';
+import { findMatch } from '../profile/matches';
 import { tutorialDone } from '../tutorial';
 import { OrderButtons } from './buttons';
 import { CommandCard, type Cell } from './card';
@@ -28,6 +29,8 @@ import { forgetRead } from './learned';
 import { Marks } from './marks';
 import { News, OrderPrompt, aboutBuilding, aboutPlayer, sign, type About, type NoticeKind, type Prompt } from './news';
 import { Scoreboard } from './scoreboard';
+import { Bought } from './bought';
+import { ReplayBar } from '../replay/bar';
 import { TeamHud } from '../team/hud';
 import { SIGNAL_WORDS } from '../team/signals';
 import { TipEngine, forgetTips } from './tips';
@@ -49,6 +52,7 @@ export class Hud {
   private root: HTMLElement;
   private el: Record<string, HTMLElement> = {};
   upgradesOpen = false;
+  private bought!: Bought;
   private acc = 0;
   /** Picks the advice shown during a match. A new one for every match. */
   tips!: TipEngine;
@@ -79,6 +83,8 @@ export class Hud {
   end!: EndScreen;
   board!: Scoreboard;
   team!: TeamHud;
+  /** The controls of a replay. */
+  replay!: ReplayBar;
   private icons: Record<string, HTMLCanvasElement> = {};
   private tooltip!: Tooltip;
   lobby!: Lobby;
@@ -95,6 +101,7 @@ export class Hud {
 
   playerName(i: number): string {
     const color = playerLook(this.g.world.mode).names[i];
+    if (this.g.replay) return this.g.replay.tape.names[i] ?? color;
     if (!this.g.online) return color;
     return this.lobby.personName(i) ?? (i === 0 ? FIRST_SEAT : color);
   }
@@ -109,6 +116,7 @@ export class Hud {
         <div class="res" data-tip="Minerals. Everyone gets 5 every 3 seconds. Kills and crystals pay more.">${RESOURCE_ICONS.minerals}<span id="minerals">0</span></div>
         <div class="res" data-tip="Soldiers / room for soldiers. At the limit your bunkers wait. Each bunker and supply cache adds 5.">${RESOURCE_ICONS.soldiers}<span id="supply">0/50</span></div>
       </div>
+      <div id="bought"></div>
       <div id="clockbar"><span id="clock">00:00</span></div>
       <div id="tabs"></div>
       <div id="groups"></div>
@@ -127,6 +135,7 @@ export class Hud {
       this.el[id] = document.getElementById(id)!;
     }
     this.news = new News(this.el.notices, this.el.answer, (at) => this.g.inView(at.x, at.y));
+    this.bought = new Bought(document.getElementById('bought')!);
     this.prompt = new OrderPrompt(this.el.modebar);
     this.tooltip = new Tooltip(document.getElementById('tooltip')!);
     document.getElementById('hint-close')!.addEventListener('click', () => this.tips.dismiss());
@@ -134,6 +143,7 @@ export class Hud {
     this.hover = new HoverCard(this.g, this.tooltip, this.el.hint, () => tipsSetting.value && this.g.playing && !this.g.paused && !this.g.scenario);
     this.board = new Scoreboard(this.g, r, (i) => this.playerName(i));
     this.team = new TeamHud(this.g, r);
+    this.replay = new ReplayBar(this.g, r, (i) => this.playerName(i));
     this.settings = new SettingsScreen(r, {
       onOpen: () => {
         this.tooltip.hide();
@@ -279,6 +289,13 @@ export class Hud {
     });
   }
 
+  /** Back to where the match stands in the history, or to the main menu. */
+  leaveReplay(): void {
+    const id = this.g.replay?.tape.id;
+    this.showStart();
+    if (id && findMatch(id)) this.menu.open('match', id);
+  }
+
   hideOverlay(): void {
     this.end.close();
     this.el.overlay.className = 'hidden';
@@ -330,13 +347,14 @@ export class Hud {
     this.end.reset();
     this.upgradesOpen = false;
     this.news.clear();
+    this.bought.clear();
     this.selection.reset();
     this.tips = this.newTips();
     this.towerMine = false;
     this.towerFor = 0;
     this.onSelectionChange();
     const partners = this.g.world.partners(this.g.human);
-    if (partners.length && !tipsSetting.value) this.notice(`${partners.map((p) => this.playerName(p.id)).join(' and ')} fights beside you. You see what your partner sees`, 'good', { face: aboutPlayer(partners[0].id) });
+    if (partners.length && !tipsSetting.value && !this.g.replay) this.notice(`${partners.map((p) => this.playerName(p.id)).join(' and ')} fights beside you. You see what your partner sees`, 'good', { face: aboutPlayer(partners[0].id) });
   }
 
   /** Enter presses the one big button of the menu or the results, unless Tab has picked another one. */
@@ -406,7 +424,7 @@ export class Hud {
   }
 
   private updateTips(dt: number): void {
-    const on = tipsSetting.value && !this.g.scenario?.hidesTips && !this.end.told;
+    const on = tipsSetting.value && !this.g.scenario?.hidesTips && !this.g.replay && !this.end.told;
     if (on && !this.g.paused && !this.g.intro?.showing) this.tips.update(dt, this.g.world);
     const tip = on ? this.tips.current : null;
     this.el.hint.classList.toggle('hidden', !tip);
@@ -440,6 +458,7 @@ export class Hud {
 
   /** Tells the player when their side takes or loses the tower in the middle. */
   private updateTower(dt: number): void {
+    if (this.g.replay) return;
     const mine = !!this.g.world.fog.towerHolders[this.g.human];
     this.towerFor = mine === this.towerMine ? 0 : this.towerFor + dt;
     if (this.towerFor < TOWER_SETTLED) return;
@@ -472,6 +491,11 @@ export class Hud {
   }
 
   // ------------------------------------------------------------------ command card
+
+  /** An upgrade is done. Whoever has the upgrades open sees it on its button. */
+  onUpgrade(id: string, level: number): void {
+    if (!this.upgradesOpen) this.bought.show(id, level);
+  }
 
   toggleUpgrades(): void {
     if (this.g.fallen) return;
@@ -585,11 +609,13 @@ export class Hud {
 
   update(dt: number): void {
     this.menu.update();
+    if (!this.g.replay) this.replay.update(); // takes it away, also in the menu
     this.makeRoom(dt);
     if (!this.g.playing) return;
     this.end.update(dt);
     this.news.update(keyLabel(keyFor('center')));
     if (!this.g.paused && !this.end.isOpen) this.team.frame(dt);
+    this.replay.frame(dt);
     this.marks.update();
     this.acc += dt;
     if (this.acc < 0.1) {
@@ -612,6 +638,7 @@ export class Hud {
     this.el.supply.textContent = `${sum((q) => q.supplyUsed)}/${room}`;
     this.el.supply.style.setProperty('--digits', String(String(room).length));
     this.board.update();
+    this.replay.update();
     this.match.update();
     this.team.update(since);
     this.renderConsole();

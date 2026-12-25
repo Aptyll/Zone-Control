@@ -183,7 +183,7 @@ export class FightWatch {
   }
 
   private explain(w: World, f: Fight): [Cause, string] | null {
-    if (f.byNuke >= f.lost / 2) {
+    if (f.byNuke >= f.lost * COACH.nukeShare) {
       return f.nukeOwner === this.me
         ? ['ownNuke', `Your own nuke hit ${f.byNuke} of your soldiers. It hurts everyone in the circle, so call it away from your army.`]
         : ['nuke', `${this.name(f.nukeOwner)}'s nuke killed ${f.byNuke} of your soldiers. An army that stands still in one crowd is the best target, so keep it moving or send it in two groups.`];

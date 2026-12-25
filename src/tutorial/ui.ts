@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import './tutorial.css';
-import { lessonKey } from '../settings/keys';
+import { keyFor, lessonAction, lessonKey } from '../settings/keys';
 import type { TutorialDirector } from './director';
 import { CHAPTERS } from './steps';
 import { RING_SPAWN, UNIT_STATS } from '../config';
@@ -26,7 +26,8 @@ export function renderTokens(text: string): string {
   return text.replace(/\{(\w+)\}/g, (_m, k: string) => {
     if (k === 'LMB') return mouseIcon('left');
     if (k === 'RMB') return mouseIcon('right');
-    return `<kbd class="tut-key">${lessonKey(k)}</kbd>`;
+    const action = lessonAction(k);
+    return `<kbd class="tut-key"${action ? ` data-action="${action}"` : ''}>${lessonKey(k)}</kbd>`;
   });
 }
 
@@ -124,6 +125,12 @@ export class TutorialUi {
     this.root.querySelector('.tut-skip')!.addEventListener('click', (e) => {
       (e.currentTarget as HTMLElement).blur();
       this.cb.onSkip();
+    });
+    // people who play with the mouse press the picture of a key. Not on `click`: the text may change before the button is up
+    this.card.addEventListener('pointerdown', (e) => {
+      const { action } = (e.target as Element).closest<HTMLElement>('[data-action]')?.dataset ?? {};
+      if (!action) return;
+      for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { key: keyFor(action), cancelable: true }));
     });
     this.root.querySelector('.tut-exit')!.addEventListener('click', () => this.cb.onExit());
   }

@@ -88,6 +88,8 @@ kbd.tut-key {
 .tut-mouse svg .hot { fill: var(--tut-go); }
 
 /* HUD elements a step points at. */
+.tut-card [data-action] { cursor: pointer; }
+.tut-card [data-action]:hover { background: #4b545e; }
 .tut-glow { animation: tutGlow 1.1s ease-in-out infinite; position: relative; z-index: 2; }
 @keyframes tutGlow {
   0%, 100% { box-shadow: 0 0 0 2px var(--tut-glow); }

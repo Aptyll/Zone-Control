@@ -49,6 +49,8 @@
 .sel-who b { font: 700 20px/1.1 var(--font); color: #fff; }
 .sel-who small { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 14px; color: var(--you); }
 .hp { font-variant-numeric: tabular-nums; }
+.record { font-size: 14px; color: var(--text); white-space: pre; font-variant-numeric: tabular-nums; }
+.record:empty { display: none; }
 .status { color: var(--muted); }
 .status.warn { color: var(--warn); }
 .meter { height: 4px; background: var(--seam); }

@@ -1,5 +1,5 @@
 import { SIM_HZ, STRUCT_STATS, TUTORIAL, UT } from '../config';
-import type { SimEvent } from '../sim/entities';
+import { Order, type SimEvent } from '../sim/entities';
 import type { World } from '../sim/world';
 import type { TutorialWorld } from './setup';
 import { STEPS, type StepDef } from './steps';
@@ -47,6 +47,8 @@ export interface TutorialMemory {
   squads: number;
   /** Until when to say that the training bunker is still locked, in tutorial seconds. */
   lockedUntil: number;
+  /** How often it said so. */
+  lockedNotes: number;
 }
 
 export interface StepCtx {
@@ -61,9 +63,6 @@ export interface StepCtx {
   /** True if this event kind (see Director.onEvent) happened since the step started. */
   saw(name: string): boolean;
 }
-
-/** Seconds the note about the locked training bunker stays. */
-const LOCKED_NOTE = 4;
 
 export type Phase = 'active' | 'success' | 'complete';
 
@@ -89,10 +88,11 @@ export class TutorialDirector {
   private seen = new Set<string>();
   readonly mem: TutorialMemory = {
     crystal: -1, nukeAt: null, nukeMissed: false, nukeKills: 0, blastTick: -1, lostToNuke: 0, mineralsAtFight: 0,
-    lookFrom: { x: 0, y: 0 }, partnerCalled: false, partnerSent: false, squads: 0, lockedUntil: 0,
+    lookFrom: { x: 0, y: 0 }, partnerCalled: false, partnerSent: false, squads: 0, lockedUntil: 0, lockedNotes: 0,
   };
   readonly log: StepLog[] = [];
   private started = false;
+  private lockedSaid = false;
   readonly ctx: StepCtx;
 
   constructor(readonly world: World, readonly tw: TutorialWorld, readonly host: TutorialHost, steps: StepDef[] = STEPS) {
@@ -160,7 +160,7 @@ export class TutorialDirector {
       if (!w.allied(s.owner, this.tw.human)) continue;
       if (s.built) s.hp = s.maxHp;
       // training buildings go up fast, but only while the Builder is at work
-      else if (s.progress < 0.99 && w.units.some((u) => u.alive && u.buildSite === s.id)) {
+      else if (s.progress < 0.99 && w.units.some((u) => u.alive && (u.buildSite === s.id || (u.order === Order.Repair && u.targetIsStruct && u.target === s.id)))) {
         s.progress = Math.min(0.99, s.progress + (TUTORIAL.buildSpeed - 1) / (STRUCT_STATS[s.type].buildTime * SIM_HZ));
       }
     }
@@ -168,7 +168,12 @@ export class TutorialDirector {
     if (eb && eb.alive) {
       const finalStep = this.indexOf('destroy');
       if (this.phase !== 'complete' && (finalStep < 0 || this.index < finalStep)) {
-        if (eb.hp < eb.maxHp) this.mem.lockedUntil = this.clock + LOCKED_NOTE;
+        // soldiers nearby shoot it all the time, so it says so only once in a step and a few times in all
+        if (eb.hp < eb.maxHp && !this.lockedSaid && this.mem.lockedNotes < TUTORIAL.lockedNotes) {
+          this.lockedSaid = true;
+          this.mem.lockedNotes++;
+          this.mem.lockedUntil = this.clock + TUTORIAL.lockedSeconds;
+        }
         eb.hp = eb.maxHp;
       }
     }
@@ -223,9 +228,9 @@ export class TutorialDirector {
   nudge(): string | null {
     const step = this.step;
     if (!step || this.phase !== 'active') return null;
-    if (this.clock < this.mem.lockedUntil) return 'That bunker is locked for now. You destroy it in the last step.';
     if (step.army && this.actions.has('emptyClick') && this.host.selectionHasArmy() && this.host.inputMode() === 'normal') return step.army;
-    return step.nudge?.(this.ctx) ?? null;
+    const locked = this.clock < this.mem.lockedUntil ? 'That bunker is locked for now. You destroy it in the last step.' : null;
+    return step.nudge?.(this.ctx) ?? locked;
   }
 
   private next(): void {
@@ -242,6 +247,8 @@ export class TutorialDirector {
     this.t = 0;
     this.actions.clear();
     this.seen.clear();
+    this.lockedSaid = false;
+    this.mem.lockedUntil = 0;
     this.steps[this.index].enter?.(this.ctx);
   }
 }

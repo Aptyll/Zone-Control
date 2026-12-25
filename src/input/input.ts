@@ -424,8 +424,12 @@ export class Input {
       if (action === 'mute') g.hud.toggleMute();
       return;
     }
-    if (group) return this.group(action, e);
     if (spot) return this.spot(action, e);
+    if (g.replay && action !== 'board' && action !== 'mute' && !OPENS_MENU.has(key)) {
+      if (action === 'center') g.hud?.replay.toggle(); // there is nobody to command, so the other keys do nothing
+      return;
+    }
+    if (group) return this.group(action, e);
     switch (action) {
       case 'center':
         if (!g.hud?.answerCall()) g.centerOnSelection(this.taps(action, CONTROLS.stepOn, e));

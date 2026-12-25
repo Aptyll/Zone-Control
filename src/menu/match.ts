@@ -135,6 +135,7 @@ export class MatchMenu {
       return `<h2>${title}</h2><p>${text}</p>
         <div class="match-ask"><button data-do="${view}-now" class="ghost-btn">${yes}</button><button data-do="back" class="ghost-btn">Keep playing</button></div>`;
     }
+    if (game.replay) return this.replayMenu();
     const row = (id: string, pic: IconName | 'minerals', label: string, extra = '') =>
       `<button data-do="${id}" class="match-row">${pic === 'minerals' ? RESOURCE_ICONS.minerals : icon(pic)}<span>${label}</span>${extra}</button>`;
     const partner = (id: number) => escapeHtml(game.playerName(id));
@@ -154,6 +155,17 @@ export class MatchMenu {
         ${row('sound', muted ? 'muted' : 'sound', muted ? 'Sound off' : 'Sound on')}
         ${canFullscreen() ? row('fullscreen', 'fullscreen', isFullscreen() ? 'Leave fullscreen' : 'Fullscreen') : ''}
       </div>`;
+  }
+
+  /** Over a replay there is less to choose. */
+  private replayMenu(): string {
+    const muted = !!this.game.audio?.muted;
+    const row = (id: string, pic: IconName, text: string) => `<button data-do="${id}" class="match-row">${icon(pic)}<span>${text}</span></button>`;
+    return `<h2>Replay</h2><p>${MODE_TEXT[this.game.world.mode][0]}<span class="match-time">${fmtTime(this.game.world.time)}</span></p>
+      <button data-do="back" class="big-btn">Keep watching</button>
+      ${row('settings', 'settings', 'Settings')}${row('leave', 'leave', 'Leave the replay')}
+      <div class="match-quick">${row('sound', muted ? 'muted' : 'sound', muted ? 'Sound off' : 'Sound on')}
+        ${canFullscreen() ? row('fullscreen', 'fullscreen', isFullscreen() ? 'Leave fullscreen' : 'Fullscreen') : ''}</div>`;
   }
 
   private press(what: string): void {
@@ -188,7 +200,8 @@ export class MatchMenu {
   }
 
   private leave(): void {
-    if (this.game.online) this.game.hud!.lobby.leave();
+    if (this.game.replay) this.game.hud!.leaveReplay();
+    else if (this.game.online) this.game.hud!.lobby.leave();
     else this.game.hud!.showStart();
   }
 

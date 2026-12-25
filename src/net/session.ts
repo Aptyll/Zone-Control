@@ -46,6 +46,8 @@ export class OnlineMatch {
   /** The last tick we may simulate. */
   horizon = 0;
   private orders = new Map<number, Order[]>();
+  /** Every order that has taken effect, to watch the match again later. */
+  readonly played: Array<readonly [tick: number, order: Order]> = [];
   /** Part of the next tick that has already passed. */
   private part = 0;
   /** How many ticks we like to stay behind the server, so a late message does not freeze the picture. */
@@ -139,6 +141,7 @@ export class OnlineMatch {
   private step(): void {
     const orders = this.orders.get(this.tick);
     this.orders.delete(this.tick);
+    for (const o of orders ?? []) this.played.push([this.tick, o]);
     this.sim.step(orders);
     if (this.tick % CHECK_TICKS === 0) this.sum = [this.tick, this.sim.world.checksum()];
   }

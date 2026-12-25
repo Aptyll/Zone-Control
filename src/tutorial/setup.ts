@@ -172,9 +172,15 @@ export function placeCrystal(w: World, human = 0): number {
   return (w.crystals.find((c) => c.x === x && c.y === y) ?? w.addCrystal(0, x, y)).id;
 }
 
+/** Where the nuke lesson happens: the first spot whose blast misses everything the player built. */
+export function nukeSpot(w: World, human: number): readonly [number, number] {
+  const free = ([x, y]: readonly [number, number]) =>
+    !w.structures.some((s) => s.alive && w.allied(s.owner, human) && Math.hypot(s.x - x, s.y - y) < NUKE.radius + s.half);
+  return TUTORIAL.nukeSpots.find(free) ?? TUTORIAL.nukeSpots[0];
+}
+
 /** A tight enemy squad that just stands there, in plain sight: the target of the nuke lesson. */
-export function spawnNukeSquad(w: World, tw: TutorialWorld): void {
-  const [sx, sy] = TUTORIAL.nukeSpot;
+export function spawnNukeSquad(w: World, tw: TutorialWorld, sx: number, sy: number): void {
   const ids: number[] = [];
   for (let i = 0; i < TUTORIAL.nukeSquad; i++) {
     const u = w.spawnUnit(ENEMY, UT.Trooper, sx + ((i % 4) - 1.5) * 2.2, sy + (Math.floor(i / 4) - 1) * 2.2);
@@ -185,5 +191,13 @@ export function spawnNukeSquad(w: World, tw: TutorialWorld): void {
 }
 
 export function builderBusy(w: World, player: number): boolean {
-  return w.units.some((u) => u.alive && u.owner === player && u.type === UT.Builder && u.order === Order.Build);
+  return w.units.some((u) => u.alive && u.owner === player && u.type === UT.Builder && (u.order === Order.Build || u.order === Order.Repair));
+}
+
+/** Sends the Builder back to a bunker it left half built, which happens easily with a right-click too many. */
+export function finishBunker(w: World, tw: TutorialWorld): void {
+  const site = bunkersOf(w, tw.human).find((s) => !s.built);
+  if (!site || builderBusy(w, tw.human)) return;
+  const builder = w.units.find((u) => u.alive && u.owner === tw.human && u.type === UT.Builder);
+  if (builder) w.issue({ t: 'repair', player: tw.human, builder: builder.id, struct: site.id });
 }

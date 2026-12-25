@@ -10,6 +10,8 @@ import { matchLesson } from '../ui/coach';
 import { escapeHtml, fmtTime } from '../ui/format';
 import { LEVEL_TEXT, MODE_TEXT, play } from './home';
 import { mountParts } from './pages';
+import { version } from '../net/session';
+import { icon } from '../ui/icons';
 import { standings } from './standings';
 
 const SECONDS = {
@@ -149,6 +151,7 @@ export class EndScreen {
   /** Every frame. */
   update(dt: number): void {
     const { game } = this;
+    if (game.replay) return;
     if (game.teamOut && !this.told) game.hud!.showEnd(game.world.winner);
     if (!this.isOpen) return;
     this.seconds += dt;
@@ -239,6 +242,7 @@ export class EndScreen {
         ${this.table()}`,
       actions: online ? hud.lobby.endButtons(over) : `<button id="again-btn" class="big-btn">Play again</button>
         ${harder ? `<button id="harder-btn" class="ghost-btn" data-tip="${lesson.advice || LEVEL_TEXT[harder][1]}">Try ${LEVEL_TEXT[harder][0]}</button>` : ''}
+        ${over && game.tape ? `<button id="replay-btn" class="ghost-btn" data-tip="See the whole match again, with everything the fog was hiding">${icon('play')}Watch the replay</button>` : ''}
         ${over ? '' : '<button id="watch-btn" class="ghost-btn">Keep watching</button>'}
         <button id="menu-btn" class="ghost-btn">Main menu</button>`,
       mount: (el) => {
@@ -257,6 +261,10 @@ export class EndScreen {
         on('again-btn', () => game.restart({}));
         on('harder-btn', () => play(game, w.mode, harder!));
         on('watch-btn', () => hud.hideOverlay());
+        on('replay-btn', () => {
+          game.recorder?.update(); // so that leaving the replay leads to this match in the history
+          game.startReplay(game.tape!.tape(game.recorder?.id ?? '', version, w.players.map(() => null)));
+        });
         on('menu-btn', () => hud.showStart());
         return stop;
       },
