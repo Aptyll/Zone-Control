@@ -1,91 +1,147 @@
-// Walks through the collection in a real browser: a new player, their first crates, skins and pictures, and wearing them in a match.
-// Usage: NODE_PATH=$(npm root -g) node tools/collection-e2e.cjs [url] [screenshotDir]   (env: W, H, RENDERER=three)
+// Walks through the collection in a real browser: a new player, the crate for the tutorial, skins and pictures, wearing
+// them in a match, and the level bar after it.
+// Usage: NODE_PATH=$(npm root -g) node tools/collection-e2e.cjs [url] [screenshotDir]
+//   env: W, H, RENDERER=three (slow without a graphics card), PARTS=new,tutorial,crates,match to walk only some of them,
+//   which can run at the same time as the others
 const { chromium } = require('playwright');
 (async () => {
   const url = process.argv[2] || 'http://localhost:5173/';
   const dir = process.argv[3];
-  const { W = 1280, H = 720, RENDERER = '2d' } = process.env;
+  const { W = 1280, H = 720, RENDERER = '2d', PARTS } = process.env;
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const errors = [];
   let failed = 0;
+  let page;
   const check = (name, ok, s) => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok || s === undefined ? '' : ' ' + JSON.stringify(s)}`); };
-  /** Opens the collection for a player with these points. */
-  const visit = async (points) => {
-    const page = await (await browser.newContext({ viewport: { width: +W, height: +H } })).newPage();
+  /** Opens the game for a player with this collection. */
+  const start = async (collection) => {
+    page = await (await browser.newContext({ viewport: { width: +W, height: +H } })).newPage();
     page.setDefaultTimeout(60000);
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     await page.route('**/seed', (r) => r.fulfill({ contentType: 'text/html', body: '' }));
     await page.goto(`${url}seed`);
-    await page.evaluate((p) => localStorage.setItem('zc-collection', JSON.stringify({ points: p })), points);
+    await page.evaluate((c) => localStorage.setItem('zc-collection', JSON.stringify(c)), collection);
     await page.goto(`${url}?renderer=${RENDERER}`);
     await page.waitForFunction(() => window.game?.hud.menu.isOpen);
-    await page.click('nav [data-page="collection"]');
-    return page;
   };
-  const shot = async (page, n) => { if (dir) { await page.waitForTimeout(400); await page.screenshot({ path: `${dir}/${n}.png` }); } };
-  const text = (page, sel) => page.locator(sel).first().innerText();
-  const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('zc-collection')));
+  const shot = async (n) => { if (dir) { await page.waitForTimeout(400); await page.screenshot({ path: `${dir}/${n}.png` }); } };
+  const text = (sel) => page.locator(sel).first().innerText();
+  const seen = (sel) => page.locator(sel).first().isVisible();
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('zc-collection')));
+  const tab = '[data-page="collection"]';
+  const crateReady = () => page.locator('.crate-layer.ready:not(.done)').waitFor();
 
-  // ---------------------------------------------------------------- somebody who has not played yet
-  let page = await visit(0);
-  check('a new player reads how to get crates', /Play matches/.test(await text(page, '.coll-level')) && !(await page.locator('.coll-level .big-btn').count()));
-  check('and has the standard look and the first pictures', (await text(page, '.coll-kind small')) === '1 of 21' && /6 of 6/.test(await page.locator('.coll-kind').last().innerText()));
-  await page.locator('.coll-grid .locked').first().click();
-  check('a locked skin can be looked at, but is not worn', /Not yours yet/.test(await text(page, '.coll-name')) && !(await saved(page)).chosen?.['skin.trooper']);
-  await shot(page, '1-locked');
-  await page.context().close();
+  const parts = {
+    async new() {
+      await start({ points: 0 });
+      await page.click(`nav ${tab}`);
+      check('a new player reads how to get crates', /Play matches/.test(await text('.coll-level')) && !(await seen('.coll-level .big-btn')));
+      check('and has the standard look and the first pictures', (await text('.coll-kind small')) === '1 of 21' && /6 of 30/.test(await page.locator('.coll-kind').last().innerText()));
+      await page.locator('.coll-grid .locked').first().click();
+      check('a locked skin can be looked at, but is not worn', /Not yours yet/.test(await text('.coll-name')) && !(await saved()).chosen?.['skin.trooper']);
+      await shot('new-locked');
+    },
 
-  // ---------------------------------------------------------------- two crates
-  page = await visit(260);
-  check('two crates are waiting', /2 crates/.test(await text(page, '.coll-level')) && (await page.locator('nav [data-page="collection"] i').count()) === 1);
-  await page.click('.coll-level .big-btn');
-  await page.locator('.crate-layer.ready').waitFor();
-  const names = await page.locator('.crate-item b').allInnerTexts();
-  check('the first crate has a Trooper, a Raider and a Brute', names.length === 3 && ['Trooper', 'Raider', 'Brute'].every((u) => names.some((n) => n.endsWith(u))), names);
-  await shot(page, '2-choose');
-  await page.click('.crate-later');
-  await page.click('.coll-level .big-btn');
-  await page.locator('.crate-layer.ready').waitFor();
-  check('putting it off keeps the same three', (await page.locator('.crate-item b').allInnerTexts()).join() === names.join());
-  await page.locator('.crate-item', { hasText: 'Trooper' }).click();
-  const trooper = names.find((n) => n.endsWith('Trooper'));
-  check('the kept one is worn at once', (await text(page, '.crate-kept h2')) === trooper && /Troopers wear it now/.test(await text(page, '.crate-worn')) && !!(await saved(page)).chosen['skin.trooper'], await text(page, '.crate-kept'));
-  await shot(page, '3-kept');
-  await page.click('.crate-worn button');
-  check('the old look can come back', !(await saved(page)).chosen['skin.trooper'] && /Wear it/.test(await text(page, '.crate-worn button')));
-  await page.click('.crate-worn button');
-  await page.click('.crate-kept .big-btn');
-  await page.locator('.crate-layer.ready:not(.done)').waitFor();
-  check('the next crate has something else', !(await page.locator('.crate-item b').allInnerTexts()).includes(trooper));
-  await page.locator('.crate-item', { hasNotText: 'Trooper' }).first().focus();
-  await page.keyboard.press('Enter');
-  check('the keyboard works, and there are no more crates', (await text(page, '.crate-kept .big-btn')) === 'Done');
-  await page.keyboard.press('Enter');
-  const mine = await page.locator('.coll-grid button:not(.locked) b').allInnerTexts();
-  check('the page shows the new item, and the mark on the tab is gone', !(await page.locator('.crate-layer').count()) && mine.length === 2 && !(await page.locator('nav [data-page="collection"] i').count()), mine);
+    async tutorial() {
+      await start({ points: 0 });
+      await page.click('#tut-btn');
+      await page.locator('.tut-skip').waitFor();
+      while (!(await seen('.end-card'))) await page.evaluate(() => document.querySelector('.tut-skip').click());
+      await shot('tutorial-end');
+      await page.click('.tut-parts .ghost-btn');
+      await crateReady();
+      await page.locator('.crate-item', { hasText: 'Trooper' }).click();
+      await page.click('.crate-kept .big-btn');
+      check('the tutorial gives a crate, and its last card is still there after it', (await seen('.end-card #real-btn')) && !(await seen('.crate-offer')));
+      await page.click('.end-card #menu-btn');
+      await page.locator('#start-btn').waitFor();
+      check('the first page does not offer it again', !(await seen('.crate-offer')) && (await saved()).points === 100, await saved());
+    },
 
-  // ---------------------------------------------------------------- changing what is worn
-  await page.locator('.coll-kind', { hasText: 'Trooper' }).click();
-  const marked = await text(page, '.coll-grid [aria-checked="true"] b');
-  check('the worn skin is marked', trooper === `${marked} Trooper`, [marked, trooper]);
-  await page.locator('.coll-grid button', { hasText: 'Standard' }).click();
-  check('one click goes back to the standard look', /Standard Trooper/.test(await text(page, '.coll-name')) && !(await saved(page)).chosen['skin.trooper']);
-  await page.locator('.coll-grid button:not(.locked)').nth(1).click();
-  await page.locator('.coll-kind', { hasText: 'Pictures' }).click();
-  await page.locator('.coll-grid button', { hasText: 'Sniper' }).click();
-  check('a picture is chosen the same way, and shows in the corner', (await saved(page)).chosen.picture === 'pic.sniper' && /sniper/.test(await page.locator('.menu-player img').getAttribute('src')));
-  await shot(page, '4-pictures');
+    async crates() {
+      await start({ points: 260 });
+      await page.click(`nav ${tab}`);
+      check('two crates are waiting', /2 crates/.test(await text('.coll-level')) && (await page.locator(`nav ${tab} i`).count()) === 1);
+      await page.click('.coll-level .big-btn');
+      await crateReady();
+      const names = await page.locator('.crate-item b').allInnerTexts();
+      check('the first crate has a Trooper, a Raider and a Brute', names.length === 3 && ['Trooper', 'Raider', 'Brute'].every((u) => names.some((n) => n.endsWith(u))), names);
+      await shot('crates-choose');
+      await page.click('.crate-later');
+      await page.click('.coll-level .big-btn');
+      await crateReady();
+      check('putting it off keeps the same three', (await page.locator('.crate-item b').allInnerTexts()).join() === names.join());
+      await page.locator('.crate-item', { hasText: 'Trooper' }).click();
+      const trooper = names.find((n) => n.endsWith('Trooper'));
+      check('the kept one is worn at once', (await text('.crate-kept h2')) === trooper && /Troopers wear it now/.test(await text('.crate-worn')) && !!(await saved()).chosen['skin.trooper'], await text('.crate-kept'));
+      await shot('crates-kept');
+      await page.click('.crate-worn button');
+      check('the old look can come back', !(await saved()).chosen['skin.trooper'] && /Wear it/.test(await text('.crate-worn button')));
+      await page.click('.crate-worn button');
+      await page.click('.crate-kept .big-btn');
+      await crateReady();
+      check('the next crate has something else', !(await page.locator('.crate-item b').allInnerTexts()).includes(trooper));
+      await page.locator('.crate-item', { hasNotText: /Trooper|picture/ }).first().focus();
+      await page.keyboard.press('Enter');
+      check('the keyboard works, and there are no more crates', (await text('.crate-kept .big-btn')) === 'Done');
+      await page.keyboard.press('Enter');
+      const mine = await page.locator('.coll-grid button:not(.locked) b').allInnerTexts();
+      check('the page shows the new item, and the mark on the tab is gone', !(await seen('.crate-layer')) && mine.length === 2 && !(await page.locator(`nav ${tab} i`).count()), mine);
 
-  // ---------------------------------------------------------------- the match
-  await page.click('nav [data-page="home"]');
-  if (await page.locator('#skip-btn').isVisible()) await page.click('#skip-btn');
-  await page.click('#start-btn');
-  await page.waitForFunction(() => window.game.playing && !window.game.waiting);
-  const worn = await page.evaluate(() => { const on = window.game.view.models?.wardrobe; return on ? [on.row(0, 0) > 0, on.row(1, 0), on.row(2, 0)] : null; });
-  check('the soldiers of a match wear it, those of the others do not', RENDERER === '2d' ? worn === null : worn.join() === 'true,0,0', worn);
-  await shot(page, '5-match');
+      await page.locator('.coll-kind', { hasText: 'Trooper' }).click();
+      const marked = await text('.coll-grid [aria-checked="true"] b');
+      check('the worn skin is marked', trooper === `${marked} Trooper`, [marked, trooper]);
+      await page.locator('.coll-grid button', { hasText: 'Standard' }).click();
+      check('one click goes back to the standard look', /Standard Trooper/.test(await text('.coll-name')) && !(await saved()).chosen['skin.trooper']);
+      await page.locator('.coll-kind', { hasText: 'Pictures' }).click();
+      await page.locator('.coll-grid button', { hasText: 'Sniper' }).click();
+      check('a picture is chosen the same way, and shows in the corner', (await saved()).chosen.picture === 'pic.sniper' && /sniper/.test(await page.locator('.menu-player img').getAttribute('src')));
+      await shot('crates-pictures');
+      await page.locator('.coll-grid button', { hasText: 'Dragon' }).click();
+      check('a picture for a milestone says how to get it', /Win on Hard to get it/.test(await text('.coll-name')) && (await saved()).chosen.picture === 'pic.sniper', await text('.coll-name'));
+      await shot('crates-milestone');
+    },
 
+    async match() {
+      await start({ points: 330, opened: 2, owned: { 'trooper.frost': 1 }, chosen: { 'skin.trooper': 'trooper.frost' } });
+      await page.click('#skip-btn');
+      await page.click('#start-btn');
+      await page.waitForFunction(() => window.game.playing && !window.game.waiting);
+      const worn = await page.evaluate(() => { const on = window.game.view.models?.wardrobe; return on ? [on.row(0, 0) > 0, on.row(1, 0), on.row(2, 0)] : null; });
+      check('the soldiers of a match wear it, those of the others do not', RENDERER === '2d' ? worn === null : worn.join() === 'true,0,0', worn);
+      await shot('match-start');
+      await page.evaluate(() => {
+        const w = window.game.world;
+        for (let i = 0; i < 20 * 60 * 3; i++) w.step();
+        for (const s of w.structures) if (s.alive && s.type === 0 && !w.allied(s.owner, 0)) w.destroyStruct(s, 0);
+      });
+      await page.locator('.end-level .ghost-btn').waitFor();
+      const level = await text('.end-level');
+      check('winning fills the bar to the next level, and that brings a crate', /Level 4/.test(level) && /\+2\d for playing, \+100 for winning/.test(level) && /Open crate/.test(level), level);
+      const eagle = page.locator('.end-pictures button', { hasText: 'Eagle' });
+      await eagle.click();
+      check('the first victory brings a picture, and one click uses it', (await eagle.getAttribute('aria-pressed')) === 'true' && (await saved()).chosen.picture === 'pic.eagle', await text('.end-pictures'));
+      await shot('match-end');
+      await page.click('.end-level .ghost-btn');
+      await crateReady();
+      await page.keyboard.press('Escape');
+      check('Esc goes back to the result, and the crate still waits', (await seen('#again-btn')) && !(await seen('.crate-layer')) && (await seen('.end-level .ghost-btn')));
+      await page.click('.end-level .ghost-btn');
+      await crateReady();
+      await page.locator('.crate-item').first().click();
+      await page.click('.crate-kept .big-btn');
+      check('after opening it the button is gone', (await seen('.end-level')) && !(await seen('.end-level .ghost-btn')));
+      await page.click('#again-btn');
+      await page.waitForFunction(() => window.game.playing && window.game.world.winner < 0);
+      check('and the next match starts', !(await seen('.end-level')));
+    },
+  };
+
+  for (const name of PARTS ? PARTS.split(',') : Object.keys(parts)) {
+    await parts[name]();
+    await page.context().close();
+  }
   check('no errors in the console', errors.length === 0, errors.slice(0, 5));
   await browser.close();
   console.log(failed ? `${failed} failed` : 'all passed');

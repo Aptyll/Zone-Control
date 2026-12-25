@@ -5,7 +5,9 @@
 #settings { position: absolute; inset: 0; z-index: 30; }
 /* in the main menu, below its top bar */
 #menu:not([hidden]) ~ #settings { top: var(--bar); }
-#hud:has(> #settings) > :is(#match-menu, #hint) { visibility: hidden; }
+/* in a match: gone is what the drawer would cut through, and the news moves over */
+#hud:has(> #settings) > :is(#match-menu, #low, #tabs, #groups, #selpanel) { visibility: hidden; }
+#hud:has(> #settings) > #notices { left: 720px; }
 .set-card {
   width: min(700px, 100cqw); height: 100%; display: flex; flex-direction: column; animation: setIn 0.16s ease-out;
   background: var(--plate); border-right: 1px solid var(--seam); box-shadow: inset -1px 0 0 var(--line), 0 0 60px rgba(0, 0, 0, 0.6);
@@ -26,7 +28,7 @@
 .set-undo:hover { background: var(--key-hover); }
 .set-undo[hidden] { display: none; }
 .set-undo .icon { width: 16px; height: 16px; stroke-width: 2.2; }
-.set-label small { display: block; color: var(--muted); font: 500 15px/1.3 var(--font); margin-top: 2px; }
+.set-label small { display: block; color: var(--muted); font: 500 15px/1.3 var(--font); margin-top: 2px; text-wrap: balance; }
 .set-card footer { display: flex; align-items: center; justify-content: space-between; margin: 0 1px; padding: 11px 22px 13px 25px; box-shadow: inset 0 1px 0 var(--line); }
 .set-card .set-done { margin: 0; padding: 8px 40px; font-size: 20px; }
 .set-reset { border: 0; background: none; padding: 6px 0; color: var(--muted); font: 600 16px var(--font); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

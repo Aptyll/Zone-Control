@@ -114,8 +114,8 @@ class CrateLayer {
       const b = this.buttons[i];
       b.classList.toggle('here', p.way >= 1);
       const [left, right] = [at(p.x - p.half, 0, C.tiles).x / k, at(p.x + p.half, 0, C.tiles).x / k];
-      const top = at(p.x, HEAD, C.tiles).y / k;
-      b.style.cssText = `left:${left.toFixed(1)}px;top:${top.toFixed(1)}px;width:${(right - left).toFixed(1)}px;--front:${(front - top).toFixed(1)}px`;
+      const [top, floor] = [at(p.x, HEAD, C.tiles).y / k, at(p.x, 0, C.tiles).y / k];
+      b.style.cssText = `left:${left.toFixed(1)}px;top:${top.toFixed(1)}px;width:${(right - left).toFixed(1)}px;--floor:${(floor - top).toFixed(1)}px;--front:${(front - top).toFixed(1)}px`;
     });
     this.host.classList.toggle('ready', show.settled);
   }

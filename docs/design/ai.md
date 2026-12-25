@@ -129,16 +129,18 @@ Its own bunker comes first when that is in real trouble. It answers every reques
 
 Nobody has to know about signals to get its help. When at least `joinFrom` soldiers and `joinShare` of the person's army go to an enemy bunker, it says that it is on the way and goes along. When they leave, it leaves too, except when it is there and winning: then it finishes the bunker. A signal always goes before what it guesses, and it does not leave an attack of its own in the middle of the fight.
 
-An attack together can fail. Once it has lost a good part of its army and the enemies near the target are clearly stronger (`lostArmy`, `lostFight`), it says that it falls back, saves the rest, and does not go along again for `restAfter` seconds unless asked. This is judged where the fight is. The rule under [Retreat with hysteresis](#retreat-with-hysteresis) looks around the middle of the whole army, which new soldiers at home pull away from the front.
+An attack together can fail. Once it has lost a good part of its army and the enemies near the target are clearly stronger (`lostArmy`, `lostFight`), it says that it falls back, saves the rest, and does not go along again for `restAfter` seconds unless asked. The same goes when its army dies at once, to a nuke for example, or when it runs by its own rule. With fewer than `minArmy` soldiers it only comes when asked. Before that, it turned around with six soldiers a few seconds after it had said "Pull back". This is judged where the fight is. The rule under [Retreat with hysteresis](#retreat-with-hysteresis) looks around the middle of the whole army, which new soldiers at home pull away from the front.
 
-Measured on 2026-12-25 with scripted matches: a person's army attacks the nearest enemy bunker at minute 5, twelve seeds each on Easy and Normal. How often the bunker fell within three game minutes:
+**[Measured]** 2026-12-25, `tools/beginner.ts` (a scripted beginner who sends everyone at the nearest enemy bunker whenever the army is full), 2v2v2v2, seeds 1 to 8, up to 25 game minutes. "Only its own plans" is the same partner with `--set AI_PARTNER.joinFrom=9999`; it still helps in fights nearby.
 
-| | With a signal | Without |
-| --- | --- | --- |
-| Only answers signals | 15 of 24 | 0 of 24 |
-| Also goes along by itself | 16 of 24 | 12 of 24 |
+| | | Matches won by 25:00 | Enemy bunkers that fell in the player's attacks | Partner there in these attacks | Partner there when the player's bunkers were attacked |
+| --- | --- | --- | --- | --- | --- |
+| Easy | Goes along | 7 of 8 | 118 | 197 of 234 | 15 of 15 |
+| | Only its own plans | 5 of 8 | 116 | 201 of 286 | 18 of 23 |
+| Normal | Goes along | 1 of 8 | 31 | 210 of 272 | 104 of 119 |
+| | Only its own plans | 0 of 8 | 15 | 221 of 282 | 91 of 96 |
 
-A script is not a person, so treat this as "it comes in time now", not as a win rate.
+A script is not a person, and eight matches are few: this says that going along helps and that the partner is nearly always there, not how often a person wins.
 
 ### Retreat with hysteresis
 

@@ -1,5 +1,5 @@
 import './controls.css';
-import { ACTIONS, actionFor, keyFor, keyLabel, onKeysChange, withKeys, type Place } from '../settings/keys';
+import { ACTIONS, ALT, actionFor, keyFor, keyLabel, onKeysChange, withKeys, type Place } from '../settings/keys';
 import { keyAt, onLayoutChange } from '../settings/layout';
 
 /** What is selected decides what most keys do, so the picture shows one of these at a time. */
@@ -14,14 +14,14 @@ const LAYERS: Record<Selected, { name: string; places: Place[]; left: string; ri
 
 /** Keys that always do the same thing and cannot be changed. */
 const FIXED: Record<string, [name: string, does: string]> = {
-  Escape: ['Esc', 'Menu'], CapsLock: ['', ''], ShiftLeft: ['Shift', 'Plan more steps'], ControlLeft: ['Ctrl', 'Make a group'], AltLeft: ['Alt', 'Show partner'],
+  Escape: ['Esc', 'Menu'], CapsLock: ['', ''], ShiftLeft: ['Shift', 'Plan more steps'], ControlLeft: ['Ctrl', 'Make a group'], AltLeft: [ALT, 'Show partner'],
 };
 
 /** The keyboard from the left: the place of each key, and how wide it is where that is not 1. The last ones only end the picture. */
 type Cap = [code: string, width?: number];
 const letters = (s: string): Cap[] => [...s].map((c) => [`Key${c}`]);
 const BLOCK: Cap[][] = [
-  [['Escape'], ...[...'1234567890'].map((d): Cap => [`Digit${d}`]), ['Minus']],
+  [['Escape'], ...[...'1234567890'].map((d): Cap => [`Digit${d}`]), ['Backspace']],
   [['Tab', 1.5], ...letters('QWERTYUIOP'), ['BracketLeft', 0.5]],
   [['CapsLock', 1.75], ...letters('ASDFGHJKL'), ['Semicolon'], ['Quote', 0.25]],
   [['ShiftLeft', 2.25], ...letters('ZXCVBNM'), ['Comma'], ['Period'], ['Slash', 0.75]],
@@ -35,7 +35,7 @@ const MORE: Array<[keys: string, does: string]> = [
   ['<b>Double-click</b>', 'Everyone of that kind in view'],
   ['<b>Right-click</b> your bunker', 'Go inside and shoot from there'],
   ['<b>Window edge</b>, small map', 'Move the camera'],
-  ['<kbd>Alt</kbd> and a click', 'Show your partner where'],
+  [`<kbd>${ALT}</kbd> and a click`, 'Show your partner where'],
 ];
 
 const MOUSE = `<svg viewBox="0 0 76 112" aria-hidden="true"><path class="kb-left" d="M36 3H30Q4 3 4 34v14h32z"/><path class="kb-right" d="M40 3h6q26 0 26 31v14H40z"/>
@@ -74,7 +74,7 @@ export function mountControls(host: HTMLElement, first: Selected = 'army'): () =
         <div class="kb-block">${BLOCK.map((r) => `<div class="kb-row">${r.map(cap).join('')}</div>`).join('')}</div>
         <div class="kb-side">${SIDE.map((code) => cap([code])).join('')}</div>
       </div>
-      ${elsewhere.length ? `<p class="kb-else">${elsewhere.map((a) => `${withKeys(`{${a.id}}`)} ${escape(a.short ?? a.label)}`).join('')}</p>` : ''}
+      ${elsewhere.length ? `<p class="kb-else">${elsewhere.map((a) => `${withKeys(`{${a.id}}`)}<span>${escape(a.short ?? a.label)}</span>`).join('')}</p>` : ''}
       <div class="kb-more">
         <div class="kb-mouse"><p><b>Left button</b>${l.left}</p>${MOUSE}<p><b>Right button</b>${l.right}</p><p class="kb-roll"><b>Wheel</b>Zoom. Press it to drag the map</p></div>
         <div class="kb-combos">${MORE.map(([keys, does]) => `<p><span>${withKeys(keys)}</span>${does}</p>`).join('')}</div>

@@ -71,7 +71,7 @@ What to keep when changing them:
 
 27 things that a player does for the first time, does well, or does often: finish the tutorial, win on Hard, come back from the last bunker, kill 100,000 enemies. What there is stands in `milestones.ts`, the numbers in `MILESTONES` in `src/config.ts`, and what a player has in `reached.ts`.
 
-- **They bring a medal and nothing else.** No points and no items, so there is one way to earn things ([collection.md](collection.md)) and nobody has to play for a goal they do not enjoy. The collection may tie a picture to one.
+- **They bring a medal, and nine of them a profile picture** ([collection.md](collection.md#items) has the list). No points and no crates, so nobody has to play for a goal they do not enjoy to get skins. The page shows the picture beside every milestone that still has one to give.
 - **Never in the way of a match.** They show up on the end screen (the three best ones of the match) and on the profile, never while playing. The first one sits on the last card of the tutorial, because the landing page sends new players there first.
 - **"First steps" is for new players.** It names the parts of the game that beginners miss, such as a second bunker, the nuke and the Howitzer, without a lesson.
 - **Ids are for good.** They are saved in browsers and named by the collection. A test holds the list. Names, texts and numbers can change, and whoever has reached one keeps it.

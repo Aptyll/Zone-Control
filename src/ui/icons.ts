@@ -27,6 +27,8 @@ const ICONS = {
   depot: '<path d="M4 5h4.2v14H4zM9.9 5h4.2v14H9.9zM15.8 5H20v14h-4.2z"/>',
   sensor: '<path d="M12 21v-8M8 21h8M8.5 9.5a5 5 0 0 1 7 0M5.5 6.5a9.2 9.2 0 0 1 13 0"/><circle class="f" cx="12" cy="12.5" r="1.2"/>',
   shieldTower: '<path d="M6.5 16.5a5.5 5.5 0 0 1 11 0zM2.5 20.5h19M4 20.5v-6.5l3.5-6 1.6 1.4M20 20.5v-6.5l-3.5-6-1.6 1.4"/>',
+  /** The star on the roof of the watchtower (STAR in render/symbols.ts). */
+  tower: '<path class="f" d="M12 1.5l2.4 8.1L22.5 12l-8.1 2.4L12 22.5l-2.4-8.1L1.5 12l8.1-2.4z"/>',
   turret: '<circle cx="9.5" cy="14.5" r="5"/><path d="M11.5 9.8L18 3.5M14.2 12.5l6.5-6.3"/>',
   builder: '<path d="M3 17.5h18M5.5 17.5V16a6.5 6.5 0 0 1 13 0v1.5M10 9.8V6h4v3.8"/>',
   addBuilder: '<path d="M2.5 19.5h14M4.5 19.5V18a5 5 0 0 1 10 0v1.5M8 13.3V10h3v3.3M18.5 4v7M15 7.5h7"/>',
@@ -55,6 +57,8 @@ const ICONS = {
   splash: '<circle class="f" cx="12" cy="12" r="2.2"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="9" stroke-dasharray="3.5 3.57"/>',
   // a mouse with its right button lit
   rightClick: '<rect x="5.5" y="2.5" width="13" height="19" rx="6.5"/><path d="M12 2.5V10M5.5 10h13"/><path class="f" d="M12 2.5a6.5 6.5 0 0 1 6.5 6.5v1H12z"/>',
+  // a crate of the collection, with its sign on the front
+  crate: '<path d="M4 8h16v12H4zM4 8l2.5-3.5h11L20 8"/><path class="f" d="M12 11l3 3-3 3-3-3z"/>',
   // small signs in the corner of an order
   lock: '<path d="M7 10.5V8a5 5 0 0 1 10 0v2.5"/><path class="f" d="M5 10.5h14v10H5z"/>',
   repeat: '<path d="M5 11.5a7 7 0 0 1 12.2-4.2l2.3 2.2M19 12.5a7 7 0 0 1-12.2 4.2l-2.3-2.2M19.5 4.5v5h-5M4.5 19.5v-5h5"/>',

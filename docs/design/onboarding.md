@@ -60,13 +60,26 @@ Built in `src/menu/` ([menus.md](menus.md)).
 | Another nuke (`buynuke`) | The first one is used, and there are enough minerals | It is bought |
 | Esc opens the menu | 0:40, when nothing else needs saying | The menu was opened |
 
-**Why did I lose those soldiers?** (`FightWatch` in `src/ui/coach.ts`, numbers in `COACH`.) After a fight that went badly, one sentence names the most likely reason: a nuke, your own nuke, walking instead of attacking, outnumbered (with both counts), fighting beside an enemy bunker, a stronger soldier type, missing upgrades, or two teams at once. It uses only enemies the player could see, so it never leaks what the fog hides. It is a rule of thumb, not an analysis: it can pick the second most important reason.
+**Why did I lose those soldiers?** (`FightWatch` in `src/ui/coach.ts`, numbers in `COACH`.) After a fight that went badly, one sentence says what decided it and one thing to do about it. The reason is in bold, so a glance is enough.
+
+First come the causes anybody would point at: a nuke, your own nuke, a Howitzer or a turret that did at least half of the killing, soldiers that walked, soldiers that shot only a building. Otherwise it counts, from the shots, the two things that decide a fight ([balance-testing.md](balance-testing.md#what-decides-a-real-fight)): how many soldiers of each side were shooting at the same time, and how good each of them was. It names the bigger one.
+
+| It says | When | What it suggests |
+| --- | --- | --- |
+| "about 24 enemies were shooting at the same time, but only 13 on your side" | More enemies fought | Wait for a full army. With a full army: go with the partner, go where fewer enemies stand, or build another bunker |
+| "between two teams" | A second team did at least a quarter of the shooting | Let them fight each other first |
+| "at home" | Next to a bunker of the player's side | A Sentry Turret, with its price and keys |
+| "one after another: never more than 8 of them were in the fight at once" | At most 40% of the player's soldiers were ever there together | Gather first |
+| "where fresh enemies keep coming out" | Next to an enemy bunker | A full army, or strike while they are busy |
+| "stronger ones: 10 of Crimson's Brutes fight like 15 of your Troopers" | Better soldiers | The tile for that soldier, an elite bunker, or Weapons and Armor, whichever makes the most difference |
+
+It uses only what the player's side could see, so it never leaks what the fog hides. It says nothing when neither cause is clear, and names each cause at most twice in a match (`sayTimes`). **[Measured]** 2026-12-25, 12 matches of the scripted beginner (`tools/beginner.ts` plays the same way): checked against all shots around the place, it names the bigger cause in 78 of 90 sentences. The rule of thumb before it, which counted soldiers standing near the first one to die, did in 60 of 150, and gave the same advice up to nine times in a match. Whether the advice helps people is not tested yet.
 
 **The goal** is said where a new player learns the game, not in the HUD: in the first step of the tutorial, on the "How to play" page, over the arena when one of the first three matches opens ([menus.md](menus.md#the-opening-of-a-match)), and in one tip in the opening seconds that flashes the enemy corners on the minimap. The line at the top of the screen that repeated it all match long is gone (Noah, 2026-12-25: "redundant for good players").
 
-**Rest the mouse on something** (`src/ui/hover.ts`): floor symbols say which soldiers a bunker there makes; enemy soldiers, buildings, crystals, the watchtower and the corner bay each explain themselves in a sentence. While placing, a warning appears for a bunker close to enemies and for a nuke that would hit your own side.
+**Rest the mouse on something** (`src/ui/hover.ts`): floor symbols say which soldiers a bunker there makes; buildings, crystals, the watchtower and the corner bay each explain themselves in a sentence. Enemy soldiers say how strong they are in soldiers the player knows: "10 of them fight like 13 of your Troopers". A click shows all their numbers. An explanation comes three times (`TIPS.cardReads`), then it is known, and never while an enemy is in view, because nobody reads during a fight. How strong an enemy is never stops. A card goes as soon as the view or the soldier moves on. While placing, a warning appears for a bunker close to enemies and for a nuke that would hit your own side.
 
-**End screen:** who took your last bunker and when, then one tip for next time that fits what happened in the match (`matchLesson`).
+**Results after a defeat:** who took your last bunker and when, then one tip for next time that fits what happened in the match (`matchLesson`).
 
 Rules for tips:
 
@@ -80,7 +93,7 @@ Rules for tips:
 
 **Rebuilt 2026-12-24** in three short chapters on the real 2v2v2v2 layout. The first version was a list of key presses: it never showed the goal at the start, only mentioned the camera on the last card, and had no partner.
 
-**Shape.** One guided match, about 3 minutes (a script finishes in just over one). The player keeps their normal corner and starts with 8 Troopers. The partner's bunker stands next door and stays quiet until the last step. One training opponent (Crimson) has a bunker that never makes soldiers on its own; everybody else is removed. No AI runs; every enemy and partner soldier is placed by a step.
+**Shape.** One guided match, about 3 minutes (a script finishes in just over one). The player keeps their normal corner and starts with 8 Troopers. The partner's bunker stands next door and stays quiet until the player calls for help. One training opponent (Crimson) has a bunker that never makes soldiers on its own; everybody else is removed. No AI runs; every enemy and partner soldier is placed by a step.
 
 | Chapter | Step | Advances when | Script |
 | --- | --- | --- | --- |
@@ -95,9 +108,10 @@ Rules for tips:
 | | Second bunker: 3, Z, click the glowing square | Placed, or the Builder is walking there | A row shows Troopers to Snipers, edge to center. Minerals are kept at the bunker price, so nobody can spend them and get stuck |
 | | Press 2, right-click a meeting point | A rally order | |
 | Win together | Nuke the squad: 3, N, click | The squad is hit | The nuke only exists from this step on. A miss gives another one; a squad that the army kills first comes back |
-| | Attack the last bunker with your partner: 1 (everyone, also the new soldiers), A, click beside it | Bunker destroyed | 14 partner soldiers attack when the player does. The bunker has 6,000 health; the finish card says that real ones last much longer |
+| | Call your partner: Alt and a click on the enemy bunker | A signal on that bunker | 14 partner soldiers stand beside their bunker. They answer in words, as in a match, and come. After 9 s, or after a click without Alt, a line names the button above the minimap as well, because some Linux desktops keep Alt and a click for themselves |
+| | Attack the last bunker together: 1 (everyone, also the new soldiers), A, click beside it | Bunker destroyed | The partner attacks when the player does. The bunker has 6,000 health; the last card says that real ones last much longer |
 
-The finish card shows the six key combinations as pictures and offers "Play a real match" (on Easy) or "Main menu".
+When the bunker falls, the tutorial ends like a match ([menus.md](menus.md#the-end-of-a-match)): "Victory" stands above the place where it fell, then the last card comes up beside it, where a match has its results. The card gives the first medal and the first crate ([collection.md](collection.md)), shows the six key combinations as pictures, and offers "Play a real match" (on Easy) or "Main menu". Whoever skips the last step gets the card without a victory.
 
 **Rules the tutorial follows.**
 
@@ -108,7 +122,7 @@ The finish card shows the six key combinations as pictures and offers "Play a re
 - A marker (ring, bobbing arrow, label) points at the thing in the world; when it is off screen an arrow sits at the screen edge. New players have not learned to scroll yet, so when a step's marker starts off screen the camera glides there once. It zooms out when it has to, so the army and the target are both in view.
 - The prompt sits at the top center. Notices and the mode bar move down while it runs. It never covers the minimap, selection panel, or command card.
 
-**Code map.** `src/tutorial/steps.ts` (the step list), `director.ts` (step state machine, no DOM, runs in sim tests), `setup.ts` (world layout and scripted actions), `ui.ts` (prompt card, HUD glow, finish card), `draw.ts` (world markers), `tutorial.css` (every tutorial color and font, including the canvas marker colors through `--tut-*` variables; swap this file when the art style changes), `index.ts` (glue to Game through the `Scenario` hooks in `src/scenario.ts`). Positions and numbers are in `TUTORIAL` in `src/config.ts`.
+**Code map.** `src/tutorial/steps.ts` (the step list), `director.ts` (step state machine, no DOM, runs in sim tests), `setup.ts` (world layout and scripted actions), `ui.ts` (prompt card, HUD glow, last card), `draw.ts` (world markers), `tutorial.css` (every tutorial color and font, including the canvas marker colors through `--tut-*` variables; swap this file when the art style changes), `index.ts` (glue to Game through the `Scenario` hooks in `src/scenario.ts`). Positions and numbers are in `TUTORIAL` in `src/config.ts`.
 
 **Testing.** `tests/tutorial.test.ts` covers setup, each kind of trigger, skipping, protection, nuke targeting, and a full scripted playthrough. `node tools/tutorial-e2e.cjs [url] [screenshotDir]` plays it in a headless browser with real key presses and clicks (the script moves the camera itself) and fails on console errors.
 

@@ -23,10 +23,13 @@ export interface Action {
 
 /** The groups the player makes: their key with Ctrl or Shift (`Input.group`). */
 export const OWN_GROUPS = ['own1', 'own2', 'own3', 'own4', 'own5'] as const;
+/** The places the player keeps for the camera, with Ctrl too (`Input.spot`). */
+export const SPOTS = ['spot1', 'spot2', 'spot3', 'spot4'] as const;
 
 const SEL = 'Select';
 const OWN = 'Your own groups: Ctrl + key makes one, Shift + key adds to it';
 const VIEW = 'Camera and screen';
+const SPOT = 'Camera spots: Ctrl + key keeps the place you see, the key alone goes back there';
 const ARMY = 'Soldiers';
 const BUILD = 'Builder';
 const BUNKER = 'Bunkers and supply caches';
@@ -76,15 +79,20 @@ export const ACTIONS: Action[] = [
   { id: 'down', label: 'Camera down', short: '', group: VIEW, key: 'ArrowDown', in: ['global'] },
   { id: 'zoomIn', label: 'Zoom in', group: VIEW, key: 'PageUp', in: ['global'] },
   { id: 'zoomOut', label: 'Zoom out', group: VIEW, key: 'PageDown', in: ['global'] },
-  { id: 'center', label: 'Center on selection', group: VIEW, key: ' ', in: ['global'] },
+  { id: 'center', label: 'Latest alert, or your selection', group: VIEW, key: ' ', in: ['global'] },
+  { id: 'bases', label: 'Show your next bunker', short: 'Next bunker', group: VIEW, key: 'Backspace', in: ['global'] },
   { id: 'board', label: 'Scoreboard, or next unit type', short: 'Scores', group: VIEW, key: 'Tab', in: ['global'] },
   { id: 'mute', label: 'Mute sound', short: 'Sound', group: VIEW, key: 'U', in: ['global'] }, // M is Move, as in StarCraft II
+  ...['First', 'Second', 'Third', 'Fourth'].map((n, i): Action => ({ id: SPOTS[i], label: `${n} spot`, short: i < 3 ? '' : 'Camera spots', group: SPOT, key: `F${5 + i}`, in: ['global'] })),
 ];
+
+/** StarCraft II's key for the whole army, next to the original's. Works as long as no action is given that key. */
+const SECOND: Record<string, string> = { F2: 'army' };
 
 const byId = new Map(ACTIONS.map((a) => [a.id, a]));
 
 /** Keys that always do the same thing, or that belong to the browser. */
-const FIXED = /^(Escape|Enter|F\d+|Shift|Control|Alt|AltGraph|Meta|OS|CapsLock|NumLock|ScrollLock|ContextMenu|Dead|Process|Unidentified|Fn|FnLock)$/;
+const FIXED = /^(Escape|Enter|F1|F3|F11|F12|Shift|Control|Alt|AltGraph|Meta|OS|CapsLock|NumLock|ScrollLock|ContextMenu|Dead|Process|Unidentified|Fn|FnLock)$/;
 /** One character, or a name such as ArrowLeft. */
 const KEY_NAME = /^(.|[A-Za-z][A-Za-z\d]+)$/u;
 export const canBind = (key: string): boolean => KEY_NAME.test(key) && !FIXED.test(key);
@@ -103,6 +111,8 @@ export function keyName(e: { key: string; code: string }): string {
 const NAMES: Record<string, string> = { ' ': 'Space', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Backspace: 'Back', Delete: 'Del', Insert: 'Ins', PageUp: 'PgUp', PageDown: 'PgDn' };
 /** What to print on the keycap. */
 export const keyLabel = (key: string): string => NAMES[key] ?? key;
+/** The key for signals to a partner. It cannot be changed, and Apple prints another name on it. */
+export const ALT = /Mac/.test(globalThis.navigator?.platform ?? '') ? 'Option' : 'Alt';
 
 const meet = (a: Action, b: Action): boolean =>
   a !== b && (a.in[0] === 'global' || b.in[0] === 'global' || a.in.some((p) => b.in.includes(p)));
@@ -145,7 +155,7 @@ export function keyFor(id: string): string {
 
 /** The action a key gives in one place, or undefined. */
 export function actionFor(place: Place, key: string): string | undefined {
-  return ACTIONS.find((a) => a.in.includes(place) && current(a) === key)?.id;
+  return ACTIONS.find((a) => a.in.includes(place) && current(a) === key)?.id ?? (place === 'global' ? SECOND[key] : undefined);
 }
 
 /** The current key of a command card button, from the original's key for it. */
@@ -201,4 +211,4 @@ export const buildKey = (type: number): string => `build${type}`;
 const LESSONS: Record<string, string> = {
   1: 'army', 2: 'bunkers', 3: 'builder', 4: 'upgrades', 5: 'howitzers', A: 'attack', Z: buildKey(ST.Bunker), W: 'up-weapons', N: 'nuke',
 };
-export const lessonKey = (token: string): string => (LESSONS[token] ? keyLabel(keyFor(LESSONS[token])) : token);
+export const lessonKey = (token: string): string => (token === 'Alt' ? ALT : LESSONS[token] ? keyLabel(keyFor(LESSONS[token])) : token);

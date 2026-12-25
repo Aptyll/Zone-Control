@@ -23,6 +23,7 @@ export const SIGNAL_STYLE = {
   ring: { radius: 6, seconds: 0.9, count: 2 },
   /** Room kept for the panels: a spot below them, or off the screen, gets its badge at the edge of what is left. */
   clear: { left: 40, right: 40, board: 256, top: 44, bottom: 300 },
+  newsWidth: 720, // the news in the middle at the top. A badge at the edge stays below it
   clickReach: 32,
   minimap: 7.5,
   minimapRing: { from: 26, to: 6, seconds: 0.7, count: 3 },
@@ -70,8 +71,8 @@ export function drawBadge(ctx: CanvasRenderingContext2D, x: number, y: number, r
 
 type Words = Array<[text: string, color: string]>;
 
-/** One line of words with a dark edge. `side`: 1 starts at x, -1 ends there, 0 is centered on it. */
-function words(ctx: CanvasRenderingContext2D, x: number, y: number, side: number, parts: Words): void {
+/** One line of words with a dark edge, in HUD pixels. `side`: 1 starts at x, -1 ends there, 0 is centered on it. */
+export function words(ctx: CanvasRenderingContext2D, x: number, y: number, side: number, parts: Words): void {
   ctx.font = `700 ${S.text}px Rajdhani, system-ui, sans-serif`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
@@ -104,7 +105,7 @@ function linesOf(m: SignalMark, game: Game): Words[] {
 export function drawSignals(ctx: CanvasRenderingContext2D, game: Game): void {
   const { mode } = game.input;
   const marks = game.signals.list;
-  if (!marks.length && mode.kind !== 'signal') return;
+  if ((!marks.length && mode.kind !== 'signal') || game.hud?.end.isOpen) return;
   const cam = game.cam;
   const u = uiScale();
   const C = S.clear;
@@ -127,7 +128,9 @@ export function drawSignals(ctx: CanvasRenderingContext2D, game: Game): void {
       const cy = (y0 + y1) / 2;
       const k = Math.min((x1 - x0) / 2 / Math.max(1, Math.abs(x - cx)), (y1 - y0) / 2 / Math.max(1, Math.abs(y - cy)));
       const ex = cx + (x - cx) * k;
-      const ey = cy + (y - cy) * k;
+      let ey = cy + (y - cy) * k;
+      const news = game.hud?.newsReach ?? 0;
+      if (news && Math.abs(ex - cam.w / u / 2) < S.newsWidth / 2) ey = Math.max(ey, news + S.badge * 1.4);
       m.edge = { x: ex * u, y: ey * u };
       drawPointer(ctx, ex, ey, Math.atan2(y - cy, x - cx), color);
       drawBadge(ctx, ex, ey, S.badge, m.kind, color);

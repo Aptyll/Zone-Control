@@ -170,13 +170,31 @@ export const GROUP = {
   shareWay: 2, // units whose targets are about this close together share one way
   keepWays: 64, // ways to different goals that are remembered, for units of each size
   passBy: 1.5, // close enough to a stop that is not the last one
-  giveUp: 1, // seconds: a soldier that moved less than this share of the way it could have, with others standing all the way to its place, stops
+  giveUp: 0.5, // seconds: a soldier that moved less than this share of the way it could have in this time is stuck. It stops if others stand all the way to its place, or squeezes through them
   progress: 0.25,
   shoulder: 2.5, // friends standing this close together leave no room between them
   lookAhead: 25, // from this close, a soldier sees whether somebody stands on its place, and then takes the closest free one
   lookEvery: 5, // ticks
   rings: 16, // how far around its place it looks
+  tight: 6, // how far a soldier walks extra for a free place that is 1 closer to the middle of its group
   fits: 0.95, // a place is free when everybody else is this many times the touching distance away
+};
+
+/**
+ * How soldiers get past each other. Whoever walks goes around those who stand, and friends with nothing to do step
+ * aside. Nobody moves a soldier who holds its ground, a Builder at work, a dug-in Howitzer or an enemy.
+ */
+export const CROWD = {
+  ahead: 3, // world units: who stands farther away is not in the way yet
+  most: 64, // no more than this many can stand that close
+  room: 0.95, // passing somebody at this many times the touching distance counts as past them
+  smallTurn: 0.5, // cosine of the largest turn to get around somebody who could step aside
+  largeTurn: -0.9, // and around somebody who does not: nearly all the way back, to get out of the notch between two of them
+  letGo: -0.05, // cosine of the direction in which it leaves somebody it touches
+  steps: 0.6, // share of a push that moves an idle friend; the rest slows down who walks into it
+  shoved: 0.25, // the same for a friend who shoots
+  keepRight: 0.25, // two who walk into each other head-on also step to their right, by this share of the push
+  squeezeFor: 1, // seconds: whoever gets nowhere, and is not after an enemy, walks right through its friends for this long, and until it is past them
 };
 
 /** Stim (players see "Surge"): an order for Troopers and Brutes, once researched. */
@@ -280,6 +298,7 @@ export const EXPERT = {
 
 export const BUILD = {
   structGap: 2, // min empty gap between structures, wide enough to walk through
+  edgeGap: 1, // and to the edge of the map
   buildRange: 2.5, // builder must be this close to the footprint edge
   /** The share of a building's price that a full repair costs. Repair times are with the buildings. */
   repairCostShare: 0.25,
@@ -765,6 +784,8 @@ export const TIPS = {
   nukeCrowd: 18,
   nukeRadius: 5 * U,
   hoverDelay: 0.6, // real seconds the mouse rests before a floor tile or a unit explains itself
+  cardRead: 1.5, // a card that stays this long counts as read
+  cardReads: 3, // after that many times it does not come back, until somebody asks for the tips again
   symbolRadius: 7, // how close to the middle of a tile the mouse has to be, in world units
   pingEvery: 1.2, // real seconds between two flashes on the minimap...
   pingFor: 9, // ...for this long
@@ -777,18 +798,23 @@ export const TIPS = {
 
 /** How a lost fight is explained (src/ui/coach.ts). Game seconds and world units. */
 export const COACH = {
-  radius: 40, // soldiers this close to the fight count as part of it
-  countSeconds: 4, // both sides are counted during the first moments
-  calmSeconds: 3, // a fight is over after this long without a loss...
+  radius: 28, // a shot that hits this close to the middle of a fight is part of it...
+  follow: 0.02, // ...and moves the middle this much toward itself
+  calmSeconds: 3, // a fight is over after this long without a shot...
   fightSeconds: 25, // ...or explained while it goes on
   minLosses: 10,
-  minShare: 0.4, // only when at least this share of the soldiers on the player's side died
+  minShare: 0.4, // only when at least this share of the player's soldiers in the fight died
   fairTrade: 0.8, // no comment on a fight that went at least this well: kills per loss
-  outnumbered: 1.35,
+  /** A cause is named when it alone makes the losses this uneven. Even armies differ by up to 1.2 by chance. */
+  clear: 1.25,
+  snowball: 1.6, // soldiers that are twice as good end up with 2 ** this times as many shooting, from equal armies
+  better: 12, // ...and stronger soldiers only when 10 of them fight like at least this many
+  otherTeam: 0.25, // this share of the shooting, and a second team was in the fight
   bunkerRadius: 22,
+  gathered: 0.4, // when never more than this share of the player's soldiers was there at once, they came one after another
   fullShare: 0.8, // soldiers at the fight, against the supply limit: more than this counts as a full army
-  upgradeGap: 3,
   quietSeconds: 40,
+  sayTimes: 2, // the same cause is named this often in a match at most
   stuckAfter: 2, // this many armies gone without an enemy bunker falling, and the tips suggest a different plan
   wipeShare: 0.7, // an army that lost this much is gone, also when it took as many enemies with it
   fewUpgrades: 5,
@@ -856,7 +882,9 @@ export const TUTORIAL = {
   enemyBunkerHp: 6000, // low so the final push is quick
   defenders: 9, // Troopers guarding the training bunker in the last step
   squadTries: 3, // a squad that dies before its lesson is learned comes back this often
-  partnerSpawn: [58, 134] as const, // the partner's squad waits here for the last push
+  partnerSpawn: [22, 150] as const, // the partner's squad stands here, beside the partner's bunker, until it is called...
+  partnerMeet: [58, 134] as const, // ...and waits here for the last push
+  callHint: 9, // seconds without a signal until the lesson about it names another way
   partnerSquad: 14,
   partnerWait: 25, // the partner attacks by itself if the player takes longer than this
   nukeSpot: [88, 165] as const, // enemy squad for the nuke lesson: far enough that the blast misses the player's army
@@ -880,6 +908,7 @@ export const CONTROLS = {
    * `exact` is for A and a click, where the ground next to an enemy is the usual target. `building` is in world units.
    */
   reach: { near: { units: 0.4, px: 7 }, exact: { units: 0.1, px: 3 }, building: 0.5 },
+  lookOn: 12, // world units: when the soldier you look at falls, the look moves on to the next of its kind this close
   /**
    * Zoom is pixels per world unit. `start` and `max` are for a window `window` pixels high and grow with it, up to
    * `grow` times. `step` is one notch of the wheel, `keys` how many notches a second a held key gives, and `glide` how
@@ -893,6 +922,7 @@ export const CONTROLS = {
    */
   edge: { window: 14, fullscreen: 3, coast: 0.8, fade: 0.4 },
   beyond: 0.2, // share of the view that may lie beyond the edge of the board
+  askAfter: 60, // seconds on the match clock. From then on, leaving a match or starting over asks first
 };
 
 // ---------------- Online: rating, queue, fair play ----------------
