@@ -1,5 +1,6 @@
 import { BUILD, GARRISON, NUKE, RING_NAMES, RING_SPAWN, SIEGE, SIM_HZ, SPAWN, ST, STIM, STRUCT_ORDERS, STRUCT_STATS, UNIT_STATS, UPGRADES, UT, type StructType } from '../config';
 import type { Game } from '../game';
+import type { Mode } from '../input/input';
 import { cardKey, keyFor, keyLabel } from '../settings/keys';
 import type { StructOrder, Structure } from '../sim/entities';
 
@@ -12,6 +13,8 @@ export interface Cell {
   /** The original's key for it, which is also its identity. `bound` is the key that works now. */
   key: string;
   bound?: string;
+  /** A right-click does the same without the button, so the button shows the mouse instead of its key. */
+  mouse?: boolean;
   label: string;
   tip: string;
   cost?: number;
@@ -23,6 +26,10 @@ export interface Cell {
   id?: string; // upgrade id
   level?: number;
   run: () => void;
+  /** The order this button starts, which then waits for a left-click on its target. */
+  starts?: Mode;
+  /** That order is waiting right now. */
+  aiming?: boolean;
   /** Right-click: switch automatic use on or off. */
   auto?: { on: boolean; toggle: () => void };
 }
@@ -31,6 +38,7 @@ export type CardView = 'none' | 'army' | 'builder' | 'bunker' | 'depot' | 'build
 
 const KEYS = 'QWERTASDFGZXCVB';
 const slotOf = (key: string) => KEYS.indexOf(key);
+const sameMode = (a: Mode, b: Mode) => a.kind === b.kind && (a.kind !== 'build' || b.kind !== 'build' || a.struct === b.struct);
 
 /** Builds the buttons for whatever is selected. Positions and keys follow the original's command card. */
 export class CommandCard {
@@ -60,7 +68,13 @@ export class CommandCard {
 
   cells(): Cell[] {
     const view = this.view();
-    return this.build().map((c) => ({ ...c, bound: cardKey(view, c.key) }));
+    const { mode } = this.g.input;
+    return this.build().map((c) => ({ ...c, bound: cardKey(view, c.key), aiming: !!c.starts && sameMode(c.starts, mode) }));
+  }
+
+  /** For buttons whose order needs a target. */
+  private aim(starts: Mode): Pick<Cell, 'starts' | 'run'> {
+    return { starts, run: () => this.g.input.setMode(starts) };
   }
 
   private build(): Cell[] {
@@ -88,11 +102,11 @@ export class CommandCard {
     const g = this.g;
     const p = g.world.players[g.focus];
     const cells: Cell[] = [
-      { slot: 0, key: 'RMB', label: 'Move', tip: 'Right-click the ground to move without stopping to fight. Right-click an enemy to attack only that one. Right-click your own bunker to go inside. Hold Shift to plan several stops.', run: () => this.notice('Right-click where they should go') },
+      { slot: 0, key: 'M', mouse: true, label: 'Move', tip: `Right-click the ground to move without stopping to fight. Right-click an enemy to attack only that one. Right-click your own bunker to go inside. Hold Shift to plan several stops. ${hint('move')} and a left-click moves to exactly that spot.`, ...this.aim({ kind: 'move' }) },
       this.stop(),
       { slot: 2, key: 'H', label: 'Hold', tip: 'Stand still. Shoot what comes into range, but never chase.', run: () => g.commandStop(true) },
-      { slot: 3, key: 'P', label: 'Patrol', tip: 'Then left-click the ground: they walk back and forth and fight everything on the way. Hold Shift to add stops.', run: () => g.input.setMode({ kind: 'patrol' }) },
-      { slot: 4, key: 'A', label: 'Attack', tip: 'Then left-click the ground: they walk there and fight everything on the way.', run: () => g.input.setMode({ kind: 'attack' }) },
+      { slot: 3, key: 'P', label: 'Patrol', tip: 'Then left-click the ground: they walk back and forth and fight everything on the way. Hold Shift to add stops.', ...this.aim({ kind: 'patrol' }) },
+      { slot: 4, key: 'A', label: 'Attack', tip: 'Then left-click the ground: they walk there and fight everything on the way.', ...this.aim({ kind: 'attack' }) },
     ];
     const types = g.subgroup !== null ? [g.subgroup] : g.selectedArmy().map((id) => g.world.units[id].type);
     const chem = types.includes(UT.Trooper) || types.includes(UT.Brute);
@@ -126,6 +140,7 @@ export class CommandCard {
       return {
         slot: type === ST.GunSite ? 7 : slotOf(st.hotkey), key: st.hotkey, label: type === ST.Turret ? 'Turret' : st.name.replace('Supply ', '').replace(' Tower', ''), tip: st.blurb, cost: st.cost,
         blocked: w.requirementError(g.focus, type) || (wait ? `Next turret in ${wait}s` : ''), note: wait ? `${wait}s` : undefined,
+        starts: { kind: 'build', struct: type },
         run: () => {
           if (!this.canPay(st.cost)) return;
           g.input.setMode({ kind: 'build', struct: type });
@@ -134,11 +149,11 @@ export class CommandCard {
       };
     };
     return [
-      { slot: 0, key: 'RMB', label: 'Move', tip: 'Right-click the ground to move. Right-click a damaged or unfinished building to repair or finish it.', run: () => this.notice('Right-click where it should go') },
+      { slot: 0, key: 'M', mouse: true, label: 'Move', tip: `Right-click the ground to move. Right-click a damaged or unfinished building to repair or finish it. ${hint('move')} and a left-click moves to exactly that spot.`, ...this.aim({ kind: 'move' }) },
       this.stop(),
       {
         slot: 3, key: 'R', label: 'Repair', tip: 'Then left-click a building. Repairs cost a little. Right-click this button to repair automatically.',
-        run: () => g.input.setMode({ kind: 'repair' }), auto: { on: p.autoRepair, toggle: () => { g.act({ t: 'autoRepair', player: g.focus, on: !p.autoRepair }); } },
+        ...this.aim({ kind: 'repair' }), auto: { on: p.autoRepair, toggle: () => { g.act({ t: 'autoRepair', player: g.focus, on: !p.autoRepair }); } },
       },
       build(ST.GunSite), build(ST.Bunker), build(ST.Depot), build(ST.Sensor), build(ST.Shield), build(ST.Turret),
       {
@@ -152,7 +167,7 @@ export class CommandCard {
       {
         slot: 9, key: 'N', label: 'Nuke', tone: 'danger', note: p.nukes ? `${p.nukes} ready` : 'none',
         tip: `Then left-click a target. The Builder walks into range and it goes off${NUKE.warning > 0 ? ` after ${NUKE.warning} seconds` : ' at once'}. Kills all infantry in the middle and hits <b>your own side too</b>. Everyone starts with one; more cost ${NUKE.cost} in the upgrades (${hint('upgrades')}, then ${hint('buyNuke')}).`,
-        blocked: p.nukes ? '' : `No nuke. Buy one in the upgrades for ${NUKE.cost}`, run: () => g.input.setMode({ kind: 'nuke' }),
+        blocked: p.nukes ? '' : `No nuke. Buy one in the upgrades for ${NUKE.cost}`, ...this.aim({ kind: 'nuke' }),
       },
     ];
   }
@@ -164,10 +179,10 @@ export class CommandCard {
     const inside = bunkers.flatMap((s) => w.garrisonOf(s));
     const cap = w.garrisonCapacity(g.focus);
     const cells: Cell[] = [
-      { slot: 0, key: 'RMB', label: 'Rally', tip: 'Right-click the ground: new soldiers walk there, fighting on the way. Each bunker has its own rally point. Hold Shift to add up to 5 stops.', run: () => this.notice('Right-click where new soldiers should go') },
+      { slot: 0, key: 'Y', mouse: true, label: 'Rally', tip: `Right-click the ground: new soldiers walk there, fighting on the way. Each bunker has its own rally point. Hold Shift to add up to 5 stops. ${hint('rally')} and a left-click does the same.`, ...this.aim({ kind: 'rally' }) },
       {
         slot: slotOf('S'), key: 'S', label: 'Load', note: `up to ${cap}`, tip: 'Then left-click a soldier: it goes inside and shoots out, safe from harm. Or select soldiers and right-click the bunker.',
-        blocked: bunkers.some((s) => s.built && w.garrisonOf(s).length < cap) ? '' : 'No room inside', run: () => g.input.setMode({ kind: 'load' }),
+        blocked: bunkers.some((s) => s.built && w.garrisonOf(s).length < cap) ? '' : 'No room inside', ...this.aim({ kind: 'load' }),
       },
       {
         slot: slotOf('D'), key: 'D', label: 'Unload', note: `${inside.length} inside`, blocked: inside.length ? '' : `Empty. Select soldiers and right-click the bunker: up to ${cap} shoot from inside, out of harm's way`,

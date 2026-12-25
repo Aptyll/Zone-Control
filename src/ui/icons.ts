@@ -75,14 +75,14 @@ export function icon(name: IconName): string {
 }
 
 /** Orders that sit under the same letter in every view. */
-const COMMON: Record<string, IconName> = { RMB: 'move', B: 'no', G: 'destroy' };
+const COMMON: Record<string, IconName> = { M: 'move', B: 'no', G: 'destroy' };
 
 /** Icon per card and key. Keys follow the original's command card, so they are steadier than labels. */
 const CARD: Record<CardView, Record<string, IconName>> = {
   none: {},
   army: { S: 'stop', H: 'hold', P: 'patrol', A: 'attack', Z: 'stim', D: 'howitzer' },
   builder: { S: 'stop', R: 'repair', G: 'howitzer', Z: 'bunker', X: 'depot', C: 'sensor', V: 'shieldTower', B: 'turret', E: 'addBuilder', N: 'nuke' },
-  bunker: { RMB: 'rally', S: 'load', D: 'unload', T: 'stim', Z: 'elite', C: 'retire', V: 'reopen' },
+  bunker: { Y: 'rally', S: 'load', D: 'unload', T: 'stim', Z: 'elite', C: 'retire', V: 'reopen' },
   depot: { X: 'expand' },
   building: {},
   upgrades: { N: 'nuke' },
