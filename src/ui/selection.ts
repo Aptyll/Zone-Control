@@ -30,7 +30,7 @@ const elite = (thing: { elite: boolean }, name: string) => (thing.elite ? `Elite
 interface Work { line: string; share: number | null; warn: boolean }
 /** Pictures of several kinds are buttons, see Game.narrow. */
 const PICK = '<br>Click for only these, Shift + click to leave them out';
-const STATE = '<div class="state"><div class="who"><b></b><span class="hp"></span></div><div class="bar"><i></i></div><span class="status"></span><div class="meter"><i></i></div></div>';
+const STATE = '<div class="state"><div class="sel-who"><b></b><span class="hp"></span></div><div class="bar"><i></i></div><span class="status"></span><div class="meter"><i></i></div></div>';
 
 /**
  * The middle of the console: who is selected, how they are doing and what they are good for. It is only rebuilt when it
@@ -156,14 +156,14 @@ export class SelectionPanel {
   private facts(type: UnitType): string {
     if (type === UT.Builder) return '';
     const stat = (id: string, name: IconName, label: string, tip: string) =>
-      `<span class="stat" data-stat="${id}" data-tip="${tip}">${icon(name)}<b></b><i></i><em>${label}</em></span>`;
+      `<span class="sel-stat" data-stat="${id}" data-tip="${tip}">${icon(name)}<b></b><i></i><em>${label}</em></span>`;
     const { good, buildings, weak } = matchups(type);
-    const list = (types: UnitType[]) => types.map((t) => `<span class="foe"><span data-mark="${t}"></span><em>${UNIT_STATS[t].plural}</em></span>`).join('');
-    const strong = list(good) + (buildings ? `<span class="foe">${icon('bunker')}<em>Buildings</em></span>` : '');
-    return `<div class="facts"><div class="stats">${stat('damage', 'weapons', 'damage', 'Damage of one shot. Green is what your upgrades add.') + stat('armor', 'armor', 'armor', 'Taken off every shot that hits it. Green is what your upgrades add.') +
+    const list = (types: UnitType[]) => types.map((t) => `<span class="sel-foe"><span data-mark="${t}"></span><em>${UNIT_STATS[t].plural}</em></span>`).join('');
+    const strong = list(good) + (buildings ? `<span class="sel-foe">${icon('bunker')}<em>Buildings</em></span>` : '');
+    return `<div class="facts"><div class="sel-stats">${stat('damage', 'weapons', 'damage', 'Damage of one shot. Green is what your upgrades add.') + stat('armor', 'armor', 'armor', 'Taken off every shot that hits it. Green is what your upgrades add.') +
       stat('range', 'range', 'range', 'How far it shoots, in tenths of a tile') + stat('speed', 'speed', 'speed', 'How far it walks in a second, in tenths of a tile') +
       stat('healing', 'regen', 'healing', 'Health it gets back every second, from your upgrades')}</div>
-      ${strong ? `<div class="versus" data-tip="Its shots do extra damage to these"><span class="good">Good against</span>${strong}</div>` : ''}${type === UT.Howitzer ? '' : `<div class="versus" data-tip="Their shots do extra damage to it"><span class="weak">Weak against</span>${list(weak) || '<em>nobody</em>'}</div>`}</div>`;
+      ${strong ? `<div class="versus" data-tip="Its shots do extra damage to these"><span class="sel-good">Good against</span>${strong}</div>` : ''}${type === UT.Howitzer ? '' : `<div class="versus" data-tip="Their shots do extra damage to it"><span class="sel-weak">Weak against</span>${list(weak) || '<em>nobody</em>'}</div>`}</div>`;
   }
 
   private updateFacts(units: Unit[]): void {
@@ -196,12 +196,12 @@ export class SelectionPanel {
     const w = g.world;
     const bunker = s.type === ST.Bunker;
     this.show(`building ${s.id}`, () =>
-      `<span class="portrait"${bunker ? ` data-face="${RING_SPAWN[s.ring]}"` : ''}>${bunker ? '' : icon(STRUCT_ICONS[s.type])}</span>${STATE}${bunker ? '<div class="inside" data-tip="Soldiers inside shoot out and cannot be hit. Select some and right-click the bunker."><span class="seats"></span><span class="seat-text"></span></div>' : ''}`);
+      `<span class="portrait"${bunker ? ` data-face="${RING_SPAWN[s.ring]}"` : ''}>${bunker ? '' : icon(STRUCT_ICONS[s.type])}</span>${STATE}${bunker ? '<div class="inside" data-tip="Soldiers inside shoot out and cannot be hit. Select some and right-click the bunker."><span class="sel-seats"></span><span class="seat-text"></span></div>' : ''}`);
     this.state(elite(s, STRUCT_STATS[s.type].name), s.hp, s.maxHp, this.work(s));
     if (!bunker) return;
     const room = w.garrisonCapacity(s.owner);
     const inside = w.garrisonOf(s);
-    const seats = this.one('.seats')!;
+    const seats = this.one('.sel-seats')!;
     const key = `${room} ${inside.map((u) => u.type)}`;
     if (seats.dataset.key === key) return;
     seats.dataset.key = key;
@@ -255,7 +255,7 @@ export class SelectionPanel {
 
   /** Health and current work of the one thing that is selected. */
   private state(name: string, hp: number, max: number, { line, share, warn }: Work): void {
-    text(this.one('.who b'), name);
+    text(this.one('.sel-who b'), name);
     text(this.one('.hp'), `${whole(Math.ceil(hp))} / ${whole(max)}`);
     fillBar(this.one('.state')!, hp / max);
     const status = this.one('.status')!;

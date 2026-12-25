@@ -19,6 +19,7 @@ The HUD is made of the same things as the arena floor: satin gray plates, dark s
 6. **Rings are tiles.** Where a ring is named, draw it as its floor tile: panel color, inlaid line, dark seam (`.ring-tile`).
 7. **Form controls are ours.** Checkboxes and text fields use the well and plate colors, never the browser's look.
 8. **Type.** Rajdhani for everything. Orbitron only for the logo and the Victory or Defeat title.
+9. **A class name belongs to one style file.** Every style file applies to the whole game, so a second `.row` somewhere else changes yours. Give a class a name of its own (`.history-row`) or name the place first (`.my-page .row`). `tests/styles.test.ts` finds the names that two files fight over.
 
 ## Scoreboard
 
