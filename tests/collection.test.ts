@@ -1,9 +1,12 @@
 import { existsSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { COLLECTION } from '../src/config';
-import { FIRST_PICTURE, ITEMS, SLOTS, findItem, type Item, type Slot } from '../src/collection/catalog';
+import { FIRST_PICTURE, ITEMS, SKIN_UNITS, SLOTS, findItem, unitOf, type Item, type Slot } from '../src/collection/catalog';
 import { rollCrate } from '../src/collection/crate';
+import { CrateShow, inRow } from '../src/collection/crateShow';
 import { levelAt, payFor } from '../src/collection/points';
+import { screenShake } from '../src/settings/list';
+import { FINISHES } from '../src/render/three/forge/skins/finishes';
 
 const item = (id: string, slot: Slot, tier: Item['tier'] = 'common'): Item => ({ id, name: id, slot, tier, from: 'crate' });
 
@@ -22,6 +25,12 @@ describe('catalog', () => {
 
   it('has a file for every picture', () => {
     for (const i of ITEMS.filter((i) => i.slot === 'picture')) expect(existsSync(`public/forge/pictures/${i.id.slice(4)}.webp`), i.id).toBe(true);
+  });
+
+  it('has a skin of every finish for every unit, so that a whole army can match', () => {
+    const skins = ITEMS.filter((i) => i.slot !== 'picture');
+    for (const u of SKIN_UNITS) expect(skins.filter((i) => unitOf(i.slot) === u).map((i) => i.finish).sort(), u).toEqual(Object.keys(FINISHES).sort());
+    expect(new Set(skins.map((i) => i.name)).size).toBe(skins.length);
   });
 });
 
@@ -71,9 +80,17 @@ describe('crates', () => {
     }
   });
 
-  it('starts with skins only', () => {
-    const slots = rollCrate(pool, true, dice()).map((i) => i.slot).sort();
-    expect(slots).toEqual(['skin.brute', 'skin.raider', 'skin.trooper']);
+  it('starts with a skin for each of the first units, one of them rare', () => {
+    const random = dice();
+    const all = ITEMS.filter((i) => i.from === 'crate');
+    const rare = new Set<string>();
+    for (let i = 0; i < 100; i++) {
+      const crate = rollCrate(all, true, random);
+      expect(crate.map((c) => c.slot)).toEqual(COLLECTION.firstCrate.map((u) => `skin.${u}`));
+      expect(crate.filter((c) => c.tier === 'rare')).toHaveLength(1);
+      rare.add(crate.find((c) => c.tier === 'rare')!.slot);
+    }
+    expect(rare.size).toBe(3);
   });
 
   it('gives what is left when there is little left', () => {
@@ -87,6 +104,73 @@ describe('crates', () => {
     const n = { common: 0, rare: 0, legendary: 0 };
     for (let i = 0; i < 2000; i++) n[rollCrate(pool.slice(0, 6), false, random)[0].tier]++;
     expect(n.common / n.legendary).toBeGreaterThan(4);
+  });
+});
+
+describe('opening a crate', () => {
+  const frame = () => ({ x: 0, y: 0, width: 1280, height: 500 });
+  const crate = (...ids: string[]) => inRow(ids.map((id) => findItem(id)!));
+  const heard: string[] = [];
+  const open = (items: Item[]) => {
+    heard.length = 0;
+    const show = new CrateShow(items, frame, (what) => heard.push(what));
+    /** Lets time pass, and returns what is to be seen. */
+    const run = (seconds: number) => {
+      let shot = show.act(1 / 60);
+      for (let t = 1 / 60; t < seconds; t += 1 / 60) shot = show.act(1 / 60);
+      return shot;
+    };
+    return { show, run };
+  };
+
+  it('puts the largest of three in the middle', () => {
+    expect(crate('howitzer.frost', 'trooper.frost', 'raider.frost')[1].id).toBe('howitzer.frost');
+    expect(crate('trooper.frost', 'raider.frost', 'brute.frost')[1].id).toBe('brute.frost');
+    expect(crate('trooper.frost', 'raider.frost')).toHaveLength(2);
+  });
+
+  it('lets everybody out within three seconds, each on their own tile', () => {
+    for (const items of [crate('trooper.frost', 'raider.tiger', 'brute.hive'), crate('howitzer.frost', 'builder.onyx', 'sniper.onyx'), crate('raider.onyx')]) {
+      const { show, run } = open(items);
+      expect(run(0.3).figures).toHaveLength(0);
+      const { figures, tiles } = run(2.7);
+      expect(show.settled).toBe(true);
+      expect(heard).toEqual(['land', 'open']);
+      expect(figures.map((f) => f.finish)).toEqual(items.map((i) => i.finish));
+      figures.forEach((f, i) => {
+        expect(f.x).toBeCloseTo(tiles![i].x, 3);
+        expect(f.z).toBeCloseTo(tiles![i].z, 3);
+      });
+      tiles!.slice(1).forEach((t, i) => expect(t.x - t.half).toBeGreaterThan(tiles![i].x + tiles![i].half));
+    }
+  });
+
+  it('keeps one, sends the others back and flies off', () => {
+    const { show, run } = open(crate('trooper.frost', 'howitzer.tiger', 'brute.hive'));
+    run(3);
+    show.choose(0);
+    const { figures, at, crate: gone } = run(4);
+    expect(figures.map((f) => f.unit)).toEqual([show.prizes[0].unit]);
+    expect(at[0]).toBeCloseTo(show.prizes[0].x, 1);
+    expect(gone).toBeUndefined();
+    expect(heard).toEqual(['land', 'open', 'leave']);
+  });
+
+  it('shows everything in its place at once to people who asked for less motion', () => {
+    screenShake.set(false);
+    const { show, run } = open(crate('trooper.frost', 'raider.tiger', 'brute.hive'));
+    expect(run(0.02).figures).toHaveLength(3);
+    show.choose(1);
+    expect(run(0.02).figures).toHaveLength(1);
+    screenShake.set(true);
+  });
+
+  it('can be skipped at any time', () => {
+    const { show, run } = open(crate('trooper.frost', 'raider.tiger', 'brute.hive'));
+    run(0.2);
+    show.skip();
+    expect(run(0.02).figures).toHaveLength(3);
+    expect(show.settled).toBe(true);
   });
 });
 

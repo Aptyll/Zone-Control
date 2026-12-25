@@ -7,8 +7,9 @@ Noah, 2026-12-24: "a profile picture and maybe a loot system where you can colle
 | Part | State |
 | --- | --- |
 | Owning and choosing items, points and levels, what a crate holds | Built, tested |
-| Six starting pictures and the page to choose one | Built. The page opens from the profile: `menu.open('collection')` |
-| Skins on the units, more pictures, opening crates, showing them to others online | Next |
+| Skins on the units: 20 finishes for each of the six types, 120 in all | Built ([../visuals/skins.md](../visuals/skins.md)) |
+| The Collection page and opening crates | Built. `menu.open('collection')`, or with a slot (`'skin.brute'`, `'pictures'`) to open it there |
+| The bar and the crate right after a match, more pictures, showing skins to others online, special skins with their own armor | Next |
 
 ## Rules
 
@@ -16,22 +17,40 @@ Noah, 2026-12-24: "a profile picture and maybe a loot system where you can colle
 2. **One bar.** Playing fills one level bar. Every level gives one crate. There are no second currencies, no shop, no keys and nothing that runs out.
 3. **A crate is a choice, not a gamble.** It shows three items and the player takes one. It never holds something they already have, and what they leave behind can come back. While there are both, it always has a skin and a picture.
 4. **Pay for playing to the end, not for playing selfishly.** Points come from real time played, plus a win bonus. Kills and minerals pay nothing, or people would play worse for their partner to earn more. Leaving an online match pays nothing; leaving a match against computers pays for the time.
-5. **A new player opens a crate within minutes.** Finishing the tutorial is worth exactly the first level. The first crate is all skins, because those are seen in the very next match.
+5. **A new player opens a crate within minutes.** Finishing the tutorial is worth exactly the first level. The first crate has a skin for a Trooper, a Raider and a Brute, because those come first in the very next match, and one of them is rare.
 6. **Computer players wear the standard look**, so a new player learns the standard shapes first.
 
 ## How much it pays
 
 10 points a minute (up to 45 minutes) and 100 for a win. Levels take 100, 150, 200, 250 and then 300 points each. A 20 minute win is 300 points, about one crate; a 20 minute defeat is two thirds of one. These are starting values, not tested with players. Matches played before the collection existed count once.
 
+## The page
+
+Left: the unit types and the profile pictures, each as it looks now. Middle: the open one, large, on a tile of the arena; the mouse turns it. Right: the level, and everything there is for it, what the player has first. **One click wears it**, there is no second button. Something locked can be looked at the same way.
+
+## Opening a crate
+
+`crateShow.ts` moves it, `crateLayer.ts` has the words and buttons. The crate drops in, its front falls open, and what is in it comes out onto three tiles, the largest in the middle. The player picks one: the others go back inside, the crate leaves, and the camera goes to the one that stays. It is worn at once, and one click takes the old look back.
+
+- About two seconds from the button to the choice. A click anywhere skips even that, and so does turning off Screen shake.
+- "Decide later" and Esc lose nothing: the crate waits with the same three items.
+- How rare something is shows as one to three small diamonds, not as a color, because colors belong to players.
+- No spinning wheel, no near misses, no countdown, no flashing lights: it is a choice, so it should look like one.
+
 ## Items
 
-`src/collection/catalog.ts` lists them all. It is plain data without a browser, so the match server can read it too. An id such as `pic.trooper` is saved in browsers and sent to other players: **never rename or reuse one.** Three tiers, `common`, `rare` and `legendary`, decide how often an item is in a crate.
+`src/collection/catalog.ts` lists them all. It is plain data without a browser, so the match server can read it too. Skins come in sets: a finish has a skin for every unit type, so a whole army can match. An id such as `brute.frost` or `pic.trooper` is saved in browsers and sent to other players: **never rename or reuse one.** Three tiers, `common`, `rare` and `legendary`, decide how often an item is in a crate.
 
 What a player has is saved under `zc-collection` through `Saved` ([player-profile.md](player-profile.md#where-it-is-kept)). Without accounts nobody can prove what they own: somebody who edits their browser's storage can wear anything. That is fine while items only change looks.
 
 ## Using it from other code
 
 From `src/collection`: `myPicture()`, `pictureEl(id, px)`, `playerLevel()` (`{ level, have, need }`), `cratesWaiting()`, `chosen(slot)`, `lastReward()` and `onCollectionChange(f)`. A picture is an octagon, like a player everywhere else; set `--edge` on it for a rim in a player's color.
+
+## Checking a change
+
+- `npx vitest run tests/collection.test.ts`
+- `node tools/collection-e2e.cjs http://localhost:5199/ [screenshotDir]`: a new player, two crates, wearing and taking off, a match. 5 seconds; with `RENDERER=three` about a minute without a graphics card.
 
 ## Profile pictures
 

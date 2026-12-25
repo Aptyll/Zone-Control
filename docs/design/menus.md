@@ -79,6 +79,15 @@ The end screen can show twice in one match: when the player's team is out (`over
 - Leaving or starting over asks first after a minute of play, and always online.
 - A tip in the first match says that Esc opens it.
 
+## The picture of the controls
+
+`mountControls` (`src/menu/controls.ts`) draws the player's own keyboard and mouse, with their own hotkeys, on the "How to play" page and on F1 during a match. It took the place of a list of thirty lines that nobody could take in.
+
+- **What is selected decides what the keys do**, in the game and in the picture: soldiers, bunkers, the Builder or the upgrades, one at a time. During a match it starts with what the player has selected.
+- **It can be tried.** A pressed key lights up in the picture and does nothing else, and 1 to 4 show the same as in a match.
+- Everything comes from `ACTIONS` in `src/settings/keys.ts`, so a new order is in the picture by itself. Give it a `short` name when its label is longer than two short words. What needs a key and the mouse together is in `MORE` in `controls.ts`: keep that list at six.
+- The letters lie where they are on the player's keyboard (`src/settings/layout.ts`). Chrome and Edge can say so. Other browsers start with a US keyboard and learn from the keys that are pressed, which covers German and French keyboards in unit tests. An order on a key that the picture does not have is listed below it.
+
 ## Checking a change
 
 `node tools/menu-e2e.cjs http://localhost:5199/ [folder for screenshots]` walks through the menus in a real browser, with `W=1366 H=600` for a small window and `RENDERER=three` for the normal look.

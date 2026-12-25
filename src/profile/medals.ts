@@ -1,6 +1,5 @@
 import { icon, type IconName } from '../ui/icons';
 import type { Milestone } from './milestones';
-import { milestoneReached } from './reached';
 
 /**
  * Medals for milestones: a six-sided plate of bronze, steel or gold with a sign on it. The pips at the bottom say the
@@ -37,9 +36,9 @@ const OF: Record<string, keyof typeof SIGNS | { icon: IconName }> = {
 };
 const PIPS = { bronze: 1, steel: 2, gold: 3 };
 
-/** The medal of a milestone, dull while it is not reached. `size` is its height in pixels. */
-export function medal(x: Milestone, size: number, on = milestoneReached(x.id)): string {
+/** The medal of a milestone, or a dull one while it is not reached. `size` is its height in pixels. */
+export function medal(x: Milestone, size: number, reached = true): string {
   const sign = OF[x.id];
   const art = typeof sign === 'string' ? `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${SIGNS[sign]}</svg>` : icon(sign.icon);
-  return `<span class="medal ${on ? x.metal : 'open'}" style="--size:${size}px"><span>${art}<i>${'<b></b>'.repeat(PIPS[x.metal])}</i></span></span>`;
+  return `<span class="medal ${reached ? x.metal : 'open'}" style="--size:${size}px"><span>${art}<i>${'<b></b>'.repeat(PIPS[x.metal])}</i></span></span>`;
 }

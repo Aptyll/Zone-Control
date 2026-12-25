@@ -1,5 +1,5 @@
 import {
-  AI, AI_DEFEND, AI_FIGHT, AI_MICRO, AI_PARTNER, AI_RADIUS, AI_SHARE, AI_SPEND, AI_STYLES, AI_TURRET, AI_UPGRADES, BUILD, MAP, NUKE, SIEGE, SIM_HZ, ST, STIM,
+  AI, AI_DEFEND, AI_FIGHT, AI_MICRO, AI_NUKE, AI_PARTNER, AI_RADIUS, AI_SHARE, AI_SPEND, AI_STYLES, AI_TURRET, AI_UPGRADES, BUILD, MAP, NUKE, SIEGE, SIM_HZ, ST, STIM,
   STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TILE, TRADE, TURRET, UPGRADES, UT, statsOf, type AIParams, type AIStyle, type Difficulty, type StructType, type UnitType,
 } from '../config';
 import { Order, type Crystal, type Structure, type Unit } from './entities';
@@ -320,7 +320,8 @@ export class AIController {
     if (this.p.useTurrets) this.manageTurrets(w, builders, guarded, friends, main, enemies);
     this.spend(w, army, builders, myBunkers, enemies, cx, cy);
     this.manageBuilders(w, builders, myBunkers, enemies);
-    if (tick - this.lastNukeCheck >= SIM_HZ * 2) {
+    const calling = builders.some((b) => b.order === Order.Nuke);
+    if (calling || tick - this.lastNukeCheck >= SIM_HZ * 2) {
       this.lastNukeCheck = tick;
       this.considerNuke(w, army, friends, enemies, builders);
     }
@@ -1024,13 +1025,17 @@ export class AIController {
         continue;
       }
       if (b.order === Order.Repair) continue;
-      // repair the most damaged safe structure
-      let worst: Structure | null = null;
-      for (const s of w.structures) {
-        if (!s.alive || s.owner !== this.player || (s.built && s.hp > s.maxHp * 0.8)) continue;
-        if (this.sumValue(w, enemies, s.x, s.y, AI_RADIUS.builder) > 1) continue;
-        if (!worst || s.hp / s.maxHp < worst.hp / worst.maxHp) worst = s;
-      }
+      // repair the most damaged safe structure, our own first, then those of a person on the team
+      const worstOf = (whose: (owner: number) => boolean): Structure | null => {
+        let worst: Structure | null = null;
+        for (const s of w.structures) {
+          if (!s.alive || !whose(s.owner) || !w.mayRepair(this.player, s) || (s.built && s.hp > s.maxHp * 0.8)) continue;
+          if (this.sumValue(w, enemies, s.x, s.y, AI_RADIUS.builder) > 1) continue;
+          if (!worst || s.hp / s.maxHp < worst.hp / worst.maxHp) worst = s;
+        }
+        return worst;
+      };
+      const worst = worstOf((owner) => owner === this.player) ?? worstOf((owner) => owner !== this.player && !w.players[owner].isAI);
       if (worst) {
         w.issueRepair(this.player, b.id, worst.id);
         continue;
@@ -1089,7 +1094,7 @@ export class AIController {
     const inTrouble = w.structures.some((s) => s.alive && s.owner === this.player && s.type === ST.Bunker && s.hp < s.maxHp * 0.6 && w.tick - s.lastHitTick < 5 * SIM_HZ);
     if (this.nukeFrom < 0) this.nukeFrom = this.p.nukeFrom + w.rng.next() * this.p.nukeSpread;
     if (w.time < this.nukeFrom && !inTrouble) return;
-    const enough = this.p.nukeMinValue * (inTrouble ? AI_FIGHT.nukeTrouble : 1);
+    const enough = this.p.nukeMinValue * (inTrouble ? AI_NUKE.trouble : 1);
     const caller = builders.find((b) => b.order === Order.Nuke);
     if (caller) {
       // on the way: call it off if the target has moved on
@@ -1097,7 +1102,8 @@ export class AIController {
       return;
     }
     const spot = this.nukeSpot(w, army, friends, enemies, builders);
-    if (spot && spot.score >= enough) w.issueNuke(this.player, spot.x, spot.y);
+    // in line behind the other orders of this decision, or a builder told to run from the enemy would run and forget the nuke
+    if (spot && spot.score >= enough) w.issue({ t: 'nuke', player: this.player, x: spot.x, y: spot.y });
   }
 
   /** The best place for a nuke that a builder can reach, and what it is worth in Troopers. */
@@ -1118,23 +1124,27 @@ export class AIController {
   /** What a nuke on this spot would destroy, minus what it would cost our own side, in Troopers. */
   private nukeScore(w: World, army: Unit[], friends: Unit[], enemies: Unit[], x: number, y: number): number {
     const share = (d: number) => NUKE.falloff.find(([k]) => d <= NUKE.radius * k)?.[1] ?? 0;
-    const worth = (units: Unit[]) => {
+    const worth = (units: Unit[], ahead = 0) => {
       let v = 0;
       for (const u of units) {
-        const k = share(hypot(u.x - x, u.y - y));
+        let d = hypot(u.x - x, u.y - y);
+        if (ahead) d = Math.min(d, hypot(u.x + u.vx * ahead - x, u.y + u.vy * ahead - y));
+        const k = share(d);
         if (k) v += this.value(w, u) * Math.min(1, (NUKE.damage * k) / u.hp);
       }
       return v;
     };
-    let v = worth(enemies) - AI_FIGHT.nukeOwn * (worth(army) + worth(friends)); // it hits our own side too
+    const person = (player: number) => !w.players[player].isAI;
+    let v = worth(enemies) - AI_NUKE.own * worth(army.concat(friends.filter((u) => !person(u.owner))), AI_NUKE.ahead) -
+      AI_NUKE.person * worth(friends.filter((u) => person(u.owner)), AI_NUKE.ahead);
     for (const s of w.structures) {
       if (!s.alive) continue;
       const k = share(w.distToStruct(s, x, y));
       if (!k) continue;
       if (w.allied(s.owner, this.player)) {
-        // on our own doorstep only against a siege, and never if it would finish the building
-        if (!this.p.nukeHome || s.hp <= NUKE.structDamage * k * 1.2) return -1;
-        v -= ((NUKE.structDamage * k) / s.maxHp) * AI_FIGHT.nukeHomeCost;
+        // on our own doorstep only against a siege, never if it would finish the building, and never on a person's
+        if (!this.p.nukeHome || person(s.owner) || s.hp <= NUKE.structDamage * k * 1.2) return -1;
+        v -= ((NUKE.structDamage * k) / s.maxHp) * AI_NUKE.homeCost;
       } else if (s.type === ST.Bunker && w.structVisibilityFor(this.player, s) === 1 && s.hp <= NUKE.structDamage * k * 0.95) {
         v += this.p.nukeMinValue * 1.5; // a bunker the blast would finish is worth it by itself
       }

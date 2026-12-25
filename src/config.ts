@@ -502,9 +502,6 @@ export const AI_FIGHT = {
   groupMin: 8,
   defended: 0.6, // attack score lost by a bunker whose defenders in sight are as strong as our army
   finish: 0.2, // attack score of the last bunker a player has; half as much for the last two
-  nukeTrouble: 0.5, // with a bunker about to fall, a target worth this share of `nukeMinValue` will do
-  nukeOwn: 1.5, // how much more our own soldiers count than enemies under our nuke
-  nukeHomeCost: 40, // price of a whole building of ours under our nuke, in Troopers
 };
 
 /** When a computer player drops sentry turrets. Values in Troopers. */
@@ -555,6 +552,18 @@ export const AI_SPEND = {
 export const AI_UPGRADES: Record<string, number> = {
   weapons: 1, armor: 1, regen: 1.3, range: 1.8, speed: 2.6, structArmor: 2, structRegen: 2.4, capacity: 6,
   stim: 0.3, combatShield: 0.4, nitro: 0.9, slow: 0.7, turretLife: 9, gunPierce: 0.15, splash: 0.15,
+};
+
+/**
+ * What a computer player gives up for a nuke. The blast hurts its own side too, and it lands without a warning, so
+ * nobody can step out of the way. A soldier in the blast counts this many times as much as an enemy one.
+ */
+export const AI_NUKE = {
+  own: 1.5, // its own, and those of a computer partner
+  person: 3, // those of a person on its team
+  ahead: 1.5, // seconds: a friend who walks into the blast within this time counts as well
+  homeCost: 40, // the price of a whole building of its own or of a computer partner, in Troopers. A person's is never hit
+  trouble: 0.5, // with a bunker of its own about to fall, a target worth this share of `nukeMinValue` will do
 };
 
 /** When a computer player sends minerals to its partner. */
@@ -792,6 +801,7 @@ export const COLLECTION = {
   tutorial: 100, // once, for finishing it: exactly the first level, so a new player opens a crate right away
   levels: [100, 150, 200, 250, 300], // points from each level to the next; the last one repeats. Every level gives a crate
   choices: 3, // items in a crate, of which the player takes one
+  firstCrate: ['trooper', 'raider', 'brute'] as const, // it has one skin for each of these, because they come first in a match
   /** How likely an item is to be in a crate, next to the others. */
   chance: { common: 6, rare: 3, legendary: 1 },
 };
