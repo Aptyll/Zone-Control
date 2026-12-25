@@ -94,6 +94,36 @@ const SIZES = { phone: [390, 844], tablet: [820, 1180], 'small laptop': [1280, 6
     }),
 
     (async () => {
+      const { page, errors, close } = await visitor();
+      await page.goto(base);
+      const film = (selector, wait) => game(page, `(() => { const v = document.querySelector('${selector} video'); return ${wait}; })()`);
+      const show = (selector) => page.evaluate((s) => document.querySelector(s).scrollIntoView({ behavior: 'instant' }), selector);
+      check('films: the opening plays by itself', await film('.hero', 'v.classList.contains("on") && v.currentTime > 0.5'));
+      await show('#match');
+      check('films: the opening rests when nobody sees it', await film('.hero', 'v.paused'));
+      check('films: the match plays, with its first caption lit', await film('#match', 'v.currentTime > 0.5 && document.querySelector("#match li").className === "on"'));
+      await page.click('[data-at="18"]');
+      check('films: a caption jumps to its moment', await film('#match', 'v.currentTime > 18 && v.currentTime < 22 && document.querySelector("#match li:last-child").className === "on"'));
+      await show('#nuke');
+      check('films: the nuke comes by itself, once', await film('#nuke', 'v.currentTime > 3 && document.querySelector(".launch").innerText === "Again"'));
+      await page.click('.launch');
+      check('films: and again for whoever asks', await film('#nuke', '!v.paused && v.currentTime > 2.6 && v.currentTime < 5'));
+      await show('#top');
+      await page.click('#films');
+      check('films: one button stops them', await film('.hero', 'v.paused') && (await page.locator('#films').innerText()) === 'Play film');
+      check('films: no errors', !errors.length, errors.join(' | '));
+      await close();
+    })(),
+
+    (async () => {
+      const { page, close } = await visitor({ reducedMotion: 'reduce' });
+      await page.goto(base);
+      await page.waitForTimeout(1500);
+      check('less motion: nothing moves by itself', await page.evaluate(() => [...document.querySelectorAll('video')].every((v) => v.paused && !v.currentTime)));
+      await close();
+    })(),
+
+    (async () => {
       const { page, close } = await visitor({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
       await page.goto(base);
       check('phone: the main button sends the link to a computer', (await page.locator('.hero .play:visible').innerText()) === 'Send to my computer');
