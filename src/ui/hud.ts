@@ -19,7 +19,7 @@ import { CommandCard, bunkerStatus, type Cell } from './card';
 import { matchLesson } from './coach';
 import { fmtTime } from './format';
 import { HoverCard, placementWarning } from './hover';
-import { cardIcon, icon, type IconName } from './icons';
+import { RESOURCE_ICONS, cardIcon, icon, type IconName } from './icons';
 import { portrait, preloadPortraits } from './portraits';
 import { Lobby } from './lobby';
 import { Marks } from './marks';
@@ -98,12 +98,11 @@ export class Hud {
     r.insertAdjacentHTML('beforeend', `
       <div id="console"></div>
       <div id="topleft"><button id="help-btn" class="icon-btn" data-tip="Controls (F1)">${icon('help')}</button><button id="mute-btn" class="icon-btn"></button><button id="settings-btn" class="icon-btn" aria-label="Settings" data-tip="Settings">${icon('settings')}</button><button id="pause-btn" class="icon-btn" data-tip="Pause (Esc)">${icon('pause')}</button><div id="fps"></div></div>
-      <div id="resources" class="panel">
-        <div class="res" data-tip="Minerals. Everyone gets 5 every 3 seconds. Kills and crystals pay more."><span class="gem"></span><span id="minerals">0</span></div>
-        <div class="res" data-tip="Soldiers / room for soldiers. At the limit your bunkers wait. Each bunker and supply cache adds 5."><span class="sup">${icon('supply')}</span><span id="supply">0/50</span></div>
-        <div class="res" id="nukes-res" data-tip="Nukes ready to use. Only your Builder can call one."><span class="nuk">${icon('nuke')}</span><span id="nukes">1</span></div>
-        <button id="board-btn" data-tip="Show or hide the scoreboard">Scoreboard</button>
+      <div id="resources">
+        <div class="res" data-tip="Minerals. Everyone gets 5 every 3 seconds. Kills and crystals pay more.">${RESOURCE_ICONS.minerals}<span id="minerals">0</span></div>
+        <div class="res" data-tip="Soldiers / room for soldiers. At the limit your bunkers wait. Each bunker and supply cache adds 5.">${RESOURCE_ICONS.soldiers}<span id="supply">0/50</span></div>
       </div>
+      <button id="board-btn" data-tip="Show or hide the scoreboard">Scoreboard</button>
       <div id="players" class="panel"></div>
       <div id="clockbar"><span id="clock">00:00</span></div>
       <div id="tabs"></div>
@@ -115,7 +114,7 @@ export class Hud {
       <div id="overlay" class="hidden"></div>
       <div id="tooltip" class="hidden"></div>
     `);
-    for (const id of ['topleft', 'clock', 'players', 'minerals', 'supply', 'nukes', 'nukes-res', 'board-btn', 'tabs', 'notices', 'hint', 'hint-text', 'selpanel',
+    for (const id of ['topleft', 'clock', 'players', 'minerals', 'supply', 'board-btn', 'tabs', 'notices', 'hint', 'hint-text', 'selpanel',
       'sel-title', 'sel-body', 'sel-badges', 'cmdcard', 'overlay', 'modebar', 'fps', 'mute-btn', 'pause-btn', 'help-btn']) {
       this.el[id] = document.getElementById(id)!;
     }
@@ -792,13 +791,12 @@ export class Hud {
     const both = g.commanded.map((i) => w.players[i]).filter((q) => q.alive || q === p);
     const sum = (n: (q: typeof p) => number) => both.reduce((t, q) => t + n(q), 0);
     this.el.clock.textContent = fmtTime(w.time);
-    this.el.supply.textContent = `${sum((q) => q.supplyUsed)}/${sum((q) => q.supplyCap)}`;
-    this.el.supply.classList.toggle('capped', both.some((q) => q.alive && q.supplyUsed >= q.supplyCap));
+    const room = sum((q) => q.supplyCap);
+    this.el.supply.textContent = `${sum((q) => q.supplyUsed)}/${room}`;
+    this.el.supply.style.setProperty('--digits', String(String(room).length));
     if (new URLSearchParams(location.search).has('debug')) {
       this.el.fps.textContent = `${g.fps.toFixed(0)} fps · frame ${g.frameMs.toFixed(1)}ms · sim ${g.simMs.toFixed(1)}ms`;
     }
-    this.el.nukes.textContent = String(sum((q) => q.nukes));
-    this.el['nukes-res'].classList.toggle('none', !sum((q) => q.nukes));
     const closed = w.time < TRADE.opensAt;
     const row = (i: number) => {
       const pl = w.players[i];

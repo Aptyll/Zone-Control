@@ -114,7 +114,7 @@ export const TIP_LIST: TipDef[] = [
   },
   {
     id: 'nuke', seconds: 20,
-    ready: (c) => c.w.time >= TIPS.nukeFrom && c.w.players[c.me].nukes > 0 && !!crowd(c), done: (c) => c.did('nuke'), glow: '#nukes-res',
+    ready: (c) => c.w.time >= TIPS.nukeFrom && c.w.players[c.me].nukes > 0 && !!crowd(c), done: (c) => c.did('nuke'), glow: '[data-tab="3"], #cmdcard[data-view="builder"] [data-key="N"]',
     pings: (c) => { const k = crowd(c); return k ? [{ ...k, color: '#ff4a5a' }] : []; },
     text: () => 'A big enemy crowd, flashing on the map. You have <b>one nuke</b>: press {builder}, {nuke}, then left-click them. Your Builder has to walk close.',
   },
