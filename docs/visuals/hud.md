@@ -52,7 +52,8 @@ The partner's line (`src/team/line.ts`) sits at the top left, where the original
 
 - **Units** use the floor's symbol for the ring that makes them (`symbolCanvas`), so the board, bunker roof, tabs and selection panel all say the same thing.
 - **Unit portraits** (`src/ui/portraits.ts`, `.portrait`) show every kind of soldier that is selected, or what a bunker makes, 100 pixels square in the player's color. How to render them: [forge-units.md](forge-units.md#portraits).
-- **Commands, buildings and upgrades** are line icons in `src/ui/icons.ts`, drawn on a 24 by 24 grid with one stroke width. Add an entry to `ICONS`, then map the button in `cardIcon`.
+- **Buildings** have pictures too (`structPicture`), rendered from the very shapes that stand on the board, so a button shows what you will get.
+- **Commands and upgrades** are line icons in `src/ui/icons.ts`, drawn on a 24 by 24 grid with one stroke width. Add an entry to `ICONS`, then map the button in `cardIcon`.
 - Every command keeps its hotkey in the corner and its name below. The icon helps you find it again; the name teaches it.
 
 ## The selection panel
@@ -70,6 +71,25 @@ The partner's line (`src/team/line.ts`) sits at the top left, where the original
 - It is only rebuilt when it has to show something else. Numbers, health and marks change in place, so a click never lands on an element that was just replaced. Kinds carry `data-type`, buildings `data-struct`.
 - Upgrade levels stand at the right end for a mixed army and for buildings. One kind of soldier shows them in its own numbers instead, so nothing is said twice.
 - Narrow windows: first the words beside the numbers go, then the numbers, then the marks. The picture, the number of soldiers and a health bar always stay.
+
+## Command card
+
+What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts` with `buttons.css`. Five by three squares at fixed places, like the original, with dark keys that stand on the battlefield by themselves: no plate, no title, and **nothing at all where there is no order**. The gap between two buttons belongs to them, and everywhere else a click reaches the battlefield.
+
+| Shown | Means |
+| --- | --- |
+| A picture | What the button builds, in your color. An upgrade shows whom it is for, darker, under the icon of what it does. Armor, weapons and the other three for every soldier have only the icon. |
+| Gray with a lock | Something else has to be there first. The tooltip says what. |
+| Gray without a lock | Not now: nobody inside to unload, for example. |
+| A red price | Not enough minerals yet. |
+| A dark part that runs off clockwise, and seconds | The next turret or nuke is on its way. |
+| Two arrows in your color | It repeats by itself. Right-click switches that on and off. |
+| A frame in your color | The order waits for a click on its target. |
+
+- An order that cannot apply is not shown: Reopen is only there for a retired bunker, Elite only while there is one left to improve, and a bunker under construction has only its rally point and Cancel.
+- The upgrades fill all fifteen squares, so the two buttons that only they have (a nuke, the expert rules) stand above them on the right. The fifteen never move.
+- The buttons keep their elements for the whole match and change in place.
+- **Tooltips** (`src/ui/tooltip.ts`): name, key, price, what it does, and in yellow why it cannot be used. A box with `data-tips` shows them above itself and as wide, so they never cover the other buttons. The first one waits a moment, so a passing mouse does not set it off.
 
 ## Minimap
 
@@ -96,6 +116,8 @@ The partner's line (`src/team/line.ts`) sits at the top left, where the original
 | Tutorial panel | `src/tutorial/tutorial.css` |
 | Selection panel | `src/ui/selection.ts`, `src/ui/selection.css`, `src/ui/roster.ts` |
 | Tabs | `src/ui/tabs.ts`, `src/ui/tabs.css` |
+| Command card | `src/ui/card.ts`, `src/ui/buttons.ts`, `src/ui/buttons.css` |
+| Tooltips | `src/ui/tooltip.ts` |
 | Icons | `src/ui/icons.ts` |
 | Scoreboard | `src/ui/scoreboard.ts` and `scoreboard.css` |
 | Signals and everything about the partner | `src/team/` |

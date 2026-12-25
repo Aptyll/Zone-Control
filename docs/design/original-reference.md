@@ -157,7 +157,8 @@ Seen in [a ZC4 guide](https://www.youtube.com/watch?v=qPINjiugyIA) (from 4:00) a
 - Move (M), Stop, Hold, Patrol (P), Attack (A), Rally (Y), Stim, Load and Unload. P pauses only when no soldiers are selected; Esc always pauses.
 - Tab steps through the kinds of units in a mixed selection. With nothing to step through, it shows or hides the scoreboard, which is [Ours]. Holding it always shows the scoreboard.
 - A group walks straight, closes up into a ball and stops around the point it was sent to [Base]. Details and sources: [movement.md](movement.md).
-- Deployed Howitzer shells hit the moment they are fired [Base].
+- Rifles, pistols, sniper rifles, sentry turrets and Howitzers hit the moment they fire. A Brute's round flies, so it can arrive at somebody who is already dead [Base]. The file changes range and rhythm of these weapons, not how the damage arrives. In StarCraft II, [Marauder rounds fly and can miss that way](https://liquipedia.net/starcraft2/Marauder) and stand on the [list of attacks that a Point Defense Drone shoots down](https://liquipedia.net/starcraft2/Spells); Marines, Reapers, Ghosts, Auto-Turrets and Siege Tanks do not. That a Raider's charge flies is our guess.
+- Guns that are ready in the same moment go off in a random order, so nobody's soldiers always shoot first [Ours].
 
 ## Choosing targets
 
