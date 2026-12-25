@@ -3,8 +3,9 @@ import type { MatchDetails, MatchRecord } from './record';
 import { against, streakOf } from './stats';
 
 /**
- * Milestones: things a player does for the first time, does well, or does often. A medal is all they bring. This file
- * says what there is and when it is reached, and works without a browser. reached.ts remembers what the player has.
+ * Milestones: things a player does for the first time, does well, or does often. They bring a medal, and some also a
+ * profile picture (collection/catalog.ts says which). This file says what there is and when it is reached, and works
+ * without a browser. reached.ts remembers what the player has.
  *
  * Ids are saved in players' browsers and named by the collection: never rename one or use it for something else.
  */

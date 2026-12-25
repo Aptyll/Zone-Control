@@ -765,18 +765,23 @@ export const TIPS = {
 
 /** How a lost fight is explained (src/ui/coach.ts). Game seconds and world units. */
 export const COACH = {
-  radius: 40, // soldiers this close to the fight count as part of it
-  countSeconds: 4, // both sides are counted during the first moments
-  calmSeconds: 3, // a fight is over after this long without a loss...
+  radius: 28, // a shot that hits this close to the middle of a fight is part of it...
+  follow: 0.02, // ...and moves the middle this much toward itself
+  calmSeconds: 3, // a fight is over after this long without a shot...
   fightSeconds: 25, // ...or explained while it goes on
   minLosses: 10,
-  minShare: 0.4, // only when at least this share of the soldiers on the player's side died
+  minShare: 0.4, // only when at least this share of the player's soldiers in the fight died
   fairTrade: 0.8, // no comment on a fight that went at least this well: kills per loss
-  outnumbered: 1.35,
+  /** A cause is named when it alone makes the losses this uneven. Even armies differ by up to 1.2 by chance. */
+  clear: 1.25,
+  snowball: 1.6, // soldiers that are twice as good end up with 2 ** this times as many shooting, from equal armies
+  better: 12, // ...and stronger soldiers only when 10 of them fight like at least this many
+  otherTeam: 0.25, // this share of the shooting, and a second team was in the fight
   bunkerRadius: 22,
+  gathered: 0.4, // when never more than this share of the player's soldiers was there at once, they came one after another
   fullShare: 0.8, // soldiers at the fight, against the supply limit: more than this counts as a full army
-  upgradeGap: 3,
   quietSeconds: 40,
+  sayTimes: 2, // the same cause is named this often in a match at most
   stuckAfter: 2, // this many armies gone without an enemy bunker falling, and the tips suggest a different plan
   wipeShare: 0.7, // an army that lost this much is gone, also when it took as many enemies with it
   fewUpgrades: 5,
