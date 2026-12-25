@@ -186,6 +186,23 @@ describe('armies', () => {
     for (const id of ids) expect(w.units[id].x).toBeLessThan(86);
   });
 
+  it('walk off a site where a building goes up, instead of jumping', () => {
+    const w = quietWorld();
+    const ids = army(w, 60, 62.5, 137.5, [UT.Trooper, UT.Brute, UT.Sniper]);
+    run(w, 3);
+    const site = w.addStructure(0, ST.Bunker, 62.5, 137.5, false);
+    const onSite = () => ids.filter((id) => w.distToStruct(site, w.units[id].x, w.units[id].y) < w.units[id].radius - 0.01).length;
+    expect(onSite()).toBeGreaterThan(15);
+    let longest = 0;
+    for (let i = 0; i < 2.5 * SIM_HZ; i++) {
+      const before = ids.map((id) => [w.units[id].x, w.units[id].y]);
+      w.step();
+      ids.forEach((id, k) => { longest = Math.max(longest, farFrom(w, id, before[k][0], before[k][1])); });
+    }
+    expect(onSite()).toBe(0);
+    expect(longest).toBeLessThan((2 * UNIT_STATS[UT.Trooper].speed) / SIM_HZ);
+  });
+
   it('of any size pick up the crystal they are sent to, also next to a wall', () => {
     for (const [x, y] of [[90, 130], [82.6, 136], [100, 197]]) {
       for (const n of [1, 2, 3, 4, 7, 12, 30]) {

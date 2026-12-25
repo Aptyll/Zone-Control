@@ -149,6 +149,7 @@ export class Structure {
   maxHp: number;
   built: boolean;
   progress = 0; // 0..1 while under construction
+  clearUntil = 0; // tick: until then, whoever stands on its site walks away
   spawnTimer = 0; // ticks until the next spawn cycle, for display
   makesUnits = true; // scripts can switch a bunker's production off
   elite = false;

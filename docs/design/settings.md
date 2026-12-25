@@ -37,9 +37,10 @@ Inside the HUD, use `cqw` and `cqh` instead of `vw` and `vh`, and `@container hu
 
 Every key and what it does is listed in `src/settings/keys.ts`, with the original's keys as defaults. A new button on the command card needs a line in `ACTIONS` there with the place it appears. Texts must ask for the current key: `kbd('attack')`, `withKeys('Press {attack}')` or `keyLabel(keyFor('attack'))`, never a fixed letter.
 
+- **Two sets to start from, as in StarCraft II**: Standard, the original's keys, and Grid, where the key of an order is where its button is on the command card (Q to T, A to G, Z to B). Most of the original's own orders were there already, so Grid only moves nine: Move, Stop, Hold, Patrol, Attack, Rally, Howitzer, Second Builder and the nuke (`GRID` in `keys.ts`). When a button moves on the card, move its key there too; `tools/settings-e2e.cjs` compares them. The camera and the groups keep the player's own keys.
 - Two actions may share a key only if they never work in the same place. Taking a key from another action gives that one the old key, so no action ever ends up without a key.
 - Esc, Enter, F1 (help), F3 (frame rate), F11 and F12 (the browser's) are fixed. Every other key can be given away, the remaining F keys too: during a match the browser does not get them ([controls.md](controls.md#keeping-the-browser-out)).
-- Digits work on keyboards that need Shift for them (French), and on keyboards without Latin letters keys go by position (Russian, Greek, Hebrew). These are covered by unit tests, not tried on real keyboards.
+- Digits work on keyboards that need Shift for them (French), and on keyboards without Latin letters keys go by position (Russian, Greek, Hebrew, Korean), also while Chinese or Japanese is being typed. These are covered by unit tests, not tried on real keyboards.
 
 ## Player colors
 

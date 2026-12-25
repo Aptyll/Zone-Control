@@ -84,6 +84,20 @@ const gameUrl = require('./game-url.cjs');
   await page.keyboard.press('1'); await page.keyboard.press('a');
   check('reset brings A back', (await st()).mode === 'attack');
   await page.keyboard.press('Escape');
+  await settings(); await page.click('[data-section="keys"]'); await page.click('[data-set="grid"]');
+  await shot('grid');
+  check('Grid is chosen, and the arrow keys go back and forth', await page.locator('.set-choice :focus').getAttribute('aria-checked') === 'true');
+  await page.click('.set-done'); await page.keyboard.press('Escape');
+  const astray = [];
+  for (const key of '1234') {
+    await page.keyboard.press(key); await page.waitForTimeout(120);
+    astray.push(...await page.evaluate(() => window.game.hud.card.cells().filter((c) => c.slot < 15 && c.bound !== 'QWERTASDFGZXCVB'[c.slot]).map((c) => `${c.label} ${c.bound}`)));
+  }
+  check('with Grid every key is where its button is', !astray.length, astray);
+  await page.keyboard.press('1'); await page.keyboard.press('t');
+  check('and T attacks', (await st()).mode === 'attack');
+  await page.keyboard.press('Escape');
+  await settings(); await page.click('[data-section="keys"]'); await page.click('[data-set="standard"]'); await page.click('.set-done'); await page.keyboard.press('Escape');
   await settings(); await page.keyboard.press('Escape');
   s = await st(); check('and so does Esc', s.paused && !s.open, s);
   await page.keyboard.press('Escape');

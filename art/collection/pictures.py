@@ -1,4 +1,4 @@
-"""Profile pictures. python pictures.py [name ...] [--res 320] [--spp 96] [--out folder]
+"""Profile pictures. python pictures.py [name ...] [--res 512] [--spp 96] [--out folder]
 Writes public/forge/pictures/<name>.webp. Without names it makes all of them. Buildings need their shapes first:
 npx tsx tools/building-shapes.ts /tmp/shapes
 
@@ -257,7 +257,7 @@ def thing(name, res, spp):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('names', nargs='*'); ap.add_argument('--res', type=int, default=320)
+    ap.add_argument('names', nargs='*'); ap.add_argument('--res', type=int, default=512)
     ap.add_argument('--spp', type=int, default=96); ap.add_argument('--out', default=OUT)
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)

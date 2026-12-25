@@ -179,6 +179,7 @@ export const GROUP = {
   rings: 16, // how far around its place it looks
   tight: 6, // how far a soldier walks extra for a free place that is 1 closer to the middle of its group
   fits: 0.95, // a place is free when everybody else is this many times the touching distance away
+  leaveSite: 2, // seconds: whoever stands where a building goes up has this long to walk away, and is pushed out after that
 };
 
 /**

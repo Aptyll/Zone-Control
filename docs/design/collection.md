@@ -78,7 +78,9 @@ A `Look` is the short list of ids that a player wears (`myLook()`): the picture 
 
 - **In the lobby** every seat shows its picture with a rim in the color of the seat. Seats of computers are dim, so the people stand out.
 - **In the opening of a match** everybody's picture stands at their corner ([menus.md](menus.md)).
+- **In the results** everybody's picture stands beside their name, and after a quick match also beside the question about the partner. A new picture that the player clicks there changes in the table at once.
 - **On the board** units wear the skins of the player they belong to, also when a partner or a computer commands them for a while.
+- **In the console** a selected soldier appears in its skin, and so does somebody else's that the player clicked on.
 
 An id that this version of the game does not know counts as nothing, and the standard look or the first picture takes its place. Two pages of different ages can meet in one match, because a change that is only about looks does not lock anybody out.
 
@@ -93,7 +95,7 @@ From `src/collection`: `myPicture()`, `pictureEl(id, px)`, `playerFace(game, pla
 
 ## Profile pictures
 
-Rendered from our own models by `art/collection/pictures.py`, 320 pixels square, 10 to 20 KB each, about 25 seconds each on four processor cores:
+Rendered from our own models by `art/collection/pictures.py`, 512 pixels square, because the plaque in the crate and on the page shows them more than 400 pixels high on a sharp screen. 11 to 32 KB each, about a minute each on four processor cores:
 
 ```
 npx tsx tools/building-shapes.ts /tmp/shapes                          # only for the buildings: writes their shapes as the game has them
