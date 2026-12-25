@@ -6,51 +6,67 @@
 .cmd-extras { position: relative; display: grid; grid-template: var(--cell) / repeat(5, var(--cell)); }
 .cmd-extras:not(:has(.cmd:not(.hidden))) { display: none; }
 
-.cmd { min-width: 0; pointer-events: auto; color: #c6cfda !important; font: 600 14px/14px var(--font); white-space: nowrap; }
-.cmd-face { position: absolute; left: 2px; right: 2px; top: 2px; height: 46px; overflow: hidden; color: #c6cfda; mask: linear-gradient(#000 38px, transparent 45px); }
+.cmd { min-width: 0; pointer-events: auto; font: 600 14px/14px var(--font); white-space: nowrap; }
+/* Can I do it now? The key says it itself: a light one can be pressed. A dark one cannot, whatever the reason, and is all gray */
+.cmd.slab { color: #77818c; }
+.cmd.slab.able { color: #eef2f6; }
+.cmd { --f1: #191d21; --f2: #16191c; --f3: #131619; --hi: rgba(255, 255, 255, 0.06); --over1: #22272c; --over2: #1d2125; --over3: #1a1d21; }
+.cmd:where(.able) { --f1: #38414a; --f2: #2d353d; --f3: #262d34; --hi: rgba(255, 255, 255, 0.16); --over1: #47525d; --over2: #3a444e; --over3: #323b44; }
+.cmd-face { position: absolute; left: 2px; right: 2px; top: 2px; height: 46px; overflow: hidden; color: #d3dbe4; mask: linear-gradient(#000 38px, transparent 45px); }
+.cmd:not(.able) .cmd-face { filter: grayscale(1); opacity: 0.38; }
 .cmd-face .icon { position: absolute; left: 50%; top: 9px; width: 30px; height: 30px; margin-left: -15px; }
 .cmd-face canvas { position: absolute; left: 50%; translate: -50% 0; }
 .cmd-face canvas:has(+ .icon) { display: none; }
 
 .cmd kbd .icon { width: 11px; height: 15px; margin: 0 1px; }
-.cmd u { position: absolute; right: 8px; top: 8px; display: flex; align-items: center; gap: 2px; text-decoration: none; font: 700 13px/15px var(--font); color: var(--muted); }
+.cmd u { position: absolute; right: 8px; top: 8px; display: flex; align-items: center; gap: 2px; text-decoration: none; font: 700 13px/15px var(--font); }
+.cmd.able u { color: #aeb8c2; }
 .cmd u .icon { width: 12px; height: 12px; }
 .cmd-name { position: absolute; left: 0; right: 0; top: 46px; text-align: center; }
-.cmd em { position: absolute; left: 0; right: 0; top: 60px; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 13px; line-height: 12px; color: var(--mineral); font-variant-numeric: tabular-nums; }
+.cmd em { position: absolute; left: 0; right: 0; top: 60px; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 13px; line-height: 12px; font-variant-numeric: tabular-nums; }
+.cmd.able em { color: #c6cfda; }
+.cmd:not(.able) .gem { filter: grayscale(1); opacity: 0.5; }
+.cmd:not(.able) kbd { color: #7a838e; }
 .cmd em:empty { display: none; }
 
-/* not enough minerals */
-.cmd.poor .cmd-face { opacity: 0.5; }
-.cmd.poor em { color: #e08a7c; }
-/* not now, or not yet */
-.cmd.blocked { color: #6d7682 !important; }
-.cmd.blocked .cmd-face { filter: grayscale(1); opacity: 0.3; }
-.cmd.blocked em, .cmd.blocked u { color: #6d7682; }
-.cmd.blocked em .gem { filter: grayscale(1); opacity: 0.6; }
-.cmd.blocked kbd { color: #7a838e; }
+/* no order of this row has a price: sign and name stand in the middle */
+.cmd.bare > :is(.cmd-face, .cmd-name) { margin-top: 6px; }
+
+/* other orders: they are there at once and settle in a moment */
+#cmdcard[data-turn='a'] .cmd-face > * { animation: turnA 0.12s ease-out; }
+#cmdcard[data-turn='b'] .cmd-face > * { animation: turnB 0.12s ease-out; }
+@keyframes turnA { from { opacity: 0.4; } }
+@keyframes turnB { from { opacity: 0.4; } }
+
+/* it can be paid now: a light runs around it once */
+.cmd.can-now:not(.aiming)::after { --ring: conic-gradient(from var(--run), #0000 60%, #dfe6ee 94%, #0000); animation: canNow 0.7s ease-in-out both; }
+@property --run { syntax: '<angle>'; inherits: true; initial-value: 0deg; }
+@keyframes canNow { from { --run: -80deg; } 75% { opacity: 1; } to { --run: 280deg; opacity: 0; } }
 /* a countdown runs off clockwise */
 .cmd-wait { position: absolute; inset: 2px; background: conic-gradient(rgba(5, 6, 9, 0.72) var(--left, 0turn), transparent 0); transform: scaleX(-1); }
 .cmd.waiting .cmd-face { filter: none; opacity: 0.8; }
 .cmd.waiting em { color: #fff; }
 
-.cmd.danger:not(.blocked) :is(.cmd-face, em) { color: #e08a7c; }
-.cmd.done .cmd-face, .cmd.done em { color: var(--good); }
+.cmd.danger.able .cmd-face { color: #e08a7c; }
 .cmd.auto u .icon { color: var(--you-ink); }
 /* its order waits for a left-click on the target */
-.cmd.aiming { --ring: var(--you); color: #fff !important; }
+.cmd.aiming { --ring: var(--you); }
 .cmd.danger.aiming { --ring: var(--bad); }
-/* accepted: the flash lies on top of the picture */
-.cmd.flash-ok { animation: none; }
-.cmd.flash-ok .cmd-wait { animation: cmdOk 0.4s; }
-@keyframes cmdOk { 0% { background: color-mix(in srgb, var(--good) 45%, transparent); } }
+/* accepted: the picture settles, and the new level stands out for a moment */
+.cmd.flash-ok .cmd-face { animation: settle 0.3s var(--ease); }
+.cmd.flash-ok u { animation: newLevel 0.4s; }
+@keyframes settle { from { scale: 1.12; } }
+@keyframes newLevel { 0%, 60% { color: #fff; } }
 /* just pressed, with the mouse or with its key */
-.cmd:is(:active, .pressed) { --face: var(--face-down); }
-.cmd:is(:active, .pressed) > :not(.cmd-wait) { translate: 0 1px; }
+.cmd > :not(.cmd-wait) { transition: translate var(--settle), opacity 0.2s; }
+.cmd:is(:active, .pressed) > :not(.cmd-wait) { translate: 0 1px; transition-duration: 0s; }
 
-.cmd-ask { grid-area: 3 / 2 / auto / span 3; align-self: center; text-align: center; font-size: 18px; color: #fff; text-shadow: 0 0 3px #000, 0 1px 4px #000; }
+.cmd-ask { grid-area: 3 / 2 / auto / span 3; align-self: center; text-align: center; font-size: 18px; color: #fff; text-shadow: var(--legible); }
 
 /* two armies after a partner left: whose upgrades */
-.whose { grid-area: 1 / 1 / auto / span 3; align-self: end; justify-self: start; display: flex; gap: 3px; pointer-events: auto; }
-.whose button { display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; border: 1px solid var(--seam); border-radius: 2px; background: rgba(24, 28, 32, 0.92); color: var(--muted); font: 600 14px/24px var(--font); cursor: pointer; }
-.whose button.on { color: #fff; background: var(--key-hover); }
-.whose i { width: 9px; height: 9px; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
+.whose { grid-area: 1 / 1 / auto / span 3; align-self: end; justify-self: start; display: flex; pointer-events: auto; }
+.whose > .words { height: 32px; gap: 6px; padding: 0 14px 0 11px; color: #aeb8c2; font-size: 14px; }
+.whose > .on { color: #fff; }
+.whose > :first-child { --tl: var(--cut); }
+.whose > :last-child { --tr: var(--cut); }
+.whose i { width: 10px; height: 10px; background: var(--you); clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }

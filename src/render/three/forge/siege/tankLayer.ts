@@ -6,6 +6,7 @@ import type { HowitzerAsset } from './asset';
 import { CALM, FORGE_UNITS, calm, farTint } from '../units/style';
 import { SHADOW_LAYER } from '../../style';
 import { DRESS_HOWITZER, DRESS_VERTEX, dressUniforms } from '../skins/dress';
+import { QUIET } from '../skins/finishes';
 import { LOOK } from './look';
 
 /** Everything the vertex shader needs to pose one Howitzer. */
@@ -189,12 +190,14 @@ export class TankLayer {
           vec3 tone = max(mix(vec3(grey), vTint, ${P.saturation.toFixed(3)}), 0.0) * ${P.gain.toFixed(3)};
           vec3 orm = texture2D(roughnessMap, vMapUv).rgb;
           Coat coat = Coat(skin.rgb * (1.0 - paint), paint, 1.0, orm.g, orm.b, vec2(0.0), vec2(0.0));
-          coat.bare = calmed(coat.bare, tone * 1.9 * (1.0 - paint), mix(${FORGE_UNITS.calm.coverHowitzer.toFixed(3)}, ${H.turret.toFixed(3)}, vTurret.x), uQuiet, vNormal);
+          vec3 team = tone * 1.9;
+          float up = facesUp(vNormal);
+          coat.bare = calmed(coat.bare, plainSteel(coat.bare), team * (1.0 - paint), up * mix(${FORGE_UNITS.calm.coverHowitzer.toFixed(3)}, ${H.turret.toFixed(3)}, vTurret.x), uQuiet);
           vec3 bindX = dFdx(vBind), bindY = dFdy(vBind);
-          if (vSkin > 0.5) dress(coat, skin.rgb, bindX, bindY);
-          diffuseColor.rgb = coat.bare + skin.rgb * tone * 1.9 * coat.shade * coat.paint;
+          if (vSkin > 0.5) dress(coat, skin.rgb, team, up, vTurret.x, bindX, bindY);
+          diffuseColor.rgb = coat.bare + skin.rgb * team * coat.shade * coat.paint;
           diffuseColor.rgb = mix(diffuseColor.rgb, vTint * mix(${FORGE_UNITS.farTint.metal.toFixed(2)}, 1.0, paint), uFarTint) * vLook.y;
-          diffuseColor.rgb *= mix(1.0, vTurret.y, uQuiet);
+          diffuseColor.rgb *= mix(1.0, vTurret.y, uQuiet * (vSkin > 0.5 ? ${QUIET.howitzer.dimmed.toFixed(3)} : 1.0));
           diffuseColor.rgb = mix(diffuseColor.rgb, ${v3(P.burnt)} + skin.rgb * 0.05, min(vLook.z, 1.0));`)
         .replace('#include <roughnessmap_fragment>', `float roughnessFactor = min(coat.rough + ${FORGE_UNITS.calm.rough.toFixed(3)} * uQuiet, 1.0);`)
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = coat.metal;')

@@ -14,7 +14,7 @@ import { UNIT_OF } from '../../src/render/three/forge/skins/wardrobe';
 import { ForgeUnits } from '../../src/render/three/forge/units/forgeUnits';
 import { SpriteLayer, rgb } from '../../src/render/three/layers';
 import { STYLE3D } from '../../src/render/three/style';
-import { compare, type Cell, type Report } from './readable';
+import { compare, standards, type Cell, type Report } from './readable';
 
 declare global {
   interface Window {
@@ -169,7 +169,8 @@ function check(): Report[] {
           cells.push(cell);
         }
       });
-      reports.push({ zoom, colors: name, rows: compare(cells, names, name.startsWith('teams') ? 2 : 1) });
+      const mates = name.startsWith('teams') ? 2 : 1;
+      reports.push({ zoom, colors: name, rows: compare(cells, names, mates), standard: standards(cells, names, mates) });
     }
   }
   return reports;

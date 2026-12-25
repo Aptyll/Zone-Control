@@ -20,9 +20,11 @@
   /* half a seam, see .slab */
   --half: 2px;
   --cut: 10px;
-  --face: linear-gradient(168deg, #22272c, #1a1e22 58%, #16191d);
-  --face-hover: linear-gradient(168deg, #2e353c, #252b31 58%, #20252a);
-  --face-down: linear-gradient(168deg, #111417, #15181b);
+  /* how the HUD moves: under the mouse, a key that comes back up, something that arrives. Guide: docs/visuals/hud.md#motion */
+  --quick: 0.08s;
+  --settle: 0.14s;
+  --arrive: 0.22s;
+  --ease: cubic-bezier(0.2, 0.75, 0.25, 1);
   /* the grid of the console: an order takes one cell. For the rest see --u below */
   --cell: 76px;
   --tabs: 4;
@@ -40,9 +42,14 @@
   /* height of the resources at the top right; the scoreboard hangs below them */
   --res-h: 28px;
   --ui: 1;
+  /* under words and signs that stand on the battlefield without a slab: a thin edge, and a soft dark cloud in their own shape */
+  --legible: 0 0 1px #000, 0 0 2px #000, 0 1px 2px #000, 0 0 7px rgba(0, 0, 0, 0.9), 0 0 14px rgba(0, 0, 0, 0.7);
+  --legible-sign: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000) drop-shadow(0 0 5px rgba(0, 0, 0, 0.8));
   --good: #86b85c;
   --warn: #d9b04a;
   --bad: #e0604c;
+  /* the face of a slab that says trouble */
+  --alarm: #ad2c2c;
   --mineral: #8fc3dc;
   --font: Rajdhani, "Segoe UI", system-ui, sans-serif;
   --display: Orbitron, Rajdhani, system-ui, sans-serif;
@@ -63,6 +70,18 @@ canvas#game { position: fixed; inset: 0; display: block; cursor: default; }
   container: hud / size; pointer-events: none;
 }
 #hud > * { pointer-events: auto; }
+/* without screen shake, which is off from the start for people whose system asks for less motion, everything is in its place at once */
+#hud.calm *, #hud.calm *::before, #hud.calm *::after { animation-duration: 1ms !important; animation-delay: 0s !important; transition-duration: 1ms !important; }
+/* A slab's face from the upper left to the lower right, and the light on its upper and lower edges. Registered, so that they can fade. */
+@property --f1 { syntax: '<color>'; inherits: true; initial-value: #22272c; }
+@property --f2 { syntax: '<color>'; inherits: true; initial-value: #1a1e22; }
+@property --f3 { syntax: '<color>'; inherits: true; initial-value: #16191d; }
+@property --hi { syntax: '<color>'; inherits: true; initial-value: rgba(255, 255, 255, 0.1); }
+@property --lo { syntax: '<color>'; inherits: true; initial-value: rgba(0, 0, 0, 0.35); }
+/* how much of --mood is on a slab's face. The mood is the player's color if nothing else is said */
+@property --lit { syntax: '<percentage>'; inherits: true; initial-value: 0%; }
+/* how far the inlaid line has come, both ways round */
+@property --drawn { syntax: '<angle>'; inherits: true; initial-value: 180deg; }
 /* The rest of the grid: a tab, and a block of the selection panel below it, are one unit wide. All of them end before the orders. */
 @property --u { syntax: '<length>'; inherits: true; initial-value: 148px; }
 #hud > * { --u: min(148px, (100cqw - 280px - 5 * var(--cell)) / var(--tabs)); }
@@ -73,6 +92,7 @@ canvas#game { position: fixed; inset: 0; display: block; cursor: default; }
  */
 .slab {
   --tl: 0px; --tr: 0px; --br: 0px; --bl: 0px; --out: calc(-1 * var(--half));
+  --tint: linear-gradient(color-mix(in srgb, var(--mood, var(--you)) var(--lit), transparent) 0 0);
   position: relative; isolation: isolate; background: var(--seam); box-shadow: 0 0 0 var(--half) var(--seam);
   clip-path: polygon(
     calc(var(--tl) * 1.24 + var(--out)) var(--out), calc(100% - var(--tr) * 1.24 - var(--out)) var(--out), calc(100% - var(--out)) calc(var(--tr) * 1.24 + var(--out)), calc(100% - var(--out)) calc(100% - var(--br) * 1.24 - var(--out)),
@@ -83,12 +103,12 @@ canvas#game { position: fixed; inset: 0; display: block; cursor: default; }
   clip-path: polygon(var(--tl) 0, calc(100% - var(--tr)) 0, 100% var(--tr), 100% calc(100% - var(--br)), calc(100% - var(--br)) 100%, var(--bl) 100%, 0 calc(100% - var(--bl)), 0 var(--tl));
 }
 .slab::before {
-  content: ''; z-index: -1; pointer-events: none; box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.1), inset -1px -1px 0 rgba(0, 0, 0, 0.35);
+  content: ''; z-index: -1; pointer-events: none; box-shadow: inset 1px 1px 0 var(--hi), inset -1px -1px 0 var(--lo);
   /* the cut corners have an edge, too */
   background:
     linear-gradient(135deg, rgba(255, 255, 255, 0.16) calc(var(--tl) * 0.707 + 1px), transparent 0) 0 0 / calc(var(--tl) + 2px) calc(var(--tl) + 2px) no-repeat,
     linear-gradient(225deg, rgba(255, 255, 255, 0.07) calc(var(--tr) * 0.707 + 1px), transparent 0) 100% 0 / calc(var(--tr) + 2px) calc(var(--tr) + 2px) no-repeat,
-    var(--tint, none), var(--face);
+    var(--tint), linear-gradient(168deg, var(--f1), var(--f2) 58%, var(--f3));
 }
 /* the outer corners of a group, by name */
 .slab[data-cut~='tl'] { --tl: var(--cut); }
@@ -106,8 +126,16 @@ canvas#game { position: fixed; inset: 0; display: block; cursor: default; }
     var(--e) var(--w), calc(100% - var(--f)) var(--w), calc(100% - var(--w)) var(--f), calc(100% - var(--w)) calc(100% - var(--g)), calc(100% - var(--g)) calc(100% - var(--w)), var(--h) calc(100% - var(--w)), var(--w) calc(100% - var(--h)), var(--w) var(--e), var(--e) var(--w));
 }
 button.slab { padding: 0; border: 0; border-radius: 0; color: inherit; cursor: pointer; }
-button.slab:hover { --face: var(--face-hover); }
-.slab.on { --ring: var(--you); --tint: linear-gradient(color-mix(in srgb, var(--you) 15%, transparent), color-mix(in srgb, var(--you) 15%, transparent)); }
+/* a key answers in the same frame: it sinks and the light leaves its upper edge. Only the way back takes a moment */
+:is(button, [role='button']).slab { transition: --f1 var(--settle), --f2 var(--settle), --f3 var(--settle), --hi var(--settle), --lo var(--settle), --lit var(--settle); }
+:is(button, [role='button']).slab:hover { --f1: var(--over1, #2e353c); --f2: var(--over2, #252b31); --f3: var(--over3, #20252a); transition-duration: var(--quick); }
+:is(button, [role='button']).slab:is(:active, .pressed) { --f1: #0f1214; --f2: #121518; --f3: #171a1e; --hi: rgba(0, 0, 0, 0.5); --lo: rgba(255, 255, 255, 0.09); transition-duration: 0s; }
+.slab.on { --lit: 15%; --ring: var(--you); }
+/* trouble makes the whole face red (tabs.css, news.css), with two pulses when it begins */
+@keyframes trouble { 0%, 50% { --lit: 90%; } 25% { --lit: 40%; } }
+/* the line starts where the light comes from and runs both ways round */
+.slab:is(.on, .aiming)::after { mask: conic-gradient(from var(--start, -45deg), #000 var(--drawn), #0000 0 calc(360deg - var(--drawn)), #000 0); animation: draw 0.18s var(--ease); }
+@keyframes draw { from { --drawn: 0deg; } }
 /* the key that does it, in the upper left corner */
 .slab > kbd {
   position: absolute; left: 8px; top: 8px; min-width: 15px; padding: 0 3px; border: 0; border-radius: 0;
@@ -151,11 +179,11 @@ kbd {
 }
 i.gem { width: 8px; height: 12px; margin: 0 4px 0 0; vertical-align: -1px; }
 
-#clock { font: 700 19px/1 var(--font); letter-spacing: 1px; color: #fff; font-variant-numeric: tabular-nums; }
+#clock { font: 700 19px/1 var(--font); letter-spacing: 1px; color: #aeb8c2; font-variant-numeric: tabular-nums; }
 /* No plate, like the original: just the numbers over the battlefield. Each has a slot as wide as it can get, so nothing moves when it changes. */
 #resources { position: absolute; right: 12px; top: 8px; height: var(--res-h); display: flex; gap: 14px; }
-.res { display: flex; align-items: center; gap: 6px; font: 700 24px/1 var(--font); color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 0 2px #000, 0 1px 3px #000; }
-.res svg { width: 24px; height: 24px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000); }
+.res { display: flex; align-items: center; gap: 6px; font: 700 24px/1 var(--font); color: #fff; font-variant-numeric: tabular-nums; text-shadow: var(--legible); }
+.res svg { width: 24px; height: 24px; filter: var(--legible-sign); }
 #minerals { min-width: 4ch; }
 #minerals.flash-bad { animation: tooFew 0.4s; }
 @keyframes tooFew { 0%, 70% { color: var(--bad); } }
@@ -167,6 +195,9 @@ i.gem { width: 8px; height: 12px; margin: 0 4px 0 0; vertical-align: -1px; }
 /* health, in the colors of the bars on the board, or work in progress. parts.ts fills it */
 .bar { height: 8px; background: var(--seam); border: 1px solid var(--seam); overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--good); }
+/* nothing is wrong: a quiet line */
+.bar[data-level='full'] { background: none; border-color: transparent; }
+.bar[data-level='full'] i { background: linear-gradient(#65707b 0 0) 0 50% / 100% 2px no-repeat; }
 .bar[data-level='mid'] i { background: var(--warn); }
 .bar[data-level='low'] i { background: var(--bad); }
 .bar[data-level='work'] i { background: var(--you); }
@@ -174,16 +205,17 @@ i.gem { width: 8px; height: 12px; margin: 0 4px 0 0; vertical-align: -1px; }
 
 .why { color: var(--warn); }
 #tooltip .on { color: var(--warn); }
-.flash-ok { animation: flashOk 0.4s; }
-.flash-bad { animation: flashBad 0.4s; }
-@keyframes flashOk { 0% { background: var(--good); } }
-@keyframes flashBad { 0%, 100% { transform: none; } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+/* what a press did (marks.ts): done, or not possible */
+.flash-ok { animation: flashOk 0.4s ease-out; }
+.flash-bad { --mood: var(--bad) !important; animation: flashBad 0.36s ease-out; }
+@keyframes flashOk { from { --lit: 60%; } }
+@keyframes flashBad { 0% { translate: 0; --lit: 40%; } 15% { translate: -3px; } 40% { translate: 3px; } 65% { translate: -2px; } 85% { translate: 1px; } }
 
-#tooltip { position: fixed; z-index: 50; max-width: 270px; padding: 10px 15px 12px; font: 500 15px/20px var(--font); color: #bcc6d0; pointer-events: none !important; }
+#tooltip { position: fixed; z-index: 50; max-width: 270px; padding: 10px 15px 12px; font: 500 15px/20px var(--font); color: #bcc6d0; pointer-events: none !important; animation: fadeIn var(--quick); }
 #tooltip b { color: #eef2f6; }
 .tip-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 17px; }
 .tip-head .icon { width: 15px; height: 20px; }
-.tip-head em { margin-left: auto; font-style: normal; font-weight: 700; color: var(--mineral); }
+.tip-head em { margin-left: auto; font-style: normal; font-weight: 700; color: #eef2f6; }
 
 /* ---------- full screen overlays ---------- */
 #overlay.screen {
@@ -366,32 +398,6 @@ input[type='checkbox']:checked { background: var(--you); box-shadow: none; }
 input[type='checkbox']:checked::before { content: ''; display: block; width: 10px; height: 8px; margin: 4px 3px; background: #0b0e13; clip-path: polygon(0 50%, 16% 32%, 38% 58%, 84% 0, 100% 18%, 38% 100%); }
 input[type='checkbox']:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .lesson { width: fit-content; max-width: 680px; margin: 12px auto; padding: 9px 18px; border-radius: 3px; border: 1px solid var(--seam); background: var(--key); box-shadow: inset 3px 0 0 var(--you); font-size: 18px; line-height: 1.4; text-align: left; text-wrap: pretty; }
-
-/* Chat, above the minimap. Closed it is only words over the board and lets every click through. */
-#chat { position: absolute; left: 10px; bottom: 284px; width: 380px; pointer-events: none !important; font: 600 16px/1.3 var(--font); }
-#chat[hidden] { display: none; }
-.chat-log { max-height: 190px; overflow: hidden; display: flex; flex-direction: column; gap: 2px; user-select: text; -webkit-user-select: text; }
-.chat-line { flex: none; width: fit-content; max-width: 100%; padding: 1px 8px 2px; border-radius: 2px; background: rgba(13, 16, 20, 0.78); overflow-wrap: anywhere; transition: opacity 0.6s; }
-.chat-line.old { opacity: 0; }
-.chat-line.note { color: var(--muted); }
-.chat-line.muted .chat-text { opacity: 0.35; }
-.chat-name { margin-right: 7px; font-weight: 700; }
-.chat-text { color: #fff; }
-.chat-all { margin-right: 6px; padding: 0 5px; border-radius: 2px; background: var(--key); color: var(--text); font-size: 12px; }
-#chat form { display: none; margin-top: 5px; }
-#chat.open, #chat.open * { pointer-events: auto; }
-#chat.open form { display: flex; }
-#chat.open .chat-log { overflow-y: auto; max-height: 240px; padding: 6px; border-radius: 3px; background: rgba(13, 16, 20, 0.92); box-shadow: inset 0 0 0 1px var(--line); }
-#chat.open .chat-log:empty { display: none; }
-#chat.open .chat-line { background: none; opacity: 1; padding: 0 4px; }
-#chat.open .chat-name[data-tip] { cursor: pointer; }
-#chat.open .chat-name[data-tip]:hover { text-decoration: underline; }
-#chat .text-field { padding: 5px 10px; font-size: 16px; border-radius: 0 3px 3px 0; }
-.chat-to { flex: none; width: 84px; border: 1px solid var(--seam); border-radius: 3px 0 0 3px; background: var(--you-fill); color: #fff; font: 700 15px var(--font); cursor: pointer; }
-#chat[data-to="all"] .chat-to { background: var(--key); }
-.chat-acts { flex: none; display: flex; gap: 4px; padding: 2px 4px 4px; }
-.chat-acts button { padding: 1px 10px; border: 1px solid var(--seam); border-radius: 3px; background: var(--key); color: var(--text); font: 600 14px var(--font); cursor: pointer; }
-.chat-acts button:hover { background: var(--key-hover); color: #fff; }
 
 /* quick match: one dot per seat, filled for everybody who is waiting */
 .pairs-row { display: flex; justify-content: center; gap: 22px; margin: 18px 0 12px; }

@@ -13,7 +13,7 @@ The HUD is made of the same things as the arena floor: slabs of dim gray, black 
 0. **Invisible first** (Noah, 2026-12-25). The match screen shows what a player reads or presses all the time, and nothing else. What is needed once in a match belongs in the [menu on Esc](../design/menus.md#the-menu-during-a-match), and what is needed once ever in a tip.
 1. **Surfaces.** On the match screen everything with a surface is a [slab](#slabs). Full screens and drawers still use the older plate: `--plate` fill, `--seam` edge, one inner line in `--line`, 3 pixel corners. No glow and no blur anywhere.
 2. **Your color means yours.** `--you` is the player's team color, set by `hud.ts` on the HUD root. Use it only for what is active or belongs to the player: the open tab, a chosen option, your symbols, the main button.
-3. **Other colors keep one meaning.** Mineral blue is a price, green is good or healthy, red is danger, yellow asks for attention (an idle builder).
+3. **Colors belong to the players, and the HUD is neutral.** White is what counts now, pale gray is the rest, dark gray is what is not possible. Every other color looks like one of the eight players, so there are only three signals: **red** is trouble now, **yellow** asks for attention soon (a hurt soldier, an idle Builder when there is money for a bunker), and **green** is what an upgrade adds. Prices are white with a blue crystal in front. What is unhurt has no color at all: its health is a thin gray line, and only a hurt one gets the green, yellow and red of the bars on the board.
 4. **One main button per choice** (`.big-btn`). It has the cut corners of a bunker roof and the team color. Everything else is a quiet `.ghost-btn`.
 5. **A player is an octagon** in their team color: a plain one on the small boards of the menu, and the frame of their picture where people meet, as in the lobby, the opening and the results of a match (`playerFace` in `src/collection/faces.ts`).
 6. **Rings are tiles.** Where a ring is named, draw it as its floor tile: panel color, inlaid line, dark seam (`.ring-tile`).
@@ -28,15 +28,28 @@ The HUD is made of the same things as the arena floor: slabs of dim gray, black 
 - **One slab is one thing.** Every slab brings its own black edge. Side by side, two edges make one seam, as wide as the gaps between tiles. So there is never a frame around a group, or a slab on a slab.
 - **A group ends in cut corners.** Name them on the element: `data-cut="tl tr br bl"`, or `cutCorners` in `src/ui/parts.ts`. Only the outer corners of a group are cut, always by `--cut`.
 - **Light comes from the upper left**, on the slabs as on the board: a lit edge above and at the left, a dark one below and at the right.
-- **What a slab wants to say, it says with its inlaid line** (`--ring`), like the tile of a bunker does. Chosen: your color, with a little of it on the face too (`.on`). Under fire where you are not looking: red dashes that march. Suggested by a tip: four white corners. The tutorial points with a green line.
+- **What a slab wants to say, it says with its inlaid line** (`--ring`), like the tile of a bunker does. Chosen: your color, with a little of it on the face too (`.on`). Suggested by a tip: four white corners. **Trouble is the exception and turns the whole face red** (`--mood` and `--lit`), on a tab as in the news. The tutorial points with a green line.
 - **The grid.** An order takes one cell (`--cell`, 76 pixels). A tab and a block of the selection panel are one unit wide (`--u`, 148 pixels, less in narrow windows). The tabs and the panel below them are always exactly as wide as each other. Give a new part of the console a size out of these.
 - **No shade behind the console.** It was tried with a strong shade, a weak one and none, on a busy fight: the slabs stand out by themselves, and the battlefield keeps its light down to the lower edge of the screen.
-- **Colors.** The HUD uses quieter player colors than the battlefield (`TEAM_HUD` in `src/render/palette.ts`), because its surfaces are larger. Only the minimap has the full ones. Icons are pale gray, whoever plays. Good, warning and bad are `--good`, `--warn` and `--bad`.
+- **Colors.** The HUD uses quieter player colors than the battlefield (`TEAM_HUD` in `src/render/palette.ts`), because its surfaces are larger. Only the minimap has the full ones. Icons are pale gray, whoever plays. Good, warning and bad are `--good`, `--warn` and `--bad`, and `--alarm` is the red face of a slab in trouble: a cold, deep red, because the lighter one turned brown on the dark slabs and looked like rust.
+
+## Motion
+
+The times are at the top of `src/style.css`: `--quick`, `--settle`, `--arrive`, and one curve, `--ease`.
+
+- **An answer comes in the next frame.** A pressed key is down at once, a new selection is there at once. Only what follows takes time: the key comes back up (140 ms), the pictures settle (120 ms), the line draws itself around the chosen tab (180 ms).
+- **Things come from where they live.** News slide out of the upper edge and push the older ones down, and go back in there. At the start of a match the map comes from the left, the console from below, the orders from the right (`#hud.arriving` in `src/menu/intro.css`).
+- **Motion says something, or it is not there.** A light runs once around an order that can be paid now and could not a moment ago (`can-now`). Trouble pulses twice when it begins. Teams slide past each other on the scoreboard when one gets ahead, at most once a second. Minerals run to their new value within about a quarter of a second (`Counter`), and faster when they fall.
+- **Nothing bounces, blinks for long or moves while it is read.** No endless loops: a tab in trouble used to have dashes that marched on, now it stays red.
+- What changes by itself moves nothing. When a kind of soldier dies out, the selection panel changes without the settling that a new selection has.
+- With "Screen shake" off, which is the default for people whose system asks for less motion, everything is in its place at once (`#hud.calm`).
+- **Look at it frame by frame** before it ships: pause all of `document.getAnimations()`, set their `currentTime` in steps of 16 to 40 ms and put the pictures side by side.
 
 ## Scoreboard
 
-Names and one score at the top right, best first, in each player's color, straight on the battlefield with nothing behind it: no panel, no shade, no title (Noah, 2026-12-25). With partners, every team has a line with its corner and total. What the score counts and how the original shows it: [original-reference.md](../design/original-reference.md#scoreboard).
+Names and one score at the top right, best first, in each player's color, straight on the battlefield with nothing behind it: no panel, no shade, no title (Noah, 2026-12-25). With partners, every team has a line with its corner and total. A corner is no player, so that line is a neutral light gray. (It had the color of the better of the two, and so it changed color in the middle of the match.) What the score counts and how the original shows it: [original-reference.md](../design/original-reference.md#scoreboard).
 
+- What stands on the battlefield without a slab (scores, resources, the partner's line, chat, the question of a big order) has the shadow `--legible`, its signs `--legible-sign`: a thin dark edge and a soft dark cloud in the shape of the letters. Try new ones right on top of a roof in a fight, where the old shadow left some names at half the contrast they needed.
 - A small button left of the first name minimizes it to an icon in the corner, and Tab does the same. Its tooltip says what the score counts. The choice is remembered for the next match.
 - In a mixed selection Tab steps through the kinds of units instead, and holding it shows a minimized board until it is let go.
 - Clicks go through the list to the battlefield. Only its button and a partner's name catch the mouse. The name shows both partners side by side, and a click looks at their army.
@@ -44,7 +57,7 @@ Names and one score at the top right, best first, in each player's color, straig
 
 ## Signals and the partner
 
-Badges for signals are small bunker roofs: an octagon in the sender's color with a dark symbol (`SIGNAL_ICONS`). The same badge is the button above the minimap, the mark on the minimap, and the pin on the battlefield, so one teaches the other. A pin stands above a building's health bar, or on the ground, with two or three words over it; the answer appears in a second line. While its spot is out of sight it waits at the edge of the screen and points there. All numbers are in `SIGNAL_STYLE` in `src/team/draw.ts`. The two buttons are there only while a partner can see a signal.
+Badges for signals are small bunker roofs: an octagon in the sender's color with a dark symbol (`SIGNAL_ICONS`). The same sign is on the button above the minimap, on the mark on the minimap, and on the pin on the battlefield, so one teaches the other. On the minimap the colors swap: a dark badge with a pale sign and an edge in the sender's color, because a full octagon in a player's color is a bunker there. A pin stands above a building's health bar, or on the ground, with two or three words over it; the answer appears in a second line. While its spot is out of sight it waits at the edge of the screen and points there. All numbers are in `SIGNAL_STYLE` in `src/team/draw.ts`. The two buttons are there only while a partner can see a signal.
 
 The partner's line (`src/team/line.ts`) sits at the top left, where the original has its team panel: name, number of soldiers and a few words, without a background, like the resources on the other side. It is only there while it says something the player should know:
 
@@ -59,6 +72,10 @@ The partner's line (`src/team/line.ts`) sits at the top left, where the original
 - Every part keeps its place, and `Calm` keeps the words from blinking when a fight pauses.
 - Sending minerals is a row in the Esc menu ([menus](../design/menus.md#the-menu-during-a-match)). It was a button here, and Noah had it taken off the match screen (2026-12-25).
 - What a partner does is read from the match itself, so it works the same for a person and for a computer. There is no line in the tutorial, and none after a partner left, because their army is yours then.
+
+### Chat
+
+`src/ui/chat.ts`, only in online matches, above the minimap. Closed it is plain words on the board without a background, like the partner's line, and lets every click through. Enter opens it: then it is a slab with the last lines, and one to write in, with the reader (Partner or Everyone) as a key beside it. Rules, muting and reports: [matchmaking.md](../design/matchmaking.md).
 
 ### When your own bunkers are gone
 
@@ -136,31 +153,36 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 
 | Shown | Means |
 | --- | --- |
+| **A light key** | You can do it now (`.able`). In the middle of a fight this is the question a player has, so the whole key answers it. |
+| **A dark, gray key** | Not now, whatever the reason: not enough minerals, nobody inside to unload, bought already. A press or the tooltip says why. |
+| A lock on it | Something else has to be there first. The tooltip says what. |
+| A light that runs around it once | There is enough money for it from this moment on. |
 | A picture | What the button builds, in your color. An upgrade shows the icon of what it does. |
-| Gray with a lock | Something else has to be there first. The tooltip says what. |
-| Gray without a lock | Not now: nobody inside to unload, for example. |
-| A red price | Not enough minerals yet. |
 | A dark part that runs off clockwise, and seconds | The next turret or nuke is on its way. |
 | Two arrows in your color | It repeats by itself. Right-click switches that on and off. |
 | An inlaid line in your color | The order waits for a click on its target. |
 
 - An order that cannot apply is not shown: Reopen is only there for a retired bunker, Elite only while there is one left to improve, and a bunker under construction has only its rally point and Cancel.
 - The upgrades fill all fifteen squares, so the two buttons that only they have (a nuke, the expert rules) stand above them on the right. The fifteen never move.
+- Where no order of a row has a price or a note, sign and name stand in the middle of their keys.
+- Somebody who leads two armies gets a switch on top of the upgrades, with a slab for each army in its color.
 - The buttons keep their elements for the whole match and change in place.
 - **Tooltips** (`src/ui/tooltip.ts`): name, key, price, what it does, and in yellow why it cannot be used. A box with `data-tips` shows them above itself and as wide, so they never cover the other buttons. The first one waits a moment, so a passing mouse does not set it off. What comes up under a mouse that rests, such as the console after "Take command", is explained once the mouse moves.
 
 ## Minimap
 
-`src/render/minimap.ts`, one drawing for both renderers. Its numbers are in `S` at the top. It answers four questions at a glance:
+`src/render/minimap.ts`, one drawing for both renderers. Its numbers are in `S` at the top. It is a small copy of the real arena: the same light from the upper left on every tile, the thin frame around the four tiles in the middle, and corners with a cut edge, thin lines and the sign of the upgrades. Whoever knows one finds their way on the other. It answers four questions at a glance:
 
 | Question | Answer |
 | --- | --- |
-| Who holds what? | The tile of a bunker takes its owner's color, with a roof on it. Paler means it was seen earlier, not now. A dark roof is under construction. The four corners carry the color of the team that started there and go gray when that team is out. The star in the middle has the color of whoever holds the watchtower. The tower's roof carries the same star (`STAR` in `src/render/symbols.ts`). |
-| Where are the armies? | Dots with one dark edge around the whole group, your own on top. Soldiers flash lighter when they are hit, so a fight sparkles. |
-| Where am I looking? | A white frame with strong corners. It never leaves the picture. |
-| Where am I needed? | The tile of a bunker of your side blinks red while it is under fire. Rings close in on the spot of an alert. What the alert says: [Messages](#messages). |
+| Who holds what? | The tile of a bunker takes its owner's color with a line around it, like the lit frame on the board, and a roof with a light and a dark side. Paler means it was seen earlier, not now. Only the edge of a roof means it is under construction. The lines in the four corners have the color of the team that started there and go gray when that team is out. The star in the middle has the color of whoever holds the watchtower. The tower's roof carries the same star (`STAR` in `src/render/symbols.ts`). |
+| Where are the armies? | Round dots with one dark edge around the whole group, your own on top. Soldiers flash white when they are hit, so a fight sparkles. (A lighter shade of their own color looked like the partner's soldiers.) |
+| Where am I looking? | A thin white frame. It never leaves the picture. |
+| Where am I needed? | The tile of a bunker of your side turns red and pulses while it is under fire. Rings close in on the spot of an alert. What the alert says: [Messages](#messages). |
 
-- The tiles are lighter than on the board, because fog and the small size swallow dark shades. Fog lies on the ground only: buildings and soldiers are drawn above it.
+- The tiles are lighter than on the board, because fog and the small size swallow dark shades. The sign of each tile is lighter than its tile, as on the board.
+- The players' colors are calmer than on the board (`S.player`) and a little lighter, so that the two closest ones are not harder to tell apart than before (measured in OKLab: 11.3 instead of 10.8, for red-green blind eyes 3.8 instead of 3.5).
+- Bunkers are drawn above the soldiers, because they decide who wins. Fog lies on the ground only: buildings and soldiers are drawn above it.
 - A rally point shows while its bunker is selected, like on the board.
 - Everything sits on whole pixels, so it is sharp at any interface size.
 - Never draw from a canvas and then change it in the same go. Safari's engine may copy it only later: every tile had the Snipers' sign there until each sign got a canvas of its own.
@@ -179,6 +201,7 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 | Command card | `src/ui/card.ts`, `src/ui/buttons.ts`, `src/ui/buttons.css` |
 | Tooltips | `src/ui/tooltip.ts` |
 | Messages, answers and help with an order | `src/ui/news.ts`, `src/ui/news.css` |
+| Chat of an online match | `src/ui/chat.ts`, `src/ui/chat.css` |
 | Icons | `src/ui/icons.ts` |
 | Scoreboard | `src/ui/scoreboard.ts` and `scoreboard.css` |
 | Signals and everything about the partner, watching on | `src/team/` |
@@ -187,20 +210,20 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 
 ## Tabs
 
-`src/ui/tabs.ts` with `tabs.css`. One tab per group, all equally wide: its key, its icon, how many there are, and its name. The rest only shows when the player needs it:
+`src/ui/tabs.ts` with `tabs.css`. One tab per group, all equally wide, and what it says stands on one line that reads like a sentence: its key, its icon, *33 Army*, *1 Bunker*, *Idle Builder*. The rest only shows when the player needs it:
 
 | Sign | Meaning |
 | --- | --- |
-| A line below the icon, green to red | The group is hurt: average health of the army, or the weakest bunker |
+| A line below the words, green to red | The group is hurt: average health of the army, or the weakest bunker |
 | A line in the player's color, and a percentage | How far the Builder is with what it builds |
 | `+1` | A bunker under construction |
-| Yellow "Idle" | The Builder waits for a job |
+| "Idle" | The Builder waits for a job. It turns yellow when there is money for a bunker (`worthBuilding`): it waits most of the match, and a sign that is always on is not a sign |
 | `5s` | The Builder died, and a new one comes in that many seconds |
-| Red dashes that march around it | Somebody in the group is under fire **where the player is not looking**. Pressing its key twice shows the place |
+| The whole tab is red | Somebody in the group is under fire **where the player is not looking**. Pressing its key twice shows the place |
 
 - The groups the player makes on 6 to 0 have smaller tabs in a row above, with the same signs, and only while somebody is in them. Each key keeps its place in that row, so the others stay put when one goes away. What they do: [controls.md](../design/controls.md#groups-and-jumping).
 - A tab keeps its width and its elements for the whole match, so nothing moves under the mouse. Only the first Howitzer changes it, because it brings a fifth tab.
-- The tabs never reach the orders: `--u` gets smaller first, and a tab under 124 pixels shows its number below the icon and drops the name (the tooltip keeps it).
+- The tabs never reach the orders: `--u` gets smaller first, then a tab drops its icon (under 146 pixels), and under 118 it shows the icon again and drops the name, which the tooltip keeps.
 
 ## Checking a change
 

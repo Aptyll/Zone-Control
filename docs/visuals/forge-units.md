@@ -68,7 +68,7 @@ Judge changes at play zoom (14) and fully zoomed out (about 5), on a dark floor,
 
 ## Calm at play zoom
 
-At the player's normal zoom a soldier is about 35 pixels, and pale metal next to team paint every two pixels made a crowd sparkle. `FORGE_UNITS.calm` darkens bare metal, softens the fine relief and lets metal that faces up take some team color, so a body is one mass of color with dark limbs. It is gone when the camera is close, and skins take part of it (about 40% at zoom 14), so no skin sparkles more than the standard look. A Howitzer gets much less team color on its metal, because with as much as a soldier it looked like blue plastic.
+At the player's normal zoom a soldier is about 35 pixels, and pale metal next to team paint every two pixels made a crowd sparkle. `FORGE_UNITS.calm` darkens bare metal, softens the fine relief and lets metal that faces up take some team color, so a body is one mass of color with dark limbs. It is gone when the camera is close. Skins get quieter as well, but keep their own colors ([skins.md](skins.md#rules)), so a crowd in a pale one stays livelier: Ivory measures 1.2 times the standard look at zoom 21 and 1.3 times at 28, where it was 1.3 and 1.5 without that. A Howitzer gets much less team color on its metal, because with as much as a soldier it looked like blue plastic.
 
 ## Calm in a crowd
 
@@ -80,4 +80,8 @@ Measure it with `node tools/motion-check.cjs <url>`. On 2026-12-25 it took a fig
 
 - A hit brightens the armor's own colors (`FORGE_UNITS.hit.paint`). White laid on top (`white`) hides the shapes and looks like chalk, so keep it near zero.
 - The dead turn to charcoal within 0.4 seconds (`FORGE_UNITS.corpse`). With more color left, a field of dead read as a live army, and yellow turned brown.
-- At play zoom a Howitzer has a dimmed hull and a turret in the team color (`FORGE_UNITS.calm.howitzer`), so a row of them does not merge. Its turret is still narrow and cut by a dark grille; a cleaner shape needs a change to the model.
+- At play zoom a Howitzer has a dimmed hull and a turret in the team color (`FORGE_UNITS.calm.howitzer`), so a row of them does not merge. From above, the turret is three broad plain plates and a hood over the shell drum, with nothing small on them. Keep it so: it is what makes a row of Howitzers countable.
+
+## Team colors of the standard units
+
+`node tools/skins/check.cjs <url>` also prints, for every standard unit, how far apart the two most similar opponents' colors are (a difference of about 2 is just visible). On 2026-12-25 at zoom 22 the closest pair in any color set was 8.1 on a Howitzer and 8.6 on a soldier. The calm shading of play zoom left soldiers equal or better and cost the Howitzer up to 11%. Sparing its paint from the dimming was tried and dropped: no gain overall, and the stripes came back.

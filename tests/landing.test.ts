@@ -78,14 +78,19 @@ describe('the landing page', () => {
     expect(files.filter((f) => !existsSync(f))).toEqual([]);
   });
 
-  it('has a name and a picture for every skin it shows', () => {
-    const skins = [...landing.matchAll(/data-skin="(\w+)" aria-pressed="\w+" aria-label="(%\w+%)"/g)];
+  it('has a name, a place and a picture for every skin it shows', () => {
+    const skins = [...landing.matchAll(/data-skin="(\w+)" data-scene="(\w+)" data-place="(%\w+%)" aria-pressed="\w+" aria-label="(%\w+%)"/g)];
     expect(skins.length).toBe(landing.split('data-skin="').length - 1);
-    for (const [, finish, name] of skins) {
+    for (const [, finish, scene, place, name] of skins) {
       expect(name).toBe(`%SKIN_${finish.toUpperCase()}%`);
+      expect(place).toBe(`%PLACE_${scene.toUpperCase()}%`);
       for (const kind of ['avif', 'jpg']) expect(existsSync(`src/landing/media/skin-${finish}.${kind}`)).toBe(true);
     }
+    const places = ITEMS.filter((i) => i.scene);
+    expect(new Set(skins.map((s) => s[2]))).toEqual(new Set(places.map((i) => i.scene)));
     expect(fill('%SKINS%')).toBe(String(ITEMS.filter((i) => unitOf(i.slot)).length));
+    // everybody has the first one from the beginning
+    expect(fill('%PLACES%')).toBe(String(places.length - 1));
   });
 
   it('has the colors of the game, so that nothing changes color behind the button', () => {

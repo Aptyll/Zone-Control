@@ -139,18 +139,21 @@ const SCENES = {
     const p = await b.newPage({ viewport: { width: +W, height: +H }, deviceScaleFactor: +DPR });
     p.on('console', (m) => { if (/error|warn/.test(m.type()) && !/GL Driver Message/.test(m.text())) console.log(scene, m.type(), m.text().slice(0, 700)); });
     p.on('pageerror', (e) => console.log(scene, 'pageerror', e.message));
+    // after an edit the dev server gives the game a new copy of a module, so remember which copy it loaded
+    let dress = '';
+    p.on('request', (r) => { if (r.url().includes('/forge/skins/dress.ts')) dress = r.url(); });
     await p.addInitScript(() => { let s = 7; Math.random = () => ((s = (s * 16807) % 2147483647) / 2147483647); });
     await p.goto(`${gameUrl(url)}?renderer=${RENDERER}&autostart=normal&mode=${MODE}&seed=5${HUD ? '' : '&nofog'}${QUALITY ? `&quality=${QUALITY}` : ''}`);
     await p.waitForFunction((three) => window.game?.view && (!three || (window.game.view.infantry && window.game.view.siege.ready)) && !window.game.waiting, RENDERER === 'three', { timeout: 90000 });
     await p.waitForFunction(() => document.getElementById('boot').classList.contains('gone'), null, { timeout: 90000 }); // the loading screen clears only while the match runs
     await p.mouse.move(+W / 2, +H / 2); // keep the pointer off the screen edge, which scrolls the camera
     if (WEAR) {
-      await p.evaluate(async (names) => {
-        const { loadPatterns } = await import('/src/render/three/forge/skins/dress.ts');
+      await p.evaluate(async ([names, dress]) => {
+        const { loadPatterns } = await import(dress);
         await loadPatterns();
         const units = ['trooper', 'raider', 'brute', 'sniper', 'howitzer', 'builder'];
         names.split(',').forEach((f, player) => window.game.view.wear(player, Object.fromEntries(units.map((u) => [u, f]))));
-      }, WEAR);
+      }, [WEAR, dress]);
     }
     await p.evaluate(({ setup, hud, t }) => {
       const g = window.game;

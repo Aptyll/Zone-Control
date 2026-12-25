@@ -84,7 +84,8 @@ function gunAxis(asset: UnitAsset, lod: number): Vector2 {
   return new Vector2(gun.reduce((s, i) => s + at.getY(i), 0) / n, gun.reduce((s, i) => s + at.getZ(i), 0) / n);
 }
 
-export function unitMaterial(type: number, asset: UnitAsset, lod: number): UnitMaterial {
+/** `ownSteel` is for a model whose metal keeps its color at play zoom: how much of its light stays. 0 for the standard ones. */
+export function unitMaterial(type: number, asset: UnitAsset, lod: number, ownSteel = 0): UnitMaterial {
   const maps = asset.maps[lod];
   const teamGain = { value: F.teamGain };
   const far = { value: 0 };
@@ -98,6 +99,7 @@ export function unitMaterial(type: number, asset: UnitAsset, lod: number): UnitM
     uFarLift: { value: new Vector3(F.far.paint, F.far.metal, F.far.edgeShade) },
     uFarTint: tint,
     uQuiet: calm,
+    uOwnSteel: { value: ownSteel },
     uBones: { value: asset.bones },
     uMask: { value: maps.mask },
     uPacked: { value: maps.normal },
@@ -128,6 +130,7 @@ export function unitMaterial(type: number, asset: UnitAsset, lod: number): UnitM
         varying vec4 vTeam;
         varying float vFlash;
         uniform float uQuiet;
+        uniform float uOwnSteel;
         ${CALM}
         ${DRESS_SOLDIER}`)
       .replace('#include <map_fragment>', /* glsl */ `
@@ -138,11 +141,14 @@ export function unitMaterial(type: number, asset: UnitAsset, lod: number): UnitM
         vec3 tint = mix(vec3(dot(vTeam.rgb, vec3(0.3, 0.55, 0.15))), vTeam.rgb, uSaturation);
         tint = max(tint, vec3(0.0));
         Coat coat = Coat(paint * (1.0 - uM.r), uM.r, 1.0, uM.g, uM.b, vec2(0.0), vec2(0.0));
-        // before a skin goes on: from far away a skin blends back to this coat, so it calms down as well
-        coat.bare = calmed(coat.bare, tint * uTeamGain * (1.0 - uM.r), (1.0 - vGun) * ${F.calm.cover.toFixed(3)}, uQuiet, vNormal);
+        // before a finish goes on: from far away it blends back to this coat
+        vec3 team = tint * uTeamGain;
+        float up = facesUp(vNormal) * (1.0 - vGun);
+        vec3 steel = uOwnSteel > 0.0 ? coat.bare * uOwnSteel : plainSteel(coat.bare);
+        coat.bare = calmed(coat.bare, steel, team * (1.0 - uM.r), up * ${F.calm.cover.toFixed(3)}, uQuiet);
         vec3 bindX = dFdx(vBind), bindY = dFdy(vBind);
-        if (vSkin > 0.5) dress(coat, paint, bindX, bindY);
-        diffuseColor.rgb = coat.bare + paint * tint * uTeamGain * coat.shade * coat.paint;
+        if (vSkin > 0.5) dress(coat, paint, team, up, 0.0, bindX, bindY);
+        diffuseColor.rgb = coat.bare + paint * team * coat.shade * coat.paint;
         // zoomed out, metal takes the team color too, in a pattern of light and dark that differs per unit type
         vec3 small = mix(tint * mix(uFarLook.y, uFarLook.x, uM.r), vec3(0.85, 0.88, 0.92) * uFarLook.z, vGun);
         diffuseColor.rgb = mix(diffuseColor.rgb, small, uFarTint) * vTeam.a;`)
