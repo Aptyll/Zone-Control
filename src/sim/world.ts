@@ -2877,10 +2877,8 @@ export class World {
   /** Whether a unit walks right through this friend at the moment. It goes on until it is all the way past. */
   private squeezesThrough(u: Unit, friend: Unit): boolean {
     if (this.tick >= u.squeezeUntil || (!u.vx && !u.vy)) return false;
-    // those who go the same way make room soon, and whoever joins an attack stays behind those who already shoot
-    const sameWay = u.vx * friend.vx + u.vy * friend.vy > 0 && this.tick >= friend.squeezeUntil;
-    const shoots = friend.target >= 0 && !friend.vx && !friend.vy;
-    if (sameWay || (shoots && u.order === Order.AttackMove)) return false;
+    // those who go the same way make room soon
+    if (u.vx * friend.vx + u.vy * friend.vy > 0 && this.tick >= friend.squeezeUntil) return false;
     if (this.tick + 1 === u.squeezeUntil) u.squeezeUntil++;
     return true;
   }
