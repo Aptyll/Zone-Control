@@ -5,6 +5,7 @@ import { Crowd } from '../sim/crowd';
 import { Player, Projectile, Structure, Unit } from '../sim/entities';
 import { Fog } from '../sim/fog';
 import { Places } from '../sim/formation';
+import { FrontRow } from '../sim/front';
 import { MatchLog } from '../sim/matchLog';
 import { Teamwork } from '../sim/partner';
 import { Rng } from '../sim/rng';
@@ -26,7 +27,7 @@ export interface Shipped {
 
 /** Every class a match is made of. A new one in src/sim that holds a part of the match belongs here, and tests/replay.test.ts says so. */
 const KINDS: object[] = [
-  World, Unit, Structure, Projectile, Player, AIController, MatchSim, SoloSim, Crowd, Fog, Places, MatchLog, Teamwork, Rng, SpatialHash, Targeting, Board, Corners, Heap, Turn, Way, Ways,
+  World, Unit, Structure, Projectile, Player, AIController, MatchSim, SoloSim, Crowd, Fog, FrontRow, Places, MatchLog, Teamwork, Rng, SpatialHash, Targeting, Board, Corners, Heap, Turn, Way, Ways,
 ].map((c) => c.prototype);
 
 export function pack(sim: Sim): Shipped {
