@@ -11,9 +11,9 @@ const [page, game, ...pick] = process.argv.slice(2);
 const root = path.join(__dirname, '../..');
 /** The scene and the second of it that shows the thing best. */
 const GOODS = { 'buy-bunker': ['buyBunker', 1], 'buy-elite': ['buyElite', 1], 'buy-howitzer': ['buyHowitzer', 1.33], 'buy-turret': ['buyTurret', 1.1], 'buy-shield': ['buyShield', 1.4], 'buy-depot': ['buyDepot', 1] };
-/** The skins to switch between, as in index.html. The button of each one is the Brute's shield, cut out of its picture. */
-const SKINS = [...fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/data-skin="(\w+)"/g)].map((m) => m[1]);
-const SHIELD = 'crop=152:152:683:462,scale=144:144:flags=lanczos';
+/** The skins to switch between, each in its place, as in index.html. The button of each one is a small piece of its picture. */
+const SKINS = [...fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/data-skin="(\w+)" data-scene="(\w+)"/g)].map(([, skin, place]) => ({ skin, scene: `skin-${skin}-${place}` }));
+const PIECE = 'crop=780:520:540:160,scale=216:144:flags=lanczos';
 const ffmpeg = (...args) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...args]);
 
 /** One picture as AVIF for most browsers and JPEG for the rest. */
@@ -29,18 +29,21 @@ function shoot(dir, second, scenes) {
   return (scene) => path.join(dir, 'stills', `${scene}-${second.toFixed(2)}s.jpg`);
 }
 
-async function share() {
+/** The opening screen without anything to press, with a name that can be read in a small preview, and with this picture. */
+async function share(picture) {
   const browser = await chromium.launch();
   const p = await browser.newPage({ viewport: { width: 1200, height: 630 } });
   await p.routeWebSocket(/./, () => {}); // a dev server reloads its pages when a picture changes, and then the styles below would be gone
   await p.goto(page);
-  // the opening screen without anything to press, and with a name that can be read in a small preview
   await p.addStyleTag({ content: '.hero .go, .hero .fine, .pitch, .films { display: none !important } .hero { min-height: 100svh; padding: 0 0 0 56px } .hero h1 { font-size: 70px } .hero .tag { font-size: 38px; line-height: 1.25 } .hero video { visibility: hidden }' });
-  await p.evaluate(() => {
+  await p.evaluate(async (src) => {
     const how = document.querySelector('.tag');
     how.innerText = how.textContent.replace('. ', '.\n'); // one sentence per line
-    return document.fonts.ready;
-  });
+    for (const s of document.querySelectorAll('.hero source')) s.remove();
+    const img = document.querySelector('.hero picture img');
+    img.src = src;
+    await Promise.all([img.decode(), document.fonts.ready]);
+  }, `data:image/jpeg;base64,${fs.readFileSync(picture, 'base64')}`);
   await p.waitForTimeout(500);
   await p.screenshot({ path: path.join(root, 'public/share.jpg'), type: 'jpeg', quality: 86 });
   await browser.close();
@@ -51,12 +54,12 @@ async function share() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pictures-'));
   for (const name of names) {
     if (name === 'share') {
-      await share();
+      await share(shoot(dir, 6.7, ['hero'])('hero')); // the blast stands beside the name
     } else if (name === 'skins') {
-      const still = shoot(dir, 0.2, SKINS.map((s) => `skin-${s}`));
-      for (const s of SKINS) {
-        save(still(`skin-${s}`), `skin-${s}`);
-        save(still(`skin-${s}`), `shield-${s}`, SHIELD);
+      const still = shoot(dir, 0.2, SKINS.map((s) => s.scene));
+      for (const { skin, scene } of SKINS) {
+        save(still(scene), `skin-${skin}`);
+        save(still(scene), `piece-${skin}`, PIECE);
       }
     } else {
       const [scene, second] = GOODS[name];

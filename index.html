@@ -122,7 +122,7 @@
         </ol>
         <div class="frame">
           <picture><source type="image/avif" srcset="./src/landing/media/story.avif" /><img src="./src/landing/media/story.jpg" alt="A blue bunker with soldiers walking out of it" loading="lazy" /></picture>
-          <video data-film muted loop playsinline preload="none" aria-label="Five short scenes: soldiers leave a blue bunker, a mouse selects them and sends them off, two armies shoot at each other, a new bunker is placed and starts to make soldiers, the last enemy bunker falls"><source src="./src/landing/media/story.av1.mp4" type='video/mp4; codecs="av01.0.05M.10"' /><source src="./src/landing/media/story.mp4" type="video/mp4" /></video>
+          <video data-film muted loop playsinline preload="none" aria-label="Five short scenes: soldiers leave a blue bunker, a mouse selects them and sends them off, two armies shoot at each other, a new bunker is placed and starts to make soldiers, a burning red bunker blows up"><source src="./src/landing/media/story.av1.mp4" type='video/mp4; codecs="av01.0.05M.10"' /><source src="./src/landing/media/story.mp4" type="video/mp4" /></video>
         </div>
       </div>
     </section>
@@ -216,21 +216,21 @@
       <div class="shot"><picture><source type="image/avif" srcset="./src/landing/media/skin-standard.avif" /><img src="./src/landing/media/skin-standard.jpg" alt="A Sniper, a Brute, a Trooper and a Raider side by side in blue armor" loading="lazy" /></picture></div>
       <div class="skins-text">
         <h2>Dress your army</h2>
-        <p>%SKINS% skins, all earned by playing. Every level gives you a crate, and you keep one of the three things in it. The guided match gives you the first.</p>
+        <p>%SKINS% skins for your soldiers and %PLACES% backgrounds for your main menu, all earned by playing. Every level gives you a crate, and you keep one of the three things in it. The guided match gives you the first.</p>
       </div>
       <div class="rack">
-        <p id="skin-name">%SKIN_STANDARD%</p>
-        <div role="group" aria-label="Skins to look at">
-          <button data-skin="standard" aria-pressed="true" aria-label="%SKIN_STANDARD%"><picture><source type="image/avif" srcset="./src/landing/media/shield-standard.avif" /><img src="./src/landing/media/shield-standard.jpg" alt="" loading="lazy" /></picture></button>
-          <button data-skin="marble" aria-pressed="false" aria-label="%SKIN_MARBLE%"><picture><source type="image/avif" srcset="./src/landing/media/shield-marble.avif" /><img src="./src/landing/media/shield-marble.jpg" alt="" loading="lazy" /></picture></button>
-          <button data-skin="scales" aria-pressed="false" aria-label="%SKIN_SCALES%"><picture><source type="image/avif" srcset="./src/landing/media/shield-scales.avif" /><img src="./src/landing/media/shield-scales.jpg" alt="" loading="lazy" /></picture></button>
-          <button data-skin="frost" aria-pressed="false" aria-label="%SKIN_FROST%"><picture><source type="image/avif" srcset="./src/landing/media/shield-frost.avif" /><img src="./src/landing/media/shield-frost.jpg" alt="" loading="lazy" /></picture></button>
-          <button data-skin="tiger" aria-pressed="false" aria-label="%SKIN_TIGER%"><picture><source type="image/avif" srcset="./src/landing/media/shield-tiger.avif" /><img src="./src/landing/media/shield-tiger.jpg" alt="" loading="lazy" /></picture></button>
-          <button data-skin="racer" aria-pressed="false" aria-label="%SKIN_RACER%"><picture><source type="image/avif" srcset="./src/landing/media/shield-racer.avif" /><img src="./src/landing/media/shield-racer.jpg" alt="" loading="lazy" /></picture></button>
-          <button data-skin="blueprint" aria-pressed="false" aria-label="%SKIN_BLUEPRINT%"><picture><source type="image/avif" srcset="./src/landing/media/shield-blueprint.avif" /><img src="./src/landing/media/shield-blueprint.jpg" alt="" loading="lazy" /></picture></button>
-          <button data-skin="wave" aria-pressed="false" aria-label="%SKIN_WAVE%"><picture><source type="image/avif" srcset="./src/landing/media/shield-wave.avif" /><img src="./src/landing/media/shield-wave.jpg" alt="" loading="lazy" /></picture></button>
-          <button data-skin="ivory" aria-pressed="false" aria-label="%SKIN_IVORY%"><picture><source type="image/avif" srcset="./src/landing/media/shield-ivory.avif" /><img src="./src/landing/media/shield-ivory.jpg" alt="" loading="lazy" /></picture></button>
-          <button data-skin="bronze" aria-pressed="false" aria-label="%SKIN_BRONZE%"><picture><source type="image/avif" srcset="./src/landing/media/shield-bronze.avif" /><img src="./src/landing/media/shield-bronze.jpg" alt="" loading="lazy" /></picture></button>
+        <p><b id="skin-name">%SKIN_STANDARD%</b> <span id="place-name">%PLACE_RIG%</span></p>
+        <div role="group" aria-label="Skins and backgrounds to look at">
+          <button data-skin="standard" data-scene="rig" data-place="%PLACE_RIG%" aria-pressed="true" aria-label="%SKIN_STANDARD%"><picture><source type="image/avif" srcset="./src/landing/media/piece-standard.avif" /><img src="./src/landing/media/piece-standard.jpg" alt="" loading="lazy" /></picture></button>
+          <button data-skin="knight" data-scene="dunes" data-place="%PLACE_DUNES%" aria-pressed="false" aria-label="%SKIN_KNIGHT%"><picture><source type="image/avif" srcset="./src/landing/media/piece-knight.avif" /><img src="./src/landing/media/piece-knight.jpg" alt="" loading="lazy" /></picture></button>
+          <button data-skin="frost" data-scene="aurora" data-place="%PLACE_AURORA%" aria-pressed="false" aria-label="%SKIN_FROST%"><picture><source type="image/avif" srcset="./src/landing/media/piece-frost.avif" /><img src="./src/landing/media/piece-frost.jpg" alt="" loading="lazy" /></picture></button>
+          <button data-skin="racer" data-scene="orbit" data-place="%PLACE_ORBIT%" aria-pressed="false" aria-label="%SKIN_RACER%"><picture><source type="image/avif" srcset="./src/landing/media/piece-racer.avif" /><img src="./src/landing/media/piece-racer.jpg" alt="" loading="lazy" /></picture></button>
+          <button data-skin="tiger" data-scene="forest" data-place="%PLACE_FOREST%" aria-pressed="false" aria-label="%SKIN_TIGER%"><picture><source type="image/avif" srcset="./src/landing/media/piece-tiger.avif" /><img src="./src/landing/media/piece-tiger.jpg" alt="" loading="lazy" /></picture></button>
+          <button data-skin="blueprint" data-scene="tiles" data-place="%PLACE_TILES%" aria-pressed="false" aria-label="%SKIN_BLUEPRINT%"><picture><source type="image/avif" srcset="./src/landing/media/piece-blueprint.avif" /><img src="./src/landing/media/piece-blueprint.jpg" alt="" loading="lazy" /></picture></button>
+          <button data-skin="wave" data-scene="sea" data-place="%PLACE_SEA%" aria-pressed="false" aria-label="%SKIN_WAVE%"><picture><source type="image/avif" srcset="./src/landing/media/piece-wave.avif" /><img src="./src/landing/media/piece-wave.jpg" alt="" loading="lazy" /></picture></button>
+          <button data-skin="bronze" data-scene="dunes" data-place="%PLACE_DUNES%" aria-pressed="false" aria-label="%SKIN_BRONZE%"><picture><source type="image/avif" srcset="./src/landing/media/piece-bronze.avif" /><img src="./src/landing/media/piece-bronze.jpg" alt="" loading="lazy" /></picture></button>
+          <button data-skin="marble" data-scene="storm" data-place="%PLACE_STORM%" aria-pressed="false" aria-label="%SKIN_MARBLE%"><picture><source type="image/avif" srcset="./src/landing/media/piece-marble.avif" /><img src="./src/landing/media/piece-marble.jpg" alt="" loading="lazy" /></picture></button>
+          <button data-skin="ivory" data-scene="orbit" data-place="%PLACE_ORBIT%" aria-pressed="false" aria-label="%SKIN_IVORY%"><picture><source type="image/avif" srcset="./src/landing/media/piece-ivory.avif" /><img src="./src/landing/media/piece-ivory.jpg" alt="" loading="lazy" /></picture></button>
         </div>
       </div>
     </section>

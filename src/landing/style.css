@@ -195,15 +195,19 @@ h3 { font-size: 1.5625rem; font-weight: 700; line-height: 1.15; }
 /* after the blast, the button that matters is the one that opens the game */
 .nuke.over .launch, .nuke:not(.over) .after, .nuke.still .again { display: none !important; }
 
-/* words and buttons stand in the sky, so that nothing covers the soldiers */
-.skins { grid-template-columns: minmax(0, 36rem) auto; justify-content: space-between; gap: 1.4rem 3rem; }
-.skins-text p { margin-top: 0.75rem; color: var(--soft); font-size: 1.3rem; }
-.skins .shot picture { position: absolute; inset: 0; opacity: 0; transition: opacity 0.35s; }
+/* words in the sky and buttons on the floor, so that nothing covers the soldiers or the place behind them */
+.skins { align-content: space-between; padding-bottom: clamp(18px, 1.9vw, 40px); }
+.skins-text { max-width: 27rem; }
+.skins-text p { margin-top: 0.75rem; font-size: 1.3rem; }
+.skins .shot picture { position: absolute; inset: 0; opacity: 0; transition: opacity 0.6s; }
 .skins .shot picture.on, .skins .shot picture:only-child { opacity: 1; }
 .skins .shot img { object-position: 50% 100%; }
-.rack p { font-size: 1.75rem; font-weight: 700; line-height: 1.2; }
-.rack > div { display: grid; grid-template-columns: repeat(5, 4.2rem); gap: 6px; margin-top: 0.5rem; }
-.rack button { position: relative; aspect-ratio: 1; padding: 0; overflow: hidden; cursor: pointer; border: 1px solid var(--seam); border-radius: 3px; background: var(--plate); }
+.skins .shot::after { background: radial-gradient(ellipse 54% 66% at 0 0, rgba(5, 6, 9, 0.8) 0, rgba(5, 6, 9, 0.62) 45%, rgba(5, 6, 9, 0) 100%), linear-gradient(0deg, rgba(5, 6, 9, 0.72) 0, rgba(5, 6, 9, 0) 26%); }
+.rack { justify-self: center; text-align: center; }
+.rack p { color: var(--soft); font-size: 1.25rem; line-height: 1.2; }
+.rack b { margin-right: 0.5rem; color: var(--text); font-size: 1.75rem; font-weight: 700; }
+.rack > div { display: grid; grid-template-columns: repeat(10, minmax(0, 5.6rem)); gap: 6px; margin-top: 0.6rem; }
+.rack button { position: relative; aspect-ratio: 3/2; padding: 0; overflow: hidden; cursor: pointer; border: 1px solid var(--seam); border-radius: 3px; background: var(--plate); }
 .rack img { width: 100%; height: 100%; object-fit: cover; }
 .rack button::after { content: ''; position: absolute; inset: 0; border: 1px solid rgba(255, 255, 255, 0.12); transition: border-color 0.12s; }
 .rack button:hover::after { border-color: var(--soft); }
@@ -268,10 +272,11 @@ footer b { color: var(--soft); font-weight: 600; }
   .nuke .shot { position: relative; inset: auto; aspect-ratio: 1; margin: 0 calc(-1 * var(--side)); }
   .nuke .shot::after { display: none; }
   .nuke-text { margin-top: 26px; }
-  .skins { grid-template-columns: 1fr; min-height: 0; padding-bottom: 30px; background: #000; }
-  .skins .shot { position: relative; inset: auto; grid-row: 2; aspect-ratio: 1; margin: -24vw calc(-1 * var(--side)) 0; } /* the words stay in its sky */
-  .skins .shot img { object-position: 46% 100%; }
-  .skins .shot::after { background: linear-gradient(180deg, #000 0, rgba(5, 6, 9, 0.6) 26%, rgba(5, 6, 9, 0) 50%); }
+  .skins { min-height: 0; padding-bottom: 30px; background: #000; }
+  .skins-text { max-width: 36rem; }
+  .skins .shot { position: relative; inset: auto; grid-row: 2; aspect-ratio: 1; margin: 14px calc(-1 * var(--side)) 0; } /* the words would cover the sky, which is half of what changes */
+  .skins .shot img { height: 116%; object-position: 46% 0; }
+  .skins .shot::after { background: linear-gradient(180deg, #000 0, rgba(0, 0, 0, 0) 14%), linear-gradient(0deg, #000 0, rgba(0, 0, 0, 0) 14%); }
   .rack > div { grid-template-columns: repeat(5, minmax(0, 4.6rem)); }
   .last { min-height: min(150vw, 92svh); }
   .last .shot { top: auto; height: 100%; }

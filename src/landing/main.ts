@@ -143,7 +143,7 @@ const looks = import.meta.glob<string>('./media/skin-*.{avif,jpg}', { eager: tru
 /** The page comes with the standard look. The others download when the section comes near. */
 const worn = new Map<string, HTMLPictureElement>([['standard', wall.querySelector('picture')!]]);
 /** How long each skin stays while nobody has picked one. */
-const TURN_MS = 2600;
+const TURN_MS = 3600;
 let picked = false;
 let turning = 0;
 
@@ -167,6 +167,7 @@ const chosen = () => swatches.findIndex((b) => b.getAttribute('aria-pressed') ==
 async function wear(button: HTMLButtonElement): Promise<void> {
   for (const b of swatches) b.setAttribute('aria-pressed', String(b === button));
   document.getElementById('skin-name')!.textContent = button.getAttribute('aria-label');
+  document.getElementById('place-name')!.textContent = button.dataset.place!;
   const next = picture(button.dataset.skin!);
   await next.querySelector('img')!.decode().catch(() => { /* shows when it is there */ });
   if (swatches[chosen()] !== button) return; // somebody was faster
