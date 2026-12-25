@@ -24,6 +24,11 @@ export class MatchSim {
     return this.ais[player] !== null;
   }
 
+  /** A computer gives this player's orders, and nobody has taken over its army (World.successor). */
+  private playedByComputer(player: number): boolean {
+    return this.isAI(player) && this.world.players[player].commander === player;
+  }
+
   private control(player: number, ai: Difficulty | null, by?: number): void {
     const { players } = this.world;
     if (ai && by !== undefined) {
@@ -64,7 +69,7 @@ export class MatchSim {
   step(orders?: readonly Order[]): void {
     for (const o of orders ?? []) {
       if (o.t === 'control') this.handle(o);
-      else this.world.issue(o);
+      else if (!this.playedByComputer(o.player)) this.world.issue(o);
     }
     for (const ai of this.ais) ai?.update(this.world);
     this.world.step();

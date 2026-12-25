@@ -66,6 +66,8 @@ An army must not run after everybody, though. Of 100 idle soldiers, this many le
 
 Whole matches stay about as long: 19 matches of computer players took 44 game minutes (median, 32 to 75), 18 matches before took 41 (26 to 59). On Easy a scripted beginner still wins every match, about 3 game minutes later (20 instead of 17, 12 matches each), because armies that stand around at an enemy's base now fight back too.
 
+**Next to their own bunker:** 30 idle Troopers stand 9 units from the middle of a bunker, and 20 enemies shoot it from the far side. Before, all 30 watched, and after a minute the bunker was down to 21%. Now they go after 0.1 seconds, the bunker keeps 95%, and all 20 enemies fall. From 27 units away nobody goes, before and now. 13 whole matches of computer players took 46.5 game minutes on average (46.6 in 19 matches before), and the scripted beginner on Easy won 12 of 12 after 20.7 minutes (12 of 12 after 20.3).
+
 #### What the interface says about strength
 
 The console and the hover box say "10 of them fight like 13 of your Troopers" (`src/ui/strength.ts`). Two armies are even when each side has as much damage per second times health as the other, both added up over all its soldiers. That is Lanchester's square law, which fits because nearly everybody shoots at the same time. So one Brute is worth `sqrt((damage per second of a Brute on a Trooper x its health) / (damage per second of a Trooper on a Brute x its health))` Troopers. Extra damage, armor and the upgrades of both sides are in there. Range and speed are not.

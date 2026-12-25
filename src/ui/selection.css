@@ -108,6 +108,7 @@
 }
 @container hud (max-width: 1000px) { #selpanel { max-width: calc(100% - 600px); } }
 
-/* with several kinds or buildings each picture is a button: a click keeps only that one */
-#sel-body:has(.crew ~ .crew) .crew, .post { cursor: pointer; }
-#sel-body:has(.crew ~ .crew) .crew:hover, .post:hover { box-shadow: inset 0 0 0 1px var(--muted); }
+/* each picture is a button. With several kinds or buildings a click keeps only that one, and with only one it shows where they are */
+.portrait, .crew, .post { cursor: pointer; }
+.crew:hover, .post:hover { box-shadow: inset 0 0 0 1px var(--muted); }
+#sel-body > .portrait:hover { border-color: var(--muted); }

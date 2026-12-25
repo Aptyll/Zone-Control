@@ -329,13 +329,15 @@ export class Room {
         return;
       case 'cmd': {
         if (this.phase !== 'match' || !p.ready) return;
-        // the partner's seat too, but only while this person commands it, or its person shares control
+        // the partner's seat too, but only while this person commands it, or its person shares control. Whether somebody
+        // has taken over a computer partner's army only the match itself knows: MatchSim ignores the order if not
         const c = m.c as { t?: unknown; player?: unknown } | null;
         const claimed = Number(c?.player);
         const here = this.control[p.seat] === p.seat;
-        const shared = here && this.sharing.has(claimed) && this.team(claimed) === this.team(p.seat) && SHARED_ORDERS.has(String(c?.t));
-        const seat = shared || this.control[claimed] === p.seat ? claimed : p.seat;
-        if (!shared && this.control[seat] !== p.seat) return;
+        const partner = here && this.team(claimed) === this.team(p.seat);
+        const lent = partner && (this.control[claimed] === AI || (this.sharing.has(claimed) && SHARED_ORDERS.has(String(c?.t))));
+        const seat = lent || this.control[claimed] === p.seat ? claimed : p.seat;
+        if (!lent && this.control[seat] !== p.seat) return;
         const order = checkOrder(m.c, seat);
         if (!order) return;
         if (order.t === 'share') {

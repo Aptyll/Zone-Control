@@ -104,9 +104,12 @@ export class ArenaMap {
     }
   }
 
-  /** A building that does not stand yet, all in one color. A bunker marks the tile it is going to hold. */
-  addGhost(type: number, x: number, z: number, half: number, col: readonly number[], alpha: number, holds: readonly number[] | null): void {
-    this.ghosts[type].add(x, 0.02, z, half / PLANS[type].half, 1, 0, col, alpha, RING_SPAWN[ringAt(x, z)], 0);
+  /**
+   * A building that does not stand yet, all in one color. A bunker marks the tile it is going to hold. `up` and `near`
+   * are where it is drawn if that is not on the floor at `z`: closer to the camera, in front of what is in its way.
+   */
+  addGhost(type: number, x: number, z: number, half: number, col: readonly number[], alpha: number, holds: readonly number[] | null, up = 0, near = z): void {
+    this.ghosts[type].add(x, 0.02 + up, near, half / PLANS[type].half, 1, 0, col, alpha, RING_SPAWN[ringAt(x, z)], 0);
     if (holds && type === ST.Bunker) this.floor.hold(x, z, holds, alpha);
   }
 

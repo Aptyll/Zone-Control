@@ -76,9 +76,10 @@ export const ARENA = {
   /**
    * A building that is not there yet: the one at the mouse, or a planned one. `tint` is how much of its own color gives
    * way to the one color it gets, `base` how bright that is in the shade and `shine` how much light adds. `alpha` at the
-   * mouse and `planned` are how solid it is. `order` puts it above the fog.
+   * mouse and `planned` are how solid it is. `order` puts it above the fog. A red one comes `over` world units towards
+   * the camera, which looks the same but keeps the building that is in its way from hiding it. No building is as tall.
    */
-  ghost: { tint: 0.62, base: 0.08, shine: 2.1, alpha: 0.7, planned: 0.56, order: 5.3 },
+  ghost: { tint: 0.62, base: 0.08, shine: 2.1, alpha: 0.7, planned: 0.56, order: 5.3, over: 12 },
 
   /** How fast a sensor tower's dish turns, radians per second. */
   dishTurn: 0.7,
