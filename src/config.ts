@@ -577,7 +577,7 @@ export type Mode = 'teams' | 'ffa';
 export interface ModeDef {
   /** Partners per team. Players are numbered team by team: 0 and 1 are the first pair, 2 and 3 the next. */
   teamSize: number;
-  /** Player colors and names. Partners get two shades of one hue, so a glance tells friend from enemy. */
+  /** Player colors and names. Partners get two shades of one hue, closer to each other than to any enemy, so a glance tells the teams apart. */
   colors: string[];
   names: string[];
   /** The same for the color-blind friendly setting. How they were picked: docs/design/settings.md. */
@@ -589,8 +589,8 @@ export interface ModeDef {
 export const MODES: Record<Mode, ModeDef> = {
   teams: {
     teamSize: 2,
-    colors: ['#38b6ff', '#6ff0f0', '#ff4a5a', '#ff8fc0', '#ffc53d', '#ff8a2b', '#4cff9a', '#b4e052'],
-    names: ['You', 'Aqua', 'Crimson', 'Rose', 'Amber', 'Copper', 'Jade', 'Olive'],
+    colors: ['#38b6ff', '#85e6ff', '#ff4a5a', '#f07ac0', '#ffc53d', '#ee9a14', '#4cff9a', '#76c640'],
+    names: ['You', 'Aqua', 'Crimson', 'Rose', 'Amber', 'Copper', 'Jade', 'Fern'],
     safeColors: ['#2e86ff', '#8482ca', '#f28365', '#c37a08', '#ffff7b', '#ffd70b', '#14fcff', '#58d8ed'],
     safeNames: ['You', 'Violet', 'Coral', 'Copper', 'Lemon', 'Gold', 'Aqua', 'Sky'],
   },
