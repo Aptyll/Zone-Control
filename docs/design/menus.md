@@ -52,8 +52,9 @@ addPage({
 | Spot | Where |
 | --- | --- |
 | `player` | The button at the top right of every page. It opens the page `profile`. About 48 pixels high |
-| `home` | Beside the choices on the Play page, for people who have played before. 320 pixels wide |
+| `home` | Beside the choices on the Play page, for people who have played a match or the tutorial. 320 pixels wide |
 | `end` | The results of a match, between the player's own numbers and the table. About 650 pixels wide. `place` also has `over` and `won` |
+| `tutorial` | The last card of the tutorial, above its buttons |
 
 The results can show twice in one match: when the player's team is out (`over: false`) and when the match is decided (`over: true`). Anything that counts a match must count it once.
 

@@ -71,6 +71,7 @@ A left-click on an enemy's or the partner's soldier or building shows its number
 - StarCraft II's Alt + number, which also takes the soldiers out of their other groups, is missing, because Alt is for signals here.
 - A group is a list in this browser, not part of the match: orders name the soldiers they are for. It holds soldiers or buildings, never both, like the selection. The dead leave it at every step, because their numbers are given to new soldiers later.
 - `Input.group` answers the key and the tab alike.
+- F2, StarCraft II's key for the whole army, does the same as 1 (`SECOND` in `src/settings/keys.ts`).
 
 ## Orders that wait for a target
 
@@ -111,7 +112,7 @@ StarCraft II's pings, with its keys, for the team modes. Nothing of this is ther
 | Alt+G, or a badge above the minimap | The next left-click gives the signal |
 | A click on a badge at the edge of the screen | The camera goes to that signal |
 
-A signal is a `Command`, so it reaches the partner and the computer players in every browser at the same step ([online.md](online.md)). A click beside a building means the building, but only one the team has seen, so a signal never gives away what the fog hides. At most four in eight seconds (`SIGNAL` in `src/config.ts`). Muting a player in the chat also hides their signals. What a computer partner does with one: [ai.md](ai.md#a-persons-partner). Code: `src/team/`.
+A signal is a `Command`, so it reaches the partner and the computer players in every browser at the same step ([online.md](online.md)). A click beside a building means the building, but only one the team has seen, so a signal never gives away what the fog hides. At most four in eight seconds (`SIGNAL` in `src/config.ts`). Muting a player in the chat also hides their signals. The tutorial has a lesson about them, and a tip repeats it when the first enemy bunker is found. On a Mac the texts say Option, the name on that key (`ALT` in `src/settings/keys.ts`). What a computer partner does with one: [ai.md](ai.md#a-persons-partner). Code: `src/team/`.
 
 ## Sharing control
 
@@ -133,10 +134,20 @@ In an online match the Esc menu has "Share control with" the partner, off at fir
 - **The screen edges scroll** within 14 pixels, or 3 in fullscreen, where the mouse stops at the edge by itself. In a window the mouse easily slips out at the top, where the browser's tabs are, so the camera rolls on for a moment.
 - **The board stays on the screen.** At most a fifth of the view may lie beyond its edge, which is enough to bring every tile out from under the scoreboard.
 - Arrow keys and edges move by window widths per second, so every screen crosses the board equally fast.
+- **StarCraft II's keys for looking elsewhere** without losing the selection: Backspace shows the bunkers one after the other, the one under fire first. Ctrl + F5 to F8 keep the place the player sees, F5 to F8 go back there. Shift works like Ctrl for these, because a Mac wants Ctrl and the F keys for itself. The places last for one match and keep no zoom.
+
+## Keeping the browser out
+
+`src/input/browser.ts`. The browser has shortcuts right next to ours, and Ctrl and Alt are held a lot here. Tried with real key presses in a real Chrome window (Linux, 2026-12-25): F5 and the thumb button of the mouse ended the match at once, Ctrl + W closed it, and 15 other keys, such as Ctrl + F, Ctrl + D, F6 or F10, took the keyboard away, so the match did not hear the next hotkey.
+
+- **During a match every key belongs to it**, except F11, F12 and the other developer tools, copying, the size of the page, and loading it again. A key the game has no use for then does nothing. In the menus the browser's keys work as everywhere.
+- **What a page may not block asks first**: closing the tab, loading again, going back. The browser chooses the words. It asks under the same condition as our own menu does (`Game.atStake`): online always, alone after a minute, and never once the match is decided. Links with `?autostart` never ask.
+- Ctrl + T and Ctrl + N open a tab or a window next to the match, which loses nothing. In full screen Chrome gives us these keys and Ctrl + W too, so there nothing happens at all.
+- Keys count as held by their place on the keyboard, and letting go of Cmd lets go of all of them, because a Mac does not report the others. Before, the camera could go on scrolling by itself.
 
 ## Testing
 
-`node tools/controls-e2e.cjs <url> [part ...]` plays with real mouse and key events in a browser and checks what each control does. The part `speed` fails when an answer takes more than one frame, and `signals` plays with a partner. `node tools/hotkeys.cjs` presses every key once.
+`node tools/controls-e2e.cjs <url> [part ...]` plays with real mouse and key events in a browser and checks what each control does. The part `speed` fails when an answer takes more than one frame, and `signals` plays with a partner. Its key presses never reach the browser's own shortcuts: `tools/real-keys.cjs` sends real ones to a window on a virtual screen. `node tools/hotkeys.cjs` presses every key once.
 
 `node tools/online-e2e.cjs` plays one online match with two browsers as partners: signals and shared control.
 

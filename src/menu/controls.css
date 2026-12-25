@@ -32,7 +32,9 @@
 .kb-side [data-code='ArrowLeft'] { grid-area: 5 / 1; }
 .kb-side [data-code='ArrowDown'] { grid-area: 5 / 2; }
 .kb-side [data-code='ArrowRight'] { grid-area: 5 / 3; }
-.kb .kb-else { margin: -4px 0 0; font-size: 16px; color: var(--muted); }
+.kb .kb-else { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 4px; margin: -4px 0 0; font-size: 16px; color: var(--muted); }
+.kb-else span { margin: 0 12px 0 3px; }
+.kb-else span:empty { display: none; }
 
 .kb-more { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: center; }
 .kb .kb-more p { display: block; margin: 0; font: 500 16px/1.25 var(--font); color: var(--muted); }

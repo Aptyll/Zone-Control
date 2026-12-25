@@ -1,5 +1,6 @@
 import { ST, TUTORIAL } from '../config';
 import type { Game } from '../game';
+import { mountParts } from '../menu/pages';
 import type { Camera } from '../render/camera';
 import type { Scenario } from '../scenario';
 import type { SimEvent } from '../sim/entities';
@@ -38,6 +39,11 @@ export class TutorialScenario implements Scenario {
   readonly id = 'tutorial';
   readonly mode = 'teams';
   readonly hidesTips = true;
+  /** From the lesson about them on. */
+  get signals(): boolean {
+    const d = this.director;
+    return !!d && d.index >= d.indexOf('call');
+  }
   director: TutorialDirector | null = null;
   private ui: TutorialUi | null = null;
   private theme: TutorialTheme = readTheme();
@@ -81,6 +87,7 @@ export class TutorialScenario implements Scenario {
       fillIcons: (el) => this.game.hud?.fillIcons(el),
       onExit: () => this.exit(),
       onPlay: () => this.playRealMatch(),
+      mountParts: (el) => (this.game.hud ? mountParts('tutorial', el, { game: this.game, menu: this.game.hud.menu }) : () => {}),
     });
     this.theme = readTheme();
   }
@@ -176,7 +183,8 @@ export class TutorialScenario implements Scenario {
   drawWorld(ctx: CanvasRenderingContext2D, cam: Camera): void {
     const d = this.director;
     if (!d || d.phase !== 'active') return;
-    drawAnchors(ctx, cam, d.anchors(), this.theme, this.time);
+    const pinned = (a: { x: number; y: number; r: number }) => this.game.signals.list.some((m) => Math.hypot(m.x - a.x, m.y - a.y) < a.r);
+    drawAnchors(ctx, cam, d.anchors().map((a) => (a.kind === 'point' && pinned(a) ? { ...a, below: true } : a)), this.theme, this.time);
   }
 
   dispose(): void {
