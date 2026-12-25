@@ -24,6 +24,7 @@ export function gap(a: Body, b: Body): number {
 export class Targeting {
   private near = new Int32Array(LIMITS.maxUnits);
   private standing: Structure[] = [];
+  private howitzers: Unit[] = [];
   /** Soldiers shooting out of each building, by building id. */
   private gunners: number[] = [];
   // the best target of a search so far
@@ -41,7 +42,13 @@ export class Targeting {
       this.gunners[s.id] = 0;
       if (s.alive) this.standing.push(s);
     }
-    for (let i = 0; i < unitHigh; i++) if (units[i].alive && units[i].inside >= 0) this.gunners[units[i].inside]++;
+    this.howitzers.length = 0;
+    for (let i = 0; i < unitHigh; i++) {
+      const u = units[i];
+      if (!u.alive) continue;
+      if (u.inside >= 0) this.gunners[u.inside]++;
+      if (u.type === UT.Howitzer) this.howitzers.push(u);
+    }
   }
 
   /** Sentry turrets, and bunkers with soldiers inside. */
@@ -107,6 +114,7 @@ export class Targeting {
   /**
    * What the nearest soldier of the same player who shoots is shooting at. Idle soldiers who stand together fight together:
    * with no shooter around them they follow a friend who is on the way, so in a big army the word gets to the last row.
+   * Nobody runs after the shells of a Howitzer, which land far away.
    */
   private fightNear(u: Unit): Body | null {
     const { w, near } = this;
@@ -117,7 +125,7 @@ export class Targeting {
     let shoots = false;
     for (let k = 0; k < n; k++) {
       const v = w.units[near[k]];
-      if (v === u || !v.alive || v.owner !== u.owner || v.type === UT.Builder) continue;
+      if (v === u || !v.alive || v.owner !== u.owner || v.type === UT.Builder || v.type === UT.Howitzer) continue;
       const d = sq(v.x - u.x) + sq(v.y - u.y);
       if (shoots && d >= bestD) continue;
       const t = w.targetOf(v);
@@ -133,25 +141,32 @@ export class Targeting {
     return best;
   }
 
-  /** Whoever shoots at a building of the same player that an idle soldier stands next to, the closest of them. */
-  private raidNear(u: Unit): Unit | null {
+  /**
+   * Whoever shoots at a building or Howitzer of the same player that an idle soldier stands next to, the closest of them.
+   * Not a sentry turret: it burns out by itself, and running at it costs more than it does to the building.
+   */
+  private raidNear(u: Unit): Body | null {
+    this.best = null;
+    this.bestGap = Infinity;
+    for (const s of this.standing) this.seekRaider(u, s, COMBAT.raidSight);
+    for (const h of this.howitzers) this.seekRaider(u, h, COMBAT.gunRaidSight);
+    return this.best;
+  }
+
+  private seekRaider(u: Unit, own: Body, sight: number): void {
     const { w, near } = this;
-    let best: Unit | null = null;
-    let bestD = Infinity;
-    for (const s of this.standing) {
-      if (s.owner !== u.owner || w.tick - s.lastHitTick >= SIM_HZ || gap(u, s) > COMBAT.helpRadius) continue;
-      const n = w.hash.query(s.x, s.y, COMBAT.raidSight, near);
-      for (let k = 0; k < n; k++) {
-        const v = w.units[near[k]];
-        // (a Builder that repairs it has it as its target too)
-        if (!v.alive || !v.targetIsStruct || v.target !== s.id || w.allied(v.owner, u.owner) || !w.fog.isVisible(u.owner, v.x, v.y)) continue;
-        const d = sq(v.x - u.x) + sq(v.y - u.y);
-        if (d >= bestD) continue;
-        best = v;
-        bestD = d;
-      }
+    if (own.owner !== u.owner || w.tick - own.lastHitTick >= SIM_HZ || gap(u, own) > COMBAT.helpRadius) return;
+    const isStruct = own instanceof Structure;
+    const n = w.hash.query(own.x, own.y, sight, near);
+    for (let k = 0; k < n; k++) {
+      const v = w.units[near[k]];
+      // (a Builder that repairs it has it as its target too)
+      if (!v.alive || v.target !== own.id || v.targetIsStruct !== isStruct || w.allied(v.owner, u.owner)) continue;
+      const d = gap(u, v);
+      if (d >= this.bestGap || !w.fog.isVisible(u.owner, v.x, v.y)) continue;
+      this.best = v;
+      this.bestGap = d;
     }
-    return best;
   }
 
   /**

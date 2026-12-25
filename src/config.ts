@@ -142,6 +142,7 @@ export const COMBAT = {
   helpRadius: 5 * U, // idle and attack-moving units join a fight that one of their own is in this close by
   helpOdds: 3, // idle units stay where they are if this many friends for every enemy are closer to the fight
   raidSight: 15 * U, // how far from a building idle units next to it look for whoever shoots it
+  gunRaidSight: 9 * U, // the same for a Howitzer: as far as any soldier can shoot, not as far as another Howitzer
   alertSight: 1.5, // a unit that was just hit looks this many times farther for the shooter
   idleLeash: 12 * U, // an idle unit gives up chasing this far from its post
   leashReset: 6 * U, // and looks for enemies again once it is back within this distance
