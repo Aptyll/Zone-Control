@@ -5,6 +5,7 @@ import {
 import {
   CRYSTALS, LIMITS, MAP, NUKE, RING_SPAWN, ST, SIM_HZ, TILE, TURRET, UT, WATCHTOWER, type UnitType,
 } from '../../config';
+import type { Skins } from '../../collection/catalog';
 import type { Game } from '../../game';
 import type { SimEvent } from '../../sim/entities';
 import type { World } from '../../sim/world';
@@ -350,6 +351,10 @@ export class ThreeView implements WorldView {
     if (this.map instanceof ArenaMap) this.map.setCorners(this.corners());
   }
 
+  wear(player: number, skins: Skins): void {
+    this.models.wardrobe.dress(player, skins);
+  }
+
   setWorld(world: World): void {
     this.world = world;
     this.repaint();
@@ -467,7 +472,7 @@ export class ThreeView implements WorldView {
     this.glow.end();
     this.sprites.end();
     this.bars.end();
-    this.siege.render(game, alpha, dt, this.team);
+    this.siege.render(game, alpha, dt, this.team, this.models.wardrobe);
     this.kit.end();
     this.lastTime = this.time;
     this.map.end(this.time, cam);
