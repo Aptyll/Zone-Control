@@ -638,6 +638,27 @@ export const TUTORIAL = {
   successPause: 1.3, // seconds the "done" state shows before the next step
 };
 
+// ---------------- Mouse, keys and camera ----------------
+// Real seconds and screen pixels. Guide: docs/design/controls.md.
+
+export const CONTROLS = {
+  doubleTap: 0.35, // seconds between two presses of a group's key that also show where the group is
+  dragStart: 6, // how far the mouse moves before a click becomes a box
+  /**
+   * Zoom is pixels per world unit. `start` and `max` are for a window `window` pixels high and grow with it, up to
+   * `grow` times. `step` is one notch of the wheel, `keys` how many notches a second a held key gives, and `glide` how
+   * softly it gets there (seconds for two thirds of the way).
+   */
+  zoom: { start: 14, min: 5, max: 32, window: 720, grow: 2.2, step: 1.15, keys: 9, glide: 0.055 },
+  pan: 0.7, // widths of the window per second, so every screen crosses the board equally fast
+  /**
+   * How close to the window's edge the mouse scrolls. A mouse that leaves through an edge cannot be followed, so the
+   * camera rolls on for `coast` seconds and slows down over the last `fade`.
+   */
+  edge: { window: 14, fullscreen: 3, coast: 0.8, fade: 0.4 },
+  beyond: 0.2, // share of the view that may lie beyond the edge of the board
+};
+
 // ---------------- Online: rating, queue, fair play ----------------
 // Used by src/match, which runs on the match server and in tests. Design: docs/design/matchmaking.md.
 // Times are real seconds, not game seconds.

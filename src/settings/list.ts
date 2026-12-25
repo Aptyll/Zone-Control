@@ -76,7 +76,7 @@ export const edgeScroll = toggle({
 });
 
 export const zoomSpeed = slider({
-  id: 'zoomSpeed', section: 'camera', label: 'Zoom speed', hint: 'For the mouse wheel.', default: 1, min: 0.4, max: 2.5, step: 0.1,
+  id: 'zoomSpeed', section: 'camera', label: 'Zoom speed', hint: 'For the mouse wheel and a trackpad.', default: 1, min: 0.4, max: 2.5, step: 0.1,
 });
 
 export const teamColors = choice({

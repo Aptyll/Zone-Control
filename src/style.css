@@ -230,7 +230,7 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
   background: rgba(5, 6, 9, 0.72); animation: fadeIn 0.3s;
 }
 /* a full screen has the arena behind it, not the console */
-#hud:has(> #overlay.screen) > :not(#overlay, #tooltip, #settings) { visibility: hidden; }
+#hud:has(> #overlay.screen) > :not(#overlay, #menu, .menu-layer, #tooltip, #settings) { visibility: hidden; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 .screen-card {
   width: min(860px, calc(100cqw - 32px)); max-height: calc(100cqh - 32px); overflow: auto; padding: 28px 36px; border-radius: 3px; text-align: center;

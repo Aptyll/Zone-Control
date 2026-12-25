@@ -95,7 +95,7 @@ export class Saved<T> {
   }
 
   private tell(): void {
-    for (const f of this.watchers) f(this.current);
+    for (const f of [...this.watchers]) f(this.current); // a copy, because a watcher may start another one
   }
 }
 

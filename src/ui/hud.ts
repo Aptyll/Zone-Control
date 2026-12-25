@@ -2,7 +2,7 @@ import {
   NUKE, RING_NAMES, RING_SPAWN, SIM_HZ, ST, STRUCT_STATS, TIPS, UNIT_STATS, UPGRADES, UT, type Difficulty, type Mode, type UnitType,
 } from '../config';
 import type { Game } from '../game';
-import { TEAM, playerLook } from '../render/palette';
+import { FIRST_SEAT, TEAM, playerLook } from '../render/palette';
 import { quality } from '../render/quality';
 import { SYMBOL, symbolCanvas } from '../render/symbols';
 import { Order } from '../sim/entities';
@@ -30,9 +30,6 @@ type NoticeKind = 'info' | 'good' | 'warn' | 'bad' | 'big';
 
 /** The hotkeys on the tabs, left to right. */
 const TAB_KEYS = ['army', 'bunkers', 'builder', 'upgrades', 'howitzers'];
-
-/** Seat 0 is called "You" in the config, which is wrong for everybody else in an online match. */
-const FIRST_SEAT = 'Azure';
 
 /** What has no floor symbol gets a line icon. */
 const LINE_ICONS: Record<string, IconName> = { bunker: 'bunker', [`u${UT.Howitzer}`]: 'howitzer', [`u${UT.Builder}`]: 'builder' };
@@ -129,7 +126,12 @@ export class Hud {
       this.lastSelKey = this.lastCardKey = '';
       this.el['hint-text'].dataset.id = '';
     });
-    applyUiScale(r, (scale) => this.g.minimap.setScale(this.g.world, scale));
+    const plate = document.getElementById('console')!;
+    applyUiScale(r, (scale) => {
+      this.g.minimap.setScale(this.g.world, scale);
+      this.g.cam.covered = plate.offsetHeight * scale;
+      this.g.cam.clamp();
+    });
     quality.onLowered = () => this.notice('Graphics lowered to keep the match smooth. You can change this in the settings', 'info');
     this.card = new CommandCard(this.g, () => this.upgradesOpen, (msg) => this.notice(msg, 'warn', msg, BUTTON_QUIET));
     // pointerdown, so a redraw between press and release never swallows a click

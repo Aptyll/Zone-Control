@@ -2053,8 +2053,8 @@ export class World {
       this.players[killer].stats.score += bounty;
       this.players[killer].stats.structuresDestroyed++;
     }
-    if (s.type === ST.Bunker) {
-      if (s.built) this.players[s.owner].stats.bunkersLost++; // an unfinished one never counted as built
+    if (s.type === ST.Bunker && s.built) { // an unfinished one never counted as built
+      this.players[s.owner].stats.bunkersLost++;
       this.log.moments.push({ t: 'bunker', tick: this.tick, player: s.owner, by: killer });
     }
     this.events.push({ t: 'structDeath', owner: s.owner, type: s.type, x: s.x, y: s.y, killer, bounty, size: s.half });

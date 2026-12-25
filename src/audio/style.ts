@@ -92,8 +92,7 @@ export const SPACE = {
   pan: 0.65,
   /** Level at the edge of the screen. */
   edge: 0.6,
-  /** The camera zoom at which sounds play at their normal level, how strongly zooming out makes them quieter, and the limits. */
-  zoom: 14,
+  /** Sounds play at their normal level at the zoom a match starts with. How strongly zooming out makes them quieter, and the limits. */
   zoomPower: 0.55,
   zoomMin: 0.55,
   zoomMax: 1.2,

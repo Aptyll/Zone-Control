@@ -174,7 +174,7 @@ export class Minimap {
     }
 
     // camera rectangle
-    const b = cam.bounds();
+    const b = cam.visible();
     ctx.strokeStyle = 'rgba(255,255,255,0.85)';
     ctx.lineWidth = 1.2 * d;
     ctx.strokeRect(b.x0 * k, b.y0 * k, (b.x1 - b.x0) * k, (b.y1 - b.y0) * k);
