@@ -93,6 +93,8 @@ The sun's shadow edge is a fixed width in world units, so it looks the same at e
 
 All of it lives in `src/render/feedback.ts`, for both renderers. Every mark has a dark outline, so it reads on any tile and over any team color, and nothing glows.
 
+The green (`FEEDBACK.go`) is quiet on purpose. The first one, a neon mint, was the loudest thing on the screen and only 2.9 (OKLab, times 100) from the player Jade, so your own soldiers wore an opponent's color. The new one is 10.5 or more from every player color, and 7.8 or more in the color-blind friendly set and with simulated red or green blindness. The price: with green blindness, green and red marks are 10.8 apart instead of 20. Keep the difference in shape, and measure again before making it paler. Look at it with the scenes `marks` and `place` of `tools/arena-shot.cjs`.
+
 - **Selection:** a thin ring per unit and four corner marks per building. They snap in from slightly larger.
 - **Move, rally, build, enter:** a green ring with four arrowheads closing in.
 - **Attack, patrol:** a red crosshair. It snaps to the unit or building that was clicked and takes its size. The shape differs as well as the color, for players who cannot tell red from green.

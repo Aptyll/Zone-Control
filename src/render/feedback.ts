@@ -2,8 +2,8 @@ import type { Camera } from './camera';
 
 /** Look of everything that answers the player: selection, orders and finished upgrades. Shared by both renderers. */
 export const FEEDBACK = {
-  /** Selection and friendly orders. */
-  go: '#7dff9a',
+  /** Selection and friendly orders. A calm green, away from every player color of both sets: a brighter one looked like Jade's. */
+  go: '#8ccf9c',
   /** Orders to attack. They also have their own shape, so color is not the only sign. */
   attack: '#ff5a5a',
   /** Dark line around a mark, so it reads on any floor and over any team color. */
