@@ -106,13 +106,13 @@
 .stat span, .stat small { font-size: 15px; color: var(--muted); line-height: 1.3; }
 .stat b { font: 700 30px/1.25 var(--font); color: #fff; }
 .places { display: flex; gap: 2px; }
-.places i { min-width: 28px; height: 28px; padding: 0 10px; border-radius: 4px; font: 700 17px/28px var(--font); color: #0b0e13; }
+.places i { min-width: 28px; height: 28px; padding: 0 10px; border-radius: 4px; font: 700 17px/28px var(--font); color: #fff; }
 .places i, .places-key i { background: color-mix(in oklab, var(--you) var(--of), #262b31); }
-.p1 { --of: 100%; }
-.p2 { --of: 70%; }
-.p3 { --of: 44%; }
-.p4 { --of: 20%; }
-.places .p3, .places .p4 { color: #fff; }
+.p1 { --of: 78%; }
+.p2 { --of: 56%; }
+.p3 { --of: 36%; }
+.p4 { --of: 18%; }
+.places .p1 { color: #0b0e13; }
 .places-key { display: flex; gap: 22px; margin-top: 10px; font-size: 15px; color: var(--muted); }
 .places-key i { display: inline-block; width: 11px; height: 11px; margin-right: 7px; border-radius: 2px; }
 .ladder { display: grid; gap: 6px; }

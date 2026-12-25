@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UT } from '../src/config';
 import { isListedName } from '../src/match/names';
-import { teamsOf, ticks, valuesOf } from '../src/profile/graph';
+import { teamsOf, ticks, timeTicks, valuesOf } from '../src/profile/graph';
 import type { MatchDetails, MatchMoment, MatchPlayer, MatchRecord, MatchStats } from '../src/profile/record';
 import { against, bestsOf, careerOf, mainSoldier } from '../src/profile/stats';
 import { dayName, duration, momentText, ordinal } from '../src/profile/text';
@@ -61,15 +61,15 @@ const details = (over: Partial<MatchDetails> = {}): MatchDetails => ({
 });
 
 describe('match details', () => {
-  it('puts the teams in the order they finished', () => {
+  it('puts the teams in the order they finished, and the player before their partner', () => {
     expect(teamsOf(details())).toEqual([
-      { players: [2, 3], own: false, outAt: null, place: 1 }, { players: [0, 1], own: true, outAt: 90, place: 2 }, { players: [4, 5], own: false, outAt: 40, place: 3 },
+      { players: [2, 3], own: false, outAt: null, place: 1 }, { players: [1, 0], own: true, outAt: 90, place: 2 }, { players: [4, 5], own: false, outAt: 40, place: 3 },
     ]);
   });
 
   it('gives no place to teams that were still in when the player left', () => {
     const d = details({ winner: null, players: [player(0, null), player(0, null), player(1, 60), player(1, null), player(2, 40), player(2, 30)] });
-    expect(teamsOf(d).map((t) => [t.players[0], t.place])).toEqual([[0, null], [2, null], [4, 3]]);
+    expect(teamsOf(d).map((t) => [t.players[0], t.place])).toEqual([[1, null], [2, null], [4, 3]]);
   });
 
   it('has no winner when the last two teams fall together', () => {
@@ -90,6 +90,16 @@ describe('match details', () => {
       const t = ticks(n);
       expect(t.at(-1)).toBeGreaterThanOrEqual(n);
       expect(t.length).toBeLessThanOrEqual(7);
+    }
+  });
+
+  it('writes a few times under the graph, however long the match was', () => {
+    expect(timeTicks(1477, 640)).toEqual([0, 300, 600, 900, 1200]);
+    expect(timeTicks(45, 640)).toEqual([0, 10, 20, 30, 40]);
+    for (const end of [30, 200, 700, 1500, 3000, 9000]) for (const room of [300, 640, 900]) {
+      const t = timeTicks(end, room);
+      expect(t.length, `${end} seconds in ${room} pixels`).toBeGreaterThanOrEqual(2);
+      expect(t.length * 60).toBeLessThanOrEqual(room + 60);
     }
   });
 
