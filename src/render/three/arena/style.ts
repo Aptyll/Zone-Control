@@ -18,10 +18,10 @@ export const ARENA = {
 
   floor: {
     /** Panel color per ring, outer to center: one small step lighter each. */
-    ring: ['#151b23', '#192029', '#1e242c', '#232a33'],
+    ring: ['#121720', '#141a23', '#161c26', '#1a202a'],
     /** How much lighter than their panel the inlaid lines and the unit symbol are, per ring. The outer ring is the plainest, so it gets more. */
-    lineLift: [0.85, 0.65, 0.54, 0.5],
-    symbolLift: [1.15, 0.9, 0.75, 0.66],
+    lineLift: [0.9, 0.75, 0.66, 0.6],
+    symbolLift: [1.2, 1.0, 0.9, 0.8],
     symbolSize: 7,
     /** Half width of an inlaid line and of the gap between tiles, world units. */
     lineWidth: 0.07,
@@ -38,9 +38,9 @@ export const ARENA = {
      * The lamps of the hall mirrored in the satin floor: soft bands `every` world units, `power` in linear light. Every
      * tile lies a little differently, so the band jumps by up to `tilt` world units from one to the next.
      */
-    sheen: { every: 62, tilt: 13, power: 0.012, color: '#dfe9ff', inlay: 1.9 },
+    sheen: { every: 62, tilt: 13, power: 0.009, color: '#dfe9ff', inlay: 1.9 },
     /** The hall is lit from above its middle: brightness there and far out at the corners. `reach` is where it has mostly faded. */
-    pool: { middle: 1.22, edge: 0.74, reach: 78 },
+    pool: { middle: 1.2, edge: 0.7, reach: 78 },
     /** The thin dark frame around the board. Beyond it there is nothing. */
     border: '#0b1017',
     borderWidth: 3.2,
@@ -108,14 +108,19 @@ export const ARENA = {
 
   /** The arch over a Howitzer that is being built: how fast it slides and how far. */
   gantry: { speed: 1.3, reach: 1.5 },
-  /** Floor grate the steam around the center zone comes out of. `half` widths in world units, `dark` and `slat` as shares of the panel color. */
-  vent: { half: 0.42, slats: 2.2, dark: 0.3, rim: 0.85 },
-  /** The steam itself, next to the puffs in `render/steam.ts`: a low mist, plain enough to show where nobody can see across, but never brighter than an army. */
-  steam: { color: '#a9bad2', alpha: 0.95, size: 0.68, rise: 0.7 },
+  /** The slot in the floor that the mist around the center zone comes out of: half its width in world units, and how dark it is as a share of the panel color. */
+  vent: { half: 0.16, dark: 0.35 },
+  /**
+   * The mist around the center zone: plain enough to show where nobody can see across, but never brighter than an army.
+   * It is densest on the line and thins out over `inward` and `outward` world units. `swell` is the size of its slow
+   * waves, `sway` how far they push it, `thin` how much is left where it is thinnest, `sheets` the heights of its layers.
+   * `order` puts it under the fog of war.
+   */
+  mist: { color: '#8b9cb8', alpha: 0.17, inward: 1.9, outward: 1.1, corner: 1.6, swell: 9, sway: 0.7, thin: 0.55, sheets: [0.25, 0.8, 1.35], order: 4.7 },
 
   crystal: { glow: 0.26, body: 0.7 },
-  /** Darkness over what was seen before and over what was never seen. Never black: the tile symbols have to stay readable everywhere. `steam` is how much of the center steam it hides. */
-  fog: { color: '#070c16', explored: 0.38, unexplored: 0.6, spill: 26, steam: 0.75 },
+  /** Darkness over what was seen before and over what was never seen. Never black: the tile symbols have to stay readable everywhere. */
+  fog: { color: '#070c16', explored: 0.38, unexplored: 0.6, spill: 26 },
 
   /**
    * A new unit is drawn walking from inside its bunker to where the simulation already has it. Drawing only.
