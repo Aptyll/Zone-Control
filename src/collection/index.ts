@@ -6,7 +6,7 @@ import { isNew, payMatch, payTutorial, type Reward } from './store';
  * Skins and profile pictures: what there is (`catalog.ts`), what the player has and wears (`store.ts`), and how it is
  * earned (`points.ts`, `crate.ts`). Guide: docs/design/collection.md.
  */
-export { chosen, choose, cratesWaiting, myPicture, mySkins, onCollectionChange, owns, playerLevel } from './store';
+export { chosen, choose, collectionData, cratesWaiting, lookInto, myPicture, mySkins, onCollectionChange, owns, playerLevel, takeCollection } from './store';
 export { pictureEl } from './pictures';
 export type { Level } from './points';
 

@@ -20,11 +20,6 @@
 .portrait > canvas { display: block; }
 .portrait > .icon { width: 58px; height: 58px; stroke-width: 1.2; }
 
-.bar { height: 8px; background: var(--seam); border: 1px solid var(--seam); overflow: hidden; }
-.bar i { display: block; height: 100%; background: linear-gradient(#a6e84a, #7fbf2c); }
-.bar[data-level='mid'] i { background: linear-gradient(#ffe95c, #d6b92c); }
-.bar[data-level='low'] i { background: linear-gradient(#ff7a4d, #e0461a); }
-.bar[data-level='work'] i { background: var(--you); }
 
 /* one kind of soldier: picture, number, and a mark for each of them. It is as wide as three rows of marks need. */
 .crew {

@@ -300,6 +300,42 @@ describe('online match', () => {
     expect(b.begins).toBe(2);
   });
 
+  it('shows the end to somebody who was away when it came', () => {
+    const result = { places: [1, 2, 3, 4], outAt: [null, null, 9, 9, 9, 9, 9, 9] };
+    const { table, people: [a, b, c, d] } = started(4);
+    table.run(3);
+    const have = b.horizon;
+    b.link.close(); // drops, and connects again with the match still on screen
+    c.link.close(); // closed the tab, and opens the link again
+    d.say({ t: 'leave' });
+    table.run(2);
+    a.say({ t: 'over', result });
+    expect(a.lobby.phase).toBe('over');
+    table.run(60);
+    b.got.length = c.got.length = 0;
+    b.join({ have });
+    expect(b.got[0]).toMatchObject({ t: 'resume', to: a.horizon });
+    c.join();
+    expect(c.got.map((m) => m.t).slice(0, 2)).toEqual(['begin', 'lobby']); // the match first, or the browser would go to the lobby
+    expect(c.horizon).toBe(a.horizon);
+    expect(a.lobby.players.map((p) => p.name)).toEqual(['P0', 'P1', 'P2']); // the one who left is not kept
+    // whoever has seen the end goes straight to the lobby after a refresh
+    b.say({ t: 'over', result });
+    b.link.close();
+    b.got.length = 0;
+    b.join();
+    expect(b.got.map((m) => m.t)).toEqual(['lobby']);
+    b.link.close();
+    table.run(60);
+    expect(a.lobby.players).toHaveLength(3);
+    c.say({ t: 'again' });
+    expect(a.lobby.phase).toBe('lobby');
+    table.run(10);
+    expect(a.lobby.players).toHaveLength(3);
+    table.run(10);
+    expect(a.lobby.players.map((p) => p.name)).toEqual(['P0', 'P2']);
+  });
+
   it('keeps a new room while its creator is still connecting', () => {
     const table = new Table();
     expect(table.room.idle(table.now)).toBe(false);

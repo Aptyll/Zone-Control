@@ -22,6 +22,13 @@ export function keep(key: string, text: string): boolean {
   }
 }
 
+/** Whether the browser keeps anything at all. */
+export function canKeep(): boolean {
+  const kept = keep('zc-test', '1');
+  forget('zc-test');
+  return kept;
+}
+
 export function forget(key: string): void {
   try {
     localStorage.removeItem(key);
