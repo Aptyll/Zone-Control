@@ -36,6 +36,7 @@ import { ForgeUnits } from './forge/units/forgeUnits';
 import { FORGE_UNITS } from './forge/units/style';
 import { DECAL, DecalLayer, ModelLayer, SPRITE, SpriteLayer, rgb } from './layers';
 import { gemModel, rocksModel, unitModel } from './models';
+import { Studio } from './studio/studio';
 import { quality, type QualityLevel } from '../quality';
 import { QUALITY, STYLE3D as S } from './style';
 import { report } from '../../report';
@@ -130,6 +131,8 @@ export class ThreeView implements WorldView {
   infantry: ForgeUnits | null = null;
   ready = false;
   private models: ForgeUnits;
+  private modelsReady: Promise<void>;
+  private room: Studio | null = null;
 
   constructor(canvas: HTMLCanvasElement, world: World) {
     this.world = world;
@@ -177,6 +180,7 @@ export class ThreeView implements WorldView {
         report('download', err);
       },
     );
+    this.modelsReady = soldiers;
     const kitReady = soldiers.then(() => this.kit.load());
     void kitReady.catch(() => undefined).then(() => this.infantry?.loadDetail())
       .catch((err) => console.warn('close-up textures could not load, keeping the smaller ones:', err));
@@ -258,6 +262,10 @@ export class ThreeView implements WorldView {
 
   get progress(): number {
     return this.models.progress;
+  }
+
+  get studio(): Studio {
+    return (this.room ??= new Studio(this.gl, this.scene, this.models, this.siege, this.modelsReady));
   }
 
   get fogCanvas(): HTMLCanvasElement | null {
@@ -462,12 +470,17 @@ export class ThreeView implements WorldView {
     const { shot } = cam;
     const w = game.world;
     this.applyQuality(cam);
+    const dt = (this.frameDt = Math.min(0.1, Math.max(0, this.time - this.lastTime)));
+    if (this.room?.update(this.time, dt, cam.w, cam.h)) {
+      this.lastTime = this.time;
+      this.overlay.clear();
+      return;
+    }
     const [ox, oy] = shakeOffset(game);
     cam.x += ox;
     cam.y += oy;
     this.syncCamera(cam);
 
-    const dt = (this.frameDt = Math.min(0.1, Math.max(0, this.time - this.lastTime)));
     this.kit.begin(game, dt);
     if (this.map.loaded) this.map.begin();
     for (const t of UNIT_TYPES) this.units[t].begin();

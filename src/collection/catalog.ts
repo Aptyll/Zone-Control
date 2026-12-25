@@ -25,13 +25,45 @@ export interface Item {
   tier: Tier;
   /** `start`: everybody has it. `crate`: it can be in a crate. */
   from: 'start' | 'crate';
-  /** For skins: the name of the finish, as in render/three/forge/skins/finishes.ts. */
+  /** For skins: the name of the finish, as in render/three/forge/skins/finishes.ts, and of the set it makes. */
   finish?: string;
+  set?: string;
 }
+
+/**
+ * The finishes to collect, how players know them, and how rare they are. Each one is a set: there is one skin of it
+ * for every unit, so a whole army can match.
+ */
+const SETS: ReadonlyArray<readonly [finish: string, name: string, tier: Tier]> = [
+  ['ivory', 'Ivory', 'common'],
+  ['onyx', 'Onyx', 'common'],
+  ['bronze', 'Bronze', 'common'],
+  ['silver', 'Silver', 'common'],
+  ['splinter', 'Splinter', 'common'],
+  ['digital', 'Digital', 'common'],
+  ['chevron', 'Chevron', 'common'],
+  ['board', 'Checkered', 'common'],
+  ['tiger', 'Tiger', 'rare'],
+  ['racer', 'Racer', 'rare'],
+  ['contour', 'Contour', 'rare'],
+  ['blueprint', 'Blueprint', 'rare'],
+  ['carbon', 'Carbon', 'rare'],
+  ['hive', 'Hive', 'rare'],
+  ['feather', 'Hawk', 'rare'],
+  ['wave', 'Tidal', 'rare'],
+  ['scales', 'Dragonscale', 'rare'],
+  ['frost', 'Frost', 'rare'],
+  ['circuit', 'Circuit', 'rare'],
+  ['marble', 'Porcelain', 'rare'],
+];
+
+/** A unit's name as players see it. */
+export const unitName = (unit: SkinUnit): string => unit[0].toUpperCase() + unit.slice(1);
 
 const picture = (id: string, name: string, tier: Tier = 'common', from: Item['from'] = 'crate'): Item => ({ id: `pic.${id}`, name, slot: 'picture', tier, from });
 
 export const ITEMS: readonly Item[] = [
+  ...SKIN_UNITS.flatMap((unit) => SETS.map(([finish, set, tier]): Item => ({ id: `${unit}.${finish}`, name: `${set} ${unitName(unit)}`, slot: `skin.${unit}`, tier, from: 'crate', finish, set }))),
   picture('trooper', 'Trooper', 'common', 'start'),
   picture('raider', 'Raider', 'common', 'start'),
   picture('brute', 'Brute', 'common', 'start'),

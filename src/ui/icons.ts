@@ -37,6 +37,7 @@ const ICONS = {
   expand: '<path d="M4 14h16v6H4zM12 11V3.5M8.5 7L12 3.5 15.5 7"/>',
   destroy: '<path d="M12 2.5l2 5 4.7-2.2-2.2 4.7 5 2-5 2 2.2 4.7-4.7-2.2-2 5-2-5-4.7 2.2L7.5 14l-5-2 5-2-2.2-4.7L10 7.5z"/>',
   yes: '<path d="M4.5 12.5l5 5 10-11"/>',
+  lock: '<path d="M5 11h14v9.5H5zM8 11V7.5a4 4 0 0 1 8 0V11"/>',
   no: '<path d="M6 6l12 12M18 6L6 18"/>',
   // upgrades
   armor: SHIELD,

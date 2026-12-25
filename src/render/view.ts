@@ -10,6 +10,7 @@ import { report } from '../report';
 import { drawSignals } from '../team/draw';
 import { Renderer } from './renderer';
 import { FX } from './three/combat/style';
+import type { Studio } from './three/studio/studio';
 import { ThreeView } from './three/threeView';
 
 export interface ViewStats {
@@ -44,6 +45,8 @@ export interface WorldView {
   repaint(): void;
   /** Dresses the units of one player. Call after `setWorld`, and when the choice changes. Views without models leave it out. */
   wear?(player: number, skins: Skins): void;
+  /** Shows units from close by, outside of a match. Views without models leave it out. */
+  readonly studio?: Studio;
   /** Sees each simulation event first. Returns true when it draws the effect itself, so the default one is skipped. */
   onSimEvent?(ev: SimEvent, game: Game): boolean;
   /** What the last frame cost, for the frame rate display. */
