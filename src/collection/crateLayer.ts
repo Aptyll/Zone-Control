@@ -86,8 +86,7 @@ class CrateLayer {
     const b = document.createElement('button');
     b.className = 'crate-item';
     b.innerHTML = `<span><b>${item.name}</b><small>${tierMark(item.tier)} ${TIER_NAMES[item.tier]}${unit ? '' : ' picture'}</small></span>`;
-    if (!unit) b.prepend(pictureEl(item.id, 168));
-    else if (!this.game.view.studio) b.prepend(skinPicture(this.game, unit, item.finish, 190, 200));
+    if (!this.game.view.studio) b.prepend(unit ? skinPicture(this.game, unit, item.finish, 190, 200) : pictureEl(item.id, 168));
     const look = (on: boolean) => () => {
       if (this.show) this.show.hover = on ? i : -1;
     };
@@ -114,8 +113,8 @@ class CrateLayer {
       const b = this.buttons[i];
       b.classList.toggle('here', p.way >= 1);
       const [left, right] = [at(p.x - p.half, 0, C.tiles).x / k, at(p.x + p.half, 0, C.tiles).x / k];
-      const [top, floor] = [at(p.x, HEAD, C.tiles).y / k, at(p.x, 0, C.tiles).y / k];
-      b.style.cssText = `left:${left.toFixed(1)}px;top:${top.toFixed(1)}px;width:${(right - left).toFixed(1)}px;--floor:${(floor - top).toFixed(1)}px;--front:${(front - top).toFixed(1)}px`;
+      const top = at(p.x, HEAD, C.tiles).y / k;
+      b.style.cssText = `left:${left.toFixed(1)}px;top:${top.toFixed(1)}px;width:${(right - left).toFixed(1)}px;--front:${(front - top).toFixed(1)}px`;
     });
     this.host.classList.toggle('ready', show.settled);
   }
@@ -134,7 +133,7 @@ class CrateLayer {
     this.host.classList.add('done');
     box.innerHTML = `<h2>${item.name}</h2><p>${tierMark(item.tier)} ${TIER_NAMES[item.tier]}</p><p class="crate-worn"></p>
       <div class="screen-actions"><button class="big-btn">${more ? 'Open next crate' : 'Done'}</button>${more ? '<button class="ghost-btn">Done</button>' : ''}</div>`;
-    if (!this.show || !unit) box.prepend(unit ? skinPicture(this.game, unit, item.finish, 220, 230) : pictureEl(item.id, 200));
+    if (!this.show) box.prepend(unit ? skinPicture(this.game, unit, item.finish, 220, 230) : pictureEl(item.id, 200));
     const worn = box.querySelector('.crate-worn')!;
     const write = (): void => {
       const on = chosen(item.slot) === item.id;
