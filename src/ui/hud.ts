@@ -281,9 +281,17 @@ export class Hud {
     else this.match.close();
   }
 
-  /** Called when the human is eliminated or the match ends. */
-  showEnd(winner: number): void {
-    if (this.endShown && winner < 0) return;
+  /** The player has nothing left to command: the console goes away (src/team/watch.ts). */
+  onFall(): void {
+    this.upgradesOpen = false;
+    this.g.input.setMode({ kind: 'normal' });
+    this.team.update();
+  }
+
+  /** The results: when the match ends, when the player's whole team is out, or whenever a player without bunkers asks for them. */
+  showEnd(winner: number, asked = false): void {
+    if (this.endShown && winner < 0 && !asked) return;
+    const early = winner < 0 && !this.g.teamOut; // the partner may still win this
     const me = this.g.human;
     const w = this.g.world;
     const won = winner >= 0 && w.allied(winner, me);
@@ -291,12 +299,11 @@ export class Hud {
     const teams = w.mode === 'teams';
     const winners = winner < 0 ? '' : w.players.filter((p) => w.allied(p.id, winner)).map((p) => this.playerName(p.id)).join(' and ');
     const over = winner >= 0;
-    this.endShown = true;
     this.match.close();
     this.g.intro?.cut();
     if (won) this.g.audio?.victory();
-    else if (!this.elimShown) this.g.audio?.defeat();
-    this.elimShown = true;
+    else if (!this.elimShown && !early) this.g.audio?.defeat();
+    this.endShown = this.elimShown = !early;
     const mins = Math.floor(w.time / 60);
     const secs = Math.floor(w.time % 60);
     const rows = w.players.map((p, i) => {
@@ -308,8 +315,8 @@ export class Hud {
     o.className = 'screen';
     o.innerHTML = `
       <div class="screen-card end ${won ? 'won' : 'lost'}">
-        <h1>${won ? 'VICTORY' : 'DEFEAT'}</h1>
-        <p class="tag">${won ? 'Every enemy bunker is rubble. The zone is yours.' : over ? `${winners} ${teams ? 'control' : 'controls'} the zone.` : teams ? 'Your team has no bunkers left.' : 'All of your bunkers have fallen.'}</p>
+        <h1>${won ? 'VICTORY' : early ? 'YOU ARE OUT' : 'DEFEAT'}</h1>
+        <p class="tag">${won ? 'Every enemy bunker is rubble. The zone is yours.' : over ? `${winners} ${teams ? 'control' : 'controls'} the zone.` : early ? 'Your bunkers are gone, but your partner fights on.' : teams ? 'Your team has no bunkers left.' : 'All of your bunkers have fallen.'}</p>
         ${lesson.reason || lesson.advice ? `<p class="lesson">${lesson.reason} ${lesson.advice ? `<b>Next time:</b> ${withKeys(lesson.advice)}` : ''}</p>` : ''}
         <p class="small muted">Match time ${mins}:${String(secs).padStart(2, '0')}</p>
         <table class="stats"><thead><tr><th>Player</th><th></th><th>Kills</th><th>Losses</th><th>Minerals earned</th><th>Bunkers built</th><th>Bunkers lost</th><th>Buildings razed</th><th>Nukes</th><th>Score</th></tr></thead><tbody>${rows}</tbody></table>
@@ -457,7 +464,7 @@ export class Hud {
     else if (m.kind === 'build') bar.innerHTML = `<b>Place ${STRUCT_STATS[m.struct].name}:</b> left-click a valid spot (green). Shift-click to place several. <span class="muted">Right-click or Esc to cancel</span>`;
     else if (m.kind === 'patrol') bar.innerHTML = '<b>Patrol:</b> left-click the ground. They walk there and back and fight anything on the way. <span class="muted">Right-click or Esc to cancel</span>';
     else if (m.kind === 'load') bar.innerHTML = '<b>Load:</b> left-click a soldier to send it into the bunker. <span class="muted">Right-click or Esc to cancel</span>';
-    else if (m.kind === 'repair') bar.innerHTML = '<b>Repair:</b> left-click one of your buildings or Howitzers. <span class="muted">Right-click or Esc to cancel</span>';
+    else if (m.kind === 'repair') bar.innerHTML = '<b>Repair:</b> left-click one of your buildings or Howitzers. Shift-click for several. <span class="muted">Right-click or Esc to cancel</span>';
     else if (m.kind === 'nuke') bar.innerHTML = `<b>Nuke:</b> left-click a target. ${NUKE.warning > 0 ? `${NUKE.warning}s warning, hits` : 'Hits'} <b>everything</b> in the circle, your own side too. <span class="muted">Right-click or Esc to cancel</span>`;
     if (m.kind === 'nuke' || m.kind === 'build') {
       bar.insertAdjacentHTML('beforeend', '<strong class="why"></strong>');
@@ -468,6 +475,7 @@ export class Hud {
   // ------------------------------------------------------------------ command card
 
   toggleUpgrades(): void {
+    if (this.g.fallen) return;
     const open = !this.upgradesOpen;
     if (open) {
       this.g.clearSelection();
@@ -550,6 +558,11 @@ export class Hud {
     return view === 'bunker' ? 'bunkers' : view === 'builder' || view === 'upgrades' ? view : null;
   }
 
+  /** The console shows what the player just did in the next frame, not with the next look at the match. */
+  redraw(): void {
+    this.stale = true;
+  }
+
   onSelectionChange(): void {
     this.stale = true;
     if (!this.card) return;
@@ -566,6 +579,7 @@ export class Hud {
   update(dt: number): void {
     this.menu.update();
     if (!this.g.playing) return;
+    if (!this.g.paused) this.team.frame(dt);
     this.marks.update();
     this.acc += dt;
     if (this.acc < 0.1) {

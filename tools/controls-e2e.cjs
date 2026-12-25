@@ -1,6 +1,6 @@
 // Plays with real mouse and key events and checks what every control does, and how fast the screen answers.
 // Usage: NODE_PATH=$(npm root -g) node tools/controls-e2e.cjs [url] [part ...]
-//   Parts: orders, select, groups, signals, partner, camera, speed. Without one, all of them run. Add ?renderer=three or ?renderer=2d to the url to pick the look.
+//   The parts are listed under PARTS. Without one, all of them run. Add ?renderer=three or ?renderer=2d to the url to pick the look.
 const { chromium } = require('playwright');
 const gameUrl = require('./game-url.cjs');
 
@@ -104,6 +104,92 @@ const PARTS = {
     await page.click(tab); s = await st(); check('a click on a tab selects its group', s.army > 0 && s.x === 150, s);
     await page.waitForTimeout(500);
     await page.click(tab); await page.click(tab); s = await st(); check('a double-click on it jumps there', s.x !== 150, s);
+  },
+
+  async queue({ page, press, click }) {
+    // three Troopers, a Howitzer, two enemies out of reach and the Builder. The match stands still, so plans can be read in peace
+    const ids = await page.evaluate(() => {
+      const g = window.game; const w = g.world;
+      for (const u of w.units) if (u.alive && u.type !== 5) w.killUnit(u, -1);
+      const put = (o, t, x, y) => w.spawnUnit(o, t, x, y).id;
+      const builder = window.unit(5);
+      w.cancelBuilderTask(builder); Object.assign(builder, { x: 56, y: 92, px: 56, py: 92 });
+      const all = { men: [put(0, 0, 60, 80), put(0, 0, 63, 80), put(0, 0, 66, 80)], gun: put(0, 4, 56, 84), foes: [put(2, 0, 88, 72), put(2, 0, 96, 82)], builder: builder.id };
+      w.events.length = 0;
+      g.speed = 0; g.cam.zoom = 13; g.cam.look(76, 80); g.clearSelection();
+      return all;
+    });
+    const { men, gun, foes, builder } = ids;
+    const tick = () => page.evaluate(() => window.game.world.step());
+    /** Lets the match go on for a moment, so that the game can say what it has to say. */
+    const live = async () => { await page.evaluate(() => { window.game.speed = 1; }); await page.waitForTimeout(120); await page.evaluate(() => { window.game.speed = 0; }); };
+    const hush = () => page.evaluate(() => { document.getElementById('notices').textContent = ''; });
+    const pick = (list) => page.evaluate((l) => { const g = window.game; g.clearSelection(); for (const id of l) g.selection.add(id); g.hud.redraw(); }, list);
+    const plan = (id) => page.evaluate((i) => { const u = window.game.world.units[i]; return { now: u.order, then: u.path.map((s) => s.t).join(' '), sites: window.game.world.plannedBy(u).length, minerals: window.game.world.players[0].minerals, mode: window.game.input.mode.kind, notice: document.getElementById('notices').textContent }; }, id);
+    const where = (id) => page.evaluate((i) => { const u = window.game.world.units[i]; return [u.x, u.y]; }, id);
+    const right = { button: 'right' };
+    const shift = async (what) => { await page.keyboard.down('Shift'); await what(); await page.keyboard.up('Shift'); await page.waitForTimeout(70); };
+    /** How much of the red and green of a plan is on the board. */
+    const drawn = () => page.evaluate(() => {
+      const c = document.getElementById('game'); const d = c.getContext('2d').getImageData(0, 0, c.width, Math.round(c.height * 0.7)).data;
+      let red = 0; let green = 0;
+      for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 90) continue; if (d[i] > 150 && d[i + 1] < 110 && d[i + 2] < 110) red++; if (d[i + 1] > 150 && d[i] < 140 && d[i + 2] < 170) green++; }
+      return { red, green };
+    });
+
+    await pick(men); await click(74, 76, right); await tick();
+    await shift(async () => { await click(...await where(foes[0]), right); await click(...await where(foes[1]), right); await click(84, 92, right); });
+    await tick(); let s = await plan(men[0]);
+    check('with Shift, attacks and moves wait for their turn', s.now === 1 && s.then === 'attack attack go', s);
+    await page.mouse.move(640, 60); await page.waitForTimeout(700); const without = await drawn();
+    await page.keyboard.down('Shift'); await page.waitForTimeout(70); const withShift = await drawn(); await page.keyboard.up('Shift'); await page.waitForTimeout(70); const after = await drawn();
+    check('the way is drawn while Shift is down, in red to an attack and in green to a move', withShift.red > without.red + 150 && withShift.green > without.green + 80, [without, withShift]);
+    check('and gone without it', Math.abs(after.red - without.red) < 40 && Math.abs(after.green - without.green) < 40, [without, after]);
+    await press('Shift+H'); await tick(); s = await plan(men[1]);
+    check('Hold waits too', s.now === 1 && s.then.endsWith('go hold'), s);
+    await shift(() => click(70, 90, right)); await live(); s = await plan(men[1]);
+    check('and nothing comes after it, which the game says', s.then.endsWith('go hold') && /Nothing can come after it/.test(s.notice), s);
+    await press('a'); await shift(async () => { await click(72, 88); await click(80, 90); }); s = await plan(men[0]);
+    check('A waits for more targets with Shift, and ends with it', s.mode === 'normal', s);
+    await click(70, 74, right); await tick(); s = await plan(men[0]);
+    check('an order without Shift replaces the plan', s.now === 1 && s.then === '', s);
+
+    await pick([gun]); await click(66, 72, right); await tick(); await press('Shift+D'); await tick(); s = await plan(gun);
+    check('a Howitzer can be told to dig in when it gets there', s.now === 1 && s.then === 'deploy', s);
+
+    // buildings: four free places near the Builder
+    const cost = 125; // of a sensor tower
+    const sites = await page.evaluate(() => {
+      const w = window.game.world; const list = [];
+      w.players[0].minerals = 600;
+      for (let y = 88; y < 100; y += 4) for (let x = 62; x < 90; x += 5) if (!w.placementError(0, 3, x, y)) list.push([x, y]);
+      return list;
+    });
+    await hush(); await pick([builder]); await press('c');
+    await shift(async () => { await click(...sites[0]); await click(...sites[1]); await click(...sites[1]); await click(...sites[2]); });
+    s = await plan(builder);
+    check('Shift plans several buildings with one Builder', s.sites === 3 && s.now === 5 && s.minerals === 600 - 3 * cost && s.mode === 'normal', s);
+    await live(); s = await plan(builder);
+    check('a place that is already planned is refused, and the game says why', s.sites === 3 && s.notice.length > 5, s);
+    await page.evaluate(() => { window.home.hp -= 5000; });
+    await page.evaluate(() => window.game.cam.look(window.home.x, window.home.y)); await page.waitForTimeout(60);
+    await press('r'); const hx = await page.evaluate(() => [window.home.x, window.home.y]);
+    await shift(() => click(...hx)); await tick(); s = await plan(builder);
+    check('and a repair after them', s.then === 'build build repair', s);
+    await page.evaluate(() => { const g = window.game; g.cam.zoom = 13; g.cam.look(76, 88); }); await page.waitForTimeout(60);
+    await hush(); await page.evaluate(() => { window.game.world.players[0].minerals = 0; }); await press('c'); s = await plan(builder);
+    check('the money of a building that is not placed yet counts, so it can be moved', s.mode === 'build', s);
+    await click(...sites[3]); s = await plan(builder);
+    check('one click without Shift replaces all of it and gives the money back', s.sites === 1 && s.then === '' && s.minerals === 3 * cost - cost, s);
+    check('and the game says how to have both', /Shift \+ click/.test(s.notice), s);
+    await hush(); await page.evaluate((i) => { const { world } = window.game; for (let n = 0; n < 400 && world.units[i].buildSite < 0; n++) world.step(); }, builder);
+    await click(60, 98, right); s = await plan(builder);
+    check('a Builder called off its work says how to go on', /is not finished/.test(s.notice), s);
+
+    // planning far away
+    await page.mouse.move(640, 250); const zoom = await page.evaluate(() => window.game.cam.zoom);
+    await page.keyboard.down('Shift'); await page.mouse.wheel(100, 0); await page.waitForTimeout(450); await page.keyboard.up('Shift');
+    s = await page.evaluate(() => window.game.cam.zoom); check('the wheel still zooms while Shift is down', s < zoom - 0.5, [zoom, s]);
   },
 
   async groups({ page, press }) {
@@ -253,6 +339,40 @@ const PARTS = {
     check('minerals can be sent from 8:00 on, not before', early === 'hidden' && me - s.me > 200 && s.mate - mate > 200, [early, me, mate, s]);
     await page.evaluate(() => window.game.world.handOver(1, 0)); await page.waitForTimeout(500); s = await line();
     check('the line is gone once the player commands both armies', s.shown.trim() === 'mate', s);
+  },
+
+  /** The player's bunkers are gone, and the partner fights on. */
+  async fallen({ page, press, st, click }) {
+    const fall = (player) => page.evaluate((p) => { const w = window.game.world; for (const x of w.structures) if (x.alive && x.owner === p && x.type === 0) w.damageStruct(x, 1e6, 4); }, player);
+    const shown = () => page.evaluate(() => {
+      const seen = (q) => { const e = document.querySelector(q); return !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility === 'visible'; };
+      return { panel: seen('#watch'), tabs: seen('#tabs'), minerals: seen('#resources'), text: document.querySelector('#watch p').innerText.trim(), on: [...document.querySelectorAll('#watch .on')].map((e) => e.dataset.watch).join(), buttons: [...document.querySelectorAll('#watch button')].filter((e) => e.getClientRects().length).length, end: document.querySelector('#overlay h1')?.textContent ?? '' };
+    });
+    const mid = () => page.evaluate(() => { const b = window.game.cam.visible(); return [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]; });
+    await page.evaluate(() => { const w = window.game.world; for (let i = 0; i < 14; i++) w.spawnUnit(1, 0, 100 + (i % 5) * 2, 100 + Math.floor(i / 5) * 2).hold = true; });
+    await press('4'); await fall(0); await page.waitForTimeout(400);
+    let s = await shown();
+    check('without bunkers the console makes room for what is left to do', s.panel && !s.tabs && !s.minerals && s.buttons === 4 && /Aqua fights on/.test(s.text), s);
+    check('open upgrades close, and their key does nothing', !(await st()).upgrades && (await press('4'), !(await st()).upgrades), await st());
+    await page.waitForTimeout(6500); s = await shown(); let at = await mid();
+    check('after a moment the camera goes to the army of the partner', s.on === 'follow' && Math.hypot(at[0] - 104, at[1] - 102) < 6, [s, at]);
+    await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(200); await page.keyboard.up('ArrowLeft'); await page.waitForTimeout(700); s = await shown(); at = await mid();
+    check('until the player moves it', s.on === '' && at[0] < 100, [s, at]);
+    await page.click('[data-watch="attack"]'); await page.waitForTimeout(150); s = await shown();
+    const lit = s.on;
+    await click(at[0], at[1] - 8); await page.waitForTimeout(200);
+    const sign = await page.evaluate(() => window.game.world.signals.at(-1)?.kind);
+    check('a signal still reaches the partner', lit === 'attack' && sign === 'attack', [lit, sign]);
+    await page.click('[data-watch="leave"]'); await page.waitForTimeout(150); s = await shown();
+    const early = s.end;
+    await page.click('#watch-btn'); await page.waitForTimeout(150); s = await shown();
+    check('leaving shows the results first, with a way back', early === 'YOU ARE OUT' && s.end === '' && s.panel, [early, s]);
+    await fall(1); await page.waitForTimeout(400); s = await shown();
+    check('when the partner falls too, the match is lost', s.end === 'DEFEAT', s);
+    await page.click('#watch-btn'); await page.waitForTimeout(150); s = await shown();
+    check('watching on leaves one button', s.panel && s.buttons === 1 && s.text === 'Your team is out', s);
+    await page.click('[data-watch="leave"]'); await page.waitForTimeout(150); s = await shown();
+    check('which leads out', s.end === 'DEFEAT', s);
   },
 
   async select({ page, press, st, click }) {
