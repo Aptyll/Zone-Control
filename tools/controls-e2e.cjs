@@ -415,7 +415,7 @@ const PARTS = {
   },
 
   async partner({ page }) {
-    const line = () => page.evaluate(() => { const g = window.game, m = document.querySelector('.mate'); return { shown: m.className, text: m.querySelector('.mate-line').textContent, me: g.world.players[0].minerals, mate: g.world.players[1].minerals, tip: document.getElementById('tooltip').textContent }; });
+    const line = () => page.evaluate(() => { const g = window.game, m = document.querySelector('.mate'); return { shown: m.className, text: m.textContent, me: g.world.players[0].minerals, mate: g.world.players[1].minerals, tip: document.getElementById('tooltip').textContent }; });
     await page.waitForTimeout(300);
     let s = await line();
     check('the partner line is gone while there is nothing to say', s.shown === 'mate', s);
@@ -426,7 +426,7 @@ const PARTS = {
     });
     await page.waitForTimeout(1200); s = await line();
     check('it says whom they fight', s.shown === 'mate on' && /^Aqua\d+Fighting \w+$/.test(s.text), s);
-    await page.hover('.mate-line'); await page.waitForTimeout(300); s = await line(); // the first tooltip waits a moment
+    await page.hover('.mate'); await page.waitForTimeout(300); s = await line(); // the first tooltip waits a moment
     check('the mouse on it shows both partners side by side', /You.*Aqua.*Soldiers.*Minerals/.test(s.tip), s);
     await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(80);
     const mid = await page.evaluate(() => { const b = window.game.cam.visible(); return [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]; });
@@ -440,12 +440,18 @@ const PARTS = {
     });
     check('the team sees what a partner earned with a big kill, in their color, but not every soldier', JSON.stringify(paid.texts) === '[["+750","#85e6ff"]]', paid);
     check('and what their nuke earned', /Aqua's nuke hit: \d+ kills, \+\d+ minerals/.test(paid.notice), paid);
-    const early = await page.evaluate(() => getComputedStyle(document.querySelector('.mate-send')).visibility);
-    await page.evaluate(() => { window.game.world.tick = 8 * 60 * 20; });
-    await page.waitForTimeout(400);
-    const { me, mate } = await line();
-    await page.click('.mate-send'); await page.waitForTimeout(120); s = await line();
-    check('minerals can be sent from 8:00 on, not before', early === 'hidden' && me - s.me > 200 && s.mate - mate > 200, [early, me, mate, s]);
+    const send = page.locator('[data-do="send"]');
+    await page.keyboard.press('Escape');
+    const early = await send.count();
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => { Object.assign(window.game.world, { tick: 8 * 60 * 20 }).players.slice(0, 2).forEach((p, i) => { p.minerals = [600, 100][i]; }); });
+    await page.keyboard.press('Escape');
+    const row = [await send.textContent()];
+    for (let i = 0; i < 3; i++) { await send.dispatchEvent('click'); row.push(await send.locator('small').textContent()); }
+    check('the menu sends minerals from 8:00 on, and only what is there', early === 0 && row.join(' | ') === 'Send 250 minerals to AquaYou have 600, your partner 100 | You have 350, your partner 350 | You have 100, your partner 600 | You have 100, your partner 600', [early, row]);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+    const said = await page.textContent('#notices');
+    check('and the match itself only says so', /Sent 250 minerals to Aqua/.test(said) && !(await page.locator('#hud button:visible', { hasText: /send/i }).count()), said);
     await page.evaluate(() => window.game.world.handOver(1, 0)); await page.waitForTimeout(500); s = await line();
     check('the line is gone once the player commands both armies', s.shown.trim() === 'mate', s);
   },

@@ -234,6 +234,20 @@ export class Game {
     if (this.sharePartner >= 0) this.act({ t: 'share', player: this.human, on: !this.world.players[this.human].sharing });
   }
 
+  /** The partner who can be sent minerals now. -1 when there is none, or when it is too early in the match. */
+  get tradePartner(): number {
+    const { world: w, human } = this;
+    if (this.scenario || !w.players[human].alive || w.time < TRADE.opensAt) return -1;
+    return w.partners(human).find((p) => p.alive && !this.mine(p.id))?.id ?? -1;
+  }
+
+  /** Hands minerals to that partner. */
+  sendMinerals(): void {
+    if (this.tradePartner < 0) return;
+    this.act({ t: 'give', player: this.human, to: this.tradePartner, amount: TRADE.step });
+    this.action('send');
+  }
+
   /** Without bunkers of their own, the human leads the army of a computer partner from now on. */
   takeCommand(): void {
     this.act({ t: 'takeOver', player: this.human });
@@ -706,13 +720,6 @@ export class Game {
   signal(kind: SignalKind | 'auto', x: number, y: number): void {
     this.act({ t: 'signal', player: this.human, kind: kind === 'auto' ? this.signalFor(x, y) : kind, x, y });
     this.action('signal');
-  }
-
-  /** Hands minerals to a partner. */
-  sendMinerals(to: number): void {
-    this.act({ t: 'give', player: this.human, to, amount: TRADE.step });
-    this.action('send');
-    this.audio?.click();
   }
 
   /** Whose something is, for the small print next to its name. */
