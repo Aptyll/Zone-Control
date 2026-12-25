@@ -93,22 +93,72 @@ export class Targeting {
     this.bestGap = d;
   }
 
-  /** What the nearest shooting soldier of the same player is shooting at, or null: for soldiers who see no enemy from where they are. */
+  /** The enemy to go for when a soldier sees none from where it is but its friends are in a fight, or null. */
   help(u: Unit): Body | null {
+    const at = this.fightNear(u);
+    if (!at || u.order === Order.AttackMove) return at;
+    // an idle soldier stays if it would have to turn back before it gets there
+    const reach = COMBAT.idleLeash + this.w.unitRange(u.owner, u.type, u.elite);
+    return hypot(at.x - u.anchorX, at.y - u.anchorY) <= reach ? this.partIn(u, at) : null;
+  }
+
+  /**
+   * What the nearest soldier of the same player who shoots is shooting at. Idle soldiers who stand together fight together:
+   * with no shooter around them they follow a friend who is on the way, so in a big army the word gets to the last row.
+   */
+  private fightNear(u: Unit): Body | null {
     const { w, near } = this;
+    const idle = u.order !== Order.AttackMove;
     const n = w.hash.query(u.x, u.y, COMBAT.helpRadius, near);
     let best: Body | null = null;
     let bestD = Infinity;
+    let shoots = false;
     for (let k = 0; k < n; k++) {
       const v = w.units[near[k]];
       if (v === u || !v.alive || v.owner !== u.owner || v.type === UT.Builder) continue;
       const d = sq(v.x - u.x) + sq(v.y - u.y);
-      if (d >= bestD) continue;
+      if (shoots && d >= bestD) continue;
       const t = w.targetOf(v);
-      if (!t || this.rank(t) < RANK.Builder || gap(v, t) > w.unitRange(v.owner, v.type, v.elite)) continue;
+      if (!t || this.rank(t) < RANK.Builder) continue;
+      const far = gap(v, t);
+      const inRange = far <= w.unitRange(v.owner, v.type, v.elite);
+      // only behind somebody who is closer to the enemy, so there is always one in front who sees it
+      if (!inRange && (shoots || !idle || d >= bestD || far >= gap(u, t))) continue;
       best = t;
       bestD = d;
+      shoots = inRange;
     }
     return best;
+  }
+
+  /**
+   * Whom an idle soldier goes for in the fight around `at`: the enemy closest to it, so that the army spreads out along the
+   * front. Null if enough friends are closer already: a single enemy does not pull a whole army away. A building needs everybody.
+   */
+  private partIn(u: Unit, at: Body): Body | null {
+    if (at instanceof Structure) return at;
+    const { w, near } = this;
+    const way = hypot(u.x - at.x, u.y - at.y);
+    const around = 2 * COMBAT.helpRadius;
+    const n = w.hash.query(at.x, at.y, Math.max(way, around), near);
+    let friends = 0;
+    let enemies = 0;
+    let closest = at;
+    let closestD = way;
+    for (let k = 0; k < n; k++) {
+      const v = w.units[near[k]];
+      if (!v.alive || v.type === UT.Builder) continue;
+      const d = hypot(v.x - at.x, v.y - at.y);
+      if (w.allied(v.owner, u.owner)) {
+        if (d < way && v.target >= 0 && !v.targetIsStruct) friends++;
+      } else if (d < around && w.fog.isVisible(u.owner, v.x, v.y)) {
+        enemies++;
+        const away = hypot(u.x - v.x, u.y - v.y);
+        if (away >= closestD) continue;
+        closest = v;
+        closestD = away;
+      }
+    }
+    return friends < COMBAT.helpOdds * enemies ? closest : null;
   }
 }

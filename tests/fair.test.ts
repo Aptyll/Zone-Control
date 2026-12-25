@@ -12,8 +12,8 @@ const turn = (quarters: number, x: number, y: number): [number, number] => {
   return [x, y];
 };
 
-/** Two mixed armies that walk at each other, the whole battle turned by so many quarters. */
-function battle(quarters: number, seed: number, n: number): { w: World; army: Unit[] } {
+/** Two mixed armies that walk at each other, or one that stands around, the whole battle turned by so many quarters. */
+function battle(quarters: number, seed: number, n: number, idle: boolean): { w: World; army: Unit[] } {
   const w = arena(seed);
   const rng = new Rng(seed);
   const army: Unit[] = [];
@@ -25,7 +25,7 @@ function battle(quarters: number, seed: number, n: number): { w: World; army: Un
       army.push(w.spawnUnit(owner, Math.floor(rng.next() * 4) as UnitType, ...turn(quarters, x, y))!);
     }
   }
-  for (const owner of [0, 1]) {
+  for (const owner of idle ? [1] : [0, 1]) {
     const [x, y] = turn(quarters, S / 2 + (owner ? -30 : 30), 45);
     w.issue({ t: 'move', player: owner, units: army.filter((u) => u.owner === owner).map((u) => u.id), x, y, attack: true });
   }
@@ -33,8 +33,8 @@ function battle(quarters: number, seed: number, n: number): { w: World; army: Un
 }
 
 describe('every side of the board', () => {
-  it.each([1, 2])('plays the same battle the same way, whichever corner an army comes from (seed %i)', (seed) => {
-    const [first, ...turned] = [0, 1, 2, 3].map((q) => battle(q, seed, 36));
+  it.each([[1, false], [2, false], [3, true]])('plays the same battle the same way, whichever corner an army comes from (seed %i, one side idle: %s)', (seed, idle) => {
+    const [first, ...turned] = [0, 1, 2, 3].map((q) => battle(q, seed, 36, idle));
     for (let t = 0; t < 15 * SIM_HZ; t++) for (const { w } of [first, ...turned]) w.step();
     expect(first.army.filter((u) => u.alive).length).toBeLessThan(50); // it was a real fight
     turned.forEach(({ army }, k) => {
