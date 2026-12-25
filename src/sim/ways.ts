@@ -89,24 +89,6 @@ export class Board {
     return true;
   }
 
-  /** How far a unit can walk from a point in a direction, given as a unit vector, before it meets a wall. */
-  room(x: number, y: number, nx: number, ny: number): number {
-    const r = this.radius;
-    let far = Math.min(along(x, nx, r, MAP.size - r), along(y, ny, r, MAP.size - r));
-    for (const b of this.blocks) {
-      const x0 = (b.x - x) * nx;
-      const y0 = (b.y - y) * ny;
-      // where the line is inside the block's range of x, and where inside its range of y
-      const enterX = nx ? (x0 - b.halfX * Math.abs(nx)) / (nx * nx) : Math.abs(b.x - x) < b.halfX ? -Infinity : Infinity;
-      const enterY = ny ? (y0 - b.halfY * Math.abs(ny)) / (ny * ny) : Math.abs(b.y - y) < b.halfY ? -Infinity : Infinity;
-      const leaveX = nx ? (x0 + b.halfX * Math.abs(nx)) / (nx * nx) : Infinity;
-      const leaveY = ny ? (y0 + b.halfY * Math.abs(ny)) / (ny * ny) : Infinity;
-      const enter = Math.max(enterX, enterY);
-      if (enter >= 0 && enter < Math.min(leaveX, leaveY) && enter < far) far = enter;
-    }
-    return far;
-  }
-
   /**
    * The closest point where a unit can stand, straight left, right, up or down. A unit that is wedged in between two
    * buildings is led along the slot, not through a wall.
@@ -155,11 +137,6 @@ export class Board {
   private getCorners(): Corners {
     return (this.corners ??= new Corners(this, this.blocks));
   }
-}
-
-/** Distance from `from` to the wall it walks toward, with walls at `low` and `high`. */
-function along(from: number, direction: number, low: number, high: number): number {
-  return direction > 0 ? (high - from) / direction : direction < 0 ? (low - from) / direction : Infinity;
 }
 
 /** All corners that a way can turn at. */
@@ -240,7 +217,7 @@ export class Way {
   private readonly far: Float64Array;
   private readonly waiting = new Heap();
 
-  constructor(private readonly board: Board, private readonly corners: Corners, private readonly x: number, private readonly y: number) {
+  constructor(private readonly board: Board, private readonly corners: Corners, readonly x: number, readonly y: number) {
     const n = corners.count;
     this.known = new Uint8Array(n);
     this.far = new Float64Array(n).fill(Infinity);
@@ -278,7 +255,7 @@ export class Way {
       const d = waiting.first();
       const { corner, next } = waiting.pop();
       if (known[corner] || (!next && !board.openLine(this.x, this.y, x[corner], y[corner]))) continue;
-      const turn = new Turn(board, x[corner], y[corner], outX[corner], outY[corner], d, next, next ? next.x : this.x, next ? next.y : this.y);
+      const turn = new Turn(x[corner], y[corner], outX[corner], outY[corner], d, next ?? this);
       known[corner] = 1;
       this.turns.push(turn);
       for (let k = 0; k < count; k++) {
@@ -294,79 +271,32 @@ export class Way {
   }
 }
 
-/** A corner that the way to a goal turns at. A group walks around it side by side, everybody in a lane of their own. */
+/** A corner that the way to a goal turns at. */
 export class Turn {
   private readonly dx: number;
   private readonly dy: number;
   private readonly wall: 0 | 1 | 2;
-  /** Away from the building, as a unit vector, and how far out the lanes can reach. */
-  private outX = 0;
-  private outY = 0;
-  private room = 0;
-  /** The members closest to the building and farthest from it, measured along `out` from the middle of the group. */
-  private inner = 0;
-  private outer = 0;
-  private lastInner = 0;
-  private lastOuter = 0;
-  private round = -Infinity;
 
   constructor(
-    private readonly board: Board, readonly x: number, readonly y: number,
-    private readonly sideX: number, private readonly sideY: number,
-    /** How far it is from here to the goal, and the corner that comes next. Without one it is straight to the goal. */
-    readonly far: number, readonly next: Turn | undefined,
-    private readonly toX: number, private readonly toY: number,
+    readonly x: number, readonly y: number,
+    /** Which way is away from the building: -1 or 1. */
+    readonly outX: number, readonly outY: number,
+    /** How far the goal is from here. */
+    readonly far: number,
+    /** Where the way goes on: the next corner or the goal. */
+    after: Point,
   ) {
-    this.dx = sideX * (x - toX);
-    this.dy = sideY * (y - toY);
+    this.dx = outX * (x - after.x);
+    this.dy = outY * (y - after.y);
     this.wall = hiddenWall(this.dx, this.dy);
   }
 
   /** Whether a point is behind this corner for somebody who stands where the way goes on, so that the shortest way turns here. */
   covers(px: number, py: number): boolean {
-    const ox = this.sideX * (px - this.x);
-    const oy = this.sideY * (py - this.y);
+    const ox = this.outX * (px - this.x);
+    const oy = this.outY * (py - this.y);
     const side = this.dx * oy - this.dy * ox;
     return this.wall === 1 ? side <= 0 && ox > -NEAR_WALL : this.wall === 2 && side >= 0 && oy > -NEAR_WALL;
-  }
-
-  /**
-   * Counts a soldier in who is about to pass this corner. Everybody does that once in every `round`, so the lanes close
-   * up when the others are past it. (offX, offY) is the soldier's place in the group, measured from its middle.
-   */
-  join(round: number, fromX: number, fromY: number, offX: number, offY: number): void {
-    if (round > this.round + 1) this.face(fromX, fromY);
-    const off = offX * this.outX + offY * this.outY;
-    if (round !== this.round) {
-      const fresh = round > this.round + 1;
-      this.lastInner = fresh ? off : this.inner;
-      this.lastOuter = fresh ? off : this.outer;
-      this.inner = this.outer = off;
-      this.round = round;
-    }
-    this.inner = Math.min(this.inner, off);
-    this.outer = Math.max(this.outer, off);
-  }
-
-  /** Lanes lie side by side for somebody who comes from this point. */
-  private face(fromX: number, fromY: number): void {
-    const before = hypot(this.x - fromX, this.y - fromY) || 1;
-    const after = hypot(this.toX - this.x, this.toY - this.y) || 1;
-    const nx = (this.x - fromX) / before - (this.toX - this.x) / after;
-    const ny = (this.y - fromY) / before - (this.toY - this.y) / after;
-    const n = hypot(nx, ny) || 1;
-    this.outX = nx / n;
-    this.outY = ny / n;
-    this.room = this.board.room(this.x, this.y, this.outX, this.outY);
-  }
-
-  /** Where a soldier with this place in the group passes the corner. */
-  lane(offX: number, offY: number): Point {
-    const inner = Math.min(this.inner, this.lastInner);
-    const wide = Math.max(this.outer, this.lastOuter) - inner;
-    const off = Math.max(0, offX * this.outX + offY * this.outY - inner);
-    const out = wide > this.room ? (off * this.room) / wide : off;
-    return { x: this.x + this.outX * out, y: this.y + this.outY * out };
   }
 }
 

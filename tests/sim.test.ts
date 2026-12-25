@@ -93,7 +93,7 @@ describe('movement', () => {
     }
   });
 
-  it('flow field paths around a building instead of getting stuck', () => {
+  it('a group walks around a building instead of getting stuck', () => {
     const w = quietWorld();
     const b = w.addStructure(0, ST.Depot, 100, 60, true);
     const ids = spawnGroup(w, 0, UT.Trooper, b.x - 8, b.y - 0.5, 5);

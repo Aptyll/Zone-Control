@@ -95,8 +95,8 @@ const SPAWN_TICKS = Math.round(SPAWN.every * SIM_HZ);
 const isSpawnTick = (tick: number) => tick % SPAWN_TICKS === 0 || EXTRA_SPAWNS.has(tick);
 const MAX_UNIT_RADIUS = Math.max(...UNIT_STATS.map((s) => s.radius));
 /** Square cells that find the buildings close to a point. */
-const CELLS = Math.ceil(MAP.size / MAP.flowCell);
-const cellIndex = (v: number) => clamp(Math.floor(v / MAP.flowCell), 0, CELLS - 1);
+const CELLS = Math.ceil(MAP.size / MAP.lookupCell);
+const cellIndex = (v: number) => clamp(Math.floor(v / MAP.lookupCell), 0, CELLS - 1);
 const REGEN_TICKS = 4;
 /** A dead unit's id is not reused for this long, so shots and orders still aimed at it cannot land on whoever comes next. */
 const ID_REUSE_TICKS = 3 * SIM_HZ;
@@ -182,7 +182,7 @@ export class World {
     this.rockCells = Array.from({ length: fw * fw }, () => []);
     this.map.rocks.forEach((r, i) => {
       const reach = r.r + 1.5;
-      const cs = MAP.flowCell;
+      const cs = MAP.lookupCell;
       for (let cy = Math.max(0, Math.floor((r.y - reach) / cs)); cy <= Math.min(fw - 1, Math.floor((r.y + reach) / cs)); cy++) {
         for (let cx = Math.max(0, Math.floor((r.x - reach) / cs)); cx <= Math.min(fw - 1, Math.floor((r.x + reach) / cs)); cx++) {
           this.rockCells[cy * fw + cx].push(i);
@@ -1655,6 +1655,16 @@ export class World {
     return false;
   }
 
+  /** Whether somebody stands so close to a point that this unit has no room there. */
+  private occupied(u: Unit, x: number, y: number): boolean {
+    const n = this.hash.query(x, y, u.radius + MAX_UNIT_RADIUS, this.qbuf);
+    for (let k = 0; k < n; k++) {
+      const v = this.units[this.qbuf[k]];
+      if (v !== u && v.alive && !v.vx && !v.vy && hypot(v.x - x, v.y - y) < (u.radius + v.radius) * GROUP.fits) return true;
+    }
+    return false;
+  }
+
   /**
    * Somebody already stands where this unit was going. It takes the closest place to that one that is free and that no
    * friend is on the way to, on the side it comes from. So soldiers who arrive one by one form a ball around the goal.
@@ -1696,20 +1706,25 @@ export class World {
     if (!board.free(u.x, u.y)) return go(Leg.Out, board.closest(u.x, u.y));
     const turn = board.wayTo(middle.x, middle.y).from(u.x, u.y);
     if (!turn) return go(Leg.Lost, middle);
-    const offX = place.x - middle.x;
-    const offY = place.y - middle.y;
-    turn.join(Math.floor(this.tick / GROUP.lookEvery), u.x, u.y, offX, offY);
-    const lane = turn.lane(offX, offY);
-    go(Leg.Corner, hypot(lane.x - u.x, lane.y - u.y) > GROUP.passBy && sees(lane) ? lane : turn);
+    // around whoever stands at the corner
+    let corner: Point = turn;
+    for (let k = 1; k <= GROUP.cornerSteps && this.occupied(u, corner.x, corner.y); k++) {
+      const farther = { x: turn.x + turn.outX * k * u.radius, y: turn.y + turn.outY * k * u.radius };
+      if (!sees(farther)) break;
+      corner = farther;
+    }
+    go(Leg.Corner, corner);
   }
 
   /** One step toward something, around whatever is built in between. */
   private walkTo(u: Unit, to: Point, speed: number): void {
     if (this.tick >= u.nextLook) {
       const board = this.board(u.radius);
+      const place = board.closest(to.x, to.y);
       // everybody who goes to about the same place shares the way
       const near = GROUP.shareWay;
-      this.look(u, board.closest(to.x, to.y), board.closest(Math.round(to.x / near) * near, Math.round(to.y / near) * near));
+      const shared = board.closest(Math.round(to.x / near) * near, Math.round(to.y / near) * near);
+      this.look(u, place, board.openLine(shared.x, shared.y, place.x, place.y) ? shared : place);
     }
     if (u.leg === Leg.Place) this.stepTo(u, to.x, to.y, speed);
     else this.stepTo(u, u.legX, u.legY, speed);
@@ -2534,11 +2549,12 @@ export class World {
   // ------------------------------------------------------------------ collisions
 
   private resolveCollisions(): void {
+    this.ground(); // whoever stands on a new site is pushed out right away
     const units = this.units;
     const buf = this.qbuf;
     const strength = COMBAT.separationStrength;
     const fw = CELLS;
-    const cs = MAP.flowCell;
+    const cs = MAP.lookupCell;
     const rocks = this.map.rocks;
     const maxR = MAX_UNIT_RADIUS;
     for (let i = 0; i < this.unitHigh; i++) {
