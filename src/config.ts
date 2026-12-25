@@ -467,6 +467,11 @@ export interface AIParams {
   keepFill: number; // ...and comes home to fill up again below this one
   attackWave: number; // sends only this many soldiers to the center or to a bunker, the rest stay home; 0 = everyone
   wavePause: number; // seconds between two such waves
+  /**
+   * For the first `until` game seconds of a match in pairs, or until a building falls to a person's team, the waves are this big and come this soon after each other, and
+   * nobody hurries home or calls a nuke to save a bunker. So its soldiers fight in the middle, and somebody's first attack on it can work.
+   */
+  early: { until: number; attackWave: number; wavePause: number };
   upgradeShare: number; // share of income that goes to upgrades while saving for a bunker
   nukeFrom: number; // game seconds before it uses the nuke it starts with, unless a bunker is about to fall...
   nukeSpread: number; // ...and every computer player waits up to this much longer, so that they do not all come in the same minute
@@ -709,13 +714,13 @@ export const AI_PARTNER = {
 };
 
 export const AI: Record<Difficulty, AIParams> = {
-  easy: { thinkInterval: 2.5, retreatRatio: 0.4, attackFill: 0.5, keepFill: 0.25, attackWave: 18, wavePause: 60, upgradeShare: 0.25, nukeFrom: 900, nukeSpread: 600, nukeMinValue: 25,
+  easy: { thinkInterval: 2.5, retreatRatio: 0.4, attackFill: 0.5, keepFill: 0.25, attackWave: 18, wavePause: 60, early: { until: 480, attackWave: 40, wavePause: 10 }, upgradeShare: 0.25, nukeFrom: 900, nukeSpread: 600, nukeMinValue: 25,
     crystalGrabbers: 1, useHowitzers: false, useTowers: false, useTurrets: false, buyNukes: false, nukeHome: false, useStim: false, garrison: false, maxBunkers: 3, spendDelay: 30, spendSpare: false, saveHurt: 0, focusFire: 0, countDefenders: false, countLosses: false,
     reactionDelay: 3, graceSeconds: 600, gatherDistance: 40, contestCenter: 3, reachBase: 45, reachPerMinute: 2.5 },
-  normal: { thinkInterval: 1.2, retreatRatio: 0.75, attackFill: 0.85, keepFill: 0.5, attackWave: 0, wavePause: 0, upgradeShare: 0.45, nukeFrom: 480, nukeSpread: 720, nukeMinValue: 40,
+  normal: { thinkInterval: 1.2, retreatRatio: 0.75, attackFill: 0.85, keepFill: 0.5, attackWave: 0, wavePause: 0, early: { until: 0, attackWave: 0, wavePause: 0 }, upgradeShare: 0.45, nukeFrom: 480, nukeSpread: 720, nukeMinValue: 40,
     crystalGrabbers: 2, useHowitzers: true, useTowers: true, useTurrets: true, buyNukes: true, nukeHome: true, useStim: true, garrison: false, maxBunkers: 99, spendDelay: 0, spendSpare: true, saveHurt: 0, focusFire: 0, countDefenders: true, countLosses: true,
     reactionDelay: 1, graceSeconds: 0, gatherDistance: 55, contestCenter: 3, reachBase: 50, reachPerMinute: 3 },
-  hard: { thinkInterval: 0.6, retreatRatio: 0.75, attackFill: 0.9, keepFill: 0.5, attackWave: 0, wavePause: 0, upgradeShare: 0.45, nukeFrom: 420, nukeSpread: 600, nukeMinValue: 40,
+  hard: { thinkInterval: 0.6, retreatRatio: 0.75, attackFill: 0.9, keepFill: 0.5, attackWave: 0, wavePause: 0, early: { until: 0, attackWave: 0, wavePause: 0 }, upgradeShare: 0.45, nukeFrom: 420, nukeSpread: 600, nukeMinValue: 40,
     crystalGrabbers: 3, useHowitzers: true, useTowers: true, useTurrets: true, buyNukes: true, nukeHome: true, useStim: true, garrison: true, maxBunkers: 99, spendDelay: 0, spendSpare: true, saveHurt: 0.4, focusFire: 10, countDefenders: true, countLosses: true,
     reactionDelay: 0, graceSeconds: 0, gatherDistance: 60, contestCenter: 3, reachBase: 55, reachPerMinute: 3.5 },
 };
@@ -805,6 +810,9 @@ export const TIPS = {
   levelsPerBunker: 10, // from the second bunker on, says to go on upgrading below this many levels for each of them
   /** Advise to wait for more soldiers while the army is smaller than this share of the supply limit. */
   gatherBelow: 0.6,
+  /** An army is at a building once this many of its soldiers are this close. */
+  atRadius: 36,
+  atLeast: 8,
   gatherUntil: 80, // later the explanations of lost fights say it better
   /** When the first full army is about to leave: say that a corner holds, and where to fight instead. */
   planAt: 70,

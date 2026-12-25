@@ -217,6 +217,7 @@ export class AIController {
     }
 
     const tick = w.tick;
+    const careless = this.careless(w);
     // Where to collect, and where to run to
     const haven = this.havenPoint(w, guarded, friends, enemies, cx, cy);
     if (this.mode === 'retreat') this.beaten = true;
@@ -241,7 +242,7 @@ export class AIController {
     // A small threat gets a detachment sized to it; only a threat that is a large share of our
     // army pulls everyone home. Otherwise an AI with many bunkers is always "defending" somewhere.
     const smallThreat = threatened !== null && threatValue > 3 && threatValue * AI_DEFEND.detachRatio < totalValue * AI_DEFEND.fullDefendShare;
-    this.updateDetachment(w, main, smallThreat ? threatened : null, threatValue);
+    this.updateDetachment(w, main, smallThreat && !careless ? threatened : null, threatValue);
     if (this.defenders.size) {
       for (let i = main.length - 1; i >= 0; i--) if (this.defenders.has(main[i].id)) main.splice(i, 1);
     }
@@ -250,7 +251,7 @@ export class AIController {
     const canHold = threatened !== null && (totalValue + this.sumValue(w, friends, threatened.x, threatened.y, AI_RADIUS.enemies) >= threatValue * AI_FIGHT.defendRatio ||
       (guarded.length === 1 || threatened.hp < threatened.maxHp * AI_FIGHT.lastStandHp));
     if (this.mode !== 'retreat') {
-      if (threatened && threatValue > 3 && !smallThreat && canHold && tick >= this.modeUntil) {
+      if (threatened && !careless && threatValue > 3 && !smallThreat && canHold && tick >= this.modeUntil) {
         this.mode = 'defend';
         this.modeUntil = tick + 4 * SIM_HZ;
       } else if (this.mode === 'defend' && (!threatened || threatValue <= 3 || smallThreat || !canHold) && tick >= this.modeUntil) {
@@ -260,27 +261,28 @@ export class AIController {
 
     // --- choose an attack target (weakest reachable known bunker, with hysteresis)
     const following = this.chooseTarget(w, enemies, totalValue, cx, cy, myBunkers);
-    const fight = this.partnerFight(w, enemies, friends, totalValue, cx, cy);
+    const fight = careless ? null : this.partnerFight(w, enemies, friends, totalValue, cx, cy);
 
     // --- go out with a full army, and come home to fill it up again
     const full = fill >= this.p.attackFill || me.supplyUsed >= me.supplyCap - 2;
     const goes = this.target !== null || this.p.contestCenter > 0;
     if (this.mode === 'gather' && goes && (full || (following && fill >= AI_DEFEND.followFill))) this.mode = 'attack';
-    if (this.p.attackWave && !this.team.request) {
+    const { attackWave, wavePause } = careless ? this.p.early : this.p;
+    if (attackWave && !this.team.request) {
       const had = this.wave.size;
       for (const id of this.wave) if (!w.units[id].alive || w.units[id].owner !== this.player) this.wave.delete(id);
       if (this.mode !== 'attack') this.wave.clear();
       else if (!had && tick >= this.waveFrom) {
         const t = this.target ?? this.middle(myBunkers);
         const near = main.filter((u) => u.type !== UT.Howitzer).sort((a, b) => sq(a.x - t.x) + sq(a.y - t.y) - sq(b.x - t.x) - sq(b.y - t.y) || a.id - b.id);
-        for (const u of near.slice(0, this.p.attackWave)) this.wave.add(u.id);
+        for (const u of near.slice(0, attackWave)) this.wave.add(u.id);
         this.lastOrderTarget = { x: -1, y: -1 };
       }
-      if (this.mode === 'attack' && this.wave.size < this.p.attackWave * 0.3) {
+      if (this.mode === 'attack' && this.wave.size < attackWave * 0.3) {
         this.wave.clear();
         this.mode = 'gather';
       }
-      if (had && !this.wave.size) this.waveFrom = tick + this.p.wavePause * SIM_HZ; // however that wave ended
+      if (had && !this.wave.size) this.waveFrom = tick + wavePause * SIM_HZ; // however that wave ended
     }
     // a small army goes on only while nobody stops it
     if (this.mode === 'attack' && fill < this.p.keepFill && (theirs > ours * AI_FIGHT.easyWin || fill < this.p.keepFill * 0.5)) this.mode = 'gather';
@@ -1201,9 +1203,18 @@ export class AIController {
 
   // ------------------------------------------------------------------ nuke
 
+  /**
+   * On Easy a new player's first attack meets a nearly empty base and no nuke: early on the army only cares about the middle.
+   * Once a building has fallen to a person's team, everybody pays attention.
+   */
+  private careless(w: World): boolean {
+    return w.time < this.p.early.until && w.partners(this.player).length > 0
+      && !w.players.some((p) => p.stats.structuresDestroyed > 0 && w.players.some((q) => !q.isAI && q.team === p.team));
+  }
+
   private considerNuke(w: World, army: Unit[], friends: Unit[], enemies: Unit[], builders: Unit[]): void {
     if (w.players[this.player].nukes <= 0 || !builders.length) return;
-    const inTrouble = w.structures.some((s) => s.alive && s.owner === this.player && s.type === ST.Bunker && s.hp < s.maxHp * 0.6 && w.tick - s.lastHitTick < 5 * SIM_HZ);
+    const inTrouble = !this.careless(w) && w.structures.some((s) => s.alive && s.owner === this.player && s.type === ST.Bunker && s.hp < s.maxHp * 0.6 && w.tick - s.lastHitTick < 5 * SIM_HZ);
     if (this.nukeFrom < 0) this.nukeFrom = this.p.nukeFrom + w.rng.next() * this.p.nukeSpread;
     if (w.time < this.nukeFrom && !inTrouble) return;
     const enough = this.p.nukeMinValue * (inTrouble ? AI_NUKE.trouble : 1);

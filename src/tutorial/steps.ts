@@ -194,7 +194,7 @@ export const STEPS: StepDef[] = [
   {
     id: 'build',
     chapter: 'Grow',
-    text: `Here are <b>${STRUCT_STATS[ST.Bunker].cost.toLocaleString('en-US')} minerals</b> for a second bunker, so twice the army. Your Builder puts it on the glowing square.`,
+    text: `Here are <b>${STRUCT_STATS[ST.Bunker].cost.toLocaleString('en-US')} minerals</b> for a second bunker, so new soldiers come twice as fast. Your Builder puts it on the glowing square.`,
     strip: true,
     tasks: [
       { label: '{3} Builder', done: (c) => c.host.selectionHasBuilder() || c.host.inputMode() === 'build' || !!newBunkerOrdered(c.world, c.tw.human, c.tw.homeBunker) },
