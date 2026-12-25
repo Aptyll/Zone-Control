@@ -85,6 +85,15 @@ StarCraft II's pings, with its keys, for the team modes. Nothing of this is ther
 
 A signal is a `Command`, so it reaches the partner and the computer players in every browser at the same step ([online.md](online.md)). A click beside a building means the building, but only one the team has seen, so a signal never gives away what the fog hides. At most four in eight seconds (`SIGNAL` in `src/config.ts`). Muting a player in the chat also hides their signals. What a computer partner does with one: [ai.md](ai.md#a-persons-partner). Code: `src/team/`.
 
+## Sharing control
+
+In an online match the Esc menu has "Share control with" the partner, off at first. Switched on, the partner can select that army and give it orders too; the player still can as well. `-c` in the chat does the same, which is what the original's players type.
+
+- `Game.mine` is what the player leads: their own army, and that of a partner who left. `Game.may` also covers a partner who shares control. Use `mine` for counts, tabs, notices and prices, `may` for what can be selected and ordered.
+- The orders a partner may give are `SHARED_ORDERS` (`src/sim/entities.ts`): nothing that costs minerals or gives something up. The simulation, the server and the order buttons all follow it.
+- A box around both armies takes the own one, as in Warcraft III. The console names the owner of what is selected, and no tab lights up for it.
+- When a seat of the team changes hands, sharing ends, because it was meant for whoever sat there.
+
 ## Camera
 
 `src/render/camera.ts`; its numbers and those of the mouse are `CONTROLS` in `src/config.ts`.
@@ -100,5 +109,7 @@ A signal is a `Command`, so it reaches the partner and the computer players in e
 ## Testing
 
 `node tools/controls-e2e.cjs <url> [part ...]` plays with real mouse and key events in a browser and checks what each control does. The part `speed` fails when an answer takes more than one frame, and `signals` plays with a partner. `node tools/hotkeys.cjs` presses every key once.
+
+`node tools/online-e2e.cjs` plays one online match with two browsers as partners: signals and shared control.
 
 Not checked yet: real trackpads, a wheel on a Mac (its numbers come from what others report), Safari and Firefox, Alt in a browser on Windows (we keep it from opening the browser's menu), and what real players say. Some Linux desktops use Alt and a click to move windows; there the badges above the minimap do the same.

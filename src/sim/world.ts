@@ -5,10 +5,9 @@ import {
   type Difficulty, type Mode, type StructType, type UnitStats, type UnitType,
 } from '../config';
 import {
-  Order, Player, Projectile, Structure, Unit, type Crystal, type NukeStrike, type Signal, type SignalKind, type SimEvent, type StructOrder, type Waypoint,
+  Leg, Order, Player, Projectile, Structure, Unit, type Crystal, type LegType, type NukeStrike, type Signal, type SignalKind, type SimEvent, type StructOrder, type Waypoint,
 } from './entities';
 import { atan2, cos, hypot, sin, sq } from './exact';
-import { FlowFieldCache, type FlowField } from './flowfield';
 import { Fog } from './fog';
 import { Places, freePlace, gather } from './formation';
 import { bayAt, bayRect, buildMap, nearCorner, overlapsBay, ringAt, startPositions, tileIndex, withinOneTile, type MapData } from './map';
@@ -16,6 +15,7 @@ import { MatchLog } from './matchLog';
 import { Rng } from './rng';
 import { SpatialHash } from './spatial';
 import { RANK, Targeting, gap, type Body } from './targeting';
+import { Ways, type Board, type Point } from './ways';
 
 export interface WorldOptions {
   seed?: number;
@@ -30,6 +30,8 @@ export interface WorldOptions {
 export type Command =
   /** Hands minerals to a partner. */
   | { t: 'give'; player: number; to: number; amount: number }
+  /** Lets the partners command this player's army too, or no longer. */
+  | { t: 'share'; player: number; on: boolean }
   /** Shows the partners a spot: attack here, defend here. */
   | { t: 'signal'; player: number; kind: SignalKind; x: number; y: number }
   /** With `queue`, the units go there after the orders they already have. */
@@ -94,6 +96,9 @@ const EXTRA_SPAWNS = new Set(SPAWN.extraAt.map((t) => Math.round(t * SIM_HZ)));
 const SPAWN_TICKS = Math.round(SPAWN.every * SIM_HZ);
 const isSpawnTick = (tick: number) => tick % SPAWN_TICKS === 0 || EXTRA_SPAWNS.has(tick);
 const MAX_UNIT_RADIUS = Math.max(...UNIT_STATS.map((s) => s.radius));
+/** Square cells that find the buildings close to a point. */
+const CELLS = Math.ceil(MAP.size / MAP.lookupCell);
+const cellIndex = (v: number) => clamp(Math.floor(v / MAP.lookupCell), 0, CELLS - 1);
 const REGEN_TICKS = 4;
 /** A dead unit's id is not reused for this long, so shots and orders still aimed at it cannot land on whoever comes next. */
 const ID_REUSE_TICKS = 3 * SIM_HZ;
@@ -132,16 +137,14 @@ export class World {
   readonly events: SimEvent[] = [];
   /** How the match went so far, for the match history. */
   readonly log: MatchLog;
-  readonly flow = new FlowFieldCache();
+  private readonly ways = new Ways();
   readonly hash: SpatialHash;
-  /** Flow cells blocked by rocks and structures. */
-  blocked: Uint8Array;
-  /** Structure id occupying each flow cell, or -1. */
-  structCell: Int32Array;
+  /** The id of the building that covers each cell or a part of it, or -1. */
+  private readonly structCell = new Int32Array(CELLS * CELLS).fill(-1);
   private rockCells: number[][];
   tick = 0;
   structVersion = 0;
-  private blockedVersion = -1;
+  private groundVersion = -1;
   /** A living player of the team that won, or -1 while the match is on. */
   winner = -1;
   /** Bunkers destroyed so far, in the whole match. */
@@ -179,13 +182,11 @@ export class World {
     for (let i = 0; i < LIMITS.maxProjectiles; i++) this.projectiles.push(new Projectile());
     this.hash = new SpatialHash(MAP.size, MAP.hashCell, LIMITS.maxUnits);
     this.qbuf = new Int32Array(LIMITS.maxUnits);
-    const fw = this.flow.w;
-    this.blocked = new Uint8Array(fw * fw);
-    this.structCell = new Int32Array(fw * fw).fill(-1);
+    const fw = CELLS;
     this.rockCells = Array.from({ length: fw * fw }, () => []);
     this.map.rocks.forEach((r, i) => {
       const reach = r.r + 1.5;
-      const cs = MAP.flowCell;
+      const cs = MAP.lookupCell;
       for (let cy = Math.max(0, Math.floor((r.y - reach) / cs)); cy <= Math.min(fw - 1, Math.floor((r.y + reach) / cs)); cy++) {
         for (let cx = Math.max(0, Math.floor((r.x - reach) / cs)); cx <= Math.min(fw - 1, Math.floor((r.x + reach) / cs)); cx++) {
           this.rockCells[cy * fw + cx].push(i);
@@ -225,7 +226,6 @@ export class World {
       this.spawnUnit(i, UT.Builder, x + dir * (b.half + 2), y + diry * (b.half + 2));
     }
     this.recountPlayers();
-    this.rebuildBlocked();
     this.updateFog();
   }
 
@@ -295,38 +295,32 @@ export class World {
     for (const p of this.players) p.supplyCap = Math.min(SUPPLY.max, p.supplyCap);
   }
 
-  private rebuildBlocked(): void {
-    const fw = this.flow.w;
-    const cs = MAP.flowCell;
-    this.blocked.set(this.map.staticBlocked);
-    this.structCell.fill(-1);
-    for (const s of this.structures) {
-      if (!s.alive) continue;
-      const x0 = Math.max(0, Math.floor((s.x - s.half) / cs));
-      const x1 = Math.min(fw - 1, Math.floor((s.x + s.half - 0.001) / cs));
-      const y0 = Math.max(0, Math.floor((s.y - s.half) / cs));
-      const y1 = Math.min(fw - 1, Math.floor((s.y + s.half - 0.001) / cs));
-      for (let cy = y0; cy <= y1; cy++) {
-        for (let cx = x0; cx <= x1; cx++) {
-          // 1: the middle of the cell is inside the building; 2: only a part of the cell is, so a unit may be in it
-          const inside = Math.abs((cx + 0.5) * cs - s.x) < s.half - 0.1 && Math.abs((cy + 0.5) * cs - s.y) < s.half - 0.1;
-          this.blocked[cy * fw + cx] = inside ? 1 : 2;
-          this.structCell[cy * fw + cx] = s.id;
-        }
-      }
-    }
-    this.blockedVersion = this.structVersion;
-    this.flow.setGround(this.blocked, this.structVersion);
+  /** The ground as it is built up now, for units of one size. */
+  private board(radius: number): Board {
+    return this.ground().board(radius);
   }
 
-  getField(x: number, y: number): FlowField {
-    if (this.blockedVersion !== this.structVersion) this.rebuildBlocked();
-    return this.flow.get(x, y, this.tick);
+  private ground(): Ways {
+    if (this.groundVersion !== this.structVersion) this.rebuildGround();
+    return this.ways;
+  }
+
+  private rebuildGround(): void {
+    this.groundVersion = this.structVersion;
+    const standing = this.structures.filter((s) => s.alive);
+    this.ways.setBlocks([...this.map.blocks, ...standing.map((s) => ({ x: s.x, y: s.y, halfX: s.half, halfY: s.half }))]);
+    this.structCell.fill(-1);
+    for (const s of standing) {
+      for (let row = cellIndex(s.y - s.half); row <= cellIndex(s.y + s.half - 0.001); row++) {
+        for (let col = cellIndex(s.x - s.half); col <= cellIndex(s.x + s.half - 0.001); col++) this.structCell[row * CELLS + col] = s.id;
+      }
+    }
   }
 
   /** The building whose footprint covers this point, if any. */
   private structAt(x: number, y: number): Structure | undefined {
-    const s = this.structures[this.structCell[this.flow.cellOf(x, y)]];
+    this.ground();
+    const s = this.structures[this.structCell[cellIndex(y) * CELLS + cellIndex(x)]];
     return s && s.alive && this.distToStruct(s, x, y) === 0 ? s : undefined;
   }
 
@@ -335,41 +329,36 @@ export class World {
     return s && !this.allied(s.owner, owner) ? s : undefined;
   }
 
-  /**
-   * Where a unit coming from (fromX, fromY) can stand when it is sent to (x, y): the point itself, or the closest one
-   * with room to walk. For a point inside a building that is on the side the unit comes from.
-   */
-  private openSpot(x: number, y: number, fromX: number, fromY: number): [number, number] {
-    if (this.blockedVersion !== this.structVersion) this.rebuildBlocked();
-    const free = (px: number, py: number) => this.flow.openLine(px, py, px, py);
-    if (free(x, y)) return [x, y];
+  /** Where units of this size stop when they are sent to a point: right there, or as close as they can stand. In front of a building that is on their side. */
+  private openSpot(x: number, y: number, from: Point, radius: number): Point {
+    const board = this.board(radius);
     if (this.structAt(x, y)) {
-      const d = hypot(fromX - x, fromY - y) || 1;
+      const d = hypot(from.x - x, from.y - y) || 1;
       for (let s = 1; s < d; s++) {
-        const px = x + ((fromX - x) / d) * s;
-        const py = y + ((fromY - y) / d) * s;
-        if (free(px, py)) return [px, py];
+        const p = { x: x + ((from.x - x) / d) * s, y: y + ((from.y - y) / d) * s };
+        if (board.free(p.x, p.y)) return p;
       }
     }
-    // the middle of an open cell always has room
-    let c = this.flow.cellOf(x, y);
-    if (this.blocked[c]) c = this.flow.nearestOpen(c, this.blocked);
-    return [((c % this.flow.w) + 0.5) * MAP.flowCell, (Math.floor(c / this.flow.w) + 0.5) * MAP.flowCell];
+    return board.closest(x, y);
   }
 
   /** A stop for every one of these units at a point they are sent to together. */
   private stopsAt(ids: readonly number[], x: number, y: number, attack: boolean): Waypoint[] {
     const group = ids.map((id) => this.units[id]);
-    const [ox, oy] = this.openSpot(x, y, mean(group, 'x'), mean(group, 'y'));
+    const from = { x: mean(group, 'x'), y: mean(group, 'y') };
+    const size = Math.max(...group.map((u) => u.radius));
+    const goal = this.openSpot(x, y, from, size);
     const s = this.structAt(x, y);
-    // attacking a building: nobody lines up behind the others, everyone keeps coming until it is in range
-    if (s && attack && !this.allied(s.owner, group[0].owner)) return ids.map(() => ({ x: ox, y: oy, spotX: s.x, spotY: s.y, attack }));
-    const c = this.flow.cellOf(x, y);
-    const solid = s || (this.blocked[c] && this.structCell[c] < 0);
-    const open = { x: ox, y: oy };
-    const { middle, places, onGoal } = gather(group, solid ? open : { x, y }, open, this.flow);
+    if (s && attack && !this.allied(s.owner, group[0].owner)) {
+      // attacking a building: nobody lines up behind the others, everyone keeps coming until it is in range
+      return group.map((u) => {
+        const spot = u.type === UT.Builder ? goal : s;
+        return { x: goal.x, y: goal.y, spotX: spot.x, spotY: spot.y, attack: spot === s };
+      });
+    }
+    const { middle, places, onGoal } = gather(group, goal, this.openSpot(x, y, from, size + GROUP.wallGap), this.ways);
     return places.map((p, i) => {
-      const way = i === onGoal ? open : middle;
+      const way = i === onGoal ? goal : middle;
       return { x: way.x, y: way.y, spotX: p.x, spotY: p.y, attack: attack && group[i].type !== UT.Builder };
     });
   }
@@ -482,7 +471,6 @@ export class World {
     u.slowUntil = 0;
     u.slowFactor = 1;
     u.order = Order.Idle;
-    u.field = null;
     u.anchorX = x;
     u.anchorY = y;
     u.target = -1;
@@ -512,7 +500,6 @@ export class World {
 
   private releaseUnit(u: Unit): void {
     u.alive = false;
-    u.field = null;
     this.players[u.owner].supplyUsed -= UNIT_STATS[u.type].supply;
     this.coolingUnits.push({ id: u.id, tick: this.tick });
   }
@@ -571,6 +558,16 @@ export class World {
     this.events.push({ t: 'command', player, by: player });
   }
 
+  /** Whether `to` may command the army of their partner `player`, who shares control. */
+  shares(player: number, to: number): boolean {
+    return player !== to && this.players[player].sharing && this.allied(player, to);
+  }
+
+  /** Somebody else sits in a seat of this team now. Sharing control was meant for whoever was there before. */
+  stopSharing(player: number): void {
+    for (const p of this.players) if (this.allied(p.id, player)) p.sharing = false;
+  }
+
   /** Orders a unit to move (or attack-move) to its own place at (spotX, spotY), on the shared way to (x, y). */
   private orderMove(u: Unit, x: number, y: number, attack: boolean, spotX = x, spotY = y): void {
     u.order = attack ? Order.AttackMove : Order.Move;
@@ -578,8 +575,7 @@ export class World {
     u.goalY = y;
     u.spotX = spotX;
     u.spotY = spotY;
-    u.field = this.getField(x, y);
-    u.direct = false;
+    u.nextLook = 0;
     u.markX = u.x;
     u.markY = u.y;
     u.markTick = this.tick;
@@ -607,7 +603,6 @@ export class World {
 
   private setIdle(u: Unit): void {
     u.order = Order.Idle;
-    u.field = null;
     u.path = [];
     u.patrol = false;
     u.anchorX = u.x;
@@ -675,6 +670,11 @@ export class World {
         this.events.push({ t: 'gift', from: p.id, to: to.id, amount: cmd.amount });
         return;
       }
+      case 'share':
+        if (p.sharing === cmd.on) return;
+        p.sharing = cmd.on;
+        this.events.push({ t: 'share', player: p.id, on: cmd.on });
+        return;
       case 'move': {
         const ids = cmd.units.filter((id) => {
           const u = this.units[id];
@@ -731,7 +731,7 @@ export class World {
           u.hold = false;
           u.path = [];
           u.patrol = false;
-          u.field = null;
+          u.nextLook = 0;
         }
         break;
       }
@@ -787,7 +787,7 @@ export class World {
           const u = this.units[id];
           if (room <= 0) break;
           if (!u || !u.alive || u.owner !== cmd.player || u.inside >= 0 || !isInfantry(u.type)) continue;
-          this.orderMove(u, ...this.openSpot(s.x, s.y, u.x, u.y), false);
+          this.orderMove(u, u.x, u.y, false);
           u.order = Order.Garrison;
           u.target = s.id;
           u.targetIsStruct = true;
@@ -903,12 +903,9 @@ export class World {
       u.vx = u.vy = 0;
       u.target = -1;
       u.order = Order.Idle;
-      u.field = null;
       return;
     }
-    const speed = this.currentSpeed(u);
-    if (d > 3 * MAP.flowCell) this.followField(u, speed);
-    else this.walk(u, speed, clamp(u.x, s.x - s.half, s.x + s.half) - u.x, clamp(u.y, s.y - s.half, s.y + s.half) - u.y); // any side will do
+    this.walkTo(u, this.wallOf(s, u), this.currentSpeed(u)); // any side will do
   }
 
   /** Shoots from the bunker's walls: range counts from its edge, a little longer than outside. */
@@ -950,7 +947,6 @@ export class World {
       this.queue = [];
       for (const c of q) this.applyCommand(c);
     }
-    if (this.blockedVersion !== this.structVersion) this.rebuildBlocked();
     this.rebuildHash();
     this.updateIncome();
     this.updateBunkers();
@@ -1198,7 +1194,6 @@ export class World {
             u.order = Order.Repair;
             u.target = s.id;
             u.targetIsStruct = true;
-            u.field = null;
             return;
           }
           for (let i = 0; i < this.unitHigh; i++) {
@@ -1207,7 +1202,6 @@ export class World {
             u.order = Order.Repair;
             u.target = v.id;
             u.targetIsStruct = false;
-            u.field = null;
             return;
           }
         }
@@ -1221,7 +1215,8 @@ export class World {
    * Picks a standing point just outside a footprint that is in build range and on open ground,
    * nearest to the builder. Avoids aiming into narrow slots between buildings or map edges.
    */
-  private approachPoint(u: Unit, x: number, y: number, half: number): [number, number] {
+  private approachPoint(u: Unit, x: number, y: number, half: number): Point {
+    const board = this.board(u.radius);
     const off = half + Math.min(1.4, BUILD.buildRange * 0.6);
     let bx = clamp(u.x, x - half - 1, x + half + 1);
     let by = clamp(u.y, y - half - 1, y + half + 1);
@@ -1234,8 +1229,7 @@ export class World {
       const f = (t - side) * 2 - 1;
       const px = x + (side === 0 ? f * off : side === 1 ? off : side === 2 ? -f * off : -off);
       const py = y + (side === 0 ? -off : side === 1 ? f * off : side === 2 ? off : -f * off);
-      if (px < 1 || py < 1 || px > MAP.size - 1 || py > MAP.size - 1) continue;
-      if (this.blocked[this.flow.cellOf(px, py)]) continue;
+      if (!board.free(px, py)) continue;
       const d = sq(px - u.x) + sq(py - u.y);
       if (d < best) {
         best = d;
@@ -1243,7 +1237,7 @@ export class World {
         by = py;
       }
     }
-    return [bx, by];
+    return { x: bx, y: by };
   }
 
   /** Moves a builder toward a structure footprint until it is within build range. Returns true when in range. */
@@ -1255,31 +1249,7 @@ export class World {
       u.stuckTicks = 0;
       return true;
     }
-    if (this.blockedVersion !== this.structVersion) this.rebuildBlocked();
-    const [ax, ay] = this.approachPoint(u, x, y, half);
-    if (!u.field || u.field.version !== this.structVersion || Math.abs(u.goalX - ax) > 1 || Math.abs(u.goalY - ay) > 1) {
-      if (!u.field || u.field.version !== this.structVersion || this.tick % 10 === u.id % 10) {
-        u.field = this.getField(ax, ay);
-        u.goalX = ax;
-        u.goalY = ay;
-      }
-    }
-    const c = this.flow.cellOf(u.x, u.y);
-    let mx = ax - u.x;
-    let my = ay - u.y;
-    const d = hypot(mx, my) || 1;
-    if (d > MAP.flowCell * 1.5 && u.field && (u.field.dirX[c] || u.field.dirY[c])) {
-      mx = u.field.dirX[c];
-      my = u.field.dirY[c];
-    } else {
-      mx /= d;
-      my /= d;
-    }
-    u.vx = mx * speed;
-    u.vy = my * speed;
-    u.facing = atan2(my, mx);
-    u.x += u.vx * DT;
-    u.y += u.vy * DT;
+    this.walkTo(u, this.approachPoint(u, x, y, half), speed);
     // stuck tracking uses last tick's net movement (collisions push the builder back after this)
     if (u.moved < speed * DT * 0.25) u.stuckTicks++;
     else if (u.stuckTicks > 0) u.stuckTicks--;
@@ -1488,7 +1458,7 @@ export class World {
     for (let tries = 0; tries < 30; tries++) {
       const x = 3 + this.rng.next() * (MAP.size - 6);
       const y = 3 + this.rng.next() * (MAP.size - 6);
-      if (nearCorner(x, y) || this.blocked[this.flow.cellOf(x, y)]) continue;
+      if (nearCorner(x, y) || !this.board(1).free(x, y)) continue;
       this.addCrystal(kind, x, y);
       return;
     }
@@ -1644,29 +1614,7 @@ export class World {
         if (u.cooldown <= 0) this.shooters.push(u);
         return;
       } else {
-        // chase: straight line when close, flow field when far (forced targets across the map)
-        let dx = tx - u.x;
-        let dy = ty - u.y;
-        if (dist > 24 && u.forcedTarget) {
-          if (!u.field || u.field.version !== this.structVersion || u.goalX !== tx || u.goalY !== ty) {
-            if (tick % 15 === u.id % 15 || !u.field) {
-              u.field = this.getField(tx, ty);
-              u.goalX = tx;
-              u.goalY = ty;
-            }
-          }
-          const c = this.flow.cellOf(u.x, u.y);
-          if (u.field && (u.field.dirX[c] || u.field.dirY[c])) {
-            dx = u.field.dirX[c];
-            dy = u.field.dirY[c];
-          }
-        }
-        const l = hypot(dx, dy) || 1;
-        u.vx = (dx / l) * speed;
-        u.vy = (dy / l) * speed;
-        u.facing = atan2(u.vy, u.vx);
-        u.x += u.vx * DT;
-        u.y += u.vy * DT;
+        this.walkTo(u, u.targetIsStruct ? this.wallOf(this.structures[u.target], u) : { x: tx, y: ty }, speed);
         return;
       }
     }
@@ -1681,10 +1629,9 @@ export class World {
       u.vy = 0;
       return;
     }
-    const step = speed * DT;
     const d = hypot(u.spotX - u.x, u.spotY - u.y);
     const last = !u.path.length;
-    if (d <= (last ? step : GROUP.passBy)) {
+    if (d <= (last ? speed * DT : GROUP.passBy)) {
       if (last) {
         u.x = u.spotX;
         u.y = u.spotY;
@@ -1692,24 +1639,21 @@ export class World {
       this.stopAt(u);
       return;
     }
-    // once it walks straight to its place, brushing a corner does not make it turn back
-    u.direct = d < MAP.flowCell * 1.5 || this.flow.openLine(u.x, u.y, u.spotX, u.spotY, u.direct ? GROUP.wallGap / 2 : GROUP.wallGap);
-    // everybody's place is in sight from the middle of the group
-    const toMiddle = !u.direct && !this.enemyStructAt(u.spotX, u.spotY, u.owner) && this.flow.openLine(u.x, u.y, u.goalX, u.goalY);
-    if (!u.direct && !toMiddle) {
-      this.followField(u, speed);
-      return;
-    }
-    const x = u.direct ? u.spotX : u.goalX;
-    const y = u.direct ? u.spotY : u.goalY;
-    if (this.gotNowhere(u, speed) && this.crowdFills(u, x, y)) {
+    const looks = this.tick >= u.nextLook;
+    if (looks) this.look(u, { x: u.spotX, y: u.spotY }, { x: u.goalX, y: u.goalY });
+    // whoever attacks a building does not stop behind the others: everyone keeps coming until it is in range
+    const arriving = u.leg === Leg.Place || (u.leg === Leg.Middle && !this.enemyStructAt(u.spotX, u.spotY, u.owner));
+    if ((arriving || u.leg === Leg.Lost) && this.gotNowhere(u, speed) && (!arriving || this.crowdFills(u, u.legX, u.legY))) {
       this.stopAt(u);
       return;
     }
     // (in the tick of the order, friends who are about to leave are still standing)
-    const looks = d < GROUP.lookAhead && (this.tick + u.id) % GROUP.lookEvery === 0 && this.tick > u.markTick;
-    if (u.direct && looks && this.someoneStands(u, x, y, u.radius)) this.takeFreePlace(u);
-    this.walk(u, speed, x - u.x, y - u.y);
+    if (u.leg === Leg.Place && looks && d < GROUP.lookAhead && this.tick > u.markTick && this.someoneStands(u, u.spotX, u.spotY, u.radius)) {
+      this.takeFreePlace(u);
+      u.legX = u.spotX;
+      u.legY = u.spotY;
+    }
+    this.stepTo(u, u.legX, u.legY, speed);
   }
 
   private stopAt(u: Unit): void {
@@ -1746,6 +1690,16 @@ export class World {
     return false;
   }
 
+  /** Whether somebody stands so close to a point that this unit has no room there. */
+  private occupied(u: Unit, x: number, y: number): boolean {
+    const n = this.hash.query(x, y, u.radius + MAX_UNIT_RADIUS, this.qbuf);
+    for (let k = 0; k < n; k++) {
+      const v = this.units[this.qbuf[k]];
+      if (v !== u && v.alive && !v.vx && !v.vy && hypot(v.x - x, v.y - y) < (u.radius + v.radius) * GROUP.fits) return true;
+    }
+    return false;
+  }
+
   /**
    * Somebody already stands where this unit was going. It takes the closest place to that one that is free and that no
    * friend is on the way to, on the side it comes from. So soldiers who arrive one by one form a ball around the goal.
@@ -1763,30 +1717,76 @@ export class World {
       if (Math.abs(x - u.spotX) < reach && Math.abs(y - u.spotY) < reach) taken.add({ x, y, radius: v.radius });
     }
     const near = { x: u.spotX, y: u.spotY, radius: u.radius };
-    const place = freePlace(near, taken, u, { x: u.goalX, y: u.goalY }, this.flow);
+    const place = freePlace(near, taken, u, { x: u.goalX, y: u.goalY }, this.ground());
     if (!place) return;
     u.spotX = place.x;
     u.spotY = place.y;
   }
 
-  /** One step along the group's shared way around everything that is built. */
-  private followField(u: Unit, speed: number): void {
-    if (u.field && u.field.version !== this.structVersion) u.field = this.getField(u.goalX, u.goalY);
-    const c = this.flow.cellOf(u.x, u.y);
-    const dx = u.field ? u.field.dirX[c] : 0;
-    const dy = u.field ? u.field.dirY[c] : 0;
-    if (dx || dy) this.walk(u, speed, dx, dy);
-    else this.walk(u, speed, u.spotX - u.x, u.spotY - u.y);
+  /**
+   * Decides what a unit walks straight to on its way: the end of it if nothing is in between, or the next corner. A group
+   * shares the way to its `middle`, from where everybody sees a place of their own.
+   */
+  private look(u: Unit, place: Point, middle: Point): void {
+    u.nextLook = this.tick + GROUP.lookEvery;
+    const board = this.board(u.radius);
+    const sees = (p: Point) => board.openLine(u.x, u.y, p.x, p.y);
+    const go = (leg: LegType, to: Point) => {
+      u.leg = leg;
+      u.legX = to.x;
+      u.legY = to.y;
+    };
+    if (sees(place)) return go(Leg.Place, place);
+    if (sees(middle)) return go(Leg.Middle, middle);
+    if (!board.free(u.x, u.y)) return go(Leg.Out, board.closest(u.x, u.y));
+    const turn = board.wayTo(middle.x, middle.y).from(u.x, u.y);
+    if (!turn) return go(Leg.Lost, middle);
+    // around whoever stands at the corner
+    let corner: Point = turn;
+    for (let k = 1; k <= GROUP.cornerSteps && this.occupied(u, corner.x, corner.y); k++) {
+      const farther = { x: turn.x + turn.outX * k * u.radius, y: turn.y + turn.outY * k * u.radius };
+      if (!sees(farther)) break;
+      corner = farther;
+    }
+    go(Leg.Corner, corner);
   }
 
-  /** One step in this direction. */
-  private walk(u: Unit, speed: number, dx: number, dy: number): void {
-    const d = hypot(dx, dy) || 1e-6;
+  /** One step toward something, around whatever is built in between. */
+  private walkTo(u: Unit, to: Point, speed: number): void {
+    if (this.tick >= u.nextLook) {
+      const board = this.board(u.radius);
+      const place = board.closest(to.x, to.y);
+      // everybody who goes to about the same place shares the way
+      const near = GROUP.shareWay;
+      const shared = board.closest(Math.round(to.x / near) * near, Math.round(to.y / near) * near);
+      this.look(u, place, board.openLine(shared.x, shared.y, place.x, place.y) ? shared : place);
+    }
+    if (u.leg === Leg.Place) this.stepTo(u, to.x, to.y, speed);
+    else this.stepTo(u, u.legX, u.legY, speed);
+  }
+
+  /** One step straight toward a point, and not beyond it. */
+  private stepTo(u: Unit, x: number, y: number, speed: number): void {
+    const dx = x - u.x;
+    const dy = y - u.y;
+    const d = hypot(dx, dy);
+    if (d <= speed * DT) u.nextLook = 0;
+    if (d < 1e-6) {
+      u.vx = u.vy = 0;
+      return;
+    }
     u.vx = (dx / d) * speed;
     u.vy = (dy / d) * speed;
     u.facing = atan2(dy, dx);
-    u.x += u.vx * DT;
-    u.y += u.vy * DT;
+    const step = Math.min(d, speed * DT);
+    u.x += (dx / d) * step;
+    u.y += (dy / d) * step;
+  }
+
+  /** The point where a unit touches a building when it walks straight up to it. */
+  private wallOf(s: Structure, u: Unit): Point {
+    const reach = s.half + u.radius + GROUP.rim;
+    return { x: clamp(u.x, s.x - reach, s.x + reach), y: clamp(u.y, s.y - reach, s.y + reach) };
   }
 
   unitEdgeDist(a: Unit, b: Unit): number {
@@ -1931,7 +1931,7 @@ export class World {
     }
     const speed = this.currentSpeed(u) * Math.max(SIEGE.minTurnSpeed, cos(u.turnError));
     const heading = u.facing;
-    if (chase) this.driveToward(u, speed);
+    if (chase) this.walkTo(u, u.targetIsStruct ? this.wallOf(this.structures[u.target], u) : this.units[u.target], speed);
     else this.moveAlongOrder(u, speed);
     // the hull swings around instead of snapping, and slows down while it does
     u.turnError = u.vx || u.vy ? angleDiff(heading, atan2(u.vy, u.vx)) : 0;
@@ -1955,30 +1955,6 @@ export class World {
 
   private targetDist(u: Unit): number {
     return gap(u, u.targetIsStruct ? this.structures[u.target] : this.units[u.target]);
-  }
-
-  /** Straight at the target when close, along a flow field when it is far away. */
-  private driveToward(u: Unit, speed: number): void {
-    const [tx, ty] = this.targetPoint(u);
-    let dx = tx - u.x;
-    let dy = ty - u.y;
-    if (hypot(dx, dy) > 24) {
-      if (!u.field || ((u.field.version !== this.structVersion || u.goalX !== tx || u.goalY !== ty) && this.tick % 15 === u.id % 15)) {
-        u.field = this.getField(tx, ty);
-        u.goalX = tx;
-        u.goalY = ty;
-      }
-      const c = this.flow.cellOf(u.x, u.y);
-      if (u.field.dirX[c] || u.field.dirY[c]) {
-        dx = u.field.dirX[c];
-        dy = u.field.dirY[c];
-      }
-    }
-    const l = hypot(dx, dy) || 1;
-    u.vx = (dx / l) * speed;
-    u.vy = (dy / l) * speed;
-    u.x += u.vx * DT;
-    u.y += u.vy * DT;
   }
 
   private fireSiege(u: Unit): void {
@@ -2214,7 +2190,7 @@ export class World {
     u.task = cost; // reserved cost, refunded if cancelled before placement
     u.anchorX = x;
     u.anchorY = y;
-    u.field = null;
+    u.nextLook = 0;
     u.target = -1;
     return true;
   }
@@ -2236,7 +2212,7 @@ export class World {
     u.order = Order.Repair;
     u.target = unit;
     u.targetIsStruct = false;
-    u.field = null;
+    u.nextLook = 0;
     return true;
   }
 
@@ -2248,7 +2224,7 @@ export class World {
     u.order = Order.Repair;
     u.target = s.id;
     u.targetIsStruct = true;
-    u.field = null;
+    u.nextLook = 0;
     return true;
   }
 
@@ -2280,7 +2256,7 @@ export class World {
     builder.order = Order.Nuke;
     builder.anchorX = x;
     builder.anchorY = y;
-    builder.field = null;
+    builder.nextLook = 0;
     builder.target = -1;
     builder.stuckTicks = 0;
     return true;
@@ -2617,11 +2593,12 @@ export class World {
   // ------------------------------------------------------------------ collisions
 
   private resolveCollisions(): void {
+    this.ground(); // whoever stands on a new site is pushed out right away
     const units = this.units;
     const buf = this.qbuf;
     const strength = COMBAT.separationStrength;
-    const fw = this.flow.w;
-    const cs = MAP.flowCell;
+    const fw = CELLS;
+    const cs = MAP.lookupCell;
     const rocks = this.map.rocks;
     const maxR = MAX_UNIT_RADIUS;
     for (let i = 0; i < this.unitHigh; i++) {

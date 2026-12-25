@@ -5,6 +5,7 @@ import {
   MAX_MESSAGE, TURN_TICKS, checkOrder, cleanName, isDifficulty, isMode,
   type ClientMessage, type LobbyState, type LogEntry, type MatchResult, type MatchSetup, type Order, type ServerMessage,
 } from '../src/net/protocol';
+import { SHARED_ORDERS } from '../src/sim/entities';
 
 /** Real milliseconds between two turns. Whoever hosts a room calls `pulse` about this often. */
 export const TURN_MS = (1000 * TURN_TICKS) / (SIM_HZ * GAME_SPEED);
@@ -123,6 +124,8 @@ export class Room {
   private seatNames: Array<string | null> = [];
   /** For every seat, the seat of the person giving its orders, or `AI`. */
   private control: number[] = [];
+  /** Seats whose person shares control with the partner, as everybody's `Player.sharing` has it. */
+  private readonly sharing = new Set<number>();
   private lastPresent = 0;
 
   /** Tells quick match what happens here. */
@@ -321,12 +324,21 @@ export class Room {
         return;
       case 'cmd': {
         if (this.phase !== 'match' || !p.ready) return;
-        // the partner's seat too, but only while this person commands it
-        const claimed = Number((m.c as { player?: unknown } | null)?.player);
-        const seat = this.control[claimed] === p.seat ? claimed : p.seat;
-        if (this.control[seat] !== p.seat) return;
+        // the partner's seat too, but only while this person commands it, or its person shares control
+        const c = m.c as { t?: unknown; player?: unknown } | null;
+        const claimed = Number(c?.player);
+        const here = this.control[p.seat] === p.seat;
+        const shared = here && this.sharing.has(claimed) && this.team(claimed) === this.team(p.seat) && SHARED_ORDERS.has(String(c?.t));
+        const seat = shared || this.control[claimed] === p.seat ? claimed : p.seat;
+        if (!shared && this.control[seat] !== p.seat) return;
         const order = checkOrder(m.c, seat);
-        if (order) this.pending.push(order);
+        if (!order) return;
+        if (order.t === 'share') {
+          if (seat !== p.seat) return; // nobody decides this for somebody else
+          if (order.on) this.sharing.add(seat);
+          else this.sharing.delete(seat);
+        }
+        this.pending.push(order);
         return;
       }
       case 'ack':
@@ -341,9 +353,7 @@ export class Room {
       case 'chat': {
         if ((m.to !== 'team' && m.to !== 'all') || !p.chat.allow(String(m.text), now / 1000)) return;
         const text = cleanChat(m.text);
-        const size = MODES[this.mode].teamSize;
-        const team = (q: Person) => Math.floor(q.seat / size);
-        if (text && !p.quiet) for (const q of this.people) if (m.to === 'all' || team(q) === team(p)) this.send(q, { t: 'chat', from: p.seat, to: m.to, text });
+        if (text && !p.quiet) for (const q of this.people) if (m.to === 'all' || this.team(q.seat) === this.team(p.seat)) this.send(q, { t: 'chat', from: p.seat, to: m.to, text });
         return;
       }
       case 'again':
@@ -397,6 +407,7 @@ export class Room {
     this.beganAt = now;
     this.seatNames = seats.map((s) => ('name' in s ? s.name : null));
     this.control = seats.map((s, i) => ('ai' in s ? AI : i));
+    this.sharing.clear();
     for (const p of this.people) {
       p.ready = false;
       p.left = false;
@@ -472,18 +483,18 @@ export class Room {
       if (p.link && !p.ready) return this.tick === 0; // still loading: no reason to give the seat away later on
       return seatControl({ goneSince: p.link ? null : p.seen / 1000, quit: p.left, lastInput: p.lastInput / 1000 }, now / 1000) === 'computer';
     };
-    const { teamSize } = MODES[this.mode];
     for (const p of this.people) {
       let to = this.control[p.seat];
       if (here(p)) to = p.seat;
       else if (gone(p) || to !== p.seat) {
-        const partner = this.people.find((q) => q !== p && Math.floor(q.seat / teamSize) === Math.floor(p.seat / teamSize) && here(q));
+        const partner = this.people.find((q) => q !== p && this.team(q.seat) === this.team(p.seat) && here(q));
         // a claimed seat stays with its computer until the new person is really there
         to = partner && this.names(p.seat) ? partner.seat : AI;
       }
       if (to === this.control[p.seat]) continue;
       const fresh = !this.names(p.seat);
       this.control[p.seat] = to;
+      for (const s of this.sharing) if (this.team(s) === this.team(p.seat)) this.sharing.delete(s); // like World.stopSharing
       const order: Order = { t: 'control', player: p.seat, ai: to !== p.seat };
       if (to !== AI && to !== p.seat) order.by = to;
       if (fresh) order.name = this.seatNames[p.seat] = p.name;
@@ -493,6 +504,10 @@ export class Room {
       else if (away !== p.away) this.report(away ? { t: 'left', seat: p.seat, quit: p.left } : { t: 'returned', seat: p.seat });
       p.away = away;
     }
+  }
+
+  private team(seat: number): number {
+    return Math.floor(seat / MODES[this.mode].teamSize);
   }
 
   /** Whether a person has already played this seat in this match. */

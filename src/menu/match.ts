@@ -2,7 +2,7 @@ import type { Game } from '../game';
 import { canFullscreen, isFullscreen, setFullscreen } from '../settings/fullscreen';
 import { tips } from '../settings/list';
 import { startTutorial, tutorialRuns } from '../tutorial';
-import { fmtTime } from '../ui/format';
+import { escapeHtml, fmtTime } from '../ui/format';
 import { icon, type IconName } from '../ui/icons';
 import { LEVEL_TEXT, MODE_TEXT } from './home';
 import { controls } from './learn';
@@ -69,7 +69,7 @@ export class MatchMenu {
     return true;
   }
 
-  /** The sound was switched somewhere else. */
+  /** Something it shows was switched, here or somewhere else. */
   refresh(): void {
     if (this.view === 'menu') this.show('menu');
   }
@@ -117,6 +117,7 @@ export class MatchMenu {
       <button data-do="back" class="big-btn">${online ? 'Back to the match' : 'Resume'}</button>
       ${row('settings', 'settings', 'Settings')}
       ${row('controls', 'help', 'Controls', '<kbd>F1</kbd>')}
+      ${game.sharePartner < 0 ? '' : row('share', 'capacity', `Share control with ${escapeHtml(game.playerName(game.sharePartner))}`, `<i>${world.players[game.human].sharing ? 'On' : 'Off'}</i>`)}
       ${online ? '' : row('restart', 'reopen', lesson ? 'Start the tutorial again' : 'Start over')}
       ${row('leave', 'leave', lesson ? 'Leave the tutorial' : 'Leave match')}
       <div class="match-quick">
@@ -134,6 +135,7 @@ export class MatchMenu {
       case 'back': return this.view === 'menu' ? this.leaveMenu() : this.goBack();
       case 'settings': return hud.settings.open();
       case 'controls': return this.toggleControls();
+      case 'share': return game.toggleSharing();
       case 'sound': return hud.toggleMute();
       case 'fullscreen': return void setFullscreen(!isFullscreen());
       case 'tips':

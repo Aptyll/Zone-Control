@@ -93,7 +93,7 @@ describe('movement', () => {
     }
   });
 
-  it('flow field paths around a building instead of getting stuck', () => {
+  it('a group walks around a building instead of getting stuck', () => {
     const w = quietWorld();
     const b = w.addStructure(0, ST.Depot, 100, 60, true);
     const ids = spawnGroup(w, 0, UT.Trooper, b.x - 8, b.y - 0.5, 5);
@@ -305,12 +305,16 @@ describe('bunkers', () => {
     expect(w.players[0].minerals).toBe(5);
   });
 
-  it('bunker footprint blocks the flow field', () => {
+  it('soldiers walk around a bunker, not through it', () => {
     const w = quietWorld();
     const s = w.structures.find((s) => s.owner === 0 && s.type === ST.Bunker)!;
-    w.getField(100, 100);
-    const c = w.flow.cellOf(s.x, s.y);
-    expect(w.blocked[c]).toBe(1);
+    const u = w.spawnUnit(0, UT.Trooper, s.x - 10, s.y)!;
+    w.issue({ t: 'move', player: 0, units: [u.id], x: s.x + 10, y: s.y + 0.5, attack: false });
+    for (let i = 0; i < 8 * SIM_HZ && u.x < s.x + 9; i++) {
+      w.step();
+      expect(w.distToStruct(s, u.x, u.y)).toBeGreaterThan(u.radius - 0.05);
+    }
+    expect(u.x).toBeGreaterThan(s.x + 9);
   });
 });
 

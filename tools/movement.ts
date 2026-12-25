@@ -55,8 +55,10 @@ const SCENES: Record<string, () => Scene> = {
   step: () => walk(10, 100, [UT.Trooper], [100, 150], [108, 146]),
   bunker: () => walk(25, 100, [UT.Trooper], [62, 150], [113, 125], [[87.5, 137.5]]),
   row: () => walk(30, 150, ARMY, [60, 138], [116, 137], [[87.5, 112.5], [87.5, 137.5], [87.5, 162.5]]),
-  // the smallest gap that can be built, just wide enough for a Brute
+  // the smallest gap that can be built, too narrow for a Brute
   gap: () => walk(30, 40, [UT.Brute], [70, 138.5], [108, 138.5], [[87.75, 133.75], [87.75, 143.25]]),
+  // the same gaps in a long row, too narrow for Brutes: once around the end of it
+  around: () => walk(40, 80, [UT.Brute], [65, 140], [110, 140], [0, 1, 2, 3, 4, 5].map((k) => [87.75, 128.75 + k * 9.5])),
   corner: () => walk(25, 60, [UT.Trooper], [60, 160], [12, 188]),
   friends: () => {
     const s = walk(30, 80, [UT.Trooper], [60, 138], [120, 138]);
