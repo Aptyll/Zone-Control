@@ -48,8 +48,8 @@ export const tips = toggle({
 export const healthBars = choice({
   id: 'healthBars',
   section: 'game',
-  label: 'Soldier health bars',
-  hint: 'Bunkers always show theirs.',
+  label: 'Health bars',
+  hint: 'Buildings show theirs whenever they are hurt, selected or under the mouse.',
   default: 'damaged',
   options: [
     { value: 'damaged', label: 'When hurt' },

@@ -10,7 +10,7 @@ import { WATCHTOWER_RADIUS } from '../sim/map';
 import type { Game } from '../game';
 import type { Camera } from './camera';
 import { FEEDBACK, MARKS, strokeMark, traceCorners, type Mark } from './feedback';
-import { FOG_VIEW, GROUND, TEAM, TEAM_DARK, TEAM_LIGHT, cornerColor, healthColor, rgba } from './palette';
+import { FOG_VIEW, GROUND, TEAM, TEAM_DARK, TEAM_LIGHT, buildingBarShown, cornerColor, healthColor, rgba } from './palette';
 import { drawPlans } from './plans';
 import { traceUnitShape } from './shapes';
 import { steamPuffs } from './steam';
@@ -362,8 +362,7 @@ export class Renderer {
       ctx.fillStyle = '#e8f0ff';
       ctx.fillRect(sx - hs, sy + hs + 0.4 * z, w * s.progress, Math.max(3, 0.35 * z));
     }
-    // health bar: always for bunkers, otherwise when damaged
-    if ((s.type === ST.Bunker && !opts.site) || s.hp < s.maxHp) {
+    if (!opts.site && buildingBarShown(s.hp / s.maxHp, !!opts.mark, s.built)) {
       this.healthBar(sx, sy - hs - Math.max(6, 0.7 * z), 2 * hs, Math.max(3, 0.4 * z), s.hp / s.maxHp, col);
     }
     ctx.globalAlpha = 1;

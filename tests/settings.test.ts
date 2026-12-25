@@ -265,3 +265,18 @@ it('sizes HUD styles by the HUD box, not the window, so the interface size setti
     expect(css.match(/\d(vw|vh)\b|@media[^{]*(width|height)/g), `${file}: use cqw, cqh and @container hud`).toBeNull();
   }
 });
+
+describe('health bars of buildings', () => {
+  it('show when a building is hurt or marked, and on every finished one only when the player wants that', async () => {
+    const { healthBars } = await import('../src/settings/list');
+    const { buildingBarShown } = await import('../src/render/palette');
+    const seen = (value: 'damaged' | 'always' | 'never') => {
+      healthBars.set(value);
+      return [buildingBarShown(1, false, true), buildingBarShown(1, false, false), buildingBarShown(1, true, true), buildingBarShown(0.9, false, true)];
+    };
+    expect(seen('damaged')).toEqual([false, false, true, true]);
+    expect(seen('never')).toEqual([false, false, true, true]);
+    expect(seen('always')).toEqual([true, false, true, true]);
+    healthBars.set('damaged');
+  });
+});

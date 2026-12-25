@@ -66,6 +66,12 @@ export const healthColor = (f: number): string => (f > 0.6 ? HEALTH.high : f > 0
 /** Whether a unit at this share of its health gets a bar, by the player's setting. */
 export const barShown = (f: number): boolean => (healthBars.value === 'damaged' ? f < 1 : healthBars.value === 'always');
 
+/**
+ * Whether a building gets a bar: when it is hurt, whatever the setting says, because losing one decides matches, and
+ * when it is selected or pointed at. A full bar on everything else says nothing.
+ */
+export const buildingBarShown = (f: number, marked: boolean, built: boolean): boolean => f < 1 || marked || (built && healthBars.value === 'always');
+
 /** Paint looks calmer on the board than its color says, because of the light there. The HUD uses it the way it looks there. */
 export function calm(hex: string, gray = 0.35, light = 0.9): string {
   const [r, g, b] = hexRgb(hex);

@@ -93,7 +93,7 @@ Specific effects **[Judgment, with technique from Researched sources]**:
 | Orders | Move: blue expanding circle at the click. Attack-move: red. Rally: dashed line from bunkers to the rally flag while bunkers are selected. |
 | Screen shake | Only for nukes and for losing your own bunker. Eased offset that decays to zero (out-cubic), not random jitter. Option to turn it off. |
 | Slow | Brutes' targets get a blue ice tint and a short trail. |
-| Health bars | Units only when damaged. Bunkers always. Your bar is blue, enemies' bars are their team color. |
+| Health bars | Units only when damaged. Buildings when damaged, selected or under the mouse (bunkers always until 2026-12-25). Your bar is blue, enemies' bars are their team color. |
 
 Performance budget **[Judgment]**: particles and floating text come from pools, capped at 2,000 particles and 64 floating texts. When the cap is hit, drop the lowest-salience effects first. At 800 units, routine shot effects can be simplified (short lines instead of projectiles) before anything else is cut.
 

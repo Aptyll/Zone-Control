@@ -14,7 +14,7 @@ import { backdrop } from './backdrop';
 import { Backgrounds } from './backgrounds';
 import type { BackgroundName } from './backgrounds/style';
 import { BarLayer } from './healthBars';
-import { TEAM, TEAM_LIGHT, barShown, cornerColor, healthColor } from '../palette';
+import { TEAM, TEAM_LIGHT, barShown, buildingBarShown, cornerColor, healthColor } from '../palette';
 import { Renderer } from '../renderer';
 import { spawnFraction, viewOffset, type ViewStats, type WorldView } from '../view';
 import { FlashLight } from './flashLight';
@@ -744,10 +744,11 @@ export class ThreeView implements WorldView {
       this.decals.add(DECAL.Corners, s.x, 0.05, s.y, rr, rgb(FEEDBACK[mark.kind]), tone, 2 * FEEDBACK.corner, line / rr);
     }
     if (!s.built) this.bars.add(s.x, 0, s.y + s.look + 0.7, wide, thick, s.progress, 0, rgb(hb.progress), 1);
-    if (s.type === ST.Bunker || s.hp < s.maxHp) {
-      const f = Math.max(0, Math.min(1, s.hp / s.maxHp));
-      const before = Math.max(f, (this.lostBuilding.get(s.id) ?? f) - hb.drain * this.frameDt);
-      this.lostBuilding.set(s.id, before);
+    const f = Math.max(0, Math.min(1, s.hp / s.maxHp));
+    // (kept up to date without a bar too, so that the first hit shows what it took)
+    const before = Math.max(f, (this.lostBuilding.get(s.id) ?? f) - hb.drain * this.frameDt);
+    this.lostBuilding.set(s.id, before);
+    if (buildingBarShown(f, !!mark, s.built)) {
       this.bars.add(s.x, top + 1.2, s.y - s.look, wide, thick, f, before, rgb(healthColor(f)), vis === 2 ? 0.5 : 1, true, hb.building.sections);
     }
   }

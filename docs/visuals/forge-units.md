@@ -34,7 +34,7 @@ Every number is in `style.ts`. All of it is view-only: the simulation never know
 
 ## Health bars
 
-`src/render/three/healthBars.ts` draws all bars in one draw call, laid out in whole device pixels so they stay sharp and do not shimmer. A grey strip marks what was just lost, then drains. Buildings get ten sections when the bar is wide enough. Numbers are `healthBar` in `src/render/three/style.ts`.
+`src/render/three/healthBars.ts` draws all bars in one draw call, laid out in whole device pixels so they stay sharp and do not shimmer. A grey strip marks what was just lost, then drains. Buildings get ten sections when the bar is wide enough. A building shows its bar when it is hurt, selected or under the mouse (`buildingBarShown` in `src/render/palette.ts`), or always, if the player sets "Health bars" to that. Numbers are `healthBar` in `src/render/three/style.ts`.
 
 ## Portraits
 

@@ -41,6 +41,10 @@ const SCENES = {
   blast: `alone(); const a=army(0,20,[2,0,1,3],70,100,0), b=army(1,36,[0,2,1,3],86,100,3.14); go(0,a,86,100); go(1,b,70,100); run(20); cue[30]=()=>{ const c=b.map(i=>w.units[i]).filter(u=>u.alive); w.nukes.push({owner:0,x:c.reduce((s,u)=>s+u.x,0)/c.length+2,y:100,launchTick:w.tick,detonateTick:w.tick+1}); }; look(80,99,+(t||20));`,
   // each infantry type in its own block, one row per team, then a mixed group per team (t is the zoom)
   types: `alone(); for (let o=0;o<4;o++) { [0,1,2,3].forEach((k,i)=>{ for (let j=0;j<12;j++) { const u=w.spawnUnit(o,k,72+i*13+(j%4)*2.4,80+o*11+Math.floor(j/4)*2.4); u.facing=[-0.6,2.4,1.2,-2][o]; } }); for (let j=0;j<20;j++) { const u=w.spawnUnit(o,[0,1,2,3][(j*7+o)%4],124+(j%5)*2.4,79+o*11+Math.floor(j/5)*2.4); u.facing=[-0.6,2.4,1.2,-2][o]; } } for (const u of w.units) u.cooldown=9999; look(103,98,+(t||6)); g.frame(1e6+1);`,
+  // with FRAMES=12: the first hit on a healthy bunker
+  firsthit: `alone(); const b=bunker(0,3,4); run(1); look(b.x+16,b.y,+(t||20)); Object.assign(cue,{6:()=>{ b.hp*=0.7; }});`,
+  // whose bar shows, from the left: a healthy bunker, a selected one, one under the mouse, a hurt one, and below one that is being built
+  barrule: `alone(); bunker(0,2,4); const b=bunker(0,3,4), c=bunker(1,4,4); bunker(1,5,4).hp*=0.7; const d=bunker(2,3,5); d.built=false; d.progress=0.6; run(1); g.selStructs.add(b.id); g.looked=c; look(102,122,+(t||14));`,
   bars: `alone(); bunker(0,3,4).hp*=0.72; bunker(1,4,4).hp*=0.4; const b3=bunker(2,5,4); b3.hp*=0.12; const b4=build(0,1,76,124); b4.built=false; b4.progress=0.6; [0,1,2,3,5,4].forEach((k,i)=>[0.95,0.75,0.5,0.2].forEach((f,j)=>{ const u=w.spawnUnit(j,k,84+i*4,124+j*3); u.hp*=f; u.facing=0.3; })); run(2); g.view.lostUnit?.fill(0); look(97,122,+(t||20));`,
   // bunkers at each step of being built, then at each step of being hurt
   building: `[.05,.3,.5,.7,.9,.975].forEach((v,i)=>{ const s=bunker(0,1+i%3,4+Math.floor(i/3)); s.built=false; s.progress=v; s.hp=s.maxHp*(.1+.9*v); }); alone(); run(2); look(62.5,125,24);`,
