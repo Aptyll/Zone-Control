@@ -79,7 +79,7 @@ export const STORM = {
   /** How fast they pass, and how fast their shape changes. */
   wind: [0.011, 0.004], churn: 0.006,
   /** Lightning behind the clouds: once in so many seconds, how far to each side of the front in degrees, its size in degrees and its strength. */
-  flash: { every: 13, wide: 40, size: 9, color: '#9fb4cf', strength: 0.5 },
+  flash: { every: 11, wide: 15, size: 8, color: '#9fb4cf', strength: 1.1 },
   sea: { level: -7, color: '#0b1016', waves: 0.05 },
 } as const;
 
