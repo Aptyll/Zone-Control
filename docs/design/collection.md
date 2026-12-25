@@ -42,7 +42,7 @@ None of these is a large button: "Play again", "Play a real match" and "Play" st
 
 ## Opening a crate
 
-`crateShow.ts` moves it, `crateLayer.ts` has the words and buttons. The crate drops in, its front falls open, and what is in it comes out onto three tiles, the largest in the middle. The player picks one: the others go back inside, the crate leaves, and the camera goes to the one that stays. It is worn at once, and one click takes the old look back.
+`crateShow.ts` moves it, `crateLayer.ts` has the words and buttons. The crate drops in, its front falls open, and what is in it comes out onto three tiles, the largest in the middle: soldiers run, and a picture flies out as a plaque that turns around once. The player picks one: the others go back inside, the crate leaves, and the camera goes to the one that stays. It is worn at once, and one click takes the old look back.
 
 - About two seconds from the button to the choice. A click anywhere skips even that, and so does turning off Screen shake.
 - "Decide later" and Esc lose nothing: the crate waits with the same three items.
