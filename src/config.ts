@@ -581,14 +581,19 @@ export const AI_PUSH = {
   view: 1.5, // on a push the army is a long column, so its own side counts this many times as far around the fight
   bold: 1.7, // while it is stronger than the enemies it can see, this many times the usual losses are fine
   /**
-   * Soldiers shoot at soldiers first, and those of the defenders keep coming. So at the target everybody who is not needed against them is told to shoot at
-   * the bunker: `cover` times the strength of the enemies there stays on guard. And everybody does once it would fall before those enemies, each of whom kills
-   * `killRate` Troopers a second, have killed `price` of them.
+   * Soldiers shoot at soldiers first, and new ones of the defenders keep coming. So at the target everybody who is not needed against them is told to shoot at
+   * the bunker: `cover` times the strength of the enemies there stays on guard.
    */
   breaks: 1,
-  cover: 1.3,
+  cover: 2,
   breakFrom: 30, // who is this close to the bunker
   breakLeast: 5,
+  /**
+   * And everybody does, whoever is there, when the bunker falls within `soon` seconds, or when both sides are too equal for one to win (less than `even` times as
+   * strong), if that costs fewer than `price` Troopers: each of the enemies kills `killRate` a second.
+   */
+  soon: 5,
+  even: 1.5,
   price: 40,
   killRate: 0.09,
   /** It turns around to save a bunker only from enemies worth this share of its army, or when the bunker is below `homeHp` or its last. Who is at home defends it. */

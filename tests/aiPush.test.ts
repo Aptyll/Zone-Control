@@ -90,26 +90,41 @@ describe('a push of a computer player', () => {
     expect(alive(late).filter((u) => u.target >= 0 || Math.hypot(u.goalX - home.x, u.goalY - home.y) < 8).length).toBeGreaterThan(4);
   });
 
-  it('brings down a bunker that would fall in time, whoever defends it, but not on Easy', () => {
-    const left = (level: Difficulty) => {
+  describe('at the bunker', () => {
+    /** 48 soldiers stand beside it. How many of them it tells to shoot at the bunker, and how many enemies are left by then. */
+    const siege = (level: Difficulty, defenders: number, health: number) => {
       const w = field();
       bunker(w, 0, C - 37.5, C + 12.5);
       const target = bunker(w, 2, C - 37.5, C - 37.5);
-      target.hp *= 0.5;
+      target.hp *= health;
       inSight(w, target);
-      const army = squad(w, 0, 48, target.x, target.y + 18);
-      squad(w, 2, 26, target.x, target.y - 12);
-      const ai = new AIController(0, level);
-      let shooting = 0;
-      play(w, [ai], 14, () => {
-        shooting = Math.max(shooting, alive(army).filter((u) => u.order === Order.AttackStruct && u.target === target.id).length);
+      const army = squad(w, 0, 48, target.x, target.y + 14);
+      const foes = squad(w, 2, defenders, target.x, target.y - 12);
+      let [most, left] = [0, defenders];
+      play(w, [new AIController(0, level)], 40, () => {
+        const n = alive(army).filter((u) => u.order === Order.AttackStruct && u.target === target.id).length;
+        if (n > most) [most, left] = [n, alive(foes).length];
       });
-      return { shooting, fell: !target.alive };
+      return { most, left, fell: !target.alive };
     };
-    const normal = left('normal');
-    expect(normal.fell).toBe(true);
-    expect(normal.shooting).toBeGreaterThan(30);
-    expect(left('easy').shooting).toBe(0);
+
+    it('beats weaker defenders first, and then shoots at the bunker', () => {
+      const { most, left, fell } = siege('normal', 26, 0.5);
+      expect(most).toBeGreaterThan(20);
+      expect(left).toBeLessThan(6);
+      expect(fell).toBe(true);
+    });
+
+    it('shoots at the bunker at once when it is about to fall, whoever defends it', () => {
+      const { most, left, fell } = siege('normal', 44, 0.1);
+      expect(most).toBeGreaterThan(35);
+      expect(left).toBeGreaterThan(20);
+      expect(fell).toBe(true);
+    });
+
+    it('does neither on Easy', () => {
+      expect(siege('easy', 10, 0.5).most).toBe(0);
+    });
   });
 });
 
@@ -128,6 +143,7 @@ describe('whom everybody goes for', () => {
       if (p.team === person) p.isAI = false;
     });
     const army = squad(w, 0, 48, C - 42, C + 42);
+    for (let i = 0; i < 5; i++) w.step(); // a first look around
     squad(w, 1, 48, 30, 180); // by now an enemy team can have a hundred soldiers, so it takes both partners
     let first = 0;
     play(w, [new AIController(0, 'normal')], 40, () => (first ||= [one, two].findIndex((b) => distance(army, b) < 26) + 1));

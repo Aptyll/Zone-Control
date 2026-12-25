@@ -690,14 +690,16 @@ export class AIController {
     const mine = main.filter(there);
     if (mine.length < AI_PUSH.breakLeast) return;
     const all = mine.concat(friends.filter(there));
-    let spare = all.reduce((v, u) => v + this.value(w, u), 0) - this.enemyForce(w, enemies, b.x, b.y, AI_RADIUS.enemies) * AI_PUSH.cover;
+    const ours = all.reduce((v, u) => v + this.value(w, u), 0);
+    const theirs = this.enemyForce(w, enemies, b.x, b.y, AI_RADIUS.enemies);
     // half of what those out of range could do: the front row does not make way, so it takes them ten seconds or more to get there
     const perSecond = all.reduce((v, u) => v + this.siegeDamage(w, u, b) * (w.distToStruct(b, u.x, u.y) - u.radius <= w.unitRange(u.owner, u.type, u.elite) ? 1 : 0.5), 0);
-    const theirs = this.enemyForce(w, enemies, b.x, b.y, AI_RADIUS.enemies);
-    if ((b.hp / perSecond) * theirs * AI_PUSH.killRate < AI_PUSH.price) {
+    const seconds = b.hp / perSecond;
+    let spare = ((ours - theirs * AI_PUSH.cover) * mine.length) / all.length;
+    if ((seconds < AI_PUSH.soon || ours < theirs * AI_PUSH.even) && seconds * theirs * AI_PUSH.killRate < AI_PUSH.price) {
       spare = Infinity;
       this.stormUntil = w.tick + this.p.thinkInterval * 2 * SIM_HZ;
-    } else spare *= mine.length / all.length;
+    }
     // those who shoot at it already go on, then the closest
     mine.sort((p, q) => (atIt(q) ? 1 : 0) - (atIt(p) ? 1 : 0) || w.distToStruct(b, p.x, p.y) - w.distToStruct(b, q.x, q.y) || p.id - q.id);
     const go: number[] = [];
