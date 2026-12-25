@@ -23,7 +23,7 @@ const arg = (name: string, def: string) => {
 /** What the recordings of real matches show (docs/design/research-notes.md, balance-testing.md). Game minutes. */
 const REAL: Record<string, string> = {
   'length, minutes': '43 to 49',
-  'first player out': '7 to 28',
+  'first team out': '7 to 28',
   'second bunker': '7 to 8',
   'third bunker': '13 to 14',
   'first Howitzer': '14 to 17',
@@ -39,7 +39,8 @@ interface Recording {
   seed: number;
   minutes: number;
   finished: boolean;
-  /** Per player: when it went out (-1: never), and when it started or finished things. */
+  /** Per player: its team, when it went out (-1: never), and when it started or finished things. */
+  teams: number[];
   out: number[];
   bunkers: number[][];
   elites: number[][];
@@ -61,7 +62,7 @@ function record(seed: number, mode: Mode, difficulty: Difficulty, maxMinutes: nu
   const fullTicks = zeros();
   const income = { kills: 0, buildings: 0, crystals: 0, steady: 0 };
   const r: Recording = {
-    seed, minutes: 0, finished: false, out: w.players.map(() => -1), bunkers: lists(), elites: lists(), howitzers: lists(), nukes: lists(),
+    seed, minutes: 0, finished: false, teams: w.players.map((p) => p.team), out: w.players.map(() => -1), bunkers: lists(), elites: lists(), howitzers: lists(), nukes: lists(),
     full: [], income, minute: [],
   };
   let seen = w.structures.length;
@@ -109,6 +110,22 @@ function median(v: number[]): number {
   return !s.length ? NaN : s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
+/** When each team but the winner lost its last bunker, in order. */
+function falls(r: Recording): number[] {
+  const at = new Map<number, number>();
+  r.teams.forEach((team, p) => at.set(team, Math.max(at.get(team) ?? 0, r.out[p] < 0 ? Infinity : r.out[p])));
+  return [...at.values()].filter(Number.isFinite).sort((a, b) => a - b);
+}
+
+/** What part of everything earned in the five minutes before this one went to the best team. */
+function lead(r: Recording, minute: number): number {
+  const to = Math.max(1, Math.min(Math.floor(minute), r.minute.length)) - 1;
+  const by = new Map<number, number>();
+  r.minute[to].forEach((m, p) => by.set(r.teams[p], (by.get(r.teams[p]) ?? 0) + m.earned - (r.minute[to - 5]?.[p].earned ?? 0)));
+  const all = [...by.values()];
+  return Math.max(...all) / all.reduce((a, b) => a + b, 0);
+}
+
 function summary(rs: Recording[]): Map<string, string> {
   const out = new Map<string, string>();
   const put = (name: string, v: number, unit = '', digits = 0) => out.set(name, Number.isFinite(v) ? v.toFixed(digits) + unit : '-');
@@ -118,6 +135,12 @@ function summary(rs: Recording[]): Map<string, string> {
   out.set('matches', `${rs.length}${rs.some((r) => !r.finished) ? ` (${rs.filter((r) => !r.finished).length} unfinished)` : ''}`);
   out.set('length, minutes', range(rs.map((r) => r.minutes)));
   out.set('first player out', range(rs.map((r) => Math.min(...r.out.filter((o) => o >= 0), r.minutes))));
+  const fell = rs.map(falls);
+  const first = fell.map((f, i) => f[0] ?? rs[i].minutes);
+  out.set('first team out', range(first));
+  out.set('second team out', range(fell.map((f, i) => f[1] ?? rs[i].minutes)));
+  out.set('matches with one out by 28', `${first.filter((t) => t <= 28).length} of ${rs.length}`);
+  put('best team earned until then', 100 * median(rs.map((r, i) => lead(r, first[i]))), '%');
   put('second bunker', median(rs.flatMap((r) => r.bunkers.filter((b) => b.length > 0).map((b) => b[0]))), '', 1);
   put('third bunker', median(rs.flatMap((r) => r.bunkers.filter((b) => b.length > 1).map((b) => b[1]))), '', 1);
   put('first elite bunker', median(firsts('elites')), '', 1);

@@ -112,24 +112,29 @@ npx tsx tools/pace.ts --seed 1 --games 2 > /tmp/now-1.jsonl
 npx tsx tools/pace.ts --report /tmp/before-*.jsonl -- /tmp/now-*.jsonl
 ```
 
-**[Measured]** 2026-12-25, all-computer 2v2v2v2 on Normal, medians in game minutes. No number of the original changed in between. "Before" is main at 3766008, 8 matches. "Now" is the computer players of [ai.md](ai.md#how-it-plays-now), 24 matches; idle soldiers also defend themselves better since then.
+**[Measured]** 2026-12-25, all-computer 2v2v2v2 on Normal, medians in game minutes. No number of the original changed in between. "Careless" is main at 3766008, 8 matches. "Careful" is main at 61ea8e4, where a computer player keeps its army together, and "Now" the same with [planned attacks](ai.md#a-push), 24 matches each on the same seeds.
 
-| | Before | Now | Recorded matches of the original |
-| --- | --- | --- | --- |
-| Match length | 24 (20 to 26) | 43 (32 to over 70) | 43 and 49 |
-| First player out | 19 (12 to 22) | 40 (18 to over 70) | 7 and 28 |
-| Second bunker | 6.6 | 6.8 | 7 to 8 |
-| Third bunker | 10.7 | 11.1 | 13 to 14 |
-| First Howitzer of the match | 19 | 17 | 14 to 17 |
-| Howitzers built per player | 0.2 | 1.5 | not known |
-| Soldiers of a player at 5:00 | 28 | 37 | 37 to 42 |
-| ... at 10:00 | 27 | 39 | 37 to 42 |
-| ... at 20:00 | 27 | 38 | 60 |
-| Supply limit filled at 10:00 | 51% | 69% | 88% |
-| Whole armies lost, per player and 10 minutes | 1.6 | 1.1 | not known |
-| Nukes per match | 8 | 14 | not known |
+| | Careless | Careful | Now | Real matches of the original |
+| --- | --- | --- | --- | --- |
+| Match length | 24 (20 to 26) | 40 (31 to 62) | 35 (25 to 54) | 43 and 49, usually 35 to 56 |
+| First team out | not counted | 37 (27 to 58) | 27 (12 to 33) | somewhere between 7 and 28 |
+| Matches with a team out by 28:00 | not counted | 1 of 24 | 15 of 24 | not known |
+| The best team's part of all income just before that | not counted | 63% | 40% | not known, 25% is even |
+| Second team out | not counted | 39 | 34 | not known |
+| Second bunker | 6.6 | 6.7 | 6.8 | 7 to 8 |
+| Third bunker | 10.7 | 10.9 | 10.8 | 13 to 14 |
+| First Howitzer of the match | 19 | 18 | 17 | 14 to 17 |
+| Howitzers built per player | 0.2 | 1.4 | 0.7 | not known |
+| Soldiers of a player at 5:00 | 28 | 37 | 39 | 37 to 42 |
+| ... at 10:00 | 27 | 39 | 37 | 37 to 42 |
+| ... at 20:00 | 27 | 40 | 41 | 60 |
+| Supply limit filled at 10:00 | 51% | 69% | 67% | 88% |
+| Whole armies lost, per player and 10 minutes | 1.6 | 1.1 | 0.7 | not known |
+| Nukes per match | 8 | 13 | 11 | not known |
 
-Still off: in most matches nobody falls before the last few minutes, armies do not grow after 10:00, and two of the 24 matches were undecided after 70 minutes. What was tried against the first is in [ai.md](ai.md#tried-and-dropped). A match with people in it is less even than one between computers of one level, so there somebody should fall earlier.
+The last column comes from two full recordings and a few partial ones, and the usual length and the first team out from what the casters say about their matches.
+
+Still off: 27 is at the late end of what the casters describe, armies hardly grow after 10:00, and the whole match is now at the short end. Why nobody used to fall, and what an early knockout costs, is in [ai.md](ai.md#why-nobody-fell-before-the-end). A match with people in it is less even than one between computers of one level.
 
 ### 4. New computer players against the old ones
 

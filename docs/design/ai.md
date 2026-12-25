@@ -107,26 +107,31 @@ So it was neither the rules nor the economy: those are the same in every row. Go
 | Left the weakest team alone | Of all bunkers that fell between minutes 8 and 26, 18% were its own, less than a fair quarter | From 8:00 on everybody goes for the team with the lowest score |
 | Spent nukes on armies in the open | Casters: strong players keep them to open an attack | So do ours |
 
-@@RESULT@@
+**Now** a team is out by minute 28 in 15 of 24 matches, and it falls while three others are still in the race: the best team earns 40% of all income then, not 63%. All numbers are under [Match pace](balance-testing.md#3-match-pace).
 
-A person's team is never the one everybody goes for. @@BEGINNER@@
+A person's team is never the one everybody goes for. A scripted beginner on Normal (`tools/beginner.ts`) was on the first team to fall in 4 of 8 matches before, and in none of 6 now. It lost all 6 later on, and 5 of the 8 before, which may be chance. On Easy only a person's own partner plans its attacks. The beginner still wins there every time, after 23 game minutes as before (6 matches each), and a [first attack](#easy-is-careless-at-first) still works in 77 of 80 matches.
 
-**What the first knockout costs.** Kills are about four fifths of a computer player's income, and good attacks pay the attacker best: at the bunkers of the others the strongest team kills two or three soldiers for each one it loses. So the better everybody attacks, the faster one team pulls away, and the end comes sooner after the first knockout. Attacking only at good odds is what helped most against that. These did not:
+**What the first knockout costs.** The match is over about six minutes sooner. Kills are about four fifths of a computer player's income, and good attacks pay the attacker best: at the bunkers of the others the strongest team kills two or three soldiers for each one it loses. So the better everybody attacks, the faster one team pulls away. Nothing we tried brings the end back for certain:
 
-| Tried, 2 to 8 matches each | First team out | End |
-| --- | --- | --- |
-| Now: goes only where it is 1.5 times as strong | 25 | 38 |
-| Goes where it is as strong as the defenders, a little less later on | 24 to 27 | 32 |
-| Everybody turns on a team 25% ahead of the average while four teams stand | 38 | 45 |
-| The same at 50% ahead | 21 | 35 |
-| The strongest team leaves the weakest one to the others | 29 | 36 |
-| Each rank goes for another team | 27 to 30 | 36 |
-| Everybody who goes for the strongest team strikes at the same moment | 24 to 27 | 35 to 43 |
-| A team that is far ahead stays home until 35:00 | 30 to 34 | 39 to 41, but the match was decided long before |
-| Nobody builds in the center, or not before 28:00 | 24 | 38 to 40 |
-| Everybody goes for a bunker in the center | 27 | 36 |
+| Tried | Matches | First team out | End |
+| --- | --- | --- | --- |
+| **Now:** goes only where its team is 1.5 times as strong | 24 | 27 | 36 |
+| Goes where it is 1.2 times as strong, later on a little less | 5 | 24 to 27 | 32 |
+| Only where it is 1.8 or 2 times as strong | 9 | 20 to 31 | 36 to 40 |
+| Everybody turns on a team 25% ahead of the average while four teams stand | 4 | 38 | 45 |
+| The same at 50% ahead | 5 | 21 | 35 |
+| The strongest team leaves the weakest one to the others | 4 | 29 | 36 |
+| Each rank goes for another team | 8 | 29 to 30 | 35 to 36 |
+| Everybody who goes for the strongest team strikes at the same moment | 9 | 24 to 27 | 35 to 43 |
+| A team that is 20% ahead stays home until 35:00 | 8 | 22 to 34 | 39 to 45, but the match was often decided long before |
+| Nobody builds in the center, or not before 28:00 | 16 | 24 | 38 to 40 |
+| Everybody goes for a bunker in the center | 8 | 27 | 36 |
+| A team that is behind saves for Howitzers, and keeps one at home | 8 | 25 to 26 | 32 to 33 |
+| Turrets as soon as soldiers beside a bunker are shot at, and a shield tower at every bunker | 8 | 19 | 32 |
 
-Two of these say something about the game. The team that held a bunker in the center the longest, and with it the Snipers, led in all six matches that were looked at. But it holds it because it was ahead already: when nobody may build there (D23), matches go the same way. And 25% is too early to gang up on somebody: then everybody fights the leader, and nobody falls.
+Medians for the first team, means for the end. Read it with care: the mean of 24 matches is off by up to 3 minutes, of 8 by 6, of 4 by 8 or more, so the rows cannot be ranked. To see a difference of 5 minutes takes about 50 matches a side.
+
+Some of these say something about the game all the same. The team that held a bunker in the center the longest, and with it the Snipers, led in all six matches that were looked at. But it holds it because it was ahead already: when nobody may build there (D23), matches go the same way. Cheap defense is worth a lot in one fight: with 30 defenders against 60 attackers at a bunker, 11 attackers are left at the end. One turret makes that 3, a shield tower 7, and one Howitzer that is dug in none. In whole matches none of it made the weak last longer, as far as 8 matches each can tell.
 
 ### Tried and dropped
 
@@ -149,7 +154,7 @@ Two of these say something about the game. The team that held a bunker in the ce
 
 - **A part of the army shoots at the bunker while the rest fights its defenders.** In 48 small scenes (12 to 60 defenders, different health and sides) 26 bunkers fell within 45 seconds, and 40 when everybody just fought. With defenders that think as well it was 21 against 33. Only the last five seconds of a bunker are worth it; with eight or twelve the attack on a bunker at 12% failed every time.
 - **A few soldiers shoot at the builder who repairs the bunker.** It makes up for the fire of fourteen Troopers, but it stands behind the bunker, out of reach.
-- **A better defense at home.** Defenders lose about 1.4 soldiers for each attacker, even when more of them are near the bunker, and three to four while they run away there. So: no running away beside an own bunker, a bunker counts as attacked as soon as its soldiers are, and nobody walks past enemies on the way to a meeting point. All three together changed the losses a little (1.3) and the strength not at all (47.8% of all minerals at 20:00 against the version without them, give or take 3.4). Sending the defenders at the enemy instead of to their bunker made the losses worse (1.5). @@PARTS@@
+- **A better defense at home.** Defenders lose about 1.4 soldiers for each attacker, even when more of them are near the bunker, and three to four while they run away there. So: no running away beside an own bunker, a bunker counts as attacked as soon as its soldiers are, and nobody walks past enemies on the way to a meeting point. All three together changed the losses a little (1.3) and the strength not at all (47.8% of all minerals at 20:00 against the version without them, give or take 3.4). Sending the defenders at the enemy instead of to their bunker made the losses worse (1.5).
 - **Counting on the soldiers an enemy makes while the army walks there.** Fewer attacks, and nobody fell earlier (2 of 8 matches by minute 26, against 5 of 8 without). The usual size of an army covers it.
 
 ## Goals
