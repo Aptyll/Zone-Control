@@ -1,7 +1,7 @@
 import './scoreboard.css';
 import { MODES } from '../config';
 import type { Game } from '../game';
-import { TEAM_HUD as TEAM } from '../render/palette';
+import { TEAM_INK } from '../render/palette';
 import { keyFor, keyLabel } from '../settings/keys';
 import { saveValue, savedValue } from '../settings/store';
 import type { World } from '../sim/world';
@@ -139,7 +139,7 @@ export class Scoreboard {
   }
 
   private fill(e: HTMLElement, color: number, name: string, score: string, alive: boolean): void {
-    if (e.style.getPropertyValue('--c') !== TEAM[color]) e.style.setProperty('--c', TEAM[color]);
+    if (e.style.getPropertyValue('--c') !== TEAM_INK[color]) e.style.setProperty('--c', TEAM_INK[color]);
     e.classList.toggle('out', !alive);
     text(e.firstElementChild, name);
     text(e.lastElementChild, score);

@@ -1,5 +1,5 @@
 import type { Game } from '../game';
-import { TEAM_HUD as TEAM, shade } from '../render/palette';
+import { TEAM_HUD as TEAM, TEAM_INK, shade } from '../render/palette';
 import { uiScale } from '../settings/uiScale';
 import type { SignalKind } from '../sim/entities';
 import { SIGNAL_WORDS, type SignalMark } from './signals';
@@ -144,11 +144,11 @@ export function words(ctx: CanvasRenderingContext2D, x: number, y: number, side:
 /** What stands on a badge: who says what, and the answer to it. */
 function linesOf(m: SignalMark, game: Game): Words[] {
   const what: [string, string] = [SIGNAL_WORDS[m.kind], S.pale];
-  const lines: Words[] = [m.from === game.human ? [what] : [[`${game.playerName(m.from)}: `, TEAM[m.from]], what]];
+  const lines: Words[] = [m.from === game.human ? [what] : [[`${game.playerName(m.from)}: `, TEAM_INK[m.from]], what]];
   if (m.reply) {
     const { from, text } = m.reply;
     const name = from === game.human ? 'You' : game.playerName(from);
-    lines.push(text.startsWith(name) ? [[name, TEAM[from]], [text.slice(name.length), S.pale]] : [[text, S.pale]]);
+    lines.push(text.startsWith(name) ? [[name, TEAM_INK[from]], [text.slice(name.length), S.pale]] : [[text, S.pale]]);
   }
   return lines;
 }

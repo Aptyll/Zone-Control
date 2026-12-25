@@ -2,7 +2,7 @@
  * The selection panel in the middle of the console (selection.ts), on the same grid as the tabs above it: a block is one
  * unit (--u) wide. Guide: docs/visuals/hud.md.
  */
-#selpanel { --you-ink: color-mix(in srgb, var(--you) 76%, #fff); position: absolute; left: var(--block); bottom: var(--foot); font: 600 16px/1.2 var(--font); }
+#selpanel { position: absolute; left: var(--block); bottom: var(--foot); font: 600 16px/1.2 var(--font); }
 #sel-body { display: grid; grid-template: repeat(var(--rows), minmax(0, 1fr)) / repeat(var(--columns), minmax(0, 1fr)); width: var(--wide); height: var(--panel); }
 /* every seam goes on from one between two tabs: one thing has all the room, of two the second has two places */
 #sel-body > :only-child { grid-column: 1 / -1; }
@@ -101,7 +101,7 @@
 .sel-who { top: 9px; font: 700 20px/26px var(--font); color: #eef2f6; }
 .one .name { margin-left: -4px; }
 .sel-who small, .record { font: 600 14px/26px var(--font); color: var(--muted); }
-.sel-who small { color: var(--you-ink); }
+.sel-who small { color: var(--ink); }
 .sel-who > :empty { display: none; }
 .versus { margin-left: auto; display: flex; gap: 14px; font: 600 14px/26px var(--font); }
 .versus > span { display: flex; align-items: center; gap: 4px; color: var(--muted); }
