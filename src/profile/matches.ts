@@ -1,25 +1,12 @@
-import { HISTORY, MODES, UNIT_STATS } from '../config';
+import { HISTORY } from '../config';
+import { cleanDetails, cleanRecord, object } from './clean';
+import type { MatchDetails, MatchRecord } from './record';
 import { Saved, forget, keep, parse, recall } from './saved';
-import type { MatchDetails, MatchRecord, MatchStats } from './record';
 
 /** The match history: the player's matches, newest first, and what happened in each of the newest ones. */
 
-const NO_STATS: MatchStats = { kills: 0, losses: 0, minerals: 0, crystals: 0, bunkersBuilt: 0, bunkersLost: 0, destroyed: 0, nukes: 0, score: 0, army: 0 };
-const perType = (list: unknown) => UNIT_STATS.map((_, i) => (Array.isArray(list) ? Number(list[i]) || 0 : 0));
-
-/** Fills in what an older version of the game did not save. Null when there is nothing to save. */
-function cleanRecord(data: unknown): MatchRecord | null {
-  if (typeof data !== 'object' || data === null) return null;
-  const m = data as Partial<MatchRecord>;
-  if (typeof m.id !== 'string' || typeof m.at !== 'number' || !m.mode || !(m.mode in MODES) || !m.result || !['won', 'lost', 'left'].includes(m.result)) return null;
-  return {
-    kind: 'solo', difficulty: 'normal', place: 0, teams: 4, clock: 0, seconds: 0, ...m,
-    stats: { ...NO_STATS, ...m.stats }, made: perType(m.made), killed: perType(m.killed), shape: Array.isArray(m.shape) ? m.shape : [],
-  } as MatchRecord;
-}
-
-const list = new Saved<readonly MatchRecord[]>('zc-matches', (data) =>
-  (Array.isArray(data) ? data.map(cleanRecord).filter((m) => m !== null) : []));
+const cleanList = (data: unknown): MatchRecord[] => (Array.isArray(data) ? data.map(cleanRecord).filter((m) => m !== null) : []);
+const list = new Saved<readonly MatchRecord[]>('zc-matches', cleanList);
 
 const detailsKey = (id: string) => `zc-details-${id}`;
 const listeners = new Set<(m: MatchRecord) => void>();
@@ -30,7 +17,7 @@ export const allMatches = (): readonly MatchRecord[] => list.value;
 export const findMatch = (id: string): MatchRecord | undefined => list.value.find((m) => m.id === id);
 
 /** The scoreboard, graph and moments of a match, or null for one that is too old. */
-export const matchDetails = (id: string): MatchDetails | null => (parse(recall(detailsKey(id))) as MatchDetails | undefined) ?? null;
+export const matchDetails = (id: string): MatchDetails | null => cleanDetails(parse(recall(detailsKey(id))));
 
 /**
  * Runs when a match is decided for the player or they leave it. Returns a function that stops it. Somebody who leaves
@@ -45,11 +32,39 @@ export function onMatchSaved(f: (m: MatchRecord) => void): () => void {
 export const onMatchesChange = (f: () => void): (() => void) => list.watch(f);
 
 export function saveMatch(m: MatchRecord, details: MatchDetails): void {
-  const add = () => list.update((now) => [m, ...now.filter((o) => o.id !== m.id)].slice(0, HISTORY.keep));
-  // no room: the graphs of old matches go first
-  while (!add() && dropOldestDetails());
+  store((now) => [m, ...now.filter((o) => o.id !== m.id)]);
   saveDetails(details);
   for (const f of listeners) f(m);
+}
+
+/** Saves a changed list. When there is no room for it, the graphs of old matches go first. */
+function store(change: (now: readonly MatchRecord[]) => MatchRecord[]): void {
+  while (!list.update((now) => change(now).slice(0, HISTORY.keep)) && dropOldestDetails());
+}
+
+/** Everything about the history, to save it somewhere else. `addMatches` takes it. */
+export const historyData = () => ({ matches: allMatches(), details: allMatches().map((m) => matchDetails(m.id)).filter((d) => d !== null) });
+
+/** The matches in such data, and those of them that are not in this history. One left here and finished elsewhere is new. */
+export function matchesIn(data: unknown): { all: MatchRecord[]; fresh: MatchRecord[] } {
+  const all = [...new Map(cleanList(object(data).matches).map((m) => [m.id, m])).values()];
+  const here = new Map(allMatches().map((m) => [m.id, m.result]));
+  return { all, fresh: all.filter((m) => !here.has(m.id) || (here.get(m.id) === 'left' && m.result !== 'left')) };
+}
+
+/** Puts the matches of two places together. Nothing that is here gets lost. Returns the ones that were new. */
+export function addMatches(data: unknown): MatchRecord[] {
+  const added = matchesIn(data).fresh;
+  const ids = new Set(added.map((m) => m.id));
+  if (added.length) store((now) => [...added, ...now.filter((m) => !ids.has(m.id))].sort((a, b) => b.at - a.at));
+  const theirs = object(data).details;
+  const details = new Map((Array.isArray(theirs) ? theirs : []).map(cleanDetails).filter((d) => d !== null).map((d) => [d.id, d]));
+  allMatches().forEach((m, i) => {
+    const d = details.get(m.id);
+    if (i >= HISTORY.keepDetails) forget(detailsKey(m.id));
+    else if (d && (ids.has(m.id) || recall(detailsKey(m.id)) === null)) keep(detailsKey(m.id), JSON.stringify(d)); // newest first, until there is no room
+  });
+  return added;
 }
 
 /** On its own when a match goes on after it was decided for the player. */

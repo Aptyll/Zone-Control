@@ -4,7 +4,7 @@ import type { World } from '../sim/world';
 
 /*
  * What is remembered about a match. These shapes are stored in players' browsers, so add to them, but never rename or
- * reuse a field, and let `cleanRecord` in matches.ts fill in what older ones do not have.
+ * reuse a field, and let clean.ts fill in what older ones do not have and check what is new.
  */
 
 /** `left`: the player went away before the match was decided for their team. */
