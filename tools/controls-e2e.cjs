@@ -267,6 +267,22 @@ const PARTS = {
     await page.mouse.move(...on); await page.waitForTimeout(40); await page.mouse.click(...on); await page.waitForTimeout(120);
     const no = await page.evaluate(() => { const g = window.game; return { mode: g.input.mode.kind, err: g.placement(0, ...g.input.mouseWorld()).err, told: document.getElementById('answer').textContent }; });
     check('on another building it stays red, and a click says why', no.mode === 'build' && /another building/.test(no.err) && no.told.length > 5, no);
+    // how red the picture is, pixel by pixel, in a small square around the mouse
+    const red = async () => {
+      const png = await page.screenshot({ clip: { x: on[0] - 20, y: on[1] - 20, width: 40, height: 40 } });
+      return page.evaluate(async (data) => {
+        const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+        const c = new OffscreenCanvas(img.width, img.height).getContext('2d'); c.drawImage(img, 0, 0);
+        const px = c.getImageData(0, 0, img.width, img.height).data;
+        return Array.from({ length: px.length / 4 }, (_, i) => px[4 * i] - px[4 * i + 2]);
+      }, png.toString('base64'));
+    };
+    const bar = () => page.evaluate(() => document.getElementById('modebar').textContent);
+    await press('Escape'); const none = await red();
+    await press('c'); const tower = await red(); const text = await bar();
+    const share = tower.filter((v, i) => v > none[i] + 40).length / none.length;
+    check('a small building does not disappear in the one that is in its way', share > 0.2, share);
+    await press('b'); check('the bar offers Shift for several, but not for turrets', /Shift/.test(text) && /green spot/.test(await bar()) && !/Shift/.test(await bar()), [text, await bar()]);
   },
 
   async groups({ page, press, quick }) {

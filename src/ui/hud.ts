@@ -1,5 +1,5 @@
 import {
-  NUKE, STRUCT_STATS, TIPS, UT, type Difficulty, type Mode, type UnitType,
+  NUKE, ST, STRUCT_STATS, TIPS, UT, type Difficulty, type Mode, type UnitType,
 } from '../config';
 import type { Game } from '../game';
 import type { Mode as Order } from '../input/input';
@@ -461,7 +461,7 @@ export class Hud {
       case 'load': return say('load', 'Load', 'Click a soldier to send it into the bunker.');
       case 'repair': return say('repair', 'Repair', 'Click one of your buildings or Howitzers. Hold Shift for several.');
       case 'nuke': return say('nuke', 'Nuke', `Click a target. ${NUKE.warning > 0 ? `${NUKE.warning}s warning, hits` : 'It hits'} everything in the circle, your own side too.`);
-      case 'build': return { id: 'build', face: aboutBuilding(m.struct, this.g.human), name: STRUCT_STATS[m.struct].name, text: 'Click a green spot. Hold Shift to place several.' };
+      case 'build': return { id: 'build', face: aboutBuilding(m.struct, this.g.human), name: STRUCT_STATS[m.struct].name, text: m.struct === ST.Turret ? 'Click a green spot.' : 'Click a green spot. Hold Shift to place several.' };
       case 'signal': return { id: 'signal', face: aboutPlayer(this.g.human), name: m.signal === 'auto' ? 'Signal' : SIGNAL_WORDS[m.signal], text: 'Click the spot, on the map or the minimap. Your partner sees it.' };
       default: return null;
     }
