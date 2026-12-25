@@ -303,6 +303,17 @@ export const RECIPES = {
     }
     return p.drive(1.3).stereo({ wet: 0.3, seconds: 0.8, damp: 0.4 });
   } },
+  /** Somebody legendary walks out last: slow steps in heavy armor, and a low horn that swells under them. */
+  crateLegend: { make: (seed) => {
+    const p = new Patch(3.4, seed);
+    horn(horn(horn(p, 0, D3 - 12, 2.6, 0.6, 0.7), 0.1, A3 - 12, 2.5, 0.45, 0.8), 0.7, D3, 1.9, 0.4, 0.6);
+    for (let step = 0; step < 6; step++) {
+      const at = 0.06 + step * 0.287 * p.vary(0.03);
+      const g = 0.9 * (1 - step * 0.07);
+      p.tone({ at, dur: 0.16, from: 120, to: 46, gain: g }).noise({ at, dur: 0.08, pass: 'low', from: 900, to: 220, gain: g }).strike(at + 0.015, 0.14, [410 * p.vary(0.1), 960 * p.vary(0.1), 1730], g * 0.18);
+    }
+    return p.filter('low', 2600).stereo({ wet: 0.45, seconds: 1.6 });
+  } },
   /** Gone again: the ramp closes and air rushes past. */
   crateLeave: { make: (seed) => {
     const p = new Patch(1.6, seed);

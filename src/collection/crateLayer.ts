@@ -70,12 +70,12 @@ class CrateLayer {
     }
     [this.above, this.below] = C.margins;
     const show = (this.show = new CrateShow(this.items, () => this.frame(), (what) => game.audio?.crate(what)));
-    this.stopShow = studio.play((dt) => {
+    this.stopShow = studio.play((dt, isHere) => {
       const [above, below] = this.kept ? C.keptMargins : C.margins;
       const k = 1 - Math.exp(-C.camera * dt);
       this.above += (above - this.above) * k;
       this.below += (below - this.below) * k;
-      const shot = show.act(dt);
+      const shot = show.act(dt, isHere);
       if (!this.kept) this.place(show);
       return shot;
     });

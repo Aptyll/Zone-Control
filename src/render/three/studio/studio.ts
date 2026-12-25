@@ -7,7 +7,7 @@ import { ARENA } from '../arena/style';
 import { createForgeLighting, type ForgeLighting } from '../forge/lighting';
 import type { SiegeArt } from '../forge/siege/siegeArt';
 import { loadPatterns } from '../forge/skins/dress';
-import { skinNumber } from '../forge/skins/specials';
+import { skinNumber, specialOf } from '../forge/skins/specials';
 import { UNIT_OF } from '../forge/skins/wardrobe';
 import type { ForgeUnits } from '../forge/units/forgeUnits';
 import { DECAL, DecalLayer, SPRITE, SpriteLayer, rgb } from '../layers';
@@ -62,8 +62,11 @@ export interface Frame {
   height: number;
 }
 
+/** Whether a skin can be shown. The armor of a special one is only downloaded once somebody asks, and until it is here the unit wears the standard look. */
+export type IsHere = (skin: Pick<Figure, 'unit' | 'finish'>) => boolean;
+
 /** What the window shows in place of the match. Called every frame with the seconds since the last one. */
-export type Act = (dt: number) => Shot & { frame: Frame };
+export type Act = (dt: number, isHere: IsHere) => Shot & { frame: Frame };
 
 /**
  * A place apart from the board where units can be looked at from close by. It borrows the models, light and canvas of
@@ -91,6 +94,7 @@ export class Studio {
   /** From the act's world to the window, as in its last frame. Pictures use the same camera, so it is kept apart. */
   private readonly seen = new Matrix4();
   private loaded = false;
+  private readonly isHere: IsHere = ({ unit, finish }) => this.models.hasSkin(skinNumber(unit, finish));
 
   /** `home` is the scene the models live in while the studio is not using them. */
   constructor(private readonly gl: WebGLRenderer, private readonly home: Scene, private readonly models: ForgeUnits, private readonly siege: SiegeArt, modelsReady: Promise<unknown>) {
@@ -114,7 +118,8 @@ export class Studio {
     const into = document.createElement('canvas');
     into.width = Math.round(width);
     into.height = Math.round(height);
-    const f: Framing = (face ? S.face : S.body)[unit];
+    const special = specialOf(skinNumber(unit, finish));
+    const f: Framing = !face ? S.body[unit] : special ? S.specialFace[special] : S.face[unit];
     this.orders.push({ into, shot: { figures: [{ unit, finish, x: 0, z: 0, yaw: Math.PI / 2 - S.turn }], color, at: [f.aside, f.up, 0], size: f.size, down: f.down } });
     return into;
   }
@@ -138,13 +143,12 @@ export class Studio {
     if (!this.loaded) return false;
     const start = performance.now();
     while (this.orders.length && performance.now() - start < S.budget) {
-      // one of a special skin waits until its armor is here
-      const next = this.orders.findIndex(({ shot }) => shot.figures.every((f) => this.models.hasSkin(skinNumber(f.unit, f.finish))));
+      const next = this.orders.findIndex(({ shot }) => shot.figures.every(this.isHere));
       if (next < 0) break;
       this.take(this.orders.splice(next, 1)[0], time);
     }
     if (!this.act) return false;
-    const shot = this.act(dt);
+    const shot = this.act(dt, this.isHere);
     const density = shot.frame.height / shot.size;
     this.aim(shot, w, h, shot.frame);
     this.seen.multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse);
@@ -215,7 +219,6 @@ export class Studio {
     for (const f of figures) {
       const type = UNIT_OF[f.unit];
       const skin = skinNumber(f.unit, f.finish);
-      models.hasSkin(skin); // starts to download the armor of a special one
       if (type === UT.Howitzer) tanks.push({ ...f, ran: f.ran ?? 0, skin });
       else if (f.run === undefined) models.statue(type, f.x, 0, f.z, models.size(type), f.yaw, color, 1, skin);
       else models.figure(type, f.x, f.z, f.yaw, color, skin, f.run, f.ran);

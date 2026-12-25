@@ -225,10 +225,10 @@ def helm(B):
         t = k / (count - 1)
         a = math.radians(58 + 88 * t)              # where on the skull it starts
         px, pz = -.012 + .135 * math.cos(a), .115 + .150 * math.sin(a)
-        L = .24 + .12 * t
-        w = .056 if B.lod == 0 else .076
+        L = .25 + .20 * t * (1 - .3 * t)
+        w = .062 if B.lod == 0 else .082
         feather(B, h, [(-.03, .0, w * .7), (L * .30, .012, w), (L * .62, .006, w * .95), (L * .86, -.020, w * .66), (L, -.052, w * .12)], .092 - .02 * t, 'white',
-                at=(px, 0, pz), turn=142 + 56 * t, bevel=.004)  # 90 is up, 180 straight back
+                at=(px, 0, pz), turn=140 + 46 * t, bevel=.004)  # 90 is up, 180 straight back
     B.prism(h, [(.150, .195), (.095, .262), (.0, .296), (-.105, .268), (-.182, .185), (-.215, .080), (-.185, .080), (-.15, .165), (-.08, .235), (.0, .255), (.08, .225), (.125, .170)], .076, 'brass', plane='xz', bevel=.006)
 
 
