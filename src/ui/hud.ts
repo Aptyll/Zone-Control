@@ -1,5 +1,5 @@
 import {
-  NUKE, SIM_HZ, STRUCT_STATS, TIPS, UT, type Difficulty, type Mode,
+  NUKE, SIM_HZ, STRUCT_STATS, TIPS, UT, type Difficulty, type Mode, type UnitType,
 } from '../config';
 import type { Game } from '../game';
 import { FIRST_SEAT, TEAM, playerLook } from '../render/palette';
@@ -131,7 +131,7 @@ export class Hud {
     });
     const plate = document.getElementById('console')!;
     applyUiScale(r, (scale) => {
-      this.g.minimap.setScale(this.g.world, scale);
+      this.g.minimap.setScale(scale);
       this.g.cam.covered = plate.offsetHeight * scale;
       this.g.cam.clamp();
     });
@@ -139,6 +139,11 @@ export class Hud {
     this.card = new CommandCard(this.g, () => this.upgradesOpen, (msg) => this.notice(msg, 'warn', msg, BUTTON_QUIET));
     this.selection = new SelectionPanel(this.g, this.el.selpanel, () => this.upgradesOpen, (e) => this.fillIcons(e));
     this.tabs = new GroupTabs(this.g, this.el.tabs, () => this.group(), (id) => this.g.input.recall(id));
+    this.el.selpanel.addEventListener('pointerdown', (e) => {
+      const { type, struct } = (e.target as HTMLElement).closest<HTMLElement>('[data-type], [data-struct]')?.dataset ?? {};
+      if (e.button === 0 && type) this.g.narrow({ type: +type as UnitType }, e.shiftKey);
+      else if (e.button === 0 && struct) this.g.narrow({ struct: +struct }, e.shiftKey);
+    });
     // pointerdown, so a redraw between press and release never swallows a click
     this.el.cmdcard.addEventListener('pointerdown', (e) => {
       const who = (e.target as HTMLElement).closest<HTMLElement>('[data-whose]');
@@ -253,8 +258,7 @@ export class Hud {
 
   /** The main menu. */
   showStart(): void {
-    this.g.endScenario();
-    this.g.playing = false;
+    this.g.showStage();
     this.endShown = false;
     this.hideOverlay();
     this.match.close();
@@ -605,6 +609,7 @@ export class Hud {
   // ------------------------------------------------------------------ per-frame update
 
   update(dt: number): void {
+    this.menu.update();
     if (!this.g.playing) return;
     this.marks.update();
     this.acc += dt;
@@ -627,7 +632,7 @@ export class Hud {
     this.el.supply.textContent = `${sum((q) => q.supplyUsed)}/${room}`;
     this.el.supply.style.setProperty('--digits', String(String(room).length));
     this.board.update();
-    this.team.update();
+    this.team.update(since);
     this.renderConsole();
     this.updateTips(since);
     this.hover.update(since);

@@ -1,0 +1,54 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+/*
+ * Every style file applies to the whole game, so two files that use the same class name change each other's elements.
+ * That broke the Esc menu and the end screen on 2026-12-25, and no other test noticed.
+ */
+
+/** Classes that are made for other files to build on. The same goes for everything in style.css. */
+const SHARED = new Set(['plate', 'menu-layer', 'board-picture']);
+const BASE = 'src/style.css';
+
+const files = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(join(dir, f.name)) : f.name.endsWith('.css') ? [join(dir, f.name).replaceAll('\\', '/')] : []));
+
+/** The selectors of a style file, one by one. */
+function selectors(css: string): string[] {
+  const heads = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{};]+)\{/g)].map((m) => m[1].trim());
+  return heads.filter((h) => !/^(@|from\b|to\b|\d)/.test(h)).flatMap((h) => h.split(/,(?![^(]*\))/)).map((s) => s.trim());
+}
+
+const classes = (selector: string): string[] => [...selector.matchAll(/\.([a-zA-Z][\w-]*)/g)].map((m) => m[1]);
+
+/** The class a rule takes for itself: `.row` and `.row b` style every row in the game, `.mine .row` only some. */
+function taken(selector: string): string[] {
+  const first = selector.replace(/::?[\w-]+(\([^)]*\))?|\[[^\]]*\]/g, '').trim().split(/[\s>+~]+/)[0];
+  return /^\.[\w-]+$/.test(first) ? [first.slice(1)] : [];
+}
+
+/** Every class name that two files fight over, as "class: file, file". */
+function fights(styles: Record<string, string>): string[] {
+  const all = Object.entries(styles).map(([file, css]) => {
+    const list = selectors(css);
+    return { file, takes: new Set(list.flatMap(taken)), uses: new Set(list.flatMap(classes)) };
+  });
+  return all.flatMap(({ file, takes }) => [...takes].filter((c) => !SHARED.has(c)).flatMap((c) => {
+    const others = all.filter((o) => o.file !== file && (file === BASE ? o.takes : o.uses).has(c)).map((o) => o.file);
+    return others.length ? [`${c}: ${[file, ...others].sort().join(', ')}`] : [];
+  })).filter((line, i, lines) => lines.indexOf(line) === i);
+}
+
+describe('style files', () => {
+  it('finds a class name that two files use', () => {
+    expect(fights({ 'a.css': '.row { color: red; }', 'b.css': '.row b { color: blue; }' })).toEqual(['row: a.css, b.css']);
+    expect(fights({ 'a.css': '.row:hover { color: red; }', 'b.css': '@container hud (width > 9px) { table.row { color: blue; } }' })).toEqual(['row: a.css, b.css']);
+    expect(fights({ 'a.css': '.a .row { color: red; }', 'b.css': '.b .row, .b > .row b { color: blue; }' })).toEqual([]);
+    expect(fights({ [BASE]: '.button { color: red; }', 'b.css': '.b .button { color: blue; } @keyframes in { from { top: 0; } 50% { top: 1px; } }' })).toEqual([]);
+  });
+
+  it('do not change the elements of another file. Give your class a name of its own, or name the place first: `.my-page .row`', () => {
+    expect(fights(Object.fromEntries(files('src').map((f) => [f, readFileSync(f, 'utf8')])))).toEqual([]);
+  });
+});

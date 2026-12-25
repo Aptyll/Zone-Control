@@ -30,3 +30,25 @@
 .way.attack b { grid-area: word; }
 .way.on { opacity: 1; }
 .way.on .signal-badge { background: #fff; transform: scale(1.18); }
+
+/* the partner's line at the top left, straight on the battlefield like the resources on the other side. Every part has its place, so nothing moves */
+#mates { position: absolute; left: 12px; top: 8px; pointer-events: none !important; }
+#mates[hidden] { display: none; }
+.mate { display: grid; justify-items: start; gap: 4px; }
+.mate button { border: 0; background: none; color: #fff; cursor: pointer; visibility: hidden; opacity: 0; transition: opacity 0.2s, visibility 0s 0.2s; text-shadow: 0 0 2px #000, 0 1px 3px #000; }
+.mate.on .mate-line, .mate.send .mate-send { visibility: visible; opacity: 1; transition-delay: 0s; pointer-events: auto; }
+.mate-line { display: flex; align-items: center; height: 28px; padding: 0; font: 700 18px/1 var(--font); white-space: nowrap; }
+.mate-line b { max-width: 170px; overflow: hidden; text-overflow: ellipsis; color: var(--c); }
+.mate-army { display: flex; align-items: center; gap: 4px; width: 56px; margin: 0 6px 0 12px; font-variant-numeric: tabular-nums; }
+.mate-army svg { width: 18px; height: 18px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000); }
+.mate i { font-style: normal; }
+.mate-does { transition: opacity 0.2s; }
+.mate-does.none { opacity: 0; }
+.mate.threat .mate-does { color: #ff8b8b; }
+.mate-line:hover .mate-does { text-decoration: underline; }
+.mate .mate-send { height: 24px; padding: 0 9px; border: 1px solid var(--line-strong); border-radius: 3px; font: 600 14px var(--font); }
+.mate .mate-send:hover { background: var(--key-hover); }
+/* both partners side by side */
+.team-card { border-spacing: 0; }
+.team-card th { font-weight: 700; }
+.team-card :is(th, td):not(:first-child) { min-width: 44px; padding-left: 14px; text-align: right; font-variant-numeric: tabular-nums; }

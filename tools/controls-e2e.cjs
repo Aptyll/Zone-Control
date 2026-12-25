@@ -1,6 +1,6 @@
 // Plays with real mouse and key events and checks what every control does, and how fast the screen answers.
 // Usage: NODE_PATH=$(npm root -g) node tools/controls-e2e.cjs [url] [part ...]
-//   Parts: orders, signals, camera, speed. Without one, all of them run. Add ?renderer=three or ?renderer=2d to the url to pick the look.
+//   Parts: orders, select, signals, partner, camera, speed. Without one, all of them run. Add ?renderer=three or ?renderer=2d to the url to pick the look.
 const { chromium } = require('playwright');
 
 const args = process.argv.slice(2);
@@ -67,7 +67,7 @@ const PARTS = {
     check('another order replaces the waiting one', s.mode === 'normal' && s.order === 0, s);
     await press('p'); await page.mouse.click(700, 200, { button: 'right' }); s = await st();
     check('a right-click only cancels', s.mode === 'normal' && s.order === 0, s);
-    await press('m'); await page.mouse.click(700, 200, { button: 'right' }); await page.waitForTimeout(70); s = await st();
+    await press('m'); await click(hx + 36, hy - 12, { button: 'right' }); s = await st();
     check('but after M it still moves there', s.mode === 'normal' && s.order === 1, s);
 
     await press('2'); await press('y'); s = await st();
@@ -154,6 +154,117 @@ const PARTS = {
     check('without a partner the buttons are gone', await page.evaluate(() => getComputedStyle(document.getElementById('signals')).display === 'none'), null);
   },
 
+  async partner({ page }) {
+    const line = () => page.evaluate(() => { const g = window.game, m = document.querySelector('.mate'); return { shown: m.className, text: m.querySelector('.mate-line').textContent, me: g.world.players[0].minerals, mate: g.world.players[1].minerals, tip: document.getElementById('tooltip').textContent }; });
+    await page.waitForTimeout(300);
+    let s = await line();
+    check('the partner line is gone while there is nothing to say', s.shown === 'mate', s);
+    await page.evaluate(() => {
+      const w = window.game.world;
+      for (let i = 0; i < 14; i++) w.spawnUnit(1, 0, 100 + (i % 5) * 2, 100 + Math.floor(i / 5) * 2).hold = true;
+      for (let i = 0; i < 14; i++) Object.assign(w.spawnUnit(4, 0, 100 + (i % 5) * 2, 88 + Math.floor(i / 5) * 2), { hold: true, hp: 4000 });
+    });
+    await page.waitForTimeout(1200); s = await line();
+    check('it says whom they fight', s.shown === 'mate on' && /^Aqua1\dFighting \w+$/.test(s.text), s);
+    await page.hover('.mate-line'); await page.waitForTimeout(80); s = await line();
+    check('the mouse on it shows both partners side by side', /You.*Aqua.*Soldiers.*Minerals/.test(s.tip), s);
+    await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(80);
+    const mid = await page.evaluate(() => { const b = window.game.cam.visible(); return [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]; });
+    check('a click on it goes there', Math.hypot(mid[0] - 104, mid[1] - 102) < 8, mid);
+    const early = await page.evaluate(() => getComputedStyle(document.querySelector('.mate-send')).visibility);
+    await page.evaluate(() => { window.game.world.tick = 8 * 60 * 20; });
+    await page.waitForTimeout(400);
+    const { me, mate } = await line();
+    await page.click('.mate-send'); await page.waitForTimeout(120); s = await line();
+    check('minerals can be sent from 8:00 on, not before', early === 'hidden' && me - s.me > 200 && s.mate - mate > 200, [early, me, mate, s]);
+    await page.evaluate(() => window.game.world.handOver(1, 0)); await page.waitForTimeout(500); s = await line();
+    check('the line is gone once the player commands both armies', s.shown.trim() === 'mate', s);
+  },
+
+  async select({ page, press, st, click }) {
+    // three Troopers, two Raiders and one enemy, standing still
+    const ids = await page.evaluate(() => {
+      const g = window.game; const w = g.world;
+      for (const u of w.units) if (u.alive && u.type !== 5) w.killUnit(u, -1);
+      w.addStructure(0, 0, 87.5, 62.5, true);
+      const put = (o, t, x, y) => w.spawnUnit(o, t, x, y).id;
+      const all = { a: put(0, 0, 60, 80), b: put(0, 0, 66, 80), c: put(0, 0, 72, 80), d: put(0, 1, 60, 86), e: put(0, 1, 66, 86), foe: put(2, 0, 78, 80) };
+      w.events.length = 0;
+      g.speed = 0; g.cam.zoom = 16; g.cam.look(72, 78); g.clearSelection();
+      return all;
+    });
+    const spot = (id, up = 0.5) => page.evaluate(([i, k]) => { const g = window.game; const u = g.world.units[i]; return [g.cam.sx(u.x), g.cam.sy(u.y) - k * g.view.unitRise(u.type) * g.cam.zoom]; }, [id, up]);
+    const over = async (id, up) => { await page.mouse.move(...await spot(id, up)); await page.waitForTimeout(60); };
+    const hit = async (id, options = {}, up = 0.5) => { for (const k of options.keys ?? []) await page.keyboard.down(k); await page.mouse.click(...await spot(id, up), { clickCount: options.clicks ?? 1, button: options.button ?? 'left' }); for (const k of options.keys ?? []) await page.keyboard.up(k); await page.waitForTimeout(70); };
+    const now = () => page.evaluate(() => { const g = window.game; return { sel: [...g.selection], structs: [...g.selStructs], kind: g.pointed.kind, units: [...g.pointed.units], marked: [...g.pointed.structs], cursor: document.getElementById('game').style.cursor, mm: document.getElementById('minimap').style.cursor }; });
+    const tick = () => page.evaluate(() => { window.game.world.step(); window.game.world.events.length = 0; }); // the match stands still, but orders need a step
+    const same = (x, y) => x.length === y.length && [...x].sort().join() === [...y].sort().join();
+    const { a, b, c, d, e, foe } = ids;
+
+    await over(a); let s = await now();
+    check('what a click would select lights up first', same(s.units, [a]) && s.kind === 'go', s);
+    await over(a, 0.95); await page.mouse.down(); await page.waitForTimeout(40); s = await now(); await page.mouse.up();
+    check('a press on the head selects at once, before the button comes up', same(s.sel, [a]), s);
+    await click(80, 70); s = await now();
+    check('a click on the ground keeps the selection', same(s.sel, [a]), s);
+    await hit(b, { keys: ['Shift'] }); s = await now(); check('Shift + click adds', same(s.sel, [a, b]), s);
+    await hit(b, { keys: ['Shift'] }); s = await now(); check('and takes away', same(s.sel, [a]), s);
+    await hit(b, { keys: ['Control'] }); s = await now(); check('Ctrl + click takes every Trooper in view', same(s.sel, [a, b, c]), s);
+    await hit(d, { keys: ['Control', 'Shift'] }); s = await now(); check('with Shift as well it adds every Raider', same(s.sel, [a, b, c, d, e]), s);
+    await hit(d, { keys: ['Control', 'Shift'] }); s = await now(); check('and takes them away again', same(s.sel, [a, b, c]), s);
+    await hit(e, { clicks: 2 }); s = await now(); check('a double-click does the same as Ctrl', same(s.sel, [d, e]), s);
+    await hit(a, { clicks: 2, keys: ['Shift'] }); s = await now(); check('a double-click with Shift adds them all', same(s.sel, [a, b, c, d, e]), s);
+
+    // the panel: a click keeps one kind, Shift + click takes one out
+    await page.click('.crew[data-type="0"]', { modifiers: ['Shift'] }); await page.waitForTimeout(60); s = await now();
+    check('Shift + click on a picture in the console takes that kind out', same(s.sel, [d, e]), s);
+    await hit(a, { clicks: 2, keys: ['Shift'] });
+    await page.click('.crew[data-type="0"]'); await page.waitForTimeout(60); s = await now();
+    check('a click on it keeps only that kind', same(s.sel, [a, b, c]), s);
+
+    // a box
+    const [x0, y0] = await page.evaluate(() => window.at(57, 77));
+    const [x1, y1] = await page.evaluate(() => window.at(68, 82));
+    await page.mouse.move(x0, y0); await page.mouse.down(); await page.mouse.move(x1, y1, { steps: 5 }); await page.waitForTimeout(60); s = await now();
+    check('soldiers light up while the box is drawn, and stay unselected', same(s.units, [a, b]) && same(s.sel, [a, b, c]), s);
+    await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(150); await page.keyboard.up('ArrowLeft'); await page.waitForTimeout(40);
+    const corner = await page.evaluate(([x, y]) => { const g = window.game; return [g.input.box.x0 - g.cam.sx(57), g.input.box.y0 - g.cam.sy(77), g.cam.sx(57) - x]; }, [x0, y0]);
+    check('the box holds its corner on the ground while the camera moves', Math.abs(corner[0]) < 1 && Math.abs(corner[1]) < 1 && corner[2] > 30, corner);
+    await page.mouse.move(...await page.evaluate(() => window.at(68, 82))); await page.mouse.up(); await page.waitForTimeout(60); s = await now();
+    check('and selects them when it is done', same(s.sel, [a, b]), s);
+    const [gx, gy] = await page.evaluate(() => window.at(74, 68));
+    await page.mouse.move(gx, gy); await page.mouse.down(); await page.mouse.move(gx + 60, gy + 40, { steps: 3 }); await page.mouse.up(); await page.waitForTimeout(60); s = await now();
+    check('a box around nothing keeps the selection', same(s.sel, [a, b]), s);
+
+    // enemies
+    await over(foe); s = await now();
+    check('an enemy is marked red and the mouse becomes a crosshair', same(s.units, [foe]) && s.kind === 'attack' && s.cursor.includes('url('), { ...s, cursor: s.cursor.slice(0, 30) });
+    await hit(foe, { button: 'right' }); await tick(); s = await page.evaluate((i) => { const g = window.game; const u = g.world.units[[...g.selection][0]]; return [u.target, u.targetIsStruct, g.effects.markers[0]?.at === g.world.units[i]]; }, foe);
+    check('a right-click attacks it, and the mark stays on it', s[0] === foe && !s[1] && s[2], s);
+    await press('s'); await tick(); await press('a');
+    const beside = await page.evaluate((i) => { const g = window.game; const u = g.world.units[i]; return [g.cam.sx(u.x + u.radius + 0.3), g.cam.sy(u.y)]; }, foe);
+    await page.mouse.move(...beside); await page.waitForTimeout(60); s = await now();
+    check('with A the ground right next to it is the ground', !s.units.length && s.cursor.includes('url(') && s.mm.includes('url('), { ...s, cursor: '', mm: '' });
+    await page.mouse.click(...beside); await tick(); s = await st();
+    check('so the army fights its way there instead of chasing one soldier', s.order === 2 && s.mode === 'normal', s);
+    await page.mouse.click(...beside, { button: 'right' }); await tick();
+    s = await page.evaluate(() => { const g = window.game; return g.world.units[[...g.selection][0]].target; });
+    check('but a right-click there still means the enemy', s === foe, s);
+    await page.evaluate(() => window.game.clearSelection()); await over(foe); s = await now();
+    check('with nobody selected an enemy is not marked', !s.units.length && s.cursor === '' && s.mm === '', s);
+
+    // buildings
+    await click(87.5, 62.5); s = await now(); check('a click selects a bunker', s.structs.length === 1 && !s.sel.length, s);
+    await page.evaluate(() => window.game.cam.look(...[window.home.x, window.home.y])); await page.waitForTimeout(40);
+    await page.keyboard.down('Shift'); await click(...await page.evaluate(() => [window.home.x, window.home.y])); await page.keyboard.up('Shift'); s = await now();
+    check('Shift + click adds another', s.structs.length === 2 && same(s.marked, [s.structs[1]]), s);
+    await page.click(`.post[data-struct="${s.structs[0]}"]`); const t = await now();
+    check('a click on one of them in the console keeps that one', same(t.structs, [s.structs[0]]), t);
+    await press('g'); s = await now();
+    await page.evaluate(() => window.game.cam.look(72, 78)); await over(c); const l = await now(); await press('Escape');
+    check('an order that needs a soldier marks the soldier it would take', same(l.units, [c]) && l.kind === 'go', [s, l]);
+  },
+
   async camera({ page, press, st }) {
     const mid = [640, 250];
     const under = (x, y) => page.evaluate(([a, b]) => [window.game.cam.wx(a), window.game.cam.wy(b)], [x, y]);
@@ -189,8 +300,8 @@ const PARTS = {
     await page.mouse.down({ button: 'middle' }); await page.mouse.move(560, 200, { steps: 6 });
     s = await page.evaluate(() => document.getElementById('game').style.cursor);
     check('the middle button holds the ground', far(p, await under(560, 200)) < 0.01 && s === 'grabbing', [p, await under(560, 200), s]);
-    await page.mouse.up({ button: 'middle' }); p = await st(); await page.mouse.move(700, 300); s = await st();
-    check('until it is let go', s.x === p.x && s.y === p.y && await page.evaluate(() => document.getElementById('game').style.cursor === 'default'), s);
+    await page.mouse.up({ button: 'middle' }); p = await st(); await page.mouse.move(700, 300); await page.waitForTimeout(60); s = await st();
+    check('until it is let go', s.x === p.x && s.y === p.y && await page.evaluate(() => getComputedStyle(document.getElementById('game')).cursor === 'default'), s);
 
     await go(100, 100); await page.waitForTimeout(100); p = await st();
     await page.mouse.move(640, 2); await page.waitForTimeout(300); s = await st();

@@ -1,6 +1,6 @@
 import type { UnitType } from '../config';
 import type { Camera } from './camera';
-import { FEEDBACK, drawFlourish, drawMarker, type Flourish, type Marker, type OrderKind } from './feedback';
+import { FEEDBACK, drawFlourish, drawMarker, type Flourish, type Marker, type OrderKind, type Spot } from './feedback';
 
 const MAX_PARTICLES = 5000;
 /** Seconds the streak of a shot that hits at once takes to reach its target. */
@@ -78,8 +78,8 @@ export class Effects {
   }
 
   /** Shows where an order landed. `size` is the radius of what was clicked, 0 for bare ground. Only the newest order shows. */
-  marker(x: number, y: number, kind: OrderKind, size = 0): void {
-    this.markers = [{ x, y, t: 0, kind, size }];
+  marker(at: Readonly<Spot>, kind: OrderKind, size = 0): void {
+    this.markers = [{ at, t: 0, kind, size }];
   }
 
   /** Something the player owns at this spot was improved. A spot that is still showing one is left alone. */

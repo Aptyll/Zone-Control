@@ -5,6 +5,7 @@ import {
 import type { HowitzerAsset } from './asset';
 import { FORGE_UNITS, farTint } from '../units/style';
 import { SHADOW_LAYER } from '../../style';
+import { DRESS_HOWITZER, DRESS_VERTEX, dressUniforms } from '../skins/dress';
 import { LOOK } from './look';
 
 /** Everything the vertex shader needs to pose one Howitzer. */
@@ -25,6 +26,8 @@ export interface TankPose {
   color: readonly number[];
   shade: number;
   burn: number;
+  /** Row of the finish table, 0 for the standard look. */
+  skin: number;
 }
 
 const VERTEX_HEAD = /* glsl */ `
@@ -125,6 +128,7 @@ export class TankLayer {
   private body: Float32Array;
   private look: Float32Array;
   private tint: Float32Array;
+  private skin: Float32Array;
   private n = 0;
   readonly material: MeshStandardMaterial;
   private farTint = { value: 0 };
@@ -136,12 +140,13 @@ export class TankLayer {
       this.attrs.push({ a, size });
       return a;
     };
-    const [place, gun, body, look, tint] = [make(4), make(4), make(4), make(3), make(3)];
+    const [place, gun, body, look, tint, skin] = [make(4), make(4), make(4), make(3), make(3), make(1)];
     this.place = place.array as Float32Array;
     this.gun = gun.array as Float32Array;
     this.body = body.array as Float32Array;
     this.look = look.array as Float32Array;
     this.tint = tint.array as Float32Array;
+    this.skin = skin.array as Float32Array;
 
     const uniforms = {
       uPose: { value: asset.pose },
@@ -149,12 +154,13 @@ export class TankLayer {
       uCradle: { value: asset.cradle },
       uTurretX: { value: turretX },
       uFarTint: this.farTint,
+      ...dressUniforms(),
     };
     const vertex = (s: WebGLProgramParametersWithUniforms) => {
       Object.assign(s.uniforms, uniforms);
       s.vertexShader = s.vertexShader
-        .replace('#include <common>', `#include <common>\n${VERTEX_HEAD}`)
-        .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal; vec3 posed = position; poseTank(posed, objectNormal);')
+        .replace('#include <common>', `#include <common>\n${VERTEX_HEAD}\n${DRESS_VERTEX}`)
+        .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal; vec3 posed = position; poseTank(posed, objectNormal); vSkin = iSkin; vBind = position;')
         .replace('#include <begin_vertex>', 'vec3 transformed = posed;');
     };
     const mat = (this.material = new MeshStandardMaterial({
@@ -166,17 +172,24 @@ export class TankLayer {
     mat.onBeforeCompile = (s) => {
       vertex(s);
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vTint;\nvarying vec3 vLook;\nvarying vec3 vRaw;\nuniform float uFarTint;' + ASH)
+        .replace('#include <common>', '#include <common>\nvarying vec3 vTint;\nvarying vec3 vLook;\nvarying vec3 vRaw;\nuniform float uFarTint;' + ASH + DRESS_HOWITZER)
         .replace('#include <map_fragment>', /* glsl */ `
           float left = ash();
           if (left < 0.0) discard;
           vec4 skin = texture2D(map, vMapUv);
           float paint = clamp(skin.a * 2.0 - 1.0, 0.0, 1.0);
           float grey = dot(vTint, vec3(0.3, 0.55, 0.15));
-          vec3 coat = max(mix(vec3(grey), vTint, ${P.saturation.toFixed(3)}), 0.0) * ${P.gain.toFixed(3)};
-          diffuseColor.rgb = mix(skin.rgb, skin.rgb * coat * 1.9, paint);
+          vec3 tone = max(mix(vec3(grey), vTint, ${P.saturation.toFixed(3)}), 0.0) * ${P.gain.toFixed(3)};
+          vec3 orm = texture2D(roughnessMap, vMapUv).rgb;
+          Coat coat = Coat(skin.rgb * (1.0 - paint), paint, 1.0, orm.g, orm.b, vec2(0.0), vec2(0.0));
+          vec3 bindX = dFdx(vBind), bindY = dFdy(vBind);
+          if (vSkin > 0.5) dress(coat, skin.rgb, bindX, bindY);
+          diffuseColor.rgb = coat.bare + skin.rgb * tone * 1.9 * coat.shade * coat.paint;
           diffuseColor.rgb = mix(diffuseColor.rgb, vTint * mix(${FORGE_UNITS.farTint.metal.toFixed(2)}, 1.0, paint), uFarTint) * vLook.y;
           diffuseColor.rgb = mix(diffuseColor.rgb, ${v3(P.burnt)} + skin.rgb * 0.05, min(vLook.z, 1.0));`)
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = coat.rough;')
+        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = coat.metal;')
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (coat.tilt != vec2(0.0)) normal = bumpNormal(normal, -vViewPosition, coat.at, coat.tilt);')
         .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += ${v3(LOOK.ember)} * 0.10 * smoothstep(0.035, 0.0, left);`);
     };
     mat.customProgramCacheKey = () => 'forge-howitzer';
@@ -201,6 +214,7 @@ export class TankLayer {
       g.setAttribute('iBody', body);
       g.setAttribute('iLook', look);
       g.setAttribute('iTint', tint);
+      g.setAttribute('iSkin', skin);
       g.instanceCount = 0;
       const m = new Mesh(g, mat as Material);
       m.customDepthMaterial = depth;
@@ -230,6 +244,7 @@ export class TankLayer {
     const k = this.n * 3;
     this.look[k] = t.heave; this.look[k + 1] = t.shade; this.look[k + 2] = t.burn;
     this.tint.set(t.color as ArrayLike<number>, k);
+    this.skin[this.n] = t.skin;
     this.n++;
   }
 

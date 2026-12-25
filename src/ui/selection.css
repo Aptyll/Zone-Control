@@ -43,31 +43,31 @@
 }
 
 .state { flex: none; width: 320px; max-width: calc(100% - 100px); min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 0 10px; }
-.who { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; white-space: nowrap; }
-.who b { font: 700 20px/1.1 var(--font); color: #fff; overflow: hidden; text-overflow: ellipsis; }
+.sel-who { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; white-space: nowrap; }
+.sel-who b { font: 700 20px/1.1 var(--font); color: #fff; overflow: hidden; text-overflow: ellipsis; }
 .hp { font-variant-numeric: tabular-nums; }
 .status { color: var(--muted); }
 .status.warn { color: var(--warn); }
 .meter { height: 4px; background: var(--seam); }
 .meter i { display: block; height: 100%; background: var(--you); }
 
-.good { color: #9fd6ab; }
-.weak { color: #e09a94; }
+.sel-good { color: #9fd6ab; }
+.sel-weak { color: #e09a94; }
 .facts { flex: none; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding-left: 14px; }
-.stats, .versus { display: flex; align-items: center; gap: 4px 18px; white-space: nowrap; }
-.stat { display: flex; align-items: center; gap: 5px; }
-.stat .icon { color: var(--muted); }
-.stat b { color: #fff; font-size: 18px; font-variant-numeric: tabular-nums; }
-.stat i { font-style: normal; font-weight: 700; font-size: 15px; color: var(--good); }
-.stat i:empty { display: none; }
-.stat em, .foe em, .versus em { font-style: normal; color: var(--muted); }
+.sel-stats, .versus { display: flex; align-items: center; gap: 4px 18px; white-space: nowrap; }
+.sel-stat { display: flex; align-items: center; gap: 5px; }
+.sel-stat .icon { color: var(--muted); }
+.sel-stat b { color: #fff; font-size: 18px; font-variant-numeric: tabular-nums; }
+.sel-stat i { font-style: normal; font-weight: 700; font-size: 15px; color: var(--good); }
+.sel-stat i:empty { display: none; }
+.sel-stat em, .sel-foe em, .versus em { font-style: normal; color: var(--muted); }
 .versus { gap: 12px; }
-.foe { display: flex; align-items: center; gap: 4px; line-height: 0; }
-.foe em { color: #fff; line-height: 1.3; }
+.sel-foe { display: flex; align-items: center; gap: 4px; line-height: 0; }
+.sel-foe em { color: #fff; line-height: 1.3; }
 
 /* room inside a bunker */
 .inside { flex: none; max-width: 200px; display: flex; flex-direction: column; justify-content: center; gap: 7px; padding-left: 14px; }
-.seats { display: flex; flex-wrap: wrap; gap: 3px; max-height: 59px; overflow: hidden; }
+.sel-seats { display: flex; flex-wrap: wrap; gap: 3px; max-height: 59px; overflow: hidden; }
 .seat-text { color: var(--muted); font-size: 15px; }
 
 /* several buildings, seen from above like on the board */
@@ -92,8 +92,12 @@
 }
 
 @container hud (max-width: 1740px) {
-  .stat em { display: none; }
+  .sel-stat em { display: none; }
   .state { width: 250px; }
 }
 @container hud (max-width: 1440px) { .facts, .inside { display: none; } }
 @container hud (max-width: 1000px) { #selpanel { max-width: calc(100% - 600px); } }
+
+/* with several kinds or buildings each picture is a button: a click keeps only that one */
+#sel-body:has(.crew ~ .crew) .crew, .post { cursor: pointer; }
+#sel-body:has(.crew ~ .crew) .crew:hover, .post:hover { box-shadow: inset 0 0 0 1px var(--muted); }

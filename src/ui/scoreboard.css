@@ -15,21 +15,16 @@
 .sb-row { display: flex; justify-content: space-between; gap: 10px; color: var(--c); text-shadow: 1px 0 1px #000, -1px 0 1px #000, 0 1px 1px #000, 0 -1px 1px #000, 0 0 4px #000; }
 .sb-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sb-row b { font-variant-numeric: tabular-nums; }
-.pair .sb-row:not(.sb-team) { padding-left: 14px; font-size: 15px; font-weight: 600; }
-.pair .sb-row:not(.sb-team) b { font-weight: 600; }
+.team.pair .sb-row:not(.sb-team) { padding-left: 14px; font-size: 15px; font-weight: 600; }
+.team.pair .sb-row:not(.sb-team) b { font-weight: 600; }
 .sb-row.out { color: var(--muted); opacity: 0.55; }
-
-.sb-give {
-  display: block; margin: 2px 0 2px auto; padding: 2px 9px; border-radius: 3px; border: 1px solid var(--seam);
-  background: var(--key); color: var(--text); font: 600 13px var(--font);
-}
-.sb-give:hover { background: var(--key-hover); }
-.sb-give.off { opacity: 0.45; }
-.sb-held { padding-left: 14px; font: 600 13px var(--font); color: var(--you); text-shadow: 0 1px 2px #000; }
+/* a partner's name shows both partners side by side, and a click looks at their army */
+.sb-mate { pointer-events: auto; cursor: pointer; }
+.sb-mate:hover { text-decoration: underline; }
 
 /* minimized: only the button is left, in the corner. Holding the key brings the list back, after a moment so that a tap does not flash it */
 #scoreboard.min .sb-toggle { left: auto; right: 0; }
 #scoreboard.min:not(.peek) .sb-list { visibility: hidden; opacity: 0; }
-#scoreboard.min:not(.peek) .sb-give { pointer-events: none; }
+#scoreboard.min:not(.peek) .sb-mate { pointer-events: none; }
 #scoreboard.min.peek .sb-list { transition: opacity 0.1s 0.18s, visibility 0s 0.18s; }
 #scoreboard.min.peek .sb-toggle { visibility: hidden; transition: visibility 0s 0.18s; }

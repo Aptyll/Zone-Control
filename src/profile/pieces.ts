@@ -24,7 +24,7 @@ export function unitBars(made: readonly number[], killed: readonly number[], col
   el.className = 'units';
   el.style.setProperty('--of-player', color);
   el.innerHTML = `<div class="units-head"><span></span><span>Made</span><span>${killedLabel}</span></div>${types.map((t) =>
-    `<div class="unit-line"><span class="who"><i></i>${UNIT_STATS[t].plural}</span>${bar(made[t], true)}${bar(killed[t], false)}</div>`).join('')}`;
-  el.querySelectorAll('.who i').forEach((e, i) => e.append(portrait(types[i], color, 40)));
+    `<div class="unit-line"><span class="unit-name"><i></i>${UNIT_STATS[t].plural}</span>${bar(made[t], true)}${bar(killed[t], false)}</div>`).join('')}`;
+  el.querySelectorAll('.unit-name i').forEach((e, i) => e.append(portrait(types[i], color, 40)));
   return el;
 }

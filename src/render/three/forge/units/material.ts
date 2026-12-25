@@ -1,4 +1,5 @@
 import { MeshDepthMaterial, MeshStandardMaterial, RGBADepthPacking, Vector2, Vector3, Vector4, type IUniform } from 'three';
+import { DRESS_SOLDIER, DRESS_VERTEX, dressUniforms } from '../skins/dress';
 import type { UnitAsset } from './assets';
 import { FORGE_UNITS as F } from './style';
 
@@ -99,13 +100,14 @@ export function unitMaterial(type: number, asset: UnitAsset, lod: number): UnitM
     uTeamGain: teamGain,
     uSaturation: { value: F.saturation },
     uEdgeShade: { value: F.edgeShade },
+    ...dressUniforms(),
   };
   const body = new MeshStandardMaterial({ map: maps.albedo, roughness: 1, metalness: 1, envMapIntensity: F.envIntensity });
   body.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', `#include <common>\n${SKIN}\nattribute vec4 iTeam;\nvarying float vGun;\nvarying vec4 vTeam;\nvarying float vFlash;`)
-      .replace('#include <beginnormal_vertex>', 'mat4 uSkin = unitSkin();\nvec3 objectNormal = normalize(mat3(uSkin) * normal);\nvGun = gunBone() ? 1.0 : 0.0;\nvTeam = iTeam;\nvFlash = iPose.w;')
+      .replace('#include <common>', `#include <common>\n${SKIN}\n${DRESS_VERTEX}\nattribute vec4 iTeam;\nvarying float vGun;\nvarying vec4 vTeam;\nvarying float vFlash;`)
+      .replace('#include <beginnormal_vertex>', 'mat4 uSkin = unitSkin();\nvec3 objectNormal = normalize(mat3(uSkin) * normal);\nvGun = gunBone() ? 1.0 : 0.0;\nvTeam = iTeam;\nvFlash = iPose.w;\nvSkin = iSkin;\nvBind = position;')
       .replace('#include <begin_vertex>', 'vec3 transformed = unitLean((uSkin * vec4(bindPoint(position), 1.0)).xyz);');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', /* glsl */ `#include <common>
@@ -121,18 +123,7 @@ export function unitMaterial(type: number, asset: UnitAsset, lod: number): UnitM
         uniform vec3 uFarLift; // paint, metal, edge shade
         varying vec4 vTeam;
         varying float vFlash;
-        // tangent frame from screen derivatives, so the models need no tangents
-        vec3 bumpNormal(vec3 n, vec3 p, vec2 uv, vec2 t) {
-          vec3 dp1 = dFdx(p), dp2 = dFdy(p);
-          vec2 du1 = dFdx(uv), du2 = dFdy(uv);
-          vec3 q1 = cross(dp2, n), q0 = cross(n, dp1);
-          vec3 T = q1 * du1.x + q0 * du2.x;
-          vec3 B = q1 * du1.y + q0 * du2.y;
-          float d = max(dot(T, T), dot(B, B));
-          if (d == 0.0) return n;
-          float s = inversesqrt(d);
-          return normalize(T * s * t.x - B * s * t.y + n * sqrt(max(0.0, 1.0 - dot(t, t))));
-        }`)
+        ${DRESS_SOLDIER}`)
       .replace('#include <map_fragment>', /* glsl */ `
         vec3 uM = texture2D(uMask, vMapUv).rgb;
         vec3 uN = texture2D(uPacked, vMapUv).rgb;
@@ -140,13 +131,16 @@ export function unitMaterial(type: number, asset: UnitAsset, lod: number): UnitM
         // saturation is tuned against the filmic tone mapping, which greys bright paint
         vec3 tint = mix(vec3(dot(vTeam.rgb, vec3(0.3, 0.55, 0.15))), vTeam.rgb, uSaturation);
         tint = max(tint, vec3(0.0));
-        diffuseColor.rgb = mix(paint, paint * tint * uTeamGain, uM.r);
+        Coat coat = Coat(paint * (1.0 - uM.r), uM.r, 1.0, uM.g, uM.b, vec2(0.0), vec2(0.0));
+        vec3 bindX = dFdx(vBind), bindY = dFdy(vBind);
+        if (vSkin > 0.5) dress(coat, paint, bindX, bindY);
+        diffuseColor.rgb = coat.bare + paint * tint * uTeamGain * coat.shade * coat.paint;
         // zoomed out, metal takes the team color too, in a pattern of light and dark that differs per unit type
         vec3 small = mix(tint * mix(uFarLook.y, uFarLook.x, uM.r), vec3(0.85, 0.88, 0.92) * uFarLook.z, vGun);
         diffuseColor.rgb = mix(diffuseColor.rgb, small, uFarTint) * vTeam.a;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = max(uM.g, 0.16);')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = uM.b;')
-      .replace('#include <normal_fragment_maps>', 'normal = bumpNormal(normal, -vViewPosition, vMapUv, uN.xy * 2.0 - 1.0);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(coat.rough, 0.16, 1.0);')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = coat.metal;')
+      .replace('#include <normal_fragment_maps>', 'normal = bumpNormal(normal, -vViewPosition, vMapUv, uN.xy * 2.0 - 1.0);\nif (coat.tilt != vec2(0.0)) normal = bumpNormal(normal, -vViewPosition, coat.at, coat.tilt);')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += (vTeam.rgb * 0.6 + 0.4) * vFlash + diffuseColor.rgb * mix(uFarLift.y, uFarLift.x, uM.r) * uFar;')
       .replace('#include <aomap_fragment>', /* glsl */ `
         reflectedLight.indirectDiffuse *= uN.b;

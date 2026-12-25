@@ -1,0 +1,11 @@
+<!doctype html>
+<!-- Dev-only page to look at skins and to measure them. Run npx vite, then open
+     /tools/skins/lab.html?unit=trooper&team=0
+       unit: trooper raider brute sniper howitzer builder, several with commas, or all
+       finish: names with commas, or nothing for all of them
+       team: number of the player color, with &mode=teams for the 2v2v2v2 colors and &safe for the color-blind ones
+       elevation, turn, zoom, cols, siege, bare: camera angles in degrees, size, layout, deployed gun, no names
+     /tools/skins/lab.html?check    measures how well every skin can be read (tools/skins/check.cjs prints it) -->
+<meta charset="utf-8"><title>Skin lab</title>
+<style>body{margin:0;background:#15181c;overflow:hidden}canvas{display:block}b{position:fixed;transform:translate(-50%,0);font:600 15px Rajdhani,sans-serif;color:#aab4c0}</style>
+<script type="module" src="./lab.ts"></script>
