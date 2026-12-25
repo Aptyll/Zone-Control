@@ -499,6 +499,7 @@ export class ForgeUnits {
     q.leanX = this.leanX[i];
     q.leanZ = this.leanZ[i];
     q.squash = hurt * F.hit.squash;
+    q.tumble = 0; // the pose is shared, and the last one drawn may have been a body in the air
     l.add(x, 0, y, s, this.yaw[i], q, col, shade * (1 - (((i * 37) % 17) / 17) * F.variation), this.wardrobe.row(this.owner[i], type));
 
     if (this.px < 9 || shade < 1) return;
