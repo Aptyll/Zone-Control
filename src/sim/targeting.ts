@@ -143,7 +143,8 @@ export class Targeting {
       const n = w.hash.query(s.x, s.y, COMBAT.raidSight, near);
       for (let k = 0; k < n; k++) {
         const v = w.units[near[k]];
-        if (!v.alive || !v.targetIsStruct || v.target !== s.id || !w.fog.isVisible(u.owner, v.x, v.y)) continue;
+        // (a Builder that repairs it has it as its target too)
+        if (!v.alive || !v.targetIsStruct || v.target !== s.id || w.allied(v.owner, u.owner) || !w.fog.isVisible(u.owner, v.x, v.y)) continue;
         const d = sq(v.x - u.x) + sq(v.y - u.y);
         if (d >= bestD) continue;
         best = v;
