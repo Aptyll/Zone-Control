@@ -89,7 +89,6 @@ kbd {
 }
 i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
 
-#topleft { position: absolute; left: 10px; top: 10px; display: flex; align-items: center; gap: 4px; }
 #clock { font: 700 20px/1.2 var(--font); letter-spacing: 1px; color: #fff; font-variant-numeric: tabular-nums; }
 /* No plate, like the original: just the numbers over the battlefield. Each has a slot as wide as it can get, so nothing moves when it changes. */
 #resources { position: absolute; right: 12px; top: 8px; height: var(--res-h); display: flex; gap: 16px; }
@@ -97,8 +96,6 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
 .res svg { width: 22px; height: 22px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000); }
 #minerals { min-width: 4ch; }
 #supply { min-width: calc(var(--digits, 2) * 2ch + 0.5ch); }
-#fps { font: 600 12px var(--font); color: var(--muted); }
-#fps:empty { display: none; }
 
 /* a player is a small bunker roof */
 .dot { width: 11px; height: 11px; display: inline-block; margin-right: 6px; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
@@ -233,8 +230,12 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
   background: rgba(5, 6, 9, 0.72); animation: fadeIn 0.3s;
 }
 /* a full screen has the arena behind it, not the console */
-#hud:has(> #overlay.screen:not(.dim)) > :not(#overlay, #tooltip, #settings) { visibility: hidden; }
+<<<<<<< HEAD
+#hud:has(> #overlay.screen:not(.dim)) > :not(#overlay, #menu, .menu-layer, #tooltip, #settings) { visibility: hidden; }
 #overlay.screen.dim { background: rgba(5, 6, 9, 0.5); }
+=======
+#hud:has(> #overlay.screen) > :not(#overlay, #tooltip, #settings) { visibility: hidden; }
+>>>>>>> origin/main
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 .screen-card {
   width: min(860px, calc(100cqw - 32px)); max-height: calc(100cqh - 32px); overflow: auto; padding: 28px 36px; border-radius: 3px; text-align: center;
@@ -272,7 +273,7 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
 .link-btn { display: inline-flex; align-items: center; gap: 7px; padding: 4px 8px; border: 0; border-radius: 3px; background: none; color: var(--text); font: 700 17px var(--font); cursor: pointer; }
 .link-btn:hover { background: var(--key-hover); }
 .screen-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
-.help .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; text-align: left; font-size: 17px; }
+.keys { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; text-align: left; font-size: 17px; }
 .end.won h1 { color: var(--good); }
 .end.lost h1 { color: var(--bad); }
 table.stats { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 16px; font-variant-numeric: tabular-nums; }
@@ -294,8 +295,7 @@ table.stats td:first-child { text-align: left; font-weight: 700; }
   .screen-card h2 { font-size: 26px; margin-bottom: 6px; }
   .screen-card h3 { font-size: 16px; margin: 8px 0 4px; }
   .tag { font-size: 16px; margin: 2px 0 4px; }
-  .help .keys { font-size: 15px; line-height: 1.35; }
-  .help .keys { row-gap: 3px; }
+  .keys { row-gap: 3px; font-size: 15px; line-height: 1.35; }
   .diff button { padding: 5px 9px; font-size: 17px; gap: 0; }
   .big-btn, .ghost-btn { margin-top: 12px; padding-top: 7px; padding-bottom: 7px; font-size: 19px; }
   table.stats td { padding: 4px 6px; }
@@ -367,11 +367,7 @@ button:disabled { opacity: 0.45; cursor: default; }
   font: 600 17px var(--font); color: #fff; white-space: nowrap; font-variant-numeric: tabular-nums;
 }
 #netbar.lost { color: var(--warn); box-shadow: inset 3px 0 0 var(--warn); }
-#netbar[hidden], #online-menu[hidden] { display: none; }
-#online-menu { position: absolute; z-index: 10; left: 50%; top: 24%; transform: translateX(-50%); width: min(620px, calc(100cqw - 32px)); padding: 16px 24px; text-align: center; }
-#online-menu h2 { margin: 0; font: 700 24px var(--font); color: #fff; }
-#online-menu .screen-actions > * { margin-top: 12px; }
-#online-menu p { margin: 12px 0 0; }
+#netbar[hidden] { display: none; }
 
 @container hud (max-height: 880px) {
   .screen-card.online { padding: 16px 32px; }

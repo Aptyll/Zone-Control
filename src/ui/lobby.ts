@@ -3,6 +3,7 @@ import { AI, FAIR_PLAY, MODES, type Difficulty, type Mode } from '../config';
 import type { Game } from '../game';
 import { MAX_NAME, cleanCode, cleanName, type LobbyPlayer, type LobbyState } from '../net/protocol';
 import { MATCH_SERVER, OnlineSession, inviteLink, invitedTo, type OnlineMatch, type Problem } from '../net/session';
+import { nickname, playerName, rename, typedName } from '../profile/profile';
 import { ChatBox } from './chat';
 import type { Hud } from './hud';
 import { QuickPlay } from './quick';
@@ -34,7 +35,6 @@ export class Lobby {
   /** A running match this person walked away from: they can still go back. */
   private leftCode = '';
   private readonly banner = document.createElement('div');
-  private readonly menu = document.createElement('div');
   /** Which seats a computer player held at the last look, or null when we have to look first. */
   private covered: boolean[] | null = null;
   /** Who the seats belonged to at the last look. */
@@ -55,10 +55,8 @@ export class Lobby {
 
   constructor(private readonly game: Game, private readonly hud: Hud, root: HTMLElement) {
     this.banner.id = 'netbar';
-    this.menu.id = 'online-menu';
-    this.menu.className = 'panel';
-    this.banner.hidden = this.menu.hidden = true;
-    root.append(this.banner, this.menu);
+    this.banner.hidden = true;
+    root.append(this.banner);
     this.chat = new ChatBox(root);
     this.finder = new QuickPlay(game, hud, (code, token) => this.enter(code, undefined, token), () => this.hud.showStart());
   }
@@ -156,11 +154,11 @@ export class Lobby {
         name.focus();
         return;
       }
-      stored(() => localStorage.setItem('zc-name', clean));
+      rename(clean);
       this.game.audio?.click();
       error.textContent = go(((e as SubmitEvent).submitter as HTMLButtonElement | null)?.value ?? '');
     });
-    document.getElementById('online-back')!.addEventListener('click', () => this.toStart());
+    document.getElementById('online-back')!.addEventListener('click', () => this.leave());
     if (!name.value) name.focus();
   }
 
@@ -174,7 +172,7 @@ export class Lobby {
     this.quick = code !== null && stored(() => sessionStorage.getItem(QUICK_KEY)) === code;
     this.quiet = this.avoiding = this.reportedPartner = false;
     this.chatting = null;
-    const s = new OnlineSession(myName(), code, create, ticket);
+    const s = new OnlineSession(this.quick ? nickname() : playerName(), code, create, ticket);
     s.onChat = (from, to, text) => {
       if (this.session === s) this.chat.receive(from, to, text);
     };
@@ -196,7 +194,7 @@ export class Lobby {
   private drop(): void {
     const s = this.session;
     this.session = null;
-    this.banner.hidden = this.menu.hidden = true;
+    this.banner.hidden = true;
     this.chat.start(null);
     this.chatting = null;
     if (s && s.link !== 'closed') s.leave();
@@ -205,7 +203,7 @@ export class Lobby {
   private changed(s: OnlineSession): void {
     if (s.link === 'closed') {
       this.session = null;
-      this.banner.hidden = this.menu.hidden = true;
+      this.banner.hidden = true;
       this.chat.start(null);
       this.game.endOnline();
       if (s.problem) this.showProblem(s.problem, s.code);
@@ -220,7 +218,7 @@ export class Lobby {
         <button id="online-back" class="ghost-btn">${this.quick ? 'Leave' : 'Cancel'}</button></div>`;
       if (html === this.shown && this.hud.overlayHas('.online')) return;
       const o = this.screen(html);
-      o.querySelector('#online-back')!.addEventListener('click', () => this.toStart());
+      o.querySelector('#online-back')!.addEventListener('click', () => this.leave());
       return;
     }
     if (s.lobby.phase === 'over') s.again(); // everybody has seen the end, so the room can take the next match
@@ -284,7 +282,7 @@ export class Lobby {
     o.querySelectorAll<HTMLElement>('[data-m]').forEach((b) => b.addEventListener('click', () => this.pressed(() => s.set({ mode: b.dataset.m as Mode }))));
     o.querySelectorAll<HTMLElement>('[data-d]').forEach((b) => b.addEventListener('click', () => this.pressed(() => s.set({ difficulty: b.dataset.d as Difficulty }))));
     o.querySelector('#online-start')?.addEventListener('click', () => this.pressed(() => s.start()));
-    o.querySelector('#online-back')!.addEventListener('click', () => this.toStart());
+    o.querySelector('#online-back')!.addEventListener('click', () => this.leave());
     if (focused) o.querySelector<HTMLElement>(focused)?.focus();
   }
 
@@ -313,7 +311,7 @@ export class Lobby {
         location.reload();
       } else this.enter(code);
     });
-    o.querySelector('#online-back')!.addEventListener('click', () => this.toStart());
+    o.querySelector('#online-back')!.addEventListener('click', () => this.leave());
   }
 
   /** Out of this quick match and into the next one. */
@@ -324,8 +322,8 @@ export class Lobby {
     this.finder.start(code);
   }
 
-  /** Out of the room and back to the first screen. */
-  private toStart(): void {
+  /** Out of the room and back to the main menu. */
+  leave(): void {
     this.game.audio?.click();
     const s = this.session;
     this.leftCode = s?.match && s.lobby?.phase === 'match' && s.match.sim.world.winner < 0 ? s.code : '';
@@ -344,7 +342,6 @@ export class Lobby {
 
   private play(match: OnlineMatch): void {
     this.covered = null;
-    this.menu.hidden = true;
     this.hud.hideOverlay();
     match.quick = this.quick;
     this.game.startOnline(match);
@@ -419,34 +416,9 @@ export class Lobby {
     return cleanName(m.sim.names[seat]) || `Player ${seat + 1}`;
   }
 
-  toggleMenu(): void {
-    if (!this.menu.hidden) {
-      this.menu.hidden = true;
-      return;
-    }
-    if (this.hud.overlayHas('.screen-card')) return;
-    this.menu.innerHTML = `
-      <h2>The match keeps running</h2>
-      <div class="screen-actions">
-        <button data-do="back" class="big-btn">Back to the match</button>
-        <button data-do="help" class="ghost-btn">Controls</button>
-        <button data-do="leave" class="ghost-btn">Leave match</button>
-      </div>
-      <p class="small muted">${this.hasPartner() ? 'If you leave, your partner takes over your army.' : 'If you leave, an AI takes over.'} ${this.quick ? 'You can come back from the start screen.' : 'The match link lets you come back.'}</p>`;
-    this.menu.querySelectorAll<HTMLElement>('[data-do]').forEach((b) => b.addEventListener('click', () => {
-      this.menu.hidden = true;
-      if (b.dataset.do === 'leave') return this.toStart();
-      this.game.audio?.click();
-      if (b.dataset.do === 'help') this.hud.showHelp();
-    }));
-    this.menu.hidden = false;
-  }
-
-  /** True when the menu was open. */
-  closeMenu(): boolean {
-    const open = !this.menu.hidden;
-    this.menu.hidden = true;
-    return open;
+  /** What happens to the match when this player leaves it. */
+  leaveNote(): string {
+    return `${this.hasPartner() ? 'Your partner takes over your army.' : 'An AI takes over your army.'} ${this.quick ? 'You can come back from the main menu.' : 'The match link lets you come back.'}`;
   }
 
   /** The seat of the person this player teamed up with, or -1. */
@@ -474,7 +446,6 @@ export class Lobby {
   }
 
   bindEnd(): void {
-    this.closeMenu();
     if (this.quick) this.rateRow();
     document.getElementById('next-btn')?.addEventListener('click', () => {
       this.game.audio?.click();
@@ -482,14 +453,14 @@ export class Lobby {
     });
     document.getElementById('again-btn')?.addEventListener('click', () => {
       const s = this.session;
-      if (!s?.lobby) return this.toStart();
+      if (!s?.lobby) return this.leave();
       this.game.audio?.click();
       this.game.endOnline();
       s.again();
       this.banner.hidden = true;
       this.showLobby(s, s.lobby);
     });
-    document.getElementById('menu-btn')!.addEventListener('click', () => this.toStart());
+    document.getElementById('menu-btn')!.addEventListener('click', () => this.leave());
     document.getElementById('watch-btn')?.addEventListener('click', () => this.hud.hideOverlay());
   }
 
@@ -534,10 +505,8 @@ function takenSeat(p: LobbyPlayer, l: LobbyState, you: number, dot: string): str
   return `<div class="seat taken${p.id === you ? ' me' : ''}${p.online ? '' : ' away'}">${dot}<span class="who"><b>${cleanName(p.name)}</b>${tags ? `<small>${tags}</small>` : ''}</span></div>`;
 }
 
-const myName = (): string => cleanName(stored(() => localStorage.getItem('zc-name')) ?? '');
-
 const nameField = (): string =>
-  `<label class="field"><span>Your name</span><input id="name-field" class="text-field" maxlength="${MAX_NAME}" autocomplete="nickname" spellcheck="false" placeholder="What friends call you" value="${myName()}"></label>`;
+  `<label class="field"><span>Your name</span><input id="name-field" class="text-field" maxlength="${MAX_NAME}" autocomplete="nickname" spellcheck="false" placeholder="What friends call you" value="${typedName()}"></label>`;
 
 /** Takes the match out of the address, so that a refresh does not go back there. */
 function clearAddress(): void {

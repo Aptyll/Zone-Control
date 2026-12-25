@@ -14,6 +14,7 @@ To make accounts possible later:
 
 | Key | What | Size |
 | --- | --- | --- |
+| `zc-profile` | First visit, the name the player typed, and a nickname | Tiny |
 | `zc-matches` | One line per match, newest first, the last 1,000 | About 0.5 KB each |
 | `zc-details-<id>` | Scoreboard, graph and moments, for the last 100 matches | 4 to 10 KB each |
 
@@ -27,3 +28,33 @@ Browsers give a site about 5 MB. When there is no room left, the graphs of the o
 4. The tutorial and test links (`?autostart`, `?bench`) are not saved.
 
 Other code can follow along with `onMatchSaved(fn)`. It runs twice, with the same id, when somebody leaves an online match and comes back to finish it.
+
+## One name
+
+A new player gets a two-word name from our lists ("Calm Otter") at once, so nobody fills in a form before the first match. They can type their own on the profile or when they first play with friends; from then on it is their name everywhere, except in quick match: strangers only ever see the nickname, which comes from the lists, so nobody can greet them with an insult ([matchmaking.md](matchmaking.md)).
+
+## The screens
+
+They sit in the menu frame ([menus.md](menus.md)). Styles: `src/profile/profile.css`.
+
+| Where | What | File |
+| --- | --- | --- |
+| Profile, left | Picture, name, level, a few totals, the last ten matches | `page.ts` |
+| Profile, Matches | The history by day. A row has the result and place, mode and level, the main soldier, the army over the match as a small line, kills, losses and length | `page.ts` |
+| Profile, Statistics | Places, wins against each computer level, soldiers made and killed, personal bests | `page.ts`, numbers in `stats.ts` |
+| Match details | Result, graph with every team, what happened, scoreboard, and the army of any player in the match | `matchPage.ts`, `graph.ts` |
+| Top right of every menu page, Play page, end screen | Picture, name and level; the last match; the graph of the match that just ended | `parts.ts` |
+
+What to keep when changing them:
+
+- **Rows stay simple, details open on a click.** That is the main lesson from critiques of the League of Legends match history ([example](https://medium.com/@christopher_nivera/stat-check-critiquing-league-of-legends-match-history-page-19e72a7832ea)).
+- **Places, not a win percentage.** With four teams an average player wins one match in four. "25%" reads as failure; second places show that somebody is getting better.
+- **The main soldier is the type worth the most minerals to the enemy**, all of them together. Counting heads would say Trooper in nearly every match.
+- **Never color alone.** Wins stand up and defeats hang down in the last ten matches, results are written out, and every line of the graph has its name on the life line below it.
+- **Hidden things stay hidden.** The skill rating of quick match is never shown.
+- **Names in this data can come from other people**: run them through `cleanName`, as `playerNames` does.
+- The graph has one life line per team below it: how long the team lasted, its lost bunkers (empty roofs), its nukes and who went out (crosses). Pointing at the list of moments moves the reading line on the graph.
+
+## Trying it with a full history
+
+`npx tsx tools/sample-profile.ts > profile.json` plays real matches between computers and prints them as a browser would have saved them. `node tools/profile-e2e.cjs <url> [folder for screenshots]` walks through every screen, for a new player and with such a file (`PROFILE=profile.json`).

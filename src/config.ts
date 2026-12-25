@@ -557,6 +557,7 @@ export const TIPS = {
   gap: 2.5, // real seconds without a tip between two tips
   goalAt: 6, // the reminder where the enemies are
   partnerAt: 25,
+  menuAt: 40, // where the settings and the sound are, when nothing else needs saying
   rallyAt: 100,
   /** Suggest saving for a bunker after this many upgrade levels, or later anyway. */
   saveAfterLevels: 3,

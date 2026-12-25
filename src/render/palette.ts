@@ -76,6 +76,9 @@ export function playerLook(mode: Mode): { colors: string[]; names: string[] } {
   return teamColors.value === 'safe' ? { colors: m.safeColors, names: m.safeNames } : m;
 }
 
+/** Seat 0 is called "You" in the config, which is wrong for everybody else in an online match. */
+export const FIRST_SEAT = 'Azure';
+
 let corners: readonly number[] = [0, 1, 2, 3];
 
 /** `inCorner` holds the team that starts in each corner. */

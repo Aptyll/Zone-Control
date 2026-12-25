@@ -19,7 +19,7 @@ const { chromium } = require('playwright');
   const st = () => page.evaluate(() => { const g = window.game; return {
     sel: g.selection.size, selS: g.selStructs.size, builderSel: g.selectionHasBuilder(), mode: g.input.mode.kind, upg: !!g.hud.upgradesOpen,
     paused: g.paused, muted: g.audio.muted, camX: +g.cam.x.toFixed(2), camY: +g.cam.y.toFixed(2), minerals: g.world.players[0].minerals,
-    help: !!document.querySelector('.help'), weapons: g.world.players[0].level('weapons'), armor: g.world.players[0].level('armor'), auto: g.world.players[0].autoBuy.has('armor'),
+    help: !!document.querySelector('.match-card.controls'), weapons: g.world.players[0].level('weapons'), armor: g.world.players[0].level('armor'), auto: g.world.players[0].autoBuy.has('armor'),
     nukes: g.world.players[0].nukes, view: g.hud.card.view(), tick: g.world.tick, builders: g.world.units.filter((u) => u.alive && u.owner === 0 && u.type === 5).length }; });
   const results = [];
   const check = (name, ok, s) => results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : ' ' + JSON.stringify(s)}`);
@@ -60,7 +60,7 @@ const { chromium } = require('playwright');
   s = await press('2');
   s = await press('p'); check('P pauses', s.paused, s); s = await press('p'); check('P resumes', !s.paused, s);
   const mu = (await st()).muted; s = await press('u'); check('U toggles mute', s.muted !== mu, s); await press('u');
-  s = await press('F1'); check('F1 opens help', s.help, s); s = await press('Escape'); check('Esc closes help', !s.help, s);
+  s = await press('F1'); check('F1 shows the controls', s.help && s.paused, s); s = await press('Escape'); check('Esc closes them', !s.help && !s.paused, s);
   s = await press('Escape'); check('Esc pauses when nothing is open', s.paused, s); await press('Escape');
   const a0 = await st(); await page.keyboard.down('ArrowRight'); await page.waitForTimeout(400); await page.keyboard.up('ArrowRight'); s = await st();
   check('Arrow keys pan the camera', s.camX > a0.camX, s);

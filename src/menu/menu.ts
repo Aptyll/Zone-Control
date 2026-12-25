@@ -134,8 +134,8 @@ export class Menu {
     return close;
   }
 
-  /** A tab: starts a new trail. */
-  private go(id: string): void {
+  /** Switches to a tab. Back leads to the first page from there. */
+  go(id: string): void {
     if (!pageOf(id)) return;
     this.trail = id === FIRST ? [{ id, arg: undefined }] : [{ id: FIRST, arg: undefined }, { id, arg: undefined }];
     this.show();
