@@ -23,7 +23,8 @@ export interface TutorialHost {
 
 /** Something to point at: a spot in the world, or a HUD element by CSS selector. */
 export type Anchor =
-  | { kind: 'point'; x: number; y: number; r: number; tone: 'go' | 'enemy' | 'danger'; label?: string }
+  /** `below`: the label goes underneath, because something else stands above the spot. */
+  | { kind: 'point'; x: number; y: number; r: number; tone: 'go' | 'enemy' | 'danger'; label?: string; below?: boolean }
   | { kind: 'zone'; x: number; y: number; half: number; label?: string }
   | { kind: 'hud'; selector: string };
 
@@ -37,6 +38,8 @@ export interface TutorialMemory {
   lostToNuke: number;
   mineralsAtFight: number;
   lookFrom: { x: number; y: number };
+  /** The partner's squad is on its way to the training bunker, and then attacks it. */
+  partnerCalled: boolean;
   partnerSent: boolean;
   squads: number;
   /** Until when to say that the training bunker is still locked, in tutorial seconds. */
@@ -83,7 +86,7 @@ export class TutorialDirector {
   private seen = new Set<string>();
   readonly mem: TutorialMemory = {
     crystal: -1, nukeAt: null, nukeMissed: false, nukeKills: 0, blastTick: -1, lostToNuke: 0, mineralsAtFight: 0,
-    lookFrom: { x: 0, y: 0 }, partnerSent: false, squads: 0, lockedUntil: 0,
+    lookFrom: { x: 0, y: 0 }, partnerCalled: false, partnerSent: false, squads: 0, lockedUntil: 0,
   };
   readonly log: StepLog[] = [];
   private started = false;
@@ -139,6 +142,9 @@ export class TutorialDirector {
         break;
       case 'structDeath':
         if (!this.world.allied(ev.owner, me)) this.seen.add('enemyStructDeath');
+        break;
+      case 'signal':
+        if (ev.from === me && ev.kind === 'attack' && ev.struct === this.tw.enemyBunker) this.seen.add('called');
         break;
     }
   }

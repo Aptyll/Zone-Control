@@ -19,9 +19,9 @@ function mouseIcon(side: 'left' | 'right'): string {
     <rect x="1.75" y="1.75" width="12.5" height="18.5" rx="6.25"/><path d="M8 1.75V9.5M1.75 9.5H14.25"/></svg></span>`;
 }
 
-/** Turns step text tokens into keycaps and mouse pictures: {1} {A} {LMB} {RMB}. */
+/** Turns step text tokens into keycaps and mouse pictures: {1} {A} {Alt} {LMB} {RMB}. */
 export function renderTokens(text: string): string {
-  return text.replace(/\{([A-Z0-9]+)\}/g, (_m, k: string) => {
+  return text.replace(/\{(\w+)\}/g, (_m, k: string) => {
     if (k === 'LMB') return mouseIcon('left');
     if (k === 'RMB') return mouseIcon('right');
     return `<kbd class="tut-key">${lessonKey(k)}</kbd>`;
@@ -157,7 +157,7 @@ export class TutorialUi {
         <div class="tut-badge">Training complete</div>
         <h2>${d.log[d.log.length - 1]?.skipped ? "You're ready, commander." : 'Your team wins!'}</h2>
         <div class="tut-recap">${RECAP.map(([key, pic, label]) => `<div>${renderTokens(key)}${icon(pic)}<span>${label}</span></div>`).join('')}</div>
-        <p class="tut-goal">In a real match three pairs wait in the other corners. Their bunkers hold out much longer than this one, so bring everyone, and your partner.</p>
+        <p class="tut-goal">In a real match three pairs wait in the other corners, and their bunkers last much longer. Bring everyone, and <span>call your partner: ${renderTokens('{Alt} {LMB}')}</span></p>
         ${skipped ? `<p class="tut-muted">You skipped ${skipped} step${skipped > 1 ? 's' : ''}. You can replay the tutorial from the start screen.</p>` : ''}
         <div class="tut-actions">
           <button class="tut-btn primary" type="button" data-act="play">Play a real match</button>

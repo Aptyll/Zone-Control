@@ -80,7 +80,7 @@ Rules for tips:
 
 **Rebuilt 2026-12-24** in three short chapters on the real 2v2v2v2 layout. The first version was a list of key presses: it never showed the goal at the start, only mentioned the camera on the last card, and had no partner.
 
-**Shape.** One guided match, about 3 minutes (a script finishes in just over one). The player keeps their normal corner and starts with 8 Troopers. The partner's bunker stands next door and stays quiet until the last step. One training opponent (Crimson) has a bunker that never makes soldiers on its own; everybody else is removed. No AI runs; every enemy and partner soldier is placed by a step.
+**Shape.** One guided match, about 3 minutes (a script finishes in just over one). The player keeps their normal corner and starts with 8 Troopers. The partner's bunker stands next door and stays quiet until the player calls for help. One training opponent (Crimson) has a bunker that never makes soldiers on its own; everybody else is removed. No AI runs; every enemy and partner soldier is placed by a step.
 
 | Chapter | Step | Advances when | Script |
 | --- | --- | --- | --- |
@@ -95,7 +95,8 @@ Rules for tips:
 | | Second bunker: 3, Z, click the glowing square | Placed, or the Builder is walking there | A row shows Troopers to Snipers, edge to center. Minerals are kept at the bunker price, so nobody can spend them and get stuck |
 | | Press 2, right-click a meeting point | A rally order | |
 | Win together | Nuke the squad: 3, N, click | The squad is hit | The nuke only exists from this step on. A miss gives another one; a squad that the army kills first comes back |
-| | Attack the last bunker with your partner: 1 (everyone, also the new soldiers), A, click beside it | Bunker destroyed | 14 partner soldiers attack when the player does. The bunker has 6,000 health; the finish card says that real ones last much longer |
+| | Call your partner: Alt and a click on the enemy bunker | A signal on that bunker | 14 partner soldiers stand beside their bunker. They answer in words, as in a match, and come. After 9 s, or after a click without Alt, a line names the button above the minimap as well, because some Linux desktops keep Alt and a click for themselves |
+| | Attack the last bunker together: 1 (everyone, also the new soldiers), A, click beside it | Bunker destroyed | The partner attacks when the player does. The bunker has 6,000 health; the finish card says that real ones last much longer |
 
 The finish card shows the six key combinations as pictures and offers "Play a real match" (on Easy) or "Main menu".
 

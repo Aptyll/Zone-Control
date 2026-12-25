@@ -111,7 +111,7 @@ StarCraft II's pings, with its keys, for the team modes. Nothing of this is ther
 | Alt+G, or a badge above the minimap | The next left-click gives the signal |
 | A click on a badge at the edge of the screen | The camera goes to that signal |
 
-A signal is a `Command`, so it reaches the partner and the computer players in every browser at the same step ([online.md](online.md)). A click beside a building means the building, but only one the team has seen, so a signal never gives away what the fog hides. At most four in eight seconds (`SIGNAL` in `src/config.ts`). Muting a player in the chat also hides their signals. What a computer partner does with one: [ai.md](ai.md#a-persons-partner). Code: `src/team/`.
+A signal is a `Command`, so it reaches the partner and the computer players in every browser at the same step ([online.md](online.md)). A click beside a building means the building, but only one the team has seen, so a signal never gives away what the fog hides. At most four in eight seconds (`SIGNAL` in `src/config.ts`). Muting a player in the chat also hides their signals. The tutorial has a lesson about them, and a tip repeats it when the first enemy bunker is found. On a Mac the texts say Option, the name on that key (`ALT` in `src/settings/keys.ts`). What a computer partner does with one: [ai.md](ai.md#a-persons-partner). Code: `src/team/`.
 
 ## Sharing control
 

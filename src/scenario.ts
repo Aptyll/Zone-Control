@@ -13,6 +13,8 @@ export interface Scenario {
   readonly mode: Mode;
   /** Hide the built-in tip bar while this scenario runs. */
   readonly hidesTips?: boolean;
+  /** The player can signal a partner now. Without it, a scenario has no signals and no buttons for them. */
+  readonly signals?: boolean;
   /** Called right after the world is created, before the first step. */
   setupWorld?(world: World): void;
   /** Called after each simulation step, once that step's events have been handled. */

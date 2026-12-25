@@ -1,5 +1,5 @@
 import { COACH, CRYSTALS, NUKE, ST, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TIPS, TRADE, UPGRADES, UT, type StructType } from '../config';
-import { buildKey } from '../settings/keys';
+import { ALT, buildKey } from '../settings/keys';
 import type { SimEvent } from '../sim/entities';
 import type { World } from '../sim/world';
 import { FightWatch } from './coach';
@@ -137,7 +137,7 @@ export const TIP_LIST: TipDef[] = [
     ready: (c) => c.w.partners(c.me).some((p) => p.alive) && army(c) >= c.w.players[c.me].supplyCap * TIPS.gatherBelow
       && c.w.structures.some((s) => s.alive && s.type === ST.Bunker && !c.w.allied(s.owner, c.me) && c.w.structVisibilityFor(c.me, s) > 0),
     done: (c) => c.did('signal'),
-    text: (c) => `You found an enemy bunker. Hold <kbd>Alt</kbd> and click it to call <b>${c.host.name(c.w.partners(c.me)[0].id)}</b> there, then attack it together.`,
+    text: (c) => `You found an enemy bunker. Hold <kbd>${ALT}</kbd> and click it to call <b>${c.host.name(c.w.partners(c.me)[0].id)}</b> there, then attack it together.`,
   },
   {
     id: 'stuck', seconds: 20, label: 'Try another plan',
