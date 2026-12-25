@@ -51,7 +51,7 @@ export class KeysPage {
       const wait = this.waiting === a.id;
       return `<button type="button" class="key-row${wait ? ' waiting' : ''}${now !== a.key ? ' changed' : ''}" data-action="${a.id}"><span>${a.label}</span>${wait ? '<em>Press a key</em>' : `<kbd>${keyLabel(now)}</kbd>`}</button>`;
     };
-    this.host.innerHTML = `<p class="key-note" role="status">${this.note || 'Click a command, then press the key you want. <kbd>Esc</kbd> always cancels or pauses.'}</p>
+    this.host.innerHTML = `<p class="key-note" role="status">${this.note || 'Click a command, then press the key you want. <kbd>Esc</kbd> always cancels or opens the menu.'}</p>
       ${groups.map((g) => `<h3>${g}</h3><div class="key-grid">${ACTIONS.filter((a) => a.group === g).map(button).join('')}</div>`).join('')}`;
     if (focus) this.host.querySelector<HTMLElement>(`[data-action="${focus}"]`)?.focus({ preventScroll: true });
   }

@@ -28,10 +28,11 @@ addPage({
         <div class="ring-strip"><span>Edge of the map</span>${rings}<span>Center: strongest</span></div>
         <label class="tips-toggle"><input type="checkbox" id="tips-box" ${tips.value ? 'checked' : ''}> Show tips during a match</label>
       </section>
-      <section class="plate"></section></div>`;
+      <section class="plate"><div></div><button id="change-keys" class="ghost-btn">Change keys</button></section></div>`;
     game.hud!.fillIcons(host);
     host.querySelector('#tut-btn')!.addEventListener('click', () => startTutorial(game));
     host.querySelector('#tips-box')!.addEventListener('change', (e) => tips.set((e.target as HTMLInputElement).checked));
-    return mountControls(host.querySelector('.page-col > :last-child')!);
+    host.querySelector('#change-keys')!.addEventListener('click', () => game.hud!.settings.open('keys'));
+    return mountControls(host.querySelector('.page-col > :last-child > div')!);
   },
 });

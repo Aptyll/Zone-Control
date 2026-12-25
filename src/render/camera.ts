@@ -28,6 +28,8 @@ export class Camera {
   h = 600;
   /** Pixels at the bottom of the viewport that the console covers. */
   covered = 0;
+  /** Pixels at the left that the settings cover. The picture moves over for them, see `viewOffset`. */
+  aside = 0;
   /**
    * Vertical screen scale of the ground plane. 1 is straight top-down (Canvas 2D).
    * A tilted orthographic view sets this to sin(pitch), so every screen-to-world

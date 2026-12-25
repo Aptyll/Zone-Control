@@ -135,6 +135,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-25: The settings are a drawer on the left with the match or the camp in view beside it, so a change can be seen while choosing. Interface size and health bars show their options as small pictures, and every changed setting has a button that takes it back. See [design/settings.md](design/settings.md). (Menus thread.)
 - 2026-12-25: Selected buildings show their real picture, a bunker with the sign of its soldiers on the roof, instead of flat icons or a soldier's face. Many buildings go into two rows in small windows (Noah: "Improve the unit display and stat display").
 - 2026-12-25: The list of controls is a picture of the player's own keyboard and mouse. It shows what the keys do with soldiers, bunkers, the Builder or the upgrades selected, and pressed keys light up in it. See [design/menus.md](design/menus.md#the-picture-of-the-controls). (Menus thread.)
 - 2026-12-25: The last card of the tutorial shows the player's first medal, half above its edge. It is the first thing a new player finishes, so it should feel like something. (Profile thread.)

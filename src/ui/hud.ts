@@ -126,8 +126,14 @@ export class Hud {
     this.board = new Scoreboard(this.g, r, (i) => this.playerName(i));
     this.team = new TeamHud(this.g, r);
     this.settings = new SettingsScreen(r, {
-      onOpen: () => this.tooltip.hide(),
-      onClose: () => this.match.refresh(),
+      onOpen: () => {
+        this.tooltip.hide();
+        this.menu.aside(true);
+      },
+      onClose: () => {
+        this.menu.aside(false);
+        this.match.refresh();
+      },
     }, customRows(this.g));
     onKeysChange(() => {
       this.selection.reset();
@@ -160,7 +166,7 @@ export class Hud {
       }
     });
     this.lobby = new Lobby(this.g, this, r);
-    this.menu = new Menu(this.g, r, () => this.settings.open());
+    this.menu = new Menu(this.g, r, this.settings);
     this.match = new MatchMenu(this.g, r, () => {
       forgetTips();
       tipsSetting.set(true);
@@ -561,10 +567,18 @@ export class Hud {
     this.selection.update();
   }
 
+  /** What the player looked at in a match stays in view beside the settings. Closing them puts it back where it was. */
+  private makeRoom(dt: number): void {
+    const { cam, playing } = this.g;
+    const to = playing ? this.settings.covers() : 0;
+    cam.aside = Math.abs(to - cam.aside) < 1 ? to : cam.aside + (to - cam.aside) * (1 - Math.exp(-dt / 0.05));
+  }
+
   // ------------------------------------------------------------------ per-frame update
 
   update(dt: number): void {
     this.menu.update();
+    this.makeRoom(dt);
     if (!this.g.playing) return;
     this.marks.update();
     this.acc += dt;

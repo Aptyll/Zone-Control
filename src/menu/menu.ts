@@ -3,6 +3,7 @@ import { BRAND } from '../brand';
 import type { Game } from '../game';
 import { keyFor, keyLabel } from '../settings/keys';
 import { soundOn } from '../settings/list';
+import type { SettingsScreen } from '../settings/screen';
 import { icon } from '../ui/icons';
 import './list';
 import { hasParts, mountParts, pageOf, tabs } from './pages';
@@ -26,7 +27,7 @@ export class Menu {
   private stopPage = (): void => {};
   private stopPlayer = (): void => {};
 
-  constructor(private readonly game: Game, private readonly hud: HTMLElement, openSettings: () => void) {
+  constructor(private readonly game: Game, private readonly hud: HTMLElement, settings: SettingsScreen) {
     this.el.id = 'menu';
     this.el.classList.toggle('flat', game.view.name !== 'three');
     this.el.hidden = true;
@@ -43,7 +44,7 @@ export class Menu {
     this.nav = this.el.querySelector('nav')!;
     this.player = this.el.querySelector('.menu-player')!;
     this.el.querySelector('.menu-back')!.addEventListener('click', () => this.back());
-    this.el.querySelector('#menu-settings')!.addEventListener('click', openSettings);
+    this.el.querySelector('#menu-settings')!.addEventListener('click', () => (settings.isOpen ? settings.close() : settings.open()));
     const sound = this.el.querySelector<HTMLElement>('#menu-sound')!;
     sound.addEventListener('click', () => game.audio?.toggleMute());
     soundOn.watch((on) => {
@@ -52,8 +53,10 @@ export class Menu {
       sound.dataset.tip = `${on ? 'Sound off' : 'Sound on'} (${keyLabel(keyFor('mute'))})`;
     });
     this.el.querySelector('header')!.addEventListener('click', (e) => {
-      const id = (e.target as HTMLElement).closest<HTMLElement>('[data-page]')?.dataset.page;
-      if (id) this.go(id);
+      const id = (e.target as HTMLElement).closest<HTMLElement>('button[data-page]')?.dataset.page;
+      if (!id) return;
+      settings.close();
+      this.go(id);
     });
     this.el.addEventListener('click', (e) => {
       if ((e.target as HTMLElement).closest('button')) game.audio?.click();
@@ -102,6 +105,13 @@ export class Menu {
     this.stopPage = this.stopPlayer = () => {};
     this.staged = '';
     this.el.hidden = true;
+  }
+
+  /** Leaves only the top bar, for the settings: they lie beside the scene behind the menu, so changes can be seen in it. */
+  aside(on: boolean): void {
+    this.el.classList.toggle('aside', on);
+    for (const e of this.el.querySelectorAll<HTMLElement>(':scope > .menu-title, :scope > main')) e.inert = on;
+    this.el.querySelector('#menu-settings')!.setAttribute('aria-pressed', String(on));
   }
 
   /** Draws the marks on the tabs and the player's corner again. */
