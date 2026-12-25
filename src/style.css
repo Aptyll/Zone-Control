@@ -166,6 +166,7 @@ i.gem { width: 7px; height: 7px; margin: 0 5px 1px 0; vertical-align: middle; }
   background: linear-gradient(90deg, var(--plate) 45%, transparent), repeating-linear-gradient(90deg, #272c32 0 1px, transparent 1px 38px), repeating-linear-gradient(#272c32 0 1px, transparent 1px 38px), var(--plate);
 }
 #sel-badges { position: absolute; left: 16px; bottom: 10px; display: flex; gap: 5px; }
+#sel-body:has(.portrait) ~ #sel-badges { left: 124px; }
 .badge { padding: 1px 8px; border-radius: 3px; font-size: 14px; color: var(--muted); background: var(--key); }
 .badge b { color: #fff; }
 #sel-title { font: 700 17px var(--font); color: #fff; margin-bottom: 9px; }
