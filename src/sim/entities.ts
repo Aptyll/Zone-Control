@@ -243,8 +243,28 @@ export class Player {
   }
 }
 
+/** What a player can tell the partner: look here, attack here, defend here, I am on my way there, I am pulling back. */
+export const SIGNALS = ['look', 'attack', 'defend', 'going', 'retreat'] as const;
+export type SignalKind = (typeof SIGNALS)[number];
+
+/** A signal as the match remembers it. Computer partners act on these. */
+export interface Signal {
+  id: number;
+  from: number;
+  kind: SignalKind;
+  x: number;
+  y: number;
+  /** The building it points at, or -1. */
+  struct: number;
+  tick: number;
+}
+
 /** Events emitted by the simulation for rendering, audio, and UI (never read back by the sim). */
 export type SimEvent =
+  /** For the partners of `from` only. */
+  | ({ t: 'signal' } & Signal)
+  /** A computer player tells its partner why it does not come yet, or that it is pulling back as asked. */
+  | { t: 'say'; from: number; line: 'gathering' | 'busy' | 'pullingBack' }
   | { t: 'shot'; owner: number; type: UnitType; x: number; y: number; tx: number; ty: number; unit: number }
   | { t: 'siege'; owner: number; unit: number; x: number; y: number; deploy: boolean }
   /** `sx`, `sy`: where the shot came from. `target`: the unit or, with `struct`, the building it was aimed at, or -1. `turret`: a sentry turret fired it. */

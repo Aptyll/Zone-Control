@@ -49,6 +49,7 @@ Built in `src/menu/` ([menus.md](menus.md)).
 | Your one nuke | A big enemy crowd is in sight, away from the player's own army | A nuke lands |
 | Army full | Supply is at the cap | Soldiers fall again |
 | Your partner | Team mode, 0:25 | After 14 s |
+| Call your partner (`signal`) | The team has seen an enemy bunker and the army is big enough | A signal is given |
 | Crystal | One is in sight; it flashes on the minimap | One is collected |
 | New soldiers are not in your group (`again`) | 12 or more were left out of the selection | The army is selected again |
 | Rally | 1:40 (not after the tutorial) | A rally point is set |

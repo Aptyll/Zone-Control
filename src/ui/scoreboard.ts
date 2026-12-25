@@ -39,7 +39,7 @@ export class Scoreboard {
   private root: HTMLElement;
   private list: HTMLElement;
   private toggleBtn: HTMLButtonElement;
-  private open = savedValue('scoreboardOpen') !== false;
+  open = savedValue('scoreboardOpen') !== false;
   private html = '';
 
   constructor(private g: Game, parent: HTMLElement, private name: (player: number) => string) {
