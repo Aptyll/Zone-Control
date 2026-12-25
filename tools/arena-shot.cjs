@@ -98,6 +98,10 @@ const SCENES = {
   orders: `const e=bunker(1,4,6), m=bunker(0,2,6); const a=army(0,9,[0,1,2],82,172,0); run(8); look(90,162,+(t||17)); const act={
     8:()=>{ a.forEach(i=>g.selection.add(i)); }, 20:()=>g.commandSmart(92,176,false), 42:()=>g.commandSmart(e.x,e.y,false),
     64:()=>{ g.selection.clear(); g.selStructs.add(m.id); g.onEvent({t:'upgrade',owner:0,id:'weapons',level:1}); } }; Object.assign(cue,act);`,
+  // the selection green: rings, queued orders with Shift down, an order's mark and a rally line (with HUD=1 on the minimap too)
+  marks: `const m=bunker(0,2,6); alone(); const a=army(0,14,[0,1,2,3],74,168,0); run(4); a.forEach(i=>g.selection.add(i)); g.commandSmart(98,168,false); g.commandSmart(104,158,false,true); g.commandSmart(92,152,false,true); g.selStructs.add(m.id); m.rallyX=80; m.rallyY=180; g.input.shift=true; run(2); look(86,166,+(t||21));`,
+  // a building that waits for its place
+  place: `w.players[0].minerals=2000; bunker(0,2,6); g.selectBuilders(); run(4); g.input.setMode({kind:'build',struct:1}); g.input.overBoard=true; g.input.mouseWorld=()=>[90,166]; look(86,166,+(t||21));`,
   // with HUD=1: the four faces of the bottom console
   army: `army(0,30,[0,1,2],55,170,0); run(5); g.selectArmy(); look(50,170,14); run(12);`,
   builder: `w.players[0].minerals=1200; g.selectBuilders(); run(12);`,
