@@ -10,7 +10,7 @@
 .chat-log-slab { --tl: var(--cut); --tr: var(--cut); }
 .chat-log-slab:has(> :empty) { display: none; }
 
-.chat-line { flex: none; color: #fff; overflow-wrap: anywhere; text-shadow: 0 0 2px #000, 0 1px 3px #000; transition: opacity 0.6s; animation: fadeIn var(--arrive); }
+.chat-line { flex: none; color: #fff; overflow-wrap: anywhere; text-shadow: var(--legible); transition: opacity 0.6s; animation: fadeIn var(--arrive); }
 .chat-line.old { opacity: 0; }
 #chat.open .chat-line { opacity: 1; }
 .chat-line.note { color: #aeb8c2; }

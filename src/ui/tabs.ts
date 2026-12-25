@@ -27,8 +27,10 @@ const ALL: readonly string[] = [...GROUPS.map((group) => group.id), ...OWN_GROUP
 /** Whether an idle Builder is worth a call: there is money for something big. */
 export const worthBuilding = (p: Player): boolean => p.minerals >= STRUCT_STATS[ST.Bunker].cost;
 
-/** What a tab says besides its name. */
+/** What a tab says. */
 interface Look {
+  /** If it is another than usual: a single one has no plural. */
+  name?: string;
   count?: string;
   /** Not there yet, like a bunker under construction. */
   more?: string;
@@ -78,6 +80,7 @@ export class GroupTabs {
     const looks = this.looks();
     const open = this.open();
     const keys = GROUPS.map(({ id }) => keyLabel(keyFor(id)));
+    this.tabs.forEach((e, i) => text(e.querySelector('.name'), looks[i].name ?? GROUPS[i].name));
     this.tabs.forEach((e, i) => this.fill(e, looks[i], keys[i], open === GROUPS[i].id, `<b>${GROUPS[i].name}</b> (${keys[i]})<br>${GROUPS[i].tip}`));
     this.shown = looks[4].mood === 'none' ? 4 : 5;
     this.root.parentElement!.style.setProperty('--tabs', String(this.shown));
@@ -172,19 +175,20 @@ export class GroupTabs {
       count: String(count), line: count && hp / max < HURT ? { share: hp / max } : undefined,
       mood: hit ? 'alarm' : count ? undefined : 'none', why: hit ? UNSEEN : '',
     }));
+    if (guns.count === '1') guns.name = 'Howitzer';
 
     const posts = w.structures.filter((s) => s.alive && s.type === ST.Bunker && g.mine(s.owner));
     const built = posts.filter((s) => s.built);
     const weakest = Math.min(1, ...built.map((s) => s.hp / s.maxHp));
     const hit = posts.some(alarm);
     const bunkers: Look = {
-      count: String(built.length), more: posts.length > built.length ? `+${posts.length - built.length}` : '',
+      name: posts.length === 1 ? 'Bunker' : undefined, count: String(built.length), more: posts.length > built.length ? `+${posts.length - built.length}` : '',
       line: weakest < HURT ? { share: weakest } : undefined, mood: hit ? 'alarm' : undefined, why: hit ? UNSEEN : '',
     };
 
     const builder: Look = {};
     const back = w.builderRespawns.find((r) => g.mine(r.owner));
-    if (builders > 1) builder.count = String(builders);
+    if (builders > 1) Object.assign(builder, { count: String(builders), name: 'Builders' });
     else if (!builders && back) builder.count = `${Math.ceil((back.tick - w.tick) / SIM_HZ)}s`;
     else if (idle) builder.count = 'Idle';
     else if (work >= 0) builder.count = `${Math.floor(work * 100)}%`;
