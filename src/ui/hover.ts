@@ -114,7 +114,7 @@ export class HoverCard {
     const card = describeAt(g, x, y);
     if (!card?.id || card === this.shown) return card;
     if (card.html === this.shown?.html) return card; // read it to the end
-    if (timesRead(card.id) >= TIPS.cardReads) return null;
+    if (timesRead(card.id) >= TIPS.reads) return null;
     // nobody reads during a fight, and the card would hide it
     const fight = g.world.units.some((u) => u.alive && !g.world.allied(u.owner, g.human) && g.unitDrawn(u.id) && g.onScreen(u.x, u.y));
     return fight ? null : card;

@@ -928,7 +928,9 @@ export const TIPS = {
   nukeRadius: 5 * U,
   hoverDelay: 0.6, // real seconds the mouse rests before a floor tile or a unit explains itself
   cardRead: 1.5, // a card that stays this long counts as read
-  cardReads: 3, // after that many times it does not come back, until somebody asks for the tips again
+  /** An explanation that was read this many times is known, whether the player follows it or not: it does not come back until somebody asks for the tips again. */
+  reads: 3,
+  tries: 2, // a tip that stops being true before anybody could read it comes back this often in a match, and then lets it be
   symbolRadius: 7, // how close to the middle of a tile the mouse has to be, in world units
   pingEvery: 1.2, // real seconds between two flashes on the minimap...
   pingFor: 9, // ...for this long
@@ -964,7 +966,7 @@ export const COACH = {
   bunkerRadius: 22,
   gathered: 0.4, // when never more than this share of the player's soldiers was there at once, they came one after another
   fullShare: 0.8, // soldiers at the fight, against the supply limit: more than this counts as a full army
-  quietSeconds: 40,
+  quietSeconds: 75, // after an explanation there is none for this long, about the time an army takes to come back
   sayTimes: 2, // the same cause is named this often in a match at most
   stuckAfter: 2, // this many armies gone without an enemy bunker falling, and the tips suggest a different plan
   wipeShare: 0.7, // an army that lost this much is gone, also when it took as many enemies with it

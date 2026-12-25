@@ -3,7 +3,7 @@ import { AI, AI_PARTNER, MAP, SIGNAL, SIM_HZ, ST, UT } from '../src/config';
 import { AIController } from '../src/sim/ai';
 import { Order, type SignalKind, type SimEvent } from '../src/sim/entities';
 import { World } from '../src/sim/world';
-import { SignalMarks } from '../src/team/signals';
+import { SignalMarks, together, wayClear } from '../src/team/signals';
 
 const C = MAP.size / 2;
 /** The first player is a person, everyone else a computer. */
@@ -410,6 +410,21 @@ describe('signals on screen', () => {
     m.add(at(0, 'attack', 53, 50), 0, 'You');
     m.add(at(1, 'defend', 53, 50), 0, 'Aqua');
     expect(m.list.map((s) => [s.from, s.kind])).toEqual([[0, 'attack'], [1, 'defend']]);
+  });
+
+  it('share one badge when they are about the same place, and the newest one gives it its sign', () => {
+    const [far, mine, partners] = [{ x: 300, y: 80 }, { x: 100, y: 80 }, { x: 110, y: 90 }];
+    expect(together([far, mine, partners], 46)).toEqual([[mine, partners], [far]]);
+    expect(together([mine, partners, far], 10)).toEqual([[far], [partners], [mine]]);
+  });
+
+  it('keep their words apart, however many there are', () => {
+    const at = (left: number, top: number) => ({ left, right: left + 100, top, bottom: top + 20 });
+    expect(wayClear(at(0, 50), [], -1)).toBe(0);
+    expect(wayClear(at(0, 50), [at(120, 50), at(0, 70)], -1)).toBe(0); // beside it and right below it
+    expect(wayClear(at(0, 50), [at(40, 45)], -1)).toBe(-25);
+    expect(wayClear(at(0, 50), [at(40, 45)], 1)).toBe(15);
+    expect(wayClear(at(0, 50), [at(40, 26), at(80, 45)], -1)).toBe(-44); // the first step up runs into the next one
   });
 
   it('can be clicked at the edge of the screen', () => {

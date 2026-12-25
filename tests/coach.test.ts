@@ -220,7 +220,7 @@ describe('why a fight was lost', () => {
     for (let i = 0; i < COACH.sayTimes + 2; i++) {
       charge(w, squad(w, 0, 16, X, Y), FAR, Y);
       charge(w, squad(w, 2, 30, FAR, Y), X, Y);
-      said.push(...watch(w, 40, f));
+      said.push(...watch(w, COACH.quietSeconds, f));
       for (const u of w.units) if (u.alive) w.killUnit(u, -1);
     }
     expect(said.length).toBe(COACH.sayTimes);

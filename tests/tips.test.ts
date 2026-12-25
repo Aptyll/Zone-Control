@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { CONTROLS, GARRISON, MODES, NUKE, SIM_HZ, ST, STRUCT_STATS, TIPS, TRADE, UPGRADES, UT } from '../src/config';
 import type { Unit } from '../src/sim/entities';
 import { World } from '../src/sim/world';
 import { withKeys } from '../src/settings/keys';
 import { matchLesson } from '../src/ui/coach';
-import { nextKey, TIP_LIST, TipEngine } from '../src/ui/tips';
+import { forgetRead } from '../src/ui/learned';
+import { nextKey, TIP_LIST, TipEngine, type TipDef } from '../src/ui/tips';
 
 const name = (p: number) => MODES.teams.names[p];
 const make = () => new World({ seed: 3, humanPlayer: true, mode: 'teams' });
@@ -14,6 +15,7 @@ const squad = (w: World, owner: number, n: number, x: number, y: number, type: 0
 const see = (w: World) => w.fog.update(w.units, w.unitHigh, w.structures, w.players.map((p) => p.alive));
 
 describe('tips', () => {
+  beforeEach(forgetRead); // somebody new
   const engine = (skipBasics = false) => new TipEngine({ human: 0, name, selected: () => 0 }, skipBasics);
   const pass = (t: TipEngine, w: World, seconds: number) => { for (let i = 0; i < seconds * 10; i++) t.update(0.1, w); };
 
@@ -87,6 +89,50 @@ describe('tips', () => {
     hit();
     pass(t, w, 0.2);
     expect(t.current?.def.id).toBe('attacked');
+  });
+
+  /** Plays matches with nothing but this tip, whose words take a moment to read. Counts how often it comes in each. */
+  const plays = (matches: number, tip: Partial<TipDef>, during: (t: TipEngine, w: World) => void) => Array.from({ length: matches }, () => {
+    const w = make();
+    const t = new TipEngine({ human: 0, name, selected: () => 0 }, false, [{ id: 'x', about: { sign: 'attack' }, seconds: 20, text: () => 'Read me.', ready: () => true, done: () => false, ...tip }]);
+    let came = 0;
+    let before: unknown = null;
+    const update = t.update.bind(t);
+    t.update = (...now) => { update(...now); if (t.current && t.current !== before) came++; before = t.current; };
+    during(t, w);
+    return came;
+  });
+
+  it('comes once per match, and only in the first few, when nobody follows it', () => {
+    expect(plays(TIPS.reads + 2, {}, (t, w) => pass(t, w, 60))).toEqual([...Array(TIPS.reads).fill(1), 0, 0]);
+  });
+
+  it('never comes again once it was followed or closed', () => {
+    expect(plays(2, { done: (c) => c.did('that') }, (t, w) => { pass(t, w, 1); t.onAction('that'); pass(t, w, 30); })).toEqual([1, 0]);
+    forgetRead();
+    expect(plays(2, {}, (t, w) => { pass(t, w, 1); t.dismiss(); pass(t, w, 30); })).toEqual([1, 0]);
+  });
+
+  it('does not flicker while it is true only now and then', () => {
+    let on = true;
+    const blink = (seconds: number) => (t: TipEngine, w: World) => { for (let i = 0; i < 20; i++) { on = i % 2 === 0; pass(t, w, on ? seconds : TIPS.gap + 1); } };
+    expect(plays(1, { ready: () => on, still: () => on }, blink(1))).toEqual([TIPS.tries]); // too short to read it
+    forgetRead();
+    expect(plays(1, { ready: () => on, still: () => on }, blink(10))).toEqual([1]); // read the first time
+  });
+
+  it('explains the same kind of lost fight a few times and then no more', () => {
+    const w = make();
+    const loss = { why: 'few', text: '<strong>You lost 20 soldiers</strong> There were more of them.', by: null };
+    const said = Array.from({ length: TIPS.reads + 1 }, () => {
+      const t = engine(true);
+      (t as unknown as { fights: { update(): unknown } }).fights.update = () => loss;
+      pass(t, w, 0.2);
+      const id = t.current?.def.id;
+      pass(t, w, 15);
+      return id === 'loss';
+    });
+    expect(said).toEqual([...Array(TIPS.reads).fill(true), false]);
   });
 
   it('takes back a tip that is no longer true, and says it again when it is', () => {
