@@ -6,9 +6,10 @@ const { spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { pickScenes, record } = require('./audio-record.cjs');
+const gameUrl = require('./game-url.cjs');
 
 const out = process.argv[2] || 'audio-out';
-const url = process.argv[4] || 'http://localhost:5173/';
+const url = gameUrl(process.argv[4]);
 const only = pickScenes(process.argv[3]);
 
 (async () => {

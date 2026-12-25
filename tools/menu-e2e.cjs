@@ -2,8 +2,9 @@
 // Usage: NODE_PATH=$(npm root -g) node tools/menu-e2e.cjs [url] [screenshotDir]   (env: W, H, RENDERER=2d)
 // Needs the dev server, because it adds a page of its own the way another module would.
 const { chromium } = require('playwright');
+const gameUrl = require('./game-url.cjs');
 (async () => {
-  const url = process.argv[2] || 'http://localhost:5173/';
+  const url = gameUrl(process.argv[2]);
   const dir = process.argv[3];
   const { W = 1440, H = 900, RENDERER = '2d' } = process.env;
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });

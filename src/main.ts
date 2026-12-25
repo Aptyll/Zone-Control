@@ -11,7 +11,8 @@ import { showBench } from './perf/bench';
 import { startMilestones } from './profile/reached';
 import { MatchRecorder } from './profile/recorder';
 import { watchErrors } from './report';
-import { showDeviceNotes } from './ui/deviceNotes';
+import { startTutorial } from './tutorial';
+import { deviceProblem, showDeviceNotes } from './ui/deviceNotes';
 import { Hud } from './ui/hud';
 import { LoadingScreen } from './ui/loading';
 import { PerfPanel } from './ui/perfPanel';
@@ -39,12 +40,21 @@ startCollection();
 game.dress();
 onCollectionChange(() => game!.dress());
 game.start();
+// The landing page's buttons for someone new: straight into the tutorial, or on to choosing a match. Reloading later opens the menu.
+const asked = ['tutorial', 'choose'].find((p) => params.has(p));
+if (asked) {
+  params.delete(asked);
+  history.replaceState(null, '', location.pathname + (params.toString() && `?${params}`));
+}
 if (params.has('bench')) {
   showBench(game);
 } else if (params.has('autostart')) {
   game.restart({ difficulty: (params.get('autostart') as 'easy' | 'normal' | 'hard') || 'normal' });
+} else if (asked === 'tutorial' && !deviceProblem(game)) {
+  startTutorial(game);
 } else if (!game.hud.lobby.openInvite()) {
   game.hud.showStart();
+  if (asked === 'choose') game.hud.menu.open('home', 'choose');
   showDeviceNotes(game);
 }
 (window as unknown as { game: Game }).game = game;
