@@ -5,10 +5,10 @@ import type { Marker, Spot } from '../render/feedback';
 import { TEAM_HUD as TEAM } from '../render/palette';
 import { sharpness } from '../settings/uiScale';
 import { Order, type Structure, type Unit } from '../sim/entities';
-import { doing, jobOf, looks, supplyOf, workOf, type Work } from './doing';
+import { doing, jobOf, looks, shortName, supplyOf, workOf, type Work } from './doing';
 import { UNIT_ICONS, icon, type IconName } from './icons';
 import { Living } from './living';
-import { cutCorners, fillBar, text } from './parts';
+import { cardHead, cutCorners, fillBar, markup, quoted, text } from './parts';
 import { picture, turnFile, unitPicture, type PictureName } from './portraits';
 import { rankOf } from './ranks';
 import { drawRoster, markCanvas, markSize, matchups } from './roster';
@@ -28,13 +28,17 @@ export const STRUCT_ICONS: Record<number, IconName> = {
 };
 
 const whole = (n: number) => Math.round(n).toLocaleString('en-US');
+const tip = (html: string) => `data-tip="${quoted(html)}"`;
 /** The place for a picture. A `portrait` is a button, see Hud, and a `still` is not. `ring` is the tile a bunker stands on. */
-const place = (kind: 'portrait' | 'still', { picture: name, ring }: { picture: PictureName; ring: number }, tip = '') =>
-  `<span class="${kind}${name === 'sensor' ? ' tall' : ''}" data-picture="${name}" data-ring="${ring}"${tip && ` data-tip="${tip}"`}></span>`;
+const place = (kind: 'portrait' | 'still', { picture: name, ring }: { picture: PictureName; ring: number }, words = '') =>
+  `<span class="${kind}${name === 'sensor' ? ' tall' : ''}" data-picture="${name}" data-ring="${ring}" ${words && tip(words)}></span>`;
 /** The place for a number and what it is. A second, green number behind it is what upgrades add. */
-const stat = (id: string, name: IconName, label: string, tip: string) =>
-  `<span class="sel-stat" data-stat="${id}" data-tip="${tip}"><b></b><i></i><em>${icon(name)}${label}</em></span>`;
+const stat = (id: string, name: IconName, label: string, words: string) =>
+  `<span class="sel-stat" data-stat="${id}" ${tip(cardHead(label[0].toUpperCase() + label.slice(1)) + words)}><b></b><i></i><em>${icon(name)}${label}</em></span>`;
 const elite = (thing: { elite: boolean }, name: string) => (thing.elite ? `Elite ${name}` : name);
+
+/** Without a zero that says nothing. */
+const number = (n: number, digits: number): string => String(+n.toFixed(digits));
 
 /** Pictures of several kinds are buttons, see Game.narrow. */
 const PICK = '<br>Click for only these, Shift + click to leave them out';
@@ -130,20 +134,22 @@ export class SelectionPanel {
     else this.building(structs[0]);
   }
 
-  /** Builds the panel for something of this player, unless it already shows that. `columns`: see buildings. */
-  private show(what: string, owner: number, html: () => string, columns = 0): void {
-    const key = `${owner} ${what} ${columns} ${Object.values(this.g.skins[owner] ?? {})}`;
+  /** Builds the panel for something of this player, unless it already shows that. `rows` of small slabs, or all of them side by side. */
+  private show(what: string, owner: number, html: () => string, rows = 1): void {
+    const key = `${owner} ${what} ${rows} ${Object.values(this.g.skins[owner] ?? {})}`;
     if (key === this.built) return;
     this.built = key;
     this.body.innerHTML = html();
-    this.body.classList.toggle('rows', !!columns);
     this.body.classList.toggle('fresh', this.chosen); // what the player just picked settles in. When a kind of soldier dies out, nothing moves
     this.chosen = false;
-    this.body.style.setProperty('--columns', String(columns));
-    // the console ends here, so the lower corners are cut
+    // the console ends here, so the lower corners are cut. A last row with fewer slabs has wider ones
     const slabs = [...this.body.children] as HTMLElement[];
-    const row = columns && columns * Math.floor((slabs.length - 1) / columns);
-    slabs.forEach((e, i) => cutCorners(e, `${i === row ? 'bl ' : ''}${i === slabs.length - 1 ? 'br' : ''}`.trim()));
+    const columns = Math.ceil(slabs.length / rows);
+    this.body.classList.toggle('rows', rows > 1);
+    this.body.classList.toggle('tight', rows > 1 && columns > this.tabs());
+    this.body.style.setProperty('--rows', String(rows));
+    this.body.style.setProperty('--columns', String(columns));
+    slabs.forEach((e, i) => cutCorners(e, `${i === columns * (rows - 1) ? 'bl ' : ''}${i === slabs.length - 1 ? 'br' : ''}`.trim()));
     this.fillIcons(this.body);
     const color = TEAM[owner];
     this.living.clear();
@@ -184,8 +190,8 @@ export class SelectionPanel {
     }
     const types = [...squads.keys()].sort((a, b) => a - b);
     this.show(`army ${types}`, units[0].owner, () =>
-      types.map((t) => `<div class="pick crew slab" role="button" data-type="${t}" data-tip="${UNIT_STATS[t].blurb}${types.length > 1 ? PICK : `<br>${WHERE}`}"><span class="portrait" data-face="${t}"></span>
-        <span class="pick-name"><b></b><span class="name"></span><small></small></span><canvas class="roster"></canvas><div class="bar"><i></i></div></div>`).join('') +
+      types.map((t) => `<div class="pick crew slab" role="button" data-type="${t}" ${tip(cardHead(UNIT_STATS[t].plural) + UNIT_STATS[t].blurb + (types.length > 1 ? PICK : `<br>${WHERE}`))}><span class="portrait" data-face="${t}"></span>
+        <span class="pick-name"><b></b><span class="name"></span><small data-tip="Elite: from an elite bunker, and much stronger"></small></span><canvas class="roster"></canvas><div class="bar"><i></i></div></div>`).join('') +
       (types.length === 1 ? this.facts(types[0], 'your') : ''));
     const crews = types.map((type) => {
       const squad = squads.get(type)!;
@@ -194,7 +200,7 @@ export class SelectionPanel {
       const elites = squad.filter((u) => u.elite).length;
       text(e.querySelector('b'), String(squad.length));
       text(e.querySelector('.name'), squad.length > 1 ? UNIT_STATS[type].plural : UNIT_STATS[type].name);
-      text(e.querySelector('small'), elites ? `${elites === squad.length ? 'all' : elites} elite` : '');
+      markup(e.querySelector('small')!, elites ? icon('elite') + (elites === squad.length ? '' : elites) : '');
       e.classList.toggle('on', this.g.subgroup === type);
       fillBar(e, healths.reduce((sum, h) => sum + h, 0) / healths.length);
       return { type, healths, canvas: e.querySelector<HTMLCanvasElement>('.roster')! };
@@ -215,7 +221,7 @@ export class SelectionPanel {
     const own = this.g.may(u.owner);
     const job = own && u.type === UT.Builder ? jobOf(u, w) : null;
     this.show(`unit ${u.id} ${u.type} ${own} ${job?.key}`, u.owner, () =>
-      `<div class="subject slab"><span class="portrait" data-face="${u.type}" data-tip="${UNIT_STATS[u.type].blurb}<br>${WHERE_IT_IS}"></span>${STATE}</div>${
+      `<div class="subject slab"><span class="portrait" data-face="${u.type}" ${tip(`${cardHead(UNIT_STATS[u.type].name)}${UNIT_STATS[u.type].blurb}<br>${WHERE_IT_IS}`)}></span>${STATE}</div>${
         job ? `<div class="job slab">${place('still', job)}<b></b><small></small></div>` : this.facts(u.type, own ? 'your' : 'their')}`);
     this.state(u, UNIT_STATS[u.type].name, w.maxHp(u.owner, u.type, u.elite), !own ? this.stranger(u) : {
       line: doing(u, w), share: null, warn: u.type === UT.Builder && u.order === Order.Idle && worthBuilding(w.players[u.owner]),
@@ -260,8 +266,8 @@ export class SelectionPanel {
     const e = this.one(`[data-stat="${id}"]`);
     if (!e) return;
     const more = now - before;
-    text(e.querySelector('b'), now.toFixed(digits) + end);
-    text(e.querySelector('i'), before && more > 0.05 ? `+${more.toFixed(digits)}` : '');
+    text(e.querySelector('b'), number(now, digits) + end);
+    text(e.querySelector('i'), before && more > 0.05 ? `+${number(more, digits)}` : '');
   }
 
   /** The same for one that is only there once upgrades brought it. */
@@ -323,7 +329,7 @@ export class SelectionPanel {
         stat('armor', 'armor', 'armor', 'Taken off every shot that hits it'),
         stat('repair', 'regen', 'repair', 'Health it gets back every second, from upgrades'),
       ];
-      return `<div class="subject slab">${place('portrait', looks(s), WHERE_IT_IS)}${STATE}</div>${facts ? `<div class="facts slab"><div class="sel-stats">${stats.filter(Boolean).join('')}</div>${bunker ? '<span class="sel-seats"></span>' : ''}</div>` : ''}`;
+      return `<div class="subject slab">${place('portrait', looks(s), cardHead(STRUCT_STATS[s.type].name) + WHERE_IT_IS)}${STATE}</div>${facts ? `<div class="facts slab"><div class="sel-stats">${stats.filter(Boolean).join('')}</div>${bunker ? '<span class="sel-seats"></span>' : ''}</div>` : ''}`;
     });
     this.state(s, STRUCT_STATS[s.type].name, s.maxHp, own ? workOf(s, w) : this.stranger(s));
     this.record(...(own && (s.type === ST.Bunker || gun) ? [`Kills: ${s.kills}`] : [])); // the name of an enemy needs that room
@@ -352,17 +358,15 @@ export class SelectionPanel {
     const all = [...structs].sort((a, b) => a.type - b.type || b.ring - a.ring || a.id - b.id);
     // the panel stays as wide as the tabs: more buildings go into two rows, and even more into three
     const side = this.tabs();
-    const rows = all.length <= side ? 0 : all.length <= 4 * side ? 2 : 3;
-    const columns = rows && Math.max(side, Math.ceil(all.length / rows));
-    const free = rows * columns - all.length;
+    const rows = all.length <= side + 1 ? 1 : all.length <= 4 * side ? 2 : 3;
     this.show(`buildings ${all.map((s) => `${s.id}${s.elite}`)}`, all[0].owner, () => all.map((s) => {
       const unit = RING_SPAWN[s.ring];
       const bunker = s.type === ST.Bunker;
       const name = elite(s, bunker ? UNIT_STATS[unit].name : STRUCT_STATS[s.type].name);
       const kind = bunker ? ' bunker' : ''; // the picture says that too, so it goes first where room is short
-      return `<div class="pick post slab" role="button" data-struct="${s.id}" data-tip="<b>${name}${kind}</b><br>${bunker ? `${RING_NAMES[s.ring]}: makes ${UNIT_STATS[unit].plural}` : STRUCT_STATS[s.type].blurb}${PICK.replace('these', 'this one').replace('them', 'it')}">
-        ${place('portrait', looks(s))}<span class="pick-name"><span class="name">${name}</span><small></small></span><div class="bar"><i></i></div></div>`;
-    }).join('') + (free > 0 ? `<div class="slab" style="grid-column: span ${free}"></div>` : ''), columns);
+      return `<div class="pick post slab" role="button" data-struct="${s.id}" ${tip(cardHead(name + kind) + (bunker ? `${RING_NAMES[s.ring]}: makes ${UNIT_STATS[unit].plural}` : STRUCT_STATS[s.type].blurb) + PICK.replace('these', 'this one').replace('them', 'it'))}>
+        ${place('portrait', looks(s))}<span class="pick-name"><span class="name">${bunker || rows < 2 ? name : shortName(s.type)}</span><small></small></span><div class="bar"><i></i></div></div>`;
+    }).join(''), rows);
     for (const s of all) {
       const e = this.one(`[data-struct="${s.id}"]`)!;
       fillBar(e, s.built ? s.hp / s.maxHp : s.progress, s.built ? undefined : 'work');

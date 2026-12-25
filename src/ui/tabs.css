@@ -10,8 +10,9 @@
 /* no number: the name takes its place */
 .tab b:empty { display: none; }
 .tab b:empty + .name { font-size: 16px; color: #dde3ea; }
-/* how it is doing, below all of it */
-.tab .bar { position: absolute; left: 29px; right: 11px; top: 34px; height: 3px; border: 0; }
+/* how it is doing, below all of it: one line, or one for each bunker */
+.tab .bars { position: absolute; left: 29px; right: 11px; top: 34px; display: flex; gap: 3px; }
+.tab .bar { flex: 1; height: 3px; border: 0; }
 
 .tab[data-mood='idle'] b { color: var(--warn); }
 .tab[data-mood='none'] .ico, .tab[data-mood='none'] .name { opacity: 0.45; }
@@ -38,4 +39,5 @@
 .tab.group .icon { width: 18px; height: 18px; }
 .tab.group b { font-size: 16px; line-height: 30px; }
 .tab.group .name { display: none; }
-.tab.group .bar { left: 28px; right: 8px; top: 25px; height: 2px; }
+.tab.group .bars { left: 28px; right: 8px; top: 25px; }
+.tab.group .bar { height: 2px; }

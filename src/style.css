@@ -209,9 +209,8 @@ i.gem { width: 8px; height: 12px; margin: 0 4px 0 0; vertical-align: -1px; }
 /* health, in the colors of the bars on the board, or work in progress. parts.ts fills it */
 .bar { height: 8px; background: var(--seam); border: 1px solid var(--seam); overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--good); }
-/* nothing is wrong: a quiet line */
-.bar[data-level='full'] { background: none; border-color: transparent; }
-.bar[data-level='full'] i { background: linear-gradient(#65707b 0 0) 0 50% / 100% 2px no-repeat; }
+/* nothing is wrong: a quiet green */
+.bar[data-level='full'] i { opacity: 0.5; }
 .bar[data-level='mid'] i { background: var(--warn); }
 .bar[data-level='low'] i { background: var(--bad); }
 .bar[data-level='work'] i { background: var(--you); }

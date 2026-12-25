@@ -3,6 +3,7 @@ import type { Game } from '../game';
 import type { Mode } from '../input/input';
 import { cardKey, keyFor, keyLabel } from '../settings/keys';
 import type { StructOrder, Structure } from '../sim/entities';
+import { shortName } from './doing';
 import { structPicture, unitPicture, type PictureName } from './portraits';
 
 const hint = (id: string): string => keyLabel(keyFor(id));
@@ -151,7 +152,7 @@ export class CommandCard {
       const wait = type === ST.Turret ? Math.max(0, Math.min(...g.selectedBuilders().map((id) => (w.units[id].turretReady - w.tick) / SIM_HZ))) : 0;
       const missing = w.requirementError(g.focus, type);
       return {
-        slot: type === ST.GunSite ? 7 : slotOf(st.hotkey), key: st.hotkey, label: type === ST.Turret ? 'Turret' : st.name.replace('Supply ', '').replace(' Tower', ''), title: st.name, tip: st.blurb, cost: st.cost, purse, picture: structPicture(type),
+        slot: type === ST.GunSite ? 7 : slotOf(st.hotkey), key: st.hotkey, label: shortName(type), title: st.name, tip: st.blurb, cost: st.cost, purse, picture: structPicture(type),
         blocked: missing || (wait ? `Next turret in ${Math.ceil(wait)}s` : ''), locked: !!missing, note: wait ? `${Math.ceil(wait)}s` : undefined, wait: wait / TURRET.cooldown,
         starts: { kind: 'build', struct: type },
         run: () => {

@@ -32,7 +32,7 @@ import { Bought } from './bought';
 import { ReplayBar } from '../replay/bar';
 import { TeamHud } from '../team/hud';
 import { SIGNAL_WORDS } from '../team/signals';
-import { Counter } from './parts';
+import { Counter, cardHead, quoted } from './parts';
 import { TipEngine, forgetTips, type Subject } from './tips';
 import { Tooltip } from './tooltip';
 
@@ -114,8 +114,8 @@ export class Hud {
     r.insertAdjacentHTML('beforeend', `
       <div id="console"></div>
       <div id="resources">
-        <div class="res" data-tip="Minerals. Everyone gets 5 every 3 seconds. Kills and crystals pay more.">${RESOURCE_ICONS.minerals}<span id="minerals">0</span></div>
-        <div class="res" data-tip="Soldiers / room for soldiers. At the limit your bunkers wait. Each bunker and supply cache adds 5.">${RESOURCE_ICONS.soldiers}<span id="supply">0/50</span></div>
+        <div class="res" data-tip="${quoted(`${cardHead('Minerals')}Everyone gets 5 every 3 seconds. Kills and crystals pay more.`)}">${RESOURCE_ICONS.minerals}<span id="minerals">0</span></div>
+        <div class="res" data-tip="${quoted(`${cardHead('Soldiers')}Yours, and how many there is room for. At the limit your bunkers wait. Each bunker and supply cache adds 5.`)}">${RESOURCE_ICONS.soldiers}<span id="supply">0/50</span></div>
       </div>
       <div id="bought"></div>
       <div id="mapbar"><div id="clockbar" class="slab"><span id="clock">00:00</span></div></div>

@@ -1,6 +1,7 @@
 import { AI, COACH, CRYSTALS, NUKE, ST, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TIPS, TRADE, UPGRADES, UT, type StructType } from '../config';
 import { underFire } from '../input/groups';
 import { ALT, buildKey } from '../settings/keys';
+import { TEAM_HUD } from '../render/palette';
 import type { SimEvent, Structure } from '../sim/entities';
 import type { World } from '../sim/world';
 import { FightWatch, type Culprit, type Loss } from './coach';
@@ -73,14 +74,14 @@ const owns = (c: TipCtx, type: StructType) => c.w.structures.some((s) => s.alive
 const affords = (c: TipCtx, type: StructType) => minerals(c) >= STRUCT_STATS[type].cost && !c.w.requirementError(c.me, type);
 
 /** A visible knot of enemy soldiers that a nuke would hit, away from the player's own side. */
-function crowd(c: TipCtx): { x: number; y: number } | null {
+function crowd(c: TipCtx): { x: number; y: number; color: string } | null {
   const foes = c.w.units.filter((u) => u.alive && u.type !== UT.Builder && u.inside < 0 && !c.w.allied(u.owner, c.me) && c.w.unitVisibleTo(c.me, u));
   if (foes.length < TIPS.nukeCrowd) return null;
   for (let i = 0; i < foes.length; i += 5) {
     const near = foes.filter((u) => Math.hypot(u.x - foes[i].x, u.y - foes[i].y) < TIPS.nukeRadius);
     if (near.length < TIPS.nukeCrowd) continue;
-    const { x, y } = foes[i];
-    if (!c.w.units.some((u) => u.alive && c.w.allied(u.owner, c.me) && Math.hypot(u.x - x, u.y - y) < NUKE.radius)) return { x, y };
+    const { x, y, owner } = foes[i];
+    if (!c.w.units.some((u) => u.alive && c.w.allied(u.owner, c.me) && Math.hypot(u.x - x, u.y - y) < NUKE.radius)) return { x, y, color: TEAM_HUD[owner] };
   }
   return null;
 }
@@ -143,7 +144,7 @@ export const TIP_LIST: TipDef[] = [
   {
     id: 'goal', about: { show: 'bunker', foe: true }, seconds: 14,
     ready: (c) => c.w.time >= TIPS.goalAt, done: () => false, glow: '#minimap-wrap',
-    pings: (c) => c.w.structures.filter((s) => s.type === ST.Bunker && !c.w.allied(s.owner, c.me) && s.id < c.w.players.length).map((s) => ({ x: s.x, y: s.y, color: '#ff4a5a' })),
+    pings: (c) => c.w.structures.filter((s) => s.type === ST.Bunker && !c.w.allied(s.owner, c.me) && s.id < c.w.players.length).map((s) => ({ x: s.x, y: s.y, color: TEAM_HUD[s.owner] })),
     text: () => '<b>Destroy every enemy bunker</b> to win. The enemies start in the other three corners, flashing on the map.',
   },
   {
@@ -159,13 +160,13 @@ export const TIP_LIST: TipDef[] = [
   {
     id: 'nuke', about: { sign: 'nuke' }, seconds: 20,
     ready: (c) => c.w.time >= TIPS.nukeFrom && c.w.players[c.me].nukes > 0 && !!crowd(c), done: (c) => c.did('nuke'), glow: '[data-tab="3"], #cmdcard[data-view="builder"] [data-key="N"]',
-    pings: (c) => { const k = crowd(c); return k ? [{ ...k, color: '#ff4a5a' }] : []; },
+    pings: (c) => { const k = crowd(c); return k ? [k] : []; },
     text: () => 'Use your <b>nuke</b> on the crowd flashing on the map: press {builder}, {nuke} and click it. Your Builder has to walk close.',
   },
   {
     id: 'first', about: { show: 'bunker', foe: true }, seconds: 30, glow: '#minimap-wrap',
     ready: (c) => !!c.host.easy && c.w.time < AI.easy.early.until && full(c) && !attacking(c), still: (c) => !attacking(c) && army(c) >= c.w.players[c.me].supplyCap * TIPS.gatherBelow, done: (c) => c.did('bunkerFell'),
-    pings: (c) => { const b = nearestBunker(c); return b ? [{ x: b.x, y: b.y, color: '#ff4a5a' }] : []; },
+    pings: (c) => { const b = nearestBunker(c); return b ? [{ x: b.x, y: b.y, color: TEAM_HUD[b.owner] }] : []; },
     text: () => 'Go and get the <b>enemy bunker</b> flashing on the map. Press {army}, {attack}, click right beside it, and stay until it falls.',
   },
   {

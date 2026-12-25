@@ -29,7 +29,7 @@ export const SUMS = {
 } satisfies Record<string, Line[]>;
 
 /** What `level` levels add, such as "+9". */
-export const sumOf = ({ step, digits }: Line, level: number): string => (level ? `+${(step * level).toFixed(digits)}` : '0');
+export const sumOf = ({ step, digits }: Line, level: number): string => (level ? `+${+(step * level).toFixed(digits)}` : '0');
 
 /** Whether there is another level to buy after this one. */
 export const hasNext = (id: string, level: number): boolean => level < UPGRADES.find((d) => d.id === id)!.maxLevel;

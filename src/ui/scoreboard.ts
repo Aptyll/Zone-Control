@@ -7,7 +7,7 @@ import { saveValue, savedValue } from '../settings/store';
 import type { World } from '../sim/world';
 import { lookAt, teamCard } from '../team/line';
 import { icon } from './icons';
-import { reorder, text } from './parts';
+import { cardHead, reorder, text } from './parts';
 
 /** Same order as `bayRect`. */
 const CORNERS = ['Bottom left', 'Top left', 'Top right', 'Bottom right'];
@@ -91,7 +91,7 @@ export class Scoreboard {
 
   /** The key can change in the settings at any time. */
   private label(): void {
-    const tip = `${this.open ? 'Minimize' : 'Show'} the scores (${keyLabel(keyFor('board'))}). They count minerals won from kills and crystals.`;
+    const tip = `${cardHead(`${this.open ? 'Minimize' : 'Show'} the scores`, keyLabel(keyFor('board')))}They count minerals won from kills and crystals.`;
     if (this.toggleBtn.dataset.tip !== tip) this.toggleBtn.dataset.tip = tip;
   }
 
@@ -103,8 +103,9 @@ export class Scoreboard {
     for (const t of table) {
       const { box, head } = this.teams.get(t.team)!;
       box.classList.toggle('own', t.team === w.players[g.human].team);
-      if (head) this.fill(head, t.players[0], CORNERS[w.corners.indexOf(t.team)], t.score, t.alive);
-      for (const i of t.players) this.fill(this.rows[i], i, this.name(i), w.players[i].stats.score, w.players[i].alive);
+      // the total counts only who is still there, so a team that is out has none
+      if (head) this.fill(head, t.players[0], CORNERS[w.corners.indexOf(t.team)], t.alive ? String(t.score) : '', t.alive);
+      for (const i of t.players) this.fill(this.rows[i], i, this.name(i), String(w.players[i].stats.score), w.players[i].alive);
     }
     this.rows.forEach((row, i) => {
       const mate = i !== g.human && w.players[i].alive && w.allied(i, g.human);
@@ -137,11 +138,11 @@ export class Scoreboard {
     this.list.replaceChildren(...[...this.teams.values()].map((t) => t.box));
   }
 
-  private fill(e: HTMLElement, color: number, name: string, score: number, alive: boolean): void {
+  private fill(e: HTMLElement, color: number, name: string, score: string, alive: boolean): void {
     if (e.style.getPropertyValue('--c') !== TEAM[color]) e.style.setProperty('--c', TEAM[color]);
     e.classList.toggle('out', !alive);
     text(e.firstElementChild, name);
-    text(e.lastElementChild, String(score));
+    text(e.lastElementChild, score);
   }
 
   /** Whoever gets ahead slides up. Not more than once a second, or two that are level would never stand still. */
