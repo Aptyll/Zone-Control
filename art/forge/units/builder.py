@@ -43,8 +43,17 @@ def model(B):
     B.lathe('head', [(-.08, .10), (.05, .12)], 'dark', n=10)
     B.lathe('head', [(-.02, .20), (.04, .235), (.12, .215), (.19, .15), (.225, .06)], 'paint', n=16, bevel=.004)
     B.lathe('head', [(.0, .262), (.03, .262)], 'metal', n=16)
-    B.chunk('head', [(-.075, .10, .20, .03), (.03, .12, .28, .04), (.10, .06, .24, .03)], 'dark', at=(.165, 0, 0), bevel=.012)
-    B.box('head', (.02, .21, .05), 'glow', at=(.226, 0, .015), bevel=.006)
+    if B.fine == 1:
+        B.chunk('head', [(-.075, .10, .20, .03), (.03, .12, .28, .04), (.10, .06, .24, .03)], 'dark', at=(.165, 0, 0), bevel=.012)
+        B.box('head', (.02, .21, .05), 'glow', at=(.226, 0, .015), bevel=.006)
+    else:  # from close by and below: the visor hangs under the brim, a breather under that, and three ribs run over the hard hat
+        B.chunk('head', [(-.13, .09, .15, .03), (-.05, .12, .25, .04), (.03, .12, .28, .04)], 'dark', at=(.150, 0, 0), bevel=.012)
+        B.box('head', (.02, .215, .042), 'glow', at=(.214, 0, -.028), bevel=.006)
+        B.chunk('head', [(-.03, .05, .13, .02), (.03, .06, .15, .025)], 'metal', at=(.205, 0, -.092), bevel=.008)
+        for y in (-.085, 0, .085):
+            r = math.sqrt(.235 ** 2 - y ** 2)
+            hoop = [(r * math.cos(a), .04 + (r - .045 + abs(y) * .1) * math.sin(a)) for a in (math.pi * k / 12 for k in range(13))]
+            B.prism('head', [(x * 1.03, z + .012 * math.sin(math.pi * i / 12)) for i, (x, z) in enumerate(hoop)] + [(x * .9, z - .02) for x, z in reversed(hoop)], .030, 'paint', plane='xz', at=(0, y, 0), bevel=.007)
     B.lathe('head', [(0, .035), (.05, .035), (.06, .02)], 'glow', at=(-.02, 0, .22), n=10)
 
     # ---- shoulders: matching round caps
