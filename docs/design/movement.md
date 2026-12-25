@@ -41,6 +41,8 @@ Whoever walks looks 3 units ahead for anybody who stands there (`Crowd.way`):
 - Placing 200 soldiers costs about 2 ms and happens once per click, next to a bunker about 3 ms.
 - `ways.ts` grows a tree of corners from the goal outward, only as far as somebody asks, and everybody with the same goal shares it. On open ground nothing is computed. The whole tree costs about 0.4 ms with 30 buildings and 2 ms with 100. A new or lost building throws all trees away.
 - `tests/ways.test.ts` compares the ways with a slow and simple shortest path on random maps.
+- **No side of the board may have an advantage.** Where a soldier stands must never decide whose turn it is. So do not go through soldiers in the order in which `SpatialHash` lists them (from the top left to the bottom right), and do not sort by x. Go by id, by distance, or along the way the group walks. Until 2026-12-25 three such places together made the army from the left win 57% of even fights: who is pushed first, how a group opens up, and which of several soldiers in the way counts. `tests/fair.test.ts` plays the same battle four times, turned by a quarter each time, and every soldier has to end up in the same place.
+- Do not turn the order in `resolveCollisions` around every tick. It is just as fair, but the soldiers of a crowd that stands then jiggle by 1.17 instead of 0.73 units per second (`siege`).
 - `Crowd` only sees who stands, not who walks. Those who walk are handled by `resolveCollisions`, which runs after everybody has moved.
 - A tick with 800 soldiers in a fight costs about 3.3 ms, of which looking ahead and squeezing through are about 0.2 ms. Only who stands is looked up, so an army on the march costs nothing extra.
 
