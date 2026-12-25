@@ -7,6 +7,7 @@ import { spawnFraction } from '../render/view';
 import { uiScale } from '../settings/uiScale';
 import { Order, type Structure, type Unit } from '../sim/entities';
 import { icon, type IconName } from './icons';
+import { fillBar, text } from './parts';
 import { portrait } from './portraits';
 import { drawRoster, markCanvas, markSize, matchups } from './roster';
 import './selection.css';
@@ -24,7 +25,6 @@ const STRUCT_ICONS: Record<number, IconName> = {
 
 const whole = (n: number) => Math.round(n).toLocaleString('en-US');
 const elite = (thing: { elite: boolean }, name: string) => (thing.elite ? `Elite ${name}` : name);
-const text = (e: Element | null, value: string) => { if (e && e.textContent !== value) e.textContent = value; };
 
 /** What something is doing, how far along it is, and whether the player should do something about it. */
 interface Work { line: string; share: number | null; warn: boolean }
@@ -122,7 +122,7 @@ export class SelectionPanel {
       text(e.querySelector('small'), elites ? `${elites === squad.length ? 'all' : elites} elite` : '');
       e.classList.toggle('on', this.g.subgroup === type);
       e.style.setProperty('--columns', String(Math.ceil(squad.length / 3)));
-      this.health(e, healths.reduce((sum, h) => sum + h, 0) / healths.length);
+      fillBar(e, healths.reduce((sum, h) => sum + h, 0) / healths.length);
       return { type, healths, canvas: e.querySelector<HTMLCanvasElement>('.roster')! };
     });
     this.body.style.setProperty('--crews', String(types.length));
@@ -242,7 +242,7 @@ export class SelectionPanel {
     for (const e of this.find('[data-roof]:empty')) e.append(this.mark(+e.dataset.roof! as UnitType, 34, '#0b0e13'));
     for (const s of all) {
       const e = this.one(`[data-struct="${s.id}"]`)!;
-      this.health(e, s.built ? s.hp / s.maxHp : s.progress, s.built ? undefined : 'work');
+      fillBar(e, s.built ? s.hp / s.maxHp : s.progress, s.built ? undefined : 'work');
       e.classList.toggle('off', !s.built || s.retired);
       const inside = s.type === ST.Bunker ? w.garrisonOf(s).length : 0;
       text(e.querySelector('small'), !s.built ? `${Math.floor(s.progress * 100)}% built` : s.morph ? `ready in ${Math.ceil(s.morphLeft / SIM_HZ)}s` : s.retired ? 'retired' : inside ? `${inside} inside` : '');
@@ -255,20 +255,13 @@ export class SelectionPanel {
   private state(name: string, hp: number, max: number, { line, share, warn }: Work): void {
     text(this.one('.who b'), name);
     text(this.one('.hp'), `${whole(Math.ceil(hp))} / ${whole(max)}`);
-    this.health(this.one('.state')!, hp / max);
+    fillBar(this.one('.state')!, hp / max);
     const status = this.one('.status')!;
     text(status, line);
     status.classList.toggle('warn', warn);
     const meter = this.one('.meter')!;
     meter.classList.toggle('hidden', share === null);
     (meter.firstElementChild as HTMLElement).style.width = `${100 * (share ?? 0)}%`;
-  }
-
-  /** Fills the health bar inside `box`, in the same three colors as the bars on the board. Work in progress takes the player's. */
-  private health(box: Element, share: number, level = share > 0.6 ? 'high' : share > 0.3 ? 'mid' : 'low'): void {
-    const bar = box.querySelector<HTMLElement>('.bar')!;
-    (bar.firstElementChild as HTMLElement).style.width = `${100 * Math.max(0, Math.min(1, share))}%`;
-    bar.dataset.level = level;
   }
 
   /** Upgrade levels, like the icons the original shows under a unit. */
