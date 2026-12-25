@@ -58,8 +58,13 @@ export interface WorldView {
   roofRise(s: Structure): number;
 }
 
-/** Screen shake as a camera offset in world units. Applied before drawing and removed after. */
-export function shakeOffset(game: Game): [number, number] {
+/** Only for the picture, as a camera offset in world units: applied before drawing and removed after. Shaking, and room for the settings. */
+export function viewOffset(game: Game): [number, number] {
+  const [x, y] = shakeOffset(game);
+  return [x - game.cam.aside / 2 / game.cam.zoom, y];
+}
+
+function shakeOffset(game: Game): [number, number] {
   const shake = game.effects.shake;
   if (shake <= 0 || !screenShake.value) return [0, 0];
   // a smooth sway that dies out, not a new random spot every frame
@@ -120,7 +125,7 @@ export class Canvas2DView implements WorldView {
     r.time = this.time;
     r.bars = !game.scenic;
     r.beginFrame();
-    const [ox, oy] = shakeOffset(game);
+    const [ox, oy] = viewOffset(game);
     cam.x += ox;
     cam.y += oy;
     r.drawGround(cam);

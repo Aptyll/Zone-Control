@@ -1,9 +1,10 @@
 /// <reference types="vite/client" />
 import './settings.css';
 import { canFullscreen, isFullscreen, setFullscreen } from './fullscreen';
-import { resetKeys } from './keys';
+import { ACTIONS, keyFor, onKeysChange, resetKeys } from './keys';
 import { KeysPage } from './keysPage';
 import './list';
+import { PICTURES } from './pictures';
 import { icon } from '../ui/icons';
 import { ALL, SECTIONS, type AnySetting, type Section, type Setting } from './store';
 
@@ -35,6 +36,29 @@ function row(label: string, hint: string | undefined, control: HTMLElement): HTM
   }
   control.setAttribute('aria-labelledby', id);
   r.append(control);
+  return r;
+}
+
+/** What the player reads for the value a setting comes with. */
+function defaultText({ def, control }: AnySetting): string {
+  if (control.kind === 'toggle') return def.default ? 'On' : 'Off';
+  if (control.kind === 'slider') return control.format(def.default as number);
+  return control.options.find((o) => o.value === def.default)!.label;
+}
+
+/** A row for one of the settings in list.ts. Once changed, it has a button that takes it back to how it came. */
+function settingRow(s: AnySetting, stops: Array<() => void>): HTMLElement {
+  const r = row(s.def.label, s.def.hint, controlFor(s, stops));
+  r.classList.toggle('pictured', s.def.id in PICTURES);
+  const undo = document.createElement('button');
+  undo.type = 'button';
+  undo.className = 'set-undo';
+  undo.innerHTML = icon('reopen');
+  undo.dataset.tip = `Back to ${defaultText(s)}`;
+  undo.setAttribute('aria-label', `${s.def.label}: back to ${defaultText(s)}`);
+  undo.addEventListener('click', () => s.reset());
+  stops.push(s.watch(() => { undo.hidden = s.value === s.def.default; }));
+  r.querySelector('.set-label span')!.after(undo);
   return r;
 }
 
@@ -86,7 +110,8 @@ function controlFor(s: AnySetting, stops: Array<() => void>): HTMLElement {
     b.type = 'button';
     b.dataset.value = o.value;
     b.setAttribute('role', 'radio');
-    b.textContent = o.label;
+    b.innerHTML = PICTURES[s.def.id]?.[o.value] ?? '';
+    b.append(o.label);
     if (o.colors) {
       const dots = document.createElement('i');
       dots.innerHTML = o.colors.map((x) => `<b style="background:${x}"></b>`).join('');
@@ -101,7 +126,10 @@ function controlFor(s: AnySetting, stops: Array<() => void>): HTMLElement {
   return box;
 }
 
-/** The settings screen: a layer over the start screen, the pause card or a match. Changes apply and save at once. */
+/**
+ * The settings: a drawer on the left, over the main menu or the menu of a match. It leaves the rest of the window free,
+ * because changes apply at once and the player should see what they do. They are saved at once, too.
+ */
 export class SettingsScreen {
   private layer: HTMLElement | null = null;
   private stops: Array<() => void> = [];
@@ -115,6 +143,11 @@ export class SettingsScreen {
     return !!this.layer;
   }
 
+  /** How many pixels of the window it covers, from the left. */
+  covers(): number {
+    return this.layer?.firstElementChild!.getBoundingClientRect().right ?? 0;
+  }
+
   open(section: Section = this.section): void {
     if (this.layer) return;
     this.section = section;
@@ -123,7 +156,7 @@ export class SettingsScreen {
     const l = (this.layer = document.createElement('div'));
     l.id = 'settings';
     l.innerHTML = `
-      <div class="set-card" role="dialog" aria-modal="true" aria-label="Settings">
+      <div class="set-card" role="dialog" aria-label="Settings">
         <header><h2>Settings</h2><button type="button" class="icon-btn" aria-label="Close settings">${icon('no')}</button></header>
         <nav role="tablist"></nav>
         <div class="set-body" role="tabpanel"></div>
@@ -135,8 +168,8 @@ export class SettingsScreen {
     l.addEventListener('pointerdown', (e) => {
       if (e.target === l) this.close();
     });
-    // nothing behind the screen can be clicked or tabbed to
-    for (const e of this.hud.children) if (e.id !== 'tooltip') (e as HTMLElement).inert = true;
+    // nothing behind it can be clicked or tabbed to, except for the top bar of the main menu (see Menu.aside)
+    for (const e of this.hud.children) if (e.id !== 'tooltip' && e.id !== 'menu') (e as HTMLElement).inert = true;
     this.hud.append(l);
     window.addEventListener('keydown', this.onKey, true);
     this.render();
@@ -173,6 +206,14 @@ export class SettingsScreen {
     for (const s of this.shown(this.section)) s.reset();
     for (const c of this.custom) if (c.section === this.section) c.reset?.();
   }
+
+  /** Offers "Reset this page" only while there is something to take back. */
+  private refreshReset = (): void => {
+    const changed = this.shown(this.section).some((s) => s.value !== s.def.default)
+      || (this.section === 'keys' && ACTIONS.some((a) => keyFor(a.id) !== a.key))
+      || this.custom.some((c) => c.section === this.section && c.reset);
+    this.layer!.querySelector<HTMLElement>('.set-reset')!.style.visibility = changed ? '' : 'hidden';
+  };
 
   private clear(): void {
     for (const f of this.stops) f();
@@ -211,7 +252,10 @@ export class SettingsScreen {
       this.stops.push(() => document.removeEventListener('fullscreenchange', sync));
       body.append(row('Fullscreen', 'The best way to play: no browser bars in the way.', el));
     }
-    for (const s of this.shown(this.section)) body.append(row(s.def.label, s.def.hint, controlFor(s, this.stops)));
+    for (const s of this.shown(this.section)) {
+      body.append(settingRow(s, this.stops));
+      this.stops.push(s.watch(this.refreshReset));
+    }
     for (const c of this.custom) {
       if (c.section !== this.section) continue;
       const host = document.createElement('div');
@@ -220,6 +264,8 @@ export class SettingsScreen {
       if (stop) this.stops.push(stop);
       body.append(row(c.label, c.hint, host));
     }
+    this.stops.push(onKeysChange(this.refreshReset));
+    this.refreshReset();
     body.scrollTop = 0;
   }
 }
