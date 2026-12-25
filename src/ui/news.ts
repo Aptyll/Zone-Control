@@ -3,7 +3,7 @@ import { TEAM_HUD as TEAM } from '../render/palette';
 import type { Structure } from '../sim/entities';
 import { icon, type IconName } from './icons';
 import { markRead, timesRead } from './learned';
-import { cutCorners, text as setText } from './parts';
+import { text as setText } from './parts';
 import { picture, showsSoldier, structPicture, unitPicture, type PictureName } from './portraits';
 import './news.css';
 
@@ -157,7 +157,7 @@ export class News {
   answer(text: string, kind: NoticeKind): void {
     if (this.reply && !this.reply.gone && this.reply.text === text) return this.reply.stay();
     this.reply = new Message(text, kind);
-    cutCorners(this.reply.root, 'tl tr br bl');
+    this.reply.root.className = `reply ${kind}`;
     this.reply.stay();
     this.low.replaceChildren(this.reply.root);
   }
@@ -179,6 +179,11 @@ export class News {
     for (const m of this.list) m.cap(m === next ? key : '');
   }
 
+  /** Something is being told at the top of the screen. */
+  get told(): boolean {
+    return this.list.some((m) => !m.gone);
+  }
+
   clear(): void {
     this.list = [];
     this.top.replaceChildren();
@@ -186,7 +191,7 @@ export class News {
   }
 }
 
-/** What to do while an order waits for its target: a sign, its name and one line. */
+/** What to do while an order waits for its target: a sign, its name and one line that goes on after a colon. */
 export interface Prompt { id: string; face: Face; name: string; text: string }
 
 /** A prompt is read this many times, in all matches together. After that the lit button and the mouse say enough. */
@@ -194,14 +199,12 @@ const READ = 4;
 
 export class OrderPrompt {
   private words = document.createElement('div');
-  private why = document.createElement('strong');
+  private why = document.createElement('div');
 
   constructor(private root: HTMLElement) {
-    for (const e of [this.words, this.why]) {
-      e.className = 'slab';
-      cutCorners(e, 'tl tr br bl');
-    }
-    root.append(this.words, this.why);
+    this.why.className = 'reply warn';
+    this.words.className = 'slab lid-words';
+    root.append(this.why, this.words);
   }
 
   /** `help` is false for players who turned the tips off. */
@@ -209,7 +212,7 @@ export class OrderPrompt {
     this.words.replaceChildren();
     if (p && help && timesRead(p.id) < READ) {
       markRead(p.id);
-      this.words.innerHTML = `<b>${p.name}</b><span>${p.text}</span><small><kbd>Esc</kbd> cancels</small>`;
+      this.words.innerHTML = `<p><b>${p.name}:</b> ${p.text}</p><small><kbd>Esc</kbd> cancels</small>`;
       this.words.prepend(drawFace(p.face));
     }
     this.warn('');

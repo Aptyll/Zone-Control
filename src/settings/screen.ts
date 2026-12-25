@@ -54,7 +54,7 @@ function settingRow(s: AnySetting, stops: Array<() => void>): HTMLElement {
   const undo = document.createElement('button');
   undo.type = 'button';
   undo.className = 'set-undo';
-  undo.innerHTML = icon('reopen');
+  undo.innerHTML = icon('again');
   undo.dataset.tip = `Back to ${defaultText(s)}`;
   undo.setAttribute('aria-label', `${s.def.label}: back to ${defaultText(s)}`);
   undo.addEventListener('click', () => s.reset());

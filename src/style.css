@@ -84,7 +84,12 @@ canvas#game { position: fixed; inset: 0; display: block; cursor: default; }
 @property --drawn { syntax: '<angle>'; inherits: true; initial-value: 180deg; }
 /* The rest of the grid: a tab, and a block of the selection panel below it, are one unit wide. All of them end before the orders. */
 @property --u { syntax: '<length>'; inherits: true; initial-value: 148px; }
-#hud > * { --u: min(148px, (100cqw - 280px - 5 * var(--cell)) / var(--tabs)); }
+#hud > * {
+  --u: min(148px, (100cqw - 280px - 5 * var(--cell)) / var(--tabs));
+  /* tabs, selection panel and what the console says: the left edge and the width they share */
+  --block: 254px;
+  --wide: calc(var(--tabs) * var(--u));
+}
 /*
  * What the console is made of: slabs with black edges, lit from the upper left like the tiles. Side by side, two edges make
  * one seam. Where a group of slabs ends, its corners are cut at 45 degrees: --tl, --tr, --br and --bl say by how much, and
@@ -139,7 +144,7 @@ button.slab { padding: 0; border: 0; border-radius: 0; color: inherit; cursor: p
 /* the key that does it, in the upper left corner */
 .slab > kbd {
   position: absolute; left: 8px; top: 8px; min-width: 15px; padding: 0 3px; border: 0; border-radius: 0;
-  background: rgba(4, 5, 7, 0.6); color: #c6cfda; font: 700 12px/15px var(--font);
+  background: #0b0d0f; color: #c6cfda; font: 700 12px/15px var(--font);
 }
 /* a button that says in words what it does */
 button.slab.words { display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px 0 12px; color: var(--text); font: 700 16px/1 var(--font); white-space: nowrap; }

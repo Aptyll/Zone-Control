@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MODES, NUKE, SIM_HZ, ST, STRUCT_STATS, TIPS, TRADE, UPGRADES, UT } from '../src/config';
+import { CONTROLS, MODES, NUKE, SIM_HZ, ST, STRUCT_STATS, TIPS, TRADE, UPGRADES, UT } from '../src/config';
 import type { Unit } from '../src/sim/entities';
 import { World } from '../src/sim/world';
 import { withKeys } from '../src/settings/keys';
@@ -58,6 +58,35 @@ describe('tips', () => {
     expect(t.current?.def.id).toBe('focus');
     pass(t, w, 18);
     expect(t.current?.def.id).toBe('army');
+  });
+
+  it('waits until the news has been told, but finishes what it said', () => {
+    const w = make();
+    const t = engine();
+    for (let i = 0; i < 50; i++) t.update(0.1, w, true);
+    expect(t.current).toBe(null);
+    pass(t, w, 0.2);
+    expect(t.current?.def.id).toBe('army');
+    t.onAction('focus');
+    t.update(0.1, w, true);
+    expect(t.current?.def.id).toBe('army');
+    t.update(0.1, w);
+    expect(t.current?.def.id).toBe('focus');
+  });
+
+  it('says how to answer an attack only while it goes on', () => {
+    const w = make();
+    const t = engine(true);
+    const base = w.structures.find((s) => s.owner === 0)!;
+    const hit = () => { base.lastHitTick = w.tick; t.onAction('attacked'); };
+    w.tick = 1000;
+    hit();
+    w.tick += CONTROLS.fire.seconds * SIM_HZ;
+    pass(t, w, 0.2);
+    expect(t.current?.def.id).not.toBe('attacked');
+    hit();
+    pass(t, w, 0.2);
+    expect(t.current?.def.id).toBe('attacked');
   });
 
   it('takes back a tip that is no longer true, and says it again when it is', () => {
