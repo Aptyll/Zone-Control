@@ -1,6 +1,6 @@
 /**
  * How does a match unfold? Plays all-computer matches and records them minute by minute: army size, minerals, purchases,
- * losses, and who goes out when. Then compares recordings with each other and with what we know of real matches.
+ * losses, what does the killing, and who goes out when. Then compares recordings with each other and with what we know of real matches.
  *
  *   npx tsx tools/pace.ts --seed 1 --games 2 --mode teams --difficulty normal > /tmp/now-1.jsonl
  *   npx tsx tools/pace.ts --report /tmp/before-*.jsonl -- /tmp/now-*.jsonl
@@ -10,7 +10,7 @@
  */
 import { readFileSync } from 'node:fs';
 import * as CONFIG from '../src/config';
-import { MODES, NUKE, SIM_HZ, ST, STRUCT_ORDERS, STRUCT_STATS, UPGRADES, UT, upgradeCost, type Difficulty, type Mode } from '../src/config';
+import { MODES, NUKE, SIM_HZ, ST, STRUCT_ORDERS, STRUCT_STATS, UNIT_STATS, UPGRADES, UT, upgradeCost, type Difficulty, type Mode } from '../src/config';
 import { AIController } from '../src/sim/ai';
 import { World } from '../src/sim/world';
 import { override } from './overrides';
@@ -50,6 +50,8 @@ interface Recording {
   full: number[];
   /** Minerals by source: kills, buildings, crystals, and the steady income. */
   income: { kills: number; buildings: number; crystals: number; steady: number };
+  /** Kills by what made them, for each ten minutes. Recordings from before 2026-12-25 have none. */
+  killers?: Record<string, number>[];
   minute: Minute[][];
 }
 
@@ -63,7 +65,18 @@ function record(seed: number, mode: Mode, difficulty: Difficulty, maxMinutes: nu
   const income = { kills: 0, buildings: 0, crystals: 0, steady: 0 };
   const r: Recording = {
     seed, minutes: 0, finished: false, teams: w.players.map((p) => p.team), out: w.players.map(() => -1), bunkers: lists(), elites: lists(), howitzers: lists(), nukes: lists(),
-    full: [], income, minute: [],
+    full: [], income, killers: [], minute: [],
+  };
+  // the events do not say what killed somebody, so listen in where the simulation counts it for the soldier or the building
+  const killUnit = w.killUnit.bind(w);
+  w.killUnit = (u, killer, by) => {
+    if (u.alive && killer >= 0 && by) {
+      const type = by.shooter >= 0 ? w.units[by.shooter].type : -1;
+      const what = type === UT.Builder ? 'Nukes' : type >= 0 ? UNIT_STATS[type].plural : 'Turrets';
+      const now = (r.killers![Math.floor(w.time / 600)] ??= {});
+      now[what] = (now[what] ?? 0) + 1;
+    }
+    killUnit(u, killer, by);
   };
   let seen = w.structures.length;
   while (w.winner < 0 && w.time < maxMinutes * 60) {
@@ -179,6 +192,12 @@ function summary(rs: Recording[]): Map<string, string> {
   }
   put('minutes without a purchase', (100 * dry) / all, '%');
   out.set('longest stretch of those', range(streaks));
+  const kills = (what: string | null, from = 0) =>
+    rs.reduce((n, r) => n + (r.killers ?? []).slice(from).reduce((m, k) => m + (what ? k?.[what] ?? 0 : Object.values(k ?? {}).reduce((a, b) => a + b, 0)), 0), 0);
+  if (kills(null)) {
+    for (const what of [...UNIT_STATS.slice(0, UT.Builder).map((u) => u.plural), 'Turrets', 'Nukes']) put(`kills by ${what}`, (100 * kills(what)) / kills(null), '%');
+    if (kills(null, 3)) put('... by Howitzers from 30:00', (100 * kills('Howitzers', 3)) / kills(null, 3), '%');
+  }
   const sum = (key: keyof Recording['income']) => rs.reduce((n, r) => n + r.income[key], 0);
   const earned = sum('kills') + sum('buildings') + sum('crystals') + sum('steady');
   for (const [key, name] of [['kills', 'kills'], ['buildings', 'buildings'], ['crystals', 'crystals'], ['steady', 'steady income']] as const) {

@@ -4,7 +4,7 @@ import { readCard, signCard, type PlayerCard } from '../src/match/card';
 import { nextLeavePoints, rateMatch, seatControl, walkedOut } from '../src/match/fairplay';
 import { isListedName, randomName } from '../src/match/names';
 import { findSeats, formTeams, planMatches, type OpenMatch, type MatchPlan, type Party, type QueuePlayer } from '../src/match/queue';
-import { placesFrom, rate, startRating, winChances } from '../src/match/rating';
+import { aiRating, nearestLevel, placesFrom, rate, startRating, winChances } from '../src/match/rating';
 import { Rng } from '../src/sim/rng';
 
 const rng = new Rng(7);
@@ -157,6 +157,15 @@ describe('rating', () => {
     expect(mu[0]).toBeLessThan(mu[2]);
     expect(mu[2]).toBeLessThan(mu[5]);
     expect(mu[5]).toBeLessThan(mu[7]);
+  });
+
+  it('sends a newcomer who won the gentle matches to Normal computers, not straight to Hard ones', () => {
+    let me = startRating();
+    for (let g = 0; g < QUEUE.gentleGames; g++) {
+      const enemies = [0, 1, 2].map(() => [aiRating('easy'), aiRating('easy')]);
+      me = rate([[me, aiRating('normal')], ...enemies], [1, 2, 3, 4])[0][0];
+    }
+    expect(nearestLevel(me.mu)).toBe('normal');
   });
 
   it('reads places from the order teams fell in', () => {

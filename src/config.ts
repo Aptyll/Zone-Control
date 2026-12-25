@@ -757,6 +757,8 @@ export const AI_SHARE = {
 
 /** How a computer player works with a person on its team: it follows their signals and says what it is up to (src/sim/partner.ts). */
 export const AI_PARTNER = {
+  /** The level a person's partner plays at, by that of the enemies in a match against computers: one above, so that somebody new has a partner to lean on. */
+  level: { easy: 'normal', normal: 'hard', hard: 'hard' } as Record<Difficulty, Difficulty>,
   answerAfter: 0.4, // seconds between a signal and the answer
   stale: 10, // signals older than this are not answered any more
   /** An attack is given up after `attackFor` seconds. A place to defend or look at is reached within `travelFor`, or forgotten. */
@@ -1087,7 +1089,7 @@ export const RATING = {
   drift: 0.1, // doubt added back every match
   minShrink: 0.0001,
   aiSigma: 1, // computers are well known
-  ai: { easy: 21.5, normal: 25, hard: 26 } as Record<Difficulty, number>, // from tools/ai-levels.ts; Hard is barely stronger so far
+  ai: { easy: 14.5, normal: 25, hard: 38.5 } as Record<Difficulty, number>, // from tools/ai-levels.ts, good to about 6
 };
 
 export const QUEUE = {

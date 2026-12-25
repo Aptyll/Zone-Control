@@ -110,6 +110,7 @@ function seat(group: Party[], teams: QueuePlayer[][], mode: Mode, random: () => 
     const team = teams[t] ?? [];
     const seats: Seat[] = team.map((q) => ({ id: q.id }));
     // a beginner's computer partner is never the weak link: only enemy computers are eased
+    // above Easy it is no better than they are, unlike in a match against computers: two people who play together would be worse off
     const fill: Difficulty = team.length ? (level === 'easy' ? 'normal' : level) : gentle ? 'easy' : level;
     while (seats.length < teamSize) seats.push({ ai: fill });
     all.push(seats);

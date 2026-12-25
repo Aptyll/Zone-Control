@@ -260,5 +260,9 @@ describe('the lesson on the end screen', () => {
     w.players[0].stats.losses = 100;
     expect(matchLesson(w, 0, false, true, name).advice).toContain('100 soldiers');
     expect(matchLesson(w, 0, true, true, name).advice).toContain('Normal');
+    for (const mode of ['teams', 'ffa'] as const) {
+      const won = matchLesson(new World({ seed: 1, humanPlayer: true, mode }), 0, true, true, name).advice;
+      expect(won.includes('partner'), mode).toBe(mode === 'teams');
+    }
   });
 });

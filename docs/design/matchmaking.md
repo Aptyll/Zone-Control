@@ -72,15 +72,19 @@ New players still met someone clearly stronger in up to 8% of their matches: str
 
 ## Computer strength
 
-`npx tsx tools/ai-levels.ts`, 18 matches of 2v2v2v2 on `44c2e3b`, one Easy, one Hard and two Normal pairs per match, corners rotated. **[Measured]**
+`npx tsx tools/ai-levels.ts`, 24 matches of 2v2v2v2 on `1401ea9` (2026-12-25), one Easy, one Hard and two Normal pairs per match, corners rotated. **[Measured]**
 
-| Level | Average place (1 is best) | Matches won | Rating used |
-| --- | --- | --- | --- |
-| Easy | 2.83 | 0 of 18 | 21.5 |
-| Normal | 2.44 | 10 of 18, with two pairs in each | 25 |
-| Hard | 2.28 | 8 of 18 | 26 |
+| Level | Average place (1 is best) | Matches won | Fits best | Rating used |
+| --- | --- | --- | --- | --- |
+| Easy | 3.67 | 0 of 24 | 14.3, give or take 6 | 14.5 |
+| Normal | 2.56 | 5 of 24, with two pairs in each | 25 | 25 |
+| Hard | 1.21 | 19 of 24 | 38.7, give or take 6 | 38.5 |
 
-Easy is clearly weaker. Hard is at most a little stronger than Normal, and 18 matches cannot rule out that they are equal. The fit gave Hard 25.2; 26 is a **[Judgment]** so that players a little above average meet Hard.
+"Fits best" are the strengths that make these finishing orders most likely in the model that rates people. In between, people rated 20 to 32 meet Normal computers, the rest Easy or Hard ones.
+
+The levels have moved far apart since the version of 2026-12-24 (`44c2e3b`), when Hard won 8 of 18 and got a rating of 26, only one above Normal. With that number, a newcomer who won the two gentle matches would have met Hard computers in the third. Now it is Normal, and Hard only after winning there too.
+
+How strong a computer partner makes somebody follows from the same numbers, but people are not computers: computers never gang up on a team with a person in it, and Easy ones hold back early on. So check these numbers against real matches once there are some.
 
 Run it again after the AI changes.
 

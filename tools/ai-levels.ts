@@ -10,8 +10,7 @@
 import { readFileSync } from 'node:fs';
 import type { Difficulty } from '../src/config';
 import { RATING } from '../src/config';
-import { startRating, rate } from '../src/match/rating';
-import { Rng } from '../src/sim/rng';
+import { winChances } from '../src/match/rating';
 import { runMatch } from './headless';
 
 const arg = (name: string, def: number) => {
@@ -34,25 +33,35 @@ if (fitAt < 0) {
 } else {
   const games = process.argv.slice(fitAt + 1).flatMap((f) => readFileSync(f, 'utf8').split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l)))
     .filter((g) => g.finished) as Array<{ teams: Difficulty[]; places: number[] }>;
-  // Replays the same matches in many orders and averages, because each update depends on the one before.
-  const rng = new Rng(1);
-  const sum = { easy: 0, normal: 0, hard: 0 };
-  const rounds = 200;
-  for (let n = 0; n < rounds; n++) {
-    const now = { easy: startRating(), normal: startRating(), hard: startRating() };
-    const order = games.map((g) => ({ g, k: rng.next() })).sort((a, b) => a.k - b.k);
-    for (const { g } of order) {
-      const res = rate(g.teams.map((l) => [now[l], now[l]]), g.places);
-      for (const l of ['easy', 'normal', 'hard'] as Difficulty[]) {
-        const mine = res.filter((_, t) => g.teams[t] === l).map((team) => team[0]);
-        now[l] = { mu: mine.reduce((a, r) => a + r.mu, 0) / mine.length, sigma: mine[0].sigma };
+  /** How likely these finishing orders are when Normal is 0, by the model that rates people (src/match/rating.ts). Always at most 0. */
+  const fits = (easy: number, hard: number): number => {
+    const at = { easy, normal: 0, hard };
+    let sum = 0;
+    for (const { teams, places } of games) {
+      const chances = winChances(teams.map((l) => [l, l].map((m) => ({ mu: at[m], sigma: RATING.aiSigma }))));
+      places.forEach((place, i) => (sum += Math.log(chances[i] / chances.reduce((a, c, k) => a + (places[k] >= place ? c : 0), 0))));
+    }
+    return sum;
+  };
+  // Climbs to the values that fit best. A level that always wins has none, so there is an end.
+  let [easy, hard] = [0, 0];
+  for (let step = 8; step > 0.02; step /= 2) {
+    for (let better = true; better; ) {
+      better = false;
+      for (const [e, h] of [[-step, 0], [step, 0], [0, -step], [0, step]]) {
+        if (Math.abs(easy + e) > 60 || Math.abs(hard + h) > 60 || fits(easy + e, hard + h) <= fits(easy, hard)) continue;
+        [easy, hard, better] = [easy + e, hard + h, true];
       }
     }
-    for (const l of ['easy', 'normal', 'hard'] as Difficulty[]) sum[l] += (now[l].mu - now.normal.mu) / rounds;
   }
+  // How sharp the top is says how far off they can be.
+  const bend = (e: number, h: number) => 2 * fits(easy, hard) - fits(easy + e, hard + h) - fits(easy - e, hard - h);
+  const [ee, hh, eh] = [bend(1, 0), bend(0, 1), (bend(1, 1) - bend(1, -1)) / 4];
+  const off = (other: number) => (2 * Math.sqrt(other / (ee * hh - eh * eh))).toFixed(1);
   console.log(`${games.length} matches; mean place: ${(['easy', 'normal', 'hard'] as Difficulty[]).map((l) => {
     const p = games.flatMap((g) => g.places.filter((_, t) => g.teams[t] === l));
     return `${l} ${(p.reduce((a, b) => a + b, 0) / p.length).toFixed(2)}`;
   }).join(', ')}`);
-  console.log(`relative to normal: easy ${sum.easy.toFixed(1)}, hard ${sum.hard.toFixed(1)} (config now: easy ${RATING.ai.easy - RATING.ai.normal}, hard ${RATING.ai.hard - RATING.ai.normal})`);
+  console.log(`won: ${(['easy', 'normal', 'hard'] as Difficulty[]).map((l) => `${l} ${games.filter((g) => g.teams[g.places.indexOf(1)] === l).length}`).join(', ')}`);
+  console.log(`relative to normal: easy ${easy.toFixed(1)} (give or take ${off(hh)}), hard ${hard.toFixed(1)} (give or take ${off(ee)}); config now: easy ${RATING.ai.easy - RATING.ai.normal}, hard ${RATING.ai.hard - RATING.ai.normal}`);
 }

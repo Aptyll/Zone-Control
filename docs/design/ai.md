@@ -74,7 +74,7 @@ What sets the levels apart (all in `AI` in `src/config.ts`, none of it changes s
 | Weak enemies | Shot at random | Shot at random | Up to 10 soldiers aim at one |
 | Soldiers inside bunkers under attack | No | As many as fit, once a team is out | As many as fit |
 
-On Easy a human's partner plays at Normal strength (`levelFor`).
+These are the levels of the enemies. The computer partner of a person plays [one level above them](#a-persons-partner).
 
 ## What made matches short
 
@@ -229,6 +229,22 @@ A computer player treats an attack on its partner's bunker like one on its own, 
 
 `Teamwork` in `src/sim/partner.ts`, numbers in `AI_PARTNER`. A computer that plays beside a person listens to that person's signals and gives its own. Between two computers none of this runs. They only tell each other which bunker they go to, with the same signal ([a push](#a-push)).
 
+**It plays one level above the enemies** (`AI_PARTNER.level`, `levelFor`): at Normal on Easy, and at Hard on Normal and Hard. Until 2026-12-25 it did so only on Easy, where a beginner always wins, and the next level was a wall. **[Measured]** A scripted beginner who follows the tips (`tools/beginner.ts`, `--partner` sets the level), 2v2v2v2 on Normal, the same 24 matches with each partner, game minutes:
+
+| | Normal partner | Hard partner |
+| --- | --- | --- |
+| Matches won (6 would be a fair share for one of four teams) | 3 | 16 |
+| The player's attacks on bunkers that worked | 18% | 33% |
+| Attacks on the player's bunkers that worked | 45% | 37% |
+| First team out, median | 27 | 23 |
+| Match over, median | 40 | 32 |
+
+The player still decides it: one who does nothing lost 8 of 8 with the Hard partner. On Hard, where the enemies are as good as the partner, the beginner won 1 of 8. In free for all there is no partner to lean on: every match won on Easy, none of 8 on Normal, so that step is still a wall.
+
+No single habit of Hard makes the difference. A Normal partner with only soldiers in attacked bunkers from the start won 1 of 6 matches, with only care for hurt soldiers and shared targets 2 of 8, and with only quicker decisions 2 of 8.
+
+Online it is better than the enemies only on Easy (`seat` in `src/match/queue.ts`). Above that, two people who play together would be worse off than one person with a strong computer.
+
 | It hears | It does |
 | --- | --- |
 | Attack here | Collects at least `minArmy` soldiers, goes to the person's army first when that is on the way, attacks with it, and stays loyal longer than it would for itself |
@@ -300,18 +316,7 @@ Without hysteresis, armies oscillate at the threshold and look broken.
 
 ## Difficulty levels
 
-**[Judgment]** Difficulty changes decision quality and speed, not stats. Normal and below never cheat.
-
-| Setting | Easy | Normal | Hard |
-| --- | --- | --- | --- |
-| Decision interval | 2.0 s | 1.0 s | 0.5 s |
-| Retreat threshold | 0.45 (fights too long) | 0.60 [Spec] | 0.65 (cautious, but re-engages smarter) |
-| Upgrades | Random among affordable | Keeps levels even | Prioritizes the unit types it has most of |
-| Bunker placement | Outer and second ring only for the first 8 minutes | Innermost holdable | Innermost holdable, contests center early |
-| Nuke | Not at the human before 6:00, misses moving targets | Spec rules | Leads moving targets |
-| Grace period | No attacks on the human for 90 s (D9) | None | None |
-| Focus fire | No | No | Attack-moves at the weakest group |
-| Vision and income | Fair | Fair | Fair |
+**[Judgment]** Difficulty changes decision quality and speed, not stats, income or vision, so no level cheats. What each level does is in the table under [How it plays now](#how-it-plays-now), the numbers are in `AI` in `src/config.ts`, and how far apart the levels are is under [Computer strength](matchmaking.md#computer-strength).
 
 If a harder level is ever needed and fair play cannot reach it, add it as a separate, clearly labeled "Brutal" level with an income bonus, rather than making Hard secretly cheat.
 
