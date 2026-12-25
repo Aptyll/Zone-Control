@@ -23,8 +23,11 @@ export interface TutorialHost {
 
 /** Something to point at: a spot in the world, or a HUD element by CSS selector. */
 export type Anchor =
-  /** `below`: the label goes underneath, because something else stands above the spot. */
-  | { kind: 'point'; x: number; y: number; r: number; tone: 'go' | 'enemy' | 'danger'; label?: string; below?: boolean }
+  /**
+   * `below`: the label goes underneath, because something else stands above the spot. `signal`: a signal will stand above
+   * this building, so the camera leaves room for it. It is half the building's width.
+   */
+  | { kind: 'point'; x: number; y: number; r: number; tone: 'go' | 'enemy' | 'danger'; label?: string; below?: boolean; signal?: number }
   | { kind: 'zone'; x: number; y: number; half: number; label?: string }
   | { kind: 'hud'; selector: string };
 
