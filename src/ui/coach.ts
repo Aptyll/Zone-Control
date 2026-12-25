@@ -23,7 +23,7 @@ interface Fight {
   y: number;
   ours: Map<string, Kind>;
   foes: Map<string, Kind>;
-  /** Each of the player's own soldiers, from the first time it shot or was hit until it died. */
+  /** Each of the player's own soldiers, from when it had an enemy there until it died. Not everybody has room to shoot. */
   mine: Map<string, { from: number; to: number }>;
   /** The player's own soldiers that died, and how. */
   lost: number;
@@ -151,6 +151,13 @@ export class FightWatch {
   update(w: World): string | null {
     let text: string | null = null;
     this.forget(w);
+    if (this.fights.length) {
+      for (const u of w.units) {
+        if (!u.alive || u.owner !== this.me || u.target < 0 || u.targetIsStruct || !isSoldier(u.type)) continue;
+        const f = this.near(u.x, u.y);
+        if (f) this.join(f, u, w);
+      }
+    }
     for (const f of [...this.fights]) {
       if (w.time - f.last < COACH.calmSeconds && w.time - f.start < COACH.fightSeconds) continue;
       this.fights.splice(this.fights.indexOf(f), 1);
