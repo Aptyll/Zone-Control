@@ -1,5 +1,5 @@
 import {
-  AI, AI_DEFEND, AI_MICRO, AI_PARTNER, AI_RADIUS, AI_SHARE, AI_SPEND, AI_STYLES, MAP, NUKE, SIEGE, SIM_HZ, ST, STIM, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TILE, TRADE,
+  AI, AI_DEFEND, AI_MICRO, AI_NUKE, AI_PARTNER, AI_RADIUS, AI_SHARE, AI_SPEND, AI_STYLES, MAP, NUKE, SIEGE, SIM_HZ, ST, STIM, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TILE, TRADE,
   UPGRADES, UT, statsOf, type AIParams, type AIStyle, type Difficulty, type StructType, type UnitType,
 } from '../config';
 import { Order, type Crystal, type Structure, type Unit } from './entities';
@@ -322,7 +322,8 @@ export class AIController {
     // --- spending, builder, nuke
     this.spend(w, army, builders, myBunkers, enemies, cx, cy);
     this.manageBuilders(w, builders, myBunkers, enemies);
-    if (tick - this.lastNukeCheck >= SIM_HZ * 2) {
+    const calling = builders.some((b) => b.order === Order.Nuke);
+    if (calling || tick - this.lastNukeCheck >= SIM_HZ * 2) {
       this.lastNukeCheck = tick;
       this.considerNuke(w, army, enemies, builders);
     }
@@ -941,17 +942,24 @@ export class AIController {
     if (w.time < this.p.nukeFrom && !inTrouble) return;
     const R = NUKE.radius;
     const share = (d: number) => NUKE.falloff.find(([k]) => d <= R * k)?.[1] ?? 0;
-    const worth = (units: Unit[], x: number, y: number) => {
+    const worth = (units: Unit[], x: number, y: number, ahead = 0) => {
       let v = 0;
       for (const u of units) {
-        const k = share(hypot(u.x - x, u.y - y));
+        let d = hypot(u.x - x, u.y - y);
+        if (ahead) d = Math.min(d, hypot(u.x + u.vx * ahead - x, u.y + u.vy * ahead - y));
+        const k = share(d);
         if (k) v += this.value(w, u) * Math.min(1, (NUKE.damage * k) / u.hp);
       }
       return v;
     };
+    const friends = [{ units: army, count: AI_NUKE.own }];
+    for (const p of w.partners(this.player)) {
+      friends.push({ units: w.units.filter((u) => u.alive && u.owner === p.id && u.inside < 0), count: p.isAI ? AI_NUKE.own : AI_NUKE.person });
+    }
     const score = (x: number, y: number): number => {
       for (const s of w.structures) if (s.alive && w.allied(s.owner, this.player) && share(w.distToStruct(s, x, y)) > 0) return -1;
-      let v = worth(enemies, x, y) - 1.5 * worth(army, x, y); // it hits our own units too
+      let v = worth(enemies, x, y);
+      for (const f of friends) v -= f.count * worth(f.units, x, y, AI_NUKE.ahead);
       for (const s of w.structures) {
         if (!s.alive || w.allied(s.owner, this.player) || s.type !== ST.Bunker || w.structVisibilityFor(this.player, s) !== 1) continue;
         // a bunker the blast would finish is worth it by itself
@@ -976,7 +984,8 @@ export class AIController {
     for (let i = 0; i < enemies.length; i += stride) consider(enemies[i].x, enemies[i].y);
     for (const s of w.structures) if (s.alive && !w.allied(s.owner, this.player) && s.type === ST.Bunker && s.hp < NUKE.structDamage) consider(s.x, s.y);
     const b = best as { x: number; y: number; score: number } | null;
-    if (b && b.score >= this.p.nukeMinValue) w.issueNuke(this.player, b.x, b.y);
+    // in line behind the other orders of this decision, or a builder told to run from the enemy would run and forget the nuke
+    if (b && b.score >= this.p.nukeMinValue) w.issue({ t: 'nuke', player: this.player, x: b.x, y: b.y });
   }
 }
 

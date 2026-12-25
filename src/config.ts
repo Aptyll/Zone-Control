@@ -493,6 +493,16 @@ export const AI_SPEND = {
   nukeFromBunkers: 3,
 };
 
+/**
+ * What a computer player gives up for a nuke. The blast hurts its own side too, and it lands without a warning, so
+ * nobody can step out of the way. A soldier in the blast counts this many times as much as an enemy one.
+ */
+export const AI_NUKE = {
+  own: 1.5, // its own, and those of a computer partner
+  person: 3, // those of a person on its team
+  ahead: 1.5, // seconds: a friend who walks into the blast within this time counts as well
+};
+
 /** When a computer player sends minerals to its partner. */
 export const AI_SHARE = {
   every: 8, // seconds between gifts
