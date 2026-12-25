@@ -1,0 +1,71 @@
+/*
+ * The command card (buttons.ts): dark keys on the battlefield, no plate behind them and nothing where there is no order.
+ * Guide: docs/visuals/hud.md.
+ */
+#cmdcard { --row: 64px; --gap: 4px; position: absolute; right: 10px; bottom: 10px; width: 380px; display: flex; flex-direction: column-reverse; gap: var(--gap); pointer-events: none !important; }
+.cmd-grid { display: grid; grid-template: repeat(3, var(--row)) / repeat(5, 1fr); gap: var(--gap); }
+.cmd-extras { display: grid; grid-template: var(--row) / repeat(5, 1fr); gap: var(--gap); }
+.cmd-extras:not(:has(.cmd:not(.hidden))) { display: none; }
+
+.cmd {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-width: 0; padding: 0 0 3px; pointer-events: auto; cursor: pointer;
+  border: 1px solid var(--seam); border-radius: 3px; background: rgba(24, 28, 32, 0.92); color: var(--text); font: 600 13px/14px var(--font); white-space: nowrap;
+}
+/* no dead gap between two buttons */
+.cmd::after { content: ''; position: absolute; inset: calc(-1px - var(--gap) / 2); }
+.cmd:hover { background: var(--key-hover); }
+
+.cmd-face { position: absolute; inset: 0; overflow: hidden; border-radius: 2px; color: #dfe5ec; }
+.cmd-face .icon { position: absolute; left: 50%; top: 11px; width: 28px; height: 28px; margin-left: -14px; }
+.cmd-face canvas { position: absolute; left: 50%; margin-left: -39px; }
+/* the name stays readable on the picture */
+.cmd-face canvas + .icon { filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 2px #000); }
+.cmd-face canvas:has(+ .icon) { opacity: 0.45; }
+.cmd-face:has(canvas)::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 34%, rgba(20, 23, 27, 0.94) 70%); }
+.cmd:has(em:not(:empty)) .cmd-face .icon { top: 6px; width: 24px; height: 24px; margin-left: -12px; }
+
+.cmd kbd { position: absolute; left: 3px; top: 3px; min-width: 15px; padding: 0 3px; border: 0; border-radius: 2px; background: rgba(10, 12, 15, 0.85); color: #dfe5ec; font: 700 12px/14px var(--font); }
+.cmd kbd .icon { width: 11px; height: 14px; stroke-width: 2.4; }
+.cmd u { position: absolute; right: 4px; top: 2px; display: flex; align-items: center; gap: 2px; text-decoration: none; font: 700 14px/15px var(--font); color: #fff; }
+.cmd u .icon { width: 12px; height: 12px; stroke-width: 2.4; }
+.cmd-name { position: relative; }
+.cmd em { position: relative; display: flex; align-items: center; font-style: normal; color: var(--mineral); font-variant-numeric: tabular-nums; }
+.cmd em:empty { display: none; }
+
+/* not enough minerals */
+.cmd.poor .cmd-face, .cmd.poor .cmd-name { opacity: 0.6; }
+.cmd.poor em { color: #ff8b8b; }
+/* not now, or not yet */
+.cmd.blocked { background: rgba(20, 23, 27, 0.8); color: #7a838e; }
+.cmd.blocked .cmd-face { filter: grayscale(1); opacity: 0.35; }
+.cmd.blocked em, .cmd.blocked u { color: #7a838e; }
+.cmd.blocked em .gem { filter: grayscale(1); opacity: 0.6; }
+.cmd.blocked kbd { color: #7a838e; }
+/* a countdown runs off clockwise */
+.cmd-wait { position: absolute; inset: 0; border-radius: 2px; background: conic-gradient(rgba(5, 6, 9, 0.72) var(--left, 0turn), transparent 0); transform: scaleX(-1); }
+.cmd.waiting .cmd-face { filter: none; opacity: 0.8; }
+.cmd.waiting em { color: #fff; }
+
+.cmd.danger:not(.blocked) :is(.cmd-face, em) { color: #ff9a9a; }
+.cmd.done .cmd-face, .cmd.done em { color: var(--good); }
+.cmd.auto u .icon { color: var(--you); }
+/* its order waits for a left-click on the target */
+.cmd.aiming { background: color-mix(in srgb, var(--you) 24%, #1b2025); color: #fff; border-color: var(--you); box-shadow: 0 0 0 1px var(--you); }
+.cmd.danger.aiming { background: #55303a; border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad); }
+/* accepted: the flash lies on top of the picture */
+.cmd.flash-ok { animation: none; }
+.cmd.flash-ok .cmd-wait { animation: cmdOk 0.4s; }
+@keyframes cmdOk { 0% { background: color-mix(in srgb, var(--good) 45%, transparent); } }
+/* just pressed, with the mouse or with its key */
+.cmd:active, .cmd.pressed { background: var(--well); transform: translateY(1px); }
+.cmd.pressed kbd { background: var(--text); color: var(--well); }
+
+.cmd-ask { grid-area: 3 / 2 / auto / span 3; align-self: center; text-align: center; font-size: 18px; color: #fff; text-shadow: 0 0 3px #000, 0 1px 4px #000; }
+
+/* two armies after a partner left: whose upgrades */
+.whose { grid-area: 1 / 1 / auto / span 3; align-self: end; justify-self: start; display: flex; gap: 3px; pointer-events: auto; }
+.whose button { display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; border: 1px solid var(--seam); border-radius: 2px; background: rgba(24, 28, 32, 0.92); color: var(--muted); font: 600 14px/24px var(--font); cursor: pointer; }
+.whose button.on { color: #fff; background: var(--key-hover); }
+.whose i { width: 9px; height: 9px; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
+
+@container hud (max-width: 1000px) { #cmdcard { width: 330px; } }
