@@ -221,7 +221,7 @@ export function smallGraph(d: MatchDetails, look: Look, width: number, height: n
   const top = Math.max(1, ...teams.flatMap((t) => valuesOf(d, t, 'soldiers')));
   const x = (t: number) => 3 + (t / Math.max(d.clock, 1)) * (width - 6);
   const y = (v: number) => 4 + (1 - v / top) * (height - 6);
-  return `<svg class="graph-small" viewBox="0 0 ${width} ${height}" aria-hidden="true"><path class="grid" d="M0 ${height - 1}H${width}"/>
+  return `<svg class="graph-small" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true"><path class="grid" d="M0 ${height - 1}H${width}"/>
     ${[...teams].reverse().sort((a, b) => Number(a.own) - Number(b.own)).map((t) => {
       const path = linePath(d, t, 'soldiers', x, y);
       const color = teamColor(d, t, look);
