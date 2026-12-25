@@ -21,6 +21,8 @@ export interface Cell {
   title?: string;
   tip: string;
   cost?: number;
+  /** What can be spent on it, when that is more than the player has: what an order gives back that this one replaces. */
+  purse?: number;
   /** What it builds, or whom an upgrade is for. Other buttons get only a line icon. */
   picture?: PictureName;
   /** Small text at the bottom instead of a price. */
@@ -111,9 +113,9 @@ export class CommandCard {
     const g = this.g;
     const p = g.world.players[g.focus];
     const cells: Cell[] = [
-      { slot: 0, key: 'M', mouse: true, label: 'Move', tip: `Right-click the ground to move without stopping to fight. Right-click an enemy to attack only that one. Right-click your own bunker to go inside. Hold Shift to plan several stops. ${hint('move')} and a left-click moves to exactly that spot.`, ...this.aim({ kind: 'move' }) },
+      { slot: 0, key: 'M', mouse: true, label: 'Move', tip: `Right-click the ground to move without stopping to fight. Right-click an enemy to attack only that one. Right-click your own bunker to go inside. Hold Shift to give several orders in a row. ${hint('move')} and a left-click moves to exactly that spot.`, ...this.aim({ kind: 'move' }) },
       this.stop(),
-      { slot: 2, key: 'H', label: 'Hold', tip: 'Stand still. Shoot what comes into range, but never chase.', run: () => g.commandStop(true) },
+      { slot: 2, key: 'H', label: 'Hold', tip: 'Stand still. Shoot what comes into range, but never chase.', run: () => g.commandStop(true, g.input.shift) },
       { slot: 3, key: 'P', label: 'Patrol', tip: 'Then left-click the ground: they walk back and forth and fight everything on the way. Hold Shift to add stops.', ...this.aim({ kind: 'patrol' }) },
       { slot: 4, key: 'A', label: 'Attack', tip: 'Then left-click the ground: they walk there and fight everything on the way.', ...this.aim({ kind: 'attack' }) },
     ];
@@ -143,16 +145,17 @@ export class CommandCard {
     const g = this.g;
     const w = g.world;
     const p = w.players[g.focus];
+    const purse = p.minerals + Math.max(0, ...g.selectedBuilders().map((id) => w.reserved(w.units[id])));
     const build = (type: StructType): Cell => {
       const st = STRUCT_STATS[type];
-      const wait = type === ST.Turret ? Math.max(0, ...g.selectedBuilders().map((id) => (w.units[id].turretReady - w.tick) / SIM_HZ)) : 0;
+      const wait = type === ST.Turret ? Math.max(0, Math.min(...g.selectedBuilders().map((id) => (w.units[id].turretReady - w.tick) / SIM_HZ))) : 0;
       const missing = w.requirementError(g.focus, type);
       return {
-        slot: type === ST.GunSite ? 7 : slotOf(st.hotkey), key: st.hotkey, label: type === ST.Turret ? 'Turret' : st.name.replace('Supply ', '').replace(' Tower', ''), title: st.name, tip: st.blurb, cost: st.cost, picture: structPicture(type),
+        slot: type === ST.GunSite ? 7 : slotOf(st.hotkey), key: st.hotkey, label: type === ST.Turret ? 'Turret' : st.name.replace('Supply ', '').replace(' Tower', ''), title: st.name, tip: st.blurb, cost: st.cost, purse, picture: structPicture(type),
         blocked: missing || (wait ? `Next turret in ${Math.ceil(wait)}s` : ''), locked: !!missing, note: wait ? `${Math.ceil(wait)}s` : undefined, wait: wait / TURRET.cooldown,
         starts: { kind: 'build', struct: type },
         run: () => {
-          if (!this.canPay(st.cost)) return;
+          if (!this.canPay(st.cost, purse)) return;
           g.input.setMode({ kind: 'build', struct: type });
           if (type === ST.Bunker) g.action('placed');
         },
@@ -309,8 +312,8 @@ export class CommandCard {
     };
   }
 
-  private canPay(cost: number): boolean {
-    if (this.g.world.players[this.g.focus].minerals >= cost) return true;
+  private canPay(cost: number, purse = this.g.world.players[this.g.focus].minerals): boolean {
+    if (purse >= cost) return true;
     this.notice(`Not enough minerals (${cost} needed)`);
     this.g.audio?.error();
     return false;
