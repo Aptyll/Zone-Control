@@ -6,11 +6,13 @@ How the console, minimap, scoreboard and full screens look, and how to add to th
 
 The HUD is made of the same things as the arena floor: satin gray plates, dark seams and thin inlaid lines. It is dim and still, so units and team colors stay the brightest things on screen.
 
+**Aim for an invisible interface** (Noah, 2026-12-25). Show only what the player needs at that moment, and take away the rest: no text that good players would call redundant, no background where a number can stand on the battlefield by itself, and nothing that changes size while it is in use. The resources at the top right are the model: two pictures and two numbers, no plate, each in a slot as wide as it can get, so nothing moves when a number changes. How many nukes are ready stands on the Builder's nuke button, like in the original.
+
 ## Rules
 
 1. **Plates.** `--plate` fill, `--seam` edge, one inner line in `--line`, 3 pixel corners. No glow, no blur, no bevels.
 2. **Your color means yours.** `--you` is the player's team color, set by `hud.ts` on the HUD root. Use it only for what is active or belongs to the player: the open tab, a chosen option, your symbols, the main button.
-3. **Other colors keep one meaning.** Mineral blue is a price, green is good or healthy, red is danger, yellow asks for attention (an idle builder, full supply).
+3. **Other colors keep one meaning.** Mineral blue is a price, green is good or healthy, red is danger, yellow asks for attention (an idle builder).
 4. **One main button per choice** (`.big-btn`). It has the cut corners of a bunker roof and the team color. Everything else is a quiet `.ghost-btn`.
 5. **A player is an octagon** in their team color, on the scoreboard, the small boards of the menu and the end screen.
 6. **Rings are tiles.** Where a ring is named, draw it as its floor tile: panel color, inlaid line, dark seam (`.ring-tile`).
