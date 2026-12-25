@@ -1,4 +1,4 @@
-"""Pictures of the buildings for the command card and the selection panel, ready to be tinted in the browser.
+"""Pictures of the buildings and the nuke for the command card and the selection panel, ready to be tinted in the browser.
 
     npx tsx tools/building-shapes.ts /tmp/shapes          (in the repository: the shapes the game itself builds)
     python portrait.py [name ...] [--shapes /tmp/shapes] [--res 384] [--spp 96] [--out folder]
@@ -23,6 +23,7 @@ SHOTS = {
     'sensor': dict(at=(.1, 0, 1.72), size=5.1, az=-26, el=20),
     'shield': dict(at=(0, 0, .75), size=4.5, az=-28, el=32),
     'turret': dict(at=(.05, -.02, .85), size=6.1, az=-26, el=30),
+    'nuke': dict(at=(.02, .035, .06), size=1.52, az=-30, el=16, nose=(-.80, -.46, .60)),  # its nose points left, down and toward the viewer
 }
 VARNISH = (1, .16)  # how much clear coat lies on the paint, and how rough it is
 PLAIN, PAINT, LIGHT, TEAM_LIGHT, METER, SYMBOL, GEM, SLIT = range(8)  # KIND in src/render/three/arena/pieces.ts
@@ -87,6 +88,15 @@ def model(s, path):
     return lambda: portrait.matte(bsdf), lambda: L.new(flat.outputs[0], end.inputs['Surface'])
 
 
+def warhead(S):
+    """The nuke on its way down. It never stands on the board, so it has a model of its own (warhead.py)."""
+    _, parts, to_matte, to_mask = portrait.made('warhead', engraved=False)
+    nose = sum((way * k for way, k in zip(portrait.seen(S['az'], S['el']), S['nose'])), Vector())
+    for part in parts.values():
+        part.matrix_world = nose.to_track_quat('Z', 'Y').to_matrix().to_4x4()
+    return to_matte, to_mask
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('names', nargs='*'); ap.add_argument('--shapes', default='/tmp/shapes')
@@ -97,7 +107,7 @@ def main():
         S = SHOTS[name]
         s = preview.reset()
         s.view_settings.look, s.view_settings.exposure = portrait.LOOK, portrait.EXPOSURE
-        to_matte, to_mask = model(s, f'{a.shapes}/{name}.f32')
+        to_matte, to_mask = warhead(S) if name == 'nuke' else model(s, f'{a.shapes}/{name}.f32')
         portrait.lights(s, S['at'], S['size'], S['az'], S['el'], portrait.WHOLE)
         preview.VIEWS['portrait'] = (S['az'], S['el'])
         preview.camera(s, 'portrait', Vector(S['at']), S['size'])

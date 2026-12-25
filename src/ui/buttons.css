@@ -17,9 +17,9 @@
 .cmd.slab.able { color: #eef2f6; }
 .cmd { --f1: #191d21; --f2: #16191c; --f3: #131619; --hi: rgba(255, 255, 255, 0.06); --over1: #22272c; --over2: #1d2125; --over3: #1a1d21; }
 .cmd:where(.able) { --f1: #38414a; --f2: #2d353d; --f3: #262d34; --hi: rgba(255, 255, 255, 0.16); --over1: #47525d; --over2: #3a444e; --over3: #323b44; }
-.cmd-face { position: absolute; left: 2px; right: 2px; top: 2px; height: 46px; overflow: hidden; color: #d3dbe4; mask: linear-gradient(#000 38px, transparent 45px); }
+.cmd-face { position: absolute; left: 2px; right: 2px; top: 2px; height: 42px; overflow: hidden; color: #d3dbe4; mask: linear-gradient(#000 34px, transparent 41px); }
 .cmd:not(.able) .cmd-face { filter: grayscale(1); opacity: 0.38; }
-.cmd-face .icon { position: absolute; left: 50%; top: 9px; width: 30px; height: 30px; margin-left: -15px; }
+.cmd-face .icon { position: absolute; left: 50%; top: 5px; width: 30px; height: 30px; margin-left: -15px; }
 .cmd-face canvas { position: absolute; left: 50%; translate: -50% 0; }
 .cmd-face canvas:has(+ .icon) { display: none; }
 
@@ -28,7 +28,7 @@
 .cmd u { position: absolute; right: 8px; top: 8px; display: flex; align-items: center; gap: 2px; text-decoration: none; font: 700 14px/15px var(--font); }
 .cmd.able u { color: #aeb8c2; }
 .cmd u .icon { width: 12px; height: 12px; }
-.cmd-name { position: absolute; left: 0; right: 0; top: 45px; text-align: center; }
+.cmd-name { position: absolute; left: 0; right: 0; top: 40px; text-align: center; }
 .cmd em { position: absolute; left: 0; right: 0; top: 58px; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 14px; line-height: 12px; font-variant-numeric: tabular-nums; }
 .cmd.able em { color: #c6cfda; }
 .cmd:not(.able) .gem { filter: grayscale(1); opacity: 0.5; }
@@ -44,7 +44,7 @@
 .cmd em:empty { display: none; }
 
 /* no order of this row has a price: sign and name stand in the middle */
-.cmd.bare > :is(.cmd-face, .cmd-name) { margin-top: 6px; }
+.cmd.bare > :is(.cmd-face, .cmd-name) { margin-top: 10px; }
 
 /* other orders: they are there at once and settle in a moment */
 #cmdcard[data-turn='a'] .cmd-face > * { animation: turnA 0.12s ease-out; }

@@ -26,7 +26,7 @@ import { GroupTabs, type GroupId } from './tabs';
 import { Lobby } from './lobby';
 import { forgetRead } from './learned';
 import { Marks } from './marks';
-import { News, OrderPrompt, aboutBuilding, aboutPlayer, aboutSignal, aboutSoldier, drawTip, sign, type About, type Face, type NoticeKind, type Prompt } from './news';
+import { News, OrderPrompt, aboutBuilding, aboutNuke, aboutPlayer, aboutSignal, aboutSoldier, drawTip, sign, type About, type Face, type NoticeKind, type Prompt } from './news';
 import { Scoreboard } from './scoreboard';
 import { Bought } from './bought';
 import { ReplayBar } from '../replay/bar';
@@ -443,7 +443,7 @@ export class Hud {
     const { human, world } = this.g;
     if (s === 'partner') return aboutPlayer(this.g, world.partners(human)[0]?.id ?? human);
     if ('sign' in s) return sign(s.sign, '#c6cfda');
-    if ('nuke' in s) return sign('nuke', TEAM[s.owner]);
+    if ('nuke' in s) return aboutNuke(s.owner);
     if ('owner' in s) return 'unit' in s ? aboutSoldier(this.g, s.unit, s.owner) : aboutBuilding(s.struct, s.owner);
     const foe = world.players.find((p) => p.alive && !world.allied(p.id, human));
     return { picture: s.show, color: TEAM[s.foe && foe ? foe.id : human] };
@@ -485,7 +485,7 @@ export class Hud {
       case 'rally': return say('rally', 'Rally point', 'click where new soldiers should go. A right-click does the same without the button.');
       case 'load': return say('load', 'Load', 'click a soldier to send it into the bunker.');
       case 'repair': return say('repair', 'Repair', 'click one of your buildings or Howitzers. Hold Shift for several.');
-      case 'nuke': return say('nuke', 'Nuke', `click a target. ${NUKE.warning > 0 ? `${NUKE.warning}s warning, hits` : 'It hits'} everything in the circle, your own side too.`);
+      case 'nuke': return { ...say('nuke', 'Nuke', `click a target. ${NUKE.warning > 0 ? `${NUKE.warning}s warning, hits` : 'It hits'} everything in the circle, your own side too.`), face: aboutNuke(this.g.human) };
       case 'build': return { id: 'build', face: aboutBuilding(m.struct, this.g.human), name: STRUCT_STATS[m.struct].name, text: m.struct === ST.Turret ? 'click a green spot.' : 'click a green spot. Hold Shift to place several.' };
       case 'signal': return { id: 'signal', face: aboutSignal(m.signal === 'auto' ? 'look' : m.signal, this.g.human), name: m.signal === 'auto' ? 'Signal' : SIGNAL_WORDS[m.signal], text: 'click the spot, on the map or the minimap. Your partner sees it.' };
       default: return null;

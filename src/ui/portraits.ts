@@ -9,7 +9,7 @@ import { sharpness } from '../settings/uiScale';
 /** Rendered from our own models by the portrait.py in art/forge/units and in art/forge/buildings. */
 const FOLDERS = {
   trooper: 'units', raider: 'units', brute: 'units', sniper: 'units', builder: 'units', howitzer: 'units',
-  bunker: 'buildings', elite: 'buildings', depot: 'buildings', sensor: 'buildings', shield: 'buildings', turret: 'buildings',
+  bunker: 'buildings', elite: 'buildings', depot: 'buildings', sensor: 'buildings', shield: 'buildings', turret: 'buildings', nuke: 'buildings',
 } as const;
 export type PictureName = keyof typeof FOLDERS;
 
