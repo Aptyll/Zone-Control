@@ -691,7 +691,8 @@ export class AIController {
     if (mine.length < AI_PUSH.breakLeast) return;
     const all = mine.concat(friends.filter(there));
     let spare = all.reduce((v, u) => v + this.value(w, u), 0) - this.enemyForce(w, enemies, b.x, b.y, AI_RADIUS.enemies) * AI_PUSH.cover;
-    const perSecond = all.reduce((v, u) => v + this.siegeDamage(w, u, b), 0);
+    // half of what those out of range could do: the front row does not make way, so it takes them ten seconds or more to get there
+    const perSecond = all.reduce((v, u) => v + this.siegeDamage(w, u, b) * (w.distToStruct(b, u.x, u.y) - u.radius <= w.unitRange(u.owner, u.type, u.elite) ? 1 : 0.5), 0);
     const theirs = this.enemyForce(w, enemies, b.x, b.y, AI_RADIUS.enemies);
     if ((b.hp / perSecond) * theirs * AI_PUSH.killRate < AI_PUSH.price) {
       spare = Infinity;

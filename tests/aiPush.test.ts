@@ -24,6 +24,10 @@ const bunker = (w: World, owner: number, x: number, y: number) => {
   w.recountPlayers();
   return b;
 };
+/** A soldier of player 1 has these buildings in sight. */
+const inSight = (w: World, ...buildings: Structure[]) => {
+  for (const b of buildings) w.spawnUnit(1, UT.Trooper, b.x + 9, b.y + 12);
+};
 /** Lets some computer players play. `each` runs after every tick. */
 function play(w: World, ais: AIController[], seconds: number, each: () => void = () => {}): void {
   for (let i = 0; i < seconds * SIM_HZ; i++) {
@@ -43,25 +47,28 @@ const distance = (us: Unit[], to: { x: number; y: number }) => {
 };
 
 describe('a push of a computer player', () => {
-  it('starts in front of its own bunker closest to the target, together with its partner', () => {
-    const w = field();
-    const post = bunker(w, 0, C - 37.5, C + 12.5);
-    bunker(w, 1, 62.5, C + 62.5);
-    const target = bunker(w, 2, C - 37.5, C - 37.5);
-    w.fog.explored[0].fill(1);
-    w.fog.explored[1].fill(1);
-    const mine = squad(w, 0, 48, post.x - 6, post.y + 14);
-    const friends = squad(w, 1, 48, 60, 176); // much farther away
-    let early = 0;
-    let [late, gap] = [0, Infinity];
-    play(w, [new AIController(0, 'normal'), new AIController(1, 'normal')], 40, () => {
-      const at = distance(mine, target);
-      if (w.time < 6) early = Math.max(early, Math.hypot(...([0, 1] as const).map((k) => (k ? post.y - alive(mine)[0].y : post.x - alive(mine)[0].x))));
-      if (!late && at < 26) [late, gap] = [w.time, distance(friends, target)];
-    });
-    expect(early).toBeLessThan(AI_PUSH.ahead + 20); // it does not go in alone
-    expect(late).toBeGreaterThan(8);
-    expect(gap).toBeLessThan(45);
+  it('starts in front of its team\'s bunker closest to the target, and waits there for its partner', () => {
+    /** How far the army of player 0 gets in fifteen seconds, and how far the partner is behind when it is at the target. */
+    const push = (partner: number) => {
+      const w = field();
+      const post = bunker(w, 0, C - 37.5, C + 12.5);
+      const target = bunker(w, 2, C - 37.5, C - 37.5);
+      inSight(w, target);
+      const mine = squad(w, 0, 48, post.x - 6, post.y + 14);
+      const friends = squad(w, 1, partner, 60, 172); // four times as far away
+      const ais = [new AIController(0, 'normal'), new AIController(1, 'normal')];
+      play(w, ais, 11);
+      const start = distance(mine, post);
+      let gap = Infinity;
+      play(w, ais, 30, () => {
+        if (gap === Infinity && distance(mine, target) < 26) gap = distance(friends, target) - distance(mine, target);
+      });
+      return { start, gap };
+    };
+    const { start, gap } = push(48);
+    expect(start).toBeGreaterThan(AI_PUSH.ahead - 5);
+    expect(start).toBeLessThan(AI_PUSH.ahead + 5);
+    expect(gap).toBeLessThan(26);
   });
 
   it('goes on although a few enemies raid a bunker at home', () => {
@@ -70,7 +77,7 @@ describe('a push of a computer player', () => {
     bunker(w, 0, C - 37.5, C + 12.5);
     const target = bunker(w, 2, C - 37.5, C - 37.5);
     target.hp = target.maxHp *= 20; // it takes a while
-    w.fog.explored[0].fill(1);
+    inSight(w, target);
     const army = squad(w, 0, 48, C - 40, C);
     const ai = new AIController(0, 'normal');
     play(w, [ai], 20);
@@ -85,11 +92,11 @@ describe('a push of a computer player', () => {
 
   it('brings down a bunker that would fall in time, whoever defends it, but not on Easy', () => {
     const left = (level: Difficulty) => {
-      const w = field(9);
+      const w = field();
       bunker(w, 0, C - 37.5, C + 12.5);
       const target = bunker(w, 2, C - 37.5, C - 37.5);
       target.hp *= 0.5;
-      w.fog.explored[0].fill(1);
+      inSight(w, target);
       const army = squad(w, 0, 48, target.x, target.y + 18);
       squad(w, 2, 26, target.x, target.y - 12);
       const ai = new AIController(0, level);
@@ -114,16 +121,17 @@ describe('whom everybody goes for', () => {
     const one = bunker(w, 2, C - 37.5, C - 12.5);
     const two = bunker(w, 4, C + 12.5, C + 37.5);
     one.hp *= 0.9;
-    for (const b of [one, two]) squad(w, 1, 1, b.x + 7, b.y + 9); // a partner's soldier has both in sight
+    inSight(w, one, two);
     w.players.forEach((p) => {
       p.stats.score = scores[p.team];
       if (p.team === out) p.alive = false;
       if (p.team === person) p.isAI = false;
     });
     const army = squad(w, 0, 48, C - 42, C + 42);
-    const near = [Infinity, Infinity];
-    play(w, [new AIController(0, 'normal')], 16, () => [one, two].forEach((b, i) => (near[i] = Math.min(near[i], distance(army, b)))));
-    return near[0] < near[1] ? 1 : 2;
+    squad(w, 1, 48, 30, 180); // by now an enemy team can have a hundred soldiers, so it takes both partners
+    let first = 0;
+    play(w, [new AIController(0, 'normal')], 40, () => (first ||= [one, two].findIndex((b) => distance(army, b) < 26) + 1));
+    return first;
   };
 
   it('is the team with the lowest score while all of them stand, but not in the first minutes', () => {

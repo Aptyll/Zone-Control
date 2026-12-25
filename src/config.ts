@@ -590,7 +590,7 @@ export const AI_PUSH = {
   breakFrom: 30, // who is this close to the bunker
   breakLeast: 5,
   price: 40,
-  killRate: 0.07,
+  killRate: 0.09,
   /** It turns around to save a bunker only from enemies worth this share of its army, or when the bunker is below `homeHp` or its last. Who is at home defends it. */
   turnBack: 0.9,
   homeHp: 0.3,
