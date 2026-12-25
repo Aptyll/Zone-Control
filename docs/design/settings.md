@@ -2,6 +2,8 @@
 
 One screen for everything a player can adjust, opened from the top bar of the main menu or, during a match, from the menu on Esc. Changes apply and save at once. A new player never has to open it, so **a default must be right for a first match**.
 
+The screen is a drawer on the left. The match, or the camp behind the main menu, stays in view beside it, so **the player sees what a change does while choosing**. During a match the picture moves over for the drawer (`cam.aside`), so what the player looked at stays in the middle of the free part.
+
 The defaults are the original's controls and layout. Settings only change how one player sees and controls the game, never the rules, so they are safe in online matches.
 
 ## Add a setting
@@ -10,17 +12,18 @@ Declare it in `src/settings/list.ts`:
 
 ```ts
 export const edgeScroll = toggle({
-  id: 'edgeScroll', section: 'camera', label: 'Move the camera at the screen edges', default: true,
+  id: 'edgeScroll', section: 'game', label: 'Move the camera at the screen edges', default: true,
 });
 ```
 
-That is all. It gets a row on its page, is saved, and can be reset. There are three kinds: `toggle`, `slider` and `choice`. Read `edgeScroll.value`, or `edgeScroll.watch((on) => ...)` to follow changes (it also runs once right away). A page (`section`) appears as soon as it has a row.
+That is all. It gets a row on its page, is saved, and once changed it has a small button that takes it back. There are three kinds: `toggle`, `slider` and `choice`. Read `edgeScroll.value`, or `edgeScroll.watch((on) => ...)` to follow changes (it also runs once right away). A page (`section`) appears as soon as it has a row.
 
 Something that already keeps its own value, such as volume, adds a row in `src/settings/rows.ts` instead and draws its own control there.
 
 Rules:
 
 - Label with what the player gets, not how it works. One short hint, only if the label is not enough.
+- A choice that is quicker to see than to read gets a small picture on each option, drawn in `src/settings/pictures.ts`: interface size and health bars have them.
 - Never reuse or rename an `id`: it is the name in the player's storage. Only changed values are stored, so a better default reaches everyone who left it alone.
 - `src/sim` must not import settings.
 

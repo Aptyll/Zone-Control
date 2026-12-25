@@ -49,6 +49,16 @@ describe('settings', () => {
     expect(new Set(ALL.map((s) => s.def.id)).size).toBe(ALL.length);
   });
 
+  it('has a picture for every option, or for none', async () => {
+    fakeStorage();
+    const { ALL } = await load();
+    const { PICTURES } = await import('../src/settings/pictures');
+    for (const [id, pictures] of Object.entries(PICTURES)) {
+      const { control } = ALL.find((s) => s.def.id === id)!;
+      expect(control.kind === 'choice' && control.options.map((o) => o.value).sort()).toEqual(Object.keys(pictures).sort());
+    }
+  });
+
   it('sizes the interface to the window, and never past what fits', async () => {
     fakeStorage();
     const { scaleFor } = await import('../src/settings/uiScale');
