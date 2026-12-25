@@ -1,0 +1,53 @@
+/* The picture of keyboard and mouse (controls.ts). Keys that do something are lighter, those of the selection on top carry the player's color. */
+.kb { container: kb / inline-size; display: grid; gap: 14px; text-align: left; }
+.kb-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.kb .kb-head h3 { margin: 0; font: 700 26px/1.1 var(--font); color: #fff; }
+.kb .kb-head p { margin: 0 auto 0 0; font: 500 17px var(--font); color: var(--muted); }
+.kb-layers { display: flex; gap: 4px; }
+.kb-layers button {
+  display: flex; align-items: center; gap: 8px; padding: 7px 16px 7px 9px; border: 1px solid var(--seam); border-radius: 3px; background: var(--key);
+  color: var(--text); font: 700 18px var(--font); cursor: pointer;
+}
+.kb-layers button:hover { background: var(--key-hover); }
+.kb-layers [aria-selected='true'] { background: var(--you-fill); box-shadow: inset 0 0 0 2px var(--you); color: #fff; }
+
+.kb-keys { display: flex; gap: 14px; }
+.kb-block { flex: 12 1 0; min-width: 0; display: grid; gap: 4px; }
+.kb-row { display: flex; gap: 4px; }
+.kb-side { flex: 3 1 0; min-width: 0; display: grid; grid-template: repeat(5, 1fr) / repeat(3, 1fr); gap: 4px; }
+.kb-cap {
+  flex: var(--w) 1 0; min-width: 0; height: 54px; padding: 4px 5px 5px; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between;
+  border-radius: 3px; border: 1px solid var(--seam); background: var(--well); color: #5d6671;
+}
+.kb-cap b { font: 700 15px/1.1 var(--font); }
+.kb-cap span { font: 600 13px/1.05 var(--font); }
+.kb-cap.on { background: var(--key); box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); }
+.kb-cap.on b { color: var(--text); }
+.kb-cap.own { background: var(--you-fill); box-shadow: inset 0 0 0 1px var(--you-dim); color: #fff; }
+.kb-cap.down { background: var(--you); color: #0b0e13; }
+.kb-cap.down b { color: #0b0e13; }
+.kb-side [data-code='PageUp'] { grid-area: 2 / 3; }
+.kb-side [data-code='PageDown'] { grid-area: 3 / 3; }
+.kb-side [data-code='ArrowUp'] { grid-area: 4 / 2; }
+.kb-side [data-code='ArrowLeft'] { grid-area: 5 / 1; }
+.kb-side [data-code='ArrowDown'] { grid-area: 5 / 2; }
+.kb-side [data-code='ArrowRight'] { grid-area: 5 / 3; }
+.kb .kb-else { margin: -4px 0 0; font-size: 16px; color: var(--muted); }
+
+.kb-more { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: center; }
+.kb .kb-more p { display: block; margin: 0; font: 500 16px/1.25 var(--font); color: var(--muted); }
+.kb-mouse { display: grid; grid-template-columns: 1fr 76px 1fr; gap: 6px 14px; align-items: start; }
+.kb-mouse p:first-child { text-align: right; }
+.kb-mouse b { display: block; color: var(--text); }
+.kb-mouse svg { grid-row: 1 / 3; grid-column: 2; width: 76px; height: 112px; fill: var(--key); stroke: var(--line-strong); stroke-width: 1.5; }
+.kb-mouse .kb-left { fill: var(--you-fill); stroke: var(--you-dim); }
+.kb-mouse .kb-right { fill: var(--key-hover); }
+.kb-mouse .kb-wheel { fill: var(--well); }
+.kb-roll { grid-column: 3; }
+.kb-combos { display: grid; gap: 5px; }
+.kb .kb-combos p { display: grid; grid-template-columns: 172px 1fr; gap: 12px; }
+.kb-combos span { color: var(--text); white-space: nowrap; }
+
+@container kb (max-width: 960px) {
+  .kb-cap span { font-size: 12px; }
+}

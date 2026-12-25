@@ -13,6 +13,8 @@ export type Place = 'global' | 'army' | 'builder' | 'bunker' | 'depot' | 'buildi
 export interface Action {
   id: string;
   label: string;
+  /** For the picture of the keyboard, where a key has room for two short words. */
+  short?: string;
   /** Heading on the Hotkeys page. Without one, the action is not listed there. */
   group?: string;
   key: string;
@@ -31,52 +33,52 @@ const BUNKER = 'Bunkers and supply caches';
 const UP = 'Upgrades';
 
 export const ACTIONS: Action[] = [
-  { id: 'army', label: 'Whole army', group: SEL, key: '1', in: ['global'] },
-  { id: 'bunkers', label: 'All bunkers', group: SEL, key: '2', in: ['global'] },
+  { id: 'army', label: 'Whole army', short: 'Army', group: SEL, key: '1', in: ['global'] },
+  { id: 'bunkers', label: 'All bunkers', short: 'Bunkers', group: SEL, key: '2', in: ['global'] },
   { id: 'builder', label: 'Builder', group: SEL, key: '3', in: ['global'] },
-  { id: 'upgrades', label: 'Open upgrades', group: SEL, key: '4', in: ['global'] },
+  { id: 'upgrades', label: 'Open upgrades', short: 'Upgrades', group: SEL, key: '4', in: ['global'] },
   { id: 'howitzers', label: 'Howitzers', group: SEL, key: '5', in: ['global'] },
-  ...['First', 'Second', 'Third', 'Fourth', 'Fifth'].map((n, i): Action => ({ id: OWN_GROUPS[i], label: `${n} group`, group: OWN, key: '67890'[i], in: ['global'] })),
+  ...['First', 'Second', 'Third', 'Fourth', 'Fifth'].map((n, i): Action => ({ id: OWN_GROUPS[i], label: `${n} group`, short: 'Group', group: OWN, key: '67890'[i], in: ['global'] })),
 
   { id: 'move', label: 'Move', group: ARMY, key: 'M', in: ['army', 'builder'] },
   { id: 'attack', label: 'Attack', group: ARMY, key: 'A', in: ['army'] },
   { id: 'stop', label: 'Stop', group: ARMY, key: 'S', in: ['army', 'builder'] },
-  { id: 'hold', label: 'Hold position', group: ARMY, key: 'H', in: ['army'] },
+  { id: 'hold', label: 'Hold position', short: 'Hold', group: ARMY, key: 'H', in: ['army'] },
   { id: 'patrol', label: 'Patrol', group: ARMY, key: 'P', in: ['army'] },
   { id: 'stim', label: 'Surge', group: ARMY, key: 'Z', in: ['army'] },
-  { id: 'deploy', label: 'Deploy or pack up Howitzer', group: ARMY, key: 'D', in: ['army'] },
+  { id: 'deploy', label: 'Deploy or pack up Howitzer', short: 'Deploy', group: ARMY, key: 'D', in: ['army'] },
 
   ...STRUCT_STATS.map((s, i): Action => ({ id: `build${i}`, label: s.name, group: BUILD, key: s.hotkey, in: ['builder'] })),
   { id: 'repair', label: 'Repair', group: BUILD, key: 'R', in: ['builder'] },
-  { id: 'nuke', label: 'Call a nuke', group: BUILD, key: 'N', in: ['builder'] },
+  { id: 'nuke', label: 'Call a nuke', short: 'Nuke', group: BUILD, key: 'N', in: ['builder'] },
   { id: 'extraBuilder', label: 'Second Builder', group: BUILD, key: 'E', in: ['builder'] },
 
   { id: 'rally', label: 'Rally point', group: BUNKER, key: 'Y', in: ['bunker'] },
-  { id: 'load', label: 'Load soldiers', group: BUNKER, key: 'S', in: ['bunker'] },
-  { id: 'unload', label: 'Unload everyone', group: BUNKER, key: 'D', in: ['bunker'] },
-  { id: 'stimInside', label: 'Surge inside', group: BUNKER, key: 'T', in: ['bunker'] },
-  { id: 'elite', label: 'Elite bunker', group: BUNKER, key: 'Z', in: ['bunker'] },
-  { id: 'retire', label: 'Retire bunker', group: BUNKER, key: 'C', in: ['bunker'] },
-  { id: 'reopen', label: 'Reopen bunker', group: BUNKER, key: 'V', in: ['bunker'] },
-  { id: 'expand', label: 'Expand supply cache', group: BUNKER, key: 'X', in: ['depot'] },
-  { id: 'cancel', label: 'Cancel the work', group: BUNKER, key: 'B', in: ['bunker', 'depot', 'building'] },
-  { id: 'blowUp', label: 'Blow up building', group: BUNKER, key: 'G', in: ['bunker', 'depot', 'building'] },
+  { id: 'load', label: 'Load soldiers', short: 'Load', group: BUNKER, key: 'S', in: ['bunker'] },
+  { id: 'unload', label: 'Unload everyone', short: 'Unload', group: BUNKER, key: 'D', in: ['bunker'] },
+  { id: 'stimInside', label: 'Surge inside', short: 'Surge', group: BUNKER, key: 'T', in: ['bunker'] },
+  { id: 'elite', label: 'Elite bunker', short: 'Elite', group: BUNKER, key: 'Z', in: ['bunker'] },
+  { id: 'retire', label: 'Retire bunker', short: 'Retire', group: BUNKER, key: 'C', in: ['bunker'] },
+  { id: 'reopen', label: 'Reopen bunker', short: 'Reopen', group: BUNKER, key: 'V', in: ['bunker'] },
+  { id: 'expand', label: 'Expand supply cache', short: 'Expand cache', group: BUNKER, key: 'X', in: ['depot'] },
+  { id: 'cancel', label: 'Cancel the work', short: 'Cancel', group: BUNKER, key: 'B', in: ['bunker', 'depot', 'building'] },
+  { id: 'blowUp', label: 'Blow up building', short: 'Blow up', group: BUNKER, key: 'G', in: ['bunker', 'depot', 'building'] },
   { id: 'yes', label: 'Yes', key: 'Z', in: ['destroy'] },
   { id: 'no', label: 'No', key: 'B', in: ['destroy'] },
 
-  ...UPGRADES.map((u): Action => ({ id: `up-${u.id}`, label: u.name, group: UP, key: u.key, in: ['upgrades'] })),
-  { id: 'buyNuke', label: 'Buy a nuke', group: UP, key: 'N', in: ['upgrades'] },
+  ...UPGRADES.map((u): Action => ({ id: `up-${u.id}`, label: u.name, ...(u.name.split(' ').length > 2 && { short: u.short }), group: UP, key: u.key, in: ['upgrades'] })),
+  { id: 'buyNuke', label: 'Buy a nuke', short: 'Buy nuke', group: UP, key: 'N', in: ['upgrades'] },
   { id: 'expert', label: 'Expert rules', group: UP, key: 'K', in: ['upgrades'] },
 
-  { id: 'left', label: 'Camera left', group: VIEW, key: 'ArrowLeft', in: ['global'] },
-  { id: 'right', label: 'Camera right', group: VIEW, key: 'ArrowRight', in: ['global'] },
-  { id: 'up', label: 'Camera up', group: VIEW, key: 'ArrowUp', in: ['global'] },
-  { id: 'down', label: 'Camera down', group: VIEW, key: 'ArrowDown', in: ['global'] },
+  { id: 'left', label: 'Camera left', short: '', group: VIEW, key: 'ArrowLeft', in: ['global'] },
+  { id: 'right', label: 'Camera right', short: '', group: VIEW, key: 'ArrowRight', in: ['global'] },
+  { id: 'up', label: 'Camera up', short: 'Camera', group: VIEW, key: 'ArrowUp', in: ['global'] },
+  { id: 'down', label: 'Camera down', short: '', group: VIEW, key: 'ArrowDown', in: ['global'] },
   { id: 'zoomIn', label: 'Zoom in', group: VIEW, key: 'PageUp', in: ['global'] },
   { id: 'zoomOut', label: 'Zoom out', group: VIEW, key: 'PageDown', in: ['global'] },
   { id: 'center', label: 'Center on selection', group: VIEW, key: ' ', in: ['global'] },
-  { id: 'board', label: 'Scoreboard, or next unit type', group: VIEW, key: 'Tab', in: ['global'] },
-  { id: 'mute', label: 'Mute sound', group: VIEW, key: 'U', in: ['global'] }, // M is Move, as in StarCraft II
+  { id: 'board', label: 'Scoreboard, or next unit type', short: 'Scores', group: VIEW, key: 'Tab', in: ['global'] },
+  { id: 'mute', label: 'Mute sound', short: 'Sound', group: VIEW, key: 'U', in: ['global'] }, // M is Move, as in StarCraft II
 ];
 
 const byId = new Map(ACTIONS.map((a) => [a.id, a]));

@@ -61,7 +61,7 @@ The partner's line (`src/team/line.ts`) sits at the top left, where the original
 ## Icons
 
 - **Units** use the floor's symbol for the ring that makes them (`symbolCanvas`), so the board, bunker roof, tabs and selection panel all say the same thing.
-- **Unit portraits** (`src/ui/portraits.ts`, `.portrait`) show every kind of soldier that is selected, or what a bunker makes, 100 pixels square in the player's color. How to render them: [forge-units.md](forge-units.md#portraits).
+- **Unit portraits** (`src/ui/portraits.ts`, `.portrait`) show every kind of soldier and every building that is selected, 100 pixels square in the player's color. A bunker carries the sign of its soldiers on its roof, like on the board (`buildingPicture`). How to render them: [forge-units.md](forge-units.md#portraits).
 - **Buildings** have pictures too (`structPicture`), rendered from the very shapes that stand on the board, so a button shows what you will get.
 - **Commands and upgrades** are line icons in `src/ui/icons.ts`, drawn on a 24 by 24 grid with one stroke width. Add an entry to `ICONS`, then map the button in `cardIcon`.
 - Every command keeps its hotkey in the corner and its name below. The icon helps you find it again; the name teaches it.
@@ -76,7 +76,7 @@ The partner's line (`src/team/line.ts`) sits at the top left, where the original
 | One kind | The same block, then its numbers with what upgrades add in green, and what it is good and weak against. Both lists come from the unit stats (`matchups`), so they cannot go stale. |
 | One soldier | Health and what it is doing, in words that teach: "Moving: does not stop to fight". |
 | A bunker | Health, what it makes and when the next one is ready, and its seats: a dark shape is a free one. |
-| Several buildings | Their roofs as on the board, with health. |
+| Several buildings | Their pictures with name, health and what is going on. Where there is no room for the names, only picture and health; where one row would squeeze the pictures under 80 pixels, two rows. |
 
 - It is only rebuilt when it has to show something else. Numbers, health and marks change in place, so a click never lands on an element that was just replaced. Kinds carry `data-type`, buildings `data-struct`.
 - Upgrade levels stand at the right end for a mixed army and for buildings. One kind of soldier shows them in its own numbers instead, so nothing is said twice.

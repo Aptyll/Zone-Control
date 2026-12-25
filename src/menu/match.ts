@@ -5,7 +5,7 @@ import { startTutorial, tutorialRuns } from '../tutorial';
 import { escapeHtml, fmtTime } from '../ui/format';
 import { icon, type IconName } from '../ui/icons';
 import { LEVEL_TEXT, MODE_TEXT } from './home';
-import { controls } from './learn';
+import { mountControls, type Selected } from './controls';
 
 type View = 'menu' | 'controls' | 'restart' | 'leave';
 
@@ -21,6 +21,8 @@ export class MatchMenu {
   private view: View | null = null;
   /** The controls were opened straight from the match, so closing them leads back there. */
   private direct = false;
+  /** Ends the picture of the controls. */
+  private stop = () => {};
 
   constructor(private readonly game: Game, hud: HTMLElement, private readonly showTipsAgain: () => void) {
     this.el.id = 'match-menu';
@@ -49,6 +51,7 @@ export class MatchMenu {
 
   close(): void {
     this.view = null;
+    this.stop();
     this.el.hidden = true;
     this.el.replaceChildren();
   }
@@ -88,17 +91,28 @@ export class MatchMenu {
     const again = view === this.view;
     const at = again ? (document.activeElement as HTMLElement | null)?.dataset.do : undefined;
     this.view = view;
+    this.stop();
+    this.stop = () => {};
     this.el.classList.toggle('live', !!game.online);
     this.el.hidden = false;
     this.el.innerHTML = `<div class="match-card ${view}" role="dialog" aria-modal="true" aria-label="Menu">${this.body(view)}</div>`;
+    if (view === 'controls') this.stop = mountControls(this.el.querySelector('.match-keys')!, this.selected());
     (this.el.querySelector<HTMLElement>(`[data-do="${at}"]`) ?? this.el.querySelector<HTMLElement>('[data-do="back"]'))?.focus({ preventScroll: true });
+  }
+
+  /** What the player has selected, for the controls that go with it. */
+  private selected(): Selected {
+    const { game } = this;
+    if (game.hud?.upgradesOpen) return 'upgrades';
+    if (game.selStructs.size) return 'bunkers';
+    return game.selection.size > 0 && game.selectedBuilders().length === game.selection.size ? 'builder' : 'army';
   }
 
   private body(view: View): string {
     const { game } = this;
     const { world, online } = game;
     if (view === 'controls') {
-      return `<h2>Controls</h2>${controls()}
+      return `<div class="match-keys"></div>
         <div class="screen-actions"><button data-do="back" class="big-btn">${this.direct ? 'Back to the match' : 'Back'}</button>
         <button data-do="tips" class="ghost-btn">${tips.value ? 'Show all tips again' : 'Turn tips on'}</button></div>`;
     }

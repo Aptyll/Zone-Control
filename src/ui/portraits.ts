@@ -1,5 +1,7 @@
 import { ST, UT, type StructType, type UnitType } from '../config';
+import { symbolCanvas } from '../render/symbols';
 import { forgeUrl } from '../render/three/forge/files';
+import type { Structure } from '../sim/entities';
 
 /** Rendered from our own models by the portrait.py in art/forge/units and in art/forge/buildings. */
 const FOLDERS = {
@@ -60,8 +62,18 @@ export function preloadPortraits(): void {
   for (const name of Object.keys(FOLDERS) as PictureName[]) void sheet(name).catch(() => {});
 }
 
-/** A picture in a player color, `size` CSS pixels square. It is empty until its file has loaded. */
-export function picture(name: PictureName, color: string, size: number): HTMLCanvasElement {
+/** The roof in the pictures of a bunker: its middle and the size of the sign on it, as shares of the picture, and how flat it looks from there. */
+const ROOF = { x: 0.498, y: 0.4, sign: 0.4, flat: 0.56, color: '#0b0e13' };
+
+/** The sign of the soldiers a bunker makes, painted on its roof like on the board. */
+function paintSign(g: CanvasRenderingContext2D, ring: number, s: number): void {
+  const px = Math.round(ROOF.sign * s);
+  const sign = symbolCanvas(ring, px, ROOF.color);
+  g.drawImage(sign, ROOF.x * s - px / 2, ROOF.y * s - (px * ROOF.flat) / 2, px, px * ROOF.flat);
+}
+
+/** A picture in a player color, `size` CSS pixels square, with the sign of a tile ring on the roof of a bunker. It is empty until its file has loaded. */
+export function picture(name: PictureName, color: string, size: number, ring = -1): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = c.height = Math.round(size * Math.min(3, window.devicePixelRatio || 1));
   c.style.width = c.style.height = `${size}px`;
@@ -69,6 +81,7 @@ export function picture(name: PictureName, color: string, size: number): HTMLCan
     const g = c.getContext('2d')!;
     g.imageSmoothingQuality = 'high';
     g.drawImage(src, 0, 0, c.width, c.height);
+    if (ring >= 0) paintSign(g, ring, c.width);
   };
   const key = `${name}${color}`;
   const ready = painted.get(key);
@@ -84,3 +97,6 @@ export function picture(name: PictureName, color: string, size: number): HTMLCan
 }
 
 export const portrait = (type: UnitType, color: string, size: number): HTMLCanvasElement => picture(UNITS[type], color, size);
+/** A building the way its owner sees it on the board. */
+export const buildingPicture = (s: Structure, color: string, size: number): HTMLCanvasElement =>
+  picture(structPicture(s.type, s.elite), color, size, s.type === ST.Bunker ? s.ring : -1);
