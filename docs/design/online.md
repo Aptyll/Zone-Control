@@ -41,6 +41,7 @@ Without `VITE_MATCH_SERVER` the game shows no trace of online play. That is how 
 | Longer drop, closed tab, Leave, or two minutes without touching anything | The partner commands both armies (Noah's choice, 2026-12-24). With no person left on the team, a computer player takes the seat. Everybody gets a notice. |
 | They open the link again | Their browser replays the match quickly, then gets the seat back. |
 | Two browsers show different matches (should not happen) | The one in the minority is sent the match again. The server logs it. |
+| Somebody shares control | Their partner may order their army too ([controls.md](controls.md#sharing-control)). The server lets those orders through, and forgets it when a seat of the team changes hands. |
 | The host leaves the lobby | The next person becomes host. |
 | The game is updated, and nothing that decides a match changed | Nothing. Old and new pages play together. |
 | The game is updated while people sit in a lobby | As soon as somebody arrives with the new version, the other pages load it by themselves and keep their seats. |

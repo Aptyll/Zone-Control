@@ -434,7 +434,7 @@ export class Renderer {
     // rally lines of the selected bunkers
     for (const id of game.selStructs) {
       const s = w.structures[id];
-      if (s.type !== ST.Bunker || !game.mine(s.owner) || s.rallyX < 0) continue;
+      if (s.type !== ST.Bunker || s.rallyX < 0) continue;
       ctx.setLineDash([0.5 * z, 0.4 * z]);
       ctx.strokeStyle = 'rgba(125,255,154,0.45)';
       ctx.lineWidth = Math.max(1, 0.1 * z);

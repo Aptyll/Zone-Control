@@ -30,6 +30,8 @@ export interface WorldOptions {
 export type Command =
   /** Hands minerals to a partner. */
   | { t: 'give'; player: number; to: number; amount: number }
+  /** Lets the partners command this player's army too, or no longer. */
+  | { t: 'share'; player: number; on: boolean }
   /** Shows the partners a spot: attack here, defend here. */
   | { t: 'signal'; player: number; kind: SignalKind; x: number; y: number }
   /** With `queue`, the units go there after the orders they already have. */
@@ -571,6 +573,16 @@ export class World {
     this.events.push({ t: 'command', player, by: player });
   }
 
+  /** Whether `to` may command the army of their partner `player`, who shares control. */
+  shares(player: number, to: number): boolean {
+    return player !== to && this.players[player].sharing && this.allied(player, to);
+  }
+
+  /** Somebody else sits in a seat of this team now. Sharing control was meant for whoever was there before. */
+  stopSharing(player: number): void {
+    for (const p of this.players) if (this.allied(p.id, player)) p.sharing = false;
+  }
+
   /** Orders a unit to move (or attack-move) to its own place at (spotX, spotY), on the shared way to (x, y). */
   private orderMove(u: Unit, x: number, y: number, attack: boolean, spotX = x, spotY = y): void {
     u.order = attack ? Order.AttackMove : Order.Move;
@@ -675,6 +687,11 @@ export class World {
         this.events.push({ t: 'gift', from: p.id, to: to.id, amount: cmd.amount });
         return;
       }
+      case 'share':
+        if (p.sharing === cmd.on) return;
+        p.sharing = cmd.on;
+        this.events.push({ t: 'share', player: p.id, on: cmd.on });
+        return;
       case 'move': {
         const ids = cmd.units.filter((id) => {
           const u = this.units[id];

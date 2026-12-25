@@ -47,8 +47,9 @@ export function structureAt(g: Game, x: number, y: number, ok: (s: Structure) =>
   return best;
 }
 
-export const ownUnitAt = (g: Game, x: number, y: number): Unit | null => unitAt(g, x, y, near, (u) => g.mine(u.owner));
-export const ownStructureAt = (g: Game, x: number, y: number): Structure | null => structureAt(g, x, y, (s) => g.mine(s.owner));
+/** Something the player may select: their own, or of a partner who shares control. */
+export const ownUnitAt = (g: Game, x: number, y: number): Unit | null => unitAt(g, x, y, near, (u) => g.may(u.owner));
+export const ownStructureAt = (g: Game, x: number, y: number): Structure | null => structureAt(g, x, y, (s) => g.may(s.owner));
 
 const isFoe = (g: Game, u: Unit): boolean => !g.world.allied(u.owner, g.human) && g.unitVisible(u.id);
 const isFoeStructure = (g: Game, s: Structure): boolean => !g.world.allied(s.owner, g.human) && g.structVisibility(s.id) > 0;
@@ -58,7 +59,7 @@ export const enemyStructureAt = (g: Game, x: number, y: number): Structure | nul
 
 /** Soldiers that could go into a bunker. */
 export const loadableAt = (g: Game, x: number, y: number): Unit | null =>
-  unitAt(g, x, y, near, (u) => g.mine(u.owner) && u.type !== UT.Builder && u.type !== UT.Howitzer);
+  unitAt(g, x, y, near, (u) => g.may(u.owner) && u.type !== UT.Builder && u.type !== UT.Howitzer);
 
 /** What a Builder of the player could work on: damaged or unfinished buildings, and damaged Howitzers. */
 export const repairableAt = (g: Game, x: number, y: number): Structure | null =>
@@ -68,22 +69,27 @@ export const repairableGunAt = (g: Game, x: number, y: number): Unit | null => {
   return unitAt(g, x, y, near, (u) => w.mayRepairUnit(g.human, u) && u.hp < w.maxHp(u.owner, u.type, u.elite));
 };
 
-/** What a box selects: soldiers, or else Builders, or else buildings. */
+/**
+ * What a box selects: soldiers, or else Builders, or else buildings. A box around both armies means the player's own;
+ * one around nothing but the army of a partner who shares control takes that.
+ */
 export function inBox(g: Game, b: Box): Things {
   const w = g.world;
-  const army: number[] = [];
-  const builders: number[] = [];
+  const [army, builders, theirs, theirBuilders]: number[][] = [[], [], [], []];
   const { ky } = g.cam;
   for (let i = 0; i < w.unitHigh; i++) {
     const u = w.units[i];
-    if (!free(u) || !g.mine(u.owner) || u.x + u.radius < b.x0 || u.x - u.radius > b.x1) continue;
+    if (!free(u) || !g.may(u.owner) || u.x + u.radius < b.x0 || u.x - u.radius > b.x1) continue;
     if (u.y + u.radius < b.y0 || u.y - Math.max(u.radius, g.view.unitRise(u.type) / ky) > b.y1) continue;
-    (u.type === UT.Builder ? builders : army).push(i);
+    const own = g.mine(u.owner);
+    (u.type === UT.Builder ? own ? builders : theirBuilders : own ? army : theirs).push(i);
   }
-  const units = army.length ? army : builders;
-  const structs = units.length ? [] : w.structures.filter((s) => s.alive && g.mine(s.owner) &&
-    s.x + s.look >= b.x0 && s.x - s.look <= b.x1 && s.y + s.look >= b.y0 && s.y - s.look - g.view.roofRise(s) / ky <= b.y1).map((s) => s.id);
-  return { units, structs };
+  const units = [army, builders, theirs, theirBuilders].find((l) => l.length) ?? [];
+  if (units.length) return { units, structs: [] };
+  const structs = w.structures.filter((s) => s.alive && g.may(s.owner) &&
+    s.x + s.look >= b.x0 && s.x - s.look <= b.x1 && s.y + s.look >= b.y0 && s.y - s.look - g.view.roofRise(s) / ky <= b.y1);
+  const own = structs.filter((s) => g.mine(s.owner));
+  return { units, structs: (own.length ? own : structs).map((s) => s.id) };
 }
 
 /** What the next click would hit: something to select or to give an order for, or an enemy for whoever is selected. */
@@ -91,8 +97,8 @@ export function targetAt(g: Game, x: number, y: number, mode: Mode['kind']): Uni
   switch (mode) {
     case 'normal': {
       const army = g.selectionHasArmy();
-      const thing = unitAt(g, x, y, near, (u) => g.mine(u.owner) || (army && isFoe(g, u)))
-        ?? structureAt(g, x, y, (s) => g.mine(s.owner) || (army && isFoeStructure(g, s)));
+      const thing = unitAt(g, x, y, near, (u) => g.may(u.owner) || (army && isFoe(g, u)))
+        ?? structureAt(g, x, y, (s) => g.may(s.owner) || (army && isFoeStructure(g, s)));
       return thing ?? (g.selectionHasBuilder() ? targetAt(g, x, y, 'repair') : null);
     }
     case 'attack':

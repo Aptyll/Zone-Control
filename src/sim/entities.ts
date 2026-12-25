@@ -214,6 +214,8 @@ export class Player {
   purse = { minerals: 0 };
   /** Who gives this player's orders: the player, or a partner after the player left the match. */
   commander: number;
+  /** Partners may order this player's army around too, see `SHARED_ORDERS`. */
+  sharing = false;
   alive = true;
   eliminatedTick = -1;
   /** Which bunker of the match, counted in the order they fell, was the last one this player lost. */
@@ -254,6 +256,9 @@ export class Player {
     return this.upgrades[id] ?? 0;
   }
 }
+
+/** What a partner may order while a player shares control: all that an army does, but nothing that costs minerals or gives something up. */
+export const SHARED_ORDERS: ReadonlySet<string> = new Set(['move', 'patrol', 'attack', 'stop', 'deploy', 'stim', 'garrison', 'unload', 'rally']);
 
 /** What a player can tell the partner: look here, attack here, defend here, I am on my way there, I am pulling back. */
 export const SIGNALS = ['look', 'attack', 'defend', 'going', 'retreat'] as const;
@@ -300,6 +305,8 @@ export type SimEvent =
   | { t: 'eliminated'; player: number; by: number; shared: number }
   /** `by` gives the orders for `player` from now on. */
   | { t: 'command'; player: number; by: number }
+  /** For the partners: this player shares control from now on, or no longer. */
+  | { t: 'share'; player: number; on: boolean }
   | { t: 'gift'; from: number; to: number; amount: number }
   | { t: 'gameOver'; winner: number }
   | { t: 'underAttack'; owner: number; x: number; y: number }
