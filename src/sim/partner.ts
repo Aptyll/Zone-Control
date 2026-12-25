@@ -33,11 +33,40 @@ interface Plan {
   at: { x: number; y: number };
 }
 
-/** An enemy bunker the computer knows about. A negative id stands for a start corner nobody has looked at yet. */
-interface Known {
+/** An enemy bunker that a player knows about. A negative id stands for a start corner nobody has looked at yet. */
+export interface Known {
   id: number;
   x: number;
   y: number;
+}
+
+/**
+ * The enemy bunker that a good part of a player's soldiers walks to or fights at, or null. This is how a partner sees
+ * an attack without being told: the computer goes along, and the player reads it at the top left (src/team/activity.ts).
+ */
+export function attackOf(w: World, player: number, soldiers: readonly Unit[], bunkers: () => readonly Known[]): Known | null {
+  const need = Math.max(AI_PARTNER.joinFrom, soldiers.length * AI_PARTNER.joinShare);
+  if (soldiers.length < need) return null;
+  const known = bunkers();
+  const ours = w.structures.filter((b) => b.alive && b.type === ST.Bunker && w.allied(b.owner, player));
+  const count = new Map<Known, number>();
+  for (const u of soldiers) {
+    const walking = u.order === Order.Move || u.order === Order.AttackMove;
+    const x = walking ? u.goalX : u.x;
+    const y = walking ? u.goalY : u.y;
+    let to: Known | null = null;
+    let near = Math.min(AI_PARTNER.joinRadius, ...ours.map((b) => hypot(b.x - x, b.y - y)));
+    for (const b of known) {
+      const d = u.order === Order.AttackStruct && u.target === b.id ? 0 : hypot(b.x - x, b.y - y);
+      if (d >= near) continue;
+      near = d;
+      to = b;
+    }
+    if (to) count.set(to, (count.get(to) ?? 0) + 1);
+  }
+  let best: Known | null = null;
+  for (const [b, n] of count) if (n >= need && (!best || n > count.get(best)!)) best = b;
+  return best;
 }
 
 /** How things stand for the computer player in this decision. Strength is counted in Troopers. */
@@ -109,7 +138,7 @@ export class Teamwork {
   private follow(w: World, s: Situation): void {
     const r = this.request;
     if ((r && !r.implied) || this.resting(w)) return;
-    const going = this.heading(w, s);
+    const going = attackOf(w, this.player, this.friends(w).filter((u) => u.type !== UT.Howitzer), () => s.bunkers());
     if (!going) return;
     const until = w.tick + AI_PARTNER.joinHold * SIM_HZ;
     if (r && hypot(r.x - going.x, r.y - going.y) < AI_PARTNER.thereRadius / 2) {
@@ -119,33 +148,6 @@ export class Teamwork {
     // it does not walk out of an attack of its own that is already being fought
     if (!r && s.mode === 'attack' && s.target && hypot(s.x - s.target.x, s.y - s.target.y) < AI_RADIUS.enemies && s.worth(s.enemies, s.target.x, s.target.y, AI_RADIUS.enemies) > 0) return;
     this.request = { kind: 'attack', x: going.x, y: going.y, struct: Math.max(-1, going.id), implied: true, until, started: false, there: false, best: 0, meetUntil: Infinity, said: new Set() };
-  }
-
-  /** The enemy bunker that a good part of the partner's soldiers is walking to or fighting at. */
-  private heading(w: World, s: Situation): Known | null {
-    const soldiers = this.friends(w).filter((u) => u.type !== UT.Howitzer);
-    const need = Math.max(AI_PARTNER.joinFrom, soldiers.length * AI_PARTNER.joinShare);
-    if (soldiers.length < need) return null;
-    const bunkers = s.bunkers();
-    const ours = w.structures.filter((b) => b.alive && b.type === ST.Bunker && w.allied(b.owner, this.player));
-    const count = new Map<Known, number>();
-    for (const u of soldiers) {
-      const walking = u.order === Order.Move || u.order === Order.AttackMove;
-      const x = walking ? u.goalX : u.x;
-      const y = walking ? u.goalY : u.y;
-      let to: Known | null = null;
-      let near = Math.min(AI_PARTNER.joinRadius, ...ours.map((b) => hypot(b.x - x, b.y - y)));
-      for (const b of bunkers) {
-        const d = u.order === Order.AttackStruct && u.target === b.id ? 0 : hypot(b.x - x, b.y - y);
-        if (d >= near) continue;
-        near = d;
-        to = b;
-      }
-      if (to) count.set(to, (count.get(to) ?? 0) + 1);
-    }
-    let best: Known | null = null;
-    for (const [b, n] of count) if (n >= need && (!best || n > count.get(best)!)) best = b;
-    return best;
   }
 
   /** True once when it has to pull back: the partner asked for that, or their attack together is lost. */

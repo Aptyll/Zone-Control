@@ -1,5 +1,5 @@
 import {
-  CanvasTexture, DoubleSide, LinearFilter, Mesh, MeshLambertMaterial, MeshStandardMaterial, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, WebGLRenderer,
+  CanvasTexture, DoubleSide, LinearFilter, Mesh, MeshLambertMaterial, MeshStandardMaterial, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, WebGLRenderer,
   type InstancedBufferGeometry, type InstancedMesh,
 } from 'three';
 import {
@@ -9,7 +9,8 @@ import type { Skins } from '../../collection/catalog';
 import type { Game } from '../../game';
 import type { SimEvent, Structure } from '../../sim/entities';
 import type { World } from '../../sim/world';
-import { Camera } from '../camera';
+import { Camera, type Shot } from '../camera';
+import { backdrop } from './backdrop';
 import { BarLayer } from './healthBars';
 import { TEAM, TEAM_LIGHT, barShown, cornerColor, healthColor } from '../palette';
 import { Renderer } from '../renderer';
@@ -73,6 +74,9 @@ export class ThreeView implements WorldView {
   private glCanvas: HTMLCanvasElement;
   private scene = new Scene();
   private cam3 = new OrthographicCamera(-1, 1, 1, -1, 1, 4000);
+  /** For looks across the board from low down, see Shot. */
+  private lens = new PerspectiveCamera(30, 1, 1, 600);
+  private behind = backdrop();
   private overlay: Renderer;
   private flat = new Camera();
   private ky: number;
@@ -205,7 +209,7 @@ export class ThreeView implements WorldView {
     this.glow.mesh.renderOrder = 6;
     this.sprites.mesh.renderOrder = 7;
     this.bars.mesh.renderOrder = 8;
-    this.scene.add(this.decals.mesh, this.fogMesh, this.glow.mesh, this.sprites.mesh, this.bars.mesh);
+    this.scene.add(this.behind, this.decals.mesh, this.fogMesh, this.glow.mesh, this.sprites.mesh, this.bars.mesh);
 
     this.buildRocks();
     this.warm = Promise.allSettled([kitReady, this.siege.loaded]).then(() => this.compileAll());
@@ -443,8 +447,19 @@ export class ThreeView implements WorldView {
     f.h = cam.h / this.ky;
   }
 
+  private aimLens(cam: Camera, shot: Shot): PerspectiveCamera {
+    const c = this.lens;
+    c.fov = shot.fov;
+    c.aspect = cam.w / cam.h;
+    c.position.set(...shot.eye);
+    c.lookAt(...shot.at);
+    c.setViewOffset(cam.w, cam.h, -cam.w * shot.shift[0], -cam.h * shot.shift[1], cam.w, cam.h);
+    return c;
+  }
+
   render(game: Game, alpha: number): void {
     const cam = game.cam;
+    const { shot } = cam;
     const w = game.world;
     this.applyQuality(cam);
     const [ox, oy] = shakeOffset(game);
@@ -465,7 +480,7 @@ export class ThreeView implements WorldView {
 
     this.addCrystals(game);
     this.addWatchtower(w);
-    for (const p of steamPuffs(this.time)) this.sprites.add(SPRITE.Soft, p.x, p.up, p.y, p.x, p.up, p.y, p.size, STEAM, p.alpha * (1 - ARENA.fog.steam * this.overlay.fogAt(p.x, p.y)));
+    if (!shot) for (const p of steamPuffs(this.time)) this.sprites.add(SPRITE.Soft, p.x, p.up, p.y, p.x, p.up, p.y, p.size, STEAM, p.alpha * (1 - ARENA.fog.steam * this.overlay.fogAt(p.x, p.y)));
     this.addStructures(game, dt);
     this.garrison?.begin();
     this.addUnits(game, alpha, dt);
@@ -482,6 +497,8 @@ export class ThreeView implements WorldView {
     this.glow.end();
     this.sprites.end();
     this.bars.end();
+    this.bars.mesh.visible &&= !shot;
+    this.behind.visible = !!shot;
     this.siege.render(game, alpha, dt, this.team, this.models.wardrobe);
     this.kit.end();
     this.lastTime = this.time;
@@ -497,9 +514,10 @@ export class ThreeView implements WorldView {
       this.warmed();
       this.warmed = null;
     }
-    this.gl.render(this.scene, this.cam3);
+    this.gl.render(this.scene, shot ? this.aimLens(cam, shot) : this.cam3);
 
-    this.drawOverlay(game);
+    if (shot) this.overlay.clear();
+    else this.drawOverlay(game);
     cam.x -= ox;
     cam.y -= oy;
   }

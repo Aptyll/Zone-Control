@@ -1,4 +1,4 @@
-import { COACH, CRYSTALS, NUKE, ST, STRUCT_ORDERS, STRUCT_STATS, TIPS, UPGRADES, UT } from '../config';
+import { COACH, CRYSTALS, NUKE, ST, STRUCT_ORDERS, STRUCT_STATS, TIPS, TRADE, UPGRADES, UT } from '../config';
 import type { SimEvent } from '../sim/entities';
 import type { World } from '../sim/world';
 import { FightWatch } from './coach';
@@ -125,7 +125,7 @@ export const TIP_LIST: TipDef[] = [
   },
   {
     id: 'partner', seconds: 14,
-    ready: (c) => c.w.partners(c.me).length > 0 && c.w.time >= TIPS.partnerAt, done: () => false, glow: '.team.own',
+    ready: (c) => c.w.partners(c.me).length > 0 && c.w.time >= TIPS.partnerAt, done: () => false, glow: '.team.own, .mate.on .mate-line',
     text: (c) => `<b>${c.host.name(c.w.partners(c.me)[0].id)}</b> is your partner. You see the same things and win together. Attack where your partner's army is, and you are twice as strong.`,
   },
   {
@@ -173,6 +173,11 @@ export const TIP_LIST: TipDef[] = [
     id: 'elite', seconds: 20,
     ready: (c) => c.w.players[c.me].bunkerCount >= 2 && minerals(c) >= STRUCT_ORDERS.elite.cost, done: (c) => c.did('elite'), glow: '[data-tab="2"]',
     text: () => 'Two ways to grow now: another bunker ({builder}, {build0}), or make one <b>elite</b> ({bunkers}, {elite}) for much stronger soldiers and the Howitzer.',
+  },
+  {
+    id: 'send', seconds: 16, glow: '.mate-send',
+    ready: (c) => c.w.time >= TRADE.opensAt && minerals(c) >= TRADE.step && c.w.partners(c.me).some((p) => p.alive && p.minerals < minerals(c) - TRADE.step), done: (c) => c.did('send'),
+    text: (c) => `You have more minerals than <b>${c.host.name(c.w.partners(c.me)[0].id)}</b>. The button at the top left sends your partner <b>${TRADE.step}</b>.`,
   },
   {
     id: 'menu', seconds: 12,
