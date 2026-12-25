@@ -5,6 +5,7 @@ import { ACTIONS, keyFor, onKeysChange, resetKeys } from './keys';
 import { KeysPage } from './keysPage';
 import './list';
 import { PICTURES } from './pictures';
+import { arrowChoice, markChoice } from '../ui/choice';
 import { icon } from '../ui/icons';
 import { ALL, SECTIONS, type AnySetting, type Section, type Setting } from './store';
 
@@ -121,7 +122,7 @@ function controlFor(s: AnySetting, stops: Array<() => void>): HTMLElement {
     box.append(b);
   }
   stops.push(t.watch((v) => {
-    for (const b of box.children) b.setAttribute('aria-checked', String((b as HTMLElement).dataset.value === v));
+    for (const b of box.children as HTMLCollectionOf<HTMLElement>) markChoice(b, b.dataset.value === v);
   }));
   return box;
 }
@@ -190,7 +191,7 @@ export class SettingsScreen {
   /** Keys belong to this screen while it is open, not to the game behind it. */
   private onKey = (e: KeyboardEvent): void => {
     e.stopImmediatePropagation();
-    if (this.keys?.onKey(e)) return;
+    if (this.keys?.onKey(e) || arrowChoice(e)) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       this.close();

@@ -335,6 +335,17 @@ export class Hud {
     if (partners.length && !tipsSetting.value) this.notice(`${partners.map((p) => this.playerName(p.id)).join(' and ')} fights beside you. You see what your partner sees`, 'good', { face: aboutPlayer(partners[0].id) });
   }
 
+  /** Enter presses the one big button of the menu or the results, unless Tab has picked another one. */
+  confirm(): boolean {
+    const now = document.activeElement;
+    if (now && now !== document.body && now.getAttribute('role') !== 'radio') return false;
+    // online, Enter is the chat's on the end screen
+    const screen = this.menu.isOpen ? '#menu main' : this.end.isOpen && !this.g.online ? '#overlay' : '';
+    const button = screen && document.querySelector<HTMLElement>(`${screen} .big-btn`);
+    if (button) button.click();
+    return !!button;
+  }
+
   closeOverlays(): boolean {
     if (this.menu.back()) return true;
     if (this.match.isOpen) {
