@@ -28,10 +28,22 @@ The HUD is made of the same things as the arena floor: slabs of dim gray, black 
 - **One slab is one thing.** Every slab brings its own black edge. Side by side, two edges make one seam, as wide as the gaps between tiles. So there is never a frame around a group, or a slab on a slab.
 - **A group ends in cut corners.** Name them on the element: `data-cut="tl tr br bl"`, or `cutCorners` in `src/ui/parts.ts`. Only the outer corners of a group are cut, always by `--cut`.
 - **Light comes from the upper left**, on the slabs as on the board: a lit edge above and at the left, a dark one below and at the right.
-- **What a slab wants to say, it says with its inlaid line** (`--ring`), like the tile of a bunker does. Chosen: your color, with a little of it on the face too (`.on`). Under fire where you are not looking: red dashes that march. Suggested by a tip: four white corners. The tutorial points with a green line.
+- **What a slab wants to say, it says with its inlaid line** (`--ring`), like the tile of a bunker does. Chosen: your color, with a little of it on the face too (`.on`). Suggested by a tip: four white corners. **Trouble is the exception and turns the whole face red** (`--mood` and `--lit`), on a tab as in the news. The tutorial points with a green line.
 - **The grid.** An order takes one cell (`--cell`, 76 pixels). A tab and a block of the selection panel are one unit wide (`--u`, 148 pixels, less in narrow windows). The tabs and the panel below them are always exactly as wide as each other. Give a new part of the console a size out of these.
 - **No shade behind the console.** It was tried with a strong shade, a weak one and none, on a busy fight: the slabs stand out by themselves, and the battlefield keeps its light down to the lower edge of the screen.
 - **Colors.** The HUD uses quieter player colors than the battlefield (`TEAM_HUD` in `src/render/palette.ts`), because its surfaces are larger. Only the minimap has the full ones. Icons are pale gray, whoever plays. Good, warning and bad are `--good`, `--warn` and `--bad`.
+
+## Motion
+
+The times are at the top of `src/style.css`: `--quick`, `--settle`, `--arrive`, and one curve, `--ease`.
+
+- **An answer comes in the next frame.** A pressed key is down at once, a new selection is there at once. Only what follows takes time: the key comes back up (140 ms), the pictures settle (120 ms), the line draws itself around the chosen tab (180 ms).
+- **Things come from where they live.** News slide out of the upper edge and push the older ones down, and go back in there. At the start of a match the map comes from the left, the console from below, the orders from the right (`#hud.arriving` in `src/menu/intro.css`).
+- **Motion says something, or it is not there.** A light runs once around an order that can be paid now and could not a moment ago (`can-now`). Trouble pulses twice when it begins. Teams slide past each other on the scoreboard when one gets ahead, at most once a second. Minerals run to their new value within about a quarter of a second (`Counter`), and faster when they fall.
+- **Nothing bounces, blinks for long or moves while it is read.** No endless loops: a tab in trouble used to have dashes that marched on, now it stays red.
+- What changes by itself moves nothing. When a kind of soldier dies out, the selection panel changes without the settling that a new selection has.
+- With "Screen shake" off, which is the default for people whose system asks for less motion, everything is in its place at once (`#hud.calm`).
+- **Look at it frame by frame** before it ships: pause all of `document.getAnimations()`, set their `currentTime` in steps of 16 to 40 ms and put the pictures side by side.
 
 ## Scoreboard
 
@@ -196,7 +208,7 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 | `+1` | A bunker under construction |
 | Yellow "Idle" | The Builder waits for a job |
 | `5s` | The Builder died, and a new one comes in that many seconds |
-| Red dashes that march around it | Somebody in the group is under fire **where the player is not looking**. Pressing its key twice shows the place |
+| The whole tab is red | Somebody in the group is under fire **where the player is not looking**. Pressing its key twice shows the place |
 
 - The groups the player makes on 6 to 0 have smaller tabs in a row above, with the same signs, and only while somebody is in them. Each key keeps its place in that row, so the others stay put when one goes away. What they do: [controls.md](../design/controls.md#groups-and-jumping).
 - A tab keeps its width and its elements for the whole match, so nothing moves under the mouse. Only the first Howitzer changes it, because it brings a fifth tab.

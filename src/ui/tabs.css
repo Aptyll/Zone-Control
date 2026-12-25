@@ -15,9 +15,7 @@
 
 .tab[data-mood='idle'] b { color: var(--warn); }
 .tab[data-mood='none'] .ico, .tab[data-mood='none'] .name { opacity: 0.45; }
-.tab[data-mood='alarm'] { --ring: repeating-linear-gradient(45deg, var(--bad) 0 6px, transparent 6px 11.3px) 0 0 / 16px 16px; }
-.tab[data-mood='alarm']::after { animation: march 2s linear infinite; }
-@keyframes march { to { background-position: 16px 16px; } }
+.tab[data-mood='alarm'] { --mood: var(--bad); --lit: 26%; animation: trouble 0.6s; }
 .tab[data-tab='5'][data-mood='none'] { display: none; }
 
 /* narrow: the number below the picture instead of beside it */
@@ -32,7 +30,9 @@
 }
 
 /* just pressed, with the mouse or with its key */
-.tab.pressed { --face: var(--face-down); }
+.tab { --start: -73deg; }
+.tab > * { transition: translate var(--settle); }
+.tab:is(:active, .pressed) > * { translate: 0 1px; transition-duration: 0s; }
 
 /* the player's own groups, a row higher. Each key has its place, so the others stay where they are when a group dies */
 #groups { position: absolute; left: 254px; bottom: 190px; display: grid; grid-template-columns: repeat(5, 76px); gap: 4px; pointer-events: none !important; }
