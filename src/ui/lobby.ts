@@ -346,6 +346,7 @@ export class Lobby {
     this.covered = null;
     this.menu.hidden = true;
     this.hud.hideOverlay();
+    match.quick = this.quick;
     this.game.startOnline(match);
     this.openChat(match);
     this.update();

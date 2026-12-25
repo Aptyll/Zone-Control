@@ -50,6 +50,8 @@ export class OnlineMatch {
   private cushion = 3;
   private catchUpFrom = -1;
   sum: [number, number] | undefined;
+  /** With strangers from quick match, not with friends by link. */
+  quick = false;
 
   constructor(readonly setup: MatchSetup, readonly seat: number, private readonly session: OnlineSession) {
     this.sim = new MatchSim(setup);

@@ -11,6 +11,7 @@ import { atan2, cos, hypot, sin, sq } from './exact';
 import { FlowFieldCache, type FlowField } from './flowfield';
 import { Fog } from './fog';
 import { bayAt, bayRect, buildMap, overlapsBay, ringAt, startPositions, tileIndex, withinOneTile, type MapData } from './map';
+import { MatchLog } from './matchLog';
 import { Rng } from './rng';
 import { SpatialHash } from './spatial';
 
@@ -125,6 +126,8 @@ export class World {
   unitHigh = 0;
   projHigh = 0;
   readonly events: SimEvent[] = [];
+  /** How the match went so far, for the match history. */
+  readonly log: MatchLog;
   readonly flow = new FlowFieldCache();
   readonly hash: SpatialHash;
   /** Flow cells blocked by rocks and structures. */
@@ -194,6 +197,7 @@ export class World {
     this.starts = starts;
     this.corners = corners;
     this.fog = new Fog(teams);
+    this.log = new MatchLog(teams.length);
     for (let i = 0; i < teams.length; i++) {
       const p = new Player(i, teams[i]);
       p.minerals = START.minerals;
@@ -441,6 +445,8 @@ export class World {
     const p = this.players[owner];
     p.supplyUsed += st.supply;
     if (type !== UT.Builder) p.stats.unitsSpawned++;
+    p.stats.made[type]++;
+    p.stats.peakArmy = Math.max(p.stats.peakArmy, p.supplyUsed);
     return u;
   }
 
@@ -458,6 +464,7 @@ export class World {
       bounty = statsOf(u.type, u.elite).bounty;
       this.addMinerals(killer, bounty);
       this.players[killer].stats.kills++;
+      this.players[killer].stats.killed[u.type]++;
       this.players[killer].stats.score += bounty;
     }
     this.players[u.owner].stats.losses++;
@@ -867,6 +874,7 @@ export class World {
     if (this.tick % 3 === 0) this.updateFog();
     this.updateBuilderRespawns();
     this.checkElimination();
+    this.log.sample(this.tick, this.players);
   }
 
   /** Fingerprint of the match so far. Two browsers that show the same match get the same number. */
@@ -1496,6 +1504,7 @@ export class World {
       for (const q of heirs) q.minerals += shared;
       p.purse = { minerals: 0 };
       this.events.push({ t: 'eliminated', player: p.id, by, shared });
+      this.log.moments.push({ t: 'out', tick: this.tick, player: p.id, by });
     }
     if (changed) {
       const alive = this.players.filter((p) => p.alive);
@@ -2044,7 +2053,10 @@ export class World {
       this.players[killer].stats.score += bounty;
       this.players[killer].stats.structuresDestroyed++;
     }
-    if (s.type === ST.Bunker) this.players[s.owner].stats.bunkersLost++;
+    if (s.type === ST.Bunker) {
+      this.players[s.owner].stats.bunkersLost++;
+      this.log.moments.push({ t: 'bunker', tick: this.tick, player: s.owner, by: killer });
+    }
     this.events.push({ t: 'structDeath', owner: s.owner, type: s.type, x: s.x, y: s.y, killer, bounty, size: s.half });
     this.structVersion++;
     this.recountPlayers();
@@ -2226,6 +2238,7 @@ export class World {
       if (s.hp <= 0) this.destroyStruct(s, owner);
     }
     blast.kills = st.kills - kills;
+    this.log.moments.push({ t: 'nuke', tick: this.tick, player: owner, kills: blast.kills });
     blast.minerals = st.mineralsEarned - earned;
   }
 

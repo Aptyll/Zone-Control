@@ -1,4 +1,4 @@
-import type { StructType, UnitType } from '../config';
+import { UNIT_STATS, type StructType, type UnitType } from '../config';
 import type { FlowField } from './flowfield';
 
 export const Order = {
@@ -188,7 +188,10 @@ export interface PlayerStats {
   structuresDestroyed: number;
   nukes: number;
   score: number; // bounty of everything killed plus crystals, like the scoreboard of the original
-  peakArmy: number;
+  peakArmy: number; // most soldiers at one time
+  /** Units made and enemy units killed, by unit type. */
+  made: number[];
+  killed: number[];
 }
 
 export class Player {
@@ -214,6 +217,7 @@ export class Player {
   stats: PlayerStats = {
     kills: 0, losses: 0, mineralsEarned: 0, crystalsCollected: 0, unitsSpawned: 0,
     bunkersBuilt: 1, bunkersLost: 0, structuresDestroyed: 0, nukes: 0, score: 0, peakArmy: 0,
+    made: UNIT_STATS.map(() => 0), killed: UNIT_STATS.map(() => 0),
   };
 
   constructor(id: number, team = id) {
