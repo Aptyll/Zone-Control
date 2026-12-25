@@ -37,17 +37,21 @@ export const FEEDBACK = {
 
 export type OrderKind = 'go' | 'attack';
 
-/** What the next click would hit, by id. */
-export interface Pointed { kind: OrderKind; units: ReadonlySet<number>; structs: ReadonlySet<number> }
+/** The mark around something on the board. The soft one is on what the next click would hit. */
+export interface Mark { kind: OrderKind; soft: boolean }
+export const MARKS: Record<'firm' | 'soft', Record<OrderKind, Mark>> = {
+  firm: { go: { kind: 'go', soft: false }, attack: { kind: 'attack', soft: false } },
+  soft: { go: { kind: 'go', soft: true }, attack: { kind: 'attack', soft: true } },
+};
 export interface Spot { x: number; y: number }
 export interface Marker { /** A place, or a unit that the mark follows. */ at: Readonly<Spot>; t: number; kind: OrderKind; /** Radius of what was clicked, or 0 for bare ground. */ size: number }
 export interface Flourish { x: number; y: number; t: number; color: string }
 
-/** Remembers when each thing was selected, so its mark can snap into place instead of just appearing. */
+/** Remembers when each thing got its mark, so that can snap into place instead of just appearing. */
 export class SelectionPop {
   private since = new Map<number, number>();
 
-  /** Size of the mark on `id` right now, 1 once it has settled. Ask every frame for everything selected. */
+  /** Size of the mark on `id` right now, 1 once it has settled. Ask every frame for everything with a firm mark. */
   scale(id: number, time: number): number {
     let t = this.since.get(id);
     if (t === undefined) this.since.set(id, (t = time));
@@ -55,9 +59,9 @@ export class SelectionPop {
     return 1 + FEEDBACK.pop * (1 - k) ** 3;
   }
 
-  /** Forgets what is no longer selected. */
-  keep(selected: ReadonlySet<number>): void {
-    for (const id of this.since.keys()) if (!selected.has(id)) this.since.delete(id);
+  /** Forgets what is no longer marked. */
+  keep(marked: (id: number) => boolean): void {
+    for (const id of this.since.keys()) if (!marked(id)) this.since.delete(id);
   }
 }
 
@@ -83,12 +87,12 @@ export function traceCorners(ctx: CanvasRenderingContext2D, x: number, y: number
   }
 }
 
-/** Strokes the marks of selected things, or with `pointed` the lighter ones of what the next click would hit. */
-export function strokeSelection(ctx: CanvasRenderingContext2D, width: number, pointed?: OrderKind): void {
-  if (!pointed) return outlined(ctx, FEEDBACK.go, width);
+/** Strokes the current path as a mark around something. */
+export function strokeMark(ctx: CanvasRenderingContext2D, width: number, { kind, soft }: Mark): void {
+  if (!soft) return outlined(ctx, FEEDBACK[kind], width);
   const before = ctx.globalAlpha;
   ctx.globalAlpha = before * FEEDBACK.pointed.alpha;
-  outlined(ctx, FEEDBACK[pointed], width * FEEDBACK.pointed.line);
+  outlined(ctx, FEEDBACK[kind], width * FEEDBACK.pointed.line);
   ctx.globalAlpha = before;
 }
 

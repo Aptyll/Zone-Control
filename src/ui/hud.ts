@@ -530,7 +530,7 @@ export class Hud {
     this.stale = true;
     if (!this.card) return;
     this.card.confirmDestroy = false;
-    if (this.g.selection.size || this.g.selStructs.size) this.upgradesOpen = false;
+    if (this.g.selection.size || this.g.selStructs.size || this.g.looked) this.upgradesOpen = false;
   }
 
   private renderSelection(): void {
@@ -567,7 +567,8 @@ export class Hud {
     const me = g.human;
     const p = w.players[me];
     // after a partner left: one purse, and everything of both players counted together
-    const both = g.commanded.map((i) => w.players[i]).filter((q) => q.alive || q === p);
+    const led = g.commanded.map((i) => w.players[i]).filter((q) => q.alive);
+    const both = led.length ? led : [p];
     const sum = (n: (q: typeof p) => number) => both.reduce((t, q) => t + n(q), 0);
     this.el.clock.textContent = fmtTime(w.time);
     const room = sum((q) => q.supplyCap);

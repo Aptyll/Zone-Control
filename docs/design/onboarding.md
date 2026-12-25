@@ -54,13 +54,17 @@ Built in `src/menu/` ([menus.md](menus.md)).
 | New soldiers are not in your group (`again`) | 12 or more were left out of the selection | The army is selected again |
 | Rally | 1:40 (not after the tutorial) | A rally point is set |
 | Second bunker / save up for one / elite | Affordable / after three upgrade levels / two bunkers and enough minerals | Done |
+| Supply Cache (`cache`) | The army is full, there are two bunkers and enough minerals, but no Supply Cache | One is started |
+| First Howitzer (`howitzer`) | An elite bunker, enough minerals, and no Howitzer | One is started |
+| Moving the Howitzer (`gun`) | The first one is finished | It is packed up or deployed |
+| Another nuke (`buynuke`) | The first one is used, and there are enough minerals | It is bought |
 | Esc opens the menu | 0:40, when nothing else needs saying | The menu was opened |
 
 **Why did I lose those soldiers?** (`FightWatch` in `src/ui/coach.ts`, numbers in `COACH`.) After a fight that went badly, one sentence names the most likely reason: a nuke, your own nuke, walking instead of attacking, outnumbered (with both counts), fighting beside an enemy bunker, a stronger soldier type, missing upgrades, or two teams at once. It uses only enemies the player could see, so it never leaks what the fog hides. It is a rule of thumb, not an analysis: it can pick the second most important reason.
 
 **The goal** is said where a new player learns the game, not in the HUD: in the first step of the tutorial, on the "How to play" page, over the arena when one of the first three matches opens ([menus.md](menus.md#the-opening-of-a-match)), and in one tip in the opening seconds that flashes the enemy corners on the minimap. The line at the top of the screen that repeated it all match long is gone (Noah, 2026-12-25: "redundant for good players").
 
-**Rest the mouse on something** (`src/ui/hover.ts`): floor symbols say which soldiers a bunker there makes; enemy soldiers, buildings, crystals, the watchtower and the corner bay each explain themselves in a sentence. While placing, a warning appears for a bunker close to enemies and for a nuke that would hit your own side.
+**Rest the mouse on something** (`src/ui/hover.ts`): floor symbols say which soldiers a bunker there makes; buildings, crystals, the watchtower and the corner bay each explain themselves in a sentence. Enemy soldiers say how strong they are in soldiers the player knows: "10 of them fight like 13 of your Troopers". A click shows all their numbers. While placing, a warning appears for a bunker close to enemies and for a nuke that would hit your own side.
 
 **Results after a defeat:** who took your last bunker and when, then one tip for next time that fits what happened in the match (`matchLesson`).
 
@@ -166,6 +170,8 @@ What they liked best was the nuke. What taught best was the label that appears w
 **A beginner's odds** (`npx tsx tools/beginner.ts`, a scripted player who only does what the tips say, against Easy). Free for all: 3 wins of 3, after 6 to 9 game minutes. Teams: no win by 50 minutes (one game), and players who never upgrade lost after 25 to 38. Very few games, but a first team match looks much longer and harder than a first free for all.
 
 Repeated after PR 81 (smarter computer players, a partner that joins in), again on Easy and few games. Teams, following the tips: out after 9 and 10 game minutes in two games, still fighting at 25 in two others. Teams, only saving for a bunker: out after 9 and 10. Teams, doing nothing: out after 27 and 30. Free for all, following the tips: one win at 9, one undecided at 25. So on Easy, attacking early can get a beginner knocked out sooner than doing nothing. That is the most important open problem of the first match, and it is with the computer players, not the help.
+
+**[Measured]** 2026-12-25, after Easy was made easier (PR 88) and the computer players learned to keep an army together. The same scripted beginner in 2v2v2v2, following the tips: on Easy it won all 19 matches of three versions, most of them after 13 to 34 game minutes. On Normal it lost 4 of 4, out after 21 to 55 minutes; against the computer players of the day before it lost 4 of 4 there as well, out after 13 to 28. So Easy is the level for a first match, and Normal is for somebody who also picks fights.
 
 ## Measuring it
 

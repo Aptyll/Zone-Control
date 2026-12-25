@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ST, UT } from '../src/config';
 import type { Game } from '../src/game';
-import { enemyUnitAt, inBox, loadableAt, ownStructureAt, ownUnitAt, repairableAt, targetAt, unitAt } from '../src/input/pick';
+import { enemyUnitAt, inBox, loadableAt, otherAt, ownStructureAt, ownUnitAt, repairableAt, targetAt, unitAt } from '../src/input/pick';
 import { Camera } from '../src/render/camera';
-import type { Unit } from '../src/sim/entities';
+import type { Structure, Unit } from '../src/sim/entities';
 import { World } from '../src/sim/world';
 
 const near = { units: 0.4, px: 7 };
@@ -14,6 +14,8 @@ let g: Game;
 let selected: Set<number>;
 /** Partners who share control. */
 let sharing: number[];
+/** What the player only hears of from a sensor tower, or remembers. */
+let vague: Array<Unit | Structure>;
 
 /** Just enough of a game: player 0 looks at the board through a tilted camera, and soldiers stand 2.2 high on the screen. */
 beforeEach(() => {
@@ -22,10 +24,11 @@ beforeEach(() => {
   cam.ky = KY;
   selected = new Set();
   sharing = [];
+  vague = [];
   const has = (builder: boolean) => () => [...selected].some((id) => (w.units[id].type === UT.Builder) === builder);
   g = {
     world: w, cam, human: 0, mine: (p: number) => p === 0, may: (p: number) => p === 0 || sharing.includes(p),
-    unitVisible: () => true, structVisibility: () => 1,
+    unitVisible: () => true, structVisibility: () => 1, inSight: (t: Unit | Structure) => t.alive && !vague.includes(t),
     selectionHasArmy: has(false), selectionHasBuilder: has(true),
     view: { unitRise: () => 2.2, roofRise: () => 1.2 },
   } as unknown as Game;
@@ -75,13 +78,29 @@ describe('what the mouse touches', () => {
 });
 
 describe('what a click would do', () => {
-  it('means enemies only when somebody can attack them', () => {
+  it('finds an enemy to attack, or just to look at', () => {
     const foe = put(80, 80, 2);
-    expect(targetAt(g, 80, 80, 'normal')).toBeNull();
-    selected.add(put(60, 60).id);
     expect(targetAt(g, 80, 80, 'normal')).toBe(foe);
     expect(targetAt(g, 80, 80, 'attack')).toBe(foe);
     expect(targetAt(g, 80, 80, 'move')).toBeNull();
+    // the signal of a sensor tower is good enough to shoot at, but shows no numbers
+    vague = [foe];
+    expect(targetAt(g, 80, 80, 'normal')).toBeNull();
+    selected.add(put(60, 60).id);
+    expect(targetAt(g, 80, 80, 'normal')).toBe(foe);
+  });
+
+  it('looks at soldiers and buildings of everybody else, never at what the player commands', () => {
+    const own = put(80, 80);
+    const partner = put(90, 80, 1);
+    const post = w.addStructure(2, ST.Bunker, 110, 80, true);
+    expect([otherAt(g, 80, 80), otherAt(g, 90, 80), otherAt(g, 110, 80), otherAt(g, 100, 60)]).toEqual([null, partner, post, null]);
+    expect(targetAt(g, 80, 80, 'normal')).toBe(own);
+    expect(targetAt(g, 90, 80, 'normal')).toBe(partner);
+    sharing = [1];
+    expect(otherAt(g, 90, 80)).toBeNull();
+    vague = [post];
+    expect(otherAt(g, 110, 80)).toBeNull();
   });
 
   it('knows who fits into a bunker and what a Builder can work on', () => {
@@ -96,6 +115,7 @@ describe('what a click would do', () => {
     // a partner's damaged building is not the player's, but their Builder may repair it
     const theirs = w.addStructure(1, ST.Bunker, 120, 60, true);
     theirs.hp -= 100;
+    vague = [theirs];
     expect(targetAt(g, 120, 60, 'normal')).toBeNull();
     selected.add(builder.id);
     expect(targetAt(g, 120, 60, 'normal')).toBe(theirs);
@@ -120,7 +140,7 @@ describe('what a click would do', () => {
     const theirs = [put(74, 74, 1).id, put(76, 74, 1).id];
     const post = w.addStructure(1, ST.Bunker, 82, 82, true);
     expect(inBox(g, box)).toEqual({ units: [], structs: [] });
-    expect([ownUnitAt(g, 74, 74), targetAt(g, 74, 74, 'normal')]).toEqual([null, null]);
+    expect([ownUnitAt(g, 74, 74), targetAt(g, 74, 74, 'normal')]).toEqual([null, w.units[theirs[0]]]);
     sharing = [1];
     expect(inBox(g, box)).toEqual({ units: theirs, structs: [] });
     expect([ownUnitAt(g, 74, 74)?.id, ownStructureAt(g, 82, 82)?.id, targetAt(g, 74, 74, 'normal')]).toEqual([theirs[0], post.id, w.units[theirs[0]]]);

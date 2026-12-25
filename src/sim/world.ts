@@ -935,7 +935,8 @@ export class World {
 
   /** Tells the partners about a spot. Somebody whose bunkers are gone can still do this. */
   private signal(p: Player, kind: SignalKind, x: number, y: number): void {
-    if (!this.partners(p.id).some((q) => q.alive && q.commander !== p.commander)) return;
+    // a person whose bunkers are gone still watches, and has to see the answers
+    if (!this.partners(p.id).some((q) => (q.alive || !q.isAI) && q.commander !== p.commander)) return;
     this.signals = this.signals.filter((s) => this.tick - s.tick < SIGNAL.keep * SIM_HZ);
     if (this.signals.filter((s) => s.from === p.id && this.tick - s.tick < SIGNAL.per * SIM_HZ).length >= SIGNAL.burst) {
       this.events.push({ t: 'error', owner: p.id, msg: 'Too many signals. Wait a moment' });
