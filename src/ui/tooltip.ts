@@ -10,22 +10,43 @@ const DELAY = 180;
 /**
  * Explains whatever has a `data-tip`, while the mouse is on it. It keeps up when the text changes and goes away with its
  * button. Inside a box with `data-tips` it stays above that box and as wide, so it never covers the other buttons.
+ * Something that comes up under a mouse that rests, such as the console when somebody takes over an army, is only
+ * explained once the mouse moves. A box that draws its buttons anew goes on explaining the one under the mouse.
  */
 export class Tooltip {
   private of: HTMLElement | null = null;
   private shown = '';
   private timer = 0;
+  /** The box with `data-tips` around what the mouse went to last, null without such a box, undefined without anything to explain. */
+  private home: Element | null | undefined;
 
   constructor(private box: HTMLElement) {
+    let x = NaN;
+    let y = NaN;
+    let later: HTMLElement | null = null;
     document.addEventListener('mouseover', (e) => {
       const of = (e.target as HTMLElement).closest?.<HTMLElement>('[data-tip]') ?? null;
       if (of && of === this.of) return;
-      const next = !!this.of && !box.classList.contains('hidden');
-      this.hide();
-      this.of = of;
-      if (of && next) this.show();
-      else if (of) this.timer = window.setTimeout(() => this.show(), DELAY);
+      const rests = e.clientX === x && e.clientY === y;
+      later = rests && of && of.closest('[data-tips]') !== this.home ? of : null;
+      this.over(later ? null : of);
     });
+    document.addEventListener('mousemove', (e) => {
+      if (e.clientX === x && e.clientY === y) return;
+      x = e.clientX;
+      y = e.clientY;
+      if (later) this.over(later);
+      later = null;
+    });
+  }
+
+  private over(of: HTMLElement | null): void {
+    const next = !!this.of && !this.box.classList.contains('hidden');
+    this.hide();
+    this.of = of;
+    this.home = of?.closest('[data-tips]');
+    if (of && next) this.show();
+    else if (of) this.timer = window.setTimeout(() => this.show(), DELAY);
   }
 
   hide(): void {

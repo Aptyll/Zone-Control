@@ -123,7 +123,7 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 - An order that cannot apply is not shown: Reopen is only there for a retired bunker, Elite only while there is one left to improve, and a bunker under construction has only its rally point and Cancel.
 - The upgrades fill all fifteen squares, so the two buttons that only they have (a nuke, the expert rules) stand above them on the right. The fifteen never move.
 - The buttons keep their elements for the whole match and change in place.
-- **Tooltips** (`src/ui/tooltip.ts`): name, key, price, what it does, and in yellow why it cannot be used. A box with `data-tips` shows them above itself and as wide, so they never cover the other buttons. The first one waits a moment, so a passing mouse does not set it off.
+- **Tooltips** (`src/ui/tooltip.ts`): name, key, price, what it does, and in yellow why it cannot be used. A box with `data-tips` shows them above itself and as wide, so they never cover the other buttons. The first one waits a moment, so a passing mouse does not set it off. What comes up under a mouse that rests, such as the console after "Take command", is explained once the mouse moves.
 
 ## Minimap
 

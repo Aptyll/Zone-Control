@@ -476,8 +476,14 @@ const PARTS = {
     const early = s.end;
     await page.click('#watch-btn'); await page.waitForTimeout(150); s = await shown();
     check('leaving shows the results first, with a way back', early === 'YOU ARE OUT' && s.end === '' && s.panel, [early, s]);
-    await page.click('[data-watch="command"]'); await page.waitForTimeout(400); s = await shown(); let t = await st();
+    const button = await page.locator('[data-watch="command"]').boundingBox();
+    const hand = [button.x + button.width / 2, button.y + button.height / 2];
+    await page.mouse.click(...hand); await page.waitForTimeout(400); s = await shown(); let t = await st();
     check('a computer partner hands over the army: the console is back and has it selected', !s.panel && s.tabs && s.minerals && t.army >= 14, [s, t]);
+    const tip = () => page.evaluate(([x, y]) => [!!document.elementFromPoint(x, y).closest('[data-tip]'), !document.getElementById('tooltip').classList.contains('hidden')], hand);
+    const resting = await tip();
+    hand[0] += 3; await page.mouse.move(...hand); await page.waitForTimeout(300); const moved = await tip();
+    check('what came up under the mouse is explained once the mouse moves, not before', `${resting} ${moved}` === 'true,false true,true', [resting, moved]);
     at = await mid(); await click(at[0] - 6, at[1], { button: 'right' }); await page.waitForTimeout(200); t = await st();
     check('and it goes where the player says', t.order === 1 && Math.hypot(t.goal[0] - at[0] + 6, t.goal[1] - at[1]) < 8, [t, at]);
     await fall(1); await page.waitForTimeout(400); s = await shown();
