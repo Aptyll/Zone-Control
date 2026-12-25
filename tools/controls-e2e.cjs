@@ -39,7 +39,7 @@ const state = () => {
     paused: g.paused, muted: g.audio.muted, x: g.cam.x, y: g.cam.y, zoom: g.cam.zoom, upgrades: g.hud.upgradesOpen,
     bar: document.getElementById('modebar').className !== 'hidden', aiming: [...document.querySelectorAll('.cmd.aiming')].map((e) => e.dataset.key).join(''),
     order: lead?.order, stops: lead ? lead.path.length : 0, // after the one they are walking to
-    goal: lead ? [lead.goalX, lead.goalY] : null, notice: document.getElementById('notices').textContent,
+    goal: lead ? [lead.goalX, lead.goalY] : null, notice: document.getElementById('answer').textContent,
   };
 };
 
@@ -208,7 +208,7 @@ const PARTS = {
     const pick = (list) => page.evaluate((l) => { const g = window.game; g.clearSelection(); for (const id of l) g.selection.add(id); }, list);
     const now = () => page.evaluate(() => {
       const g = window.game; const b = g.cam.visible(); const t = (n) => document.querySelector(`[data-tab="${n}"]`);
-      return { sel: [...g.selection], structs: [...g.selStructs], x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, notice: document.getElementById('notices').textContent,
+      return { sel: [...g.selection], structs: [...g.selStructs], x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, notice: document.getElementById('answer').textContent,
         tabs: [6, 7, 8, 9, 10].map((n) => (t(n).classList.contains('hidden') ? '' : t(n).textContent.trim() + (t(n).classList.contains('on') ? '*' : ''))).join('|') };
     });
     const same = (x, y) => x.length === y.length && [...x].sort().join() === [...y].sort().join();
@@ -369,6 +369,7 @@ const PARTS = {
     check('leaving shows the results first, with a way back', early === 'YOU ARE OUT' && s.end === '' && s.panel, [early, s]);
     await fall(1); await page.waitForTimeout(400); s = await shown();
     check('when the partner falls too, the match is lost', s.end === 'DEFEAT', s);
+    await page.waitForSelector('.end-card'); await page.waitForTimeout(600);
     await page.click('#watch-btn'); await page.waitForTimeout(150); s = await shown();
     check('watching on leaves one button', s.panel && s.buttons === 1 && s.text === 'Your team is out', s);
     await page.click('[data-watch="leave"]'); await page.waitForTimeout(150); s = await shown();
@@ -445,7 +446,12 @@ const PARTS = {
     s = await page.evaluate(() => { const g = window.game; return g.world.units[[...g.selection][0]].target; });
     check('but a right-click there still means the enemy', s === foe, s);
     await page.evaluate(() => window.game.clearSelection()); await over(foe); s = await now();
-    check('with nobody selected an enemy is not marked', !s.units.length && s.cursor === '' && s.mm === '', s);
+    check('with nobody selected an enemy lights up to be looked at, and the mouse promises no attack', s.units.join() === String(foe) && s.cursor === '' && s.mm === '', s);
+    await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(60);
+    s = await page.evaluate(() => [window.game.looked?.id, window.game.selection.size, document.getElementById('selpanel').classList.contains('other')]);
+    check('a click shows it and selects nobody', s[0] === foe && s[1] === 0 && s[2], s);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(60); s = await page.evaluate(() => [window.game.looked, window.game.paused]);
+    check('Esc ends that and does not open the menu', s[0] === null && !s[1], s);
 
     // buildings
     await click(87.5, 62.5); s = await now(); check('a click selects a bunker', s.structs.length === 1 && !s.sel.length, s);
@@ -520,6 +526,20 @@ const PARTS = {
     s = await page.evaluate(() => [window.game.cam.sy(window.home.y), window.game.cam.h - window.game.cam.covered]);
     check('jumping to a bunker near the edge keeps it clear of the console', s[0] < s[1] - 40, s);
 
+    // StarCraft II's keys for the camera: whoever is selected stays selected
+    await press('1'); await go(150, 60); await press('Backspace'); await press('Backspace'); s = await st();
+    const sees = await page.evaluate(() => { const b = window.game.cam.visible(); const { x, y } = window.home; return x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1; });
+    check('Backspace shows a bunker and leaves the army selected', sees && s.army > 0 && !s.bunkers, s);
+    const answer = () => page.evaluate(() => document.getElementById('answer').textContent);
+    await go(150, 60); p = await st(); await press('F6'); s = await st();
+    check('a camera spot without a place stays here and says how to keep one', s.x === p.x && /Ctrl \+ F6/.test(await answer()), [s, await answer()]);
+    await go(60, 70); await press('Control+F6'); await go(120, 140); await press('Shift+F7'); await press('F6');
+    const at6 = await page.evaluate(() => window.game.cam.middle()); await press('F7');
+    const at7 = await page.evaluate(() => window.game.cam.middle());
+    check('Ctrl or Shift and F6 keep a place, F6 goes back there', far([at6.x, at6.y], [60, 70]) < 0.1 && far([at7.x, at7.y], [120, 140]) < 0.1, [at6, at7]);
+    await press('3'); await press('F2'); s = await st();
+    check('F2 selects the army too', s.army > 0 && !s.builders, s);
+
     // the same ground whatever the size of the window
     const seen = [];
     for (const [width, height] of [[1280, 720], [1920, 1080], [2560, 1440]]) {
@@ -527,6 +547,83 @@ const PARTS = {
       seen.push(await page.evaluate(() => { const g = window.game; g.resetCamera(); const b = g.cam.bounds(); return b.x1 - b.x0; }));
     }
     check('bigger windows start with the same view, larger', Math.max(...seen) - Math.min(...seen) < 1, seen);
+  },
+
+  async alerts({ page, press }) {
+    // home at the bottom left, and two more bunkers far away from it and from each other
+    const far = await page.evaluate(() => {
+      const g = window.game;
+      const [a, b] = [[162.5, 162.5], [62.5, 37.5]].map(([x, y]) => g.world.addStructure(0, 0, x, y, true));
+      g.world.recountPlayers(); g.world.events.length = 0;
+      window.shows = () => [...document.querySelectorAll('.notice')].filter((e) => !e.classList.contains('fade')).map((e) => ({ text: e.textContent, cap: e.querySelector('kbd').textContent }));
+      window.sees = (s) => { const v = g.cam.visible(); return s.x > v.x0 && s.x < v.x1 && s.y > v.y0 && s.y < v.y1; };
+      window.hit = (id) => { const s = g.world.structures[id]; g.world.events.push({ t: 'underAttack', owner: 0, x: s.x, y: s.y }); };
+      window.done = (id) => { const s = g.world.structures[id]; g.world.events.push({ t: 'built', owner: 0, type: 0, x: s.x, y: s.y }); };
+      return [a.id, b.id];
+    });
+    const home = () => page.evaluate(() => { const g = window.game; g.cam.zoom = 14; g.cam.look(window.home.x, window.home.y); });
+    const tell = async (what, id) => { await page.evaluate(([w, i]) => window[w](i), [what, id]); await page.waitForTimeout(120); };
+    const look = () => page.evaluate((ids) => ({ shows: window.shows(), at: ids.filter((id) => window.sees(window.game.world.structures[id])), home: window.sees(window.home), army: window.game.selection.size }), far);
+    const quiet = async () => { await page.evaluate(() => window.game.hud.news.clear()); await home(); await page.waitForTimeout(60); };
+
+    await press('1'); await quiet();
+    await page.evaluate(() => window.hit(window.home.id)); await page.waitForTimeout(120);
+    let s = await look();
+    check('an attack that can be seen needs no words', !s.shows.length, s);
+    await tell('hit', far[0]); s = await look();
+    check('one that cannot be seen shows the key that goes there', s.shows.length === 1 && /under attack/.test(s.shows[0].text) && s.shows[0].cap === 'Space', s);
+    await press(' '); s = await look();
+    check('Space goes there, and the key is gone', s.at[0] === far[0] && !s.home && !s.shows[0].cap && s.army > 0, s);
+    await press(' '); s = await look();
+    check('Space again shows the selection as always', s.home && !s.at.length, s);
+
+    await quiet();
+    await tell('hit', far[0]); await tell('done', far[1]); s = await look();
+    check('trouble comes before good news, even when that is newer', s.shows.length === 2 && s.shows.find((m) => m.cap)?.text.includes('under attack'), s);
+    const way = []; for (let i = 0; i < 3; i++) { await press(' '); const l = await look(); way.push(l.at[0] ?? (l.home ? 'home' : 'lost')); }
+    check('so Space goes from one to the other and then home', way.join() === [...far, 'home'].join(), way);
+
+    await quiet();
+    await tell('hit', far[0]); await tell('hit', far[1]); s = await look();
+    check('two bunkers share one line', s.shows.length === 1 && /×2/.test(s.shows[0].text), s);
+    await press(' '); const second = await look(); await press(' '); const first = await look();
+    check('and Space goes to both, the latest first', second.at[0] === far[1] && second.shows[0]?.cap === 'Space' && first.at[0] === far[0] && !first.shows[0]?.cap, [second, first]);
+
+    await quiet();
+    await tell('hit', far[0]); await page.waitForTimeout(4300); s = await look();
+    check('trouble nobody has looked at stays longer', s.shows.length === 1 && s.shows[0].cap === 'Space', s);
+    await press(' '); await page.waitForTimeout(100); s = await look();
+    check('and goes once it has been seen', !s.shows.length && s.at[0] === far[0], s);
+  },
+
+  async browser({ page, press }) {
+    // key presses from a test never reach the browser's own shortcuts, so this looks at what the game would let through
+    await page.evaluate(() => { window.through = []; window.addEventListener('keydown', (e) => { if (!e.defaultPrevented && !/^(Control|Shift|Meta)$/.test(e.key)) window.through.push(e.key); }); });
+    const through = async (...keys) => {
+      await page.evaluate(() => { window.through.length = 0; });
+      for (const k of keys) await page.keyboard.press(k);
+      return page.evaluate(() => window.through);
+    };
+    let got = await through('F5', 'Control+F5', 'Shift+F5', 'F6', 'F7', 'F10', 'Backspace', 'Alt+ArrowLeft', '/', "'", 'Tab', 'Control+s', 'Control+p', 'Control+d', 'Control+f', 'Control+h', 'Control+j', 'Control+o', 'Control+u', 'Control+l', 'Control+w', 'Control+6');
+    check("a match keeps the browser's shortcuts to itself", !got.length, got);
+    got = await through('F11', 'F12', 'Control+r', 'Control+c', 'Control+-');
+    check('but not full screen, loading again, copying and the size of the page', got.length === 5, got);
+    check('none of them opened the menu or the chat', await page.evaluate(() => !window.game.paused && !window.game.hud.screenOpen));
+
+    const asks = () => page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
+    const clock = (minutes) => page.evaluate((m) => { window.game.world.tick = m * 60 * 20; return window.game.world.time; }, minutes);
+    check('a link for testing never asks before the page goes away', !(await asks()));
+    await page.evaluate(() => { window.game.options.fixedCorners = false; });
+    await clock(0.5); check('nor does a match that has only just begun', !(await asks()));
+    const time = await clock(5); check('a longer one does', await asks(), time);
+    await press('Escape');
+    check('also while it is paused', await asks());
+    await page.click('[data-do="leave"]');
+    check('and the menu asks before leaving it', /Leave this match/.test(await page.textContent('#match-menu')));
+    await page.click('[data-do="leave-now"]'); await page.waitForTimeout(100);
+    check('in the main menu there is nothing to lose', !(await asks()));
+    got = await through('F5');
+    check('and F5 loads the page again there', got.length === 1, got);
   },
 
   async speed({ page, st }) {

@@ -64,9 +64,9 @@ Built in `src/menu/` ([menus.md](menus.md)).
 
 **The goal** is said where a new player learns the game, not in the HUD: in the first step of the tutorial, on the "How to play" page, over the arena when one of the first three matches opens ([menus.md](menus.md#the-opening-of-a-match)), and in one tip in the opening seconds that flashes the enemy corners on the minimap. The line at the top of the screen that repeated it all match long is gone (Noah, 2026-12-25: "redundant for good players").
 
-**Rest the mouse on something** (`src/ui/hover.ts`): floor symbols say which soldiers a bunker there makes; enemy soldiers, buildings, crystals, the watchtower and the corner bay each explain themselves in a sentence. While placing, a warning appears for a bunker close to enemies and for a nuke that would hit your own side.
+**Rest the mouse on something** (`src/ui/hover.ts`): floor symbols say which soldiers a bunker there makes; buildings, crystals, the watchtower and the corner bay each explain themselves in a sentence. Enemy soldiers say how strong they are in soldiers the player knows: "10 of them fight like 13 of your Troopers". A click shows all their numbers. While placing, a warning appears for a bunker close to enemies and for a nuke that would hit your own side.
 
-**End screen:** who took your last bunker and when, then one tip for next time that fits what happened in the match (`matchLesson`).
+**Results after a defeat:** who took your last bunker and when, then one tip for next time that fits what happened in the match (`matchLesson`).
 
 Rules for tips:
 
@@ -80,7 +80,7 @@ Rules for tips:
 
 **Rebuilt 2026-12-24** in three short chapters on the real 2v2v2v2 layout. The first version was a list of key presses: it never showed the goal at the start, only mentioned the camera on the last card, and had no partner.
 
-**Shape.** One guided match, about 3 minutes (a script finishes in just over one). The player keeps their normal corner and starts with 8 Troopers. The partner's bunker stands next door and stays quiet until the last step. One training opponent (Crimson) has a bunker that never makes soldiers on its own; everybody else is removed. No AI runs; every enemy and partner soldier is placed by a step.
+**Shape.** One guided match, about 3 minutes (a script finishes in just over one). The player keeps their normal corner and starts with 8 Troopers. The partner's bunker stands next door and stays quiet until the player calls for help. One training opponent (Crimson) has a bunker that never makes soldiers on its own; everybody else is removed. No AI runs; every enemy and partner soldier is placed by a step.
 
 | Chapter | Step | Advances when | Script |
 | --- | --- | --- | --- |
@@ -95,9 +95,10 @@ Rules for tips:
 | | Second bunker: 3, Z, click the glowing square | Placed, or the Builder is walking there | A row shows Troopers to Snipers, edge to center. Minerals are kept at the bunker price, so nobody can spend them and get stuck |
 | | Press 2, right-click a meeting point | A rally order | |
 | Win together | Nuke the squad: 3, N, click | The squad is hit | The nuke only exists from this step on. A miss gives another one; a squad that the army kills first comes back |
-| | Attack the last bunker with your partner: 1 (everyone, also the new soldiers), A, click beside it | Bunker destroyed | 14 partner soldiers attack when the player does. The bunker has 6,000 health; the finish card says that real ones last much longer |
+| | Call your partner: Alt and a click on the enemy bunker | A signal on that bunker | 14 partner soldiers stand beside their bunker. They answer in words, as in a match, and come. After 9 s, or after a click without Alt, a line names the button above the minimap as well, because some Linux desktops keep Alt and a click for themselves |
+| | Attack the last bunker together: 1 (everyone, also the new soldiers), A, click beside it | Bunker destroyed | The partner attacks when the player does. The bunker has 6,000 health; the finish card says that real ones last much longer |
 
-The finish card shows the six key combinations as pictures and offers "Play a real match" (on Easy) or "Main menu".
+The finish card shows the six key combinations as pictures, gives the first medal and the first crate ([collection.md](collection.md)), and offers "Play a real match" (on Easy) or "Main menu".
 
 **Rules the tutorial follows.**
 

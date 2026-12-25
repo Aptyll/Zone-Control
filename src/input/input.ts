@@ -2,11 +2,12 @@ import { CONTROLS, type StructType } from '../config';
 import type { Game } from '../game';
 import { orderCursor, type OrderKind } from '../render/feedback';
 import { isFullscreen } from '../settings/fullscreen';
-import { OWN_GROUPS, actionFor, keyFor, keyLabel, keyName } from '../settings/keys';
+import { OWN_GROUPS, SPOTS, actionFor, keyFor, keyLabel, keyName } from '../settings/keys';
 import { cameraSpeed, edgeScroll, zoomSpeed } from '../settings/list';
 import { uiScale } from '../settings/uiScale';
 import type { SignalKind } from '../sim/entities';
 import { SIGNAL_STYLE } from '../team/draw';
+import { guardMatch, onlyOurs } from './browser';
 import { inBox, targetAt, type Box } from './pick';
 import { wheelNotches } from './wheel';
 
@@ -54,6 +55,7 @@ const SELECT: Record<string, (g: Game) => boolean> = {
   ...Object.fromEntries(OWN_GROUPS.map((id) => [id, (g: Game) => g.selectOwn(id)])),
 };
 const isOwn = (id: string): boolean => (OWN_GROUPS as readonly string[]).includes(id);
+const isSpot = (id: string): boolean => (SPOTS as readonly string[]).includes(id);
 
 export class Input {
   private game: Game;
@@ -64,7 +66,8 @@ export class Input {
   mouseInside = false;
   /** Shift is down: new orders wait their turn, and the plans of whoever is selected are drawn. */
   shift = false;
-  private keys = new Set<string>();
+  /** The keys that are down: where they are on the keyboard, and their names. A name alone changes when Shift goes down after it. */
+  private keys = new Map<string, string>();
   private mmDragging = false;
   /** Last mouse position while the middle button pulls the ground along, or null. */
   private grab: { x: number; y: number } | null = null;
@@ -91,12 +94,14 @@ export class Input {
     this.game = game;
     this.canvas = canvas;
     this.mm = minimap;
+    guardMatch(game);
     for (const type of ['keydown', 'keyup', 'mousemove', 'mousedown'] as const) {
       window.addEventListener(type, (e) => this.setShift(e.shiftKey && !inTextField(e)), true); // before anybody asks for it
     }
     window.addEventListener('keydown', (e) => this.onKeyDown(e));
     window.addEventListener('keyup', (e) => {
-      this.keys.delete(keyName(e));
+      this.keys.delete(e.code);
+      if (e.key === 'Meta') this.keys.clear(); // a Mac does not tell which other keys are let go while Cmd is down
       if (e.key === 'Alt' && this.game.playing) e.preventDefault(); // on Windows it would move the focus to the browser's menu
       if (e.key === 'Shift') this.endChain();
       if (actionFor('global', keyName(e)) === 'board') this.game.hud?.board.peek(false);
@@ -188,6 +193,7 @@ export class Input {
       // a click selects at once. With Shift it may be the start of a box that adds more, so that waits for the release
       const wide = isWide(e);
       const hit = !e.shiftKey && this.game.selectAt(wx, wy, false, wide);
+      if (!hit && !e.shiftKey) this.game.lookAt(wx, wy);
       this.press = hit && wide ? null : { x: wx, y: wy, sx: e.clientX, sy: e.clientY, hit, dragged: false };
     } else if (e.button === 2) {
       if (this.cancel()) return;
@@ -303,7 +309,7 @@ export class Input {
   /** The mouse shows what a click does: a crosshair attacks, arrowheads send someone there. */
   private showCursor(): void {
     const { kind } = this.mode;
-    const attack = kind === 'attack' || kind === 'nuke' || (kind === 'normal' && this.game.pointed.kind === 'attack');
+    const attack = kind === 'attack' || kind === 'nuke' || (kind === 'normal' && this.game.pointed.kind === 'attack' && this.game.selectionHasArmy());
     const order: OrderKind | '' = attack ? 'attack' : kind === 'normal' ? '' : 'go';
     const cursor = this.grab ? 'grabbing' : order;
     const key = `${cursor} ${ON_MINIMAP.has(kind)}`;
@@ -373,26 +379,25 @@ export class Input {
   private onKeyDown(e: KeyboardEvent): void {
     if (inTextField(e)) return;
     const key = keyName(e);
-    this.keys.add(key);
+    this.keys.set(e.code, key);
     const g = this.game;
-    // in the menus these keys move between the buttons and press them; in a match they must not press the last button clicked again
-    if (g.playing && !g.hud?.screenOpen && (key.startsWith('Arrow') || key === ' ' || key === 'Tab' || key === 'Enter')) e.preventDefault();
+    const inMatch = g.playing && !g.hud?.screenOpen;
+    // in the menus the keys move between the buttons and press them; in a match they must not even press the last button clicked again
+    if (inMatch && onlyOurs(e, key)) e.preventDefault();
     if (key === 'Escape') {
       if (!e.repeat) this.escape();
       return;
     }
-    if (key === 'Alt' && g.playing) e.preventDefault(); // on Windows it would move the focus to the browser's menu
-    if (e.altKey && e.code === 'KeyG' && g.playing && !g.hud?.screenOpen && g.canSignal) {
+    if (e.altKey && e.code === 'KeyG' && inMatch && g.canSignal) {
       // StarCraft II's key for a ping. By its place on the keyboard, because with Alt a Mac types another letter
-      e.preventDefault();
       this.setMode({ kind: 'signal', signal: 'auto' });
       return;
     }
     const action = actionFor('global', key);
     if (!g.playing && !e.repeat && action === 'mute') g.audio?.toggleMute(); // there is music in the main menu too
-    const group = g.playing && !g.hud?.screenOpen && !e.altKey && !!action && action in SELECT;
-    if (group) e.preventDefault(); // Ctrl and a number would open another tab of the browser, also when the key repeats
-    if (!g.playing || e.repeat || e.altKey || ((e.ctrlKey || e.metaKey) && !group)) return;
+    const group = !!action && action in SELECT;
+    const spot = !!action && isSpot(action);
+    if (!g.playing || e.repeat || e.altKey || ((e.ctrlKey || e.metaKey) && !group && !spot)) return;
     if (g.hud?.screenOpen) {
       // the match is covered: only leaving the menu and sound still work
       if (key === 'P') g.hud.closeOverlays();
@@ -400,9 +405,13 @@ export class Input {
       return;
     }
     if (group) return this.group(action, e);
+    if (spot) return this.spot(action, e);
     switch (action) {
       case 'center':
-        g.centerOnSelection(this.taps(action, CONTROLS.stepOn, e));
+        if (!g.hud?.answerCall()) g.centerOnSelection(this.taps(action, CONTROLS.stepOn, e));
+        return;
+      case 'bases':
+        g.showBunkers(this.taps(action, CONTROLS.stepOn, e));
         return;
       case 'board':
         // steps through the kinds of units in a mixed selection; otherwise shows or hides the scoreboard. Holding it always shows the scores
@@ -425,6 +434,7 @@ export class Input {
     this.dropDrag();
     if (g.hud?.closeOverlays()) return;
     if (this.mode.kind !== 'normal') this.setMode({ kind: 'normal' });
+    else if (g.looked) g.looked = null;
     else g.togglePause();
   }
 
@@ -438,12 +448,24 @@ export class Input {
     if (isOwn(id) && (make || e.shiftKey)) return g.keepAs(id, !make);
     if (make) {
       const msg = `The groups on ${keyLabel(keyFor('army'))} to ${keyLabel(keyFor('howitzers'))} fill themselves. Ctrl + ${keyLabel(keyFor(OWN_GROUPS[0]))} makes a group of your own`;
-      g.hud?.notice(msg, 'info', msg);
+      g.hud?.answer(msg, 'info');
       return;
     }
     const times = this.taps(id, CONTROLS.doubleTap, e);
     if (SELECT[id](g) && times) g.centerOnSelection(times - 1);
     g.hud?.pressTab(id);
+  }
+
+  /** One of the camera's own keys. With Ctrl it keeps the place the player sees. Shift does too: a Mac wants Ctrl and the F keys for itself. */
+  private spot(id: string, e: KeyboardEvent): void {
+    const { cam, spots, hud } = this.game;
+    const key = keyLabel(keyFor(id));
+    const spot = spots.get(id);
+    if (e.ctrlKey || e.metaKey || e.shiftKey) {
+      spots.set(id, cam.middle());
+      hud?.answer(`${key} brings you back to this place`, 'info');
+    } else if (spot) cam.look(spot.x, spot.y);
+    else hud?.answer(`No place on ${key} yet. Ctrl + ${key} keeps the one you see`, 'info');
   }
 
   /**
@@ -465,7 +487,8 @@ export class Input {
     if (!this.game.playing || this.game.hud?.screenOpen) return;
     if (!NEEDS[this.mode.kind](this.game)) this.setMode({ kind: 'normal' });
     const { cam } = this.game;
-    const held = (id: string): number => (this.keys.has(keyFor(id)) ? 1 : 0);
+    const down = [...this.keys.values()];
+    const held = (id: string): number => (down.includes(keyFor(id)) ? 1 : 0);
     const [ex, ey] = this.edgePull(dt);
     const dx = held('right') - held('left') || ex;
     const dy = held('down') - held('up') || ey;

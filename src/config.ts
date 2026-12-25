@@ -822,7 +822,9 @@ export const TUTORIAL = {
   enemyBunkerHp: 6000, // low so the final push is quick
   defenders: 9, // Troopers guarding the training bunker in the last step
   squadTries: 3, // a squad that dies before its lesson is learned comes back this often
-  partnerSpawn: [58, 134] as const, // the partner's squad waits here for the last push
+  partnerSpawn: [22, 150] as const, // the partner's squad stands here, beside the partner's bunker, until it is called...
+  partnerMeet: [58, 134] as const, // ...and waits here for the last push
+  callHint: 9, // seconds without a signal until the lesson about it names another way
   partnerSquad: 14,
   partnerWait: 25, // the partner attacks by itself if the player takes longer than this
   nukeSpot: [88, 165] as const, // enemy squad for the nuke lesson: far enough that the blast misses the player's army
@@ -846,6 +848,7 @@ export const CONTROLS = {
    * `exact` is for A and a click, where the ground next to an enemy is the usual target. `building` is in world units.
    */
   reach: { near: { units: 0.4, px: 7 }, exact: { units: 0.1, px: 3 }, building: 0.5 },
+  lookOn: 12, // world units: when the soldier you look at falls, the look moves on to the next of its kind this close
   /**
    * Zoom is pixels per world unit. `start` and `max` are for a window `window` pixels high and grow with it, up to
    * `grow` times. `step` is one notch of the wheel, `keys` how many notches a second a held key gives, and `glide` how
@@ -859,6 +862,7 @@ export const CONTROLS = {
    */
   edge: { window: 14, fullscreen: 3, coast: 0.8, fade: 0.4 },
   beyond: 0.2, // share of the view that may lie beyond the edge of the board
+  askAfter: 60, // seconds on the match clock. From then on, leaving a match or starting over asks first
 };
 
 // ---------------- Online: rating, queue, fair play ----------------

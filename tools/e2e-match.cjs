@@ -22,7 +22,7 @@ const gameUrl = require('./game-url.cjs');
     const s = await page.evaluate(() => {
       const w = window.game.world;
       return { min: +(w.time / 60).toFixed(1), winner: w.winner, alive: w.players.map((p) => p.alive), fps: Math.round(window.game.fps),
-        units: w.units.filter((u) => u.alive).length, end: !!document.querySelector('.end-screen, #end-screen, .screen.end') };
+        units: w.units.filter((u) => u.alive).length, end: !!document.querySelector('.end-finale, .end-card') };
     });
     console.log(JSON.stringify(s));
     if (shot < 3 && s.min > 6 + shot * 6) await page.screenshot({ path: `${out}/e2e-mid${shot++}.png` });

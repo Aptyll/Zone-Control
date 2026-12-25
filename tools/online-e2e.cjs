@@ -21,6 +21,7 @@ const check = (name, ok, got) => {
     const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
     page.setDefaultTimeout(8000);
     page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(`${name}: ${m.text()}`); }); // the game survives an error in one frame
     const url = new URL(at);
     url.searchParams.set('renderer', '2d');
     await page.goto(url.href);
@@ -71,10 +72,12 @@ const check = (name, ok, got) => {
   await ann.keyboard.down('Alt'); await ann.mouse.click(...await post(ann)); await ann.keyboard.up('Alt');
   check('a signal reaches the partner', await until(ben, () => window.game.signals.list.some((m) => m.from === 0 && m.kind === 'defend')), null);
 
-  // before sharing, a partner's things cannot be selected
+  // before sharing, a partner's things can only be looked at
+  const shown = () => ben.evaluate(() => document.getElementById('selpanel').textContent);
   await ben.mouse.click(...await post(ben)); await ben.waitForTimeout(150);
   let s = await picked(ben);
-  check('without shared control a click on the partner\'s bunker selects nothing', s.n === 0, s);
+  check('without shared control a click on the partner\'s bunker selects nothing', s.n === 0 && !s.keys, s);
+  check('it only shows the bunker, not who is inside', /Ann, your partner/.test(await shown()) && !/inside/.test(await shown()), await shown());
 
   await ann.keyboard.press('Escape');
   const row = ann.locator('[data-do="share"]');
@@ -88,8 +91,8 @@ const check = (name, ok, got) => {
 
   await ben.mouse.click(...await post(ben)); await ben.waitForTimeout(150); s = await picked(ben);
   check('now the partner can select the bunker, with the orders that cost nothing', s.owners.join() === '0' && s.keys === 'YSD', s);
-  const panel = await ben.evaluate(() => [document.getElementById('selpanel').textContent, document.querySelectorAll('#tabs .tab.on').length]);
-  check('and the console says whose it is', /Ann's Bunker/.test(panel[0]) && panel[1] === 0, panel);
+  const panel = [await shown(), await ben.evaluate(() => document.querySelectorAll('#tabs .tab.on').length)];
+  check('and the console says whose it is and who is inside', /Ann, your partner/.test(panel[0]) && /inside/.test(panel[0]) && panel[1] === 0, panel);
   if (shots) await ben.screenshot({ path: `${shots}/share-bunker.png` });
   const [x, y] = await post(ben);
   await ben.mouse.click(x + 120, y - 90, { button: 'right' });

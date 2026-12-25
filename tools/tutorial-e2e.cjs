@@ -208,9 +208,20 @@ const scale = Number(process.argv[4] || 1);
   await shot('nuke-result');
   const lost = await page.evaluate(() => window.game.scenario.director.mem.lostToNuke);
 
+  await waitStep('call');
+  const eb = await page.evaluate(() => { const s = window.game.world.structById(window.game.scenario.director.tw.enemyBunker); return [s.x, s.y]; });
+  await page.waitForTimeout(1300); // the tutorial glides the camera there
+  await shot('call');
+  [sx, sy] = await screenOf(...eb);
+  await page.keyboard.down('Alt');
+  await page.mouse.click(sx, sy);
+  await page.keyboard.up('Alt');
+  await waitDone(3000);
+  await page.waitForTimeout(600);
+  await shot('called');
+
   await waitStep('destroy');
   let pushed = false;
-  const eb = await page.evaluate(() => { const s = window.game.world.structById(window.game.scenario.director.tw.enemyBunker); return [s.x, s.y]; });
   await page.waitForTimeout(1200);
   await shot('destroy');
   await waitDone(120000, async () => {
@@ -227,7 +238,7 @@ const scale = Number(process.argv[4] || 1);
     phase: window.game.scenario.director.phase,
     log: window.game.scenario.director.log,
     simSeconds: Math.round(window.game.world.time),
-    victoryScreen: !!document.querySelector('.screen-card.end'),
+    victoryScreen: !!document.querySelector('.end-finale, .end-card'),
     done: localStorage.getItem('zc-tutorial-done'),
     medal: !!document.querySelector('.tut-complete .medal') && 'tutorial' in JSON.parse(localStorage.getItem('zc-milestones') ?? '{}'),
   }));

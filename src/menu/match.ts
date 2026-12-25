@@ -9,9 +9,6 @@ import { mountControls, type Selected } from './controls';
 
 type View = 'menu' | 'controls' | 'restart' | 'leave';
 
-/** Leaving or starting over this soon loses nothing, so it happens without a question. */
-const ASK_AFTER = 60;
-
 /**
  * The menu over a match. Esc opens it, so nothing has to sit on the screen for it. The match stands still behind it,
  * except online, where nobody can stop the clock for everyone else. The game opens and closes it: see Hud.onPause.
@@ -145,7 +142,7 @@ export class MatchMenu {
     const { game } = this;
     const hud = game.hud!;
     game.audio?.click();
-    const early = game.world.time < ASK_AFTER || tutorialRuns(game);
+    const { atStake } = game;
     switch (what) {
       case 'back': return this.view === 'menu' ? this.leaveMenu() : this.goBack();
       case 'settings': return hud.settings.open();
@@ -157,9 +154,9 @@ export class MatchMenu {
       case 'tips':
         this.showTipsAgain();
         return this.leaveMenu();
-      case 'restart': return early ? this.restart() : this.show('restart');
+      case 'restart': return atStake ? this.show('restart') : this.restart();
       case 'restart-now': return this.restart();
-      case 'leave': return early && !game.online ? this.leave() : this.show('leave');
+      case 'leave': return atStake || game.online ? this.show('leave') : this.leave();
       case 'leave-now': return this.leave();
     }
   }
