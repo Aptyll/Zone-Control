@@ -1,5 +1,5 @@
 import type { Game } from '../game';
-import { TEAM } from '../render/palette';
+import { TEAM_HUD as TEAM } from '../render/palette';
 import type { SignalKind } from '../sim/entities';
 import { icon } from '../ui/icons';
 import { escapeHtml } from '../ui/format';
@@ -77,13 +77,13 @@ export class WatchPanel {
   constructor(private readonly g: Game, parent: HTMLElement) {
     this.follower = new Follower(g.cam);
     this.el.id = 'watch';
-    this.el.className = 'panel hidden';
+    this.el.className = 'hidden';
     this.el.dataset.tips = ''; // tooltips stand above the panel
-    this.el.innerHTML = `<p><b></b><span></span></p><div class="watch-do">
-      <button data-watch="command" data-tip="Their soldiers, bunkers and minerals listen to you from now on.">${icon('command')}Take command</button>
-      ${SIGNALS.map(([kind, tip]) => `<button data-watch="${kind}" data-tip="${tip}"><i class="signal-badge">${signalIcon(kind)}</i>${SIGNAL_WORDS[kind]}</button>`).join('')}
-      <button data-watch="follow" data-tip="The picture stays with their army until you move it.">${icon('follow')}<span></span></button>
-      <button data-watch="leave">${icon('leave')}Leave match</button></div>`;
+    this.el.innerHTML = `<p class="slab"><b></b><span></span></p><div class="watch-do">
+      <button class="slab words" data-watch="command" data-tip="Their soldiers, bunkers and minerals listen to you from now on.">${icon('command')}Take command</button>
+      ${SIGNALS.map(([kind, tip]) => `<button class="slab words" data-watch="${kind}" data-tip="${tip}">${signalIcon(kind)}${SIGNAL_WORDS[kind]}</button>`).join('')}
+      <button class="slab words" data-watch="follow" data-tip="The picture stays with their army until you move it.">${icon('follow')}<span></span></button>
+      <button class="slab words" data-watch="leave">${icon('leave')}Leave match</button></div>`;
     parent.append(this.el);
     this.el.addEventListener('pointerdown', (e) => {
       const what = (e.target as HTMLElement).closest<HTMLElement>('[data-watch]')?.dataset.watch;

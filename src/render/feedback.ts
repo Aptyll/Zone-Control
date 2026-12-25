@@ -11,7 +11,9 @@ export const FEEDBACK = {
   /** A new selection starts this much larger and settles within `popSeconds`. */
   pop: 0.55,
   popSeconds: 0.16,
-  /** Gap between a figure or a wall and its selection mark, in world units. */
+  /** The ring under a selected unit: small and thin, so that a selected army is an army and not chain mail. `size` next to the unit's own circle, `line` in world units but never under `minPx`. */
+  unit: { size: 0.86, line: 0.07, minPx: 1.3, alpha: 0.8 },
+  /** Gap between a unit and the mark of an order given on it, and between a wall and its selection mark, in world units. */
   unitGap: 0.3,
   buildingGap: 0.7,
   /** Share of a building's side that each corner mark covers. */

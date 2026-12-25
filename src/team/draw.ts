@@ -24,7 +24,7 @@ export const SIGNAL_STYLE = {
   /** Room kept for the panels: a spot below them, or off the screen, gets its badge at the edge of what is left. */
   clear: { left: 40, right: 40, board: 256, top: 44, bottom: 300 },
   /** Between the minimap and the orders the panels are lower, and a spot above them is in plain sight. */
-  between: { map: 252, orders: 400, bottom: 200 },
+  between: { map: 252, orders: 400, bottom: 206 },
   newsWidth: 720, // the news in the middle at the top. A badge at the edge stays below it
   clickReach: 32,
   minimap: 7.5,

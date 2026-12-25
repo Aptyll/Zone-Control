@@ -35,6 +35,10 @@ A nuke shows one reward number for all the soldiers it killed (`Game.addNukeRewa
 
 Shots, trails and marks are drawn only where the player can see. The nuke is the exception: everyone is told about it, so everyone sees it.
 
+Three sizes of violence, and they must never be mixed up: a rifle hit is a small pop, a shell is a fireball with smoke (`LOOK.hit` in `forge/siege/look.ts`), a nuke fills the screen. The nuke's ring is thin on purpose: it tells how far the blast reached, and the fire is what you look at.
+
+Smoke is lit from the upper left like everything on the board (`FX.smokeLight`), whichever way its picture is turned. Without that it looked like flat grey fog.
+
 Camera shake is for nukes and big blasts, is a short smooth sway, and is off for people whose system asks for reduced motion.
 
 ## Checking a change

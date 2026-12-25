@@ -3,8 +3,8 @@ shield on the back and a carbine built like a lance. It moves, aims and shoots e
 what a Trooper is known by from above: the pale ridge on a painted helmet, one painted and one bare shoulder, and a
 painted pack."""
 import math
-from mathutils import Matrix, Vector
 from trooper import BIND, CLIPS, D, HEIGHT, SOCKETS, STRIDE
+from armor import feather, grow, keel, lame, plate
 
 NAME = 'knight'
 MOVES_LIKE = 'trooper'
@@ -16,53 +16,6 @@ LOOK = {
     'paint': dict(rough=.42, wear=.35, grime=.45),
     'paint2': dict(rough=.45, wear=.35, grime=.45),
 }
-
-
-def grow(pts, d):
-    """Moves every edge of a convex outline out by d."""
-    n = len(pts)
-    s = 1 if sum(pts[i - 1][0] * pts[i][1] - pts[i][0] * pts[i - 1][1] for i in range(n)) > 0 else -1
-
-    def out(a, b):
-        dx, dy = b[0] - a[0], b[1] - a[1]
-        l = math.hypot(dx, dy)
-        return s * dy / l, -s * dx / l
-    res = []
-    for i in range(n):
-        a, b = out(pts[i - 1], pts[i]), out(pts[i], pts[(i + 1) % n])
-        k = d / (1 + a[0] * b[0] + a[1] * b[1])
-        res.append((pts[i][0] + (a[0] + b[0]) * k, pts[i][1] + (a[1] + b[1]) * k))
-    return res
-
-
-def plate(B, bone, pts, thick, mat, rim=.014, trim='brass', bevel=.007, **kw):
-    """A flat plate with a raised edge of another metal."""
-    B.prism(bone, grow(pts, rim), thick * .45, trim, bevel=min(bevel, .004), **kw)  # thin, because large plates get a recessed panel
-    B.prism(bone, pts, thick, mat, bevel=bevel, **kw)
-
-
-def lame(B, bone, rad, a0, a1, length, thick, mat, rim=.012, trim='brass', **kw):
-    """A curved shoulder plate with an edge of another metal around it."""
-    da = math.degrees(rim / rad)
-    c = kw.pop('cham', 0)
-    b = kw.pop('bevel', .01)
-    B.arc(bone, rad - thick * .3, a0 - da, a1 + da, length + 2 * rim, thick * .5, trim, bevel=.004, cham=c, **kw)
-    B.arc(bone, rad, a0, a1, length, thick, mat, bevel=b, cham=c, **kw)
-
-
-def keel(B, bone, secs, mat, bevel=.010, **kw):
-    """An armor shell with a ridge down its front. secs: (z, x of the ridge, x of the sides, half width, x of the back)."""
-    rings = [[(xf, 0, z), (xs, w, z), (xb, w * .82, z), (xb, -w * .82, z), (xs, -w, z)] for z, xf, xs, w, xb in secs]
-    B.loft(bone, rings, mat, bevel=bevel, **kw)
-
-
-def feather(B, bone, pts, thick, mat, at, turn, **kw):
-    """A blade with a ridge down both sides. pts: (along, middle, half width); it points along +X before it is turned."""
-    rings = []
-    for i, (x, mid, w) in enumerate(pts):
-        t = thick * (1 - .72 * i / (len(pts) - 1)) / 2
-        rings.append([(x, 0, mid + w), (x, t, mid), (x, 0, mid - w), (x, -t, mid)])
-    B.loft(bone, rings, mat, at=at, r=(0, -turn, 0), **kw)
 
 
 def legs(B):

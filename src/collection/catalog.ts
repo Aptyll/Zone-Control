@@ -54,15 +54,15 @@ const SETS: ReadonlyArray<readonly [finish: string, name: string, tier: Tier]> =
   ['digital', 'Digital', 'common'],
   ['chevron', 'Chevron', 'common'],
   ['board', 'Checkered', 'common'],
-  ['tiger', 'Tiger', 'rare'],
+  ['tiger', 'Warpaint', 'rare'],
   ['racer', 'Racer', 'rare'],
   ['contour', 'Contour', 'rare'],
   ['blueprint', 'Blueprint', 'rare'],
   ['carbon', 'Carbon', 'rare'],
   ['hive', 'Hive', 'rare'],
-  ['feather', 'Hawk', 'rare'],
+  ['feather', 'Slipstream', 'rare'],
   ['wave', 'Tidal', 'rare'],
-  ['scales', 'Dragonscale', 'rare'],
+  ['scales', 'Scale Mail', 'rare'],
   ['frost', 'Frost', 'rare'],
   ['circuit', 'Circuit', 'rare'],
   ['marble', 'Porcelain', 'rare'],
@@ -73,6 +73,7 @@ const SPECIALS: ReadonlyArray<readonly [skin: string, name: string, unit: SkinUn
   ['knight', 'Knight', 'trooper'],
   ['hussar', 'Knight', 'raider'],
   ['bastion', 'Knight', 'brute'],
+  ['lancer', 'Knight', 'sniper'],
 ];
 
 /** A unit's name as players see it. */

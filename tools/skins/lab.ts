@@ -26,8 +26,9 @@ const q = new URLSearchParams(location.search);
 const num = (k: string, d: number) => Number(q.get(k) ?? d);
 const ALL = Object.keys(UNIT_OF) as SkinUnit[];
 const FACING = Math.PI / 2 - 0.55;
+const only = q.get('finish')?.split(',');
 /** What a unit can wear: the standard look, every finish, and the special skins made for it. */
-const looksOf = (unit: SkinUnit): string[] => ['', ...FINISH_ROWS, ...SPECIAL_NAMES.filter((name) => SPECIALS[name] === unit)];
+const looksOf = (unit: SkinUnit): string[] => ['', ...FINISH_ROWS, ...SPECIAL_NAMES.filter((name) => SPECIALS[name] === unit)].filter((look) => !look || !only || only.includes(look));
 
 const gl = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 gl.setPixelRatio(devicePixelRatio);
@@ -125,13 +126,15 @@ function check(): Report[] {
   const pitch = (STYLE3D.pitchDeg * Math.PI) / 180;
   const across = ALL.length * YAWS.length;
   const down = Math.max(...ALL.map((unit) => looksOf(unit).length));
-  const at = new Vector3(((across - 1) * STEP) / 2, 0.5, ((down - 1) * STEP) / 2);
   const reports: Report[] = [];
   light.setShadows(0);
   for (const zoom of (q.get('zooms') ?? '14,20').split(',').map(Number)) {
+    // whole pixels between the rows, so that every figure falls on the pixels in the same way: a shift by half a pixel changes a small picture a lot
+    const tall = Math.round(STEP * Math.sin(pitch) * zoom);
+    const deep = tall / (Math.sin(pitch) * zoom);
     const w = Math.ceil(across * STEP * zoom);
-    const h = Math.ceil(down * STEP * Math.sin(pitch) * zoom);
-    look(at, pitch, zoom, w, h);
+    const h = down * tall;
+    look(new Vector3(((across - 1) * STEP) / 2, 0.5, ((down - 1) * deep) / 2), pitch, zoom, w, h);
     const g = gl.getContext();
     const read = (figures: Figure[], team: readonly number[]) => {
       draw(figures, team, zoom);
@@ -139,7 +142,7 @@ function check(): Report[] {
       g.readPixels(0, 0, w, h, g.RGBA, g.UNSIGNED_BYTE, px);
       return px;
     };
-    const figures = ALL.flatMap((unit, u) => looksOf(unit).flatMap((finish, r) => YAWS.map((yaw, k) => ({ unit, finish, yaw, x: (u * YAWS.length + k) * STEP, z: r * STEP }))));
+    const figures = ALL.flatMap((unit, u) => looksOf(unit).flatMap((finish, r) => YAWS.map((yaw, k) => ({ unit, finish, yaw, x: (u * YAWS.length + k) * STEP, z: r * deep }))));
     const empty = read([], [0, 0, 0]);
     const side = Math.floor(STEP * zoom * 0.84);
     for (const [name, colors, names] of [

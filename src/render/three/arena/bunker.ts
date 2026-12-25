@@ -74,7 +74,7 @@ const base = () => part(plan(octagon(3.4), 0.16), KIND.Plain, B.trim);
 
 /** An armored rib. One stands on each corner, so they frame the slits. */
 const rib = () => join([
-  part(profile([[1.95, 0.5], [1.95, 2.0], [2.3, 1.96], [2.95, 1.42], [3.5, 0.62], [3.66, 0.12], [3.66, 0]], 0.62, 0.07), KIND.Plain, B.shell),
+  part(profile([[1.95, 0.5], [1.95, 2.0], [2.3, 1.96], [2.95, 1.42], [3.5, 0.62], [3.66, 0.12], [3.66, 0]], 0.62, 0.07), KIND.Plain, B.rib),
   part(profile([[2.4, 1.8], [2.4, 2.06], [2.96, 1.58], [2.96, 1.3]], 0.24, 0.02), KIND.Plain, B.trim),
 ]);
 
@@ -93,7 +93,7 @@ function roofHalf(side: number): BufferGeometry {
 
 function gatehouse(): BufferGeometry {
   const parts = [
-    part(profile([[1.6, 0.1], [1.6, 1.84], [2.5, 1.84], [3.42, 1.56], [3.42, 0.1]], 2.0, 0.07), KIND.Plain, B.shell),
+    part(profile([[1.6, 0.1], [1.6, 1.84], [2.5, 1.84], [3.42, 1.56], [3.42, 0.1]], 2.0, 0.07), KIND.Plain, B.rib),
     part(profile([[2.1, 1.8], [2.1, 1.92], [2.52, 1.92], [3.3, 1.68], [3.3, 1.55]], 0.95, 0.03), KIND.Plain, B.trim),
     part(new PlaneGeometry(1.45, 1.36), KIND.Plain, B.deckDark, [0, 0.76, 3.51]),
     part(new BoxGeometry(1.45, 0.07, 0.08), KIND.Light, '#c4cede', [0, 1.45, 3.5]),

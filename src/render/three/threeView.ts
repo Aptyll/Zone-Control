@@ -50,7 +50,7 @@ const WARM_WAIT_MS = 4000;
 const BLACK = [0, 0, 0] as const;
 const WHITE = [1, 1, 1] as const;
 const UNIT_TYPES: UnitType[] = [UT.Trooper, UT.Raider, UT.Brute, UT.Sniper, UT.Howitzer, UT.Builder];
-const STEAM = rgb('#c8d4e4');
+const STEAM = rgb(ARENA.steam.color);
 /** What Howitzer shells throw up: earth in the quarry, pale grey dust off the arena floor. */
 const EARTH = { dust: [0.235, 0.195, 0.15], dirt: [0.105, 0.08, 0.06], tracks: true } as const;
 const CLEAN = { dust: [0.12, 0.13, 0.15], dirt: [0.06, 0.065, 0.075], tracks: false } as const;
@@ -509,7 +509,7 @@ export class ThreeView implements WorldView {
 
     this.addCrystals(game);
     this.addWatchtower(w);
-    if (!shot) for (const p of steamPuffs(this.time)) this.sprites.add(SPRITE.Soft, p.x, p.up, p.y, p.x, p.up, p.y, p.size, STEAM, p.alpha * (1 - ARENA.fog.steam * this.overlay.fogAt(p.x, p.y)));
+    if (!shot) for (const p of steamPuffs(this.time)) this.sprites.add(SPRITE.Soft, p.x, p.up * ARENA.steam.rise, p.y, p.x, p.up * ARENA.steam.rise, p.y, p.size * ARENA.steam.size, STEAM, p.alpha * ARENA.steam.alpha * (1 - ARENA.fog.steam * this.overlay.fogAt(p.x, p.y)));
     this.addStructures(game, dt);
     if (this.map instanceof ArenaMap && !shot) this.addSites(game, this.map);
     this.garrison?.begin();
@@ -616,9 +616,10 @@ export class ThreeView implements WorldView {
       }
       const mark = game.markOf(u);
       if (mark) {
-        const tone = mark.soft ? FEEDBACK.pointed.alpha : 1;
-        const line = Math.max(1.4 * px, 0.09) * (mark.soft ? FEEDBACK.pointed.line : 1);
-        const rr = (r + FEEDBACK.unitGap) * (mark.soft ? 1 : this.pop.scale(i, this.time));
+        const U = FEEDBACK.unit;
+        const tone = U.alpha * (mark.soft ? FEEDBACK.pointed.alpha : 1);
+        const line = Math.max(U.minPx * px, U.line) * (mark.soft ? FEEDBACK.pointed.line : 1);
+        const rr = r * U.size * (mark.soft ? 1 : this.pop.scale(i, this.time));
         this.decals.add(DECAL.Ring, x, 0.049, y, rr + px, BLACK, 0.55 * tone, 1, (line + 2 * px) / (rr + px));
         this.decals.add(DECAL.Ring, x, 0.05, y, rr, rgb(FEEDBACK[mark.kind]), tone, 1, line / rr);
       }

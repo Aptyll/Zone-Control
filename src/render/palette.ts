@@ -55,17 +55,26 @@ export function shade(hex: string, f: number): string {
 }
 
 /**
- * Health bar fills, shared by both renderers. Green to yellow to red as usual, but leaning lime, lemon
- * and orange-red so a bar is not mistaken for the mint, amber or crimson team paint under it.
+ * Health bar fills, shared by both renderers. Green to yellow to red as usual, but muted, because a
+ * full bar must not be louder than the army under it. The HUD uses the same three.
  */
-export const HEALTH = { high: '#a4e635', mid: '#ffe95c', low: '#ff5c26', back: '#0b0d10' };
+export const HEALTH = { high: '#86b85c', mid: '#d9b04a', low: '#e0604c', back: '#0b0d10' };
 export const healthColor = (f: number): string => (f > 0.6 ? HEALTH.high : f > 0.3 ? HEALTH.mid : HEALTH.low);
 
 /** Whether a unit at this share of its health gets a bar, by the player's setting. */
 export const barShown = (f: number): boolean => (healthBars.value === 'damaged' ? f < 1 : healthBars.value === 'always');
 
+/** Paint looks calmer on the board than its color says, because of the light there. The HUD uses it the way it looks there. */
+export function calm(hex: string): string {
+  const [r, g, b] = hexRgb(hex);
+  const gray = 0.299 * r + 0.587 * g + 0.114 * b;
+  return `#${[r, g, b].map((v) => Math.round((v + (gray - v) * 0.35) * 0.9).toString(16).padStart(2, '0')).join('')}`;
+}
+
 /** Colors by player for the current match. `setPalette` refills them in place when the mode changes. */
 export const TEAM: string[] = [];
+/** The same for everything in the HUD. */
+export const TEAM_HUD: string[] = [];
 export const TEAM_DARK: string[] = [];
 export const TEAM_LIGHT: string[] = [];
 
@@ -86,6 +95,7 @@ export function setPalette(mode: Mode, inCorner: readonly number[] = [0, 1, 2, 3
   const { colors } = playerLook(mode);
   const fill = (list: string[], f: (c: string) => string) => list.splice(0, list.length, ...colors.map(f));
   fill(TEAM, (c) => c);
+  fill(TEAM_HUD, calm);
   fill(TEAM_DARK, (c) => shade(c, 0.35));
   fill(TEAM_LIGHT, (c) => shade(c, 1.45));
 }

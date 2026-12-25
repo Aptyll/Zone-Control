@@ -1,3 +1,4 @@
+import { FX } from './style';
 import {
   BufferAttribute, Color, CustomBlending, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor,
   OneMinusSrcAlphaFactor, ShaderMaterial, type Texture,
@@ -77,8 +78,8 @@ export class PuffLayer {
         uPuff: { value: sheets.puff },
         uFlash: { value: sheets.flash },
         uSmooth: { value: 1 },
-        uKey: { value: new Color(1.0, 0.92, 0.8).multiplyScalar(1.15) },
-        uSky: { value: new Color(0.42, 0.52, 0.72).multiplyScalar(0.42) },
+        uKey: { value: new Color(FX.smokeLight.key).multiplyScalar(FX.smokeLight.keyPower) },
+        uSky: { value: new Color(FX.smokeLight.sky).multiplyScalar(FX.smokeLight.skyPower) },
       },
       vertexShader: /* glsl */ `
         attribute vec4 iPos;
@@ -88,6 +89,7 @@ export class PuffLayer {
         varying vec2 vUv;
         varying vec3 vAnim;
         varying vec4 vCol;
+        varying float vLit;
         void main() {
           float c = cos(iAnim.y), s = sin(iAnim.y);
           vec4 mv = viewMatrix * vec4(iPos.xyz, 1.0);
@@ -97,6 +99,7 @@ export class PuffLayer {
           vUv = vec2(position.x, -position.y) * 0.5 + 0.5;
           vAnim = vec3(iAnim.x, iAnim.z, iAnim.w);
           vCol = iCol;
+          vLit = 1.0 + ${FX.smokeLight.side.toFixed(3)} * dot(mat2(c, s, -s, c) * position.xy, vec2(${FX.smokeLight.from.map((v) => v.toFixed(3)).join(', ')}));
         }`,
       fragmentShader: /* glsl */ `
         uniform sampler2D uBlast;
@@ -108,6 +111,7 @@ export class PuffLayer {
         varying vec2 vUv;
         varying vec3 vAnim;
         varying vec4 vCol;
+        varying float vLit;
         vec4 frame(float f) {
           vec2 cell = vec2(mod(f, 8.0), floor(f / 8.0));
           vec2 uv = (cell + clamp(vUv, 0.01, 0.99)) / 8.0;
@@ -128,7 +132,7 @@ export class PuffLayer {
           else t = frame(floor(f + 0.5));
           float cover = t.a * vAnim.z;
           if (cover < 0.004) discard;
-          vec3 smoke = vCol.rgb * (uKey * t.r + uSky * t.b);
+          vec3 smoke = vCol.rgb * (uKey * t.r * max(vLit, 0.0) + uSky * t.b);
           // the outside of a fireball cools first: lit faces turn to soot while the folds still glow
           float h = t.g * vCol.a;
           if (vAnim.y < 0.5) h *= mix(1.22, 0.62, smoothstep(0.35, 0.95, t.r)) * mix(0.35, 1.0, smoothstep(0.15, 0.8, t.a));
