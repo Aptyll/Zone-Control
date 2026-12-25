@@ -1,4 +1,4 @@
-import { COMBAT, SIM_HZ, STRENGTH, STRUCT_ORDERS, STRUCT_STATS, UNIT_STATS, UT, statsOf } from '../config';
+import { COMBAT, RING_SPAWN, SIM_HZ, STRENGTH, STRUCT_ORDERS, STRUCT_STATS, UNIT_STATS, UT, statsOf, type UnitType } from '../config';
 import type { Game } from '../game';
 import type { Structure, Unit } from '../sim/entities';
 import type { World } from '../sim/world';
@@ -25,6 +25,29 @@ export function worth(w: World, a: Soldier, b: Soldier): number {
   return (power(a, b) / power(b, a)) ** STRENGTH.power;
 }
 
+/** How many of `b` fight as well as 10 of `a`. */
+const likeTen = (w: World, a: Soldier, b: Soldier): number => Math.max(1, Math.round(10 * worth(w, a, b)));
+
+/** From here on one kind clearly beats another, in how many of them 10 fight like. */
+const BEATS = 11;
+/** A kind of soldier, and how many of the weaker kind fight like 10 of the better one. */
+export interface Match { type: UnitType; n: number }
+
+/**
+ * Whom a kind of soldier beats and who beats it, one side as many as the other and with the same upgrades. It is not only about
+ * extra damage: Brutes have none against Troopers, and beat them more clearly than Raiders do.
+ */
+export function matchups(w: World, owner: number, type: UnitType): { good: Match[]; buildings: boolean; weak: Match[] } {
+  const others = RING_SPAWN.includes(type) ? RING_SPAWN.filter((t) => t !== type) : [];
+  const one = (t: UnitType): Soldier => ({ owner, type: t, elite: false });
+  return {
+    good: others.map((t) => ({ type: t, n: likeTen(w, one(type), one(t)) })).filter(({ n }) => n >= BEATS),
+    // Raiders switch to charges against buildings, and a deployed Howitzer is made for them
+    buildings: type === UT.Raider || type === UT.Howitzer || UNIT_STATS[type].bonusArmored > 0,
+    weak: others.map((t) => ({ type: t, n: likeTen(w, one(t), one(type)) })).filter(({ n }) => n >= BEATS),
+  };
+}
+
 /** The most common kind among these soldiers, or null. Builders and Howitzers do not count. */
 function usual(units: Iterable<Unit>): Soldier | null {
   const kinds = new Map<string, { one: Unit; n: number }>();
@@ -40,7 +63,7 @@ function usual(units: Iterable<Unit>): Soldier | null {
 
 /** How strong a soldier is next to one of the player's, in words. */
 function compare(w: World, them: Soldier, mine: Soldier): string {
-  const n = Math.max(1, Math.round(10 * worth(w, them, mine)));
+  const n = likeTen(w, them, mine);
   const yours = `your ${mine.elite ? 'elite ' : ''}${UNIT_STATS[mine.type].plural}`;
   return n === 10 ? `As strong as ${yours}` : `10 of them fight like ${n} of ${yours}`;
 }

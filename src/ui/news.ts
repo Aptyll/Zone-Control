@@ -45,7 +45,7 @@ export interface About {
 }
 
 /** Pictures of messages and of tips are this wide, in HUD pixels: at least as wide as their place in the style files. */
-const FACE = { news: 60, soldier: 106, building: 80 };
+const FACE = { news: 60, tip: 80 };
 /** Real seconds a message stays. Trouble in a place that the player has not looked at since is told for longer. */
 const STAY = { normal: 3.4, big: 4.7, trouble: 6.5, fade: 0.4 };
 /** More would hide the battlefield. */
@@ -279,5 +279,5 @@ export function drawTip(face: Face, label: string | undefined, html: string): No
     head.textContent = label;
     words.prepend(head);
   }
-  return [drawFace(face, 'picture' in face && showsSoldier(face.picture) ? FACE.soldier : FACE.building), words];
+  return [drawFace(face, FACE.tip), words];
 }

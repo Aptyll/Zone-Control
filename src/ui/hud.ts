@@ -425,7 +425,7 @@ export class Hud {
       if (tip) {
         for (const old of this.el.hint.querySelectorAll('.notice-face, p')) old.remove();
         this.el.hint.prepend(...drawTip(this.about(tip.about), tip.def.label, withKeys(tip.text)));
-        this.el.hint.classList.toggle('urgent', !!tip.def.urgent);
+        this.el.hint.classList.toggle('trouble', tip.trouble);
         this.g.audio?.click();
       }
     }

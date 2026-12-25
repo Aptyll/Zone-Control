@@ -4,7 +4,7 @@ import { ALT, buildKey } from '../settings/keys';
 import { TEAM_HUD } from '../render/palette';
 import type { SimEvent, Structure } from '../sim/entities';
 import type { World } from '../sim/world';
-import { FightWatch, type Culprit, type Loss } from './coach';
+import { FightWatch, affords, type Culprit, type Loss } from './coach';
 import type { IconName } from './icons';
 import { markRead, timesRead } from './learned';
 import type { PictureName } from './portraits';
@@ -52,6 +52,8 @@ export interface TipDef {
   basic?: boolean;
   /** Takes the place of a calmer tip. */
   urgent?: boolean;
+  /** Something went wrong: the block of its picture is red. */
+  trouble?: (c: TipCtx) => boolean;
   /** Can come back in the same match and in later ones. */
   repeats?: boolean;
   /** Small heading. */
@@ -73,8 +75,6 @@ const nearlyFull = (c: TipCtx) => c.w.players[c.me].supplyUsed >= c.w.players[c.
 const partnerPoorer = (c: TipCtx) => !c.did('gift') && minerals(c) >= TRADE.step && c.w.partners(c.me).some((p) => p.alive && p.minerals < minerals(c) - TRADE.step);
 const BUNKER = STRUCT_STATS[ST.Bunker].cost.toLocaleString('en-US');
 const owns = (c: TipCtx, type: StructType) => c.w.structures.some((s) => s.alive && s.owner === c.me && s.type === type);
-/** Has the money for this building, and everything else it needs. */
-const affords = (c: TipCtx, type: StructType) => minerals(c) >= STRUCT_STATS[type].cost && !c.w.requirementError(c.me, type);
 
 /** A visible knot of enemy soldiers that a nuke would hit, away from the player's own side. */
 function crowd(c: TipCtx): { x: number; y: number; color: string } | null {
@@ -116,11 +116,11 @@ const crystal = (c: TipCtx) => c.w.crystals.find((k) => c.w.fog.isVisible(c.me, 
 /** First match wins, so the order is the priority. */
 export const TIP_LIST: TipDef[] = [
   {
-    id: 'loss', about: (c) => c.loss?.by ?? { show: 'trooper' }, urgent: true, repeats: true, seconds: 14,
+    id: 'loss', about: (c) => c.loss?.by ?? { show: 'trooper' }, urgent: true, trouble: (c) => !c.loss?.fair, repeats: true, seconds: 14,
     ready: (c) => c.loss !== null, done: () => false, text: (c) => c.loss?.text ?? '',
   },
   {
-    id: 'attacked', about: { show: 'bunker' }, label: 'Your base is under attack', urgent: true, seconds: 12,
+    id: 'attacked', about: { show: 'bunker' }, label: 'Your base is under attack', urgent: true, trouble: () => true, seconds: 12,
     ready: (c) => c.just('attacked') && c.w.structures.some((s) => s.alive && s.owner === c.me && underFire(s, c.w.tick)), done: (c) => c.just('attack'),
     text: () => 'Press {bunkers} twice to look there, then {army}, {attack} and <b>click</b> them.',
   },
@@ -189,11 +189,11 @@ export const TIP_LIST: TipDef[] = [
     text: (c) => `Hold <kbd>${ALT}</kbd> and click an enemy bunker to call <b>${c.host.name(c.w.partners(c.me)[0].id)}</b> there.`,
   },
   {
-    id: 'stuck', about: { sign: 'repeat' }, seconds: 20, label: 'Try another plan',
+    id: 'stuck', about: { sign: 'repeat' }, seconds: 20,
     ready: (c) => c.losses >= COACH.stuckAfter && !attacking(c), done: () => false,
     text: (c) => (c.w.players[c.me].bunkerCount < 2
-      ? `Stay home and save <b>${BUNKER} minerals</b> for a second bunker.`
-      : 'Strike with a full army while they fight somebody else.'),
+      ? `<strong>Stay home and save ${BUNKER} minerals for a second bunker</strong> You lost one army after another. Two bunkers make twice as many.`
+      : '<strong>Strike while they fight somebody else</strong> You lost one army after another. Take a full one along.'),
   },
   {
     id: 'crystal', about: { sign: 'minerals' }, seconds: 25,
@@ -240,12 +240,12 @@ export const TIP_LIST: TipDef[] = [
   },
   {
     id: 'cache', about: { show: 'depot' }, seconds: 25, glow: '.res:has(#supply)',
-    ready: (c) => full(c) && !owns(c, ST.Depot) && affords(c, ST.Depot), still: nearlyFull, done: (c) => owns(c, ST.Depot),
+    ready: (c) => full(c) && !owns(c, ST.Depot) && affords(c.w, c.me, ST.Depot), still: nearlyFull, done: (c) => owns(c, ST.Depot),
     text: () => `A <b>Supply Cache</b> makes room for ${SUPPLY.perDepot} more soldiers: press {builder}, {${buildKey(ST.Depot)}} and click a spot at home.`,
   },
   {
     id: 'howitzer', about: { show: 'howitzer' }, seconds: 40,
-    ready: (c) => affords(c, ST.GunSite) && c.w.howitzerCount(c.me) === 0, still: (c) => affords(c, ST.GunSite), done: (c) => c.w.howitzerCount(c.me) > 0,
+    ready: (c) => affords(c.w, c.me, ST.GunSite) && c.w.howitzerCount(c.me) === 0, still: (c) => affords(c.w, c.me, ST.GunSite), done: (c) => c.w.howitzerCount(c.me) > 0,
     text: () => `A <b>Howitzer</b> wrecks bunkers from far away: press {builder}, {${buildKey(ST.GunSite)}} and click a spot behind your soldiers.`,
   },
   {
@@ -274,6 +274,7 @@ export interface ShownTip {
   def: TipDef;
   text: string;
   about: Subject;
+  trouble: boolean;
   /** The name under which its readings are counted, over all matches. */
   id: string;
   /** Real seconds until it was read. */
@@ -383,7 +384,7 @@ export class TipEngine {
       else this.used.delete((this.aside = def.id)); // it comes back
     }
     const text = next.text(c);
-    this.current = { def: next, text, about: typeof next.about === 'function' ? next.about(c) : next.about, id: `tip.${next.id}${next.id === 'loss' ? `.${c.loss!.why}` : ''}`, read: readingTime(text) };
+    this.current = { def: next, text, about: typeof next.about === 'function' ? next.about(c) : next.about, trouble: !!next.trouble?.(c), id: `tip.${next.id}${next.id === 'loss' ? `.${c.loss!.why}` : ''}`, read: readingTime(text) };
     this.shown = 0;
     this.followed = false;
     this.used.add(next.id);

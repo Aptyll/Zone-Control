@@ -341,7 +341,11 @@ describe('tips', () => {
 
   it('is short enough to be read in a fight', () => {
     const c = { w: make(), me: 0, host: { human: 0, name, selected: () => 0 }, did: () => false, just: () => false, loss: null, losses: 1 };
-    for (const d of TIP_LIST) expect(withKeys(d.text(c)).replace(/<[^>]+>/g, '').length, d.id).toBeLessThanOrEqual(d.label ? 60 : 105);
+    for (const d of TIP_LIST) {
+      const [first, line] = withKeys(d.text(c)).split('</strong>').map((t) => t.replace(/<[^>]+>/g, '').trim());
+      expect(first.length, d.id).toBeLessThanOrEqual(line ? 56 : d.label ? 60 : 105);
+      expect(line?.length ?? 0, d.id).toBeLessThanOrEqual(66);
+    }
   });
 
   it('shows the key to press now: the first after the last that has done its work', () => {
