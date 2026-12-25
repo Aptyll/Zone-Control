@@ -33,7 +33,7 @@ class Player {
     this.table.room.receive(this.link, JSON.stringify(m), this.table.now);
   }
   join(extra: Partial<ClientMessage & { t: 'join' }> = {}): this {
-    this.say({ t: 'join', v: '1', token: this.token, name: this.name, ...extra });
+    this.say({ t: 'join', v: '1', made: 1, token: this.token, name: this.name, ...extra });
     return this;
   }
   hear(m: ServerMessage): void {
@@ -123,7 +123,24 @@ describe('lobby', () => {
     expect(new Player(table, 'fifth').join().got.at(-1)).toEqual({ t: 'error', why: 'full' });
     people[0].say({ t: 'start' });
     expect(new Player(table, 'late').join().got.at(-1)).toEqual({ t: 'error', why: 'started' });
-    expect(new Player(table, 'old').join({ v: '0' }).got.at(-1)).toEqual({ t: 'error', why: 'version' });
+    expect(new Player(table, 'old').join({ v: '0' }).got.at(-1)).toEqual({ t: 'error', why: 'updated' });
+  });
+
+  it('moves a lobby to the newest version of the game, and everybody keeps their seat', () => {
+    const { table, people: [a, b] } = lobbyOf(2);
+    b.say({ t: 'seat', seat: 5 });
+    expect(new Player(table, 'old').join({ v: '0', made: 0 }).got.at(-1)).toEqual({ t: 'error', why: 'version' });
+    expect([a.closed, b.closed]).toEqual([false, false]);
+    const c = new Player(table, 'new').join({ v: '2', made: 2 });
+    for (const p of [a, b]) {
+      expect(p.got.at(-1)).toEqual({ t: 'error', why: 'version' });
+      expect(p.closed).toBe(true);
+    }
+    table.run(5);
+    const again = [a, b].map((p) => new Player(table, p.name, p.token).join({ v: '2', made: 2 }));
+    expect(c.lobby.players.map((p) => [p.name, p.seat, p.online])).toEqual([['P0', 0, true], ['P1', 5, true], ['new', 1, true]]);
+    again[0].say({ t: 'start' }); // still the host
+    expect(c.lobby.phase).toBe('match');
   });
 
   it('passes the host on when the host leaves', () => {

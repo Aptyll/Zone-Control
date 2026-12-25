@@ -2,16 +2,18 @@
 import { GAME_SPEED, SIM_HZ, type Difficulty, type Mode } from '../config';
 import type { SimEvent } from '../sim/entities';
 import type { Command } from '../sim/world';
-import { BUILD } from '../report';
 import { MatchSim } from './sim';
 import {
   ACK_MS, CHECK_TICKS, PROTOCOL, cleanCode, randomCode,
   type ChatTo, type ClientMessage, type LobbyState, type LogEntry, type MatchSetup, type Order, type ServerMessage,
 } from './protocol';
 
+declare const __MATCH_VERSION__: string;
+declare const __MADE_AT__: number;
 /** Address of the match server, set when the game is built. Empty: online play is not offered. */
 export const MATCH_SERVER: string = import.meta.env.VITE_MATCH_SERVER ?? '';
-export const version = `${PROTOCOL}.${BUILD}`;
+export const version = `${PROTOCOL}.${typeof __MATCH_VERSION__ === 'string' ? __MATCH_VERSION__ : 'dev'}`;
+const made = typeof __MADE_AT__ === 'number' ? __MADE_AT__ : 0;
 
 const TICKS_PER_SECOND = SIM_HZ * GAME_SPEED;
 /** Further behind than this, the match is played quickly and silently instead of a little faster. */
@@ -247,7 +249,7 @@ export class OnlineSession {
     s.onopen = () => {
       const have = this.match && !this.saidOver ? this.match.horizon : undefined;
       // only the very first connection may create the room, or a finished one would come back empty
-      this.send({ t: 'join', v: version, token: this.token, before: this.before, name: this.name, create: this.lobby ? undefined : this.create, have });
+      this.send({ t: 'join', v: version, made, token: this.token, before: this.before, name: this.name, create: this.lobby ? undefined : this.create, have });
     };
     s.onmessage = (e) => {
       if (this.socket !== s) return;
