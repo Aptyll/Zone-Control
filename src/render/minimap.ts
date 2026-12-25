@@ -1,4 +1,4 @@
-import { MAP, NUKE, SIM_HZ, ST, TILE, UT } from '../config';
+import { CRYSTALS, MAP, NUKE, SIM_HZ, ST, TILE, UT } from '../config';
 import { bayRect, tileIndex, tileRing } from '../sim/map';
 import type { Structure } from '../sim/entities';
 import type { World } from '../sim/world';
@@ -7,7 +7,7 @@ import type { SignalMark } from '../team/signals';
 import type { Camera } from './camera';
 import { FEEDBACK } from './feedback';
 import { GROUND, TEAM, TEAM_LIGHT, cornerColor, rgba } from './palette';
-import { drawSymbol } from './symbols';
+import { STAR, drawSymbol, tracePath } from './symbols';
 
 /** What the player whose map it is may see. */
 export interface MinimapView {
@@ -15,6 +15,7 @@ export interface MinimapView {
   /** 0 hidden, 1 visible, 2 remembered from an earlier look. */
   structVisible: (sid: number) => 0 | 1 | 2;
   unitVisible: (uid: number) => boolean;
+  groundVisible: (x: number, y: number) => boolean;
   fogCanvas: HTMLCanvasElement | null;
   nukes: Array<{ x: number; y: number }>;
   /** Of the selected bunkers only. */
@@ -43,13 +44,16 @@ const S = {
   hit: 0.15,
   /** The tile of a bunker of your side blinks this long after a hit. */
   alarm: { seconds: 2, color: '#ff4a4a', speed: 9 },
-  tower: { width: 15, height: 9 },
+  tower: { reach: 9.5, free: '#c3ccd6', shade: 'rgba(6, 8, 11, 0.34)' },
+  crystal: { size: 3.2, shine: 'rgba(255, 255, 255, 0.6)' },
   ping: { from: 24, to: 5, seconds: 0.6, count: 2, gap: 0.35 },
   frame: { corner: 8 },
 };
 
 /** Buildings, units and fog are redrawn this many times a second. A unit crosses one dot in about half a second. */
 const LIVE_HZ = 15;
+
+const DIAMOND = [[0, -1.25], [1, 0], [0, 1.25], [-1, 0]] as const;
 
 export class Minimap {
   readonly canvas: HTMLCanvasElement;
@@ -142,6 +146,7 @@ export class Minimap {
     }
     this.drawCorners(g, world);
     this.drawTower(g, world);
+    this.drawCrystals(g, world, view);
 
     const known: Array<[Structure, number]> = [];
     for (const s of world.structures) {
@@ -191,27 +196,43 @@ export class Minimap {
     }
   }
 
-  /** The watchtower in the middle: an eye in the color of whoever holds it. */
+  /** The watchtower in the middle: the star from its roof, in the color of whoever holds it. */
   private drawTower(g: CanvasRenderingContext2D, world: World): void {
     const holder = world.watchtowerController();
     const d = this.dpr;
     const c = (MAP.size / 2) * this.k;
-    const w = (S.tower.width / 2) * d;
-    const h = S.tower.height * d;
-    g.fillStyle = S.outline;
-    g.strokeStyle = holder < 0 ? '#aeb8c4' : TEAM[holder];
-    g.lineWidth = 1.5 * d;
-    g.beginPath();
-    g.moveTo(c - w, c);
-    g.quadraticCurveTo(c, c - h, c + w, c);
-    g.quadraticCurveTo(c, c + h, c - w, c);
-    g.closePath();
-    g.fill();
+    const r = S.tower.reach * d;
+    tracePath(g, STAR, c, c, r);
+    g.lineJoin = 'round';
+    g.lineWidth = 3 * d;
+    g.strokeStyle = S.outline;
     g.stroke();
-    g.fillStyle = g.strokeStyle;
-    g.beginPath();
-    g.arc(c, c, 2 * d, 0, Math.PI * 2);
+    g.fillStyle = holder < 0 ? S.tower.free : TEAM[holder];
     g.fill();
+    // the dark side of every point
+    g.fillStyle = S.tower.shade;
+    for (let i = 0; i < STAR.length; i += 2) {
+      tracePath(g, [[0, 0], STAR[i], STAR[i + 1]], c, c, r);
+      g.fill();
+    }
+  }
+
+  /** Crystals that lie where your side can see the ground: small diamonds, so nobody takes them for soldiers. */
+  private drawCrystals(g: CanvasRenderingContext2D, world: World, view: MinimapView): void {
+    const { k, dpr: d } = this;
+    for (const c of world.crystals) {
+      if (!view.groundVisible(c.x, c.y)) continue;
+      tracePath(g, DIAMOND, c.x * k, c.y * k, (S.crystal.size + 1.2) * d);
+      g.fillStyle = S.outline;
+      g.fill();
+      tracePath(g, DIAMOND, c.x * k, c.y * k, S.crystal.size * d);
+      g.fillStyle = CRYSTALS[c.kind].color;
+      g.fill();
+      // the lit side
+      tracePath(g, [DIAMOND[0], [0, 0], DIAMOND[3]], c.x * k, c.y * k, S.crystal.size * d);
+      g.fillStyle = S.crystal.shine;
+      g.fill();
+    }
   }
 
   /** All dark edges first, so an army becomes one shape with a clear outline. Your own soldiers come last, on top. */
