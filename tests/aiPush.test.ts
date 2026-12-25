@@ -171,7 +171,7 @@ describe('whom everybody goes for', () => {
 describe('the count of enemy armies', () => {
   const look = (scout: Scout, w: World, bunkers: Structure[] = []) => scout.look(w, w.units.filter((u) => u.alive && u.owner !== 0 && w.unitVisibleTo(0, u)), bunkers, () => 1);
 
-  it('is what a player has seen, plus what an enemy can have made since, minus who died in sight', () => {
+  it('is what a player has seen, minus who died in sight', () => {
     const w = field();
     const scout = new Scout();
     const home = w.structures.find((s) => s.owner === 2 && s.type === ST.Bunker)!;
@@ -187,17 +187,39 @@ describe('the count of enemy armies', () => {
     expect(count()).toBeLessThan(22);
     for (const u of seen.slice(0, 12)) if (u.alive) w.killUnit(u, 0);
     look(scout, w);
-    const after = count();
-    expect(after).toBeGreaterThanOrEqual(alive(seen).length);
-    expect(after).toBeLessThan(alive(seen).length + 3);
-    // out of sight for a minute: one bunker for each player of the team
-    w.tick += 60 * SIM_HZ;
-    for (const u of alive(seen)) u.x = u.y = 190;
-    scout.look(w, [], [], () => 1);
-    expect(count()).toBeCloseTo(after + (2 * 60) / SPAWN.every, 0);
-    w.tick += 600 * SIM_HZ;
-    scout.look(w, [], [], () => 1);
-    expect(count()).toBe(2 * (SUPPLY.base + SUPPLY.perBunker));
+    expect(count()).toBeGreaterThanOrEqual(alive(seen).length);
+    expect(count()).toBeLessThan(alive(seen).length + 3);
+  });
+
+  it('goes to the usual size of such an army while nobody sees it', () => {
+    const w = field();
+    const scout = new Scout();
+    const [home] = w.structures.filter((s) => s.owner === 2 && s.type === ST.Bunker);
+    const usual = (bunkers: number) => (AI_SCOUT.usual * (SUPPLY.base + SUPPLY.perBunker * bunkers) * bunkers) / (bunkers + 1);
+    const after = (seconds: number, ...bunkers: Structure[]) => {
+      w.tick += seconds * SIM_HZ;
+      scout.look(w, [], bunkers, () => 1);
+      return scout.expected(w, 1, [], home.x, home.y);
+    };
+    after(0);
+    expect(after(20)).toBeCloseTo((2 * 20) / SPAWN.every, 0); // one bunker for each of the two players
+    expect(after(600)).toBeCloseTo(2 * usual(1), 0);
+    expect(after(600, home, home, home)).toBeCloseTo(usual(3) + usual(1), 0);
+    // a big army that it saw is not forgotten at once
+    squad(w, 0, 2, C, C + 20);
+    const seen = squad(w, 2, 60, C, C + 12);
+    for (let i = 0; i < 4; i++) w.step();
+    look(scout, w);
+    const big = after(0);
+    expect(big).toBeGreaterThan(2 * usual(1) + 10);
+    for (const u of seen) u.x = u.y = 190;
+    expect(after(10)).toBeGreaterThan(big - 6);
+    expect(after(600)).toBeCloseTo(2 * usual(1), 0);
+    // the scoreboard tells who is stronger than that
+    for (const p of w.players) p.stats.score = p.team === 1 ? 20000 : 5000;
+    expect(after(600)).toBeGreaterThan(2 * usual(1) * 1.3);
+    for (const p of w.players) p.stats.score = p.team === 1 ? 2000 : 9000;
+    expect(after(600)).toBeLessThan(2 * usual(1) * 0.7);
   });
 
   it('leaves out soldiers it sees too far away to come back in time', () => {

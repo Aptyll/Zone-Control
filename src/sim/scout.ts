@@ -7,14 +7,12 @@ import type { World } from './world';
 interface Army {
   size: number;
   worth: number;
-  /** The bunkers that make its soldiers, and how many it can have with them. */
-  homes: number;
-  most: number;
 }
 
 /**
- * Keeps count of the enemy armies like a person does: those it can see, plus as many as an enemy can have made since, minus
- * those it saw die. It never looks at anything out of its player's sight.
+ * Keeps count of the enemy armies like a person does: those it can see, minus those it saw die. Out of sight, an army grows or shrinks to the usual size for a player
+ * with so many bunkers on a team with such a score, as fast as those bunkers make soldiers. It never looks at anything out of its player's sight; the scores are
+ * on the scoreboard.
  */
 export class Scout {
   /** By player. */
@@ -36,12 +34,18 @@ export class Scout {
       seen[u.owner].size++;
       seen[u.owner].worth += worth(u);
     }
+    const score = (team = -1) => {
+      const of = w.players.filter((p) => p.alive && (team < 0 || p.team === team));
+      return AI_SCOUT.scoreFrom + of.reduce((n, p) => n + p.stats.score, 0) / Math.max(1, of.length);
+    };
+    const average = score();
     for (const p of w.players) {
-      const army = (this.armies[p.id] ??= { size: 0, worth: 1, homes: 1, most: 0 });
+      const army = (this.armies[p.id] ??= { size: 0, worth: 1 });
       const now = seen[p.id];
-      army.homes = Math.max(1, bunkers.reduce((n, b) => n + (b.owner === p.id ? 1 : 0), 0));
-      army.most = SUPPLY.base + SUPPLY.perBunker * army.homes;
-      army.size = p.alive ? Math.max(now.size, Math.min(army.most, Math.max(0, army.size) + (army.homes * seconds) / SPAWN.every)) : 0;
+      const homes = Math.max(1, bunkers.reduce((n, b) => n + (b.owner === p.id ? 1 : 0), 0));
+      const usual = AI_SCOUT.usual * (SUPPLY.base + SUPPLY.perBunker * homes) * (homes / (homes + 1)) * Math.sqrt(score(p.team) / average);
+      const made = (homes * seconds) / SPAWN.every;
+      army.size = p.alive ? Math.max(now.size, army.size < usual ? Math.min(usual, Math.max(0, army.size) + made) : Math.max(usual, army.size - made)) : 0;
       if (now.size >= AI_SCOUT.sample) army.worth = now.worth / now.size;
     }
   }
@@ -53,8 +57,7 @@ export class Scout {
       if (p.team !== team || !p.alive) continue;
       let away = 0;
       for (const u of enemies) if (u.owner === p.id && u.type !== UT.Builder && hypot(u.x - x, u.y - y) > AI_SCOUT.home) away++;
-      const { size, worth, most, homes } = this.armies[p.id];
-      sum += Math.max(0, Math.min(Math.max(most, size), size + (homes * AI_SCOUT.lead) / SPAWN.every) - away) * worth;
+      sum += Math.max(0, this.armies[p.id].size - away) * this.armies[p.id].worth;
     }
     return sum;
   }

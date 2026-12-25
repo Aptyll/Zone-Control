@@ -626,7 +626,8 @@ export const AI_SCOUT = {
   sample: 8, // learns what a soldier of an enemy is worth when it sees this many
   home: 75, // soldiers seen farther than this from a bunker do not come back in time to defend it
   person: 0.5, // how much of a person's army it counts on
-  lead: 0, // adds the soldiers that an enemy makes in this many seconds, until the army is there
+  usual: 1.3, // how full an army out of sight usually is: this share of its supply limit, times 1/2, 2/3, 3/4... with 1, 2, 3... bunkers...
+  scoreFrom: 1000, // ...and more on a team with a high score, by the root of its ratio to the average, once the scores are far above this
   passing: 0.6, // how much soldiers of other teams count that stand at the target or on the way there
   odds: 1, // goes for a bunker when its team is this many times as strong as the soldiers it expects there...
   oddsLess: 0.02, // ...and this much less with every minute, so that a match ends...
