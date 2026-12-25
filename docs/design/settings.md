@@ -38,6 +38,14 @@ Every key and what it does is listed in `src/settings/keys.ts`, with the origina
 - Esc and the F keys are fixed.
 - Digits work on keyboards that need Shift for them (French), and on keyboards without Latin letters keys go by position (Russian, Greek, Hebrew). These are covered by unit tests, not tried on real keyboards.
 
+## Player colors
+
+`colors` and `names` in `MODES` (`src/config.ts`). In team matches **two partners always look more like each other than like any enemy**, in both sets below. So four colors tell the teams apart: blue, red, yellow, green. The first player of each team has the same color as in free for all.
+
+Until 2026-12-25 only the hues said so: Amber and Olive, who are enemies, looked more alike (11.6 on the scale below) than Crimson and Rose, who are partners (15.6), and Copper looked like Crimson. Now partners are 10.8 to 15.3 apart and enemies at least 17.8. The four partner shades came from a search, then from looking at eight armies side by side at three distances.
+
+You and your partner are 15.1 apart, because telling your own soldiers from your partner's matters more than for any other pair.
+
 ## Color-blind friendly player colors
 
 `safeColors` and `safeNames` in `MODES` (`src/config.ts`). One set for all three kinds of color blindness, found by a search for the largest smallest difference between players of different teams, as seen by each kind. Names follow the colors, so a message never calls a yellow player Jade.
@@ -46,10 +54,10 @@ Closest two players of different teams (OKLab distance x 100, higher is easier t
 
 | Seen with | Standard, teams | Friendly, teams | Standard, free for all | Friendly, free for all |
 | --- | --- | --- | --- | --- |
-| Full color vision | 11.6 | 22.4 | 21.0 | 25.9 |
-| Protanopia | 4.2 | 17.4 | 12.7 | 22.5 |
-| Deuteranopia | 2.4 | 17.6 | 8.5 | 24.9 |
-| Tritanopia | 2.3 | 17.4 | 14.1 | 19.8 |
+| Full color vision | 17.8 | 22.4 | 21.0 | 25.9 |
+| Protanopia | 4.8 | 17.4 | 12.7 | 22.5 |
+| Deuteranopia | 3.5 | 17.6 | 8.5 | 24.9 |
+| Tritanopia | 4.1 | 17.4 | 14.1 | 19.8 |
 
 `tests/settings.test.ts` keeps this true. It is a simulation: no color-blind player has tried it yet.
 

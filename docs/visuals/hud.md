@@ -39,8 +39,8 @@ The partner's line (`src/team/line.ts`) sits at the top left, where the original
 | Line | When (`ACTIVITY` in `src/team/activity.ts`) |
 | --- | --- |
 | **Bunker under attack**, in red | Several enemies shoot at one of their bunkers. Shows at once, before everything else |
-| Attacking Olive | A good part of their army goes to an enemy bunker or fights there |
-| Fighting Olive | They fight somewhere else |
+| Attacking Fern | A good part of their army goes to an enemy bunker or fights there |
+| Fighting Fern | They fight somewhere else |
 | Coming to you | They are on the way to where you signalled, or to a bunker of yours under fire |
 | Send 250 | Below the line, from 8:00 on, while you have the minerals |
 
