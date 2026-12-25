@@ -30,7 +30,7 @@ Built in `src/menu/` ([menus.md](menus.md)).
 - **Only one big button.** On a first visit it is "Start tutorial", alone with a sentence about it and a quiet "Skip it and choose a match". Afterwards it is "Play". Until the tutorial is done once, a line under Play still offers it. (Whether to force the tutorial is still D30.)
 - The two modes are drawn as small boards with every player's place on them, so who fights whom is clear before reading.
 - Easy is selected on the first visit. After that the last choice is remembered.
-- "How to play" is always in the top bar: the tutorial, three pictures of the idea (your bunker makes soldiers for free, kills pay minerals, destroy every enemy bunker to win), the strip from the edge of the map to the center with the floor symbols, and every control.
+- "How to play" is always in the top bar: the tutorial, three pictures of the idea (your bunker makes soldiers for free, kills pay minerals, destroy every enemy bunker to win), the strip from the edge of the map to the center with the floor symbols, and every control on a picture of the player's own keyboard and mouse.
 - "Show tips during a match" is on by default. The switch is there and in the settings, and every tip carries a "Turn off tips" link.
 
 ## In-match help
