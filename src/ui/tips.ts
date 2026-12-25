@@ -21,7 +21,7 @@ export interface TipCtx {
   just(name: string): boolean;
   /** Why the last fight was lost, or null. */
   readonly loss: string | null;
-  /** Lost fights explained in this match. */
+  /** Armies lost in a row without an enemy bunker falling. */
   readonly losses: number;
 }
 
@@ -108,6 +108,11 @@ export const TIP_LIST: TipDef[] = [
     text: () => 'The enemies start in the <b>other three corners</b>, flashing on the map at the bottom left. Destroy all their bunkers to win.',
   },
   {
+    id: 'gather', seconds: 20, glow: '#supply',
+    ready: (c) => c.did('attack') && army(c) < c.w.players[c.me].supplyCap * TIPS.gatherBelow, done: (c) => army(c) >= c.w.players[c.me].supplyCap * TIPS.gatherBelow,
+    text: (c) => `Half an army dies fast. Yours grows to <b>${c.w.players[c.me].supplyCap}</b> for free in about a minute, so wait for it before you attack a bunker.`,
+  },
+  {
     id: 'nuke', seconds: 20,
     ready: (c) => c.w.time >= TIPS.nukeFrom && c.w.players[c.me].nukes > 0 && !!crowd(c), done: (c) => c.did('nuke'), glow: '[data-tab="3"], #cmdcard[data-view="builder"] [data-key="N"]',
     pings: (c) => { const k = crowd(c); return k ? [{ ...k, color: '#ff4a5a' }] : []; },
@@ -121,14 +126,15 @@ export const TIP_LIST: TipDef[] = [
   {
     id: 'partner', seconds: 14,
     ready: (c) => c.w.partners(c.me).length > 0 && c.w.time >= TIPS.partnerAt, done: () => false, glow: '.team.own',
-    text: (c) => `<b>${c.host.name(c.w.partners(c.me)[0].id)}</b> is your partner. You see the same things and win together. Attack a bunker, and your partner's army joins you.`,
+    text: (c) => `<b>${c.host.name(c.w.partners(c.me)[0].id)}</b> is your partner. You see the same things and win together. Attack where your partner's army is, and you are twice as strong.`,
   },
   {
     id: 'stuck', seconds: 20, label: 'Try another plan',
     ready: (c) => c.losses >= COACH.stuckAfter, done: () => false,
     text: (c) => (c.w.players[c.me].bunkerCount < 2
-      ? `The same attack will not get better. Keep everyone home for a minute and save <b>${BUNKER} minerals</b>: a second bunker makes a bigger army.`
-      : 'The same attack will not get better. Buy a few levels of <b>Weapons and Armor</b> first ({upgrades}), or pick the team with the fewest bunkers in the scoreboard.'),
+      ? `The same attack will not get better. Keep everyone home and save <b>${BUNKER} minerals</b> for a second bunker, so a bigger army.`
+      : 'The same attack will not get better. Wait until your army is full, then strike while that team is busy with somebody else.')
+      + (c.w.partners(c.me).some((p) => p.alive) ? ' Go when your partner goes.' : ''),
   },
   {
     id: 'crystal', seconds: 25,
@@ -192,7 +198,6 @@ export class TipEngine {
   private learned: Set<string>;
   private fights: FightWatch;
   private loss: string | null = null;
-  private losses = 0;
 
   constructor(private host: TipHost, private skipBasics = false, private list = TIP_LIST) {
     this.learned = load();
@@ -225,7 +230,6 @@ export class TipEngine {
     const why = this.fights.update(w);
     if (why) {
       this.loss = why;
-      this.losses++;
     }
     const c = this.ctx(w);
     if (this.current) {
@@ -279,7 +283,7 @@ export class TipEngine {
   }
 
   private ctx(w: World): TipCtx {
-    return { w, me: this.host.human, host: this.host, did: (n) => this.acted.has(n), just: (n) => this.fresh.has(n), loss: this.loss, losses: this.losses };
+    return { w, me: this.host.human, host: this.host, did: (n) => this.acted.has(n), just: (n) => this.fresh.has(n), loss: this.loss, losses: this.fights.setbacks };
   }
 }
 
