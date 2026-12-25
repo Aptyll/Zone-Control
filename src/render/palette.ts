@@ -77,6 +77,8 @@ export function calm(hex: string, gray = 0.35, light = 0.9): string {
 export const TEAM: string[] = [];
 /** The same for everything in the HUD. */
 export const TEAM_HUD: string[] = [];
+/** And for words there. Thin letters need more of the color than a surface, or You and your partner look the same. */
+export const TEAM_INK: string[] = [];
 export const TEAM_DARK: string[] = [];
 export const TEAM_LIGHT: string[] = [];
 
@@ -98,6 +100,7 @@ export function setPalette(mode: Mode, inCorner: readonly number[] = [0, 1, 2, 3
   const fill = (list: string[], f: (c: string) => string) => list.splice(0, list.length, ...colors.map(f));
   fill(TEAM, (c) => c);
   fill(TEAM_HUD, (c) => calm(c));
+  fill(TEAM_INK, (c) => shade(calm(c, 0.2, 0.95), 1.15));
   fill(TEAM_DARK, (c) => shade(c, 0.35));
   fill(TEAM_LIGHT, (c) => shade(c, 1.45));
 }

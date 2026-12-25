@@ -2,7 +2,7 @@ import { COMBAT_TYPES, RING_NAMES, RING_SPAWN, SENSOR, SHIELD, SIEGE, SIM_HZ, ST
 import { soldierPicture, wornBy } from '../collection/look';
 import type { Game } from '../game';
 import type { Marker, Spot } from '../render/feedback';
-import { TEAM_HUD as TEAM, healthColor } from '../render/palette';
+import { TEAM_HUD as TEAM, TEAM_INK, healthColor } from '../render/palette';
 import { sharpness } from '../settings/uiScale';
 import { Order, type Structure, type Unit } from '../sim/entities';
 import { doing, jobOf, looks, purpose, shortName, supplyOf, timeLeft, workOf, type Work } from './doing';
@@ -162,6 +162,7 @@ export class SelectionPanel {
     // somebody else's: in their color, with an edge around it, so nobody takes it for their own selection
     this.root.classList.toggle('other', !!looked);
     this.root.style.setProperty('--you', looked ? TEAM[looked.owner] : '');
+    this.root.style.setProperty('--ink', looked ? TEAM_INK[looked.owner] : '');
     if (looked) {
       if ('look' in looked) this.building(looked);
       else this.unit(looked);

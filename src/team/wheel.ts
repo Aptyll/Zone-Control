@@ -1,6 +1,6 @@
 import { uiScale } from '../settings/uiScale';
 import type { SignalKind } from '../sim/entities';
-import { SIGNAL_ICONS } from './draw';
+import { SIGNAL_ICONS, SIGNAL_STYLE } from './draw';
 import { SIGNAL_WORDS } from './signals';
 
 /** Directions as in StarCraft II: up attacks, left defends, right is on the way, down pulls back. */
@@ -12,6 +12,14 @@ const OPENS = 160;
 
 export const signalIcon = (kind: SignalKind): string =>
   `<svg class="signal-icon${SIGNAL_ICONS[kind].solid ? ' solid' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${SIGNAL_ICONS[kind].d}"/></svg>`;
+
+/** The pin that a signal is on the battlefield, for the buttons that put one there. Sizes are half widths of its roof. */
+export function signalPin(kind: SignalKind): string {
+  const { tip, tipSpread } = SIGNAL_STYLE;
+  const [x, y] = [Math.sin(tipSpread), Math.cos(tipSpread)].map((v) => v.toFixed(2));
+  return `<svg class="signal-pin" viewBox="-1.05 -1.05 2.1 2.85" aria-hidden="true"><path d="M-.41 -1H.41L1 -.41V.41L.41 1H-.41L-1 .41V-.41zM${x} ${y}L0 ${tip}L-${x} ${y}z"/>
+    <path transform="scale(.0625) translate(-12 -12)" d="${SIGNAL_ICONS[kind].d}"/></svg>`;
+}
 
 /**
  * Four choices around the mouse while Alt and the left button are held. Dragging picks one, and letting go gives it.

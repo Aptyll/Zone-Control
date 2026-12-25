@@ -3,7 +3,7 @@ import { SIM_HZ } from '../config';
 import type { Game } from '../game';
 import { underFire } from '../input/groups';
 import { momentMark } from '../profile/graph';
-import { TEAM_HUD as TEAM } from '../render/palette';
+import { TEAM_HUD as TEAM, TEAM_INK } from '../render/palette';
 import { keyFor, keyLabel } from '../settings/keys';
 import type { World } from '../sim/world';
 import { Follower } from '../team/watch';
@@ -167,7 +167,7 @@ export class ReplayBar {
     const head = COLUMNS.map((c) => `<th class="${c.gap ? 'gap' : ''}" data-tip="${c.tip}">${c.icon}</th>`).join('');
     const teams = [...new Set(w.players.map((p) => p.team))];
     this.table.innerHTML = `<table><thead><tr data-eye="${EVERYONE}" data-tip="See the whole board"><td>${icon('eye')}<span>Everything</span></td>${head}</tr></thead>
-      ${teams.map((t) => `<tbody>${w.players.filter((p) => p.team === t).map((p) => `<tr data-eye="${p.id}" style="--c:${TEAM[p.id]}" data-tip="See only what ${escapeHtml(this.name(p.id))} saw">
+      ${teams.map((t) => `<tbody>${w.players.filter((p) => p.team === t).map((p) => `<tr data-eye="${p.id}" style="--c:${TEAM_INK[p.id]}" data-tip="See only what ${escapeHtml(this.name(p.id))} saw">
         <td>${icon('eye')}<span>${escapeHtml(this.name(p.id))}</span></td>${COLUMNS.map((c) => `<td data-col="${c.id}" class="${c.gap ? 'gap' : ''}"></td>`).join('')}</tr>`).join('')}</tbody>`).join('')}</table>`;
     this.watchFights(true);
   }

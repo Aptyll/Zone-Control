@@ -1,5 +1,5 @@
 import type { Game } from '../game';
-import { TEAM_HUD as TEAM } from '../render/palette';
+import { TEAM_INK as TEAM } from '../render/palette';
 import type { SignalKind } from '../sim/entities';
 import { icon, type IconName } from '../ui/icons';
 import { escapeHtml } from '../ui/format';

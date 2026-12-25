@@ -1,7 +1,7 @@
 import { CONTROLS, CRYSTALS, MAP, NUKE, RING_NAMES, RING_SPAWN, ST, STRUCT_STATS, TILE, TIPS, UNIT_STATS, WATCHTOWER } from '../config';
 import type { Game } from '../game';
 import { structureAt, unitAt } from '../input/pick';
-import { TEAM_HUD as TEAM } from '../render/palette';
+import { TEAM_INK as TEAM } from '../render/palette';
 import { kbd } from '../settings/keys';
 import type { Structure, Unit } from '../sim/entities';
 import { bayAt, ringAt } from '../sim/map';

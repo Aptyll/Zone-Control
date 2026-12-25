@@ -35,7 +35,7 @@ const S = {
   edge: 'rgba(255, 255, 255, 0.075)',
   symbol: { size: 13, color: 'rgba(220, 231, 244, 0.17)' },
   /** The players' colors here: calmer than on the board, and lighter, so that any two of them are as easy to tell apart. */
-  player: { gray: 0.3, light: 1.05 },
+  player: { gray: 0.34, light: 1.03 },
   /** The frame around the four tiles in the middle. */
   middle: 'rgba(196, 212, 232, 0.3)',
   /** The corners, where the upgrades are: a dark floor with a cut corner, thin lines and the sign of the upgrades. */
@@ -47,15 +47,15 @@ const S = {
   bunker: { size: 5, lit: 1.22, dark: 0.68, ring: 1.6 }, // half its width, its light and dark side, and the line of one under construction
   building: { min: 2, max: 3.4 },
   /** Half the width of a soldier and of a Howitzer, and the dark edge around an army. */
-  unit: 1.55,
+  unit: 1.25,
   gun: 2.5,
-  rim: 0.95,
+  rim: 0.8,
   outline: '#07090c',
   /** A soldier flashes this long after a hit, so fights sparkle. */
   hit: { seconds: 0.12, color: 'rgba(255, 255, 255, 0.75)' },
   /** The tile of a bunker of your side is red and pulses this long after a hit. */
   alarm: { seconds: 2, color: DANGER, speed: 9, line: 2, fill: 0.7 },
-  tower: { reach: 9.5, free: '#c3ccd6', shade: 'rgba(6, 8, 11, 0.34)' },
+  tower: { reach: 8.5, edge: 1, free: '#c3ccd6', shade: 'rgba(6, 8, 11, 0.34)' },
   crystal: { size: 3.2, shine: 'rgba(255, 255, 255, 0.6)' },
   ping: { from: 24, to: 5, seconds: 0.6, count: 2, gap: 0.35 },
   frame: { line: 'rgba(255, 255, 255, 0.92)', shade: 'rgba(0, 0, 0, 0.5)', inside: 'rgba(255, 255, 255, 0.05)', cut: 3 },
@@ -176,7 +176,6 @@ export class Minimap {
       g.globalAlpha = 1;
     }
     this.drawCorners(g, world);
-    this.drawTower(g, world);
     this.drawCrystals(g, world, view);
 
     const known: Array<[Structure, number]> = [];
@@ -193,8 +192,9 @@ export class Minimap {
     }
     for (const [s, strength] of known) if (s.type !== ST.Bunker) this.drawBuilding(g, s, strength);
     this.drawUnits(g, world, view);
-    // on top, because they decide who wins
+    // on top, because they decide who wins. The watchtower has soldiers around it for most of a match
     for (const [s, strength] of known) if (s.type === ST.Bunker) this.drawBuilding(g, s, strength);
+    this.drawTower(g, world);
   }
 
   /** A roof with the light from the upper left, or only its edge while it is under construction. */
@@ -273,7 +273,7 @@ export class Minimap {
     const r = S.tower.reach * d;
     tracePath(g, STAR, c, c, r);
     g.lineJoin = 'round';
-    g.lineWidth = 3 * d;
+    g.lineWidth = 2 * S.tower.edge * d;
     g.strokeStyle = S.outline;
     g.stroke();
     g.fillStyle = holder < 0 ? S.tower.free : this.colors[holder];
