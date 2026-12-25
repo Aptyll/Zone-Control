@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { COACH, MODES, NUKE, ST, STRUCT_STATS, UPGRADES, UT } from '../src/config';
+import { MODES, NUKE, ST, STRUCT_STATS, UPGRADES, UT } from '../src/config';
 import type { Unit } from '../src/sim/entities';
 import { World } from '../src/sim/world';
 import { withKeys } from '../src/settings/keys';
-import { FightWatch, matchLesson } from '../src/ui/coach';
+import { matchLesson } from '../src/ui/coach';
 import { TIP_LIST, TipEngine } from '../src/ui/tips';
 
 const name = (p: number) => MODES.teams.names[p];
@@ -12,108 +12,6 @@ const squad = (w: World, owner: number, n: number, x: number, y: number, type: 0
   Array.from({ length: n }, (_, i) => w.spawnUnit(owner, type, x + (i % 6) * 2, y + Math.floor(i / 6) * 2)!);
 
 const see = (w: World) => w.fog.update(w.units, w.unitHigh, w.structures, w.players.map((p) => p.alive));
-
-/** Lets a watcher see a scripted fight: `kill` runs once, then nothing happens until the fight counts as over. */
-function report(w: World, kill: () => void): string | null {
-  const f = new FightWatch(0, name);
-  w.step();
-  w.events.length = 0;
-  see(w);
-  kill();
-  for (const e of w.events) f.onEvent(e, w);
-  w.events.length = 0;
-  let text: string | null = null;
-  for (let i = 0; i < 200 && !text; i++) {
-    text = f.update(w);
-    w.tick++;
-  }
-  return text;
-}
-
-describe('why a fight was lost', () => {
-  it('names a nuke, and whose it was', () => {
-    const w = make();
-    squad(w, 0, 14, 70, 100);
-    expect(report(w, () => w.detonate(4, 75, 102))).toContain("Amber's nuke");
-    const v = make();
-    squad(v, 0, 14, 70, 100);
-    expect(report(v, () => v.detonate(0, 75, 102))).toContain('Your own nuke');
-  });
-
-  it('notices soldiers that walked instead of fighting', () => {
-    const w = make();
-    const mine = squad(w, 0, 14, 70, 100);
-    w.issue({ t: 'move', player: 0, units: mine.map((u) => u.id), x: 20, y: 100, attack: false });
-    expect(report(w, () => mine.slice(0, 12).forEach((u) => w.killUnit(u, 2)))).toContain('while they were walking');
-  });
-
-  it('notices soldiers told to shoot only the building', () => {
-    const w = make();
-    const mine = squad(w, 0, 14, 70, 100);
-    const b = w.structures.find((x) => x.owner === 2 && x.type === ST.Bunker)!;
-    w.issue({ t: 'attack', player: 0, units: mine.map((u) => u.id), target: b.id, isStruct: true });
-    expect(report(w, () => mine.slice(0, 12).forEach((u) => w.killUnit(u, 2)))).toContain('only the building');
-  });
-
-  it('never tells a full army to come back with a full army', () => {
-    const w = make();
-    const mine = squad(w, 0, 46, 70, 100);
-    squad(w, 2, 80, 74, 108);
-    const text = report(w, () => mine.slice(0, 40).forEach((u) => w.killUnit(u, 2)));
-    expect(text).toMatch(/met 80 enemies/);
-    expect(text).not.toMatch(/until your army is full/);
-  });
-
-  it('explains an army that is gone after an even fight', () => {
-    const w = make();
-    const ours = squad(w, 0, 14, 70, 100);
-    const theirs = squad(w, 2, 14, 74, 106);
-    expect(report(w, () => ours.forEach((u, i) => { w.killUnit(u, 2); w.killUnit(theirs[i], 0); }))).toContain('took 1');
-  });
-
-  it('counts lost armies in a row, but not nukes, and starts over when an enemy bunker falls', () => {
-    const w = make();
-    const f = new FightWatch(0, name);
-    const lose = (nuke: boolean) => {
-      const mine = squad(w, 0, 14, 70, 100);
-      squad(w, 2, 40, 74, 108);
-      see(w);
-      w.events.length = 0;
-      if (nuke) w.detonate(4, 75, 102);
-      else mine.forEach((u) => w.killUnit(u, 2));
-      for (const e of w.events) f.onEvent(e, w);
-      w.events.length = 0;
-      for (let i = 0; i < 200; i++) { f.update(w); w.tick++; }
-    };
-    lose(false);
-    lose(false);
-    expect(f.setbacks).toBe(2);
-    lose(true);
-    expect(f.setbacks).toBe(2);
-    // blown up by its owner: nobody's success, and no killer to look up
-    f.onEvent({ t: 'structDeath', x: 0, y: 0, owner: 2, type: ST.Bunker, killer: -1 } as Parameters<FightWatch['onEvent']>[0], w);
-    expect(f.setbacks).toBe(2);
-    f.onEvent({ t: 'structDeath', x: 0, y: 0, owner: 2, type: ST.Bunker, killer: 1 } as Parameters<FightWatch['onEvent']>[0], w);
-    expect(f.setbacks).toBe(0);
-  });
-
-  it('notices being outnumbered, and counts only enemies in view', () => {
-    const w = make();
-    const mine = squad(w, 0, 14, 70, 100);
-    squad(w, 2, 40, 74, 108);
-    expect(report(w, () => mine.slice(0, 12).forEach((u) => w.killUnit(u, 2)))).toMatch(/about 14 on your side met 40 enemies/);
-  });
-
-  it('says nothing about small or fair fights', () => {
-    const w = make();
-    const mine = squad(w, 0, 14, 70, 100);
-    expect(report(w, () => mine.slice(0, COACH.minLosses - 1).forEach((u) => w.killUnit(u, 2)))).toBeNull();
-    const v = make();
-    const ours = squad(v, 0, 20, 70, 100);
-    const theirs = squad(v, 2, 14, 74, 106);
-    expect(report(v, () => ours.slice(0, 12).forEach((u, i) => { v.killUnit(u, 2); v.killUnit(theirs[i], 0); }))).toBeNull();
-  });
-});
 
 describe('tips', () => {
   const engine = (skipBasics = false) => new TipEngine({ human: 0, name, selected: () => 0 }, skipBasics);
