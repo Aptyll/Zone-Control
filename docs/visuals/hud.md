@@ -181,8 +181,9 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 
 | Shown | Means |
 | --- | --- |
-| **A light key** | You can do it now (`.able`). In the middle of a fight this is the question a player has, so the whole key answers it. |
-| **A dark key in its colors, with a line on its lower edge** | It only costs too much (`.poor`). The line grows as the minerals come in (`--saved`, the share of the price you have), and when it is full the key turns light. |
+| **A light key with bright words** | You can do it now (`.able`). In the middle of a fight this is the question a player has, so the whole key answers it, down to its letter and its price. (Until 2026-12-25 a price you could pay was darker than one you could not.) |
+| **A dark key in its colors that fills up** | It only costs too much (`.poor`). The light of a key you can press rises in it from below as the minerals come in (`--saved`, the share of the price you have), like a building that grows, and when it is full the key is lit. No line on top of that light: it went through the name like a word crossed out. |
+| A small number in your color | The level it has. |
 | **A dark, gray key** | Not now, for another reason, such as nobody inside to unload. A press or the tooltip says why. |
 | A lock on it | Something else has to be there first. The tooltip says what. |
 | A flat key with a check mark | Done, for the whole match (`.done`). |
@@ -253,7 +254,7 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 | "Busy" | It walks or repairs. A tab always says how it is doing in the same place, so its name never jumps |
 | `5s` | The Builder died, and a new one comes in that many seconds |
 | The whole tab is red | A bunker is under fire **where the player is not looking** (`GroupTabs.calls`). Losing it can lose the match. Pressing its key twice shows the place |
-| A red line on its upper edge | The same for soldiers: most of a fight goes on outside the picture. That is so for a large part of a match, and with a whole red tab for it nobody noticed any more when a bunker was in danger |
+| It glows red from its upper edge, half of the tab | The same for soldiers: most of a fight goes on outside the picture. That is so for a large part of a match, and with a whole red tab for it nobody noticed any more when a bunker was in danger. A red line alone was tried too, and nobody saw it. An open tab keeps its line in the player's color |
 
 - The groups the player makes on 6 to 0 have smaller tabs in a row above, with the same signs, and only while somebody is in them. Each key keeps its place in that row, so the others stay put when one goes away. What they do: [controls.md](../design/controls.md#groups-and-jumping).
 - A tab keeps its width and its elements for the whole match, so nothing moves under the mouse. Only the first Howitzer changes it, because it brings a fifth tab.
