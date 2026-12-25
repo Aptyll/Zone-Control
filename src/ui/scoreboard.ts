@@ -7,6 +7,7 @@ import { saveValue, savedValue } from '../settings/store';
 import type { World } from '../sim/world';
 import { lookAt, teamCard } from '../team/line';
 import { icon } from './icons';
+import { reorder, text } from './parts';
 
 /** Same order as `bayRect`. */
 const CORNERS = ['Bottom left', 'Top left', 'Top right', 'Bottom right'];
@@ -41,7 +42,12 @@ export class Scoreboard {
   private list: HTMLElement;
   private toggleBtn: HTMLButtonElement;
   open = savedValue('scoreboardOpen') !== false;
-  private html = '';
+  private world: World | null = null;
+  private teams = new Map<number, { box: HTMLElement; head: HTMLElement | null }>();
+  /** One for each player, by number. */
+  private rows: HTMLElement[] = [];
+  private order = '';
+  private sorted = 0;
 
   constructor(private g: Game, parent: HTMLElement, private name: (player: number) => string) {
     this.root = document.createElement('div');
@@ -56,7 +62,7 @@ export class Scoreboard {
       const m = mate(e);
       if (m) m.dataset.tip = teamCard(this.g, Number(m.dataset.mate), this.name(Number(m.dataset.mate)));
     });
-    // on press, not click: the list redraws often enough to swallow the release
+    // on press, like everything on the match screen
     this.list.addEventListener('pointerdown', (e) => {
       const m = mate(e);
       if (m) lookAt(this.g, Number(m.dataset.mate));
@@ -92,20 +98,62 @@ export class Scoreboard {
   update(): void {
     const { g } = this;
     const w = g.world;
-    const me = g.human;
-    const pairs = MODES[w.mode].teamSize > 1;
-    const row = (i: number) => {
-      const p = w.players[i];
-      const cls = `sb-row${p.alive ? '' : ' out'}${i === me ? ' me' : ''}`;
-      const mate = i !== me && p.alive && w.allied(i, me) ? ` class="sb-mate" data-mate="${i}"` : '';
-      return `<div class="${cls}" style="--c:${TEAM[i]}"><span${mate}>${this.name(i)}</span><b>${p.stats.score}</b></div>`;
-    };
-    const html = standings(w).map((t) => {
-      const head = pairs
-        ? `<div class="sb-row sb-team${t.alive ? '' : ' out'}" style="--c:${TEAM[t.players[0]]}"><span>${CORNERS[w.corners.indexOf(t.team)]}</span><b>${t.score}</b></div>` : '';
-      return `<div class="team${pairs ? ' pair' : ''}${t.team === w.players[me].team ? ' own' : ''}">${head}${t.players.map(row).join('')}</div>`;
-    }).join('');
-    if (this.html !== html) this.list.innerHTML = this.html = html;
+    if (w !== this.world) this.build(w);
+    const table = standings(w);
+    for (const t of table) {
+      const { box, head } = this.teams.get(t.team)!;
+      box.classList.toggle('own', t.team === w.players[g.human].team);
+      if (head) this.fill(head, t.players[0], CORNERS[w.corners.indexOf(t.team)], t.score, t.alive);
+      for (const i of t.players) this.fill(this.rows[i], i, this.name(i), w.players[i].stats.score, w.players[i].alive);
+    }
+    this.rows.forEach((row, i) => {
+      const mate = i !== g.human && w.players[i].alive && w.allied(i, g.human);
+      row.classList.toggle('me', i === g.human);
+      row.firstElementChild!.classList.toggle('sb-mate', mate);
+    });
+    this.sort(table);
     this.label();
+  }
+
+  /** One line for every team and player. They stay for the whole match, so that they can change places. */
+  private build(w: World): void {
+    const line = (cls: string, mate = -1) => {
+      const e = document.createElement('div');
+      e.className = `sb-row${cls}`;
+      e.innerHTML = `<span data-mate="${mate}"></span><b></b>`;
+      return e;
+    };
+    const pairs = MODES[w.mode].teamSize > 1;
+    this.world = w;
+    this.order = '';
+    this.rows = w.players.map((p) => line('', p.id));
+    this.teams = new Map([...new Set(w.players.map((p) => p.team))].map((team) => {
+      const box = document.createElement('div');
+      const head = pairs ? line(' sb-team') : null;
+      box.className = `team${pairs ? ' pair' : ''}`;
+      box.append(...(head ? [head] : []), ...w.players.filter((p) => p.team === team).map((p) => this.rows[p.id]));
+      return [team, { box, head }];
+    }));
+    this.list.replaceChildren(...[...this.teams.values()].map((t) => t.box));
+  }
+
+  private fill(e: HTMLElement, color: number, name: string, score: number, alive: boolean): void {
+    if (e.style.getPropertyValue('--c') !== TEAM[color]) e.style.setProperty('--c', TEAM[color]);
+    e.classList.toggle('out', !alive);
+    text(e.firstElementChild, name);
+    text(e.lastElementChild, String(score));
+  }
+
+  /** Whoever gets ahead slides up. Not more than once a second, or two that are level would never stand still. */
+  private sort(table: Standing[]): void {
+    const order = table.map((t) => t.players).join(';');
+    const now = performance.now();
+    if (order === this.order || (this.order && now - this.sorted < 1000)) return;
+    const slide = this.order !== '';
+    this.order = order;
+    this.sorted = now;
+    const put = (items: HTMLElement[], place: (e: HTMLElement) => void) => (slide ? reorder(items, () => items.forEach(place)) : items.forEach(place));
+    put(table.map((t) => this.teams.get(t.team)!.box), (e) => this.list.append(e));
+    for (const t of table) put(t.players.map((i) => this.rows[i]), (e) => this.teams.get(t.team)!.box.append(e));
   }
 }

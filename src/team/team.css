@@ -60,8 +60,8 @@
 .watch-do > button { flex: auto; }
 .watch-do > :not(.hidden):first-child, .watch-do > .hidden + * { --bl: var(--cut); }
 .watch-do > :last-child { --br: var(--cut); }
-.watch-do > .words[data-watch='command'] { --face: var(--you); color: #0b0e13; }
-.watch-do > .words[data-watch='command']:hover { --face: var(--you-ink); }
+.watch-do > .words[data-watch='command'] { --f1: var(--you); --f2: var(--you); --f3: var(--you); color: #0b0e13; }
+.watch-do > .words[data-watch='command']:hover { --f1: var(--you-ink); --f2: var(--you-ink); --f3: var(--you-ink); }
 .watch-do .icon { width: 22px; height: 22px; }
 .watch-do .signal-icon { width: 20px; height: 20px; }
 /* nobody fights on: one line and the way out */

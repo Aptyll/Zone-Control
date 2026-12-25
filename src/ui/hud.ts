@@ -6,7 +6,7 @@ import type { Mode as Order } from '../input/input';
 import { FIRST_SEAT, TEAM_HUD as TEAM, playerLook } from '../render/palette';
 import { quality } from '../render/quality';
 import { keyFor, keyLabel, onKeysChange, withKeys } from '../settings/keys';
-import { teamColors, tips as tipsSetting } from '../settings/list';
+import { screenShake, teamColors, tips as tipsSetting } from '../settings/list';
 import { customRows } from '../settings/rows';
 import { SettingsScreen } from '../settings/screen';
 import { applyUiScale } from '../settings/uiScale';
@@ -32,6 +32,7 @@ import { Bought } from './bought';
 import { ReplayBar } from '../replay/bar';
 import { TeamHud } from '../team/hud';
 import { SIGNAL_WORDS } from '../team/signals';
+import { Counter } from './parts';
 import { TipEngine, forgetTips, type Subject } from './tips';
 import { Tooltip } from './tooltip';
 
@@ -68,6 +69,7 @@ export class Hud {
   /** The player did something that changes the console: redraw it in this frame, not at the next tenth of a second. */
   private stale = false;
   private shownMinerals = 0;
+  private purse!: Counter;
   /** How much of the window the console covers, in pixels from below. */
   private console = 0;
   private marks: Marks;
@@ -133,6 +135,7 @@ export class Hud {
     for (const id of ['clock', 'minerals', 'supply', 'tabs', 'groups', 'notices', 'answer', 'modebar', 'hint', 'hint-text', 'selpanel', 'cmdcard', 'overlay']) {
       this.el[id] = document.getElementById(id)!;
     }
+    this.purse = new Counter(this.el.minerals);
     this.news = new News(this.el.notices, this.el.answer, (at) => this.g.inView(at.x, at.y));
     this.bought = new Bought(document.getElementById('bought')!);
     this.prompt = new OrderPrompt(this.el.modebar);
@@ -197,6 +200,7 @@ export class Hud {
       this.tips = this.newTips(false);
     });
     this.readPalette();
+    screenShake.watch(() => r.classList.toggle('calm', !screenShake.value));
     let first = true;
     teamColors.watch(() => {
       if (!first) this.g.repaint();
@@ -332,6 +336,7 @@ export class Hud {
     this.tips = this.newTips();
     this.towerMine = false;
     this.towerFor = 0;
+    this.purse.set(this.g.world.players[this.g.focus].minerals, true);
     this.onSelectionChange();
     const partners = this.g.world.partners(this.g.human);
     if (partners.length && !tipsSetting.value && !this.g.replay) this.notice(`${partners.map((p) => this.playerName(p.id)).join(' and ')} fights beside you. You see what your partner sees`, 'good', { face: aboutPlayer(partners[0].id) });
@@ -551,7 +556,7 @@ export class Hud {
   private renderConsole(): void {
     this.stale = false;
     this.shownMinerals = this.g.world.players[this.g.focus].minerals;
-    this.el.minerals.textContent = String(this.shownMinerals);
+    this.purse.set(this.shownMinerals);
     this.tabs.update();
     this.renderSelection();
     this.buttons.update(this.card.view(), this.allCells());
@@ -578,6 +583,7 @@ export class Hud {
   onSelectionChange(): void {
     this.stale = true;
     if (!this.card) return;
+    this.selection.pick();
     this.card.confirmDestroy = false;
     if (this.g.selection.size || this.g.selStructs.size || this.g.looked) this.upgradesOpen = false;
   }
@@ -606,6 +612,7 @@ export class Hud {
     if (!this.g.paused && !this.end.isOpen) this.team.frame(dt);
     this.replay.frame(dt);
     this.marks.update();
+    this.purse.frame(dt);
     this.acc += dt;
     if (this.acc < 0.1) {
       // minerals only fall when something was bought, which online happens a moment after the click

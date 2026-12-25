@@ -46,6 +46,7 @@ export class SelectionPanel {
   private body: HTMLElement;
   /** What the panel was built for. */
   private built = '';
+  private chosen = false;
   /** What each roster was last drawn from. */
   private drawn = new WeakMap<HTMLCanvasElement, string>();
 
@@ -57,6 +58,11 @@ export class SelectionPanel {
   /** Whether only one thing or one kind of soldier is shown. */
   get single(): boolean {
     return this.find('.portrait').length === 1;
+  }
+
+  /** The player selected something else. */
+  pick(): void {
+    this.chosen = true;
   }
 
   /** Builds everything again at the next update, for a new color or new keys. */
@@ -92,6 +98,8 @@ export class SelectionPanel {
     this.built = key;
     this.body.innerHTML = html();
     this.body.classList.toggle('rows', !!columns);
+    this.body.classList.toggle('fresh', this.chosen); // what the player just picked settles in. When a kind of soldier dies out, nothing moves
+    this.chosen = false;
     this.body.style.setProperty('--columns', String(columns));
     // the console ends here, so the lower corners are cut
     const slabs = [...this.body.children] as HTMLElement[];
@@ -135,7 +143,7 @@ export class SelectionPanel {
     }
     const types = [...squads.keys()].sort((a, b) => a - b);
     this.show(`army ${types}`, units[0].owner, () =>
-      types.map((t) => `<div class="pick crew slab" data-type="${t}" data-tip="${UNIT_STATS[t].blurb}${types.length > 1 ? PICK : `<br>${WHERE}`}"><span class="portrait" data-face="${t}"></span>
+      types.map((t) => `<div class="pick crew slab" role="button" data-type="${t}" data-tip="${UNIT_STATS[t].blurb}${types.length > 1 ? PICK : `<br>${WHERE}`}"><span class="portrait" data-face="${t}"></span>
         <span class="pick-name"><b></b><span class="name"></span><small></small></span><canvas class="roster"></canvas><div class="bar"><i></i></div></div>`).join('') +
       (types.length === 1 ? this.facts(types[0], 'your') : ''));
     const crews = types.map((type) => {
@@ -276,7 +284,7 @@ export class SelectionPanel {
       const bunker = s.type === ST.Bunker;
       const name = elite(s, bunker ? UNIT_STATS[unit].name : STRUCT_STATS[s.type].name);
       const kind = bunker ? ' bunker' : ''; // the picture says that too, so it goes first where room is short
-      return `<div class="pick post slab" data-struct="${s.id}" data-tip="<b>${name}${kind}</b><br>${bunker ? `${RING_NAMES[s.ring]}: makes ${UNIT_STATS[unit].plural}` : STRUCT_STATS[s.type].blurb}${PICK.replace('these', 'this one').replace('them', 'it')}">
+      return `<div class="pick post slab" role="button" data-struct="${s.id}" data-tip="<b>${name}${kind}</b><br>${bunker ? `${RING_NAMES[s.ring]}: makes ${UNIT_STATS[unit].plural}` : STRUCT_STATS[s.type].blurb}${PICK.replace('these', 'this one').replace('them', 'it')}">
         ${face(s)}<span class="pick-name"><span class="name">${name}</span><small></small></span><div class="bar"><i></i></div></div>`;
     }).join('') + (free > 0 ? `<div class="slab" style="grid-column: span ${free}"></div>` : ''), columns);
     for (const s of all) {
