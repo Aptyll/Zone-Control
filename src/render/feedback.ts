@@ -21,6 +21,11 @@ export const FEEDBACK = {
   /** The mouse while an order waits for its target, in CSS pixels. Browsers refuse more than 32. */
   cursor: { size: 32, radius: 10.5, linePx: 2 },
   marker: { seconds: 0.65, radius: 1.25, minPx: 13, linePx: 2.2 },
+  /**
+   * Numbers that rise where minerals were earned: `soldier` for each kill of the player's, `nuke` for all soldiers one
+   * nuke killed, and `team` for what the whole team sees, in the color of who earned it.
+   */
+  reward: { color: '#6fd3ff', soldier: { size: 0.9, seconds: 1.1 }, nuke: { size: 2, seconds: 1.8 }, team: { size: 1.6, seconds: 2.4 } },
   upgrade: { seconds: 1.1, chevrons: 3, rise: 2.3, width: 3.4, minPx: 14, /** Upgrades can be bought many times a second; a bunker shows one at a time. */ everySeconds: 1.5 },
 };
 
