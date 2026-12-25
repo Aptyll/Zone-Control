@@ -1,12 +1,13 @@
-import { DT, GAME_SPEED, MAP, NUKE, SIM_HZ, ST, STRUCT_STATS, TIPS, TRADE, UNIT_STATS, UT, type Difficulty, type Mode, type UnitType } from './config';
+import { DT, EXPERT, GAME_SPEED, MAP, NUKE, SIM_HZ, ST, STRUCT_STATS, TIPS, TRADE, UNIT_STATS, UT, type Difficulty, type Mode, type UnitType } from './config';
 import { Camera } from './render/camera';
 import { Effects, type FloatingText } from './render/effects';
 import { Minimap, type MinimapView } from './render/minimap';
+import { allMatches } from './profile/matches';
 import { TEAM, TEAM_LIGHT, setPalette } from './render/palette';
 import { quality } from './render/quality';
 import { createView, type WorldView } from './render/view';
 import { Input } from './input/input';
-import type { Structure } from './sim/entities';
+import type { Structure, Unit } from './sim/entities';
 import { World, byOwner, isInstant, type Command } from './sim/world';
 import { AIController, levelFor } from './sim/ai';
 import { FrameLog } from './perf/frameLog';
@@ -325,6 +326,7 @@ export class Game {
     for (const ev of w.events) if (!this.scenario?.onEvent?.(ev)) this.onEvent(ev);
     w.events.length = 0;
     this.scenario?.afterStep?.(w);
+    if (w.tick === 1 && !this.scenario && allMatches().length >= EXPERT.afterMatches) this.act({ t: 'expert', player: this.human });
     for (const id of this.selection) if (!w.units[id].alive || !this.mine(w.units[id].owner) || w.units[id].inside >= 0) this.selection.delete(id);
     for (const id of this.selStructs) if (!w.structures[id].alive) this.selStructs.delete(id);
     if (this.subgroup !== null && ![...this.selection].some((id) => w.units[id].type === this.subgroup)) this.subgroup = null;
@@ -444,7 +446,16 @@ export class Game {
           this.audio?.order();
         }
         break;
+      case 'expert':
+        if (my(ev.owner)) this.hud?.notice(ev.help ? 'You are behind: supply caches and elite bunkers no longer need 2 bunkers' : 'Expert rules are on for this match', 'good');
+        break;
       case 'nukeBought':
+        if (my(ev.owner)) {
+          this.hud?.notice(`Nuke on its way: ready in ${NUKE.armTime} seconds`, 'good');
+          this.audio?.order();
+        }
+        break;
+      case 'nukeReady':
         if (my(ev.owner)) {
           this.hud?.notice(`Nuke ready: select the Builder and press ${keyLabel(keyFor('nuke'))}`, 'good');
           this.audio?.built();
@@ -609,7 +620,7 @@ export class Game {
       return;
     }
     const structs = w.structures.filter((s) => s.alive && this.mine(s.owner) &&
-      s.x + s.half >= x0 && s.x - s.half <= x1 && s.y + s.half >= y0 && s.y - s.half <= y1);
+      s.x + s.look >= x0 && s.x - s.look <= x1 && s.y + s.look >= y0 && s.y - s.look <= y1);
     if (structs.length) {
       if (!add) this.clearSelection();
       this.selection.clear();
@@ -655,7 +666,7 @@ export class Game {
       this.hud?.onSelectionChange();
       return;
     }
-    const s = w.structures.find((s) => s.alive && Math.abs(s.x - x) <= s.half && Math.abs(s.y - y) <= s.half);
+    const s = w.structures.find((s) => s.alive && Math.abs(s.x - x) <= s.look && Math.abs(s.y - y) <= s.look);
     if (s && this.mine(s.owner)) {
       if (!add) this.clearSelection();
       this.selection.clear();
@@ -787,10 +798,10 @@ export class Game {
     const builders = this.selectedBuilders();
     if (!army.length && !builders.length) return this.commandRally(x, y, queue);
     const own = fromMinimap ? undefined : w.structures.find((s) => s.alive && s.built && this.mine(s.owner) && s.type === ST.Bunker &&
-      Math.abs(s.x - x) <= s.half && Math.abs(s.y - y) <= s.half);
+      Math.abs(s.x - x) <= s.look && Math.abs(s.y - y) <= s.look);
     if (army.length && own) {
       this.act({ t: 'garrison', player: this.human, units: army, bunker: own.id });
-      this.effects.marker(own.x, own.y, 'go', own.half);
+      this.effects.marker(own.x, own.y, 'go', own.look);
       this.action('garrison');
       this.audio?.order();
     } else if (army.length) {
@@ -802,10 +813,10 @@ export class Game {
           targeted = { x: w.units[e].x, y: w.units[e].y, size: w.units[e].radius };
         } else {
           const s = w.structures.find((s) => s.alive && !w.allied(s.owner, this.human) &&
-            Math.abs(s.x - x) <= s.half && Math.abs(s.y - y) <= s.half && this.structVisibility(s.id) > 0);
+            Math.abs(s.x - x) <= s.look && Math.abs(s.y - y) <= s.look && this.structVisibility(s.id) > 0);
           if (s) {
             this.act({ t: 'attack', player: this.human, units: army, target: s.id, isStruct: true });
-            targeted = { x: s.x, y: s.y, size: s.half };
+            targeted = { x: s.x, y: s.y, size: s.look };
             this.focusFire(s);
           }
         }
@@ -827,8 +838,11 @@ export class Game {
 
   /** Builder right-click behaviour (repair / resume construction / move). */
   builderSmart(builders: number[], x: number, y: number, queue = false): void {
+    const gun = this.repairableGun(x, y);
     const s = this.repairable(x, y);
-    if (s) {
+    if (gun) {
+      for (const b of builders) this.act({ t: 'repairUnit', player: this.human, builder: b, unit: gun.id });
+    } else if (s) {
       for (const b of builders) this.act({ t: 'repair', player: this.human, builder: b, struct: s.id });
     } else {
       this.act({ t: 'move', player: this.human, units: builders, x, y, attack: false, queue });
@@ -858,14 +872,16 @@ export class Game {
 
   /** Repair + left-click on a building. */
   commandRepair(x: number, y: number): boolean {
+    const gun = this.repairableGun(x, y);
     const s = this.repairable(x, y);
-    if (!s) {
-      this.hud?.notice('Click a damaged or unfinished building', 'warn');
+    if (!s && !gun) {
+      this.hud?.notice('Click a damaged or unfinished building, or a damaged Howitzer', 'warn');
       this.audio?.error();
       return false;
     }
     this.builderSmart(this.selectedBuilders(), x, y);
-    this.effects.marker(s.x, s.y, 'go', s.half);
+    if (gun) this.effects.marker(gun.x, gun.y, 'go', gun.radius);
+    else if (s) this.effects.marker(s.x, s.y, 'go', s.look);
     return true;
   }
 
@@ -873,7 +889,13 @@ export class Game {
   private repairable(x: number, y: number): Structure | undefined {
     const w = this.world;
     return w.structures.find((s) => s.alive && (this.mine(s.owner) || w.mayRepair(this.human, s)) && (!s.built || s.hp < s.maxHp) &&
-      Math.abs(s.x - x) <= s.half + 0.5 && Math.abs(s.y - y) <= s.half + 0.5);
+      Math.abs(s.x - x) <= s.look + 0.5 && Math.abs(s.y - y) <= s.look + 0.5);
+  }
+
+  /** The damaged Howitzer at this spot that a Builder of the player could work on. */
+  private repairableGun(x: number, y: number): Unit | undefined {
+    const w = this.world;
+    return w.units.find((u) => w.mayRepairUnit(this.human, u) && u.hp < w.maxHp(u.owner, u.type, u.elite) && Math.hypot(u.x - x, u.y - y) <= u.radius + 0.5);
   }
 
   commandPatrol(x: number, y: number, queue = false): void {
@@ -933,10 +955,10 @@ export class Game {
       return;
     }
     const s = w.structures.find((s) => s.alive && !w.allied(s.owner, this.human) &&
-      Math.abs(s.x - x) <= s.half && Math.abs(s.y - y) <= s.half && this.structVisibility(s.id) > 0);
+      Math.abs(s.x - x) <= s.look && Math.abs(s.y - y) <= s.look && this.structVisibility(s.id) > 0);
     if (s) {
       this.act({ t: 'attack', player: this.human, units: army, target: s.id, isStruct: true });
-      this.effects.marker(s.x, s.y, 'attack', s.half);
+      this.effects.marker(s.x, s.y, 'attack', s.look);
       this.audio?.order();
       this.action('attack');
       this.focusFire(s);
