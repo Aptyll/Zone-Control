@@ -353,6 +353,14 @@ describe('an army that stands around', () => {
     expect(army.filter((u) => u.target < 0)).toEqual([]);
   });
 
+  it('goes for a Howitzer with everybody', () => {
+    const w = field();
+    const army = ball(w, 0, 80, X);
+    const gun = calm(add(w, 1, UT.Howitzer, X + 24));
+    run(w, 1.5);
+    expect(army.filter((u) => w.targetOf(u) !== gun)).toEqual([]);
+  });
+
   it('sends only a few after a single enemy, and they all come back', () => {
     const w = field();
     const army = ball(w, 0, 80, X);
