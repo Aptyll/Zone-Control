@@ -146,11 +146,11 @@ describe('lobby', () => {
 
   it('tells everybody what the others show, and passes on only what can be an item', () => {
     const { table, people: [a] } = lobbyOf(1);
-    const b = new Player(table, 'b').join({ look: ['pic.fox', 'trooper.frost'] });
-    expect(a.lobby.players.map((p) => p.look)).toEqual([[], ['pic.fox', 'trooper.frost']]);
-    b.say({ t: 'look', look: ['pic.wolf', 7, '<b>', 'x'.repeat(99)] as string[] });
-    expect(a.lobby.players[1].look).toEqual(['pic.wolf']);
-    b.say({ t: 'look', look: Array<string>(30).fill('pic.fox') });
+    const b = new Player(table, 'b').join({ look: ['pic.bunker', 'trooper.frost'] });
+    expect(a.lobby.players.map((p) => p.look)).toEqual([[], ['pic.bunker', 'trooper.frost']]);
+    b.say({ t: 'look', look: ['pic.turret', 7, '<b>', 'x'.repeat(99)] as string[] });
+    expect(a.lobby.players[1].look).toEqual(['pic.turret']);
+    b.say({ t: 'look', look: Array<string>(30).fill('pic.bunker') });
     expect(a.lobby.players[1].look).toHaveLength(8);
     b.say({ t: 'look' } as ClientMessage);
     expect(a.lobby.players[1].look).toEqual([]);
@@ -192,9 +192,9 @@ describe('online match', () => {
   it('shows a new look in the middle of a match, and keeps looks out of the match itself', () => {
     const { table, people: [a, b] } = started(2);
     table.run(1);
-    b.say({ t: 'look', look: ['pic.wolf'] });
+    b.say({ t: 'look', look: ['pic.turret'] });
     table.run(1);
-    expect(a.lobby.players[1].look).toEqual(['pic.wolf']);
+    expect(a.lobby.players[1].look).toEqual(['pic.turret']);
     expect(JSON.stringify(a.got.filter((m) => m.t !== 'lobby'))).not.toMatch(/pic\.|look/);
   });
 
@@ -203,9 +203,9 @@ describe('online match', () => {
     const begin = a.got.find((m) => m.t === 'begin')!;
     const match = new OnlineMatch(begin.setup, 0, {} as OnlineSession);
     const person = { id: 1, name: 'P0', seat: 0, online: true };
-    match.see([{ ...person, look: ['pic.fox'] }, { ...person, id: 2, seat: 1, look: ['pic.owl'] }]);
-    match.see([{ ...person, look: ['pic.stag'] }]);
-    expect(match.looks).toEqual([['pic.stag'], ['pic.owl']]);
+    match.see([{ ...person, look: ['pic.bunker'] }, { ...person, id: 2, seat: 1, look: ['pic.radar'] }]);
+    match.see([{ ...person, look: ['pic.crystal'] }]);
+    expect(match.looks).toEqual([['pic.crystal'], ['pic.radar']]);
   });
 
   it('carries signals: a computer partner answers a person, the same in every browser', () => {
@@ -480,8 +480,8 @@ describe('quick match', () => {
     expect(table.room.claim(1, guest('D'), table.now)).toBe(false);
     table.run(2, () => a.play());
     expect(a.sim!.isAI(1)).toBe(true);
-    const c = new Player(table, 'C', token('C')).join({ look: ['pic.owl'] });
-    expect(a.lobby.players.find((p) => p.seat === 1)?.look).toEqual(['pic.owl']);
+    const c = new Player(table, 'C', token('C')).join({ look: ['pic.radar'] });
+    expect(a.lobby.players.find((p) => p.seat === 1)?.look).toEqual(['pic.radar']);
     c.play();
     c.say({ t: 'ready' });
     table.run(1, () => [a, c].forEach((p) => p.play()));

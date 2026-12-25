@@ -13,7 +13,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 from PIL import Image, ImageDraw, ImageFilter
-import animals, kit, materials, portrait, preview, rig
+import kit, materials, portrait, preview, rig
 
 OUT = os.path.normpath(os.path.join(HERE, '../../public/forge/pictures'))
 
@@ -63,9 +63,6 @@ def plate(back, res):
                 cx, cy = (col + (row % 2) / 2) * r * math.sqrt(3), row * r * 1.5
                 p = [(cx + r * math.sin(math.radians(q)), cy + r * math.cos(math.radians(q))) for q in range(0, 361, 60)]
                 d.line(p, LINE, w)
-    elif back == 'ring':
-        for r in (.27, .41, .55, .69):
-            d.line([(n * (.5 + r * math.cos(q)), n * (.5 + r * math.sin(q))) for q in (math.radians(22.5 + 45 * i) for i in range(10))], LINE, w, joint='curve')
     elif back == 'target':
         for r in (.20, .34, .48, .62):
             d.ellipse([n * (.5 - r), n * (.46 - r), n * (.5 + r), n * (.46 + r)], outline=LINE, width=w)
@@ -124,30 +121,6 @@ def soldier(name, res, spp):
     preview.camera(s, 'picture', target, S['width'])
     look = portrait.grade(shoot(s, res, spp))
     im = plate(S['back'], res)
-    im.paste(look, (0, 0), look)
-    return im
-
-
-def animal(name, res, spp, az=-32, el=6):
-    A = animals.HEADS[name]
-    s = preview.reset()
-    materials.SPEC['dark']['col'] = '#2b2e34'
-    materials.SPEC['heat'].update(col=A.get('accent', '#c79a4a'), metal=.35, rough=.45)
-    mats = [materials.make(n, A['paint'], A.get('eye', '#ffd9a0'), height=1.9) for n in kit.MATS]
-    H = A['make']()
-    for ob in H.B.objects(mats).values():
-        at = ob.data.attributes.new('bindpos', 'FLOAT_VECTOR', 'POINT')
-        for i, v in enumerate(ob.data.vertices):
-            at.data[i].vector = v.co
-    for m in mats:
-        if m.name.startswith('glow'):
-            materials.CH[m.name]['bsdf'].node.inputs['Emission Strength'].default_value = .9
-    portrait.lights(s, 1)
-    preview.VIEWS['picture'] = (A.get('az', az), A.get('el', el))
-    out, up, fwd = A.get('at', (0, .08, .1))
-    preview.camera(s, 'picture', Vector((fwd, out, up)) * animals.SIZE + Vector((0, 0, animals.CENTER)), A.get('width', .92))
-    look = portrait.grade(shoot(s, res, spp))
-    im = plate('ring', res)
     im.paste(look, (0, 0), look)
     return im
 
@@ -261,9 +234,9 @@ def main():
     ap.add_argument('--spp', type=int, default=96); ap.add_argument('--out', default=OUT)
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
-    for name in a.names or [*SOLDIERS, *animals.HEADS, *PLACES, *THINGS]:
+    for name in a.names or [*SOLDIERS, *PLACES, *THINGS]:
         f = f'{a.out}/{name}.webp'
-        make = soldier if name in SOLDIERS else animal if name in animals.HEADS else thing if name in THINGS else place
+        make = soldier if name in SOLDIERS else thing if name in THINGS else place
         make(name, a.res, a.spp).save(f, quality=90, method=6)
         print('DONE', f, os.path.getsize(f))
 
