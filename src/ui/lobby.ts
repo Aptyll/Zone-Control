@@ -218,6 +218,8 @@ export class Lobby {
       return;
     }
     if (s.match) return; // the match is on screen, and `update` watches over it
+    this.game.endOnline(); // it may still be there when it ended without us
+    this.banner.hidden = true;
     if (s.lobby && location.href !== inviteLink(s.code)) history.replaceState(null, '', inviteLink(s.code)); // a refresh comes back here
     if (this.quick && s.lobby?.phase === 'over') return this.again(s.code); // refreshed after the end
     if (!s.lobby || this.quick) {

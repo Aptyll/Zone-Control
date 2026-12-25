@@ -132,6 +132,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-25: Somebody whose connection is down when an online match ends now sees the end after coming back. Before, the picture stayed frozen, even for the winner. (Bug hunt thread.)
 - 2026-12-25: The scoreboard lost its title line and the shade behind it, and its button moved left of the first name, to save space. (Noah.)
 - 2026-12-25: There is always a winner. When the last teams lose their last bunkers in the same moment, the team whose bunker falls last wins, as in the original (read from its map file). Before, nobody won and everybody saw DEFEAT. Coming back to an online match is also faster, and reopening the link after closing the tab goes straight back in. (Bug hunt thread.)
 - 2026-12-25: An update of the game no longer splits friends in a lobby: older pages load the new version by themselves and keep their seats, and updates that only change looks interrupt nobody (docs/design/online.md). (Online thread; found by the match-testing thread.)
