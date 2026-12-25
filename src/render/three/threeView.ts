@@ -11,6 +11,8 @@ import type { SimEvent, Structure } from '../../sim/entities';
 import type { World } from '../../sim/world';
 import { Camera, type Shot } from '../camera';
 import { backdrop } from './backdrop';
+import { Backgrounds } from './backgrounds';
+import type { BackgroundName } from './backgrounds/style';
 import { BarLayer } from './healthBars';
 import { TEAM, TEAM_LIGHT, barShown, cornerColor, healthColor } from '../palette';
 import { Renderer } from '../renderer';
@@ -76,8 +78,10 @@ export class ThreeView implements WorldView {
   private scene = new Scene();
   private cam3 = new OrthographicCamera(-1, 1, 1, -1, 1, 4000);
   /** For looks across the board from low down, see Shot. */
-  private lens = new PerspectiveCamera(30, 1, 1, 600);
-  private behind = backdrop();
+  private lens = new PerspectiveCamera(30, 1, 1, S.lensFar);
+  /** What such a look sees behind the board. The quarry has only a dark sky. */
+  private around: Backgrounds | null = null;
+  private behind = FORGE ? backdrop() : null;
   private overlay: Renderer;
   private flat = new Camera();
   private ky: number;
@@ -165,6 +169,7 @@ export class ThreeView implements WorldView {
     } else {
       this.light = createForgeLighting(this.gl, this.scene, ARENA, studioLight(this.gl));
       this.map = new ArenaMap(this.gl, this.scene, this.corners());
+      this.around = new Backgrounds(this.gl, this.scene, this.lens, this.map.horizon);
     }
     this.kit = new FxKit(this.scene, FORGE ? EARTH : CLEAN, FORGE);
     this.weapons = new Weapons(this.kit);
@@ -217,7 +222,8 @@ export class ThreeView implements WorldView {
     this.glow.mesh.renderOrder = 6;
     this.sprites.mesh.renderOrder = 7;
     this.bars.mesh.renderOrder = 8;
-    this.scene.add(this.behind, this.decals.mesh, this.fogMesh, this.sites.mesh, this.glow.mesh, this.sprites.mesh, this.bars.mesh);
+    if (this.behind) this.scene.add(this.behind);
+    this.scene.add(this.decals.mesh, this.fogMesh, this.sites.mesh, this.glow.mesh, this.sprites.mesh, this.bars.mesh);
 
     this.buildRocks();
     this.warm = Promise.allSettled([kitReady, this.siege.loaded]).then(() => this.compileAll());
@@ -381,6 +387,10 @@ export class ThreeView implements WorldView {
     this.models.dress(player, skins);
   }
 
+  background(name: BackgroundName): void {
+    this.around?.show(name);
+  }
+
   setWorld(world: World): void {
     this.world = world;
     this.repaint();
@@ -519,7 +529,8 @@ export class ThreeView implements WorldView {
     this.sprites.end();
     this.bars.end();
     this.bars.mesh.visible &&= !game.scenic;
-    this.behind.visible = !!shot;
+    if (this.behind) this.behind.visible = !!shot;
+    this.around?.update(shot, this.time, dt);
     this.siege.render(game, alpha, dt, this.team, this.models.wardrobe);
     this.kit.end();
     this.lastTime = this.time;

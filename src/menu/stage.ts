@@ -24,7 +24,7 @@ type Spot = [type: UnitType, right: number, front: number, facing: number];
  * Looks at the squad from low down. `width` is how much of the window the scene needs, as a multiple of its height, and
  * `detail` asks for the best models there are.
  */
-const LOOK = { eye: [48.5, 3.6, 214], at: [39.6, 2.3, 198], fov: 19.5, up: 0.045, width: 0.96, reach: 32, fade: [20, 75], detail: 60 } as const;
+const LOOK = { eye: [48.5, 2.9, 214], at: [39.6, 2.25, 198], fov: 19.5, up: -0.03, width: 0.96, reach: 32, fade: [70, 400], detail: 60 } as const;
 const SQUAD: Spot[] = [
   [UT.Brute, 2.7, 12.6, 1.3], [UT.Trooper, -0.2, 11.6, 1.4], [UT.Sniper, 5, 12.1, 1.15],
   [UT.Raider, 2.9, 9, 1.25], [UT.Howitzer, -5.5, 3.5, 1.7],

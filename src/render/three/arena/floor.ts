@@ -1,5 +1,5 @@
 import {
-  CanvasTexture, Color, DataTexture, FloatType, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, NearestFilter, PlaneGeometry, RGBAFormat, Vector4,
+  CanvasTexture, Color, DataTexture, FloatType, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, NearestFilter, PlaneGeometry, RGBAFormat, Shape, ShapeGeometry, Vector2, Vector4,
 } from 'three';
 import { MAP, SIGHT_BLOCK, TILE } from '../../../config';
 import { SYMBOLS, SYMBOL, symbolCanvas } from '../../symbols';
@@ -10,6 +10,17 @@ const F = ARENA.floor;
 const V = ARENA.vent;
 const N = MAP.tiles;
 const f = (v: number) => v.toFixed(4);
+
+/** Behind each bay the corner of the board is cut off: this far out from the middle of the bay, as a share of half its width. */
+const CUT = 1.54;
+
+/** The corners of the board with its border as steps from the middle, clockwise as seen from above. */
+export const OUTLINE: ReadonlyArray<readonly [x: number, z: number]> = (() => {
+  const side = MAP.size / 2 + F.borderWidth;
+  const cut = MAP.size - side - ((2 - CUT) * MAP.bayTiles * TILE) / 2;
+  if (!MAP.bayTiles) return [[side, side], [-side, side], [-side, -side], [side, -side]];
+  return [[side, cut], [cut, side], [-cut, side], [-side, cut], [-side, -cut], [-cut, -side], [cut, -side], [side, -cut]];
+})();
 
 /** All symbols side by side; the shape is in the alpha channel. */
 export function symbolAtlas(): CanvasTexture {
@@ -36,6 +47,11 @@ export class Floor {
   private next = new Float32Array(N * N * 4);
   private px = { value: 0.1 };
   private fade = { value: new Vector4() };
+  /** Color that the far end of the floor sinks into when it is seen from low down. */
+  readonly haze = { value: new Color(ARENA.haze) };
+  /** From above the floor goes on in black for as far as anybody looks. From low down it ends with the board, and what is around it begins, see backgrounds/. */
+  private endless = new PlaneGeometry(MAP.size * 4, MAP.size * 4);
+  private board = new ShapeGeometry(new Shape(OUTLINE.map(([x, z]) => new Vector2(x, -z))));
   private bayTeam: { value: Color[] };
 
   constructor(symbols: CanvasTexture, team: ReadonlyArray<readonly number[]>) {
@@ -53,7 +69,7 @@ export class Floor {
       uSym: { value: symbols },
       uPixel: this.px,
       uFade: this.fade,
-      uHaze: { value: new Color(ARENA.haze) },
+      uHaze: this.haze,
     };
     const mat = new MeshStandardMaterial({ roughness: 0.5, metalness: 0.1 });
     mat.userData.flat = true; // see FlashLight.receive
@@ -68,7 +84,7 @@ export class Floor {
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gGlow;')
         .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight * gKeep, uHaze, gHaze);\n#include <opaque_fragment>');
     };
-    this.mesh = new Mesh(new PlaneGeometry(MAP.size * 4, MAP.size * 4), mat);
+    this.mesh = new Mesh(this.endless, mat);
     this.mesh.rotation.x = -Math.PI / 2;
     this.mesh.position.set(MAP.size / 2, 0, MAP.size / 2);
     this.mesh.receiveShadow = true;
@@ -95,6 +111,7 @@ export class Floor {
     this.px.value = shot ? 0 : worldPerPixel;
     if (shot) this.fade.value.set(shot.at[0], shot.at[2], ...shot.fade);
     else this.fade.value.set(0, 0, 0, 0);
+    this.mesh.geometry = shot ? this.board : this.endless;
     const now = this.held.image.data as Float32Array;
     if (now.some((v, i) => v !== this.next[i])) {
       now.set(this.next);
@@ -214,7 +231,7 @@ const PAINT = /* glsl */ `
       c = mix(c, uBay, clamp(plate / uPx + 0.5, 0.0, 1.0));
       c += uBay * 1.1 * sym(b, ${f(SYMBOL.Upgrade)}, w * 0.64);
       gGlow = uBayTeam[k] * ln(plate - 0.7, 0.1) * smoothstep(w * 0.4, w * 0.56, min(abs(b.x), abs(b.y))) * ${f(F.bayLine)};
-      gKeep = 1.0 - 0.88 * clamp(-(corner + w * 1.54) * 0.7071 / uPx + 0.5, 0.0, 1.0);
+      gKeep = 1.0 - 0.88 * clamp(-(corner + w * ${f(CUT)}) * 0.7071 / uPx + 0.5, 0.0, 1.0);
     } else {
       // distance outside the playfield, which is a square with its corners cut out
       float d = min(max(o.x, cut.y), max(cut.x, o.y));
