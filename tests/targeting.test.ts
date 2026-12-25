@@ -405,21 +405,31 @@ describe('an army that stands around', () => {
 
   describe('next to its own bunker', () => {
     /** Twelve soldiers behind a bunker, four enemies in front of it who shoot at nothing else. */
-    const raid = (gapToWall: number) => {
+    const raid = (gapToWall: number, repairs = false) => {
       const w = field();
       const bunker = w.addStructure(0, ST.Bunker, 87.5, 37.5, true);
       bunker.makesUnits = false;
+      bunker.hp /= 2;
       const wall = bunker.x - bunker.half;
+      const builder = add(w, 0, UT.Builder, wall - 1, bunker.y);
+      w.players[0].minerals = 1000;
+      if (repairs) w.perform({ t: 'repair', player: 0, builder: builder.id, struct: bunker.id });
       const guards = Array.from({ length: 12 }, (_, k) => calm(add(w, 0, UT.Trooper, wall - gapToWall - 2 * (k % 3), bunker.y - 3 + 2 * Math.floor(k / 3))));
       const foes = [-3, -1, 1, 3].map((y) => add(w, 1, UT.Trooper, bunker.x + bunker.half + 12, bunker.y + y));
       w.issue({ t: 'attack', player: 1, units: foes.map((u) => u.id), target: bunker.id, isStruct: true });
       run(w, 2);
-      expect(bunker.hp).toBeLessThan(bunker.maxHp);
+      expect(bunker.lastHitTick).toBeGreaterThan(0);
+      expect(builder.order === Order.Repair).toBe(repairs);
       return { w, guards, foes };
     };
 
     it('goes after those who shoot at it from the far side', () => {
       const { w, guards, foes } = raid(3);
+      expect(guards.every((u) => foes.includes(w.targetOf(u) as Unit))).toBe(true);
+    });
+
+    it('does so too while a Builder repairs the bunker', () => {
+      const { w, guards, foes } = raid(3, true);
       expect(guards.every((u) => foes.includes(w.targetOf(u) as Unit))).toBe(true);
     });
 
