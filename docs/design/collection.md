@@ -33,11 +33,11 @@ Left: the unit types and the profile pictures, each as it looks now. Middle: the
 
 `reward.ts` puts the level on other screens, through `addPart` ([menus.md](menus.md#add-a-part-to-a-screen)). A crate opens over the screen it was opened from, and closing it goes back there.
 
-- **End screen:** one row with the level, the bar, and what paid for it ("+86 for playing, +100 for winning"). The bar fills once, a second after the result, because the result comes first. A new level plays the upgrade sound and brings the button "Open crate". With Screen shake off it stands there full at once. A match that pays nothing shows no row.
+- **Results of a match:** one row with the level, the bar, and what paid for it ("+86 for playing, +100 for winning"). The bar fills once, a moment after the results open, because the result comes first. A new level plays the upgrade sound and brings the button "Open crate". With Screen shake off the bar stands there full at once. A match that pays nothing shows no row.
 - **Last card of the tutorial:** the first crate, one line and one button, above "Play a real match".
 - **First page:** the same line beside the choices while a crate waits, and nothing when none does. Together with the mark on the tab that is all: no pop-ups and no countdowns.
 
-"Play again" stays the only large button on the end screen, and it must be in view without scrolling, also in a window of 1366 by 600 pixels. To make room, short windows leave out the small graph of the match and move the rows of the table closer together.
+None of these is a large button: "Play again", "Play a real match" and "Play" stay the only ones.
 
 ## Opening a crate
 

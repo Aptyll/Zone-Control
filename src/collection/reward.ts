@@ -48,7 +48,7 @@ addPart('end', 20, (host, { game, menu }) => {
   game.recorder?.update(); // the match may have ended in this very frame
   const r = lastReward();
   if (!r || r.id !== game.recorder?.id || !(r.pay.time || r.pay.win)) return;
-  host.innerHTML = `<div class="end-level"><b></b><i class="level-bar"><i></i></i><small>+${r.pay.time} for playing${r.pay.win ? `, +${r.pay.win} for winning` : ''}</small></div>`;
+  host.innerHTML = `<div class="end-level"><b></b><div><i class="level-bar"><i></i></i><small>+${r.pay.time} for playing${r.pay.win ? `, +${r.pay.win} for winning` : ''}</small></div></div>`;
   const [name, bar] = [host.querySelector('b')!, host.querySelector<HTMLElement>('.level-bar i')!];
   const { el: button, stop } = crateButton(game, menu);
   const show = (l: Level) => {
