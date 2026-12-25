@@ -119,3 +119,9 @@ RENDERER=2d node tools/arena-shot.cjs http://localhost:5199 out board
 ## Wreckage
 
 Burnt pieces are matte and blotched with soot (`ARENA.soot`). Before, steel stayed glossy, and a slab that landed facing the lamp was the brightest thing in the picture. How burnt a piece is travels with its lit slits (`charred` in `arena/pieces.ts`). Do not derive it from `tone`: retired and unfinished buildings are dark too, and must not look burnt.
+
+## The board's edge
+
+The board is one thick slab with cut corners (`ARENA.floor.slab`): a dark frame, a thin lip that is brighter toward the lamp, and below it the side the camera sees. The ground around it fades to black within about 15 units (`ARENA.floor.around`), dithered so the fade has no bands. Nothing stands out there: no scenery is Noah's rule. Shoot it with the `medge` scene.
+
+The mist around the center zone marks a rule, the line nobody can see across, so it must stay visible. It was halved on 2026-12-25 because it had become the largest bright shape on screen.

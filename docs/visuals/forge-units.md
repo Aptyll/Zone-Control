@@ -75,3 +75,9 @@ At the player's normal zoom a soldier is about 35 pixels, and pale metal next to
 Soldiers who wait behind a full front line are turned up to 20 times a second by the simulation while they look for a gap. Drawn as it is, the crowd twitches. `FORGE_UNITS.steady` averages a heading that keeps jumping and follows one that lasts, as after an order, at once. Only the drawing changes.
 
 Measure it with `node tools/motion-check.cjs <url>`. On 2026-12-25 it took a fight from 1.98 to 0.74 turns back and forth per soldier and second; marching stayed at 0.05. Smoothing their position as well was tried and dropped: 11% calmer in a fight, a little worse on a march.
+
+## Hurt and dead
+
+- A hit brightens the armor's own colors (`FORGE_UNITS.hit.paint`). White laid on top (`white`) hides the shapes and looks like chalk, so keep it near zero.
+- The dead turn to charcoal within 0.4 seconds (`FORGE_UNITS.corpse`). With more color left, a field of dead read as a live army, and yellow turned brown.
+- At play zoom a Howitzer has a dimmed hull and a turret in the team color (`FORGE_UNITS.calm.howitzer`), so a row of them does not merge. Its turret is still narrow and cut by a dark grille; a cleaner shape needs a change to the model.

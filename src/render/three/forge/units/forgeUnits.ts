@@ -687,7 +687,7 @@ export class ForgeUnits {
       const air = Math.min(b.age, b.flight);
       const t = b.flight ? (air / b.flight) * down * T.pose + Math.max(0, b.age - b.flight) : b.age;
       const turn = b.flip && b.age < b.flight ? air / b.flight : 0;
-      const fallen = Math.min(1, b.age / down);
+      const fallen = Math.min(1, b.age / Math.min(down, c.quick));
       const dark = 1 - (1 - c.darken) * fallen;
       const col = team[b.owner];
       const grey = (col[0] + col[1] + col[2]) / 3;

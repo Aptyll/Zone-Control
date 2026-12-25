@@ -30,6 +30,8 @@ export interface TankPose {
   skin: number;
 }
 
+const H = FORGE_UNITS.calm.howitzer;
+
 const VERTEX_HEAD = /* glsl */ `
   attribute vec3 aPart;
   attribute vec4 iPlace;  // x, z, hull yaw, siege
@@ -44,6 +46,7 @@ const VERTEX_HEAD = /* glsl */ `
   varying vec3 vTint;
   varying vec3 vLook;
   varying vec3 vRaw;
+  varying vec2 vTurret; // is it the turret's body, and how bright this part is at play zoom
   vec3 qrot(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
   vec3 yaw(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(c * v.x - s * v.z, v.y, s * v.x + c * v.z); }
   vec3 tip(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(c * v.x - s * v.y, s * v.x + c * v.y, v.z); }
@@ -82,6 +85,8 @@ const VERTEX_HEAD = /* glsl */ `
       if (kind > 2.5) p -= tip(qrot(cq, vec3(1.0, 0.0, 0.0)), iGun.y) * iGun.z;
     }
     bool onTurret = (kind > 0.5 && kind < 3.5) || kind > 4.5;
+    bool shell = kind > 0.5 && kind < 1.5;
+    vTurret = vec2(shell ? 1.0 : 0.0, shell ? 1.0 : onTurret ? ${H.gun.toFixed(2)} : ${H.hull.toFixed(2)});
     if (onTurret) {
       p.x -= uTurretX;
       p = yaw(p, iGun.x);
@@ -174,7 +179,7 @@ export class TankLayer {
     mat.onBeforeCompile = (s) => {
       vertex(s);
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vTint;\nvarying vec3 vLook;\nvarying vec3 vRaw;\nuniform float uFarTint;\nuniform float uQuiet;' + CALM + ASH + DRESS_HOWITZER)
+        .replace('#include <common>', '#include <common>\nvarying vec3 vTint;\nvarying vec3 vLook;\nvarying vec3 vRaw;\nvarying vec2 vTurret;\nuniform float uFarTint;\nuniform float uQuiet;' + CALM + ASH + DRESS_HOWITZER)
         .replace('#include <map_fragment>', /* glsl */ `
           float left = ash();
           if (left < 0.0) discard;
@@ -184,11 +189,12 @@ export class TankLayer {
           vec3 tone = max(mix(vec3(grey), vTint, ${P.saturation.toFixed(3)}), 0.0) * ${P.gain.toFixed(3)};
           vec3 orm = texture2D(roughnessMap, vMapUv).rgb;
           Coat coat = Coat(skin.rgb * (1.0 - paint), paint, 1.0, orm.g, orm.b, vec2(0.0), vec2(0.0));
-          coat.bare = calmed(coat.bare, tone * 1.9 * (1.0 - paint), ${FORGE_UNITS.calm.coverHowitzer.toFixed(3)}, uQuiet, vNormal);
+          coat.bare = calmed(coat.bare, tone * 1.9 * (1.0 - paint), mix(${FORGE_UNITS.calm.coverHowitzer.toFixed(3)}, ${H.turret.toFixed(3)}, vTurret.x), uQuiet, vNormal);
           vec3 bindX = dFdx(vBind), bindY = dFdy(vBind);
           if (vSkin > 0.5) dress(coat, skin.rgb, bindX, bindY);
           diffuseColor.rgb = coat.bare + skin.rgb * tone * 1.9 * coat.shade * coat.paint;
           diffuseColor.rgb = mix(diffuseColor.rgb, vTint * mix(${FORGE_UNITS.farTint.metal.toFixed(2)}, 1.0, paint), uFarTint) * vLook.y;
+          diffuseColor.rgb *= mix(1.0, vTurret.y, uQuiet);
           diffuseColor.rgb = mix(diffuseColor.rgb, ${v3(P.burnt)} + skin.rgb * 0.05, min(vLook.z, 1.0));`)
         .replace('#include <roughnessmap_fragment>', `float roughnessFactor = min(coat.rough + ${FORGE_UNITS.calm.rough.toFixed(3)} * uQuiet, 1.0);`)
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = coat.metal;')

@@ -149,7 +149,7 @@ export function unitMaterial(type: number, asset: UnitAsset, lod: number): UnitM
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp(coat.rough + ${F.calm.rough.toFixed(3)} * uQuiet, 0.16, 1.0);`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = coat.metal;')
       .replace('#include <normal_fragment_maps>', `normal = bumpNormal(normal, -vViewPosition, vMapUv, (uN.xy * 2.0 - 1.0) * mix(1.0, ${F.calm.relief.toFixed(3)}, uQuiet));\nif (coat.tilt != vec2(0.0)) normal = bumpNormal(normal, -vViewPosition, coat.at, coat.tilt);`)
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += (vTeam.rgb * 0.6 + 0.4) * vFlash + diffuseColor.rgb * mix(uFarLift.y, uFarLift.x, uM.r) * uFar;')
+      .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += (diffuseColor.rgb * ${F.hit.paint.toFixed(3)} + ${F.hit.white.toFixed(3)}) * vFlash + diffuseColor.rgb * mix(uFarLift.y, uFarLift.x, uM.r) * uFar;`)
       .replace('#include <aomap_fragment>', /* glsl */ `
         reflectedLight.indirectDiffuse *= uN.b;
         reflectedLight.indirectSpecular *= uN.b * uN.b;
