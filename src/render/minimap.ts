@@ -5,7 +5,7 @@ import type { World } from '../sim/world';
 import { drawSignalsOnMinimap } from '../team/draw';
 import type { SignalMark } from '../team/signals';
 import type { Camera } from './camera';
-import { FEEDBACK } from './feedback';
+import { FEEDBACK, drawMarker, type Marker } from './feedback';
 import { GROUND, TEAM, TEAM_LIGHT, cornerColor, rgba } from './palette';
 import { STAR, symbolCanvas, tracePath } from './symbols';
 
@@ -22,6 +22,7 @@ export interface MinimapView {
   rallies: Array<{ fromX: number; fromY: number; x: number; y: number }>;
   pings: Array<{ x: number; y: number; age: number; color: string }>;
   signals: readonly SignalMark[];
+  orders: readonly Marker[];
 }
 
 /** The look. Sizes are HUD pixels, times are seconds. Guide: docs/visuals/hud.md. */
@@ -311,6 +312,11 @@ export class Minimap {
     }
 
     this.drawFrame(cam);
+    g.save();
+    g.scale(d, d);
+    const small = { sx: (x: number) => (x * k) / d, sy: (y: number) => (y * k) / d, zoom: k / d };
+    for (const m of view.orders) if (m.onMap) drawMarker(g, small, m, FEEDBACK.marker.mapPx);
+    g.restore();
     drawSignalsOnMinimap(g, d, k, view.signals);
   }
 
