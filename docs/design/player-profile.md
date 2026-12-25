@@ -26,6 +26,8 @@ To make accounts possible later:
 | `zc-matches` | One line per match, newest first, the last 1,000 | About 0.5 KB each |
 | `zc-details-<id>` | Scoreboard, graph and moments, for the last 100 matches | 4 to 10 KB each |
 
+| `zc-milestones` | Milestones the player has reached, with the day and the match | Tiny |
+
 Browsers give a site about 5 MB. When there is no room left, the graphs of the oldest matches go first. The numbers are `HISTORY` in `src/config.ts`.
 
 ## How a match gets into the history
@@ -47,11 +49,12 @@ They sit in the menu frame ([menus.md](menus.md)). Styles: `src/profile/profile.
 
 | Where | What | File |
 | --- | --- | --- |
-| Profile, left | Picture, name, level, a few totals, the last ten matches, and the way to a copy | `page.ts`, `copyUi.ts` |
+| Profile, left | Picture, name, level, a few totals, the last ten matches, the newest medals, and the way to a copy | `page.ts`, `copyUi.ts` |
 | Profile, Matches | The history by day. A row has the result and place, mode and level, the main soldier, the army over the match as a small line, kills, losses and length | `page.ts` |
 | Profile, Statistics | Places, wins against each computer level, soldiers made and killed, personal bests | `page.ts`, numbers in `stats.ts` |
+| Profile, Milestones | Every milestone with its medal, the day it was reached, or how far the player is. The first six also stand on the profile of somebody without a match, as a list of things to try | `milestonePage.ts`, `medals.ts` |
 | Match details | Result, graph with every team, what happened, scoreboard, and the army of any player in the match | `matchPage.ts`, `graph.ts` |
-| Top right of every menu page, Play page, end screen | Picture, name and level; the last match; the graph of the match that just ended | `parts.ts` |
+| Top right of every menu page, Play page, end screen | Picture, name and level; the last match; the milestones and the graph of the match that just ended | `parts.ts` |
 
 What to keep when changing them:
 
@@ -62,6 +65,21 @@ What to keep when changing them:
 - **Hidden things stay hidden.** The skill rating of quick match is never shown.
 - **Names in this data can come from other people**: run them through `cleanName`, as `playerNames` does.
 - The graph has one life line per team below it: how long the team lasted, its lost bunkers (empty roofs), its nukes and who went out (crosses). Pointing at the list of moments moves the reading line on the graph.
+
+## Milestones
+
+27 things that a player does for the first time, does well, or does often: finish the tutorial, win on Hard, come back from the last bunker, kill 100,000 enemies. What there is stands in `milestones.ts`, the numbers in `MILESTONES` in `src/config.ts`, and what a player has in `reached.ts`.
+
+- **They bring a medal and nothing else.** No points and no items, so there is one way to earn things ([collection.md](collection.md)) and nobody has to play for a goal they do not enjoy. The collection may tie a picture to one.
+- **Never in the way of a match.** They show up on the end screen (the three best ones of the match) and on the profile, never while playing.
+- **"First steps" is for new players.** It names the parts of the game that beginners miss, such as a second bunker, the nuke and the Howitzer, without a lesson.
+- **Ids are for good.** They are saved in browsers and named by the collection. A test holds the list. Names, texts and numbers can change, and whoever has reached one keeps it.
+- **Bronze, steel and gold** say how hard one is, and one to three pips say it again without color. The metals are muted, and nothing glows.
+- **Matches from before count.** The first visit with milestones goes through the whole history, one match after the other, so every medal has its real day. Loading a copy does the same with the joined history.
+- "Win on Hard" and the like count matches alone and with friends, not quick matches. "Master of the arena" goes by the table "Against the computer" on the statistics page, so only matches alone count.
+- Other code: `milestoneReached(id)`, `onMilestone(fn)`, and `findMilestone(id)` for the name and the goal as a sentence.
+
+**[Measured]** With computers playing the person's seat, 36 sample matches reach 20 of 27. A person may be slower or faster; nobody has tried yet. **Ideas for later:** winning with a friend and in quick match, once online play is open to everybody.
 
 ## Trying it with a full history
 
