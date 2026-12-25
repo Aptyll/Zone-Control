@@ -573,7 +573,9 @@ export const AI_PUSH = {
   collect: 12, // goes in this many seconds after a Trooper would have been there, whoever is missing...
   waitPartner: 16, // ...and this much later when the partner is coming as well
   close: 50, // an army that is this close to the target already, and stands together, goes straight in
-  join: 0.5, // attack score of the bunker the partner is on its way to
+  callEvery: 5, // a computer tells its computer partner this often where it goes, with the same signal that people use...
+  callHolds: 12, // ...and the partner believes it for this many seconds
+  join: 0.5, // attack score of the bunker the partner goes to
   partnerReady: 0.6, // goes nowhere alone while the partner has less than this share of its supply limit: until then the middle pays more
   stay: 0.6, // attack score of the bunker it is attacking already, so that it does not walk back and forth between two
   view: 1.5, // on a push the army is a long column, so its own side counts this many times as far around the fight

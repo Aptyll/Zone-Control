@@ -101,6 +101,9 @@ export class AIController {
   private readonly scout = new Scout();
   /** How strong its team is, compared with the soldiers it expects at the target. */
   private odds = 0;
+  /** The bunker it last told its computer partner about, or -1, and when it says so again. */
+  private calledFor = -1;
+  private nextCall = 0;
   /** What its last nuke had to be worth. */
   private nukeLeast = 0;
   /** The builder who comes along on a push with a nuke, or -1. */
@@ -337,6 +340,7 @@ export class AIController {
       goal = this.mode === 'attack' ? this.middle(myBunkers) : { ...waiting, attack: true };
       waits = true;
     }
+    this.call(w);
     this.manageGuns(w, army, friends, enemies, guarded, goal, waits, haven, cx, cy);
     if (this.p.garrison) this.manageGarrisons(w, main, enemies, myBunkers);
     if (this.p.useStim) this.useStim(w, main, theirs);
@@ -486,7 +490,7 @@ export class AIController {
     // partners do more together: lean toward what a partner's army is already near
     const helped = w.partners(this.player).length ? candidates.filter((b) => this.partnerNear(w, b)) : [];
     const mate = plans ? this.mate(w) : null;
-    this.pairTarget = mate ? attackOf(w, mate.id, this.partnerSoldiers(w), () => candidates)?.id ?? 0 : 0;
+    this.pairTarget = mate ? this.called(w, mate) ?? attackOf(w, mate.id, this.partnerSoldiers(w), () => candidates)?.id ?? 0 : 0;
     const joint = this.pairTarget ? candidates.find((b) => b.id === this.pairTarget) : undefined;
     if (joint && !helped.includes(joint)) helped.push(joint);
     let best: EnemyBunker | null = null;
@@ -499,7 +503,7 @@ export class AIController {
       let dOwn = Infinity;
       for (const m of myBunkers) dOwn = Math.min(dOwn, hypot(m.x - b.x, m.y - b.y));
       const hunted = w.players[b.owner].team === prey.team;
-      if (dOwn > reach * (hunted ? AI_PREY.reach : 1)) continue;
+      if (dOwn > reach * (hunted ? AI_PREY.reach : 1) && b !== joint) continue;
       const attacking = plans && this.mode === 'attack' && this.target?.id === b.id;
       const dist = hypot(b.x - cx, b.y - cy) * 0.6 + hypot(b.x - home.x, b.y - home.y) * 0.4;
       let score = (1 - b.hpFrac) * 2 + 1 / (1 + dist / 50) + this.grudge[b.owner] * AI_FIGHT.grudge;
@@ -539,6 +543,32 @@ export class AIController {
     const together = helped.some((b) => b.id === now.id);
     if (mate && !together && mate.supplyUsed < mate.supplyCap * AI_PUSH.partnerReady && !(this.mode === 'attack' && hypot(cx - now.x, cy - now.y) < AI_FIGHT.meetBefore + AI_FIGHT.meetRadius)) this.target = null;
     return together;
+  }
+
+  /** The bunker a computer partner said it goes to, 0 when it pulled back since, or undefined without any word from it. */
+  private called(w: World, mate: Player): number | undefined {
+    for (let i = w.signals.length - 1; i >= 0; i--) {
+      const s = w.signals[i];
+      if (s.from !== mate.id) continue;
+      if (w.tick - s.tick > AI_PUSH.callHolds * SIM_HZ) return undefined;
+      return s.kind === 'attack' ? s.struct : 0;
+    }
+    return undefined;
+  }
+
+  /** Tells a computer partner where it goes, so that they go together, and when it does not any more. */
+  private call(w: World): void {
+    const { target: t } = this;
+    if (!this.p.plansAttacks || !this.mate(w)) return;
+    if (this.mode === 'attack' && t && t.id >= 0) {
+      if (w.tick < this.nextCall && this.calledFor === t.id) return;
+      this.nextCall = w.tick + AI_PUSH.callEvery * SIM_HZ;
+      this.calledFor = t.id;
+      w.issue({ t: 'signal', player: this.player, kind: 'attack', x: t.x, y: t.y });
+    } else if (this.calledFor >= 0) {
+      this.calledFor = -1;
+      w.issue({ t: 'signal', player: this.player, kind: 'retreat', x: this.home[0], y: this.home[1] });
+    }
   }
 
   /** The other computer player of the team, while it is in the match and runs its own army. */

@@ -1,0 +1,188 @@
+import { describe, expect, it } from 'vitest';
+import { AI_PREY, AI_PUSH, AI_SCOUT, MAP, SIM_HZ, SPAWN, ST, SUPPLY, UT, type Difficulty } from '../src/config';
+import { AIController } from '../src/sim/ai';
+import { Order, type Structure, type Unit } from '../src/sim/entities';
+import { Scout } from '../src/sim/scout';
+import { World } from '../src/sim/world';
+
+const C = MAP.size / 2;
+
+/** A teams match without production: the only soldiers are the ones a test puts there. Player 0 starts bottom left. */
+function field(minute = 0): World {
+  const w = new World({ seed: 1, humanPlayer: false, mode: 'teams' });
+  for (const s of w.structures) s.makesUnits = false;
+  for (const u of w.units) if (u.alive && u.type !== UT.Builder) w.killUnit(u, -1);
+  for (const p of w.players) p.nukes = 0;
+  w.tick = minute * 60 * SIM_HZ;
+  return w;
+}
+const squad = (w: World, owner: number, n: number, x: number, y: number) =>
+  Array.from({ length: n }, (_, i) => w.spawnUnit(owner, UT.Trooper, x + (i % 8) * 2 - 7, y + Math.floor(i / 8) * 2)!);
+const bunker = (w: World, owner: number, x: number, y: number) => {
+  const b = w.addStructure(owner, ST.Bunker, x, y, true);
+  b.makesUnits = false;
+  w.recountPlayers();
+  return b;
+};
+/** Lets some computer players play. `each` runs after every tick. */
+function play(w: World, ais: AIController[], seconds: number, each: () => void = () => {}): void {
+  for (let i = 0; i < seconds * SIM_HZ; i++) {
+    for (const ai of ais) {
+      w.players[ai.player].minerals = 0;
+      ai.update(w);
+    }
+    w.step();
+    w.events.length = 0;
+    each();
+  }
+}
+const alive = (us: Unit[]) => us.filter((u) => u.alive);
+const distance = (us: Unit[], to: { x: number; y: number }) => {
+  const here = alive(us);
+  return Math.hypot(here.reduce((n, u) => n + u.x, 0) / here.length - to.x, here.reduce((n, u) => n + u.y, 0) / here.length - to.y);
+};
+
+describe('a push of a computer player', () => {
+  it('starts in front of its own bunker closest to the target, together with its partner', () => {
+    const w = field();
+    const post = bunker(w, 0, C - 37.5, C + 12.5);
+    bunker(w, 1, 62.5, C + 62.5);
+    const target = bunker(w, 2, C - 37.5, C - 37.5);
+    w.fog.explored[0].fill(1);
+    w.fog.explored[1].fill(1);
+    const mine = squad(w, 0, 48, post.x - 6, post.y + 14);
+    const friends = squad(w, 1, 48, 60, 176); // much farther away
+    let early = 0;
+    let [late, gap] = [0, Infinity];
+    play(w, [new AIController(0, 'normal'), new AIController(1, 'normal')], 40, () => {
+      const at = distance(mine, target);
+      if (w.time < 6) early = Math.max(early, Math.hypot(...([0, 1] as const).map((k) => (k ? post.y - alive(mine)[0].y : post.x - alive(mine)[0].x))));
+      if (!late && at < 26) [late, gap] = [w.time, distance(friends, target)];
+    });
+    expect(early).toBeLessThan(AI_PUSH.ahead + 20); // it does not go in alone
+    expect(late).toBeGreaterThan(8);
+    expect(gap).toBeLessThan(45);
+  });
+
+  it('goes on although a few enemies raid a bunker at home', () => {
+    const w = field();
+    const home = w.structures.find((s) => s.owner === 0 && s.type === ST.Bunker)!;
+    bunker(w, 0, C - 37.5, C + 12.5);
+    const target = bunker(w, 2, C - 37.5, C - 37.5);
+    target.hp = target.maxHp *= 20; // it takes a while
+    w.fog.explored[0].fill(1);
+    const army = squad(w, 0, 48, C - 40, C);
+    const ai = new AIController(0, 'normal');
+    play(w, [ai], 20);
+    expect(distance(army, target)).toBeLessThan(26);
+    const raid = squad(w, 4, 30, home.x + 4, home.y - 14);
+    w.issue({ t: 'attack', player: 4, units: raid.map((u) => u.id), target: home.id, isStruct: true });
+    const late = squad(w, 0, 8, home.x - 6, home.y + 12); // new soldiers at home
+    play(w, [ai], 10);
+    expect(distance(army, target)).toBeLessThan(26);
+    expect(alive(late).filter((u) => u.target >= 0 || Math.hypot(u.goalX - home.x, u.goalY - home.y) < 8).length).toBeGreaterThan(4);
+  });
+
+  it('brings down a bunker that would fall in time, whoever defends it, but not on Easy', () => {
+    const left = (level: Difficulty) => {
+      const w = field(9);
+      bunker(w, 0, C - 37.5, C + 12.5);
+      const target = bunker(w, 2, C - 37.5, C - 37.5);
+      target.hp *= 0.5;
+      w.fog.explored[0].fill(1);
+      const army = squad(w, 0, 48, target.x, target.y + 18);
+      squad(w, 2, 26, target.x, target.y - 12);
+      const ai = new AIController(0, level);
+      let shooting = 0;
+      play(w, [ai], 14, () => {
+        shooting = Math.max(shooting, alive(army).filter((u) => u.order === Order.AttackStruct && u.target === target.id).length);
+      });
+      return { shooting, fell: !target.alive };
+    };
+    const normal = left('normal');
+    expect(normal.fell).toBe(true);
+    expect(normal.shooting).toBeGreaterThan(30);
+    expect(left('easy').shooting).toBe(0);
+  });
+});
+
+describe('whom everybody goes for', () => {
+  /** Which of two bunkers it attacks. The one of team 1 is a little closer to its end. */
+  const attacked = (minute: number, scores: number[], out = -1, person = -1) => {
+    const w = field(minute);
+    bunker(w, 0, C - 37.5, C + 37.5);
+    const one = bunker(w, 2, C - 37.5, C - 12.5);
+    const two = bunker(w, 4, C + 12.5, C + 37.5);
+    one.hp *= 0.9;
+    for (const b of [one, two]) squad(w, 1, 1, b.x + 7, b.y + 9); // a partner's soldier has both in sight
+    w.players.forEach((p) => {
+      p.stats.score = scores[p.team];
+      if (p.team === out) p.alive = false;
+      if (p.team === person) p.isAI = false;
+    });
+    const army = squad(w, 0, 48, C - 42, C + 42);
+    const near = [Infinity, Infinity];
+    play(w, [new AIController(0, 'normal')], 16, () => [one, two].forEach((b, i) => (near[i] = Math.min(near[i], distance(army, b)))));
+    return near[0] < near[1] ? 1 : 2;
+  };
+
+  it('is the team with the lowest score while all of them stand, but not in the first minutes', () => {
+    expect(attacked(AI_PREY.from + 1, [5000, 4500, 4000, 4600])).toBe(2);
+    expect(attacked(AI_PREY.from + 1, [5000, 4000, 4500, 4600])).toBe(1);
+    expect(attacked(AI_PREY.from - 4, [500, 450, 400, 460])).toBe(1);
+  });
+
+  it('is the strongest once three are left', () => {
+    expect(attacked(20, [5000, 4500, 5600, 0], 3)).toBe(2);
+  });
+
+  it('is never a team with a person on it', () => {
+    expect(attacked(AI_PREY.from + 1, [5000, 4500, 4000, 4600], -1, 2)).toBe(1);
+    expect(attacked(20, [5000, 4500, 5600, 0], 3, 2)).toBe(1);
+  });
+});
+
+describe('the count of enemy armies', () => {
+  const look = (scout: Scout, w: World, bunkers: Structure[] = []) => scout.look(w, w.units.filter((u) => u.alive && u.owner !== 0 && w.unitVisibleTo(0, u)), bunkers, () => 1);
+
+  it('is what a player has seen, plus what an enemy can have made since, minus who died in sight', () => {
+    const w = field();
+    const scout = new Scout();
+    const home = w.structures.find((s) => s.owner === 2 && s.type === ST.Bunker)!;
+    look(scout, w);
+    const count = () => scout.expected(w, 1, [], home.x, home.y);
+    expect(count()).toBe(0);
+    // twenty soldiers walk by
+    squad(w, 0, 2, C, C + 20);
+    const seen = squad(w, 2, 20, C, C + 12);
+    for (let i = 0; i < 4; i++) w.step();
+    look(scout, w);
+    expect(count()).toBeGreaterThanOrEqual(20);
+    expect(count()).toBeLessThan(22);
+    for (const u of seen.slice(0, 12)) if (u.alive) w.killUnit(u, 0);
+    look(scout, w);
+    const after = count();
+    expect(after).toBeGreaterThanOrEqual(alive(seen).length);
+    expect(after).toBeLessThan(alive(seen).length + 3);
+    // out of sight for a minute: one bunker for each player of the team
+    w.tick += 60 * SIM_HZ;
+    for (const u of alive(seen)) u.x = u.y = 190;
+    scout.look(w, [], [], () => 1);
+    expect(count()).toBeCloseTo(after + (2 * 60) / SPAWN.every, 0);
+    w.tick += 600 * SIM_HZ;
+    scout.look(w, [], [], () => 1);
+    expect(count()).toBe(2 * (SUPPLY.base + SUPPLY.perBunker));
+  });
+
+  it('leaves out soldiers it sees too far away to come back in time', () => {
+    const w = field();
+    const scout = new Scout();
+    squad(w, 0, 2, C, C + 20);
+    const away = squad(w, 2, 20, C, C + 12);
+    for (let i = 0; i < 4; i++) w.step();
+    look(scout, w);
+    const all = scout.expected(w, 1, away, C, C);
+    const [x, y] = [C, C + 12 - AI_SCOUT.home - 10];
+    expect(all - scout.expected(w, 1, away, x, y)).toBeCloseTo(20, 0);
+  });
+});
