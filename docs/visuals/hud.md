@@ -137,6 +137,7 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 - The tiles are lighter than on the board, because fog and the small size swallow dark shades. Fog lies on the ground only: buildings and soldiers are drawn above it.
 - A rally point shows while its bunker is selected, like on the board.
 - Everything sits on whole pixels, so it is sharp at any interface size.
+- Never draw from a canvas and then change it in the same go. Safari's engine may copy it only later: every tile had the Snipers' sign there until each sign got a canvas of its own.
 - Crystals are on it as small diamonds in their own color, only where your side sees the ground right now (Noah, 2026-12-25). It is unknown whether the original shows them there.
 - No eyeball in the middle (Noah, 2026-12-25: "The middle shouldn't be an eyeball, it should be something stylized").
 
@@ -176,4 +177,4 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 
 ## Checking a change
 
-`HUD=1 node tools/arena-shot.cjs http://localhost:5199 out start pause help end lost army builder bunkercard upgrades`, with `MODE=teams` for four pairs and `W=1280 H=720` for a small window. The full screens tighten below 880 pixels of height and again below 700, so that the main button stays in view.
+`HUD=1 node tools/arena-shot.cjs http://localhost:5199 out start pause help end lost army builder bunkercard upgrades`, with `MODE=teams` for four pairs and `W=1280 H=720` for a small window. Look at it in Firefox and in Safari's engine too: `tools/other-browsers.mjs` opens both. The full screens tighten below 880 pixels of height and again below 700, so that the main button stays in view.
