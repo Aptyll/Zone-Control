@@ -42,8 +42,8 @@
  * Where the console talks: right on top of the tabs and exactly as wide, like a lid. From the bottom up: a tip, or help with
  * the order that waits, and the answer to the last click. It comes out from behind the tabs, so nothing is drawn below them.
  */
-#low { position: absolute; left: var(--block); width: var(--wide); bottom: 184px; display: grid; justify-items: center; clip-path: inset(-100cqh -100cqw -2px); pointer-events: none !important; }
-#groups.any ~ #low { bottom: 228px; }
+#low { position: absolute; left: var(--block); width: var(--wide); bottom: var(--console); display: grid; justify-items: center; clip-path: inset(-100cqh -100cqw -2px); pointer-events: none !important; }
+#groups.any ~ #low { bottom: calc(var(--console) + 40px); }
 @keyframes wordsIn { from { transform: translateY(6px); opacity: 0; } }
 /* an answer, and why a spot is a bad one: plain words on the battlefield, like the scores */
 .reply { margin: 0 0 8px; font: 700 20px/24px var(--font); text-align: center; text-wrap: balance; color: #eef2f6; text-shadow: var(--legible); transition: opacity 0.4s; animation: wordsIn 0.16s var(--ease); }
@@ -52,14 +52,14 @@
 .reply p { margin: 0; }
 .reply > :is(b, kbd) { display: none; }
 
-/* a lid: a picture of what it is about, and the words */
-.lid-words { display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; min-height: 46px; padding: 2px 42px 2px 2px; font: 500 16px/21px var(--font); --tl: var(--cut); --tr: var(--cut); animation: lidIn var(--arrive) var(--ease); }
-#groups.any ~ #low .lid-words { --bl: var(--cut); --br: var(--cut); }
+/* a lid: a picture of what it is about, and the words. With up to two lines it ends exactly as high as the minimap beside it */
+.lid-words { display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; min-height: calc(var(--map) - var(--panel) - var(--tab)); padding: 2px 42px 2px 2px; font: 500 16px/21px var(--font); --tr: var(--cut); animation: lidIn var(--arrive) var(--ease); }
+#groups.any ~ #low .lid-words { --tl: var(--cut); --bl: var(--cut); --br: var(--cut); }
 @keyframes lidIn { from { transform: translateY(100%); } }
 /* the lid is there already: only what it says changes */
 .lid-words > :is(.notice-face, p) { animation: settleIn 0.12s ease-out; }
 #modebar:has(+ #hint:not(.hidden)) .lid-words { animation: none; }
-.lid-words p { margin: 0; padding: 9px 0 10px; text-wrap: pretty; }
+.lid-words p { margin: 0; padding: 4px 0 6px; text-wrap: pretty; }
 .lid-words strong { display: block; color: #eef2f6; }
 .lid-words b { color: #fff; }
 .lid-words .notice-face { width: 72px; margin: 0; }
@@ -72,7 +72,6 @@
 #modebar small { margin-left: auto; font-size: 14px; color: var(--muted); white-space: nowrap; }
 
 /* a tip (tips.ts). Clicks go through it to the battlefield, and only its buttons take them */
-#hint { min-height: 66px; }
 #hint.hidden { transform: translateY(100%); transition: transform 0.16s ease-in, display 0.16s allow-discrete; animation: none; }
 #modebar:not(.hidden) + #hint { display: none; }
 .tip-keys { white-space: nowrap; }

@@ -37,8 +37,14 @@
   --accent: var(--you);
   --you-dim: color-mix(in srgb, var(--you) 45%, #14171b);
   --you-fill: color-mix(in srgb, var(--you) 20%, #1c2024);
-  /* up to the upper edge of the tabs */
-  --console: 186px;
+  /* the console stands on the lower edge of the screen, so there the black edge of its slabs is outside */
+  --foot: calc(-1 * var(--half));
+  /* the minimap and three rows of orders are equally high. The selection panel and the tabs on it are lower */
+  --map: calc(3 * var(--cell));
+  --panel: 128px;
+  --tab: 44px;
+  /* what it covers in the middle: up to the upper edge of the tabs */
+  --console: calc(var(--foot) + var(--panel) + var(--tab));
   /* height of the resources at the top right; the scoreboard hangs below them */
   --res-h: 28px;
   --ui: 1;
@@ -87,9 +93,9 @@ canvas#game { position: fixed; inset: 0; display: block; cursor: default; }
 /* The rest of the grid: a tab, and a block of the selection panel below it, are one unit wide. All of them end before the orders. */
 @property --u { syntax: '<length>'; inherits: true; initial-value: 148px; }
 #hud > * {
-  --u: min(148px, (100cqw - 280px - 5 * var(--cell)) / var(--tabs));
-  /* tabs, selection panel and what the console says: the left edge and the width they share */
-  --block: 254px;
+  --u: min(148px, (100cqw - 12px - 2 * var(--foot) - var(--map) - 5 * var(--cell)) / var(--tabs));
+  /* tabs, selection panel and what the console says: the left edge, right beside the minimap, and the width they share */
+  --block: calc(var(--foot) + var(--map));
   --wide: calc(var(--tabs) * var(--u));
 }
 /*
@@ -127,7 +133,7 @@ canvas#game { position: fixed; inset: 0; display: block; cursor: default; }
  * It is painted once and hardly costs anything per frame. A filter does, so only what is small and comes and goes has one.
  */
 .lift, :is(#mapbar, #tabs, #selpanel)::before, #mapbar::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: var(--cut); box-shadow: var(--lift); }
-#mapbar::after { inset: 100% auto auto 0; width: 228px; height: 228px; }
+#mapbar::after { inset: 100% auto auto 0; width: var(--map); height: var(--map); }
 :is(#low, #notices, #bought) { filter: drop-shadow(var(--lift)); }
 /* the inlaid line: a ring that follows the cut corners. --ring is its paint */
 .slab::after {
@@ -142,7 +148,9 @@ canvas#game { position: fixed; inset: 0; display: block; cursor: default; }
 button.slab { padding: 0; border: 0; border-radius: 0; color: inherit; cursor: pointer; }
 /* a key answers in the same frame: it sinks and the light leaves its upper edge. Only the way back takes a moment */
 :is(button, [role='button']).slab { transition: --f1 var(--settle), --f2 var(--settle), --f3 var(--settle), --hi var(--settle), --lo var(--settle), --lit var(--settle); }
-:is(button, [role='button']).slab:hover { --f1: var(--over1, #2e353c); --f2: var(--over2, #252b31); --f3: var(--over3, #20252a); transition-duration: var(--quick); }
+/* what can be pressed is lighter than what only shows something */
+:where(button, [role='button']).slab { --f1: #333b43; --f2: #2a3138; --f3: #242a30; --hi: rgba(255, 255, 255, 0.15); }
+:is(button, [role='button']).slab:hover { --f1: var(--over1, #414b55); --f2: var(--over2, #353e46); --f3: var(--over3, #2d353c); transition-duration: var(--quick); }
 :is(button, [role='button']).slab:is(:active, .pressed) { --f1: #0f1214; --f2: #121518; --f3: #171a1e; --hi: rgba(0, 0, 0, 0.5); --lo: rgba(255, 255, 255, 0.09); transition-duration: 0s; }
 .slab.on { --lit: 15%; --ring: var(--you); }
 /* trouble makes the whole face red (tabs.css, news.css), with two pulses when it begins */
@@ -164,10 +172,9 @@ button.slab.words { display: flex; align-items: center; justify-content: center;
 /* The bottom console, laid out like the original's: map, selection, 5 x 3 command card. */
 /* No bar and no shade: slabs on the battlefield. Its height is what they cover in the middle, and the camera centers above that. */
 #console { position: absolute; left: 0; right: 0; bottom: 0; height: var(--console); pointer-events: none !important; }
-#minimap-wrap { position: absolute; z-index: 1; left: 12px; bottom: 12px; padding: 4px; line-height: 0; }
+#minimap-wrap { position: absolute; z-index: 1; left: var(--foot); bottom: var(--foot); padding: 4px; line-height: 0; }
 /* the clock and the signals stand on the minimap */
-#mapbar { position: absolute; left: 12px; bottom: 240px; display: flex; }
-#mapbar > :first-child { --tl: var(--cut); }
+#mapbar { position: absolute; left: var(--foot); bottom: calc(var(--foot) + var(--map)); display: flex; }
 #mapbar > :last-child, #mapbar > :has(+ [hidden]) { --tr: var(--cut); }
 #clockbar { display: grid; place-items: center; width: 84px; height: 32px; }
 #minimap { cursor: crosshair; }

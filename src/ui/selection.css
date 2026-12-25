@@ -2,8 +2,12 @@
  * The selection panel in the middle of the console (selection.ts), on the same grid as the tabs above it: a block is one
  * unit (--u) wide. Guide: docs/visuals/hud.md.
  */
-#selpanel { --you-ink: color-mix(in srgb, var(--you) 76%, #fff); position: absolute; left: var(--block); bottom: 12px; font: 600 16px/1.2 var(--font); }
-#sel-body { display: flex; width: var(--wide); height: 128px; }
+#selpanel { --you-ink: color-mix(in srgb, var(--you) 76%, #fff); position: absolute; left: var(--block); bottom: var(--foot); font: 600 16px/1.2 var(--font); }
+#sel-body { display: flex; width: var(--wide); height: var(--panel); }
+/* these blocks show something, so they lie deeper than the tabs, which can be pressed */
+#selpanel .slab { --f1: #14171b; --f2: #171b1f; --f3: #1a1e22; }
+#selpanel .slab::before { box-shadow: inset 0 3px 7px rgba(0, 0, 0, 0.6), inset -1px -1px 0 rgba(255, 255, 255, 0.05); }
+#selpanel button.slab:hover { --f1: #1b2025; --f2: #1f242a; --f3: #22282e; }
 #sel-body > .slab { flex: 1 1 0; min-width: 0; }
 #sel-body > :is(.facts, .job) { flex: none; width: calc(1.5 * var(--u)); }
 /* something else was picked: its picture and its words are there at once and settle in a moment */

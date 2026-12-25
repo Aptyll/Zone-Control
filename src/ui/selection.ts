@@ -8,7 +8,7 @@ import { Order, type Structure, type Unit } from '../sim/entities';
 import { doing, jobOf, looks, shortName, supplyOf, workOf, type Work } from './doing';
 import { UNIT_ICONS, icon, type IconName } from './icons';
 import { Living } from './living';
-import { cardHead, cutCorners, fillBar, markup, quoted, text } from './parts';
+import { cardHead, fillBar, markup, quoted, text } from './parts';
 import { picture, turnFile, unitPicture, type PictureName } from './portraits';
 import { rankOf } from './ranks';
 import { drawRoster, markCanvas, markSize, matchups } from './roster';
@@ -142,14 +142,11 @@ export class SelectionPanel {
     this.body.innerHTML = html();
     this.body.classList.toggle('fresh', this.chosen); // what the player just picked settles in. When a kind of soldier dies out, nothing moves
     this.chosen = false;
-    // the console ends here, so the lower corners are cut. A last row with fewer slabs has wider ones
-    const slabs = [...this.body.children] as HTMLElement[];
-    const columns = Math.ceil(slabs.length / rows);
+    const columns = Math.ceil(this.body.childElementCount / rows); // a last row with fewer slabs has wider ones
     this.body.classList.toggle('rows', rows > 1);
     this.body.classList.toggle('tight', rows > 1 && columns > this.tabs());
     this.body.style.setProperty('--rows', String(rows));
     this.body.style.setProperty('--columns', String(columns));
-    slabs.forEach((e, i) => cutCorners(e, `${i === columns * (rows - 1) ? 'bl ' : ''}${i === slabs.length - 1 ? 'br' : ''}`.trim()));
     this.fillIcons(this.body);
     const color = TEAM[owner];
     this.living.clear();
