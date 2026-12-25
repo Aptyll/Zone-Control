@@ -1,10 +1,11 @@
 import './scoreboard.css';
-import { MODES, TRADE } from '../config';
+import { MODES } from '../config';
 import type { Game } from '../game';
 import { TEAM } from '../render/palette';
 import { keyFor, keyLabel } from '../settings/keys';
 import { saveValue, savedValue } from '../settings/store';
 import type { World } from '../sim/world';
+import { lookAt, teamCard } from '../team/line';
 import { icon } from './icons';
 
 /** Same order as `bayRect`. */
@@ -50,10 +51,15 @@ export class Scoreboard {
     this.list = this.root.querySelector('.sb-list')!;
     this.toggleBtn = this.root.querySelector('.sb-toggle')!;
     this.toggleBtn.addEventListener('click', () => this.toggle());
+    const mate = (e: Event) => (e.target as HTMLElement).closest<HTMLElement>('.sb-mate');
+    this.list.addEventListener('pointerover', (e) => {
+      const m = mate(e);
+      if (m) m.dataset.tip = teamCard(this.g, Number(m.dataset.mate), this.name(Number(m.dataset.mate)));
+    });
     // on press, not click: the list redraws often enough to swallow the release
     this.list.addEventListener('pointerdown', (e) => {
-      const b = (e.target as HTMLElement).closest<HTMLElement>('.sb-give');
-      if (b) this.g.sendMinerals(Number(b.dataset.to));
+      const m = mate(e);
+      if (m) lookAt(this.g, Number(m.dataset.mate));
     });
     this.show();
   }
@@ -91,7 +97,8 @@ export class Scoreboard {
     const row = (i: number) => {
       const p = w.players[i];
       const cls = `sb-row${p.alive ? '' : ' out'}${i === me ? ' me' : ''}`;
-      return `<div class="${cls}" style="--c:${TEAM[i]}"><span>${this.name(i)}</span><b>${p.stats.score}</b></div>${this.partner(i)}`;
+      const mate = i !== me && p.alive && w.allied(i, me) ? ` class="sb-mate" data-mate="${i}"` : '';
+      return `<div class="${cls}" style="--c:${TEAM[i]}"><span${mate}>${this.name(i)}</span><b>${p.stats.score}</b></div>`;
     };
     const html = standings(w).map((t) => {
       const head = pairs
@@ -100,16 +107,5 @@ export class Scoreboard {
     }).join('');
     if (this.html !== html) this.list.innerHTML = this.html = html;
     this.label();
-  }
-
-  /** What you can do for this partner, only while you can do it. */
-  private partner(i: number): string {
-    const { g } = this;
-    const w = g.world;
-    const [me, p] = [w.players[g.human], w.players[i]];
-    if (i === g.human || !p.alive || !w.allied(i, g.human)) return '';
-    if (g.mine(i)) return '<div class="sb-held">Left the match: yours to command</div>';
-    if (!me.alive || w.time < TRADE.opensAt) return '';
-    return `<button class="sb-give${me.minerals < TRADE.step ? ' off' : ''}" data-to="${i}" data-tip="Send ${TRADE.step} of your minerals to ${this.name(i)}"><i class="gem"></i>Send ${TRADE.step}</button>`;
   }
 }

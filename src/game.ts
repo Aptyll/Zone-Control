@@ -533,7 +533,8 @@ export class Game {
         if (this.world.allied(ev.owner, me)) {
           const mine = my(ev.owner);
           const hit = this.world.structures.find((s) => s.alive && s.owner === ev.owner && s.x === ev.x && s.y === ev.y);
-          this.hud?.notice(mine ? `Your ${hit ? STRUCT_STATS[hit.type].name : 'base'} is under attack` : `${this.playerName(ev.owner)}'s base is under attack`, mine ? 'warn' : 'info', `underAttack${ev.owner}`);
+          // a partner's trouble stands in their line at the top left
+          if (mine) this.hud?.notice(`Your ${hit ? STRUCT_STATS[hit.type].name : 'base'} is under attack`, 'warn', `underAttack${ev.owner}`);
           this.pings.push({ x: ev.x, y: ev.y, age: 0, color: mine ? '#ff4a5a' : TEAM[ev.owner] });
           this.audio?.underAttack(mine);
         }
@@ -642,6 +643,7 @@ export class Game {
   /** Hands minerals to a partner. */
   sendMinerals(to: number): void {
     this.act({ t: 'give', player: this.human, to, amount: TRADE.step });
+    this.action('send');
     this.audio?.click();
   }
 
