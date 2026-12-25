@@ -1,8 +1,8 @@
+import type { Skins } from '../collection/catalog';
 import { ST, UT, type StructType, type UnitType } from '../config';
 import { calm } from '../render/palette';
 import { symbolCanvas } from '../render/symbols';
 import { forgeUrl } from '../render/three/forge/files';
-import type { Structure } from '../sim/entities';
 
 /** Rendered from our own models by the portrait.py in art/forge/units and in art/forge/buildings. */
 const FOLDERS = {
@@ -25,14 +25,17 @@ export const structPicture = (type: StructType, elite = false): PictureName => (
 const sheets = new Map<string, Promise<HTMLImageElement>>();
 const painted = new Map<string, HTMLCanvasElement>();
 
-function sheet(name: PictureName): Promise<HTMLImageElement> {
-  let p = sheets.get(name);
+/** Where the rendered picture is, in public/forge. `skin` is one of the collection, for units. */
+export const portraitFile = (name: PictureName, skin = ''): string => `${FOLDERS[name]}/portraits/${skin ? `skins/${name}-${skin}` : name}.webp`;
+
+function sheet(file: string): Promise<HTMLImageElement> {
+  let p = sheets.get(file);
   if (!p) {
     const img = new Image();
-    img.src = forgeUrl(`${FOLDERS[name]}/portraits/${name}.webp`);
+    img.src = forgeUrl(file);
     p = img.decode().then(() => img);
-    sheets.set(name, p);
-    p.catch(() => sheets.delete(name)); // try again next time it is needed
+    sheets.set(file, p);
+    p.catch(() => sheets.delete(file)); // try again next time it is needed
   }
   return p;
 }
@@ -60,9 +63,10 @@ function paint(img: HTMLImageElement, color: string): HTMLCanvasElement {
   return c;
 }
 
-/** Loads every sheet ahead of time, so the first selection already shows its picture. */
-export function preloadPortraits(): void {
-  for (const name of Object.keys(FOLDERS) as PictureName[]) void sheet(name).catch(() => {});
+/** Loads every sheet ahead of time, so the first selection already shows its picture. `skins` are those the player's units wear. */
+export function preloadPortraits(skins: Skins = {}): void {
+  const files = [...Object.keys(FOLDERS).map((name) => portraitFile(name as PictureName)), ...Object.entries(skins).map(([unit, skin]) => portraitFile(unit as PictureName, skin))];
+  for (const file of files) void sheet(file).catch(() => {});
 }
 
 /** The roof in the pictures of a bunker: its middle and the size of the sign on it, as shares of the picture, and how flat it looks from there. */
@@ -75,8 +79,11 @@ function paintSign(g: CanvasRenderingContext2D, ring: number, s: number): void {
   g.drawImage(sign, ROOF.x * s - px / 2, ROOF.y * s - (px * ROOF.flat) / 2, px, px * ROOF.flat);
 }
 
-/** A picture in a player color, `size` CSS pixels square, with the sign of a tile ring on the roof of a bunker. It is empty until its file has loaded. */
-export function picture(name: PictureName, color: string, size: number, ring = -1): HTMLCanvasElement {
+/**
+ * A picture in a player color, `size` CSS pixels square. A bunker has the sign of its tile `ring` on the roof, and a unit
+ * may wear a `skin`. The canvas is empty until its file has loaded.
+ */
+export function picture(name: PictureName, color: string, size: number, { ring = -1, skin = '' } = {}): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = c.height = Math.round(size * Math.min(3, window.devicePixelRatio || 1));
   c.style.width = c.style.height = `${size}px`;
@@ -86,11 +93,12 @@ export function picture(name: PictureName, color: string, size: number, ring = -
     g.drawImage(src, 0, 0, c.width, c.height);
     if (ring >= 0) paintSign(g, ring, c.width);
   };
-  const key = `${name}${color}`;
+  const file = portraitFile(name, skin);
+  const key = `${file}${color}`;
   const ready = painted.get(key);
   if (ready) draw(ready);
   else {
-    void sheet(name).then((img) => {
+    void sheet(file).then((img) => {
       const p = painted.get(key) ?? paint(img, color);
       painted.set(key, p);
       draw(p);
@@ -101,6 +109,3 @@ export function picture(name: PictureName, color: string, size: number, ring = -
 
 /** A soldier in the menus, painted in a quieter shade of this player color, as in the HUD. */
 export const portrait = (type: UnitType, color: string, size: number): HTMLCanvasElement => picture(UNITS[type], calm(color), size);
-/** A building the way its owner sees it on the board. */
-export const buildingPicture = (s: Structure, color: string, size: number): HTMLCanvasElement =>
-  picture(structPicture(s.type, s.elite), color, size, s.type === ST.Bunker ? s.ring : -1);

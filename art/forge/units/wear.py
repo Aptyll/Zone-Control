@@ -1,0 +1,179 @@
+"""Dresses a unit in a finish of the collection, for its portrait. The numbers are the game's own: write them down with
+`npx tsx tools/finishes.ts /tmp/finishes.json` first. What each of them means: src/render/three/forge/skins/finishes.ts,
+and how the game paints them: dress.ts next to it. This is the same on finer models and in better light."""
+import json, os, tempfile
+import bpy
+import numpy as np
+from PIL import Image
+import materials
+
+TABLE = os.environ.get('FINISHES', '/tmp/finishes.json')
+PATTERNS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../public/forge/skins/patterns.webp'))
+SIDE = 256  # of one pattern in that file
+# the materials of a model that a finish repaints, and which of them it takes the color from. The others keep their distance to it
+PARTS = {'plate': ('metal', 'metal steel heat brass'), 'trim': ('white', 'white'), 'cloth': ('dark', 'dark rubber')}
+PAINT = ('paint', 'paint2')
+# of the Howitzer's baked maps: where each material begins, by metalness and light, and its average light (HOWITZER in dress.ts)
+BAKED = dict(metal=(.03, .08), light=(.05, .085), trim=(.20, .34), average=dict(plate=.112, trim=.45, cloth=.037))
+
+
+def table():
+    return json.load(open(TABLE))
+
+
+def light(c):
+    return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]
+
+
+def hexed(c):
+    v = [min(1, max(0, x)) for x in c[:3]]
+    return '#' + ''.join(f'{round(255 * (x * 12.92 if x <= .0031308 else 1.055 * x ** (1 / 2.4) - .055)):02x}' for x in v)
+
+
+def surfaces(f, spec):
+    """What a finish changes in materials.SPEC."""
+    out = {m: dict(rough=f['coat']['rough'], metal=f['coat']['metal']) for m in PAINT}
+    for part, (first, names) in PARTS.items():
+        s, base = f[part], spec[first]
+        for m in names.split():
+            k = min(1.6, light(materials.lin(spec[m]['col'])) / light(materials.lin(base['col'])))
+            out[m] = dict(col=hexed([x * k for x in materials.lin(s['color'])]), metal=s['metal'], rough=min(1, max(.05, s['rough'] + .6 * (spec[m]['rough'] - base['rough']))))
+    return out
+
+
+def tile(name):
+    """One pattern as an image: red is light and dark, green how far it stands out, blue the inlaid line."""
+    row = table()['patterns'].index(name) * SIDE
+    sheet = np.asarray(Image.open(PATTERNS).convert('L'))
+    squares = [sheet[row:row + SIDE, i * SIDE:(i + 1) * SIDE] for i in range(3)]
+    path = os.path.join(tempfile.mkdtemp(), f'{name}.png')
+    Image.fromarray(np.dstack(squares)).save(path)
+    im = bpy.data.images.load(path)
+    im.colorspace_settings.name = 'Non-Color'
+    return im
+
+
+def turns(obs, bind):
+    """Tells every part how it is turned in the rest pose, because patterns are laid on a unit in that pose."""
+    for b, ob in obs.items():
+        for i in range(3):
+            ob[f'rest{i}'] = [float(x) for x in bind[b].to_3x3()[i]]
+
+
+def side(g, at, normal, size):
+    """Where a pattern is on the side that a point faces: seen from above it runs forward, from the front upward."""
+    def split(v):
+        n = g.n('ShaderNodeSeparateXYZ')
+        g.link(v, n.inputs[0])
+        return n.outputs
+    x, y, z = split(at)
+    nx, ny, nz = (g.math('ABSOLUTE', n) for n in split(normal))
+    top = g.math('GREATER_THAN', nz, g.math('MAXIMUM', nx, ny))
+    front = g.math('GREATER_THAN', nx, ny)
+    across = g.math('MULTIPLY', y, -1)
+
+    def pick(k, a, b):
+        return g.math('ADD', g.math('MULTIPLY', k, a), g.math('MULTIPLY', g.math('SUBTRACT', 1, k), b))
+    u, v = pick(top, x, pick(front, z, x)), pick(top, across, pick(front, across, z))
+    uv = g.n('ShaderNodeCombineXYZ')
+    g.link(g.math('MULTIPLY_ADD', u, 1 / size), uv.inputs[0])
+    uv.inputs[0].links[0].from_node.inputs[2].default_value = .5
+    g.link(g.math('MULTIPLY_ADD', v, -1 / size), uv.inputs[1])  # the rows of a picture count from the top
+    uv.inputs[1].links[0].from_node.inputs[2].default_value = .5
+    return uv.outputs[0]
+
+
+def rest_normal(g):
+    """The way a point of a soldier faces in the rest pose."""
+    geo, turn, out = g.n('ShaderNodeNewGeometry'), g.n('ShaderNodeVectorTransform', vector_type='NORMAL', convert_from='WORLD', convert_to='OBJECT'), g.n('ShaderNodeCombineXYZ')
+    g.link(geo.outputs['True Normal'], turn.inputs[0])
+    for i in range(3):
+        row, dot = g.n('ShaderNodeAttribute', attribute_type='OBJECT', attribute_name=f'rest{i}'), g.n('ShaderNodeVectorMath', operation='DOT_PRODUCT')
+        g.link(row.outputs['Vector'], dot.inputs[0])
+        g.link(turn.outputs[0], dot.inputs[1])
+        g.link(dot.outputs['Value'], out.inputs[i])
+    return out.outputs[0]
+
+
+def lay(g, bsdf, p, inlay, at, normal, covers=1.0):
+    """Lays a pattern over a surface. Returns how much of each point is line."""
+    t = g.n('ShaderNodeTexImage', image=tile(p['pattern']), interpolation='Cubic')
+    g.link(side(g, at, normal, p['size']), t.inputs[0])
+    rgb = g.n('ShaderNodeSeparateColor')
+    g.link(t.outputs[0], rgb.inputs[0])
+    fill, height, line = rgb.outputs
+
+    def over(name, make):
+        i = bsdf.inputs[name]
+        g.link(make(i.links[0].from_socket if i.is_linked else tuple(i.default_value) if hasattr(i.default_value, '__len__') else i.default_value), i)
+    shade = g.math('MULTIPLY_ADD', g.math('MULTIPLY_ADD', fill, 2), p.get('shade', 0))
+    shade.node.inputs[2].default_value, shade.node.inputs[0].links[0].from_node.inputs[2].default_value = 1, -1
+    gray = g.n('ShaderNodeCombineColor')
+    for i in range(3):
+        g.link(shade, gray.inputs[i])
+    line = g.math('MULTIPLY', g.math('MULTIPLY', line, p.get('line', 0)), covers)
+    over('Base Color', lambda was: g.mix(line, g.mix(covers, was, gray.outputs[0], 'MULTIPLY'), materials.lin(inlay['color'])))
+    for name, value in (('Roughness', inlay['rough']), ('Metallic', inlay['metal'])):
+        over(name, lambda was, value=value: g.math('ADD', g.math('MULTIPLY', was, g.math('SUBTRACT', 1, line)), g.math('MULTIPLY', line, value)))
+    if p.get('cut'):
+        bump = g.n('ShaderNodeBump')
+        bump.inputs['Distance'].default_value = .0156 * p['cut'] * p['size']  # as steep as in the game
+        g.link(height, bump.inputs['Height'])
+        g.link(bsdf.inputs['Normal'].links[0].from_socket, bump.inputs['Normal'])
+        g.link(bump.outputs[0], bsdf.inputs['Normal'])
+    return line
+
+
+def soldier(mats, f):
+    """Lays the patterns of a finish over the materials of a soldier. Its colors are in materials.SPEC already."""
+    inlay = f.get('inlay', f['trim'])
+    for m in mats:
+        name = m.name.split('.')[0]
+        p = f.get('onPaint') if name in PAINT else f.get('onPlate') if name in PARTS['plate'][1].split() else None
+        if not p:
+            continue
+        ch = materials.CH[m.name]
+        g = materials.G(m.node_tree)
+        at = g.n('ShaderNodeAttribute', attribute_name='bindpos').outputs['Vector']
+        line = lay(g, ch['bsdf'].node, p, inlay, at, rest_normal(g))
+        # the line takes no player color
+        team = ch['mask'].node.inputs[0]
+        if team.is_linked:
+            g.link(g.math('MULTIPLY', team.links[0].from_socket, g.math('SUBTRACT', 1, line)), team)
+
+
+def howitzer(m, bsdf, color, metal, rough, team, f):
+    """The same for the Howitzer, whose materials are told apart by its baked maps. Returns how much of it takes the player color."""
+    g = materials.G(m.node_tree)
+    bw = g.n('ShaderNodeRGBToBW')
+    g.link(color, bw.inputs[0])
+    lit, bare = bw.outputs[0], g.math('SUBTRACT', 1, team)
+    plate = g.math('MULTIPLY', g.math('MULTIPLY', g.remap(metal, *BAKED['metal']), g.remap(lit, *BAKED['light'])), bare)
+    trim = g.math('MULTIPLY', g.remap(lit, *BAKED['trim']), g.math('SUBTRACT', bare, plate))
+    cloth = g.math('SUBTRACT', bare, g.math('ADD', plate, trim))
+    parts = dict(plate=plate, trim=trim, cloth=cloth)
+    total, r, mt = None, g.math('MULTIPLY', team, f['coat']['rough']), g.math('MULTIPLY', team, f['coat']['metal'])
+    for name, k in parts.items():
+        s = f[name]
+        scaled = g.n('ShaderNodeVectorMath', operation='SCALE')
+        scaled.inputs[0].default_value = materials.lin(s['color'])[:3]
+        g.link(g.math('MULTIPLY', g.math('MULTIPLY', lit, k), 1 / BAKED['average'][name]), scaled.inputs['Scale'])
+        if total is None:
+            total = scaled.outputs[0]
+        else:
+            add = g.n('ShaderNodeVectorMath', operation='ADD')
+            g.link(total, add.inputs[0])
+            g.link(scaled.outputs[0], add.inputs[1])
+            total = add.outputs[0]
+        r = g.math('ADD', r, g.math('MULTIPLY', k, s['rough']))
+        mt = g.math('ADD', mt, g.math('MULTIPLY', k, s['metal']))
+    g.link(g.mix(team, total, color), bsdf.inputs['Base Color'])
+    g.link(r, bsdf.inputs['Roughness'])
+    g.link(mt, bsdf.inputs['Metallic'])
+    geo = g.n('ShaderNodeNewGeometry')
+    inlay = f.get('inlay', f['trim'])
+    if f.get('onPlate'):
+        lay(g, bsdf, f['onPlate'], inlay, geo.outputs['Position'], geo.outputs['True Normal'], plate)
+    if f.get('onPaint'):
+        return g.math('MULTIPLY', team, g.math('SUBTRACT', 1, lay(g, bsdf, f['onPaint'], inlay, geo.outputs['Position'], geo.outputs['True Normal'], team)))
+    return team

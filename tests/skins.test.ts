@@ -1,11 +1,12 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { Color } from 'three';
 import { describe, expect, it } from 'vitest';
-import { SKIN_UNITS, type SkinUnit } from '../src/collection/catalog';
+import { ITEMS, SKIN_UNITS, unitOf, type SkinUnit } from '../src/collection/catalog';
 import { MAX_PLAYERS, UT } from '../src/config';
 import { FINISHES, FINISH_ROWS, PATTERNS, finishOf, rowOf, type Finish } from '../src/render/three/forge/skins/finishes';
 import { SPECIALS, skinNumber, specialOf } from '../src/render/three/forge/skins/specials';
 import { UNIT_OF, Wardrobe } from '../src/render/three/forge/skins/wardrobe';
+import { portraitFile } from '../src/ui/portraits';
 
 const all = Object.entries(FINISHES) as Array<[string, Finish]>;
 
@@ -21,6 +22,13 @@ describe('finishes', () => {
   it('keeps every color that covers much of a unit grey enough not to pass for a team color', () => {
     const colorful = (hex: string) => new Color(hex).getHSL({ h: 0, s: 0, l: 0 }, 'srgb').s;
     for (const [name, f] of all) for (const part of [f.plate, f.cloth]) expect(colorful(part.color), name).toBeLessThan(0.2);
+  });
+});
+
+describe('portraits', () => {
+  it('are there for every skin of the collection', () => {
+    const missing = ITEMS.flatMap((i) => (i.slot.startsWith('skin.') && i.finish ? [portraitFile(unitOf(i.slot)!, i.finish)] : [])).filter((file) => !existsSync(`public/forge/${file}`));
+    expect(missing, 'render them: docs/visuals/skins.md, "Portraits"').toEqual([]);
   });
 });
 

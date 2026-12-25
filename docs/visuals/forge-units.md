@@ -53,7 +53,7 @@ What makes them look good at 148 pixels, from many tries:
 
 Buildings get the same treatment, with the same lamps and the same two squares: `npx tsx tools/building-shapes.ts /tmp/shapes` writes the shapes that the game builds in `src/render/three/arena/`, and `python portrait.py` in `art/forge/buildings` renders them to `public/forge/buildings/portraits/`. All six take about three minutes. The symbol on a bunker's roof is left out, because it depends on the tile.
 
-A soldier in a skin gets a picture from the 3D studio instead, with the same crop (`console` in `src/render/three/studio/style.ts`). It shows the model of the game, so it has no face and is plainer than these.
+Every skin of the collection has such a picture, too: [skins.md](skins.md#portraits).
 
 ## Looking at them
 

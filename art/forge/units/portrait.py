@@ -1,16 +1,17 @@
 """Portraits for the console: head and shoulders of each unit on a clear background, ready to be tinted in the browser.
 python portrait.py [unit ...] [--res 384] [--spp 96] [--out folder]   (writes public/forge/units/portraits/<unit>.webp)
+With --wear ivory,tiger or --wear all it renders the units in these skins instead (skins/<unit>-<skin>.webp), see wear.py.
 
 The picture is two squares side by side: left the unit in neutral paint with transparency, right how much each
 pixel takes the player color. What the paint only mirrors keeps the color of the lamp, so highlights stay white.
 """
-import argparse, math, os, sys, tempfile
+import argparse, importlib, math, os, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 from PIL import Image
-import materials, preview, rig
+import materials, preview, rig, wear
 
 OUT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../public/forge/units/portraits'))
 # where the camera looks, relative to a bone, how wide the picture is, and from where; +x is forward. `head`: how much larger the head is than in the game
@@ -21,6 +22,14 @@ SHOTS = {
     'sniper': dict(clip='fire', t=.6, yaw=-16, bone='head', at=(.14, -.03, -.13), width=.80, az=-40, el=0),
     'builder': dict(clip='idle', t=.0, yaw=-14, bone='head', at=(.03, -.01, -.13), width=.80, az=-34, el=-6),
     'howitzer': dict(frame=0, at=(.21, .11, .60), width=3.6, az=-40, el=13),
+}
+# skins with armor of their own, by the unit that wears them. Their pale metal and plumes are too bright for a lamp this close
+CALM = {'metal': dict(col='#6f7884'), 'white': dict(col='#98948a')}
+ARMOR = {
+    'trooper': ('knight', dict(clip='idle', t=.0, yaw=-2, bone='head', at=(-.05, .0, .0), width=.94, az=-36, el=-2)),
+    'raider': ('hussar', dict(clip='idle', t=.3, yaw=4, bone='head', at=(-.05, .01, -.02), width=.92, az=-38, el=-1)),
+    'brute': ('bastion', dict(clip='idle', t=.0, yaw=0, bone='head', at=(.0, .08, -.10), width=1.46, az=-34, el=-6, head=1.6)),
+    'sniper': ('lancer', dict(clip='fire', t=.6, yaw=-16, bone='head', at=(.10, -.02, -.06), width=.90, az=-40, el=1)),
 }
 # seen in the picture: how far to the right, up and toward the viewer a lamp hangs, and how large it is, in widths of the picture
 EDGES = [
@@ -37,6 +46,7 @@ WHOLE = dict(lamps=[dict(at=(-2.4, 3.0, .8), size=(1.5, 1.5), power=420, color=W
 MIRROR = [(.0, (.02, .024, .03)), (.40, (.03, .036, .046)), (.485, (.10, .12, .15)), (.505, (.62, .72, .84)), (.62, (.95, 1.05, 1.18)), (.85, (.30, .36, .45)), (1, (.16, .2, .26))]
 LOOK, EXPOSURE = 'AgX - High Contrast', .35
 FINE = 3  # times the segments of the models in the game
+STANDARD = {m: dict(look) for m, look in materials.SPEC.items()}
 FINISH = {
     'paint': dict(col='#a4a4a4', rough=.42, wear=.9), 'dark': dict(col='#22252a'), 'metal': dict(col='#6b7480', metal=.75, rough=.36),
     'steel': dict(rough=.25), 'white': dict(rough=.45), 'heat': dict(col='#3a3d42'),
@@ -107,9 +117,9 @@ def glass(mats):
         L.new(ramp.outputs[0], b.inputs['Emission Strength'])
 
 
-def matte(bsdf):
-    """Leaves only what a surface scatters, without what it mirrors."""
-    for name in ('Metallic', 'Specular IOR Level', 'Coat Weight'):
+def matte(bsdf, tinted=False):
+    """Leaves only what a surface scatters, without what it mirrors. `tinted`: metallic paint, which mirrors in its own color, keeps that."""
+    for name in ('Metallic', 'Specular IOR Level', 'Coat Weight')[tinted:]:
         for l in list(bsdf.inputs[name].links):
             bsdf.id_data.links.remove(l)
         bsdf.inputs[name].default_value = 0
@@ -118,7 +128,7 @@ def matte(bsdf):
 TANK = os.path.normpath(os.path.join(OUT, '../../siege-tank'))
 
 
-def howitzer(s, frame, paint=None):
+def howitzer(s, frame, paint=None, finish=None):
     """The Howitzer as the game ships it: its model at a moment of the deploy animation, with its baked maps.
     `paint` is a color for its painted plates; without it they stay neutral, to be tinted in the browser."""
     before = set(bpy.data.objects)
@@ -151,7 +161,8 @@ def howitzer(s, frame, paint=None):
     mask.operation, mask.use_clamp = 'MULTIPLY_ADD', True
     mask.inputs[1].default_value, mask.inputs[2].default_value = 255 / 127, -128 / 127
     L.new(color.outputs['Alpha'], mask.inputs[0])
-    L.new(mask.outputs[0], flat.inputs['Color'])
+    team = wear.howitzer(m, bsdf, base.outputs[0], split.outputs[2], split.outputs[1], mask.outputs[0], finish) if finish else mask.outputs[0]
+    L.new(team, flat.inputs['Color'])
     if paint:
         coat = N.new('ShaderNodeMix')
         coat.data_type, coat.blend_type = 'RGBA', 'MULTIPLY'
@@ -166,7 +177,7 @@ def howitzer(s, frame, paint=None):
             o.data.materials.clear()
             o.data.materials.append(m)
     s.frame_set(frame)
-    return lambda: matte(bsdf), lambda: L.new(flat.outputs[0], end.inputs['Surface'])
+    return lambda: matte(bsdf, tinted=bool(finish)), lambda: L.new(flat.outputs[0], end.inputs['Surface'])
 
 
 def grade(im):
@@ -197,7 +208,7 @@ def sheet(s, to_matte, to_mask, res, spp, out, shade=True):
     scattered = share(shoot('matte', max(12, spp // 2)))[..., :3].mean(-1) / np.maximum(share(look)[..., :3].mean(-1), 1e-3)
     to_mask()
     s.view_settings.view_transform, s.view_settings.look = 'Raw', 'None'
-    mask = share(shoot('mask', 32))
+    mask = share(shoot('mask', min(32, spp)))
     team = np.maximum(mask[..., 0] * scattered.clip(0, 1), mask[..., 1] * PANE_TINT)
     team = Image.fromarray((team * 255).round().astype(np.uint8))
     both = Image.new('RGBA', (res * 2, res))
@@ -208,11 +219,20 @@ def sheet(s, to_matte, to_mask, res, spp, out, shade=True):
     print('DONE', out, os.path.getsize(out))
 
 
-def soldier(name, S):
+def soldier(name, S, finish=None):
     """A unit in a moment of one of its clips. Returns where its picture looks and what switches its materials over."""
-    for m, finish in FINISH.items():
-        materials.SPEC[m].update(finish)
+    for m, look in STANDARD.items():
+        materials.SPEC[m] = {**look, **FINISH.get(m, {})}
+    if finish:
+        for m, look in wear.surfaces(finish, {m: dict(s) for m, s in materials.SPEC.items()}).items():
+            materials.SPEC[m].update(look)
+    U = importlib.import_module(name)
+    if name in (armor for armor, _ in ARMOR.values()):
+        U.LOOK = {m: {**look, **CALM.get(m, {})} for m, look in U.LOOK.items()}
     U, obs, bind, mats = preview.build(name, '#ffffff', fine=FINE)
+    if finish:
+        wear.turns(obs, bind)
+        wear.soldier(mats, finish)
     M = rig.solve(U.D, U.CLIPS[S['clip']][0](S['t']))
     W = Matrix.Rotation(math.radians(S['yaw']), 4, 'Z')
     for b, ob in obs.items():
@@ -223,26 +243,36 @@ def soldier(name, S):
             b = materials.CH[m.name]['bsdf'].node
             b.inputs['Coat Weight'].default_value, b.inputs['Coat Roughness'].default_value = VARNISH
     target = (W @ M[S['bone']]).translation + Vector(S['at']) + Vector((0, 0, .06))
-    return target, lambda: [matte(materials.CH[m.name]['bsdf'].node) for m in mats], lambda: materials.route(mats, 'mask')
+    tinted = lambda m: bool(finish) and m.name.split('.')[0] in wear.PAINT
+    return target, lambda: [matte(materials.CH[m.name]['bsdf'].node, tinted(m)) for m in mats], lambda: materials.route(mats, 'mask')
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('units', nargs='*'); ap.add_argument('--res', type=int, default=384)
     ap.add_argument('--spp', type=int, default=96); ap.add_argument('--out', default=OUT)
+    ap.add_argument('--wear', default=''); ap.add_argument('--missing', action='store_true')
     a = ap.parse_args()
-    for name in a.units or SHOTS:
-        S = SHOTS[name]
+    units, skins = a.units or list(SHOTS), a.wear.split(',') if a.wear else []
+    finishes = wear.table()['finishes'] if skins else {}
+    if not skins:
+        jobs = [(unit, unit, SHOTS[unit], None, f'{unit}.webp') for unit in units]
+    else:
+        jobs = [(unit, unit, SHOTS[unit], f, f'skins/{unit}-{name}.webp') for name, f in finishes.items() if name in skins or skins == ['all'] for unit in units]
+        jobs = [(unit, *ARMOR[unit], None, f'skins/{unit}-{ARMOR[unit][0]}.webp') for unit in units if unit in ARMOR and (ARMOR[unit][0] in skins or skins == ['all'])] + jobs
+    for unit, model, S, finish, file in jobs:
+        if a.missing and os.path.exists(f'{a.out}/{file}'):
+            continue
         s = preview.reset()
         s.view_settings.look, s.view_settings.exposure = LOOK, EXPOSURE
-        if name == 'howitzer':
-            target, (to_matte, to_mask) = Vector(S['at']), howitzer(s, S['frame'])
+        if unit == 'howitzer':
+            target, (to_matte, to_mask) = Vector(S['at']), howitzer(s, S['frame'], finish=finish)
         else:
-            target, to_matte, to_mask = soldier(name, S)
-        lights(s, target, S['width'], S['az'], S['el'], WHOLE if name == 'howitzer' else FACE)
+            target, to_matte, to_mask = soldier(model, S, finish)
+        lights(s, target, S['width'], S['az'], S['el'], WHOLE if unit == 'howitzer' else FACE)
         preview.VIEWS['portrait'] = (S['az'], S['el'])
         preview.camera(s, 'portrait', target, S['width'])
-        sheet(s, to_matte, to_mask, a.res, a.spp, f'{a.out}/{name}.webp')
+        sheet(s, to_matte, to_mask, a.res, a.spp, f'{a.out}/{file}')
 
 
 if __name__ == '__main__':
