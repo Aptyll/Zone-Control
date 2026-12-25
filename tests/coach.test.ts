@@ -121,7 +121,7 @@ describe('why a fight was lost', () => {
     const v = board();
     const ours = [...squad(v, 0, 46, X, Y), ...squad(v, 1, 34, X + 12, Y)];
     charge(v, ours.slice(46), FAR, Y);
-    expect(battle(v, ours.slice(0, 46), squad(v, 2, 120, FAR + 8, Y))[0]).toMatch(/Go where fewer enemies stand/);
+    expect(battle(v, ours.slice(0, 46), squad(v, 2, 160, FAR + 8, Y))[0]).toMatch(/Go where fewer enemies stand/);
   });
 
   it('names stronger soldiers: their kind, elites or upgrades, whichever matters most', () => {

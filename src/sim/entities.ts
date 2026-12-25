@@ -92,6 +92,19 @@ export class Unit {
   /** Which side it goes around whoever is in the way: 1 or -1, or 0 while the way is free. */
   side = 0;
   squeezeUntil = 0; // tick: until then it walks right through its friends
+  inRange = false; // it stands and shoots at its target, or loads
+  /** On its way to the front, see FrontRow. It looks for room there every few ticks. */
+  frontAt = -2; // tick: the last one in which it was on its way there or waited behind it
+  nextRoom = 0; // tick
+  lookedAt = 0; // tick
+  onWay = false; // listed by the front row, see front.ts
+  placeX = 0; // where it is going to stand
+  placeY = 0;
+  hasWay = false; // friends are in the way: it does not walk straight at its target but to (wayX, wayY)
+  wayX = 0;
+  wayY = 0;
+  waits = false; // there is no room, so it stays behind the others
+  flank = 0; // the side on which it walks around them: 1 or -1, or 0 for neither
   /** Where it was up to half a second ago, to notice that it gets nowhere. */
   markX = 0;
   markY = 0;

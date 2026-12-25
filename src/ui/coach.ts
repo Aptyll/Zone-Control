@@ -1,4 +1,4 @@
-import { AI_TURRET, COACH, SIM_HZ, ST, STRUCT_ORDERS, STRUCT_STATS, UNIT_STATS, UT, type UnitType } from '../config';
+import { AI_TURRET, COACH, SIM_HZ, ST, STRENGTH, STRUCT_ORDERS, STRUCT_STATS, UNIT_STATS, UT, type UnitType } from '../config';
 import { ALT, buildKey } from '../settings/keys';
 import { Order, type SimEvent, type Structure, type Unit } from '../sim/entities';
 import type { World } from '../sim/world';
@@ -23,7 +23,7 @@ interface Fight {
   y: number;
   ours: Map<string, Kind>;
   foes: Map<string, Kind>;
-  /** Each of the player's own soldiers, from the first time it shot or was hit until it died. */
+  /** Each of the player's own soldiers, from when it had an enemy there until it died. Not everybody has room to shoot. */
   mine: Map<string, { from: number; to: number }>;
   /** The player's own soldiers that died, and how. */
   lost: number;
@@ -151,6 +151,13 @@ export class FightWatch {
   update(w: World): string | null {
     let text: string | null = null;
     this.forget(w);
+    if (this.fights.length) {
+      for (const u of w.units) {
+        if (!u.alive || u.owner !== this.me || u.target < 0 || u.targetIsStruct || !isSoldier(u.type)) continue;
+        const f = this.near(u.x, u.y);
+        if (f) this.join(f, u, w);
+      }
+    }
     for (const f of [...this.fights]) {
       if (w.time - f.last < COACH.calmSeconds && w.time - f.start < COACH.fightSeconds) continue;
       this.fights.splice(this.fights.indexOf(f), 1);
@@ -206,7 +213,7 @@ export class FightWatch {
     const quality = this.quality(w, f);
     // better soldiers also end up with more of them shooting, because fewer of them die: that part is not about numbers
     const more = foes / Math.max(1, ours) / quality ** COACH.snowball;
-    const better = quality ** (2 + COACH.snowball);
+    const better = quality ** (1 / STRENGTH.power + COACH.snowball);
     const numbers = more >= COACH.clear && foes >= ours * COACH.clear ? this.fewer(w, f, ours, foes) : null;
     const skill = better >= COACH.clear ? this.weaker(w, f) : null;
     return more > better ? numbers ?? skill : skill ?? numbers;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SIM_HZ, ST, UNIT_STATS, UT, type UnitType } from '../src/config';
-import { Order } from '../src/sim/entities';
+import { Order, type Unit } from '../src/sim/entities';
 import { World } from '../src/sim/world';
 
 /** A board where nothing is produced, so a test controls every unit. */
@@ -17,10 +17,10 @@ function run(w: World, seconds: number): void {
 }
 
 /** A round army that has been standing at a point for a while. */
-function army(w: World, n: number, x: number, y: number, types: UnitType[] = [UT.Trooper], loose = 1.2): number[] {
+function army(w: World, n: number, x: number, y: number, types: UnitType[] = [UT.Trooper], loose = 1.2, owner = 0): number[] {
   return Array.from({ length: n }, (_, k) => {
     const r = loose * Math.sqrt(k + 0.5);
-    return w.spawnUnit(0, types[k % types.length], x + r * Math.cos(k * 2.4), y + r * Math.sin(k * 2.4))!.id;
+    return w.spawnUnit(owner, types[k % types.length], x + r * Math.cos(k * 2.4), y + r * Math.sin(k * 2.4))!.id;
   });
 }
 
@@ -105,17 +105,6 @@ describe('armies', () => {
     run(w, 12);
     expect(walking(w, ids)).toBe(0);
     expect(Math.min(...ids.map((id) => farFrom(w, id, bx, 174)))).toBeLessThan(3);
-  });
-
-  it('attacking a bunker keep coming until everybody who fits is in range', () => {
-    const w = quietWorld();
-    const s = w.addStructure(1, ST.Bunker, 100, 60, true);
-    s.makesUnits = false;
-    w.addStructure(0, ST.Sensor, 100, 95, true);
-    const ids = army(w, 80, 100, 105);
-    move(w, ids, s.x, s.y, true);
-    run(w, 14);
-    expect(ids.filter((id) => w.units[id].target >= 0 && !w.units[id].vx && !w.units[id].vy).length).toBeGreaterThan(65);
   });
 
   it('who arrive one by one form a ball around the rally point', () => {
@@ -363,5 +352,115 @@ describe('soldiers in each other\'s way', () => {
     const touching = 2 * UNIT_STATS[UT.Trooper].radius;
     const packed = ids.filter((a) => ids.some((b) => a !== b && farFrom(w, a, w.units[b].x, w.units[b].y) < touching * 0.5)).length;
     expect(packed).toBeLessThan(ids.length * 0.2);
+  });
+});
+
+describe('the front row', () => {
+  const touching = 2 * UNIT_STATS[UT.Trooper].radius;
+  const shooting = (w: World, ids: number[]) => ids.filter((id) => w.units[id].inRange);
+  /** An enemy that stands there for as long as the test needs, and does not shoot. */
+  const rock = (w: World, x: number, y: number): Unit => {
+    const u = w.spawnUnit(1, UT.Brute, x, y)!;
+    u.hold = true;
+    u.hp = u.cooldown = 1e6;
+    return u;
+  };
+  /** A round army of 80 Troopers that has attacked a bunker for a while. Not all of them have room around it. */
+  const siege = (seconds: number) => {
+    const w = quietWorld();
+    const s = w.addStructure(1, ST.Bunker, 100, 60, true);
+    s.makesUnits = false;
+    w.addStructure(0, ST.Sensor, 100, 95, true);
+    const ids = army(w, 80, 100, 105);
+    move(w, ids, s.x, s.y, true);
+    run(w, seconds);
+    return { w, s, ids };
+  };
+
+  it('closes into a ring around a bunker, and whoever has no room waits behind it', () => {
+    const { w, s, ids } = siege(24);
+    const row = shooting(w, ids);
+    expect(row.length).toBeGreaterThan(48);
+    expect(new Set(row.map((id) => Math.floor((6 * Math.atan2(w.units[id].y - s.y, w.units[id].x - s.x)) / Math.PI))).size).toBe(12);
+    for (const id of ids) {
+      expect(w.units[id].vx || w.units[id].vy).toBe(0);
+      expect(w.distToStruct(s, w.units[id].x, w.units[id].y)).toBeLessThan(20);
+    }
+    for (const a of row) for (const b of row) if (a < b) expect(farFrom(w, a, w.units[b].x, w.units[b].y)).toBeGreaterThan(touching * 0.9);
+  });
+
+  it('is not pushed by those who come from behind: they walk around it until everybody shoots', () => {
+    const w = quietWorld();
+    const enemy = rock(w, 110, 138);
+    const first = army(w, 8, 90, 138);
+    move(w, first, enemy.x, enemy.y, true);
+    run(w, 5);
+    expect(shooting(w, first)).toEqual(first);
+    const stood = first.map((id) => [w.units[id].x, w.units[id].y]);
+    const more = army(w, 22, 80, 138);
+    move(w, more, enemy.x, enemy.y, true);
+    run(w, 13);
+    first.forEach((id, i) => expect(farFrom(w, id, stood[i][0], stood[i][1])).toBeLessThan(0.05));
+    expect(shooting(w, more)).toEqual(more);
+  });
+
+  it('is filled up at once when somebody in it falls and others wait there', () => {
+    const { w, ids } = siege(24);
+    const row = shooting(w, ids);
+    const behind = ids.filter((id) => !row.includes(id));
+    const away = (id: number) => Math.min(...behind.map((v) => farFrom(w, id, w.units[v].x, w.units[v].y)));
+    w.killUnit(w.units[row.reduce((a, b) => (away(a) < away(b) ? a : b))], 1);
+    run(w, 1.5);
+    expect(shooting(w, ids).length).toBe(row.length);
+  });
+
+  it('forms along a row of bunkers without anybody running back and forth', () => {
+    const w = quietWorld();
+    for (const y of [62.5, 72.5, 82.5]) w.addStructure(1, ST.Bunker, 100, y, true).makesUnits = false; // the last one is close to the watchtower
+    const ids = army(w, 60, 70, 72.5, [UT.Trooper, UT.Raider, UT.Brute, UT.Sniper]);
+    move(w, ids, 100, 72.5, true);
+    const side = new Map<number, number>();
+    let turned = 0;
+    for (let i = 0; i < 32 * SIM_HZ; i++) {
+      w.step();
+      for (const id of ids) {
+        const { flank } = w.units[id];
+        if (flank && side.get(id) === -flank) turned++;
+        if (flank) side.set(id, flank);
+      }
+    }
+    expect(turned).toBeLessThan(ids.length / 2);
+    for (const id of ids) expect(w.units[id].inRange || w.units[id].waits).toBe(true);
+    expect(shooting(w, ids).length).toBeGreaterThan(ids.length * 0.9);
+  });
+
+  it('has nobody around it who stands there for nothing in a fight', () => {
+    const w = quietWorld();
+    const types = [UT.Trooper, UT.Raider, UT.Trooper, UT.Brute, UT.Trooper, UT.Sniper];
+    const ids = army(w, 60, 70, 62.5, types);
+    const foes = army(w, 60, 130, 62.5, types, 1.2, 1);
+    move(w, ids, 125, 62.5, true);
+    w.issue({ t: 'move', player: 1, units: foes, x: 75, y: 62.5, attack: true });
+    run(w, 4);
+    const idle = new Map<number, number>();
+    for (let i = 0; i < 12 * SIM_HZ; i++) {
+      w.step();
+      for (const { id, alive, inRange, waits, vx, vy } of w.units) idle.set(id, alive && !inRange && !waits && !vx && !vy ? (idle.get(id) ?? 0) + 1 : 0);
+      expect(Math.max(...idle.values())).toBeLessThan(SIM_HZ);
+    }
+    expect(shooting(w, [...ids, ...foes]).length).toBeGreaterThan(10);
+  });
+
+  it('has nobody asleep behind it: when the fight is over they notice the next enemy at once', () => {
+    const { w, s, ids } = siege(24);
+    const behind = ids.filter((id) => !w.units[id].inRange);
+    expect(behind.length).toBeGreaterThan(10);
+    s.hp = 1;
+    run(w, 1.2);
+    expect(s.alive).toBe(false);
+    const last = w.units[behind.reduce((a, b) => (w.units[a].y > w.units[b].y ? a : b))];
+    rock(w, last.x, last.y + 10);
+    run(w, 0.6);
+    expect(last.inRange).toBe(true);
   });
 });

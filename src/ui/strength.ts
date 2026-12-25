@@ -1,11 +1,11 @@
-import { COMBAT, RING_SPAWN, SIM_HZ, ST, STRUCT_ORDERS, STRUCT_STATS, UNIT_STATS, UT, statsOf } from '../config';
+import { COMBAT, RING_SPAWN, SIM_HZ, ST, STRENGTH, STRUCT_ORDERS, STRUCT_STATS, UNIT_STATS, UT, statsOf } from '../config';
 import type { Game } from '../game';
 import type { Structure, Unit } from '../sim/entities';
 import type { World } from '../sim/world';
 
 /**
- * How well soldiers fight against each other, for the interface only. Two sides are even when each has as much damage per
- * second times health as the other (Lanchester's square law). How often that is right: docs/design/balance-testing.md.
+ * How well soldiers fight against each other, for the interface only: how much damage per second they do to each other,
+ * times how much health they have. How often that is right: docs/design/balance-testing.md.
  */
 export type Soldier = Pick<Unit, 'owner' | 'type' | 'elite'>;
 
@@ -22,7 +22,7 @@ const perSecond = (w: World, from: Soldier, to: Soldier): number => (hit(w, from
 /** An army of `a` fights as well as an army of `b` with this many times as many soldiers. Range and speed do not count. */
 export function worth(w: World, a: Soldier, b: Soldier): number {
   const power = (x: Soldier, y: Soldier) => perSecond(w, x, y) * w.maxHp(x.owner, x.type, x.elite);
-  return Math.sqrt(power(a, b) / power(b, a));
+  return (power(a, b) / power(b, a)) ** STRENGTH.power;
 }
 
 /** The most common kind among these soldiers, or null. Builders and Howitzers do not count. */
