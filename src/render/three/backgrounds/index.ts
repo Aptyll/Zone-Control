@@ -56,7 +56,7 @@ export class Backgrounds {
   /** The light of a match: the lamp, and what comes from all around. */
   private readonly home: { lamp: Color; around: Texture | null };
   /** The same in the place that was shown last. */
-  private away: { of: Built; lamp: Color; around: Texture } | null = null;
+  private away: { of: Built; lamp: Color; around: Texture; dispose(): void } | null = null;
 
   /** `horizon` is the color that the far end of the board sinks into, and `sun` the lamp over the board. */
   constructor(private readonly gl: WebGLRenderer, private readonly scene: Scene, private readonly camera: Camera, private readonly horizon: Color, private readonly sun: DirectionalLight) {
@@ -121,9 +121,10 @@ export class Backgrounds {
   /** The light of a place. Making it takes a moment, so the last one is kept for the way back from a match. */
   private lightOf(place: Built): { lamp: Color; around: Texture } {
     if (this.away?.of !== place) {
-      this.away?.around.dispose();
+      this.away?.dispose();
       const [lamp, air] = [place.light.lamp, place.light.air].map(([color, power]) => new Color(color).multiplyScalar(power));
-      this.away = { of: place, lamp: lamp.clone().multiply(this.home.lamp), around: studioLight(this.gl, lamp, air).map };
+      const { map, dispose } = studioLight(this.gl, lamp, air);
+      this.away = { of: place, lamp: lamp.multiply(this.home.lamp), around: map, dispose };
     }
     return this.away;
   }

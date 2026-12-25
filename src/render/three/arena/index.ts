@@ -17,12 +17,12 @@ const NEUTRAL = [0.62, 0.66, 0.72] as const;
  * player's side, which keeps the fronts of buildings and units from going black. The tints are for a board that stands
  * somewhere else.
  */
-export function studioLight(gl: WebGLRenderer, lampTint = new Color(1, 1, 1), airTint = new Color(1, 1, 1)): { map: Texture; intensity: number } {
+export function studioLight(gl: WebGLRenderer, lampTint = new Color(1, 1, 1), airTint = new Color(1, 1, 1)): { map: Texture; intensity: number; dispose(): void } {
   const pm = new PMREMGenerator(gl);
   const R = ARENA.room;
   const hall = new Scene();
   const lamp = new Vector3(...ARENA.sun.from).normalize();
-  hall.add(new Mesh(new SphereGeometry(10, 48, 24), new ShaderMaterial({
+  const walls = new Mesh(new SphereGeometry(10, 48, 24), new ShaderMaterial({
     side: BackSide,
     uniforms: {
       uBase: { value: new Color(R.base).multiply(airTint) },
@@ -43,10 +43,13 @@ export function studioLight(gl: WebGLRenderer, lampTint = new Color(1, 1, 1), ai
         c += uRim * smoothstep(0.2, 0.9, dot(normalize(d.xz + 1e-4), uRimAt.xz)) * smoothstep(0.02, 0.16, d.y) * smoothstep(0.6, 0.35, d.y);
         gl_FragColor = vec4(c, 1.0);
       }`,
-  })));
-  const map = pm.fromScene(hall, 0.02).texture;
+  }));
+  hall.add(walls);
+  const seen = pm.fromScene(hall, 0.02);
+  walls.geometry.dispose();
+  walls.material.dispose();
   pm.dispose();
-  return { map, intensity: ARENA.fill };
+  return { map: seen.texture, intensity: ARENA.fill, dispose: () => seen.dispose() };
 }
 
 /**
