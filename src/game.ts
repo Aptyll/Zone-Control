@@ -671,7 +671,7 @@ export class Game {
         }
         break;
       case 'expert':
-        if (my(ev.owner)) this.hud?.notice(ev.help ? 'You are behind: supply caches and elite bunkers no longer need 2 bunkers' : 'Expert rules are on for this match', 'good');
+        if (my(ev.owner)) this.hud?.notice(ev.help ? 'You are behind: supply caches and elite bunkers no longer need 2 bunkers' : 'Expert rules are on: supply caches and elite bunkers no longer need 2 bunkers', 'good');
         break;
       case 'nukeBought':
         if (my(ev.owner)) {

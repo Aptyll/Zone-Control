@@ -45,7 +45,8 @@ Built in `src/menu/` ([menus.md](menus.md)).
 | Select the army, then attack | Match start (not after the tutorial) | Done |
 | Upgrade | Enough minerals for the first level | An upgrade is bought |
 | Where the enemies are (`goal`) | 0:06; their corners flash on the minimap | After 14 s |
-| Wait for a bigger army (`gather`) | The player attacked with less than 60% of a full army | It has grown |
+| Wait for a bigger army (`gather`) | In the first 80 game seconds, with less than 60% of a full army | It has grown |
+| Fight around the middle first (`plan`) | From 70 game seconds, with one bunker | After 16 s |
 | Your one nuke | A big enemy crowd is in sight, away from the player's own army | A nuke lands |
 | Army full | Supply is at the cap | Soldiers fall again |
 | Your partner | Team mode, 0:25 | After 14 s |
@@ -117,7 +118,9 @@ When the bunker falls, the tutorial ends like a match ([menus.md](menus.md#the-e
 **Rules the tutorial follows.**
 
 - One short sentence of action, at most one of why. Keys show as keycaps and mouse buttons as a small mouse picture with the button lit, so the prompt reads without much text.
-- Each step advances on the action itself. Actions done before a step starts do not count. If a precondition is missing (nothing selected), a yellow line under the prompt says what to press first. The same line catches the usual wrong inputs: the wrong mouse button, walking instead of attacking, shooting at the training bunker too early. In steps that need the army, a click on empty ground does not deselect it.
+- Each step advances on the action itself. Actions done before a step starts do not count. If a precondition is missing (nothing selected), a yellow line under the prompt says what to press first. The same line catches the usual wrong inputs: the wrong mouse button, walking instead of attacking, shooting at the training bunker too early. In steps that need the army, a click on empty ground does not deselect it. The note that the training bunker is locked comes once in a step and twice in all, and never covers the hint of the step.
+- Everything can be done with the mouse alone: the button a step needs is outlined, and the pictures of keys in the card work like the keys.
+- If the Builder is pulled off the new bunker, it goes back by itself. The nuke lesson picks a spot away from the player's buildings (`TUTORIAL.nukeSpots`). The expert switch is left out of the tutorial.
 - Every step can be skipped; "Exit" returns to the start screen.
 - Never punish: the player's finished buildings cannot be damaged, and the training bunker cannot fall before the last step.
 - A marker (ring, bobbing arrow, label) points at the thing in the world; when it is off screen an arrow sits at the screen edge. New players have not learned to scroll yet, so when a step's marker starts off screen the camera glides there once. It zooms out when it has to, so the army and the target are both in view. `src/tutorial/frame.ts` finds the place: clear of the panels, and with room for a signal above the enemy bunker.
@@ -187,6 +190,25 @@ What they liked best was the nuke. What taught best was the label that appears w
 Repeated after PR 81 (smarter computer players, a partner that joins in), again on Easy and few games. Teams, following the tips: out after 9 and 10 game minutes in two games, still fighting at 25 in two others. Teams, only saving for a bunker: out after 9 and 10. Teams, doing nothing: out after 27 and 30. Free for all, following the tips: one win at 9, one undecided at 25. So on Easy, attacking early can get a beginner knocked out sooner than doing nothing. That is the most important open problem of the first match, and it is with the computer players, not the help.
 
 **[Measured]** 2026-12-25, after Easy was made easier (PR 88) and the computer players learned to keep an army together. The same scripted beginner in 2v2v2v2, following the tips: on Easy it won all 23 matches of four versions, most of them after 13 to 34 game minutes. On Normal it lost 4 of 4 against each version, but it stays in longer: out after 13 to 28 minutes against the computer players of the day before, 21 to 55 once they kept their army together, and 26 to 50 since a beaten army recovers first. So Easy is the level for a first match, and Normal is for somebody who also picks fights.
+
+**Fourth round**, 2026-12-25, on that day's version, from the landing page on. Three new helpers: a student who plays League of Legends, a casual 40 year old who acts every 20 to 40 seconds, and an impatient 12 year old. All finished the tutorial (match clock 1:44 to 4:07). Two won their first Easy team match, at 18:13 and 34:19; the third was far ahead at 10:06 when the budget ran out. The middle felt right and the end too easy, but the first 6 to 10 minutes were again frustrating: every helper lost one to four armies at an enemy corner.
+
+| What happened | What we changed |
+| --- | --- |
+| Stuck: sent the Builder to the circle, and nothing said why that does not count | The hint names the Builder and says how to get the soldiers |
+| Stuck: soldiers took the crystal while the lesson still said to look for it | Taking it finishes that lesson |
+| "That bunker is locked" stood there in almost every step and hid the real hint | Twice in all, behind the hint of the step |
+| A right-click pulled the Builder off the new bunker, which was never finished | It goes back by itself, and a hint says to press 2 first |
+| The nuke lesson took place on top of the player's new bunker | It picks a free spot |
+| Clicked the pictures of keys, and found no outline on some buttons | Pictures of keys work, and every button a step needs is outlined |
+| Took "Expert, free" for a gift | Not in the tutorial. In a match it now says "off" or "on", and the message says what changed |
+| First armies died at an enemy corner, and the tip to wait came when the fight was lost | `gather` comes before the first attack, and `plan` says to fight around the middle first |
+| "Your army is as big as it may get" at 43 of 55 soldiers; "send minerals" right after getting some | Tips go away once they are not true any more. No `send` tip after a gift |
+| Called the partner and attacked before it was there | The tip says to wait until that army arrives |
+| The landing page said a nuke "lands the moment you launch it" | It says that the Builder walks close first |
+| A nuke killed a good part of an army, and the explanation left it out | Named from 35% of the losses on, was half |
+
+Whether the two tips against early losses help is not tested. A tip cannot fix it alone: `tools/beginner.ts` also needs 7 to 11 game minutes for its first enemy bunker. Saving for a second bunker instead of upgrading first did worse there (0 of 3 matches won by 25:00, against 2 of 3), so no tip suggests that.
 
 **Going on with upgrades** decides whether a beginner alone wins on Easy. **[Measured]** 2026-12-25 on main eef0fd0, 8 matches each. "Without" is the script as it was, which stopped at level 4 because no tip said anything else. "With" follows the new tip `levels`, which comes right after the second bunker:
 

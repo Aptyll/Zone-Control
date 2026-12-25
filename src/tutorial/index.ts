@@ -19,6 +19,7 @@ export class TutorialScenario implements Scenario {
   readonly id = 'tutorial';
   readonly mode = 'teams';
   readonly hidesTips = true;
+  readonly hidesExpert = true;
   /** From the lesson about them on. */
   get signals(): boolean {
     const d = this.director;
