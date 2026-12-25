@@ -3,21 +3,22 @@
  * Slabs like the console, and only as long as they are needed. Guide: docs/visuals/hud.md.
  */
 
-/* news hang from the upper edge of the screen, the newest first. Each is as wide as its words (news.ts) */
-#notices { --hang: 0px; position: absolute; left: 0; right: 0; top: 0; width: min(440px, 100% - 40px); margin: 0 auto; display: grid; justify-items: center; row-gap: 3px; pointer-events: none !important; clip-path: inset(-2px -24px -99px -24px); }
+/* news hang from the upper edge of the screen, the newest first, as one block that is as wide as the longest of them. Two that were nearly equal looked like a mistake */
+#notices { --hang: 0px; position: absolute; left: 0; right: 0; top: 0; width: min(440px, 100% - 40px); margin: 0 auto; display: grid; grid-template-columns: fit-content(100%); justify-content: center; pointer-events: none !important; clip-path: inset(-2px -24px -99px -24px); }
 /* narrow windows: under the line about the partner. And the line about the connection comes first */
 @container hud (max-width: 1240px) { #notices { --hang: var(--cut); top: 42px; } }
 #hud:has(#netbar:not([hidden])) #notices { --hang: var(--cut); top: 44px; }
 
-.notice { display: flex; align-items: center; gap: 12px; width: max-content; max-width: 100%; min-height: 46px; padding: 4px 18px; font: 700 16px/18px var(--font); color: #eef2f6; transition: opacity 0.4s; }
+.notice { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 4px 18px; font: 700 16px/18px var(--font); color: #eef2f6; transition: opacity 0.4s; }
 .notice:has(.notice-face) { padding-left: var(--half); }
+.notice:not(:has(.notice-face)) { justify-content: center; }
 .notice p { flex: none; max-width: 330px; margin: 0; text-wrap: balance; }
-#notices > .notice { --tl: var(--cut); --tr: var(--cut); --br: var(--cut); --bl: var(--cut); }
 #notices > :first-child { --tl: var(--hang); --tr: var(--hang); }
+#notices > :is(:last-child, :has(+ .fade)) { --br: var(--cut); --bl: var(--cut); }
 .notice.big { min-height: 58px; font-size: 20px; line-height: 23px; }
 .notice.fade { opacity: 0; }
 .notice b { opacity: 0.6; font-variant-numeric: tabular-nums; }
-.notice > kbd { position: static; flex: none; margin-left: 4px; padding: 0 7px; font-size: var(--small); line-height: 20px; color: #eef2f6; background: #0b0d10; }
+.notice > kbd { position: static; flex: none; margin-left: auto; padding: 0 7px; font-size: var(--small); line-height: 20px; color: #eef2f6; background: #0b0d10; }
 .notice > :is(b, kbd):empty { display: none; }
 /* a new one comes out of the edge and pushes the others down. It goes back in there, unless another one hangs above it. --tall is its height (news.ts) */
 #notices > .notice { animation: noticeIn var(--arrive) var(--ease); }
@@ -41,7 +42,7 @@
  * Where the console talks: right on top of the tabs and exactly as wide, like a lid. From the bottom up: a tip, or help with
  * the order that waits, and the answer to the last click. It comes out from behind the tabs, so nothing is drawn below them.
  */
-#low { position: absolute; left: var(--block); width: var(--wide); bottom: var(--console); display: grid; justify-items: center; clip-path: inset(-100cqh -100cqw -2px); pointer-events: none !important; }
+#low { position: absolute; left: var(--block); width: var(--wide); bottom: var(--console); display: grid; justify-items: center; clip-path: polygon(-100cqw -100cqh, 200cqw -100cqh, 200cqw calc(100% + 24px), 100% calc(100% + 24px), 100% calc(100% + 2px), -100cqw calc(100% + 2px)); pointer-events: none !important; }
 #groups.any ~ #low { bottom: calc(var(--console) + 40px); }
 @keyframes wordsIn { from { transform: translateY(6px); opacity: 0; } }
 /* an answer, and why a spot is a bad one: plain words on the battlefield, like the scores */

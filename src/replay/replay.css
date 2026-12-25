@@ -3,6 +3,7 @@
 /* the panel stands alone then, above the controls */
 #hud.replaying #selpanel { bottom: calc(var(--foot) + var(--ledge) + var(--tab)); }
 #hud:is(.replaying, .watching) #sel-body > :last-child { --tr: var(--cut); }
+#hud:is(.replaying, .watching) #selpanel::before { top: 0; }
 
 #replay-bar { position: absolute; left: var(--block); right: var(--foot); bottom: var(--foot); animation: watchIn 0.35s ease-out; }
 #replay-bar[hidden], #replay-table[hidden] { display: none; }

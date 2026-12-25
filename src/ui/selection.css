@@ -3,6 +3,7 @@
  * unit (--u) wide. It is the same plate as the open tab, and whoever is selected stands in it. Guide: docs/visuals/hud.md.
  */
 #selpanel { position: absolute; left: var(--block); bottom: var(--foot); font: 600 16px/1.2 var(--font); }
+#selpanel::before { top: calc(-1 * var(--tab)); }
 /* how wide a picture is, and where the words beside it begin */
 #sel-body > .slab { --win: calc(var(--u) - 8px); --words: calc(var(--win) + 14px); }
 #sel-body { display: grid; grid-template: repeat(var(--rows), minmax(0, 1fr)) / repeat(var(--columns), minmax(0, 1fr)); width: var(--wide); height: var(--panel); }
