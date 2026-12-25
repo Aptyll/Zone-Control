@@ -2,18 +2,21 @@ import { COMBAT_TYPES, UNIT_STATS, UT, type UnitType } from '../config';
 import { HEALTH } from '../render/palette';
 import { drawUnitIcon } from './icons';
 
-/** What a unit does extra damage to, and which soldiers do extra damage to it. Read from the stats, so it is always true. */
+/**
+ * What a unit does extra damage to, and which soldiers do extra damage to it. Read from the stats, so it is always true.
+ * Its own kind is in neither list: between two Raiders nobody has an advantage.
+ */
 export function matchups(type: UnitType): { good: UnitType[]; buildings: boolean; weak: UnitType[] } {
-  const foot = COMBAT_TYPES.filter((t) => t !== UT.Howitzer);
+  const others = COMBAT_TYPES.filter((t) => t !== UT.Howitzer && t !== type);
   const bonus = (from: UnitType, to: UnitType) => {
     const { bonusLight, bonusArmored } = UNIT_STATS[from];
     return { light: bonusLight, armored: bonusArmored, none: 0 }[UNIT_STATS[to].cls] > 0;
   };
   return {
-    good: foot.filter((t) => bonus(type, t)),
+    good: others.filter((t) => bonus(type, t)),
     // Raiders switch to charges against buildings, and a deployed Howitzer is made for them
     buildings: type === UT.Raider || type === UT.Howitzer || UNIT_STATS[type].bonusArmored > 0,
-    weak: foot.filter((t) => bonus(t, type)),
+    weak: others.filter((t) => bonus(t, type)),
   };
 }
 

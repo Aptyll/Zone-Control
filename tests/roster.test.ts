@@ -4,7 +4,7 @@ import { markSize, matchups } from '../src/ui/roster';
 
 describe('selection panel', () => {
   it('reads who beats whom from the unit stats', () => {
-    expect(matchups(UT.Raider)).toMatchObject({ good: [UT.Trooper, UT.Raider], buildings: true });
+    expect(matchups(UT.Raider)).toMatchObject({ good: [UT.Trooper], buildings: true, weak: [UT.Sniper] }); // not against its own kind, where both have the same advantage
     expect(matchups(UT.Trooper)).toMatchObject({ good: [], buildings: false });
     expect(matchups(UT.Sniper).weak).toEqual([]);
     const foot = [UT.Trooper, UT.Raider, UT.Brute, UT.Sniper];
