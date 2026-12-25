@@ -369,6 +369,10 @@ const PARTS = {
     await page.waitForTimeout(100);
     const mid = await page.evaluate(() => { const b = window.game.cam.visible(); return [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]; });
     check('a click on a badge at the edge of the screen goes there', !!edge && Math.hypot(mid[0] - 100, mid[1] - 100) < 3, [edge, mid]);
+    const low = await page.evaluate(() => { const g = window.game, { cam } = g; g.world.issue({ t: 'signal', player: 1, kind: 'look', x: cam.wx(cam.w / 2), y: cam.wy(cam.h - 230) }); return g.world.tick; });
+    await page.waitForFunction((t) => window.game.world.signals.at(-1).tick >= t, low); await page.waitForTimeout(120);
+    const beside = await page.evaluate(() => window.game.signals.list.at(-1));
+    check('a spot right above the tabs is in plain sight, and its badge stands there', beside.from === 1 && beside.edge === null, beside);
     await page.evaluate(() => { const w = window.game.world; for (const p of w.players) if (p.id && w.allied(p.id, 0)) p.alive = false; });
     await page.waitForTimeout(250);
     check('without a partner the buttons are gone', await page.evaluate(() => getComputedStyle(document.getElementById('signals')).display === 'none'), null);

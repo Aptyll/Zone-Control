@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { DT, SIM_HZ, ST, TUTORIAL, UT } from '../src/config';
+import { Camera } from '../src/render/camera';
 import { World } from '../src/sim/world';
+import { signalHeight } from '../src/team/draw';
 import { TutorialDirector, type TutorialHost } from '../src/tutorial/director';
+import { SAFE } from '../src/tutorial/draw';
+import { frame } from '../src/tutorial/frame';
 import { ENEMY, PARTNER, centroid, setupTutorialWorld, type TutorialWorld } from '../src/tutorial/setup';
 
 /** A stand-in for the game UI: tests flip these flags the way key presses would. */
@@ -439,5 +443,35 @@ describe('tutorial playthrough', () => {
     expect(total).toBeGreaterThan(60);
     expect(total).toBeLessThan(360);
     console.log(`tutorial bot finished in ${total.toFixed(0)} s:`, d.log.map((l) => `${l.id} ${l.seconds}s`).join(', '));
+  });
+});
+
+describe('the camera of a lesson', () => {
+  const [x, y] = TUTORIAL.enemyBunker;
+  const bunker = { kind: 'point' as const, x, y, r: 5.25, tone: 'enemy' as const, signal: 3.75 };
+  const at = (w: number, h: number) => {
+    const cam = new Camera();
+    Object.assign(cam, { w, h });
+    cam.fit();
+    cam.look(30, 30);
+    return cam;
+  };
+
+  it('goes where the enemy bunker is clear of the panels, with room for a signal and its answer above it', () => {
+    for (const [w, h] of [[1280, 720], [1366, 768], [1440, 900], [1920, 1080]]) {
+      for (const army of [null, { x: x - 25, y: y + 22 }, { x, y: y - 20 }]) {
+        const cam = at(w, h);
+        Object.assign(cam, frame(cam, bunker, army));
+        expect(cam.sy(y) - signalHeight(bunker.signal, cam.zoom)).toBeGreaterThanOrEqual(SAFE.top - 0.01);
+        expect(cam.sy(y) + bunker.r * cam.zoom).toBeLessThan(h - 200);
+      }
+    }
+  });
+
+  it('stays where it is when that is in view already', () => {
+    const cam = at(1920, 1080);
+    Object.assign(cam, frame(cam, bunker, null));
+    cam.y -= 2;
+    expect(frame(cam, bunker, null)).toBeNull();
   });
 });

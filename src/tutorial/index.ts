@@ -1,4 +1,4 @@
-import { ST, TUTORIAL } from '../config';
+import { ST } from '../config';
 import type { Game } from '../game';
 import { mountParts } from '../menu/pages';
 import type { Camera } from '../render/camera';
@@ -7,7 +7,8 @@ import type { SimEvent } from '../sim/entities';
 import type { World } from '../sim/world';
 import { TutorialDirector, type TutorialHost } from './director';
 import { markTutorialDone } from './done';
-import { SAFE, drawAnchors, readTheme, type TutorialTheme } from './draw';
+import { drawAnchors, readTheme, type TutorialTheme } from './draw';
+import { frame, inView } from './frame';
 import { centroid, countCombat, setupTutorialWorld } from './setup';
 import { TutorialUi, lastCard } from './ui';
 
@@ -42,7 +43,7 @@ export class TutorialScenario implements Scenario {
       upgradesOpen: () => !!g.hud?.upgradesOpen,
       inputMode: () => g.input.mode.kind,
       camera: () => ({ x: g.cam.x, y: g.cam.y }),
-      inView: (x, y) => this.inView(x, y),
+      inView: (x, y) => inView(g.cam, x, y),
       armyShare: () => {
         const all = countCombat(g.world, g.human);
         return all ? g.selectedArmy().length / all : 0;
@@ -110,15 +111,6 @@ export class TutorialScenario implements Scenario {
     }));
   }
 
-  /** `r` world units around the spot have to be clear as well. */
-  private inView(x: number, y: number, r = 0): boolean {
-    const cam = this.game.cam;
-    const pad = r * cam.zoom;
-    const sx = cam.sx(x);
-    const sy = cam.sy(y);
-    return sx - pad > SAFE.left && sx + pad < cam.w - SAFE.right && sy - pad > SAFE.top && sy + pad < cam.h - SAFE.bottom;
-  }
-
   /**
    * New players do not know how to scroll yet, so when a step starts (or its marker appears) somewhere off screen,
    * glide the camera there. The player can still move it freely afterwards.
@@ -130,29 +122,8 @@ export class TutorialScenario implements Scenario {
     const key = `${d.index}:${target ? 1 : 0}`;
     if (key !== this.focusKey) {
       this.focusKey = key;
-      if (target) {
-        if (!this.inView(target.x, target.y, target.kind === 'point' ? target.r : 0)) {
-          // frame the army and the target together when they fit, otherwise just the target
-          const a = centroid(this.game.world, this.game.human);
-          const viewW = (cam.w - SAFE.left - SAFE.right) / cam.zoom;
-          const viewH = (cam.h - SAFE.top - SAFE.bottom) / cam.zoom;
-          let x = target.x;
-          let y = target.y;
-          // zoom out a little if that keeps the player's own soldiers in view
-          let zoom = cam.zoom;
-          if (a) {
-            const fit = Math.min(1, (viewW * 0.8) / Math.abs(a.x - x), (viewH * 0.8) / Math.abs(a.y - y));
-            if (cam.zoom * fit >= TUTORIAL.minZoom) {
-              zoom = cam.zoom * fit;
-              x = (a.x + x) / 2;
-              y = (a.y + y) / 2;
-            }
-          }
-          // the prompt card covers the top, so center a bit below the middle of the screen
-          const yOffset = (SAFE.top - SAFE.bottom) / 2 / zoom;
-          this.pan = { x, y: y - yOffset, zoom, left: 0.9 };
-        }
-      }
+      const to = target && frame(cam, target, centroid(this.game.world, this.game.human));
+      if (to) this.pan = { ...to, left: 0.9 };
     }
     if (this.pan && dt > 0) {
       const k = Math.min(1, dt * 5);
