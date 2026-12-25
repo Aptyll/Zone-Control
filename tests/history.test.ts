@@ -128,7 +128,7 @@ const fake = (id: string, over: Partial<MatchRecord> = {}): MatchRecord => ({
   made: [1, 0, 0, 0, 0, 1], killed: [0, 0, 0, 0, 0, 0], shape: [0, 1], ...over,
 });
 type Details = Parameters<Awaited<ReturnType<typeof load>>['saveDetails']>[0];
-const fakeDetails = (id: string, size = 10) => ({ id, filler: 'x'.repeat(size) }) as unknown as Details;
+const fakeDetails = (id: string, size = 10) => ({ id, me: 0, players: [{}], filler: 'x'.repeat(size) }) as unknown as Details;
 
 describe('match history', () => {
   it('remembers matches between visits, newest first', async () => {
@@ -193,9 +193,9 @@ describe('match history', () => {
     const data = fakeStorage();
     const b = await load();
     b.saveMatch(fake('b'), fakeDetails('b'));
-    data['zc-matches'] = JSON.stringify([fake('other tab'), fake('b')]);
+    data['zc-matches'] = JSON.stringify([fake('other-tab'), fake('b')]);
     b.saveMatch(fake('c'), fakeDetails('c'));
-    expect(b.allMatches().map((m) => m.id)).toEqual(['c', 'other tab', 'b']);
+    expect(b.allMatches().map((m) => m.id)).toEqual(['c', 'other-tab', 'b']);
     let told = 0;
     b.onMatchesChange(() => told++);
     data['zc-matches'] = '[]';

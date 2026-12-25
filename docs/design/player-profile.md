@@ -4,13 +4,21 @@ Noah, 2026-12-24: "a player profile with a match history and etc, what other pop
 
 ## Where it is kept
 
-In the player's own browser. There are no accounts and nothing is sent anywhere: both need Noah's yes first. Clearing the browser's data starts over, another computer is another profile, and Safari throws away what a site saved after seven days without a visit.
+In the player's own browser. There are no accounts and nothing is sent anywhere: both need Noah's yes first. Clearing the browser's data starts over, another computer is another profile, and Safari (and every browser on an iPhone) deletes what a site saved after [seven days of use without a click there](https://webkit.org/tracking-prevention/#the-7-day-cap-on-all-script-writeable-storage).
+
+**So players can keep a copy.** "Save a copy" on the profile makes a file with everything (`src/profile/copy.ts`), and "Load a copy" joins it with what is there:
+
+- Nothing in the browser is ever lost, however old the file is. Matches are joined by id, items are those of both, and only matches that are new here add points.
+- The name, picture and skins are those of the file. It shows whose it is before anything changes.
+- Settings only fill in what the player never changed here. Interface size and graphics quality stay behind, because they belong to a computer.
+- The signed skill card of quick match is not in the file: loading an old one would undo a lost rating.
+- **A file can come from anybody.** Everything in it goes through the same checks as stored data (`clean.ts`, and `clean` in the collection), and ends up in the page only as numbers, known ids and cleaned names. Whoever adds a field has to check it there too.
 
 To make accounts possible later:
 
 - **One door.** Everything the game remembers about a player goes through `Saved` in `src/profile/saved.ts`. An account would be a second place behind the same class.
-- **Matches never change and have their own ids**, so the lists of two devices can be joined without asking the player anything. An online match has the same id for the same seat on every device.
-- **Never rename or reuse a stored field or key.** Add new ones and fill in the missing ones when reading (`cleanRecord` in `matches.ts`). Damaged data turns into an empty history, never into a crash.
+- **Matches never change and have their own ids**, so the lists of two devices can be joined without asking the player anything. An online match has the same id for the same seat on every device. Loading a copy already does this join (`addMatches`, `takeCollection`), and an account can use the same functions.
+- **Never rename or reuse a stored field or key.** Add new ones and fill in the missing ones when reading (`clean.ts`). Damaged data turns into an empty history, never into a crash.
 
 | Key | What | Size |
 | --- | --- | --- |
@@ -39,7 +47,7 @@ They sit in the menu frame ([menus.md](menus.md)). Styles: `src/profile/profile.
 
 | Where | What | File |
 | --- | --- | --- |
-| Profile, left | Picture, name, level, a few totals, the last ten matches | `page.ts` |
+| Profile, left | Picture, name, level, a few totals, the last ten matches, and the way to a copy | `page.ts`, `copyUi.ts` |
 | Profile, Matches | The history by day. A row has the result and place, mode and level, the main soldier, the army over the match as a small line, kills, losses and length | `page.ts` |
 | Profile, Statistics | Places, wins against each computer level, soldiers made and killed, personal bests | `page.ts`, numbers in `stats.ts` |
 | Match details | Result, graph with every team, what happened, scoreboard, and the army of any player in the match | `matchPage.ts`, `graph.ts` |

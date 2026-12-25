@@ -78,7 +78,9 @@ const byId = new Map(ACTIONS.map((a) => [a.id, a]));
 
 /** Keys that always do the same thing, or that belong to the browser. */
 const FIXED = /^(Escape|Enter|F\d+|Shift|Control|Alt|AltGraph|Meta|OS|CapsLock|NumLock|ScrollLock|ContextMenu|Dead|Process|Unidentified|Fn|FnLock)$/;
-export const canBind = (key: string): boolean => !!key && !FIXED.test(key);
+/** One character, or a name such as ArrowLeft. */
+const KEY_NAME = /^(.|[A-Za-z][A-Za-z\d]+)$/u;
+export const canBind = (key: string): boolean => KEY_NAME.test(key) && !FIXED.test(key);
 
 /**
  * The name of a pressed key. Letters are upper case. The digit row counts as digits on keyboards where digits need Shift
@@ -170,6 +172,14 @@ export function bind(id: string, key: string): Action[] {
 
 export function resetKeys(): void {
   changed = {};
+  commit();
+}
+
+/** Takes the changed keys of a saved copy (`settingsData().hotkeys`), unless the player changed some in this browser. */
+export function fillKeys(keys: unknown): void {
+  if (Object.keys(changed).length) return;
+  saveValue('hotkeys', keys);
+  read();
   commit();
 }
 
