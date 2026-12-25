@@ -188,32 +188,34 @@ export const GROUP = {
  */
 export const CROWD = {
   ahead: 3, // world units: who stands farther away is not in the way yet
-  most: 64, // no more than this many can stand that close
   room: 0.95, // passing somebody at this many times the touching distance counts as past them
   smallTurn: 0.5, // cosine of the largest turn to get around somebody who could step aside
   largeTurn: -0.9, // and around somebody who does not: nearly all the way back, to get out of the notch between two of them
   letGo: -0.05, // cosine of the direction in which it leaves somebody it touches
-  steps: 0.6, // share of a push that moves an idle friend; the rest slows down who walks into it
-  shoved: 0.25, // the same for a friend who shoots
+  steps: 0.6, // share of a push that moves a friend who stands there and does not shoot; the rest slows down who walks into it
   keepRight: 0.25, // two who walk into each other head-on also step to their right, by this share of the push
   slow: 0.7, // whoever made less than this share of the way it could have in `GROUP.giveUp`, and is not after an enemy, walks right through its friends...
   squeezeFor: 1, // ...for this many seconds, and until it is past them
 };
 
-/** Whoever shoots stands firm. Those behind walk around them to where there is room, so a front grows into an arc around the enemy. */
+/**
+ * The front row. Whoever shoots stands firm, like in StarCraft II, and those behind walk around it to where there is room.
+ * Distances are world units.
+ */
 export const FRONT = {
-  most: 256,
-  lookEvery: 5, // ticks
-  from: 25, // world units before it is in range, a soldier starts to look for room
-  aroundUnit: 0, // cosine: how far around a soldier
-  aroundBuilding: -0.98, // and around a building
-  inside: 0.2, // world units: a place is this much closer than its range reaches
-  behind: 2, // world units: how far behind the front it walks around it
-  stepAround: 0.94, // cosine of the shortest piece of the way around
-  near: 0.5, // world units: this close behind somebody it stops
-  far: 7,
-  farBuilding: 1000,
-  firm: 1,
+  lookEvery: 5, // ticks between two looks for a place; whoever waits far behind looks less often
+  from: 25, // it looks for one from this far before its enemy is in range
+  detour: 1.25, // it walks at most this many times as far along the row as it still has to go straight on...
+  detourMore: 2, // ...and this much farther, or else it waits behind the others for a gap
+  tough: 5000, // a target with this much health stands for a while: then it walks along the whole row...
+  farthest: 100, // ...up to this far
+  turnBack: 8, // it changes its mind only for something that is this much closer
+  apart: 8, // two who stand farther apart than this are not next to each other
+  beside: 0.5, // cosine: and neither are two of whom one stands more behind the other than beside it
+  inside: 0.2, // a place is this much closer to the enemy than the weapon reaches
+  behind: 3, // nobody else may stand this close behind a place
+  spacing: 1.06, // whoever waits stands this many times the touching distance behind the others...
+  slack: 0.5, // ...or up to this much farther away
 };
 
 /** Stim (players see "Surge"): an order for Troopers and Brutes, once researched. */

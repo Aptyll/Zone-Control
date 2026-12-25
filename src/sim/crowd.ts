@@ -5,17 +5,10 @@ import type { Point } from './ways';
 /** Everybody who stands close to one unit that walks, and how it gets past them. Positions are as seen from that unit. */
 export class Crowd {
   private n = 0;
-  private readonly x: Float64Array;
-  private readonly y: Float64Array;
-  private readonly touch: Float64Array;
-  private readonly firm: Uint8Array;
-
-  constructor(private readonly most: number = CROWD.most) {
-    this.x = new Float64Array(most);
-    this.y = new Float64Array(most);
-    this.touch = new Float64Array(most);
-    this.firm = new Uint8Array(most);
-  }
+  private readonly x: number[] = [];
+  private readonly y: number[] = [];
+  private readonly touch: number[] = [];
+  private readonly firm: boolean[] = [];
 
   clear(): void {
     this.n = 0;
@@ -23,18 +16,17 @@ export class Crowd {
 
   /** `touch` is how far apart the two are when they touch. Whoever is firm does not step aside. */
   add(x: number, y: number, touch: number, firm: boolean): void {
-    if (this.n === this.most) return;
     this.x[this.n] = x;
     this.y[this.n] = y;
     this.touch[this.n] = touch;
-    this.firm[this.n++] = firm ? 1 : 0;
+    this.firm[this.n++] = firm;
   }
 
   /**
    * The direction in which the unit walks on, as close as possible to the one it wants. It makes a small turn to get
    * around anybody, walks straight into those who step aside then, and makes a large turn around those who do not.
    */
-  way(walker: { side: number }, dx: number, dy: number, ahead: number): Point {
+  way(walker: { side: number }, dx: number, dy: number, ahead: number, small = false): Point | undefined {
     const straight = { x: dx, y: dy };
     if (this.inWay(dx, dy, ahead, false) < 0) {
       walker.side = 0;
@@ -42,15 +34,29 @@ export class Crowd {
     }
     const past = this.around(walker, straight, ahead, false, CROWD.smallTurn);
     if (past || this.inWay(dx, dy, ahead, true) < 0) return past ?? straight;
-    return this.around(walker, straight, ahead, true, CROWD.largeTurn) ?? straight;
+    if (!small) return this.around(walker, straight, ahead, true, CROWD.largeTurn) ?? straight;
+    return this.around(walker, straight, ahead, true, CROWD.smallTurn);
   }
 
-  /** The direction closest to this one in which nobody is in the way, or undefined if there is none up to `limit` (a cosine). */
-  gap(walker: { side: number }, dx: number, dy: number, ahead: number, limit: number): Point | undefined {
+  /** The direction closest to this one in which nobody firm is in the way, on one side. Undefined if it is too large a turn. */
+  past(side: number, dx: number, dy: number, ahead: number): Point | undefined {
     const straight = { x: dx, y: dy };
-    if (this.inWay(dx, dy, ahead, true) >= 0) return this.around(walker, straight, ahead, true, limit);
-    walker.side = 0;
-    return straight;
+    return this.inWay(dx, dy, ahead, true) < 0 ? straight : this.turn(side, straight, ahead, true, CROWD.largeTurn);
+  }
+
+  /** The first one whom the unit would run into in this direction, or -1. They are numbered in the order they were added. */
+  first(dx: number, dy: number, ahead: number): number {
+    return this.inWay(dx, dy, ahead, false);
+  }
+
+  /** How far it can go in this direction until it touches somebody. */
+  until(dx: number, dy: number, ahead: number): number {
+    const i = this.first(dx, dy, ahead);
+    if (i < 0) return ahead;
+    const along = this.x[i] * dx + this.y[i] * dy;
+    const beside = this.x[i] * dy - this.y[i] * dx;
+    const reach = this.touch[i] * CROWD.room;
+    return along - Math.sqrt(reach * reach - beside * beside);
   }
 
   /** The first one whom the unit would run into in this direction, or -1. */

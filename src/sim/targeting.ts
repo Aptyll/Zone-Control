@@ -116,14 +116,14 @@ export class Targeting {
     for (let k = 0; k < n; k++) {
       const v = w.units[near[k]];
       if (v === u || !v.alive || v.owner !== u.owner || v.type === UT.Builder) continue;
+      const { inRange } = v;
+      if (!inRange && (shoots || !idle)) continue;
       const d = sq(v.x - u.x) + sq(v.y - u.y);
-      if (shoots && d >= bestD) continue;
+      if (d >= bestD && (shoots || !inRange)) continue;
       const t = w.targetOf(v);
       if (!t || this.rank(t) < RANK.Builder) continue;
-      const far = gap(v, t);
-      const inRange = far <= w.unitRange(v.owner, v.type, v.elite);
       // only behind somebody who is closer to the enemy, so there is always one in front who sees it
-      if (!inRange && (shoots || !idle || d >= bestD || far >= gap(u, t))) continue;
+      if (!inRange && gap(v, t) >= gap(u, t)) continue;
       best = t;
       bestD = d;
       shoots = inRange;
