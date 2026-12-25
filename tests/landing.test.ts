@@ -1,0 +1,69 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { STRUCT_STATS, ST } from '../src/config';
+import { fill } from '../src/landing/facts';
+
+const landing = readFileSync('index.html', 'utf8');
+const game = readFileSync('play.html', 'utf8');
+/** The script in the head that runs before anything else. */
+const first = landing.match(/<script>([\s\S]*?)<\/script>/)![1];
+
+/** Opens the landing page at this address and tells where the visitor ends up. */
+function visit(address: string, { title = 'Centerfall', stored = {} as Record<string, string>, blocked = false } = {}) {
+  const url = new URL(address, 'https://aptyll.github.io/Zone-Control/');
+  const root = { className: '' };
+  let went: string | null = null;
+  let reloads = 0;
+  const location = { search: url.search, hash: url.hash, replace: (to: string) => (went = to), reload: () => reloads++ };
+  const localStorage = {
+    getItem(key: string) {
+      if (blocked) throw new Error('storage is blocked');
+      return stored[key] ?? null;
+    },
+  };
+  new Function('document', 'location', 'localStorage', 'setTimeout', first)({ documentElement: root, title }, location, localStorage, (f: () => void) => f());
+  return { went, state: root.className, reloads };
+}
+
+describe('the landing page sends old addresses of the game on to /play', () => {
+  it.each([
+    '?match=K7PQ2', '?bench', '?bench=1', '?autostart=normal&nofog&seed=5', '?renderer=2d', '?mode=ffa', '?quality=low&fps', '?art=forge',
+    '?something-a-later-version-adds', '?utm_source=chat&match=K7PQ2',
+  ])('%s', (search) => {
+    expect(visit(search + '#x').went).toBe(`play${search}#x`);
+    expect(visit(search).state).toBe('leaving');
+  });
+
+  it.each(['', '?', '#match', '?utm_source=chat&utm_medium=link', '?fbclid=abc', '?gclid=1&_ga=2', '?ref=friend', '?msclkid=1'])('but stays for "%s"', (address) => {
+    expect(visit(address).went).toBeNull();
+  });
+});
+
+describe('the landing page', () => {
+  it('greets someone who has played before differently', () => {
+    expect(visit('').state).toBe('');
+    expect(visit('', { stored: { 'zc-tutorial-done': '1' } }).state).toBe('back');
+    expect(visit('', { stored: { 'zc-mode': 'ffa' } }).state).toBe('back');
+    expect(visit('', { blocked: true }).state).toBe('');
+  });
+
+  it('waits for the built page when the source is on show', () => {
+    expect(visit('', { title: '%NAME%: a game' })).toEqual({ went: null, state: 'updating', reloads: 1 });
+  });
+
+  it('has an answer for every word the build fills in, taken from the config', () => {
+    for (const page of [landing, game]) expect(fill(page)).not.toMatch(/%[A-Z]/);
+    expect(fill('%BUNKER_PRICE%')).toBe(STRUCT_STATS[ST.Bunker].cost.toLocaleString('en-US'));
+    expect(fill('100% %NOT_A_WORD%')).toBe('100% %NOT_A_WORD%');
+  });
+
+  it('has every picture and film it asks for', () => {
+    const files = [...landing.matchAll(/(?:src|srcset|href)="\.\/(src\/[^"]+)"/g)].map((m) => m[1]);
+    expect(files.length).toBeGreaterThan(20);
+    expect(files.filter((f) => !existsSync(f))).toEqual([]);
+  });
+
+  it('stays out of search engines, like the game, until Noah launches it', () => {
+    for (const page of [landing, game]) expect(page).toContain('<meta name="robots" content="noindex" />');
+  });
+});

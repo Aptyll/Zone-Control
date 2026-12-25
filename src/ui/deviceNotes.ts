@@ -2,7 +2,7 @@ import type { Game } from '../game';
 import { webglIsSlowOrMissing } from '../render/view';
 
 /** What this machine is missing, in words a player can act on, or null when all is well. */
-function problem(game: Game): string | null {
+export function deviceProblem(game: Game): string | null {
   if (matchMedia('(hover: none) and (pointer: coarse)').matches) {
     return '<b>Best on a computer.</b> This game needs a mouse and a keyboard, and does not work with touch yet.';
   }
@@ -14,7 +14,7 @@ function problem(game: Game): string | null {
 
 /** A line above the start screen when the player's device will spoil the game. Goes away when closed or when a match starts. */
 export function showDeviceNotes(game: Game): void {
-  const text = problem(game);
+  const text = deviceProblem(game);
   if (!text) return;
   const el = document.createElement('div');
   el.id = 'device-note';

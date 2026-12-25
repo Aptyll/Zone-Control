@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
-import { BRAND } from './src/brand.ts';
+import { fill } from './src/landing/facts.ts';
 import { packModel } from './tools/pack-models.ts';
 
 const files = (dir: string): string[] =>
@@ -27,12 +27,9 @@ function artVersion(): string {
   return h.digest('hex').slice(0, 10);
 }
 
-function brand(): Plugin {
-  return {
-    name: 'brand',
-    transformIndexHtml: (html) =>
-      html.replaceAll('%NAME%', BRAND.name).replaceAll('%TITLE_1%', BRAND.title[0]).replaceAll('%TITLE_2%', BRAND.title[1]).replaceAll('%TAGLINE%', BRAND.tagline),
-  };
+/** Puts the game's name, prices and so on into the pages. */
+function words(): Plugin {
+  return { name: 'words', transformIndexHtml: { order: 'pre', handler: fill } };
 }
 
 /** Shrinks the unit models in the finished build. */
@@ -61,7 +58,8 @@ function packModels(): Plugin {
 
 export default defineConfig(({ command }) => ({
   base: './',
-  build: { target: 'es2022' },
+  // the landing page and the game are two pages: / and /play
+  build: { target: 'es2022', rolldownOptions: { input: { index: 'index.html', play: 'play.html' } } },
   define: command === 'build' ? { __BUILD__: JSON.stringify(commit()), __ART__: JSON.stringify(artVersion()) } : {},
-  plugins: [brand(), packModels()],
+  plugins: [words(), packModels()],
 }));

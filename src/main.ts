@@ -9,7 +9,8 @@ import { Game } from './game';
 import { showBench } from './perf/bench';
 import { MatchRecorder } from './profile/recorder';
 import { watchErrors } from './report';
-import { showDeviceNotes } from './ui/deviceNotes';
+import { startTutorial } from './tutorial';
+import { deviceProblem, showDeviceNotes } from './ui/deviceNotes';
 import { Hud } from './ui/hud';
 import { LoadingScreen } from './ui/loading';
 import { PerfPanel } from './ui/perfPanel';
@@ -33,10 +34,18 @@ game.hud = new Hud(game, document.getElementById('hud')!);
 new PerfPanel(game);
 game.loading = loading;
 game.start();
+// The landing page's button for someone new goes straight into the tutorial. Reloading the page later opens the menu.
+const straightIn = params.has('tutorial');
+if (straightIn) {
+  params.delete('tutorial');
+  history.replaceState(null, '', location.pathname + (params.toString() && `?${params}`));
+}
 if (params.has('bench')) {
   showBench(game);
 } else if (params.has('autostart')) {
   game.restart({ difficulty: (params.get('autostart') as 'easy' | 'normal' | 'hard') || 'normal' });
+} else if (straightIn && !deviceProblem(game)) {
+  startTutorial(game);
 } else if (!game.hud.lobby.openInvite()) {
   game.hud.showStart();
   showDeviceNotes(game);
