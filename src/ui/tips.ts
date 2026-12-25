@@ -102,6 +102,10 @@ function nearestBunker(c: TipCtx): Structure | null {
   return home ? foes.sort((a, b) => far(a) - far(b))[0] ?? null : null;
 }
 
+/** The base is quiet, and part of the army stands at a bunker of the player's that nobody is inside. */
+const roomAtHome = (c: TipCtx) => !c.w.structures.some((s) => s.alive && s.owner === c.me && underFire(s, c.w.tick)) &&
+  c.w.structures.some((s) => s.alive && s.built && s.owner === c.me && s.type === ST.Bunker && !c.w.garrisonOf(s).length && isAt(c, c.me, s));
+
 /** The crystal closest to home that the player can see. */
 const crystal = (c: TipCtx) => c.w.crystals.find((k) => c.w.fog.isVisible(c.me, k.x, k.y));
 
@@ -203,6 +207,12 @@ export const TIP_LIST: TipDef[] = [
     id: 'rally', about: { sign: 'rally' }, basic: true, seconds: 25,
     ready: (c) => c.w.time >= TIPS.rallyAt && c.did('attack'), done: (c) => c.did('rally'), glow: '[data-tab="2"]',
     text: () => 'New soldiers wait at home. Press {bunkers}, then <b>right-click</b> a safe spot closer to the fight: they gather there.',
+  },
+  {
+    // said once the attack is over: one inside is worth three or four outside (docs/design/onboarding.md)
+    id: 'inside', about: { show: 'bunker' }, seconds: 20,
+    ready: (c) => c.did('attacked') && roomAtHome(c), still: roomAtHome, done: (c) => c.did('garrison'),
+    text: (c) => `Press {army}, then <b>right-click your bunker</b>: ${c.w.garrisonCapacity(c.me)} soldiers go inside. They shoot out, and nobody can hit them while it stands.`,
   },
   {
     id: 'bunker', about: { show: 'bunker' }, seconds: 45,

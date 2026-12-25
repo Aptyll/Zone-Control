@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CONTROLS, MODES, NUKE, SIM_HZ, ST, STRUCT_STATS, TIPS, TRADE, UPGRADES, UT } from '../src/config';
+import { CONTROLS, GARRISON, MODES, NUKE, SIM_HZ, ST, STRUCT_STATS, TIPS, TRADE, UPGRADES, UT } from '../src/config';
 import type { Unit } from '../src/sim/entities';
 import { World } from '../src/sim/world';
 import { withKeys } from '../src/settings/keys';
@@ -147,6 +147,25 @@ describe('tips', () => {
     expect(def.text(c)).toContain('Aqua');
     w.players[1].alive = false;
     expect(def.ready(c)).toBe(false);
+  });
+
+  it('says after an attack on the base that soldiers fit inside the bunker, while some stand there and nobody is in', () => {
+    const w = make();
+    const def = TIP_LIST.find((d) => d.id === 'inside')!;
+    const done = new Set<string>();
+    const c = { w, me: 0, host: { human: 0, name, selected: () => 0 }, did: (n: string) => done.has(n), just: () => false, loss: null, losses: 0 };
+    const home = w.structures.find((s) => s.owner === 0 && s.type === ST.Bunker)!;
+    const army = squad(w, 0, TIPS.atLeast + GARRISON.capacity, home.x + 14, home.y - 14);
+    w.step();
+    expect(def.ready(c)).toBe(false); // nobody has attacked yet
+    done.add('attacked');
+    expect(def.ready(c)).toBe(true);
+    expect(def.text(c)).toContain(`${GARRISON.capacity} soldiers`);
+    // what the tip promises: with the whole army selected exactly that many go in
+    w.issue({ t: 'garrison', player: 0, units: army.map((u) => u.id), bunker: home.id });
+    for (let i = 0; i < 10 * SIM_HZ; i++) w.step();
+    expect(w.garrisonOf(home).length).toBe(GARRISON.capacity);
+    expect(def.still!(c)).toBe(false);
   });
 
   it('sends a full army to the nearest enemy bunker on Easy, and stops once it is there', () => {
