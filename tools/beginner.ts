@@ -7,10 +7,12 @@
  * Styles, from least to most help followed:
  *   idle    does nothing at all
  *   save    sends the army to the center once in a while and saves for bunkers, never buys an upgrade
- *   tips    does what the in-match tips say: attack-move, collect crystals, cheap upgrades, then bunkers, more upgrades
- *           with every bunker, a supply cache, and elite bunkers when there is no room for more
+ *   tips    does what the in-match tips say: attack-move, fight around the middle until the second bunker stands,
+ *           collect crystals, cheap upgrades, then bunkers, more upgrades with every bunker, a supply cache, and elite
+ *           bunkers when there is no room for more
  *
- * With teams it also counts how often the computer partner was there: in the player's own attacks on bunkers, and when
+ * It also says how many of the first ten minutes went by without a fight, meaning without a single kill or loss.
+ * With teams it counts how often the computer partner was there: in the player's own attacks on bunkers, and when
  * the player's bunkers were under attack. `--set` changes config values, see tools/overrides.ts; for a partner that
  * only follows its own plans: --set AI_PARTNER.joinFrom=9999
  */
@@ -75,8 +77,11 @@ function play(seed: number): string {
   const army = () => w.units.filter((u) => u.alive && u.owner === 0 && u.type !== UT.Builder);
   const line: string[] = [];
   const advice: TipCtx = { w, me: 0, host: { human: 0, name: (p) => MODES[mode].names[p], selected: () => 0 }, did: () => false, just: () => false, loss: null, losses: 0 };
+  let toMiddle = false; // was told to fight there for now
   const attacks = new Fights();
   const raids = new Fights();
+  let quiet = 0;
+  let fought = 0; // kills and losses until the last full minute
   while (w.winner < 0 && w.time < maxMin * 60) {
     for (const ai of ais) ai.update(w);
     if (style !== 'idle' && me.alive && w.tick % (think * SIM_HZ) === 0 && w.tick > 0) decide();
@@ -95,7 +100,11 @@ function play(seed: number): string {
     }
     w.events.length = 0;
     if (mode === 'teams' && w.tick % 10 === 0) watch();
-    if (w.tick % (5 * 60 * SIM_HZ) === 0) line.push(`${Math.round(w.time / 60)}m:${me.bunkerCount}b/${army().length}u/${Math.round(me.stats.mineralsEarned)}m`);
+    if (w.tick % (60 * SIM_HZ) === 0 && w.time <= 600) {
+      if (me.stats.kills + me.stats.losses === fought) quiet++;
+      fought = me.stats.kills + me.stats.losses;
+    }
+    if (w.tick % (5 * 60 * SIM_HZ) === 0) line.push(`${Math.round(w.time / 60)}m:${me.bunkerCount}b/${army().length}u/${Math.round(me.stats.mineralsEarned)}m/${me.stats.kills}-${me.stats.losses}`);
   }
 
   function watch(): void {
@@ -110,10 +119,11 @@ function play(seed: number): string {
 
   function decide(): void {
     const units = army();
+    toMiddle = me.bunkerCount < 2 && (toMiddle || (style === 'tips' && says('plan')));
     const cr = style === 'tips' ? w.crystals.find((c) => w.fog.isVisible(0, c.x, c.y)) : undefined;
     if (units.length >= 10) {
       const home = w.structures.find((s) => s.alive && s.owner === 0)!;
-      const goal = me.supplyUsed >= me.supplyCap * 0.8
+      const goal = toMiddle ? { x: MAP.size / 2, y: MAP.size / 2 } : me.supplyUsed >= me.supplyCap * 0.8
         ? w.structures.filter((s) => s.alive && s.type === ST.Bunker && !w.allied(s.owner, 0)).sort((a, b) => Math.hypot(a.x - home.x, a.y - home.y) - Math.hypot(b.x - home.x, b.y - home.y))[0]
         : { x: MAP.size * 0.42, y: MAP.size * 0.58 };
       if (goal) w.issue({ t: 'move', player: 0, units: units.map((u) => u.id), x: goal.x, y: goal.y, attack: true });
@@ -157,7 +167,7 @@ function play(seed: number): string {
   const won = w.winner >= 0 && w.allied(w.winner, 0);
   const end = w.winner < 0 ? `no winner by ${maxMin}` : `${won ? 'WON' : 'lost'} at ${(w.time / 60).toFixed(1)}`;
   const team = mode === 'teams' ? ` | own attacks ${attacks} | attacks on own bunkers ${raids}` : '';
-  return `seed ${seed}: ${end} | ${Object.entries(first).map(([k, v]) => `${k} ${v}`).join(', ')} | ${line.join(' ')} | kills ${me.stats.kills} losses ${me.stats.losses}${team}`;
+  return `seed ${seed}: ${end} | ${Object.entries(first).map(([k, v]) => `${k} ${v}`).join(', ')} | ${line.join(' ')} | quiet ${quiet} of the first 10 min | kills ${me.stats.kills} losses ${me.stats.losses}${team}`;
 }
 
 for (const change of override(config)) console.log(change);

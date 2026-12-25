@@ -50,6 +50,23 @@ describe('a computer player and its army', () => {
     }
   });
 
+  it('on Easy sends a group to the middle, where a beginner looks for a fight, and keeps the rest at home', () => {
+    const w = field();
+    const ai = new AIController(0, 'easy');
+    squad(w, 0, 36, 60, 160);
+    const there = () => soldiers(w, 0).filter((u) => distance([u.x, u.y], center) < 30);
+    play(w, ai, 40);
+    expect(there()).toHaveLength(AI.easy.attackWave);
+    // when that group is gone, nobody comes for a while, and then the next one
+    for (const u of there()) w.killUnit(u, 2);
+    squad(w, 0, 20, 60, 160);
+    play(w, ai, AI.easy.wavePause / 2);
+    expect(there()).toHaveLength(0);
+    play(w, ai, AI.easy.wavePause / 2 + 40);
+    expect(there().length).toBeGreaterThanOrEqual(AI.easy.attackWave - 1); // one of them may be picking up a crystal
+    expect(there().length).toBeLessThanOrEqual(AI.easy.attackWave);
+  });
+
   it('leaves a fight it cannot win while most of the army is alive, but stays when its partner makes it even', () => {
     const fight = (partner: number, y: number) => {
       const w = field();

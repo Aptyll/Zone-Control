@@ -17,11 +17,11 @@ Tags are explained in [../DESIGN.md](../DESIGN.md).
 - **Do not feed a siege.** It defends a bunker when it has a chance to (`defendRatio`), or when the bunker is the last one or about to fall. Otherwise it collects somewhere safe first. Meanwhile the builder drops sentry turrets beside the bunker (`AI_TURRET`), and a nuke may hit the besiegers if the bunker survives it.
 - **Pick weak targets.** Defenders in sight make a bunker less attractive (`defended`), and the last bunkers of a player more (`finish`), whoever owns them.
 - **Read the scoreboard.** A team that runs away with the match is a better target the farther its score is above the average (`strongTeam`), as in the recorded matches, where "being far ahead on score draws everyone onto you". Without that, one team earned five times as much as the others from minute 20 on, and ran over everybody. A person's team is left out, so the computers never gang up on a person.
-- **Fight for the center.** A full army with nothing to attack goes there, because kills are the income.
+- **Fight for the center.** An army with nothing to attack goes there, because kills are the income. On Easy that is a group of 18 (`attackWave`) and the next one leaves a minute after it is gone (`wavePause`), while the rest stay home. Until 2026-12-25 the whole army stayed home on Easy, so a beginner stood in an empty center, and every early attack on a bunker ran into 50 soldiers ([onboarding.md](onboarding.md#easy-difficulty-as-an-onboarding-tool) has the numbers).
 
 **Everything else**
 
-- **Saving up.** Each computer player draws a style per match (`AI_STYLES`) and saves for one goal at a time, weighted by that style and by how soon it can afford it. A player with one bunker always saves for a second. After that the expander wants four bunkers before anything else, and the gunner an elite bunker and a Howitzer, for which it buys fewer upgrades. The all-rounder and the player with the elite army and the nukes have no fixed plan. With as many Howitzers as its supply caches allow, it saves for an expanded cache, which makes room for one more (`nextHowitzer`).
+- **Saving up.** Each computer player draws a style per match (`AI_STYLES`) and saves for one goal at a time, weighted by that style and by how soon it can afford it. A player with one bunker always saves for a second. After that the expander wants four bunkers before anything else, and the gunner an elite bunker and a Howitzer, for which it buys fewer upgrades. The all-rounder and the player with the elite army and the nukes have no fixed plan. With as many Howitzers as its supply caches allow, it saves for an expanded cache, which makes room for one more (`nextHowitzer`). It wants room for more soldiers as soon as 70% of its supply limit is filled (`crowded`). Until 2026-12-25 it waited for a full army, which in a war it hardly ever has.
 - **Upgrades.** It buys the one with the lowest price for its worth (`AI_UPGRADES`), out of a fixed share of everything it earns.
 - **Spare money.** What is left beside the goal buys what needs no builder (a nuke, elite bunkers, bigger supply caches) and one more builder (`spendSpare`). Without that, two rich players could trade bunkers for more than an hour while 20,000 minerals lay around.
 - **Nukes.** Each computer player draws its own moment for the nuke it starts with (`nukeFrom`, `nukeSpread`) and then waits for a big crowd (`nukeMinValue`). Only a bunker about to fall makes it use the nuke earlier, and for less. Until 2026-12-25 nearly all eight came in the same minute, at 10:00.
@@ -41,7 +41,7 @@ What sets the levels apart (all in `AI` in `src/config.ts`, none of it changes s
 | First nuke | 15:00 to 25:00 | 8:00 to 20:00 | 7:00 to 17:00 |
 | Money left beside its goal | Lies around | Spent | Spent |
 | A human's bunkers, or their partner's | Left alone for 10 game minutes | No grace | No grace |
-| Fights for the center | No | Yes | Yes |
+| Fights for the center | With a wave | With everyone | With everyone |
 | Bunkers | At most 3, and 30 s between purchases | No limit | No limit |
 | Soldiers under 40% health | Fight on | Fight on | Step back for a few seconds |
 | Weak enemies | Shot at random | Shot at random | Up to 10 soldiers aim at one |
@@ -75,6 +75,7 @@ So it was neither the rules nor the economy: those are the same in every row. Go
 - **A siege**: the soldiers stop beside the Howitzer and shield it, instead of going in. No stronger than going in (53.5% against 53.6%).
 - **Everybody wants the first elite bunker more**, to get to Howitzers sooner. Weaker at 20:00 (58.2% against 61.3%). Only the gunner does it now, which costs it nothing (each style alone gets 45 to 47% at 25:00 against the usual mix of styles).
 - **No second Howitzer.** A computer player saves for the supply cache that makes room for one more (`nextHowitzer`). That makes it neither stronger nor weaker (51.1% at 35:00, give or take 2.4), but there are more than twice as many Howitzers on the board by then, so it stays in.
+- **Room for more soldiers even earlier**, from half the supply limit on. No more soldiers than from 70% on. That itself gives 5 to 10% more soldiers from minute 20 on (53 instead of 48 at 35:00) and makes a computer player neither stronger nor weaker (50.9% at 35:00, give or take 3.5), so it stays in.
 - **A longer recovery** after a lost fight, up to the full strength an army goes out with. Weaker at 20:00 (47.8% against 50.4%): the others take the center meanwhile.
 
 **For somebody to fall earlier**, as in real matches (7 and 28 minutes, against 40 here). Each of these did that, but the strongest team ate the one that fell and won a few minutes later, so the whole match became too short:

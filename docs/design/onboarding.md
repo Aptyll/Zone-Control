@@ -136,10 +136,23 @@ When the bunker falls, the tutorial ends like a match ([menus.md](menus.md#the-e
 
 **[Judgment, see D9 and ai.md]**
 
-- AIs do not attack the human for the first 3 minutes.
+- AIs leave the bunkers of the human and of their partner alone for the first 10 game minutes.
 - AIs fight each other at least as much as they fight the human.
+- There is always a fight in the middle, and it is one a beginner can win: each AI sends a group of 18 there and keeps the rest at home.
 - AIs keep their first nuke until 15:00, unless they are about to lose a bunker.
-- AIs retreat early and do not chase far, so the player gets to feel winning fights.
+- AIs stay in lost fights too long, so the player gets the kills.
+
+**The fight in the middle.** The tip `plan` sends a new player to the middle, but until 2026-12-25 nobody else went there on Easy: the AIs found no bunker close enough to attack and stood at home with a full army. **[Measured]** 2026-12-25, `tools/beginner.ts --style tips` on Easy, which now does what that tip says, 8 matches per column, all of them won, medians in game minutes:
+
+| | Alone, AIs stay home | Alone, AIs send groups | With a partner, AIs stay home | With a partner, AIs send groups |
+| --- | --- | --- | --- | --- |
+| Minutes without a fight, of the first 10 | 10 | 0 | 10 | 1 |
+| Kills and losses at 5:00 | none | 163 and 68 | none | 144 and 93 |
+| Second bunker | 13.3 | 8.0 | 13.8 | 8.4 |
+| First enemy bunker falls | 16.5 | 9.2 | 18.1 | 11.9 |
+| Match won | 27 (23 to 37) | 15 (12 to 18) | 27 (26 to 35) | 20 (16 to 22) |
+
+The tip is worth following now. Whoever ignores it and goes for the nearest enemy bunker with every full army has lost 130 soldiers at 5:00 instead of 68 alone, and 126 instead of 93 with a partner. It decides no match, though: 8 wins of 8 in both modes, after 20 minutes alone and 15 with a partner.
 
 ## What the first playtests found
 
@@ -208,7 +221,7 @@ Repeated after PR 81 (smarter computer players, a partner that joins in), again 
 | The landing page said a nuke "lands the moment you launch it" | It says that the Builder walks close first |
 | A nuke killed a good part of an army, and the explanation left it out | Named from 35% of the losses on, was half |
 
-Whether the two tips against early losses help is not tested. A tip cannot fix it alone: `tools/beginner.ts` also needs 7 to 11 game minutes for its first enemy bunker. Saving for a second bunker instead of upgrading first did worse there (0 of 3 matches won by 25:00, against 2 of 3), so no tip suggests that.
+Whether the two tips against early losses help real people is not tested. What `plan` needed to be good advice, and what it does for the scripted beginner since then, is under [Easy difficulty as an onboarding tool](#easy-difficulty-as-an-onboarding-tool). A tip cannot fix it alone: `tools/beginner.ts` also needed 7 to 11 game minutes for its first enemy bunker. Saving for a second bunker instead of upgrading first did worse there (0 of 3 matches won by 25:00, against 2 of 3), so no tip suggests that.
 
 **Going on with upgrades** decides whether a beginner alone wins on Easy. **[Measured]** 2026-12-25 on main eef0fd0, 8 matches each. "Without" is the script as it was, which stopped at level 4 because no tip said anything else. "With" follows the new tip `levels`, which comes right after the second bunker:
 
