@@ -26,6 +26,7 @@ To make accounts possible later:
 | `zc-matches` | One line per match, newest first, the last 1,000 | About 0.5 KB each |
 | `zc-details-<id>` | Scoreboard, graph and moments, for the last 100 matches | 4 to 10 KB each |
 
+| `zc-replays` (IndexedDB) | The orders of the last 20 matches, to watch them again, see [replays.md](replays.md) | About 80 KB for a long one |
 | `zc-milestones` | Milestones the player has reached, with the day and the match | Tiny |
 | `zc-milestones-checked` | The goals and the newest match that this list was made with | Tiny |
 

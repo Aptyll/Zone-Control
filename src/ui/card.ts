@@ -287,7 +287,7 @@ export class CommandCard {
 
   /** What stands above the grid while the upgrades are open, because they fill all fifteen squares. */
   extras(): Cell[] {
-    return [this.nukeCell(), this.expertCell()];
+    return this.g.scenario?.hidesExpert ? [this.nukeCell()] : [this.nukeCell(), this.expertCell()];
   }
 
   private nukeCell(): Cell {
@@ -306,7 +306,7 @@ export class CommandCard {
     const g = this.g;
     const on = g.world.players[g.focus].expert;
     return {
-      slot: 16, key: 'K', bound: cardKey('upgrades', 'K'), label: 'Expert', note: on ? 'on' : 'free', tone: on ? 'done' : undefined,
+      slot: 16, key: 'K', bound: cardKey('upgrades', 'K'), label: 'Expert', note: on ? 'on' : 'off', tone: on ? 'done' : undefined,
       tip: `For experienced players. Supply caches and elite bunkers no longer need ${BUILD.depotNeedsBunkers} bunkers, and you may build on the tile kept free for a Howitzer. Most players do better with a second bunker first. Cannot be switched off. Starts on by itself after ${EXPERT.afterMatches} matches.`,
       run: () => { if (!on) g.act({ t: 'expert', player: g.focus }); },
     };

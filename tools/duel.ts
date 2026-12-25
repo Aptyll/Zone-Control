@@ -92,9 +92,9 @@ export function duel(a: Side, b: Side, seed: number, swap = false, gap = 50, max
   const res = [0, 1].map(() => ({ left: 0, hpLeft: 0, shots: 0, wasted: 0, overkill: 0, damage: 0, firing: 0, alive: 0, blind: 0 })) as [SideResult, SideResult];
   const startHp = armies.map((l) => l.reduce((s, u) => s + u.hp, 0));
   const hurt = w.damageUnit.bind(w);
-  w.damageUnit = (v, base, attacker, type, shots, elite) => {
+  w.damageUnit = (v, base, attacker, type, shots, elite, by) => {
     const before = v.hp;
-    hurt(v, base, attacker, type, shots, elite);
+    hurt(v, base, attacker, type, shots, elite, by);
     const r = res[sideOf(attacker)];
     r.damage += before - v.hp;
     r.overkill += Math.max(0, -v.hp);

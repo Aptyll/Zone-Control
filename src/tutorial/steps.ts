@@ -2,7 +2,7 @@ import { NUKE, RING_NAMES, RING_SPAWN, ST, STRUCT_STATS, TUTORIAL, UNIT_STATS } 
 import { ringAt } from '../sim/map';
 import type { Anchor, StepCtx } from './director';
 import {
-  ENEMY, PARTNER, bringPartner, builderBusy, centroid, countCombat, newBunkerOrdered, placeCrystal, sendPartner,
+  ENEMY, PARTNER, bringPartner, builderBusy, centroid, countCombat, finishBunker, newBunkerOrdered, nukeSpot, placeCrystal, sendPartner,
   spawnDefenders, spawnNukeSquad, spawnPartner, spawnSquad, topUpMinerals,
 } from './setup';
 
@@ -38,7 +38,19 @@ export interface StepDef {
   success?: (c: StepCtx) => string;
 }
 
-const selectArmyFirst = (c: StepCtx) => (c.host.selectionHasArmy() ? null : 'Press {1} first to select your army.');
+const selectArmyFirst = (c: StepCtx) => {
+  if (c.host.selectionHasArmy()) return null;
+  return c.host.selectionHasBuilder() ? 'That is your Builder, who does not fight. Press {1} for your soldiers.' : 'Press {1} first to select your army.';
+};
+
+/** The buttons a step needs, for people who play with the mouse. */
+const hud = (selector: string): Anchor => ({ kind: 'hud', selector });
+const tab = (n: number): Anchor => hud(`[data-tab="${n}"]`);
+const ATTACK = hud('#cmdcard[data-view="army"] [data-key="A"]');
+/** First the Builder, then the order on its card. */
+const builderButton = (c: StepCtx, key: string): Anchor => (c.host.selectionHasBuilder() ? hud(`#cmdcard[data-view="builder"] [data-key="${key}"]`) : tab(3));
+/** First the army, then something for it to do. */
+const armyFirst = (c: StepCtx, then: Anchor[]): Anchor[] => (c.host.selectionHasArmy() ? then : [tab(1)]);
 
 function armyAnchor(c: StepCtx): Anchor[] {
   const a = centroid(c.world, c.tw.human);
@@ -83,7 +95,7 @@ export const STEPS: StepDef[] = [
     id: 'select',
     chapter: 'Fight',
     text: 'These are your soldiers, and your bunker makes more <b>for free</b>. Press {1} to select them all.',
-    anchors: armyAnchor,
+    anchors: (c) => [...armyAnchor(c), tab(1)],
     done: (c) => c.host.selectionHasArmy(),
     success: () => 'That is your army.',
   },
@@ -93,7 +105,7 @@ export const STEPS: StepDef[] = [
     text: '{RMB} Right-click the ground to move there.',
     army: 'That was the left button. Use the right one: {RMB}',
     nudge: selectArmyFirst,
-    anchors: () => [{ kind: 'point', x: TUTORIAL.moveSpot[0], y: TUTORIAL.moveSpot[1], r: 2.5, tone: 'go', label: 'Right-click here' }],
+    anchors: (c) => [{ kind: 'point', x: TUTORIAL.moveSpot[0], y: TUTORIAL.moveSpot[1], r: 2.5, tone: 'go', label: 'Right-click here' }, ...armyFirst(c, [])],
     done: (c) => c.acted('move'),
     success: () => 'Moving out.',
   },
@@ -113,9 +125,9 @@ export const STEPS: StepDef[] = [
       spawnSquad(c.world, c.tw);
       c.mem.squads++;
     },
-    anchors: enemyAnchor,
+    anchors: (c) => [...enemyAnchor(c), ...armyFirst(c, [ATTACK])],
     done: (c) => c.acted('attack') || countCombat(c.world, ENEMY) === 0,
-    success: () => 'Attack-move is your main order. Use it whenever enemies might be near.',
+    success: () => '{A} and a click is your main order. Use it whenever enemies might be near.',
   },
   {
     id: 'fight',
@@ -140,13 +152,15 @@ export const STEPS: StepDef[] = [
       c.mem.crystal = placeCrystal(c.world);
       c.mem.lookFrom = c.host.camera();
     },
+    nudge: (c) => (c.t > TUTORIAL.lookHint ? 'The “Crystal” arrow shows the way. Hold the mouse at that edge of the screen.' : null),
     anchors: crystalAnchor,
     done: (c) => {
+      if (c.saw('crystal')) return true; // the army was faster than the camera
       const at = c.host.camera();
       const moved = Math.abs(at.x - c.mem.lookFrom.x) + Math.abs(at.y - c.mem.lookFrom.y);
       return moved >= TUTORIAL.lookDistance && c.host.inView(...TUTORIAL.crystalSpot);
     },
-    success: () => 'There it is. Press {1} twice to jump back to your army at any time.',
+    success: (c) => (c.saw('crystal') ? 'Your soldiers found it already.' : 'There it is.') + ' Press {1} twice to jump back to your army at any time.',
   },
   {
     id: 'crystal',
@@ -157,14 +171,14 @@ export const STEPS: StepDef[] = [
     enter: (c) => {
       c.mem.crystal = placeCrystal(c.world);
     },
-    anchors: crystalAnchor,
+    anchors: (c) => [...crystalAnchor(c), ...armyFirst(c, [])],
     done: (c) => c.saw('crystal'),
     success: () => 'Crystal collected. New ones drop at random spots all match long.',
   },
   {
     id: 'upgrade',
     chapter: 'Grow',
-    text: (c) => `You have <b>${Math.floor(c.world.players[c.tw.human].minerals)} minerals</b>. Spend some: press {4} for the upgrades, then {W} for stronger weapons.`,
+    text: 'Your <b>minerals</b> are at the top right. Spend some: press {4} for the upgrades, then {W} for stronger weapons.',
     tasks: [
       { label: '{4} Upgrades', done: (c) => c.host.upgradesOpen() || c.saw('upgrade') },
       { label: '{W} Weapons', done: (c) => c.saw('upgrade') },
@@ -180,7 +194,7 @@ export const STEPS: StepDef[] = [
   {
     id: 'build',
     chapter: 'Grow',
-    text: `Here are <b>${STRUCT_STATS[ST.Bunker].cost.toLocaleString('en-US')} minerals</b> for a second bunker, so twice the army. Press {3} for your Builder, {Z} for a bunker, then {LMB} click the glowing square.`,
+    text: `Here are <b>${STRUCT_STATS[ST.Bunker].cost.toLocaleString('en-US')} minerals</b> for a second bunker, so twice the army. Your Builder puts it on the glowing square.`,
     strip: true,
     tasks: [
       { label: '{3} Builder', done: (c) => c.host.selectionHasBuilder() || c.host.inputMode() === 'build' || !!newBunkerOrdered(c.world, c.tw.human, c.tw.homeBunker) },
@@ -189,6 +203,10 @@ export const STEPS: StepDef[] = [
     ],
     enter: (c) => {
       c.host.closeUpgrades();
+    },
+    nudge: (c) => {
+      if (!c.acted('emptyClick') || c.host.inputMode() === 'build') return null;
+      return c.host.selectionHasBuilder() ? 'Press {Z} for a bunker first, then click the square.' : 'Press {3} for your Builder first.';
     },
     // every moment, so that nobody spends it on something else and gets stuck
     tick: (c) => {
@@ -199,7 +217,7 @@ export const STEPS: StepDef[] = [
       const ring = ringAt(x, y);
       // while placing, the game's own ghost already names the ring, so drop our label
       const label = c.host.inputMode() === 'build' ? undefined : `${RING_NAMES[ring]}: ${UNIT_STATS[RING_SPAWN[ring]].plural}`;
-      return [{ kind: 'zone', x, y, half: STRUCT_STATS[ST.Bunker].size / 2 + 1.5, label }];
+      return [{ kind: 'zone', x, y, half: STRUCT_STATS[ST.Bunker].size / 2 + 1.5, label }, ...(label ? [builderButton(c, 'Z')] : [])];
     },
     done: (c) => !!newBunkerOrdered(c.world, c.tw.human, c.tw.homeBunker),
     success: (c) => {
@@ -216,9 +234,15 @@ export const STEPS: StepDef[] = [
       { label: '{2} Bunkers', done: (c) => c.host.bunkersSelected() || c.acted('bunkers') },
       { label: '{RMB} Meeting point', done: (c) => c.acted('rally') },
     ],
+    nudge: (c) => {
+      if (c.host.bunkersSelected() || !(c.acted('move') || c.acted('emptyClick'))) return null;
+      return c.host.selectionHasBuilder() ? 'That is your Builder. Press {2} for your bunkers first.' : 'Press {2} for your bunkers first.';
+    },
+    tick: (c) => finishBunker(c.world, c.tw),
     anchors: (c) => {
       const b = c.world.structById(c.tw.homeBunker);
-      return b?.alive ? [{ kind: 'point', x: b.x, y: b.y, r: b.half + 1, tone: 'go' }] : [];
+      const at: Anchor[] = b?.alive ? [{ kind: 'point', x: b.x, y: b.y, r: b.half + 1, tone: 'go' }] : [];
+      return c.host.bunkersSelected() ? at : [...at, tab(2)];
     },
     done: (c) => c.acted('rally'),
     success: () => 'New soldiers walk there by themselves from now on.',
@@ -249,13 +273,14 @@ export const STEPS: StepDef[] = [
     tick: (c) => {
       const p = c.world.players[c.tw.human];
       if (!c.mem.nukeAt) {
+        finishBunker(c.world, c.tw);
         if (builderBusy(c.world, c.tw.human)) return;
-        const [x, y] = TUTORIAL.nukeSpot;
+        const [x, y] = nukeSpot(c.world, c.tw.human);
         c.mem.nukeAt = { x, y };
-        spawnNukeSquad(c.world, c.tw);
+        spawnNukeSquad(c.world, c.tw, x, y);
         p.nukes = Math.max(1, p.nukes);
       } else if (!c.mem.nukeKills && !countCombat(c.world, ENEMY) && c.mem.squads < TUTORIAL.squadTries) {
-        spawnNukeSquad(c.world, c.tw); // the army got there first
+        spawnNukeSquad(c.world, c.tw, c.mem.nukeAt.x, c.mem.nukeAt.y); // the army got there first
         c.mem.squads++;
       } else if (c.saw('nukeBlast') && !c.mem.nukeKills && p.nukes === 0) {
         c.mem.nukeMissed = true;
@@ -263,13 +288,13 @@ export const STEPS: StepDef[] = [
       }
     },
     anchors: (c) => (c.mem.nukeAt && !c.mem.nukeKills
-      ? [{ kind: 'point', x: c.mem.nukeAt.x, y: c.mem.nukeAt.y, r: NUKE.radius * 0.5, tone: 'danger', label: 'Nuke here' }]
+      ? [{ kind: 'point', x: c.mem.nukeAt.x, y: c.mem.nukeAt.y, r: NUKE.radius * 0.5, tone: 'danger', label: 'Nuke here' }, ...(c.host.inputMode() === 'nuke' ? [] : [builderButton(c, 'N')])]
       : []),
     done: (c) => !!c.mem.nukeAt && (c.mem.nukeKills > 0 || countCombat(c.world, ENEMY) === 0),
     success: (c) => {
       if (!c.mem.nukeKills) return 'Your soldiers got them first. Good shooting.';
       const lost = c.mem.lostToNuke;
-      return `${plural(c.mem.nukeKills, 'kill', 'kills')} at once!${lost ? ` It also hit ${plural(lost, 'soldier', 'soldiers')} of your own, so aim with care.` : ' Nukes hurt your own side too, and hardly scratch a bunker.'}`;
+      return `${plural(c.mem.nukeKills, 'kill', 'kills')} at once!${lost ? ` It also hit ${plural(lost, 'soldier', 'soldiers')} of your own, so aim with care.` : ' In a match your Builder has to walk close first. Nukes hurt your own side too, and hardly scratch a bunker.'}`;
     },
   },
   {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MODES, NUKE, ST, STRUCT_STATS, TIPS, UPGRADES, UT } from '../src/config';
+import { MODES, NUKE, SIM_HZ, ST, STRUCT_STATS, TIPS, TRADE, UPGRADES, UT } from '../src/config';
 import type { Unit } from '../src/sim/entities';
 import { World } from '../src/sim/world';
 import { withKeys } from '../src/settings/keys';
@@ -58,6 +58,36 @@ describe('tips', () => {
     expect(t.current?.def.id).toBe('focus');
     pass(t, w, 18);
     expect(t.current?.def.id).toBe('army');
+  });
+
+  it('takes back a tip that is no longer true, and says it again when it is', () => {
+    const w = make();
+    const me = w.players[0];
+    w.tick = 100 * SIM_HZ;
+    squad(w, 0, me.supplyCap, 60, 60);
+    w.step();
+    const t = engine(true);
+    t.onAction('upgrade');
+    const until = (id: string) => { for (let i = 0; i < 900 && t.current?.def.id !== id; i++) t.update(0.1, w); };
+    until('full');
+    expect(t.current?.def.id).toBe('full');
+    me.supplyUsed = Math.floor(me.supplyCap * TIPS.nearlyFull) - 1;
+    pass(t, w, 0.2);
+    expect(t.current).toBeNull();
+    me.supplyUsed = me.supplyCap;
+    until('full');
+    expect(t.current?.def.id).toBe('full');
+  });
+
+  it('does not ask for minerals for a partner who sends some', () => {
+    const w = make();
+    const def = TIP_LIST.find((d) => d.id === 'send')!;
+    w.tick = TRADE.opensAt * SIM_HZ + 1;
+    w.players[0].minerals = 1000;
+    w.players[1].minerals = 0;
+    const c = (gift: boolean) => ({ w, me: 0, host: { human: 0, name, selected: () => 0 }, did: (n: string) => gift && n === 'gift', just: () => false, loss: null, losses: 0 });
+    expect(def.ready(c(false))).toBe(true);
+    expect(def.ready(c(true))).toBe(false);
   });
 
   it('points a nuke at a crowd only when none of the player\'s side is near', () => {

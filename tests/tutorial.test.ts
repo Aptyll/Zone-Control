@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DT, SIM_HZ, ST, TUTORIAL, UT } from '../src/config';
+import { DT, NUKE, SIM_HZ, ST, TUTORIAL, UT } from '../src/config';
 import { Camera } from '../src/render/camera';
 import { World } from '../src/sim/world';
 import { signalHeight } from '../src/team/draw';
@@ -325,6 +325,63 @@ describe('tutorial safety', () => {
     expect(r.d.phase).toBe('active');
     expect(r.w.players[0].nukes).toBe(1);
     expect(r.d.nudge()).toMatch(/missed/i);
+  });
+});
+
+describe('tutorial detours that test players took', () => {
+  it('a crystal that the army reaches before the camera finishes the camera lesson', () => {
+    const r = rig();
+    while (r.d.step?.id !== 'look') r.d.skip();
+    r.w.issue({ t: 'move', player: 0, units: army(r.w), x: TUTORIAL.crystalSpot[0], y: TUTORIAL.crystalSpot[1], attack: false });
+    until(r, 60);
+    expect(r.d.successText).toContain('already');
+  });
+
+  it('the Builder goes back to a bunker it was pulled away from', () => {
+    const r = rig();
+    const { w } = r;
+    while (r.d.step?.id !== 'build') r.d.skip();
+    const spot = { x: TUTORIAL.buildSpot[0], y: TUTORIAL.buildSpot[1] };
+    w.fog.reveals.push({ player: 0, ...spot, radius: 20 }); // the skipped lessons lead past it
+    run(r, 0.3);
+    w.issue({ t: 'build', player: 0, builder: builderId(w), struct: ST.Bunker, ...spot });
+    const site = () => w.structures.find((s) => s.alive && s.owner === 0 && s.id !== r.tw.homeBunker);
+    for (let i = 0; i < 40 * SIM_HZ && !site(); i++) tick(r);
+    waitFor(r, 'rally');
+    expect(site()!.built).toBe(false);
+    w.issue({ t: 'move', player: 0, units: [builderId(w)], x: 20, y: 170, attack: false });
+    r.host.builder = true;
+    r.d.onAction('move');
+    expect(r.d.nudge()).toContain('{2}');
+    run(r, 40);
+    expect(site()!.built).toBe(true);
+  });
+
+  it('the nuke lesson keeps away from a bunker built on its usual spot', () => {
+    const r = rig();
+    r.w.addStructure(0, ST.Bunker, 87.5, 162.5, true);
+    while (r.d.step?.id !== 'nuke') r.d.skip();
+    run(r, 0.2);
+    const { x, y } = r.d.mem.nukeAt!;
+    expect(Math.hypot(x - 87.5, y - 162.5)).toBeGreaterThan(NUKE.radius);
+  });
+
+  it('the note about the locked bunker comes twice at most, and never covers the hint of the step', () => {
+    const r = rig();
+    const shoot = () => { r.w.damageStruct(r.w.structById(r.tw.enemyBunker)!, 50, 0); run(r, 0.1); };
+    r.d.skip(); r.d.skip();
+    r.host.builder = true;
+    shoot();
+    expect(r.d.nudge()).toContain('Builder');
+    r.host.army = true;
+    expect(r.d.nudge()).toContain('locked');
+    run(r, TUTORIAL.lockedSeconds + 0.5);
+    shoot();
+    expect(r.d.nudge() ?? '').not.toContain('locked');
+    r.d.skip(); shoot();
+    expect(r.d.mem.lockedNotes).toBe(2);
+    r.d.skip(); shoot();
+    expect(r.d.nudge() ?? '').not.toContain('locked');
   });
 });
 

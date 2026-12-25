@@ -71,3 +71,4 @@
   .end-card .screen-actions { padding: 9px 26px 11px; }
   .end-card .screen-actions > *, .end-card .screen-actions .big-btn { padding-top: 7px; padding-bottom: 7px; }
 }
+#replay-btn { display: flex; align-items: center; gap: 8px; padding-left: 18px; white-space: nowrap; }

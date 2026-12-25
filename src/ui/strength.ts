@@ -51,7 +51,7 @@ function compare(w: World, them: Soldier, mine: Soldier): string {
  */
 export function sumUp(g: Game, thing: Unit | Structure): string {
   const w = g.world;
-  const prize = (act: string, minerals: number) => (w.allied(thing.owner, g.human) ? '' : `${act} it for ${minerals} minerals`);
+  const prize = (act: string, minerals: number) => (g.replay || w.allied(thing.owner, g.human) ? '' : `${act} it for ${minerals} minerals`);
   if ('look' in thing) {
     const { type, built, retired, elite, ring } = thing;
     const state = !built ? 'Under construction' : type === ST.Bunker && !retired ? `Makes ${elite ? 'elite ' : ''}${UNIT_STATS[RING_SPAWN[ring]].plural}` : '';
@@ -61,6 +61,7 @@ export function sumUp(g: Game, thing: Unit | Structure): string {
   const { bounty, blurb } = UNIT_STATS[thing.type];
   if (thing.type === UT.Builder || thing.type === UT.Howitzer) return prize(thing.type === UT.Builder ? 'Kill' : 'Destroy', bounty) || blurb;
   // next to the soldiers the player has in hand, or else to those they have most of
+  if (g.replay) return blurb;
   const mine = usual([...g.selection].map((id) => w.units[id])) ?? usual(w.units.filter((u) => u.alive && g.mine(u.owner)));
   return mine ? compare(w, thing, mine) : blurb;
 }

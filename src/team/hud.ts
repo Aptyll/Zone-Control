@@ -64,7 +64,7 @@ export class TeamHud {
     if (trading && this.trading === false && g.tradePartner >= 0) g.hud?.notice(`You can send minerals to ${g.playerName(g.tradePartner)} now, in the menu (Esc)`, 'info', { face: aboutPlayer(g.tradePartner) });
     this.trading = trading;
     // without anything left to command, the tabs, the resources and the orders go away, and the panel has these buttons
-    this.parent.classList.toggle('watching', g.fallen && !g.scenario);
+    this.parent.classList.toggle('watching', g.fallen && !g.scenario && !g.replay);
     this.watch.update();
     this.signals.hidden = !g.canSignal || g.fallen;
     for (const b of this.signals.children) b.classList.toggle('on', mode.kind === 'signal' && mode.signal === (b as HTMLElement).dataset.signal);

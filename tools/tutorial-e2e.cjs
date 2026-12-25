@@ -163,10 +163,11 @@ const scale = Number(process.argv[4] || 1);
   await waitStep('upgrade');
   await page.waitForTimeout(300);
   await shot('upgrade');
-  await page.keyboard.press('4');
+  await page.click('.tut-text [data-action="upgrades"]'); // the pictures of keys work like the keys
+  if (await page.evaluate(() => /Expert/.test(document.querySelector('#cmdcard').textContent))) throw new Error('the expert switch shows in the tutorial');
   await page.waitForTimeout(300);
   await shot('upgrade-buy');
-  await page.keyboard.press('w');
+  await page.click('.tut-text [data-action="up-weapons"]');
   await waitDone(3000);
 
   await waitStep('build');
@@ -239,6 +240,8 @@ const scale = Number(process.argv[4] || 1);
 
   await waitStep('destroy');
   let pushed = false;
+  // watched from here on: it stands for a few seconds only, and a slow machine may look too late
+  const word = page.waitForFunction(() => document.querySelector('.end-word')?.textContent, null, { timeout: 150000 }).then((h) => h.jsonValue(), () => undefined);
   await page.waitForTimeout(1200);
   await shot('destroy');
   await waitDone(120000, async () => {
@@ -250,7 +253,7 @@ const scale = Number(process.argv[4] || 1);
   });
   await page.waitForTimeout(1500);
   await shot('finale');
-  const finale = await page.evaluate(() => document.querySelector('.end-word')?.textContent);
+  const finale = await word;
   await page.waitForSelector('.end-card', { timeout: 10000 });
   await page.waitForTimeout(1500);
   await shot('complete');
