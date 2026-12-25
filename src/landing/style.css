@@ -192,7 +192,7 @@ h3 { font-size: 1.5625rem; font-weight: 700; line-height: 1.15; }
 .nuke-text p { margin-top: 0.9rem; font-size: 1.3rem; }
 .nuke .go { margin-top: 1.5rem; }
 /* after the blast, the button that matters is the one that opens the game */
-.nuke.over .launch, .nuke:not(.over) .after { display: none !important; }
+.nuke.over .launch, .nuke:not(.over) .after, .nuke.still .again { display: none !important; }
 
 /* words and buttons stand in the sky, so that nothing covers the soldiers */
 .skins { grid-template-columns: minmax(0, 36rem) auto; justify-content: space-between; gap: 1.4rem 3rem; }

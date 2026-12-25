@@ -110,6 +110,10 @@ function strike(from: number): void {
   blast.preload = 'auto';
   blast.load();
 }
+/** Whoever cannot see the film gets the way into the game instead of a button that does nothing. */
+const noFilm = () => nuke.classList.add('over', 'still');
+if (blast.networkState === blast.NETWORK_NO_SOURCE) noFilm();
+else blast.lastElementChild!.addEventListener('error', noFilm);
 all('.launch, .again', nuke).forEach((b) => b.addEventListener('click', () => {
   launched = true;
   strike(LANDS - LEAD);
