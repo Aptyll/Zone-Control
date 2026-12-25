@@ -1724,7 +1724,7 @@ export class World {
     }
     const alert = !u.hold && tick - u.lastHitTick < SIM_HZ;
     // whoever waits behind the front looks around when it looks for room there, unless somebody shoots at it
-    const due = u.waits && tick <= u.nextRoom && !alert ? tick === u.nextRoom : (tick + u.acquirePhase) % COMBAT.acquireEveryTicks === 0;
+    const due = this.front.waits(u) && tick <= u.nextRoom && !alert ? tick === u.nextRoom : (tick + u.acquirePhase) % COMBAT.acquireEveryTicks === 0;
     if (this.looksAround(u) && (lost || due)) {
       const before = t;
       t = this.targeting.choose(u, t, range, alert ? acquire * COMBAT.alertSight : acquire);
@@ -2014,7 +2014,8 @@ export class World {
 
   /** One step to get a target into range, around friends who shoot already. */
   private joinFront(u: Unit, t: Body, range: number, speed: number): void {
-    const looks = this.tick >= u.nextRoom;
+    const looks = this.tick >= u.nextRoom || u.frontAt < this.tick - 1;
+    u.frontAt = this.tick;
     if (looks) this.front.look(u, t, range, this.board(u.radius));
     if (u.waits && hypot(u.wayX - u.x, u.wayY - u.y) < FRONT.slack) {
       u.vx = u.vy = 0;

@@ -65,8 +65,13 @@ export class FrontRow {
     const n = w.standing.query(u.x, u.y, FRONT.wakes, near);
     for (let k = 0; k < n; k++) {
       const v = w.units[near[k]];
-      if (v.waits && v.alive && w.allied(u.owner, v.owner)) v.nextRoom = Math.min(v.nextRoom, w.tick + 1);
+      if (v.alive && this.waits(v) && w.allied(u.owner, v.owner)) v.nextRoom = Math.min(v.nextRoom, w.tick + 1);
     }
+  }
+
+  /** Whether a soldier stands behind the front now because there is no room. */
+  waits(u: Unit): boolean {
+    return u.waits && u.frontAt >= this.w.tick - 1;
   }
 
   /** Decides how `u` gets at `t`: straight on, or around its friends to a place next to them, or up behind them. */
@@ -120,7 +125,7 @@ export class FrontRow {
     this.neighbors.clear();
     let n = 0;
     for (const u of this.onWay) {
-      u.onWay = u.alive && !u.inRange && !u.waits && u.nextRoom >= tick - 1;
+      u.onWay = u.alive && !u.inRange && !u.waits && u.frontAt >= tick - 1;
       if (u.onWay) this.onWay[n++] = u;
     }
     this.onWay.length = n;
@@ -212,7 +217,7 @@ export class FrontRow {
     const all = w.hash.query(first.x, first.y, Math.min(far, FRONT.wakes), near);
     for (let k = 0; k < all; k++) {
       const v = w.units[near[k]];
-      if (v === u || !v.waits || v.inRange || !v.alive || v.lookedAt >= w.tick - FRONT.lookEvery || !w.allied(u.owner, v.owner)) continue;
+      if (v === u || !v.alive || !this.waits(v) || v.inRange || v.lookedAt >= w.tick - FRONT.lookEvery || !w.allied(u.owner, v.owner)) continue;
       v.nextRoom = Math.min(v.nextRoom, w.tick + 1);
       n++;
     }

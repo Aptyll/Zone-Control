@@ -94,6 +94,7 @@ export class Unit {
   squeezeUntil = 0; // tick: until then it walks right through its friends
   inRange = false; // it stands and shoots at its target, or loads
   /** On its way to the front, see FrontRow. It looks for room there every few ticks. */
+  frontAt = -2; // tick: the last one in which it was on its way there or waited behind it
   nextRoom = 0; // tick
   lookedAt = 0; // tick
   onWay = false; // listed by the front row, see front.ts
