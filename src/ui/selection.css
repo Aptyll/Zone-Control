@@ -99,7 +99,7 @@
 .tight .pick .bar { left: var(--half); right: var(--half); bottom: var(--half); }
 
 /* One soldier, one kind of them or one building: the picture has one and a half places and shows both shoulders. The name leads, the numbers stand half a place apart. */
-#sel-body > .one { --win: calc(1.5 * var(--u)); container: one / inline-size; }
+#sel-body > .one { --win: calc(1.5 * var(--u) - 8px); container: one / inline-size; }
 .one > [data-face] { --soft: 78px; }
 .one > :is(.sel-who, .sel-how, .bar, .roster, .numbers) { position: absolute; left: var(--words); right: 14px; }
 .sel-who, .sel-how, .names { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; font-variant-numeric: tabular-nums; }

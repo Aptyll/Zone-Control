@@ -4,7 +4,7 @@
 #tabs:not(:has(~ #selpanel.hidden))::before { content: none; }
 #tabs::before { border-bottom-right-radius: var(--r); }
 .tab { flex: none; display: flex; align-items: baseline; gap: 6px; width: var(--u); height: var(--tab); pointer-events: auto; text-align: left; white-space: nowrap; container: tab / inline-size; }
-.tab.slab { padding-left: 28px; color: #aeb8c2; --f1: #1c2126; --f2: #191d21; --f3: #171b1f; --hi: rgba(255, 255, 255, 0.07); --over1: #272d33; --over2: #22272c; --over3: #1f2429; }
+.tab.slab { padding-left: 24px; color: #aeb8c2; --f1: #1c2126; --f2: #191d21; --f3: #171b1f; --hi: rgba(255, 255, 255, 0.07); --over1: #272d33; --over2: #22272c; --over3: #1f2429; }
 .tab .ico { flex: none; align-self: flex-start; margin-top: 10px; color: #c6cfda; }
 .tab .icon { width: 21px; height: 21px; }
 .tab b { font: 700 20px/41px var(--font); color: #d5dce4; font-variant-numeric: tabular-nums; }
@@ -27,7 +27,7 @@
 .tab.on > :is(b, b:empty + .name) { color: #fff; }
 .tab.on > kbd { color: #dde3ea; }
 /* how it is doing, below all of it: one line, or one for each bunker */
-.tab .bars { position: absolute; left: 29px; right: 11px; top: 34px; display: flex; gap: 3px; }
+.tab .bars { position: absolute; left: 25px; right: 11px; top: 34px; display: flex; gap: 3px; }
 .tab .bar { flex: 1; height: 3px; border: 0; }
 
 .tab[data-mood='idle'] b { color: var(--warn); }
