@@ -77,8 +77,9 @@ Measured on 2026-12-25 with the check above at zoom 11, 14, 22 and 28, and in th
 | Knight Raider | 0.40 | 0.34 | 1.06 | 3% |
 | Knight Brute | 0.51 | 0.52 | 0.94 | 3 to 6% |
 | Knight Sniper | 0.20 | 0.62 | 0.97 | 3 to 5% |
+| Knight Howitzer (2026-12-26, zoom 9, 14, 22 and 28) | 0.19 | 0.44 | 0.97 | 7 to 11% |
 
-Draw calls (42) and script time (3 ms for the view) stay the same as without. Not measured on a real graphics card. At play zoom a special skin keeps the color of its metal and most of its light (`FORGE_UNITS.calm.shapes`), and takes as much team color on top as the standard units.
+Draw calls (42) and script time (3 ms for the view) stay the same as without. Not measured on a real graphics card. At play zoom a special skin keeps the color of its metal and most of its light (`FORGE_UNITS.calm.shapes`), and takes as much team color on top as the standard units. The Knight Howitzer keeps less of its light on hull and gun (`shapesHowitzer`), or its tower would not stand out from them.
 
 ### Add a special skin
 
