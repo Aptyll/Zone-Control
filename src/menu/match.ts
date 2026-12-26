@@ -1,11 +1,14 @@
+import './match.css';
 import { TRADE } from '../config';
 import type { Game } from '../game';
 import { canFullscreen, isFullscreen, setFullscreen } from '../settings/fullscreen';
 import { tips } from '../settings/list';
+import { uiScale } from '../settings/uiScale';
 import { startTutorial, tutorialRuns } from '../tutorial';
 import { escapeHtml, fmtTime } from '../ui/format';
-import { RESOURCE_ICONS, icon, type IconName } from '../ui/icons';
+import type { SteelName } from '../ui/icons';
 import { text } from '../ui/parts';
+import { Steel } from '../ui/steel';
 import { LEVEL_TEXT, MODE_TEXT } from './home';
 import { mountControls, type Selected } from './controls';
 
@@ -22,6 +25,8 @@ export class MatchMenu {
   private direct = false;
   /** Ends the picture of the controls. */
   private stop = () => {};
+  /** Around the parts of what is open. */
+  private steel: Steel | null = null;
 
   constructor(private readonly game: Game, hud: HTMLElement, private readonly showTipsAgain: () => void) {
     this.el.id = 'match-menu';
@@ -35,6 +40,7 @@ export class MatchMenu {
     });
     this.el.addEventListener('keydown', (e) => this.step(e));
     document.addEventListener('fullscreenchange', () => this.isOpen && this.show(this.view!));
+    window.addEventListener('resize', () => this.place());
     hud.append(this.el);
   }
 
@@ -51,6 +57,7 @@ export class MatchMenu {
 
   close(): void {
     this.view = null;
+    this.steel = null;
     this.stop();
     this.el.hidden = true;
     this.el.replaceChildren();
@@ -75,6 +82,17 @@ export class MatchMenu {
   /** Something it shows was switched, here or somewhere else. */
   refresh(): void {
     if (this.view === 'menu') this.show('menu');
+  }
+
+  /** The size of the window changed. */
+  resize(): void {
+    this.place();
+    this.steel?.reset();
+  }
+
+  /** The last thing in every frame. */
+  frame(): void {
+    this.steel?.frame();
   }
 
   /** What both partners have, for the row that sends minerals. Online that changes while the menu is open, so the row stays in its place. */
@@ -107,9 +125,22 @@ export class MatchMenu {
     this.el.classList.toggle('live', !!game.online);
     this.el.hidden = false;
     this.el.innerHTML = `<div class="match-card ${view}" role="dialog" aria-modal="true" aria-label="Menu">${this.body(view)}</div>`;
+    game.hud!.fillIcons(this.el);
     this.update();
-    if (view === 'controls') this.stop = mountControls(this.el.querySelector('.match-keys')!, this.selected());
+    if (view === 'controls') this.stop = mountControls(this.el.querySelector('.match-keys')!, this.selected(), () => this.steel?.look());
+    this.place();
+    this.steel = new Steel(this.el.firstElementChild as HTMLElement, 'middle', '.slab:not(.kb-cap)', 0);
     (this.el.querySelector<HTMLElement>(`[data-do="${at}"]`) ?? this.el.querySelector<HTMLElement>('[data-do="back"]'))?.focus({ preventScroll: true });
+  }
+
+  /** In the middle, on whole pixels of the screen, or its lines are blurred. */
+  private place(): void {
+    const card = this.el.firstElementChild as HTMLElement | null;
+    if (!card) return;
+    card.style.translate = '';
+    const { left, top } = card.getBoundingClientRect();
+    const off = (v: number) => `${(Math.round(v * devicePixelRatio) / devicePixelRatio - v) / uiScale()}px`;
+    card.style.translate = `${off(left)} ${off(top)}`;
   }
 
   /** What the player has selected, for the controls that go with it. */
@@ -125,47 +156,40 @@ export class MatchMenu {
     const { world, online } = game;
     if (view === 'controls') {
       return `<div class="match-keys"></div>
-        <div class="screen-actions"><button data-do="back" class="big-btn">${this.direct ? 'Back to the match' : 'Back'}</button>
-        <button data-do="hotkeys" class="ghost-btn">Change keys</button>
-        <button data-do="tips" class="ghost-btn">${tips.value ? 'Show all tips again' : 'Turn tips on'}</button></div>`;
+        <div class="match-ask"><button data-do="back" class="slab words main">${this.direct ? 'Back to the match' : 'Back'}</button>
+        <button data-do="hotkeys" class="slab words">Change keys</button>
+        <button data-do="tips" class="slab words">${tips.value ? 'Show all tips again' : 'Turn tips on'}</button></div>`;
     }
+    const row = (id: string, sign: SteelName | 'minerals', label: string, extra = '') =>
+      `<button data-do="${id}" class="slab words match-row">${sign === 'minerals' ? '<span class="gem"></span>' : `<span class="ico" data-icon="${sign}" data-steel="26"></span>`}<span>${label}</span>${extra}</button>`;
+    const head = (title: string, words: string) => `<header class="slab flat"><h2>${title}</h2><p>${words}</p></header>`;
+    const main = (label: string) => `<button data-do="back" class="slab words main">${label}</button>`;
     if (view === 'leave' || view === 'restart') {
-      const [title, text, yes] = view === 'restart' ? ['Start over?', 'This match ends and a new one begins.', 'Start over']
+      const [title, words, yes] = view === 'restart' ? ['Start over?', 'This match ends and a new one begins.', 'Start over']
         : ['Leave this match?', online ? game.hud!.lobby.leaveNote() : 'The match ends here.', 'Leave'];
-      return `<h2>${title}</h2><p>${text}</p>
-        <div class="match-ask"><button data-do="${view}-now" class="ghost-btn">${yes}</button><button data-do="back" class="ghost-btn">Keep playing</button></div>`;
+      return `${head(title, words)}<div class="match-ask"><button data-do="${view}-now" class="slab words"><span class="ico" data-icon="${view === 'restart' ? 'reopen' : 'leave'}" data-steel="26" data-red></span>${yes}</button><button data-do="back" class="slab words">Keep playing</button></div>`;
     }
-    if (game.replay) return this.replayMenu();
-    const row = (id: string, pic: IconName | 'minerals', label: string, extra = '') =>
-      `<button data-do="${id}" class="match-row">${pic === 'minerals' ? RESOURCE_ICONS.minerals : icon(pic)}<span>${label}</span>${extra}</button>`;
-    const partner = (id: number) => escapeHtml(game.playerName(id));
+    const time = `<span class="match-time">${fmtTime(world.time)}</span>`;
     const muted = !!game.audio?.muted;
+    const quick = `<div class="match-quick">${row('sound', muted ? 'muted' : 'sound', muted ? 'Sound off' : 'Sound on')}${
+      canFullscreen() ? row('fullscreen', 'fullscreen', isFullscreen() ? 'Leave fullscreen' : 'Fullscreen') : ''}</div>`;
+    // over a replay there is less to choose
+    if (game.replay) {
+      return `${head('Replay', MODE_TEXT[world.mode][0] + time)}${main('Keep watching')}
+        <div class="match-rows">${row('settings', 'settings', 'Settings')}${row('leave', 'leave', 'Leave the replay')}</div>${quick}`;
+    }
+    const partner = (id: number) => escapeHtml(game.playerName(id));
     const lesson = tutorialRuns(game);
     const now = lesson ? 'Tutorial' : `${MODE_TEXT[world.mode][0]}${online ? '' : `, ${LEVEL_TEXT[game.options.difficulty][0]}`}`;
-    return `<h2>${online ? 'Menu' : 'Paused'}</h2>
-      <p>${online ? 'The match keeps running' : now}<span class="match-time">${fmtTime(world.time)}</span></p>
-      <button data-do="back" class="big-btn">${online ? 'Back to the match' : 'Resume'}</button>
-      ${row('settings', 'settings', 'Settings')}
-      ${row('controls', 'help', 'Controls', '<kbd>F1</kbd>')}
-      ${game.tradePartner < 0 ? '' : row('send', 'minerals', `Send ${TRADE.step} minerals to ${partner(game.tradePartner)}<small></small>`)}
-      ${game.sharePartner < 0 ? '' : row('share', 'capacity', `Share control with ${partner(game.sharePartner)}`, `<i>${world.players[game.human].sharing ? 'On' : 'Off'}</i>`)}
-      ${online ? '' : row('restart', 'reopen', lesson ? 'Start the tutorial again' : 'Start over')}
-      ${row('leave', 'leave', lesson ? 'Leave the tutorial' : 'Leave match')}
-      <div class="match-quick">
-        ${row('sound', muted ? 'muted' : 'sound', muted ? 'Sound off' : 'Sound on')}
-        ${canFullscreen() ? row('fullscreen', 'fullscreen', isFullscreen() ? 'Leave fullscreen' : 'Fullscreen') : ''}
-      </div>`;
-  }
-
-  /** Over a replay there is less to choose. */
-  private replayMenu(): string {
-    const muted = !!this.game.audio?.muted;
-    const row = (id: string, pic: IconName, text: string) => `<button data-do="${id}" class="match-row">${icon(pic)}<span>${text}</span></button>`;
-    return `<h2>Replay</h2><p>${MODE_TEXT[this.game.world.mode][0]}<span class="match-time">${fmtTime(this.game.world.time)}</span></p>
-      <button data-do="back" class="big-btn">Keep watching</button>
-      ${row('settings', 'settings', 'Settings')}${row('leave', 'leave', 'Leave the replay')}
-      <div class="match-quick">${row('sound', muted ? 'muted' : 'sound', muted ? 'Sound off' : 'Sound on')}
-        ${canFullscreen() ? row('fullscreen', 'fullscreen', isFullscreen() ? 'Leave fullscreen' : 'Fullscreen') : ''}</div>`;
+    return `${head(online ? 'Menu' : 'Paused', (online ? 'The match keeps running' : now) + time)}${main(online ? 'Back to the match' : 'Resume')}
+      <div class="match-rows">
+        ${row('settings', 'settings', 'Settings')}
+        ${row('controls', 'keys', 'Controls', '<kbd>F1</kbd>')}
+        ${game.tradePartner < 0 ? '' : row('send', 'minerals', `Send ${TRADE.step} minerals to ${partner(game.tradePartner)}<small></small>`)}
+        ${game.sharePartner < 0 ? '' : row('share', 'capacity', `Share control with ${partner(game.sharePartner)}`, `<i>${world.players[game.human].sharing ? 'On' : 'Off'}</i>`)}
+        ${online ? '' : row('restart', 'reopen', lesson ? 'Start the tutorial again' : 'Start over')}
+        ${row('leave', 'leave', lesson ? 'Leave the tutorial' : 'Leave match')}
+      </div>${quick}`;
   }
 
   private press(what: string): void {

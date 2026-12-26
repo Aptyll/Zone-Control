@@ -13,7 +13,7 @@ export type Place = 'global' | 'army' | 'builder' | 'bunker' | 'depot' | 'buildi
 export interface Action {
   id: string;
   label: string;
-  /** For the picture of the keyboard, where a key has room for two short words. */
+  /** The word on its button, for the picture of the keyboard. */
   short?: string;
   /** Heading on the Hotkeys page. Without one, the action is not listed there. */
   group?: string;
@@ -54,16 +54,16 @@ export const ACTIONS: Action[] = [
   ...STRUCT_STATS.map((s, i): Action => ({ id: `build${i}`, label: s.name, group: BUILD, key: s.hotkey, in: ['builder'] })),
   { id: 'repair', label: 'Repair', group: BUILD, key: 'R', in: ['builder'] },
   { id: 'nuke', label: 'Call a nuke', short: 'Nuke', group: BUILD, key: 'N', in: ['builder'] },
-  { id: 'extraBuilder', label: 'Second Builder', group: BUILD, key: 'E', in: ['builder'] },
+  { id: 'extraBuilder', label: 'Second Builder', short: '+1 Builder', group: BUILD, key: 'E', in: ['builder'] },
 
-  { id: 'rally', label: 'Rally point', group: BUNKER, key: 'Y', in: ['bunker'] },
+  { id: 'rally', label: 'Rally point', short: 'Rally', group: BUNKER, key: 'Y', in: ['bunker'] },
   { id: 'load', label: 'Load soldiers', short: 'Load', group: BUNKER, key: 'S', in: ['bunker'] },
   { id: 'unload', label: 'Unload everyone', short: 'Unload', group: BUNKER, key: 'D', in: ['bunker'] },
   { id: 'stimInside', label: 'Surge inside', short: 'Surge', group: BUNKER, key: 'T', in: ['bunker'] },
   { id: 'elite', label: 'Elite bunker', short: 'Elite', group: BUNKER, key: 'Z', in: ['bunker'] },
   { id: 'retire', label: 'Retire bunker', short: 'Retire', group: BUNKER, key: 'C', in: ['bunker'] },
   { id: 'reopen', label: 'Reopen bunker', short: 'Reopen', group: BUNKER, key: 'V', in: ['bunker'] },
-  { id: 'expand', label: 'Expand supply cache', short: 'Expand cache', group: BUNKER, key: 'X', in: ['depot'] },
+  { id: 'expand', label: 'Expand supply cache', short: 'Expand', group: BUNKER, key: 'X', in: ['depot'] },
   { id: 'cancel', label: 'Cancel the work', short: 'Cancel', group: BUNKER, key: 'B', in: ['bunker', 'depot', 'building'] },
   { id: 'blowUp', label: 'Blow up building', short: 'Blow up', group: BUNKER, key: 'G', in: ['bunker', 'depot', 'building'] },
   { id: 'yes', label: 'Yes', key: 'Z', in: ['destroy'] },
@@ -71,7 +71,7 @@ export const ACTIONS: Action[] = [
 
   ...UPGRADES.map((u): Action => ({ id: `up-${u.id}`, label: u.name, group: UP, key: u.key, in: ['upgrades'] })),
   { id: 'buyNuke', label: 'Buy a nuke', short: 'Buy nuke', group: UP, key: 'N', in: ['upgrades'] },
-  { id: 'expert', label: 'Expert rules', group: UP, key: 'K', in: ['upgrades'] },
+  { id: 'expert', label: 'Expert rules', short: 'Expert', group: UP, key: 'K', in: ['upgrades'] },
 
   { id: 'left', label: 'Camera left', short: '', group: VIEW, key: 'ArrowLeft', in: ['global'] },
   { id: 'right', label: 'Camera right', short: '', group: VIEW, key: 'ArrowRight', in: ['global'] },

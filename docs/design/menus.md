@@ -83,6 +83,7 @@ The results can show twice in one match: when the player's team is out (`over: f
 - **What is done with a partner now and then is here too**, not on the match screen: sending 250 minerals, from 8:00 on as in the original (Noah, 2026-12-25: "Remove the send from the leaderboard"), and online sharing control. The row for minerals says what both have, changes with the click even while the match is paused, and stays in its place, greyed out, when there is too little to send.
 - Leaving or starting over asks first after a minute of play, and always online.
 - A tip in the first match says that Esc opens it.
+- **It is a part of the console**, in the same [steel](../visuals/hud.md#steel) and with the same signs, and so is what it opens. Until 2026-12-26 it was a flat gray box with thin line drawings, which looked like a window of another program in front of the match. What ends the match has a red sign in the question before it, and only there.
 
 ## The end of a match
 
@@ -117,8 +118,9 @@ Everything else about the match is one click away under "Match details", with th
 `mountControls` (`src/menu/controls.ts`) draws the player's own keyboard and mouse, with their own hotkeys, on the "How to play" page and on F1 during a match. It took the place of a list of thirty lines that nobody could take in.
 
 - **What is selected decides what the keys do**, in the game and in the picture: soldiers, bunkers, the Builder or the upgrades, one at a time. During a match it starts with what the player has selected.
+- **A key looks like the button it presses.** The orders of what is selected are light steel with the sign and the word of their button in the match, so whoever has seen one finds the other. Keys that always work are darker and have only words, and the rest is dark. In a low window the keys get lower until everything fits.
 - **It can be tried.** A pressed key lights up in the picture and does nothing else, and 1 to 4 show the same as in a match.
-- Everything comes from `ACTIONS` in `src/settings/keys.ts`, so a new order is in the picture by itself. Give it a `short` name when its label is longer than two short words. What needs a key and the mouse together is in `MORE` in `controls.ts`: keep that list at six.
+- Everything comes from `ACTIONS` in `src/settings/keys.ts`, so a new order is in the picture by itself. Give it a `short` name when its label is longer than two short words, the same word as on its button. What needs a key and the mouse together is in `MORE` in `controls.ts`: keep that list at six.
 - The letters lie where they are on the player's keyboard (`src/settings/layout.ts`). Chrome and Edge can say so. Other browsers start with a US keyboard and learn from the keys that are pressed, which covers German and French keyboards in unit tests. An order on a key that the picture does not have is listed below it.
 
 ## Checking a change

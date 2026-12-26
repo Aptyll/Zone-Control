@@ -190,8 +190,21 @@ button.slab { padding: 0; border: 0; border-radius: 0; color: inherit; }
   position: absolute; left: 8px; top: 5px; min-width: 0; padding: 0; border: 0; border-radius: 0;
   background: none; color: #a3adb9; font: 700 var(--small)/15px var(--font);
 }
+/* what only tells something, and fills more than a line: flat, and darker than what can be pressed */
+.slab.flat { --f1: #1f2429; --f2: #1c2125; --f3: #191d21; --hi: rgba(255, 255, 255, 0.05); --lo: rgba(255, 255, 255, 0.05); }
 /* a button that says in words what it does */
 button.slab.words { display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px 0 12px; color: var(--text); font: 700 16px/1 var(--font); white-space: nowrap; }
+/* tabs on a panel step back, and the open one is a part of it: the same plate, no seam in between, and a line in the player's color on its upper edge */
+button.slab.leaf { color: #aeb8c2; --f1: #242a30; --f2: #1f242a; --f3: #1a1f23; --over1: #2e353c; --over2: #282e34; --over3: #22282d; }
+button.slab.leaf.on {
+  --open: calc(-1 * var(--half)); --f1: #2d353d; --f2: #252c32; --f3: #1f2429; --over1: #323a42; --over2: #283036; --over3: #1f2429; --hi: rgba(255, 255, 255, 0.1); --lo: transparent; --lit: 0%; --ring: none;
+  --tint: linear-gradient(var(--you) 0 0) 0 0 / 100% var(--thick) no-repeat; color: #fff;
+}
+/* the one that most people want next, in the player's color */
+button.slab.main {
+  --f1: color-mix(in srgb, var(--you) 78%, #fff); --f2: var(--you); --f3: color-mix(in srgb, var(--you) 84%, #000); --hi: rgba(255, 255, 255, 0.55);
+  --over1: color-mix(in srgb, var(--you) 58%, #fff); --over2: color-mix(in srgb, var(--you) 78%, #fff); --over3: var(--you); color: #0b0e13; font-size: 24px;
+}
 .icon { width: 18px; height: 18px; display: block; fill: currentColor; fill-rule: evenodd; }
 .icon .d { opacity: 0.5; }
 .icon .s { fill: none; stroke: currentColor; stroke-width: 2.6; }

@@ -1,5 +1,5 @@
 """The signs of the order keys as pieces of folded steel, from the same outlines as the flat ones in src/ui/icons.ts.
-python signs.py [name ...] [--spp 64] [--out folder]   (all of them: public/forge/signs.webp, some: a picture each in the folder)
+python signs.py [name ...] [--spp 64] [--out folder]   (all of them: public/forge/signs.webp and mouse.webp, some: a picture each in the folder)
 
 Every outline becomes a plate of its own. Where a lit one and one turned away share an edge, the steel is folded: that edge is
 the highest, and both plates slope down from it. So the light makes the two shades that the flat signs only paint.
@@ -16,6 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '../../..'))
 # the same numbers are in src/ui/steelSigns.ts: pixels of a sign on the sheet, signs side by side, and how much of the 24 x 24 grid one shows, so that its shadow has room
 CELL, COLUMNS, SHOWS = 160, 8, 30
+LARGE = {'mouse': 480}  # shown larger than a key: a file of its own, this many pixels for the same part of the grid
 # in units of the grid: how high a fold is, how high the lowest edge, how steep a plate may be, and how far edges are rounded
 FOLD, LOW, STEEP, ROUND = 3.1, 1.0, .58, .24
 PLATE = .72  # a plate without a fold lies flat, at this share of the height of a fold
@@ -264,7 +265,7 @@ def main():
     shapes = json.load(open(listed))
     s = studio(a.spp)
     mats = steel('lit', LIT), steel('away', AWAY)
-    sheet = Image.new('RGBA', (COLUMNS * CELL, -(-len(shapes) // COLUMNS) * CELL))
+    sheet = Image.new('RGBA', (COLUMNS * CELL, -(-(len(shapes) - len(LARGE)) // COLUMNS) * CELL))
     edge = Image.new('L', (CELL, CELL))  # a shadow that reaches the edge of its cell runs out there
     for k in range(9):
         edge.paste(round(255 * k / 8), (k, k, CELL - k, CELL - k))
@@ -274,12 +275,17 @@ def main():
         sign = plates(ET.fromstring(svg))
         obs = [forge(plate, sign, mats) for plate in sign]
         s.render.filepath = os.path.join(a.out, f'{name}.png')
+        s.render.resolution_x = s.render.resolution_y = LARGE.get(name, CELL)
         bpy.ops.render.render(write_still=True)
         look = Image.open(s.render.filepath)
-        look.putalpha(ImageChops.multiply(look.getchannel('A'), edge))
-        sheet.paste(look, (i % COLUMNS * CELL, i // COLUMNS * CELL))
         for ob in obs:
             bpy.data.objects.remove(ob)
+        if name in LARGE:
+            look = look.crop(look.getchannel('A').point(lambda v: 255 * (v > 6)).getbbox())
+            look.save(os.path.join(a.out if a.names else os.path.join(ROOT, 'public/forge'), f'{name}.webp'), quality=92, method=6)
+            continue
+        look.putalpha(ImageChops.multiply(look.getchannel('A'), edge))
+        sheet.paste(look, (i % COLUMNS * CELL, i // COLUMNS * CELL))
     if not a.names:
         out = os.path.join(ROOT, 'public/forge/signs.webp')
         sheet.save(out, quality=92, method=6)

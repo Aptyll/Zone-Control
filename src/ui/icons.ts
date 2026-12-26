@@ -81,6 +81,8 @@ const ICONS = {
   nitro: cut('M12.8 1.2L12 6 9.8 10 7.8 7.6 5 12.4 5 16.6 8.2 21 12 22.5 12 16.5 13 12z', 'M12.8 1.2L16 7.8 19 11.8 19 16.6 15.8 21 12 22.5 12 16.5 13 12z'),
   slow: cut('M4.5 1.8h15v2.8h-15zM4.5 19.4h15v2.8h-15zM12 12L17 18.2 7 18.2z', 'M7 5.8L17 5.8 12 12z'),
   splash: cut('M12 9.2L14.8 12 12 14.8 9.2 12z', 'M16.47 1.2L22.8 7.53 20.7 8.4 15.6 3.3zM22.8 16.47L16.47 22.8 15.6 20.7 20.7 15.6zM7.53 22.8L1.2 16.47 3.3 15.6 8.4 20.7zM1.2 7.53L7.53 1.2 8.4 3.3 3.3 8.4z') + part(0.62, 4.56, 4.56, cut(...ROOF)),
+  // the whole mouse, for the picture of the controls. As steel it is larger and in a file of its own (public/forge/mouse.webp)
+  mouse: cut('M11.3 1.2L8.3 1.7 5.6 4.1 4.5 8 4.5 10.2 11.3 11.2 11.3 9.5 10.1 8.3 10.1 4.7 11.3 3.5zM12 12.4L4.5 11.3 4.4 15 5.4 19 8 22 12 23zM11.3 4.6L12.7 4.6 13.1 5.1 13.1 7.9 12.7 8.4 11.3 8.4 10.9 7.9 10.9 5.1z', 'M12.7 1.2L15.7 1.7 18.4 4.1 19.5 8 19.5 10.2 12.7 11.2 12.7 9.5 13.9 8.3 13.9 4.7 12.7 3.5zM12 12.4L19.5 11.3 19.6 15 18.6 19 16 22 12 23z'),
   leftClick: `<g transform="matrix(-1 0 0 1 24 0)">${MOUSE}</g>`,
   rightClick: MOUSE,
   // a crate of the collection, with its sign on the front
@@ -108,8 +110,9 @@ const ICONS = {
   follow: cut('M12 7.8L16.2 12 12 16.2 7.8 12z', 'M2.5 2.5h6.5v2.8H5.3V9H2.5zM21.5 2.5H15v2.8h3.7V9h2.8zM2.5 21.5h6.5v-2.8H5.3V15H2.5zM21.5 21.5H15v-2.8h3.7V15h2.8z'),
   leave: cut('M9.5 9.7h6V5.5l7 6.5-7 6.5v-4.2h-6z', 'M2.5 3h10v2.8H5.3v12.4h7.2V21h-10z'),
   fullscreen: cut('M2.5 2.5h7v3H5.5v4h-3zM21.5 21.5h-7v-3h4v-4h3z', 'M21.5 2.5h-7v3h4v4h3zM2.5 21.5h7v-3h-4v-4h-3z'),
-  settings: cut('M9.75 4.74L10 1.59 14 1.59 14.25 4.74 15.55 5.28 17.94 3.22 20.78 6.06 18.72 8.45 19.26 9.75 22.41 10 22.41 14 19.26 14.25 18.72 15.55 20.78 17.94 17.94 20.78 15.55 18.72 14.25 19.26 14 22.41 10 22.41 9.75 19.26 8.45 18.72 6.06 20.78 3.22 17.94 5.28 15.55 4.74 14.25 1.59 14 1.59 10 4.74 9.75 5.28 8.45 3.22 6.06 6.06 3.22 8.45 5.28zM12 8.3a3.7 3.7 0 1 0 0 7.4a3.7 3.7 0 1 0 0-7.4z'),
-  help: '<path class="s" d="M7.2 8.3V6.5L9.5 4h5l2.3 2.5v3L12 13v2.5"/><path d="M10.5 18h3v3.2h-3z"/>',
+  settings: cut('M19.36 4.64L17.94 3.22 15.55 5.28 14.25 4.74 14 1.59 10 1.59 9.75 4.74 8.45 5.28 6.06 3.22 3.22 6.06 5.28 8.45 4.74 9.75 1.59 10 1.59 14 4.74 14.25 5.28 15.55 3.22 17.94 4.64 19.36 9.52 14.48 8.5 13.45 8.5 10.55 10.55 8.5 13.45 8.5 14.48 9.52z', 'M19.36 4.64L20.78 6.06 18.72 8.45 19.26 9.75 22.41 10 22.41 14 19.26 14.25 18.72 15.55 20.78 17.94 17.94 20.78 15.55 18.72 14.25 19.26 14 22.41 10 22.41 9.75 19.26 8.45 18.72 6.06 20.78 4.64 19.36 9.52 14.48 10.55 15.5 13.45 15.5 15.5 13.45 15.5 10.55 14.48 9.52z'),
+  // a keyboard: the controls
+  keys: cut('M2.9 5H21.1L23 6.9V17.1L21.1 19H2.9L1 17.1V6.9zM3.6 7.4h2.6v2.2h-2.6zM7.15 7.4h2.6v2.2h-2.6zM10.7 7.4h2.6v2.2h-2.6zM14.25 7.4h2.6v2.2h-2.6zM17.8 7.4h2.6v2.2h-2.6zM3.6 10.9h2.6v2.2h-2.6zM7.15 10.9h2.6v2.2h-2.6zM10.7 10.9h2.6v2.2h-2.6zM14.25 10.9h2.6v2.2h-2.6zM17.8 10.9h2.6v2.2h-2.6zM3.6 14.4h2.6v2.2h-2.6zM7.15 14.4h9.7v2.2h-9.7zM17.8 14.4h2.6v2.2h-2.6z'),
   sound: '<path class="d" d="M2 8.5h4.5v7H2z"/><path d="M7.7 8.3L13 3.5v17l-5.3-4.8z"/><path class="s" d="M16 8.5l2 3.5-2 3.5"/><path class="s d" d="M19 5l3 7-3 7"/>',
   muted: '<path class="d" d="M2 8.5h4.5v7H2z"/><path d="M7.7 8.3L13 3.5v17l-5.3-4.8z"/><path class="s" d="M16 9l6 6M22 9l-6 6"/>',
 } satisfies Record<string, string>;
@@ -173,6 +176,7 @@ export const STEEL = [
   'turretLife', 'gunPierce', 'combatShield', 'nitro', 'slow', 'splash', 'elite', 'upgrade',
   'trooper', 'raider', 'brute', 'sniper', 'builder', 'bunker', 'depot', 'sensor',
   'shieldTower', 'tower', 'turret',
+  'settings', 'keys', 'leave', 'fullscreen', 'sound', 'muted', 'nuke', 'addBuilder', 'expand',
 ] as const satisfies readonly IconName[];
 export type SteelName = (typeof STEEL)[number];
 
