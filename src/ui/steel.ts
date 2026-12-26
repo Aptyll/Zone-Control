@@ -13,8 +13,10 @@ const LOOK = {
     right: { from: [-390, -300], to: [-60, 40] },
     shades: [[0, '#5d666f'], [0.34, '#454c55'], [0.8, '#32383f'], [1, '#2b3036']],
   },
-  /** Fine lines, as if it was brushed from left to right. */
+  /** Fine lines, as if it was brushed from left to right, and the upright bars between two parts from top to bottom. */
   grain: { width: 512, height: 256, strength: 0.045 },
+  /** How dark it gets towards the lower edge of the screen: at the upper side of the lowest bar, and at the very edge. */
+  below: [0.3, 0.75],
   /** How bright an edge is that faces the light, and how dark one that faces away. From the outside in, one pixel each. */
   edges: [{ light: 0.42, dark: 0.45 }, { light: 0.06, dark: 0.25 }],
   /** The edge around a part that is set into it. It faces the other way. */
@@ -324,11 +326,22 @@ export class Steel {
     const { from, to } = LOOK.light[this.side];
     const shine = g.createLinearGradient(from[0] * dots, from[1] * dots, to[0] * dots, to[1] * dots);
     for (const [k, c] of LOOK.light.shades) shine.addColorStop(k, c);
-    g.fillStyle = shine;
-    g.fillRect(left, -height, reach, height);
-    g.globalAlpha = LOOK.grain.strength;
-    g.fillStyle = g.createPattern(grain(), 'repeat')!;
-    g.fillRect(left, -height, reach, height);
+    const brush = g.createPattern(grain(), 'repeat')!;
+    const paint = () => {
+      g.fillStyle = shine;
+      g.fillRect(left, -height, reach, height);
+      g.globalAlpha = LOOK.grain.strength;
+      g.fillStyle = brush;
+      g.fillRect(left, -height, reach, height);
+      g.globalAlpha = 1;
+    };
+    paint();
+    // across a narrow bar those lines are only noise
+    g.beginPath();
+    for (const [l, t, r, b] of boxes) for (const x of [l - rim, r]) g.rect(x, t, rim, b - t);
+    g.clip();
+    brush.setTransform(new DOMMatrix().rotate(90));
+    paint();
     g.restore();
 
     for (const line of lines) LOOK.edges.forEach((e, i) => edges(g, line, i * one, (i + 1) * one, e));
@@ -339,6 +352,12 @@ export class Steel {
     }
     // the parts have a black edge of their own, one pixel wide
     for (const line of holes) edges(g, line, -2 * one, -one, LOOK.lip, -1);
+    // it goes on below the screen. A bright line along the edge of it looked like a mistake
+    g.globalCompositeOperation = 'source-atop';
+    const low = g.createLinearGradient(0, -rim, 0, 0);
+    LOOK.below.forEach((dark, i) => low.addColorStop(i, `rgba(0, 0, 0, ${dark})`));
+    g.fillStyle = low;
+    g.fillRect(left, -rim, reach, rim);
   }
 
   /** A click on the rim right beside a part is meant for it: there it can be hit at the very edge of the screen, too. */

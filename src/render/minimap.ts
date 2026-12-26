@@ -19,6 +19,16 @@ export interface Ping {
   of?: Structure;
 }
 
+/** How bright a bunker is that lit up this long ago. It does not go out between two flashes, or it would come and go like a mistake. */
+function glow(age: number): number {
+  const { rise, seconds, rest, for: whole, ends } = S.flash;
+  const falls = 1 - (1 - rest) * Math.max(0, Math.min(1, (age - rise) / (seconds - rise)));
+  return Math.max(0, Math.min(falls, age / rise, (whole - age) / ends));
+}
+
+/** Whether nothing of it is left to see. */
+export const isOver = (p: Ping): boolean => p.age >= (p.of ? S.flash.for : S.ping.seconds + S.ping.count * S.ping.gap);
+
 /** What the player whose map it is may see. */
 export interface MinimapView {
   viewer: number;
@@ -71,8 +81,11 @@ const S = {
   tower: { reach: 8.5, edge: 1, free: '#c3ccd6', shade: 'rgba(6, 8, 11, 0.34)' },
   crystal: { size: 3.2, shine: 'rgba(255, 255, 255, 0.6)' },
   ping: { from: 24, to: 5, seconds: 0.6, count: 2, gap: 0.35 },
-  /** A bunker that lights up: how long, how fast it is there, and how much of its tile takes the color then. */
-  flash: { seconds: 1.1, rise: 0.15, fill: 0.5 },
+  /**
+   * A bunker that lights up: how fast it is there, how long it takes to go back to a part of that light, how long it stays
+   * like this, and how much of its tile takes the color. `for` is longer than the pause between two flashes (TIPS.pingLater).
+   */
+  flash: { rise: 0.15, seconds: 1.1, rest: 0.4, for: 3.3, ends: 0.3, fill: 0.5 },
   frame: { line: 'rgba(255, 255, 255, 0.92)', shade: 'rgba(0, 0, 0, 0.5)', inside: 'rgba(255, 255, 255, 0.05)', cut: 3 },
 };
 
@@ -420,16 +433,18 @@ export class Minimap {
     }
 
     g.lineWidth = 1.8 * d;
+    const lit = new Map<Structure, number>();
     for (const p of view.pings) {
       if (p.of) {
-        const strength = Math.min(1, p.age / S.flash.rise, (S.flash.seconds - p.age) / (S.flash.seconds - S.flash.rise));
-        if (strength <= 0) continue;
-        this.drawHeld(g, p.of, strength, S.flash.fill);
-        this.drawBuilding(g, p.of, strength, strength);
+        lit.set(p.of, Math.max(lit.get(p.of) ?? 0, glow(p.age)));
         continue;
       }
       g.strokeStyle = p.color;
       closeIn(g, p.x * k, p.y * k, p.age, S.ping, d);
+    }
+    for (const [s, strength] of lit) {
+      this.drawHeld(g, s, strength, S.flash.fill);
+      this.drawBuilding(g, s, strength, strength);
     }
 
     this.drawFrame(cam);

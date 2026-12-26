@@ -147,7 +147,7 @@ export class Scoreboard {
     text(e.lastElementChild, score);
   }
 
-  /** Best first. Who is ahead only counts once it is clear, or two that are level would never stand still. */
+  /** Best first. Who is ahead only counts once it lasts, or two that are level would never stand still. */
   private sort(table: Standing[], w: World): void {
     const teams = this.ranking.update(w.time, table.map((t) => ({ id: t.team, score: t.score, alive: t.alive }))).map((i) => this.teams.get(i)!);
     const players = new Map(table.map((t) => {
