@@ -61,6 +61,8 @@ const SCENES = {
   // wrecks late in their life, one unfinished when it fell, and soldiers walking over one
   // the other buildings: every one at a time of its build, at stages of damage, coming down, and all of it at once for the cost
   models: `const h=[0,3.1,1.25,2.5,2.5,2.5]; [1,2,3,4,5].forEach((k,i)=>build(0,k,62+i*7.5,184)); alone(); run(+(t||30)); look(77,182.6,38);`,
+  // the Supply Cache as it is, upgraded, half built, hurt, and a bunker beside it
+  cache: `build(0,1,62,178); build(1,1,68.5,178).upgraded=true; const c=build(0,1,75,178); c.built=false; c.progress=.75; const d=build(0,1,81.5,178); d.hp=d.maxHp*.2; bunker(0,3,6); alone(); army(0,3,[0,1,2],68,184,0); run(40); look(76,181,+(t||38));`,
   stages: `[1,2,3].forEach((k,r)=>[.08,.35,.6,.85,.97].forEach((v,i)=>{ const s=build(0,k,60+i*8,170+r*8); s.built=false; s.progress=v; s.hp=s.maxHp*(.1+.9*v); })); alone(); run(2); look(76,178,24);`,
   hurts: `[1,2,3,4,5].forEach((k,r)=>[.95,.65,.4,.15].forEach((v,i)=>{ build(0,k,60+r*8,162+i*8).hp*=v; })); alone(); run(+(t||90)); look(76,173.5,22);`,
   collapses: `const all=[1,2,3,4,5].map((k,i)=>build(0,k,62+i*8,184)); all[4].built=false; all[4].progress=.6; alone(); run(4); look(78,183,32); cue[+(t||10)]=()=>all.forEach(s=>w.destroyStruct(s,1));`,

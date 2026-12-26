@@ -147,7 +147,7 @@ export class BuildingLife {
       last = slot;
       if (live && slot.lands > was) this.thud(plan, s.x, s.y, k, slot, 4, 7);
     }
-    this.ground(s.type, s.x, s.y, s.look, col, tone * clamp(site.shown * 8), tone * site.shown);
+    this.ground(s.type, s.x, s.y, s.look, col, tone * clamp(site.shown * 8), tone * (A.line + (1 - A.line) * site.shown));
     site.weld -= dt;
     if (!live || !working || site.weld > 0 || !last || !this.fx.ready) return;
     // somebody is welding the newest piece
