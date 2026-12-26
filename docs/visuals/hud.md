@@ -238,7 +238,7 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 
 ## Minimap
 
-`src/render/minimap.ts`, one drawing for both renderers. Its numbers are in `S` at the top. It is a small copy of the real arena: the same light from the upper left on every tile, the thin frame around the four tiles in the middle, and corners with a cut edge, thin lines and the sign of the upgrades. Whoever knows one finds their way on the other. It answers four questions at a glance:
+`src/render/minimap.ts`, one drawing for both renderers. Its numbers are in `S` at the top. It is a small copy of the real arena: the same light from the upper left on every tile, the thin frame around the four tiles in the middle, and corners with a cut edge, thin lines and the sign of the upgrades. Whoever knows one finds their way on the other. It answers four questions at a glance, and a fifth when it is asked:
 
 | Question | Answer |
 | --- | --- |
@@ -246,8 +246,10 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 | Where are the armies? | Small round dots with a thin dark edge around the whole group, your own on top. They are small enough that a fight stays a crowd and does not become a blot. Soldiers flash white when they are hit, so a fight sparkles. (A lighter shade of their own color looked like the partner's soldiers.) |
 | Where am I looking? | A thin white frame. It never leaves the picture. |
 | Where am I needed? | The tile of a bunker of your side turns red and pulses while it is under fire. Rings close in on the spot of an alert, in one red that no player has (`DANGER`). They begin no wider than there is room, because a ring that is cut at the edge of the map looks like a mistake (`closeIn`). When a tip speaks of enemy bunkers, these light up themselves, with their tile and in their own color, as if somebody had seen them. What the alert says: [Messages](#messages). |
+| Which tile makes what? | Only while a new bunker is looking for its place: every tile without one shows the sign of the soldiers it would make (`S.symbol`). They come and go in 0.2 seconds. |
 
-- The tiles are lighter than on the board, because fog and the small size swallow dark shades. The sign of each tile is lighter than its tile, as on the board.
+- The tiles are plain, and the steps between the four rings are wider than on the board, because fog and the small size swallow half of them. Until 2026-12-26 every tile had its sign all the time, faintly. A fresh critic called the map smudged, and pictures of the same five moments in five looks showed why: sixty faint signs lie under the armies, and the choice of a tile is the only moment that needs them.
+- The lines and signs in the corners are half as strong as a bunker's tile, so that the bunkers stand out.
 - The players' colors are calmer than on the board (`S.player`) and a little lighter, so that the two closest ones are not harder to tell apart than before (measured in OKLab: 11.3 instead of 10.8, for red-green blind eyes 3.7 instead of 3.5).
 - Bunkers are drawn above the soldiers, because they decide who wins. Fog lies on the ground only: buildings and soldiers are drawn above it.
 - A rally point shows while its bunker is selected, like on the board.
