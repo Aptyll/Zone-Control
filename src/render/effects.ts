@@ -1,6 +1,7 @@
 import type { UnitType } from '../config';
 import type { Camera } from './camera';
 import { FEEDBACK, drawFlourish, drawMarker, type Flourish, type Marker, type OrderKind, type Spot } from './feedback';
+import { openAt, type Words } from './words';
 
 const MAX_PARTICLES = 5000;
 /** Seconds the streak of a shot that hits at once takes to reach its target. */
@@ -144,9 +145,9 @@ export class Effects {
     ctx.globalAlpha = 1;
   }
 
-  draw(ctx: CanvasRenderingContext2D, cam: Camera): void {
+  draw(ctx: CanvasRenderingContext2D, cam: Camera, words: readonly Words[]): void {
     this.drawGlow(ctx, cam);
-    this.drawMarkers(ctx, cam);
+    this.drawMarkers(ctx, cam, words);
   }
 
   /** Flashes, particles and rings. A GPU renderer draws these itself. */
@@ -203,8 +204,8 @@ export class Effects {
     ctx.restore();
   }
 
-  /** Command markers and floating text. */
-  drawMarkers(ctx: CanvasRenderingContext2D, cam: Camera, textYScale = 1): void {
+  /** Command markers and floating text, which makes way for `words` of the HUD. */
+  drawMarkers(ctx: CanvasRenderingContext2D, cam: Camera, words: readonly Words[], textYScale = 1): void {
     const z = cam.zoom;
     const b = cam.bounds(4);
     for (const m of this.markers) drawMarker(ctx, cam, m);
@@ -220,8 +221,9 @@ export class Effects {
       // quick at first, then it hangs there to be read
       const sy = cam.sy(t.y) - easeOut(k) * FEEDBACK.reward.rise * z;
       const grown = Math.min(1, 0.4 + (0.6 * t.t) / FEEDBACK.reward.pop);
-      ctx.globalAlpha = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
       ctx.font = `700 ${Math.round(Math.max(12, Math.min(26, 1.05 * z * t.size)))}px Rajdhani, system-ui, sans-serif`;
+      const half = ctx.measureText(t.text).width / 2;
+      ctx.globalAlpha = (k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3) * Math.min(...[-half, half].map((end) => openAt(words, sx + end, sy / textYScale)));
       ctx.lineWidth = 3;
       ctx.strokeStyle = 'rgba(0,0,0,0.75)';
       // textYScale undoes a vertical squash on the context so text stays upright

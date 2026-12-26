@@ -1,6 +1,7 @@
 import {
-  DynamicDrawUsage, BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, Vector2,
+  DynamicDrawUsage, BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, Vector2, Vector4,
 } from 'three';
+import { WORDS, type Words } from '../words';
 import { rgb } from './layers';
 import { STYLE3D as S } from './style';
 
@@ -15,6 +16,8 @@ export class BarLayer {
   private level: InstancedBufferAttribute; // filled share, share before the last damage
   private color: InstancedBufferAttribute;
   private view = { value: new Vector2(1, 1) };
+  private words = { value: Array.from({ length: WORDS.most }, () => new Vector4()) }; // left, bottom, right, top, from the lower left
+  private fade = { value: 1 };
   private n = 0;
   private dpr = 1;
 
@@ -40,7 +43,7 @@ export class BarLayer {
       transparent: true,
       depthWrite: false,
       depthTest: false,
-      uniforms: { uView: this.view },
+      uniforms: { uView: this.view, uWords: this.words, uFade: this.fade },
       vertexShader: /* glsl */ `
         attribute vec4 iAt;
         attribute vec4 iBox;
@@ -62,6 +65,8 @@ export class BarLayer {
           vColor = vec4(iColor, iAt.w);
         }`,
       fragmentShader: /* glsl */ `
+        uniform vec4 uWords[${WORDS.most}];
+        uniform float uFade;
         varying vec2 vPx;
         varying vec4 vBox;
         varying vec2 vLevel;
@@ -93,7 +98,13 @@ export class BarLayer {
             if (k > 0.5 && k < vBox.w - 0.5 && abs(p.x - floor(k * w) - 0.5 * line) < 0.5 * line) col *= ${num(B.divider)};
           }
           col = mix(vec3(${vec(B.frame)}), col, body);
-          gl_FragColor = vec4(col, vColor.a * inside * mix(${num(B.frameAlpha)}, 1.0, body));
+          // no bar runs through the words of the HUD
+          float open = 1.0;
+          for (int i = 0; i < ${WORDS.most}; i++) {
+            vec2 away = max(max(uWords[i].xy - gl_FragCoord.xy, gl_FragCoord.xy - uWords[i].zw), 0.0);
+            open = min(open, smoothstep(0.0, uFade, length(away)));
+          }
+          gl_FragColor = vec4(col, vColor.a * open * inside * mix(${num(B.frameAlpha)}, 1.0, body));
           #include <colorspace_fragment>
         }`,
     });
@@ -101,10 +112,16 @@ export class BarLayer {
     this.mesh.frustumCulled = false;
   }
 
-  begin(width: number, height: number, dpr: number): void {
+  begin(width: number, height: number, dpr: number, words: readonly Words[]): void {
     this.n = 0;
     this.view.value.set(width, height);
     this.dpr = dpr;
+    this.fade.value = WORDS.fade * dpr;
+    this.words.value.forEach((v, i) => {
+      const w = words[i];
+      if (w) v.set(w.left * dpr, height - w.bottom * dpr, w.right * dpr, height - w.top * dpr);
+      else v.setScalar(-1e6);
+    });
   }
 
   /**

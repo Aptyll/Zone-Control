@@ -127,6 +127,7 @@ export class Canvas2DView implements WorldView {
     const w = game.world;
     r.time = this.time;
     r.bars = !game.scenic;
+    r.words = game.hud?.words ?? [];
     r.beginFrame();
     const [ox, oy] = viewOffset(game);
     cam.x += ox;
@@ -146,12 +147,12 @@ export class Canvas2DView implements WorldView {
     }
     r.drawVents(cam);
     r.drawStructureExtras(cam, game);
-    drawUnits(r.ctx, w, cam, alpha, game.unitDrawn, (u) => game.markOf(u), game.unitSensorOnly, r.time);
+    drawUnits(r.ctx, w, cam, alpha, game.unitDrawn, (u) => game.markOf(u), game.unitSensorOnly, r.time, r.words);
     drawProjectiles(r.ctx, w, cam, alpha, (x, y) => game.isVisibleAt(x, y), game.effects.shots);
     if (!game.revealAll) r.drawFog(cam, w, game.human);
     else r.liftFog();
     r.drawNukes(cam, w);
-    game.effects.draw(r.ctx, cam);
+    game.effects.draw(r.ctx, cam, r.words);
     game.scenario?.drawWorld?.(r.ctx, cam);
     r.drawOverlay(cam, game);
     drawSignals(r.ctx, game);
