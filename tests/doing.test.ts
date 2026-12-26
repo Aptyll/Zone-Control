@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SIM_HZ, ST, STRUCT_STATS, UPGRADES, UPGRADE_EFFECTS, U, UT } from '../src/config';
+import { SIM_HZ, ST, STRUCT_STATS, UPGRADES, UPGRADE_EFFECTS, U, UT, type StructType } from '../src/config';
 import { World } from '../src/sim/world';
 import { called, doing, inOrder, jobOf, workOf } from '../src/ui/doing';
 import { SUMS, hasNext, sumOf } from '../src/ui/sums';
@@ -16,7 +16,7 @@ function site() {
   w.fog.explored[0].fill(1);
   const b = w.spawnUnit(0, UT.Builder, 40, 95)!;
   const run = (seconds: number, until = () => false) => { for (let i = 0; i < seconds * SIM_HZ && !until(); i++) w.step(); };
-  const build = (x: number, queue = false) => { w.issue({ t: 'build', player: 0, builder: b.id, struct: ST.Sensor, x, y: 95.25, queue }); w.step(); };
+  const build = (x: number, queue = false, struct: StructType = ST.Sensor) => { w.issue({ t: 'build', player: 0, builder: b.id, struct, x, y: 95.25, queue }); w.step(); };
   return { w, b, run, build };
 }
 
@@ -43,6 +43,12 @@ describe('what a Builder is doing', () => {
     }
     run(30, () => !jobOf(b, w));
     expect(doing(b, w).line).toBe('Idle');
+  });
+
+  it('says no time for a turret, which stands at once', () => {
+    const { w, b, build } = site();
+    build(60.25, false, ST.Turret);
+    expect(jobOf(b, w)).toMatchObject({ name: 'Sentry Turret', share: 0, now: '' });
   });
 
   it('counts the orders that wait', () => {

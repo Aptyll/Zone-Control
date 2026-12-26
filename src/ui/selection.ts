@@ -37,8 +37,8 @@ const tip = (html: string) => `data-tip="${quoted(html)}"`;
 const place = (kind: 'portrait' | 'still', { picture: name, ring }: { picture: PictureName; ring: number }, words = '') =>
   `<span class="${kind}${name === 'sensor' ? ' tall' : ''}" data-picture="${name}" data-ring="${ring}" ${words && tip(words)}></span>`;
 /** The place for a number and what it is. */
-const stat = (id: string, label: string, words: string, sign = '') =>
-  `<span class="num" data-stat="${id}" data-words="${quoted(cardHead(label[0].toUpperCase() + label.slice(1)) + words)}">${sign}<b></b><em>${label}</em></span>`;
+const stat = (id: string, label: string, words: string, sign = '', below = label) =>
+  `<span class="num" data-stat="${id}" data-words="${quoted(cardHead(label[0].toUpperCase() + label.slice(1)) + words)}">${sign}<b></b><em>${below}</em></span>`;
 const elite = (thing: { elite: boolean }, name: string) => (thing.elite ? `Elite ${name}` : name);
 
 /** Without a zero that says nothing. */
@@ -275,7 +275,7 @@ export class SelectionPanel {
     const job = told && u.type === UT.Builder ? jobOf(u, w) : null;
     this.show(`unit ${u.id} ${u.type} ${told} ${job?.key}`, u.owner, () => about('',
       `<span class="portrait" data-face="${u.type}" ${tip(`${cardHead(UNIT_STATS[u.type].name)}${UNIT_STATS[u.type].blurb}<br>${WHERE_IT_IS}`)}></span>`,
-      NAME + (job ? '' : versus(w, u)), STATE, job ? stat('job', job.name, '') + stat('more', 'more orders', '') : numbersOf(u.type),
+      NAME + (job ? '' : versus(w, u)), STATE, job ? stat('job', job.name, '', '', job.now && job.name) + stat('more', 'more orders', '') : numbersOf(u.type),
       job ? `<div class="works">${place('still', job)}</div>` : ''));
     const { line, why, more } = doing(u, w);
     const waits = own && u.type === UT.Builder && u.order === Order.Idle && worthBuilding(w.players[u.owner]);
@@ -285,7 +285,7 @@ export class SelectionPanel {
     const rank = rankOf(u.kills);
     this.record(u.kills, rank === rankOf(0) ? '' : rank); // everybody begins as a recruit
     if (!job) return this.updateFacts([u]);
-    this.say('job', job.now);
+    this.say('job', job.now || job.name);
     this.say('more', more ? `+${more}` : '');
     this.site(this.one('.works')!, job.share);
   }

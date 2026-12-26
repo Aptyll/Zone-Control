@@ -273,9 +273,9 @@ describe('tips', () => {
     w.step();
     expect([first.ready(c(true)), first.ready(c(false))]).toEqual([true, false]);
     expect([plan.ready(c(true)), plan.ready(c(false))]).toEqual([false, true]);
-    const [at] = first.pings!(c(true));
-    const goal = w.structures.find((s) => s.x === at.x && s.y === at.y)!;
-    expect(w.allied(goal.owner, 0)).toBe(false);
+    const [{ of }] = first.pings!(c(true)); // the bunker itself lights up on the minimap
+    const goal = of!;
+    expect([goal.type, w.allied(goal.owner, 0)]).toEqual([ST.Bunker, false]);
     mine.forEach((u, i) => { u.x = goal.x - 16 - (i % 6); u.y = goal.y - Math.floor(i / 6); });
     see(w);
     expect([first.ready(c(true)), first.still!(c(true))]).toEqual([false, false]);

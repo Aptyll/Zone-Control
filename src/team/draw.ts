@@ -1,5 +1,6 @@
 import type { Game } from '../game';
 import { TEAM_HUD as TEAM, TEAM_INK } from '../render/palette';
+import { closeIn } from '../render/shapes';
 import { uiScale } from '../settings/uiScale';
 import { STRUCT_STATS } from '../config';
 import type { SignalKind } from '../sim/entities';
@@ -38,7 +39,7 @@ export const SIGNAL_STYLE = {
   newsWidth: 720, // the news in the middle at the top. A badge at the edge stays below it
   clickReach: 32,
   minimap: { badge: 8, edge: 0.2, roof: 4 }, // `roof`: half the height of a building there
-  minimapRing: { from: 26, to: 6, seconds: 0.7, count: 3 },
+  minimapRing: { from: 26, to: 6, seconds: 0.7, count: 3, gap: 0.42 },
 };
 const S = SIGNAL_STYLE;
 
@@ -314,7 +315,6 @@ function drawRings(ctx: CanvasRenderingContext2D, x: number, y: number, age: num
  * above its spot, or hangs below it at the upper edge, so it never covers what it is about.
  */
 export function drawSignalsOnMinimap(ctx: CanvasRenderingContext2D, d: number, k: number, marks: readonly SignalMark[]): void {
-  const R = S.minimapRing;
   const { badge, edge, roof } = S.minimap;
   const half = (badge + S.rim) * d;
   for (const m of marks) {
@@ -322,15 +322,7 @@ export function drawSignalsOnMinimap(ctx: CanvasRenderingContext2D, d: number, k
     const y = m.y * k;
     ctx.lineWidth = 1.6 * d;
     ctx.strokeStyle = TEAM[m.from];
-    for (let i = 0; i < R.count; i++) {
-      // rings close in on the spot, like StarCraft II's pings
-      const t = m.age / R.seconds - i * 0.6;
-      if (t <= 0 || t >= 1) continue;
-      ctx.globalAlpha = Math.min(1, t * 2);
-      ctx.beginPath();
-      ctx.arc(x, y, (R.from + (R.to - R.from) * t) * d, 0, Math.PI * 2);
-      ctx.stroke();
-    }
+    closeIn(ctx, x, y, m.age, S.minimapRing, d);
     ctx.globalAlpha = Math.min(1, (m.until - m.age) / S.fadeSeconds);
     const far = (reach(badge, edge) + (m.on ? roof : 0)) * d;
     const by = y - far < half ? y + far : y - far;

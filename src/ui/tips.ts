@@ -1,6 +1,7 @@
 import { AI, COACH, CRYSTALS, NUKE, ST, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TIPS, TRADE, UPGRADES, UT, type StructType } from '../config';
 import { underFire } from '../input/groups';
 import { ALT, buildKey } from '../settings/keys';
+import type { Ping } from '../render/minimap';
 import { TEAM_HUD } from '../render/palette';
 import type { SimEvent, Structure } from '../sim/entities';
 import type { World } from '../sim/world';
@@ -61,7 +62,7 @@ export interface TipDef {
   /** CSS selector of what it talks about, if that is no key. The HUD finds the keys in the words itself (`nextKey`). */
   glow?: string;
   /** Spots that flash on the minimap as long as it is there. */
-  pings?: (c: TipCtx) => Array<{ x: number; y: number; color: string }>;
+  pings?: (c: TipCtx) => Array<Omit<Ping, 'age'>>;
 }
 
 const minerals = (c: TipCtx) => c.w.players[c.me].minerals;
@@ -74,6 +75,8 @@ const nearlyFull = (c: TipCtx) => c.w.players[c.me].supplyUsed >= c.w.players[c.
 /** The partner has clearly less, and never sent the player any. */
 const partnerPoorer = (c: TipCtx) => !c.did('gift') && minerals(c) >= TRADE.step && c.w.partners(c.me).some((p) => p.alive && p.minerals < minerals(c) - TRADE.step);
 const BUNKER = STRUCT_STATS[ST.Bunker].cost.toLocaleString('en-US');
+/** A bunker that flashes on the minimap. */
+const lit = (of: Structure) => ({ x: of.x, y: of.y, color: TEAM_HUD[of.owner], of });
 const owns = (c: TipCtx, type: StructType) => c.w.structures.some((s) => s.alive && s.owner === c.me && s.type === type);
 
 /** A visible knot of enemy soldiers that a nuke would hit, away from the player's own side. */
@@ -147,7 +150,7 @@ export const TIP_LIST: TipDef[] = [
   {
     id: 'goal', about: { show: 'bunker', foe: true }, seconds: 14,
     ready: (c) => c.w.time >= TIPS.goalAt, done: () => false,
-    pings: (c) => c.w.structures.filter((s) => s.type === ST.Bunker && !c.w.allied(s.owner, c.me) && s.id < c.w.players.length).map((s) => ({ x: s.x, y: s.y, color: TEAM_HUD[s.owner] })),
+    pings: (c) => c.w.structures.filter((s) => s.type === ST.Bunker && !c.w.allied(s.owner, c.me) && s.id < c.w.players.length).map(lit),
     text: () => '<b>Destroy every enemy bunker</b> to win. They flash on the minimap.',
   },
   {
@@ -169,7 +172,7 @@ export const TIP_LIST: TipDef[] = [
   {
     id: 'first', about: { show: 'bunker', foe: true }, seconds: 30,
     ready: (c) => !!c.host.easy && c.w.time < AI.easy.early.until && full(c) && !attacking(c), still: (c) => !attacking(c) && army(c) >= c.w.players[c.me].supplyCap * TIPS.gatherBelow, done: (c) => c.did('bunkerFell'),
-    pings: (c) => { const b = nearestBunker(c); return b ? [{ x: b.x, y: b.y, color: TEAM_HUD[b.owner] }] : []; },
+    pings: (c) => { const b = nearestBunker(c); return b ? [lit(b)] : []; },
     text: () => 'Get the <b>enemy bunker</b> flashing on the minimap: press {army}, {attack}, click beside it, and stay until it falls.',
   },
   {
@@ -397,7 +400,7 @@ export class TipEngine {
     if (this.current) this.finish('closed');
   }
 
-  pings(w: World): Array<{ x: number; y: number; color: string }> {
+  pings(w: World): Array<Omit<Ping, 'age'>> {
     return this.current?.def.pings?.(this.ctx(w)) ?? [];
   }
 
