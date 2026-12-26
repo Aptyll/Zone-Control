@@ -13,7 +13,7 @@ import { number } from './format';
 import { UNIT_ICONS, icon, type IconName, type SteelName } from './icons';
 import { Living } from './living';
 import { cardHead, fillBar, markup, quoted, text } from './parts';
-import { picture, type PictureName } from './portraits';
+import { picture, scarsFile, type PictureName } from './portraits';
 import { rankOf } from './ranks';
 import { drawSquad, drawTenths, inTens, markCanvas, markSize, oneLine } from './roster';
 import { matchups, prize, sumUp, type Match } from './strength';
@@ -36,9 +36,11 @@ export const STRUCT_ICONS: Record<number, SteelName> = {
 };
 
 const tip = (html: string) => `data-tip="${quoted(html)}"`;
-/** The place for a picture. A `portrait` is a button, see Hud, and a `still` is not. `ring` is the tile a bunker stands on. */
-const place = (kind: 'portrait' | 'still', { picture: name, ring }: { picture: PictureName; ring: number }, words = '') =>
-  `<span class="${kind}${name === 'sensor' ? ' tall' : ''}" data-picture="${name}" data-ring="${ring}" ${words && tip(words)}></span>`;
+/** The place for a picture. A `portrait` is a button, see Hud, and a `still` is not. `ring` is the tile a bunker stands on, and `who` it is when it shows what a battle does to it. */
+const place = (kind: 'portrait' | 'still', { picture: name, ring }: { picture: PictureName; ring: number }, words = '', who: number | '' = '') =>
+  `<span class="${kind}${name === 'sensor' ? ' tall' : ''}" data-picture="${name}" data-ring="${ring}" data-who="${who}" ${words && tip(words)}></span>`;
+/** Who somebody is in `Living`: a kind of soldier, or a building. */
+const nameOf = (thing: Unit | Structure): number => ('look' in thing ? 100 + thing.id : thing.type);
 /** The place for a number and what it is. */
 const stat = (id: string, label: string, words: string, sign = '', below = label) =>
   `<span class="num" data-stat="${id}" data-words="${quoted(cardHead(label[0].toUpperCase() + label.slice(1)) + words)}">${sign}<b></b><em>${below}</em></span>`;
@@ -204,7 +206,12 @@ export class SelectionPanel {
       return { e, c };
     });
     const sizes = places.map(({ c }) => c.getBoundingClientRect().width / uiScale());
-    places.forEach(({ e, c }, i) => c.replaceWith(picture(e.dataset.picture as PictureName, color, sizes[i], { ring: +e.dataset.ring! })));
+    places.forEach(({ e, c }, i) => {
+      const name = e.dataset.picture as PictureName;
+      const still = picture(name, color, sizes[i], { ring: +e.dataset.ring! });
+      c.replaceWith(still);
+      if (e.dataset.who) this.living.add(+e.dataset.who, still, null, scarsFile(name));
+    });
     if (stood && screenShake.value) this.closeRanks(stood);
   }
 
@@ -264,7 +271,9 @@ export class SelectionPanel {
       text(e.querySelector('.name'), squad.length > 1 ? UNIT_STATS[type].plural : UNIT_STATS[type].name);
       markup(e.querySelector('small')!, elites ? icon('elite') + (elites === squad.length ? '' : elites) : '');
       e.classList.toggle('on', this.g.subgroup === type);
-      if (types.length > 1) fillBar(e, healths.reduce((sum, h) => sum + h, 0) / healths.length);
+      const health = healths.reduce((sum, h) => sum + h, 0) / healths.length;
+      if (types.length > 1) fillBar(e, health);
+      this.living.hurt(type, health);
       return { healths, canvas: e.querySelector<HTMLCanvasElement>('.roster')! };
     });
     const largest = Math.max(...crews.map((c) => c.healths.length));
@@ -381,7 +390,7 @@ export class SelectionPanel {
         stat('prize', 'reward', 'Minerals you get for destroying it', '<i class="gem"></i>'),
         bunker && `${stat('inside', 'inside', 'Soldiers inside shoot out and cannot be hit. Select some and right-click the bunker')}<span class="sel-seats"></span>`,
       ];
-      return about('', place('portrait', looks(s), cardHead(elite(s, called(s))) + WHERE_IT_IS), NAME, STATE, numbers.filter(Boolean).join(''));
+      return about('', place('portrait', looks(s), cardHead(elite(s, called(s))) + WHERE_IT_IS, nameOf(s)), NAME, STATE, numbers.filter(Boolean).join(''));
     });
     this.state(s, called(s), s.maxHp, own ? workOf(s, w) : { ...(s.built ? purpose(s) : { line: 'Under construction' }), share: null, warn: false });
     this.record(s.kills);
@@ -431,7 +440,7 @@ export class SelectionPanel {
       // what tells them apart leads. All of them are bunkers, and the picture says so too, so that word is small and goes first where room is short
       const short = bunker ? `${UNIT_STATS[unit].name}<i>bunker</i>` : rows < 2 ? called(s) : shortName(s.type);
       return `<div class="pick post" role="button" data-struct="${s.id}" ${tip(cardHead(elite(s, called(s))) + (bunker ? `${RING_NAMES[s.ring]}: makes ${UNIT_STATS[unit].plural}` : STRUCT_STATS[s.type].blurb) + PICK.replace('these', 'this one').replace('them', 'it'))}>
-        ${place('portrait', looks(s))}<span class="pick-name"><span class="name">${short}${s.elite ? icon('elite') : ''}</span><small></small></span><canvas class="tenths"></canvas>${bunker ? '<span class="sel-seats"></span>' : ''}<div class="bar"><i></i></div></div>`;
+        ${place('portrait', looks(s), '', nameOf(s))}<span class="pick-name"><span class="name">${short}${s.elite ? icon('elite') : ''}</span><small></small></span><canvas class="tenths"></canvas>${bunker ? '<span class="sel-seats"></span>' : ''}<div class="bar"><i></i></div></div>`;
     }).join(''), Math.ceil(all.length / rows), rows);
     for (const s of all) {
       const e = this.one(`[data-struct="${s.id}"]`)!;
@@ -456,12 +465,13 @@ export class SelectionPanel {
 
   /**
    * Shows how much is left of the thing in a slab: as the bar from the battlefield, or a line where that has no room, and as a
-   * number when there is only one. The number has no color until it is time to do something. A building under construction is
-   * not hurt, so there the bar is how far it has come.
+   * number when there is only one. The number has no color until it is time to do something. The picture shows what a battle
+   * did to it. A building under construction is not hurt, so there the bar is how far it has come.
    */
   private health(slab: HTMLElement, thing: Unit | Structure, max: number): void {
     const share = thing.hp / max;
     const grown = 'built' in thing && !thing.built ? thing.progress : null;
+    this.living.hurt(nameOf(thing), grown === null ? share : 1);
     this.tenths(slab.querySelector('.tenths')!, grown ?? share, grown === null ? undefined : TEAM[thing.owner]);
     const e = slab.querySelector<HTMLElement>('.hp');
     if (!e) return fillBar(slab, grown ?? share, grown === null ? undefined : 'work');

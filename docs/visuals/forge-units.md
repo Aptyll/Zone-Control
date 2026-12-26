@@ -64,6 +64,15 @@ Every skin of the collection has such a picture, too: [skins.md](skins.md#portra
 
 **Soldiers can turn their heads** in the console, although each is only one picture. `python turn.py [unit or armor ...]` writes a small map for each (`portraits/turn/`, 2 KB, two seconds): how far every spot of the head lies in front of the neck. A shader in the browser moves each spot by that times the angle (`Bender` in `src/ui/living.ts`), so the picture stays as sharp and as well lit as it was rendered. Around the head the map runs out softly over what lies behind it, but not over what stands in front, so nothing tears and the Sniper's scope stays where it is. It holds up to about 8 degrees. After changing a pose, a crop or a head, render its map again. A finish needs no map of its own, armor of its own does, and the Howitzer and buildings stand still.
 
+**They show what a battle did to them** ([hud.md](hud.md#the-selection-panel)). `python scars.py [unit or armor ...] --res 320 --spp 32` in `art/forge/units`, and in `art/forge/buildings` with the shapes from above and `--spp 48`, renders each portrait twice, clean and battered, and saves what has to lie over the clean one to get the other (`portraits/scars/`, 24 to 43 KB). All seventeen take about a quarter of an hour on four cores. One file fits over every paint and every player's color. Armor of its own needs another, so does every building, and a test asks for them. Render it again after changing a model, a pose or a crop: marks that do not fit look like a ghost of the old picture.
+
+- **The marks are painted flat and then thrown onto the model from the camera** (`Canvas`, `wound`): how deep, how bare, how black. So they dent, burn and lay bare the real surface, and the lamp of the portrait draws their edges. Where they are, and from when on each one shows, is in `MARKS`, in heights of the picture.
+- **Nothing regular.** A gouge is deep where it began and ragged where it left. Cracks in a visor run out at different lengths and get thinner, and the glass between them is turned a little, so each piece mirrors something else. With even rays and rings it was a spider's web.
+- **Glass breaks late**, with half of the health gone, so a cracked visor means trouble.
+- **A building has holes, not dents.** Round dents with a bright rim looked like screws on a plate of this size. A shell leaves a black hole that shows at its lower edge how thick the plate is, with a bent rim and smoke above it (`hole`).
+- **Soot needs more than you think**, because the lamps are strong. A little of it only looks like bad light.
+- **Three pictures side by side and no transparency**: what lies over the clean one, how much it covers, and from when on it shows. With transparency the same file was twice as large, or soot had steps in it.
+
 ## Looking at them
 
 - Model viewer: run `npx vite --port 5199` and open `/art/forge/units/viewer.html`. Keys: 1 to 3 unit, i/r/f/d clip, l level of detail, t team.

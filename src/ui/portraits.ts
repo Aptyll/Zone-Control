@@ -37,6 +37,9 @@ export const portraitFile = (name: PictureName, skin = ''): string => `${FOLDERS
 export const turnFile = (name: PictureName, skin = ''): string | null =>
   name === 'howitzer' || !showsSoldier(name) ? null : `units/portraits/turn/${Object.hasOwn(SPECIALS, skin) ? `${name}-${skin}` : name}.webp`;
 
+/** What a battle leaves on a soldier or a building, see scars.ts. Again one file for each kind of armor. */
+export const scarsFile = (name: PictureName, skin = ''): string => `${FOLDERS[name]}/portraits/scars/${Object.hasOwn(SPECIALS, skin) ? `${name}-${skin}` : name}.webp`;
+
 /** A picture from public/forge, decoded. */
 export function sheet(file: string): Promise<HTMLImageElement> {
   let p = sheets.get(file);
@@ -117,6 +120,33 @@ export const WIDE = 1.5;
 /** The least of a picture that is shown: a head is still a face without its shoulders, but a Howitzer without its ends is nothing. */
 const WHOLE: Partial<Record<PictureName, number>> = { howitzer: 1.2 };
 
+/** A sheet with the sign of a tile on it, by its name and that tile, for what lies over both. */
+const signed = new Map<string, HTMLCanvasElement>();
+function withSign(src: HTMLCanvasElement, key: string, ring: number): HTMLCanvasElement {
+  if (ring < 0) return src;
+  let c = signed.get(`${key}${ring}`);
+  if (!c) {
+    c = Object.assign(document.createElement('canvas'), { width: src.width, height: src.height });
+    const g = c.getContext('2d', { willReadFrequently: true })!;
+    g.drawImage(src, 0, 0);
+    paintSign(g, ring, 0, 0, src.height);
+    signed.set(`${key}${ring}`, c);
+  }
+  return c;
+}
+
+/** Of each picture its painted sheet, by its name in `painted`, the tile whose sign it has, and what draws it into its canvas. */
+const drawn = new WeakMap<HTMLCanvasElement, { key: string; ring: number; draw: (src: HTMLCanvasElement, sign: boolean) => void }>();
+/** Draws a picture again, with what `change` makes of its painted sheet, or as it was without one. False as long as that sheet has not arrived. */
+export function repaint(c: HTMLCanvasElement, change: ((sheet: HTMLCanvasElement) => HTMLCanvasElement) | null): boolean {
+  const d = drawn.get(c);
+  const src = d && painted.get(d.key);
+  if (!src) return false;
+  if (change) d.draw(change(withSign(src, d.key, d.ring)), false);
+  else d.draw(src, true);
+  return true;
+}
+
 /**
  * A picture in a player color, `size` HUD pixels high and as wide, or `wide` times that: then a soldier shows both shoulders.
  * A bunker has the sign of its tile `ring` on the roof, and a unit may wear a `skin`. With `trim`, the air around it is left out and
@@ -129,19 +159,21 @@ export function picture(name: PictureName, color: string, size: number, { ring =
   // so that none of its pixels is spread over two
   c.style.width = `${c.width / sharpness()}px`;
   c.style.height = `${c.height / sharpness()}px`;
-  const draw = (src: HTMLCanvasElement) => {
+  const draw = (src: HTMLCanvasElement, sign = true) => {
     const g = c.getContext('2d')!;
+    g.clearRect(0, 0, c.width, c.height);
     g.imageSmoothingQuality = 'high';
     const middle = src.height * Math.max(wide, WHOLE[name] ?? 0);
     const [sx, sy, w, h] = trim ? filledPart(src) : [(src.width - middle) / 2, 0, middle, src.height];
     const k = Math.min(c.width / w, c.height / h);
     const [x, y] = [(c.width - w * k) / 2, (c.height - h * k) / 2];
     g.drawImage(src, sx, sy, w, h, x, y, w * k, h * k);
-    if (ring >= 0) paintSign(g, ring, x - sx * k, y - sy * k, src.height * k);
+    if (sign && ring >= 0) paintSign(g, ring, x - sx * k, y - sy * k, src.height * k);
     filled.add(c);
   };
   const file = portraitFile(name, skin);
   const key = `${file}${color}`;
+  drawn.set(c, { key, ring, draw });
   const ready = painted.get(key);
   if (ready) draw(ready);
   else {

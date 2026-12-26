@@ -125,6 +125,17 @@
 .rows .pick .name { font-size: var(--small); }
 .rows .pick .name i { display: none; }
 .rows .pick .bar { left: 78px; right: 14px; top: auto; bottom: 10px; }
+/* in a small window the picture makes room, so that no name is cut off, and in a very small one it says alone what it is */
+@container pick (max-width: 135px) {
+  .rows .pick > .portrait { --pic: 62px; --up: -4px; width: 62px; }
+  .rows .pick .pick-name { left: 64px; right: 0; }
+  .rows .pick .bar { left: 64px; right: 10px; }
+}
+@container pick (max-width: 100px) {
+  .rows .pick > .portrait { --pic: 70px; --up: -13px; width: auto; right: 0; }
+  .rows .pick .pick-name { display: none; }
+  .rows .pick .bar { left: calc(50% - 32px); right: calc(50% - 32px); bottom: 4px; }
+}
 /* no room for words */
 .tight .pick > .portrait { width: auto; right: 0; }
 .tight .pick .pick-name { display: none; }

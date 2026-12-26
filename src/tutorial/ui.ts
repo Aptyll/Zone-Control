@@ -58,7 +58,7 @@ export function lastCard(d: TutorialDirector, cb: LastCardCallbacks): EndCard {
     won: true,
     title: d.log.at(-1)?.skipped ? 'READY' : 'VICTORY',
     why: skipped ? `You skipped ${skipped} step${skipped > 1 ? 's' : ''}` : 'Every enemy bunker is destroyed',
-    heroes: [[0, UT.Trooper], [1, UT.Trooper]],
+    heroes: [[0, UT.Trooper, 1], [1, UT.Trooper, 1]],
     left: `<table class="end-list tut-recap"><caption>What you know now</caption>${RECAP.map(([key, pic, label]) => `<tbody><tr><td>${icon(pic)}${label}</td><td>${renderTokens(key)}</td></tr></tbody>`).join('')}</table>`,
     below: `<div class="end-honors"><span class="end-honor" data-tip="${first.goal}">${medal(first, 48)}<b>${first.name}</b></span><div class="tut-parts"></div></div>`,
     right: `<p class="lesson"><b>In a real match</b> three pairs wait in the other corners, and their bunkers last much longer. Bring everyone, and hold ${renderTokens('{Alt}')} while you click to call your partner.</p>
