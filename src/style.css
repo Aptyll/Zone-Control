@@ -80,17 +80,13 @@ canvas#game { position: fixed; inset: 0; display: block; }
   position: fixed; left: 0; top: 0; width: calc(100% / var(--ui)); height: calc(100% / var(--ui)); transform: scale(var(--ui)); transform-origin: 0 0;
   container: hud / size; pointer-events: none;
   --small: clamp(13px, 12px / var(--ui), 14px);
-  /* where a slab stands on the edge of the screen, its black edge is outside */
-  --foot: calc(-1 * var(--half));
-  /* a part of the console is set into the steel, so it stands this far from the edge */
-  --in: calc(var(--foot) + var(--rim));
   /* the minimap and three rows of orders are equally high. The selection panel and the tabs on it are lower */
   --map: calc(3 * var(--cell));
   /* the upper edge of the tabs, and of the steel around them: that is what the console covers in the middle */
-  --shelf: calc(var(--in) + var(--panel) + var(--tab));
+  --shelf: calc(var(--panel) + var(--tab));
   --console: calc(var(--shelf) + var(--rim));
   /* the same for the clock, on the minimap */
-  --head: calc(var(--in) + var(--map) + var(--ledge) + var(--rim));
+  --head: calc(var(--map) + var(--ledge) + var(--rim));
 }
 /* laid out at its real size, not scaled as a picture, so that every line is sharp. uiScale.ts says whether the browser can, and how wide and high it is */
 #hud.zooms { transform: none; zoom: var(--ui); }
@@ -109,10 +105,10 @@ canvas#game { position: fixed; inset: 0; display: block; }
 @property --drawn { syntax: '<angle>'; inherits: true; initial-value: 180deg; }
 /* The rest of the grid: a tab, and a block of the selection panel below it, are one unit wide. All of them end before the orders. */
 #hud > * {
-  --fits: min(var(--unit), (var(--room) - 12px - 2 * var(--in) - 3 * var(--rim) - var(--map) - 5 * var(--cell)) / var(--tabs));
+  --fits: min(var(--unit), (var(--room) - 12px - 3 * var(--rim) - var(--map) - 5 * var(--cell)) / var(--tabs));
   --u: var(--fits);
   /* tabs, selection panel and what the console says: the left edge, right beside the minimap, and the width they share */
-  --block: calc(var(--in) + var(--map) + var(--rim));
+  --block: calc(var(--map) + var(--rim));
   --wide: calc(var(--tabs) * var(--u));
 }
 /* in whole pixels of the screen, too */
@@ -212,11 +208,11 @@ button.slab.main {
 /* The bottom console, laid out like the original's: map, selection, 5 x 3 command card. */
 /* No bar and no shade: parts in a frame of steel (steel.ts). Its height is what they cover in the middle, and the camera centers above that. */
 #console { position: absolute; left: 0; right: 0; bottom: 0; height: var(--console); pointer-events: none !important; }
-#minimap-wrap { position: absolute; z-index: 1; left: var(--in); bottom: var(--in); box-sizing: border-box; width: var(--map); height: var(--map); padding: calc(var(--half) + var(--thin)); line-height: 0; }
+#minimap-wrap { position: absolute; z-index: 1; left: 0; bottom: 0; box-sizing: border-box; width: var(--map); height: var(--map); padding: calc(var(--half) + var(--thin)); line-height: 0; }
 /* a screen, sunk into the steel: its upper edge throws a shadow on it, and there is light on the lower one */
 #minimap-wrap > .within { pointer-events: none; box-shadow: inset 0 3px 9px rgba(0, 0, 0, 0.8), inset 2px 0 6px rgba(0, 0, 0, 0.45), inset calc(-1 * var(--thin)) calc(-1 * var(--thin)) 0 rgba(255, 255, 255, 0.1); }
 /* the clock and the signals stand on the minimap. Alone the clock takes their place, too, so what was just bought is never wider (bought.css) */
-#mapbar { position: absolute; left: var(--in); bottom: calc(var(--in) + var(--map)); display: flex; min-width: 156px; }
+#mapbar { position: absolute; left: 0; bottom: var(--map); display: flex; min-width: 156px; }
 #clockbar { --f1: #0c0f12; --f2: #101417; --f3: #13181c; display: grid; place-items: center; flex: 1 0 84px; height: var(--ledge); }
 #clockbar::before { box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.6), inset calc(-1 * var(--thin)) calc(-1 * var(--thin)) 0 rgba(255, 255, 255, 0.06); }
 #minimap { width: 100%; height: 100%; }

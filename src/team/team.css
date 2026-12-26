@@ -14,9 +14,14 @@
 #signals { display: flex; }
 #signals[hidden] { display: none; }
 #signals button { display: grid; place-items: center; width: 36px; height: var(--ledge); }
-/* the player's own orders have these signs, too. The lower edge says that these two are for the partner: it has their color */
-#signals button::before { box-shadow: inset 0 var(--thin) 0 var(--hi), inset 0 calc(-1 * (var(--deep) + var(--thin))) 0 color-mix(in srgb, var(--mate) 75%, #12171b); }
-#signals [data-icon] { position: relative; z-index: 2; top: calc(-1 * var(--thin)); }
+/* what it puts on the board. The player's own orders have the same signs, but as pieces of steel */
+.signal-pin { width: 22.4px; height: 28px; }
+.signal-pin > :first-child { fill: #12161a; stroke: var(--you); stroke-width: 0.17; }
+.signal-pin > .signal-icon { color: #eef2f6; }
+/* it waits for its spot */
+#signals .on { --ring: none; }
+#signals .on > .signal-pin > :first-child { fill: var(--you); }
+#signals .on > .signal-pin > .signal-icon { color: #0b0f14; }
 
 /* four choices around the mouse while Alt and the button are held */
 #signal-wheel { position: absolute; pointer-events: none !important; font: 700 16px/1 var(--font); }
@@ -49,7 +54,9 @@
 .mate-army { display: flex; align-items: center; gap: 4px; width: 56px; margin: 0 6px 0 12px; font-variant-numeric: tabular-nums; }
 .mate-army .sign { display: block; margin: -2px -3px -3px -2px; filter: var(--legible-sign); }
 .mate i { font-style: normal; }
-.mate.threat .mate-does { color: #ff8b8b; }
+/* trouble has the red face that it has on a tab and in the news. The enemy's name is red, too, when that is Crimson */
+.mate-does { padding: 0 10px; margin-left: -10px; line-height: 24px; }
+.mate.threat .mate-does { --mood: var(--alarm); --lit: 78%; text-shadow: none; animation: trouble 0.6s; }
 .mate:hover .mate-does { text-decoration: underline; }
 /* both partners side by side */
 .team-card { border-spacing: 0; }
@@ -58,11 +65,11 @@
 
 /* the player's own bunkers are gone: nothing is left to command, so what a partner still needs stands beside the minimap. Above it, one upon the other: who is looked at, and help with a signal */
 #hud.watching :is(#tabs, #groups, #resources) { display: none; }
-#watch { position: absolute; left: var(--block); bottom: var(--in); width: max-content; animation: fromBelow var(--arrive) var(--ease); }
-#watch:not(.hidden) ~ :is(#selpanel, #low) { --plinth: calc(var(--in) + var(--tab) + 40px); bottom: var(--plinth); }
-#watch.alone:not(.hidden) ~ :is(#selpanel, #low) { --plinth: calc(var(--in) + 40px); }
+#watch { position: absolute; left: var(--block); bottom: 0; width: max-content; animation: fromBelow var(--arrive) var(--ease); }
+#watch:not(.hidden) ~ :is(#selpanel, #low) { --plinth: calc(var(--tab) + 40px); bottom: var(--plinth); }
+#watch.alone:not(.hidden) ~ :is(#selpanel, #low) { --plinth: 40px; }
 #watch:not(.hidden) ~ #selpanel:not(.hidden) ~ #low { bottom: calc(var(--plinth) + var(--panel)); }
-@keyframes fromBelow { from { translate: 0 calc(100% + var(--in)); } }
+@keyframes fromBelow { from { translate: 0 100%; } }
 #watch p { box-sizing: border-box; height: var(--tab); display: flex; align-items: baseline; justify-content: center; gap: 12px; margin: 0; padding: 10px 20px 0; font: 500 16px/24px var(--font); white-space: nowrap; }
 #watch p b { font-size: 20px; color: #eef2f6; }
 #watch p i { font-style: normal; font-weight: 700; }

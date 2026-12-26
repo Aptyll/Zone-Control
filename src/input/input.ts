@@ -154,7 +154,7 @@ export class Input {
     });
     canvas.addEventListener('mousedown', (e) => this.onCanvasDown(e));
     window.addEventListener('wheel', (e) => this.onWheel(e), { passive: false });
-    minimap.addEventListener('mousedown', (e) => this.onMinimapDown(e));
+    minimap.parentElement!.addEventListener('mousedown', (e) => this.onMinimapDown(e)); // with its black edge, which is where the screen ends
   }
 
   private setShift(on: boolean): void {

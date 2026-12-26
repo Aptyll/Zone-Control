@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { number } from '../src/ui/format';
+import { headline, number } from '../src/ui/format';
 import { Counter } from '../src/ui/parts';
 
 const FRAME = 1 / 60;
@@ -17,6 +17,20 @@ function run(from: number, to: number): number[] {
   }
   return seen;
 }
+
+describe('a message', () => {
+  it('says first what happened', () => {
+    expect(headline('Your Builder died. A new one comes free')).toEqual(['Your Builder died.', 'A new one comes free']);
+    expect(headline('Nuke ready. Press {builder}, then {nuke}')).toEqual(['Nuke ready.', 'Press {builder}, then {nuke}']);
+    expect(headline('Aqua: On my way')).toEqual(['Aqua:', 'On my way']);
+    expect(headline('Your bunker is under attack')).toEqual(['Your bunker is under attack', '']);
+  });
+
+  it('is not cut in the middle of a name', () => {
+    expect(headline('Dr. No is out')).toEqual(['Dr. No is out', '']);
+    expect(headline('Dr. No: I need more soldiers first.')).toEqual(['Dr. No:', 'I need more soldiers first.']);
+  });
+});
 
 describe('a number as the player reads it', () => {
   it('has a comma only where it would be too long without one', () => {

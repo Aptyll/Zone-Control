@@ -1,5 +1,5 @@
 /* The groups above the selection panel (tabs.ts). Guide: docs/visuals/hud.md. */
-#tabs { position: absolute; z-index: 1; left: var(--block); bottom: calc(var(--in) + var(--panel)); display: flex; }
+#tabs { position: absolute; z-index: 1; left: var(--block); bottom: var(--panel); display: flex; }
 .tab { flex: none; display: flex; align-items: baseline; gap: 6px; width: var(--u); height: var(--tab); pointer-events: auto; text-align: left; white-space: nowrap; container: tab / inline-size; }
 .tab.slab { padding-left: 24px; color: #aeb8c2; --f1: #242a30; --f2: #1f242a; --f3: #1a1f23; --over1: #2e353c; --over2: #282e34; --over3: #22282d; }
 /* the only color on the face of a tab is red, also while it fades. It glows from above, or covers all of it (below) */
@@ -33,7 +33,12 @@
 .tab[data-mood='idle'] b { color: var(--warn); }
 .tab[data-mood='none'] .ico, .tab[data-mood='none'] .name { opacity: 0.45; }
 /* a bunker under fire that the player does not see: losing it can lose the match */
-.tab[data-mood='alarm'] { --lit: 60%; --wash: linear-gradient(color-mix(in srgb, var(--alarm) var(--lit), transparent) 0 0); animation: trouble 0.6s; }
+.tab[data-mood='alarm'] {
+  --lit: 60%; --red1: color-mix(in srgb, #c93f38 var(--lit), transparent); --red2: color-mix(in srgb, #8c2222 var(--lit), transparent);
+  --wash: linear-gradient(var(--red1), var(--red2)); animation: trouble 0.6s;
+}
+/* an open one still goes on into the panel */
+.tab.on[data-mood='alarm'] { --wash: linear-gradient(var(--red1), var(--red2) 62%, transparent); }
 .tab[data-mood='alarm'] .name { color: #f3dcd9; }
 /* soldiers dying where the player does not look: new ones come for free, so it only glows from above. An open one keeps its own line */
 .tab[data-mood='fight'] { --lit: 62%; }
