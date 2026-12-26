@@ -57,6 +57,7 @@ What makes them look good at 148 pixels, from many tries:
 - **The same worn steel** (`worn`): bare metal along the corners and in a few scratches, darker hollows, soft spots. Until 2026-12-26 they had one clean material and looked like models of buildings beside soldiers who had been in a war. The engraving of the armor was tried and left out: on a roof its seams look like paving stones, and the shapes of a building have their own.
 - **Light from the upper left** (`STAND`), as on the board, so there is a bright side, a front in half light and a dark side with a cool edge. The brightest edge used to be on the right. A second lamp is only there for what a painted roof mirrors, or it would be one flat color.
 - **They stand on something**: a floor that only shows its shadow, which runs out before the edge of the picture (`grounded`). `filledPart` in `src/ui/portraits.ts` leaves it out when a picture has to fill a place.
+- **The Builder from head to foot** (`worker`) is made by the same script, from the soldier's own model and with the lamps of the soldiers' portraits, for the key of the second Builder. It stands among whole buildings there, where head and shoulders alone looked cut off.
 - **The nuke** has a model of its own, `warhead.py`, made with the parts of the soldiers' kit, because on the board it is only seen for a moment and from afar. It keeps the lamps of a vehicle (`WHOLE`): it is in the air.
 
 Every skin of the collection has such a picture, too: [skins.md](skins.md#portraits).

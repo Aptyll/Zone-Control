@@ -6,6 +6,9 @@ import type { StructOrder, Structure } from '../sim/entities';
 import { shortName } from './doing';
 import { structPicture, type PictureName } from './portraits';
 
+/** Upgrades that show the thing they are about. As a sign, the turret was a mushroom on legs to test players, and its picture was among their favorites. */
+const PICTURED: Record<string, Pick<Cell, 'picture' | 'mark'>> = { turretLife: { picture: 'turret', mark: 'time' } };
+
 /** One button of the 5 x 3 command card. */
 export interface Cell {
   /** 0 to 14, left to right and top to bottom. Most hotkeys mirror this grid on the keyboard. 15 and 16 stand above it. */
@@ -24,6 +27,8 @@ export interface Cell {
   purse?: number;
   /** What it builds, or whom an upgrade is for. Other buttons get only a line icon. */
   picture?: PictureName;
+  /** What the thing in the picture gets, as a small sign in the corner: it becomes better, there is one more of it, or it lasts longer. */
+  mark?: 'upgrade' | 'more' | 'time';
   /** Small text at the bottom instead of a price. */
   note?: string;
   /** Share of a countdown that is left. */
@@ -171,7 +176,7 @@ export class CommandCard {
       },
       build(ST.GunSite), build(ST.Bunker), build(ST.Depot), build(ST.Sensor), build(ST.Shield), build(ST.Turret),
       {
-        slot: 8, key: 'E', label: '+1 Builder', title: 'Another Builder', picture: 'builder', cost: BUILD.extraBuilderCost, tip: 'A second Builder. A dead Builder always comes back free, so this one stays with you too.',
+        slot: 8, key: 'E', label: '+1 Builder', title: 'Another Builder', picture: 'worker', mark: 'more', cost: BUILD.extraBuilderCost, tip: 'A second Builder. A dead Builder always comes back free, so this one stays with you too.',
         blocked: noElite, locked: first(noElite),
         run: () => {
           const b = g.selectedBuilders()[0];
@@ -230,8 +235,9 @@ export class CommandCard {
     const fit = all.filter((s) => !w.structOrderError(s, order)).sort((a, b) => (order === 'elite' ? b.ring - a.ring : a.ring - b.ring) || a.id - b.id);
     const cost = STRUCT_ORDERS[order].cost;
     const blocked = fit.length || !all.length ? '' : w.structOrderError(all[0], order);
+    const better = order === 'elite' || order === 'depot';
     return {
-      slot, key, label, cost, blocked, locked: first(blocked), picture: order === 'elite' || order === 'depot' ? structPicture(type, order === 'elite') : undefined,
+      slot, key, label, cost, blocked, locked: first(blocked), picture: better ? structPicture(type, order === 'elite') : undefined, mark: better ? 'upgrade' : undefined,
       tip: tip + (all.length > 1 ? ' With several selected, each press orders one.' : ''),
       run: () => {
         if (!this.canPay(cost) || !fit.length) return;
@@ -271,7 +277,7 @@ export class CommandCard {
       const full = level >= def.maxLevel;
       const blocked = full ? '' : w.upgradeBlocked(g.focus, def.id);
       return {
-        slot: slotOf(def.key), key: def.key, id: def.id, label: def.name, level: def.maxLevel > 1 ? level : undefined,
+        slot: slotOf(def.key), key: def.key, id: def.id, label: def.name, level: def.maxLevel > 1 ? level : undefined, ...PICTURED[def.id],
         cost: full ? undefined : w.upgradeCostFor(g.focus, def.id), note: full ? 'done' : undefined, tone: full ? 'done' : undefined,
         blocked, locked: first(blocked),
         tip: `${def.blurb}${def.maxLevel > 1 ? `<br>Level ${level} of ${def.maxLevel}. Right-click to keep buying it automatically.` : ''}`,
