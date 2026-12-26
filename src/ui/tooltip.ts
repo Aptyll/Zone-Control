@@ -4,6 +4,8 @@ import { uiScale } from '../settings/uiScale';
 const GAP = 12;
 /** And to the mouse, for a card on the board. */
 const MOUSE_GAP = 18;
+
+type Box = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
 /** The first explanation waits this long, in ms, so a mouse on its way to somewhere else does not set one off. The next ones come at once. */
 const DELAY = 180;
 
@@ -82,16 +84,19 @@ export class Tooltip {
     }, home ? at.width / k : 0);
   }
 
-  /** A card below the mouse, for something on the board, or above it where it would cover `clear`. False if a button is being explained. */
-  onBoard(html: string, mouseX: number, mouseY: number, clear: Element): boolean {
+  /**
+   * A card about something on the board. It stands beside that, at the right or else at the left, and never on it. `of` is where
+   * it is on the screen. Without edges, the card stands below the mouse. It stays above `clear`. False if a button is being explained.
+   */
+  onBoard(html: string, mouse: { x: number; y: number }, of: Box | null, clear: Element): boolean {
     if (this.of) return false;
     const k = uiScale();
-    const x = mouseX / k + MOUSE_GAP;
-    const y = mouseY / k;
-    const r = clear.getBoundingClientRect(); // empty while it is hidden
+    const lid = clear.getBoundingClientRect(); // empty while it is hidden
     this.place(html, (w, h) => {
-      const covers = x + w > r.left / k && x < r.right / k && y + MOUSE_GAP + h > r.top / k && y < r.bottom / k;
-      return [x, covers ? y - h - GAP : y + MOUSE_GAP];
+      const right = Math.max(of ? of.right / k + GAP : 0, mouse.x / k + MOUSE_GAP);
+      const x = of && right + w + GAP > window.innerWidth / k ? Math.min(of.left / k - GAP, mouse.x / k - MOUSE_GAP) - w : right;
+      const y = of ? (of.top + of.bottom) / 2 / k - h / 2 : mouse.y / k + MOUSE_GAP;
+      return [x, x + w > lid.left / k && x < lid.right / k ? Math.min(y, lid.top / k - GAP - h) : y];
     });
     return true;
   }
@@ -112,6 +117,6 @@ export class Tooltip {
     const h = box.offsetHeight;
     const [x, y] = spot(w, h);
     box.style.left = `${Math.max(GAP, Math.min(window.innerWidth / k - w - GAP, x))}px`;
-    box.style.top = `${Math.min(window.innerHeight / k - h - GAP, y)}px`;
+    box.style.top = `${Math.max(GAP, Math.min(window.innerHeight / k - h - GAP, y))}px`;
   }
 }

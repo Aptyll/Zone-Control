@@ -37,8 +37,8 @@ export interface TutorialUiCallbacks {
   /** The step's own button, such as "Got it". */
   onButton(): void;
   onExit(): void;
-  /** The picture of what a lesson is about, this many HUD pixels high. */
-  draw(about: Subject, size: number): Element;
+  /** The picture of what a lesson is about. */
+  draw(about: Subject): Element;
 }
 
 /** What the last card leads to. */
@@ -72,9 +72,6 @@ export function lastCard(d: TutorialDirector, cb: LastCardCallbacks): EndCard {
     },
   };
 }
-
-/** How large the picture on the card is, in HUD pixels: at least as high as the card. */
-const FACE = 132;
 
 /** The card of a lesson, which hangs from the upper edge of the screen, and what lights up on the console. */
 export class TutorialUi {
@@ -131,7 +128,7 @@ export class TutorialUi {
     const active = d.phase === 'active';
     const nudge = d.nudge();
     // each part is only built anew when it says something else
-    this.fill(this.face, JSON.stringify(d.about()), () => this.face.replaceChildren(this.cb.draw(d.about()!, FACE)));
+    this.fill(this.face, JSON.stringify(d.about()), () => this.face.replaceChildren(this.cb.draw(d.about()!)));
     this.fill(this.text, `${d.index}|${active}|${nudge ?? (active ? d.prompt() : d.successText)}`, () => {
       this.text.innerHTML = renderTokens(nudge ?? (active ? d.prompt() : d.successText));
       this.text.classList.toggle('warn', !!nudge);
