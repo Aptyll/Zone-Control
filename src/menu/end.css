@@ -12,18 +12,14 @@
 #overlay.end-results::after { --away: 100%; }
 @keyframes endBar { from { transform: translateY(var(--from)); } }
 
-.end-word { position: absolute; left: 0; right: 0; top: 13cqh; display: flex; align-items: center; gap: 2.5cqw; transform-origin: 50% 0; transition: translate 0.45s var(--ease), scale 0.45s var(--ease); animation: fadeIn 0.5s 0.3s backwards; }
-.end-word::before, .end-word::after { content: ''; flex: 1; height: 3px; background: linear-gradient(90deg, transparent, var(--you)); transform-origin: right; animation: endLine 0.8s 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
-.end-word::after { background: linear-gradient(270deg, transparent, var(--you)); transform-origin: left; }
-.end-word h1 { margin: 0 -0.14em 0 0; font: 800 var(--word) / 1 var(--display); letter-spacing: 0.14em; color: #fff; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.6); }
-.end-why { position: absolute; left: 0; right: 0; top: calc(13cqh + var(--word) + 14px); margin: 0; text-align: center; font: 600 24px/1.2 var(--font); color: #dbe2ea; text-shadow: var(--legible); transition: translate 0.45s var(--ease); animation: fadeIn 0.5s 0.7s backwards; }
-#overlay.lost .end-word h1 { color: #b9c1cb; }
-#overlay.lost .end-word::before { background: linear-gradient(90deg, transparent, var(--line-strong)); }
-#overlay.lost .end-word::after { background: linear-gradient(270deg, transparent, var(--line-strong)); }
-@keyframes endLine { from { transform: scaleX(0); } }
+#overlay .word { --late: 0.3s; top: 13cqh; transition: translate 0.45s var(--ease), scale 0.45s var(--ease); }
+#overlay .word-why { top: calc(13cqh + var(--word) + 14px); transition: translate 0.45s var(--ease); animation: fadeIn 0.5s 0.5s backwards; }
+#overlay.lost .word h1 { color: #b9c1cb; }
+#overlay.lost .word::before { background: linear-gradient(90deg, transparent, var(--line-strong)); }
+#overlay.lost .word::after { background: linear-gradient(270deg, transparent, var(--line-strong)); }
 /* it makes room for the results */
-.end-results .end-word { --rise: calc(4cqh - 13cqh); translate: 0 var(--rise); scale: 0.66; }
-.end-results .end-why { translate: 0 calc(4cqh - 13cqh - 0.34 * var(--word) - 4px); }
+.end-results .word { --rise: calc(4cqh - 13cqh); translate: 0 var(--rise); scale: 0.66; }
+.end-results .word-why { translate: 0 calc(4cqh - 13cqh - 0.34 * var(--word) - 4px); }
 
 /* the results, on the lower edge of the screen. The steel around their parts is drawn by ui/steel.ts */
 .end-card {

@@ -63,11 +63,14 @@ The results can show twice in one match: when the player's team is out (`over: f
 
 ## The opening of a match
 
-`Intro` (`src/menu/intro.ts`). A match begins with the whole arena from above and everybody's name beside their corner. Then the camera goes down to the player's own bunker and the match screen fades in.
+`Intro` (`src/menu/intro.ts`). A match begins with the whole arena from above and everybody beside their corner. Then the camera goes down to the player's own bunker and the match screen fades in.
 
-- **It answers what a new player asks first**: where am I, who is with me, where are the others, and what do I have to do. The line in the middle says "Destroy every enemy bunker" until somebody has finished three matches; after that it names the mode and the opponents. The match screen itself does not repeat it.
-- **It is the loading screen.** The arena is there at once, and a line under the text grows while the models arrive. After 10 seconds a button offers to start with simple shapes.
-- **It never holds anybody up.** Any key or click ends it. By itself it takes 2 seconds, or 4.5 in the first matches, and 1.2 for the way down. Hotkeys count already on the way down.
+- **It answers what a new player asks first**: where am I, who is with me, where are the others, and what do I have to do. The big word names the mode, and the sentence below it says "Destroy every enemy bunker" until somebody has finished three matches; after that it names the opponents. The match screen itself does not repeat it.
+- **It is the first half of a pair.** A match ends with VICTORY across the window, a line to each side of it and "Every enemy bunker is destroyed" below, and with the player's soldiers on steel. It begins the same way: the word and the sentence are the same part (`src/menu/word.ts`), and every team is a plate of steel beside its bunkers with its soldiers in their colors and skins, the player's own a little larger. Until 2026-12-26 there were small names on black at the sides and a dark bar across the middle of the arena, where the watchtower stands.
+- On a plate, the players stand from left to right like their bunkers on the arena. Once they are there, all of them look to the middle of it. A person has their own picture beside their name; a computer player's picture is the soldier, who is there already.
+- The word has room above the arena and the plates beside it, so nothing covers the arena (`ROOM` in intro.ts). It comes a little closer while it shows.
+- **It is the loading screen.** The arena is there at once, and the lines beside the word grow while the models arrive. After 10 seconds a button offers to start with simple shapes.
+- **It never holds anybody up.** Any key or click ends it. By itself it takes 2.4 seconds, or 4.5 in the first matches, and 1.2 for the way down. Hotkeys count already on the way down.
 - A match against the computer waits for it. An online match waits only until everyone has loaded.
 - There is no fog while it shows, because where everybody starts is known anyway. The fog closes in softly at the end of the way down, and all first bunkers stay on the map ([arena.md](../visuals/arena.md#fog-of-war)).
 - With "Screen shake" off the camera does not travel: it is there at once.

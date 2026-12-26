@@ -12,25 +12,40 @@
 #hud.arriving > :is(#resources, #scoreboard, #mates) { --from: 0 -20px; animation-delay: 0.42s; }
 @keyframes hudIn { from { translate: var(--from); opacity: 0; } }
 
-.intro-title { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 13px 40px 17px; text-align: center; white-space: nowrap; animation: introRise 0.4s 0.15s backwards; }
-.intro-title::before { content: ''; position: absolute; z-index: -1; inset: 0 -110px; background: linear-gradient(90deg, transparent, rgba(5, 6, 9, 0.7) 28%, rgba(5, 6, 9, 0.7) 72%, transparent); }
-.intro-title p { margin: 0; font: 600 19px/1.2 var(--font); color: #b4bfcb; }
-.intro-title h2 { margin: 0; font: 700 40px/1.1 var(--font); color: #fff; }
-/* how much of the models has arrived: a thin line that grows from the middle along the lower edge */
-.intro-title i { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: #b4bfcb; transform: scaleX(0); opacity: 0; transition: transform 0.3s, opacity 0.3s; }
-#intro.loading .intro-title i { opacity: 1; }
-.intro-title .ghost-btn { position: absolute; left: 50%; top: calc(100% + 18px); transform: translateX(-50%); }
+#intro { --word: min(60px, 6cqw); }
+#intro .word { --late: 0.15s; top: 38px; }
+#intro .word-why { top: calc(38px + var(--word) + 12px); animation: fadeIn 0.5s 0.35s backwards; }
+/* how much of the models has arrived: the lines beside the word grow with it */
+#intro .word::before, #intro .word::after { scale: var(--share, 1) 1; transition: scale 0.3s; }
+/* in the middle of the arena */
+#intro > button { position: absolute; left: 50%; top: calc(50% + 63px); translate: -50% -50%; height: 48px; padding: 0 24px; filter: drop-shadow(var(--drop)); }
+#intro > button[hidden] { display: none; }
 
-.intro-team { position: absolute; transform: translateY(-50%); display: grid; gap: 10px; animation: introRise 0.4s 0.25s backwards; }
-.intro-team.own { animation-delay: 0.1s; }
-.intro-player { --edge: color-mix(in srgb, var(--team) 70%, #14171b); display: flex; align-items: center; gap: 10px; }
-.intro-team.left .intro-player { flex-direction: row-reverse; text-align: right; }
-.intro-player b { display: block; font: 700 20px/1.1 var(--font); color: var(--team); }
-.intro-player small { display: block; font: 500 16px/1.2 var(--font); color: var(--muted); }
-.intro-player small:empty { display: none; }
-.intro-team.own .intro-player b { font-size: 25px; }
-@keyframes introRise { from { opacity: 0; margin-top: 8px; } }
-
-@container hud (max-width: 1100px) {
-  .intro-title h2 { font-size: 32px; }
+/* everybody beside their corner, on plates of steel like the console (ui/steel.ts), each team from its side */
+.intro-team {
+  --from: -40px; --around: calc(var(--rim) + 2px);
+  position: absolute; width: calc(var(--wide) + 2 * var(--around)); padding: var(--around); animation: teamIn 0.45s 0.4s var(--ease) backwards;
 }
+.intro-team.left { left: calc(var(--beside) - var(--wide) - 2 * var(--around)); }
+.intro-team.right { --from: 40px; right: calc(var(--beside) - var(--wide) - 2 * var(--around)); }
+.intro-team.own { animation-delay: 0.2s; }
+@keyframes teamIn { from { opacity: 0; translate: var(--from) 0; } }
+.intro-team > .slab { height: var(--high); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); overflow: hidden; }
+/* the light of a studio behind them */
+.intro-team .within { background: radial-gradient(ellipse 62% 66% at 50% 26%, #58646f, #343c45 54%, #1a1f24); }
+.intro-player { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-items: end; }
+/* the names stand in front of both soldiers, and of those the player's own, or the first one */
+.intro-player > div { z-index: 1; position: absolute; left: 50%; top: 6px; translate: -50% 0; display: grid; mask: linear-gradient(90deg, transparent 2%, #000 20%, #000 80%, transparent 98%); }
+.intro-player + .intro-player:not(.me) > div, .intro-player:has(+ .me) > div { z-index: 0; }
+.intro-player canvas { grid-area: 1 / 1; }
+/* dark below the names, over the whole plate */
+.intro-player p { z-index: 2; position: relative; margin: 0; padding: 34px 6px 7px; display: flex; justify-content: center; align-items: center; gap: 7px; background: linear-gradient(transparent, rgba(11, 13, 16, 0.94) 62%); font: 600 var(--small)/16px var(--font); color: #a9b3bf; }
+.intro-player p > :last-child { min-width: 0; text-align: center; }
+.intro-team.own b { font-size: 24px; line-height: 25px; }
+.intro-team b.long { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; font-size: 16px; line-height: 17px; }
+.intro-player :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.intro-player b { font: 700 20px/22px var(--font); color: var(--ink); }
+.intro-player small { font: inherit; }
+.intro-player small:empty { display: none; }
+/* a window that is almost as high as wide */
+.intro-team.cramped p > :not(:last-child) { display: none; }

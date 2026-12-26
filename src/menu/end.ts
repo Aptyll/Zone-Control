@@ -16,6 +16,7 @@ import { icon } from '../ui/icons';
 import { Living } from '../ui/living';
 import { Steel } from '../ui/steel';
 import { standings } from './standings';
+import { WORD_HTML } from './word';
 
 const SECONDS = {
   /** How long the place where it was decided has the window for itself. */
@@ -120,8 +121,8 @@ export class EndScreen {
   /** How much more of the window is covered from below than from above, in pixels, so that the place stands in the middle of the rest. */
   covered(): number {
     if (this.phase !== 'results') return 0;
-    const [word, card] = ['.end-why', '.end-heroes'].map((s) => this.el.querySelector(s)!.getBoundingClientRect());
-    return Math.max(0, window.innerHeight - card.top - word.bottom);
+    const [why, card] = ['.word-why', '.end-heroes'].map((s) => this.el.querySelector(s)!.getBoundingClientRect());
+    return Math.max(0, window.innerHeight - card.top - why.bottom);
   }
 
   /** The HUD has another size now. */
@@ -202,12 +203,12 @@ export class EndScreen {
 
   /** The word stays where it is from the finale to the results, and only gets smaller. */
   private open(phase: 'finale' | 'results', won: boolean, title: string, why: string): void {
-    if (this.phase === 'off') this.el.innerHTML = '<div class="end-word"><h1></h1></div><p class="end-why"></p>';
+    if (this.phase === 'off') this.el.innerHTML = WORD_HTML;
     this.phase = phase;
     this.seconds = 0;
     this.el.className = `screen end-${phase}${won ? '' : ' lost'}`;
     this.el.querySelector('h1')!.textContent = title;
-    this.el.querySelector('.end-why')!.innerHTML = why;
+    this.el.querySelector('.word-why')!.innerHTML = why;
   }
 
   private finale(won: boolean, why: string): void {
