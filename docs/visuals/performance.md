@@ -124,6 +124,19 @@ So the heaviest fight was over the 4 ms budget, on this cloud computer. That spe
 - **No way out any more:** `FRONT.lookEvery` 8 instead of 5. It would save only another 3%, and in small fights soldiers would turn back nearly three times as often.
 - **If real computers turn out too slow in big fights:** more than half of all steps still belong to searches that find nothing (`FRONT.waitEvery`, `FRONT.detour`). No single function stands out any more. The search also makes two thirds of the garbage in this scene (1.2 MB per tick, before the front row 0.4 MB).
 
+**2026-12-26, after 110 merges to the look, the fog and the HUD** (PR 222 to 335) [Measured, same scene, in Chromium, drawing switched off]:
+
+| | 2026-12-25 (PR 221) | 2026-12-26, before | after |
+| --- | --- | --- | --- |
+| Script and page layout per frame, nothing selected | 5.3 to 6.2 ms | 11.8 ms | 6.0 ms |
+| The same with the whole army selected | 5.2 to 6.5 ms | 13.6 ms | 6.7 ms |
+| Simulation, average per tick (Node) | 3.6 ms | 3.5 ms, the same fights | unchanged |
+| Draw calls, triangles | 36 to 43, 1.8 to 3.4 million | 38 to 45, the same | unchanged |
+
+The cause was CSS. Twelve rules began with `#hud:has(...)`. With even one of them, every number that changes anywhere in the HUD makes the browser work out the style of all of it again (2 to 6 ms), several times per frame. **Never ask with `:has()` what is inside `#hud`.** What is open is a class name on `#hud` instead, kept by `src/ui/shows.ts`, and `tests/shows.test.ts` guards it. In a profile this shows up as slow `getBoundingClientRect` or `ctx.font`, which only have to wait for it.
+
+**First look at a real laptop** (2026-12-26: Intel Iris Xe, 8 threads, on battery, the Claude app's hidden browser pane, 1280 x 960 pixels, High) [Measured, but not a frame rate]: a frozen frame of the heavy scene took 28 to 50 ms until the graphics chip was done, and at other moments the same frame took twice as long, so the numbers only compare within one run. Leaving out one layer at a time, the soldiers and Howitzers with their shadows were nearly all of it. The floor, the fog and the effects cost little. With a tenth of the pixels it still took 28 instead of 47 ms, so triangles count at least as much as pixels. A hidden pane is only given 1 or 2 frames per second, so `?bench` says nothing there: the pane has to be in view, and the charger in.
+
 Draw calls are over the target of 30 but well under the limit, and profiles show that submitting them is a small part of the frame, so they are not the next thing to cut. What costs script time in the slowest frames varies a lot between runs here.
 
 If a measured slice exceeds its budget, fix that slice or renegotiate the table in a PR. Do not quietly borrow from the headroom.

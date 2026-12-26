@@ -62,7 +62,7 @@
 #groups { position: absolute; left: var(--block); bottom: var(--shelf); width: var(--wide); height: var(--ledge); display: grid; grid-template-columns: repeat(5, min(var(--slim), var(--wide) / 5)) minmax(0, 1fr); pointer-events: none !important; }
 #groups > * { grid-row: 1; }
 #groups > .after { grid-column-end: -1 !important; }
-#hud:not(:has(#hint:not(.hidden), #modebar:not(.hidden))) > #groups > .after { display: none; }
+#hud#hud:not(.has-ask) > #groups > .after { display: none; }
 .tab.group { --open: var(--half); height: 100%; width: auto; padding-left: 27px; }
 .tab.group .ico { display: block; margin: 6px -1px 0 0; }
 .tab.group .icon { width: 18px; height: 18px; }
