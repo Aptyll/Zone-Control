@@ -92,6 +92,8 @@ const SCENES = {
   // one lane per weapon, top to bottom: Trooper, Raider, Brute, Sniper, turret. t picks the moment
   weapons: `g.noFog=true; alone(); w.structures.forEach(s=>{ s.x=-60; }); [0,1,2,3].forEach((k,r)=>{ const y=88+r*6; for(let c=0;c<3;c++){ const a=w.spawnUnit(0,k,64-c*1.8,y+(c%2?.9:-.9)); a.facing=0; const b=w.spawnUnit(1,k,73.5+c*1.8,y+(c%2?.9:-.9)); b.facing=3.14; a.hp=b.hp=99999; } }); build(0,4,63,113); w.spawnUnit(1,5,74,113).hp=99999;
     run(+(t||24)); look(69,97,40);`,
+  // FRAMES=60: two groups of Snipers far apart shoot across the board
+  snipers: `alone(); const a=army(0,9,[3],88,100,0), b=army(1,14,[0,2,1,0],101,100,3.14); a.forEach(i=>{w.units[i].hold=true; w.units[i].hp=9e4;}); b.forEach(i=>{w.units[i].hold=true; w.units[i].hp=9e4;}); run(+(t||40)); look(95,99,30);`,
   // Raiders and Brutes at an enemy bunker, and a deployed Howitzer behind them
   siegebunker: `const b1=bunker(1,3,3); alone(); const a=army(0,16,[1,2,0,3],87.5,99,-1.57); a.forEach(i=>w.units[i].hp=9e4); go(0,a,87.5,92); const h=w.spawnUnit(0,4,87.5,119); h.siege=h.siegeGoal=h.pSiege=1; h.facing=h.turret=-1.57; run(+(t||80)); look(87.5,100,20);`,
   // t: frames after the blast (30 a second)
