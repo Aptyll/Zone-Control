@@ -8,11 +8,12 @@
 
 /* the match as a line, with a mark for every nuke and every bunker that fell */
 .replay-top { height: var(--ledge); padding: 4px 22px; }
-.replay-line { position: relative; height: 24px; cursor: pointer; touch-action: none; }
+.replay-line { position: relative; height: 24px; touch-action: none; }
 .replay-line::before, .replay-done { content: ''; position: absolute; left: 0; right: 0; top: 10px; height: 4px; background: var(--seam); }
 .replay-done { right: auto; width: var(--done); background: #c6cfda; }
 .replay-handle { position: absolute; left: var(--at); top: 3px; width: 6px; height: 18px; margin-left: -3px; background: #eef2f6; box-shadow: 0 0 0 2px var(--seam); pointer-events: none; }
-.replay-line button { position: absolute; top: 2px; width: 20px; height: 20px; margin-left: -10px; padding: 0; border: 0; background: #1d2125; cursor: pointer; display: grid; place-items: center; }
+.replay-line:hover > .replay-handle { box-shadow: 0 0 0 2px var(--seam), 0 0 0 5px #ffffff30; }
+.replay-line button { position: absolute; top: 2px; width: 20px; height: 20px; margin-left: -10px; padding: 0; border: 0; background: #1d2125; display: grid; place-items: center; }
 .replay-line button:is(:hover, :focus-visible) { z-index: 1; background: var(--key-hover); scale: 1.25; }
 .replay-line button :is(i, svg) { display: block; width: 16px; height: 16px; }
 .replay-line button i { color: var(--warn); }
@@ -34,7 +35,7 @@
 /* like the scoreboard on the other side: straight on the battlefield, no panel */
 #replay-table { position: absolute; left: 10px; top: 8px; font: 700 16px/1 var(--font); font-variant-numeric: tabular-nums; }
 #replay-table table { border-spacing: 0; }
-#replay-table tr { cursor: pointer; color: var(--c, var(--text)); text-shadow: var(--legible); }
+#replay-table tr { color: var(--c, var(--text)); text-shadow: var(--legible); }
 #replay-table :is(td, th) { height: 21px; min-width: 25px; padding: 0 2px; text-align: center; }
 #replay-table .gap { padding-left: 12px; }
 #replay-table [data-col='minerals'] { min-width: 52px; }

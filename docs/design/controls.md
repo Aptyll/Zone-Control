@@ -35,7 +35,7 @@ What the mouse touches is decided in one place, `src/input/pick.ts`, for selecti
 
 - **The picture counts, not the feet.** Our camera is tilted, so a soldier's head is well above the spot it stands on, and a click there used to miss. A body now reaches from its boots to its health bar, and a building from its front wall to its roof. Each renderer says how high things reach (`unitRise`, `roofRise`).
 - **It lights up before you click.** `Game.pointed` is what the next click would hit: a thin ring in green for something to select, in red for an enemy. The mouse turns into a crosshair as well once somebody is selected who can attack it. Soldiers in a box light up while it is drawn. The same code picks both, so the mark never lies.
-- **The mouse says what a click does.** Green arrowheads send someone there, a red crosshair attacks. They are the same shapes as the marks an order leaves (`orderCursor`).
+- **The mouse says what a click does.** Green arrowheads send someone there, a red crosshair attacks. They are the same shapes as the marks an order leaves (`strokeOrder`). At an edge of the screen the arrow points where the camera goes. How it looks: [hud.md](../visuals/hud.md#the-mouse-pointer).
 - **A press selects**, not the release, which is about a tenth of a second sooner. With Shift it waits for the release, because it may be the start of a box.
 - **Nothing is lost by accident.** A click or a box on bare ground keeps the selection, as in StarCraft II (from memory, no written source found). New players click twice after A, and the second click used to drop their army.
 - Shift + click adds or takes away. Double-click or Ctrl + click (Cmd on a Mac) takes everyone of that type in view, with Shift as well it adds them.

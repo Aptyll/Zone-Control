@@ -20,8 +20,6 @@ export const FEEDBACK = {
   corner: 0.24,
   /** The mark on what the mouse points at, next to that of something selected. */
   pointed: { alpha: 0.75, line: 0.75 },
-  /** The mouse while an order waits for its target, in CSS pixels. Browsers refuse more than 32. */
-  cursor: { size: 32, radius: 10.5, linePx: 2 },
   marker: { seconds: 0.65, radius: 1.25, minPx: 13, linePx: 2.2, /** Its size on the minimap. */ mapPx: 8 },
   /**
    * Numbers that rise where minerals were earned: `soldier` for each kill of the player's, `nuke` for all soldiers one
@@ -101,29 +99,40 @@ export function strokeMark(ctx: CanvasRenderingContext2D, width: number, { kind,
   ctx.globalAlpha = before;
 }
 
-/** A move is a ring with four arrowheads around the spot; an attack is a crosshair. `out` is how far the outer parts stand off. */
-function traceOrder(ctx: CanvasRenderingContext2D, kind: OrderKind, x: number, y: number, r: number, out: number): void {
-  if (kind === 'attack') {
-    for (let q = 0; q < 4; q++) {
-      const a = (q * Math.PI) / 2;
-      ctx.moveTo(x + Math.cos(a + 0.35) * out, y + Math.sin(a + 0.35) * out);
-      ctx.arc(x, y, out, a + 0.35, a + Math.PI / 2 - 0.35);
-      ctx.moveTo(x + Math.cos(a) * out * 1.25, y + Math.sin(a) * out * 1.25);
-      ctx.lineTo(x + Math.cos(a) * out * 0.6, y + Math.sin(a) * out * 0.6);
-    }
-  } else {
-    const ring = r * 0.42;
-    ctx.moveTo(x + ring, y);
-    ctx.arc(x, y, ring, 0, Math.PI * 2);
-    const w = r * 0.3;
-    for (let q = 0; q < 4; q++) {
-      const a = (q * Math.PI) / 2;
-      const c = Math.cos(a), s = Math.sin(a);
-      ctx.moveTo(x + c * (out + w) - s * w, y + s * (out + w) + c * w);
+/** The sign of an order, as a path. `more` makes every line longer by this much at its ends. */
+function traceOrder(ctx: CanvasRenderingContext2D, kind: OrderKind, x: number, y: number, r: number, out: number, more: number): void {
+  const ring = r * 0.42, wing = r * 0.33 + more * Math.SQRT1_2, gap = 0.35 - more / out;
+  ctx.beginPath();
+  if (kind === 'go') ctx.arc(x, y, ring, 0, Math.PI * 2);
+  for (let q = 0; q < 4; q++) {
+    const a = (q * Math.PI) / 2;
+    const c = Math.cos(a), s = Math.sin(a);
+    if (kind === 'attack') {
+      ctx.moveTo(x + Math.cos(a + gap) * out, y + Math.sin(a + gap) * out);
+      ctx.arc(x, y, out, a + gap, a + Math.PI / 2 - gap);
+      ctx.moveTo(x + c * (out * 1.3 + more), y + s * (out * 1.3 + more));
+      ctx.lineTo(x + c * (out * 0.55 - more), y + s * (out * 0.55 - more));
+    } else {
+      ctx.moveTo(x + c * (out + wing) - s * wing, y + s * (out + wing) + c * wing);
       ctx.lineTo(x + c * out, y + s * out);
-      ctx.lineTo(x + c * (out + w) + s * w, y + s * (out + w) - c * w);
+      ctx.lineTo(x + c * (out + wing) + s * wing, y + s * (out + wing) - c * wing);
     }
   }
+}
+
+/** The sign of an order: a move is a ring with four arrowheads around the spot, an attack is a crosshair. `out` is how far the outer parts stand off. */
+export function strokeOrder(ctx: CanvasRenderingContext2D, kind: OrderKind, x: number, y: number, r: number, out: number, width: number, outline = FEEDBACK.outline): void {
+  const edge = 1.3;
+  ctx.lineCap = 'butt';
+  ctx.lineJoin = 'miter';
+  traceOrder(ctx, kind, x, y, r, out, edge);
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = width + 2 * edge;
+  ctx.stroke();
+  traceOrder(ctx, kind, x, y, r, out, 0);
+  ctx.strokeStyle = FEEDBACK[kind];
+  ctx.lineWidth = width;
+  ctx.stroke();
 }
 
 /** Where an order landed: its mark closes in on the spot. */
@@ -134,38 +143,8 @@ export function drawMarker(ctx: CanvasRenderingContext2D, cam: Pick<Camera, 'sx'
   const r = Math.max(minPx, Math.max(M.radius, m.size + FEEDBACK.unitGap) * cam.zoom);
   ctx.save();
   ctx.globalAlpha = k < 0.6 ? 1 : (1 - k) / 0.4;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  traceOrder(ctx, m.kind, cam.sx(m.at.x), cam.sy(m.at.y), r, r * (1.7 - 0.7 * close));
-  outlined(ctx, FEEDBACK[m.kind], M.linePx);
+  strokeOrder(ctx, m.kind, cam.sx(m.at.x), cam.sy(m.at.y), r, r * (1.7 - 0.7 * close), M.linePx);
   ctx.restore();
-}
-
-const cursors = new Map<OrderKind, [plain: string, sharp: string]>();
-
-/** The same mark as a mouse pointer, as values for CSS: one every browser knows, then one that is sharp on dense screens. */
-export function orderCursor(kind: OrderKind): readonly string[] {
-  let css = cursors.get(kind);
-  if (!css) {
-    const { size, radius, linePx } = FEEDBACK.cursor;
-    const image = (scale: number): string => {
-      const c = document.createElement('canvas');
-      c.width = c.height = size * scale;
-      const ctx = c.getContext('2d')!;
-      ctx.scale(scale, scale);
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      traceOrder(ctx, kind, size / 2, size / 2, radius, radius);
-      outlined(ctx, FEEDBACK[kind], linePx);
-      return `url(${c.toDataURL()})`;
-    };
-    const spot = `${size / 2} ${size / 2}, crosshair`;
-    css = [`${image(1)} ${spot}`, `image-set(${image(1)} 1x, ${image(2)} 2x) ${spot}`];
-    cursors.set(kind, css);
-  }
-  return css;
 }
 
 /** Three arrowheads climbing off a building that was just improved. `yScale` undoes the board's tilt so they stand upright. */

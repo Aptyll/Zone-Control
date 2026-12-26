@@ -18,11 +18,13 @@ import { deviceProblem, showDeviceNotes } from './ui/deviceNotes';
 import { Hud } from './ui/hud';
 import { LoadingScreen } from './ui/loading';
 import { PerfPanel } from './ui/perfPanel';
+import { startPointer } from './ui/pointer';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const minimap = document.getElementById('minimap') as HTMLCanvasElement;
 const params = new URLSearchParams(location.search);
 const loading = new LoadingScreen();
+startPointer();
 let game: Game | null = null;
 watchErrors(() => (game ? { renderer: game.view.name, mode: game.options.mode, playing: game.playing, matchSeconds: Math.round(game.world.time) } : { starting: true }));
 

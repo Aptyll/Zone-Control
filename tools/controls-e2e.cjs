@@ -627,15 +627,21 @@ const PARTS = {
     await go(100, 100);
     await page.mouse.move(700, 300); p = await under(700, 300);
     await page.mouse.down({ button: 'middle' }); await page.mouse.move(560, 200, { steps: 6 });
-    s = await page.evaluate(() => document.getElementById('game').style.cursor);
+    // what the browser would show in the place of our pointer says which one it is
+    const pointer = () => page.evaluate(() => getComputedStyle(document.getElementById('game')).cursor.split(', ').pop());
+    s = await pointer();
     check('the middle button holds the ground', far(p, await under(560, 200)) < 0.01 && s === 'grabbing', [p, await under(560, 200), s]);
     await page.mouse.up({ button: 'middle' }); p = await st(); await page.mouse.move(700, 300); await page.waitForTimeout(60); s = await st();
-    check('until it is let go', s.x === p.x && s.y === p.y && await page.evaluate(() => getComputedStyle(document.getElementById('game')).cursor === 'default'), s);
+    check('until it is let go', s.x === p.x && s.y === p.y && await pointer() === 'default', s);
 
     await go(100, 100); await page.waitForTimeout(100); p = await st();
+    const shown = () => page.evaluate(() => getComputedStyle(document.documentElement).cursor);
+    const usual = await shown();
     await page.mouse.move(640, 2); await page.waitForTimeout(300); s = await st();
     check('the top edge scrolls up', s.y < p.y - 5 && s.x === p.x, [p.y, s.y]);
-    await page.mouse.move(640, -20);
+    const up = await shown(); await page.mouse.move(1278, 2); await page.waitForTimeout(60); const upRight = await shown(); await page.mouse.move(...mid); await page.waitForTimeout(60);
+    check('there the mouse pointer shows where the camera goes', new Set([usual, up, upRight]).size === 3 && await shown() === usual, [usual, up, upRight].map((c) => c.length));
+    await go(100, 100); await page.mouse.move(640, 2); await page.waitForTimeout(60); await page.mouse.move(640, -20);
     p = await st(); await page.waitForTimeout(1100); s = await st(); await page.waitForTimeout(200); const t = await st();
     check('leaving the window there rolls on a little, then stops', p.y - s.y > 8 && p.y - s.y < 60 && t.y === s.y, [p.y, s.y, t.y]);
     await page.mouse.move(...mid);

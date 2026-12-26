@@ -51,6 +51,11 @@ describe('style files', () => {
     for (const f of ['bought', 'buttons', 'chat', 'news', 'scoreboard', 'selection', 'tabs'].map((n) => `src/ui/${n}.css`).concat('src/team/team.css', 'src/replay/replay.css')) expect(oddSizes(readFileSync(f, 'utf8')), f).toEqual([]);
   });
 
+  it('of the game leave the mouse pointer to ui/pointer.ts', () => {
+    const own = files('src').filter((f) => !f.startsWith('src/landing/')).flatMap((f) => readFileSync(f, 'utf8').match(/cursor: [^;]+/g) ?? []);
+    expect(own.filter((rule) => !/^cursor: (inherit|var\(--(pointer|pull), \w+\))$/.test(rule))).toEqual([]);
+  });
+
   it('finds a class name that two files use', () => {
     expect(fights({ 'a.css': '.row { color: red; }', 'b.css': '.row b { color: blue; }' })).toEqual(['row: a.css, b.css']);
     expect(fights({ 'a.css': '.row:hover { color: red; }', 'b.css': '@container hud (width > 9px) { table.row { color: blue; } }' })).toEqual(['row: a.css, b.css']);

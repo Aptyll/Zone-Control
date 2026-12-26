@@ -82,7 +82,7 @@
 #low kbd { margin-right: 2px; }
 #hint { padding-right: 44px; }
 #hint button { pointer-events: auto; }
-#hint-close { position: absolute; right: 8px; top: calc(50% - 14px); display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
+#hint-close { position: absolute; right: 8px; top: calc(50% - 14px); display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: var(--muted); }
 #hint-close:hover { color: #fff; }
 #hint-off { visibility: hidden; position: absolute; right: 0; bottom: 100%; padding: 4px 10px 5px; font-size: var(--small); color: var(--muted); background: #1a1e22; transition: visibility 0s 0.6s; }
 #hint-close:hover + #hint-off, #hint-off:is(:hover, :focus-visible) { visibility: visible; transition-delay: 0s; }

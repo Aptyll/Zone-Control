@@ -49,7 +49,7 @@ body.tut-active #scoreboard { display: none; }
 .tut-chapter.done { color: var(--tut-success); }
 .tut-spacer { flex: 1; }
 .tut-link {
-  background: none; border: 0; padding: 2px 4px; cursor: pointer; color: var(--tut-muted);
+  background: none; border: 0; padding: 2px 4px; color: var(--tut-muted);
   font: 600 13px var(--tut-font); text-decoration: underline; text-underline-offset: 3px;
 }
 .tut-link:hover { color: var(--tut-text); }
@@ -84,7 +84,6 @@ kbd.tut-key {
 .tut-mouse svg .hot { fill: var(--tut-go); }
 
 /* HUD elements a step points at. */
-.tut-card [data-action] { cursor: pointer; }
 .tut-card [data-action]:hover { background: var(--key-hover); }
 .tut-glow { animation: tutGlow 1.1s ease-in-out infinite; position: relative; z-index: 2; }
 /* a slab says it with its inlaid line */

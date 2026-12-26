@@ -18,7 +18,6 @@
 .chat-line.note { color: #aeb8c2; }
 .chat-line.muted .chat-text { opacity: 0.35; }
 .chat-name { margin-right: 7px; font-weight: 700; }
-#chat.open .chat-name[data-tip] { cursor: pointer; }
 #chat.open .chat-name[data-tip]:hover { text-decoration: underline; }
 /* everybody reads it, not only the partner */
 .chat-all { margin-right: 7px; padding: 0 5px; background: rgba(4, 5, 7, 0.6); color: #c6cfda; font-size: var(--small); line-height: 16px; text-shadow: none; vertical-align: 1px; display: inline-block; }
