@@ -92,7 +92,7 @@ class Square {
       } else if (sign) face.append(steelSign(sign, SIGN, states.danger));
     }
     wait.style.setProperty('--left', `${c.wait ?? 0}turn`);
-    wait.style.setProperty('--saved', String(states.poor ? Math.floor(saved * 50) / 50 : 0));
+    face.style.setProperty('--saved', String(states.poor ? Math.floor(saved * 38) / 38 : 1));
     markup(key, keyOf(c));
     markup(corner, `${c.auto?.on ? icon('repeat') : ''}${c.level || ''}`);
     text(name, c.label);

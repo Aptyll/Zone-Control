@@ -52,7 +52,12 @@ What makes them look good at 148 pixels, from many tries:
 - **No brown.** Exhausts and tires are brown up close, which looks rusty, so they turn gray (`FINISH`, and `howitzer()`).
 - **The face stands in the upper half**, because the name covers the lower quarter.
 
-Buildings get the same treatment, with the same lamps and the same two squares: `npx tsx tools/building-shapes.ts /tmp/shapes` writes the shapes that the game builds in `src/render/three/arena/`, and `python portrait.py` in `art/forge/buildings` renders them to `public/forge/buildings/portraits/`, as squares. All seven take about three minutes. The symbol on a bunker's roof is left out, because it depends on the tile. The seventh is the nuke: its warhead is modeled in `warhead.py` with the parts of the soldiers' kit, because on the board it is only seen for a moment and from afar.
+**Buildings get the same treatment**: `npx tsx tools/building-shapes.ts /tmp/shapes` writes the shapes that the game builds in `src/render/three/arena/`, and `python portrait.py [name ...] --spp 40` in `art/forge/buildings` renders them to `public/forge/buildings/portraits/`, in the same two parts but as squares. Six take about four minutes on four cores, two at a time in three processes. The symbol on a bunker's roof is left out, because it depends on the tile.
+
+- **The same worn steel** (`worn`): bare metal along the corners and in a few scratches, darker hollows, soft spots. Until 2026-12-26 they had one clean material and looked like models of buildings beside soldiers who had been in a war. The engraving of the armor was tried and left out: on a roof its seams look like paving stones, and the shapes of a building have their own.
+- **Light from the upper left** (`STAND`), as on the board, so there is a bright side, a front in half light and a dark side with a cool edge. The brightest edge used to be on the right. A second lamp is only there for what a painted roof mirrors, or it would be one flat color.
+- **They stand on something**: a floor that only shows its shadow, which runs out before the edge of the picture (`grounded`). `filledPart` in `src/ui/portraits.ts` leaves it out when a picture has to fill a place.
+- **The nuke** has a model of its own, `warhead.py`, made with the parts of the soldiers' kit, because on the board it is only seen for a moment and from afar. It keeps the lamps of a vehicle (`WHOLE`): it is in the air.
 
 Every skin of the collection has such a picture, too: [skins.md](skins.md#portraits).
 

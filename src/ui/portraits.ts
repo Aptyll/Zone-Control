@@ -91,7 +91,7 @@ function paintSign(g: CanvasRenderingContext2D, ring: number, x: number, y: numb
 
 type Part = [x: number, y: number, w: number, h: number];
 const parts = new WeakMap<HTMLCanvasElement, Part>();
-/** The part of a painted picture that is not empty. */
+/** The part of a painted picture that is not empty, without the shadow of a building. */
 function filledPart(src: HTMLCanvasElement): Part {
   let part = parts.get(src);
   if (part) return part;
@@ -100,7 +100,9 @@ function filledPart(src: HTMLCanvasElement): Part {
   let [x0, y0, x1, y1] = [w, h, 0, 0];
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      if (data[4 * (y * w + x) + 3] < 24) continue; // a shadow that runs out
+      const i = 4 * (y * w + x);
+      const alpha = data[i + 3];
+      if (alpha < 24 || (alpha < 250 && Math.max(data[i], data[i + 1], data[i + 2]) < 12)) continue; // only a shadow is black and clear at once
       [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x + 1), Math.max(y1, y + 1)];
     }
   }
@@ -123,8 +125,9 @@ export function picture(name: PictureName, color: string, size: number, { ring =
   const c = document.createElement('canvas');
   c.width = Math.round(size * wide * sharpness());
   c.height = Math.round(size * sharpness());
-  c.style.width = `${size * wide}px`;
-  c.style.height = `${size}px`;
+  // so that none of its pixels is spread over two
+  c.style.width = `${c.width / sharpness()}px`;
+  c.style.height = `${c.height / sharpness()}px`;
   const draw = (src: HTMLCanvasElement) => {
     const g = c.getContext('2d')!;
     g.imageSmoothingQuality = 'high';
