@@ -28,6 +28,8 @@ export const ARENA = {
     seam: 0.13,
     /** Lightness spread between neighbouring tiles of a ring. */
     variation: 0.1,
+    /** Every tile catches the lamp a little more on the side toward it: so much brighter there, and so much darker at the far side. It makes each tile a plate of its own. */
+    fall: 0.24,
     /** The machined edge of a tile: how wide, how much brighter where it faces the lamp and how much darker where it turns away. */
     chamfer: { width: 0.3, lit: 1.05, shade: 0.5 },
     /** Lines and symbols are cut into the tile: how far the shadow of the cut reaches, how dark it is, and up to how many world units per pixel it is drawn. */
@@ -50,7 +52,7 @@ export const ARENA = {
      * where it has to be as dark as the ground: otherwise its foot is a hard line right behind the console.
      */
     slab: { lip: 0.34, lit: 5, shade: 1.7, side: 2.6, wall: [0.95, 0.03] },
-    /** The dark ground around the board: how bright right beside it, and after how many world units it has mostly faded to black. Nothing stands on it. */
+    /** The dark ground around the board: how bright right beside it, and after how many world units it has mostly faded to black. `shadow` is how far the shade of the slab reaches onto it. Nothing stands on it. */
     around: { near: 0.8, fades: 24, shadow: 3.2 },
     bay: '#10161e',
     bayLine: 0.35,
@@ -124,7 +126,7 @@ export const ARENA = {
    * waves, `sway` how far they push it, `thin` how much is left where it is thinnest, `sheets` the heights of its layers.
    * `order` puts it under the fog of war.
    */
-  mist: { color: '#8393ad', alpha: 0.1, inward: 1.5, outward: 0.8, corner: 1.6, swell: 9, sway: 0.7, thin: 0.55, sheets: [0.25, 0.8, 1.35], order: 4.7 },
+  mist: { color: '#7d8dab', alpha: 0.075, inward: 1.0, outward: 0.6, corner: 1.6, swell: 9, sway: 0.7, thin: 0.55, sheets: [0.25, 0.8, 1.35], order: 4.7 },
 
   crystal: { glow: 0.26, body: 0.7 },
   /** Darkness over what was seen before and over what was never seen. Never black: the tile symbols have to stay readable everywhere. */

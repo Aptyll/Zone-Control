@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONTROLS, MAP } from '../src/config';
 import { wheelNotches } from '../src/input/wheel';
-import { Camera } from '../src/render/camera';
+import { Camera, cornerView } from '../src/render/camera';
 
 function make(ky: number): Camera {
   const c = new Camera();
@@ -139,5 +139,25 @@ describe('wheel', () => {
   it('never jumps far in one event', () => {
     expect(n(-5000)).toBe(3);
     expect(n(0)).toBeCloseTo(0);
+  });
+});
+
+describe('the first view of a match', () => {
+  const view = (home: number, half: number) => cornerView(home, half, 6, 6, 8);
+
+  it('is the same for both partners and mirrored between corners', () => {
+    expect(view(12.5, 45)).toBe(39);
+    expect(view(37.5, 45)).toBe(39);
+    expect(view(162.5, 45)).toBe(MAP.size - 39);
+    expect(view(187.5, 45)).toBe(MAP.size - 39);
+  });
+
+  it('keeps the first bunker inside a small window', () => {
+    for (const home of [12.5, 37.5, 162.5, 187.5]) expect(Math.abs(view(home, 15) - home)).toBeLessThanOrEqual(7);
+  });
+
+  it('stops at the middle of the board in a very wide window', () => {
+    expect(view(37.5, 200)).toBe(MAP.size / 2);
+    expect(view(162.5, 200)).toBe(MAP.size / 2);
   });
 });
