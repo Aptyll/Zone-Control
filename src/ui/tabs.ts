@@ -36,14 +36,16 @@ interface Look {
   /** If it is another than usual: a single one has no plural. */
   name?: string;
   count?: string;
-  /** Not with them yet: a bunker under construction, or soldiers that came after the player selected the others. */
+  /** At the other end: a bunker under construction. */
   more?: string;
+  /** The same place says how many there are, while only some of them are selected. */
+  of?: number;
   /** One line for all of them, or one for each. */
   lines?: Share[];
   mood?: 'idle' | 'fight' | 'alarm' | 'none';
   /** Why it has that mood. */
   why?: string;
-  /** What `more` is. */
+  /** What stands at the other end. */
   note?: string;
 }
 
@@ -117,9 +119,10 @@ export class GroupTabs {
   }
 
   private fill(e: HTMLElement, look: Look, key: string, on: boolean, tip: string): void {
-    const { count = '', more = '', lines = [], mood = '', why = '' } = look;
+    const { count = '', of, more = of ? `of ${of}` : '', lines = [], mood = '', why = '' } = look;
     e.classList.toggle('on', on);
     e.classList.toggle('long', count.length > 2); // in the smallest windows it needs the room of the sign
+    e.classList.toggle('part', !!of);
     if (e.dataset.mood !== mood) e.dataset.mood = mood;
     text(e.firstElementChild, key);
     text(e.querySelector('b'), count);
@@ -215,7 +218,7 @@ export class GroupTabs {
       const hit = all === howitzers ? this.calls(all) : this.losses.get('army')!.look(w.time, all.length, ...this.fire(all));
       const hp = all.reduce((n, u) => n + u.hp, 0) / all.reduce((n, u) => n + w.maxHp(u.owner, u.type, u.elite), 0);
       return {
-        count: String(chosen || all.length), more: others ? `+${others}` : '', note: others ? withKeys(`${others} more ${others === 1 ? 'is' : 'are'} not selected. Press {${id}} again for all`) : '',
+        count: String(chosen || all.length), of: others && chosen + others, note: others ? withKeys(`${others} more ${others === 1 ? 'is' : 'are'} not selected. Press {${id}} again for all`) : '',
         lines: health(hp), mood: hit ? 'fight' : all.length ? undefined : 'none', why: hit ? (id === 'howitzers' ? UNSEEN : FALLING) : '',
       };
     });

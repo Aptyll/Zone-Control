@@ -9,7 +9,7 @@ import { repaint, sheet } from './portraits';
 export const SCARS = {
   /** The share of health, on average, at which those in a picture get their first mark, and at which they have all of them. */
   first: 0.95,
-  all: 0.3,
+  all: 0.12,
   /** The way from none to all of them in so many steps, because a picture is painted anew for each, in a millisecond or two. */
   steps: 16,
   /** Seconds between two steps. Somebody who was just selected shows their marks at once. */
@@ -46,12 +46,12 @@ function marks(file: string): Promise<ImageData> {
 }
 
 let easel: HTMLCanvasElement | undefined;
-/** The clean picture with its marks on it, good until the next one is painted. */
-function paintOver(clean: HTMLCanvasElement, { data: over, width: wide }: ImageData, hurt: number): HTMLCanvasElement {
+/** The clean picture with its marks on it, this `clear`, good until the next one is painted. */
+function paintOver(clean: HTMLCanvasElement, { data: over, width: wide }: ImageData, hurt: number, clear: number): HTMLCanvasElement {
   const { width, height } = clean;
   const look = clean.getContext('2d')!.getImageData(0, 0, width, height);
   const { data } = look;
-  const strength = Array.from({ length: 256 }, (_, late) => visible(hurt, late / 255));
+  const strength = Array.from({ length: 256 }, (_, late) => clear * visible(hurt, late / 255));
   for (let y = 0, i = 0; y < height; y++) {
     for (let x = 0, j = 4 * y * wide; x < width; x++, i += 4, j += 4) {
       const k = strength[over[j + 8 * width]];
@@ -69,6 +69,8 @@ function paintOver(clean: HTMLCanvasElement, { data: over, width: wide }: ImageD
 interface Hurt {
   still: HTMLCanvasElement;
   marks: ImageData | null;
+  /** How clear the marks are. */
+  clear: number;
   /** Where they are on the way from no mark to all of them, in steps: what they should show, and what is in the picture. */
   to: number;
   shown: number | null;
@@ -85,8 +87,9 @@ export class Scars {
     this.all.clear();
   }
 
-  add(who: number, still: HTMLCanvasElement, file: string): void {
-    const h: Hurt = { still, marks: null, to: 0, shown: null };
+  /** `clear`: how clear the marks are, from 0 to 1. */
+  add(who: number, still: HTMLCanvasElement, file: string, clear: number): void {
+    const h: Hurt = { still, marks: null, clear, to: 0, shown: null };
     this.all.set(who, h);
     marks(file).then((m) => (h.marks = m), () => {});
   }
@@ -115,7 +118,7 @@ export class Scars {
   /** False as long as the files have not arrived. */
   private paint(who: number, h: Hurt, step: number): boolean {
     const { marks: m } = h;
-    if (!m || !repaint(h.still, step ? (clean) => paintOver(clean, m, step / SCARS.steps) : null)) return false;
+    if (!m || !repaint(h.still, step ? (clean) => paintOver(clean, m, step / SCARS.steps, h.clear) : null)) return false;
     h.shown = step;
     this.changed(who);
     return true;

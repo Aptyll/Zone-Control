@@ -2,7 +2,7 @@ import { RING_NAMES, RING_SPAWN, SENSOR, SHIELD, SIEGE, SIM_HZ, ST, STRUCT_STATS
 import { livingSoldier } from '../collection/look';
 import type { Game } from '../game';
 import type { Marker, Spot } from '../render/feedback';
-import { TEAM_HUD as TEAM, TEAM_INK, healthColor } from '../render/palette';
+import { TEAM_HUD as TEAM, TEAM_INK } from '../render/palette';
 import { withKeys } from '../settings/keys';
 import { screenShake } from '../settings/list';
 import { sharpness, uiScale } from '../settings/uiScale';
@@ -10,13 +10,13 @@ import { Order, type Structure, type Unit } from '../sim/entities';
 import type { World } from '../sim/world';
 import { called, doing, inOrder, jobOf, looks, purpose, shortName, supplyOf, timeLeft, workOf, type Work } from './doing';
 import { number } from './format';
-import { UNIT_ICONS, icon, type IconName, type SteelName } from './icons';
+import { icon, type SteelName } from './icons';
 import { Living } from './living';
 import { cardHead, fillBar, markup, quoted, text } from './parts';
 import { picture, scarsFile, type PictureName } from './portraits';
 import { rankOf } from './ranks';
-import { drawSquad, drawTenths, inTens, markCanvas, markSize, oneLine } from './roster';
-import { matchups, prize, sumUp, type Match } from './strength';
+import { drawLife, drawSquad, inTens, markCanvas, markSize, oneLine } from './roster';
+import { matchups, prize, sumUp } from './strength';
 import { SUMS, hasNext, sumOf } from './sums';
 import { CAN_BUILD, worthBuilding } from './tabs';
 import './selection.css';
@@ -28,6 +28,11 @@ const GRIDS = [[1, 1], [2, 1], [2, 2], [3, 2], [3, 3]] as const;
 /** Side of a picture: as wide as a block of the panel, see --u in style.css. */
 const FACE = 148;
 const SMALL_FACE = 88;
+/** In pictures below this size black holes are most of what one sees, so there they are fainter. */
+const SMALL = 100;
+const FAINT = 0.55;
+/** In how many parts the health of a building stands, like above it on the battlefield. A soldier's is one. */
+const SECTIONS = 10;
 /** How soldiers step together when a kind of them is gone. */
 const RANKS = { duration: 320, easing: 'cubic-bezier(0.3, 0, 0.2, 1)' } as const;
 /** Pictures of what has no portrait. */
@@ -54,15 +59,31 @@ const PICK = `<br>${withKeys('Click for only these, {Shift} + click to leave the
 /** With only one there is nothing to pick from, so it shows where they are, see Input.find. */
 const WHERE = 'Click to see where they are';
 const WHERE_IT_IS = 'Click to see where it is';
-/**
- * All there is about one thing, as wide as all tabs. From the top down: who it is and what `also` belongs there, how much is
- * left of it and what it is doing, and its numbers, half a tab apart. `last` comes at the end.
- */
-const about = (attrs: string, face: string, who: string, how: string, numbers: string, last = '') =>
-  `<div class="one" ${attrs}>${face}<div class="sel-who">${who}</div>${how}<div class="numbers">${numbers}</div>${last}</div>`;
+/** All there is about one thing, from the top down. */
+interface About {
+  attrs?: string;
+  face: string;
+  /** Who it is, and at the other end of that line what it is doing or whose it is. */
+  who: string;
+  /** A few small words to know about it. */
+  note: string;
+  /** How much is left of it. */
+  left: string;
+  /** Half a tab apart. */
+  numbers: string;
+  last?: string;
+}
+/** It is as wide as all tabs. */
+const about = ({ attrs = '', face, who, note, left, numbers, last = '' }: About) =>
+  `<div class="one" ${attrs}>${face}<div class="sel-who">${who}</div><div class="sel-note">${note}</div>${left}<div class="numbers">${numbers}</div>${last}</div>`;
 const NAME = '<span class="names"><b></b><span class="record"></span></span>';
-/** Whose it is comes first when it is somebody else's. */
-const STATE = '<div class="sel-life"><canvas class="tenths"></canvas><span class="hp"><b></b><small></small></span></div><div class="sel-how"><span class="owner"></span><span class="status"></span><span class="meter"><i></i></span></div>';
+/** What it is doing, and how many more orders wait. */
+const DOING = '<span class="status"></span><small></small>';
+/** What one's own are doing, over a line that says how far they are. */
+const OWN = `${NAME}<span class="doing">${DOING}<span class="meter"><i></i></span></span>`;
+/** Of somebody else's one asks first whose it is. What it is doing, or what it means for the player, stands below the name. */
+const theirs = (owner: number) => `${NAME}<span class="owner" style="color: ${TEAM_INK[owner]}"></span>`;
+const LIFE = '<div class="sel-life"><canvas class="life"></canvas><span class="hp"><b></b><small></small></span></div>';
 /** The name of a kind of soldier behind their number, and how many of them are elite. */
 const CREW = '<b></b><span class="name"></span><small data-tip="Elite: from an elite bunker, and much stronger"></small>';
 
@@ -76,23 +97,34 @@ const numbersOf = (type: UnitType) => [
   stat('speed', 'speed', 'How far it walks in a second, in tenths of a tile'),
 ].join('');
 
-/** Who a kind of soldier beats and who beats it, or what a Builder repairs: in words, and in signs where there is no room for those. */
-function versus(w: World, { owner, type }: Unit): string {
-  const line = (kind: string, lead: string, whom: string[], signs: IconName[], why: string) =>
-    (whom.length ? `<span class="${kind}" ${tip(why)}>${lead}<em>${whom.join(', ')}</em>${signs.map((i) => icon(i)).join('')}</span>` : '');
+/** Whom a kind of soldier beats or who beats it, in words, and `why` in numbers for the card at the mouse. */
+interface Fight { kind: 'good' | 'weak'; lead: string; whom: string; why: string }
+function fights(w: World, { owner, type }: Unit): Fight[] {
   const { good, buildings, weak } = matchups(w, owner, type);
   const name = (t: UnitType) => UNIT_STATS[t].plural;
-  const signs = (all: Match[]) => all.map((m) => UNIT_ICONS[m.type]);
   const strong = [
     ...(good.length ? [`With the same upgrades, 10 ${name(type)} fight like ${good.map((m) => `${m.n} ${name(m.type)}`).join(', ').replace(/, (?=[^,]+$)/, ' or ')}`] : []),
     ...(buildings ? ['Their shots do extra damage to buildings'] : []),
   ];
-  const lines = type === UT.Builder
-    ? line('', 'Repairs', ['buildings', 'Howitzers'], ['bunker', 'howitzer'], 'Right-click a building or a Howitzer of your team to repair it')
-    : line('good', 'Good vs', good.length > 2 ? ['everything'] : [...good.map((m) => name(m.type)), ...(buildings ? ['buildings'] : [])], [...signs(good), ...(buildings ? ['bunker' as const] : [])], strong.join('. '))
-      + line('weak', 'Weak vs', weak.map((m) => name(m.type)), signs(weak), `With the same upgrades, ${weak.map((m, i) => `10 ${name(m.type)} ${i ? 'like' : 'fight like'} ${m.n}${i ? '' : ` ${name(type)}`}`).join(', ')}`);
-  return `<span class="versus">${lines}</span>`;
+  const soldiers = good.length > 2 ? 'everything' : good.map((m) => name(m.type)).join(', ');
+  // where there is little room, the last word is left out (see selection.css)
+  const both = buildings && good.length < 3 ? (soldiers ? `${soldiers}<i>, buildings</i>` : 'buildings') : soldiers;
+  const all: Fight[] = [
+    { kind: 'good', lead: 'Good vs', whom: both, why: strong.join('. ') },
+    { kind: 'weak', lead: 'Weak vs', whom: weak.map((m) => name(m.type)).join(', '), why: `With the same upgrades, ${weak.map((m, i) => `10 ${name(m.type)} ${i ? 'like' : 'fight like'} ${m.n}${i ? '' : ` ${name(type)}`}`).join(', ')}` },
+  ];
+  return all.filter(({ whom }) => whom);
 }
+
+/** What a kind of soldier is good for, as the small line below its name. */
+const goodFor = (w: World, u: Unit): string => (u.type === UT.Builder
+  ? `<span ${tip('Right-click a building or a Howitzer of your team to repair it')}>Repairs buildings and Howitzers</span>`
+  : fights(w, u).map(({ kind, lead, whom, why }) => `<span ${tip(why)}><b class="${kind}">${lead}</b> ${whom}</span>`).join(''));
+
+/** Sets the card at the mouse of something that is already there. */
+const explain = (e: HTMLElement, words: string): void => {
+  if ((e.dataset.tip ?? '') !== words) e.dataset.tip = words;
+};
 
 /**
  * The middle of the console: who is selected, how they are doing and what they are good for. It is only rebuilt when it
@@ -172,7 +204,6 @@ export class SelectionPanel {
     // somebody else's: in their color, with an edge around it, so nobody takes it for their own selection
     this.root.classList.toggle('other', !!looked);
     this.root.style.setProperty('--you', looked ? TEAM[looked.owner] : '');
-    this.root.style.setProperty('--ink', looked ? TEAM_INK[looked.owner] : '');
     if (looked) {
       if ('look' in looked) this.building(looked);
       else this.unit(looked);
@@ -210,7 +241,7 @@ export class SelectionPanel {
       const name = e.dataset.picture as PictureName;
       const still = picture(name, color, sizes[i], { ring: +e.dataset.ring! });
       c.replaceWith(still);
-      if (e.dataset.who) this.living.add(+e.dataset.who, still, null, scarsFile(name));
+      if (e.dataset.who) this.living.add(+e.dataset.who, still, null, scarsFile(name), sizes[i] < SMALL ? FAINT : 1);
     });
     if (stood && screenShake.value) this.closeRanks(stood);
   }
@@ -256,11 +287,14 @@ export class SelectionPanel {
       else squads.set(u.type, [u]);
     }
     const types = [...squads.keys()].sort((a, b) => a - b);
-    const explain = (t: UnitType, click: string) => tip(cardHead(UNIT_STATS[t].plural) + UNIT_STATS[t].blurb + click);
+    const who = (t: UnitType, click: string) => tip(cardHead(UNIT_STATS[t].plural) + UNIT_STATS[t].blurb + click);
     this.show(`army ${types}`, units[0].owner, () => (types.length === 1
-      ? about(`data-type="${types[0]}"`, `<span class="portrait" data-face="${types[0]}" ${explain(types[0], `<br>${WHERE}`)}></span>`, CREW + versus(w, units[0]), '<canvas class="roster"></canvas>', numbersOf(types[0]))
+      ? about({
+        attrs: `data-type="${types[0]}"`, face: `<span class="portrait" data-face="${types[0]}" ${who(types[0], `<br>${WHERE}`)}></span>`,
+        who: CREW, note: goodFor(w, units[0]), left: '<canvas class="roster"></canvas>', numbers: numbersOf(types[0]),
+      })
       // several stand shoulder to shoulder, each a little in front of the next one
-      : types.map((t, i) => `<div class="pick crew" role="button" data-type="${t}" style="z-index: ${types.length - i}" ${explain(t, PICK)}><span class="portrait" data-face="${t}"></span>
+      : types.map((t, i) => `<div class="pick crew" role="button" data-type="${t}" style="z-index: ${types.length - i}" ${who(t, PICK)}><span class="portrait" data-face="${t}"></span>
         <span class="pick-name">${CREW}</span><canvas class="roster"></canvas><div class="bar"><i></i></div></div>`).join('')), types.length);
     const crews = types.map((type) => {
       const squad = squads.get(type)!;
@@ -289,25 +323,31 @@ export class SelectionPanel {
   }
 
   private unit(u: Unit): void {
-    const w = this.g.world;
-    const own = this.g.may(u.owner);
-    const told = own || !!this.g.replay || this.g.revealAll || w.allied(u.owner, this.g.human); // what an enemy is told to do is a secret
+    const { g } = this;
+    const w = g.world;
+    const mine = g.mine(u.owner);
+    const own = g.may(u.owner);
+    const told = own || !!g.replay || g.revealAll || w.allied(u.owner, g.human); // what an enemy is told to do is a secret
     const job = told && u.type === UT.Builder ? jobOf(u, w) : null;
-    this.show(`unit ${u.id} ${u.type} ${told} ${job?.key}`, u.owner, () => about('',
-      `<span class="portrait" data-face="${u.type}" ${tip(`${cardHead(UNIT_STATS[u.type].name)}${UNIT_STATS[u.type].blurb}<br>${WHERE_IT_IS}`)}></span>`,
-      NAME + (job ? '' : versus(w, u)), STATE, job ? stat('job', job.name, '', '', job.now && job.name) + stat('more', 'more orders', '') : numbersOf(u.type),
-      job ? `<div class="works">${place('still', job)}</div>` : ''));
+    this.show(`unit ${u.id} ${u.type} ${mine} ${told} ${job?.key}`, u.owner, () => about({
+      face: `<span class="portrait" data-face="${u.type}" ${tip(`${cardHead(UNIT_STATS[u.type].name)}${UNIT_STATS[u.type].blurb}<br>${WHERE_IT_IS}`)}></span>`,
+      who: mine ? OWN : theirs(u.owner), note: !mine ? DOING : job ? '' : goodFor(w, u), left: LIFE,
+      numbers: job ? stat('job', job.name, '', '', job.now && job.name) + stat('more', 'more orders', '') : numbersOf(u.type),
+      last: job ? `<div class="works">${place('still', job, '', job.repairs ? nameOf(job.repairs) : '')}</div>` : '',
+    }));
     const { line, why, more } = doing(u, w);
     const waits = own && u.type === UT.Builder && u.order === Order.Idle && worthBuilding(w.players[u.owner]);
-    this.state(u, UNIT_STATS[u.type].name, w.maxHp(u.owner, u.type, u.elite), !told ? { line: sumUp(this.g, u), share: null, warn: false } : {
-      line: line + (more && !job ? `, then ${more} more order${more === 1 ? '' : 's'}` : ''), why: waits ? CAN_BUILD : why, share: null, warn: waits,
-    });
+    this.state(u, UNIT_STATS[u.type].name, w.maxHp(u.owner, u.type, u.elite), told
+      ? { line, why: waits ? CAN_BUILD : why, share: null, warn: waits }
+      : { line: sumUp(g, u), why: fights(w, u).map(({ lead, whom }) => `${lead} ${whom}`).join('. '), share: null, warn: false }, told && !job ? more : 0);
     const rank = rankOf(u.kills);
     this.record(u.kills, rank === rankOf(0) ? '' : rank); // everybody begins as a recruit
     if (!job) return this.updateFacts([u]);
     this.say('job', job.now || job.name);
     this.say('more', more ? `+${more}` : '');
-    this.site(this.one('.works')!, job.share);
+    // what is built comes out of the ground, and what is repaired loses the marks of the battle
+    if (job.repairs) this.living.hurt(nameOf(job.repairs), job.share);
+    else this.site(this.one('.works')!, job.share);
   }
 
   /** What this one has done so far, once there is something to tell. */
@@ -321,8 +361,7 @@ export class SelectionPanel {
     if (!e) return;
     e.classList.toggle('hidden', !value);
     text(e.querySelector('b'), value);
-    const words = e.dataset.words! + more;
-    if (e.dataset.tip !== words) e.dataset.tip = words;
+    explain(e, e.dataset.words! + more);
   }
 
   /** The same for one that upgrades raise: its card says what it was `before` them. */
@@ -374,12 +413,13 @@ export class SelectionPanel {
   private building(s: Structure): void {
     const { g } = this;
     const w = g.world;
+    const mine = g.mine(s.owner);
     const own = g.may(s.owner);
     const bunker = own && s.type === ST.Bunker; // nobody else knows who is inside
     const armor = w.structArmor(s);
     const repair = UPGRADE_EFFECTS.structRegen * w.players[s.owner].level('structRegen');
     const gun = s.type === ST.Turret;
-    this.show(`building ${s.id} ${s.elite} ${own}`, s.owner, () => {
+    this.show(`building ${s.id} ${s.elite} ${s.upgraded} ${mine} ${own}`, s.owner, () => {
       const numbers = [
         s.type === ST.Depot && stat('supply', 'supply', 'Room for more soldiers in the army'),
         s.type === ST.Sensor && stat('sight', 'tiles', 'How far it sees around itself'),
@@ -388,11 +428,17 @@ export class SelectionPanel {
         gun && stat('damage', 'damage', 'Damage of one shot. It shoots very fast') + stat('range', 'range', RANGE),
         stat('repair', 'repair', 'Health it gets back every second, from upgrades'),
         stat('prize', 'reward', 'Minerals you get for destroying it', '<i class="gem"></i>'),
-        bunker && `${stat('inside', 'inside', 'Soldiers inside shoot out and cannot be hit. Select some and right-click the bunker')}<span class="sel-seats"></span>`,
+        bunker && stat('inside', 'inside', 'Soldiers inside shoot out and cannot be hit. Select some and right-click the bunker', '<span class="sel-seats"></span>'),
       ];
-      return about('', place('portrait', looks(s), cardHead(elite(s, called(s))) + WHERE_IT_IS, nameOf(s)), NAME, STATE, numbers.filter(Boolean).join(''));
+      const { line, why = '' } = purpose(s);
+      return about({
+        face: place('portrait', looks(s), cardHead(elite(s, called(s))) + WHERE_IT_IS, nameOf(s)), who: mine ? OWN : theirs(s.owner),
+        note: !mine ? DOING : s.type === ST.Bunker ? '' : `<span ${why && tip(why)}>${line}</span>`, // what a bunker is good for is what it is doing
+        left: LIFE, numbers: numbers.filter(Boolean).join(''),
+      });
     });
-    this.state(s, called(s), s.maxHp, own ? workOf(s, w) : { ...(s.built ? purpose(s) : { line: 'Under construction' }), share: null, warn: false });
+    const work = own ? workOf(s, w) : { line: s.built ? '' : 'Under construction', share: null, warn: false };
+    this.state(s, called(s), s.maxHp, mine || work.line ? work : { ...work, ...purpose(s) });
     this.record(s.kills);
     this.site(this.one('.one')!, s.built ? null : s.progress);
     this.setIfAny('armor', armor);
@@ -421,14 +467,6 @@ export class SelectionPanel {
     seats.replaceChildren(...Array.from({ length: room }, (_, i) => this.mark(inside[i]?.type ?? UT.Trooper, size, inside[i] ? '#c6cfda' : '#3a424c')));
   }
 
-  /** The bar that is above one thing on the battlefield. With `work` it is how far that has come, in this color. */
-  private tenths(canvas: HTMLCanvasElement, share: number, work: string | undefined): void {
-    const key = `${canvas.clientWidth} ${sharpness()} ${Math.ceil(share * 320)} ${work}`;
-    if (!canvas.clientWidth || this.drawn.get(canvas) === key) return;
-    this.drawn.set(canvas, key);
-    drawTenths(canvas, share, sharpness(), work);
-  }
-
   private buildings(structs: Structure[]): void {
     const w = this.g.world;
     const all = [...structs].sort(inOrder);
@@ -440,7 +478,7 @@ export class SelectionPanel {
       // what tells them apart leads. All of them are bunkers, and the picture says so too, so that word is small and goes first where room is short
       const short = bunker ? `${UNIT_STATS[unit].name}<i>bunker</i>` : rows < 2 ? called(s) : shortName(s.type);
       return `<div class="pick post" role="button" data-struct="${s.id}" ${tip(cardHead(elite(s, called(s))) + (bunker ? `${RING_NAMES[s.ring]}: makes ${UNIT_STATS[unit].plural}` : STRUCT_STATS[s.type].blurb) + PICK.replace('these', 'this one').replace('them', 'it'))}>
-        ${place('portrait', looks(s), '', nameOf(s))}<span class="pick-name"><span class="name">${short}${s.elite ? icon('elite') : ''}</span><small></small></span><canvas class="tenths"></canvas>${bunker ? '<span class="sel-seats"></span>' : ''}<div class="bar"><i></i></div></div>`;
+        ${place('portrait', looks(s), '', nameOf(s))}<span class="pick-name"><span class="name">${short}${s.elite ? icon('elite') : ''}</span><small></small></span><canvas class="life"></canvas>${bunker ? '<span class="sel-seats"></span>' : ''}<div class="bar"><i></i></div></div>`;
     }).join(''), Math.ceil(all.length / rows), rows);
     for (const s of all) {
       const e = this.one(`[data-struct="${s.id}"]`)!;
@@ -465,33 +503,45 @@ export class SelectionPanel {
 
   /**
    * Shows how much is left of the thing in a slab: as the bar from the battlefield, or a line where that has no room, and as a
-   * number when there is only one. The number has no color until it is time to do something. The picture shows what a battle
-   * did to it. A building under construction is not hurt, so there the bar is how far it has come.
+   * number when there is only one. The picture shows what a battle did to it. A building under construction is not hurt, so
+   * there the bar is how far it has come.
    */
   private health(slab: HTMLElement, thing: Unit | Structure, max: number): void {
     const share = thing.hp / max;
-    const grown = 'built' in thing && !thing.built ? thing.progress : null;
+    const building = 'look' in thing;
+    const grown = building && !thing.built ? thing.progress : null;
     this.living.hurt(nameOf(thing), grown === null ? share : 1);
-    this.tenths(slab.querySelector('.tenths')!, grown ?? share, grown === null ? undefined : TEAM[thing.owner]);
+    this.life(slab.querySelector('.life')!, grown ?? share, building ? SECTIONS : 1, grown === null ? undefined : TEAM[thing.owner]);
     const e = slab.querySelector<HTMLElement>('.hp');
     if (!e) return fillBar(slab, grown ?? share, grown === null ? undefined : 'work');
     const [left, most] = [e.firstElementChild as HTMLElement, number(max)];
     text(left, number(Math.ceil(thing.hp)));
     text(e.lastElementChild, `/ ${most}`);
     left.style.minWidth = `${most.length - 0.6}ch`; // the bar beside it does not move when it gets shorter
-    left.style.color = grown !== null || share > 0.6 ? '' : healthColor(share);
   }
 
-  /** Name, health and current work of the one thing that is shown. */
-  private state(thing: Unit | Structure, name: string, max: number, { line, why = '', share, warn }: Work): void {
-    text(this.one('.sel-who b'), elite(thing, name));
-    text(this.one('.owner'), this.g.mine(thing.owner) ? '' : this.g.sideOf(thing.owner));
+  /** The bar that is above one thing on the battlefield. With `work` it is how far that has come, in this color. */
+  private life(canvas: HTMLCanvasElement, share: number, sections: number, work: string | undefined): void {
+    const key = `${canvas.clientWidth} ${sharpness()} ${Math.ceil(share * 320)} ${work}`;
+    if (!canvas.clientWidth || this.drawn.get(canvas) === key) return;
+    this.drawn.set(canvas, key);
+    drawLife(canvas, share, sections, sharpness(), work);
+  }
+
+  /** Name, health and current work of the one thing that is shown. `more`: how many orders wait. */
+  private state(thing: Unit | Structure, name: string, max: number, { line, why = '', share, warn }: Work, more = 0): void {
+    text(this.one('.names b'), elite(thing, name));
     this.health(this.one('.one')!, thing, max);
     const status = this.one('.status')!;
     text(status, line);
     status.classList.toggle('warn', warn);
-    if ((status.dataset.tip ?? '') !== why) status.dataset.tip = why;
-    const meter = this.one('.meter')!;
+    explain(status, why);
+    const waiting = this.one('.status + small')!;
+    text(waiting, more ? `+${more}` : '');
+    explain(waiting, `${more} more order${more === 1 ? '' : 's'} after that`);
+    text(this.one('.owner'), this.g.sideOf(thing.owner));
+    const meter = this.one('.meter');
+    if (!meter) return;
     meter.classList.toggle('hidden', share === null);
     (meter.firstElementChild as HTMLElement).style.width = `${100 * (share ?? 0)}%`;
   }

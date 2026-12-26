@@ -13,9 +13,9 @@ export interface Work extends Doing { share: number | null; warn: boolean }
 /**
  * What a Builder works on: its `name`, how much of it is done, and `now` as a number, the seconds that are left or its
  * health, or nothing for what stands at once. `ring` is the tile a bunker stands on, and `key` changes when the Builder
- * goes on to something else.
+ * goes on to something else. `repairs` is what it repairs, unless it builds.
  */
-export interface Job { key: string; name: string; picture: PictureName; ring: number; share: number; now: string }
+export interface Job { key: string; name: string; picture: PictureName; ring: number; share: number; now: string; repairs?: Unit | Structure }
 
 /** What a unit is doing, and how many more orders wait. On a patrol none do: it just goes round. */
 export function doing(u: Unit, w: World): Doing & { more: number } {
@@ -73,10 +73,10 @@ export function jobOf(u: Unit, w: World): Job | null {
   const health = (share: number) => ({ share, now: `${Math.floor(100 * share)}%` });
   if (u.targetIsStruct) {
     const s = w.structures[u.target];
-    return { key: `repair ${s.id}`, name: called(s), ...looks(s), ...health(s.hp / s.maxHp) };
+    return { key: `repair ${s.id}`, name: called(s), ...looks(s), ...health(s.hp / s.maxHp), repairs: s };
   }
   const v = w.units[u.target];
-  return { key: `repair unit ${v.id}`, name: UNIT_STATS[v.type].name, picture: unitPicture(v.type), ring: -1, ...health(v.hp / w.maxHp(v.owner, v.type, v.elite)) };
+  return { key: `repair unit ${v.id}`, name: UNIT_STATS[v.type].name, picture: unitPicture(v.type), ring: -1, ...health(v.hp / w.maxHp(v.owner, v.type, v.elite)), repairs: v };
 }
 
 /** The name of a building where there is little room, such as "Cache". */
@@ -101,9 +101,10 @@ export function purpose(s: Structure): Doing {
   }
 }
 
+/** What is going on in a building. Nothing in those that only stand there, see `purpose`. */
 export function workOf(s: Structure, w: World): Work {
   const p = w.players[s.owner];
-  if (!s.built) return { line: `Under construction: ${timeLeft(s)}s`, share: null, warn: false }; // the line of its health shows how far it is
+  if (!s.built) return { line: `Ready in ${timeLeft(s)}s`, share: null, warn: false }; // the line of its health shows how far it is
   if (s.morph) {
     const total = STRUCT_ORDERS[s.morph].time * SIM_HZ;
     const what = { elite: 'Becoming elite', retire: 'Closing down', unretire: 'Reopening', depot: 'Expanding' }[s.morph];
@@ -114,9 +115,9 @@ export function workOf(s: Structure, w: World): Work {
     const life = p.level('turretLife') ? TURRET.lifeUpgraded : TURRET.life;
     return { line: `Burns out in ${Math.ceil(left / SIM_HZ)}s`, share: Math.min(1, left / (life * SIM_HZ)), warn: false };
   }
-  const makes = s.type === ST.Bunker && !s.retired;
-  if (makes && p.supplyUsed >= p.supplyCap) return { line: 'Your army is full', why: 'It waits until there is room for more soldiers', share: null, warn: true };
-  return { ...purpose(s), share: makes ? spawnFraction(s) ?? null : null, warn: false };
+  if (s.type !== ST.Bunker) return { line: '', share: null, warn: false };
+  if (!s.retired && p.supplyUsed >= p.supplyCap) return { line: 'Your army is full', why: 'It waits until there is room for more soldiers', share: null, warn: true };
+  return { ...purpose(s), share: s.retired ? null : spawnFraction(s) ?? null, warn: false };
 }
 
 /** How many more soldiers an army can have because of this supply cache. */

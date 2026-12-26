@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SIM_HZ, ST, STRUCT_STATS, UPGRADES, UPGRADE_EFFECTS, U, UT, type StructType } from '../src/config';
 import { World } from '../src/sim/world';
-import { called, doing, inOrder, jobOf, workOf } from '../src/ui/doing';
+import { called, doing, inOrder, jobOf, purpose, workOf } from '../src/ui/doing';
 import { SUMS, hasNext, sumOf } from '../src/ui/sums';
 
 /** What the unit display says about the work of a unit or a building, and about upgrades. */
@@ -67,6 +67,7 @@ describe('what a Builder is doing', () => {
     w.issueRepair(0, b.id, s.id);
     expect(doing(b, w).line).toBe('Repairing');
     expect(jobOf(b, w)).toMatchObject({ name: 'Sensor Tower', picture: 'sensor', now: expect.stringMatching(/^2[45]%$/) });
+    expect(jobOf(b, w)!.repairs).toBe(s);
     expect(jobOf(b, w)!.share).toBeCloseTo(0.25, 1);
     const gun = w.spawnUnit(0, UT.Howitzer, 44, 95)!;
     gun.hp /= 2;
@@ -86,12 +87,22 @@ describe('what a building is doing', () => {
     expect(workOf(bunker, w)).toMatchObject({ share: null, warn: true });
   });
 
-  it('says what the others are good for once they stand', () => {
+  it('says what the others are good for, and that nothing is going on in them once they stand', () => {
     const { w } = site();
-    const line = (type: typeof ST.Depot | typeof ST.Sensor | typeof ST.Shield) => workOf(w.addStructure(0, type, 60, 95, true), w).line;
+    const line = (type: typeof ST.Depot | typeof ST.Sensor | typeof ST.Shield) => {
+      const s = w.addStructure(0, type, 60, 95, true);
+      expect(workOf(s, w)).toEqual({ line: '', share: null, warn: false });
+      return purpose(s).line;
+    };
     expect(line(ST.Depot)).toBe('Makes room for more soldiers');
     expect(line(ST.Sensor)).toBe('Sees enemies through the fog');
     expect(line(ST.Shield)).toBe('Protects soldiers near it');
+  });
+
+  it('counts down until a building is ready', () => {
+    const { w } = site();
+    const s = w.addStructure(0, ST.Sensor, 60, 95, false);
+    expect(workOf(s, w)).toMatchObject({ line: expect.stringMatching(/^Ready in \d+s$/), share: null });
   });
 });
 
