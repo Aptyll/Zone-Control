@@ -139,6 +139,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-26: The side of the board fades into the ground at its foot. Since it got lighter earlier that day, it ended in a hard line behind the console. Found by a critic for the HUD thread.
 - 2026-12-26: The pictures of the buildings have the worn steel of the soldiers, light from the upper left like the board, and a shadow to stand on. They were clean models with the brightest edge on the right. One building alone is larger in the unit display. A key that costs too much shows how close it is: its picture fills with light from the ground up while the minerals come in. Armor is the first number of everything. Found by a fresh critic, decided by Claude.
 - 2026-12-26: A replay has one list of players instead of two: their scores are the last column of the table beside the minimap, and the upper right is free. At the end of a match the graph has the calm colors of the HUD, the buttons are always inside the steel, and "Try Hard" is "Play on Hard". Numbers have a comma from 10,000 up, everywhere. Found by a fresh critic, decided by Claude.
 - 2026-12-26: A partner's call never runs into the news or into the line about the partner, the card about a building stands beside it instead of on it, and pictures of tall things (Sensor Tower, nuke) are no longer cut off in messages, tips and the unit display. Found by a fresh critic and by looking at every such place, decided by Claude.
