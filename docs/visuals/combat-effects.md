@@ -12,10 +12,12 @@ Most guns hit the moment they fire, like the original. Only a Brute's round and 
 | Raider | Two bolts side by side | Two small pops |
 | Raider at a building | A charge thrown in an arc | Small fireball, smudge |
 | Brute | One fat round with a smoke trail | Bigger pop, ring of pushed air, smoke, smudge |
-| Sniper | Hairline along the whole path that hangs for a moment | Sparks out of the far side |
+| Sniper | Hairline along the path, faint at the gun and strongest at the hit, that runs out toward the hit | Sparks out of the far side |
 | Sentry turret | Twin bolts | Pop, sparks |
 | Howitzer | Deployed: a faint arc from gun to target, which shows who fired. Packed: nothing, its muzzle flash is big enough | Its own blast |
 | Nuke | None: it lands at once | Fireball and mushroom of smoke; a shock ring in the owner's color that stops at the true edge of the blast; a burn that is darkest where the damage was highest |
+
+**Paths of shots** (`FX.trail`): the end at the gun is faint and goes first, so the hit is the last thing to be seen. An even line that hung in the air weighed more than the fight around it, and stayed when its target had already fallen or walked on.
 
 ## Where things are
 
@@ -43,4 +45,4 @@ Camera shake is for nukes and big blasts, is a short smooth sway, and is off for
 
 ## Checking a change
 
-`tools/arena-shot.cjs` scenes: `weapons`, `siegebunker`, `nuke:<frames after the blast>`, `nukeview`, `aftermath`. Add `FRAMES=60 EVERY=2` for a sequence. Shots last two or three frames, so look at a sequence, not one still.
+`tools/arena-shot.cjs` scenes: `weapons`, `snipers`, `siegebunker`, `nuke:<frames after the blast>`, `nukeview`, `aftermath`. Add `FRAMES=60 EVERY=2` for a sequence. Shots last two or three frames, so look at a sequence, not one still.

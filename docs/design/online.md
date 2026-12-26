@@ -17,7 +17,7 @@ Every browser runs the whole simulation. The server simulates nothing: it collec
 3. **Players act only through a `Command`** (`src/sim/world.ts`), given with `Game.act`. Calling `World.issueSomething` or changing a `Player` from the interface works alone and breaks online. A new command also needs a line in `ORDERS` in `src/net/protocol.ts`, which TypeScript will point out.
 4. **The interface only reads the world.**
 
-`npx tsx tools/sync-check.ts` prints fingerprints of two long matches. They must be identical in every engine. Last checked 2026-12-24: Node 22 (Chrome's V8), Bun 1.5 (Safari's JavaScriptCore) and Firefox 162 all agreed, on an x86 machine. ARM machines (phones, newer Macs) are not checked, but follow the same number standard.
+`npx tsx tools/sync-check.ts` prints fingerprints of two long matches. They must be identical in every engine. Last checked 2026-12-26: Node 22 (Chrome's V8), Bun 1.5 (Safari's JavaScriptCore) and Firefox 162 all agreed, on an x86 machine. ARM machines (phones, newer Macs) are not checked, but follow the same number standard.
 
 **Versions.** Everybody in a match must run the same rules. The build makes a fingerprint of `src/net/sim.ts`, `src/net/protocol.ts` and every file they import (`matchVersion` in `vite.config.ts`), so `src/config.ts` and all of `src/sim` count, and drawing, sound and menus do not. Keep numbers that only concern looks out of `src/config.ts`: each change there cuts running matches off from people who reload.
 
@@ -54,6 +54,14 @@ A replay costs real time: about 2 ms per tick late in a busy match, so coming ba
 
 Measured with four browsers and the local server (2026-12-24): an order takes effect 0.11 to 0.16 seconds after the click without lag, and about 0.4 seconds with 100 ms delay each way plus up to 80 ms of jitter. The picture did not freeze in either case, except in the browser whose connection was cut (0.6 seconds).
 
+Tested again on 2026-12-26, after two days of changes to rules, fights and the HUD, on both servers and all on one machine:
+
+- Four browsers in a quick match with a late join, a refresh, a leaver and a connection cut at the end; two partners sharing control (`tools/online-e2e.cjs`).
+- A whole match of 24 game minutes between three browsers on the local Cloudflare version, run at five times the speed: 1,015 fingerprints compared, no difference.
+- Chrome, Firefox and Safari's engine (`tools/other-browsers.mjs`) in one match for two minutes, with a reload and a cut: no difference and no errors. Without a graphics card Safari's engine drew only 2 to 8 pictures a second and still kept up. How fast it is on a real Mac is unknown.
+
+Not tested: a real internet connection, a real Mac or phone, and real people.
+
 ## Skins and pictures
 
 Everybody sees what the others wear ([collection.md](collection.md#what-the-others-see)). A browser sends its look with `join`, and again with `look` when it changes, also in the middle of a match. The server passes it on in the list of people (`LobbyPlayer.look`), like a name.
@@ -76,7 +84,7 @@ The server believes nothing it is told: every order is checked and rebuilt field
 
 ## Hosting, for when Noah decides
 
-Prices read on 2026-12-24.
+Prices read on 2026-12-24, and Cloudflare's again on 2026-12-26.
 
 | | Cost | Good | Bad |
 |---|---|---|---|

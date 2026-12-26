@@ -992,14 +992,17 @@ export const HISTORY = {
   keepDetails: 100, // the newest matches also keep their graph and scoreboard, about 10 KB each
 };
 
-/** How much a milestone on the profile takes (src/profile/milestones.ts). Whoever has reached one keeps it when these change. */
+/**
+ * How much a milestone on the profile takes (src/profile/milestones.ts). Whoever has reached one keeps it when these change.
+ * How often whole matches reach the ones for a single match: tools/rewards.ts and docs/design/player-profile.md.
+ */
 export const MILESTONES = {
   // in one match
   army: 100, // soldiers at one time
   nukeKills: 50, // with one nuke
-  kills: 1000,
-  buildings: 15,
-  fastMinutes: 15, // a win on Normal or Hard before this time on the match clock
+  kills: 3000,
+  buildings: 30,
+  fastMinutes: 30, // a win on Normal or Hard before this time on the match clock
   // over all matches
   streak: 3,
   allBuildings: 100,
@@ -1087,8 +1090,12 @@ export const CONTROLS = {
    * camera rolls on for `coast` seconds and slows down over the last `fade`.
    */
   edge: { window: 14, fullscreen: 3, coast: 0.8, fade: 0.4 },
-  /** Where a match starts to look: from the player's first bunker this far toward the middle, across and up or down. Far enough that the board runs on behind the console, also at the bottom. */
-  first: [14, 15.5] as const,
+  /**
+   * Where a match starts to look: at the player's corner, the same view for both partners. That much ground shows beyond
+   * the board at the side and at the top. Below, the board runs on behind the console instead. The first bunker is always
+   * at least `clear` inside the view.
+   */
+  first: { side: 6, top: 2, bottom: -3, clear: 8 },
   beyond: 0.2, // share of the view that may lie beyond the edge of the board
   askAfter: 60, // seconds on the match clock. From then on, leaving a match or starting over asks first
 };

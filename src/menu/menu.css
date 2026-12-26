@@ -14,7 +14,7 @@
 /* until the soldiers of the scene behind it have loaded */
 #menu::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--bg); opacity: 0; transition: opacity 1.4s; }
 #menu.bare::before { opacity: 1; transition: none; }
-#hud:has(> #menu:not([hidden])) > :not(#menu, .menu-layer, #tooltip, #settings) { visibility: hidden; }
+#hud#hud.has-menu > :not(#menu, .menu-layer, #tooltip, #settings) { visibility: hidden; }
 
 #menu > header {
   flex: none; display: flex; align-items: center; gap: 8px; height: var(--bar); padding: 0 16px 0 28px;

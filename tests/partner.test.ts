@@ -397,6 +397,18 @@ describe('signals on screen', () => {
     expect(m.say(1, 'busy', 0)).toBe('I have to defend first'); // nothing left to put it on: a notice says it
   });
 
+  it('say it in words until those were read, and again when somebody answers', () => {
+    const m = new SignalMarks();
+    const says = () => m.list.map((s) => s.words > s.age);
+    m.add(at(1, 'attack', 50, 50), 0);
+    m.update(3);
+    expect(says()).toEqual([true]);
+    m.update(1.5);
+    expect(says()).toEqual([false]); // the pin alone
+    m.add(at(0, 'going', 55, 50), 0);
+    expect(says()).toEqual([true]);
+  });
+
   it('show an "on my way" to somewhere else on its own', () => {
     const m = new SignalMarks();
     m.add(at(0, 'attack', 50, 50), 0);

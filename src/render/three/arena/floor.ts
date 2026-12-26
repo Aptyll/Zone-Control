@@ -249,6 +249,7 @@ const PAINT = /* glsl */ `
     int r = int(min(ring, 3.0));
     c = uRing[r] * (1.0 + ${f(F.variation)} * (hash(ti) - 0.5));
     vec3 base = c;
+    gPool *= 1.0 + ${f(F.fall)} * dot(q, vec2(${f(toLamp[0])}, ${f(toLamp[1])})) / H;
     const vec2 LIT = vec2(${f(-toLamp[0])}, ${f(-toLamp[1])}); // the way light falls across the floor
     // brushed grain, along x on one tile and along y on the next
     bool turn = mod(ti.x + ti.y, 2.0) > 0.5;

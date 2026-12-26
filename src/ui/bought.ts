@@ -1,5 +1,5 @@
 import { UPGRADES } from '../config';
-import type { SteelName } from './icons';
+import { icon, type SteelName } from './icons';
 import { steelSign } from './steelSigns';
 import './bought.css';
 
@@ -14,8 +14,8 @@ const SIGN = 24;
 interface Line { root: HTMLElement; level: HTMLElement; timers: number[] }
 
 /**
- * Upgrades that were just bought, in small lines above the clock: the sign, the name and the new level. The original has
- * StarCraft II's alert there. The next level of the same upgrade changes its line in place, so buying ten in a row is one line.
+ * Upgrades that were just bought, in small lines above the clock: the sign, the name and the new level, or a tick where there
+ * is only one. The original has StarCraft II's alert there. The next level of the same upgrade changes its line in place, so buying ten in a row is one line.
  */
 export class Bought {
   private lines = new Map<string, Line>();
@@ -38,7 +38,7 @@ export class Bought {
       if (this.lines.size > MOST) this.drop(this.lines.keys().next().value!);
       this.changed();
     }
-    if (def.maxLevel > 1) line.level.textContent = String(level);
+    line.level.innerHTML = def.maxLevel > 1 ? `<small>level</small> ${level}` : icon('check');
     line.timers.forEach((t) => window.clearTimeout(t));
     line.root.classList.remove('gone');
     line.timers = [

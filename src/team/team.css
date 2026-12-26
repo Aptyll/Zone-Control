@@ -61,7 +61,7 @@
 .mate i { font-style: normal; }
 /* trouble has the red face that it has on a tab and in the news. The enemy's name is red, too, when that is Crimson */
 .mate-does { padding: 0 10px; margin-left: -10px; line-height: 24px; }
-.mate.threat .mate-does { --tl: var(--cut); --br: var(--cut); --mood: var(--alarm); --lit: 66%; text-shadow: none; animation: trouble 0.6s; }
+.mate.threat .mate-does { --cut: 6px; --tl: var(--cut); --tr: var(--cut); --br: var(--cut); --bl: var(--cut); --mood: var(--alarm); --lit: 66%; text-shadow: none; animation: trouble 0.6s; }
 .mate:hover .mate-does { text-decoration: underline; }
 /* both partners side by side */
 .team-card { border-spacing: 0; }
@@ -70,11 +70,14 @@
 
 /* the player's own bunkers are gone: nothing is left to command, so what a partner still needs stands in the middle, where the tabs were. Above it, one upon the other: who is looked at, and help with a signal */
 #watch { position: absolute; z-index: 1; left: var(--beside); right: var(--beside); bottom: 0; width: max-content; margin: 0 auto; transition: translate var(--arrive) var(--ease), opacity var(--settle); }
-/* the two trade places: one sinks behind the edge of the screen while the other one comes up from there, both ways */
-#watch.hidden { display: block !important; visibility: hidden; translate: 0 calc(100% + var(--rim)); transition: translate var(--settle) var(--ease), visibility var(--settle); }
-#hud.watching > :is(#tabs, #groups) { visibility: hidden; translate: 0 calc(var(--shelf) + var(--rim)); transition: bottom var(--settle) var(--ease), translate var(--settle) var(--ease), visibility var(--settle); }
-#hud.watching > #selpanel.hidden { translate: 0 calc(100% + var(--tab) + var(--rim)); }
-#hud.watching > #resources { visibility: hidden; opacity: 0; transition: opacity var(--settle), visibility var(--settle); }
+/* the two trade places: one sinks behind the edge of the screen while the other one comes up from there, both ways. The one that leaves is quicker, because they are not equally wide. A tip goes down with the tabs that it stands on */
+#watch.hidden { display: block !important; visibility: hidden; translate: 0 calc(100% + var(--rim)); transition: translate var(--quick) var(--ease), visibility var(--quick); }
+#hud.watching > :is(#tabs, #groups) { visibility: hidden; translate: 0 calc(var(--shelf) + var(--rim)); transition: bottom var(--quick) var(--ease), translate var(--quick) var(--ease), visibility var(--quick); }
+#hud.watching:not(.replaying) > #selpanel.hidden { translate: 0 calc(100% + var(--tab) + var(--rim)); transition: translate var(--quick) var(--ease), visibility var(--quick); }
+#hud.watching > #low { transition: bottom var(--quick) var(--ease), opacity var(--settle); }
+#hud.watching > #low > #lid:not(:has(> * > :not(.hidden))) { transition: grid-template-rows 0.04s linear; }
+#hud.watching > #low > #lid:not(:has(> * > :not(.hidden))) > * > .hidden { transition: visibility 0.04s; }
+#hud.watching > #resources { visibility: hidden; opacity: 0; transition: opacity var(--quick), visibility var(--quick); }
 #watch:not(.hidden) ~ :is(#selpanel, #low) { --plinth: calc(var(--tab) + 40px); }
 #watch.alone:not(.hidden) ~ :is(#selpanel, #low) { --plinth: 40px; }
 #watch:not(.hidden) ~ #selpanel:not(.hidden) { translate: 0 calc(-1 * var(--plinth)); }
