@@ -287,9 +287,10 @@ export class Steel {
     const dots = size('--ui') * dpr;
     const rim = Math.round(size('--rim') * dots);
     const cut = CUT * size('--cut') * dots - DIAGONAL * size('--half') * dots;
-    const wide = Math.round(this.root.getBoundingClientRect().width * dpr);
+    const around = this.root.getBoundingClientRect();
+    const [wide, high] = [Math.round(around.width * dpr), Math.round(around.height * dpr)];
     const inward = this.side === 'right' ? -1 : 1;
-    const onScreen = ([x, y]: Point) => y < 0 && inward * x > 0 && inward * x < wide;
+    const onScreen = ([x, y]: Point) => y < 0 && y > -high && inward * x > 0 && inward * x < wide;
 
     const outer = outlines(boxes.map(([l, t, r, b]): Box => [l - rim, t - rim, r + rim, b + rim]))
       .map((o) => shape(o, (c) => (onScreen(c.at) ? cut + DIAGONAL * rim : 0), this.slope * dots));

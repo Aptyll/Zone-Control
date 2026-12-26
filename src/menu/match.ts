@@ -40,7 +40,7 @@ export class MatchMenu {
     });
     this.el.addEventListener('keydown', (e) => this.step(e));
     document.addEventListener('fullscreenchange', () => this.isOpen && this.show(this.view!));
-    window.addEventListener('resize', () => this.place());
+    window.addEventListener('resize', () => this.resize());
     hud.append(this.el);
   }
 

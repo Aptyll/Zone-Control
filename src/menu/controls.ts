@@ -3,9 +3,8 @@ import type { StructType } from '../config';
 import { ACTIONS, ALT, actionFor, keyFor, keyLabel, onKeysChange, withKeys, type Action, type Place } from '../settings/keys';
 import { keyAt, onLayoutChange } from '../settings/layout';
 import { forgeUrl } from '../render/three/forge/url';
-import type { CardView } from '../ui/card';
 import { shortName } from '../ui/doing';
-import { cardSign, type SteelName } from '../ui/icons';
+import { actionSign, type SteelName } from '../ui/icons';
 import { steelSign } from '../ui/steelSigns';
 
 /** What is selected decides what most keys do, so the picture shows one of these at a time. */
@@ -46,8 +45,7 @@ const MORE: Array<[keys: string, does: string]> = [
 
 /** How large the sign of an order is on its key. */
 const SIGN = 28;
-/** The same sign and the same word as on the button of the order. */
-const signOf = ({ in: [place], key, id }: Action): SteelName | undefined => cardSign(place as CardView, key, id.startsWith('up-') ? id.slice(3) : '');
+/** The word on the button of an order. */
 const wordOf = ({ id, label, short }: Action): string => (/^build\d$/.test(id) ? shortName(+id[5] as StructType) : short ?? label);
 
 const escape = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -70,7 +68,7 @@ export function mountControls(host: HTMLElement, first: Selected = 'army', drawn
     const a = ACTIONS.find((x) => x.id === id);
     const [name, does] = FIXED[code] ?? [width < 1 || (!a && !/^(Key|Digit)/.test(code)) ? '' : keyLabel(key), a ? wordOf(a) : ''];
     const kind = own ? ' own' : a || does ? ' always' : '';
-    return `<div class="slab kb-cap${kind}" data-code="${code}" style="--w:${width}"${a ? ` data-tip="${escape(a.label)}"` : ''}><b>${escape(name)}</b>${own ? `<i data-sign="${signOf(a!)}"></i>` : ''}${does ? `<span>${escape(does)}</span>` : ''}</div>`;
+    return `<div class="slab kb-cap${kind}" data-code="${code}" style="--w:${width}"${a ? ` data-tip="${escape(a.label)}"` : ''}><b>${escape(name)}</b>${own ? `<i data-sign="${actionSign(a!)}"></i>` : ''}${does ? `<span>${escape(does)}</span>` : ''}</div>`;
   };
 
   const draw = () => {

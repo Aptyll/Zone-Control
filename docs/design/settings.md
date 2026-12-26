@@ -4,6 +4,8 @@ One screen for everything a player can adjust, opened from the top bar of the ma
 
 The screen is a drawer on the left. The match, or the camp behind the main menu, stays in view beside it, so **the player sees what a change does while choosing**. During a match the picture moves over for the drawer (`cam.aside`), so what the player looked at stays in the middle of the free part.
 
+It is made of the same [slabs and steel](../visuals/hud.md#slabs) as the console of the match. Its name, its pages and the way out stand in one line, like in the picture of the controls, and it keeps its size on every page. "Reset this page" is a blank plate until something on the page was changed.
+
 The defaults are the original's controls and layout. Settings only change how one player sees and controls the game, never the rules, so they are safe in online matches.
 
 ## Add a setting
@@ -23,7 +25,7 @@ Something that already keeps its own value, such as volume, adds a row in `src/s
 Rules:
 
 - Label with what the player gets, not how it works. One short hint, only if the label is not enough.
-- A choice that is quicker to see than to read gets a small picture on each option, drawn in `src/settings/pictures.ts`: interface size and health bars have them.
+- A choice that is quicker to see than to read gets a small picture on each option, drawn in `src/settings/pictures.ts`: interface size and health bars have them. Build it from what the match shows, the signs of `src/ui/icons.ts` (`drawing`) and the colors of the board: the soldiers of the health bars were two people from an office at first, and a hurt one had a green bar.
 - Never reuse or rename an `id`: it is the name in the player's storage. Only changed values are stored, so a better default reaches everyone who left it alone.
 - `src/sim` must not import settings.
 
@@ -34,6 +36,8 @@ The whole HUD is one box, scaled by `--ui` (`src/settings/uiScale.ts`). Automati
 Inside the HUD, use `cqw` and `cqh` instead of `vw` and `vh`, and `@container hud (...)` instead of `@media (...)`. In code, divide screen pixels by `uiScale()`.
 
 ## Hotkeys
+
+Each group is one board of keys, and every order has the steel sign of its button beside its name (`actionSign` in `src/ui/icons.ts`), so it can be found by looking.
 
 Every key and what it does is listed in `src/settings/keys.ts`, with the original's keys as defaults. A new button on the command card needs a line in `ACTIONS` there with the place it appears. Texts must ask for the current key: `kbd('attack')`, `withKeys('Press {attack}')` or `keyLabel(keyFor('attack'))`, never a fixed letter.
 

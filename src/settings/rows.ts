@@ -11,7 +11,7 @@ export function customRows(_game: Game): CustomRow[] {
       mount(host) {
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'set-button';
+        b.className = 'slab words';
         b.textContent = 'Test my computer';
         b.addEventListener('click', () => location.assign('?bench'));
         host.append(b);
