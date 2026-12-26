@@ -1,8 +1,5 @@
-/**
- * When somebody takes the place above them in a list of scores: with a clear lead after a moment, with any lead after a
- * while. Seconds, and a share of the higher score. How often that is: docs/visuals/hud.md, "Scoreboard".
- */
-const LEAD = { clear: 0.05, moment: 3, while: 12 };
+/** Seconds somebody has to be ahead before they take the place above them. How often that is: docs/visuals/hud.md, "Scoreboard". */
+const AHEAD = 2;
 
 export interface Rank {
   id: number;
@@ -11,7 +8,7 @@ export interface Rank {
   alive: boolean;
 }
 
-/** Keeps a list of scores in its order until somebody is really ahead. Two that are nearly level would change places again and again. */
+/** Keeps a list of scores in its order until somebody stays ahead. Two that are level would change places with every kill. */
 export class Ranking {
   private order: number[] = [];
   private last = -Infinity;
@@ -38,13 +35,11 @@ export class Ranking {
       }
     }
     for (let i = 1; i < at.length; i++) {
-      const [above, below] = [list[place.get(at[i - 1])!], list[place.get(at[i])!]];
-      const since = this.since.get(`${above.id} ${below.id}`);
-      if (since === undefined) continue;
-      const clear = !above.alive || below.score - above.score >= below.score * LEAD.clear;
-      if (now - since < (clear ? LEAD.moment : LEAD.while)) continue;
-      this.since.delete(`${above.id} ${below.id}`);
-      [at[i - 1], at[i]] = [below.id, above.id];
+      const pair = `${at[i - 1]} ${at[i]}`;
+      const since = this.since.get(pair);
+      if (since === undefined || now - since < AHEAD) continue;
+      this.since.delete(pair);
+      [at[i - 1], at[i]] = [at[i], at[i - 1]];
       i = 0; // it may go up further
     }
     return at;

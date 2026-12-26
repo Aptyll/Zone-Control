@@ -26,11 +26,11 @@
 /* a key that a tip asks for is a light tile, so a wide sign makes room for it */
 .cmd:has(> .next) .sign { left: 14px; }
 /* a soldier's shoulders run out into the key */
-.cmd-face .bust { mask: linear-gradient(#000 60%, transparent 80%); }
+.cmd-face .bust { mask: linear-gradient(#000 60%, transparent 80%) intersect, linear-gradient(90deg, transparent 2%, #000 24%, #000 76%, transparent 98%); }
 /* a picture reaches into the corner of the key, so it makes room for the letter there */
 .cmd-face:not(:has(.sign)) { mask: radial-gradient(circle at 10px 10px, transparent 8px, #000 19px); }
 
-.cmd kbd .icon { width: 11px; height: 15px; }
+.cmd kbd .icon { width: 17px; height: 17px; margin: -1px 0 0 -3px; }
 .cmd u { position: absolute; right: 7px; top: 5px; display: flex; align-items: center; gap: 2px; text-decoration: none; font: 700 var(--small)/15px var(--font); }
 /* what it has reached so far. In the player's color, so nobody takes it for a second key */
 .cmd.able u { color: var(--you-ink); }
@@ -48,7 +48,7 @@
 .cmd.done .cmd-face { filter: none; opacity: 0.8; }
 .cmd em:empty { display: none; }
 /* something else has to be there first */
-.cmd em .icon { width: 11px; height: 11px; margin-right: 3px; }
+.cmd em .icon { width: 11px; height: 11px; margin: 0 2px 0 -2px; }
 .cmd.done em .icon { width: 14px; height: 14px; margin: 0; color: var(--good); }
 
 /* no order of this row has a price: sign and name stand in the middle */

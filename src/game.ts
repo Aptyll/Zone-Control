@@ -2,7 +2,7 @@ import { CONTROLS, DT, EXPERT, GAME_SPEED, MAP, NUKE, SIGNAL, SIM_HZ, ST, STRUCT
 import { Camera } from './render/camera';
 import { Effects, type FloatingText } from './render/effects';
 import { FEEDBACK, MARKS, type Mark, type OrderKind } from './render/feedback';
-import { Minimap, type MinimapView, type Ping } from './render/minimap';
+import { isOver, Minimap, type MinimapView, type Ping } from './render/minimap';
 import { skinsIn, type Skins } from './collection/catalog';
 import { myBackground, mySkins } from './collection/store';
 import { allMatches } from './profile/matches';
@@ -499,7 +499,7 @@ export class Game {
     const still = this.paused || (!!this.replay && !this.replay.playing);
     this.effects.update(still ? 0 : dt);
     for (const p of this.pings) p.age += dt;
-    this.pings = this.pings.filter((p) => p.age < 1.5);
+    this.pings = this.pings.filter((p) => !isOver(p));
     this.signals.update(this.paused ? 0 : dt);
     this.scenario?.update?.(live ? dt : 0);
     // on a computer with slow graphics, drawing every step of the way would double the wait
