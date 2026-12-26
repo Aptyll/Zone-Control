@@ -55,8 +55,9 @@ export const FORGE_UNITS = {
    * turret takes `turret` of the team color. Otherwise a row of them is one striped block.
    * Finishes do the same in their own colors (`QUIET` in skins/finishes.ts). Skins with a shape of their own, like the
    * Knights, keep the color of their metal and `shapes` of its light, because bright steel is what makes them knights.
+   * A Howitzer among them gets `dimmed` of the dimming of hull and gun, and `turret` of the team color on its turret.
    */
-  calm: { from: 42, to: 27, metal: 0.6, cool: [0.92, 0.97, 1.08], relief: 0.45, rough: 0.2, cover: 0.42, coverHowitzer: 0.16, howitzer: { hull: 0.58, gun: 0.8, turret: 0.85 }, shapes: 0.85 },
+  calm: { from: 42, to: 27, metal: 0.6, cool: [0.92, 0.97, 1.08], relief: 0.45, rough: 0.2, cover: 0.42, coverHowitzer: 0.16, howitzer: { hull: 0.58, gun: 0.8, turret: 0.85 }, shapes: 0.85, shapesHowitzer: { dimmed: 0.75, turret: 0.25 } },
   /** Random brightness difference between units, as a fraction. */
   variation: 0.1,
   envIntensity: 1.0,

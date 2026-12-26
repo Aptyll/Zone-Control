@@ -103,7 +103,7 @@ export class Studio {
   /** From the act's world to the window, as in its last frame. Pictures use the same camera, so it is kept apart. */
   private readonly seen = new Matrix4();
   private loaded = false;
-  private readonly isHere: IsHere = ({ unit, finish }) => this.models.hasSkin(skinNumber(unit, finish));
+  private readonly isHere: IsHere = ({ unit, finish }) => (unit === 'howitzer' ? this.siege.tanks : this.models).hasSkin(skinNumber(unit, finish));
 
   /** `home` is the scene the models live in while the studio is not using them. */
   constructor(private readonly gl: WebGLRenderer, private readonly home: Scene, private readonly models: ForgeUnits, private readonly siege: SiegeArt, modelsReady: Promise<unknown>) {
@@ -220,7 +220,7 @@ export class Studio {
   private draw({ figures, plaques = [], color: css, crate, dust = [] }: Shot, time: number, density: number): void {
     const { gl, scene, models, siege, shade, sprites, area } = this;
     const color = rgb(css);
-    scene.add(models.group, siege.group);
+    scene.add(models.group, siege.tanks.group);
     models.begin(time, density, gl.getPixelRatio(), sprites);
     shade.begin();
     sprites.begin();
@@ -252,7 +252,7 @@ export class Studio {
     Object.assign(area, { x: 0, y: crate ? crate.z / 2 : 0, w: S.area * k, h: S.area * k, zoom: 1 });
     this.light.update(area);
     gl.render(scene, this.cam);
-    this.home.add(models.group, siege.group);
+    this.home.add(models.group, siege.tanks.group);
   }
 }
 

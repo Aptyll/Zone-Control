@@ -26,7 +26,12 @@ LOOK = {
     "glow": ("#ffb060", 0.4, 0.0, 0.0, 0.0, 0.0),
     "mark": ("#b9b4a6", 0.6, 0.0, 0.9, 0.0, 0.0),
     "warn": ("#a87420", 0.55, 0.0, 0.8, 0.0, 0.0),
+    "brass": ("#8f7747", 0.36, 0.85, 0.2, 0.0, 0.0),
 }
+# another armor (bombard.py) may change these three
+STRIPED = {"warn"}  # painted with hazard stripes
+PAINTED = {"team", "plate", "mark", "warn"}  # with a dark primer below, which shows around every chip
+POLISHED = {}  # how bright the edges of a metal are, 0 to 1
 PRIMER = "#3a3330"
 BARE = "#8b9097"
 DUST = "#6b6358"
@@ -117,7 +122,7 @@ def build(name, output):
     scratch = g.noise(9, 3, 0.75, (1.0, 1.0, 14.0))
 
     # chipped edges: strongest on convex corners, broken up by noise so they never look like an outline
-    edge = g.math("ADD", g.math("MULTIPLY", bend, 7.0), g.math("MULTIPLY", convex, 0.55))
+    edge = corner = g.math("ADD", g.math("MULTIPLY", bend, 7.0), g.math("MULTIPLY", convex, 0.55))
     edge = g.math("MULTIPLY", edge, g.ramp(g.math("ADD", g.math("MULTIPLY", blotch, 0.55), g.math("MULTIPLY", grain, 0.45)), 0.40, 0.60))
     chip = g.math("MULTIPLY", g.ramp(edge, 0.21, 0.29), wear)
     halo = g.math("MULTIPLY", g.ramp(edge, 0.12, 0.28), wear)
@@ -165,7 +170,7 @@ def build(name, output):
 
     if output == "color":
         c = srgb(base)
-        if name == "warn":
+        if name in STRIPED:
             stripe = g.n("ShaderNodeTexCoord").outputs["Object"]
             s = g.n("ShaderNodeSeparateXYZ")
             g.put(s.inputs[0], stripe)
@@ -174,7 +179,9 @@ def build(name, output):
         tone = g.mix(g.ramp(blotch, 0.3, 0.7), (0.70, 0.70, 0.72), (1.10, 1.08, 1.05))
         c = g.mix(1.0, c, tone, "MULTIPLY")
         c = g.mix(g.math("MULTIPLY", halo, 0.30), c, tuple(min(1, x * 1.5 + 0.02) for x in srgb(base)))
-        if name in ("team", "plate", "mark", "warn"):
+        if name in POLISHED:
+            c = g.mix(g.math("MULTIPLY", g.ramp(corner, 0.06, 0.34), POLISHED[name]), c, tuple(min(1, x * 2.1 + 0.03) for x in srgb(base)))
+        if name in PAINTED:
             c = g.mix(g.math("MULTIPLY", halo, 0.62), c, srgb(PRIMER))
         c = g.mix(bare, c, g.mix(fine, tuple(x * 0.55 for x in srgb(BARE)), srgb(BARE)))
         if lines:

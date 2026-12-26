@@ -1,12 +1,11 @@
 import { ACESFilmicToneMapping, Mesh, MeshStandardMaterial, OrthographicCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer } from 'three';
 import type { SkinUnit } from '../../src/collection/catalog';
-import { MODES, SIEGE, UT } from '../../src/config';
+import { MODES, UT } from '../../src/config';
 import { Camera } from '../../src/render/camera';
 import { studioLight } from '../../src/render/three/arena';
 import { ARENA } from '../../src/render/three/arena/style';
 import { createForgeLighting } from '../../src/render/three/forge/lighting';
-import { loadHowitzer } from '../../src/render/three/forge/siege/asset';
-import { TankLayer } from '../../src/render/three/forge/siege/tankLayer';
+import { TankModels } from '../../src/render/three/forge/siege/tankModels';
 import { loadPatterns } from '../../src/render/three/forge/skins/dress';
 import { FINISH_ROWS } from '../../src/render/three/forge/skins/finishes';
 import { SPECIALS, SPECIAL_NAMES, skinNumber } from '../../src/render/three/forge/skins/specials';
@@ -42,12 +41,12 @@ floor.receiveShadow = true;
 scene.add(floor);
 
 const forge = new ForgeUnits();
-const [howitzer] = await Promise.all([loadHowitzer(SIEGE.turretX), forge.load(), loadPatterns()]);
+const tanks = new TankModels();
+await Promise.all([tanks.load(), forge.load(), loadPatterns()]);
 if (!q.has('check')) await forge.loadDetail();
 const specials = SPECIAL_NAMES.map((name) => skinNumber(SPECIALS[name], name));
-while (!specials.map((skin) => forge.hasSkin(skin)).every(Boolean)) await new Promise((r) => setTimeout(r, 50));
-const tanks = new TankLayer(howitzer, 256, SIEGE.turretX);
-scene.add(forge.group, ...tanks.meshes, tanks.shadow);
+while (!specials.flatMap((skin) => [forge.hasSkin(skin), tanks.hasSkin(skin)]).every(Boolean)) await new Promise((r) => setTimeout(r, 50));
+scene.add(forge.group, tanks.group);
 const sprites = new SpriteLayer(16, true);
 const cam = new OrthographicCamera();
 
@@ -81,7 +80,7 @@ function draw(figures: Figure[], team: readonly number[], zoom: number): void {
     if (type !== UT.Howitzer) forge.statue(type, x, 0, z, forge.size(type), yaw, team, 1, skin);
     else {
       tanks.add({
-        x, z, heave: 0, hull: yaw, turret: 0, siege: num('siege', 0), lift: 0, recoil: 0, drum: 0, wheelL: 0, wheelR: 0, pitch: 0, roll: 0,
+        x, z, heave: 0, hull: yaw, turret: 0, siege: num('siege', 0), lift: num('lift', 0), recoil: num('recoil', 0), drum: 0, wheelL: 0, wheelR: 0, pitch: 0, roll: 0,
         color: team, shade: 1, burn: 0, skin,
       });
     }
