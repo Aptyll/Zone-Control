@@ -27,12 +27,12 @@
  * edge in between: another box in the box made it look like a cage. A portrait is a button, a still is not.
  */
 .portrait, .still {
-  --soft: 50px; --out: 90deg;
+  --soft: 50px; --end: 0px; --out: 90deg;
   position: absolute; left: var(--half); top: var(--half); bottom: var(--half); width: calc(var(--words) - 2px); box-sizing: border-box; padding-right: calc(var(--words) - 2px - var(--win));
   overflow: hidden; display: grid; place-content: start center;
   background: linear-gradient(#232a30, #232a3000 30px), radial-gradient(ellipse 66% 92% at 36% 26%, #4b5661, #2e353d 54%, #1b2025);
   clip-path: polygon(0 0, 100% 0, 100% 100%, var(--bl) 100%, 0 calc(100% - var(--bl)));
-  mask: linear-gradient(var(--out), #000 calc(100% - var(--soft)), #000c calc(100% - 0.68 * var(--soft)), #0004 calc(100% - 0.3 * var(--soft)), transparent);
+  mask: linear-gradient(var(--out), #000 calc(100% - var(--end) - var(--soft)), #000c calc(100% - var(--end) - 0.68 * var(--soft)), #0004 calc(100% - var(--end) - 0.3 * var(--soft)), transparent calc(100% - var(--end)));
 }
 /* a building stands in the middle and has no shoulders to cut, so only its light runs out */
 [data-picture] { --soft: 30px; }
@@ -66,9 +66,12 @@
 .pick .bar { position: absolute; left: var(--words); right: 14px; top: 62px; height: 3px; border: 0; }
 .crew .bar { display: none; }
 .roster { position: absolute; left: var(--words); top: 44px; width: calc(100% - var(--words) - 10px); height: 74px; }
-/* a building, from the top down like one alone: its name, its health or how long it still takes, the same as a line, and who is inside */
-.post .pick-name { display: grid; gap: 37px; }
-.pick .hp { position: absolute; left: var(--words); top: 35px; line-height: 20px; }
+/* a building, from the top down: its name, its health in the plates that are soldiers elsewhere, and who is inside, or what it is busy with */
+.post .pick-name { display: grid; gap: 40px; }
+.post > :is(.tenths, .sel-seats) { position: absolute; left: var(--words); right: 14px; top: 44px; width: calc(100% - var(--words) - 14px); height: 24px; }
+.post > .sel-seats { top: 80px; height: 30px; }
+.post:is(.site, :has(small:not(:empty))) > .sel-seats, .site > .tenths { display: none; }
+@container pick (min-width: 280.1px) { .post:not(.site) > .bar { display: none; } }
 .post.off canvas { filter: saturate(0.35) brightness(0.6); }
 
 /* no room beside the picture: everything goes on top of it, with the health along the edge */
@@ -79,7 +82,7 @@
   .pick .name { font-size: 16px; font-weight: 600; }
   .post .pick-name:has(small:not(:empty)) i { display: none; }
   .pick .bar { display: block; left: 11px; right: 11px; top: auto; bottom: 9px; height: 4px; }
-  .pick .bar[data-level='full'], .roster, .pick .hp { display: none; }
+  .pick .bar[data-level='full'], .pick > :is(.roster, .tenths, .sel-seats) { display: none; }
 }
 
 @container pick (max-width: 125px) {
@@ -101,7 +104,8 @@
 
 /* One soldier, one kind of them or one building: the picture has one and a half places and shows both shoulders. The name leads, the numbers stand half a place apart. */
 #sel-body > .one { --win: calc(1.5 * var(--u) - 8px); container: one / inline-size; }
-.one > [data-face] { --soft: 78px; }
+/* the picture ends a little before its box does, and nothing of it may be left to see there: that was a cut through the shoulder */
+.one > [data-face] { --soft: 74px; --end: 8px; }
 .one > :is(.sel-who, .sel-how, .bar, .roster, .numbers) { position: absolute; left: var(--words); right: 14px; }
 .sel-who, .sel-how, .names { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sel-who { top: 8px; font: 700 24px/28px var(--font); color: #fff; }
@@ -131,7 +135,7 @@
 :is(.one, .pick) > .bar[data-level='full'] i { display: none; }
 .numbers { bottom: 10px; display: flex; }
 .num { flex: none; box-sizing: border-box; min-width: calc(0.5 * var(--u)); padding-right: 8px; white-space: nowrap; line-height: 18px; }
-.num b { display: block; color: #dde3ea; font-variant-numeric: tabular-nums; }
+.num b { display: block; color: #c6cfda; font-variant-numeric: tabular-nums; }
 .num > .gem { float: left; margin: 3px 5px 0 0; }
 .num em { font-style: normal; font-size: var(--small); line-height: 15px; color: var(--muted); }
 /* the marks show the health of each one, so there is no line for all of them */

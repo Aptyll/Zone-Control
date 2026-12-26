@@ -13,7 +13,7 @@ import { Living } from './living';
 import { cardHead, fillBar, markup, quoted, text } from './parts';
 import { picture, turnFile, unitPicture, type PictureName } from './portraits';
 import { rankOf } from './ranks';
-import { drawLine, drawRoster, markCanvas, markSize, needsLine } from './roster';
+import { drawLine, drawRoster, drawTenths, markCanvas, markSize, needsLine } from './roster';
 import { matchups, prize, sumUp, type Match } from './strength';
 import { SUMS, hasNext, sumOf } from './sums';
 import { CAN_BUILD, worthBuilding } from './tabs';
@@ -259,7 +259,7 @@ export class SelectionPanel {
     // one size for all of them, so more marks always means more soldiers
     const size = Math.min(...crews.map(({ healths, canvas }) => markSize(healths.length, canvas.clientWidth, canvas.clientHeight, MARK)));
     for (const { type, healths, canvas } of crews) {
-      const key = `${size} ${canvas.clientWidth} ${canvas.clientHeight} ${sharpness()} ${healths.map((h) => Math.ceil(h * 12))}`;
+      const key = `${size} ${canvas.clientWidth} ${canvas.clientHeight} ${sharpness()} ${healths.map((h) => Math.ceil(h * 16))}`;
       if (!size || this.drawn.get(canvas) === key) continue;
       this.drawn.set(canvas, key);
       const alone = types.length === 1;
@@ -385,16 +385,28 @@ export class SelectionPanel {
     if (gun) this.set('damage', TURRET.damage);
     if (gun) this.set('range', TURRET.range / U, undefined, 1);
     if (!bunker) return;
+    this.say('inside', `${w.garrisonOf(s).length} / ${w.garrisonCapacity(s.owner)}`);
+    this.seats(this.one('.sel-seats')!, s);
+  }
+
+  /** Who is inside a bunker, and how much room is left. */
+  private seats(seats: HTMLElement, s: Structure): void {
+    const w = this.g.world;
     const room = w.garrisonCapacity(s.owner);
     const inside = w.garrisonOf(s);
-    this.say('inside', `${inside.length} / ${room}`);
-    const seats = this.one('.sel-seats')!;
-    const key = `${room} ${inside.map((u) => u.type)}`;
-    if (seats.dataset.key === key) return;
-    seats.dataset.key = key;
     const size = Math.floor(markSize(room, seats.clientWidth, seats.clientHeight, SEAT));
+    const key = `${room} ${size} ${sharpness()} ${inside.map((u) => u.type)}`;
+    if (!size || seats.dataset.key === key) return;
+    seats.dataset.key = key;
     // a free seat is the dark shape of the soldier it waits for
     seats.replaceChildren(...Array.from({ length: room }, (_, i) => this.mark(inside[i]?.type ?? UT.Trooper, size, inside[i] ? '#c6cfda' : '#3a424c')));
+  }
+
+  private tenths(canvas: HTMLCanvasElement, health: number): void {
+    const key = `${canvas.clientWidth} ${sharpness()} ${Math.ceil(health * 160)}`;
+    if (!canvas.clientWidth || this.drawn.get(canvas) === key) return;
+    this.drawn.set(canvas, key);
+    drawTenths(canvas, health, sharpness());
   }
 
   private buildings(structs: Structure[]): void {
@@ -409,14 +421,17 @@ export class SelectionPanel {
       // what tells them apart leads. All of them are bunkers, and the picture says so too, so that word is small and goes first where room is short
       const short = bunker ? `${UNIT_STATS[unit].name}<i>bunker</i>` : rows < 2 ? called(s) : shortName(s.type);
       return `<div class="pick post slab" role="button" data-struct="${s.id}" ${tip(cardHead(elite(s, called(s))) + (bunker ? `${RING_NAMES[s.ring]}: makes ${UNIT_STATS[unit].plural}` : STRUCT_STATS[s.type].blurb) + PICK.replace('these', 'this one').replace('them', 'it'))}>
-        ${place('portrait', looks(s))}<span class="pick-name"><span class="name">${short}${s.elite ? icon('elite') : ''}</span><small></small></span><span class="hp"></span><div class="bar"><i></i></div></div>`;
+        ${place('portrait', looks(s))}<span class="pick-name"><span class="name">${short}${s.elite ? icon('elite') : ''}</span><small></small></span><canvas class="tenths"></canvas>${bunker ? '<span class="sel-seats"></span>' : ''}<div class="bar"><i></i></div></div>`;
     }).join(''), rows, perTab);
     for (const s of all) {
       const e = this.one(`[data-struct="${s.id}"]`)!;
       this.health(e, s, s.maxHp);
       e.classList.toggle('off', s.retired);
       this.site(e, s.built ? null : s.progress);
-      const inside = s.type === ST.Bunker ? w.garrisonOf(s).length : 0;
+      if (s.built) this.tenths(e.querySelector('.tenths')!, s.hp / s.maxHp);
+      const seats = e.querySelector<HTMLElement>('.sel-seats');
+      if (seats) this.seats(seats, s);
+      const inside = seats && !seats.clientWidth ? w.garrisonOf(s).length : 0; // no room for the seats: in words
       text(e.querySelector('small'), !s.built ? `${timeLeft(s)}s` : s.morph ? `${Math.ceil(s.morphLeft / SIM_HZ)}s` : s.retired ? 'retired' : inside ? `${inside} inside` : '');
     }
   }
@@ -435,11 +450,11 @@ export class SelectionPanel {
    * under construction is not hurt, so there the line is how far it has come.
    */
   private health(slab: HTMLElement, thing: Unit | Structure, max: number): void {
-    const e = slab.querySelector<HTMLElement>('.hp')!;
+    const e = slab.querySelector<HTMLElement>('.hp');
     const share = thing.hp / max;
     const grown = 'built' in thing && !thing.built ? thing.progress : null;
     text(e, `${whole(Math.ceil(thing.hp))} / ${whole(max)}`);
-    e.style.color = grown !== null || share > 0.6 ? '' : healthColor(share);
+    if (e) e.style.color = grown !== null || share > 0.6 ? '' : healthColor(share);
     fillBar(slab, grown ?? share, grown === null ? undefined : 'work');
   }
 
