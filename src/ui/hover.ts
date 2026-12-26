@@ -70,8 +70,8 @@ export class HoverCard {
   private read = false;
   private view = '';
 
-  /** `tip` is the box of the tips for new players, which a card must not cover. */
-  constructor(private g: Game, private tooltip: Tooltip, private tip: HTMLElement, private enabled: () => boolean) {
+  /** `words` is where the console talks, above its tabs. No card covers that or anything below it. */
+  constructor(private g: Game, private tooltip: Tooltip, private words: HTMLElement, private enabled: () => boolean) {
     window.addEventListener('mousemove', (e) => {
       // a resting hand trembles: only a real move starts over
       if (Math.hypot(e.clientX - this.x, e.clientY - this.y) < 4) return;
@@ -112,7 +112,7 @@ export class HoverCard {
       if (this.read || this.since < TIPS.cardRead) return;
       this.read = true;
       if (card.id) markRead(card.id);
-    } else if (card && this.tooltip.onBoard(card.html, this, card.of ? this.onScreen(card.of) : null, this.tip)) {
+    } else if (card && this.tooltip.onBoard(card.html, this, card.of ? this.onScreen(card.of) : null, this.words)) {
       this.shown = card;
       this.read = false;
       this.since = 0;

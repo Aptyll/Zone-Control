@@ -254,30 +254,23 @@ export interface Prompt { id: string; face: Face; name: string; text: string }
 const READ = 4;
 
 export class OrderPrompt {
-  private words = document.createElement('div');
-  private why = document.createElement('div');
-
-  constructor(private root: HTMLElement) {
-    this.why.className = 'reply warn';
-    this.words.className = 'slab lid-words';
-    root.append(this.why, this.words);
-  }
+  /** `lid` is for the help, `why` for the plain words above it. */
+  constructor(private lid: HTMLElement, private why: HTMLElement) {}
 
   /** `help` is false for players who turned the tips off. */
   show(p: Prompt | null, help: boolean): void {
-    this.words.replaceChildren();
-    if (p && help && timesRead(p.id) < READ) {
-      markRead(p.id);
-      this.words.innerHTML = withKeys(`<p><b>${p.name}:</b> ${p.text}</p><small>{Esc}cancel</small>`);
-      this.words.prepend(drawFace(p.face));
-    }
     this.warn('');
+    const told = !!p && help && timesRead(p.id) < READ;
+    this.lid.classList.toggle('hidden', !told); // and keeps its words, because it takes a moment to go down
+    if (!told) return;
+    markRead(p.id);
+    this.lid.innerHTML = withKeys(`<p><b>${p.name}:</b> ${p.text}</p><small>{Esc}cancel</small>`);
+    this.lid.prepend(drawFace(p.face));
   }
 
   /** Why the spot under the mouse is a bad one. Everybody gets to see this. */
   warn(why: string): void {
     setText(this.why, why);
-    this.root.classList.toggle('hidden', !this.words.childNodes.length && !why);
   }
 }
 

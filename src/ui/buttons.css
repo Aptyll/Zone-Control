@@ -6,6 +6,9 @@
   /* on a key, from its upper edge: how large the letters are, how high its picture, and where the name and the price begin. A sign without a price below it is larger */
   --letters: 16px; --pic: 52px; --name: 49px; --price: 66px; --big: 64px; --alone: 61px;
 }
+/* it comes up from the edge of the screen and goes back there, together with the unit display */
+#cmdcard { transition: translate var(--settle) var(--ease); }
+#cmdcard[data-view='none'] { visibility: hidden; translate: 0 100%; transition: translate var(--settle) var(--ease), visibility var(--settle); }
 #hud.slim > #cmdcard { --letters: 14px; --pic: 46px; --name: 44px; --price: 58px; --big: 56px; --alone: 54px; }
 .cmd-grid { position: relative; display: grid; grid-template-columns: repeat(5, var(--cell)); }
 .cmd-grid > * { height: var(--cell); }
@@ -96,8 +99,8 @@
 /* other orders: they are there at once and settle in a moment */
 #cmdcard[data-turn='a'] .cmd-face > * { animation: turnA 0.12s ease-out; }
 #cmdcard[data-turn='b'] .cmd-face > * { animation: turnB 0.12s ease-out; }
-@keyframes turnA { from { opacity: 0.4; } }
-@keyframes turnB { from { opacity: 0.4; } }
+@keyframes turnA { from { opacity: 0.7; } }
+@keyframes turnB { from { opacity: 0.7; } }
 
 /* it can be paid now: a light runs around it once */
 .cmd.can-now:not(.aiming)::after { --ring: conic-gradient(from var(--run), #0000 60%, #dfe6ee 94%, #0000); animation: canNow 0.7s ease-in-out both; }

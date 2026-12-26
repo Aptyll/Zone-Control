@@ -6,8 +6,12 @@ const GAP = 12;
 const MOUSE_GAP = 18;
 
 type Box = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
-/** The first explanation waits this long, in ms, so a mouse on its way to somewhere else does not set one off. The next ones come at once. */
+/** The first explanation waits this long, in ms, so a mouse on its way to somewhere else does not set one off. */
 const DELAY = 180;
+/** The next one comes sooner, but the mouse has to stay for a moment: one that crossed five orders flashed five cards. A card also waits this long before it goes, so a gap between two buttons does not close it, and twice as long while the mouse crosses others. */
+const CROSS = 70;
+/** So long after a card, the next one still counts as the next one. */
+const WARM = 400;
 
 /**
  * Explains whatever has a `data-tip`, while the mouse is on it. It keeps up when the text changes and goes away with its
@@ -16,9 +20,17 @@ const DELAY = 180;
  * explained once the mouse moves. A box that draws its buttons anew goes on explaining the one under the mouse.
  */
 export class Tooltip {
+  /** What the mouse is on. */
+  private on: HTMLElement | null = null;
+  /** What the card explains. The mouse can be further along already. */
   private of: HTMLElement | null = null;
   private shown = '';
+  /** Until the next card comes, and until this one goes. */
   private timer = 0;
+  private going = 0;
+  /** When the mouse left what the card explains, and when the last card of a button went away. */
+  private left = 0;
+  private gone = -WARM;
   /** The box with `data-tips` around what the mouse went to last, null without such a box, undefined without anything to explain. */
   private home: Element | null | undefined;
 
@@ -28,11 +40,11 @@ export class Tooltip {
     let y = NaN;
     let later: HTMLElement | null = null;
     document.addEventListener('mouseover', (e) => {
-      const of = (e.target as HTMLElement).closest?.<HTMLElement>('[data-tip]') ?? null;
-      if (of && of === this.of) return;
+      const on = (e.target as HTMLElement).closest?.<HTMLElement>('[data-tip]') ?? null;
       const rests = e.clientX === x && e.clientY === y;
-      later = rests && of && of.closest('[data-tips]') !== this.home ? of : null;
-      this.over(later ? null : of);
+      later = rests && on && on !== this.on && on.closest('[data-tips]') !== this.home ? on : null;
+      if (!later && on === this.on) return;
+      this.over(later ? null : on);
     });
     document.addEventListener('mousemove', (e) => {
       if (e.clientX === x && e.clientY === y) return;
@@ -43,33 +55,47 @@ export class Tooltip {
     });
   }
 
-  private over(of: HTMLElement | null): void {
-    const next = !!this.of && !this.box.classList.contains('hidden');
-    this.hide();
-    this.of = of;
-    this.home = of?.closest('[data-tips]');
-    if (of && next) this.show();
-    else if (of) this.timer = window.setTimeout(() => this.show(), DELAY);
+  private over(on: HTMLElement | null): void {
+    if (!this.of) this.hide(); // a card about something on the board does not wait
+    clearTimeout(this.timer);
+    clearTimeout(this.going);
+    const now = performance.now();
+    if (this.on === this.of) this.left = now;
+    this.on = on;
+    this.home = on?.closest('[data-tips]');
+    if (on === this.of) return; // it came back before the card could change
+    if (on) this.timer = window.setTimeout(() => this.explain(on), this.of || now - this.gone < WARM ? CROSS : DELAY);
+    if (this.of) this.going = window.setTimeout(() => this.close(), (on ? 2 * CROSS : CROSS) - (now - this.left));
   }
 
-  hide(): void {
-    clearTimeout(this.timer);
-    this.timer = 0;
+  private explain(of: HTMLElement): void {
+    clearTimeout(this.going);
+    this.of = of;
+    this.shown = '';
+    this.update();
+  }
+
+  /** The card goes. The one about what the mouse is on now may still come. */
+  private close(): void {
+    clearTimeout(this.going);
+    if (this.of) this.gone = performance.now();
     this.of = null;
     this.shown = '';
     this.box.classList.add('hidden');
   }
 
-  private show(): void {
-    this.timer = 0;
-    this.update();
+  hide(): void {
+    this.close();
+    clearTimeout(this.timer);
+    this.on = null;
   }
 
   /** Call when the texts may have changed. */
   update(): void {
     const { of } = this;
-    if (!of || this.timer) return;
-    const tip = of.getClientRects().length ? of.dataset.tip ?? '' : '';
+    if (!of) return;
+    const there = of.getClientRects().length && getComputedStyle(of).visibility !== 'hidden';
+    const tip = (there && of.dataset.tip) || '';
     if (!tip) return this.hide();
     if (tip === this.shown) return;
     this.shown = tip;
@@ -86,23 +112,23 @@ export class Tooltip {
 
   /**
    * A card about something on the board. It stands beside that, at the right or else at the left, and never on it. `of` is where
-   * it is on the screen. Without edges, the card stands below the mouse. It stays above `clear`. False if a button is being explained.
+   * it is on the screen. Without edges, the card stands below the mouse. It stays above `clear` and what is below that. False if a button is being explained.
    */
   onBoard(html: string, mouse: { x: number; y: number }, of: Box | null, clear: Element): boolean {
-    if (this.of) return false;
+    if (this.on || this.of) return false;
     const k = uiScale();
-    const lid = clear.getBoundingClientRect(); // empty while it is hidden
+    const words = clear.getBoundingClientRect();
     this.place(html, (w, h) => {
       const right = Math.max(of ? of.right / k + GAP : 0, mouse.x / k + MOUSE_GAP);
       const x = of && right + w + GAP > window.innerWidth / k ? Math.min(of.left / k - GAP, mouse.x / k - MOUSE_GAP) - w : right;
       const y = of ? (of.top + of.bottom) / 2 / k - h / 2 : mouse.y / k + MOUSE_GAP;
-      return [x, x + w > lid.left / k && x < lid.right / k ? Math.min(y, lid.top / k - GAP - h) : y];
+      return [x, x + w > words.left / k && x < words.right / k ? Math.min(y, words.top / k - GAP - h) : y];
     });
     return true;
   }
 
   offBoard(): void {
-    if (!this.of) this.hide();
+    if (!this.on && !this.of) this.hide();
   }
 
   private place(html: string, spot: (w: number, h: number) => [x: number, y: number], width = 0): void {

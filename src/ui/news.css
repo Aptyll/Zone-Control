@@ -50,8 +50,9 @@
 :is(#hint.trouble, #notices > .warn, #notices > .bad) .notice-face { background: radial-gradient(ellipse 62% 80% at 50% 45%, #612a2b, #3a1c1e 60%, #271416); }
 
 /*
- * Where the console talks: right on top of the tabs and exactly as wide, like a lid. From the bottom up: a tip, or help with
- * the order that waits, and the answer to the last click. It comes out from behind the tabs, so nothing is drawn below them.
+ * Where the console talks: right on top of the tabs and exactly as wide, like a lid. From the bottom up: help with the order
+ * that waits, or else a tip, why the spot under the mouse is a bad one, and the answer to the last click. The lid comes out
+ * from behind the tabs, so nothing is drawn below them.
  */
 #low { position: absolute; left: var(--block); width: var(--wide); bottom: var(--shelf); display: grid; justify-items: center; clip-path: polygon(-100cqw -100cqh, 200cqw -100cqh, 200cqw calc(100% + 24px), 100% calc(100% + 24px), 100% calc(100% + 2px), -100cqw calc(100% + 2px)); pointer-events: none !important; }
 #groups.any ~ #low { bottom: calc(var(--shelf) + var(--ledge)); }
@@ -62,13 +63,22 @@
 .reply.fade { opacity: 0; }
 .reply p { margin: 0; }
 .reply > :is(b, small) { display: none; }
+#why:empty { display: none; }
 
-/* a lid: a picture of what it is about, and the words. With up to two lines it ends exactly as high as the minimap beside it */
-.lid-words { display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; min-height: calc(var(--map) - var(--panel) - var(--tab)); padding: var(--half) 16px var(--half) var(--half); font: 500 16px/21px var(--font); animation: lidIn var(--arrive) var(--ease); }
-@keyframes lidIn { from { transform: translateY(100%); } }
-/* the lid is there already: only what it says changes */
+/* one lid for both, so when a tip follows an order only the words change. It rises and sinks behind the tabs, and what stands above it goes along */
+#lid { display: grid; grid-template-rows: 0fr; width: 100%; transition: grid-template-rows 0.16s ease-in; }
+#lid:has(> * > :not(.hidden)) { grid-template-rows: 1fr; transition: grid-template-rows var(--arrive) var(--ease); }
+#lid > * { display: grid; align-self: start; min-height: 0; }
+#lid > * > * { grid-area: 1 / 1; }
+/* the words go down with it */
+#lid:not(:has(> * > :not(.hidden))) > * > .hidden { display: flex !important; visibility: hidden; transition: visibility 0.16s; }
+/* the order goes first, and the tip waits below it */
+#modebar:not(.hidden) + #hint { visibility: hidden; }
+
+/* a picture of what it is about, and the words. With up to two lines it ends exactly as high as the minimap beside it */
+.lid-words { display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; min-height: calc(var(--map) - var(--panel) - var(--tab)); padding: var(--half) 16px var(--half) var(--half); font: 500 16px/21px var(--font); }
 .lid-words > :is(.notice-face, p) { animation: settleIn 0.12s ease-out; }
-#modebar:has(+ #hint:not(.hidden)) .lid-words { animation: none; }
+#modebar:not(.hidden) + #hint > :is(.notice-face, p) { animation: none; }
 .lid-words p { margin: 0; padding: 4px 0 6px; text-wrap: pretty; }
 .lid-words strong { display: block; color: #eef2f6; }
 .lid-words b { color: #fff; }
@@ -76,12 +86,7 @@
 .lid-words .notice-face .icon { width: 34px; height: 34px; }
 .lid-words canvas { left: 50%; translate: -50%; }
 
-#modebar { display: grid; justify-items: center; width: 100%; }
-#modebar > :empty { display: none; }
-
 /* a tip (tips.ts). Clicks go through it to the battlefield, and only its buttons take them */
-#hint.hidden { transform: translateY(100%); transition: transform 0.16s ease-in, display 0.16s allow-discrete; animation: none; }
-#modebar:not(.hidden) + #hint { display: none; }
 /* it was read by now, and nobody follows it: it steps back behind the match and goes, but not from under the mouse */
 #hint > :is(.notice-face, p) { transition: opacity 1.2s; }
 #hint.read > :is(.notice-face, p) { opacity: 0.6; }
@@ -94,3 +99,4 @@
 #hint-close:hover { color: #fff; }
 #hint-off { visibility: hidden; position: absolute; right: 0; bottom: 100%; padding: 4px 10px 5px; font-size: var(--small); color: var(--muted); background: #1a1e22; transition: visibility 0s 0.6s; }
 #hint-close:hover + #hint-off, #hint-off:is(:hover, :focus-visible) { visibility: visible; transition-delay: 0s; }
+#hint.hidden > #hint-off { visibility: hidden; transition: none; }

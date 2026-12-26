@@ -39,7 +39,7 @@ const state = () => {
   return {
     mode: g.input.mode.kind, army: g.selectedArmy().length, builders: g.selectedBuilders().length, bunkers: g.selectedBunkers().length,
     paused: g.paused, muted: g.audio.muted, x: g.cam.x, y: g.cam.y, zoom: g.cam.zoom, upgrades: g.hud.upgradesOpen,
-    bar: document.getElementById('modebar').className !== 'hidden', aiming: [...document.querySelectorAll('.cmd.aiming')].map((e) => e.dataset.key).join(''),
+    bar: !document.getElementById('modebar').classList.contains('hidden'), aiming: [...document.querySelectorAll('.cmd.aiming')].map((e) => e.dataset.key).join(''),
     order: lead?.order, stops: lead ? lead.path.length : 0, // after the one they are walking to
     goal: lead ? [lead.goalX, lead.goalY] : null, notice: document.getElementById('answer').textContent,
   };
