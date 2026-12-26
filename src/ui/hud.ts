@@ -19,9 +19,9 @@ import { OrderButtons } from './buttons';
 import { CommandCard, type Cell } from './card';
 import { fmtTime } from './format';
 import { HoverCard, placementWarning } from './hover';
-import { RESOURCE_ICONS, UNIT_ICONS, icon, type IconName } from './icons';
+import { RESOURCE_ICONS, UNIT_ICONS, icon, type IconName, type SteelName } from './icons';
 import { preloadPortraits } from './portraits';
-import { preloadSigns } from './steelSigns';
+import { preloadSigns, steelSign } from './steelSigns';
 import { STRUCT_ICONS, SelectionPanel } from './selection';
 import { GroupTabs, type GroupId } from './tabs';
 import { Lobby } from './lobby';
@@ -39,7 +39,7 @@ import { TipEngine, forgetTips, nextKey, type Subject } from './tips';
 import { Tooltip } from './tooltip';
 
 /** The sign for every `data-icon`: units by their type, buildings by theirs. */
-const SIGNS: Record<string, IconName> = {
+const SIGNS: Record<string, SteelName> = {
   up: 'upgrade', bunker: 'bunker',
   ...Object.fromEntries(Object.entries(UNIT_ICONS).map(([type, name]) => [`u${type}`, name])),
   ...Object.fromEntries(Object.entries(STRUCT_ICONS).map(([type, name]) => [`s${type}`, name])),
@@ -124,7 +124,7 @@ export class Hud {
       <div id="console"></div>
       <div id="resources">
         <div class="res" data-tip="${quoted(`${cardHead('Minerals')}Everyone gets 5 every 3 seconds. Kills and crystals pay more.`)}">${RESOURCE_ICONS.minerals}<span id="minerals">0</span></div>
-        <div class="res" data-tip="${quoted(`${cardHead('Soldiers')}Yours, and how many there is room for. At the limit your bunkers wait. Each bunker and supply cache adds 5.`)}">${RESOURCE_ICONS.soldiers}<span id="supply"><b>0</b><i>/50</i></span></div>
+        <div class="res" data-tip="${quoted(`${cardHead('Soldiers')}Yours, and how many there is room for. At the limit your bunkers wait. Each bunker and supply cache adds 5.`)}"><span class="ico" data-icon="u0" data-steel="24"></span><span id="supply"><b>0</b><i>/50</i></span></div>
       </div>
       <div id="mapbar"><div id="bought"></div><div id="clockbar" class="slab"><span id="clock">00:00</span></div></div>
       <div id="tabs"></div>
@@ -177,6 +177,7 @@ export class Hud {
       this.console = this.g.cam.covered = plate.offsetHeight * scale;
       this.g.cam.clamp();
       this.selection?.reset(); // its pictures need more or fewer pixels now
+      this.fillIcons(r);
       for (const s of this.steel) s.reset();
     });
     quality.onLowered = () => this.notice('Graphics lowered to keep the match smooth. You can change this in the settings', 'info', { face: sign('settings', '#c3ccd6') });
@@ -280,11 +281,13 @@ export class Hud {
     this.menu.home();
   }
 
-  /** Draws the sign of every [data-icon] below `root`, in the text color there. */
+  /** Draws the sign of every [data-icon] below `root`: in the text color there, or as a piece of steel where `data-steel` says how large. */
   fillIcons(root: HTMLElement): void {
     root.querySelectorAll<HTMLElement>('[data-icon]').forEach((e) => {
       const name = SIGNS[e.dataset.icon!];
-      if (name) e.innerHTML = icon(name);
+      if (!name) return;
+      if (e.dataset.steel) e.replaceChildren(steelSign(name, +e.dataset.steel));
+      else e.innerHTML = icon(name);
     });
   }
 

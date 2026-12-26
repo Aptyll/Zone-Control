@@ -8,7 +8,7 @@ import { sharpness } from '../settings/uiScale';
 import { Order, type Structure, type Unit } from '../sim/entities';
 import type { World } from '../sim/world';
 import { called, doing, inOrder, jobOf, looks, purpose, shortName, supplyOf, timeLeft, workOf, type Work } from './doing';
-import { UNIT_ICONS, icon, type IconName } from './icons';
+import { UNIT_ICONS, icon, type IconName, type SteelName } from './icons';
 import { Living } from './living';
 import { cardHead, fillBar, markup, quoted, text } from './parts';
 import { picture, turnFile, unitPicture, type PictureName } from './portraits';
@@ -27,7 +27,7 @@ const GRIDS = [[1, 1], [2, 1], [2, 2], [3, 2], [3, 3]] as const;
 /** Side of a picture: as wide as a block of the panel, see --u in style.css. */
 const FACE = 148;
 /** Pictures of what has no portrait. */
-export const STRUCT_ICONS: Record<number, IconName> = {
+export const STRUCT_ICONS: Record<number, SteelName> = {
   [ST.Bunker]: 'bunker', [ST.Depot]: 'depot', [ST.Sensor]: 'sensor', [ST.Shield]: 'shieldTower', [ST.Turret]: 'turret', [ST.GunSite]: 'howitzer',
 };
 

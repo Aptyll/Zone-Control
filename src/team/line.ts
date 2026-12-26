@@ -3,8 +3,8 @@ import type { Game } from '../game';
 import { TEAM_INK as TEAM } from '../render/palette';
 import type { World } from '../sim/world';
 import { escapeHtml } from '../ui/format';
-import { RESOURCE_ICONS } from '../ui/icons';
 import { text } from '../ui/parts';
+import { steelSign } from '../ui/steelSigns';
 import { Calm, activityOf, type Activity } from './activity';
 
 /**
@@ -20,7 +20,8 @@ export class PartnerLine {
     const { root } = this;
     root.className = 'mate';
     root.style.setProperty('--c', TEAM[partner]);
-    root.innerHTML = `<b></b><span class="mate-army">${RESOURCE_ICONS.soldiers}<i></i></span><span class="mate-does"></span>`;
+    root.innerHTML = `<b></b><span class="mate-army"><span data-icon="u0" data-steel="20"></span><i></i></span><span class="mate-does"></span>`;
+    root.querySelector('[data-icon]')!.append(steelSign('trooper', 20));
     parent.append(root);
     this.does = root.querySelector('.mate-does')!;
     root.addEventListener('pointerover', () => { root.dataset.tip = teamCard(g, partner, name()); });

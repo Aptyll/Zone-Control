@@ -1,6 +1,7 @@
 import type { Game } from '../game';
 import { TEAM_HUD as TEAM } from '../render/palette';
 import { buttonOf, keyLabel, withKeys } from '../settings/keys';
+import { sharpness } from '../settings/uiScale';
 import type { CardView, Cell } from './card';
 import { cardSign, icon } from './icons';
 import { cardHead, markup, text } from './parts';
@@ -15,7 +16,7 @@ const EXTRAS = 2;
 /** Height of a picture and how far it is pushed up, in HUD pixels, so that its subject stands between the upper edge and the name. */
 const FRAME: Partial<Record<PictureName, [height: number, up: number]>> = { bunker: [54, 9], elite: [54, 9], depot: [56, 9], sensor: [42, -3], shield: [58, 9], turret: [58, 11], howitzer: [54, 2], builder: [54, 0], nuke: [54, 4] };
 /** How wide the grid of a sign is, in HUD pixels. */
-const SIGN = 42;
+const SIGN = 38;
 /** What marks.ts puts on a button that was just pressed, and the light of one that can be paid now. */
 const MARKS = ['pressed', 'flash-ok', 'flash-bad', 'can-now'];
 
@@ -78,7 +79,7 @@ class Square {
     const [face, wait, key, corner, name, last] = e.children as HTMLCollectionOf<HTMLElement>;
     // a thing shows itself, and an order or an upgrade what it does
     const sign = c.picture ? undefined : cardSign(view, c.key, c.id);
-    const look = `${c.picture} ${color} ${sign} ${states.danger}`;
+    const look = `${c.picture} ${color} ${sign} ${states.danger} ${sharpness()}`;
     if (this.look !== look) {
       this.look = look;
       face.replaceChildren();

@@ -10,7 +10,7 @@ import bpy  # first, the others come with it
 import bmesh
 from mathutils import Matrix, Vector
 from mathutils.geometry import tessellate_polygon
-from PIL import Image
+from PIL import Image, ImageChops
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '../../..'))
@@ -20,7 +20,7 @@ CELL, COLUMNS, SHOWS = 160, 8, 30
 FOLD, LOW, STEEP, ROUND = 3.1, 1.0, .58, .24
 PLATE = .72  # a plate without a fold lies flat, at this share of the height of a fold
 TILT = 20  # degrees the camera looks from below the middle, which shows how thick the steel is
-LIT, AWAY = '#e2e7ed', '#7f8a96'
+LIT, AWAY = '#dde2e8', '#a6b0bc'
 METAL, ROUGH = .82, .32
 
 
@@ -139,7 +139,7 @@ def plates(e, m=Matrix()):
             loops += stroke(line, closed, float(e.get('stroke-width') or 2)) if 's' in kind else [line]
         loops = [[tuple((m @ Vector((*p, 0)))[:2]) for p in line] for line in loops]
         for line in sorted(loops, key=area, reverse=True):
-            around = next((holes for _, outline, holes in out if inside(line[0], outline)), None)
+            around = next((holes for _, outline, holes in out if all(inside(p, outline) for p in line)), None)  # all of it, because neighbors touch and lines cross
             if around is None:
                 out.append(('d' in kind, line, []))
             else:
@@ -173,12 +173,13 @@ def fold(plate, others):
 
 def forge(plate, others, mats):
     away, outline, holes = plate
+    over = .01 * others.index(plate)  # where two cross, one has to lie on top
     at = fold(plate, others)
     far = (lambda p: abs((p[0] - at[0][0]) * at[1].y - (p[1] - at[0][1]) * at[1].x)) if at else (lambda p: 0)
     slope = min(STEEP, (FOLD - LOW) / max(max(map(far, outline)), .01))
     top = FOLD if at else FOLD * PLATE
     bm, loops = bmesh.new(), [outline, *holes]
-    verts = [bm.verts.new((p[0] - 12, 12 - p[1], top - slope * far(p))) for line in loops for p in line]
+    verts = [bm.verts.new((p[0] - 12, 12 - p[1], top + over - slope * far(p))) for line in loops for p in line]
     for triangle in tessellate_polygon([[Vector((*p, 0)) for p in line] for line in loops]):
         bm.faces.new([verts[i] for i in triangle])
     bmesh.ops.dissolve_limit(bm, angle_limit=.01, verts=bm.verts, edges=bm.edges)
@@ -214,13 +215,13 @@ def steel(name, col):
 
 
 def studio(spp):
-    """The light of the buildings on the keys next to them: a warm lamp at the upper left and a cool edge from the right."""
+    """One warm lamp at the upper left, like that of the buildings on the keys next to them, but higher: so shadows are short, and what is turned away stays light enough to be seen on a dark key."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s = bpy.context.scene
     s.render.engine, s.cycles.samples, s.cycles.use_denoising = 'CYCLES', spp, True
     s.render.film_transparent, s.render.image_settings.color_mode = True, 'RGBA'
     s.render.resolution_x = s.render.resolution_y = CELL
-    s.view_settings.view_transform, s.view_settings.look, s.view_settings.exposure = 'AgX', 'AgX - Medium High Contrast', .2
+    s.view_settings.view_transform, s.view_settings.look, s.view_settings.exposure = 'AgX', 'AgX - Medium High Contrast', -.05
 
     def add(name, data, place=Matrix()):
         ob = bpy.data.objects.new(name, data)
@@ -228,12 +229,9 @@ def studio(spp):
         s.collection.objects.link(ob)
         return ob
 
-    def lamp(at, size, power, col):
-        d = bpy.data.lights.new('lamp', 'AREA')
-        d.shape, (d.size, d.size_y), d.energy, d.color = 'RECTANGLE', size, power, col
-        add('lamp', d, Matrix.Translation(at) @ (-Vector(at)).to_track_quat('-Z', 'Y').to_matrix().to_4x4())
-    lamp((-34, 40, 30), (16, 16), 52000, (1, .95, .87))
-    lamp((40, -6, 14), (6, 26), 9000, (.62, .78, 1))
+    lamp, at = bpy.data.lights.new('lamp', 'AREA'), Vector((-30, 36, 48))
+    lamp.size, lamp.energy, lamp.color = 26, 46000, (1, .96, .90)
+    add('lamp', lamp, Matrix.Translation(at) @ (-at).to_track_quat('-Z', 'Y').to_matrix().to_4x4())
     camera = bpy.data.cameras.new('camera')
     camera.type, camera.ortho_scale = 'ORTHO', SHOWS
     s.camera = add('camera', camera, Matrix.Translation((0, 0, 1)) @ Matrix.Rotation(math.radians(TILT), 4, 'X') @ Matrix.Translation((0, 0, 60)))
@@ -248,7 +246,7 @@ def studio(spp):
     toward.operation, toward.inputs[1].default_value, share.inputs[1].default_value = 'DOT_PRODUCT', Vector((-.55, .80, .25)).normalized(), -1
     for a, b in ((at.outputs['Generated'], toward.inputs[0]), (toward.outputs['Value'], share.inputs[0]), (share.outputs[0], ramp.inputs[0]), (ramp.outputs[0], N['Background'].inputs[0])):
         L.new(a, b)
-    stops = [(0, .06), (.45, .11), (.62, .30), (.80, .85), (1, .5)]
+    stops = [(0, .30), (.45, .33), (.62, .42), (.80, .70), (1, .45)]
     e = ramp.color_ramp.elements
     while len(e) < len(stops):
         e.new(.5)
@@ -267,6 +265,9 @@ def main():
     s = studio(a.spp)
     mats = steel('lit', LIT), steel('away', AWAY)
     sheet = Image.new('RGBA', (COLUMNS * CELL, -(-len(shapes) // COLUMNS) * CELL))
+    edge = Image.new('L', (CELL, CELL))  # a shadow that reaches the edge of its cell runs out there
+    for k in range(9):
+        edge.paste(round(255 * k / 8), (k, k, CELL - k, CELL - k))
     for i, (name, svg) in enumerate(shapes):
         if a.names and name not in a.names:
             continue
@@ -274,7 +275,9 @@ def main():
         obs = [forge(plate, sign, mats) for plate in sign]
         s.render.filepath = os.path.join(a.out, f'{name}.png')
         bpy.ops.render.render(write_still=True)
-        sheet.paste(Image.open(s.render.filepath), (i % COLUMNS * CELL, i // COLUMNS * CELL))
+        look = Image.open(s.render.filepath)
+        look.putalpha(ImageChops.multiply(look.getchannel('A'), edge))
+        sheet.paste(look, (i % COLUMNS * CELL, i // COLUMNS * CELL))
         for ob in obs:
             bpy.data.objects.remove(ob)
     if not a.names:

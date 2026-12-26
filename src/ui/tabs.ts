@@ -48,7 +48,7 @@ interface Look {
 const health = (share: number): Share[] => (share < HURT ? [{ share }] : []);
 
 const tab = (i: number, icon: string, name: string, extra = ''): string =>
-  `<button class="tab slab${extra}" data-tab="${i + 1}"><kbd></kbd><span class="ico" data-icon="${icon}"></span><b></b><span class="name">${name}</span><span class="bars"></span></button>`;
+  `<button class="tab slab${extra}" data-tab="${i + 1}"><kbd></kbd><span class="ico" data-icon="${icon}" data-steel="24"></span><b></b><span class="name">${name}</span><span class="bars"></span></button>`;
 
 /**
  * One tab per group above the selection panel: its key, how many there are, and whether it needs the player. Tabs keep
