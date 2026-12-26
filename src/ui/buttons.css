@@ -22,7 +22,7 @@
 .cmd.blocked .cmd-face:not(:has(.sign)) { filter: grayscale(1) brightness(1.5) contrast(0.62); opacity: 0.55; }
 .cmd-face > * { position: absolute; left: 50%; translate: -50% 0; }
 /* forged steel (steelSigns.ts), with its shadow. Moved by the layout and not by `translate`, so it lies on whole pixels of the screen */
-.cmd-face .sign { inset: -3px 0 auto; margin: 0 auto; translate: none; }
+.cmd-face .sign { inset: -2px 0 auto; margin: 0 auto; translate: none; }
 /* a key that a tip asks for is a light tile, so a wide sign makes room for it */
 .cmd:has(> .next) .sign { left: 14px; }
 /* a soldier's shoulders run out into the key */

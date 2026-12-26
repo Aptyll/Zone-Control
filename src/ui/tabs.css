@@ -4,8 +4,9 @@
 .tab.slab { padding-left: 24px; color: #aeb8c2; --f1: #242a30; --f2: #1f242a; --f3: #1a1f23; --over1: #2e353c; --over2: #282e34; --over3: #22282d; }
 /* the only color on the face of a tab is red, also while it fades. It glows from above, or covers all of it (below) */
 .tab.slab { --wash: linear-gradient(color-mix(in srgb, #a3322d var(--lit), transparent), transparent); --tint: var(--wash); }
-.tab .ico { flex: none; align-self: flex-start; margin-top: 10px; color: #c6cfda; }
-.tab .icon { width: 21px; height: 21px; }
+/* a sign of steel is larger than its shape, for the shadow */
+.tab .ico { flex: none; align-self: flex-start; width: 24px; height: 24px; margin: 8px -1px 0 -1px; }
+.tab .sign { display: block; margin: -3px; }
 .tab b { font: 700 20px/41px var(--font); color: #d5dce4; font-variant-numeric: tabular-nums; }
 .tab b small { margin-left: 3px; font-size: var(--small); color: var(--muted); }
 .tab .name { font: 600 var(--small)/41px var(--font); }

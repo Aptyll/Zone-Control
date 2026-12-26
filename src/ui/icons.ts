@@ -17,7 +17,7 @@ const CHEST = ['M12 16.34L7.55 16.34 3.35 17.65 2.04 22.1 12 22.1z', 'M12 16.34L
 /** One more, at the upper right. */
 const PLUS = '<path d="M17.6 1.7L20.4 1.7 20.4 4.6 23.3 4.6 23.3 7.4 20.4 7.4 20.4 10.3 17.6 10.3 17.6 7.4 14.7 7.4 14.7 4.6 17.6 4.6z"/>';
 /** The edge of a bunker's roof seen from above. */
-const ROOF = ['M16.14 2L7.86 2 2 7.86 2 16.14 7.86 22 9.1 19 5 14.9 5 9.1 9.1 5 14.9 5z', 'M16.14 2L22 7.86 22 16.14 16.14 22 7.86 22 9.1 19 14.9 19 19 14.9 19 9.1 14.9 5z'] as const;
+const ROOF = ['M2 7.86L7.86 2 9.35 5.6 5.6 9.35zM7.86 2L16.14 2 14.65 5.6 9.35 5.6zM2 16.14L2 7.86 5.6 9.35 5.6 14.65z', 'M16.14 2L22 7.86 18.4 9.35 14.65 5.6zM22 7.86L22 16.14 18.4 14.65 18.4 9.35zM22 16.14L16.14 22 14.65 18.4 18.4 14.65zM16.14 22L7.86 22 9.35 18.4 14.65 18.4zM7.86 22L2 16.14 5.6 14.65 9.35 18.4z'] as const;
 /** Signs that are part of others. The builder's is a hard hat over a visor. */
 const SOLDIER = cut(HELMET[0] + CHEST[0], HELMET[1] + CHEST[1]);
 const BUILDER = cut('M9.3 3.2L6 6 4.6 10.4h4.7zM10.4 1.6h3.2v8.8h-3.2zM2 11.6h20v2.7H2z', 'M14.7 3.2L18 6l1.4 4.4h-4.7zM5.2 15.5h13.6v3.3l-3.3 3.7H8.5l-3.3-3.7zM7.2 16.9v2h9.6v-2z');
@@ -58,8 +58,8 @@ const ICONS = {
   addBuilder: part(0.8, -1, 5.3, BUILDER) + PLUS,
   nuke: '<path d="M10.3 9.1L7.1 3.5A9.8 9.8 0 0 1 16.9 3.5L13.7 9.1A3.4 3.4 0 0 0 10.3 9.1zM15.4 12L21.8 12A9.8 9.8 0 0 1 16.9 20.5L13.7 14.9A3.4 3.4 0 0 0 15.4 12zM10.3 14.9L7.1 20.5A9.8 9.8 0 0 1 2.2 12L8.6 12A3.4 3.4 0 0 0 10.3 14.9z"/><circle cx="12" cy="12" r="2.100"/>',
   elite: cut('M12 12.9L12 1.9 9.3 9.18zM12 12.9L22.46 9.5 14.7 9.18zM12 12.9L18.47 21.8 16.37 14.32zM12 12.9L5.53 21.8 12 17.5zM12 12.9L1.54 9.5 7.63 14.32z', 'M12 12.9L12 1.9 14.7 9.18zM12 12.9L22.46 9.5 16.37 14.32zM12 12.9L18.47 21.8 12 17.5zM12 12.9L5.53 21.8 7.63 14.32zM12 12.9L1.54 9.5 9.3 9.18z'),
-  retire: cut(ROOF[0] + 'M6.2 10H12V14H6.2z', ROOF[1] + 'M12 10H17.8V14H12z'),
-  reopen: cut(ROOF[0] + 'M9 7.2L16.8 12 9 12z', ROOF[1] + 'M9 16.8L16.8 12 9 12z'),
+  retire: cut(ROOF[0] + 'M7 10.2H12V13.8H7z', ROOF[1] + 'M12 10.2H17V13.8H12z'),
+  reopen: cut(ROOF[0] + 'M9.4 7.6L16.4 12 9.4 12z', ROOF[1] + 'M9.4 16.4L16.4 12 9.4 12z'),
   expand: part(0.84, -1, 4.6, DEPOT) + PLUS,
   destroy: cut('M12 12L12 1 9.93 7.01zM12 12L19.78 4.22 14.07 7.01zM12 12L23 12 16.99 9.93zM12 12L19.78 19.78 16.99 14.07zM12 12L12 23 14.07 16.99zM12 12L4.22 19.78 9.93 16.99zM12 12L1 12 7.01 14.07zM12 12L4.22 4.22 7.01 9.93z', 'M12 12L12 1 14.07 7.01zM12 12L19.78 4.22 16.99 9.93zM12 12L23 12 16.99 14.07zM12 12L19.78 19.78 14.07 16.99zM12 12L12 23 9.93 16.99zM12 12L4.22 19.78 7.01 14.07zM12 12L1 12 7.01 9.93zM12 12L4.22 4.22 9.93 7.01z'),
   yes: cut('M9.7 19.4L21.5 6.7 18.7 4 9.7 13.8z', 'M9.7 19.4L9.7 13.8 5.3 9.6 2.5 12.5z'),
@@ -70,15 +70,15 @@ const ICONS = {
   range: cut('M1 12L7.5 5.2 7.5 9.7 16.5 9.7 16.5 5.2 23 12z', 'M1 12L7.5 18.8 7.5 14.3 16.5 14.3 16.5 18.8 23 12z'),
   regen: cut('M8.7 2.3h6.6v6.4h-6.6zM2.3 8.7h13L8.7 15.3H2.3z', 'M15.3 8.7h6.4v6.6h-6.4v6.4H8.7v-6.4z'),
   speed: cut('M2.2 4h4.7l6.3 8H8.5zM10.5 4h4.7l6.3 8h-4.7z', 'M8.5 12h4.7l-6.3 8H2.2zM16.8 12h4.7l-6.3 8h-4.7z'),
-  structArmor: cut('M12 7.6l3.7 1.4v3.4c0 2-1.4 3.5-3.7 4.7-2.3-1.2-3.7-2.7-3.7-4.7V9zM2 7.86L7.86 2 9.35 5.6 5.6 9.35zM7.86 2L16.14 2 14.65 5.6 9.35 5.6zM2 16.14L2 7.86 5.6 9.35 5.6 14.65z', 'M16.14 2L22 7.86 18.4 9.35 14.65 5.6zM22 7.86L22 16.14 18.4 14.65 18.4 9.35zM22 16.14L16.14 22 14.65 18.4 18.4 14.65zM16.14 22L7.86 22 9.35 18.4 14.65 18.4zM7.86 22L2 16.14 5.6 14.65 9.35 18.4z'),
-  structRegen: cut('M10.6 7.5L13.4 7.5 13.4 10.6 16.5 10.6 16.5 13.4 13.4 13.4 13.4 16.5 10.6 16.5 10.6 13.4 7.5 13.4 7.5 10.6 10.6 10.6zM2 7.86L7.86 2 9.35 5.6 5.6 9.35zM7.86 2L16.14 2 14.65 5.6 9.35 5.6zM2 16.14L2 7.86 5.6 9.35 5.6 14.65z', 'M16.14 2L22 7.86 18.4 9.35 14.65 5.6zM22 7.86L22 16.14 18.4 14.65 18.4 9.35zM22 16.14L16.14 22 14.65 18.4 18.4 14.65zM16.14 22L7.86 22 9.35 18.4 14.65 18.4zM7.86 22L2 16.14 5.6 14.65 9.35 18.4z'),
+  structArmor: cut('M12 7.6l3.7 1.4v3.4c0 2-1.4 3.5-3.7 4.7-2.3-1.2-3.7-2.7-3.7-4.7V9z' + ROOF[0], ROOF[1]),
+  structRegen: cut('M10.6 7.5L13.4 7.5 13.4 10.6 16.5 10.6 16.5 13.4 13.4 13.4 13.4 16.5 10.6 16.5 10.6 13.4 7.5 13.4 7.5 10.6 10.6 10.6z' + ROOF[0], ROOF[1]),
   capacity: part(0.84, -1.2, 4.4, SOLDIER) + PLUS,
   turretLife: '<path class="d" d="M1.5 5.5h18v13h-18zM4 8v8h13V8z" fill-rule="evenodd"/><path d="M20.7 9.5h2.3v5h-2.3zM5.2 9.2h3v5.6h-3zM9.2 9.2h3v5.6h-3z"/><path class="d" d="M13.2 9.2h2.6v5.6h-2.6z"/>',
   gunPierce: cut('M1.5 10.3h13.7V6L23 12l-7.8 6v-4.3H1.5z', 'M8.5 2.5h3.8v6.3H8.5zM8.5 15.2h3.8v6.3H8.5z'),
   combatShield: cut('M12 1.8L4 4.8 4 9 12 9zM4 11.6L12 11.6 12 22.2 6.6 17.6z', 'M12 1.8L20 4.8 20 9 12 9zM20 11.6L12 11.6 12 22.2 17.4 17.6z'),
   nitro: cut('M12.8 1.2L12 6 9.8 10 7.8 7.6 5 12.4 5 16.6 8.2 21 12 22.5 12 16.5 13 12z', 'M12.8 1.2L16 7.8 19 11.8 19 16.6 15.8 21 12 22.5 12 16.5 13 12z'),
   slow: cut('M4.5 1.8h15v2.8h-15zM4.5 19.4h15v2.8h-15zM12 12L17 18.2 7 18.2z', 'M7 5.8L17 5.8 12 12z'),
-  splash: cut('M12 8.6L15.4 12 12 15.4 8.6 12z', 'M16.47 1.2L22.8 7.53 20.7 8.4 15.6 3.3zM22.8 16.47L16.47 22.8 15.6 20.7 20.7 15.6zM7.53 22.8L1.2 16.47 3.3 15.6 8.4 20.7zM1.2 7.53L7.53 1.2 8.4 3.3 3.3 8.4z') + '<path class="s" d="M9.9 6.8h4.2l3.1 3.1v4.2l-3.1 3.1H9.9l-3.1-3.1V9.9z"/>',
+  splash: cut('M12 9.2L14.8 12 12 14.8 9.2 12z', 'M16.47 1.2L22.8 7.53 20.7 8.4 15.6 3.3zM22.8 16.47L16.47 22.8 15.6 20.7 20.7 15.6zM7.53 22.8L1.2 16.47 3.3 15.6 8.4 20.7zM1.2 7.53L7.53 1.2 8.4 3.3 3.3 8.4z') + part(0.62, 4.56, 4.56, cut(...ROOF)),
   // a mouse with its right button lit
   rightClick: '<path class="d" d="M11 1.8v7.7H4.8V8a6.2 6.2 0 0 1 6.2-6.2zM4.8 11h14.4v5a6.2 6.2 0 0 1-6.2 6.2h-2A6.2 6.2 0 0 1 4.8 16z"/><path d="M13 1.8A6.2 6.2 0 0 1 19.2 8v1.5H13z"/>',
   // a crate of the collection, with its sign on the front
@@ -118,7 +118,7 @@ export function icon(name: IconName): string {
 }
 
 /** The sign of every unit. */
-export const UNIT_ICONS: Record<UnitType, IconName> = {
+export const UNIT_ICONS: Record<UnitType, SteelName> = {
   [UT.Trooper]: 'trooper', [UT.Raider]: 'raider', [UT.Brute]: 'brute', [UT.Sniper]: 'sniper', [UT.Howitzer]: 'howitzer', [UT.Builder]: 'builder',
 };
 
@@ -137,7 +137,7 @@ export function drawUnitIcon(g: CanvasRenderingContext2D, type: UnitType, s: num
   g.restore();
 }
 
-/** The pictures beside the two resources: one crystal in the color of prices, and a soldier. */
+/** Minerals and soldiers: one crystal in the color of prices, and a soldier. */
 export const RESOURCE_ICONS = {
   minerals: `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS.minerals}</svg>`,
   soldiers: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS.trooper}</svg>`,
@@ -159,14 +159,17 @@ const CARD: Record<CardView, Record<string, IconName>> = {
 };
 
 /**
- * The signs of the order keys. These are also there as pieces of folded steel, rendered from the shapes above, see steelSigns.ts.
+ * The signs of the order keys and of the tabs. These are also there as pieces of folded steel, rendered
+ * from the shapes above, see steelSigns.ts.
  * This is their order on the sheet: add new ones at the end and run art/forge/signs/signs.py.
  */
 export const STEEL = [
   'move', 'stop', 'hold', 'patrol', 'attack', 'stim', 'howitzer', 'repair',
   'rally', 'load', 'unload', 'retire', 'reopen', 'destroy', 'yes', 'no',
   'armor', 'weapons', 'range', 'regen', 'speed', 'structArmor', 'structRegen', 'capacity',
-  'turretLife', 'gunPierce', 'combatShield', 'nitro', 'slow', 'splash', 'elite',
+  'turretLife', 'gunPierce', 'combatShield', 'nitro', 'slow', 'splash', 'elite', 'upgrade',
+  'trooper', 'raider', 'brute', 'sniper', 'builder', 'bunker', 'depot', 'sensor',
+  'shieldTower', 'tower', 'turret',
 ] as const satisfies readonly IconName[];
 export type SteelName = (typeof STEEL)[number];
 

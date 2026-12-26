@@ -242,6 +242,7 @@ i.gem { width: 8px; height: 12px; margin: 0 4px 0 0; vertical-align: -1px; }
 #resources { position: absolute; right: 12px; top: 8px; height: var(--res-h); display: flex; gap: 14px; }
 .res { display: flex; align-items: center; gap: 6px; font: 700 24px/1 var(--font); color: #fff; font-variant-numeric: tabular-nums; text-shadow: var(--legible); }
 .res svg { width: 24px; height: 24px; filter: var(--legible-sign); }
+.res .sign { display: block; margin: -3px; filter: var(--legible-sign); }
 #minerals { min-width: 4ch; }
 #minerals.flash-bad { animation: tooFew 0.4s; }
 @keyframes tooFew { 0%, 70% { color: var(--bad); } }
