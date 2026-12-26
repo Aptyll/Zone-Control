@@ -145,7 +145,7 @@ export class Hud {
     }
     this.purse = new Counter(this.el.minerals);
     this.news = new News(this.el.notices, this.el.answer, (at) => this.g.inView(at.x, at.y));
-    this.bought = new Bought(document.getElementById('bought')!);
+    this.bought = new Bought(document.getElementById('bought')!, () => this.lookAtSteel());
     this.prompt = new OrderPrompt(this.el.modebar);
     this.tooltip = new Tooltip(document.getElementById('tooltip')!);
     document.getElementById('hint-close')!.addEventListener('click', () => this.tips.dismiss());
@@ -610,6 +610,11 @@ export class Hud {
     this.marks.restore();
     this.showGlow();
     this.tooltip.update();
+    this.lookAtSteel();
+  }
+
+  /** A part of the console comes or goes, and the steel around it follows. */
+  private lookAtSteel(): void {
     for (const s of this.steel) s.look();
   }
 

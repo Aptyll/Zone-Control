@@ -3,9 +3,9 @@ import type { SteelName } from './icons';
 import { steelSign } from './steelSigns';
 import './bought.css';
 
-/** Real seconds a line stays, and how long it takes to fade. */
+/** Real seconds a line stays, and how long it is still there while it goes down into the console (`gone` in bought.css). */
 const STAY = 3;
-const FADE = 0.4;
+const GOES = 0.25;
 /** More would grow into the battlefield. */
 const MOST = 3;
 /** How wide the grid of a sign is, in HUD pixels. */
@@ -20,7 +20,8 @@ interface Line { root: HTMLElement; level: HTMLElement; timers: number[] }
 export class Bought {
   private lines = new Map<string, Line>();
 
-  constructor(private root: HTMLElement) {}
+  /** `changed`: a line comes or goes, and the steel around it with it. */
+  constructor(private root: HTMLElement, private changed: () => void) {}
 
   show(id: string, level: number): void {
     const def = UPGRADES.find((u) => u.id === id);
@@ -35,13 +36,17 @@ export class Bought {
       this.lines.set(id, line);
       this.root.append(root);
       if (this.lines.size > MOST) this.drop(this.lines.keys().next().value!);
+      this.changed();
     }
     if (def.maxLevel > 1) line.level.textContent = String(level);
     line.timers.forEach((t) => window.clearTimeout(t));
-    line.root.classList.remove('fade');
+    line.root.classList.remove('gone');
     line.timers = [
-      window.setTimeout(() => line.root.classList.add('fade'), STAY * 1000),
-      window.setTimeout(() => this.drop(id), (STAY + FADE) * 1000),
+      window.setTimeout(() => {
+        line.root.classList.add('gone');
+        this.changed();
+      }, STAY * 1000),
+      window.setTimeout(() => this.drop(id), (STAY + GOES) * 1000),
     ];
   }
 
@@ -50,6 +55,7 @@ export class Bought {
     line?.timers.forEach((t) => window.clearTimeout(t));
     line?.root.remove();
     this.lines.delete(id);
+    this.changed();
   }
 
   clear(): void {
