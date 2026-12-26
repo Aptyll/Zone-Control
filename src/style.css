@@ -150,11 +150,6 @@ canvas#game { position: fixed; inset: 0; display: block; }
 .slab[data-cut~='tr'] { --tr: var(--cut); }
 .slab[data-cut~='br'] { --br: var(--cut); }
 .slab[data-cut~='bl'] { --bl: var(--cut); }
-/* the steel around the console, below all of it, and what takes the clicks on it */
-.steel { position: absolute; bottom: 0; z-index: -1; }
-.steel.left { left: 0; }
-.steel.right { right: 0; }
-#hud > .steel:not(.solid) { pointer-events: none; }
 /* what comes and goes above the battlefield has a thin line of the same steel around it. A filter costs something in every frame, so this is only for what is small */
 :is(#notices, #tooltip) {
   --s: #3b454e;
