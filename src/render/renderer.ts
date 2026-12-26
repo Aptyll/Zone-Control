@@ -1,5 +1,5 @@
 import {
-  CRYSTALS, MAP, NUKE, RING_NAMES, RING_SPAWN, SENSOR, SHIELD, SIEGE, SIM_HZ, ST, STRUCT_STATS, TILE, TURRET, UNIT_STATS, type StructType,
+  CRYSTALS, MAP, NUKE, RING_NAMES, RING_SPAWN, SIM_HZ, ST, STRUCT_STATS, TILE, UNIT_STATS, type StructType,
 } from '../config';
 import { uiScale } from '../settings/uiScale';
 import { World } from '../sim/world';
@@ -16,6 +16,7 @@ import { traceUnitShape } from './shapes';
 import { steamPuffs } from './steam';
 import { STAR, symbolCanvas, tracePath } from './symbols';
 import { LostSight } from './lostSight';
+import { drawCross, drawReach, keptTile, reaches } from './reach';
 import { openAt, type Words } from './words';
 
 export interface RockShape {
@@ -221,14 +222,13 @@ export class Renderer {
     }
   }
 
-  drawWatchtower(cam: Camera, controller: number, captureRadius: number): void {
+  drawWatchtower(cam: Camera, controller: number): void {
     const ctx = this.ctx;
     const c = MAP.size / 2;
     const sx = cam.sx(c);
     const sy = cam.sy(c);
     const z = cam.zoom;
     const col = controller >= 0 ? TEAM[controller] : '#cfd8e6';
-    this.drawCaptureRadius(cam, controller, captureRadius);
     // base
     ctx.fillStyle = '#1a2233';
     ctx.strokeStyle = '#3a4a66';
@@ -247,20 +247,6 @@ export class Renderer {
     tracePath(ctx, STAR, sx, sy, WATCHTOWER_RADIUS * 0.78 * z);
     ctx.fillStyle = col;
     ctx.fill();
-  }
-
-  drawCaptureRadius(cam: Camera, controller: number, captureRadius: number): void {
-    const ctx = this.ctx;
-    const z = cam.zoom;
-    const c = MAP.size / 2;
-    const col = controller >= 0 ? TEAM[controller] : '#cfd8e6';
-    ctx.setLineDash([0.6 * z, 0.6 * z]);
-    ctx.lineWidth = Math.max(1, 0.1 * z);
-    ctx.strokeStyle = rgba(col, 0.35);
-    ctx.beginPath();
-    ctx.arc(cam.sx(c), cam.sy(c), captureRadius * z, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
   }
 
   drawStructure(cam: Camera, s: Structure, opts: { mark: Mark | null; remembered?: boolean; spawnFrac?: number; site?: boolean }): void {
@@ -439,25 +425,6 @@ export class Renderer {
         ctx.fillText(`${n}/${w.garrisonCapacity(s.owner)}`, cam.sx(s.x), y - 0.2 * z);
       }
     }
-    // shield tower domes
-    for (const s of w.structures) {
-      if (!s.alive || !s.built || s.type !== ST.Shield) continue;
-      if (game.structVisibility(s.id) !== 1) continue;
-      const sx = cam.sx(s.x);
-      const sy = cam.sy(s.y);
-      const r = SHIELD.radius * z;
-      if (sx < -r || sy < -r || sx > cam.w + r || sy > cam.h + r) continue;
-      const g = ctx.createRadialGradient(sx, sy, r * 0.6, sx, sy, r);
-      g.addColorStop(0, rgba(TEAM[s.owner], 0));
-      g.addColorStop(1, rgba(TEAM[s.owner], 0.12 + 0.04 * Math.sin(this.time * 2)));
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(sx, sy, r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = rgba(TEAM[s.owner], 0.35);
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    }
   }
 
   private fogCtx: CanvasRenderingContext2D | null = null;
@@ -631,26 +598,15 @@ export class Renderer {
     const mode = game.input.mode;
     const z = cam.zoom;
     const [mx, my] = game.input.mouseWorld();
-    this.drawSiegeRange(cam, game);
     if (mode.kind === 'build') {
       if (!game.input.overBoard) return;
       const type = mode.struct;
-      const { x, y, builder, err } = game.placement(type, mx, my);
+      const { x, y, err } = game.placement(type, mx, my);
       const half = STRUCT_STATS[type].size / 2;
       const ok = !err;
       const col = ok ? FEEDBACK.go : FEEDBACK.attack;
-      if (type !== ST.Turret && type !== ST.GunSite) this.drawKeptTile(cam, game, x, y);
-      // a turret is dropped from a distance: show how far the Builder can throw it
-      if (type === ST.Turret && builder) this.castRing(cam, builder.x, builder.y, TURRET.castRange);
-      const reach = type === ST.Shield ? SHIELD.radius : type === ST.Sensor ? SENSOR.radius : type === ST.Turret ? TURRET.range : 0;
-      if (reach) {
-        const r = reach * z;
-        ctx.strokeStyle = rgba(TEAM[game.focus], 0.4);
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(cam.sx(x), cam.sy(y), r, 0, Math.PI * 2);
-        ctx.stroke();
-      }
+      const kept = keptTile(game);
+      if (kept && !game.world.keptForGun(game.focus, x, y)) this.label(game, kept.x, kept.y, 0, 'Kept free for a Howitzer', FEEDBACK.placing.kept); // (the label under the mouse says it otherwise)
       if (this.sites) {
         this.drawSite(cam, type, x, y, game.focus, ok ? MARKS.firm.go : MARKS.firm.attack);
         ctx.fillStyle = rgba(col, 0.25);
@@ -662,68 +618,38 @@ export class Renderer {
       if (says) {
         const look = (STRUCT_STATS[type].look ?? STRUCT_STATS[type].size) / 2;
         const up = (look + FEEDBACK.buildingGap) * game.cam.ky + game.view.roofRise({ type, look });
-        const u = uiScale();
-        ctx.save();
-        ctx.scale(u, u / game.cam.ky); // upright, on a board that may be tilted
-        label(ctx, game.cam.sx(x) / u, (game.cam.sy(y) - up * z) / u - FEEDBACK.placing.gap, says, ok ? FEEDBACK.placing.text : FEEDBACK.placing.no);
-        ctx.restore();
+        this.label(game, x, y, up, says, ok ? FEEDBACK.placing.text : FEEDBACK.placing.no);
       }
     } else if (mode.kind === 'nuke') {
-      const caller = game.world.units[game.nukeCaller(mx, my)];
-      if (caller) this.castRing(cam, caller.x, caller.y, NUKE.castRange);
-      const r = NUKE.radius * z;
-      const sx = cam.sx(mx);
-      const sy = cam.sy(my);
-      ctx.strokeStyle = 'rgba(255,70,70,0.9)';
-      ctx.fillStyle = 'rgba(255,40,40,0.12)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(sx, sy, r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(sx - r * 0.3, sy);
-      ctx.lineTo(sx + r * 0.3, sy);
-      ctx.moveTo(sx, sy - r * 0.3);
-      ctx.lineTo(sx, sy + r * 0.3);
-      ctx.stroke();
+      if (game.input.overBoard) drawCross(ctx, cam, mx, my);
     }
   }
 
-  /** While placing a building: the tile next to home that is kept free for a Howitzer. */
-  private drawKeptTile(cam: Camera, game: Game, x: number, y: number): void {
-    const [hx, hy] = game.world.starts[game.focus];
-    const cx = hx < MAP.size / 2 ? TILE * 1.5 : MAP.size - TILE * 1.5;
-    const cy = hy < MAP.size / 2 ? TILE * 1.5 : MAP.size - TILE * 1.5;
-    if (!game.world.keptForGun(game.focus, cx, cy)) return;
+  /** Circles that show a reach, and the tile that is kept free. The three.js view lays them on the floor instead. */
+  drawReaches(cam: Camera, game: Game): void {
     const ctx = this.ctx;
     const z = cam.zoom;
-    const half = TILE / 2 - 1;
-    ctx.fillStyle = rgba(FEEDBACK.attack, 0.07);
-    ctx.strokeStyle = rgba(FEEDBACK.attack, 0.45);
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([0.8 * z, 0.8 * z]);
-    ctx.fillRect(cam.sx(cx - half), cam.sy(cy - half), 2 * half * z, 2 * half * z);
-    ctx.strokeRect(cam.sx(cx - half), cam.sy(cy - half), 2 * half * z, 2 * half * z);
-    ctx.setLineDash([]);
-    if (game.world.keptForGun(game.focus, x, y)) return; // the label under the mouse says it already
-    ctx.font = '600 14px Rajdhani, system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = 'rgba(255,200,200,0.75)';
-    ctx.fillText('Kept free for a Howitzer', cam.sx(cx), cam.sy(cy));
+    const kept = keptTile(game);
+    if (kept) {
+      const K = FEEDBACK.kept;
+      ctx.fillStyle = rgba(FEEDBACK.reach.danger, K.shade / 2);
+      ctx.strokeStyle = rgba(FEEDBACK.reach.danger, K.alpha);
+      ctx.lineWidth = Math.max(K.minPx, K.line * z);
+      const at = [cam.sx(kept.x - kept.half), cam.sy(kept.y - kept.half), 2 * kept.half * z, 2 * kept.half * z] as const;
+      ctx.fillRect(...at);
+      ctx.strokeRect(...at);
+    }
+    for (const r of reaches(game)) drawReach(ctx, cam, r);
   }
 
-  private castRing(cam: Camera, x: number, y: number, range: number): void {
-    const ctx = this.ctx;
-    const z = cam.zoom;
-    ctx.setLineDash([0.5 * z, 0.5 * z]);
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = 'rgba(223,234,255,0.45)';
-    ctx.beginPath();
-    ctx.arc(cam.sx(x), cam.sy(y), range * z, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
+  /** Words over a place on the board, upright although the board may be tilted. `up` is their distance to it, in world units on the screen. */
+  private label(game: Game, x: number, y: number, up: number, text: string, color: string): void {
+    const { cam } = game;
+    const u = uiScale();
+    this.ctx.save();
+    this.ctx.scale(u, u / cam.ky);
+    label(this.ctx, cam.sx(x) / u, (cam.sy(y) - up * cam.zoom) / u - FEEDBACK.placing.gap, text, color);
+    this.ctx.restore();
   }
 
   /** Steam around the center zone: nobody sees across it. */
@@ -735,35 +661,6 @@ export class Renderer {
       ctx.beginPath();
       ctx.arc(cam.sx(p.x), cam.sy(p.y - p.up * 0.4), p.size * 0.5 * z, 0, Math.PI * 2);
       ctx.fill();
-    }
-  }
-
-  /** Reach of the selected Howitzers: a solid ring for the gun as it stands now, and the area too close to hit. */
-  private drawSiegeRange(cam: Camera, game: Game): void {
-    const ids = game.selectedHowitzers();
-    if (!ids.length || ids.length > 6) return; // more rings than that is noise, not help
-    const ctx = this.ctx;
-    const z = cam.zoom;
-    const col = TEAM[game.focus];
-    for (const id of ids) {
-      const u = game.world.units[id];
-      const sx = cam.sx(u.x);
-      const sy = cam.sy(u.y);
-      const packed = game.world.siegeRange(false);
-      const far = game.world.siegeRange(true);
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = rgba(col, 0.5);
-      ctx.beginPath();
-      ctx.arc(sx, sy, (packed + (far - packed) * u.siege) * z, 0, Math.PI * 2);
-      ctx.stroke();
-      if (u.siegeGoal === 1) {
-        ctx.setLineDash([0.45 * z, 0.45 * z]);
-        ctx.strokeStyle = `rgba(255,140,110,${0.55 * u.siege})`;
-        ctx.beginPath();
-        ctx.arc(sx, sy, SIEGE.deployed.minRange * z, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.setLineDash([]);
-      }
     }
   }
 

@@ -82,7 +82,7 @@ function quad(): InstancedBufferGeometry {
   return g;
 }
 
-export const DECAL = { Disc: 0, Ring: 1, Square: 2, Wedge: 3, Shade: 4, Corners: 5 } as const;
+export const DECAL = { Disc: 0, Ring: 1, Square: 2, Wedge: 3, Shade: 4, Corners: 5, Band: 6, Dashes: 7, Ticks: 8 } as const;
 
 /**
  * Flat marks lying on a horizontal plane: blob shadows, selection rings, glows, shock rings.
@@ -144,6 +144,22 @@ export class DecalLayer {
           } else if (vParam.x < 2.5) {
             float m = max(abs(vUv.x), abs(vUv.y));
             a = step(1.0 - vParam.z, m);
+          } else if (vParam.x > 7.5) {
+            // four marks from the rim of a circle inward: vParam.y long, vParam.z wide
+            vec2 q = abs(vUv);
+            float side = min(q.x, q.y);
+            a = step(1.0 - vParam.y, max(q.x, q.y)) * step(d, 1.0) * (1.0 - smoothstep(0.5 * vParam.z, 0.5 * vParam.z + aa, side));
+          } else if (vParam.x > 6.5) {
+            // vParam.y dashes around a circle, each filling vParam.w of its place; line width vParam.z
+            float t = fract(atan(vUv.x, -vUv.y) / TAU * vParam.y + 1.0);
+            float end = aa * vParam.y / TAU;
+            a = (1.0 - smoothstep(1.0 - aa, 1.0, d)) * smoothstep(1.0 - vParam.z - aa, 1.0 - vParam.z, d);
+            a *= smoothstep(0.0, end, t) * (1.0 - smoothstep(vParam.w, vParam.w + end, t));
+          } else if (vParam.x > 5.5) {
+            // a band inside the rim, vParam.y wide, that fades toward the middle. Around a square if vParam.w is 1
+            float e = vParam.w > 0.5 ? max(abs(vUv.x), abs(vUv.y)) : d;
+            float k = clamp((e - 1.0 + vParam.y) / vParam.y, 0.0, 1.0);
+            a = k * k * (1.0 - smoothstep(1.0 - aa, 1.0, e));
           } else if (vParam.x > 4.5) {
             // the four corners of a square: line width vParam.z, each side vParam.y long, both as shares of its half size
             vec2 q = abs(vUv);

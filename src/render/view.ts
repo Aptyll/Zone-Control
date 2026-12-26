@@ -1,4 +1,4 @@
-import { SIM_HZ, ST, SPAWN, WATCHTOWER, type UnitType } from '../config';
+import { SIM_HZ, ST, SPAWN, type UnitType } from '../config';
 import type { Skins } from '../collection/catalog';
 import type { Game } from '../game';
 import { screenShake } from '../settings/list';
@@ -136,7 +136,7 @@ export class Canvas2DView implements WorldView {
     game.effects.drawBurns(r.ctx, cam);
     r.drawCrystals(cam, w, (x, y) => game.isVisibleAt(x, y));
     r.drawRocks(cam);
-    r.drawWatchtower(cam, w.watchtowerController(), WATCHTOWER.captureRadius);
+    r.drawWatchtower(cam, w.watchtowerController());
     const b = cam.bounds(8);
     for (const s of w.structures) {
       if (!s.alive) continue;
@@ -152,6 +152,7 @@ export class Canvas2DView implements WorldView {
     if (!game.revealAll) r.drawFog(cam, w, game.human);
     else r.liftFog();
     r.drawNukes(cam, w);
+    r.drawReaches(cam, game);
     game.effects.draw(r.ctx, cam, r.words);
     game.scenario?.drawWorld?.(r.ctx, cam);
     r.drawOverlay(cam, game);
