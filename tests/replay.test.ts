@@ -6,6 +6,7 @@ import { runAhead, type Ahead } from '../src/replay/ahead';
 import { Replay } from '../src/replay/replay';
 import { clone } from '../src/replay/clone';
 import { TapeWriter, soloWorld, type Orders, type SoloSetup, type Tape } from '../src/replay/tape';
+import { apart, fierceness } from '../src/replay/timeline';
 import { Rng } from '../src/sim/rng';
 import { isInstant, type Command, type World } from '../src/sim/world';
 
@@ -169,5 +170,27 @@ describe('a copy of a match', () => {
     expect(w.checksum()).toBe(before);
     expect(copy.fog.visible[0]).toBe(copy.fog.visible[1]); // partners still see with the same eyes
     expect(copy.fog.visible[0]).not.toBe(w.fog.visible[0]);
+  });
+});
+
+describe('the line of a replay', () => {
+  it('moves marks apart no further than they have to', () => {
+    expect(apart([50, 200], 20, 300)).toEqual([50, 200]);
+    expect(apart([100, 100], 20, 300)).toEqual([90, 110]);
+    expect(apart([100, 104, 111, 250], 20, 300).map(Math.round)).toEqual([85, 105, 125, 250]); // around the middle of the three
+    expect(apart([0, 299, 300], 20, 300)).toEqual([10, 270, 290]); // none sticks out
+  });
+
+  it('puts marks closer together where the line has no room for all of them', () => {
+    expect(apart([10, 10, 10, 10], 20, 40)).toEqual([5, 15, 25, 35]);
+    expect(apart([], 20, 40)).toEqual([]);
+  });
+
+  it('is highest where most soldiers fell, however long the match was', () => {
+    const at = fierceness({ at: [0, 10, 20, 30, 50], kills: [[0, 0, 6, 8, 8], [0, 0, 4, 4, 4]] });
+    expect([5, 15, 25, 40, 49].map(at)).toEqual([0, 1, 0.2, 0, 0]);
+    expect(at(10)).toBeCloseTo(0.5); // it rises before that
+    expect(fierceness(undefined)(5)).toBe(0);
+    expect(fierceness({ at: [0, 10], kills: [[0, 0]] })(5)).toBe(0);
   });
 });

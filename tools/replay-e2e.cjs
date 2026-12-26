@@ -71,7 +71,8 @@ const gameUrl = require('./game-url.cjs');
   s = await still();
   await page.waitForTimeout(400);
   check('Space stops it', !s.playing && (await still()).tick === s.tick, s);
-  await page.click('[data-do="speed"][data-value="8"]');
+  for (let i = 0; i < 3; i++) await page.click('[data-do="faster"]');
+  check('eight times is the fastest', await page.textContent('.replay-speed') === '8×' && await page.isDisabled('[data-do="faster"]'));
   await page.keyboard.press(' ');
   await page.waitForTimeout(700);
   check('and eight times as fast goes on from there', (await still()).speed === 8 && (await still()).tick > s.tick);
@@ -96,6 +97,21 @@ const gameUrl = require('./game-url.cjs');
   // a big moment on the line starts a little earlier and plays on
   check('a click on the line goes there', Math.abs(s.tick / s.end - 0.4) < 0.02, s);
   await page.evaluate(() => { window.game.replay.playing = false; });
+  const x = (share) => line.x + line.width * share;
+  const low = line.y + line.height - 8; // below the marks
+  await page.mouse.move(x(0.1), low);
+  await page.mouse.down();
+  await page.mouse.move(x(0.25), low, { steps: 4 });
+  await page.waitForSelector('#tooltip:not(.hidden)');
+  const told = await page.textContent('#tooltip');
+  const before = await still();
+  const clock = (tick) => `${String(Math.floor(tick / 1200)).padStart(2, '0')}:${String(Math.floor(tick / 20) % 60).padStart(2, '0')}`;
+  check('dragging says where it would go, and waits', told === clock(0.25 * s.end) && before.tick === s.tick, [told, clock(0.25 * s.end), before.tick, s.tick]);
+  await page.mouse.up();
+  await arrived();
+  check('letting go goes there', Math.abs((await still()).tick / s.end - 0.25) < 0.02, await still());
+  const tall = await page.evaluate(() => { const c = document.querySelector('.replay-line canvas'); const g = c.getContext('2d'); return new Set([...Array(40).keys()].map((i) => { const d = g.getImageData(Math.floor((c.width * (i + 0.5)) / 40 / 4) * 4 + 1, 0, 1, c.height).data; return d.filter((v, k) => k % 4 === 3 && v > 0).length; })).size; });
+  check('the line shows where the fighting was', tall > 4, tall);
   // compared at five whole minutes, the copies it goes back to, all over the match and back and forth, however long it was
   const same = await page.evaluate(async () => {
     const r = window.game.replay;
@@ -115,7 +131,7 @@ const gameUrl = require('./game-url.cjs');
   await page.waitForTimeout(600);
   s = await still();
   check('the next big moment', s.playing, s);
-  await page.click('[data-do="speed"][data-value="1"]');
+  for (let i = 0; i < 3; i++) await page.click('[data-do="slower"]');
   await jump(0.62);
   await page.evaluate(() => { window.game.replay.playing = true; });
   await page.waitForTimeout(5000);
@@ -134,7 +150,7 @@ const gameUrl = require('./game-url.cjs');
   await page.waitForTimeout(500);
   await shot('5-history');
   const count = () => page.evaluate(() => JSON.parse(localStorage.getItem('zc-matches')).length);
-  const before = await count();
+  const saved = await count();
 
   await page.reload();
   await page.waitForSelector('#skip-btn', { timeout: 5000 }).then((b) => b.click()).catch(() => {});
@@ -142,7 +158,7 @@ const gameUrl = require('./game-url.cjs');
   await page.click('.last-match');
   await page.click('.head-replay');
   await page.waitForFunction(() => window.game.replay?.tick > 5);
-  check('the replay is still there after a reload, and a replay is no match of its own', (await count()) === before, [before, await count()]);
+  check('the replay is still there after a reload, and a replay is no match of its own', (await count()) === saved, [saved, await count()]);
   const tape = await page.evaluate(() => JSON.stringify(window.game.replay.tape));
   if (dir) require('fs').writeFileSync(`${dir}/tape.json`, tape);
   console.log(`the replay takes ${Math.round(tape.length / 1000)} KB`);

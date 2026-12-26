@@ -55,7 +55,7 @@ export const listed = (names: string[]): string => names.join(' and ');
  * One line of what happened, from the player's side. The loss of a last bunker is left out: the line about the player
  * going out tells it. `null` for a moment without a line of its own.
  */
-export function momentText(d: MatchDetails, moment: MatchMoment, names: string[]): string | null {
+export function momentText(d: Pick<MatchDetails, 'me' | 'moments'>, moment: MatchMoment, names: string[]): string | null {
   const who = names[moment.player];
   const me = moment.player === d.me;
   const whose = me ? 'your' : `${who}'s`;

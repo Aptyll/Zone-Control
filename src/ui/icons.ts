@@ -90,7 +90,8 @@ const ICONS = {
   // scoreboard: three places, and a bar to shrink it
   scores: cut('M9 3h6v18.5H9z', 'M2.2 9.5h5.6v12H2.2zM16.2 13.5h5.6v8h-5.6z'),
   minimize: cut('M4.5 10.6h15v2.8h-15z'),
-  // replays
+  // replays. Slower is the bar above
+  faster: cut('M10.6 4.5h2.8v6.1h6.1v2.8h-6.1v6.1h-2.8v-6.1H4.5v-2.8h6.1z'),
   play: cut('M6.5 3.5L20.5 12l-14 8.5z'),
   pause: cut('M5.5 4h4.8v16H5.5z', 'M13.7 4h4.8v16h-4.8z'),
   skip: cut('M2.5 5l8 7-8 7zM10.5 5l8 7-8 7z', 'M19.2 5h2.8v14h-2.8z'),
