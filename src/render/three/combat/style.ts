@@ -87,12 +87,13 @@ export const FX = {
   lob: { width: 0.17, seconds: 0.55, alpha: 0.42, steps: 14 },
 
   casings: {
-    max: 900,
-    seconds: 32,
-    shrink: 4,
+    /** Gone soon and gray: brass that stayed for half a minute made every battlefield look littered. */
+    max: 400,
+    seconds: 7,
+    shrink: 2.5,
     /** Device pixels per world unit under which casings are not drawn. */
     minPixels: 12,
-    color: '#5a4c35',
+    color: '#474c54',
     /** Length and radius, and where the gun throws them out: forward, right and up from the shooter's center. */
     by: {
       [UT.Trooper]: { length: 0.2, radius: 0.036, count: 1, from: [0.35, 0.4, 0.95] },
