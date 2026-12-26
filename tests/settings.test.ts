@@ -215,7 +215,7 @@ describe('the picture of the keyboard', () => {
   it('has a key for everything a player can do', async () => {
     const [{ ACTIONS, keyFor }, { keyAt }] = [await import('../src/settings/keys'), await layout()];
     const drawn = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((c) => `Key${c}`).concat([...'0123456789'].map((d) => `Digit${d}`), 'Space', 'Tab', 'Backspace', 'PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight').map(keyAt);
-    expect(ACTIONS.filter((a) => !drawn.includes(keyFor(a.id))).map((a) => a.id)).toEqual(['spot1', 'spot2', 'spot3', 'spot4']); // the F keys stand in a line below it
+    expect(ACTIONS.filter((a) => !drawn.includes(keyFor(a.id))).map((a) => a.id)).toEqual(['spot1', 'spot2', 'spot3', 'spot4']); // the F keys stand at its upper right
   });
 });
 

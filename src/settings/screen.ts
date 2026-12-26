@@ -167,6 +167,7 @@ export class SettingsScreen {
   /** The size of the window or of the HUD changed. */
   resize(): void {
     this.steel?.reset();
+    this.showEnd();
   }
 
   open(section: Section = this.section): void {
@@ -179,12 +180,13 @@ export class SettingsScreen {
     l.innerHTML = `
       <div class="set-card" role="dialog" aria-label="Settings">
         <div class="set-top"><header class="slab flat"><h2>Settings</h2></header><nav role="tablist"></nav><button type="button" class="slab leaf set-close" aria-label="Close settings">${icon('no')}</button></div>
-        <div class="slab flat set-page"><div class="set-body" role="tabpanel"></div></div>
-        <footer><button type="button" class="slab words set-reset">Reset this page</button><button type="button" class="slab words main set-done">Done</button></footer>
+        <div class="slab flat set-page"><div class="set-body" role="tabpanel"></div><div class="set-more"></div></div>
+        <footer><div class="slab flat"></div><button type="button" class="slab words set-reset">Reset this page</button><button type="button" class="slab words main set-done">Done</button></footer>
       </div>`;
     l.querySelector('.set-close')!.addEventListener('click', () => this.close());
     l.querySelector('.set-done')!.addEventListener('click', () => this.close());
     l.querySelector('.set-reset')!.addEventListener('click', () => this.resetSection());
+    l.querySelector('.set-body')!.addEventListener('scroll', this.showEnd);
     l.addEventListener('pointerdown', (e) => {
       if (e.target === l) this.close();
     });
@@ -234,7 +236,14 @@ export class SettingsScreen {
     const changed = this.shown(this.section).some((s) => s.value !== s.def.default)
       || (this.section === 'keys' && ACTIONS.some((a) => keyFor(a.id) !== a.key))
       || this.custom.some((c) => c.section === this.section && c.reset);
-    this.layer!.querySelector<HTMLButtonElement>('.set-reset')!.disabled = !changed;
+    this.layer!.querySelector<HTMLElement>('.set-reset')!.hidden = !changed;
+    this.steel?.look();
+  };
+
+  /** Whether there is more of the page below. */
+  private showEnd = (): void => {
+    const b = this.layer?.querySelector('.set-body');
+    b?.parentElement!.classList.toggle('goes-on', b.scrollHeight - b.scrollTop - b.clientHeight > 8);
   };
 
   private clear(): void {
@@ -290,5 +299,6 @@ export class SettingsScreen {
     this.stops.push(onKeysChange(this.refreshReset));
     this.refreshReset();
     body.scrollTop = 0;
+    this.showEnd();
   }
 }

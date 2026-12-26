@@ -7,6 +7,9 @@
 /* online the match goes on, so it stays in view */
 #match-menu.live { background: rgba(5, 6, 9, 0.25); }
 #match-menu:not(.keys) :focus-visible { outline: none; }
+/* the controls take the whole screen, or they would cut through the console. Online the news stays, because the match goes on */
+#hud:has(> #match-menu > .controls):not(:has(> #settings)) > :not(#match-menu, #tooltip, #netbar) { visibility: hidden; }
+#hud:has(> #match-menu.live) > #notices { visibility: visible; }
 
 /* its parts, with a bar of steel between them. Around them is room for the shadow of the steel */
 .match-card { --air: 24px; position: relative; isolation: isolate; display: grid; gap: var(--rim); width: calc(340px + 2 * var(--air)); padding: var(--air); }
@@ -23,17 +26,16 @@
 .match-card .sign { display: block; margin: -3px; }
 .match-row .gem { margin: 0 7px 0 6px; }
 .match-row span:not(.ico, .gem) { flex: 1; }
-.match-card .match-row > kbd { position: static; font-size: 16px; }
 .match-row i { font: 600 16px/1 var(--font); color: #929ca9; }
 .match-row small { display: block; margin-top: 3px; font: 500 16px/16px var(--font); font-variant-numeric: tabular-nums; color: #929ca9; }
 .match-card .match-row.slab:has(small) { height: 60px; }
 .match-row[aria-disabled='true'] { --f1: #191d21; --f2: #16191c; --f3: #131619; --hi: rgba(255, 255, 255, 0.06); --deep: var(--thin); --over1: #191d21; --over2: #16191c; --over3: #131619; color: #77818c; }
 .match-row[aria-disabled='true'] .gem { filter: grayscale(1); opacity: 0.5; }
-.match-card .match-quick > .slab { justify-content: center; gap: 10px; padding: 0 12px; font-size: 16px; }
-.match-quick .match-row span:not(.ico) { flex: none; }
+.match-card .match-quick > .slab { gap: 10px; padding: 0 14px 0 15px; font-size: 16px; }
 
 .match-ask { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
 .match-card .match-ask > .slab { height: 50px; font-size: 20px; }
+.match-card.controls .match-ask { grid-auto-flow: row; grid-template-columns: 200px 1fr 1fr; }
 
 /* ---------- the picture of the controls (controls.css) ---------- */
 /* its keys get lower with the window, until all of it fits */

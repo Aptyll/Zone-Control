@@ -119,7 +119,7 @@ export function keyName(e: { key: string; code: string }): string {
   return e.key.toUpperCase();
 }
 
-const NAMES: Record<string, string> = { ' ': 'Space', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Backspace: 'Back', Delete: 'Del', Insert: 'Ins', PageUp: 'PgUp', PageDown: 'PgDn' };
+const NAMES: Record<string, string> = { ' ': 'Space', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Delete: 'Del', Insert: 'Ins', PageUp: 'PgUp', PageDown: 'PgDn' };
 /** What to print on the keycap. */
 export const keyLabel = (key: string): string => NAMES[key] ?? key;
 /** The key for signals to a partner. It cannot be changed, and Apple prints another name on it. */

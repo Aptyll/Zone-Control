@@ -9,11 +9,13 @@
 /* in a match: gone is what the drawer would cut through, and the news moves over */
 #hud:has(> #settings) > :is(#match-menu, #low, #tabs, #groups, #selpanel, #watch) { visibility: hidden; }
 #hud:has(> #settings) > #notices { left: 724px; right: 220px; }
+/* the match beside it steps back a little, less than behind the menu that led here, so that colors and sizes can still be judged */
+#menu[hidden] ~ #settings { background: rgba(5, 6, 9, 0.3); }
 .set-card { position: absolute; left: var(--in); top: var(--in); bottom: var(--in); width: min(700px, 100cqw - 2 * var(--in)); display: flex; flex-direction: column; }
 
 /* its name and its pages in one line. The open page is one plate with what is below it */
 .set-top { flex: none; display: flex; height: 46px; }
-.set-top header { flex: 1; display: grid; align-items: center; padding: 0 18px; }
+.set-top header { flex: 1; display: grid; align-items: center; padding: 0 23px; }
 .set-top h2 { margin: 0; font: 700 24px/1 var(--font); color: #fff; }
 .set-top nav { display: flex; }
 .set-top nav button { padding: 0 15px; font: 700 20px/1 var(--font); }
@@ -21,10 +23,15 @@
 .set-close:hover { color: #fff; }
 .set-page { flex: 1; min-height: 0; }
 .set-body { position: absolute; inset: var(--half); overflow: auto; padding: 5px 22px 12px; scrollbar-width: thin; scrollbar-color: #4a535d transparent; }
-.set-card footer { flex: none; display: grid; grid-template-columns: 1fr 2fr; height: 50px; margin-top: var(--rim); }
+.set-card footer { flex: none; display: flex; height: 50px; margin-top: var(--rim); }
 .set-card footer .slab { height: auto; }
-/* nothing to take back: only the plate is left */
-.set-card .set-reset:disabled { opacity: 1; --f1: #1f2429; --f2: #1c2125; --f3: #191d21; --hi: rgba(255, 255, 255, 0.05); --lo: rgba(255, 255, 255, 0.05); --deep: var(--thin); color: transparent; }
+.set-card footer > .flat { flex: 1; }
+.set-card .set-done { width: 200px; padding: 0; font-size: 20px; }
+.set-card .set-reset { padding: 0 20px; }
+.set-card .set-reset[hidden] { display: none; }
+/* the page goes on below: it runs out into the plate there */
+.set-more { position: absolute; left: var(--half); right: var(--half); bottom: var(--half); height: 44px; background: linear-gradient(transparent, #1a1f23 82%); opacity: 0; pointer-events: none; transition: opacity 0.12s; }
+.set-page.goes-on .set-more { opacity: 1; }
 
 /* between two rows is a fine groove */
 .set-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 66px; padding: 10px 0; }
@@ -81,6 +88,7 @@
 .set-row.pictured .set-label { flex: none; }
 .set-row.pictured .set-choice { flex-wrap: nowrap; }
 .set-row.pictured .slab.words { flex: 1; flex-direction: column; gap: 7px; height: auto; padding: 13px 4px 11px; }
+.set-custom .slab.words { padding: 0 15px; }
 .set-picture { display: block; width: 77px; height: 48px; color: #929ca9; }
 .set-choice .on .set-picture { color: #e4eaf0; }
 .set-picture .l { fill: #101316; stroke: currentColor; stroke-width: 1.3; }
@@ -95,11 +103,10 @@
 .set-choice i { display: flex; justify-content: center; gap: 3px; }
 .set-choice i b { width: 13px; height: 13px; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
 
-/* the page of the keys: each group is one board, and an empty place is closed */
+/* the page of the keys. The two columns stand apart, so that a key belongs to the name before it */
 .key-note { position: sticky; top: -5px; z-index: 2; margin: 0 -22px; padding: 14px 22px 11px; background: #1e2328; box-shadow: 0 var(--thin) 0 rgba(0, 0, 0, 0.55), 0 calc(2 * var(--thin)) 0 rgba(255, 255, 255, 0.055); color: #929ca9; font: 500 16px/20px var(--font); }
 .set-body h3 { margin: 20px 0 7px; font: 700 16px/20px var(--font); color: #fff; }
-.key-grid { display: grid; grid-template-columns: 1fr 1fr; margin: 0 var(--half); }
-.key-grid:has(> :last-child:nth-child(odd))::after { content: ''; margin: var(--half); background: #191d21; box-shadow: 0 0 0 var(--half) var(--seam); }
+.key-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; margin: 0 var(--half); }
 .set-body .key-row { justify-content: flex-start; gap: 11px; padding: 0 9px 0 12px; }
 .key-row > i { flex: none; width: 24px; height: 24px; margin-left: -2px; }
 .key-row .sign { display: block; margin: -3px; }

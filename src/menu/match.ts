@@ -133,14 +133,16 @@ export class MatchMenu {
     (this.el.querySelector<HTMLElement>(`[data-do="${at}"]`) ?? this.el.querySelector<HTMLElement>('[data-do="back"]'))?.focus({ preventScroll: true });
   }
 
-  /** In the middle, on whole pixels of the screen, or its lines are blurred. */
+  /** In the middle of what the console leaves free, if there is room, and on whole pixels of the screen, or its lines are blurred. */
   private place(): void {
     const card = this.el.firstElementChild as HTMLElement | null;
     if (!card) return;
     card.style.translate = '';
-    const { left, top } = card.getBoundingClientRect();
-    const off = (v: number) => `${(Math.round(v * devicePixelRatio) / devicePixelRatio - v) / uiScale()}px`;
-    card.style.translate = `${off(left)} ${off(top)}`;
+    const { left, top, height } = card.getBoundingClientRect();
+    const free = window.innerHeight - this.game.cam.covered - height;
+    const y = this.view === 'controls' || free < 0 ? top : free / 2;
+    const to = (from: number, v: number) => `${(Math.round(v * devicePixelRatio) / devicePixelRatio - from) / uiScale()}px`;
+    card.style.translate = `${to(left, left)} ${to(top, y)}`;
   }
 
   /** What the player has selected, for the controls that go with it. */
@@ -166,13 +168,14 @@ export class MatchMenu {
     const main = (label: string) => `<button data-do="back" class="slab words main">${label}</button>`;
     if (view === 'leave' || view === 'restart') {
       const [title, words, yes] = view === 'restart' ? ['Start over?', 'This match ends and a new one begins.', 'Start over']
-        : ['Leave this match?', online ? game.hud!.lobby.leaveNote() : 'The match ends here.', 'Leave'];
-      return `${head(title, words)}<div class="match-ask"><button data-do="${view}-now" class="slab words"><span class="ico" data-icon="${view === 'restart' ? 'reopen' : 'leave'}" data-steel="26" data-red></span>${yes}</button><button data-do="back" class="slab words">Keep playing</button></div>`;
+        : ['Leave this match?', online ? game.hud!.lobby.leaveNote() : 'The match ends here, neither won nor lost.', 'Leave'];
+      return `${head(title, words)}<div class="match-ask"><button data-do="${view}-now" class="slab words"><span class="ico" data-icon="${view === 'restart' ? 'again' : 'leave'}" data-steel="26" data-red></span>${yes}</button><button data-do="back" class="slab words"><kbd>Esc</kbd>Keep playing</button></div>`;
     }
     const time = `<span class="match-time">${fmtTime(world.time)}</span>`;
     const muted = !!game.audio?.muted;
-    const quick = `<div class="match-quick">${row('sound', muted ? 'muted' : 'sound', muted ? 'Sound off' : 'Sound on')}${
-      canFullscreen() ? row('fullscreen', 'fullscreen', isFullscreen() ? 'Leave fullscreen' : 'Fullscreen') : ''}</div>`;
+    const state = (on: boolean) => `<i>${on ? 'On' : 'Off'}</i>`;
+    const quick = `<div class="match-quick">${row('sound', muted ? 'muted' : 'sound', 'Sound', state(!muted))}${
+      canFullscreen() ? row('fullscreen', 'fullscreen', 'Fullscreen', state(isFullscreen())) : ''}</div>`;
     // over a replay there is less to choose
     if (game.replay) {
       return `${head('Replay', MODE_TEXT[world.mode][0] + time)}${main('Keep watching')}
@@ -184,10 +187,10 @@ export class MatchMenu {
     return `${head(online ? 'Menu' : 'Paused', (online ? 'The match keeps running' : now) + time)}${main(online ? 'Back to the match' : 'Resume')}
       <div class="match-rows">
         ${row('settings', 'settings', 'Settings')}
-        ${row('controls', 'keys', 'Controls', '<kbd>F1</kbd>')}
+        ${row('controls', 'keys', 'Controls', '<i><kbd>F1</kbd></i>')}
         ${game.tradePartner < 0 ? '' : row('send', 'minerals', `Send ${TRADE.step} minerals to ${partner(game.tradePartner)}<small></small>`)}
-        ${game.sharePartner < 0 ? '' : row('share', 'capacity', `Share control with ${partner(game.sharePartner)}`, `<i>${world.players[game.human].sharing ? 'On' : 'Off'}</i>`)}
-        ${online ? '' : row('restart', 'reopen', lesson ? 'Start the tutorial again' : 'Start over')}
+        ${game.sharePartner < 0 ? '' : row('share', 'capacity', `Share control with ${partner(game.sharePartner)}`, state(world.players[game.human].sharing))}
+        ${online ? '' : row('restart', 'again', lesson ? 'Start the tutorial again' : 'Start over')}
         ${row('leave', 'leave', lesson ? 'Leave the tutorial' : 'Leave match')}
       </div>${quick}`;
   }
