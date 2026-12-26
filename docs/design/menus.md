@@ -69,7 +69,7 @@ The results can show twice in one match: when the player's team is out (`over: f
 - **It is the loading screen.** The arena is there at once, and a line under the text grows while the models arrive. After 10 seconds a button offers to start with simple shapes.
 - **It never holds anybody up.** Any key or click ends it. By itself it takes 2 seconds, or 4.5 in the first matches, and 1.2 for the way down. Hotkeys count already on the way down.
 - A match against the computer waits for it. An online match waits only until everyone has loaded.
-- There is no fog while it shows, because where everybody starts is known anyway. The fog closes in softly at the end of the way down.
+- There is no fog while it shows, because where everybody starts is known anyway. The fog closes in softly at the end of the way down, and all first bunkers stay on the map ([arena.md](../visuals/arena.md#fog-of-war)).
 - With "Screen shake" off the camera does not travel: it is there at once.
 - The tutorial, links with `?autostart`, and coming back into an online match skip it. Only there the board from `play.html` covers the wait for the models (`src/ui/loading.ts`).
 

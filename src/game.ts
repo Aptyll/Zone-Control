@@ -16,6 +16,7 @@ import { route } from './input/route';
 import { settle, type Place } from './input/place';
 import { enemyStructureAt, enemyUnitAt, inBox, loadableAt, otherAt, ownStructureAt, ownUnitAt, repairableAt, repairableGunAt, structureAt, type Box, type Reach } from './input/pick';
 import { World, byOwner, isInstant, type Command } from './sim/world';
+import { Memory } from './memory';
 import type { AIController } from './sim/ai';
 import { EVERYONE, Replay } from './replay/replay';
 import { TapeWriter, soloWorld, type Tape } from './replay/tape';
@@ -607,17 +608,19 @@ export class Game {
       }
       case 'structDeath': {
         const col = TEAM_LIGHT[ev.owner];
-        if (!drawn) {
+        const seen = this.isVisibleAt(ev.x, ev.y);
+        if (seen && !drawn) {
           fx.burst(ev.x, ev.y, 70, 16, 1.2, 0.6, col);
           fx.burst(ev.x, ev.y, 40, 10, 1.5, 0.5, '#ffb347');
           fx.flash(ev.x, ev.y, ev.size * 3.5, 0.6, '#ffd9a0');
           fx.ring(ev.x, ev.y, ev.size, ev.size * 4, 0.8, col, 0.5);
         }
         this.showEarned(ev.x, ev.y, ev.killer, ev.bounty);
-        if (this.onScreen(ev.x, ev.y)) fx.shake = Math.min(1, fx.shake + 0.6);
+        if (seen || (ev.killer >= 0 && this.world.allied(ev.killer, me))) this.memory.fell(ev.x, ev.y); // whoever brought it down was paid for it
+        if (seen && this.onScreen(ev.x, ev.y)) fx.shake = Math.min(1, fx.shake + 0.6);
         // a falling bunker is heard from anywhere, quieter from far away. Other buildings only where the player can see
         if (ev.type === ST.Bunker) this.audio?.structDeath(true, this.spot(ev.x, ev.y, SPACE.farCollapse));
-        else if (this.isVisibleAt(ev.x, ev.y)) this.audio?.structDeath(false, this.spot(ev.x, ev.y));
+        else if (seen) this.audio?.structDeath(false, this.spot(ev.x, ev.y));
         // Nothing is written when a building falls, as in the original (Noah, 2026-12-25). The minimap, the tabs and the scores show it
         if (ev.type === ST.Bunker) {
           this.hud?.end.onFall(ev.x, ev.y, ev.owner);
@@ -736,7 +739,7 @@ export class Game {
       case 'signal': {
         if (!this.world.allied(ev.from, me) || this.hud?.lobby.mutes(ev.from)) break;
         // the match ties only "attack" and "defend" to a building, but no pin may lie on a roof, whatever it says
-        const s = this.world.structures[ev.struct] ?? structureAt(this, ev.x, ev.y, (b) => this.structVisibility(b.id) > 0);
+        const s = this.world.structures[ev.struct] ?? structureAt(this, ev.x, ev.y);
         this.signals.add(s ? { ...ev, x: s.x, y: s.y } : ev, me, s && { owner: s.owner, type: s.type, half: s.half, top: s.look * this.cam.ky + this.view.roofRise(s) });
         this.audio?.signal(ev.kind);
         break;
@@ -811,10 +814,15 @@ export class Game {
   /** What a signal on this spot most likely means: attack what is hostile there, defend what belongs to the team. */
   signalFor(x: number, y: number): SignalKind {
     const w = this.world;
-    const s = w.signalTarget(this.human, x, y);
+    const s = this.signalTarget(x, y);
     const foe = w.findEnemyUnit(this.human, x, y, SIGNAL.foe);
     if (foe >= 0 && this.unitVisible(foe) && !(s && w.distToStruct(s, x, y) <= 0)) return 'attack';
     return !s ? 'look' : w.allied(s.owner, this.human) ? 'defend' : 'attack';
+  }
+
+  /** The building a signal on this spot is about. The match only knows of those that the player's side has seen, and not of what they remember. */
+  private signalTarget(x: number, y: number): Structure | null {
+    return this.world.signalTarget(this.human, x, y) ?? structureAt(this, x, y);
   }
 
   /** Points the partner at a spot. */
@@ -823,10 +831,10 @@ export class Game {
     this.action('signal');
   }
 
-  /** Whose something is, for the small print next to its name. */
+  /** Whose something is, for the line below its name. */
   sideOf(i: number): string {
     if (this.replay) return this.playerName(i);
-    return this.mine(i) ? 'yours' : `${this.playerName(i)}, ${this.world.allied(i, this.human) ? 'your partner' : 'enemy'}`;
+    return this.mine(i) ? 'Yours' : `${this.playerName(i)}, ${this.world.allied(i, this.human) ? 'your partner' : 'enemy'}`;
   }
 
   playerName(i: number): string {
@@ -892,12 +900,36 @@ export class Game {
     return !this.world.fog.isVisible(this.human, u.x, u.y);
   };
 
-  /** 0 hidden, 1 visible now, 2 remembered from earlier sighting. */
+  /** What the player knows about buildings out of sight. Another match, or other eyes on a replay, starts a new one. */
+  private get memory(): Memory {
+    const { world, human } = this;
+    if (this.known?.world !== world || this.known.viewer !== human) this.known = new Memory(world, human, !this.scenario);
+    return this.known;
+  }
+  private known: Memory | null = null;
+
+  /** 0 hidden, 1 visible now, 2 remembered: seen earlier, or somebody's first bunker. */
   structVisibility = (sid: number): 0 | 1 | 2 => {
-    const s = this.world.structures[sid];
-    if (this.revealAll) return 1;
-    return this.world.structVisibilityFor(this.human, s);
+    if (this.revealAll || this.world.structVisibilityFor(this.human, this.world.structures[sid]) === 1) return 1;
+    return this.memory.of(sid) ? 2 : 0;
   };
+
+  /** Every building on the player's map: the real one while it is in sight, or else a copy of how it looked when they last saw it. */
+  *buildings(): Generator<Structure> {
+    const memory = this.revealAll ? null : this.memory;
+    for (const s of this.world.structures) {
+      const then = memory?.of(s.id);
+      if (!s.alive && !then) continue;
+      if (memory && this.world.structVisibilityFor(this.human, s) !== 1) {
+        if (then) yield then;
+      } else if (s.alive) yield s;
+    }
+  }
+
+  /** Whether this is only how the player remembers a building. */
+  isMemory(s: Structure): boolean {
+    return this.world.structures[s.id] !== s;
+  }
 
   /** Whether the player sees this well enough to judge it: not only as a signal from a sensor tower, and not from memory. */
   inSight(thing: Unit | Structure): boolean {
@@ -1141,7 +1173,9 @@ export class Game {
     const s = u ? null : enemyStructureAt(this, x, y);
     const target = u ?? s;
     if (!target) return false;
-    this.act({ t: 'attack', player: this.human, units: army, target: target.id, isStruct: !u, queue });
+    // a building may have fallen since the player last saw it. Then they go there and fight whoever they meet
+    if (s && !this.world.structures[s.id].alive) this.act({ t: 'move', player: this.human, units: army, x: s.x, y: s.y, attack: true, queue });
+    else this.act({ t: 'attack', player: this.human, units: army, target: target.id, isStruct: !u, queue });
     this.effects.marker(target, 'attack', u ? u.radius : s!.look);
     if (s) this.focusFire(s);
     return true;
@@ -1396,7 +1430,7 @@ export class Game {
 
     const view: MinimapView = {
       viewer: this.human,
-      structVisible: this.structVisibility,
+      buildings: () => this.buildings(),
       unitVisible: this.unitDrawn,
       groundVisible: (x, y) => this.isVisibleAt(x, y),
       fogCanvas: r.fogCanvas,

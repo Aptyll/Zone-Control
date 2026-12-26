@@ -660,39 +660,36 @@ export class ThreeView implements WorldView {
     // wide enough that a tile's edge line does not vanish while its bunker is just off screen
     const b = game.cam.bounds(TILE);
     const st = S.structure;
-    for (const s of game.world.structures) {
-      if (!s.alive) continue;
+    for (const s of game.buildings()) {
       if (s.x < b.x0 || s.x > b.x1 || s.y < b.y0 || s.y > b.y1) continue;
-      const vis = game.structVisibility(s.id);
-      if (!vis) continue;
-      let tone = (vis === 2 ? st.rememberedShade : 1) * this.toneOf(s);
+      const live = !game.isMemory(s);
+      let tone = (live ? 1 : st.rememberedShade) * this.toneOf(s);
       const col = this.team[s.owner];
       const top = this.map.roof(s.type, s.look);
       if (this.life) {
-        const lit = this.life.step(s, vis === 1, col, tone, dt);
+        const lit = this.life.step(s, live, col, tone, dt);
         if (lit < 0) {
-          this.addStructureMarks(game, s, vis, top);
+          this.addStructureMarks(game, s, live, top);
           continue;
         }
         tone *= st.unbuiltShade + (1 - st.unbuiltShade) * lit;
       }
       const D = ARENA.dropIn;
       const look = s.type === ST.Turret && this.life
-        ? { aim: s.aim, lift: this.life.height(s, vis === 1, dt), kick: (D.kick * s.cooldown) / (TURRET.period * SIM_HZ) }
+        ? { aim: s.aim, lift: this.life.height(s, live, dt), kick: (D.kick * s.cooldown) / (TURRET.period * SIM_HZ) }
         : s;
-      // the enemy's timer stays hidden when the bunker is only remembered
-      const ready = s.built && vis === 1 ? spawnFraction(s) : undefined;
-      this.map.addStructure(s.type, s.x, s.y, s.look, col, tone, s.built ? 1 : s.progress, this.time, ready, look, vis === 1 ? this.garrison?.light(s.id) : 0);
+      const ready = s.built && live ? spawnFraction(s) : undefined;
+      this.map.addStructure(s.type, s.x, s.y, s.look, col, tone, s.built ? 1 : s.progress, this.time, ready, look, live ? this.garrison?.light(s.id) : 0);
       // bunkers bring their own, shaped like their walls
       if (!FORGE && s.type !== ST.Bunker) this.shade(s.x, s.y, s.look, ARENA.contact.building * tone);
       if (FORGE && s.type === ST.Bunker && s.built) this.addTurntable(game, s, top, tone, ready);
       if (FORGE && s.type === ST.Shield && s.built) {
         this.gems.add(s.x, 1.45 + Math.sin(this.time * 2 + s.x) * 0.1, s.y, 0.36, 0.56, 0.36, this.time, this.teamLight[s.owner], 1.2 * tone);
       }
-      this.addStructureMarks(game, s, vis, top);
+      this.addStructureMarks(game, s, live, top);
     }
-    this.life?.wreckage(dt, (x, y) => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1, (x, y, half) => game.world.structures.some(
-      (s) => s.alive && Math.abs(s.x - x) < s.look + half && Math.abs(s.y - y) < s.look + half && game.structVisibility(s.id) > 0));
+    this.life?.wreckage(dt, (x, y) => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1, (x, y, half) => [...game.buildings()].some(
+      (s) => Math.abs(s.x - x) < s.look + half && Math.abs(s.y - y) < s.look + half));
   }
 
   /** Buildings that do not stand yet: the one at the mouse, and those that Builders of the player have in mind. */
@@ -757,7 +754,7 @@ export class ThreeView implements WorldView {
   }
 
   /** Selection square, build progress and health bar. `top` is the height of the structure's roof. */
-  private addStructureMarks(game: Game, s: World['structures'][number], vis: 0 | 1 | 2, top: number): void {
+  private addStructureMarks(game: Game, s: World['structures'][number], live: boolean, top: number): void {
     const px = 1 / game.cam.zoom;
     const hb = S.healthBar;
     const wide = 2 * s.look * game.cam.zoom;
@@ -774,9 +771,10 @@ export class ThreeView implements WorldView {
     const f = Math.max(0, Math.min(1, s.hp / s.maxHp));
     // (kept up to date without a bar too, so that the first hit shows what it took)
     const before = Math.max(f, (this.lostBuilding.get(s.id) ?? f) - hb.drain * this.frameDt);
-    this.lostBuilding.set(s.id, before);
+    if (live) this.lostBuilding.set(s.id, before);
+    else this.lostBuilding.delete(s.id); // what it lost out of sight is not a hit
     if (buildingBarShown(f, !!mark, s.built)) {
-      this.bars.add(s.x, top + 1.2, s.y - s.look, wide, thick, f, before, rgb(healthColor(f)), vis === 2 ? 0.5 : 1, true, hb.building.sections);
+      this.bars.add(s.x, top + 1.2, s.y - s.look, wide, thick, f, before, rgb(healthColor(f)), live ? 1 : 0.5, true, hb.building.sections);
     }
   }
 

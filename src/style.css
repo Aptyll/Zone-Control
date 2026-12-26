@@ -297,6 +297,8 @@ i.gem { width: 8px; height: 12px; margin: 0 4px 0 0; vertical-align: -1px; }
 .tip-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 20px; }
 .tip-head .icon { width: 15px; height: 20px; }
 .tip-head em { margin-left: auto; font-style: normal; font-weight: 700; color: #eef2f6; }
+/* whose it is, below the name */
+.tip-side { margin: -4px 0 4px; font-weight: 600; }
 
 /* ---------- full screen overlays ---------- */
 #overlay.screen {

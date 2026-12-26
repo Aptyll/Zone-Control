@@ -40,6 +40,7 @@ What the mouse touches is decided in one place, `src/input/pick.ts`, for selecti
 - **Nothing is lost by accident.** A click or a box on bare ground keeps the selection, as in StarCraft II (from memory, no written source found). New players click twice after A, and the second click used to drop their army.
 - Shift + click adds or takes away. Double-click or Ctrl + click (Cmd on a Mac) takes everyone of that type in view, with Shift as well it adds them.
 - In the console a click on a kind of soldier keeps only that kind, Shift + click takes it out. The same goes for buildings.
+- An enemy's building out of sight takes orders like one in sight ([as it was last seen](../visuals/arena.md#fog-of-war)). If it has fallen since, the army still goes there and fights what it meets, so an order never tells what the fog hides.
 - A right-click may miss an enemy a little and still means it. A + click has to hit, because the ground next to an enemy is the usual target there: before, an army sent into a fight this way often chased one soldier. The numbers are `CONTROLS.reach`.
 - A box takes soldiers, or else Builders, or else buildings, so a Builder is not dragged into a fight.
 
@@ -125,7 +126,7 @@ StarCraft II's pings, with its keys, for the team modes. Nothing of this is ther
 | Alt+G, or a badge above the minimap | The next left-click gives the signal |
 | A click on a badge at the edge of the screen | The camera goes to that signal |
 
-A signal is a `Command`, so it reaches the partner and the computer players in every browser at the same step ([online.md](online.md)). A click beside a building means the building, but only one the team has seen, so a signal never gives away what the fog hides. At most four in eight seconds (`SIGNAL` in `src/config.ts`). Muting a player in the chat also hides their signals. The tutorial has a lesson about them, and a tip repeats it when the first enemy bunker is found. On a Mac the texts say Option, the name on that key (`ALT` in `src/settings/keys.ts`). What a computer partner does with one: [ai.md](ai.md#a-persons-partner). Code: `src/team/`.
+A signal is a `Command`, so it reaches the partner and the computer players in every browser at the same step ([online.md](online.md)). A click beside a building means the building, but only one that is on the player's map, so a signal never gives away what the fog hides. At most four in eight seconds (`SIGNAL` in `src/config.ts`). Muting a player in the chat also hides their signals. The tutorial has a lesson about them, and a tip repeats it when the first enemy bunker is found. On a Mac the texts say Option, the name on that key (`ALT` in `src/settings/keys.ts`). What a computer partner does with one: [ai.md](ai.md#a-persons-partner). Code: `src/team/`.
 
 ## Sharing control
 

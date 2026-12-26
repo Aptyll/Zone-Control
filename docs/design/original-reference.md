@@ -208,6 +208,7 @@ Do not add to this list without Noah's OK.
 - A partner who does nothing hands over later but completely: after two minutes without touching anything, at any time in the match, the other one commands both armies and all minerals (Noah's choice for players who leave, [online.md](online.md)).
 - Somebody whose own bunkers are gone may take over the army of a computer partner, with its bunkers and minerals (Noah, 2026-12-25). In the original a player without bunkers is out for good, but it has no computer partners, and a partner who is a person keeps their army in ours too.
 - The board with the orders is only as high as the orders need, so an army's five stand on the lower edge of the screen. The original's always has three rows. Noah chose this (2026-12-26).
+- The first bunkers of all enemies are on the map from the start, dim like everything out of sight. Noah chose this (2026-12-26). We could not find out what the original shows there.
 - The team panel is one slim line that is only there while the partner does something the player should know, because Noah wants an interface that stays out of sight until it is needed (2026-12-25). The original's list is on the mouse. Saying in words what the partner is doing is [Ours]; he has been told and can veto it.
 
 **Still unconfirmed**
