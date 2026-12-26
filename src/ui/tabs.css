@@ -17,6 +17,8 @@
 /* whoever is not with them yet stands at the right end, so that nothing moves when somebody comes */
 .tab > small { margin: 0 11px 0 auto; color: var(--muted); }
 .tab.long > small { margin-right: 6px; } /* a hundred and more */
+/* "149 of 154" says enough without the name */
+.tab.part.long > .name { display: none; }
 /* no number: the name takes its place */
 .tab > :is(b, small):empty { display: none; }
 .tab b:empty + .name { font-size: 16px; line-height: 43px; color: #d5dce4; }
@@ -57,8 +59,10 @@
 .tab[data-tab='5'][data-mood='none'] { display: none; }
 
 /* narrow: first without the icon, because the word says more, then without the word. (The 28 pixels in front of them do not count here) */
-@container tab (max-width: 118px) { .tab > .ico { display: none; } }
-@container tab (max-width: 90px) { .tab > .ico { display: block; } .tab > .name { display: none; } }
+@container tab (max-width: 120px) { .tab.part > .name { display: none; } .tab.part > small { margin-left: 0; } }
+@container tab (min-width: 90.1px) and (max-width: 118px) { .tab:not(.part) > .ico { display: none; } }
+@container tab (max-width: 90px) { .tab > .name { display: none; } }
+@container tab (min-width: 68.1px) and (max-width: 90px) { .tab.part > .ico { display: none; } }
 @container tab (max-width: 68px) { .tab > b { font-size: 16px; } .tab > .ico { margin-right: -3px; } .tab.long > .ico, .tab > small { display: none; } }
 @container tab (max-width: 44px) { .tab > .ico { margin: 12px 0 0 -5px; } .tab .icon { width: 17px; height: 17px; } .tab > b { margin-left: -4px; } }
 

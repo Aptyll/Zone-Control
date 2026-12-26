@@ -227,10 +227,11 @@ export class Living {
 
   /**
    * `still`: the picture of somebody or of a building, already in the page. `map`: the file with its map, or null for what
-   * has no head. `scars`: the file with the marks of a battle. `who`: they go on where they were when they are shown again.
+   * has no head. `scars`: the file with the marks of a battle, and how `clear` they are. `who`: they go on where they were
+   * when they are shown again.
    */
-  add(who: number, still: HTMLCanvasElement, map: string | null, scars: string): void {
-    this.scars.add(who, still, scars);
+  add(who: number, still: HTMLCanvasElement, map: string | null, scars: string, clear = 1): void {
+    this.scars.add(who, still, scars, clear);
     if (!map) return;
     const moving = document.createElement('canvas');
     const out = moving.getContext('bitmaprenderer');

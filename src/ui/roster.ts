@@ -28,7 +28,7 @@ export function markCanvas(type: UnitType, px: number, color: string): HTMLCanva
  * The two colors of a plate: what is left, and what is gone. The gone part of somebody who is about to fall is dark red, so
  * the whole plate shows. There can be many of them, so they are quieter than a health bar.
  */
-const PLATES = { healthy: ['#6d8e6e', '#303c37'], hurt: ['#cfa24b', '#57503a'], falling: ['#cd5e51', '#6b2d28'] } as const;
+const PLATES = { healthy: ['#6d8e6e', '#28322e'], hurt: ['#cfa24b', '#3a3527'], falling: ['#cd5e51', '#4c2421'] } as const;
 /** With the color-blind friendly colors: green and red plates are nearly the same to many who choose them, and gray and red ones are not. The bars do the same (--fit in style.css). */
 const PALE = ['#87929e', '#3a424b'] as const;
 /** What is still to do of something that is being built. */
@@ -60,10 +60,10 @@ export function drawSquad(canvas: HTMLCanvasElement, healths: number[], rows: Ro
   drawPlates(canvas, healths.map((health) => ({ colors: colorsOf(health), full: health })), rows, scale);
 }
 
-/** The health of one thing is the bar above it on the battlefield, in ten sections as well. `work`: it is how far something has come, in this color. */
-export function drawTenths(canvas: HTMLCanvasElement, health: number, scale: number, work?: string): void {
+/** The health of one thing is the bar above it on the battlefield, in as many `sections`. `work`: it is how far something has come, in this color. */
+export function drawLife(canvas: HTMLCanvasElement, health: number, sections: number, scale: number, work?: string): void {
   const colors = work ? [work, UNDONE] as const : colorsOf(health);
-  drawPlates(canvas, Array.from({ length: 10 }, (_, i) => ({ colors, full: Math.max(0, Math.min(1, health * 10 - i)) })), { row: 10, high: BAR, gap: 0 }, scale, true);
+  drawPlates(canvas, Array.from({ length: sections }, (_, i) => ({ colors, full: Math.max(0, Math.min(1, health * sections - i)) })), { row: sections, high: BAR, gap: 0 }, scale, true);
 }
 
 function drawPlates(canvas: HTMLCanvasElement, plates: ReadonlyArray<{ colors: readonly [left: string, gone: string]; full: number }>, rows: Rows, scale: number, across = false): void {
