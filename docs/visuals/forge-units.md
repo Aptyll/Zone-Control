@@ -87,6 +87,7 @@ Measure it with `node tools/motion-check.cjs <url>`. On 2026-12-25 it took a fig
 ## Hurt and dead
 
 - A hit brightens the armor's own colors (`FORGE_UNITS.hit.paint`). White laid on top (`white`) hides the shapes and looks like chalk, so keep it near zero.
+- How far each army stands out from the floor at zoom 14, blurred as in a glance (OKLab x100, brightest 8% of the spot where it stands; scene `armies` of `tools/arena-shot.cjs`): You 11.0, Rose 11.9, Crimson 12.2, Fern 13.1, Aqua 13.7, Copper 14.3, Amber 15.7, Jade 15.9. Tried on 2026-12-26 and dropped: more team color on bare metal (`calm.cover` 0.7) and brighter paint (`teamGain` 1.2). Together they lift blue to 12.0, which is hard to see, every other army except Crimson gains as much or more, and bodies lose their dark metal. Only a lighter blue would change the order, and team colors are Noah's decision.
 - The dead turn to a cool gray within 0.4 seconds and are pressed toward the floor (`FORGE_UNITS.corpse`: `tint`, `flat`). The gray leans to blue because the warm lamp turns a neutral one into rust. With more color left, a field of dead read as a live army, and yellow turned brown.
 - At play zoom a Howitzer has a dimmed hull and a turret in the team color (`FORGE_UNITS.calm.howitzer`), so a row of them does not merge. From above, the turret is three broad plain plates and a hood over the shell drum, with nothing small on them. Keep it so: it is what makes a row of Howitzers countable.
 

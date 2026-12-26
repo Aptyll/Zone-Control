@@ -45,6 +45,8 @@ const SCENES = {
   firsthit: `alone(); const b=bunker(0,3,4); run(1); look(b.x+16,b.y,+(t||20)); Object.assign(cue,{6:()=>{ b.hp*=0.7; }});`,
   // whose bar shows, from the left: a healthy bunker, a selected one, one under the mouse, a hurt one, and below one that is being built
   barrule: `alone(); bunker(0,2,4); const b=bunker(0,3,4), c=bunker(1,4,4); bunker(1,5,4).hp*=0.7; const d=bunker(2,3,5); d.built=false; d.progress=0.6; run(1); g.selStructs.add(b.id); g.looked=c; look(102,122,+(t||14));`,
+  // the eight armies apart on the same kind of tile, to compare how well each stands out from the floor
+  armies: `alone(); for (let o=0;o<8;o++) army(o,16,[0,1,2,3],64+(o%4)*25.5,o<4?87:138,0); w.units.forEach(u=>u.cooldown=999); run(3); look(102,112,+(t||14));`,
   bars: `alone(); bunker(0,3,4).hp*=0.72; bunker(1,4,4).hp*=0.4; const b3=bunker(2,5,4); b3.hp*=0.12; const b4=build(0,1,76,124); b4.built=false; b4.progress=0.6; [0,1,2,3,5,4].forEach((k,i)=>[0.95,0.75,0.5,0.2].forEach((f,j)=>{ const u=w.spawnUnit(j,k,84+i*4,124+j*3); u.hp*=f; u.facing=0.3; })); run(2); g.view.lostUnit?.fill(0); look(97,122,+(t||20));`,
   // bunkers at each step of being built, then at each step of being hurt
   building: `[.05,.3,.5,.7,.9,.975].forEach((v,i)=>{ const s=bunker(0,1+i%3,4+Math.floor(i/3)); s.built=false; s.progress=v; s.hp=s.maxHp*(.1+.9*v); }); alone(); run(2); look(62.5,125,24);`,
