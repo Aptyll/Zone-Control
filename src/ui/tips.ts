@@ -96,7 +96,7 @@ function crowd(c: TipCtx): { x: number; y: number; color: string } | null {
 /** Whether this player has a real group of soldiers at a building. */
 const isAt = (c: TipCtx, player: number, s: Structure): boolean =>
   c.w.units.filter((u) => u.alive && u.owner === player && u.type !== UT.Builder && Math.hypot(u.x - s.x, u.y - s.y) < TIPS.atRadius).length >= TIPS.atLeast;
-/** The enemy bunkers the player knows about. */
+/** The enemy bunkers the player's side has seen. */
 const knownBunkers = (c: TipCtx) => c.w.structures.filter((s) => s.alive && s.type === ST.Bunker && !c.w.allied(s.owner, c.me) && c.w.structVisibilityFor(c.me, s) > 0);
 /** The partner could still be called to a known enemy bunker, and is not at one already. */
 const partnerAway = (c: TipCtx) => { const all = knownBunkers(c); return all.length > 0 && c.w.partners(c.me).some((p) => p.alive && !all.some((s) => isAt(c, p.id, s))); };

@@ -32,6 +32,7 @@ interface Site {
   fire: number;
   weld: number;
   seen: number;
+  live: boolean;
 }
 
 interface Fall extends Required<Drop> {
@@ -91,17 +92,18 @@ export class BuildingLife {
   }
 
   /**
-   * Call every frame for every building in view. `live` is false for one that is only remembered, which gives nothing away.
+   * Call every frame for every building in view. `live` is false for one that is only remembered: it does not smoke, and nobody works on it.
    * Draws the pieces of an unfinished bunker. Returns how bright a finished one is while it lights up, or -1 when there is nothing else to draw.
    */
   step(s: Structure, live: boolean, col: readonly number[], tone: number, dt: number): number {
     let site = this.sites.get(s.id);
-    // out of view for a while: do not replay what was missed
-    if (!site || site.seen < this.frame - 1) {
-      site = { shown: s.built ? 1 : s.progress, real: s.progress, lit: 99, drop: 99, puff: 0, fire: 0, weld: 0, seen: 0 };
+    // out of view for a while, or only remembered: do not replay what was missed
+    if (!site || site.seen < this.frame - 1 || (live && !site.live)) {
+      site = { shown: s.built ? 1 : s.progress, real: s.progress, lit: 99, drop: 99, puff: 0, fire: 0, weld: 0, seen: 0, live };
       this.sites.set(s.id, site);
     }
     site.seen = this.frame;
+    site.live = live;
     const k = s.look / PLANS[s.type].half;
     site.drop += dt;
     // an unfinished building is weaker by design, so it only burns when it has less health than its progress gives it
@@ -208,7 +210,7 @@ export class BuildingLife {
 
   /** Call when a turret is dropped in at a spot in sight. */
   dropped(s: Structure): void {
-    this.sites.set(s.id, { shown: 1, real: 1, lit: 99, drop: 0, puff: 0, fire: 0, weld: 0, seen: this.frame });
+    this.sites.set(s.id, { shown: 1, real: 1, lit: 99, drop: 0, puff: 0, fire: 0, weld: 0, seen: this.frame, live: true });
   }
 
   /** Height a turret still has to fall. Kicks up dust when it lands. */

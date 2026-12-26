@@ -36,11 +36,11 @@ export function unitAt(g: Game, x: number, y: number, reach: Reach, ok: (u: Unit
   return best;
 }
 
-/** The building at this place. The one in front wins where its roof covers another. */
-export function structureAt(g: Game, x: number, y: number, ok: (s: Structure) => boolean): Structure | null {
+/** The building at this place, as the player knows it. The one in front wins where its roof covers another. */
+export function structureAt(g: Game, x: number, y: number, ok: (s: Structure) => boolean = () => true): Structure | null {
   let best: Structure | null = null;
-  for (const s of g.world.structures) {
-    if (!s.alive || (best && s.y <= best.y)) continue;
+  for (const s of g.buildings()) {
+    if (best && s.y <= best.y) continue;
     const r = s.look + building;
     if (Math.abs(s.x - x) <= r && y <= s.y + r && y >= s.y - r - g.view.roofRise(s) / g.cam.ky && ok(s)) best = s;
   }
@@ -52,7 +52,7 @@ export const ownUnitAt = (g: Game, x: number, y: number): Unit | null => unitAt(
 export const ownStructureAt = (g: Game, x: number, y: number): Structure | null => structureAt(g, x, y, (s) => g.may(s.owner));
 
 const isFoe = (g: Game, u: Unit): boolean => !g.world.allied(u.owner, g.human) && g.unitVisible(u.id);
-const isFoeStructure = (g: Game, s: Structure): boolean => !g.world.allied(s.owner, g.human) && g.structVisibility(s.id) > 0;
+const isFoeStructure = (g: Game, s: Structure): boolean => !g.world.allied(s.owner, g.human);
 
 export const enemyUnitAt = (g: Game, x: number, y: number, reach: Reach): Unit | null => unitAt(g, x, y, reach, (u) => isFoe(g, u));
 export const enemyStructureAt = (g: Game, x: number, y: number): Structure | null => structureAt(g, x, y, (s) => isFoeStructure(g, s));

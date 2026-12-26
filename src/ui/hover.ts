@@ -2,7 +2,7 @@ import { CONTROLS, CRYSTALS, MAP, NUKE, RING_NAMES, RING_SPAWN, ST, STRUCT_STATS
 import type { Game } from '../game';
 import { structureAt, unitAt } from '../input/pick';
 import { FEEDBACK } from '../render/feedback';
-import { TEAM_INK as TEAM } from '../render/palette';
+import { TEAM_INK } from '../render/palette';
 import { kbd } from '../settings/keys';
 import type { Structure, Unit } from '../sim/entities';
 import { bayAt, ringAt } from '../sim/map';
@@ -28,7 +28,7 @@ const around = (x: number, y: number, half: number, rise = 0): Area => ({ left: 
 
 /** The name of something, and whose it is in their color. */
 const head = (g: Game, thing: Unit | Structure, name: string): string =>
-  cardHead(`${thing.elite ? 'Elite ' : ''}${name}`, '', `<span style="color:${TEAM[thing.owner]}">${g.sideOf(thing.owner)}</span>`);
+  `${cardHead(`${thing.elite ? 'Elite ' : ''}${name}`)}<div class="tip-side" style="color:${TEAM_INK[thing.owner]}">${g.sideOf(thing.owner)}</div>`;
 
 /** What the player is pointing at, or null for plain ground. */
 export function describeAt(g: Game, x: number, y: number): Card | null {
@@ -36,8 +36,8 @@ export function describeAt(g: Game, x: number, y: number): Card | null {
   if (x < 0 || y < 0 || x >= MAP.size || y >= MAP.size) return null;
   const u = unitAt(g, x, y, CONTROLS.reach.near, (v) => g.unitDrawn(v.id) && !g.unitSensorOnly(v.id));
   // no card over the player's own soldiers: the mouse rests there all the time during a fight
-  if (u) return g.mine(u.owner) || u === g.looked ? null : { html: head(g, u, UNIT_STATS[u.type].name) + sumUp(g, u), of: around(u.x, u.y, u.radius, g.view.unitRise(u.type) / g.cam.ky) };
-  const s = structureAt(g, x, y, (b) => g.structVisibility(b.id) > 0);
+  if (u) return g.mine(u.owner) || u === g.looked ? null : { html: `${head(g, u, UNIT_STATS[u.type].name)}${sumUp(g, u).replace(/\.?$/, '.')}`, of: around(u.x, u.y, u.radius, g.view.unitRise(u.type) / g.cam.ky) };
+  const s = structureAt(g, x, y);
   if (s) {
     const what = s.type === ST.Bunker ? `Makes ${UNIT_STATS[RING_SPAWN[s.ring]].plural}, because of the tile it stands on.` : STRUCT_STATS[s.type].blurb;
     return { id: `struct${s.type}`, html: head(g, s, called(s)) + what, of: around(s.x, s.y, s.look + FEEDBACK.buildingGap, g.view.roofRise(s) / g.cam.ky) };

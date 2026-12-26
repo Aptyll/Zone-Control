@@ -42,7 +42,7 @@ export function fillBars(row: Element, shares: readonly Share[]): void {
   shares.forEach((s, i) => fill(row.children[i] as HTMLElement, s));
 }
 
-/** The first line of every card at the mouse: what it is, its key, and what it costs or whose it is. */
+/** The first line of every card at the mouse: what it is, its key, and what it costs. */
 export const cardHead = (title: string, key = '', end = ''): string =>
   `<div class="tip-head"><b>${title}</b>${key && `<kbd>${key}</kbd>`}${end && `<em>${end}</em>`}</div>`;
 

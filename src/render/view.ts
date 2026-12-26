@@ -138,12 +138,10 @@ export class Canvas2DView implements WorldView {
     r.drawRocks(cam);
     r.drawWatchtower(cam, w.watchtowerController());
     const b = cam.bounds(8);
-    for (const s of w.structures) {
-      if (!s.alive) continue;
+    for (const s of game.buildings()) {
       if (s.x < b.x0 || s.x > b.x1 || s.y < b.y0 || s.y > b.y1) continue;
-      const vis = game.structVisibility(s.id);
-      if (!vis) continue;
-      r.drawStructure(cam, s, { mark: game.markOf(s), remembered: vis === 2, spawnFrac: spawnFraction(s) });
+      const remembered = game.isMemory(s);
+      r.drawStructure(cam, s, { mark: game.markOf(s), remembered, spawnFrac: remembered ? undefined : spawnFraction(s) });
     }
     r.drawVents(cam);
     if (!game.scenic) r.drawStructureExtras(cam, game);

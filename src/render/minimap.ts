@@ -32,8 +32,8 @@ export const isOver = (p: Ping): boolean => p.age >= (p.of ? S.flash.for : S.pin
 /** What the player whose map it is may see. */
 export interface MinimapView {
   viewer: number;
-  /** 0 hidden, 1 visible, 2 remembered from an earlier look. */
-  structVisible: (sid: number) => 0 | 1 | 2;
+  /** Those in sight, and copies of the others as they were when they were last seen. */
+  buildings: () => Iterable<Structure>;
   unitVisible: (uid: number) => boolean;
   groundVisible: (x: number, y: number) => boolean;
   fogCanvas: HTMLCanvasElement | null;
@@ -220,11 +220,7 @@ export class Minimap {
     this.drawCorners(g, world);
     this.drawCrystals(g, world, view);
 
-    const known: Array<[Structure, number]> = [];
-    for (const s of world.structures) {
-      const vis = s.alive ? view.structVisible(s.id) : 0;
-      if (vis) known.push([s, vis === 2 ? S.held.memory : 1]);
-    }
+    const known = [...view.buildings()].map((s): [Structure, number] => [s, world.structures[s.id] === s ? 1 : S.held.memory]);
     this.drawSymbols(g, known);
     for (const [s, strength] of known) {
       if (s.type !== ST.Bunker) continue;

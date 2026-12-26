@@ -28,7 +28,7 @@ beforeEach(() => {
   const has = (builder: boolean) => () => [...selected].some((id) => (w.units[id].type === UT.Builder) === builder);
   g = {
     world: w, cam, human: 0, mine: (p: number) => p === 0, may: (p: number) => p === 0 || sharing.includes(p),
-    unitVisible: () => true, structVisibility: () => 1, inSight: (t: Unit | Structure) => t.alive && !vague.includes(t),
+    unitVisible: () => true, buildings: () => w.structures.filter((s) => s.alive), inSight: (t: Unit | Structure) => t.alive && !vague.includes(t),
     selectionHasArmy: has(false), selectionHasBuilder: has(true),
     view: { unitRise: () => 2.2, roofRise: () => 1.2 },
   } as unknown as Game;
