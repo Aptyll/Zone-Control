@@ -2,7 +2,7 @@
  * Watching a match again. The console stays, with other things in it: a bar with the match as a line at the bottom
  * (bar.ts, timeline.ts), and every player's upgrades beside the minimap (table.ts). Guide: docs/design/replays.md
  */
-#hud.replaying { --table: calc(5 * var(--cell) + 58px); --columns: repeat(5, 24px) 32px 22px 54px 30px 58px; }
+#hud.replaying { --table: 438px; --columns: repeat(5, 24px) 32px 22px 54px 30px 58px; }
 #hud.replaying :is(#tabs, #groups, #resources, #scoreboard, #mates, #watch, #cmdcard, #hint) { display: none; }
 /* the parts above the bar */
 #hud.replaying #selpanel { left: calc(var(--beside) + var(--table) + var(--rim)); bottom: calc(var(--tab) + var(--rim)); }
@@ -58,6 +58,6 @@
 #replay-table .out { opacity: 0.4; }
 
 /* narrow: the table is no wider than the orders in a match, so a selection has the same room beside it as there */
-@container hud (max-width: 1300px) { #replay-table, #hud.replaying #selpanel { --table: calc(5 * var(--cell)); --columns: repeat(5, 20px) 27px 16px 48px 27px 54px; } }
+@container hud (max-width: 1300px) { #replay-table, #hud.replaying #selpanel { --table: 380px; --columns: repeat(5, 20px) 27px 16px 48px 27px 54px; } }
 /* and signs without words */
 @container hud (max-width: 1320px) { #replay-bar > .words:is([data-do='follow'], [data-do='leave']) { width: 44px; padding: 0; } #replay-bar > .words:is([data-do='follow'], [data-do='leave']) > span { display: none; } }

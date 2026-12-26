@@ -27,6 +27,7 @@ const SEAT = 30;
 const GRIDS = [[1, 1], [2, 1], [2, 2], [3, 2], [3, 3]] as const;
 /** Side of a picture: as wide as a block of the panel, see --u in style.css. */
 const FACE = 148;
+const SMALL_FACE = 88;
 /** How soldiers step together when a kind of them is gone. */
 const RANKS = { duration: 320, easing: 'cubic-bezier(0.3, 0, 0.2, 1)' } as const;
 /** Pictures of what has no portrait. */
@@ -195,7 +196,7 @@ export class SelectionPanel {
     this.fillIcons(this.body);
     const color = TEAM[owner];
     this.living.clear();
-    for (const e of this.find('[data-face]')) livingSoldier(this.g, this.living, +e.dataset.face!, +e.dataset.face! as UnitType, owner, FACE, e);
+    for (const e of this.find('[data-face]')) livingSoldier(this.g, this.living, +e.dataset.face!, +e.dataset.face! as UnitType, owner, rows > 1 ? SMALL_FACE : FACE, e);
     // how large a building is shown is up to the style sheet, and it is painted in just that size, or it would be blurred
     const places = this.find('[data-picture]').map((e) => {
       const c = document.createElement('canvas');
@@ -344,11 +345,11 @@ export class SelectionPanel {
   private sums(pointed: string): void {
     const { g } = this;
     const p = g.world.players[g.focus];
-    const list = (lines: ReadonlyArray<(typeof SUMS)[keyof typeof SUMS][number]>) =>
-      lines.map(({ id, icon: name, label }) => `<span class="sum" data-sum="${id}"><em>${icon(name)}${label}</em><b></b></span>`).join('');
+    const row = (name: string, face: string, lines: ReadonlyArray<{ id: string; label: string }>) =>
+      `<div class="sums">${face}<b class="sel-name">${name}</b><div class="numbers">${lines.map(({ id, label }) => `<span class="num" data-sum="${id}"><b></b><em>${label}</em></span>`).join('')}</div></div>`;
     this.show('upgrades', p.id, () =>
-      `<div class="sums"><span class="still" data-face="${UT.Trooper}"></span><b class="sel-name">Soldiers</b><div class="sum-list">${list(SUMS.soldiers)}</div></div>
-      <div class="sums">${place('still', { picture: 'bunker', ring: RING_SPAWN.indexOf(UT.Trooper) })}<b class="sel-name">Base</b><div class="sum-list">${list(SUMS.base)}</div></div>`, 2);
+      row('Soldiers', `<span class="still" data-face="${UT.Trooper}"></span>`, SUMS.soldiers)
+      + row('Base', place('still', { picture: 'bunker', ring: RING_SPAWN.indexOf(UT.Trooper) }), SUMS.base), 1, 2);
     for (const line of [...SUMS.soldiers, ...SUMS.base]) {
       const e = this.one(`[data-sum="${line.id}"]`)!;
       const level = p.level(line.id);

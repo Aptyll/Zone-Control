@@ -3,6 +3,9 @@ import { interfaceSize } from './list';
 /** The console needs at least this much room, in unscaled pixels. A chosen size shrinks until it fits. */
 const ROOM = { width: 960, height: 560 };
 
+/** The orders get small keys in a HUD that is narrower than this, in unscaled pixels, so that they leave room for the selection panel. */
+const SLIM = 1700;
+
 /** Windows at least this high get the full size. The rest follows the window down to `least`, in steps, so the lines stay sharp. */
 const SMALL = { full: 900, narrow: 1200, least: 0.85, step: 0.05 };
 
@@ -26,7 +29,11 @@ export const uiScale = (): number => scale;
 export const sharpness = (): number => Math.min(3, (window.devicePixelRatio || 1) * scale);
 
 /** Sizes that edges and lines of the HUD hang on (style.css). They are rounded to whole pixels of the screen, so that all of them are sharp. */
-const EDGES = ['--half', '--thin', '--thick', '--cut', '--rim', '--cell', '--unit', '--panel', '--tab', '--ledge'];
+const EDGES = ['--half', '--thin', '--thick', '--cut', '--rim', '--cell', '--slim', '--map', '--unit', '--panel', '--tab', '--ledge'];
+
+let small = false;
+/** Whether the orders have small keys, because the window is narrow. */
+export const slimKeys = (): boolean => small;
 
 /** The nearest size in the HUD that fills whole pixels of the screen, at least one. `dots` is how many of them one HUD pixel has. */
 export const wholeDots = (px: number, dots: number): number => Math.max(1, Math.round(px * dots)) / dots;
@@ -59,9 +66,12 @@ export function applyUiScale(hud: HTMLElement, onChange: (scale: number) => void
     if (zooms) Object.assign(hud.style, { width, height });
     hud.style.setProperty('--room', width);
     const dots = next * (window.devicePixelRatio || 1);
-    if (shown === `${next} ${dots}`) return;
-    shown = `${next} ${dots}`;
+    const slim = window.innerWidth / next < SLIM;
+    if (shown === `${next} ${dots} ${slim}`) return;
+    shown = `${next} ${dots} ${slim}`;
     scale = next;
+    small = slim;
+    hud.classList.toggle('slim', slim);
     hud.style.setProperty('--ui', String(scale));
     hud.style.setProperty('--dot', `${1 / dots}px`);
     for (const name of EDGES) hud.style.setProperty(name, `${wholeDots(parseFloat(base.getPropertyValue(name)), dots)}px`);

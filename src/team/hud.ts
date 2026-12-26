@@ -3,10 +3,11 @@ import { TRADE } from '../config';
 import type { Game } from '../game';
 import { underFire } from '../input/groups';
 import { ALT } from '../settings/keys';
+import { TEAM_INK as TEAM } from '../render/palette';
 import type { SignalKind } from '../sim/entities';
 import type { World } from '../sim/world';
 import { MENU, aboutPlayer } from '../ui/news';
-import { cardHead, quoted } from '../ui/parts';
+import { cardHead, quoted, text } from '../ui/parts';
 import { PartnerLine } from './line';
 import { WatchPanel } from './watch';
 import { SignalWheel, signalPin } from './wheel';
@@ -22,6 +23,8 @@ const NEWS_WAITS = 60;
 /** What the HUD shows about playing with a partner. Without one, nothing of it is there. */
 export class TeamHud {
   private readonly signals = document.createElement('div');
+  /** Whom they tell it, between them and the clock. */
+  private readonly to = document.createElement('span');
   private readonly mates = document.createElement('div');
   private lines: PartnerLine[] = [];
   /** The match the lines are for. */
@@ -35,6 +38,9 @@ export class TeamHud {
     this.signals.innerHTML = BUTTONS.map(([kind, title, text]) =>
       `<button class="slab" data-signal="${kind}" aria-label="${title}" data-tip="${quoted(`${cardHead(title)}${text}<br><span class="muted">Quicker: hold <kbd>${ALT}</kbd> and click the spot</span>`)}">${signalPin(kind)}</button>`).join('');
     this.mates.id = 'mates';
+    this.to.id = 'signals-to';
+    this.to.innerHTML = '<b></b><i>Tell</i>'; // from right to left (team.css)
+    document.getElementById('clockbar')!.append(this.to);
     document.getElementById('mapbar')!.append(this.signals);
     parent.append(this.mates);
     this.wheel = new SignalWheel(parent);
@@ -76,6 +82,12 @@ export class TeamHud {
     this.parent.classList.toggle('watching', g.fallen && !g.scenario && !g.replay);
     this.watch.update();
     this.signals.hidden = !g.canSignal || g.fallen;
+    const [partner] = this.signals.hidden ? [] : g.world.partners(g.human);
+    this.to.hidden = !partner;
+    if (partner) {
+      text(this.to.firstElementChild, g.playerName(partner.id));
+      this.to.style.setProperty('--c', TEAM[partner.id]);
+    }
     for (const b of this.signals.children) b.classList.toggle('on', mode.kind === 'signal' && mode.signal === (b as HTMLElement).dataset.signal);
   }
 }

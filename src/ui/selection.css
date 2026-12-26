@@ -44,6 +44,8 @@
 /* a building stands in the middle and has no shoulders to cut, so only its light runs out */
 [data-picture] { --soft: 30px; }
 :is(.portrait, .still) > canvas { display: block; grid-area: 1 / 1; }
+/* the column is as wide as the place. Otherwise the picture's own pixels make it, and in a small window it has fewer than its width here says */
+.crew > .portrait, .works > .still { grid-template-columns: 100%; justify-items: center; }
 :is(.one > .portrait:hover, .pick:hover > .portrait) > canvas { filter: brightness(1.15); }
 /* a Brute's head sits low between the shoulders. This way all of them look out at about the same height */
 [data-face='2'] > canvas { translate: 0 8px; }
@@ -63,7 +65,7 @@
 
 /* one of several: a kind of soldier with a mark for each of them, or a building. The picture begins as softly as it ends, but not at the edge of the panel */
 .pick { container: pick / inline-size; }
-:is(.pick + .pick, .sums + .sums) > :is(.portrait, .still) { --begin: 34px; }
+.pick + .pick > :is(.portrait, .still) { --begin: 34px; }
 .pick:active > * { translate: 0 1px; }
 /* the orders are for one kind only: the others stand in the dark */
 .crew > * { transition: opacity var(--settle), filter var(--settle); }
@@ -159,10 +161,10 @@
 .one > .bar { top: 66px; height: 3px; border: 0; }
 :is(.one, .pick) > .bar[data-level='full'] { height: var(--thin); margin-top: 1px; background: #ffffff1a; }
 :is(.one, .pick) > .bar[data-level='full'] i { display: none; }
-.numbers { bottom: 10px; display: flex; }
-.num { flex: none; box-sizing: border-box; min-width: calc(0.5 * var(--u)); padding-right: 8px; white-space: nowrap; line-height: 18px; }
-.num b { display: block; color: #c6cfda; font-variant-numeric: tabular-nums; }
-.num > .gem { float: left; margin: 3px 5px 0 0; }
+.numbers { bottom: 8px; display: flex; }
+.num { flex: none; box-sizing: border-box; min-width: calc(0.5 * var(--u)); padding-right: 8px; white-space: nowrap; }
+.num b { display: block; font-size: 20px; line-height: 22px; color: #eef2f6; font-variant-numeric: tabular-nums; }
+.num > .gem { float: left; margin: 5px 5px 0 0; }
 .num em { font-style: normal; font-size: var(--small); line-height: 15px; color: var(--muted); }
 /* the marks show the health of each one, so there is no line for all of them */
 .one > .roster { top: 41px; width: calc(100% - var(--words) - 14px); height: 32px; }
@@ -180,29 +182,44 @@
 /* the smallest windows, and a large interface: only what matters most */
 @container one (max-width: 480px) {
   .one > .roster, .sel-who, .sel-how, .one > .bar, .numbers { margin-right: -6px; }
-  .versus { display: flex; align-self: center; gap: 6px; }
-  .versus > span { display: flex; align-items: center; gap: 1px; font-size: 0; }
-  .versus em { display: none; }
-  .versus .icon { display: block; }
-  .versus > .good::before { content: '+'; font-size: 16px; }
-  .versus > .weak::before { content: '−'; font-size: 16px; }
   .sel-how { gap: 8px; }
   .status { font-size: var(--small); line-height: 15px; white-space: normal; }
   .meter, .record, .sel-seats, #selpanel.other .hp, .one:has(> .works) .hp { display: none; }
   .sel-who { font-size: 20px; }
   .one > .bar { top: 70px; }
 }
+/* no room for the names of whom they beat beside their own: the signs from the floor stand there instead */
+@container hud (max-width: 1175px) {
+  .versus { display: flex; align-self: center; gap: 6px; }
+  .versus > span { display: flex; align-items: center; gap: 1px; font-size: 0; }
+  .versus em { display: none; }
+  .versus .icon { display: block; }
+  .versus > .good::before { content: '+'; font-size: 16px; }
+  .versus > .weak::before { content: '−'; font-size: 16px; }
+}
 @container one (max-width: 540px) { .numbers { justify-content: space-between; } .num { min-width: 0; padding-right: 0; } }
 /* the same for all soldiers, and among the upgrades */
 @container one (max-width: 440px) { .num[data-stat='healing'] { display: none; } }
 
-/* what the upgrades add up to. The one under the mouse shows its next level in green */
-.sum-list { position: absolute; left: var(--words); right: 14px; top: 38px; display: grid; }
-.sum { display: flex; justify-content: space-between; font-size: var(--small); line-height: 16px; }
-.sum em { display: flex; align-items: center; gap: 5px; font-style: normal; color: var(--muted); }
-.sum .icon { width: 13px; height: 13px; }
-.sum b { color: #eef2f6; font-variant-numeric: tabular-nums; }
-.sum.none b { color: #77818c; }
-.sum.next em { color: #eef2f6; }
-.sum.next b { color: var(--good); }
-@container hud (max-width: 1000px) { .sum .icon { display: none; } .sums > :is(.sel-name, .sum-list) { right: 5px; } }
+/*
+ * What the upgrades add up to: a row for the soldiers and one for the base, like their keys, and in it the numbers in the
+ * order of those. The one under the mouse shows its next level in green.
+ */
+.sums { --left: min(216px, var(--wide) - 2.5 * var(--u) - 6px); }
+/* the line between the two is as thin as the one between the words and the numbers of a soldier */
+.sums + .sums { background: linear-gradient(#ffffff1a 0 0) 0 0 / 100% var(--thin) no-repeat; }
+.sums > .still { width: min(128px, var(--left) - 76px); padding: 0; --soft: 46px; }
+/* the numbers count, and the name only says whose they are */
+.sums > .sel-name { left: calc(var(--left) - 88px); right: auto; top: 13px; font: 600 16px/22px var(--font); color: #aeb8c2; }
+.sums > .numbers { position: absolute; left: var(--left); right: 6px; top: 12px; bottom: auto; }
+.sums .num { min-width: 0; width: 20%; padding: 0; }
+.num.none b { color: #77818c; }
+.num.next b { color: var(--good); }
+.num.next em { color: #eef2f6; }
+/* no room for both: the pictures say who it is */
+@container hud (max-width: 1000px) {
+  .sums { --left: 68px; }
+  .sums > .still { width: 70px; --soft: 26px; }
+  .sums > .sel-name { display: none; }
+  .sums .num b { font-size: 16px; }
+}

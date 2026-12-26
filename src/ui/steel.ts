@@ -10,14 +10,11 @@ import './steel.css';
 
 /** Sizes in HUD pixels. How wide the rim is and how much of a corner is cut is in style.css (--rim and --cut). */
 const LOOK = {
-  /** How the light runs out over it, as seen from its corner of the screen. So it stays where it is when parts come and go. */
-  light: {
-    left: { from: [0, -300], to: [620, 40] },
-    right: { from: [-390, -300], to: [-60, 40] },
-    /** The results, in the middle of the screen (menu/end.ts). */
-    middle: { from: [40, -330], to: [1080, 40] },
-    shades: [[0, '#5d666f'], [0.34, '#454c55'], [0.8, '#32383f'], [1, '#2b3036']],
-  },
+  /**
+   * How the light runs out over each piece of it: from this far above the lower edge of the screen to below it, and over so
+   * many times the width of the piece. So all pieces are equally light, and it stays where it is when parts come and go on them.
+   */
+  light: { from: -300, to: 40, wide: 2, shades: [[0, '#525a63'], [0.34, '#3e454d'], [0.8, '#2f353b'], [1, '#292e34']] },
   /** Fine lines, as if it was brushed from left to right, and the upright bars between two parts from top to bottom. */
   grain: { width: 512, height: 256, strength: 0.045 },
   /** How bright an edge is that faces the light, and how dark one that faces away. From the outside in, one pixel each: a bar at the right or at the lower side lies in the shade. */
@@ -339,13 +336,20 @@ export class Steel {
     g.save();
     trace(g, lines);
     g.clip();
-    const { from, to } = LOOK.light[this.side];
-    const shine = g.createLinearGradient(from[0] * dots, from[1] * dots, to[0] * dots, to[1] * dots);
-    for (const [k, c] of LOOK.light.shades) shine.addColorStop(k, c);
+    const pieces = lines.map((line) => {
+      const across = line.map(([at]) => at);
+      const [first, last] = [Math.min(...across), Math.max(...across)];
+      const { from, to, wide, shades } = LOOK.light;
+      const shine = g.createLinearGradient(first, from * dots, first + wide * (last - first), to * dots);
+      for (const [k, c] of shades) shine.addColorStop(k, c);
+      return { first, last, shine };
+    });
     const brush = g.createPattern(grain(), 'repeat')!;
     const paint = () => {
-      g.fillStyle = shine;
-      g.fillRect(left, -height, reach, height);
+      for (const { first, last, shine } of pieces) {
+        g.fillStyle = shine;
+        g.fillRect(first, -height, last - first, height);
+      }
       g.globalAlpha = LOOK.grain.strength;
       g.fillStyle = brush;
       g.fillRect(left, -height, reach, height);

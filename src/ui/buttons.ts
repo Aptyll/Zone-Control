@@ -1,7 +1,7 @@
 import type { Game } from '../game';
 import { TEAM_HUD as TEAM } from '../render/palette';
 import { buttonOf, keyLabel, withKeys } from '../settings/keys';
-import { sharpness } from '../settings/uiScale';
+import { sharpness, slimKeys } from '../settings/uiScale';
 import type { CardView, Cell } from './card';
 import { cardSign, icon } from './icons';
 import { cardHead, markup, text } from './parts';
@@ -10,15 +10,19 @@ import { steelSign } from './steelSigns';
 import './buttons.css';
 
 const COLUMNS = 5;
-/** The grid, and above it the buttons that only the upgrades have. */
+/** The grid, and above it the two buttons that only the upgrades have: in one line, so that the board stays low and closed. */
 const GRID = 15;
-const EXTRAS = 2;
+const EXTRAS = [[3, 3], [1, 2]] as const; // the nuke and the expert rules: from which column, and how many of them
 const rowOf = (slot: number) => Math.floor(slot / COLUMNS);
 const columnOf = (slot: number) => slot % COLUMNS;
+/** The numbers below are for the small keys of a narrow window. On the usual ones everything is larger by this. */
+const LARGER = 87 / 76;
 /** Height of a picture and how far it is pushed up, in HUD pixels, so that its subject stands between the upper edge and the name. */
-const FRAME: Partial<Record<PictureName, [height: number, up: number]>> = { bunker: [54, 9], elite: [54, 9], depot: [56, 9], sensor: [42, -3], shield: [58, 9], turret: [58, 11], howitzer: [54, 2], builder: [54, 0], nuke: [54, 4] };
+const FRAME: Partial<Record<PictureName, [height: number, up: number]>> = { bunker: [52, 9], elite: [52, 9], depot: [54, 9], sensor: [41, -3], shield: [56, 9], turret: [56, 11], howitzer: [54, 2], builder: [54, 0], nuke: [54, 4] };
 /** How wide the grid of a sign is, in HUD pixels, and where nothing stands below the names of a row. */
 const SIGN = { usual: 38, alone: 44 };
+/** Height of a picture and of the grid of a sign on a button of one line. */
+const LINE = { picture: 34, up: 0, sign: 22 };
 /** What marks.ts puts on a button that was just pressed, and the light of one that can be paid now. */
 const MARKS = ['pressed', 'flash-ok', 'flash-bad', 'can-now'];
 
@@ -55,8 +59,8 @@ class Square {
     e.innerHTML = '<span class="cmd-face"></span><span class="cmd-wait"></span><kbd></kbd><u></u><span class="cmd-name"></span><em></em>';
   }
 
-  /** `alone`: no order of its row has a price or a note, so its sign has room to be larger. */
-  draw(view: CardView, c: Cell | undefined, alone: boolean, minerals: number, color: string): void {
+  /** `alone`: no order of its row has a price or a note, so its sign has room to be larger. `line`: everything stands in one line. */
+  draw(view: CardView, c: Cell | undefined, alone: boolean, line: boolean, minerals: number, color: string): void {
     const { e } = this;
     this.cell = c;
     const is = c ? `${view} ${c.key}` : '';
@@ -71,7 +75,7 @@ class Square {
     if (!c) return;
     e.classList.toggle('alone', alone);
     const states = {
-      blocked: !!c.blocked, poor: !c.blocked && (c.cost ?? 0) > (c.purse ?? minerals), danger: c.tone === 'danger', done: c.tone === 'done', waiting: !!c.wait, auto: !!c.auto?.on, aiming: !!c.aiming, able: false,
+      blocked: !!c.blocked, poor: !c.blocked && (c.cost ?? 0) > (c.purse ?? minerals), danger: c.tone === 'danger', done: c.tone === 'done', waiting: !!c.wait, auto: !!c.auto?.on, aiming: !!c.aiming, ready: !!c.ready, able: false,
     };
     states.able = !(states.blocked || states.poor || states.done || states.waiting);
     for (const [name, on] of Object.entries(states)) e.classList.toggle(name, on);
@@ -82,19 +86,20 @@ class Square {
     const [face, wait, key, corner, name, last] = e.children as HTMLCollectionOf<HTMLElement>;
     // a thing shows itself, and an order or an upgrade what it does
     const sign = c.picture ? undefined : cardSign(view, c.key, c.id);
-    const look = `${c.picture} ${color} ${sign} ${alone} ${states.danger} ${sharpness()}`;
+    const size = slimKeys() ? 1 : LARGER;
+    const look = `${c.picture} ${color} ${sign} ${alone} ${states.danger} ${sharpness() * size}`;
     if (this.look !== look) {
       this.look = look;
       face.replaceChildren();
       if (c.picture) {
-        const [height, up] = FRAME[c.picture] ?? [64, 8];
-        const p = picture(c.picture, color, height, { wide: showsSoldier(c.picture) ? WIDE : 1 });
-        p.style.top = `${-up}px`;
+        const [height, up] = line ? [LINE.picture, LINE.up] : FRAME[c.picture] ?? [64, 8];
+        const p = picture(c.picture, color, Math.round(height * size), { wide: showsSoldier(c.picture) ? WIDE : 1 });
+        p.style.top = `${Math.round(-up * size)}px`;
         p.classList.toggle('bust', c.picture === 'builder');
         face.append(p);
-      } else if (sign) face.append(steelSign(sign, alone ? SIGN.alone : SIGN.usual, states.danger));
+      } else if (sign) face.append(steelSign(sign, Math.round((line ? LINE.sign : alone ? SIGN.alone : SIGN.usual) * size), states.danger));
     }
-    wait.style.setProperty('--left', `${c.wait ?? 0}turn`);
+    wait.style.setProperty('--left', `${c.wait ?? 0}`);
     markup(key, keyOf(c));
     markup(corner, `${c.auto?.on ? icon('repeat') : ''}${c.level || ''}`);
     text(name, c.label);
@@ -118,11 +123,11 @@ export class OrderButtons {
   pointed = '';
 
   constructor(private g: Game, private root: HTMLElement, private playerName: (i: number) => string, on: Presses) {
-    const some = (n: number, tag: string, name: string, at: (i: number) => [row: number, column: number]) =>
-      Array.from({ length: n }, (_, i) => `<${tag} class="${name} slab hidden" style="grid-area:${at(i).join('/')}"></${tag}>`).join('');
-    const onGrid = (i: number): [number, number] => [rowOf(i) + 1, columnOf(i) + 1];
+    const some = (n: number, tag: string, name: string, at: (i: number) => string) =>
+      Array.from({ length: n }, (_, i) => `<${tag} class="${name} slab hidden" style="grid-area:${at(i)}"></${tag}>`).join('');
+    const onGrid = (i: number) => `${rowOf(i) + 1} / ${columnOf(i) + 1}`;
     root.innerHTML = `<div class="cmd-grid">${some(GRID, 'i', 'vacant', onGrid)}${some(GRID, 'button', 'cmd', onGrid)}<b class="cmd-ask vacant slab hidden">Blow it up?</b></div>
-      <div class="cmd-extras">${some(EXTRAS, 'button', 'cmd', (i) => [1, COLUMNS - i])}<span class="whose"></span></div>`;
+      <div class="cmd-extras">${some(EXTRAS.length, 'button', 'cmd', (i) => `1 / ${EXTRAS[i][0]} / auto / span ${EXTRAS[i][1]}`)}</div><span class="whose"></span>`;
     this.squares = [...root.querySelectorAll<HTMLElement>('.cmd')].map((e) => new Square(e));
     this.places = [...root.querySelectorAll<HTMLElement>('i.vacant')];
     this.side = root.querySelector('.whose')!;
@@ -162,13 +167,21 @@ export class OrderButtons {
       this.root.dataset.turn = this.root.dataset.turn === 'a' ? 'b' : 'a'; // two names for one animation, so that it runs again
     }
     const alone = Array.from({ length: rowOf(this.squares.length - 1) + 1 }, (_, row) => cells.every((c) => rowOf(c.slot) !== row || !foot(c)));
-    this.squares.forEach((s, i) => s.draw(view, cells.find((c) => c.slot === i), alone[rowOf(i)], minerals, TEAM[g.focus]));
+    this.squares.forEach((s, i) => s.draw(view, cells.find((c) => c.slot === i), alone[rowOf(i)], i >= GRID, minerals, TEAM[g.focus]));
     const asks = view === 'destroy';
     this.question.classList.toggle('hidden', !asks); // between its two answers, where the empty places would be
     const slots = cells.map((c) => c.slot).filter((slot) => slot < GRID);
     const from = Math.min(...slots.map(columnOf));
-    this.places.forEach((e, i) => e.classList.toggle('hidden', asks || slots.includes(i) || columnOf(i) < from || !slots.some((slot) => rowOf(slot) === rowOf(i))));
-    // two armies, two sets of upgrades: a switch between them stands on the first square
+    const rows = [...new Set(slots.map(rowOf))].sort();
+    const empty = (row: number, column: number) => column >= from && !slots.includes(row * COLUMNS + column);
+    this.places.forEach((e, i) => {
+      const [row, column] = [rowOf(i), columnOf(i)];
+      const at = rows.indexOf(row);
+      e.classList.toggle('hidden', asks || at < 0 || !empty(row, column));
+      // where the next place is empty, too, the plate goes on
+      e.dataset.more = `${at > 0 && empty(rows[at - 1], column) ? 'above' : ''} ${empty(row, column - 1) ? 'beside' : ''}`;
+    });
+    // two armies, two sets of upgrades: a switch between them stands on top
     const both = view === 'upgrades' ? g.commanded.filter((p) => g.world.players[p].alive) : [];
     markup(this.side, both.length < 2 ? '' : both.map((p) =>
       `<button data-whose="${p}" class="slab words${p === g.focus ? ' on' : ''}" style="--you:${TEAM[p]}" data-tip="Upgrades for ${p === g.human ? 'your own' : `${this.playerName(p)}'s`} soldiers and buildings"><i></i>${this.playerName(p)}</button>`).join(''));

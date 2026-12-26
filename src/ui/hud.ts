@@ -227,6 +227,7 @@ export class Hud {
     screenShake.watch(() => r.classList.toggle('calm', !screenShake.value));
     let first = true;
     teamColors.watch(() => {
+      r.classList.toggle('safe-colors', teamColors.value === 'safe');
       if (!first) this.g.repaint();
       first = false;
     });
@@ -537,7 +538,7 @@ export class Hud {
       case 'load': return say('load', 'Load', 'click a soldier to send it inside.');
       case 'repair': return say('repair', 'Repair', 'click a building or a Howitzer.');
       case 'nuke': return { ...say('nuke', 'Nuke', 'click a target. It hits your own side, too.'), face: aboutNuke(this.g.human) };
-      case 'build': return { id: 'build', face: aboutBuilding(m.struct, this.g.human), name: STRUCT_STATS[m.struct].name, text: `click a green spot.${m.struct === ST.Turret ? '' : ' {Shift} for several.'}` };
+      case 'build': return { id: 'build', face: aboutBuilding(m.struct, this.g.human), name: STRUCT_STATS[m.struct].name, text: `click where it is green.${m.struct === ST.Turret ? '' : ' {Shift} for several.'}` };
       case 'signal': return { id: 'signal', face: aboutSignal(m.signal === 'auto' ? 'look' : m.signal, this.g.human), name: m.signal === 'auto' ? 'Signal' : SIGNAL_WORDS[m.signal], text: 'click the ground or the minimap.' };
       default: return null;
     }
