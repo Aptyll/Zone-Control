@@ -32,6 +32,7 @@ ARMOR = {
     'raider': ('hussar', dict(clip='idle', t=.3, yaw=4, bone='head', at=(-.05, .01, -.02), size=.92, az=-38, el=-1)),
     'brute': ('bastion', dict(clip='idle', t=.0, yaw=0, bone='head', at=(.0, .08, -.10), size=1.46, az=-34, el=-6, head=1.6)),
     'sniper': ('lancer', dict(clip='fire', t=.6, yaw=-16, bone='head', at=(.10, -.02, -.06), size=.90, az=-40, el=1)),
+    'howitzer': ('bombard', dict(frame=0, at=(.12, .01, .72), size=3.6, az=-42, el=19)),
 }
 # seen in the picture: how far to the right, up and toward the viewer a lamp hangs, and how large it is, in heights of the picture
 EDGES = [
@@ -144,11 +145,11 @@ def matte(bsdf, tinted=False):
 TANK = os.path.normpath(os.path.join(OUT, '../../siege-tank'))
 
 
-def howitzer(s, frame, paint=None, finish=None):
+def howitzer(s, frame, paint=None, finish=None, armor=None):
     """The Howitzer as the game ships it: its model at a moment of the deploy animation, with its baked maps.
-    `paint` is a color for its painted plates; without it they stay neutral, to be tinted in the browser."""
+    `paint` is a color for its painted plates; without it they stay neutral, to be tinted in the browser. `armor` is the name of another model."""
     before = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=f'{TANK}/howitzer.glb')
+    bpy.ops.import_scene.gltf(filepath=f'{TANK}/{armor or "howitzer"}.glb')
     obs = [o for o in bpy.data.objects if o not in before]
     m = bpy.data.materials.new('tank')
     m.use_nodes = True
@@ -157,7 +158,7 @@ def howitzer(s, frame, paint=None, finish=None):
 
     def tex(name, data):
         t = N.new('ShaderNodeTexImage')
-        t.image = bpy.data.images.load(f'{TANK}/{name}.webp')
+        t.image = bpy.data.images.load(f'{TANK}/{armor + "_" if armor else ""}{name}.webp')
         t.image.alpha_mode = 'CHANNEL_PACKED'
         if data:
             t.image.colorspace_settings.name = 'Non-Color'
@@ -165,6 +166,12 @@ def howitzer(s, frame, paint=None, finish=None):
     color, orm, normal = tex('color', False), tex('orm', True), tex('normal', True)
     split, bump, base = N.new('ShaderNodeSeparateColor'), N.new('ShaderNodeNormalMap'), N.new('ShaderNodeHueSaturation')
     base.inputs['Saturation'].default_value = .35  # its tires are brown up close
+    if armor:
+        for name, (soft, steel) in dict(Saturation=(.35, 1.1), Value=(1, .55)).items():  # brass keeps its color, and pale steel is calmer
+            k = N.new('ShaderNodeMapRange')
+            k.inputs[2].default_value, k.inputs[3].default_value, k.inputs[4].default_value = .5, soft, steel
+            L.new(split.outputs[2], k.inputs[0])
+            L.new(k.outputs[0], base.inputs[name])
     L.new(color.outputs['Color'], base.inputs['Color'])
     L.new(base.outputs[0], bsdf.inputs['Base Color'])
     L.new(orm.outputs['Color'], split.inputs[0])
@@ -303,7 +310,7 @@ def main():
         s = preview.reset()
         s.view_settings.look, s.view_settings.exposure = LOOK, EXPOSURE
         if unit == 'howitzer':
-            target, (to_matte, to_mask) = Vector(S['at']), howitzer(s, S['frame'], finish=finish)
+            target, (to_matte, to_mask) = Vector(S['at']), howitzer(s, S['frame'], finish=finish, armor=None if model == unit else model)
         else:
             target, to_matte, to_mask = soldier(model, S, finish)
         lights(s, target, S['size'], S['az'], S['el'], WHOLE if unit == 'howitzer' else face(S))

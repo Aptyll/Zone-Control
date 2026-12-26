@@ -1,5 +1,5 @@
 // Stills of the real game in its normal look, on a stepped clock so they are repeatable.
-// Usage: node tools/arena-shot.cjs <url> <outDir> [scene ...]   (env: W, H, DPR, HUD=1, RENDERER=2d, FRAMES=n for a numbered sequence, EVERY=k to draw only each k-th frame of it, MODE=teams for four pairs, WEAR=ivory,tiger,,onyx for a skin per player)
+// Usage: node tools/arena-shot.cjs <url> <outDir> [scene ...]   (env: W, H, DPR, HUD=1, RENDERER=2d, FRAMES=n for a numbered sequence, EVERY=k to draw only each k-th frame of it, MODE=teams for four pairs, WEAR=ivory,tiger,,onyx for a skin per player, and knights for the whole set of special skins)
 // Start a server first: npx vite --port 5199
 const { chromium } = require('playwright');
 const gameUrl = require('./game-url.cjs');
@@ -169,7 +169,13 @@ const SCENES = {
         const { loadPatterns } = await import(dress);
         await loadPatterns();
         const units = ['trooper', 'raider', 'brute', 'sniper', 'howitzer', 'builder'];
-        names.split(',').forEach((f, player) => window.game.view.wear(player, Object.fromEntries(units.map((u) => [u, f]))));
+        const { SPECIALS, skinNumber } = await import('/src/render/three/forge/skins/specials.ts');
+        const knights = Object.fromEntries(Object.entries(SPECIALS).map(([name, unit]) => [unit, name]));
+        const { view } = window.game;
+        names.split(',').forEach((f, player) => view.wear(player, f === 'knights' ? knights : Object.fromEntries(units.map((u) => [u, f]))));
+        // their armor is only downloaded when somebody wears it
+        const here = () => Object.entries(knights).every(([unit, name]) => (unit === 'howitzer' ? view.siege.tanks : view.infantry).hasSkin(skinNumber(unit, name)));
+        if (names.includes('knights')) while (!here()) await new Promise((r) => setTimeout(r, 50));
       }, [WEAR, dress]);
     }
     await p.evaluate(({ setup, hud, t }) => {

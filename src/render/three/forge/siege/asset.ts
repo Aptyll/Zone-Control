@@ -3,6 +3,7 @@ import {
   Texture, TextureLoader, Vector3, type Mesh, type Object3D,
 } from 'three';
 import { forgeUrl, modelLoader } from '../files';
+import type { SpecialName } from '../skins/specials';
 
 /** How a part is driven on top of the deploy animation. Matches `kind` in art/forge/siege-tank/model.py. */
 const KIND: Record<string, number> = { hull: 0, turret: 1, elev: 2, barrel: 3, wheel: 4, drum: 5 };
@@ -94,11 +95,12 @@ function merge(nodes: Object3D[], level: number, order: Map<string, number>): Bu
   return out;
 }
 
-/** Loads the Howitzer and flattens it so any number of them, each in its own pose, is one draw call. */
-export async function loadHowitzer(turretX: number): Promise<HowitzerAsset> {
+/** Loads the Howitzer, or that of a special skin, and flattens it so any number of them, each in its own pose, is one draw call. */
+export async function loadHowitzer(turretX: number, special?: SpecialName): Promise<HowitzerAsset> {
   const tex = new TextureLoader();
+  const maps = special ? `${special}_` : '';
   const [gltf, color, orm, normal] = await Promise.all([
-    modelLoader().loadAsync(url('howitzer.glb')), texture(tex, 'color', true), texture(tex, 'orm', false), texture(tex, 'normal', false),
+    modelLoader().loadAsync(url(`${special ?? 'howitzer'}.glb`)), texture(tex, `${maps}color`, true), texture(tex, `${maps}orm`, false), texture(tex, `${maps}normal`, false),
   ]);
   const nodes: Object3D[] = [];
   gltf.scene.traverse((o) => {

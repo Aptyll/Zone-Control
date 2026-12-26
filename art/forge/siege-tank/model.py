@@ -33,11 +33,12 @@ BLADE_PIVOT = (1.99, 0.0, 0.52)
 LEAF_A = (TURRET_X + 0.48, 0.555, 1.18)
 TRAIL_PIVOT = (-1.50, 0.985, 1.13)
 LEG = 1.02  # hinge to foot
+SLOPE = at(1.1, 0, 0.985) @ rot(22, "Y") @ at(-1.1, 0, 0)  # the front of the deck
+SKIRTS = ((-1.60, -0.62), (-0.57, 0.52), (0.57, 1.46))  # where the side armor of each wheel begins and ends
 
 
-def chassis():
-    p = Part("chassis", bevel=0.016)
-    # lower tub, slung between the wheels
+def tub(p):
+    """The hull itself, slung between the wheels, with its deck."""
     p.prism([(-1.70, 0.46), (-1.50, 0.33), (1.28, 0.33), (1.92, 0.60), (1.90, 0.68), (1.28, 0.86), (-1.70, 0.86)], -0.60, 0.60, "metal")
     # belly ribs and drive line, seen from low angles
     for x in (-1.0, -0.35, 0.3, 0.9):
@@ -46,22 +47,30 @@ def chassis():
     lo = [(-1.78, -0.70), (-1.62, -0.86), (0.95, -0.86), (1.62, -0.52), (1.62, 0.52), (0.95, 0.86), (-1.62, 0.86), (-1.78, 0.70)]
     hi = [(-1.70, -0.62), (-1.56, -0.76), (0.72, -0.76), (1.12, -0.46), (1.12, 0.46), (0.72, 0.76), (-1.56, 0.76), (-1.70, 0.62)]
     p.loft(lo, hi, 0.84, 1.00, "plate")
-    # nose: two sloped plates in team color with a gap down the middle
+
+
+def nose(p):
+    """Two sloped plates in team color with a gap down the middle."""
     for s in (1, -1):
         p.loft([(1.06, s * 0.05), (1.86, s * 0.05), (1.86, s * 0.46), (1.44, s * 0.62), (1.06, s * 0.66)],
                [(1.06, s * 0.06), (1.80, s * 0.06), (1.80, s * 0.44), (1.42, s * 0.58), (1.06, s * 0.62)], 0.0, 0.055, "team",
-               at(1.1, 0, 0.985) @ rot(22, "Y") @ at(-1.1, 0, 0))
-        # head lamps in hooded boxes at the corners of the nose
+               SLOPE)
+    p.box(1.12, 1.72, -0.035, 0.035, 0.80, 0.90, "dark", rot(0, "Y"))
+
+
+def lamps(p):
+    """Head lamps in hooded boxes at the corners of the nose, tow eyes, and the brackets that carry the anchor blade."""
+    for s in (1, -1):
         a, b = sorted((s * 0.60, s * 0.76))
         p.box(1.28, 1.52, a, b, 0.80, 0.93, "dark", top=0.012)
         p.box(1.515, 1.53, a + 0.025, b - 0.025, 0.825, 0.90, "glow", bevel=0)
-        # brackets that carry the anchor blade
         p.prism([(1.78, 0.44), (2.02, 0.47), (2.02, 0.57), (1.80, 0.68)], *sorted((s * 0.34, s * 0.37)), "metal")
         p.prism([(1.78, 0.44), (2.02, 0.47), (2.02, 0.57), (1.80, 0.68)], *sorted((s * 0.47, s * 0.50)), "metal")
-        # tow eyes
         p.tube([(-0.03, 0.055), (0.03, 0.055)], "steel", at(1.90, s * 0.24, 0.56), seg=10, axis="Y")
-    p.box(1.12, 1.72, -0.035, 0.035, 0.80, 0.90, "dark", rot(0, "Y"))
-    # low crew compartment on the front left, engine bay on the front right: the nose is lopsided on purpose
+
+
+def crew(p):
+    """Low crew compartment on the front left. The engine bay is on the front right: the nose is lopsided on purpose."""
     p.loft([(0.40, 0.08), (0.98, 0.08), (1.10, 0.20), (1.10, 0.52), (0.90, 0.68), (0.40, 0.68)],
            [(0.44, 0.13), (0.86, 0.13), (0.95, 0.22), (0.95, 0.46), (0.80, 0.60), (0.44, 0.60)], 1.0, 1.19, "team")
     p.box(0.50, 0.78, 0.22, 0.52, 1.185, 1.215, "metal", top=0.01)
@@ -70,7 +79,10 @@ def chassis():
     for y in (0.24, 0.40):
         p.box(1.00, 1.07, y - 0.06, y + 0.06, 1.05, 1.115, "glass", bevel=0.4)
     p.box(0.60, 0.84, 0.635, 0.665, 1.06, 1.12, "glass", bevel=0.4)
-    # engine bay with louvers
+
+
+def engine(p):
+    """Engine bay with louvers."""
     p.box(0.36, 1.00, -0.70, -0.06, 0.995, 1.06, "metal", top=0.03)
     for i in range(7):
         x = 0.44 + i * 0.078
@@ -81,7 +93,10 @@ def chassis():
     for dx in (0.0, 0.17):
         p.tube([(0, 0.055), (0.17, 0.055), (0.17, 0.068), (0.24, 0.068), (0.24, 0.045), (0.12, 0.045)],
                ["metal", "steel", "steel", "steel", "dark"], at(0.10 + dx, -0.62, 1.0) @ rot(-14, "X"), seg=12, axis="Z")
-    # turret ring
+
+
+def rear(p):
+    """The ring under the turret, and everything behind it."""
     p.tube([(0.99, 0.60), (1.035, 0.60), (1.05, 0.57)], "dark", at(TURRET_X, 0, 0), seg=32, axis="Z", bevel=0.3)
     p.bolts([(TURRET_X + 0.585 * math.cos(a * math.pi / 9 + 0.1), 0.585 * math.sin(a * math.pi / 9 + 0.1), 1.033) for a in range(18)], 0.014, 0.014, "steel")
     # rear deck: hatches, a team panel and stowage
@@ -96,22 +111,16 @@ def chassis():
         p.strut((-1.875, y - 0.05, 0.67), (-1.875, y + 0.05, 0.67), 0.012, "steel", seg=6)
     for s in (1, -1):
         p.box(-1.80, -1.76, s * 0.50, s * 0.62, 0.70, 0.76, "glow", bevel=0)
-    # fenders over the wheels, with angled mudguards at both ends
+
+
+def fenders(p):
+    """Over the wheels, with angled mudguards at both ends, and what the legs and the wheels hang on."""
     for s in (1, -1):
         a, b = sorted((s * 0.70, s * 1.12))
         p.box(-1.56, 1.34, a, b, 0.93, 0.985, "plate", top=0.008)
         p.box(-0.02, 0.34, a, b, -0.055, 0.0, "plate", at(1.33, 0, 0.985) @ rot(38, "Y"))
         p.box(0.045, 0.30, a + 0.045, b - 0.045, -0.002, 0.016, "team", at(1.33, 0, 0.985) @ rot(38, "Y"), top=0.012, bevel=0.5)
         p.box(-0.32, 0.02, a, b, -0.055, 0.0, "plate", at(-1.55, 0, 0.985) @ rot(-38, "Y"))
-        # side armor: three thick slabs that cover the upper half of the wheels
-        for x0, x1 in ((-1.60, -0.62), (-0.57, 0.52), (0.57, 1.46)):
-            front, back = (0.20 if x1 > 1 else 0.05), (0.20 if x0 < -1 else 0.05)
-            slab = [(x0, 0.97), (x1, 0.97), (x1, 0.74), (x1 - front, 0.50), (x0 + back, 0.50), (x0, 0.74)]
-            p.prism(slab, *sorted((s * 1.13, s * 1.23)), "plate")
-            rim = [(x0 + 0.06, 0.92), (x1 - 0.06, 0.92), (x1 - 0.06, 0.76), (x0 + 0.06, 0.76)]
-            p.prism(rim, *sorted((s * 1.225, s * 1.245)), "metal", bevel=0.5)
-            p.bolts([(x0 + 0.12, s * 1.232, 0.66), (x1 - 0.12, s * 1.232, 0.66)], 0.022, 0.016 * s, "steel", "Y")
-            p.box(x0 + 0.02, x1 - 0.02, *sorted((s * 1.08, s * 1.22)), 0.94, 0.995, "plate", top=0.02)
         # saddles that carry the folded trail beam
         for x in (-0.72,):
             p.prism([(x - 0.07, 0.98), (x + 0.07, 0.98), (x + 0.05, 1.035), (x - 0.05, 1.035)], *sorted((s * 0.76, s * 1.04)), "dark")
@@ -121,7 +130,23 @@ def chassis():
         # suspension housings behind the wheels
         for wx in WHEELS_X:
             p.tube([(0.56, 0.15), (0.66, 0.15), (0.70, 0.11)], "dark", at(wx + ARM_DX, 0, ARM_Z) @ (rot(0, "X") if s > 0 else rot(180, "X")), seg=12, axis="Y", bevel=0.4)
-    # deck plates under the trail beams and beside the turret, so the open deck is not bare
+
+
+def skirts(p):
+    """Side armor: three thick slabs a side that cover the upper half of the wheels."""
+    for s in (1, -1):
+        for x0, x1 in SKIRTS:
+            front, back = (0.20 if x1 > 1 else 0.05), (0.20 if x0 < -1 else 0.05)
+            slab = [(x0, 0.97), (x1, 0.97), (x1, 0.74), (x1 - front, 0.50), (x0 + back, 0.50), (x0, 0.74)]
+            p.prism(slab, *sorted((s * 1.13, s * 1.23)), "plate")
+            rim = [(x0 + 0.06, 0.92), (x1 - 0.06, 0.92), (x1 - 0.06, 0.76), (x0 + 0.06, 0.76)]
+            p.prism(rim, *sorted((s * 1.225, s * 1.245)), "metal", bevel=0.5)
+            p.bolts([(x0 + 0.12, s * 1.232, 0.66), (x1 - 0.12, s * 1.232, 0.66)], 0.022, 0.016 * s, "steel", "Y")
+            p.box(x0 + 0.02, x1 - 0.02, *sorted((s * 1.08, s * 1.22)), 0.94, 0.995, "plate", top=0.02)
+
+
+def deck(p):
+    """Plates under the trail beams and beside the turret, so the open deck is not bare."""
     for s in (1, -1):
         # only the front pair is painted: with the nose it makes one big block of team color
         for x0, x1, paint in ((-1.20, -0.66, "plate"), (-0.44, 0.34, "metal"), (0.56, 1.30, "team")):
@@ -132,6 +157,12 @@ def chassis():
     p.strut((0.28, 0.70, 1.0), (0.28, 0.70, 1.10), 0.03, "dark")
     p.strut((-0.98, -0.70, 1.012), (0.30, -0.70, 1.012), 0.014, "dark", seg=6)
     p.strut((-0.98, 0.70, 1.012), (0.36, 0.70, 1.012), 0.014, "dark", seg=6)
+
+
+def chassis(pieces=(tub, nose, lamps, crew, engine, rear, fenders, skirts, deck)):
+    p = Part("chassis", bevel=0.016)
+    for piece in pieces:
+        piece(p)
     return p.build()
 
 
@@ -399,13 +430,13 @@ def mast():
     return p.build()
 
 
-def assemble():
-    """Builds every part once, adds the shared copies, and returns {name: object}."""
-    o = {}
-    for ob in (chassis(), trail(), spade(), blade(), turret(), drum(), lift(), cradle(), sleeve(), muzzle(), leaf(), mast()):
-        o[ob.name] = ob
-    w, a = wheel(), arm()
-    return o, w, a
+def assemble(own=None):
+    """Builds every part once, adds the shared copies, and returns {name: object}. `own`: {name: shape} for the parts
+    that another armor of the same machine shapes itself, see bombard.py."""
+    shapes = {f.__name__: f for f in (chassis, trail, spade, blade, turret, drum, lift, cradle, sleeve, muzzle, leaf, mast, wheel, arm)} | (own or {})
+    w, a = shapes.pop("wheel"), shapes.pop("arm")
+    o = {ob.name: ob for ob in (shape() for shape in shapes.values())}
+    return o, w(), a()
 
 
 def finish_copies(o, w, a):

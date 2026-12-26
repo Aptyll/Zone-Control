@@ -123,5 +123,6 @@ export const STUDIO = {
     hussar: { size: 1.1, up: 1.4, aside: -0.05, down: 4 },
     bastion: { size: 1.6, up: 1.5, aside: 0, down: 4 },
     lancer: { size: 1.05, up: 1.38, aside: 0, down: 3 },
+    bombard: { size: 2.9, up: 1.1, aside: 0.3, down: 9 },
   } satisfies Record<SpecialName, Framing>,
 } as const;

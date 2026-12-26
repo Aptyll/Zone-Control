@@ -1,4 +1,5 @@
-"""Quick clay previews: python preview.py out_dir [p ...]"""
+"""Quick clay previews: python preview.py out_dir [q rts rear] [p ...] [--armor bombard]"""
+import importlib
 import math
 import sys
 
@@ -12,17 +13,18 @@ import model
 import pose
 
 COL = {"team": (0.03, 0.22, 0.55), "plate": (0.23, 0.25, 0.27), "metal": (0.075, 0.085, 0.10), "dark": (0.02, 0.022, 0.026),
-       "steel": (0.42, 0.44, 0.46), "barrel": (0.08, 0.09, 0.10), "rubber": (0.018, 0.018, 0.02), "glass": (0.02, 0.05, 0.06), "glow": (0.9, 0.4, 0.1), "mark": (0.5, 0.46, 0.4), "warn": (0.45, 0.25, 0.03)}
+       "steel": (0.42, 0.44, 0.46), "barrel": (0.08, 0.09, 0.10), "rubber": (0.018, 0.018, 0.02), "glass": (0.02, 0.05, 0.06), "glow": (0.9, 0.4, 0.1), "mark": (0.5, 0.46, 0.4), "warn": (0.45, 0.25, 0.03), "brass": (0.30, 0.19, 0.07)}
+ARMOR = {"plate": (0.27, 0.31, 0.36), "metal": (0.075, 0.09, 0.11), "barrel": (0.15, 0.18, 0.21), "warn": (0.5, 0.46, 0.4)}  # how the knights differ
 
 
-def materials():
-    for n, c in COL.items():
+def materials(own=()):
+    for n, c in {**COL, **dict(own)}.items():
         m = bpy.data.materials.get(n) or bpy.data.materials.new(n)
         m.use_nodes = True
         b = m.node_tree.nodes["Principled BSDF"]
         b.inputs["Base Color"].default_value = (*c, 1)
         b.inputs["Roughness"].default_value = 0.45
-        b.inputs["Metallic"].default_value = 0.7 if n in ("steel", "metal") else 0.1
+        b.inputs["Metallic"].default_value = 0.7 if n in ("steel", "metal", "brass") or (own and n in ("plate", "barrel")) else 0.1
 
 
 def stage(res=(720, 520), samples=10):
@@ -74,11 +76,13 @@ def apply(objs, base, p):
 if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
     out = sys.argv[1]
-    views = [a for a in sys.argv[2:] if a.isalpha()]
-    ps = [float(a) for a in sys.argv[2:] if not a.isalpha()] or [0, 1]
-    objs = model.finish_copies(*model.assemble())
+    args = sys.argv[2:]
+    armor = importlib.import_module(args.pop(args.index("--armor") + 1)) if "--armor" in args else None
+    views = [a for a in args if a.isalpha()]
+    ps = [float(a) for a in args if a[0].isdigit()] or [0, 1]
+    objs = model.finish_copies(*model.assemble(armor and armor.PARTS))
     print("tris", sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in objs.values()))
-    materials()
+    materials(ARMOR if armor else ())
     cam = stage()
     bpy.context.view_layer.update()
     base = {n: o.matrix_world.copy() for n, o in objs.items()}

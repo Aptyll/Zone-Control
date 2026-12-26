@@ -1,4 +1,4 @@
-import { Group, InstancedMesh, Matrix4, Quaternion, Vector3, type Scene } from 'three';
+import { InstancedMesh, Matrix4, Quaternion, Vector3, type Scene } from 'three';
 import { DT, SIEGE, UT } from '../../../../config';
 import type { Game } from '../../../../game';
 import type { SimEvent, Unit } from '../../../../sim/entities';
@@ -8,10 +8,11 @@ import { casings, shellMesh, type ChunkLayer } from '../../combat/debris';
 import { ASH, EMBER, PALE, SMOKE, SOOT, lerp, rnd, type FxKit } from '../../combat/kit';
 import { MARK } from '../../combat/marks';
 import { SHEET } from '../../combat/puffs';
+import { specialOf } from '../skins/specials';
 import type { Wardrobe } from '../skins/wardrobe';
-import { loadHowitzer, type HowitzerAsset } from './asset';
 import { LOOK } from './look';
-import { TankLayer, type TankPose } from './tankLayer';
+import type { TankPose } from './tankLayer';
+import { TankModels } from './tankModels';
 
 /** The part of a unit the drawing code needs. A siege Howitzer has all of it already. */
 type Pose = Pick<Unit, 'id' | 'px' | 'x' | 'py' | 'y' | 'pFacing' | 'facing' | 'pTurret' | 'turret' | 'pSiege' | 'siege' | 'lastShotTick'> & { cooldown: number; tick: number };
@@ -39,6 +40,7 @@ interface Rig {
   dust: number;
   smoke: number;
   seen: number;
+  skin: number;
   flash: { x: number; y: number; z: number; reach: number } | null;
 }
 
@@ -77,13 +79,10 @@ export class SiegeArt {
   /** Settles once the files have loaded or failed. */
   readonly loaded: Promise<void>;
   /** The vehicles alone, without shells and shade. */
-  readonly group = new Group();
-  private asset!: HowitzerAsset;
-  private tanks!: TankLayer;
+  readonly tanks = new TankModels();
   private brass!: ChunkLayer;
   private shells!: InstancedMesh;
   private shade = new DecalLayer(1400, false);
-  private shift = 0;
   private rigs = new Map<number, Rig>();
   private wrecks: Wreck[] = [];
   private trails = new Map<number, { sx: number; sy: number; t: number }>();
@@ -93,31 +92,18 @@ export class SiegeArt {
 
   constructor(private scene: Scene, private pitch: number, private kit: FxKit, kitReady: Promise<void>) {
     this.shade.mesh.renderOrder = 1;
-    scene.add(this.shade.mesh, this.group);
+    scene.add(this.shade.mesh, this.tanks.group);
     this.loaded = this.load(kitReady).catch((err) => console.warn('Forge Howitzer could not load, keeping the default model:', err));
   }
 
   private async load(kitReady: Promise<void>): Promise<void> {
     // its smoke and marks come from the shared kit, so both have to be there
     await kitReady;
-    const asset = await loadHowitzer(SIEGE.turretX);
-    this.asset = asset;
-    this.tanks = new TankLayer(asset, 256, SIEGE.turretX);
+    await this.tanks.load();
     this.brass = casings();
     this.shells = shellMesh(200);
-    this.tanks.lodShift = this.lodShift;
-    this.group.add(...this.tanks.meshes, this.tanks.shadow);
     this.scene.add(this.brass.mesh, this.shells);
     this.ready = true;
-  }
-
-  /** Levels of detail to leave out, for slow graphics cards. */
-  get lodShift(): number {
-    return this.shift;
-  }
-  set lodShift(n: number) {
-    this.shift = n;
-    if (this.ready) this.tanks.lodShift = n;
   }
 
   reset(): void {
@@ -145,7 +131,7 @@ export class SiegeArt {
     return false;
   }
 
-  /** Puts just these Howitzers into `group`, parked. For pictures outside of a match. `density` as in TankLayer. */
+  /** Shows just these Howitzers, parked. For pictures outside of a match. `density` as in TankLayer. */
   park(list: ReadonlyArray<{ x: number; z: number; yaw: number; ran: number; skin: number }>, color: readonly number[], density: number): void {
     if (!this.ready) return;
     this.tanks.begin();
@@ -196,10 +182,11 @@ export class SiegeArt {
     const siege = lerp(u.pSiege, u.siege, alpha);
     let r = this.rigs.get(u.id);
     if (!r || Math.hypot(r.x - x, r.z - z) > 3) {
-      r = { x, z, hull, siege, lift: 0, wheelL: 0, wheelR: 0, speed: 0, pitch: 0, pitchV: 0, roll: 0, rollV: 0, health, hurt: 9, shot: u.lastShotTick, shots: 0, shotSiege: siege, tread: 0, dust: 0, smoke: 0, seen: 0, flash: null };
+      r = { x, z, hull, siege, lift: 0, wheelL: 0, wheelR: 0, speed: 0, pitch: 0, pitchV: 0, roll: 0, rollV: 0, health, hurt: 9, shot: u.lastShotTick, shots: 0, shotSiege: siege, tread: 0, dust: 0, smoke: 0, seen: 0, skin, flash: null };
       this.rigs.set(u.id, r);
     }
     r.seen = this.frame;
+    r.skin = skin;
 
     // wheels turn by the distance the ground really moves under each side
     const cs = Math.cos(hull);
@@ -317,9 +304,10 @@ export class SiegeArt {
 
   /** Muzzle position and firing direction in the world for a rig in its current pose. */
   private muzzle(r: Rig, turret: number): { x: number; y: number; z: number; yaw: number; up: number } {
-    const f = Math.min(this.asset.frames - 1, Math.max(0, Math.round(r.siege * (this.asset.frames - 1))));
-    const [mx, my] = this.asset.muzzle[f];
-    const [tx, ty] = this.asset.trunnion[f];
+    const { frames, muzzle, trunnion, elevation } = this.tanks.of(r.skin).asset;
+    const f = Math.min(frames - 1, Math.max(0, Math.round(r.siege * (frames - 1))));
+    const [mx, my] = muzzle[f];
+    const [tx, ty] = trunnion[f];
     const c = Math.cos(r.lift);
     const s = Math.sin(r.lift);
     const px = tx + (mx - tx) * c - (my - ty) * s;
@@ -327,7 +315,7 @@ export class SiegeArt {
     const yaw = r.hull + turret;
     return {
       x: r.x + Math.cos(r.hull) * SIEGE.turretX + Math.cos(yaw) * px, y: py,
-      z: r.z + Math.sin(r.hull) * SIEGE.turretX + Math.sin(yaw) * px, yaw, up: this.asset.elevation[f] + r.lift,
+      z: r.z + Math.sin(r.hull) * SIEGE.turretX + Math.sin(yaw) * px, yaw, up: elevation[f] + r.lift,
     };
   }
 
@@ -524,7 +512,7 @@ export class SiegeArt {
     const r = near.r;
     this.wrecks.push({
       x: r.x, z: r.z, heave: -0.06, hull: r.hull, turret: angleDiff(r.hull, u.turret) + rnd(-0.25, 0.25), siege: r.siege, lift: -r.siege * 0.35 - 0.05, recoil: 0.12,
-      drum: 0, wheelL: r.wheelL, wheelR: r.wheelR, pitch: 0.02, roll: rnd(-0.06, 0.06), color: [0.05, 0.05, 0.05], shade: 1, burn: 0, skin: 0, born: this.clock, smoke: 0,
+      drum: 0, wheelL: r.wheelL, wheelR: r.wheelR, pitch: 0.02, roll: rnd(-0.06, 0.06), color: [0.05, 0.05, 0.05], shade: 1, burn: 0, skin: specialOf(r.skin) ? r.skin : 0, born: this.clock, smoke: 0,
     });
     this.rigs.delete(near.id);
   }

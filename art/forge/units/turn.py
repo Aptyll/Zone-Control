@@ -99,7 +99,7 @@ def soften(a, sigma):
 
 
 def main():
-    armor = {name: (unit, S) for unit, (name, S) in portrait.ARMOR.items()}
+    armor = {name: (unit, S) for unit, (name, S) in portrait.ARMOR.items() if unit != 'howitzer'}
     ap = argparse.ArgumentParser()
     ap.add_argument('names', nargs='*'); ap.add_argument('--res', type=int, default=192)
     ap.add_argument('--out', default=os.path.join(portrait.OUT, 'turn'))

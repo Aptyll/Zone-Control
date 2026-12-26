@@ -5,7 +5,8 @@ import { Order, type Unit } from '../../../../sim/entities';
 import { SHADOW_LAYER } from '../../style';
 import { SPRITE, rgb, type SpriteLayer } from '../../layers';
 import { calmSkins } from '../skins/dress';
-import { SPECIALS, specialOf, type SpecialName } from '../skins/specials';
+import { Armory } from '../skins/armory';
+import { SPECIALS, specialOf } from '../skins/specials';
 import { UNIT_OF, Wardrobe } from '../skins/wardrobe';
 import { loadDetail, loadSpecial, loadUnit, waitingFor, type Clip, type UnitAsset } from './assets';
 import { unitMaterial, type UnitMaterial } from './material';
@@ -212,10 +213,12 @@ export class ForgeUnits {
   /** Visible triangles allowed before a coarser level is used. */
   triangleBudget: number = F.triangleBudget;
   private layers: Array<TypeLayer | undefined> = [];
-  /** Armor of the special skins that are here, by the number of the skin. */
-  private special: Array<TypeLayer | undefined> = [];
-  /** Downloads of special skins: false once one has failed. */
-  private asked = new Map<number, boolean>();
+  /** The layers of the special skins. */
+  private armory = new Armory(async (name) => {
+    await this.load();
+    const type = UNIT_OF[SPECIALS[name]];
+    return this.enter(new TypeLayer(type, await loadSpecial(name, this.layers[type]!.asset), F.calm.shapes));
+  });
   private all: TypeLayer[] = [];
   private loaded: Promise<void> | null = null;
   /** Bodies are so small that a special skin could not be told from the standard look. */
@@ -265,36 +268,18 @@ export class ForgeUnits {
 
   /** Loads all models. Until it resolves the caller keeps drawing the old shapes. */
   load(): Promise<void> {
-    return (this.loaded ??= Promise.all(F.types.map(async (t) => this.enter(this.layers, t, new TypeLayer(t, await loadUnit(t))))).then(() => undefined));
+    return (this.loaded ??= Promise.all(F.types.map(async (t) => (this.layers[t] = this.enter(new TypeLayer(t, await loadUnit(t)))))).then(() => undefined));
   }
 
-  private enter(among: Array<TypeLayer | undefined>, at: number, layer: TypeLayer): void {
-    among[at] = layer;
+  private enter(layer: TypeLayer): TypeLayer {
     this.all.push(layer);
     this.group.add(...layer.meshes, layer.shadow);
+    return layer;
   }
 
-  /**
-   * Whether a skin can be drawn. The armor of a special one is only downloaded once somebody asks here, and until it
-   * has come its units wear the standard look. If it never comes, that is what they keep.
-   */
+  /** See Armory. */
   hasSkin(skin: number): boolean {
-    const name = specialOf(skin);
-    if (!name || this.special[skin]) return true;
-    if (!this.asked.has(skin)) {
-      this.asked.set(skin, true);
-      this.fetchSpecial(skin, name).catch((err) => {
-        this.asked.set(skin, false);
-        console.warn(`special skin ${name} could not load:`, err);
-      });
-    }
-    return !this.asked.get(skin);
-  }
-
-  private async fetchSpecial(skin: number, name: SpecialName): Promise<void> {
-    await this.load();
-    const type = UNIT_OF[SPECIALS[name]];
-    this.enter(this.special, skin, new TypeLayer(type, await loadSpecial(name, this.layers[type]!.asset), F.calm.shapes));
+    return this.armory.has(skin);
   }
 
   /** Changes what the units of a player wear. */
@@ -346,7 +331,7 @@ export class ForgeUnits {
 
   /** Adds a body to the layer that has its armor: that of its type, or of a special skin. */
   private put(type: number, skin: number, x: number, y: number, z: number, s: number, yaw: number, pose: Readonly<Pose>, col: readonly number[], shade: number): void {
-    const own = this.tiny ? undefined : this.special[skin];
+    const own = this.tiny ? undefined : this.armory.get(skin);
     (own ?? this.layers[type]!).add(x, y, z, s, yaw, pose, col, shade, specialOf(skin) ? 0 : skin);
   }
 
