@@ -138,7 +138,7 @@ export class Hud {
       </div>
       <div id="cmdcard" data-tips></div>
       <div id="overlay" class="hidden"></div>
-      <div id="tooltip" class="slab hidden" data-cut="tl tr br bl"></div>
+      <div id="tooltip" class="hidden"><div class="slab" data-cut="tl tr br bl"></div></div>
     `);
     for (const id of ['clock', 'minerals', 'supply', 'tabs', 'groups', 'notices', 'answer', 'modebar', 'hint', 'selpanel', 'cmdcard', 'overlay']) {
       this.el[id] = document.getElementById(id)!;

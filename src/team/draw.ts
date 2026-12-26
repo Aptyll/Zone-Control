@@ -24,19 +24,22 @@ export const SIGNAL_STYLE = {
   outline: 'rgba(3, 6, 10, 0.8)',
   text: 16,
   line: 19, // from one line of words to the next
-  /** The words lie on a plate that grows out of the badge, in the material of the console, so nothing on the battlefield runs into them. */
-  plate: { from: 1.4, end: 9, over: 3, low: 1, cut: 7, tuck: 10, top: 'rgba(32, 38, 45, 0.88)', bottom: 'rgba(17, 21, 25, 0.88)', light: 'rgba(255, 255, 255, 0.09)' },
+  /** The words lie on a plate that grows out of the badge, so nothing on the battlefield runs into them. It is made like a tooltip (style.css): a black edge, a thin line of steel around it, and a soft shadow. */
+  plate: {
+    from: 1.4, end: 9, over: 3, low: 1, cut: 7, tuck: 10, top: '#22272c', bottom: '#16191d', light: 'rgba(255, 255, 255, 0.1)',
+    edge: '#090b0d', edgeWidth: 1.5, steel: '#3b454e', steelWidth: 1, drop: { x: 9, y: 5, blur: 9, color: 'rgba(0, 0, 0, 0.6)' },
+  },
   apart: 3, // half the room between two of them
   together: 2.4, // badges closer than this many half widths share one
   drop: { height: 30, seconds: 0.18 },
-  fadeSeconds: 0.5,
+  fadeSeconds: 0.25, // half gone, a dark plate looks like dirt on the board
   /** Two rings run out from the spot, so the eye finds it. World units and seconds. */
   ring: { radius: 6, seconds: 0.9, count: 2 },
   /** Room kept for the panels: a spot below them, or off the screen, gets its badge at the edge of what is left. */
   clear: { left: 40, right: 40, board: 256, top: 44, bottom: 288 },
   /** Between the minimap and the orders the panels are lower, and a spot above them is in plain sight. */
   between: { map: 238, orders: 390, bottom: 194 },
-  newsWidth: 720, // the news in the middle at the top. A badge at the edge stays below it
+  newsWidth: 720, // the news in the middle at the top. No badge is behind it
   clickReach: 32,
   minimap: { badge: 8, edge: 0.2, roof: 4 }, // `roof`: half the height of a building there
   minimapRing: { from: 26, to: 6, seconds: 0.7, count: 3, gap: 0.42 },
@@ -147,34 +150,38 @@ function words(ctx: CanvasRenderingContext2D, x: number, y: number, side: 1 | -1
   });
 }
 
-/** A plate for words: from x to `end`, around y, with a cut corner at the end. Its corners at x are cut by `tuck`, so they stay behind a badge there. */
-function drawPlate(ctx: CanvasRenderingContext2D, x: number, end: number, y: number, tall: number, tuck = 0): void {
+/** A plate for words: from x to `end`, around y. All its corners are cut, those at x by `tuck`: more, where they have to stay behind a badge. */
+function drawPlate(ctx: CanvasRenderingContext2D, x: number, end: number, y: number, tall: number, tuck = S.plate.cut): void {
+  const { cut, light, edge, edgeWidth, steel, steelWidth, drop } = S.plate;
   const way = Math.sign(end - x);
-  const cut = way * S.plate.cut;
   const [top, bottom] = [y - tall / 2, y + tall / 2];
-  const edge = new Path2D();
-  edge.moveTo(x, top + tuck);
-  edge.lineTo(x + way * tuck, top);
-  edge.lineTo(end - cut, top);
-  edge.lineTo(end, top + S.plate.cut);
-  const body = new Path2D(edge);
-  body.lineTo(end, bottom);
-  body.lineTo(x + way * tuck, bottom);
-  body.lineTo(x, bottom - tuck);
+  const [near, far] = [x + way * tuck, end - way * cut];
+  const upper = new Path2D();
+  for (const [px, py] of [[x, top + tuck], [near, top], [far, top], [end, top + cut]]) upper.lineTo(px, py);
+  const body = new Path2D(upper);
+  for (const [px, py] of [[end, bottom - cut], [far, bottom], [near, bottom], [x, bottom - tuck]]) body.lineTo(px, py);
   body.closePath();
-  ctx.lineJoin = 'miter';
-  ctx.lineWidth = 2 * S.rim; // half of it goes under the body
-  ctx.strokeStyle = S.outline;
-  ctx.stroke(body);
-  const light = ctx.createLinearGradient(0, top, 0, bottom);
-  light.addColorStop(0, S.plate.top);
-  light.addColorStop(1, S.plate.bottom);
-  ctx.fillStyle = light;
-  ctx.fill(body);
   ctx.save();
+  ctx.lineJoin = 'miter';
+  const k = ctx.getTransform().a; // a shadow is measured in the canvas' own pixels
+  [ctx.shadowColor, ctx.shadowBlur, ctx.shadowOffsetX, ctx.shadowOffsetY] = [drop.color, drop.blur * k, drop.x * k, drop.y * k];
+  ctx.fillStyle = edge;
+  ctx.fill(body);
+  ctx.shadowColor = 'transparent';
+  for (const [line, color] of [[edgeWidth + steelWidth, steel], [edgeWidth, edge]] as const) {
+    ctx.lineWidth = 2 * line; // half of it goes under the body
+    ctx.strokeStyle = color;
+    ctx.stroke(body);
+  }
+  const face = ctx.createLinearGradient(0, top, 0, bottom);
+  face.addColorStop(0, S.plate.top);
+  face.addColorStop(1, S.plate.bottom);
+  ctx.fillStyle = face;
+  ctx.fill(body);
   ctx.clip(body);
-  ctx.strokeStyle = S.plate.light;
-  ctx.stroke(edge);
+  ctx.strokeStyle = light;
+  ctx.lineWidth = 2;
+  ctx.stroke(upper);
   ctx.restore();
 }
 
@@ -243,11 +250,15 @@ export function drawSignals(ctx: CanvasRenderingContext2D, game: Game): void {
     const x = cam.sx(m.x) / u;
     const y = cam.sy(m.y) / u;
     m.edge = null;
+    const news = Math.abs(x - cam.w / u / 2) < S.newsWidth / 2 ? (game.hud?.newsReach ?? 0) : 0;
     if (x >= x0 && x <= x1 && y >= ABOVE && y <= low(x)) {
       ctx.globalAlpha = alphaOf(m);
       drawRings(ctx, x, y, m.age, ((S.ring.radius + (m.on?.half ?? 0)) * cam.zoom) / u, cam.ky, TEAM[m.from]);
       const left = 1 - Math.min(1, m.age / S.drop.seconds);
-      const by = Math.max(ABOVE, m.on ? y - over(m.on.top, cam.zoom / u) : y) - REACH - left * left * S.drop.height;
+      const lift = REACH + left * left * S.drop.height;
+      const by = Math.max(ABOVE, m.on ? y - over(m.on.top, cam.zoom / u) : y) - lift;
+      // behind the news it hangs below its spot instead, as on the minimap
+      if (news && by - S.badge < news) return { mark, x, y: Math.max(news, y + ((m.on?.half ?? 0) * cam.zoom * cam.ky) / u) + lift, tip: -Math.PI / 2, side: 1, up: false };
       return { mark, x, y: by, tip: Math.PI / 2, side: 1, up: true };
     }
     const cx = (x0 + x1) / 2;
@@ -255,8 +266,7 @@ export function drawSignals(ctx: CanvasRenderingContext2D, game: Game): void {
     const k = Math.min((x1 - x0) / 2 / Math.max(1, Math.abs(x - cx)), (y1 - y0) / 2 / Math.max(1, Math.abs(y - cy)));
     const ex = cx + (x - cx) * k;
     let ey = cy + (y - cy) * k;
-    const news = game.hud?.newsReach ?? 0;
-    if (news && Math.abs(ex - cam.w / u / 2) < S.newsWidth / 2) ey = Math.max(ey, news + S.badge * 1.4);
+    if (Math.abs(ex - cam.w / u / 2) < S.newsWidth / 2) ey = Math.max(ey, (game.hud?.newsReach ?? 0) + REACH + S.rim);
     m.edge = { x: ex * u, y: ey * u };
     return { mark, x: ex, y: ey, tip: Math.atan2(y - cy, x - cx), side: ex > cx ? -1 : 1, up: ey > cy };
   });

@@ -47,6 +47,8 @@ export interface About {
 
 /** Pictures of messages and of tips are this wide, in HUD pixels: at least as wide as their place in the style files. */
 const FACE = { news: 60, tip: 80 };
+/** A soldier fills its place. A building stands in it, with some air around it. */
+const STANDS = 0.86;
 /** Real seconds a message stays. Trouble in a place that the player has not looked at since is told for longer. */
 const STAY = { normal: 3.4, big: 4.7, trouble: 6.5, fade: 0.4 };
 /** More would hide the battlefield. */
@@ -56,8 +58,9 @@ export function drawFace(face: Face, size = FACE.news): Element {
   const e = document.createElement('span');
   e.className = 'notice-face';
   if ('picture' in face) {
-    e.dataset.of = showsSoldier(face.picture) ? 'soldier' : 'building';
-    e.append(picture(face.picture, face.color, size, face));
+    const soldier = showsSoldier(face.picture);
+    e.dataset.of = soldier ? 'soldier' : 'building';
+    e.append(picture(face.picture, face.color, Math.round(soldier ? size : size * STANDS), face));
   } else if ('icon' in face) {
     const steel = STEEL.find((name) => name === face.icon);
     e.style.color = face.color;
