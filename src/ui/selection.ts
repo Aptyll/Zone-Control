@@ -16,7 +16,7 @@ import { rankOf } from './ranks';
 import { drawLine, drawRoster, markCanvas, markSize, needsLine } from './roster';
 import { matchups, prize, sumUp, type Match } from './strength';
 import { SUMS, hasNext, sumOf } from './sums';
-import { worthBuilding } from './tabs';
+import { CAN_BUILD, worthBuilding } from './tabs';
 import './selection.css';
 
 /** Largest mark in a roster and of a seat in a bunker, in HUD pixels. */
@@ -277,8 +277,9 @@ export class SelectionPanel {
       NAME + (job ? '' : versus(w, u)), STATE, job ? stat('job', job.name, '') + stat('more', 'more orders', '') : numbersOf(u.type),
       job ? `<div class="works">${place('still', job)}</div>` : ''));
     const { line, why, more } = doing(u, w);
+    const waits = u.type === UT.Builder && u.order === Order.Idle && worthBuilding(w.players[u.owner]);
     this.state(u, UNIT_STATS[u.type].name, w.maxHp(u.owner, u.type, u.elite), !own ? { line: sumUp(this.g, u), share: null, warn: false } : {
-      line: line + (more && !job ? `, then ${more} more order${more === 1 ? '' : 's'}` : ''), why, share: null, warn: u.type === UT.Builder && u.order === Order.Idle && worthBuilding(w.players[u.owner]),
+      line: line + (more && !job ? `, then ${more} more order${more === 1 ? '' : 's'}` : ''), why: waits ? CAN_BUILD : why, share: null, warn: waits,
     });
     const rank = rankOf(u.kills);
     this.record(u.kills, rank === rankOf(0) ? '' : rank); // everybody begins as a recruit

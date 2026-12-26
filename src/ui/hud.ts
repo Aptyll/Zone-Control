@@ -45,6 +45,8 @@ const SIGNS: Record<string, IconName> = {
 
 /** Somebody has to hold the watchtower this many real seconds before it is news. In a fight it changes hands all the time. */
 const TOWER_SETTLED = 3;
+/** And only its first changes are. After that the star on it and on the minimap says who holds it. */
+const TOWER_NEWS = 2;
 /** News with a key waits this many milliseconds before it is told again. */
 const NOTICE_QUIET = 8000;
 
@@ -65,6 +67,7 @@ export class Hud {
   private lit = new Map<string, Element[]>();
   private towerMine = false;
   private towerFor = 0;
+  private towerTold = 0;
   private noticeKeys = new Map<string, number>();
   private news!: News;
   private prompt!: OrderPrompt;
@@ -340,7 +343,7 @@ export class Hud {
     preloadPortraits(this.g.skins[this.g.human]);
     this.tips = this.newTips();
     this.towerMine = false;
-    this.towerFor = 0;
+    this.towerFor = this.towerTold = 0;
     this.purse.set(this.g.world.players[this.g.focus].minerals, true);
     this.onSelectionChange();
     const partners = this.g.world.partners(this.g.human);
@@ -495,6 +498,7 @@ export class Hud {
     if (this.towerFor < TOWER_SETTLED) return;
     this.towerFor = 0;
     this.towerMine = mine;
+    if (++this.towerTold > TOWER_NEWS) return;
     this.notice(mine ? 'You hold the watchtower: you see the whole center' : 'You lost the watchtower', mine ? 'good' : 'info', { face: sign('tower', mine ? TEAM[this.g.human] : '#c3ccd6') });
   }
 
@@ -670,8 +674,10 @@ export class Hud {
     this.el.clock.textContent = fmtTime(w.time);
     const room = sum((q) => q.supplyCap);
     const [used, most] = this.el.supply.children;
-    used.textContent = String(sum((q) => q.supplyUsed));
+    const count = sum((q) => q.supplyUsed);
+    used.textContent = String(count);
     most.textContent = `/${room}`;
+    this.el.supply.classList.toggle('full', count >= room);
     this.el.supply.style.setProperty('--digits', String(String(room).length));
     this.board.update();
     this.replay.update();

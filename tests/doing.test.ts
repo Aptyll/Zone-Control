@@ -23,7 +23,7 @@ function site() {
 describe('what a Builder is doing', () => {
   it('shows the building it goes to, then how much of it stands, then nothing', () => {
     const { w, b, run, build } = site();
-    expect([doing(b, w), jobOf(b, w)]).toEqual([{ line: 'Waiting for a job', more: 0 }, null]);
+    expect([doing(b, w), jobOf(b, w)]).toEqual([{ line: 'Idle', more: 0 }, null]);
     build(60.25);
     expect(doing(b, w).line).toBe('On the way');
     expect(jobOf(b, w)).toMatchObject({ name: 'Sensor Tower', picture: 'sensor', ring: -1, share: 0, now: `${STRUCT_STATS[ST.Sensor].buildTime}s` });
@@ -42,7 +42,7 @@ describe('what a Builder is doing', () => {
       left = parseInt(job.now);
     }
     run(30, () => !jobOf(b, w));
-    expect(doing(b, w).line).toBe('Waiting for a job');
+    expect(doing(b, w).line).toBe('Idle');
   });
 
   it('counts the orders that wait', () => {

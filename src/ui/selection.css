@@ -47,9 +47,8 @@
 #sel-body.tight { --pic: 80px; --up: -16px; }
 [data-picture] > canvas { width: var(--pic) !important; height: var(--pic) !important; translate: 0 var(--up); }
 .tall > canvas { translate: 0 -3px; }
-/* a building that is not finished gets its color from the ground up */
-.site > :is(.portrait, .still)::after { content: ''; position: absolute; inset: 0 0 calc(100% * var(--done)); background: #15191dc4; border-bottom: var(--thin) solid var(--you); }
-.plan > .still::after { border: 0; }
+/* a building that is not finished gets its color from the ground up. No line where it ends: a bright one looked like a mark for the selected one */
+.site > :is(.portrait, .still)::after { content: ''; position: absolute; inset: 0 0 calc(100% * var(--done) - 16px * (1 - var(--done))); background: linear-gradient(to top, #15191d00, #15191dc4 16px); }
 /* every slab starts with a name on the same line */
 .sel-name, .pick-name { position: absolute; left: var(--words); right: 12px; top: 9px; white-space: nowrap; overflow: hidden; font: 700 20px/26px var(--font); color: #eef2f6; font-variant-numeric: tabular-nums; }
 

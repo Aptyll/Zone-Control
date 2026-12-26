@@ -55,7 +55,7 @@ function builder(u: Unit): string {
   if (u.order === Order.Repair && u.target >= 0) return 'Repairing';
   if (u.buildSite >= 0) return 'Building';
   if (u.buildType >= 0) return 'On the way';
-  return u.order === Order.Idle ? 'Waiting for a job' : 'Moving';
+  return u.order === Order.Idle ? 'Idle' : 'Moving';
 }
 
 /** What a Builder builds, goes to build or repairs, or null while it does nothing that has a picture. */

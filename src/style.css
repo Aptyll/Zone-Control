@@ -230,6 +230,8 @@ i.gem { width: 8px; height: 12px; margin: 0 4px 0 0; vertical-align: -1px; }
 #supply { min-width: calc(var(--digits, 2) * 2ch + 0.5ch); }
 /* how many there is room for changes rarely */
 #supply i { font-style: normal; color: #b4bec9; }
+/* full: the bunkers wait */
+#supply.full i { color: inherit; }
 
 /* a player is a small bunker roof */
 .dot { width: 11px; height: 11px; display: inline-block; margin-right: 6px; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }

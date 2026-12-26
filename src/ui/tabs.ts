@@ -29,6 +29,7 @@ const ALL: readonly string[] = [...GROUPS.map((group) => group.id), ...OWN_GROUP
 
 /** Whether an idle Builder is worth a call: there is money for something big. */
 export const worthBuilding = (p: Player): boolean => p.minerals >= STRUCT_STATS[ST.Bunker].cost;
+export const CAN_BUILD = 'There are minerals for a bunker';
 
 /** What a tab says. */
 interface Look {
@@ -209,7 +210,7 @@ export class GroupTabs {
     else if (site) builder.count = `${timeLeft(site)}s`;
     else if (builders) builder.count = 'Busy';
     if (site) builder.lines = [{ share: site.progress, level: 'work' }];
-    if (idle) Object.assign(builder, { mood: worthBuilding(w.players[g.focus]) ? 'idle' : undefined, why: 'Waits for a job' });
+    if (idle && worthBuilding(w.players[g.focus])) Object.assign(builder, { mood: 'idle', why: CAN_BUILD });
     else if (!builders) Object.assign(builder, { mood: 'none', why: `Dead. A new one comes ${BUILD.builderRespawn} seconds later, for free` });
 
     return [army, bunkers, builder, {}, guns];
