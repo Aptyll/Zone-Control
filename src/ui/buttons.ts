@@ -107,6 +107,14 @@ class Square {
     const full = tip(c);
     if (e.dataset.tip !== full) e.dataset.tip = full;
   }
+
+  /** The board goes away with everything on it. Nothing there can be pressed or explained any more. */
+  leave(): void {
+    this.cell = undefined;
+    this.is = 'gone';
+    this.e.classList.remove('aiming', ...MARKS);
+    Object.assign(this.e.dataset, { key: '', up: '', tip: '' });
+  }
 }
 
 /**
@@ -164,8 +172,10 @@ export class OrderButtons {
     const { minerals } = g.world.players[g.focus];
     if (this.root.dataset.view !== view) {
       this.root.dataset.view = view;
-      this.root.dataset.turn = this.root.dataset.turn === 'a' ? 'b' : 'a'; // two names for one animation, so that it runs again
+      if (view === 'none') for (const s of this.squares) s.leave();
+      else this.root.dataset.turn = this.root.dataset.turn === 'a' ? 'b' : 'a'; // two names for one animation, so that it runs again
     }
+    if (view === 'none') return;
     const alone = Array.from({ length: rowOf(this.squares.length - 1) + 1 }, (_, row) => cells.every((c) => rowOf(c.slot) !== row || !foot(c)));
     this.squares.forEach((s, i) => s.draw(view, cells.find((c) => c.slot === i), alone[rowOf(i)], i >= GRID, minerals, TEAM[g.focus]));
     const asks = view === 'destroy';

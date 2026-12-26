@@ -138,7 +138,7 @@ export class SelectionPanel {
     const [order] = this.g.effects.markers;
     if (order && order !== this.order) this.lookTo(order.at);
     this.order = order;
-    this.living.frame(dt);
+    if (!this.root.classList.contains('hidden')) this.living.frame(dt);
   }
 
   private lookTo(to: Readonly<Spot>): void {

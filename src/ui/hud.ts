@@ -139,24 +139,27 @@ export class Hud {
       <div id="selpanel"></div>
       <div id="low">
         <div id="answer"></div>
-        <div id="modebar" class="hidden"></div>
-        <div id="hint" class="slab lid-words hidden"><button id="hint-close" data-tip="Got it">${icon('no')}</button><button id="hint-off" class="link-btn">Turn off tips</button></div>
+        <div id="why" class="reply warn"></div>
+        <div id="lid"><div>
+          <div id="modebar" class="slab lid-words hidden"></div>
+          <div id="hint" class="slab lid-words hidden"><button id="hint-close" data-tip="Got it">${icon('no')}</button><button id="hint-off" class="link-btn">Turn off tips</button></div>
+        </div></div>
       </div>
       <div id="cmdcard" data-tips></div>
       <div id="overlay" class="hidden"></div>
       <div id="tooltip" class="hidden"><div class="slab" data-cut="tl tr br bl"></div></div>
     `);
-    for (const id of ['clock', 'minerals', 'supply', 'tabs', 'groups', 'notices', 'answer', 'modebar', 'hint', 'selpanel', 'cmdcard', 'overlay']) {
+    for (const id of ['clock', 'minerals', 'supply', 'tabs', 'groups', 'notices', 'answer', 'why', 'modebar', 'hint', 'selpanel', 'cmdcard', 'overlay']) {
       this.el[id] = document.getElementById(id)!;
     }
     this.purse = new Counter(this.el.minerals);
     this.news = new News(this.el.notices, this.el.answer, (at) => this.g.inView(at.x, at.y));
     this.bought = new Bought(document.getElementById('bought')!, () => this.lookAtSteel());
-    this.prompt = new OrderPrompt(this.el.modebar);
+    this.prompt = new OrderPrompt(this.el.modebar, this.el.why);
     this.tooltip = new Tooltip(document.getElementById('tooltip')!);
     document.getElementById('hint-close')!.addEventListener('click', () => this.tips.dismiss());
     document.getElementById('hint-off')!.addEventListener('click', () => tipsSetting.set(false));
-    this.hover = new HoverCard(this.g, this.tooltip, this.el.hint, () => tipsSetting.value && this.g.playing && !this.g.paused && !this.g.scenario);
+    this.hover = new HoverCard(this.g, this.tooltip, document.getElementById('low')!, () => tipsSetting.value && this.g.playing && !this.g.paused && !this.g.scenario);
     this.board = new Scoreboard(this.g, r, (i) => this.playerName(i));
     this.team = new TeamHud(this.g, r);
     this.replay = new ReplayBar(this.g, r, (i) => this.playerName(i), () => this.tooltip.update());

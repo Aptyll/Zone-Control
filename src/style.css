@@ -245,6 +245,7 @@ kbd {
 .held { white-space: nowrap; }
 .muted { color: var(--muted); }
 .small { font-size: 14px; }
+/* Some parts go on their way before they are gone. Those are unseen instead, because Firefox cannot delay `display` */
 .hidden { display: none !important; }
 .icon-btn {
   width: 32px; height: 32px; padding: 0; border-radius: 3px; border: 1px solid var(--seam); background: var(--plate); box-shadow: inset 0 0 0 1px var(--line);
@@ -294,7 +295,8 @@ i.gem { width: 8px; height: 12px; margin: 0 4px 0 0; vertical-align: -1px; }
 @keyframes flashOk { from { --lit: 60%; } }
 @keyframes flashBad { 0% { translate: 0; --lit: 40%; } 15% { translate: -3px; } 40% { translate: 3px; } 65% { translate: -2px; } 85% { translate: 1px; } }
 
-#tooltip { position: fixed; z-index: 50; max-width: 270px; pointer-events: none !important; animation: fadeIn var(--quick); }
+#tooltip { position: fixed; z-index: 50; max-width: 270px; pointer-events: none !important; transition: opacity var(--quick); }
+#tooltip.hidden { display: block !important; visibility: hidden; opacity: 0; transition: opacity var(--quick), visibility var(--quick); }
 #tooltip > * { padding: 10px 15px 12px; font: 500 16px/20px var(--font); text-wrap: pretty; color: #bcc6d0; }
 #tooltip b { color: #eef2f6; }
 .tip-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 20px; }
