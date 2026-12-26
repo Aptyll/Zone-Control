@@ -136,10 +136,10 @@ export class DecalLayer {
             // soft disc: fully on inside radius vParam.z, fading to the edge
             a = 1.0 - smoothstep(vParam.z, 1.0, d);
           } else if (vParam.x < 1.5) {
-            // ring of relative width vParam.z, drawn clockwise from north up to fraction vParam.y
+            // ring of relative width vParam.z, drawn clockwise from vParam.w of the way round, counted from north, for a share vParam.y
             float w = vParam.z;
             a = (1.0 - smoothstep(1.0 - aa, 1.0, d)) * smoothstep(1.0 - w - aa, 1.0 - w, d);
-            float t = fract(atan(vUv.x, -vUv.y) / TAU + 1.0);
+            float t = fract(atan(vUv.x, -vUv.y) / TAU + 1.0 - vParam.w);
             if (t > vParam.y) a = 0.0;
           } else if (vParam.x < 2.5) {
             float m = max(abs(vUv.x), abs(vUv.y));

@@ -100,6 +100,8 @@ The sun's shadow edge is a fixed width in world units, so it looks the same at e
 
 All of it lives in `src/render/feedback.ts`, for both renderers. Every mark has a dark outline, so it reads on any tile and over any team color, and nothing glows.
 
+**A whole ring under a soldier means selected.** Soldiers of an elite bunker have a short arc at their feet instead (`elite` in `src/render/three/style.ts`); their full ring looked like a selection.
+
 The green (`FEEDBACK.go`) is quiet on purpose. The first one, a neon mint, was the loudest thing on the screen and only 2.9 (OKLab, times 100) from the player Jade, so your own soldiers wore an opponent's color. The new one is 10.5 or more from every player color, and 7.8 or more in the color-blind friendly set and with simulated red or green blindness. The price: with green blindness, green and red marks are 10.8 apart instead of 20. Keep the difference in shape, and measure again before making it paler. Look at it with the scenes `marks` and `place` of `tools/arena-shot.cjs`.
 
 - **Selection:** a thin ring per unit and four corner marks per building. They snap in from slightly larger.
@@ -134,6 +136,6 @@ Burnt pieces are matte and blotched with soot (`ARENA.soot`). Before, steel stay
 
 ## The board's edge
 
-The board is one thick slab with cut corners (`ARENA.floor.slab`): a dark frame, a thin lip that is brighter toward the lamp, and below it the side the camera sees. The ground around it fades to black within about 20 units (`ARENA.floor.around`), dithered so the fade has no bands. Nothing stands out there: no scenery is Noah's rule. Shoot it with the `medge` scene.
+The board is one thick slab with cut corners (`ARENA.floor.slab`): a dark frame, a thin lip that is brighter toward the lamp, and below it the side the camera sees. The ground around it fades to black within about 24 units (`ARENA.floor.around`), dithered so the fade has no bands. Nothing stands out there: no scenery is Noah's rule. Shoot it with the `medge` scene.
 
 The mist around the center zone marks a rule, the line nobody can see across, so it must stay visible. It was halved on 2026-12-25 because it had become the largest bright shape on screen.

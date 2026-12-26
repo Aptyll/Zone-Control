@@ -695,6 +695,7 @@ export class ForgeUnits {
       q.idle = this.frame(clips.death, t, fps);
       q.tumble = turn * TAU;
       q.axis = b.axis;
+      q.flash = -c.floor * fallen; // below zero: see the material
       q.squash = c.flat * (b.flight ? Math.max(0, Math.min(1, (b.age - b.flight) / c.quick)) : fallen);
       this.put(b.type, this.wardrobe.skin(b.owner, b.type), b.x, b.h - c.depth * sink * sink, b.y, this.size(b.type), b.yaw, q, this.bodyColor, dark);
     }

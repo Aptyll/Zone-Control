@@ -166,9 +166,10 @@ export class Game {
   resetCamera(): void {
     const [hx, hy] = this.world.starts[this.human];
     const mid = MAP.size / 2;
+    const [across, along] = CONTROLS.first;
     this.cam.shot = null;
     this.cam.zoom = this.cam.startZoom;
-    this.cam.look(hx + Math.sign(mid - hx) * 14, hy + Math.sign(mid - hy) * 10); // home, the partner next door, and the way to the enemies
+    this.cam.look(hx + Math.sign(mid - hx) * across, hy + Math.sign(mid - hy) * along); // home, the partner next door, and the way to the enemies
   }
 
   /** Starts a new match. Pass a scenario to run it on top; any previous scenario is disposed. */

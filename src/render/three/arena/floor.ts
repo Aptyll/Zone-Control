@@ -311,7 +311,7 @@ const PAINT = /* glsl */ `
       // how far down the side a spot is: straight down the screen from the edge above it
       float down = mid.y > 0.0 && q.x < S ? max(q.y - S, q.x + q.y - D) : 1e3;
       float wall = clamp((${f(F.slab.side)} - down) / uPx + 0.5, 0.0, 1.0);
-      float ground = ${f(F.around.near)} * exp(-max(e, 0.0) / ${f(F.around.fades)}) * smoothstep(0.0, ${f(F.around.fades / 3)}, down > 1e2 ? e + 3.0 : down - ${f(F.slab.side - 1)});
+      float ground = ${f(F.around.near)} * exp(-max(e, 0.0) / ${f(F.around.fades)}) * smoothstep(0.0, ${f(F.around.shadow)}, down > 1e2 ? e + 3.0 : down - ${f(F.slab.side - 1)});
       float side = mix(${f(F.slab.wall[0])}, ${f(F.slab.wall[1])}, clamp(down / ${f(F.slab.side)}, 0.0, 1.0));
       gKeep = mix(1.0, mix(ground, side, wall), outside);
       c = mix(c, uBorder, outside);
