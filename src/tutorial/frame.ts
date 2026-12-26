@@ -17,9 +17,9 @@ export function inView(cam: Camera, x: number, y: number, r = 0, head = 0): bool
  * signal above it counts too. The player's own soldiers, whose middle is `army`, stay in view if that takes little zoom.
  */
 export function frame(cam: Camera, target: Exclude<Anchor, { kind: 'hud' }>, army: { x: number; y: number } | null): { x: number; y: number; zoom: number } | null {
-  const point = target.kind === 'point' ? target : null;
-  const head = (zoom: number) => (point?.signal ? signalHeight(point.signal, zoom) : 0);
-  if (inView(cam, target.x, target.y, point?.r, head(cam.zoom))) return null;
+  const { r, signal } = target.kind === 'point' ? target : { r: target.half, signal: 0 };
+  const head = (zoom: number) => (signal ? signalHeight(signal, zoom) : 0);
+  if (inView(cam, target.x, target.y, r, head(cam.zoom))) return null;
 
   let { x, y } = target;
   let { zoom } = cam;
@@ -35,5 +35,5 @@ export function frame(cam: Camera, target: Exclude<Anchor, { kind: 'hud' }>, arm
   }
   // the prompt card covers the top, so center a bit below the middle of the screen, and never leave the target behind the card
   const middle = y - (SAFE.top - SAFE.bottom) / 2 / zoom;
-  return { x, y: Math.min(middle, target.y - (SAFE.top + head(zoom) - cam.h / 2) / (zoom * cam.ky)), zoom };
+  return { x, y: Math.min(middle, target.y - (SAFE.top + Math.max(head(zoom), r * zoom * cam.ky) - cam.h / 2) / (zoom * cam.ky)), zoom };
 }

@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
  */
 
 /** Classes that are made for other files to build on. The same goes for everything in style.css. */
-const SHARED = new Set(['plate', 'menu-layer', 'board-picture']);
+const SHARED = new Set(['plate', 'menu-layer', 'board-picture', 'notice-face']);
 const BASE = 'src/style.css';
 
 const files = (dir: string): string[] =>

@@ -163,11 +163,11 @@ const scale = Number(process.argv[4] || 1);
   await waitStep('upgrade');
   await page.waitForTimeout(300);
   await shot('upgrade');
-  await page.click('.tut-text [data-action="upgrades"]'); // the pictures of keys work like the keys
+  await page.click('.tut-tasks [data-action="upgrades"]'); // the pictures of keys work like the keys
   if (await page.evaluate(() => /Expert/.test(document.querySelector('#cmdcard').textContent))) throw new Error('the expert switch shows in the tutorial');
   await page.waitForTimeout(300);
   await shot('upgrade-buy');
-  await page.click('.tut-text [data-action="up-weapons"]');
+  await page.click('.tut-tasks [data-action="up-weapons"]');
   await waitDone(3000);
 
   await waitStep('build');

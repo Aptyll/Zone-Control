@@ -40,7 +40,7 @@ import { DECAL, DecalLayer, ModelLayer, SPRITE, SpriteLayer, rgb } from './layer
 import { gemModel, rocksModel, unitModel } from './models';
 import { Studio } from './studio/studio';
 import { quality, type QualityLevel } from '../quality';
-import { dashesOn, keptTile, lineOf, reaches } from '../reach';
+import { dashesOn, lineOf, reaches, squares } from '../reach';
 import { openAt } from '../words';
 import { QUALITY, STYLE3D as S } from './style';
 import { report } from '../../report';
@@ -716,7 +716,7 @@ export class ThreeView implements WorldView {
     add(mode.struct, x, y, rgb(err ? FEEDBACK.attack : FEEDBACK.go), G.alpha, err ? null : this.team[game.focus], err ? G.over : 0);
   }
 
-  /** Circles that show a reach, and the tile that is kept free, lie on the floor under everybody who stands there. The fog does not dim them. */
+  /** Circles that show a reach and marked squares lie on the floor, under everybody who stands there. The fog does not dim them. */
   private addReaches(game: Game): void {
     const px = 1 / game.cam.zoom;
     const { sites } = this;
@@ -732,12 +732,12 @@ export class ThreeView implements WorldView {
       sites.add(DECAL.Ring, x, 0.05, y, r, col, look.alpha, 1, line / r);
       if (look.ticks) sites.add(DECAL.Ticks, x, 0.05, y, r, col, look.alpha, look.ticks / r, line / r);
     }
-    const kept = keptTile(game);
-    if (!kept) return;
-    const K = FEEDBACK.kept;
-    const col = rgb(FEEDBACK.reach.danger);
-    sites.add(DECAL.Band, kept.x, 0.04, kept.y, kept.half, col, K.shade, K.band / kept.half, 0, 1);
-    sites.add(DECAL.Square, kept.x, 0.05, kept.y, kept.half, col, K.alpha, 1, Math.max(K.minPx * px, K.line) / kept.half);
+    const K = FEEDBACK.square;
+    for (const { x, y, half, color, strength = 1 } of squares(game)) {
+      const col = rgb(color);
+      sites.add(DECAL.Band, x, 0.04, y, half, col, K.shade * strength, K.band / half, 0, 1);
+      sites.add(DECAL.Square, x, 0.05, y, half, col, Math.min(1, K.alpha * strength), 1, Math.max(K.minPx * px, K.line) / half);
+    }
   }
 
   /** Soft shade on the floor around something square, so it sits on the board. */
@@ -864,10 +864,9 @@ export class ThreeView implements WorldView {
     o.drawStructureExtras(f, game);
     o.drawNukes(f, w);
     game.effects.drawMarkers(o.ctx, f, o.words, 1 / this.ky);
-    // scenario markers (the tutorial) draw with plain 2D calls; the squashed context lays them on the ground
-    game.scenario?.drawWorld?.(o.ctx, f);
     o.drawOverlay(f, game);
     o.beginFrame();
+    game.scenario?.drawWorld?.(o.ctx, game.cam);
     drawSignals(o.ctx, game);
     if (game.input.box) o.drawSelectionBox(game.input.box);
   }

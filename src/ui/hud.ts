@@ -460,8 +460,8 @@ export class Hud {
     this.tipFor += dt;
   }
 
-  /** The picture in front of a tip. */
-  private about(s: Subject): Face {
+  /** The picture in front of a tip, or of a lesson of the tutorial. */
+  about(s: Subject): Face {
     const { human, world } = this.g;
     if (s === 'partner') return aboutPlayer(this.g, world.partners(human)[0]?.id ?? human);
     if ('sign' in s) return sign(s.sign, '#c6cfda');

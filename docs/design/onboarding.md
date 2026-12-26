@@ -110,16 +110,16 @@ Rules for tips:
 | Chapter | Step | Advances when | Script |
 | --- | --- | --- | --- |
 | Fight | The goal: "This is an enemy bunker. Destroy every enemy bunker and you win." | "Got it", or 10 s | The camera shows the bunker first, then glides home |
-| | Press 1 to select your army | Army is selected (key or drag) | |
+| | "These are your soldiers." Press 1 to select them all | Army is selected (key or drag) | |
 | | Right-click to move | A move order | |
 | | Press A, then left-click near the enemies | An attack order | 5 enemy Troopers walk in. If they die before the order, another squad comes, so the lesson is not skipped by accident |
 | | Win the fight; kills pay minerals | Squad dead | |
 | Grow | Look around for a crystal: screen edge, arrow keys or minimap | The player moved the camera and the crystal is in view | The only step where the camera does not help |
 | | Walk the army over it | Crystal collected | |
 | | Spend: press 4, then W | An upgrade is bought | |
-| | Second bunker: 3, Z, click the glowing square | Placed, or the Builder is walking there | A row shows Troopers to Snipers, edge to center. Minerals are kept at the bunker price, so nobody can spend them and get stuck |
+| | Second bunker: 3, Z, click the green square | Placed, or the Builder is walking there | A row shows Troopers to Snipers, edge to center. Minerals are kept at the bunker price, so nobody can spend them and get stuck |
 | | Press 2, right-click a meeting point | A rally order | |
-| Win together | Nuke the squad: 3, N, click | The squad is hit | The nuke only exists from this step on. A miss gives another one; a squad that the army kills first comes back |
+| Win together | Nuke the squad: 3, N, click the red circle | The squad is hit | The nuke only exists from this step on. A miss gives another one; a squad that the army kills first comes back |
 | | Call your partner: Alt and a click on the enemy bunker | A signal on that bunker | 14 partner soldiers stand beside their bunker. They answer in words, as in a match, and come. After 9 s, or after a click without Alt, a line names the button above the minimap as well, because some Linux desktops keep Alt and a click for themselves |
 | | Attack the last bunker together: 1 (everyone, also the new soldiers), A, click beside it | Bunker destroyed | The partner attacks when the player does. The bunker has 6,000 health; the last card says that real ones last much longer |
 
@@ -127,16 +127,17 @@ When the bunker falls, the tutorial ends like a match ([menus.md](menus.md#the-e
 
 **Rules the tutorial follows.**
 
-- One short sentence of action, at most one of why. Keys show as keycaps and mouse buttons as a small mouse picture with the button lit, so the prompt reads without much text.
-- Each step advances on the action itself. Actions done before a step starts do not count. If a precondition is missing (nothing selected), a yellow line under the prompt says what to press first. The same line catches the usual wrong inputs: the wrong mouse button, walking instead of attacking, shooting at the training bunker too early. In steps that need the army, a click on empty ground does not deselect it. The note that the training bunker is locked comes once in a step and twice in all, and never covers the hint of the step.
-- Everything can be done with the mouse alone: the button a step needs is outlined, and the pictures of keys in the card work like the keys.
+- **A lesson is a picture, one or two short sentences and one row of keys** (since 2026-12-26). The picture shows what it is about, in the owner's color: an enemy bunker, your soldiers, the nuke, your partner. The sentence says what and why and names no key. The row says what to press, one key after the other: the next one is lit, a pressed one gets a tick. Two lines are the most, and `tests/tutorial.test.ts` checks all of this. Before, a lesson had a heading, a sentence with the keys inside it, a sentence of why and a list of tasks that repeated the keys.
+- What is mostly done already is only asked for when it is not: "1 Army" shows once the army is no longer selected.
+- Each step advances on the action itself. Actions done before a step starts do not count. If a precondition is missing (nothing selected), a yellow sentence takes the place of the lesson's own and says what to press first. The same line catches the usual wrong inputs: the wrong mouse button, walking instead of attacking, shooting at the training bunker too early. In steps that need the army, a click on empty ground does not deselect it. The note that the training bunker is locked comes once in a step and twice in all, and never covers the hint of the step.
+- Everything can be done with the mouse alone: the button a step needs on the console has a pale ring that breathes, its key is lit like the one in the card, and the pictures of keys in the card work like the keys.
 - If the Builder is pulled off the new bunker, it goes back by itself. The nuke lesson picks a spot away from the player's buildings (`TUTORIAL.nukeSpots`). The expert switch is left out of the tutorial.
-- Every step can be skipped; "Exit" returns to the start screen.
+- Every step can be skipped; "Leave" returns to the start screen.
 - Never punish: the player's finished buildings cannot be damaged, and the training bunker cannot fall before the last step.
-- A marker (ring, bobbing arrow, label) points at the thing in the world; when it is off screen an arrow sits at the screen edge. New players have not learned to scroll yet, so when a step's marker starts off screen the camera glides there once. It zooms out when it has to, so the army and the target are both in view. `src/tutorial/frame.ts` finds the place: clear of the panels, and with room for a signal above the enemy bunker.
-- The prompt sits at the top center. Notices and the mode bar move down while it runs. It never covers the minimap, selection panel, or command card.
+- A circle or a square on the floor, with a name above it, shows the place in the world: green to go there, red for an enemy. It lies under the soldiers, like every circle that shows a reach. When it is off screen, a pin with its name sits at the edge of the screen. New players have not learned to scroll yet, so when a step's marker starts off screen the camera glides there once. It zooms out when it has to, so the army and the target are both in view. `src/tutorial/frame.ts` finds the place: clear of the panels, and with room for a signal above the enemy bunker.
+- The card hangs from the middle of the upper edge, and a line along its lower edge shows how far the tutorial is, in its three parts. Notices move below it while it runs. It never covers the minimap, the selection panel, the command card or the resources.
 
-**Code map.** `src/tutorial/steps.ts` (the step list), `director.ts` (step state machine, no DOM, runs in sim tests), `setup.ts` (world layout and scripted actions), `ui.ts` (prompt card, HUD glow, last card), `draw.ts` (world markers), `tutorial.css` (every tutorial color and font, including the canvas marker colors through `--tut-*` variables; swap this file when the art style changes), `index.ts` (glue to Game through the `Scenario` hooks in `src/scenario.ts`). Positions and numbers are in `TUTORIAL` in `src/config.ts`.
+**Code map.** `src/tutorial/steps.ts` (the step list), `director.ts` (step state machine, no DOM, runs in sim tests), `setup.ts` (world layout and scripted actions), `ui.ts` (the card of a lesson, the lit button on the console, the last card), `draw.ts` (circles and squares on the floor, names, the pin at the edge), `tutorial.css` (the look of the cards; colors and plates are those of the match HUD), `index.ts` (glue to Game through the `Scenario` hooks in `src/scenario.ts`: `circles` and `squares` go to `src/render/reach.ts`, which both renderers draw). Positions and numbers are in `TUTORIAL` in `src/config.ts`.
 
 **Testing.** `tests/tutorial.test.ts` covers setup, each kind of trigger, skipping, protection, nuke targeting, and a full scripted playthrough. `node tools/tutorial-e2e.cjs [url] [screenshotDir]` plays it in a headless browser with real key presses and clicks (the script moves the camera itself) and fails on console errors.
 

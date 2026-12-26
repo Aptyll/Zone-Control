@@ -248,7 +248,7 @@ export const buildKey = (type: number): string => `build${type}`;
 
 /** What the tutorial's `{1}`, `{A}` and so on stand for: each is the default key of the action it teaches. */
 const LESSONS: Record<string, string> = {
-  1: 'army', 2: 'bunkers', 3: 'builder', 4: 'upgrades', 5: 'howitzers', A: 'attack', Z: buildKey(ST.Bunker), W: 'up-weapons', N: 'nuke',
+  1: 'army', 2: 'bunkers', 3: 'builder', 4: 'upgrades', 5: 'howitzers', A: 'attack', Z: buildKey(ST.Bunker), W: 'up-weapons', N: 'nuke', Left: 'left', Right: 'right',
 };
 export const lessonAction = (token: string): string | undefined => LESSONS[token];
 export const lessonKey = (token: string): string => (token === 'Alt' ? ALT : LESSONS[token] ? keyLabel(keyFor(LESSONS[token])) : token);

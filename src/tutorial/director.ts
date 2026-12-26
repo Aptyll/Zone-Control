@@ -2,7 +2,8 @@ import { SIM_HZ, STRUCT_STATS, TUTORIAL, UT } from '../config';
 import { Order, type SimEvent } from '../sim/entities';
 import type { World } from '../sim/world';
 import type { TutorialWorld } from './setup';
-import { STEPS, type StepDef } from './steps';
+import type { Subject } from '../ui/tips';
+import { STEPS, type StepDef, type TaskDef } from './steps';
 
 /** What the tutorial needs from the game UI. Tests pass a fake. */
 export interface TutorialHost {
@@ -86,6 +87,8 @@ export class TutorialDirector {
   private clock = 0;
   private actions = new Set<string>();
   private seen = new Set<string>();
+  /** Tasks that are usually done already, and were not in this step. */
+  private missed = new Set<TaskDef>();
   readonly mem: TutorialMemory = {
     crystal: -1, nukeAt: null, nukeMissed: false, nukeKills: 0, blastTick: -1, lostToNuke: 0, mineralsAtFight: 0,
     lookFrom: { x: 0, y: 0 }, partnerCalled: false, partnerSent: false, squads: 0, lockedUntil: 0, lockedNotes: 0,
@@ -186,6 +189,7 @@ export class TutorialDirector {
     const step = this.steps[this.index];
     step.tick?.(this.ctx, dt);
     if (this.phase === 'active') {
+      for (const k of this.allTasks()) if (k.ifMissing && !k.done(this.ctx)) this.missed.add(k);
       if (step.done(this.ctx)) {
         this.log.push({ id: step.id, seconds: round1(this.t), skipped: false });
         if (this.index === this.steps.length - 1) return this.next(); // the end of the match says it all
@@ -206,11 +210,20 @@ export class TutorialDirector {
     this.next();
   }
 
-  /** Tasks of the current step with their done state, for the checklist in the prompt. */
+  private allTasks(): TaskDef[] {
+    const tasks = this.step?.tasks ?? [];
+    return typeof tasks === 'function' ? tasks(this.ctx) : tasks;
+  }
+
+  /** What to do in the current step, one after the other, and what of it is done. */
   tasks(): Array<{ label: string; done: boolean }> {
-    const step = this.step;
-    if (!step?.tasks) return [];
-    return step.tasks.map((k) => ({ label: k.label, done: this.phase === 'success' || k.done(this.ctx) }));
+    return this.allTasks().filter((k) => !k.ifMissing || this.missed.has(k)).map((k) => ({ label: k.label, done: this.phase === 'success' || k.done(this.ctx) }));
+  }
+
+  /** What the picture in front of the words shows. */
+  about(): Subject | null {
+    const { step } = this;
+    return step && (typeof step.about === 'function' ? step.about(this.ctx) : step.about);
   }
 
   anchors(): Anchor[] {
@@ -247,6 +260,7 @@ export class TutorialDirector {
     this.t = 0;
     this.actions.clear();
     this.seen.clear();
+    this.missed.clear();
     this.lockedSaid = false;
     this.mem.lockedUntil = 0;
     this.steps[this.index].enter?.(this.ctx);
