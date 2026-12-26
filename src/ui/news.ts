@@ -45,26 +45,31 @@ export interface About {
   press?: Press;
 }
 
-/** Pictures of messages and of tips are this wide, in HUD pixels: at least as wide as their place in the style files. */
-const FACE = { news: 60, tip: 80 };
-/** A soldier fills its place. A building stands in it, with some air around it. */
-const STANDS = 0.86;
+/**
+ * Where pictures are shown, in HUD pixels. A soldier or a sign fills its place, so it is at least as wide as that is in the style
+ * files. Anything else stands in the middle of it, with some air on all sides: this is the room it has.
+ */
+const PLACES = {
+  news: { fills: 60, stands: [52, 38] }, tip: { fills: 80, stands: [62, 46] }, lesson: { fills: 132, stands: [98, 98] },
+} as const;
+export type PicturePlace = keyof typeof PLACES;
 /** Real seconds a message stays. Trouble in a place that the player has not looked at since is told for longer. */
 const STAY = { normal: 3.4, big: 4.7, trouble: 6.5, fade: 0.4 };
 /** More would hide the battlefield. */
 const MOST = 2;
 
-export function drawFace(face: Face, size = FACE.news): Element {
+export function drawFace(face: Face, place: PicturePlace = 'news'): Element {
+  const { fills, stands: [width, height] } = PLACES[place];
   const e = document.createElement('span');
   e.className = 'notice-face';
   if ('picture' in face) {
     const soldier = showsSoldier(face.picture);
     e.dataset.of = soldier ? 'soldier' : 'building';
-    e.append(picture(face.picture, face.color, Math.round(soldier ? size : size * STANDS), face));
+    e.append(soldier ? picture(face.picture, face.color, fills, face) : picture(face.picture, face.color, height, { ring: face.ring, wide: width / height, trim: true }));
   } else if ('icon' in face) {
     const steel = STEEL.find((name) => name === face.icon);
     e.style.color = face.color;
-    if (steel) e.append(steelSign(steel, size / 2)); // the same piece as on its key
+    if (steel) e.append(steelSign(steel, fills / 2)); // the same piece as on its key
     else e.innerHTML = icon(face.icon);
   } else {
     e.style.color = face.color;
@@ -285,5 +290,5 @@ export function drawTip(face: Face, label: string | undefined, html: string): No
     head.textContent = label;
     words.prepend(head);
   }
-  return [drawFace(face, FACE.tip), words];
+  return [drawFace(face, 'tip'), words];
 }

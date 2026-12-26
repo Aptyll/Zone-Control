@@ -39,7 +39,7 @@ export const SIGNAL_STYLE = {
   clear: { left: 40, right: 40, board: 256, top: 44, bottom: 288 },
   /** Between the minimap and the orders the panels are lower, and a spot above them is in plain sight. */
   between: { map: 238, orders: 390, bottom: 194 },
-  newsWidth: 720, // the news in the middle at the top. No badge is behind it
+  newsWidth: 440, // the news in the middle at the top, at its widest
   clickReach: 32,
   minimap: { badge: 8, edge: 0.2, roof: 4 }, // `roof`: half the height of a building there
   minimapRing: { from: 26, to: 6, seconds: 0.7, count: 3, gap: 0.42 },
@@ -237,6 +237,16 @@ function linesOf(marks: readonly SignalMark[], game: Game): Words[] {
 /** Where the badge of a signal stands, which way its tip points, and on which side of it its words begin. They make way for others up the screen or down. */
 interface Spot { mark: SignalMark; x: number; y: number; tip: number; side: 1 | -1; up: boolean }
 
+/** What the HUD says at the upper edge of the screen, so no pin may stand there: the news, and words without a plate. */
+function saidAbove(game: Game, u: number): Block[] {
+  const { hud, cam } = game;
+  if (!hud) return [];
+  const middle = cam.w / u / 2;
+  const news = { left: middle - S.newsWidth / 2, right: middle + S.newsWidth / 2, top: 0, bottom: hud.newsReach + S.apart };
+  const bare = hud.words.map((b) => ({ left: b.left / u - S.apart, right: b.right / u + S.apart, top: b.top / u, bottom: b.bottom / u + S.apart }));
+  return hud.newsReach ? [news, ...bare] : bare;
+}
+
 /**
  * Signals on the battlefield: a badge over the spot, with its meaning in words beside it. While the spot is out of sight, the badge
  * waits at the edge of the screen and points there. The context has to be upright, in CSS pixels.
@@ -253,6 +263,7 @@ export function drawSignals(ctx: CanvasRenderingContext2D, game: Game): void {
   const x1 = cam.w / u - (game.hud?.board.open ? C.board : C.right);
   const y1 = cam.h / u - C.bottom;
   const low = (x: number) => (x > S.between.map && x < cam.w / u - S.between.orders ? cam.h / u - S.between.bottom : y1);
+  const above = saidAbove(game, u);
   ctx.save();
   ctx.scale(u, u);
   const spots = marks.map((mark): Spot => {
@@ -260,34 +271,39 @@ export function drawSignals(ctx: CanvasRenderingContext2D, game: Game): void {
     const x = cam.sx(m.x) / u;
     const y = cam.sy(m.y) / u;
     m.edge = null;
-    const news = Math.abs(x - cam.w / u / 2) < S.newsWidth / 2 ? (game.hud?.newsReach ?? 0) : 0;
     if (x >= x0 && x <= x1 && y >= ABOVE && y <= low(x)) {
       ctx.globalAlpha = alphaOf(m);
       drawRings(ctx, x, y, m.age, ((S.ring.radius + (m.on?.half ?? 0)) * cam.zoom) / u, cam.ky, TEAM[m.from]);
       const left = 1 - Math.min(1, m.age / S.drop.seconds);
       const lift = REACH + left * left * S.drop.height;
       const by = Math.max(ABOVE, m.on ? y - over(m.on.top, cam.zoom / u) : y) - lift;
-      // behind the news it hangs below its spot instead, as on the minimap
-      if (news && by - S.badge < news) return { mark, x, y: Math.max(news, y + ((m.on?.half ?? 0) * cam.zoom * cam.ky) / u) + lift, tip: -Math.PI / 2, side: 1, up: false };
+      // where the news or other words are, it hangs below its spot instead, as on the minimap
+      const covers = wayClear({ left: x - S.badge, right: x + S.badge, top: by - S.badge, bottom: by + S.badge }, above, 1);
+      if (covers) return { mark, x, y: Math.max(by - S.badge + covers, y + ((m.on?.half ?? 0) * cam.zoom * cam.ky) / u) + lift, tip: -Math.PI / 2, side: 1, up: false };
       return { mark, x, y: by, tip: Math.PI / 2, side: 1, up: true };
     }
     const cx = (x0 + x1) / 2;
     const cy = (y0 + y1) / 2;
     const k = Math.min((x1 - x0) / 2 / Math.max(1, Math.abs(x - cx)), (y1 - y0) / 2 / Math.max(1, Math.abs(y - cy)));
-    const ex = cx + (x - cx) * k;
-    let ey = cy + (y - cy) * k;
-    if (Math.abs(ex - cam.w / u / 2) < S.newsWidth / 2) ey = Math.max(ey, (game.hud?.newsReach ?? 0) + REACH + S.rim);
+    const [ex, ey] = [cx + (x - cx) * k, cy + (y - cy) * k];
     m.edge = { x: ex * u, y: ey * u };
     return { mark, x: ex, y: ey, tip: Math.atan2(y - cy, x - cx), side: ex > cx ? -1 : 1, up: ey > cy };
   });
   // one place has one badge, whoever asked for what there, and no words lie on others
-  const places = together(spots, S.badge * S.together);
-  const taken: Block[] = places.map((p) => p.at(-1)!).map(({ x, y }) => ({ left: x - S.badge, right: x + S.badge, top: y - S.badge, bottom: y + S.badge }));
-  for (const place of places) {
-    const { mark, x, y, tip, side, up } = place.at(-1)!;
+  const pins = together(spots, S.badge * S.together).map((place) => {
+    const spot = place.at(-1)!;
     const lines = linesOf(place.map((p) => p.mark), game);
-    const wide = widest(ctx, lines);
-    const tall = lines.length * S.line + 2 * S.plate.over;
+    return { ...spot, lines, wide: widest(ctx, lines), tall: lines.length * S.line + 2 * S.plate.over };
+  });
+  // at the edge a pin goes below what is written there, badge and words together
+  for (const p of pins) {
+    if (!p.mark.edge) continue;
+    const end = p.x + p.side * (S.badge * S.plate.from + p.wide + S.plate.end);
+    p.y += wayClear({ left: Math.min(p.x - S.badge, end), right: Math.max(p.x + S.badge, end), top: p.y - REACH - S.rim, bottom: p.y + S.badge }, above, 1);
+    p.mark.edge.y = p.y * u;
+  }
+  const taken: Block[] = [...above, ...pins.map(({ x, y }) => ({ left: x - S.badge, right: x + S.badge, top: y - S.badge, bottom: y + S.badge }))];
+  for (const { mark, x, y, tip, side, up, lines, wide, tall } of pins) {
     const at = (way: 1 | -1) => {
       const from = x + way * S.badge * S.plate.from;
       const end = from + way * (wide + S.plate.end);
@@ -296,7 +312,8 @@ export function drawSignals(ctx: CanvasRenderingContext2D, game: Game): void {
     };
     // where something stands beside it, they go to the other side, or else up or down
     const block = [at(side), at(side === 1 ? -1 : 1)].find((b) => b.left >= 0 && b.right <= x1 + S.badge && !wayClear(b, taken, -1)) ?? at(side);
-    const by = wayClear(block, taken, up ? -1 : 1);
+    const rise = up ? wayClear(block, taken, -1) : 0;
+    const by = up && block.top + rise >= 0 ? rise : wayClear(block, taken, 1);
     taken.push({ ...block, top: block.top + by, bottom: block.bottom + by });
     ctx.globalAlpha = alphaOf(mark);
     drawPlate(ctx, x, block.end, y + by, tall, S.plate.tuck);

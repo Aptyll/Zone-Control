@@ -427,6 +427,10 @@ const PARTS = {
     });
     await page.waitForTimeout(1200); s = await line();
     check('it says whom they fight', s.shown === 'mate on' && /^Aqua\d+Fighting \w+$/.test(s.text), s);
+    await page.evaluate(() => { const { cam, signals } = window.game; signals.add({ from: 1, kind: 'attack', x: cam.wx(-0.6 * cam.w), y: cam.wy(-0.6 * cam.h) }, 0, null); });
+    await page.waitForTimeout(150);
+    const under = await page.evaluate(() => ({ badge: window.game.signals.list[0].edge.y - 19, line: document.querySelector('.mate.on').getBoundingClientRect().bottom }));
+    check('a badge that waits in the corner hangs below that line', under.badge > under.line, under);
     await page.hover('.mate'); await page.waitForTimeout(300); s = await line(); // the first tooltip waits a moment
     check('the mouse on it shows both partners side by side', /You.*Aqua.*Soldiers.*Minerals/.test(s.tip), s);
     await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(80);
@@ -813,6 +817,10 @@ const PARTS = {
     check('an enemy soldier always says who it is', c.includes('Trooper') && c.includes('enemy'), c);
     await page.evaluate(() => { window.foe.x += 12; }); await page.waitForTimeout(250); c = await card();
     check('until it is gone', !c, c);
+    await page.evaluate(() => { const g = window.game; g.world.killUnit(window.foe, -1); g.cam.look(window.home.x, window.home.y); });
+    await rest(900);
+    const beside = await page.evaluate(() => ({ card: document.getElementById('tooltip').getBoundingClientRect().left, bunker: window.at(window.home.x + window.home.look, 0)[0], says: document.getElementById('tooltip').textContent }));
+    check('the card of a building stands beside it, not on it', /bunker/.test(beside.says) && beside.card > beside.bunker, beside);
   },
 
   async speed({ page, st }) {

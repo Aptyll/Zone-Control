@@ -69,7 +69,7 @@ export class TutorialScenario implements Scenario {
     this.ui = new TutorialUi(document.getElementById('hud') ?? document.body, {
       onSkip: () => this.director?.skip(),
       onButton: () => this.director?.onAction('button'),
-      draw: (about, size) => drawFace(this.game.hud!.about(about), size),
+      draw: (about) => drawFace(this.game.hud!.about(about), 'lesson'),
       onExit: () => this.exit(),
     });
   }

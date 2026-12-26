@@ -82,11 +82,31 @@ export function preloadPortraits(skins: Skins = {}): void {
 /** The roof in the pictures of a bunker: its middle and the size of the sign on it, as shares of the picture, and how flat it looks from there. */
 const ROOF = { x: 0.498, y: 0.4, sign: 0.4, flat: 0.56, color: '#0b0e13' };
 
-/** The sign of the soldiers a bunker makes, painted on its roof like on the board. */
-function paintSign(g: CanvasRenderingContext2D, ring: number, s: number): void {
+/** The sign of the soldiers a bunker makes, painted on its roof like on the board. The picture begins at x, y and is `s` pixels high. */
+function paintSign(g: CanvasRenderingContext2D, ring: number, x: number, y: number, s: number): void {
   const px = Math.round(ROOF.sign * s);
   const sign = symbolCanvas(ring, px, ROOF.color);
-  g.drawImage(sign, ROOF.x * s - px / 2, ROOF.y * s - (px * ROOF.flat) / 2, px, px * ROOF.flat);
+  g.drawImage(sign, x + ROOF.x * s - px / 2, y + ROOF.y * s - (px * ROOF.flat) / 2, px, px * ROOF.flat);
+}
+
+type Part = [x: number, y: number, w: number, h: number];
+const parts = new WeakMap<HTMLCanvasElement, Part>();
+/** The part of a painted picture that is not empty. */
+function filledPart(src: HTMLCanvasElement): Part {
+  let part = parts.get(src);
+  if (part) return part;
+  const { width: w, height: h } = src;
+  const { data } = src.getContext('2d')!.getImageData(0, 0, w, h);
+  let [x0, y0, x1, y1] = [w, h, 0, 0];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (data[4 * (y * w + x) + 3] < 24) continue; // a shadow that runs out
+      [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x + 1), Math.max(y1, y + 1)];
+    }
+  }
+  part = [x0, y0, x1 - x0, y1 - y0];
+  parts.set(src, part);
+  return part;
 }
 
 /** How wide the pictures of units are, as a share of their height. */
@@ -96,9 +116,10 @@ const WHOLE: Partial<Record<PictureName, number>> = { howitzer: 1.2 };
 
 /**
  * A picture in a player color, `size` HUD pixels high and as wide, or `wide` times that: then a soldier shows both shoulders.
- * A bunker has the sign of its tile `ring` on the roof, and a unit may wear a `skin`. The canvas is empty until its file has loaded.
+ * A bunker has the sign of its tile `ring` on the roof, and a unit may wear a `skin`. With `trim`, the air around it is left out and
+ * all of it is as large as fits: a mast and a nuke stand higher in their pictures than a bunker. The canvas is empty until its file has loaded.
  */
-export function picture(name: PictureName, color: string, size: number, { ring = -1, skin = '', wide = 1 } = {}): HTMLCanvasElement {
+export function picture(name: PictureName, color: string, size: number, { ring = -1, skin = '', wide = 1, trim = false } = {}): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = Math.round(size * wide * sharpness());
   c.height = Math.round(size * sharpness());
@@ -107,10 +128,12 @@ export function picture(name: PictureName, color: string, size: number, { ring =
   const draw = (src: HTMLCanvasElement) => {
     const g = c.getContext('2d')!;
     g.imageSmoothingQuality = 'high';
-    const w = src.height * Math.max(wide, WHOLE[name] ?? 0); // the middle of it
-    const h = (c.width * src.height) / w;
-    g.drawImage(src, (src.width - w) / 2, 0, w, src.height, 0, (c.height - h) / 2, c.width, h);
-    if (ring >= 0) paintSign(g, ring, c.width);
+    const middle = src.height * Math.max(wide, WHOLE[name] ?? 0);
+    const [sx, sy, w, h] = trim ? filledPart(src) : [(src.width - middle) / 2, 0, middle, src.height];
+    const k = Math.min(c.width / w, c.height / h);
+    const [x, y] = [(c.width - w * k) / 2, (c.height - h * k) / 2];
+    g.drawImage(src, sx, sy, w, h, x, y, w * k, h * k);
+    if (ring >= 0) paintSign(g, ring, x - sx * k, y - sy * k, src.height * k);
     filled.add(c);
   };
   const file = portraitFile(name, skin);

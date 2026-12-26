@@ -35,12 +35,13 @@
 /* a Brute's head sits low between the shoulders. This way all of them look out at about the same height */
 [data-face='2'] > canvas { translate: 0 8px; }
 /* a building stands in the lower half of its picture. There is some air on both sides of it */
-#sel-body { --pic: 134px; --up: -17px; }
-#sel-body:not(.rows):has(> .post:nth-child(3)) { --pic: 118px; --up: -26px; }
-#sel-body.rows { --pic: 74px; --up: -12px; }
+#sel-body { --pic: 134px; --up: -17px; --mast: 0.83; }
+#sel-body:not(.rows):has(> .post:nth-child(3)) { --pic: 118px; --up: -26px; --mast: 0.76; }
+#sel-body.rows { --pic: 74px; --up: -12px; --mast: 0.76; }
 #sel-body.tight { --pic: 80px; --up: -16px; }
 [data-picture] > canvas { width: var(--pic) !important; height: var(--pic) !important; translate: 0 var(--up); }
-.tall > canvas { translate: 0 -3px; }
+/* a mast fills its picture from top to bottom. It is shown smaller, on the same ground as the others */
+.tall > canvas { width: calc(var(--mast) * var(--pic)) !important; height: calc(var(--mast) * var(--pic)) !important; translate: 0 calc(var(--up) + (0.964 - 0.966 * var(--mast)) * var(--pic)); }
 /* a building that is not finished comes out of the dark from the ground up. No line where it ends: a bright one looked like a mark for the selected one */
 .site > :is(.portrait, .still) > canvas { --to: calc(12% + 64% * var(--done)); mask: linear-gradient(to top, #000 var(--to), #0004 calc(var(--to) + 12px)); }
 /* every slab starts with a name on the same line */

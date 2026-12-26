@@ -31,8 +31,6 @@
 .notice-face { flex: none; align-self: stretch; position: relative; display: grid; place-items: center; width: 60px; margin: calc(var(--half) - 4px) 0; overflow: hidden; border-right: calc(2 * var(--half)) solid var(--seam); clip-path: polygon(var(--tl) 0, 100% 0, 100% 100%, var(--bl) 100%, 0 calc(100% - var(--bl)), 0 var(--tl)); background: radial-gradient(ellipse 62% 80% at 50% 45%, #434d57, #2a3036 60%, #20252a); }
 .notice-face canvas { position: absolute; left: -1px; top: 0; }
 .notice-face:not([data-of='soldier']) canvas { position: static; translate: none; }
-/* it stands in the lower half of its picture */
-.notice-face[data-of='building'] canvas { margin-top: -8px; }
 .notice-face .icon { width: 28px; height: 28px; }
 /* trouble flashes red twice when it comes, for the corner of the eye. After that only a line and the picture's block are red, in a tip about it only the block */
 #notices > :is(.warn, .bad) {

@@ -1,6 +1,7 @@
 import { CONTROLS, CRYSTALS, MAP, NUKE, RING_NAMES, RING_SPAWN, ST, STRUCT_STATS, TILE, TIPS, UNIT_STATS, WATCHTOWER } from '../config';
 import type { Game } from '../game';
 import { structureAt, unitAt } from '../input/pick';
+import { FEEDBACK } from '../render/feedback';
 import { TEAM_INK as TEAM } from '../render/palette';
 import { kbd } from '../settings/keys';
 import type { Structure, Unit } from '../sim/entities';
@@ -14,9 +15,16 @@ import type { Tooltip } from './tooltip';
 /** One or two short lines about a thing on the board. */
 interface Card {
   html: string;
+  /** What it is about, from edge to edge in world units. It stands beside that. A big area without edges has none, and the card stands at the mouse. */
+  of?: Area;
   /** What it teaches. It is not shown any more once the player has read it a few times. Enemy soldiers have none: how strong they are changes. */
   id?: string;
 }
+
+interface Area { left: number; right: number; top: number; bottom: number }
+
+/** The square around a place, `half` to each side and `rise` further up. */
+const around = (x: number, y: number, half: number, rise = 0): Area => ({ left: x - half, right: x + half, top: y - half - rise, bottom: y + half });
 
 /** The name of something, and whose it is in their color. */
 const head = (g: Game, thing: Unit | Structure, name: string): string =>
@@ -28,17 +36,17 @@ export function describeAt(g: Game, x: number, y: number): Card | null {
   if (x < 0 || y < 0 || x >= MAP.size || y >= MAP.size) return null;
   const u = unitAt(g, x, y, CONTROLS.reach.near, (v) => g.unitDrawn(v.id) && !g.unitSensorOnly(v.id));
   // no card over the player's own soldiers: the mouse rests there all the time during a fight
-  if (u) return g.mine(u.owner) || u === g.looked ? null : { html: head(g, u, UNIT_STATS[u.type].name) + sumUp(g, u) };
+  if (u) return g.mine(u.owner) || u === g.looked ? null : { html: head(g, u, UNIT_STATS[u.type].name) + sumUp(g, u), of: around(u.x, u.y, u.radius, g.view.unitRise(u.type) / g.cam.ky) };
   const s = structureAt(g, x, y, (b) => g.structVisibility(b.id) > 0);
   if (s) {
     const what = s.type === ST.Bunker ? `Makes ${UNIT_STATS[RING_SPAWN[s.ring]].plural}, because of the tile it stands on.` : STRUCT_STATS[s.type].blurb;
-    return { id: `struct${s.type}`, html: head(g, s, called(s)) + what };
+    return { id: `struct${s.type}`, html: head(g, s, called(s)) + what, of: around(s.x, s.y, s.look + FEEDBACK.buildingGap, g.view.roofRise(s) / g.cam.ky) };
   }
   const c = w.crystals.find((k) => Math.hypot(k.x - x, k.y - y) < 2 && g.isVisibleAt(k.x, k.y));
-  if (c) return { id: 'crystal', html: `${cardHead(CRYSTALS[c.kind].name, '', `<i class="gem"></i>+${CRYSTALS[c.kind].value}`)}Walk a soldier over it to pick it up.` };
+  if (c) return { id: 'crystal', html: `${cardHead(CRYSTALS[c.kind].name, '', `<i class="gem"></i>+${CRYSTALS[c.kind].value}`)}Walk a soldier over it to pick it up.`, of: around(c.x, c.y, 1) };
   const mid = MAP.size / 2;
   if (Math.hypot(x - mid, y - mid) < 3) {
-    return { id: 'watchtower', html: `${cardHead('Watchtower')}Stand soldiers within ${Math.round(WATCHTOWER.captureRadius)} steps, without enemies near, and you see the whole center.` };
+    return { id: 'watchtower', html: `${cardHead('Watchtower')}Stand soldiers within ${Math.round(WATCHTOWER.captureRadius)} steps, without enemies near, and you see the whole center.`, of: around(mid, mid, 3) };
   }
   if (bayAt(x, y) >= 0) return { id: 'bay', html: `${cardHead('Corner bay')}Nobody can walk or build here. Upgrades are on key ${kbd('upgrades')}.` };
   const tx = (Math.floor(x / TILE) + 0.5) * TILE;
@@ -46,13 +54,14 @@ export function describeAt(g: Game, x: number, y: number): Card | null {
   if (Math.hypot(x - tx, y - ty) > TIPS.symbolRadius) return null;
   const ring = ringAt(x, y);
   const unit = UNIT_STATS[RING_SPAWN[ring]];
-  return { id: `ring${ring}`, html: `${cardHead(RING_NAMES[ring])}A bunker built here makes <b>${unit.plural}</b>. ${unit.blurb}` };
+  return { id: `ring${ring}`, html: `${cardHead(RING_NAMES[ring])}A bunker built here makes <b>${unit.plural}</b>. ${unit.blurb}`, of: around(tx, ty, TIPS.symbolRadius / 2) };
 }
 
 /** Shows `describeAt` in the HUD tooltip once the mouse rests on the board, and only while that is still under it. */
 export class HoverCard {
-  private x = 0;
-  private y = 0;
+  /** The mouse. */
+  x = 0;
+  y = 0;
   /** Real seconds the mouse has rested on the same part of the board, or since the card appeared. */
   private since = 0;
   private overBoard = false;
@@ -102,11 +111,16 @@ export class HoverCard {
       if (this.read || this.since < TIPS.cardRead) return;
       this.read = true;
       if (card.id) markRead(card.id);
-    } else if (card && this.tooltip.onBoard(card.html, this.x, this.y, this.tip)) {
+    } else if (card && this.tooltip.onBoard(card.html, this, card.of ? this.onScreen(card.of) : null, this.tip)) {
       this.shown = card;
       this.read = false;
       this.since = 0;
     }
+  }
+
+  private onScreen({ left, right, top, bottom }: Area): Area {
+    const { cam } = this.g;
+    return { left: cam.sx(left), right: cam.sx(right), top: cam.sy(top), bottom: cam.sy(bottom) };
   }
 
   /** What is worth saying about this spot now. */
