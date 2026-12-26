@@ -20,7 +20,7 @@ import { OrderButtons } from './buttons';
 import { CommandCard, type Cell } from './card';
 import { fmtTime } from './format';
 import { HoverCard, placementWarning } from './hover';
-import { RESOURCE_ICONS, UNIT_ICONS, icon, type IconName, type SteelName } from './icons';
+import { RESOURCE_ICONS, STEEL, UNIT_ICONS, icon, type IconName, type SteelName } from './icons';
 import { preloadPortraits } from './portraits';
 import { preloadSigns, steelSign } from './steelSigns';
 import { STRUCT_ICONS, SelectionPanel } from './selection';
@@ -39,9 +39,9 @@ import { Counter, cardHead, quoted } from './parts';
 import { TipEngine, forgetTips, nextKey, type Subject } from './tips';
 import { Tooltip } from './tooltip';
 
-/** The sign for every `data-icon`: units by their type, buildings by theirs. */
+/** The sign for every `data-icon`: by its name, units by their type, buildings by theirs. */
 const SIGNS: Record<string, SteelName> = {
-  up: 'upgrade', bunker: 'bunker', attack: 'attack', hold: 'hold',
+  up: 'upgrade', ...Object.fromEntries(STEEL.map((name) => [name, name])),
   ...Object.fromEntries(Object.entries(UNIT_ICONS).map(([type, name]) => [`u${type}`, name])),
   ...Object.fromEntries(Object.entries(STRUCT_ICONS).map(([type, name]) => [`s${type}`, name])),
 };
@@ -186,6 +186,7 @@ export class Hud {
       this.fillIcons(r);
       for (const s of this.steel) s.reset();
       this.end?.resize();
+      this.match?.resize();
     });
     quality.onLowered = () => this.notice('Graphics lowered to keep the match smooth. You can change this in the settings', 'info', { face: sign('settings', '#c3ccd6') });
     this.card = new CommandCard(this.g, () => this.upgradesOpen, (msg) => this.answer(msg));
@@ -288,12 +289,12 @@ export class Hud {
     this.menu.home();
   }
 
-  /** Draws the sign of every [data-icon] below `root`: in the text color there, or as a piece of steel where `data-steel` says how large. */
+  /** Draws the sign of every [data-icon] below `root`: in the text color there, or as a piece of steel where `data-steel` says how large. It is red with `data-red`. */
   fillIcons(root: HTMLElement): void {
     root.querySelectorAll<HTMLElement>('[data-icon]').forEach((e) => {
       const name = SIGNS[e.dataset.icon!];
       if (!name) return;
-      if (e.dataset.steel) e.replaceChildren(steelSign(name, +e.dataset.steel));
+      if (e.dataset.steel) e.replaceChildren(steelSign(name, +e.dataset.steel, 'red' in e.dataset));
       else e.innerHTML = icon(name);
     });
   }
@@ -683,6 +684,7 @@ export class Hud {
       this.acc = 0;
     } else if (this.stale || this.g.world.players[this.g.focus].minerals < this.shownMinerals) this.renderConsole(); // minerals only fall when something was bought, which online happens a moment after the click
     for (const s of this.steel) s.frame();
+    this.match.frame();
   }
 
   /** What follows the match at 10 Hz. */

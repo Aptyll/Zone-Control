@@ -1,15 +1,21 @@
 import './controls.css';
-import { ACTIONS, ALT, actionFor, keyFor, keyLabel, onKeysChange, withKeys, type Place } from '../settings/keys';
+import type { StructType } from '../config';
+import { ACTIONS, ALT, actionFor, keyFor, keyLabel, onKeysChange, withKeys, type Action, type Place } from '../settings/keys';
 import { keyAt, onLayoutChange } from '../settings/layout';
+import { forgeUrl } from '../render/three/forge/url';
+import type { CardView } from '../ui/card';
+import { shortName } from '../ui/doing';
+import { cardSign, type SteelName } from '../ui/icons';
+import { steelSign } from '../ui/steelSigns';
 
 /** What is selected decides what most keys do, so the picture shows one of these at a time. */
 export type Selected = 'army' | 'bunkers' | 'builder' | 'upgrades';
 
-const LAYERS: Record<Selected, { name: string; places: Place[]; left: string; right: string }> = {
-  army: { name: 'Soldiers', places: ['army'], left: 'Select. Hold it and draw a box for several', right: 'Go there. On an enemy: attack it' },
-  bunkers: { name: 'Bunkers', places: ['bunker', 'depot', 'building'], left: 'Select', right: 'New soldiers go there' },
-  builder: { name: 'Builder', places: ['builder'], left: 'Put down the building you picked', right: 'Go there. On a building: repair it' },
-  upgrades: { name: 'Upgrades', places: ['upgrades'], left: 'Buy it', right: 'Keep buying it, over and over' },
+const LAYERS: Record<Selected, { name: string; sign: SteelName; places: Place[]; left: string; right: string }> = {
+  army: { name: 'Soldiers', sign: 'trooper', places: ['army'], left: 'Select. Hold it and draw a box for several', right: 'Go there. On an enemy: attack it' },
+  bunkers: { name: 'Bunkers', sign: 'bunker', places: ['bunker', 'depot', 'building'], left: 'Select', right: 'New soldiers go there' },
+  builder: { name: 'Builder', sign: 'builder', places: ['builder'], left: 'Put down the building you picked', right: 'Go there. On a building: repair it' },
+  upgrades: { name: 'Upgrades', sign: 'upgrade', places: ['upgrades'], left: 'Buy it', right: 'Keep buying it, over and over' },
 };
 
 /** Keys that always do the same thing and cannot be changed. */
@@ -21,7 +27,7 @@ const FIXED: Record<string, [name: string, does: string]> = {
 type Cap = [code: string, width?: number];
 const letters = (s: string): Cap[] => [...s].map((c) => [`Key${c}`]);
 const BLOCK: Cap[][] = [
-  [['Escape'], ...[...'1234567890'].map((d): Cap => [`Digit${d}`]), ['Backspace']],
+  [['Escape'], ...[...'1234567890'].map((d): Cap => [`Digit${d}`]), ['Backspace', 1.5]],
   [['Tab', 1.5], ...letters('QWERTYUIOP'), ['BracketLeft', 0.5]],
   [['CapsLock', 1.75], ...letters('ASDFGHJKL'), ['Semicolon'], ['Quote', 0.25]],
   [['ShiftLeft', 2.25], ...letters('ZXCVBNM'), ['Comma'], ['Period'], ['Slash', 0.75]],
@@ -38,16 +44,20 @@ const MORE: Array<[keys: string, does: string]> = [
   [`<kbd>${ALT}</kbd> and a click`, 'Show your partner where'],
 ];
 
-const MOUSE = `<svg viewBox="0 0 76 112" aria-hidden="true"><path class="kb-left" d="M36 3H30Q4 3 4 34v14h32z"/><path class="kb-right" d="M40 3h6q26 0 26 31v14H40z"/>
-  <path d="M4 52h68v20q0 37-34 37T4 72z"/><rect class="kb-wheel" x="31.5" y="13" width="13" height="25" rx="4"/></svg>`;
+/** How large the sign of an order is on its key. */
+const SIGN = 28;
+/** The same sign and the same word as on the button of the order. */
+const signOf = ({ in: [place], key, id }: Action): SteelName | undefined => cardSign(place as CardView, key, id.startsWith('up-') ? id.slice(3) : '');
+const wordOf = ({ id, label, short }: Action): string => (/^build\d$/.test(id) ? shortName(+id[5] as StructType) : short ?? label);
 
 const escape = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
 /**
  * The controls as a picture of the player's own keyboard and mouse, with their own hotkeys. Pressing a key lights it up
- * in the picture, and the keys that select something show what the others do then. Returns a function that ends it.
+ * in the picture, and the keys that select something show what the others do then. It calls `drawn` whenever it has drawn
+ * itself anew. Returns a function that ends it.
  */
-export function mountControls(host: HTMLElement, first: Selected = 'army'): () => void {
+export function mountControls(host: HTMLElement, first: Selected = 'army', drawn = () => {}): () => void {
   let layer = first;
   const el = document.createElement('div');
   el.className = 'kb';
@@ -58,27 +68,31 @@ export function mountControls(host: HTMLElement, first: Selected = 'army'): () =
     const own = LAYERS[layer].places.map((p) => actionFor(p, key)).find((a) => a);
     const id = own ?? actionFor('global', key);
     const a = ACTIONS.find((x) => x.id === id);
-    const [name, does] = FIXED[code] ?? [width < 1 || (!a && !/^(Key|Digit)/.test(code)) ? '' : keyLabel(key), a ? (a.short ?? a.label) : ''];
-    const kind = own ? ' own' : a || does ? ' on' : '';
-    return `<div class="kb-cap${kind}" data-code="${code}" style="--w:${width}"${a ? ` data-tip="${escape(a.label)}"` : ''}><b>${escape(name)}</b>${does ? `<span>${escape(does)}</span>` : ''}</div>`;
+    const [name, does] = FIXED[code] ?? [width < 1 || (!a && !/^(Key|Digit)/.test(code)) ? '' : keyLabel(key), a ? wordOf(a) : ''];
+    const kind = own ? ' own' : a || does ? ' always' : '';
+    return `<div class="slab kb-cap${kind}" data-code="${code}" style="--w:${width}"${a ? ` data-tip="${escape(a.label)}"` : ''}><b>${escape(name)}</b>${own ? `<i data-sign="${signOf(a!)}"></i>` : ''}${does ? `<span>${escape(does)}</span>` : ''}</div>`;
   };
 
   const draw = () => {
     const l = LAYERS[layer];
-    const drawn = new Set([...BLOCK.flat().map(([code]) => code), ...SIDE].map(keyAt));
-    const elsewhere = ACTIONS.filter((a) => (a.in[0] === 'global' || a.in.some((p) => l.places.includes(p))) && !drawn.has(keyFor(a.id)));
+    const caps = new Set([...BLOCK.flat().map(([code]) => code), ...SIDE].map(keyAt));
+    const elsewhere = ACTIONS.filter((a) => (a.in[0] === 'global' || a.in.some((p) => l.places.includes(p))) && !caps.has(keyFor(a.id)));
     el.innerHTML = `
-      <div class="kb-head"><h3>Controls</h3><p>What you select decides what the keys do</p><div class="kb-layers" role="tablist" aria-label="What is selected">${(Object.keys(LAYERS) as Selected[]).map((id) =>
-        `<button role="tab" data-layer="${id}" aria-selected="${id === layer}">${withKeys(`{${id}}`)}${LAYERS[id].name}</button>`).join('')}</div></div>
-      <div class="kb-keys" role="img" aria-label="${escape(l.name)}: ${escape(ACTIONS.filter((a) => a.in.some((p) => l.places.includes(p))).map((a) => `${keyLabel(keyFor(a.id))} ${a.label}`).join(', '))}">
-        <div class="kb-block">${BLOCK.map((r) => `<div class="kb-row">${r.map(cap).join('')}</div>`).join('')}</div>
-        <div class="kb-side">${SIDE.map((code) => cap([code])).join('')}</div>
+      <div class="kb-head"><header class="slab flat"><h2>Controls</h2><p>What you select decides what the keys do</p></header><div class="kb-layers" role="tablist" aria-label="What is selected">${(Object.keys(LAYERS) as Selected[]).map((id) =>
+        `<button role="tab" class="slab leaf${id === layer ? ' on' : ''}" data-layer="${id}" aria-selected="${id === layer}">${withKeys(`{${id}}`)}<i data-sign="${LAYERS[id].sign}"></i>${LAYERS[id].name}</button>`).join('')}</div></div>
+      <div class="slab flat kb-board">
+        <div class="kb-keys" role="img" aria-label="${escape(l.name)}: ${escape(ACTIONS.filter((a) => a.in.some((p) => l.places.includes(p))).map((a) => `${keyLabel(keyFor(a.id))} ${a.label}`).join(', '))}">
+          <div class="kb-block">${BLOCK.map((r) => `<div class="kb-row">${r.map(cap).join('')}</div>`).join('')}</div>
+          <div class="kb-side">${SIDE.map((code) => cap([code])).join('')}</div>
+        </div>
+        ${elsewhere.length ? `<p class="kb-else">${elsewhere.map((a) => `${withKeys(`{${a.id}}`)}<span>${escape(wordOf(a))}</span>`).join('')}</p>` : ''}
       </div>
-      ${elsewhere.length ? `<p class="kb-else">${elsewhere.map((a) => `${withKeys(`{${a.id}}`)}<span>${escape(a.short ?? a.label)}</span>`).join('')}</p>` : ''}
-      <div class="kb-more">
-        <div class="kb-mouse"><p><b>Left button</b>${l.left}</p>${MOUSE}<p><b>Right button</b>${l.right}</p><p class="kb-roll"><b>Wheel</b>Zoom. Press it to drag the map</p></div>
+      <div class="slab flat kb-more">
+        <div class="kb-mouse"><p><b>Left button</b>${l.left}</p><img alt="" src="${forgeUrl('mouse.webp')}"><p><b>Right button</b>${l.right}</p><p class="kb-roll"><b>Wheel</b>Zoom. Press it to drag the map</p></div>
         <div class="kb-combos">${MORE.map(([keys, does]) => `<p><span>${withKeys(keys)}</span>${does}</p>`).join('')}</div>
       </div>`;
+    for (const e of el.querySelectorAll<HTMLElement>('[data-sign]')) e.append(steelSign(e.dataset.sign as SteelName, e.closest('.leaf') ? 24 : SIGN));
+    drawn();
   };
 
   const show = (l: Selected) => {

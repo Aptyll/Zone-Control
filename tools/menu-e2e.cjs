@@ -110,7 +110,7 @@ const gameUrl = require('./game-url.cjs');
   await page.click('[data-do="controls"]');
   const caps = (kind) => page.$$eval(`.kb-cap.${kind}`, (l) => l.map((e) => e.textContent).join(' '));
   check('the controls open from the menu', await view() === 'controls' && await inView('[data-do="back"]'));
-  check('as a keyboard with what soldiers can do', (await caps('own')).includes('AAttack') && (await caps('on')).includes('3Builder'));
+  check('as a keyboard with what soldiers can do', (await caps('own')).includes('AAttack') && (await caps('always')).includes('3Builder'));
   await shot('3-controls');
   await page.keyboard.press('3');
   check('selecting the Builder on it shows the Builder\'s keys', (await caps('own')).includes('ZBunker') && !(await caps('own')).includes('Attack'));
