@@ -43,7 +43,11 @@ Other code can follow along with `onMatchSaved(fn)`. It runs twice, with the sam
 
 ## One name
 
-A new player gets a two-word name from our lists ("Calm Otter") at once, so nobody fills in a form before the first match. They can type their own on the profile or when they first play with friends; from then on it is their name everywhere, except in quick match: strangers only ever see the nickname, which comes from the lists, so nobody can greet them with an insult ([matchmaking.md](matchmaking.md)).
+A new player gets a two-word name from our lists ("Calm Pilot", `src/match/names.ts`) at once, so nobody fills in a form before the first match. They can type their own on the profile or when they first play with friends; from then on it is their name everywhere, except in quick match: strangers only ever see the nickname, which comes from the lists, so nobody can greet them with an insult ([matchmaking.md](matchmaking.md)).
+
+Where two words do not fit, as beside the signal buttons, a random name is only its second word: "Tell Pilot" (`shortName`).
+
+A word that is taken off the lists stays valid, so nobody loses the name they have. That is how the animals went ("Silver Falcon"), because Noah does not like them, and Amber, which is also what a computer player is called. A new second word has at most seven letters, or it is cut off behind "Electric". Read all of its pairs before you add it: Guard, Legion and Dawn would fit the arena, but Iron Guard, Silver Legion and Golden Dawn are real fascist groups.
 
 ## The screens
 
