@@ -1,6 +1,7 @@
 import { quality } from '../render/quality';
 import { screenShake } from '../settings/list';
 import { isFilled, sheet } from './portraits';
+import { Scars } from './scars';
 
 /**
  * The soldiers in the unit display breathe, look around now and then, and look where they are sent. Every picture has a
@@ -200,6 +201,8 @@ interface Alive {
   out: ImageBitmapRenderingContext;
   /** What was drawn last. */
   drawn: { yaw: number; pitch: number; breath: number } | null;
+  /** The still picture was painted again since then. */
+  stale: boolean;
   /** So that not everybody breathes at once. */
   late: number;
 }
@@ -210,6 +213,7 @@ export class Living {
   private gazes = new Map<number, Gaze>();
   private guard = new Guard();
   private clock = 0;
+  private scars = new Scars((who) => this.repainted(who));
 
   /** `fast`: whether a graphics card draws the match. */
   constructor(private fast: () => boolean) {}
@@ -218,10 +222,16 @@ export class Living {
   clear(): void {
     for (const a of this.alive.values()) bender?.forget(a.still);
     this.alive.clear();
+    this.scars.clear();
   }
 
-  /** `still`: the picture of somebody, already in the page. `map`: the file with its map. `who`: they go on where they were when they are shown again. */
-  add(who: number, still: HTMLCanvasElement, map: string): void {
+  /**
+   * `still`: the picture of somebody or of a building, already in the page. `map`: the file with its map, or null for what
+   * has no head. `scars`: the file with the marks of a battle. `who`: they go on where they were when they are shown again.
+   */
+  add(who: number, still: HTMLCanvasElement, map: string | null, scars: string): void {
+    this.scars.add(who, still, scars);
+    if (!map) return;
     const moving = document.createElement('canvas');
     const out = moving.getContext('bitmaprenderer');
     if (!out) return;
@@ -230,7 +240,7 @@ export class Living {
     moving.width = still.width;
     moving.height = still.height;
     moving.style.cssText = still.style.cssText;
-    const a: Alive = { still, turn: null, gaze, moving, out, drawn: null, late: who * 1.3 };
+    const a: Alive = { still, turn: null, gaze, moving, out, drawn: null, stale: false, late: who * 1.3 };
     this.alive.set(who, a);
     sheet(map).then((turn) => (a.turn = turn), () => {});
   }
@@ -238,6 +248,18 @@ export class Living {
   /** Somebody was sent to a place: it is this far to the right of them and down, in windows. */
   order(who: number, right: number, down: number): void {
     this.gazes.get(who)?.look(right / LIVE.far, down / LIVE.far, LIVE.order);
+  }
+
+  /** Those in this picture have this share of their health left, on average. They look like it. */
+  hurt(who: number, health: number): void {
+    this.scars.set(who, health);
+  }
+
+  private repainted(who: number): void {
+    const a = this.alive.get(who);
+    if (!a) return;
+    bender?.forget(a.still);
+    a.stale = true;
   }
 
   /** Whether they may move: only where a graphics card draws the match, or it would cost more than it gives. */
@@ -258,6 +280,7 @@ export class Living {
 
   /** Call every frame. */
   frame(dt: number): void {
+    this.scars.step(dt);
     if (!this.alive.size) return;
     this.prepare();
     if (bender?.lost) bender = null;
@@ -270,13 +293,14 @@ export class Living {
       const breath = (LIVE.rise * (1 - Math.cos(((this.clock + a.late) * 2 * Math.PI) / LIVE.breath))) / 2;
       const size = a.still.height;
       const moved = a.drawn && size * (Math.abs(breath - a.drawn.breath) + (Math.hypot(gaze.yaw - a.drawn.yaw, gaze.pitch - a.drawn.pitch) * Math.PI) / 180 / 3);
-      if (moved !== null && moved < LIVE.step) continue;
+      if (moved !== null && moved < LIVE.step && !a.stale) continue;
       a.out.transferFromImageBitmap(bender.draw(a.still, turn, gaze.yaw, gaze.pitch, breath));
       if (!a.drawn) {
         a.still.after(a.moving);
         a.still.style.visibility = 'hidden';
       }
       a.drawn = { yaw: gaze.yaw, pitch: gaze.pitch, breath };
+      a.stale = false;
     }
   }
 

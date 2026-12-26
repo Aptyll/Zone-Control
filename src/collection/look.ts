@@ -6,7 +6,7 @@ import { skinNumber } from '../render/three/forge/skins/specials';
 import { UNIT_OF } from '../render/three/forge/skins/wardrobe';
 import { sharpness } from '../settings/uiScale';
 import type { Living } from '../ui/living';
-import { picture, turnFile, unitPicture, WIDE } from '../ui/portraits';
+import { picture, scarsFile, turnFile, unitPicture, WIDE } from '../ui/portraits';
 import type { Item, SkinUnit } from './catalog';
 
 /** The color the player's units are shown in: that of the first player, as in a match against the computer. */
@@ -53,12 +53,12 @@ export function wornBy(game: Game, owner: number, type: UnitType): string {
 export const soldierPicture = (game: Game, type: UnitType, owner: number, size: number): HTMLCanvasElement =>
   picture(unitPicture(type), TEAM[owner], size, { skin: wornBy(game, owner, type), wide: WIDE });
 
-/** The same as the first thing in `place`, and it moves as soon as it can. `who` they are for `living`. */
+/** The same as the first thing in `place`, and it moves as soon as it can. `who` they are for `living`, which also shows how hurt they are. */
 export function livingSoldier(game: Game, living: Living, who: number, type: UnitType, owner: number, size: number, place: HTMLElement): void {
   const still = soldierPicture(game, type, owner, size);
   place.prepend(still);
-  const map = turnFile(unitPicture(type), wornBy(game, owner, type));
-  if (map) living.add(who, still, map);
+  const of = [unitPicture(type), wornBy(game, owner, type)] as const;
+  living.add(who, still, turnFile(...of), scarsFile(...of));
 }
 
 /** One to three small diamonds: how rare an item is. */
