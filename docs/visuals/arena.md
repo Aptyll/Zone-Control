@@ -138,4 +138,8 @@ Burnt pieces are matte and blotched with soot (`ARENA.soot`). Before, steel stay
 
 The board is one thick slab with cut corners (`ARENA.floor.slab`): a dark frame, a thin lip that is brighter toward the lamp, and below it the side the camera sees. The ground around it fades to black within about 24 units (`ARENA.floor.around`), dithered so the fade has no bands. Nothing stands out there: no scenery is Noah's rule. Shoot it with the `medge` scene.
 
-The mist around the center zone marks a rule, the line nobody can see across, so it must stay visible. It was halved on 2026-12-25 because it had become the largest bright shape on screen.
+The mist around the center zone marks a rule, the line nobody can see across, so it must stay visible. It was halved on 2026-12-25 because it had become the largest bright shape on screen, and made narrower and fainter again on 2026-12-26 for the same reason.
+
+**Each tile is a plate of its own:** a little brighter toward the lamp and a little darker at its far side (`ARENA.floor.fall`). The bright edge of one tile meets the dark edge of the next, so the board has depth while its average brightness stays the same.
+
+**A match opens on the player's corner** (`CONTROLS.first`, `cornerView`): both partners get the same view, with both bunkers in it, mirrored for each corner. Look at all eight seats after a change, not only at the bottom left one.

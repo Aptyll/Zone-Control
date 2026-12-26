@@ -1,5 +1,5 @@
-import { CONTROLS, DT, EXPERT, GAME_SPEED, MAP, NUKE, SIGNAL, SIM_HZ, ST, STRUCT_STATS, TIPS, TRADE, UNIT_STATS, UT, type Difficulty, type Mode, type StructType, type UnitType } from './config';
-import { Camera } from './render/camera';
+import { CONTROLS, DT, EXPERT, GAME_SPEED, NUKE, SIGNAL, SIM_HZ, ST, STRUCT_STATS, TIPS, TRADE, UNIT_STATS, UT, type Difficulty, type Mode, type StructType, type UnitType } from './config';
+import { Camera, cornerView } from './render/camera';
 import { Effects, type FloatingText } from './render/effects';
 import { FEEDBACK, MARKS, type Mark, type OrderKind } from './render/feedback';
 import { isOver, Minimap, type MinimapView, type Ping } from './render/minimap';
@@ -165,11 +165,12 @@ export class Game {
 
   resetCamera(): void {
     const [hx, hy] = this.world.starts[this.human];
-    const mid = MAP.size / 2;
-    const [across, along] = CONTROLS.first;
+    const { side, top, bottom, clear } = CONTROLS.first;
     this.cam.shot = null;
     this.cam.zoom = this.cam.startZoom;
-    this.cam.look(hx + Math.sign(mid - hx) * across, hy + Math.sign(mid - hy) * along); // home, the partner next door, and the way to the enemies
+    const { x0, y0, x1, y1 } = this.cam.visible();
+    // home, the partner next door, and the way to the enemies
+    this.cam.look(cornerView(hx, (x1 - x0) / 2, side, side, clear), cornerView(hy, (y1 - y0) / 2, top, bottom, clear));
   }
 
   /** Starts a new match. Pass a scenario to run it on top; any previous scenario is disposed. */
