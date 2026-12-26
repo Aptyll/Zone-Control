@@ -75,6 +75,9 @@ const SCENES = {
   mskirmish: `bunker(0,2,5); bunker(2,3,3); const a=army(0,22,[0,1,0,2],70,120,-.5), b=army(2,20,[0,1,2,0],98,104,2.6); go(0,a,96,104); go(2,b,72,120); run(95); look(84,112,+(t||21));`,
   // FRAMES=240: two armies walk up, stop, aim, trade fire and die, from the player's usual height
   mmotion: `alone(); const a=army(0,26,[0,1,0,2,3],72,118,-.35), b=army(2,24,[0,1,2,0,3],108,104,2.8); run(20); look(89,111,+(t||21)); cue[8]=()=>{ go(0,a,100,107); go(2,b,80,115); };`,
+  // the first view of a match, and the lowest one a player can scroll to, with HUD=1
+  first: `run(12);`,
+  lowest: `run(12); g.cam.y=999; g.cam.x=0; g.cam.clamp(); run(1);`,
   // the lower edge of the board behind the console, with HUD=1
   mfoot: `run(6); look(48,192,+(t||21)); run(1);`,
   medge: `army(0,14,[0,2,1],40,176,-1); bunker(0,2,7); run(6); look(26,176,+(t||21)); run(1);`,

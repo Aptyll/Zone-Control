@@ -58,7 +58,7 @@ export function shade(hex: string, f: number): string {
  * Health bar fills, shared by both renderers. Green to yellow to red as usual, but muted, because a
  * full bar must not be louder than the army under it. The HUD uses the same three.
  */
-export const HEALTH = { high: '#86b85c', mid: '#d9b04a', low: '#e0604c', back: '#0b0d10' };
+export const HEALTH = { high: '#83b872', mid: '#d9b04a', low: '#e0604c', back: '#0b0d10' };
 /** Trouble on the minimap: an attack on the player's side, a nuke. No player has this red. */
 export const DANGER = '#f0604c';
 export const healthColor = (f: number): string => (f > 0.6 ? HEALTH.high : f > 0.3 ? HEALTH.mid : HEALTH.low);

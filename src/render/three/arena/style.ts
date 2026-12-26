@@ -51,7 +51,7 @@ export const ARENA = {
      */
     slab: { lip: 0.34, lit: 5, shade: 1.7, side: 2.6, wall: [0.95, 0.03] },
     /** The dark ground around the board: how bright right beside it, and after how many world units it has mostly faded to black. Nothing stands on it. */
-    around: { near: 0.6, fades: 20 },
+    around: { near: 0.8, fades: 24, shadow: 3.2 },
     bay: '#10161e',
     bayLine: 0.35,
     /** Team line on the edge of a tile that holds a bunker. */

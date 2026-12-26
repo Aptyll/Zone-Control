@@ -53,7 +53,7 @@
   /* slabs lie a little above the board, and their shadow falls to the right like the soldiers' (sun in arena/style.ts). As a filter, which counts the blur half as wide */
   --drop: 9px 5px 4.5px rgba(0, 0, 0, 0.6);
   --legible-sign: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000) drop-shadow(0 0 5px rgba(0, 0, 0, 0.8));
-  --good: #86b85c;
+  --good: #83b872;
   /* good health. Green like the rings and the bars on the board, but duller, because there is much of it while nothing is wrong */
   --fit: #799d79;
   --warn: #d9b04a;

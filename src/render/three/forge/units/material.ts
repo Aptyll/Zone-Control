@@ -151,18 +151,22 @@ export function unitMaterial(type: number, asset: UnitAsset, lod: number, ownSte
         diffuseColor.rgb = coat.bare + paint * team * coat.shade * coat.paint;
         // zoomed out, metal takes the team color too, in a pattern of light and dark that differs per unit type
         vec3 small = mix(tint * mix(uFarLook.y, uFarLook.x, uM.r), vec3(0.85, 0.88, 0.92) * uFarLook.z, vGun);
-        diffuseColor.rgb = mix(diffuseColor.rgb, small, uFarTint) * vTeam.a;`)
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp(coat.rough + ${F.calm.rough.toFixed(3)} * uQuiet, 0.16, 1.0);`)
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = coat.metal;')
+        diffuseColor.rgb = mix(diffuseColor.rgb, small, uFarTint) * vTeam.a;
+        // a flash below zero is a fallen body, which turns to the color of the floor
+        float dead = max(-vFlash, 0.0);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${F.corpse.stone.join(', ')}), dead);`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp(coat.rough + ${F.calm.rough.toFixed(3)} * uQuiet, 0.16, 1.0);\nroughnessFactor = mix(roughnessFactor, 0.95, dead);`)
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = coat.metal * (1.0 - dead);')
       .replace('#include <normal_fragment_maps>', `normal = bumpNormal(normal, -vViewPosition, vMapUv, (uN.xy * 2.0 - 1.0) * mix(1.0, ${F.calm.relief.toFixed(3)}, uQuiet));\nif (coat.tilt != vec2(0.0)) normal = bumpNormal(normal, -vViewPosition, coat.at, coat.tilt);`)
-      .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += (diffuseColor.rgb * ${F.hit.paint.toFixed(3)} + ${F.hit.white.toFixed(3)}) * vFlash + diffuseColor.rgb * mix(uFarLift.y, uFarLift.x, uM.r) * uFar;`)
+      .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += (diffuseColor.rgb * ${F.hit.paint.toFixed(3)} + ${F.hit.white.toFixed(3)}) * max(vFlash, 0.0) + diffuseColor.rgb * mix(uFarLift.y, uFarLift.x, uM.r) * uFar;`)
       .replace('#include <aomap_fragment>', /* glsl */ `
-        reflectedLight.indirectDiffuse *= uN.b;
-        reflectedLight.indirectSpecular *= uN.b * uN.b;
-        reflectedLight.directDiffuse *= mix(0.45, 1.0, uN.b);
+        float crease = mix(uN.b, 1.0, dead);
+        reflectedLight.indirectDiffuse *= crease;
+        reflectedLight.indirectSpecular *= crease * crease;
+        reflectedLight.directDiffuse *= mix(0.45, 1.0, crease);
         // darken surfaces that turn away from the camera, so bodies separate inside a crowd
         float facing = smoothstep(0.0, 0.5, abs(dot(normalize(vNormal), normalize(vViewPosition))));
-        float rim = mix(mix(uEdgeShade, uFarLift.z, uFar), 1.0, facing);
+        float rim = mix(mix(uEdgeShade, uFarLift.z, uFar), 1.0, max(facing, dead));
         reflectedLight.directDiffuse *= rim;
         reflectedLight.indirectDiffuse *= rim;`);
   };

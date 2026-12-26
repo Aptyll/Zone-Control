@@ -1085,6 +1085,8 @@ export const CONTROLS = {
    * camera rolls on for `coast` seconds and slows down over the last `fade`.
    */
   edge: { window: 14, fullscreen: 3, coast: 0.8, fade: 0.4 },
+  /** Where a match starts to look: from the player's first bunker this far toward the middle, across and up or down. Far enough that the board runs on behind the console, also at the bottom. */
+  first: [14, 15.5] as const,
   beyond: 0.2, // share of the view that may lie beyond the edge of the board
   askAfter: 60, // seconds on the match clock. From then on, leaving a match or starting over asks first
 };

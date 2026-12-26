@@ -614,9 +614,10 @@ export class ThreeView implements WorldView {
         this.decals.add(DECAL.Disc, x + S.shadow.offsetX * r, 0.03, y + S.shadow.offsetZ * r, r * S.shadow.scale, BLACK, S.shadow.alpha, 1, 0.45);
       }
       if (u.elite && !sensorOnly) {
-        // soldiers of an elite bunker stand on a thin bright ring
+        // soldiers of an elite bunker have a short bright arc at their feet
+        const E = S.elite;
         const rr = r + 0.12;
-        this.decals.add(DECAL.Ring, x, 0.045, y, rr, this.teamLight[u.owner], S.eliteRing, 1, Math.max(px, 0.07) / rr);
+        this.decals.add(DECAL.Ring, x, 0.045, y, rr, this.teamLight[u.owner], E.alpha, E.share, Math.max(1.5 * px, E.line) / rr, 0.5 - E.share / 2);
       }
       const mark = game.markOf(u);
       if (mark) {
