@@ -305,6 +305,7 @@ Garbage collection pauses are the most common cause of "it says 60 fps but feels
 - No temporary `{x, y}` objects or arrays for math. Use numbers, or write into a reused scratch object.
 - No per-frame string building (`"rgba(" + ...`), including for canvas styles. Precompute.
 - HUD: write to the DOM only when a value changes. Never rebuild `innerHTML` on a timer during a fight.
+- **No endless CSS animation during a match, not even out of sight.** `visibility: hidden` does not stop one. The 64 squares of the loading picture went on behind every match and cost 0.7 ms of style work a frame, as much as all the rest of the page (measured on 2026-12-26 in Chromium without a graphics card: 1.3 ms with them, 0.6 ms without). `controls-e2e speed` looks for such loops now.
 - three.js: reuse scratch `Vector3`, `Matrix4`, and `Color` objects; avoid `.clone()` in loops.
 - Load-time allocation is fine. Do it all before the match starts.
 
