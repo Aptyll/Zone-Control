@@ -56,6 +56,15 @@ describe('style files', () => {
     expect(own.filter((rule) => !/^cursor: (inherit|var\(--(pointer|pull), \w+\))$/.test(rule))).toEqual([]);
   });
 
+  // without screen shake every movement is over at once (`#hud.calm`). One that repeats without end needs a look that stands still, or it flickers on every frame
+  it('of the game have a still version of what moves without end', () => {
+    for (const f of files('src').filter((n) => !n.startsWith('src/landing/'))) {
+      const css = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+      const endless = [...css.matchAll(/([^{}]+)\{[^{}]*\binfinite\b/g)].flatMap((m) => m[1].split(',')).map((s) => s.trim().replace(/^#hud /, ''));
+      expect(endless.filter((s) => !css.includes(`#hud.calm ${s} {`)), f).toEqual([]);
+    }
+  });
+
   it('finds a class name that two files use', () => {
     expect(fights({ 'a.css': '.row { color: red; }', 'b.css': '.row b { color: blue; }' })).toEqual(['row: a.css, b.css']);
     expect(fights({ 'a.css': '.row:hover { color: red; }', 'b.css': '@container hud (width > 9px) { table.row { color: blue; } }' })).toEqual(['row: a.css, b.css']);

@@ -152,8 +152,8 @@ function words(ctx: CanvasRenderingContext2D, x: number, y: number, side: 1 | -1
   });
 }
 
-/** A plate for words: from x to `end`, around y. All its corners are cut, those at x by `tuck`: more, where they have to stay behind a badge. */
-function drawPlate(ctx: CanvasRenderingContext2D, x: number, end: number, y: number, tall: number, tuck = S.plate.cut): void {
+/** A plate for words: from x to `end`, around y. All its corners are cut, those at x by `tuck`: more, where they have to stay behind a badge. `glow` is a color on its face. */
+function drawPlate(ctx: CanvasRenderingContext2D, x: number, end: number, y: number, tall: number, tuck: number = S.plate.cut, glow = ''): void {
   const { cut, light, edge, edgeWidth, steel, steelWidth, drop } = S.plate;
   const way = Math.sign(end - x);
   const [top, bottom] = [y - tall / 2, y + tall / 2];
@@ -178,8 +178,11 @@ function drawPlate(ctx: CanvasRenderingContext2D, x: number, end: number, y: num
   const face = ctx.createLinearGradient(0, top, 0, bottom);
   face.addColorStop(0, S.plate.top);
   face.addColorStop(1, S.plate.bottom);
-  ctx.fillStyle = face;
-  ctx.fill(body);
+  for (const fill of [face, glow]) {
+    if (!fill) continue;
+    ctx.fillStyle = fill;
+    ctx.fill(body);
+  }
   ctx.clip(body);
   ctx.strokeStyle = light;
   ctx.lineWidth = 2;
@@ -187,12 +190,12 @@ function drawPlate(ctx: CanvasRenderingContext2D, x: number, end: number, y: num
   ctx.restore();
 }
 
-/** Words on a plate of their own, centered above this place. */
-export function label(ctx: CanvasRenderingContext2D, x: number, y: number, text: string, color: string): void {
+/** Words on a plate of their own, centered above this place. It can be lit in a color. */
+export function label(ctx: CanvasRenderingContext2D, x: number, y: number, text: string, color: string, glow = ''): void {
   const line: Words = [[text, color]];
   const half = widest(ctx, [line]) / 2 + S.plate.end;
   const tall = S.line + 2 * S.plate.over;
-  drawPlate(ctx, x - half, x + half, y - tall / 2, tall);
+  drawPlate(ctx, x - half, x + half, y - tall / 2, tall, S.plate.cut, glow);
   words(ctx, x - half + S.plate.end, y - tall / 2, 1, line);
 }
 

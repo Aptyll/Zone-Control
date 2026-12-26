@@ -8,6 +8,7 @@ import { PICTURES } from './pictures';
 import { ink } from '../render/palette';
 import { arrowChoice, markChoice } from '../ui/choice';
 import { icon } from '../ui/icons';
+import { afterMoving } from '../ui/parts';
 import { Steel } from '../ui/steel';
 import { ALL, SECTIONS, type AnySetting, type Section, type Setting } from './store';
 
@@ -173,6 +174,7 @@ export class SettingsScreen {
   open(section: Section = this.section): void {
     if (this.layer) return;
     this.section = section;
+    this.hud.querySelector('#settings')?.remove(); // still on its way out
     this.hooks.onOpen();
     this.back = document.activeElement as HTMLElement | null;
     const l = (this.layer = document.createElement('div'));
@@ -202,11 +204,13 @@ export class SettingsScreen {
   close(): void {
     if (!this.layer) return;
     this.clear();
-    this.layer.remove();
+    const { layer } = this;
     this.layer = null;
     this.steel = null;
     window.removeEventListener('keydown', this.onKey, true);
     for (const e of this.hud.children) (e as HTMLElement).inert = false;
+    layer.inert = true; // and it slides out (settings.css)
+    afterMoving(layer, () => layer.remove());
     this.hooks.onClose();
     if (this.back?.isConnected) this.back.blur();
   }

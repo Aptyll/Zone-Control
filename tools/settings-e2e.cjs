@@ -58,7 +58,7 @@ const gameUrl = require('./game-url.cjs');
   check('the own bunker stays in view beside the settings', room.bunker > room.drawer + 40, room);
   const cut = await page.evaluate(() => {
     const edge = document.querySelector('.set-card').getBoundingClientRect().right;
-    const seen = [...document.querySelectorAll('#hud > :not(#settings, #console), #hud > :not(#settings) *')].filter((e) => getComputedStyle(e).visibility === 'visible');
+    const seen = [...document.querySelectorAll('#hud > :not(#settings, #console, #match-menu), #hud > :not(#settings) *')].filter((e) => getComputedStyle(e).visibility === 'visible');
     return seen.filter((e) => { const r = e.getBoundingClientRect(); return r.left < edge - 1 && r.right > edge + 1; }).map((e) => e.id || e.className);
   });
   check('and nothing beside them is cut in half', !cut.length, cut);

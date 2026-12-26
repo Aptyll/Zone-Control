@@ -4,13 +4,17 @@
  */
 #settings { position: absolute; inset: 0; z-index: 30; isolation: isolate; animation: setIn 0.16s ease-out; }
 @keyframes setIn { from { opacity: 0; transform: translateX(-24px); } }
+/* closed, it goes back the way it came. Nothing reaches it any more */
+#settings[inert] { opacity: 0; transform: translateX(-24px); transition: opacity 0.16s ease-in, transform 0.16s ease-in; }
 /* in the main menu, below its top bar */
 #menu:not([hidden]) ~ #settings { top: var(--bar); }
-/* in a match: gone is what the drawer would cut through, and the news moves over */
-#hud:has(> #settings) > :is(#match-menu, #low, #tabs, #groups, #selpanel, #watch) { visibility: hidden; }
-#hud:has(> #settings) > #notices { left: 724px; right: 220px; }
-/* the match beside it steps back a little, less than behind the menu that led here, so that colors and sizes can still be judged */
-#menu[hidden] ~ #settings { background: rgba(5, 6, 9, 0.3); }
+/* in a match: what the drawer would cut through makes room for it, and the news moves over */
+#hud:has(> #settings:not([inert])) > :is([data-side='left'], #minimap-wrap, #mapbar, #low, #tabs, #groups, #selpanel, #watch, #replay-bar, #replay-table), #hud:has(> #settings:not([inert])) > #match-menu > * {
+  visibility: hidden; opacity: 0; transition: opacity var(--settle), visibility var(--settle);
+}
+#hud:has(> #settings:not([inert])) > #notices { left: 724px; right: 220px; }
+/* the menu that led here waits below, and its shade gets lighter, so that colors and sizes can be judged. One shade for both, or the match would light up in between */
+#hud:has(> #settings:not([inert])) > #match-menu { background: rgba(5, 6, 9, 0.3); }
 .set-card { position: absolute; left: 0; top: 0; bottom: 0; width: min(700px, 100cqw); display: flex; flex-direction: column; }
 
 /* its name and its pages in one line. The open page is one plate with what is below it */

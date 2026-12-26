@@ -75,7 +75,7 @@ const escape = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&l
 /**
  * The controls as a picture of the player's own keyboard and mouse, with their own hotkeys. Pressing a key lights it up
  * in the picture, and the keys that select something show what the others do then. It calls `drawn` whenever it has drawn
- * itself anew. Returns a function that ends it.
+ * itself anew. Returns a function that ends it. The picture stays where it is, because it may still be on its way out.
  */
 export function mountControls(host: HTMLElement, first: Selected = 'army', drawn = () => {}): () => void {
   let layer = first;
@@ -148,6 +148,5 @@ export function mountControls(host: HTMLElement, first: Selected = 'army', drawn
     window.removeEventListener('keydown', down, true);
     window.removeEventListener('keyup', up, true);
     for (const f of stops) f();
-    el.remove();
   };
 }

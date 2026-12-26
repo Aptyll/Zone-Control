@@ -1,7 +1,7 @@
 /* The groups above the selection panel (tabs.ts). Guide: docs/visuals/hud.md. */
 #tabs { position: absolute; z-index: 1; left: var(--block); bottom: var(--up); display: flex; }
 /* they rise and sink together with the panel (selection.css), and so does all that stands on them */
-:is(#tabs, #groups, #low) { transition: bottom var(--settle) var(--ease); }
+:is(#tabs, #groups, #low) { transition: bottom var(--settle) var(--ease), translate var(--settle) var(--ease), opacity var(--settle); }
 .tab { flex: none; display: flex; align-items: baseline; gap: 6px; width: var(--u); height: var(--tab); pointer-events: auto; text-align: left; white-space: nowrap; container: tab / inline-size; }
 .tab.slab { padding-left: 24px; color: #aeb8c2; --f1: #242a30; --f2: #1f242a; --f3: #1a1f23; --over1: #2e353c; --over2: #282e34; --over3: #22282d; }
 /* the only color on the face of a tab is red, also while it fades. It glows from above, or covers all of it (below) */

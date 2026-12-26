@@ -94,7 +94,8 @@ export class Tooltip {
   update(): void {
     const { of } = this;
     if (!of) return;
-    const there = of.getClientRects().length && getComputedStyle(of).visibility !== 'hidden';
+    // what is on its way out can still be seen, but there is nothing left to explain
+    const there = !of.closest('.hidden') && of.getClientRects().length && getComputedStyle(of).visibility !== 'hidden';
     const tip = (there && of.dataset.tip) || '';
     if (!tip) return this.hide();
     if (tip === this.shown) return;

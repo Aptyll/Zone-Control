@@ -85,6 +85,7 @@ The results can show twice in one match: when the player's team is out (`over: f
 - A tip in the first match says that Esc opens it.
 - **It is a part of the console**, in the same [steel](../visuals/hud.md#steel) and with the same signs, and so is what it opens. Until 2026-12-26 it was a flat gray box with thin line drawings, which looked like a window of another program in front of the match. What ends the match has a red sign in the question before it, and only there.
 - **It stands in the middle of what the console leaves free**, so it does not cut through the console. What can be on or off says which at its right edge.
+- **It goes as softly as it comes**, and so does what it opens. The match has the mouse and the keys back at once, while the menu can still be seen for a moment. Rules: [hud.md](../visuals/hud.md#motion).
 
 ## The end of a match
 

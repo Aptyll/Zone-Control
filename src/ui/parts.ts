@@ -7,6 +7,11 @@ export const text = (e: Element | null, value: string): void => {
   if (e && e.textContent !== value) e.textContent = value;
 };
 
+/** Runs `then` when the transitions that a change of style just started on `e` are over, or at once without any. */
+export const afterMoving = (e: Element, then: () => void): void => {
+  void Promise.allSettled(e.getAnimations().map((a) => a.finished)).then(then);
+};
+
 /** Which corners of a slab are cut, because its group ends there: some of "tl tr br bl". */
 export const cutCorners = (e: HTMLElement, corners: string): void => {
   if (e.dataset.cut !== corners) e.dataset.cut = corners;

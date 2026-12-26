@@ -2,17 +2,20 @@
  * What opens over a match on Esc (match.ts): the menu, its question before leaving, and the picture of the controls. Slabs in
  * a frame of steel, like the console of the match. Variables and slabs are in style.css. Guide: docs/design/menus.md.
  */
-#match-menu { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(5, 6, 9, 0.6); animation: fadeIn 0.12s; }
-#match-menu[hidden] { display: none; }
+#match-menu { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(5, 6, 9, 0.6); transition: background-color var(--settle), opacity var(--settle); }
+/* it goes as it comes, and the match has the mouse and the keys at once (match.ts) */
+#match-menu[hidden] { visibility: hidden; opacity: 0; transition: opacity var(--settle), visibility var(--settle); }
 /* online the match goes on, so it stays in view */
 #match-menu.live { background: rgba(5, 6, 9, 0.25); }
 #match-menu:not(.keys) :focus-visible { outline: none; }
 /* the controls take the whole screen, or they would cut through the console. Online the news stays, because the match goes on */
-#hud:has(> #match-menu > .controls):not(:has(> #settings)) > :not(#match-menu, #tooltip, #netbar) { visibility: hidden; }
-#hud:has(> #match-menu.live) > #notices { visibility: visible; }
+#hud:has(> #match-menu:not([hidden]) > .controls):not(:has(> #settings:not([inert]))) > :not(#match-menu, #settings, #tooltip, #netbar) {
+  visibility: hidden; opacity: 0; transition: opacity var(--settle), visibility var(--settle);
+}
+#hud:has(> #match-menu.live:not([hidden])) > #notices { visibility: visible; opacity: 1; }
 
 /* its parts, with a bar of steel between them. Around them is room for the shadow of the steel */
-.match-card { --air: 24px; position: relative; isolation: isolate; display: grid; gap: var(--rim); width: calc(340px + 2 * var(--air)); padding: var(--air); }
+.match-card { --air: 24px; transition: opacity var(--settle); animation: settleIn 0.12s ease-out; position: relative; isolation: isolate; display: grid; gap: var(--rim); width: calc(340px + 2 * var(--air)); padding: var(--air); }
 .match-card header { padding: 12px 18px 13px; }
 .match-card h2 { margin: 0; font: 700 24px/28px var(--font); color: #fff; }
 .match-card header p { display: flex; justify-content: space-between; margin: 0; font: 500 16px/20px var(--font); color: #929ca9; }

@@ -81,6 +81,8 @@ export class Hud {
   private prompt!: OrderPrompt;
   /** The player did something that changes the console: redraw it in this frame, not at the next tenth of a second. */
   private stale = false;
+  /** Everything looks at the match again in the next frame. */
+  private due = false;
   private shownMinerals = 0;
   private purse!: Counter;
   /** How much of the window the console covers, in pixels from below. */
@@ -171,6 +173,7 @@ export class Hud {
       onClose: () => {
         this.menu.aside(false);
         this.match.refresh();
+        this.redraw(); // the left side of the console is back
       },
     }, customRows(this.g));
     onKeysChange(() => {
@@ -338,13 +341,18 @@ export class Hud {
   onFall(): void {
     this.upgradesOpen = false;
     this.g.input.setMode({ kind: 'normal' });
-    this.team.update();
+    this.onCommand();
+  }
+
+  /** The player commands other armies than before, or none. All parts of the console change in the same frame, or they would stand on top of each other for a moment. */
+  onCommand(): void {
+    this.due = true;
   }
 
   /** The results: when the match ends, when the player's whole team is out, or whenever a player without bunkers asks for them. */
   showEnd(winner: number, asked = false): void {
-    this.match.close();
     this.settings.close();
+    this.match.close();
     this.g.intro?.cut();
     this.end.show(winner, asked);
   }
@@ -685,9 +693,10 @@ export class Hud {
     if (!this.g.paused) this.selection.frame(dt);
     this.purse.frame(dt);
     this.acc += dt;
-    if (this.acc >= 0.1) {
+    if (this.acc >= 0.1 || this.due) {
       this.follow(this.acc);
       this.acc = 0;
+      this.due = false;
     } else if (this.stale || this.g.world.players[this.g.focus].minerals < this.shownMinerals) this.renderConsole(); // minerals only fall when something was bought, which online happens a moment after the click
     for (const s of this.steel) s.frame();
     this.match.frame();

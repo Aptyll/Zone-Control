@@ -115,7 +115,7 @@ export class Camp implements Stage {
   private aim(dt: number, mouse: [number, number]): void {
     const { cam, pull, free } = this;
     const k = 1 - Math.exp(-dt / FOLLOW.seconds);
-    const el = document.querySelector('.set-card') ?? document.querySelector('.scene-part') ?? document.querySelector('.home-main');
+    const el = document.querySelector('#settings:not([inert]) .set-card') ?? document.querySelector('.scene-part') ?? document.querySelector('.home-main');
     const box = el?.getBoundingClientRect();
     if (box?.width) {
       const apart = el!.classList.contains('scene-part');

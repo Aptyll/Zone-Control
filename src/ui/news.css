@@ -58,7 +58,7 @@
 #groups.any ~ #low { bottom: calc(var(--shelf) + var(--ledge)); }
 @keyframes wordsIn { from { transform: translateY(6px); opacity: 0; } }
 /* an answer, and why a spot is a bad one: plain words on the battlefield, like the scores. A soft shade behind them, because the circle of a nuke may run through */
-.reply { margin: 0; padding: 4px 40px 8px; background: radial-gradient(closest-side, rgba(6, 8, 11, 0.62) 55%, transparent); font: 700 20px/24px var(--font); text-align: center; text-wrap: balance; color: #eef2f6; text-shadow: var(--legible); transition: opacity 0.4s; animation: wordsIn 0.16s var(--ease); }
+.reply { margin: 0; padding: 4px 40px 13px; background: radial-gradient(closest-side, rgba(6, 8, 11, 0.62) 55%, transparent); font: 700 20px/24px var(--font); text-align: center; text-wrap: balance; color: #eef2f6; text-shadow: var(--legible); transition: opacity 0.4s; animation: wordsIn 0.16s var(--ease); }
 .reply.warn { color: #f0ce84; }
 .reply.fade { opacity: 0; }
 .reply p { margin: 0; }

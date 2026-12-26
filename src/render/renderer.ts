@@ -1,6 +1,7 @@
 import {
   CRYSTALS, MAP, NUKE, RING_NAMES, RING_SPAWN, SIM_HZ, ST, STRUCT_STATS, TILE, UNIT_STATS, type StructType,
 } from '../config';
+import { screenShake } from '../settings/list';
 import { uiScale } from '../settings/uiScale';
 import { World } from '../sim/world';
 import { label } from '../team/draw';
@@ -618,7 +619,7 @@ export class Renderer {
       if (says) {
         const look = (STRUCT_STATS[type].look ?? STRUCT_STATS[type].size) / 2;
         const up = (look + FEEDBACK.buildingGap) * game.cam.ky + game.view.roofRise({ type, look });
-        this.label(game, x, y, up, says, ok ? FEEDBACK.placing.text : FEEDBACK.placing.no);
+        this.label(game, x, y, up, says, ok ? FEEDBACK.placing.text : FEEDBACK.placing.no, ok ? Infinity : game.effects.refused);
       }
     } else if (mode.kind === 'nuke') {
       if (game.input.overBoard) drawCross(ctx, cam, mx, my);
@@ -641,13 +642,16 @@ export class Renderer {
     for (const r of reaches(game)) drawReach(ctx, cam, r);
   }
 
-  /** Words over a place on the board, upright although the board may be tilted. `up` is their distance to it, in world units on the screen. */
-  private label(game: Game, x: number, y: number, up: number, text: string, color: string): void {
+  /** Words over a place on the board, upright although the board may be tilted. `up` is their distance to it, in world units on the screen, and `refused` how long ago a click was. */
+  private label(game: Game, x: number, y: number, up: number, text: string, color: string, refused = Infinity): void {
     const { cam } = game;
+    const { gap, refused: no } = FEEDBACK.placing;
     const u = uiScale();
+    const left = Math.max(0, 1 - refused / no.seconds);
+    const aside = screenShake.value ? -no.by * left * Math.sin((1 - left) * 4 * Math.PI) : 0;
     this.ctx.save();
     this.ctx.scale(u, u / cam.ky);
-    label(this.ctx, cam.sx(x) / u, (cam.sy(y) - up * cam.zoom) / u - FEEDBACK.placing.gap, text, color);
+    label(this.ctx, cam.sx(x) / u + aside, (cam.sy(y) - up * cam.zoom) / u - gap, text, color, left ? rgba(no.red, no.strength * left) : '');
     this.ctx.restore();
   }
 

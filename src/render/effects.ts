@@ -35,6 +35,8 @@ export class Effects {
   shots: QuickShot[] = [];
   markers: Marker[] = [];
   flourishes: Flourish[] = [];
+  /** Seconds since a click on a spot where the building at the mouse cannot stand. */
+  refused = Infinity;
   shake = 0;
 
   particle(x: number, y: number, vx: number, vy: number, life: number, size: number, color: string): void {
@@ -96,6 +98,7 @@ export class Effects {
   }
 
   update(dt: number): void {
+    this.refused += dt;
     let w = 0;
     for (let i = 0; i < this.n; i++) {
       const l = this.life[i] - dt;
