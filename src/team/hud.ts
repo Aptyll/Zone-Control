@@ -2,6 +2,7 @@ import './team.css';
 import { TRADE } from '../config';
 import type { Game } from '../game';
 import { underFire } from '../input/groups';
+import { shortName } from '../match/names';
 import { ALT } from '../settings/keys';
 import { TEAM_INK as TEAM } from '../render/palette';
 import type { SignalKind } from '../sim/entities';
@@ -85,7 +86,7 @@ export class TeamHud {
     const [partner] = this.signals.hidden ? [] : g.world.partners(g.human);
     this.to.hidden = !partner;
     if (partner) {
-      text(this.to.firstElementChild, g.playerName(partner.id));
+      text(this.to.firstElementChild, shortName(g.playerName(partner.id)));
       this.to.style.setProperty('--c', TEAM[partner.id]);
     }
     for (const b of this.signals.children) b.classList.toggle('on', mode.kind === 'signal' && mode.signal === (b as HTMLElement).dataset.signal);

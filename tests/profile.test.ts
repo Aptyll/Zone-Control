@@ -161,6 +161,14 @@ describe('profile', () => {
     expect(p.playerName()).toBe(nick);
   });
 
+  it('keeps a nickname whose words are no longer given out', async () => {
+    data['zc-profile'] = '{"since":1700000000000,"name":"","nickname":"Silver Falcon"}';
+    const p = await load();
+    expect(p.playerName()).toBe('Silver Falcon');
+    p.rename('Sam');
+    expect((await load()).nickname()).toBe('Silver Falcon');
+  });
+
   it('always rolls another nickname', async () => {
     const p = await load();
     for (let i = 0; i < 40; i++) {

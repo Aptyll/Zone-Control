@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { FAIR_PLAY, MODES, QUEUE, RATING } from '../src/config';
 import { readCard, signCard, type PlayerCard } from '../src/match/card';
+import { cleanChat } from '../src/match/chat';
 import { nextLeavePoints, rateMatch, seatControl, walkedOut } from '../src/match/fairplay';
-import { isListedName, randomName } from '../src/match/names';
+import { isListedName, randomName, shortName } from '../src/match/names';
 import { findSeats, formTeams, planMatches, type OpenMatch, type MatchPlan, type Party, type QueuePlayer } from '../src/match/queue';
 import { aiRating, nearestLevel, placesFrom, rate, startRating, winChances } from '../src/match/rating';
+import { cleanName } from '../src/net/protocol';
 import { Rng } from '../src/sim/rng';
 
 const rng = new Rng(7);
@@ -212,6 +214,25 @@ describe('fair play', () => {
   it('makes names from the lists only', () => {
     for (let i = 0; i < 50; i++) expect(isListedName(randomName(random))).toBe(true);
     expect(isListedName('Lucky Loser')).toBe(false);
+  });
+
+  it('shortens its own names, but none that somebody typed', () => {
+    expect(['Electric Voyager', 'Silver Falcon', 'Sam', 'Mad Max', 'Aqua'].map(shortName)).toEqual(['Voyager', 'Falcon', 'Sam', 'Mad Max', 'Aqua']);
+  });
+
+  it('makes no name that is cut off or an insult, and none with an animal, but whoever has one keeps it', () => {
+    const every = new Set<string>();
+    for (let a = 0; a < 100; a++) {
+      for (let b = 0; b < 100; b++) {
+        const rolls = [a / 100, b / 100];
+        every.add(randomName(() => rolls.shift()!));
+      }
+    }
+    expect([...every].filter((name) => cleanName(name) !== name || cleanChat(name) !== name)).toEqual([]);
+    for (const old of ['Silver Falcon', 'Calm Otter', 'Amber Pilot']) {
+      expect(every.has(old)).toBe(false);
+      expect(isListedName(old)).toBe(true);
+    }
   });
 });
 

@@ -67,6 +67,6 @@ const matches = Array.from({ length: arg('matches', 30) }, (_, i): MatchRecord =
   return { ...record, id, at: then, ...(i % 9 === 4 ? { result: 'left', place: 0 } : {}) };
 });
 store['zc-matches'] = JSON.stringify(matches);
-store['zc-profile'] = JSON.stringify({ since: at, name: 'Sam', nickname: 'Calm Otter' });
+store['zc-profile'] = JSON.stringify({ since: at, name: 'Sam', nickname: 'Calm Pilot' });
 store['zc-difficulty'] = 'normal';
 process.stdout.write(JSON.stringify(store));
