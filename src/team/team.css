@@ -69,10 +69,16 @@
 .team-card :is(th, td):not(:first-child) { min-width: 44px; padding-left: 14px; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* the player's own bunkers are gone: nothing is left to command, so what a partner still needs stands in the middle, where the tabs were. Above it, one upon the other: who is looked at, and help with a signal */
-#hud.watching :is(#tabs, #groups, #resources) { display: none; }
-#watch { position: absolute; left: var(--beside); right: var(--beside); bottom: 0; width: max-content; margin: 0 auto; animation: fromBelow var(--arrive) var(--ease); }
-#watch:not(.hidden) ~ :is(#selpanel, #low) { --plinth: calc(var(--tab) + 40px); bottom: var(--plinth); }
+#watch { position: absolute; z-index: 1; left: var(--beside); right: var(--beside); bottom: 0; width: max-content; margin: 0 auto; transition: translate var(--arrive) var(--ease), opacity var(--settle); }
+/* the two trade places: one sinks behind the edge of the screen while the other one comes up from there, both ways */
+#watch.hidden { display: block !important; visibility: hidden; translate: 0 calc(100% + var(--rim)); transition: translate var(--settle) var(--ease), visibility var(--settle); }
+#hud.watching > :is(#tabs, #groups) { visibility: hidden; translate: 0 calc(var(--shelf) + var(--rim)); transition: bottom var(--settle) var(--ease), translate var(--settle) var(--ease), visibility var(--settle); }
+#hud.watching > #selpanel.hidden { translate: 0 calc(100% + var(--tab) + var(--rim)); }
+#hud.watching > #resources { visibility: hidden; opacity: 0; transition: opacity var(--settle), visibility var(--settle); }
+#watch:not(.hidden) ~ :is(#selpanel, #low) { --plinth: calc(var(--tab) + 40px); }
 #watch.alone:not(.hidden) ~ :is(#selpanel, #low) { --plinth: 40px; }
+#watch:not(.hidden) ~ #selpanel:not(.hidden) { translate: 0 calc(-1 * var(--plinth)); }
+#watch:not(.hidden) ~ #low { bottom: var(--plinth); }
 #watch:not(.hidden) ~ #selpanel:not(.hidden) ~ #low { bottom: calc(var(--plinth) + var(--panel)); }
 @keyframes fromBelow { from { translate: 0 100%; } }
 #watch p { box-sizing: border-box; height: var(--tab); display: flex; align-items: baseline; justify-content: center; gap: 12px; margin: 0; padding: 10px 20px 0; font: 500 16px/24px var(--font); white-space: nowrap; }
@@ -84,7 +90,7 @@
 .watch-do > .words[data-watch='command']:hover { --f1: var(--you-ink); --f2: var(--you-ink); --f3: var(--you-ink); }
 .watch-do .icon { width: 22px; height: 22px; }
 /* nobody fights on: one line and the way out */
-#watch.alone { display: flex; }
+#watch.alone { display: flex !important; }
 #watch.alone p { height: 40px; padding-top: 8px; }
 #watch.alone :is(p span, button:not([data-watch='leave'])) { display: none; }
 /* as with the tabs: beside the minimap where the middle has no room */

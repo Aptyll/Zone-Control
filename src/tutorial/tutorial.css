@@ -73,6 +73,9 @@ body.tut-active #scoreboard { display: none; }
 #hud .slab.tut-glow { --edge-rest: 1; --edge-run: none; --ring: #dee6f0; --mood: #dee6f0; --wash: linear-gradient(color-mix(in srgb, #dee6f0 var(--lit), transparent) 0 0); animation: tutLit 0.9s ease-in-out infinite alternate; }
 @keyframes tutLit { from { --lit: 0%; } to { --lit: 24%; } }
 .tut-glow:not(.slab) { animation: tipGlow 1s ease-in-out infinite alternate; }
+/* with "Screen shake" off nothing comes and goes, so the light stays on */
+#hud.calm .slab.tut-glow { --lit: 16%; }
+#hud.calm .tut-glow:not(.slab) { background: #dee6f02b; box-shadow: 0 0 0 6px #dee6f02b; }
 
 /* The last card. It stands where a match has its results, and most of it is styled there (menu/end.css). */
 .tut-recap { --row: 26px; }

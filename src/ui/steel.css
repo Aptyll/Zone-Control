@@ -1,4 +1,4 @@
 /* the steel around the parts of a panel (steel.ts), below all of them, and what takes the clicks on it */
-.steelwork { position: absolute; left: 0; bottom: 0; z-index: -1; }
+.steelwork { position: absolute; left: 0; bottom: 0; z-index: -1; transition: opacity var(--settle); }
 .steelwork[data-side='right'] { left: auto; right: 0; }
 :is(#hud, div) > .steelwork:not(.solid) { pointer-events: none; }

@@ -58,8 +58,11 @@ export const FEEDBACK = {
   } satisfies Record<string, unknown>,
   /** A marked square, like the tile on which nothing can be built now: its line, and the shade inside it, like a reach. That tile's line is `inset` from its edge. */
   square: { inset: 1, line: 0.09, minPx: 1.4, alpha: 0.55, band: 4, shade: 0.12 },
-  /** What stands over a building that is being placed: the colors of the words, and their distance to the roof in HUD pixels. */
-  placing: { text: '#ffffff', no: '#ff9c9c', kept: '#c6cfda', gap: 8 },
+  /**
+   * What stands over a building that is being placed: the colors of the words, and their distance to the roof in HUD pixels. A
+   * click where it cannot stand lights the plate red and shakes it, like an order that was refused (`flashBad` in style.css): this many pixels at first.
+   */
+  placing: { text: '#ffffff', no: '#ff9c9c', kept: '#c6cfda', gap: 8, refused: { seconds: 0.36, by: 3.5, red: '#d63e36', strength: 0.5 } },
   upgrade: { seconds: 1.1, chevrons: 3, rise: 2.3, width: 3.4, minPx: 14, /** Upgrades can be bought many times a second; a bunker shows one at a time. */ everySeconds: 1.5 },
 };
 

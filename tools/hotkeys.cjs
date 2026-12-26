@@ -20,7 +20,7 @@ const gameUrl = require('./game-url.cjs');
   const st = () => page.evaluate(() => { const g = window.game; return {
     sel: g.selection.size, selS: g.selStructs.size, builderSel: g.selectionHasBuilder(), mode: g.input.mode.kind, upg: !!g.hud.upgradesOpen,
     paused: g.paused, muted: g.audio.muted, camX: +g.cam.x.toFixed(2), camY: +g.cam.y.toFixed(2), minerals: g.world.players[0].minerals,
-    help: !!document.querySelector('.match-card.controls'), weapons: g.world.players[0].level('weapons'), armor: g.world.players[0].level('armor'), auto: g.world.players[0].autoBuy.has('armor'),
+    help: !!document.querySelector('#match-menu:not([hidden]) > .controls'), weapons: g.world.players[0].level('weapons'), armor: g.world.players[0].level('armor'), auto: g.world.players[0].autoBuy.has('armor'),
     nukes: g.world.players[0].nukes, view: g.hud.card.view(), tick: g.world.tick, builders: g.world.units.filter((u) => u.alive && u.owner === 0 && u.type === 5).length }; });
   const results = [];
   const check = (name, ok, s) => results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : ' ' + JSON.stringify(s)}`);

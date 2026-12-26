@@ -724,6 +724,7 @@ export class Game {
           this.hud?.notice(players[ev.player].isAI ? now : `${name} left. ${now}`, 'big', { face: aboutPlayer(this, ev.player) });
           this.audio?.command();
           if (!players[me].alive) this.selectArmy(); // it is the only one now, and this shows it
+          this.hud?.onCommand();
         } else this.hud?.notice(`${name}'s army has its own commander again`, 'good', { face: aboutPlayer(this, ev.player) });
         break;
       }
@@ -1397,11 +1398,12 @@ export class Game {
 
   commandBuild(struct: StructType, mx: number, my: number, queue = false): boolean {
     const w = this.world;
-    const { x, y, builder } = this.placement(struct, mx, my, queue);
+    const { x, y, builder, err: why } = this.placement(struct, mx, my, queue);
     if (!builder) return false;
     // online the answer takes a moment, so say at once when it cannot work
-    const err = this.online ? w.buildError(builder.owner, builder.id, struct, x, y, queue) : '';
-    if (err) this.hud?.answer(err);
+    const err = w.buildError(builder.owner, builder.id, struct, x, y, queue);
+    if (err && err === why) this.effects.refused = 0; // it stands at the mouse already
+    else if (err) this.hud?.answer(err);
     const hint = queue ? '' : this.dropped([builder.id], w.plannedBy(builder).length > 0);
     const ok = !err && this.act({ t: 'build', player: this.human, builder: builder.id, struct, x, y, queue });
     if (ok) {

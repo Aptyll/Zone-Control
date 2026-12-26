@@ -104,9 +104,9 @@ const gameUrl = require('./game-url.cjs');
   await esc(); await page.keyboard.press('Enter');
   check('and so does Enter', !(await st()).paused && await view() === '');
   await esc(); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
-  check('the arrow keys reach the settings', await page.isVisible('#settings'));
+  check('the arrow keys reach the settings', await page.isVisible('#settings:not([inert])'));
   await esc();
-  check('which lead back to the menu', await view() === 'menu' && !(await page.isVisible('#settings')));
+  check('which lead back to the menu', await view() === 'menu' && !(await page.isVisible('#settings:not([inert])')));
   await page.click('[data-do="controls"]');
   const caps = (kind) => page.$$eval(`.kb-cap.${kind}`, (l) => l.map((e) => e.textContent).join(' '));
   check('the controls open from the menu', await view() === 'controls' && await inView('[data-do="back"]'));
@@ -156,20 +156,20 @@ const gameUrl = require('./game-url.cjs');
   await shot('5-learn');
   await page.click('#menu-settings');
   await page.keyboard.press('Escape');
-  check('Esc closes the settings first', (await st()).page === 'learn' && !(await page.isVisible('#settings')));
+  check('Esc closes the settings first', (await st()).page === 'learn' && !(await page.isVisible('#settings:not([inert])')));
   await page.click('#menu-settings');
   check('the settings leave the top bar and the scene in view', await page.isVisible('nav [data-page="home"]') && !(await page.isVisible('.page-learn')));
   await page.click('#menu-settings');
-  check('their button closes them too', !(await page.isVisible('#settings')) && await page.isVisible('.page-learn'));
+  check('their button closes them too', !(await page.isVisible('#settings:not([inert])')) && await page.isVisible('.page-learn'));
   await page.click('#menu-settings');
   await page.click('nav [data-page="learn"]');
-  check('and so does a tab', !(await page.isVisible('#settings')) && await page.isVisible('.page-learn'));
+  check('and so does a tab', !(await page.isVisible('#settings:not([inert])')) && await page.isVisible('.page-learn'));
   await page.keyboard.press('Escape');
   check('then returns to the first page', (await st()).page === 'home');
   await page.keyboard.press('Escape');
-  check('where Esc opens the settings', await page.isVisible('#settings'));
+  check('where Esc opens the settings', await page.isVisible('#settings:not([inert])'));
   await page.keyboard.press('Escape');
-  check('and closes them', (await st()).page === 'home' && !(await page.isVisible('#settings')));
+  check('and closes them', (await st()).page === 'home' && !(await page.isVisible('#settings:not([inert])')));
 
   // a page and an end screen part from another module
   await page.evaluate(async () => {

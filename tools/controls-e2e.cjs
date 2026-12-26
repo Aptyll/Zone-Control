@@ -266,8 +266,8 @@ const PARTS = {
     const on = await page.evaluate(() => { const { x, y } = window.home; return window.at(x, y); });
     await page.evaluate(() => { window.game.speed = 1; });
     await page.mouse.move(...on); await page.waitForTimeout(40); await page.mouse.click(...on); await page.waitForTimeout(120);
-    const no = await page.evaluate(() => { const g = window.game; return { mode: g.input.mode.kind, err: g.placement(0, ...g.input.mouseWorld()).err, told: document.getElementById('answer').textContent }; });
-    check('on another building it stays red, and a click says why', no.mode === 'build' && /another building/.test(no.err) && no.told.length > 5, no);
+    const no = await page.evaluate(() => { const g = window.game; return { mode: g.input.mode.kind, err: g.placement(0, ...g.input.mouseWorld()).err, ago: g.effects.refused, told: document.getElementById('answer').textContent }; });
+    check('on another building it stays red and says why, and a click there shakes those words and does not say them again', no.mode === 'build' && /another building/.test(no.err) && no.ago < 0.5 && !no.told, no);
     // how red the picture is, pixel by pixel, in a small square around the mouse
     const red = async () => {
       const png = await page.screenshot({ clip: { x: on[0] - 20, y: on[1] - 20, width: 40, height: 40 } });

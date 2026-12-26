@@ -7,7 +7,7 @@
   --letters: 16px; --pic: 52px; --name: 49px; --price: 66px; --big: 64px; --alone: 61px;
 }
 /* it comes up from the edge of the screen and goes back there, together with the unit display */
-#cmdcard { transition: translate var(--settle) var(--ease); }
+#cmdcard { transition: translate var(--settle) var(--ease), opacity var(--settle); }
 #cmdcard[data-view='none'] { visibility: hidden; translate: 0 100%; transition: translate var(--settle) var(--ease), visibility var(--settle); }
 #hud.slim > #cmdcard { --letters: 14px; --pic: 46px; --name: 44px; --price: 58px; --big: 56px; --alone: 54px; }
 .cmd-grid { position: relative; display: grid; grid-template-columns: repeat(5, var(--cell)); }

@@ -7,7 +7,7 @@ import { uiScale } from '../settings/uiScale';
 import { startTutorial, tutorialRuns } from '../tutorial';
 import { escapeHtml, fmtTime } from '../ui/format';
 import type { SteelName } from '../ui/icons';
-import { text } from '../ui/parts';
+import { afterMoving, text } from '../ui/parts';
 import { Steel } from '../ui/steel';
 import { LEVEL_TEXT, MODE_TEXT } from './home';
 import { mountControls, type Selected } from './controls';
@@ -30,7 +30,7 @@ export class MatchMenu {
 
   constructor(private readonly game: Game, hud: HTMLElement, private readonly showTipsAgain: () => void) {
     this.el.id = 'match-menu';
-    this.el.hidden = true;
+    this.el.hidden = this.el.inert = true;
     this.el.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-do]');
       if (b?.getAttribute('aria-disabled') === 'true') return;
@@ -59,8 +59,10 @@ export class MatchMenu {
     this.view = null;
     this.steel = null;
     this.stop();
-    this.el.hidden = true;
-    this.el.replaceChildren();
+    // it can still be seen for a moment (match.css), but no click and no key reaches it any more
+    this.el.hidden = this.el.inert = true;
+    afterMoving(this.el, () => this.isOpen || this.el.replaceChildren());
+    this.game.hud?.redraw();
   }
 
   /** The list of controls, from anywhere in a match. Closes it when it is open. */
@@ -123,14 +125,18 @@ export class MatchMenu {
     this.stop();
     this.stop = () => {};
     this.el.classList.toggle('live', !!game.online);
-    this.el.hidden = false;
-    this.el.innerHTML = `<div class="match-card ${view}" role="dialog" aria-modal="true" aria-label="Menu">${this.body(view)}</div>`;
-    game.hud!.fillIcons(this.el);
+    this.el.hidden = this.el.inert = false;
+    // when only its words changed, the card stays, so nothing comes in again
+    if (!again) this.el.innerHTML = `<div class="match-card ${view}" role="dialog" aria-modal="true" aria-label="Menu"></div>`;
+    const card = this.el.firstElementChild as HTMLElement;
+    card.innerHTML = this.body(view);
+    game.hud!.fillIcons(card);
     this.update();
     if (view === 'controls') this.stop = mountControls(this.el.querySelector('.match-keys')!, this.selected(), () => this.steel?.look());
     this.place();
-    this.steel = new Steel(this.el.firstElementChild as HTMLElement, 'middle', '.slab:not(.kb-cap)', 0);
+    this.steel = new Steel(card, 'middle', '.slab:not(.kb-cap)', 0);
     (this.el.querySelector<HTMLElement>(`[data-do="${at}"]`) ?? this.el.querySelector<HTMLElement>('[data-do="back"]'))?.focus({ preventScroll: true });
+    game.hud!.redraw(); // the console comes back after the controls
   }
 
   /** In the middle of what the console leaves free, if there is room, and on whole pixels of the screen, or its lines are blurred. */
