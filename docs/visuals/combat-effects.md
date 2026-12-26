@@ -27,7 +27,7 @@ Most guns hit the moment they fire, like the original. Only a Brute's round and 
 ## Keeping the floor quiet
 
 - Small smudges: one per patch of floor (`FX.scuff.cell`). A new hit renews it, so long fights cannot turn the floor black. Gone after 24 s.
-- Casings: at most 900. They shrink away after 32 s and are not drawn when zoomed far out.
+- Casings: at most 400, gray. They are gone after 7 s, because brass that stayed for half a minute made every battlefield look littered. They are not drawn when zoomed far out.
 - Nuke burn: 80 s, fading over the last 30.
 - Nuke smoke (`FX.nuke.smoke`): thin after about a second and a half, gone after two, so players see what survived. Check it with the `nukeview` scene: Howitzers stay in the middle and fresh soldiers walk in.
 

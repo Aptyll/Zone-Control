@@ -63,7 +63,7 @@ The hall has one large warm lamp high on the left, a little behind the board, an
 
 - **The lamp must not go further behind the board.** The camera looks at the fronts of bunkers and units; with the lamp at `z = -0.5` they went black and armies got darker than the floor. The cool strip on the player's side (`room.rimFrom`) is there to light the fronts.
 - **The floor is a slab per tile, not a drawing.** The edge of a tile is bright on the left and top and dark on the right and bottom. Lines and symbols are cut in, with a thin shadow in the cut. Each plate is brushed, a quarter turn from its neighbour, and mirrors the lamps a little differently, so tiles differ without a loud color.
-- **Bright in the middle, darker toward the corners** (`floor.pool`), the same for all four corners, so no player has a darker home.
+- **A little brighter in the middle than in the corners** (`floor.pool`; the corners were much darker until 2026-12-26, which left the first minutes of every match in the dark), the same for all four corners, so no player has a darker home.
 - **Neutral slate, not blue.** A bluer floor looked good empty, but took contrast from the blue teams.
 - **The contact shade is small.** The real shadow does the work. On low quality there is no real shadow and the shade alone has to hold a unit to the floor, so do not remove it.
 - **The collection studio has its own light** (`STUDIO.light`), because its low camera would look into the dark side.

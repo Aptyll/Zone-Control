@@ -87,7 +87,7 @@ Measure it with `node tools/motion-check.cjs <url>`. On 2026-12-25 it took a fig
 ## Hurt and dead
 
 - A hit brightens the armor's own colors (`FORGE_UNITS.hit.paint`). White laid on top (`white`) hides the shapes and looks like chalk, so keep it near zero.
-- The dead turn to charcoal within 0.4 seconds (`FORGE_UNITS.corpse`). With more color left, a field of dead read as a live army, and yellow turned brown.
+- The dead turn to a cool gray within 0.4 seconds and are pressed toward the floor (`FORGE_UNITS.corpse`: `tint`, `flat`). The gray leans to blue because the warm lamp turns a neutral one into rust. With more color left, a field of dead read as a live army, and yellow turned brown.
 - At play zoom a Howitzer has a dimmed hull and a turret in the team color (`FORGE_UNITS.calm.howitzer`), so a row of them does not merge. From above, the turret is three broad plain plates and a hood over the shell drum, with nothing small on them. Keep it so: it is what makes a row of Howitzers countable.
 
 ## Team colors of the standard units

@@ -691,10 +691,11 @@ export class ForgeUnits {
       const dark = 1 - (1 - c.darken) * fallen;
       const col = team[b.owner];
       const grey = (col[0] + col[1] + col[2]) / 3;
-      for (let k = 0; k < 3; k++) this.bodyColor[k] = col[k] + (grey - col[k]) * c.fade * fallen;
+      for (let k = 0; k < 3; k++) this.bodyColor[k] = col[k] + (grey * c.tint[k] - col[k]) * c.fade * fallen;
       q.idle = this.frame(clips.death, t, fps);
       q.tumble = turn * TAU;
       q.axis = b.axis;
+      q.squash = c.flat * (b.flight ? Math.max(0, Math.min(1, (b.age - b.flight) / c.quick)) : fallen);
       this.put(b.type, this.wardrobe.skin(b.owner, b.type), b.x, b.h - c.depth * sink * sink, b.y, this.size(b.type), b.yaw, q, this.bodyColor, dark);
     }
     this.corpses.length = keep;

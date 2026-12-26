@@ -40,7 +40,7 @@ export const ARENA = {
      */
     sheen: { every: 62, tilt: 13, power: 0.009, color: '#dfe9ff', inlay: 1.9 },
     /** The hall is lit from above its middle: brightness there and far out at the corners. `reach` is where it has mostly faded. */
-    pool: { middle: 1.2, edge: 0.7, reach: 78 },
+    pool: { middle: 1.2, edge: 1.14, reach: 78 },
     /** The thin dark frame around the board. */
     border: '#0b1017',
     borderWidth: 3.2,
