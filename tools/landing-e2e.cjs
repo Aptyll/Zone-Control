@@ -192,12 +192,12 @@ const SIZES = { phone: [390, 844], tablet: [820, 1180], 'small laptop': [1280, 6
       const { page, close } = await visitor();
       await page.route(/\.mp4/, (route) => route.abort());
       await page.goto(base);
-      for (const id of ['#match', '#nuke']) {
-        await page.evaluate((s) => document.querySelector(s).scrollIntoView({ behavior: 'instant' }), id);
-        await page.waitForTimeout(800);
-      }
-      check('a browser that plays none of the films: every step is told, and the nuke offers the game',
-        await page.evaluate(() => [...document.querySelectorAll('#match li span')].every((e) => e.offsetParent) && !document.querySelector('.launch').offsetParent && !!document.querySelector('#nuke .play.for-new').offsetParent));
+      const show = (id) => page.evaluate((s) => document.querySelector(s).scrollIntoView({ behavior: 'instant' }), id);
+      await show('#match');
+      const told = await game(page, () => [...document.querySelectorAll('#match li span')].every((e) => e.offsetParent));
+      await show('#nuke');
+      const offered = await game(page, () => !document.querySelector('.launch').offsetParent && !!document.querySelector('#nuke .play.for-new').offsetParent);
+      check('a browser that plays none of the films: every step is told, and the nuke offers the game', told && offered, JSON.stringify({ told, offered }));
       await close();
     })(),
 
