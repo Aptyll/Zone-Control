@@ -1,5 +1,8 @@
 import type { Camera } from './camera';
 
+/** How a circle looks that shows a reach: a `line`, never thinner than `minPx`, and inside it a `band` that is `shade` strong at the line and fades toward the middle. `ticks` is how long four marks are that point inward. All in world units. */
+export interface ReachLook { line: number; minPx: number; alpha: number; band?: number; shade?: number; dashed?: boolean; ticks?: number }
+
 /** Look of everything that answers the player: selection, orders and finished upgrades. Shared by both renderers. */
 export const FEEDBACK = {
   /** Selection and friendly orders. A calm green, away from every player color of both sets: a brighter one looked like Jade's. */
@@ -33,8 +36,27 @@ export const FEEDBACK = {
    * stays. Soldiers within `together` share one line, stops within `same` one dot.
    */
   plan: { alpha: 0.75, line: 0.13, minPx: 1.3, dash: [0.7, 0.5], speed: 1.6, dot: 0.32, minDot: 3, cross: 1.8, stays: 3, together: 12, same: 2 },
+  /**
+   * Circles on the floor. `own`: how far a building or a Howitzer reaches. `cast`: from how far away the Builder can do it.
+   * `blast`: what a nuke hits. `close`: too close for a deployed Howitzer. `dome`: a shield that stands. `tower`: who is in
+   * here holds the watchtower. More than `guns` Howitzers show none, that would be noise. `cross` marks the spot of a nuke
+   * over everything else: where its four lines begin and end.
+   */
+  reach: {
+    own: { line: 0.09, minPx: 1.6, alpha: 0.75, band: 5, shade: 0.1 },
+    cast: { line: 0.08, minPx: 1.4, alpha: 0.55, dashed: true },
+    blast: { line: 0.11, minPx: 2.2, alpha: 0.9, band: 8, shade: 0.2, ticks: 1.7 },
+    close: { line: 0.08, minPx: 1.4, alpha: 0.7, dashed: true },
+    dome: { line: 0.05, minPx: 1, alpha: 0.4, band: 7, shade: 0.08 },
+    tower: { line: 0.09, minPx: 1.2, alpha: 0.4, dashed: true },
+    dash: { every: 1.2, share: 0.55 },
+    pale: '#cfd8e6', danger: '#f0635c', guns: 6,
+    cross: { from: 0.45, to: 1.3, line: 2 },
+  } satisfies Record<string, unknown>,
+  /** A tile on which nothing can be built now: its line, and the shade inside it, like a reach. */
+  kept: { inset: 1, line: 0.09, minPx: 1.4, alpha: 0.55, band: 4, shade: 0.12 },
   /** What stands over a building that is being placed: the colors of the words, and their distance to the roof in HUD pixels. */
-  placing: { text: '#ffffff', no: '#ff9c9c', gap: 8 },
+  placing: { text: '#ffffff', no: '#ff9c9c', kept: '#c6cfda', gap: 8 },
   upgrade: { seconds: 1.1, chevrons: 3, rise: 2.3, width: 3.4, minPx: 14, /** Upgrades can be bought many times a second; a bunker shows one at a time. */ everySeconds: 1.5 },
 };
 

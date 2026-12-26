@@ -3,7 +3,7 @@ import {
   type InstancedBufferGeometry, type InstancedMesh,
 } from 'three';
 import {
-  CRYSTALS, LIMITS, MAP, NUKE, RING_SPAWN, ST, SIM_HZ, STRUCT_STATS, TILE, TURRET, UNIT_STATS, UT, WATCHTOWER, type UnitType,
+  CRYSTALS, LIMITS, MAP, NUKE, RING_SPAWN, ST, SIM_HZ, STRUCT_STATS, TILE, TURRET, UNIT_STATS, UT, type UnitType,
 } from '../../config';
 import type { Skins } from '../../collection/catalog';
 import type { Game } from '../../game';
@@ -40,6 +40,7 @@ import { DECAL, DecalLayer, ModelLayer, SPRITE, SpriteLayer, rgb } from './layer
 import { gemModel, rocksModel, unitModel } from './models';
 import { Studio } from './studio/studio';
 import { quality, type QualityLevel } from '../quality';
+import { dashesOn, keptTile, lineOf, reaches } from '../reach';
 import { openAt } from '../words';
 import { QUALITY, STYLE3D as S } from './style';
 import { report } from '../../report';
@@ -514,6 +515,7 @@ export class ThreeView implements WorldView {
     this.mist.draw(this.time, !shot);
     this.addStructures(game, dt);
     if (this.map instanceof ArenaMap && !shot) this.addSites(game, this.map);
+    if (!shot) this.addReaches(game);
     this.garrison?.begin();
     this.addUnits(game, alpha, dt);
     this.infantry?.drawCorpses(this.team, (x, y) => game.isVisibleAt(x, y), (x, y) => w.structures.some((s) => s.alive && Math.abs(x - s.x) < s.look && Math.abs(y - s.y) < s.look));
@@ -714,6 +716,30 @@ export class ThreeView implements WorldView {
     add(mode.struct, x, y, rgb(err ? FEEDBACK.attack : FEEDBACK.go), G.alpha, err ? null : this.team[game.focus], err ? G.over : 0);
   }
 
+  /** Circles that show a reach, and the tile that is kept free, lie on the floor under everybody who stands there. The fog does not dim them. */
+  private addReaches(game: Game): void {
+    const px = 1 / game.cam.zoom;
+    const { sites } = this;
+    for (const { look, x, y, radius: r, color } of reaches(game)) {
+      const col = rgb(color);
+      const line = lineOf(look, px);
+      if (look.shade) sites.add(DECAL.Band, x, 0.04, y, r, col, look.shade, look.band! / r);
+      if (look.dashed) {
+        sites.add(DECAL.Dashes, x, 0.05, y, r, col, look.alpha, dashesOn(r), line / r, FEEDBACK.reach.dash.share);
+        continue;
+      }
+      sites.add(DECAL.Ring, x, 0.049, y, r + px, BLACK, 0.55 * look.alpha, 1, (line + 2 * px) / (r + px));
+      sites.add(DECAL.Ring, x, 0.05, y, r, col, look.alpha, 1, line / r);
+      if (look.ticks) sites.add(DECAL.Ticks, x, 0.05, y, r, col, look.alpha, look.ticks / r, line / r);
+    }
+    const kept = keptTile(game);
+    if (!kept) return;
+    const K = FEEDBACK.kept;
+    const col = rgb(FEEDBACK.reach.danger);
+    sites.add(DECAL.Band, kept.x, 0.04, kept.y, kept.half, col, K.shade, K.band / kept.half, 0, 1);
+    sites.add(DECAL.Square, kept.x, 0.05, kept.y, kept.half, col, K.alpha, 1, Math.max(K.minPx * px, K.line) / kept.half);
+  }
+
   /** Soft shade on the floor around something square, so it sits on the board. */
   private shade(x: number, z: number, half: number, alpha: number): void {
     const r = half + ARENA.contact.spread;
@@ -834,7 +860,6 @@ export class ThreeView implements WorldView {
     o.words = game.hud?.words ?? [];
     o.clear();
     o.beginFrame(this.ky);
-    o.drawCaptureRadius(f, w.watchtowerController(), WATCHTOWER.captureRadius);
     this.drawCrystalValues(game);
     o.drawStructureExtras(f, game);
     o.drawNukes(f, w);
