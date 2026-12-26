@@ -3,7 +3,7 @@
 #bought > div { display: flex; align-items: center; gap: 10px; height: var(--ledge); padding: 0 14px 0 10px; font: 600 16px/1 var(--font); color: #dde3ea; white-space: nowrap; animation: boughtIn 0.16s ease-out; transition: opacity 0.4s; }
 #bought > :first-child { --tr: var(--cut); }
 #bought > :last-child { --br: var(--cut); }
-#bought .icon { width: 20px; height: 20px; color: #c6cfda; }
+#bought canvas { margin: 0 -3px; }
 #bought span { flex: 1; }
 #bought b { color: #eef2f6; font-variant-numeric: tabular-nums; }
 @keyframes boughtIn { from { transform: translateX(-8px); opacity: 0; } }

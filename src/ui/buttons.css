@@ -16,17 +16,17 @@
 .cmd.slab { color: #77818c; }
 .cmd.slab.able { color: #eef2f6; }
 .cmd:where(:not(.able)) { --f1: #191d21; --f2: #16191c; --f3: #131619; --hi: rgba(255, 255, 255, 0.06); --lo: rgba(0, 0, 0, 0.35); --deep: var(--thin); --over1: #22272c; --over2: #1d2125; --over3: #1a1d21; }
-.cmd-face { position: absolute; left: var(--half); right: var(--half); top: var(--half); height: 44px; overflow: hidden; color: #c6cfda; }
+.cmd-face { position: absolute; left: var(--half); right: var(--half); top: var(--half); height: 46px; overflow: hidden; }
 .cmd:not(.able) .cmd-face { filter: grayscale(1); opacity: 0.38; }
 /* a picture needs more light than a sign to be recognized in gray */
-.cmd.blocked .cmd-face:has(canvas):not(:has(.icon)) { filter: grayscale(1) brightness(1.5) contrast(0.62); opacity: 0.55; }
-.cmd-face .icon { position: absolute; left: 50%; top: 5px; width: 36px; height: 36px; margin-left: -18px; }
-.cmd-face canvas { position: absolute; left: 50%; translate: -50% 0; }
+.cmd.blocked .cmd-face:not(:has(.sign)) { filter: grayscale(1) brightness(1.5) contrast(0.62); opacity: 0.55; }
+.cmd-face > * { position: absolute; left: 50%; translate: -50% 0; }
+/* forged steel (steelSigns.ts), with its shadow. Moved by the layout and not by `translate`, so it lies on whole pixels of the screen */
+.cmd-face .sign { inset: -3px 0 auto; margin: 0 auto; translate: none; }
 /* a soldier's shoulders run out into the key */
 .cmd-face .bust { mask: linear-gradient(#000 60%, transparent 80%); }
-.cmd-face canvas:has(+ .icon) { display: none; }
 /* a picture reaches into the corner of the key, so it makes room for the letter there */
-.cmd-face:has(canvas) { mask: radial-gradient(circle at 10px 10px, transparent 8px, #000 19px); }
+.cmd-face:not(:has(.sign)) { mask: radial-gradient(circle at 10px 10px, transparent 8px, #000 19px); }
 
 .cmd kbd .icon { width: 11px; height: 15px; }
 .cmd u { position: absolute; right: 7px; top: 5px; display: flex; align-items: center; gap: 2px; text-decoration: none; font: 700 var(--small)/15px var(--font); }
@@ -67,7 +67,6 @@
 .cmd.waiting .cmd-face { filter: none; opacity: 0.8; }
 .cmd.waiting em { color: #fff; }
 
-.cmd.danger.able .cmd-face { color: #e08a7c; }
 .cmd.auto u .icon { color: var(--you-ink); }
 /* its order waits for a left-click on the target */
 .cmd.aiming { --ring: var(--you); }
