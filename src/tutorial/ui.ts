@@ -9,24 +9,16 @@ import { findMilestone } from '../profile/milestones';
 import type { Subject } from '../ui/tips';
 import { icon, UNIT_ICONS, type IconName } from '../ui/icons';
 
-const MOUSE_PATH = {
-  left: 'M8 1.75A6.25 6.25 0 0 0 1.75 8V9.5H8Z',
-  right: 'M8 1.75A6.25 6.25 0 0 1 14.25 8V9.5H8Z',
+const BUTTONS: Record<string, string> = {
+  LMB: `<span role="img" aria-label="Left mouse button">${icon('leftClick')}</span>`,
+  RMB: `<span role="img" aria-label="Right mouse button">${icon('rightClick')}</span>`,
 };
 
-function mouseIcon(side: 'left' | 'right'): string {
-  return `<span class="tut-mouse" title="${side === 'left' ? 'Left' : 'Right'} mouse button"><svg viewBox="0 0 16 22" aria-hidden="true">
-    <path class="hot" d="${MOUSE_PATH[side]}"/>
-    <rect x="1.75" y="1.75" width="12.5" height="18.5" rx="6.25"/><path d="M8 1.75V9.5M1.75 9.5H14.25"/></svg></span>`;
-}
-
-/** Turns step text tokens into keycaps and mouse pictures: {1} {A} {Alt} {LMB} {RMB}. `lit`: to be pressed now. */
+/** Turns step text tokens into keys, and a button of the mouse is one, too: {1} {A} {Alt} {LMB} {RMB}. `lit`: to be pressed now. */
 export function renderTokens(text: string, lit = false): string {
   return text.replace(/\{(\w+)\}/g, (_m, k: string) => {
-    if (k === 'LMB') return mouseIcon('left');
-    if (k === 'RMB') return mouseIcon('right');
     const action = lessonAction(k);
-    return `<kbd class="tut-key${lit ? ' next' : ''}"${action ? ` data-action="${action}"` : ''}>${lessonKey(k)}</kbd>`;
+    return `<kbd class="tut-key${lit ? ' next' : ''}"${action ? ` data-action="${action}"` : ''}>${BUTTONS[k] ?? lessonKey(k)}</kbd>`;
   });
 }
 

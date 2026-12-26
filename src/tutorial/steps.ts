@@ -2,9 +2,10 @@ import { NUKE, RING_NAMES, RING_SPAWN, ST, STRUCT_STATS, TUTORIAL, UNIT_STATS, U
 import { ringAt } from '../sim/map';
 import type { Subject } from '../ui/tips';
 import type { Anchor, StepCtx } from './director';
+import { LOOK, type Spot } from './frame';
 import {
-  ENEMY, PARTNER, bringPartner, builderBusy, centroid, countCombat, finishBunker, newBunkerOrdered, nukeSpot, placeCrystal, sendPartner,
-  spawnDefenders, spawnNukeSquad, spawnPartner, spawnSquad, topUpMinerals,
+  ENEMY, PARTNER, bringPartner, builderBusy, centroid, countCombat, endSquad, finishBunker, newBunkerOrdered, nukeSpot, placeCrystal,
+  sendPartner, sendSquad, spawnDefenders, spawnNukeSquad, spawnPartner, spawnSquad, topUpMinerals,
 } from './setup';
 
 /** The three parts of the tutorial, in order. */
@@ -48,6 +49,11 @@ export interface StepDef {
   army?: string;
   /** The camera stays where the player puts it. */
   freeCamera?: boolean;
+  /**
+   * How the camera shows the first thing that it points at: this many times as close as in a match, and with what else in
+   * the picture. That is the player's army if nothing is said.
+   */
+  camera?: { close?: number; along?: (c: StepCtx) => Spot | null };
   success?: (c: StepCtx) => string;
 }
 
@@ -59,7 +65,6 @@ const selectArmyFirst = (c: StepCtx) => {
 /** The buttons a step needs, for people who play with the mouse. */
 const hud = (selector: string): Anchor => ({ kind: 'hud', selector });
 const tab = (n: number): Anchor => hud(`[data-tab="${n}"]`);
-const ATTACK = hud('#cmdcard[data-view="army"] [data-key="A"]');
 /** First the Builder, then the order on its card. */
 const builderButton = (c: StepCtx, key: string): Anchor => (c.host.selectionHasBuilder() ? hud(`#cmdcard[data-view="builder"] [data-key="${key}"]`) : tab(3));
 /** First the army, then something for it to do. */
@@ -70,6 +75,8 @@ const everyone = (c: StepCtx) => c.host.armyShare() > 0.9;
 const ARMY: TaskDef = { label: '{1} Army', done: (c) => c.host.selectionHasArmy(), ifMissing: true };
 const rightClick = (label: string): TaskDef => ({ label: `{RMB} ${label}`, done: (c) => c.acted('move') });
 const ATTACKING: TaskDef = { label: '{A} Attack', done: (c) => c.host.inputMode() === 'attack' || c.acted('attack') };
+/** Its button, until it was pressed. */
+const attackButton = (c: StepCtx): Anchor[] => (ATTACKING.done(c) ? [] : [hud('#cmdcard[data-view="army"] [data-key="A"]')]);
 const FOE: Subject = { struct: ST.Bunker, owner: ENEMY };
 
 function armyAnchor(c: StepCtx): Anchor[] {
@@ -114,6 +121,7 @@ export const STEPS: StepDef[] = [
     about: FOE,
     text: 'This is an enemy bunker.<br><b>Destroy every enemy bunker and you win.</b>',
     anchors: bunkerAnchor,
+    camera: { close: LOOK.close, along: () => null },
     button: 'Got it',
     done: (c) => c.acted('button') || c.t > TUTORIAL.goalSeconds,
     success: () => 'You will need an army for that.',
@@ -125,6 +133,7 @@ export const STEPS: StepDef[] = [
     text: 'These are your soldiers.<br>Your bunker makes more of them <b>for free</b>.',
     tasks: [{ label: '{1} Select them all', done: (c) => c.host.selectionHasArmy() }],
     anchors: (c) => [...armyAnchor(c), tab(1)],
+    camera: { close: LOOK.close, along: () => null },
     done: (c) => c.host.selectionHasArmy(),
     success: () => 'That is your army.',
   },
@@ -152,13 +161,13 @@ export const STEPS: StepDef[] = [
       spawnSquad(c.world, c.tw);
       c.mem.squads = 1;
     },
-    // the squad may run into the army before the order is given; the lesson still needs a target
+    // an army that only walked there may have won before the order is given; the lesson still needs a target
     tick: (c) => {
       if (c.acted('attack') || countCombat(c.world, ENEMY) || c.mem.squads >= TUTORIAL.squadTries) return;
       spawnSquad(c.world, c.tw);
       c.mem.squads++;
     },
-    anchors: (c) => [...enemyAnchor(c), ...armyFirst(c, [ATTACK])],
+    anchors: (c) => [...enemyAnchor(c), ...armyFirst(c, attackButton(c))],
     done: (c) => c.acted('attack') || countCombat(c.world, ENEMY) === 0,
     success: () => '{A} and a click is your main order. Use it whenever enemies might be near.',
   },
@@ -169,6 +178,7 @@ export const STEPS: StepDef[] = [
     text: 'Win the fight. Every kill pays <b>minerals</b>.',
     enter: (c) => {
       c.mem.mineralsAtFight = c.world.players[c.tw.human].stats.mineralsEarned;
+      sendSquad(c.world, c.tw);
     },
     anchors: (c) => [...enemyAnchor(c), { kind: 'hud', selector: '#resources' }],
     done: (c) => countCombat(c.world, ENEMY) === 0,
@@ -185,6 +195,7 @@ export const STEPS: StepDef[] = [
     orElse: ['hold {Left} {Right}', '{LMB} click the minimap'],
     freeCamera: true,
     enter: (c) => {
+      endSquad(c.world);
       c.mem.crystal = placeCrystal(c.world);
       c.mem.lookFrom = c.host.camera();
     },
@@ -259,6 +270,7 @@ export const STEPS: StepDef[] = [
       const label = c.host.inputMode() === 'build' ? undefined : `${RING_NAMES[ring]}: ${UNIT_STATS[RING_SPAWN[ring]].plural}`;
       return [{ kind: 'zone', x, y, half: STRUCT_STATS[ST.Bunker].size / 2 + 1.5, label }, ...(label ? [builderButton(c, 'Z')] : [])];
     },
+    camera: { along: (c) => c.world.structById(c.tw.homeBunker) ?? null },
     done: (c) => !!newBunkerOrdered(c.world, c.tw.human, c.tw.homeBunker),
     success: (c) => {
       const at = newBunkerOrdered(c.world, c.tw.human, c.tw.homeBunker);
@@ -285,6 +297,7 @@ export const STEPS: StepDef[] = [
       const at: Anchor[] = b?.alive ? [{ kind: 'point', x: b.x, y: b.y, r: b.half + 1, tone: 'go' }] : [];
       return c.host.bunkersSelected() ? at : [...at, tab(2)];
     },
+    camera: { along: () => null },
     done: (c) => c.acted('rally'),
     success: () => 'New soldiers walk there by themselves from now on.',
   },
@@ -328,6 +341,7 @@ export const STEPS: StepDef[] = [
     anchors: (c) => (c.mem.nukeAt && !c.mem.nukeKills
       ? [{ kind: 'point', x: c.mem.nukeAt.x, y: c.mem.nukeAt.y, r: NUKE.radius * 0.5, tone: 'danger', label: 'Nuke here' }, ...(c.host.inputMode() === 'nuke' ? [] : [builderButton(c, 'N')])]
       : []),
+    camera: { close: LOOK.blast, along: () => null },
     done: (c) => !!c.mem.nukeAt && (c.mem.nukeKills > 0 || countCombat(c.world, ENEMY) === 0),
     success: (c) => {
       if (!c.mem.nukeKills) return 'Your soldiers got them first. Good shooting.';
@@ -357,6 +371,7 @@ export const STEPS: StepDef[] = [
       bringPartner(c.world, c.tw, true);
     },
     anchors: (c) => [...bunkerAnchor(c), ...partnerAnchor(c)],
+    camera: { along: (c) => centroid(c.world, PARTNER) },
     done: (c) => c.saw('called'),
     success: (c) => `${c.host.playerName(PARTNER)} heard you and is on the way.`,
   },
@@ -389,7 +404,7 @@ export const STEPS: StepDef[] = [
     },
     anchors: (c) => {
       if (!c.world.structById(c.tw.enemyBunker)?.alive) return [];
-      const next = c.acted('attack') ? [] : [everyone(c) ? ATTACK : tab(1)];
+      const next = everyone(c) || c.acted('attack') ? attackButton(c) : [tab(1)];
       return [...bunkerAnchor(c), ...partnerAnchor(c), ...next];
     },
     done: (c) => !c.world.structById(c.tw.enemyBunker)?.alive,

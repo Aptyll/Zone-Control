@@ -35,15 +35,16 @@ const scale = Number(process.argv[4] || 1);
 
   const state = () => page.evaluate(() => {
     const d = window.game.scenario && window.game.scenario.director;
-    return d ? { id: d.step ? d.step.id : null, phase: d.phase, prompt: document.querySelector('.tut-text')?.textContent } : null;
+    return d ? { id: d.step ? d.step.id : null, phase: d.phase, prompt: document.querySelector('.tut-text')?.textContent, glides: !!window.game.scenario.glide } : null;
   });
   let waited = '';
+  /** Waits until a step has begun and the camera is where the step wants it. */
   const waitStep = async (id, ms = 15000) => {
     waited = id;
     const t0 = Date.now();
     for (;;) {
       const s = await state();
-      if (s && s.id === id && s.phase === 'active') return s;
+      if (s && s.id === id && s.phase === 'active' && !s.glides) return s;
       if (Date.now() - t0 > ms) throw new Error(`timeout waiting for ${id}, at ${JSON.stringify(s)}`);
       await page.waitForTimeout(100);
     }
