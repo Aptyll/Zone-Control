@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SIM_HZ, ST, STRUCT_STATS, UPGRADES, UPGRADE_EFFECTS, U, UT, type StructType } from '../src/config';
-import { World } from '../src/sim/world';
-import { called, doing, inOrder, jobOf, purpose, workOf } from '../src/ui/doing';
+import { World, type Command } from '../src/sim/world';
+import { called, doing, inOrder, jobOf, orderKey, purpose, workOf } from '../src/ui/doing';
 import { SUMS, hasNext, sumOf } from '../src/ui/sums';
 
 /** What the unit display says about the work of a unit or a building, and about upgrades. */
@@ -112,6 +112,23 @@ it('several buildings are called after what they make, and stand from the center
   const [outer, inner, ring] = [at(20, 100), at(90, 90), at(40, 100)];
   const cache = w.addStructure(0, ST.Depot, 60, 95, true);
   expect([cache, outer, ring, inner].sort(inOrder).map(called)).toEqual(['Sniper bunker', 'Raider bunker', 'Trooper bunker', 'Supply Cache']);
+});
+
+it('knows which button started what somebody is doing, and none for whoever only stands there', () => {
+  const { w, b, build } = site();
+  const enemy = w.spawnUnit(2, UT.Brute, 100, 95)!;
+  const u = w.spawnUnit(0, UT.Trooper, 50, 95)!;
+  const [player, units, there] = [0, [u.id], { x: 90, y: 95 }];
+  const after = (order: Command) => { w.issue(order); w.step(); return orderKey(u, w); };
+  expect([orderKey(u, w), orderKey(b, w)]).toEqual(['', '']);
+  expect(after({ t: 'move', player, units, ...there, attack: false })).toBe('M');
+  expect(after({ t: 'move', player, units, ...there, attack: true })).toBe('A');
+  expect(after({ t: 'attack', player, units, target: enemy.id, isStruct: false })).toBe('A');
+  expect(after({ t: 'patrol', player, units, ...there })).toBe('P');
+  expect(after({ t: 'stop', player, units, hold: true })).toBe('H');
+  expect(after({ t: 'stop', player, units })).toBe('');
+  build(60.25);
+  expect(orderKey(b, w)).toBe(STRUCT_STATS[ST.Sensor].hotkey);
 });
 
 describe('what upgrades add up to', () => {

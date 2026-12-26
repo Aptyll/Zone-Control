@@ -23,6 +23,7 @@ FOLD, LOW, STEEP, ROUND = 3.1, 1.0, .58, .24
 PLATE = .72  # a plate without a fold lies flat, at this share of the height of a fold
 TILT = 20  # degrees the camera looks from below the middle, which shows how thick the steel is
 LIT, AWAY = '#dde2e8', '#a6b0bc'
+RED = '#d25d52', '#994a43'  # the same for parts of class r
 METAL, ROUGH = .82, .32
 
 
@@ -131,7 +132,7 @@ def inside(p, line):
 
 
 def plates(e, m=Matrix()):
-    """Every plate of a sign: whether it is turned away from the light, its outline and its holes."""
+    """Every plate of a sign: whether it is turned away from the light, its outline, its holes and whether it is red."""
     m, out = moved(e, m), []
     if e.tag.endswith('path'):
         kind, loops = (e.get('class') or '').split(), []
@@ -141,9 +142,9 @@ def plates(e, m=Matrix()):
             loops += stroke(line, closed, float(e.get('stroke-width') or 2)) if 's' in kind else [line]
         loops = [[tuple((m @ Vector((*p, 0)))[:2]) for p in line] for line in loops]
         for line in sorted(loops, key=area, reverse=True):
-            around = next((holes for _, outline, holes in out if all(inside(p, outline) for p in line)), None)  # all of it, because neighbors touch and lines cross
+            around = next((holes for _, outline, holes, _ in out if all(inside(p, outline) for p in line)), None)  # all of it, because neighbors touch and lines cross
             if around is None:
-                out.append(('d' in kind, line, []))
+                out.append(('d' in kind, line, [], 'r' in kind))
             else:
                 around.append(line)
     return out + [plate for child in e for plate in plates(child, m)]
@@ -174,7 +175,7 @@ def fold(plate, others):
 
 
 def forge(plate, others, mats):
-    away, outline, holes = plate
+    away, outline, holes, red = plate
     over = .01 * others.index(plate)  # where two cross, one has to lie on top
     at = fold(plate, others)
     far = (lambda p: abs((p[0] - at[0][0]) * at[1].y - (p[1] - at[0][1]) * at[1].x)) if at else (lambda p: 0)
@@ -196,7 +197,7 @@ def forge(plate, others, mats):
     mesh = bpy.data.meshes.new('plate')
     bm.to_mesh(mesh)
     bm.free()
-    mesh.materials.append(mats[away])
+    mesh.materials.append(mats[red][away])
     ob = bpy.data.objects.new('plate', mesh)
     bpy.context.scene.collection.objects.link(ob)
     return ob
@@ -265,7 +266,7 @@ def main():
     subprocess.run(['npx', 'tsx', os.path.join(HERE, 'shapes.ts'), listed], cwd=ROOT, check=True)
     shapes = json.load(open(listed))
     s = studio(a.spp)
-    mats = steel('lit', LIT), steel('away', AWAY)
+    mats = [(steel('lit', a), steel('away', b)) for a, b in ((LIT, AWAY), RED)]
     sheet = Image.new('RGBA', (COLUMNS * CELL, -(-(len(shapes) - len(LARGE)) // COLUMNS) * CELL))
     edge = Image.new('L', (CELL, CELL))  # a shadow that reaches the edge of its cell runs out there
     for k in range(9):
@@ -275,7 +276,7 @@ def main():
             continue
         size, away = LARGE.get(name, (CELL, None))
         sign = plates(ET.fromstring(svg))
-        obs = [forge(plate, sign, (mats[0], steel(name, away)) if away else mats) for plate in sign]
+        obs = [forge(plate, sign, [(mats[0][0], steel(name, away))] if away else mats) for plate in sign]
         s.render.filepath = os.path.join(a.out, f'{name}.png')
         s.render.resolution_x = s.render.resolution_y = size
         bpy.ops.render.render(write_still=True)

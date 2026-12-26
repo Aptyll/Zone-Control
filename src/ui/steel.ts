@@ -19,7 +19,7 @@ const LOOK = {
   /** Fine lines, as if it was brushed from left to right, and the upright bars between two parts from top to bottom. */
   grain: { width: 512, height: 256, strength: 0.045 },
   /** How bright an edge is that faces the light, and how dark one that faces away. From the outside in, one pixel each: a bar at the right or at the lower side lies in the shade. */
-  edges: [{ light: 0.5, dark: 0.7 }, { light: 0.1, dark: 0.58 }, { light: 0, dark: 0.5 }, { light: 0, dark: 0.42 }, { light: 0, dark: 0.34 }],
+  edges: [{ light: 0.32, dark: 0.7 }, { light: 0.1, dark: 0.58 }, { light: 0, dark: 0.5 }, { light: 0, dark: 0.42 }, { light: 0, dark: 0.34 }],
   /** The edge around a part that is set into it. It faces the other way. */
   lip: { light: 0.12, dark: 0.55 },
   /** Along a slope the steel is a bar, too. What is left of one that is at least this large is a dark plate, sunk into it: its colors from top to bottom. */

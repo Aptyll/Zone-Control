@@ -13,15 +13,15 @@
 .cmd-grid { position: relative; display: grid; grid-template-columns: repeat(5, var(--cell)); }
 .cmd-grid > * { height: var(--cell); }
 /*
- * The empty places are one plate, as light as the one in which the selection stands, with a fine groove where one ends and the
- * next one begins. The keys and the steel around it stand higher and throw a shadow on it, from above and from the left.
+ * The empty places are one plate, the ground of the board and darker than every key, with a fine groove where one ends and
+ * the next one begins. The keys and the steel around it stand higher and throw a shadow on it, from above and from the left.
  */
 .cmd-grid > i.vacant {
   --above: 1; --beside: 1;
   background:
     linear-gradient(rgb(0 0 0 / calc(0.5 * var(--above))), transparent 10px), linear-gradient(90deg, rgb(0 0 0 / calc(0.35 * var(--beside))), transparent 8px),
-    linear-gradient(rgb(0 0 0 / calc(0.4 * (1 - var(--above)))) var(--thin), rgb(255 255 255 / calc(0.05 * (1 - var(--above)))) 0 calc(2 * var(--thin)), transparent 0),
-    linear-gradient(90deg, rgb(0 0 0 / calc(0.4 * (1 - var(--beside)))) var(--thin), rgb(255 255 255 / calc(0.05 * (1 - var(--beside)))) 0 calc(2 * var(--thin)), transparent 0), #1b2025;
+    linear-gradient(rgb(0 0 0 / calc(0.4 * (1 - var(--above)))) var(--thin), rgb(255 255 255 / calc(0.04 * (1 - var(--above)))) 0 calc(2 * var(--thin)), transparent 0),
+    linear-gradient(90deg, rgb(0 0 0 / calc(0.4 * (1 - var(--beside)))) var(--thin), rgb(255 255 255 / calc(0.04 * (1 - var(--beside)))) 0 calc(2 * var(--thin)), transparent 0), #14181b;
   box-shadow: 0 calc(-1 * var(--half) * var(--above)) var(--seam), calc(-1 * var(--half) * var(--beside)) 0 var(--seam);
 }
 .cmd-grid > i.vacant::before { content: none; }
@@ -45,25 +45,23 @@
 /*
  * The sign leads: it is large, and its key, name and price are small around it. Can I do it now? The key says it itself. One
  * in full light with bright words can be pressed. One in half light only costs too much, and a light runs around it as soon
- * as it can be paid. A dark one, all gray and with a lock, needs something else first. Flat and with a check mark, it is done.
+ * as it can be paid. A low one, all gray and with a lock, needs something else first. Flat and with a check mark, it is done.
+ * All of them are lighter than an empty place, or that would look more like a key than they do.
  */
-.cmd.slab { color: #7b8590; }
+.cmd.slab { color: #818b96; }
 .cmd.slab.able { color: #eef2f6; }
 .cmd:where(.able) { --f1: #3b4650; --f2: #303a43; --f3: #283139; --hi: rgba(255, 255, 255, 0.22); --over1: #47535f; --over2: #3a4650; --over3: #323c45; }
-.cmd:where(:not(.able)) { --f1: #14171b; --f2: #121518; --f3: #101316; --hi: rgba(255, 255, 255, 0.035); --lo: rgba(0, 0, 0, 0.25); --deep: var(--thin); --over1: #1c2024; --over2: #191c20; --over3: #16191c; }
-.cmd:where(.poor, .waiting) { --f1: #20262b; --f2: #1d2227; --f3: #1a1e22; --hi: rgba(255, 255, 255, 0.08); --over1: #2a3137; --over2: #252b31; --over3: #20262b; }
+.cmd:where(:not(.able)) { --f1: #1d2327; --f2: #1a1f24; --f3: #181c21; --hi: rgba(255, 255, 255, 0.06); --lo: rgba(0, 0, 0, 0.3); --deep: var(--thin); --over1: #242b30; --over2: #20262b; --over3: #1d2227; }
+.cmd:where(.poor, .waiting) { --f1: #283138; --f2: #242b32; --f3: #20272d; --hi: rgba(255, 255, 255, 0.11); --over1: #313b43; --over2: #2b343b; --over3: #262e34; }
 .cmd-face { position: absolute; left: var(--half); right: var(--half); top: var(--half); height: var(--pic); overflow: hidden; }
-.cmd:not(.able) .cmd-face { filter: grayscale(1); opacity: 0.27; }
+.cmd:not(.able) .cmd-face { filter: grayscale(1); opacity: 0.36; }
 /* a picture needs more light than a sign to be recognized in gray. Not with contrast(), which also lights up what is transparent in Safari's engine */
-.cmd.blocked:not(.waiting, .ready) .cmd-face:not(:has(.sign)) { filter: grayscale(1) brightness(1.5); opacity: 0.38; }
+.cmd.blocked:not(.waiting, .ready) .cmd-face:not(:has(.sign)) { filter: grayscale(1) brightness(1.5); opacity: 0.5; }
 .cmd-face > * { position: absolute; left: 50%; translate: -50% 0; }
 /* forged steel (steelSigns.ts), with its shadow. Moved by the layout and not by `translate`, so it lies on whole pixels of the screen */
-.cmd-face .sign { inset: -2px 0 auto; margin: 0 auto; translate: none; }
+.cmd-face .sign { inset: 0 0 auto; margin: 0 auto; translate: none; }
 /* a key that a tip asks for is a light tile, so the wide signs of the upgrades make room for it */
 .cmd[data-up]:has(> .next) .sign { left: 10px; }
-/* and for a level of two digits */
-.cmd.high .sign { right: 12px; }
-#hud.slim .cmd.high .sign { right: 6px; }
 /* a picture reaches into the corner of the key, so it makes room for the letter there */
 .cmd-face:not(:has(.sign)) { mask: radial-gradient(circle at 10px 10px, transparent 8px, #000 19px); }
 /* and as small as it is here it needs more light than in the unit display */
@@ -72,28 +70,31 @@
 /* the mouse, with its right button lit */
 .cmd kbd .icon { width: 21px; height: 21px; margin: -1px 0 0 -4px; }
 .cmd kbd .icon .d { opacity: 0.38; }
-.cmd u { position: absolute; right: 7px; top: 5px; display: flex; align-items: center; gap: 2px; text-decoration: none; font: 700 var(--letters)/15px var(--font); }
-/* what it has reached so far. A counter set into the key, with the number in the player's color, so nobody takes it for a second key */
+/* what stands at the right edge, one below the other: nothing there comes near the sign */
+.cmd u { position: absolute; right: 6px; top: 5px; display: grid; justify-items: end; gap: 4px; text-decoration: none; font: 700 var(--letters)/18px var(--font); }
+/* what it has reached so far. A counter let into the corner of the key, with the number in the player's color, so nobody takes it for a second key */
 .cmd.able u { color: var(--you-ink); }
 .cmd u > b {
-  box-sizing: border-box; min-width: 17px; height: 17px; margin: -2px -2px 0 0; padding: 0 4px; text-align: center; line-height: 17px;
-  background: #12171b; box-shadow: inset var(--thin) var(--thin) 2px rgba(0, 0, 0, 0.7), 0 var(--thin) 0 rgba(255, 255, 255, 0.09);
+  box-sizing: border-box; min-width: 21px; height: 19px; margin: calc(var(--half) - 5px) calc(var(--half) - 6px) 0 0; padding: 0 5px; text-align: center;
+  background: #14191d; clip-path: polygon(0 0, 100% 0, 100% 100%, 5px 100%, 0 calc(100% - 5px)); box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.6);
 }
 .cmd u .icon { width: 12px; height: 12px; }
 /* a picture shows a thing, and this sign what it gets */
-.cmd.marked u { right: 6px; color: #dbe2ea; }
+.cmd.marked u { color: #dbe2ea; }
 .cmd.marked u .icon { width: 16px; height: 16px; }
 .cmd.marked:not(.able) u { color: inherit; }
 .cmd-name { position: absolute; left: 0; right: 0; top: var(--name); text-align: center; }
 .cmd em { position: absolute; left: 0; right: 0; top: var(--price); display: flex; align-items: center; justify-content: center; font-style: normal; line-height: 0.92; font-variant-numeric: tabular-nums; }
-.cmd.able > :is(em, kbd:not(.next)) { color: #dbe2ea; }
+.cmd.able > kbd:not(.next) { color: #dbe2ea; }
+/* the price steps back behind the name */
+.cmd.able > em { color: #b9c2cc; }
 .cmd:not(.able) .gem { filter: grayscale(1); opacity: 0.5; }
 .cmd:not(.able) kbd:not(.next) { color: inherit; }
 .cmd:is(.poor, .waiting) { color: #9aa5b0; }
 .cmd.poor > em, .cmd:is(.poor, .waiting) > kbd:not(.next) { color: #87929e; }
-.cmd.poor .cmd-face { filter: none; opacity: 0.5; }
+.cmd.poor .cmd-face { filter: none; opacity: 0.56; }
 .cmd.poor .gem { filter: none; opacity: 0.7; }
-.cmd.done { --f1: #14171a; --f2: #14171a; --f3: #14171a; --hi: transparent; --lo: transparent; color: #aeb8c2; }
+.cmd.done { --f1: #1a1f24; --f2: #1a1f24; --f3: #1a1f24; --hi: transparent; --lo: transparent; color: #aeb8c2; }
 .cmd.done .cmd-face { filter: none; opacity: 0.8; }
 .cmd.slab.ready > em { color: var(--good); }
 /* it is there, so its picture has its colors, although a second one cannot be bought */
@@ -125,6 +126,8 @@
 .cmd.waiting > em { color: #fff; }
 
 .cmd.auto u .icon { color: var(--you-ink); }
+/* this is what most of the selected are doing now: the line of an open tab, unless the ring of an order that waits is there */
+.cmd.going:not(.aiming)::before { --tint: linear-gradient(var(--you) 0 0) 0 0 / 100% var(--thick) no-repeat; }
 /* its order waits for a left-click on the target */
 .cmd.aiming { --ring: var(--you); }
 .cmd.danger.aiming { --ring: var(--bad); }

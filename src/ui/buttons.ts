@@ -22,7 +22,7 @@ const FRAME: Partial<Record<PictureName, [height: number, up: number]>> = { bunk
 /** The same beside a mark in the corner, for what would stand below it: smaller, lower and further to the left. */
 const BESIDE: Partial<Record<PictureName, [height: number, up: number, left: number]>> = { turret: [48, 5, 6] };
 /** How wide the grid of a sign is, in HUD pixels, and where nothing stands below the names of a row. */
-const SIGN = { usual: 38, alone: 44 };
+const SIGN = { usual: 35, alone: 41 };
 /** Height of a picture and of the grid of a sign on a button of one line. */
 const LINE = { picture: 34, up: 0, sign: 22 };
 /** What marks.ts puts on a button that was just pressed, and the light of one that can be paid now. */
@@ -77,7 +77,7 @@ class Square {
     if (!c) return;
     e.classList.toggle('alone', alone);
     const states = {
-      marked: !!c.mark, high: (c.level ?? 0) > 9, blocked: !!c.blocked, poor: !c.blocked && (c.cost ?? 0) > (c.purse ?? minerals), danger: c.tone === 'danger', done: c.tone === 'done', waiting: !!c.wait, auto: !!c.auto?.on, aiming: !!c.aiming, ready: !!c.ready, able: false,
+      marked: !!c.mark, blocked: !!c.blocked, poor: !c.blocked && (c.cost ?? 0) > (c.purse ?? minerals), danger: c.tone === 'danger', done: c.tone === 'done', waiting: !!c.wait, auto: !!c.auto?.on, aiming: !!c.aiming, going: !!c.going, ready: !!c.ready, able: false,
     };
     states.able = !(states.blocked || states.poor || states.done || states.waiting);
     for (const [name, on] of Object.entries(states)) e.classList.toggle(name, on);
@@ -103,7 +103,7 @@ class Square {
     }
     wait.style.setProperty('--left', `${c.wait ?? 0}`);
     markup(key, keyOf(c));
-    markup(corner, `${c.auto?.on ? icon('repeat') : ''}${c.mark ? icon(c.mark) : ''}${c.level ? `<b>${c.level}</b>` : ''}`);
+    markup(corner, `${c.level ? `<b>${c.level}</b>` : ''}${c.mark ? icon(c.mark) : ''}${c.auto?.on ? icon('repeat') : ''}`);
     text(name, c.label);
     markup(last, foot(c));
     const full = tip(c);

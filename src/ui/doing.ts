@@ -23,6 +23,19 @@ export function doing(u: Unit, w: World): Doing & { more: number } {
   return { ...now, more: u.patrol ? 0 : u.path.length };
 }
 
+/** The key of the button for what a unit is doing. Without one it only stands there, or walks back to where it stood. */
+export function orderKey(u: Unit, w: World): string {
+  if (u.patrol) return 'P';
+  switch (u.order) {
+    case Order.Move: case Order.Follow: case Order.Garrison: return 'M';
+    case Order.AttackMove: case Order.AttackUnit: case Order.AttackStruct: return 'A';
+    case Order.Repair: return 'R';
+    case Order.Nuke: return 'N';
+    case Order.Build: return STRUCT_STATS[(w.structures[u.buildSite]?.type ?? u.buildType) as StructType]?.hotkey ?? '';
+    default: return u.hold ? 'H' : '';
+  }
+}
+
 function soldier(u: Unit, tick: number): Doing {
   if (u.stimUntil > tick) return { line: `Surge: faster for ${Math.ceil((u.stimUntil - tick) / SIM_HZ)}s` };
   if (u.patrol) return { line: 'On patrol', why: 'Fights everything on the way' };

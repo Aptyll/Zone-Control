@@ -3,7 +3,7 @@ import type { Game } from '../game';
 import type { Mode } from '../input/input';
 import { cardKey } from '../settings/keys';
 import type { StructOrder, Structure } from '../sim/entities';
-import { shortName } from './doing';
+import { orderKey, shortName } from './doing';
 import { structPicture, type PictureName } from './portraits';
 
 /** Upgrades that show the thing they are about. As a sign, the turret was a mushroom on legs to test players, and its picture was among their favorites. */
@@ -47,6 +47,8 @@ export interface Cell {
   starts?: Mode;
   /** That order is waiting right now. */
   aiming?: boolean;
+  /** Most of the selected are carrying out this order. */
+  going?: boolean;
   /** Right-click: switch automatic use on or off. */
   auto?: { on: boolean; toggle: () => void };
 }
@@ -85,7 +87,20 @@ export class CommandCard {
     const { mode } = this.g.input;
     const all = this.build();
     const cells = this.g.mine(this.g.focus) ? all : all.filter((c) => SHARED_KEYS[view]?.includes(c.key));
-    return cells.map((c) => ({ ...c, bound: cardKey(view, c.key), aiming: !!c.starts && sameMode(c.starts, mode) }));
+    const going = this.going(view);
+    return cells.map((c) => ({ ...c, bound: cardKey(view, c.key), aiming: !!c.starts && sameMode(c.starts, mode), going: c.key === going }));
+  }
+
+  /** The key of what more than half of those on this card are doing. */
+  private going(view: CardView): string | undefined {
+    const g = this.g;
+    const who = view === 'army' ? g.selectedArmy() : view === 'builder' ? g.selectedBuilders() : [];
+    const count = new Map<string, number>();
+    for (const id of who) {
+      const key = orderKey(g.world.units[id], g.world);
+      count.set(key, (count.get(key) ?? 0) + 1);
+    }
+    return [...count].find(([, n]) => 2 * n > who.length)?.[0];
   }
 
   /** For buttons whose order needs a target. */
