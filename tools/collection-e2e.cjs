@@ -171,7 +171,7 @@ const { chromium } = require('playwright');
 
     async legend() {
       // somebody who has the other legendary skins, so that the Knight Trooper is the one that is left
-      await start({ points: 700, opened: 3, owned: { 'trooper.frost': 1, 'raider.hussar': 1, 'brute.bastion': 1, 'sniper.lancer': 1 }, chosen: { 'skin.trooper': 'trooper.frost' } });
+      await start({ points: 700, opened: 3, owned: { 'trooper.frost': 1, 'raider.hussar': 1, 'brute.bastion': 1, 'sniper.lancer': 1, 'howitzer.bombard': 1 }, chosen: { 'skin.trooper': 'trooper.frost' } });
       await page.click(`nav ${tab}`);
       check('the crate of level 5 is said to have a legendary skin', /with a legendary skin/.test(await text('.coll-level')), await text('.coll-level'));
       await page.click('.coll-level .big-btn');
@@ -187,8 +187,8 @@ const { chromium } = require('playwright');
       const mine = await inConsole(0);
       check('the console shows a Knight', mine.drawn && mine.files.includes('skins/trooper-knight'), mine);
       if (RENDERER !== '2d') {
-        await page.waitForFunction(() => window.game.view.models.special.some((l) => l?.n)); // the opening of a match shows the whole board first
-        const lit = await page.evaluate(() => window.game.view.models.special.find(Boolean).mats.every((m) => window.game.view.lit.has(m.body)));
+        await page.waitForFunction(() => window.game.view.models.armory.here.some((l) => l?.n)); // the opening of a match shows the whole board first
+        const lit = await page.evaluate(() => window.game.view.models.armory.here.find(Boolean).mats.every((m) => window.game.view.lit.has(m.body)));
         check('Knights stand on the board, in the same light as the others', lit);
       }
       await shot('legend-match');

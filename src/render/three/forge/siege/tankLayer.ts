@@ -7,6 +7,7 @@ import { CALM, FORGE_UNITS, calm, farTint } from '../units/style';
 import { SHADOW_LAYER } from '../../style';
 import { DRESS_HOWITZER, DRESS_VERTEX, dressUniforms } from '../skins/dress';
 import { QUIET } from '../skins/finishes';
+import { specialOf } from '../skins/specials';
 import { LOOK } from './look';
 
 /** Everything the vertex shader needs to pose one Howitzer. */
@@ -27,11 +28,11 @@ export interface TankPose {
   color: readonly number[];
   shade: number;
   burn: number;
-  /** Row of the finish table, 0 for the standard look. */
+  /** The number of its skin, see skins/specials.ts. */
   skin: number;
 }
 
-const H = FORGE_UNITS.calm.howitzer;
+const { howitzer: H, shapesHowitzer: OWN } = FORGE_UNITS.calm;
 
 const VERTEX_HEAD = /* glsl */ `
   attribute vec3 aPart;
@@ -140,7 +141,8 @@ export class TankLayer {
   private farTint = { value: 0 };
   private calm = { value: 0 };
 
-  constructor(asset: HowitzerAsset, readonly capacity: number, turretX: number) {
+  /** `ownSteel`: as in the material of the infantry (units/material.ts). */
+  constructor(asset: HowitzerAsset, readonly capacity: number, turretX: number, ownSteel = 0) {
     const make = (size: number) => {
       const a = new InstancedBufferAttribute(new Float32Array(capacity * size), size);
       a.setUsage(DynamicDrawUsage);
@@ -162,6 +164,7 @@ export class TankLayer {
       uTurretX: { value: turretX },
       uFarTint: this.farTint,
       uQuiet: this.calm,
+      uOwnSteel: { value: ownSteel },
       ...dressUniforms(),
     };
     const vertex = (s: WebGLProgramParametersWithUniforms) => {
@@ -180,7 +183,7 @@ export class TankLayer {
     mat.onBeforeCompile = (s) => {
       vertex(s);
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vTint;\nvarying vec3 vLook;\nvarying vec3 vRaw;\nvarying vec2 vTurret;\nuniform float uFarTint;\nuniform float uQuiet;' + CALM + ASH + DRESS_HOWITZER)
+        .replace('#include <common>', '#include <common>\nvarying vec3 vTint;\nvarying vec3 vLook;\nvarying vec3 vRaw;\nvarying vec2 vTurret;\nuniform float uFarTint;\nuniform float uQuiet;\nuniform float uOwnSteel;' + CALM + ASH + DRESS_HOWITZER)
         .replace('#include <map_fragment>', /* glsl */ `
           float left = ash();
           if (left < 0.0) discard;
@@ -192,12 +195,13 @@ export class TankLayer {
           Coat coat = Coat(skin.rgb * (1.0 - paint), paint, 1.0, orm.g, orm.b, vec2(0.0), vec2(0.0));
           vec3 team = tone * 1.9;
           float up = facesUp(vNormal);
-          coat.bare = calmed(coat.bare, plainSteel(coat.bare), team * (1.0 - paint), up * mix(${FORGE_UNITS.calm.coverHowitzer.toFixed(3)}, ${H.turret.toFixed(3)}, vTurret.x), uQuiet);
+          vec3 steel = uOwnSteel > 0.0 ? coat.bare * uOwnSteel : plainSteel(coat.bare);
+          coat.bare = calmed(coat.bare, steel, team * (1.0 - paint), up * mix(${FORGE_UNITS.calm.coverHowitzer.toFixed(3)}, uOwnSteel > 0.0 ? ${OWN.turret.toFixed(3)} : ${H.turret.toFixed(3)}, vTurret.x), uQuiet);
           vec3 bindX = dFdx(vBind), bindY = dFdy(vBind);
           if (vSkin > 0.5) dress(coat, skin.rgb, team, up, vTurret.x, bindX, bindY);
           diffuseColor.rgb = coat.bare + skin.rgb * team * coat.shade * coat.paint;
           diffuseColor.rgb = mix(diffuseColor.rgb, vTint * mix(${FORGE_UNITS.farTint.metal.toFixed(2)}, 1.0, paint), uFarTint) * vLook.y;
-          diffuseColor.rgb *= mix(1.0, vTurret.y, uQuiet * (vSkin > 0.5 ? ${QUIET.howitzer.dimmed.toFixed(3)} : 1.0));
+          diffuseColor.rgb *= mix(1.0, vTurret.y, uQuiet * (vSkin > 0.5 ? ${QUIET.howitzer.dimmed.toFixed(3)} : uOwnSteel > 0.0 ? ${OWN.dimmed.toFixed(3)} : 1.0));
           diffuseColor.rgb = mix(diffuseColor.rgb, ${v3(P.burnt)} + skin.rgb * 0.05, min(vLook.z, 1.0));`)
         .replace('#include <roughnessmap_fragment>', `float roughnessFactor = min(coat.rough + ${FORGE_UNITS.calm.rough.toFixed(3)} * uQuiet, 1.0);`)
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = coat.metal;')
@@ -256,7 +260,7 @@ export class TankLayer {
     const k = this.n * 3;
     this.look[k] = t.heave; this.look[k + 1] = t.shade; this.look[k + 2] = t.burn;
     this.tint.set(t.color as ArrayLike<number>, k);
-    this.skin[this.n] = t.skin;
+    this.skin[this.n] = specialOf(t.skin) ? 0 : t.skin; // a special skin has its own model and no finish
     this.n++;
   }
 

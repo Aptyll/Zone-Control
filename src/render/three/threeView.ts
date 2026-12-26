@@ -336,7 +336,7 @@ export class ThreeView implements WorldView {
 
   /** Lets every solid material in the scene take light from flashes. Runs when something was added to the scene, or the armor of a special skin has come. */
   private lightMaterials(): void {
-    const n = this.scene.children.length + this.models.group.children.length;
+    const n = this.scene.children.length + this.models.group.children.length + this.siege.tanks.group.children.length;
     if (n === this.litObjects) return;
     this.litObjects = n;
     this.scene.traverse((o) => {
@@ -388,6 +388,7 @@ export class ThreeView implements WorldView {
 
   wear(player: number, skins: Skins): void {
     this.models.dress(player, skins);
+    this.siege.tanks.hasSkin(this.models.wardrobe.skin(player, UT.Howitzer)); // asks for its armor
   }
 
   background(name: BackgroundName): void {
@@ -432,7 +433,7 @@ export class ThreeView implements WorldView {
     this.drawnAt = q;
     this.kit.wisps = q.wisps;
     this.models.triangleBudget = FORGE_UNITS.triangleBudget * q.triangles;
-    this.siege.lodShift = q.tankLod;
+    this.siege.tanks.lodShift = q.tankLod;
     this.light.setShadows((FORGE ? MAP_STYLE : ARENA).shadow.size * q.shadows);
     this.resize(cam);
   }

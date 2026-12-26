@@ -74,6 +74,7 @@ const SPECIALS: ReadonlyArray<readonly [skin: string, name: string, unit: SkinUn
   ['hussar', 'Knight', 'raider'],
   ['bastion', 'Knight', 'brute'],
   ['lancer', 'Knight', 'sniper'],
+  ['bombard', 'Knight', 'howitzer'],
 ];
 
 /** A unit's name as players see it. */

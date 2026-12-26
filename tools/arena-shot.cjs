@@ -1,5 +1,5 @@
 // Stills of the real game in its normal look, on a stepped clock so they are repeatable.
-// Usage: node tools/arena-shot.cjs <url> <outDir> [scene ...]   (env: W, H, DPR, HUD=1, RENDERER=2d, FRAMES=n for a numbered sequence, EVERY=k to draw only each k-th frame of it, MODE=teams for four pairs, WEAR=ivory,tiger,,onyx for a skin per player)
+// Usage: node tools/arena-shot.cjs <url> <outDir> [scene ...]   (env: W, H, DPR, HUD=1, RENDERER=2d, FRAMES=n for a numbered sequence, EVERY=k to draw only each k-th frame of it, MODE=teams for four pairs, WEAR=ivory,tiger,,onyx for a skin per player, and knights for the whole set of special skins)
 // Start a server first: npx vite --port 5199
 const { chromium } = require('playwright');
 const gameUrl = require('./game-url.cjs');
@@ -86,7 +86,7 @@ const SCENES = {
   mfoot: `run(6); look(48,192,+(t||21)); run(1);`,
   medge: `army(0,14,[0,2,1],40,176,-1); bunker(0,2,7); run(6); look(26,176,+(t||21)); run(1);`,
   mbig: `bunker(0,3,5); bunker(2,5,3); bunker(4,3,3); const a=army(0,110,[0,2,1,0,3],76,122,-.6), b=army(2,110,[0,1,2,0,3],124,90,2.6), c=army(4,60,[0,1,0,2],84,82,1); go(0,a,112,98); go(2,b,88,114); go(4,c,100,104); run(150); look(100,103,+(t||21));`,
-  mtanks: `bunker(2,5,4); const h=army(0,3,[4],78,118,0); army(0,14,[0,2,0,3],86,116,0); for (const i of h) { const u=w.units[i]; u.deploy=u.mode=1; } const b=army(2,34,[0,1,2,0],122,112,3.14); go(2,b,84,117); run(+(110)); look(98,114,+(t||21));`,
+  mtanks: `bunker(2,5,4); for (let i=0;i<3;i++) { const u=w.spawnUnit(0,4,77,111+i*6); u.facing=0; u.siegeGoal=u.siege=u.pSiege=1; } army(0,14,[0,2,0,3],86,116,0); const b=army(2,34,[0,1,2,0],122,112,3.14); go(2,b,84,117); run(+(110)); look(98,114,+(t||21));`,
   mnuke: `bunker(2,4,3); const b=army(2,60,[0,1,2,0,3],108,92,3.14), a=army(0,30,[0,2,1],80,100,0); go(0,a,90,97); go(2,b,92,97); run(40); nuke(0,108,92); run(22); look(98,96,+(t||21));`,
   mfall: `const s=bunker(2,4,4); bunker(0,3,5); s.hp=s.maxHp*.2; const a=army(0,40,[0,2,1,0,3],100,130,-1.2); go(0,a,112,116); army(2,12,[0,2],112,104,1.57); run(100); w.destroyStruct(s,0); run(14); look(108,115,+(t||21));`,
   opening: `run(150); look(37.5,180,14);`,
@@ -173,7 +173,13 @@ const SCENES = {
         const { loadPatterns } = await import(dress);
         await loadPatterns();
         const units = ['trooper', 'raider', 'brute', 'sniper', 'howitzer', 'builder'];
-        names.split(',').forEach((f, player) => window.game.view.wear(player, Object.fromEntries(units.map((u) => [u, f]))));
+        const { SPECIALS, skinNumber } = await import('/src/render/three/forge/skins/specials.ts');
+        const knights = Object.fromEntries(Object.entries(SPECIALS).map(([name, unit]) => [unit, name]));
+        const { view } = window.game;
+        names.split(',').forEach((f, player) => view.wear(player, f === 'knights' ? knights : Object.fromEntries(units.map((u) => [u, f]))));
+        // their armor is only downloaded when somebody wears it
+        const here = () => Object.entries(knights).every(([unit, name]) => (unit === 'howitzer' ? view.siege.tanks : view.infantry).hasSkin(skinNumber(unit, name)));
+        if (names.includes('knights')) while (!here()) await new Promise((r) => setTimeout(r, 50));
       }, [WEAR, dress]);
     }
     await p.evaluate(({ setup, hud, t }) => {

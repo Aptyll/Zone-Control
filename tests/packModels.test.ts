@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { Mesh, Object3D } from 'three';
@@ -17,10 +17,13 @@ function summary(m: Mesh, name: string): [number, number] {
   return [idx.length, sum / idx.length];
 }
 
+/** Every model there is, because one that cannot be packed stops the build. */
+const models = (readdirSync('public/forge', { recursive: true }) as string[]).filter((file) => file.endsWith('.glb')).sort();
+
 describe('packed models', () => {
-  for (const file of ['units/trooper', 'siege-tank/howitzer']) {
+  for (const file of models) {
     it(`${file} keeps its shape, names and animation at half the size or less`, async () => {
-      const raw = readFileSync(`public/forge/${file}.glb`);
+      const raw = readFileSync(`public/forge/${file}`);
       const packed = await packModel(raw);
       expect(packed.byteLength).toBeLessThan(raw.byteLength / 2);
       const [a, b] = await Promise.all([open(raw), open(packed)]);

@@ -1,4 +1,6 @@
-"""Mechanical checks on the transform: ground contact of the feet and parts that cut through each other."""
+"""Mechanical checks on the transform: ground contact of the feet and parts that cut through each other.
+python check.py [bombard]"""
+import importlib
 import sys
 
 import bpy
@@ -9,7 +11,7 @@ import model
 import pose
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
-objs = model.finish_copies(*model.assemble())
+objs = model.finish_copies(*model.assemble(importlib.import_module(sys.argv[1]).PARTS if len(sys.argv) > 1 else None))
 bpy.context.view_layer.update()
 base = {n: o.matrix_world.copy() for n, o in objs.items()}
 polys = {n: [tuple(p.vertices) for p in o.data.polygons] for n, o in objs.items()}

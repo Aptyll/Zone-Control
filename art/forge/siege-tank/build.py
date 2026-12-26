@@ -1,8 +1,10 @@
-"""Builds the Howitzer for the game: python build.py [--size 2048] [--no-bake]
+"""Builds the Howitzer for the game: python build.py [bombard] [--size 2048] [--no-bake]
 
 Writes public/forge/siege-tank/howitzer.glb (parts at three detail levels plus the deploy animation)
-and the baked maps next to it. Needs `pip install bpy pillow numpy` on Python 3.13.
+and the baked maps next to it. With the name of another armor (bombard.py) it writes that one's files,
+which begin with its name. Needs `pip install bpy pillow numpy` on Python 3.13.
 """
+import importlib
 import os
 import sys
 
@@ -20,6 +22,10 @@ import surface
 from kit import SLOTS, shade
 
 SIZE = int(sys.argv[sys.argv.index("--size") + 1]) if "--size" in sys.argv else 2048
+ARMOR = importlib.import_module(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isalpha() else None
+MODEL, MAPS = (ARMOR.NAME, f"{ARMOR.NAME}_") if ARMOR else ("howitzer", "")
+FINER = 2 if ARMOR else 1  # how much finer the maps are baked than saved. Another armor is one more download, and half the size looks the same in the game
+SAVED = SIZE // FINER
 FRAMES = 64
 LODS = {1: 0.26, 2: 0.07}
 
@@ -38,7 +44,7 @@ def unwrap(obs):
     bpy.ops.uv.smart_project(angle_limit=np.radians(60), island_margin=0.0, scale_to_bounds=False)
     bpy.ops.uv.select_all(action="SELECT")
     bpy.ops.uv.average_islands_scale()
-    bpy.ops.uv.pack_islands(margin=2.5 / SIZE, margin_method="ADD", rotate=True, shape_method="AABB")
+    bpy.ops.uv.pack_islands(margin=2.5 / SAVED, margin_method="ADD", rotate=True, shape_method="AABB")
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
@@ -47,7 +53,7 @@ def bake(obs):
     sc.render.engine = "CYCLES"
     sc.cycles.samples = 6
     sc.cycles.use_denoising = False
-    sc.render.bake.margin = 6
+    sc.render.bake.margin = 6 * FINER
     sc.render.bake.use_selected_to_active = False
     # sources sit far apart so nothing shades its neighbor
     maps = {}
@@ -60,16 +66,17 @@ def bake(obs):
             node.image = img
             t.nodes.active = node
         select(obs)
-        bpy.ops.object.bake(type="NORMAL" if output == "normal" else "EMIT", margin=6)
+        bpy.ops.object.bake(type="NORMAL" if output == "normal" else "EMIT", margin=6 * FINER)
         a = np.empty(SIZE * SIZE * 4, np.float32)
         img.pixels.foreach_get(a)
-        maps[output] = (np.clip(a.reshape(SIZE, SIZE, 4)[::-1], 0, 1) * 255 + 0.5).astype(np.uint8)
+        a = a.reshape(SAVED, FINER, SAVED, FINER, 4).mean((1, 3))[::-1]
+        maps[output] = (np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)
         print("baked", output, flush=True)
     # the team mask lives in the upper half of alpha, so no browser throws away color where it is empty
     color = np.dstack([maps["color"][..., :3], 128 + maps["mask"][..., 0] // 2])
-    Image.fromarray(color, "RGBA").save(f"{OUT}/color.webp", quality=88, exact=True, method=5)
-    Image.fromarray(maps["orm"][..., :3]).save(f"{OUT}/orm.webp", quality=86, method=5)
-    Image.fromarray(maps["normal"][..., :3]).save(f"{OUT}/normal.webp", quality=90, method=5)
+    Image.fromarray(color, "RGBA").save(f"{OUT}/{MAPS}color.webp", quality=88, exact=True, method=5)
+    Image.fromarray(maps["orm"][..., :3]).save(f"{OUT}/{MAPS}orm.webp", quality=86, method=5)
+    Image.fromarray(maps["normal"][..., :3]).save(f"{OUT}/{MAPS}normal.webp", quality=90, method=5)
 
 
 def lods(sources):
@@ -101,7 +108,10 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     addon_utils.enable("cycles")
     addon_utils.enable("io_scene_gltf2")
-    o, w, a = model.assemble()
+    if ARMOR:
+        surface.LOOK.update(ARMOR.LOOK)
+        surface.PAINTED, surface.STRIPED, surface.POLISHED = ARMOR.PAINTED, ARMOR.STRIPED, ARMOR.POLISHED
+    o, w, a = model.assemble(ARMOR and ARMOR.PARTS)
     unique = list(o.values()) + [w, a]
     unwrap(unique)
     if "--no-bake" not in sys.argv:
@@ -152,9 +162,9 @@ def main():
             bpy.context.collection.objects.link(c)
             c.parent = x
     print("triangles per detail level", tris)
-    bpy.ops.export_scene.gltf(filepath=f"{OUT}/howitzer.glb", export_format="GLB", export_extras=True, export_yup=True, export_materials="NONE",
+    bpy.ops.export_scene.gltf(filepath=f"{OUT}/{MODEL}.glb", export_format="GLB", export_extras=True, export_yup=True, export_materials="NONE",
                               export_animations=True, export_animation_mode="SCENE", export_force_sampling=True, export_frame_range=True, export_tangents=False)
-    print("glb bytes", os.path.getsize(f"{OUT}/howitzer.glb"))
+    print("glb bytes", os.path.getsize(f"{OUT}/{MODEL}.glb"))
 
 
 main()

@@ -42,11 +42,12 @@ describe('portraits', () => {
 
   it('can turn their heads, also in armor of their own', () => {
     const soldiers = SKIN_UNITS.filter((u) => u !== 'howitzer');
-    const maps = [...soldiers.map((u) => turnFile(u)), ...Object.entries(SPECIALS).map(([skin, unit]) => turnFile(unit, skin))];
+    const armor = Object.entries(SPECIALS).filter(([, unit]) => unit !== 'howitzer');
+    const maps = [...soldiers.map((u) => turnFile(u)), ...armor.map(([skin, unit]) => turnFile(unit, skin))];
     expect(new Set(maps).size).toBe(maps.length);
     expect(maps.filter((file) => !existsSync(`public/forge/${file}`)), 'make them: python turn.py in art/forge/units').toEqual([]);
     expect(turnFile('trooper', 'ivory')).toBe(turnFile('trooper'));
-    expect(turnFile('howitzer')).toBeNull();
+    expect(['', 'bombard'].map((skin) => turnFile('howitzer', skin))).toEqual([null, null]);
   });
 });
 
@@ -67,19 +68,25 @@ describe('special skins', () => {
     expect([0, rowOf('ivory')].map(specialOf)).toEqual([undefined, undefined]);
   });
 
-  /** Triangles of each level of detail in a model file. */
+  /** Triangles of each level of detail in a model file. A soldier's are named lod0 to lod2, and the parts of a Howitzer end in __1 and __2 but for the finest. */
   const triangles = (file: string): number[] => {
-    const glb = readFileSync(`public/forge/units/${file}.glb`);
+    const glb = readFileSync(`public/forge/${file}.glb`);
     const g = JSON.parse(glb.toString('utf8', 20, 20 + glb.readUInt32LE(12)));
-    return g.nodes.map((n: { name: string; mesh: number }) => [n.name, g.accessors[g.meshes[n.mesh].primitives[0].indices].count / 3]).sort().map(([, count]: [string, number]) => count);
+    const levels = [0, 0, 0];
+    for (const n of g.nodes) if (n.mesh !== undefined) levels[Number(/(?:lod|__)(\d)$/.exec(n.name)?.[1] ?? 0)] += g.accessors[g.meshes[n.mesh].primitives[0].indices].count / 3;
+    return levels;
   };
+  const folderOf = (unit: SkinUnit): string => (unit === 'howitzer' ? 'siege-tank' : 'units');
+  const mapsOf = (unit: SkinUnit): string[] => (unit === 'howitzer' ? ['color', 'orm', 'normal'] : ['0_a', '0_m', '0_n', '1_a', '1_m', '1_n']);
 
   it('have all their files, and are not much heavier than their unit', () => {
     for (const [name, unit] of special) {
-      for (const lod of [0, 1]) for (const map of ['a', 'm', 'n']) expect(existsSync(`public/forge/units/${name}_${lod}_${map}.webp`), name).toBe(true);
-      const [own, usual] = [triangles(name), triangles(unit)];
-      expect(own).toHaveLength(3);
-      own.forEach((n, lod) => expect(n / usual[lod], `${name}, level of detail ${lod}`).toBeLessThan(1.6));
+      for (const map of mapsOf(unit)) expect(existsSync(`public/forge/${folderOf(unit)}/${name}_${map}.webp`), `${name}_${map}`).toBe(true);
+      const [own, usual] = [name, unit].map((file) => triangles(`${folderOf(unit)}/${file}`));
+      own.forEach((n, lod) => {
+        expect(n, `${name}, level of detail ${lod}`).toBeGreaterThan(0);
+        expect(n / usual[lod], `${name}, level of detail ${lod}`).toBeLessThan(1.6);
+      });
     }
   });
 });

@@ -18,6 +18,12 @@ background mode also works for the first two).
 
 `kit.py` has the modeling helpers, `model.py` the parts, `surface.py` the materials, and `pose.py` the transform.
 
+`bombard.py` is the armor of the Knight Howitzer, a [special skin](../../../docs/visuals/skins.md#special-skins). It
+replaces the parts that look different and says which colors its materials have. Wheels, legs and movements stay the same.
+`build.py bombard`, `check.py bombard` and `preview.py out p... --armor bombard` work on it; its files begin with its
+name, and its maps are saved at half the size they are baked at. After changing `model.py`, `kit.py` or `surface.py`,
+build both.
+
 The whole transform is a function of one number, 0 packed to 1 deployed. The simulation owns that number
 (`Unit.siege`), so an order that interrupts the transform just runs it backwards and nothing can pop.
 The renderer is in `src/render/three/forge/siege/`; its look numbers are in `look.ts`, gameplay numbers in `SIEGE`
