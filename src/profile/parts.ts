@@ -44,19 +44,27 @@ addPart('home', 20, (host, { menu }) => {
 const METALS: Metal[] = ['bronze', 'steel', 'gold'];
 const SHOWN = 3; // milestones on the end screen, the best ones first
 
+/** How the armies grew, as the way to everything else about this match. */
 addPart('end', 10, (host, { game, menu }) => {
   game.recorder?.update(); // the match may have ended in this very frame
   const m = findMatch(game.recorder?.id ?? '');
   const d = m && matchDetails(m.id);
   if (!m || !d) return;
-  const best = milestonesOf(m.id).reverse().sort((a, b) => METALS.indexOf(b.metal) - METALS.indexOf(a.metal));
-  const more = best.length - SHOWN;
-  host.innerHTML = `${best.length ? `<div class="end-medals">${best.slice(0, SHOWN).map((x) => `<button data-tip="${x.goal}">${medal(x, 46)}<span><b>${x.name}</b><small>${x.goal}</small></span></button>`).join('')}
-    ${more > 0 ? `<button class="more">+${more}</button>` : ''}</div>` : ''}<button class="end-match">${smallGraph(d, { colors: colorsOf(m), names: playerNames(m, d) }, 480, 72)}<span>Match details${icon('next')}</span></button>`;
-  const open = (page: string, arg: string) => () => {
+  host.innerHTML = `<button class="end-match">${smallGraph(d, { colors: colorsOf(m), names: playerNames(m, d) }, 320, 90)}<span><small>Armies over time</small><b>Match details${icon('next')}</b></span></button>`;
+  host.querySelector('button')!.addEventListener('click', () => {
     game.audio?.click();
-    menu.open(page, arg);
-  };
-  host.querySelector('.end-match')!.addEventListener('click', open('match', m.id));
-  host.querySelectorAll('.end-medals button').forEach((b) => b.addEventListener('click', open('profile', 'milestones')));
+    menu.open('match', m.id);
+  });
+});
+
+addPart('honors', 10, (host, { game, menu }) => {
+  game.recorder?.update();
+  const best = milestonesOf(game.recorder?.id ?? '').reverse().sort((a, b) => METALS.indexOf(b.metal) - METALS.indexOf(a.metal));
+  const more = best.length - SHOWN;
+  host.innerHTML = best.slice(0, SHOWN).map((x) => `<button class="end-honor" data-tip="${x.goal}">${medal(x, 52)}<b>${x.name}</b></button>`).join('')
+    + (more > 0 ? `<button class="end-honor more" data-tip="See all of them">+${more}</button>` : '');
+  host.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+    game.audio?.click();
+    menu.open('profile', 'milestones');
+  }));
 });

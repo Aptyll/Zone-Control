@@ -105,9 +105,10 @@ export class TutorialScenario implements Scenario {
     }
     const { game } = this;
     const hud = game.hud!;
-    hud.end.showCard(lastCard(d, game.world.time, {
+    hud.end.showCard(lastCard(d, {
       onExit: () => this.exit(),
       onPlay: () => this.playRealMatch(),
+      onAgain: () => startTutorial(game),
       mountParts: (el) => mountParts('tutorial', el, { game, menu: hud.menu }),
     }));
   }

@@ -55,8 +55,9 @@ addPage({
 | --- | --- |
 | `player` | The button at the top right of every page. It opens the page `profile`. About 48 pixels high |
 | `home` | Beside the choices on the Play page, for people who have played a match or the tutorial. 320 pixels wide |
-| `end` | The results of a match, between the player's own numbers and the table. About 650 pixels wide. `place` also has `over` and `won` |
-| `tutorial` | The last card of the tutorial, under the medal. About 650 pixels wide |
+| `end` | The results of a match, below the player's own numbers. About 300 pixels wide and 130 high, 250 wide in a narrow window. `place` also has `over` and `won` |
+| `honors` | The results of a match, at the feet of the soldiers in the middle: what it has earned. Each thing is an `.end-honor`, a picture with a short name below it. `place` as above |
+| `tutorial` | The last card of the tutorial, in the same place as `honors` |
 
 The results can show twice in one match: when the player's team is out (`over: false`) and when the match is decided (`over: true`). Anything that counts a match must count it once.
 
@@ -88,13 +89,21 @@ The results can show twice in one match: when the player's team is out (`over: f
 `EndScreen` (`src/menu/end.ts`), in two steps:
 
 1. **The finale.** The camera goes to the place where the last bunker falls, and the result stands above it for 3.6 seconds. Before, a card covered that explosion in the moment it happened, which hid the best picture of the match. Any key or click leads on, but not in the first 0.9 seconds: those clicks were meant for the fight.
-2. **The results**, in a drawer beside that place, like the settings: the result, the player's own four numbers, after a defeat one thing to try next time, what other modules add (`addPart('end', ...)`), and the teams in the order they finished. Everything else about the match is one click away under "Match details".
+2. **The results** frame that place instead of covering it. The word gets smaller and stays above it, and below it a console comes up, in the [steel](../visuals/hud.md#steel) of the match:
+   - **In the middle, higher than the rest,** the kind of soldier that did the most for the player (`mainSoldier`), with their partner's behind it. They breathe and look around, like those in the unit display. At their feet stands what the match has earned: the three best medals, one after the other, a new picture, the way to the next level, and a crate.
+   - **On the left** the player's four numbers and how the armies grew. After a defeat one thing to try next time stands there instead of the graph, in 105 letters or fewer: a loss is the moment when somebody wants to know what to do, not to read.
+   - **On the right** everybody in the order they finished, with one score each, like the scores during the match.
 
-- **The buttons stay in view** at the bottom, whatever is above them. "Play again" is the big one. After a win the next level is offered ("Try Normal"). Clicks do nothing in the first 0.4 seconds.
+Everything else about the match is one click away under "Match details", with the kills and losses of all players. Until 2026-12-26 the results were a gray drawer on the left with a table of 32 numbers, and the place where it was decided had what was left of the window.
+
+- **The buttons are one row on the lower edge**: the big one in the middle below the soldiers ("Play again"), what leads away on its left, what else there is to do on its right. After a win the next level is offered ("Try Normal"). Clicks do nothing in the first 0.4 seconds.
+- **The arena is only a picture now**: no health bars, no circles, no rising numbers (`Game.scenic`).
+- **After a defeat it is the same picture with the light turned down**, not a red one.
+- It fits every window down to 960 by 560 HUD pixels. A low one shows less of the soldiers, a narrow one leaves out who destroyed the last bunker.
 - When the player's team is out while others still fight, the same comes up with "Keep watching". When the rest is decided later, the results come back without a second finale.
 - A player whose partner fights on gets no end screen but the panel in `src/team/watch.ts`; leaving from there shows the results as they are.
 - The whole map is revealed as soon as the match is decided.
-- **The tutorial ends the same way**, so the first victory of a new player looks like one, and they know the screen when their first match ends. In the place of the results stand the first medal, the first crate and the six keys to remember (`showCard`, filled by `lastCard` in `src/tutorial/ui.ts`).
+- **The tutorial ends the same way**, so the first victory of a new player looks like one, and they know the screen when their first match ends. In the place of the results stand the first medal and the first crate, the six keys to remember, and what is different in a real match (`showCard`, filled by `lastCard` in `src/tutorial/ui.ts`).
 
 `node tools/end-e2e.cjs http://localhost:5199/ [folder for screenshots]` ends matches in every way.
 

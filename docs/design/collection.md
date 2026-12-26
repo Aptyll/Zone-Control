@@ -37,8 +37,8 @@ Left: the unit types, the backgrounds and the profile pictures, each as it looks
 
 `reward.ts` puts the level on other screens, through `addPart` ([menus.md](menus.md#add-a-part-to-a-screen)). A crate opens over the screen it was opened from, and closing it goes back there.
 
-- **Results of a match:** one row with the level, the bar, and what paid for it ("+86 for playing, +100 for winning"). The bar fills once, a moment after the results open, because the result comes first. A new level plays the upgrade sound and brings the button "Open crate". With Screen shake off the bar stands there full at once. A match that pays nothing shows no row. Below it, a new picture from a milestone of this match, up to three: one click uses it.
-- **Last card of the tutorial:** the first crate, one line and one button, above "Play a real match".
+- **Results of a match:** one row at the feet of the soldiers with the level, the bar and what the match gave ("+186", and the tooltip says what for). The bar fills once, a moment after the results open, because the result comes first. A new level plays the upgrade sound and brings the button "Open crate". With Screen shake off the bar stands there full at once. A match that pays nothing shows no row. Above it, beside the medals, the newest picture from a milestone of this match: one click uses it. Others wait in the collection with their mark.
+- **Last card of the tutorial:** the first crate, one line and one button in the same place, above "Play a real match".
 - **First page:** the same line beside the choices while a crate waits, and nothing when none does. Together with the mark on the tab that is all: no pop-ups and no countdowns.
 
 None of these is a large button: "Play again", "Play a real match" and "Play" stay the only ones.

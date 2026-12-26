@@ -146,7 +146,7 @@ export class Canvas2DView implements WorldView {
       r.drawStructure(cam, s, { mark: game.markOf(s), remembered: vis === 2, spawnFrac: spawnFraction(s) });
     }
     r.drawVents(cam);
-    r.drawStructureExtras(cam, game);
+    if (!game.scenic) r.drawStructureExtras(cam, game);
     drawUnits(r.ctx, w, cam, alpha, game.unitDrawn, (u) => game.markOf(u), game.unitSensorOnly, r.time, r.words);
     drawProjectiles(r.ctx, w, cam, alpha, (x, y) => game.isVisibleAt(x, y), game.effects.shots);
     if (!game.revealAll) r.drawFog(cam, w, game.human);

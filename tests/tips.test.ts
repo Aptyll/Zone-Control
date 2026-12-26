@@ -361,7 +361,7 @@ describe('tips', () => {
 describe('the lesson on the end screen', () => {
   it('picks what the player missed most', () => {
     const w = make();
-    expect(matchLesson(w, 0, false, true, name).advice).toContain('no soldier upgrades');
+    expect(matchLesson(w, 0, false, true, name).advice).toContain('soldier upgrades');
     for (const u of UPGRADES.slice(0, 5)) w.players[0].upgrades[u.id] = 3;
     expect(matchLesson(w, 0, false, true, name).advice).toContain('second bunker');
     w.players[0].stats.bunkersBuilt = 3;
@@ -372,5 +372,20 @@ describe('the lesson on the end screen', () => {
       const won = matchLesson(new World({ seed: 1, humanPlayer: true, mode }), 0, true, true, name).advice;
       expect(won.includes('partner'), mode).toBe(mode === 'teams');
     }
+  });
+
+  it('is short enough for its place, whatever it says', () => {
+    const w = make();
+    const { stats, upgrades } = w.players[0];
+    const letters = () => withKeys(matchLesson(w, 0, false, false, name).advice).replace(/<[^>]+>/g, '').length;
+    const all = [letters()];
+    for (const u of UPGRADES.slice(0, 5)) upgrades[u.id] = 3;
+    all.push(letters());
+    Object.assign(stats, { bunkersBuilt: 3, losses: 2581, kills: 1240 });
+    all.push(letters());
+    stats.kills = 2580;
+    all.push(letters());
+    expect(new Set(all).size).toBe(4);
+    expect(Math.max(...all)).toBeLessThanOrEqual(105);
   });
 });

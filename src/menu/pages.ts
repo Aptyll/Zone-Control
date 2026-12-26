@@ -36,8 +36,10 @@ interface Spots {
   player: Place;
   /** Beside the main button of the first page, for people who have played before. */
   home: Place;
-  /** Under the result on the end screen, above the buttons. */
+  /** On the end screen, below the player's numbers. */
   end: EndPlace;
+  /** In its middle, at the feet of the soldiers: what this match has earned. */
+  honors: EndPlace;
   /** On the last card of the tutorial, above the buttons. */
   tutorial: Place;
 }

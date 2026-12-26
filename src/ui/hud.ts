@@ -185,6 +185,7 @@ export class Hud {
       this.selection?.reset(); // its pictures need more or fewer pixels now
       this.fillIcons(r);
       for (const s of this.steel) s.reset();
+      this.end?.resize();
     });
     quality.onLowered = () => this.notice('Graphics lowered to keep the match smooth. You can change this in the settings', 'info', { face: sign('settings', '#c3ccd6') });
     this.card = new CommandCard(this.g, () => this.upgradesOpen, (msg) => this.answer(msg));
@@ -374,7 +375,7 @@ export class Hud {
     if (now && now !== document.body && now.getAttribute('role') !== 'radio') return false;
     // online, Enter is the chat's on the end screen
     const screen = this.menu.isOpen ? '#menu main' : this.end.isOpen && !this.g.online ? '#overlay' : '';
-    const button = screen && document.querySelector<HTMLElement>(`${screen} .big-btn`);
+    const button = screen && document.querySelector<HTMLElement>(`${screen} :is(.big-btn, .end-main)`);
     if (button) button.click();
     return !!button;
   }
@@ -657,8 +658,8 @@ export class Hud {
   /** What the player looked at in a match stays in view beside the settings or the results. Closing them puts it back where it was. */
   private makeRoom(dt: number): void {
     const { cam, playing } = this.g;
-    cam.covered = this.end.isOpen ? 0 : this.console;
-    const to = playing ? Math.max(this.settings.covers(), this.end.covers()) : 0;
+    cam.covered = this.end.isOpen ? this.end.covered() : this.console;
+    const to = playing ? this.settings.covers() : 0;
     cam.aside = Math.abs(to - cam.aside) < 1 ? to : cam.aside + (to - cam.aside) * (1 - Math.exp(-dt / 0.05));
   }
 

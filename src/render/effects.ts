@@ -26,6 +26,8 @@ export class Effects {
 
   rings: Array<{ x: number; y: number; r0: number; r1: number; t: number; dur: number; color: string; width: number }> = [];
   texts: FloatingText[] = [];
+  /** Whether those and the markers of orders are drawn: not while the world is only something to look at. */
+  marks = true;
   flashes: Array<{ x: number; y: number; r: number; t: number; dur: number; color: string }> = [];
   /** Burns a nuke leaves, for the 2D renderer. The three.js one draws its own. */
   burns: Array<{ x: number; y: number; r: number; t: number; dur: number }> = [];
@@ -206,6 +208,7 @@ export class Effects {
 
   /** Command markers and floating text, which makes way for `words` of the HUD. */
   drawMarkers(ctx: CanvasRenderingContext2D, cam: Camera, words: readonly Words[], textYScale = 1): void {
+    if (!this.marks) return;
     const z = cam.zoom;
     const b = cam.bounds(4);
     for (const m of this.markers) drawMarker(ctx, cam, m);

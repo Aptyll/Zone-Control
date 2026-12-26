@@ -498,6 +498,7 @@ export class Game {
     const alpha = this.stage ? this.stage.update(dt, this.input.pointed) : live ? Math.min(1, this.acc * SIM_HZ) : 1;
     const still = this.paused || (!!this.replay && !this.replay.playing);
     this.effects.update(still ? 0 : dt);
+    this.effects.marks = !this.scenic;
     for (const p of this.pings) p.age += dt;
     this.pings = this.pings.filter((p) => !isOver(p));
     this.signals.update(this.paused ? 0 : dt);
@@ -861,9 +862,9 @@ export class Game {
     return this.noFog || this.stage !== null || !!this.intro?.reveals || this.teamOut || this.world.winner >= 0;
   }
 
-  /** The world is only something to look at: behind the menu and in the opening of a match. No health bars then. */
+  /** The world is only something to look at: behind the menu, in the opening of a match and at its end. No health bars and no marks then. */
   get scenic(): boolean {
-    return this.stage !== null || !!this.intro?.showing;
+    return this.stage !== null || !!this.intro?.showing || !!this.hud?.end?.isOpen;
   }
 
   /** True when neither the human nor a partner is left. */
@@ -908,6 +909,7 @@ export class Game {
 
   /** How something is marked on the board: selected, looked at, or softly, because the next click would hit it. */
   markOf(thing: Unit | Structure): Mark | null {
+    if (this.scenic) return null;
     const building = 'look' in thing;
     if ((building ? this.selStructs : this.selection).has(thing.id)) return MARKS.firm.go;
     if (thing === this.looked) return MARKS.firm[this.world.allied(thing.owner, this.human) ? 'go' : 'attack'];

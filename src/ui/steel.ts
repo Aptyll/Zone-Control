@@ -13,6 +13,8 @@ const LOOK = {
   light: {
     left: { from: [0, -300], to: [620, 40] },
     right: { from: [-390, -300], to: [-60, 40] },
+    /** The results, in the middle of the screen (menu/end.ts). */
+    middle: { from: [40, -330], to: [1080, 40] },
     shades: [[0, '#5d666f'], [0.34, '#454c55'], [0.8, '#32383f'], [1, '#2b3036']],
   },
   /** Fine lines, as if it was brushed from left to right, and the upright bars between two parts from top to bottom. */
@@ -223,8 +225,8 @@ export class Steel {
   /** For how many frames it still looks at its parts, because they may have changed. */
   private looks: number = LOOKS;
 
-  /** `side` is the corner of the screen that it starts from, `parts` finds what is set into it, and slopes are up to `slope` large. */
-  constructor(private readonly root: HTMLElement, private readonly side: 'left' | 'right', private readonly parts: string, private readonly slope: number) {
+  /** `side` is the corner of `root` that it starts from, `parts` finds what is set into it, and slopes are up to `slope` large. */
+  constructor(private readonly root: HTMLElement, private readonly side: 'left' | 'right' | 'middle', private readonly parts: string, private readonly slope: number) {
     this.canvas.className = 'steelwork';
     this.solid.className = 'steelwork solid';
     for (const e of [this.canvas, this.solid]) e.dataset.side = side;
@@ -251,6 +253,7 @@ export class Steel {
     const corner = this.canvas.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
     const at = (v: number) => Math.round(v * dpr);
+    const edge = corner[this.side === 'right' ? 'right' : 'left'];
     const parts: HTMLElement[] = [];
     const boxes: Box[] = [];
     for (const e of this.root.querySelectorAll<HTMLElement>(this.parts)) {
@@ -259,7 +262,7 @@ export class Steel {
       const bottom = Math.min(r.bottom, e.closest('#hud > *')!.getBoundingClientRect().bottom);
       if (!r.width || bottom - r.top < 1 || getComputedStyle(e).visibility === 'hidden') continue;
       parts.push(e);
-      boxes.push([at(r.left - corner[this.side]), at(r.top - corner.bottom), at(r.right - corner[this.side]), at(bottom - corner.bottom)]);
+      boxes.push([at(r.left - edge), at(r.top - corner.bottom), at(r.right - edge), at(bottom - corner.bottom)]);
     }
     const now = boxes.join(' ');
     if (now !== this.was) {
@@ -281,7 +284,7 @@ export class Steel {
     const rim = Math.round(size('--rim') * dots);
     const cut = CUT * size('--cut') * dots - DIAGONAL * size('--half') * dots;
     const wide = Math.round(this.root.getBoundingClientRect().width * dpr);
-    const inward = this.side === 'left' ? 1 : -1;
+    const inward = this.side === 'right' ? -1 : 1;
     const onScreen = ([x, y]: Point) => y < 0 && inward * x > 0 && inward * x < wide;
 
     const outer = outlines(boxes.map(([l, t, r, b]): Box => [l - rim, t - rim, r + rim, b + rim]))
@@ -301,7 +304,7 @@ export class Steel {
     const { canvas, solid } = this;
     [canvas.width, canvas.height] = [reach, height];
     for (const { style } of [canvas, solid]) [style.width, style.height] = [`${reach / dots}px`, `${height / dots}px`];
-    const left = this.side === 'left' ? 0 : -reach;
+    const left = this.side === 'right' ? -reach : 0;
     const lines = outer.map(points);
     // one line around all of them, that goes back to its start between two
     const ring = lines.flatMap((l) => [...l, l[0], lines[0][0]]).map(([x, y]) => `${((x - left) / dots).toFixed(2)}px ${((y + height) / dots).toFixed(2)}px`);

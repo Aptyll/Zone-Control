@@ -1,9 +1,11 @@
 import './end.css';
-import { SIM_HZ, type Difficulty } from '../config';
+import { SIM_HZ, UT, type Difficulty, type UnitType } from '../config';
 import { onCollectionChange, playerFace } from '../collection';
+import { livingSoldier } from '../collection/look';
 import type { Game } from '../game';
+import { mainSoldier } from '../profile/stats';
 import { number } from '../profile/text';
-import { TEAM } from '../render/palette';
+import { TEAM, TEAM_INK } from '../render/palette';
 import { withKeys } from '../settings/keys';
 import { screenShake } from '../settings/list';
 import { matchLesson } from '../ui/coach';
@@ -12,6 +14,8 @@ import { LEVEL_TEXT, MODE_TEXT, play } from './home';
 import { mountParts } from './pages';
 import { version } from '../net/session';
 import { icon } from '../ui/icons';
+import { Living } from '../ui/living';
+import { Steel } from '../ui/steel';
 import { standings } from './standings';
 
 const SECONDS = {
@@ -27,8 +31,9 @@ const SECONDS = {
 /** The camera goes there in about this many seconds, closer than a match starts, and further than this share of the window it jumps. */
 const CAMERA = { glide: 0.3, near: 1.2, jump: 1.2 };
 
-/** The players' pictures in the table, in CSS pixels. Lower windows show them smaller. */
+/** The players' pictures in the list, and the soldiers in the middle, in HUD pixels. The style sheet can show them smaller. */
 const FACE = 32;
+const HERO = 236;
 
 const HARDER: Partial<Record<Difficulty, Difficulty>> = { easy: 'normal', normal: 'hard' };
 
@@ -38,26 +43,42 @@ interface Fall {
   team: number;
 }
 
-/** What stands in the drawer. All texts are HTML. */
+/** The buttons of the results: the large one in the middle, what leads away on its left, and what else there is to do on its right. */
+export interface EndActions {
+  main: string;
+  left?: string;
+  right?: string;
+}
+
+/** What the results say. All texts are HTML. */
 export interface EndCard {
   won: boolean;
   title: string;
   /** One sentence below it. */
   why: string;
-  /** At the top right: what was played, and how long it took. */
-  played: string;
-  body: string;
-  actions: string;
+  /** Who stands in the middle, the player first, each with a kind of soldier. */
+  heroes: ReadonlyArray<readonly [player: number, type: UnitType]>;
+  /** Beside them, and what stands at their feet. */
+  left: string;
+  below: string;
+  right: string;
+  actions: EndActions;
   /** Wires the buttons and fills the parts. Returns the function that cleans up. */
   mount(el: HTMLElement): () => void;
 }
 
-/** The big word across the window, and again above the results. */
+/** A button of the results. */
+export const endButton = (id: string, label: string, tip = ''): string => `<button id="${id}" class="slab words"${tip && ` data-tip="${tip}"`}>${label}</button>`;
+/** The one that Enter presses. */
+export const mainButton = (id: string, label: string): string => `<button id="${id}" class="slab words end-main">${label}</button>`;
+
+/** The big word across the window. */
 const WORD = { won: 'VICTORY', lost: 'DEFEAT', out: 'YOU ARE OUT' };
 
 /**
  * The end of a match. First the finale: the camera goes to the place where it was decided, with the result across the
- * window. Then the results, in a drawer beside that place. Also when the player's team is out while others still fight.
+ * window. Then the results come up from below, in steel like the console of the match, while the word and that place stay
+ * above them. Also when the player's team is out while others still fight.
  */
 export class EndScreen {
   private phase: 'off' | 'finale' | 'results' = 'off';
@@ -74,6 +95,8 @@ export class EndScreen {
   private counted = false;
   private card = (): EndCard => this.match();
   private stopCard = (): void => {};
+  private steel: Steel | null = null;
+  private readonly living = new Living(() => this.game.view.name === 'three');
 
   constructor(private readonly game: Game, private readonly el: HTMLElement) {
     el.addEventListener('pointerdown', () => this.skip());
@@ -92,9 +115,16 @@ export class EndScreen {
     return this.phase !== 'off';
   }
 
-  /** How many pixels of the window the results cover, from the left. */
-  covers(): number {
-    return this.phase === 'results' ? this.el.firstElementChild!.getBoundingClientRect().right : 0;
+  /** How much more of the window is covered from below than from above, in pixels, so that the place stands in the middle of the rest. */
+  covered(): number {
+    if (this.phase !== 'results') return 0;
+    const [word, card] = ['.end-why', '.end-heroes'].map((s) => this.el.querySelector(s)!.getBoundingClientRect());
+    return Math.max(0, window.innerHeight - card.top - word.bottom);
+  }
+
+  /** The HUD has another size now. */
+  resize(): void {
+    this.steel?.reset();
   }
 
   /** A bunker was destroyed. It may have been the last one. */
@@ -144,6 +174,8 @@ export class EndScreen {
     this.stopCard = () => {};
     this.phase = 'off';
     this.place = null;
+    this.steel = null;
+    this.living.clear();
     this.el.className = 'hidden';
     this.el.innerHTML = '';
   }
@@ -158,17 +190,22 @@ export class EndScreen {
     this.look(dt);
     if (this.phase === 'finale' && this.seconds >= SECONDS.finale) this.results(SECONDS.settle);
     if (this.phase === 'results') this.count();
+    this.living.frame(dt);
+    this.steel?.frame();
   }
 
   private skip(): void {
     if (this.phase === 'finale' && this.seconds >= SECONDS.deaf) this.results(SECONDS.settle);
   }
 
-  private open(phase: 'finale' | 'results', html: string): void {
+  /** The word stays where it is from the finale to the results, and only gets smaller. */
+  private open(phase: 'finale' | 'results', won: boolean, title: string, why: string): void {
+    if (this.phase === 'off') this.el.innerHTML = '<div class="end-word"><h1></h1></div><p class="end-why"></p>';
     this.phase = phase;
     this.seconds = 0;
-    this.el.className = `screen end-${phase}`;
-    this.el.innerHTML = html;
+    this.el.className = `screen end-${phase}${won ? '' : ' lost'}`;
+    this.el.querySelector('h1')!.textContent = title;
+    this.el.querySelector('.end-why')!.innerHTML = why;
   }
 
   private finale(won: boolean, why: string): void {
@@ -176,8 +213,7 @@ export class EndScreen {
     const { x, y } = this.place!;
     // far away it cuts there, like a film: a glide across the whole arena shows nothing
     if (!screenShake.value || Math.abs(cam.sx(x) - cam.w / 2) > CAMERA.jump * cam.w || Math.abs(cam.sy(y) - cam.h / 2) > CAMERA.jump * cam.h) cam.look(x, y);
-    this.open('finale', `<div class="end-word"><h1>${won ? WORD.won : WORD.lost}</h1></div><p class="end-why">${why}</p>`);
-    this.el.classList.toggle('lost', !won);
+    this.open('finale', won, won ? WORD.won : WORD.lost, why);
   }
 
   /** The place stays in the middle, a little closer than usual. */
@@ -206,14 +242,35 @@ export class EndScreen {
     this.settled = settled;
     this.stopCard();
     const card = this.card();
-    this.open('results', `
-      <div class="end-card ${card.won ? 'won' : 'lost'}">
-        <header><div><h1>${card.title}</h1><p>${card.why}</p></div><p>${card.played}</p></header>
-        <div class="end-body">${card.body}</div>
-        <div class="screen-actions">${card.actions}</div>
+    const { main, left = '', right = '' } = card.actions;
+    this.open('results', card.won, card.title, card.why);
+    this.el.querySelector('.end-card')?.remove();
+    this.el.insertAdjacentHTML('beforeend', `
+      <div class="end-card">
+        <section class="end-left slab">${card.left}</section>
+        <section class="end-middle slab"><div class="end-heroes within"></div>${card.below}</section>
+        <section class="end-right slab">${card.right}</section>
+        <div class="screen-actions"><div>${left}</div>${main}<div>${right}</div></div>
       </div>`);
+    // the partner stands behind the player. At first both still look at what they have done
+    const heroes = this.el.querySelector<HTMLElement>('.end-heroes')!;
+    this.living.clear();
+    card.heroes.forEach(([player, type], i) => {
+      const place = document.createElement('span');
+      heroes.prepend(place);
+      livingSoldier(this.game, this.living, i, type, player, HERO, place);
+      this.living.order(i, 0, -1);
+    });
+    heroes.dataset.count = String(card.heroes.length);
     this.counted = false;
     this.stopCard = card.mount(this.el);
+    this.steel = new Steel(this.el.querySelector<HTMLElement>('.end-card')!, 'middle', '.slab', 90);
+  }
+
+  /** The player and their partners, each as the kind of soldier that did the most for them. */
+  private heroes(): EndCard['heroes'] {
+    const { world: w, human: me } = this.game;
+    return [w.players[me], ...w.partners(me)].slice(0, 2).map((p) => [p.id, mainSoldier(p.stats.made) ?? UT.Trooper]);
   }
 
   /** The results of a match. */
@@ -229,26 +286,31 @@ export class EndScreen {
     const harder = won && !online ? HARDER[level] : undefined;
     const lesson = matchLesson(w, me, won, !online && level === 'easy', (i) => escapeHtml(game.playerName(i)));
     const own: Array<[label: string, value: number]> = [
-      ['Kills', stats.kills], ['Soldiers lost', stats.losses], ['Buildings destroyed', stats.structuresDestroyed], ['Minerals earned', stats.mineralsEarned],
+      ['kills', stats.kills], ['soldiers lost', stats.losses], ['destroyed', stats.structuresDestroyed], ['minerals', stats.mineralsEarned],
     ];
     return {
       won,
       title: won ? WORD.won : early ? WORD.out : WORD.lost,
       why: this.why(won, early),
-      played: `${MODE_TEXT[w.mode][0]}${online ? ' online' : `, ${LEVEL_TEXT[level][0]}`}<b>${fmtTime(w.time)}</b>`,
-      body: `<div class="end-own">${own.map(([label, value]) => `<div><b data-to="${value}">0</b>${label}</div>`).join('')}</div>
-        ${won ? '' : `<p class="lesson">${lesson.reason} <b>Next time:</b> ${withKeys(lesson.advice)}</p>`}
-        <div class="end-parts"></div>
-        ${this.table()}`,
-      actions: online ? hud.lobby.endButtons(over) : `<button id="again-btn" class="big-btn">Play again</button>
-        ${harder ? `<button id="harder-btn" class="ghost-btn" data-tip="${lesson.advice || LEVEL_TEXT[harder][1]}">Try ${LEVEL_TEXT[harder][0]}</button>` : ''}
-        ${over && game.tape ? `<button id="replay-btn" class="ghost-btn" data-tip="See the whole match again, with everything the fog was hiding">${icon('play')}Watch the replay</button>` : ''}
-        ${over ? '' : '<button id="watch-btn" class="ghost-btn">Keep watching</button>'}
-        <button id="menu-btn" class="ghost-btn">Main menu</button>`,
+      heroes: this.heroes(),
+      left: `<div class="end-own">${own.map(([label, value]) => `<div><b data-to="${value}">0</b>${label}</div>`).join('')}</div>
+        ${won ? '' : `<p class="lesson"><span>${lesson.reason}</span><b>Next time:</b> ${withKeys(lesson.advice)}</p>`}
+        <div class="end-parts"></div>`,
+      below: '<div class="end-honors"></div>',
+      right: this.teams(`${MODE_TEXT[w.mode][0]}${online ? ' online' : `, ${LEVEL_TEXT[level][0]}`}`),
+      actions: online ? hud.lobby.endButtons(over) : {
+        main: mainButton('again-btn', 'Play again'),
+        left: endButton('menu-btn', 'Main menu'),
+        right: over
+          ? (game.tape ? endButton('replay-btn', `${icon('play')}Watch the replay`, 'See the whole match again, with everything the fog was hiding') : '')
+            + (harder ? endButton('harder-btn', `Try ${LEVEL_TEXT[harder][0]}`, lesson.advice || LEVEL_TEXT[harder][1]) : '')
+          : endButton('watch-btn', 'Keep watching'),
+      },
       mount: (el) => {
         const faces = () => el.querySelectorAll<HTMLElement>('[data-face]').forEach((e) => e.replaceChildren(playerFace(game, Number(e.dataset.face), FACE)));
         faces();
-        const stops = [mountParts('end', el.querySelector('.end-parts')!, { game, menu: hud.menu, over, won }), onCollectionChange(faces)];
+        const place = { game, menu: hud.menu, over, won };
+        const stops = [mountParts('end', el.querySelector('.end-parts')!, place), mountParts('honors', el.querySelector('.end-honors')!, place), onCollectionChange(faces)];
         const stop = () => stops.forEach((f) => f());
         if (online) {
           hud.lobby.bindEnd();
@@ -271,17 +333,16 @@ export class EndScreen {
     };
   }
 
-  private table(): string {
+  /** Everybody in the order they finished, with one score each, like the scores during the match. */
+  private teams(played: string): string {
     const { game } = this;
     const { world: w, human: me } = game;
     const rows = standings(w, me).map(({ place, players }) => `<tbody${players.includes(me) ? ' class="own"' : ''}>${players.map((i, k) => {
       const p = w.players[i];
-      const s = p.stats;
       const fate = place === 1 ? 'Winner' : p.alive ? 'Still in' : `Out at ${fmtTime(p.eliminatedTick / SIM_HZ)}`;
-      return `<tr>${k ? '' : `<td rowspan="${players.length}">${place ?? ''}</td>`}<td class="end-name" style="--team:${TEAM[i]}"><i data-face="${i}"></i>${escapeHtml(game.playerName(i))}</td><td>${fate}</td>
-        ${[s.kills, s.losses, s.structuresDestroyed, s.score].map((n) => `<td>${number(n)}</td>`).join('')}</tr>`;
+      return `<tr>${k ? '' : `<td rowspan="${players.length}">${place ?? ''}</td>`}<td class="end-name" style="--team:${TEAM[i]}; --ink:${TEAM_INK[i]}"><i data-face="${i}"></i>${escapeHtml(game.playerName(i))}</td><td>${fate}</td><td>${number(p.stats.score)}</td></tr>`;
     }).join('')}</tbody>`).join('');
-    return `<table class="end-teams"><thead><tr><th></th><th>Player</th><th></th><th>Kills</th><th>Losses</th><th>Destroyed</th><th>Score</th></tr></thead>${rows}</table>`;
+    return `<table class="end-list end-teams${w.mode === 'teams' ? '' : ' single'}"><caption>${played}<b>${fmtTime(w.time)}</b></caption>${rows}</table>`;
   }
 
   /** The player's own numbers run up to where they belong. */

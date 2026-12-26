@@ -17,9 +17,9 @@ const WAIT = 800; // milliseconds until the bar starts to fill, so that the resu
 const FILL = 900; // and for a whole bar
 
 /** A button that opens the crates that are waiting. It is hidden while there are none. */
-function crateButton(game: Game, menu: Menu): { el: HTMLButtonElement; stop: () => void } {
+function crateButton(game: Game, menu: Menu, look = 'ghost-btn'): { el: HTMLButtonElement; stop: () => void } {
   const el = document.createElement('button');
-  el.className = 'ghost-btn';
+  el.className = look;
   el.addEventListener('click', () => {
     game.audio?.click();
     openCrate(game, menu, () => {});
@@ -34,26 +34,32 @@ function crateButton(game: Game, menu: Menu): { el: HTMLButtonElement; stop: () 
 }
 
 /** A line with a crate button. It is gone while no crate is waiting. */
-function offer(host: HTMLElement, { game, menu }: { game: Game; menu: Menu }, text: string): () => void {
+addPart('home', 10, (host, { game, menu }) => {
   const { el, stop } = crateButton(game, menu);
-  host.innerHTML = `<div class="crate-offer"><p>${text}</p></div>`;
+  host.innerHTML = '<div class="crate-offer"><p>You have reached a new level. Pick a new look for your army.</p></div>';
   host.firstElementChild!.append(el);
   return stop;
-}
+});
 
-addPart('home', 10, (host, place) => offer(host, place, 'You have reached a new level. Pick a new look for your army.'));
-addPart('tutorial', 10, (host, place) => offer(host, place, 'You earned a crate. It holds a new look for your soldiers.'));
+/** The same on the last card of the tutorial, where a match shows the way to the next level. */
+addPart('tutorial', 10, (host, { game, menu }) => {
+  const { el, stop } = crateButton(game, menu, 'slab words');
+  host.innerHTML = '<div class="end-level"><b>You earned a crate</b></div>';
+  el.dataset.tip = 'It holds a new look for your soldiers';
+  host.firstElementChild!.append(el);
+  return stop;
+});
 
 /** The match whose bar was seen filling up. The end screen can show twice in a match. */
 let seen = '';
 
-addPart('end', 20, (host, { game, menu }) => {
+addPart('honors', 30, (host, { game, menu }) => {
   game.recorder?.update(); // the match may have ended in this very frame
   const r = lastReward();
   if (!r || r.id !== game.recorder?.id || !(r.pay.time || r.pay.win)) return;
-  host.innerHTML = `<div class="end-level"><b></b><div><i class="level-bar"><i></i></i><small>+${r.pay.time} for playing${r.pay.win ? `, +${r.pay.win} for winning` : ''}</small></div></div>`;
+  host.innerHTML = `<div class="end-level"><b></b><i class="level-bar"><i></i></i><small data-tip="${r.pay.time} for playing${r.pay.win ? `, ${r.pay.win} for winning` : ''}">+${r.pay.time + r.pay.win}</small></div>`;
   const [name, bar] = [host.querySelector('b')!, host.querySelector<HTMLElement>('.level-bar i')!];
-  const { el: button, stop } = crateButton(game, menu);
+  const { el: button, stop } = crateButton(game, menu, 'slab words');
   const show = (l: Level) => {
     name.textContent = `Level ${l.level}`;
     bar.style.width = `${(100 * l.have) / l.need}%`;
@@ -87,13 +93,13 @@ addPart('end', 20, (host, { game, menu }) => {
 });
 
 /** Pictures that the milestones of this match gave. One click uses one. */
-addPart('end', 22, (host, { game }) => {
+addPart('honors', 20, (host, { game }) => {
   game.recorder?.update();
-  const fresh = milestonesOf(game.recorder?.id ?? '').flatMap((x) => honorOf(x.id) ?? []).slice(-3);
+  const fresh = milestonesOf(game.recorder?.id ?? '').flatMap((x) => honorOf(x.id) ?? []).slice(-1);
   if (!fresh.length) return;
-  host.innerHTML = '<div class="end-pictures"></div>';
   const buttons = fresh.map((item) => {
     const b = document.createElement('button');
+    b.className = 'end-honor end-picture';
     b.addEventListener('click', () => {
       game.audio?.click();
       choose('picture', item.id);
@@ -103,10 +109,11 @@ addPart('end', 22, (host, { game }) => {
   const draw = () => fresh.forEach((item, i) => {
     const used = myPicture() === item.id;
     buttons[i].setAttribute('aria-pressed', String(used));
-    buttons[i].innerHTML = `<span><b>${item.name}</b>${used ? 'This is your picture now' : 'New picture. Click to use it'}</span>${used ? icon('yes') : ''}`;
-    buttons[i].prepend(pictureEl(item.id, 44));
+    buttons[i].dataset.tip = used ? `${item.name}. This is your picture now` : `${item.name}. A new picture for your profile: click to use it`;
+    buttons[i].innerHTML = `<b>${used ? 'In use' : 'Use picture'}</b>`;
+    buttons[i].prepend(pictureEl(item.id, 52));
   });
   draw();
-  host.firstElementChild!.append(...buttons);
+  host.append(...buttons);
   return onCollectionChange(draw);
 });

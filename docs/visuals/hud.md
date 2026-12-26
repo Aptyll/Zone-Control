@@ -47,6 +47,7 @@ The HUD is made of the same things as the arena floor: slabs of dim gray, black 
 - **It goes around whatever is there.** It looks at the parts after every change and until they have stopped moving, so it rises with a tip and closes when the unit display goes. Nobody has to tell it about a new part: a `.slab` inside one of the boxes that `src/ui/hud.ts` names is enough.
 - **It stays parallel to the parts**, five pixels wide on every side, also at the edges of the screen. Where one part ends higher than the next it slopes down at 45 degrees, and a slope is never larger than the clock is high. Where the parts end their corners are cut, and the steel cuts a little more, so both lines stay parallel.
 - **Quiet, or it is a picture frame.** Dark, brushed so finely that it is only seen up close, one thin light on the edges that face the light. It was twice as bright at first, and then the frame was the first thing one saw; darker than the board, and the next fresh critic said that the metal was too thin and too dark to be metal at all. It is in between now. How bright: put the console over the darkest and the lightest ground of the board, at real size, and it has to be one clear object on both, while one still looks at the soldiers in it first. No screws, no slots, no line in the player's color: tried, and each was one thing more. Warm ivory writing on the cold steel was tried too: it only looked dusty.
+- **The results of a match stand in the same steel**, as one piece in the middle with a part that rises ([menus.md](../design/menus.md#the-end-of-a-match)). A new place for it is one line: `new Steel(box, side, parts, slope)`, where `side` says which corner of `box` it starts from and where its light is.
 - **The brush goes along each bar**: from left to right, and on the upright bars beside a part from top to bottom. Lines across a bar of five pixels are only noise. The lowest bar runs out into the dark (`LOOK.below`), because the console goes on below the screen, and a bright line along its edge looked like a mistake.
 - **It is solid.** A click on it never orders the army behind it. Clicks on the rim right beside a key or the minimap count for that, so the very edge and the corner of the screen still work.
 - **It costs nothing extra.** It is painted once, and only when parts change. Without a graphics card the browser needs 3 ms per frame to put the page together, as before, and with a tip in view 5 instead of 16, because the shadow of a tip was a filter that was drawn again in every frame **[Measured]**.
@@ -266,7 +267,7 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 | What | Where |
 | --- | --- |
 | Colors, slabs, plates, console, screens | `src/style.css` (variables at the top) |
-| The steel around the console | `src/ui/steel.ts` |
+| The steel around the console | `src/ui/steel.ts`, `src/ui/steel.css` |
 | Mouse pointer | `src/ui/pointer.ts` |
 | Main menu | `src/menu/menu.css`, see [menus.md](../design/menus.md) |
 | Card of a lesson, the tutorial's last card | `src/tutorial/ui.ts`, `src/tutorial/tutorial.css` |

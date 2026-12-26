@@ -363,9 +363,9 @@ export function matchLesson(w: World, me: number, won: boolean, easy: boolean, n
   const last = w.structures.filter((b) => b.owner === me && b.type === ST.Bunker && b.lastKiller >= 0).pop();
   const reason = p.eliminatedTick >= 0 && last ? `${name(last.lastKiller)} destroyed your last bunker at ${fmtTime(p.eliminatedTick * w.time / Math.max(1, w.tick))}.` : '';
   const bought = levels(w, me);
-  let advice = 'Pick your moment: attack a team while it is busy fighting someone else.';
-  if (bought < COACH.fewUpgrades) advice = `You bought ${bought || 'no'} soldier upgrade${bought === 1 ? '' : 's'}. The first levels cost only 25 to 100 and help every soldier: press {upgrades}, then start with Damage and Armor.`;
-  else if (s.bunkersBuilt <= 1) advice = 'You never built a second bunker. Save 1,000 minerals, then press {builder} and {build0}: more bunkers mean more soldiers, and one more life.';
-  else if (s.losses > s.kills * 2) advice = `You lost ${s.losses} soldiers for ${s.kills} kills. Gather a full army before you attack, and use {attack} so they shoot on the way.`;
+  let advice = 'attack a team while it is busy fighting someone else.';
+  if (bought < COACH.fewUpgrades) advice = 'buy soldier upgrades early. Press {upgrades} and start with Damage and Armor: the first levels are cheap.';
+  else if (s.bunkersBuilt <= 1) advice = 'build a second bunker. Save 1,000 minerals, then press {builder} and {build0}: more bunkers, more soldiers.';
+  else if (s.losses > s.kills * 2) advice = `gather everyone first, and attack with {attack} so they shoot on the way. You lost ${s.losses} soldiers for ${s.kills} kills.`;
   return { reason, advice };
 }

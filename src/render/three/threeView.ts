@@ -860,8 +860,10 @@ export class ThreeView implements WorldView {
     o.words = game.hud?.words ?? [];
     o.clear();
     o.beginFrame(this.ky);
-    this.drawCrystalValues(game);
-    o.drawStructureExtras(f, game);
+    if (!game.scenic) {
+      this.drawCrystalValues(game);
+      o.drawStructureExtras(f, game);
+    }
     o.drawNukes(f, w);
     game.effects.drawMarkers(o.ctx, f, o.words, 1 / this.ky);
     o.drawOverlay(f, game);
