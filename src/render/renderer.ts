@@ -16,7 +16,7 @@ import { traceUnitShape } from './shapes';
 import { steamPuffs } from './steam';
 import { STAR, symbolCanvas, tracePath } from './symbols';
 import { LostSight } from './lostSight';
-import { drawCross, drawReach, keptTile, reaches } from './reach';
+import { drawCross, drawReach, keptTile, reaches, squares } from './reach';
 import { openAt, type Words } from './words';
 
 export interface RockShape {
@@ -625,17 +625,16 @@ export class Renderer {
     }
   }
 
-  /** Circles that show a reach, and the tile that is kept free. The three.js view lays them on the floor instead. */
+  /** Circles that show a reach, and marked squares. The three.js view lays them on the floor instead. */
   drawReaches(cam: Camera, game: Game): void {
     const ctx = this.ctx;
     const z = cam.zoom;
-    const kept = keptTile(game);
-    if (kept) {
-      const K = FEEDBACK.kept;
-      ctx.fillStyle = rgba(FEEDBACK.reach.danger, K.shade / 2);
-      ctx.strokeStyle = rgba(FEEDBACK.reach.danger, K.alpha);
+    const K = FEEDBACK.square;
+    for (const { x, y, half, color, strength = 1 } of squares(game)) {
+      ctx.fillStyle = rgba(color, (K.shade * strength) / 2);
+      ctx.strokeStyle = rgba(color, Math.min(1, K.alpha * strength));
       ctx.lineWidth = Math.max(K.minPx, K.line * z);
-      const at = [cam.sx(kept.x - kept.half), cam.sy(kept.y - kept.half), 2 * kept.half * z, 2 * kept.half * z] as const;
+      const at = [cam.sx(x - half), cam.sy(y - half), 2 * half * z, 2 * half * z] as const;
       ctx.fillRect(...at);
       ctx.strokeRect(...at);
     }

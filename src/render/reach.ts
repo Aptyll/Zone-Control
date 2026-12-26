@@ -8,6 +8,8 @@ const { reach: R } = FEEDBACK;
 
 /** A circle on the floor that shows how far something reaches. */
 export interface Reach { look: ReachLook; x: number; y: number; radius: number; color: string }
+/** A square on the floor: a tile, or the place for a building. */
+export interface Square { x: number; y: number; half: number; color: string; /** How much stronger than usual. */ strength?: number }
 
 /** Every circle of this moment. Both renderers draw the same ones. */
 export function reaches(game: Game): Reach[] {
@@ -17,6 +19,7 @@ export function reaches(game: Game): Reach[] {
   const middle = { x: MAP.size / 2, y: MAP.size / 2 };
   const holder = w.watchtowerController();
   add(R.tower, middle, WATCHTOWER.captureRadius, holder < 0 ? R.pale : TEAM[holder]);
+  list.push(...(game.scenario?.circles?.() ?? []));
   for (const s of w.structures) {
     if (s.type === ST.Shield && s.alive && s.built && game.structVisibility(s.id) === 1) add(R.dome, s, SHIELD.radius, TEAM[s.owner]);
   }
@@ -51,7 +54,13 @@ export function keptTile(game: Game): { x: number; y: number; half: number } | n
   const { mode, overBoard } = game.input;
   if (mode.kind !== 'build' || !overBoard || mode.struct === ST.Turret || mode.struct === ST.GunSite) return null;
   const [x, y] = game.world.starts[game.focus].map((v) => (v < MAP.size / 2 ? TILE * 1.5 : MAP.size - TILE * 1.5));
-  return game.world.keptForGun(game.focus, x, y) ? { x, y, half: TILE / 2 - FEEDBACK.kept.inset } : null;
+  return game.world.keptForGun(game.focus, x, y) ? { x, y, half: TILE / 2 - FEEDBACK.square.inset } : null;
+}
+
+/** Every square of this moment. Both renderers draw the same ones. */
+export function squares(game: Game): Square[] {
+  const kept = keptTile(game);
+  return [...(kept ? [{ ...kept, color: R.danger }] : []), ...(game.scenario?.squares?.() ?? [])];
 }
 
 /** Width of the line, in world units. `px` is the size of a pixel there. */

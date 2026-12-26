@@ -268,6 +268,39 @@ describe('tutorial step triggers', () => {
   });
 });
 
+describe('the card of a lesson', () => {
+  /** What is written there, without the pictures of keys. */
+  const letters = (text: string) => text.replace(/<br>/g, ' ').replace(/<[^>]*>/g, '').replace(/\{\w+\}/g, 'X').length;
+
+  it('has a picture, at most two lines, and one line of things to press', () => {
+    const r = rig();
+    for (; r.d.phase !== 'complete'; r.d.skip()) {
+      const { id } = r.d.step!;
+      expect(r.d.about(), id).toBeTruthy();
+      for (const line of r.d.prompt().split('<br>')) expect(letters(line), `${id}: ${line}`).toBeLessThanOrEqual(r.d.prompt().includes('<br>') ? 56 : 112);
+      const row = [...r.d.tasks().map((t) => t.label), ...(r.d.step!.orElse ?? [])].join('  ');
+      expect(letters(row), `${id}: ${row}`).toBeLessThanOrEqual(52);
+      expect(r.d.prompt(), `${id}: the keys stand below the sentence`).not.toMatch(/\{\w+\}/);
+    }
+  });
+
+  it('asks for the army only once it is not selected', () => {
+    const r = rig();
+    r.d.skip();
+    r.host.army = true;
+    waitFor(r, 'move');
+    run(r, 0.1);
+    const asked = () => r.d.tasks().map((t) => [t.label.includes('Army'), t.done]);
+    expect(asked()).toEqual([[false, false]]);
+    r.host.army = false;
+    run(r, 0.1);
+    expect(asked()).toEqual([[true, false], [false, false]]);
+    r.host.army = true; // it stays there with a tick, so the line does not jump
+    run(r, 0.1);
+    expect(asked()).toEqual([[true, true], [false, false]]);
+  });
+});
+
 describe('tutorial safety', () => {
   it('the player bunker and the training bunker cannot fall before the last step', () => {
     const r = rig();

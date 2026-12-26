@@ -2,12 +2,14 @@ import { ST } from '../config';
 import type { Game } from '../game';
 import { mountParts } from '../menu/pages';
 import type { Camera } from '../render/camera';
+import type { Reach, Square } from '../render/reach';
 import type { Scenario } from '../scenario';
 import type { SimEvent } from '../sim/entities';
 import type { World } from '../sim/world';
-import { TutorialDirector, type TutorialHost } from './director';
+import { drawFace } from '../ui/news';
+import { TutorialDirector, type Anchor, type TutorialHost } from './director';
 import { markTutorialDone } from './done';
-import { drawAnchors, readTheme, type TutorialTheme } from './draw';
+import { circles, drawAnchors, squares } from './draw';
 import { frame, inView } from './frame';
 import { centroid, countCombat, setupTutorialWorld } from './setup';
 import { TutorialUi, lastCard } from './ui';
@@ -27,7 +29,6 @@ export class TutorialScenario implements Scenario {
   }
   director: TutorialDirector | null = null;
   private ui: TutorialUi | null = null;
-  private theme: TutorialTheme = readTheme();
   private time = 0;
   private completed = false;
   private focusKey = '';
@@ -65,10 +66,9 @@ export class TutorialScenario implements Scenario {
     this.ui = new TutorialUi(document.getElementById('hud') ?? document.body, {
       onSkip: () => this.director?.skip(),
       onButton: () => this.director?.onAction('button'),
-      fillIcons: (el) => this.game.hud?.fillIcons(el),
+      draw: (about, size) => drawFace(this.game.hud!.about(about), size),
       onExit: () => this.exit(),
     });
-    this.theme = readTheme();
   }
 
   onEvent(ev: SimEvent): boolean {
@@ -137,11 +137,23 @@ export class TutorialScenario implements Scenario {
     }
   }
 
-  drawWorld(ctx: CanvasRenderingContext2D, cam: Camera): void {
+  /** What the current lesson points at. */
+  private get anchors(): Anchor[] {
     const d = this.director;
-    if (!d || d.phase !== 'active') return;
+    return d?.phase === 'active' ? d.anchors() : [];
+  }
+
+  circles(): Reach[] {
+    return circles(this.anchors, this.time);
+  }
+
+  squares(): Square[] {
+    return squares(this.anchors, this.time);
+  }
+
+  drawWorld(ctx: CanvasRenderingContext2D, cam: Camera): void {
     const pinned = (a: { x: number; y: number; r: number }) => this.game.signals.list.some((m) => Math.hypot(m.x - a.x, m.y - a.y) < a.r);
-    drawAnchors(ctx, cam, d.anchors().map((a) => (a.kind === 'point' && pinned(a) ? { ...a, below: true } : a)), this.theme, this.time);
+    drawAnchors(ctx, cam, this.anchors.map((a) => (a.kind === 'point' && pinned(a) ? { ...a, below: true } : a)), this.time);
   }
 
   dispose(): void {

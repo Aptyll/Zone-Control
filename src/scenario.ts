@@ -1,5 +1,6 @@
 import type { Mode } from './config';
 import type { Camera } from './render/camera';
+import type { Reach, Square } from './render/reach';
 import type { SimEvent } from './sim/entities';
 import type { World } from './sim/world';
 
@@ -27,7 +28,10 @@ export interface Scenario {
   onAction?(name: string): void;
   /** Once per frame. dt is 0 while the match is paused or not playing. */
   update?(dt: number): void;
-  /** Draw world-space overlays (beacons, arrows). Runs after effects, above fog. */
+  /** Marks that lie on the floor, under everybody who stands there. */
+  circles?(): Reach[];
+  squares?(): Square[];
+  /** Names and arrows over everything on the board. The context is upright, in window pixels. */
   drawWorld?(ctx: CanvasRenderingContext2D, cam: Camera): void;
   /** Remove DOM and listeners. Called when the scenario ends or a new match starts. */
   dispose?(): void;

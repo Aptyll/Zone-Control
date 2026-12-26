@@ -1,187 +1,107 @@
-import { uiScale } from '../settings/uiScale';
 import type { Camera } from '../render/camera';
+import { FEEDBACK } from '../render/feedback';
+import type { Reach, Square } from '../render/reach';
+import { uiScale } from '../settings/uiScale';
+import { label, pointer } from '../team/draw';
 import type { Anchor } from './director';
 
-/** Canvas colors for tutorial markers. Read from the CSS variables in tutorial.css so styling lives in one file. */
-export interface TutorialTheme {
-  go: string;
-  enemy: string;
-  danger: string;
-  text: string;
-  labelBg: string;
-  font: string;
-}
-
-const FALLBACK: TutorialTheme = {
-  go: '#7dffb0', enemy: '#ff6b6b', danger: '#ff3b3b', text: '#ffffff', labelBg: 'rgba(6, 12, 22, 0.85)',
-  font: '700 14px Rajdhani, system-ui, sans-serif',
+/**
+ * What a lesson points at on the board. The marks lie on the floor (render/reach.ts) and are drawn like everything the player
+ * aims or places. Their names are on the same plates as the signals of a partner (team/draw.ts), which come later in the tutorial.
+ */
+const { lesson, pulse, danger } = FEEDBACK.reach;
+const COLOR = { go: FEEDBACK.go, enemy: danger, danger };
+const WHITE = '#eef2f6';
+const LOOK = {
+  /** The green square for a building breathes between these strengths, this many times a second. */
+  square: { from: 1.3, to: 2.2, speed: 0.6 },
+  /** An arrow under each name hops towards the spot: its half width and height, how far, and how often a second. In HUD pixels. */
+  arrow: { half: 8, high: 9, gap: 4, hop: 5, speed: 1.2, outline: 1.5 },
+  /** From the mark on the floor to the tip of the arrow. */
+  above: 8,
+  /** A badge at the edge of the screen moves this far towards the spot and back. */
+  sway: { by: 3, speed: 0.8 },
 };
 
-export function readTheme(): TutorialTheme {
-  try {
-    const cs = getComputedStyle(document.documentElement);
-    const v = (name: string, fb: string) => cs.getPropertyValue(name).trim() || fb;
-    return {
-      go: v('--tut-go', FALLBACK.go),
-      enemy: v('--tut-enemy', FALLBACK.enemy),
-      danger: v('--tut-danger', FALLBACK.danger),
-      text: v('--tut-text', FALLBACK.text),
-      labelBg: v('--tut-label-bg', FALLBACK.labelBg),
-      font: v('--tut-canvas-font', FALLBACK.font),
-    };
-  } catch {
-    return FALLBACK;
-  }
-}
-
-/** Screen margins kept clear of HUD panels (prompt card on top, selection and command panels below). */
+/** Screen margins kept clear of HUD panels (the card on top, the console below). */
 export const SAFE = {
   left: 60,
   right: 60,
-  get top() { return 185 * uiScale(); },
+  get top() { return 172 * uiScale(); },
   get bottom() { return 250 * uiScale(); },
-  /** An arrow to something out of sight stays above the clock and the signals too, which stand on the minimap. */
-  get arrows() { return 300 * uiScale(); },
+  /** A badge that points to something out of sight stays clear of the card with its tip, too, and of the clock and the signals, which stand on the minimap. */
+  get pins() { return { top: 190 * uiScale(), bottom: 300 * uiScale() }; },
 };
 
-/** Draws world markers for the current step. `time` is seconds, used only for animation. */
-export function drawAnchors(ctx: CanvasRenderingContext2D, cam: Camera, anchors: Anchor[], theme: TutorialTheme, time: number): void {
+/** Circles on the floor around what a lesson is about, each with a fainter one that runs out from it. `time` is in seconds. */
+export function circles(anchors: Anchor[], time: number): Reach[] {
+  const k = (time / pulse.seconds) % 1;
+  return anchors.flatMap((a): Reach[] => {
+    if (a.kind !== 'point') return [];
+    const spot = { x: a.x, y: a.y, color: COLOR[a.tone] };
+    return [{ ...spot, look: { ...pulse, alpha: pulse.alpha * (1 - k) }, radius: a.r + k * pulse.grows }, { ...spot, look: lesson, radius: a.r }];
+  });
+}
+
+/** Squares on the floor where a building goes. */
+export function squares(anchors: Anchor[], time: number): Square[] {
+  const { from, to, speed } = LOOK.square;
+  const strength = from + (to - from) * (0.5 - 0.5 * Math.cos(time * speed * 2 * Math.PI));
+  return anchors.flatMap((a) => (a.kind === 'zone' ? [{ x: a.x, y: a.y, half: a.half, color: FEEDBACK.go, strength }] : []));
+}
+
+/** The names of what a lesson is about, and where to look for it when it is out of sight. The context has to be upright, in window pixels. */
+export function drawAnchors(ctx: CanvasRenderingContext2D, cam: Camera, anchors: Anchor[], time: number): void {
+  const u = uiScale();
   ctx.save();
+  ctx.scale(u, u);
   for (const a of anchors) {
     if (a.kind === 'hud') continue;
-    const col = a.kind === 'zone' ? theme.go : theme[a.tone];
-    const sx = cam.sx(a.x);
-    const sy = cam.sy(a.y);
-    const reach = (a.kind === 'zone' ? a.half : a.r) * cam.zoom;
-    const onScreen = sx > SAFE.left - reach && sx < cam.w - SAFE.right + reach && sy > SAFE.top - reach && sy < cam.h - SAFE.bottom + reach;
-    if (!onScreen) {
-      drawEdgeArrow(ctx, cam, sx, sy, col, a.label, theme, time);
+    const color = a.kind === 'zone' ? COLOR.go : COLOR[a.tone];
+    const [x, y] = [cam.sx(a.x), cam.sy(a.y)];
+    const [wide, high] = [1, cam.ky].map((k) => (a.kind === 'zone' ? a.half : a.r) * cam.zoom * k);
+    if (x < SAFE.left - wide || x > cam.w - SAFE.right + wide || y < SAFE.top - high || y > cam.h - SAFE.bottom + high) {
+      const at = edge(cam, x, y);
+      const sway = LOOK.sway.by * Math.sin(time * LOOK.sway.speed * 2 * Math.PI);
+      pointer(ctx, at.x / u + Math.cos(at.way) * sway, at.y / u + Math.sin(at.way) * sway, at.way, a.label, color);
       continue;
     }
-    if (a.kind === 'zone') drawZone(ctx, sx, sy, reach, col, time);
-    else drawRing(ctx, sx, sy, reach, col, time, a.tone === 'danger');
-    const top = sy - reach - 10;
-    if (top - 46 > SAFE.top && !(a.kind === 'point' && a.below)) {
-      drawChevron(ctx, sx, top - 6 - Math.abs(Math.sin(time * 4)) * 8, col);
-      if (a.label) drawLabel(ctx, sx, top - 34, a.label, col, theme);
-    } else if (a.label) {
-      // the prompt card would cover a label above the marker, so put it underneath
-      drawLabel(ctx, sx, sy + reach + 22, a.label, col, theme);
+    if (!a.label) continue;
+    const { arrow, above } = LOOK;
+    const tip = (y - high) / u - above;
+    const plate = tip - arrow.hop - arrow.high - arrow.gap;
+    // behind the card nobody could read it, so there it stands below the mark
+    if ((plate - 26) * u < SAFE.top || (a.kind === 'point' && a.below)) {
+      label(ctx, x / u, (y + high) / u + 34, a.label, WHITE);
+      continue;
     }
+    label(ctx, x / u, plate, a.label, WHITE);
+    drawArrow(ctx, x / u, tip - arrow.hop * Math.abs(Math.cos(time * arrow.speed * Math.PI)), color);
   }
   ctx.restore();
 }
 
-function drawRing(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, col: string, time: number, danger: boolean): void {
-  const pulse = (time * 0.9) % 1;
-  ctx.lineWidth = 2.5;
-  ctx.strokeStyle = col;
-  ctx.globalAlpha = 0.9;
-  ctx.setLineDash(danger ? [10, 8] : []);
-  ctx.lineDashOffset = -time * 30;
+/** Points down at a spot. */
+function drawArrow(ctx: CanvasRenderingContext2D, x: number, tip: number, color: string): void {
+  const { half, high, outline } = LOOK.arrow;
   ctx.beginPath();
-  ctx.arc(x, y, Math.max(8, r), 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  if (!danger) {
-    // a soft ring expanding outward draws the eye
-    ctx.globalAlpha = 0.6 * (1 - pulse);
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(x, y, Math.max(8, r) + pulse * 26, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  ctx.globalAlpha = 1;
-}
-
-function drawZone(ctx: CanvasRenderingContext2D, x: number, y: number, half: number, col: string, time: number): void {
-  const a = 0.12 + 0.08 * Math.sin(time * 3);
-  ctx.fillStyle = col;
-  ctx.globalAlpha = a;
-  ctx.fillRect(x - half, y - half, half * 2, half * 2);
-  ctx.globalAlpha = 0.95;
-  ctx.strokeStyle = col;
-  ctx.lineWidth = 2.5;
-  // corner brackets read as "place here" better than a full box
-  const k = Math.min(half * 0.45, 18);
-  ctx.beginPath();
-  for (const [cx, cy, dx, dy] of [[-1, -1, 1, 1], [1, -1, -1, 1], [1, 1, -1, -1], [-1, 1, 1, -1]]) {
-    const px = x + cx * half;
-    const py = y + cy * half;
-    ctx.moveTo(px + dx * k, py);
-    ctx.lineTo(px, py);
-    ctx.lineTo(px, py + dy * k);
-  }
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-}
-
-function drawChevron(ctx: CanvasRenderingContext2D, x: number, y: number, col: string): void {
-  ctx.fillStyle = col;
-  ctx.strokeStyle = 'rgba(0,0,0,0.55)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(x - 11, y - 12);
-  ctx.lineTo(x + 11, y - 12);
-  ctx.lineTo(x, y);
+  ctx.moveTo(x - half, tip - high);
+  ctx.lineTo(x + half, tip - high);
+  ctx.lineTo(x, tip);
   ctx.closePath();
+  ctx.lineJoin = 'miter';
+  ctx.lineWidth = 2 * outline; // half of it goes under the arrow
+  ctx.strokeStyle = 'rgba(3, 6, 10, 0.8)';
   ctx.stroke();
+  ctx.fillStyle = color;
   ctx.fill();
 }
 
-function drawLabel(ctx: CanvasRenderingContext2D, x: number, y: number, text: string, col: string, theme: TutorialTheme): void {
-  ctx.font = theme.font;
-  const w = ctx.measureText(text).width + 18;
-  const h = 24;
-  ctx.fillStyle = theme.labelBg;
-  ctx.strokeStyle = col;
-  ctx.lineWidth = 1.5;
-  roundRect(ctx, x - w / 2, y - h / 2, w, h, 7);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = theme.text;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, x, y + 1);
-}
-
-function drawEdgeArrow(ctx: CanvasRenderingContext2D, cam: Camera, tx: number, ty: number, col: string, label: string | undefined, theme: TutorialTheme, time: number): void {
-  // aim from the middle of the HUD-free area and stop at its edge
-  const cx = (SAFE.left + cam.w - SAFE.right) / 2;
-  const cy = (SAFE.top + cam.h - SAFE.arrows) / 2;
-  const dx = tx - cx;
-  const dy = ty - cy;
-  const sx = ((cam.w - SAFE.left - SAFE.right) / 2) / Math.max(1e-6, Math.abs(dx));
-  const sy = ((cam.h - SAFE.top - SAFE.arrows) / 2) / Math.max(1e-6, Math.abs(dy));
-  const s = Math.min(sx, sy, 1);
-  const bob = Math.sin(time * 5) * 4;
-  const ang = Math.atan2(dy, dx);
-  const x = cx + dx * s - Math.cos(ang) * bob;
-  const y = cy + dy * s - Math.sin(ang) * bob;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(ang);
-  ctx.fillStyle = col;
-  ctx.strokeStyle = 'rgba(0,0,0,0.6)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(18, 0);
-  ctx.lineTo(-10, -14);
-  ctx.lineTo(-4, 0);
-  ctx.lineTo(-10, 14);
-  ctx.closePath();
-  ctx.stroke();
-  ctx.fill();
-  ctx.restore();
-  if (label) drawLabel(ctx, x - Math.cos(ang) * 56, y - Math.sin(ang) * 34, label, col, theme);
-}
-
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
+/** Where the way from the middle of what the panels leave free to a spot out of sight ends, and its direction. In window pixels. */
+function edge(cam: Camera, x: number, y: number): { x: number; y: number; way: number } {
+  const { top, bottom } = SAFE.pins;
+  const [cx, cy] = [(SAFE.left + cam.w - SAFE.right) / 2, (top + cam.h - bottom) / 2];
+  const [dx, dy] = [x - cx, y - cy];
+  const k = Math.min(1, (cam.w - SAFE.left - SAFE.right) / 2 / Math.max(1, Math.abs(dx)), (cam.h - top - bottom) / 2 / Math.max(1, Math.abs(dy)));
+  return { x: cx + dx * k, y: cy + dy * k, way: Math.atan2(dy, dx) };
 }

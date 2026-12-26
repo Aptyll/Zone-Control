@@ -107,14 +107,14 @@ function drawSign(ctx: CanvasRenderingContext2D, x: number, y: number, r: number
   ctx.restore();
 }
 
-/** A badge of this size, with its line. `tip` is the direction it points in, `px` one HUD pixel. */
-function drawBadge(ctx: CanvasRenderingContext2D, x: number, y: number, kind: SignalKind, player: number, tip?: number, size = S.badge, edge = S.edge, px = 1): void {
+/** A badge of this size, with its line in this `color`. `tip` is the direction it points in, `px` one HUD pixel. */
+function drawBadge(ctx: CanvasRenderingContext2D, x: number, y: number, kind: SignalKind, color: string, tip?: number, size = S.badge, edge = S.edge, px = 1): void {
   const r = size * (1 - edge);
   const all = plate(x, y, r, tip);
   ctx.lineJoin = 'miter';
-  for (const [line, color] of [[size - r + S.rim * px, S.outline], [size - r, TEAM[player]]] as const) {
+  for (const [line, paint] of [[size - r + S.rim * px, S.outline], [size - r, color]] as const) {
     ctx.lineWidth = 2 * line; // half of it goes under the body
-    ctx.strokeStyle = color;
+    ctx.strokeStyle = paint;
     ctx.stroke(all);
   }
   const light = ctx.createLinearGradient(x, y - r, x, y + r);
@@ -192,6 +192,16 @@ export function label(ctx: CanvasRenderingContext2D, x: number, y: number, text:
   const tall = S.line + 2 * S.plate.over;
   drawPlate(ctx, x - half, x + half, y - tall / 2, tall);
   words(ctx, x - half + S.plate.end, y - tall / 2, 1, line);
+}
+
+/** A badge that points to something out of sight, in the direction `tip`, with its name beside it. In HUD pixels, like a label. */
+export function pointer(ctx: CanvasRenderingContext2D, x: number, y: number, tip: number, name: string | undefined, color: string): void {
+  const side = Math.cos(tip) > 0 ? -1 : 1;
+  const from = x + side * S.badge * S.plate.from;
+  const line: Words = [[name ?? '', S.pale]];
+  if (name) drawPlate(ctx, x, from + side * (widest(ctx, [line]) + S.plate.end), y, S.line + 2 * S.plate.over, S.plate.tuck);
+  drawBadge(ctx, x, y, 'look', color, tip);
+  if (name) words(ctx, from, y, side, line);
 }
 
 /** What stands on a badge: who asks for what at this place, and the answers. `marks` has the newest one last. */
@@ -290,14 +300,14 @@ export function drawSignals(ctx: CanvasRenderingContext2D, game: Game): void {
     taken.push({ ...block, top: block.top + by, bottom: block.bottom + by });
     ctx.globalAlpha = alphaOf(mark);
     drawPlate(ctx, x, block.end, y + by, tall, S.plate.tuck);
-    drawBadge(ctx, x, y, mark.kind, mark.from, tip);
+    drawBadge(ctx, x, y, mark.kind, TEAM[mark.from], tip);
     lines.forEach((l, i) => words(ctx, block.from, y + by + (i - (lines.length - 1) / 2) * S.line, block.way, l));
   }
   // while a signal waits for its spot, its badge hangs on the mouse
   if (mode.kind === 'signal') {
     ctx.globalAlpha = 1;
     const kind = mode.signal === 'auto' ? game.signalFor(...game.input.mouseWorld()) : mode.signal;
-    drawBadge(ctx, game.input.mouseX / u + S.badge * 1.7, game.input.mouseY / u + S.badge * 1.7, kind, game.human);
+    drawBadge(ctx, game.input.mouseX / u + S.badge * 1.7, game.input.mouseY / u + S.badge * 1.7, kind, TEAM[game.human]);
   }
   ctx.restore();
 }
@@ -337,7 +347,7 @@ export function drawSignalsOnMinimap(ctx: CanvasRenderingContext2D, d: number, k
     const far = (reach(badge, edge) + (m.on ? roof : 0)) * d;
     const by = y - far < half ? y + far : y - far;
     const bx = Math.max(half, Math.min(ctx.canvas.width - half, x));
-    drawBadge(ctx, bx, by, m.kind, m.from, Math.atan2(y - by, x - bx), badge * d, edge, d);
+    drawBadge(ctx, bx, by, m.kind, TEAM[m.from], Math.atan2(y - by, x - bx), badge * d, edge, d);
   }
   ctx.globalAlpha = 1;
 }
