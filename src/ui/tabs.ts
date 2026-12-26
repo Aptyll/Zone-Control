@@ -98,7 +98,9 @@ export class GroupTabs {
     this.tabs.forEach((e, i) => text(e.querySelector('.name'), looks[i].name ?? GROUPS[i].name));
     this.tabs.forEach((e, i) => this.fill(e, looks[i], keys[i], open === GROUPS[i].id, cardHead(GROUPS[i].name, keys[i]) + GROUPS[i].tip + (looks[i].note ? `<br>${looks[i].note}` : '')));
     this.shown = looks[4].mood === 'none' ? 4 : 5;
-    this.root.parentElement!.style.setProperty('--tabs', String(this.shown));
+    const { style } = this.root.parentElement!;
+    style.setProperty('--tabs', String(this.shown));
+    style.setProperty('--at', String(GROUPS.findIndex(({ id }) => id === open))); // for the shadow of the others (selection.css)
     this.updateOwn();
   }
 

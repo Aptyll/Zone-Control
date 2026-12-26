@@ -12,7 +12,9 @@
 .notice { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 4px 18px; font: 700 16px/18px var(--font); color: #eef2f6; transition: opacity 0.4s; }
 .notice:has(.notice-face) { padding-left: var(--half); }
 .notice:not(:has(.notice-face)) { justify-content: center; }
-.notice p { flex: none; max-width: 330px; margin: 0; text-wrap: balance; }
+/* what happened is bold, and the rest of it is not: so one look is enough */
+.notice p { flex: none; max-width: 330px; margin: 0; text-wrap: balance; font-weight: 500; color: #cbd3dc; }
+.notice strong { font-weight: 700; color: #eef2f6; }
 #notices > :first-child { --tl: var(--hang); --tr: var(--hang); }
 #notices > :is(:last-child, :has(+ .fade)) { --br: var(--cut); --bl: var(--cut); }
 .notice.big { min-height: 58px; font-size: 20px; line-height: 23px; }

@@ -43,6 +43,7 @@ export class PartnerLine {
     const now = this.calm.update(there ? activityOf(w, partner, g.human) : null, dt);
     root.classList.toggle('on', there && now !== null);
     root.classList.toggle('threat', now?.kind === 'threat');
+    this.does.classList.toggle('slab', now?.kind === 'threat');
     text(root.querySelector('b'), this.name());
     text(root.querySelector('.mate-army i'), String(soldiers(w, partner)));
     const words = !now ? '' : now.kind === 'threat' ? 'Bunker under attack' : now.kind === 'help' ? 'Coming to you'

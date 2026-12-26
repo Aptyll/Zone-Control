@@ -4,7 +4,8 @@ import './steel.css';
  * The console is one piece of steel with everything set into it: the minimap, the clock, the tabs with the selection, and
  * at the other side the orders. This draws the steel around whatever is there right now. Its outline stays parallel to the
  * parts: where one ends higher than the next it slopes down at 45 degrees, and where they end its corners are cut, and
- * those of the parts there with them. Guide: docs/visuals/hud.md.
+ * those of the parts there with them. At the edges of the screen there is none, because the console goes on there. Guide:
+ * docs/visuals/hud.md.
  */
 
 /** Sizes in HUD pixels. How wide the rim is and how much of a corner is cut is in style.css (--rim and --cut). */
@@ -19,14 +20,14 @@ const LOOK = {
   },
   /** Fine lines, as if it was brushed from left to right, and the upright bars between two parts from top to bottom. */
   grain: { width: 512, height: 256, strength: 0.045 },
-  /** How dark it gets towards the lower edge of the screen: at the upper side of the lowest bar, and at the very edge. */
-  below: [0.3, 0.75],
-  /** How bright an edge is that faces the light, and how dark one that faces away. From the outside in, one pixel each. */
-  edges: [{ light: 0.42, dark: 0.45 }, { light: 0.06, dark: 0.25 }],
+  /** How bright an edge is that faces the light, and how dark one that faces away. From the outside in, one pixel each: a bar at the right or at the lower side lies in the shade. */
+  edges: [{ light: 0.42, dark: 0.5 }, { light: 0.06, dark: 0.38 }, { light: 0, dark: 0.3 }, { light: 0, dark: 0.24 }, { light: 0, dark: 0.2 }],
   /** The edge around a part that is set into it. It faces the other way. */
   lip: { light: 0.2, dark: 0.5 },
-  /** A slope that is at least this large has a plate of its own, this far from its edges and with a thin groove around it. */
-  plate: { least: 28, away: 5, groove: [{ light: 0.16, dark: 0.55 }, { light: 0.16, dark: 0.35 }] },
+  /** Along a slope the steel is a bar, too. What is left of one that is at least this large is a dark plate, sunk into it: its colors from top to bottom. */
+  plate: { least: 40, face: ['#101316', '#1d2227'] },
+  /** A slope that ends no further than this from the cut corner above it goes all the way, so the two are one straight line. */
+  straight: 16,
   seam: '#050608',
   shadow: { x: 9, y: 5, blur: 9, color: 'rgba(0, 0, 0, 0.6)' },
   /** The canvas ends this far beside the steel, where nothing is left of its shadow. */
@@ -115,13 +116,18 @@ function corners(points: Point[]): Corner[] {
   });
 }
 
-/** Slopes of up to `slope` between two parts, so that a step that is no higher is nothing but slope, and `cut` off every corner that sticks out. */
-export function shape(all: readonly Corner[], cut: (c: Corner) => number, slope: number): Corner[] {
+/**
+ * Slopes of up to `slope` between two parts, so that a step that is no higher is nothing but slope, and `cut` off every
+ * corner that sticks out. Where less than `straight` is left between a slope and such a corner, the slope takes it.
+ */
+export function shape(all: readonly Corner[], cut: (c: Corner) => number, slope: number, straight = 0): Corner[] {
   const beside = (i: number) => [all.at(i - 1)!, all[(i + 1) % all.length]];
   const slopes = all.map((c, i) => {
     if (c.out) return 0;
     const [a, b] = beside(i);
-    return Math.min(slope, a.out ? c.before : c.before / 2, b.out ? c.after : c.after / 2); // two in one gap share it
+    const most = Math.min(a.out ? c.before : c.before / 2, b.out ? c.after : c.after / 2); // two in one gap share it
+    const left = [a.out && cut(a) ? c.before - cut(a) - slope : 0, b.out && cut(b) ? c.after - cut(b) - slope : 0];
+    return Math.min(slope + Math.max(0, ...left.filter((l) => l < straight)), most);
   });
   return all.map((c, i) => {
     if (!c.out) return { ...c, cut: slopes[i] };
@@ -204,12 +210,10 @@ function edges(g: CanvasRenderingContext2D, line: readonly Point[], a: number, b
   });
 }
 
-/** The plate in a slope: a triangle with its right angle between the two parts, `away` from them and from the edge of the slope. */
-function plateIn({ at: [x, y], from, to, cut }: Corner, rim: number, away: number): Point[] {
-  const e = rim - away;
-  const [cx, cy] = [x + (from[0] - to[0]) * e, y + (from[1] - to[1]) * e];
-  const long = cut + 2 * e - away * Math.SQRT2;
-  return [[cx - from[0] * long, cy - from[1] * long], [cx + to[0] * long, cy + to[1] * long], [cx, cy]];
+/** What is left of a slope between the bar along it and the two parts: a triangle, clockwise. */
+function plateIn({ at: [x, y], from, to, cut }: Corner, rim: number): Point[] {
+  const long = cut - rim * Math.SQRT2;
+  return [[x - from[0] * long, y - from[1] * long], [x + to[0] * long, y + to[1] * long], [x, y]];
 }
 
 /** A part that begins to move is still where it was in its first frame, so one look is not enough. */
@@ -293,7 +297,7 @@ export class Steel {
     const onScreen = ([x, y]: Point) => y < 0 && y > -high && inward * x > 0 && inward * x < wide;
 
     const outer = outlines(boxes.map(([l, t, r, b]): Box => [l - rim, t - rim, r + rim, b + rim]))
-      .map((o) => shape(o, (c) => (onScreen(c.at) ? cut + DIAGONAL * rim : 0), this.slope * dots));
+      .map((o) => shape(o, (c) => (onScreen(c.at) ? cut + DIAGONAL * rim : 0), this.slope * dots, LOOK.straight * dots));
     // the corner of a part is cut where the one around it is
     const cuts = new Set(outer.flat().filter((c) => c.out && c.cut).map((c) => `${nameOf(c)} ${c.at}`));
     const isCut = (name: string, x: number, y: number) => cuts.has(`${name} ${[x, y]}`);
@@ -358,27 +362,27 @@ export class Steel {
     for (const line of lines) LOOK.edges.forEach((e, i) => edges(g, line, i * one, (i + 1) * one, e));
     for (const c of outer.flat()) {
       if (c.out || c.cut < LOOK.plate.least * dots) continue;
-      const plate = plateIn(c, rim, LOOK.plate.away * dots);
-      LOOK.plate.groove.forEach((e, i) => edges(g, plate, i * one, (i + 1) * one, e, i ? 1 : -1));
+      const plate = plateIn(c, rim);
+      const down = plate.map((p) => p[1]);
+      const face = g.createLinearGradient(0, Math.min(...down), 0, Math.max(...down));
+      LOOK.plate.face.forEach((color, i) => face.addColorStop(i, color));
+      trace(g, [plate]);
+      Object.assign(g, { fillStyle: face, strokeStyle: LOOK.seam, lineWidth: one });
+      g.fill();
+      g.stroke();
+      edges(g, plate, -1.5 * one, -0.5 * one, LOOK.lip, -1);
     }
     // the parts have a black edge of their own, one pixel wide
     for (const line of holes) edges(g, line, -2 * one, -one, LOOK.lip, -1);
-    // it goes on below the screen. A bright line along the edge of it looked like a mistake
-    g.globalCompositeOperation = 'source-atop';
-    const low = g.createLinearGradient(0, -rim, 0, 0);
-    LOOK.below.forEach((dark, i) => low.addColorStop(i, `rgba(0, 0, 0, ${dark})`));
-    g.fillStyle = low;
-    g.fillRect(left, -rim, reach, rim);
   }
 
-  /** A click on the rim right beside a part is meant for it: there it can be hit at the very edge of the screen, too. */
+  /** A click on the rim right beside a part is meant for it. */
   private pass(e: MouseEvent): void {
     const reach = parseFloat(getComputedStyle(this.root).getPropertyValue('--rim')) * parseFloat(getComputedStyle(this.root).getPropertyValue('--ui'));
     for (const part of this.root.querySelectorAll<HTMLElement>(this.parts)) {
       const r = part.getBoundingClientRect();
       if (e.clientX < r.left - reach || e.clientX > r.right + reach || e.clientY < r.top - reach || e.clientY > r.bottom + reach) continue;
-      const to = part.querySelector('canvas#minimap') ?? part;
-      to.dispatchEvent(e instanceof PointerEvent ? new PointerEvent(e.type, e) : new MouseEvent(e.type, e));
+      part.dispatchEvent(e instanceof PointerEvent ? new PointerEvent(e.type, e) : new MouseEvent(e.type, e));
       return;
     }
   }

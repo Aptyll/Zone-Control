@@ -11,7 +11,7 @@
 #hud:has(> #settings) > #notices { left: 724px; right: 220px; }
 /* the match beside it steps back a little, less than behind the menu that led here, so that colors and sizes can still be judged */
 #menu[hidden] ~ #settings { background: rgba(5, 6, 9, 0.3); }
-.set-card { position: absolute; left: var(--in); top: var(--in); bottom: var(--in); width: min(700px, 100cqw - 2 * var(--in)); display: flex; flex-direction: column; }
+.set-card { position: absolute; left: 0; top: 0; bottom: 0; width: min(700px, 100cqw); display: flex; flex-direction: column; }
 
 /* its name and its pages in one line. The open page is one plate with what is below it */
 .set-top { flex: none; display: flex; height: 46px; }

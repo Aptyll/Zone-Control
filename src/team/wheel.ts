@@ -13,6 +13,10 @@ const OPENS = 160;
 export const signalIcon = (kind: SignalKind): string =>
   `<svg class="signal-icon${SIGNAL_ICONS[kind].solid ? ' solid' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${SIGNAL_ICONS[kind].d}"/></svg>`;
 
+/** The pin that a signal puts on the board, for the buttons that do it. Its tip is a little shorter than there, so that the rest is larger. */
+export const signalPin = (kind: SignalKind): string =>
+  `<svg class="signal-pin" viewBox="-1.2 -1.2 2.4 3" aria-hidden="true"><path d="M-.41-1H.41L1-.41V.41L.41 1 0 1.6-.41 1-1 .41V-.41z"/><path class="signal-icon${SIGNAL_ICONS[kind].solid ? ' solid' : ''}" transform="scale(.064) translate(-12 -12.6)" d="${SIGNAL_ICONS[kind].d}"/></svg>`;
+
 /**
  * Four choices around the mouse while Alt and the left button are held. Dragging picks one, and letting go gives it.
  * Without dragging, the signal fits what was clicked.

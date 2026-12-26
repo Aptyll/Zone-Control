@@ -28,7 +28,7 @@
 /* the results, on the lower edge of the screen. The steel around their parts is drawn by ui/steel.ts */
 .end-card {
   --tall: 214px; --raise: 72px; --span: min(1120px, 100cqw - 8px); --pad: 24px;
-  position: absolute; z-index: 1; bottom: 0; left: round(calc((100cqw - var(--span)) / 2), var(--dot)); width: var(--span); box-sizing: border-box; padding: 0 var(--pad) var(--in);
+  position: absolute; z-index: 1; bottom: 0; left: round(calc((100cqw - var(--span)) / 2), var(--dot)); width: var(--span); box-sizing: border-box; padding: 0 var(--pad);
   display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 8fr) minmax(0, 7fr); gap: var(--rim); align-items: end;
   animation: endIn 0.4s var(--ease);
 }

@@ -15,8 +15,8 @@ const GRID = 15;
 const EXTRAS = 2;
 /** Height of a picture and how far it is pushed up, in HUD pixels, so that its subject stands between the upper edge and the name. */
 const FRAME: Partial<Record<PictureName, [height: number, up: number]>> = { bunker: [54, 9], elite: [54, 9], depot: [56, 9], sensor: [42, -3], shield: [58, 9], turret: [58, 11], howitzer: [54, 2], builder: [54, 0], nuke: [54, 4] };
-/** How wide the grid of a sign is, in HUD pixels. */
-const SIGN = 38;
+/** How wide the grid of a sign is, in HUD pixels, and where nothing stands below the names of a row. */
+const SIGN = { usual: 38, alone: 44 };
 /** What marks.ts puts on a button that was just pressed, and the light of one that can be paid now. */
 const MARKS = ['pressed', 'flash-ok', 'flash-bad', 'can-now'];
 
@@ -53,7 +53,8 @@ class Square {
     e.innerHTML = '<span class="cmd-face"></span><span class="cmd-wait"></span><kbd></kbd><u></u><span class="cmd-name"></span><em></em>';
   }
 
-  draw(view: CardView, c: Cell | undefined, minerals: number, color: string): void {
+  /** `alone`: no order of its row has a price or a note, so its sign has room to be larger. */
+  draw(view: CardView, c: Cell | undefined, alone: boolean, minerals: number, color: string): void {
     const { e } = this;
     this.cell = c;
     const is = c ? `${view} ${c.key}` : '';
@@ -66,6 +67,7 @@ class Square {
       e.dataset.up = c?.id ?? '';
     }
     if (!c) return;
+    e.classList.toggle('alone', alone);
     const states = {
       blocked: !!c.blocked, poor: !c.blocked && (c.cost ?? 0) > (c.purse ?? minerals), danger: c.tone === 'danger', done: c.tone === 'done', waiting: !!c.wait, auto: !!c.auto?.on, aiming: !!c.aiming, able: false,
     };
@@ -78,7 +80,7 @@ class Square {
     const [face, wait, key, corner, name, last] = e.children as HTMLCollectionOf<HTMLElement>;
     // a thing shows itself, and an order or an upgrade what it does
     const sign = c.picture ? undefined : cardSign(view, c.key, c.id);
-    const look = `${c.picture} ${color} ${sign} ${states.danger} ${sharpness()}`;
+    const look = `${c.picture} ${color} ${sign} ${alone} ${states.danger} ${sharpness()}`;
     if (this.look !== look) {
       this.look = look;
       face.replaceChildren();
@@ -88,7 +90,7 @@ class Square {
         p.style.top = `${-up}px`;
         p.classList.toggle('bust', c.picture === 'builder');
         face.append(p);
-      } else if (sign) face.append(steelSign(sign, SIGN, states.danger));
+      } else if (sign) face.append(steelSign(sign, alone ? SIGN.alone : SIGN.usual, states.danger));
     }
     wait.style.setProperty('--left', `${c.wait ?? 0}turn`);
     markup(key, keyOf(c));
@@ -150,16 +152,13 @@ export class OrderButtons {
       this.root.dataset.view = view;
       this.root.dataset.turn = this.root.dataset.turn === 'a' ? 'b' : 'a'; // two names for one animation, so that it runs again
     }
-    this.squares.forEach((s, i) => s.draw(view, cells.find((c) => c.slot === i), minerals, TEAM[g.focus]));
+    const rowOf = (slot: number) => Math.floor(slot / COLUMNS);
+    const alone = Array.from({ length: rowOf(this.squares.length - 1) + 1 }, (_, row) => cells.every((c) => rowOf(c.slot) !== row || !foot(c)));
+    this.squares.forEach((s, i) => s.draw(view, cells.find((c) => c.slot === i), alone[rowOf(i)], minerals, TEAM[g.focus]));
     // two armies, two sets of upgrades: a switch between them stands on the first square
     const both = view === 'upgrades' ? g.commanded.filter((p) => g.world.players[p].alive) : [];
     markup(this.side, both.length < 2 ? '' : both.map((p) =>
       `<button data-whose="${p}" class="slab words${p === g.focus ? ' on' : ''}" style="--you:${TEAM[p]}" data-tip="Upgrades for ${p === g.human ? 'your own' : `${this.playerName(p)}'s`} soldiers and buildings"><i></i>${this.playerName(p)}</button>`).join(''));
-    for (let at = 0; at < GRID; at += COLUMNS) {
-      const row = this.squares.slice(at, at + COLUMNS);
-      const bare = row.every((s) => !s.cell || !foot(s.cell));
-      for (const s of row) s.e.classList.toggle('bare', bare);
-    }
     this.question.classList.toggle('hidden', view !== 'destroy');
   }
 }

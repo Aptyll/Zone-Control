@@ -6,7 +6,7 @@ import { withKeys } from '../settings/keys';
 import { uiScale } from '../settings/uiScale';
 import type { SignalKind, Structure } from '../sim/entities';
 import { signalIcon } from '../team/wheel';
-import { escapeHtml } from './format';
+import { escapeHtml, headline } from './format';
 import { icon, type IconName, STEEL } from './icons';
 import { markRead, timesRead } from './learned';
 import { text as setText } from './parts';
@@ -96,7 +96,8 @@ export class Message {
   constructor(readonly text: string, readonly kind: NoticeKind, face?: Face, private press?: Press) {
     this.root.className = `notice slab ${kind}`;
     if (face) this.root.append(drawFace(face));
-    this.words.innerHTML = withKeys(escapeHtml(text));
+    const [main, rest] = headline(text).map((part) => withKeys(escapeHtml(part)));
+    this.words.innerHTML = `<strong>${main}</strong>${rest && ` ${rest}`}`;
     this.root.append(this.words, this.count, this.does);
     this.cap();
   }

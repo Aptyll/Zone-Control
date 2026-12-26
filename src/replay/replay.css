@@ -5,10 +5,10 @@
 #hud.replaying { --table: calc(5 * var(--cell) + 58px); --columns: repeat(5, 24px) 32px 22px 54px 30px 58px; }
 #hud.replaying :is(#tabs, #groups, #resources, #scoreboard, #mates, #watch, #cmdcard, #hint) { display: none; }
 /* the parts above the bar */
-#hud.replaying #selpanel { left: calc(var(--block) + var(--table) + var(--rim)); bottom: calc(var(--in) + var(--tab) + var(--rim)); }
+#hud.replaying #selpanel { left: calc(var(--block) + var(--table) + var(--rim)); bottom: calc(var(--tab) + var(--rim)); }
 #clock[data-of]::after { content: ' / ' attr(data-of); color: var(--muted); }
 
-#replay-bar { position: absolute; left: var(--block); right: var(--in); bottom: var(--in); height: var(--tab); display: flex; animation: fromBelow var(--arrive) var(--ease); }
+#replay-bar { position: absolute; left: var(--block); right: 0; bottom: 0; height: var(--tab); display: flex; animation: fromBelow var(--arrive) var(--ease); }
 #replay-bar[hidden], #replay-table[hidden] { display: none; }
 #replay-bar > .words { height: 100%; }
 #replay-bar > .words:disabled { opacity: 1; color: #5d6671; }
@@ -32,7 +32,7 @@
 .replay-line button i { color: #dbe2ea; }
 .replay-handle { position: absolute; top: 0; bottom: -1px; width: 9px; margin-left: -4.5px; background: #fff; clip-path: polygon(0 0, 100% 0, 100% 4px, 5.5px 8px, 5.5px 100%, 3.5px 100%, 3.5px 8px, 0 4px); pointer-events: none; }
 
-#replay-table { position: absolute; left: var(--block); bottom: calc(var(--in) + var(--tab) + var(--rim)); width: var(--table); height: calc(var(--map) - var(--tab) - var(--rim)); animation: fromBelow var(--arrive) var(--ease); }
+#replay-table { position: absolute; left: var(--block); bottom: calc(var(--tab) + var(--rim)); width: var(--table); height: calc(var(--map) - var(--tab) - var(--rim)); animation: fromBelow var(--arrive) var(--ease); }
 #replay-table > .slab { --f1: #1f2429; --f2: #1c2125; --f3: #191d21; --hi: transparent; --lo: rgba(255, 255, 255, 0.05); height: 100%; padding: 3px 6px; }
 /* laid out as boxes, because Safari gives the first rows of a table with a height more of it than the others */
 #replay-table table { display: flex; flex-direction: column; height: 100%; font: 600 16px/18px var(--font); font-variant-numeric: tabular-nums; }

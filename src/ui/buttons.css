@@ -1,25 +1,25 @@
 /*
  * The command card (buttons.ts): every order is a key at its fixed place on a small board. Guide: docs/visuals/hud.md.
  */
-#cmdcard { position: absolute; right: var(--in); bottom: var(--in); display: flex; flex-direction: column-reverse; align-items: flex-end; pointer-events: none !important; }
+#cmdcard { position: absolute; right: 0; bottom: 0; display: flex; flex-direction: column-reverse; align-items: flex-end; pointer-events: none !important; }
 .cmd-grid { position: relative; display: grid; grid-template: repeat(3, var(--cell)) / repeat(5, var(--cell)); }
 .cmd-extras { position: relative; display: grid; grid-template: var(--cell) / repeat(5, var(--cell)); }
 .cmd-extras:not(:has(.cmd:not(.hidden))) { display: none; }
 
 .cmd { min-width: 0; pointer-events: auto; font: 600 var(--small)/14px var(--font); white-space: nowrap; }
 /*
- * The sign leads: it is large, and its key, name and price are small around it. Can I do it now? The key says it itself. A
- * light one with bright words can be pressed. A dark one cannot, and why is easy to tell: all gray and with a lock, something
- * else has to come first. In its colors, it only costs too much, and a light runs around it as soon as it can be paid. Flat
- * and with a check mark, it is done.
+ * The sign leads: it is large, and its key, name and price are small around it. Can I do it now? The key says it itself. One
+ * in full light with bright words can be pressed. One in half light only costs too much, and a light runs around it as soon
+ * as it can be paid. A dark one, all gray and with a lock, needs something else first. Flat and with a check mark, it is done.
  */
-.cmd.slab { color: #77818c; }
+.cmd.slab { color: #7b8590; }
 .cmd.slab.able { color: #eef2f6; }
-.cmd:where(:not(.able)) { --f1: #191d21; --f2: #16191c; --f3: #131619; --hi: rgba(255, 255, 255, 0.06); --lo: rgba(0, 0, 0, 0.35); --deep: var(--thin); --over1: #22272c; --over2: #1d2125; --over3: #1a1d21; }
+.cmd:where(:not(.able)) { --f1: #14171b; --f2: #121518; --f3: #101316; --hi: rgba(255, 255, 255, 0.035); --lo: rgba(0, 0, 0, 0.25); --deep: var(--thin); --over1: #1c2024; --over2: #191c20; --over3: #16191c; }
+.cmd:where(.poor) { --f1: #272e34; --f2: #22282d; --f3: #1d2227; --hi: rgba(255, 255, 255, 0.12); --lo: rgba(0, 0, 0, 0.38); --deep: var(--thick); --over1: #2f373e; --over2: #293037; --over3: #242a30; }
 .cmd-face { position: absolute; left: var(--half); right: var(--half); top: var(--half); height: 46px; overflow: hidden; }
-.cmd:not(.able) .cmd-face { filter: grayscale(1); opacity: 0.38; }
-/* a picture needs more light than a sign to be recognized in gray */
-.cmd.blocked .cmd-face:not(:has(.sign)) { filter: grayscale(1) brightness(1.5) contrast(0.62); opacity: 0.55; }
+.cmd:not(.able) .cmd-face { filter: grayscale(1); opacity: 0.27; }
+/* a picture needs more light than a sign to be recognized in gray. Not with contrast(), which also lights up what is transparent in Safari's engine */
+.cmd.blocked .cmd-face:not(:has(.sign)) { filter: grayscale(1) brightness(1.5); opacity: 0.38; }
 .cmd-face > * { position: absolute; left: 50%; translate: -50% 0; }
 /* forged steel (steelSigns.ts), with its shadow. Moved by the layout and not by `translate`, so it lies on whole pixels of the screen */
 .cmd-face .sign { inset: -2px 0 auto; margin: 0 auto; translate: none; }
@@ -29,6 +29,8 @@
 .cmd-face .bust { mask: linear-gradient(#000 60%, transparent 80%) intersect, linear-gradient(90deg, transparent 2%, #000 24%, #000 76%, transparent 98%); }
 /* a picture reaches into the corner of the key, so it makes room for the letter there */
 .cmd-face:not(:has(.sign)) { mask: radial-gradient(circle at 10px 10px, transparent 8px, #000 19px); }
+/* and as small as it is here it needs more light than in the unit display */
+.cmd-face > canvas:not(.sign) { filter: brightness(1.2); }
 
 .cmd kbd .icon { width: 17px; height: 17px; margin: -1px 0 0 -3px; }
 .cmd u { position: absolute; right: 7px; top: 5px; display: flex; align-items: center; gap: 2px; text-decoration: none; font: 700 var(--small)/15px var(--font); }
@@ -39,10 +41,11 @@
 .cmd em { position: absolute; left: 0; right: 0; top: 58px; display: flex; align-items: center; justify-content: center; font-style: normal; line-height: 12px; font-variant-numeric: tabular-nums; }
 .cmd.able > :is(em, kbd:not(.next)) { color: #dbe2ea; }
 .cmd:not(.able) .gem { filter: grayscale(1); opacity: 0.5; }
-.cmd:not(.able) kbd:not(.next) { color: #7a838e; }
-.cmd.poor > :is(.cmd-name, em, u) { color: #98a3ae; }
-.cmd.poor .cmd-face { filter: none; opacity: 0.42; }
-.cmd.poor .gem { filter: none; opacity: 0.7; }
+.cmd:not(.able) kbd:not(.next) { color: inherit; }
+.cmd.poor { color: #aab4bf; }
+.cmd.poor > :is(em, kbd:not(.next)) { color: #8f99a5; }
+.cmd.poor .cmd-face { filter: none; opacity: 0.6; }
+.cmd.poor .gem { filter: none; opacity: 0.75; }
 .cmd.done { --f1: #14171a; --f2: #14171a; --f3: #14171a; --hi: transparent; --lo: transparent; color: #aeb8c2; }
 .cmd.done .cmd-face { filter: none; opacity: 0.8; }
 .cmd em:empty { display: none; }
@@ -50,8 +53,9 @@
 .cmd em .icon { width: 11px; height: 11px; margin: 0 2px 0 -2px; }
 .cmd.done em .icon { width: 14px; height: 14px; margin: 0; color: var(--good); }
 
-/* no order of this row has a price: sign and name stand in the middle */
-.cmd.bare > :is(.cmd-face, .cmd-name) { margin-top: 10px; }
+/* no order of this row has a price: the sign is larger, and both stand in the middle */
+.cmd.alone > .cmd-face { top: 5px; height: 56px; }
+.cmd.alone > .cmd-name { top: 54px; }
 
 /* other orders: they are there at once and settle in a moment */
 #cmdcard[data-turn='a'] .cmd-face > * { animation: turnA 0.12s ease-out; }

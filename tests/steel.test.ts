@@ -23,6 +23,13 @@ describe('the steel around the console', () => {
     expect(steel([high, low], 4, 0)).toEqual([[[0, 0], [20, 0], [20, 6], [24, 10], [60, 10], [60, 50], [0, 50]]]);
   });
 
+  it('goes up to the cut corner above it where hardly anything is left in between, so both are one straight line', () => {
+    const boxes: Box[] = [[0, 0, 20, 50], [20, 16, 60, 50]];
+    const line = (straight: number) => round(points(shape(outlines(boxes)[0], () => 2, 10, straight))).slice(2, 5);
+    expect(line(4)).toEqual([[18, 0], [20, 2], [20, 6]]);
+    expect(line(5)).toEqual([[18, 0], [20, 2], [34, 16]]);
+  });
+
   it('fills a narrow gap no more than halfway from each side', () => {
     expect(steel([[0, 0, 10, 40], [10, 20, 20, 40], [20, 0, 30, 40]], 30, 0)).toEqual([[[0, 0], [10, 0], [10, 15], [15, 20], [20, 15], [20, 0], [30, 0], [30, 40], [0, 40]]]);
   });
