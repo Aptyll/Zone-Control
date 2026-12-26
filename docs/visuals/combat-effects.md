@@ -37,7 +37,7 @@ A reward number starts above the spot (`FEEDBACK.reward`, `lift`), so it never c
 
 Shots, trails and marks are drawn only where the player can see. The nuke is the exception: everyone is told about it, so everyone sees it.
 
-Three sizes of violence, and they must never be mixed up: a rifle hit is a small pop, a shell is a fireball with smoke (`LOOK.hit` in `forge/siege/look.ts`), a nuke fills the screen. The nuke's ring is thin on purpose: it tells how far the blast reached, and the fire is what you look at.
+Three sizes of violence, and they must never be mixed up: a rifle hit is a small pop, a shell is a fireball with smoke (`LOOK.hit` in `forge/siege/look.ts`), a nuke fills the screen. The nuke's ring is thin on purpose: it tells how far the blast reached, and the fire is what you look at. It is pressed air, so its strength varies along the way and it trails off inward; an even, opaque line with a tinted disc inside looked like something drawn over the game (`FX.nuke.shock*`). It never gets thinner than a pixel, so it still shows when zoomed out.
 
 Smoke is lit from the upper left like everything on the board (`FX.smokeLight`), whichever way its picture is turned. Without that it looked like flat grey fog. It is a cool charcoal, never brown: brown smoke reads as dirt, and Noah wants no grime.
 
