@@ -76,12 +76,17 @@ export class NukeArt {
           float glow = t.g * smoothstep(0.0, 0.5, heat * 1.45 - r * 0.75 - t.b * 0.25);
           c += (uEmber * glow + vec3(1.0, 0.7, 0.3) * glow * glow * heat) * heat * 0.75 * step(r, front);
 
-          // shock front: a crisp outer edge in the owner's color, a pale fading wash behind it
+          // shock front: pressed air, not a drawn circle. Crisp outside, trailing off inside, uneven along its way
           float over = 1.0 - smoothstep(0.0, ${f(N.shockFade)}, vAge - ${f(N.shock)} * 0.8);
-          float edge = (1.0 - smoothstep(0.0, ${f(N.shockWidth)}, abs(r - front + ${f(N.shockWidth)}))) * over * ${f(N.shockAlpha)};
-          float wash = r < front ? exp((r - front) * 7.0) * 0.30 : 0.0;
+          float behind = front - r;
+          float px = fwidth(r);
+          float w = max(${f(N.shockWidth)}, px);
+          vec2 way = vP / max(r, 0.001);
+          float uneven = smoothstep(0.3, 0.7, texture2D(uBurn, way * 0.31 + 0.5).b * 0.6 + texture2D(uBurn, way.yx * 0.43 + 0.5).b * 0.4);
+          float line = smoothstep(-px, 0.0, behind) * (1.0 - smoothstep(w, w * 2.0, behind));
+          float tail = behind > 0.0 ? exp(-behind / ${f(N.shockTail)}) * ${f(N.shockTailAlpha)} : 0.0;
+          float edge = max(line * mix(${f(N.shockLow)}, 1.0, uneven) * ${f(N.shockAlpha)}, tail * uneven) * over;
           vec3 hot = mix(vec3(1.0, 0.82, 0.58), vTeam, ${f(N.shockTeam)});
-          c += vec3(0.78, 0.64, 0.52) * wash * (1.0 - front * 0.6) * over;
           // it covers the floor instead of adding to it, or it would burn out to white over the lit floor
           c = mix(c, hot, edge);
           a = max(a, edge);

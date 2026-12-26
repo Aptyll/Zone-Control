@@ -119,8 +119,12 @@ export const FX = {
     shock: 0.55,
     shockFade: 0.32,
     /** Thin: it says how far the blast reached, the fire is what you look at. */
-    shockWidth: 0.012,
+    shockWidth: 0.0045,
     shockAlpha: 0.9,
+    /** Pressed air has no even outline: how strong the line is where it is weakest, and the soft trail behind it (how far, as a share of the blast, and how strong). */
+    shockLow: 0.3,
+    shockTail: 0.035,
+    shockTailAlpha: 0.17,
     /** How much of the front is in the color of whoever fired it. */
     shockTeam: 0.75,
     /** The burn it leaves: darkness in the middle (the lines of the tiles still show), seconds it stays, for how many of them it fades, and seconds the cracks glow. */
