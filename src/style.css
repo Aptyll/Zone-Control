@@ -156,7 +156,7 @@ canvas#game { position: fixed; inset: 0; display: block; }
 .steel.right { right: 0; }
 #hud > .steel:not(.solid) { pointer-events: none; }
 /* what comes and goes above the battlefield has a thin line of the same steel around it. A filter costs something in every frame, so this is only for what is small */
-:is(#notices, #bought, #tooltip) {
+:is(#notices, #tooltip) {
   --s: #3b454e;
   filter: drop-shadow(var(--thin) 0 var(--s)) drop-shadow(calc(-1 * var(--thin)) 0 var(--s)) drop-shadow(0 var(--thin) var(--s)) drop-shadow(0 calc(-1 * var(--thin)) var(--s))
     drop-shadow(0 0 1px var(--seam)) drop-shadow(var(--drop));
@@ -207,9 +207,9 @@ button.slab.words { display: flex; align-items: center; justify-content: center;
 #minimap-wrap { position: absolute; z-index: 1; left: var(--in); bottom: var(--in); box-sizing: border-box; width: var(--map); height: var(--map); padding: calc(var(--half) + var(--thin)); line-height: 0; }
 /* a screen, sunk into the steel: its upper edge throws a shadow on it, and there is light on the lower one */
 #minimap-wrap > .within { pointer-events: none; box-shadow: inset 0 3px 9px rgba(0, 0, 0, 0.8), inset 2px 0 6px rgba(0, 0, 0, 0.45), inset calc(-1 * var(--thin)) calc(-1 * var(--thin)) 0 rgba(255, 255, 255, 0.1); }
-/* the clock and the signals stand on the minimap */
-#mapbar { position: absolute; left: var(--in); bottom: calc(var(--in) + var(--map)); display: flex; }
-#clockbar { --f1: #0c0f12; --f2: #101417; --f3: #13181c; display: grid; place-items: center; width: 84px; height: var(--ledge); }
+/* the clock and the signals stand on the minimap. Alone the clock takes their place, too, so what was just bought is never wider (bought.css) */
+#mapbar { position: absolute; left: var(--in); bottom: calc(var(--in) + var(--map)); display: flex; min-width: 156px; }
+#clockbar { --f1: #0c0f12; --f2: #101417; --f3: #13181c; display: grid; place-items: center; flex: 1 0 84px; height: var(--ledge); }
 #clockbar::before { box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.6), inset calc(-1 * var(--thin)) calc(-1 * var(--thin)) 0 rgba(255, 255, 255, 0.06); }
 #minimap { width: 100%; height: 100%; }
 
@@ -245,7 +245,8 @@ i.gem { width: 8px; height: 12px; margin: 0 4px 0 0; vertical-align: -1px; }
 #minerals { min-width: 4ch; }
 #minerals.flash-bad { animation: tooFew 0.4s; }
 @keyframes tooFew { 0%, 70% { color: var(--bad); } }
-#supply { min-width: calc(var(--digits, 2) * 2ch + 0.5ch); }
+/* it ends where the scores below it do, however many digits it has */
+#supply { min-width: calc(var(--digits, 2) * 2ch + 0.5ch); text-align: right; }
 /* how many there is room for changes rarely */
 #supply i { font-style: normal; color: #b4bec9; }
 /* full: the bunkers wait */

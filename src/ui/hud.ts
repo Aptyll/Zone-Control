@@ -126,8 +126,7 @@ export class Hud {
         <div class="res" data-tip="${quoted(`${cardHead('Minerals')}Everyone gets 5 every 3 seconds. Kills and crystals pay more.`)}">${RESOURCE_ICONS.minerals}<span id="minerals">0</span></div>
         <div class="res" data-tip="${quoted(`${cardHead('Soldiers')}Yours, and how many there is room for. At the limit your bunkers wait. Each bunker and supply cache adds 5.`)}">${RESOURCE_ICONS.soldiers}<span id="supply"><b>0</b><i>/50</i></span></div>
       </div>
-      <div id="bought"></div>
-      <div id="mapbar"><div id="clockbar" class="slab"><span id="clock">00:00</span></div></div>
+      <div id="mapbar"><div id="bought"></div><div id="clockbar" class="slab"><span id="clock">00:00</span></div></div>
       <div id="tabs"></div>
       <div id="groups"></div>
       <div id="notices"></div>

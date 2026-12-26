@@ -59,8 +59,9 @@ const WHERE_IT_IS = 'Click to see where it is';
  */
 const about = (attrs: string, face: string, who: string, how: string, numbers: string, last = '') =>
   `<div class="one slab" ${attrs}>${face}<div class="sel-who">${who}</div>${how}<div class="bar"><i></i></div><div class="numbers">${numbers}</div>${last}</div>`;
-const NAME = '<span class="names"><b></b><small></small><span class="record"></span></span>';
-const STATE = '<div class="sel-how"><span class="hp"></span><span class="status"></span><span class="meter"><i></i></span></div>';
+const NAME = '<span class="names"><b></b><span class="record"></span></span>';
+/** Whose it is comes first when it is somebody else's. */
+const STATE = '<div class="sel-how"><span class="owner"></span><span class="hp"></span><span class="status"></span><span class="meter"><i></i></span></div>';
 /** The name of a kind of soldier behind their number, and how many of them are elite. */
 const CREW = '<b></b><span class="name"></span><small data-tip="Elite: from an elite bunker, and much stronger"></small>';
 
@@ -445,7 +446,7 @@ export class SelectionPanel {
   /** Name, health and current work of the one thing that is shown. */
   private state(thing: Unit | Structure, name: string, max: number, { line, why = '', share, warn }: Work): void {
     text(this.one('.sel-who b'), elite(thing, name));
-    text(this.one('.sel-who small'), this.g.mine(thing.owner) ? '' : this.g.sideOf(thing.owner));
+    text(this.one('.owner'), this.g.mine(thing.owner) ? '' : this.g.sideOf(thing.owner));
     this.health(this.one('.one')!, thing, max);
     const status = this.one('.status')!;
     text(status, line);

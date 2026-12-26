@@ -1,11 +1,10 @@
-/* Upgrades that were just bought, above the clock (bought.ts). Guide: docs/visuals/hud.md. */
-#bought { position: absolute; left: var(--foot); bottom: calc(var(--head) + 6px); display: grid; pointer-events: none !important; }
-#bought > div { display: flex; align-items: center; gap: 10px; height: var(--ledge); padding: 0 14px 0 10px; font: 600 16px/1 var(--font); color: #dde3ea; white-space: nowrap; animation: boughtIn 0.16s ease-out; transition: opacity 0.4s; }
-#bought > :first-child { --tr: var(--cut); }
-#bought > :last-child { --br: var(--cut); }
+/* Upgrades that were just bought, set into the steel above the clock and at least as wide as the bar there (bought.ts). Guide: docs/visuals/hud.md. */
+#bought { position: absolute; left: 0; bottom: 100%; min-width: 100%; display: grid; pointer-events: none; }
+#bought > div { display: flex; align-items: center; gap: 9px; height: var(--ledge); padding: 0 12px 0 8px; font: 600 16px/1 var(--font); color: #dde3ea; white-space: nowrap; animation: boughtIn 0.16s ease-out; transition: opacity 0.4s; }
 #bought canvas { margin: 0 -3px; }
 #bought span { flex: 1; }
-#bought b { color: #eef2f6; font-variant-numeric: tabular-nums; }
+/* the level as on its key: a number in the player's color */
+#bought b { color: var(--you-ink); font-variant-numeric: tabular-nums; }
 @keyframes boughtIn { from { transform: translateX(-8px); opacity: 0; } }
 #bought b:empty { display: none; }
 #bought .fade { opacity: 0; }

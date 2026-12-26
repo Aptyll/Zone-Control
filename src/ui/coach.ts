@@ -46,14 +46,14 @@ type Cause = 'nuke' | 'ownNuke' | 'walking' | 'onBuilding' | 'turret' | 'howitze
 /** `by` is only given when it is somebody else than the enemies that fired the most. */
 type Why = [cause: Cause, text: string, by?: Culprit];
 
-/** Who did it, for the picture beside the words: a kind of soldier, a building or a nuke. */
+/** Who did it or who helps, for the picture beside the words: a kind of soldier, a building or a nuke. */
 export type Culprit = { owner: number } & ({ unit: UnitType } | { struct: StructType } | { nuke: true });
 export interface Loss {
   /** Name of the reason, the same for every fight that was lost for it. */
   why: string;
   /** What the tip says. */
   text: string;
-  /** Nobody is named when the player did not see who it was. */
+  /** Nobody is shown when the player did not see who it was. */
   by: Culprit | null;
   /** The army is gone, but it took as many with it: no trouble. */
   fair: boolean;
@@ -314,7 +314,8 @@ export class FightWatch {
     }
     const full = f.mine.size >= cap * COACH.fullShare;
     if (full && partner?.alive && sum([...f.ours.values()].filter((k) => k.one.owner !== this.me)) < sum(f.ours.values()) * COACH.otherTeam) {
-      return ['alone', tell(`Call ${this.name(partner.id)} to help: hold <kbd>${ALT}</kbd> and click the place`, trade)];
+      const by: Culprit = { owner: partner.id, unit: UT.Trooper }; // the picture belongs to the heading
+      return ['alone', tell(`Call ${this.name(partner.id)} to help: hold <kbd>${ALT}</kbd> and click the place`, trade), by];
     }
     if (bunker) {
       return ['bunker', tell(full ? 'Strike while they fight somebody else' : `Come back with ${cap} soldiers`, `${lost} at ${this.name(bunker.owner)}'s bunker: more enemies were shooting.`)];

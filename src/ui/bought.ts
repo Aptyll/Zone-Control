@@ -36,7 +36,7 @@ export class Bought {
       this.root.append(root);
       if (this.lines.size > MOST) this.drop(this.lines.keys().next().value!);
     }
-    if (def.maxLevel > 1) line.level.textContent = `level ${level}`;
+    if (def.maxLevel > 1) line.level.textContent = String(level);
     line.timers.forEach((t) => window.clearTimeout(t));
     line.root.classList.remove('fade');
     line.timers = [
