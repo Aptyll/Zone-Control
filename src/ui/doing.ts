@@ -28,6 +28,7 @@ function soldier(u: Unit, tick: number): Doing {
   if (u.patrol) return { line: 'On patrol', why: 'Fights everything on the way' };
   switch (u.order) {
     case Order.Move: return { line: 'Moving', why: 'Does not stop to fight' };
+    case Order.Follow: return { line: 'Following', why: 'Stays close to one unit and does not stop to fight' };
     case Order.AttackMove: return { line: 'Attacking', why: 'Fights everything on the way' };
     case Order.AttackUnit: case Order.AttackStruct: return { line: 'Attacking one target', why: 'Only the one you clicked' };
     case Order.Return: return { line: 'Going back to its post', why: 'It returns to where it stood guard' };

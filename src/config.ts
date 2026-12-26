@@ -174,6 +174,8 @@ export const GROUP = {
   shareWay: 2, // units whose targets are about this close together share one way
   keepWays: 64, // ways to different goals that are remembered, for units of each size
   passBy: 1.5, // close enough to a stop that is not the last one
+  followGap: 1, // whoever follows a unit stops this far from it, from edge to edge
+  followSlack: 1.5, // and walks on once that one has moved this far
   giveUp: 0.5, // seconds: a soldier that made less than this share of the way it could have in this time is stuck, and stops if others stand all the way to its place
   stuck: 0.25,
   shoulder: 2.5, // friends standing this close together leave no room between them

@@ -78,7 +78,98 @@ describe('movement', () => {
     expect(Math.hypot(first.x - (s.x + 25), first.y - (s.y - 30))).toBeLessThan(8);
     w.issue({ t: 'rally', player: 0, x: s.x + 10, y: s.y, bunkers: [s.id] });
     w.step();
-    expect(s.rallyPath.length).toBe(0);
+    expect(s.rally.length).toBe(1);
+  });
+
+  describe('a rally onto a unit', () => {
+    /** One new Trooper from a bunker that was told to send its soldiers after a unit. */
+    function follower(before: (w: World, leader: number, bunker: number) => void = () => {}) {
+      const w = quietWorld();
+      const s = w.structures.find((q) => q.owner === 0)!;
+      const [leader] = spawnGroup(w, 0, UT.Trooper, s.x + 20, s.y, 1);
+      w.issue({ t: 'rally', player: 0, x: s.x + 20, y: s.y, unit: leader, bunkers: [s.id] });
+      w.step();
+      before(w, leader, s.id);
+      s.makesUnits = true;
+      const known = new Set(aliveOf(w, 0));
+      while (aliveOf(w, 0).every((id) => known.has(id))) w.step();
+      s.makesUnits = false;
+      return { w, s, leader: w.units[leader], u: w.units[aliveOf(w, 0).find((id) => !known.has(id))!] };
+    }
+    const apart = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+
+    it('new soldiers follow it wherever it goes, and wait beside it', () => {
+      const { w, s, leader, u } = follower();
+      run(w, 12);
+      expect(apart(u, leader)).toBeLessThan(4);
+      expect([u.vx, u.vy]).toEqual([0, 0]);
+      w.issue({ t: 'move', player: 0, units: [leader.id], x: s.x + 20, y: s.y - 40, attack: false });
+      run(w, 25);
+      expect(leader.y).toBeLessThan(s.y - 38);
+      expect(apart(u, leader)).toBeLessThan(4);
+      expect(u.order).toBe(Order.Follow);
+    });
+
+    it('they walk past enemies without a shot', () => {
+      const { w, leader, u } = follower();
+      const [foe] = spawnGroup(w, 1, UT.Trooper, leader.x + 6, leader.y, 1);
+      for (const v of [w.units[foe], leader, u]) v.hp = 1e6;
+      run(w, 12);
+      expect(u.order).toBe(Order.Follow);
+      expect(u.target).toBe(-1);
+    });
+
+    it('when it falls, those on the way still walk to where it was, and later ones fight their way to the point', () => {
+      const { w, leader, u } = follower();
+      const { x, y } = leader;
+      w.killUnit(leader, -1);
+      run(w, 15);
+      expect(apart(u, { x, y })).toBeLessThan(4);
+      expect(u.order).toBe(Order.Idle);
+      const late = follower((v, id) => v.killUnit(v.units[id], -1));
+      expect(late.u.order).toBe(Order.AttackMove);
+    });
+
+    it('it ends when the leader goes into a bunker', () => {
+      const { w, s, leader, u } = follower();
+      w.issue({ t: 'garrison', player: 0, units: [leader.id], bunker: s.id });
+      run(w, 20);
+      expect(leader.inside).toBe(s.id);
+      expect(u.order).toBe(Order.Idle);
+    });
+
+    it('with another stop they go on once they are there', () => {
+      const { w, s, u } = follower((v, _, bunker) => {
+        const home = v.structures[bunker];
+        v.issue({ t: 'rally', player: 0, x: home.x + 20, y: home.y - 30, bunkers: [bunker], queue: true });
+      });
+      run(w, 25);
+      expect(apart(u, { x: s.x + 20, y: s.y - 30 })).toBeLessThan(4);
+    });
+
+    it('an enemy is no leader', () => {
+      const w = quietWorld();
+      const s = w.structures.find((q) => q.owner === 0)!;
+      const [foe] = spawnGroup(w, 1, UT.Trooper, s.x + 20, s.y, 1);
+      w.issue({ t: 'rally', player: 0, x: s.x + 20, y: s.y, unit: foe, bunkers: [s.id] });
+      w.step();
+      expect(s.rally).toEqual([{ x: s.x + 20, y: s.y }]);
+    });
+
+    it('a crowd of followers comes to rest around it', () => {
+      const w = quietWorld();
+      const s = w.structures.find((q) => q.owner === 0)!;
+      const [leader] = spawnGroup(w, 0, UT.Trooper, s.x + 30, s.y, 1);
+      w.issue({ t: 'rally', player: 0, x: s.x + 30, y: s.y, unit: leader, bunkers: [s.id] });
+      s.makesUnits = true;
+      for (let i = 0; i < 100 && aliveOf(w, 0).length < 25; i++) run(w, 2);
+      s.makesUnits = false;
+      run(w, 15);
+      const crowd = aliveOf(w, 0).filter((id) => id !== leader).map((id) => w.units[id]);
+      expect(crowd.length).toBeGreaterThanOrEqual(20);
+      expect(Math.max(...crowd.map((u) => apart(u, w.units[leader])))).toBeLessThan(14);
+      expect(crowd.filter((u) => u.vx || u.vy).length).toBe(0);
+    });
   });
 
   it('a move order reaches its destination and goes idle', () => {
@@ -293,8 +384,8 @@ describe('bunkers', () => {
     const b = w.addStructure(0, ST.Bunker, TILE * 2.5, TILE * 7.5, true);
     w.issue({ t: 'rally', player: 0, x: 80, y: 120, bunkers: [b.id] });
     w.step();
-    expect([b.rallyX, b.rallyY]).toEqual([80, 120]);
-    expect(a.rallyX).toBe(-1);
+    expect(b.rally).toEqual([{ x: 80, y: 120 }]);
+    expect(a.rally).toEqual([]);
   });
 
   it('kill pays bounty to the killer', () => {

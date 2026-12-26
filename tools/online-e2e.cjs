@@ -101,7 +101,7 @@ const check = (name, ok, got) => {
   if (shots) await ben.screenshot({ path: `${shots}/share-bunker.png` });
   const [x, y] = await post(ben);
   await ben.mouse.click(x + 120, y - 90, { button: 'right' });
-  check('and set where its soldiers go', await until(ann, () => window.game.world.structures.find((q) => q.owner === 0 && q.type === 0).rallyX > 0), null);
+  check('and set where its soldiers go', await until(ann, () => window.game.world.structures.find((q) => q.owner === 0 && q.type === 0).rally.length > 0), null);
   // the Builder may walk, but not spend
   await until(ben, () => window.game.world.units.some((u) => u.alive && u.owner === 0 && u.type === 5 && u.inside < 0));
   const [bx, by] = await ben.evaluate(() => { const g = window.game, u = g.world.units.find((q) => q.alive && q.owner === 0 && q.type === 5); g.cam.look(u.x, u.y); return [g.cam.sx(u.x), g.cam.sy(u.y)]; });

@@ -1,7 +1,7 @@
 import { STRUCT_STATS } from '../config';
 import type { Game } from '../game';
 import type { OrderKind } from '../render/feedback';
-import { Order, type Unit } from '../sim/entities';
+import { Order, type Structure, type Unit } from '../sim/entities';
 
 /** One place on the way of a unit. */
 export interface Stop {
@@ -15,6 +15,14 @@ export interface Stop {
   size: number;
   /** It stays there: it digs in or holds the spot. */
   stays?: boolean;
+}
+
+/** Where a bunker sends its new soldiers right now: a leader is wherever it walked meanwhile. */
+export function rallyStops(g: Game, s: Structure): Stop[] {
+  return s.rally.map(({ x, y, leader }) => {
+    const u = leader && g.world.leading(leader);
+    return u ? { x: u.x, y: u.y, kind: 'go', unit: u.id, size: u.radius } : { x, y, kind: 'go', size: 0 };
+  });
 }
 
 /** Where a unit goes: its current order and everything planned after it. Without targets that the player cannot see. */
@@ -36,6 +44,7 @@ export function route(g: Game, u: Unit): Stop[] {
     case Order.AttackMove: at('attack', u.goalX, u.goalY); break;
     case Order.AttackUnit: case Order.AttackStruct: target('attack', u.target, u.targetIsStruct); break;
     case Order.Repair: target('go', u.target, u.targetIsStruct); break;
+    case Order.Follow: if (u.leader) target('go', u.leader.unit, false, u.leader.life); break;
     case Order.Garrison: target('go', u.target, true); break;
     case Order.Build: at('go', u.anchorX, u.anchorY, STRUCT_STATS[u.buildType].size / 2); break;
     case Order.Nuke: at('attack', u.anchorX, u.anchorY); break;
@@ -45,6 +54,7 @@ export function route(g: Game, u: Unit): Stop[] {
       case 'go': at(s.attack ? 'attack' : 'go', s.x, s.y); break;
       case 'attack': target('attack', s.target, s.isStruct, s.life); break;
       case 'repair': target('go', s.target, s.isStruct, s.life); break;
+      case 'follow': target('go', s.unit, false, s.life); break;
       case 'enter': target('go', s.bunker, true); break;
       case 'build': at('go', s.x, s.y, STRUCT_STATS[s.type].size / 2); break;
       default: if (stops.length) stops[stops.length - 1].stays = true;

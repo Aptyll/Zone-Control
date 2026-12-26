@@ -11,6 +11,7 @@ export const Order = {
   Garrison: 7, // walking to a bunker to get in
   Nuke: 8, // builder walking into range to call a nuke
   Return: 9, // walking back to its post, after it stood idle and went after somebody
+  Follow: 10, // walking after a unit of its side, for as long as that lives
 } as const;
 export type OrderType = (typeof Order)[keyof typeof Order];
 
@@ -35,6 +36,16 @@ export interface Waypoint {
   attack: boolean;
 }
 
+/** One unit and no later one that gets the same id, see `Unit.life`. */
+export interface Someone { unit: number; life: number }
+
+/** Where a bunker sends its new soldiers: to a place, or to whoever stood there while that one lives. */
+export interface RallyStop {
+  x: number;
+  y: number;
+  leader?: Someone;
+}
+
 /** Where a building is going to be. */
 export interface Site {
   type: StructType;
@@ -49,6 +60,7 @@ export type Step =
   /** `life` tells the unit that is meant from a later one with the same id. Buildings have none. */
   | { t: 'attack' | 'repair'; target: number; isStruct: boolean; life: number }
   | { t: 'enter'; bunker: number }
+  | ({ t: 'follow' } & Someone)
   /** `cost` is already paid. It comes back when the building is never placed. */
   | ({ t: 'build'; cost: number } & Site)
   | { t: 'deploy' | 'hold' };
@@ -124,6 +136,9 @@ export class Unit {
   acquirePhase = 0;
   lastHitTick = -9999;
   stuckTicks = 0;
+  /** Whom it follows, and whether it stands beside them. Only with `Order.Follow`. */
+  leader: Someone | null = null;
+  beside = false;
   moved = 0; // how far the last tick really took it, after collisions
 
   // Builder state
@@ -172,10 +187,8 @@ export class Structure {
   upgraded = false; // depot with extra supply
   morph: StructOrder | null = null; // order in progress
   morphLeft = 0; // ticks
-  rallyX = -1;
-  rallyY = -1;
-  /** Further stops after the rally point. */
-  rallyPath: Array<{ x: number; y: number }> = [];
+  /** Where its new soldiers go, one stop after the other. */
+  rally: RallyStop[] = [];
   expiresTick = -1; // sentry turrets burn out
   cooldown = 0; // sentry turret: ticks until the next shot
   target = -1;
