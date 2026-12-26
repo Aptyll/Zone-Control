@@ -23,6 +23,8 @@
 .cmd-face > * { position: absolute; left: 50%; translate: -50% 0; }
 /* forged steel (steelSigns.ts), with its shadow. Moved by the layout and not by `translate`, so it lies on whole pixels of the screen */
 .cmd-face .sign { inset: -3px 0 auto; margin: 0 auto; translate: none; }
+/* a key that a tip asks for is a light tile, so a wide sign makes room for it */
+.cmd:has(> .next) .sign { left: 14px; }
 /* a soldier's shoulders run out into the key */
 .cmd-face .bust { mask: linear-gradient(#000 60%, transparent 80%); }
 /* a picture reaches into the corner of the key, so it makes room for the letter there */
@@ -33,8 +35,8 @@
 /* what it has reached so far. In the player's color, so nobody takes it for a second key */
 .cmd.able u { color: var(--you-ink); }
 .cmd u .icon { width: 12px; height: 12px; }
-.cmd-name { position: absolute; left: 0; right: 0; top: 45px; text-align: center; }
-.cmd em { position: absolute; left: 0; right: 0; top: 60px; display: flex; align-items: center; justify-content: center; font-style: normal; line-height: 12px; font-variant-numeric: tabular-nums; }
+.cmd-name { position: absolute; left: 0; right: 0; top: 44px; text-align: center; }
+.cmd em { position: absolute; left: 0; right: 0; top: 58px; display: flex; align-items: center; justify-content: center; font-style: normal; line-height: 12px; font-variant-numeric: tabular-nums; }
 .cmd.able > :is(em, kbd:not(.next)) { color: #dbe2ea; }
 .cmd:not(.able) .gem { filter: grayscale(1); opacity: 0.5; }
 .cmd:not(.able) kbd:not(.next) { color: #7a838e; }

@@ -105,12 +105,12 @@
 .one > :is(.sel-who, .sel-how, .bar, .roster, .numbers) { position: absolute; left: var(--words); right: 14px; }
 .sel-who, .sel-how, .names { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sel-who { top: 8px; font: 700 24px/28px var(--font); color: #fff; }
-/* without room, what they have done goes first, then whose they are, which the color says too */
+/* without room, what they have done goes first */
 .names { flex: 1 1 0; flex-wrap: wrap; height: 28px; overflow: hidden; }
 .one .name { margin-left: -4px; }
 .sel-who small, .record { font: 600 var(--small)/28px var(--font); color: var(--muted); }
-.sel-who small { color: var(--ink); }
-:is(.sel-who, .names) > :empty { display: none; }
+:is(.sel-who, .sel-how, .names) > :empty { display: none; }
+.owner { font-weight: 700; color: var(--ink); }
 /* one line stands on the line of the name. Two share its height, the lists one below the other */
 .versus { margin-left: auto; flex: none; display: grid; grid-template-columns: auto auto; column-gap: 6px; font: 600 var(--small)/28px var(--font); }
 .versus:has(> :nth-child(2)) { align-self: center; line-height: 15px; }
@@ -145,8 +145,8 @@
 .one:has(> .works) .num { min-width: var(--u); }
 .works > .still { --out: 270deg; left: auto; right: var(--half); width: 100%; padding: 0; }
 .works > .still > canvas { width: 100% !important; height: auto !important; margin-top: calc((148px - var(--u)) / 2); }
-/* somebody else's soldier or building: --you is its owner's color then */
-#selpanel.other .one { --ring: var(--you); }
+/* somebody else's soldier or building: --you is its owner's color then. The portrait and the words say whose it is, the edge only that it is not selected */
+#selpanel.other .one { --ring: color-mix(in srgb, var(--you) 50%, transparent); }
 /* the smallest windows, and a large interface: only what matters most */
 @container one (max-width: 480px) {
   .one > .roster, .sel-who, .sel-how, .one > .bar, .numbers { margin-right: -6px; }

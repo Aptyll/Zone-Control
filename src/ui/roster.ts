@@ -87,10 +87,11 @@ export function drawLine(canvas: HTMLCanvasElement, healths: number[], scale: nu
   const g = canvas.getContext('2d')!;
   const high = Math.round(CELL.high * scale);
   const top = Math.round((h - high) / 2);
-  // all of them equally wide, and what does not divide evenly goes into the gaps
-  const wide = Math.max(1, Math.floor(w / healths.length) - Math.round(CELL.gap * scale));
+  // all gaps are the same, and what does not divide evenly goes into the cells: there one pixel more is hard to see
+  const gap = Math.round(CELL.gap * scale);
+  const at = (i: number) => Math.round((i * (w + gap)) / healths.length);
   healths.forEach((health, i) => {
     g.fillStyle = LINE[state(health)];
-    g.fillRect(Math.round((i * w) / healths.length), top, wide, high);
+    g.fillRect(at(i), top, Math.max(1, at(i + 1) - gap - at(i)), high);
   });
 }
