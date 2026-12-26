@@ -990,14 +990,17 @@ export const HISTORY = {
   keepDetails: 100, // the newest matches also keep their graph and scoreboard, about 10 KB each
 };
 
-/** How much a milestone on the profile takes (src/profile/milestones.ts). Whoever has reached one keeps it when these change. */
+/**
+ * How much a milestone on the profile takes (src/profile/milestones.ts). Whoever has reached one keeps it when these change.
+ * How often whole matches reach the ones for a single match: tools/rewards.ts and docs/design/player-profile.md.
+ */
 export const MILESTONES = {
   // in one match
   army: 100, // soldiers at one time
   nukeKills: 50, // with one nuke
-  kills: 1000,
-  buildings: 15,
-  fastMinutes: 15, // a win on Normal or Hard before this time on the match clock
+  kills: 3000,
+  buildings: 30,
+  fastMinutes: 30, // a win on Normal or Hard before this time on the match clock
   // over all matches
   streak: 3,
   allBuildings: 100,
