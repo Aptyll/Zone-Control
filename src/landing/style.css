@@ -142,8 +142,8 @@ h3 { font-size: 1.5625rem; font-weight: 700; line-height: 1.15; }
 #match { padding-top: 2.6rem; }
 
 /* ---------- how a match goes ---------- */
-/* the film gets all the room there is, because the words on its screen should be readable */
-.story { display: grid; grid-template-columns: 16.4rem minmax(0, 1fr); gap: clamp(16px, 1.6vw, 30px); }
+/* the film gets all the room there is, because the words on its screen should be readable, but it is never taller than the window */
+.story { display: grid; grid-template-columns: minmax(16.4rem, 1fr) minmax(0, calc((100svh - 9rem) * 16 / 9)); gap: clamp(16px, 1.6vw, 30px); }
 .frame { width: 100%; aspect-ratio: 16 / 9; align-self: start; border: 1px solid var(--seam); }
 .frame::after { content: ''; position: absolute; inset: 0; border: 1px solid rgba(255, 255, 255, 0.09); }
 .story ol { display: flex; flex-direction: column; gap: 6px; counter-reset: step; }
@@ -157,9 +157,9 @@ h3 { font-size: 1.5625rem; font-weight: 700; line-height: 1.15; }
 .story b::before { content: counter(step); position: absolute; left: 1.35rem; color: var(--muted); }
 /* beside the film, only the step it shows is told in full */
 @media (min-width: 1280px) {
-  .story.playing li:not(.on) span { display: none; }
-  .story.playing li.on { flex-grow: 2.4; }
-  .story.playing li.on span { animation: tell 0.35s; }
+  .story.short li:not(.on) span { display: none; }
+  .story.short li.on { flex-grow: 2.4; }
+  .story.short li.on span { animation: tell 0.35s; }
 }
 @keyframes tell { from { opacity: 0; } }
 .story span { grid-column: 2; margin-top: 3px; font-size: 1.125rem; line-height: 1.25; }

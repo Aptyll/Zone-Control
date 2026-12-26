@@ -19,7 +19,7 @@ const PICTURES = {
   'buy-elite': ['buyElite', 1],
   'buy-howitzer': ['buyHowitzer', 1.2],
   'buy-turret': ['buyTurret', 1.1],
-  'buy-shield': ['buyShield', 1.4],
+  'buy-shield': ['buyShield', 1.7],
   'buy-depot': ['buyDepot', 1],
 };
 /** The skins to switch between, each in its place, as in index.html: a wide picture, one for upright windows, and the button. */

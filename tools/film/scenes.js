@@ -328,7 +328,8 @@
     if (shown) {
       const [w, h] = HAND.mouse;
       c.globalAlpha = shown;
-      c.translate(...HAND.away);
+      const [right, down] = HAND.away;
+      c.translate(right, y + down + h < scene.size[1] ? down : -h); // above the pointer where there is no room below it
       const body = new Path2D();
       body.roundRect(0, 0, w, h, w / 2);
       c.fillStyle = 'rgba(13, 16, 20, 0.92)';
