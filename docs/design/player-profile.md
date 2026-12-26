@@ -81,7 +81,21 @@ What to keep when changing them:
 - "Win on Hard" and the like count matches alone and with friends, not quick matches. "Master of the arena" goes by the table "Against the computer" on the statistics page, so only matches alone count.
 - Other code: `milestoneReached(id)`, `onMilestone(fn)`, and `findMilestone(id)` for the name and the goal as a sentence.
 
-**[Measured]** With computers playing the person's seat, 36 sample matches reach 20 of 27. A person may be slower or faster; nobody has tried yet. **Ideas for later:** winning with a friend and in quick match, once online play is open to everybody.
+**[Measured, 2026-12-26]** How many of 52 whole matches bring one, with a computer in the person's seat (`tools/rewards.ts`):
+
+| One match | Metal | Matches |
+| --- | --- | --- |
+| Kill 3,000 enemies | steel | 25 |
+| Lead 100 soldiers at once | steel | 25 |
+| Win without losing a bunker | steel | 21 |
+| Make all four kinds of soldiers | steel | 19 |
+| Kill 50 enemies with one nuke | steel | 17 |
+| Destroy 30 buildings | gold | 12 |
+| Win on Normal or Hard in under 30 minutes | gold | 2 of 23 such wins |
+| Win on Hard | gold | 1 of 12 on Hard |
+| Win after you were down to your last bunker | gold | 0 |
+
+So steel comes in every second or third match, and gold in one of five or less. Before this check three numbers did not fit how matches go today: nobody wins on Normal in 15 minutes (the earliest win was at 27), 50 of the 52 matches had 1,000 kills, and 31 had 15 destroyed buildings. Run it again after a change of the pace of matches. A person may be slower or faster; nobody has tried yet. **Ideas for later:** winning with a friend and in quick match, once online play is open to everybody.
 
 ## Trying it with a full history
 
