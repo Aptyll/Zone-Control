@@ -50,10 +50,11 @@ export function reaches(game: Game): Reach[] {
   return list;
 }
 
-/** The tile next to home that is kept free for a Howitzer, while something else is being placed. */
+/** The tile next to home that is kept free for a Howitzer, while something else is being placed. A lesson points at one spot, so there it shows only under the mouse. */
 export function keptTile(game: Game): { x: number; y: number; half: number } | null {
   const { mode, overBoard } = game.input;
   if (mode.kind !== 'build' || !overBoard || mode.struct === ST.Turret || mode.struct === ST.GunSite) return null;
+  if (game.scenario?.hidesTips && !game.world.keptForGun(game.focus, ...game.input.mouseWorld())) return null;
   const [x, y] = game.world.starts[game.focus].map((v) => (v < MAP.size / 2 ? TILE * 1.5 : MAP.size - TILE * 1.5));
   return game.world.keptForGun(game.focus, x, y) ? { x, y, half: TILE / 2 - FEEDBACK.square.inset } : null;
 }

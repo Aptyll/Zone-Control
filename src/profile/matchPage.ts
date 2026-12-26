@@ -69,13 +69,13 @@ function momentList(d: MatchDetails, look: Look, graph: () => MatchGraph): HTMLE
 function scoreboard(d: MatchDetails, look: Look, pick: (player: number) => void): HTMLElement {
   const el = document.createElement('section');
   el.className = 'plate board';
-  const most = COLUMNS.map((c) => (c.best ? Math.max(1, ...d.players.map((p) => p.stats[c.of])) : Infinity));
+  const largest = COLUMNS.map((c) => Math.max(1, ...d.players.map((p) => p.stats[c.of])));
   const status = (p: MatchPlayer, place: number | null) => (place === 1 ? '<span class="win">Winner</span>' : p.outAt !== null ? `Out at ${fmtTime(p.outAt)}` : 'Still in');
   el.innerHTML = `<h3>Scoreboard</h3><div class="board-scroll"><table><thead><tr><th></th><th>Player</th><th></th>${COLUMNS.map((c) => `<th>${c.label}</th>`).join('')}</tr></thead>
     ${teamsOf(d).map((t) => `<tbody${t.own ? ' class="own"' : ''}>${t.players.map((i, k) => {
       const p = d.players[i];
       return `<tr data-player="${i}"><td>${k ? '' : t.place ?? ''}</td><td><button aria-pressed="false" data-tip="Show this army below"><i class="dot" style="background:${look.colors[i]}"></i>${look.names[i]}</button></td><td>${status(p, t.place)}</td>
-        ${COLUMNS.map((c, n) => `<td${p.stats[c.of] === most[n] ? ' class="best"' : ''}>${number(p.stats[c.of])}</td>`).join('')}</tr>`;
+        ${COLUMNS.map((c, n) => `<td${c.best && p.stats[c.of] === largest[n] ? ' class="best"' : ''}>${number(p.stats[c.of], largest[n])}</td>`).join('')}</tr>`;
     }).join('')}</tbody>`).join('')}</table></div>`;
   el.addEventListener('click', (e) => {
     const row = (e.target as HTMLElement).closest<HTMLElement>('[data-player]');

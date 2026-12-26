@@ -36,8 +36,8 @@ export function inView(cam: Camera, x: number, y: number, r = 0, head = 0): bool
  * `closest` is how close it goes, in pixels per world unit.
  */
 export function frame(cam: Camera, target: Exclude<Anchor, { kind: 'hud' }>, along: Spot | null, closest = cam.zoom): (Spot & { zoom: number }) | null {
-  const { r, signal } = target.kind === 'point' ? target : { r: target.half, signal: 0 };
-  const head = (zoom: number) => (signal ? signalHeight(signal, zoom) : 0);
+  const { r, bunker } = target.kind === 'point' ? target : { r: target.half, bunker: 0 };
+  const head = (zoom: number) => (bunker ? signalHeight(bunker, zoom) : 0);
 
   let { x, y } = target;
   let zoom = closest;

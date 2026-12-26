@@ -36,13 +36,15 @@ interface Look {
   /** If it is another than usual: a single one has no plural. */
   name?: string;
   count?: string;
-  /** Not there yet, like a bunker under construction. */
+  /** Not with them yet: a bunker under construction, or soldiers that came after the player selected the others. */
   more?: string;
   /** One line for all of them, or one for each. */
   lines?: Share[];
   mood?: 'idle' | 'fight' | 'alarm' | 'none';
   /** Why it has that mood. */
   why?: string;
+  /** What `more` is. */
+  note?: string;
 }
 
 const health = (share: number): Share[] => (share < HURT ? [{ share }] : []);
@@ -90,11 +92,11 @@ export class GroupTabs {
   }
 
   update(): void {
-    const looks = this.looks();
     const open = this.open();
+    const looks = this.looks(open);
     const keys = GROUPS.map(({ id }) => keyLabel(keyFor(id)));
     this.tabs.forEach((e, i) => text(e.querySelector('.name'), looks[i].name ?? GROUPS[i].name));
-    this.tabs.forEach((e, i) => this.fill(e, looks[i], keys[i], open === GROUPS[i].id, cardHead(GROUPS[i].name, keys[i]) + GROUPS[i].tip));
+    this.tabs.forEach((e, i) => this.fill(e, looks[i], keys[i], open === GROUPS[i].id, cardHead(GROUPS[i].name, keys[i]) + GROUPS[i].tip + (looks[i].note ? `<br>${looks[i].note}` : '')));
     this.shown = looks[4].mood === 'none' ? 4 : 5;
     this.root.parentElement!.style.setProperty('--tabs', String(this.shown));
     this.updateOwn();
@@ -164,7 +166,7 @@ export class GroupTabs {
     return this.fire(members)[1] > 0;
   }
 
-  private looks(): Look[] {
+  private looks(open: GroupId | null): Look[] {
     const { g } = this;
     const w = g.world;
 
@@ -184,12 +186,18 @@ export class GroupTabs {
       }
       (u.type === UT.Howitzer ? howitzers : soldiers).push(u);
     }
-    const [army, guns] = [soldiers, howitzers].map((all): Look => {
+    // the open tab counts who is selected, like the panel below it, and whoever is not with them yet
+    const [army, guns] = ([['army', soldiers], ['howitzers', howitzers]] as const).map(([id, all]): Look => {
+      const chosen = open === id ? all.filter((u) => g.selection.has(u.id)).length : 0;
+      const others = chosen ? all.filter((u) => u.inside < 0 && !g.selection.has(u.id)).length : 0;
       const hit = all === howitzers ? this.calls(all) : this.losses.get('army')!.look(w.time, all.length, ...this.fire(all));
       const hp = all.reduce((n, u) => n + u.hp, 0) / all.reduce((n, u) => n + w.maxHp(u.owner, u.type, u.elite), 0);
-      return { count: String(all.length), lines: health(hp), mood: hit ? 'fight' : all.length ? undefined : 'none', why: hit ? (all === howitzers ? UNSEEN : FALLING) : '' };
+      return {
+        count: String(chosen || all.length), more: others ? `+${others}` : '', note: others ? withKeys(`${others} more ${others === 1 ? 'is' : 'are'} not selected. Press {${id}} again for all`) : '',
+        lines: health(hp), mood: hit ? 'fight' : all.length ? undefined : 'none', why: hit ? (id === 'howitzers' ? UNSEEN : FALLING) : '',
+      };
     });
-    if (guns.count === '1') guns.name = 'Howitzer';
+    if (guns.count === '1' && !guns.more) guns.name = 'Howitzer';
 
     const posts = w.structures.filter((s) => s.alive && s.type === ST.Bunker && g.mine(s.owner)).sort(inOrder);
     const built = posts.filter((s) => s.built);

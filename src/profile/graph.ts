@@ -148,7 +148,7 @@ export function matchGraph(host: HTMLElement, d: MatchDetails, look: Look, heigh
       ${lines}${lives}<g class="reading"></g></svg>`;
     plot.setAttribute('aria-label', `${WHAT[what]} of each team over ${fmtTime(end)} minutes. ${teams.map((t) => `${teamName(t, look)}: at most ${Math.max(...valuesOf(d, t, what))}`).join('. ')}.`);
     names.querySelectorAll('.tick').forEach((e) => e.remove());
-    names.insertAdjacentHTML('beforeend', steps.map((v) => `<span class="tick" style="top:${y(v)}px">${number(v)}</span>`).join(''));
+    names.insertAdjacentHTML('beforeend', steps.map((v) => `<span class="tick" style="top:${y(v)}px">${number(v, Math.max(...steps))}</span>`).join(''));
     read();
   };
 
@@ -168,7 +168,7 @@ export function matchGraph(host: HTMLElement, d: MatchDetails, look: Look, heigh
     const rows = teams.map((t) => ({ t, v: valuesOf(d, t, what)[k], color: teamColor(d, t, look) }));
     g.innerHTML = `<path class="hair" d="M${px} ${PAD.top}V${total}"/>${rows.filter(({ t }) => alive(t)).map(({ v, color }) => `<circle class="end" cx="${x(d.log.at[k])}" cy="${y(v)}" r="4" fill="${color}"/>`).join('')}`;
     const near = d.moments.filter((m) => sampleAt(m.at) === k).map((m) => [m, momentText(d, m, look.names)] as const).filter(([, text]) => text);
-    tip.innerHTML = `<b>${fmtTime(now)}</b>${rows.map(({ t, v, color }) => `<div${t.own ? ' class="own"' : ''}><i style="background:${color}"></i><b>${alive(t) ? number(v) : 'out'}</b>${teamName(t, look)}</div>`).join('')}
+    tip.innerHTML = `<b>${fmtTime(now)}</b>${rows.map(({ t, v, color }) => `<div${t.own ? ' class="own"' : ''}><i style="background:${color}"></i><b>${alive(t) ? number(v, Math.max(...rows.map((r) => r.v))) : 'out'}</b>${teamName(t, look)}</div>`).join('')}
       ${near.map(([m, text]) => `<p>${momentMark(m.t, look.colors[m.player])}${text}</p>`).join('')}`;
     const flip = px > width / 2;
     tip.style.left = `${plot.offsetLeft + px + (flip ? -14 : 14)}px`;

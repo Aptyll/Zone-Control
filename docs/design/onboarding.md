@@ -119,7 +119,7 @@ Rules for tips:
 | | Spend: press 4, then W | An upgrade is bought | |
 | | Second bunker: 3, Z, click the green square | Placed, or the Builder is walking there | A row shows Troopers to Snipers, edge to center. Minerals are kept at the bunker price, so nobody can spend them and get stuck |
 | | Press 2, right-click a meeting point | A rally order | |
-| Win together | Nuke the squad: 3, N, click the red circle | The squad is hit | The nuke only exists from this step on. A miss gives another one; a squad that the army kills first comes back |
+| Win together | Nuke the squad: 3, N, click the squad | The squad is hit | The nuke only exists from this step on. A miss gives another one; a squad that the army kills first comes back |
 | | Call your partner: Alt and a click on the enemy bunker | A signal on that bunker | 14 partner soldiers stand beside their bunker. They answer in words, as in a match, and come. After 9 s, or after a click without Alt, a line names the button above the minimap as well, because some Linux desktops keep Alt and a click for themselves |
 | | Attack the last bunker together: 1 (everyone, also the new soldiers), A, click beside it | Bunker destroyed | The partner attacks when the player does. The bunker has 6,000 health; the last card says that real ones last much longer |
 
@@ -128,6 +128,7 @@ When the bunker falls, the tutorial ends like a match ([menus.md](menus.md#the-e
 **Rules the tutorial follows.**
 
 - **A lesson is a picture, one or two short sentences and one row of keys** (since 2026-12-26). The picture shows what it is about, in the owner's color: an enemy bunker, your soldiers, the nuke, your partner. The sentence says what and why and names no key. The row says what to press, one key after the other: the next one is lit, a pressed one gets a tick. Two lines are the most, and `tests/tutorial.test.ts` checks all of this. Before, a lesson had a heading, a sentence with the keys inside it, a sentence of why and a list of tasks that repeated the keys.
+- **A lesson points at one thing at a time** (since 2026-12-26). While it runs, the lid above the tabs does not explain the order as well, the tile that is kept free for a Howitzer is only marked under the mouse, and the name of the enemy bunker stands above its health bar instead of on it.
 - What is mostly done already is only asked for when it is not: "1 Army" shows once the army is no longer selected.
 - Each step advances on the action itself. Actions done before a step starts do not count. If a precondition is missing (nothing selected), a yellow sentence takes the place of the lesson's own and says what to press first. The same line catches the usual wrong inputs: the wrong mouse button, walking instead of attacking, shooting at the training bunker too early. In steps that need the army, a click on empty ground does not deselect it. The note that the training bunker is locked comes once in a step and twice in all, and never covers the hint of the step.
 - Everything can be done with the mouse alone: the button a step needs on the console is lit as a whole, with the same white key as in the card, until it was pressed. The pictures of keys in the card work like the keys.

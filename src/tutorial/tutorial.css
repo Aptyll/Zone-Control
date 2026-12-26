@@ -70,7 +70,7 @@ body.tut-active #scoreboard { display: none; }
 .tut-task.done .tut-key::after { content: ''; position: absolute; inset: 0; margin: auto; width: 13px; height: 10px; background: var(--good); clip-path: polygon(0 50%, 16% 32%, 38% 58%, 84% 0, 100% 18%, 38% 100%); }
 
 /* what a lesson points at on the console is lit as a whole: its key, a line around it, and light that comes and goes on its face */
-#hud .slab.tut-glow { --ring: #dee6f0; --mood: #dee6f0; --wash: linear-gradient(color-mix(in srgb, #dee6f0 var(--lit), transparent) 0 0); animation: tutLit 0.9s ease-in-out infinite alternate; }
+#hud .slab.tut-glow { --edge-rest: 1; --edge-run: none; --ring: #dee6f0; --mood: #dee6f0; --wash: linear-gradient(color-mix(in srgb, #dee6f0 var(--lit), transparent) 0 0); animation: tutLit 0.9s ease-in-out infinite alternate; }
 @keyframes tutLit { from { --lit: 0%; } to { --lit: 24%; } }
 .tut-glow:not(.slab) { animation: tipGlow 1s ease-in-out infinite alternate; }
 

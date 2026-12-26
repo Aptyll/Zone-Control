@@ -48,7 +48,7 @@
   --res-h: 28px;
   --ui: 1;
   /* under words and signs that stand on the battlefield without a slab: dark right beside the letters, so that orange words stay readable on an orange roof, and fading out from there. Without the blur it looks like subtitles */
-  --legible: 0.8px 0.8px 1px #05070a, -0.8px 0.8px 1px #05070a, 0.8px -0.8px 1px #05070a, -0.8px -0.8px 1px #05070a, 0 0 3px #05070a, 0 0 8px rgba(4, 6, 9, 0.85), 0 0 14px rgba(4, 6, 9, 0.6);
+  --legible: 1px 1px 0 #05070a, -1px 1px 0 #05070a, 1px -1px 0 #05070a, -1px -1px 0 #05070a, 0 1.3px 0 #05070a, 0 -1.3px 0 #05070a, 1.3px 0 0 #05070a, -1.3px 0 0 #05070a, 0 0 4px #05070a, 0 0 9px rgba(4, 6, 9, 0.88), 0 0 14px rgba(4, 6, 9, 0.6);
   /* slabs lie a little above the board, and their shadow falls to the right like the soldiers' (sun in arena/style.ts). As a filter, which counts the blur half as wide */
   --drop: 9px 5px 4.5px rgba(0, 0, 0, 0.6);
   --legible-sign: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000) drop-shadow(0 0 5px rgba(0, 0, 0, 0.8));
@@ -427,13 +427,16 @@ button:disabled { opacity: 0.45; }
 /* ---------- guidance for new players ---------- */
 /*
  * A tip says what to press, and that key is lit: among its words, and on the tab or the order that it presses. One that has
- * done its work goes dim and the next one lights up. Three waves of light run out from it. It stays white all the time: a
- * plate that got darker and lighter was a gray one half of the time.
+ * done its work goes dim and the next one lights up. Among the words three thin frames run out from it, not as far as the word
+ * beside it. A tab or an order lights up its own edge three times: a frame around the letter in its corner would be cut off.
+ * The plate stays white all the time: one that got darker and lighter was gray half of the time.
  */
 #hud kbd.next { color: #0e1114; background: #dee6f0; border-color: #dee6f0; animation: nextKey 1.2s ease-out 3; }
-#hud .slab > kbd.next { left: var(--half); top: var(--half); padding: 4px 6px 3px 7px; }
+#hud .slab > kbd.next { left: var(--half); top: var(--half); padding: 4px 6px 3px 7px; animation: none; }
+#hud .slab:has(> kbd.next):not(.on, .aiming)::after { --ring: #dee6f0; opacity: var(--edge-rest, 0); animation: var(--edge-run, nextEdge 1.2s ease-out 3); }
 #hud kbd.spent { color: #77818c; border-color: #2b3138; }
-@keyframes nextKey { from { outline: 2px solid #dee6f0d0; outline-offset: 0; } 75%, to { outline: 2px solid #dee6f000; outline-offset: 8px; } }
+@keyframes nextKey { from { outline: 1.5px solid #dee6f0d0; outline-offset: 0; } 75%, to { outline: 1.5px solid #dee6f000; outline-offset: 4px; } }
+@keyframes nextEdge { from { opacity: 0.9; } 85%, to { opacity: 0; } }
 /* what it talks about when that is no key, like the supply: a pale plate comes up behind it three times. It must never get fainter itself */
 .tip-glow { animation: tipGlow 1s ease-in-out 6 alternate; }
 @keyframes tipGlow { to { background: #dee6f03d; box-shadow: 0 0 0 6px #dee6f03d; } }

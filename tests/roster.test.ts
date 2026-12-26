@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { markSize, needsLine } from '../src/ui/roster';
+import { inTens, markSize, oneLine } from '../src/ui/roster';
 
 describe('selection panel', () => {
   it('makes marks as large as the box allows, and never larger than asked', () => {
@@ -12,13 +12,23 @@ describe('selection panel', () => {
     }
   });
 
-  it('shows a squad as marks as long as they fit into one row and can be read', () => {
-    for (const width of [300, 340]) {
-      const most = Array.from({ length: 60 }, (_, i) => i + 1).filter((n) => !needsLine(n, width)).length;
-      expect(needsLine(most, width)).toBe(false);
-      expect(needsLine(most + 1, width)).toBe(true);
-      expect(width / most).toBeGreaterThanOrEqual(16);
-      expect(markSize(most, width, 32, 24) * most).toBeLessThanOrEqual(width); // one row is enough for them
+  it('gives one squad one line, with plates that only get narrower once it is full', () => {
+    for (const width of [230, 350]) {
+      const few = oneLine(1, width).row;
+      expect(width / few).toBeGreaterThan(12);
+      for (let n = 1; n <= 160; n++) {
+        const { row } = oneLine(n, width);
+        expect(row).toBe(Math.max(few, n)); // so nobody stands in a second one
+      }
+    }
+  });
+
+  it('gives squads beside each other rows of ten, and never more rows than there is room for', () => {
+    expect([1, 22, 50].map((n) => inTens(n).row)).toEqual([10, 10, 10]);
+    expect([51, 100].map((n) => inTens(n).row)).toEqual([20, 20]);
+    for (let n = 1; n <= 200; n++) {
+      const { row, high, gap } = inTens(n);
+      expect(Math.ceil(n / row) * (high + gap) - gap).toBeLessThanOrEqual(74); // the height of .roster in selection.css
     }
   });
 });

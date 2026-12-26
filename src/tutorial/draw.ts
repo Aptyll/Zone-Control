@@ -2,7 +2,7 @@ import type { Camera } from '../render/camera';
 import { FEEDBACK } from '../render/feedback';
 import type { Reach, Square } from '../render/reach';
 import { uiScale } from '../settings/uiScale';
-import { label, pointer } from '../team/draw';
+import { label, overBunker, pointer } from '../team/draw';
 import type { Anchor } from './director';
 
 /**
@@ -17,7 +17,7 @@ const LOOK = {
   square: { from: 1.3, to: 2.2, speed: 0.6 },
   /** An arrow under each name hops towards the spot: its half width and height, how far, and how often a second. In HUD pixels. */
   arrow: { half: 8, high: 9, gap: 4, hop: 5, speed: 1.2, outline: 1.5 },
-  /** From the mark on the floor to the tip of the arrow. */
+  /** From the mark on the floor to the tip of the arrow. Over a bunker it starts above the health bar. */
   above: 8,
   /** A badge at the edge of the screen moves this far towards the spot and back. */
   sway: { by: 3, speed: 0.8 },
@@ -68,7 +68,8 @@ export function drawAnchors(ctx: CanvasRenderingContext2D, cam: Camera, anchors:
     }
     if (!a.label) continue;
     const { arrow, above } = LOOK;
-    const tip = (y - high) / u - above;
+    const bar = a.kind === 'point' && a.bunker ? overBunker(a.bunker, cam.zoom) : 0;
+    const tip = y / u - Math.max(high / u + above, bar);
     const plate = tip - arrow.hop - arrow.high - arrow.gap;
     // behind the card nobody could read it, so there it stands below the mark
     if ((plate - 26) * u < SAFE.top || (a.kind === 'point' && a.below)) {

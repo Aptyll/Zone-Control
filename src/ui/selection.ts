@@ -15,14 +15,13 @@ import { Living } from './living';
 import { cardHead, fillBar, markup, quoted, text } from './parts';
 import { picture, type PictureName } from './portraits';
 import { rankOf } from './ranks';
-import { drawLine, drawRoster, drawTenths, markCanvas, markSize, needsLine } from './roster';
+import { drawSquad, drawTenths, inTens, markCanvas, markSize, oneLine } from './roster';
 import { matchups, prize, sumUp, type Match } from './strength';
 import { SUMS, hasNext, sumOf } from './sums';
 import { CAN_BUILD, worthBuilding } from './tabs';
 import './selection.css';
 
-/** Largest mark in a roster and of a seat in a bunker, in HUD pixels. */
-const MARK = 24;
+/** Largest seat in a bunker, in HUD pixels. */
 const SEAT = 30;
 /** How many buildings go where: rows, and places below each tab. */
 const GRIDS = [[1, 1], [2, 1], [2, 2], [3, 2], [3, 3]] as const;
@@ -70,8 +69,8 @@ const ARMOR = 'Taken off every shot that hits it';
 const numbersOf = (type: UnitType) => [
   stat('armor', 'armor', ARMOR),
   ...(type === UT.Builder ? [] : [stat('damage', 'damage', 'Damage of one shot'), stat('range', 'range', RANGE)]),
-  stat('speed', 'speed', 'How far it walks in a second, in tenths of a tile'),
   stat('healing', 'healing', 'Health it gets back every second, from upgrades'),
+  stat('speed', 'speed', 'How far it walks in a second, in tenths of a tile'),
 ].join('');
 
 /** Who a kind of soldier beats and who beats it, or what a Builder repairs: in words, and in signs where there is no room for those. */
@@ -265,17 +264,16 @@ export class SelectionPanel {
       markup(e.querySelector('small')!, elites ? icon('elite') + (elites === squad.length ? '' : elites) : '');
       e.classList.toggle('on', this.g.subgroup === type);
       fillBar(e, healths.reduce((sum, h) => sum + h, 0) / healths.length);
-      return { type, healths, canvas: e.querySelector<HTMLCanvasElement>('.roster')! };
+      return { healths, canvas: e.querySelector<HTMLCanvasElement>('.roster')! };
     });
-    // one size for all of them, so more marks always means more soldiers
-    const size = Math.min(...crews.map(({ healths, canvas }) => markSize(healths.length, canvas.clientWidth, canvas.clientHeight, MARK)));
-    for (const { type, healths, canvas } of crews) {
-      const key = `${size} ${canvas.clientWidth} ${canvas.clientHeight} ${sharpness()} ${healths.map((h) => Math.ceil(h * 16))}`;
-      if (!size || this.drawn.get(canvas) === key) continue;
+    const largest = Math.max(...crews.map((c) => c.healths.length));
+    for (const { healths, canvas } of crews) {
+      const width = canvas.clientWidth;
+      const rows = types.length === 1 ? oneLine(largest, width) : inTens(largest);
+      const key = `${width} ${rows.row} ${sharpness()} ${healths.map((h) => Math.ceil(h * 16))}`;
+      if (!width || this.drawn.get(canvas) === key) continue;
       this.drawn.set(canvas, key);
-      const alone = types.length === 1;
-      if (alone && needsLine(healths.length, canvas.clientWidth)) drawLine(canvas, healths, sharpness());
-      else drawRoster(canvas, type, healths, size, sharpness(), alone);
+      drawSquad(canvas, healths, rows, sharpness());
     }
     if (types.length === 1) this.updateFacts(units);
   }

@@ -520,7 +520,7 @@ export class Hud {
 
   onModeChange(): void {
     this.stale = true;
-    this.prompt.show(this.explain(this.g.input.mode), tipsSetting.value);
+    this.prompt.show(this.explain(this.g.input.mode), tipsSetting.value && !this.g.scenario?.hidesTips);
   }
 
   /** What the next click does while an order waits for its target. */
