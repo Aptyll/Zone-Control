@@ -815,7 +815,7 @@
     for (const [col, row] of [[2, 4], [3, 3]]) s.bunker(0, col, row).makesUnits = false;
     guard(s, 0, [BRUTE], [at(3.4, 5.5), at(-0.7, 6.9), at(5.9, 2)], facing - 0.18);
   });
-  S.buyElite = goods(2, 4, { tall: 8.5, pitch: 13, across: 0.9, near: 5 }, (s, { at, facing }) => {
+  S.buyElite = goods(2, 4, { tall: 8.6, pitch: 13, across: 1.7, near: 5 }, (s, { at, facing }) => {
     Object.assign(s.bunker(0, 2, 4), { elite: true, makesUnits: false });
     guard(s, 0, [BRUTE], [at(0.2, 7.2), at(3.4, 6.6), at(5.2, 3.8)], facing - 0.18).forEach((u) => (u.elite = true));
   });
