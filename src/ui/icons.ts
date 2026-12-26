@@ -5,7 +5,8 @@ import type { CardView } from './card';
 /*
  * Signs for the HUD, original art drawn on a 24 x 24 grid. They are cut from metal like everything else on the board,
  * straight lines and corners at 45 degrees, with the light from the upper left: bright faces take the text color of
- * whatever a sign sits in (`lit`), the ones turned away half of it (class d). Class s is a line of even width.
+ * whatever a sign sits in (`lit`), the ones turned away half of it (class d). Class s is a line of even width, and class r
+ * is red where a sign is made of steel.
  */
 const cut = (lit: string, away = ''): string => `${away && `<path class="d" d="${away}"/>`}<path d="${lit}"/>`;
 
@@ -49,8 +50,12 @@ const SHIELD = cut('M12 1.8L4 4.8 4 11.8 6.6 17.6 12 22.2z', 'M12 1.8L20 4.8 20 
 const WRENCH = '<g transform="rotate(45 12 12)"><path d="M9.6 0L6 3.5v5.3l3.4 3.4V23.5H12V6.7H9.6z"/><path class="d" d="M14.4 0L18 3.5v5.3l-3.4 3.4V23.5H12V6.7h2.4z"/></g>';
 /** An explosion. Its points are fat and all different: a regular star with thin ones looked like a compass. */
 const BURST = cut('M12 12L13.7-.3 9.6 5.4zM12 12L21.7 6.8 16 6.3zM12 12L24 15.9 19 11.4zM12 12L16 22.9 11.7 19zM12 12L6.8 23.2 6.5 16.4zM12 12L.9 14.4 5.2 10.2zM12 12L2.8 3.7 9.6 5.4z', 'M12 12L13.7-.3 16 6.3zM12 12L21.7 6.8 19 11.4zM12 12L24 15.9 17 16.9zM12 12L16 22.9 17 16.9zM12 12L6.8 23.2 11.7 19zM12 12L.9 14.4 6.5 16.4zM12 12L2.8 3.7 5.2 10.2z');
-/** The roof of a bunker in pieces, and what broke it. No bomb: in red steel that was taken for a cherry, or for something to throw. */
-const RUIN = cut('M1.93 15.73L.87 8.15 3.63 4.48 6.12 6.7 4.35 9.05 5.04 13.9zM7.35 1.04L8.56.1 16.16 1.03 17.57 2.84 15.29 5.32 14.38 4.17 9.52 3.57 8.75 4.17z', 'M20.35 5.13L23.3 6.9 24.59 12.1 21.23 12.37 20.4 9.04 18.51 7.91zM22.48 17.59L22.42 17.97 16.31 22.57 12.52 22.04 12.99 18.75 15.41 19.09 19.32 16.14 19.36 15.9zM9.29 22.67L7.41 23.01 2.39 19.49 4.98 17.24 8.19 19.49 9.4 19.28z') + part(0.6, 4.8, 4.8, BURST);
+/**
+ * The roof of a bunker in pieces, and the blast that broke it. No bomb: in red steel that was taken for a cherry, or for
+ * something to throw. In steel only the blast is red (class r): all of one color, the two grew together into a flower.
+ */
+const RUIN = cut('M1.58 15.97L1.17 8.17 3.91 9.14 4.2 14.72zM1.17 8.17L5.61 3.24 7.93 4.97 3.91 9.14zM13.3 -.19L17.34 .67 15.7 3.06 13.68 2.63zM17.34 .67L20.66 5.78 17.59 5.97 15.7 3.06z', 'M6.51 20.41L1.58 15.97 4.2 14.72 8.63 18.44zM23 10.6L24.17 16.09 21.32 15.57 20.29 10.76zM24.17 16.09L23.02 17.86 20.01 17.58 21.32 15.57zM17.33 23.23L15.99 24.03 15.56 21.16 16.04 20.88zM15.99 24.03L11.07 22.8 12.58 20.42 15.56 21.16z')
+  + '<path class="d r" d="M12.2 11.8L14.68 4.99 14.72 9.45zM12.2 11.8L17.49 10.28 15.38 12.13zM12.2 11.8L17.76 14.76 14.31 14.6zM12.2 11.8L13.3 16.98 11.6 14.89zM12.2 11.8L8.62 17.11 9.27 13.63zM12.2 11.8L6.95 12.54 9.1 10.67zM12.2 11.8L8.05 7.19 11.51 8.27z"/><path class="r" d="M12.2 11.8L11.51 8.27 14.68 4.99zM12.2 11.8L14.72 9.45 17.49 10.28zM12.2 11.8L15.38 12.13 17.76 14.76zM12.2 11.8L14.31 14.6 13.3 16.98zM12.2 11.8L11.6 14.89 8.62 17.11zM12.2 11.8L9.27 13.63 6.95 12.54zM12.2 11.8L9.1 10.67 8.05 7.19z"/>';
 const DEPOT = cut('M2.2 6.5L3.7 5 5.2 5 5.2 19.5 2.2 19.5zM9 6.5L10.5 5 12 5 12 19.5 9 19.5zM15.8 6.5L17.3 5 18.8 5 18.8 19.5 15.8 19.5z', 'M5.2 5L6.7 5 8.2 6.5 8.2 19.5 5.2 19.5zM12 5L13.5 5 15 6.5 15 19.5 12 19.5zM18.8 5L20.3 5 21.8 6.5 21.8 19.5 18.8 19.5z');
 
 const ICONS = {
@@ -94,7 +99,7 @@ const ICONS = {
   retire: cut(ROOF[0] + 'M7.4 7.3h3.6v9.4H7.4z', ROOF[1] + 'M13 7.3h3.6v9.4h-3.6z'),
   reopen: cut(ROOF[0] + 'M8.8 6.6L17.2 12 8.8 12z', ROOF[1] + 'M8.8 17.4L17.2 12 8.8 12z'),
   expand: part(0.84, -1, 4.6, DEPOT) + PLUS,
-  destroy: part(0.95, 0, 0.3, RUIN),
+  destroy: RUIN,
   yes: cut('M9.7 19.4L21.5 6.7 18.7 4 9.7 13.8z', 'M9.7 19.4L9.7 13.8 5.3 9.6 2.5 12.5z'),
   no: cut('M4.8 2.7L21.3 19.2l-2.1 2.1L2.7 4.8zM19.2 2.7l2.1 2.1-7.15 7.15-2.1-2.1zM9.85 12.05l2.1 2.1L4.8 21.3l-2.1-2.1z'),
   // upgrades
@@ -158,6 +163,9 @@ export type IconName = keyof typeof ICONS;
 export function icon(name: IconName): string {
   return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 }
+
+/** Whether a part of a sign is red steel by itself. */
+export const redInPart = (name: IconName): boolean => /class="(d )?r"/.test(ICONS[name]);
 
 /** Only its lines, as a part of a larger picture. */
 export function drawing(name: IconName): string {

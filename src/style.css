@@ -32,7 +32,7 @@
    * alone as three small ones.
    */
   --half: 1px; --thin: 1px; --thick: 2px; --cut: 10px; --rim: 5px;
-  --cell: 87px; --slim: 76px; --map: 228px; --unit: 148px; --panel: 128px; --tab: 44px; --ledge: 33px;
+  --cell: 87px; --slim: 76px; --map: 228px; --unit: 148px; --panel: 130px; --tab: 44px; --ledge: 33px;
   --tabs: 4;
   /* one pixel of the screen, and how wide the HUD is: both from uiScale.ts */
   --dot: 1px; --room: 1920px;
