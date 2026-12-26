@@ -56,6 +56,7 @@
 </head>
 <body>
   <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+    <symbol id="s-star" viewBox="0 0 24 24"><path d="M12 1l2.600 8.400L23 12l-8.400 2.600L12 23l-2.600-8.400L1 12l8.400-2.600z" /></symbol>
     <symbol id="s-gem" viewBox="0 0 24 24"><path d="M12 1.500 20 9l-8 13.500L4 9z" /></symbol>
     %SIGNS%
   </svg>
@@ -87,7 +88,7 @@
         <h1>%TITLE_1%<b>%TITLE_2%</b></h1>
         <p class="tag">Take the center.<br />Destroy every enemy bunker.</p>
         <p class="you for-back" id="you"></p>
-        <p class="pitch"><span>A real-time strategy game in your browser. </span><span>Your bunkers make the soldiers. </span><span>You decide where they fight.</span></p>
+        <p class="pitch"><span>A real-time strategy game in your browser. </span><span>Your bunkers make soldiers for free. </span><span>The closer to the center, the better. </span><span>Everyone starts with one nuke.</span></p>
         <div class="go for-new">
           <a class="play" href="./play?tutorial">Play now</a>
           <a class="plain" href="./play?choose">Choose a match</a>
@@ -101,7 +102,7 @@
           <a class="plain" href="./play">Open it here anyway</a>
         </div>
         <p class="free">Free. No download, no account.<br class="for-new" /><span class="for-new"> The guided first match takes about 3 minutes.</span></p>
-        <p class="fine"><span>You need a mouse and a keyboard.</span> <span>Single player for now.</span></p>
+        <p class="fine"><span>You need a mouse and a keyboard.</span> <span>For now, you play against the computer.</span></p>
       </div>
       <button class="films" id="films" aria-pressed="false" aria-label="Pause the films" title="Pause the films"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z" /><path class="i-play" d="M8 5l11 7-11 7z" /></svg></button>
     </section>
@@ -109,20 +110,20 @@
     <section class="tile r0" id="match">
       <div class="head">
         <h2>How a match goes</h2>
-        <p>Filmed in the game, from where you will see it. You are blue.</p>
+        <p>This is what you will see when you play. You are blue, and your partner is light blue.</p>
       </div>
       <div class="story" data-story>
         <!-- the second at which each part starts in the film that tools/film/encode.sh puts together -->
         <ol>
           <li><button data-at="0"><b>Your bunker makes soldiers</b><span>A new one every second or two, for free.</span></button></li>
-          <li><button data-at="6"><b>Send them to fight</b><span>Drag a box around them, then right&NoBreak;-&NoBreak;click where they should go.</span></button></li>
-          <li><button data-at="12"><b>Every kill pays</b><span>Each enemy that falls earns you minerals.</span></button></li>
-          <li><button data-at="18"><b>Build closer to the center</b><span>%BUNKER_PRICE% minerals buy a bunker. Its tile decides which soldiers it makes.</span></button></li>
+          <li><button data-at="4"><b>Send them to fight</b><span>Press <kbd>1</kbd> or drag a box around them, then right&NoBreak;-&NoBreak;click where they should go.</span></button></li>
+          <li><button data-at="9"><b>Every kill pays</b><span>Each enemy that falls earns you minerals.</span></button></li>
+          <li><button data-at="15"><b>Build closer to the center</b><span>%BUNKER_PRICE% minerals buy a bunker. Its tile decides which soldiers it makes.</span></button></li>
           <li><button data-at="25"><b>Destroy every enemy bunker</b><span>A team without bunkers is out. The last one left wins.</span></button></li>
         </ol>
         <div class="frame">
-          <picture><source type="image/avif" srcset="./src/landing/media/story.avif" /><img src="./src/landing/media/story.jpg" alt="A blue bunker with soldiers walking out of it" loading="lazy" /></picture>
-          <video data-film muted loop playsinline preload="none" aria-label="Five short scenes: soldiers leave a blue bunker, a mouse selects them and sends them off, two armies shoot at each other, a new bunker is placed and starts to make soldiers, a burning red bunker blows up"><source src="./src/landing/media/story.av1.mp4" type='video/mp4; codecs="av01.0.05M.10"' /><source src="./src/landing/media/story.mp4" type="video/mp4" /></video>
+          <picture><source type="image/avif" srcset="./src/landing/media/story.avif" /><img src="./src/landing/media/story.jpg" alt="A blue bunker with soldiers walking out of it, and around it the screen of a player: the minimap, the army, the minerals" loading="lazy" /></picture>
+          <video data-film muted loop playsinline preload="none" aria-label="Five scenes from one match: soldiers leave a blue bunker, a mouse selects them and sends them off, two armies shoot at each other while the minerals rise, a new bunker is placed and starts to make soldiers, the last enemy bunker blows up and the word Victory appears above the results"><source src="./src/landing/media/story.av1.mp4" type='video/mp4; codecs="av01.0.08M.10"' /><source src="./src/landing/media/story.mp4" type="video/mp4" /></video>
         </div>
       </div>
     </section>
@@ -131,7 +132,7 @@
       <div class="beside">
         <div class="head">
           <h2>The closer to the center, the better your soldiers</h2>
-          <p>Each ring of the board makes its own kind of soldier. Hold the tower in the middle, and your team sees the whole center.</p>
+          <p>Seen from above, the board has four rings, and each makes its own kind of soldier. Hold the tower <svg class="star" aria-hidden="true"><use href="#s-star" /></svg> in the middle, and your team sees the whole center.</p>
         </div>
         <div class="map">
           <picture><source type="image/avif" srcset="./src/landing/media/board.avif" /><img src="./src/landing/media/board.jpg" alt="The board from above: eight by eight tiles, each with the sign of the soldier it makes" loading="lazy" /></picture>
@@ -222,7 +223,7 @@
       <div class="shot"><picture><source media="(max-aspect-ratio: 1/1)" type="image/avif" srcset="./src/landing/media/skin-knight-tall.avif" /><source media="(max-aspect-ratio: 1/1)" srcset="./src/landing/media/skin-knight-tall.jpg" /><source type="image/avif" srcset="./src/landing/media/skin-knight.avif" /><img src="./src/landing/media/skin-knight.jpg" alt="A Sniper, a Brute, a Trooper and a Raider side by side in the armor of knights, in a desert at dusk" loading="lazy" /></picture></div>
       <div class="skins-text">
         <h2>Dress your army</h2>
-        <p>%SKINS% skins and %PLACES% backgrounds, all earned by playing. Every level gives you a crate: keep one of the three things in it.</p>
+        <p>%SKINS% skins, and %PLACES% backgrounds for your menu, all earned by playing. Every level gives you a crate: keep one of the three things in it.</p>
       </div>
       <div class="rack">
         <p><b id="skin-name">%SKIN_KNIGHT%</b><span>Background: <span id="place-name">%PLACE_DUNES%</span></span></p>
@@ -266,7 +267,7 @@
       <dl class="faq">
         <div><dt>What do I need?</dt><dd>A computer with a mouse and a keyboard, and an up-to-date browser. Chrome is tested the most.</dd></div>
         <div><dt>How long is a match?</dt><dd>A full match takes about half an hour, and often less on Easy. You can pause it. The guided one takes about 3 minutes.</dd></div>
-        <div><dt>Will my computer run it?</dt><dd>Find out with the <a href="./play?bench">one-minute speed test</a>. If a big fight runs slowly, the game lowers its graphics by itself.</dd></div>
+        <div><dt>Will my computer run it?</dt><dd>If a big fight runs slowly, the game lowers its graphics by itself. The <a href="./play?bench">one-minute speed test</a> tells you more.</dd></div>
         <div><dt>Does it save my progress?</dt><dd>Yes, in this browser: your name, level, skins and past matches. You can save a copy and load it on another computer.</dd></div>
       </dl>
     </section>

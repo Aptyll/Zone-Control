@@ -16,6 +16,8 @@
   const [BUNKER, DEPOT, SENSOR, SHIELD, TURRET, GUNSITE] = [0, 1, 2, 3, 4, 5];
   /** Real seconds played with all effects before a filmed moment. */
   const WARM_UP = 8;
+  /** Frames that a scene with the whole screen plays before its first one, for the console to open and come to rest. */
+  const LEAD = 20;
   /** What stands around the arena in looks from low down, see docs/visuals/backgrounds.md. */
   const BACKGROUND = 'rig';
   /** How far behind what the camera looks at the floor begins to sink into the haze, and where it is gone. */
@@ -95,9 +97,8 @@
 
   /** What a scene can do with the running match. */
   const stage = (g) => {
-    const w = g.world;
     const s = {
-      g, w,
+      g, w: g.world,
       /**
        * Where the camera is at each second: [x, y, zoom] for a player's view, or a look from anywhere from `crane`. Set it
        * first. A look with `then`, another camera, and its `share` of the picture turns into that one.
@@ -106,15 +107,16 @@
       /** What happens at which second. */
       at: {},
       /**
-       * The player's mouse, as [second, what, x, y] steps on the board: `move` only goes there, `press` and `drop` are the
-       * two ends of a box, `click` and `send` are the left and the right button. Real mouse events, so the game answers
-       * the way it does to a player.
+       * The player's mouse, as [second, what, x, y] steps on the board, or [second, what, selector] for something of the
+       * console: `move` only goes there, `press` and `drop` are the two ends of a box, `click` and `send` are the left and
+       * the right button. A number behind x and y lets the way there lean to the right, around something that should not
+       * light up. The game gets the same events as from a player, so it answers the same way.
        */
       hand: null,
-      /** Whether the player's minerals stand in the corner. */
-      purse: false,
-      build: (owner, type, x, y) => w.addStructure(owner, type, x, y, true),
-      bunker: (owner, col, row) => w.addStructure(owner, BUNKER, mid(col), mid(row), true),
+      /** Something of the console that gets a frame around it for a while, as [from, to, selector]. */
+      mark: null,
+      build: (owner, type, x, y) => s.w.addStructure(owner, type, x, y, true),
+      bunker: (owner, col, row) => s.w.addStructure(owner, BUNKER, mid(col), mid(row), true),
       /** `n` soldiers in rows, facing `f`. `kinds` repeats. Returns their ids. */
       army(owner, n, kinds, x, y, f, wide = Math.ceil(Math.sqrt(n * 1.6)), gap = 2) {
         const ids = [];
@@ -123,19 +125,19 @@
           const b = ((i % wide) - (wide - 1) / 2) * gap;
           // nobody stands in perfect rows
           const [ja, jb] = [(((i * 7919) % 17) / 17 - 0.5) * 0.9, (((i * 104729) % 13) / 13 - 0.5) * 0.9];
-          const u = w.spawnUnit(owner, kinds[i % kinds.length], x + (a + ja) * Math.cos(f) - (b + jb) * Math.sin(f), y + (a + ja) * Math.sin(f) + (b + jb) * Math.cos(f));
+          const u = s.w.spawnUnit(owner, kinds[i % kinds.length], x + (a + ja) * Math.cos(f) - (b + jb) * Math.sin(f), y + (a + ja) * Math.sin(f) + (b + jb) * Math.cos(f));
           if (!u) continue;
           u.facing = f;
           ids.push(u.id);
         }
         return ids;
       },
-      attack: (player, units, x, y) => w.issue({ t: 'move', player, units, x, y, attack: true }),
-      walk: (player, units, x, y) => w.issue({ t: 'move', player, units, x, y, attack: false }),
+      attack: (player, units, x, y) => s.w.issue({ t: 'move', player, units, x, y, attack: true }),
+      walk: (player, units, x, y) => s.w.issue({ t: 'move', player, units, x, y, attack: false }),
       /** Everyone of this player who can fight. */
-      soldiers: (player) => w.units.filter((u) => u.alive && u.owner === player && u.type !== BUILDER).map((u) => u.id),
+      soldiers: (player) => s.w.units.filter((u) => u.alive && u.owner === player && u.type !== BUILDER).map((u) => u.id),
       /** Lands inside a simulation step, as in a match, so the bodies are thrown. */
-      nuke: (owner, x, y) => w.nukes.push({ owner, x, y, launchTick: w.tick, detonateTick: w.tick + 1 }),
+      nuke: (owner, x, y) => s.w.nukes.push({ owner, x, y, launchTick: s.w.tick, detonateTick: s.w.tick + 1 }),
       /** Plays this many seconds that are not filmed. */
       skip(seconds) {
         for (let i = 0; i < Math.round(seconds * 30); i++) {
@@ -153,18 +155,20 @@
         s.w = new g.world.constructor({ seed, humanPlayer: false, mode: 'teams', randomCorners: false });
         g.show(s.w);
         g.ais = s.w.players.map((p) => new AI(p.id, 'normal'));
-        while (s.w.time < seconds - WARM_UP * 1.4) {
+        const unseen = WARM_UP + (scene.screen ? LEAD / 30 : 0);
+        while (s.w.time < seconds - unseen * 1.4) {
           if (s.w.time >= alone) g.ais = g.ais.filter((ai) => ai.player);
           for (const ai of g.ais) ai.update(s.w);
           s.w.step();
           s.w.events.length = 0;
         }
+        if (alone < seconds) g.ais = g.ais.filter((ai) => ai.player);
         s.skip(WARM_UP); // smoke, marks on the ground and moving parts belong to the picture too
       },
       /** Takes away what the match starts with, so that a scene shows only what it needs. */
       clear() {
-        for (const u of w.units) u.alive = false;
-        for (const b of w.structures) b.makesUnits = false;
+        for (const u of s.w.units) u.alive = false;
+        for (const b of s.w.structures) b.makesUnits = false;
       },
     };
     return s;
@@ -177,9 +181,46 @@
 
   /** Points the game's camera. */
   function look(at) {
+    if (!at) return; // the game has its own view of the end of a match
     const { cam } = window.game;
     if (Array.isArray(at)) Object.assign(cam, { x: at[0], y: at[1], zoom: at[2], shot: null });
     else Object.assign(cam, { x: at.at[0], y: at.at[2], zoom: at.detail, shot: at });
+  }
+
+  // ---------- the page around the board ----------
+
+  const timers = new Map();
+  const moving = new WeakSet();
+
+  /** From now on everything on the page follows the film's clock: timers, and what asks for the time. */
+  function holdTime() {
+    const stop = window.clearTimeout.bind(window);
+    let last = 1e7;
+    window.setTimeout = (run, ms = 0, ...args) => {
+      timers.set(++last, { at: clock + ms, run: () => run(...args) });
+      return last;
+    };
+    window.clearTimeout = (id) => timers.delete(id) || stop(id);
+    const start = Date.now() - clock;
+    Date.now = () => Math.round(start + clock);
+    performance.now = () => clock;
+    Object.defineProperty(Event.prototype, 'timeStamp', { get: () => clock });
+    document.hasFocus = () => true;
+  }
+
+  /** Moves everything that glides or fades on by this much. What has only just started waits at its beginning. */
+  function glide(ms) {
+    for (const a of document.getAnimations()) {
+      if (!moving.has(a)) {
+        moving.add(a);
+        a.pause();
+        a.currentTime = 0;
+        continue;
+      }
+      const t = a.currentTime + ms;
+      if (t >= a.effect.getComputedTiming().endTime) a.finish();
+      else a.currentTime = t;
+    }
   }
 
   /** One step of the game's clock. The world is only drawn when it will be filmed. */
@@ -188,7 +229,13 @@
     const gl = g.view.gl;
     window.film.draw ??= gl.render.bind(gl);
     gl.render = drawn ? window.film.draw : () => {};
-    g.frame((clock += ms));
+    clock += ms;
+    if (!scene.screen) return g.frame(clock);
+    // in the order of a browser: what moves by itself, then the game, which may look where things are
+    glide(ms);
+    for (const [id, { at, run }] of [...timers].sort((a, b) => a[1].at - b[1].at)) if (at <= clock && timers.delete(id)) run();
+    g.frame(clock);
+    glide(0);
   }
 
   /** Puts what the game has drawn into the picture, over what is there if it gets only a share. */
@@ -202,54 +249,77 @@
 
   // ---------- the player's mouse ----------
 
-  /** How long the picture of the mouse stays beside the pointer around a press, and how large both are, in film pixels. */
-  const HAND = { before: 0.3, after: 0.45, size: 1.85, mouse: [24, 35], away: [30, 22] };
+  /** How long the picture of the mouse stays beside the pointer around a press, how much larger than in the game the pointer is, and the size of the mouse, in film pixels. */
+  const HAND = { before: 0.3, after: 0.45, size: 1.6, mouse: [24, 35], away: [36, 26] };
   const BUTTON = { press: 0, drop: 0, click: 0, send: 2 };
 
-  function moveHand(t, before) {
+  /** Where a step of the hand is in the window: a place on the board, or the middle of something of the console. */
+  function placeOf([, , x, y]) {
     const { cam } = window.game;
-    const canvas = document.getElementById('game');
+    if (typeof x === 'function') [x, y] = x();
+    if (typeof x === 'number') return [cam.sx(x), cam.sy(y)];
+    const r = document.querySelector(x)?.getBoundingClientRect();
+    return r?.width ? [r.x + r.width / 2, r.y + r.height / 2] : null;
+  }
+
+  /** Where the mouse is at second `t`, and the buttons that went down or up since `before`, as ['down' or 'up', button]. */
+  function handAt(t, before) {
     const { hand } = set;
     let i = 0;
     while (i < hand.length - 2 && t > hand[i + 1][0]) i++;
     const [a, b] = [hand[i], hand[i + 1]];
     const k = ease(t, a[0], b[0]);
-    const spot = { clientX: cam.sx(lerp(a[2], b[2], k)), clientY: cam.sy(lerp(a[3], b[3], k)) };
-    const held = hand.some(([from, what], n) => what === 'press' && t >= from && before < hand.slice(n).find((h) => h[1] === 'drop')[0]);
-    const fire = (type, button, buttons) => canvas.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button, buttons, ...spot }));
-    fire('mousemove', 0, held ? 1 : 0);
+    const from = placeOf(a) ?? set.pointer;
+    const to = placeOf(b) ?? from;
+    // a hand moves in arcs, and some lean on purpose
+    const lean = (2 * k * (1 - k) * (b[4] ?? 0)) / (Math.hypot(to[0] - from[0], to[1] - from[1]) || 1);
+    set.pointer = [lerp(from[0], to[0], k) - (to[1] - from[1]) * lean, lerp(from[1], to[1], k) + (to[0] - from[0]) * lean];
+    const presses = [];
     for (const [at, what] of hand) {
       if (at <= before || at > t || what === 'move') continue;
-      const button = BUTTON[what];
-      if (what !== 'drop') fire('mousedown', button, 1);
-      if (what !== 'press') fire('mouseup', button, 0);
+      if (what !== 'drop') presses.push(['down', BUTTON[what]]);
+      if (what !== 'press') presses.push(['up', BUTTON[what]]);
     }
-    set.pointer = [spot.clientX, spot.clientY];
+    return { at: set.pointer, presses, held: hand.some(([from, what], n) => what === 'press' && t >= from && before < hand.slice(n).find((h) => h[1] === 'drop')[0]) };
   }
 
-  /** The pointer the browser would show, larger, and beside it a mouse whose button lights up when it is pressed. */
+  /** The same as mouse events for the board, where the page itself is not in the picture. */
+  function moveHand(t, before) {
+    const { at: [clientX, clientY], presses, held } = handAt(t, before);
+    const fire = (type, button, buttons) => document.getElementById('game').dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button, buttons, clientX, clientY }));
+    fire('mousemove', 0, held ? 1 : 0);
+    for (const [way, button] of presses) fire(`mouse${way}`, button, way === 'down' ? 1 : 0);
+  }
+
+  /** The game draws its pointers as fine as the screen. Here they are shown larger, so they have to be finer. */
+  function finePointers({ input }) {
+    const real = window.devicePixelRatio;
+    let dots = real;
+    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => dots });
+    const show = input.showCursor;
+    input.showCursor = () => {
+      dots = 4;
+      show.call(input);
+      dots = real;
+    };
+  }
+
+  const signs = new Map();
+  /** The pointer the game shows, larger, and beside it a mouse whose button lights up when it is pressed. */
   async function drawHand(c, t, scale) {
     const [x, y] = set.pointer;
+    const over = (scene.screen && document.elementFromPoint(x, y)) || document.getElementById('game');
+    const [, src, left, top] = /url\("([^"]+)"\).*? ([\d.]+) ([\d.]+), [\w-]+$/.exec(getComputedStyle(over).cursor);
+    if (!signs.has(src)) {
+      const image = Object.assign(new Image(), { src });
+      await image.decode();
+      signs.set(src, image);
+    }
     c.save();
     c.scale(scale, scale);
     c.translate(x, y);
-    const own = /url\("?(data:[^")]+)/.exec(document.getElementById('game').style.cursor)?.[1];
-    if (own) {
-      const image = Object.assign(new Image(), { src: own });
-      await image.decode();
-      const size = image.width * 1.5;
-      c.drawImage(image, -size / 2, -size / 2, size, size);
-    } else {
-      c.save();
-      c.scale(HAND.size, HAND.size);
-      c.beginPath();
-      [[0, 0], [0, 16.4], [3.9, 12.9], [6.6, 19], [9.4, 17.8], [6.8, 11.9], [12, 11.6]].forEach(([px, py], n) => (n ? c.lineTo(px, py) : c.moveTo(px, py)));
-      c.closePath();
-      Object.assign(c, { fillStyle: '#f2f5f8', strokeStyle: '#0b0e13', lineWidth: 1.6, lineJoin: 'round' });
-      c.stroke();
-      c.fill();
-      c.restore();
-    }
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(signs.get(src), -left * HAND.size, -top * HAND.size, 32 * HAND.size, 32 * HAND.size);
     let shown = 0;
     let lit = -1;
     set.hand.forEach(([at, what], n) => {
@@ -261,7 +331,8 @@
     if (shown) {
       const [w, h] = HAND.mouse;
       c.globalAlpha = shown;
-      c.translate(...HAND.away);
+      const [right, down] = HAND.away;
+      c.translate(right, y + down + h < scene.size[1] ? down : -h); // above the pointer where there is no room below it
       const body = new Path2D();
       body.roundRect(0, 0, w, h, w / 2);
       c.fillStyle = 'rgba(13, 16, 20, 0.92)';
@@ -285,23 +356,20 @@
     c.restore();
   }
 
-  /** The count of the player's minerals as the game shows it (src/ui/icons.ts), larger. The game keeps it outside of the board. */
-  const PURSE = { size: 30, right: 18, top: 14, gem: [['M12 .5L4.5 10.5 12 13z', '#c9ecfb'], ['M12 .5L19.5 10.5 12 13z', '#7cc4e6'], ['M4.5 10.5L12 23.5V13z', '#55a5ce'], ['M19.5 10.5L12 23.5V13z', '#2f7199']] };
-  function drawPurse(c, scale) {
-    const { size, right, top, gem } = PURSE;
-    const text = String(Math.floor(set.w.players[0].minerals));
+  /** A frame around something of the console, in the lines of the drawn mouse. It closes in on it at first. */
+  function drawMark(c, t, scale) {
+    const [from, to, on] = set.mark;
+    const shown = Math.min(clamp((t - from) / 0.25), clamp((to - t) / 0.35));
+    if (!shown) return;
+    const { x, y, width, height } = document.querySelector(on).getBoundingClientRect();
+    const room = 7 + 16 * (1 - ease(t, from, from + 0.5));
     c.save();
     c.scale(scale, scale);
-    Object.assign(c, { font: `700 ${size}px Rajdhani`, textAlign: 'right', textBaseline: 'middle', fillStyle: '#fff', shadowColor: '#000', shadowBlur: 4, shadowOffsetY: 1 });
-    const [x, y] = [scene.size[0] - right, top + size / 2];
-    c.fillText(text, x, y + size * 0.06);
-    // the slot is as wide as four digits, so the sign stays where it is
-    c.translate(x - c.measureText('0000').width - size * 1.15, y - size / 2);
-    c.scale(size / 24, size / 24);
-    for (const [d, color] of gem) {
-      c.fillStyle = color;
-      c.fill(new Path2D(d));
-    }
+    c.globalAlpha = shown;
+    Object.assign(c, { strokeStyle: '#dde3ea', lineWidth: 2 });
+    c.beginPath();
+    c.roundRect(x - room, y - room, width + 2 * room, height + 2 * room, 6);
+    c.stroke();
     c.restore();
   }
 
@@ -309,7 +377,8 @@
    * Two things are drawn for a look from above and get in the way from low down: spent casings are as long as an arm,
    * and the walls of a new building come down out of the sky. From there the casings stay away and the walls start low.
    * And a camera that rises out of a hall goes through its ceiling, which covers the picture for a moment. So the walls
-   * and the ceiling are gone once the upper edge of the picture is well below the horizon.
+   * and the ceiling are gone once the upper edge of the picture is well below the horizon, and from there on the light of
+   * the hall turns into the light of a match.
    */
   function forLowLooks(g) {
     const { around, life, weapons: { casings } } = g.view;
@@ -320,6 +389,7 @@
       const down = shot.eye.map((v, i) => v - shot.at[i]);
       const top = (Math.asin(down[1] / Math.hypot(...down)) * 180) / Math.PI - shot.fov / 2;
       if (top > 8) around.now.kit.room.visible = false;
+      around.sun.color.lerp(around.home.lamp, clamp((top - 8) / 40));
     };
     const { eject } = casings;
     casings.eject = (...a) => g.cam.shot || eject.apply(casings, a);
@@ -349,7 +419,7 @@
       scene = this.find(name);
       scale *= scene.scale ?? 1;
       const [W, H] = scene.size.map((v) => Math.round(v * scale));
-      for (const id of ['hud', 'boot']) document.getElementById(id).style.display = 'none';
+      for (const id of scene.screen ? ['boot'] : ['hud', 'boot']) document.getElementById(id).style.display = 'none';
       // the camera works in the film's pixels; the game draws finer than that
       g.cam.w = scene.size[0];
       g.cam.h = scene.size[1];
@@ -366,10 +436,13 @@
       g.view.light.setShadows(4096);
       g.view.models.triangleBudget *= 6;
       forLowLooks(g);
+      finePointers(g);
+      g.noFog = !scene.screen;
       g.view.background(scene.place ?? BACKGROUND);
       g.view.background = () => {}; // a new match would bring back the player's own
       await g.view.around.prepare();
       Object.defineProperty(g, 'scenic', { configurable: true, get: () => !!g.cam.shot });
+      if (scene.screen) holdTime(); // not before, because loading waits for timers too
       // loading takes a different time on every run, and these clocks were running meanwhile
       g.view.time = g.view.lastTime = g.view.kit.clock = 0;
       seed = 1;
@@ -386,10 +459,15 @@
       picture = document.createElement('canvas');
       picture.width = W;
       picture.height = H;
+      if (scene.screen) {
+        // only the mouse is drawn into it. The rest of the picture is the page itself.
+        picture.style.cssText = 'position: fixed; inset: 0; z-index: 2147483647; width: 100vw; height: 100vh; pointer-events: none';
+        document.body.append(picture);
+      }
       this.scale = scale;
       this.fps = scene.fps ?? 30;
       this.cues = Object.entries(set.at).map(([t, f]) => [Math.round(+t * this.fps), f]);
-      return { frames: Math.round(scene.seconds * this.fps), fps: this.fps };
+      return { frames: Math.round(scene.seconds * this.fps), fps: this.fps, first: scene.screen ? -LEAD : 0 };
     },
 
     /** Plays on to frame `to` and returns it as a JPEG in base64. */
@@ -410,15 +488,32 @@
         }
       }
       const c = picture.getContext('2d');
-      if (set.purse) drawPurse(c, this.scale);
       if (set.pointer) await drawHand(c, to / this.fps, this.scale);
       return this.jpeg();
+    },
+
+    /** What the mouse does in frame `i` of a scene with the whole screen: where it goes, and what it presses there. film.cjs has a real one. */
+    mouse(i) {
+      const t = i / this.fps;
+      return set.hand && t >= set.hand[0][0] ? handAt(t, i ? (i - 1) / this.fps : -1) : null;
+    },
+
+    /** Frame `i` of such a scene, after the mouse. film.cjs takes the picture. */
+    async step(i, drawn) {
+      for (const [at, f] of this.cues) if (at === i) f();
+      look(set.camera(i / this.fps));
+      advance(1000 / this.fps, drawn);
+      const c = picture.getContext('2d');
+      c.clearRect(0, 0, picture.width, picture.height);
+      if (set.mark) drawMark(c, i / this.fps, this.scale);
+      if (set.pointer) await drawHand(c, i / this.fps, this.scale);
     },
 
     /** This moment from another camera: a point as for `crane`, or [x, y, zoom] for a player's view. */
     see(from) {
       look(Array.isArray(from) ? from : crane([[0, from]])(0));
       advance(0, true);
+      if (scene.screen) return;
       paint(1);
       return this.jpeg();
     },
@@ -438,14 +533,14 @@
     size: [1920, 1080], seconds: 13.2,
     play(s) {
       const RISEN = 6;
-      const above = [[RISEN, 117, 101, 30], [8.6, 117, 101, 30], [11.4, 121, 97, 34]];
+      const above = [[RISEN, 122, 101.5, 30], [8.6, 122, 101.5, 30], [11.4, 123, 98, 33]];
       const { at, facing } = turned(114, 116, -30);
       const away = facing + Math.PI;
       const rise = crane([
         [0, { x: 116, y: 114, up: 1.5, tall: 9, pitch: 11, yaw: -36, fov: 34, right: 0.2 }],
         [2.1, { x: 116.1, y: 111.3, tall: 9.8, pitch: 10, yaw: -34.5, right: 0.21 }],
         [3.1, { x: 117, y: 107.5, up: 4, tall: 27, pitch: 13, yaw: -31, right: 0.2 }],
-        [4.2, { x: 117, y: 105, up: 2, tall: 33, pitch: 26, yaw: -23, fov: 26, right: 0.13 }],
+        [4.2, { x: 119, y: 105, up: 2, tall: 33, pitch: 26, yaw: -23, fov: 26, right: 0.12 }],
         [RISEN, { x: above[0][1], y: above[0][2], up: 0, tall: 1080 / above[0][3], pitch: 60, yaw: 0, fov: 3, right: 0, rest: true }],
       ]);
       const player = path(above);
@@ -456,62 +551,67 @@
       const mix = [TROOPER, BRUTE, TROOPER, RAIDER, TROOPER, SNIPER, BRUTE];
       s.attack(0, s.army(0, 28, mix, ...at(7.5, -4), away, 6, 2.5), ...at(7, -14));
       s.attack(2, s.army(2, 49, [BRUTE, TROOPER, BRUTE, TROOPER, RAIDER, TROOPER, SNIPER], ...at(6, -17), facing, 7, 2.1), ...at(7, 0));
+      // for the second half: more of both come in from the right, where the first camera does not look
+      s.attack(0, s.army(0, 24, mix, 124, 130, -1.4, 6, 2.4), 127, 111);
+      s.attack(2, s.army(2, 36, [TROOPER, BRUTE, TROOPER, RAIDER, TROOPER], 156, 100, 2.9, 7, 2.1), 124, 108);
       s.skip(0.8);
       s.at[2.2] = () => s.nuke(0, ...at(5, -32));
       s.at[3.4] = () => s.attack(0, s.soldiers(0), ...at(8, -14));
-      s.hand = [[RISEN + 0.3, 'move', 113, 108], [6.9, 'press', 112.5, 96], [7.8, 'drop', 134, 116.5], [8.7, 'send', 137.5, 87.5], [10.2, 'move', 131, 98], [13.2, 'move', 132, 99]];
+      s.hand = [[RISEN + 0.3, 'move', 113, 108], [6.9, 'press', 112.5, 96], [7.8, 'drop', 146, 116.5], [8.7, 'send', 137.5, 87.5], [10.2, 'move', 131, 98], [13.2, 'move', 132, 99]];
     },
   };
 
-  // ---------- how a match goes, from where a player sees it ----------
+  // ---------- how a match goes, on the screen of a player ----------
 
   /**
-   * What a player sees in a window of this size, with their minerals in the corner. It is a small window, and the film is
-   * a third larger, so that what the game writes on the board can still be read in a film that is only a part of a page.
+   * All of it comes from one match between computer players, which the blue ones win after 29:48. scout.ts finds such
+   * matches. Any change of the rules or the computer players makes another match of it, so look again before filming again.
    */
-  const played = (seconds, camera, play) => ({
-    size: [960, 540], scale: 4 / 3, seconds,
+  const MATCH = 12;
+  /** What a player sees, with the console around it. The window is small, so that its words can still be read in a film that is only a part of a page. */
+  const screen = (camera, play, settings = {}) => ({
+    size: [1152, 648], scale: 5 / 3, screen: true, seconds: camera.at(-1)[0], settings: { scoreboardOpen: false, tips: false, interfaceSize: '1', ...settings },
     play(s) {
       s.camera = path(camera);
-      s.purse = true;
       play(s);
     },
   });
-  /** A moment of a match between computer players. `more` adds the player's mouse, for Blue, who gives no orders after `alone` seconds. */
-  const moment = (from, seconds, camera, length = 6.5, more = () => {}, alone = Infinity) => played(length, camera, (s) => {
-    s.match(from, seconds, alone);
-    more(s);
+  /** What a partner calls for somewhere else would stand in the picture. */
+  const quiet = ({ g: { signals } }) => {
+    signals.add = () => {};
+    signals.clear();
+  };
+  S.start = screen([[0, 40.5, 187, 30], [4.5, 43, 186.5, 22]], (s) => {
+    s.match(MATCH, 13, 0);
+    s.g.hud.tips.followed = true; // or it would turn gray, because the player had time to read it
+  }, { tips: true });
+  S.send = screen([[0, 44, 186, 22], [1.7, 44, 186, 22], [5.5, 54, 173, 20.5]], (s) => {
+    s.match(MATCH, 30, 0);
+    s.hand = [[0, 'move', 33, 176], [0.5, 'press', 33, 173], [1.6, 'drop', 54.5, 189.5], [2.5, 'send', 56.5, 172], [3.5, 'move', 60, 173], [5.5, 'move', 61, 172]];
   });
-  S.start = moment(11, 13, [[0, 41, 184.5, 24], [6.5, 43.5, 181.5, 22.5]], 6.5, () => {}, 0);
-  S.send = moment(11, 30, [[0, 44, 180, 22.5], [2.6, 44, 180, 22.5], [6.5, 54, 168, 20]], 6.5, (s) => {
-    s.hand = [[0, 'move', 60, 190], [0.9, 'press', 30, 172], [2.1, 'drop', 55, 191.5], [3.2, 'send', 56, 171], [4.6, 'move', 60, 171], [6.5, 'move', 62, 170]];
-  }, 0);
-  // few enough to count, on a tile of their own. The reds have been shot at before, so somebody falls every half second.
-  S.clash = played(6.5, [[0, 62.5, 113, 32], [6.5, 63.5, 112, 35]], (s) => {
-    s.clear();
-    s.w.players[0].minerals = 640;
-    s.attack(0, s.army(0, 11, [BRUTE, TROOPER, SNIPER, BRUTE, TROOPER], 57, 117, -0.55, 4, 2.6), 60, 115);
-    const reds = s.army(2, 18, [RAIDER, TROOPER, RAIDER, BRUTE, TROOPER], 71, 108.5, 2.6, 5, 2.5);
-    for (const id of reds) s.w.units[id].hp *= 0.45;
-    s.attack(2, reds, 56, 117);
-    s.skip(0.4);
+  S.clash = screen([[0, 86.5, 137.5, 18.5], [6.5, 86.5, 137, 20]], (s) => {
+    s.match(MATCH, 341);
+    s.g.selectArmy();
+    s.mark = [0.8, 5.2, '#resources .res'];
   });
-  S.place = moment(11, 344, [[0, 63, 139, 18.8], [4, 63, 139, 19.5]], 4, (s) => {
-    s.w.players[0].minerals = 1240;
-    s.at[0.5] = () => {
-      s.g.selectBuilders();
-      s.g.input.setMode({ kind: 'build', struct: BUNKER });
-    };
-    s.hand = [[0, 'move', 70, 145], [1.5, 'click', 62.5, 137.5], [2.6, 'move', 70, 146], [4, 'move', 72, 148]];
-  }, 318);
-  S.made = moment(11, 433.2, [[0, 63, 139, 19.5], [4, 63, 139, 21]], 4);
-  // one bunker on its tile, and nobody else around
-  S.last = played(6.5, [[0, 87.5, 67.5, 23], [6.5, 87.5, 66.5, 26]], (s) => {
-    s.clear();
-    s.w.players[0].minerals = 385;
-    Object.assign(s.bunker(2, 3, 2), { makesUnits: false, hp: 3500 });
-    s.attack(0, s.army(0, 16, [TROOPER, BRUTE, TROOPER, RAIDER, SNIPER], 87.5, 79, -Math.PI / 2, 8, 2.5), 87.5, 74);
-    s.skip(1.2);
+  S.place = screen([[0, 62.5, 166, 19], [7, 62.5, 166, 20]], (s) => {
+    s.match(MATCH, 428, 416);
+    const builder = s.w.units.find((u) => u.alive && u.owner === 0 && u.type === BUILDER);
+    s.walk(0, [builder.id], 54, 170);
+    s.skip(5);
+    quiet(s);
+    s.hand = [[0, 'move', 72, 170], [1.1, 'click', () => [builder.x, builder.y - 0.6]], [2.6, 'click', '#cmdcard [data-key="Z"]'], [4.3, 'click', 62.5, 162.5, 70], [5.6, 'move', 71, 171], [7, 'move', 72, 172]]; // around the tabs, which would open their tooltips
+  });
+  S.made = screen([[0, 62.5, 166, 20], [4, 63, 165, 23]], (s) => {
+    s.match(MATCH, 496.3, 440);
+    quiet(s);
+  });
+  S.won = screen([[0, 112.5, 187, 17], [11.5, 112.5, 187, 19]], (s) => {
+    const { camera } = s;
+    s.camera = (t) => (s.w.winner < 0 ? camera(t) : null); // the end of a match has a camera of its own
+    s.g.options.fixedCorners = false; // a match for testing would earn nothing
+    s.match(MATCH, 1784.5);
+    s.g.selectArmy();
   });
 
   // ---------- the four soldiers, from close by ----------
@@ -650,13 +750,13 @@
       s.skip(1.4);
     },
   });
-  /** What the button of a skin shows: shield and shoulders of a Brute who wears it, always in the same place. */
+  /** What the button of a skin shows: the shield of a Brute who wears it, always in the same place, because the pattern is what tells them apart. */
   const piece = (skin) => ({
     size: [360, 240], seconds: 1, skins: wardrobe(skin),
     play(s) {
       const { at, facing, yaw } = turned(mid(4), mid(4), -30);
-      const [x, y] = at(0.42, 0);
-      s.camera = crane([[0, { x, y, up: 1.34, tall: 1.62, pitch: 17, yaw, fov: 18 }]], 40);
+      const [x, y] = at(0.6, 0);
+      s.camera = crane([[0, { x, y, up: 1.16, tall: 1.05, pitch: 17, yaw, fov: 18 }]], 40);
       s.clear();
       s.g.view.wear(0, this.skins);
       post(s, 0, BRUTE, ...at(0, 0), facing + 0.12);
@@ -712,13 +812,15 @@
   });
   /** Soldiers who stay where they are put. */
   const guard = (s, owner, kinds, spots, facing) => spots.map(([x, y], i) => post(s, owner, kinds[i % kinds.length], x, y, facing));
-  S.buyBunker = goods(3, 4, { tall: 13.5, across: 0.4, near: 1.35 }, (s, { at, facing }) => {
-    s.bunker(0, 3, 4).makesUnits = false;
-    guard(s, 0, [SNIPER], [at(3.2, 5.5), at(-0.3, 6.9), at(5.6, 2.3)], facing - 0.18);
+  // The first two show the same soldiers, because the tile decides who comes out and not the bunker: one more tile with a
+  // bunker on it, and then those soldiers as elite ones, large.
+  S.buyBunker = goods(2, 4, { tall: 20, across: 4.4, near: -3.2 }, (s, { at, facing }) => {
+    for (const [col, row] of [[2, 4], [3, 3]]) s.bunker(0, col, row).makesUnits = false;
+    guard(s, 0, [BRUTE], [at(3.4, 5.5), at(-0.7, 6.9), at(5.9, 2)], facing - 0.18);
   });
-  S.buyElite = goods(2, 4, { tall: 13.5, across: 0.4, near: 1.35 }, (s, { at, facing }) => {
+  S.buyElite = goods(2, 4, { tall: 8.6, pitch: 13, across: 1.7, near: 5 }, (s, { at, facing }) => {
     Object.assign(s.bunker(0, 2, 4), { elite: true, makesUnits: false });
-    guard(s, 0, [BRUTE], [at(3.4, 5.5), at(-0.7, 6.9), at(5.9, 2)], facing - 0.18).forEach((u) => (u.elite = true));
+    guard(s, 0, [BRUTE], [at(0.2, 7.2), at(3.4, 6.6), at(5.2, 3.8)], facing - 0.18).forEach((u) => (u.elite = true));
   });
   // dug in, with a bunker far behind the seam under fire
   S.buyHowitzer = goods(1, 2, { tall: 12.5, pitch: 14, across: 1.6, near: -6, fov: 28 }, (s, { at }, x, y) => {
@@ -728,9 +830,11 @@
     gun.facing = gun.turret = Math.atan2(base.y - y, base.x - x);
     s.w.issue({ t: 'attack', player: 0, units: [gun.id], target: base.id, isStruct: true });
   });
-  S.buyDepot = goods(0, 4, { tall: 8 }, (s, { at, facing }, x, y) => {
+  // with the soldiers it makes room for
+  S.buyDepot = goods(0, 4, { tall: 11.5, across: 1.2, near: 0.9 }, (s, { at, facing }, x, y) => {
     s.build(0, DEPOT, x, y);
-    guard(s, 0, [BUILDER], [at(1.6, 4.7)], facing + 2.8);
+    guard(s, 0, [BUILDER], [at(0.2, 5)], facing + 2.8);
+    guard(s, 0, [TROOPER], [at(4.2, 4.6), at(5.6, 2.4), at(6.6, 0.1)], facing - 0.3);
   });
   S.buyTurret = goods(1, 4, { tall: 7, up: 1 }, (s, { at, facing }, x, y) => {
     s.build(0, TURRET, x, y);

@@ -1,6 +1,7 @@
 // Makes the still pictures of the landing page: the board, the starts of a match, the six things to buy, the skins, and the
 // preview other sites show for the link.
 // Usage: node tools/film/pictures.cjs <server with the landing page> <server with a built game> [name ...]
+//   A name is one from PICTURES, share, skins for all of them, piece for all their buttons, or skin-frost for a single one.
 // Guide: docs/visuals/landing.md
 const { chromium } = require('playwright');
 const { execFileSync } = require('node:child_process');
@@ -19,7 +20,7 @@ const PICTURES = {
   'buy-elite': ['buyElite', 1],
   'buy-howitzer': ['buyHowitzer', 1.2],
   'buy-turret': ['buyTurret', 1.1],
-  'buy-shield': ['buyShield', 1.4],
+  'buy-shield': ['buyShield', 1.7],
   'buy-depot': ['buyDepot', 1],
 };
 /** The skins to switch between, each in its place, as in index.html: a wide picture, one for upright windows, and the button. */
@@ -64,12 +65,13 @@ async function share(picture) {
   for (const name of names) {
     if (name === 'share') {
       await share(shoot(dir, 2.5, ['hero'])('hero')); // the blast stands beside the name
-    } else if (name === 'skins') {
-      const still = shoot(dir, 0.2, SKINS.map(([, scene]) => scene));
-      for (const [file, scene] of SKINS) save(still(scene), file);
-    } else {
+    } else if (PICTURES[name]) {
       const [scene, second, cut] = PICTURES[name];
       save(shoot(dir, second, [scene])(scene), name, cut);
+    } else {
+      const some = SKINS.filter(([file]) => name === 'skins' || file === name || file.startsWith(`${name}-`));
+      const still = shoot(dir, 0.2, some.map(([, scene]) => scene));
+      for (const [file, scene] of some) save(still(scene), file);
     }
   }
   fs.rmSync(dir, { recursive: true });

@@ -11,7 +11,10 @@ function signs(): string {
   return RING_SPAWN.map((unit, ring) => `<symbol id="sign-${ring}" viewBox="0 0 24 24">${icon(UNIT_ICONS[unit]).replace(/<\/?svg[^>]*>/g, '')}</symbol>`).join('');
 }
 
-/** Every ring as a group of tiles to light up, each with its sign. It lies over the picture of the real board, which shows half a step more on every side. */
+/**
+ * Every ring as a group of tiles to light up, each with its sign, and the tower's star in the middle, as on the minimap. It
+ * lies over the picture of the real board, which shows half a step more on every side.
+ */
 function ringLights(): string {
   const groups = RING_SPAWN.map(() => '');
   for (let row = 0; row < MAP.tiles; row++) {
@@ -23,7 +26,9 @@ function ringLights(): string {
   }
   const more = (0.5 / TILE) * 24;
   const size = MAP.tiles * 24 + 2 * more;
-  return `<svg viewBox="${-more} ${-more} ${size} ${size}" aria-hidden="true">${groups.map((tiles) => `<g>${tiles}</g>`).join('')}</svg>`;
+  const middle = (MAP.tiles / 2) * 24;
+  const star = `<circle cx="${middle}" cy="${middle}" r="8.5"/><use href="#s-star" x="${middle - 7}" y="${middle - 7}" width="14" height="14"/>`;
+  return `<svg viewBox="${-more} ${-more} ${size} ${size}" aria-hidden="true">${groups.map((tiles) => `<g>${tiles}</g>`).join('')}${star}</svg>`;
 }
 
 /** What a soldier is good for, short enough for two lines: the first two sentences of what the game says. */

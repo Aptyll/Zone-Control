@@ -98,12 +98,19 @@ const SIZES = { phone: [390, 844], tablet: [820, 1180], 'small laptop': [1280, 6
       await page.goto(base);
       const film = (selector, wait) => game(page, `(() => { const v = document.querySelector('${selector} video'); return ${wait}; })()`);
       const show = (selector) => page.evaluate((s) => document.querySelector(s).scrollIntoView({ behavior: 'instant' }), selector);
+      const tall = () => page.evaluate(() => document.documentElement.scrollHeight);
+      const before = await tall();
       check('films: the opening plays by itself', await film('.hero', 'v.classList.contains("on") && v.currentTime > 0.5'));
       await show('#match');
       check('films: the opening rests when nobody sees it', await film('.hero', 'v.paused'));
       check('films: the match plays, with its first caption lit', await film('#match', 'v.currentTime > 0.5 && document.querySelector("#match li").className === "on"'));
-      await page.click('[data-at="25"]');
-      check('films: a caption jumps to its moment', await film('#match', 'v.currentTime > 25 && v.currentTime < 30 && document.querySelector("#match li:last-child").className === "on"'));
+      check('films: nothing on the page jumps when the match starts', await tall() === before, `${before} to ${await tall()}`);
+      const last = '#match li:last-child';
+      const told = (step) => page.isVisible(`${step} span`);
+      check('films: beside the match, only the caption that plays is told in full', await told('#match li') && !(await told(last)));
+      const at = Number(await page.getAttribute(`${last} button`, 'data-at'));
+      await page.click(`${last} button`);
+      check('films: a caption jumps to its moment', await film('#match', `v.currentTime > ${at} && v.currentTime < ${at + 5} && document.querySelector("${last}").className === "on"`) && await told(last));
       await show('#nuke');
       const offers = () => page.evaluate(() => [...document.querySelectorAll('#nuke .go > *')].filter((e) => e.offsetParent).map((e) => e.textContent).join(', '));
       await film('#nuke', 'v.currentTime > 3.1');
@@ -133,6 +140,12 @@ const SIZES = { phone: [390, 844], tablet: [820, 1180], 'small laptop': [1280, 6
 
     (async () => {
       const { page, errors, close } = await visitor();
+      let arrive;
+      const slow = new Promise((done) => { arrive = done; });
+      await page.route(/skin-tiger/, async (route) => {
+        if (route.request().resourceType() === 'image') await slow; // a dev server also sends its address as a script
+        await route.continue();
+      });
       await page.goto(base);
       await page.evaluate(() => document.querySelector('#skins').scrollIntoView({ behavior: 'instant' }));
       const worn = () => page.evaluate(() => document.querySelector('#skins .shot picture:last-child img').currentSrc);
@@ -143,6 +156,12 @@ const SIZES = { phone: [390, 844], tablet: [820, 1180], 'small laptop': [1280, 6
       check('skins: a press shows the one you want, in its place', await page.waitForFunction(frost, null, { timeout: 20000 }).then(() => true, () => false), await worn());
       await page.waitForTimeout(3500);
       check('skins: and it stays', await page.evaluate(frost));
+      const name = () => page.innerText('#skin-name');
+      await page.click('[data-skin="tiger"]');
+      await page.waitForTimeout(300);
+      const early = [await page.getAttribute('[data-skin="tiger"]', 'aria-pressed'), await name()].join();
+      arrive();
+      check('skins: a press is felt at once, and the name changes together with the picture', early === 'true,Frost' && await page.waitForFunction(() => document.getElementById('skin-name').textContent !== 'Frost', null, { timeout: 20000 }).then(() => true, () => false) && /skin-tiger/.test(await worn()), `${early}, then ${await name()}`);
       await page.click('#modes a:last-child');
       check('modes: a press opens the chooser with that mode', await game(page, () => !!document.querySelector('#menu [data-m="ffa"][aria-checked="true"]')) && at(page) === '/play', at(page));
       check('skins and modes: no errors', !errors.length, errors.join(' | '));
@@ -166,6 +185,19 @@ const SIZES = { phone: [390, 844], tablet: [820, 1180], 'small laptop': [1280, 6
         return ['.hero .play.for-phone, .hero .for-phone .play', '#bar .for-phone'].map((s) => document.querySelector(s).getBoundingClientRect()).map((r) => [Math.round(r.width), Math.round(r.height)]);
       });
       check('phone: that button is easy to hit, and the one in the bar is one line', first[0] > 300 && bar[1] < 46, JSON.stringify([first, bar]));
+      await close();
+    })(),
+
+    (async () => {
+      const { page, close } = await visitor();
+      await page.route(/\.mp4/, (route) => route.abort());
+      await page.goto(base);
+      for (const id of ['#match', '#nuke']) {
+        await page.evaluate((s) => document.querySelector(s).scrollIntoView({ behavior: 'instant' }), id);
+        await page.waitForTimeout(800);
+      }
+      check('a browser that plays none of the films: every step is told, and the nuke offers the game',
+        await page.evaluate(() => [...document.querySelectorAll('#match li span')].every((e) => e.offsetParent) && !document.querySelector('.launch').offsetParent && !!document.querySelector('#nuke .play.for-new').offsetParent));
       await close();
     })(),
 
