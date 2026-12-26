@@ -25,7 +25,7 @@
 .sb-mate:hover { text-decoration: underline; }
 
 /* in a very low window the upgrades reach up to where the last names stand */
-@container hud (max-height: 620px) { #hud:has(> #cmdcard[data-view='upgrades']) #scoreboard { visibility: hidden; } }
+@container hud (max-height: 620px) { #hud#hud.has-upgrades #scoreboard { visibility: hidden; } }
 
 /* minimized: only the button is left, in the corner. Holding the key brings the list back, after a moment so that a tap does not flash it */
 #scoreboard.min .sb-toggle { left: auto; right: 0; }

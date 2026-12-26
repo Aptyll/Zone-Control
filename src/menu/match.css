@@ -9,10 +9,10 @@
 #match-menu.live { background: rgba(5, 6, 9, 0.25); }
 #match-menu:not(.keys) :focus-visible { outline: none; }
 /* the controls take the whole screen, or they would cut through the console. Online the news stays, because the match goes on */
-#hud:has(> #match-menu:not([hidden]) > .controls):not(:has(> #settings:not([inert]))) > :not(#match-menu, #settings, #tooltip, #netbar) {
+#hud#hud#hud.has-keys.has-keys:not(.has-settings) > :not(#match-menu, #settings, #tooltip, #netbar) {
   visibility: hidden; opacity: 0; transition: opacity var(--quick), visibility var(--quick);
 }
-#hud:has(> #match-menu.live:not([hidden])) > #notices { visibility: visible; opacity: 1; }
+#hud#hud.has-live.has-live > #notices { visibility: visible; opacity: 1; }
 
 /* its parts, with a bar of steel between them. Around them is room for the shadow of the steel */
 .match-card { --air: 24px; transition: opacity var(--settle); animation: settleIn 0.12s ease-out; position: relative; isolation: isolate; display: grid; gap: var(--rim); width: calc(340px + 2 * var(--air)); padding: var(--air); }

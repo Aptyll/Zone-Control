@@ -91,7 +91,8 @@ canvas#game { position: fixed; inset: 0; display: block; }
   /* the same for the clock, on the minimap */
   --head: calc(var(--map) + var(--ledge) + var(--rim));
 }
-#hud:has(> #selpanel.hidden) { --up: 0px; }
+/* what is open right now is a class name (ui/shows.ts), never #hud:has(...), which would slow down every frame. The second #hud only gives the rule more weight */
+#hud#hud.no-pick { --up: 0px; }
 #hud.slim > * { --cell: var(--slim); }
 #hud.safe-colors { --fit: #c6cfda; }
 /* laid out at its real size, not scaled as a picture, so that every line is sharp. uiScale.ts says whether the browser can, and how wide and high it is */
@@ -317,7 +318,7 @@ i.gem { width: 8px; height: 12px; margin: 0 4px 0 0; vertical-align: -1px; }
   background: rgba(5, 6, 9, 0.72); animation: fadeIn 0.3s;
 }
 /* a full screen has the arena behind it, not the console */
-#hud:has(> #overlay.screen) > :not(#overlay, #menu, .menu-layer, #tooltip, #settings) { visibility: hidden; }
+#hud#hud.has-screen > :not(#overlay, #menu, .menu-layer, #tooltip, #settings) { visibility: hidden; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 .screen-card {
   width: min(860px, calc(100cqw - 32px)); max-height: calc(100cqh - 32px); overflow: auto; padding: 28px 36px; border-radius: 3px; text-align: center;

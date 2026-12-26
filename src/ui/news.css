@@ -7,7 +7,7 @@
 #notices { --hang: 0px; position: absolute; left: 0; right: 0; top: 0; width: min(440px, 100% - 40px); margin: 0 auto; display: grid; grid-template-columns: fit-content(100%); justify-content: center; align-items: start; pointer-events: none !important; clip-path: inset(-2px -24px -99px -24px); }
 /* narrow windows: under the line about the partner. And the line about the connection comes first */
 @container hud (max-width: 1240px) { #notices { --hang: var(--cut); top: 42px; } }
-#hud:has(#netbar:not([hidden])) #notices { --hang: var(--cut); top: 44px; }
+#hud#hud.has-netbar #notices { --hang: var(--cut); top: 44px; }
 
 .notice { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 4px 18px; font: 700 16px/18px var(--font); color: #eef2f6; }
 .notice:has(.notice-face) { padding-left: var(--half); }
