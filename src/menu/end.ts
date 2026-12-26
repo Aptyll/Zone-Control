@@ -32,7 +32,7 @@ const CAMERA = { glide: 0.3, near: 1.2, jump: 1.2 };
 
 /** The players' pictures in the list, and the soldiers in the middle, in HUD pixels. The style sheet can show them smaller. */
 const FACE = 32;
-const HERO = 236;
+const HERO = 280;
 
 const HARDER: Partial<Record<Difficulty, Difficulty>> = { easy: 'normal', normal: 'hard' };
 
@@ -57,10 +57,11 @@ export interface EndCard {
   why: string;
   /** Who stands in the middle, the player first, each with a kind of soldier. */
   heroes: ReadonlyArray<readonly [player: number, type: UnitType]>;
-  /** Beside them, and what stands at their feet. */
+  /** Beside them. */
   left: string;
-  below: string;
   right: string;
+  /** What the match has earned, in a row of its own. */
+  below: string;
   actions: EndActions;
   /** Wires the buttons and fills the parts. Returns the function that cleans up. */
   mount(el: HTMLElement): () => void;
@@ -247,8 +248,9 @@ export class EndScreen {
     this.el.insertAdjacentHTML('beforeend', `
       <div class="end-card">
         <section class="end-left slab">${card.left}</section>
-        <section class="end-middle slab"><div class="end-heroes within"></div>${card.below}</section>
+        <section class="end-middle slab"><div class="end-heroes within"></div></section>
         <section class="end-right slab">${card.right}</section>
+        <section class="end-below slab">${card.below}</section>
         <div class="screen-actions"><div>${left}</div>${main}<div>${right}</div></div>
       </div>`);
     // the partner stands behind the player. At first both still look at what they have done

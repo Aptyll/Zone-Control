@@ -57,7 +57,7 @@ addPart('honors', 30, (host, { game, menu }) => {
   game.recorder?.update(); // the match may have ended in this very frame
   const r = lastReward();
   if (!r || r.id !== game.recorder?.id || !(r.pay.time || r.pay.win)) return;
-  host.innerHTML = `<div class="end-level"><b></b><i class="level-bar"><i></i></i><small data-tip="${r.pay.time} for playing${r.pay.win ? `, ${r.pay.win} for winning` : ''}">+${r.pay.time + r.pay.win} points</small></div>`;
+  host.innerHTML = `<div class="end-level"><div><b></b><small data-tip="${r.pay.time} for playing${r.pay.win ? `, ${r.pay.win} for winning` : ''}">+${r.pay.time + r.pay.win} points</small><i class="level-bar"><i></i></i></div></div>`;
   const [name, bar] = [host.querySelector('b')!, host.querySelector<HTMLElement>('.level-bar i')!];
   const { el: button, stop } = crateButton(game, menu, 'slab words');
   const show = (l: Level) => {
@@ -111,7 +111,7 @@ addPart('honors', 20, (host, { game }) => {
     buttons[i].setAttribute('aria-pressed', String(used));
     buttons[i].dataset.tip = used ? `${item.name}. This is your picture now` : `${item.name}. A new picture for your profile: click to use it`;
     buttons[i].innerHTML = `<b>New picture<small>${used ? 'In use' : 'Use it'}</small></b>`;
-    buttons[i].prepend(pictureEl(item.id, 52));
+    buttons[i].prepend(pictureEl(item.id, 48));
   });
   draw();
   host.append(...buttons);

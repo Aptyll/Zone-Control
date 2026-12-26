@@ -60,7 +60,7 @@ export function lastCard(d: TutorialDirector, cb: LastCardCallbacks): EndCard {
     why: skipped ? `You skipped ${skipped} step${skipped > 1 ? 's' : ''}` : 'Every enemy bunker is destroyed',
     heroes: [[0, UT.Trooper], [1, UT.Trooper]],
     left: `<table class="end-list tut-recap"><caption>What you know now</caption>${RECAP.map(([key, pic, label]) => `<tbody><tr><td>${icon(pic)}${label}</td><td>${renderTokens(key)}</td></tr></tbody>`).join('')}</table>`,
-    below: `<div class="end-honors"><span class="end-honor" data-tip="${first.goal}">${medal(first, 52)}<b>${first.name}</b></span><div class="tut-parts"></div></div>`,
+    below: `<div class="end-honors"><span class="end-honor" data-tip="${first.goal}">${medal(first, 48)}<b>${first.name}</b></span><div class="tut-parts"></div></div>`,
     right: `<p class="lesson"><b>In a real match</b> three pairs wait in the other corners, and their bunkers last much longer. Bring everyone, and hold ${renderTokens('{Alt}')} while you click to call your partner.</p>
       <p class="lesson">Your first one is on Easy, and short tips help you along. ${renderTokens('{Esc}')} shows every control.</p>`,
     actions: { main: mainButton('real-btn', 'Play a real match'), left: endButton('menu-btn', 'Main menu'), right: endButton('repeat-btn', 'Play the tutorial again') },
