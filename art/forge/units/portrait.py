@@ -15,13 +15,14 @@ from PIL import Image
 import closeup, materials, preview, rig, wear
 
 OUT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../public/forge/units/portraits'))
-# where the camera looks, relative to a bone, how much of the unit the picture shows from top to bottom, and from where; +x is forward. `head`: how much larger the head is than in the game
+# where the camera looks, relative to a bone, how much of the unit the picture shows from top to bottom, and from where; +x is forward.
+# `head`: how much larger the head is than in the game. `lift`: how much higher it sits, or a collar hides the jaw. `fill`: times the light from the viewer's side
 SHOTS = {
-    'trooper': dict(clip='idle', t=.0, yaw=-2, bone='head', at=(.05, -.01, -.13), size=.72, az=-34, el=-4),
+    'trooper': dict(clip='idle', t=.0, yaw=-2, bone='head', at=(.05, -.01, -.022), size=.62, az=-31, el=-7, lift=.06, fill=2.7),
     'raider': dict(clip='idle', t=.3, yaw=4, bone='head', at=(-.02, .03, -.13), size=.78, az=-38, el=-2),
     'brute': dict(clip='idle', t=.0, yaw=0, bone='head', at=(.0, .10, -.25), size=1.42, az=-34, el=-9, head=1.9),
     'sniper': dict(clip='fire', t=.6, yaw=-16, bone='head', at=(.14, -.03, -.13), size=.80, az=-40, el=0),
-    'builder': dict(clip='idle', t=.0, yaw=-14, bone='head', at=(.03, -.01, -.13), size=.80, az=-34, el=-6),
+    'builder': dict(clip='idle', t=.0, yaw=-14, bone='head', at=(.03, -.01, -.08), size=.76, az=-34, el=-7, lift=.05, fill=1.8),
     'howitzer': dict(frame=0, at=(.21, .11, .60), size=3.6, az=-40, el=13),
 }
 # skins with armor of their own, by the unit that wears them. Their pale metal and plumes are too bright for a lamp this close
@@ -58,8 +59,7 @@ FINISH = {
 VARNISH = (.35, .22)  # how much clear coat lies on the paint, and how rough it is. More looks like a toy
 PALE = (.12, .35)  # what a skin has that is lighter than this, comes that much closer to it, or the lamp burns it white
 # what visors, lenses and lamps show of the hall: a dark floor, a sharp horizon and a bright ceiling. By how far up they mirror, from straight down to straight up
-PANE = [(.0, .015), (.24, .03), (.30, .06), (.335, .90), (.40, .70), (.50, .26), (.66, .10), (1, .05)]
-PANE_COLOR = '#dcebfb'
+PANE = [(.0, (.006, .010, .016)), (.20, (.009, .015, .023)), (.31, (.022, .036, .054)), (.335, (.86, .97, 1.10)), (.365, (.50, .60, .71)), (.415, (.11, .145, .19)), (.52, (.030, .042, .058)), (1, (.02, .03, .04))]
 PANE_TINT = .5  # how much of the player color they take
 
 
@@ -69,6 +69,12 @@ def seen(az, el):
     near = Vector((math.cos(az) * math.cos(el), math.sin(az) * math.cos(el), math.sin(el)))
     right = Vector((-math.sin(az), math.cos(az), 0))
     return right, near.cross(right), near
+
+
+def face(S):
+    """The lamps for this shot of a soldier."""
+    *others, near = FACE['lamps']
+    return dict(FACE, lamps=[*others, dict(near, power=near['power'] * S.get('fill', 1))])
 
 
 def lights(s, target, size, az, el, light):
@@ -114,7 +120,7 @@ def glass(mats):
         if not m.name.startswith('glow'):
             continue
         b, N, L = materials.CH[m.name]['bsdf'].node, m.node_tree.nodes, m.node_tree.links
-        for name, value in (('Base Color', materials.lin('#0b1016')), ('Metallic', 0), ('Specular IOR Level', .5), ('Roughness', .06), ('Emission Color', materials.lin(PANE_COLOR))):
+        for name, value in (('Base Color', materials.lin('#0b1016')), ('Metallic', 0), ('Specular IOR Level', .5), ('Roughness', .06), ('Emission Strength', 1)):
             for l in list(b.inputs[name].links):
                 L.remove(l)
             b.inputs[name].default_value = value
@@ -124,7 +130,7 @@ def glass(mats):
         L.new(split.outputs[2], height.inputs[0])
         L.new(height.outputs[0], ramp.inputs[0])
         gradient(ramp, PANE)
-        L.new(ramp.outputs[0], b.inputs['Emission Strength'])
+        L.new(ramp.outputs[0], b.inputs['Emission Color'])
 
 
 def matte(bsdf, tinted=False):
@@ -274,7 +280,7 @@ def soldier(name, S, finish=None):
     M = rig.solve(U.D, U.CLIPS[S['clip']][0](S['t']))
     W = Matrix.Rotation(math.radians(S['yaw']), 4, 'Z')
     for b, ob in obs.items():
-        ob.matrix_world = W @ M[b] @ Matrix.Scale(S.get('head', 1) if b == 'head' else 1, 4)
+        ob.matrix_world = W @ M[b] @ (Matrix.Translation((0, 0, S.get('lift', 0))) @ Matrix.Scale(S.get('head', 1), 4) if b == 'head' else Matrix())
     return (W @ M[S['bone']]).translation + Vector(S['at']) + Vector((0, 0, .06)), to_matte, to_mask
 
 
@@ -300,7 +306,7 @@ def main():
             target, (to_matte, to_mask) = Vector(S['at']), howitzer(s, S['frame'], finish=finish)
         else:
             target, to_matte, to_mask = soldier(model, S, finish)
-        lights(s, target, S['size'], S['az'], S['el'], WHOLE if unit == 'howitzer' else FACE)
+        lights(s, target, S['size'], S['az'], S['el'], WHOLE if unit == 'howitzer' else face(S))
         preview.VIEWS['portrait'] = (S['az'], S['el'])
         preview.camera(s, 'portrait', target, S['size'])
         sheet(s, to_matte, to_mask, a.res, a.spp, f'{a.out}/{file}')

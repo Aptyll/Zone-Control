@@ -51,9 +51,14 @@ def model(B):
         B.chunk('head', [(-.075, .10, .20, .03), (.03, .12, .28, .04), (.10, .06, .24, .03)], 'dark', at=(.165, 0, 0), bevel=.012)
         B.box('head', (.02, .21, .05), 'glow', at=(.226, 0, .015), bevel=.006)
     else:  # from close by and below: the visor hangs under the brim, a breather under that, and three ribs run over the hard hat
-        B.chunk('head', [(-.13, .09, .15, .03), (-.05, .12, .25, .04), (.03, .12, .28, .04)], 'dark', at=(.150, 0, 0), bevel=.012)
-        B.visor('head', .222, 46, .004, -.074, at=(.012, 0, 0), sy=.92, bulge=.012, lean=.010)
-        B.chunk('head', [(-.03, .06, .15, .02), (.03, .07, .17, .025)], 'metal', at=(.195, 0, -.118), bevel=.008)
+        B.chunk('head', [(-.15, .09, .15, .03), (-.05, .12, .25, .04), (.03, .12, .28, .04)], 'dark', at=(.095, 0, 0), bevel=.012)
+        B.facets('head', .226, (-52, -18, 18, 52), .004, -.088, at=(.012, 0, 0), sy=.92, lean=.040, rise=.024)
+        B.chunk('head', [(-.040, .070, .13, .02), (-.012, .095, .19, .03), (.026, .090, .195, .03)], 'steel', at=(.150, 0, -.126), bevel=.008)
+        for k in range(2):
+            B.box('head', (.016, .090, .010), 'dark', at=(.194, 0, -.114 - k * .021), bevel=.002)
+        for s in (1, -1):  # and cups over the ears, as on any loud building site
+            B.lathe('head', [(.0, .070), (.030, .070), (.044, .058)], 'metal', axis='y', at=(.0, .175, -.064), side=s, n=18, bevel=.004)
+            B.lathe('head', [(.040, .046), (.052, .040)], 'dark', axis='y', at=(.0, .175, -.064), side=s, n=18, bevel=.003)
         for y in (-.085, 0, .085):
             r = math.sqrt(.235 ** 2 - y ** 2)
             hoop = [(r * math.cos(a), .04 + (r - .045 + abs(y) * .1) * math.sin(a)) for a in (math.pi * k / 12 for k in range(13))]
