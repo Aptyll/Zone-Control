@@ -47,7 +47,7 @@ One stranger, one question: "what is this, and do I want to try it?" The first s
 
 ## Filming again
 
-Most scenes are set up by hand, so any version of the game can film them. All of "How a match goes" comes from one match between computer players (`MATCH` in `tools/film/scenes.js`), and **any change to the rules or the computer players makes another match**. The seed and the times there belong to the `src/sim` of 2026-12-26 (fd9a700). If only the look changes, everything can be filmed again as it is. After a larger change of the match screen, film this part again, or the page shows a screen that nobody finds in the game.
+Most scenes are set up by hand, so any version of the game can film them. All of "How a match goes" comes from one match between computer players (`MATCH` in `tools/film/scenes.js`), and **any change to the rules or the computer players makes another match**. The seed and the times there belong to the `src/sim` of 2026-12-26 (15d0a6b). If only the look changes, everything can be filmed again as it is. After a larger change of the match screen, film this part again, or the page shows a screen that nobody finds in the game.
 
 When the rules have changed, find a new match first: `npx tsx tools/film/scout.ts 1 8` plays eight matches to their end and tells who won, which fights paid best, and when the blue players built and which bunkers fell. Three or four of these at once keep the processor busy. The film needs a match that the blue team (team 0) wins, a fight of the first player with many kills in one picture, and a new bunker of theirs that nobody attacks. Of the five matches that were played to their end for this film, blue won four (seeds 11, 12, 13 and 15), and 12 had the best fight and the quietest bunker. What was chosen, and why:
 
@@ -81,5 +81,5 @@ The films loop without a jump because the end of each fades into its beginning. 
 
 - Nobody new has seen it yet, so whether it makes people press the button is a guess.
 - Counting visits would need an outside service or a server. There is none, so nobody knows how many people come or leave.
-- GitHub Pages allows about 100 GB of downloads a month. The first screen with its film is about 3 MB, and someone who watches the whole page downloads about 10 MB. With the game on top (about 12 MB, see [hosting.md](../hosting.md)) that is enough for about 4,500 people a month who watch everything and then play.
-- The films were seen playing in Chromium and Firefox. The copy of Safari's engine we can use here plays no MP4, so there the page was checked with films in another format. A browser that plays none of them shows the still pictures, and the nuke's button opens the game.
+- GitHub Pages allows about 100 GB of downloads a month. The first screen with its film is about 3.4 MB, and someone who watches the whole page downloads about 14 MB. With the game on top (about 12 MB, see [hosting.md](../hosting.md)) that is enough for about 3,800 people a month who watch everything and then play.
+- The films were seen playing in Chromium and Firefox. The copy of Safari's engine we can use here plays no MP4, so there the page was checked with films in another format. A browser that plays none of them shows the still pictures, tells every step of the match in full, and the nuke's button opens the game.

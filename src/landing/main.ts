@@ -20,14 +20,22 @@ if (document.documentElement.classList.contains('back') && !phone) {
 /** "How a match goes", which tells only the step in full that its film shows (`short`), and that film. */
 const story = document.querySelector<HTMLElement>('[data-story]')!;
 const match = story.querySelector('video')!;
+/** Whoever cannot see the film gets every step in full. */
+const tellAll = () => story.classList.remove('short');
 
 const inView = new Set<HTMLVideoElement>();
 
 /** A film shows once it really plays. Until then, and in browsers that refuse to play it, its still stays up. */
 function play(film: HTMLVideoElement): void {
   film.play().then(() => film.classList.add('on'), (e: DOMException) => {
-    if (film === match && e.name !== 'AbortError') story.classList.remove('short'); // no film that tells one step after the other
+    if (film === match && e.name !== 'AbortError') tellAll();
   });
+}
+
+/** Does this if the browser can play none of the film's files, now or as soon as that turns out. */
+function withoutFilm(film: HTMLVideoElement, then: () => void): void {
+  if (film.networkState === film.NETWORK_NO_SOURCE) then();
+  else film.lastElementChild!.addEventListener('error', then);
 }
 
 function sync(): void {
@@ -53,6 +61,7 @@ function showMoving(): void {
   filmsButton.title = moving ? 'Pause the films' : 'Play the films';
   filmsButton.setAttribute('aria-label', filmsButton.title);
   story.classList.toggle('short', moving);
+  withoutFilm(match, tellAll);
 }
 filmsButton.addEventListener('click', () => {
   moving = !moving;
@@ -154,9 +163,7 @@ function strike(from: number): void {
   blast.load();
 }
 /** Whoever cannot see the film gets the way into the game instead of a button that does nothing. */
-const noFilm = () => nuke.classList.add('over', 'still');
-if (blast.networkState === blast.NETWORK_NO_SOURCE) noFilm();
-else blast.lastElementChild!.addEventListener('error', noFilm);
+withoutFilm(blast, () => nuke.classList.add('over', 'still'));
 all('.launch, .again', nuke).forEach((b) => b.addEventListener('click', () => {
   launched = true;
   strike(LANDS - LEAD);

@@ -109,7 +109,8 @@
       /**
        * The player's mouse, as [second, what, x, y] steps on the board, or [second, what, selector] for something of the
        * console: `move` only goes there, `press` and `drop` are the two ends of a box, `click` and `send` are the left and
-       * the right button. The game gets the same events as from a player, so it answers the same way.
+       * the right button. A number behind x and y lets the way there lean to the right, around something that should not
+       * light up. The game gets the same events as from a player, so it answers the same way.
        */
       hand: null,
       /** Something of the console that gets a frame around it for a while, as [from, to, selector]. */
@@ -270,7 +271,9 @@
     const k = ease(t, a[0], b[0]);
     const from = placeOf(a) ?? set.pointer;
     const to = placeOf(b) ?? from;
-    set.pointer = [0, 1].map((n) => lerp(from[n], to[n], k));
+    // a hand moves in arcs, and some lean on purpose
+    const lean = (2 * k * (1 - k) * (b[4] ?? 0)) / (Math.hypot(to[0] - from[0], to[1] - from[1]) || 1);
+    set.pointer = [lerp(from[0], to[0], k) - (to[1] - from[1]) * lean, lerp(from[1], to[1], k) + (to[0] - from[0]) * lean];
     const presses = [];
     for (const [at, what] of hand) {
       if (at <= before || at > t || what === 'move') continue;
@@ -597,7 +600,7 @@
     s.walk(0, [builder.id], 54, 170);
     s.skip(5);
     quiet(s);
-    s.hand = [[0, 'move', 72, 170], [1.1, 'click', () => [builder.x, builder.y - 0.6]], [2.6, 'click', '#cmdcard [data-key="Z"]'], [4.3, 'click', 62.5, 162.5], [5.6, 'move', 71, 171], [7, 'move', 72, 172]];
+    s.hand = [[0, 'move', 72, 170], [1.1, 'click', () => [builder.x, builder.y - 0.6]], [2.6, 'click', '#cmdcard [data-key="Z"]'], [4.3, 'click', 62.5, 162.5, 70], [5.6, 'move', 71, 171], [7, 'move', 72, 172]]; // around the tabs, which would open their tooltips
   });
   S.made = screen([[0, 62.5, 166, 20], [4, 63, 165, 23]], (s) => {
     s.match(MATCH, 496.3, 440);
