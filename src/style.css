@@ -191,7 +191,7 @@ button.slab { padding: 0; border: 0; border-radius: 0; color: inherit; }
 .slab:is(.on, .aiming)::after { mask: conic-gradient(from var(--start, -45deg), #000 var(--drawn), #0000 0 calc(360deg - var(--drawn)), #000 0); animation: draw 0.18s var(--ease); }
 @keyframes draw { from { --drawn: 0deg; } }
 /* the key that does it: small and quiet in the upper left corner. When a tip says to press it, it lights up (`.next` below). In a tooltip it is part of a sentence */
-.slab:where(:not(#tooltip)) > kbd {
+.slab:where(:not(#tooltip *)) > kbd {
   position: absolute; left: 8px; top: 5px; min-width: 0; padding: 0; border: 0; border-radius: 0;
   background: none; color: #a3adb9; font: 700 var(--small)/15px var(--font);
 }
@@ -219,7 +219,7 @@ kbd {
   font: 700 0.85em/1.4 var(--font); color: #eef2f6; background: #0b0d10; border: 1px solid #434b54;
 }
 /* in a sentence it stands at the height of the letters */
-:is(p, #tooltip, #tooltip > .muted, .held) > kbd { position: relative; top: -1px; }
+:is(p, #tooltip > *, #tooltip .muted, .held) > kbd { position: relative; top: -1px; }
 .held { white-space: nowrap; }
 .muted { color: var(--muted); }
 .small { font-size: 14px; }
@@ -272,7 +272,8 @@ i.gem { width: 8px; height: 12px; margin: 0 4px 0 0; vertical-align: -1px; }
 @keyframes flashOk { from { --lit: 60%; } }
 @keyframes flashBad { 0% { translate: 0; --lit: 40%; } 15% { translate: -3px; } 40% { translate: 3px; } 65% { translate: -2px; } 85% { translate: 1px; } }
 
-#tooltip { position: fixed; z-index: 50; max-width: 270px; padding: 10px 15px 12px; font: 500 16px/20px var(--font); text-wrap: pretty; color: #bcc6d0; pointer-events: none !important; animation: fadeIn var(--quick); }
+#tooltip { position: fixed; z-index: 50; max-width: 270px; pointer-events: none !important; animation: fadeIn var(--quick); }
+#tooltip > * { padding: 10px 15px 12px; font: 500 16px/20px var(--font); text-wrap: pretty; color: #bcc6d0; }
 #tooltip b { color: #eef2f6; }
 .tip-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 20px; }
 .tip-head .icon { width: 15px; height: 20px; }

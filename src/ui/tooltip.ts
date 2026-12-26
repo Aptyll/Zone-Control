@@ -20,6 +20,7 @@ export class Tooltip {
   /** The box with `data-tips` around what the mouse went to last, null without such a box, undefined without anything to explain. */
   private home: Element | null | undefined;
 
+  /** `box` holds the plate with the words, and draws the line and the shadow around it: the cut corners of a plate would cut those off as well. */
   constructor(private box: HTMLElement) {
     let x = NaN;
     let y = NaN;
@@ -100,7 +101,7 @@ export class Tooltip {
 
   private place(html: string, spot: (w: number, h: number) => [x: number, y: number], width = 0): void {
     const { box } = this;
-    box.innerHTML = html;
+    box.firstElementChild!.innerHTML = html;
     box.classList.remove('hidden');
     // measured at the left edge, where nothing squeezes it
     box.style.left = '0';
