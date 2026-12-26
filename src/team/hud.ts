@@ -1,6 +1,7 @@
 import './team.css';
 import { TRADE } from '../config';
 import type { Game } from '../game';
+import { TEAM_HUD } from '../render/palette';
 import { ALT } from '../settings/keys';
 import type { SignalKind } from '../sim/entities';
 import type { World } from '../sim/world';
@@ -8,11 +9,12 @@ import { MENU, aboutPlayer } from '../ui/news';
 import { cardHead, quoted } from '../ui/parts';
 import { PartnerLine } from './line';
 import { WatchPanel } from './watch';
-import { SignalWheel, signalPin } from './wheel';
+import { SignalWheel } from './wheel';
 
-const BUTTONS: Array<[kind: SignalKind, title: string, text: string]> = [
-  ['attack', 'Attack here', 'Click this, then an enemy bunker, on the map or the minimap. Your partner attacks it too.'],
-  ['defend', 'Defend here', 'Click this, then a bunker of your team. Your partner comes to protect it.'],
+/** With the signs of the player's own orders, which are those of the pins as well (`SIGNAL_ICONS`). */
+const BUTTONS: Array<[kind: SignalKind, sign: string, title: string, text: string]> = [
+  ['attack', 'attack', 'Attack here', 'Click this, then an enemy bunker, on the map or the minimap. Your partner attacks it too.'],
+  ['defend', 'hold', 'Defend here', 'Click this, then a bunker of your team. Your partner comes to protect it.'],
 ];
 
 /** What the HUD shows about playing with a partner. Without one, nothing of it is there. */
@@ -28,8 +30,8 @@ export class TeamHud {
 
   constructor(private g: Game, private readonly parent: HTMLElement) {
     this.signals.id = 'signals';
-    this.signals.innerHTML = BUTTONS.map(([kind, title, text]) =>
-      `<button class="slab" data-signal="${kind}" aria-label="${title}" data-tip="${quoted(`${cardHead(title)}${text}<br><span class="muted">Quicker: hold <kbd>${ALT}</kbd> and click the spot</span>`)}">${signalPin(kind)}</button>`).join('');
+    this.signals.innerHTML = BUTTONS.map(([kind, sign, title, text]) =>
+      `<button class="slab" data-signal="${kind}" aria-label="${title}" data-tip="${quoted(`${cardHead(title)}${text}<br><span class="muted">Quicker: hold <kbd>${ALT}</kbd> and click the spot</span>`)}"><span data-icon="${sign}" data-steel="26"></span></button>`).join('');
     this.mates.id = 'mates';
     document.getElementById('mapbar')!.append(this.signals);
     parent.append(this.mates);
@@ -57,7 +59,9 @@ export class TeamHud {
       this.world = g.world;
       this.trading = null;
       this.mates.replaceChildren();
-      this.lines = g.world.partners(g.human).map((p) => new PartnerLine(g, p.id, this.mates, () => g.playerName(p.id)));
+      const partners = g.world.partners(g.human);
+      this.lines = partners.map((p) => new PartnerLine(g, p.id, this.mates, () => g.playerName(p.id)));
+      if (partners.length) this.signals.style.setProperty('--mate', TEAM_HUD[partners[0].id]);
     }
     this.mates.hidden = !!g.scenario; // the tutorial explains one thing at a time
     for (const line of this.lines) line.update(dt);

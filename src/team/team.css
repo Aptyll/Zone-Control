@@ -13,11 +13,10 @@
 
 #signals { display: flex; }
 #signals[hidden] { display: none; }
-#signals button { display: grid; place-items: center; width: 36px; height: var(--ledge); color: #c6cfda; }
-/* the pin that it puts on the battlefield. The rifle and the wall alone are the player's own orders */
-.signal-pin { width: 18px; height: 25px; }
-.signal-pin path { fill: #12171b; stroke: var(--you); paint-order: stroke; }
-.signal-pin path + path { fill: #eef2f6; stroke: none; }
+#signals button { display: grid; place-items: center; width: 36px; height: var(--ledge); }
+/* the player's own orders have these signs, too. The lower edge says that these two are for the partner: it has their color */
+#signals button::before { box-shadow: inset 0 var(--thin) 0 var(--hi), inset 0 calc(-1 * (var(--deep) + var(--thin))) 0 color-mix(in srgb, var(--mate) 75%, #12171b); }
+#signals [data-icon] { position: relative; z-index: 2; top: calc(-1 * var(--thin)); }
 
 /* four choices around the mouse while Alt and the button are held */
 #signal-wheel { position: absolute; pointer-events: none !important; font: 700 16px/1 var(--font); }

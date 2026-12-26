@@ -40,7 +40,7 @@ import { Tooltip } from './tooltip';
 
 /** The sign for every `data-icon`: units by their type, buildings by theirs. */
 const SIGNS: Record<string, SteelName> = {
-  up: 'upgrade', bunker: 'bunker',
+  up: 'upgrade', bunker: 'bunker', attack: 'attack', hold: 'hold',
   ...Object.fromEntries(Object.entries(UNIT_ICONS).map(([type, name]) => [`u${type}`, name])),
   ...Object.fromEntries(Object.entries(STRUCT_ICONS).map(([type, name]) => [`s${type}`, name])),
 };
