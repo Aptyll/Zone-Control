@@ -1,5 +1,5 @@
 import { CRYSTALS, MAP, NUKE, SIM_HZ, ST, TILE, UT } from '../config';
-import { bayRect, tileIndex, tileRing } from '../sim/map';
+import { bayAt, bayRect, tileIndex, tileRing } from '../sim/map';
 import type { Structure } from '../sim/entities';
 import type { World } from '../sim/world';
 import { drawSignalsOnMinimap } from '../team/draw';
@@ -33,23 +33,26 @@ export interface MinimapView {
   pings: readonly Ping[];
   signals: readonly SignalMark[];
   orders: readonly Marker[];
+  /** A new bunker is looking for its place. */
+  placing: boolean;
 }
 
 /** The look. Sizes are HUD pixels, times are seconds. Guide: docs/visuals/hud.md. */
 const S = {
-  /** The board's colors one step lighter, because fog and the small size swallow the difference between the rings. */
-  ground: ['#30363c', '#3b424a', '#48505a', '#57606c'],
+  /** The four rings, from the outer one inward. The steps are wider than on the board, because fog and the small size swallow half of them. */
+  ground: ['#282d33', '#363d45', '#475059', '#5f6974'],
   seam: '#08090b',
   /** The light of the arena: from the upper left over everything, and on the upper and left edge of every tile. */
-  light: ['rgba(255, 255, 255, 0.08)', 'rgba(255, 255, 255, 0)', 'rgba(0, 0, 0, 0.2)'],
+  light: ['rgba(255, 255, 255, 0.05)', 'rgba(255, 255, 255, 0)', 'rgba(0, 0, 0, 0.12)'],
   edge: 'rgba(255, 255, 255, 0.075)',
-  symbol: { size: 13, color: 'rgba(220, 231, 244, 0.17)' },
+  /** The soldiers a tile makes. They show only while a new bunker is looking for its place, and take this many seconds to come and go. */
+  symbol: { size: 13, color: '#dce7f4', strength: 0.62, seconds: 0.2 },
   /** The players' colors here: calmer than on the board, and lighter, so that any two of them are as easy to tell apart. */
   player: { gray: 0.34, light: 1.03 },
   /** The frame around the four tiles in the middle. */
   middle: 'rgba(196, 212, 232, 0.3)',
   /** The corners, where the upgrades are: a dark floor with a cut corner, thin lines and the sign of the upgrades. */
-  bay: { floor: '#121519', cut: 7, inset: 3, arm: 5, sign: 12, line: 0.8, tint: 0.09, mark: 0.45, out: 0.5 },
+  bay: { floor: '#121519', cut: 7, inset: 3, arm: 5, sign: 12, line: 0.45, tint: 0.09, mark: 0.45, out: 0.5 },
   /** Lighter than on the board: here the shape of the map matters more. */
   fog: 0.62,
   /** The tile of a bunker takes its owner's color. `memory` is for what was only seen earlier. */
@@ -87,8 +90,10 @@ export class Minimap {
   private live = document.createElement('canvas');
   private liveAt = -1;
   private dpr = 1;
-  /** The sign in the corners, by color. */
+  /** Signs that were painted already, see `sign`. */
   private signs = new Map<string, HTMLCanvasElement>();
+  /** How much of the tiles' signs shows, 0 to 1. */
+  private symbols = 0;
   /** The players' colors on this map. */
   private colors: string[] = [];
   /** Visible units by owner, to draw one color at a time. */
@@ -129,26 +134,20 @@ export class Minimap {
     return [x, y, at(col + 1) - x - (col < MAP.tiles - 1 ? gap : 0), at(row + 1) - y - (row < MAP.tiles - 1 ? gap : 0)];
   }
 
-  /** What never changes: the tiles, each with the sign of the soldiers that are made there. */
+  /** What never changes: the tiles. */
   private drawBoard(): void {
     const g = this.bg.getContext('2d')!;
-    const { dpr: d, px } = this;
+    const { px } = this;
     g.fillStyle = S.seam;
     g.fillRect(0, 0, this.bg.width, this.bg.height);
-    for (let ring = 0; ring < 4; ring++) {
-      // a canvas of its own for every sign: Safari's engine may draw it only later, and would then use the last one everywhere
-      const sign = symbolCanvas(ring, Math.round(S.symbol.size * d), S.symbol.color);
-      for (let row = 0; row < MAP.tiles; row++) {
-        for (let col = 0; col < MAP.tiles; col++) {
-          if (tileRing(col, row) !== ring) continue;
-          const [x, y, w, h] = this.tile(col, row);
-          g.fillStyle = S.ground[ring];
-          g.fillRect(x, y, w, h);
-          g.fillStyle = S.edge;
-          g.fillRect(x, y, w, px);
-          g.fillRect(x, y + px, px, h - px);
-          g.drawImage(sign, Math.round(x + (w - sign.width) / 2), Math.round(y + (h - sign.height) / 2));
-        }
+    for (let row = 0; row < MAP.tiles; row++) {
+      for (let col = 0; col < MAP.tiles; col++) {
+        const [x, y, w, h] = this.tile(col, row);
+        g.fillStyle = S.ground[tileRing(col, row)];
+        g.fillRect(x, y, w, h);
+        g.fillStyle = S.edge;
+        g.fillRect(x, y, w, px);
+        g.fillRect(x, y + px, px, h - px);
       }
     }
     const all = this.bg.width;
@@ -159,6 +158,29 @@ export class Minimap {
     const [x0, y0] = this.tile(MAP.tiles / 2 - 1, MAP.tiles / 2 - 1);
     const [x1, y1, w, h] = this.tile(MAP.tiles / 2, MAP.tiles / 2);
     outline(g, x0, y0, x1 + w - x0, y1 + h - y0, px, S.middle);
+  }
+
+  /** A sign in the middle of a tile. Each has a canvas of its own, because Safari's engine may draw it only later: with one for all, every tile had the last sign. */
+  private sign(g: CanvasRenderingContext2D, tile: readonly number[], symbol: number, size: number, color: string): void {
+    const key = `${symbol} ${color}`;
+    const sign = this.signs.get(key) ?? symbolCanvas(symbol, Math.round(size * this.dpr), color);
+    this.signs.set(key, sign);
+    const [x, y, w, h] = tile;
+    g.drawImage(sign, Math.round(x + (w - sign.width) / 2), Math.round(y + (h - sign.height) / 2));
+  }
+
+  /** What a bunker makes on each tile that has none yet. */
+  private drawSymbols(g: CanvasRenderingContext2D, known: Array<[Structure, number]>): void {
+    if (!this.symbols) return;
+    const full = new Set(known.filter(([s]) => s.type === ST.Bunker).map(([s]) => tileIndex(s.y) * MAP.tiles + tileIndex(s.x)));
+    g.globalAlpha = S.symbol.strength * this.symbols;
+    for (let row = 0; row < MAP.tiles; row++) {
+      for (let col = 0; col < MAP.tiles; col++) {
+        if (full.has(row * MAP.tiles + col) || bayAt((col + 0.5) * TILE, (row + 0.5) * TILE) >= 0) continue;
+        this.sign(g, this.tile(col, row), tileRing(col, row), S.symbol.size, S.symbol.color);
+      }
+    }
+    g.globalAlpha = 1;
   }
 
   /** One HUD pixel in whole canvas pixels: a line this wide is sharp at every size. */
@@ -190,6 +212,7 @@ export class Minimap {
       const vis = s.alive ? view.structVisible(s.id) : 0;
       if (vis) known.push([s, vis === 2 ? S.held.memory : 1]);
     }
+    this.drawSymbols(g, known);
     for (const [s, strength] of known) {
       if (s.type !== ST.Bunker) continue;
       this.drawHeld(g, s, strength, S.held.fill);
@@ -253,10 +276,7 @@ export class Minimap {
       g.fillRect(x, y, w, h);
       g.fillStyle = rgba(color, B.tint * strength);
       g.fillRect(x, y, w, h);
-      const paint = rgba(color, B.mark * strength);
-      const sign = this.signs.get(paint) ?? symbolCanvas(SYMBOL.Upgrade, Math.round(B.sign * d), paint);
-      this.signs.set(paint, sign);
-      g.drawImage(sign, Math.round(x + (w - sign.width) / 2), Math.round(y + (h - sign.height) / 2));
+      this.sign(g, [x, y, w, h], SYMBOL.Upgrade, B.sign, rgba(color, B.mark * strength));
       // the outer corner is cut, like the board's
       const [ox, oy] = [x0 === 0 ? -1 : 1, y0 === 0 ? -1 : 1];
       tracePath(g, [[0, 0], [-ox, 0], [0, -oy]], ox < 0 ? x : x + w, oy < 0 ? y : y + h, B.cut * d);
@@ -353,7 +373,10 @@ export class Minimap {
   }
 
   draw(world: World, cam: Camera, view: MinimapView, time: number): void {
-    if (this.liveAt < 0 || time < this.liveAt || time - this.liveAt >= 1 / LIVE_HZ) {
+    const past = time - this.liveAt;
+    if (this.liveAt < 0 || past < 0 || past >= 1 / LIVE_HZ) {
+      const step = past / S.symbol.seconds;
+      this.symbols = this.liveAt < 0 || past < 0 ? 0 : view.placing ? Math.min(1, this.symbols + step) : Math.max(0, this.symbols - step);
       this.liveAt = time;
       this.drawLive(world, view);
     }

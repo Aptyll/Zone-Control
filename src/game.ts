@@ -1403,6 +1403,7 @@ export class Game {
       pings: this.pings,
       orders: this.effects.markers,
       signals: this.signals.list,
+      placing: this.input.mode.kind === 'build' && this.input.mode.struct === ST.Bunker,
     };
     this.minimap.draw(w, this.cam, view, r.time);
   }
