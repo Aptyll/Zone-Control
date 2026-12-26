@@ -128,7 +128,7 @@ describe('a computer player and its army', () => {
     let out = Infinity;
     play(w, ai, 25, () => (out = Math.min(out, distance(middle(w, 0), foe))));
     expect(out).toBeLessThan(20); // the army is there
-    expect(distance([home.rallyX, home.rallyY], foe)).toBeGreaterThan(25);
+    expect(distance([home.rally[0].x, home.rally[0].y], foe)).toBeGreaterThan(25);
   });
 
   it('does not walk one by one into a siege it cannot break', () => {

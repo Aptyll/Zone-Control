@@ -14,6 +14,8 @@ const SCENES = {
     run(75); look(100,100,5.75);`,
   bunkers: `bunker(0,2,6); bunker(0,2,5); bunker(0,3,4); run(200); look(75,141,15);`,
   door: `w.issue({ t: 'rally', player: 0, x: 70, y: 183 }); run(44); look(37.5,189,46);`,
+  // new soldiers of a bunker follow a Brute that walks (t is how long, in ticks)
+  follow: `const s=bunker(0,2,6); alone(); s.makesUnits=true; const [b]=army(0,1,[2],78,150,0); w.issue({t:'rally',player:0,x:78,y:150,unit:b,bunkers:[s.id]}); run(500); w.issue({t:'move',player:0,units:[b],x:98,y:142,attack:false}); run(+(t||70)); g.selStructs.add(s.id); look(80,153,22);`,
   buildings: `build(0,1,50,176); build(0,2,57,176); build(0,3,63,176); build(0,1,50,183).upgraded=true; build(0,4,57,184).aim=0.6; const g5=build(0,5,64,184); g5.built=false; g5.progress=+(t||60)/100; army(0,3,[3],70,184,0); run(20); look(56,181,28);`,
   elite: `bunker(0,2,6).elite=true; bunker(0,3,6).retired=true; for (let i=0;i<8;i++) w.spawnUnit(0,[1,0][i%2],62+i*3,176,i<4); run(60); look(75,163,20);`,
   center: `army(0,20,[3,2],100,100,0); run(60); look(100,100,12);`,
@@ -112,7 +114,7 @@ const SCENES = {
     8:()=>{ a.forEach(i=>g.selection.add(i)); }, 20:()=>g.commandSmart(92,176,false), 42:()=>g.commandSmart(e.x,e.y,false),
     64:()=>{ g.selection.clear(); g.selStructs.add(m.id); g.onEvent({t:'upgrade',owner:0,id:'weapons',level:1}); } }; Object.assign(cue,act);`,
   // the selection green: rings, queued orders with Shift down, an order's mark and a rally line (with HUD=1 on the minimap too)
-  marks: `const m=bunker(0,2,6); alone(); const a=army(0,14,[0,1,2,3],74,168,0); run(4); a.forEach(i=>g.selection.add(i)); g.commandSmart(98,168,false); g.commandSmart(104,158,false,true); g.commandSmart(92,152,false,true); g.selStructs.add(m.id); m.rallyX=80; m.rallyY=180; g.input.shift=true; run(2); look(86,166,+(t||21));`,
+  marks: `const m=bunker(0,2,6); alone(); const a=army(0,14,[0,1,2,3],74,168,0); run(4); a.forEach(i=>g.selection.add(i)); g.commandSmart(98,168,false); g.commandSmart(104,158,false,true); g.commandSmart(92,152,false,true); g.selStructs.add(m.id); m.rally=[{x:80,y:180}]; g.input.shift=true; run(2); look(86,166,+(t||21));`,
   // a building that waits for its place
   place: `w.players[0].minerals=2000; bunker(0,2,6); g.selectBuilders(); run(4); g.input.setMode({kind:'build',struct:1}); g.input.overBoard=true; g.input.mouseWorld=()=>[90,166]; look(86,166,+(t||21));`,
   // with HUD=1: the four faces of the bottom console

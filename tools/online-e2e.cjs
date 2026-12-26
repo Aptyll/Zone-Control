@@ -64,11 +64,12 @@ const check = (name, ok, got) => {
   // a plan: walk, fight on, hold
   await until(ann, () => !window.game.intro?.on && window.game.world.units.filter((u) => u.alive && u.owner === 0 && u.type !== 5 && u.inside < 0).length > 2);
   const [px, py] = await post(ann);
+  const side = px > 640 ? -1 : 1; // away from the scoreboard when the start is at the right edge
   await ann.keyboard.press('1');
-  await ann.mouse.click(px + 160, py - 120, { button: 'right' });
+  await ann.mouse.click(px + side * 160, py - 120, { button: 'right' });
   await ann.keyboard.down('Shift');
-  await ann.mouse.click(px + 260, py - 60, { button: 'right' });
-  await ann.keyboard.press('A'); await ann.mouse.click(px + 300, py - 200);
+  await ann.mouse.click(px + side * 260, py - 60, { button: 'right' });
+  await ann.keyboard.press('A'); await ann.mouse.click(px + side * 300, py - 200);
   await ann.keyboard.press('H'); await ann.keyboard.up('Shift');
   const plan = () => { const g = window.game; const u = g.world.units.find((q) => q.alive && q.owner === 0 && q.path.length === 3); return u ? u.path.map((step) => step.t + (step.attack ? '!' : '')).join(' ') : ''; };
   for (const [name, p] of [['Ann', ann], ['Ben', ben]]) check(`orders given with Shift wait their turn for ${name}`, await until(p, `(${plan})() === 'go go! hold'`), await p.evaluate(plan));
@@ -101,7 +102,7 @@ const check = (name, ok, got) => {
   if (shots) await ben.screenshot({ path: `${shots}/share-bunker.png` });
   const [x, y] = await post(ben);
   await ben.mouse.click(x + 120, y - 90, { button: 'right' });
-  check('and set where its soldiers go', await until(ann, () => window.game.world.structures.find((q) => q.owner === 0 && q.type === 0).rallyX > 0), null);
+  check('and set where its soldiers go', await until(ann, () => window.game.world.structures.find((q) => q.owner === 0 && q.type === 0).rally.length > 0), null);
   // the Builder may walk, but not spend
   await until(ben, () => window.game.world.units.some((u) => u.alive && u.owner === 0 && u.type === 5 && u.inside < 0));
   const [bx, by] = await ben.evaluate(() => { const g = window.game, u = g.world.units.find((q) => q.alive && q.owner === 0 && q.type === 5); g.cam.look(u.x, u.y); return [g.cam.sx(u.x), g.cam.sy(u.y)]; });

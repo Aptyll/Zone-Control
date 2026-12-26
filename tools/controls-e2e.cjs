@@ -80,13 +80,23 @@ const PARTS = {
     await press('2'); await press('y'); s = await st();
     check('Y starts a rally point', s.mode === 'rally' && s.aiming === 'Y', s);
     await click(hx + 20, hy - 6);
-    s = await page.evaluate(() => [window.game.input.mode.kind, window.home.rallyX - window.home.x, window.home.rallyY - window.home.y]);
+    s = await page.evaluate(() => [window.game.input.mode.kind, window.home.rally[0]?.x - window.home.x, window.home.rally[0]?.y - window.home.y]);
     check('a left-click sets it', s[0] === 'normal' && Math.abs(s[1] - 20) < 1 && Math.abs(s[2] + 6) < 1, s);
     await press('y');
     const [mx, my] = await page.evaluate(() => { const r = document.getElementById('minimap').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
     const before = await st(); await page.mouse.click(mx, my); await step(); await page.waitForTimeout(60); s = await st();
-    const r = await page.evaluate(() => [window.home.rallyX, window.home.rallyY]);
+    const r = await page.evaluate(() => [window.home.rally[0]?.x, window.home.rally[0]?.y]);
     check('also on the minimap, without moving the camera', Math.hypot(r[0] - 100, r[1] - 100) < 2 && s.x === before.x, [r, s]);
+    const led = () => page.evaluate(() => window.home.rally.map((q) => q.leader?.unit ?? -1));
+    const who = await page.evaluate(() => { const u = window.unit(0); Object.assign(u, { x: window.home.x + 18, y: window.home.y - 14 }); return u.id; });
+    await step(); await press('2');
+    const [ux, uy] = await page.evaluate((id) => [window.game.world.units[id].x, window.game.world.units[id].y], who);
+    await click(ux, uy, { button: 'right' }); s = await led();
+    check('a right-click on a soldier makes new ones follow it', s.length === 1 && s[0] === who, [s, who]);
+    await page.keyboard.down('Shift'); await click(ux + 9, uy, { button: 'right' }); await page.keyboard.up('Shift'); s = await led();
+    check('and Shift adds a stop on the ground', s.length === 2 && s[0] === who && s[1] === -1, s);
+    await click(ux + 9, uy, { button: 'right' }); s = await led();
+    check('next to it the ground is meant', s.length === 1 && s[0] === -1, s);
 
     // the picture of the minimap around one place, before an order there and in the frames after it
     const mark = async (key, options) => {

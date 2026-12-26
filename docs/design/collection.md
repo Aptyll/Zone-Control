@@ -27,7 +27,9 @@ Noah, 2026-12-24: "a profile picture and maybe a loot system where you can colle
 
 ## How much it pays
 
-10 points a minute (up to 45 minutes) and 100 for a win. Levels take 100, 150, 200, 250 and then 300 points each. A 20 minute win is 300 points, about one crate; a 20 minute defeat is two thirds of one. So level 5, and with it the first legendary skin, comes after two or three matches, and the next one after about six more. These are starting values, not tested with players. Matches played before the collection existed count once.
+10 points a minute (up to 45 minutes) and 100 for a win. Levels take 100, 150, 200, 250 and then 300 points each. A 20 minute win is 300 points, about one crate; a 20 minute defeat is two thirds of one. So level 5, and with it the first legendary skin, comes after two or three matches, and the next one after about six more. Matches played before the collection existed count once.
+
+**[Measured, 2026-12-26]** 52 whole matches with a computer in the person's seat took 28 real minutes and paid 335 points on average: about one crate a match and two to three an hour, in both modes and on every level. So the numbers fit how long matches last today. After a change of the pace run `tools/rewards.ts` again. No real player has tried it yet.
 
 ## The page
 
@@ -65,8 +67,8 @@ An item comes from one place, `from`: everybody has it from the `start`, it is i
 | North Star | Win a Free for all |
 | Mended Shield | Win after being down to the last bunker |
 | Star of Valor | Win on Hard |
-| Sledgehammer | Destroy 15 buildings in one match |
-| Lightning | Win on Normal or Hard in under 15 minutes |
+| Sledgehammer | Destroy 30 buildings in one match |
+| Lightning | Win on Normal or Hard in under 30 minutes |
 | Laurels | Finish 25 matches |
 | Storm | Kill 100,000 enemies |
 | Wings | Win 3 matches in a row |

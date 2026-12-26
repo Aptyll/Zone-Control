@@ -61,6 +61,9 @@ export const enemyStructureAt = (g: Game, x: number, y: number): Structure | nul
 export const otherAt = (g: Game, x: number, y: number): Unit | Structure | null =>
   unitAt(g, x, y, near, (u) => !g.may(u.owner) && g.inSight(u)) ?? structureAt(g, x, y, (s) => !g.may(s.owner) && g.inSight(s));
 
+/** Whom new soldiers can follow. Only right on it, because next to it the ground is meant. */
+export const leaderAt = (g: Game, x: number, y: number): Unit | null => unitAt(g, x, y, exact, (u) => g.world.allied(u.owner, g.human));
+
 /** Soldiers that could go into a bunker. */
 export const loadableAt = (g: Game, x: number, y: number): Unit | null =>
   unitAt(g, x, y, near, (u) => g.may(u.owner) && u.type !== UT.Builder && u.type !== UT.Howitzer);

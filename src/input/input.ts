@@ -359,7 +359,7 @@ export class Input {
         g.commandPatrol(x, y, queue);
         return true;
       case 'rally':
-        g.commandRally(x, y, queue);
+        g.commandRally(x, y, onMinimap, queue);
         return true;
       case 'load':
         return g.commandLoad(x, y);

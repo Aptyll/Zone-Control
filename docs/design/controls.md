@@ -110,6 +110,7 @@ An order with Shift waits until the ones before it are done, like in StarCraft I
 - Planned places are kept free for the own team. What an enemy Builder has in mind is never in the way: whoever arrives first builds.
 - With several Builders selected, each building goes to the one with the fewest jobs, and of those to the nearest, counted from the end of its way.
 - At most 16 orders in a row (`MAX_ORDERS`). StarCraft II has a limit too; ours is our own number. Rally points keep the original's 5.
+- A rally on one of the team's own units makes new soldiers follow it, as in the original ([rules](original-reference.md#orders)). The line ends at the unit, with a ring around it, and moves along. Only a click right on the unit counts (`CONTROLS.reach.exact`), because followers do not fight, and whoever clicks the ground beside an army means the ground.
 - **The plan is drawn while Shift is down** (`src/render/plans.ts`, look: [arena.md](../visuals/arena.md#answers-to-the-player)), for everybody selected, so it costs no room at other times. A selected Builder always shows the way to its places. Targets that the player cannot see are left out.
 - With Shift most browsers turn the wheel into sideways scrolling. We zoom anyway, because a long plan needs a view from above.
 

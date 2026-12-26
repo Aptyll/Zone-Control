@@ -174,6 +174,8 @@ export const GROUP = {
   shareWay: 2, // units whose targets are about this close together share one way
   keepWays: 64, // ways to different goals that are remembered, for units of each size
   passBy: 1.5, // close enough to a stop that is not the last one
+  followGap: 1, // whoever follows a unit stops this far from it, from edge to edge
+  followSlack: 1.5, // and walks on once that one has moved this far
   giveUp: 0.5, // seconds: a soldier that made less than this share of the way it could have in this time is stuck, and stops if others stand all the way to its place
   stuck: 0.25,
   shoulder: 2.5, // friends standing this close together leave no room between them
@@ -990,14 +992,17 @@ export const HISTORY = {
   keepDetails: 100, // the newest matches also keep their graph and scoreboard, about 10 KB each
 };
 
-/** How much a milestone on the profile takes (src/profile/milestones.ts). Whoever has reached one keeps it when these change. */
+/**
+ * How much a milestone on the profile takes (src/profile/milestones.ts). Whoever has reached one keeps it when these change.
+ * How often whole matches reach the ones for a single match: tools/rewards.ts and docs/design/player-profile.md.
+ */
 export const MILESTONES = {
   // in one match
   army: 100, // soldiers at one time
   nukeKills: 50, // with one nuke
-  kills: 1000,
-  buildings: 15,
-  fastMinutes: 15, // a win on Normal or Hard before this time on the match clock
+  kills: 3000,
+  buildings: 30,
+  fastMinutes: 30, // a win on Normal or Hard before this time on the match clock
   // over all matches
   streak: 3,
   allBuildings: 100,
