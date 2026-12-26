@@ -6,7 +6,7 @@ import type { Menu } from '../menu/menu';
 import { addPage } from '../menu/pages';
 import { MAX_NAME } from '../net/protocol';
 import { playerLook } from '../render/palette';
-import { fmtTime } from '../ui/format';
+import { fmtTime, number } from '../ui/format';
 import { icon } from '../ui/icons';
 import { portrait } from '../ui/portraits';
 import { armyShape } from './graph';
@@ -20,7 +20,7 @@ import { nickname, playerName, rename, typedName } from './profile';
 import { onMilestonesChange, reachedOnes } from './reached';
 import type { MatchRecord, Result } from './record';
 import { against, bestsOf, careerOf, mainSoldier, type Best, type Career } from './stats';
-import { LEVEL_NAMES, MODE_NAMES, RESULT_NAMES, colorsOf, count, dayName, duration, number, ordinal, rivals, timeOfDay } from './text';
+import { LEVEL_NAMES, MODE_NAMES, RESULT_NAMES, colorsOf, count, dayName, duration, ordinal, rivals, timeOfDay } from './text';
 
 /** The profile: who the player is on the left, and their matches or statistics on the right. */
 

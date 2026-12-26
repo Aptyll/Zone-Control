@@ -1,6 +1,7 @@
 import type { Difficulty, Mode } from '../config';
 import { cleanName } from '../net/protocol';
 import { FIRST_SEAT, playerLook } from '../render/palette';
+import { number } from '../ui/format';
 import type { MatchDetails, MatchMoment, MatchRecord, Result } from './record';
 
 /** How matches are put into words, in one place for the history, the match details and the end screen. */
@@ -9,7 +10,6 @@ export const MODE_NAMES: Record<Mode, string> = { teams: 'Teams', ffa: 'Free for
 export const LEVEL_NAMES: Record<Difficulty, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 export const RESULT_NAMES: Record<Result, string> = { won: 'Victory', lost: 'Defeat', left: 'Left early' };
 
-export const number = (n: number): string => Math.round(n).toLocaleString('en-US');
 export const count = (n: number, one: string, many = `${one}s`): string => `${number(n)} ${n === 1 ? one : many}`;
 
 export function ordinal(n: number): string {

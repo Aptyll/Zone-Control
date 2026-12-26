@@ -4,12 +4,11 @@ import { onCollectionChange, playerFace } from '../collection';
 import { livingSoldier } from '../collection/look';
 import type { Game } from '../game';
 import { mainSoldier } from '../profile/stats';
-import { number } from '../profile/text';
 import { TEAM, TEAM_INK } from '../render/palette';
 import { withKeys } from '../settings/keys';
 import { screenShake } from '../settings/list';
 import { matchLesson } from '../ui/coach';
-import { escapeHtml, fmtTime } from '../ui/format';
+import { escapeHtml, fmtTime, number } from '../ui/format';
 import { LEVEL_TEXT, MODE_TEXT, play } from './home';
 import { mountParts } from './pages';
 import { version } from '../net/session';
@@ -303,7 +302,7 @@ export class EndScreen {
         left: endButton('menu-btn', 'Main menu'),
         right: over
           ? (game.tape ? endButton('replay-btn', `${icon('play')}Watch the replay`, 'See the whole match again, with everything the fog was hiding') : '')
-            + (harder ? endButton('harder-btn', `Try ${LEVEL_TEXT[harder][0]}`, lesson.advice || LEVEL_TEXT[harder][1]) : '')
+            + (harder ? endButton('harder-btn', `Play on ${LEVEL_TEXT[harder][0]}`, lesson.advice || LEVEL_TEXT[harder][1]) : '')
           : endButton('watch-btn', 'Keep watching'),
       },
       mount: (el) => {

@@ -4,7 +4,7 @@ import type { Menu } from '../menu/menu';
 import { allMatches, matchDetails } from '../profile/matches';
 import { medal } from '../profile/medals';
 import { findMilestone, progress } from '../profile/milestones';
-import { number } from '../profile/text';
+import { number } from '../ui/format';
 import { icon } from '../ui/icons';
 import { FIRST_BACKGROUND, ITEMS, SLOTS, findItem, isLegendary, unitName, unitOf, type Item, type Slot } from './catalog';
 import { openCrate } from './crateLayer';

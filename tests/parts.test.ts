@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { number } from '../src/ui/format';
 import { Counter } from '../src/ui/parts';
 
 const FRAME = 1 / 60;
@@ -12,10 +13,18 @@ function run(from: number, to: number): number[] {
   const seen: number[] = [];
   for (let i = 0; i < 120; i++) {
     c.frame(FRAME);
-    seen.push(Number(e.textContent));
+    seen.push(Number(e.textContent.replace(',', '')));
   }
   return seen;
 }
+
+describe('a number as the player reads it', () => {
+  it('has a comma only where it would be too long without one', () => {
+    expect([0, 65, 999.6, 1000, 9999.4].map(number)).toEqual(['0', '65', '1000', '1000', '9999']);
+    expect([9999.5, 14335, 1234567].map(number)).toEqual(['10,000', '14,335', '1,234,567']);
+    expect([-250, -12000].map(number)).toEqual(['-250', '-12,000']);
+  });
+});
 
 describe('a number that runs to its new value', () => {
   it('ends on the exact value and never goes past it or back', () => {

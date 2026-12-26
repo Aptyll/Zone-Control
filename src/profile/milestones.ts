@@ -1,4 +1,5 @@
 import { MILESTONES as NEED, MODES, RING_SPAWN, UT, type Difficulty, type Mode } from '../config';
+import { number } from '../ui/format';
 import type { MatchDetails, MatchRecord } from './record';
 import { against, streakOf } from './stats';
 
@@ -30,7 +31,6 @@ export interface Milestone {
 type Details = () => MatchDetails | null;
 
 const yes = (b: boolean): number => (b ? 1 : 0);
-const number = (n: number): string => n.toLocaleString('en-US');
 const won = (m: MatchRecord): boolean => m.result === 'won';
 /** Against computers of this level. Strangers bring their own. */
 const wonAt = (m: MatchRecord, ...levels: Difficulty[]): boolean => won(m) && m.kind !== 'quick' && levels.includes(m.difficulty);

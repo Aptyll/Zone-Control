@@ -428,7 +428,7 @@ export class Input {
       return;
     }
     if (spot) return this.spot(action, e);
-    if (g.replay && action !== 'board' && action !== 'mute' && !OPENS_MENU.has(key)) {
+    if (g.replay && action !== 'mute' && !OPENS_MENU.has(key)) {
       if (action === 'center') g.hud?.replay.toggle(); // there is nobody to command, so the other keys do nothing
       return;
     }

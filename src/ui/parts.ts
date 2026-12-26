@@ -1,4 +1,5 @@
 import { screenShake } from '../settings/list';
+import { number } from './format';
 
 /** Small pieces the parts of the console share. They touch the page only where something changed. */
 
@@ -59,7 +60,7 @@ export class Counter {
   set(value: number, jump = false): void {
     this.goal = value;
     if (jump) this.value = value;
-    if (jump) text(this.e, String(value));
+    if (jump) text(this.e, number(value));
   }
 
   /** Every frame. */
@@ -67,7 +68,7 @@ export class Counter {
     if (this.value === this.goal) return;
     const left = (this.goal - this.value) * Math.exp(-dt / (this.goal < this.value ? 0.03 : 0.06));
     this.value = Math.abs(left) < 1 ? this.goal : this.goal - left;
-    text(this.e, String(Math.round(this.value)));
+    text(this.e, number(this.value));
   }
 }
 

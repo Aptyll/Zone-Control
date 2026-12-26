@@ -3,7 +3,7 @@ import { STRUCT_STATS, UPGRADES, UT } from '../config';
 import { addPage } from '../menu/pages';
 import { findTape } from '../replay/store';
 import type { Tape } from '../replay/tape';
-import { fmtTime } from '../ui/format';
+import { fmtTime, number } from '../ui/format';
 import { icon, type IconName } from '../ui/icons';
 import { portrait } from '../ui/portraits';
 import { WHAT, matchGraph, momentMark, teamName, teamsOf, type Look, type MatchGraph, type What } from './graph';
@@ -11,7 +11,7 @@ import { findMatch, matchDetails } from './matches';
 import { choices, unitBars } from './pieces';
 import type { MatchDetails, MatchMoment, MatchPlayer, MatchRecord, MatchStats } from './record';
 import { mainSoldier } from './stats';
-import { MODE_NAMES, RESULT_NAMES, colorsOf, dayName, momentText, number, ordinal, playerNames, rivals, timeOfDay } from './text';
+import { MODE_NAMES, RESULT_NAMES, colorsOf, dayName, momentText, ordinal, playerNames, rivals, timeOfDay } from './text';
 
 /** Everything that is known about one match: its result, the graph with its big moments, the scoreboard, and every army. */
 

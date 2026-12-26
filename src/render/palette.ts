@@ -79,11 +79,14 @@ export function calm(hex: string, gray = 0.35, light = 0.9): string {
   return `#${[r, g, b].map((v) => Math.min(255, Math.round((v + (same - v) * gray) * light)).toString(16).padStart(2, '0')).join('')}`;
 }
 
+/** And for words and thin lines in the HUD: they need more of the color than a surface, or You and your partner look the same. */
+export const ink = (hex: string): string => shade(calm(hex, 0.2, 0.95), 1.15);
+
 /** Colors by player for the current match. `setPalette` refills them in place when the mode changes. */
 export const TEAM: string[] = [];
-/** The same for everything in the HUD. */
+/** The same for everything in the HUD, `calm`. */
 export const TEAM_HUD: string[] = [];
-/** And for words there. Thin letters need more of the color than a surface, or You and your partner look the same. */
+/** And for words there, `ink`. */
 export const TEAM_INK: string[] = [];
 export const TEAM_DARK: string[] = [];
 export const TEAM_LIGHT: string[] = [];
@@ -106,7 +109,7 @@ export function setPalette(mode: Mode, inCorner: readonly number[] = [0, 1, 2, 3
   const fill = (list: string[], f: (c: string) => string) => list.splice(0, list.length, ...colors.map(f));
   fill(TEAM, (c) => c);
   fill(TEAM_HUD, (c) => calm(c));
-  fill(TEAM_INK, (c) => shade(calm(c, 0.2, 0.95), 1.15));
+  fill(TEAM_INK, ink);
   fill(TEAM_DARK, (c) => shade(c, 0.35));
   fill(TEAM_LIGHT, (c) => shade(c, 1.45));
 }

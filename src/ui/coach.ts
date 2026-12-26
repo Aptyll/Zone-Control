@@ -2,7 +2,7 @@ import { AI_TURRET, COACH, SIM_HZ, ST, STRENGTH, STRUCT_ORDERS, STRUCT_STATS, UN
 import { ALT, buildKey } from '../settings/keys';
 import { Order, type SimEvent, type Structure, type Unit } from '../sim/entities';
 import type { World } from '../sim/world';
-import { fmtTime } from './format';
+import { fmtTime, number } from './format';
 import { worth, type Soldier } from './strength';
 
 const UNIT_UPGRADES = ['weapons', 'armor', 'range', 'regen', 'speed'];
@@ -338,7 +338,7 @@ export class FightWatch {
     const beaten = `${this.name(them.owner)}'s ${kind(them)} beat ${same ? 'yours' : `your ${kind(mine)}`}: 10 of them match <b>${n}</b>.`;
     const { minerals, bunkerCount } = w.players[this.me];
     // what they can pay for now comes with its keys
-    const buy = (cost: number, now: string, what: string) => (minerals >= cost ? now : `Save ${cost.toLocaleString('en-US')} minerals ${what}`);
+    const buy = (cost: number, now: string, what: string) => (minerals >= cost ? now : `Save ${number(cost)} minerals ${what}`);
     // the same comparison with one difference at a time
     const own = (type: UnitType, elite: boolean): Soldier => ({ owner: this.me, type, elite });
     const byUpgrades = worth(w, them, own(them.type, them.elite));

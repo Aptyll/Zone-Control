@@ -1,12 +1,13 @@
 import { honorOf } from '../collection/catalog';
 import { pictureEl } from '../collection/pictures';
 import type { Menu } from '../menu/menu';
+import { number } from '../ui/format';
 import { icon } from '../ui/icons';
 import { allMatches, findMatch, matchDetails } from './matches';
 import { medal } from './medals';
 import { MILESTONES, MILESTONE_GROUPS, progress, type Milestone } from './milestones';
 import { milestoneReached, reachedAt } from './reached';
-import { dayName, number } from './text';
+import { dayName } from './text';
 
 /** The milestones on the profile: what the player has done, and what there is to do. */
 
