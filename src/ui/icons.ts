@@ -1,4 +1,5 @@
 import { UT, type UnitType } from '../config';
+import type { Action } from '../settings/keys';
 import type { CardView } from './card';
 
 /*
@@ -123,6 +124,11 @@ export function icon(name: IconName): string {
   return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 }
 
+/** Only its lines, as a part of a larger picture. */
+export function drawing(name: IconName): string {
+  return ICONS[name];
+}
+
 /** The sign of every unit. */
 export const UNIT_ICONS: Record<UnitType, SteelName> = {
   [UT.Trooper]: 'trooper', [UT.Raider]: 'raider', [UT.Brute]: 'brute', [UT.Sniper]: 'sniper', [UT.Howitzer]: 'howitzer', [UT.Builder]: 'builder',
@@ -183,4 +189,10 @@ export type SteelName = (typeof STEEL)[number];
 /** The sign for a button of the command card, unless it shows a picture. `id` is the upgrade it buys, if any. */
 export function cardSign(view: CardView, key: string, id = ''): SteelName | undefined {
   return STEEL.find((name) => name === (id || CARD[view][key] || COMMON[key]));
+}
+
+const TABS: Record<string, SteelName> = { army: 'trooper', bunkers: 'bunker', builder: 'builder', upgrades: 'upgrade', howitzers: 'howitzer' };
+/** The sign of an order, an upgrade or a group, where its key is shown away from its button. Most of what always works has none. */
+export function actionSign({ id, key, in: [place] }: Action): SteelName | undefined {
+  return place === 'global' ? TABS[id] : cardSign(place as CardView, key, id.startsWith('up-') ? id.slice(3) : '');
 }

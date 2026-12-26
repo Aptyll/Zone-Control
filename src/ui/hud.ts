@@ -187,6 +187,7 @@ export class Hud {
       for (const s of this.steel) s.reset();
       this.end?.resize();
       this.match?.resize();
+      this.settings.resize();
     });
     quality.onLowered = () => this.notice('Graphics lowered to keep the match smooth. You can change this in the settings', 'info', { face: sign('settings', '#c3ccd6') });
     this.card = new CommandCard(this.g, () => this.upgradesOpen, (msg) => this.answer(msg));
@@ -670,6 +671,7 @@ export class Hud {
     this.menu.update();
     if (!this.g.replay) this.replay.update(); // takes it away, also in the menu
     this.makeRoom(dt);
+    this.settings.frame();
     if (!this.g.playing) return;
     this.end.update(dt);
     this.news.update({ key: keyLabel(keyFor('center')), does: 'look' });

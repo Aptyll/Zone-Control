@@ -5,8 +5,10 @@ import { ACTIONS, keyFor, onKeysChange, resetKeys } from './keys';
 import { KeysPage } from './keysPage';
 import './list';
 import { PICTURES } from './pictures';
+import { ink } from '../render/palette';
 import { arrowChoice, markChoice } from '../ui/choice';
 import { icon } from '../ui/icons';
+import { Steel } from '../ui/steel';
 import { ALL, SECTIONS, type AnySetting, type Section, type Setting } from './store';
 
 /** A row drawn by another module, for something that keeps its own value (volume, for example). */
@@ -109,20 +111,24 @@ function controlFor(s: AnySetting, stops: Array<() => void>): HTMLElement {
   for (const o of c.options) {
     const b = document.createElement('button');
     b.type = 'button';
+    b.className = 'slab words';
     b.dataset.value = o.value;
     b.setAttribute('role', 'radio');
     b.innerHTML = PICTURES[s.def.id]?.[o.value] ?? '';
     b.append(o.label);
     if (o.colors) {
       const dots = document.createElement('i');
-      dots.innerHTML = o.colors.map((x) => `<b style="background:${x}"></b>`).join('');
+      dots.innerHTML = o.colors.map((x) => `<b style="background:${ink(x)}"></b>`).join('');
       b.append(dots);
     }
     b.addEventListener('click', () => t.set(o.value));
     box.append(b);
   }
   stops.push(t.watch((v) => {
-    for (const b of box.children as HTMLCollectionOf<HTMLElement>) markChoice(b, b.dataset.value === v);
+    for (const b of box.children as HTMLCollectionOf<HTMLElement>) {
+      markChoice(b, b.dataset.value === v);
+      b.classList.toggle('on', b.dataset.value === v);
+    }
   }));
   return box;
 }
@@ -137,8 +143,12 @@ export class SettingsScreen {
   private section: Section = 'display';
   private keys: KeysPage | null = null;
   private back: HTMLElement | null = null;
+  /** Around its parts, like around the console of a match. */
+  private steel: Steel | null = null;
 
-  constructor(private hud: HTMLElement, private hooks: { onOpen(): void; onClose(): void }, private custom: CustomRow[] = []) {}
+  constructor(private hud: HTMLElement, private hooks: { onOpen(): void; onClose(): void }, private custom: CustomRow[] = []) {
+    window.addEventListener('resize', () => this.resize());
+  }
 
   get isOpen(): boolean {
     return !!this.layer;
@@ -146,7 +156,17 @@ export class SettingsScreen {
 
   /** How many pixels of the window it covers, from the left. */
   covers(): number {
-    return this.layer?.firstElementChild!.getBoundingClientRect().right ?? 0;
+    return this.layer?.querySelector('.set-card')!.getBoundingClientRect().right ?? 0;
+  }
+
+  /** In every frame, also in the main menu. */
+  frame(): void {
+    this.steel?.frame();
+  }
+
+  /** The size of the window or of the HUD changed. */
+  resize(): void {
+    this.steel?.reset();
   }
 
   open(section: Section = this.section): void {
@@ -158,12 +178,11 @@ export class SettingsScreen {
     l.id = 'settings';
     l.innerHTML = `
       <div class="set-card" role="dialog" aria-label="Settings">
-        <header><h2>Settings</h2><button type="button" class="icon-btn" aria-label="Close settings">${icon('no')}</button></header>
-        <nav role="tablist"></nav>
-        <div class="set-body" role="tabpanel"></div>
-        <footer><button type="button" class="set-reset">Reset this page</button><button type="button" class="big-btn set-done">Done</button></footer>
+        <div class="set-top"><header class="slab flat"><h2>Settings</h2></header><nav role="tablist"></nav><button type="button" class="slab leaf set-close" aria-label="Close settings">${icon('no')}</button></div>
+        <div class="slab flat set-page"><div class="set-body" role="tabpanel"></div></div>
+        <footer><button type="button" class="slab words set-reset">Reset this page</button><button type="button" class="slab words main set-done">Done</button></footer>
       </div>`;
-    l.querySelector('header button')!.addEventListener('click', () => this.close());
+    l.querySelector('.set-close')!.addEventListener('click', () => this.close());
     l.querySelector('.set-done')!.addEventListener('click', () => this.close());
     l.querySelector('.set-reset')!.addEventListener('click', () => this.resetSection());
     l.addEventListener('pointerdown', (e) => {
@@ -172,6 +191,7 @@ export class SettingsScreen {
     // nothing behind it can be clicked or tabbed to, except for the top bar of the main menu (see Menu.aside)
     for (const e of this.hud.children) if (e.id !== 'tooltip' && e.id !== 'menu') (e as HTMLElement).inert = true;
     this.hud.append(l);
+    this.steel = new Steel(l, 'left', '.set-top .slab, .set-page, footer .slab', 0);
     window.addEventListener('keydown', this.onKey, true);
     this.render();
     l.querySelector<HTMLElement>('.set-done')!.focus({ preventScroll: true });
@@ -182,6 +202,7 @@ export class SettingsScreen {
     this.clear();
     this.layer.remove();
     this.layer = null;
+    this.steel = null;
     window.removeEventListener('keydown', this.onKey, true);
     for (const e of this.hud.children) (e as HTMLElement).inert = false;
     this.hooks.onClose();
@@ -213,7 +234,7 @@ export class SettingsScreen {
     const changed = this.shown(this.section).some((s) => s.value !== s.def.default)
       || (this.section === 'keys' && ACTIONS.some((a) => keyFor(a.id) !== a.key))
       || this.custom.some((c) => c.section === this.section && c.reset);
-    this.layer!.querySelector<HTMLElement>('.set-reset')!.style.visibility = changed ? '' : 'hidden';
+    this.layer!.querySelector<HTMLButtonElement>('.set-reset')!.disabled = !changed;
   };
 
   private clear(): void {
@@ -229,6 +250,7 @@ export class SettingsScreen {
     l.querySelector('nav')!.replaceChildren(...SECTIONS.filter((s) => s.id === 'keys' || this.shown(s.id).length || this.custom.some((c) => c.section === s.id)).map((s) => {
       const b = document.createElement('button');
       b.type = 'button';
+      b.className = `slab leaf${s.id === this.section ? ' on' : ''}`;
       b.dataset.section = s.id;
       b.setAttribute('role', 'tab');
       b.setAttribute('aria-selected', String(s.id === this.section));

@@ -1,3 +1,5 @@
+import { drawing } from '../ui/icons';
+
 /*
  * Small pictures on the options of the settings screen, for choices that are quicker to see than to read. Line drawings
  * like the icons: they take the text color. By setting and option.
@@ -17,9 +19,9 @@ const screen = (x: number, y: number, w: number, h: number, k: number): string =
 
 /** Two soldiers, the right one hurt, with what is left of their health over them, or nothing. */
 const soldiers = (left: number | null, right: number | null): string => {
-  const soldier = (x: number, health: number | null) => `<path class="f" d="M${x - 9} 38v-3.5q0-6.5 6-7.5h6q6 1 6 7.5V38zM${x - 6} 24.5v-4.5a6 6.5 0 0 1 12 0v4.5q-6 3-12 0z"/>
-    ${health === null ? '' : `<rect class="b" x="${x - 10}" y="4" width="20" height="4"/><rect class="h" x="${x - 9}" y="5" width="${18 * health}" height="2"/>`}`;
-  return soldier(18, left) + soldier(46, right);
+  const soldier = (x: number, health: number | null) => `<g transform="translate(${x - 13.2} 12) scale(1.1)">${drawing('trooper')}</g>
+    ${health === null ? '' : `<rect class="b" x="${x - 11}" y="4" width="22" height="4"/><rect class="h${health > 0.6 ? '' : ' mid'}" x="${x - 10}" y="5" width="${20 * health}" height="2"/>`}`;
+  return soldier(17, left) + soldier(47, right);
 };
 
 export const PICTURES: Record<string, Record<string, string>> = {
