@@ -1,0 +1,7 @@
+/* One word across the window, with a line to each side of it, and a sentence below: how a match begins (intro.ts) and how it ends (end.ts). --word is how large it is. */
+.word { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 2.5cqw; transform-origin: 50% 0; animation: fadeIn 0.5s var(--late, 0s) backwards; }
+.word::before, .word::after { content: ''; flex: 1; height: 3px; background: linear-gradient(90deg, transparent, var(--you)); transform-origin: right; animation: wordLine 0.8s var(--late, 0s) cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.word::after { background: linear-gradient(270deg, transparent, var(--you)); transform-origin: left; }
+.word h1 { margin: 0 -0.14em 0 0; font: 800 var(--word) / 1 var(--display); letter-spacing: 0.14em; color: #fff; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.6); }
+.word-why { position: absolute; left: 0; right: 0; margin: 0; text-align: center; font: 600 24px/1.2 var(--font); color: #dbe2ea; text-shadow: var(--legible); }
+@keyframes wordLine { from { transform: scaleX(0); } }

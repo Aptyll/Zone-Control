@@ -242,7 +242,7 @@ const scale = Number(process.argv[4] || 1);
   await waitStep('destroy');
   let pushed = false;
   // watched from here on: it stands for a few seconds only, and a slow machine may look too late
-  const word = page.waitForFunction(() => document.querySelector('.end-word')?.textContent, null, { timeout: 150000 }).then((h) => h.jsonValue(), () => undefined);
+  const word = page.waitForFunction(() => document.querySelector('#overlay .word')?.textContent, null, { timeout: 150000 }).then((h) => h.jsonValue(), () => undefined);
   await page.waitForTimeout(1200);
   await shot('destroy');
   await waitDone(120000, async () => {

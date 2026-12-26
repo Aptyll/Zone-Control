@@ -27,7 +27,7 @@ const gameUrl = require('./game-url.cjs');
   /** Where a player's first bunker stands in the window, as shares of its size. */
   const spot = (player) => page.evaluate((p) => { const g = window.game; const [x, y] = g.world.starts[p]; return [g.cam.sx(x) / g.cam.w, g.cam.sy(y) / g.cam.h]; }, player);
   /** What is left of the window between the result and the console below it, the same way. */
-  const between = () => page.evaluate(() => [document.querySelector('.end-why').getBoundingClientRect().bottom, document.querySelector('.end-heroes').getBoundingClientRect().top].map((y) => y / innerHeight));
+  const between = () => page.evaluate(() => [document.querySelector('.word-why').getBoundingClientRect().bottom, document.querySelector('.end-heroes').getBoundingClientRect().top].map((y) => y / innerHeight));
   const inView = (sel) => page.evaluate((s) => { const b = document.querySelector(s)?.getBoundingClientRect(); return !!b && b.top >= 0 && b.left >= 0 && b.bottom <= innerHeight && b.right <= innerWidth; }, sel);
   const start = async () => {
     await page.waitForFunction(() => window.game.playing && !window.game.waiting, null, { timeout: 60000 });
@@ -85,7 +85,7 @@ const gameUrl = require('./game-url.cjs');
   await fall([2, 3, 6, 7], 4);
   await page.waitForTimeout(700);
   s = await st();
-  check('the end of the others has no second finale', s.phase.startsWith('screen end-results') && s.title === 'DEFEAT' && s.buttons === 'Main menu,Play again,Watch the replay' && /Amber and Copper win/.test(await page.textContent('.end-why')), s);
+  check('the end of the others has no second finale', s.phase.startsWith('screen end-results') && s.title === 'DEFEAT' && s.buttons === 'Main menu,Play again,Watch the replay' && /Amber and Copper win/.test(await page.textContent('.word-why')), s);
   await page.click('#menu-btn');
   check('and the menu is one click away', await page.isVisible('#menu') && (await st()).phase === 'hidden');
   console.log(errors.length ? errors.join('\n') : 'no console errors');

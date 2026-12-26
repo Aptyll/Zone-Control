@@ -63,11 +63,11 @@ const gameUrl = require('./game-url.cjs');
       showing: intro.showing, time: world.time, count: names.length, seen: names.every((n) => n.seen),
       beside: (you.x < cam.w / 2) === (hx < 100) && Math.abs(you.y - cam.sy(hy)) < 60,
       all: world.starts.every(([x, y]) => cam.sx(x) > 0 && cam.sx(x) < cam.w && cam.sy(y) > 0 && cam.sy(y) < cam.h),
-      hud: getComputedStyle(document.getElementById('console')).visibility,
+      hud: getComputedStyle(document.getElementById('console')).visibility, offer: document.querySelector('#intro > button').offsetWidth > 0,
     };
   });
   check('a match opens with the whole arena and a name at every corner', opening.showing && opening.all && opening.count === 4 && opening.seen && opening.beside, opening);
-  check('while its clock stands still and nothing else is on the screen', opening.time === 0 && opening.hud === 'hidden', opening);
+  check('while its clock stands still and nothing else is on the screen', opening.time === 0 && opening.hud === 'hidden' && !opening.offer, opening);
   await page.keyboard.up('Enter');
   await shot('2-opening');
   const home = () => page.waitForFunction(() => {

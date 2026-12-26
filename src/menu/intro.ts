@@ -1,38 +1,56 @@
 import './intro.css';
-import { MAP } from '../config';
+import { MAP, UT } from '../config';
 import { playerFace } from '../collection';
+import { livingSoldier } from '../collection/look';
 import type { Game } from '../game';
 import { allMatches } from '../profile/matches';
 import { playerName } from '../profile/profile';
-import { TEAM } from '../render/palette';
+import { TEAM, TEAM_INK } from '../render/palette';
 import { screenShake } from '../settings/list';
 import { uiScale } from '../settings/uiScale';
+import { Living } from '../ui/living';
+import { Steel } from '../ui/steel';
 import { LEVEL_TEXT, MODE_TEXT } from './home';
+import { WORD_HTML } from './word';
 
 /**
  * How long the arena is shown, longer for somebody in their first matches, who has more to read, and how long the way
  * down takes. Clicks do not count for a moment at the start.
  */
-const SECONDS = { show: 2, first: 4.5, down: 1.2, deaf: 0.4 };
+const SECONDS = { show: 2.4, first: 4.5, down: 1.2, deaf: 0.4 };
 /** Whoever has finished this many matches knows what to destroy. */
 const FIRST_MATCHES = 3;
 /** The rest of the arena is hidden again after this share of the way down, when it is out of the picture. */
 const HIDE_AT = 0.7;
 /** Offer to start without the models after this many seconds. Simple shapes turn into them later. */
 const OFFER_SKIP_AFTER = 10;
-/** Room for the edge of the arena, in world units, and for the names at its sides, in HUD pixels. */
+/** Room for the edge of the arena, in world units, and how wide what is seen of it is. */
 const EDGE = 7;
-const SIDE = 150;
-const PICTURE = { own: 56, others: 44 };
+const RIM = 3;
+/** What stays free around it, in HUD pixels: for the word above it, below it, and for the players at its sides. */
+const ROOM = { above: 150, below: 24, beside: 250 };
+/**
+ * The plate of a team, in HUD pixels: how high it is, how much of its width each player has, and how high the soldiers on it
+ * are. The player's own is larger. `apart`: how far from the arena they are, and `edge`: at least how far from the edge of
+ * the window, with the steel around them.
+ */
+const PLATE = { own: { high: 184, wide: 170, soldier: 172 }, others: { high: 156, wide: 145, soldier: 146 }, apart: 24, edge: 20 };
+/** Somebody's own picture, beside their name. A name with more letters than this is smaller and may take two lines. */
+const FACE = 30;
+const LONG = 9;
+/** The arena comes this much closer while it shows, most of it in about this many seconds. */
+const NEARER = { by: 0.05, seconds: 1.4 };
+/** The soldiers look to the middle of the arena from this second on. */
+const LOOK_AT = 0.7;
 
 interface Look { x: number; y: number; zoom: number }
 
 const ease = (t: number): number => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
 
 /**
- * The opening of a match: the whole arena from above with everybody's name in their corner, and then the way down to
- * the player's own bunker. It takes the place of a loading screen. Any key or click ends it. A match against the
- * computer waits for it, an online match does not.
+ * The opening of a match: the whole arena from above with everybody beside their corner, and then the way down to the
+ * player's own bunker. It takes the place of a loading screen, and it looks like the end of a match (end.ts), which it is
+ * the other half of. Any key or click ends it. A match against the computer waits for it, an online match does not.
  */
 export class Intro {
   private readonly el = document.createElement('div');
@@ -40,9 +58,13 @@ export class Intro {
   private seconds = 0;
   private hold = 0;
   private skipped = false;
-  private teams: Array<{ el: HTMLElement; x: number; y: number }> = [];
-  private home: Look = { x: 0, y: 0, zoom: 1 };
-  private last: Look = this.home;
+  private teams: Array<{ el: HTMLElement; steel: Steel; wide: number; players: number[]; x: number; y: number }> = [];
+  private readonly living = new Living(() => this.game.view.name === 'three');
+  private from: Look = { x: 0, y: 0, zoom: 1 };
+  private home: Look = this.from;
+  private last: Look = this.from;
+  /** How the window was when the plates were put beside the arena. */
+  private placed = '';
 
   constructor(private readonly game: Game, private readonly hud: HTMLElement) {
     this.el.id = 'intro';
@@ -92,6 +114,9 @@ export class Intro {
   stop(): void {
     this.phase = 'off';
     this.el.hidden = true;
+    this.el.innerHTML = '';
+    this.teams = [];
+    this.living.clear();
     this.hud.classList.remove('opening', 'arriving');
   }
 
@@ -121,38 +146,50 @@ export class Intro {
   private build(): void {
     const { game } = this;
     const w = game.world;
-    const known = this.known;
-    const mode = MODE_TEXT[w.mode][0];
     const against = game.online ? 'Online match' : `${LEVEL_TEXT[game.options.difficulty][0]} opponents`;
-    this.el.innerHTML = `<div class="intro-title"><p>${known ? against : `${mode}, ${against.toLowerCase()}`}</p><h2>${known ? mode : 'Destroy every enemy bunker'}</h2>
-      <i></i><button class="ghost-btn" hidden>Play now with simple graphics</button></div>`;
+    this.el.innerHTML = `${WORD_HTML}<button class="slab words" hidden>Play now with simple graphics</button>`;
+    this.el.querySelector('h1')!.textContent = MODE_TEXT[w.mode][0].toUpperCase();
+    this.el.querySelector('.word-why')!.textContent = this.known ? against : 'Destroy every enemy bunker';
     this.el.querySelector('button')!.addEventListener('click', () => {
       game.skipWait = true;
       this.skipped = true;
     });
+    this.placed = '';
+    this.living.clear();
     this.teams = [...new Set(w.players.map((p) => p.team))].map((team) => {
-      // from top to bottom, like their bunkers
-      const players = w.players.filter((p) => p.team === team).sort((a, b) => w.starts[a.id][1] - w.starts[b.id][1]);
+      // from left to right, like their bunkers
+      const players = w.players.filter((p) => p.team === team).map((p) => p.id).sort((a, b) => w.starts[a][0] - w.starts[b][0]);
+      const middle = (axis: 0 | 1) => players.reduce((sum, p) => sum + w.starts[p][axis], 0) / players.length;
+      const [x, y] = [middle(0), middle(1)];
+      const own = w.allied(players[0], game.human);
+      const size = own ? PLATE.own : PLATE.others;
       const el = document.createElement('div');
-      const own = w.allied(players[0].id, game.human);
-      el.className = `intro-team${own ? ' own' : ''}`;
-      for (const p of players) el.append(this.card(p.id, own));
+      el.className = `intro-team ${x < MAP.size / 2 ? 'left' : 'right'}${own ? ' own' : ''}`;
+      el.innerHTML = '<div class="slab"><i class="within"></i></div>';
+      el.style.setProperty('--high', `${size.high}px`);
       this.el.append(el);
-      const middle = (axis: 0 | 1) => players.reduce((sum, p) => sum + w.starts[p.id][axis], 0) / players.length;
-      return { el, x: middle(0), y: middle(1) };
+      for (const p of players) el.firstElementChild!.append(this.player(p, size.soldier));
+      return { el, steel: new Steel(el, 'left', '.slab', 0), wide: size.wide * players.length, players, x, y };
     });
   }
 
-  private card(player: number, own: boolean): HTMLElement {
+  /** Somebody who plays: their soldier, with the name below. */
+  private player(player: number, size: number): HTMLElement {
     const { game } = this;
     const me = player === game.human;
+    const person = me || (!!game.online && !game.online.sim.isAI(player));
     const el = document.createElement('div');
-    el.className = 'intro-player';
+    el.className = `intro-player${me ? ' me' : ''}`;
     el.style.setProperty('--team', TEAM[player]);
-    el.innerHTML = '<div><b></b><small></small></div>';
-    el.querySelector('b')!.textContent = me ? 'You' : game.hud!.playerName(player);
-    el.querySelector('small')!.textContent = me ? playerName() : own ? 'Your partner' : game.online?.sim.isAI(player) ? 'AI' : '';
-    el.prepend(playerFace(game, player, own ? PICTURE.own : PICTURE.others));
+    el.style.setProperty('--ink', TEAM_INK[player]);
+    el.innerHTML = '<div></div><p><span><b></b><small></small></span></p>';
+    livingSoldier(game, this.living, player, UT.Trooper, player, size, el.querySelector('div')!);
+    const name = el.querySelector('b')!;
+    name.textContent = me ? 'You' : game.hud!.playerName(player);
+    name.classList.toggle('long', name.textContent.length > LONG);
+    el.querySelector('small')!.textContent = me ? playerName() : game.world.allied(player, game.human) ? 'Your partner' : person || !game.online ? '' : 'AI';
+    // a person has chosen a picture. That of a computer player is the soldier, who is there already
+    if (person) el.querySelector('p')!.prepend(playerFace(game, player, FACE));
     return el;
   }
 
@@ -161,40 +198,55 @@ export class Intro {
     if (!this.on) return;
     if (!this.game.paused) this.seconds += dt;
     if (this.showing) {
-      this.look(this.above());
-      this.place();
+      const still = this.above();
+      this.place(still);
+      const far = screenShake.value ? NEARER.by * Math.exp(-this.seconds / NEARER.seconds) : 0;
+      this.look({ ...still, y: MAP.size / 2 + (still.y - MAP.size / 2) / (1 - far), zoom: still.zoom * (1 - far) });
       this.showProgress();
       if (!this.loading && (this.skipped || this.seconds >= this.hold)) this.leave();
     } else this.descend();
+    if (this.seconds > LOOK_AT) for (const { players, x, y } of this.teams) for (const p of players) this.living.order(p, MAP.size / 2 - x, MAP.size / 2 - y);
+    this.living.frame(dt);
+    for (const { steel } of this.teams) steel.frame();
   }
 
-  /** The camera over the middle of the arena, with all of it in view and room for the names beside it. */
+  /** The camera over the arena, with all of it in view and room for the word above it and for the players beside it. */
   private above(): Look {
     const { cam } = this.game;
+    const ui = uiScale();
     const size = MAP.size + 2 * EDGE;
-    return { x: MAP.size / 2, y: MAP.size / 2, zoom: Math.min(cam.h / (size * cam.ky), (cam.w - 2 * SIDE * uiScale()) / size) };
+    const high = cam.h - (ROOM.above + ROOM.below) * ui;
+    const zoom = Math.min(high / (size * cam.ky), (cam.w - 2 * ROOM.beside * ui) / size);
+    return { x: MAP.size / 2, y: MAP.size / 2 - ((ROOM.above - ROOM.below) * ui) / 2 / (zoom * cam.ky), zoom };
   }
 
-  private place(): void {
+  /** Puts the plates beside the corners of the arena, where they are once the camera has come closer. */
+  private place({ y: center, zoom }: Look): void {
     const { cam } = this.game;
     const ui = uiScale();
-    for (const { el, x, y } of this.teams) {
-      const left = x < MAP.size / 2;
-      el.classList.toggle('left', left);
-      const edge = left ? cam.sx(-EDGE) : cam.w - cam.sx(MAP.size + EDGE);
-      el.style[left ? 'right' : 'left'] = `${(cam.w - edge) / ui}px`;
-      el.style[left ? 'left' : 'right'] = '';
-      el.style.top = `${cam.sy(y) / ui}px`;
+    const window = [cam.w, cam.h, ui].join();
+    if (window === this.placed) return;
+    this.placed = window;
+    const beside = (cam.w / 2 - (MAP.size / 2 + EDGE) * zoom) / ui - PLATE.apart;
+    for (const { el, steel, wide, y } of this.teams) {
+      const room = beside - PLATE.edge;
+      el.style.setProperty('--wide', `${Math.floor(Math.min(wide, room))}px`);
+      el.style.setProperty('--beside', `${beside}px`);
+      el.classList.toggle('cramped', room < wide);
+      // beside its bunkers, and no higher or lower than the arena
+      const [top, at, bottom] = [-RIM, y, MAP.size + RIM].map((v) => ((v - center) * zoom * cam.ky + cam.h / 2) / ui);
+      const half = el.offsetHeight / 2;
+      el.style.top = `${Math.max(top + half, Math.min(bottom - half, at)) - half}px`;
+      steel.reset();
     }
   }
 
   private showProgress(): void {
     const { view, skipWait } = this.game;
     const wait = !view.ready && !skipWait;
-    this.el.classList.toggle('loading', wait);
-    if (!wait) return;
-    this.el.querySelector<HTMLElement>('.intro-title i')!.style.transform = `scaleX(${view.progress})`;
-    this.el.querySelector('button')!.hidden = this.seconds < OFFER_SKIP_AFTER;
+    const share = String(wait ? view.progress : 1);
+    if (share !== this.el.style.getPropertyValue('--share')) this.el.style.setProperty('--share', share);
+    this.el.querySelector('button')!.hidden = !wait || this.seconds < OFFER_SKIP_AFTER;
   }
 
   private leave(): void {
@@ -203,9 +255,10 @@ export class Intro {
     const { cam } = this.game;
     this.phase = 'down';
     this.seconds = 0;
+    this.from = { x: cam.x, y: cam.y, zoom: cam.zoom };
     this.game.resetCamera();
     this.home = { x: cam.x, y: cam.y, zoom: cam.zoom };
-    this.look(this.above());
+    this.look(this.from);
     this.el.classList.add('leaving');
     this.hud.classList.replace('opening', 'arriving');
   }
@@ -220,8 +273,7 @@ export class Intro {
       else this.look(this.home);
       return this.stop();
     }
-    const from = this.above();
-    const to = this.home;
+    const { from, home: to } = this;
     const zoom = from.zoom * (to.zoom / from.zoom) ** ease(t);
     // the same spot of the arena stays under the same spot of the window all the way, as when zooming with the wheel
     const left = (1 / zoom - 1 / to.zoom) / (1 / from.zoom - 1 / to.zoom);
