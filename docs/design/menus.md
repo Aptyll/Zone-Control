@@ -90,9 +90,10 @@ The results can show twice in one match: when the player's team is out (`over: f
 
 1. **The finale.** The camera goes to the place where the last bunker falls, and the result stands above it for 3.6 seconds. Before, a card covered that explosion in the moment it happened, which hid the best picture of the match. Any key or click leads on, but not in the first 0.9 seconds: those clicks were meant for the fight.
 2. **The results** frame that place instead of covering it. The word gets smaller and stays above it, and below it a console comes up, in the [steel](../visuals/hud.md#steel) of the match:
-   - **In the middle, higher than the rest,** the kind of soldier that did the most for the player (`mainSoldier`), with their partner's behind it. They breathe and look around, like those in the unit display. At their feet stands what the match has earned: the three best medals, one after the other, a new picture, the way to the next level, and a crate.
+   - **In the middle, higher than the rest,** the kind of soldier that did the most for the player (`mainSoldier`), with their partner's behind it. They breathe and look around, like those in the unit display, and **nothing stands in front of them**. Their pictures end at the elbows, so the front one is always as wide as the plate.
    - **On the left** the player's four numbers and how the armies grew. After a defeat one thing to try next time stands there instead of the graph, in 105 letters or fewer: a loss is the moment when somebody wants to know what to do, not to read.
    - **On the right** everybody in the order they finished, with one score each, like the scores during the match.
+   - **Below all three, in a row of its own, what the match has earned**: the three best medals, one after the other, a new picture, the way to the next level, and the crates that wait. A match that earned nothing has no such row. (Until later on 2026-12-26 all of it stood at the feet of the two soldiers, on top of them, with a level bar of 54 pixels.)
 
 Everything else about the match is one click away under "Match details", with the kills and losses of all players. Until 2026-12-26 the results were a gray drawer on the left with a table of 32 numbers, and the place where it was decided had what was left of the window.
 

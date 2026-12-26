@@ -9,12 +9,12 @@ import type { Replay } from './replay';
 
 /** Sizes in HUD pixels. */
 const LOOK = {
-  /** The bars: one every so many pixels, the gap between two, how high they are without a fight and in the worst one. */
-  bar: { every: 4, gap: 1, low: 3, high: 22 },
+  /** The bars: one every so many pixels, the gap between two, how high they are without a fight and in the worst one, and how thick the light upper end of each. */
+  bar: { every: 4, gap: 1, low: 3, high: 22, cap: 2 },
   /** Below 1, small fights are easier to see next to large ones. */
   curve: 0.6,
-  /** What was played, what a jump skips, and what is still to come. */
-  colors: { past: '#a3adb8', jump: '#707b87', future: '#444d57' },
+  /** What was played, what a jump skips, and what is still to come: the upper end, and the rest below it. All of it bright would be the brightest thing on the screen. */
+  colors: { past: ['#c9d2dc', '#4c5661'], jump: ['#9ba6b2', '#454f59'], future: ['#59636e', '#262c33'] },
   /** The room that a mark needs. */
   mark: 17,
 } as const;
@@ -142,7 +142,7 @@ export class Timeline {
     this.handle.style.left = `${100 * to}%`;
     // whole pixels of the screen, or some bars would look wider than others
     const k = sharpness();
-    const { every, gap, low, high } = LOOK.bar;
+    const { every, gap, low, high, cap } = LOOK.bar;
     const [step, wide] = [Math.round(every * k), Math.round(every * k) - Math.max(1, Math.round(gap * k))];
     const across = Math.round(width * k);
     const bars = Math.floor(across / step);
@@ -158,8 +158,12 @@ export class Timeline {
     const seconds = r.tape.end / SIM_HZ;
     for (let i = 0; i < bars; i++) {
       const tall = Math.round((low + (high - low) * this.fierce((((i + 0.5) * step) / across) * seconds) ** LOOK.curve) * k);
-      g.fillStyle = i < from ? past : i < until ? jump : future;
+      const [light, dark] = i < from ? past : i < until ? jump : future;
+      const end = Math.round(cap * k);
+      g.fillStyle = dark;
       g.fillRect(i * step, canvas.height - tall, wide, tall);
+      g.fillStyle = light;
+      g.fillRect(i * step, canvas.height - tall, wide, end);
     }
   }
 }

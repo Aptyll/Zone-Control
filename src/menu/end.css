@@ -27,7 +27,7 @@
 
 /* the results, on the lower edge of the screen. The steel around their parts is drawn by ui/steel.ts */
 .end-card {
-  --tall: 214px; --raise: 86px; --span: min(1120px, 100cqw - 8px); --pad: 24px;
+  --tall: 214px; --raise: 72px; --span: min(1120px, 100cqw - 8px); --pad: 24px;
   position: absolute; z-index: 1; bottom: 0; left: round(calc((100cqw - var(--span)) / 2), var(--dot)); width: var(--span); box-sizing: border-box; padding: 0 var(--pad) var(--in);
   display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 8fr) minmax(0, 7fr); gap: var(--rim); align-items: end;
   animation: endIn 0.4s var(--ease);
@@ -36,13 +36,13 @@
 .end-card > section { height: var(--tall); font: 600 16px/20px var(--font); color: #c6cfda; }
 .end-card > section:not(.end-middle) { --f1: #1f2429; --f2: #1c2125; --f3: #191d21; --hi: rgba(255, 255, 255, 0.05); --lo: rgba(255, 255, 255, 0.05); padding: 14px 18px 12px; }
 
-/* the player in front, the partner behind them, in the light of a studio */
+/* the player in front, over the whole width because their picture ends at the elbows, and the partner behind their shoulder, in the light of a studio */
 .end-card > .end-middle { height: calc(var(--tall) + var(--raise)); }
 .end-heroes { overflow: hidden; background: linear-gradient(#232a30, #232a3000 40px), radial-gradient(ellipse 62% 66% at 50% 26%, color-mix(in srgb, var(--you) 16%, #58646f), #343c45 54%, #1a1f24); }
-.end-heroes > span { position: absolute; left: 50%; top: 8px; display: grid; translate: -50% 0; }
+.end-heroes > span { --big: 1; position: absolute; left: 50%; top: 12px; display: grid; translate: -50% 0; scale: var(--big); transform-origin: 50% 0; }
 .end-heroes canvas { grid-area: 1 / 1; }
-.end-heroes[data-count='2'] > :last-child { translate: -68% 0; }
-.end-heroes[data-count='2'] > :first-child { translate: -20% 10px; scale: 0.9; filter: brightness(0.74); }
+.end-heroes[data-count='2'] > :last-child { left: 46%; top: 34px; }
+.end-heroes[data-count='2'] > :first-child { left: 82%; top: 6px; scale: calc(0.84 * var(--big)); filter: brightness(0.66); }
 #overlay.lost .end-heroes { filter: saturate(0.4) brightness(0.6); }
 
 /* the match in four numbers, and how the armies grew */
@@ -83,12 +83,15 @@
 .end-teams.single { --row: 38px; }
 .end-teams.single .end-name i { width: 30px; height: 30px; margin-right: 10px; vertical-align: -10px; }
 
-/* at their feet: what the match has earned */
-.end-honors { position: absolute; inset: auto var(--half) var(--half); display: flex; align-items: flex-start; justify-content: center; gap: 2px; padding: 48px 16px 12px; background: linear-gradient(transparent, rgba(13, 16, 19, 0.9) 62%); }
-.end-honors:has(.end-level) { padding-bottom: 54px; }
-.end-honors > div { display: contents; }
-.end-honor { display: grid; justify-items: center; gap: 4px; flex: 0 1 74px; min-width: 0; padding: 0; border: 0; background: none; color: #c6cfda; font: 600 var(--small)/14px var(--font); text-wrap: balance; }
-.end-honor > b { font-weight: 600; }
+/* what the match has earned, in a row of its own: medals, a new picture, and the way to the next level with the crates that wait */
+.end-card > .end-below { --f1: #1f2429; --f2: #1c2125; --f3: #191d21; --hi: rgba(255, 255, 255, 0.05); --lo: rgba(255, 255, 255, 0.05); grid-column: 1 / -1; height: 72px; padding: 0 18px; }
+.end-card > .end-below:not(:has(.end-honor, .end-level)) { display: none; }
+.end-honors { height: 100%; display: flex; align-items: center; justify-content: center; gap: 24px; }
+.end-honors > div { flex: none; display: flex; align-items: center; gap: 18px; }
+.end-honors > div:empty { display: none; }
+.end-honors > div:has(.end-level) { flex: 0 1 480px; min-width: 0; }
+.end-honor { display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; color: #c6cfda; font: 600 16px/18px var(--font); text-align: left; }
+.end-honor > b { max-width: 84px; font-weight: 600; text-wrap: balance; }
 /* what a click does */
 .end-honor > b > small { display: block; font: inherit; color: var(--you-ink); }
 .end-honor:hover > b > small { color: #fff; }
@@ -100,17 +103,17 @@
 .end-honor:nth-child(3) { --late: 0.6s; }
 .end-honor:nth-child(4) { --late: 0.75s; }
 .end-honor.end-picture { --late: 0.9s; }
-.end-honor.more { flex-basis: 30px; height: 52px; align-content: center; font-size: 16px; }
+.end-honor.more { color: #929ca9; }
 @keyframes honorIn { from { scale: 1.7; } }
+.end-picture > b { max-width: none; white-space: nowrap; }
 .end-picture[aria-pressed='true'] { --edge: var(--you); }
-/* the way to the next level, and a crate that waits */
-.end-level { position: absolute; inset: auto 16px 12px; display: flex; align-items: center; gap: 12px; height: 34px; font: 600 16px/1 var(--font); }
-.end-level > b { flex: none; color: #fff; }
-.end-level > i { flex: 1; height: 5px; border-radius: 0; background: #0b0d10; }
-.end-level > i > i { border-radius: 0; }
-.end-level small { flex: none; font: inherit; color: #929ca9; }
-.end-level button.slab { height: 34px; padding: 0 14px 0 10px; animation: fadeIn 0.4s; }
-.end-level button { margin-left: auto; }
+.end-level { flex: 1; display: flex; align-items: center; gap: 20px; font: 600 16px/1 var(--font); }
+.end-level > div { flex: 1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 9px 12px; }
+.end-level b { color: #fff; }
+.end-level small { font: inherit; color: #929ca9; }
+.end-level > div > i { width: 100%; height: 5px; border-radius: 0; background: #0b0d10; }
+.end-level > div > i > i { border-radius: 0; }
+.end-level button.slab { flex: none; height: 40px; padding: 0 16px 0 12px; animation: fadeIn 0.4s; }
 .end-level button[hidden], .end-level b:has(+ [hidden]) { display: none; }
 .end-level button .icon { width: 20px; height: 20px; color: var(--you-ink); }
 
@@ -132,9 +135,10 @@
 @container hud (max-width: 1100px) {
   .end-card { --pad: 12px; }
   .end-card > section:not(.end-middle) { padding: 14px 12px 12px; }
-  .lesson > span:first-child { display: none; }
+  .lesson > span:first-child, .end-level small { display: none; }
 }
 @container hud (max-height: 660px) {
   .end-card { --raise: 44px; }
-  .end-heroes > span { scale: 0.86; transform-origin: 50% 0; }
+  .end-heroes > span { --big: 0.92; }
+  .end-heroes[data-count='2'] > :last-child { left: 50%; }
 }

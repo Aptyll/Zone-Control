@@ -1,6 +1,7 @@
 import './team.css';
 import { TRADE } from '../config';
 import type { Game } from '../game';
+import { underFire } from '../input/groups';
 import { TEAM_HUD } from '../render/palette';
 import { ALT } from '../settings/keys';
 import type { SignalKind } from '../sim/entities';
@@ -16,6 +17,9 @@ const BUTTONS: Array<[kind: SignalKind, sign: string, title: string, text: strin
   ['attack', 'attack', 'Attack here', 'Click this, then an enemy bunker, on the map or the minimap. Your partner attacks it too.'],
   ['defend', 'hold', 'Defend here', 'Click this, then a bunker of your team. Your partner comes to protect it.'],
 ];
+
+/** The news that minerals can be sent comes when nobody of the player's is under fire, or this many seconds on the match clock later. */
+const NEWS_WAITS = 60;
 
 /** What the HUD shows about playing with a partner. Without one, nothing of it is there. */
 export class TeamHud {
@@ -65,8 +69,10 @@ export class TeamHud {
     }
     this.mates.hidden = !!g.scenario; // the tutorial explains one thing at a time
     for (const line of this.lines) line.update(dt);
-    // the original announces this to everybody
-    const trading = g.world.time >= TRADE.opensAt;
+    // the original announces this to everybody. In the middle of a fight nobody has a use for it
+    const { world: w } = g;
+    const fights = () => w.time < TRADE.opensAt + NEWS_WAITS && [...w.units, ...w.structures].some((x) => x.alive && g.mine(x.owner) && underFire(x, w.tick));
+    const trading = w.time >= TRADE.opensAt && (!!this.trading || !fights());
     if (trading && this.trading === false && g.tradePartner >= 0) g.hud?.notice(`You can send minerals to ${g.playerName(g.tradePartner)} now`, 'info', { face: aboutPlayer(g, g.tradePartner), press: MENU });
     this.trading = trading;
     // without anything left to command, the tabs, the resources and the orders go away, and the panel has these buttons
