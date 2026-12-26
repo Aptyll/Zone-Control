@@ -874,6 +874,9 @@ const PARTS = {
     check('and lets it go again', await page.evaluate(() => !document.querySelector('.pressed')), await st());
     await run('a refused upgrade shakes', `${none}; window.game.hud.toggleUpgrades(); window.game.world.players[0].minerals = 0`, () => page.keyboard.press('w'), 'document.querySelector(".cmd.flash-bad")?.dataset.key === "W"');
     await page.evaluate(() => { window.game.world.players[0].minerals = 50000; });
+    // the loading picture did, out of sight, in every match until 2026-12-26
+    const loops = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect.getComputedTiming().endTime === Infinity).map((a) => `${a.animationName} ${a.effect.target.id || a.effect.target.className}`));
+    check('nothing on the page moves without end, seen or unseen: it would cost time on every frame', !loops.length, loops.slice(0, 5));
   },
 };
 
