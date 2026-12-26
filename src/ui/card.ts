@@ -33,6 +33,8 @@ export interface Cell {
   /** What has to be there first, in a word or two. It stands on the button with a lock, in the place of the price. */
   locked?: string;
   tone?: 'danger' | 'on' | 'done';
+  /** What it needs is there now: the note is good news. */
+  ready?: boolean;
   id?: string; // upgrade id
   level?: number;
   run: () => void;
@@ -177,7 +179,7 @@ export class CommandCard {
         },
       },
       {
-        slot: 9, key: 'N', label: 'Nuke', tone: 'danger', picture: 'nuke', note: p.nukes ? 'ready' : p.nukeArm ? `${Math.ceil(p.nukeArm / SIM_HZ)}s` : 'none', wait: this.arming(),
+        slot: 9, key: 'N', label: 'Nuke', tone: 'danger', picture: 'nuke', note: p.nukes ? 'ready' : p.nukeArm ? `${Math.ceil(p.nukeArm / SIM_HZ)}s` : 'none', ready: p.nukes > 0, wait: this.arming(),
         tip: `Then left-click a target. The Builder walks into range and it goes off${NUKE.warning > 0 ? ` after ${NUKE.warning} seconds` : ' at once'}. Kills all soldiers in the middle and hits <b>your own side too</b>. Everyone starts with one; another costs ${NUKE.cost} in the upgrades ({upgrades}, then {buyNuke}).`,
         blocked: p.nukes ? '' : p.nukeArm ? w.buyNukeError(g.focus) : `No nuke. Buy one in the upgrades for ${NUKE.cost}`, ...this.aim({ kind: 'nuke' }),
       },
@@ -292,9 +294,10 @@ export class CommandCard {
 
   private nukeCell(): Cell {
     const g = this.g;
-    const { nukeArm } = g.world.players[g.focus];
+    const { nukeArm, nukes } = g.world.players[g.focus];
     return {
-      slot: 15, key: 'N', bound: cardKey('upgrades', 'N'), label: 'Buy nuke', picture: 'nuke', cost: NUKE.cost, note: nukeArm ? `${Math.ceil(nukeArm / SIM_HZ)}s` : undefined, wait: this.arming(),
+      slot: 15, key: 'N', bound: cardKey('upgrades', 'N'), label: 'Buy nuke', picture: 'nuke', cost: NUKE.cost,
+      note: nukes ? 'ready' : nukeArm ? `${Math.ceil(nukeArm / SIM_HZ)}s` : undefined, ready: nukes > 0, wait: this.arming(),
       tip: `Your Builder calls it ({builder}, then {nuke}). Takes ${NUKE.armTime} seconds to get ready. You can hold one at a time.`,
       blocked: g.world.buyNukeError(g.focus),
       run: () => { if (this.canPay(NUKE.cost)) g.act({ t: 'buyNuke', player: g.focus }); },

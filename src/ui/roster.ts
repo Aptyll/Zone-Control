@@ -1,4 +1,5 @@
 import type { UnitType } from '../config';
+import { teamColors } from '../settings/list';
 import { drawUnitIcon } from './icons';
 
 /** The largest square, up to `max`, that fits `n` times into a box. */
@@ -27,11 +28,12 @@ export function markCanvas(type: UnitType, px: number, color: string): HTMLCanva
  * The two colors of a plate: what is left, and what is gone. The gone part of somebody who is about to fall is dark red, so
  * the whole plate shows. There can be many of them, so they are quieter than a health bar.
  */
-const SQUAD = { healthy: ['#87929e', '#3a424b'], hurt: ['#cfa24b', '#57503a'], falling: ['#cd5e51', '#6b2d28'] } as const;
-/** A healthy building counts for nothing by its plates, so they are quieter. */
-const WALL = { ...SQUAD, healthy: ['#66707b', '#2f363d'] } as const;
+const PLATES = { healthy: ['#6d8e6e', '#303c37'], hurt: ['#cfa24b', '#57503a'], falling: ['#cd5e51', '#6b2d28'] } as const;
+/** With the color-blind friendly colors: green and red plates are nearly the same to many who choose them, and gray and red ones are not. The bars do the same (--fit in style.css). */
+const PALE = ['#87929e', '#3a424b'] as const;
 const [LIGHT, SHADE] = ['rgba(255, 255, 255, 0.35)', 'rgba(0, 0, 0, 0.3)'];
-const state = (health: number) => (health > 0.6 ? 'healthy' : health > 0.3 ? 'hurt' : 'falling');
+const colorsOf = (health: number): readonly [left: string, gone: string] =>
+  health > 0.6 ? (teamColors.value === 'safe' ? PALE : PLATES.healthy) : health > 0.3 ? PLATES.hurt : PLATES.falling;
 
 /** How plates stand, in HUD pixels: how many in a row, how high each is, and the gap below a row. */
 export interface Rows { row: number; high: number; gap: number }
@@ -51,12 +53,12 @@ export const inTens = (largest: number): Rows => ({ ...TENS, row: TENS.row * Mat
  * soldier has health, so the squad falls off like a slope, and how much of it is yellow or red is how many need rest.
  */
 export function drawSquad(canvas: HTMLCanvasElement, healths: number[], rows: Rows, scale: number): void {
-  drawPlates(canvas, healths.map((health) => ({ colors: SQUAD[state(health)], full: health })), rows, scale);
+  drawPlates(canvas, healths.map((health) => ({ colors: colorsOf(health), full: health })), rows, scale);
 }
 
 /** The health of one building in the same plates, a tenth of it in each. It runs out from the right, like the bar above it on the battlefield. */
 export function drawTenths(canvas: HTMLCanvasElement, health: number, scale: number): void {
-  const colors = WALL[state(health)];
+  const colors = colorsOf(health);
   drawPlates(canvas, Array.from({ length: 10 }, (_, i) => ({ colors, full: Math.max(0, Math.min(1, health * 10 - i)) })), { row: 10, high: LINE.high, gap: 0 }, scale, true);
 }
 

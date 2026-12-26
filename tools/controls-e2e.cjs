@@ -283,7 +283,7 @@ const PARTS = {
     await press('c'); const tower = await red(); const text = await bar();
     const share = tower.filter((v, i) => v > none[i] + 40).length / none.length;
     check('a small building does not disappear in the one that is in its way', share > 0.2, share);
-    await press('b'); check('the bar offers Shift for several, but not for turrets', /Shift/.test(text) && /green spot/.test(await bar()) && !/Shift/.test(await bar()), [text, await bar()]);
+    await press('b'); check('the bar offers Shift for several, but not for turrets', /Shift/.test(text) && /where it is green/.test(await bar()) && !/Shift/.test(await bar()), [text, await bar()]);
   },
 
   async groups({ page, press, quick }) {

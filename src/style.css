@@ -27,11 +27,12 @@
   /*
    * What edges and lines hang on. Plain numbers here, because uiScale.ts rounds them for #hud to whole pixels of the screen.
    * --half is half a seam (see .slab), --thin an edge of light, --thick a line that says something, --cut a cut corner and
-   * --rim the steel around a part of the console. An order takes one cell, a tab one unit (--u), and the clock stands on a
-   * ledge above the minimap.
+   * --rim the steel around a part of the console. An order takes one cell (--slim in a narrow window), a tab one unit (--u),
+   * and the clock stands on a ledge above the minimap (--map). The two together are as high as three orders, or the minimap
+   * alone as three small ones.
    */
   --half: 1px; --thin: 1px; --thick: 2px; --cut: 10px; --rim: 5px;
-  --cell: 76px; --unit: 148px; --panel: 128px; --tab: 44px; --ledge: 32px;
+  --cell: 87px; --slim: 76px; --map: 228px; --unit: 148px; --panel: 128px; --tab: 44px; --ledge: 33px;
   --tabs: 4;
   /* one pixel of the screen, and how wide the HUD is: both from uiScale.ts */
   --dot: 1px; --room: 1920px;
@@ -53,10 +54,12 @@
   --drop: 9px 5px 4.5px rgba(0, 0, 0, 0.6);
   --legible-sign: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000) drop-shadow(0 0 5px rgba(0, 0, 0, 0.8));
   --good: #86b85c;
+  /* good health. Green like the rings and the bars on the board, but duller, because there is much of it while nothing is wrong */
+  --fit: #799d79;
   --warn: #d9b04a;
   --bad: #e0604c;
   /* the face of a slab that says trouble */
-  --alarm: #ad2c2c;
+  --alarm: #a32e2d;
   --mineral: #8fc3dc;
   --font: Rajdhani, "Segoe UI", system-ui, sans-serif;
   --display: Orbitron, Rajdhani, system-ui, sans-serif;
@@ -80,8 +83,6 @@ canvas#game { position: fixed; inset: 0; display: block; }
   position: fixed; left: 0; top: 0; width: calc(100% / var(--ui)); height: calc(100% / var(--ui)); transform: scale(var(--ui)); transform-origin: 0 0;
   container: hud / size; pointer-events: none;
   --small: clamp(13px, 12px / var(--ui), 14px);
-  /* the minimap and three rows of orders are equally high. The selection panel and the tabs on it are lower */
-  --map: calc(3 * var(--cell));
   /* the tabs stand on the selection panel, and on the lower edge of the screen while nothing is selected. Where they end */
   --up: var(--panel);
   --shelf: calc(var(--up) + var(--tab));
@@ -91,6 +92,8 @@ canvas#game { position: fixed; inset: 0; display: block; }
   --head: calc(var(--map) + var(--ledge) + var(--rim));
 }
 #hud:has(> #selpanel.hidden) { --up: 0px; }
+#hud.slim > * { --cell: var(--slim); }
+#hud.safe-colors { --fit: #c6cfda; }
 /* laid out at its real size, not scaled as a picture, so that every line is sharp. uiScale.ts says whether the browser can, and how wide and high it is */
 #hud.zooms { transform: none; zoom: var(--ui); }
 #hud > * { pointer-events: auto; }
@@ -114,12 +117,12 @@ canvas#game { position: fixed; inset: 0; display: block; }
   --beside: calc(var(--map) + var(--rim));
   /*
    * Tabs, selection panel and what the console says: the width they share, and their left edge. They stand in the middle of
-   * the screen. Where that leaves less than 60 pixels before the orders they move over a little, and where hardly anything is
+   * the screen. Where that leaves less than 36 pixels before the orders they move over a little, and where hardly anything is
    * left on both sides they stand beside the minimap, set into the same steel.
    */
   --wide: calc(var(--tabs) * var(--u));
   --free: calc(var(--room) - var(--map) - 5 * var(--cell) - 4 * var(--rim) - var(--wide));
-  --gap: calc(var(--free) - max(var(--free) / 2 - var(--cell), min(var(--free) / 2, 60px)));
+  --gap: calc(var(--free) - max(var(--free) / 2 - (5 * var(--cell) - var(--map)) / 2, min(var(--free) / 2, 36px)));
   --place: calc(var(--beside) + clamp(0px, (var(--gap) - 40px) * 999, var(--gap) + var(--rim)));
   --block: var(--place);
 }
@@ -226,9 +229,9 @@ button.slab.main {
 #minimap-wrap { position: absolute; z-index: 1; left: 0; bottom: 0; box-sizing: border-box; width: var(--map); height: var(--map); padding: calc(var(--half) + var(--thin)); line-height: 0; }
 /* a screen, sunk into the steel: its upper edge throws a shadow on it, and there is light on the lower one */
 #minimap-wrap > .within { pointer-events: none; box-shadow: inset 0 3px 9px rgba(0, 0, 0, 0.8), inset 2px 0 6px rgba(0, 0, 0, 0.45), inset calc(-1 * var(--thin)) calc(-1 * var(--thin)) 0 rgba(255, 255, 255, 0.1); }
-/* the clock and the signals stand on the minimap. Alone the clock takes their place, too, so what was just bought is never wider (bought.css) */
-#mapbar { position: absolute; left: 0; bottom: var(--map); display: flex; min-width: 156px; }
-#clockbar { --f1: #0c0f12; --f2: #101417; --f3: #13181c; display: grid; place-items: center; flex: 1 0 84px; height: var(--ledge); }
+/* the clock stands on the minimap and is as wide, and beside it is what goes to the partner (team.css) */
+#mapbar { position: absolute; left: 0; bottom: var(--map); display: flex; width: var(--map); }
+#clockbar { --f1: #0c0f12; --f2: #101417; --f3: #13181c; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: 1; min-width: 0; height: var(--ledge); padding: 0 10px 0 14px; }
 #clockbar::before { box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.6), inset calc(-1 * var(--thin)) calc(-1 * var(--thin)) 0 rgba(255, 255, 255, 0.06); }
 #minimap { width: 100%; height: 100%; }
 
@@ -269,15 +272,15 @@ i.gem { width: 8px; height: 12px; margin: 0 4px 0 0; vertical-align: -1px; }
 #supply { min-width: calc(var(--digits, 2) * 2ch + 0.5ch); text-align: right; }
 /* how many there is room for changes rarely */
 #supply i { font-style: normal; color: #b4bec9; }
-/* full: the bunkers wait */
-#supply.full i { color: inherit; }
+/* full: the bunkers wait until somebody falls */
+#supply.full, #supply.full i { color: var(--warn); }
 
 /* a player is a small bunker roof */
 .dot { width: 11px; height: 11px; display: inline-block; margin-right: 6px; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
 
-/* health, or work in progress. Health has no color until it is time to do something. parts.ts fills it */
+/* health, or work in progress. parts.ts fills it */
 .bar { height: 8px; background: var(--seam); border: 1px solid var(--seam); overflow: hidden; }
-.bar i { display: block; height: 100%; background: #c6cfda; }
+.bar i { display: block; height: 100%; background: var(--fit); }
 .bar[data-level='mid'] i { background: var(--warn); }
 .bar[data-level='low'] i { background: var(--bad); }
 .bar[data-level='work'] i { background: var(--you); }

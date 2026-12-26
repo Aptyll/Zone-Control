@@ -35,8 +35,8 @@ export function describeAt(g: Game, x: number, y: number): Card | null {
   const w = g.world;
   if (x < 0 || y < 0 || x >= MAP.size || y >= MAP.size) return null;
   const u = unitAt(g, x, y, CONTROLS.reach.near, (v) => g.unitDrawn(v.id) && !g.unitSensorOnly(v.id));
-  // no card over the player's own soldiers: the mouse rests there all the time during a fight
-  if (u) return g.mine(u.owner) || u === g.looked ? null : { html: `${head(g, u, UNIT_STATS[u.type].name)}${sumUp(g, u).replace(/\.?$/, '.')}`, of: around(u.x, u.y, u.radius, g.view.unitRise(u.type) / g.cam.ky) };
+  // no card over the player's own soldiers: the mouse rests there all the time during a fight. Over the partner's there is one until it is known
+  if (u) return g.mine(u.owner) || u === g.looked ? null : { id: g.world.allied(u.owner, g.human) ? `partner${u.type}` : undefined, html: `${head(g, u, UNIT_STATS[u.type].name)}${sumUp(g, u).replace(/\.?$/, '.')}`, of: around(u.x, u.y, u.radius, g.view.unitRise(u.type) / g.cam.ky) };
   const s = structureAt(g, x, y);
   if (s) {
     const what = s.type === ST.Bunker ? `Makes ${UNIT_STATS[RING_SPAWN[s.ring]].plural}, because of the tile it stands on.` : STRUCT_STATS[s.type].blurb;
@@ -54,7 +54,8 @@ export function describeAt(g: Game, x: number, y: number): Card | null {
   if (Math.hypot(x - tx, y - ty) > TIPS.symbolRadius) return null;
   const ring = ringAt(x, y);
   const unit = UNIT_STATS[RING_SPAWN[ring]];
-  return { id: `ring${ring}`, html: `${cardHead(RING_NAMES[ring])}A bunker built here makes <b>${unit.plural}</b>. ${unit.blurb}`, of: around(tx, ty, TIPS.symbolRadius / 2) };
+  const what = unit.blurb.replace(/, from bunkers[^.]*/, ''); // the heading says that already
+  return { id: `ring${ring}`, html: `${cardHead(RING_NAMES[ring])}A bunker here makes <b>${unit.plural}</b>.<br>${what}`, of: around(tx, ty, TIPS.symbolRadius / 2) };
 }
 
 /** Shows `describeAt` in the HUD tooltip once the mouse rests on the board, and only while that is still under it. */

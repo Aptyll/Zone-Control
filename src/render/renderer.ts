@@ -614,7 +614,7 @@ export class Renderer {
       }
       // why it cannot stand here, or what a bunker will make. The other buildings speak for themselves
       const ring = ringAt(x, y);
-      const says = err || (type === ST.Bunker ? `${RING_NAMES[ring]}: spawns ${UNIT_STATS[RING_SPAWN[ring]].plural}` : '');
+      const says = err || (type === ST.Bunker ? `${RING_NAMES[ring]}: makes ${UNIT_STATS[RING_SPAWN[ring]].plural}` : '');
       if (says) {
         const look = (STRUCT_STATS[type].look ?? STRUCT_STATS[type].size) / 2;
         const up = (look + FEEDBACK.buildingGap) * game.cam.ky + game.view.roofRise({ type, look });

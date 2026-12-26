@@ -119,7 +119,14 @@ describe('what upgrades add up to', () => {
     const of = (id: string, level: number) => sumOf(lines.find((l) => l.id === id)!, level);
     expect(of('armor', 0)).toBe('0');
     expect(of('armor', 9)).toBe(`+${9 * UPGRADE_EFFECTS.armor}`);
-    expect(of('range', 4)).toBe(`+${((4 * UPGRADE_EFFECTS.range) / U).toFixed(1)}`);
+    expect(of('range', 4)).toBe(`+${((4 * UPGRADE_EFFECTS.range) / U).toFixed(2)}`);
+  });
+
+  it('shows every level', () => {
+    for (const l of lines) {
+      const all = Array.from({ length: UPGRADES.find((d) => d.id === l.id)!.maxLevel + 1 }, (_, level) => sumOf(l, level));
+      expect(new Set(all).size, l.id).toBe(all.length);
+    }
   });
 
   it('knows the last level', () => {

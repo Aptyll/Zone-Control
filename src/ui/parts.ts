@@ -26,7 +26,7 @@ export interface Share {
   level?: string;
 }
 
-/** Fills a `.bar`: pale while all is well, then yellow and red. Work in progress takes the player's color. */
+/** Fills a `.bar`: green while all is well, then yellow and red. Work in progress takes the player's color. */
 function fill(bar: HTMLElement, { share, level = share > 0.995 ? 'full' : share > 0.6 ? 'high' : share > 0.3 ? 'mid' : 'low' }: Share): void {
   (bar.firstElementChild as HTMLElement).style.width = `${100 * Math.max(0, Math.min(1, share))}%`;
   bar.dataset.level = level;

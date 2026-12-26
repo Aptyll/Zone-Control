@@ -1,16 +1,44 @@
 /*
  * The command card (buttons.ts): every order is a key at its fixed place on a small closed board. Guide: docs/visuals/hud.md.
  */
-#cmdcard { position: absolute; right: 0; bottom: 0; display: flex; flex-direction: column-reverse; align-items: flex-end; pointer-events: none !important; }
+#cmdcard {
+  position: absolute; right: 0; bottom: 0; display: flex; flex-direction: column-reverse; align-items: flex-end; pointer-events: none !important;
+  /* on a key, from its upper edge: how large the letters are, how high its picture, and where the name and the price begin. A sign without a price below it is larger */
+  --letters: 16px; --pic: 52px; --name: 49px; --price: 66px; --big: 64px; --alone: 61px;
+}
+#hud.slim > #cmdcard { --letters: 14px; --pic: 46px; --name: 44px; --price: 58px; --big: 56px; --alone: 54px; }
 .cmd-grid { position: relative; display: grid; grid-template-columns: repeat(5, var(--cell)); }
 .cmd-grid > * { height: var(--cell); }
-.cmd-extras { position: relative; display: grid; grid-template: var(--cell) / repeat(5, var(--cell)); }
+/*
+ * The empty places are one dark plate, with a fine groove where one ends and the next one begins. The keys and the steel around
+ * it stand higher and throw a shadow on it, from above and from the left.
+ */
+.cmd-grid > i.vacant {
+  --above: 1; --beside: 1;
+  background:
+    linear-gradient(rgb(0 0 0 / calc(0.6 * var(--above))), transparent 9px), linear-gradient(90deg, rgb(0 0 0 / calc(0.4 * var(--beside))), transparent 7px),
+    linear-gradient(rgb(0 0 0 / calc(0.45 * (1 - var(--above)))) var(--thin), rgb(255 255 255 / calc(0.035 * (1 - var(--above)))) 0 calc(2 * var(--thin)), transparent 0),
+    linear-gradient(90deg, rgb(0 0 0 / calc(0.45 * (1 - var(--beside)))) var(--thin), rgb(255 255 255 / calc(0.035 * (1 - var(--beside)))) 0 calc(2 * var(--thin)), transparent 0), #11151a;
+  box-shadow: 0 calc(-1 * var(--half) * var(--above)) var(--seam), calc(-1 * var(--half) * var(--beside)) 0 var(--seam);
+}
+.cmd-grid > i.vacant::before { content: none; }
+.cmd-grid > i.vacant[data-more~='above'] { --above: 0; }
+.cmd-grid > i.vacant[data-more~='beside'] { --beside: 0; }
+/* what only the upgrades have stands above them on a ledge as high as the one with the clock, everything in one line. One alone takes all of it */
+.cmd-extras { display: grid; grid-template: var(--ledge) / repeat(5, var(--cell)); }
 .cmd-extras:not(:has(.cmd:not(.hidden))) { display: none; }
+.cmd-extras:has(> .hidden) > .cmd { grid-column: 1 / -1 !important; }
+.cmd-extras > .cmd { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 0 6px 0 18px; }
+.cmd-extras > .cmd > kbd { top: calc(50% - 8px); }
+.cmd-extras > .cmd > :is(.cmd-face, .cmd-name, em) { position: relative; inset: auto; line-height: 1; }
+.cmd-extras > .cmd > .cmd-face { flex: none; width: 34px; height: calc(100% - 2 * var(--half)); mask: none; }
+.cmd-extras .sign { top: 50%; translate: 0 -50%; }
 
 /* a question between its two answers */
 .cmd-ask.slab { grid-area: 3 / 2 / auto / span 3; display: grid; place-items: center; color: #fff; font-size: 20px; }
 
-.cmd { min-width: 0; pointer-events: auto; font: 600 var(--small)/14px var(--font); white-space: nowrap; }
+.cmd { min-width: 0; pointer-events: auto; font: 600 var(--letters)/1 var(--font); white-space: nowrap; }
+.cmd.slab > kbd { font-size: var(--letters); }
 /*
  * The sign leads: it is large, and its key, name and price are small around it. Can I do it now? The key says it itself. One
  * in full light with bright words can be pressed. One in half light only costs too much, and a light runs around it as soon
@@ -18,12 +46,13 @@
  */
 .cmd.slab { color: #7b8590; }
 .cmd.slab.able { color: #eef2f6; }
+.cmd:where(.able) { --f1: #3b4650; --f2: #303a43; --f3: #283139; --hi: rgba(255, 255, 255, 0.22); --over1: #47535f; --over2: #3a4650; --over3: #323c45; }
 .cmd:where(:not(.able)) { --f1: #14171b; --f2: #121518; --f3: #101316; --hi: rgba(255, 255, 255, 0.035); --lo: rgba(0, 0, 0, 0.25); --deep: var(--thin); --over1: #1c2024; --over2: #191c20; --over3: #16191c; }
-.cmd:where(.poor) { --f1: #272e34; --f2: #22282d; --f3: #1d2227; --hi: rgba(255, 255, 255, 0.12); --lo: rgba(0, 0, 0, 0.38); --deep: var(--thick); --over1: #2f373e; --over2: #293037; --over3: #242a30; }
-.cmd-face { position: absolute; left: var(--half); right: var(--half); top: var(--half); height: 46px; overflow: hidden; }
+.cmd:where(.poor, .waiting) { --f1: #20262b; --f2: #1d2227; --f3: #1a1e22; --hi: rgba(255, 255, 255, 0.08); --over1: #2a3137; --over2: #252b31; --over3: #20262b; }
+.cmd-face { position: absolute; left: var(--half); right: var(--half); top: var(--half); height: var(--pic); overflow: hidden; }
 .cmd:not(.able) .cmd-face { filter: grayscale(1); opacity: 0.27; }
 /* a picture needs more light than a sign to be recognized in gray. Not with contrast(), which also lights up what is transparent in Safari's engine */
-.cmd.blocked .cmd-face:not(:has(.sign)) { filter: grayscale(1) brightness(1.5); opacity: 0.38; }
+.cmd.blocked:not(.waiting) .cmd-face:not(:has(.sign)) { filter: grayscale(1) brightness(1.5); opacity: 0.38; }
 .cmd-face > * { position: absolute; left: 50%; translate: -50% 0; }
 /* forged steel (steelSigns.ts), with its shadow. Moved by the layout and not by `translate`, so it lies on whole pixels of the screen */
 .cmd-face .sign { inset: -2px 0 auto; margin: 0 auto; translate: none; }
@@ -36,30 +65,33 @@
 /* and as small as it is here it needs more light than in the unit display */
 .cmd-face > canvas:not(.sign) { filter: brightness(1.2); }
 
-.cmd kbd .icon { width: 17px; height: 17px; margin: -1px 0 0 -3px; }
-.cmd u { position: absolute; right: 7px; top: 5px; display: flex; align-items: center; gap: 2px; text-decoration: none; font: 700 var(--small)/15px var(--font); }
+/* the mouse, with its right button lit */
+.cmd kbd .icon { width: 21px; height: 21px; margin: -1px 0 0 -4px; }
+.cmd kbd .icon .d { opacity: 0.38; }
+.cmd u { position: absolute; right: 7px; top: 5px; display: flex; align-items: center; gap: 2px; text-decoration: none; font: 700 var(--letters)/15px var(--font); }
 /* what it has reached so far. In the player's color, so nobody takes it for a second key */
 .cmd.able u { color: var(--you-ink); }
 .cmd u .icon { width: 12px; height: 12px; }
-.cmd-name { position: absolute; left: 0; right: 0; top: 44px; text-align: center; }
-.cmd em { position: absolute; left: 0; right: 0; top: 58px; display: flex; align-items: center; justify-content: center; font-style: normal; line-height: 12px; font-variant-numeric: tabular-nums; }
+.cmd-name { position: absolute; left: 0; right: 0; top: var(--name); text-align: center; }
+.cmd em { position: absolute; left: 0; right: 0; top: var(--price); display: flex; align-items: center; justify-content: center; font-style: normal; line-height: 0.92; font-variant-numeric: tabular-nums; }
 .cmd.able > :is(em, kbd:not(.next)) { color: #dbe2ea; }
 .cmd:not(.able) .gem { filter: grayscale(1); opacity: 0.5; }
 .cmd:not(.able) kbd:not(.next) { color: inherit; }
-.cmd.poor { color: #aab4bf; }
-.cmd.poor > :is(em, kbd:not(.next)) { color: #8f99a5; }
-.cmd.poor .cmd-face { filter: none; opacity: 0.6; }
-.cmd.poor .gem { filter: none; opacity: 0.75; }
+.cmd:is(.poor, .waiting) { color: #9aa5b0; }
+.cmd.poor > em, .cmd:is(.poor, .waiting) > kbd:not(.next) { color: #87929e; }
+.cmd.poor .cmd-face { filter: none; opacity: 0.5; }
+.cmd.poor .gem { filter: none; opacity: 0.7; }
 .cmd.done { --f1: #14171a; --f2: #14171a; --f3: #14171a; --hi: transparent; --lo: transparent; color: #aeb8c2; }
 .cmd.done .cmd-face { filter: none; opacity: 0.8; }
+.cmd.slab.ready > em { color: var(--good); }
 .cmd em:empty { display: none; }
 /* something else has to be there first */
 .cmd em .icon { width: 11px; height: 11px; margin: 0 2px 0 -2px; }
 .cmd.done em .icon { width: 14px; height: 14px; margin: 0; color: var(--good); }
 
 /* no order of this row has a price: the sign is larger, and both stand in the middle */
-.cmd.alone > .cmd-face { top: 5px; height: 56px; }
-.cmd.alone > .cmd-name { top: 54px; }
+.cmd.alone > .cmd-face { top: 5px; height: var(--big); }
+.cmd.alone > .cmd-name { top: var(--alone); }
 
 /* other orders: they are there at once and settle in a moment */
 #cmdcard[data-turn='a'] .cmd-face > * { animation: turnA 0.12s ease-out; }
@@ -71,10 +103,11 @@
 .cmd.can-now:not(.aiming)::after { --ring: conic-gradient(from var(--run), #0000 60%, #dfe6ee 94%, #0000); animation: canNow 0.7s ease-in-out both; }
 @property --run { syntax: '<angle>'; inherits: true; initial-value: 0deg; }
 @keyframes canNow { from { --run: -80deg; } 75% { opacity: 1; } to { --run: 280deg; opacity: 0; } }
-/* a countdown runs off clockwise */
-.cmd-wait { position: absolute; inset: var(--half); background: conic-gradient(rgba(5, 6, 9, 0.72) var(--left, 0turn), transparent 0); transform: scaleX(-1); }
+/* a countdown runs off clockwise, and on a button of one line to the right */
+.cmd-wait { position: absolute; inset: var(--half); background: conic-gradient(rgba(5, 6, 9, 0.72) calc(var(--left, 0) * 1turn), transparent 0); transform: scaleX(-1); }
+.cmd-extras .cmd-wait { background: linear-gradient(90deg, rgba(5, 6, 9, 0.72) calc(var(--left, 0) * 100%), transparent 0); }
 .cmd.waiting .cmd-face { filter: none; opacity: 0.8; }
-.cmd.waiting em { color: #fff; }
+.cmd.waiting > em { color: #fff; }
 
 .cmd.auto u .icon { color: var(--you-ink); }
 /* its order waits for a left-click on the target */
@@ -90,7 +123,7 @@
 .cmd:is(:active, .pressed) > :not(.cmd-wait) { translate: 0 1px; transition-duration: 0s; }
 
 /* two armies after a partner left: whose upgrades */
-.whose { grid-area: 1 / 1 / auto / span 3; align-self: end; justify-self: start; display: flex; pointer-events: auto; }
+.whose { align-self: flex-start; display: flex; pointer-events: auto; }
 .whose > .words { height: var(--ledge); gap: 6px; padding: 0 14px 0 11px; color: #aeb8c2; font-size: var(--small); }
 .whose > .on { color: #fff; }
 .whose i { width: 10px; height: 10px; background: var(--you); clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }

@@ -126,7 +126,7 @@ export const TIP_LIST: TipDef[] = [
   {
     id: 'attacked', about: { show: 'bunker' }, label: 'Your base is under attack', urgent: true, trouble: () => true, seconds: 12,
     ready: (c) => c.just('attacked') && c.w.structures.some((s) => s.alive && s.owner === c.me && underFire(s, c.w.tick)), done: (c) => c.just('attack'),
-    text: () => 'Press {bunkers} twice to look there, then {army}, {attack} and <b>click</b> them.',
+    text: () => 'Press {bunkers} twice to see it. Then {army}, {attack} and <b>click</b> the attackers.',
   },
   {
     id: 'focus', about: { sign: 'attack' }, urgent: true, seconds: 14,

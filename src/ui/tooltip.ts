@@ -107,16 +107,32 @@ export class Tooltip {
 
   private place(html: string, spot: (w: number, h: number) => [x: number, y: number], width = 0): void {
     const { box } = this;
-    box.firstElementChild!.innerHTML = html;
+    const plate = box.firstElementChild as HTMLElement;
+    plate.innerHTML = html;
     box.classList.remove('hidden');
     // measured at the left edge, where nothing squeezes it
     box.style.left = '0';
     box.style.width = box.style.maxWidth = width ? `${width}px` : '';
     const k = uiScale();
+    if (!width) box.style.width = `${Math.ceil(written(plate) / k)}px`;
     const w = box.offsetWidth;
     const h = box.offsetHeight;
     const [x, y] = spot(w, h);
     box.style.left = `${Math.max(GAP, Math.min(window.innerWidth / k - w - GAP, x))}px`;
     box.style.top = `${Math.max(GAP, Math.min(window.innerHeight / k - h - GAP, y))}px`;
   }
+}
+
+/** How wide a plate has to be for its words, in pixels of the screen. A text that wraps makes it as wide as it may be, and then its lines end before that. */
+function written(plate: HTMLElement): number {
+  const { left } = plate.getBoundingClientRect();
+  const { paddingRight } = getComputedStyle(plate);
+  const range = document.createRange();
+  const ends = [...plate.querySelectorAll('kbd, .icon, .gem')].map((e) => e.getBoundingClientRect().right);
+  const words = document.createTreeWalker(plate, NodeFilter.SHOW_TEXT);
+  while (words.nextNode()) {
+    range.selectNodeContents(words.currentNode);
+    ends.push(range.getBoundingClientRect().right);
+  }
+  return Math.max(...ends) - left + parseFloat(paddingRight) * uiScale();
 }
