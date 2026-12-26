@@ -135,6 +135,37 @@ describe('tutorial step triggers', () => {
     expect(slow.d.phase).toBe('success');
   });
 
+  it('the first enemies come into sight and wait there until the player has given the order to attack', () => {
+    const r = rig();
+    const { w, d } = r;
+    r.host.army = true;
+    while (d.step?.id !== 'attack') d.skip();
+    const gap = () => { const [a, b] = [centroid(w, 0)!, centroid(w, ENEMY)!]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    w.issue({ t: 'move', player: 0, units: army(w), x: TUTORIAL.moveSpot[0], y: TUTORIAL.moveSpot[1], attack: false });
+    run(r, 8);
+    const mine = army(w).length;
+    run(r, 20);
+    expect(d.phase).toBe('active');
+    expect(army(w, ENEMY).length).toBe(TUTORIAL.squadSize);
+    expect(army(w).length).toBeGreaterThanOrEqual(mine);
+    expect(army(w, ENEMY).every((id) => w.fog.isVisible(0, w.units[id].x, w.units[id].y))).toBe(true);
+    const before = gap();
+    d.onAction('attack');
+    run(r, TUTORIAL.successPause + 1);
+    expect(d.step?.id).toBe('fight');
+    expect(gap()).toBeLessThan(before - 3);
+  });
+
+  it('whoever skips the first fight does not meet those enemies later', () => {
+    const r = rig();
+    const skipTo = (id: string) => { while (r.d.step?.id !== id) r.d.skip(); };
+    skipTo('attack');
+    run(r, 1);
+    expect(army(r.w, ENEMY).length).toBe(TUTORIAL.squadSize);
+    skipTo('look');
+    expect(army(r.w, ENEMY).length).toBe(0);
+  });
+
   it('the camera lesson needs a real camera move, and the crystal in view', () => {
     const r = rig();
     while (r.d.step?.id !== 'look') r.d.skip();
@@ -563,5 +594,22 @@ describe('the camera of a lesson', () => {
     Object.assign(cam, frame(cam, bunker, null));
     cam.y -= 2;
     expect(frame(cam, bunker, null)).toBeNull();
+  });
+
+  it('comes back as close as it should be after a lesson that needed more room, and shows the army, too', () => {
+    const cam = at(1920, 1080);
+    const { zoom } = cam;
+    const far = { x: x - 40, y: y + 45 };
+    Object.assign(cam, frame(cam, bunker, far, zoom));
+    expect(cam.zoom).toBeLessThan(zoom * 0.9);
+    const near = { x: x - 12, y: y + 10 };
+    Object.assign(cam, frame(cam, bunker, near, zoom));
+    expect(cam.zoom).toBe(zoom);
+    for (const spot of [bunker, near]) {
+      expect(cam.sx(spot.x)).toBeGreaterThan(SAFE.left);
+      expect(cam.sy(spot.y)).toBeGreaterThan(SAFE.top);
+      expect(cam.sy(spot.y)).toBeLessThan(cam.h - SAFE.bottom);
+    }
+    expect(frame(cam, bunker, near, zoom)).toBeNull();
   });
 });

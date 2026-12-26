@@ -23,8 +23,8 @@
 .cmd-face > * { position: absolute; left: 50%; translate: -50% 0; }
 /* forged steel (steelSigns.ts), with its shadow. Moved by the layout and not by `translate`, so it lies on whole pixels of the screen */
 .cmd-face .sign { inset: -2px 0 auto; margin: 0 auto; translate: none; }
-/* a key that a tip asks for is a light tile, so a wide sign makes room for it */
-.cmd:has(> .next) .sign { left: 14px; }
+/* a key that a tip asks for is a light tile, so the wide signs of the upgrades make room for it */
+.cmd[data-up]:has(> .next) .sign { left: 10px; }
 /* a soldier's shoulders run out into the key */
 .cmd-face .bust { mask: linear-gradient(#000 60%, transparent 80%) intersect, linear-gradient(90deg, transparent 2%, #000 24%, #000 76%, transparent 98%); }
 /* a picture reaches into the corner of the key, so it makes room for the letter there */

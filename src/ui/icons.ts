@@ -16,6 +16,8 @@ const HELMET = ['M12 1.93L8.72 2.72 6.63 4.81 5.97 7.96 5.97 12.67 8.33 14.77 12
 const CHEST = ['M12 16.34L7.55 16.34 3.35 17.65 2.04 22.1 12 22.1z', 'M12 16.34L16.45 16.34 20.65 17.65 21.96 22.1 12 22.1z'] as const;
 /** One more, at the upper right. */
 const PLUS = '<path d="M17.6 1.7L20.4 1.7 20.4 4.6 23.3 4.6 23.3 7.4 20.4 7.4 20.4 10.3 17.6 10.3 17.6 7.4 14.7 7.4 14.7 4.6 17.6 4.6z"/>';
+/** A mouse with its right button lit. */
+const MOUSE = '<path class="d" d="M11 1.8v7.7H4.8V8a6.2 6.2 0 0 1 6.2-6.2zM4.8 11h14.4v5a6.2 6.2 0 0 1-6.2 6.2h-2A6.2 6.2 0 0 1 4.8 16z"/><path d="M13 1.8A6.2 6.2 0 0 1 19.2 8v1.5H13z"/>';
 /** The edge of a bunker's roof seen from above. */
 const ROOF = ['M2 7.86L7.86 2 9.35 5.6 5.6 9.35zM7.86 2L16.14 2 14.65 5.6 9.35 5.6zM2 16.14L2 7.86 5.6 9.35 5.6 14.65z', 'M16.14 2L22 7.86 18.4 9.35 14.65 5.6zM22 7.86L22 16.14 18.4 14.65 18.4 9.35zM22 16.14L16.14 22 14.65 18.4 18.4 14.65zM16.14 22L7.86 22 9.35 18.4 14.65 18.4zM7.86 22L2 16.14 5.6 14.65 9.35 18.4z'] as const;
 /** Signs that are part of others. The builder's is a hard hat over a visor. */
@@ -79,8 +81,8 @@ const ICONS = {
   nitro: cut('M12.8 1.2L12 6 9.8 10 7.8 7.6 5 12.4 5 16.6 8.2 21 12 22.5 12 16.5 13 12z', 'M12.8 1.2L16 7.8 19 11.8 19 16.6 15.8 21 12 22.5 12 16.5 13 12z'),
   slow: cut('M4.5 1.8h15v2.8h-15zM4.5 19.4h15v2.8h-15zM12 12L17 18.2 7 18.2z', 'M7 5.8L17 5.8 12 12z'),
   splash: cut('M12 9.2L14.8 12 12 14.8 9.2 12z', 'M16.47 1.2L22.8 7.53 20.7 8.4 15.6 3.3zM22.8 16.47L16.47 22.8 15.6 20.7 20.7 15.6zM7.53 22.8L1.2 16.47 3.3 15.6 8.4 20.7zM1.2 7.53L7.53 1.2 8.4 3.3 3.3 8.4z') + part(0.62, 4.56, 4.56, cut(...ROOF)),
-  // a mouse with its right button lit
-  rightClick: '<path class="d" d="M11 1.8v7.7H4.8V8a6.2 6.2 0 0 1 6.2-6.2zM4.8 11h14.4v5a6.2 6.2 0 0 1-6.2 6.2h-2A6.2 6.2 0 0 1 4.8 16z"/><path d="M13 1.8A6.2 6.2 0 0 1 19.2 8v1.5H13z"/>',
+  leftClick: `<g transform="matrix(-1 0 0 1 24 0)">${MOUSE}</g>`,
+  rightClick: MOUSE,
   // a crate of the collection, with its sign on the front
   crate: cut('M6 3.5h12l3.5 4.7h-19z', 'M3 9.8h18v11.7H3zM12 11.6L8 15.6l4 4 4-4z'),
   // small signs in the corner of an order

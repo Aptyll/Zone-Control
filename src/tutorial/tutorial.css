@@ -61,29 +61,21 @@ body.tut-active #scoreboard { display: none; }
 .tut-link { padding: 2px 0; border: 0; background: none; color: #929ca9; font: 600 var(--small)/20px var(--font); white-space: nowrap; }
 .tut-link:hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
 
-/* keys and mouse buttons in the words of a lesson */
+/* the keys in the words of a lesson. A button of the mouse is one of them */
 .tut-key { min-width: 26px; margin-right: 4px; padding: 0 7px; font: 700 16px/24px var(--font); vertical-align: 1px; }
+.tut-key .icon { display: inline-block; width: 20px; height: 20px; margin: 0 -3px; vertical-align: -5px; }
 .tut-text .tut-key { margin-right: 0; line-height: 23px; }
 .tut-card [data-action]:not(.next):hover { background: var(--key-hover); }
 .tut-task.done .tut-key { color: transparent; background: none; border-color: #333c45; position: relative; }
 .tut-task.done .tut-key::after { content: ''; position: absolute; inset: 0; margin: auto; width: 13px; height: 10px; background: var(--good); clip-path: polygon(0 50%, 16% 32%, 38% 58%, 84% 0, 100% 18%, 38% 100%); }
-.tut-mouse { display: inline-block; margin-right: 4px; vertical-align: -5px; }
-.tut-mouse svg { display: block; width: 17px; height: 24px; overflow: visible; }
-.tut-mouse svg :is(rect, path:not(.hot)) { fill: none; stroke: #a7b2be; stroke-width: 1.6; }
-.tut-mouse svg .hot { fill: #a7b2be; }
-.tut-task.next .tut-mouse svg :is(rect, path:not(.hot)) { stroke: #dee6f0; }
-.tut-task.next .tut-mouse svg .hot { fill: #fff; animation: tutHot 0.8s ease-in-out infinite alternate; }
-@keyframes tutHot { to { fill: #5a6570; } }
 
-/* what a lesson points at on the console: a pale line around it that breathes, and its key is lit */
-.slab.tut-glow { --ring: #dee6f0; }
-.slab.tut-glow::after { --w: 3px; animation: tutRing 0.9s ease-in-out infinite alternate; }
-@keyframes tutRing { to { opacity: 0.25; } }
+/* what a lesson points at on the console is lit as a whole: its key, a line around it, and light that comes and goes on its face */
+#hud .slab.tut-glow { --ring: #dee6f0; --mood: #dee6f0; --wash: linear-gradient(color-mix(in srgb, #dee6f0 var(--lit), transparent) 0 0); animation: tutLit 0.9s ease-in-out infinite alternate; }
+@keyframes tutLit { from { --lit: 0%; } to { --lit: 24%; } }
 .tut-glow:not(.slab) { animation: tipGlow 1s ease-in-out infinite alternate; }
 
 /* The last card. It stands where a match has its results, and most of it is styled there (menu/end.css). */
 .tut-recap { --row: 26px; }
-.tut-recap .icon { display: inline-block; width: 19px; height: 19px; margin-right: 9px; vertical-align: -4px; color: #a7b2be; }
+.tut-recap td > .icon { display: inline-block; width: 19px; height: 19px; margin-right: 9px; vertical-align: -4px; color: #a7b2be; }
 .tut-recap .tut-key { box-sizing: border-box; min-width: 28px; margin: 0 0 0 4px; padding: 0 4px; line-height: 20px; text-align: center; }
-.tut-recap .tut-mouse { width: 28px; margin: 0 0 0 4px; text-align: center; }
-.tut-recap .tut-mouse svg { width: 15px; height: 21px; margin: auto; }
+.tut-recap .tut-key .icon { width: 18px; height: 18px; vertical-align: -4px; }

@@ -10,7 +10,7 @@ import { drawFace } from '../ui/news';
 import { TutorialDirector, type Anchor, type TutorialHost } from './director';
 import { markTutorialDone } from './done';
 import { circles, drawAnchors, squares } from './draw';
-import { frame, inView } from './frame';
+import { LOOK, frame, inView, type Spot } from './frame';
 import { centroid, countCombat, setupTutorialWorld } from './setup';
 import { TutorialUi, lastCard } from './ui';
 
@@ -32,7 +32,10 @@ export class TutorialScenario implements Scenario {
   private time = 0;
   private completed = false;
   private focusKey = '';
-  private pan: { x: number; y: number; zoom: number; left: number } | null = null;
+  /** The camera's way to what a lesson is about, and how much of it is done. */
+  private glide: { from: Spot & { zoom: number }; to: Spot & { zoom: number }; done: number } | null = null;
+  /** How close it went last, times what a match starts with. */
+  private closeness = 1;
 
   constructor(private game: Game) {}
 
@@ -115,7 +118,7 @@ export class TutorialScenario implements Scenario {
 
   /**
    * New players do not know how to scroll yet, so when a step starts (or its marker appears) somewhere off screen,
-   * glide the camera there. The player can still move it freely afterwards.
+   * the camera glides there. The player can still move it freely afterwards, and keeps a zoom of their own.
    */
   private updateCamera(dt: number): void {
     const d = this.director!;
@@ -124,18 +127,23 @@ export class TutorialScenario implements Scenario {
     const key = `${d.index}:${target ? 1 : 0}`;
     if (key !== this.focusKey) {
       this.focusKey = key;
-      const to = target && frame(cam, target, centroid(this.game.world, this.game.human));
-      if (to) this.pan = { ...to, left: 0.9 };
+      const { close = 1, along = () => centroid(this.game.world, this.game.human) } = d.step?.camera ?? {};
+      const theirs = !this.glide && Math.abs(cam.zoom / cam.startZoom / this.closeness - 1) > LOOK.near;
+      const to = target && frame(cam, target, along(d.ctx), theirs ? cam.zoom : cam.startZoom * close);
+      if (to) this.glide = { from: { x: cam.x, y: cam.y, zoom: cam.zoom }, to, done: 0 };
     }
-    if (this.pan && dt > 0) {
-      const k = Math.min(1, dt * 5);
-      cam.zoom += (this.pan.zoom - cam.zoom) * k;
-      cam.x += (this.pan.x - cam.x) * k;
-      cam.y += (this.pan.y - cam.y) * k;
-      cam.clamp();
-      this.pan.left -= dt;
-      if (this.pan.left <= 0) this.pan = null;
-    }
+    if (!this.glide || !dt) return;
+    const { from, to } = this.glide;
+    const done = Math.min(1, this.glide.done + dt / LOOK.glide);
+    this.glide.done = done;
+    const k = done * done * (3 - 2 * done);
+    cam.zoom = from.zoom * (to.zoom / from.zoom) ** k;
+    cam.x = from.x + (to.x - from.x) * k;
+    cam.y = from.y + (to.y - from.y) * k;
+    cam.clamp();
+    if (done < 1) return;
+    this.glide = null;
+    this.closeness = cam.zoom / cam.startZoom;
   }
 
   /** What the current lesson points at. */

@@ -1,4 +1,4 @@
-import { MAP, NUKE, ST, TUTORIAL, UT } from '../config';
+import { MAP, NUKE, ST, TUTORIAL, UNIT_STATS, UT } from '../config';
 import { Order, type Structure } from '../sim/entities';
 import type { World } from '../sim/world';
 
@@ -118,17 +118,32 @@ export function topUpMinerals(w: World, player: number, amount: number): number 
   return add;
 }
 
-/** Spawns the enemy squad and sends it, attack-moving, at the human army (or base). */
+/**
+ * The first enemies come out of the dark and stop where an army in the green circle can just see them: too far away to
+ * shoot, so there is time to read what to do.
+ */
 export function spawnSquad(w: World, tw: TutorialWorld): void {
   const [sx, sy] = TUTORIAL.squadSpawn;
-  const ids: number[] = [];
-  for (let i = 0; i < TUTORIAL.squadSize; i++) {
-    const u = w.spawnUnit(ENEMY, UT.Trooper, sx + (i % 3) * 1.3, sy + Math.floor(i / 3) * 1.3);
-    if (u) ids.push(u.id);
-  }
-  const target = centroid(w, tw.human) ?? w.structById(tw.homeBunker)!;
-  w.issue({ t: 'move', player: ENEMY, units: ids, x: target.x, y: target.y, attack: true });
+  for (let i = 0; i < TUTORIAL.squadSize; i++) w.spawnUnit(ENEMY, UT.Trooper, sx + (i % 3) * 1.3, sy + Math.floor(i / 3) * 1.3);
+  const [mx, my] = TUTORIAL.moveSpot;
+  const part = UNIT_STATS[UT.Trooper].sight / Math.hypot(sx - mx, sy - my);
+  const [x, y] = [mx + (sx - mx) * part, my + (sy - my) * part];
+  w.issue({ t: 'move', player: ENEMY, units: enemies(w).map((u) => u.id), x, y, attack: false });
+  w.fog.reveals.push({ player: tw.human, x, y, radius: 10 });
 }
+
+/** Once the player has given the order to attack they come closer, shooting at everything on the way to the player's army (or base). */
+export function sendSquad(w: World, tw: TutorialWorld): void {
+  const { x, y } = centroid(w, tw.human) ?? w.structById(tw.homeBunker)!;
+  w.issue({ t: 'move', player: ENEMY, units: enemies(w).map((u) => u.id), x, y, attack: true });
+}
+
+/** Whoever skips the fight has won it: nobody runs into the Builder later. */
+export function endSquad(w: World): void {
+  for (const u of enemies(w)) w.killUnit(u, -1);
+}
+
+const enemies = (w: World) => w.units.filter((u) => u.alive && u.owner === ENEMY && u.type !== UT.Builder);
 
 export function spawnDefenders(w: World, tw: TutorialWorld): void {
   const b = w.structById(tw.enemyBunker);
