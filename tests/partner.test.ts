@@ -397,6 +397,17 @@ describe('signals on screen', () => {
     expect(m.say(1, 'busy', 0)).toBe('I have to defend first'); // nothing left to put it on: a notice says it
   });
 
+  it('tell what somebody just answered, for the line about them, until its words are gone', () => {
+    const m = new SignalMarks();
+    m.add(at(0, 'retreat', 50, 50), 0);
+    expect(m.said(1)).toBeNull();
+    m.say(1, 'gathering', 0);
+    expect([m.said(1), m.said(0)]).toEqual(['I need more soldiers first', null]);
+    m.update(m.list[0].words);
+    expect(m.said(1)).toBeNull();
+    expect(m.list.length).toBe(1); // the badge stands a little longer
+  });
+
   it('say it in words until those were read, and again when somebody answers', () => {
     const m = new SignalMarks();
     const says = () => m.list.map((s) => s.words > s.age);

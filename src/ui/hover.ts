@@ -1,4 +1,4 @@
-import { CONTROLS, CRYSTALS, MAP, NUKE, RING_NAMES, RING_SPAWN, ST, STRUCT_STATS, TILE, TIPS, UNIT_STATS, WATCHTOWER } from '../config';
+import { CONTROLS, CRYSTALS, MAP, RING_NAMES, RING_SPAWN, ST, STRUCT_STATS, TILE, TIPS, UNIT_STATS, WATCHTOWER } from '../config';
 import type { Game } from '../game';
 import { structureAt, unitAt } from '../input/pick';
 import { FEEDBACK } from '../render/feedback';
@@ -136,22 +136,3 @@ export class HoverCard {
     return fight ? null : card;
   }
 }
-
-/** A warning for the spot under the mouse while placing a building or aiming a nuke, or ''. */
-export function placementWarning(g: Game): string {
-  const m = g.input.mode;
-  if (m.kind !== 'build' && m.kind !== 'nuke') return '';
-  const [x, y] = g.input.mouseWorld();
-  const w = g.world;
-  if (m.kind === 'build') {
-    const time = STRUCT_STATS[m.struct].buildTime;
-    if (!time) return '';
-    const near = w.units.filter((u) => u.alive && !w.allied(u.owner, g.human) && Math.hypot(u.x - x, u.y - y) < TIPS.dangerRadius && w.unitVisibleTo(g.human, u)).length;
-    return near >= TIPS.dangerUnits ? `Enemies are close. It takes ${time} seconds to build, and they will shoot it.` : '';
-  }
-  const own = w.units.filter((u) => u.alive && u.inside < 0 && w.allied(u.owner, g.human) && Math.hypot(u.x - x, u.y - y) < NUKE.radius).length;
-  if (own) return `${own} of your side ${own === 1 ? 'is' : 'are'} in the circle.`;
-  const bunker = w.structures.some((s) => s.alive && s.type === ST.Bunker && Math.hypot(s.x - x, s.y - y) < s.look + 2 && g.structVisibility(s.id) > 0);
-  return bunker ? `A bunker loses only ${Math.round((100 * NUKE.structDamage) / STRUCT_STATS[ST.Bunker].hp)}% of its health. Nukes are for armies.` : '';
-}
-

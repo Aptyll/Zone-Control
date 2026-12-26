@@ -112,6 +112,11 @@ export class SignalMarks {
     return null;
   }
 
+  /** What this player just answered, as long as the words stand on the board. */
+  said(from: number): string | null {
+    return this.newest((m) => m.reply?.from === from && m.age < m.words)?.reply?.text ?? null;
+  }
+
   /** The signal whose badge at the edge of the screen is at this spot. */
   edgeAt(x: number, y: number, reach: number): SignalMark | undefined {
     return this.newest((m) => !!m.edge && Math.hypot(m.edge.x - x, m.edge.y - y) <= reach);

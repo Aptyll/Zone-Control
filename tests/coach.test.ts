@@ -99,7 +99,7 @@ describe('why a fight was lost', () => {
     const w = board();
     const mine = squad(w, 0, 14, 70, 100);
     w.issue({ t: 'move', player: 0, units: mine.map((u) => u.id), x: 20, y: 100, attack: false });
-    expect(report(w, () => mine.slice(0, 12).forEach((u) => w.killUnit(u, 2)))).toMatch(/^<strong>Press {attack}.*12 soldiers who walked/);
+    expect(report(w, () => mine.slice(0, 12).forEach((u) => w.killUnit(u, 2)))).toMatch(/^<strong>Press {army}, {attack}.*12 soldiers who walked/);
   });
 
   it('notices soldiers told to shoot only the building', () => {

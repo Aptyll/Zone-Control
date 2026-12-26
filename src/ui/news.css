@@ -48,19 +48,18 @@
 
 /*
  * Where the console talks: right on top of the tabs and exactly as wide, like a lid. From the bottom up: help with the order
- * that waits, or else a tip, why the spot under the mouse is a bad one, and the answer to the last click. The lid comes out
- * from behind the tabs, so nothing is drawn below them.
+ * that waits, or else a tip, and the answer to the last click. The lid comes out from behind the tabs, so nothing is drawn
+ * below them.
  */
 #low { position: absolute; left: var(--block); width: var(--wide); bottom: var(--shelf); display: grid; justify-items: center; clip-path: polygon(-100cqw -100cqh, 200cqw -100cqh, 200cqw calc(100% + 24px), 100% calc(100% + 24px), 100% calc(100% + 2px), -100cqw calc(100% + 2px)); pointer-events: none !important; }
 #groups.any ~ #low { bottom: calc(var(--shelf) + var(--ledge)); }
 @keyframes wordsIn { from { transform: translateY(6px); opacity: 0; } }
-/* an answer, and why a spot is a bad one: plain words on the battlefield, like the scores. A soft shade behind them, because the circle of a nuke may run through */
+/* an answer: plain words on the battlefield, like the scores. A soft shade behind them, because the circle of a nuke may run through */
 .reply { margin: 0; padding: 4px 40px 13px; background: radial-gradient(closest-side, rgba(6, 8, 11, 0.62) 55%, transparent); font: 700 20px/24px var(--font); text-align: center; text-wrap: balance; color: #eef2f6; text-shadow: var(--legible); transition: opacity 0.4s; animation: wordsIn 0.16s var(--ease); }
 .reply.warn { color: #f0ce84; }
 .reply.fade { opacity: 0; }
 .reply p { margin: 0; }
 .reply > :is(b, small) { display: none; }
-#why:empty { display: none; }
 
 /* one lid for both, so when a tip follows an order only the words change. It rises and sinks behind the tabs, and what stands above it goes along */
 #lid { display: grid; grid-template-rows: 0fr; width: 100%; transition: grid-template-rows 0.16s ease-in; }

@@ -9,7 +9,6 @@ import { signalIcon } from '../team/wheel';
 import { escapeHtml, headline } from './format';
 import { icon, type IconName, STEEL } from './icons';
 import { markRead, timesRead } from './learned';
-import { text as setText } from './parts';
 import { picture, showsSoldier, structPicture, unitPicture, type PictureName } from './portraits';
 import { steelSign } from './steelSigns';
 import './news.css';
@@ -43,6 +42,8 @@ export interface About {
   at?: Place;
   /** What to press now. A place out of sight has the key that goes there. */
   press?: Press;
+  /** Whether it is still true. When not, it goes at once. */
+  still?: () => boolean;
 }
 
 /**
@@ -93,7 +94,7 @@ export class Message {
   private timers: number[] = [];
 
   /** Keys in the `text` stand there as in `withKeys`. */
-  constructor(readonly text: string, readonly kind: NoticeKind, face?: Face, private press?: Press) {
+  constructor(readonly text: string, readonly kind: NoticeKind, face?: Face, private press?: Press, private still?: () => boolean) {
     this.root.className = `notice slab ${kind}`;
     if (face) this.root.append(drawFace(face));
     const [main, rest] = headline(text).map((part) => withKeys(escapeHtml(part)));
@@ -156,7 +157,13 @@ export class Message {
 
   /** Goes away now. */
   leave(): void {
+    this.still = undefined;
     this.leaveIn(0);
+  }
+
+  /** Goes away if it is not true any more. */
+  check(): void {
+    if (this.still && !this.still()) this.leave();
   }
 
   get gone(): boolean {
@@ -182,7 +189,7 @@ export class News {
     }).observe(top);
   }
 
-  show(text: string, kind: NoticeKind, { face, at, press }: About): void {
+  show(text: string, kind: NoticeKind, { face, at, press, still }: About): void {
     this.list = this.list.filter((m) => !m.gone);
     const place = at && !this.sees(at) ? at : undefined;
     const same = this.list.find((m) => m.text === text);
@@ -190,7 +197,7 @@ export class News {
       same.say(place);
       return this.fit();
     }
-    const m = new Message(text, kind, face, press);
+    const m = new Message(text, kind, face, press, still);
     m.say(place);
     this.list.unshift(m);
     this.top.prepend(m.root);
@@ -228,7 +235,10 @@ export class News {
 
   /** Every frame. `go` takes the view to `call`, and stands on the message that is about that place. */
   update(go: Press): void {
-    for (const m of this.list) m.look(this.sees);
+    for (const m of this.list) {
+      m.check();
+      m.look(this.sees);
+    }
     const next = this.next();
     let wider = false;
     for (const m of this.list) wider = m.cap(m === next ? go : undefined) || wider;
@@ -254,23 +264,16 @@ export interface Prompt { id: string; face: Face; name: string; text: string }
 const READ = 4;
 
 export class OrderPrompt {
-  /** `lid` is for the help, `why` for the plain words above it. */
-  constructor(private lid: HTMLElement, private why: HTMLElement) {}
+  constructor(private lid: HTMLElement) {}
 
   /** `help` is false for players who turned the tips off. */
   show(p: Prompt | null, help: boolean): void {
-    this.warn('');
     const told = !!p && help && timesRead(p.id) < READ;
     this.lid.classList.toggle('hidden', !told); // and keeps its words, because it takes a moment to go down
     if (!told) return;
     markRead(p.id);
     this.lid.innerHTML = withKeys(`<p><b>${p.name}:</b> ${p.text}</p><small>{Esc}cancel</small>`);
     this.lid.prepend(drawFace(p.face));
-  }
-
-  /** Why the spot under the mouse is a bad one. Everybody gets to see this. */
-  warn(why: string): void {
-    setText(this.why, why);
   }
 }
 
