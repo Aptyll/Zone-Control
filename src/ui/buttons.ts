@@ -103,7 +103,7 @@ class Square {
     }
     wait.style.setProperty('--left', `${c.wait ?? 0}`);
     markup(key, keyOf(c));
-    markup(corner, `${c.auto?.on ? icon('repeat') : ''}${c.mark ? icon(c.mark) : ''}${c.level || ''}`);
+    markup(corner, `${c.auto?.on ? icon('repeat') : ''}${c.mark ? icon(c.mark) : ''}${c.level ? `<b>${c.level}</b>` : ''}`);
     text(name, c.label);
     markup(last, foot(c));
     const full = tip(c);

@@ -13,15 +13,15 @@
 .cmd-grid { position: relative; display: grid; grid-template-columns: repeat(5, var(--cell)); }
 .cmd-grid > * { height: var(--cell); }
 /*
- * The empty places are one dark plate, with a fine groove where one ends and the next one begins. The keys and the steel around
- * it stand higher and throw a shadow on it, from above and from the left.
+ * The empty places are one plate, as light as the one in which the selection stands, with a fine groove where one ends and the
+ * next one begins. The keys and the steel around it stand higher and throw a shadow on it, from above and from the left.
  */
 .cmd-grid > i.vacant {
   --above: 1; --beside: 1;
   background:
-    linear-gradient(rgb(0 0 0 / calc(0.6 * var(--above))), transparent 9px), linear-gradient(90deg, rgb(0 0 0 / calc(0.4 * var(--beside))), transparent 7px),
-    linear-gradient(rgb(0 0 0 / calc(0.45 * (1 - var(--above)))) var(--thin), rgb(255 255 255 / calc(0.035 * (1 - var(--above)))) 0 calc(2 * var(--thin)), transparent 0),
-    linear-gradient(90deg, rgb(0 0 0 / calc(0.45 * (1 - var(--beside)))) var(--thin), rgb(255 255 255 / calc(0.035 * (1 - var(--beside)))) 0 calc(2 * var(--thin)), transparent 0), #11151a;
+    linear-gradient(rgb(0 0 0 / calc(0.5 * var(--above))), transparent 10px), linear-gradient(90deg, rgb(0 0 0 / calc(0.35 * var(--beside))), transparent 8px),
+    linear-gradient(rgb(0 0 0 / calc(0.4 * (1 - var(--above)))) var(--thin), rgb(255 255 255 / calc(0.05 * (1 - var(--above)))) 0 calc(2 * var(--thin)), transparent 0),
+    linear-gradient(90deg, rgb(0 0 0 / calc(0.4 * (1 - var(--beside)))) var(--thin), rgb(255 255 255 / calc(0.05 * (1 - var(--beside)))) 0 calc(2 * var(--thin)), transparent 0), #1b2025;
   box-shadow: 0 calc(-1 * var(--half) * var(--above)) var(--seam), calc(-1 * var(--half) * var(--beside)) 0 var(--seam);
 }
 .cmd-grid > i.vacant::before { content: none; }
@@ -73,8 +73,12 @@
 .cmd kbd .icon { width: 21px; height: 21px; margin: -1px 0 0 -4px; }
 .cmd kbd .icon .d { opacity: 0.38; }
 .cmd u { position: absolute; right: 7px; top: 5px; display: flex; align-items: center; gap: 2px; text-decoration: none; font: 700 var(--letters)/15px var(--font); }
-/* what it has reached so far. In the player's color, so nobody takes it for a second key */
+/* what it has reached so far. A counter set into the key, with the number in the player's color, so nobody takes it for a second key */
 .cmd.able u { color: var(--you-ink); }
+.cmd u > b {
+  box-sizing: border-box; min-width: 17px; height: 17px; margin: -2px -2px 0 0; padding: 0 4px; text-align: center; line-height: 17px;
+  background: #12171b; box-shadow: inset var(--thin) var(--thin) 2px rgba(0, 0, 0, 0.7), 0 var(--thin) 0 rgba(255, 255, 255, 0.09);
+}
 .cmd u .icon { width: 12px; height: 12px; }
 /* a picture shows a thing, and this sign what it gets */
 .cmd.marked u { right: 6px; color: #dbe2ea; }

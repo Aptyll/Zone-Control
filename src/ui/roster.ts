@@ -31,6 +31,8 @@ export function markCanvas(type: UnitType, px: number, color: string): HTMLCanva
 const PLATES = { healthy: ['#6d8e6e', '#303c37'], hurt: ['#cfa24b', '#57503a'], falling: ['#cd5e51', '#6b2d28'] } as const;
 /** With the color-blind friendly colors: green and red plates are nearly the same to many who choose them, and gray and red ones are not. The bars do the same (--fit in style.css). */
 const PALE = ['#87929e', '#3a424b'] as const;
+/** What is still to do of something that is being built. */
+const UNDONE = '#2a3139';
 const [LIGHT, SHADE] = ['rgba(255, 255, 255, 0.35)', 'rgba(0, 0, 0, 0.3)'];
 const colorsOf = (health: number): readonly [left: string, gone: string] =>
   health > 0.6 ? (teamColors.value === 'safe' ? PALE : PLATES.healthy) : health > 0.3 ? PLATES.hurt : PLATES.falling;
@@ -41,6 +43,8 @@ export interface Rows { row: number; high: number; gap: number }
 const GAP = 2;
 /** One squad has one line. A plate is at most this wide with its gap, so a small squad has a short line. */
 const LINE = { high: 16, widest: 14 } as const;
+/** How high the health of one thing is. Lower than soldiers, or its sections look like ten of them. */
+const BAR = 10;
 /** Squads beside each other have rows of ten, so that a look counts them, and rows of twenty when one of them would need more rows than this. */
 const TENS = { row: 10, high: 12, gap: 3, most: 5 } as const;
 
@@ -56,10 +60,10 @@ export function drawSquad(canvas: HTMLCanvasElement, healths: number[], rows: Ro
   drawPlates(canvas, healths.map((health) => ({ colors: colorsOf(health), full: health })), rows, scale);
 }
 
-/** The health of one building in the same plates, a tenth of it in each. It runs out from the right, like the bar above it on the battlefield. */
-export function drawTenths(canvas: HTMLCanvasElement, health: number, scale: number): void {
-  const colors = colorsOf(health);
-  drawPlates(canvas, Array.from({ length: 10 }, (_, i) => ({ colors, full: Math.max(0, Math.min(1, health * 10 - i)) })), { row: 10, high: LINE.high, gap: 0 }, scale, true);
+/** The health of one thing is the bar above it on the battlefield, in ten sections as well. `work`: it is how far something has come, in this color. */
+export function drawTenths(canvas: HTMLCanvasElement, health: number, scale: number, work?: string): void {
+  const colors = work ? [work, UNDONE] as const : colorsOf(health);
+  drawPlates(canvas, Array.from({ length: 10 }, (_, i) => ({ colors, full: Math.max(0, Math.min(1, health * 10 - i)) })), { row: 10, high: BAR, gap: 0 }, scale, true);
 }
 
 function drawPlates(canvas: HTMLCanvasElement, plates: ReadonlyArray<{ colors: readonly [left: string, gone: string]; full: number }>, rows: Rows, scale: number, across = false): void {

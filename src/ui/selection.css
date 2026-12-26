@@ -51,7 +51,6 @@
 [data-face='2'] > canvas { translate: 0 8px; }
 /* a building stands in the lower half of its picture. There is some air on both sides of it */
 #sel-body { --pic: 134px; --up: -17px; --mast: 0.83; }
-#sel-body:not(.rows):has(> .post:nth-child(3)) { --pic: 118px; --up: -26px; --mast: 0.76; }
 #sel-body.rows { --pic: 74px; --up: -12px; --mast: 0.76; }
 #sel-body.tight { --pic: 80px; --up: -16px; }
 .one > [data-picture] { --pic: min(160px, var(--win)); --up: calc(121px - 0.96 * var(--pic)); --mast: 0.74; }
@@ -89,8 +88,8 @@
 .post .pick-name { display: grid; gap: 40px; }
 .post > :is(.tenths, .sel-seats) { position: absolute; left: var(--words); right: 14px; top: 44px; width: calc(100% - var(--words) - 14px); height: 24px; }
 .post > .sel-seats { top: 80px; height: 30px; }
-.post:is(.site, :has(small:not(:empty))) > .sel-seats, .site > .tenths { display: none; }
-@container pick (min-width: 280.1px) { .post:not(.site) > .bar { display: none; } }
+.post:is(.site, :has(small:not(:empty))) > .sel-seats { display: none; }
+@container pick (min-width: 280.1px) { .post > .bar { display: none; } }
 .post.off canvas { filter: saturate(0.35) brightness(0.6); }
 
 /* no room beside the picture: the words stand below the face, with the health under them, and what is behind them runs out into the plate */
@@ -107,6 +106,7 @@
   .pick .pick-name { display: flex; justify-content: center; gap: 6px; left: 4px; right: 4px; top: auto; bottom: 16px; line-height: 26px; }
   .pick .name { font-size: 16px; font-weight: 600; }
   .post .pick-name:has(small:not(:empty)) i { display: none; }
+  #sel-body:not(.rows) > .post > .portrait { --pic: min(118px, 100cqw + 12px); --up: calc(87px - 0.96 * var(--pic)); --mast: 0.76; }
   .pick .bar { display: block; left: 24px; right: 24px; top: auto; bottom: 10px; height: 3px; }
   .pick .bar[data-level='full'], .pick > :is(.roster, .tenths, .sel-seats) { display: none; }
 }
@@ -134,8 +134,8 @@
 #sel-body > .one { --win: calc(1.5 * var(--u) - 8px); container: one / inline-size; }
 /* the picture ends a little before its box does, and nothing of it may be left to see there: that was a cut through the shoulder */
 .one > [data-face] { --soft: 74px; --end: 8px; }
-.one > :is(.sel-who, .sel-how, .bar, .roster, .numbers) { position: absolute; left: var(--words); right: 14px; }
-.sel-who, .sel-how, .names { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.one > :is(.sel-who, .sel-life, .sel-how, .roster, .numbers) { position: absolute; left: var(--words); right: 14px; }
+.sel-who, .sel-life, .sel-how, .names { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sel-who { top: 8px; font: 700 24px/28px var(--font); color: #fff; }
 /* without room, what they have done goes first */
 .names { flex: 1 1 0; flex-wrap: wrap; height: 28px; overflow: hidden; }
@@ -151,29 +151,30 @@
 .versus .icon { display: none; width: 17px; height: 17px; color: #c6cfda; }
 .versus > .good { color: #9cc27a; }
 .versus > .weak { color: #e08a7c; }
-.sel-how { top: 38px; line-height: 20px; }
-.hp { font-size: var(--small); color: var(--muted); }
+/* how much is left of it leads, as the bar that is above it on the battlefield, and then what it is doing */
+.sel-life { top: 38px; align-items: center; gap: 12px; }
+.sel-life > .tenths { flex: 1 1 0; min-width: 0; height: 10px; }
+.hp { flex: none; display: flex; align-items: baseline; gap: 5px; line-height: 18px; color: #eef2f6; }
+.hp > b { text-align: right; }
+.hp > small { font-size: var(--small); color: var(--muted); }
+.sel-how { top: 59px; line-height: 20px; }
 .status { color: #c6cfda; }
 .status.warn { color: var(--warn); }
-.meter { flex: 1; align-self: center; height: 4px; background: var(--seam); }
+.meter { flex: 1; align-self: center; height: 6px; background: var(--seam); }
 .meter i { display: block; height: 100%; background: var(--you); }
-/* the line between words and numbers is the health. Nothing is missing: only a thin line */
-.one > .bar { top: 66px; height: 3px; border: 0; }
-:is(.one, .pick) > .bar[data-level='full'] { height: var(--thin); margin-top: 1px; background: #ffffff1a; }
-:is(.one, .pick) > .bar[data-level='full'] i { display: none; }
+.pick > .bar[data-level='full'] { height: var(--thin); margin-top: 1px; background: #ffffff1a; }
+.pick > .bar[data-level='full'] i { display: none; }
 .numbers { bottom: 8px; display: flex; }
 .num { flex: none; box-sizing: border-box; min-width: calc(0.5 * var(--u)); padding-right: 8px; white-space: nowrap; }
 .num b { display: block; font-size: 20px; line-height: 22px; color: #eef2f6; font-variant-numeric: tabular-nums; }
 .num > .gem { float: left; margin: 5px 5px 0 0; }
 .num em { font-style: normal; font-size: var(--small); line-height: 15px; color: var(--muted); }
-/* the marks show the health of each one, so there is no line for all of them */
 .one > .roster { top: 41px; width: calc(100% - var(--words) - 14px); height: 32px; }
-.one > .roster + .bar { display: none; }
 /* seats in a bunker */
 .sel-seats { flex: 1; display: flex; flex-wrap: wrap; align-content: start; height: 36px; overflow: hidden; }
 /* what a Builder works on stands at the other end */
 .works { position: absolute; right: 0; top: 0; bottom: 0; width: var(--u); }
-.one:has(> .works) > :is(.sel-how, .bar) { right: calc(var(--u) + 8px); }
+.one:has(> .works) > :is(.sel-life, .sel-how) { right: calc(var(--u) + 8px); }
 .one:has(> .works) .num { min-width: var(--u); }
 .works > .still { --out: 270deg; left: auto; right: var(--half); width: 100%; padding: 0; }
 .works > .still > canvas { width: 100%; height: auto; aspect-ratio: 1; margin-top: calc((148px - var(--u)) / 2); }
@@ -181,12 +182,12 @@
 #selpanel.other .one { --ring: color-mix(in srgb, var(--you) 50%, transparent); }
 /* the smallest windows, and a large interface: only what matters most */
 @container one (max-width: 480px) {
-  .one > .roster, .sel-who, .sel-how, .one > .bar, .numbers { margin-right: -6px; }
-  .sel-how { gap: 8px; }
-  .status { font-size: var(--small); line-height: 15px; white-space: normal; }
-  .meter, .record, .sel-seats, #selpanel.other .hp, .one:has(> .works) .hp { display: none; }
+  .one > .roster, .sel-who, .sel-life, .sel-how, .numbers { margin-right: -6px; }
   .sel-who { font-size: 20px; }
-  .one > .bar { top: 70px; }
+  .sel-life { top: 33px; }
+  .sel-how { top: 50px; gap: 8px; line-height: 15px; }
+  .status { font-size: var(--small); line-height: 15px; white-space: normal; }
+  .meter, .record, .sel-seats, .hp > small, #selpanel.other .hp, .one:has(> .works) .hp { display: none; }
 }
 /* no room for the names of whom they beat beside their own: the signs from the floor stand there instead */
 @container hud (max-width: 1175px) {
@@ -197,7 +198,7 @@
   .versus > .good::before { content: '+'; font-size: 16px; }
   .versus > .weak::before { content: '−'; font-size: 16px; }
 }
-@container one (max-width: 540px) { .numbers { justify-content: space-between; } .num { min-width: 0; padding-right: 0; } }
+@container one (max-width: 540px) { .numbers { justify-content: space-between; gap: 14px; } .num { min-width: 0; padding-right: 0; } }
 /* the same for all soldiers, and among the upgrades */
 @container one (max-width: 440px) { .num[data-stat='healing'] { display: none; } }
 

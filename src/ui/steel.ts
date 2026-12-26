@@ -13,14 +13,15 @@ const LOOK = {
   /**
    * How the light runs out over each piece of it: from this far above the lower edge of the screen to below it, and over so
    * many times the width of the piece. So all pieces are equally light, and it stays where it is when parts come and go on them.
+   * It catches the upper left corner and is mostly gone at the other end. Without that the steel was a line around the parts.
    */
-  light: { from: -300, to: 40, wide: 2, shades: [[0, '#525a63'], [0.34, '#3e454d'], [0.8, '#2f353b'], [1, '#292e34']] },
+  light: { from: -300, to: 40, wide: 2, shades: [[0, '#69737e'], [0.22, '#4a525b'], [0.6, '#30363d'], [1, '#22272c']] },
   /** Fine lines, as if it was brushed from left to right, and the upright bars between two parts from top to bottom. */
   grain: { width: 512, height: 256, strength: 0.045 },
   /** How bright an edge is that faces the light, and how dark one that faces away. From the outside in, one pixel each: a bar at the right or at the lower side lies in the shade. */
-  edges: [{ light: 0.42, dark: 0.5 }, { light: 0.06, dark: 0.38 }, { light: 0, dark: 0.3 }, { light: 0, dark: 0.24 }, { light: 0, dark: 0.2 }],
+  edges: [{ light: 0.5, dark: 0.7 }, { light: 0.1, dark: 0.58 }, { light: 0, dark: 0.5 }, { light: 0, dark: 0.42 }, { light: 0, dark: 0.34 }],
   /** The edge around a part that is set into it. It faces the other way. */
-  lip: { light: 0.2, dark: 0.5 },
+  lip: { light: 0.12, dark: 0.55 },
   /** Along a slope the steel is a bar, too. What is left of one that is at least this large is a dark plate, sunk into it: its colors from top to bottom. */
   plate: { least: 40, face: ['#101316', '#1d2227'] },
   /** A slope that ends no further than this from the cut corner above it goes all the way, so the two are one straight line. */

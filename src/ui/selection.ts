@@ -53,14 +53,14 @@ const PICK = `<br>${withKeys('Click for only these, {Shift} + click to leave the
 const WHERE = 'Click to see where they are';
 const WHERE_IT_IS = 'Click to see where it is';
 /**
- * All there is about one thing, as wide as all tabs. From the top down: who it is and what `also` belongs there, how it is doing,
- * its health as a line, and its numbers, half a tab apart. `last` comes at the end.
+ * All there is about one thing, as wide as all tabs. From the top down: who it is and what `also` belongs there, how much is
+ * left of it and what it is doing, and its numbers, half a tab apart. `last` comes at the end.
  */
 const about = (attrs: string, face: string, who: string, how: string, numbers: string, last = '') =>
-  `<div class="one" ${attrs}>${face}<div class="sel-who">${who}</div>${how}<div class="bar"><i></i></div><div class="numbers">${numbers}</div>${last}</div>`;
+  `<div class="one" ${attrs}>${face}<div class="sel-who">${who}</div>${how}<div class="numbers">${numbers}</div>${last}</div>`;
 const NAME = '<span class="names"><b></b><span class="record"></span></span>';
 /** Whose it is comes first when it is somebody else's. */
-const STATE = '<div class="sel-how"><span class="owner"></span><span class="hp"></span><span class="status"></span><span class="meter"><i></i></span></div>';
+const STATE = '<div class="sel-life"><canvas class="tenths"></canvas><span class="hp"><b></b><small></small></span></div><div class="sel-how"><span class="owner"></span><span class="status"></span><span class="meter"><i></i></span></div>';
 /** The name of a kind of soldier behind their number, and how many of them are elite. */
 const CREW = '<b></b><span class="name"></span><small data-tip="Elite: from an elite bunker, and much stronger"></small>';
 
@@ -264,7 +264,7 @@ export class SelectionPanel {
       text(e.querySelector('.name'), squad.length > 1 ? UNIT_STATS[type].plural : UNIT_STATS[type].name);
       markup(e.querySelector('small')!, elites ? icon('elite') + (elites === squad.length ? '' : elites) : '');
       e.classList.toggle('on', this.g.subgroup === type);
-      fillBar(e, healths.reduce((sum, h) => sum + h, 0) / healths.length);
+      if (types.length > 1) fillBar(e, healths.reduce((sum, h) => sum + h, 0) / healths.length);
       return { healths, canvas: e.querySelector<HTMLCanvasElement>('.roster')! };
     });
     const largest = Math.max(...crews.map((c) => c.healths.length));
@@ -412,11 +412,12 @@ export class SelectionPanel {
     seats.replaceChildren(...Array.from({ length: room }, (_, i) => this.mark(inside[i]?.type ?? UT.Trooper, size, inside[i] ? '#c6cfda' : '#3a424c')));
   }
 
-  private tenths(canvas: HTMLCanvasElement, health: number): void {
-    const key = `${canvas.clientWidth} ${sharpness()} ${Math.ceil(health * 160)}`;
+  /** The bar that is above one thing on the battlefield. With `work` it is how far that has come, in this color. */
+  private tenths(canvas: HTMLCanvasElement, share: number, work: string | undefined): void {
+    const key = `${canvas.clientWidth} ${sharpness()} ${Math.ceil(share * 320)} ${work}`;
     if (!canvas.clientWidth || this.drawn.get(canvas) === key) return;
     this.drawn.set(canvas, key);
-    drawTenths(canvas, health, sharpness());
+    drawTenths(canvas, share, sharpness(), work);
   }
 
   private buildings(structs: Structure[]): void {
@@ -437,7 +438,6 @@ export class SelectionPanel {
       this.health(e, s, s.maxHp);
       e.classList.toggle('off', s.retired);
       this.site(e, s.built ? null : s.progress);
-      if (s.built) this.tenths(e.querySelector('.tenths')!, s.hp / s.maxHp);
       const seats = e.querySelector<HTMLElement>('.sel-seats');
       if (seats) this.seats(seats, s);
       const inside = seats && !seats.clientWidth ? w.garrisonOf(s).length : 0; // no room for the seats: in words
@@ -455,16 +455,21 @@ export class SelectionPanel {
   }
 
   /**
-   * Writes the health into a slab, and shows it as a line. Both have no color until it is time to do something. A building
-   * under construction is not hurt, so there the line is how far it has come.
+   * Shows how much is left of the thing in a slab: as the bar from the battlefield, or a line where that has no room, and as a
+   * number when there is only one. The number has no color until it is time to do something. A building under construction is
+   * not hurt, so there the bar is how far it has come.
    */
   private health(slab: HTMLElement, thing: Unit | Structure, max: number): void {
-    const e = slab.querySelector<HTMLElement>('.hp');
     const share = thing.hp / max;
     const grown = 'built' in thing && !thing.built ? thing.progress : null;
-    text(e, `${number(Math.ceil(thing.hp))} / ${number(max)}`);
-    if (e) e.style.color = grown !== null || share > 0.6 ? '' : healthColor(share);
-    fillBar(slab, grown ?? share, grown === null ? undefined : 'work');
+    this.tenths(slab.querySelector('.tenths')!, grown ?? share, grown === null ? undefined : TEAM[thing.owner]);
+    const e = slab.querySelector<HTMLElement>('.hp');
+    if (!e) return fillBar(slab, grown ?? share, grown === null ? undefined : 'work');
+    const [left, most] = [e.firstElementChild as HTMLElement, number(max)];
+    text(left, number(Math.ceil(thing.hp)));
+    text(e.lastElementChild, `/ ${most}`);
+    left.style.minWidth = `${most.length - 0.6}ch`; // the bar beside it does not move when it gets shorter
+    left.style.color = grown !== null || share > 0.6 ? '' : healthColor(share);
   }
 
   /** Name, health and current work of the one thing that is shown. */

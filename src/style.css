@@ -208,8 +208,8 @@ button.slab { padding: 0; border: 0; border-radius: 0; color: inherit; }
 }
 /* what only tells something, and fills more than a line: flat, and darker than what can be pressed */
 .slab.flat { --f1: #1f2429; --f2: #1c2125; --f3: #191d21; --hi: rgba(255, 255, 255, 0.05); --lo: rgba(255, 255, 255, 0.05); }
-/* an empty place between others, so that the console is one closed piece: sunk and dark. It takes clicks, so somebody who misses a key by a few pixels sends nobody anywhere */
-.slab.vacant { --f1: #0e1114; --f2: #101316; --f3: #13171a; pointer-events: auto; }
+/* an empty place between others, so that the console is one closed piece: sunk, and the same steel as the plate of the selection. It takes clicks, so somebody who misses a key by a few pixels sends nobody anywhere */
+.slab.vacant { --f1: #191e22; --f2: #1b2025; --f3: #1c2126; pointer-events: auto; }
 .slab.vacant::before { box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.6), inset calc(-1 * var(--thin)) calc(-1 * var(--thin)) 0 rgba(255, 255, 255, 0.05); }
 /* a button that says in words what it does */
 button.slab.words { display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px 0 12px; color: var(--text); font: 700 16px/1 var(--font); white-space: nowrap; }
