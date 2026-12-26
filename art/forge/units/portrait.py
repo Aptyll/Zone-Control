@@ -213,9 +213,9 @@ def shape(s, res, wide=WIDE):
     lens.angle = angle
 
 
-def sheet(s, to_matte, to_mask, res, spp, out, shade=True, wide=WIDE):
+def sheet(s, to_matte, to_mask, res, spp, out, shade=grade, wide=WIDE):
     """Renders the scene, then without what it mirrors, then its paint mask (red: paint, green: glass), and saves
-    picture and mask side by side. The functions switch the materials over."""
+    picture and mask side by side. The functions switch the materials over, and `shade` has the last word on the picture."""
     s.render.film_transparent = True
     s.render.image_settings.color_mode = 'RGBA'
     shape(s, res, wide)
@@ -236,7 +236,7 @@ def sheet(s, to_matte, to_mask, res, spp, out, shade=True, wide=WIDE):
     team = np.maximum(mask[..., 0] * scattered.clip(0, 1), mask[..., 1] * PANE_TINT)
     team = Image.fromarray((team * 255).round().astype(np.uint8))
     both = Image.new('RGBA', (look.width * 2, res))
-    both.paste(grade(look) if shade else look, (0, 0))
+    both.paste(shade(look) if shade else look, (0, 0))
     both.paste(Image.merge('RGBA', (team, team, team, Image.new('L', team.size, 255))), (look.width, 0))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     both.save(out, quality=92, method=6)

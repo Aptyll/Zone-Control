@@ -39,9 +39,10 @@
 #sel-body:not(.rows):has(> .post:nth-child(3)) { --pic: 118px; --up: -26px; --mast: 0.76; }
 #sel-body.rows { --pic: 74px; --up: -12px; --mast: 0.76; }
 #sel-body.tight { --pic: 80px; --up: -16px; }
-[data-picture] > canvas { width: var(--pic) !important; height: var(--pic) !important; translate: 0 var(--up); }
+.one > [data-picture] { --pic: min(160px, var(--win)); --up: calc(121px - 0.96 * var(--pic)); --mast: 0.74; }
+[data-picture] > canvas { width: var(--pic); height: var(--pic); translate: 0 var(--up); }
 /* a mast fills its picture from top to bottom. It is shown smaller, on the same ground as the others */
-.tall > canvas { width: calc(var(--mast) * var(--pic)) !important; height: calc(var(--mast) * var(--pic)) !important; translate: 0 calc(var(--up) + (0.964 - 0.966 * var(--mast)) * var(--pic)); }
+.tall > canvas { width: calc(var(--mast) * var(--pic)); height: calc(var(--mast) * var(--pic)); translate: 0 calc(var(--up) + (0.964 - 0.966 * var(--mast)) * var(--pic)); }
 /* a building that is not finished comes out of the dark from the ground up. No line where it ends: a bright one looked like a mark for the selected one */
 .site > :is(.portrait, .still) > canvas { --to: calc(12% + 64% * var(--done)); mask: linear-gradient(to top, #000 var(--to), #0004 calc(var(--to) + 12px)); }
 /* every slab starts with a name on the same line */
@@ -160,7 +161,7 @@
 .one:has(> .works) > :is(.sel-how, .bar) { right: calc(var(--u) + 8px); }
 .one:has(> .works) .num { min-width: var(--u); }
 .works > .still { --out: 270deg; left: auto; right: var(--half); width: 100%; padding: 0; }
-.works > .still > canvas { width: 100% !important; height: auto !important; margin-top: calc((148px - var(--u)) / 2); }
+.works > .still > canvas { width: 100%; height: auto; aspect-ratio: 1; margin-top: calc((148px - var(--u)) / 2); }
 /* somebody else's soldier or building: --you is its owner's color then. The portrait and the words say whose it is, the edge only that it is not selected */
 #selpanel.other .one { --ring: color-mix(in srgb, var(--you) 50%, transparent); }
 /* the smallest windows, and a large interface: only what matters most */

@@ -66,11 +66,10 @@ const CREW = '<b></b><span class="name"></span><small data-tip="Elite: from an e
 
 const RANGE = 'How far it shoots, in tenths of a tile';
 const ARMOR = 'Taken off every shot that hits it';
-/** The places for the numbers of a kind of soldier. */
+/** The places for the numbers of a kind of soldier, in the order of the upgrades. Armor is the first number of everything. */
 const numbersOf = (type: UnitType) => [
-  ...(type === UT.Builder ? [] : [stat('damage', 'damage', 'Damage of one shot')]),
   stat('armor', 'armor', ARMOR),
-  ...(type === UT.Builder ? [] : [stat('range', 'range', RANGE)]),
+  ...(type === UT.Builder ? [] : [stat('damage', 'damage', 'Damage of one shot'), stat('range', 'range', RANGE)]),
   stat('speed', 'speed', 'How far it walks in a second, in tenths of a tile'),
   stat('healing', 'healing', 'Health it gets back every second, from upgrades'),
 ].join('');
@@ -198,8 +197,14 @@ export class SelectionPanel {
     const color = TEAM[owner];
     this.living.clear();
     for (const e of this.find('[data-face]')) livingSoldier(this.g, this.living, +e.dataset.face!, +e.dataset.face! as UnitType, owner, FACE, e);
-    for (const e of this.find('[data-picture]')) e.prepend(picture(e.dataset.picture as PictureName, color, FACE, { ring: +e.dataset.ring! }));
-    for (const c of this.find('.post canvas')) c.removeAttribute('style'); // the style sheet fits these into their places
+    // how large a building is shown is up to the style sheet, and it is painted in just that size, or it would be blurred
+    const places = this.find('[data-picture]').map((e) => {
+      const c = document.createElement('canvas');
+      e.prepend(c);
+      return { e, c };
+    });
+    const sizes = places.map(({ c }) => c.getBoundingClientRect().width / uiScale());
+    places.forEach(({ e, c }, i) => c.replaceWith(picture(e.dataset.picture as PictureName, color, sizes[i], { ring: +e.dataset.ring! })));
     if (stood && screenShake.value) this.closeRanks(stood);
   }
 
@@ -371,8 +376,8 @@ export class SelectionPanel {
         s.type === ST.Depot && stat('supply', 'supply', 'Room for more soldiers in the army'),
         s.type === ST.Sensor && stat('sight', 'tiles', 'How far it sees around itself'),
         s.type === ST.Shield && stat('cover', 'protection', 'What soldiers near it take less from every shot'),
-        gun && stat('damage', 'damage', 'Damage of one shot. It shoots very fast') + stat('range', 'range', RANGE),
         stat('armor', 'armor', ARMOR),
+        gun && stat('damage', 'damage', 'Damage of one shot. It shoots very fast') + stat('range', 'range', RANGE),
         stat('repair', 'repair', 'Health it gets back every second, from upgrades'),
         stat('prize', 'reward', 'Minerals you get for destroying it', '<i class="gem"></i>'),
         bunker && `${stat('inside', 'inside', 'Soldiers inside shoot out and cannot be hit. Select some and right-click the bunker')}<span class="sel-seats"></span>`,
