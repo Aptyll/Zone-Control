@@ -1,52 +1,59 @@
-/* Watching a match again: controls below, every player's upgrades at the top left. Guide: docs/design/replays.md */
+/*
+ * Watching a match again. The console stays, with other things in it: a bar with the match as a line at the bottom
+ * (bar.ts, timeline.ts), and every player's upgrades beside the minimap (table.ts). Guide: docs/design/replays.md
+ */
 #hud.replaying :is(#tabs, #groups, #resources, #mates, #watch, #cmdcard, #hint) { display: none; }
-/* the panel stands alone then, above the controls */
-#hud.replaying #selpanel { bottom: calc(var(--in) + var(--ledge) + var(--tab)); }
+/* the parts above the bar. The table is as wide as the orders are in a match, so a selection has the same room beside it as there */
+#hud.replaying #selpanel { left: calc(var(--block) + 5 * var(--cell) + var(--rim)); bottom: calc(var(--in) + var(--tab) + var(--rim)); }
+/* no resources above them */
+#hud.replaying #scoreboard { top: 12px; }
+#clock[data-of]::after { content: ' / ' attr(data-of); color: var(--muted); }
 
-#replay-bar { position: absolute; left: var(--block); right: var(--in); bottom: var(--in); animation: fromBelow var(--arrive) var(--ease); }
+#replay-bar { position: absolute; left: var(--block); right: var(--in); bottom: var(--in); height: var(--tab); display: flex; animation: fromBelow var(--arrive) var(--ease); }
 #replay-bar[hidden], #replay-table[hidden] { display: none; }
+#replay-bar > .words { height: 100%; }
+#replay-bar > .words:disabled { opacity: 1; color: #5d6671; }
+#replay-bar > .words.on { --ring: #87929e; --tint: none; color: #fff; }
+#replay-bar > :is(.replay-play, .replay-next) { width: 52px; padding: 0; }
+.replay-play .icon, .replay-next .icon { width: 22px; height: 22px; }
+#replay-bar > .replay-pace { width: 36px; padding: 0; }
+.replay-pace .icon { width: 16px; height: 16px; }
+/* what only shows something is sunk into the console, like the minimap and the clock */
+#replay-bar > :is(.replay-time, .replay-speed) { --f1: #0c0f12; --f2: #101417; --f3: #13181c; }
+#replay-bar > :is(.replay-time, .replay-speed)::before { box-shadow: inset 0 3px 7px rgba(0, 0, 0, 0.6), inset calc(-1 * var(--thin)) calc(-1 * var(--thin)) 0 rgba(255, 255, 255, 0.06); }
+.replay-speed { display: grid; place-items: center; width: 44px; color: #eef2f6; font: 700 16px/1 var(--font); font-variant-numeric: tabular-nums; }
 
-/* the match as a line, with a mark for every nuke and every bunker that fell */
-.replay-top { height: var(--ledge); padding: 4px 22px; }
-.replay-line { position: relative; height: 24px; touch-action: none; }
-.replay-line::before, .replay-done { content: ''; position: absolute; left: 0; right: 0; top: 10px; height: 4px; background: var(--seam); }
-.replay-done { right: auto; width: var(--done); background: #c6cfda; }
-.replay-handle { position: absolute; left: var(--at); top: 3px; width: 6px; height: 18px; margin-left: -3px; background: #eef2f6; box-shadow: 0 0 0 2px var(--seam); pointer-events: none; }
-.replay-line:hover > .replay-handle { box-shadow: 0 0 0 2px var(--seam), 0 0 0 5px #ffffff30; }
-.replay-line button { position: absolute; top: 2px; width: 20px; height: 20px; margin-left: -10px; padding: 0; border: 0; background: #1d2125; display: grid; place-items: center; }
-.replay-line button:is(:hover, :focus-visible) { z-index: 1; background: var(--key-hover); scale: 1.25; }
-.replay-line button :is(i, svg) { display: block; width: 16px; height: 16px; }
-.replay-line button i { color: var(--warn); }
+/* the marks stand above the bars, and the handle goes through both */
+.replay-time { flex: 1; min-width: 0; padding: 2px 14px 3px; }
+.replay-line { position: relative; height: 100%; touch-action: none; }
+.replay-line canvas { position: absolute; left: 0; bottom: 0; width: 100%; height: 22px; }
+.replay-line button { position: absolute; top: 1px; width: 17px; height: 17px; margin-left: -8.5px; padding: 0; border: 0; background: none; display: grid; place-items: center; }
+.replay-line button:is(:hover, :focus-visible) { z-index: 1; scale: 1.3; }
+.replay-line button :is(i, svg) { display: block; width: 15px; height: 15px; }
+.replay-line button i { color: #dbe2ea; }
+.replay-handle { position: absolute; top: 0; bottom: -1px; width: 9px; margin-left: -4.5px; background: #fff; clip-path: polygon(0 0, 100% 0, 100% 4px, 5.5px 8px, 5.5px 100%, 3.5px 100%, 3.5px 8px, 0 4px); pointer-events: none; }
 
-.replay-do { display: flex; }
-.replay-do .words { height: var(--tab); }
-.replay-do .words.on { --ring: #aeb8c4; --tint: none; color: #fff; }
-.replay-do .words:disabled { opacity: 1; color: #5d6671; }
-.replay-do .replay-play { width: 56px; padding: 0; }
-.replay-play .icon { width: 22px; height: 22px; }
-.replay-clock { display: flex; justify-content: center; align-items: center; min-width: 140px; color: var(--muted); font: 600 16px/1 var(--font); font-variant-numeric: tabular-nums; white-space: pre; }
-.replay-clock b { color: #eef2f6; }
-.replay-speeds { display: flex; }
-.replay-speeds .words { min-width: 44px; padding: 0 8px; }
-.replay-wait { flex: 1; display: grid; place-items: center; color: var(--muted); font: 600 16px/1 var(--font); }
-.replay-wait span { visibility: hidden; }
-.seeking .replay-wait span { visibility: visible; }
+#replay-table { position: absolute; left: var(--block); bottom: calc(var(--in) + var(--tab) + var(--rim)); width: calc(5 * var(--cell)); height: calc(var(--map) - var(--tab) - var(--rim)); animation: fromBelow var(--arrive) var(--ease); }
+#replay-table > .slab { --f1: #1f2429; --f2: #1c2125; --f3: #191d21; --hi: transparent; --lo: rgba(255, 255, 255, 0.05); height: 100%; padding: 3px 6px; }
+/* laid out as boxes, because Safari gives the first rows of a table with a height more of it than the others */
+#replay-table table { display: flex; flex-direction: column; height: 100%; font: 600 16px/18px var(--font); font-variant-numeric: tabular-nums; }
+#replay-table thead { flex: none; }
+#replay-table tbody { flex: 1; display: flex; flex-direction: column; border-top: 1px solid #2c333a; }
+#replay-table tr { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) repeat(5, 24px) 32px 22px 52px 28px; align-items: center; text-align: center; color: #aeb8c2; }
+#replay-table thead tr { height: 20px; }
+#replay-table :is(td, th) { padding: 0; }
+#replay-table .gap { padding-left: 8px; }
+#replay-table .most { color: #fff; }
+#replay-table .none { color: #566069; }
+#replay-table th svg { display: block; width: 17px; height: 17px; margin: 0 auto; }
+#replay-table td:first-child { padding-right: 6px; text-align: left; color: var(--c, #dde3ea); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* whose eyes: an open eye before the name, and a faint one where a click would open it */
+#replay-table td:first-child .icon { display: inline-block; width: 16px; height: 16px; margin: 0 6px 0 2px; vertical-align: -3px; opacity: 0; }
+#replay-table :is(tr:hover > td:first-child, td:hover) > .icon { opacity: 0.55; }
+#replay-table :is(tr.on > td:first-child, td.on) > .icon { opacity: 1; }
+#replay-table tbody tr:hover { background: #ffffff0d; }
+#replay-table tbody tr.on { background: #ffffff17; }
+#replay-table .out { opacity: 0.4; }
 
-/* like the scoreboard on the other side: straight on the battlefield, no panel */
-#replay-table { position: absolute; left: 10px; top: 8px; font: 700 16px/1 var(--font); font-variant-numeric: tabular-nums; }
-#replay-table table { border-spacing: 0; }
-#replay-table tr { color: var(--c, var(--text)); text-shadow: var(--legible); }
-#replay-table :is(td, th) { height: 21px; min-width: 25px; padding: 0 2px; text-align: center; }
-#replay-table .gap { padding-left: 12px; }
-#replay-table [data-col='minerals'] { min-width: 52px; }
-#replay-table th svg { display: block; width: 17px; height: 17px; margin: 0 auto; color: #fff; filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000); }
-#replay-table td:first-child { display: flex; align-items: center; gap: 6px; max-width: 150px; padding-right: 10px; text-align: left; }
-#replay-table td:first-child span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#replay-table td .icon { flex: none; width: 17px; height: 17px; opacity: 0; filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000); }
-#replay-table tr:hover td .icon { opacity: 0.6; }
-#replay-table tr.on td .icon { opacity: 1; }
-#replay-table tr:is(.on, :hover) td:first-child span { text-decoration: underline; text-underline-offset: 3px; }
-#replay-table tbody::before { content: ''; display: block; height: 4px; }
-#replay-table .out { color: var(--muted); opacity: 0.6; }
-
-@container hud (max-width: 1320px) { .replay-do .words:is([data-do='next'], [data-do='follow'], [data-do='leave']) { width: 44px; padding: 0; font-size: 0; gap: 0; } }
+/* narrow: signs without words */
+@container hud (max-width: 1320px) { #replay-bar > .words:is([data-do='follow'], [data-do='leave']) { width: 44px; padding: 0; } #replay-bar > .words:is([data-do='follow'], [data-do='leave']) > span { display: none; } }

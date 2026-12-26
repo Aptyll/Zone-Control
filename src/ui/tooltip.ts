@@ -9,7 +9,7 @@ const DELAY = 180;
 
 /**
  * Explains whatever has a `data-tip`, while the mouse is on it. It keeps up when the text changes and goes away with its
- * button. Inside a box with `data-tips` it stays above that box and as wide, so it never covers the other buttons.
+ * button. It stands above the middle, or as far along a line as `data-at` says, from 0 to 1. Inside a box with `data-tips` it stays above that box and as wide, so it never covers the other buttons.
  * Something that comes up under a mouse that rests, such as the console when somebody takes over an army, is only
  * explained once the mouse moves. A box that draws its buttons anew goes on explaining the one under the mouse.
  */
@@ -75,9 +75,10 @@ export class Tooltip {
     const k = uiScale();
     const home = of.closest('[data-tips]');
     const at = (home ?? of).getBoundingClientRect();
+    const along = Number(of.dataset.at ?? 0.5);
     this.place(tip, (w, h) => {
       const y = at.top / k - h - GAP;
-      return [(at.left + at.right) / 2 / k - w / 2, y < GAP ? at.bottom / k + GAP : y];
+      return [(at.left + along * at.width) / k - w / 2, y < GAP ? at.bottom / k + GAP : y];
     }, home ? at.width / k : 0);
   }
 

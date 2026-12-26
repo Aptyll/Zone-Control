@@ -54,7 +54,7 @@ const TOWER_NEWS = 2;
 const NOTICE_QUIET = 8000;
 
 /** Words that stand straight on the battlefield, without a plate. Bars and numbers of the board fade in front of them. */
-const BARE = '#resources, .sb-toggle, #scoreboard:is(:not(.min), .peek) .sb-list, #mates:not([hidden]) .mate.on, #replay-table';
+const BARE = '#resources, .sb-toggle, #scoreboard:is(:not(.min), .peek) .sb-list, #mates:not([hidden]) .mate.on';
 
 export class Hud {
   private g: Game;
@@ -159,7 +159,7 @@ export class Hud {
     this.hover = new HoverCard(this.g, this.tooltip, this.el.hint, () => tipsSetting.value && this.g.playing && !this.g.paused && !this.g.scenario);
     this.board = new Scoreboard(this.g, r, (i) => this.playerName(i));
     this.team = new TeamHud(this.g, r);
-    this.replay = new ReplayBar(this.g, r, (i) => this.playerName(i));
+    this.replay = new ReplayBar(this.g, r, (i) => this.playerName(i), () => this.tooltip.update());
     this.settings = new SettingsScreen(r, {
       onOpen: () => {
         this.tooltip.hide();
@@ -174,7 +174,7 @@ export class Hud {
       this.selection.reset();
     });
     this.steel = [
-      new Steel(r, 'left', '#minimap-wrap, :is(#mapbar, #tabs, #groups, #low, #selpanel, #replay-bar, #watch) .slab', 32),
+      new Steel(r, 'left', '#minimap-wrap, :is(#mapbar, #tabs, #groups, #low, #selpanel, #replay-bar, #replay-table, #watch) .slab', 32),
       new Steel(r, 'right', '#cmdcard .slab', 14),
     ];
     const plate = document.getElementById('console')!;
