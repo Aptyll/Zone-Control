@@ -18,6 +18,7 @@ import { steamPuffs } from './steam';
 import { STAR, symbolCanvas, tracePath } from './symbols';
 import { LostSight } from './lostSight';
 import { drawCross, drawReach, keptTile, reaches, squares } from './reach';
+import { buildWarning, nukeWarning } from './warnings';
 import { openAt, type Words } from './words';
 
 export interface RockShape {
@@ -616,13 +617,15 @@ export class Renderer {
       // why it cannot stand here, or what a bunker will make. The other buildings speak for themselves
       const ring = ringAt(x, y);
       const says = err || (type === ST.Bunker ? `${RING_NAMES[ring]}: makes ${UNIT_STATS[RING_SPAWN[ring]].plural}` : '');
-      if (says) {
-        const look = (STRUCT_STATS[type].look ?? STRUCT_STATS[type].size) / 2;
-        const up = (look + FEEDBACK.buildingGap) * game.cam.ky + game.view.roofRise({ type, look });
-        this.label(game, x, y, up, says, ok ? FEEDBACK.placing.text : FEEDBACK.placing.no, ok ? Infinity : game.effects.refused);
-      }
-    } else if (mode.kind === 'nuke') {
-      if (game.input.overBoard) drawCross(ctx, cam, mx, my);
+      const look = (STRUCT_STATS[type].look ?? STRUCT_STATS[type].size) / 2;
+      const edge = (look + FEEDBACK.buildingGap) * game.cam.ky;
+      if (says) this.label(game, x, y, edge + game.view.roofRise({ type, look }), says, ok ? FEEDBACK.placing.text : FEEDBACK.placing.no, ok ? Infinity : game.effects.refused);
+      const warning = ok && buildWarning(game, type, x, y);
+      if (warning) this.label(game, x, y, -edge, warning, FEEDBACK.placing.warn);
+    } else if (mode.kind === 'nuke' && game.input.overBoard) {
+      drawCross(ctx, cam, mx, my);
+      const warning = nukeWarning(game, mx, my);
+      if (warning) this.label(game, mx, my, -FEEDBACK.reach.cross.words, warning.text, warning.own ? FEEDBACK.placing.no : FEEDBACK.placing.warn);
     }
   }
 
@@ -642,7 +645,7 @@ export class Renderer {
     for (const r of reaches(game)) drawReach(ctx, cam, r);
   }
 
-  /** Words over a place on the board, upright although the board may be tilted. `up` is their distance to it, in world units on the screen, and `refused` how long ago a click was. */
+  /** Words over a place on the board, upright although the board may be tilted. `up` is their distance to it, in world units on the screen, and less than nothing below it. `refused` is how long ago a click was. */
   private label(game: Game, x: number, y: number, up: number, text: string, color: string, refused = Infinity): void {
     const { cam } = game;
     const { gap, refused: no } = FEEDBACK.placing;
@@ -651,7 +654,7 @@ export class Renderer {
     const aside = screenShake.value ? -no.by * left * Math.sin((1 - left) * 4 * Math.PI) : 0;
     this.ctx.save();
     this.ctx.scale(u, u / cam.ky);
-    label(this.ctx, cam.sx(x) / u + aside, (cam.sy(y) - up * cam.zoom) / u - gap, text, color, left ? rgba(no.red, no.strength * left) : '');
+    label(this.ctx, cam.sx(x) / u + aside, (cam.sy(y) - up * cam.zoom) / u - (up < 0 ? -gap : gap), text, color, left ? rgba(no.red, no.strength * left) : '');
     this.ctx.restore();
   }
 

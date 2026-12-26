@@ -41,7 +41,7 @@ export type Subject = { show: PictureName; foe?: boolean } | { sign: IconName } 
 export interface TipDef {
   id: string;
   about: Subject | ((c: TipCtx) => Subject);
-  /** {army} and other action names from settings/keys.ts become keycaps, <b> is allowed. Two lines at most, for somebody in a fight: 105 letters, or 60 under a heading. */
+  /** {army} and other action names from settings/keys.ts become keycaps, <b> is allowed. An order comes after the key of who gets it: without soldiers selected, {attack} is another button or none. Two lines at most, for somebody in a fight: 105 letters, or 60 under a heading. */
   text: (c: TipCtx) => string;
   ready: (c: TipCtx) => boolean;
   /** Closes the tip. A tip that is done before it was ever shown stays away. */
@@ -131,7 +131,7 @@ export const TIP_LIST: TipDef[] = [
   {
     id: 'focus', about: { sign: 'attack' }, urgent: true, seconds: 14,
     ready: (c) => c.just('focus'), done: () => false,
-    text: () => 'They shoot <b>only the bunker</b> now. Press {attack} and click the <b>ground beside it</b> to fight its soldiers first.',
+    text: () => 'They shoot <b>only the bunker</b> now. Press {army}, {attack} and click the <b>ground beside it</b> to fight its soldiers first.',
   },
   {
     id: 'army', about: { show: 'trooper' }, basic: true, seconds: 60,
@@ -141,7 +141,7 @@ export const TIP_LIST: TipDef[] = [
   {
     id: 'attack', about: { sign: 'attack' }, basic: true, seconds: 60,
     ready: (c) => c.did('army'), done: (c) => c.did('attack'),
-    text: () => 'Press {attack}, then <b>left-click</b> a spot. They fight everyone on the way.',
+    text: () => 'Press {army}, {attack}, then <b>left-click</b> a spot. They fight everyone on the way.',
   },
   {
     id: 'upgrade', about: { sign: 'weapons' }, seconds: 40,

@@ -19,7 +19,7 @@ import { tutorialDone } from '../tutorial';
 import { OrderButtons } from './buttons';
 import { CommandCard, type Cell } from './card';
 import { fmtTime } from './format';
-import { HoverCard, placementWarning } from './hover';
+import { HoverCard } from './hover';
 import { RESOURCE_ICONS, STEEL, UNIT_ICONS, icon, type IconName, type SteelName } from './icons';
 import { preloadPortraits } from './portraits';
 import { preloadSigns, steelSign } from './steelSigns';
@@ -51,6 +51,8 @@ const SIGNS: Record<string, SteelName> = {
 const TOWER_SETTLED = 3;
 /** And only its first changes are. After that the star on it and on the minimap says who holds it. */
 const TOWER_NEWS = 2;
+/** And it goes once the opposite has been true for this long. */
+const TOWER_OVER = 1;
 /** News with a key waits this many milliseconds before it is told again. */
 const NOTICE_QUIET = 8000;
 
@@ -143,7 +145,6 @@ export class Hud {
       <div id="selpanel"></div>
       <div id="low">
         <div id="answer"></div>
-        <div id="why" class="reply warn"></div>
         <div id="lid"><div>
           <div id="modebar" class="slab lid-words hidden"></div>
           <div id="hint" class="slab lid-words hidden"><button id="hint-close" data-tip="Got it">${icon('no')}</button><button id="hint-off" class="link-btn">Turn off tips</button></div>
@@ -153,13 +154,13 @@ export class Hud {
       <div id="overlay" class="hidden"></div>
       <div id="tooltip" class="hidden"><div class="slab" data-cut="tl tr br bl"></div></div>
     `);
-    for (const id of ['clock', 'minerals', 'supply', 'tabs', 'groups', 'notices', 'answer', 'why', 'modebar', 'hint', 'selpanel', 'cmdcard', 'overlay']) {
+    for (const id of ['clock', 'minerals', 'supply', 'tabs', 'groups', 'notices', 'answer', 'modebar', 'hint', 'selpanel', 'cmdcard', 'overlay']) {
       this.el[id] = document.getElementById(id)!;
     }
     this.purse = new Counter(this.el.minerals);
     this.news = new News(this.el.notices, this.el.answer, (at) => this.g.inView(at.x, at.y));
     this.bought = new Bought(document.getElementById('bought')!, () => this.lookAtSteel());
-    this.prompt = new OrderPrompt(this.el.modebar, this.el.why);
+    this.prompt = new OrderPrompt(this.el.modebar);
     this.tooltip = new Tooltip(document.getElementById('tooltip')!);
     document.getElementById('hint-close')!.addEventListener('click', () => this.tips.dismiss());
     document.getElementById('hint-off')!.addEventListener('click', () => tipsSetting.set(false));
@@ -531,7 +532,8 @@ export class Hud {
     this.towerFor = 0;
     this.towerMine = mine;
     if (++this.towerTold > TOWER_NEWS) return;
-    this.notice(mine ? 'You hold the watchtower: you see the whole center' : 'You lost the watchtower', mine ? 'good' : 'info', { face: sign('tower', mine ? TEAM[this.g.human] : '#c3ccd6') });
+    const still = () => this.towerMine === mine && this.towerFor < TOWER_OVER;
+    this.notice(mine ? 'You hold the watchtower: you see the whole center' : 'You lost the watchtower', mine ? 'good' : 'info', { face: sign('tower', mine ? TEAM[this.g.human] : '#c3ccd6'), still });
   }
 
   onModeChange(): void {
@@ -732,7 +734,6 @@ export class Hud {
     this.updateTips(since);
     this.hover.update(since);
     this.updateTower(since);
-    this.prompt.warn(placementWarning(g));
     this.lobby.update();
   }
 }

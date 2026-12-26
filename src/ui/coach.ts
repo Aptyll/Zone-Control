@@ -243,10 +243,10 @@ export class FightWatch {
         : ['nuke', tell('Keep your army moving', `${this.name(f.nukeOwner)}'s nuke killed ${f.byNuke}. A crowd standing still is easy to hit.`), by];
     }
     if (f.walking >= f.lost / 2) {
-      return ['walking', tell('Press {attack}, then left-click, to shoot on the way', `You lost ${f.lost} soldiers who walked without shooting back.`)];
+      return ['walking', tell('Press {army}, {attack}, then left-click, to shoot on the way', `You lost ${f.lost} soldiers who walked without shooting back.`)];
     }
     if (f.onBuilding >= f.lost / 2) {
-      return ['onBuilding', tell('Press {attack} and click the ground, not the building', `You lost ${f.lost} soldiers who shot only the building.`)];
+      return ['onBuilding', tell('Press {army}, {attack} and click the ground, not the building', `You lost ${f.lost} soldiers who shot only the building.`)];
     }
     if (f.byTurret >= f.lost / 2) {
       return ['turret', tell(`Stay away from that ${STRUCT_STATS[ST.Turret].name} until it burns out`, `It killed ${f.byTurret} of your soldiers.`), { owner: f.turretOwner, struct: ST.Turret }];

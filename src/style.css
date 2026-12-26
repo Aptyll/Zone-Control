@@ -269,7 +269,7 @@ i.gem { width: 8px; height: 12px; margin: 0 4px 0 0; vertical-align: -1px; }
 
 #clock { font: 700 16px/1 var(--font); letter-spacing: 1px; color: #aeb8c2; font-variant-numeric: tabular-nums; }
 /* No plate, like the original: just the numbers over the battlefield. Each has a slot as wide as it can get, so nothing moves when it changes. */
-#resources { position: absolute; right: 12px; top: 8px; height: var(--res-h); display: flex; gap: 14px; }
+#resources { position: absolute; right: 12px; top: 8px; height: var(--res-h); display: flex; gap: 22px; }
 .res { display: flex; align-items: center; gap: 6px; font: 700 24px/1 var(--font); color: #fff; font-variant-numeric: tabular-nums; text-shadow: var(--legible); }
 .res svg { width: 24px; height: 24px; filter: var(--legible-sign); }
 .res .sign { display: block; margin: -3px; filter: var(--legible-sign); }
@@ -306,6 +306,8 @@ i.gem { width: 8px; height: 12px; margin: 0 4px 0 0; vertical-align: -1px; }
 #tooltip.hidden { display: block !important; visibility: hidden; opacity: 0; transition: opacity var(--quick), visibility var(--quick); }
 #tooltip > * { padding: 10px 15px 12px; font: 500 16px/20px var(--font); text-wrap: pretty; color: #bcc6d0; }
 #tooltip b { color: #eef2f6; }
+/* above the orders it comes out of the edge of the screen like their board, in one line with its frame */
+#tooltip.edge > * { --tr: 0px; --br: 0px; margin: 0 -3px 0 -2px; padding-right: 21px; }
 .tip-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 20px; }
 .tip-head .icon { width: 15px; height: 20px; }
 .tip-head em { margin-left: auto; font-style: normal; font-weight: 700; color: #eef2f6; }

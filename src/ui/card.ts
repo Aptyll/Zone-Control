@@ -302,7 +302,7 @@ export class CommandCard {
     const g = this.g;
     const { nukeArm, nukes } = g.world.players[g.focus];
     return {
-      slot: 15, key: 'N', bound: cardKey('upgrades', 'N'), label: 'Buy nuke', picture: 'nuke', cost: NUKE.cost,
+      slot: 15, key: 'N', bound: cardKey('upgrades', 'N'), label: nukes || nukeArm ? 'Nuke' : 'Buy nuke', picture: 'nuke', cost: NUKE.cost,
       note: nukes ? 'ready' : nukeArm ? `${Math.ceil(nukeArm / SIM_HZ)}s` : undefined, ready: nukes > 0, wait: this.arming(),
       tip: `Your Builder calls it ({builder}, then {nuke}). Takes ${NUKE.armTime} seconds to get ready. You can hold one at a time.`,
       blocked: g.world.buyNukeError(g.focus),

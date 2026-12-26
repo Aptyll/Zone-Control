@@ -145,7 +145,9 @@ export class Tooltip {
     const w = box.offsetWidth;
     const h = box.offsetHeight;
     const [x, y] = spot(w, h);
-    box.style.left = `${Math.max(GAP, Math.min(window.innerWidth / k - w - GAP, x))}px`;
+    // one as wide as a box ends where that ends, also at the edge of the window
+    box.classList.toggle('edge', width > 0 && x + w > window.innerWidth / k - 1);
+    box.style.left = `${width ? x : Math.max(GAP, Math.min(window.innerWidth / k - w - GAP, x))}px`;
     box.style.top = `${Math.max(GAP, Math.min(window.innerHeight / k - h - GAP, y))}px`;
   }
 }

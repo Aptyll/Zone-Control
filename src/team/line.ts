@@ -41,15 +41,17 @@ export class PartnerLine {
     const w = g.world;
     const there = w.players[partner].alive && !g.mine(partner); // after a partner left, their army is the player's own
     const now = this.calm.update(there ? activityOf(w, partner, g.human) : null, dt);
-    root.classList.toggle('on', there && now !== null);
+    // what they just answered goes first: their soldiers need a moment to turn around, and until then the two would not agree
+    const said = there && now?.kind !== 'threat' ? g.signals.said(partner) : null;
+    root.classList.toggle('on', there && (now !== null || said !== null));
     root.classList.toggle('threat', now?.kind === 'threat');
     this.does.classList.toggle('slab', now?.kind === 'threat');
     text(root.querySelector('b'), this.name());
     text(root.querySelector('.mate-army i'), String(soldiers(w, partner)));
-    const words = !now ? '' : now.kind === 'threat' ? 'Bunker under attack' : now.kind === 'help' ? 'Coming to you'
+    const words = said !== null ? escapeHtml(said) : !now ? '' : now.kind === 'threat' ? 'Bunker under attack' : now.kind === 'help' ? 'Coming to you'
       : `${now.kind === 'attack' ? 'Attacking' : 'Fighting'} <i style="color:${TEAM[now.enemy]}">${escapeHtml(g.playerName(now.enemy))}</i>`;
     // the words stay while the line fades out
-    if (now && this.does.dataset.is !== words) this.does.innerHTML = this.does.dataset.is = words;
+    if (words && this.does.dataset.is !== words) this.does.innerHTML = this.does.dataset.is = words;
   }
 }
 

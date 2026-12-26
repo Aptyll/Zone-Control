@@ -40,7 +40,7 @@ export const FEEDBACK = {
    * Circles on the floor. `own`: how far a building or a Howitzer reaches. `cast`: from how far away the Builder can do it.
    * `blast`: what a nuke hits. `close`: too close for a deployed Howitzer. `dome`: a shield that stands. `tower`: who is in
    * here holds the watchtower. More than `guns` Howitzers show none, that would be noise. `cross` marks the spot of a nuke
-   * over everything else: where its four lines begin and end. `lesson`: what the tutorial points at. Every `seconds` a fainter
+   * over everything else: where its four lines begin and end, and how far below it a warning stands. `lesson`: what the tutorial points at. Every `seconds` a fainter
    * one, `pulse`, runs out from there, `grows` world units far.
    */
   reach: {
@@ -54,7 +54,7 @@ export const FEEDBACK = {
     pulse: { line: 0.08, minPx: 1.6, alpha: 0.7, seconds: 1.3, grows: 2.6 },
     dash: { every: 1.2, share: 0.55 },
     pale: '#cfd8e6', danger: '#f0635c', guns: 6,
-    cross: { from: 0.45, to: 1.3, line: 2 },
+    cross: { from: 0.45, to: 1.3, line: 2, words: 2.2 },
   } satisfies Record<string, unknown>,
   /** A marked square, like the tile on which nothing can be built now: its line, and the shade inside it, like a reach. That tile's line is `inset` from its edge. */
   square: { inset: 1, line: 0.09, minPx: 1.4, alpha: 0.55, band: 4, shade: 0.12 },
@@ -62,7 +62,7 @@ export const FEEDBACK = {
    * What stands over a building that is being placed: the colors of the words, and their distance to the roof in HUD pixels. A
    * click where it cannot stand lights the plate red and shakes it, like an order that was refused (`flashBad` in style.css): this many pixels at first.
    */
-  placing: { text: '#ffffff', no: '#ff9c9c', kept: '#c6cfda', gap: 8, refused: { seconds: 0.36, by: 3.5, red: '#d63e36', strength: 0.5 } },
+  placing: { text: '#ffffff', no: '#ff9c9c', warn: '#f0ce84', kept: '#c6cfda', gap: 8, refused: { seconds: 0.36, by: 3.5, red: '#d63e36', strength: 0.5 } },
   upgrade: { seconds: 1.1, chevrons: 3, rise: 2.3, width: 3.4, minPx: 14, /** Upgrades can be bought many times a second; a bunker shows one at a time. */ everySeconds: 1.5 },
 };
 

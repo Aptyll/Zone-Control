@@ -55,7 +55,7 @@
 .cmd-face { position: absolute; left: var(--half); right: var(--half); top: var(--half); height: var(--pic); overflow: hidden; }
 .cmd:not(.able) .cmd-face { filter: grayscale(1); opacity: 0.27; }
 /* a picture needs more light than a sign to be recognized in gray. Not with contrast(), which also lights up what is transparent in Safari's engine */
-.cmd.blocked:not(.waiting) .cmd-face:not(:has(.sign)) { filter: grayscale(1) brightness(1.5); opacity: 0.38; }
+.cmd.blocked:not(.waiting, .ready) .cmd-face:not(:has(.sign)) { filter: grayscale(1) brightness(1.5); opacity: 0.38; }
 .cmd-face > * { position: absolute; left: 50%; translate: -50% 0; }
 /* forged steel (steelSigns.ts), with its shadow. Moved by the layout and not by `translate`, so it lies on whole pixels of the screen */
 .cmd-face .sign { inset: -2px 0 auto; margin: 0 auto; translate: none; }
@@ -92,6 +92,9 @@
 .cmd.done { --f1: #14171a; --f2: #14171a; --f3: #14171a; --hi: transparent; --lo: transparent; color: #aeb8c2; }
 .cmd.done .cmd-face { filter: none; opacity: 0.8; }
 .cmd.slab.ready > em { color: var(--good); }
+/* it is there, so its picture has its colors, although a second one cannot be bought */
+.cmd.slab.ready.blocked { color: #c6cfda; }
+.cmd.ready.blocked .cmd-face { filter: none; opacity: 0.85; }
 .cmd em:empty { display: none; }
 /* something else has to be there first */
 .cmd em .icon { width: 11px; height: 11px; margin: 0 2px 0 -2px; }
