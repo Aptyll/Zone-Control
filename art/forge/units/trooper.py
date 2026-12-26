@@ -119,10 +119,11 @@ def model(B):
     B.loft('head', rings, B.shell, bevel=.006)
     # crest rail, front to back
     B.prism('head', [(.205, .06), (.178, .165), (.11, .236), (0, .272), (-.11, .256), (-.19, .17), (-.235, .07), (-.17, .07), (-.14, .16), (-.07, .205), (.02, .215), (.09, .19), (.135, .13), (.15, .06)], .06, 'white', plane='xz', bevel=.01)
-    # armored brow and hinged cheek plates
+    # armored brow and hinged cheek plates. From close up they are shorter and further back, or they hide the visor
     B.prism('head', [(.225, -.07), (.225, .07), (.15, .165), (.02, .222), (.0, .20), (.10, .12), (.14, 0), (.10, -.12), (.0, -.20), (.02, -.222), (.15, -.165)], .034, 'metal', at=(0, 0, .04), r=(0, 5, 0), bevel=.008)
+    cheek = [(.13, .02), (.15, -.05), (.10, -.12), (.0, -.10), (-.05, .02)] if B.fine == 1 else [(.13, .02), (.15, -.035), (.138, -.072), (.098, -.106), (.0, -.10), (-.05, .02)]
     for s in (1, -1):
-        B.prism('head', [(.13, .02), (.15, -.05), (.10, -.12), (.0, -.10), (-.05, .02)], .03, 'paint2', plane='xz', at=(.03, .155, .0), r=(0, 0, -10), side=s, bevel=.008)
+        B.prism('head', cheek, .03, 'paint2', plane='xz', at=(.03 if B.fine == 1 else 0, .155, .0), r=(0, 0, -10), side=s, bevel=.008)
     # face: mask, slit visor, filter
     B.chunk('head', [(-.10, .15, .17, .05), (-.02, .24, .25, .07), (.05, .25, .27, .07)], 'metal', at=(.045, 0, 0), bevel=.01)
     if B.fine == 1:
@@ -130,12 +131,14 @@ def model(B):
         B.box('head', (.05, .03, .06), 'metal', at=(.18, 0, -.012), bevel=.006, detail=1)
         B.lathe('head', [(0, .05), (.05, .05), (.06, .038)], 'dark', axis='x', at=(.13, 0, -.06), r=(0, 18, 0), n=10)
         B.lathe('head', [(0, .026), (.07, .026)], 'steel', axis='x', at=(.14, 0, -.063), r=(0, 18, 0), n=8, detail=1)
-    else:  # from close up: one wide pane under the brim, and a mask with two filters under that
-        B.visor('head', .165, 56, .024, -.066, at=(.024, 0, 0), sy=.94, bulge=.014, lean=.012, nose=.02)
-        B.chunk('head', [(-.035, .10, .10, .03), (.03, .13, .15, .035)], 'metal', at=(.12, 0, -.105), r=(0, 12, 0), bevel=.01)
+    else:  # from close up: a dark visor cut out of flat panes, and under it a light jaw that comes to an edge in front, with slots to breathe through
+        B.facets('head', .182, (-62, -36, -12, 12, 36, 62), .020, -.092, at=(.024, 0, 0), sy=.96, lean=.044, rise=.030)
         for s in (1, -1):
-            B.lathe('head', [(0, .034), (.05, .034), (.058, .026)], 'dark', axis='x', at=(.155, .052, -.108), r=(0, 14, 26), n=12, side=s, bevel=.004)
-            B.lathe('head', [(.056, .021), (.064, .018)], 'steel', axis='x', at=(.155, .052, -.108), r=(0, 14, 26), n=12, side=s)
+            jaw = ((-.186, .146, .050), (-.162, .184, .068), (-.112, .194, .078), (-.098, .172, .074))
+            B.loft('head', [[(x, .004, z), (x - .040, y, z), (x - .15, y + .035, z), (x - .15, .004, z)] for z, x, y in jaw], 'white', side=s, bevel=.006)
+            for k in range(3):
+                B.box('head', (.030, .042, .0085), 'dark', at=(.173, .042, -.117 - k * .0185), r=(0, 0, 36), side=s, bevel=.002)
+            B.lathe('head', [(0, .030), (.034, .030), (.042, .022)], 'dark', axis='x', at=(.085, .100, -.130), r=(0, 10, 66), n=12, side=s, bevel=.004)
             B.plate('head', (12, 47), (.054, .158), 'paint', side=s, cut=.10)
             B.plate('head', (50, 116), (.044, .146), 'paint', side=s, cut=.10)
             B.plate('head', (119, 170), (.040, .140), 'metal', side=s, cut=.10)

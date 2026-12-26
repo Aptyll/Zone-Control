@@ -276,6 +276,27 @@ class Builder:
                 rings.append(front + [(deep * c * point, deep * s, lo), (deep * c * point, deep * s, hi)])
             self.loft(bone, rings, mat, at=at, bevel=0 if mat == 'glow' else .003, around=False, along=False)
 
+    def facets(self, bone, rad, cuts, top, low, at=(0, 0, 0), sy=1.0, bulge=.016, lean=.04, rise=0.0, rim=.010, frame='dark'):
+        """A visor like `visor`, but cut out of flat panes that meet at the angles `cuts`. The horizon in it is a straight line that
+        breaks where they meet, so from far away it is still a visor and not a mouth or a brow. Its lower edge comes up by `rise`
+        toward the ends. It leans in by `lean`, or the horizon would lie in the middle of it and most of it would be bright."""
+        rows, wide, flat = 4 * self.fine, max(cuts), min(abs(a) for a in cuts)
+
+        def ring(a, more, out):
+            hi, lo = top + more, low - more + rise * max(0, (abs(a) - flat) / (wide - flat))
+            c, s = math.cos(math.radians(a)), math.sin(math.radians(a)) * sy
+            front = []
+            for j in range(rows + 1):
+                t = j / rows
+                r = rad + out - lean * t + bulge * (1 - (2 * t - 1) ** 2)
+                front.append((r * c, r * s, hi + (lo - hi) * t))
+            deep = rad - lean - .05
+            return front + [(deep * c, deep * s, lo), (deep * c, deep * s, hi)]
+        more = math.degrees(rim / rad)
+        self.loft(bone, [ring(a + (more if a == wide else -more if a == -wide else 0), rim, -.005) for a in cuts], frame, at=at, bevel=.003, around=False, along=False)
+        for a, b in zip(cuts, cuts[1:]):  # each pane for itself, so that none of them is rounded into the next
+            self.loft(bone, [ring(a, 0, 0), ring(b, 0, 0)], 'glow', at=at, bevel=0, around=False, along=False)
+
     def lens(self, bone, rad, at, axis='x', side=1, frame='metal'):
         """A round lens in a picture from close up: domed mirror glass in a ring."""
         dome = [(rad * .5 * math.sin(a), rad * math.cos(a)) for a in (math.pi / 2 * k / 9 for k in range(9))]
