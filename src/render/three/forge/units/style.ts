@@ -100,7 +100,7 @@ export const FORGE_UNITS = {
    * `flat` presses them toward the floor, so no arm or leg stands up out of a battle. No more
    * than `crowd` lie within `near` world units of each other; the oldest sinks away early to make room.
    */
-  corpse: { lie: 4, sink: 1.2, depth: 0.7, max: 260, darken: 0.3, fade: 1, tint: [0.8, 0.94, 1.15], flat: 0.4, quick: 0.4, crowd: 2, near: 1.5, friction: 5.5, keepSpeed: 0.55, knock: 1.6 },
+  corpse: { lie: 2.2, sink: 1.8, depth: 0.7, max: 260, darken: 0.3, fade: 1, tint: [0.8, 0.94, 1.15], flat: 0.4, quick: 0.4, crowd: 2, near: 1.5, friction: 5.5, keepSpeed: 0.55, knock: 1.6 },
   /**
    * Bodies caught in a blast fly away from its middle. `speed` and `up` run from the edge of the blast to its
    * middle, in world units per second. Past `flipUp` a body turns over once in the air.

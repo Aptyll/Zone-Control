@@ -1,6 +1,9 @@
 import {
   BufferAttribute, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, type Texture,
 } from 'three';
+import { FX } from './style';
+
+const M = FX.marks;
 
 export const MARK = { ScorchA: 0, ScorchB: 1, Track: 2, Crack: 3, ScorchC: 4, ScorchD: 5 } as const;
 
@@ -64,8 +67,8 @@ export class MarkLayer {
         void main() {
           vec2 cell = vec2(mod(vMark.x, 2.0), floor(vMark.x / 2.0));
           vec3 t = texture2D(uAtlas, (cell + vUv) / vec2(2.0, 3.0)).rgb;
-          float a = max(t.r * 0.88, t.b * 0.8) * vMark.z;
-          vec3 c = mix(vec3(0.014, 0.012, 0.011), vec3(0.13, 0.118, 0.102), t.b);
+          float a = max(t.r * ${M.cover[0].toFixed(3)}, t.b * ${M.cover[1].toFixed(3)}) * vMark.z;
+          vec3 c = mix(vec3(${M.soot.join()}), vec3(${M.ash.join()}), t.b);
           float hot = t.g * vMark.w;
           c += vec3(1.0, 0.22, 0.03) * hot * 2.4 + vec3(1.0, 0.6, 0.2) * hot * hot * 1.4;
           a = max(a, hot * 0.9);

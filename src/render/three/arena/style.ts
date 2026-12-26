@@ -21,7 +21,7 @@ export const ARENA = {
     ring: ['#121720', '#141a23', '#161c26', '#1a202a'],
     /** How much lighter than their panel the inlaid lines and the unit symbol are, per ring. The outer ring is the plainest, so it gets more. */
     lineLift: [0.9, 0.75, 0.66, 0.6],
-    symbolLift: [1.2, 1.0, 0.9, 0.8],
+    symbolLift: [1.9, 1.6, 1.45, 1.3],
     symbolSize: 7,
     /** Half width of an inlaid line and of the gap between tiles, world units. */
     lineWidth: 0.07,
@@ -29,7 +29,7 @@ export const ARENA = {
     /** Lightness spread between neighbouring tiles of a ring. */
     variation: 0.1,
     /** The machined edge of a tile: how wide, how much brighter where it faces the lamp and how much darker where it turns away. */
-    chamfer: { width: 0.3, lit: 1.5, shade: 0.62 },
+    chamfer: { width: 0.3, lit: 1.05, shade: 0.5 },
     /** Lines and symbols are cut into the tile: how far the shadow of the cut reaches, how dark it is, and up to how many world units per pixel it is drawn. */
     cut: { line: 0.075, symbol: 0.11, dark: 0.42, until: 0.11 },
     /** Fine brushed grain, turned by a quarter from tile to tile. Too fine to read as a texture. */
@@ -48,9 +48,9 @@ export const ARENA = {
      * The board is a thick slab: a machined lip on top of the frame, brighter toward the lamp, and below it the side that
      * the camera sees, `side` world units of it. `wall` is its brightness at the top and at the bottom.
      */
-    slab: { lip: 0.34, lit: 5, shade: 1.7, side: 2.6, wall: [0.62, 0.14] },
+    slab: { lip: 0.34, lit: 5, shade: 1.7, side: 2.6, wall: [0.95, 0.36] },
     /** The dark ground around the board: how bright right beside it, and after how many world units it has mostly faded to black. Nothing stands on it. */
-    around: { near: 0.42, fades: 15 },
+    around: { near: 0.6, fades: 20 },
     bay: '#10161e',
     bayLine: 0.35,
     /** Team line on the edge of a tile that holds a bunker. */

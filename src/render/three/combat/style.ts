@@ -86,6 +86,12 @@ export const FX = {
   /** The arc a deployed Howitzer's shell took. The shell itself lands at once, so this shows who fired it. */
   lob: { width: 0.17, seconds: 0.55, alpha: 0.42, steps: 14 },
 
+  /**
+   * What burns and blasts leave on the floor. However many lie on each other, the floor never gets darker than `soot`, and
+   * the lines of a tile still show. `ash` is the pale part. `cover` is how much one hides at most, of the soot and of the ash.
+   */
+  marks: { soot: [0.05, 0.053, 0.06], ash: [0.12, 0.122, 0.128], cover: [0.62, 0.6] },
+
   casings: {
     /** Gone soon and gray: brass that stayed for half a minute made every battlefield look littered. */
     max: 400,
@@ -115,10 +121,10 @@ export const FX = {
     shockAlpha: 0.9,
     /** How much of the front is in the color of whoever fired it. */
     shockTeam: 0.75,
-    /** The burn it leaves: darkness in the middle, seconds it stays, and seconds the cracks glow. */
-    burn: 0.78,
+    /** The burn it leaves: darkness in the middle (the lines of the tiles still show), seconds it stays, for how many of them it fades, and seconds the cracks glow. */
+    burn: 0.56,
     seconds: 80,
-    fade: 30,
+    fade: 62,
     ember: '#ff5a1c',
     emberSeconds: 7,
     glare: { size: 26, seconds: 0.22 },
