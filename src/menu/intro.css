@@ -7,8 +7,8 @@
 /* the match gets its HUD when the camera moves down to it: every part comes in from the edge where it stays */
 #hud.opening > :not(#intro, #netbar, #menu, .menu-layer, #match-menu, #settings, #tooltip) { visibility: hidden; }
 #hud.arriving > :not(#intro) { --from: 0 0; animation: hudIn 0.5s 0.3s var(--ease) backwards; }
-#hud.arriving > :is(#minimap-wrap, #mapbar, #tabs, #groups, #low, #selpanel, .steel.left) { --from: 0 32px; }
-#hud.arriving > :is(#cmdcard, .steel.right) { --from: 0 32px; animation-delay: 0.36s; }
+#hud.arriving > :is(#minimap-wrap, #mapbar, #tabs, #groups, #low, #selpanel, [data-side='left']) { --from: 0 32px; }
+#hud.arriving > :is(#cmdcard, [data-side='right']) { --from: 0 32px; animation-delay: 0.36s; }
 #hud.arriving > :is(#resources, #scoreboard, #mates) { --from: 0 -20px; animation-delay: 0.42s; }
 @keyframes hudIn { from { translate: var(--from); opacity: 0; } }
 

@@ -1,3 +1,5 @@
+import './steel.css';
+
 /**
  * The console is one piece of steel with everything set into it: the minimap, the clock, the tabs with the selection, and
  * at the other side the orders. This draws the steel around whatever is there right now. Its outline stays parallel to the
@@ -223,8 +225,9 @@ export class Steel {
 
   /** `side` is the corner of the screen that it starts from, `parts` finds what is set into it, and slopes are up to `slope` large. */
   constructor(private readonly root: HTMLElement, private readonly side: 'left' | 'right', private readonly parts: string, private readonly slope: number) {
-    this.canvas.className = `steel ${side}`;
-    this.solid.className = `steel solid ${side}`;
+    this.canvas.className = 'steelwork';
+    this.solid.className = 'steelwork solid';
+    for (const e of [this.canvas, this.solid]) e.dataset.side = side;
     root.prepend(this.canvas, this.solid);
     for (const type of ['pointerdown', 'mousedown'] as const) this.solid.addEventListener(type, (e) => this.pass(e));
   }
