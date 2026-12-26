@@ -46,9 +46,10 @@ export const ARENA = {
     borderWidth: 3.2,
     /**
      * The board is a thick slab: a machined lip on top of the frame, brighter toward the lamp, and below it the side that
-     * the camera sees, `side` world units of it. `wall` is its brightness at the top and at the bottom.
+     * the camera sees, `side` world units of it. `wall` is its brightness at the top and at the bottom,
+     * where it has to be as dark as the ground: otherwise its foot is a hard line right behind the console.
      */
-    slab: { lip: 0.34, lit: 5, shade: 1.7, side: 2.6, wall: [0.95, 0.36] },
+    slab: { lip: 0.34, lit: 5, shade: 1.7, side: 2.6, wall: [0.95, 0.03] },
     /** The dark ground around the board: how bright right beside it, and after how many world units it has mostly faded to black. Nothing stands on it. */
     around: { near: 0.6, fades: 20 },
     bay: '#10161e',
