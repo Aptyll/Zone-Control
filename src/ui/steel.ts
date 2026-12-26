@@ -206,6 +206,9 @@ function plateIn({ at: [x, y], from, to, cut }: Corner, rim: number, away: numbe
   return [[cx - from[0] * long, cy - from[1] * long], [cx + to[0] * long, cy + to[1] * long], [cx, cy]];
 }
 
+/** A part that begins to move is still where it was in its first frame, so one look is not enough. */
+const LOOKS = 3;
+
 export class Steel {
   private readonly canvas = document.createElement('canvas');
   /** Takes the clicks on the steel, or they would go to the ground behind it. */
@@ -213,8 +216,8 @@ export class Steel {
   private was = '';
   /** Which corners of each part are cut, as in `data-cut` (style.css). */
   private cuts: string[] = [];
-  /** It has to look at its parts again: they may have changed, or one was on its way when it looked last. */
-  private stale = true;
+  /** For how many frames it still looks at its parts, because they may have changed. */
+  private looks: number = LOOKS;
 
   /** `side` is the corner of the screen that it starts from, `parts` finds what is set into it, and slopes are up to `slope` large. */
   constructor(private readonly root: HTMLElement, private readonly side: 'left' | 'right', private readonly parts: string, private readonly slope: number) {
@@ -227,17 +230,18 @@ export class Steel {
   /** After the size of the HUD changed. */
   reset(): void {
     this.was = '';
-    this.stale = true;
+    this.look();
   }
 
-  /** Parts may have come or gone. It looks at them at the end of this frame. */
+  /** Parts may have come or gone. It looks at them at the end of this frame, and follows one that is on its way until it is there. */
   look(): void {
-    this.stale = true;
+    this.looks = LOOKS;
   }
 
-  /** The last thing in every frame. It follows a part that comes or goes until it is there. */
+  /** The last thing in every frame. */
   frame(): void {
-    if (!this.stale) return;
+    if (!this.looks) return;
+    this.looks--;
     // in pixels of the screen, as seen from its corner, so everything falls on whole ones. The canvas moves with the parts when they come in
     const corner = this.canvas.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
@@ -253,9 +257,9 @@ export class Steel {
       boxes.push([at(r.left - corner[this.side]), at(r.top - corner.bottom), at(r.right - corner[this.side]), at(bottom - corner.bottom)]);
     }
     const now = boxes.join(' ');
-    this.stale = now !== this.was;
-    this.was = now;
-    if (this.stale) {
+    if (now !== this.was) {
+      this.was = now;
+      this.look();
       if (boxes.length) this.draw(boxes, dpr);
       else for (const { style } of [this.canvas, this.solid]) style.width = style.height = '0';
     }
