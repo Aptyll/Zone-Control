@@ -12,7 +12,8 @@ export interface Work extends Doing { share: number | null; warn: boolean }
 
 /**
  * What a Builder works on: its `name`, how much of it is done, and `now` as a number, the seconds that are left or its
- * health. `ring` is the tile a bunker stands on, and `key` changes when the Builder goes on to something else.
+ * health, or nothing for what stands at once. `ring` is the tile a bunker stands on, and `key` changes when the Builder
+ * goes on to something else.
  */
 export interface Job { key: string; name: string; picture: PictureName; ring: number; share: number; now: string }
 
@@ -65,7 +66,7 @@ export function jobOf(u: Unit, w: World): Job | null {
   if (u.order === Order.Build && u.buildType >= 0) {
     const type = u.buildType as StructType;
     const ring = type === ST.Bunker ? ringAt(u.anchorX, u.anchorY) : -1;
-    return { key: `plan ${type} ${ring}`, name: called({ type, ring }), picture: structPicture(type), ring, share: 0, now: `${STRUCT_STATS[type].buildTime}s` };
+    return { key: `plan ${type} ${ring}`, name: called({ type, ring }), picture: structPicture(type), ring, share: 0, now: STRUCT_STATS[type].buildTime ? `${STRUCT_STATS[type].buildTime}s` : '' };
   }
   if (u.order !== Order.Repair || u.target < 0) return null;
   const health = (share: number) => ({ share, now: `${Math.floor(100 * share)}%` });

@@ -7,7 +7,17 @@ import type { SignalMark } from '../team/signals';
 import type { Camera } from './camera';
 import { FEEDBACK, drawMarker, type Marker } from './feedback';
 import { DANGER, GROUND, TEAM, TEAM_HUD, calm, cornerColor, rgba, shade } from './palette';
+import { closeIn } from './shapes';
 import { STAR, SYMBOL, symbolCanvas, tracePath } from './symbols';
+
+/** A spot that lights up for a moment. With `of`, that bunker and its tile do, also where nobody has looked yet. */
+export interface Ping {
+  x: number;
+  y: number;
+  age: number;
+  color: string;
+  of?: Structure;
+}
 
 /** What the player whose map it is may see. */
 export interface MinimapView {
@@ -20,7 +30,7 @@ export interface MinimapView {
   nukes: Array<{ x: number; y: number }>;
   /** Of the selected bunkers only. */
   rallies: Array<{ fromX: number; fromY: number; x: number; y: number }>;
-  pings: Array<{ x: number; y: number; age: number; color: string }>;
+  pings: readonly Ping[];
   signals: readonly SignalMark[];
   orders: readonly Marker[];
 }
@@ -58,6 +68,8 @@ const S = {
   tower: { reach: 8.5, edge: 1, free: '#c3ccd6', shade: 'rgba(6, 8, 11, 0.34)' },
   crystal: { size: 3.2, shine: 'rgba(255, 255, 255, 0.6)' },
   ping: { from: 24, to: 5, seconds: 0.6, count: 2, gap: 0.35 },
+  /** A bunker that lights up: how long, how fast it is there, and how much of its tile takes the color then. */
+  flash: { seconds: 1.1, rise: 0.15, fill: 0.5 },
   frame: { line: 'rgba(255, 255, 255, 0.92)', shade: 'rgba(0, 0, 0, 0.5)', inside: 'rgba(255, 255, 255, 0.05)', cut: 3 },
 };
 
@@ -163,7 +175,6 @@ export class Minimap {
   /** Everything that moves slowly at this size. */
   private drawLive(world: World, view: MinimapView): void {
     const g = this.live.getContext('2d')!;
-    const { px } = this;
     g.drawImage(this.bg, 0, 0);
     if (view.fogCanvas) {
       g.imageSmoothingEnabled = true;
@@ -181,10 +192,7 @@ export class Minimap {
     }
     for (const [s, strength] of known) {
       if (s.type !== ST.Bunker) continue;
-      const [x, y, w, h] = this.tile(tileIndex(s.x), tileIndex(s.y));
-      g.fillStyle = rgba(TEAM_HUD[s.owner], S.held.fill * strength);
-      g.fillRect(x, y, w, h);
-      outline(g, x + px, y + px, w - 2 * px, h - 2 * px, px, rgba(TEAM_HUD[s.owner], S.held.line * strength));
+      this.drawHeld(g, s, strength, S.held.fill);
     }
     for (const [s, strength] of known) if (s.type !== ST.Bunker) this.drawBuilding(g, s, strength);
     this.drawUnits(g, world, view);
@@ -193,14 +201,24 @@ export class Minimap {
     this.drawTower(g, world);
   }
 
-  /** A roof with the light from the upper left, or only its edge while it is under construction. */
-  private drawBuilding(g: CanvasRenderingContext2D, s: Structure, strength = 1): void {
+  /** The tile of a bunker in its owner's color. */
+  private drawHeld(g: CanvasRenderingContext2D, s: Structure, strength: number, fill: number): void {
+    const { px } = this;
+    const [x, y, w, h] = this.tile(tileIndex(s.x), tileIndex(s.y));
+    g.fillStyle = rgba(TEAM_HUD[s.owner], fill * strength);
+    g.fillRect(x, y, w, h);
+    outline(g, x + px, y + px, w - 2 * px, h - 2 * px, px, rgba(TEAM_HUD[s.owner], S.held.line * strength));
+  }
+
+  /** A roof with the light from the upper left, or only its edge while it is under construction. `edge` is how strong the dark line around it is. */
+  private drawBuilding(g: CanvasRenderingContext2D, s: Structure, strength = 1, edge = 1): void {
     const { dpr: d, k } = this;
     const bunker = s.type === ST.Bunker;
     const [x, y] = [s.x * k, s.y * k];
     const r = (bunker ? S.bunker.size : Math.max(S.building.min, Math.min(S.building.max, (s.look * k) / d))) * d;
     const shape = (size: number) => (bunker ? octagon(g, x, y, size) : square(g, x, y, size));
     shape(r + d);
+    g.globalAlpha = edge;
     g.fillStyle = S.outline;
     g.fill();
     g.globalAlpha = strength;
@@ -378,17 +396,17 @@ export class Minimap {
       g.stroke();
     }
 
-    // rings that close in on the spot
     g.lineWidth = 1.8 * d;
     for (const p of view.pings) {
-      for (let i = 0; i < S.ping.count; i++) {
-        const t = (p.age - i * S.ping.gap) / S.ping.seconds;
-        if (t <= 0 || t >= 1) continue;
-        g.strokeStyle = rgba(p.color, Math.min(1, t * 3));
-        g.beginPath();
-        g.arc(p.x * k, p.y * k, (S.ping.from + (S.ping.to - S.ping.from) * t) * d, 0, Math.PI * 2);
-        g.stroke();
+      if (p.of) {
+        const strength = Math.min(1, p.age / S.flash.rise, (S.flash.seconds - p.age) / (S.flash.seconds - S.flash.rise));
+        if (strength <= 0) continue;
+        this.drawHeld(g, p.of, strength, S.flash.fill);
+        this.drawBuilding(g, p.of, strength, strength);
+        continue;
       }
+      g.strokeStyle = p.color;
+      closeIn(g, p.x * k, p.y * k, p.age, S.ping, d);
     }
 
     this.drawFrame(cam);
