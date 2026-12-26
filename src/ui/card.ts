@@ -4,7 +4,7 @@ import type { Mode } from '../input/input';
 import { cardKey } from '../settings/keys';
 import type { StructOrder, Structure } from '../sim/entities';
 import { shortName } from './doing';
-import { structPicture, unitPicture, type PictureName } from './portraits';
+import { structPicture, type PictureName } from './portraits';
 
 /** One button of the 5 x 3 command card. */
 export interface Cell {
@@ -45,9 +45,6 @@ export interface Cell {
 }
 
 export type CardView = 'none' | 'army' | 'builder' | 'bunker' | 'depot' | 'building' | 'upgrades' | 'destroy';
-
-/** Upgrades for buildings. The ones for a kind of soldier show that soldier. */
-const FOR_BUILDINGS: Record<string, PictureName> = { structArmor: 'bunker', structRegen: 'bunker', capacity: 'bunker', turretLife: 'turret' };
 
 const KEYS = 'QWERTASDFGZXCVB';
 const slotOf = (key: string) => KEYS.indexOf(key);
@@ -272,7 +269,7 @@ export class CommandCard {
       const full = level >= def.maxLevel;
       const blocked = full ? '' : w.upgradeBlocked(g.focus, def.id);
       return {
-        slot: slotOf(def.key), key: def.key, id: def.id, label: def.name, picture: def.needs ? unitPicture(def.needs[0]) : FOR_BUILDINGS[def.id], level: def.maxLevel > 1 ? level : undefined,
+        slot: slotOf(def.key), key: def.key, id: def.id, label: def.name, level: def.maxLevel > 1 ? level : undefined,
         cost: full ? undefined : w.upgradeCostFor(g.focus, def.id), note: full ? 'done' : undefined, tone: full ? 'done' : undefined,
         blocked, locked: first(blocked),
         tip: `${def.blurb}${def.maxLevel > 1 ? `<br>Level ${level} of ${def.maxLevel}. Right-click to keep buying it automatically.` : ''}`,

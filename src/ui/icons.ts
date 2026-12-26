@@ -158,8 +158,19 @@ const CARD: Record<CardView, Record<string, IconName>> = {
   destroy: { Z: 'yes' },
 };
 
-/** The picture for a button of the command card. `id` is the upgrade it buys, if any. */
-export function cardIcon(view: CardView, key: string, id?: string): string {
-  const name = (id && id in ICONS ? id : CARD[view][key] ?? COMMON[key]) as IconName | undefined;
-  return name ? icon(name) : '';
+/**
+ * The signs of the order keys. These are also there as pieces of folded steel, rendered from the shapes above, see steelSigns.ts.
+ * This is their order on the sheet: add new ones at the end and run art/forge/signs/signs.py.
+ */
+export const STEEL = [
+  'move', 'stop', 'hold', 'patrol', 'attack', 'stim', 'howitzer', 'repair',
+  'rally', 'load', 'unload', 'retire', 'reopen', 'destroy', 'yes', 'no',
+  'armor', 'weapons', 'range', 'regen', 'speed', 'structArmor', 'structRegen', 'capacity',
+  'turretLife', 'gunPierce', 'combatShield', 'nitro', 'slow', 'splash', 'elite',
+] as const satisfies readonly IconName[];
+export type SteelName = (typeof STEEL)[number];
+
+/** The sign for a button of the command card, unless it shows a picture. `id` is the upgrade it buys, if any. */
+export function cardSign(view: CardView, key: string, id = ''): SteelName | undefined {
+  return STEEL.find((name) => name === (id || CARD[view][key] || COMMON[key]));
 }

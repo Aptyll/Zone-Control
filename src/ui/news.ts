@@ -7,10 +7,11 @@ import { uiScale } from '../settings/uiScale';
 import type { SignalKind, Structure } from '../sim/entities';
 import { signalIcon } from '../team/wheel';
 import { escapeHtml } from './format';
-import { icon, type IconName } from './icons';
+import { icon, type IconName, STEEL } from './icons';
 import { markRead, timesRead } from './learned';
 import { text as setText } from './parts';
 import { picture, showsSoldier, structPicture, unitPicture, type PictureName } from './portraits';
+import { steelSign } from './steelSigns';
 import './news.css';
 
 export type NoticeKind = 'info' | 'good' | 'warn' | 'bad' | 'big';
@@ -58,8 +59,10 @@ export function drawFace(face: Face, size = FACE.news): Element {
     e.dataset.of = showsSoldier(face.picture) ? 'soldier' : 'building';
     e.append(picture(face.picture, face.color, size, face));
   } else if ('icon' in face) {
+    const steel = STEEL.find((name) => name === face.icon);
     e.style.color = face.color;
-    e.innerHTML = icon(face.icon);
+    if (steel) e.append(steelSign(steel, size / 2)); // the same piece as on its key
+    else e.innerHTML = icon(face.icon);
   } else {
     e.style.color = face.color;
     e.innerHTML = `<span class="signal-badge large">${signalIcon(face.signal)}</span>`;

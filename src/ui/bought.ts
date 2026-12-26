@@ -1,5 +1,6 @@
 import { UPGRADES } from '../config';
-import { icon, type IconName } from './icons';
+import type { SteelName } from './icons';
+import { steelSign } from './steelSigns';
 import './bought.css';
 
 /** Real seconds a line stays, and how long it takes to fade. */
@@ -7,6 +8,8 @@ const STAY = 3;
 const FADE = 0.4;
 /** More would grow into the battlefield. */
 const MOST = 3;
+/** How wide the grid of a sign is, in HUD pixels. */
+const SIGN = 24;
 
 interface Line { root: HTMLElement; level: HTMLElement; timers: number[] }
 
@@ -26,7 +29,8 @@ export class Bought {
     if (!line) {
       const root = document.createElement('div');
       root.className = 'slab';
-      root.innerHTML = `${icon(id as IconName)}<span>${def.name}</span><b></b>`;
+      root.innerHTML = `<span>${def.name}</span><b></b>`;
+      root.prepend(steelSign(id as SteelName, SIGN));
       line = { root, level: root.querySelector('b')!, timers: [] };
       this.lines.set(id, line);
       this.root.append(root);

@@ -2,9 +2,10 @@ import type { Game } from '../game';
 import { TEAM_HUD as TEAM } from '../render/palette';
 import { buttonOf, keyLabel, withKeys } from '../settings/keys';
 import type { CardView, Cell } from './card';
-import { cardIcon, icon } from './icons';
+import { cardSign, icon } from './icons';
 import { cardHead, markup, text } from './parts';
 import { picture, type PictureName, showsSoldier, WIDE } from './portraits';
+import { steelSign } from './steelSigns';
 import './buttons.css';
 
 const COLUMNS = 5;
@@ -13,6 +14,8 @@ const GRID = 15;
 const EXTRAS = 2;
 /** Height of a picture and how far it is pushed up, in HUD pixels, so that its subject stands between the upper edge and the name. */
 const FRAME: Partial<Record<PictureName, [height: number, up: number]>> = { bunker: [54, 9], elite: [54, 9], depot: [56, 9], sensor: [42, -3], shield: [58, 9], turret: [58, 11], howitzer: [54, 2], builder: [54, 0], nuke: [54, 4] };
+/** How wide the grid of a sign is, in HUD pixels. */
+const SIGN = 42;
 /** What marks.ts puts on a button that was just pressed, and the light of one that can be paid now. */
 const MARKS = ['pressed', 'flash-ok', 'flash-bad', 'can-now'];
 
@@ -73,19 +76,19 @@ class Square {
     else if (this.poor && !changed) e.classList.add('can-now');
     this.poor = states.poor;
     const [face, wait, key, corner, name, last] = e.children as HTMLCollectionOf<HTMLElement>;
-    // a building shows itself; an upgrade shows what it does on top of whom it is for
-    const sign = c.picture && !c.id ? '' : cardIcon(view, c.key, c.id);
-    const look = `${c.picture} ${color} ${sign}`;
+    // a thing shows itself, and an order or an upgrade what it does
+    const sign = c.picture ? undefined : cardSign(view, c.key, c.id);
+    const look = `${c.picture} ${color} ${sign} ${states.danger}`;
     if (this.look !== look) {
       this.look = look;
-      face.innerHTML = sign;
+      face.replaceChildren();
       if (c.picture) {
         const [height, up] = FRAME[c.picture] ?? [64, 8];
         const p = picture(c.picture, color, height, { wide: showsSoldier(c.picture) ? WIDE : 1 });
         p.style.top = `${-up}px`;
         p.classList.toggle('bust', c.picture === 'builder');
-        face.prepend(p);
-      }
+        face.append(p);
+      } else if (sign) face.append(steelSign(sign, SIGN, states.danger));
     }
     wait.style.setProperty('--left', `${c.wait ?? 0}turn`);
     wait.style.setProperty('--saved', String(states.poor ? Math.floor(saved * 50) / 50 : 0));

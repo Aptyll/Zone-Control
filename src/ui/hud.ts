@@ -21,6 +21,7 @@ import { fmtTime } from './format';
 import { HoverCard, placementWarning } from './hover';
 import { RESOURCE_ICONS, UNIT_ICONS, icon, type IconName } from './icons';
 import { preloadPortraits } from './portraits';
+import { preloadSigns } from './steelSigns';
 import { STRUCT_ICONS, SelectionPanel } from './selection';
 import { GroupTabs, type GroupId } from './tabs';
 import { Lobby } from './lobby';
@@ -221,6 +222,7 @@ export class Hud {
       first = false;
     });
     preloadPortraits(this.g.skins[this.g.human]);
+    preloadSigns();
   }
 
   readPalette(): void {
