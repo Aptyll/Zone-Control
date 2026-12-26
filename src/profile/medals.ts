@@ -19,6 +19,7 @@ const SIGNS = {
   ball: '<path class="d" d="M2 19.5h9V22H2zM5.2 2.5h12.5v7h-2.2V5H9l-1.5 1.8V18H5.2z"/><path d="M14.53 10L18.67 10 21.6 12.93 21.6 17.07 18.67 20 14.53 20 11.6 17.07 11.6 12.93z"/>',
   shield: '<path d="M12 1.8L4 4.8v2.4l8 4.5zM4 9.7v3.2l8 4.5v-3.2zM4.8 15.7L12 22.2v-2.4z"/><path class="d" d="M12 1.8l8 3v2.4l-8 4.5zM20 9.7v3.2l-8 4.5v-3.2zM19.2 15.7L12 22.2v-2.4z"/>',
   laurel: '<path d="M12 10.5L12 4.3 10.47 8.4zM12 10.5L17.9 8.58 13.53 8.4zM12 10.5L15.64 15.52 14.47 11.3zM12 10.5L8.36 15.52 12 13.1zM12 10.5L6.1 8.58 9.53 11.3z"/><path class="d" d="M12 10.5L12 4.3 13.53 8.4zM12 10.5L17.9 8.58 14.47 11.3zM12 10.5L15.64 15.52 12 13.1zM12 10.5L8.36 15.52 9.53 11.3zM12 10.5L6.1 8.58 10.47 8.4z"/><path class="d" transform="translate(4.5 4.8) rotate(20)" d="M0-3.4L1.6 0 0 3.4-1.6 0z"/><path class="d" transform="translate(19.5 4.8) rotate(-20)" d="M0-3.4L1.6 0 0 3.4-1.6 0z"/><path class="d" transform="translate(2.9 9.5) rotate(0)" d="M0-3.4L1.6 0 0 3.4-1.6 0z"/><path class="d" transform="translate(21.1 9.5) rotate(0)" d="M0-3.4L1.6 0 0 3.4-1.6 0z"/><path class="d" transform="translate(3.5 14.3) rotate(-22)" d="M0-3.4L1.6 0 0 3.4-1.6 0z"/><path class="d" transform="translate(20.5 14.3) rotate(22)" d="M0-3.4L1.6 0 0 3.4-1.6 0z"/><path class="d" transform="translate(6.2 18.4) rotate(-48)" d="M0-3.4L1.6 0 0 3.4-1.6 0z"/><path class="d" transform="translate(17.8 18.4) rotate(48)" d="M0-3.4L1.6 0 0 3.4-1.6 0z"/><path class="d" transform="translate(10 21) rotate(-75)" d="M0-3.4L1.6 0 0 3.4-1.6 0z"/><path class="d" transform="translate(14 21) rotate(75)" d="M0-3.4L1.6 0 0 3.4-1.6 0z"/>',
+  rounds: '<path d="M4 1.5L2 4.5 1.5 7.5H4zM1.5 9H4V19H1V10.8zM1 20.5H4V22.7H1zM12 1.5L10 4.5 9.5 7.5H12zM9.5 9H12V19H9V10.8zM9 20.5H12V22.7H9zM20 1.5L18 4.5 17.5 7.5H20zM17.5 9H20V19H17V10.8zM17 20.5H20V22.7H17z"/><path class="d" d="M4 1.5L6 4.5 6.5 7.5H4zM4 9H6.5L7 10.8V19H4zM4 20.5H7V22.7H4zM12 1.5L14 4.5 14.5 7.5H12zM12 9H14.5L15 10.8V19H12zM12 20.5H15V22.7H12zM20 1.5L22 4.5 22.5 7.5H20zM20 9H22.5L23 10.8V19H20zM20 20.5H23V22.7H20z"/>',
   storm: '<path d="M2 2.5h20l-2.5 3.7h-15zM8.5 12.5h10l-3 3.7H11z"/><path class="d" d="M5.5 7.5H21l-3 3.7H8.5zM12 17.5h4l-4.5 5z"/>',
   crown: '<path d="M2 6l5.5 4.5L12 3.5v13H4zM4.2 18H12v3H4.2z"/><path class="d" d="M22 6l-5.5 4.5L12 3.5v13h8zM19.8 18H12v3h7.8z"/>',
 } as const;
@@ -27,8 +28,8 @@ const OF: Record<string, keyof typeof SIGNS | { icon: IconName }> = {
   tutorial: 'tutorial', match: 'match', expand: { icon: 'bunker' }, breach: { icon: 'destroy' }, nuke: { icon: 'nuke' }, howitzer: { icon: 'howitzer' },
   win: 'win', 'win-ffa': { icon: 'rally' }, 'win-normal': { icon: 'upgrade' }, 'win-clean': { icon: 'armor' }, comeback: 'comeback', 'win-hard': { icon: 'command' },
   'all-soldiers': 'soldiers', army: 'army', 'nuke-hit': { icon: 'splash' }, kills: { icon: 'attack' }, wreck: 'wreck', fast: { icon: 'stim' },
-  matches: 'tally', wins: { icon: 'elite' }, 'all-kills': { icon: 'weapons' }, 'matches-2': 'shield', 'wins-2': 'laurel', 'all-kills-2': 'storm',
-  streak: { icon: 'nitro' }, 'all-wreck': 'ball', ladder: 'crown',
+  matches: 'tally', wins: { icon: 'elite' }, 'all-kills': 'rounds', 'matches-2': 'shield', 'wins-2': 'laurel', 'all-kills-2': 'storm',
+  streak: { icon: 'flame' }, 'all-wreck': 'ball', ladder: 'crown',
 };
 const PIPS = { bronze: 1, steel: 2, gold: 3 };
 

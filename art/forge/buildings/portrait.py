@@ -1,4 +1,4 @@
-"""Pictures of the buildings and the nuke for the command card and the selection panel, ready to be tinted in the browser.
+"""Pictures of the buildings, the nuke and the whole Builder for the command card and the selection panel, ready to be tinted in the browser.
 
     npx tsx tools/building-shapes.ts /tmp/shapes          (in the repository: the shapes the game itself builds)
     python portrait.py [name ...] [--shapes /tmp/shapes] [--res 384] [--spp 96] [--out folder]
@@ -24,6 +24,7 @@ SHOTS = {
     'sensor': dict(at=(.1, 0, 1.72), size=5.1, az=-26, el=20),
     'shield': dict(at=(0, 0, .75), size=4.5, az=-28, el=32),
     'turret': dict(at=(.05, -.02, .85), size=6.1, az=-26, el=30),
+    'worker': dict(at=(.03, 0, .86), size=1.98, az=-34, el=14, clip='run', t=.72, yaw=-2, bone='head'),  # on the way with the welder in front
     'nuke': dict(at=(.02, .035, .06), size=1.52, az=-30, el=16, nose=(-.80, -.46, .60)),  # its nose points left, down and toward the viewer
 }
 VARNISH = (.35, .22)  # how much clear coat lies on the paint, and how rough it is
@@ -171,11 +172,16 @@ def main():
         S = SHOTS[name]
         s = preview.reset()
         s.view_settings.look, s.view_settings.exposure = portrait.LOOK, portrait.EXPOSURE
-        stands = name != 'nuke'
-        to_matte, to_mask = model(s, f'{a.shapes}/{name}.f32', S['size']) if stands else warhead(S)
+        stands, lamps = name != 'nuke', STAND
+        if name == 'worker':
+            lamps, (_, to_matte, to_mask) = portrait.FACE, portrait.soldier('builder', S)
+        elif stands:
+            to_matte, to_mask = model(s, f'{a.shapes}/{name}.f32', S['size'])
+        else:
+            lamps, (to_matte, to_mask) = portrait.WHOLE, warhead(S)
         if stands:
             floor(s, S['size'])
-        portrait.lights(s, S['at'], S['size'], S['az'], S['el'], STAND if stands else portrait.WHOLE)
+        portrait.lights(s, S['at'], S['size'], S['az'], S['el'], lamps)
         preview.VIEWS['portrait'] = (S['az'], S['el'])
         preview.camera(s, 'portrait', Vector(S['at']), S['size'])
         portrait.sheet(s, to_matte, to_mask, a.res, a.spp, f'{a.out}/{name}.webp', shade=grounded if stands else None, wide=1)

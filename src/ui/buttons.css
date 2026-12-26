@@ -61,8 +61,9 @@
 .cmd-face .sign { inset: -2px 0 auto; margin: 0 auto; translate: none; }
 /* a key that a tip asks for is a light tile, so the wide signs of the upgrades make room for it */
 .cmd[data-up]:has(> .next) .sign { left: 10px; }
-/* a soldier's shoulders run out into the key */
-.cmd-face .bust { mask: linear-gradient(#000 60%, transparent 80%) intersect, linear-gradient(90deg, transparent 2%, #000 24%, #000 76%, transparent 98%); }
+/* and for a level of two digits */
+.cmd.high .sign { right: 12px; }
+#hud.slim .cmd.high .sign { right: 6px; }
 /* a picture reaches into the corner of the key, so it makes room for the letter there */
 .cmd-face:not(:has(.sign)) { mask: radial-gradient(circle at 10px 10px, transparent 8px, #000 19px); }
 /* and as small as it is here it needs more light than in the unit display */
@@ -75,6 +76,10 @@
 /* what it has reached so far. In the player's color, so nobody takes it for a second key */
 .cmd.able u { color: var(--you-ink); }
 .cmd u .icon { width: 12px; height: 12px; }
+/* a picture shows a thing, and this sign what it gets */
+.cmd.marked u { right: 6px; color: #dbe2ea; }
+.cmd.marked u .icon { width: 16px; height: 16px; }
+.cmd.marked:not(.able) u { color: inherit; }
 .cmd-name { position: absolute; left: 0; right: 0; top: var(--name); text-align: center; }
 .cmd em { position: absolute; left: 0; right: 0; top: var(--price); display: flex; align-items: center; justify-content: center; font-style: normal; line-height: 0.92; font-variant-numeric: tabular-nums; }
 .cmd.able > :is(em, kbd:not(.next)) { color: #dbe2ea; }
