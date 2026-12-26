@@ -1,25 +1,19 @@
 /*
- * The selection panel in the middle of the console (selection.ts), on the same grid as the tabs above it: a block is one
- * unit (--u) wide. It is the same plate as the open tab, and whoever is selected stands in it. Guide: docs/visuals/hud.md.
+ * The selection panel in the middle of the console (selection.ts): one plate below the tabs, of the same kind as the open
+ * one, and whoever is selected stands in it. No seams, or a soldier would belong to the tab above. Guide: docs/visuals/hud.md.
  */
 #selpanel { position: absolute; left: var(--block); bottom: var(--in); font: 600 16px/1.2 var(--font); }
-/* how wide a picture is, and where the words beside it begin */
-#sel-body > .slab { --win: calc(var(--u) - 8px); --words: calc(var(--win) + 14px); }
-#sel-body { display: grid; grid-template: repeat(var(--rows), minmax(0, 1fr)) / repeat(var(--columns), minmax(0, 1fr)); width: var(--wide); height: var(--panel); }
-/* every seam goes on from one between two tabs: one thing has all the room, of two the second has two places. The width is that of the places, in pixels, because Safari compares the conditions below with the wrong size without it */
-#sel-body > * { width: calc(var(--wide) / var(--columns) * var(--places, 1)); }
-#sel-body > :only-child { grid-column: 1 / -1; --places: var(--columns); }
-#sel-body > :first-child:nth-last-child(2) { grid-column: 1 / -3; --places: calc(var(--columns) - 2); }
-#sel-body > :first-child + :last-child { grid-column: -3 / -1; --places: 2; }
 /* no light on the upper edge, because the open tab goes on into it */
-#selpanel .slab { --f1: #1f2429; --f2: #1c2125; --f3: #191d21; --hi: transparent; --lo: rgba(255, 255, 255, 0.05); }
-#selpanel [role='button'].slab:hover { --f1: #272d33; --f2: #23292e; --f3: #1f2429; }
-/* a place that is free is a dark window. The sign is cut into it: dark, with light on its lower edge */
-#selpanel .vacant { --f1: #0e1013; --f2: #101316; --f3: #13161a; display: grid; place-items: center; }
-#selpanel .vacant::before { box-shadow: inset 0 3px 7px rgba(0, 0, 0, 0.6), inset -1px -1px 0 rgba(255, 255, 255, 0.05); }
-.vacant .icon { width: 52px; height: 52px; color: #08090b; filter: drop-shadow(1px 1px 0 #ffffff1c); }
+#sel-body {
+  --f1: #1f2429; --f2: #1c2125; --f3: #191d21; --hi: transparent; --lo: rgba(255, 255, 255, 0.05);
+  display: grid; grid-template: repeat(var(--rows), minmax(0, 1fr)) / repeat(var(--columns), minmax(0, 1fr)); width: var(--wide); height: var(--panel);
+}
+/* three or more have no room for a light each, so there is one behind all of them */
+#sel-body:has(> .pick:nth-child(3)) { --tint: radial-gradient(ellipse 60% 118% at 46% 4%, #4d5863, #353d46a0 48%, #1b202500); }
+/* how wide a picture is, and where the words beside it begin. The width of a place is in pixels, because Safari compares the conditions below with the wrong size without it */
+#sel-body > * { --win: calc(var(--u) - 8px); --words: calc(var(--win) + 14px); position: relative; width: calc(var(--wide) / var(--columns)); }
 /* something else was picked: its picture and its words are there at once and settle in a moment */
-#sel-body.fresh > .slab > * { animation: settleIn 0.12s ease-out; }
+#sel-body.fresh > * { animation: settleIn 0.12s ease-out; }
 @keyframes settleIn { from { opacity: 0.4; } }
 
 /*
@@ -27,32 +21,40 @@
  * edge in between: another box in the box made it look like a cage. A portrait is a button, a still is not.
  */
 .portrait, .still {
-  --soft: 50px; --end: 0px; --out: 90deg;
+  --soft: 50px; --end: 0px; --out: 90deg; --begin: 0px;
   position: absolute; left: var(--half); top: var(--half); bottom: var(--half); width: calc(var(--words) - 2px); box-sizing: border-box; padding-right: calc(var(--words) - 2px - var(--win));
   overflow: hidden; display: grid; place-content: start center;
   background: linear-gradient(#232a30, #232a3000 30px), radial-gradient(ellipse 66% 92% at 36% 26%, #4b5661, #2e353d 54%, #1b2025);
   clip-path: polygon(0 0, 100% 0, 100% 100%, var(--bl) 100%, 0 calc(100% - var(--bl)));
-  mask: linear-gradient(var(--out), #000 calc(100% - var(--end) - var(--soft)), #000c calc(100% - var(--end) - 0.68 * var(--soft)), #0004 calc(100% - var(--end) - 0.3 * var(--soft)), transparent calc(100% - var(--end)));
+  mask: linear-gradient(var(--out), transparent, #000 var(--begin), #000 calc(100% - var(--end) - var(--soft)), #000c calc(100% - var(--end) - 0.68 * var(--soft)), #0004 calc(100% - var(--end) - 0.3 * var(--soft)), transparent calc(100% - var(--end))) no-repeat;
 }
 /* a building stands in the middle and has no shoulders to cut, so only its light runs out */
 [data-picture] { --soft: 30px; }
 :is(.portrait, .still) > canvas { display: block; grid-area: 1 / 1; }
-.portrait:hover > canvas { filter: brightness(1.15); }
+:is(.one > .portrait:hover, .pick:hover > .portrait) > canvas { filter: brightness(1.15); }
 /* a Brute's head sits low between the shoulders. This way all of them look out at about the same height */
 [data-face='2'] > canvas { translate: 0 8px; }
 /* a building stands in the lower half of its picture. There is some air on both sides of it */
 #sel-body { --pic: 134px; --up: -17px; }
+#sel-body:not(.rows):has(> .post:nth-child(3)) { --pic: 118px; --up: -26px; }
 #sel-body.rows { --pic: 74px; --up: -12px; }
 #sel-body.tight { --pic: 80px; --up: -16px; }
 [data-picture] > canvas { width: var(--pic) !important; height: var(--pic) !important; translate: 0 var(--up); }
 .tall > canvas { translate: 0 -3px; }
-/* a building that is not finished gets its color from the ground up. No line where it ends: a bright one looked like a mark for the selected one */
-.site > :is(.portrait, .still)::after { content: ''; position: absolute; inset: 0 0 calc(100% * var(--done) - 16px * (1 - var(--done))); background: linear-gradient(to top, #15191d00, #15191dc4 16px); }
+/* a building that is not finished comes out of the dark from the ground up. No line where it ends: a bright one looked like a mark for the selected one */
+.site > :is(.portrait, .still) > canvas { --to: calc(12% + 64% * var(--done)); mask: linear-gradient(to top, #000 var(--to), #0004 calc(var(--to) + 12px)); }
 /* every slab starts with a name on the same line */
 .sel-name, .pick-name { position: absolute; left: var(--words); right: 12px; top: 9px; white-space: nowrap; overflow: hidden; font: 700 20px/26px var(--font); color: #eef2f6; font-variant-numeric: tabular-nums; }
 
-/* one of several: a kind of soldier with a mark for each of them, or a building */
+/* one of several: a kind of soldier with a mark for each of them, or a building. The picture begins as softly as it ends, but not at the edge of the panel */
 .pick { container: pick / inline-size; }
+:is(.pick + .pick, .sums + .sums) > :is(.portrait, .still) { --begin: 34px; }
+.pick:active > * { translate: 0 1px; }
+/* the orders are for one kind only: the others stand in the dark */
+.crew > * { transition: opacity var(--settle), filter var(--settle); }
+#sel-body:has(> .crew.on) > .crew:not(.on) { --lamp: 0.4; }
+.crew:not(.on) > :not(.portrait) { opacity: var(--lamp, 1); }
+.crew > .portrait { filter: brightness(var(--lamp, 1)); }
 .pick-name { display: flex; align-items: baseline; gap: 6px; }
 .pick-name small { font-weight: 600; font-size: var(--small); color: var(--muted); }
 .crew .pick-name { right: 4px; }
@@ -74,33 +76,42 @@
 @container pick (min-width: 280.1px) { .post:not(.site) > .bar { display: none; } }
 .post.off canvas { filter: saturate(0.35) brightness(0.6); }
 
-/* no room beside the picture: everything goes on top of it, with the health along the edge */
+/* no room beside the picture: the words stand below the face, with the health under them, and what is behind them runs out into the plate */
 @container pick (max-width: 280px) {
-  .pick > .portrait { width: auto; right: var(--half); padding: 0; mask: none; }
-  .crew > .portrait > canvas { width: max(222px, 100cqw) !important; height: auto !important; margin: 0; }
-  .pick .pick-name { display: flex; gap: 6px; left: var(--half); right: var(--half); top: auto; bottom: var(--half); height: 54px; padding: 14px 8px 0 10px; line-height: 26px; background: linear-gradient(transparent, #14171be6 45%); }
+  .pick > .portrait { width: auto; right: 0; padding: 0; background: none; mask: none; }
+  /* each a little in front of the next one, on which their shadow falls. Shoulders that a picture cuts off run out before its edge */
+  .crew > .portrait {
+    --broad: clamp(140px, 180cqw, 222px); /* in narrow places everybody is smaller, or nobody would see the second one behind the first */
+    --air: 24px; /* nothing on both sides, because Chrome leaves the last pixels out of a mask that moves */
+    pointer-events: none; left: 50%; right: auto; width: calc(var(--broad) + 2 * var(--air)); margin-left: calc(-0.5 * var(--broad) - var(--air)); padding: 0 var(--air); filter: drop-shadow(8px 1px 7px rgba(5, 7, 9, 0.8)) brightness(var(--lamp, 1));
+    mask: linear-gradient(90deg, transparent var(--air), #000 calc(var(--air) + 24px), #000 calc(100% - var(--air) - 24px), transparent calc(100% - var(--air))) intersect, linear-gradient(#000 52%, #0006 72%, transparent 88%);
+  }
+  .crew > .portrait > canvas { width: 100% !important; height: auto !important; margin-top: calc((222px - var(--broad)) / 5); }
+  .pick .pick-name { display: flex; justify-content: center; gap: 6px; left: 4px; right: 4px; top: auto; bottom: 16px; line-height: 26px; }
   .pick .name { font-size: 16px; font-weight: 600; }
   .post .pick-name:has(small:not(:empty)) i { display: none; }
-  .pick .bar { display: block; left: 11px; right: 11px; top: auto; bottom: 9px; height: 4px; }
+  .pick .bar { display: block; left: 24px; right: 24px; top: auto; bottom: 10px; height: 3px; }
   .pick .bar[data-level='full'], .pick > :is(.roster, .tenths, .sel-seats) { display: none; }
 }
 
 @container pick (max-width: 125px) {
-  .pick .pick-name { gap: 4px; padding: 16px 4px 0 6px; }
+  .pick .pick-name { gap: 4px; }
   .pick-name b { font-size: 16px; }
   .pick .name { font-size: var(--small); }
+  .pick .name i { display: none; }
 }
+@container pick (max-width: 90px) { .crew .pick-name small { display: none; } }
 
 /* many buildings: rows of small ones */
-.rows .pick > .portrait { --soft: 24px; width: 76px; right: auto; padding-right: 10px; mask: linear-gradient(90deg, #000 calc(100% - var(--soft)), transparent); }
-.rows .pick-name { display: grid; left: 72px; right: 6px; top: 11px; bottom: auto; height: auto; padding: 0; line-height: 17px; background: none; }
+.rows .pick > .portrait { width: 76px; right: auto; }
+.rows .pick .pick-name { display: grid; justify-content: start; gap: 0; left: 78px; right: 6px; top: 12px; bottom: auto; line-height: 17px; }
 .rows .pick .name { font-size: var(--small); }
 .rows .pick .name i { display: none; }
-.rows .pick .bar { left: 72px; right: 10px; top: auto; bottom: 11px; }
+.rows .pick .bar { left: 78px; right: 14px; top: auto; bottom: 10px; }
 /* no room for words */
-.tight .pick > .portrait { width: auto; right: var(--half); padding: 0; mask: none; }
+.tight .pick > .portrait { width: auto; right: 0; }
 .tight .pick .pick-name { display: none; }
-.tight .pick .bar { left: 6px; right: 6px; bottom: 6px; }
+.tight .pick .bar { left: calc(50% - 32px); right: calc(50% - 32px); bottom: 4px; }
 
 /* One soldier, one kind of them or one building: the picture has one and a half places and shows both shoulders. The name leads, the numbers stand half a place apart. */
 #sel-body > .one { --win: calc(1.5 * var(--u) - 8px); container: one / inline-size; }
