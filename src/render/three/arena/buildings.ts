@@ -2,7 +2,7 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, LatheGe
 import { ST } from '../../../config';
 import { STAR } from '../../symbols';
 import { rnd } from '../combat/kit';
-import { faceDown, flip, tumble, type Blueprint, type Drop } from './blueprint';
+import { flip, tumble, type Blueprint, type Drop } from './blueprint';
 import { BUNKER_PLAN } from './bunker';
 import { KIND, LIFT_DEPTH, gantryGeometry, gunHullGeometry, gunSiteGeometry, join, part, plan, plate, profile } from './pieces';
 import { ARENA } from './style';
@@ -31,78 +31,90 @@ const still: Drop = { to: [0, 0, 0], turn: [0, 0, 0] };
 
 // ------------------------------------------------------------------ supply depot
 
-/** A square frame lying flat, the sign for supply that the top bar uses too. */
-const supplySign = (r: number, w: number, y: number) => [-1, 1].flatMap((s) => [
-  part(box(2 * r, 0.03, w, [0, y, s * (r - w / 2)]), KIND.Plain, B.icon),
-  part(box(w, 0.03, 2 * r - 2 * w, [s * (r - w / 2), y, 0]), KIND.Plain, B.icon),
-]);
+/** Cargo containers standing free on a low deck: half width, half length, and the heights of their floor and roof. */
+const CAN = { wide: 0.5, long: 1.5, from: 0.34, to: 1.46, apart: 1.3 };
 
+/** Two doors with a gap between them and their locking bars, on the end of a container that faces +z. */
+const doors = () => {
+  const mid = (CAN.from + CAN.to) / 2, tall = CAN.to - CAN.from;
+  return [
+    trim(box(2 * CAN.wide - 0.1, tall - 0.14, 0.05, [0, mid, CAN.long])),
+    ...[-1, 1].flatMap((s) => [
+      paint(box(CAN.wide - 0.12, tall - 0.24, 0.06, [s * (CAN.wide / 2 - 0.02), mid, CAN.long + 0.02])),
+      pale(box(0.05, tall - 0.16, 0.05, [s * 0.15, mid, CAN.long + 0.07])),
+    ]),
+  ];
+};
+
+/**
+ * A stack of goods, not a fort: no walls, no slits, nothing that looks like armor. Fresh test players took the first
+ * version, containers behind sloped walls with dark hatches, for a bunker.
+ */
 const DEPOT: Blueprint = {
   half: 2,
-  roof: 1.75,
+  roof: 1.95,
   pieces: {
     base: {
       pivot: [0, 0, 0],
-      make: () => join([trim(plan(plate(2.1, -2.1, 2.1, 0.5), 0.14)), shell(plan(plate(1.75, -1.75, 1.75, 0.4), 0.05).translate(0, 0.13, 0)), dark(plan(plate(1.5, -1.5, 1.5, 0.3), 0.4).translate(0, 0.14, 0))]),
+      make: () => join([trim(plan(plate(2.1, -2.0, 2.0, 0.22), 0.16)), shell(plan(plate(2.0, -1.9, 1.9, 0.2), 0.2, 0.04).translate(0, 0.08, 0))]),
     },
-    wall: {
-      pivot: [0, 0.1, 1.95],
-      make: () => join([
-        shell(profile([[2.04, 0.1], [2.0, 0.42], [1.62, 0.9], [1.4, 0.9], [1.4, 0.1]], 2.75, 0.04)),
-        pale(box(2.3, 0.05, 0.07, [0, 0.91, 1.6])),
-        // a loading hatch in the slope
-        dark(box(1.15, 0.05, 0.36).rotateX(0.9).translate(0, 0.66, 1.83)),
-        trim(box(0.12, 0.09, 0.4).rotateX(0.9).translate(0, 0.66, 1.83)),
-      ]),
-    },
+    // a clamp on the deck that holds the outer containers
     post: {
-      pivot: [0, 0.5, 2.2],
-      make: () => join([
-        shell(profile([[1.75, 0.1], [1.75, 1.06], [2.1, 1.02], [2.5, 0.5], [2.62, 0.1], [2.62, 0]], 0.78, 0.06)),
-        trim(profile([[1.8, 1.0], [1.8, 1.12], [2.12, 1.1], [2.45, 0.64], [2.35, 0.6]], 0.34, 0.02)),
-      ]),
+      pivot: [0, 0.3, 1.98],
+      make: () => join([shell(profile([[1.62, 0.1], [1.62, 0.52], [1.74, 0.52], [1.98, 0.28], [1.98, 0.1]], 0.5, 0.03))]),
     },
     can: {
-      pivot: [0, 0.85, 0],
+      pivot: [0, (CAN.from + CAN.to) / 2, 0],
       make: () => join([
-        paint(plan(plate(0.41, -1.38, 1.38, 0.18), 0.82, 0.08).translate(0, 0.5, 0)),
-        ...[-0.98, 0.98].map((z) => trim(box(0.87, 0.86, 0.14, [0, 0.9, z]))),
+        paint(plan(plate(CAN.wide, -CAN.long, CAN.long, 0.05), CAN.to - CAN.from, 0.04).translate(0, CAN.from, 0)),
+        // the frame at both ends, feet, and the ribs of its sheet metal
+        ...[-1, 1].map((s) => trim(box(2 * CAN.wide + 0.12, CAN.to - CAN.from + 0.14, 0.15, [0, (CAN.from + CAN.to) / 2, s * (CAN.long - 0.08)]))),
+        ...[-1, 1].map((s) => trim(box(2 * CAN.wide - 0.16, 0.12, 0.3, [0, CAN.from - 0.04, s * 1.15]))),
+        // ribs on the long sides only: with a ribbed roof it looked like the cells of a battery
+        ...Array.from({ length: 11 }, (_, i) => (i - 5) * 0.225).map((z) => paint(box(2 * CAN.wide + 0.07, CAN.to - CAN.from - 0.2, 0.11, [0, (CAN.from + CAN.to) / 2, z]))),
+        // rails along the edges of the roof, and corner castings to lift it by
+        ...[-1, 1].map((s) => trim(box(0.07, 0.07, 2 * CAN.long - 0.3, [s * (CAN.wide - 0.02), CAN.to, 0]))),
+        ...[-1, 1].flatMap((s) => [-1, 1].map((e) => pale(box(0.17, 0.1, 0.17, [s * (CAN.wide - 0.02), CAN.to + 0.05, e * (CAN.long - 0.08)])))),
+        ...doors(),
       ]),
     },
-    lid: {
-      pivot: [0, 1.4, 0],
-      make: () => join([trim(plan(plate(0.88, -0.74, 0.74, 0.22), 0.24, 0.05).translate(0, 1.22, 0)), paint(plan(plate(0.7, -0.56, 0.56, 0.15), 0.12, 0.03).translate(0, 1.42, 0)), ...supplySign(0.38, 0.14, 1.55)]),
+    // a loose crate with straps on top of the middle one: different sizes say "goods", three equal blocks said "battery"
+    crate: {
+      pivot: [0, CAN.to + 0.28, 0.35],
+      make: () => join([
+        pale(plan(plate(0.42, -0.1, 0.8, 0.06), 0.46, 0.04).translate(0, CAN.to + 0.04, 0)),
+        ...[0.1, 0.6].map((z) => trim(box(0.88, 0.5, 0.09, [0, CAN.to + 0.27, z]))),
+      ]),
     },
   },
   order: [
     { name: 'base', lands: 0 },
-    ...[1.5, 3.5, 2.5, 0.5].map((q, k) => ({ name: 'post', yaw: q * QUARTER, lands: 0.14 + k * 0.08 })),
-    ...[2, 1, 3, 0].map((q, k) => ({ name: 'wall', yaw: q * QUARTER, lands: 0.46 + k * 0.08 })),
-    ...[-1, 1, 0].map((x, k) => ({ name: 'can', x, lands: 0.78 + k * 0.06 })),
-    { name: 'lid', lands: 0.98 },
+    ...[0, 2].flatMap((q, k) => [-1, 1].map((x, i) => ({ name: 'post', yaw: q * QUARTER, x: x * CAN.apart, lands: 0.16 + k * 0.12 + i * 0.06 }))),
+    ...[-1, 1, 0].map((x, k) => ({ name: 'can', x: x * CAN.apart, lands: 0.5 + k * 0.16 })),
+    { name: 'crate', lands: 0.98 },
   ],
-  vents: [[-1.1, 1.3, -1.1], [1.2, 1.3, -0.8]],
-  fires: [[-1.0, 1.4, 0.9], [1.6, 0.8, 1.5], [1.1, 1.4, -0.9]],
+  vents: [[-1.2, 1.5, -1.0], [1.3, 1.5, -0.7]],
+  fires: [[-1.2, 1.55, 0.8], [0.65, 0.9, 1.3], [1.3, 1.55, -0.7]],
   scars: [
-    [[4.8, 1.5, 1.33, 0, 0.3], [0.9, 1.45, 1.33, 0, 0.27]],
-    [[7.3, 1.98, 0.68, 0.9, 0.36], [3.1, 1.45, 1.33, 0, 0.3], [0.35, 1.9, 0.66, 0.9, 0.3]],
+    [[4.8, 1.5, 1.6, 0, 0.3], [0.9, 1.5, 1.6, 0, 0.27]],
+    [[7.3, 1.5, 1.6, 0, 0.34], [3.1, 1.45, 1.6, 0, 0.3], [0.1, 1.72, 0.95, Math.PI / 2, 0.3]],
   ],
   drop: ({ name, x = 0 }, i) => {
-    if (name === 'wall') return faceDown(2.15);
-    if (name === 'post') return tumble(0.2, i % 2 === 0);
-    if (name === 'can') return x ? { to: [x * rnd(0.6, 1.3), -0.42, rnd(-0.4, 0.5)], turn: [rnd(-0.1, 0.1), rnd(-0.6, 0.6), -x * rnd(1.4, 1.7)], hop: 0.7 } : { to: [0, -0.6, 0.1], turn: [0.16, rnd(-0.3, 0.3), 0.12] };
-    if (name === 'lid') return { to: [rnd(-0.7, 0.7), -1.05, rnd(0.6, 1.1)], turn: [rnd(0.2, 0.35), rnd(-0.7, 0.7), rnd(-0.2, 0.2)], hop: 1.4, time: 0.85 };
+    if (name === 'post') return tumble(0.15, i % 2 === 0);
+    if (name === 'can') return x ? { to: [Math.sign(x) * rnd(0.3, 0.7), -0.5, rnd(-0.4, 0.5)], turn: [rnd(-0.1, 0.1), rnd(-0.5, 0.5), -Math.sign(x) * rnd(1.45, 1.65)], hop: 0.7 } : { to: [0, -0.64, 0.1], turn: [0.12, rnd(-0.3, 0.3), 0.1] };
+    if (name === 'crate') return { to: [rnd(-0.7, 0.7), -1.45, rnd(1.5, 2.0)], turn: [rnd(0.1, 0.3), rnd(-0.7, 0.7), rnd(-0.2, 0.2)], hop: 1.4, time: 0.85 };
     return still;
   },
 };
 
-/** What an upgraded depot adds: armored side stores with painted arrows. */
+/** What an upgraded depot adds: a smaller crate with a painted arrow on each outer container. */
 export function depotUpgradeGeometry(): BufferGeometry {
   return join([-1, 1].flatMap((s) => {
     const arrow = plan([[-0.3, 0.16], [0, -0.16], [0.3, 0.16], [0.3, 0.36], [0, 0.04], [-0.3, 0.36]], 0.04, 0.005);
     return [
-      trim(plan([[-0.42, -0.95], [0.42, -0.95], [0.42, 0.95], [-0.42, 0.95]], 0.42, 0.07).translate(s * 1.52, 0.98, 0)),
-      ...[-0.42, 0.22].map((z) => part(arrow.clone().translate(s * 1.52, 1.39, z), KIND.Paint)),
+      shell(plan(plate(0.47, -0.85, 0.85, 0.1), 0.46, 0.05).translate(s * CAN.apart, CAN.to + 0.07, 0)),
+      ...[-0.55, 0.55].map((z) => trim(box(0.98, 0.48, 0.1, [s * CAN.apart, CAN.to + 0.27, z]))),
+      ...[-0.34, 0.16].map((z) => part(arrow.clone().translate(s * CAN.apart, CAN.to + 0.5, z), KIND.Paint)),
     ];
   }));
 }

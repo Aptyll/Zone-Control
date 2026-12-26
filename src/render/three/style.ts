@@ -56,7 +56,11 @@ export const STYLE3D = {
   } as Record<number, number>,
 
   structure: {
-    rememberedShade: 0.5,
+    /**
+     * A building that is out of sight, under the fog that already darkens it. Seen as a whole board (`farZoom` pixels
+     * per world unit) it is only the fog, or its roof is a few pixels that are nearly black.
+     */
+    remembered: { near: 0.62, far: 1.15, nearZoom: 18, farZoom: 7 },
     unbuiltShade: 0.55,
     /** A retired bunker makes nothing, so it goes dark. */
     retiredShade: 0.55,
