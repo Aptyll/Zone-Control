@@ -10,8 +10,8 @@
 /*
  * The sign leads: it is large, and its key, name and price are small around it. Can I do it now? The key says it itself. A
  * light one with bright words can be pressed. A dark one cannot, and why is easy to tell: all gray and with a lock, something
- * else has to come first. In its colors, it only costs too much, and the light rises in it while the minerals come in, like a
- * building that grows. Flat and with a check mark, it is done.
+ * else has to come first. In its colors, it only costs too much, and a light runs around it as soon as it can be paid. Flat
+ * and with a check mark, it is done.
  */
 .cmd.slab { color: #77818c; }
 .cmd.slab.able { color: #eef2f6; }
@@ -28,7 +28,7 @@
 /* a soldier's shoulders run out into the key */
 .cmd-face .bust { mask: linear-gradient(#000 60%, transparent 80%) intersect, linear-gradient(90deg, transparent 2%, #000 24%, #000 76%, transparent 98%); }
 /* a picture reaches into the corner of the key, so it makes room for the letter there */
-.cmd-face:not(:has(.sign)) { --corner: radial-gradient(circle at 10px 10px, transparent 8px, #000 19px); mask: var(--corner); }
+.cmd-face:not(:has(.sign)) { mask: radial-gradient(circle at 10px 10px, transparent 8px, #000 19px); }
 
 .cmd kbd .icon { width: 17px; height: 17px; margin: -1px 0 0 -3px; }
 .cmd u { position: absolute; right: 7px; top: 5px; display: flex; align-items: center; gap: 2px; text-decoration: none; font: 700 var(--small)/15px var(--font); }
@@ -41,8 +41,7 @@
 .cmd:not(.able) .gem { filter: grayscale(1); opacity: 0.5; }
 .cmd:not(.able) kbd:not(.next) { color: #7a838e; }
 .cmd.poor > :is(.cmd-name, em, u) { color: #98a3ae; }
-.cmd.poor .cmd-face { filter: none; opacity: 1; }
-.cmd.poor .cmd-face { --level: calc(5px + 38px * var(--saved)); mask: linear-gradient(to top, #000 var(--level), rgba(0, 0, 0, 0.36) calc(var(--level) + 1px)) intersect, var(--corner, linear-gradient(#000 0 0)); }
+.cmd.poor .cmd-face { filter: none; opacity: 0.42; }
 .cmd.poor .gem { filter: none; opacity: 0.7; }
 .cmd.done { --f1: #14171a; --f2: #14171a; --f3: #14171a; --hi: transparent; --lo: transparent; color: #aeb8c2; }
 .cmd.done .cmd-face { filter: none; opacity: 0.8; }

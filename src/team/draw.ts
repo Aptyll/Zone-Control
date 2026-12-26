@@ -53,8 +53,10 @@ const REACH = reach(S.badge, S.edge);
 const ABOVE = REACH + S.badge * 2;
 /** How far a badge's tip stands above the middle of a building whose roof reaches `top` world units up the screen, at this many pixels per world unit. */
 const over = (top: number, zoom: number): number => (top + S.over.bar) * zoom + S.over.gap;
-/** The window pixels a signal takes above the middle of a bunker. `half` is half its width. */
-export const signalHeight = (half: number, zoom: number): number => (over(half * S.over.bunker, zoom / uiScale()) + ABOVE) * uiScale();
+/** The same for a bunker, in HUD pixels: whatever points at one from above starts here, so its health bar stays free. `half` is half its width, `zoom` in window pixels. */
+export const overBunker = (half: number, zoom: number): number => over(half * S.over.bunker, zoom / uiScale());
+/** The window pixels a signal takes above the middle of a bunker. */
+export const signalHeight = (half: number, zoom: number): number => (overBunker(half, zoom) + ABOVE) * uiScale();
 
 /**
  * Signs on a 24 x 24 grid, drawn as lines unless `solid`. Attack is the rifle and defend the wall of the player's own orders

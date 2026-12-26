@@ -64,6 +64,7 @@ export class ReplayTable {
     if (!r) return;
     const { players } = r.world;
     const most = COLUMNS.map((c) => Math.max(...players.map((p) => (p.alive ? c.of(p) : 0))));
+    const largest = COLUMNS.map((c) => Math.max(...players.map(c.of)));
     for (const row of this.root.querySelectorAll<HTMLElement>('[data-eye]')) {
       const id = Number(row.dataset.eye);
       row.classList.toggle('on', id === r.eye);
@@ -74,7 +75,7 @@ export class ReplayTable {
         const cell = row.children[i + 1];
         const has = p.alive || c.id === 'score'; // that is what stays of somebody who is out
         const n = has ? c.of(p) : 0;
-        text(cell, has ? number(n) : '');
+        text(cell, has ? number(n, largest[i]) : '');
         cell.classList.toggle('most', p.alive && n > 0 && n === most[i]);
         cell.classList.toggle('none', n === 0);
       });

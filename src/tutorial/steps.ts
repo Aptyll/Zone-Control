@@ -92,7 +92,7 @@ function enemyAnchor(c: StepCtx): Anchor[] {
 
 function bunkerAnchor(c: StepCtx): Anchor[] {
   const eb = c.world.structById(c.tw.enemyBunker);
-  return eb?.alive ? [{ kind: 'point', x: eb.x, y: eb.y, r: eb.half + 1.5, tone: 'enemy', label: 'Enemy bunker', signal: eb.half }] : [];
+  return eb?.alive ? [{ kind: 'point', x: eb.x, y: eb.y, r: eb.half + 1.5, tone: 'enemy', label: 'Enemy bunker', bunker: eb.half }] : [];
 }
 
 function crystalAnchor(c: StepCtx): Anchor[] {
@@ -112,7 +112,7 @@ function plural(n: number, one: string, many: string): string {
 const NUKING: TaskDef[] = [
   { label: '{3} Builder', done: (c) => c.host.selectionHasBuilder() || c.host.inputMode() === 'nuke' || c.saw('nukeBlast') },
   { label: '{N} Nuke', done: (c) => c.host.inputMode() === 'nuke' || c.saw('nukeBlast') },
-  { label: '{LMB} Click the red circle', done: (c) => c.saw('nukeBlast') },
+  { label: '{LMB} Click the squad', done: (c) => c.saw('nukeBlast') },
 ];
 
 export const STEPS: StepDef[] = [

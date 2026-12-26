@@ -336,10 +336,11 @@ export class EndScreen {
   private teams(played: string): string {
     const { game } = this;
     const { world: w, human: me } = game;
+    const largest = Math.max(...w.players.map((p) => p.stats.score));
     const rows = standings(w, me).map(({ place, players }) => `<tbody${players.includes(me) ? ' class="own"' : ''}>${players.map((i, k) => {
       const p = w.players[i];
       const fate = place === 1 ? 'Winner' : p.alive ? 'Still in' : `Out at ${fmtTime(p.eliminatedTick / SIM_HZ)}`;
-      return `<tr>${k ? '' : `<td rowspan="${players.length}">${place ?? ''}</td>`}<td class="end-name" style="--team:${TEAM[i]}; --ink:${TEAM_INK[i]}"><i data-face="${i}"></i>${escapeHtml(game.playerName(i))}</td><td>${fate}</td><td>${number(p.stats.score)}</td></tr>`;
+      return `<tr>${k ? '' : `<td rowspan="${players.length}">${place ?? ''}</td>`}<td class="end-name" style="--team:${TEAM[i]}; --ink:${TEAM_INK[i]}"><i data-face="${i}"></i>${escapeHtml(game.playerName(i))}</td><td>${fate}</td><td>${number(p.stats.score, largest)}</td></tr>`;
     }).join('')}</tbody>`).join('');
     return `<table class="end-list end-teams${w.mode === 'teams' ? '' : ' single'}"><caption>${played}<b>${fmtTime(w.time)}</b></caption>${rows}</table>`;
   }

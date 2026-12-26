@@ -24,6 +24,12 @@ describe('a number as the player reads it', () => {
     expect([9999.5, 14335, 1234567].map(number)).toEqual(['10,000', '14,335', '1,234,567']);
     expect([-250, -12000].map(number)).toEqual(['-250', '-12,000']);
   });
+
+  it('has a comma wherever the largest number of its column has one', () => {
+    const column = (all: number[]) => all.map((n) => number(n, Math.max(...all)));
+    expect(column([9120, 4860, 4260])).toEqual(['9120', '4860', '4260']);
+    expect(column([14765, 7775, 6990, 0])).toEqual(['14,765', '7,775', '6,990', '0']);
+  });
 });
 
 describe('a number that runs to its new value', () => {

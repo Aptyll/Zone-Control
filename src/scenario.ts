@@ -12,7 +12,7 @@ export interface Scenario {
   readonly id: string;
   /** Which map layout and team setup it is written for. */
   readonly mode: Mode;
-  /** Hide the built-in tip bar while this scenario runs. */
+  /** It explains everything by itself: no tips while it runs, and no words about an order that was just picked. */
   readonly hidesTips?: boolean;
   /** Leave the expert switch out of the upgrades. */
   readonly hidesExpert?: boolean;

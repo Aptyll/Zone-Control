@@ -102,12 +102,13 @@ export class Scoreboard {
     const w = g.world;
     if (w !== this.world) this.build(w);
     const table = standings(w);
+    const largest = Math.max(...table.map((t) => t.score), ...w.players.map((p) => p.stats.score));
     for (const t of table) {
       const { box, head } = this.teams.get(t.team)!;
       box.classList.toggle('own', t.team === w.players[g.human].team);
       // the total counts only who is still there, so a team that is out has none
-      if (head) this.fill(head, t.players[0], CORNERS[w.corners.indexOf(t.team)], t.alive ? number(t.score) : '', t.alive);
-      for (const i of t.players) this.fill(this.rows[i], i, this.name(i), number(w.players[i].stats.score), w.players[i].alive);
+      if (head) this.fill(head, t.players[0], CORNERS[w.corners.indexOf(t.team)], t.alive ? number(t.score, largest) : '', t.alive);
+      for (const i of t.players) this.fill(this.rows[i], i, this.name(i), number(w.players[i].stats.score, largest), w.players[i].alive);
     }
     this.rows.forEach((row, i) => {
       const mate = i !== g.human && w.players[i].alive && w.allied(i, g.human);

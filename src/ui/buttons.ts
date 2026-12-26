@@ -66,9 +66,8 @@ class Square {
       e.dataset.up = c?.id ?? '';
     }
     if (!c) return;
-    const saved = c.cost ? (c.purse ?? minerals) / c.cost : 1;
     const states = {
-      blocked: !!c.blocked, poor: !c.blocked && saved < 1, danger: c.tone === 'danger', done: c.tone === 'done', waiting: !!c.wait, auto: !!c.auto?.on, aiming: !!c.aiming, able: false,
+      blocked: !!c.blocked, poor: !c.blocked && (c.cost ?? 0) > (c.purse ?? minerals), danger: c.tone === 'danger', done: c.tone === 'done', waiting: !!c.wait, auto: !!c.auto?.on, aiming: !!c.aiming, able: false,
     };
     states.able = !(states.blocked || states.poor || states.done || states.waiting);
     for (const [name, on] of Object.entries(states)) e.classList.toggle(name, on);
@@ -92,7 +91,6 @@ class Square {
       } else if (sign) face.append(steelSign(sign, SIGN, states.danger));
     }
     wait.style.setProperty('--left', `${c.wait ?? 0}turn`);
-    face.style.setProperty('--saved', String(states.poor ? Math.floor(saved * 38) / 38 : 1));
     markup(key, keyOf(c));
     markup(corner, `${c.auto?.on ? icon('repeat') : ''}${c.level || ''}`);
     text(name, c.label);

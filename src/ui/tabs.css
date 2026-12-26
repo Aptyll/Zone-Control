@@ -24,7 +24,7 @@
   --tint: linear-gradient(var(--you) 0 0) 0 0 / var(--lead) var(--thick) no-repeat, var(--wash);
 }
 .tab.on::before { animation: lead 0.18s var(--ease); }
-.tab.on > :is(b, b:empty + .name) { color: #fff; }
+.tab.on:not([data-mood='idle']) > :is(b, b:empty + .name) { color: #fff; }
 .tab.on > kbd { color: #dde3ea; }
 /* how it is doing, below all of it: one line, or one for each bunker */
 .tab .bars { position: absolute; left: 25px; right: 11px; top: 34px; display: flex; gap: 3px; }

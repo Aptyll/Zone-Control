@@ -569,7 +569,7 @@ describe('tutorial playthrough', () => {
 
 describe('the camera of a lesson', () => {
   const [x, y] = TUTORIAL.enemyBunker;
-  const bunker = { kind: 'point' as const, x, y, r: 5.25, tone: 'enemy' as const, signal: 3.75 };
+  const bunker = { kind: 'point' as const, x, y, r: 5.25, tone: 'enemy' as const, bunker: 3.75 };
   const at = (w: number, h: number) => {
     const cam = new Camera();
     Object.assign(cam, { w, h });
@@ -583,7 +583,7 @@ describe('the camera of a lesson', () => {
       for (const army of [null, { x: x - 25, y: y + 22 }, { x, y: y - 20 }]) {
         const cam = at(w, h);
         Object.assign(cam, frame(cam, bunker, army));
-        expect(cam.sy(y) - signalHeight(bunker.signal, cam.zoom)).toBeGreaterThanOrEqual(SAFE.top - 0.01);
+        expect(cam.sy(y) - signalHeight(bunker.bunker, cam.zoom)).toBeGreaterThanOrEqual(SAFE.top - 0.01);
         expect(cam.sy(y) + bunker.r * cam.zoom).toBeLessThan(h - 200);
       }
     }
