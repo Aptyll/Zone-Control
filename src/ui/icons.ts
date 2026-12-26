@@ -83,7 +83,7 @@ const ICONS = {
   slow: cut('M4.5 1.8h15v2.8h-15zM4.5 19.4h15v2.8h-15zM12 12L17 18.2 7 18.2z', 'M7 5.8L17 5.8 12 12z'),
   splash: cut('M12 9.2L14.8 12 12 14.8 9.2 12z', 'M16.47 1.2L22.8 7.53 20.7 8.4 15.6 3.3zM22.8 16.47L16.47 22.8 15.6 20.7 20.7 15.6zM7.53 22.8L1.2 16.47 3.3 15.6 8.4 20.7zM1.2 7.53L7.53 1.2 8.4 3.3 3.3 8.4z') + part(0.62, 4.56, 4.56, cut(...ROOF)),
   // the whole mouse, for the picture of the controls. As steel it is larger and in a file of its own (public/forge/mouse.webp)
-  mouse: cut('M11.3 1.2L8.3 1.7 5.6 4.1 4.5 8 4.5 10.2 11.3 11.2 11.3 9.5 10.1 8.3 10.1 4.7 11.3 3.5zM12 12.4L4.5 11.3 4.4 15 5.4 19 8 22 12 23zM11.3 4.6L12.7 4.6 13.1 5.1 13.1 7.9 12.7 8.4 11.3 8.4 10.9 7.9 10.9 5.1z', 'M12.7 1.2L15.7 1.7 18.4 4.1 19.5 8 19.5 10.2 12.7 11.2 12.7 9.5 13.9 8.3 13.9 4.7 12.7 3.5zM12 12.4L19.5 11.3 19.6 15 18.6 19 16 22 12 23z'),
+  mouse: cut('M11.3 1.2L8.3 1.7 5.6 4.1 4.5 8 4.5 10.2 11.3 11.2 11.3 9.5 10.1 8.3 10.1 4.7 11.3 3.5zM12.7 1.2L15.7 1.7 18.4 4.1 19.5 8 19.5 10.2 12.7 11.2 12.7 9.5 13.9 8.3 13.9 4.7 12.7 3.5zM11.3 4.6L12.7 4.6 13.1 5.1 13.1 7.9 12.7 8.4 11.3 8.4 10.9 7.9 10.9 5.1z', 'M4.5 11.3L12 12.4 19.5 11.3 19.6 15 18.6 19 16 22 12 23 8 22 5.4 19 4.4 15z'),
   leftClick: `<g transform="matrix(-1 0 0 1 24 0)">${MOUSE}</g>`,
   rightClick: MOUSE,
   // a crate of the collection, with its sign on the front
@@ -102,7 +102,7 @@ const ICONS = {
   skip: cut('M2.5 5l8 7-8 7zM10.5 5l8 7-8 7z', 'M19.2 5h2.8v14h-2.8z'),
   eye: cut('M8.7 12a3.3 3.3 0 1 0 6.6 0a3.3 3.3 0 1 0-6.6 0z', 'M1 12L6.5 6.2 12 4.6 17.5 6.2 23 12 17.5 17.8 12 19.4 6.5 17.8zM6.8 12a5.2 5.2 0 1 0 10.4 0a5.2 5.2 0 1 0-10.4 0z'),
   // once more: undo a change, start a replay over
-  again: cut('M3 2.5L3 10 10.5 10z') + '<path class="s d" d="M5.8 7.6A8.2 8.2 0 1 1 4 14"/>',
+  again: cut('M2.6 2.2L2.6 10.4 10.8 10.4z', 'M5.3 3L15.8 3 21.4 8.6 21.4 16.4 15.8 22 8.2 22 2.6 16.4 2.6 12.2 6.1 12.2 6.1 14.9 9.7 18.5 14.3 18.5 17.9 14.9 17.9 10.1 14.3 6.5 8.8 6.5z'),
   // menus
   back: cut('M15.8 3.2v5.1L11.3 12H5.6z', 'M5.6 12h5.7l4.5 3.7v5.1z'),
   next: cut('M8.2 3.2v5.1l4.5 3.7h5.7z', 'M18.4 12h-5.7l-4.5 3.7v5.1z'),
@@ -182,7 +182,7 @@ export const STEEL = [
   'turretLife', 'gunPierce', 'combatShield', 'nitro', 'slow', 'splash', 'elite', 'upgrade',
   'trooper', 'raider', 'brute', 'sniper', 'builder', 'bunker', 'depot', 'sensor',
   'shieldTower', 'tower', 'turret',
-  'settings', 'keys', 'leave', 'fullscreen', 'sound', 'muted', 'nuke', 'addBuilder', 'expand',
+  'settings', 'keys', 'leave', 'fullscreen', 'sound', 'muted', 'nuke', 'addBuilder', 'expand', 'again',
 ] as const satisfies readonly IconName[];
 export type SteelName = (typeof STEEL)[number];
 

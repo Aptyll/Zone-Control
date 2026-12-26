@@ -7,14 +7,11 @@ import { drawing } from '../ui/icons';
 
 const picture = (inside: string): string => `<svg class="set-picture" viewBox="0 0 64 40" aria-hidden="true">${inside}</svg>`;
 
-/** A screen with the match on it: the small map, the tabs and the orders, `k` times their usual size. */
-const screen = (x: number, y: number, w: number, h: number, k: number): string => {
-  const [map, tab, gap] = [8 * k, 2.5 * k, 1.5];
-  const low = y + h - gap;
-  return `<rect class="l" x="${x}" y="${y}" width="${w}" height="${h}" rx="2"/>
-    <rect class="f" x="${x + gap}" y="${low - map}" width="${map}" height="${map}"/>
-    <rect class="f" x="${x + gap + map + 1.5}" y="${low - tab}" width="${7 * k}" height="${tab}"/>
-    <rect class="f" x="${x + w - gap - 11 * k}" y="${low - 6.5 * k}" width="${11 * k}" height="${6.5 * k}"/>`;
+/** A screen with the match on it, `k` times the usual size: the minimap, the tabs with what is selected, and the orders. */
+const screen = (x: number, y: number, w: number, k: number): string => {
+  const h = w * 0.5625, one = w * k, low = y + h - 1.3, right = x + w - 1.3;
+  const block = (left: number, wide: number, high: number) => `<rect class="f" x="${left}" y="${low - high * one}" width="${wide * one}" height="${high * one}"/>`;
+  return `<rect class="l" x="${x}" y="${y}" width="${w}" height="${h}" rx="1"/>${block(x + 1.3, 0.12, 0.12)}${block(x + 1.8 + 0.12 * one, 0.28, 0.085)}${block(right - 0.19 * one, 0.19, 0.085)}`;
 };
 
 /** Two soldiers, the right one hurt, with what is left of their health over them, or nothing. */
@@ -26,11 +23,11 @@ const soldiers = (left: number | null, right: number | null): string => {
 
 export const PICTURES: Record<string, Record<string, string>> = {
   interfaceSize: {
-    auto: picture(screen(1, 14, 26, 17, 0.62) + screen(30, 5, 33, 26, 1)),
-    '0.85': picture(screen(8, 3, 48, 33, 0.8)),
-    1: picture(screen(8, 3, 48, 33, 1.15)),
-    1.25: picture(screen(8, 3, 48, 33, 1.5)),
-    1.5: picture(screen(8, 3, 48, 33, 1.85)),
+    auto: picture(screen(1, 16.5, 25, 1.15) + screen(29, 11.3, 34, 1.15)),
+    '0.85': picture(screen(5, 4, 54, 0.85)),
+    1: picture(screen(5, 4, 54, 1.1)),
+    1.25: picture(screen(5, 4, 54, 1.35)),
+    1.5: picture(screen(5, 4, 54, 1.6)),
   },
   healthBars: { damaged: picture(soldiers(null, 0.45)), always: picture(soldiers(1, 0.45)), never: picture(soldiers(null, null)) },
 };

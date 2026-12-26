@@ -16,7 +16,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '../../..'))
 # the same numbers are in src/ui/steelSigns.ts: pixels of a sign on the sheet, signs side by side, and how much of the 24 x 24 grid one shows, so that its shadow has room
 CELL, COLUMNS, SHOWS = 160, 8, 30
-LARGE = {'mouse': 480}  # shown larger than a key: a file of its own, this many pixels for the same part of the grid
+# shown larger than a key: a file of its own, this many pixels for the same part of the grid, and the steel of what is turned away. The palm of the mouse is dark, so its buttons stand out
+LARGE = {'mouse': (480, '#39424c')}
 # in units of the grid: how high a fold is, how high the lowest edge, how steep a plate may be, and how far edges are rounded
 FOLD, LOW, STEEP, ROUND = 3.1, 1.0, .58, .24
 PLATE = .72  # a plate without a fold lies flat, at this share of the height of a fold
@@ -272,10 +273,11 @@ def main():
     for i, (name, svg) in enumerate(shapes):
         if a.names and name not in a.names:
             continue
+        size, away = LARGE.get(name, (CELL, None))
         sign = plates(ET.fromstring(svg))
-        obs = [forge(plate, sign, mats) for plate in sign]
+        obs = [forge(plate, sign, (mats[0], steel(name, away)) if away else mats) for plate in sign]
         s.render.filepath = os.path.join(a.out, f'{name}.png')
-        s.render.resolution_x = s.render.resolution_y = LARGE.get(name, CELL)
+        s.render.resolution_x = s.render.resolution_y = size
         bpy.ops.render.render(write_still=True)
         look = Image.open(s.render.filepath)
         for ob in obs:
