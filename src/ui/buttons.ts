@@ -13,6 +13,8 @@ const COLUMNS = 5;
 /** The grid, and above it the buttons that only the upgrades have. */
 const GRID = 15;
 const EXTRAS = 2;
+const rowOf = (slot: number) => Math.floor(slot / COLUMNS);
+const columnOf = (slot: number) => slot % COLUMNS;
 /** Height of a picture and how far it is pushed up, in HUD pixels, so that its subject stands between the upper edge and the name. */
 const FRAME: Partial<Record<PictureName, [height: number, up: number]>> = { bunker: [54, 9], elite: [54, 9], depot: [56, 9], sensor: [42, -3], shield: [58, 9], turret: [58, 11], howitzer: [54, 2], builder: [54, 0], nuke: [54, 4] };
 /** How wide the grid of a sign is, in HUD pixels, and where nothing stands below the names of a row. */
@@ -102,20 +104,27 @@ class Square {
   }
 }
 
-/** Draws the command card: every order at its fixed place in a grid of five by three, and nothing where there is no order. */
+/**
+ * Draws the command card: every order at its fixed place in a grid of five by three. They are one closed board in the corner
+ * of the screen, with an empty place where no order is. It is only as large as it has to be: a row without any order is not
+ * there, and what is above it moves down.
+ */
 export class OrderButtons {
   private squares: Square[];
+  private places: HTMLElement[];
   private side: HTMLElement;
   private question: HTMLElement;
   /** The upgrade under the mouse. */
   pointed = '';
 
   constructor(private g: Game, private root: HTMLElement, private playerName: (i: number) => string, on: Presses) {
-    const some = (n: number, at: (i: number) => [row: number, column: number]) =>
-      Array.from({ length: n }, (_, i) => `<button class="cmd slab hidden" style="grid-area:${at(i).join('/')}"></button>`).join('');
-    root.innerHTML = `<div class="cmd-grid">${some(GRID, (i) => [Math.floor(i / COLUMNS) + 1, (i % COLUMNS) + 1])}<b class="cmd-ask">Blow it up?</b></div>
-      <div class="cmd-extras">${some(EXTRAS, (i) => [1, COLUMNS - i])}<span class="whose"></span></div>`;
+    const some = (n: number, tag: string, name: string, at: (i: number) => [row: number, column: number]) =>
+      Array.from({ length: n }, (_, i) => `<${tag} class="${name} slab hidden" style="grid-area:${at(i).join('/')}"></${tag}>`).join('');
+    const onGrid = (i: number): [number, number] => [rowOf(i) + 1, columnOf(i) + 1];
+    root.innerHTML = `<div class="cmd-grid">${some(GRID, 'i', 'vacant', onGrid)}${some(GRID, 'button', 'cmd', onGrid)}<b class="cmd-ask vacant slab hidden">Blow it up?</b></div>
+      <div class="cmd-extras">${some(EXTRAS, 'button', 'cmd', (i) => [1, COLUMNS - i])}<span class="whose"></span></div>`;
     this.squares = [...root.querySelectorAll<HTMLElement>('.cmd')].map((e) => new Square(e));
+    this.places = [...root.querySelectorAll<HTMLElement>('i.vacant')];
     this.side = root.querySelector('.whose')!;
     this.question = root.querySelector('.cmd-ask')!;
     const point = (id = '') => {
@@ -152,13 +161,16 @@ export class OrderButtons {
       this.root.dataset.view = view;
       this.root.dataset.turn = this.root.dataset.turn === 'a' ? 'b' : 'a'; // two names for one animation, so that it runs again
     }
-    const rowOf = (slot: number) => Math.floor(slot / COLUMNS);
     const alone = Array.from({ length: rowOf(this.squares.length - 1) + 1 }, (_, row) => cells.every((c) => rowOf(c.slot) !== row || !foot(c)));
     this.squares.forEach((s, i) => s.draw(view, cells.find((c) => c.slot === i), alone[rowOf(i)], minerals, TEAM[g.focus]));
+    const asks = view === 'destroy';
+    this.question.classList.toggle('hidden', !asks); // between its two answers, where the empty places would be
+    const slots = cells.map((c) => c.slot).filter((slot) => slot < GRID);
+    const from = Math.min(...slots.map(columnOf));
+    this.places.forEach((e, i) => e.classList.toggle('hidden', asks || slots.includes(i) || columnOf(i) < from || !slots.some((slot) => rowOf(slot) === rowOf(i))));
     // two armies, two sets of upgrades: a switch between them stands on the first square
     const both = view === 'upgrades' ? g.commanded.filter((p) => g.world.players[p].alive) : [];
     markup(this.side, both.length < 2 ? '' : both.map((p) =>
       `<button data-whose="${p}" class="slab words${p === g.focus ? ' on' : ''}" style="--you:${TEAM[p]}" data-tip="Upgrades for ${p === g.human ? 'your own' : `${this.playerName(p)}'s`} soldiers and buildings"><i></i>${this.playerName(p)}</button>`).join(''));
-    this.question.classList.toggle('hidden', view !== 'destroy');
   }
 }

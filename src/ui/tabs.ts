@@ -1,4 +1,4 @@
-import { BUILD, SIM_HZ, ST, STRUCT_STATS, UNIT_STATS, UT } from '../config';
+import { BUILD, CONTROLS, SIM_HZ, ST, STRUCT_STATS, UNIT_STATS, UT } from '../config';
 import type { Game } from '../game';
 import { underFire } from '../input/groups';
 import { OWN_GROUPS, keyFor, keyLabel, withKeys } from '../settings/keys';
@@ -60,8 +60,12 @@ const tab = (i: number, icon: string, name: string, extra = ''): string =>
 export class GroupTabs {
   private tabs: HTMLElement[];
   private own: HTMLElement[];
+  /** What closes the row of the player's own groups: a place for each group that is not there, and one after the last group. */
+  private places: HTMLElement[];
   /** The army, and each of the player's own groups. */
   private losses = new Map<string, Losses>(['army', ...OWN_GROUPS].map((id) => [id, new Losses()]));
+  /** The last press on a tab. */
+  private last: { id: string; x: number; y: number; at: number } | null = null;
   /** How many there are: the last one only appears with the first Howitzer. */
   shown = 4;
 
@@ -70,16 +74,24 @@ export class GroupTabs {
     press: (id: string, e: PointerEvent) => void, private fillIcons: (root: HTMLElement) => void,
   ) {
     root.innerHTML = GROUPS.map(({ name, icon }, i) => tab(i, icon, name)).join('');
-    ownRoot.innerHTML = OWN_GROUPS.map((_id, i) => tab(GROUPS.length + i, '', '', ` group hidden" style="grid-column: ${i + 1}`)).join('');
+    ownRoot.innerHTML = OWN_GROUPS.map((_id, i) => tab(GROUPS.length + i, '', '', ` group hidden" style="grid-column: ${i + 1}`)).join('')
+      + Array.from({ length: OWN_GROUPS.length + 1 }, (_, i) => `<i class="vacant slab hidden" style="grid-column: ${i + 1}"></i>`).join('');
     this.tabs = [...root.children] as HTMLElement[];
-    this.own = [...ownRoot.children] as HTMLElement[];
+    this.own = [...ownRoot.querySelectorAll<HTMLElement>('.tab')];
+    this.places = [...ownRoot.querySelectorAll<HTMLElement>('.vacant')];
     // on press, not click, like every button of the console
-    for (const row of [root, ownRoot]) row.addEventListener('pointerdown', (e) => {
-      const t = (e.target as HTMLElement).closest<HTMLElement>('.tab');
-      if (!t) return;
+    root.parentElement!.addEventListener('pointerdown', (e) => {
+      const tab = (e.target as HTMLElement).closest<HTMLElement>('.tab');
+      const { last } = this;
+      // the first press on a tab makes it rise with the panel, so the second one of a double press is meant for it, too
+      const twice = !!last && e.timeStamp - last.at < 1000 * CONTROLS.doubleTap && Math.hypot(e.clientX - last.x, e.clientY - last.y) < CONTROLS.dragStart;
+      const id = twice ? last.id : tab && ALL[Number(tab.dataset.tab) - 1];
+      this.last = id ? { id, x: e.clientX, y: e.clientY, at: e.timeStamp } : null;
+      if (!id) return;
       e.preventDefault();
-      press(ALL[Number(t.dataset.tab) - 1], e);
-    });
+      if (!tab) e.stopPropagation(); // not for what is there now
+      press(id, e);
+    }, true);
   }
 
   /** Finds a group's tab. */
@@ -107,6 +119,7 @@ export class GroupTabs {
   private fill(e: HTMLElement, look: Look, key: string, on: boolean, tip: string): void {
     const { count = '', more = '', lines = [], mood = '', why = '' } = look;
     e.classList.toggle('on', on);
+    e.classList.toggle('long', count.length > 2); // in the smallest windows it needs the room of the sign
     if (e.dataset.mood !== mood) e.dataset.mood = mood;
     text(e.firstElementChild, key);
     markup(e.querySelector('b')!, count + (more && `<small>${more}</small>`));
@@ -151,7 +164,13 @@ export class GroupTabs {
         mood: hit ? (units.size ? 'fight' : 'alarm') : undefined, why: hit ? (units.size ? FALLING : UNSEEN) : '',
       }, key, on, `${cardHead('Your group', key)}${names.join(', ')}<br>${withKeys(`Twice shows where it is. {Ctrl} + {${OWN_GROUPS[i]}} replaces it with your selection, {Shift} + {${OWN_GROUPS[i]}} adds to it.`)}`);
     });
-    this.ownRoot.classList.toggle('any', this.own.some((e) => !e.classList.contains('hidden')));
+    const there = this.own.map((e) => !e.classList.contains('hidden'));
+    const last = there.lastIndexOf(true);
+    this.ownRoot.classList.toggle('any', last >= 0);
+    this.places.forEach((e, i) => {
+      e.classList.toggle('hidden', last < 0 || there[i] || i > last + 1);
+      e.classList.toggle('after', i > last);
+    });
   }
 
   /** How many of these are under fire where the player is looking, and how many elsewhere. */

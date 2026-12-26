@@ -336,6 +336,11 @@ const PARTS = {
     s = await taps('1', 2); check('1 twice shows the bigger army, not the empty middle', near(s, 154, 153), s);
     s = await taps('1', 3); check('and once more the other one', near(s, 64, 90), s);
     s = await taps('1', 2); check('later it starts again with the bigger one', near(s, 154, 153), s);
+    const armyTab = () => page.evaluate(() => { const r = document.querySelector('[data-tab="1"]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+    await pick([]); await page.evaluate(() => window.game.cam.look(100, 100)); await pause();
+    const low = await armyTab(); await page.mouse.click(...low); await page.waitForTimeout(150); await page.mouse.click(...low); await pause(); s = await now();
+    const high = await armyTab();
+    check('with nothing selected the tabs stand lower. The first press makes them rise, and a second one there still counts for the same tab', high[1] < low[1] - 40 && near(s, 154, 153) && s.sel.length === big.length + small.length - 3, [low, high, s]);
     const away = () => page.evaluate(() => window.game.cam.look(100, 100));
     const face = async () => { const r = await page.evaluate(() => { const r = document.querySelector('#sel-body .portrait').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); await page.mouse.click(...r); await page.waitForTimeout(70); return now(); };
     await pick(small); await away(); await press('Control+f'); s = await now(); check('Ctrl + F shows the selection', near(s, 64, 90) && same(s.sel, small), s);
@@ -649,6 +654,17 @@ const PARTS = {
     p = await st(); await page.waitForTimeout(1100); s = await st(); await page.waitForTimeout(200); const t = await st();
     check('leaving the window there rolls on a little, then stops', p.y - s.y > 8 && p.y - s.y < 60 && t.y === s.y, [p.y, s.y, t.y]);
     await page.mouse.move(...mid);
+    // in a window that is smaller than the screen, more than the very edge scrolls
+    const larger = (n) => page.evaluate((k) => { for (const side of ['width', 'height']) if (k) Object.defineProperty(screen, side, { value: k, configurable: true }); else delete screen[side]; }, n);
+    await larger(4000); await press('1');
+    const lowest = await page.evaluate(() => innerHeight - 8);
+    const find = (what) => page.evaluate(([y, of]) => { for (let x = 40; x < innerWidth - 40; x += 10) if (document.elementFromPoint(x, y)?.closest(of)) return x; return null; }, [lowest, what]);
+    for (const [what, moves] of [['#game', true], ['.cmd', false], ['#selpanel', false]]) {
+      await go(100, 100); p = await st(); const x = await find(what);
+      await page.mouse.move(x, lowest); await page.waitForTimeout(250); s = await st(); await page.mouse.move(...mid);
+      check(moves ? 'near the lower edge of a window the camera scrolls over the ground' : `but not over ${what === '.cmd' ? 'an order' : 'the unit display'}`, x && moves === s.y > p.y + 3, [x, p.y, s.y]);
+    }
+    await larger(0);
 
     for (const k of ['ArrowLeft', 'ArrowDown']) await page.keyboard.down(k);
     await page.waitForTimeout(2200);

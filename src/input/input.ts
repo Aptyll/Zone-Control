@@ -550,8 +550,8 @@ export class Input {
       const k = Math.min(1, coast.left / fade);
       return [coast.dx * k, coast.dy * k];
     }
-    // in fullscreen the mouse stops at the edge, so the very edge is enough and nothing scrolls by accident
-    const z = window.innerWidth >= screen.width && window.innerHeight >= screen.height ? fullscreen : zone;
+    // in fullscreen the mouse stops at the edge, so the very edge is enough and nothing scrolls by accident. Nor does it over the buttons that stand there
+    const z = !this.overBoard || (window.innerWidth >= screen.width && window.innerHeight >= screen.height) ? fullscreen : zone;
     return [side(this.mouseX, g.cam.w, z), side(this.mouseY, g.cam.h, z)];
   }
 
