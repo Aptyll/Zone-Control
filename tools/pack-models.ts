@@ -68,11 +68,15 @@ export async function packModel(file: Uint8Array): Promise<Uint8Array> {
     done.add(i);
   };
 
+  const given = g.accessors.map((a) => ({ ...a }));
+  /** Blender writes data that two meshes have in common only once. Here each mesh gets a copy, because each is put in an order of its own. */
+  const own = (i: number): number => (done.has(i) ? g.accessors.push({ ...given[i] }) - 1 : i);
+
   for (const p of g.meshes.flatMap((m) => m.primitives)) {
+    if ((p.mode ?? 4) !== 4 || p.indices === undefined) throw new Error('only triangle meshes are supported');
+    p.indices = own(p.indices);
+    for (const name in p.attributes) p.attributes[name] = own(p.attributes[name]);
     const attributes = Object.entries(p.attributes);
-    if ((p.mode ?? 4) !== 4 || p.indices === undefined || [p.indices, ...attributes.map(([, i]) => i)].some((i) => done.has(i))) {
-      throw new Error('only triangle meshes with their own data are supported');
-    }
     const ia = g.accessors[p.indices];
     const raw = read(p.indices);
     const wide = new Uint32Array(ia.componentType === USHORT ? new Uint16Array(raw.buffer) : new Uint32Array(raw.buffer));
