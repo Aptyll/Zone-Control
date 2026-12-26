@@ -1,7 +1,7 @@
 import { ST } from '../config';
 import type { Game } from '../game';
 import { places } from '../input/groups';
-import { route, type Stop } from '../input/route';
+import { rallyStops, route, type Stop } from '../input/route';
 import type { Unit } from '../sim/entities';
 import type { Camera } from './camera';
 import { FEEDBACK, MARKS, strokeMark, traceCorners, type OrderKind, type Spot } from './feedback';
@@ -19,11 +19,11 @@ export function drawPlans(ctx: CanvasRenderingContext2D, cam: Camera, g: Game, t
   ctx.lineCap = 'butt';
   for (const id of g.selStructs) {
     const s = w.structures[id];
-    if (s.type !== ST.Bunker || s.rallyX < 0) continue;
+    if (s.type !== ST.Bunker || !s.rally.length) continue;
     let from: Spot & { size: number } = { x: s.x, y: s.y, size: s.look };
-    for (const q of [{ x: s.rallyX, y: s.rallyY }, ...s.rallyPath]) {
-      const to = { ...q, size: 0 };
+    for (const to of rallyStops(g, s)) {
       drawLeg(ctx, cam, from, to, 'go', time);
+      if (to.unit !== undefined) drawStop(ctx, cam, to);
       from = to;
     }
   }

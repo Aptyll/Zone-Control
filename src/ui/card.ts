@@ -192,7 +192,7 @@ export class CommandCard {
     const bunkers = this.structs().filter((s) => s.type === ST.Bunker);
     const inside = bunkers.flatMap((s) => w.garrisonOf(s));
     const cap = w.garrisonCapacity(g.focus);
-    const rally: Cell = { slot: 0, key: 'Y', mouse: true, label: 'Rally', tip: `Right-click the ground: new soldiers walk there, fighting on the way. Each bunker has its own rally point. Hold {Shift} to add up to 5 stops. {rally} and a left-click does the same.`, ...this.aim({ kind: 'rally' }) };
+    const rally: Cell = { slot: 0, key: 'Y', mouse: true, label: 'Rally', tip: `Right-click the ground: new soldiers walk there, fighting on the way. Right-click one of your units: they follow it and do not fight. Each bunker has its own rally point. Hold {Shift} to add up to 5 stops.`, ...this.aim({ kind: 'rally' }) };
     if (!bunkers.some((s) => s.built)) return [rally, ...this.common()];
     const cells: Cell[] = [
       rally,

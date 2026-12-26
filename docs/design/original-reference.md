@@ -155,6 +155,7 @@ Seen in [a ZC4 guide](https://www.youtube.com/watch?v=qPINjiugyIA) (from 4:00) a
 [File] for the rally rules; the rest is how every StarCraft II army works [Base].
 
 - Each bunker has its own rally point, with up to 5 stops (hold Shift). New units attack-move along them.
+- A stop can be a unit instead of a place: new soldiers then get a plain Move onto it [File], so they follow it and do not fight, like everybody on a Move [Base]. If it is dead before they are made, they attack-move to where it stood when the rally was set [File]. If it falls while they are on the way, they [still walk to where it was](https://news.blizzard.com/en-us/article/4488317/game-guide-buildings) [Base]. Our guesses: with another stop after it they go on once they reach it, a leader who goes into a bunker counts as gone, and only units of the own team can lead. Code: `World.follow`.
 - With Shift, orders wait for the ones before them: moves, attacks, patrols, buildings, repairs [Base]. Which ones, and what we could not find out: [controls.md](controls.md#planning-ahead-with-shift).
 - Move (M), Stop, Hold, Patrol (P), Attack (A), Rally (Y), Stim, Load and Unload. P pauses only when no soldiers are selected; Esc always pauses.
 - Tab steps through the kinds of units in a mixed selection. With nothing to step through, it shows or hides the scoreboard, which is [Ours]. Holding it always shows the scoreboard.
@@ -198,7 +199,8 @@ Watched on 2026-12-25, because a map file does not show how people play: [some f
 Do not add to this list without Noah's OK.
 
 **Missing from ours**
-- Rallying onto a unit, so that new soldiers follow it.
+- Rallying onto a building. In the file new soldiers get the same Move onto it; ours attack-move to that spot.
+- Following somebody with soldiers that are already there. In StarCraft II a right-click on a friend does that [Base]; ours go to the spot.
 - Separate upgrade buildings. Ours are all on key 4.
 
 **Different in ours**
