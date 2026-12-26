@@ -17,7 +17,7 @@ The game's normal look since 2026-12-24, picked by Noah from three training-simu
 | Third | Brute | Hexagons |
 | Center | Sniper | Range circles and a cross |
 
-Each ring is also one small step lighter than the one outside it. Every tile carries a faint symbol of the unit it makes. The same symbol is on the roof of a bunker built there.
+Each ring is also one small step lighter than the one outside it. Every tile carries a quiet symbol of the unit it makes. It is lighter than the tile's lit edge, because it is the rule a new player has to learn. The same symbol is on the roof of a bunker built there.
 
 - **Held tile:** a thin line in the owner's color around a tile with a bunker on it. If two players have a bunker on one tile, the older bunker keeps the line.
 - **Bunker:** a closed, eight-sided pillbox with firing slits (Noah's pick, 2026-12-24; he did not want the old hangar's conveyor belt, or soldiers in view). The two lights on the gatehouse fill up until the next unit is ready. The door always faces the camera, because the tilted view hides a door that faces away.
@@ -62,6 +62,7 @@ The old quarry map is still behind `?art=forge`, for comparison. It only has sta
 The hall has one large warm lamp high on the left, a little behind the board, and cool light from everywhere else (`ARENA.sun`, `ARENA.room`). So everything has a bright side, a cool side and a shadow that falls to the right, where the camera sees it. Rules that keep it working:
 
 - **The lamp must not go further behind the board.** The camera looks at the fronts of bunkers and units; with the lamp at `z = -0.5` they went black and armies got darker than the floor. The cool strip on the player's side (`room.rimFrom`) is there to light the fronts.
+- **The floor keeps its touch of blue.** Tried on 2026-12-26: with half of it taken out, blue soldiers stood out exactly as much as before (7.6 in OKLab x100, blurred, both times), and the board looked like concrete.
 - **The floor is a slab per tile, not a drawing.** The edge of a tile is bright on the left and top and dark on the right and bottom. Lines and symbols are cut in, with a thin shadow in the cut. Each plate is brushed, a quarter turn from its neighbour, and mirrors the lamps a little differently, so tiles differ without a loud color.
 - **A little brighter in the middle than in the corners** (`floor.pool`; the corners were much darker until 2026-12-26, which left the first minutes of every match in the dark), the same for all four corners, so no player has a darker home.
 - **Neutral slate, not blue.** A bluer floor looked good empty, but took contrast from the blue teams.
@@ -127,6 +128,6 @@ Burnt pieces are matte and blotched with soot (`ARENA.soot`). Before, steel stay
 
 ## The board's edge
 
-The board is one thick slab with cut corners (`ARENA.floor.slab`): a dark frame, a thin lip that is brighter toward the lamp, and below it the side the camera sees. The ground around it fades to black within about 15 units (`ARENA.floor.around`), dithered so the fade has no bands. Nothing stands out there: no scenery is Noah's rule. Shoot it with the `medge` scene.
+The board is one thick slab with cut corners (`ARENA.floor.slab`): a dark frame, a thin lip that is brighter toward the lamp, and below it the side the camera sees. The ground around it fades to black within about 20 units (`ARENA.floor.around`), dithered so the fade has no bands. Nothing stands out there: no scenery is Noah's rule. Shoot it with the `medge` scene.
 
 The mist around the center zone marks a rule, the line nobody can see across, so it must stay visible. It was halved on 2026-12-25 because it had become the largest bright shape on screen.

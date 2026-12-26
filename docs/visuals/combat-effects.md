@@ -28,7 +28,7 @@ Most guns hit the moment they fire, like the original. Only a Brute's round and 
 
 - Small smudges: one per patch of floor (`FX.scuff.cell`). A new hit renews it, so long fights cannot turn the floor black. Gone after 24 s.
 - Casings: at most 400, gray. They are gone after 7 s, because brass that stayed for half a minute made every battlefield look littered. They are not drawn when zoomed far out.
-- Nuke burn: 80 s, fading over the last 30.
+- Nuke burn: 80 s, fading over the last 62, and never so dark that the lines of the tiles are gone (`FX.nuke.burn`). The same goes for all marks (`FX.marks`): however many lie on each other, the floor gets no darker than `soot`.
 - Nuke smoke (`FX.nuke.smoke`): thin after about a second and a half, gone after two, so players see what survived. Check it with the `nukeview` scene: Howitzers stay in the middle and fresh soldiers walk in.
 
 A reward number starts above the spot (`FEEDBACK.reward`, `lift`), so it never covers the fall it is about. A nuke shows one reward number for all the soldiers it killed (`Game.addNukeReward`). Howitzers, Builders, buildings and crystals keep a number of their own, in the color of who earned it, and both partners see it (`Game.showEarned`), as in the original. The small number over a soldier is for its killer alone. Sizes and times: `FEEDBACK.reward`.
