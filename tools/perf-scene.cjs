@@ -42,7 +42,7 @@ const { UNITS = 800, SECONDS = 8, SHOTS, RENDERER = 'three', WEAR = '' } = proce
       const { SKIN_UNITS } = await import('/src/collection/catalog.ts');
       const { skinNumber } = await import('/src/render/three/forge/skins/specials.ts');
       g.world.players.forEach((_, p) => g.view.wear(p, Object.fromEntries(SKIN_UNITS.map((u) => [u, wear]))));
-      while (!SKIN_UNITS.every((u) => g.view.models.hasSkin(skinNumber(u, wear)))) await new Promise((r) => setTimeout(r, 50));
+      while (!SKIN_UNITS.every((u) => (u === 'howitzer' ? g.view.siege.tanks : g.view.models).hasSkin(skinNumber(u, wear)))) await new Promise((r) => setTimeout(r, 50));
     }
     g.cam.x = g.cam.y = 100;
     window.at = 1e6;
