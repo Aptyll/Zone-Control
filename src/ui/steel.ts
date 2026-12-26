@@ -11,12 +11,12 @@ const LOOK = {
   light: {
     left: { from: [0, -300], to: [620, 40] },
     right: { from: [-390, -300], to: [-60, 40] },
-    shades: [[0, '#414a53'], [0.34, '#2d343d'], [0.8, '#1e2328'], [1, '#1a1e23']],
+    shades: [[0, '#5d666f'], [0.34, '#454c55'], [0.8, '#32383f'], [1, '#2b3036']],
   },
   /** Fine lines, as if it was brushed from left to right. */
   grain: { width: 512, height: 256, strength: 0.045 },
   /** How bright an edge is that faces the light, and how dark one that faces away. From the outside in, one pixel each. */
-  edges: [{ light: 0.24, dark: 0.45 }, { light: 0.06, dark: 0.25 }],
+  edges: [{ light: 0.42, dark: 0.45 }, { light: 0.06, dark: 0.25 }],
   /** The edge around a part that is set into it. It faces the other way. */
   lip: { light: 0.2, dark: 0.5 },
   /** A slope that is at least this large has a plate of its own, this far from its edges and with a thin groove around it. */
