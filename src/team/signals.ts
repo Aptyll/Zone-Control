@@ -25,6 +25,7 @@ const T = {
   partner: 8, // how long a partner's signal stays
   own: 5,
   reply: 4, // at least this long after it was answered
+  words: 3.5, // how long its words stay, from the start and again after an answer. Then the pin says it alone
   near: 26, // "on my way" this close to a signal of the other one is an answer to it
   replace: 12, // a new signal this close to an older one from the same player takes its place
   most: 6,
@@ -40,8 +41,9 @@ export interface SignalMark {
   y: number;
   /** The building it lies on. */
   on: Under | null;
-  /** Seconds it has been there, and when it goes. */
+  /** Seconds it has been there, when its words go, and when it goes itself. */
   age: number;
+  words: number;
   until: number;
   /** What the other one answered. A new answer to something else takes it away. */
   reply: { from: number; text: string } | null;
@@ -98,7 +100,7 @@ export class SignalMarks {
     }
     const old = (m: SignalMark) => m.from === s.from && (close(m, T.replace) || (PLANS.includes(s.kind) && PLANS.includes(m.kind)));
     this.list = this.list.filter((m) => !old(m));
-    this.list.push({ from: s.from, kind: s.kind, x: s.x, y: s.y, on, age: 0, until: s.from === me ? T.own : T.partner, reply: null, edge: null });
+    this.list.push({ from: s.from, kind: s.kind, x: s.x, y: s.y, on, age: 0, words: T.words, until: s.from === me ? T.own : T.partner, reply: null, edge: null });
     if (this.list.length > T.most) this.list.shift();
   }
 
@@ -122,6 +124,7 @@ export class SignalMarks {
   private answer(m: SignalMark, from: number, text: string): void {
     for (const other of this.list) if (other.reply?.from === from) other.reply = null;
     m.reply = { from, text };
+    m.words = m.age + T.words;
     m.until = Math.max(m.until, m.age + T.reply);
   }
 }

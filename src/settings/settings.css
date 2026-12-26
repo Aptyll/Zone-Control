@@ -4,13 +4,13 @@
  */
 #settings { position: absolute; inset: 0; z-index: 30; isolation: isolate; animation: setIn 0.16s ease-out; }
 @keyframes setIn { from { opacity: 0; transform: translateX(-24px); } }
-/* closed, it goes back the way it came. Nothing reaches it any more */
-#settings[inert] { opacity: 0; transform: translateX(-24px); transition: opacity 0.16s ease-in, transform 0.16s ease-in; }
+/* closed, it goes back the way it came, only quicker. Nothing reaches it any more */
+#settings[inert] { opacity: 0; transform: translateX(-24px); transition: opacity var(--quick), transform var(--quick); }
 /* in the main menu, below its top bar */
 #menu:not([hidden]) ~ #settings { top: var(--bar); }
 /* in a match: what the drawer would cut through makes room for it, and the news moves over */
 #hud#hud.has-settings > :is([data-side='left'], #minimap-wrap, #mapbar, #low, #tabs, #groups, #selpanel, #watch, #replay-bar, #replay-table), #hud#hud.has-settings > #match-menu > * {
-  visibility: hidden; opacity: 0; transition: opacity var(--settle), visibility var(--settle);
+  visibility: hidden; opacity: 0; transition: opacity var(--quick), visibility var(--quick);
 }
 #hud#hud.has-settings > #notices { left: 724px; right: 220px; }
 /* the menu that led here waits below, and its shade gets lighter, so that colors and sizes can be judged. One shade for both, or the match would light up in between */

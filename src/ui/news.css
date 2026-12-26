@@ -41,11 +41,8 @@
 .notice-face canvas { position: absolute; left: -1px; top: 0; }
 .notice-face:not([data-of='soldier']) canvas { position: static; translate: none; }
 .notice-face .icon { width: 28px; height: 28px; }
-/* trouble flashes red twice when it comes, for the corner of the eye. After that only a line and the picture's block are red, in a tip about it only the block */
-#notices > :is(.warn, .bad) {
-  --mood: var(--alarm); animation: noticeIn var(--arrive) var(--ease), trouble 1.1s;
-  --tint: linear-gradient(#b8524c 0 0) 0 100% / 100% calc(var(--thick) + var(--thin)) no-repeat, linear-gradient(color-mix(in srgb, var(--mood) var(--lit), transparent) 0 0);
-}
+/* trouble flashes red twice when it comes, for the corner of the eye. After that only the picture's block is red, as in a tip about it. (A red line below the words looked like something that fills up) */
+#notices > :is(.warn, .bad) { --mood: var(--alarm); animation: noticeIn var(--arrive) var(--ease), trouble 1.1s; }
 /* dark, because an enemy may be red as well */
 :is(#hint.trouble, #notices > .warn, #notices > .bad) .notice-face { background: radial-gradient(ellipse 62% 80% at 50% 45%, #612a2b, #3a1c1e 60%, #271416); }
 
