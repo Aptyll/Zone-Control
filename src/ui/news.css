@@ -4,12 +4,12 @@
  */
 
 /* news hang from the upper edge of the screen, the newest first, as one block that is as wide as the longest of them. Two that were nearly equal looked like a mistake */
-#notices { --hang: 0px; position: absolute; left: 0; right: 0; top: 0; width: min(440px, 100% - 40px); margin: 0 auto; display: grid; grid-template-columns: fit-content(100%); justify-content: center; pointer-events: none !important; clip-path: inset(-2px -24px -99px -24px); }
+#notices { --hang: 0px; position: absolute; left: 0; right: 0; top: 0; width: min(440px, 100% - 40px); margin: 0 auto; display: grid; grid-template-columns: fit-content(100%); justify-content: center; align-items: start; pointer-events: none !important; clip-path: inset(-2px -24px -99px -24px); }
 /* narrow windows: under the line about the partner. And the line about the connection comes first */
 @container hud (max-width: 1240px) { #notices { --hang: var(--cut); top: 42px; } }
 #hud:has(#netbar:not([hidden])) #notices { --hang: var(--cut); top: 44px; }
 
-.notice { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 4px 18px; font: 700 16px/18px var(--font); color: #eef2f6; transition: opacity 0.4s; }
+.notice { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 4px 18px; font: 700 16px/18px var(--font); color: #eef2f6; }
 .notice:has(.notice-face) { padding-left: var(--half); }
 .notice:not(:has(.notice-face)) { justify-content: center; }
 /* what happened is bold, and the rest of it is not: so one look is enough */
@@ -18,16 +18,23 @@
 #notices > :first-child { --tl: var(--hang); --tr: var(--hang); }
 #notices > :is(:last-child, :has(+ .fade)) { --br: var(--cut); --bl: var(--cut); }
 .notice.big { min-height: 58px; font-size: 20px; line-height: 23px; }
-.notice.fade { opacity: 0; }
 .notice b { opacity: 0.6; font-variant-numeric: tabular-nums; }
 /* what to press now, and what that does: the same at the end of every message and of the help with an order */
 .notice > small, #modebar small { flex: none; margin-left: auto; font: 600 var(--small)/20px var(--font); color: #c6cfda; white-space: nowrap; }
 :is(.notice, #modebar) small > kbd { margin-right: 6px; padding: 0 7px; font: inherit; font-weight: 700; }
 .notice > :empty { display: none; }
-/* a new one comes out of the edge and pushes the others down. It goes back in there, unless another one hangs above it. --tall is its height (news.ts) */
+/*
+ * A new one comes out of the edge and pushes the others down, and goes back in there, or behind the one that hangs above it.
+ * It never fades: the line around it is a copy of the whole plate in the color of steel, which would shine through and turn it
+ * gray. --tall is its height (news.ts), --shade how far its shadow reaches.
+ */
+.notice { --shade: 12px; }
 #notices > .notice { animation: noticeIn var(--arrive) var(--ease); }
-#notices > .notice.fade:first-child { margin-top: calc(-1 * var(--tall, 46px)); transition: margin-top 0.34s ease-in, opacity 0.4s; }
-@keyframes noticeIn { from { margin-top: calc(-1 * var(--tall, 46px)); opacity: 0; } }
+#notices > .notice.fade { z-index: -1; margin-top: calc(-1 * var(--tall, 46px)); transition: margin-top 0.34s ease-in; }
+/* its lower corners are cut once the other one has gone behind it */
+#notices > :has(+ .fade) { transition: --br 0s 0.28s allow-discrete, --bl 0s 0.28s allow-discrete; }
+#notices > .notice.fade:first-child { margin-top: calc(-1 * var(--tall, 46px) - var(--shade)); }
+@keyframes noticeIn { from { margin-top: calc(-1 * var(--tall, 46px) - var(--shade, 12px)); } }
 
 /* what it is about, in a block of its own like the pictures of the selection panel */
 .notice-face { flex: none; align-self: stretch; position: relative; display: grid; place-items: center; width: 60px; margin: calc(var(--half) - 4px) 0; overflow: hidden; border-right: calc(2 * var(--half)) solid var(--seam); clip-path: polygon(var(--tl) 0, 100% 0, 100% 100%, var(--bl) 100%, 0 calc(100% - var(--bl)), 0 var(--tl)); background: radial-gradient(ellipse 62% 80% at 50% 45%, #434d57, #2a3036 60%, #20252a); }

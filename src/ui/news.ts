@@ -154,7 +154,7 @@ export class Message {
     ];
   }
 
-  /** Fades away now. */
+  /** Goes away now. */
   leave(): void {
     this.leaveIn(0);
   }
