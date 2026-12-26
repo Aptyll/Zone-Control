@@ -81,14 +81,9 @@ body.tut-active #scoreboard { display: none; }
 @keyframes tutRing { to { opacity: 0.25; } }
 .tut-glow:not(.slab) { animation: tipGlow 1s ease-in-out infinite alternate; }
 
-/* The last card. It stands where a match has its results (menu/end.css). */
-.tut-medal { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border: 1px solid var(--seam); border-radius: 3px; background: var(--key); }
-.tut-medal > :first-child { animation: medalIn 0.4s 0.2s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
-@media (prefers-reduced-motion: reduce) { .tut-medal > :first-child { animation: none; } }
-.tut-medal b { display: block; font: 700 18px/1.2 var(--tut-font); color: #fff; }
-.tut-medal small { font: 500 15px/1.2 var(--tut-font); color: var(--tut-muted); }
-.tut-recap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 10px; }
-.tut-recap div { padding: 7px 12px 9px; border: 1px solid var(--seam); border-radius: 3px; background: var(--well); font: 600 17px/1.2 var(--tut-font); }
-.tut-recap p { display: flex; align-items: center; height: 28px; margin: 0 0 4px; }
-.tut-recap .icon { display: inline-block; width: 19px; height: 19px; margin-right: 7px; vertical-align: -4px; color: var(--tut-accent); }
-.tut-muted { margin: 14px 0 0; font: 500 16px/1.4 var(--tut-font); color: var(--tut-muted); text-wrap: balance; }
+/* The last card. It stands where a match has its results, and most of it is styled there (menu/end.css). */
+.tut-recap { --row: 26px; }
+.tut-recap .icon { display: inline-block; width: 19px; height: 19px; margin-right: 9px; vertical-align: -4px; color: #a7b2be; }
+.tut-recap .tut-key { box-sizing: border-box; min-width: 28px; margin: 0 0 0 4px; padding: 0 4px; line-height: 20px; text-align: center; }
+.tut-recap .tut-mouse { width: 28px; margin: 0 0 0 4px; text-align: center; }
+.tut-recap .tut-mouse svg { width: 15px; height: 21px; margin: auto; }

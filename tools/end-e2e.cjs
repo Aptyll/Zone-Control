@@ -22,11 +22,12 @@ const gameUrl = require('./game-url.cjs');
   }, [owners, killer]);
   const st = () => page.evaluate(() => {
     const g = window.game;
-    const drawer = document.querySelector('.end-card')?.getBoundingClientRect();
-    return { phase: document.getElementById('overlay').className, title: document.querySelector('#overlay h1')?.textContent, buttons: [...document.querySelectorAll('#overlay .screen-actions button')].map((b) => b.textContent.trim()).join(), level: g.options.difficulty, time: g.world.time, drawer: drawer?.right ?? 0 };
+    return { phase: document.getElementById('overlay').className, title: document.querySelector('#overlay h1')?.textContent, buttons: [...document.querySelectorAll('#overlay .screen-actions button')].map((b) => b.textContent.trim()).join(), level: g.options.difficulty, time: g.world.time };
   });
   /** Where a player's first bunker stands in the window, as shares of its size. */
-  const spot = (player) => page.evaluate((p) => { const g = window.game; const [x, y] = g.world.starts[p]; return [(g.cam.sx(x) + g.cam.aside / 2) / g.cam.w, g.cam.sy(y) / g.cam.h]; }, player);
+  const spot = (player) => page.evaluate((p) => { const g = window.game; const [x, y] = g.world.starts[p]; return [g.cam.sx(x) / g.cam.w, g.cam.sy(y) / g.cam.h]; }, player);
+  /** What is left of the window between the result and the console below it, the same way. */
+  const between = () => page.evaluate(() => [document.querySelector('.end-why').getBoundingClientRect().bottom, document.querySelector('.end-heroes').getBoundingClientRect().top].map((y) => y / innerHeight));
   const inView = (sel) => page.evaluate((s) => { const b = document.querySelector(s)?.getBoundingClientRect(); return !!b && b.top >= 0 && b.left >= 0 && b.bottom <= innerHeight && b.right <= innerWidth; }, sel);
   const start = async () => {
     await page.waitForFunction(() => window.game.playing && !window.game.waiting, null, { timeout: 60000 });
@@ -55,12 +56,13 @@ const gameUrl = require('./game-url.cjs');
   const again = await page.locator('#again-btn').boundingBox();
   await page.mouse.click(Math.max(5, again.x + again.width / 2), again.y + again.height / 2);
   s = await st();
-  check('a key leads on to the results, and a click right then does nothing', s.phase === 'screen end-results' && s.buttons === 'Play again,Try Normal,Watch the replay,Main menu', s);
+  check('a key leads on to the results, and a click right then does nothing', s.phase === 'screen end-results' && s.buttons === 'Main menu,Play again,Watch the replay,Try Normal', s);
   await page.waitForTimeout(1300);
   await shot('2-won');
   check('everything to go on with is in view', await inView('#again-btn') && await inView('#menu-btn') && await inView('.end-own'));
-  const [x] = await spot(7);
-  check('the place stays in view beside them', x * W > (await st()).drawer, [x * W, (await st()).drawer]);
+  const [, y] = await spot(7);
+  const [top, bottom] = await between();
+  check('the place stays in view above them', y > top && y < bottom, [top, y, bottom]);
   check('the winners are first and marked', (await page.textContent('.end-teams tbody')).includes('Winner') && await page.locator('.end-teams tbody').first().getAttribute('class') === 'own');
   check('the numbers have arrived', (await page.textContent('.end-own div:nth-child(3) b')) === String(await page.evaluate(() => window.game.world.players[0].stats.structuresDestroyed)));
   await page.keyboard.press('Escape');
@@ -83,7 +85,7 @@ const gameUrl = require('./game-url.cjs');
   await fall([2, 3, 6, 7], 4);
   await page.waitForTimeout(700);
   s = await st();
-  check('the end of the others has no second finale', s.phase === 'screen end-results' && s.title === 'DEFEAT' && s.buttons === 'Play again,Watch the replay,Main menu' && /Amber and Copper win/.test(await page.textContent('.end-card header')), s);
+  check('the end of the others has no second finale', s.phase.startsWith('screen end-results') && s.title === 'DEFEAT' && s.buttons === 'Main menu,Play again,Watch the replay' && /Amber and Copper win/.test(await page.textContent('.end-why')), s);
   await page.click('#menu-btn');
   check('and the menu is one click away', await page.isVisible('#menu') && (await st()).phase === 'hidden');
   console.log(errors.length ? errors.join('\n') : 'no console errors');

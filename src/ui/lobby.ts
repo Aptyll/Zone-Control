@@ -2,6 +2,7 @@ import { TEAM, playerLook } from '../render/palette';
 import { AI, FAIR_PLAY, MODES, type Difficulty, type Mode } from '../config';
 import { computerFace, myLook, onCollectionChange, pictureEl, pictureIn, playerFace } from '../collection';
 import type { Game } from '../game';
+import { endButton, mainButton, type EndActions } from '../menu/end';
 import { MAX_NAME, cleanCode, cleanLook, cleanName, type LobbyPlayer, type LobbyState } from '../net/protocol';
 import { MATCH_SERVER, OnlineSession, inviteLink, invitedTo, version, type OnlineMatch, type Problem } from '../net/session';
 import { nickname, playerName, rename, typedName } from '../profile/profile';
@@ -459,15 +460,10 @@ export class Lobby {
   }
 
   /** The buttons under the results of an online match. While others still play, there is no lobby to go back to. */
-  endButtons(over: boolean): string {
-    if (this.quick) {
-      return over
-        ? '<button id="next-btn" class="big-btn">Play again</button><button id="menu-btn" class="ghost-btn">Leave</button>'
-        : '<button id="watch-btn" class="big-btn">Keep watching</button><button id="next-btn" class="ghost-btn">Find another match</button><button id="menu-btn" class="ghost-btn">Leave</button>';
-    }
-    return over
-      ? '<button id="again-btn" class="big-btn">Back to the lobby</button><button id="menu-btn" class="ghost-btn">Leave</button>'
-      : '<button id="watch-btn" class="big-btn">Keep watching</button><button id="menu-btn" class="ghost-btn">Leave match</button>';
+  endButtons(over: boolean): EndActions {
+    const left = endButton('menu-btn', over || this.quick ? 'Leave' : 'Leave match');
+    if (!over) return { left, main: mainButton('watch-btn', 'Keep watching'), right: this.quick ? endButton('next-btn', 'Find another match') : '' };
+    return { left, main: this.quick ? mainButton('next-btn', 'Play again') : mainButton('again-btn', 'Back to the lobby') };
   }
 
   bindEnd(): void {
@@ -497,7 +493,7 @@ export class Lobby {
     const code = this.session?.code;
     if (seat < 0 || !code) return;
     const row = document.createElement('div');
-    row.className = 'partner-row';
+    row.className = 'partner-row slab';
     row.innerHTML = `<span>Your partner was <b>${this.personName(seat)}</b></span>
       <button data-tip="You can still meet as opponents. They are not told">Not my partner again</button>
       <button data-tip="For insults or ruining the match on purpose. Reports in several matches switch their chat off">Report</button>`;

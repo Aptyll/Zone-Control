@@ -118,7 +118,7 @@ void main() {
   color.rgb = min(color.rgb, color.a);
 }`;
 
-/** Bends pictures. One for all of them, because every one of these costs the graphics card a context of its own. */
+/** Bends pictures. */
 class Bender {
   private canvas = new OffscreenCanvas(1, 1);
   private gl: WebGL2RenderingContext;
@@ -187,6 +187,9 @@ class Bender {
   }
 }
 
+/** One for all of them, because every one of these costs the graphics card a context of its own. `null` once it turned out that there can be none. */
+let bender: Bender | null | undefined;
+
 interface Alive {
   still: HTMLCanvasElement;
   /** Null until it has arrived. */
@@ -202,8 +205,6 @@ interface Alive {
 }
 
 export class Living {
-  private bender: Bender | null = null;
-  private broken = false;
   private alive = new Map<number, Alive>();
   /** Goes on when the panel is built again, so nobody's head jumps back. */
   private gazes = new Map<number, Gaze>();
@@ -215,7 +216,7 @@ export class Living {
 
   /** The panel was built again: nobody is in it yet. */
   clear(): void {
-    for (const a of this.alive.values()) this.bender?.forget(a.still);
+    for (const a of this.alive.values()) bender?.forget(a.still);
     this.alive.clear();
   }
 
@@ -241,17 +242,17 @@ export class Living {
 
   /** Whether they may move: only where a graphics card draws the match, or it would cost more than it gives. */
   private get may(): boolean {
-    return !this.broken && this.fast() && screenShake.value && quality.look.portraits;
+    return bender !== null && this.fast() && screenShake.value && quality.look.portraits;
   }
 
   /** Builds what draws them, which takes a moment. Otherwise that happens when somebody is selected for the first time. */
   prepare(): void {
-    if (!this.may || this.bender) return;
+    if (!this.may || bender) return;
     try {
-      this.bender = new Bender();
+      bender = new Bender();
     } catch (err) {
       console.warn('Portraits stay still:', err);
-      this.broken = true;
+      bender = null;
     }
   }
 
@@ -259,11 +260,8 @@ export class Living {
   frame(dt: number): void {
     if (!this.alive.size) return;
     this.prepare();
-    if (!this.may || !this.bender) return this.rest();
-    if (this.bender.lost) {
-      this.broken = true;
-      return this.rest();
-    }
+    if (bender?.lost) bender = null;
+    if (!this.may || !bender) return this.rest();
     this.clock += dt;
     this.guard.step(dt, [...this.alive.values()].map((a) => a.gaze));
     for (const a of this.alive.values()) {
@@ -273,7 +271,7 @@ export class Living {
       const size = a.still.height;
       const moved = a.drawn && size * (Math.abs(breath - a.drawn.breath) + (Math.hypot(gaze.yaw - a.drawn.yaw, gaze.pitch - a.drawn.pitch) * Math.PI) / 180 / 3);
       if (moved !== null && moved < LIVE.step) continue;
-      a.out.transferFromImageBitmap(this.bender.draw(a.still, turn, gaze.yaw, gaze.pitch, breath));
+      a.out.transferFromImageBitmap(bender.draw(a.still, turn, gaze.yaw, gaze.pitch, breath));
       if (!a.drawn) {
         a.still.after(a.moving);
         a.still.style.visibility = 'hidden';

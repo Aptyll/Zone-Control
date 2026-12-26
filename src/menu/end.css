@@ -1,75 +1,137 @@
 /*
- * The end of a match (end.ts): first the place where it was decided, with the result across the window, then the
- * results in a drawer beside that place, like the settings. Variables are at the top of style.css.
+ * The end of a match (end.ts): first the place where it was decided, with the result across the window. Then the results come
+ * up below that place, set into steel like the console of the match, with the player's soldier and their partner's in the
+ * middle. Variables are at the top of style.css. Guide: docs/design/menus.md.
  */
-#overlay.end-finale, #overlay.end-results { display: block; background: none; animation: none; }
-#overlay.end-finale { background: linear-gradient(rgba(5, 6, 9, 0.75), transparent 48%); animation: fadeIn 0.4s; }
-/* two bars close in, as in a film: nothing is left to command */
-#overlay.end-finale::before, #overlay.end-finale::after { content: ''; position: absolute; left: 0; right: 0; height: 8cqh; background: #000; animation: endBar 0.5s ease-out backwards; }
-#overlay.end-finale::before { top: 0; --from: -100%; }
-#overlay.end-finale::after { bottom: 0; --from: 100%; }
+#overlay:is(.end-finale, .end-results) { --word: min(104px, 9.5cqw); display: block; background: linear-gradient(rgba(5, 6, 9, 0.78), transparent 46%); animation: fadeIn 0.4s; }
+/* two bars close in, as in a film: nothing is left to command. They open again for the results */
+#overlay:is(.end-finale, .end-results)::before, #overlay:is(.end-finale, .end-results)::after { content: ''; position: absolute; left: 0; right: 0; height: 8cqh; background: #000; translate: 0 var(--away, 0); transition: translate 0.35s ease-in; animation: endBar 0.5s ease-out backwards; }
+#overlay:is(.end-finale, .end-results)::before { top: 0; --from: -100%; }
+#overlay:is(.end-finale, .end-results)::after { bottom: 0; --from: 100%; }
+#overlay.end-results::before { --away: -100%; }
+#overlay.end-results::after { --away: 100%; }
 @keyframes endBar { from { transform: translateY(var(--from)); } }
 
-.end-word { position: absolute; left: 0; right: 0; top: 13cqh; display: flex; align-items: center; gap: 2.5cqw; animation: fadeIn 0.5s 0.3s backwards; }
-.end-word::before, .end-word::after { content: ''; flex: 1; height: 2px; background: linear-gradient(90deg, transparent, var(--you)); transform-origin: right; animation: endLine 0.8s 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.end-word { position: absolute; left: 0; right: 0; top: 13cqh; display: flex; align-items: center; gap: 2.5cqw; transform-origin: 50% 0; transition: translate 0.45s var(--ease), scale 0.45s var(--ease); animation: fadeIn 0.5s 0.3s backwards; }
+.end-word::before, .end-word::after { content: ''; flex: 1; height: 3px; background: linear-gradient(90deg, transparent, var(--you)); transform-origin: right; animation: endLine 0.8s 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 .end-word::after { background: linear-gradient(270deg, transparent, var(--you)); transform-origin: left; }
-.end-word h1 { margin: 0 -0.14em 0 0; font: 800 min(104px, 9.5cqw) / 1 var(--display); letter-spacing: 0.14em; color: #fff; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.6); }
-.end-why { position: absolute; left: 0; right: 0; top: calc(13cqh + min(104px, 9.5cqw) + 14px); margin: 0; text-align: center; font: 600 24px var(--font); color: var(--text); text-shadow: 0 1px 5px #000; animation: fadeIn 0.5s 0.7s backwards; }
+.end-word h1 { margin: 0 -0.14em 0 0; font: 800 var(--word) / 1 var(--display); letter-spacing: 0.14em; color: #fff; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.6); }
+.end-why { position: absolute; left: 0; right: 0; top: calc(13cqh + var(--word) + 14px); margin: 0; text-align: center; font: 600 24px/1.2 var(--font); color: #dbe2ea; text-shadow: var(--legible); transition: translate 0.45s var(--ease); animation: fadeIn 0.5s 0.7s backwards; }
 #overlay.lost .end-word h1 { color: #b9c1cb; }
 #overlay.lost .end-word::before { background: linear-gradient(90deg, transparent, var(--line-strong)); }
 #overlay.lost .end-word::after { background: linear-gradient(270deg, transparent, var(--line-strong)); }
 @keyframes endLine { from { transform: scaleX(0); } }
+/* it makes room for the results */
+.end-results .end-word { --rise: calc(4cqh - 13cqh); translate: 0 var(--rise); scale: 0.66; }
+.end-results .end-why { translate: 0 calc(4cqh - 13cqh - 0.34 * var(--word) - 4px); }
 
+/* the results, on the lower edge of the screen. The steel around their parts is drawn by ui/steel.ts */
 .end-card {
-  --side: #59b877; --word: #86dfa1;
-  width: min(700px, 100cqw); height: 100%; display: flex; flex-direction: column; animation: endIn 0.3s ease-out;
-  background: var(--plate); border-right: 1px solid var(--seam); box-shadow: inset -1px 0 0 var(--line), 0 0 60px rgba(0, 0, 0, 0.6);
+  --tall: 214px; --raise: 86px; --span: min(1120px, 100cqw - 8px); --pad: 24px;
+  position: absolute; z-index: 1; bottom: 0; left: round(calc((100cqw - var(--span)) / 2), var(--dot)); width: var(--span); box-sizing: border-box; padding: 0 var(--pad) var(--in);
+  display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 8fr) minmax(0, 7fr); gap: var(--rim); align-items: end;
+  animation: endIn 0.4s var(--ease);
 }
-.end-card.lost { --side: #b8515a; --word: #ec8d94; }
-@keyframes endIn { from { opacity: 0; transform: translateX(-40px); } }
-.end-card header { flex: none; display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding: 22px 26px 16px; box-shadow: inset 5px 0 0 var(--side), inset 0 -1px 0 var(--line); }
-.end-card h1 { margin: 0 0 6px; font: 800 44px/1 var(--display); letter-spacing: 3px; color: var(--word); }
-.end-card header p { margin: 0; font: 600 18px/1.25 var(--font); color: var(--text); }
-.end-card header > p { flex: none; text-align: right; color: var(--muted); }
-.end-card header b { display: block; font: 700 24px/1.1 var(--font); font-variant-numeric: tabular-nums; color: #fff; }
-.end-body { flex: 1; min-height: 0; overflow: auto; padding: 16px 26px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
-.end-own { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
-.end-own div { padding: 10px 14px 9px; border: 1px solid var(--seam); border-radius: 3px; background: var(--well); font: 600 15px/1.2 var(--font); color: var(--muted); }
-.end-own b { display: block; font: 700 32px/1 var(--font); font-variant-numeric: tabular-nums; color: #fff; }
-.end-body .lesson { width: auto; max-width: none; margin: 10px 0 0; font-size: 17px; }
+@keyframes endIn { from { opacity: 0; translate: 0 60px; } }
+.end-card > section { height: var(--tall); font: 600 16px/20px var(--font); color: #c6cfda; }
+.end-card > section:not(.end-middle) { --f1: #1f2429; --f2: #1c2125; --f3: #191d21; --hi: rgba(255, 255, 255, 0.05); --lo: rgba(255, 255, 255, 0.05); padding: 14px 18px 12px; }
 
-.end-teams { width: 100%; margin-top: 14px; border-collapse: collapse; font: 600 16px/1.2 var(--font); font-variant-numeric: tabular-nums; }
-.end-teams th { padding: 3px 8px; font: 600 14px var(--font); color: var(--muted); text-align: right; }
-.end-teams td { padding: 2px 8px; text-align: right; }
-.end-teams :is(th:nth-child(2), th:nth-child(3), .end-name, .end-name + td) { text-align: left; }
-.end-teams .end-name + td { color: var(--muted); }
-.end-name { --rim: 2px; --edge: color-mix(in srgb, var(--team) 80%, #14171b); white-space: nowrap; }
-.end-name i { display: inline-block; width: 32px; height: 32px; margin-right: 9px; vertical-align: middle; }
+/* the player in front, the partner behind them, in the light of a studio */
+.end-card > .end-middle { height: calc(var(--tall) + var(--raise)); }
+.end-heroes { overflow: hidden; background: linear-gradient(#232a30, #232a3000 40px), radial-gradient(ellipse 62% 66% at 50% 26%, color-mix(in srgb, var(--you) 16%, #58646f), #343c45 54%, #1a1f24); }
+.end-heroes > span { position: absolute; left: 50%; top: 8px; display: grid; translate: -50% 0; }
+.end-heroes canvas { grid-area: 1 / 1; }
+.end-heroes[data-count='2'] > :last-child { translate: -68% 0; }
+.end-heroes[data-count='2'] > :first-child { translate: -20% 10px; scale: 0.9; filter: brightness(0.74); }
+#overlay.lost .end-heroes { filter: saturate(0.4) brightness(0.6); }
+
+/* the match in four numbers, and how the armies grew */
+.end-left { display: flex; flex-direction: column; gap: 14px; }
+.end-own { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; font: 600 var(--small)/16px var(--font); color: #929ca9; }
+.end-own b { display: block; font: 700 24px/26px var(--font); font-variant-numeric: tabular-nums; color: #fff; }
+.lesson { margin: 0; font: 500 16px/20px var(--font); color: #c6cfda; text-wrap: pretty; }
+.lesson + .lesson { margin-top: 10px; }
+.lesson > b { color: #fff; }
+.lesson kbd { margin: 0; padding: 0 6px; line-height: 18px; }
+.lesson > span:first-child { display: block; margin-bottom: 6px; color: #929ca9; }
+.end-parts, .end-parts > div { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.end-match { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 5px; padding: 0; border: 0; background: none; color: #929ca9; font: 600 var(--small)/18px var(--font); }
+.end-match > svg { flex: 1; min-height: 0; width: 100%; background: linear-gradient(#0e1114, #13171b); }
+.end-match span { display: flex; justify-content: space-between; }
+.end-match small { font: inherit; }
+.end-match b { display: flex; align-items: center; gap: 2px; margin-left: auto; color: #dbe2ea; font-size: 16px; }
+.end-match .icon { width: 16px; height: 16px; }
+.end-match:hover b { color: #fff; }
+/* the advice needs that room */
+#overlay.lost .end-match { justify-content: flex-end; }
+#overlay.lost .end-match > svg, #overlay.lost .end-match small { display: none; }
+
+/* everybody, in the order they finished */
+.end-list { width: 100%; border-collapse: collapse; font: 600 16px/20px var(--font); font-variant-numeric: tabular-nums; }
+.end-list caption { padding: 0 0 5px 2px; text-align: left; font: 600 var(--small)/16px var(--font); color: #929ca9; }
+.end-list caption b { float: right; color: #c6cfda; }
+.end-list tbody { border-top: 1px solid #2c333a; }
+.end-list td { padding: 0; height: var(--row, 21px); white-space: nowrap; }
+.end-list td:last-child { text-align: right; color: #dbe2ea; }
+.end-name + td { font-size: var(--small); color: #77818c; }
+.end-name { --rim: 1px; --edge: color-mix(in srgb, var(--team) 80%, #14171b); color: var(--ink); }
+.end-name i { display: inline-block; width: 19px; height: 19px; margin-right: 8px; vertical-align: -4px; }
 .end-name i > * { width: 100%; height: 100%; }
-.end-teams tbody { border-top: 1px solid var(--line); }
-.end-teams .own { background: var(--key); }
-.end-teams [rowspan] { width: 34px; font: 700 22px var(--font); color: #fff; text-align: center; }
+.end-teams [rowspan] { width: 28px; font: 700 20px var(--font); color: #fff; }
+
+/* only one player in each team */
+.end-teams.single { --row: 38px; }
+.end-teams.single .end-name i { width: 30px; height: 30px; margin-right: 10px; vertical-align: -10px; }
+
+/* at their feet: what the match has earned */
+.end-honors { position: absolute; inset: auto var(--half) var(--half); display: flex; align-items: flex-start; justify-content: center; gap: 2px; padding: 48px 16px 12px; background: linear-gradient(transparent, rgba(13, 16, 19, 0.9) 62%); }
+.end-honors:has(.end-level) { padding-bottom: 54px; }
+.end-honors > div { display: contents; }
+.end-honor { display: grid; justify-items: center; gap: 4px; flex: 0 1 74px; min-width: 0; padding: 0; border: 0; background: none; color: #c6cfda; font: 600 var(--small)/14px var(--font); text-wrap: balance; }
+.end-honor > b { font-weight: 600; }
+.end-honor:hover > b, .end-honor[aria-pressed='true'] > b { color: #fff; }
+/* one after the other, as soon as they have come up */
+.end-honor { --late: 0.3s; animation: fadeIn 0.3s var(--late) backwards; }
+.end-honor > :first-child:not(b) { animation: honorIn 0.4s var(--late) cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
+.end-honor:nth-child(2) { --late: 0.45s; }
+.end-honor:nth-child(3) { --late: 0.6s; }
+.end-honor:nth-child(4) { --late: 0.75s; }
+.end-honor.end-picture { --late: 0.9s; }
+.end-honor.more { flex-basis: 30px; height: 52px; align-content: center; font-size: 16px; }
+@keyframes honorIn { from { scale: 1.7; } }
+.end-picture[aria-pressed='true'] { --edge: var(--you); }
+/* the way to the next level, and a crate that waits */
+.end-level { position: absolute; inset: auto 16px 12px; display: flex; align-items: center; gap: 12px; height: 34px; font: 600 16px/1 var(--font); }
+.end-level > b { flex: none; color: #fff; }
+.end-level > i { flex: 1; height: 5px; border-radius: 0; background: #0b0d10; }
+.end-level > i > i { border-radius: 0; }
+.end-level small { flex: none; font: inherit; color: #929ca9; }
+.end-level button.slab { height: 34px; padding: 0 14px 0 10px; animation: fadeIn 0.4s; }
+.end-level button { margin-left: auto; }
+.end-level button[hidden], .end-level b:has(+ [hidden]) { display: none; }
+.end-level button .icon { width: 20px; height: 20px; color: var(--you-ink); }
+
+/* what to do next */
+.end-card .screen-actions { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; gap: var(--rim); }
+.end-card .screen-actions > div { display: flex; }
+.end-card .screen-actions button { flex: 1 1 auto; height: 50px; padding: 0 12px; font-size: 16px; }
+.end-card .screen-actions .end-main { --f1: color-mix(in srgb, var(--you) 78%, #fff); --f2: var(--you); --f3: color-mix(in srgb, var(--you) 84%, #000); --over1: color-mix(in srgb, var(--you) 58%, #fff); --over2: color-mix(in srgb, var(--you) 78%, #fff); --over3: var(--you); --hi: rgba(255, 255, 255, 0.55); color: #0b0e13; font-size: 24px; }
 
 /* only after a quick match (lobby.ts) */
-.end-card .partner-row { flex: none; justify-content: flex-start; margin: 6px 26px 11px; }
-.end-card .screen-actions { flex: none; justify-content: flex-start; align-items: stretch; margin: 0 1px 0 0; padding: 13px 26px 15px; box-shadow: inset 0 1px 0 var(--line); }
-.end-card .screen-actions > * { margin: 0; padding: 10px 20px; white-space: nowrap; }
-.end-card .screen-actions .big-btn { padding: 10px 34px; }
-.end-card .big-btn:nth-last-child(4) { flex-grow: 1; } /* after a win there are four, which just fit in one line */
+.partner-row { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 12px; height: 46px; font: 600 16px/1 var(--font); color: #929ca9; }
+.partner-row b { color: #fff; }
+.partner-row button { height: 30px; padding: 0 12px; border: 0; background: #2f363d; color: #dbe2ea; font: inherit; }
+.partner-row button:hover:enabled { background: #3a434b; }
+.partner-row button:disabled { opacity: 0.6; }
+.partner-row button.on { box-shadow: inset 0 0 0 2px var(--you); }
 
-@container hud (max-height: 900px) { .end-name i { width: 26px; height: 26px; } }
-@container hud (max-height: 760px) {
-  .end-card header { padding: 14px 26px 11px; }
-  .end-card h1 { font-size: 34px; margin-bottom: 4px; }
-  .end-card header p { font-size: 16px; }
-  .end-body { padding: 11px 26px; }
-  .end-own div { padding: 6px 12px 5px; font-size: 14px; }
-  .end-own b { font-size: 25px; }
-  .end-body .lesson { margin-top: 7px; padding: 6px 14px; font-size: 16px; line-height: 1.3; }
-  .end-teams { margin-top: 8px; font-size: 15px; }
-  .end-teams td { padding: 1px 8px; }
-  .end-name i { width: 22px; height: 22px; }
-  .end-card .screen-actions { padding: 9px 26px 11px; }
-  .end-card .screen-actions > *, .end-card .screen-actions .big-btn { padding-top: 7px; padding-bottom: 7px; }
+/* a narrow window has no room for what the list already says, and a low one shows less of the soldiers */
+@container hud (max-width: 1100px) {
+  .end-card { --pad: 12px; }
+  .end-card > section:not(.end-middle) { padding: 14px 12px 12px; }
+  .lesson > span:first-child { display: none; }
 }
-#replay-btn { display: flex; align-items: center; gap: 8px; padding-left: 15px; }
+@container hud (max-height: 660px) {
+  .end-card { --raise: 44px; }
+  .end-heroes > span { scale: 0.86; transform-origin: 50% 0; }
+}

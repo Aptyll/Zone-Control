@@ -304,39 +304,12 @@ button.milestone:hover > .icon { color: #fff; }
 .last-match p { margin: 0; }
 .last-match b { display: block; font: 700 20px/1.2 var(--font); color: #fff; }
 .last-match .army-shape { grid-column: 1 / -1; height: 34px; }
-.end-medals { display: flex; gap: 6px; margin-top: 14px; }
-.end-medals button {
-  display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; padding: 7px 12px 7px 10px; border: 1px solid var(--seam); border-radius: 3px; background: var(--key); color: var(--text); text-align: left;
-}
-.end-medals button:hover { background: var(--key-hover); }
-.end-medals button > span:last-child { min-width: 0; }
-.end-medals b { display: block; font: 700 17px/1.2 var(--font); color: #fff; }
-.end-medals small { display: block; font: 500 14px/1.15 var(--font); color: var(--muted); text-wrap: balance; }
-.end-medals .more { flex: none; justify-content: center; min-width: 48px; font: 700 17px var(--font); }
-.end-medals .medal { animation: medalIn 0.4s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
-.end-medals button:nth-child(2) .medal { animation-delay: 0.15s; }
-.end-medals button:nth-child(3) .medal { animation-delay: 0.3s; }
-@keyframes medalIn { from { opacity: 0; transform: scale(1.7); } }
-@media (prefers-reduced-motion: reduce) { .end-medals .medal { animation: none; } }
-.end-match { display: flex; align-items: center; width: 100%; margin-top: 14px; padding: 4px 8px 4px 4px; border: 1px solid var(--seam); border-radius: 3px; background: var(--well); color: var(--text); }
-.end-match:hover { background: var(--key); }
-.end-medals + .end-match { margin-top: 6px; }
-.end-match .graph-small { flex: 1; min-width: 0; height: 72px; }
-.end-match span { flex: none; display: flex; align-items: center; gap: 4px; padding-left: 16px; font: 700 17px var(--font); }
 
 @container hud (max-width: 1100px) {
   .match-story, .army-cols { grid-template-columns: minmax(0, 1fr); }
   .profile { grid-template-columns: 250px minmax(0, 1fr); }
   .history-row { gap: 12px; }
   .bests { grid-template-columns: repeat(3, 1fr); }
-}
-/* a short window has no room for the milestones and the graph on the end screen */
-@container hud (max-height: 840px) {
-  .part-end:has(.end-medals) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin-top: 10px; }
-  .part-end:has(.end-medals) > * { margin: 0; }
-  .end-medals + .end-match .graph-small, .end-medals small { display: none; }
-  .end-medals button { gap: 8px; padding: 7px 8px; }
-  .end-medals b { font-size: 16px; text-wrap: balance; }
 }
 /* the card is taller than a small laptop's window: let it scroll away with the page */
 @container hud (max-height: 780px) { .me-card { position: static; } }

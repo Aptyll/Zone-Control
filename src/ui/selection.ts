@@ -1,5 +1,5 @@
 import { COMBAT_TYPES, RING_NAMES, RING_SPAWN, SENSOR, SHIELD, SIEGE, SIM_HZ, ST, STRUCT_STATS, TILE, TURRET, U, UNIT_STATS, UPGRADE_EFFECTS, UT, statsOf, type UnitType } from '../config';
-import { soldierPicture, wornBy } from '../collection/look';
+import { livingSoldier } from '../collection/look';
 import type { Game } from '../game';
 import type { Marker, Spot } from '../render/feedback';
 import { TEAM_HUD as TEAM, TEAM_INK, healthColor } from '../render/palette';
@@ -11,7 +11,7 @@ import { called, doing, inOrder, jobOf, looks, purpose, shortName, supplyOf, tim
 import { UNIT_ICONS, icon, type IconName, type SteelName } from './icons';
 import { Living } from './living';
 import { cardHead, fillBar, markup, quoted, text } from './parts';
-import { picture, turnFile, unitPicture, type PictureName } from './portraits';
+import { picture, type PictureName } from './portraits';
 import { rankOf } from './ranks';
 import { drawLine, drawRoster, drawTenths, markCanvas, markSize, needsLine } from './roster';
 import { matchups, prize, sumUp, type Match } from './strength';
@@ -201,13 +201,7 @@ export class SelectionPanel {
     this.fillIcons(this.body);
     const color = TEAM[owner];
     this.living.clear();
-    for (const e of this.find('[data-face]')) {
-      const type = +e.dataset.face! as UnitType;
-      const still = soldierPicture(this.g, type, owner, FACE);
-      const map = turnFile(unitPicture(type), wornBy(this.g, owner, type));
-      e.prepend(still);
-      if (map) this.living.add(type, still, map);
-    }
+    for (const e of this.find('[data-face]')) livingSoldier(this.g, this.living, +e.dataset.face!, +e.dataset.face! as UnitType, owner, FACE, e);
     for (const e of this.find('[data-picture]')) e.prepend(picture(e.dataset.picture as PictureName, color, FACE, { ring: +e.dataset.ring! }));
     for (const c of this.find('.post canvas')) c.removeAttribute('style'); // the style sheet fits these into their slabs
   }

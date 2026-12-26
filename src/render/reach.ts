@@ -15,6 +15,7 @@ export interface Square { x: number; y: number; half: number; color: string; /**
 export function reaches(game: Game): Reach[] {
   const w = game.world;
   const list: Reach[] = [];
+  if (game.scenic) return list;
   const add = (look: ReachLook, { x, y }: { x: number; y: number }, radius: number, color: string) => list.push({ look, x, y, radius, color });
   const middle = { x: MAP.size / 2, y: MAP.size / 2 };
   const holder = w.watchtowerController();

@@ -64,15 +64,15 @@ const gameUrl = require('./game-url.cjs');
   await page.waitForTimeout(800); // the medals come in one after the other
   await shot('2-end-screen');
   const inView = async (sel) => { const b = await page.locator(sel).first().boundingBox(); return b.y >= 0 && b.y + b.height <= +H; };
-  check('the end screen shows the milestones of the match, and the way on stays in view', (await count('.end-medals .medal')) === 3 && await inView('#again-btn'));
-  await page.click('.end-medals button');
+  check('the end screen shows the milestones of the match, and the way on stays in view', (await count('.end-honors .medal')) === 3 && await inView('#again-btn'));
+  await page.click('.end-honor');
   const reached = () => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('zc-milestones'))).length);
   check('they lead to all milestones', (await count('.milestone')) > 20 && (await count('.milestone.reached')) === await reached(), await reached());
   await shot('2b-milestones');
   const names = await page.locator('.milestone p b').allTextContents();
   await page.keyboard.press('Escape');
   const tight = await page.evaluate((all) => {
-    const b = document.querySelector('.end-medals button > span:last-child b');
+    const b = document.querySelector('.end-honor > b');
     const was = b.textContent;
     const bad = all.filter((n) => { b.textContent = n; return b.scrollWidth > b.clientWidth || b.offsetHeight > 2.5 * parseFloat(getComputedStyle(b).lineHeight); });
     b.textContent = was;

@@ -2,11 +2,10 @@
 import './tutorial.css';
 import { keyFor, lessonAction, lessonKey } from '../settings/keys';
 import type { TutorialDirector } from './director';
-import { RING_SPAWN } from '../config';
-import type { EndCard } from '../menu/end';
+import { RING_SPAWN, UT } from '../config';
+import { endButton, mainButton, type EndCard } from '../menu/end';
 import { medal } from '../profile/medals';
 import { findMilestone } from '../profile/milestones';
-import { fmtTime } from '../ui/format';
 import type { Subject } from '../ui/tips';
 import { icon, UNIT_ICONS, type IconName } from '../ui/icons';
 
@@ -53,30 +52,30 @@ export interface TutorialUiCallbacks {
 /** What the last card leads to. */
 export interface LastCardCallbacks {
   onExit(): void;
+  onAgain(): void;
   onPlay(): void;
   /** Fills the spot that other modules can use. Returns the function that cleans it up. */
   mountParts(host: HTMLElement): () => void;
 }
 
 /** The tutorial ends like a match (menu/end.ts). This stands in the place of the results. */
-export function lastCard(d: TutorialDirector, seconds: number, cb: LastCardCallbacks): EndCard {
+export function lastCard(d: TutorialDirector, cb: LastCardCallbacks): EndCard {
   const skipped = d.log.filter((l) => l.skipped).length;
   const first = findMilestone('tutorial')!;
   return {
     won: true,
     title: d.log.at(-1)?.skipped ? 'READY' : 'VICTORY',
-    why: skipped ? `You skipped ${skipped} step${skipped > 1 ? 's' : ''}. You can play them again under How to play` : 'Every enemy bunker is destroyed',
-    played: `Tutorial<b>${fmtTime(seconds)}</b>`,
-    body: `
-      <div class="tut-medal">${medal(first, 46)}<span><b>${first.name}</b><small>${first.goal}</small></span></div>
-      <div class="tut-parts"></div>
-      <div class="tut-recap">${RECAP.map(([key, pic, label]) => `<div><p>${renderTokens(key)}</p>${icon(pic)}${label}</div>`).join('')}</div>
-      <p class="lesson"><b>In a real match</b> three pairs wait in the other corners, and their bunkers last much longer. Bring everyone, and hold ${renderTokens('{Alt}')} while you click to call your partner.</p>
-      <p class="tut-muted">Your first real match is on Easy, and short tips help you along. <kbd class="tut-key">Esc</kbd> opens the menu, with every control.</p>`,
-    actions: '<button id="real-btn" class="big-btn">Play a real match</button><button id="menu-btn" class="ghost-btn">Main menu</button>',
+    why: skipped ? `You skipped ${skipped} step${skipped > 1 ? 's' : ''}` : 'Every enemy bunker is destroyed',
+    heroes: [[0, UT.Trooper], [1, UT.Trooper]],
+    left: `<table class="end-list tut-recap"><caption>What you know now</caption>${RECAP.map(([key, pic, label]) => `<tbody><tr><td>${icon(pic)}${label}</td><td>${renderTokens(key)}</td></tr></tbody>`).join('')}</table>`,
+    below: `<div class="end-honors"><span class="end-honor" data-tip="${first.goal}">${medal(first, 52)}<b>${first.name}</b></span><div class="tut-parts"></div></div>`,
+    right: `<p class="lesson"><b>In a real match</b> three pairs wait in the other corners, and their bunkers last much longer. Bring everyone, and hold ${renderTokens('{Alt}')} while you click to call your partner.</p>
+      <p class="lesson">Your first one is on Easy, and short tips help you along. ${renderTokens('{Esc}')} shows every control.</p>`,
+    actions: { main: mainButton('real-btn', 'Play a real match'), left: endButton('menu-btn', 'Main menu'), right: endButton('repeat-btn', 'Play the tutorial again') },
     mount: (el) => {
       el.querySelector('#real-btn')!.addEventListener('click', () => cb.onPlay());
       el.querySelector('#menu-btn')!.addEventListener('click', () => cb.onExit());
+      el.querySelector('#repeat-btn')!.addEventListener('click', () => cb.onAgain());
       return cb.mountParts(el.querySelector('.tut-parts')!);
     },
   };
