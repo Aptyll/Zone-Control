@@ -18,7 +18,9 @@ const columnOf = (slot: number) => slot % COLUMNS;
 /** The numbers below are for the small keys of a narrow window. On the usual ones everything is larger by this. */
 const LARGER = 87 / 76;
 /** Height of a picture and how far it is pushed up, in HUD pixels, so that its subject stands between the upper edge and the name. */
-const FRAME: Partial<Record<PictureName, [height: number, up: number]>> = { bunker: [52, 9], elite: [52, 9], depot: [54, 9], sensor: [41, -3], shield: [56, 9], turret: [56, 11], howitzer: [54, 2], builder: [54, 0], nuke: [54, 4] };
+const FRAME: Partial<Record<PictureName, [height: number, up: number]>> = { bunker: [52, 9], elite: [52, 9], depot: [52, 5], sensor: [41, -3], shield: [56, 9], turret: [56, 11], howitzer: [54, 2], worker: [43, 0], nuke: [54, 4] };
+/** The same beside a mark in the corner, for what would stand below it: smaller, lower and further to the left. */
+const BESIDE: Partial<Record<PictureName, [height: number, up: number, left: number]>> = { turret: [48, 5, 6] };
 /** How wide the grid of a sign is, in HUD pixels, and where nothing stands below the names of a row. */
 const SIGN = { usual: 38, alone: 44 };
 /** Height of a picture and of the grid of a sign on a button of one line. */
@@ -75,7 +77,7 @@ class Square {
     if (!c) return;
     e.classList.toggle('alone', alone);
     const states = {
-      blocked: !!c.blocked, poor: !c.blocked && (c.cost ?? 0) > (c.purse ?? minerals), danger: c.tone === 'danger', done: c.tone === 'done', waiting: !!c.wait, auto: !!c.auto?.on, aiming: !!c.aiming, ready: !!c.ready, able: false,
+      marked: !!c.mark, high: (c.level ?? 0) > 9, blocked: !!c.blocked, poor: !c.blocked && (c.cost ?? 0) > (c.purse ?? minerals), danger: c.tone === 'danger', done: c.tone === 'done', waiting: !!c.wait, auto: !!c.auto?.on, aiming: !!c.aiming, ready: !!c.ready, able: false,
     };
     states.able = !(states.blocked || states.poor || states.done || states.waiting);
     for (const [name, on] of Object.entries(states)) e.classList.toggle(name, on);
@@ -87,21 +89,21 @@ class Square {
     // a thing shows itself, and an order or an upgrade what it does
     const sign = c.picture ? undefined : cardSign(view, c.key, c.id);
     const size = slimKeys() ? 1 : LARGER;
-    const look = `${c.picture} ${color} ${sign} ${alone} ${states.danger} ${sharpness() * size}`;
+    const look = `${c.picture} ${c.mark} ${color} ${sign} ${alone} ${states.danger} ${sharpness() * size}`;
     if (this.look !== look) {
       this.look = look;
       face.replaceChildren();
       if (c.picture) {
-        const [height, up] = line ? [LINE.picture, LINE.up] : FRAME[c.picture] ?? [64, 8];
+        const [height, up, left = 0] = line ? [LINE.picture, LINE.up] : (c.mark && BESIDE[c.picture]) ?? FRAME[c.picture] ?? [64, 8];
         const p = picture(c.picture, color, Math.round(height * size), { wide: showsSoldier(c.picture) ? WIDE : 1 });
         p.style.top = `${Math.round(-up * size)}px`;
-        p.classList.toggle('bust', c.picture === 'builder');
+        p.style.marginLeft = `${Math.round(-left * size)}px`;
         face.append(p);
       } else if (sign) face.append(steelSign(sign, Math.round((line ? LINE.sign : alone ? SIGN.alone : SIGN.usual) * size), states.danger));
     }
     wait.style.setProperty('--left', `${c.wait ?? 0}`);
     markup(key, keyOf(c));
-    markup(corner, `${c.auto?.on ? icon('repeat') : ''}${c.level || ''}`);
+    markup(corner, `${c.auto?.on ? icon('repeat') : ''}${c.mark ? icon(c.mark) : ''}${c.level || ''}`);
     text(name, c.label);
     markup(last, foot(c));
     const full = tip(c);

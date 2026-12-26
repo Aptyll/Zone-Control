@@ -195,7 +195,7 @@ export class MatchMenu {
         ${row('settings', 'settings', 'Settings')}
         ${row('controls', 'keys', 'Controls', '<i><kbd>F1</kbd></i>')}
         ${game.tradePartner < 0 ? '' : row('send', 'minerals', `Send ${TRADE.step} minerals to ${partner(game.tradePartner)}<small></small>`)}
-        ${game.sharePartner < 0 ? '' : row('share', 'capacity', `Share control with ${partner(game.sharePartner)}`, state(world.players[game.human].sharing))}
+        ${game.sharePartner < 0 ? '' : row('share', 'share', `Share control with ${partner(game.sharePartner)}`, state(world.players[game.human].sharing))}
         ${online ? '' : row('restart', 'again', lesson ? 'Start the tutorial again' : 'Start over')}
         ${row('leave', 'leave', lesson ? 'Leave the tutorial' : 'Leave match')}
       </div>${quick}`;
