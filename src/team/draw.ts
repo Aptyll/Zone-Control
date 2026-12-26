@@ -298,7 +298,9 @@ export function drawSignals(ctx: CanvasRenderingContext2D, game: Game): void {
   const pins = together(spots, S.badge * S.together).map((place) => {
     const spot = place.at(-1)!;
     const lines = linesOf(place.map((p) => p.mark), game);
-    return { ...spot, lines, wide: widest(ctx, lines), tall: lines.length * S.line + 2 * S.plate.over };
+    // once they were read the words go, so they do not cover the battlefield for longer than that. Their room stays theirs, or others would move
+    const told = Math.min(1, Math.max(0, ...place.map(({ mark: m }) => (m.words - m.age) / S.fadeSeconds)));
+    return { ...spot, lines, told, wide: widest(ctx, lines), tall: lines.length * S.line + 2 * S.plate.over };
   });
   // at the edge a pin goes below what is written there, badge and words together
   for (const p of pins) {
@@ -308,7 +310,7 @@ export function drawSignals(ctx: CanvasRenderingContext2D, game: Game): void {
     p.mark.edge.y = p.y * u;
   }
   const taken: Block[] = [...above, ...pins.map(({ x, y }) => ({ left: x - S.badge, right: x + S.badge, top: y - S.badge, bottom: y + S.badge }))];
-  for (const { mark, x, y, tip, side, up, lines, wide, tall } of pins) {
+  for (const { mark, x, y, tip, side, up, lines, told, wide, tall } of pins) {
     const at = (way: 1 | -1) => {
       const from = x + way * S.badge * S.plate.from;
       const end = from + way * (wide + S.plate.end);
@@ -320,10 +322,13 @@ export function drawSignals(ctx: CanvasRenderingContext2D, game: Game): void {
     const rise = up ? wayClear(block, taken, -1) : 0;
     const by = up && block.top + rise >= 0 ? rise : wayClear(block, taken, 1);
     taken.push({ ...block, top: block.top + by, bottom: block.bottom + by });
-    ctx.globalAlpha = alphaOf(mark);
-    drawPlate(ctx, x, block.end, y + by, tall, S.plate.tuck);
+    const seen = alphaOf(mark);
+    ctx.globalAlpha = seen * told;
+    if (told) drawPlate(ctx, x, block.end, y + by, tall, S.plate.tuck);
+    ctx.globalAlpha = seen;
     drawBadge(ctx, x, y, mark.kind, TEAM[mark.from], tip);
-    lines.forEach((l, i) => words(ctx, block.from, y + by + (i - (lines.length - 1) / 2) * S.line, block.way, l));
+    ctx.globalAlpha = seen * told;
+    if (told) lines.forEach((l, i) => words(ctx, block.from, y + by + (i - (lines.length - 1) / 2) * S.line, block.way, l));
   }
   // while a signal waits for its spot, its badge hangs on the mouse
   if (mode.kind === 'signal') {

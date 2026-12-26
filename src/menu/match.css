@@ -3,14 +3,14 @@
  * a frame of steel, like the console of the match. Variables and slabs are in style.css. Guide: docs/design/menus.md.
  */
 #match-menu { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(5, 6, 9, 0.6); transition: background-color var(--settle), opacity var(--settle); }
-/* it goes as it comes, and the match has the mouse and the keys at once (match.ts) */
-#match-menu[hidden] { visibility: hidden; opacity: 0; transition: opacity var(--settle), visibility var(--settle); }
+/* closed, the match has the mouse and the keys at once (match.ts) */
+#match-menu[hidden] { visibility: hidden; opacity: 0; transition: opacity var(--quick), visibility var(--quick); }
 /* online the match goes on, so it stays in view */
 #match-menu.live { background: rgba(5, 6, 9, 0.25); }
 #match-menu:not(.keys) :focus-visible { outline: none; }
 /* the controls take the whole screen, or they would cut through the console. Online the news stays, because the match goes on */
 #hud:has(> #match-menu:not([hidden]) > .controls):not(:has(> #settings:not([inert]))) > :not(#match-menu, #settings, #tooltip, #netbar) {
-  visibility: hidden; opacity: 0; transition: opacity var(--settle), visibility var(--settle);
+  visibility: hidden; opacity: 0; transition: opacity var(--quick), visibility var(--quick);
 }
 #hud:has(> #match-menu.live:not([hidden])) > #notices { visibility: visible; opacity: 1; }
 
