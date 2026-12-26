@@ -1,12 +1,11 @@
 /*
  * The command card (buttons.ts): every order is a key at its fixed place on a small board. Guide: docs/visuals/hud.md.
  */
-#cmdcard { position: absolute; right: var(--foot); bottom: var(--foot); display: flex; flex-direction: column-reverse; align-items: flex-end; pointer-events: none !important; }
+#cmdcard { position: absolute; right: var(--in); bottom: var(--in); display: flex; flex-direction: column-reverse; align-items: flex-end; pointer-events: none !important; }
 .cmd-grid { position: relative; display: grid; grid-template: repeat(3, var(--cell)) / repeat(5, var(--cell)); }
 .cmd-extras { position: relative; display: grid; grid-template: var(--cell) / repeat(5, var(--cell)); }
 .cmd-extras:not(:has(.cmd:not(.hidden))) { display: none; }
 
-.cmd.hidden + .lift { display: none; }
 .cmd { min-width: 0; pointer-events: auto; font: 600 var(--small)/14px var(--font); white-space: nowrap; }
 /*
  * The sign leads: it is large, and its key, name and price are small around it. Can I do it now? The key says it itself. A
@@ -16,8 +15,7 @@
  */
 .cmd.slab { color: #77818c; }
 .cmd.slab.able { color: #eef2f6; }
-.cmd { --f1: #191d21; --f2: #16191c; --f3: #131619; --hi: rgba(255, 255, 255, 0.06); --over1: #22272c; --over2: #1d2125; --over3: #1a1d21; }
-.cmd:where(.able) { --f1: #262c32; --f2: #22282d; --f3: #1f242a; --hi: rgba(255, 255, 255, 0.13); --over1: #38414a; --over2: #2d353d; --over3: #262d34; }
+.cmd:where(:not(.able)) { --f1: #191d21; --f2: #16191c; --f3: #131619; --hi: rgba(255, 255, 255, 0.06); --lo: rgba(0, 0, 0, 0.35); --deep: var(--thin); --over1: #22272c; --over2: #1d2125; --over3: #1a1d21; }
 .cmd-face { position: absolute; left: var(--half); right: var(--half); top: var(--half); height: 44px; overflow: hidden; color: #c6cfda; }
 .cmd:not(.able) .cmd-face { filter: grayscale(1); opacity: 0.38; }
 /* a picture needs more light than a sign to be recognized in gray */
@@ -89,6 +87,4 @@
 .whose { grid-area: 1 / 1 / auto / span 3; align-self: end; justify-self: start; display: flex; pointer-events: auto; }
 .whose > .words { height: var(--ledge); gap: 6px; padding: 0 14px 0 11px; color: #aeb8c2; font-size: var(--small); }
 .whose > .on { color: #fff; }
-.whose > :first-child { --tl: var(--cut); }
-.whose > :last-child { --tr: var(--cut); }
 .whose i { width: 10px; height: 10px; background: var(--you); clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }

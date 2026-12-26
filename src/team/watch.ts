@@ -83,7 +83,7 @@ export class WatchPanel {
       ${SIGNALS.map(([kind, sign, tip]) => `<button class="slab words" data-watch="${kind}" data-tip="${tip}">${icon(sign)}${SIGNAL_WORDS[kind]}</button>`).join('')}
       <button class="slab words" data-watch="follow" data-tip="The picture stays with their army until you move it.">${icon('follow')}<span></span></button>
       <button class="slab words" data-watch="leave">${icon('leave')}Leave match</button></div>`;
-    parent.append(this.el);
+    parent.querySelector('#selpanel')!.before(this.el); // team.css moves the one after it
     this.el.addEventListener('pointerdown', (e) => {
       const what = (e.target as HTMLElement).closest<HTMLElement>('[data-watch]')?.dataset.watch;
       if (!what) return;

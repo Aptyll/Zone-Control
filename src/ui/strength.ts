@@ -68,9 +68,9 @@ function compare(w: World, them: Soldier, mine: Soldier): string {
   return n === 10 ? `As strong as ${yours}` : `10 of them fight like ${n} of ${yours}`;
 }
 
-/** How many minerals the player gets for killing or destroying this. Nothing for what belongs to their own side, or in a replay. */
+/** How many minerals the player gets for killing or destroying this. Nothing for what belongs to their own side, in a replay, or once they are out. */
 export function prize(g: Game, thing: Unit | Structure): number {
-  if (g.replay || g.world.allied(thing.owner, g.human)) return 0;
+  if (g.replay || g.teamOut || g.world.allied(thing.owner, g.human)) return 0;
   if ('look' in thing) return thing.elite ? STRUCT_ORDERS.elite.bounty : STRUCT_STATS[thing.type].bounty;
   return UNIT_STATS[thing.type].bounty;
 }

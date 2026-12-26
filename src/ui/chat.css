@@ -3,7 +3,7 @@
  * through. Open it is a slab at the edge of the screen with the last lines, and one to write in. The words stay where they
  * were. Guide: docs/visuals/hud.md.
  */
-#chat { position: absolute; left: 12px; bottom: calc(var(--map) + var(--ledge) + 10px); width: 380px; pointer-events: none !important; font: 600 16px/21px var(--font); }
+#chat { position: absolute; left: 12px; bottom: calc(var(--head) + 6px); width: 380px; pointer-events: none !important; font: 600 16px/21px var(--font); }
 #chat[hidden] { display: none; }
 #chat.open { left: var(--foot); }
 #chat.open, #chat.open * { pointer-events: auto; }

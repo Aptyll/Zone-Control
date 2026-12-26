@@ -44,8 +44,8 @@
  * Where the console talks: right on top of the tabs and exactly as wide, like a lid. From the bottom up: a tip, or help with
  * the order that waits, and the answer to the last click. It comes out from behind the tabs, so nothing is drawn below them.
  */
-#low { position: absolute; left: var(--block); width: var(--wide); bottom: var(--console); display: grid; justify-items: center; clip-path: polygon(-100cqw -100cqh, 200cqw -100cqh, 200cqw calc(100% + 24px), 100% calc(100% + 24px), 100% calc(100% + 2px), -100cqw calc(100% + 2px)); pointer-events: none !important; }
-#groups.any ~ #low { bottom: calc(var(--console) + 40px); }
+#low { position: absolute; left: var(--block); width: var(--wide); bottom: var(--shelf); display: grid; justify-items: center; clip-path: polygon(-100cqw -100cqh, 200cqw -100cqh, 200cqw calc(100% + 24px), 100% calc(100% + 24px), 100% calc(100% + 2px), -100cqw calc(100% + 2px)); pointer-events: none !important; }
+#groups.any ~ #low { bottom: calc(var(--shelf) + var(--ledge)); }
 @keyframes wordsIn { from { transform: translateY(6px); opacity: 0; } }
 /* an answer, and why a spot is a bad one: plain words on the battlefield, like the scores */
 .reply { margin: 0 0 8px; font: 700 20px/24px var(--font); text-align: center; text-wrap: balance; color: #eef2f6; text-shadow: var(--legible); transition: opacity 0.4s; animation: wordsIn 0.16s var(--ease); }
@@ -55,8 +55,7 @@
 .reply > :is(b, small) { display: none; }
 
 /* a lid: a picture of what it is about, and the words. With up to two lines it ends exactly as high as the minimap beside it */
-.lid-words { display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; min-height: calc(var(--map) - var(--panel) - var(--tab)); padding: var(--half) 16px var(--half) var(--half); font: 500 16px/21px var(--font); --tr: var(--cut); animation: lidIn var(--arrive) var(--ease); }
-#groups.any ~ #low .lid-words { --tl: var(--cut); --bl: var(--cut); --br: var(--cut); }
+.lid-words { display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; min-height: calc(var(--map) - var(--panel) - var(--tab)); padding: var(--half) 16px var(--half) var(--half); font: 500 16px/21px var(--font); animation: lidIn var(--arrive) var(--ease); }
 @keyframes lidIn { from { transform: translateY(100%); } }
 /* the lid is there already: only what it says changes */
 .lid-words > :is(.notice-face, p) { animation: settleIn 0.12s ease-out; }

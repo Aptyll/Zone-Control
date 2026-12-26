@@ -26,10 +26,11 @@
   --ease: cubic-bezier(0.2, 0.75, 0.25, 1);
   /*
    * What edges and lines hang on. Plain numbers here, because uiScale.ts rounds them for #hud to whole pixels of the screen.
-   * --half is half a seam (see .slab), --thin an edge of light, --thick a line that says something, --cut a cut corner.
-   * An order takes one cell, a tab one unit (--u), and the clock stands on a ledge above the minimap.
+   * --half is half a seam (see .slab), --thin an edge of light, --thick a line that says something, --cut a cut corner and
+   * --rim the steel around a part of the console. An order takes one cell, a tab one unit (--u), and the clock stands on a
+   * ledge above the minimap.
    */
-  --half: 1px; --thin: 1px; --thick: 2px; --cut: 10px;
+  --half: 1px; --thin: 1px; --thick: 2px; --cut: 10px; --rim: 5px;
   --cell: 76px; --unit: 148px; --panel: 128px; --tab: 44px; --ledge: 32px;
   --tabs: 4;
   /* one pixel of the screen, and how wide the HUD is: both from uiScale.ts */
@@ -48,9 +49,8 @@
   --ui: 1;
   /* under words and signs that stand on the battlefield without a slab: dark right beside the letters, so that orange words stay readable on an orange roof, and fading out from there. Without the blur it looks like subtitles */
   --legible: 0.8px 0.8px 1px #05070a, -0.8px 0.8px 1px #05070a, 0.8px -0.8px 1px #05070a, -0.8px -0.8px 1px #05070a, 0 0 3px #05070a, 0 0 8px rgba(4, 6, 9, 0.85), 0 0 14px rgba(4, 6, 9, 0.6);
-  /* slabs lie a little above the board, and their shadow falls to the right like the soldiers' (sun in arena/style.ts) */
-  --lift: 9px 5px 9px rgba(0, 0, 0, 0.6);
-  --drop: 9px 5px 4.5px rgba(0, 0, 0, 0.6); /* the same as a filter, which counts the blur half as wide */
+  /* slabs lie a little above the board, and their shadow falls to the right like the soldiers' (sun in arena/style.ts). As a filter, which counts the blur half as wide */
+  --drop: 9px 5px 4.5px rgba(0, 0, 0, 0.6);
   --legible-sign: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000) drop-shadow(0 0 5px rgba(0, 0, 0, 0.8));
   --good: #86b85c;
   --warn: #d9b04a;
@@ -76,12 +76,17 @@ canvas#game { position: fixed; inset: 0; display: block; cursor: default; }
   position: fixed; left: 0; top: 0; width: calc(100% / var(--ui)); height: calc(100% / var(--ui)); transform: scale(var(--ui)); transform-origin: 0 0;
   container: hud / size; pointer-events: none;
   --small: clamp(13px, 12px / var(--ui), 14px);
-  /* the console stands on the lower edge of the screen, so there the black edge of its slabs is outside */
+  /* where a slab stands on the edge of the screen, its black edge is outside */
   --foot: calc(-1 * var(--half));
+  /* a part of the console is set into the steel, so it stands this far from the edge */
+  --in: calc(var(--foot) + var(--rim));
   /* the minimap and three rows of orders are equally high. The selection panel and the tabs on it are lower */
   --map: calc(3 * var(--cell));
-  /* what it covers in the middle: up to the upper edge of the tabs */
-  --console: calc(var(--foot) + var(--panel) + var(--tab));
+  /* the upper edge of the tabs, and of the steel around them: that is what the console covers in the middle */
+  --shelf: calc(var(--in) + var(--panel) + var(--tab));
+  --console: calc(var(--shelf) + var(--rim));
+  /* the same for the clock, on the minimap */
+  --head: calc(var(--in) + var(--map) + var(--ledge) + var(--rim));
 }
 /* laid out at its real size, not scaled as a picture, so that every line is sharp. uiScale.ts says whether the browser can, and how wide and high it is */
 #hud.zooms { transform: none; zoom: var(--ui); }
@@ -100,19 +105,20 @@ canvas#game { position: fixed; inset: 0; display: block; cursor: default; }
 @property --drawn { syntax: '<angle>'; inherits: true; initial-value: 180deg; }
 /* The rest of the grid: a tab, and a block of the selection panel below it, are one unit wide. All of them end before the orders. */
 #hud > * {
-  --fits: min(var(--unit), (var(--room) - 12px - 2 * var(--foot) - var(--map) - 5 * var(--cell)) / var(--tabs));
+  --fits: min(var(--unit), (var(--room) - 12px - 2 * var(--in) - 3 * var(--rim) - var(--map) - 5 * var(--cell)) / var(--tabs));
   --u: var(--fits);
   /* tabs, selection panel and what the console says: the left edge, right beside the minimap, and the width they share */
-  --block: calc(var(--foot) + var(--map));
+  --block: calc(var(--in) + var(--map) + var(--rim));
   --wide: calc(var(--tabs) * var(--u));
 }
 /* in whole pixels of the screen, too */
 @supports (width: round(5px, 2px)) { #hud > * { --u: round(var(--fits), var(--dot)); } }
 /*
- * What the console is made of: slabs with black edges, lit from the upper left like the tiles. Side by side, two edges make
- * one seam. Where a group of slabs ends, its corners are cut at 45 degrees: --tl, --tr, --br and --bl say by how much, and
- * only `--cut` or nothing. What a slab wants to say, it says with the line inlaid near its edge, like the tile of a bunker.
- * Where it belongs to the slab below, its face goes on over the seam: --open is where it ends, seen from the lower edge.
+ * What the HUD is made of: slabs with black edges, lit from the upper left like the tiles. Side by side, two edges make one
+ * seam. Where a group of slabs ends, its corners are cut at 45 degrees: --tl, --tr, --br and --bl say by how much, and only
+ * `--cut` or nothing. What a slab wants to say, it says with the line inlaid near its edge, like the tile of a bunker. Where
+ * it belongs to the slab below, its face goes on over the seam: --open is where it ends, seen from the lower edge.
+ * Those of the console are set into steel (steel.ts), which also cuts their corners.
  */
 .slab {
   --tl: 0px; --tr: 0px; --br: 0px; --bl: 0px; --out: calc(-1 * var(--half));
@@ -136,20 +142,21 @@ canvas#game { position: fixed; inset: 0; display: block; cursor: default; }
     var(--tint), linear-gradient(168deg, var(--f1), var(--f2) 58%, var(--f3));
 }
 /* the outer corners of a group, by name */
-:is(.slab[data-cut~='tl'], [data-cut~='tl'] + .lift) { --tl: var(--cut); }
-:is(.slab[data-cut~='tr'], [data-cut~='tr'] + .lift) { --tr: var(--cut); }
-:is(.slab[data-cut~='br'], [data-cut~='br'] + .lift) { --br: var(--cut); }
-:is(.slab[data-cut~='bl'], [data-cut~='bl'] + .lift) { --bl: var(--cut); }
-/*
- * The shadow of the slabs. A slab cuts off all that is outside its shape, so this is a layer of its own below the whole HUD.
- * It is painted once and hardly costs anything per frame. A filter does, so only what is small and comes and goes has one.
- * What stands together has one shadow: no gaps where two slabs meet. Nothing is painted inside of its box, so that has to
- * be rounder than a cut corner, or a pale sickle shows beside it.
- */
-.lift, :is(#mapbar, #tabs, #selpanel)::before, #mapbar::after { --r: calc(1.8 * var(--cut)); content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: 0 var(--r) 0 0; box-shadow: var(--lift); }
-.lift { border-radius: calc(1.8 * var(--tl, 0px)) calc(1.8 * var(--tr, 0px)) calc(1.8 * var(--br, 0px)) calc(1.8 * var(--bl, 0px)); }
-#mapbar::after { inset: 100% auto auto 0; width: var(--map); height: var(--map); }
-:is(#low, #notices, #bought) { filter: drop-shadow(var(--drop)); }
+.slab[data-cut~='tl'] { --tl: var(--cut); }
+.slab[data-cut~='tr'] { --tr: var(--cut); }
+.slab[data-cut~='br'] { --br: var(--cut); }
+.slab[data-cut~='bl'] { --bl: var(--cut); }
+/* the steel around the console, below all of it, and what takes the clicks on it */
+.steel { position: absolute; bottom: 0; z-index: -1; }
+.steel.left { left: 0; }
+.steel.right { right: 0; }
+#hud > .steel:not(.solid) { pointer-events: none; }
+/* what comes and goes above the battlefield has a thin line of the same steel around it. A filter costs something in every frame, so this is only for what is small */
+:is(#notices, #bought, #tooltip) {
+  --s: #3b454e;
+  filter: drop-shadow(var(--thin) 0 var(--s)) drop-shadow(calc(-1 * var(--thin)) 0 var(--s)) drop-shadow(0 var(--thin) var(--s)) drop-shadow(0 calc(-1 * var(--thin)) var(--s))
+    drop-shadow(0 0 1px var(--seam)) drop-shadow(var(--drop));
+}
 /* the inlaid line: a ring that follows the cut corners. --ring is its paint */
 .slab::after {
   content: ''; position: absolute; inset: calc(var(--half) + var(--thick)); z-index: 1; pointer-events: none; background: var(--ring, none);
@@ -164,9 +171,15 @@ button.slab { padding: 0; border: 0; border-radius: 0; color: inherit; cursor: p
 /* a key answers in the same frame: it sinks and the light leaves its upper edge. Only the way back takes a moment */
 :is(button, [role='button']).slab { transition: --f1 var(--settle), --f2 var(--settle), --f3 var(--settle), --hi var(--settle), --lo var(--settle), --lit var(--settle); }
 /* what can be pressed is lighter than what only shows something */
-:where(button, [role='button']).slab { --f1: #333b43; --f2: #2a3138; --f3: #242a30; --hi: rgba(255, 255, 255, 0.15); }
+:where(button, [role='button']).slab { --f1: #343d46; --f2: #2a3239; --f3: #232a30; --hi: rgba(255, 255, 255, 0.2); }
+/* and a key stands out: light on its upper edge, and a dark side below */
+:where(button).slab { --lo: rgba(0, 0, 0, 0.38); --deep: var(--thick); }
+:where(button).slab::before {
+  box-shadow: inset 0 var(--thin) 0 var(--hi), inset var(--thin) 0 0 color-mix(in srgb, var(--hi) 35%, transparent),
+    inset 0 calc(-1 * var(--deep)) 0 var(--lo), inset calc(-1 * var(--thin)) 0 0 color-mix(in srgb, var(--lo) 65%, transparent);
+}
 :is(button, [role='button']).slab:hover { --f1: var(--over1, #414b55); --f2: var(--over2, #353e46); --f3: var(--over3, #2d353c); transition-duration: var(--quick); }
-:is(button, [role='button']).slab:is(:active, .pressed) { --f1: #0f1214; --f2: #121518; --f3: #171a1e; --hi: rgba(0, 0, 0, 0.5); --lo: rgba(255, 255, 255, 0.09); transition-duration: 0s; }
+:is(button, [role='button']).slab:is(:active, .pressed) { --f1: #0f1214; --f2: #121518; --f3: #171a1e; --hi: rgba(0, 0, 0, 0.5); --lo: rgba(255, 255, 255, 0.09); --deep: var(--thin); transition-duration: 0s; }
 .slab.on { --lit: 15%; --ring: var(--you); }
 /* trouble makes the whole face red, with two pulses when it begins: a tab (tabs.css) stays red, a message (news.css) goes dark again */
 @keyframes trouble { 0%, 50% { --lit: 90%; } 25% { --lit: 40%; } }
@@ -185,15 +198,15 @@ button.slab.words { display: flex; align-items: center; justify-content: center;
 .icon .s { fill: none; stroke: currentColor; stroke-width: 2.6; }
 
 /* The bottom console, laid out like the original's: map, selection, 5 x 3 command card. */
-/* No bar and no shade: slabs on the battlefield. Its height is what they cover in the middle, and the camera centers above that. */
+/* No bar and no shade: parts in a frame of steel (steel.ts). Its height is what they cover in the middle, and the camera centers above that. */
 #console { position: absolute; left: 0; right: 0; bottom: 0; height: var(--console); pointer-events: none !important; }
-#minimap-wrap { position: absolute; z-index: 1; left: var(--foot); bottom: var(--foot); box-sizing: border-box; width: var(--map); height: var(--map); padding: calc(var(--half) + var(--thin)); line-height: 0; }
-/* a tip or help with an order lies on the tabs, right beside its corner (#low in news.css) */
-#hud.lid #minimap-wrap { --tr: 0px; }
+#minimap-wrap { position: absolute; z-index: 1; left: var(--in); bottom: var(--in); box-sizing: border-box; width: var(--map); height: var(--map); padding: calc(var(--half) + var(--thin)); line-height: 0; }
+/* a screen, sunk into the steel: its upper edge throws a shadow on it, and there is light on the lower one */
+#minimap-wrap > .within { pointer-events: none; box-shadow: inset 0 3px 9px rgba(0, 0, 0, 0.8), inset 2px 0 6px rgba(0, 0, 0, 0.45), inset calc(-1 * var(--thin)) calc(-1 * var(--thin)) 0 rgba(255, 255, 255, 0.1); }
 /* the clock and the signals stand on the minimap */
-#mapbar { position: absolute; left: var(--foot); bottom: calc(var(--foot) + var(--map)); display: flex; }
-#mapbar > :last-child, #mapbar > :has(+ [hidden]) { --tr: var(--cut); }
-#clockbar { display: grid; place-items: center; width: 84px; height: var(--ledge); }
+#mapbar { position: absolute; left: var(--in); bottom: calc(var(--in) + var(--map)); display: flex; }
+#clockbar { --f1: #0c0f12; --f2: #101417; --f3: #13181c; display: grid; place-items: center; width: 84px; height: var(--ledge); }
+#clockbar::before { box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.6), inset calc(-1 * var(--thin)) calc(-1 * var(--thin)) 0 rgba(255, 255, 255, 0.06); }
 #minimap { width: 100%; height: 100%; cursor: crosshair; }
 
 /* ---------- HUD ---------- */
@@ -202,7 +215,8 @@ kbd {
   font: 700 0.85em/1.4 var(--font); color: #eef2f6; background: #0b0d10; border: 1px solid #434b54;
 }
 /* in a sentence it stands at the height of the letters */
-:is(p, #tooltip, #tooltip > .muted) > kbd { position: relative; top: -1px; }
+:is(p, #tooltip, #tooltip > .muted, .held) > kbd { position: relative; top: -1px; }
+.held { white-space: nowrap; }
 .muted { color: var(--muted); }
 .small { font-size: 14px; }
 .hidden { display: none !important; }
