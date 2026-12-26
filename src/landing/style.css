@@ -142,20 +142,26 @@ h3 { font-size: 1.5625rem; font-weight: 700; line-height: 1.15; }
 #match { padding-top: 2.6rem; }
 
 /* ---------- how a match goes ---------- */
-.story { display: grid; grid-template-columns: minmax(290px, 4fr) 9fr; gap: clamp(16px, 1.8vw, 32px); align-items: stretch; }
-.frame { width: 100%; aspect-ratio: 16 / 9; border: 1px solid var(--seam); }
+/* the film gets all the room there is, because the words on its screen should be readable */
+.story { display: grid; grid-template-columns: 16.4rem minmax(0, 1fr); gap: clamp(16px, 1.6vw, 30px); }
+.frame { width: 100%; aspect-ratio: 16 / 9; align-self: start; border: 1px solid var(--seam); }
 .frame::after { content: ''; position: absolute; inset: 0; border: 1px solid rgba(255, 255, 255, 0.09); }
-/* the captions can be taller than the film. Then it loses some of its left side, never the minerals in the upper right corner. */
-.frame img, .frame video { object-position: 100% 0; }
-.story ol { display: grid; grid-auto-rows: 1fr; gap: 6px; counter-reset: step; }
-.story li { display: grid; counter-increment: step; }
+.story ol { display: flex; flex-direction: column; gap: 6px; counter-reset: step; }
+.story li { display: grid; flex: 1 0 0; counter-increment: step; transition: flex-grow 0.3s; }
 .story li button {
-  position: relative; display: grid; grid-template-columns: 1.5rem 1fr; align-content: start; padding: 0.68rem 1rem 0.42rem 1.35rem; border: 1px solid var(--seam); border-radius: 3px; cursor: pointer; text-align: left;
+  position: relative; display: grid; grid-template-columns: 1.5rem 1fr; align-content: center; padding: 0.6rem 0.9rem 0.4rem 1.35rem; border: 1px solid var(--seam); border-radius: 3px; cursor: pointer; text-align: left;
   background: var(--plate); color: var(--muted); box-shadow: inset 0 0 0 1px #262b31; transition: background 0.15s, color 0.15s; overflow: hidden;
 }
 .story li button:hover { background: var(--key); }
 .story b { font-size: 1.4375rem; font-weight: 700; line-height: 1.15; color: var(--soft); }
 .story b::before { content: counter(step); position: absolute; left: 1.35rem; color: var(--muted); }
+/* beside the film, only the step it shows is told in full */
+@media (min-width: 1280px) {
+  .story.playing li:not(.on) span { display: none; }
+  .story.playing li.on { flex-grow: 2.4; }
+  .story.playing li.on span { animation: tell 0.35s; }
+}
+@keyframes tell { from { opacity: 0; } }
 .story span { grid-column: 2; margin-top: 3px; font-size: 1.125rem; line-height: 1.25; }
 .story b { grid-column: 2; }
 .story li.on button { background: var(--key); color: var(--soft); }
@@ -259,7 +265,7 @@ footer b { color: var(--soft); font-weight: 600; }
 /* ---------- other screens ---------- */
 @media (max-width: 1279px) {
   .story { grid-template-columns: 1fr; }
-  .story .frame { order: -1; }
+  .story .frame { order: -1; width: min(100%, (100svh - 5rem) * 16 / 9); } /* never taller than a phone held sideways */
 }
 @media (max-width: 1080px) {
   .soldiers, .goods, .faq { grid-template-columns: 1fr 1fr; }
@@ -267,6 +273,8 @@ footer b { color: var(--soft); font-weight: 600; }
 @media (max-width: 640px) {
   body { font-size: 1.1875rem; }
   .faq { grid-template-columns: 1fr; }
+  .story .frame { width: calc(100% + 2 * var(--side)); margin: 0 calc(-1 * var(--side)); }
+  .frame, .frame::after { border-width: 1px 0; }
   .soldiers, .goods { column-gap: 10px; }
   .poster { padding: 0.55rem 0.7rem; }
   .poster h3 { font-size: 1.5rem; }
@@ -315,6 +323,6 @@ footer b { color: var(--soft); font-weight: 600; }
 @view-transition { navigation: auto; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  * { transition: none !important; }
+  * { transition: none !important; animation: none !important; }
   @view-transition { navigation: none; }
 }

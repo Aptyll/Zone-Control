@@ -82,7 +82,10 @@ function follow(): void {
   });
   if (!match.paused) requestAnimationFrame(follow);
 }
-match.addEventListener('playing', follow);
+match.addEventListener('playing', () => {
+  story.classList.add('playing');
+  follow();
+});
 match.addEventListener('seeked', () => {
   match.classList.add('on');
   if (match.paused) follow();

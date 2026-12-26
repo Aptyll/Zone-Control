@@ -8,14 +8,14 @@ import { World } from '../../src/sim/world';
 
 const [first, last] = process.argv.slice(2).map(Number);
 const story = process.argv[4];
-const MINUTES = 26;
+const MINUTES = 40; // most matches are decided after about half an hour
 const C = MAP.size / 2;
 /** The four center tiles and what stands around them. */
 const inMiddle = (x: number, y: number) => Math.max(Math.abs(x - C), Math.abs(y - C)) < 34;
 const at = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const LOOK = 20; // seconds that one shot of a film lasts
 /** Half of what a player sees at once, zoomed in as in "How a match goes", and how many seconds of a match that film shows of a fight. */
-const VIEW = { x: 20, y: 11, seconds: 9 };
+const VIEW = { x: 30, y: 13, seconds: 9 };
 
 interface Second { t: number; shots: number[]; soldiers: number; all: { x: number; y: number; team: number }[] }
 interface Kill { t: number; x: number; y: number }
@@ -78,9 +78,10 @@ for (let seed = first; seed <= last; seed++) {
   }).filter((k) => k.blue > 11).sort((a, b) => b.paid - a.paid);
   const fights: typeof own = [];
   for (const f of own) if (fights.length < 4 && fights.every((b) => Math.abs(b.t - f.t) > 30)) fights.push(f);
-  console.log(`seed ${seed}: ${w.winner < 0 ? `nobody won in ${MINUTES} minutes` : `team ${w.winner} won`} at ${at(w.time)}`);
+  const winner = w.winner < 0 ? -1 : team(w.winner);
+  console.log(`seed ${seed}: ${winner < 0 ? `nobody won in ${MINUTES} minutes` : `team ${winner} won`} at ${at(w.time)} (${w.time.toFixed(1)}s)`);
   for (const b of best) console.log(`  fight at ${b.t.toFixed(0)}s: ${b.soldiers} soldiers in the middle, shots per team ${b.sum.join(' ')}`);
   for (const f of fights) console.log(`  the first player kills ${f.paid} from ${f.t.toFixed(0)}s at ${f.x.toFixed(0)},${f.y.toFixed(0)}, with ${f.blue} blue soldiers and ${f.others} others in the picture`);
   for (const n of nukes) console.log(`  nuke in the middle of ${n}`);
-  if (story === 'all' || story === String(seed) || w.winner === 0) for (const e of events) console.log(`  ${e}`);
+  if (story === 'all' || story === String(seed) || winner === 0) for (const e of events) console.log(`  ${e}`);
 }

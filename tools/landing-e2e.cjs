@@ -102,8 +102,12 @@ const SIZES = { phone: [390, 844], tablet: [820, 1180], 'small laptop': [1280, 6
       await show('#match');
       check('films: the opening rests when nobody sees it', await film('.hero', 'v.paused'));
       check('films: the match plays, with its first caption lit', await film('#match', 'v.currentTime > 0.5 && document.querySelector("#match li").className === "on"'));
-      await page.click('[data-at="25"]');
-      check('films: a caption jumps to its moment', await film('#match', 'v.currentTime > 25 && v.currentTime < 30 && document.querySelector("#match li:last-child").className === "on"'));
+      const last = '#match li:last-child';
+      const told = (step) => page.isVisible(`${step} span`);
+      check('films: beside the match, only the caption that plays is told in full', await told('#match li') && !(await told(last)));
+      const at = Number(await page.getAttribute(`${last} button`, 'data-at'));
+      await page.click(`${last} button`);
+      check('films: a caption jumps to its moment', await film('#match', `v.currentTime > ${at} && v.currentTime < ${at + 5} && document.querySelector("${last}").className === "on"`) && await told(last));
       await show('#nuke');
       const offers = () => page.evaluate(() => [...document.querySelectorAll('#nuke .go > *')].filter((e) => e.offsetParent).map((e) => e.textContent).join(', '));
       await film('#nuke', 'v.currentTime > 3.1');

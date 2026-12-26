@@ -34,10 +34,10 @@ for name in "${names[@]}"; do
       # upright windows get the right half, where everything happens
       loop hero 13.2 0.7 crop=1080:1080:840:0,scale=840:840:flags=lanczos; out hero-tall 41 27 0 "${args[@]}" ;;
     story)
-      # Five parts of 6.5 seconds, the fourth made of two. Each fades into the next, and the last one back into the first.
+      # Five parts, the fourth made of two. Each fades into the next, and the last one back into the first.
       # The seconds at which they start are also in index.html (data-at).
-      out story 42 25 0 -i "$from/start.mkv" -i "$from/send.mkv" -i "$from/clash.mkv" -i "$from/place.mkv" -i "$from/made.mkv" -i "$from/last.mkv" -filter_complex \
-        "[0:v]split[s][e];[e]trim=0:0.5,setpts=PTS-STARTPTS[e2];[s][1:v]xfade=duration=0.5:offset=6[a];[a][2:v]xfade=duration=0.5:offset=12[b];[b][3:v]xfade=duration=0.5:offset=18[c];[c][4:v]xfade=duration=0.5:offset=21.5[d];[d][5:v]xfade=duration=0.5:offset=25[f];[f][e2]xfade=duration=0.5:offset=31,trim=0.5,setpts=PTS-STARTPTS[v]" ;;
+      out story 42 25 0 -i "$from/start.mkv" -i "$from/send.mkv" -i "$from/clash.mkv" -i "$from/place.mkv" -i "$from/made.mkv" -i "$from/won.mkv" -filter_complex \
+        "[0:v]split[s][e];[e]trim=0:0.5,setpts=PTS-STARTPTS[e2];[s][1:v]xfade=duration=0.5:offset=6[a];[a][2:v]xfade=duration=0.5:offset=12.5[b];[b][3:v]xfade=duration=0.5:offset=18.5[c];[c][4:v]xfade=duration=0.5:offset=25[d];[d][5:v]xfade=duration=0.5:offset=28.5[f];[f][e2]xfade=duration=0.5:offset=39.5,trim=0.5,setpts=PTS-STARTPTS[v]" ;;
     # the close-ups start over after a whole number of shots or steps, when the camera is back too (`loop` in scenes.js), so
     # the fade hardly shows: 182 frames for the Trooper and the Raider, whose floor is another one by then, and 193 for the others
     trooper) loop trooper 6.36667 0.3 null; out trooper 38 26 1 "${args[@]}" ;;
