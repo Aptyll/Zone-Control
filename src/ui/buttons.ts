@@ -3,7 +3,7 @@ import { TEAM_HUD as TEAM } from '../render/palette';
 import { buttonOf, keyLabel, withKeys } from '../settings/keys';
 import type { CardView, Cell } from './card';
 import { cardIcon, icon } from './icons';
-import { cardHead, cutCorners, markup, text } from './parts';
+import { cardHead, markup, text } from './parts';
 import { picture, type PictureName, showsSoldier, WIDE } from './portraits';
 import './buttons.css';
 
@@ -36,17 +36,6 @@ function tip(c: Cell): string {
   const words = c.blocked ? c.tip.replace(`${c.blocked}.`, '') : c.tip; // the reason gets a line of its own
   const extra = [c.blocked && `<span class="why">${c.blocked}</span>`, c.auto?.on && '<span class="on">Automatic is on</span>'].filter(Boolean);
   return cardHead(c.title ?? c.label, keyOf(c), price(c)) + withKeys([words, ...extra].join('<br>'));
-}
-
-/** Where each button lies, as row and column. The extra ones stand above the right end of the grid. */
-const place = (slot: number) => (slot < GRID ? [Math.floor(slot / COLUMNS), slot % COLUMNS] : [-1, COLUMNS - 1 - (slot - GRID)]);
-const SLOTS = new Map(Array.from({ length: GRID + EXTRAS }, (_, i) => [String(place(i)), i]));
-
-/** The corners of a button where a group of buttons ends: nothing lies beside it there, and nothing above or below it. The edges of the screen are like more buttons. */
-function outerCorners(slot: number, there: (slot: number) => boolean): string {
-  const [row, column] = place(slot);
-  const empty = (r: number, c: number) => row + r < GRID / COLUMNS && column + c < COLUMNS && !there(SLOTS.get(String([row + r, column + c])) ?? -1);
-  return [['tl', -1, -1], ['tr', -1, 1], ['br', 1, 1], ['bl', 1, -1]].filter(([, r, c]) => empty(r as number, 0) && empty(0, c as number)).map(([name]) => name).join(' ');
 }
 
 /** One button. It keeps its elements for the whole match and only changes what is different, so a click never lands on a replaced one. */
@@ -118,12 +107,8 @@ export class OrderButtons {
   pointed = '';
 
   constructor(private g: Game, private root: HTMLElement, private playerName: (i: number) => string, on: Presses) {
-    // each with a shadow of its own
-    const some = (n: number, at: (i: number) => [row: number, column: number]) => Array.from({ length: n }, (_, i) => {
-      const [r, c] = at(i);
-      const area = `style="grid-area:${r}/${c}/${r + 1}/${c + 1}"`;
-      return `<button class="cmd slab hidden" ${area}></button><i class="lift" ${area}></i>`;
-    }).join('');
+    const some = (n: number, at: (i: number) => [row: number, column: number]) =>
+      Array.from({ length: n }, (_, i) => `<button class="cmd slab hidden" style="grid-area:${at(i).join('/')}"></button>`).join('');
     root.innerHTML = `<div class="cmd-grid">${some(GRID, (i) => [Math.floor(i / COLUMNS) + 1, (i % COLUMNS) + 1])}<b class="cmd-ask">Blow it up?</b></div>
       <div class="cmd-extras">${some(EXTRAS, (i) => [1, COLUMNS - i])}<span class="whose"></span></div>`;
     this.squares = [...root.querySelectorAll<HTMLElement>('.cmd')].map((e) => new Square(e));
@@ -168,10 +153,6 @@ export class OrderButtons {
     const both = view === 'upgrades' ? g.commanded.filter((p) => g.world.players[p].alive) : [];
     markup(this.side, both.length < 2 ? '' : both.map((p) =>
       `<button data-whose="${p}" class="slab words${p === g.focus ? ' on' : ''}" style="--you:${TEAM[p]}" data-tip="Upgrades for ${p === g.human ? 'your own' : `${this.playerName(p)}'s`} soldiers and buildings"><i></i>${this.playerName(p)}</button>`).join(''));
-    this.squares.forEach((s, i) => {
-      const cut = outerCorners(i, (slot) => !!this.squares[slot]?.cell);
-      cutCorners(s.e, i === 0 && both.length > 1 ? '' : cut);
-    });
     for (let at = 0; at < GRID; at += COLUMNS) {
       const row = this.squares.slice(at, at + COLUMNS);
       const bare = row.every((s) => !s.cell || !foot(s.cell));

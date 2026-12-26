@@ -233,8 +233,9 @@ export function fillKeys(keys: unknown): void {
 }
 
 export const kbd = (id: string): string => `<kbd data-does="${id}">${keyLabel(keyFor(id))}</kbd>`;
-/** Puts keycaps into a text: `Press {army}`, or `{Ctrl} + {own1}` with one that nobody can change. */
-export const withKeys = (text: string): string => text.replace(/\{([\w-]+)\}/g, (_m, id: string) => kbd(id));
+/** Puts keycaps into a text: `Press {army}`, or `{Ctrl} + {own1}` with one that nobody can change. No line starts with the comma or colon after a key. */
+export const withKeys = (text: string): string =>
+  text.replace(/\{([\w-]+)\}([.,:;!?)]?)/g, (_m, id: string, after: string) => (after ? `<span class="held">${kbd(id)}${after}</span>` : kbd(id)));
 
 /** Which button of the command card gives an order: the view it is in, and the original's key for it. */
 export function buttonOf(id: string): { view: Place; key: string } | null {

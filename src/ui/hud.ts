@@ -28,6 +28,7 @@ import { forgetRead } from './learned';
 import { Marks } from './marks';
 import { News, OrderPrompt, aboutBuilding, aboutNuke, aboutPlayer, aboutSignal, aboutSoldier, drawTip, sign, type About, type Face, type NoticeKind, type Prompt } from './news';
 import { Scoreboard } from './scoreboard';
+import { Steel } from './steel';
 import { Bought } from './bought';
 import { ReplayBar } from '../replay/bar';
 import { TeamHud } from '../team/hud';
@@ -82,6 +83,8 @@ export class Hud {
   private buttons!: OrderButtons;
   private selection!: SelectionPanel;
   private tabs!: GroupTabs;
+  /** What the console is set into: around the map and the selection, and around the orders. */
+  private steel: Steel[] = [];
   settings!: SettingsScreen;
   menu!: Menu;
   /** The menu over a match, on Esc. */
@@ -127,12 +130,12 @@ export class Hud {
       <div id="tabs"></div>
       <div id="groups"></div>
       <div id="notices"></div>
+      <div id="selpanel"></div>
       <div id="low">
         <div id="answer"></div>
         <div id="modebar" class="hidden"></div>
         <div id="hint" class="slab lid-words hidden"><button id="hint-close" data-tip="Got it">${icon('no')}</button><button id="hint-off" class="link-btn">Turn off tips</button></div>
       </div>
-      <div id="selpanel"></div>
       <div id="cmdcard" data-tips></div>
       <div id="overlay" class="hidden"></div>
       <div id="tooltip" class="slab hidden" data-cut="tl tr br bl"></div>
@@ -164,12 +167,17 @@ export class Hud {
     onKeysChange(() => {
       this.selection.reset();
     });
+    this.steel = [
+      new Steel(r, 'left', '#minimap-wrap, :is(#mapbar, #tabs, #groups, #low, #selpanel, #replay-bar, #watch) .slab', 32),
+      new Steel(r, 'right', '#cmdcard .slab', 14),
+    ];
     const plate = document.getElementById('console')!;
     applyUiScale(r, (scale) => {
       this.g.minimap.setScale(scale);
       this.console = this.g.cam.covered = plate.offsetHeight * scale;
       this.g.cam.clamp();
       this.selection?.reset(); // its pictures need more or fewer pixels now
+      for (const s of this.steel) s.reset();
     });
     quality.onLowered = () => this.notice('Graphics lowered to keep the match smooth. You can change this in the settings', 'info', { face: sign('settings', '#c3ccd6') });
     this.card = new CommandCard(this.g, () => this.upgradesOpen, (msg) => this.answer(msg));
@@ -434,9 +442,6 @@ export class Hud {
     }
     if (tip && this.el.hint.matches(':hover')) this.tips.followed = true; // on its way to a button of the tip, which must not go away under the mouse
     this.el.hint.classList.toggle('read', !!tip && this.tipFor > tip.read && !this.tips.followed);
-    const lid = !!tip || !this.el.modebar.classList.contains('hidden');
-    this.root.classList.toggle('lid', lid);
-    this.g.minimap.square = lid;
     this.showGlow();
     const every = tip && this.tipFor > tip.read ? TIPS.pingLater : TIPS.pingEvery;
     if (tip && this.tipFor >= 0 && Math.floor(this.tipFor / every) !== Math.floor((this.tipFor - dt) / every)) {
@@ -604,6 +609,7 @@ export class Hud {
     this.marks.restore();
     this.showGlow();
     this.tooltip.update();
+    for (const s of this.steel) s.look();
   }
 
   // ------------------------------------------------------------------ selection panel
@@ -656,13 +662,15 @@ export class Hud {
     if (!this.g.paused) this.selection.frame(dt);
     this.purse.frame(dt);
     this.acc += dt;
-    if (this.acc < 0.1) {
-      // minerals only fall when something was bought, which online happens a moment after the click
-      if (this.stale || this.g.world.players[this.g.focus].minerals < this.shownMinerals) this.renderConsole();
-      return; // the rest follows the match at 10 Hz
-    }
-    const since = this.acc;
-    this.acc = 0;
+    if (this.acc >= 0.1) {
+      this.follow(this.acc);
+      this.acc = 0;
+    } else if (this.stale || this.g.world.players[this.g.focus].minerals < this.shownMinerals) this.renderConsole(); // minerals only fall when something was bought, which online happens a moment after the click
+    for (const s of this.steel) s.frame();
+  }
+
+  /** What follows the match at 10 Hz. */
+  private follow(since: number): void {
     const g = this.g;
     const w = g.world;
     const me = g.human;

@@ -26,7 +26,7 @@ export const uiScale = (): number => scale;
 export const sharpness = (): number => Math.min(3, (window.devicePixelRatio || 1) * scale);
 
 /** Sizes that edges and lines of the HUD hang on (style.css). They are rounded to whole pixels of the screen, so that all of them are sharp. */
-const EDGES = ['--half', '--thin', '--thick', '--cut', '--cell', '--unit', '--panel', '--tab', '--ledge'];
+const EDGES = ['--half', '--thin', '--thick', '--cut', '--rim', '--cell', '--unit', '--panel', '--tab', '--ledge'];
 
 /** The nearest size in the HUD that fills whole pixels of the screen, at least one. `dots` is how many of them one HUD pixel has. */
 export const wholeDots = (px: number, dots: number): number => Math.max(1, Math.round(px * dots)) / dots;

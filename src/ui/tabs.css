@@ -1,10 +1,7 @@
 /* The groups above the selection panel (tabs.ts). Guide: docs/visuals/hud.md. */
-#tabs { position: absolute; z-index: 1; left: var(--block); bottom: calc(var(--foot) + var(--panel)); display: flex; }
-/* their shadow is that of the panel below them (selection.css), unless nothing is selected */
-#tabs:not(:has(~ #selpanel.hidden))::before { content: none; }
-#tabs::before { border-bottom-right-radius: var(--r); }
+#tabs { position: absolute; z-index: 1; left: var(--block); bottom: calc(var(--in) + var(--panel)); display: flex; }
 .tab { flex: none; display: flex; align-items: baseline; gap: 6px; width: var(--u); height: var(--tab); pointer-events: auto; text-align: left; white-space: nowrap; container: tab / inline-size; }
-.tab.slab { padding-left: 24px; color: #aeb8c2; --f1: #1c2126; --f2: #191d21; --f3: #171b1f; --hi: rgba(255, 255, 255, 0.07); --over1: #272d33; --over2: #22272c; --over3: #1f2429; }
+.tab.slab { padding-left: 24px; color: #aeb8c2; --f1: #242a30; --f2: #1f242a; --f3: #1a1f23; --over1: #2e353c; --over2: #282e34; --over3: #22282d; }
 /* the only color on the face of a tab is red, also while it fades. It glows from above, or covers all of it (below) */
 .tab.slab { --wash: linear-gradient(color-mix(in srgb, #a3322d var(--lit), transparent), transparent); --tint: var(--wash); }
 .tab .ico { flex: none; align-self: flex-start; margin-top: 10px; color: #c6cfda; }
@@ -22,7 +19,7 @@
 @property --lead { syntax: '<percentage>'; inherits: true; initial-value: 100%; }
 @keyframes lead { from { --lead: 0%; } }
 .tab.on {
-  --open: calc(-1 * var(--half)); --f1: #2b3239; --f2: #23292f; --f3: #1f2429; --over1: #2f363e; --over2: #262d33; --over3: #1f2429; --hi: rgba(255, 255, 255, 0.1); --lo: transparent; --lit: 0%; --ring: none;
+  --open: calc(-1 * var(--half)); --f1: #2d353d; --f2: #252c32; --f3: #1f2429; --over1: #323a42; --over2: #283036; --over3: #1f2429; --hi: rgba(255, 255, 255, 0.1); --lo: transparent; --lit: 0%; --ring: none;
   --tint: linear-gradient(var(--you) 0 0) 0 0 / var(--lead) var(--thick) no-repeat, var(--wash);
 }
 .tab.on::before { animation: lead 0.18s var(--ease); }
@@ -41,11 +38,6 @@
 .tab[data-mood='fight'] { --lit: 62%; }
 .tab[data-mood='fight']:not(.on) { --tint: linear-gradient(#cf5d55 0 0) 0 0 / 100% var(--thick) no-repeat, var(--wash); }
 .tab[data-tab='5'][data-mood='none'] { display: none; }
-/* nothing is selected, so they end below, too */
-#tabs:has(~ #selpanel.hidden) > [data-cut~='tr'] { --br: var(--cut); }
-/* a tip or help with an order lies on them like a lid (#low in news.css): one block, so no cut corners in between */
-#hud.lid:not(:has(#groups.any)) .tab { --tl: 0px; --tr: 0px; }
-#hud.lid:not(:has(#groups.any)) > :is(#tabs, #selpanel)::before { border-top-right-radius: 0; }
 
 /* narrow: first without the icon, because the word says more, then without the word. (The 28 pixels in front of them do not count here) */
 @container tab (max-width: 118px) { .tab > .ico { display: none; } }
@@ -59,7 +51,7 @@
 .tab:is(:active, .pressed) > * { translate: 0 1px; transition-duration: 0s; }
 
 /* the player's own groups, a row higher. Each key has its place, so the others stay where they are when a group dies */
-#groups { position: absolute; left: var(--block); bottom: calc(var(--console) + 4px); display: grid; grid-template-columns: repeat(5, var(--cell)); gap: 2px; pointer-events: none !important; }
+#groups { position: absolute; left: var(--block); bottom: var(--shelf); display: grid; grid-template-columns: repeat(5, var(--cell)); pointer-events: none !important; }
 .tab.group { --open: var(--half); height: var(--ledge); width: var(--cell); padding-left: 27px; }
 .tab.group .ico { display: block; margin: 6px -1px 0 0; }
 .tab.group .icon { width: 18px; height: 18px; }

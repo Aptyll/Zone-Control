@@ -2,8 +2,7 @@
  * The selection panel in the middle of the console (selection.ts), on the same grid as the tabs above it: a block is one
  * unit (--u) wide. It is the same plate as the open tab, and whoever is selected stands in it. Guide: docs/visuals/hud.md.
  */
-#selpanel { position: absolute; left: var(--block); bottom: var(--foot); font: 600 16px/1.2 var(--font); }
-#selpanel::before { top: calc(-1 * var(--tab)); }
+#selpanel { position: absolute; left: var(--block); bottom: var(--in); font: 600 16px/1.2 var(--font); }
 /* how wide a picture is, and where the words beside it begin */
 #sel-body > .slab { --win: calc(var(--u) - 8px); --words: calc(var(--win) + 14px); }
 #sel-body { display: grid; grid-template: repeat(var(--rows), minmax(0, 1fr)) / repeat(var(--columns), minmax(0, 1fr)); width: var(--wide); height: var(--panel); }
@@ -31,7 +30,7 @@
   --soft: 50px; --out: 90deg;
   position: absolute; left: var(--half); top: var(--half); bottom: var(--half); width: calc(var(--words) - 2px); box-sizing: border-box; padding-right: calc(var(--words) - 2px - var(--win));
   overflow: hidden; display: grid; place-content: start center;
-  background: radial-gradient(ellipse 66% 92% at 36% 26%, #4b5661, #2e353d 54%, #1b2025);
+  background: linear-gradient(#232a30, #232a3000 30px), radial-gradient(ellipse 66% 92% at 36% 26%, #4b5661, #2e353d 54%, #1b2025);
   clip-path: polygon(0 0, 100% 0, 100% 100%, var(--bl) 100%, 0 calc(100% - var(--bl)));
   mask: linear-gradient(var(--out), #000 calc(100% - var(--soft)), #000c calc(100% - 0.68 * var(--soft)), #0004 calc(100% - 0.3 * var(--soft)), transparent);
 }
@@ -176,3 +175,4 @@
 .sum.none b { color: #77818c; }
 .sum.next em { color: #eef2f6; }
 .sum.next b { color: var(--good); }
+@container hud (max-width: 1000px) { .sum .icon { display: none; } .sums > :is(.sel-name, .sum-list) { right: 5px; } }

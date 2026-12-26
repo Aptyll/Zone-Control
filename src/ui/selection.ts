@@ -271,14 +271,15 @@ export class SelectionPanel {
   private unit(u: Unit): void {
     const w = this.g.world;
     const own = this.g.may(u.owner);
-    const job = own && u.type === UT.Builder ? jobOf(u, w) : null;
-    this.show(`unit ${u.id} ${u.type} ${own} ${job?.key}`, u.owner, () => about('',
+    const told = own || !!this.g.replay || this.g.revealAll || w.allied(u.owner, this.g.human); // what an enemy is told to do is a secret
+    const job = told && u.type === UT.Builder ? jobOf(u, w) : null;
+    this.show(`unit ${u.id} ${u.type} ${told} ${job?.key}`, u.owner, () => about('',
       `<span class="portrait" data-face="${u.type}" ${tip(`${cardHead(UNIT_STATS[u.type].name)}${UNIT_STATS[u.type].blurb}<br>${WHERE_IT_IS}`)}></span>`,
       NAME + (job ? '' : versus(w, u)), STATE, job ? stat('job', job.name, '') + stat('more', 'more orders', '') : numbersOf(u.type),
       job ? `<div class="works">${place('still', job)}</div>` : ''));
     const { line, why, more } = doing(u, w);
-    const waits = u.type === UT.Builder && u.order === Order.Idle && worthBuilding(w.players[u.owner]);
-    this.state(u, UNIT_STATS[u.type].name, w.maxHp(u.owner, u.type, u.elite), !own ? { line: sumUp(this.g, u), share: null, warn: false } : {
+    const waits = own && u.type === UT.Builder && u.order === Order.Idle && worthBuilding(w.players[u.owner]);
+    this.state(u, UNIT_STATS[u.type].name, w.maxHp(u.owner, u.type, u.elite), !told ? { line: sumUp(this.g, u), share: null, warn: false } : {
       line: line + (more && !job ? `, then ${more} more order${more === 1 ? '' : 's'}` : ''), why: waits ? CAN_BUILD : why, share: null, warn: waits,
     });
     const rank = rankOf(u.kills);

@@ -14,7 +14,6 @@
 #signals { display: flex; }
 #signals[hidden] { display: none; }
 #signals button { display: grid; place-items: center; width: 36px; height: var(--ledge); color: #c6cfda; }
-#signals button:last-child { --tr: inherit; }
 /* the pin that it puts on the battlefield. The rifle and the wall alone are the player's own orders */
 .signal-pin { width: 18px; height: 25px; }
 .signal-pin path { fill: #12171b; stroke: var(--you); paint-order: stroke; }
@@ -58,11 +57,14 @@
 .team-card th { font-weight: 700; }
 .team-card :is(th, td):not(:first-child) { min-width: 44px; padding-left: 14px; text-align: right; font-variant-numeric: tabular-nums; }
 
-/* the player's own bunkers are gone: nothing is left to command, so the console makes room for what a partner still needs */
+/* the player's own bunkers are gone: nothing is left to command, so what a partner still needs stands beside the minimap. Above it, one upon the other: who is looked at, and help with a signal */
 #hud.watching :is(#tabs, #groups, #resources) { display: none; }
-#watch { position: absolute; left: 50%; bottom: var(--foot); width: max-content; transform: translateX(-50%); animation: watchIn 0.35s ease-out; }
-@keyframes watchIn { from { translate: 0 10px; opacity: 0; } to { translate: 0 0; opacity: 1; } }
-#watch p { --tl: var(--cut); --tr: var(--cut); display: flex; align-items: baseline; justify-content: center; gap: 12px; margin: 0; padding: 12px 20px 11px; font: 500 16px/24px var(--font); white-space: nowrap; }
+#watch { position: absolute; left: var(--block); bottom: var(--in); width: max-content; animation: fromBelow var(--arrive) var(--ease); }
+#watch:not(.hidden) ~ :is(#selpanel, #low) { --plinth: calc(var(--in) + var(--tab) + 40px); bottom: var(--plinth); }
+#watch.alone:not(.hidden) ~ :is(#selpanel, #low) { --plinth: calc(var(--in) + 40px); }
+#watch:not(.hidden) ~ #selpanel:not(.hidden) ~ #low { bottom: calc(var(--plinth) + var(--panel)); }
+@keyframes fromBelow { from { translate: 0 calc(100% + var(--in)); } }
+#watch p { box-sizing: border-box; height: var(--tab); display: flex; align-items: baseline; justify-content: center; gap: 12px; margin: 0; padding: 10px 20px 0; font: 500 16px/24px var(--font); white-space: nowrap; }
 #watch p b { font-size: 20px; color: #eef2f6; }
 #watch p i { font-style: normal; font-weight: 700; }
 .watch-do { display: flex; }
@@ -72,8 +74,7 @@
 .watch-do .icon { width: 22px; height: 22px; }
 /* nobody fights on: one line and the way out */
 #watch.alone { display: flex; }
-#watch.alone p { --tr: 0px; padding: 8px 20px; }
-#watch.alone .watch-do > :last-child { --tr: var(--cut); }
+#watch.alone p { height: 40px; padding-top: 8px; }
 #watch.alone :is(p span, button:not([data-watch='leave'])) { display: none; }
-/* clear of the minimap in a narrow window */
-@container hud (max-width: 1300px) { #watch { left: var(--block); max-width: calc(100cqw - var(--block)); transform: none; } #watch p { white-space: normal; } .watch-do { flex-wrap: wrap; } }
+/* without room for all words, the signs of the lesser ones do */
+@container hud (max-width: 980px) { .watch-do > .words:not([data-watch='command']) { width: 52px; padding: 0; font-size: 0; gap: 0; } #watch p span { display: none; } }

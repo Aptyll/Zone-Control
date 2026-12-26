@@ -5,7 +5,7 @@ import { OWN_GROUPS, keyFor, keyLabel, withKeys } from '../settings/keys';
 import { Order, type Player, type Structure, type Unit } from '../sim/entities';
 import { inOrder, timeLeft } from './doing';
 import { Losses } from './losses';
-import { cardHead, cutCorners, fillBars, markup, text, type Share } from './parts';
+import { cardHead, fillBars, markup, text, type Share } from './parts';
 import './tabs.css';
 
 /** Health below this share is worth a line. */
@@ -97,7 +97,6 @@ export class GroupTabs {
     this.tabs.forEach((e, i) => this.fill(e, looks[i], keys[i], open === GROUPS[i].id, cardHead(GROUPS[i].name, keys[i]) + GROUPS[i].tip));
     this.shown = looks[4].mood === 'none' ? 4 : 5;
     this.root.parentElement!.style.setProperty('--tabs', String(this.shown));
-    this.tabs.forEach((e, i) => cutCorners(e, i === this.shown - 1 ? 'tr' : '')); // the minimap is on the other side
     this.updateOwn();
   }
 

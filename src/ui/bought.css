@@ -1,5 +1,5 @@
 /* Upgrades that were just bought, above the clock (bought.ts). Guide: docs/visuals/hud.md. */
-#bought { position: absolute; left: var(--foot); bottom: calc(var(--foot) + var(--map) + var(--ledge) + 8px); display: grid; pointer-events: none !important; }
+#bought { position: absolute; left: var(--foot); bottom: calc(var(--head) + 6px); display: grid; pointer-events: none !important; }
 #bought > div { display: flex; align-items: center; gap: 10px; height: var(--ledge); padding: 0 14px 0 10px; font: 600 16px/1 var(--font); color: #dde3ea; white-space: nowrap; animation: boughtIn 0.16s ease-out; transition: opacity 0.4s; }
 #bought > :first-child { --tr: var(--cut); }
 #bought > :last-child { --br: var(--cut); }
