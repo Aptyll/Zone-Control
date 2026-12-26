@@ -136,7 +136,7 @@ describe('taking over the army of a computer partner', () => {
     const rally = (x: number) => {
       m.step([{ t: 'rally', player: 1, x, y: 20 }]);
       m.step();
-      return bunkerOf(w, 1).rallyX === x;
+      return bunkerOf(w, 1).rally[0]?.x === x;
     };
     expect(rally(11)).toBe(false); // the computer's own business
     w.destroyStruct(bunkerOf(w, 0), 2);

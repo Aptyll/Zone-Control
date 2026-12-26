@@ -24,7 +24,7 @@ interface EnemyBunker {
 type Goal = 'bunker' | 'depot' | 'depotUp' | 'elite' | 'howitzer' | 'nuke' | 'sensor' | 'shield';
 
 /** Has no order: it stands at its post, or is on its way back there. */
-const atEase = (u: Unit) => u.order === Order.Idle || u.order === Order.Return;
+const atEase = (u: Unit) => u.order === Order.Idle || u.order === Order.Return || u.order === Order.Follow;
 
 /** Rough fighting value of a unit (square root of damage per second times health), where a basic Trooper is 1. */
 function rawValue(type: UnitType, elite: boolean, weapons: number, armor: number): number {

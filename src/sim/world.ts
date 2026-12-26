@@ -6,8 +6,8 @@ import {
 } from '../config';
 import { Crowd } from './crowd';
 import {
-  Leg, Order, Player, Projectile, Structure, Unit, type Crystal, type LegType, type NukeStrike, type Signal, type SignalKind, type SimEvent, type Site, type Step,
-  type StructOrder, type Waypoint,
+  Leg, Order, Player, Projectile, Structure, Unit, type Crystal, type LegType, type NukeStrike, type Signal, type SignalKind, type RallyStop, type SimEvent,
+  type Site, type Someone, type Step, type StructOrder, type Waypoint,
 } from './entities';
 import { atan2, cos, hypot, sin, sq } from './exact';
 import { Fog } from './fog';
@@ -49,8 +49,8 @@ export type Command =
   | { t: 'stim'; player: number; units: number[] }
   | { t: 'garrison'; player: number; units: number[]; bunker: number; queue?: boolean }
   | { t: 'unload'; player: number; bunkers: number[] }
-  /** Rally points belong to bunkers. Without `bunkers`, all of the player's bunkers get this one. */
-  | { t: 'rally'; player: number; x: number; y: number; bunkers?: number[]; queue?: boolean }
+  /** Rally points belong to bunkers. Without `bunkers`, all of the player's bunkers get this one. New soldiers follow `unit`, somebody of their side, and go to the point once that is gone. */
+  | { t: 'rally'; player: number; x: number; y: number; unit?: number; bunkers?: number[]; queue?: boolean }
   | InstantCommand;
 
 /** Orders that take effect the moment they are given, so the interface can say at once whether they worked. */
@@ -718,6 +718,15 @@ export class World {
         u.nextLook = u.nextRoom = 0;
         return true;
       }
+      case 'follow': {
+        const v = this.leading(step);
+        if (!v || v === u) return false;
+        this.orderMove(u, v.x, v.y, false);
+        u.order = Order.Follow;
+        u.leader = { unit: step.unit, life: step.life };
+        u.beside = false;
+        return true;
+      }
       case 'enter': {
         const s = this.structures[step.bunker];
         if (!s.alive || !s.built || this.garrisonOf(s).length >= this.garrisonCapacity(s.owner)) return false;
@@ -930,16 +939,14 @@ export class World {
       }
       case 'rally': {
         const [x, y] = playfieldPoint(cmd.x, cmd.y);
+        const u = cmd.unit === undefined ? undefined : this.units[cmd.unit];
+        const stop: RallyStop = { x, y };
+        if (u && this.allied(u.owner, cmd.player)) stop.leader = { unit: u.id, life: u.life };
         for (const s of this.structures) {
           if (!s.alive || s.owner !== cmd.player || s.type !== ST.Bunker) continue;
           if (cmd.bunkers && !cmd.bunkers.includes(s.id)) continue;
-          if (cmd.queue && s.rallyX >= 0) {
-            if (s.rallyPath.length < MAX_WAYPOINTS - 1) s.rallyPath.push({ x, y });
-            continue;
-          }
-          s.rallyPath = [];
-          s.rallyX = x;
-          s.rallyY = y;
+          if (!cmd.queue) s.rally = [];
+          if (s.rally.length < MAX_WAYPOINTS) s.rally.push(stop);
         }
         break;
       }
@@ -995,8 +1002,7 @@ export class World {
   }
 
   private unload(s: Structure): void {
-    const tx = s.rallyX >= 0 ? s.rallyX : MAP.size / 2;
-    const ty = s.rallyX >= 0 ? s.rallyY : MAP.size / 2;
+    const { x: tx, y: ty } = s.rally[0] ?? { x: MAP.size / 2, y: MAP.size / 2 };
     const base = atan2(ty - s.y, tx - s.x);
     this.garrisonOf(s).forEach((u, i) => {
       const a = base + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.35;
@@ -1179,9 +1185,7 @@ export class World {
       const st = UNIT_STATS[type];
       if (p.supplyUsed + st.supply > p.supplyCap) continue; // paused at cap
       // spawn on the bunker edge facing the rally point (or the map center)
-      const hasRally = s.rallyX >= 0;
-      const tx = hasRally ? s.rallyX : MAP.size / 2;
-      const ty = hasRally ? s.rallyY : MAP.size / 2;
+      const { x: tx, y: ty } = s.rally[0] ?? { x: MAP.size / 2, y: MAP.size / 2 };
       let ax = tx - s.x;
       let ay = ty - s.y;
       const al = hypot(ax, ay) || 1;
@@ -1194,10 +1198,10 @@ export class World {
       if (!u) continue;
       s.spawnCount++;
       this.events.push({ t: 'spawn', owner: s.owner, type, x: u.x, y: u.y });
-      if (hasRally) {
-        const stops = [{ x: s.rallyX, y: s.rallyY }, ...s.rallyPath].map((q) => this.stopsAt([u], q.x, q.y, true)[0]);
-        this.orderMove(u, stops[0].x, stops[0].y, true, stops[0].spotX, stops[0].spotY);
-        u.path = stops.slice(1).map((q) => ({ t: 'go', ...q }));
+      if (s.rally.length) {
+        const [first, ...rest] = s.rally.map((q): Step => (q.leader && this.leading(q.leader) ? { t: 'follow', ...q.leader } : { t: 'go', ...this.stopsAt([u], q.x, q.y, true)[0] }));
+        this.begin(u, first);
+        u.path = rest;
       } else {
         // gather just outside the bunker toward the center
         this.orderMove(u, s.x + ax * (s.half + 7), s.y + ay * (s.half + 7), true);
@@ -1797,6 +1801,10 @@ export class World {
 
   /** Walks to the unit's own place at the goal and stops there, or next to friends who already fill it. */
   moveAlongOrder(u: Unit, speed: number): void {
+    if (u.order === Order.Follow) {
+      this.follow(u, speed);
+      return;
+    }
     if (!walksToSpot(u)) {
       u.vx = 0;
       u.vy = 0;
@@ -1843,6 +1851,58 @@ export class World {
       u.legY = u.spotY;
     }
     this.stepTo(u, u.legX, u.legY, speed);
+  }
+
+  /** The unit that others can follow, or null once it is dead or inside a bunker. */
+  leading({ unit, life }: Someone): Unit | null {
+    const v = this.units[unit];
+    return v?.alive && v.life === life && v.inside < 0 ? v : null;
+  }
+
+  /**
+   * Walks after its leader without a look at any enemy, as with every Move, and waits next to it, or next to others who
+   * do. With more to do it goes on once it is there. If the leader falls, it still walks to where that was.
+   */
+  private follow(u: Unit, speed: number): void {
+    const v = u.leader && this.leading(u.leader);
+    if (!v) {
+      const { path } = u;
+      const [end] = this.stopsAt([u], u.goalX, u.goalY, false);
+      this.orderMove(u, end.x, end.y, false, end.spotX, end.spotY);
+      u.path = path;
+      this.moveAlongOrder(u, speed);
+      return;
+    }
+    const strayed = hypot(v.x - u.goalX, v.y - u.goalY) > GROUP.followSlack;
+    if (!u.beside || strayed) {
+      u.beside = false;
+      u.goalX = v.x;
+      u.goalY = v.y;
+      const headway = this.headway(u, speed);
+      const full = headway < GROUP.stuck && (u.leg === Leg.Lost || this.crowdFills(u, v.x, v.y));
+      if (!full && this.unitEdgeDist(u, v) > GROUP.followGap + this.crowdBeside(v) * u.radius) {
+        if (headway < CROWD.slow) this.squeeze(u, headway);
+        this.walkTo(u, v, speed);
+        return;
+      }
+      if (u.path.length) {
+        this.stopAt(u);
+        return;
+      }
+      u.beside = true;
+    }
+    u.vx = 0;
+    u.vy = 0;
+  }
+
+  /** How far those who wait beside a unit reach out from it when they stand in a ball, in radii of one of them. */
+  private crowdBeside(v: Unit): number {
+    let n = 0;
+    for (let i = 0; i < this.unitHigh; i++) {
+      const u = this.units[i];
+      if (u.alive && u.order === Order.Follow && u.beside && u.leader?.unit === v.id) n++;
+    }
+    return Math.sqrt(n / GROUP.density);
   }
 
   private stopAt(u: Unit): void {
@@ -2132,7 +2192,7 @@ export class World {
       if (u.forcedTarget) this.goOn(u);
     }
 
-    const wantsMove = u.order === Order.Move || u.order === Order.AttackMove;
+    const wantsMove = u.order === Order.Move || u.order === Order.AttackMove || u.order === Order.Follow;
     if (wantsMove && u.siegeGoal === 1) this.packUp(u);
     if (u.siegeGoal === 1) u.siege = Math.min(1, u.siege + DT / SIEGE.deployTime);
     else u.siege = Math.max(0, u.siege - DT / SIEGE.packTime);

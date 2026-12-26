@@ -149,8 +149,9 @@ export const ARENA = {
    * A building going up. Pieces come in one by one as the simulation's progress reaches their turn, so the look never
    * runs ahead of the real build. `drop` is how many seconds one piece takes to come down from `height`,
    * `power` how long the finished building takes to light up.
+   * `line` is how strong the line round a bunker's tile is from the start: the site itself is a dark pit that shows no color yet.
    */
-  assembly: { drop: 1.1, height: 3.2, power: 0.7, weld: 0.22 },
+  assembly: { drop: 1.1, height: 3.2, power: 0.7, weld: 0.22, line: 0.55 },
   /**
    * A damaged building. Under each share of its health in `stages` it looks worse: thin smoke, then dark smoke and
    * burnt holes, then open fire. `every` is the seconds between puffs per stage, `flameEvery` between flames.

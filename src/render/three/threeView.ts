@@ -662,10 +662,12 @@ export class ThreeView implements WorldView {
     // wide enough that a tile's edge line does not vanish while its bunker is just off screen
     const b = game.cam.bounds(TILE);
     const st = S.structure;
+    const M = st.remembered;
+    const remembered = M.far + (M.near - M.far) * Math.min(1, Math.max(0, (game.cam.zoom - M.farZoom) / (M.nearZoom - M.farZoom)));
     for (const s of game.buildings()) {
       if (s.x < b.x0 || s.x > b.x1 || s.y < b.y0 || s.y > b.y1) continue;
       const live = !game.isMemory(s);
-      let tone = (live ? 1 : st.rememberedShade) * this.toneOf(s);
+      let tone = (live ? 1 : remembered) * this.toneOf(s);
       const col = this.team[s.owner];
       const top = this.map.roof(s.type, s.look);
       if (this.life) {

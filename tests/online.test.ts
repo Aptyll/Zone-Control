@@ -186,7 +186,7 @@ describe('online match', () => {
     expect(people.map((p) => p.begins)).toEqual([1, 1, 1]);
     // b claimed to be player 0; the order counts for b's own seat
     expect(a.sim!.world.players[0].level('weapons')).toBe(0);
-    expect(a.sim!.world.structures.find((s) => s.owner === 2 && s.type === ST.Bunker)!.rallyX).toBe(90);
+    expect(a.sim!.world.structures.find((s) => s.owner === 2 && s.type === ST.Bunker)!.rally[0]?.x).toBe(90);
   });
 
   it('shows a new look in the middle of a match, and keeps looks out of the match itself', () => {
@@ -258,7 +258,7 @@ describe('online match', () => {
     a.order({ t: 'rally', player: 1, x: 22, y: 22 }); // too early: b may still come back
     table.run(6, () => c.play());
     const w = c.sim!.world;
-    const rally = () => w.structures.find((s) => s.owner === 1 && s.type === ST.Bunker)!.rallyX;
+    const rally = () => w.structures.find((s) => s.owner === 1 && s.type === ST.Bunker)!.rally[0]?.x ?? -1;
     expect(c.sim!.isAI(1)).toBe(false);
     expect(w.players[1].commander).toBe(0);
     expect(rally()).toBe(-1);
@@ -287,7 +287,7 @@ describe('online match', () => {
     const tell = (p: Player, x: number) => {
       p.order({ t: 'rally', player: 3, x, y: 20 });
       run();
-      return bunker(3).rallyX === x;
+      return bunker(3).rally[0]?.x === x;
     };
     c.order({ t: 'takeOver', player: 2 });
     expect(tell(c, 11)).toBe(false); // still has a bunker
@@ -313,7 +313,7 @@ describe('online match', () => {
     const tell = (p: Player, x: number) => {
       p.order({ t: 'rally', player: 1, x, y: 20 });
       run();
-      return w.structures.find((s) => s.owner === 1 && s.type === ST.Bunker)!.rallyX;
+      return w.structures.find((s) => s.owner === 1 && s.type === ST.Bunker)!.rally[0]?.x ?? -1;
     };
     a.order({ t: 'share', player: 1, on: true }); // nobody decides this for somebody else: a shares with b
     expect([tell(a, 10), w.players[0].sharing, w.players[1].sharing]).toEqual([-1, true, false]);

@@ -39,7 +39,7 @@ export interface MinimapView {
   fogCanvas: HTMLCanvasElement | null;
   nukes: Array<{ x: number; y: number }>;
   /** Of the selected bunkers only. */
-  rallies: Array<{ fromX: number; fromY: number; x: number; y: number }>;
+  rallies: Array<{ fromX: number; fromY: number; to: { x: number; y: number } }>;
   pings: readonly Ping[];
   signals: readonly SignalMark[];
   orders: readonly Marker[];
@@ -411,9 +411,9 @@ export class Minimap {
       g.lineWidth = 1.2 * d;
       g.beginPath();
       g.moveTo(r.fromX * k, r.fromY * k);
-      g.lineTo(r.x * k, r.y * k);
+      g.lineTo(r.to.x * k, r.to.y * k);
       g.stroke();
-      square(g, r.x * k, r.y * k, 2.2 * d);
+      square(g, r.to.x * k, r.to.y * k, 2.2 * d);
       g.fill();
     }
 

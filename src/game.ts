@@ -14,7 +14,8 @@ import { Order, SHARED_ORDERS, type SignalKind, type Structure, type Unit } from
 import { OwnGroups, places } from './input/groups';
 import { route } from './input/route';
 import { settle, type Place } from './input/place';
-import { enemyStructureAt, enemyUnitAt, inBox, loadableAt, otherAt, ownStructureAt, ownUnitAt, repairableAt, repairableGunAt, structureAt, type Box, type Reach } from './input/pick';
+import { enemyStructureAt, enemyUnitAt, inBox, leaderAt, loadableAt, otherAt, ownStructureAt, ownUnitAt, repairableAt, repairableGunAt, structureAt, type Box, type Reach } from './input/pick';
+import { rallyStops } from './input/route';
 import { World, byOwner, isInstant, type Command } from './sim/world';
 import { Memory } from './memory';
 import type { AIController } from './sim/ai';
@@ -1148,7 +1149,7 @@ export class Game {
   commandSmart(x: number, y: number, fromMinimap: boolean, queue = false): void {
     const army = this.selectedArmy();
     const builders = this.selectedBuilders();
-    if (!army.length && !builders.length) return this.commandRally(x, y, queue);
+    if (!army.length && !builders.length) return this.commandRally(x, y, fromMinimap, queue);
     // soldiers only go into bunkers of their own player
     const own = fromMinimap ? null : structureAt(this, x, y, (s) => s.built && s.type === ST.Bunker && army.some((id) => this.world.units[id].owner === s.owner));
     if (army.length && own) {
@@ -1221,12 +1222,13 @@ export class Game {
     this.action('move');
   }
 
-  /** Where the selected bunkers send their new soldiers. */
-  commandRally(x: number, y: number, queue = false): void {
+  /** Where the selected bunkers send their new soldiers, or whom those follow. */
+  commandRally(x: number, y: number, fromMinimap: boolean, queue = false): void {
     const bunkers = this.selectedBunkers();
     if (!bunkers.length) return;
-    this.act({ t: 'rally', player: this.human, x, y, bunkers, queue });
-    this.effects.marker({ x, y }, 'go');
+    const u = fromMinimap ? null : leaderAt(this, x, y);
+    this.act({ t: 'rally', player: this.human, x: u?.x ?? x, y: u?.y ?? y, unit: u?.id, bunkers, queue });
+    this.effects.marker(u ?? { x, y }, 'go', u?.radius);
     this.audio?.order();
     this.action('rally');
   }
@@ -1439,7 +1441,7 @@ export class Game {
       groundVisible: (x, y) => this.isVisibleAt(x, y),
       fogCanvas: r.fogCanvas,
       nukes: w.nukes,
-      rallies: [...this.selStructs].map((id) => w.structures[id]).filter((s) => s.rallyX >= 0).map((s) => ({ fromX: s.x, fromY: s.y, x: s.rallyX, y: s.rallyY })),
+      rallies: [...this.selStructs].map((id) => w.structures[id]).filter((s) => s.rally.length).map((s) => ({ fromX: s.x, fromY: s.y, to: rallyStops(this, s)[0] })),
       pings: this.pings,
       orders: this.effects.markers,
       signals: this.signals.list,

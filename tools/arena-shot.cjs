@@ -14,6 +14,8 @@ const SCENES = {
     run(75); look(100,100,5.75);`,
   bunkers: `bunker(0,2,6); bunker(0,2,5); bunker(0,3,4); run(200); look(75,141,15);`,
   door: `w.issue({ t: 'rally', player: 0, x: 70, y: 183 }); run(44); look(37.5,189,46);`,
+  // new soldiers of a bunker follow a Brute that walks (t is how long, in ticks)
+  follow: `const s=bunker(0,2,6); alone(); s.makesUnits=true; const [b]=army(0,1,[2],78,150,0); w.issue({t:'rally',player:0,x:78,y:150,unit:b,bunkers:[s.id]}); run(500); w.issue({t:'move',player:0,units:[b],x:98,y:142,attack:false}); run(+(t||70)); g.selStructs.add(s.id); look(80,153,22);`,
   buildings: `build(0,1,50,176); build(0,2,57,176); build(0,3,63,176); build(0,1,50,183).upgraded=true; build(0,4,57,184).aim=0.6; const g5=build(0,5,64,184); g5.built=false; g5.progress=+(t||60)/100; army(0,3,[3],70,184,0); run(20); look(56,181,28);`,
   elite: `bunker(0,2,6).elite=true; bunker(0,3,6).retired=true; for (let i=0;i<8;i++) w.spawnUnit(0,[1,0][i%2],62+i*3,176,i<4); run(60); look(75,163,20);`,
   center: `army(0,20,[3,2],100,100,0); run(60); look(100,100,12);`,
@@ -59,6 +61,8 @@ const SCENES = {
   // wrecks late in their life, one unfinished when it fell, and soldiers walking over one
   // the other buildings: every one at a time of its build, at stages of damage, coming down, and all of it at once for the cost
   models: `const h=[0,3.1,1.25,2.5,2.5,2.5]; [1,2,3,4,5].forEach((k,i)=>build(0,k,62+i*7.5,184)); alone(); run(+(t||30)); look(77,182.6,38);`,
+  // the Supply Cache as it is, upgraded, half built, hurt, and a bunker beside it
+  cache: `build(0,1,62,178); build(1,1,68.5,178).upgraded=true; const c=build(0,1,75,178); c.built=false; c.progress=.75; const d=build(0,1,81.5,178); d.hp=d.maxHp*.2; bunker(0,3,6); alone(); army(0,3,[0,1,2],68,184,0); run(40); look(76,181,+(t||38));`,
   stages: `[1,2,3].forEach((k,r)=>[.08,.35,.6,.85,.97].forEach((v,i)=>{ const s=build(0,k,60+i*8,170+r*8); s.built=false; s.progress=v; s.hp=s.maxHp*(.1+.9*v); })); alone(); run(2); look(76,178,24);`,
   hurts: `[1,2,3,4,5].forEach((k,r)=>[.95,.65,.4,.15].forEach((v,i)=>{ build(0,k,60+r*8,162+i*8).hp*=v; })); alone(); run(+(t||90)); look(76,173.5,22);`,
   collapses: `const all=[1,2,3,4,5].map((k,i)=>build(0,k,62+i*8,184)); all[4].built=false; all[4].progress=.6; alone(); run(4); look(78,183,32); cue[+(t||10)]=()=>all.forEach(s=>w.destroyStruct(s,1));`,
@@ -112,7 +116,7 @@ const SCENES = {
     8:()=>{ a.forEach(i=>g.selection.add(i)); }, 20:()=>g.commandSmart(92,176,false), 42:()=>g.commandSmart(e.x,e.y,false),
     64:()=>{ g.selection.clear(); g.selStructs.add(m.id); g.onEvent({t:'upgrade',owner:0,id:'weapons',level:1}); } }; Object.assign(cue,act);`,
   // the selection green: rings, queued orders with Shift down, an order's mark and a rally line (with HUD=1 on the minimap too)
-  marks: `const m=bunker(0,2,6); alone(); const a=army(0,14,[0,1,2,3],74,168,0); run(4); a.forEach(i=>g.selection.add(i)); g.commandSmart(98,168,false); g.commandSmart(104,158,false,true); g.commandSmart(92,152,false,true); g.selStructs.add(m.id); m.rallyX=80; m.rallyY=180; g.input.shift=true; run(2); look(86,166,+(t||21));`,
+  marks: `const m=bunker(0,2,6); alone(); const a=army(0,14,[0,1,2,3],74,168,0); run(4); a.forEach(i=>g.selection.add(i)); g.commandSmart(98,168,false); g.commandSmart(104,158,false,true); g.commandSmart(92,152,false,true); g.selStructs.add(m.id); m.rally=[{x:80,y:180}]; g.input.shift=true; run(2); look(86,166,+(t||21));`,
   // a building that waits for its place
   place: `w.players[0].minerals=2000; bunker(0,2,6); g.selectBuilders(); run(4); g.input.setMode({kind:'build',struct:1}); g.input.overBoard=true; g.input.mouseWorld=()=>[90,166]; look(86,166,+(t||21));`,
   // with HUD=1: the four faces of the bottom console
