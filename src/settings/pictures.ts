@@ -7,11 +7,13 @@ import { drawing } from '../ui/icons';
 
 const picture = (inside: string): string => `<svg class="set-picture" viewBox="0 0 64 40" aria-hidden="true">${inside}</svg>`;
 
-/** A screen with the match on it, `k` times the usual size: the minimap, the tabs with what is selected, and the orders. */
+/** A screen with the match on it, `k` times the usual size: the minimap, the tabs with what is selected in the middle while there is room, and the orders. */
 const screen = (x: number, y: number, w: number, k: number): string => {
-  const h = w * 0.5625, one = w * k, low = y + h - 1.3, right = x + w - 1.3;
-  const block = (left: number, wide: number, high: number) => `<rect class="f" x="${left}" y="${low - high * one}" width="${wide * one}" height="${high * one}"/>`;
-  return `<rect class="l" x="${x}" y="${y}" width="${w}" height="${h}" rx="1"/>${block(x + 1.3, 0.12, 0.12)}${block(x + 1.8 + 0.12 * one, 0.28, 0.085)}${block(right - 0.19 * one, 0.19, 0.085)}`;
+  const h = w * 0.5625, low = y + h - 1.3, left = x + 1.3, right = x + w - 1.3;
+  const [map, panel, high, orders] = [0.12, 0.28, 0.085, 0.19].map((share) => share * w * k);
+  const block = (from: number, wide: number, tall: number) => `<rect class="f" x="${from}" y="${low - tall}" width="${wide}" height="${tall}"/>`;
+  const middle = Math.max(left + map + 0.5, Math.min(x + (w - panel) / 2, right - orders - panel - 0.5));
+  return `<rect class="l" x="${x}" y="${y}" width="${w}" height="${h}" rx="1"/>${block(left, map, map)}${block(middle, panel, high)}${block(right - orders, orders, map)}`;
 };
 
 /** Two soldiers, the right one hurt, with what is left of their health over them, or nothing. */

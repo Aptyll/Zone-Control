@@ -82,12 +82,15 @@ canvas#game { position: fixed; inset: 0; display: block; }
   --small: clamp(13px, 12px / var(--ui), 14px);
   /* the minimap and three rows of orders are equally high. The selection panel and the tabs on it are lower */
   --map: calc(3 * var(--cell));
-  /* the upper edge of the tabs, and of the steel around them: that is what the console covers in the middle */
-  --shelf: calc(var(--panel) + var(--tab));
-  --console: calc(var(--shelf) + var(--rim));
+  /* the tabs stand on the selection panel, and on the lower edge of the screen while nothing is selected. Where they end */
+  --up: var(--panel);
+  --shelf: calc(var(--up) + var(--tab));
+  /* what the console covers in the middle, with the steel around it */
+  --console: calc(var(--panel) + var(--tab) + var(--rim));
   /* the same for the clock, on the minimap */
   --head: calc(var(--map) + var(--ledge) + var(--rim));
 }
+#hud:has(> #selpanel.hidden) { --up: 0px; }
 /* laid out at its real size, not scaled as a picture, so that every line is sharp. uiScale.ts says whether the browser can, and how wide and high it is */
 #hud.zooms { transform: none; zoom: var(--ui); }
 #hud > * { pointer-events: auto; }
@@ -107,12 +110,21 @@ canvas#game { position: fixed; inset: 0; display: block; }
 #hud > * {
   --fits: min(var(--unit), (var(--room) - 12px - 3 * var(--rim) - var(--map) - 5 * var(--cell)) / var(--tabs));
   --u: var(--fits);
-  /* tabs, selection panel and what the console says: the left edge, right beside the minimap, and the width they share */
-  --block: calc(var(--map) + var(--rim));
+  /* right beside the minimap */
+  --beside: calc(var(--map) + var(--rim));
+  /*
+   * Tabs, selection panel and what the console says: the width they share, and their left edge. They stand in the middle of
+   * the screen. Where that leaves less than 60 pixels before the orders they move over a little, and where hardly anything is
+   * left on both sides they stand beside the minimap, set into the same steel.
+   */
   --wide: calc(var(--tabs) * var(--u));
+  --free: calc(var(--room) - var(--map) - 5 * var(--cell) - 4 * var(--rim) - var(--wide));
+  --gap: calc(var(--free) - max(var(--free) / 2 - var(--cell), min(var(--free) / 2, 60px)));
+  --place: calc(var(--beside) + clamp(0px, (var(--gap) - 40px) * 999, var(--gap) + var(--rim)));
+  --block: var(--place);
 }
 /* in whole pixels of the screen, too */
-@supports (width: round(5px, 2px)) { #hud > * { --u: round(var(--fits), var(--dot)); } }
+@supports (width: round(5px, 2px)) { #hud > * { --u: round(var(--fits), var(--dot)); --block: round(var(--place), var(--dot)); } }
 /*
  * What the HUD is made of: slabs with black edges, lit from the upper left like the tiles. Side by side, two edges make one
  * seam. Where a group of slabs ends, its corners are cut at 45 degrees: --tl, --tr, --br and --bl say by how much, and only
@@ -188,6 +200,9 @@ button.slab { padding: 0; border: 0; border-radius: 0; color: inherit; }
 }
 /* what only tells something, and fills more than a line: flat, and darker than what can be pressed */
 .slab.flat { --f1: #1f2429; --f2: #1c2125; --f3: #191d21; --hi: rgba(255, 255, 255, 0.05); --lo: rgba(255, 255, 255, 0.05); }
+/* an empty place between others, so that the console is one closed piece: sunk and dark. It takes clicks, so somebody who misses a key by a few pixels sends nobody anywhere */
+.slab.vacant { --f1: #0e1114; --f2: #101316; --f3: #13171a; pointer-events: auto; }
+.slab.vacant::before { box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.6), inset calc(-1 * var(--thin)) calc(-1 * var(--thin)) 0 rgba(255, 255, 255, 0.05); }
 /* a button that says in words what it does */
 button.slab.words { display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px 0 12px; color: var(--text); font: 700 16px/1 var(--font); white-space: nowrap; }
 /* tabs on a panel step back, and the open one is a part of it: the same plate, no seam in between, and a line in the player's color on its upper edge */

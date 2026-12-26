@@ -1,5 +1,7 @@
 /* The groups above the selection panel (tabs.ts). Guide: docs/visuals/hud.md. */
-#tabs { position: absolute; z-index: 1; left: var(--block); bottom: var(--panel); display: flex; }
+#tabs { position: absolute; z-index: 1; left: var(--block); bottom: var(--up); display: flex; }
+/* they rise and sink together with the panel (selection.css), and so does all that stands on them */
+:is(#tabs, #groups, #low) { transition: bottom var(--settle) var(--ease); }
 .tab { flex: none; display: flex; align-items: baseline; gap: 6px; width: var(--u); height: var(--tab); pointer-events: auto; text-align: left; white-space: nowrap; container: tab / inline-size; }
 .tab.slab { padding-left: 24px; color: #aeb8c2; --f1: #242a30; --f2: #1f242a; --f3: #1a1f23; --over1: #2e353c; --over2: #282e34; --over3: #22282d; }
 /* the only color on the face of a tab is red, also while it fades. It glows from above, or covers all of it (below) */
@@ -48,7 +50,7 @@
 /* narrow: first without the icon, because the word says more, then without the word. (The 28 pixels in front of them do not count here) */
 @container tab (max-width: 118px) { .tab > .ico { display: none; } }
 @container tab (max-width: 90px) { .tab > .ico { display: block; } .tab > .name { display: none; } }
-@container tab (max-width: 68px) { .tab > b { font-size: 16px; } .tab > .ico { margin-right: -3px; } }
+@container tab (max-width: 68px) { .tab > b { font-size: 16px; } .tab > .ico { margin-right: -3px; } .tab.long > .ico { display: none; } }
 @container tab (max-width: 44px) { .tab > .ico { margin: 12px 0 0 -5px; } .tab .icon { width: 17px; height: 17px; } .tab > b { margin-left: -4px; } .tab > b > small { display: none; } }
 
 /* just pressed, with the mouse or with its key */
@@ -56,9 +58,12 @@
 .tab > * { transition: translate var(--settle); }
 .tab:is(:active, .pressed) > * { translate: 0 1px; transition-duration: 0s; }
 
-/* the player's own groups, a row higher. Each key has its place, so the others stay where they are when a group dies */
-#groups { position: absolute; left: var(--block); bottom: var(--shelf); display: grid; grid-template-columns: repeat(5, var(--cell)); pointer-events: none !important; }
-.tab.group { --open: var(--half); height: var(--ledge); width: var(--cell); padding-left: 27px; }
+/* the player's own groups, a row higher. Each key has its place, so the others stay where they are when a group dies. What is after the last one is only closed below a lid, which would lie on nothing there */
+#groups { position: absolute; left: var(--block); bottom: var(--shelf); width: var(--wide); height: var(--ledge); display: grid; grid-template-columns: repeat(5, min(var(--cell), var(--wide) / 5)) minmax(0, 1fr); pointer-events: none !important; }
+#groups > * { grid-row: 1; }
+#groups > .after { grid-column-end: -1 !important; }
+#hud:not(:has(#hint:not(.hidden), #modebar:not(.hidden))) > #groups > .after { display: none; }
+.tab.group { --open: var(--half); height: 100%; width: auto; padding-left: 27px; }
 .tab.group .ico { display: block; margin: 6px -1px 0 0; }
 .tab.group .icon { width: 18px; height: 18px; }
 .tab.group b { font-size: 16px; line-height: 30px; }

@@ -3,6 +3,9 @@
  * one, and whoever is selected stands in it. No seams, or a soldier would belong to the tab above. Guide: docs/visuals/hud.md.
  */
 #selpanel { position: absolute; left: var(--block); bottom: 0; font: 600 16px/1.2 var(--font); }
+/* it comes up from the edge of the screen with the tabs on it, and goes back there. (Above the controls of a replay, or of somebody who is out, it is just there) */
+#hud:not(.replaying, .watching) > #selpanel { animation: fromBelow var(--settle) var(--ease); }
+#hud:not(.replaying, .watching) > #selpanel.hidden { translate: 0 100%; transition: translate var(--settle) var(--ease), display var(--settle) allow-discrete; animation: none; }
 /* it lies deeper than the tabs: those that are not open throw a shadow on it, and the open one is as low as the panel and goes on into it */
 #selpanel::after {
   --left: calc(var(--at) * var(--u)); --right: calc((var(--at) + 1) * var(--u));

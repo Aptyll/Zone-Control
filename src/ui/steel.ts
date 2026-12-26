@@ -223,7 +223,8 @@ export class Steel {
   private readonly canvas = document.createElement('canvas');
   /** Takes the clicks on the steel, or they would go to the ground behind it. */
   private readonly solid = document.createElement('i');
-  private was = '';
+  /** Where its parts were when it was drawn. */
+  private was: string | null = null;
   /** Which corners of each part are cut, as in `data-cut` (style.css). */
   private cuts: string[] = [];
   /** For how many frames it still looks at its parts, because they may have changed. */
@@ -240,7 +241,7 @@ export class Steel {
 
   /** After the size of the HUD changed. */
   reset(): void {
-    this.was = '';
+    this.was = null;
     this.look();
   }
 
