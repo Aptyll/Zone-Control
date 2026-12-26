@@ -236,16 +236,21 @@ export class Weapons {
       const reach = l.travel > 0 ? Math.min(1, (l.age - dt) / l.travel) : 1;
       const k = Math.max(0, since) / l.seconds;
       const width = Math.max(px * 0.9, l.width * (1 + k * 0.6));
-      let x = l.ax, y = l.ay, z = l.az;
+      // the end by the gun is faint and goes first, so the last thing to be seen is the hit; parts in the fog stay hidden
+      const strength = l.alpha * (1 - k) ** 1.2;
+      const from = k * reach;
+      let x = l.ax + (l.bx - l.ax) * from, y = l.ay + (l.by - l.ay) * from + l.arc * 4 * from * (1 - from), z = l.az + (l.bz - l.az) * from;
+      let before = strength * FX.trail.start;
       for (let i = 1; i <= l.steps; i++) {
-        const f = (i / l.steps) * reach;
+        const share = i / l.steps;
+        const f = from + (reach - from) * share;
         const nx = l.ax + (l.bx - l.ax) * f;
         const ny = l.ay + (l.by - l.ay) * f + l.arc * 4 * f * (1 - f);
         const nz = l.az + (l.bz - l.az) * f;
-        // the end by the gun goes first; parts in the fog stay hidden
-        const a = l.alpha * (1 - k) ** 1.6 * (0.35 + 0.65 * f);
-        if (a > 0.01 && see((x + nx) / 2, (z + nz) / 2)) s.add(SPRITE.Bar, x, y, z, nx, ny, nz, width, l.col, a);
+        const a = strength * (FX.trail.start + (1 - FX.trail.start) * share ** FX.trail.rise);
+        if (a > 0.01 && see((x + nx) / 2, (z + nz) / 2)) s.add(SPRITE.Trail + before / a, x, y, z, nx, ny, nz, width, l.col, a);
         x = nx; y = ny; z = nz;
+        before = a;
       }
     }
     this.lines.length = keep;

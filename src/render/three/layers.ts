@@ -209,7 +209,8 @@ export class DecalLayer {
   }
 }
 
-export const SPRITE = { Solid: 0, Soft: 1, Bar: 2 } as const;
+/** `Trail` fades along its way: add what is left of its strength at the first point, 0 to 1. */
+export const SPRITE = { Solid: 0, Soft: 1, Bar: 2, Trail: 3 } as const;
 
 /**
  * Screen-facing strips between two world points: particles (both points equal), tracer lines,
@@ -269,7 +270,8 @@ export class SpriteLayer {
         varying float vShape;
         void main() {
           float a = 1.0;
-          if (vShape > 0.5 && vShape < 1.5) a = 1.0 - smoothstep(0.35, 1.0, length(vUv));
+          if (vShape > 2.5) a = mix(vShape - 3.0, 1.0, vUv.x * 0.5 + 0.5);
+          else if (vShape > 0.5 && vShape < 1.5) a = 1.0 - smoothstep(0.35, 1.0, length(vUv));
           gl_FragColor = vec4(vColor.rgb, vColor.a * a);
           #include <colorspace_fragment>
         }`,

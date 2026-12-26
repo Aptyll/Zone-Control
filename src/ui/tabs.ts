@@ -5,7 +5,7 @@ import { OWN_GROUPS, keyFor, keyLabel, withKeys } from '../settings/keys';
 import { Order, type Player, type Structure, type Unit } from '../sim/entities';
 import { inOrder, timeLeft } from './doing';
 import { Losses } from './losses';
-import { cardHead, fillBars, markup, text, type Share } from './parts';
+import { cardHead, fillBars, text, type Share } from './parts';
 import './tabs.css';
 
 /** Health below this share is worth a line. */
@@ -50,7 +50,7 @@ interface Look {
 const health = (share: number): Share[] => (share < HURT ? [{ share }] : []);
 
 const tab = (i: number, icon: string, name: string, extra = ''): string =>
-  `<button class="tab slab${extra}" data-tab="${i + 1}"><kbd></kbd><span class="ico" data-icon="${icon}" data-steel="24"></span><b></b><span class="name">${name}</span><span class="bars"></span></button>`;
+  `<button class="tab slab${extra}" data-tab="${i + 1}"><kbd></kbd><span class="ico" data-icon="${icon}" data-steel="24"></span><b></b><span class="name">${name}</span><small></small><span class="bars"></span></button>`;
 
 /**
  * One tab per group above the selection panel: its key, how many there are, and whether it needs the player. Tabs keep
@@ -122,7 +122,8 @@ export class GroupTabs {
     e.classList.toggle('long', count.length > 2); // in the smallest windows it needs the room of the sign
     if (e.dataset.mood !== mood) e.dataset.mood = mood;
     text(e.firstElementChild, key);
-    markup(e.querySelector('b')!, count + (more && `<small>${more}</small>`));
+    text(e.querySelector('b'), count);
+    text(e.querySelector('small'), more);
     fillBars(e.querySelector('.bars')!, lines);
     const full = tip + (why && `<br><span class="why">${why}</span>`);
     if (e.dataset.tip !== full) e.dataset.tip = full;
@@ -218,13 +219,13 @@ export class GroupTabs {
         lines: health(hp), mood: hit ? 'fight' : all.length ? undefined : 'none', why: hit ? (id === 'howitzers' ? UNSEEN : FALLING) : '',
       };
     });
-    if (guns.count === '1' && !guns.more) guns.name = 'Howitzer';
+    if (guns.count === '1') guns.name = 'Howitzer';
 
     const posts = w.structures.filter((s) => s.alive && s.type === ST.Bunker && g.mine(s.owner)).sort(inOrder);
     const built = posts.filter((s) => s.built);
     const hit = this.calls(posts);
     const bunkers: Look = {
-      name: posts.length === 1 ? 'Bunker' : undefined, count: String(built.length), more: posts.length > built.length ? `+${posts.length - built.length}` : '',
+      name: built.length === 1 ? 'Bunker' : undefined, count: String(built.length), more: posts.length > built.length ? `+${posts.length - built.length}` : '',
       // a piece of the line for each of them, once one is hurt or on its way
       lines: posts.some((s) => !s.built || s.hp / s.maxHp < HURT) ? posts.map((s) => (s.built ? { share: s.hp / s.maxHp } : { share: s.progress, level: 'work' })) : [],
       mood: hit ? 'alarm' : undefined, why: hit ? UNSEEN : '',

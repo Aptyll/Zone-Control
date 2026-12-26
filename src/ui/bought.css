@@ -7,4 +7,5 @@
 #bought canvas { margin: 0 -3px; }
 /* the level as on its key: a number in the player's color */
 #bought b { color: var(--you-ink); font-variant-numeric: tabular-nums; }
-#bought b:empty { display: none; }
+#bought small { margin-right: 1px; font-size: var(--small); font-weight: 600; color: var(--muted); }
+#bought .icon { width: 17px; height: 17px; color: var(--good); }

@@ -21,6 +21,17 @@ export interface Shot {
   fade: [number, number];
 }
 
+/**
+ * The middle of a view that is `half` wide to each side and begins at the edge of the board nearest to `home`, `before`
+ * or `after` it. `home` stays at least `clear` inside, also in a small window.
+ */
+export function cornerView(home: number, half: number, before: number, after: number, clear: number): number {
+  const mid = MAP.size / 2;
+  const at = home < mid ? Math.min(mid, half - before) : Math.max(mid, MAP.size + after - half);
+  const room = Math.max(0, half - clear);
+  return between(at, home - room, home + room);
+}
+
 export class Camera {
   x = MAP.size / 2;
   y = MAP.size / 2;

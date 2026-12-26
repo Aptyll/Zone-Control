@@ -52,8 +52,8 @@ export const FX = {
     [SHOT.Pistols]: { pieces: [{ back: 0, length: 1.0, side: 0.24 }, { back: 0.9, length: 1.0, side: -0.24 }], width: 0.11, core: 0.45, side: 0, height: 0.95 },
     // one fat round with a smoke trail
     [SHOT.Slug]: { pieces: [{ back: 0, length: 0.55, side: 0 }], width: 0.3, core: 0.55, side: 0.6, height: 1.0, smoke: 2, line: { width: 0.13, seconds: 0.2, alpha: 0.3 } },
-    // a hairline along the whole path that hangs in the air for a moment
-    [SHOT.Rail]: { pieces: [{ back: 0, length: 2.6, side: 0 }], width: 0.1, core: 0.6, side: 0.27, height: 0.85, line: { width: 0.075, seconds: 0.38, alpha: 0.75 } },
+    // a hairline along the path, strongest at the hit, that runs out from the gun's end
+    [SHOT.Rail]: { pieces: [{ back: 0, length: 2.6, side: 0 }], width: 0.1, core: 0.6, side: 0.27, height: 0.85, line: { width: 0.085, seconds: 0.3, alpha: 0.85 } },
     [SHOT.Turret]: { pieces: [{ back: 0, length: 1.3, side: 0.32 }, { back: 0, length: 1.3, side: -0.32 }], width: 0.13, core: 0.5, side: 0, height: 1.7 },
     // a charge thrown at a building
     [SHOT.Charge]: { pieces: [{ back: 0, length: 0.12, side: 0 }], width: 0.3, core: 0.5, side: 0, height: 1.0, arc: 1.7, line: { width: 0.06, seconds: 0.3, alpha: 0.35 } },
@@ -63,7 +63,7 @@ export const FX = {
     [SHOT.Rifle]: { pop: { size: 0.34, seconds: 0.07, count: 1 }, sparks: 2, sparkSpeed: 5, sparkWay: 1 },
     [SHOT.Pistols]: { pop: { size: 0.32, seconds: 0.08, count: 2 }, sparks: 2, sparkSpeed: 4, sparkWay: 1 },
     [SHOT.Slug]: { pop: { size: 0.85, seconds: 0.1, count: 1 }, sparks: 6, sparkSpeed: 7, sparkWay: 1, ring: { radius: 1.25, seconds: 0.26, alpha: 0.4 }, smoke: 1, scuff: { radius: 0.75, alpha: 0.34 } },
-    [SHOT.Rail]: { pop: { size: 0.5, seconds: 0.1, count: 1 }, sparks: 6, sparkSpeed: 13, sparkWay: -1 },
+    [SHOT.Rail]: { pop: { size: 0.6, seconds: 0.15, count: 1 }, sparks: 6, sparkSpeed: 13, sparkWay: -1 },
     [SHOT.Turret]: { pop: { size: 0.42, seconds: 0.07, count: 1 }, sparks: 3, sparkSpeed: 6, sparkWay: 1 },
     [SHOT.Charge]: { pop: { size: 0, seconds: 0, count: 0 }, sparks: 9, sparkSpeed: 8, sparkWay: 1, scuff: { radius: 1.3, alpha: 0.6 } },
   } as Record<number, HitLook>,
@@ -72,6 +72,8 @@ export const FX = {
    * done, so this is only long enough for the eye to see where the shot came from: about three frames.
    */
   quick: 0.055,
+  /** How strong the path of a shot is right at the gun, as a share of its end, and how late along the way it gets strong. */
+  trail: { start: 0.08, rise: 1.6 },
   popColor: '#ffe2b8',
   ringColor: '#c9d2de',
   /** Height at which shots land on a body, and how far in front of its center. */

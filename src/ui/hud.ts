@@ -30,6 +30,7 @@ import { forgetRead } from './learned';
 import { Marks } from './marks';
 import { News, OrderPrompt, aboutBuilding, aboutNuke, aboutPlayer, aboutSignal, aboutSoldier, drawTip, sign, type About, type Face, type NoticeKind, type Prompt } from './news';
 import { Scoreboard } from './scoreboard';
+import { watchShows } from './shows';
 import { Steel } from './steel';
 import { Bought } from './bought';
 import { ReplayBar } from '../replay/bar';
@@ -115,6 +116,7 @@ export class Hud {
     this.marks = new Marks(root);
     this.tips = this.newTips();
     this.build();
+    watchShows(root);
   }
 
   playerName(i: number): string {
