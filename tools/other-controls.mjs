@@ -47,7 +47,7 @@ const state = () => js(`
   return { mode: g.input.mode.kind, army: g.selectedArmy().length, x: cam.x, y: cam.y, zoom: cam.zoom, paused: g.paused,
     order: lead?.order, stops: lead ? lead.path.length : 0, goal: lead ? [lead.goalX, lead.goalY] : [0, 0],
     signals: g.world.signals.length, born: performance.timeOrigin, says: document.getElementById('answer').textContent,
-    pointer: getComputedStyle(document.getElementById('game')).cursor.slice(0, 40) };`);
+    pointer: getComputedStyle(document.getElementById('game')).cursor.split(', ').pop() };`); // what the browser would show in its place
 
 async function play() {
   for (let i = 0; !(await js('return !!(window.game?.playing && window.game.view.ready)')); i++) {
@@ -90,7 +90,7 @@ async function play() {
   await key('1'); s = await state();
   check('1 selects the army', s.army > 3, s);
   await key('m'); s = await state();
-  check('M waits for a target, with a mouse pointer of its own', s.mode === 'move' && s.pointer.includes('url('), s);
+  check('M waits for a target, with a mouse pointer of its own', s.mode === 'move' && s.pointer === 'crosshair', s);
   await click(await at(12, -10)); s = await state();
   check('a click gives the order', s.mode === 'normal' && s.order === 1 && Math.abs(s.goal[0] - home[0] - 12) < 1, s);
   await click(await at(24, -14), 3); s = await state();

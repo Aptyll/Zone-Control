@@ -1,6 +1,6 @@
 import { CONTROLS, TIPS, type StructType } from '../config';
 import type { Game } from '../game';
-import { orderCursor, type OrderKind } from '../render/feedback';
+import type { OrderKind } from '../render/feedback';
 import { isFullscreen } from '../settings/fullscreen';
 import { OWN_GROUPS, SPOTS, actionFor, keyFor, keyName } from '../settings/keys';
 import { cameraSpeed, edgeScroll, zoomSpeed } from '../settings/list';
@@ -9,6 +9,7 @@ import type { SignalKind } from '../sim/entities';
 import { SIGNAL_STYLE } from '../team/draw';
 import { arrowChoice } from '../ui/choice';
 import { markRead, timesRead } from '../ui/learned';
+import { pointer, showPointer, type Way } from '../ui/pointer';
 import { guardMatch, onBrowserMenu, onlyOurs } from './browser';
 import { inBox, targetAt, type Box } from './pick';
 import { wheelNotches } from './wheel';
@@ -47,7 +48,7 @@ const ON_MINIMAP = new Set<Mode['kind']>(['move', 'attack', 'patrol', 'rally', '
 const ONCE = new Set<Mode['kind']>(['nuke', 'signal']);
 
 /** Which end of the window a mouse position touches: -1, 0 or 1. */
-const side = (at: number, size: number, zone: number): number => (at <= zone ? -1 : at >= size - zone ? 1 : 0);
+const side = (at: number, size: number, zone: number): -1 | 0 | 1 => (at <= zone ? -1 : at >= size - zone ? 1 : 0);
 
 /** The groups that fill themselves, and the player's own. Each says whether it selected somebody. */
 const SELECT: Record<string, (g: Game) => boolean> = {
@@ -75,6 +76,8 @@ export class Input {
   private mmDragging = false;
   /** Last mouse position while the middle button pulls the ground along, or null. */
   private grab: { x: number; y: number } | null = null;
+  /** Where the mouse sends the camera from an edge of the window. */
+  private way: Way = '0 0';
   /** The mouse left the window through an edge: the camera rolls on that way for a moment. */
   private coast = { dx: 0, dy: 0, left: 0 };
   /**
@@ -318,18 +321,18 @@ export class Input {
     this.showCursor();
   }
 
-  /** The mouse shows what a click does: a crosshair attacks, arrowheads send someone there. */
+  /** The mouse shows what a click does: a crosshair attacks, arrowheads send someone there. At an edge it points where the camera goes. */
   private showCursor(): void {
     const { kind } = this.mode;
     const attack = kind === 'attack' || kind === 'nuke' || (kind === 'normal' && this.game.pointed.kind === 'attack' && this.game.selectionHasArmy());
-    const order: OrderKind | '' = attack ? 'attack' : kind === 'normal' ? '' : 'go';
-    const cursor = this.grab ? 'grabbing' : order;
-    const key = `${cursor} ${ON_MINIMAP.has(kind)}`;
+    const order: OrderKind | '' = this.grab ? '' : attack ? 'attack' : kind === 'normal' ? '' : 'go';
+    showPointer(this.grab ? 'pull' : this.way === '0 0' ? 'arrow' : this.way);
+    const key = `${order} ${ON_MINIMAP.has(kind)}`;
     if (key === this.cursor) return;
     this.cursor = key;
-    const values = order && !this.grab ? orderCursor(order) : [cursor];
-    for (const v of values) this.canvas.style.cursor = v;
-    for (const v of ON_MINIMAP.has(kind) ? values : ['']) this.mm.style.cursor = v;
+    const css = order && pointer(order);
+    this.canvas.style.cursor = css;
+    this.mm.style.cursor = ON_MINIMAP.has(kind) ? css : '';
   }
 
   /** A left-click on the target. Holding Shift keeps the order ready for the next one. */
@@ -514,12 +517,14 @@ export class Input {
     pointed.units.clear();
     pointed.structs.clear();
     pointed.kind = 'go';
-    if (!this.game.playing || this.game.hud?.screenOpen) return;
+    this.way = '0 0';
+    if (!this.game.playing || this.game.hud?.screenOpen) return this.showCursor();
     if (!NEEDS[this.mode.kind](this.game)) this.setMode({ kind: 'normal' });
     const { cam } = this.game;
     const down = [...this.keys.values()];
     const held = (id: string): number => (down.includes(keyFor(id)) ? 1 : 0);
     const [ex, ey] = this.edgePull(dt);
+    if (this.mouseInside) this.way = `${ex} ${ey}` as Way;
     const dx = held('right') - held('left') || ex;
     const dy = held('down') - held('up') || ey;
     if (dx || dy) {

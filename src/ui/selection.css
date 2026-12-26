@@ -36,8 +36,8 @@
 }
 /* a building stands in the middle and has no shoulders to cut, so only its light runs out */
 [data-picture] { --soft: 30px; }
-.portrait { cursor: pointer; }
 :is(.portrait, .still) > canvas { display: block; grid-area: 1 / 1; }
+.portrait:hover > canvas { filter: brightness(1.15); }
 /* a Brute's head sits low between the shoulders. This way all of them look out at about the same height */
 [data-face='2'] > canvas { translate: 0 8px; }
 /* a building stands in the lower half of its picture. There is some air on both sides of it */
@@ -52,7 +52,7 @@
 .sel-name, .pick-name { position: absolute; left: var(--words); right: 12px; top: 9px; white-space: nowrap; overflow: hidden; font: 700 20px/26px var(--font); color: #eef2f6; font-variant-numeric: tabular-nums; }
 
 /* one of several: a kind of soldier with a mark for each of them, or a building */
-.pick { container: pick / inline-size; cursor: pointer; }
+.pick { container: pick / inline-size; }
 .pick-name { display: flex; align-items: baseline; gap: 6px; }
 .pick-name small { font-weight: 600; font-size: var(--small); color: var(--muted); }
 .crew .pick-name { right: 4px; }

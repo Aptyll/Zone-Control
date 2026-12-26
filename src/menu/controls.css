@@ -6,7 +6,7 @@
 .kb-layers { display: flex; gap: 4px; }
 .kb-layers button {
   display: flex; align-items: center; gap: 8px; padding: 7px 16px 7px 9px; border: 1px solid var(--seam); border-radius: 3px; background: var(--key);
-  color: var(--text); font: 700 18px var(--font); cursor: pointer;
+  color: var(--text); font: 700 18px var(--font);
 }
 .kb-layers button:hover { background: var(--key-hover); }
 .kb-layers [aria-selected='true'] { background: var(--you-fill); box-shadow: inset 0 0 0 2px var(--you); color: #fff; }

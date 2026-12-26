@@ -20,14 +20,14 @@
   flex: none; display: flex; align-items: center; gap: 8px; height: var(--bar); padding: 0 16px 0 28px;
   background: var(--slab); border-bottom: 1px solid var(--seam); box-shadow: inset 0 -1px 0 var(--line);
 }
-.menu-logo { padding: 0; margin-right: 22px; border: 0; background: none; color: #fff; font: 800 19px var(--display); letter-spacing: 2px; cursor: pointer; }
+.menu-logo { padding: 0; margin-right: 22px; border: 0; background: none; color: #fff; font: 800 19px var(--display); letter-spacing: 2px; }
 .menu-logo span { color: var(--you); }
 #menu nav { display: flex; align-self: stretch; margin-right: auto; }
-#menu nav button { position: relative; padding: 0 18px; border: 0; background: none; color: var(--muted); font: 700 18px var(--font); cursor: pointer; }
+#menu nav button { position: relative; padding: 0 18px; border: 0; background: none; color: var(--muted); font: 700 18px var(--font); }
 #menu nav button:hover { color: #fff; background: var(--well); }
 #menu nav button.on { color: #fff; box-shadow: inset 0 -3px 0 var(--you); }
 #menu nav i { position: absolute; right: 7px; top: 16px; width: 7px; height: 7px; background: var(--warn); transform: rotate(45deg); }
-.menu-player { display: flex; align-items: center; height: 48px; padding: 0 12px 0 0; border: 0; border-radius: 3px; background: none; color: var(--text); font: 600 16px var(--font); text-align: left; cursor: pointer; }
+.menu-player { display: flex; align-items: center; height: 48px; padding: 0 12px 0 0; border: 0; border-radius: 3px; background: none; color: var(--text); font: 600 16px var(--font); text-align: left; }
 .menu-player:hover { background: var(--well); }
 
 .menu-title { display: none; align-items: center; gap: 16px; padding: 16px 28px 0; }
@@ -76,7 +76,7 @@
 .picks { display: flex; gap: 6px; }
 .picks button {
   flex: 1; display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-radius: 3px; border: 1px solid var(--seam); background: var(--key);
-  color: var(--muted); font: 500 15px/1.25 var(--font); text-align: left; cursor: pointer;
+  color: var(--muted); font: 500 15px/1.25 var(--font); text-align: left;
 }
 .picks button:hover { background: var(--key-hover); }
 .picks b { display: block; font: 700 20px/1.25 var(--font); color: #fff; }
@@ -107,14 +107,14 @@
 .match-card .big-btn { margin: 0 0 7px; padding: 11px 0; font-size: 22px; }
 .match-row {
   display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 5px 12px; border-radius: 3px; border: 1px solid var(--seam); background: var(--key);
-  color: var(--text); font: 700 18px var(--font); text-align: left; cursor: pointer;
+  color: var(--text); font: 700 18px var(--font); text-align: left;
 }
 .match-row:hover { background: var(--key-hover); color: #fff; }
 .match-row svg { width: 20px; height: 20px; color: var(--muted); }
 .match-row span { flex: 1; }
 .match-row i { font-style: normal; font-weight: 600; color: var(--muted); }
 .match-row small { display: block; font: 500 15px/1.2 var(--font); font-variant-numeric: tabular-nums; color: var(--muted); }
-.match-row[aria-disabled='true'] { background: var(--key); color: var(--muted); cursor: default; }
+.match-row[aria-disabled='true'] { background: var(--key); color: var(--muted); }
 .match-row[aria-disabled='true'] svg { filter: grayscale(1); opacity: 0.6; }
 .match-quick { display: flex; gap: 5px; margin-top: 7px; }
 .match-quick .match-row { flex: 1; gap: 8px; padding: 0 10px; font-size: 16px; font-weight: 600; }

@@ -72,6 +72,18 @@ The times are at the top of `src/style.css`: `--quick`, `--settle`, `--arrive`, 
 - With "Screen shake" off, which is the default for people whose system asks for less motion, everything is in its place at once (`#hud.calm`).
 - **Look at it frame by frame** before it ships: pause all of `document.getAnimations()`, set their `currentTime` in steps of 16 to 40 ms and put the pictures side by side.
 
+## The mouse pointer
+
+`src/ui/pointer.ts`. It is the one thing a player looks at all the time, and it was the arrow of the computer: small, flat and hard to find in a fight.
+
+- **An arrow of folded steel** of the same family as the Move sign, about a third larger, with a black edge so that it shows on every ground. Its left half is brighter, because everything is lit from the upper left. It has no color of its own: colors belong to the players, and to orders.
+- **It stays the same over a button**, like in other games. What can be pressed lights up under it, so everything that can be pressed needs a `:hover` look. Nothing in the game's styles asks for the browser's hand (`tests/styles.test.ts`). The landing page is a web page and keeps it.
+- **At an edge of the screen it points where the camera goes.** The usual arrow hangs down to the right of its tip, so at the right and lower edges there was almost nothing left of it.
+- A red crosshair attacks and green arrowheads send someone there. They are the same signs that an order leaves on the ground (`strokeOrder` in `src/render/feedback.ts`). Four small arrows hold the ground, with the middle button, and turn a soldier in the collection.
+- It is drawn for the pixels of the screen it is on, never larger than 32 by 32: near the edges of the window, browsers put their own arrow in the place of a larger one.
+- Somebody whose system uses strong colors (`forced-colors`) keeps the pointer of the system.
+- Screenshots do not show it. To look at it, paint the picture from `getComputedStyle(element).cursor` where the mouse is.
+
 ## Scoreboard
 
 Names and one score at the top right, best first, in each player's color, straight on the battlefield with nothing behind it: no panel, no shade, no title (Noah, 2026-12-25). With partners, every team has a line with its corner and total. A corner is no player, so that line is a neutral light gray. The player's own team has the only white one, and the other three step back, so "how are we doing" is one glance. (The line had the color of the better of the two, and so it changed color in the middle of the match.) What the score counts and how the original shows it: [original-reference.md](../design/original-reference.md#scoreboard).
@@ -248,6 +260,7 @@ What the buttons do is in `src/ui/card.ts`, how they look in `src/ui/buttons.ts`
 | --- | --- |
 | Colors, slabs, plates, console, screens | `src/style.css` (variables at the top) |
 | The steel around the console | `src/ui/steel.ts` |
+| Mouse pointer | `src/ui/pointer.ts` |
 | Main menu | `src/menu/menu.css`, see [menus.md](../design/menus.md) |
 | Tutorial panel | `src/tutorial/tutorial.css` |
 | Selection panel | `src/ui/selection.ts`, `src/ui/selection.css`. What somebody is doing: `src/ui/doing.ts`, marks: `src/ui/roster.ts`, upgrades: `src/ui/sums.ts`, enemies: `src/ui/strength.ts` |
