@@ -96,7 +96,7 @@ The results can show twice in one match: when the player's team is out (`over: f
 
 Everything else about the match is one click away under "Match details", with the kills and losses of all players. Until 2026-12-26 the results were a gray drawer on the left with a table of 32 numbers, and the place where it was decided had what was left of the window.
 
-- **The buttons are one row on the lower edge**: the big one in the middle below the soldiers ("Play again"), what leads away on its left, what else there is to do on its right. After a win the next level is offered ("Try Normal"). Clicks do nothing in the first 0.4 seconds.
+- **The buttons are one row on the lower edge**: the big one in the middle below the soldiers ("Play again"), what leads away on its left, what else there is to do on its right. After a win the next level is offered ("Play on Normal"; it was "Try Hard" on the way to Hard, which is what people call somebody who takes a game too seriously). Clicks do nothing in the first 0.4 seconds.
 - **The arena is only a picture now**: no health bars, no circles, no rising numbers (`Game.scenic`).
 - **After a defeat it is the same picture with the light turned down**, not a red one.
 - It fits every window down to 960 by 560 HUD pixels. A low one shows less of the soldiers, a narrow one leaves out who destroyed the last bunker.

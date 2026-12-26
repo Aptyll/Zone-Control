@@ -2,6 +2,7 @@ import './profile.css';
 import { UT } from '../config';
 import { cratesWaiting, myPicture, onCollectionChange, pictureEl, playerLevel } from '../collection';
 import { addPart } from '../menu/pages';
+import { ink } from '../render/palette';
 import { icon } from '../ui/icons';
 import { portrait } from '../ui/portraits';
 import { armyShape, smallGraph } from './graph';
@@ -50,7 +51,7 @@ addPart('end', 10, (host, { game, menu }) => {
   const m = findMatch(game.recorder?.id ?? '');
   const d = m && matchDetails(m.id);
   if (!m || !d) return;
-  host.innerHTML = `<button class="end-match">${smallGraph(d, { colors: colorsOf(m), names: playerNames(m, d) }, 320, 90)}<span><small>Armies over time</small><b>Match details${icon('next')}</b></span></button>`;
+  host.innerHTML = `<button class="end-match">${smallGraph(d, { colors: colorsOf(m).map(ink), names: playerNames(m, d) }, 320, 90)}<span><small>Armies over time</small><b>Match details${icon('next')}</b></span></button>`;
   host.querySelector('button')!.addEventListener('click', () => {
     game.audio?.click();
     menu.open('match', m.id);

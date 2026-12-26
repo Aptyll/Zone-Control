@@ -6,6 +6,7 @@ import { TEAM_HUD } from '../render/palette';
 import type { SimEvent, Structure } from '../sim/entities';
 import type { World } from '../sim/world';
 import { FightWatch, affords, type Culprit, type Loss } from './coach';
+import { number } from './format';
 import type { IconName } from './icons';
 import { markRead, timesRead } from './learned';
 import type { PictureName } from './portraits';
@@ -74,7 +75,7 @@ const leftBehind = (c: TipCtx) => army(c) - c.host.selected() >= TIPS.leftBehind
 const nearlyFull = (c: TipCtx) => c.w.players[c.me].supplyUsed >= c.w.players[c.me].supplyCap * TIPS.nearlyFull;
 /** The partner has clearly less, and never sent the player any. */
 const partnerPoorer = (c: TipCtx) => !c.did('gift') && minerals(c) >= TRADE.step && c.w.partners(c.me).some((p) => p.alive && p.minerals < minerals(c) - TRADE.step);
-const BUNKER = STRUCT_STATS[ST.Bunker].cost.toLocaleString('en-US');
+const BUNKER = number(STRUCT_STATS[ST.Bunker].cost);
 /** A bunker that flashes on the minimap. */
 const lit = (of: Structure) => ({ x: of.x, y: of.y, color: TEAM_HUD[of.owner], of });
 const owns = (c: TipCtx, type: StructType) => c.w.structures.some((s) => s.alive && s.owner === c.me && s.type === type);

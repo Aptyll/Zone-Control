@@ -1,7 +1,7 @@
-import { fmtTime } from '../ui/format';
+import { fmtTime, number } from '../ui/format';
 import { icon } from '../ui/icons';
 import type { MatchDetails, MatchMoment } from './record';
-import { listed, momentText, number } from './text';
+import { listed, momentText } from './text';
 
 /**
  * The graph of a match: a line per team, and below it a life line per team that ends where the team did, with its lost

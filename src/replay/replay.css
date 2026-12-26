@@ -2,11 +2,10 @@
  * Watching a match again. The console stays, with other things in it: a bar with the match as a line at the bottom
  * (bar.ts, timeline.ts), and every player's upgrades beside the minimap (table.ts). Guide: docs/design/replays.md
  */
-#hud.replaying :is(#tabs, #groups, #resources, #mates, #watch, #cmdcard, #hint) { display: none; }
-/* the parts above the bar. The table is as wide as the orders are in a match, so a selection has the same room beside it as there */
-#hud.replaying #selpanel { left: calc(var(--block) + 5 * var(--cell) + var(--rim)); bottom: calc(var(--in) + var(--tab) + var(--rim)); }
-/* no resources above them */
-#hud.replaying #scoreboard { top: 12px; }
+#hud.replaying { --table: calc(5 * var(--cell) + 58px); --columns: repeat(5, 24px) 32px 22px 54px 30px 58px; }
+#hud.replaying :is(#tabs, #groups, #resources, #scoreboard, #mates, #watch, #cmdcard, #hint) { display: none; }
+/* the parts above the bar */
+#hud.replaying #selpanel { left: calc(var(--block) + var(--table) + var(--rim)); bottom: calc(var(--in) + var(--tab) + var(--rim)); }
 #clock[data-of]::after { content: ' / ' attr(data-of); color: var(--muted); }
 
 #replay-bar { position: absolute; left: var(--block); right: var(--in); bottom: var(--in); height: var(--tab); display: flex; animation: fromBelow var(--arrive) var(--ease); }
@@ -33,16 +32,19 @@
 .replay-line button i { color: #dbe2ea; }
 .replay-handle { position: absolute; top: 0; bottom: -1px; width: 9px; margin-left: -4.5px; background: #fff; clip-path: polygon(0 0, 100% 0, 100% 4px, 5.5px 8px, 5.5px 100%, 3.5px 100%, 3.5px 8px, 0 4px); pointer-events: none; }
 
-#replay-table { position: absolute; left: var(--block); bottom: calc(var(--in) + var(--tab) + var(--rim)); width: calc(5 * var(--cell)); height: calc(var(--map) - var(--tab) - var(--rim)); animation: fromBelow var(--arrive) var(--ease); }
+#replay-table { position: absolute; left: var(--block); bottom: calc(var(--in) + var(--tab) + var(--rim)); width: var(--table); height: calc(var(--map) - var(--tab) - var(--rim)); animation: fromBelow var(--arrive) var(--ease); }
 #replay-table > .slab { --f1: #1f2429; --f2: #1c2125; --f3: #191d21; --hi: transparent; --lo: rgba(255, 255, 255, 0.05); height: 100%; padding: 3px 6px; }
 /* laid out as boxes, because Safari gives the first rows of a table with a height more of it than the others */
 #replay-table table { display: flex; flex-direction: column; height: 100%; font: 600 16px/18px var(--font); font-variant-numeric: tabular-nums; }
 #replay-table thead { flex: none; }
 #replay-table tbody { flex: 1; display: flex; flex-direction: column; border-top: 1px solid #2c333a; }
-#replay-table tr { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) repeat(5, 24px) 32px 22px 52px 28px; align-items: center; text-align: center; color: #aeb8c2; }
+#replay-table tr { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) var(--columns); align-items: center; text-align: center; color: #aeb8c2; }
 #replay-table thead tr { height: 20px; }
 #replay-table :is(td, th) { padding: 0; }
 #replay-table .gap { padding-left: 8px; }
+/* long numbers end below each other */
+#replay-table :is([data-col='minerals'], [data-col='army'], [data-col='score']) { padding: 0 3px 0 0; text-align: right; }
+#replay-table :is([data-col='minerals'], [data-col='army'], [data-col='score']) > svg { margin-right: 0; }
 #replay-table .most { color: #fff; }
 #replay-table .none { color: #566069; }
 #replay-table th svg { display: block; width: 17px; height: 17px; margin: 0 auto; }
@@ -55,5 +57,7 @@
 #replay-table tbody tr.on { background: #ffffff17; }
 #replay-table .out { opacity: 0.4; }
 
-/* narrow: signs without words */
+/* narrow: the table is no wider than the orders in a match, so a selection has the same room beside it as there */
+@container hud (max-width: 1300px) { #replay-table, #hud.replaying #selpanel { --table: calc(5 * var(--cell)); --columns: repeat(5, 20px) 27px 16px 48px 27px 54px; } }
+/* and signs without words */
 @container hud (max-width: 1320px) { #replay-bar > .words:is([data-do='follow'], [data-do='leave']) { width: 44px; padding: 0; } #replay-bar > .words:is([data-do='follow'], [data-do='leave']) > span { display: none; } }

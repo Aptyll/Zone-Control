@@ -56,7 +56,7 @@ const gameUrl = require('./game-url.cjs');
   const again = await page.locator('#again-btn').boundingBox();
   await page.mouse.click(Math.max(5, again.x + again.width / 2), again.y + again.height / 2);
   s = await st();
-  check('a key leads on to the results, and a click right then does nothing', s.phase === 'screen end-results' && s.buttons === 'Main menu,Play again,Watch the replay,Try Normal', s);
+  check('a key leads on to the results, and a click right then does nothing', s.phase === 'screen end-results' && s.buttons === 'Main menu,Play again,Watch the replay,Play on Normal', s);
   await page.waitForTimeout(1300);
   await shot('2-won');
   check('everything to go on with is in view', await inView('#again-btn') && await inView('#menu-btn') && await inView('.end-own'));

@@ -260,7 +260,11 @@ export class Steel {
       const r = e.getBoundingClientRect();
       // what comes out from behind the part below it (`#low`) ends there
       const bottom = Math.min(r.bottom, e.closest('#hud > *')!.getBoundingClientRect().bottom);
-      if (!r.width || bottom - r.top < 1 || getComputedStyle(e).visibility === 'hidden') continue;
+      if (!r.width || getComputedStyle(e).visibility === 'hidden') continue;
+      if (bottom - r.top < 1) { // still below the edge, so it is on its way. The buttons at the end of a match come up from there
+        this.look();
+        continue;
+      }
       parts.push(e);
       boxes.push([at(r.left - edge), at(r.top - corner.bottom), at(r.right - edge), at(bottom - corner.bottom)]);
     }

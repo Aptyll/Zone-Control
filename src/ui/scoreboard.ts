@@ -6,6 +6,7 @@ import { keyFor, keyLabel } from '../settings/keys';
 import { saveValue, savedValue } from '../settings/store';
 import type { World } from '../sim/world';
 import { lookAt, teamCard } from '../team/line';
+import { number } from './format';
 import { icon } from './icons';
 import { cardHead, reorder, text } from './parts';
 import { Ranking } from './ranking';
@@ -105,8 +106,8 @@ export class Scoreboard {
       const { box, head } = this.teams.get(t.team)!;
       box.classList.toggle('own', t.team === w.players[g.human].team);
       // the total counts only who is still there, so a team that is out has none
-      if (head) this.fill(head, t.players[0], CORNERS[w.corners.indexOf(t.team)], t.alive ? String(t.score) : '', t.alive);
-      for (const i of t.players) this.fill(this.rows[i], i, this.name(i), String(w.players[i].stats.score), w.players[i].alive);
+      if (head) this.fill(head, t.players[0], CORNERS[w.corners.indexOf(t.team)], t.alive ? number(t.score) : '', t.alive);
+      for (const i of t.players) this.fill(this.rows[i], i, this.name(i), number(w.players[i].stats.score), w.players[i].alive);
     }
     this.rows.forEach((row, i) => {
       const mate = i !== g.human && w.players[i].alive && w.allied(i, g.human);

@@ -9,6 +9,7 @@ import { sharpness, uiScale } from '../settings/uiScale';
 import { Order, type Structure, type Unit } from '../sim/entities';
 import type { World } from '../sim/world';
 import { called, doing, inOrder, jobOf, looks, purpose, shortName, supplyOf, timeLeft, workOf, type Work } from './doing';
+import { number } from './format';
 import { UNIT_ICONS, icon, type IconName, type SteelName } from './icons';
 import { Living } from './living';
 import { cardHead, fillBar, markup, quoted, text } from './parts';
@@ -34,7 +35,6 @@ export const STRUCT_ICONS: Record<number, SteelName> = {
   [ST.Bunker]: 'bunker', [ST.Depot]: 'depot', [ST.Sensor]: 'sensor', [ST.Shield]: 'shieldTower', [ST.Turret]: 'turret', [ST.GunSite]: 'howitzer',
 };
 
-const whole = (n: number) => Math.round(n).toLocaleString('en-US');
 const tip = (html: string) => `data-tip="${quoted(html)}"`;
 /** The place for a picture. A `portrait` is a button, see Hud, and a `still` is not. `ring` is the tile a bunker stands on. */
 const place = (kind: 'portrait' | 'still', { picture: name, ring }: { picture: PictureName; ring: number }, words = '') =>
@@ -45,7 +45,7 @@ const stat = (id: string, label: string, words: string, sign = '', below = label
 const elite = (thing: { elite: boolean }, name: string) => (thing.elite ? `Elite ${name}` : name);
 
 /** Without a zero that says nothing. */
-const number = (n: number, digits: number): string => String(+n.toFixed(digits));
+const exact = (n: number, digits: number): string => String(+n.toFixed(digits));
 
 /** Pictures of several kinds are buttons, see Game.narrow. */
 const PICK = `<br>${withKeys('Click for only these, {Shift} + click to leave them out')}`;
@@ -315,12 +315,12 @@ export class SelectionPanel {
   /** The same for one that upgrades raise: its card says what it was `before` them. */
   private set(id: string, now: number, before = now, digits = 0, end = ''): void {
     const more = now - before;
-    this.say(id, number(now, digits) + end, before && more > 0.05 ? `<br>${number(before, digits)}, and ${number(more, digits)} more from upgrades` : '');
+    this.say(id, exact(now, digits) + end, before && more > 0.05 ? `<br>${exact(before, digits)}, and ${exact(more, digits)} more from upgrades` : '');
   }
 
   /** The same for one that is only there once upgrades brought it. */
   private setIfAny(id: string, now: number, digits = 0): void {
-    this.say(id, now ? number(now, digits) : '');
+    this.say(id, now ? exact(now, digits) : '');
   }
 
   private updateFacts(units: Unit[]): void {
@@ -458,7 +458,7 @@ export class SelectionPanel {
     const e = slab.querySelector<HTMLElement>('.hp');
     const share = thing.hp / max;
     const grown = 'built' in thing && !thing.built ? thing.progress : null;
-    text(e, `${whole(Math.ceil(thing.hp))} / ${whole(max)}`);
+    text(e, `${number(Math.ceil(thing.hp))} / ${number(max)}`);
     if (e) e.style.color = grown !== null || share > 0.6 ? '' : healthColor(share);
     fillBar(slab, grown ?? share, grown === null ? undefined : 'work');
   }

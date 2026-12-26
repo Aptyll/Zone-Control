@@ -1,6 +1,6 @@
 import { RING_SPAWN, UNIT_STATS, UT, type UnitType } from '../config';
+import { number } from '../ui/format';
 import { portrait } from '../ui/portraits';
-import { number } from './text';
 
 /** Parts that the profile and the match details both use. */
 

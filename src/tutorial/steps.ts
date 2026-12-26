@@ -1,5 +1,6 @@
 import { NUKE, RING_NAMES, RING_SPAWN, ST, STRUCT_STATS, TUTORIAL, UNIT_STATS, UT } from '../config';
 import { ringAt } from '../sim/map';
+import { number } from '../ui/format';
 import type { Subject } from '../ui/tips';
 import type { Anchor, StepCtx } from './director';
 import { LOOK, type Spot } from './frame';
@@ -245,7 +246,7 @@ export const STEPS: StepDef[] = [
     id: 'build',
     chapter: 'Grow',
     about: { show: 'bunker' },
-    text: `Here are <b>${STRUCT_STATS[ST.Bunker].cost.toLocaleString('en-US')} minerals</b> for a second bunker,<br>so new soldiers come twice as fast.`,
+    text: `Here are <b>${number(STRUCT_STATS[ST.Bunker].cost)} minerals</b> for a second bunker,<br>so new soldiers come twice as fast.`,
     strip: true,
     tasks: [
       { label: '{3} Builder', done: (c) => c.host.selectionHasBuilder() || c.host.inputMode() === 'build' || !!newBunkerOrdered(c.world, c.tw.human, c.tw.homeBunker) },

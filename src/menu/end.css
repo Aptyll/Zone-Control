@@ -89,6 +89,9 @@
 .end-honors > div { display: contents; }
 .end-honor { display: grid; justify-items: center; gap: 4px; flex: 0 1 74px; min-width: 0; padding: 0; border: 0; background: none; color: #c6cfda; font: 600 var(--small)/14px var(--font); text-wrap: balance; }
 .end-honor > b { font-weight: 600; }
+/* what a click does */
+.end-honor > b > small { display: block; font: inherit; color: var(--you-ink); }
+.end-honor:hover > b > small { color: #fff; }
 .end-honor:hover > b, .end-honor[aria-pressed='true'] > b { color: #fff; }
 /* one after the other, as soon as they have come up */
 .end-honor { --late: 0.3s; animation: fadeIn 0.3s var(--late) backwards; }
