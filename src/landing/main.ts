@@ -208,14 +208,18 @@ function picture(skin: string): HTMLPictureElement {
 
 const chosen = () => swatches.findIndex((b) => b.getAttribute('aria-pressed') === 'true');
 
-/** The new picture fades in on top of the old one, which only goes when it cannot be seen any more. */
+const press = (button: HTMLButtonElement) => swatches.forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+let wanted = swatches[0];
+
+/** The names change together with the picture. That one fades in on top of the old one, which only goes when it cannot be seen any more. */
 async function wear(button: HTMLButtonElement): Promise<void> {
-  for (const b of swatches) b.setAttribute('aria-pressed', String(b === button));
-  document.getElementById('skin-name')!.textContent = button.getAttribute('aria-label');
-  document.getElementById('place-name')!.textContent = button.dataset.place!;
+  wanted = button;
   const next = picture(button.dataset.skin!);
   await next.querySelector('img')!.decode().catch(() => { /* shows when it is there */ });
-  if (swatches[chosen()] !== button) return; // somebody was faster
+  if (wanted !== button) return; // somebody was faster
+  press(button);
+  document.getElementById('skin-name')!.textContent = button.getAttribute('aria-label');
+  document.getElementById('place-name')!.textContent = button.dataset.place!;
   if (next !== wall.lastElementChild) wall.append(next);
   void next.offsetWidth;
   next.classList.add('on');
@@ -226,6 +230,7 @@ async function wear(button: HTMLButtonElement): Promise<void> {
 wall.querySelector('picture')!.classList.add('on');
 swatches.forEach((b) => b.addEventListener('click', () => {
   picked = true;
+  press(b); // at once, so that the click is felt
   void wear(b);
 }));
 const ahead = new IntersectionObserver((seen) => {

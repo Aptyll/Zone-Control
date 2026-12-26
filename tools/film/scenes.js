@@ -530,14 +530,14 @@
     size: [1920, 1080], seconds: 13.2,
     play(s) {
       const RISEN = 6;
-      const above = [[RISEN, 117, 101, 30], [8.6, 117, 101, 30], [11.4, 121, 97, 34]];
+      const above = [[RISEN, 122, 101.5, 30], [8.6, 122, 101.5, 30], [11.4, 123, 98, 33]];
       const { at, facing } = turned(114, 116, -30);
       const away = facing + Math.PI;
       const rise = crane([
         [0, { x: 116, y: 114, up: 1.5, tall: 9, pitch: 11, yaw: -36, fov: 34, right: 0.2 }],
         [2.1, { x: 116.1, y: 111.3, tall: 9.8, pitch: 10, yaw: -34.5, right: 0.21 }],
         [3.1, { x: 117, y: 107.5, up: 4, tall: 27, pitch: 13, yaw: -31, right: 0.2 }],
-        [4.2, { x: 117, y: 105, up: 2, tall: 33, pitch: 26, yaw: -23, fov: 26, right: 0.13 }],
+        [4.2, { x: 119, y: 105, up: 2, tall: 33, pitch: 26, yaw: -23, fov: 26, right: 0.12 }],
         [RISEN, { x: above[0][1], y: above[0][2], up: 0, tall: 1080 / above[0][3], pitch: 60, yaw: 0, fov: 3, right: 0, rest: true }],
       ]);
       const player = path(above);
@@ -548,10 +548,13 @@
       const mix = [TROOPER, BRUTE, TROOPER, RAIDER, TROOPER, SNIPER, BRUTE];
       s.attack(0, s.army(0, 28, mix, ...at(7.5, -4), away, 6, 2.5), ...at(7, -14));
       s.attack(2, s.army(2, 49, [BRUTE, TROOPER, BRUTE, TROOPER, RAIDER, TROOPER, SNIPER], ...at(6, -17), facing, 7, 2.1), ...at(7, 0));
+      // for the second half: more of both come in from the right, where the first camera does not look
+      s.attack(0, s.army(0, 24, mix, 124, 130, -1.4, 6, 2.4), 127, 111);
+      s.attack(2, s.army(2, 36, [TROOPER, BRUTE, TROOPER, RAIDER, TROOPER], 156, 100, 2.9, 7, 2.1), 124, 108);
       s.skip(0.8);
       s.at[2.2] = () => s.nuke(0, ...at(5, -32));
       s.at[3.4] = () => s.attack(0, s.soldiers(0), ...at(8, -14));
-      s.hand = [[RISEN + 0.3, 'move', 113, 108], [6.9, 'press', 112.5, 96], [7.8, 'drop', 134, 116.5], [8.7, 'send', 137.5, 87.5], [10.2, 'move', 131, 98], [13.2, 'move', 132, 99]];
+      s.hand = [[RISEN + 0.3, 'move', 113, 108], [6.9, 'press', 112.5, 96], [7.8, 'drop', 146, 116.5], [8.7, 'send', 137.5, 87.5], [10.2, 'move', 131, 98], [13.2, 'move', 132, 99]];
     },
   };
 
@@ -564,7 +567,7 @@
   const MATCH = 12;
   /** What a player sees, with the console around it. The window is small, so that its words can still be read in a film that is only a part of a page. */
   const screen = (camera, play, settings = {}) => ({
-    size: [1280, 720], scale: 1.5, screen: true, seconds: camera.at(-1)[0], settings: { scoreboardOpen: false, tips: false, ...settings },
+    size: [1152, 648], scale: 5 / 3, screen: true, seconds: camera.at(-1)[0], settings: { scoreboardOpen: false, tips: false, interfaceSize: '1', ...settings },
     play(s) {
       s.camera = path(camera);
       play(s);
@@ -575,12 +578,15 @@
     signals.add = () => {};
     signals.clear();
   };
-  S.start = screen([[0, 42, 188, 22], [6.5, 43, 186.5, 21]], (s) => s.match(MATCH, 13, 0), { tips: true });
-  S.send = screen([[0, 43, 186.5, 21], [2.4, 43, 186.5, 21], [7, 55, 173.5, 19.5]], (s) => {
+  S.start = screen([[0, 40.5, 187, 30], [4.5, 43, 186.5, 22]], (s) => {
+    s.match(MATCH, 13, 0);
+    s.g.hud.tips.followed = true; // or it would turn gray, because the player had time to read it
+  }, { tips: true });
+  S.send = screen([[0, 44, 186, 22], [1.7, 44, 186, 22], [5.5, 54, 173, 20.5]], (s) => {
     s.match(MATCH, 30, 0);
-    s.hand = [[0, 'move', 60, 190], [1, 'press', 31, 172], [2.3, 'drop', 55, 190], [3.6, 'send', 59, 168.5], [4.8, 'move', 62, 170], [7, 'move', 63, 169]];
+    s.hand = [[0, 'move', 33, 176], [0.5, 'press', 33, 173], [1.6, 'drop', 54.5, 189.5], [2.5, 'send', 56.5, 172], [3.5, 'move', 60, 173], [5.5, 'move', 61, 172]];
   });
-  S.clash = screen([[0, 89, 135, 20], [6.5, 89, 134, 21.5]], (s) => {
+  S.clash = screen([[0, 86.5, 137.5, 18.5], [6.5, 86.5, 137, 20]], (s) => {
     s.match(MATCH, 341);
     s.g.selectArmy();
     s.mark = [0.8, 5.2, '#resources .res'];
@@ -741,13 +747,13 @@
       s.skip(1.4);
     },
   });
-  /** What the button of a skin shows: shield and shoulders of a Brute who wears it, always in the same place. */
+  /** What the button of a skin shows: the shield of a Brute who wears it, always in the same place, because the pattern is what tells them apart. */
   const piece = (skin) => ({
     size: [360, 240], seconds: 1, skins: wardrobe(skin),
     play(s) {
       const { at, facing, yaw } = turned(mid(4), mid(4), -30);
-      const [x, y] = at(0.42, 0);
-      s.camera = crane([[0, { x, y, up: 1.34, tall: 1.62, pitch: 17, yaw, fov: 18 }]], 40);
+      const [x, y] = at(0.6, 0);
+      s.camera = crane([[0, { x, y, up: 1.16, tall: 1.05, pitch: 17, yaw, fov: 18 }]], 40);
       s.clear();
       s.g.view.wear(0, this.skins);
       post(s, 0, BRUTE, ...at(0, 0), facing + 0.12);
@@ -803,13 +809,15 @@
   });
   /** Soldiers who stay where they are put. */
   const guard = (s, owner, kinds, spots, facing) => spots.map(([x, y], i) => post(s, owner, kinds[i % kinds.length], x, y, facing));
-  S.buyBunker = goods(3, 4, { tall: 13.5, across: 0.4, near: 1.35 }, (s, { at, facing }) => {
-    s.bunker(0, 3, 4).makesUnits = false;
-    guard(s, 0, [SNIPER], [at(3.2, 5.5), at(-0.3, 6.9), at(5.6, 2.3)], facing - 0.18);
+  // The first two show the same soldiers, because the tile decides who comes out and not the bunker: one more tile with a
+  // bunker on it, and then those soldiers as elite ones, large.
+  S.buyBunker = goods(2, 4, { tall: 20, across: 4.4, near: -3.2 }, (s, { at, facing }) => {
+    for (const [col, row] of [[2, 4], [3, 3]]) s.bunker(0, col, row).makesUnits = false;
+    guard(s, 0, [BRUTE], [at(3.4, 5.5), at(-0.7, 6.9), at(5.9, 2)], facing - 0.18);
   });
-  S.buyElite = goods(2, 4, { tall: 13.5, across: 0.4, near: 1.35 }, (s, { at, facing }) => {
+  S.buyElite = goods(2, 4, { tall: 8.5, pitch: 13, across: 0.9, near: 5 }, (s, { at, facing }) => {
     Object.assign(s.bunker(0, 2, 4), { elite: true, makesUnits: false });
-    guard(s, 0, [BRUTE], [at(3.4, 5.5), at(-0.7, 6.9), at(5.9, 2)], facing - 0.18).forEach((u) => (u.elite = true));
+    guard(s, 0, [BRUTE], [at(0.2, 7.2), at(3.4, 6.6), at(5.2, 3.8)], facing - 0.18).forEach((u) => (u.elite = true));
   });
   // dug in, with a bunker far behind the seam under fire
   S.buyHowitzer = goods(1, 2, { tall: 12.5, pitch: 14, across: 1.6, near: -6, fov: 28 }, (s, { at }, x, y) => {
@@ -819,9 +827,11 @@
     gun.facing = gun.turret = Math.atan2(base.y - y, base.x - x);
     s.w.issue({ t: 'attack', player: 0, units: [gun.id], target: base.id, isStruct: true });
   });
-  S.buyDepot = goods(0, 4, { tall: 8 }, (s, { at, facing }, x, y) => {
+  // with the soldiers it makes room for
+  S.buyDepot = goods(0, 4, { tall: 11.5, across: 1.2, near: 0.9 }, (s, { at, facing }, x, y) => {
     s.build(0, DEPOT, x, y);
-    guard(s, 0, [BUILDER], [at(1.6, 4.7)], facing + 2.8);
+    guard(s, 0, [BUILDER], [at(0.2, 5)], facing + 2.8);
+    guard(s, 0, [TROOPER], [at(4.2, 4.6), at(5.6, 2.4), at(6.6, 0.1)], facing - 0.3);
   });
   S.buyTurret = goods(1, 4, { tall: 7, up: 1 }, (s, { at, facing }, x, y) => {
     s.build(0, TURRET, x, y);
