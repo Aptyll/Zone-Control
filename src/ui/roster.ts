@@ -16,7 +16,7 @@ export function markSize(n: number, width: number, height: number, max: number):
 /** A mark says what it stands for from this size on, in HUD pixels. Many smaller ones are only a wall of dots. */
 const READABLE = 16;
 /** The cells of a line, in HUD pixels: how high they are, and the gap between two. */
-const CELL = { high: 8, gap: 2 } as const;
+const CELL = { high: 16, gap: 2 } as const;
 /** Whether a squad is too large for one row of marks. */
 export const needsLine = (n: number, width: number): boolean => n * READABLE > width;
 
@@ -32,8 +32,11 @@ export function markCanvas(type: UnitType, px: number, color: string): HTMLCanva
 
 /** The two colors of a mark: what is left of a soldier's health, and what is gone. The gone part of somebody who is about to fall is dark red, so the whole mark shows. */
 const COLORS = { healthy: ['#c6cfda', '#454d57'], hurt: [HEALTH.mid, '#57503a'], falling: [HEALTH.low, '#7d302a'] } as const;
-/** A full cell has more color than a mark, so the line is a shade quieter. */
-const LINE = { healthy: '#a3adb8', hurt: '#cfa24b', falling: '#cd5e51' } as const;
+/** The same for a cell. There is more of it than of a mark, so it is quieter: a small plate of steel, with light on its upper edge and shade on the lower one. */
+const LINE = { healthy: ['#87929e', '#3a424b'], hurt: ['#cfa24b', '#57503a'], falling: ['#cd5e51', '#6b2d28'] } as const;
+/** A healthy building counts for nothing by its plates, so they are quieter again. */
+const WALL = { ...LINE, healthy: ['#66707b', '#2f363d'] } as const;
+const [LIGHT, SHADE] = ['rgba(255, 255, 255, 0.35)', 'rgba(0, 0, 0, 0.3)'];
 const state = (health: number) => (health > 0.6 ? 'healthy' : health > 0.3 ? 'hurt' : 'falling');
 
 const sprites = new Map<string, HTMLCanvasElement>();
@@ -75,10 +78,20 @@ export function drawRoster(canvas: HTMLCanvasElement, type: UnitType, healths: n
 }
 
 /**
- * Draws a large squad as one line across the whole box, a cell for each soldier, the healthiest first. It reads like the
- * bars on the battlefield: how much of it is yellow or red is how many of them need rest.
+ * Draws a large squad as one line across the whole box, a cell for each soldier, the healthiest first. A cell is as full as
+ * its soldier has health, so the line falls off like a slope, and how much of it is yellow or red is how many need rest.
  */
 export function drawLine(canvas: HTMLCanvasElement, healths: number[], scale: number): void {
+  drawPlates(canvas, healths.map((health) => ({ colors: LINE[state(health)], full: health })), scale);
+}
+
+/** The health of one building in the same plates, a tenth of it in each. It runs out from the right, like the bar above it on the battlefield. */
+export function drawTenths(canvas: HTMLCanvasElement, health: number, scale: number): void {
+  const colors = WALL[state(health)];
+  drawPlates(canvas, Array.from({ length: 10 }, (_, i) => ({ colors, full: Math.max(0, Math.min(1, health * 10 - i)) })), scale, true);
+}
+
+function drawPlates(canvas: HTMLCanvasElement, plates: ReadonlyArray<{ colors: readonly [left: string, gone: string]; full: number }>, scale: number, across = false): void {
   const w = Math.round(canvas.clientWidth * scale);
   const h = Math.round(canvas.clientHeight * scale);
   if (!w || !h) return;
@@ -89,9 +102,17 @@ export function drawLine(canvas: HTMLCanvasElement, healths: number[], scale: nu
   const top = Math.round((h - high) / 2);
   // all gaps are the same, and what does not divide evenly goes into the cells: there one pixel more is hard to see
   const gap = Math.round(CELL.gap * scale);
-  const at = (i: number) => Math.round((i * (w + gap)) / healths.length);
-  healths.forEach((health, i) => {
-    g.fillStyle = LINE[state(health)];
-    g.fillRect(at(i), top, Math.max(1, at(i + 1) - gap - at(i)), high);
+  const at = (i: number) => Math.round((i * (w + gap)) / plates.length);
+  const one = Math.max(1, Math.round(scale));
+  plates.forEach(({ colors: [color, gone], full }, i) => {
+    const wide = Math.max(1, at(i + 1) - gap - at(i));
+    // whoever still stands has a little left to see
+    const left = full && Math.max(2 * one, Math.round((across ? wide : high) * Math.min(1, full)));
+    const [w1, h1] = across ? [left, high] : [wide, left];
+    const y0 = top + high - h1;
+    for (const [style, y, wd, tall] of [[gone, top, wide, high], [color, y0, w1, h1], [LIGHT, y0, w1, left && one], [SHADE, top + high - one, wide, one]] as const) {
+      g.fillStyle = style;
+      g.fillRect(at(i), y, wd, tall);
+    }
   });
 }

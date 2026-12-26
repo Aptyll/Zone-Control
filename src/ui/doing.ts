@@ -44,8 +44,8 @@ function howitzer(u: Unit): Doing {
 /** Seconds until a building stands, while its Builder keeps working on it. */
 export const timeLeft = (site: Structure): number => Math.ceil((1 - site.progress) * STRUCT_STATS[site.type].buildTime);
 
-/** The order of several buildings, in the tab as in the unit display: by kind, bunkers from the center out, then the oldest. */
-export const inOrder = (a: Structure, b: Structure): number => a.type - b.type || b.ring - a.ring || a.id - b.id;
+/** The order of several buildings, in the tab as in the unit display: by kind, those under construction last, bunkers from the center out, then the oldest. */
+export const inOrder = (a: Structure, b: Structure): number => a.type - b.type || Number(b.built) - Number(a.built) || b.ring - a.ring || a.id - b.id;
 
 /** What a building is called: a bunker is one of the soldiers it makes. */
 export const called = ({ type, ring }: { type: StructType; ring: number }): string => (type === ST.Bunker && ring >= 0 ? `${UNIT_STATS[RING_SPAWN[ring]].name} bunker` : STRUCT_STATS[type].name);
