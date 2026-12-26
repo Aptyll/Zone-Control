@@ -40,6 +40,7 @@ import { DECAL, DecalLayer, ModelLayer, SPRITE, SpriteLayer, rgb } from './layer
 import { gemModel, rocksModel, unitModel } from './models';
 import { Studio } from './studio/studio';
 import { quality, type QualityLevel } from '../quality';
+import { openAt } from '../words';
 import { QUALITY, STYLE3D as S } from './style';
 import { report } from '../../report';
 import { drawSignals } from '../../team/draw';
@@ -505,7 +506,7 @@ export class ThreeView implements WorldView {
     this.sites.begin();
     this.glow.begin();
     this.sprites.begin();
-    this.bars.begin(this.gl.domElement.width, this.gl.domElement.height, this.gl.getPixelRatio());
+    this.bars.begin(this.gl.domElement.width, this.gl.domElement.height, this.gl.getPixelRatio(), game.hud?.words ?? []);
     this.infantry?.begin(this.time, cam.zoom, this.gl.getPixelRatio(), this.sprites);
 
     this.addCrystals(game);
@@ -830,13 +831,14 @@ export class ThreeView implements WorldView {
     const f = this.flat;
     const w = game.world;
     o.time = this.time;
+    o.words = game.hud?.words ?? [];
     o.clear();
     o.beginFrame(this.ky);
     o.drawCaptureRadius(f, w.watchtowerController(), WATCHTOWER.captureRadius);
     this.drawCrystalValues(game);
     o.drawStructureExtras(f, game);
     o.drawNukes(f, w);
-    game.effects.drawMarkers(o.ctx, f, 1 / this.ky);
+    game.effects.drawMarkers(o.ctx, f, o.words, 1 / this.ky);
     // scenario markers (the tutorial) draw with plain 2D calls; the squashed context lays them on the ground
     game.scenario?.drawWorld?.(o.ctx, f);
     o.drawOverlay(f, game);
@@ -858,8 +860,11 @@ export class ThreeView implements WorldView {
     for (const c of game.world.crystals) {
       if (c.x < b.x0 || c.x > b.x1 || c.y < b.y0 || c.y > b.y1) continue;
       if (!game.isVisibleAt(c.x, c.y)) continue;
+      const x = f.sx(c.x);
+      const y = f.sy(c.y + 1.5);
       ctx.save();
-      ctx.translate(f.sx(c.x), f.sy(c.y + 1.5));
+      ctx.globalAlpha = openAt(this.overlay.words, x, y * this.ky);
+      ctx.translate(x, y);
       ctx.scale(1, 1 / this.ky);
       ctx.fillText(String(CRYSTALS[c.kind].value), 0, 0);
       ctx.restore();

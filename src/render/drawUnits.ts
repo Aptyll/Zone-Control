@@ -6,6 +6,7 @@ import type { QuickShot } from './effects';
 import { FEEDBACK, MARKS, SelectionPop, strokeMark, type Mark } from './feedback';
 import { HEALTH, TEAM, TEAM_LIGHT, barShown } from './palette';
 import { traceUnitShape } from './shapes';
+import { openAt, type Words } from './words';
 
 const buckets: number[][] = Array.from({ length: MAX_PLAYERS * 6 }, () => []);
 const damaged: number[] = [];
@@ -25,6 +26,7 @@ export function drawUnits(
   markOf: (u: Unit) => Mark | null,
   sensorOnly: (id: number) => boolean,
   time: number,
+  words: readonly Words[],
 ): void {
   const units = world.units;
   pop.keep((id) => markOf(units[id])?.soft === false);
@@ -41,7 +43,7 @@ export function drawUnits(
     if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) continue;
     if (!visible(i)) continue;
     buckets[u.owner * 6 + u.type].push(i);
-    if (barShown(u.hp / world.maxHp(u.owner, u.type))) damaged.push(i);
+    if (barShown(u.hp / world.maxHp(u.owner, u.type)) && openAt(words, cam.sx(x), cam.sy(y)) > 0.5) damaged.push(i);
     const mark = markOf(u);
     if (mark) marked.find((m) => m.mark === mark)!.ids.push(i);
   }

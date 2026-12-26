@@ -5,6 +5,7 @@ import type { Game } from '../game';
 import type { Mode as Order } from '../input/input';
 import { FIRST_SEAT, TEAM_HUD as TEAM, playerLook } from '../render/palette';
 import { quality } from '../render/quality';
+import type { Words } from '../render/words';
 import { keyFor, keyLabel, onKeysChange, withKeys } from '../settings/keys';
 import { screenShake, teamColors, tips as tipsSetting } from '../settings/list';
 import { customRows } from '../settings/rows';
@@ -52,11 +53,16 @@ const TOWER_NEWS = 2;
 /** News with a key waits this many milliseconds before it is told again. */
 const NOTICE_QUIET = 8000;
 
+/** Words that stand straight on the battlefield, without a plate. Bars and numbers of the board fade in front of them. */
+const BARE = '#resources, .sb-toggle, #scoreboard:is(:not(.min), .peek) .sb-list, #mates:not([hidden]) .mate.on, #replay-table';
+
 export class Hud {
   private g: Game;
   private root: HTMLElement;
   private el: Record<string, HTMLElement> = {};
   upgradesOpen = false;
+  /** Where the words without a plate stand, in pixels of the canvas. */
+  words: readonly Words[] = [];
   private bought!: Bought;
   private acc = 0;
   /** Picks the advice shown during a match. A new one for every match. */
@@ -681,6 +687,8 @@ export class Hud {
   /** What follows the match at 10 Hz. */
   private follow(since: number): void {
     const g = this.g;
+    // first, while nothing has changed yet that the browser would have to lay out for it
+    this.words = [...this.root.querySelectorAll(BARE)].map((e) => e.getBoundingClientRect()).filter((box) => box.width);
     const w = g.world;
     const me = g.human;
     const p = w.players[me];

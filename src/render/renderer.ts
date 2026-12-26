@@ -16,6 +16,7 @@ import { traceUnitShape } from './shapes';
 import { steamPuffs } from './steam';
 import { STAR, symbolCanvas, tracePath } from './symbols';
 import { LostSight } from './lostSight';
+import { openAt, type Words } from './words';
 
 export interface RockShape {
   x: number;
@@ -470,6 +471,8 @@ export class Renderer {
   private lifted = false;
   /** Health bars are off while the world is only something to look at. */
   bars = true;
+  /** Where words of the HUD stand straight on the board. */
+  words: readonly Words[] = [];
   private lost: LostSight | null = null;
 
   /** No fog for now. When it comes back in the same match, it closes in softly. */
@@ -767,6 +770,8 @@ export class Renderer {
   healthBar(cx: number, y: number, w: number, h: number, frac: number, col: string): void {
     if (!this.bars) return;
     const ctx = this.ctx;
+    const before = ctx.globalAlpha;
+    ctx.globalAlpha = before * openAt(this.words, cx, y);
     ctx.fillStyle = 'rgba(0,0,0,0.65)';
     ctx.fillRect(cx - w / 2 - 1, y - 1, w + 2, h + 2);
     const f = Math.max(0, Math.min(1, frac));
@@ -776,6 +781,7 @@ export class Renderer {
       ctx.fillStyle = col;
       ctx.fillRect(cx - w / 2, y + h - 1, w * f, 1);
     }
+    ctx.globalAlpha = before;
   }
 }
 
