@@ -58,6 +58,8 @@ export interface TipDef {
   basic?: boolean;
   /** Takes the place of a calmer tip. */
   urgent?: boolean;
+  /** It helps in the middle of a battle. All others wait for its end, because then nobody has eyes for them. */
+  battle?: (c: TipCtx) => boolean;
   /** Something went wrong: the block of its picture is red. */
   trouble?: (c: TipCtx) => boolean;
   /** Can come back in the same match and in later ones. */
@@ -82,6 +84,8 @@ const have = (c: TipCtx, { of }: Need) => Math.floor(of === 'minerals' ? mineral
 const soldierLevels = (c: TipCtx) => UPGRADES.reduce((n, u) => n + c.w.players[c.me].level(u.id), 0);
 const army = (c: TipCtx) => c.w.units.reduce((n, u) => n + (u.alive && u.owner === c.me && u.type < UT.Howitzer ? 1 : 0), 0);
 const full = (c: TipCtx) => c.w.players[c.me].supplyUsed >= c.w.players[c.me].supplyCap;
+/** The player's soldiers are in a battle with others. */
+const inBattle = (c: TipCtx) => c.w.units.reduce((n, u) => n + (u.alive && u.owner === c.me && u.type < UT.Howitzer && u.target >= 0 && !u.targetIsStruct ? 1 : 0), 0) >= TIPS.battle;
 /** Many new soldiers are not in the group that the player commands. */
 const leftBehind = (c: TipCtx) => army(c) - c.host.selected() >= TIPS.leftBehind;
 const nearlyFull = (c: TipCtx) => c.w.players[c.me].supplyUsed >= c.w.players[c.me].supplyCap * TIPS.nearlyFull;
@@ -142,7 +146,7 @@ const crystal = (c: TipCtx) => c.w.crystals.find((k) => c.w.fog.isVisible(c.me, 
 /** First match wins, so the order is the priority. */
 export const TIP_LIST: TipDef[] = [
   {
-    id: 'loss', about: (c) => c.loss?.by ?? { show: 'trooper' }, urgent: true, trouble: (c) => !c.loss?.fair, repeats: true, seconds: 14,
+    id: 'loss', about: (c) => c.loss?.by ?? { show: 'trooper' }, urgent: true, battle: (c) => !!c.loss?.now, trouble: (c) => !c.loss?.fair, repeats: true, seconds: 14,
     ready: (c) => c.loss !== null, still: (c) => !c.goal || have(c, c.goal) < c.goal.need, done: () => false, needs: (c) => c.goal, text: (c) => c.loss?.text ?? '',
   },
   {
@@ -154,22 +158,22 @@ export const TIP_LIST: TipDef[] = [
     text: (c) => (c.goal?.of === 'minerals' ? c.goal.then : `<strong>Attack with all ${c.goal?.need} soldiers: {army} {attack}</strong> Then {LMB} click ${goal(c)} the minimap.`),
   },
   {
-    id: 'attacked', about: { show: 'bunker' }, label: 'Your base is under attack', urgent: true, trouble: () => true, seconds: 12,
+    id: 'attacked', about: { show: 'bunker' }, label: 'Your base is under attack', urgent: true, battle: () => true, trouble: () => true, seconds: 12,
     ready: (c) => c.just('attacked') && c.w.structures.some((s) => s.alive && s.owner === c.me && underFire(s, c.w.tick)), done: (c) => c.just('attack'),
     text: () => 'Press {bunkers} twice, then {army} {attack} and {LMB} click the attackers.',
   },
   {
-    id: 'focus', about: { sign: 'attack' }, urgent: true, seconds: 14,
+    id: 'focus', about: { sign: 'attack' }, urgent: true, battle: () => true, seconds: 14,
     ready: (c) => c.just('focus'), done: () => false,
     text: () => 'They shoot <b>only the bunker</b> now. Press {army} {attack} and {LMB} click the <b>ground beside it</b> to fight its soldiers first.',
   },
   {
-    id: 'army', about: { show: 'trooper' }, basic: true, seconds: 60,
+    id: 'army', about: { show: 'trooper' }, basic: true, battle: () => true, seconds: 60,
     ready: () => true, done: (c) => c.did('army'),
     text: () => 'Your bunker makes soldiers <b>for free</b>. Press {army} to select them all.',
   },
   {
-    id: 'attack', about: { sign: 'attack' }, basic: true, seconds: 60,
+    id: 'attack', about: { sign: 'attack' }, basic: true, battle: () => true, seconds: 60,
     ready: (c) => c.did('army'), done: (c) => c.did('attack'),
     text: () => 'Press {army} {attack}, then {LMB} click a spot. They fight everyone on the way.',
   },
@@ -196,7 +200,7 @@ export const TIP_LIST: TipDef[] = [
     text: () => 'Fight in the <b>middle</b> first: every kill pays minerals. The enemy corners are too strong for now.',
   },
   {
-    id: 'nuke', about: { show: 'nuke' }, seconds: 20,
+    id: 'nuke', about: { show: 'nuke' }, battle: () => true, seconds: 20,
     ready: (c) => c.w.time >= TIPS.nukeFrom && c.w.players[c.me].nukes > 0 && !!crowd(c), done: (c) => c.did('nuke'),
     pings: (c) => { const k = crowd(c); return k ? [k] : []; },
     text: () => '<b>Nuke</b> the crowd flashing on the minimap: press {builder} {nuke} and {LMB} click it. Your Builder has to walk close.',
@@ -364,6 +368,8 @@ export class TipEngine {
   private learned: Set<string>;
   private fights: FightWatch;
   private loss: Loss | null = null;
+  /** When that fight was over. */
+  private lostAt = 0;
   private goal: Goal | null = null;
   /** Until when, in game seconds, `now` comes back to it. */
   private patience = 0;
@@ -401,15 +407,16 @@ export class TipEngine {
     }
     if (w.players[this.host.human].bunkerCount > 1) this.acted.add('bunker');
     const lost = this.fights.update(w);
-    if (lost && timesRead(`tip.loss.${lost.why}`) < TIPS.reads) this.loss = lost;
+    if (lost && timesRead(`tip.loss.${lost.why}`) < TIPS.reads) [this.loss, this.lostAt] = [lost, this.clock];
     if (w.time > this.patience) this.goal = null;
     let c = this.ctx(w);
     if (this.current) {
       this.shown += dt;
       const { def, read } = this.current;
       const over = !!def.still && !def.still(c);
+      const rest = inBattle(c) ? 0 : TIPS.rest;
       if (def.done(c)) this.finish('done');
-      else if (this.shown >= (this.waits ? def.seconds : Math.min(def.seconds, read + TIPS.rest)) || (over && this.shown >= read)) this.finish('read');
+      else if (this.shown >= (this.waits ? def.seconds : Math.min(def.seconds, read + rest)) || (over && this.shown >= read)) this.finish('read');
       else if (over) {
         const cut = (this.cut.get(def.id) ?? 0) + 1;
         this.cut.set(def.id, cut);
@@ -419,7 +426,9 @@ export class TipEngine {
     }
     if (news || this.current?.def.urgent) return;
     c = this.ctx(w); // one that just ended took its goal along
-    const next = this.list.find((d) => (this.current ? d.urgent : this.clock >= this.ended + this.room(d)) && this.fits(d, c));
+    const battle = inBattle(c);
+    const calm = (d: TipDef) => !battle || d.battle?.(c) || (d.id === 'loss' && this.clock >= this.lostAt + TIPS.report);
+    const next = this.list.find((d) => (this.current ? d.urgent : this.clock >= this.ended + this.room(d)) && this.fits(d, c) && calm(d));
     if (!next) return;
     if (this.current) {
       const { def, read } = this.current;

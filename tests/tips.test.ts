@@ -62,6 +62,41 @@ describe('tips', () => {
     expect(t.current?.def.id).toBe('army');
   });
 
+  it('leaves somebody alone in a battle, except with what helps there', () => {
+    const w = make();
+    const t = engine(true);
+    const [foe] = squad(w, 2, 1, 60, 60);
+    const own = squad(w, 0, TIPS.battle, 58, 60);
+    const fight = (on: boolean) => { for (const u of own) u.target = on ? foe.id : -1; };
+    fight(true);
+    pass(t, w, 60);
+    expect(t.current).toBeNull();
+    t.onAction('focus');
+    pass(t, w, 0.2);
+    expect(t.current?.def.id).toBe('focus');
+    pass(t, w, 20);
+    expect(t.current).toBeNull();
+    fight(false);
+    pass(t, w, TIPS.pause);
+    expect(t.current?.def.id).toBe('upgrade');
+  });
+
+  it('reports a lost fight in the middle of the next battle only if that helps there, or after a while', () => {
+    const w = make();
+    const [foe] = squad(w, 2, 1, 60, 60);
+    for (const u of squad(w, 0, TIPS.battle, 58, 60)) u.target = foe.id;
+    const after = (now: boolean, seconds: number) => {
+      const t = engine(true);
+      let loss: unknown = { why: 'kind', text: '<strong>Build closer to the middle</strong> They were better.', by: null, fair: false, now };
+      (t as unknown as { fights: { update(): unknown } }).fights.update = () => { const l = loss; loss = null; return l; };
+      pass(t, w, seconds);
+      return t.current?.def.id;
+    };
+    expect(after(true, 0.2)).toBe('loss');
+    expect(after(false, TIPS.report - 1)).toBeUndefined();
+    expect(after(false, TIPS.report + 1)).toBe('loss');
+  });
+
   it('waits until the news has been told, but finishes what it said', () => {
     const w = make();
     const t = engine();
