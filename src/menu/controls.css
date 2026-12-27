@@ -2,7 +2,7 @@
  * The picture of keyboard and mouse (controls.ts): a board with keys of steel. The keys of what is selected on top are as light
  * as the orders in a match and have the same signs, those that always work are darker, and the rest is flat.
  */
-.kb { container: kb / inline-size; display: grid; text-align: left; font: 500 16px/20px var(--font); color: #929ca9; }
+.kb { container: kb / inline-size; display: grid; text-align: left; font: 500 16px/20px var(--font); color: var(--muted); }
 .kb-head { display: flex; }
 .kb-head > header { flex: 1; display: flex; align-items: center; gap: 16px; padding: 0 16px; }
 .kb .kb-head h2 { margin: 0; font: 700 24px/1 var(--font); color: #fff; }
@@ -27,7 +27,7 @@
 .kb-cap.slab.down { --f1: color-mix(in srgb, var(--you) 78%, #fff); --f2: var(--you); --f3: color-mix(in srgb, var(--you) 84%, #000); --lit: 0%; color: #0b0e13; }
 .kb-cap b { position: absolute; left: 6px; top: 5px; font: 700 var(--small)/15px var(--font); }
 .kb-cap.always b { color: #c6cfda; }
-.kb-cap span { position: absolute; left: 6px; right: 0; bottom: 6px; font: 600 var(--small)/13px var(--font); }
+.kb-cap span { position: absolute; left: 6px; right: 0; bottom: 6px; font: 600 min(var(--small), 14px)/13px var(--font); } /* "Howitzers" just fits */
 .kb-cap i { position: absolute; left: 0; right: 0; top: 13px; display: grid; justify-content: center; }
 .kb-cap.own span { left: 0; right: 0; text-align: center; }
 .kb-cap.down b { color: inherit; }

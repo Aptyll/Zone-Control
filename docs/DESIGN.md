@@ -139,6 +139,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-27: The smallest words of the match HUD ("armor", "Weak vs", the names on the tabs, the results) are a pixel larger and a step lighter. A fresh critic called them too small, on a laptop most of all. Decided by Claude.
 - 2026-12-27: The minimap shows which soldiers every free tile would make as soon as the Builder alone is selected, and no longer only after the key of a bunker was pressed. A fresh critic had asked the map that question, and a test player had found the rule late. Decided by Claude under "Focus on improving the new user experience".
 - 2026-12-27: A partner's signals are easier to read. *Defend here* is a castle's wall (the helmet behind a wall was read as a padlock), the arrow of *On my way* points where the pin points instead of always to the right, and a signal at the edge of the screen is the same upright badge as everywhere with a small arrow beside it, no longer a bent one. The tutorial's pointer looks the same way. From a fresh critic's list. Decided by Claude.
 - 2026-12-27: The order board is calmer. Its empty places are one quiet plate without lines, as dark as a key that is locked, so what can be pressed stands out of it, and the pictures on the keys stand clear of their letters instead of fading out below them. A fresh critic had seen "missing teeth" and smudges. No key has moved. Decided by Claude.

@@ -42,14 +42,14 @@
 .set-row + .set-row, h3 + .set-row { border-top: var(--thin) solid rgba(0, 0, 0, 0.55); box-shadow: inset 0 var(--thin) 0 rgba(255, 255, 255, 0.055); }
 .set-label { flex: 1 1 200px; font: 600 20px/24px var(--font); color: #eef2f6; }
 .set-label > span { display: inline-block; }
-.set-label small { display: block; margin-top: 1px; font: 500 16px/20px var(--font); color: #929ca9; text-wrap: balance; }
+.set-label small { display: block; margin-top: 1px; font: 500 16px/20px var(--font); color: var(--muted); text-wrap: balance; }
 .set-undo { margin: -5px 0 -5px 4px; padding: 5px; border: 0; background: none; color: var(--you); vertical-align: middle; }
 .set-undo:hover { color: #fff; }
 .set-undo[hidden] { display: none; }
 .set-undo .icon { width: 16px; height: 16px; stroke-width: 2.2; }
 
 /* a switch and a slider are channels cut into the plate, with a piece of steel in them */
-.set-switch { display: flex; align-items: center; gap: 11px; padding: 4px 0; border: 0; background: none; color: #929ca9; font: 700 16px/1 var(--font); }
+.set-switch { display: flex; align-items: center; gap: 11px; padding: 4px 0; border: 0; background: none; color: var(--muted); font: 700 16px/1 var(--font); }
 .set-switch span { width: 24px; text-align: left; }
 .set-switch i { position: relative; width: 54px; height: 26px; background: #101316; box-shadow: inset 0 0 0 var(--thin) #000, inset 0 3px 5px rgba(0, 0, 0, 0.75), 0 var(--thin) 0 rgba(255, 255, 255, 0.1); transition: background 0.12s; }
 .set-switch i::after {
@@ -93,7 +93,7 @@
 .set-row.pictured .set-choice { flex-wrap: nowrap; }
 .set-row.pictured .slab.words { flex: 1; flex-direction: column; gap: 7px; height: auto; padding: 13px 4px 11px; }
 .set-custom .slab.words { padding: 0 15px; }
-.set-picture { display: block; width: 77px; height: 48px; color: #929ca9; }
+.set-picture { display: block; width: 77px; height: 48px; color: var(--muted); }
 .set-choice .on .set-picture { color: #e4eaf0; }
 .set-picture .l { fill: #101316; stroke: currentColor; stroke-width: 1.3; }
 .set-picture :is(.f, g) { fill: currentColor; }
@@ -108,7 +108,7 @@
 .set-choice i b { width: 13px; height: 13px; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
 
 /* the page of the keys. The two columns stand apart, so that a key belongs to the name before it */
-.key-note { position: sticky; top: -5px; z-index: 2; margin: 0 -22px; padding: 14px 22px 11px; background: #1e2328; box-shadow: 0 var(--thin) 0 rgba(0, 0, 0, 0.55), 0 calc(2 * var(--thin)) 0 rgba(255, 255, 255, 0.055); color: #929ca9; font: 500 16px/20px var(--font); }
+.key-note { position: sticky; top: -5px; z-index: 2; margin: 0 -22px; padding: 14px 22px 11px; background: #1e2328; box-shadow: 0 var(--thin) 0 rgba(0, 0, 0, 0.55), 0 calc(2 * var(--thin)) 0 rgba(255, 255, 255, 0.055); color: var(--muted); font: 500 16px/20px var(--font); }
 .set-body h3 { margin: 20px 0 7px; font: 700 16px/20px var(--font); color: #fff; }
 .key-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; margin: 0 var(--half); }
 .set-body .key-row { justify-content: flex-start; gap: 11px; padding: 0 9px 0 12px; }

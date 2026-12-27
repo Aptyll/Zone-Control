@@ -16,7 +16,9 @@
 .tab > :is(.name, small) { font: 600 var(--small)/41px var(--font); }
 /* whoever is not with them yet stands at the right end, so that nothing moves when somebody comes. So does what the Builder is doing: quiet, until it asks for something */
 .tab > small { margin: 0 11px 0 auto; color: var(--muted); }
-.tab.long > small { margin-right: 6px; } /* a hundred and more */
+.tab:is(.long, .part) > small { margin-right: 6px; } /* a hundred and more, or "of 54" */
+#hud.slim .tab.part > small { margin-left: 0; }
+#hud.slim .tab.part > .name { display: none; } /* the words are larger there, so "29 Army of 40" does not fit, and the sign says who they are */
 /* "149 of 154" says enough without the name */
 .tab.part.long > .name { display: none; }
 /* no number: the name takes its place */

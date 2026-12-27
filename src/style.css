@@ -18,7 +18,7 @@
   --key-hover: #353b43;
   --seam: #090b0d;
   /* the smallest words. In a small HUD they shrink less than the rest. The other sizes are 24, 20 and 16 */
-  --small: 13px;
+  --small: 14px;
   /* how the HUD moves: under the mouse, a key that comes back up, something that arrives. Guide: docs/visuals/hud.md#motion */
   --quick: 0.08s;
   --settle: 0.14s;
@@ -39,7 +39,7 @@
   --line: #343a42;
   --line-strong: #59626e;
   --text: #dde3ea;
-  --muted: #929ca9;
+  --muted: #9fa9b5;
   --you: #519bc5;
   --you-ink: color-mix(in srgb, var(--you) 76%, #fff);
   --accent: var(--you);
@@ -82,7 +82,7 @@ canvas#game { position: fixed; inset: 0; display: block; }
 #hud {
   position: fixed; left: 0; top: 0; width: calc(100% / var(--ui)); height: calc(100% / var(--ui)); transform: scale(var(--ui)); transform-origin: 0 0;
   container: hud / size; pointer-events: none;
-  --small: clamp(13px, 12px / var(--ui), 14px);
+  --small: clamp(14px, 13px / var(--ui), 15px);
   /* the tabs stand on the selection panel, and on the lower edge of the screen while nothing is selected. Where they end */
   --up: var(--panel);
   --shelf: calc(var(--up) + var(--tab));
