@@ -4,7 +4,7 @@
  */
 :root {
   --tut-accent: var(--you);
-  --tut-muted: #929ca9;
+  --tut-muted: var(--muted);
   --tut-font: Rajdhani, "Segoe UI", system-ui, sans-serif;
 }
 
@@ -58,7 +58,7 @@ body.tut-active #scoreboard { display: none; }
 .tut-line i.now { background: var(--you); }
 .tut-line i.part { margin-left: 9px; }
 
-.tut-link { padding: 2px 0; border: 0; background: none; color: #929ca9; font: 600 var(--small)/20px var(--font); white-space: nowrap; }
+.tut-link { padding: 2px 0; border: 0; background: none; color: var(--muted); font: 600 var(--small)/20px var(--font); white-space: nowrap; }
 .tut-link:hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
 
 /* the keys in the words of a lesson. A button of the mouse is one of them */

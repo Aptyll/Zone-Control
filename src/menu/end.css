@@ -43,15 +43,15 @@
 
 /* the match in four numbers, and how the armies grew */
 .end-left { display: flex; flex-direction: column; gap: 14px; }
-.end-own { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; font: 600 var(--small)/16px var(--font); color: #929ca9; }
+.end-own { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; font: 600 var(--small)/16px var(--font); color: var(--muted); }
 .end-own b { display: block; font: 700 24px/26px var(--font); font-variant-numeric: tabular-nums; color: #fff; }
 .lesson { margin: 0; font: 500 16px/20px var(--font); color: #c6cfda; text-wrap: pretty; }
 .lesson + .lesson { margin-top: 10px; }
 .lesson > b { color: #fff; }
 .lesson kbd { margin: 0; padding: 0 6px; line-height: 18px; }
-.lesson > span:first-child { display: block; margin-bottom: 6px; color: #929ca9; }
+.lesson > span:first-child { display: block; margin-bottom: 6px; color: var(--muted); }
 .end-parts, .end-parts > div { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.end-match { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 5px; padding: 0; border: 0; background: none; color: #929ca9; font: 600 var(--small)/18px var(--font); }
+.end-match { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 5px; padding: 0; border: 0; background: none; color: var(--muted); font: 600 var(--small)/18px var(--font); }
 .end-match > svg { flex: 1; min-height: 0; width: 100%; background: linear-gradient(#0e1114, #13171b); }
 .end-match span { display: flex; justify-content: space-between; }
 .end-match small { font: inherit; }
@@ -64,7 +64,7 @@
 
 /* everybody, in the order they finished */
 .end-list { width: 100%; border-collapse: collapse; font: 600 16px/20px var(--font); font-variant-numeric: tabular-nums; }
-.end-list caption { padding: 0 0 5px 2px; text-align: left; font: 600 var(--small)/16px var(--font); color: #929ca9; }
+.end-list caption { padding: 0 0 5px 2px; text-align: left; font: 600 var(--small)/16px var(--font); color: var(--muted); }
 .end-list caption b { float: right; color: #c6cfda; }
 .end-list tbody { border-top: 1px solid #2c333a; }
 .end-list td { padding: 0; height: var(--row, 21px); white-space: nowrap; }
@@ -99,14 +99,14 @@
 .end-honor:nth-child(3) { --late: 0.6s; }
 .end-honor:nth-child(4) { --late: 0.75s; }
 .end-honor.end-picture { --late: 0.9s; }
-.end-honor.more { color: #929ca9; }
+.end-honor.more { color: var(--muted); }
 @keyframes honorIn { from { scale: 1.7; } }
 .end-picture > b { max-width: none; white-space: nowrap; }
 .end-picture[aria-pressed='true'] { --edge: var(--you); }
 .end-level { flex: 1; display: flex; align-items: center; gap: 20px; font: 600 16px/1 var(--font); }
 .end-level > div { flex: 1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 9px 12px; }
 .end-level b { color: #fff; }
-.end-level small { font: inherit; color: #929ca9; }
+.end-level small { font: inherit; color: var(--muted); }
 .end-level > div > i { width: 100%; height: 5px; border-radius: 0; background: #0b0d10; }
 .end-level > div > i > i { border-radius: 0; }
 .end-level button.slab { flex: none; height: 40px; padding: 0 16px 0 12px; animation: fadeIn 0.4s; }
@@ -120,7 +120,7 @@
 .end-card .screen-actions .end-main { --f1: color-mix(in srgb, var(--you) 78%, #fff); --f2: var(--you); --f3: color-mix(in srgb, var(--you) 84%, #000); --over1: color-mix(in srgb, var(--you) 58%, #fff); --over2: color-mix(in srgb, var(--you) 78%, #fff); --over3: var(--you); --hi: rgba(255, 255, 255, 0.55); color: #0b0e13; font-size: 24px; }
 
 /* only after a quick match (lobby.ts) */
-.partner-row { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 12px; height: 46px; font: 600 16px/1 var(--font); color: #929ca9; }
+.partner-row { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 12px; height: 46px; font: 600 16px/1 var(--font); color: var(--muted); }
 .partner-row b { color: #fff; }
 .partner-row button { height: 30px; padding: 0 12px; border: 0; background: #2f363d; color: #dbe2ea; font: inherit; }
 .partner-row button:hover:enabled { background: #3a434b; }
