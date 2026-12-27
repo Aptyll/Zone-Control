@@ -145,8 +145,9 @@ const WAYS = Array.from({ length: MANY }, (_, i) => {
 });
 
 /**
- * How much of the light from above reaches every corner of a shape, 0 to 1, as its attribute `aShade`. The shape is
- * entered into a coarse grid, and from every corner some straight lines run through that grid toward the sky.
+ * How much of the light from above reaches every corner of a shape, 1 for none to 2 for all of it, as its attribute
+ * `aShade`. A shape without it counts as 0 there, and is drawn as in a match. The shape is entered into a coarse grid, and
+ * from every corner some straight lines run through that grid toward the sky.
  */
 export function shade(g: BufferGeometry): BufferGeometry {
   const p = g.getAttribute('position').array, n = g.getAttribute('normal').array, count = p.length / 3;
@@ -186,7 +187,7 @@ export function shade(g: BufferGeometry): BufferGeometry {
         while (qx >= 0 && qx < nx && qz >= 0 && qz < nz && qy < ny && !(qy >= 0 && full[(Math.floor(qy) * nz + Math.floor(qz)) * nx + Math.floor(qx)])) { qx += wx; qy += wy; qz += wz; }
         if (qx < 0 || qx >= nx || qz < 0 || qz >= nz || qy >= ny) sum += w;
       }
-      known.set(key, (lit = all ? sum / all : 0));
+      known.set(key, (lit = 1 + (all ? sum / all : 0)));
     }
     light[i] = lit;
   }

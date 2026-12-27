@@ -110,10 +110,12 @@ export class ArenaMap {
     this.tower = new PieceLayer(towerGeometry(WATCHTOWER_RADIUS), mat, 1);
     this.crystals = [1, 3, 5].map((n) => new PieceLayer(crystalGeometry(n), mat, 64));
     this.layers = [this.bunkers, this.barrels, ...Object.values(this.rigs), ...Object.values(this.ghosts), this.scars, this.aprons, this.shutters, this.depotUpgrades, this.elites, this.tower, ...this.crystals];
-    const bunker = this.rigs[ST.Bunker], fine = (shape: BufferGeometry) => shade(refine(shape));
+    const fine = (shape: BufferGeometry) => shade(refine(shape));
     this.closer = new Map(([
-      [this.bunkers, () => shadowBy(shade(bunkerGeometry(true)), bunkerGeometry())], [bunker, () => bunker.closeUp()], [this.barrels, () => fine(barrelGeometry())],
-      [this.elites, () => fine(eliteGeometry())], [this.shutters, () => fine(shutterGeometry())], [this.scars, () => fine(scarClose())],
+      [this.bunkers, () => shadowBy(shade(bunkerGeometry(true)), bunkerGeometry())],
+      ...Object.values(this.rigs).map((rig) => [rig, () => rig.closeUp()]),
+      [this.barrels, () => fine(barrelGeometry())], [this.scars, () => fine(scarClose())], [this.shutters, () => fine(shutterGeometry())],
+      [this.depotUpgrades, () => fine(depotUpgradeGeometry())], [this.elites, () => fine(eliteGeometry())], [this.tower, () => fine(towerGeometry(WATCHTOWER_RADIUS))],
     ] as Array<[PieceLayer, () => BufferGeometry]>).map(([layer, make]) => [layer, { usual: layer.mesh.geometry, make }]));
     scene.add(this.floor.mesh, ...this.layers.map((l) => l.mesh));
   }
