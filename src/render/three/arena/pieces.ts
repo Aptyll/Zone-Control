@@ -143,8 +143,8 @@ export const CLOSE = { uClose: { value: 0 }, uNoise: { value: null as Texture | 
 /** What only shows from close by, on shapes that went through `refine` and `shade` in closeup.ts: bare steel, scratches, soft spots, dirt. */
 const WORN = /* glsl */ `
   float bare = 0.0, uneven = 0.0, open = 1.0;
-  if (uClose > 0.5 && (kind == ${KIND.Plain} || kind == ${KIND.Paint})) {
-    open = vShade;
+  if (uClose > 0.5 && vShade > 0.5 && (kind == ${KIND.Plain} || kind == ${KIND.Paint})) {
+    open = vShade - 1.0;
     vec4 soft = texture2D(uNoise, vSheet * ${f(C.soft)} + vTint.r), fine = texture2D(uNoise, vSheet.yx * ${f(C.fine)} + vTint.g);
     float edge = min(vEdge.x, min(vEdge.y, vEdge.z));
     float torn = soft.g * 0.4 + fine.r * 0.6 + ${f(C.rag.pull)} * (1.0 - edge / ${f(C.reach)});

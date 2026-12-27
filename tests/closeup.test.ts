@@ -45,13 +45,14 @@ describe('buildings for a look from close by', () => {
     const under: number[] = [], open: number[] = [];
     for (let i = 0; i < corners(table); i++) {
       const { x, y, z } = corner(table, i);
-      expect(light.getX(i)).toBeGreaterThanOrEqual(0);
-      expect(light.getX(i)).toBeLessThanOrEqual(1);
+      // the material takes 0 for a shape that was never shaded, so even the darkest corner has to be more
+      expect(light.getX(i)).toBeGreaterThanOrEqual(1);
+      expect(light.getX(i)).toBeLessThanOrEqual(2);
       if (table.getAttribute('normal').getY(i) < 0.9 || y > 0.1) continue;
       (Math.hypot(x, z) < 0.5 ? under : Math.hypot(x, z) > 1.9 ? open : []).push(light.getX(i));
     }
-    expect(Math.min(...open)).toBeGreaterThan(0.8);
-    expect(Math.max(...under)).toBeLessThan(0.7);
+    expect(Math.min(...open)).toBeGreaterThan(1.8);
+    expect(Math.max(...under)).toBeLessThan(1.7);
   });
 
   it('draw themselves, and the shape of a match only into the shadow', () => {

@@ -146,7 +146,7 @@ Behind the main menu, in the Collection, in the films of the landing page and in
 - `refine` (`arena/closeup.ts`) prepares any shape that is made in code: round edges turn with the light while flat faces stay flat, and every corner knows how far it is to the next worn edge. `shade` works out how much of the light from above reaches each corner. The material does the rest (`WORN` in `arena/pieces.ts`, numbers in `ARENA.building.close`): bare steel where the paint is gone, scratches, dirt in the hollows.
 - It is one material with a switch in it (`CLOSE`). With a second material the browser would have to compile more at the start of a match.
 - The usual shape still throws the shadow (`shadowBy`), which saves half of the cost.
-- The other buildings only have their usual shape, because no such look shows them. To add one, put it into `closer`. `shade(refine(shape))` of the usual shape is a good first version.
+- The other buildings and the watchtower keep their usual shape. It only gets round edges, wear and shade, with `shade(refine(shape))`. A piece that is not in `closer` is drawn as in a match.
 - Look at it from all sides, whole, closed, with soldiers inside, burning, half built and falling apart. The films of the landing page show most of that.
 
 ## The board's edge
