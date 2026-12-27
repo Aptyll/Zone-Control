@@ -932,6 +932,9 @@ export const TIPS = {
   nukeFrom: 60,
   nukeCrowd: 18,
   nukeRadius: 5 * U,
+  /** While this many of the player's soldiers fight others, only what helps them comes up. The rest waits, a report on a lost fight at most `report` real seconds. */
+  battle: 10,
+  report: 20,
   hoverDelay: 0.6, // real seconds the mouse rests before a floor tile or a unit explains itself
   cardRead: 1.5, // a card that stays this long counts as read
   /** An explanation that was read this many times is known, whether the player follows it or not: it does not come back until somebody asks for the tips again. */

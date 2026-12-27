@@ -139,13 +139,13 @@ describe('why a fight was lost', () => {
 
   it('names stronger soldiers: their kind, elites or upgrades, whichever matters most', () => {
     const w = board();
-    expect(battle(w, squad(w, 0, 20, X, Y), squad(w, 2, 20, FAR, Y, UT.Brute))[0]).toMatch(new RegExp(`closer to the middle<.*10 of ${FOE}'s Brutes match <b>1[2-4]</b> Troopers\\.`));
+    expect(battle(w, squad(w, 0, 20, X, Y), squad(w, 2, 20, FAR, Y, UT.Brute))[0]).toMatch(/closer to the middle<.*Tiles there make Brutes: 10 match <b>1[2-4]<\/b> Troopers\./);
     const v = board();
-    expect(battle(v, squad(v, 0, 20, X, Y), squad(v, 2, 20, FAR, Y, UT.Trooper, true))[0]).toMatch(new RegExp(`one can be elite<.*10 of ${FOE}'s elite Troopers match <b>1[2-4]</b> of yours`));
+    expect(battle(v, squad(v, 0, 20, X, Y), squad(v, 2, 20, FAR, Y, UT.Trooper, true))[0]).toMatch(/one can be elite<.*10 elite Troopers match <b>1[2-4]<\/b> normal ones/);
     const u = board();
     Object.assign(u.players[2].upgrades, { weapons: 6, armor: 6 });
     (u as unknown as { recomputeDerived(p: number): void }).recomputeDerived(2);
-    expect(battle(u, squad(u, 0, 20, X, Y), squad(u, 2, 20, FAR, Y))[0]).toMatch(new RegExp(`{up-weapons}<.*10 of ${FOE}'s Troopers match <b>1[2-4]</b> of yours`));
+    expect(battle(u, squad(u, 0, 20, X, Y), squad(u, 2, 20, FAR, Y))[0]).toMatch(/{up-weapons}<.*Theirs are upgraded: 10 match <b>1[2-4]<\/b> of yours/);
   });
 
   it('only names keys for what the player can pay for right now', () => {

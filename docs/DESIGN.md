@@ -139,6 +139,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-27: Tips that do not help in a battle wait for its end, and the line below a heading about stronger soldiers says why the heading helps: "Tiles there make Brutes: 10 match 13 Troopers." From a fresh critic (played by Claude).
 - 2026-12-27: The partner's line at the top left is silent while a signal or an answer of theirs stands on the board, so one event has one voice. The rifle in signals has a longer barrel, because it was a blob at its size, and "Pull back" goes together with its words. From a fresh critic (played by Claude).
 - 2026-12-27: The scores are in order at once when somebody passes somebody else, and names stand out a little more over roofs. Upgrades that are done are no longer brighter than those that can still be bought, partners in the opening show their color, and the foot of our letter Y meets its arms in one ridge. The list at the end of the tutorial has the signs of the tabs. From a fresh critic who compared two matches with StarCraft II, Age of Empires IV and Command & Conquer (played by Claude).
 - 2026-12-27: At the end of the tutorial, and of a match in which two partners had nothing but Troopers, a Raider stands behind the player's Trooper, as in the opening. It was the same soldier twice in the same pose. Found while playing the tutorial from start to end in the real look.

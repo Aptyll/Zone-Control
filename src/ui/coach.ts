@@ -66,7 +66,12 @@ export interface Loss {
   by: Culprit | null;
   /** The army is gone, but it took as many with it: no trouble. */
   fair: boolean;
+  /** It helps in this very fight, or in one that is going on. */
+  now: boolean;
 }
+
+/** These help right away. All others are about the next attack, or about what to buy. */
+const RIGHT_NOW: ReadonlySet<Cause> = new Set(['nuke', 'ownNuke', 'walking', 'onBuilding', 'turret', 'howitzer', 'teams', 'home', 'alone']);
 
 /** What to do next as the heading, and one line about what happened. Most people read only the heading in a fight, so it is never about the past. */
 const tell = (now: string, why: string, goal?: Goal): Advice => ({ text: `<strong>${now}</strong> ${why}`, goal });
@@ -236,7 +241,7 @@ export class FightWatch {
     if (!why || (this.said.get(why[0]) ?? 0) >= COACH.sayTimes) return null;
     this.said.set(why[0], (this.said.get(why[0]) ?? 0) + 1);
     this.quietUntil = w.time + COACH.quietSeconds;
-    return { why: why[0], ...why[1], by: why[2] ?? this.busiest(even ? this.own(f) : [...f.foes.values()]), fair: even };
+    return { why: why[0], ...why[1], by: why[2] ?? this.busiest(even ? this.own(f) : [...f.foes.values()]), fair: even, now: RIGHT_NOW.has(why[0]) };
   }
 
   /** What the fight cost both sides. A partner who fought along is in both numbers, or they would not belong together. */
@@ -365,12 +370,9 @@ export class FightWatch {
     const mine = top(this.own(f), (k) => k.firing);
     const them = mine && top([...f.foes.values()], (k) => k.firing * Math.log(worth(w, k.one, mine)));
     if (!them) return null;
-    const n = Math.round(10 * worth(w, them, mine));
-    if (n < COACH.better) return null;
-    // two that are both elite are not called so, because that did not decide it
-    const kind = (s: Soldier) => `${s.elite && !(them.elite && mine.elite) ? 'elite ' : ''}${UNIT_STATS[s.type].plural}`;
+    if (10 * worth(w, them, mine) < COACH.better) return null;
     const by: Culprit = { owner: them.owner, unit: them.type };
-    const beaten = `10 of ${this.name(them.owner)}'s ${kind(them)} match <b>${n}</b> ${them.type === mine.type ? 'of yours' : kind(mine)}.`;
+    const [theirs, ours] = [them, mine].map((s) => UNIT_STATS[s.type].plural);
     const bunker = `{builder} {${buildKey(ST.Bunker)}}`;
     const bunkerCost = STRUCT_STATS[ST.Bunker].cost;
     // the same comparison with one difference at a time
@@ -378,15 +380,18 @@ export class FightWatch {
     const byUpgrades = worth(w, them, own(them.type, them.elite));
     const byElite = worth(w, own(them.type, them.elite), own(them.type, mine.elite));
     const byKind = worth(w, own(them.type, mine.elite), mine);
+    // the line below the heading says why that helps, with what this one difference is worth
+    const match = (by: number, whom: string) => `match <b>${Math.round(10 * by)}</b> ${whom}.`;
     if (byUpgrades > byElite && byUpgrades > byKind) {
       const cost = w.upgradeCostFor(this.me, 'weapons');
-      return ['upgrades', this.buy(w, cost, { sign: 'weapons' }, 'Upgrade your damage: {upgrades} {up-weapons}', `Save ${number(cost)} minerals to upgrade your damage`, beaten, 'It counts for all your soldiers.'), by];
+      return ['upgrades', this.buy(w, cost, { sign: 'weapons' }, 'Upgrade your damage: {upgrades} {up-weapons}', `Save ${number(cost)} minerals to upgrade your damage`, `Theirs are upgraded: 10 ${match(byUpgrades, 'of yours')}`, 'It counts for all your soldiers.'), by];
     }
     // every ring makes better soldiers than the one around it
     if (byKind > byElite) {
-      return ['kind', this.buy(w, bunkerCost, { show: 'bunker' }, `Build a bunker closer to the middle: ${bunker}`, 'Build your next bunker closer to the middle', beaten, 'The sign on a tile shows its soldiers.'), by];
+      return ['kind', this.buy(w, bunkerCost, { show: 'bunker' }, `Build a bunker closer to the middle: ${bunker}`, 'Build your next bunker closer to the middle', `Tiles there make ${theirs}: 10 ${match(byKind, ours)}`, 'The sign on a tile shows its soldiers.'), by];
     }
     const { cost, needBunkers } = STRUCT_ORDERS.elite;
+    const beaten = `10 elite ${theirs} ${match(byElite, 'normal ones')}`;
     return ['elite', w.players[this.me].bunkerCount < needBunkers
       ? this.buy(w, bunkerCost, { show: 'bunker' }, `Build a second bunker: ${bunker}`, 'Build a second bunker: then one can be elite', beaten, 'Then one of them can be elite.')
       : this.buy(w, cost, { show: 'elite' }, 'Make a bunker elite: {bunkers} {elite}', `Save ${number(cost)} minerals to make a bunker elite`, beaten, 'Its soldiers are much stronger.'), by];
