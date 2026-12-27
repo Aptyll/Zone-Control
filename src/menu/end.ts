@@ -383,7 +383,7 @@ export class EndScreen {
     const { world: w, human: me } = game;
     const largest = Math.max(...w.players.map((p) => p.stats.score));
     const rows = standings(w, me).map(({ place, players }) => {
-      const fates = players.map((i) => w.players[i]).map((p) => (place === 1 ? 'Winner' : p.alive ? 'Still in' : `Out at ${fmtTime(p.eliminatedTick / SIM_HZ)}`));
+      const fates = players.map((i) => w.players[i]).map((p) => (place === 1 ? (players.length > 1 ? 'Winners' : 'Winner') : p.alive ? 'Still in' : `Out at ${fmtTime(p.eliminatedTick / SIM_HZ)}`));
       // what is the same for both of a team is said once, between them
       const both = (cls: string, text: string, k: number) => (k ? '' : `<td class="${cls}" rowspan="${players.length}">${text}</td>`);
       const same = fates.every((f) => f === fates[0]);

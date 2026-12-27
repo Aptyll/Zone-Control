@@ -605,6 +605,10 @@ export class Renderer {
       const { text, own } = calledWarning(game, u);
       this.label(game, u.anchorX, u.anchorY, -FEEDBACK.reach.cross.words, text, own ? FEEDBACK.placing.no : FEEDBACK.placing.text);
     }
+    const { alpha, bunkers } = game.intro?.names ?? { alpha: 0, bunkers: [] };
+    ctx.globalAlpha = alpha;
+    for (const b of bunkers) this.label(game, b.x, b.y, (b.look + FEEDBACK.buildingGap) * game.cam.ky + game.view.roofRise({ type: ST.Bunker, look: b.look }), b.text, b.color);
+    ctx.globalAlpha = 1;
     if (mode.kind === 'build') {
       if (!game.input.overBoard) return;
       const type = mode.struct;
