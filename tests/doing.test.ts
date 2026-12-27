@@ -45,6 +45,21 @@ describe('what a Builder is doing', () => {
     expect(doing(b, w).line).toBe('Idle');
   });
 
+  it('counts down while it walks to where it calls a nuke', () => {
+    const { w, b, run } = site();
+    w.players[0].nukes = 1;
+    w.issue({ t: 'nuke', player: 0, x: 120, y: 95 });
+    w.step();
+    const first = jobOf(b, w)!;
+    expect(first).toMatchObject({ key: 'nuke', name: 'Nuke', picture: 'nuke', ready: true });
+    run(3);
+    const then = jobOf(b, w)!;
+    expect(parseInt(first.now) - parseInt(then.now)).toBe(3);
+    expect(then.share).toBeGreaterThan(first.share);
+    run(60, () => !w.players[0].nukes);
+    expect(jobOf(b, w)).toBeNull();
+  });
+
   it('says no time for a turret, which stands at once', () => {
     const { w, b, build } = site();
     build(60.25, false, ST.Turret);

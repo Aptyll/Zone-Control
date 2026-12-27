@@ -282,7 +282,8 @@ export class FightWatch {
       const by: Culprit = { owner: f.nukeOwner, nuke: true };
       return f.nukeOwner === this.me
         ? ['ownNuke', tell('Keep your soldiers away from your own nuke', `It killed ${f.byNuke} of them. It hurts everybody in its circle.`), by]
-        : ['nuke', tell('Keep your army moving', `${this.name(f.nukeOwner)}'s nuke killed ${f.byNuke}. A standing crowd is easy to hit.`), by];
+        // nobody can hold two, so this is no secret. What it cost has just been told at the top of the screen
+        : ['nuke', tell(`${this.name(f.nukeOwner)} has no nuke left now`, 'Everyone starts with one. It waits for a crowd that stands still.'), by];
     }
     if (f.walking >= f.lost / 2) {
       return ['walking', tell('Let them shoot on the way: {army} {attack} {LMB}', `You lost ${f.lost} soldiers who walked without shooting back.`)];

@@ -381,7 +381,7 @@ export class SelectionPanel {
     this.one('[data-stat="health"]')!.dataset.level = levelOf(u.hp / most);
     // what is built comes out of the ground, and what is repaired loses the marks of the battle
     if (job.repairs) this.living.hurt(nameOf(job.repairs), job.share);
-    else this.site(this.one('.works')!, job.share);
+    else this.site(this.one('.works')!, job.ready ? null : job.share);
   }
 
   /** What this one has done so far, once there is something to tell. */

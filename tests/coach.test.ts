@@ -90,7 +90,7 @@ describe('why a fight was lost', () => {
   it('names a nuke, and whose it was', () => {
     const w = board();
     squad(w, 0, 14, 70, 100);
-    expect(report(w, () => w.detonate(4, 75, 102))).toMatch(new RegExp(`Keep your army moving<.*${name(4)}'s nuke killed 14`));
+    expect(report(w, () => w.detonate(4, 75, 102))).toMatch(new RegExp(`${name(4)} has no nuke left now<.*Everyone starts with one`));
     const v = board();
     squad(v, 0, 14, 70, 100);
     expect(report(v, () => v.detonate(0, 75, 102))).toMatch(/your own nuke<.*It killed 14 of them/);

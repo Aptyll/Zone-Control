@@ -148,7 +148,7 @@ export class Message {
 
   stay(): void {
     this.toldAt = performance.now();
-    this.leaveIn(this.kind === 'big' ? STAY.big : this.calls ? STAY.trouble : STAY.normal);
+    this.leaveIn(this.calls ? STAY.trouble : this.kind === 'big' || this.kind === 'bad' ? STAY.big : STAY.normal);
   }
 
   private leaveIn(seconds: number): void {

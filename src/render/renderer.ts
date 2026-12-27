@@ -18,7 +18,7 @@ import { steamPuffs } from './steam';
 import { STAR, symbolCanvas, tracePath } from './symbols';
 import { LostSight } from './lostSight';
 import { drawCross, drawReach, keptTile, reaches, squares } from './reach';
-import { buildWarning, nukeWarning } from './warnings';
+import { buildWarning, calledWarning, nukeWarning } from './warnings';
 import { openAt, type Words } from './words';
 
 export interface RockShape {
@@ -600,6 +600,11 @@ export class Renderer {
     const mode = game.input.mode;
     const z = cam.zoom;
     const [mx, my] = game.input.mouseWorld();
+    for (const u of game.nukesCalled()) {
+      drawCross(ctx, cam, u.anchorX, u.anchorY);
+      const { text, own } = calledWarning(game, u);
+      this.label(game, u.anchorX, u.anchorY, -FEEDBACK.reach.cross.words, text, own ? FEEDBACK.placing.no : FEEDBACK.placing.text);
+    }
     if (mode.kind === 'build') {
       if (!game.input.overBoard) return;
       const type = mode.struct;

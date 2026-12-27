@@ -2,7 +2,7 @@ import { ST } from '../config';
 import type { Game } from '../game';
 import { places } from '../input/groups';
 import { rallyStops, route, type Stop } from '../input/route';
-import type { Unit } from '../sim/entities';
+import { Order, type Unit } from '../sim/entities';
 import type { Camera } from './camera';
 import { FEEDBACK, MARKS, strokeMark, traceCorners, type OrderKind, type Spot } from './feedback';
 import { rgba } from './palette';
@@ -27,7 +27,7 @@ export function drawPlans(ctx: CanvasRenderingContext2D, cam: Camera, g: Game, t
       from = to;
     }
   }
-  const units = [...g.selection].map((id) => w.units[id]).filter((u) => g.input.shift || w.plannedBy(u).length);
+  const units = [...g.selection].map((id) => w.units[id]).filter((u) => g.input.shift || u.order === Order.Nuke || w.plannedBy(u).length);
   if (units.length) drawRoutes(ctx, cam, g, units, time);
   ctx.restore();
 }

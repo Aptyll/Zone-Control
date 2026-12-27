@@ -38,6 +38,8 @@ export interface MinimapView {
   groundVisible: (x: number, y: number) => boolean;
   fogCanvas: HTMLCanvasElement | null;
   nukes: Array<{ x: number; y: number }>;
+  /** Where the player's own Builders are about to call one. */
+  called: Array<{ x: number; y: number }>;
   /** Of the selected bunkers only. */
   rallies: Array<{ fromX: number; fromY: number; to: { x: number; y: number } }>;
   pings: readonly Ping[];
@@ -84,6 +86,8 @@ const S = {
    */
   alarm: { seconds: 2, color: DANGER, frame: 2, line: 0.85, flash: { count: 2, seconds: 0.55, fill: 0.75 }, peace: 8 },
   tower: { reach: 8.5, edge: 1, free: '#c3ccd6', shade: 'rgba(6, 8, 11, 0.34)' },
+  /** The circle of a nuke that the player's own Builder is about to call. */
+  called: { line: 1.4, alpha: 0.95, fill: 0.16 },
   crystal: { size: 3.2, shine: 'rgba(255, 255, 255, 0.6)' },
   ping: { from: 24, to: 5, seconds: 0.6, count: 2, gap: 0.35 },
   /**
@@ -451,6 +455,16 @@ export class Minimap {
       g.strokeStyle = `rgba(255,60,60,${0.6 + 0.4 * pulse})`;
       g.fillStyle = `rgba(255,40,40,${0.15 + 0.2 * pulse})`;
       g.lineWidth = 2 * d;
+      g.beginPath();
+      g.arc(n.x * k, n.y * k, NUKE.radius * k, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+    }
+
+    for (const n of view.called) {
+      g.strokeStyle = rgba(DANGER, S.called.alpha);
+      g.fillStyle = rgba(DANGER, S.called.fill);
+      g.lineWidth = S.called.line * d;
       g.beginPath();
       g.arc(n.x * k, n.y * k, NUKE.radius * k, 0, Math.PI * 2);
       g.fill();

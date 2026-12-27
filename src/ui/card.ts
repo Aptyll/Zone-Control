@@ -1,6 +1,7 @@
 import { BUILD, EXPERT, GARRISON, NUKE, RING_SPAWN, SIEGE, SIM_HZ, ST, STIM, STRUCT_ORDERS, STRUCT_STATS, TURRET, UNIT_STATS, UPGRADES, UT, type StructType } from '../config';
 import type { Game } from '../game';
 import type { Mode } from '../input/input';
+import { nukeIn } from '../render/warnings';
 import { cardKey } from '../settings/keys';
 import type { StructOrder, Structure } from '../sim/entities';
 import { orderKey } from './doing';
@@ -167,6 +168,7 @@ export class CommandCard {
     const w = g.world;
     const p = w.players[g.focus];
     const noElite = w.hasEliteBunker(g.focus) ? '' : 'Needs an elite bunker';
+    const [called] = g.nukesCalled();
     const purse = p.minerals + Math.max(0, ...g.selectedBuilders().map((id) => w.reserved(w.units[id])));
     const build = (type: StructType): Cell => {
       const st = STRUCT_STATS[type];
@@ -200,7 +202,7 @@ export class CommandCard {
         },
       },
       {
-        slot: 9, key: 'N', label: 'Nuke', tone: 'danger', picture: 'nuke', note: p.nukes ? 'ready' : `${Math.ceil(p.nukeArm / SIM_HZ)}s`, locked: p.nukes || p.nukeArm ? undefined : 'Upgrades', ready: p.nukes > 0, wait: this.arming(),
+        slot: 9, key: 'N', label: 'Nuke', tone: 'danger', picture: 'nuke', note: called ? `in ${nukeIn(called, w)}s` : p.nukes ? 'ready' : `${Math.ceil(p.nukeArm / SIM_HZ)}s`, locked: p.nukes || p.nukeArm ? undefined : 'Upgrades', ready: p.nukes > 0 && !called, wait: this.arming(),
         tip: `Then left-click a target. The Builder walks into range and it goes off${NUKE.warning > 0 ? ` after ${NUKE.warning} seconds` : ' at once'}. Kills all soldiers in the middle and hits <b>your own side too</b>.${p.nukes ? ` Everyone starts with one; another costs ${NUKE.cost} in the upgrades ({upgrades} {buyNuke}).` : ''}`,
         blocked: p.nukes ? '' : p.nukeArm ? w.buyNukeError(g.focus) : `No nuke. Buy one for ${NUKE.cost}: {upgrades} {buyNuke}`, ...this.aim({ kind: 'nuke' }),
       },
