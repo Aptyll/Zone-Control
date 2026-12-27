@@ -4,7 +4,10 @@ import { interfaceSize } from './list';
 const ROOM = { width: 960, height: 560 };
 
 /** The orders get small keys in a HUD that is narrower than this, in unscaled pixels, so that they leave room for the selection panel. */
-const SLIM = 1700;
+const SLIM = 1560;
+
+/** Below this scale the small words are clearly larger than the rest of the HUD, so that they can still be read, and need more room. */
+const SHRUNK = 0.95;
 
 /** Windows at least this high get the full size. The rest follows the window down to `least`, in steps, so the lines stay sharp. */
 const SMALL = { full: 900, narrow: 1200, least: 0.85, step: 0.05 };
@@ -72,6 +75,7 @@ export function applyUiScale(hud: HTMLElement, onChange: (scale: number) => void
     scale = next;
     small = slim;
     hud.classList.toggle('slim', slim);
+    hud.classList.toggle('shrunk', next < SHRUNK);
     hud.style.setProperty('--ui', String(scale));
     hud.style.setProperty('--dot', `${1 / dots}px`);
     for (const name of EDGES) hud.style.setProperty(name, `${wholeDots(parseFloat(base.getPropertyValue(name)), dots)}px`);
