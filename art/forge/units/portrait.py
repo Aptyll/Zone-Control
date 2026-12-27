@@ -22,7 +22,7 @@ OUT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 SHOTS = {
     'trooper': dict(clip='idle', t=.0, yaw=-2, bone='head', at=(.05, -.01, -.022), size=.62, az=-31, el=-7, lift=.06, fill=2.7),
     'raider': dict(clip='idle', t=.3, yaw=4, bone='head', at=(-.02, .03, -.13), size=.78, az=-38, el=-2),
-    'brute': dict(clip='idle', t=.0, yaw=0, bone='head', at=(.0, .10, -.25), size=1.42, az=-34, el=-9, head=1.9),
+    'brute': dict(clip='idle', t=.0, yaw=-3, bone='head', at=(.01, .08, -.165), size=1.05, az=-31, el=-9, head=1.9, fill=2.8),
     'sniper': dict(clip='fire', t=.6, yaw=-16, bone='head', at=(.14, -.03, -.13), size=.80, az=-40, el=0),
     'builder': dict(clip='idle', t=.0, yaw=-14, bone='head', at=(.03, -.01, -.08), size=.76, az=-34, el=-7, lift=.05, fill=1.8),
     'howitzer': dict(frame=0, at=(.21, .11, .60), size=3.6, az=-40, el=13),
@@ -32,7 +32,7 @@ CALM = {'metal': dict(col='#4b535e', rough=.40), 'white': dict(col='#474439', ro
 ARMOR = {
     'trooper': ('knight', dict(clip='idle', t=.0, yaw=-2, bone='head', at=(-.05, .0, .0), size=.94, az=-36, el=-2)),
     'raider': ('hussar', dict(clip='idle', t=.3, yaw=4, bone='head', at=(-.05, .01, -.02), size=.92, az=-38, el=-1)),
-    'brute': ('bastion', dict(clip='idle', t=.0, yaw=0, bone='head', at=(.0, .08, -.10), size=1.46, az=-34, el=-6, head=1.6)),
+    'brute': ('bastion', dict(clip='idle', t=.0, yaw=0, bone='head', at=(.0, .075, -.015), size=1.12, az=-34, el=-6, head=1.6, fill=1.3)),
     'sniper': ('lancer', dict(clip='fire', t=.6, yaw=-16, bone='head', at=(.10, -.02, -.06), size=.90, az=-40, el=1)),
     'howitzer': ('bombard', dict(frame=0, at=(.12, .01, .72), size=3.6, az=-42, el=19)),
 }
