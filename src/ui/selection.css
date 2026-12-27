@@ -21,8 +21,8 @@
   box-shadow: inset 0 -18px 22px -10px rgba(0, 0, 0, 0.6), inset 16px 0 20px -12px rgba(0, 0, 0, 0.55), inset -16px 0 20px -12px rgba(0, 0, 0, 0.55),
     inset calc(-1 * var(--thin)) calc(-1 * var(--thin)) 0 var(--lo);
 }
-/* three or more have no room for a light each, so there is one behind all of them */
-#sel-body:has(> .pick:nth-child(3)) { --tint: radial-gradient(ellipse 60% 118% at 46% 4%, #4d5863, #353d46a0 48%, #1b202500); }
+/* rows of small ones have no room for a light each, so there is one behind all of them */
+#sel-body:is(.rows, .tight) { --tint: radial-gradient(ellipse 60% 118% at 46% 4%, #4d5863, #353d46a0 48%, #1b202500); }
 /* how wide a picture is, and where the words beside it begin. The width of a place is in pixels, because Safari compares the conditions below with the wrong size without it */
 #sel-body > * { --win: calc(var(--u) - 8px); --words: calc(var(--win) + 14px); position: relative; width: calc(var(--wide) / var(--columns)); }
 /* something else was picked: its picture and its words are there at once and settle in a moment */
@@ -95,23 +95,34 @@
 /* no room beside the picture: the words stand below the face, with the health under them, and what is behind them runs out into the plate */
 @container pick (max-width: 280px) {
   .pick > .portrait { width: auto; right: 0; padding: 0; background: none; mask: none; }
+  /* everybody stands in a light of their own, which ends before the next one's begins */
+  #sel-body:not(.rows, .tight) > .pick::before {
+    content: ''; position: absolute; inset: var(--half) 0 30px; pointer-events: none; opacity: var(--lamp, 1);
+    background: radial-gradient(ellipse 47% 76% at 50% 36%, #57636f, #38414a 52%, #20262b00);
+  }
   /*
-   * Each a little in front of the next one, on whom a deep shadow falls, so every head stands for itself. Shoulders that a
-   * picture cuts off run out before its edge, and all of them are gone where the names begin.
+   * The shoulders run out into the dark before that, and all of them are gone where the names begin. (Until 2026-12-26 each
+   * stood a little in front of the next one, like in a photo of a squad. But the pictures end at the elbows, so one fading
+   * shoulder lay over another, and the two soldiers melted into one.)
    */
   .crew > .portrait {
-    --broad: clamp(132px, 128cqw, 222px);
+    --broad: clamp(132px, 122cqw, 222px);
     --air: 24px; /* nothing on both sides, because Chrome leaves the last pixels out of a mask that moves */
-    pointer-events: none; left: 50%; right: auto; width: calc(var(--broad) + 2 * var(--air)); margin-left: calc(-0.5 * var(--broad) - var(--air)); padding: 0 var(--air); filter: drop-shadow(14px 2px 12px #030507) brightness(var(--lamp, 1));
-    mask: linear-gradient(90deg, transparent var(--air), #000 calc(var(--air) + 34px), #000 calc(100% - var(--air) - 34px), transparent calc(100% - var(--air))) intersect, linear-gradient(#000 46%, #0007 60%, transparent 74%);
+    --edge: calc(var(--air) + max(0px, (var(--broad) - 100cqw) / 2)); --fade: min(34px, 24cqw);
+    pointer-events: none; left: 50%; right: auto; width: calc(var(--broad) + 2 * var(--air)); margin-left: calc(-0.5 * var(--broad) - var(--air)); padding: 0 var(--air);
+    mask: linear-gradient(90deg, transparent calc(var(--edge) + 2px), #0006 calc(var(--edge) + 0.4 * var(--fade)), #000 calc(var(--edge) + var(--fade)), #000 calc(100% - var(--edge) - var(--fade)), #0006 calc(100% - var(--edge) - 0.4 * var(--fade)), transparent calc(100% - var(--edge) - 2px)) intersect,
+      linear-gradient(#000 46%, #0007 60%, transparent 74%);
   }
   .crew > .portrait > canvas { width: 100% !important; height: auto !important; margin-top: calc((222px - var(--broad)) / 5); }
   .pick .pick-name { display: flex; justify-content: center; gap: 6px; left: 4px; right: 4px; top: auto; bottom: 16px; line-height: 26px; }
   .pick .name { font-size: 16px; font-weight: 600; }
   .post .pick-name:has(small:not(:empty)) i { display: none; }
-  #sel-body:not(.rows) > .post > .portrait { --pic: min(118px, 100cqw + 12px); --up: calc(87px - 0.96 * var(--pic)); --mast: 0.76; }
+  #sel-body:not(.rows) > .post > .portrait { --pic: min(118px, 100cqw + 12px); --up: calc(91px - 0.96 * var(--pic)); --mast: 0.76; }
   .pick .bar { display: block; left: 24px; right: 24px; top: auto; bottom: 10px; height: 3px; }
-  .pick .bar[data-level='full'], .pick > :is(.roster, .life, .sel-seats) { display: none; }
+  /* a line below each of them or below none, so that the row stays a row */
+  #sel-body:not(:has(> .pick > .bar:not([data-level='full']))) > .pick > .bar, .pick > :is(.roster, .life, .sel-seats) { display: none; }
+  #sel-body > .pick > .bar[data-level='full'] { height: 3px; margin: 0; background: var(--seam); }
+  #sel-body > .pick > .bar[data-level='full'] i { display: block; }
 }
 
 @container pick (max-width: 125px) {

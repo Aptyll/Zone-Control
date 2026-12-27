@@ -14,7 +14,7 @@
 
 #overlay .word { --late: 0.3s; top: 13cqh; transition: translate 0.45s var(--ease), scale 0.45s var(--ease); }
 #overlay .word-why { top: calc(13cqh + var(--word) + 14px); transition: translate 0.45s var(--ease); animation: fadeIn 0.5s 0.5s backwards; }
-#overlay.lost .word h1 { color: #b9c1cb; }
+#overlay.lost .word h1 { filter: brightness(0.74); }
 #overlay.lost .word::before { background: linear-gradient(90deg, transparent, var(--line-strong)); }
 #overlay.lost .word::after { background: linear-gradient(270deg, transparent, var(--line-strong)); }
 /* it makes room for the results */

@@ -16,6 +16,7 @@ import { icon } from '../ui/icons';
 import { Living } from '../ui/living';
 import { Steel } from '../ui/steel';
 import { standings } from './standings';
+import { cutWord } from './cut';
 import { WORD_HTML } from './word';
 
 const SECONDS = {
@@ -207,7 +208,8 @@ export class EndScreen {
     this.phase = phase;
     this.seconds = 0;
     this.el.className = `screen end-${phase}${won ? '' : ' lost'}`;
-    this.el.querySelector('h1')!.textContent = title;
+    const word = this.el.querySelector('h1')!;
+    if (word.textContent !== title) cutWord(word, title);
     this.el.querySelector('.word-why')!.innerHTML = why;
   }
 
