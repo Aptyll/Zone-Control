@@ -34,6 +34,9 @@ function brief(loss: Loss): Loss {
   expect(now.length, now).toBeLessThanOrEqual(loss.goal ? 46 : 56);
   expect(why.length, why).toBeLessThanOrEqual(loss.goal ? 54 : 66);
   expect(now).not.toMatch(/lost|killed|beat /);
+  // whoever does what it asks for is rid of it, so its name is the one the tips know that by
+  const [asks] = loss.text.split('</strong>');
+  for (const [words, does] of [['{attack}', 'attack'], ['to help: hold', 'signal'], ['{up-weapons}', 'upgrade'], ['{elite}', 'elite'], ['Build a Turret:', 'turret']]) if (asks.includes(words)) expect(loss.follow).toBe(does);
   return loss;
 }
 

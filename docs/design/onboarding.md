@@ -39,10 +39,10 @@ Built in `src/menu/` ([menus.md](menus.md)).
 
 | Tip | Appears when | Closes when |
 | --- | --- | --- |
-| What happened (`loss`) | A fight was clearly lost; see below | After 14 s, or as soon as there is what it says to wait for |
+| What happened (`loss`) | A fight was clearly lost; see below | After 14 s, or as soon as there is what it says to wait for, or the player does what it says |
 | What that said to wait for is there (`now`) | Within two game minutes after such a report: the army is full and stands around, or there are enough minerals | The player attacks, or the minerals are spent |
 | Under attack | The player's base is hit | The player attacks |
-| Shooting only the bunker (`focus`) | The army was ordered onto a bunker itself | After 14 s |
+| Shooting only the bunker (`focus`) | The army was ordered onto a bunker itself | The player attacks something else |
 | Select the army, then attack | Match start (not after the tutorial) | Done |
 | Upgrade | Enough minerals for the first level | An upgrade is bought |
 | Where the enemies are (`goal`) | 0:06; their corners flash on the minimap | After 14 s |
@@ -50,14 +50,16 @@ Built in `src/menu/` ([menus.md](menus.md)).
 | Go and get the nearest enemy bunker (`first`) | Only on Easy: full army in the first 8 game minutes, not at an enemy bunker yet | A bunker fell |
 | Fight around the middle first (`plan`) | Not on Easy: from 70 game seconds, with one bunker | After 16 s |
 | Your one nuke | A big enemy crowd is in sight, away from the player's own army | A nuke lands |
-| Army full (`full`) | Supply is at the cap, and most of the soldiers stand around | The player attacks |
+| Army full (`full`) | Supply is at the cap, and most of the soldiers stand around. It says that no new ones come until then | The player attacks |
+| An enemy builds a bunker (`site`) | The player sees it, it is less than half finished, and the army is big enough. It flashes on the minimap | The player attacks |
 | Your partner | Team mode, 0:25 | After 14 s |
 | Call your partner (`signal`) | The team has seen an enemy bunker and the army is big enough | A signal is given |
 | Crystal | One is in sight; it flashes on the minimap | One is collected |
 | New soldiers are not in your group (`again`) | 12 or more were left out of the selection | The army is selected again |
 | Rally | 1:40 (not after the tutorial) | A rally point is set |
 | Soldiers inside the bunker (`inside`) | An attack on the player's base is over, soldiers stand at a bunker, and nobody is in it | Soldiers were sent in |
-| Second bunker / save up for one / elite | Affordable / after three upgrade levels / two bunkers and enough minerals | Done |
+| Second bunker / save up for one / elite | Affordable / as soon as there are 400 minerals (`saveFrom`), or after three upgrade levels / two bunkers and enough minerals | Done |
+| Lead only some soldiers (`some`) | 2:30, once the player has attacked and has a big enough army | A frame was dragged around soldiers |
 | Keep upgrading (`levels`) | Two bunkers or more, fewer than 10 upgrade levels for each of them, and enough minerals | It has that many |
 | Supply Cache (`cache`) | The army is full, there are two bunkers and enough minerals, but no Supply Cache | One is started |
 | First Howitzer (`howitzer`) | An elite bunker, enough minerals, and no Howitzer | One is started |
@@ -70,6 +72,8 @@ Built in `src/menu/` ([menus.md](menus.md)).
 **It never asks for what the player cannot do right now.** Keys are only named for what there are minerals for (`affords`, `buy`). Otherwise it says how much to save: "Save 225 minerals for a Turret". A critic had seen "press 3, B" above a purse with 80 minerals.
 
 **In a battle only what helps there comes up.** While at least ten of the player's soldiers fight others (`TIPS.battle`), nobody has eyes for "Make a bunker elite". So then only these come: the base is attacked, they shoot only the bunker, a crowd worth a nuke, the first steps, and reports on a lost fight that help right away, like soldiers that walk without shooting (`RIGHT_NOW` in coach.ts). The rest waits for the end of the battle, a report for 20 seconds at most. A calm one that is up when a battle begins goes as soon as it was read. **[Measured]** two matches of computer players, eleven minutes each, a third of that battles: 7 of 34 tips began in the middle of one, now 4 of 35, and those were the nuke three times and soldiers that walked. A fresh critic had seen tips about bunkers and elites across a fight.
+
+**Three have their moment** (`timely`): keep the minerals for a second bunker, build it, and an enemy's building site. They go before the other calm tips and do not wait for the 40 seconds of quiet after the last one. Most players get the first big money at once, 500 from the first enemy bunker that falls, and somebody who does not know what else it is good for spends it within seconds. The League player of the [sixth round](#what-the-first-playtests-found) had 570 minerals at 2:37 and bought small upgrades. "Save 1000 minerals for a second bunker" came at 3:52, and they noted that they would have saved if they had read it with the 570. **[Measured]** 2026-12-27, two matches of the scripted beginner on Easy (seeds 21 and 22) with the tips beside it: the tip now comes in the same second as the money. Before, it came 27 seconds later in one match and never in the other. The advice costs nothing: with one level of four upgrades and then the bunker, the script had its second bunker at 5.8 game minutes instead of 8.1 with four levels of each, and won after 21.0 instead of 21.3 (8 matches each).
 
 **The line explains the heading**, so it says why that helps: "Build your next bunker closer to the middle. Tiles there make Brutes: 10 match 13 Troopers." Until 2026-12-27 it said "10 of Crimson's Brutes match 14 Troopers", and nobody could see what that had to do with the middle.
 
@@ -269,6 +273,11 @@ Open: the partner does most of the killing, a bunker at 4% was repaired in a min
 | --- | --- |
 | Their own nuke "did nothing" for ten seconds, and then hit their own side | [Its circle stays on the ground](../visuals/hud.md#a-nuke-that-was-ordered) and counts down |
 | Enemy nukes took 25 to 39 soldiers at a time, "Keep your army moving" felt unfair | It says that this enemy has none left, and the tutorial says that everyone starts with one |
+| The first 500 minerals went into small upgrades. The tip to save for a second bunker came 75 seconds later | It comes [at that moment](#in-match-help), and so does the one that says how to build it |
+| "They shoot only the bunker now" stayed after they had done what it says: "Did I do it wrong?" | A tip and a report go as soon as the player does what they say. A report comes back when the same happens again |
+| Both saw 50/50 turn yellow and did not know what that means | "Your army is full, so no new soldiers come" |
+| Crystals were left lying, because nobody wanted to send the whole army | The tip says how to send one soldier, and another one how to lead only some |
+| Enemy bunkers grew from 4 to 12 while they fought at one place | An enemy's building site is pointed out while it is weak |
 
 **Soldiers inside a bunker** were never mentioned before 2026-12-25, although the first four places are free. **[Measured]** by the match pacing thread in small scenes, 60 attackers against 30 defenders at a bunker: 39 attackers are left with nobody inside, 32 with two inside (as many as with 38 defenders outside) and 27 with four inside (as many as with 42). So one inside is worth about three or four outside. The tip `inside` says so in the quiet after an attack, because during one there is no time to read it. Not tested with players yet.
 

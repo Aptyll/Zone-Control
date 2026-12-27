@@ -31,6 +31,8 @@ export interface TipCtx {
   just(name: string): boolean;
   /** Why the last fight was lost, or null. */
   readonly loss: Loss | null;
+  /** The report on it that is up right now. */
+  readonly told?: Loss | null;
   /** What the player was told to wait for after a lost fight. */
   readonly goal?: Goal | null;
   /** Armies lost in a row without an enemy bunker falling. */
@@ -58,6 +60,8 @@ export interface TipDef {
   basic?: boolean;
   /** Takes the place of a calmer tip. */
   urgent?: boolean;
+  /** Its moment is now: it goes before the other calm ones and does not wait for the long pause. */
+  timely?: (c: TipCtx) => boolean;
   /** It helps in the middle of a battle. All others wait for its end, because then nobody has eyes for them. */
   battle?: (c: TipCtx) => boolean;
   /** Something went wrong: the block of its picture is red. */
@@ -99,6 +103,12 @@ const SECOND: Need = { of: 'minerals', need: STRUCT_STATS[ST.Bunker].cost };
 const BUNKER = number(SECOND.need);
 /** A bunker that flashes on the minimap. */
 const lit = (of: Structure) => ({ x: of.x, y: of.y, color: TEAM_HUD[of.owner], of });
+/** An enemy bunker that is being built, while that is still early enough to stop it, and that the player's army is not at yet. They have seen it, or see it `now`. */
+const site = (c: TipCtx, now = false) => c.w.structures.find((s) => {
+  if (!s.alive || s.built || s.type !== ST.Bunker || s.progress >= TIPS.siteUntil || c.w.allied(s.owner, c.me)) return false;
+  const seen = c.w.structVisibilityFor(c.me, s);
+  return (now ? seen === 1 : seen > 0) && !isAt(c, c.me, s);
+});
 const owns = (c: TipCtx, type: StructType) => c.w.structures.some((s) => s.alive && s.owner === c.me && s.type === type);
 
 /** A visible knot of enemy soldiers that a nuke would hit, away from the player's own side. */
@@ -147,7 +157,7 @@ const crystal = (c: TipCtx) => c.w.crystals.find((k) => c.w.fog.isVisible(c.me, 
 export const TIP_LIST: TipDef[] = [
   {
     id: 'loss', about: (c) => c.loss?.by ?? { show: 'trooper' }, urgent: true, battle: (c) => !!c.loss?.now, trouble: (c) => !c.loss?.fair, repeats: true, seconds: 14,
-    ready: (c) => c.loss !== null, still: (c) => !c.goal || have(c, c.goal) < c.goal.need, done: () => false, needs: (c) => c.goal, text: (c) => c.loss?.text ?? '',
+    ready: (c) => c.loss !== null, still: (c) => !c.goal || have(c, c.goal) < c.goal.need, done: (c) => !!c.told?.follow && c.just(c.told.follow), needs: (c) => c.goal, text: (c) => c.loss?.text ?? '',
   },
   {
     // what that one told the player to wait for is there
@@ -164,7 +174,7 @@ export const TIP_LIST: TipDef[] = [
   },
   {
     id: 'focus', about: { sign: 'attack' }, urgent: true, battle: () => true, seconds: 14,
-    ready: (c) => c.just('focus'), done: () => false,
+    ready: (c) => c.just('focus'), done: (c) => c.just('attack'),
     text: () => 'They shoot <b>only the bunker</b> now. Press {army} {attack} and {LMB} click the <b>ground beside it</b> to fight its soldiers first.',
   },
   {
@@ -206,15 +216,21 @@ export const TIP_LIST: TipDef[] = [
     text: () => '<b>Nuke</b> the crowd flashing on the minimap: press {builder} {nuke} and {LMB} click it. Your Builder has to walk close.',
   },
   {
-    id: 'first', about: { show: 'bunker', foe: true }, seconds: 30,
+    id: 'first', about: { show: 'bunker', foe: true }, seconds: 30, glow: '.res:has(#supply)',
     ready: (c) => !!c.host.easy && c.w.time < AI.easy.early.until && full(c) && !attacking(c), still: (c) => !attacking(c) && army(c) >= c.w.players[c.me].supplyCap * TIPS.gatherBelow, done: (c) => c.did('bunkerFell'),
     pings: (c) => { const b = nearestBunker(c); return b ? [lit(b)] : []; },
-    text: () => 'Get the <b>enemy bunker</b> flashing on the minimap: press {army} {attack}, {LMB} click beside it, and stay until it falls.',
+    text: () => 'Your army is <b>full</b>: press {army} {attack}, {LMB} click beside the <b>bunker</b> flashing on the minimap, and stay until it falls.',
   },
   {
     id: 'full', about: { show: 'trooper' }, seconds: 25,
     ready: (c) => full(c) && idle(c), still: (c) => nearlyFull(c) && idle(c), done: (c) => c.just('attack'), pings: goals, glow: '.res:has(#supply)',
-    text: (c) => `Your army is <b>full</b>: press {army} {attack} and {LMB} click ${goal(c)} the minimap. Lost soldiers come back for free.`,
+    text: (c) => `Your army is <b>full</b>, so no new soldiers come. Press {army} {attack} and {LMB} click ${goal(c)} the minimap.`,
+  },
+  {
+    id: 'site', about: { show: 'bunker', foe: true }, seconds: 20, timely: () => true,
+    ready: (c) => !!site(c, true) && army(c) >= c.w.players[c.me].supplyCap * TIPS.gatherBelow, still: (c) => !!site(c), done: (c) => c.just('attack'),
+    pings: (c) => { const s = site(c); return s ? [lit(s)] : []; },
+    text: () => 'An enemy builds a <b>new bunker</b>: it flashes on the minimap. Press {army} {attack} and {LMB} click it while it is weak.',
   },
   {
     id: 'partner', about: 'partner', seconds: 14,
@@ -239,7 +255,7 @@ export const TIP_LIST: TipDef[] = [
     id: 'crystal', about: { sign: 'minerals' }, seconds: 25,
     ready: (c) => !!crystal(c), still: (c) => !!crystal(c), done: (c) => c.did('crystal'),
     pings: (c) => { const k = crystal(c); return k ? [{ x: k.x, y: k.y, color: CRYSTALS[k.kind].color }] : []; },
-    text: (c) => { const k = crystal(c); return `A <b>crystal</b> flashes on the minimap. Walk a soldier over it for <b>${k ? CRYSTALS[k.kind].value : CRYSTALS[0].value} minerals</b>.`; },
+    text: (c) => { const k = crystal(c); return `A <b>crystal</b> flashes on the minimap: {LMB} click one soldier, then {RMB} right-click the crystal for <b>${k ? CRYSTALS[k.kind].value : CRYSTALS[0].value} minerals</b>.`; },
   },
   {
     id: 'again', about: { show: 'trooper' }, seconds: 14,
@@ -258,15 +274,21 @@ export const TIP_LIST: TipDef[] = [
     text: (c) => `Press {army}, then {RMB} right-click <b>your bunker</b>: ${c.w.garrisonCapacity(c.me)} soldiers go inside and shoot out, safe while it stands.`,
   },
   {
-    id: 'bunker', about: { show: 'bunker' }, seconds: 45,
+    id: 'bunker', about: { show: 'bunker' }, seconds: 45, timely: () => true,
     ready: (c) => minerals(c) >= STRUCT_STATS[ST.Bunker].cost && c.w.players[c.me].bunkerCount < 2, still: (c) => minerals(c) >= STRUCT_STATS[ST.Bunker].cost, done: (c) => c.did('bunker'),
     text: () => 'Press {builder} {build0} and {LMB} click a tile for a <b>second bunker</b>. The sign on the tile shows its soldiers.',
   },
   {
-    id: 'save', about: { sign: 'minerals' }, seconds: 14,
-    ready: (c) => c.w.players[c.me].bunkerCount < 2 && (soldierLevels(c) >= TIPS.saveAfterLevels || (c.w.time >= TIPS.saveAt && soldierLevels(c) > 0)), done: (c) => c.did('bunker') || minerals(c) >= SECOND.need, glow: '.res:has(#minerals)',
-    needs: () => SECOND,
+    // half of it at once, from a first bunker that fell, is gone within seconds for somebody who does not know what else it is good for
+    id: 'save', about: { sign: 'minerals' }, seconds: 20, timely: (c) => minerals(c) >= TIPS.saveFrom, glow: '.res:has(#minerals)',
+    ready: (c) => c.w.players[c.me].bunkerCount < 2 && (minerals(c) >= TIPS.saveFrom || soldierLevels(c) >= TIPS.saveAfterLevels || (c.w.time >= TIPS.saveAt && soldierLevels(c) > 0)),
+    done: (c) => c.did('bunker') || minerals(c) >= SECOND.need, needs: () => SECOND,
     text: () => `Save <b>${BUNKER} minerals</b> for a second bunker: soldiers come twice as fast, and you have a second life.`,
+  },
+  {
+    id: 'some', about: { show: 'trooper' }, seconds: 20,
+    ready: (c) => c.w.time >= TIPS.someAt && c.did('attack') && army(c) >= c.w.players[c.me].supplyCap * TIPS.gatherBelow, done: (c) => c.did('box'),
+    text: () => 'To lead only <b>some</b> of your soldiers, drag a frame around them with {LMB}.',
   },
   {
     id: 'levels', about: { sign: 'upgrade' }, seconds: 30,
@@ -368,6 +390,7 @@ export class TipEngine {
   private learned: Set<string>;
   private fights: FightWatch;
   private loss: Loss | null = null;
+  private told: Loss | null = null;
   /** When that fight was over. */
   private lostAt = 0;
   private goal: Goal | null = null;
@@ -393,6 +416,7 @@ export class TipEngine {
     else if (ev.t === 'nukeBlast' && ev.owner === me) this.onAction('nuke');
     else if (ev.t === 'underAttack' && ev.owner === me) this.onAction('attacked');
     else if (ev.t === 'structOrder' && ev.owner === me && ev.order === 'elite') this.onAction('elite');
+    else if (ev.t === 'built' && ev.owner === me && ev.type === ST.Turret) this.onAction('turret');
     else if (ev.t === 'structDeath' && ev.type === ST.Bunker && ev.killer >= 0 && w.allied(ev.killer, me) && !w.allied(ev.owner, me)) this.onAction('bunkerFell');
     else if (ev.t === 'gift' && ev.to === me) this.onAction('gift');
     else if (ev.t === 'death' && ev.owner === me && ev.type !== UT.Builder) this.onAction('loss1');
@@ -428,7 +452,8 @@ export class TipEngine {
     c = this.ctx(w); // one that just ended took its goal along
     const battle = inBattle(c);
     const calm = (d: TipDef) => !battle || d.battle?.(c) || (d.id === 'loss' && this.clock >= this.lostAt + TIPS.report);
-    const next = this.list.find((d) => (this.current ? d.urgent : this.clock >= this.ended + this.room(d)) && this.fits(d, c) && calm(d));
+    const may = (d: TipDef) => (this.current ? !!d.urgent : this.clock >= this.ended + this.room(d, c)) && this.fits(d, c) && calm(d);
+    const next = this.list.find((d) => (d.urgent || d.timely?.(c)) && may(d)) ?? this.list.find(may);
     if (!next) return;
     if (this.current) {
       const { def, read } = this.current;
@@ -440,6 +465,8 @@ export class TipEngine {
     this.shown = 0;
     this.followed = false;
     this.used.add(next.id);
+    this.told = next.id === 'loss' ? c.loss : null;
+    if (next.id === 'now' && c.goal?.of === 'minerals' && c.goal.tip) this.again.set(c.goal.tip, this.clock + TIPS.again); // it says the same
     if (next.id === 'loss') {
       const { goal } = c.loss!;
       this.goal = goal && have(c, goal) < goal.need ? goal : null;
@@ -476,9 +503,9 @@ export class TipEngine {
   }
 
   /** Real seconds without a tip before this one. */
-  private room(d: TipDef): number {
+  private room(d: TipDef, c: TipCtx): number {
     if (d.urgent) return 0;
-    return this.soon || d.basic || d.id === this.aside ? TIPS.gap : TIPS.pause;
+    return this.soon || d.basic || d.id === this.aside || d.timely?.(c) ? TIPS.gap : TIPS.pause;
   }
 
   private end(soon: boolean): void {
@@ -496,8 +523,8 @@ export class TipEngine {
 
   private finish(why: 'done' | 'closed' | 'read'): void {
     const { def, id } = this.current!;
-    // one that only informs is learned once it was read
-    const learned = why !== 'read' || (!def.repeats && def.seconds <= 14);
+    // one that only informs is learned once it was read. The same mistake can happen again, so a report on it is only learned by somebody who closes it
+    const learned = def.repeats ? why === 'closed' : why !== 'read' || def.seconds <= 14;
     const second = this.again.has(def.id);
     if (learned) markRead(id, TIPS.reads);
     else if (!second) markRead(id); // once per match
@@ -518,7 +545,7 @@ export class TipEngine {
   }
 
   private ctx(w: World): TipCtx {
-    return { w, me: this.host.human, host: this.host, did: (n) => this.acted.has(n), just: (n) => this.fresh.has(n), loss: this.loss, goal: this.goal, losses: this.fights.setbacks };
+    return { w, me: this.host.human, host: this.host, did: (n) => this.acted.has(n), just: (n) => this.fresh.has(n), loss: this.loss, told: this.told, goal: this.goal, losses: this.fights.setbacks };
   }
 }
 

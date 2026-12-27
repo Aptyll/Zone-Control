@@ -976,6 +976,7 @@ export class Game {
     if (!units.length && !structs.length) return;
     if (!add) this.clearSelection();
     this.select(units, structs);
+    if (units.length) this.action('box');
   }
 
   /**

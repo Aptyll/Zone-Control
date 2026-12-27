@@ -917,6 +917,10 @@ export const TIPS = {
   /** Suggest saving for a bunker after this many upgrade levels, or later anyway. */
   saveAfterLevels: 3,
   saveAt: 240,
+  /** ...and at once with this many minerals and one bunker, before they are gone again: most first get so many from an enemy bunker that fell. */
+  saveFrom: 400,
+  someAt: 150, // how to lead only some of the soldiers
+  siteUntil: 0.5, // points at an enemy bunker that is being built until it is this far: it has little health before that
   levelsPerBunker: 10, // from the second bunker on, says to go on upgrading below this many levels for each of them
   /** Advise to wait for more soldiers while the army is smaller than this share of the supply limit. */
   gatherBelow: 0.6,
