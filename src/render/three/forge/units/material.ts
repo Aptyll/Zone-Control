@@ -71,6 +71,9 @@ export interface UnitMaterial {
   tint: IUniform<number>;
 }
 
+/** How far a pane that shows the horizon turns a ray, in radians: twice as far as it hangs over. */
+const HANG = (F.glass.hang * Math.PI) / 90;
+
 /** Height and side offset of the barrel in the bind pose: the middle of the weapon's front third. */
 function gunAxis(asset: UnitAsset, lod: number): Vector2 {
   const g = asset.lods[lod];
@@ -132,7 +135,14 @@ export function unitMaterial(type: number, asset: UnitAsset, lod: number, ownSte
         uniform float uQuiet;
         uniform float uOwnSteel;
         ${CALM}
-        ${DRESS_SOLDIER}`)
+        ${DRESS_SOLDIER}
+        /** What glass that looks this way shows of the hall: a dark floor, a sharp horizon and a dark ceiling. */
+        vec3 mirrored(vec3 way) {
+          vec3 seen = reflect(isOrthographic ? vec3(0.0, 0.0, -1.0) : -normalize(vViewPosition), way);
+          vec3 sky = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+          float up = dot(seen, sky) + dot(vec2(length(sky.xy), sky.z), vec2(${Math.sin(HANG).toFixed(4)}, ${Math.cos(HANG).toFixed(4)}));
+          return vec3(${F.glass.light.join(', ')}) * (${F.glass.dim.toFixed(3)} + smoothstep(-${F.glass.soft.toFixed(3)}, 0.0, up) * exp(-${F.glass.fade.toFixed(1)} * max(up, 0.0)));
+        }`)
       .replace('#include <map_fragment>', /* glsl */ `
         vec3 uM = texture2D(uMask, vMapUv).rgb;
         vec3 uN = texture2D(uPacked, vMapUv).rgb;
@@ -148,6 +158,11 @@ export function unitMaterial(type: number, asset: UnitAsset, lod: number, ownSte
         coat.bare = calmed(coat.bare, steel, team * (1.0 - uM.r), up * ${F.calm.cover.toFixed(3)}, uQuiet);
         vec3 bindX = dFdx(vBind), bindY = dFdy(vBind);
         if (vSkin > 0.5) dress(coat, paint, team, up, 0.0, bindX, bindY);
+        float glass = 1.0 - smoothstep(${F.glass.under.map((n) => n.toFixed(3)).join(', ')}, uM.g);
+        coat.bare = mix(coat.bare, vec3(${F.glass.color.join(', ')}), glass);
+        coat.paint *= 1.0 - glass;
+        coat.rough = mix(coat.rough, ${F.glass.rough.toFixed(3)}, glass);
+        coat.metal *= 1.0 - glass;
         diffuseColor.rgb = coat.bare + paint * team * coat.shade * coat.paint;
         // zoomed out, metal takes the team color too, in a pattern of light and dark that differs per unit type
         vec3 small = mix(tint * mix(uFarLook.y, uFarLook.x, uM.r), vec3(0.85, 0.88, 0.92) * uFarLook.z, vGun);
@@ -158,7 +173,8 @@ export function unitMaterial(type: number, asset: UnitAsset, lod: number, ownSte
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp(coat.rough + ${F.calm.rough.toFixed(3)} * uQuiet, 0.16, 1.0);\nroughnessFactor = mix(roughnessFactor, 0.95, dead);`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = coat.metal * (1.0 - dead);')
       .replace('#include <normal_fragment_maps>', `normal = bumpNormal(normal, -vViewPosition, vMapUv, (uN.xy * 2.0 - 1.0) * mix(1.0, ${F.calm.relief.toFixed(3)}, uQuiet));\nif (coat.tilt != vec2(0.0)) normal = bumpNormal(normal, -vViewPosition, coat.at, coat.tilt);`)
-      .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += (diffuseColor.rgb * ${F.hit.paint.toFixed(3)} + ${F.hit.white.toFixed(3)}) * max(vFlash, 0.0) + diffuseColor.rgb * mix(uFarLift.y, uFarLift.x, uM.r) * uFar;`)
+      .replace('#include <emissivemap_fragment>', `if (glass > 0.01) totalEmissiveRadiance += mirrored(nonPerturbedNormal) * mix(vec3(1.0), team, ${F.glass.tint.toFixed(3)}) * glass * (1.0 - uQuiet) * (1.0 - dead) * vTeam.a;
+        totalEmissiveRadiance += (diffuseColor.rgb * ${F.hit.paint.toFixed(3)} + ${F.hit.white.toFixed(3)}) * max(vFlash, 0.0) + diffuseColor.rgb * mix(uFarLift.y, uFarLift.x, uM.r) * uFar;`)
       .replace('#include <aomap_fragment>', /* glsl */ `
         float crease = mix(uN.b, 1.0, dead);
         reflectedLight.indirectDiffuse *= crease;

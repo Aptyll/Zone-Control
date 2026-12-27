@@ -47,26 +47,23 @@ def model(B):
     B.lathe('head', [(-.08, .10), (.05, .12)], 'dark', n=10)
     B.lathe('head', [(-.02, .20), (.04, .235), (.12, .215), (.19, .15), (.225, .06)], 'paint', n=16, bevel=.004)
     B.lathe('head', [(.0, .262), (.03, .262)], 'metal', n=16)
-    if B.fine == 1:
-        B.chunk('head', [(-.075, .10, .20, .03), (.03, .12, .28, .04), (.10, .06, .24, .03)], 'dark', at=(.165, 0, 0), bevel=.012)
-        B.box('head', (.02, .21, .05), 'glow', at=(.226, 0, .015), bevel=.006)
-    else:  # from close by and below: the visor hangs under the brim, a breather under that, and three ribs run over the hard hat
-        B.chunk('head', [(-.15, .09, .15, .03), (-.05, .12, .25, .04), (.03, .12, .28, .04)], 'dark', at=(.095, 0, 0), bevel=.012)
-        B.facets('head', .226, (-52, -18, 18, 52), .004, -.088, at=(.012, 0, 0), sy=.92, lean=.040, rise=.024)
-        B.chunk('head', [(-.040, .070, .13, .02), (-.012, .095, .19, .03), (.026, .090, .195, .03)], 'steel', at=(.150, 0, -.126), bevel=.008)
-        for k in range(2):
-            B.box('head', (.016, .090, .010), 'dark', at=(.194, 0, -.114 - k * .021), bevel=.002)
-        for s in (1, -1):  # and cups over the ears, as on any loud building site
-            B.lathe('head', [(.0, .070), (.030, .070), (.044, .058)], 'metal', axis='y', at=(.0, .175, -.064), side=s, n=18, bevel=.004)
-            B.lathe('head', [(.040, .046), (.052, .040)], 'dark', axis='y', at=(.0, .175, -.064), side=s, n=18, bevel=.003)
-        for y in (-.085, 0, .085):
-            r = math.sqrt(.235 ** 2 - y ** 2)
-            hoop = [(r * math.cos(a), .04 + (r - .045 + abs(y) * .1) * math.sin(a)) for a in (math.pi * k / 12 for k in range(13))]
-            B.prism('head', [(x * 1.03, z + .012 * math.sin(math.pi * i / 12)) for i, (x, z) in enumerate(hoop)] + [(x * .9, z - .02) for x, z in reversed(hoop)], .030, 'metal', plane='xz', at=(0, y, 0), bevel=.007)
-        for s in (1, -1):
-            B.plate('head', (42, 138), (.050, .140), 'paint', side=s, cut=.16)
-            B.studs('head', [(s * 48, .066), (s * 132, .066)])
-        B.sticker('head', 58, .098, [(0, 0, .010, .036, 0), (0, 0, .036, .010, 0)], side=-1)
+    # the visor hangs under the brim, and a breather under that
+    B.chunk('head', [(-.15, .09, .15, .03), (-.05, .12, .25, .04), (.03, .12, .28, .04)], 'dark', at=(.095, 0, 0), bevel=.012)
+    B.facets('head', .226, (-52, -18, 18, 52), .004, -.088, at=(.012, 0, 0), sy=.92, lean=.040, rise=.024)
+    B.chunk('head', [(-.040, .070, .13, .02), (-.012, .095, .19, .03), (.026, .090, .195, .03)], 'steel', at=(.150, 0, -.126), bevel=.008)
+    for k in range(2):
+        B.box('head', (.016, .090, .010), 'dark', at=(.194, 0, -.114 - k * .021), bevel=B.parts(.002, 0), detail=1)
+    for s in (1, -1):  # and cups over the ears, as on any loud building site
+        B.lathe('head', [(.0, .070), (.030, .070), (.044, .058)], 'metal', axis='y', at=(.0, .175, -.064), side=s, n=B.parts(18, 12), bevel=B.parts(.004, 0))
+        B.lathe('head', [(.040, .046), (.052, .040)], 'dark', axis='y', at=(.0, .175, -.064), side=s, n=B.parts(18, 12), bevel=B.parts(.003, 0), detail=1)
+    for y in (-.085, 0, .085) if B.fine > 1 else ():  # three ribs run over the hard hat. In the game it stays plain: from above they make it a striped ball
+        r = math.sqrt(.235 ** 2 - y ** 2)
+        hoop = [(r * math.cos(a), .04 + (r - .045 + abs(y) * .1) * math.sin(a)) for a in (math.pi * k / 12 for k in range(13))]
+        B.prism('head', [(x * 1.03, z + .012 * math.sin(math.pi * i / 12)) for i, (x, z) in enumerate(hoop)] + [(x * .9, z - .02) for x, z in reversed(hoop)], .030, 'metal', plane='xz', at=(0, y, 0), bevel=.007)
+    for s in (1, -1):
+        B.plate('head', (42, 138), (.050, .140), 'paint', side=s, cut=.16)
+        B.studs('head', [(s * 48, .066), (s * 132, .066)])
+    B.sticker('head', 58, .098, [(0, 0, .010, .036, 0), (0, 0, .036, .010, 0)], side=-1)
     B.lathe('head', [(0, .035), (.05, .035), (.06, .02)], 'glow', at=(-.02, 0, .22), n=10)
 
     # ---- shoulders: matching round caps

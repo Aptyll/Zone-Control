@@ -150,6 +150,14 @@ class Builder:
             q.append(p[i] + m * (2 * t / m.length_squared))
         return all((q[(i + 1) % n] - q[i]).dot(p[(i + 1) % n] - p[i]) > 0 for i in range(n))
 
+    def fit(self, bone, up=0.0, grow=1.0):
+        """Lifts and enlarges everything that a bone has so far, without touching the bone."""
+        self.bm[bone].transform(Matrix.Translation((0, 0, up)) @ Matrix.Scale(grow, 4))
+
+    def parts(self, close, near, far=0):
+        """Into how many parts something curved is divided: in a picture from close up, in the game, and in the game from afar."""
+        return close if self.fine > 1 else far if self.lod else near
+
     # -- shapes ---------------------------------------------------------------
     def loft(self, bone, rings, mat, at=(0, 0, 0), r=(0, 0, 0), bevel=0.012, side=1, seg=2, detail=0, around=True, along=True):
         """Skins a list of equal-length point rings and caps both ends. A fine model gets rounder around the rings and along them."""
@@ -251,14 +259,13 @@ class Builder:
         self._commit(bone, tmp, mat, trs(at, r), bevel, 2, side)
 
     def visor(self, bone, rad, half, top, low, at=(0, 0, 0), sy=1.0, bulge=.012, lean=0.0, nose=0.0, ends=0.3, rim=.012, beak=0.0, frame='metal'):
-        """The face of a soldier in a picture from close up: a pane of mirror glass in a frame, curved around the face and,
+        """The face of a soldier: a pane of mirror glass in a frame, curved around the face and,
         by `bulge`, from top to bottom, so that it shows the hall upside and down. It reaches `half` degrees to both sides at
         the radius `rad`, from `low` to `top`. Its lower edge is set back by `lean` and lifted by `nose` in the middle, and
         toward the sides it gets lower by the share `ends`. `beak` draws it out to a point in front."""
-        rows = 4 * self.fine
-        for mat, more, out in ((frame, rim, -.004), ('glow', 0, 0)):
+        rows, n = self.parts(4 * self.fine, 2, 1), self.parts(14 * self.fine, 10, 4)
+        for mat, more, out in ((frame, rim, -.004), ('glow', 0, 0))[self.lod:]:  # from afar without the frame
             rings = []
-            n = 14 * self.fine
             wide = half + math.degrees(more / rad)
             for i in range(n + 1):
                 a = -wide + 2 * wide * i / n
@@ -274,13 +281,13 @@ class Builder:
                     front.append((r * c * point, r * s, hi + (lo - hi) * t))
                 deep = rad - lean - .05
                 rings.append(front + [(deep * c * point, deep * s, lo), (deep * c * point, deep * s, hi)])
-            self.loft(bone, rings, mat, at=at, bevel=0 if mat == 'glow' else .003, around=False, along=False)
+            self.loft(bone, rings, mat, at=at, bevel=0 if mat == 'glow' else self.parts(.003, 0), around=False, along=False)
 
     def facets(self, bone, rad, cuts, top, low, at=(0, 0, 0), sy=1.0, bulge=.016, lean=.04, rise=0.0, rim=.010, frame='dark'):
         """A visor like `visor`, but cut out of flat panes that meet at the angles `cuts`. The horizon in it is a straight line that
         breaks where they meet, so from far away it is still a visor and not a mouth or a brow. Its lower edge comes up by `rise`
         toward the ends. It leans in by `lean`, or the horizon would lie in the middle of it and most of it would be bright."""
-        rows, wide, flat = 4 * self.fine, max(cuts), min(abs(a) for a in cuts)
+        rows, wide, flat = self.parts(4 * self.fine, 2, 1), max(cuts), min(abs(a) for a in cuts)
 
         def ring(a, more, out):
             hi, lo = top + more, low - more + rise * max(0, (abs(a) - flat) / (wide - flat))
@@ -293,15 +300,19 @@ class Builder:
             deep = rad - lean - .05
             return front + [(deep * c, deep * s, lo), (deep * c, deep * s, hi)]
         more = math.degrees(rim / rad)
-        self.loft(bone, [ring(a + (more if a == wide else -more if a == -wide else 0), rim, -.005) for a in cuts], frame, at=at, bevel=.003, around=False, along=False)
+        if self.lod:  # from afar: fewer panes, and no frame
+            cuts = [*cuts[:2], *cuts[-2:]]
+        else:
+            self.loft(bone, [ring(a + (more if a == wide else -more if a == -wide else 0), rim, -.005) for a in cuts], frame, at=at, bevel=self.parts(.003, 0), around=False, along=False)
         for a, b in zip(cuts, cuts[1:]):  # each pane for itself, so that none of them is rounded into the next
             self.loft(bone, [ring(a, 0, 0), ring(b, 0, 0)], 'glow', at=at, bevel=0, around=False, along=False)
 
     def lens(self, bone, rad, at, axis='x', side=1, frame='metal'):
-        """A round lens in a picture from close up: domed mirror glass in a ring."""
-        dome = [(rad * .5 * math.sin(a), rad * math.cos(a)) for a in (math.pi / 2 * k / 9 for k in range(9))]
-        self.lathe(bone, dome, 'glow', axis=axis, n=20, at=at, side=side)
-        self.lathe(bone, [(-.02, rad * 1.24), (.006, rad * 1.24), (.010, rad * 1.16), (.010, rad * 1.02), (-.02, rad * 1.02)], frame, axis=axis, n=20, at=at, side=side)
+        """A round lens: domed mirror glass in a ring."""
+        steps, n = self.parts(9, 4, 2), self.parts(20, 14, 12)
+        dome = [(rad * .5 * math.sin(a), rad * math.cos(a)) for a in (math.pi / 2 * k / steps for k in range(steps))]
+        self.lathe(bone, dome, 'glow', axis=axis, n=n, at=at, side=side)
+        self.lathe(bone, [(-.02, rad * 1.24), (.006, rad * 1.24), (.010, rad * 1.16), (.010, rad * 1.02), (-.02, rad * 1.02)], frame, axis=axis, n=n, at=at, side=side, detail=1)
 
     def _on(self, bone, az, z, far=.8):
         """The outermost point of a bone at an angle around it and a height, and which way the surface looks there."""
@@ -311,21 +322,23 @@ class Builder:
         return hit, normal
 
     def studs(self, bone, spots, rad=.008, mat='steel'):
-        """Small round bolts for pictures from close up, at (angle around the bone, height), standing on the surface."""
-        for az, z in spots:
+        """Small round bolts at (angle around the bone, height), standing on the surface. Not seen from afar."""
+        for az, z in [] if self.lod else spots:
             hit, normal = self._on(bone, az, z)
             if hit is None:
                 continue
             q = normal.to_track_quat('Z', 'Y').to_matrix().to_4x4()
             tmp = bmesh.new()
-            bmesh.ops.create_uvsphere(tmp, u_segments=14, v_segments=8, radius=rad)
+            bmesh.ops.create_uvsphere(tmp, u_segments=self.parts(14, 5), v_segments=self.parts(8, 3), radius=rad)
             tmp.transform(Matrix.Translation(hit) @ q @ Matrix.Diagonal((1, 1, .55, 1)))
             self._commit(bone, tmp, mat, Matrix.Identity(4), 0)
 
     def plate(self, bone, az, z, mat, lift=.007, cut=.3, side=1, bevel=.003):
-        """An extra plate for pictures from close up, bent to the surface under it: from one angle around the bone to another
-        and from one height to another, with cut corners."""
-        n, m = 10 * self.fine, 3 * self.fine
+        """An extra plate, bent to the surface under it: from one angle around the bone to another
+        and from one height to another, with cut corners. Not seen from afar."""
+        if self.lod:
+            return
+        n, m = self.parts(10 * self.fine, 5), self.parts(3 * self.fine, 4)
         tree = BVHTree.FromBMesh(self.bm[bone])
         rings = []
         for i in range(n + 1):
@@ -340,7 +353,7 @@ class Builder:
                 outer.append(hit + normal * lift)
                 inner.append(hit - normal * .012)
             rings.append(outer + inner[::-1])
-        self.loft(bone, rings, mat, bevel=bevel, around=False, along=False)
+        self.loft(bone, rings, mat, bevel=self.parts(bevel, 0), around=False, along=False)
 
     def strap(self, bone, path, wide, mat, lift=.010, thick=.008, bevel=.002):
         """A band for pictures from close up that lies on the surface, along points given as (angle around the bone, height)."""
@@ -363,8 +376,10 @@ class Builder:
             rings.append([p + across + up * lift, p - across + up * lift, p - across + up * (lift - thick), p + across + up * (lift - thick)])
         self.loft(bone, rings, mat, bevel=bevel, around=False, along=False)
 
-    def sticker(self, bone, az, z, bars, mat='white', side=1, turn=0.0, lift=.0012):
-        """A painted sign for pictures from close up: thin bars as (across, up, width, height, lean) around a spot on the surface."""
+    def sticker(self, bone, az, z, bars, mat='white', side=1, turn=0.0):
+        """A painted sign: thin bars as (across, up, width, height, lean) around a spot on the surface. Not seen from afar."""
+        if self.lod:
+            return
         hit, normal = self._on(bone, az * side, z)
         if hit is None:
             return
@@ -372,15 +387,25 @@ class Builder:
         up = (up - normal * up.dot(normal)).normalized()
         across = up.cross(normal)
         frame = Matrix.Translation(hit) @ Matrix((across, up, normal)).transposed().to_4x4() @ Matrix.Rotation(math.radians(turn), 4, 'Z')
+        # The plates of the game have few edges, with big steps between them. There every corner of the sign finds its own height,
+        # and bars are cut across, or half of the sign would be inside the plate.
+        tree = BVHTree.FromBMesh(self.bm[bone]) if self.fine == 1 else None
+
+        def lies(u, v, t):
+            at = tree and tree.ray_cast(frame @ Vector((u, v, .05)), -normal, .1)[0]
+            return (u, v, t + (frame.inverted() @ at).z) if at else (u, v, t)
         for x, y, w, h, lean in bars:
             tmp = bmesh.new()
-            k = h / 2 * math.tan(math.radians(lean))
-            pts = [(x - w / 2 - k, y - h / 2), (x + w / 2 - k, y - h / 2), (x + w / 2 + k, y + h / 2), (x - w / 2 + k, y + h / 2)]
-            lo, hi = ([tmp.verts.new((u, v, t)) for u, v in pts] for t in (-.004, lift))
-            tmp.faces.new(lo[::-1]); tmp.faces.new(hi)
-            for i in range(4):
-                j = (i + 1) % 4
-                tmp.faces.new((lo[i], lo[j], hi[j], hi[i]))
+            k, n = h / 2 * math.tan(math.radians(lean)), self.parts(1, 3)
+            cuts = []
+            for c in (2 * i / n - 1 for i in range(n + 1)):  # along its longer side
+                ends = [(x + sx * w / 2 + c * k, y + c * h / 2) for sx in (-1, 1)] if h > w else [(x + c * w / 2 + sy * k, y + sy * h / 2) for sy in (1, -1)]
+                cuts.append([tmp.verts.new(lies(*at, t)) for t, row in ((-.004, ends), (self.parts(.0012, .003), ends[::-1])) for at in row])
+            tmp.faces.new(cuts[0][::-1]); tmp.faces.new(cuts[-1])
+            for a, b in zip(cuts, cuts[1:]):
+                for i in range(4):
+                    j = (i + 1) % 4
+                    tmp.faces.new((a[i], a[j], b[j], b[i]))
             self._commit(bone, tmp, mat, frame, 0)
 
     def tube(self, bone, pts, rad, mat, n=8, side=1, detail=1, ribs=0):

@@ -70,21 +70,20 @@ def model(B):
     # ---- head: beaked helm with a swept fin
     B.lathe('head', [(-.08, .065), (.04, .075)], 'dark', n=10)
     B.chunk('head', [(-.17, .13, .10, .04, 0, .055), (-.09, .23, .19, .07, 0, .055), (.03, .25, .235, .085, 0, .05), (.11, .19, .19, .07, 0, .03), (.20, .06, .075, .025, 0, -.005)], 'paint', axis='x', at=(0, 0, .02), bevel=.012)
-    # visor: a V-shaped band wrapping the beak
+    # visor: a tall pane drawn out to a beak, under a brow
     for s in (1, -1):
-        if B.fine == 1:
-            B.prism('head', [(.185, .006), (.105, .096), (.03, .127), (.02, .117), (.095, .084), (.165, .006)], .034, 'glow', side=s, at=(0.012, 0, .045), r=(0, 7, 0), bevel=.004)
         B.prism('head', [(.21, .006), (.115, .105), (.0, .135), (-.02, .12), (.09, .08), (.17, .006)], .03, 'metal', side=s, at=(.012, 0, .078), r=(0, 9, 0), bevel=.008)
         B.chunk('head', [(-.06, .07, .03, .01), (.07, .09, .03, .012)], 'metal', at=(-.03, .125, .02), side=s, bevel=.008)
-        B.prism('head', [(.02, .02), (-.05, .10), (-.27, .175), (-.21, .09), (-.12, .02)], .024, 'metal', plane='xz', at=(-.03, .118, .04), r=(0, 0, 9), side=s, bevel=.006)
+        # from in front, blades that stand higher than the helmet are the ears of an animal. The portrait does not show it from there
+        blade = [(.02, .02), (-.05, .10), (-.27, .175), (-.21, .09), (-.12, .02)] if B.fine > 1 else [(.02, .02), (-.05, .066), (-.27, .080), (-.21, .028), (-.12, .00)]
+        B.prism('head', blade, .024, 'metal', plane='xz', at=(-.03, .118, .04), r=(0, 0, 9), side=s, bevel=.006)
     B.chunk('head', [(-.01, .13, .16, .05, .0), (.07, .09, .12, .035, .02), (.15, .03, .05, .012, .02)], 'metal', axis='x', at=(.03, 0, -.055), bevel=.008)
-    if B.fine > 1:  # from close up the band is a tall pane
-        B.visor('head', .158, 84, .066, -.022, at=(.012, 0, 0), sy=.86, bulge=.013, lean=.008, ends=.5, rim=.008, beak=.30, frame='dark')
-        for s in (1, -1):
-            B.plate('head', (44, 118), (.100, .152), 'paint', side=s, cut=.2)
-            B.plate('head', (122, 166), (.060, .150), 'metal', side=s, cut=.12)
-            B.studs('head', [(s * 50, .112), (s * 112, .112)], rad=.006)
-        B.sticker('head', 84, .130, [(k * .013, 0, .006, .026, 24) for k in range(-1, 2)], side=-1)
+    B.visor('head', .158, 84, .066, -.022, at=(.012, 0, 0), sy=.86, bulge=.013, lean=.008, ends=.5, rim=.008, beak=.30, frame='dark')
+    for s in (1, -1):
+        B.plate('head', (44, 118), (.100, .152), 'paint', side=s, cut=.2)
+        B.plate('head', (122, 166), (.060, .150), 'metal', side=s, cut=.12)
+        B.studs('head', [(s * 50, .112), (s * 112, .112)], rad=.006)
+    B.sticker('head', 84, .130, [(k * .013, 0, .006, .026, 24) for k in range(-1, 2)], side=-1)
     B.prism('head', [(.10, .13), (-.02, .20), (-.20, .235), (-.33, .22), (-.18, .16), (-.14, .10)], .032, 'paint', plane='xz', bevel=.009, at=(0, 0, .015))
 
     # ---- shoulders: thin swept blades, not cups

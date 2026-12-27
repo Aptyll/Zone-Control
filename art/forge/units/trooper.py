@@ -101,7 +101,6 @@ def model(B):
     B.lathe('torso', [(0, .02), (.05, .02), (.06, .009), (.34, .006), (.35, .012), (.37, .012)], 'steel', at=(-.33, -.19, .55), r=(0, -8, 0), n=6, detail=1)
 
     # ---- head: kettle-sallet
-    B.lathe('head', [(-.08, .085), (.05, .095)], 'dark', n=10)
     hs = [  # (z, half length front, half length back, half width)
         (.0, .175, .30, .215), (.035, .195, .285, .215), (.085, .172, .205, .180), (.155, .160, .175, .162), (.215, .120, .135, .120), (.245, .055, .075, .055)]
     rings = []
@@ -119,37 +118,34 @@ def model(B):
     B.loft('head', rings, B.shell, bevel=.006)
     # crest rail, front to back
     B.prism('head', [(.205, .06), (.178, .165), (.11, .236), (0, .272), (-.11, .256), (-.19, .17), (-.235, .07), (-.17, .07), (-.14, .16), (-.07, .205), (.02, .215), (.09, .19), (.135, .13), (.15, .06)], .06, 'white', plane='xz', bevel=.01)
-    # armored brow and hinged cheek plates. From close up they are shorter and further back, or they hide the visor
+    # armored brow and hinged cheek plates, short and far back, or they would hide the visor
     B.prism('head', [(.225, -.07), (.225, .07), (.15, .165), (.02, .222), (.0, .20), (.10, .12), (.14, 0), (.10, -.12), (.0, -.20), (.02, -.222), (.15, -.165)], .034, 'metal', at=(0, 0, .04), r=(0, 5, 0), bevel=.008)
-    cheek = [(.13, .02), (.15, -.05), (.10, -.12), (.0, -.10), (-.05, .02)] if B.fine == 1 else [(.13, .02), (.15, -.035), (.138, -.072), (.098, -.106), (.0, -.10), (-.05, .02)]
     for s in (1, -1):
-        B.prism('head', cheek, .03, 'paint2', plane='xz', at=(.03 if B.fine == 1 else 0, .155, .0), r=(0, 0, -10), side=s, bevel=.008)
-    # face: mask, slit visor, filter
+        B.prism('head', [(.13, .02), (.15, -.035), (.138, -.072), (.098, -.106), (.0, -.10), (-.05, .02)], .03, 'paint2', plane='xz', at=(0, .155, .0), r=(0, 0, -10), side=s, bevel=.008)
+    # face: a dark visor cut out of flat panes, and under it a light jaw that comes to an edge in front, with slots to breathe through
     B.chunk('head', [(-.10, .15, .17, .05), (-.02, .24, .25, .07), (.05, .25, .27, .07)], 'metal', at=(.045, 0, 0), bevel=.01)
-    if B.fine == 1:
-        B.box('head', (.03, .21, .034), 'glow', at=(.176, 0, -.012), r=(0, 0, 0), bevel=.006)
-        B.box('head', (.05, .03, .06), 'metal', at=(.18, 0, -.012), bevel=.006, detail=1)
-        B.lathe('head', [(0, .05), (.05, .05), (.06, .038)], 'dark', axis='x', at=(.13, 0, -.06), r=(0, 18, 0), n=10)
-        B.lathe('head', [(0, .026), (.07, .026)], 'steel', axis='x', at=(.14, 0, -.063), r=(0, 18, 0), n=8, detail=1)
-    else:  # from close up: a dark visor cut out of flat panes, and under it a light jaw that comes to an edge in front, with slots to breathe through
-        B.facets('head', .182, (-62, -36, -12, 12, 36, 62), .020, -.092, at=(.024, 0, 0), sy=.96, lean=.044, rise=.030)
-        for s in (1, -1):
-            jaw = ((-.186, .146, .050), (-.162, .184, .068), (-.112, .194, .078), (-.098, .172, .074))
-            B.loft('head', [[(x, .004, z), (x - .040, y, z), (x - .15, y + .035, z), (x - .15, .004, z)] for z, x, y in jaw], 'white', side=s, bevel=.006)
-            for k in range(3):
-                B.box('head', (.030, .042, .0085), 'dark', at=(.173, .042, -.117 - k * .0185), r=(0, 0, 36), side=s, bevel=.002)
+    B.facets('head', .182, (-62, -36, -12, 12, 36, 62), .020, -.092, at=(.024, 0, 0), sy=.96, lean=.044, rise=.030)
+    for s in (1, -1):
+        jaw = ((-.186, .146, .050), (-.162, .184, .068), (-.112, .194, .078), (-.098, .172, .074))
+        B.loft('head', [[(x, .004, z), (x - .040, y, z), (x - .15, y + .035, z), (x - .15, .004, z)] for z, x, y in jaw[::1 + B.lod]], 'white', side=s, bevel=.006)
+        for k in range(3):
+            B.box('head', (.030, .042, .0085), 'dark', at=(.173, .042, -.117 - k * .0185), r=(0, 0, 36), side=s, bevel=B.parts(.002, 0), detail=1)
+        B.plate('head', (12, 47), (.054, .158), 'paint', side=s, cut=.10)
+        B.plate('head', (50, 116), (.044, .146), 'paint', side=s, cut=.10)
+        B.plate('head', (119, 170), (.040, .140), B.parts('metal', 'paint'), side=s, cut=.10)  # in the game the whole helmet is painted: from above it says whose soldier this is
+        if B.fine > 1:
             B.lathe('head', [(0, .030), (.034, .030), (.042, .022)], 'dark', axis='x', at=(.085, .100, -.130), r=(0, 10, 66), n=12, side=s, bevel=.004)
-            B.plate('head', (12, 47), (.054, .158), 'paint', side=s, cut=.10)
-            B.plate('head', (50, 116), (.044, .146), 'paint', side=s, cut=.10)
-            B.plate('head', (119, 170), (.040, .140), 'metal', side=s, cut=.10)
             B.plate('head', (17, 84), (.170, .226), B.shell, side=s, cut=.10)
             B.plate('head', (88, 162), (.156, .220), B.shell, side=s, cut=.10)
-        B.sticker('head', 70, .100, [(-.020, 0, .008, .036, 0), (-.006, .014, .020, .008, 0), (-.006, -.014, .020, .008, 0), (.008, 0, .008, .036, 0), (.028, 0, .009, .036, 12)], side=-1)
-        B.studs('head', [(s * a, z) for s in (1, -1) for a, z in ((56, .068), (108, .068), (60, .142), (104, .142), (24, .058), (140, .058), (165, .058))])
+    B.sticker('head', 70, .100, [(-.020, 0, .008, .036, 0), (-.006, .014, .020, .008, 0), (-.006, -.014, .020, .008, 0), (.008, 0, .008, .036, 0), (.028, 0, .009, .036, 12)], side=-1)
+    B.studs('head', [(s * a, z) for s in (1, -1) for a, z in ((56, .068), (108, .068), (60, .142), (104, .142), (24, .058), (140, .058), (165, .058))[:B.parts(7, 4)]])
     B.box('head', (.10, .035, .07), 'dark', at=(-.03, .185, .10), r=(6, 0, 0), bevel=.008, side=-1)
     B.box('head', (.10, .035, .07), 'dark', at=(-.03, .185, .10), r=(6, 0, 0), bevel=.008, side=1)
-    for y in (-.075, .075):
+    for y in (-.075, .075) if B.fine > 1 else ():  # in the game only their corners came out of the helmet
         B.box('head', (.12, .028, .008), 'white', at=(.0, y, .225), r=(-28 * (1 if y > 0 else -1), 0, 0), bevel=.002, detail=1)
+    if B.fine == 1:  # the collar would hide half of the face. A portrait lifts the head itself
+        B.fit('head', up=.05)
+    B.lathe('head', [(-.08, .085), (.05, .095)], 'dark', n=10)
 
     # ---- left shoulder: three overlapping shield plates
     B.lathe('padL', [(-.10, .08), (0, .125), (.09, .10)], 'dark', n=12)

@@ -58,6 +58,14 @@ export const FORGE_UNITS = {
    * A Howitzer among them gets `dimmed` of the dimming of hull and gun, and `turret` of the team color on its turret.
    */
   calm: { from: 42, to: 27, metal: 0.6, cool: [0.92, 0.97, 1.08], relief: 0.45, rough: 0.2, cover: 0.42, coverHowitzer: 0.16, howitzer: { hull: 0.58, gun: 0.8, turret: 0.85 }, shapes: 0.85, shapesHowitzer: { dimmed: 0.75, turret: 0.25 } },
+  /**
+   * What a soldier looks through: in every skin a nearly black pane that mirrors the horizon of the hall, as in the portraits
+   * (`PANE` in art/forge/units/portrait.py). It lies where a pane hangs over by `hang` degrees, from whatever height the camera
+   * looks, or a soldier would have a line in their visor in one menu and none in the next. `soft` is how sharp its lower edge
+   * is, `fade` how fast it dims above, `light` its color, and `tint` how much of the player's color it takes. Only from close
+   * up: at play zoom a crowd would sparkle. The files mark glass with a roughness of 0, `under` tells it from the rest.
+   */
+  glass: { color: [0.004, 0.006, 0.009], rough: 0.16, under: [0.03, 0.09], tint: 0.5, dim: 0.03, light: [0.33, 0.38, 0.44], hang: 16, soft: 0.04, fade: 20 },
   /** Random brightness difference between units, as a fraction. */
   variation: 0.1,
   envIntensity: 1.0,
