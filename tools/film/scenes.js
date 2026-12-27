@@ -228,7 +228,8 @@
     const g = window.game;
     const gl = g.view.gl;
     window.film.draw ??= gl.render.bind(gl);
-    gl.render = drawn ? window.film.draw : () => {};
+    // the light of a place is drawn once, too, and that may be in a frame that nobody sees
+    gl.render = (world, camera) => { if (drawn || world !== g.view.scene) window.film.draw(world, camera); };
     clock += ms;
     if (!scene.screen) return g.frame(clock);
     // in the order of a browser: what moves by itself, then the game, which may look where things are
@@ -378,11 +379,14 @@
    * and the walls of a new building come down out of the sky. From there the casings stay away and the walls start low.
    * And a camera that rises out of a hall goes through its ceiling, which covers the picture for a moment. So the walls
    * and the ceiling are gone once the upper edge of the picture is well below the horizon, and from there on the light of
-   * the hall turns into the light of a match.
+   * the hall turns into the light of a match. A picture that fades into the one of another camera uses both in every
+   * frame, and neither the hall nor its light may turn with them.
    */
   function forLowLooks(g) {
     const { around, life, weapons: { casings } } = g.view;
-    const { update } = around;
+    const { face, update } = around;
+    let first = null;
+    around.face = (shot) => face.call(around, (first ??= shot));
     around.update = (shot, ...rest) => {
       update.call(around, shot, ...rest);
       if (!shot) return;

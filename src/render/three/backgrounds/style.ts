@@ -20,6 +20,16 @@ export const PLACE = {
   rim: { bevel: 0.35, slab: 2.1, back: 1.4, foot: 5, tone: 1 },
   /** Lamps are never drawn smaller than this many pixels. They get dimmer instead. */
   leastLamp: 1.6,
+  /**
+   * Soft light on the soldiers from behind the viewer. It takes only `hint` of the color of a place, because whatever
+   * color it has gets into their paint: in a bluish light the blue soldiers looked like toys.
+   */
+  front: { color: '#d9d6d1', power: 9, hint: 0.25 },
+  /**
+   * Player colors are made for soldiers a few millimeters tall. On a large one the same paint looks like a toy's, so it
+   * turns into the calm one of the Collection and the HUD between these two sizes, in pixels per world unit.
+   */
+  calmPaint: { from: 20, to: 45 },
 };
 
 /** A round training hall with a ring of lamps over the arena. */

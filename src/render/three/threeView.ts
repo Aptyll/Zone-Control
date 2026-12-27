@@ -12,9 +12,9 @@ import type { World } from '../../sim/world';
 import { Camera, type Shot } from '../camera';
 import { backdrop } from './backdrop';
 import { Backgrounds } from './backgrounds';
-import type { BackgroundName } from './backgrounds/style';
+import { PLACE, type BackgroundName } from './backgrounds/style';
 import { BarLayer } from './healthBars';
-import { TEAM, TEAM_LIGHT, barShown, buildingBarShown, cornerColor, healthColor } from '../palette';
+import { TEAM, TEAM_HUD, TEAM_LIGHT, barShown, buildingBarShown, cornerColor, healthColor } from '../palette';
 import { Renderer } from '../renderer';
 import { spawnFraction, viewOffset, type ViewStats, type WorldView } from '../view';
 import { FlashLight } from './flashLight';
@@ -374,11 +374,28 @@ export class ThreeView implements WorldView {
     return { gpu: this.gpu, width: this.gl.domElement.width, height: this.gl.domElement.height, calls: render.calls, triangles: render.triangles };
   }
 
-  private corners = () => [0, 1, 2, 3].map((k) => rgb(cornerColor(k)));
+  private corners = () => [0, 1, 2, 3].map((k) => this.team[TEAM.indexOf(cornerColor(k))]);
+
+  /** How calm the paint is, 0 to 1. See `PLACE.calmPaint`. */
+  private calmness = 0;
 
   private readPalette(): void {
-    this.team = TEAM.map((c) => rgb(c));
+    const k = this.calmness;
+    this.team = TEAM.map((c, i) => {
+      const [strong, calm] = [rgb(c), rgb(TEAM_HUD[i])];
+      const mixed = (j: number) => strong[j] + (calm[j] - strong[j]) * k;
+      return [mixed(0), mixed(1), mixed(2)];
+    });
     this.teamLight = TEAM_LIGHT.map((c) => rgb(c));
+  }
+
+  /** Paint is calmer on soldiers who are seen large. In a match, where the camera is far up, it never is. */
+  private calmPaint({ shot, zoom }: Camera): void {
+    const { from, to } = PLACE.calmPaint;
+    const k = shot ? Math.min(1, Math.max(0, (zoom - from) / (to - from))) : 0;
+    if (k === this.calmness) return;
+    this.calmness = k;
+    this.repaint();
   }
 
   repaint(): void {
@@ -488,6 +505,7 @@ export class ThreeView implements WorldView {
     const { shot } = cam;
     const w = game.world;
     this.applyQuality(cam);
+    this.calmPaint(cam);
     const dt = (this.frameDt = Math.min(0.1, Math.max(0, this.time - this.lastTime)));
     if (!FORGE) this.lightMaterials(); // the studio draws with the same shaders
     if (this.room?.update(this.time, dt, cam.w, cam.h)) {

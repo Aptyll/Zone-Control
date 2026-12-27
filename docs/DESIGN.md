@@ -139,6 +139,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-27: The soldiers behind the main menu have the calm blue of the Collection, the logo and the buttons, on every background, and their steel looks like steel. The blue was half again as strong there and made the first screen look like a toy, which Noah dislikes. A light from the viewer's side is nearly white now, and paint gets calmer the larger the soldiers are in a look from low down. A match looks exactly as before. See [backgrounds.md](visuals/backgrounds.md).
 - 2026-12-27: The landing page shows the new bunkers and the finished match screen: its opening and "How a match goes" are filmed again, and `tools/film/again.sh` now does all of that in one step. On small phones the words and the button fit on the first screen, and on a phone that saves its battery one tap starts the films instead of two. See [landing.md](visuals/landing.md).
 - 2026-12-27: The loading screen shows the real arena in the dark, and light runs over its tiles from the rim to the center. It was a small board of gray squares, although it is the first thing a new player sees of the game. The name glides over from the landing page without stopping. See [menus.md](design/menus.md#the-loading-screen).
 - 2026-12-27: The small words of the results are 16 px instead of 14, and "Out at ..." is lighter. A fresh critic could hardly read them.

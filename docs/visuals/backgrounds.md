@@ -22,8 +22,9 @@ Players collect them like skins ([../design/collection.md](../design/collection.
 3. **It is a place, not a picture.** The board ends in an edge, the place begins below it, and it goes all the way around: players can drag the camera.
 4. **Few and small lights.** Nothing neon and no bright area larger than a lamp, a sun or a gap in the clouds (Noah dislikes bright lights everywhere).
 5. **Calm.** What moves takes many seconds. The one exception is the Storm's lightning: a soft double flash in about a tenth of the picture, every eleven seconds. With "Screen shake" off it all stands still, at second `PLACE.still`.
-6. **Its light falls on the board.** Under the light of a match every place looked like a picture behind the soldiers. The tiles and the soldiers take on a hint of its color, no more: team colors have to stay what they are.
-7. No animals, no rust, no quarry. Turned down by Noah before: Skyglass Citadel, Moonwell Court, Astral Sanctum.
+6. **Its light falls on the board.** Under the light of a match every place looked like a picture behind the soldiers. The tiles take on its color, the soldiers only a hint of it: team colors have to stay what they are.
+7. **No toy colors.** A soldier who fills half the window has the same calm blue as in the Collection, on the buttons and in the logo. Until 2026-12-27 it was half again as strong here, and the first screen looked more like a toy than the rest of the game. `node tools/backgrounds/paint.cjs` measures it.
+8. No animals, no rust, no quarry. Turned down by Noah before: Skyglass Citadel, Moonwell Court, Astral Sanctum.
 
 ## How it is put together
 
@@ -34,6 +35,8 @@ Everything is in `src/render/three/backgrounds/`. Every number is in `style.ts`.
 - `land.ts` makes ground from a height at every place: dunes, mountains, the bottom of the sea. `noise.ts` draws one picture of clouds and ridges at the start, and all skies and surfaces look things up in it. That costs far less than working the noise out for each pixel.
 - **The front.** Each one has a best side, and it turns that to where the camera looks first. `kit.room` turns with it. `kit.ground` stays in line with the tiles of the board. In a shader the front is `F`, to its right is `R`, and `aside(r)` is the angle between a direction and the front.
 - **Light.** `onBoard` in a place's numbers says what the arena's lamp and the light from all around are multiplied with. `Backgrounds.shine` sets both while the camera is low and gives a match its own light back.
+- **Front light.** `PLACE.front` is a soft, nearly white light from behind the viewer, as a photographer would put it there. Nearly all the light on the side of a soldier that you see comes from it, so its color decides what paint and steel look like. The floor shows little of it. It is the same in every place, with only `hint` of the place's color, and it stands on the side from which the camera looks first.
+- **Paint.** Player colors are made for soldiers a few millimeters tall. The larger soldiers are in the picture of a low camera, the more of the calm color of the HUD they get (`PLACE.calmPaint`, `calmPaint` in `threeView.ts`). A match keeps the strong one.
 - **Order.** Solid things are drawn after the game's own, and the sky last, so what the armies cover costs nothing.
 - The floor ends with the board while the camera is low (`OUTLINE` in `arena/floor.ts`), and `kit.ts` puts an edge around it.
 
@@ -43,7 +46,7 @@ Everything is in `src/render/three/backgrounds/`. Every number is in `style.ts`.
 
 1. Add its name to `BACKGROUNDS` and its numbers to `style.ts`, write `<name>.ts`, and add it to `PLANS` in `index.ts`. Names are saved in browsers: never rename or reuse one.
 2. Look at it behind the menu at 16:9, on a narrow window and on a very wide one, on the Collection page with the camera dragged to both sides, and over half a minute.
-3. Tune `onBoard` until the floor looks like a part of the place, and the soldiers still have their team color.
+3. Tune `onBoard` until the floor looks like a part of the place. Then `node tools/backgrounds/paint.cjs <url of the game page> <name>` says whether the soldiers still have their color. It needs the dev server.
 4. Take its picture: `node tools/backgrounds/pictures.cjs http://localhost:5173/play.html <name>`.
 5. Add it to the catalog (`src/collection/catalog.ts`). A test checks that every background has an item and a picture.
 
