@@ -62,17 +62,27 @@ export function describeAt(g: Game, x: number, y: number): Card | null {
   return { id: `ring${ring}`, html: `${cardHead(`${unit.name} tile`)}A bunker here makes <b>${unit.plural}</b>.<br>${what}`, of: around(tx, ty, TIPS.symbolRadius / 2) };
 }
 
-/** Shows `describeAt` in the HUD tooltip once the mouse rests on the board, and only while that is still under it. */
+/**
+ * Shows `describeAt` in the HUD tooltip once the mouse rests on the board, and only while that is still under it. **One move,
+ * one card**: the player has to go there. After an order, a jump of the camera or a card that went away, the mouse rests for
+ * a long time while soldiers walk and fight under it, and a card for each of them would hide the fight.
+ */
 export class HoverCard {
   /** The mouse. */
   x = 0;
   y = 0;
   /** Real seconds the mouse has rested on the same part of the board, or since the card appeared. */
   private since = 0;
+  /** Real seconds since the mouse moved, and whether that move still waits for its card. */
+  private still = 0;
+  private asks = false;
   private overBoard = false;
   private shown: Card | null = null;
   private read = false;
   private view = '';
+  /** What was said about enemy soldiers, and when. */
+  private told = new Map<string, number>();
+  private clock = 0;
 
   /** `words` is where the console talks, above its tabs. No card covers that or anything below it. */
   constructor(private g: Game, private tooltip: Tooltip, private words: HTMLElement, private enabled: () => boolean) {
@@ -81,12 +91,13 @@ export class HoverCard {
       if (Math.hypot(e.clientX - this.x, e.clientY - this.y) < 4) return;
       this.x = e.clientX;
       this.y = e.clientY;
-      this.since = 0;
+      this.since = this.still = 0;
+      this.asks = true;
       this.overBoard = (e.target as HTMLElement).id === 'game';
       this.hide();
     });
     window.addEventListener('mousedown', () => {
-      this.since = -1;
+      this.asks = false;
       this.hide();
     });
   }
@@ -97,26 +108,29 @@ export class HoverCard {
   }
 
   update(dt: number): void {
+    this.clock += dt;
     this.since += dt;
+    this.still += dt;
     const { cam } = this.g;
-    // the mouse rests, but the picture moves under it
     const view = `${cam.x} ${cam.y} ${cam.zoom}`;
     if (view !== this.view) {
       this.view = view;
       this.since = 0;
+      if (this.still > TIPS.hoverDelay) this.asks = false; // the mouse rests, but the picture moves under it
       return this.hide();
     }
-    if (!this.shown && this.since < TIPS.hoverDelay) return;
+    if (!this.shown && (!this.asks || this.since < TIPS.hoverDelay)) return;
     const card = this.overBoard && this.g.input.mode.kind === 'normal' && this.enabled() ? this.card(cam.wx(this.x), cam.wy(this.y)) : null;
     if (this.shown) {
-      if (card?.html !== this.shown.html) { // it walked away, or something else came
-        this.since = 0;
-        return this.hide();
-      }
+      if (card?.html !== this.shown.html) return this.hide(); // it walked away, or something else came
       if (this.read || this.since < TIPS.cardRead) return;
       this.read = true;
       if (card.id) markRead(card.id);
-    } else if (card && this.tooltip.onBoard(card.html, this, card.of ? this.onScreen(card.of) : null, this.words)) {
+      else this.told.set(card.html, this.clock);
+      return;
+    }
+    this.asks = false;
+    if (card && this.tooltip.onBoard(card.html, this, card.of ? this.onScreen(card.of) : null, this.words, this.g.hud!.words)) {
       this.shown = card;
       this.read = false;
       this.since = 0;
@@ -132,11 +146,12 @@ export class HoverCard {
   private card(x: number, y: number): Card | null {
     const { g } = this;
     const card = describeAt(g, x, y);
-    if (!card?.id || card === this.shown) return card;
-    if (card.html === this.shown?.html) return card; // read it to the end
-    if (timesRead(card.id) >= TIPS.reads) return null;
-    // nobody reads during a fight, and the card would hide it
-    const fight = g.world.units.some((u) => u.alive && !g.world.allied(u.owner, g.human) && g.unitDrawn(u.id) && g.onScreen(u.x, u.y));
-    return fight ? null : card;
+    if (!card || card.html === this.shown?.html) return card; // read it to the end
+    const inView = (fits: (u: Unit) => boolean) => g.world.units.some((u) => u.alive && fits(u) && g.onScreen(u.x, u.y));
+    const shoots = (u: Unit) => g.mine(u.owner) && u.target >= 0;
+    // how strong an enemy is helps in a fight, but once is enough: the card hides a part of it
+    if (!card.id) return this.clock - (this.told.get(card.html) ?? -Infinity) < TIPS.again && inView(shoots) ? null : card;
+    // nobody reads anything else then
+    return timesRead(card.id) >= TIPS.reads || inView((u) => shoots(u) || (!g.world.allied(u.owner, g.human) && g.unitDrawn(u.id))) ? null : card;
   }
 }

@@ -909,8 +909,10 @@ const PARTS = {
     await look(2, 5);
     const gone = await page.waitForFunction(() => document.getElementById('tooltip').classList.contains('hidden'), null, { timeout: 3000 }).then(() => true, () => false);
     check('the card goes when the view moves', gone, await card());
-    await page.waitForTimeout(700); c = await card();
-    check('and the next one is about what is under the mouse now', c.includes('Brutes'), c);
+    await page.waitForTimeout(900); c = await card();
+    check('and no other one comes to a mouse that did not move', !c, c);
+    await rest(900); c = await card();
+    check('but to one that goes there', c.includes('Brutes'), c);
     await page.waitForTimeout(1700);
     for (let i = 0; i < 2; i++) await rest(2500);
     await rest(900); c = await card();
@@ -920,10 +922,23 @@ const PARTS = {
     check('an enemy soldier always says who it is', c.includes('Trooper') && c.includes('enemy'), c);
     await page.evaluate(() => { window.foe.x += 12; }); await page.waitForTimeout(250); c = await card();
     check('until it is gone', !c, c);
+    await page.evaluate(() => { window.foe.x -= 12; }); await page.waitForTimeout(900); c = await card();
+    check('and not again when it walks under a resting mouse', !c, c);
+    await rest(300); await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(1500); c = await card();
+    check('nor after a click', !c, c);
     await page.evaluate(() => { const g = window.game; g.world.killUnit(window.foe, -1); g.cam.look(window.home.x, window.home.y); });
     await rest(900);
     const beside = await page.evaluate(() => ({ card: document.getElementById('tooltip').getBoundingClientRect().left, bunker: window.at(window.home.x + window.home.look, 0)[0], says: document.getElementById('tooltip').textContent }));
     check('the card of a building stands beside it, not on it', /bunker/.test(beside.says) && beside.card > beside.bunker, beside);
+    // the console grows under the mouse that has just opened it
+    await page.evaluate(() => { const g = window.game; g.clearSelection(); g.hud.upgradesOpen = false; }); await page.waitForTimeout(300);
+    const tab = await page.locator('[data-tab="3"]').boundingBox();
+    const hand = [tab.x + tab.width / 2, tab.y + tab.height / 2];
+    await page.mouse.click(...hand); await page.waitForTimeout(500);
+    const under = await page.evaluate(([x, y]) => document.elementFromPoint(x, y).closest('[data-tip]')?.dataset.stat ?? '', hand);
+    c = await card(); check('what slides under the mouse with a click on a tab is not explained', under && !c, [under, c]);
+    await page.mouse.move(hand[0] + 2, hand[1]); await page.waitForTimeout(300);
+    c = await card(); check('until the mouse moves', c, c);
   },
 
   async speed({ page, st }) {

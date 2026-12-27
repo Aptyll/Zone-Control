@@ -16,8 +16,8 @@ const WARM = 400;
 /**
  * Explains whatever has a `data-tip`, while the mouse is on it. It keeps up when the text changes and goes away with its
  * button. It stands above the middle, or as far along a line as `data-at` says, from 0 to 1. Inside a box with `data-tips` it stays above that box and as wide, so it never covers the other buttons.
- * Something that comes up under a mouse that rests, such as the console when somebody takes over an army, is only
- * explained once the mouse moves. A box that draws its buttons anew goes on explaining the one under the mouse.
+ * Something that comes up under a mouse that rests, such as the unit display after a click on a tab, is only explained once
+ * the mouse moves. A box that draws its buttons anew goes on explaining the one under the mouse.
  */
 export class Tooltip {
   /** What the mouse is on. */
@@ -42,7 +42,7 @@ export class Tooltip {
     document.addEventListener('mouseover', (e) => {
       const on = (e.target as HTMLElement).closest?.<HTMLElement>('[data-tip]') ?? null;
       const rests = e.clientX === x && e.clientY === y;
-      later = rests && on && on !== this.on && on.closest('[data-tips]') !== this.home ? on : null;
+      later = rests && on && on !== this.on && !this.anew(on) ? on : null;
       if (!later && on === this.on) return;
       this.over(later ? null : on);
     });
@@ -53,6 +53,14 @@ export class Tooltip {
       if (later) this.over(later);
       later = null;
     });
+  }
+
+  /** The box around it, or this very thing, was there before and is only drawn anew. */
+  private anew(on: HTMLElement): boolean {
+    const { on: old } = this;
+    const home = on.closest('[data-tips]');
+    if (home) return home === this.home;
+    return !!old && !old.isConnected && on.className === old.className && Object.entries(on.dataset).every(([key, is]) => key === 'tip' || is === old.dataset[key]);
   }
 
   private over(on: HTMLElement | null): void {
@@ -113,16 +121,18 @@ export class Tooltip {
 
   /**
    * A card about something on the board. It stands beside that, at the right or else at the left, and never on it. `of` is where
-   * it is on the screen. Without edges, the card stands below the mouse. It stays above `clear` and what is below that. False if a button is being explained.
+   * it is on the screen. Without edges, the card stands below the mouse. It stays above `clear` and what is below that, and off
+   * the words that stand on the board without a plate, such as the scores (`bare`). False if a button is being explained.
    */
-  onBoard(html: string, mouse: { x: number; y: number }, of: Box | null, clear: Element): boolean {
+  onBoard(html: string, mouse: { x: number; y: number }, of: Box | null, clear: Element, bare: readonly Box[]): boolean {
     if (this.on || this.of) return false;
     const k = uiScale();
     const words = clear.getBoundingClientRect();
     this.place(html, (w, h) => {
       const right = Math.max(of ? of.right / k + GAP : 0, mouse.x / k + MOUSE_GAP);
-      const x = of && right + w + GAP > window.innerWidth / k ? Math.min(of.left / k - GAP, mouse.x / k - MOUSE_GAP) - w : right;
       const y = of ? (of.top + of.bottom) / 2 / k - h / 2 : mouse.y / k + MOUSE_GAP;
+      const lies = right + w + GAP > window.innerWidth / k || bare.some((b) => right + w + GAP > b.left / k && right < b.right / k && y < b.bottom / k + GAP && y + h > b.top / k);
+      const x = of && lies ? Math.min(of.left / k - GAP, mouse.x / k - MOUSE_GAP) - w : right;
       return [x, x + w > words.left / k && x < words.right / k ? Math.min(y, words.top / k - GAP - h) : y];
     });
     return true;
