@@ -1,5 +1,5 @@
 import { RING_NAMES, RING_SPAWN, SENSOR, SHIELD, SIEGE, SIM_HZ, ST, STRUCT_STATS, TILE, TURRET, U, UNIT_STATS, UPGRADE_EFFECTS, UT, statsOf, type UnitType } from '../config';
-import { livingSoldier } from '../collection/look';
+import { hitsOf, livingSoldier } from '../collection/look';
 import type { Game } from '../game';
 import type { Marker, Spot } from '../render/feedback';
 import { TEAM_HUD as TEAM, TEAM_INK } from '../render/palette';
@@ -9,7 +9,7 @@ import { sharpness, uiScale } from '../settings/uiScale';
 import { Order, type Structure, type Unit } from '../sim/entities';
 import type { World } from '../sim/world';
 import { called, doing, inOrder, jobOf, looks, purpose, shortName, supplyOf, timeLeft, workOf, type Work } from './doing';
-import { number } from './format';
+import { escapeHtml, number } from './format';
 import { icon, type SteelName } from './icons';
 import { Living } from './living';
 import { cardHead, fillBar, markup, quoted, text } from './parts';
@@ -121,6 +121,10 @@ function fights(w: World, { owner, type }: Unit): Fight[] {
 const goodFor = (w: World, u: Unit): string => (u.type === UT.Builder
   ? `<span ${tip('Right-click a building or a Howitzer of your team to repair it')}>Repairs buildings and Howitzers</span>`
   : fights(w, u).map(({ kind, lead, whom, why }) => `<span ${tip(why)}><b class="${kind}">${lead}</b> ${whom}</span>`).join(''));
+
+/** What the strokes on the armor of these soldiers are, once there are some. */
+const strokes = (g: Game, owner: number, type: UnitType): string =>
+  (hitsOf(g, owner, type) ? `<br>Each stroke on the armor is an enemy building that ${owner === g.human ? 'you' : escapeHtml(g.playerName(owner))} destroyed` : '');
 
 /** Sets the card at the mouse of something that is already there. */
 const explain = (e: HTMLElement, words: string): void => {
@@ -288,7 +292,7 @@ export class SelectionPanel {
       else squads.set(u.type, [u]);
     }
     const types = [...squads.keys()].sort((a, b) => a - b);
-    const who = (t: UnitType, click: string) => tip(cardHead(UNIT_STATS[t].plural) + UNIT_STATS[t].blurb + click);
+    const who = (t: UnitType, click: string) => tip(cardHead(UNIT_STATS[t].plural) + UNIT_STATS[t].blurb + strokes(this.g, units[0].owner, t) + click);
     this.show(`army ${types}`, units[0].owner, () => (types.length === 1
       ? about({
         attrs: `data-type="${types[0]}"`, face: `<span class="portrait" data-face="${types[0]}" ${who(types[0], `<br>${WHERE}`)}></span>`,
@@ -309,6 +313,7 @@ export class SelectionPanel {
       if (types.length > 1) fillBar(e, health);
       const owners = [...new Set(squad.map((u) => u.owner))]; // more than one after a partner left
       this.living.hurt(type, health, Math.max(...owners.map((p) => this.wear.of(p, type))));
+      this.living.decorate(type, hitsOf(this.g, units[0].owner, type));
       return { healths, canvas: e.querySelector<HTMLCanvasElement>('.roster')! };
     });
     const largest = Math.max(...crews.map((c) => c.healths.length));
@@ -331,7 +336,7 @@ export class SelectionPanel {
     const told = own || !!g.replay || g.revealAll || w.allied(u.owner, g.human); // what an enemy is told to do is a secret
     const job = told && u.type === UT.Builder ? jobOf(u, w) : null;
     this.show(`unit ${u.id} ${u.type} ${mine} ${told} ${job?.key}`, u.owner, () => about({
-      face: `<span class="portrait" data-face="${u.type}" ${tip(`${cardHead(UNIT_STATS[u.type].name)}${UNIT_STATS[u.type].blurb}<br>${WHERE_IT_IS}`)}></span>`,
+      face: `<span class="portrait" data-face="${u.type}" ${tip(`${cardHead(UNIT_STATS[u.type].name)}${UNIT_STATS[u.type].blurb}${strokes(g, u.owner, u.type)}<br>${WHERE_IT_IS}`)}></span>`,
       who: mine ? OWN : theirs(u.owner), note: !mine ? DOING : job ? '' : goodFor(w, u), left: LIFE,
       numbers: job ? stat('job', job.name, '', '', job.now && job.name) + stat('more', 'more orders', '') : numbersOf(u.type),
       last: job ? `<div class="works">${place('still', job, '', job.repairs ? nameOf(job.repairs) : '')}</div>` : '',
@@ -512,6 +517,7 @@ export class SelectionPanel {
     const building = 'look' in thing;
     const grown = building && !thing.built ? thing.progress : null;
     this.living.hurt(nameOf(thing), grown === null ? share : 1, building ? 0 : veteran(thing.kills));
+    if (!building) this.living.decorate(nameOf(thing), hitsOf(this.g, thing.owner, thing.type));
     this.life(slab.querySelector('.life')!, grown ?? share, building ? SECTIONS : 1, grown === null ? undefined : TEAM[thing.owner]);
     const e = slab.querySelector<HTMLElement>('.hp');
     if (!e) return fillBar(slab, grown ?? share, grown === null ? undefined : 'work');

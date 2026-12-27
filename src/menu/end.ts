@@ -304,14 +304,15 @@ export class EndScreen {
     const lesson = matchLesson(w, me, won, !online && level === 'easy', (i) => escapeHtml(game.playerName(i)));
     const own: Array<[label: string, value: number, about: string]> = [
       ['kills', stats.kills, 'Enemy soldiers that you killed'], ['lost', stats.losses, 'Soldiers that you lost'],
-      ['destroyed', stats.structuresDestroyed, 'Enemy buildings that you destroyed'], ['minerals', stats.mineralsEarned, 'Minerals that you earned'],
+      ['buildings', stats.structuresDestroyed, 'Enemy buildings that you destroyed. Your soldiers have a stroke on their armor for each'], ['minerals', stats.mineralsEarned, 'Minerals that you earned'],
     ];
+    const largest = Math.max(...own.map(([, value]) => value), ...w.players.map((p) => p.stats.score)); // one kind of numbers on the whole page
     return {
       won,
       title: won ? WORD.won : early ? WORD.out : WORD.lost,
       why: this.why(won, early),
       heroes: this.heroes(),
-      left: `<div class="end-own">${own.map(([label, value, about]) => `<div data-tip="${about}"><b data-to="${value}">0</b>${label}</div>`).join('')}</div>
+      left: `<div class="end-own">${own.map(([label, value, about]) => `<div data-tip="${about}"><b data-to="${value}" data-largest="${largest}">0</b>${label}</div>`).join('')}</div>
         ${won ? '' : `<p class="lesson"><span>${lesson.reason}</span><b>Next time:</b> ${withKeys(lesson.advice)}</p>`}
         <div class="end-parts"></div>`,
       below: '<div class="end-honors"></div>',
@@ -363,7 +364,7 @@ export class EndScreen {
       const same = fates.every((f) => f === fates[0]);
       return `<tbody${players.includes(me) ? ' class="own"' : ''}>${players.map((i, k) => `<tr${i === me ? ' class="me"' : ''}>${both('end-place', String(place ?? ''), k)}
         <td class="end-name" style="--team:${TEAM[i]}; --ink:${TEAM_INK[i]}"><i data-face="${i}"></i>${escapeHtml(game.playerName(i))}</td>
-        ${same ? both('end-fate', fates[0], k) : `<td class="end-fate">${fates[k]}</td>`}<td>${number(w.players[i].stats.score, largest)}</td></tr>`).join('')}</tbody>`;
+        ${same ? both(place === 1 ? 'end-fate won' : 'end-fate', fates[0], k) : `<td class="end-fate">${fates[k]}</td>`}<td>${number(w.players[i].stats.score, largest)}</td></tr>`).join('')}</tbody>`;
     }).join('');
     return `<table class="end-list end-teams${w.mode === 'teams' ? '' : ' single'}"><caption>${played}<b>${fmtTime(w.time)}</b></caption>${rows}</table>`;
   }
@@ -373,6 +374,6 @@ export class EndScreen {
     if (this.counted) return;
     const t = Math.min(1, this.seconds / SECONDS.count);
     this.counted = t === 1;
-    for (const e of this.el.querySelectorAll<HTMLElement>('[data-to]')) e.textContent = number(+e.dataset.to! * (1 - (1 - t) ** 3));
+    for (const e of this.el.querySelectorAll<HTMLElement>('[data-to]')) e.textContent = number(+e.dataset.to! * (1 - (1 - t) ** 3), +(e.dataset.largest ?? e.dataset.to!));
   }
 }

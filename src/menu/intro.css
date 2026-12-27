@@ -34,21 +34,21 @@
 @keyframes teamIn { from { opacity: 0; translate: var(--from) 0; } }
 .intro-team > .slab { --f1: #1a1f24; --f2: #1a1f24; --f3: #1a1f24; position: relative; height: var(--high); overflow: hidden; }
 /* a light behind them with a little of their color */
-.intro-team .stage { background: radial-gradient(ellipse 58% 70% at 50% 28%, color-mix(in srgb, var(--team) 18%, #58646f), #343c45 54%, #1a1f24); }
+.intro-team .stage { overflow: hidden; background: radial-gradient(ellipse 58% 70% at 50% 28%, color-mix(in srgb, var(--team) 18%, #58646f), #343c45 54%, #1a1f24); }
 /* dark behind the names. The player's own plate has the line of an open tab */
-.intro-team .dark { z-index: 1; background: linear-gradient(transparent 56%, rgba(11, 13, 16, 0.92) 86%); }
-.intro-team.own .dark { background: linear-gradient(var(--you) 0 0) 0 0 / 100% var(--thick) no-repeat, linear-gradient(transparent 50%, rgba(11, 13, 16, 0.92) 80%); }
+.intro-team .stage::after { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(transparent 56%, #0b0d10 88%); }
+.intro-team.own .stage::after { background: linear-gradient(var(--you) 0 0) 0 0 / 100% var(--thick) no-repeat, linear-gradient(transparent 50%, #0b0d10 84%); }
 /* two who belong together: one in front, the other a step behind. All look to the arena, so on its other side everything is the other way round */
-.intro-player { --at: 50%; --name: 0%; position: absolute; inset: 0; }
-/* the picture of a soldier ends at the elbows. The side toward the other one fades, or it would be cut off straight there */
-.intro-player > div { --turn: 1; position: absolute; left: var(--at); top: 14px; translate: -50% 0; scale: calc(var(--turn) * var(--big)) var(--big); display: grid; transform-origin: 50% 0; mask: linear-gradient(90deg, #000 87%, transparent 99%); }
+.intro-player { --at: 50%; --down: 14px; --turn: 1; position: absolute; inset: 0; }
+.intro-player > div { position: absolute; left: var(--at); top: var(--down); display: grid; translate: -50% 0; scale: calc(var(--turn) * var(--near, var(--big))) var(--near, var(--big)); transform-origin: 50% 0; }
 .intro-player canvas { grid-area: 1 / 1; }
-.intro-team[data-count='2'] .intro-player:first-of-type { --at: 78%; }
-.intro-team[data-count='2'] .intro-player:first-of-type > div { top: 4px; scale: calc(0.84 * var(--turn) * var(--big)) calc(0.84 * var(--big)); filter: brightness(0.7); mask: linear-gradient(#000 52%, transparent 74%); }
-.intro-team[data-count='2'] .intro-player:last-of-type { --at: 36%; }
-.intro-team.right[data-count='2'] .intro-player:first-of-type { --at: 22%; }
-.intro-team.right[data-count='2'] .intro-player:last-of-type { --at: 64%; }
-.intro-team.right .intro-player > div { --turn: -1; }
+.intro-team[data-count='2'] .intro-player:first-of-type { --at: 82%; --down: 0px; }
+.intro-team[data-count='2'] .intro-player:first-of-type > div { filter: brightness(0.66); }
+.intro-team[data-count='2'] .intro-player:last-of-type { --at: 42%; --down: 4px; }
+.intro-team[data-count='2'] .intro-player:last-of-type > div { filter: drop-shadow(0 0 8px rgba(0, 0, 0, 0.55)); }
+.intro-team.right .intro-player { --turn: -1; }
+.intro-team.right[data-count='2'] .intro-player:first-of-type { --at: 18%; }
+.intro-team.right[data-count='2'] .intro-player:last-of-type { --at: 58%; }
 /* somebody's own picture, in the corner on their side */
 .intro-player > :last-child:not(p) { position: absolute; z-index: 2; left: 9px; top: 9px; }
 .intro-team.left[data-count='2'] .intro-player:first-of-type > :last-child:not(p), .intro-team.right .intro-player:last-of-type > :last-child:not(p) { left: auto; right: 9px; }
@@ -61,5 +61,8 @@
 .intro-player b { font: 700 24px/26px var(--font); color: var(--ink); }
 .intro-player small { font: inherit; }
 .intro-player small:empty { display: none; }
-/* a window that is almost as high as wide */
+/* a window that is almost as high as wide: a helmet still fits on the plate */
+.intro-team.cramped { --near: calc(0.78 * var(--big)); }
+.intro-team.cramped[data-count='2'] .intro-player:last-of-type { --down: calc(30px * var(--big)); }
+.intro-team.cramped[data-count='2'] .intro-player:first-of-type { --down: calc(16px * var(--big)); }
 .intro-team.cramped .intro-player > :last-child:not(p) { display: none; }

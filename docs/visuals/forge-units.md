@@ -51,6 +51,7 @@ What makes them look good at 148 pixels, from many tries:
 - **Finer models.** The units are built again with three times the segments and round bevels (`fine` in `kit.py`), so a helmet is round and every edge catches the light. The models in the game stay as they are.
 - **No brown.** Exhausts and tires are brown up close, which looks rusty, so they turn gray (`FINISH`, and `howitzer()`).
 - **The face stands in the upper half**, because the name covers the lower quarter.
+- **The game paints on two places**: the number on the Trooper's helmet, and a stroke for each destroyed building on four kinds of soldiers ([hud.md](hud.md#the-selection-panel)). Their positions are in `src/ui/decals.ts`, in pixels of a picture 320 high. After a new pose or crop they have to be measured again, or the strokes hang in the air.
 
 **Buildings get the same treatment**: `npx tsx tools/building-shapes.ts /tmp/shapes` writes the shapes that the game builds in `src/render/three/arena/`, and `python portrait.py [name ...] --spp 40` in `art/forge/buildings` renders them to `public/forge/buildings/portraits/`, in the same two parts but as squares. Six take about four minutes on four cores, two at a time in three processes. The symbol on a bunker's roof is left out, because it depends on the tile.
 

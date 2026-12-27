@@ -1,5 +1,5 @@
 import './intro.css';
-import { MAP, UT } from '../config';
+import { MAP, UT, type UnitType } from '../config';
 import { playerFace } from '../collection';
 import { livingSoldier } from '../collection/look';
 import type { Game } from '../game';
@@ -31,11 +31,16 @@ const RIM = 3;
 /** What stays free around it, in HUD pixels: for the word above it, below it, and for the players at its sides. */
 const ROOM = { above: 150, below: 24, beside: 250 };
 /**
- * The plate of a team, in HUD pixels: how high it is, how wide with one player and with two, and how high the soldiers on it
- * are. `apart`: how far from the arena they are, and `edge`: at least how far from the edge of the window, with the steel
- * around them. In a low window they get smaller, until `between` is left from one team to the other.
+ * The plate of a team, in HUD pixels: how high it is, and how wide with one player and with two. `apart`: how far from the
+ * arena they are, and `edge`: at least how far from the edge of the window, with the steel around them. In a low window they
+ * get smaller, until `between` is left from one team to the other.
  */
-const PLATE = { high: 232, wide: [250, 372], soldier: 236, apart: 24, edge: 20, between: 40 };
+const PLATE = { high: 232, wide: [250, 372], apart: 24, edge: 20, between: 40 };
+/**
+ * How high the pictures on it are, of somebody alone, in front and behind. The picture of a soldier ends at the elbows, so in front
+ * it is wider than the plate. Two of a kind would be one picture twice, so the partner is another kind.
+ */
+const SOLDIER = { alone: 236, front: 300, behind: 236 };
 /** Somebody's own picture, in the upper corner beside their soldier. A name with more letters than this is smaller and may take two lines. */
 const FACE = 32;
 const LONG = 9;
@@ -167,12 +172,16 @@ export class Intro {
       const own = w.allied(players[0], game.human);
       const el = document.createElement('div');
       el.className = `intro-team ${x < MAP.size / 2 ? 'left' : 'right'}${own ? ' own' : ''}`;
-      el.innerHTML = '<div class="slab"><i class="stage within"></i><i class="dark within"></i></div>';
+      el.innerHTML = '<div class="slab"><div class="stage within"></div></div>';
       el.style.setProperty('--team', TEAM[own ? game.human : players[0]]);
       el.dataset.count = String(players.length);
       this.el.append(el);
       // one stands in front, the player themselves in their own team, and the partner a step behind
-      for (const p of [...players].sort((a, b) => Number(a === game.human) - Number(b === game.human) || b - a)) el.firstElementChild!.append(this.player(p, PLATE.soldier));
+      const order = [...players].sort((a, b) => Number(a === game.human) - Number(b === game.human) || b - a);
+      for (const p of order) {
+        const [type, size] = order.length === 1 ? [UT.Trooper, SOLDIER.alone] as const : p === order.at(-1) ? [UT.Trooper, SOLDIER.front] as const : [UT.Raider, SOLDIER.behind] as const;
+        el.querySelector('.stage')!.append(this.player(p, type, size, x > MAP.size / 2));
+      }
       return { el, steel: new Steel(el, 'left', '.slab', 0), wide: PLATE.wide[Math.min(players.length, 2) - 1], players, x, y };
     });
   }
@@ -187,8 +196,8 @@ export class Intro {
     return partners.length ? `You and ${partners.join(' and ')} against ${many} other team${teams === 1 ? '' : 's'}` : `You against ${many} other${teams === 1 ? '' : 's'}`;
   }
 
-  /** Somebody who plays: their soldier, with the name below. */
-  private player(player: number, size: number): HTMLElement {
+  /** Somebody who plays: a soldier of theirs, with the name below. */
+  private player(player: number, type: UnitType, size: number, mirrored: boolean): HTMLElement {
     const { game } = this;
     const me = player === game.human;
     const person = me || (!!game.online && !game.online.sim.isAI(player));
@@ -197,7 +206,7 @@ export class Intro {
     el.style.setProperty('--team', TEAM[player]);
     el.style.setProperty('--ink', TEAM_INK[player]);
     el.innerHTML = '<div></div><p><span><b></b><small></small></span></p>';
-    livingSoldier(game, this.living, player, UT.Trooper, player, size, el.querySelector('div')!);
+    livingSoldier(game, this.living, player, type, player, size, el.querySelector('div')!, mirrored);
     const name = el.querySelector('b')!;
     name.textContent = me ? 'You' : game.hud!.playerName(player);
     name.classList.toggle('long', name.textContent.length > LONG);

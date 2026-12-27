@@ -1,6 +1,6 @@
 import { quality } from '../render/quality';
 import { screenShake } from '../settings/list';
-import { isFilled, sheet } from './portraits';
+import { type Decal, isFilled, sheet } from './portraits';
 import { Scars } from './scars';
 
 /**
@@ -254,6 +254,11 @@ export class Living {
   /** Those in this picture have this share of their health left, on average, and are this `worn` by the match (wear.ts). They look like it. */
   hurt(who: number, health: number, worn = 0): void {
     this.scars.set(who, health, worn);
+  }
+
+  /** This is what they have painted on their armor. */
+  decorate(who: number, decal: Decal | null): void {
+    this.scars.decorate(who, decal);
   }
 
   private repainted(who: number): void {

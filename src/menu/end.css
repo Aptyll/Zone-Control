@@ -77,6 +77,7 @@
 .end-teams .me > td:last-child { font-weight: 700; color: #fff; }
 .end-place { width: 28px; font: 700 20px var(--font); color: #fff; }
 .end-fate { font-size: var(--small); color: #77818c; }
+.end-fate.won { color: #fff; }
 /* the face stands beside the name without being a part of the line, or it would push the name below the score */
 .end-name { --rim: 1px; --edge: color-mix(in srgb, var(--team) 80%, #14171b); position: relative; color: var(--ink); }
 .end-list .end-name { padding-left: calc(var(--face) + 8px); }
