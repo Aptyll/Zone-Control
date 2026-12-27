@@ -171,6 +171,85 @@ describe('tips', () => {
     expect(waits((t) => { t.dismiss(); hurry = true; }, { urgent: true, ready: () => hurry })).toBeLessThan(0.3);
   });
 
+  it('goes first and does not wait for the long pause when its moment is now', () => {
+    const w = make();
+    let now = false;
+    const second = (timely: boolean) => {
+      forgetRead();
+      const t = some({ id: 'a' }, { id: 'b' }, { id: 'c', ready: () => now, timely: () => timely });
+      now = false;
+      pass(t, w, 1);
+      t.dismiss();
+      now = true;
+      return [changes(t, w), t.current?.def.id] as const;
+    };
+    expect(second(false)).toEqual([expect.closeTo(TIPS.pause, 0), 'b']);
+    expect(second(true)).toEqual([expect.closeTo(TIPS.gap, 0), 'c']);
+  });
+
+  it('tells somebody with half the minerals for a second bunker at once to keep them, and what to press when there are enough', () => {
+    const w = make();
+    const me = w.players[0];
+    const t = engine(true);
+    t.onAction('upgrade');
+    pass(t, w, 1);
+    t.dismiss();
+    me.minerals = TIPS.saveFrom - 1;
+    pass(t, w, TIPS.pause - 1);
+    expect(t.current).toBeNull();
+    me.minerals = TIPS.saveFrom;
+    pass(t, w, 0.2);
+    expect(t.current?.def.id).toBe('save');
+    expect(t.count(w)).toEqual({ of: 'minerals', need: STRUCT_STATS[ST.Bunker].cost, have: TIPS.saveFrom });
+    me.minerals = STRUCT_STATS[ST.Bunker].cost;
+    pass(t, w, TIPS.gap + 0.3);
+    expect(t.current?.def.id).toBe('bunker');
+  });
+
+  it('goes at once when the player does what a report says, and comes again after the same mistake', () => {
+    const w = make();
+    const t = engine(true);
+    const { fights } = t as unknown as { fights: { update(): unknown } };
+    const lose = () => {
+      fights.update = () => ({ why: 'walking', text: '<strong>Let them shoot</strong> They walked.', by: null, fair: false, now: true, follow: 'attack' });
+      t.update(0.1, w);
+      fights.update = () => null;
+      return t.current?.def.id;
+    };
+    for (let i = 0; i < TIPS.reads; i++) {
+      expect(lose()).toBe('loss');
+      t.onAction('army');
+      t.update(0.1, w);
+      expect(t.current?.def.id).toBe('loss');
+      t.onAction('attack');
+      t.update(0.1, w);
+      expect(t.current).toBeNull();
+    }
+    expect(lose()).not.toBe('loss'); // known by now
+  });
+
+  it('points at an enemy bunker that is being built, as long as it is weak and the army is not there yet', () => {
+    const w = make();
+    const def = TIP_LIST.find((d) => d.id === 'site')!;
+    const c = { w, me: 0, host: { human: 0, name, selected: () => 0 }, did: () => false, just: () => false, loss: null, losses: 0 };
+    const site = w.addStructure(2, ST.Bunker, 87.5, 87.5, false);
+    squad(w, 0, 40, 30, 30);
+    const eye = w.spawnUnit(0, UT.Trooper, 87.5, 75)!;
+    see(w);
+    expect(def.ready(c)).toBe(true);
+    expect(def.pings!(c)[0].of).toBe(site);
+    site.progress = TIPS.siteUntil;
+    expect(def.ready(c)).toBe(false);
+    site.progress = 0.1;
+    squad(w, 0, TIPS.atLeast, 87.5, 70);
+    expect(def.still!(c)).toBe(false);
+    eye.x = eye.y = 30;
+    for (const u of w.units) if (u.alive && u.owner === 0) u.x = u.y = 30;
+    see(w);
+    expect(def.ready(c)).toBe(false); // only while the player sees it...
+    expect(def.still!(c)).toBe(true); // ...but they know by now that it is there
+  });
+
   /** Plays matches with nothing but this tip, whose words take a moment to read. Counts how often it comes in each. */
   const plays = (matches: number, tip: Partial<TipDef>, during: (t: TipEngine, w: World) => void) => Array.from({ length: matches }, () => {
     const w = make();
@@ -297,6 +376,18 @@ describe('tips', () => {
     expect(t.current).toBeNull();
     me.minerals = 230;
     expect(come(t, w, 20)).not.toContain('now');
+  });
+
+  it('does not say the same again right after that, in the words of another tip', () => {
+    const { cost } = STRUCT_STATS[ST.Bunker];
+    const goal = (tip?: string): Goal => ({ of: 'minerals', need: cost, about: { show: 'bunker' }, then: '<strong>Build a second bunker</strong> One can be elite.', tip });
+    const next = (tip?: string) => {
+      const { w, t, me } = told(goal(tip));
+      me.minerals = cost;
+      return come(t, w, 30);
+    };
+    expect(next()).toEqual(['now', 'bunker']);
+    expect(next('bunker')).toEqual(['now']);
   });
 
   it('takes back a tip that is no longer true, and says it again when it is', () => {

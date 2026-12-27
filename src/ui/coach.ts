@@ -51,8 +51,11 @@ interface Advice { text: string; goal?: Goal }
 
 /** What there has to be enough of. */
 export interface Need { of: 'soldiers' | 'minerals'; need: number }
-/** What the player was told to wait for. Once it is there, `then` says what to press, with a picture of what that is about. Soldiers have only one use: a tip knows where to send them. */
-export type Goal = Need & ({ of: 'soldiers' } | { of: 'minerals'; about: Subject; then: string });
+/**
+ * What the player was told to wait for. Once it is there, `then` says what to press, with a picture of what that is about. `tip`
+ * is the calm tip that would say the same. Soldiers have only one use: a tip knows where to send them.
+ */
+export type Goal = Need & ({ of: 'soldiers' } | { of: 'minerals'; about: Subject; then: string; tip?: string });
 
 /** Who did it or who helps, for the picture beside the words: a kind of soldier, a building or a nuke. */
 export type Culprit = { owner: number } & ({ unit: UnitType } | { struct: StructType } | { nuke: true });
@@ -68,10 +71,15 @@ export interface Loss {
   fair: boolean;
   /** It helps in this very fight, or in one that is going on. */
   now: boolean;
+  /** What a player does who follows it, as the tips call it. */
+  follow?: string;
 }
 
 /** These help right away. All others are about the next attack, or about what to buy. */
 const RIGHT_NOW: ReadonlySet<Cause> = new Set(['nuke', 'ownNuke', 'walking', 'onBuilding', 'turret', 'howitzer', 'teams', 'home', 'alone']);
+
+/** What the player does next when they follow it. The others ask to wait for something, or to stay away. */
+const FOLLOWED: Partial<Record<Cause, string>> = { walking: 'attack', onBuilding: 'attack', alone: 'signal', home: 'turret', upgrades: 'upgrade', elite: 'elite' };
 
 /** What to do next as the heading, and one line about what happened. Most people read only the heading in a fight, so it is never about the past. */
 const tell = (now: string, why: string, goal?: Goal): Advice => ({ text: `<strong>${now}</strong> ${why}`, goal });
@@ -241,7 +249,7 @@ export class FightWatch {
     if (!why || (this.said.get(why[0]) ?? 0) >= COACH.sayTimes) return null;
     this.said.set(why[0], (this.said.get(why[0]) ?? 0) + 1);
     this.quietUntil = w.time + COACH.quietSeconds;
-    return { why: why[0], ...why[1], by: why[2] ?? this.busiest(even ? this.own(f) : [...f.foes.values()]), fair: even, now: RIGHT_NOW.has(why[0]) };
+    return { why: why[0], ...why[1], by: why[2] ?? this.busiest(even ? this.own(f) : [...f.foes.values()]), fair: even, now: RIGHT_NOW.has(why[0]), follow: FOLLOWED[why[0]] };
   }
 
   /** What the fight cost both sides. A partner who fought along is in both numbers, or they would not belong together. */
@@ -261,9 +269,9 @@ export class FightWatch {
     return { of: 'soldiers', need: w.players[this.me].supplyCap };
   }
 
-  /** Something to buy: `now` with its keys, or `later` and what to save. After that comes `now` again, with one line about what it is for. */
-  private buy(w: World, cost: number, about: Subject, now: string, later: string, why: string, use: string): Advice {
-    return w.players[this.me].minerals >= cost ? tell(now, why) : tell(later, why, { of: 'minerals', need: cost, about, then: tell(now, use).text });
+  /** Something to buy: `now` with its keys, or `later` and what to save. After that comes `now` again, with one line about what it is for. `tip`: see `Goal`. */
+  private buy(w: World, cost: number, about: Subject, now: string, later: string, why: string, use: string, tip?: string): Advice {
+    return w.players[this.me].minerals >= cost ? tell(now, why) : tell(later, why, { of: 'minerals', need: cost, about, then: tell(now, use).text, tip });
   }
 
   /** The player's own soldiers in a fight, by kind. */
@@ -385,17 +393,17 @@ export class FightWatch {
     const match = (by: number, whom: string) => `match <b>${Math.round(10 * by)}</b> ${whom}.`;
     if (byUpgrades > byElite && byUpgrades > byKind) {
       const cost = w.upgradeCostFor(this.me, 'weapons');
-      return ['upgrades', this.buy(w, cost, { sign: 'weapons' }, 'Upgrade your damage: {upgrades} {up-weapons}', `Save ${number(cost)} minerals to upgrade your damage`, `Theirs are upgraded: 10 ${match(byUpgrades, 'of yours')}`, 'It counts for all your soldiers.'), by];
+      return ['upgrades', this.buy(w, cost, { sign: 'weapons' }, 'Upgrade your damage: {upgrades} {up-weapons}', `Save ${number(cost)} minerals to upgrade your damage`, `Theirs are upgraded: 10 ${match(byUpgrades, 'of yours')}`, 'It counts for all your soldiers.', 'levels'), by];
     }
     // every ring makes better soldiers than the one around it
     if (byKind > byElite) {
-      return ['kind', this.buy(w, bunkerCost, { show: 'bunker' }, `Build a bunker closer to the middle: ${bunker}`, 'Build your next bunker closer to the middle', `Tiles there make ${theirs}: 10 ${match(byKind, ours)}`, 'The sign on a tile shows its soldiers.'), by];
+      return ['kind', this.buy(w, bunkerCost, { show: 'bunker' }, `Build a bunker closer to the middle: ${bunker}`, 'Build your next bunker closer to the middle', `Tiles there make ${theirs}: 10 ${match(byKind, ours)}`, 'The sign on a tile shows its soldiers.', 'bunker'), by];
     }
     const { cost, needBunkers } = STRUCT_ORDERS.elite;
     const beaten = `10 elite ${theirs} ${match(byElite, 'normal ones')}`;
     return ['elite', w.players[this.me].bunkerCount < needBunkers
-      ? this.buy(w, bunkerCost, { show: 'bunker' }, `Build a second bunker: ${bunker}`, 'Build a second bunker: then one can be elite', beaten, 'Then one of them can be elite.')
-      : this.buy(w, cost, { show: 'elite' }, 'Make a bunker elite: {bunkers} {elite}', `Save ${number(cost)} minerals to make a bunker elite`, beaten, 'Its soldiers are much stronger.'), by];
+      ? this.buy(w, bunkerCost, { show: 'bunker' }, `Build a second bunker: ${bunker}`, 'Build a second bunker: then one can be elite', beaten, 'Then one of them can be elite.', 'bunker')
+      : this.buy(w, cost, { show: 'elite' }, 'Make a bunker elite: {bunkers} {elite}', `Save ${number(cost)} minerals to make a bunker elite`, beaten, 'Its soldiers are much stronger.', 'elite'), by];
   }
 }
 
