@@ -115,7 +115,7 @@ export class CommandCard {
       case 'army': return this.army();
       case 'builder': return this.builder();
       case 'bunker': return this.bunker();
-      case 'depot': return [this.structOrder('depot', slotOf('X'), 'X', 'Expand', `+${STRUCT_ORDERS.depot.supply} supply and a tougher cache. One more Howitzer allowed at a time.`), ...this.common()];
+      case 'depot': return [this.structOrder('depot', slotOf('X'), 'X', 'Expand', `Your army has room for ${STRUCT_ORDERS.depot.supply} more soldiers. The cache is tougher, and you may have one more Howitzer at a time.`), ...this.common()];
       case 'building': return this.common();
       case 'upgrades': return this.upgrades();
       case 'destroy': return this.destroy();

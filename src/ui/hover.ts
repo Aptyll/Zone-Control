@@ -1,4 +1,4 @@
-import { CONTROLS, CRYSTALS, MAP, RING_NAMES, RING_SPAWN, ST, STRUCT_STATS, TILE, TIPS, UNIT_STATS, WATCHTOWER } from '../config';
+import { CONTROLS, CRYSTALS, MAP, RING_SPAWN, ST, STRUCT_STATS, TILE, TIPS, UNIT_STATS, WATCHTOWER } from '../config';
 import type { Game } from '../game';
 import { structureAt, unitAt } from '../input/pick';
 import { FEEDBACK } from '../render/feedback';
@@ -59,7 +59,7 @@ export function describeAt(g: Game, x: number, y: number): Card | null {
   const ring = ringAt(x, y);
   const unit = UNIT_STATS[RING_SPAWN[ring]];
   const what = unit.blurb.replace(/, from bunkers[^.]*/, ''); // the heading says that already
-  return { id: `ring${ring}`, html: `${cardHead(RING_NAMES[ring])}A bunker here makes <b>${unit.plural}</b>.<br>${what}`, of: around(tx, ty, TIPS.symbolRadius / 2) };
+  return { id: `ring${ring}`, html: `${cardHead(`${unit.name} tile`)}A bunker here makes <b>${unit.plural}</b>.<br>${what}`, of: around(tx, ty, TIPS.symbolRadius / 2) };
 }
 
 /** Shows `describeAt` in the HUD tooltip once the mouse rests on the board, and only while that is still under it. */

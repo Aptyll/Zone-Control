@@ -278,9 +278,9 @@ export interface StructStats {
 
 export const STRUCT_STATS: StructStats[] = [
   { name: 'Bunker', hp: 50000, size: 3 * U, cost: 1000, buildTime: 60, repairTime: 100, armor: 0, sight: 10 * U, bounty: 500, hotkey: 'Z',
-    blurb: 'Makes a free soldier every 2 seconds, forever. The tile it stands on decides which. +5 supply. One per tile.' },
+    blurb: 'Makes a free soldier every 2 seconds, forever. The tile it stands on decides which kind. Your army has room for 5 more. One per tile.' },
   { name: 'Supply Cache', hp: 20000, size: 2.5 * U, cost: 350, buildTime: 20, repairTime: 40, armor: 0, sight: 9 * U, bounty: 150, hotkey: 'X',
-    blurb: '+5 supply. Can be upgraded for 5 more. Needs 2 bunkers.' },
+    blurb: 'Your army has room for 5 more soldiers, and for another 5 once it is expanded. Needs 2 bunkers.' },
   { name: 'Sensor Tower', hp: 10000, size: 1 * U, cost: 125, buildTime: 15, repairTime: 20, armor: 0, sight: 12 * U, bounty: 50, hotkey: 'C',
     blurb: 'Shows enemies through the fog, two tiles around.' },
   { name: 'Shield Tower', hp: 10000, size: 1 * U, look: 2 * U, cost: 125, buildTime: 15, repairTime: 20, armor: 0, sight: 9 * U, bounty: 50, hotkey: 'V',

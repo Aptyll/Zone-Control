@@ -1,5 +1,5 @@
 import {
-  CRYSTALS, MAP, NUKE, RING_NAMES, RING_SPAWN, SIM_HZ, ST, STRUCT_STATS, TILE, UNIT_STATS, type StructType,
+  CRYSTALS, MAP, NUKE, RING_SPAWN, SIM_HZ, ST, STRUCT_STATS, TILE, UNIT_STATS, type StructType,
 } from '../config';
 import { screenShake } from '../settings/list';
 import { uiScale } from '../settings/uiScale';
@@ -621,7 +621,7 @@ export class Renderer {
       }
       // why it cannot stand here, or what a bunker will make. The other buildings speak for themselves
       const ring = ringAt(x, y);
-      const says = err || (type === ST.Bunker ? `${RING_NAMES[ring]}: makes ${UNIT_STATS[RING_SPAWN[ring]].plural}` : '');
+      const says = err || (type === ST.Bunker ? `Makes ${UNIT_STATS[RING_SPAWN[ring]].plural}` : '');
       const look = (STRUCT_STATS[type].look ?? STRUCT_STATS[type].size) / 2;
       const edge = (look + FEEDBACK.buildingGap) * game.cam.ky;
       if (says) this.label(game, x, y, edge + game.view.roofRise({ type, look }), says, ok ? FEEDBACK.placing.text : FEEDBACK.placing.no, ok ? Infinity : game.effects.refused);

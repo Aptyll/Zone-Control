@@ -4,7 +4,7 @@ import { closeIn } from '../render/shapes';
 import { uiScale } from '../settings/uiScale';
 import { STRUCT_STATS } from '../config';
 import type { SignalKind } from '../sim/entities';
-import { SIGNAL_AWAY, SIGNAL_WORDS, together, wayClear, type Block, type SignalMark } from './signals';
+import { COMPUTER_WORDS, SIGNAL_AWAY, SIGNAL_WORDS, together, wayClear, type Block, type SignalMark } from './signals';
 
 /**
  * Look of the signals. A badge is a small dark slab, lit from above like the console, with a line in the player's color around
@@ -240,7 +240,7 @@ function linesOf(marks: readonly SignalMark[], game: Game): Words[] {
   const kinds = [...new Set(marks.map((m) => m.kind))];
   const asked = (m: SignalMark, from: number[]): Words => {
     const away = m.edge && SIGNAL_AWAY[m.kind];
-    if (!away) return [[SIGNAL_WORDS[m.kind], S.pale]];
+    if (!away) return [[(game.world.players[m.from].isAI && COMPUTER_WORDS[m.kind]) || SIGNAL_WORDS[m.kind], S.pale]];
     if (!m.on) return [[`${away[1]} there`, S.pale]];
     const what = STRUCT_STATS[m.on.type].name.toLowerCase();
     if (from.length === 1 && from[0] === m.on.owner) return [[`${away[0]} my ${what}`, S.pale]];

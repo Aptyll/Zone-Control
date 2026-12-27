@@ -15,11 +15,11 @@ const FALLING = 'Dying where you are not looking';
 
 /** Left to right. The id is also the name of the group's key in the settings. */
 const GROUPS = [
-  { id: 'army', name: 'Army', icon: 'u0', tip: 'All your soldiers. Twice shows where most of them are.' },
-  { id: 'bunkers', name: 'Bunkers', icon: 'bunker', tip: 'All your bunkers. Twice shows one, first the one under fire. Again the next.' },
-  { id: 'builder', name: 'Builder', icon: 'u5', tip: 'Builds, repairs and calls nukes. Twice shows where it is.' },
+  { id: 'army', name: 'Army', icon: 'u0', tip: 'All your soldiers. Press twice to see where most of them are.' },
+  { id: 'bunkers', name: 'Bunkers', icon: 'bunker', tip: 'All your bunkers. Press twice to see one of them, first the one under fire, and again to see the next.' },
+  { id: 'builder', name: 'Builder', icon: 'u5', tip: 'Builds, repairs and calls nukes. Press twice to see where it is.' },
   { id: 'upgrades', name: 'Upgrades', icon: 'up', tip: 'Make every soldier and building stronger, for the whole match.' },
-  { id: 'howitzers', name: 'Howitzers', icon: 'u4', tip: 'All your Howitzers. Twice shows where they are.' },
+  { id: 'howitzers', name: 'Howitzers', icon: 'u4', tip: 'All your Howitzers. Press twice to see where they are.' },
 ] as const;
 
 export type GroupId = (typeof GROUPS)[number]['id'];
@@ -181,7 +181,7 @@ export class GroupTabs {
       this.fill(e, {
         count: String(members.length), lines: health(hp / max),
         mood: hit ? (units.size ? 'fight' : 'alarm') : undefined, why: hit ? (units.size ? FALLING : UNSEEN) : '',
-      }, key, on, `${cardHead('Your group', key)}${names.join(', ')}<br>${withKeys(`Twice shows where it is. {Ctrl} + {${OWN_GROUPS[i]}} replaces it with your selection, {Shift} + {${OWN_GROUPS[i]}} adds to it.`)}`);
+      }, key, on, `${cardHead('Your group', key)}${names.join(', ')}<br>${withKeys(`Press twice to see where it is. {Ctrl} + {${OWN_GROUPS[i]}} replaces it with your selection, {Shift} + {${OWN_GROUPS[i]}} adds to it.`)}`);
     });
     const there = this.own.map((e) => !e.classList.contains('hidden'));
     const last = there.lastIndexOf(true);
