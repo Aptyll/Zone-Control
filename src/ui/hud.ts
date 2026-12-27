@@ -4,7 +4,6 @@ import {
 import type { Game } from '../game';
 import type { Mode as Order } from '../input/input';
 import { FIRST_SEAT, TEAM_HUD as TEAM, playerLook } from '../render/palette';
-import { quality } from '../render/quality';
 import type { Words } from '../render/words';
 import { keyFor, keyLabel, onKeysChange, withKeys } from '../settings/keys';
 import { screenShake, teamColors, tips as tipsSetting } from '../settings/list';
@@ -77,7 +76,7 @@ export class Hud {
   private tipSteps = Infinity; // how many of its keys had done their work, the last time we looked
   /** What has a light from a tip right now, by the name of the class. */
   private lit = new Map<string, Element[]>();
-  private towerMine = false;
+  private towerOurs = false;
   private towerFor = 0;
   private towerTold = 0;
   private noticeKeys = new Map<string, number>();
@@ -201,7 +200,6 @@ export class Hud {
       this.match?.resize();
       this.settings.resize();
     });
-    quality.onLowered = () => this.notice('Less detail, smoother match. Change it in the settings', 'info', { face: sign('settings', '#c3ccd6') });
     this.card = new CommandCard(this.g, () => this.upgradesOpen, (msg) => this.answer(msg));
     this.selection = new SelectionPanel(this.g, this.el.selpanel, this.wear, () => this.tabs.shown, () => (this.upgradesOpen ? this.buttons.pointed : null), (e) => this.fillIcons(e));
     this.tabs = new GroupTabs(this.g, this.el.tabs, this.el.groups, () => this.group(), (id, e) => this.g.input.group(id, e), (e) => this.fillIcons(e));
@@ -381,7 +379,7 @@ export class Hud {
     this.selection.prepare();
     preloadPortraits(this.g.skins[this.g.human]);
     this.tips = this.newTips();
-    this.towerMine = false;
+    this.towerOurs = false;
     this.towerFor = this.towerTold = 0;
     this.purse.set(this.g.world.players[this.g.focus].minerals, true);
     this.onSelectionChange();
@@ -541,17 +539,21 @@ export class Hud {
     return this.group() === id && !(id === 'army' && this.tips.leftBehind(this.g.world));
   }
 
-  /** Tells the player when their side takes or loses the tower in the middle. */
+  /** Tells the player when their side takes or loses the tower in the middle. What a partner sees from it, they see as well. */
   private updateTower(dt: number): void {
-    if (this.g.replay) return;
-    const mine = !!this.g.world.fog.towerHolders[this.g.human];
-    this.towerFor = mine === this.towerMine ? 0 : this.towerFor + dt;
+    const { replay, human: me, world: w } = this.g;
+    if (replay) return;
+    const team = [me, ...w.partners(me).map((p) => p.id)];
+    const holder = team.find((i) => w.fog.towerHolders[i]);
+    const ours = holder !== undefined;
+    this.towerFor = ours === this.towerOurs ? 0 : this.towerFor + dt;
     if (this.towerFor < TOWER_SETTLED) return;
     this.towerFor = 0;
-    this.towerMine = mine;
+    this.towerOurs = ours;
     if (++this.towerTold > TOWER_NEWS) return;
-    const still = () => this.towerMine === mine && this.towerFor < TOWER_OVER;
-    this.notice(mine ? 'You hold the watchtower. You see the whole center' : 'You lost the watchtower', mine ? 'good' : 'info', { face: sign('tower', mine ? TEAM[this.g.human] : '#c3ccd6'), still });
+    const still = () => this.towerOurs === ours && this.towerFor < TOWER_OVER;
+    if (!ours) this.notice(`${team.length > 1 ? 'Your team' : 'You'} lost the watchtower`, 'info', { face: sign('tower', '#c3ccd6'), still });
+    else this.notice(holder === me ? 'You hold the watchtower. You see the whole center' : `${named(holder)} holds the watchtower. You both see the whole center`, 'good', { face: sign('tower', TEAM[holder]), still });
   }
 
   onModeChange(): void {

@@ -66,7 +66,7 @@ const gameUrl = require('./game-url.cjs');
   const [top, bottom] = await between();
   check('the place stays in view above them', y > top && y < bottom, [top, y, bottom]);
   check('the winners are first and marked', (await page.textContent('.end-teams tbody')).includes('Winner') && await page.locator('.end-teams tbody').first().getAttribute('class') === 'own');
-  check('the numbers have arrived', (await page.textContent('.end-own div:nth-child(3) b')) === String(await page.evaluate(() => window.game.world.players[0].stats.structuresDestroyed)));
+  check('the numbers have arrived', (await page.textContent('.end-own div:nth-child(2) b')) === String(await page.evaluate(() => window.game.world.players[0].stats.structuresDestroyed)));
   await page.keyboard.press('Escape');
   check('Esc leaves them open', (await st()).phase === 'screen end-results');
   await page.click('#harder-btn');

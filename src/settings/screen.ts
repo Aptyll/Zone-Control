@@ -5,6 +5,7 @@ import { ACTIONS, keyFor, onKeysChange, resetKeys } from './keys';
 import { KeysPage } from './keysPage';
 import './list';
 import { PICTURES } from './pictures';
+import { NOW } from './rows';
 import { ink } from '../render/palette';
 import { arrowChoice, markChoice } from '../ui/choice';
 import { icon } from '../ui/icons';
@@ -52,7 +53,7 @@ function defaultText({ def, control }: AnySetting): string {
 
 /** A row for one of the settings in list.ts. Once changed, it has a button that takes it back to how it came. */
 function settingRow(s: AnySetting, stops: Array<() => void>): HTMLElement {
-  const r = row(s.def.label, s.def.hint, controlFor(s, stops));
+  const r = row(s.def.label, NOW[s.def.id]?.() ?? s.def.hint, controlFor(s, stops));
   r.classList.toggle('pictured', s.def.id in PICTURES);
   const undo = document.createElement('button');
   undo.type = 'button';

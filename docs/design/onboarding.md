@@ -136,7 +136,7 @@ Rules for tips:
 | | Walk the army over it | Crystal collected | |
 | | Spend: press 4, then W | An upgrade is bought | |
 | | Second bunker: 3, Z, click the green square | Placed, or the Builder is walking there | A row shows Troopers to Snipers, edge to center. Minerals are kept at the bunker price, so nobody can spend them and get stuck |
-| | Press 2, right-click a meeting point | A rally order | |
+| | Press 2, right-click a rally point | A rally order | |
 | Win together | Nuke the squad: 3, N, click the squad | The squad is hit | The nuke only exists from this step on. A miss gives another one; a squad that the army kills first comes back |
 | | Call your partner: Alt and a click on the enemy bunker | A signal on that bunker | 14 partner soldiers stand beside their bunker. They answer in words, as in a match, and come. After 9 s, or after a click without Alt, a line names the button above the minimap as well, because some Linux desktops keep Alt and a click for themselves |
 | | Attack the last bunker together: 1 (everyone, also the new soldiers), A, click beside it | Bunker destroyed | The partner attacks when the player does. The bunker has 6,000 health; the last card says that real ones last much longer |
@@ -148,6 +148,7 @@ When the bunker falls, the tutorial ends like a match ([menus.md](menus.md#the-e
 - **A lesson is a picture, one or two short sentences and one row of keys** (since 2026-12-26). The picture shows what it is about, in the owner's color: an enemy bunker, your soldiers, the nuke, your partner. The sentence says what and why and names no key. The row says what to press, one key after the other: the next one is lit, a pressed one gets a tick. Two lines are the most, and `tests/tutorial.test.ts` checks all of this. Before, a lesson had a heading, a sentence with the keys inside it, a sentence of why and a list of tasks that repeated the keys.
 - **A lesson points at one thing at a time** (since 2026-12-26). While it runs, the lid above the tabs does not explain the order as well, the tile that is kept free for a Howitzer is only marked under the mouse, and the name of the enemy bunker stands above its health bar instead of on it.
 - What is mostly done already is only asked for when it is not: "1 Army" shows once the army is no longer selected.
+- **A lesson that is done stays as long as it takes to read** (12 letters a second, `TIPS.letters`), with *Next* in the place of *Skip step* for whoever has read it. The camera stays as well. Until 2026-12-27 every one was gone after 1.3 seconds: nobody could read what came of it, and the camera left the player's first nuke while it still burned ("the best moment of the game, and I am dragged away from it"). So the words are short, too: one sentence where there were two. The attack order is only answered with "There they go": the fight that belongs to the next lesson does not wait until somebody has read more. What there is to remember about it follows after the fight.
 - Each step advances on the action itself. Actions done before a step starts do not count. If a precondition is missing (nothing selected), a yellow sentence takes the place of the lesson's own and says what to press first. The same line catches the usual wrong inputs: the wrong mouse button, walking instead of attacking, shooting at the training bunker too early. In steps that need the army, a click on empty ground does not deselect it. The note that the training bunker is locked comes once in a step and twice in all, and never covers the hint of the step.
 - Everything can be done with the mouse alone: the button a step needs on the console is lit as a whole, with the same white key as in the card, until it was pressed. The pictures of keys in the card work like the keys.
 - If the Builder is pulled off the new bunker, it goes back by itself. The nuke lesson picks a spot away from the player's buildings (`TUTORIAL.nukeSpots`). The expert switch is left out of the tutorial.
@@ -297,6 +298,23 @@ Open: the partner does most of the killing, a bunker at 4% was repaired in a min
 | "The enemy bunker is hidden behind the panel at the bottom", after a jump to their soldiers | [A look at a fight](controls.md#groups-and-jumping) shows both sides of it |
 | One had asked Aqua to defend, walked on alone and lost half the army: "the screen did not tell me that she stays" | The line at the top left says "Aqua: Staying to defend" as soon as the player's own army has left |
 | Cards came up over their fights by themselves, because the mouse still lay where they had clicked. "10 of them fight like 8 of your Troopers" was one of the best sentences for one of them, and in the way half a minute later | [One move, one card](../visuals/hud.md#messages), and in a fight once in two minutes for each kind of enemy |
+
+**Seventh round**, later on 2026-12-27 (PR 408). One new helper who mostly plays shooters on a console, with the tutorial first and then teams on Easy at 1512x982. They won at 10:42 with 391 kills. The opening ("best picture of the whole game for understanding"), what a tile makes ("that sign is the best thing so far"), "Hits 15 of your side" under the mouse and the tips above the tabs helped the most. The four enemy nukes killed about 115 of their soldiers and were the one thing that felt unfair; there is no warning because the original has none (Noah).
+
+| What happened | What we changed |
+| --- | --- |
+| The tutorial left the first nuke while it burned, and no "done" sentence could be read | [They stay](#interactive-tutorial-built) as long as it takes to read them |
+| "Less detail, smoother match" in the middle of the second lesson: "I did not ask for that. What less detail?" | It stands in the settings |
+| "Meeting point" in the lesson, *Rally* on the key | "Rally point" in both |
+| "Your nuke hit. 0 kills, +0 minerals": "That sounds like I failed, but the bunker is at 3% now!" | "It has 28% left", see [messages](../visuals/hud.md#messages) |
+| "You lost the watchtower", while Aqua stood in it | It counts for the team |
+| *Nuke ready* among the upgrades while it was already on its way | Both of its keys say "in 12s" |
+| "2 buildings" in the results: "I built two bunkers, right" | "destroyed", beside the kills |
+| The numbers in the list of the results had no name | "Score" stands above them |
+| "Aqua got the 500, not me. The last shot, or who did the most?" | The reward of a selected enemy bunker says "for whoever lands the last hit" |
+| They never knew what "elite" and "Howitzer" are, and saw the tank for the first time in a crate after the match: "If I had known that *Elite* gives me THIS, I would have saved up for it" | Open |
+| Never understood: why load soldiers into a bunker, *Retire*, *Blow up*, "+0.08 range", the corner bays | Open |
+| Fifty of their soldiers stood behind Aqua's at a bunker and did not shoot, and one nuke took them all | Open, a matter of how armies move |
 
 **Soldiers inside a bunker** were never mentioned before 2026-12-25, although the first four places are free. **[Measured]** by the match pacing thread in small scenes, 60 attackers against 30 defenders at a bunker: 39 attackers are left with nobody inside, 32 with two inside (as many as with 38 defenders outside) and 27 with four inside (as many as with 42). So one inside is worth about three or four outside. The tip `inside` says so in the quiet after an attack, because during one there is no time to read it. Not tested with players yet.
 

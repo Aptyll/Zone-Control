@@ -7,6 +7,7 @@ import { skinsIn, type Skins } from './collection/catalog';
 import { myBackground, mySkins } from './collection/store';
 import { shortName } from './match/names';
 import { allMatches } from './profile/matches';
+import { count } from './profile/text';
 import { DANGER, TEAM, TEAM_LIGHT, setPalette } from './render/palette';
 import { quality } from './render/quality';
 import { createView, type WorldView } from './render/view';
@@ -28,6 +29,7 @@ import type { Intro } from './menu/intro';
 import { Camp, type Stage } from './menu/stage';
 import type { OnlineMatch } from './net/session';
 import { report } from './report';
+import { nukeDid, nukeTook } from './ui/blast';
 import { called } from './ui/doing';
 import { named } from './ui/format';
 import type { Hud } from './ui/hud';
@@ -562,14 +564,6 @@ export class Game {
     return true;
   }
 
-  /** How many soldiers an enemy's nuke cost the player, and whether it hit anything of their side at all. */
-  private hurtBy({ owner, x, y }: { owner: number; x: number; y: number }): { lost: number; hit: boolean } {
-    const { world: w } = this;
-    const ours = (o: { owner: number; x: number; y: number }, more = 0) => w.allied(o.owner, this.human) && Math.hypot(o.x - x, o.y - y) <= NUKE.radius + more;
-    const fell = w.events.filter((e) => e.t === 'death' && e.killer === owner && ours(e)) as { owner: number }[];
-    return { lost: fell.filter((e) => this.mine(e.owner)).length, hit: fell.length > 0 || w.structures.some((s) => s.lastHitTick === w.tick && ours(s, s.half)) };
-  }
-
   /** What somebody of the team earned with a bunker, a Howitzer, a Builder, a turret or a crystal. As in the original, partners see each other's. */
   private showEarned(x: number, y: number, by: number, amount: number): void {
     if (by < 0 || amount <= 0 || !(this.replay?.eye === EVERYONE || this.world.allied(by, this.human)) || !this.isVisibleAt(x, y)) return;
@@ -797,10 +791,10 @@ export class Game {
         if (this.onScreen(ev.x, ev.y)) fx.shake = Math.max(fx.shake, 1);
         if (this.replay || this.world.allied(ev.owner, me)) {
           const whose = my(ev.owner) ? 'Your' : `${named(ev.owner)}'s`;
-          this.hud?.notice(`${whose} nuke hit. ${ev.kills} ${ev.kills === 1 ? 'kill' : 'kills'}, +${ev.minerals} minerals`, 'good', { face: aboutNuke(ev.owner), at: ev });
+          this.hud?.notice(`${whose} nuke ${nukeDid(this.world, ev)}`, 'good', { face: aboutNuke(ev.owner), at: ev });
         } else {
-          const { lost, hit } = this.hurtBy(ev);
-          this.hud?.notice(`${named(ev.owner)} used a nuke!${lost ? ` You lost ${lost} ${lost === 1 ? 'soldier' : 'soldiers'}` : ''}`, hit ? 'bad' : 'big', { face: aboutNuke(ev.owner), at: ev });
+          const { lost, hit } = nukeTook(this.world, ev, me, my);
+          this.hud?.notice(`${named(ev.owner)} used a nuke!${lost ? ` You lost ${count(lost, 'soldier')}` : ''}`, hit ? 'bad' : 'big', { face: aboutNuke(ev.owner), at: ev });
         }
         if (my(ev.owner)) this.nukeRewards.push({ x: ev.x, y: ev.y, sum: 0, label: null });
         else this.pings.push({ x: ev.x, y: ev.y, age: 0, color: this.world.allied(ev.owner, me) ? TEAM[ev.owner] : DANGER });

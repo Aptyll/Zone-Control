@@ -168,7 +168,6 @@ export class CommandCard {
     const w = g.world;
     const p = w.players[g.focus];
     const noElite = w.hasEliteBunker(g.focus) ? '' : 'Needs an elite bunker';
-    const [called] = g.nukesCalled();
     const purse = p.minerals + Math.max(0, ...g.selectedBuilders().map((id) => w.reserved(w.units[id])));
     const build = (type: StructType): Cell => {
       const st = STRUCT_STATS[type];
@@ -202,7 +201,7 @@ export class CommandCard {
         },
       },
       {
-        slot: 9, key: 'N', label: 'Nuke', tone: 'danger', picture: 'nuke', note: called ? `in ${nukeIn(called, w)}s` : p.nukes ? 'ready' : `${Math.ceil(p.nukeArm / SIM_HZ)}s`, locked: p.nukes || p.nukeArm ? undefined : 'Upgrades', ready: p.nukes > 0 && !called, wait: this.arming(),
+        slot: 9, key: 'N', label: 'Nuke', tone: 'danger', picture: 'nuke', locked: p.nukes || p.nukeArm ? undefined : 'Upgrades', ...this.nuke(),
         tip: `Then left-click a target. The Builder walks into range and it goes off${NUKE.warning > 0 ? ` after ${NUKE.warning} seconds` : ' at once'}. Kills all soldiers in the middle and hits <b>your own side too</b>.${p.nukes ? ` Everyone starts with one; another costs ${NUKE.cost} in the upgrades ({upgrades} {buyNuke}).` : ''}`,
         blocked: p.nukes ? '' : p.nukeArm ? w.buyNukeError(g.focus) : `No nuke. Buy one for ${NUKE.cost}: {upgrades} {buyNuke}`, ...this.aim({ kind: 'nuke' }),
       },
@@ -306,9 +305,13 @@ export class CommandCard {
     return cells;
   }
 
-  /** Share of the wait for a bought nuke that is left. */
-  private arming(): number {
-    return this.g.world.players[this.g.focus].nukeArm / (NUKE.armTime * SIM_HZ);
+  /** How far the player's nuke is, the same on both of its keys: on the way, in hand, or bought and not ready yet. */
+  private nuke(): Pick<Cell, 'note' | 'ready' | 'wait'> {
+    const { nukes, nukeArm } = this.g.world.players[this.g.focus];
+    const [called] = this.g.nukesCalled();
+    if (called) return { note: `in ${nukeIn(called, this.g.world)}s` };
+    if (nukes) return { note: 'ready', ready: true };
+    return nukeArm ? { note: `${Math.ceil(nukeArm / SIM_HZ)}s`, wait: nukeArm / (NUKE.armTime * SIM_HZ) } : {};
   }
 
   /** What stands above the grid while the upgrades are open, because they fill all fifteen squares. */
@@ -321,7 +324,7 @@ export class CommandCard {
     const { nukeArm, nukes } = g.world.players[g.focus];
     return {
       slot: 15, key: 'N', bound: cardKey('upgrades', 'N'), label: nukes || nukeArm ? 'Nuke' : 'Buy nuke', picture: 'nuke', cost: NUKE.cost,
-      note: nukes ? 'ready' : nukeArm ? `${Math.ceil(nukeArm / SIM_HZ)}s` : undefined, ready: nukes > 0, wait: this.arming(),
+      ...this.nuke(),
       tip: `Your Builder calls it ({builder}, then {nuke}). Takes ${NUKE.armTime} seconds to get ready. You can hold one at a time.`,
       blocked: g.world.buyNukeError(g.focus),
       run: () => { if (this.canPay(NUKE.cost)) g.act({ t: 'buyNuke', player: g.focus }); },

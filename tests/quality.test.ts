@@ -90,14 +90,16 @@ describe('graphics quality choice', () => {
     expect(quality.look.name).toBe('medium');
   });
 
-  it('tells the player once, remembers the level, and tries better again after a week', async () => {
-    let { quality } = await load();
-    const told = vi.fn();
-    quality.onLowered = told;
+  it('says in the settings where it stepped down to, remembers the level, and tries better again after a week', async () => {
+    const { quality, graphicsQuality } = await load();
+    expect(quality.lowered).toBeNull();
     quality.matchStarted();
     for (let i = 0; i < 3000; i++) quality.frame([40, 30, 17, 16.7, 16.7][quality.level]);
     expect(quality.level).toBe(2);
-    expect(told).toHaveBeenCalledTimes(1);
+    expect(quality.lowered).toBe('Medium');
+    graphicsQuality.set('high');
+    expect(quality.lowered).toBeNull();
+    graphicsQuality.set('auto');
     expect((await load()).quality.level).toBe(2);
     vi.useFakeTimers({ now: Date.now() + 8 * 86_400_000 });
     expect((await load()).quality.level).toBe(1);

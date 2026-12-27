@@ -1,7 +1,8 @@
-import { BUILD, SIM_HZ, STRUCT_STATS, TUTORIAL, UT } from '../config';
+import { BUILD, SIM_HZ, STRUCT_STATS, TIPS, TUTORIAL, UT } from '../config';
 import { Order, type SimEvent } from '../sim/entities';
 import type { World } from '../sim/world';
 import type { TutorialWorld } from './setup';
+import { lettersIn } from '../ui/format';
 import type { Subject } from '../ui/tips';
 import { STEPS, type StepDef, type TaskDef } from './steps';
 
@@ -197,7 +198,7 @@ export class TutorialDirector {
         if (this.index === this.steps.length - 1) return this.next(); // the end of the match says it all
         this.successText = step.success?.(this.ctx) ?? 'Nice!';
         this.phase = 'success';
-        this.successLeft = TUTORIAL.successPause;
+        this.successLeft = Math.max(TUTORIAL.successPause, lettersIn(this.successText) / TIPS.letters); // as long as it takes to read
       }
     } else if (this.phase === 'success') {
       this.successLeft -= dt;
@@ -205,7 +206,7 @@ export class TutorialDirector {
     }
   }
 
-  /** Skip the current step. */
+  /** Skips the current step, or goes on at once from one that is done. */
   skip(): void {
     if (this.phase === 'complete') return;
     if (this.phase === 'active') this.log.push({ id: this.steps[this.index].id, seconds: round1(this.t), skipped: true });

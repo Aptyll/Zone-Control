@@ -5,7 +5,7 @@ import { livingSoldier } from '../collection/look';
 import type { Game } from '../game';
 import { mainSoldier } from '../profile/stats';
 import { TEAM, TEAM_INK } from '../render/palette';
-import type { Unit } from '../sim/entities';
+import type { PlayerStats, Unit } from '../sim/entities';
 import { withKeys } from '../settings/keys';
 import { screenShake } from '../settings/list';
 import { matchLesson } from '../ui/coach';
@@ -98,6 +98,8 @@ export class EndScreen {
   /** The player already knows how it ended for them. */
   told = false;
   private winner = -1;
+  /** The clock and everybody's numbers when it was decided. The match goes on behind the finale, and so does what everybody earns. */
+  private final = { time: 0, stats: [] as PlayerStats[] };
   private falls: Fall[] = [];
   /** What the camera looks at. */
   private place: { x: number; y: number } | null = null;
@@ -162,6 +164,7 @@ export class EndScreen {
     else if (!this.told && (winner >= 0 || teamOut)) game.audio?.defeat();
     this.told ||= winner >= 0 || teamOut;
     this.winner = winner;
+    this.final = { time: w.time, stats: w.players.map((p) => ({ ...p.stats })) };
     this.card = () => this.match();
     if (this.phase === 'finale') return; // the match was decided meanwhile, the results will say so
     const team = w.players[me].team;
@@ -326,15 +329,16 @@ export class EndScreen {
     const over = winner >= 0;
     const won = over && w.allied(winner, me);
     const early = !over && !game.teamOut; // the partner may still win this
-    const { stats } = w.players[me];
+    const all = this.final.stats;
+    const stats = all[me];
     const level = game.options.difficulty;
     const harder = won && !online ? HARDER[level] : undefined;
     const lesson = matchLesson(w, me, won, !online && level === 'easy', (i) => escapeHtml(game.playerName(i)));
     const own: Array<[label: string, value: number, about: string]> = [
-      ['kills', stats.kills, 'Enemy soldiers that you killed'], ['lost', stats.losses, 'Soldiers that you lost'],
-      ['buildings', stats.structuresDestroyed, 'Enemy buildings that you destroyed. Your soldiers have a stroke on their armor for each'], ['minerals', stats.mineralsEarned, 'Minerals that you earned'],
+      ['kills', stats.kills, 'Enemy soldiers that you killed'], ['destroyed', stats.structuresDestroyed, 'Enemy buildings that you destroyed. Your soldiers have a stroke on their armor for each'],
+      ['lost', stats.losses, 'Soldiers that you lost'], ['minerals', stats.mineralsEarned, 'Minerals that you earned'],
     ];
-    const largest = Math.max(...own.map(([, value]) => value), ...w.players.map((p) => p.stats.score)); // one kind of numbers on the whole page
+    const largest = Math.max(...own.map(([, value]) => value), ...all.map((s) => s.score)); // one kind of numbers on the whole page
     return {
       won,
       title: won ? WORD.won : early ? WORD.out : WORD.lost,
@@ -384,7 +388,8 @@ export class EndScreen {
   private teams(played: string): string {
     const { game } = this;
     const { world: w, human: me } = game;
-    const largest = Math.max(...w.players.map((p) => p.stats.score));
+    const { time, stats } = this.final;
+    const largest = Math.max(...stats.map((s) => s.score));
     const rows = standings(w, me).map(({ place, players }) => {
       const fates = players.map((i) => w.players[i]).map((p) => (place === 1 ? (players.length > 1 ? 'Winners' : 'Winner') : p.alive ? 'Still in' : `Out at ${fmtTime(p.eliminatedTick / SIM_HZ)}`));
       // what is the same for both of a team is said once, between them
@@ -392,9 +397,9 @@ export class EndScreen {
       const same = fates.every((f) => f === fates[0]);
       return `<tbody${players.includes(me) ? ' class="own"' : ''}>${players.map((i, k) => `<tr${i === me ? ' class="me"' : ''}>${both('end-place', String(place ?? ''), k)}
         <td class="end-name" style="--team:${TEAM[i]}; --ink:${TEAM_INK[i]}"><i data-face="${i}"></i>${escapeHtml(game.playerName(i))}</td>
-        ${same ? both(place === 1 ? 'end-fate won' : 'end-fate', fates[0], k) : `<td class="end-fate">${fates[k]}</td>`}<td>${number(w.players[i].stats.score, largest)}</td></tr>`).join('')}</tbody>`;
+        ${same ? both(place === 1 ? 'end-fate won' : 'end-fate', fates[0], k) : `<td class="end-fate">${fates[k]}</td>`}<td>${number(stats[i].score, largest)}</td></tr>`).join('')}</tbody>`;
     }).join('');
-    return `<table class="end-list end-teams${w.mode === 'teams' ? '' : ' single'}"><caption>${played}<b>${fmtTime(w.time)}</b></caption>${rows}</table>`;
+    return `<table class="end-list end-teams${w.mode === 'teams' ? '' : ' single'}"><caption>${played}<b>${fmtTime(time)}</b><i data-tip="Minerals won from kills and crystals">Score</i></caption>${rows}</table>`;
   }
 
   /** The player's own numbers run up to where they belong. */

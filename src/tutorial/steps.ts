@@ -161,6 +161,7 @@ export const STEPS: StepDef[] = [
     enter: (c) => {
       spawnSquad(c.world, c.tw);
       c.mem.squads = 1;
+      c.mem.mineralsAtFight = c.world.players[c.tw.human].stats.mineralsEarned;
     },
     // an army that only walked there may have won before the order is given; the lesson still needs a target
     tick: (c) => {
@@ -170,22 +171,19 @@ export const STEPS: StepDef[] = [
     },
     anchors: (c) => [...enemyAnchor(c), ...armyFirst(c, attackButton(c))],
     done: (c) => c.acted('attack') || countCombat(c.world, ENEMY) === 0,
-    success: () => '{A} and a click is your main order.<br>Use it whenever enemies might be near.',
+    success: () => 'There they go.', // the fight does not wait until somebody has read more
   },
   {
     id: 'fight',
     chapter: 'Fight',
     about: { sign: 'minerals' },
     text: 'Win the fight. Every kill pays <b>minerals</b>.',
-    enter: (c) => {
-      c.mem.mineralsAtFight = c.world.players[c.tw.human].stats.mineralsEarned;
-      sendSquad(c.world, c.tw);
-    },
+    enter: (c) => sendSquad(c.world, c.tw),
     anchors: (c) => [...enemyAnchor(c), { kind: 'hud', selector: '#resources' }],
     done: (c) => countCombat(c.world, ENEMY) === 0,
     success: (c) => {
       const earned = c.world.players[c.tw.human].stats.mineralsEarned - c.mem.mineralsAtFight;
-      return earned > 0 ? `+${earned} minerals from kills. You spend them in a moment.` : 'Enemies down.';
+      return `${earned > 0 ? `+${earned} minerals from kills.` : 'Enemies down.'}<br>Use {A} whenever enemies might be near.`;
     },
   },
   {
@@ -208,7 +206,7 @@ export const STEPS: StepDef[] = [
       const moved = Math.abs(at.x - c.mem.lookFrom.x) + Math.abs(at.y - c.mem.lookFrom.y);
       return moved >= TUTORIAL.lookDistance && c.host.inView(...TUTORIAL.crystalSpot);
     },
-    success: (c) => (c.saw('crystal') ? 'Your soldiers found it already.<br>' : 'There it is. ') + 'Press {1} twice to jump back to your army at any time.',
+    success: (c) => (c.saw('crystal') ? 'Your soldiers found it already.<br>' : 'There it is. ') + '{1} twice takes you back to your army.',
   },
   {
     id: 'crystal',
@@ -223,7 +221,7 @@ export const STEPS: StepDef[] = [
     },
     anchors: (c) => [...crystalAnchor(c), ...armyFirst(c, [])],
     done: (c) => c.saw('crystal'),
-    success: () => 'Crystal collected. New ones drop at random spots all match long.',
+    success: () => 'New ones drop at random spots all match long.',
   },
   {
     id: 'upgrade',
@@ -240,7 +238,7 @@ export const STEPS: StepDef[] = [
     },
     anchors: (c) => [{ kind: 'hud', selector: c.host.upgradesOpen() ? '#cmdcard [data-up="weapons"]' : '[data-tab="4"]' }],
     done: (c) => c.saw('upgrade'),
-    success: () => 'Every soldier hits harder now, also the ones you do not have yet.',
+    success: () => 'All your soldiers hit harder now, new ones too.',
   },
   {
     id: 'build',
@@ -276,14 +274,14 @@ export const STEPS: StepDef[] = [
     success: (c) => {
       const at = newBunkerOrdered(c.world, c.tw.human, c.tw.homeBunker);
       const ring = at ? ringAt(at.x, at.y) : 0;
-      return `Your Builder is on the way.<br>This tile has the ${UNIT_STATS[RING_SPAWN[ring]].name} symbol, so this bunker makes ${UNIT_STATS[RING_SPAWN[ring]].plural}.`;
+      return `The tile has the sign of ${UNIT_STATS[RING_SPAWN[ring]].plural}, so that is what this bunker makes.`;
     },
   },
   {
     id: 'rally',
     chapter: 'Grow',
     about: { sign: 'rally' },
-    text: 'Where should new soldiers go? Give them a <b>meeting point</b>.',
+    text: 'Where should new soldiers go? Give them a <b>rally point</b>.',
     tasks: [
       { label: '{2} Bunkers', done: (c) => c.host.bunkersSelected() || c.acted('bunkers') },
       { label: '{RMB} Right-click the ground', done: (c) => c.acted('rally') },
@@ -298,7 +296,7 @@ export const STEPS: StepDef[] = [
       const at: Anchor[] = b?.alive ? [{ kind: 'point', x: b.x, y: b.y, r: b.half + 1, tone: 'go' }] : [];
       return c.host.bunkersSelected() ? at : [...at, tab(2)];
     },
-    // the new bunker stays in the picture, so that the player sees it go up, and then both lines to the meeting point
+    // the new bunker stays in the picture, so that the player sees it go up, and then both lines to the rally point
     camera: { along: (c) => newBunkerOrdered(c.world, c.tw.human, c.tw.homeBunker) },
     done: (c) => c.acted('rally'),
     success: () => 'New soldiers walk there by themselves from now on.',
@@ -348,7 +346,7 @@ export const STEPS: StepDef[] = [
     success: (c) => {
       if (!c.mem.nukeKills) return 'Your soldiers got them first. Good shooting.';
       const lost = c.mem.lostToNuke;
-      return `${plural(c.mem.nukeKills, 'kill', 'kills')} at once!${lost ? ` It also hit ${plural(lost, 'soldier', 'soldiers')} of your own, so aim with care.` : ' In a match your Builder has to walk close first. Nukes hurt your own side too, and hardly scratch a bunker.'}`;
+      return `What a blast!<br>It ${lost ? `also hit ${plural(lost, 'soldier', 'soldiers')} of your own, so aim with care.` : 'hurts your own side too, and hardly scratches a bunker.'}`; // the news below counts the kills
     },
   },
   {
