@@ -24,6 +24,8 @@
 
 /* the results, on the lower edge of the screen. The steel around their parts is drawn by ui/steel.ts */
 .end-card {
+  /* the fight is over and there is time to read, so the small words are as large as the others */
+  --small: 16px;
   --tall: 224px; --raise: 72px; --span: min(1120px, 100cqw - 8px); --pad: 24px; --side: 18px;
   position: absolute; z-index: 1; bottom: 0; left: round(calc((100cqw - var(--span)) / 2), var(--dot)); width: var(--span); box-sizing: border-box; padding: 0 var(--pad);
   display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 8fr) minmax(0, 7fr); gap: var(--rim); align-items: end;
@@ -79,7 +81,7 @@
 .end-teams .me > td:last-child { font-weight: 700; color: #fff; }
 .end-place { font: 700 20px var(--font); color: #fff; }
 .end-list .end-place { padding-right: 14px; }
-.end-fate { font-size: var(--small); color: #77818c; }
+.end-fate { font-size: var(--small); color: #929ca7; }
 .end-fate.won { color: #fff; }
 /*
  * The face stands beside the name without being a part of the line, or it would push the name below the score. A name has all
