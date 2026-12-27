@@ -76,8 +76,11 @@ const S = {
   outline: '#07090c',
   /** A soldier flashes this long after a hit, so fights sparkle. */
   hit: { seconds: 0.12, color: 'rgba(255, 255, 255, 0.75)' },
-  /** The tile of a bunker of your side is red and pulses this long after a hit. */
-  alarm: { seconds: 2, color: DANGER, speed: 9, line: 2, fill: 0.7 },
+  /**
+   * A bunker of your side is under fire: its tile flashes red, and then only its frame stays red, until nobody has hit it for
+   * so many seconds. It flashes again when it had peace for a while.
+   */
+  alarm: { seconds: 2, color: DANGER, frame: 2, line: 0.85, flash: { count: 2, seconds: 0.55, fill: 0.75 }, peace: 8 },
   tower: { reach: 8.5, edge: 1, free: '#c3ccd6', shade: 'rgba(6, 8, 11, 0.34)' },
   crystal: { size: 3.2, shine: 'rgba(255, 255, 255, 0.6)' },
   ping: { from: 24, to: 5, seconds: 0.6, count: 2, gap: 0.35 },
@@ -111,6 +114,8 @@ export class Minimap {
   private colors: string[] = [];
   /** Visible units by owner, to draw one color at a time. */
   private seen: number[][] = [];
+  /** Bunkers of your side that are or were under fire: when it began, and when it was seen last. */
+  private alarms = new Map<number, { since: number; last: number }>();
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -130,6 +135,7 @@ export class Minimap {
   redraw(): void {
     this.liveAt = -1;
     this.signs.clear();
+    this.alarms.clear();
     this.colors = TEAM.map((c) => calm(c, S.player.gray, S.player.light));
     this.drawBoard();
   }
@@ -208,7 +214,7 @@ export class Minimap {
   }
 
   /** Everything that moves slowly at this size. */
-  private drawLive(world: World, view: MinimapView): void {
+  private drawLive(world: World, view: MinimapView, time: number): void {
     const g = this.live.getContext('2d')!;
     g.drawImage(this.bg, 0, 0);
     if (view.fogCanvas) {
@@ -225,6 +231,7 @@ export class Minimap {
     for (const [s, strength] of known) {
       if (s.type !== ST.Bunker) continue;
       this.drawHeld(g, s, strength, S.held.fill);
+      if (world.allied(s.owner, view.viewer)) this.drawAlarm(g, s, world.tick, time);
     }
     for (const [s, strength] of known) if (s.type !== ST.Bunker) this.drawBuilding(g, s, strength);
     this.drawUnits(g, world, view);
@@ -240,6 +247,23 @@ export class Minimap {
     g.fillStyle = rgba(TEAM_HUD[s.owner], fill * strength);
     g.fillRect(x, y, w, h);
     outline(g, x + px, y + px, w - 2 * px, h - 2 * px, px, rgba(TEAM_HUD[s.owner], S.held.line * strength));
+  }
+
+  /** Below the soldiers, because who fights whom there is what the player looks for next. */
+  private drawAlarm(g: CanvasRenderingContext2D, s: Structure, tick: number, time: number): void {
+    const { seconds, color, frame, line, flash, peace } = S.alarm;
+    let alarm = this.alarms.get(s.id);
+    const hit = tick - s.lastHitTick <= seconds * SIM_HZ;
+    if (hit && (!alarm || time - alarm.last > peace)) this.alarms.set(s.id, (alarm = { since: time, last: time }));
+    if (!hit || !alarm) return;
+    alarm.last = time;
+    const [x, y, w, h] = this.tile(tileIndex(s.x), tileIndex(s.y));
+    const beat = (time - alarm.since) / flash.seconds;
+    if (beat < flash.count) {
+      g.fillStyle = rgba(color, flash.fill * Math.sin(beat * Math.PI) ** 2);
+      g.fillRect(x, y, w, h);
+    }
+    outline(g, x, y, w, h, frame * this.px, rgba(color, line));
   }
 
   /** A roof with the light from the upper left, or only its edge while it is under construction. `edge` is how strong the dark line around it is. */
@@ -387,24 +411,13 @@ export class Minimap {
       const step = past / S.symbol.seconds;
       this.symbols = this.liveAt < 0 || past < 0 ? 0 : view.placing ? Math.min(1, this.symbols + step) : Math.max(0, this.symbols - step);
       this.liveAt = time;
-      this.drawLive(world, view);
+      this.drawLive(world, view, time);
     }
     const g = this.ctx;
     const d = this.dpr;
     const { k } = this;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(this.live, 0, 0);
-
-    // a bunker of your side is under fire
-    for (const s of world.structures) {
-      if (!s.alive || s.type !== ST.Bunker || !world.allied(s.owner, view.viewer) || world.tick - s.lastHitTick > S.alarm.seconds * SIM_HZ) continue;
-      const [x, y, w, h] = this.tile(tileIndex(s.x), tileIndex(s.y));
-      const heat = 0.55 + 0.45 * Math.sin(time * S.alarm.speed);
-      g.fillStyle = rgba(S.alarm.color, S.alarm.fill * heat);
-      g.fillRect(x, y, w, h);
-      outline(g, x, y, w, h, S.alarm.line * this.px, rgba(S.alarm.color, heat));
-      this.drawBuilding(g, s);
-    }
 
     for (const r of view.rallies) {
       g.strokeStyle = g.fillStyle = FEEDBACK.go;
