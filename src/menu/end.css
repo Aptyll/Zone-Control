@@ -35,9 +35,9 @@
 .end-card > section { height: var(--tall); font: 600 16px/20px var(--font); color: #c6cfda; }
 .end-card > section:not(.end-middle) { --f1: #1f2429; --f2: #1c2125; --f3: #191d21; --hi: rgba(255, 255, 255, 0.05); --lo: rgba(255, 255, 255, 0.05); padding: 14px var(--side) 12px; }
 
-/* the player in front, over the whole width because their picture ends at the elbows, and the partner behind their shoulder, in the light of a studio */
+/* the player in front, over the whole width because their picture ends at the elbows, and the partner behind their shoulder, in the same cool light as in the unit display */
 .end-card > .end-middle { height: calc(var(--tall) + var(--raise)); }
-.end-heroes { overflow: hidden; background: linear-gradient(#232a30, #232a3000 40px), radial-gradient(ellipse 62% 66% at 50% 26%, color-mix(in srgb, var(--you) 16%, #58646f), #343c45 54%, #1a1f24); }
+.end-heroes { overflow: hidden; background: linear-gradient(#232a30, #232a3000 40px), radial-gradient(ellipse 34% 42% at 24% 24%, var(--spot)), radial-gradient(ellipse 62% 66% at 50% 26%, var(--studio2), var(--studio3) 54%, #1a1f24); }
 .end-heroes > span { position: absolute; left: 50%; top: 12px; display: grid; translate: -50% 0; }
 .end-heroes canvas { grid-area: 1 / 1; }
 .end-heroes[data-count='2'] > :last-child { left: 46%; top: 34px; }

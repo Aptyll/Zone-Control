@@ -66,6 +66,9 @@
   --lead1: color-mix(in srgb, var(--you) 34%, #2a323a);
   --lead2: color-mix(in srgb, var(--you) 16%, #283037);
   --tongue: #232a30;
+  /* the light behind a portrait: the spot in the free place beside the face, around the head, and further out. It is cool for every player: a little of their own color in it was mud behind amber */
+  --studio1: #587285; --studio2: #4c6273; --studio3: #32414d;
+  --spot: var(--studio1), color-mix(in srgb, var(--studio1) 45%, transparent) 50%, transparent;
   --mineral: #8fc3dc;
   --font: Rajdhani, "Segoe UI", system-ui, sans-serif;
   --display: Orbitron, Rajdhani, system-ui, sans-serif;

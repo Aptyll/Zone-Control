@@ -49,8 +49,8 @@
 .intro-team.right { --from: 40px; right: calc(var(--beside) - var(--wide) - 2 * var(--around)); }
 @keyframes teamIn { from { opacity: 0; translate: var(--from) 0; } }
 .intro-team > .slab { --f1: #1a1f24; --f2: #1a1f24; --f3: #1a1f24; position: relative; height: var(--high); overflow: hidden; }
-/* a light behind them with a little of their color */
-.intro-team .stage { overflow: hidden; background: radial-gradient(ellipse 58% 70% at 50% 28%, color-mix(in srgb, var(--team) 18%, #58646f), #343c45 54%, #1a1f24); }
+/* the light of the unit display behind them */
+.intro-team .stage { overflow: hidden; background: radial-gradient(ellipse 58% 70% at 50% 28%, var(--studio1), var(--studio3) 58%, #1a1f24); }
 /* dark behind the names. The player's own plate has the line of an open tab */
 .intro-team .stage::after { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(transparent 56%, #0b0d10 88%); }
 .intro-team.own .stage::after { background: linear-gradient(var(--you) 0 0) 0 0 / 100% var(--thick) no-repeat, linear-gradient(transparent 50%, #0b0d10 84%); }
