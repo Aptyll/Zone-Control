@@ -3,7 +3,7 @@ import type { Game } from '../game';
 import { underFire } from '../input/groups';
 import { OWN_GROUPS, keyFor, keyLabel, withKeys } from '../settings/keys';
 import { Order, type Player, type Structure, type Unit } from '../sim/entities';
-import { inOrder, timeLeft } from './doing';
+import { inOrder, jobOf, timeLeft } from './doing';
 import { Losses } from './losses';
 import { cardHead, fillBars, text, type Share } from './parts';
 import './tabs.css';
@@ -251,12 +251,16 @@ export class GroupTabs {
 
     const builder: Look = {};
     const back = w.builderRespawns.find((r) => g.mine(r.owner));
+    const [caller] = g.nukesCalled();
+    const nuke = caller && jobOf(caller, w);
     if (builders > 1) Object.assign(builder, { count: String(builders), name: 'Builders' });
     else if (!builders && back) builder.state = `${Math.ceil((back.tick - w.tick) / SIM_HZ)}s`;
     else if (idle) builder.state = 'Idle';
     else if (site) builder.state = `${timeLeft(site)}s`;
+    else if (nuke) builder.state = nuke.now;
     else if (builders) builder.state = 'Busy';
     if (site) builder.lines = [{ share: site.progress, level: 'work' }];
+    else if (nuke) builder.lines = [{ share: nuke.share, level: 'work' }];
     if (idle && worthBuilding(w.players[g.focus])) Object.assign(builder, { mood: 'idle', why: CAN_BUILD });
     else if (!builders) Object.assign(builder, { mood: 'none', why: `Dead. A new one comes ${BUILD.builderRespawn} seconds later, for free` });
     if (open === 'builder' && g.selection.size === 1) builder.state = undefined; // the panel below says it

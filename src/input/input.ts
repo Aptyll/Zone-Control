@@ -41,7 +41,7 @@ const NEEDS: Record<Mode['kind'], (g: Game) => boolean> = {
   load: (g) => g.selectedBunkers().length > 0,
   build: (g) => g.selectionHasBuilder(),
   repair: (g) => g.selectionHasBuilder(),
-  nuke: (g) => g.selectionHasBuilder(),
+  nuke: (g) => g.selectionHasBuilder() && g.commanded.some((p) => g.world.players[p].nukes > 0),
   signal: (g) => g.canSignal,
 };
 

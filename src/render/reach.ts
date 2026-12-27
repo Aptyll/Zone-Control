@@ -24,6 +24,7 @@ export function reaches(game: Game): Reach[] {
   for (const s of w.structures) {
     if (s.type === ST.Shield && s.alive && s.built && game.structVisibility(s.id) === 1) add(R.dome, s, SHIELD.radius, TEAM[s.owner]);
   }
+  for (const u of game.nukesCalled()) add(R.called, { x: u.anchorX, y: u.anchorY }, NUKE.radius, R.danger);
   const guns = game.selectedHowitzers();
   if (guns.length <= R.guns) {
     for (const id of guns) {

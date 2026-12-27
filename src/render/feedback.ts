@@ -38,7 +38,7 @@ export const FEEDBACK = {
   plan: { alpha: 0.75, line: 0.13, minPx: 1.3, dash: [0.7, 0.5], speed: 1.6, dot: 0.32, minDot: 3, cross: 1.8, stays: 3, together: 12, same: 2 },
   /**
    * Circles on the floor. `own`: how far a building or a Howitzer reaches. `cast`: from how far away the Builder can do it.
-   * `blast`: what a nuke hits. `close`: too close for a deployed Howitzer. `dome`: a shield that stands. `tower`: who is in
+   * `blast`: what a nuke hits, and `called` the same once it was ordered, while the Builder walks there. `close`: too close for a deployed Howitzer. `dome`: a shield that stands. `tower`: who is in
    * here holds the watchtower. More than `guns` Howitzers show none, that would be noise. `cross` marks the spot of a nuke
    * over everything else: where its four lines begin and end, and how far below it a warning stands. `lesson`: what the tutorial points at. Every `seconds` a fainter
    * one, `pulse`, runs out from there, `grows` world units far.
@@ -47,6 +47,7 @@ export const FEEDBACK = {
     own: { line: 0.09, minPx: 1.6, alpha: 0.75, band: 5, shade: 0.1 },
     cast: { line: 0.08, minPx: 1.4, alpha: 0.55, dashed: true },
     blast: { line: 0.11, minPx: 2.2, alpha: 0.9, band: 8, shade: 0.2, ticks: 1.7 },
+    called: { line: 0.09, minPx: 1.8, alpha: 0.7, band: 8, shade: 0.12, ticks: 1.7 },
     close: { line: 0.08, minPx: 1.4, alpha: 0.7, dashed: true },
     dome: { line: 0.05, minPx: 1, alpha: 0.4, band: 7, shade: 0.08 },
     tower: { line: 0.09, minPx: 1.2, alpha: 0.4, dashed: true },

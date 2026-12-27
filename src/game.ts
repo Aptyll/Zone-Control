@@ -1411,6 +1411,11 @@ export class Game {
       .flatMap((u) => this.world.plannedBy(u).map(({ type, x, y }) => ({ type, x, y, owner: u.owner })));
   }
 
+  /** Builders of the player on their way to call a nuke. It will hit the spot at their `anchorX` and `anchorY`. */
+  nukesCalled(): Unit[] {
+    return this.world.units.filter((u) => u.alive && u.type === UT.Builder && u.order === Order.Nuke && this.mine(u.owner));
+  }
+
   /** The building that a click with the mouse at (x, y) would place: where, by whom, and why not, if it cannot stand there. */
   placement(struct: StructType, x: number, y: number, queue = this.input.shift): Place & { builder: Unit | undefined } {
     const builder = this.builderFor(struct, x, y, queue);
@@ -1459,6 +1464,7 @@ export class Game {
       groundVisible: (x, y) => this.isVisibleAt(x, y),
       fogCanvas: r.fogCanvas,
       nukes: w.nukes,
+      called: this.nukesCalled().map((u) => ({ x: u.anchorX, y: u.anchorY })),
       rallies: [...this.selStructs].map((id) => w.structures[id]).filter((s) => s.rally.length).map((s) => ({ fromX: s.x, fromY: s.y, to: rallyStops(this, s)[0] })),
       pings: this.pings,
       orders: this.effects.markers,

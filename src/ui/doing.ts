@@ -1,5 +1,6 @@
 import { RING_NAMES, RING_SPAWN, SIEGE, SIM_HZ, SPAWN, ST, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TURRET, U, UNIT_STATS, UT, type StructType } from '../config';
 import { spawnFraction } from '../render/view';
+import { nukeIn, nukeWay } from '../render/warnings';
 import { Order, type Structure, type Unit } from '../sim/entities';
 import { ringAt } from '../sim/map';
 import type { World } from '../sim/world';
@@ -13,9 +14,9 @@ export interface Work extends Doing { share: number | null; warn: boolean }
 /**
  * What a Builder works on: its `name`, how much of it is done, and `now` as a number, the seconds that are left or its
  * health, or nothing for what stands at once. `ring` is the tile a bunker stands on, and `key` changes when the Builder
- * goes on to something else. `repairs` is what it repairs, unless it builds.
+ * goes on to something else. `repairs` is what it repairs, unless it builds. A nuke is `ready` before the Builder is there.
  */
-export interface Job { key: string; name: string; picture: PictureName; ring: number; share: number; now: string; repairs?: Unit | Structure }
+export interface Job { key: string; name: string; picture: PictureName; ring: number; share: number; now: string; repairs?: Unit | Structure; ready?: boolean }
 
 /** What a unit is doing, and how many more orders wait. On a patrol none do: it just goes round. */
 export function doing(u: Unit, w: World): Doing & { more: number } {
@@ -58,6 +59,16 @@ function howitzer(u: Unit): Doing {
 /** Seconds until a building stands, while its Builder keeps working on it. */
 export const timeLeft = (site: Structure): number => Math.ceil((1 - site.progress) * STRUCT_STATS[site.type].buildTime);
 
+/** Where each Builder began to walk that was told to call a nuke: to which spot, and how far it was. */
+const began = new WeakMap<Unit, { x: number; y: number; way: number }>();
+/** How much of that way is behind it, from 0 to 1. */
+function walked(u: Unit): number {
+  const way = nukeWay(u);
+  let from = began.get(u);
+  if (from?.x !== u.anchorX || from.y !== u.anchorY || from.way < way) began.set(u, (from = { x: u.anchorX, y: u.anchorY, way }));
+  return way ? 1 - way / from.way : 1;
+}
+
 /** The order of several buildings, in the tab as in the unit display: by kind, those under construction last, bunkers from the center out, then the oldest. */
 export const inOrder = (a: Structure, b: Structure): number => a.type - b.type || Number(b.built) - Number(a.built) || b.ring - a.ring || a.id - b.id;
 
@@ -66,7 +77,7 @@ export const called = ({ type, ring }: { type: StructType; ring: number }): stri
 
 /** What it builds or repairs, `jobOf` says. */
 function builder(u: Unit): string {
-  if (u.order === Order.Nuke) return 'Going to call a nuke';
+  if (u.order === Order.Nuke) return 'On the way';
   if (u.order === Order.Repair && u.target >= 0) return 'Repairing';
   if (u.buildSite >= 0) return 'Building';
   if (u.buildType >= 0) return 'On the way';
@@ -82,6 +93,7 @@ export function jobOf(u: Unit, w: World): Job | null {
     const ring = type === ST.Bunker ? ringAt(u.anchorX, u.anchorY) : -1;
     return { key: `plan ${type} ${ring}`, name: called({ type, ring }), picture: structPicture(type), ring, share: 0, now: STRUCT_STATS[type].buildTime ? `${STRUCT_STATS[type].buildTime}s` : '' };
   }
+  if (u.order === Order.Nuke) return { key: 'nuke', name: 'Nuke', picture: 'nuke', ring: -1, share: walked(u), now: `${nukeIn(u, w)}s`, ready: true };
   if (u.order !== Order.Repair || u.target < 0) return null;
   const health = (share: number) => ({ share, now: `${Math.floor(100 * share)}%` });
   if (u.targetIsStruct) {

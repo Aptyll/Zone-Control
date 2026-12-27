@@ -294,6 +294,28 @@ const PARTS = {
     const share = tower.filter((v, i) => v > none[i] + 40).length / none.length;
     check('a small building does not disappear in the one that is in its way', share > 0.2, share);
     await press('b'); check('the bar offers Shift for several, but not for turrets', /Shift/.test(text) && /where it is green/.test(await bar()) && !/Shift/.test(await bar()), [text, await bar()]);
+    await press('Escape');
+    // a nuke that was ordered counts down everywhere until the Builder is there, and nobody can aim one that is gone
+    const nuke = () => page.evaluate(() => {
+      const g = window.game; const part = (q) => document.querySelector(q)?.textContent ?? '';
+      return { key: part('[data-key="N"] em'), job: part('[data-stat="job"]'), mode: g.input.mode.kind, left: g.world.players[0].nukes, called: g.nukesCalled().length };
+    });
+    const { x: hx, y: hy } = await page.evaluate(() => {
+      const g = window.game; const w = g.world; const b = w.units[g.selectedBuilders()[0]];
+      w.players[0].nukes = 1; g.speed = 1; g.commandStop();
+      const at = { x: b.x < 100 ? b.x + 70 : b.x - 70, y: b.y }; g.cam.look(at.x, at.y);
+      return at;
+    });
+    const before = await nuke();
+    await press('n'); await click(hx, hy); await page.waitForTimeout(150);
+    const going = await nuke();
+    await press('n');
+    const again = await nuke();
+    check('a nuke that was ordered says when it comes, and can still go somewhere else', before.key === 'ready' && /^in \d+s$/.test(going.key) && /^\d+sNuke$/.test(going.job) && going.called === 1 && again.mode === 'nuke', [before, going, again]);
+    await page.evaluate(() => { window.game.speed = 8; });
+    await page.waitForFunction(() => !window.game.world.players[0].nukes, null, { timeout: 15000 }); await page.waitForTimeout(150);
+    const gone = await nuke();
+    check('once it fell, nobody aims another one', gone.left === 0 && gone.called === 0 && gone.mode === 'normal' && gone.key === 'Upgrades', gone);
   },
 
   async groups({ page, press, quick }) {

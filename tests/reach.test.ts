@@ -10,13 +10,13 @@ function aiming(mode: object, more: object = {}): Game {
   const world = new World({ seed: 3, humanPlayer: true, mode: 'teams' });
   const builder = world.units.find((u) => u.alive && u.owner === 0 && u.type === UT.Builder)!;
   return {
-    world, focus: 0, structVisibility: () => 1, selectedHowitzers: () => [], nukeCaller: () => builder.id,
+    world, focus: 0, structVisibility: () => 1, selectedHowitzers: () => [], nukeCaller: () => builder.id, nukesCalled: () => [],
     placement: (_: number, x: number, y: number) => ({ x, y, err: '', builder }),
     input: { mode, overBoard: true, mouseWorld: () => [90, 80] },
     ...more,
   } as unknown as Game;
 }
-const { own, cast, blast, close, dome, tower } = FEEDBACK.reach;
+const { own, called, cast, blast, close, dome, tower } = FEEDBACK.reach;
 const looks = (g: Game) => reaches(g).map((r) => r.look);
 
 describe('circles on the floor', () => {
@@ -24,6 +24,14 @@ describe('circles on the floor', () => {
     const g = aiming({ kind: 'nuke' });
     expect(looks(g)).toEqual([tower, cast, blast]);
     expect(reaches(g)[2]).toMatchObject({ x: 90, y: 80, radius: NUKE.radius });
+  });
+
+  it('stay where a nuke was ordered until it is called, wherever the mouse is', () => {
+    const g = aiming({ kind: 'normal' });
+    g.input.overBoard = false;
+    g.nukesCalled = () => [{ anchorX: 70, anchorY: 60 }] as ReturnType<Game['nukesCalled']>;
+    expect(looks(g)).toEqual([tower, called]);
+    expect(reaches(g)[1]).toMatchObject({ x: 70, y: 60, radius: NUKE.radius });
   });
 
   it('show what a turret reaches, but nothing for a building that reaches nowhere', () => {

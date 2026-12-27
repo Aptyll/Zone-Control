@@ -307,7 +307,7 @@ export const STEPS: StepDef[] = [
     chapter: 'Win together',
     about: (c) => ({ show: c.mem.nukeAt ? 'nuke' : 'builder' }),
     text: (c) => (c.mem.nukeAt
-      ? 'A big enemy squad, standing close together. You have <b>one nuke</b>.'
+      ? 'A big enemy squad, close together. Everyone starts with <b>one nuke</b>: use yours.'
       : 'Your Builder is finishing the bunker. Next up: something bigger.'),
     nudge: (c) => {
       if (c.mem.nukeMissed) return 'That missed. Here is another one: click inside the red circle.';
