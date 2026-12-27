@@ -9,9 +9,10 @@ import kit, materials, portrait, preview
 FORGE = os.path.join(HERE, '../forge/buildings')
 sys.path.append(FORGE)  # for warhead.py
 
-# at, width: in the units of the game, where a bunker is about 6 wide. shot: which of its slits somebody fires out of
+# at, width: in the units of the game, where a bunker is about 6 wide. shot: which of its slits somebody fires out of. inside: how
+# bright the room behind its door is
 PLACES = {
-    'bunker': dict(shape='elite', paint='#2f628f', at=(.1, 0, 1.2), width=6.9, az=-24, el=7, shot=-45, light=dict(rim=FLAME, front=.8), behind=dict(glow=(118, 84, 56), where=(.62, .28), lines='grid', seed=6)),
+    'bunker': dict(shape='elite-close', inside=3, paint='#2f628f', at=(.1, 0, 1.2), width=6.9, az=-24, el=7, shot=-45, light=dict(rim=FLAME, front=.8), behind=dict(glow=(118, 84, 56), where=(.62, .28), lines='grid', seed=6)),
     'turret': dict(paint='#6a231d', at=(.30, -.1, 1.15), width=5.1, az=-36, el=12, behind=dict(glow=(72, 86, 108), where=(.40, .30), lines='grid', seed=15)),
     'radar': dict(shape='sensor', paint='#3d6e45', at=(.15, 0, 2.15), width=4.0, az=-26, el=6, light=dict(front=.45), behind=dict(glow=(70, 90, 100), where=(.60, .34), lines='target', seed=18)),
     'shield': dict(paint='#5c5688', at=(0, 0, .95), width=3.8, az=-28, el=14, behind=dict(glow=(78, 80, 112), where=(.5, .30), lines='hex', seed=19)),
@@ -34,6 +35,7 @@ def place(name, res, spp, shapes='/tmp/shapes'):
     s = preview.reset()
     path = f"{shapes}/{S.get('shape', name)}.f32"
     buildings.model(s, path, S['width'], S['paint'])
+    bpy.data.materials['building'].node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = S.get('inside', 1)
     studio(s, at, S, **S.get('light', {}))
     if 'shot' not in S:
         return finish(s, at, S, res, spp)

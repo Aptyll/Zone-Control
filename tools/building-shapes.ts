@@ -10,6 +10,7 @@ import type { BufferGeometry } from 'three';
 import { ST } from '../src/config';
 import { eliteGeometry, bunkerGeometry } from '../src/render/three/arena/bunker';
 import { PLANS, towerGeometry } from '../src/render/three/arena/buildings';
+import { refine } from '../src/render/three/arena/closeup';
 import { join as merge } from '../src/render/three/arena/pieces';
 import { WATCHTOWER_RADIUS } from '../src/sim/map';
 
@@ -25,6 +26,7 @@ function whole(type: number, turn: Record<string, number> = {}): BufferGeometry 
 const shapes: Record<string, BufferGeometry> = {
   bunker: bunkerGeometry(),
   elite: merge([bunkerGeometry(), eliteGeometry()]),
+  'elite-close': merge([bunkerGeometry(true), refine(eliteGeometry())]), // as seen from low down: bolted plates and a room behind the door
   depot: whole(ST.Depot),
   sensor: whole(ST.Sensor, { dish: -0.9 }),
   shield: whole(ST.Shield),
