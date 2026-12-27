@@ -302,15 +302,16 @@ export class EndScreen {
     const level = game.options.difficulty;
     const harder = won && !online ? HARDER[level] : undefined;
     const lesson = matchLesson(w, me, won, !online && level === 'easy', (i) => escapeHtml(game.playerName(i)));
-    const own: Array<[label: string, value: number]> = [
-      ['kills', stats.kills], ['soldiers lost', stats.losses], ['destroyed', stats.structuresDestroyed], ['minerals', stats.mineralsEarned],
+    const own: Array<[label: string, value: number, about: string]> = [
+      ['kills', stats.kills, 'Enemy soldiers that you killed'], ['lost', stats.losses, 'Soldiers that you lost'],
+      ['destroyed', stats.structuresDestroyed, 'Enemy buildings that you destroyed'], ['minerals', stats.mineralsEarned, 'Minerals that you earned'],
     ];
     return {
       won,
       title: won ? WORD.won : early ? WORD.out : WORD.lost,
       why: this.why(won, early),
       heroes: this.heroes(),
-      left: `<div class="end-own">${own.map(([label, value]) => `<div><b data-to="${value}">0</b>${label}</div>`).join('')}</div>
+      left: `<div class="end-own">${own.map(([label, value, about]) => `<div data-tip="${about}"><b data-to="${value}">0</b>${label}</div>`).join('')}</div>
         ${won ? '' : `<p class="lesson"><span>${lesson.reason}</span><b>Next time:</b> ${withKeys(lesson.advice)}</p>`}
         <div class="end-parts"></div>`,
       below: '<div class="end-honors"></div>',
@@ -355,11 +356,15 @@ export class EndScreen {
     const { game } = this;
     const { world: w, human: me } = game;
     const largest = Math.max(...w.players.map((p) => p.stats.score));
-    const rows = standings(w, me).map(({ place, players }) => `<tbody${players.includes(me) ? ' class="own"' : ''}>${players.map((i, k) => {
-      const p = w.players[i];
-      const fate = place === 1 ? 'Winner' : p.alive ? 'Still in' : `Out at ${fmtTime(p.eliminatedTick / SIM_HZ)}`;
-      return `<tr>${k ? '' : `<td rowspan="${players.length}">${place ?? ''}</td>`}<td class="end-name" style="--team:${TEAM[i]}; --ink:${TEAM_INK[i]}"><i data-face="${i}"></i>${escapeHtml(game.playerName(i))}</td><td>${fate}</td><td>${number(p.stats.score, largest)}</td></tr>`;
-    }).join('')}</tbody>`).join('');
+    const rows = standings(w, me).map(({ place, players }) => {
+      const fates = players.map((i) => w.players[i]).map((p) => (place === 1 ? 'Winner' : p.alive ? 'Still in' : `Out at ${fmtTime(p.eliminatedTick / SIM_HZ)}`));
+      // what is the same for both of a team is said once, between them
+      const both = (cls: string, text: string, k: number) => (k ? '' : `<td class="${cls}" rowspan="${players.length}">${text}</td>`);
+      const same = fates.every((f) => f === fates[0]);
+      return `<tbody${players.includes(me) ? ' class="own"' : ''}>${players.map((i, k) => `<tr${i === me ? ' class="me"' : ''}>${both('end-place', String(place ?? ''), k)}
+        <td class="end-name" style="--team:${TEAM[i]}; --ink:${TEAM_INK[i]}"><i data-face="${i}"></i>${escapeHtml(game.playerName(i))}</td>
+        ${same ? both('end-fate', fates[0], k) : `<td class="end-fate">${fates[k]}</td>`}<td>${number(w.players[i].stats.score, largest)}</td></tr>`).join('')}</tbody>`;
+    }).join('');
     return `<table class="end-list end-teams${w.mode === 'teams' ? '' : ' single'}"><caption>${played}<b>${fmtTime(w.time)}</b></caption>${rows}</table>`;
   }
 

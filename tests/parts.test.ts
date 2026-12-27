@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { headline, number } from '../src/ui/format';
+import { headline, inTwo, number } from '../src/ui/format';
+import { MILESTONES } from '../src/profile/milestones';
 import { Counter } from '../src/ui/parts';
 
 const FRAME = 1 / 60;
@@ -29,6 +30,19 @@ describe('a message', () => {
   it('is not cut in the middle of a name', () => {
     expect(headline('Dr. No is out')).toEqual(['Dr. No is out', '']);
     expect(headline('Dr. No: I need more soldiers first.')).toEqual(['Dr. No:', 'I need more soldiers first.']);
+  });
+});
+
+describe('a name beside a medal', () => {
+  it('takes two lines only where it is long, as even as its words allow', () => {
+    expect(inTwo('Room to grow')).toEqual(['Room to grow']);
+    expect(inTwo('Lightning strike')).toEqual(['Lightning', 'strike']);
+    expect(inTwo('Not one step back')).toEqual(['Not one', 'step back']);
+    expect(inTwo('Unstoppableness')).toEqual(['Unstoppableness']);
+  });
+
+  it('leaves room for three of them in the results', () => {
+    for (const { name } of MILESTONES) for (const line of inTwo(name)) expect(line.length, name).toBeLessThanOrEqual(12);
   });
 });
 

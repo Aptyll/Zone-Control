@@ -18,5 +18,17 @@ export function headline(text: string): [main: string, rest: string] {
   return [words.slice(0, end).join(' '), words.slice(end).join(' ')];
 }
 
+/**
+ * A name in one line, or in two where it is longer than that, as even as its words allow. (A text that the browser wraps
+ * keeps the width it was offered, so what stands beside it is further away than from a short one.)
+ */
+export function inTwo(name: string, longest = 12): string[] {
+  const words = name.split(' ');
+  if (name.length <= longest || words.length < 2) return [name];
+  const cuts = words.slice(1).map((_, i) => [words.slice(0, i + 1).join(' '), words.slice(i + 1).join(' ')]);
+  const width = (lines: string[]) => Math.max(...lines.map((l) => l.length));
+  return cuts.reduce((best, cut) => (width(cut) < width(best) ? cut : best));
+}
+
 /** For names that end up inside HTML. */
 export const escapeHtml = (s: string): string => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
