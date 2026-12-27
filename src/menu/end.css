@@ -59,7 +59,7 @@
 .end-match span { display: flex; justify-content: space-between; }
 .end-match small { font: inherit; }
 .end-match b { display: flex; align-items: center; gap: 2px; margin-left: auto; color: #dbe2ea; font-size: 16px; }
-.end-match .icon { width: 16px; height: 16px; }
+.end-match .icon { width: 16px; height: 16px; margin-right: -4px; } /* its point ends where the chart does */
 .end-match:hover b { color: #fff; }
 /* the advice needs that room */
 #overlay.lost .end-match { justify-content: flex-end; }
@@ -89,8 +89,8 @@
  */
 .end-name { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; --rim: 1px; --edge: color-mix(in srgb, var(--team) 80%, #14171b); position: relative; color: var(--ink); }
 .end-list .end-name { padding: 0 8px 0 calc(var(--face) + 7px); }
-.end-name i { position: absolute; left: 0; bottom: 0; width: var(--face); height: var(--face); }
-.end-teams tr:last-child > .end-name > i { top: 0; }
+.end-name i { position: absolute; left: 0; bottom: 1px; width: var(--face); height: var(--face); }
+.end-teams tr:last-child > .end-name > i { top: 1px; }
 .end-name i > * { display: block; width: 100%; height: 100%; }
 
 /* only one player in each team */

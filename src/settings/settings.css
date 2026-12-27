@@ -18,11 +18,13 @@
 .set-card { position: absolute; left: 0; top: 0; bottom: 0; width: min(700px, 100cqw); display: flex; flex-direction: column; }
 
 /* its name and its pages in one line. The open page is one plate with what is below it */
-.set-top { flex: none; display: flex; height: 46px; }
+.set-top { position: relative; z-index: 1; flex: none; display: flex; height: 46px; }
 .set-top header { flex: 1; display: grid; align-items: center; padding: 0 23px; }
 .set-top h2 { margin: 0; font: 700 24px/1 var(--font); color: #fff; }
 .set-top nav { display: flex; }
 .set-top nav button { padding: 0 15px; font: 700 20px/1 var(--font); }
+/* As wide as its words, a key ends between two pixels of the screen, and then the seams in a row differ. So it is rounded, as soon as a browser can (`calc-size`: only Chromium so far) */
+:is(.set-top nav, .set-choice) > button { width: calc-size(max-content, round(up, size, var(--dot))); }
 .set-close { display: grid; place-items: center; width: 46px; color: #aeb8c2; }
 .set-close:hover { color: #fff; }
 .set-page { flex: 1; min-height: 0; }

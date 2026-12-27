@@ -330,7 +330,7 @@ export class Minimap {
       tracePath(g, [[0, 0], [-ox, 0], [0, -oy]], ox < 0 ? x : x + w, oy < 0 ? y : y + h, B.cut * d);
       g.fillStyle = S.seam;
       g.fill();
-      const half = (w - 2 * B.inset * d - px) / 2;
+      const half = (Math.floor(TILE * this.k) - 2 * px - 2 * Math.round(B.inset * d)) / 2; // some tiles are a little larger than others, and these four signs are one size
       const [cx, cy, arm, cut] = [x + w / 2, y + h / 2, B.arm * d, (B.cut - 1) * d];
       g.strokeStyle = rgba(color, B.line * strength);
       g.lineWidth = px;

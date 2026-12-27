@@ -555,7 +555,7 @@ export class SelectionPanel {
     const [left, most] = [e.firstElementChild as HTMLElement, number(max)];
     text(left, number(Math.ceil(thing.hp)));
     text(e.lastElementChild, `/ ${most}`);
-    left.style.minWidth = `${most.length - 0.6}ch`; // the bar beside it does not move when it gets shorter
+    left.style.minWidth = `${most.length - 0.6 * (most.split(',').length - 1)}ch`; // the bar beside it does not move when it gets shorter. A comma is narrower than a digit
   }
 
   /** The bar that is above one thing on the battlefield. */

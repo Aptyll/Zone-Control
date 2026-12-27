@@ -41,6 +41,9 @@ export const slimKeys = (): boolean => small;
 /** The nearest size in the HUD that fills whole pixels of the screen, at least one. `dots` is how many of them one HUD pixel has. */
 export const wholeDots = (px: number, dots: number): number => Math.max(1, Math.round(px * dots)) / dots;
 
+/** The same, but never smaller, for what has to hold words. */
+export const enoughDots = (px: number, dots: number): number => Math.ceil(Number((px * dots).toFixed(2))) / dots;
+
 /**
  * Whether the browser can lay the HUD out at its real size (`zoom`) and counts positions and the conditions of containers
  * in it like in a scaled one. Where it cannot, the finished HUD is scaled like a picture, which blurs its lines a little.

@@ -93,7 +93,7 @@
 /* a building, from the top down: its name, its health in the plates that are soldiers elsewhere, and who is inside, or what it is busy with */
 .post .pick-name { display: grid; gap: 40px; }
 .post > :is(.life, .sel-seats) { position: absolute; left: var(--words); right: 14px; top: 44px; width: calc(100% - var(--words) - 14px); height: 24px; }
-.post > .sel-seats { top: 80px; height: 30px; }
+.post > .sel-seats { top: 80px; height: 30px; margin-left: -2px; }
 .post:is(.site, :has(small:not(:empty))) > .sel-seats { display: none; }
 @container pick (min-width: 280.1px) { .post > .bar { display: none; } }
 .post.off canvas { filter: saturate(0.35) brightness(0.6); }
@@ -188,10 +188,10 @@
 .sel-note { top: 34px; font: 600 var(--small)/15px var(--font); color: #c6cfda; }
 .sel-note b { font-weight: 600; color: var(--muted); }
 .sel-note i { display: none; font-style: normal; }
-.sel-note .icon { display: inline-block; width: 14px; height: 14px; margin: 0 2px; vertical-align: -2px; color: #aeb8c2; }
+.sel-note .icon { display: inline-block; width: 14px; height: 14px; margin: -1px 2px; vertical-align: -1px; color: #aeb8c2; } /* no higher than the words, or they stand lower than without it */
 .sel-note .icon:first-child { margin-left: -1px; }
 /* how much is left of it, as the bar that is above it on the battlefield. It stands as high as the plates of a squad */
-.sel-life { top: 52px; align-items: center; gap: 12px; }
+.sel-life { top: 52px; height: 18px; align-items: center; gap: 12px; }
 .sel-life > .life { flex: 1 1 0; min-width: 0; height: 10px; }
 .hp { flex: none; display: flex; align-items: baseline; gap: 5px; line-height: 18px; color: #eef2f6; }
 .hp > b { text-align: right; }
@@ -209,7 +209,7 @@
 /* seats in a bunker. With only one of them they stand in the place of a number, and the number where they have no room */
 .sel-seats { display: flex; flex-wrap: wrap; align-content: start; overflow: hidden; }
 .num:has(> .sel-seats) { flex: 1; }
-.num > .sel-seats { height: 22px; margin-left: -3px; }
+.num > .sel-seats { height: 22px; margin-left: -1px; }
 .num > .sel-seats + b { display: none; }
 /* what a Builder works on stands at the other end */
 .works { position: absolute; right: 0; top: 0; bottom: 0; width: var(--u); }
@@ -256,7 +256,7 @@
 .sums + .sums { background: linear-gradient(#ffffff1a 0 0) 0 0 / 100% var(--thin) no-repeat; }
 .sums > .still { width: min(128px, var(--left) - 76px); padding: 0; --soft: 46px; }
 /* the numbers count, and the name only says whose they are */
-.sums > .sel-name { left: calc(var(--left) - 88px); right: auto; top: 13px; font: 600 16px/22px var(--font); color: #aeb8c2; }
+.sums > .sel-name { left: calc(var(--left) - 88px); right: auto; top: 14px; font: 600 16px/22px var(--font); color: #aeb8c2; }
 .sums > .numbers { position: absolute; left: var(--left); right: 6px; top: 12px; bottom: auto; }
 .sums .num { min-width: 0; width: 20%; padding: 0; }
 .num.none b { color: #77818c; }
