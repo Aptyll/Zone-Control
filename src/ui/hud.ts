@@ -472,7 +472,7 @@ export class Hud {
       }
     }
     if (tip && this.el.hint.matches(':hover')) this.tips.followed = true; // on its way to a button of the tip, which must not go away under the mouse
-    this.el.hint.classList.toggle('read', !!tip && this.tipFor > tip.read && !this.tips.followed);
+    this.el.hint.classList.toggle('read', !!tip && this.tipFor > tip.read && !this.tips.waits);
     this.showGlow();
     const every = tip && this.tipFor > tip.read ? TIPS.pingLater : TIPS.pingEvery;
     if (tip && this.tipFor >= 0 && Math.floor(this.tipFor / every) !== Math.floor((this.tipFor - dt) / every)) {
