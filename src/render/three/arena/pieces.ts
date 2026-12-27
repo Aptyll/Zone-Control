@@ -43,8 +43,8 @@ export function outline(p: number[][]): Shape {
 }
 
 /** Extrudes a side profile of (z, y) points sideways, centered on x = 0. */
-export function profile(p: number[][], width: number, bevel = 0.07): BufferGeometry {
-  const g = new ExtrudeGeometry(outline(p.map(([z, y]) => [-z, y])), { depth: width - 2 * bevel, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2 });
+export function profile(p: number[][], width: number, bevel = 0.07, bevelSegments = 2): BufferGeometry {
+  const g = new ExtrudeGeometry(outline(p.map(([z, y]) => [-z, y])), { depth: width - 2 * bevel, bevelSize: bevel, bevelThickness: bevel, bevelSegments });
   g.translate(0, 0, -(width - 2 * bevel) / 2);
   g.rotateY(Math.PI / 2);
   return g;
@@ -136,20 +136,51 @@ export function crystalGeometry(shards: number): BufferGeometry {
 /** Packs how burnt a piece is, 0 to 1, into its lit slits, which are whole numbers. */
 export const charred = (slits: number, burnt: number): number => slits + burnt * 0.499;
 
-/** The one material for everything built on the board. */
-export function pieceMaterial(symbols: Texture): MeshStandardMaterial {
+const C = B.close;
+/** Whether the camera is low and close, 0 or 1, and the picture of clouds and ridges that wear and dirt are made of. For all materials of all pieces. */
+export const CLOSE = { uClose: { value: 0 }, uNoise: { value: null as Texture | null } };
+
+/** What only shows from close by, on shapes that went through `refine` and `shade` in closeup.ts: bare steel, scratches, soft spots, dirt. */
+const WORN = /* glsl */ `
+  float bare = 0.0, uneven = 0.0, open = 1.0;
+  if (uClose > 0.5 && (kind == ${KIND.Plain} || kind == ${KIND.Paint})) {
+    open = vShade;
+    vec4 soft = texture2D(uNoise, vSheet * ${f(C.soft)} + vTint.r), fine = texture2D(uNoise, vSheet.yx * ${f(C.fine)} + vTint.g);
+    float edge = min(vEdge.x, min(vEdge.y, vEdge.z));
+    float torn = soft.g * 0.4 + fine.r * 0.6 + ${f(C.rag.pull)} * (1.0 - edge / ${f(C.reach)});
+    bare = smoothstep(${f(C.rag.from)}, ${f(C.rag.to)}, torn) * step(edge, ${f(2 * C.reach)});
+    float line = max(smoothstep(0.66, 0.70, texture2D(uNoise, vec2(vSheet.x * 1.3 + vSheet.y * 0.4, vSheet.y * 0.07)).r),
+                     smoothstep(0.67, 0.71, texture2D(uNoise, vec2(vSheet.x * 0.06, vSheet.y * 1.5 - vSheet.x * 0.5)).g));
+    bare = max(bare, line * smoothstep(0.52, 0.66, soft.b) * ${f(C.scratches)});
+    // dark frames keep more of their paint, or every one of them would be a bright line
+    bare *= smoothstep(0.1, 0.5, open) * mix(${f(C.worn.dark)}, ${f(C.worn.light)}, smoothstep(0.012, 0.06, dot(own, vec3(0.3, 0.55, 0.15))));
+    uneven = (fine.g - 0.5) * ${f(C.uneven)};
+    own *= mix(${f(C.spots[0])}, ${f(C.spots[1])}, smoothstep(0.3, 0.7, soft.r));
+    // dirt gathers in the hollows and runs down from them
+    float runs = smoothstep(0.5, 0.72, texture2D(uNoise, vec2(vSheet.x * 0.9, vSheet.y * 0.09)).g) * smoothstep(0.35, 0.65, soft.a);
+    own *= 1.0 - ${f(C.dirt)} * max(runs, 1.0 - smoothstep(0.1, 0.7, open));
+    own = mix(own, ${rgbOf(C.bare)}, bare);
+  }`;
+
+/** The one material for everything built on the board. `close` is false for what never stands before a camera that is low and close. */
+export function pieceMaterial(symbols: Texture, close = true): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ roughness: B.steel.rough, metalness: B.steel.metal });
   m.onBeforeCompile = (s) => {
     s.uniforms.uSym = { value: symbols };
+    Object.assign(s.uniforms, CLOSE);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute vec4 aTint; attribute vec4 iTeam; attribute vec4 iInfo;
-        varying vec4 vTint; varying vec4 vTeam; varying vec3 vInfo; varying vec2 vAt; varying vec2 vSpot; varying vec3 vPiece;`)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTint = aTint; vTeam = iTeam; vInfo = iInfo.xyz; vAt = uv; vSpot = position.xz; vPiece = position;');
+        attribute vec4 aTint; attribute vec4 iTeam; attribute vec4 iInfo; attribute vec3 aEdge; attribute vec2 aSheet; attribute float aShade;
+        varying vec4 vTint; varying vec4 vTeam; varying vec3 vInfo; varying vec2 vAt; varying vec2 vSpot; varying vec3 vPiece;
+        varying vec3 vEdge; varying vec2 vSheet; varying float vShade;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vTint = aTint; vTeam = iTeam; vInfo = iInfo.xyz; vAt = uv; vSpot = position.xz; vPiece = position;
+        vEdge = aEdge; vSheet = aSheet; vShade = aShade;`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec4 vTint; varying vec4 vTeam; varying vec3 vInfo; varying vec2 vAt; varying vec2 vSpot; varying vec3 vPiece;
-        uniform sampler2D uSym;
+        varying vec3 vEdge; varying vec2 vSheet; varying float vShade;
+        uniform sampler2D uSym; uniform sampler2D uNoise; uniform float uClose;
         vec3 gLight;
         const vec2 LAMP = vec2(${f(toLamp[0])}, ${f(toLamp[1])});
         float dot3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
@@ -189,6 +220,7 @@ export function pieceMaterial(symbols: Texture): MeshStandardMaterial {
           own = vTeam.rgb * ${f(ARENA.crystal.body)};
           gLight = vTeam.rgb * ${f(ARENA.crystal.glow)};
         }
+        ${close ? WORN : 'float bare = 0.0, uneven = 0.0, open = 1.0;'}
         // what burnt out is matte and blotched with soot, see charred()
         float burnt = min(1.0, fract(vInfo.z + 0.0005) * 2.0);
         if (burnt > 0.0) {
@@ -200,8 +232,17 @@ export function pieceMaterial(symbols: Texture): MeshStandardMaterial {
           own += ${rgbOf(ARENA.soot.dust)} * burnt * smoothstep(0.55, 0.95, up) * smoothstep(0.25, 0.75, soot);
         }
         diffuseColor.rgb = own * vTeam.a;`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nif (kind == ${KIND.Paint} || kind == ${KIND.Symbol}) roughnessFactor = ${f(B.enamel.rough)};\nroughnessFactor = mix(roughnessFactor, 0.95, burnt);`)
-      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\nif (kind == ${KIND.Paint} || kind == ${KIND.Symbol}) metalnessFactor = 0.0;\nmetalnessFactor *= 1.0 - burnt;`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nif (kind == ${KIND.Paint} || kind == ${KIND.Symbol}) roughnessFactor = ${f(B.enamel.rough)};
+roughnessFactor = mix(roughnessFactor + uneven, ${f(C.polish)}, bare);
+roughnessFactor = mix(roughnessFactor, 0.95, burnt);`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\nif (kind == ${KIND.Paint} || kind == ${KIND.Symbol}) metalnessFactor = 0.0;
+metalnessFactor = mix(metalnessFactor, ${f(C.metal)}, bare) * (1.0 - burnt);
+// black metal mirrors nothing, so what has a light of its own stays as it is
+if (kind == ${KIND.Light}) metalnessFactor = mix(metalnessFactor, 1.0, uClose);`)
+      .replace('#include <aomap_fragment>', /* glsl */ `
+        float dim = mix(1.0, open, ${f(C.shade)});
+        reflectedLight.indirectDiffuse *= dim;
+        reflectedLight.indirectSpecular *= dim;`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gLight * vTeam.a;');
   };
   return m;
@@ -226,11 +267,19 @@ export class PieceLayer {
     geometry.setAttribute('iInfo', this.info);
     this.mesh.castShadow = this.mesh.receiveShadow = shadows;
     this.mesh.frustumCulled = false;
+    // see `shadowBy` in closeup.ts
+    this.mesh.onBeforeShadow = (...[, , , , g]) => { if (g.userData.shadow) g.setDrawRange(g.userData.shadow, Infinity); };
+    this.mesh.onAfterShadow = (...[, , , , g]) => { if (g.userData.shadow) g.setDrawRange(0, g.userData.shadow); };
   }
 
   begin(): void {
     this.n = 0;
     this.full = false;
+  }
+
+  /** Whether there is nothing to draw in this frame. */
+  get empty(): boolean {
+    return this.n === 0;
   }
 
   /** `tone` darkens the whole piece. `symbol` and `fill` drive a bunker's roof and its next-unit lights, `slits` has one bit per lit slit. */
@@ -243,6 +292,13 @@ export class PieceLayer {
     (this.team.array as Float32Array).set([col[0], col[1], col[2], tone], this.n * 4);
     (this.info.array as Float32Array).set([symbol, fill, slits, 0], this.n * 4);
     this.n++;
+  }
+
+  /** Draws the same copies in another shape. */
+  reshape(geometry: BufferGeometry): void {
+    geometry.setAttribute('iTeam', this.team);
+    geometry.setAttribute('iInfo', this.info);
+    this.mesh.geometry = geometry;
   }
 
   /** Adds a piece with any position, turn and size. */

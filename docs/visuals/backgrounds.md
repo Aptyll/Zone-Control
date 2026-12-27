@@ -38,6 +38,7 @@ Everything is in `src/render/three/backgrounds/`. Every number is in `style.ts`.
 - **Front light.** `PLACE.front` is a soft, nearly white light from behind the viewer, as a photographer would put it there. Nearly all the light on the side of a soldier that you see comes from it, so its color decides what paint and steel look like. The floor shows little of it. It is the same in every place, with only `hint` of the place's color, and it stands on the side from which the camera looks first.
 - **Paint.** Player colors are made for soldiers a few millimeters tall. The larger soldiers are in the picture of a low camera, the more of the calm color of the HUD they get (`PLACE.calmPaint`, `calmPaint` in `threeView.ts`). A match keeps the strong one.
 - **Order.** Solid things are drawn after the game's own, and the sky last, so what the armies cover costs nothing.
+- **Bunkers.** They have a second shape for looks from close by, with bolted plates and a real doorway. See [arena.md](arena.md#seen-from-close-by).
 - The floor ends with the board while the camera is low (`OUTLINE` in `arena/floor.ts`), and `kit.ts` puts an edge around it.
 
 `?background=<name>` on `/play` shows one that you do not own.

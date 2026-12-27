@@ -34,8 +34,8 @@ export interface Blueprint {
   half: number;
   /** Top of the roof, where health bars sit. */
   roof: number;
-  /** Loose pieces, each modeled around its `pivot`, the point it turns on, on the side that faces +z. */
-  pieces: Record<string, { pivot: Spot; make: () => BufferGeometry }>;
+  /** Loose pieces, each modeled around its `pivot`, the point it turns on, on the side that faces +z. `close` asks for more detail, if there is any. */
+  pieces: Record<string, { pivot: Spot; make: (close?: boolean) => BufferGeometry }>;
   /** Pieces in the order they are put on. */
   order: Slot[];
   /** Where smoke and flames come out. Smoke starts at the back so it drifts off the roof. */
@@ -43,6 +43,8 @@ export interface Blueprint {
   fires: Spot[];
   /** Holes from the second stage of damage on, then the ones added in the last. */
   scars: [Scar[], Scar[]];
+  /** The same for a look from close by, where a hole has to lie flat on the armor. */
+  scarsClose?: [Scar[], Scar[]];
   /** `i` counts the pieces that were standing. */
   drop: (slot: Slot, i: number) => Drop;
 }

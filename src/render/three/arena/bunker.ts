@@ -1,6 +1,9 @@
-import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, LatheGeometry, PlaneGeometry, ShapeGeometry } from 'three';
-import { KIND, join, outline, part, plan, profile, regular, white } from './pieces';
+import { BoxGeometry, BufferGeometry, CylinderGeometry, PlaneGeometry, ShapeGeometry } from 'three';
 import { flip, type Blueprint } from './blueprint';
+import { PASSAGE, armorClose, gatehouseClose, plateClose, ribClose } from './bunkerClose';
+import { refine } from './closeup';
+import { SLIT, STEP, octagon, plates, slab, wedge } from './eight';
+import { KIND, join, outline, part, plan, profile, white } from './pieces';
 import { ARENA } from './style';
 import { rnd } from '../combat/kit';
 
@@ -14,10 +17,6 @@ import { rnd } from '../combat/kit';
 export const BUNKER = { half: 3, side: 3.45, front: 3.55, back: 3.45, roof: 2.4 };
 
 const B = ARENA.building;
-const STEP = Math.PI / 4;
-/** Middle of a slit: distance from the center and height. */
-const SLIT = { r: 2.46, y: 1.24, width: 1.35 };
-
 /** Slits are on every side but the door's, numbered 1 to 7 from the door toward +x. This is the direction one faces, as an angle in the simulation's (x, y). */
 export const slitAngle = (slit: number): number => Math.PI / 2 - slit * STEP;
 
@@ -30,57 +29,6 @@ export function portAt(port: number): [x: number, z: number, y: number] {
   const a = slitAngle(slit);
   const off = side * SLIT.width * 0.24;
   return [Math.cos(a) * SLIT.r - Math.sin(a) * off, Math.sin(a) * SLIT.r + Math.cos(a) * off, SLIT.y];
-}
-
-/** Spins a profile of (distance to a flat side, y) points into one of the eight sides, the one that faces +z. */
-function slab(points: Array<[number, number]>): BufferGeometry {
-  // LatheGeometry only uses x and y of its points
-  const pts = points.map(([r, y]) => ({ x: r / Math.cos(STEP / 2), y })) as unknown as ConstructorParameters<typeof LatheGeometry>[0];
-  const g = new LatheGeometry(pts, 1, -STEP / 2, STEP).toNonIndexed();
-  g.computeVertexNormals();
-  return g;
-}
-
-/** A closed solid with the same wedge shape as a slab, from an outline of (distance, y) points. */
-function wedge(points: Array<[number, number]>): BufferGeometry {
-  const g = profile(points, 2, 0);
-  const p = g.getAttribute('position');
-  for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * p.getZ(i) * Math.tan(STEP / 2) * 0.99);
-  g.computeVertexNormals();
-  return g;
-}
-
-const octagon = (flat: number) => regular(8, flat / Math.cos(STEP / 2), 0.5);
-
-/**
- * Plates laid round the middle, one per side with a gap at each corner, from an outline of (distance to the flat side, y)
- * points that starts outside. `half` keeps only the plates on that side of x = 0.
- */
-function plates(points: Array<[number, number]>, gap: number, half = 0): BufferGeometry {
-  const at: number[] = [];
-  const uv: number[] = [];
-  for (let i = 0; i < 8; i++) {
-    const nx = Math.sin(i * STEP), nz = Math.cos(i * STEP);
-    // the two plates on the middle line are cut in half with it
-    const middle = i % 4 === 0;
-    if (half && !middle && nx * half < 0) continue;
-    const keep = half && middle ? half * nz : 0;
-    const from = keep > 0 ? 0 : -1, to = keep < 0 ? 0 : 1;
-    const corner = ([r, y]: [number, number], t: number) => {
-      const w = t * (r * Math.tan(STEP / 2) - gap / 2);
-      return [nx * r + nz * w, y, nz * r - nx * w];
-    };
-    for (let k = 1; k < points.length; k++) {
-      const [a, b, c, d] = [corner(points[k - 1], from), corner(points[k - 1], to), corner(points[k], to), corner(points[k], from)];
-      at.push(...a, ...b, ...c, ...a, ...c, ...d);
-      uv.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1);
-    }
-  }
-  const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(new Float32Array(at), 3));
-  g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
-  g.computeVertexNormals();
-  return g;
 }
 
 /** Sloped armor up to the slit, its lip, the dark channel, then the armor above. */
@@ -101,7 +49,16 @@ const lamp = (slit: number): BufferGeometry[] => [
   return part(g, KIND.Slit);
 });
 
-const base = () => part(plan(octagon(3.4), 0.16), KIND.Plain, B.trim);
+/** The plinth. For a close look it ends inside the ribs. `open` leaves room for the passage behind the door of a whole bunker. */
+const base = (close = false, open = false) => {
+  let p = octagon(3.4);
+  if (close) {
+    const near = ([x, z]: number[], [u, w]: number[]) => [x + (u - x) * 0.08, z + (w - z) * 0.08];
+    p = p.flatMap((c, i) => [near(c, p[(i + 7) % 8]), near(c, p[(i + 1) % 8])]);
+    if (open) p.splice(4, 0, [PASSAGE, 3.4], [PASSAGE, 0], [-PASSAGE, 0], [-PASSAGE, 3.4]);
+  }
+  return part(plan(p, 0.16), KIND.Plain, B.trim);
+};
 
 /** An armored rib. One stands on each corner, so they frame the slits. */
 const rib = () => join([
@@ -118,7 +75,7 @@ const SIGN = 2.5;
  * The roof: sloped plates of painted armor round a raised lid that carries the unit symbol. Every slope catches the lamp
  * differently, so it reads as armor and not as a sticker. `side` makes one half of it, -1 the left one; 0 is all of it.
  */
-function roof(side = 0): BufferGeometry {
+function roof(side = 0, close = false): BufferGeometry {
   const cut = (flat: number) => (side ? octagon(flat).map(([x, z]) => [side * Math.max(0, x * side), z]) : octagon(flat));
   // the picture only covers the lid
   const icon = new ShapeGeometry(outline(cut(1.24).map(([x, z]) => [x, -z]))).toNonIndexed();
@@ -127,7 +84,7 @@ function roof(side = 0): BufferGeometry {
   for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / SIGN + 0.5, p.getY(i) / SIGN + 0.5);
   return join([
     part(plan(cut(1.98), 0.26, side ? 0 : 0.08), KIND.Plain, B.trim, [0, 1.8, 0]),
-    part(plates([[1.86, 1.98], [1.84, 2.05], [1.45, 2.27], [1.4, 2.27], [1.4, 2.05]], 0.09, side), KIND.Paint),
+    ...(close ? plateClose(side) : [part(plates([[1.86, 1.98], [1.84, 2.05], [1.45, 2.27], [1.4, 2.27], [1.4, 2.05]], 0.09, side), KIND.Paint)]),
     part(plates([[1.36, 2.0], [1.36, 2.2], [1.3, 2.26], [1.22, 2.26]], 0, side), KIND.Paint),
     // the lid's own paint: the symbol covers it here, and the rendered portraits leave the symbol out
     part(plan(cut(1.29), 0.2, 0), KIND.Paint, white, [0, 2.04, 0]),
@@ -153,13 +110,20 @@ function gatehouse(): BufferGeometry {
   return join(parts);
 }
 
-/** The whole bunker as one mesh. */
-export function bunkerGeometry(): BufferGeometry {
-  const parts = [
-    base(),
-    roof(),
-    gatehouse(),
-  ];
+/** The whole bunker as one mesh. `close` is for a look from low down and close by, see bunkerClose.ts. */
+export function bunkerGeometry(close = false): BufferGeometry {
+  if (close) {
+    // a rib and a wall are made once and turned round the middle, starting with those at the front, which hide the most
+    const post = refine(ribClose()), wall = refine(join(armorClose()));
+    const parts = [refine(gatehouseClose())];
+    for (const i of [0, 1, 7, 2, 6, 3, 5, 4]) {
+      parts.push(post.clone().rotateY((i + 0.5) * STEP));
+      // nothing of the wall behind the gatehouse shows, and it would stand in the open door
+      if (i) parts.push(wall.clone().rotateY(i * STEP), refine(join(lamp(i))).rotateY(i * STEP));
+    }
+    return join([...parts, refine(roof(0, true)), refine(base(true, true))]);
+  }
+  const parts = [base(), roof(), gatehouse()];
   for (let i = 0; i < 8; i++) {
     parts.push(rib().rotateY((i + 0.5) * STEP), join(armor()).rotateY(i * STEP));
     if (i) parts.push(join(lamp(i)).rotateY(i * STEP));
@@ -175,8 +139,8 @@ const PIECES = {
   /** The foundation: deck plates round a pit, a socket for every rib and a lit edge. The walls of a finished bunker cover them. */
   base: {
     pivot: [0, 0, 0],
-    make: () => join([
-      base(),
+    make: (close?: boolean) => join([
+      base(close),
       part(plan(octagon(3.12), 0.03, 0.005), KIND.TeamLight, '#9a9a9a', [0, 0.15, 0]),
       part(plan(octagon(3.04), 0.04, 0.005), KIND.Plain, B.trim, [0, 0.15, 0]),
       part(plates([[3.0, 0.18], [2.96, 0.24], [2.3, 0.24], [2.26, 0.18]], 0.14), KIND.Plain, B.deck),
@@ -196,8 +160,8 @@ const PIECES = {
   },
   side: {
     pivot: [0, 0.1, 3.25],
-    make: () => join([
-      ...armor(), ...lamp(1),
+    make: (close?: boolean) => join([
+      ...(close ? armorClose() : armor()), ...lamp(1),
       part(wedge([[3.23, 0.1], [3.16, 0.54], [2.73, 1.12], [2.65, 1.12], [2.65, 0.98], [2.28, 0.98], [2.28, 0.1]]), KIND.Plain, B.rib),
       part(wedge([[2.29, 1.45], [2.31, 1.49], [1.89, 1.84], [1.89, 1.45]]), KIND.Plain, B.trim),
       part(wedge([[2.29, 0.9], [2.29, 1.5], [2.2, 1.5], [2.2, 0.9]]), KIND.Plain, B.trim),
@@ -205,13 +169,13 @@ const PIECES = {
       ...[-0.62, 0, 0.62].map((x) => part(new BoxGeometry(0.13, 0.86, 0.14), KIND.Plain, B.trim, [x, 0.52, 2.24])),
       part(new BoxGeometry(1.7, 0.13, 0.12), KIND.Plain, B.trim, [0, 0.5, 2.24]),
       // plate seams, which the ribs' shadow swallows on a whole bunker
-      ...[-0.5, 0.5].map((x) => part(new BoxGeometry(0.05, 0.03, 0.76).rotateX(Math.atan2(0.59, 0.44)), KIND.Plain, B.trim, [x, 0.845, 2.96])),
+      ...(close ? [] : [-0.5, 0.5].map((x) => part(new BoxGeometry(0.05, 0.03, 0.76).rotateX(Math.atan2(0.59, 0.44)), KIND.Plain, B.trim, [x, 0.845, 2.96]))),
     ]),
   },
-  rib: { pivot: [0, 0.8, 2.8], make: rib },
-  gate: { pivot: [0, 0.1, 2.6], make: () => join([...armor(), gatehouse()]) },
-  roofLeft: { pivot: [0, 1.8, 0], make: () => roof(-1) },
-  roofRight: { pivot: [0, 1.8, 0], make: () => roof(1) },
+  rib: { pivot: [0, 0.8, 2.8], make: (close?: boolean) => (close ? ribClose() : rib()) },
+  gate: { pivot: [0, 0.1, 2.6], make: (close?: boolean) => (close ? gatehouseClose() : join([...armor(), gatehouse()])) },
+  roofLeft: { pivot: [0, 1.8, 0], make: (close?: boolean) => roof(-1, close) },
+  roofRight: { pivot: [0, 1.8, 0], make: (close?: boolean) => roof(1, close) },
 } as const;
 
 /** The bunker as the damage and construction drawing sees it. */
@@ -234,6 +198,10 @@ export const BUNKER_PLAN: Blueprint = {
   scars: [
     [[2.6, 2.98, 0.86, 0.93, 0.5], [5.3, 1.72, 2.17, 0, 0.4]],
     [[6.9, 2.98, 0.86, 0.93, 0.62], [1.3, 2.98, 0.86, 0.93, 0.55], [2.7, 1.66, 2.17, 0, 0.42], [0.7, 1.7, 2.17, 0, 0.34], [4.2, 2.1, 1.72, 0.7, 0.4]],
+  ],
+  scarsClose: [
+    [[2.6, 3.0, 0.91, 0.93, 0.44], [5.3, 1.7, 2.16, 0.51, 0.3]],
+    [[6.9, 3.0, 0.91, 0.93, 0.5], [1.3, 3.0, 0.91, 0.93, 0.44], [3.0, 1.7, 2.16, 0.51, 0.32], [0.95, 1.7, 2.16, 0.51, 0.28], [4.0, 2.14, 1.72, 0.68, 0.3]],
   ],
   drop: ({ name }, i) => {
     switch (name) {

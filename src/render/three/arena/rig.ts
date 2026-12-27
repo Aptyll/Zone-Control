@@ -1,8 +1,9 @@
 import {
-  BufferAttribute, DataTexture, FloatType, Matrix4, MeshDepthMaterial, NearestFilter, RGBADepthPacking, RGBAFormat,
+  BufferAttribute, DataTexture, FloatType, Matrix4, MeshDepthMaterial, NearestFilter, RGBADepthPacking, RGBAFormat, Vector3,
   type BufferGeometry, type MeshStandardMaterial, type Texture,
 } from 'three';
 import type { Blueprint, Slot } from './blueprint';
+import { refine, shade, shadowBy } from './closeup';
 import { PieceLayer, join, pieceMaterial } from './pieces';
 
 const IDENTITY = new Matrix4();
@@ -38,7 +39,7 @@ export class RigLayer extends PieceLayer {
     const data = new Float32Array(width * (capacity + 1) * 4);
     const rows = new DataTexture(data, width, capacity + 1, RGBAFormat, FloatType);
     rows.minFilter = rows.magFilter = NearestFilter;
-    super(RigLayer.geometry(plan), RigLayer.material(symbols, rows), capacity);
+    super(RigLayer.geometry(plan), RigLayer.material(symbols, rows, true), capacity);
     const depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
     depth.onBeforeCompile = (s) => {
       s.uniforms.uRig = { value: rows };
@@ -56,16 +57,17 @@ export class RigLayer extends PieceLayer {
     rows.needsUpdate = true;
   }
 
-  private static geometry(plan: Blueprint): BufferGeometry {
+  private static geometry(plan: Blueprint, close = false): BufferGeometry {
+    const fine: Record<string, BufferGeometry> = {};
     return join(plan.order.map((slot, i) => {
       const { pivot, make } = plan.pieces[slot.name];
-      const g = make().translate(-pivot[0], -pivot[1], -pivot[2]);
+      const g = (close ? (fine[slot.name] ??= refine(make(true))).clone() : make()).translate(-pivot[0], -pivot[1], -pivot[2]);
       return g.setAttribute('aPiece', new BufferAttribute(new Float32Array(g.getAttribute('position').count).fill(i), 1));
     }));
   }
 
-  private static material(symbols: Texture, rows: DataTexture): MeshStandardMaterial {
-    const m = pieceMaterial(symbols);
+  private static material(symbols: Texture, rows: DataTexture, close: boolean): MeshStandardMaterial {
+    const m = pieceMaterial(symbols, close);
     const own = m.onBeforeCompile;
     m.onBeforeCompile = (s, gl) => {
       own.call(m, s, gl);
@@ -80,9 +82,23 @@ export class RigLayer extends PieceLayer {
     return m;
   }
 
+  /** The same pieces for a look from close by. They are shaded as they stand in the finished building. */
+  closeUp(): BufferGeometry {
+    const g = RigLayer.geometry(this.plan, true), whole = g.clone();
+    const at = whole.getAttribute('position'), n = whole.getAttribute('normal'), piece = g.getAttribute('aPiece');
+    const rest = this.plan.order.map((slot) => restOf(this.plan, slot, new Matrix4()));
+    const v = new Vector3();
+    for (let i = 0; i < at.count; i++) {
+      const m = rest[piece.getX(i)];
+      at.setXYZ(i, ...v.fromBufferAttribute(at, i).applyMatrix4(m).toArray());
+      n.setXYZ(i, ...v.fromBufferAttribute(n, i).transformDirection(m).toArray());
+    }
+    return shadowBy(g.setAttribute('aShade', shade(whole).getAttribute('aShade')), RigLayer.geometry(this.plan));
+  }
+
   /** Another material for the same buildings, for a layer that shows them in its own way. */
   paint(): MeshStandardMaterial {
-    return RigLayer.material(this.symbols, this.rows);
+    return RigLayer.material(this.symbols, this.rows, false);
   }
 
   begin(): void {
