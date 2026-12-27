@@ -19,11 +19,11 @@ export function renderTokens(text: string, lit = false): string {
 
 /** What to remember, on the last card: key, picture, word. */
 const RECAP: Array<[string, IconName, string]> = [
-  ['{1}', 'move', 'Army'],
+  ['{1}', UNIT_ICONS[UT.Trooper], 'Army'],
   ['{A} {LMB}', 'attack', 'Attack'],
   ['{2} {RMB}', 'rally', 'Meeting point'],
   ['{3} {Z}', 'bunker', 'New bunker'],
-  ['{4} {W}', 'weapons', 'Upgrades'],
+  ['{4} {W}', 'upgrade', 'Upgrades'],
   ['{3} {N}', 'nuke', 'Nuke'],
 ];
 

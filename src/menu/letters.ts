@@ -114,8 +114,8 @@ export function piecesOf(c: string): Piece[] {
   const { strokes } = LETTERS[c];
   const all = strokes.map((line) => line.slice(1).map((to, i) => ({ a: line[i], b: to, along: direction(line[i], to) })));
   const same = (p: Point, q: Point) => p[0] === q[0] && p[1] === q[1];
-  /** This end lies in the middle of another stroke. */
-  const meets = (p: Point) => all.flat().some(({ a, b, along: [dx, dy] }) => {
+  /** This end lies in the middle of another stroke, or at one of its corners like the foot of a Y. */
+  const meets = (p: Point) => strokes.some((line) => line.slice(1, -1).some((q) => same(p, q))) || all.flat().some(({ a, b, along: [dx, dy] }) => {
     if (same(p, a) || same(p, b)) return false;
     const [x, y] = [p[0] - a[0], p[1] - a[1]];
     const at = x * dx + y * dy;

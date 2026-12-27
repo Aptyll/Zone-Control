@@ -89,8 +89,9 @@
 .cmd.poor > em, .cmd:is(.poor, .waiting) > kbd:not(.next) { color: #87929e; }
 .cmd.poor .cmd-face { filter: none; opacity: 0.56; }
 .cmd.poor .gem { filter: none; opacity: 0.7; }
-.cmd.done { --f1: #1a1f24; --f2: #1a1f24; --f3: #1a1f24; --hi: transparent; --lo: transparent; color: #aeb8c2; }
-.cmd.done .cmd-face { filter: none; opacity: 0.8; }
+/* not a word of it is as bright as those that can still be bought, or it is what the eye finds first when nothing can be paid */
+.cmd.done { --f1: #1a1f24; --f2: #1a1f24; --f3: #1a1f24; --hi: transparent; --lo: transparent; color: #8b96a2; }
+.cmd.done .cmd-face { filter: none; opacity: 0.5; }
 .cmd.slab.ready > em { color: var(--good); }
 /* it is there, so its picture has its colors, although a second one cannot be bought */
 .cmd.slab.ready.blocked { color: #c6cfda; }
