@@ -40,6 +40,8 @@ interface Look {
   more?: string;
   /** The same place says how many there are, while only some of them are selected. */
   of?: number;
+  /** And what a single one is doing, who needs no number: "Builder" and, at the other end, "Idle". */
+  state?: string;
   /** One line for all of them, or one for each. */
   lines?: Share[];
   mood?: 'idle' | 'fight' | 'alarm' | 'none';
@@ -118,12 +120,25 @@ export class GroupTabs {
     this.updateOwn();
   }
 
+  /** In trouble the sign is the red piece of steel, the same one as on the keys. */
+  private redden(e: HTMLElement, red: boolean): void {
+    const ico = e.querySelector<HTMLElement>('.ico')!;
+    if ('red' in ico.dataset === red) return;
+    if (red) ico.dataset.red = '';
+    else delete ico.dataset.red;
+    this.fillIcons(e);
+  }
+
   private fill(e: HTMLElement, look: Look, key: string, on: boolean, tip: string): void {
-    const { count = '', of, more = of ? `of ${of}` : '', lines = [], mood = '', why = '' } = look;
+    const { count = '', of, state, more = state ?? (of ? `of ${of}` : ''), lines = [], mood = '', why = '' } = look;
     e.classList.toggle('on', on);
     e.classList.toggle('long', count.length > 2); // in the smallest windows it needs the room of the sign
     e.classList.toggle('part', !!of);
-    if (e.dataset.mood !== mood) e.dataset.mood = mood;
+    e.classList.toggle('does', !!state);
+    if (e.dataset.mood !== mood) {
+      e.dataset.mood = mood;
+      this.redden(e, mood === 'alarm' || mood === 'fight');
+    }
     text(e.firstElementChild, key);
     text(e.querySelector('b'), count);
     text(e.querySelector('small'), more);
@@ -237,13 +252,14 @@ export class GroupTabs {
     const builder: Look = {};
     const back = w.builderRespawns.find((r) => g.mine(r.owner));
     if (builders > 1) Object.assign(builder, { count: String(builders), name: 'Builders' });
-    else if (!builders && back) builder.count = `${Math.ceil((back.tick - w.tick) / SIM_HZ)}s`;
-    else if (idle) builder.count = 'Idle';
-    else if (site) builder.count = `${timeLeft(site)}s`;
-    else if (builders) builder.count = 'Busy';
+    else if (!builders && back) builder.state = `${Math.ceil((back.tick - w.tick) / SIM_HZ)}s`;
+    else if (idle) builder.state = 'Idle';
+    else if (site) builder.state = `${timeLeft(site)}s`;
+    else if (builders) builder.state = 'Busy';
     if (site) builder.lines = [{ share: site.progress, level: 'work' }];
     if (idle && worthBuilding(w.players[g.focus])) Object.assign(builder, { mood: 'idle', why: CAN_BUILD });
     else if (!builders) Object.assign(builder, { mood: 'none', why: `Dead. A new one comes ${BUILD.builderRespawn} seconds later, for free` });
+    if (open === 'builder' && g.selection.size === 1) builder.state = undefined; // the panel below says it
 
     return [army, bunkers, builder, {}, guns];
   }

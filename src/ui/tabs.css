@@ -14,7 +14,7 @@
 .tab .sign { display: block; margin: -3px; }
 .tab b { font: 700 20px/41px var(--font); color: #d5dce4; font-variant-numeric: tabular-nums; }
 .tab > :is(.name, small) { font: 600 var(--small)/41px var(--font); }
-/* whoever is not with them yet stands at the right end, so that nothing moves when somebody comes */
+/* whoever is not with them yet stands at the right end, so that nothing moves when somebody comes. So does what the Builder is doing: quiet, until it asks for something */
 .tab > small { margin: 0 11px 0 auto; color: var(--muted); }
 .tab.long > small { margin-right: 6px; } /* a hundred and more */
 /* "149 of 154" says enough without the name */
@@ -37,25 +37,28 @@
 /* the line is worked out where it runs, not on the tab: what is inherited is already a fixed length */
 .tab.on::before { --tint: linear-gradient(var(--you) 0 0) 0 0 / var(--lead) var(--thick) no-repeat, var(--wash); animation: lead 0.18s var(--ease); }
 .tab.on.pressed::before { animation: lead 0.18s var(--ease), again 0.18s var(--ease); }
-.tab.on:not([data-mood='idle']) > :is(b, b:empty + .name) { color: #fff; }
+.tab.on > :is(b, b:empty + .name) { color: #fff; }
 .tab.on > kbd { color: #dde3ea; }
 /* how it is doing, below all of it: one line, or one for each bunker */
 .tab .bars { position: absolute; left: 25px; right: 11px; top: 34px; display: flex; gap: 3px; }
 .tab .bar { flex: 1; height: 3px; border: 0; }
 
-.tab[data-mood='idle'] b { color: var(--warn); }
+.tab.does > small { font-variant-numeric: tabular-nums; }
+.tab[data-mood='idle'] > :is(b, small) { color: var(--warn); }
+.tab[data-mood='idle'] > small { font: 700 16px/43px var(--font); }
 .tab[data-mood='none'] .ico, .tab[data-mood='none'] .name { opacity: 0.45; }
-/* a bunker under fire that the player does not see: losing it can lose the match */
-.tab[data-mood='alarm'] {
-  --lit: 48%; --red1: color-mix(in srgb, #c93f38 var(--lit), transparent); --red2: color-mix(in srgb, #8c2222 var(--lit), transparent);
-  --wash: linear-gradient(var(--red1), var(--red2)); animation: trouble 0.6s;
-}
+/*
+ * Trouble where the player does not look: the face flashes red twice, for the corner of the eye, and then the sign and the
+ * number stay red as long as it lasts. (The whole face stayed red until 2026-12-26. After minute ten one tab nearly always
+ * was, louder than the open one beside it.)
+ */
+.tab:is([data-mood='alarm'], [data-mood='fight']) { animation: trouble 1.1s; }
+.tab:is([data-mood='alarm'], [data-mood='fight']) > b { color: #f07d6b; animation: pales 1.1s; }
+@keyframes pales { 0%, 60% { color: #fff; } }
+/* a bunker under fire: losing it can lose the match. Soldiers who die come back for free, so there it only glows from above */
+.tab[data-mood='alarm'] { --red1: color-mix(in srgb, #c93f38 var(--lit), transparent); --red2: color-mix(in srgb, #8c2222 var(--lit), transparent); --wash: linear-gradient(var(--red1), var(--red2)); }
 /* an open one still goes on into the panel */
 .tab.on[data-mood='alarm'] { --wash: linear-gradient(var(--red1), var(--red2) 62%, transparent); }
-.tab[data-mood='alarm'] > :is(.name, small) { color: #f3dcd9; }
-/* soldiers dying where the player does not look: new ones come for free, so it only glows from above. An open one keeps its own line */
-.tab[data-mood='fight'] { --lit: 62%; }
-.tab[data-mood='fight']:not(.on) { --tint: linear-gradient(#cf5d55 0 0) 0 0 / 100% var(--thick) no-repeat, var(--wash); }
 .tab[data-tab='5'][data-mood='none'] { display: none; }
 
 /* narrow: first without the icon, because the word says more, then without the word. (The 28 pixels in front of them do not count here) */
@@ -63,7 +66,7 @@
 @container tab (min-width: 90.1px) and (max-width: 118px) { .tab:not(.part) > .ico { display: none; } }
 @container tab (max-width: 90px) { .tab > .name { display: none; } }
 @container tab (min-width: 68.1px) and (max-width: 90px) { .tab.part > .ico { display: none; } }
-@container tab (max-width: 68px) { .tab > b { font-size: 16px; } .tab > .ico { margin-right: -3px; } .tab.long > .ico, .tab > small { display: none; } }
+@container tab (max-width: 68px) { .tab > b { font-size: 16px; } .tab > .ico { margin-right: -3px; } .tab.long > .ico, .tab:not(.does) > small, .tab.does > .ico { display: none; } .tab.does > small { margin-left: 2px; } }
 @container tab (max-width: 44px) { .tab > .ico { margin: 12px 0 0 -5px; } .tab .icon { width: 17px; height: 17px; } .tab > b { margin-left: -4px; } }
 
 /* just pressed, with the mouse or with its key: what stands on it sinks */

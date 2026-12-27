@@ -45,7 +45,6 @@ export class PartnerLine {
     const said = there && now?.kind !== 'threat' ? g.signals.said(partner) : null;
     root.classList.toggle('on', there && (now !== null || said !== null));
     root.classList.toggle('threat', now?.kind === 'threat');
-    this.does.classList.toggle('slab', now?.kind === 'threat');
     text(root.querySelector('b'), this.name());
     text(root.querySelector('.mate-army i'), String(soldiers(w, partner)));
     const words = said !== null ? escapeHtml(said) : !now ? '' : now.kind === 'threat' ? 'Bunker under attack' : now.kind === 'help' ? 'Coming to you'
