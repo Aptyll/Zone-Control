@@ -770,12 +770,13 @@ const PARTS = {
     }, id);
     const lit = async () => {
       await page.waitForTimeout(150);
-      return page.evaluate(() => [...document.querySelectorAll('kbd.next')].map((k) => `${k.closest('#hint') ? 'tip' : k.closest('.cmd') ? 'order' : 'tab'} ${k.textContent}`).sort().join());
+      return page.evaluate(() => [...document.querySelectorAll('kbd.next')].filter((k) => k.getClientRects().length && getComputedStyle(k).visibility === 'visible')
+        .map((k) => `${k.closest('#hint') ? 'tip' : k.closest('#modebar') ? 'help' : k.closest('.cmd') ? 'order' : 'tab'} ${k.textContent || k.dataset.does}`).sort().join());
     };
     await page.evaluate(() => window.game.clearSelection()); await show('bunker');
     let s = await lit(); check('a tip lights its first key, on the tab too', s === 'tab 3,tip 3', s);
     await press('3'); s = await lit(); check('then the next one, on its order', s === 'order Z,tip Z', s);
-    await press('z'); s = await lit(); check('nothing while the order waits for a click', s === '', s);
+    await press('z'); s = await lit(); check('only the mouse while the order waits for a click', s === 'help LMB', s);
     await press('Escape'); s = await lit(); check('and the order again when it was called off', s === 'order Z,tip Z', s);
     await press('1'); s = await lit(); check('with soldiers selected it starts over', s === 'tab 3,tip 3', s);
     await show('first'); s = await lit(); check('a key that has done its work is left out', s === 'order A,tip A', s);

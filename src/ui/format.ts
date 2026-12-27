@@ -1,3 +1,5 @@
+import { STRUCT_STATS, type StructType } from '../config';
+
 export function fmtTime(sec: number): string {
   const m = Math.floor(sec / 60);
   const s = Math.floor(sec % 60);
@@ -10,6 +12,9 @@ export function fmtTime(sec: number): string {
  */
 export const number = (n: number, largest = n): string =>
   Math.max(Math.abs(n), Math.abs(largest)) < 9999.5 ? String(Math.round(n)) : Math.round(n).toLocaleString('en-US');
+
+/** The name of a building where there is little room, and on its key: "Cache", "Turret". */
+export const shortName = (type: StructType): string => STRUCT_STATS[type].name.replace(/^(Supply|Sentry) | Tower$/g, '');
 
 /** What a message is about, and what else it says: up to the first colon, or up to the first full stop after more than one word, because a name can have one. */
 export function headline(text: string): [main: string, rest: string] {

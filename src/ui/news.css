@@ -84,9 +84,16 @@
 
 /* a tip (tips.ts). Clicks go through it to the battlefield, and only its buttons take them */
 /* it was read by now, and nobody follows it: it steps back behind the match and goes, but not from under the mouse */
-#hint > :is(.notice-face, p) { transition: opacity 1.2s; }
-#hint.read > :is(.notice-face, p) { opacity: 0.6; }
-.tip-keys { white-space: nowrap; }
+#hint > :is(.notice-face, p, #hint-count) { transition: opacity 1.2s; }
+#hint.read > :is(.notice-face, p, #hint-count) { opacity: 0.6; }
+/* what it waits for is counted beside its words, as at the top right of the screen */
+#hint-count { display: flex; align-items: center; gap: 6px; margin-left: auto; padding: 0 10px 0 4px; font: 700 20px/1 var(--font); font-variant-numeric: tabular-nums; color: #fff; }
+#hint-count:empty { display: none; }
+#hint-count svg { width: 20px; height: 20px; }
+#hint-count .sign { display: block; margin: -3px; translate: none; }
+#hint-count i { margin-left: -6px; font-style: normal; color: var(--muted); }
+/* where the lid is narrower than its four tabs should be, the words need the room, and the number stands at the top right anyway */
+@container hud (max-width: 1200px) { #hint-count { display: none; } }
 /* what comes after a key does not touch it */
 #low kbd { margin-right: 2px; }
 #hint { padding-right: 44px; }

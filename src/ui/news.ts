@@ -273,6 +273,7 @@ export class OrderPrompt {
     if (!told) return;
     markRead(p.id);
     this.lid.innerHTML = withKeys(`<p><b>${p.name}:</b> ${p.text}</p><small>{Esc}cancel</small>`);
+    this.lid.querySelector('p kbd')!.classList.add('next'); // the button of the mouse that has to be pressed now
     this.lid.prepend(drawFace(p.face));
   }
 }
@@ -280,8 +281,7 @@ export class OrderPrompt {
 /** A tip: its picture, a heading if it has one, and the words. */
 export function drawTip(face: Face, label: string | undefined, html: string): Node[] {
   const words = document.createElement('p');
-  // keys to press one after the other stay on one line
-  words.innerHTML = html.replace(/<kbd>[^<]*<\/kbd>(?:, <kbd>[^<]*<\/kbd>)+/g, '<span class="tip-keys">$&</span>');
+  words.innerHTML = html;
   if (label) {
     const head = document.createElement('strong');
     head.textContent = label;

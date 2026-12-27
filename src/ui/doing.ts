@@ -92,9 +92,6 @@ export function jobOf(u: Unit, w: World): Job | null {
   return { key: `repair unit ${v.id}`, name: UNIT_STATS[v.type].name, picture: unitPicture(v.type), ring: -1, ...health(v.hp / w.maxHp(v.owner, v.type, v.elite)), repairs: v };
 }
 
-/** The name of a building where there is little room, such as "Cache". */
-export const shortName = (type: StructType): string => STRUCT_STATS[type].name.replace(/^(Supply|Sentry) | Tower$/g, '');
-
 /** The picture of a building: a bunker has the sign of its tile on the roof. */
 export const looks = (s: Structure): { picture: PictureName; ring: number } => ({ picture: structPicture(s.type, s.elite), ring: s.type === ST.Bunker ? s.ring : -1 });
 
