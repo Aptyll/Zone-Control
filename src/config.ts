@@ -1080,6 +1080,7 @@ export const CONTROLS = {
   stepOn: 1.5, // seconds between two presses of the center key that go on to the next place
   /** Who was hit in the last `seconds` is under fire, and counts `weight` times when the camera looks for a group. */
   fire: { seconds: 2, weight: 10 },
+  facing: 0.5, // a look at a group that fights goes this share of the way on to whom it shoots at, so that both sides are in view
   dragStart: 6, // how far the mouse moves before a click becomes a box
   /**
    * How far beside a soldier a click still means that soldier: world units, or pixels when the camera is far away.

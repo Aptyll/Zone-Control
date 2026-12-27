@@ -126,6 +126,7 @@ The partner's line (`src/team/line.ts`) sits at the top left, where the original
 | Attacking Fern | A good part of their army goes to an enemy bunker or fights there |
 | Fighting Fern | They fight somewhere else |
 | Coming to you | They are on the way to where you signalled, or to a bunker of yours under fire |
+| Staying to defend | They stand where you asked them to defend, and your own army has gone on without them. A test player had forgotten that, and lost nearly half of the army alone: "the screen did not tell me that she stays" |
 
 - A click looks at the place it talks about. The mouse on it shows what the original's team panel lists, for both partners side by side (`teamCard`).
 - Every part keeps its place, and `Calm` keeps the words from blinking when a fight pauses.

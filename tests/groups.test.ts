@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CONTROLS, SIM_HZ, ST, UT } from '../src/config';
-import { OwnGroups, places } from '../src/input/groups';
+import { OwnGroups, places, toFight } from '../src/input/groups';
 import { ACTIONS, OWN_GROUPS, actionFor, bind, keyFor, resetKeys } from '../src/settings/keys';
 import type { Unit } from '../src/sim/entities';
 import { World } from '../src/sim/world';
@@ -35,6 +35,24 @@ describe('where a group stands', () => {
     const all = places(ring, 31, 0);
     for (const t of ring) expect(all.some((p) => Math.hypot(p.x - t.x, p.y - t.y) <= 32)).toBe(true);
     expect(places([], 20, 0)).toEqual([]);
+  });
+});
+
+describe('a look at a fight', () => {
+  it('shows whom the group shoots at too, and stays with it while nobody does', () => {
+    const w = new World({ seed: 3, humanPlayer: true, mode: 'teams' });
+    const at = { x: 60, y: 60 };
+    const army = Array.from({ length: 6 }, () => w.spawnUnit(0, UT.Trooper, 60, 60)!);
+    const bunker = w.addStructure(2, ST.Bunker, 60, 72, true);
+    expect(toFight(w, army, at, 20)).toEqual(at);
+    for (const u of army) [u.target, u.targetIsStruct] = [bunker.id, true];
+    expect(toFight(w, army, at, 20)).toEqual({ x: 60, y: 60 + 12 * CONTROLS.facing });
+    expect(toFight(w, army, at, 10)).toEqual(at); // still on their way there
+    bunker.alive = false;
+    expect(toFight(w, army, at, 20)).toEqual(at);
+    const [builder, home] = [w.spawnUnit(0, UT.Builder, 60, 60)!, w.addStructure(0, ST.Bunker, 60, 48, true)];
+    [builder.target, builder.targetIsStruct] = [home.id, true]; // it repairs that one
+    expect(toFight(w, [builder, home], at, 20)).toEqual(at);
   });
 });
 

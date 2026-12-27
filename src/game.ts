@@ -12,7 +12,7 @@ import { quality } from './render/quality';
 import { createView, type WorldView } from './render/view';
 import { Input, aimsAt } from './input/input';
 import { Order, SHARED_ORDERS, type SignalKind, type Structure, type Unit } from './sim/entities';
-import { OwnGroups, places } from './input/groups';
+import { OwnGroups, places, toFight } from './input/groups';
 import { route } from './input/route';
 import { settle, type Place } from './input/place';
 import { enemyStructureAt, enemyUnitAt, inBox, leaderAt, loadableAt, otherAt, ownStructureAt, ownUnitAt, repairableAt, repairableGunAt, structureAt, type Box, type Reach } from './input/pick';
@@ -1162,8 +1162,11 @@ export class Game {
   /** The camera goes to the place with most of these, and further on to the `step`-th after that. */
   private showThe(things: Array<Unit | Structure>, step: number): void {
     const seen = this.cam.visible();
-    const all = places(things, Math.min(seen.x1 - seen.x0, seen.y1 - seen.y0) / 2, this.world.tick);
-    if (all.length) this.cam.look(all[step % all.length].x, all[step % all.length].y);
+    const reach = Math.min(seen.x1 - seen.x0, seen.y1 - seen.y0) / 2;
+    const all = places(things, reach, this.world.tick);
+    if (!all.length) return;
+    const { x, y } = toFight(this.world, things, all[step % all.length], reach);
+    this.cam.look(x, y);
   }
 
   // ------------------------------------------------------------------ commands

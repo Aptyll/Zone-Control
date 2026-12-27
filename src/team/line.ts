@@ -47,7 +47,7 @@ export class PartnerLine {
     root.classList.toggle('threat', now?.kind === 'threat');
     text(root.querySelector('b'), this.name());
     text(root.querySelector('.mate-army i'), String(soldiers(w, partner)));
-    const words = !now ? '' : now.kind === 'threat' ? 'Bunker under attack' : now.kind === 'help' ? 'Coming to you'
+    const words = !now ? '' : now.kind === 'threat' ? 'Bunker under attack' : now.kind === 'help' ? 'Coming to you' : now.kind === 'stay' ? 'Staying to defend'
       : `${now.kind === 'attack' ? 'Attacking' : 'Fighting'} <i style="color:${TEAM[now.enemy]}">${escapeHtml(g.playerName(now.enemy))}</i>`;
     // the words stay while the line fades out
     if (words && this.does.dataset.is !== words) this.does.innerHTML = this.does.dataset.is = words;
