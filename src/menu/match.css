@@ -15,7 +15,7 @@
 #hud#hud.has-live.has-live > #notices { visibility: visible; opacity: 1; }
 
 /* its parts, with a bar of steel between them. Around them is room for the shadow of the steel */
-.match-card { --air: 24px; transition: opacity var(--settle); animation: settleIn 0.12s ease-out; position: relative; isolation: isolate; display: grid; gap: var(--rim); width: calc(340px + 2 * var(--air)); padding: var(--air); }
+.match-card { --air: 24px; grid-template-columns: minmax(0, 1fr); transition: opacity var(--settle); animation: settleIn 0.12s ease-out; position: relative; isolation: isolate; display: grid; gap: var(--rim); width: calc(340px + 2 * var(--air)); padding: var(--air); }
 .match-card header { padding: 12px 18px 13px; }
 .match-card h2 { margin: 0; font: 700 24px/28px var(--font); color: #fff; }
 .match-card header p { display: flex; justify-content: space-between; margin: 0; font: 500 16px/20px var(--font); color: var(--muted); }
@@ -23,12 +23,14 @@
 .match-card .slab.main { height: 54px; padding: 0; }
 
 .match-rows, .match-quick { display: grid; }
+.match-rows { grid-template-columns: minmax(0, 1fr); }
 .match-quick { grid-auto-flow: column; grid-auto-columns: 1fr; }
 .match-card .match-row.slab { justify-content: flex-start; gap: 13px; height: 46px; padding: 0 16px 0 15px; color: #e4eaf0; font-size: 20px; text-align: left; }
 .match-card .ico { flex: none; width: 26px; height: 26px; }
 .match-card .sign { display: block; margin: -3px; }
 .match-row .gem { margin: 0 7px 0 6px; }
-.match-row span:not(.ico, .gem) { flex: 1; }
+/* a long name is cut, but not the lower end of its letters */
+.match-row span:not(.ico, .gem) { flex: 1; min-width: 0; margin: -4px 0; padding: 4px 0; overflow: hidden; text-overflow: ellipsis; }
 .match-row i { font: 600 16px/1 var(--font); color: var(--muted); }
 .match-row small { display: block; margin-top: 3px; font: 500 16px/16px var(--font); font-variant-numeric: tabular-nums; color: var(--muted); }
 .match-card .match-row.slab:has(small) { height: 60px; }

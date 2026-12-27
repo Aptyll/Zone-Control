@@ -5,6 +5,7 @@ import { FEEDBACK, MARKS, type Mark, type OrderKind } from './render/feedback';
 import { isOver, Minimap, type MinimapView, type Ping } from './render/minimap';
 import { skinsIn, type Skins } from './collection/catalog';
 import { myBackground, mySkins } from './collection/store';
+import { shortName } from './match/names';
 import { allMatches } from './profile/matches';
 import { DANGER, TEAM, TEAM_LIGHT, setPalette } from './render/palette';
 import { quality } from './render/quality';
@@ -835,14 +836,18 @@ export class Game {
     this.action('signal');
   }
 
-  /** Whose something is, for the line below its name. */
+  /** What a player is to the human. Nobody is anything to someone who watches a replay. */
   sideOf(i: number): string {
-    if (this.replay) return this.playerName(i);
-    return this.mine(i) ? 'Yours' : `${this.playerName(i)}, ${this.world.allied(i, this.human) ? 'your partner' : 'enemy'}`;
+    return this.replay || this.mine(i) ? '' : this.world.allied(i, this.human) ? 'your partner' : 'enemy';
   }
 
   playerName(i: number): string {
     return this.hud?.playerName(i) ?? `Player ${i + 1}`;
+  }
+
+  /** For a narrow place: "Voyager" for "Electric Voyager". */
+  shortName(i: number): string {
+    return shortName(this.playerName(i));
   }
 
   onScreen(x: number, y: number): boolean {

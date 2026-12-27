@@ -84,7 +84,7 @@ const DOING = '<span class="status"></span><small></small>';
 /** What one's own are doing, over a line that says how far they are. */
 const OWN = `${NAME}<span class="doing">${DOING}<span class="meter"><i></i></span></span>`;
 /** Of somebody else's one asks first whose it is. What it is doing, or what it means for the player, stands below the name. */
-const theirs = (owner: number) => `${NAME}<span class="owner" style="color: ${TEAM_INK[owner]}"></span>`;
+const theirs = (owner: number) => `${NAME}<span class="owner" style="color: ${TEAM_INK[owner]}"><b></b><i></i></span>`;
 const LIFE = '<div class="sel-life"><canvas class="life"></canvas><span class="hp"><b></b><small></small></span></div>';
 /** While a Builder works, the line says how far that is. Its own health is a number, and only once it is hurt. */
 const WORK = '<div class="sel-life"><canvas class="life"></canvas></div>';
@@ -576,7 +576,9 @@ export class SelectionPanel {
     const waiting = this.one('.status + small')!;
     text(waiting, more ? `+${more}` : '');
     explain(waiting, `${more} more order${more === 1 ? '' : 's'} after that`);
-    text(this.one('.owner'), this.g.sideOf(thing.owner));
+    const side = this.g.sideOf(thing.owner);
+    text(this.one('.owner b'), this.g.shortName(thing.owner));
+    text(this.one('.owner i'), side && `, ${side}`);
     const meter = this.one('.meter');
     if (!meter) return;
     meter.classList.toggle('hidden', share === null);

@@ -68,8 +68,10 @@
 }
 .mate:hover .mate-does { text-decoration: underline; }
 /* both partners side by side */
-.team-card { border-spacing: 0; }
-.team-card th { font-weight: 700; }
+.team-card { border-spacing: 0; white-space: nowrap; }
+#tooltip:has(> * > .team-card) { max-width: 320px; }
+/* a long name is cut, or it would push the numbers below it off the card */
+.team-card th { max-width: 138px; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
 .team-card :is(th, td):not(:first-child) { min-width: 44px; padding-left: 14px; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* the player's own bunkers are gone: nothing is left to command, so what a partner still needs stands in the middle, where the tabs were. Above it, one upon the other: who is looked at, and help with a signal */

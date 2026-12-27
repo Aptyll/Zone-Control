@@ -176,7 +176,10 @@
 /* at the other end of the name: what they are doing, over a line that says how far that is, or whose it is */
 .doing, .owner { position: relative; min-width: 0; overflow: hidden; text-overflow: ellipsis; font: 600 16px/28px var(--font); }
 .doing { color: #c6cfda; }
-.owner { font-weight: 700; }
+/* a long name is cut, and never what that player is to the human */
+.owner { display: flex; font-weight: 700; white-space: pre; }
+.owner > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font: inherit; }
+.owner > i { flex: none; font-style: normal; }
 .status.warn { color: var(--warn); }
 .status + small:not(:empty) { margin-left: 6px; }
 .meter { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--seam); }
@@ -221,9 +224,9 @@
   .one > :is(.sel-who, .sel-note, .sel-life, .roster, .numbers) { right: 8px; }
   .one > .roster { width: calc(100% - var(--words) - 8px); }
   .sel-who { font-size: 20px; }
-  /* whose they are goes below the name, too, and all that takes the place of the other words there */
-  .doing, .owner { position: absolute; left: 0; top: 26px; max-width: 100%; font: 600 var(--small)/15px var(--font); }
-  .sel-who:has(> .owner, .status:not(:empty)) + .sel-note, .sel-note .icon { display: none; }
+  /* what they are doing goes below the name, too, and takes the place of the other words there */
+  .doing { position: absolute; left: 0; top: 26px; max-width: 100%; font: 600 var(--small)/15px var(--font); }
+  .sel-who:has(.status:not(:empty)) + .sel-note, .sel-note .icon { display: none; }
   .sel-note i { display: inline; }
   .sel-note { letter-spacing: -0.2px; }
   .meter, .record, .hp > small, #selpanel.other .hp, .one:has(> .works) .hp, .num > .sel-seats { display: none; }
@@ -236,6 +239,9 @@
   /* a bunker has the longest name. What it is doing stands below that, where it has no other words */
   .sel-who:has(+ .sel-note:empty, + .sel-note > .rule) > .doing { position: absolute; left: 0; top: 26px; font: 600 var(--small)/15px var(--font); }
   .sel-who:has(+ .sel-note:empty, + .sel-note > .rule) > .doing > .meter { display: none; }
+  /* whose something is takes the place of all other words there */
+  .owner { position: absolute; left: 0; top: 26px; max-width: 100%; font: 600 var(--small)/15px var(--font); }
+  .sel-who:has(> .owner) + .sel-note { display: none; }
 }
 /* the same for all soldiers, and among the upgrades */
 @container one (max-width: 440px) { .num[data-stat='healing'] { display: none; } .one .num { min-width: 25%; } }

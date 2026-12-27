@@ -196,6 +196,6 @@ export class OrderButtons {
     // two armies, two sets of upgrades: a switch between them stands on top
     const both = view === 'upgrades' ? g.commanded.filter((p) => g.world.players[p].alive) : [];
     markup(this.side, both.length < 2 ? '' : both.map((p) =>
-      `<button data-whose="${p}" class="slab words${p === g.focus ? ' on' : ''}" style="--you:${TEAM[p]}" data-tip="Upgrades for ${p === g.human ? 'your own' : `${this.playerName(p)}'s`} soldiers and buildings"><i></i>${this.playerName(p)}</button>`).join(''));
+      `<button data-whose="${p}" class="slab words${p === g.focus ? ' on' : ''}" style="--you:${TEAM[p]}" data-tip="Upgrades for ${p === g.human ? 'your own' : `${this.playerName(p)}'s`} soldiers and buildings"><i></i><span>${p === g.human ? 'You' : g.shortName(p)}</span></button>`).join(''));
   }
 }

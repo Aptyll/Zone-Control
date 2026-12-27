@@ -18,7 +18,6 @@ import { findMatch } from '../profile/matches';
 import { tutorialDone } from '../tutorial';
 import { OrderButtons } from './buttons';
 import { CommandCard, type Cell } from './card';
-import { shortName } from '../match/names';
 import { fmtTime, number } from './format';
 import { HoverCard } from './hover';
 import { RESOURCE_ICONS, STEEL, UNIT_ICONS, icon, type IconName, type SteelName } from './icons';
@@ -453,7 +452,7 @@ export class Hud {
 
   private newTips(skipBasics = tutorialDone()): TipEngine {
     const g = this.g;
-    return new TipEngine({ human: g.human, easy: g.options.difficulty === 'easy', name: (p) => shortName(this.playerName(p)), selected: () => g.selectedArmy().length }, skipBasics);
+    return new TipEngine({ human: g.human, easy: g.options.difficulty === 'easy', name: (p) => g.shortName(p), selected: () => g.selectedArmy().length }, skipBasics);
   }
 
   private updateTips(dt: number): void {

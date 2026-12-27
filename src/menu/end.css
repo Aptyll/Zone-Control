@@ -73,14 +73,18 @@
 .end-teams tr:first-child > td { vertical-align: bottom; }
 .end-teams tr:last-child > td { vertical-align: top; }
 .end-teams tr:first-child > [rowspan] { vertical-align: middle; }
-.end-teams td:last-child { color: #b9c3cd; }
+.end-teams td:last-child { padding-left: 14px; color: #b9c3cd; }
 .end-teams .me > td:last-child { font-weight: 700; color: #fff; }
-.end-place { width: 28px; font: 700 20px var(--font); color: #fff; }
+.end-place { font: 700 20px var(--font); color: #fff; }
+.end-list .end-place { padding-right: 14px; }
 .end-fate { font-size: var(--small); color: #77818c; }
 .end-fate.won { color: #fff; }
-/* the face stands beside the name without being a part of the line, or it would push the name below the score */
-.end-name { --rim: 1px; --edge: color-mix(in srgb, var(--team) 80%, #14171b); position: relative; color: var(--ink); }
-.end-list .end-name { padding-left: calc(var(--face) + 8px); }
+/*
+ * The face stands beside the name without being a part of the line, or it would push the name below the score. A name has all
+ * the room that the rest leaves. A longer one is cut: it would push the scores off the plate.
+ */
+.end-name { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; --rim: 1px; --edge: color-mix(in srgb, var(--team) 80%, #14171b); position: relative; color: var(--ink); }
+.end-list .end-name { padding: 0 8px 0 calc(var(--face) + 7px); }
 .end-name i { position: absolute; left: 0; bottom: 0; width: var(--face); height: var(--face); }
 .end-teams tr:last-child > .end-name > i { top: 0; }
 .end-name i > * { display: block; width: 100%; height: 100%; }
