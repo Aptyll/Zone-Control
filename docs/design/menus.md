@@ -61,6 +61,16 @@ addPage({
 
 The results can show twice in one match: when the player's team is out (`over: false`) and when the match is decided (`over: true`). Anything that counts a match must count it once.
 
+## The loading screen
+
+The first thing anybody sees of the game: the arena from above in the dark, and light that runs over its tiles from the rim to the center, again and again. Its markup and style are in `play.html`, so it shows before any script; `src/ui/loading.ts` takes over from there. It covers the start of the game, and later a match that has no opening (the tutorial, an online match somebody comes back to) until its models are here. (Until 2026-12-27 it was 64 small gray squares, the one screen of the game that showed nothing of it.)
+
+- **It is the real arena**, at the place where the opening of a match shows it: `src/ui/arena.webp`, 96 KB, made by `node tools/loading-picture.cjs <url>`. Run that again when the look of the board or of the bunkers has changed. The tiles lie in the picture where the script says.
+- **Light means progress.** While a match waits, every tile that is lit stays lit, ring after ring, and the last ones are the four in the center. If something goes wrong all of them are dark, and the words and the button stand in the middle.
+- **Only opacity and transforms move.** Reading the game's code keeps the browser busy for up to a second or more, and everything else stands still in that time. That is why each tile has a dark cover that fades, and why a few lines of script there make the name glide over from the landing page by moving and scaling alone.
+- Both fonts of this screen are loaded with the page (`preload`), or the name would show in another one first.
+- For a look at it on a slow line, build the game and let the browser's tools slow the network down to 10 Mbit/s.
+
 ## The opening of a match
 
 `Intro` (`src/menu/intro.ts`). A match begins with the whole arena from above and everybody beside their corner. Then the camera goes down to the player's own bunker, and the match screen comes in when it is nearly there (`HUD_AT`). The first tip waits until it has arrived. (Until 2026-12-27 both came at once: on a slow machine the console and a tip lay on the player's own corner while the whole arena was still in the picture, and a test player liked the arena and missed their bunker in it.)
