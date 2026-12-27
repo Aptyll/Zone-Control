@@ -112,4 +112,5 @@ python portrait.py --wear <name> --res 320 --spp 16   # all six units, about a m
 - Every skin gets the seams, the bare corners and the scratches of the standard look (`closeup.py`). On a pattern the seams are only faint (`PATTERNED`), or nobody could read either of the two.
 - The special skins have a pose, a lamp and calmer steel of their own (`ARMOR` and `CALM` in `portrait.py`), because their pale plates and plumes would be white in the light that dark armor needs. Pale finishes are toned down for the same reason (`PALE`).
 - The strokes for destroyed buildings ([hud.md](hud.md#the-selection-panel)) are painted on every finish, but not on the special skins: their armor would need a flat place of its own in `COUNT` (`src/ui/decals.ts`).
+- **On a sharp screen the opening and the results show them twice as large.** The browser makes that picture itself for a finish. A special skin needs a file of its own: `python portrait.py <unit> --large --res 320 --spp 16`, see [forge-units.md](forge-units.md#portraits).
 - The files are in `public/forge/units/portraits/skins/`, about 24 KB each. A player only downloads those that somebody in the match wears.

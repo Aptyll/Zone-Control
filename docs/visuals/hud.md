@@ -330,6 +330,7 @@ The Builder has to come close before it can call one, and that can take ten seco
 | Settings | `src/settings/screen.ts`, `keysPage.ts`, `pictures.ts` and `settings.css`, see [settings.md](../design/settings.md) |
 | Card of a lesson, the tutorial's last card | `src/tutorial/ui.ts`, `src/tutorial/tutorial.css` |
 | Selection panel | `src/ui/selection.ts`, `src/ui/selection.css`. What somebody is doing: `src/ui/doing.ts`, plates: `src/ui/roster.ts`, upgrades: `src/ui/sums.ts`, enemies: `src/ui/strength.ts` |
+| Pictures of soldiers and buildings | `src/ui/portraits.ts`. How they move: `living.ts`, what a battle leaves on them: `scars.ts` and `wear.ts`, what is painted on them: `decals.ts`, large ones of skins: `sharpen.ts` |
 | Tabs | `src/ui/tabs.ts`, `src/ui/tabs.css` |
 | Command card | `src/ui/card.ts`, `src/ui/buttons.ts`, `src/ui/buttons.css` |
 | Tooltips | `src/ui/tooltip.ts` |

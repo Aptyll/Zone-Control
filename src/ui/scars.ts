@@ -29,26 +29,25 @@ export function visible(hurt: number, late: number): number {
   return t * t * (3 - 2 * t);
 }
 
-const files = new Map<string, Promise<ImageData>>();
-/** The marks for one picture. Side by side: what lies over the clean picture, darker where that shines through, how much it covers, and how late it shows. */
-function marks(file: string): Promise<ImageData> {
-  let p = files.get(file);
-  if (!p) {
-    p = sheet(file).then((img) => {
-      const g = new OffscreenCanvas(img.width, img.height).getContext('2d', { willReadFrequently: true })!;
-      g.drawImage(img, 0, 0);
-      return g.getImageData(0, 0, img.width, img.height);
-    });
-    files.set(file, p);
-    p.catch(() => files.delete(file));
+const marks = new Map<string, ImageData>();
+/** The marks in a file, as high as the picture below them. Side by side: what lies over that picture, darker where it shines through, how much it covers, and how late it shows. */
+function marksFor(img: HTMLImageElement, high: number): ImageData {
+  const key = `${img.src} ${high}`;
+  let m = marks.get(key);
+  if (!m) {
+    const wide = (img.width * high) / img.height;
+    const g = new OffscreenCanvas(wide, high).getContext('2d', { willReadFrequently: true })!;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(img, 0, 0, wide, high);
+    marks.set(key, (m = g.getImageData(0, 0, wide, high)));
   }
-  return p;
+  return m;
 }
 
-let easel: HTMLCanvasElement | undefined;
-/** The clean picture with its marks on it, this `clear`, good until the next one is painted. */
-function paintOver(clean: HTMLCanvasElement, { data: over, width: wide }: ImageData, hurt: number, clear: number): HTMLCanvasElement {
+/** The clean picture with its marks on it, this `clear`. It is painted on `easel`, one for each picture: Safari may draw from there only after the next one was painted. */
+function paintOver(clean: HTMLCanvasElement, file: HTMLImageElement, hurt: number, clear: number, easel: HTMLCanvasElement): HTMLCanvasElement {
   const { width, height } = clean;
+  const { data: over, width: wide } = marksFor(file, height);
   const look = clean.getContext('2d')!.getImageData(0, 0, width, height);
   const { data } = look;
   const strength = Array.from({ length: 256 }, (_, late) => clear * visible(hurt, late / 255));
@@ -59,7 +58,6 @@ function paintOver(clean: HTMLCanvasElement, { data: over, width: wide }: ImageD
       if (k && covers) for (let n = 0; n < 3; n++) data[i + n] += (over[j + n] - data[i + n] * covers) * k;
     }
   }
-  easel ??= document.createElement('canvas');
   if (easel.width !== width) easel.width = width;
   if (easel.height !== height) easel.height = height;
   easel.getContext('2d')!.putImageData(look, 0, 0);
@@ -68,7 +66,9 @@ function paintOver(clean: HTMLCanvasElement, { data: over, width: wide }: ImageD
 
 interface Hurt {
   still: HTMLCanvasElement;
-  marks: ImageData | null;
+  easel: HTMLCanvasElement;
+  /** The file with their marks, once it has arrived. */
+  marks: HTMLImageElement | null;
   /** How clear the marks are. */
   clear: number;
   /** Where they are on the way from no mark to all of them, in steps: what they should show, and what is in the picture. */
@@ -76,12 +76,10 @@ interface Hurt {
   shown: number | null;
 }
 
-/** Everybody in the unit display. `changed` hears whose picture was painted again. */
+/** Everybody in the unit display. */
 export class Scars {
   private all = new Map<number, Hurt>();
   private wait = 0;
-
-  constructor(private changed: (who: number) => void) {}
 
   clear(): void {
     this.all.clear();
@@ -89,9 +87,9 @@ export class Scars {
 
   /** `clear`: how clear the marks are, from 0 to 1. */
   add(who: number, still: HTMLCanvasElement, file: string, clear: number): void {
-    const h: Hurt = { still, marks: null, clear, to: 0, shown: null };
+    const h: Hurt = { still, easel: document.createElement('canvas'), marks: null, clear, to: 0, shown: null };
     this.all.set(who, h);
-    marks(file).then((m) => (h.marks = m), () => {});
+    sheet(file).then((img) => (h.marks = img), () => {});
   }
 
   /** `health` is the share of it that those in the picture have left, on average. `worn`: they have at least this share of all marks, see wear.ts. */
@@ -99,36 +97,33 @@ export class Scars {
     const h = this.all.get(who);
     if (!h) return;
     h.to = Math.max(battered(health), worn) * SCARS.steps;
-    if (h.shown === null) this.paint(who, h, Math.round(h.to));
+    if (h.shown === null) this.paint(h, Math.round(h.to));
   }
 
   /** Paints something else on somebody's armor, below the marks. */
   decorate(who: number, decal: Decal | null): void {
     const h = this.all.get(who);
-    if (!h || !redecorate(h.still, decal)) return;
-    if (h.shown) this.paint(who, h, h.shown);
-    else this.changed(who);
+    if (h) redecorate(h.still, decal);
   }
 
   /** Call every frame. One picture at a time comes closer to what it should show. */
   step(dt: number): void {
     this.wait -= dt;
     if (this.wait > 0) return;
-    for (const [who, h] of this.all) {
+    for (const h of this.all.values()) {
       const left = h.shown === null ? 0 : h.to - h.shown;
       if (h.shown !== null && Math.abs(left) < 0.75) continue; // or a squad between two steps would go back and forth
-      if (!this.paint(who, h, h.shown === null ? Math.round(h.to) : h.shown + Math.sign(left) * Math.ceil(Math.abs(left) / 4))) continue;
+      if (!this.paint(h, h.shown === null ? Math.round(h.to) : h.shown + Math.sign(left) * Math.ceil(Math.abs(left) / 4))) continue;
       this.wait = SCARS.pace;
       return;
     }
   }
 
   /** False as long as the files have not arrived. */
-  private paint(who: number, h: Hurt, step: number): boolean {
+  private paint(h: Hurt, step: number): boolean {
     const { marks: m } = h;
-    if (!m || !repaint(h.still, step ? (clean) => paintOver(clean, m, step / SCARS.steps, h.clear) : null)) return false;
+    if (!m || !repaint(h.still, step ? (clean) => paintOver(clean, m, step / SCARS.steps, h.clear, h.easel) : null)) return false;
     h.shown = step;
-    this.changed(who);
     return true;
   }
 }

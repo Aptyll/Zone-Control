@@ -10,6 +10,7 @@ import { TEAM, TEAM_INK } from '../render/palette';
 import { screenShake } from '../settings/list';
 import { uiScale } from '../settings/uiScale';
 import { Living } from '../ui/living';
+import { preloadLarge } from '../ui/portraits';
 import { Steel } from '../ui/steel';
 import { cutWord } from './cut';
 import { LEVEL_TEXT, MODE_TEXT } from './home';
@@ -106,6 +107,8 @@ export class Intro {
     this.el.id = 'intro';
     this.el.hidden = true;
     hud.append(this.el);
+    preloadLarge(UT.Trooper, SOLDIER.front);
+    preloadLarge(UT.Raider, SOLDIER.behind);
     this.el.addEventListener('pointerdown', (e) => {
       // not the second half of a double click on "Play"
       if (this.seconds > SECONDS.deaf && !(e.target as HTMLElement).closest('button')) this.skipped = true;

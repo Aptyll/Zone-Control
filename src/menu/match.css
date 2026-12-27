@@ -38,6 +38,8 @@
 .match-row[aria-disabled='true'] .gem { filter: grayscale(1); opacity: 0.5; }
 .match-card .match-quick > .slab { gap: 10px; padding: 0 14px 0 15px; font-size: 16px; }
 
+/* wider than the menu, so that its words stand clear of the key in the corner */
+.match-card:is(.leave, .restart) { width: calc(380px + 2 * var(--air)); }
 .match-ask { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
 .match-card .match-ask > .slab { height: 50px; font-size: 20px; }
 .match-card.controls .match-ask { grid-auto-flow: row; grid-template-columns: 200px 1fr 1fr; }

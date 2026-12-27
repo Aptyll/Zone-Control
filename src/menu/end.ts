@@ -15,6 +15,7 @@ import { mountParts } from './pages';
 import { version } from '../net/session';
 import { icon } from '../ui/icons';
 import { Living } from '../ui/living';
+import { preloadLarge } from '../ui/portraits';
 import { Steel } from '../ui/steel';
 import { standings } from './standings';
 import { cutWord } from './cut';
@@ -37,9 +38,10 @@ const SECONDS = {
  */
 const CAMERA = { glide: 0.3, near: 1.2, jump: 1.2, crowd: 1.1, aside: { x: 0.18, y: 0.08 } };
 
-/** The players' pictures in the list, and the soldiers in the middle, in HUD pixels. The style sheet can show them smaller. */
+/** The players' pictures in the list, in HUD pixels. */
 const FACE = 32;
-const HERO = 280;
+/** How high the soldiers in the middle are: the player's in front, and the partner's behind. */
+const HERO = [280, 236] as const;
 /** Nobody comes out of a match without a scratch: those in the middle have at least this share of all marks. */
 const SCRATCHED = 0.25;
 
@@ -225,6 +227,7 @@ export class EndScreen {
     // far away it cuts there, like a film: a glide across the whole arena shows nothing
     if (!screenShake.value || Math.abs(cam.sx(x) - cam.w / 2) > CAMERA.jump * cam.w || Math.abs(cam.sy(y) - cam.h / 2) > CAMERA.jump * cam.h) cam.look(x, y);
     this.open('finale', won, won ? WORD.won : WORD.lost, why);
+    this.heroes().forEach(([, type], i) => preloadLarge(type, HERO[i]));
   }
 
   /** The last bunker and those who destroyed it. */
@@ -288,7 +291,7 @@ export class EndScreen {
     card.heroes.forEach(([player, type, health, worn], i) => {
       const place = document.createElement('span');
       heroes.prepend(place);
-      livingSoldier(this.game, this.living, i, type, player, HERO, place);
+      livingSoldier(this.game, this.living, i, type, player, HERO[i], place);
       this.living.hurt(i, health, worn);
       this.living.order(i, 0, -1);
     });

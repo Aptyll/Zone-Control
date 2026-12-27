@@ -71,6 +71,12 @@ What makes them look good at 148 pixels, from many tries:
 - **The face stands in the upper half**, because the name covers the lower quarter.
 - **The game paints on two places**: the number on the Trooper's helmet, and a stroke for each destroyed building on four kinds of soldiers ([hud.md](hud.md#the-selection-panel)). Their positions are in `src/ui/decals.ts`, in pixels of a picture 320 high. After a new pose or crop they have to be measured again, or the strokes hang in the air.
 
+**Large ones for the opening and the results** (2026-12-27). There a soldier is up to 300 HUD pixels high, which is 600 real ones on a 4K screen or a MacBook, and a picture 320 high was blurred: the only soft thing on a sharp screen. `python portrait.py --large --res 320 --spp 16` renders those who can stand there twice as large (`portraits/large/`, about 80 KB and two and a half minutes each): five kinds in the standard look, and five in armor of their own. **Render them again whenever you render the normal ones.**
+
+- They load only where the screen has the pixels for them (`LARGE` in `src/ui/portraits.ts`), and the small one is shown until then. In the console a picture is painted again with every hit, so it stays small there.
+- A skin that is only paint has no large file. Its small picture says which color goes where, the large one of the standard look has the edges and lines, and `src/ui/sharpen.ts` puts both together in the browser, beside the game's own thread. So a new finish needs nothing more, and 100 files are not in the repository. What only the finish has, its pattern, stays a little softer.
+- The marks of a battle are the small ones, enlarged. They have soft edges anyway.
+
 **Buildings get the same treatment**: `npx tsx tools/building-shapes.ts /tmp/shapes` writes the shapes that the game builds in `src/render/three/arena/`, and `python portrait.py [name ...] --spp 40` in `art/forge/buildings` renders them to `public/forge/buildings/portraits/`, in the same two parts but as squares. Six take about four minutes on four cores, two at a time in three processes. The symbol on a bunker's roof is left out, because it depends on the tile.
 
 - **The same worn steel** (`worn`): bare metal along the corners and in a few scratches, darker hollows, soft spots. Until 2026-12-26 they had one clean material and looked like models of buildings beside soldiers who had been in a war. The engraving of the armor was tried and left out: on a roof its seams look like paving stones, and the shapes of a building have their own.
