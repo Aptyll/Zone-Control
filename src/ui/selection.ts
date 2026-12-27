@@ -1,4 +1,4 @@
-import { RING_NAMES, RING_SPAWN, SENSOR, SHIELD, SIEGE, SIM_HZ, ST, STRUCT_STATS, TILE, TIPS, TURRET, U, UNIT_STATS, UPGRADE_EFFECTS, UT, statsOf, type UnitType } from '../config';
+import { RING_SPAWN, SENSOR, SHIELD, SIEGE, SIM_HZ, ST, STRUCT_STATS, TILE, TIPS, TURRET, U, UNIT_STATS, UPGRADE_EFFECTS, UT, statsOf, type UnitType } from '../config';
 import { hitsOf, livingSoldier } from '../collection/look';
 import type { Game } from '../game';
 import type { Marker, Spot } from '../render/feedback';
@@ -8,7 +8,7 @@ import { screenShake } from '../settings/list';
 import { sharpness, uiScale } from '../settings/uiScale';
 import { Order, type Structure, type Unit } from '../sim/entities';
 import type { World } from '../sim/world';
-import { called, doing, inOrder, jobOf, looks, purpose, supplyOf, timeLeft, workOf, type Work } from './doing';
+import { called, doing, inOrder, jobOf, looks, purpose, timeLeft, workOf, type Work } from './doing';
 import { escapeHtml, number, shortName } from './format';
 import { icon, UNIT_ICONS, type SteelName } from './icons';
 import { markRead, timesRead } from './learned';
@@ -103,7 +103,10 @@ const numbersOf = (type: UnitType) => [
   stat('speed', 'speed', 'How far it walks in a second, in tenths of a tile'),
 ].join('');
 
-/** Whom a kind of soldier beats or who beats it, in words, and `why` in numbers for the card at the mouse. */
+/**
+ * Whom a kind of soldier beats or who beats it, in words, and `why` in numbers for the card at the mouse. "Weak vs" left somebody
+ * new wondering who of the two is weak, and "weak against" is too long for the line below the name.
+ */
 interface Fight { lead: string; whom: string; why: string }
 function fights(w: World, { owner, type }: Unit): Fight[] {
   const { good, buildings, weak } = matchups(w, owner, type);
@@ -115,10 +118,10 @@ function fights(w: World, { owner, type }: Unit): Fight[] {
   // with the sign of their tile, so that one learns which is which. The comma is for where there is no room for signs
   const all = (kinds: ReadonlyArray<{ type: UnitType }>) => kinds.map((m) => icon(UNIT_ICONS[m.type]) + name(m.type)).join('<i>,</i> ');
   // that some are good against buildings, too, is in the card at the mouse: the line has no room for it
-  const beats = good.length > 2 ? 'everything' : all(good) || (buildings ? 'buildings' : '');
+  const beats = good.length > 2 ? 'all others' : all(good) || (buildings ? 'buildings' : '');
   const facts: Fight[] = [
-    { lead: 'Good vs', whom: beats, why: strong.join('. ') },
-    { lead: 'Weak vs', whom: all(weak), why: `With the same upgrades, ${weak.map((m, i) => `10 ${name(m.type)} ${i ? 'like' : 'fight like'} ${m.n}${i ? '' : ` ${name(type)}`}`).join(', ')}` },
+    { lead: good.length ? 'Beats' : 'Wrecks', whom: beats, why: strong.join('. ') },
+    { lead: 'Loses to', whom: all(weak), why: `With the same upgrades, ${weak.map((m, i) => `10 ${name(m.type)} ${i ? 'like' : 'fight like'} ${m.n}${i ? '' : ` ${name(type)}`}`).join(', ')}` },
   ];
   return facts.filter(({ whom }) => whom);
 }
@@ -135,7 +138,7 @@ const goodFor = (w: World, u: Unit): string => (u.type === UT.Builder
 const RULE = `struct${ST.Bunker}`;
 const RULE_WORDS = 'Its tile decides which soldiers';
 const rule = (s: Structure): string => (s.elite || timesRead(RULE) >= TIPS.reads ? ''
-  : `<span class="rule" ${tip(RING_NAMES.map((ring, i) => `${icon(UNIT_ICONS[RING_SPAWN[i]])}<b>${ring}</b>: ${UNIT_STATS[RING_SPAWN[i]].plural}`).join('<br>'))}>${icon(UNIT_ICONS[RING_SPAWN[s.ring]])}${RULE_WORDS}</span>`);
+  : `<span class="rule" ${tip(`From the edge of the board to the middle:<br>${RING_SPAWN.map((u) => `${icon(UNIT_ICONS[u])}<b>${UNIT_STATS[u].plural}</b>`).join('<br>')}`)}>${icon(UNIT_ICONS[RING_SPAWN[s.ring]])}${RULE_WORDS}</span>`);
 /** For so many seconds it has to stand there before that counts. */
 const RULE_READ = TIPS.noticed + RULE_WORDS.length / TIPS.letters;
 
@@ -455,7 +458,6 @@ export class SelectionPanel {
     const gun = s.type === ST.Turret;
     this.show(`building ${s.id} ${s.elite} ${s.upgraded} ${mine} ${own}`, s.owner, () => {
       const numbers = [
-        s.type === ST.Depot && stat('supply', 'supply', 'Room for more soldiers in the army'),
         s.type === ST.Sensor && stat('sight', 'tiles', 'How far it sees around itself'),
         s.type === ST.Shield && stat('cover', 'protection', 'What soldiers near it take less from every shot'),
         stat('armor', 'armor', ARMOR),
@@ -479,7 +481,6 @@ export class SelectionPanel {
     this.setIfAny('armor', armor);
     this.setIfAny('repair', repair);
     this.setIfAny('prize', prize(g, s));
-    if (s.type === ST.Depot) this.set('supply', supplyOf(s));
     if (s.type === ST.Sensor) this.set('sight', Math.floor(SENSOR.radius / TILE));
     if (s.type === ST.Shield) this.set('cover', SHIELD.armor);
     if (gun) this.set('damage', TURRET.damage);
@@ -512,7 +513,7 @@ export class SelectionPanel {
       const bunker = s.type === ST.Bunker;
       // what tells them apart leads. All of them are bunkers, and the picture says so too, so that word is small and goes first where room is short
       const short = bunker ? `${UNIT_STATS[unit].name}<i>bunker</i>` : rows < 2 ? called(s) : shortName(s.type);
-      return `<div class="pick post" role="button" data-struct="${s.id}" ${tip(cardHead(elite(s, called(s))) + (bunker ? `${RING_NAMES[s.ring]}: makes ${UNIT_STATS[unit].plural}` : STRUCT_STATS[s.type].blurb) + PICK.replace('these', 'this one').replace('them', 'it'))}>
+      return `<div class="pick post" role="button" data-struct="${s.id}" ${tip(cardHead(elite(s, called(s))) + (bunker ? `Makes ${UNIT_STATS[unit].plural}, because of its tile` : STRUCT_STATS[s.type].blurb) + PICK.replace('these', 'this one').replace('them', 'it'))}>
         ${place('portrait', looks(s), '', nameOf(s))}<span class="pick-name"><span class="name">${short}${s.elite ? icon('elite') : ''}</span><small></small></span><canvas class="life"></canvas>${bunker ? '<span class="sel-seats"></span>' : ''}<div class="bar"><i></i></div></div>`;
     }).join(''), Math.ceil(all.length / rows), rows);
     for (const s of all) {

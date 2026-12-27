@@ -109,7 +109,7 @@ describe('what a building is doing', () => {
       expect(workOf(s, w)).toEqual({ line: '', share: null, warn: false });
       return purpose(s).line;
     };
-    expect(line(ST.Depot)).toBe('Makes room for more soldiers');
+    expect(line(ST.Depot)).toBe('Makes room for 5 more soldiers');
     expect(line(ST.Sensor)).toBe('Sees enemies through the fog');
     expect(line(ST.Shield)).toBe('Protects soldiers near it');
   });

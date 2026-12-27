@@ -1,4 +1,4 @@
-import { RING_NAMES, RING_SPAWN, SIEGE, SIM_HZ, SPAWN, ST, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TURRET, U, UNIT_STATS, UT, type StructType } from '../config';
+import { RING_SPAWN, SIEGE, SIM_HZ, SPAWN, ST, STRUCT_ORDERS, STRUCT_STATS, SUPPLY, TURRET, U, UNIT_STATS, UT, type StructType } from '../config';
 import { spawnFraction } from '../render/view';
 import { nukeIn, nukeWay } from '../render/warnings';
 import { Order, type Structure, type Unit } from '../sim/entities';
@@ -112,10 +112,10 @@ export function purpose(s: Structure): Doing {
   switch (s.type) {
     case ST.Bunker: {
       const { name, plural } = UNIT_STATS[RING_SPAWN[s.ring]];
-      if (s.retired) return { line: `Retired: ${STRUCT_ORDERS.retire.supply} more supply`, why: 'It makes no soldiers. Reopen it and it does again' };
-      return { line: `Makes ${s.elite ? 'elite ' : ''}${plural}`, why: `One ${name} every ${SPAWN.every} seconds, because it stands on the ${RING_NAMES[s.ring].toLowerCase()}` };
+      if (s.retired) return { line: `Retired: room for ${STRUCT_ORDERS.retire.supply} more`, why: 'Your army can have that many more soldiers. It makes none itself until you reopen it' };
+      return { line: `Makes ${s.elite ? 'elite ' : ''}${plural}`, why: `One ${name} every ${SPAWN.every} seconds, because it stands on a ${name} tile` };
     }
-    case ST.Depot: return { line: 'Makes room for more soldiers', why: s.upgraded ? '' : `Expand it, and there is room for another ${STRUCT_ORDERS.depot.supply}` };
+    case ST.Depot: return { line: `Makes room for ${supplyOf(s)} more soldiers`, why: s.upgraded ? '' : `Expand it, and there is room for another ${STRUCT_ORDERS.depot.supply}` };
     case ST.Sensor: return { line: 'Sees enemies through the fog' };
     case ST.Shield: return { line: 'Protects soldiers near it' };
     case ST.Turret: return { line: 'Shoots very fast, but not for long' };

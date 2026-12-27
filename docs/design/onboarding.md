@@ -98,7 +98,7 @@ It uses only what the player's side could see, so it never leaks what the fog hi
 
 **The goal** is said where a new player learns the game, not in the HUD: in the first step of the tutorial, on the "How to play" page, over the arena when one of the first three matches opens ([menus.md](menus.md#the-opening-of-a-match)), and in one tip in the opening seconds that flashes the enemies' bunkers on the minimap. Those are on the map from the start (Noah, 2026-12-26), so a new player always sees whom to attack and where. The line at the top of the screen that repeated it all match long is gone (Noah, 2026-12-25: "redundant for good players").
 
-**Rest the mouse on something** (`src/ui/hover.ts`): floor symbols say which soldiers a bunker there makes; buildings (except the one that is selected, about which the console talks), crystals, the watchtower and the corner bay each explain themselves in a sentence. Enemy soldiers say how strong they are in soldiers the player knows: "10 of them fight like 13 of your Troopers". A click shows all their numbers. An explanation comes three times (`TIPS.reads`), then it is known, and never while an enemy is in view, because nobody reads during a fight. How strong an enemy is never stops. A card goes as soon as the view or the soldier moves on. While placing, a warning appears for a bunker close to enemies and for a nuke that would hit your own side.
+**Rest the mouse on something** (`src/ui/hover.ts`): floor symbols say which soldiers a bunker there makes, and the card is called after them ("Raider tile"); buildings (except the one that is selected, about which the console talks), crystals, the watchtower and the corner bay each explain themselves in a sentence. Enemy soldiers say how strong they are in soldiers the player knows: "10 of them fight like 13 of your Troopers". A click shows all their numbers. An explanation comes three times (`TIPS.reads`), then it is known, and never while an enemy is in view, because nobody reads during a fight. How strong an enemy is never stops. A card goes as soon as the view or the soldier moves on. While placing, a warning appears for a bunker close to enemies and for a nuke that would hit your own side.
 
 **Results after a defeat:** who took your last bunker and when, then one tip for next time that fits what happened in the match (`matchLesson`).
 
@@ -278,6 +278,11 @@ Open: the partner does most of the killing, a bunker at 4% was repaired in a min
 | Both saw 50/50 turn yellow and did not know what that means | "Your army is full, so no new soldiers come" |
 | Crystals were left lying, because nobody wanted to send the whole army | The tip says how to send one soldier, and another one how to lead only some |
 | Enemy bunkers grew from 4 to 12 while they fought at one place | An enemy's building site is pointed out while it is weak |
+| "Twice shows where it is" on the tabs: one of them read it three times before it made sense | "Press twice to see where it is" |
+| "Weak vs": who, me or them? | "Beats Troopers", "Loses to Brutes" |
+| "Second ring: Raiders": "What ring? I see squares" | The card of a tile is called "Raider tile", and a bunker that is being placed says "Makes Raiders" |
+| "+5 supply": nobody knew the word until the seventh minute | "Your army has room for 5 more" |
+| "Aqua: Pull back" from the computer partner was taken for an order | "Aqua: Pulling back" |
 
 **Soldiers inside a bunker** were never mentioned before 2026-12-25, although the first four places are free. **[Measured]** by the match pacing thread in small scenes, 60 attackers against 30 defenders at a bunker: 39 attackers are left with nobody inside, 32 with two inside (as many as with 38 defenders outside) and 27 with four inside (as many as with 42). So one inside is worth about three or four outside. The tip `inside` says so in the quiet after an attack, because during one there is no time to read it. Not tested with players yet.
 

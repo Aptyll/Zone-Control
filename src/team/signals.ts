@@ -6,6 +6,9 @@ export const SIGNAL_WORDS: Record<SignalKind, string> = {
   look: 'Look here', attack: 'Attack here', defend: 'Defend here', going: 'On my way', retreat: 'Pull back',
 };
 
+/** A computer partner tells nobody to leave. It says that it does. */
+export const COMPUTER_WORDS: Partial<Record<SignalKind, string>> = { retreat: 'Pulling back' };
+
 /** The same while its spot is off the screen, where "here" would be the wrong place: followed by the building it is about, or by "there". */
 export const SIGNAL_AWAY: Partial<Record<SignalKind, [onBuilding: string, onGround: string]>> = {
   look: ['Look at', 'Look'], attack: ['Attack', 'Attack'], defend: ['Defend', 'Defend'],

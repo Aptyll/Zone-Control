@@ -1,4 +1,4 @@
-import { NUKE, RING_NAMES, RING_SPAWN, ST, STRUCT_STATS, TUTORIAL, UNIT_STATS, UT } from '../config';
+import { NUKE, RING_SPAWN, ST, STRUCT_STATS, TUTORIAL, UNIT_STATS, UT } from '../config';
 import { ringAt } from '../sim/map';
 import { number } from '../ui/format';
 import type { Subject } from '../ui/tips';
@@ -267,8 +267,8 @@ export const STEPS: StepDef[] = [
     anchors: (c) => {
       const [x, y] = TUTORIAL.buildSpot;
       const ring = ringAt(x, y);
-      // while placing, the game's own ghost already names the ring, so drop our label
-      const label = c.host.inputMode() === 'build' ? undefined : `${RING_NAMES[ring]}: ${UNIT_STATS[RING_SPAWN[ring]].plural}`;
+      // while placing, the game's own ghost says that itself, so drop our label
+      const label = c.host.inputMode() === 'build' ? undefined : `A bunker here makes ${UNIT_STATS[RING_SPAWN[ring]].plural}`;
       return [{ kind: 'zone', x, y, half: STRUCT_STATS[ST.Bunker].size / 2 + 1.5, label }, ...(label ? [builderButton(c, 'Z')] : [])];
     },
     camera: { along: (c) => c.world.structById(c.tw.homeBunker) ?? null },
