@@ -1445,7 +1445,8 @@ export class Game {
       pings: this.pings,
       orders: this.effects.markers,
       signals: this.signals.list,
-      placing: this.input.mode.kind === 'build' && this.input.mode.struct === ST.Bunker,
+      // somebody with only the Builder in hand looks for a place before they press a key
+      choosing: (this.input.mode.kind === 'build' && this.input.mode.struct === ST.Bunker) || (this.selectionHasBuilder() && !this.selectionHasArmy()),
     };
     this.minimap.draw(w, this.cam, view, r.time);
   }
