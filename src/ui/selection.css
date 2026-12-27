@@ -182,10 +182,11 @@
 .meter { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--seam); }
 .meter i { display: block; height: 100%; background: var(--you); }
 /* a few small words to know about it, close below the name */
-.sel-note { top: 34px; font: 600 var(--small)/15px var(--font); color: #aeb8c2; }
-.sel-note :is(b, i) { font-weight: 600; font-style: normal; }
-.sel-note .good { color: #9cc27a; }
-.sel-note .weak { color: #e08a7c; }
+.sel-note { top: 34px; font: 600 var(--small)/15px var(--font); color: #c6cfda; }
+.sel-note b { font-weight: 600; color: var(--muted); }
+.sel-note i { display: none; font-style: normal; }
+.sel-note .icon { display: inline-block; width: 14px; height: 14px; margin: 0 2px; vertical-align: -2px; color: #aeb8c2; }
+.sel-note .icon:first-child { margin-left: -1px; }
 /* how much is left of it, as the bar that is above it on the battlefield. It stands as high as the plates of a squad */
 .sel-life { top: 52px; align-items: center; gap: 12px; }
 .sel-life > .life { flex: 1 1 0; min-width: 0; height: 10px; }
@@ -197,6 +198,8 @@
 .numbers { bottom: 8px; display: flex; }
 .num { flex: none; box-sizing: border-box; min-width: calc(0.5 * var(--u)); padding-right: 8px; white-space: nowrap; }
 .num b { display: block; font-size: 20px; line-height: 22px; color: #eef2f6; font-variant-numeric: tabular-nums; }
+.num[data-level='mid'] b { color: var(--warn); }
+.num[data-level='low'] b { color: var(--bad); }
 .num > .gem { float: left; margin: 5px 5px 0 0; }
 .num em { font-style: normal; font-size: var(--small); line-height: 15px; color: var(--muted); }
 .one > .roster { top: 45px; width: calc(100% - var(--words) - 14px); height: 32px; }
@@ -220,17 +223,19 @@
   .sel-who { font-size: 20px; }
   /* whose they are goes below the name, too, and all that takes the place of the other words there */
   .doing, .owner { position: absolute; left: 0; top: 26px; max-width: 100%; font: 600 var(--small)/15px var(--font); }
-  .sel-who:has(> .owner, .status:not(:empty)) + .sel-note, .sel-note > :not(:last-child) { display: none; }
+  .sel-who:has(> .owner, .status:not(:empty)) + .sel-note, .sel-note .icon { display: none; }
+  .sel-note i { display: inline; }
+  .sel-note { letter-spacing: -0.2px; }
   .meter, .record, .hp > small, #selpanel.other .hp, .one:has(> .works) .hp, .num > .sel-seats { display: none; }
   .num > .sel-seats + b { display: block; }
 }
 /* five numbers take the whole width, and fewer stand in the same places */
 @container one (max-width: 540px) {
   .num { min-width: 20%; padding-right: 5px; }
-  .sel-note i { display: none; }
+  .sel-note > :is(.rule, :not(:last-child)) { display: none; }
   /* a bunker has the longest name. What it is doing stands below that, where it has no other words */
-  .sel-who:has(+ .sel-note:empty) > .doing { position: absolute; left: 0; top: 26px; font: 600 var(--small)/15px var(--font); }
-  .sel-who:has(+ .sel-note:empty) > .doing > .meter { display: none; }
+  .sel-who:has(+ .sel-note:empty, + .sel-note > .rule) > .doing { position: absolute; left: 0; top: 26px; font: 600 var(--small)/15px var(--font); }
+  .sel-who:has(+ .sel-note:empty, + .sel-note > .rule) > .doing > .meter { display: none; }
 }
 /* the same for all soldiers, and among the upgrades */
 @container one (max-width: 440px) { .num[data-stat='healing'] { display: none; } .one .num { min-width: 25%; } }

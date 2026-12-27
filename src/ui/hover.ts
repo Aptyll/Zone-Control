@@ -39,6 +39,7 @@ export function describeAt(g: Game, x: number, y: number): Card | null {
   if (u) return g.mine(u.owner) || u === g.looked ? null : { id: g.world.allied(u.owner, g.human) ? `partner${u.type}` : undefined, html: `${head(g, u, UNIT_STATS[u.type].name)}${sumUp(g, u).replace(/\.?$/, '.')}`, of: around(u.x, u.y, u.radius, g.view.unitRise(u.type) / g.cam.ky) };
   const s = structureAt(g, x, y);
   if (s) {
+    if (s === g.looked || (g.selStructs.size === 1 && g.selStructs.has(s.id))) return null; // the console says it already
     const what = s.type === ST.Bunker ? `Makes ${UNIT_STATS[RING_SPAWN[s.ring]].plural}, because of the tile it stands on.` : STRUCT_STATS[s.type].blurb;
     return { id: `struct${s.type}`, html: head(g, s, called(s)) + what, of: around(s.x, s.y, s.look + FEEDBACK.buildingGap, g.view.roofRise(s) / g.cam.ky) };
   }

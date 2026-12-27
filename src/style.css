@@ -312,6 +312,9 @@ i.gem { width: 8px; height: 12px; margin: 0 4px 0 0; vertical-align: -1px; }
 #tooltip.edge > * { --tr: 0px; --br: 0px; margin: 0 -3px 0 -2px; padding-right: 21px; }
 .tip-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 20px; }
 .tip-head .icon { width: 15px; height: 20px; }
+/* a sign between words */
+#tooltip > * > .icon { display: inline-block; width: 15px; height: 15px; margin-right: 3px; vertical-align: -2px; }
+#tooltip > * > i { font-style: normal; }
 .tip-head em { margin-left: auto; font-style: normal; font-weight: 700; color: #eef2f6; }
 /* whose it is, below the name */
 .tip-side { margin: -4px 0 4px; font-weight: 600; }
