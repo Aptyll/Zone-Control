@@ -50,17 +50,10 @@
 .set-undo[hidden] { display: none; }
 .set-undo .icon { width: 16px; height: 16px; stroke-width: 2.2; }
 
-/* a switch and a slider are channels cut into the plate, with a piece of steel in them */
+/* a slider is a channel cut into the plate with a piece of steel in it, like a switch (`.flip` in style.css) */
 .set-switch { display: flex; align-items: center; gap: 11px; padding: 4px 0; border: 0; background: none; color: var(--muted); font: 700 16px/1 var(--font); }
 .set-switch span { width: 24px; text-align: left; }
-.set-switch i { position: relative; width: 54px; height: 26px; background: #101316; box-shadow: inset 0 0 0 var(--thin) #000, inset 0 3px 5px rgba(0, 0, 0, 0.75), 0 var(--thin) 0 rgba(255, 255, 255, 0.1); transition: background 0.12s; }
-.set-switch i::after {
-  content: ''; position: absolute; left: 3px; top: 3px; width: 23px; height: 20px; background: linear-gradient(168deg, #7d8894, #56606a);
-  box-shadow: inset 0 var(--thin) 0 rgba(255, 255, 255, 0.35), inset 0 calc(-1 * var(--thick)) 0 rgba(0, 0, 0, 0.35), 0 0 0 var(--thin) #000; transition: transform 0.12s var(--ease);
-}
 .set-switch[aria-checked='true'] { color: #fff; }
-.set-switch[aria-checked='true'] i { background: color-mix(in srgb, var(--you) 82%, #000); }
-.set-switch[aria-checked='true'] i::after { background: linear-gradient(168deg, #eef3f7, #b3bec9); transform: translateX(25px); }
 .set-switch:hover { filter: brightness(1.15); }
 
 .set-slider { display: flex; align-items: center; gap: 12px; }

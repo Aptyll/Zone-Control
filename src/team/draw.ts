@@ -15,7 +15,7 @@ export const SIGNAL_STYLE = {
   badge: 19, // half its width, with its line
   tip: 1.75, // from its middle to the tip that points at the spot, in half widths of its body
   tipSpread: 0.46, // half the angle that the tip takes of the badge
-  away: { from: 1.4, to: 2.3, half: 0.33 }, // the arrow beside a badge whose spot is out of sight, in half widths: how far from its middle, and how wide. Longer than wide, or it says no direction
+  away: { from: 1.24, to: 2.28, half: 0.42 }, // the arrow of a badge whose spot is out of sight, in half widths: how far from its middle, and how wide. It sits right on the badge, or it is a loose triangle, and it is longer than wide, or it says no direction
   body: { top: '#262d34', bottom: '#0e1216' },
   edge: 0.15, // the line in the player's color, in half widths
   rim: 1.5, // the dark line around that one
@@ -36,10 +36,8 @@ export const SIGNAL_STYLE = {
   fadeSeconds: 0.25, // half gone, a dark plate looks like dirt on the board
   /** Two rings run out from the spot, so the eye finds it. World units and seconds. */
   ring: { radius: 6, seconds: 0.9, count: 2 },
-  /** Room kept for the panels: a spot below them, or off the screen, gets its badge at the edge of what is left. */
-  clear: { left: 40, right: 40, board: 256, top: 44, bottom: 288 },
-  /** Between the minimap and the orders the panels are lower, and a spot above them is in plain sight. */
-  between: { map: 238, orders: 390, bottom: 194 },
+  /** A spot off the screen or behind the console gets its badge at the edge of what is left, this far from the sides and from the top. */
+  clear: { sides: 40, top: 44 },
   newsWidth: 440, // the news in the middle at the top, at its widest
   clickReach: 32,
   minimap: { badge: 8, edge: 0.2, roof: 4 }, // `roof`: half the height of a building there
@@ -50,6 +48,8 @@ const S = SIGNAL_STYLE;
 /** From the middle of a badge of this size to the end of its tip. The line around it runs out into a point, too. */
 const reach = (size: number, edge: number): number => size * ((1 - edge) * S.tip + edge * Math.hypot(1, (S.tip - Math.cos(S.tipSpread)) / Math.sin(S.tipSpread)));
 const REACH = reach(S.badge, S.edge);
+/** From the middle of a badge at the edge to the end of its arrow. */
+const AWAY = S.badge * (1 - S.edge) * S.away.to + S.rim;
 /** What a badge needs above its tip, clear of the edge of the screen. */
 const ABOVE = REACH + S.badge * 2;
 /** How far a badge's tip stands above the middle of a building whose roof reaches `top` world units up the screen, at this many pixels per world unit. */
@@ -277,6 +277,13 @@ function saidAbove(game: Game, u: number): Block[] {
   return hud.newsReach ? [news, ...bare] : bare;
 }
 
+/** How far down the battlefield is in plain sight, for something as wide as a badge at this x: to the lower edge of the screen, or to the part of the console that stands there. */
+function sightAt(game: Game, u: number): (x: number) => number {
+  const aside = S.badge + S.apart;
+  const parts = (game.hud?.consoles ?? []).map((b) => ({ from: b.left / u - aside, to: b.right / u + aside, top: b.top / u }));
+  return (x) => Math.min(game.cam.h / u, ...parts.filter((b) => x > b.from && x < b.to).map((b) => b.top)) - S.apart;
+}
+
 /**
  * Signals on the battlefield: a badge over the spot, with its meaning in words beside it. While the spot is out of sight, the badge
  * waits at the edge of the screen and points there. The context has to be upright, in CSS pixels.
@@ -287,12 +294,10 @@ export function drawSignals(ctx: CanvasRenderingContext2D, game: Game): void {
   if ((!marks.length && mode.kind !== 'signal') || game.hud?.end.isOpen) return;
   const cam = game.cam;
   const u = uiScale();
-  const C = S.clear;
-  const x0 = C.left;
-  const y0 = C.top;
-  const x1 = cam.w / u - (game.hud?.board.open ? C.board : C.right);
-  const y1 = cam.h / u - C.bottom;
-  const low = (x: number) => (x > S.between.map && x < cam.w / u - S.between.orders ? cam.h / u - S.between.bottom : y1);
+  const { sides: x0, top: y0 } = S.clear;
+  const x1 = cam.w / u - x0;
+  const y1 = cam.h / u - AWAY;
+  const sight = sightAt(game, u);
   const above = saidAbove(game, u);
   ctx.save();
   ctx.scale(u, u);
@@ -301,7 +306,7 @@ export function drawSignals(ctx: CanvasRenderingContext2D, game: Game): void {
     const x = cam.sx(m.x) / u;
     const y = cam.sy(m.y) / u;
     m.edge = null;
-    if (x >= x0 && x <= x1 && y >= ABOVE && y <= low(x)) {
+    if (x >= x0 && x <= x1 && y >= ABOVE && y <= sight(x)) {
       ctx.globalAlpha = alphaOf(m);
       drawRings(ctx, x, y, m.age, ((S.ring.radius + (m.on?.half ?? 0)) * cam.zoom) / u, cam.ky, TEAM[m.from]);
       const left = 1 - Math.min(1, m.age / S.drop.seconds);
@@ -314,10 +319,11 @@ export function drawSignals(ctx: CanvasRenderingContext2D, game: Game): void {
     }
     const cx = (x0 + x1) / 2;
     const cy = (y0 + y1) / 2;
-    const k = Math.min((x1 - x0) / 2 / Math.max(1, Math.abs(x - cx)), (y1 - y0) / 2 / Math.max(1, Math.abs(y - cy)));
-    const [ex, ey] = [cx + (x - cx) * k, cy + (y - cy) * k];
+    const k = Math.min(1, (x1 - x0) / 2 / Math.max(1, Math.abs(x - cx)), (y1 - y0) / 2 / Math.max(1, Math.abs(y - cy)));
+    const ex = cx + (x - cx) * k;
+    const ey = Math.min(cy + (y - cy) * k, sight(ex) - AWAY);
     m.edge = { x: ex * u, y: ey * u };
-    return { mark, x: ex, y: ey, tip: Math.atan2(y - cy, x - cx), side: ex > cx ? -1 : 1, up: ey > cy };
+    return { mark, x: ex, y: ey, tip: Math.atan2(y - ey, x - ex), side: ex > cx ? -1 : 1, up: ey > cy };
   });
   // one place has one badge, whoever asked for what there, and no words lie on others
   const pins = together(spots, S.badge * S.together).map((place) => {

@@ -31,8 +31,8 @@ export function markCanvas(type: UnitType, px: number, color: string): HTMLCanva
 const PLATES = { healthy: ['#6d8e6e', '#28322e'], hurt: ['#cfa24b', '#3a3527'], falling: ['#cd5e51', '#4c2421'] } as const;
 /** With the color-blind friendly colors: green and red plates are nearly the same to many who choose them, and gray and red ones are not. The bars do the same (--fit in style.css). */
 const PALE = ['#87929e', '#3a424b'] as const;
-/** What is still to do of something that is being built. */
-const UNDONE = '#2a3139';
+/** Something that is being built: how far it is (--work in style.css), and what is still to do. */
+const WORK = ['#cfdce9', '#2a3139'] as const;
 const [LIGHT, SHADE] = ['rgba(255, 255, 255, 0.35)', 'rgba(0, 0, 0, 0.3)'];
 const colorsOf = (health: number): readonly [left: string, gone: string] =>
   health > 0.6 ? (teamColors.value === 'safe' ? PALE : PLATES.healthy) : health > 0.3 ? PLATES.hurt : PLATES.falling;
@@ -60,9 +60,9 @@ export function drawSquad(canvas: HTMLCanvasElement, healths: number[], rows: Ro
   drawPlates(canvas, healths.map((health) => ({ colors: colorsOf(health), full: health })), rows, scale);
 }
 
-/** The health of one thing is the bar above it on the battlefield, in as many `sections`. `work`: it is how far something has come, in this color. */
-export function drawLife(canvas: HTMLCanvasElement, health: number, sections: number, scale: number, work?: string): void {
-  const colors = work ? [work, UNDONE] as const : colorsOf(health);
+/** The health of one thing is the bar above it on the battlefield, in as many `sections`. `work`: it is how far something has come. */
+export function drawLife(canvas: HTMLCanvasElement, health: number, sections: number, scale: number, work?: boolean): void {
+  const colors = work ? WORK : colorsOf(health);
   drawPlates(canvas, Array.from({ length: sections }, (_, i) => ({ colors, full: Math.max(0, Math.min(1, health * sections - i)) })), { row: sections, high: BAR, gap: 0 }, scale, true);
 }
 

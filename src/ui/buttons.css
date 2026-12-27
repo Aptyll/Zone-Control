@@ -32,6 +32,10 @@
 .cmd-extras > .cmd > kbd { top: calc(50% - 8px); }
 .cmd-extras > .cmd > :is(.cmd-face, .cmd-name, em) { position: relative; inset: auto; line-height: 1; }
 .cmd-extras > .cmd > .cmd-face { flex: none; width: 34px; height: calc(100% - 2 * var(--half)); }
+.cmd-extras > .cmd > .cmd-face:empty { display: none; }
+/* a nuke in hand, one that gets ready, and the expert rules once they are on: that is only told here, and no key does anything about it */
+.cmd-extras > :is(.blocked, .done) > kbd { display: none; }
+.cmd .flip { --high: 17px; margin-left: 4px; }
 .cmd-extras .sign { top: 50%; translate: 0 -50%; }
 
 /* a question between its two answers */
@@ -61,6 +65,8 @@
 .cmd[data-up]:has(> .next) .sign { left: 10px; }
 /* the tip of its bullet would touch the plate with the level */
 .cmd[data-up='range'] .sign { left: -4px; }
+/* these begin right beside the letter: the pole of the first flag, and the end of the arrow beside the mouse */
+.cmd-grid > :is([data-key='P'], [data-key='M']) .sign { left: 7px; }
 /* and as small as it is here it needs more light than in the unit display */
 .cmd-face > canvas:not(.sign) { filter: brightness(1.2); }
 
@@ -81,6 +87,8 @@
 .cmd.marked u .icon { width: 16px; height: 16px; }
 .cmd.marked:not(.able) u { color: inherit; }
 .cmd-name { position: absolute; left: 0; right: 0; top: var(--name); text-align: center; }
+/* on small keys the words of one name stand closer together than two names beside each other ("Base armor" and "Base repair") */
+#hud.slim .cmd-name { letter-spacing: -0.3px; word-spacing: -0.3px; }
 .cmd em { position: absolute; left: 0; right: 0; top: var(--price); display: flex; align-items: center; justify-content: center; font-style: normal; line-height: 0.92; font-variant-numeric: tabular-nums; }
 .cmd.able > kbd:not(.next) { color: #dbe2ea; }
 /* the price steps back behind the name */
@@ -126,7 +134,12 @@
 .cmd.waiting > em { color: #fff; }
 
 .cmd.auto u .icon { color: var(--you-ink); }
-/* this is what most of the selected are doing now: the line of an open tab, unless the ring of an order that waits is there */
+/* this is what most of the selected are doing now: the whole key is in the player's color, with the line of an open tab, unless the ring of an order that waits is there. One that could not be paid a second time is darker */
+.cmd.going:not(.aiming) {
+  --much: 1; --f1: color-mix(in srgb, var(--you) calc(52% * var(--much)), #3b4650); --f2: color-mix(in srgb, var(--you) calc(38% * var(--much)), #303a43); --f3: color-mix(in srgb, var(--you) calc(27% * var(--much)), #283139);
+  --over1: color-mix(in srgb, var(--you) 56%, #4b5863); --over2: color-mix(in srgb, var(--you) 42%, #3e4a55); --over3: color-mix(in srgb, var(--you) 30%, #333e47);
+}
+.cmd.going.poor { --much: 0.55; }
 .cmd.going:not(.aiming)::before { --tint: linear-gradient(var(--you) 0 0) 0 0 / 100% var(--thick) no-repeat; }
 /* its order waits for a left-click on the target */
 .cmd.aiming { --ring: var(--you); }

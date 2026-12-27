@@ -1,3 +1,4 @@
+import type { Block } from '../team/signals';
 import './steel.css';
 
 /**
@@ -229,6 +230,8 @@ export class Steel {
   private was: string | null = null;
   /** Which corners of each part are cut, as in `data-cut` (style.css). */
   private cuts: string[] = [];
+  /** Where its parts stand, in window pixels, so that pins on the battlefield can stay clear of them. */
+  taken: Block[] = [];
   /** For how many frames it still looks at its parts, because they may have changed. */
   private looks: number = LOOKS;
 
@@ -279,6 +282,7 @@ export class Steel {
     if (now !== this.was) {
       this.was = now;
       this.look();
+      this.taken = boxes.map(([left, top, right, bottom]) => ({ left: edge + left / dpr, right: edge + right / dpr, top: corner.bottom + top / dpr, bottom: corner.bottom + bottom / dpr }));
       if (boxes.length) this.draw(boxes, dpr);
       else for (const { style } of [this.canvas, this.solid]) style.width = style.height = '0';
     }
