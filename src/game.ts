@@ -1216,6 +1216,7 @@ export class Game {
       for (const b of builders) this.act({ t: 'repairUnit', player: this.human, builder: b, unit: gun.id, queue });
     } else if (s) {
       for (const b of builders) this.act({ t: 'repair', player: this.human, builder: b, struct: s.id, queue });
+      this.action('repair');
     } else {
       if (!queue) this.hint(this.dropped(builders));
       this.act({ t: 'move', player: this.human, units: builders, x, y, attack: false, queue });

@@ -250,6 +250,53 @@ describe('tips', () => {
     expect(def.still!(c)).toBe(true); // ...but they know by now that it is there
   });
 
+  it('says that an enemy bunker was repaired, once the player sees it again', () => {
+    const w = make();
+    const t = new TipEngine({ human: 0, name, selected: () => 0 }, false, TIP_LIST.filter((d) => d.id === 'mended'));
+    const bunker = w.addStructure(2, ST.Bunker, 87.5, 87.5, true);
+    const after = (health: number) => {
+      bunker.hp = bunker.maxHp * health;
+      see(w);
+      t.update(TIPS.pause, w);
+      return t.current?.def.pings?.({ mended: bunker } as never)[0].of === bunker;
+    };
+    const eye = w.spawnUnit(0, UT.Trooper, 87.5, 75)!;
+    expect([after(0.3), after(1)]).toEqual([false, false]); // somebody else's fight, the player only looks on
+    const army = squad(w, 0, TIPS.atLeast, 87.5, 70);
+    expect(after(0.3)).toBe(false);
+    for (const u of [eye, ...army]) u.x = u.y = 30;
+    expect(after(1)).toBe(false); // they do not see it
+    eye.x = eye.y = 80;
+    expect(after(1)).toBe(true);
+    expect(t.current!.text).toContain('repaired');
+    t.update(60, w);
+    expect([after(0.3), after(1)]).toEqual([false, false]); // that is known by now
+  });
+
+  it('says how to repair a damaged bunker once nobody shoots at it, until the player has done it once', () => {
+    const w = make();
+    const def = TIP_LIST.find((d) => d.id === 'repair')!;
+    let repaired = false;
+    const c = { w, me: 0, host: { human: 0, name, selected: () => 0 }, did: (what: string) => repaired && what === 'repair', just: () => false, loss: null, losses: 0 };
+    const home = w.structures.find((s) => s.owner === 0)!;
+    expect(def.ready(c)).toBe(false);
+    home.hp = home.maxHp * (TIPS.worn - 0.1);
+    home.lastHitTick = w.tick = 1000;
+    expect(def.ready(c)).toBe(false); // it goes on
+    w.tick += 60 * SIM_HZ;
+    expect(def.ready(c)).toBe(true);
+    expect(def.pings!(c)[0].of).toBe(home);
+    const builder = w.units.find((u) => u.alive && u.owner === 0 && u.type === UT.Builder)!;
+    builder.order = Order.Repair;
+    expect(def.still!(c)).toBe(false);
+    builder.order = Order.Idle;
+    w.players[0].autoRepair = true;
+    expect([def.ready(c), def.done(c)]).toEqual([false, true]);
+    w.players[0].autoRepair = false;
+    repaired = true;
+    expect(def.done(c)).toBe(true);
+  });
+
   /** Plays matches with nothing but this tip, whose words take a moment to read. Counts how often it comes in each. */
   const plays = (matches: number, tip: Partial<TipDef>, during: (t: TipEngine, w: World) => void) => Array.from({ length: matches }, () => {
     const w = make();

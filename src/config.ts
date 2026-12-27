@@ -921,6 +921,8 @@ export const TIPS = {
   saveFrom: 400,
   someAt: 150, // how to lead only some of the soldiers
   siteUntil: 0.5, // points at an enemy bunker that is being built until it is this far: it has little health before that
+  mended: { hurt: 0.75, by: 0.25 }, // an enemy bunker that the army had brought down to `hurt` of its health and that has `by` more when they see it again
+  worn: 0.7, // says how to repair a bunker of the player's that has less than this share of its health
   levelsPerBunker: 10, // from the second bunker on, says to go on upgrading below this many levels for each of them
   /** Advise to wait for more soldiers while the army is smaller than this share of the supply limit. */
   gatherBelow: 0.6,
