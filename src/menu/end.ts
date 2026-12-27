@@ -35,8 +35,8 @@ const CAMERA = { glide: 0.3, near: 1.2, jump: 1.2 };
 /** The players' pictures in the list, and the soldiers in the middle, in HUD pixels. The style sheet can show them smaller. */
 const FACE = 32;
 const HERO = 280;
-/** Nobody comes out of a match without a scratch: those in the middle never look healthier than this share of their health. */
-const SCRATCHED = 0.75;
+/** Nobody comes out of a match without a scratch: those in the middle have at least this share of all marks. */
+const SCRATCHED = 0.25;
 
 const HARDER: Partial<Record<Difficulty, Difficulty>> = { easy: 'normal', normal: 'hard' };
 
@@ -59,8 +59,8 @@ export interface EndCard {
   title: string;
   /** One sentence below it. */
   why: string;
-  /** Who stands in the middle, the player first, each with a kind of soldier and the share of their health that is left. */
-  heroes: ReadonlyArray<readonly [player: number, type: UnitType, health: number]>;
+  /** Who stands in the middle, the player first: the kind of soldier, the share of their health that is left, and how worn they are (ui/wear.ts). */
+  heroes: ReadonlyArray<readonly [player: number, type: UnitType, health: number, worn: number]>;
   /** Beside them. */
   left: string;
   right: string;
@@ -261,11 +261,11 @@ export class EndScreen {
     // the partner stands behind the player. At first both still look at what they have done
     const heroes = this.el.querySelector<HTMLElement>('.end-heroes')!;
     this.living.clear();
-    card.heroes.forEach(([player, type, health], i) => {
+    card.heroes.forEach(([player, type, health, worn], i) => {
       const place = document.createElement('span');
       heroes.prepend(place);
       livingSoldier(this.game, this.living, i, type, player, HERO, place);
-      this.living.hurt(i, health);
+      this.living.hurt(i, health, worn);
       this.living.order(i, 0, -1);
     });
     heroes.dataset.count = String(card.heroes.length);
@@ -274,13 +274,14 @@ export class EndScreen {
     this.steel = new Steel(this.el.querySelector<HTMLElement>('.end-card')!, 'middle', '.slab', 90);
   }
 
-  /** The player and their partners, each as the kind of soldier that did the most for them. They look like those who are left. */
+  /** The player and their partners, each as the kind of soldier that did the most for them. They look like those who are left, and like what it took. */
   private heroes(): EndCard['heroes'] {
-    const { world: w, human: me } = this.game;
+    const { world: w, human: me, hud } = this.game;
     return [w.players[me], ...w.partners(me)].slice(0, 2).map((p) => {
       const left = w.units.filter((u) => u.alive && u.owner === p.id && u.type !== UT.Builder).map((u) => u.hp / w.maxHp(u.owner, u.type, u.elite));
       const health = left.reduce((sum, h) => sum + h, 0) / Math.max(1, left.length);
-      return [p.id, mainSoldier(p.stats.made) ?? UT.Trooper, Math.min(SCRATCHED, health)];
+      const type = mainSoldier(p.stats.made) ?? UT.Trooper;
+      return [p.id, type, health, Math.max(SCRATCHED, hud!.wear.of(p.id, type))];
     });
   }
 

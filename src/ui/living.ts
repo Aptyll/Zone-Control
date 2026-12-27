@@ -251,9 +251,9 @@ export class Living {
     this.gazes.get(who)?.look(right / LIVE.far, down / LIVE.far, LIVE.order);
   }
 
-  /** Those in this picture have this share of their health left, on average. They look like it. */
-  hurt(who: number, health: number): void {
-    this.scars.set(who, health);
+  /** Those in this picture have this share of their health left, on average, and are this `worn` by the match (wear.ts). They look like it. */
+  hurt(who: number, health: number, worn = 0): void {
+    this.scars.set(who, health, worn);
   }
 
   private repainted(who: number): void {

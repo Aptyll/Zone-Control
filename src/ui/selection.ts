@@ -19,6 +19,7 @@ import { drawLife, drawSquad, inTens, markCanvas, markSize, oneLine } from './ro
 import { matchups, prize, sumUp } from './strength';
 import { SUMS, hasNext, sumOf } from './sums';
 import { CAN_BUILD, worthBuilding } from './tabs';
+import { veteran, type Wear } from './wear';
 import './selection.css';
 
 /** Largest seat in a bunker, in HUD pixels. */
@@ -142,7 +143,7 @@ export class SelectionPanel {
   private order: Marker | undefined;
 
   /** `upgrade`: the one under the mouse, an empty text without one, or null while the orders of something else are shown. */
-  constructor(private g: Game, private root: HTMLElement, private tabs: () => number, private upgrade: () => string | null, private fillIcons: (root: HTMLElement) => void) {
+  constructor(private g: Game, private root: HTMLElement, private wear: Wear, private tabs: () => number, private upgrade: () => string | null, private fillIcons: (root: HTMLElement) => void) {
     root.innerHTML = '<div id="sel-body" class="slab"></div>';
     this.body = root.querySelector('#sel-body')!;
   }
@@ -293,8 +294,7 @@ export class SelectionPanel {
         attrs: `data-type="${types[0]}"`, face: `<span class="portrait" data-face="${types[0]}" ${who(types[0], `<br>${WHERE}`)}></span>`,
         who: CREW, note: goodFor(w, units[0]), left: '<canvas class="roster"></canvas>', numbers: numbersOf(types[0]),
       })
-      // several stand shoulder to shoulder, each a little in front of the next one
-      : types.map((t, i) => `<div class="pick crew" role="button" data-type="${t}" style="z-index: ${types.length - i}" ${who(t, PICK)}><span class="portrait" data-face="${t}"></span>
+      : types.map((t) => `<div class="pick crew" role="button" data-type="${t}" ${who(t, PICK)}><span class="portrait" data-face="${t}"></span>
         <span class="pick-name">${CREW}</span><canvas class="roster"></canvas><div class="bar"><i></i></div></div>`).join('')), types.length);
     const crews = types.map((type) => {
       const squad = squads.get(type)!;
@@ -307,7 +307,8 @@ export class SelectionPanel {
       e.classList.toggle('on', this.g.subgroup === type);
       const health = healths.reduce((sum, h) => sum + h, 0) / healths.length;
       if (types.length > 1) fillBar(e, health);
-      this.living.hurt(type, health);
+      const owners = [...new Set(squad.map((u) => u.owner))]; // more than one after a partner left
+      this.living.hurt(type, health, Math.max(...owners.map((p) => this.wear.of(p, type))));
       return { healths, canvas: e.querySelector<HTMLCanvasElement>('.roster')! };
     });
     const largest = Math.max(...crews.map((c) => c.healths.length));
@@ -510,7 +511,7 @@ export class SelectionPanel {
     const share = thing.hp / max;
     const building = 'look' in thing;
     const grown = building && !thing.built ? thing.progress : null;
-    this.living.hurt(nameOf(thing), grown === null ? share : 1);
+    this.living.hurt(nameOf(thing), grown === null ? share : 1, building ? 0 : veteran(thing.kills));
     this.life(slab.querySelector('.life')!, grown ?? share, building ? SECTIONS : 1, grown === null ? undefined : TEAM[thing.owner]);
     const e = slab.querySelector<HTMLElement>('.hp');
     if (!e) return fillBar(slab, grown ?? share, grown === null ? undefined : 'work');
