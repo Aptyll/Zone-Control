@@ -187,7 +187,8 @@ export class FightWatch {
       }
     }
     for (const f of [...this.fights]) {
-      if (w.time - f.last < COACH.calmSeconds && w.time - f.start < COACH.fightSeconds) continue;
+      // what is said about an even one sounds like its end, so that waits twice as long for it
+      if (w.time - f.last < COACH.calmSeconds && w.time - f.start < COACH.fightSeconds * (this.fair(f) ? 2 : 1)) continue;
       this.fights.splice(this.fights.indexOf(f), 1);
       const said = this.judge(w, f);
       loss ??= said;
@@ -200,15 +201,19 @@ export class FightWatch {
     this.fights = this.fights.filter((f) => w.time - f.last < COACH.calmSeconds * 2);
   }
 
+  /** It cost the enemies about as much, and that was no nuke. */
+  private fair(f: Fight): boolean {
+    return f.byNuke < f.lost / 2 && f.kills >= f.sideLost * COACH.fairTrade;
+  }
+
   private judge(w: World, f: Fight): Loss | null {
     if (f.lost < COACH.minLosses || f.lost < f.mine.size * COACH.minShare) return null;
     const nuked = f.byNuke >= f.lost / 2;
-    const fair = f.kills >= f.sideLost * COACH.fairTrade;
+    const even = this.fair(f);
     const wiped = f.lost >= f.mine.size * COACH.wipeShare;
-    if (!nuked && (wiped || !fair)) this.setbacks++;
+    if (!nuked && (wiped || !even)) this.setbacks++;
     if (!nuked && w.time < this.quietUntil) return null; // a nuke always gets its line
-    if (fair && !nuked && !wiped) return null;
-    const even = fair && !nuked;
+    if (even && !wiped) return null;
     const why: Why | null = even
       ? ['even', tell(`${f.kills >= f.sideLost * COACH.goodTrade ? 'You won this fight' : 'A close fight'}. Go again with ${w.players[this.me].supplyCap} soldiers`, `${this.trade(w, f)}.`)]
       : this.explain(w, f);
