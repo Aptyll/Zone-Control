@@ -60,7 +60,7 @@ FINISH = {
     'dark': dict(col='#22252a'), 'heat': dict(col='#3a3d42'),
 }
 VARNISH = (.35, .22)  # how much clear coat lies on the paint, and how rough it is. More looks like a toy
-PALE = (.12, .35)  # what a skin has that is lighter than this, comes that much closer to it, or the lamp burns it white
+DEEP = (.75, 1.5)  # how light the armor of a skin is here: its light in the game to this power, times that. The strong lamp would burn pale armor white and make black gray
 # what visors, lenses and lamps show of the hall: a dark floor, a sharp horizon and a bright ceiling. By how far up they mirror, from straight down to straight up
 PANE = [(.0, (.006, .010, .016)), (.20, (.009, .015, .023)), (.31, (.022, .036, .054)), (.335, (.86, .97, 1.10)), (.365, (.50, .60, .71)), (.415, (.11, .145, .19)), (.52, (.030, .042, .058)), (1, (.02, .03, .04))]
 PANE_TINT = .5  # how much of the player color they take
@@ -227,9 +227,9 @@ def shape(s, res, wide=WIDE):
     lens.angle = angle
 
 
-def sheet(s, to_matte, to_mask, res, spp, out, shade=grade, wide=WIDE):
+def sheet(s, to_matte, to_mask, res, spp, out, shade=grade, wide=WIDE, finish=None):
     """Renders the scene, then without what it mirrors, then its paint mask (red: paint, green: glass), and saves
-    picture and mask side by side. The functions switch the materials over, and `shade` has the last word on the picture."""
+    picture and mask side by side. The functions switch the materials over, and `shade` has the last word on the picture. `finish`: whose pattern is painted onto it."""
     s.render.film_transparent = True
     s.render.image_settings.color_mode = 'RGBA'
     shape(s, res, wide)
@@ -249,6 +249,9 @@ def sheet(s, to_matte, to_mask, res, spp, out, shade=grade, wide=WIDE):
     mask = share(shoot('mask', min(32, spp)))
     team = np.maximum(mask[..., 0] * scattered.clip(0, 1), mask[..., 1] * PANE_TINT)
     team = Image.fromarray((team * 255).round().astype(np.uint8))
+    if wear.PRINT:
+        wear.only_print()
+        look = wear.printed(look, share(shoot('print', min(32, spp))), finish)
     both = Image.new('RGBA', (look.width * 2, res))
     both.paste(shade(look) if shade else look, (0, 0))
     both.paste(Image.merge('RGBA', (team, team, team, Image.new('L', team.size, 255))), (look.width, 0))
@@ -257,10 +260,11 @@ def sheet(s, to_matte, to_mask, res, spp, out, shade=grade, wide=WIDE):
     print('DONE', out, os.path.getsize(out))
 
 
-def dimmed(col):
-    c = materials.lin(col)[:3]
-    light, (most, k) = wear.light(c), PALE
-    return wear.hexed([x * (most + (light - most) * k) / light for x in c]) if light > most else col
+def deep(col):
+    """The color of a skin for the light of these pictures."""
+    c, (k, power) = materials.lin(col)[:3], DEEP
+    light = wear.light(c)
+    return wear.hexed([x * k * light ** (power - 1) for x in c])
 
 
 OWN = {}  # the materials of a model's own, by model
@@ -274,7 +278,7 @@ def made(name, finish=None, engraved=1, paint='#ffffff', look={}, shell=None, va
         materials.SPEC[m] = {**plain, **FINISH.get(m, {})}
     if finish:
         for m, dressed in wear.surfaces(finish, {m: dict(s) for m, s in materials.SPEC.items()}).items():
-            materials.SPEC[m].update({**dressed, 'col': dimmed(dressed['col'])} if 'col' in dressed else dressed)
+            materials.SPEC[m].update({**dressed, 'col': deep(dressed['col'])} if 'col' in dressed else dressed)
     U = importlib.import_module(name)
     own, calm = OWN.setdefault(name, getattr(U, 'LOOK', {})), CALM if name in (armor for armor, _ in ARMOR.values()) else {}
     U.LOOK = {m: {**own.get(m, {}), **(calm.get(m, {}) if m in own else {}), **look.get(m, {})} for m in {*own, *look}}
@@ -330,6 +334,7 @@ def main():
         if a.missing and os.path.exists(f'{a.out}/{file}'):
             continue
         s = preview.reset()
+        wear.PRINT.clear()
         s.view_settings.look, s.view_settings.exposure = LOOK, EXPOSURE
         if unit == 'howitzer':
             target, (to_matte, to_mask) = Vector(S['at']), howitzer(s, S['frame'], finish=finish, armor=None if model == unit else model)
@@ -338,7 +343,7 @@ def main():
         lights(s, target, S['size'], S['az'], S['el'], WHOLE if unit == 'howitzer' else face(S))
         preview.VIEWS['portrait'] = (S['az'], S['el'])
         preview.camera(s, 'portrait', target, S['size'])
-        sheet(s, to_matte, to_mask, a.res, a.spp, f'{a.out}/{file}')
+        sheet(s, to_matte, to_mask, a.res, a.spp, f'{a.out}/{file}', finish=finish)
 
 
 if __name__ == '__main__':

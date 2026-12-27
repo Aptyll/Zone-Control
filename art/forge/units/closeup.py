@@ -70,6 +70,7 @@ def used(mats, engraved=1, patterned=lambda name: False):
         lines = [g.remap(g.noise(stretched(g, at, scale, turn), 1, 2, .5), .705, .735) for turn, scale in (((.3, .9, .2), (90, 5, 60)), ((1.1, .2, .7), (6, 80, 70)))]
         lines = g.math('MULTIPLY', g.math('MULTIPLY', g.math('MAXIMUM', *lines), g.remap(g.noise(at, 9, 3, .6), .50, .62)), SCRATCHES)
         bare = g.math('MAXIMUM', g.remap(bare, .16, .40), lines)
+        wear.rubbed(g, m.name, bare)
         # large soft spots, darker toward every other part
         darker(g.math('MULTIPLY', g.remap(g.noise(at, 6, 5, .6), .3, .7, 1 - SPOTS['tone'], 1 + SPOTS['tone'] * .6), g.remap(near.outputs['AO'], .2, .95, .55, 1)))
         if engraved:

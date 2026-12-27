@@ -3,7 +3,7 @@ import {
 } from 'three';
 import { forgeUrl } from '../files';
 import { FORGE_UNITS } from '../units/style';
-import { CALM, FINISHES, FINISH_ROWS, PATTERNS, QUIET, type Finish, type Print, type Surface } from './finishes';
+import { CALM, FINISHES, FINISH_ROWS, LANES, LEAN, PATTERNS, QUIET, type Finish, type Print, type Surface } from './finishes';
 
 /** Everything the graphics card needs to paint skins, shared by all unit materials. */
 
@@ -18,7 +18,7 @@ const linear = (hex: string): [number, number, number] => {
 
 function finishRow(f: Finish): number[] {
   const surface = (s: Surface) => [...linear(s.color), s.rough];
-  const print = (p: Print | undefined) => (p ? [PATTERNS.indexOf(p.pattern), 1 / p.size, p.shade ?? 0, p.line ?? 0] : [-1, 1, 0, 0]);
+  const print = (p: Print | undefined) => (p ? [PATTERNS.indexOf(p.pattern), (p.straight ? -1 : 1) / p.size, p.shade ?? 0, p.line ?? 0] : [-1, 1, 0, 0]);
   const inlay = f.inlay ?? f.trim;
   return [
     ...surface(f.plate), ...surface(f.trim), ...surface(f.cloth), ...surface(inlay),
@@ -118,11 +118,13 @@ interface Baked {
   /** Average light and roughness of plate, trim, cloth and paint. */
   light: readonly [number, number, number, number];
   rough: readonly [number, number, number, number];
+  /** How wide `straight` lines are. */
+  lanes: number;
 }
 
-const SOLDIER: Baked = { plateMetal: [0.1, 0.24], plateLight: [-2, -1], trimLight: [0.26, 0.44], light: [0.205, 0.45, 0.057, 0.48], rough: [0.4, 0.55, 0.8, 0.62] };
+const SOLDIER: Baked = { plateMetal: [0.1, 0.24], plateLight: [-2, -1], trimLight: [0.26, 0.44], light: [0.205, 0.45, 0.057, 0.48], rough: [0.4, 0.55, 0.8, 0.62], lanes: 1 };
 /** Its plates are painted dark grey, with bare steel only at the edges, and its running gear is darker still. */
-const HOWITZER: Baked = { plateMetal: [0.03, 0.08], plateLight: [0.05, 0.085], trimLight: [0.2, 0.34], light: [0.112, 0.45, 0.037, 0.322], rough: [0.55, 0.52, 0.7, 0.51] };
+const HOWITZER: Baked = { plateMetal: [0.03, 0.08], plateLight: [0.05, 0.085], trimLight: [0.2, 0.34], light: [0.112, 0.45, 0.037, 0.322], rough: [0.55, 0.52, 0.7, 0.51], lanes: LANES };
 
 /** `vSkin` is a row of the finish table, `vBind` the point on the unit in its rest pose. */
 export const DRESS_VERTEX = /* glsl */ `
@@ -163,13 +165,14 @@ const dressFragment = (b: Baked) => /* glsl */ `
   vec4 finish(int texel) { return texelFetch(uFinish, ivec2(texel, int(vSkin + 0.5)), 0); }
   /** Lays a pattern on the side of the unit that this point faces: seen from above it runs forward, from the front upward. */
   vec4 print(vec4 p, vec3 dx, vec3 dy, out vec2 at) {
-    vec3 n = abs(cross(dx, dy));
+    vec3 n = abs(cross(dx, dy)) * vec3(${LEAN.toFixed(3)}, ${(LEAN * LEAN).toFixed(3)}, 1.0);
     vec2 ax, ay;
-    if (n.y > max(n.x, n.z)) { at = vBind.xz; ax = dx.xz; ay = dy.xz; }
+    if (n.y > max(n.x, n.z) || (p.y < 0.0 && n.z >= n.x)) { at = vBind.xz; ax = dx.xz; ay = dy.xz; }
     else if (n.x > n.z) { at = vBind.yz; ax = dx.yz; ay = dy.yz; }
     else { at = vBind.xy; ax = dx.xy; ay = dy.xy; }
-    at = at * p.y + 0.5;
-    return textureGrad(uPattern, vec3(at, p.x), ax * p.y, ay * p.y);
+    float scale = p.y < 0.0 ? -p.y / ${b.lanes.toFixed(1)} : p.y;
+    at = at * scale + 0.5;
+    return textureGrad(uPattern, vec3(at, p.x), ax * scale, ay * scale);
   }
   /** team is the color of the paint, up whether this point faces up, turret whether it is on the turret of a Howitzer. */
   void dress(inout Coat c, vec3 baked, vec3 team, float up, float turret, vec3 dx, vec3 dy) {

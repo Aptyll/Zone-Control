@@ -26,7 +26,18 @@ export interface Print {
   /** How much of the inlaid line shows, 0 to 1, and how deep it is cut. */
   line?: number;
   cut?: number;
+  /** Its lines run over the whole unit from the back to the front, as on a racing car, whichever way a surface faces. */
+  straight?: true;
 }
+
+/**
+ * A pattern is laid on a unit from above, from the front and from the side, whichever a surface faces most. Many plates lie
+ * at exactly 45 degrees, where every pixel would choose for itself and the pattern would be torn. So above comes before the
+ * front, and the front before the side, if they are equal or almost: up to this many times.
+ */
+export const LEAN = 1.1;
+/** How much wider `straight` lines are on a Howitzer than on a soldier, because all of it is. */
+export const LANES = 2.2;
 
 export interface Finish {
   /** Bare armor plates and guns. */
@@ -76,7 +87,7 @@ export const FINISHES = {
   digital: { plate: s('#93989c', 0.6, 0.15), trim: s('#3f444a', 0.6, 0), cloth: s('#55595f', 0.85, 0), coat: { rough: 0.75, metal: 0 }, onPaint: { pattern: 'digital', size: 0.8, shade: 1 } },
   chevron: { plate: s('#757c86', 0.42, 0.5), trim: s('#dcdfe2', 0.45, 0), cloth: DARK_CLOTH, coat: { rough: 0.45, metal: 0 }, onPaint: { pattern: 'chevron', size: 1.05, shade: 0.8, line: 0.75 } },
   board: { plate: s('#a0a3a6', 0.45, 0.1), trim: s('#2b2f36', 0.5, 0), cloth: DARK_CLOTH, coat: { rough: 0.45, metal: 0 }, onPaint: { pattern: 'board', size: 0.95, shade: 1 } },
-  racer: { plate: s('#7b838d', 0.38, 0.5), trim: s('#d5d0c4', 0.4, 0), cloth: DARK_CLOTH, coat: { rough: 0.3, metal: 0.1 }, onPaint: { pattern: 'racer', size: 2, line: 1 } },
+  racer: { plate: s('#7b838d', 0.38, 0.5), trim: s('#d5d0c4', 0.4, 0), cloth: DARK_CLOTH, coat: { rough: 0.3, metal: 0.1 }, onPaint: { pattern: 'racer', size: 1.5, line: 1, straight: true } },
   contour: { plate: s('#757c85', 0.45, 0.5), trim: s('#c4c9ce', 0.4, 0.3), cloth: DARK_CLOTH, coat: { rough: 0.6, metal: 0 }, onPaint: { pattern: 'contour', size: 1, shade: 0.9, line: 0.65 } },
   blueprint: { plate: s('#8b939c', 0.42, 0.3), trim: s('#e2e5e8', 0.5, 0), cloth: s('#3f444c', 0.85, 0), coat: { rough: 0.65, metal: 0 }, onPaint: { pattern: 'blueprint', size: 0.9, line: 0.85 } },
   // carved, woven and inlaid
