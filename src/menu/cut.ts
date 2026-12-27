@@ -66,7 +66,9 @@ export function cutWord(title: HTMLElement, words: string, battered = false): vo
     out.drawImage(big, 0, 0, c.width, c.height);
     title.append(c);
   };
-  new ResizeObserver(draw).observe(title);
+  draw(); // before anybody sees the plain letters
+  // when its size changes, one frame later: drawing changes that size again, and then the browser reports an error
+  new ResizeObserver(() => requestAnimationFrame(draw)).observe(title);
 }
 
 /** `unit` pixels for one unit of the letters, `dot` for one pixel of the HUD. */
