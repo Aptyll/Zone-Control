@@ -195,6 +195,9 @@ export function pieceMaterial(symbols: Texture): MeshStandardMaterial {
           float soot = blot(vPiece * ${f(ARENA.soot.scale)}) * 0.65 + blot(vPiece * ${f(ARENA.soot.scale * 2.7)}) * 0.35;
           own = mix(own, vec3(dot(own, vec3(0.3, 0.55, 0.15))), burnt * ${f(ARENA.soot.ash)});
           own *= mix(1.0, mix(${f(ARENA.soot.dark)}, ${f(ARENA.soot.light)}, smoothstep(0.3, 0.7, soot)), burnt);
+          // pale ash settles on what faces up, so the pieces keep their edges
+          float up = dot(normalize(vNormal), normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+          own += ${rgbOf(ARENA.soot.dust)} * burnt * smoothstep(0.55, 0.95, up) * smoothstep(0.25, 0.75, soot);
         }
         diffuseColor.rgb = own * vTeam.a;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nif (kind == ${KIND.Paint} || kind == ${KIND.Symbol}) roughnessFactor = ${f(B.enamel.rough)};\nroughnessFactor = mix(roughnessFactor, 0.95, burnt);`)

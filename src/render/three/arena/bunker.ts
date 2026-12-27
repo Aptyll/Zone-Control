@@ -1,5 +1,5 @@
-import { BoxGeometry, CylinderGeometry, LatheGeometry, PlaneGeometry, type BufferGeometry } from 'three';
-import { KIND, join, part, plan, profile, regular, white } from './pieces';
+import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, LatheGeometry, PlaneGeometry, ShapeGeometry } from 'three';
+import { KIND, join, outline, part, plan, profile, regular, white } from './pieces';
 import { flip, type Blueprint } from './blueprint';
 import { ARENA } from './style';
 import { rnd } from '../combat/kit';
@@ -52,6 +52,37 @@ function wedge(points: Array<[number, number]>): BufferGeometry {
 
 const octagon = (flat: number) => regular(8, flat / Math.cos(STEP / 2), 0.5);
 
+/**
+ * Plates laid round the middle, one per side with a gap at each corner, from an outline of (distance to the flat side, y)
+ * points that starts outside. `half` keeps only the plates on that side of x = 0.
+ */
+function plates(points: Array<[number, number]>, gap: number, half = 0): BufferGeometry {
+  const at: number[] = [];
+  const uv: number[] = [];
+  for (let i = 0; i < 8; i++) {
+    const nx = Math.sin(i * STEP), nz = Math.cos(i * STEP);
+    // the two plates on the middle line are cut in half with it
+    const middle = i % 4 === 0;
+    if (half && !middle && nx * half < 0) continue;
+    const keep = half && middle ? half * nz : 0;
+    const from = keep > 0 ? 0 : -1, to = keep < 0 ? 0 : 1;
+    const corner = ([r, y]: [number, number], t: number) => {
+      const w = t * (r * Math.tan(STEP / 2) - gap / 2);
+      return [nx * r + nz * w, y, nz * r - nx * w];
+    };
+    for (let k = 1; k < points.length; k++) {
+      const [a, b, c, d] = [corner(points[k - 1], from), corner(points[k - 1], to), corner(points[k], to), corner(points[k], from)];
+      at.push(...a, ...b, ...c, ...a, ...c, ...d);
+      uv.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1);
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(at), 3));
+  g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
+  g.computeVertexNormals();
+  return g;
+}
+
 /** Sloped armor up to the slit, its lip, the dark channel, then the armor above. */
 const armor = (): BufferGeometry[] => [
   part(slab([[3.25, 0.1], [3.18, 0.55], [2.74, 1.14]]), KIND.Plain, B.shell),
@@ -75,19 +106,32 @@ const base = () => part(plan(octagon(3.4), 0.16), KIND.Plain, B.trim);
 /** An armored rib. One stands on each corner, so they frame the slits. */
 const rib = () => join([
   part(profile([[1.95, 0.5], [1.95, 2.0], [2.3, 1.96], [2.95, 1.42], [3.5, 0.62], [3.66, 0.12], [3.66, 0]], 0.62, 0.07), KIND.Plain, B.rib),
+  // a recessed panel on both flanks, seen when it lies on the floor
+  part(profile([[2.1, 0.55], [2.1, 1.84], [2.24, 1.8], [2.82, 1.3], [3.3, 0.55], [3.42, 0.2], [2.5, 0.2]], 0.64, 0.02), KIND.Plain, B.shell),
   part(profile([[2.4, 1.8], [2.4, 2.06], [2.96, 1.58], [2.96, 1.3]], 0.24, 0.02), KIND.Plain, B.trim),
 ]);
 
-/** One half of the roof with its half of the unit symbol: -1 is the left one. */
-function roofHalf(side: number): BufferGeometry {
-  const half = (flat: number) => octagon(flat).map(([x, z]) => [side * Math.max(0, x * side), z]);
-  const icon = new PlaneGeometry(1.25, 2.5).rotateX(-Math.PI / 2);
+/** Width of the unit symbol's picture on the roof. */
+const SIGN = 2.5;
+
+/**
+ * The roof: sloped plates of painted armor round a raised lid that carries the unit symbol. Every slope catches the lamp
+ * differently, so it reads as armor and not as a sticker. `side` makes one half of it, -1 the left one; 0 is all of it.
+ */
+function roof(side = 0): BufferGeometry {
+  const cut = (flat: number) => (side ? octagon(flat).map(([x, z]) => [side * Math.max(0, x * side), z]) : octagon(flat));
+  // the picture only covers the lid
+  const icon = new ShapeGeometry(outline(cut(1.24).map(([x, z]) => [x, -z]))).toNonIndexed();
   const uv = icon.getAttribute('uv');
-  for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) / 2 + (side > 0 ? 0.5 : 0));
+  const p = icon.getAttribute('position');
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / SIGN + 0.5, p.getY(i) / SIGN + 0.5);
   return join([
-    part(plan(half(1.98), 0.26, 0), KIND.Plain, B.trim, [0, 1.8, 0]),
-    part(plan(half(1.78), 0.16, 0), KIND.Paint, white, [0, 2.0, 0]),
-    part(icon, KIND.Symbol, B.icon, [side * 0.625, 2.18, 0]),
+    part(plan(cut(1.98), 0.26, side ? 0 : 0.08), KIND.Plain, B.trim, [0, 1.8, 0]),
+    part(plates([[1.86, 1.98], [1.84, 2.05], [1.45, 2.27], [1.4, 2.27], [1.4, 2.05]], 0.09, side), KIND.Paint),
+    part(plates([[1.36, 2.0], [1.36, 2.2], [1.3, 2.26], [1.22, 2.26]], 0, side), KIND.Paint),
+    // the lid's own paint: the symbol covers it here, and the rendered portraits leave the symbol out
+    part(plan(cut(1.29), 0.2, 0), KIND.Paint, white, [0, 2.04, 0]),
+    part(icon.rotateX(-Math.PI / 2), KIND.Symbol, B.icon, [0, 2.262, 0]),
   ]);
 }
 
@@ -113,9 +157,7 @@ function gatehouse(): BufferGeometry {
 export function bunkerGeometry(): BufferGeometry {
   const parts = [
     base(),
-    part(plan(octagon(1.98), 0.26, 0.08), KIND.Plain, B.trim, [0, 1.8, 0]),
-    part(plan(octagon(1.78), 0.16), KIND.Paint, white, [0, 2.0, 0]),
-    part(new PlaneGeometry(2.5, 2.5).rotateX(-Math.PI / 2), KIND.Symbol, B.icon, [0, 2.18, 0]),
+    roof(),
     gatehouse(),
   ];
   for (let i = 0; i < 8; i++) {
@@ -130,14 +172,16 @@ export function bunkerGeometry(): BufferGeometry {
  * the point it turns on, which is (0, y, distance from the center) on the side that faces +z.
  */
 const PIECES = {
-  /** The foundation, with a deck and a lit edge that the walls of a finished bunker cover. */
+  /** The foundation: deck plates round a pit, a socket for every rib and a lit edge. The walls of a finished bunker cover them. */
   base: {
     pivot: [0, 0, 0],
     make: () => join([
       base(),
       part(plan(octagon(3.12), 0.03, 0.005), KIND.TeamLight, '#9a9a9a', [0, 0.15, 0]),
-      part(plan(octagon(3.04), 0.04, 0.005), KIND.Plain, B.shell, [0, 0.15, 0]),
-      part(plan(octagon(2.3), 0.04, 0.005), KIND.Plain, B.trim, [0, 0.16, 0]),
+      part(plan(octagon(3.04), 0.04, 0.005), KIND.Plain, B.trim, [0, 0.15, 0]),
+      part(plates([[3.0, 0.18], [2.96, 0.24], [2.3, 0.24], [2.26, 0.18]], 0.14), KIND.Plain, B.deck),
+      part(plates([[2.18, 0.18], [2.14, 0.24], [1.5, 0.24], [1.46, 0.18]], 0.14), KIND.Plain, B.shell),
+      ...Array.from({ length: 8 }, (_, i) => part(new BoxGeometry(0.5, 0.16, 0.62), KIND.Plain, B.pale, [0, 0.24, 2.92]).rotateY((i + 0.5) * STEP)),
     ]),
   },
   /** Lift machinery on the floor. A finished bunker hides it. */
@@ -146,22 +190,28 @@ const PIECES = {
     make: () => join([
       part(plan(octagon(1.3), 0.5, 0.06), KIND.Plain, B.shell, [0, 0.14, 0]),
       part(plan(octagon(0.95), 0.12, 0.03), KIND.TeamLight, white, [0, 0.6, 0]),
-      part(plan(octagon(0.72), 0.5, 0.06), KIND.Plain, B.trim, [0, 0.6, 0]),
+      part(plan(octagon(0.72), 0.5, 0.06), KIND.Plain, B.rib, [0, 0.6, 0]),
+      part(plan(octagon(0.4), 0.03, 0.005), KIND.Plain, B.trim, [0, 1.09, 0]),
     ]),
   },
   side: {
     pivot: [0, 0.1, 3.25],
     make: () => join([
       ...armor(), ...lamp(1),
-      part(wedge([[3.23, 0.1], [3.16, 0.54], [2.73, 1.12], [2.65, 1.12], [2.65, 0.98], [2.28, 0.98], [2.28, 0.1]]), KIND.Plain, B.trim),
+      part(wedge([[3.23, 0.1], [3.16, 0.54], [2.73, 1.12], [2.65, 1.12], [2.65, 0.98], [2.28, 0.98], [2.28, 0.1]]), KIND.Plain, B.rib),
       part(wedge([[2.29, 1.45], [2.31, 1.49], [1.89, 1.84], [1.89, 1.45]]), KIND.Plain, B.trim),
       part(wedge([[2.29, 0.9], [2.29, 1.5], [2.2, 1.5], [2.2, 0.9]]), KIND.Plain, B.trim),
+      // frame on the inside, which shows once the wall has fallen
+      ...[-0.62, 0, 0.62].map((x) => part(new BoxGeometry(0.13, 0.86, 0.14), KIND.Plain, B.trim, [x, 0.52, 2.24])),
+      part(new BoxGeometry(1.7, 0.13, 0.12), KIND.Plain, B.trim, [0, 0.5, 2.24]),
+      // plate seams, which the ribs' shadow swallows on a whole bunker
+      ...[-0.5, 0.5].map((x) => part(new BoxGeometry(0.05, 0.03, 0.76).rotateX(Math.atan2(0.59, 0.44)), KIND.Plain, B.trim, [x, 0.845, 2.96])),
     ]),
   },
   rib: { pivot: [0, 0.8, 2.8], make: rib },
   gate: { pivot: [0, 0.1, 2.6], make: () => join([...armor(), gatehouse()]) },
-  roofLeft: { pivot: [0, 1.8, 0], make: () => roofHalf(-1) },
-  roofRight: { pivot: [0, 1.8, 0], make: () => roofHalf(1) },
+  roofLeft: { pivot: [0, 1.8, 0], make: () => roof(-1) },
+  roofRight: { pivot: [0, 1.8, 0], make: () => roof(1) },
 } as const;
 
 /** The bunker as the damage and construction drawing sees it. */
