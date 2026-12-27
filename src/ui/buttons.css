@@ -13,15 +13,12 @@
 .cmd-grid { position: relative; display: grid; grid-template-columns: repeat(5, var(--cell)); }
 .cmd-grid > * { height: var(--cell); }
 /*
- * The empty places are one plate, the ground of the board and darker than every key, with a fine groove where one ends and
- * the next one begins. The keys and the steel around it stand higher and throw a shadow on it, from above and from the left.
+ * The empty places are one quiet plate without any lines, the ground of the board. A key that needs something else first is
+ * as flat as the plate, and one that can be pressed stands on it and throws a shadow, like the steel around the board.
  */
 .cmd-grid > i.vacant {
   --above: 1; --beside: 1;
-  background:
-    linear-gradient(rgb(0 0 0 / calc(0.5 * var(--above))), transparent 10px), linear-gradient(90deg, rgb(0 0 0 / calc(0.35 * var(--beside))), transparent 8px),
-    linear-gradient(rgb(0 0 0 / calc(0.4 * (1 - var(--above)))) var(--thin), rgb(255 255 255 / calc(0.04 * (1 - var(--above)))) 0 calc(2 * var(--thin)), transparent 0),
-    linear-gradient(90deg, rgb(0 0 0 / calc(0.4 * (1 - var(--beside)))) var(--thin), rgb(255 255 255 / calc(0.04 * (1 - var(--beside)))) 0 calc(2 * var(--thin)), transparent 0), #14181b;
+  background: linear-gradient(rgb(0 0 0 / calc(0.45 * var(--above))), transparent 9px), linear-gradient(90deg, rgb(0 0 0 / calc(0.3 * var(--beside))), transparent 7px), #1a1f23;
   box-shadow: 0 calc(-1 * var(--half) * var(--above)) var(--seam), calc(-1 * var(--half) * var(--beside)) 0 var(--seam);
 }
 .cmd-grid > i.vacant::before { content: none; }
@@ -34,7 +31,7 @@
 .cmd-extras > .cmd { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 0 6px 0 18px; }
 .cmd-extras > .cmd > kbd { top: calc(50% - 8px); }
 .cmd-extras > .cmd > :is(.cmd-face, .cmd-name, em) { position: relative; inset: auto; line-height: 1; }
-.cmd-extras > .cmd > .cmd-face { flex: none; width: 34px; height: calc(100% - 2 * var(--half)); mask: none; }
+.cmd-extras > .cmd > .cmd-face { flex: none; width: 34px; height: calc(100% - 2 * var(--half)); }
 .cmd-extras .sign { top: 50%; translate: 0 -50%; }
 
 /* a question between its two answers */
@@ -62,8 +59,6 @@
 .cmd-face .sign { inset: 0 0 auto; margin: 0 auto; translate: none; }
 /* a key that a tip asks for is a light tile, so the wide signs of the upgrades make room for it */
 .cmd[data-up]:has(> .next) .sign { left: 10px; }
-/* a picture reaches into the corner of the key, so it makes room for the letter there */
-.cmd-face:not(:has(.sign)) { mask: radial-gradient(circle at 10px 10px, transparent 8px, #000 19px); }
 /* and as small as it is here it needs more light than in the unit display */
 .cmd-face > canvas:not(.sign) { filter: brightness(1.2); }
 
