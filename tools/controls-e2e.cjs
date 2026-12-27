@@ -335,6 +335,7 @@ const PARTS = {
     const now = () => page.evaluate(() => {
       const g = window.game; const b = g.cam.visible(); const t = (n) => document.querySelector(`[data-tab="${n}"]`);
       return { sel: [...g.selection], structs: [...g.selStructs], x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, notice: document.getElementById('answer').textContent,
+        army: g.world.units.filter((u) => u.alive && u.owner === 0 && u.type !== 5).length,
         tabs: [6, 7, 8, 9, 10].map((n) => (t(n).classList.contains('hidden') ? '' : t(n).textContent.trim() + (t(n).classList.contains('on') ? '*' : ''))).join('|') };
     });
     const same = (x, y) => x.length === y.length && [...x].sort().join() === [...y].sort().join();
@@ -372,7 +373,7 @@ const PARTS = {
     await pick([]); await page.evaluate(() => window.game.cam.look(100, 100)); await pause();
     const low = await armyTab(); await page.mouse.click(...low); await page.waitForTimeout(150); await page.mouse.click(...low); await pause(); s = await now();
     const high = await armyTab();
-    check('with nothing selected the tabs stand lower. The first press makes them rise, and a second one there still counts for the same tab', high[1] < low[1] - 40 && near(s, 154, 153) && s.sel.length === big.length + small.length - 3, [low, high, s]);
+    check('with nothing selected the tabs stand lower. The first press makes them rise, and a second one there still counts for the same tab', high[1] < low[1] - 40 && near(s, 154, 153) && s.sel.length === s.army, [low, high, s]);
     const away = () => page.evaluate(() => window.game.cam.look(100, 100));
     const face = async () => { const r = await page.evaluate(() => { const r = document.querySelector('#sel-body .portrait').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); await page.mouse.click(...r); await page.waitForTimeout(70); return now(); };
     await pick(small); await away(); await press('Control+f'); s = await now(); check('Ctrl + F shows the selection', near(s, 64, 90) && same(s.sel, small), s);
