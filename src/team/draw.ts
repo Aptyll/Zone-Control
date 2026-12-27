@@ -15,6 +15,7 @@ export const SIGNAL_STYLE = {
   badge: 19, // half its width, with its line
   tip: 1.75, // from its middle to the tip that points at the spot, in half widths of its body
   tipSpread: 0.46, // half the angle that the tip takes of the badge
+  away: { from: 1.42, to: 1.96, half: 0.46 }, // the arrow beside a badge whose spot is out of sight, in half widths: how far from its middle, and how wide
   body: { top: '#262d34', bottom: '#0e1216' },
   edge: 0.15, // the line in the player's color, in half widths
   rim: 1.5, // the dark line around that one
@@ -59,23 +60,28 @@ export const overBunker = (half: number, zoom: number): number => over(half * S.
 export const signalHeight = (half: number, zoom: number): number => (overBunker(half, zoom) + ABOVE) * uiScale();
 
 /**
- * Signs on a 24 x 24 grid, drawn as lines unless `solid`. Attack is the rifle and defend the wall of the player's own orders
- * (ui/icons.ts) in one color. Never the crosshair or a shield: those are the Snipers and the Brutes, on every tile and bunker.
+ * Signs on a 24 x 24 grid, drawn as lines unless `solid`. Attack is the rifle of the player's own orders (ui/icons.ts) in one color,
+ * and defend the wall they hold a place with, but a castle's: with a helmet behind it, it was a padlock at this size. Never the
+ * crosshair or a shield: those are the Snipers and the Brutes, on every tile and bunker.
  */
 export const SIGNAL_ICONS: Record<SignalKind, { d: string; solid?: boolean }> = {
   look: { d: 'M12 4v9M12 19v.1' },
   attack: { d: 'M1.24 18.37L5.27 13.45 4.53 12.51 6.1 11.28 4.5 9.23 9.7 5.16 11.31 7.21 12.25 6.47 12.74 7.1 18.73 2.43 20.33 4.47 14.34 9.15 15.58 10.73 14.63 11.47 17.3 17 14.15 19.46 11.48 13.93 7.85 16.76 7.98 16.92 8.25 20.52 4.94 23.1z', solid: true },
-  defend: { d: 'M12 1.38L8.98 2.1 7.06 4.03 6.45 6.92 6.45 12.48 17.55 12.48 17.55 6.92 16.94 4.03 15.02 2.1zM8.6 7.9H15.4V10.5H8.6zM1 13.2H5V15.6H19V13.2H23V21.8H1z', solid: true },
+  defend: { d: 'M2 3.6H7V8.4H9.5V3.6H14.5V8.4H17V3.6H22V12.4H2zM2 13.9H11.25V20.4H2zM12.75 13.9H22V20.4H12.75z', solid: true },
   going: { d: 'M3.5 12h15M12.5 5.5L19 12l-6.5 6.5' },
   retreat: { d: 'M18.5 19v-6.5a5.5 5.5 0 0 0-11 0V18M3.5 14l4 4.5 4-4.5' },
 };
 
 const paths: Partial<Record<SignalKind, Path2D>> = {};
 
-/**
- * The outline of a badge: a bunker roof, and a tip in this direction if it points somewhere. The roof turns with it, so the
- * tip always grows out of the middle of a side and the pin has the same shape wherever it points.
- */
+/** Draws `d` with its middle at x and y, turned so that what points down in it points this way. */
+function turned(d: Path2D, x: number, y: number, way: number): Path2D {
+  const placed = new Path2D();
+  placed.addPath(d, new DOMMatrix().translate(x, y).rotate((way * 180) / Math.PI - 90));
+  return placed;
+}
+
+/** The outline of a badge: a bunker roof. Above its spot or below it, it runs out into a `tip` that points there. */
 function plate(x: number, y: number, r: number, tip?: number): Path2D {
   const c = r * 0.41;
   const p = new Path2D();
@@ -88,18 +94,26 @@ function plate(x: number, y: number, r: number, tip?: number): Path2D {
     p.lineTo(-w, h);
     p.closePath();
   }
-  const placed = new Path2D();
-  placed.addPath(p, new DOMMatrix().translate(x, y).rotate(tip === undefined ? 0 : (tip * 180) / Math.PI - 90));
-  return placed;
+  return turned(p, x, y, tip ?? Math.PI / 2);
 }
 
-/** The sign of what is asked for, on a badge of this size. */
-function drawSign(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, kind: SignalKind, ink: string): void {
+/** The arrow beside a badge that waits at the edge of the screen. */
+function arrow(x: number, y: number, r: number, way: number): Path2D {
+  const { from, to, half } = S.away;
+  const p = new Path2D();
+  for (const [dx, dy] of [[half, from], [0, to], [-half, from]]) p.lineTo(dx * r, dy * r);
+  p.closePath();
+  return turned(p, x, y, way);
+}
+
+/** The sign of what is asked for, on a badge of this size. Somebody on their way goes where the badge points. */
+function drawSign(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, kind: SignalKind, ink: string, way = 0): void {
   const { d, solid } = SIGNAL_ICONS[kind];
   const path = (paths[kind] ??= new Path2D(d));
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(r / 16, r / 16);
+  if (kind === 'going') ctx.rotate(way);
   ctx.translate(-12, -12);
   ctx.fillStyle = ctx.strokeStyle = ink;
   ctx.lineWidth = kind === 'look' ? 4.4 : 2.7;
@@ -109,22 +123,33 @@ function drawSign(ctx: CanvasRenderingContext2D, x: number, y: number, r: number
   ctx.restore();
 }
 
-/** A badge of this size, with its line in this `color`. `tip` is the direction it points in, `px` one HUD pixel. */
-function drawBadge(ctx: CanvasRenderingContext2D, x: number, y: number, kind: SignalKind, color: string, tip?: number, size = S.badge, edge = S.edge, px = 1): void {
+/**
+ * A badge of this size, with its line in this `color`. `way` is the direction it points in, `px` one HUD pixel. When its spot is
+ * `away`, it keeps its upright shape and an arrow beside it points there. With a tip in any direction it looked like a pebble.
+ */
+function drawBadge(ctx: CanvasRenderingContext2D, x: number, y: number, kind: SignalKind, color: string, { way, away = false, size = S.badge, edge = S.edge, px = 1 }: { way?: number; away?: boolean; size?: number; edge?: number; px?: number } = {}): void {
   const r = size * (1 - edge);
-  const all = plate(x, y, r, tip);
+  const all = plate(x, y, r, away ? undefined : way);
   ctx.lineJoin = 'miter';
   for (const [line, paint] of [[size - r + S.rim * px, S.outline], [size - r, color]] as const) {
     ctx.lineWidth = 2 * line; // half of it goes under the body
     ctx.strokeStyle = paint;
     ctx.stroke(all);
   }
+  if (away) {
+    const there = arrow(x, y, r, way!);
+    ctx.lineWidth = 2 * S.rim * px;
+    ctx.strokeStyle = S.outline;
+    ctx.stroke(there);
+    ctx.fillStyle = color;
+    ctx.fill(there);
+  }
   const light = ctx.createLinearGradient(x, y - r, x, y + r);
   light.addColorStop(0, S.body.top);
   light.addColorStop(1, S.body.bottom);
   ctx.fillStyle = light;
   ctx.fill(all);
-  drawSign(ctx, x, y, r, kind, S.pale);
+  drawSign(ctx, x, y, r, kind, S.pale, way);
 }
 
 type Words = Array<[text: string, color: string]>;
@@ -205,7 +230,7 @@ export function pointer(ctx: CanvasRenderingContext2D, x: number, y: number, tip
   const from = x + side * S.badge * S.plate.from;
   const line: Words = [[name ?? '', S.pale]];
   if (name) drawPlate(ctx, x, from + side * (widest(ctx, [line]) + S.plate.end), y, S.line + 2 * S.plate.over, S.plate.tuck);
-  drawBadge(ctx, x, y, 'look', color, tip);
+  drawBadge(ctx, x, y, 'look', color, { way: tip, away: true });
   if (name) words(ctx, from, y, side, line);
 }
 
@@ -326,7 +351,7 @@ export function drawSignals(ctx: CanvasRenderingContext2D, game: Game): void {
     ctx.globalAlpha = seen * told;
     if (told) drawPlate(ctx, x, block.end, y + by, tall, S.plate.tuck);
     ctx.globalAlpha = seen;
-    drawBadge(ctx, x, y, mark.kind, TEAM[mark.from], tip);
+    drawBadge(ctx, x, y, mark.kind, TEAM[mark.from], { way: tip, away: !!mark.edge });
     ctx.globalAlpha = seen * told;
     if (told) lines.forEach((l, i) => words(ctx, block.from, y + by + (i - (lines.length - 1) / 2) * S.line, block.way, l));
   }
@@ -374,7 +399,7 @@ export function drawSignalsOnMinimap(ctx: CanvasRenderingContext2D, d: number, k
     const far = (reach(badge, edge) + (m.on ? roof : 0)) * d;
     const by = y - far < half ? y + far : y - far;
     const bx = Math.max(half, Math.min(ctx.canvas.width - half, x));
-    drawBadge(ctx, bx, by, m.kind, TEAM[m.from], Math.atan2(y - by, x - bx), badge * d, edge, d);
+    drawBadge(ctx, bx, by, m.kind, TEAM[m.from], { way: Math.atan2(y - by, x - bx), size: badge * d, edge, px: d });
   }
   ctx.globalAlpha = 1;
 }
