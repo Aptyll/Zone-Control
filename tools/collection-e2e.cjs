@@ -158,15 +158,16 @@ const { chromium } = require('playwright');
       check('behind the soldiers, too', /Desert Dusk/.test(await text('.coll-name')) && (await shows('dunes')), await around());
       await shot('backgrounds-kept');
       await page.click('nav [data-page="home"]');
-      /** Whether the arena has the light of a match, and not that of the place it stands in. */
+      /** Whether the arena has the light of a match, and not that of the place it stands in, and whether the player colors are the strong ones. */
       const matchLight = () => page.evaluate(() => {
         const { around, light, scene } = window.game.view;
         return !around || (light.sun.color.equals(around.home.lamp) && scene.environment === around.home.around);
       });
-      check('its light falls on the soldiers', RENDERER === '2d' || !(await matchLight()));
+      const calmPaint = () => page.evaluate(() => window.game.view.calmness ?? 0);
+      check('its light falls on the soldiers, and their paint is calm', RENDERER === '2d' || (!(await matchLight()) && (await calmPaint()) === 1), await calmPaint());
       await play();
       const seen = await page.evaluate(() => [...(window.game.view.around?.built.values() ?? [])].some((b) => b.kit.room.visible || b.kit.ground.visible));
-      check('a match shows none of it, and has its own light', !seen && (await matchLight()));
+      check('a match shows none of it, and has its own light and strong player colors', !seen && (await matchLight()) && (await calmPaint()) === 0, await calmPaint());
     },
 
     async legend() {

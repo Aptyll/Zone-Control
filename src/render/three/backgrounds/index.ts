@@ -14,6 +14,9 @@ import { sea } from './sea';
 import { AURORA, BACKGROUNDS, DUNES, FOREST, ORBIT, PLACE, RIG, SEA, STORM, TILES, type BackgroundName } from './style';
 import { tiles } from './tiles';
 
+/** The front light stays where it is while the camera moves. One that starts from another side gets a light of its own: this is the cosine of the least angle in between. */
+const SAME_SIDE = 0.98;
+
 /** Puts a background together. Returns what has to be done before each picture, if anything. */
 type Build = (kit: Kit) => ((eye: Vector3, time: number) => void) | void;
 
@@ -55,8 +58,10 @@ export class Backgrounds {
   private readonly dark: Color;
   /** The light of a match: the lamp, and what comes from all around. */
   private readonly home: { lamp: Color; around: Texture | null };
-  /** The same in the place that was shown last. */
-  private away: { of: Built; lamp: Color; around: Texture; dispose(): void } | null = null;
+  /** The same in the place that was shown last, for a camera on this `side`. */
+  private away: { of: Built; side: Vector3; lamp: Color; around: Texture; dispose(): void } | null = null;
+  /** The side from which the camera looks at the board. */
+  private readonly side = new Vector3(0, 0, 1);
 
   /** `horizon` is the color that the far end of the board sinks into, and `sun` the lamp over the board. */
   constructor(private readonly gl: WebGLRenderer, private readonly scene: Scene, private readonly camera: Camera, private readonly horizon: Color, private readonly sun: DirectionalLight) {
@@ -107,6 +112,7 @@ export class Backgrounds {
     const { kit, radius } = this.now!;
     const [dx, dz] = [shot.at[0] - shot.eye[0], shot.at[2] - shot.eye[2]];
     const front = kit.uniforms.uFront.value.set(dx, dz).normalize();
+    this.side.set(-front.x, 0, -front.y);
     // the walls are not infinitely far away: where does the look meet them?
     const meets = front.clone();
     if (radius < Infinity) {
@@ -120,11 +126,14 @@ export class Backgrounds {
 
   /** The light of a place. Making it takes a moment, so the last one is kept for the way back from a match. */
   private lightOf(place: Built): { lamp: Color; around: Texture } {
-    if (this.away?.of !== place) {
+    if (this.away?.of !== place || this.away.side.dot(this.side) < SAME_SIDE) {
       this.away?.dispose();
       const [lamp, air] = [place.light.lamp, place.light.air].map(([color, power]) => new Color(color).multiplyScalar(power));
-      const { map, dispose } = studioLight(this.gl, lamp, air);
-      this.away = { of: place, lamp: lamp.multiply(this.home.lamp), around: map, dispose };
+      const { color, power, hint } = PLACE.front;
+      const front = new Color(1, 1, 1).lerp(air, hint).multiply(new Color(color)).multiplyScalar(power);
+      const side = this.side.clone();
+      const { map, dispose } = studioLight(this.gl, { lamp, air, front, side });
+      this.away = { of: place, side, lamp: lamp.multiply(this.home.lamp), around: map, dispose };
     }
     return this.away;
   }
