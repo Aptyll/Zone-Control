@@ -7,6 +7,7 @@ import { kbd } from '../settings/keys';
 import type { Structure, Unit } from '../sim/entities';
 import { bayAt, ringAt } from '../sim/map';
 import { called } from './doing';
+import { escapeHtml } from './format';
 import { markRead, timesRead } from './learned';
 import { cardHead } from './parts';
 import { sumUp } from './strength';
@@ -27,8 +28,10 @@ interface Area { left: number; right: number; top: number; bottom: number }
 const around = (x: number, y: number, half: number, rise = 0): Area => ({ left: x - half, right: x + half, top: y - half - rise, bottom: y + half });
 
 /** The name of something, and whose it is in their color. */
-const head = (g: Game, thing: Unit | Structure, name: string): string =>
-  `${cardHead(`${thing.elite ? 'Elite ' : ''}${name}`)}<div class="tip-side" style="color:${TEAM_INK[thing.owner]}">${g.sideOf(thing.owner)}</div>`;
+const head = (g: Game, thing: Unit | Structure, name: string): string => {
+  const whose = g.mine(thing.owner) && !g.replay ? 'Yours' : [g.playerName(thing.owner), g.sideOf(thing.owner)].filter(Boolean).join(', ');
+  return `${cardHead(`${thing.elite ? 'Elite ' : ''}${name}`)}<div class="tip-side" style="color:${TEAM_INK[thing.owner]}">${escapeHtml(whose)}</div>`;
+};
 
 /** What the player is pointing at, or null for plain ground. */
 export function describeAt(g: Game, x: number, y: number): Card | null {

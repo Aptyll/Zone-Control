@@ -139,4 +139,5 @@
 .whose { align-self: flex-start; display: flex; pointer-events: auto; }
 .whose > .words { height: var(--ledge); gap: 6px; padding: 0 14px 0 11px; color: #aeb8c2; font-size: var(--small); }
 .whose > .on { color: #fff; }
+.whose span { max-width: calc(2 * var(--cell)); margin: -4px 0; padding: 4px 0; overflow: hidden; text-overflow: ellipsis; }
 .whose i { width: 10px; height: 10px; background: var(--you); clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }

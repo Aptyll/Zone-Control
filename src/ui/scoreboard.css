@@ -7,7 +7,8 @@
 }
 .sb-toggle .icon { width: 12px; height: 12px; }
 
-.sb-list { display: grid; gap: 6px; }
+/* no wider than its place: a long name would push every score out of the window */
+.sb-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .sb-row { display: flex; justify-content: space-between; gap: 10px; color: var(--c); text-shadow: var(--legible); }
 /* a long name is cut, but not the shadow around it */
 .sb-row span { margin: -8px -9px; padding: 8px 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

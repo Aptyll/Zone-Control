@@ -476,6 +476,39 @@ const PARTS = {
     check('the line is gone once the player commands both armies', s.shown.trim() === 'mate', s);
   },
 
+  /** People have names of up to 16 letters. None may push anything out of its place. */
+  async names({ page }) {
+    /** How many of these can be seen, and which of them reach out of `box`, or of the window. */
+    const within = (what, box) => page.evaluate(([what, box]) => {
+      const { left, right } = box ? document.querySelector(box).getBoundingClientRect() : { left: 0, right: window.innerWidth };
+      const seen = [...document.querySelectorAll(what)].filter((e) => e.textContent && e.getClientRects().length);
+      return { seen: seen.length, out: seen.filter((e) => { const r = e.getBoundingClientRect(); return r.left < left - 1 || r.right > right + 1; }).map((e) => e.textContent) };
+    }, [what, box]);
+    const fits = (name, s, least) => check(name, s.seen >= least && !s.out.length, s);
+    await page.evaluate(() => {
+      const g = window.game, w = g.world;
+      g.hud.playerName = () => 'M'.repeat(16);
+      for (const k of ['sharePartner', 'tradePartner']) Object.defineProperty(g, k, { get: () => 1 });
+      for (let i = 0; i < 14; i++) w.spawnUnit(1, 0, 100 + (i % 5) * 2, 100 + Math.floor(i / 5) * 2).hold = true;
+      for (let i = 0; i < 14; i++) Object.assign(w.spawnUnit(4, 0, 100 + (i % 5) * 2, 88 + Math.floor(i / 5) * 2), { hold: true, hp: 4000 });
+      g.looked = w.structures.find((s) => s.alive && s.owner === 1 && s.type === 0);
+      g.hud.onSelectionChange();
+    });
+    await page.waitForTimeout(1200);
+    fits('every score stays in the window', await within('#scoreboard b'), 12);
+    fits('the unit display still says whose a bunker is', await within('#selpanel .owner i', '#selpanel .sel-who'), 1);
+    await page.hover('.mate'); await page.waitForTimeout(400);
+    fits('the card of both partners has all its numbers', await within('#tooltip td', '#tooltip'), 12);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    if (!(await page.locator('.match-rows').count())) await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    fits('the menu keeps its frame', await within('.match-card .slab', '.match-card'), 8);
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => { const w = window.game.world; for (const s of w.structures) if (s.alive && s.type === 0 && !w.allied(s.owner, 0)) w.destroyStruct(s, 0); });
+    await page.waitForSelector('.end-teams', { timeout: 30000 }); await page.waitForTimeout(400);
+    fits('the results have all scores', await within('.end-teams td', ':has(> .end-teams)'), 20);
+  },
+
   /** The player's bunkers are gone, and the partner fights on. */
   async fallen({ page, press, st, click }) {
     const fall = (player) => page.evaluate((p) => { const w = window.game.world; for (const x of w.structures) if (x.alive && x.owner === p && x.type === 0) w.damageStruct(x, 1e6, 4); }, player);

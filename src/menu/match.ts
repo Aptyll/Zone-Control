@@ -187,7 +187,7 @@ export class MatchMenu {
       return `${head('Replay', MODE_TEXT[world.mode][0] + time)}${main('Keep watching')}
         <div class="match-rows">${row('settings', 'settings', 'Settings')}${row('leave', 'leave', 'Leave the replay')}</div>${quick}`;
     }
-    const partner = (id: number) => escapeHtml(game.playerName(id));
+    const partner = (id: number) => escapeHtml(game.shortName(id));
     const lesson = tutorialRuns(game);
     const now = lesson ? 'Tutorial' : `${MODE_TEXT[world.mode][0]}${online ? '' : `, ${LEVEL_TEXT[game.options.difficulty][0]}`}`;
     return `${head(online ? 'Menu' : 'Paused', (online ? 'The match keeps running' : now) + time)}${main(online ? 'Back to the match' : 'Resume')}
