@@ -139,6 +139,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-27: An enemy's nuke is told in large letters, with the name of its owner in their color and how many soldiers it cost the player, and it is red only when it hit the player's side. All messages show players in their colors now. From a fresh critic (played by Claude), who found the alarm weaker than the order keys.
 - 2026-12-27: On usual laptops (1366x768, 1536x864) the orders have the large keys that only big screens had, so their letters are a seventh larger and the board ends as high as the clock. Small words shrink less there, too. A fresh critic had measured prices seven pixels high (played by Claude).
 - 2026-12-27: Tips that do not help in a battle wait for its end, and the line below a heading about stronger soldiers says why the heading helps: "Tiles there make Brutes: 10 match 13 Troopers." From a fresh critic (played by Claude).
 - 2026-12-27: The partner's line at the top left is silent while a signal or an answer of theirs stands on the board, so one event has one voice. The rifle in signals has a longer barrel, because it was a blob at its size, and "Pull back" goes together with its words. From a fresh critic (played by Claude).

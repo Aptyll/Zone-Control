@@ -6,6 +6,7 @@ import { ALT } from '../settings/keys';
 import { TEAM_INK as TEAM } from '../render/palette';
 import type { SignalKind } from '../sim/entities';
 import type { World } from '../sim/world';
+import { named } from '../ui/format';
 import { MENU, aboutPlayer } from '../ui/news';
 import { cardHead, quoted, text } from '../ui/parts';
 import { PartnerLine } from './line';
@@ -76,7 +77,7 @@ export class TeamHud {
     const { world: w } = g;
     const fights = () => w.time < TRADE.opensAt + NEWS_WAITS && [...w.units, ...w.structures].some((x) => x.alive && g.mine(x.owner) && underFire(x, w.tick));
     const trading = w.time >= TRADE.opensAt && (!!this.trading || !fights());
-    if (trading && this.trading === false && g.tradePartner >= 0) g.hud?.notice(`You can send minerals to ${g.playerName(g.tradePartner)} now`, 'info', { face: aboutPlayer(g, g.tradePartner), press: MENU });
+    if (trading && this.trading === false && g.tradePartner >= 0) g.hud?.notice(`You can send minerals to ${named(g.tradePartner)} now`, 'info', { face: aboutPlayer(g, g.tradePartner), press: MENU });
     this.trading = trading;
     // without anything left to command, the tabs, the resources and the orders go away, and the panel has these buttons
     this.parent.classList.toggle('watching', g.fallen && !g.scenario && !g.replay);

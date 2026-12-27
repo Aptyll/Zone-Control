@@ -8,6 +8,7 @@ import { MATCH_SERVER, OnlineSession, inviteLink, invitedTo, version, type Onlin
 import { nickname, playerName, rename, typedName } from '../profile/profile';
 import { ChatBox } from './chat';
 import type { Hud } from './hud';
+import { named } from './format';
 import { aboutPlayer } from './news';
 import { cutCorners } from './parts';
 import { QuickPlay } from './quick';
@@ -420,11 +421,11 @@ export class Lobby {
         const face = aboutPlayer(this.game, i);
         // my own partner: the game itself says so
         if (by !== this.commanders[i] && !now[i] && !this.covered![i] && players[i].team !== players[m.seat].team) {
-          return this.hud.notice(by === i ? `${this.nameOf(m, i)} is back` : `${this.nameOf(m, i)} left. ${this.nameOf(m, by)} commands both armies`, 'info', { face });
+          return this.hud.notice(by === i ? `${named(i)} is back` : `${named(i)} left. ${named(by)} commands both armies`, 'info', { face });
         }
         if (now[i] === this.covered![i]) return;
-        if (this.people[i] === null) return this.hud.notice(`${this.nameOf(m, i)} joined and takes over from the AI`, 'good', { face });
-        this.hud.notice(now[i] ? `${this.nameOf(m, i)} dropped out. AI is covering` : `${this.nameOf(m, i)} is back`, now[i] ? 'warn' : 'good', { face });
+        if (this.people[i] === null) return this.hud.notice(`${named(i)} joined and takes over from the AI`, 'good', { face });
+        this.hud.notice(now[i] ? `${named(i)} dropped out. AI is covering` : `${named(i)} is back`, now[i] ? 'warn' : 'good', { face });
       });
     }
     this.covered = now;

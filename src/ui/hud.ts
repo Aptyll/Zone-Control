@@ -18,7 +18,7 @@ import { findMatch } from '../profile/matches';
 import { tutorialDone } from '../tutorial';
 import { OrderButtons } from './buttons';
 import { CommandCard, type Cell } from './card';
-import { fmtTime, number } from './format';
+import { fmtTime, named, number } from './format';
 import { HoverCard } from './hover';
 import { RESOURCE_ICONS, STEEL, UNIT_ICONS, icon, type IconName, type SteelName } from './icons';
 import { preloadPortraits } from './portraits';
@@ -161,7 +161,7 @@ export class Hud {
       this.el[id] = document.getElementById(id)!;
     }
     this.purse = new Counter(this.el.minerals);
-    this.news = new News(this.el.notices, this.el.answer, (at) => this.g.inView(at.x, at.y));
+    this.news = new News(this.el.notices, this.el.answer, (at) => this.g.inView(at.x, at.y), (i) => this.playerName(i));
     this.bought = new Bought(document.getElementById('bought')!, () => this.lookAtSteel());
     this.prompt = new OrderPrompt(this.el.modebar);
     this.tooltip = new Tooltip(document.getElementById('tooltip')!);
@@ -386,7 +386,7 @@ export class Hud {
     this.purse.set(this.g.world.players[this.g.focus].minerals, true);
     this.onSelectionChange();
     const partners = this.g.world.partners(this.g.human);
-    if (partners.length && !tipsSetting.value && !this.g.replay) this.notice(`${partners.map((p) => this.playerName(p.id)).join(' and ')} fights beside you. You see what your partner sees`, 'good', { face: aboutPlayer(this.g, partners[0].id) });
+    if (partners.length && !tipsSetting.value && !this.g.replay) this.notice(`${partners.map((p) => named(p.id)).join(' and ')} fights beside you. You see what your partner sees`, 'good', { face: aboutPlayer(this.g, partners[0].id) });
   }
 
   /** Enter presses the one big button of the menu or the results, unless Tab has picked another one. */

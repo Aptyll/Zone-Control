@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { headline, inTwo, number } from '../src/ui/format';
+import { headline, inTwo, named, number, withNames } from '../src/ui/format';
 import { MILESTONES } from '../src/profile/milestones';
 import { Counter } from '../src/ui/parts';
 
@@ -27,11 +27,13 @@ describe('a message', () => {
     expect(headline('Your bunker is under attack')).toEqual(['Your bunker is under attack', '']);
   });
 
-  it('is not cut in the middle of a name', () => {
-    expect(headline('Dr. No is out')).toEqual(['Dr. No is out', '']);
-    expect(headline('Dr. No: I need more soldiers first.')).toEqual(['Dr. No:', 'I need more soldiers first.']);
-    expect(headline('Big A. is out')).toEqual(['Big A. is out', '']);
-    expect(headline('Big A. left. Fern commands both armies')).toEqual(['Big A. left.', 'Fern commands both armies']);
+  it('shows players by name, in their color, whatever letters that has', () => {
+    const show = (text: string) => headline(text).map((part) => withNames(part, (id) => ['Aqua', 'Dr. <No>'][id], ['blue', 'red']));
+    const no = '<i style="color: red">Dr. &#60;No&#62;</i>';
+    expect(show(`${named(1)} is out`)).toEqual([`${no} is out`, '']);
+    expect(show(`${named(1)}: I need more soldiers first`)).toEqual([`${no}:`, 'I need more soldiers first']);
+    expect(show(`${named(1)} left. ${named(0)} commands both armies`)).toEqual([`${no} left.`, '<i style="color: blue">Aqua</i> commands both armies']);
+    expect(show(`${named(1)} used a nuke! You lost 14 soldiers`)).toEqual([`${no} used a nuke!`, 'You lost 14 soldiers']);
   });
 });
 
