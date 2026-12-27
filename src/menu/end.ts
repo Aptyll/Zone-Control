@@ -7,14 +7,15 @@ import { mainSoldier } from '../profile/stats';
 import { TEAM, TEAM_INK } from '../render/palette';
 import type { PlayerStats, Unit } from '../sim/entities';
 import { withKeys } from '../settings/keys';
-import { screenShake } from '../settings/list';
-import { matchLesson } from '../ui/coach';
+import { screenShake, tips } from '../settings/list';
+import { matchLesson, nextThing } from '../ui/coach';
 import { escapeHtml, fmtTime, number } from '../ui/format';
 import { LEVEL_TEXT, MODE_TEXT, play } from './home';
 import { mountParts } from './pages';
 import { version } from '../net/session';
 import { icon } from '../ui/icons';
 import { Living } from '../ui/living';
+import { drawFace } from '../ui/news';
 import { preloadLarge } from '../ui/portraits';
 import { Steel } from '../ui/steel';
 import { standings } from './standings';
@@ -334,6 +335,7 @@ export class EndScreen {
     const level = game.options.difficulty;
     const harder = won && !online ? HARDER[level] : undefined;
     const lesson = matchLesson(w, me, won, !online && level === 'easy', (i) => escapeHtml(game.playerName(i)));
+    const next = tips.value ? nextThing(w, me, won) : null;
     const own: Array<[label: string, value: number, about: string]> = [
       ['kills', stats.kills, 'Enemy soldiers that you killed'], ['destroyed', stats.structuresDestroyed, 'Enemy buildings that you destroyed. Your soldiers have a stroke on their armor for each'],
       ['lost', stats.losses, 'Soldiers that you lost'], ['minerals', stats.mineralsEarned, 'Minerals that you earned'],
@@ -346,6 +348,7 @@ export class EndScreen {
       heroes: this.heroes(),
       left: `<div class="end-own">${own.map(([label, value, about]) => `<div data-tip="${about}"><b data-to="${value}" data-largest="${largest}">0</b>${label}</div>`).join('')}</div>
         ${won ? '' : `<p class="lesson"><span>${lesson.reason}</span><b>Next time:</b> ${withKeys(lesson.advice)}</p>`}
+        ${next ? `<div class="end-next"><p class="lesson"><b>Next time:</b> ${withKeys(next.text())}</p></div>` : ''}
         <div class="end-parts"></div>`,
       below: '<div class="end-honors"></div>',
       right: this.teams(`${MODE_TEXT[w.mode][0]}${online ? ' online' : `, ${LEVEL_TEXT[level][0]}`}`),
@@ -360,6 +363,7 @@ export class EndScreen {
       mount: (el) => {
         const faces = () => el.querySelectorAll<HTMLElement>('[data-face]').forEach((e) => e.replaceChildren(playerFace(game, Number(e.dataset.face), FACE)));
         faces();
+        if (next) el.querySelector('.end-next')!.prepend(drawFace(hud.about(next.about), 'next'));
         const place = { game, menu: hud.menu, over, won };
         const stops = [mountParts('end', el.querySelector('.end-parts')!, place), mountParts('honors', el.querySelector('.end-honors')!, place), onCollectionChange(faces)];
         const stop = () => stops.forEach((f) => f());

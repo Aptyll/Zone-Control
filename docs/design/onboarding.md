@@ -106,6 +106,8 @@ It uses only what the player's side could see, so it never leaks what the fog hi
 
 **Results after a defeat:** who took your last bunker and when, then one tip for next time that fits what happened in the match (`matchLesson`).
 
+**Results after a win** (since 2026-12-27) name one thing to try next, with its picture: soldier upgrades, a second bunker, the nuke, an elite bunker, a Howitzer, in this order (`nextThing` in `src/ui/coach.ts`). Easy can be won without ever seeing the last two: a test player (played by Claude) won and did not know what they are for. The tip in a match about elite bunkers waits until there are 1500 minerals, and that player had always spent them on upgrades before. A tip that tells a beginner to save so much might cost them the match, and after it there is time to read. What somebody did in any match, won or lost, is never named, each thing is named after three wins at most (`TIPS.reads`), and nothing with the tips turned off. Then the chart of the armies has its place back.
+
 Rules for tips:
 
 - At most one on screen. An urgent one takes the place of a calmer one, which can come back. So does bad news: when a nuke hits, advice about upgrades makes way until it has been told.

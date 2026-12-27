@@ -1,8 +1,9 @@
-import { AI_TURRET, COACH, SIM_HZ, ST, STRENGTH, STRUCT_ORDERS, STRUCT_STATS, UNIT_STATS, UT, type StructType, type UnitType } from '../config';
+import { AI_TURRET, COACH, SIM_HZ, ST, STRENGTH, STRUCT_ORDERS, STRUCT_STATS, TIPS, UNIT_STATS, UT, type StructType, type UnitType } from '../config';
 import { ALT, buildKey } from '../settings/keys';
 import { Order, type SimEvent, type Structure, type Unit } from '../sim/entities';
 import type { World } from '../sim/world';
 import { fmtTime, number, shortName } from './format';
+import { markRead, timesRead } from './learned';
 import { worth, type Soldier } from './strength';
 import type { Subject } from './tips';
 
@@ -407,6 +408,55 @@ export class FightWatch {
   }
 }
 
+/** Something that a player finds out about the game in their first matches. */
+interface Discovery {
+  id: string;
+  about: Subject;
+  done(w: World, me: number): boolean;
+  /** It follows after "Next time:". */
+  text(): string;
+}
+
+/** What wins matches. After a defeat the first one that was missing is the advice. */
+const BASICS: readonly Discovery[] = [
+  {
+    id: 'upgrades', about: { sign: 'weapons' }, done: (w, me) => levels(w, me) >= COACH.fewUpgrades,
+    text: () => 'buy soldier upgrades early. Press {upgrades} and start with Damage and Armor: the first levels are cheap.',
+  },
+  {
+    id: 'bunker', about: { show: 'bunker' }, done: (w, me) => w.players[me].stats.bunkersBuilt > 1, // the first one counts as built
+    text: () => `build a second bunker. Save ${number(STRUCT_STATS[ST.Bunker].cost)} minerals, then press {builder} {build0}: more bunkers, more soldiers.`,
+  },
+];
+/** The rest is for later: Easy can be won without ever seeing it. */
+const DISCOVERIES: readonly Discovery[] = [
+  ...BASICS,
+  {
+    id: 'nuke', about: { show: 'nuke' }, done: (w, me) => w.players[me].stats.nukes > 0,
+    text: () => 'launch your nuke. Everyone starts with one. Press {builder} {nuke} and click a crowd that stands still.',
+  },
+  {
+    id: 'elite', about: { show: 'elite' }, done: (w, me) => w.structures.some((s) => s.owner === me && s.elite),
+    text: () => `make a bunker elite. Save ${number(STRUCT_ORDERS.elite.cost)} minerals, then press {bunkers} {elite}: its soldiers are much stronger.`,
+  },
+  {
+    id: 'howitzer', about: { show: 'howitzer' }, done: (w, me) => w.players[me].stats.made[UT.Howitzer] > 0,
+    text: () => `build a Howitzer: {builder} {${buildKey(ST.GunSite)}}. It wrecks bunkers from far away, but needs an elite bunker first.`,
+  },
+];
+
+/**
+ * For the end screen after a win: the first thing that this player has not done in any match, until they did it or have read about
+ * it a few times. What they did in this match counts from now on, whoever won.
+ */
+export function nextThing(w: World, me: number, won: boolean): Discovery | null {
+  const known = (d: Discovery) => timesRead(`next.${d.id}`) >= TIPS.reads;
+  for (const d of DISCOVERIES) if (!known(d) && d.done(w, me)) markRead(`next.${d.id}`, TIPS.reads);
+  const next = won ? DISCOVERIES.find((d) => !known(d)) : undefined;
+  if (next) markRead(`next.${next.id}`);
+  return next ?? null;
+}
+
 /** For the end screen: what decided the match for this player, and one thing to try next time. */
 export function matchLesson(w: World, me: number, won: boolean, easy: boolean, name: (player: number) => string): { reason: string; advice: string } {
   const p = w.players[me];
@@ -417,10 +467,9 @@ export function matchLesson(w: World, me: number, won: boolean, easy: boolean, n
   }
   const last = w.structures.filter((b) => b.owner === me && b.type === ST.Bunker && b.lastKiller >= 0).pop();
   const reason = p.eliminatedTick >= 0 && last ? `${name(last.lastKiller)} destroyed your last bunker at ${fmtTime(p.eliminatedTick * w.time / Math.max(1, w.tick))}.` : '';
-  const bought = levels(w, me);
-  let advice = 'attack a team while it is busy fighting someone else.';
-  if (bought < COACH.fewUpgrades) advice = 'buy soldier upgrades early. Press {upgrades} and start with Damage and Armor: the first levels are cheap.';
-  else if (s.bunkersBuilt <= 1) advice = `build a second bunker. Save ${number(STRUCT_STATS[ST.Bunker].cost)} minerals, then press {builder} {build0}: more bunkers, more soldiers.`;
-  else if (s.losses > s.kills * 2) advice = `gather everyone first, and attack with {attack} so they shoot on the way. You lost ${s.losses} soldiers for ${s.kills} kills.`;
+  const missed = BASICS.find((b) => !b.done(w, me));
+  const advice = missed ? missed.text()
+    : s.losses > s.kills * 2 ? `gather everyone first, and attack with {attack} so they shoot on the way. You lost ${s.losses} soldiers for ${s.kills} kills.`
+    : 'attack a team while it is busy fighting someone else.';
   return { reason, advice };
 }

@@ -3,7 +3,7 @@ import { CONTROLS, GARRISON, MODES, NUKE, SIM_HZ, ST, STRUCT_STATS, TIPS, TRADE,
 import { Order, type Unit } from '../src/sim/entities';
 import { World } from '../src/sim/world';
 import { withKeys } from '../src/settings/keys';
-import { matchLesson, type Goal } from '../src/ui/coach';
+import { matchLesson, nextThing, type Goal } from '../src/ui/coach';
 import { forgetRead } from '../src/ui/learned';
 import { nextKey, TIP_LIST, TipEngine, type TipDef } from '../src/ui/tips';
 
@@ -661,5 +661,43 @@ describe('the lesson on the end screen', () => {
     all.push(letters());
     expect(new Set(all).size).toBe(4);
     expect(Math.max(...all)).toBeLessThanOrEqual(105);
+  });
+});
+
+describe('one thing to try next, on the end screen after a win', () => {
+  beforeEach(forgetRead);
+  const did: Array<[thing: string, act: (w: World) => void]> = [
+    ['upgrades', (w) => { for (const u of UPGRADES.slice(0, 5)) w.players[0].upgrades[u.id] = 1; }],
+    ['bunker', (w) => { w.players[0].stats.bunkersBuilt = 2; }],
+    ['nuke', (w) => { w.players[0].stats.nukes = 1; }],
+    ['elite', (w) => { w.structures.find((s) => s.owner === 0)!.elite = true; }],
+    ['howitzer', (w) => { w.players[0].stats.made[UT.Howitzer] = 1; }],
+  ];
+
+  it('names what was never done, one thing after the other, and nothing once all of it was', () => {
+    const w = make();
+    for (const [thing, act] of did) {
+      const next = nextThing(w, 0, true)!;
+      expect(next.id).toBe(thing);
+      const words = withKeys(next.text());
+      expect(words, thing).not.toMatch(/<kbd[^>]*>([a-z]|up-)/);
+      expect(words.replace(/<[^>]+>/g, '').length, thing).toBeLessThanOrEqual(105);
+      act(w);
+    }
+    expect(nextThing(w, 0, true)).toBeNull();
+    expect(nextThing(make(), 0, true)).toBeNull(); // nor in any later match
+  });
+
+  it('knows what the player did in a match they lost', () => {
+    const w = make();
+    did[0][1](w);
+    did[1][1](w);
+    expect(nextThing(w, 0, false)).toBeNull();
+    expect(nextThing(make(), 0, true)?.id).toBe('nuke');
+  });
+
+  it('goes on to the next thing when nobody follows it', () => {
+    const said = Array.from({ length: TIPS.reads + 1 }, () => nextThing(make(), 0, true)?.id);
+    expect(said).toEqual([...Array(TIPS.reads).fill('upgrades'), 'bunker']);
   });
 });
