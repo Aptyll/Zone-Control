@@ -53,8 +53,6 @@
 /* the column is as wide as the place. Otherwise the picture's own pixels make it, and in a small window it has fewer than its width here says */
 .crew > .portrait, .works > .still { grid-template-columns: 100%; justify-items: center; }
 :is(.one > .portrait:hover, .pick:hover > .portrait) > canvas { filter: brightness(1.15); }
-/* a Brute's head sits low between the shoulders. This way all of them look out at about the same height */
-[data-face='2'] > canvas { translate: 0 8px; }
 /* a building stands in the lower half of its picture. There is some air on both sides of it */
 #sel-body { --pic: 134px; --up: -17px; --mast: 0.83; }
 #sel-body.rows { --pic: 74px; --up: -12px; --mast: 0.76; }

@@ -36,13 +36,16 @@ export function readable(type: UnitType, special: boolean): Decal | null {
   };
 }
 
-/** Where a kind of soldier keeps count, one pixel along a line and one down, and how many groups of five fit there side by side and below each other. */
-const COUNT: Partial<Record<UnitType, Plate & { groups: number; lines: number }>> = {
-  [UT.Trooper]: { at: [221, 95.5], along: [1, 0], down: [-0.06, 1], groups: 2, lines: 2 },
-  [UT.Raider]: { at: [198, 43], along: [1, 0.1], down: [0.05, 1], groups: 2, lines: 2 },
-  [UT.Brute]: { at: [374, 119], along: [1, 0.3], down: [0.12, 1], groups: 3, lines: 2 },
-  [UT.Sniper]: { at: [213, 76], along: [1, 0], down: [0, 1], groups: 2, lines: 2 },
+/** Where a kind of soldier keeps count on the helmet: the middle, one pixel along a line, and one down. */
+const COUNT: Partial<Record<UnitType, Plate>> = {
+  [UT.Trooper]: { at: [230, 84], along: [1, 0.02], down: [-0.03, 1] },
+  [UT.Raider]: { at: [186, 41], along: [0.82, 0.24], down: [-0.12, 0.82] },
+  [UT.Brute]: { at: [213, 50], along: [1, 0.03], down: [-0.04, 1] },
+  [UT.Sniper]: { at: [212, 74], along: [1, 0], down: [0, 1] },
 };
+/** How many groups of five there is room for, side by side and below each other, and how large they are then. A few are large: nobody would look for one small stroke. */
+const ROOM = [{ groups: 1, lines: 1, size: 2 }, { groups: 2, lines: 1, size: 1.6 }, { groups: 2, lines: 2, size: 1.4 }] as const;
+const MOST = ROOM[ROOM.length - 1];
 /** A stroke: how high and wide it is, from one to the next, from one group to the next, and from one line to the next. */
 const STROKE = { high: 10, wide: 2.3, next: 4, group: 20.5, line: 13, white: 'rgba(228, 232, 234, 0.9)', dark: 'rgba(18, 21, 26, 0.85)', light: 195 };
 
@@ -50,15 +53,15 @@ const STROKE = { high: 10, wide: 2.3, next: 4, group: 20.5, line: 13, white: 'rg
 export function hits(type: UnitType, count: number, special: boolean): Decal | null {
   const plate = COUNT[type];
   if (!plate || special || !count) return null;
-  const { groups, lines } = plate;
-  const n = Math.min(count, groups * lines * 5);
+  const n = Math.min(count, MOST.groups * MOST.lines * 5);
+  const { groups, lines, size } = ROOM.find((r) => n <= r.groups * r.lines * 5)!;
   return {
     id: `hits ${n}`,
     paint: (g) => {
       // as if painted by hand, but always the same
       const uneven = (i: number, by: number) => (((i * 7919 + 13) % 17) / 8 - 1) * by;
       g.save();
-      const to = onto(plate, g.canvas.height);
+      const to = onto(plate, g.canvas.height).scale(size);
       g.lineWidth = STROKE.wide;
       for (let i = 0; i < n; i++) {
         const [group, k] = [Math.floor(i / 5), i % 5];
@@ -66,7 +69,7 @@ export function hits(type: UnitType, count: number, special: boolean): Decal | n
         const y = (Math.floor(group / groups) - (lines - 1) / 2) * STROKE.line;
         if (!k) { // white paint cannot be seen on white armor
           const p = to.transformPoint(new DOMPoint(x + 1.5 * STROKE.next, y));
-          const s = (6 * g.canvas.height) / HIGH;
+          const s = (6 * size * g.canvas.height) / HIGH;
           const { data } = g.getImageData(p.x - s, p.y - s, 2 * s, 2 * s);
           let sum = 0;
           for (let j = 0; j < data.length; j += 4) sum += 0.3 * data[j] + 0.59 * data[j + 1] + 0.11 * data[j + 2];
