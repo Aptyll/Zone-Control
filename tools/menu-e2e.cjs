@@ -12,6 +12,8 @@ const gameUrl = require('./game-url.cjs');
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  // what the browser reports without an exception, like a size that changes while it is watched
+  await page.addInitScript(() => addEventListener('error', (e) => { if (!e.error && e.message) console.error(e.message); }));
   let failed = 0;
   const check = (name, ok, s) => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : ' ' + JSON.stringify(s)}`); };
   const shot = async (n) => { if (dir) { await page.waitForTimeout(350); await page.screenshot({ path: `${dir}/${n}.png` }); } };
@@ -198,7 +200,9 @@ const gameUrl = require('./game-url.cjs');
   check('but not over a match', await page.evaluate(() => window.own === null && window.game.playing));
   await page.keyboard.press('Escape');
   await page.evaluate(() => window.game.hud.showEnd(0));
-  await page.waitForTimeout(600); // a click right when it comes up does nothing
+  // it has come up, which takes longer on a busy machine, and a click right then does nothing
+  await page.waitForFunction(() => document.querySelector('#again-btn')?.getBoundingClientRect().bottom <= innerHeight, null, { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(600);
   check('the end screen shows its parts and the main button', await page.isVisible('#probe') && await inView('#again-btn'));
   await shot('6-end');
   await page.click('#probe');

@@ -11,6 +11,8 @@ const gameUrl = require('./game-url.cjs');
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  // what the browser reports without an exception, like a size that changes while it is watched
+  await page.addInitScript(() => addEventListener('error', (e) => { if (!e.error && e.message) console.error(e.message); }));
   let failed = 0;
   const check = (name, ok, s) => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : ' ' + JSON.stringify(s)}`); };
   const shot = async (n) => { if (dir) await page.screenshot({ path: `${dir}/${n}.png` }); };
