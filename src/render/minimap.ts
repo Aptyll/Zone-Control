@@ -45,6 +45,8 @@ export interface MinimapView {
   orders: readonly Marker[];
   /** The player may be choosing a tile for a bunker. */
   choosing: boolean;
+  /** The bunkers that an order is for which waits for its target. */
+  aimed: 'foes' | 'friends' | null;
 }
 
 /** The look. Sizes are HUD pixels, times are seconds. Guide: docs/visuals/hud.md. */
@@ -89,6 +91,8 @@ const S = {
    * like this, and how much of its tile takes the color. `for` is longer than the pause between two flashes (TIPS.pingLater).
    */
   flash: { rise: 0.15, seconds: 1.1, rest: 0.4, for: 3.3, ends: 0.3, fill: 0.5 },
+  /** While an attack waits for its target: how dark everything gets but the enemies' bunkers, and how much of their color those tiles take. */
+  aimed: { dark: 0.45, fill: 0.55, seconds: 0.16 },
   frame: { line: 'rgba(255, 255, 255, 0.92)', shade: 'rgba(0, 0, 0, 0.5)', inside: 'rgba(255, 255, 255, 0.05)', cut: 3 },
 };
 
@@ -110,6 +114,9 @@ export class Minimap {
   private signs = new Map<string, HTMLCanvasElement>();
   /** How much of the tiles' signs shows, 0 to 1. */
   private symbols = 0;
+  /** How far the bunkers stand out that an order is for, 0 to 1, and which ones they are. */
+  private aims = 0;
+  private aimed: MinimapView['aimed'] = null;
   /** The players' colors on this map. */
   private colors: string[] = [];
   /** Visible units by owner, to draw one color at a time. */
@@ -228,15 +235,19 @@ export class Minimap {
 
     const known = [...view.buildings()].map((s): [Structure, number] => [s, world.structures[s.id] === s ? 1 : S.held.memory]);
     this.drawSymbols(g, known);
-    for (const [s, strength] of known) {
-      if (s.type !== ST.Bunker) continue;
-      this.drawHeld(g, s, strength, S.held.fill);
-      if (world.allied(s.owner, view.viewer)) this.drawAlarm(g, s, world.tick, time);
+    const bunkers = known.filter(([s]) => s.type === ST.Bunker);
+    const isTarget = (s: Structure) => !!this.aims && world.allied(s.owner, view.viewer) === (this.aimed === 'friends');
+    for (const [s, strength] of bunkers) this.drawHeld(g, s, strength, S.held.fill);
+    if (this.aims) {
+      g.fillStyle = `rgba(0, 0, 0, ${S.aimed.dark * this.aims})`;
+      g.fillRect(0, 0, this.live.width, this.live.height);
+      for (const [s] of bunkers) if (isTarget(s)) this.drawHeld(g, s, this.aims, S.aimed.fill);
     }
+    for (const [s] of bunkers) if (world.allied(s.owner, view.viewer)) this.drawAlarm(g, s, world.tick, time);
     for (const [s, strength] of known) if (s.type !== ST.Bunker) this.drawBuilding(g, s, strength);
     this.drawUnits(g, world, view);
     // on top, because they decide who wins. The watchtower has soldiers around it for most of a match
-    for (const [s, strength] of known) if (s.type === ST.Bunker) this.drawBuilding(g, s, strength);
+    for (const [s, strength] of bunkers) this.drawBuilding(g, s, isTarget(s) ? Math.max(strength, this.aims) : strength);
     this.drawTower(g, world);
   }
 
@@ -407,9 +418,14 @@ export class Minimap {
 
   draw(world: World, cam: Camera, view: MinimapView, time: number): void {
     const past = time - this.liveAt;
-    if (this.liveAt < 0 || past < 0 || past >= 1 / LIVE_HZ) {
-      const step = past / S.symbol.seconds;
-      this.symbols = this.liveAt < 0 || past < 0 ? 0 : view.choosing ? Math.min(1, this.symbols + step) : Math.max(0, this.symbols - step);
+    const first = this.liveAt < 0 || past < 0;
+    const [choosing, aiming] = [Number(view.choosing), Number(!!view.aimed)];
+    // what answers a key begins at once, and moves in every frame
+    if (first || past >= 1 / LIVE_HZ || this.symbols !== choosing || this.aims !== aiming) {
+      const toward = (is: number, to: number, seconds: number) => (first ? 0 : is < to ? Math.min(to, is + past / seconds) : Math.max(to, is - past / seconds));
+      this.symbols = toward(this.symbols, choosing, S.symbol.seconds);
+      this.aims = toward(this.aims, aiming, S.aimed.seconds);
+      this.aimed = view.aimed ?? this.aimed;
       this.liveAt = time;
       this.drawLive(world, view, time);
     }
