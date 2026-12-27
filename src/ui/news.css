@@ -44,7 +44,8 @@
 
 /* what it is about, in a block of its own like the pictures of the selection panel */
 .notice-face { flex: none; align-self: stretch; position: relative; display: grid; place-items: center; width: 60px; margin: calc(var(--half) - 4px) 0; overflow: hidden; border-right: calc(2 * var(--half)) solid var(--seam); clip-path: polygon(var(--tl) 0, 100% 0, 100% 100%, var(--bl) 100%, 0 calc(100% - var(--bl)), 0 var(--tl)); background: radial-gradient(ellipse 62% 80% at 50% 45%, #434d57, #2a3036 60%, #20252a); }
-.notice-face canvas { position: absolute; left: -1px; top: 0; }
+/* a soldier's picture ends at the elbows, so beside many lines it stands on the lower edge. --face is its size, as in news.ts */
+.notice-face canvas { position: absolute; left: -1px; top: max(0px, 100% - var(--face, 60px)); }
 .notice-face:not([data-of='soldier']) canvas { position: static; translate: none; }
 .notice-face .icon { width: 28px; height: 28px; }
 /* trouble flashes red twice when it comes, for the corner of the eye. After that only the picture's block is red, as in a tip about it. (A red line below the words looked like something that fills up) */
@@ -84,7 +85,7 @@
 .lid-words p { margin: 0; padding: 4px 0 6px; text-wrap: pretty; }
 .lid-words strong { display: block; color: #eef2f6; }
 .lid-words b { color: #fff; }
-.lid-words .notice-face { width: 72px; margin: 0; }
+.lid-words .notice-face { --face: 80px; width: 72px; margin: 0; }
 .lid-words .notice-face .icon { width: 34px; height: 34px; }
 .lid-words canvas { left: 50%; translate: -50%; }
 
