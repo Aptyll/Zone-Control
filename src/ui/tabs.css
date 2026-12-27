@@ -66,6 +66,7 @@
 /* narrow: first without the icon, because the word says more, then without the word. (The 28 pixels in front of them do not count here) */
 @container tab (max-width: 120px) { .tab.part > .name { display: none; } .tab.part > small { margin-left: 0; } }
 @container tab (min-width: 90.1px) and (max-width: 118px) { .tab:not(.part) > .ico { display: none; } }
+@container tab (max-width: 118px) { #hud .tab > kbd.next { padding: 5px 5px 4px 6px; } } /* a lit key would touch the first letter there */
 @container tab (max-width: 90px) { .tab > .name { display: none; } }
 @container tab (min-width: 68.1px) and (max-width: 90px) { .tab.part > .ico { display: none; } }
 @container tab (max-width: 68px) { .tab > b { font-size: 16px; } .tab > .ico { margin-right: -3px; } .tab.long > .ico, .tab:not(.does) > small, .tab.does > .ico { display: none; } .tab.does > small { margin-left: 2px; } }

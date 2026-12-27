@@ -22,7 +22,7 @@ function run(from: number, to: number): number[] {
 describe('a message', () => {
   it('says first what happened', () => {
     expect(headline('Your Builder died. A new one comes free')).toEqual(['Your Builder died.', 'A new one comes free']);
-    expect(headline('Nuke ready. Press {builder}, then {nuke}')).toEqual(['Nuke ready.', 'Press {builder}, then {nuke}']);
+    expect(headline('Howitzer ready, already deployed. {deploy} packs it up')).toEqual(['Howitzer ready, already deployed.', '{deploy} packs it up']);
     expect(headline('Aqua: On my way')).toEqual(['Aqua:', 'On my way']);
     expect(headline('Your bunker is under attack')).toEqual(['Your bunker is under attack', '']);
   });
@@ -30,6 +30,8 @@ describe('a message', () => {
   it('is not cut in the middle of a name', () => {
     expect(headline('Dr. No is out')).toEqual(['Dr. No is out', '']);
     expect(headline('Dr. No: I need more soldiers first.')).toEqual(['Dr. No:', 'I need more soldiers first.']);
+    expect(headline('Big A. is out')).toEqual(['Big A. is out', '']);
+    expect(headline('Big A. left. Fern commands both armies')).toEqual(['Big A. left.', 'Fern commands both armies']);
   });
 });
 

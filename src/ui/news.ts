@@ -98,7 +98,8 @@ export class Message {
     this.root.className = `notice slab ${kind}`;
     if (face) this.root.append(drawFace(face));
     const [main, rest] = headline(text).map((part) => withKeys(escapeHtml(part)));
-    this.words.innerHTML = `<strong>${main}</strong>${rest && ` ${rest}`}`;
+    // news have a heading and a line below it, like a tip. An answer is one line, and so is what somebody says
+    this.words.innerHTML = rest && !main.endsWith(':') ? `<strong>${main.slice(0, -1)}<span>.</span></strong><br> ${rest}` : `<strong>${main}</strong> ${rest}`;
     this.root.append(this.words, this.count, this.does);
     this.cap();
   }
