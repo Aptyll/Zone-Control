@@ -67,6 +67,7 @@ const gameUrl = require('./game-url.cjs');
   check('the place stays in view above them', y > top && y < bottom, [top, y, bottom]);
   check('the winners are first and marked', (await page.textContent('.end-teams tbody')).includes('Winner') && await page.locator('.end-teams tbody').first().getAttribute('class') === 'own');
   check('the numbers have arrived', (await page.textContent('.end-own div:nth-child(2) b')) === String(await page.evaluate(() => window.game.world.players[0].stats.structuresDestroyed)));
+  check('one thing to try next stands in the place of the chart, with its picture', /Next time: buy soldier upgrades/.test(await page.textContent('.end-next')) && await page.isVisible('.end-next .notice-face > *') && !(await page.isVisible('.end-match > svg')) && await page.isVisible('.end-match b'));
   await page.keyboard.press('Escape');
   check('Esc leaves them open', (await st()).phase === 'screen end-results');
   await page.click('#harder-btn');

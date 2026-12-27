@@ -61,9 +61,15 @@
 .end-match b { display: flex; align-items: center; gap: 2px; margin-left: auto; color: #dbe2ea; font-size: 16px; }
 .end-match .icon { width: 16px; height: 16px; margin-right: -4px; } /* its point ends where the chart does */
 .end-match:hover b { color: #fff; }
-/* the advice needs that room */
-#overlay.lost .end-match { justify-content: flex-end; }
-#overlay.lost .end-match > svg, #overlay.lost .end-match small { display: none; }
+/* after a win: something they have not tried yet, on the floor of the arena, in the place of the chart */
+.end-next { flex: 1; min-height: 0; display: flex; gap: 14px; }
+.end-next > .lesson { align-self: center; }
+.end-next > .notice-face { width: 104px; margin: 0; border: 0; clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); background: linear-gradient(transparent 40%, #11151899), url('../ui/walls/grid.svg') -7px 8px, radial-gradient(ellipse 80% 92% at 36% 26%, var(--studio2), var(--studio3) 54%, #1b2025); }
+.end-next > .notice-face .icon { width: 56px; height: 56px; }
+.end-next + .end-parts { flex: none; }
+/* advice needs the room of the chart */
+:is(#overlay.lost, .end-next + .end-parts) .end-match { justify-content: flex-end; }
+:is(#overlay.lost, .end-next + .end-parts) .end-match > svg, :is(#overlay.lost, .end-next + .end-parts) .end-match small { display: none; }
 
 /* everybody, in the order they finished */
 .end-list { width: 100%; border-collapse: collapse; font: 600 16px/20px var(--font); font-variant-numeric: tabular-nums; }
@@ -158,6 +164,9 @@
   .end-card { --pad: 12px; --side: 12px; }
   .lesson > span:first-child, .end-level small, .end-level button .icon { display: none; }
   .end-level button.slab { padding: 0 12px; }
+  .end-next { gap: 10px; }
+  .end-next > .notice-face { width: 84px; grid-template-columns: 100%; }
+  .end-next > .notice-face canvas { scale: 0.84; }
 }
 @container hud (max-height: 660px) {
   .end-card { --raise: 44px; }
