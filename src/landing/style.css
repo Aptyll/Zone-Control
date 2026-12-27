@@ -306,12 +306,14 @@ footer b { color: var(--soft); font-weight: 600; }
 }
 /* a window taller than it is wide: the picture on top, the words under it */
 @media (max-aspect-ratio: 1/1) {
-  .hero { align-items: end; padding-top: min(88vw, 52svh); padding-bottom: 34px; background: #050609; }
-  .hero .shot { inset: 0 0 auto; height: min(100vw, 58svh); }
+  /* the words and the button take 21rem on a phone, and all of them stand on the first screen, however short it is */
+  .hero { --top: min(88vw, 52svh, 100svh - 21rem); align-items: end; padding-top: var(--top); padding-bottom: 34px; background: #050609; }
+  .hero .shot { inset: 0 0 auto; height: min(100vw, 58svh, var(--top) * 1.12); }
   .hero .shot img, .hero .shot video { object-position: 50% 50%; transform: none; }
   .hero .shot::after { background: linear-gradient(0deg, #050609 0, rgba(5, 6, 9, 0.72) 14%, rgba(5, 6, 9, 0) 34%); }
   .hero h1 { font-size: min(9.4vw, 76px); }
   .tag { font-size: min(6.8vw, 55px); }
+  .pitch { font-size: min(1em, (100vw - 2 * var(--side)) / 17.6); } /* its longest sentence stays on one line */
   .films { bottom: auto; top: 16px; right: 16px; }
   .nuke { display: block; min-height: 0; padding: 0 var(--side) 44px; background: #14171a; }
   .nuke .shot { position: relative; inset: auto; aspect-ratio: 1; margin: 0 calc(-1 * var(--side)); }

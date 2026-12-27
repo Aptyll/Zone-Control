@@ -9,7 +9,7 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok || !detail ? '' : `: ${detail}`}`);
   if (!ok) failed++;
 };
-const SIZES = { phone: [390, 844], tablet: [820, 1180], 'small laptop': [1280, 600], laptop: [1440, 900], desktop: [1920, 1080], wide: [2560, 1080] };
+const SIZES = { phone: [390, 844], 'small phone': [375, 553], tablet: [820, 1180], 'small laptop': [1280, 600], laptop: [1440, 900], desktop: [1920, 1080], wide: [2560, 1080] };
 
 (async () => {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -185,6 +185,29 @@ const SIZES = { phone: [390, 844], tablet: [820, 1180], 'small laptop': [1280, 6
         return ['.hero .play.for-phone, .hero .for-phone .play', '#bar .for-phone'].map((s) => document.querySelector(s).getBoundingClientRect()).map((r) => [Math.round(r.width), Math.round(r.height)]);
       });
       check('phone: that button is easy to hit, and the one in the bar is one line', first[0] > 300 && bar[1] < 46, JSON.stringify([first, bar]));
+      await close();
+    })(),
+
+    (async () => {
+      const { page, errors, close } = await visitor({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+      // like an iPhone in Low Power Mode: a film only starts while a tap is handled
+      await page.addInitScript(() => {
+        let tapped = false;
+        for (const kind of ['touchend', 'click']) addEventListener(kind, () => { tapped = true; setTimeout(() => { tapped = false; }); }, true);
+        const { play } = HTMLMediaElement.prototype;
+        HTMLMediaElement.prototype.play = function () { return tapped ? play.call(this) : Promise.reject(new DOMException('No tap', 'NotAllowedError')); };
+      });
+      await page.goto(base);
+      const says = (label) => game(page, `document.getElementById('films').title === '${label}'`);
+      const plays = (section) => game(page, `!document.querySelector('${section} video').paused`);
+      check('phone that saves its battery: the button offers to play the films', await says('Play the films'));
+      await page.tap('#films');
+      check('phone that saves its battery: one tap on it starts the opening', await plays('.hero') && await says('Pause the films'));
+      await page.evaluate(() => document.querySelector('#match .frame').scrollIntoView({ behavior: 'instant' }));
+      await says('Play the films');
+      await page.tap('#match .frame');
+      check('phone that saves its battery: further down, a tap on the picture does', await plays('#match'));
+      check('phone that saves its battery: no errors', !errors.length, errors.join(' | '));
       await close();
     })(),
 

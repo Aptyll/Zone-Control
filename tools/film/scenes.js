@@ -441,7 +441,7 @@
       g.view.background(scene.place ?? BACKGROUND);
       g.view.background = () => {}; // a new match would bring back the player's own
       await g.view.around.prepare();
-      Object.defineProperty(g, 'scenic', { configurable: true, get: () => !!g.cam.shot });
+      Object.defineProperty(g, 'scenic', { configurable: true, get: () => !!g.cam.shot || g.hud.end.isOpen }); // no circles and no health bars then
       if (scene.screen) holdTime(); // not before, because loading waits for timers too
       // loading takes a different time on every run, and these clocks were running meanwhile
       g.view.time = g.view.lastTime = g.view.kit.clock = 0;
@@ -600,7 +600,7 @@
     s.walk(0, [builder.id], 54, 170);
     s.skip(5);
     quiet(s);
-    s.hand = [[0, 'move', 72, 170], [1.1, 'click', () => [builder.x, builder.y - 0.6]], [2.6, 'click', '#cmdcard [data-key="Z"]'], [4.3, 'click', 62.5, 162.5, 70], [5.6, 'move', 71, 171], [7, 'move', 72, 172]]; // around the tabs, which would open their tooltips
+    s.hand = [[0, 'move', 72, 170], [1.1, 'click', () => [builder.x, builder.y - 0.6]], [2.6, 'click', '#cmdcard [data-key="Z"]'], [4.3, 'click', 62.5, 162.5, 70], [5.6, 'move', 69.5, 166.2], [7, 'move', 70, 166.5]]; // around the tabs, which would open their tooltips, and to rest on the floor
   });
   S.made = screen([[0, 62.5, 166, 20], [4, 63, 165, 23]], (s) => {
     s.match(MATCH, 496.3, 440);
