@@ -236,7 +236,9 @@ export function pieceMaterial(symbols: Texture, close = true): MeshStandardMater
 roughnessFactor = mix(roughnessFactor + uneven, ${f(C.polish)}, bare);
 roughnessFactor = mix(roughnessFactor, 0.95, burnt);`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\nif (kind == ${KIND.Paint} || kind == ${KIND.Symbol}) metalnessFactor = 0.0;
-metalnessFactor = mix(metalnessFactor, ${f(C.metal)}, bare) * (1.0 - burnt);`)
+metalnessFactor = mix(metalnessFactor, ${f(C.metal)}, bare) * (1.0 - burnt);
+// black metal mirrors nothing, so what has a light of its own stays as it is
+if (kind == ${KIND.Light}) metalnessFactor = mix(metalnessFactor, 1.0, uClose);`)
       .replace('#include <aomap_fragment>', /* glsl */ `
         float dim = mix(1.0, open, ${f(C.shade)});
         reflectedLight.indirectDiffuse *= dim;

@@ -494,6 +494,8 @@ export class ThreeView implements WorldView {
     const c = this.lens;
     c.fov = shot.fov;
     c.aspect = cam.w / cam.h;
+    const [x, y, z] = shot.at.map((v, i) => v - shot.eye[i]);
+    c.near = Math.max(1, (x * x + y * y + z * z) / S.lensNear ** 2);
     c.position.set(...shot.eye);
     c.lookAt(...shot.at);
     c.setViewOffset(cam.w, cam.h, -cam.w * shot.shift[0], -cam.h * shot.shift[1], cam.w, cam.h);

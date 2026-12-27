@@ -42,6 +42,8 @@ export const STYLE3D = {
   pitchDeg: 60,
   /** How far a camera near the floor sees. The walls around the board are up to 600 away from it. */
   lensFar: 1800,
+  /** One that looks from further away than this leaves out what is right before it, or surfaces that lie close together would flicker. */
+  lensNear: 40,
 
   shadow: { alpha: 0.42, scale: 1.25, offsetX: 0.18, offsetZ: -0.1 },
 

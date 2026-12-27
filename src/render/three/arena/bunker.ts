@@ -49,10 +49,14 @@ const lamp = (slit: number): BufferGeometry[] => [
   return part(g, KIND.Slit);
 });
 
-/** The plinth. The one for a close look is open where the passage behind the door runs. */
-const base = (close = false) => {
-  const p = octagon(3.4);
-  if (close) p.splice(2, 0, [PASSAGE, 3.4], [PASSAGE, 0], [-PASSAGE, 0], [-PASSAGE, 3.4]);
+/** The plinth. For a close look it ends inside the ribs. `open` leaves room for the passage behind the door of a whole bunker. */
+const base = (close = false, open = false) => {
+  let p = octagon(3.4);
+  if (close) {
+    const near = ([x, z]: number[], [u, w]: number[]) => [x + (u - x) * 0.08, z + (w - z) * 0.08];
+    p = p.flatMap((c, i) => [near(c, p[(i + 7) % 8]), near(c, p[(i + 1) % 8])]);
+    if (open) p.splice(4, 0, [PASSAGE, 3.4], [PASSAGE, 0], [-PASSAGE, 0], [-PASSAGE, 3.4]);
+  }
   return part(plan(p, 0.16), KIND.Plain, B.trim);
 };
 
@@ -117,7 +121,7 @@ export function bunkerGeometry(close = false): BufferGeometry {
       // nothing of the wall behind the gatehouse shows, and it would stand in the open door
       if (i) parts.push(wall.clone().rotateY(i * STEP), refine(join(lamp(i))).rotateY(i * STEP));
     }
-    return join([...parts, refine(roof(0, true)), refine(base(true))]);
+    return join([...parts, refine(roof(0, true)), refine(base(true, true))]);
   }
   const parts = [base(), roof(), gatehouse()];
   for (let i = 0; i < 8; i++) {
@@ -135,8 +139,8 @@ const PIECES = {
   /** The foundation: deck plates round a pit, a socket for every rib and a lit edge. The walls of a finished bunker cover them. */
   base: {
     pivot: [0, 0, 0],
-    make: () => join([
-      base(),
+    make: (close?: boolean) => join([
+      base(close),
       part(plan(octagon(3.12), 0.03, 0.005), KIND.TeamLight, '#9a9a9a', [0, 0.15, 0]),
       part(plan(octagon(3.04), 0.04, 0.005), KIND.Plain, B.trim, [0, 0.15, 0]),
       part(plates([[3.0, 0.18], [2.96, 0.24], [2.3, 0.24], [2.26, 0.18]], 0.14), KIND.Plain, B.deck),
@@ -194,6 +198,10 @@ export const BUNKER_PLAN: Blueprint = {
   scars: [
     [[2.6, 2.98, 0.86, 0.93, 0.5], [5.3, 1.72, 2.17, 0, 0.4]],
     [[6.9, 2.98, 0.86, 0.93, 0.62], [1.3, 2.98, 0.86, 0.93, 0.55], [2.7, 1.66, 2.17, 0, 0.42], [0.7, 1.7, 2.17, 0, 0.34], [4.2, 2.1, 1.72, 0.7, 0.4]],
+  ],
+  scarsClose: [
+    [[2.6, 3.0, 0.91, 0.93, 0.44], [5.3, 1.7, 2.16, 0.51, 0.3]],
+    [[6.9, 3.0, 0.91, 0.93, 0.5], [1.3, 3.0, 0.91, 0.93, 0.44], [3.0, 1.7, 2.16, 0.51, 0.32], [0.95, 1.7, 2.16, 0.51, 0.28], [4.0, 2.14, 1.72, 0.68, 0.3]],
   ],
   drop: ({ name }, i) => {
     switch (name) {

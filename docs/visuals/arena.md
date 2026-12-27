@@ -45,7 +45,8 @@ Each ring is also one small step lighter than the one outside it. Every tile car
 |---|---|
 | Every look number | `src/render/three/arena/style.ts` |
 | Floor shader (tiles, lines, bays, border) | `arena/floor.ts` |
-| Bunker model, slits and gun ports | `arena/bunker.ts` |
+| Bunker model, slits and gun ports | `arena/bunker.ts`, shapes with eight sides in `arena/eight.ts` |
+| Bunker and burnt holes as seen from close by | `arena/bunkerClose.ts`, `arena/closeup.ts` |
 | Other buildings and the watchtower | `arena/buildings.ts` |
 | Going up, burning, coming down | `arena/buildingLife.ts` |
 | One draw call per building type, whole or in pieces | `arena/rig.ts` |
@@ -136,6 +137,17 @@ RENDERER=2d node tools/arena-shot.cjs http://localhost:5199 out board
 Burnt pieces are matte and blotched with soot (`ARENA.soot`). Before, steel stayed glossy, and a slab that landed facing the lamp was the brightest thing in the picture. How burnt a piece is travels with its lit slits (`charred` in `arena/pieces.ts`). Do not derive it from `tone`: retired and unfinished buildings are dark too, and must not look burnt.
 
 A wreck has to say what stood there. It keeps part of its owner's paint (`ARENA.collapse.paint`; with more, small buildings looked half alive), what faces up carries a little pale ash (`ARENA.soot.dust`; with more, steel looked like stone), and pieces have a modeled inside: struts behind the walls, recessed panels on the flanks of the ribs, deck plates and rib sockets on the foundation. A building site shows the same foundation.
+
+## Seen from close by
+
+Behind the main menu, in the Collection and in the films of the landing page the camera stands low, and a bunker fills a third of the window. The model of a match is made for a building of the size of a thumbnail: flat walls without a seam and a black hole for a door. For these looks (`Camera.shot`) a bunker has a second shape (`arena/bunkerClose.ts`): bolted plates on a dark frame, vents, a small lit room behind the door, and torn steel around its burnt holes. It has the same size and outline, so nothing else has to know. A match never shows it and looks the same to the pixel.
+
+- `ArenaMap.closeUp` switches, and `closer` in `arena/index.ts` lists the layers that have such a shape. It is made when the first copy of a layer is seen from close by, which takes a quarter of a second without a graphics card.
+- `refine` (`arena/closeup.ts`) prepares any shape that is made in code: round edges turn with the light while flat faces stay flat, and every corner knows how far it is to the next worn edge. `shade` works out how much of the light from above reaches each corner. The material does the rest (`WORN` in `arena/pieces.ts`, numbers in `ARENA.building.close`): bare steel where the paint is gone, scratches, dirt in the hollows.
+- It is one material with a switch in it (`CLOSE`). With a second material the browser would have to compile more at the start of a match.
+- The usual shape still throws the shadow (`shadowBy`), which saves half of the cost.
+- The other buildings only have their usual shape, because no such look shows them. To add one, put it into `closer`. `shade(refine(shape))` of the usual shape is a good first version.
+- Look at it from all sides, whole, closed, with soldiers inside, burning, half built and falling apart. The films of the landing page show most of that.
 
 ## The board's edge
 

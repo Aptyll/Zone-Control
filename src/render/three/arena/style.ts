@@ -83,6 +83,8 @@ export const ARENA = {
     close: {
       longest: 0.8, cell: 0.11, reach: 0.026, soft: 0.11, fine: 0.9, rag: { from: 0.62, to: 0.8, pull: 0.3 }, bare: '#737b85', metal: 0.7, polish: 0.5,
       worn: { dark: 0.2, light: 0.75 }, scratches: 0.5, uneven: 0.32, spots: [0.86, 1.12], dirt: 0.45, shade: 0.9,
+      /** A burnt hole: how large it is and how much wider than high, how many strips of steel stick out of it, and its colors. */
+      scar: { hole: 0.5, wide: 1.4, torn: 9, steel: '#737a85', back: '#474c54', soot: '#121417', embers: '#8a2c06', inside: '#040405' },
       /** The room behind the door and its lamp. `dark` is what little light there is everywhere, `door` what comes in from outside. */
       hall: { lamp: 0.035, dark: 0.0025, door: 0.02, tint: [0.86, 0.94, 1.06] },
       bulb: '#aab4c4',

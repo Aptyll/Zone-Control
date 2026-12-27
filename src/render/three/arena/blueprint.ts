@@ -43,6 +43,8 @@ export interface Blueprint {
   fires: Spot[];
   /** Holes from the second stage of damage on, then the ones added in the last. */
   scars: [Scar[], Scar[]];
+  /** The same for a look from close by, where a hole has to lie flat on the armor. */
+  scarsClose?: [Scar[], Scar[]];
   /** `i` counts the pieces that were standing. */
   drop: (slot: Slot, i: number) => Drop;
 }

@@ -8,10 +8,11 @@ import type { Camera } from '../../camera';
 import { noisePicture } from '../backgrounds/noise';
 import { DISH_Y, LIFT_DEPTH, PLANS, depotUpgradeGeometry, towerGeometry } from './buildings';
 import { BUNKER, barrelGeometry, bunkerGeometry, eliteGeometry, shutterGeometry } from './bunker';
+import { scarClose } from './bunkerClose';
 import { refine, shade, shadowBy } from './closeup';
 import { Floor, symbolAtlas } from './floor';
 import { GhostLayer } from './ghosts';
-import { CLOSE, PieceLayer, apronLayer, crystalGeometry, pieceMaterial, scarGeometry } from './pieces';
+import { CLOSE, charred, PieceLayer, apronLayer, crystalGeometry, pieceMaterial, scarGeometry } from './pieces';
 import { RigLayer } from './rig';
 import { ARENA } from './style';
 
@@ -112,7 +113,7 @@ export class ArenaMap {
     const bunker = this.rigs[ST.Bunker], fine = (shape: BufferGeometry) => shade(refine(shape));
     this.closer = new Map(([
       [this.bunkers, () => shadowBy(shade(bunkerGeometry(true)), bunkerGeometry())], [bunker, () => bunker.closeUp()], [this.barrels, () => fine(barrelGeometry())],
-      [this.elites, () => fine(eliteGeometry())], [this.shutters, () => fine(shutterGeometry())],
+      [this.elites, () => fine(eliteGeometry())], [this.shutters, () => fine(shutterGeometry())], [this.scars, () => fine(scarClose())],
     ] as Array<[PieceLayer, () => BufferGeometry]>).map(([layer, make]) => [layer, { usual: layer.mesh.geometry, make }]));
     scene.add(this.floor.mesh, ...this.layers.map((l) => l.mesh));
   }
@@ -206,7 +207,7 @@ export class ArenaMap {
 
   /** A burnt hole in a building's armor. */
   addScar(matrix: Matrix4, tone: number): void {
-    this.scars.place(matrix, NEUTRAL, tone);
+    this.scars.place(matrix, NEUTRAL, tone, 0, 1, CLOSE.uClose.value && charred(0, 1));
   }
 
   /** A gun sticking out of a bunker's slit. `y` is its height. */

@@ -8,7 +8,7 @@ import { STYLE3D as S } from '../style';
 import type { Blueprint, Drop, Slot } from './blueprint';
 import { LIFT_DEPTH, PLANS } from './buildings';
 import type { ArenaMap } from './index';
-import { charred } from './pieces';
+import { CLOSE, charred } from './pieces';
 import { ARENA } from './style';
 
 const STEP = Math.PI / 4;
@@ -165,7 +165,7 @@ export class BuildingLife {
     const plan = PLANS[s.type];
     if (stage > 0 && s.built) {
       for (let i = 0; i < stage; i++) {
-        for (const [turn, r, y, lean, size] of plan.scars[i]) {
+        for (const [turn, r, y, lean, size] of ((CLOSE.uClose.value && plan.scarsClose) || plan.scars)[i]) {
           this.local.compose(this.v.set(0, y, r), this.q.setFromEuler(this.e.set(lean, 0, 0)), this.s.set(size, 1, size));
           this.m.makeRotationY(turn * STEP).scale(this.s.setScalar(k)).setPosition(s.x, 0, s.y).multiply(this.local);
           this.map.addScar(this.m, tone);

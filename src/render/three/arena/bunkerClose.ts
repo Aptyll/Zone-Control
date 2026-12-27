@@ -103,6 +103,45 @@ export function ribClose(): BufferGeometry {
   ]);
 }
 
+/**
+ * A burnt hole for a look from close by, about as large as the usual one (`scarGeometry`): steel torn open and bent
+ * outward around the dark, embers on one side of it, and soot on the paint. It lies flat, with y away from the armor.
+ */
+export function scarClose(): BufferGeometry {
+  const S = B.close.scar;
+  /** Made up, but the same every time, 0 to 1. */
+  const luck = (i: number, k: number) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
+  const point = (turn: number, r: number, y: number) => [Math.cos(turn * 2 * Math.PI) * r * S.wide, y, Math.sin(turn * 2 * Math.PI) * r];
+  const ring = (n: number, r: (i: number) => number) => Array.from({ length: n }, (_, i) => { const [x, , z] = point(i / n, r(i), 0); return [x, z]; });
+  const steel: number[] = [], back: number[] = [];
+  const shares = Array.from({ length: S.torn }, (_, i) => 0.35 + luck(i, 1)), all = shares.reduce((sum, v) => sum + v);
+  let turn = 0;
+  for (const [i, share] of shares.entries()) {
+    // a strip of steel that bends up more and more and ends in a tip, somewhere over its foot
+    const wide = share / all, [from, to, tip] = [turn, turn + wide * 0.94, turn + wide * (0.15 + 0.7 * luck(i, 3))];
+    const [r, long, high] = [S.hole * (0.9 + 0.16 * luck(i, 4)), 0.1 + 0.34 * luck(i, 5), 0.05 + 0.2 * luck(i, 6)];
+    const row = [[0, 0.02, 0], [0.5, 0.3, 0.35], [1, 1, 0.9]].map(([along, up, thin]) => [from, to].map((side) => point(side + (tip - side) * thin, r + long * along, 0.02 + high * up)));
+    for (let k = 0; k < 2; k++) {
+      const [[a, b], [c, d]] = [row[k], row[k + 1]];
+      steel.push(...a, ...c, ...b, ...b, ...c, ...d);
+      back.push(...a, ...b, ...c, ...b, ...d, ...c);
+    }
+    turn += wide;
+  }
+  const sheet = (at: number[], color: string) => {
+    const g = new BufferGeometry().setAttribute('position', new Float32BufferAttribute(at, 3));
+    g.setAttribute('uv', new Float32BufferAttribute(new Float32Array((at.length / 3) * 2), 2)).computeVertexNormals();
+    return part(g, KIND.Plain, color);
+  };
+  return join([
+    sheet(steel, S.steel), sheet(back, S.back),
+    // soot, embers, and the dark inside, which covers all of the embers but one side
+    part(plan(ring(40, (i) => 0.64 + (i % 2 ? 0.08 : 0.3) * luck(i, 7) ** 1.5), 0.012, 0), KIND.Light, S.soot),
+    part(plan(ring(11, (i) => S.hole * (0.92 + 0.14 * luck(i, 8))), 0.02, 0), KIND.Light, S.embers),
+    part(plan(ring(11, (i) => S.hole * (0.86 + 0.14 * luck(i, 9))), 0.026, 0), KIND.Light, S.inside, [S.hole * 0.16, 0, -S.hole * 0.12]),
+  ]);
+}
+
 /** Roof plates on the slope, one per side, bolted down at their corners. `side` keeps only one half of the roof, see `roof`. */
 export function plateClose(side: number): BufferGeometry[] {
   const top = long(ROOF), thick = 0.075;
