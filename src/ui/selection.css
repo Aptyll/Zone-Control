@@ -231,6 +231,7 @@
   .sel-note { letter-spacing: -0.2px; }
   .meter, .record, .hp > small, #selpanel.other .hp, .one:has(> .works) .hp, .num > .sel-seats { display: none; }
   .num > .sel-seats + b { display: block; }
+  .num em { letter-spacing: -0.3px; }
 }
 /* five numbers take the whole width, and fewer stand in the same places */
 @container one (max-width: 540px) {

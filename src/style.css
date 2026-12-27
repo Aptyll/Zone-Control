@@ -84,7 +84,7 @@ canvas#game { position: fixed; inset: 0; display: block; }
 #hud {
   position: fixed; left: 0; top: 0; width: calc(100% / var(--ui)); height: calc(100% / var(--ui)); transform: scale(var(--ui)); transform-origin: 0 0;
   container: hud / size; pointer-events: none;
-  --small: clamp(14px, 13px / var(--ui), 15px);
+  --small: clamp(14px, 13.6px / var(--ui), 16px);
   /* the tabs stand on the selection panel, and on the lower edge of the screen while nothing is selected. Where they end */
   --up: var(--panel);
   --shelf: calc(var(--up) + var(--tab));
