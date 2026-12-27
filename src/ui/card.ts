@@ -200,9 +200,9 @@ export class CommandCard {
         },
       },
       {
-        slot: 9, key: 'N', label: 'Nuke', tone: 'danger', picture: 'nuke', note: p.nukes ? 'ready' : p.nukeArm ? `${Math.ceil(p.nukeArm / SIM_HZ)}s` : 'none', ready: p.nukes > 0, wait: this.arming(),
-        tip: `Then left-click a target. The Builder walks into range and it goes off${NUKE.warning > 0 ? ` after ${NUKE.warning} seconds` : ' at once'}. Kills all soldiers in the middle and hits <b>your own side too</b>. Everyone starts with one; another costs ${NUKE.cost} in the upgrades ({upgrades}, then {buyNuke}).`,
-        blocked: p.nukes ? '' : p.nukeArm ? w.buyNukeError(g.focus) : `No nuke. Buy one in the upgrades for ${NUKE.cost}`, ...this.aim({ kind: 'nuke' }),
+        slot: 9, key: 'N', label: 'Nuke', tone: 'danger', picture: 'nuke', note: p.nukes ? 'ready' : `${Math.ceil(p.nukeArm / SIM_HZ)}s`, locked: p.nukes || p.nukeArm ? undefined : 'Upgrades', ready: p.nukes > 0, wait: this.arming(),
+        tip: `Then left-click a target. The Builder walks into range and it goes off${NUKE.warning > 0 ? ` after ${NUKE.warning} seconds` : ' at once'}. Kills all soldiers in the middle and hits <b>your own side too</b>.${p.nukes ? ` Everyone starts with one; another costs ${NUKE.cost} in the upgrades ({upgrades} {buyNuke}).` : ''}`,
+        blocked: p.nukes ? '' : p.nukeArm ? w.buyNukeError(g.focus) : `No nuke. Buy one for ${NUKE.cost}: {upgrades} {buyNuke}`, ...this.aim({ kind: 'nuke' }),
       },
     ];
   }
