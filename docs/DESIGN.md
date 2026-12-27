@@ -139,6 +139,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-27: The big words of a match (the goal in the opening, Victory, Defeat) have an alphabet of our own instead of Orbitron: every corner is cut at 45 degrees like everything else in the game, in brushed steel, larger than before. After a defeat the letters are battered.
 - 2026-12-27: The first tips of a new player ("Press 1 to select them all") no longer turn pale after eight seconds while they wait to be followed. The steel around the console follows its parts also when the browser starts their movement late.
 - 2026-12-27: The end of a match: two partners who both made mostly Troopers no longer stand there as twins, the partner is the kind of soldier that comes next for them.
 - 2026-12-27: The smallest words of the match HUD ("armor", "Weak vs", the names on the tabs, the results) are a pixel larger and a step lighter. A fresh critic called them too small, on a laptop most of all. Decided by Claude.

@@ -3,7 +3,7 @@
  * up below that place, set into steel like the console of the match, with the player's soldier and their partner's in the
  * middle. Variables are at the top of style.css. Guide: docs/design/menus.md.
  */
-#overlay:is(.end-finale, .end-results) { --word: min(104px, 9.5cqw); display: block; background: linear-gradient(rgba(5, 6, 9, 0.78), transparent 46%); animation: fadeIn 0.4s; }
+#overlay:is(.end-finale, .end-results) { --word: min(118px, 10.5cqw); display: block; background: linear-gradient(rgba(5, 6, 9, 0.78), transparent 46%); animation: fadeIn 0.4s; }
 /* two bars close in, as in a film: nothing is left to command. They open again for the results */
 #overlay:is(.end-finale, .end-results)::before, #overlay:is(.end-finale, .end-results)::after { content: ''; position: absolute; left: 0; right: 0; height: 8cqh; background: #000; translate: 0 var(--away, 0); transition: translate 0.35s ease-in; animation: endBar 0.5s ease-out backwards; }
 #overlay:is(.end-finale, .end-results)::before { top: 0; --from: -100%; }
@@ -14,7 +14,6 @@
 
 #overlay .word { --late: 0.3s; top: 13cqh; transition: translate 0.45s var(--ease), scale 0.45s var(--ease); }
 #overlay .word-why { top: calc(13cqh + var(--word) + 14px); transition: translate 0.45s var(--ease); animation: fadeIn 0.5s 0.5s backwards; }
-#overlay.lost .word h1 { filter: brightness(0.74); }
 #overlay.lost .word::before { background: linear-gradient(90deg, transparent, var(--line-strong)); }
 #overlay.lost .word::after { background: linear-gradient(270deg, transparent, var(--line-strong)); }
 /* it makes room for the results */
