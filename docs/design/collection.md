@@ -109,7 +109,7 @@ All pictures come from the game itself, in four kinds:
 | --- | --- | --- |
 | Soldiers | Six from the start; seven rare ones in crates | The models of the console portraits. The six stand ready to fight; the others show what a soldier is best at: Covering Fire, Liftoff, Shield Wall, Red Eye, Heavy Artillery, Sparks Fly, and the Knight |
 | Armor | Crates, common | Three helmets and the shield of a Brute, alone and in other metals |
-| Things of the arena | Crates; the Nuke comes from a milestone | The bunker, the towers and the watchtower come from the same code as in the match, the nuke is the one on its order key. The crystal is modeled for the picture |
+| Things of the arena | Crates; the Nuke comes from a milestone | The bunker, the towers and the watchtower come from the same code as in the match, the bunker in the shape it has [for a look from close by](../visuals/arena.md#seen-from-close-by). The nuke is the one on its order key. The crystal is modeled for the picture |
 | Insignia | Milestones | Badges of steel, brass and enamel, because something earned should look awarded |
 
 `art/collection/` renders them, 512 pixels square, because the plaque in the crate and on the page shows them more than 400 pixels high on a sharp screen. A minute or two each on four processor cores:
