@@ -25,9 +25,21 @@ const tellAll = () => story.classList.remove('short');
 
 const inView = new Set<HTMLVideoElement>();
 
+/** A phone that saves its battery starts films only when somebody taps, and every film needs a tap of its own. */
+let refused = false;
+function refuse(now: boolean): void {
+  if (refused === now) return;
+  refused = now;
+  showMoving();
+}
+
 /** A film shows once it really plays. Until then, and in browsers that refuse to play it, its still stays up. */
 function play(film: HTMLVideoElement): void {
-  film.play().then(() => film.classList.add('on'), (e: DOMException) => {
+  film.play().then(() => {
+    film.classList.add('on');
+    refuse(false);
+  }, (e: DOMException) => {
+    if (e.name === 'NotAllowedError') refuse(true);
     if (film === match && e.name !== 'AbortError') tellAll();
   });
 }
@@ -57,18 +69,24 @@ all('[data-film]').forEach((film) => films.observe(film));
 
 const filmsButton = document.getElementById('films')!;
 function showMoving(): void {
-  filmsButton.setAttribute('aria-pressed', String(!moving));
-  filmsButton.title = moving ? 'Pause the films' : 'Play the films';
+  const on = moving && !refused;
+  filmsButton.setAttribute('aria-pressed', String(!on));
+  filmsButton.title = on ? 'Pause the films' : 'Play the films';
   filmsButton.setAttribute('aria-label', filmsButton.title);
-  story.classList.toggle('short', moving);
+  story.classList.toggle('short', on);
   withoutFilm(match, tellAll);
 }
 filmsButton.addEventListener('click', () => {
-  moving = !moving;
+  if (refused) refused = false; // this is the tap that was missing
+  else moving = !moving;
   showMoving();
   sync();
 });
 showMoving();
+// the button is only at the top, so further down a tap on the picture does
+addEventListener('touchend', (e) => {
+  if (refused && !filmsButton.contains(e.target as Node)) sync();
+}, { passive: true });
 
 /** Does this again and again while at least half of the section is on the screen and things may move. */
 function whileSeen(section: Element, ms: number, next: () => void): void {
