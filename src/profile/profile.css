@@ -209,8 +209,11 @@ button.milestone:hover > .icon { color: #fff; }
 .graph svg { display: block; }
 .graph text { fill: var(--muted); font: 500 14px var(--font); font-variant-numeric: tabular-nums; }
 .graph .grid, .graph-small .grid { stroke: var(--line); stroke-width: 1; }
-.graph .line, .graph-small .line { stroke-width: 1.75; opacity: 0.8; }
-.graph .line.own, .graph-small .line.own { stroke-width: 2.5; opacity: 1; }
+.graph .line { stroke-width: 1.75; opacity: 0.8; }
+.graph .line.own { stroke-width: 2.5; opacity: 1; }
+/* four lines in so little room are a tangle, so the others are only what the player's own stands in front of */
+.graph-small .line { stroke-width: 1.5; opacity: 0.4; }
+.graph-small .line.own { stroke-width: 3; opacity: 1; }
 .graph .wash, .graph-small .wash { opacity: 0.1; }
 .graph .life { stroke-width: 2; opacity: 0.45; }
 .graph .end { stroke: var(--plate); stroke-width: 2; }

@@ -56,7 +56,7 @@ addPage({
 | `player` | The button at the top right of every page. It opens the page `profile`. About 48 pixels high |
 | `home` | Beside the choices on the Play page, for people who have played a match or the tutorial. 320 pixels wide |
 | `end` | The results of a match, below the player's own numbers. About 300 pixels wide and 130 high, 250 wide in a narrow window. `place` also has `over` and `won` |
-| `honors` | The results of a match, at the feet of the soldiers in the middle: what it has earned. Each thing is an `.end-honor`, a picture with a short name below it. `place` as above |
+| `honors` | The results of a match, the row below the soldiers: what it has earned. The part itself gets the class that says where it stands: `end-medals` on the left, `end-way` from the middle on, `end-pick` on the right. `place` as above |
 | `tutorial` | The last card of the tutorial, in the same place as `honors` |
 
 The results can show twice in one match: when the player's team is out (`over: false`) and when the match is decided (`over: true`). Anything that counts a match must count it once.
@@ -96,17 +96,18 @@ The results can show twice in one match: when the player's team is out (`over: f
 
 `EndScreen` (`src/menu/end.ts`), in two steps:
 
-1. **The finale.** The camera goes to the place where the last bunker falls, and the result stands above it for 3.6 seconds. Before, a card covered that explosion in the moment it happened, which hid the best picture of the match. Any key or click leads on, but not in the first 0.9 seconds: those clicks were meant for the fight.
+1. **The finale.** The camera goes to the place where the last bunker falls, and the result stands above it for 3.6 seconds. **It leaves room for those who did it**: from the wreck it goes half the way to the soldiers around it, but never so far that the wreck is no longer near the middle (`CAMERA.aside`). They were cut off at the edge of the window before. Before, a card covered that explosion in the moment it happened, which hid the best picture of the match. Any key or click leads on, but not in the first 0.9 seconds: those clicks were meant for the fight.
 2. **The results** frame that place instead of covering it. The word gets smaller and stays above it, and below it a console comes up, in the [steel](../visuals/hud.md#steel) of the match:
    - **In the middle, higher than the rest,** the kind of soldier that did the most for the player (`mainSoldier`), with their partner's behind it. If that is the same kind, the partner is the one that comes next, or a Raider as in the opening if they had no other: two Troopers in the same pose looked like one picture twice. They breathe and look around, like those in the unit display, and **nothing stands in front of them**. Their pictures end at the elbows, so the front one is always as wide as the plate.
    - **On the left** the player's four numbers, in four equal columns, and how the armies grew. The words below them are short enough for that ("lost"), and the mouse gets the longer ones. After a defeat one thing to try next time stands there instead of the graph, in 105 letters or fewer: a loss is the moment when somebody wants to know what to do, not to read.
    - **On the right** everybody in the order they finished, with one score each, like the scores during the match. Two of a team stand close together, and what is the same for both (their place, and mostly when they were out) is said once, between them. The player's own score is white, the others are a step darker.
-   - **Below all three, in a row of its own, what the match has earned**: the three best medals, one after the other, a new picture, the way to the next level, and the crates that wait. A match that earned nothing has no such row. (Until later on 2026-12-26 all of it stood at the feet of the two soldiers, on top of them, with a level bar of 54 pixels.)
+   - **Below all three, in a row of its own, what the match has earned, in line with the three parts above it**: on the left the medals, the best one with its name and two more that show theirs to the mouse; in the middle, below the soldiers, the way to the next level; on the right what there is to pick up, a new picture and the crates that wait. A match that earned nothing has no such row. (Until later on 2026-12-26 all of it stood at the feet of the two soldiers, on top of them, with a level bar of 54 pixels. Then it was one line of up to eight things in the middle of the row, and none of them stood below anything: a fresh critic called it too much, 2026-12-27.)
+   - In the small graph the player's own army is a thick line, and the others are thin and pale behind it. Four lines of the same strength in so little room were a tangle. The large graph under "Match details" has all of them.
 
 Everything else about the match is one click away under "Match details", with the kills and losses of all players. Until 2026-12-26 the results were a gray drawer on the left with a table of 32 numbers, and the place where it was decided had what was left of the window.
 
 - **The buttons are one row on the lower edge**: the big one in the middle below the soldiers ("Play again"), what leads away on its left, what else there is to do on its right. After a win the next level is offered ("Play on Normal"; it was "Try Hard" on the way to Hard, which is what people call somebody who takes a game too seriously). Clicks do nothing in the first 0.4 seconds.
-- **The arena is only a picture now**: no health bars, no circles, no rising numbers (`Game.scenic`).
+- **The arena is only a picture now**: no health bars, no circles, no arcs at the feet of elite soldiers, no rising numbers (`Game.scenic`).
 - **After a defeat it is the same picture with the light turned down**, not a red one.
 - It fits every window down to 960 by 560 HUD pixels. A low one shows less of the soldiers, a narrow one leaves out who destroyed the last bunker.
 - When the player's team is out while others still fight, the same comes up with "Keep watching". When the rest is decided later, the results come back without a second finale.
