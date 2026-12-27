@@ -5,8 +5,8 @@ import type { World } from '../sim/world';
 
 /** What a partner is up to, as far as the player has to know about it. */
 export interface Activity {
-  /** A bunker in trouble, an attack on an enemy bunker, a fight anywhere else, or soldiers on their way to help the player. */
-  kind: 'threat' | 'attack' | 'fight' | 'help';
+  /** A bunker in trouble, an attack on an enemy bunker, a fight anywhere else, soldiers on their way to help the player, or an army that stays where the player asked for it. */
+  kind: 'threat' | 'attack' | 'fight' | 'help' | 'stay';
   /** The enemy it is about, or -1. */
   enemy: number;
   /** Where to look. */
@@ -25,6 +25,8 @@ export const ACTIVITY = {
   /** Soldiers come to help when this share of them goes where the player signalled, or is being shot at, in the last `call` seconds. */
   share: 0.4,
   call: 45,
+  /** They stay where the player asked them to defend, for up to so many seconds after that (`SIGNAL.keep`), while less than `share` of the player's own army is there. */
+  stay: 60,
   /** News has to last `settle` before it shows, and a line stays at least `hold`. Without news it stays `rest` longer. */
   settle: 0.5,
   hold: 2.5,
@@ -65,7 +67,12 @@ export function activityOf(w: World, partner: number, me: number): Activity | nu
     const at = middle(coming);
     if (Math.hypot(at.x - to.x, at.y - to.y) > ACTIVITY.near) return { kind: 'help', enemy: -1, ...at };
   }
-  return null;
+
+  const asked = w.signals.filter((s) => s.from === me).at(-1);
+  if (asked?.kind !== 'defend' || w.tick - asked.tick > ACTIVITY.stay * SIM_HZ) return null;
+  const stands = (army: Unit[]) => army.length > 0 && army.filter((u) => Math.hypot(u.x - asked.x, u.y - asked.y) < ACTIVITY.near).length >= army.length * ACTIVITY.share;
+  const own = w.units.filter((u) => u.alive && u.owner === me && u.type !== UT.Builder && u.type !== UT.Howitzer);
+  return stands(soldiers) && !stands(own) ? { kind: 'stay', enemy: -1, x: asked.x, y: asked.y } : null;
 }
 
 /** Where the player could use a hand: what they signalled last, and their bunkers under fire. */

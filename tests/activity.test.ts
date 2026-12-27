@@ -74,6 +74,21 @@ describe('what the partner is doing', () => {
     run(w, 1);
     expect(partner(w)).toMatchObject({ kind: 'help', enemy: -1 });
   });
+
+  it('says that they stay where the player asked them to defend, once the player goes on without them', () => {
+    const w = make();
+    const mine = bunkerOf(w, 0);
+    squad(w, 1, 16, mine.x, mine.y - 12);
+    const own = squad(w, 0, 16, mine.x + 12, mine.y);
+    w.issue({ t: 'signal', player: 0, kind: 'defend', x: mine.x, y: mine.y });
+    run(w, 1);
+    expect(partner(w)).toBeNull(); // both are there, and the player sees that
+    for (const id of own) w.units[id].x += 60;
+    expect(partner(w)).toEqual({ kind: 'stay', enemy: -1, x: mine.x, y: mine.y });
+    w.issue({ t: 'signal', player: 0, kind: 'attack', x: 100, y: 100 });
+    run(w, 1);
+    expect(partner(w)).toBeNull(); // asked for something else
+  });
 });
 
 describe('the line', () => {

@@ -1,5 +1,6 @@
 import { CONTROLS, SIM_HZ } from '../config';
 import { OWN_GROUPS } from '../settings/keys';
+import type { Structure, Unit } from '../sim/entities';
 import type { World } from '../sim/world';
 
 /** Soldiers and Builders, or buildings: never both, like the selection. */
@@ -48,7 +49,8 @@ export class OwnGroups {
   }
 }
 
-interface Thing { x: number; y: number; lastHitTick: number }
+interface Spot { x: number; y: number }
+interface Thing extends Spot { lastHitTick: number }
 
 /** Was hit a moment ago. */
 export const underFire = (t: { lastHitTick: number }, tick: number): boolean => tick - t.lastHitTick < CONTROLS.fire.seconds * SIM_HZ;
@@ -57,9 +59,9 @@ export const underFire = (t: { lastHitTick: number }, tick: number): boolean => 
  * Where a group stands, for the camera: first the place with most of it, then the next one, and so on. `reach` is how
  * far around the middle the camera sees. The average of everybody would often be the empty ground between two armies.
  */
-export function places(things: readonly Thing[], reach: number, tick: number): Array<{ x: number; y: number }> {
+export function places(things: readonly Thing[], reach: number, tick: number): Spot[] {
   const weight = (t: Thing): number => (underFire(t, tick) ? CONTROLS.fire.weight : 1);
-  const found: Array<{ x: number; y: number }> = [];
+  const found: Spot[] = [];
   for (let left = [...things]; left.length;) {
     let best = { x: 0, y: 0, n: 0 };
     for (const a of left) {
@@ -81,4 +83,23 @@ export function places(things: readonly Thing[], reach: number, tick: number): A
     left = rest.length < left.length ? rest : rest.slice(1);
   }
   return found;
+}
+
+/**
+ * Where to look when those of a group who stand at `at` are in a fight: between them and whom they shoot at. The enemy
+ * bunker they attack was otherwise at the edge of the view or behind the console.
+ */
+export function toFight(w: World, group: ReadonlyArray<Unit | Structure>, at: Spot, reach: number): Spot {
+  const near = (t: Spot) => (t.x - at.x) ** 2 + (t.y - at.y) ** 2 <= reach * reach;
+  let [x, y, n] = [0, 0, 0];
+  for (const u of group) {
+    if (!('target' in u) || u.target < 0 || !near(u)) continue;
+    const foe = u.targetIsStruct ? w.structures[u.target] : w.units[u.target];
+    if (!foe?.alive || w.allied(foe.owner, u.owner) || !near(foe)) continue;
+    x += foe.x;
+    y += foe.y;
+    n++;
+  }
+  const share = n && CONTROLS.facing;
+  return { x: at.x + (x / (n || 1) - at.x) * share, y: at.y + (y / (n || 1) - at.y) * share };
 }
