@@ -31,11 +31,11 @@ const RIM = 3;
 /** What stays free around it, in HUD pixels: for the word above it, below it, and for the players at its sides. */
 const ROOM = { above: 150, below: 24, beside: 250 };
 /**
- * The plate of a team, in HUD pixels: how high it is, how much of its width each player has, and how high the soldiers on it
+ * The plate of a team, in HUD pixels: how high it is, how wide with one player and with two, and how high the soldiers on it
  * are. `apart`: how far from the arena they are, and `edge`: at least how far from the edge of the window, with the steel
- * around them.
+ * around them. In a low window they get smaller, until `between` is left from one team to the other.
  */
-const PLATE = { high: 174, wide: 160, soldier: 162, apart: 24, edge: 20 };
+const PLATE = { high: 232, wide: [250, 372], soldier: 236, apart: 24, edge: 20, between: 40 };
 /** Somebody's own picture, in the upper corner beside their soldier. A name with more letters than this is smaller and may take two lines. */
 const FACE = 32;
 const LONG = 9;
@@ -161,19 +161,19 @@ export class Intro {
     this.placed = '';
     this.living.clear();
     this.teams = [...new Set(w.players.map((p) => p.team))].map((team) => {
-      // from left to right, like their bunkers
-      const players = w.players.filter((p) => p.team === team).map((p) => p.id).sort((a, b) => w.starts[a][0] - w.starts[b][0]);
+      const players = w.players.filter((p) => p.team === team).map((p) => p.id);
       const middle = (axis: 0 | 1) => players.reduce((sum, p) => sum + w.starts[p][axis], 0) / players.length;
       const [x, y] = [middle(0), middle(1)];
       const own = w.allied(players[0], game.human);
       const el = document.createElement('div');
       el.className = `intro-team ${x < MAP.size / 2 ? 'left' : 'right'}${own ? ' own' : ''}`;
-      el.innerHTML = '<div class="slab"><i class="within"></i></div>';
-      el.style.setProperty('--high', `${PLATE.high}px`);
-      el.style.setProperty('--players', String(players.length));
+      el.innerHTML = '<div class="slab"><i class="stage within"></i><i class="dark within"></i></div>';
+      el.style.setProperty('--team', TEAM[own ? game.human : players[0]]);
+      el.dataset.count = String(players.length);
       this.el.append(el);
-      for (const p of players) el.firstElementChild!.append(this.player(p, PLATE.soldier));
-      return { el, steel: new Steel(el, 'left', '.slab', 0), wide: PLATE.wide * players.length, players, x, y };
+      // one stands in front, the player themselves in their own team, and the partner a step behind
+      for (const p of [...players].sort((a, b) => Number(a === game.human) - Number(b === game.human) || b - a)) el.firstElementChild!.append(this.player(p, PLATE.soldier));
+      return { el, steel: new Steel(el, 'left', '.slab', 0), wide: PLATE.wide[Math.min(players.length, 2) - 1], players, x, y };
     });
   }
 
@@ -219,7 +219,8 @@ export class Intro {
       this.showProgress();
       if (!this.loading && (this.skipped || this.seconds >= this.hold)) this.leave();
     } else this.descend();
-    if (this.seconds > LOOK_AT) for (const { players, x, y } of this.teams) for (const p of players) this.living.order(p, MAP.size / 2 - x, MAP.size / 2 - y);
+    // those at the right are seen in a mirror (intro.css), so that all of them turn to the arena
+    if (this.seconds > LOOK_AT) for (const { players, x, y } of this.teams) for (const p of players) this.living.order(p, Math.abs(MAP.size / 2 - x), MAP.size / 2 - y);
     this.living.frame(dt);
     for (const { steel } of this.teams) steel.frame();
   }
@@ -242,15 +243,19 @@ export class Intro {
     if (window === this.placed) return;
     this.placed = window;
     const beside = (cam.w / 2 - (MAP.size / 2 + EDGE) * zoom) / ui - PLATE.apart;
+    const onScreen = (v: number) => ((v - center) * zoom * cam.ky + cam.h / 2) / ui;
+    const [top, bottom] = [onScreen(-RIM), onScreen(MAP.size + RIM)];
+    const big = Math.min(1, (bottom - top - PLATE.between) / 2 / PLATE.high);
     for (const { el, steel, wide, y } of this.teams) {
       const room = beside - PLATE.edge;
+      el.style.setProperty('--big', big.toFixed(3));
+      el.style.setProperty('--high', `${Math.round(big * PLATE.high)}px`);
       el.style.setProperty('--wide', `${Math.floor(Math.min(wide, room))}px`);
       el.style.setProperty('--beside', `${beside}px`);
       el.classList.toggle('cramped', room < wide);
       // beside its bunkers, and no higher or lower than the arena
-      const [top, at, bottom] = [-RIM, y, MAP.size + RIM].map((v) => ((v - center) * zoom * cam.ky + cam.h / 2) / ui);
       const half = el.offsetHeight / 2;
-      el.style.top = `${Math.max(top + half, Math.min(bottom - half, at)) - half}px`;
+      el.style.top = `${Math.max(top + half, Math.min(bottom - half, onScreen(y))) - half}px`;
       steel.reset();
     }
   }
