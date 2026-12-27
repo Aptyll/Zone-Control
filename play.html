@@ -9,54 +9,81 @@
   <meta name="robots" content="noindex" />
   <meta name="theme-color" content="#050609" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <!-- the two fonts of the loading screen, or it would show another one first -->
+  <link rel="preload" href="./node_modules/@fontsource/orbitron/files/orbitron-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="./node_modules/@fontsource/rajdhani/files/rajdhani-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin />
   <style>
     /* The loading screen. Inline, so it shows before anything else has downloaded. Logic: src/ui/loading.ts */
     html { background: #050609; }
     /* coming from the landing page, the two pages melt into each other and the name glides to its place here */
     @view-transition { navigation: auto; }
+    ::view-transition-group(name) { transform-origin: 0 0; animation-duration: 0.45s; animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1); }
     #boot {
-      position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
-      background: #0d1014; color: #dde3ea; font: 500 18px Rajdhani, "Segoe UI", system-ui, sans-serif;
-      text-align: center; transition: opacity 0.35s, visibility 0.35s;
+      position: fixed; inset: 0; z-index: 50; overflow: hidden; background: #050609 radial-gradient(ellipse 58vh 56vh at 50% 56.4%, #1a1c20 62%, #050609); color: #dde3ea;
+      font: 500 clamp(16px, 1.95vh, 26px)/1.3 Rajdhani, "Segoe UI", system-ui, sans-serif; text-align: center; transition: opacity 0.35s, visibility 0.35s;
     }
     #boot.gone { opacity: 0; visibility: hidden; pointer-events: none; }
-    #boot-name { font: 800 34px Orbitron, Rajdhani, system-ui, sans-serif; letter-spacing: 5px; view-transition-name: name; }
+    #boot-name { position: absolute; left: 50%; top: 4.2vh; translate: -50% 0; white-space: nowrap; font: 800 clamp(22px, min(4.2vh, 8.2vw), 60px)/1 Orbitron, Rajdhani, system-ui, sans-serif; letter-spacing: 0.07em; view-transition-name: name; }
     #boot-name span { color: #519bc5; }
-    #boot-board { display: grid; grid-template-columns: repeat(8, 18px); gap: 4px; }
-    #boot-board i { height: 18px; border-radius: 2px; background: #1c2024; box-shadow: inset 0 0 0 1px #282d33; transition: background 0.3s; animation: boot 1.6s ease-in-out infinite alternate; }
-    #boot-board i[hidden] { display: block; visibility: hidden; }
-    /* out of sight it must not go on: these 64 squares were half of the style work of every match, 0.7 ms a frame */
+    /* the arena as the opening of a match shows it, at the same place (tools/loading-picture.cjs) */
+    #boot-arena { position: absolute; left: 50%; top: 56.4%; height: min(83.5vh, 80vw); aspect-ratio: 1020 / 902; translate: -50% -50%; clip-path: polygon(6.6% 1.2%, 93.4% 1.2%, 99.2% 6.8%, 99.2% 93.1%, 93.4% 98.7%, 6.6% 98.7%, 0.8% 93.1%, 0.8% 6.8%); }
+    #boot-arena img { display: block; width: 100%; height: 100%; }
+    /*
+     * One dark cover for each tile. Light runs over them from the rim to the center, again and again. Only their opacity moves,
+     * because that goes on while the browser reads the game's code and can do nothing else
+     */
+    #boot-board { position: absolute; left: 2.35%; top: 2.67%; width: 95.29%; height: 93.32%; display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr); }
+    #boot-board i { background: #050609; opacity: 0.88; transition: opacity 0.5s; animation: boot 2.7s infinite; }
+    /* out of sight it must not go on: half of the style work of every match was this, 0.7 ms a frame */
     #boot.gone #boot-board i { animation-play-state: paused; }
-    #boot.counting #boot-board i, #boot.failed #boot-board i { animation: none; }
-    #boot.counting #boot-board i.on { background: #2f6d92; }
-    #boot-line { margin: 0; min-height: 24px; padding: 0 20px; color: #9fa9b5; }
-    #boot button { padding: 11px 26px; border-radius: 3px; border: 1px solid #050608; background: #282d33; color: #dde3ea; font: inherit; font-weight: 700; cursor: pointer; }
-    #boot button:hover { background: #353b43; }
-    @keyframes boot { from { background: #171a1e; } to { background: #2a3037; } }
-    @media (prefers-reduced-motion: reduce) { #boot-board i { animation: none; } @view-transition { navigation: none; } }
+    #boot.counting #boot-board i { animation-name: boot-faint; }
+    #boot #boot-board i.on { animation: none; opacity: 0; }
+    #boot.failed #boot-board i { animation: none; opacity: 0.88; }
+    @keyframes boot { 0% { opacity: 0.88; } 8% { opacity: 0; animation-timing-function: ease-out; } 46%, 100% { opacity: 0.88; } }
+    @keyframes boot-faint { 0% { opacity: 0.88; } 8% { opacity: 0.7; } 46%, 100% { opacity: 0.88; } }
+    #boot-say { position: absolute; left: 0; right: 0; top: 10.4vh; padding: 0 20px; }
+    #boot-line { margin: 0; color: #9fa9b5; animation: boot-line 0.3s 0.5s backwards; } /* not before the name has arrived */
+    @keyframes boot-line { from { opacity: 0; } }
+    /* with something to press the words stand in the middle of the arena, on a dark place of their own */
+    #boot.asks #boot-say, #boot.failed #boot-say { top: 56.4%; translate: 0 -50%; padding: 5vh 20px; background: radial-gradient(ellipse 460px 50% at 50% 50%, #050609 35%, #05060900); }
+    #boot.asks #boot-line, #boot.failed #boot-line { color: #dde3ea; }
+    #boot button { margin: 16px 6px 0; padding: 0 26px; height: 46px; border: 1px solid #050608; border-radius: 0; background: linear-gradient(#3a424a, #2a3037); box-shadow: inset 0 1px rgba(255, 255, 255, 0.1), 0 0 0 1px #3d454d; color: #fff; font: 700 18px Rajdhani, "Segoe UI", system-ui, sans-serif; cursor: pointer; }
+    #boot button:hover { background: linear-gradient(#48525c, #333b43); }
+    @media (prefers-reduced-motion: reduce) { #boot-board i { animation: none; opacity: 0.4; } #boot-line { animation: none; } @view-transition { navigation: none; } }
   </style>
 </head>
 <body>
   <div id="boot" role="status">
     <div id="boot-name">%TITLE_1%<span>%TITLE_2%</span></div>
-    <div id="boot-board" aria-hidden="true">
-        <i hidden></i><i></i><i></i><i></i><i></i><i></i><i></i><i hidden></i>
-        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-        <i hidden></i><i></i><i></i><i></i><i></i><i></i><i></i><i hidden></i>
-    </div>
-    <p id="boot-line">Loading</p>
-    <button id="boot-btn" hidden></button>
-    <noscript>This game needs JavaScript. Turn it on and reload the page.</noscript>
+    <div id="boot-arena"><img src="./src/ui/arena.webp" alt="" fetchpriority="high" /><div id="boot-board" aria-hidden="true"></div></div>
+    <div id="boot-say"><p id="boot-line">Loading</p><button id="boot-btn" hidden></button><noscript>This game needs JavaScript. Turn it on and reload the page.</noscript></div>
   </div>
   <script>
     // Plain old JavaScript on purpose: it has to run where the game itself cannot.
     (function () {
       var boot = document.getElementById('boot');
+      // the tiles, and when the light reaches each one: ring after ring, and within a ring from the corners to the middle
+      var board = document.getElementById('boot-board');
+      for (var i = 0; i < 64; i++) {
+        var x = Math.abs(i % 8 - 3.5), y = Math.abs((i >> 3) - 3.5), far = Math.max(x, y);
+        var tile = document.createElement('i');
+        tile.style.animationDelay = ((3.5 - far) * 0.24 + (1 - Math.min(x, y) / far) * 0.14).toFixed(3) + 's';
+        board.appendChild(tile);
+      }
+      // The browser would move the name from its place on the landing page together with its width, and that stands still
+      // while it reads the game's code. Moving and scaling alone go on.
+      window.addEventListener('pagereveal', function (e) {
+        if (e.viewTransition) e.viewTransition.ready.then(function () {
+          document.getAnimations().forEach(function (a) {
+            if (a.effect.pseudoElement !== '::view-transition-group(name)') return;
+            var from = a.effect.getKeyframes()[0], to = document.getElementById('boot-name').getBoundingClientRect();
+            a.effect.setKeyframes([
+              { transform: from.transform + ' scale(' + parseFloat(from.width) / to.width + ')' },
+              { transform: 'translate(' + to.left + 'px, ' + to.top + 'px) scale(1)' }
+            ]);
+          });
+        }).catch(function () {});
+      });
       if (document.title.charAt(0) === '%') {
         // This is the source, not the built game. GitHub Pages can show it for a few minutes after an update.
         document.title = 'Updating';

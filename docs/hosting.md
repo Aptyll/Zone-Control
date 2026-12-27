@@ -11,7 +11,7 @@ https://aptyll.github.io/Zone-Control/ is the landing page and https://aptyll.gi
 
 ## Loading
 
-1. The landing page downloads the game's code ahead while the visitor reads. `play.html` holds the loading screen inline, so it shows before any script.
+1. The landing page downloads the game's code and the picture of the loading screen ahead while the visitor reads. `play.html` holds the [loading screen](design/menus.md#the-loading-screen) inline, so it shows before any script.
 2. The start screen comes up as soon as the code is here, while the art downloads behind it.
 3. A match waits (clock stopped, `Game.waiting`) for `view.ready`: soldier models and their small textures, about 3.3 MB. It also waits up to 4 seconds more for the effects to load and be drawn once (`ThreeView.warm`), so the first nuke does not stutter. After 10 seconds the player may start with simple shapes.
 4. Then effects and the Howitzer, then close-up textures, during play.

@@ -139,6 +139,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-27: The loading screen shows the real arena in the dark, and light runs over its tiles from the rim to the center. It was a small board of gray squares, although it is the first thing a new player sees of the game. The name glides over from the landing page without stopping. See [menus.md](design/menus.md#the-loading-screen).
 - 2026-12-27: The small words of the results are 16 px instead of 14, and "Out at ..." is lighter. A fresh critic could hardly read them.
 - 2026-12-27: Bunker roofs are sloped armor plates round a raised lid instead of one flat plate, building sites start on a structured foundation, and wrecks keep some paint and show their struts instead of being black. A strict critic called the roofs stickers and the wrecks lumps. Looks only. Decided by Claude during Noah's polish week.
 - 2026-12-27: The opening tells its story in order: the arena lights up corner by corner, the player's first, and in the first three matches every enemy bunker is marked while the title says to destroy them. Then "Your bunker" and "Aqua's bunker" stand above the two for five seconds. VICTORY and DEFEAT have a dark place of their own in the crowd, and calm tips make way when a nuke hits. All from a fresh critic's list. See [menus.md](design/menus.md#the-opening-of-a-match) and [onboarding.md](design/onboarding.md#in-match-help).

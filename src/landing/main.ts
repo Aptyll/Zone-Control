@@ -279,11 +279,11 @@ all('[data-send]').forEach((b) => b.addEventListener('click', async () => {
 
 // ---------- a head start ----------
 
-/** Downloads the game's own code while the visitor reads, so that Play opens at once. */
+/** Downloads the game's own code and the picture of its loading screen while the visitor reads, so that Play opens at once. */
 async function fetchAhead(): Promise<void> {
   try {
     const page = await (await fetch('./play')).text();
-    for (const [, href] of page.matchAll(/(?:src|href)="(\.\/assets\/[^"]+\.(?:js|css))"/g)) {
+    for (const [, href] of page.matchAll(/(?:src|href)="(\.\/assets\/[^"]+\.(?:js|css|webp))"/g)) {
       document.head.append(Object.assign(document.createElement('link'), { rel: 'prefetch', href }));
     }
   } catch { /* only a head start: the game loads it again */ }
