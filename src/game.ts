@@ -573,7 +573,9 @@ export class Game {
   /** What somebody of the team earned with a bunker, a Howitzer, a Builder, a turret or a crystal. As in the original, partners see each other's. */
   private showEarned(x: number, y: number, by: number, amount: number): void {
     if (by < 0 || amount <= 0 || !(this.replay?.eye === EVERYONE || this.world.allied(by, this.human)) || !this.isVisibleAt(x, y)) return;
-    this.effects.text(x, y - FEEDBACK.reward.team.lift, `+${amount}`, TEAM[by], FEEDBACK.reward.team.size, FEEDBACK.reward.team.seconds);
+    const { team, partner } = FEEDBACK.reward;
+    const own = this.mine(by) || this.replay?.eye === EVERYONE;
+    this.effects.text(x, y - team.lift, `+${amount}`, TEAM[by], team.size * (own ? 1 : partner), team.seconds, own ? '' : this.shortName(by));
   }
 
   /** What somebody who watches a match again hears of an event. False when that is all: nothing else is meant for them. */
@@ -768,7 +770,9 @@ export class Game {
       case 'eliminated': {
         const partner = ev.player !== me && this.world.allied(ev.player, me);
         if (ev.player !== me) {
-          this.hud?.notice(`${named(ev.player)} has been eliminated${partner && ev.shared > 0 ? `. You get ${ev.shared} minerals` : ''}`, partner ? 'bad' : 'big', { face: aboutPlayer(this, ev.player) });
+          const left = this.world.players.filter((p) => p.alive && !this.world.allied(p.id, me));
+          const then = partner ? (ev.shared > 0 ? `. You get ${ev.shared} minerals` : '') : left.length === 1 ? `. Only ${named(left[0].id)} is left` : left.length ? `. ${left.length} enemies left` : '';
+          this.hud?.notice(`${named(ev.player)} has been eliminated${then}`, partner ? 'bad' : 'big', { face: aboutPlayer(this, ev.player) });
           if (my(ev.player) && this.fallen) this.hud?.onFall();
         } else if (!this.fallen) {
           this.hud?.notice('Your own bunkers are gone. You still command the army of your partner', 'bad', { face: aboutPlayer(this, me) });

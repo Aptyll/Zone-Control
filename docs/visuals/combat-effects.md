@@ -33,7 +33,7 @@ Most guns hit the moment they fire, like the original. Only a Brute's round and 
 - Nuke burn: 80 s, fading over the last 62, and never so dark that the lines of the tiles are gone (`FX.nuke.burn`). The same goes for all marks (`FX.marks`): however many lie on each other, the floor gets no darker than `soot`.
 - Nuke smoke (`FX.nuke.smoke`): thin after about a second and a half, gone after two, so players see what survived. Check it with the `nukeview` scene: Howitzers stay in the middle and fresh soldiers walk in.
 
-A reward number starts above the spot (`FEEDBACK.reward`, `lift`), so it never covers the fall it is about. A nuke shows one reward number for all the soldiers it killed (`Game.addNukeReward`). Howitzers, Builders, buildings and crystals keep a number of their own, in the color of who earned it, and both partners see it (`Game.showEarned`), as in the original. The small number over a soldier is for its killer alone. Sizes and times: `FEEDBACK.reward`.
+A reward number starts above the spot (`FEEDBACK.reward`, `lift`), so it never covers the fall it is about. A nuke shows one reward number for all the soldiers it killed (`Game.addNukeReward`). Howitzers, Builders, buildings and crystals keep a number of their own, in the color of who earned it, and both partners see it (`Game.showEarned`), as in the original. The partner's is smaller and has their name in front, "Aqua +500": the two blues are so close that a test player took their partner's minerals for their own for 14 minutes. The small number over a soldier is for its killer alone. Sizes and times: `FEEDBACK.reward`.
 
 Shots, trails and marks are drawn only where the player can see. The nuke is the exception: everyone is told about it, so everyone sees it.
 

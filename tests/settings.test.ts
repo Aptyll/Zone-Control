@@ -272,11 +272,13 @@ describe('health bars of buildings', () => {
     const { buildingBarShown } = await import('../src/render/palette');
     const seen = (value: 'damaged' | 'always' | 'never') => {
       healthBars.set(value);
-      return [buildingBarShown(1, false, true), buildingBarShown(1, false, false), buildingBarShown(1, true, true), buildingBarShown(0.9, false, true)];
+      const bunker = (hp: number, built = true) => ({ hp, maxHp: 1000, built, progress: built ? 1 : 0.5 });
+      return [buildingBarShown(bunker(1000), false), buildingBarShown(bunker(550, false), true), buildingBarShown(bunker(1000), true), buildingBarShown(bunker(900), false), buildingBarShown(bunker(500, false), false)];
     };
-    expect(seen('damaged')).toEqual([false, false, true, true]);
-    expect(seen('never')).toEqual([false, false, true, true]);
-    expect(seen('always')).toEqual([true, false, true, true]);
+    // whole, a site nobody shot at (half built, so a little over half of its health), selected, hurt, a site that was hit
+    expect(seen('damaged')).toEqual([false, false, true, true, true]);
+    expect(seen('never')).toEqual([false, false, true, true, true]);
+    expect(seen('always')).toEqual([true, false, true, true, true]);
     healthBars.set('damaged');
   });
 });

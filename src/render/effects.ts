@@ -7,7 +7,8 @@ const MAX_PARTICLES = 5000;
 /** Seconds the streak of a shot that hits at once takes to reach its target. */
 const SHOT_SECONDS = 0.055;
 
-export interface FloatingText { x: number; y: number; text: string; t: number; dur: number; color: string; size: number }
+/** `who` stands in front of the text, a little smaller: whose it is when it is not the player's. */
+export interface FloatingText { x: number; y: number; text: string; t: number; dur: number; color: string; size: number; who: string }
 
 /** The streak of a shot that hit the moment it was fired, from gun to target. */
 export interface QuickShot { owner: number; type: UnitType; sx: number; sy: number; x: number; y: number; t: number; dur: number }
@@ -76,8 +77,8 @@ export class Effects {
     this.shots.push({ owner, type, sx, sy, x, y, t: 0, dur: SHOT_SECONDS });
   }
 
-  text(x: number, y: number, text: string, color: string, size = 1, dur = 1.1): FloatingText {
-    const t = { x, y, text, t: 0, dur, color, size };
+  text(x: number, y: number, text: string, color: string, size = 1, dur = 1.1, who = ''): FloatingText {
+    const t = { x, y, text, t: 0, dur, color, size, who };
     this.texts.push(t);
     return t;
   }
@@ -218,8 +219,8 @@ export class Effects {
     for (const f of this.flourishes) drawFlourish(ctx, cam, f, textYScale);
     ctx.globalAlpha = 1;
     // floating text
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
     for (const t of this.texts) {
       if (t.x < b.x0 || t.x > b.x1 || t.y < b.y0 || t.y > b.y1) continue;
       const k = t.t / t.dur;
@@ -227,8 +228,14 @@ export class Effects {
       // quick at first, then it hangs there to be read
       const sy = cam.sy(t.y) - easeOut(k) * FEEDBACK.reward.rise * z;
       const grown = Math.min(1, 0.4 + (0.6 * t.t) / FEEDBACK.reward.pop);
-      ctx.font = `700 ${Math.round(Math.max(12, Math.min(26, 1.05 * z * t.size)))}px Rajdhani, system-ui, sans-serif`;
-      const half = ctx.measureText(t.text).width / 2;
+      const px = Math.max(12, Math.min(26, 1.05 * z * t.size));
+      const parts = [{ text: t.who, px: Math.max(12, px * FEEDBACK.reward.name), weight: 600 }, { text: t.text, px, weight: 700 }].filter((p) => p.text).map((p) => {
+        const font = `${p.weight} ${Math.round(p.px)}px Rajdhani, system-ui, sans-serif`;
+        ctx.font = font;
+        return { text: p.text, font, wide: ctx.measureText(p.text).width };
+      });
+      const gap = 0.3 * px;
+      const half = (parts.reduce((sum, p) => sum + p.wide, 0) + gap * (parts.length - 1)) / 2;
       ctx.globalAlpha = (k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3) * Math.min(...[-half, half].map((end) => openAt(words, sx + end, sy / textYScale)));
       ctx.lineWidth = 3;
       ctx.strokeStyle = 'rgba(0,0,0,0.75)';
@@ -236,9 +243,14 @@ export class Effects {
       ctx.save();
       ctx.translate(sx, sy);
       ctx.scale(grown, textYScale * grown);
-      ctx.strokeText(t.text, 0, 0);
       ctx.fillStyle = t.color;
-      ctx.fillText(t.text, 0, 0);
+      let at = -half;
+      for (const p of parts) {
+        ctx.font = p.font;
+        ctx.strokeText(p.text, at, 0.32 * px);
+        ctx.fillText(p.text, at, 0.32 * px);
+        at += p.wide + gap;
+      }
       ctx.restore();
     }
     ctx.globalAlpha = 1;
