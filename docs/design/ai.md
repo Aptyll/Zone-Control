@@ -248,7 +248,7 @@ Online it is better than the enemies only on Easy (`seat` in `src/match/queue.ts
 | It hears | It does |
 | --- | --- |
 | Attack here | Collects at least `minArmy` soldiers, goes to the person's army first when that is on the way, attacks with it, and stays loyal longer than it would for itself |
-| Defend here | Comes at once and stays until it has been calm there |
+| Defend here | Comes at once and stays until it has been calm there. From there it helps in [fights close by](#a-place-to-defend), and comes back |
 | Look here, On my way | Goes there for a moment |
 | Pull back | Retreats, and does not attack again right away |
 
@@ -274,6 +274,33 @@ An attack together can fail. Once it has lost a good part of its army and the en
 A script is not a person, and eight matches are few: this says that going along helps and that the partner is nearly always there, not how often a person wins.
 
 The same seeds once more after soldiers learned to move through a crowd of friends (#164, #170): Easy 6 of 8 won, 116 bunkers, partner there in 210 of 244 attacks and 13 of 13 raids; Normal 0 of 8, 36 bunkers, 242 of 310 and 93 of 100. So the partner keeps up as before.
+
+#### A place to defend
+
+"Defend here" means the place and what is around it. As soon as `helpFrom` enemies shoot at soldiers or buildings of the person within `helpRadius` (30 units, a little more than one tile) of the place, the whole army goes there (`AIController.fightNear`). It is back a few seconds after the last enemy is gone (`helpHold`). Its Howitzers stay at the place, because they shoot far enough. It does not go when the fight is farther away, when it would lose, or when it is needed at the place itself, where every enemy counts `placeFirst` times as much.
+
+Until 2026-12-27 it only stood there. The player's soldiers fought 17 to 25 units away, on the same screen, and all died before it did anything, while the same army would have come if nobody had asked it to defend. It also watched when enemies shot at the bunker it stood behind, because idle soldiers only protect buildings of [their own player](balance-testing.md#an-army-that-stands-around). Whoever shoots at a bunker wastes his shots, so there it goes out only when it is `sally` times as strong, and otherwise lets them come.
+
+**[Measured]** 2026-12-27, `npx tsx tools/guard.ts`: staged fights, 30 Troopers of a Normal partner at the place. "Before" is the same with `--set AI_PARTNER.helpRadius=-1`. The player starts with 8 to 25 soldiers against 14 to 32 enemies. 54 fights a row, averages of what is left after 50 seconds:
+
+| The player fights | Partner takes part, before | Now | Player's soldiers left, before | Now | Partner's, before | Now |
+| --- | --- | --- | --- | --- | --- | --- |
+| 13 units from the place | 69% | 96% | 4.6 | 6.5 | 28.0 | 29.3 |
+| 17 | 61% | 100% | 2.6 | 5.4 | 26.3 | 29.3 |
+| 21 | 43% | 100% | 1.6 | 4.5 | 27.6 | 28.9 |
+| 25 | 20% | 100% | 1.4 | 3.9 | 29.4 | 28.6 |
+| 36 | 15% | 15% | 0.9 | 0.9 | 29.7 | 29.7 |
+
+It is back 4 to 7 seconds after the last enemy fell. When 20 enemies shoot at the bunker it stands behind, that one has 93% of its health left instead of 65%, and a bunker one tile away 89% instead of 46%. When a third team attacks the place at the same time, the result is about the same as before. The weak spot is a bunker beside the steam around the center: it cannot count the enemies in there, and against 28 or more it loses more soldiers than one that stays behind the bunker.
+
+In full matches the change is small. `npx tsx tools/beginner.ts --style tips --mode teams --difficulty normal --games 24 --seed 1 --asks defend` (or `guard`), the same 24 matches with the old and the new partner:
+
+| The scripted player asks the partner to | Won, before | Now | First team out, before | Now | End, before | Now | Partner fights while enemies shoot there, before | Now |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| come to bunkers under attack (`defend`) | 16 | 16 | 23.8 min | 24.1 | 35.2 min | 34.9 | 68% of the time | 74% |
+| hold the bunker closest to the middle all match (`guard`) | 0 | 0 | 20.7 min | 21.2 | 32.0 min | 31.7 | 45% | 53% |
+
+The times are good to about 1.5 minutes, so match pace did not change. The script mostly asks for help where the enemies already are, and there the old partner fought too. A match in which nobody asks for defense plays out exactly as before, with or without a person. The second row also says that a partner who holds one place all match costs the player the match: it is there in 50% of the player's attacks instead of 84%, and 1 in 10 works instead of 1 in 3.
 
 ### Retreat with hysteresis
 

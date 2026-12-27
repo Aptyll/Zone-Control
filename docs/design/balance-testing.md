@@ -8,7 +8,8 @@
 > | How does a match unfold: army size, income, purchases, minute by minute? | `tools/pace.ts`, see [Match pace](#3-match-pace) |
 > | Does a change make the computer players better? | `tools/ai-against.ts`, new against old in the same match |
 > | Are the difficulty levels still apart? | `tools/ai-levels.ts` |
-> | What is a first match like, and is the computer partner there when it counts? | `tools/beginner.ts`, a scripted beginner |
+> | What is a first match like, and is the computer partner there when it counts? | `tools/beginner.ts`, a scripted beginner. With `--asks defend` it calls the partner to bunkers under attack |
+> | Does the partner defend well where it was asked to? | `tools/guard.ts`, staged fights around that place |
 > | Who wins a small fight? | `tools/duel.ts` |
 >
 > `--set BLOCK.key=value` changes a number for one run in the first three and in `tools/beginner.ts`. Corners are random unless you pass `--fixed`. All of them print **game** minutes, and a match is played 1.4 times faster, so 40 game minutes are about 29 real ones.

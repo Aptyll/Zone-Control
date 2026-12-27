@@ -18,6 +18,10 @@
  * With teams it counts how often the computer partner was there: in the player's own attacks on bunkers, and when
  * the player's bunkers were under attack. `--set` changes config values, see tools/overrides.ts; for a partner that
  * only follows its own plans: --set AI_PARTNER.joinFrom=9999. `--partner hard` gives it another level than the game would.
+ *
+ * `--asks defend` lets the player call the partner to a bunker under attack and bring its own army there. With `--asks guard` the partner is to
+ * defend the bunker closest to the middle all match long, while the player goes on as usual. Both say how often the player asked, for how many
+ * seconds enemies shot at something of the player's close to that place, and for how many of those the partner fought there.
  */
 import * as config from '../src/config';
 import { MAP, MODES, SIM_HZ, ST, STRUCT_STATS, TILE, UPGRADES, UT, type Difficulty, type Mode } from '../src/config';
@@ -40,6 +44,9 @@ const partnerLevel = arg('partner', '') as Difficulty | '';
 const maxMin = Number(arg('max', '60'));
 /** Seconds between two decisions. Beginners look away, read and hesitate. */
 const think = Number(arg('think', '15'));
+const asks = arg('asks', '') as 'defend' | 'guard' | '';
+/** Looks for alarms this often, and does not ask again before the partner would leave. Seconds. */
+const ASK = { every: 3, again: 40 };
 
 /** One tile further in each time, starting next to home: what a beginner reading the tile symbols would try. */
 const SITES: Array<[number, number]> = [[2, 6], [1, 5], [2, 5], [3, 6], [3, 5], [3, 4]];
@@ -93,9 +100,12 @@ function play(seed: number): string {
   const fell: string[] = [];
   let quiet = 0;
   let fought = 0; // kills and losses until the last full minute
+  let asked = { x: 0, y: 0, until: 0 }; // where the partner should defend
+  const calls = { all: 0, fire: 0, helped: 0 };
   while (w.winner < 0 && w.time < maxMin * 60) {
     for (const ai of ais) ai.update(w);
-    if (style !== 'idle' && me.alive && w.tick % (think * SIM_HZ) === 0 && w.tick > 0) decide();
+    if (asks && me.alive && w.time >= asked.until && w.tick % (ASK.every * SIM_HZ) === 0) ask();
+    if (style !== 'idle' && me.alive && w.tick % (think * SIM_HZ) === 0 && w.tick > 0 && !(asks === 'defend' && w.time < asked.until)) decide();
     w.step();
     if (me.alive && me.supplyUsed >= me.supplyCap) mark('supplyFull');
     for (const e of w.events) {
@@ -124,6 +134,13 @@ function play(seed: number): string {
   }
 
   function watch(): void {
+    if (w.time < asked.until) {
+      const shoot = w.units.filter((u) => u.alive && u.inRange && u.target >= 0 && Math.hypot(u.x - asked.x, u.y - asked.y) < 48);
+      const at = (u: Unit) => (u.targetIsStruct ? w.structures[u.target] : w.units[u.target]);
+      const fire = shoot.filter((u) => at(u).owner === 0 && Math.hypot(at(u).x - asked.x, at(u).y - asked.y) < 30).length;
+      if (fire >= 4) calls.fire++;
+      if (fire >= 4 && shoot.filter((u) => u.owner === w.partners(0)[0].id && !u.targetIsStruct).length >= 4) calls.helped++;
+    }
     const around = (b: Structure, fits: (u: Unit) => boolean) => w.units.filter((u) => u.alive && u.type !== UT.Builder && fits(u) && Math.hypot(u.x - b.x, u.y - b.y) < 32).length;
     for (const b of w.structures) {
       if (b.type !== ST.Bunker) continue;
@@ -131,6 +148,20 @@ function play(seed: number): string {
       if (b.owner === 0) raids.see(b, b.alive && w.tick - b.lastHitTick < SIM_HZ && around(b, (u) => !w.allied(u.owner, 0)) >= 8, partner, w.time);
       else if (!w.allied(b.owner, 0)) attacks.see(b, b.alive && around(b, (u) => u.owner === 0) >= 10, partner, w.time);
     }
+  }
+
+  /** Asks the partner to defend a bunker. In trouble the player goes there too. */
+  function ask(): void {
+    const own = w.structures.filter((s) => s.alive && s.owner === 0 && s.type === ST.Bunker);
+    const foes = (b: Structure) => w.units.filter((u) => u.alive && u.type !== UT.Builder && !w.allied(u.owner, 0) && w.unitVisibleTo(0, u) && Math.hypot(u.x - b.x, u.y - b.y) < 32).length;
+    const middle = (b: Structure) => Math.hypot(b.x - MAP.size / 2, b.y - MAP.size / 2);
+    const b = asks === 'guard' ? own.sort((p, q) => middle(p) - middle(q))[0] : own.find((s) => w.tick - s.lastHitTick < SIM_HZ && foes(s) >= 5);
+    if (!b) return;
+    asked = { x: b.x, y: b.y, until: w.time + ASK.again };
+    calls.all++;
+    w.issue({ t: 'signal', player: 0, kind: 'defend', x: b.x, y: b.y });
+    const units = asks === 'guard' ? [] : army();
+    if (units.length) w.issue({ t: 'move', player: 0, units: units.map((u) => u.id), x: b.x, y: b.y, attack: true });
   }
 
   function decide(): void {
@@ -189,7 +220,8 @@ function play(seed: number): string {
   const won = w.winner >= 0 && w.allied(w.winner, 0);
   const end = w.winner < 0 ? `no winner by ${maxMin}` : `${won ? 'WON' : 'lost'} at ${(w.time / 60).toFixed(1)}`;
   const lost = style === 'attack' ? ` | armies lost before a bunker fell ${armies.length}: ${armies.join(', ')}, soldiers ${spent || me.stats.losses}` : '';
-  const team = mode === 'teams' ? ` | own attacks ${attacks} | attacks on own bunkers ${raids}` : '';
+  const called = asks ? ` | asked for defense ${calls.all} times, under fire there for ${calls.fire / 2} s, partner fought ${calls.helped / 2} s` : '';
+  const team = mode === 'teams' ? ` | own attacks ${attacks} | attacks on own bunkers ${raids}${called}` : '';
   return `seed ${seed}: ${end} | fell: ${fell.join(', ') || 'nobody'} | ${Object.entries(first).map(([k, v]) => `${k} ${v}`).join(', ')} | ${line.join(' ')} | quiet ${quiet} of the first 10 min | kills ${me.stats.kills} losses ${me.stats.losses}${lost}${team}`;
 }
 
