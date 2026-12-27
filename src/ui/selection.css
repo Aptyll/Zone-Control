@@ -14,15 +14,21 @@
   mask: linear-gradient(90deg, #000 var(--left), #0000 calc(var(--left) + 12px) calc(var(--right) - 12px), #000 var(--right));
 }
 #sel-body {
-  --f1: #1f2429; --f2: #1c2125; --f3: #191d21; --lo: rgba(255, 255, 255, 0.05);
+  /* below the open tab it begins in the tone that the tab ends with, so the two are one plate. In three pieces, because it runs out to the sides, too. They meet on whole pixels */
+  --x: calc(var(--at) * var(--u) - var(--half)); --end: calc(24 * var(--dot)); --fades: var(--tongue), color-mix(in srgb, var(--tongue), transparent) 33%, transparent;
+  --flow: radial-gradient(var(--end) 36px at 100% 0, var(--fades)) var(--x) 0 / var(--end) 36px no-repeat,
+    linear-gradient(var(--fades)) calc(var(--x) + var(--end)) 0 / calc(var(--u) - 2 * var(--end)) 36px no-repeat,
+    radial-gradient(var(--end) 36px at 0 0, var(--fades)) calc(var(--x) + var(--u) - var(--end)) 0 / var(--end) 36px no-repeat;
+  --f1: #1f2429; --f2: #1c2125; --f3: #191d21; --lo: rgba(255, 255, 255, 0.05); --tint: var(--flow);
   display: grid; grid-template: repeat(var(--rows), minmax(0, 1fr)) / repeat(var(--columns), minmax(0, 1fr)); width: var(--wide); height: var(--panel);
 }
+/* dark toward its edges, but not at the upper one, or there would be a line between the panel and its tab */
 #sel-body::before {
-  box-shadow: inset 0 -18px 22px -10px rgba(0, 0, 0, 0.6), inset 16px 0 20px -12px rgba(0, 0, 0, 0.55), inset -16px 0 20px -12px rgba(0, 0, 0, 0.55),
+  box-shadow: inset 0 -18px 22px -10px rgba(0, 0, 0, 0.6), inset 16px -12px 20px -12px rgba(0, 0, 0, 0.55), inset -16px -12px 20px -12px rgba(0, 0, 0, 0.55),
     inset calc(-1 * var(--thin)) calc(-1 * var(--thin)) 0 var(--lo);
 }
 /* rows of small ones have no room for a light each, so there is one behind all of them */
-#sel-body:is(.rows, .tight) { --tint: radial-gradient(ellipse 60% 118% at 46% 4%, #4d5863, #353d46a0 48%, #1b202500); }
+#sel-body:is(.rows, .tight):not(:has(> .sums)) { --tint: var(--flow), radial-gradient(ellipse 58% 86% at 50% 48%, #48525c, #353d46a0 50%, #1b202500); }
 /* how wide a picture is, and where the words beside it begin. The width of a place is in pixels, because Safari compares the conditions below with the wrong size without it */
 #sel-body > * { --win: calc(var(--u) - 8px); --words: calc(var(--win) + 14px); position: relative; width: calc(var(--wide) / var(--columns)); }
 /* something else was picked: its picture and its words are there at once and settle in a moment */
@@ -37,7 +43,7 @@
   --soft: 50px; --end: 0px; --out: 90deg; --begin: 0px;
   position: absolute; left: var(--half); top: var(--half); bottom: var(--half); width: calc(var(--words) - 2px); box-sizing: border-box; padding-right: calc(var(--words) - 2px - var(--win));
   overflow: hidden; display: grid; place-content: start center;
-  background: linear-gradient(#232a30, #232a3000 30px), radial-gradient(ellipse 66% 92% at 36% 26%, #4b5661, #2e353d 54%, #1b2025);
+  background: linear-gradient(var(--tongue), color-mix(in srgb, var(--tongue), transparent) 12px, transparent 36px), radial-gradient(ellipse 66% 92% at 36% 26%, #4b5661, #2e353d 54%, #1b2025);
   clip-path: polygon(0 0, 100% 0, 100% 100%, var(--bl) 100%, 0 calc(100% - var(--bl)));
   mask: linear-gradient(var(--out), transparent, #000 var(--begin), #000 calc(100% - var(--end) - var(--soft)), #000c calc(100% - var(--end) - 0.68 * var(--soft)), #0004 calc(100% - var(--end) - 0.3 * var(--soft)), transparent calc(100% - var(--end))) no-repeat;
 }
@@ -64,7 +70,7 @@
 
 /* one of several: a kind of soldier with a mark for each of them, or a building. The picture begins as softly as it ends, but not at the edge of the panel */
 .pick { container: pick / inline-size; }
-.pick + .pick > :is(.portrait, .still) { --begin: 34px; }
+.pick + .pick > :is(.portrait, .still) { --begin: 52px; }
 .pick:active > * { translate: 0 1px; }
 /* the orders are for one kind only: the others stand in the dark */
 .crew > * { transition: opacity var(--settle), filter var(--settle); }

@@ -37,7 +37,7 @@
   --open: calc(-1 * var(--half)); --over1: #323a42; --over2: #283036; --over3: #1f2429; --lit: 0%; --ring: none;
 }
 /* the line is worked out where it runs, not on the tab: what is inherited is already a fixed length */
-.tab.on::before { --tint: linear-gradient(var(--you) 0 0) 0 0 / var(--lead) var(--thick) no-repeat, var(--wash); animation: lead 0.18s var(--ease); }
+.tab.on::before { --tint: linear-gradient(var(--you) 0 0) 0 0 / var(--lead) var(--thick) no-repeat, var(--wash), linear-gradient(transparent 30%, var(--tongue)); animation: lead 0.18s var(--ease); }
 .tab.on.pressed::before { animation: lead 0.18s var(--ease), again 0.18s var(--ease); }
 .tab.on > :is(b, b:empty + .name) { color: #fff; }
 .tab.on > kbd { color: #dde3ea; }
