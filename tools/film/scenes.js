@@ -580,10 +580,11 @@
       play(s);
     },
   });
-  /** What a partner calls for somewhere else would stand in the picture. */
-  const quiet = ({ g: { signals } }) => {
+  /** What happens somewhere else would stand in the picture: a partner's calls, and news about the watchtower. */
+  const quiet = ({ g: { hud, signals } }) => {
     signals.add = () => {};
     signals.clear();
+    hud.notice = () => {};
   };
   S.start = screen([[0, 40.5, 187, 30], [4.5, 43, 186.5, 22]], (s) => {
     s.match(MATCH, 13, 0);
