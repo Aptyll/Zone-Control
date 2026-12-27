@@ -90,6 +90,11 @@ def lights(s, target, size, az, el, light):
         o.location = Vector(target) + away * size
         o.rotation_euler = (-away).to_track_quat('-Z', 'Y').to_euler()
         s.collection.objects.link(o)
+    hall(s, light['hall'])
+
+
+def hall(s, stops):
+    """What surrounds a subject: light by height, from the floor to the ceiling, and what of the hall its polished metal mirrors."""
     w = s.world = bpy.data.worlds.new('hall')
     w.use_nodes = True
     N, L = w.node_tree.nodes, w.node_tree.links
@@ -99,9 +104,9 @@ def lights(s, target, size, az, el, light):
     L.new(at.outputs['Generated'], split.inputs[0])
     L.new(split.outputs[2], height.inputs[0])
     L.new(ray.outputs['Is Glossy Ray'], mix.inputs[0])
-    for stops, side in ((light['hall'], 6), (MIRROR, 7)):
+    for shown, side in ((stops, 6), (MIRROR, 7)):
         ramp = N.new('ShaderNodeValToRGB')
-        gradient(ramp, stops)
+        gradient(ramp, shown)
         L.new(height.outputs[0], ramp.inputs[0])
         L.new(ramp.outputs[0], mix.inputs[side])
     L.new(mix.outputs[2], N['Background'].inputs[0])
@@ -256,18 +261,23 @@ def dimmed(col):
     return wear.hexed([x * (most + (light - most) * k) / light for x in c]) if light > most else col
 
 
-def made(name, finish=None, engraved=True):
-    """A model out of kit.py with the paint and metal that pictures need. Returns its module, its parts and what switches its materials over."""
-    for m, look in STANDARD.items():
-        materials.SPEC[m] = {**look, **FINISH.get(m, {})}
+OWN = {}  # the materials of a model's own, by model
+
+
+def made(name, finish=None, engraved=1, paint='#ffffff', look={}, shell=None, varnish=VARNISH):
+    """A model out of kit.py with the paint and metal that pictures need. In white paint it can be tinted in the browser. `look` changes
+    materials for this picture alone, `shell` is what the body under the plates is made of. Returns its module, its parts and what
+    switches its materials over."""
+    for m, plain in STANDARD.items():
+        materials.SPEC[m] = {**plain, **FINISH.get(m, {})}
     if finish:
-        for m, look in wear.surfaces(finish, {m: dict(s) for m, s in materials.SPEC.items()}).items():
-            materials.SPEC[m].update({**look, 'col': dimmed(look['col'])} if 'col' in look else look)
+        for m, dressed in wear.surfaces(finish, {m: dict(s) for m, s in materials.SPEC.items()}).items():
+            materials.SPEC[m].update({**dressed, 'col': dimmed(dressed['col'])} if 'col' in dressed else dressed)
     U = importlib.import_module(name)
-    if name in (armor for armor, _ in ARMOR.values()):
-        U.LOOK = {m: {**look, **CALM.get(m, {})} for m, look in U.LOOK.items()}
+    own, calm = OWN.setdefault(name, getattr(U, 'LOOK', {})), CALM if name in (armor for armor, _ in ARMOR.values()) else {}
+    U.LOOK = {m: {**own.get(m, {}), **(calm.get(m, {}) if m in own else {}), **look.get(m, {})} for m in {*own, *look}}
     # a skin is there to be seen, so it covers the body under the plates as well
-    U, obs, bind, mats = preview.build(name, '#ffffff', fine=FINE, shell='paint' if finish else 'metal')
+    U, obs, bind, mats = preview.build(name, paint, fine=FINE, shell=shell or ('paint' if finish else 'metal'))
     wear.turns(obs, bind)
     if finish:
         wear.soldier(mats, finish)
@@ -276,19 +286,25 @@ def made(name, finish=None, engraved=True):
     for m in mats:
         if m.name.startswith('paint'):
             b = materials.CH[m.name]['bsdf'].node
-            b.inputs['Coat Weight'].default_value, b.inputs['Coat Roughness'].default_value = VARNISH
+            b.inputs['Coat Weight'].default_value, b.inputs['Coat Roughness'].default_value = varnish
     tinted = lambda m: bool(finish) and m.name.split('.')[0] in wear.PAINT
     return U, obs, lambda: [matte(materials.CH[m.name]['bsdf'].node, tinted(m)) for m in mats], lambda: materials.route(mats, 'mask')
 
 
-def soldier(name, S, finish=None):
-    """A unit in a moment of one of its clips. Returns where its picture looks and what switches its materials over."""
-    U, obs, to_matte, to_mask = made(name, finish, engraved=name in SHOTS)
-    M = rig.solve(U.D, U.CLIPS[S['clip']][0](S['t']))
-    W = Matrix.Rotation(math.radians(S['yaw']), 4, 'Z')
+def posed(U, obs, S):
+    """Puts a unit into a moment of one of its clips. Returns where its bones are in the world."""
+    W = Matrix.Rotation(math.radians(S.get('yaw', 0)), 4, 'Z')
+    world = {b: W @ m for b, m in rig.solve(U.D, U.CLIPS[S.get('clip', 'idle')][0](S.get('t', 0))).items()}
     for b, ob in obs.items():
-        ob.matrix_world = W @ M[b] @ (Matrix.Translation((0, 0, S.get('lift', 0))) @ Matrix.Scale(S.get('head', 1), 4) if b == 'head' else Matrix())
-    return (W @ M[S['bone']]).translation + Vector(S['at']) + Vector((0, 0, .06)), to_matte, to_mask
+        ob.matrix_world = world[b] @ (Matrix.Translation((0, 0, S.get('lift', 0))) @ Matrix.Scale(S.get('head', 1), 4) if b == 'head' else Matrix())
+    return world
+
+
+def soldier(name, S, finish=None):
+    """A unit as its portrait shows it. Returns where the picture looks and what switches its materials over."""
+    U, obs, to_matte, to_mask = made(name, finish, engraved=name in SHOTS)
+    world = posed(U, obs, S)
+    return world[S['bone']].translation + Vector(S['at']) + Vector((0, 0, .06)), to_matte, to_mask
 
 
 def main():

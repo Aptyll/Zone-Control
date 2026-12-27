@@ -107,9 +107,9 @@ All pictures come from the game itself, in four kinds:
 
 | Kind | Where from | What |
 | --- | --- | --- |
-| Soldiers | Six from the start; seven rare ones in crates | The models of the game. The six stand ready to fight; the others show what a soldier is best at: Covering Fire, Liftoff, Shield Wall, Red Eye, Heavy Artillery, Sparks Fly, and the Knight |
+| Soldiers | Six from the start; seven rare ones in crates | The models of the console portraits. The six stand ready to fight; the others show what a soldier is best at: Covering Fire, Liftoff, Shield Wall, Red Eye, Heavy Artillery, Sparks Fly, and the Knight |
 | Armor | Crates, common | Three helmets and the shield of a Brute, alone and in other metals |
-| Things of the arena | Crates; the Nuke comes from a milestone | The bunker, the towers and the watchtower come from the same code as in the match. The crystal and the missile are modeled for the picture |
+| Things of the arena | Crates; the Nuke comes from a milestone | The bunker, the towers and the watchtower come from the same code as in the match, the nuke is the one on its order key. The crystal is modeled for the picture |
 | Insignia | Milestones | Badges of steel, brass and enamel, because something earned should look awarded |
 
 `art/collection/` renders them, 512 pixels square, because the plaque in the crate and on the page shows them more than 400 pixels high on a sharp screen. A minute or two each on four processor cores:
@@ -119,11 +119,13 @@ npx tsx tools/building-shapes.ts /tmp/shapes                          # only for
 /path/to/venv/bin/python art/collection/pictures.py trooper crown    # needs the bpy and pillow packages, see docs/visuals/forge-units.md
 ```
 
-`scene.py` has what they share, and that is what makes them one set: a dark room, a narrow lamp from the front, a strong edge from behind, one soft patch of lit smoke, and thin lines like those of the arena floor. `soldiers.py`, `arena.py` and `insignia.py` have one table row per picture, with its paint, its moment and its camera.
+`scene.py` has what they share, and that is what makes them one set: a dark room, a lamp at the upper left, strong edges from behind, one soft patch of lit smoke, and thin lines like those of the arena floor. `soldiers.py`, `arena.py` and `insignia.py` have one table row per picture, with its paint, its moment and its camera.
+
+**Soldiers, buildings and the nuke are built like the [console portraits](../visuals/forge-units.md#portraits)** since 2026-12-27, from the same fine models, with the same worn steel, dark glass and lamps (`studio`). Before, they came from the coarse models of the match in smooth paint, and beside the new portraits they looked like toys, with bright bars for eyes. What differs, because they are smaller and carry their own paint: lighter steel, fainter seams, less varnish (`STEEL`, `SEAMS`, `VARNISH`), and an eye slit of a knight is black. So **after changing a head, the glass or a building, render these again as well**, not only the portraits. Everybody has chosen one of them: keep the pose, the paint and the lines behind it, so it stays the picture they chose.
 
 1. One big subject, seen from close by and lighter than what is behind it. Check it at 24 pixels, in its frame.
 2. The game cuts the corners off. Keep the subject away from them.
-3. Calm paint. Light may come from a shot, an engine, a welder or a lens, never from the armor itself.
+3. Calm paint. Light may come from a shot, an engine, a welder or a lens, never from the armor itself. The lamp makes dark paint pale and red paint pink: choose a darker paint or take light away (`front`), instead of a stronger color.
 4. The lines behind a soldier are those of the floor tile that makes it.
 5. Look at it small once more: a helmet with fins turned into the head of a bird, and spread wings into the ears of a rabbit. Both got another view.
 6. Add the picture to the catalog. A test checks that its file exists.
