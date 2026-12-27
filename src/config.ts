@@ -770,6 +770,20 @@ export const AI_PARTNER = {
   defendFor: 35,
   lookFor: 12,
   calm: 12,
+  /**
+   * From there it goes out to enemies once `helpFrom` of them shoot at the partner's soldiers or buildings within `helpRadius`. It comes back when it
+   * has seen no more of that for `helpHold` seconds. Enemies at the place itself count `placeFirst` times as much when both need it.
+   */
+  helpFrom: 2,
+  helpRadius: 30,
+  helpHold: 4,
+  placeFirst: 2,
+  /**
+   * Enemies who only shoot at the building it stands beside, within `postRadius` of the place, waste their shots. It goes out to them when it is
+   * `sally` times as strong, and otherwise lets them come.
+   */
+  postRadius: 15,
+  sally: 1.5,
   /** The army is there once this share of its soldiers is this close. */
   thereShare: 0.5,
   thereRadius: 24,

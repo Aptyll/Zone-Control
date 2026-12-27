@@ -276,7 +276,9 @@ export class AIController {
     const goesOn = onPush && this.mode === 'attack' && threatened !== null && threatValue > 3 && (tick < this.stormUntil || minor);
     const smallThreat = goesOn || (threatened !== null && threatValue > 3 && threatValue * AI_DEFEND.detachRatio < totalValue * AI_DEFEND.fullDefendShare);
     const free = goesOn ? main.filter((u) => sq(u.x - cx) + sq(u.y - cy) >= sq(AI_RADIUS.army * AI_PUSH.atFront)) : main;
-    this.updateDetachment(w, free, smallThreat && !careless ? threatened : null, threatValue);
+    // close to where the partner asked for help, that is up to the whole army (Teamwork.plan)
+    const covered = threatened !== null && threatened.owner !== this.player && this.team.guards(threatened);
+    this.updateDetachment(w, free, smallThreat && !careless && !covered ? threatened : null, threatValue);
     if (this.defenders.size) {
       for (let i = main.length - 1; i >= 0; i--) if (this.defenders.has(main[i].id)) main.splice(i, 1);
     }
@@ -330,7 +332,7 @@ export class AIController {
     const now: Situation = {
       mode: this.mode, army: main, x: cx, y: cy, target: this.target, threatened, threat: threatValue, strength: totalValue,
       helping: this.mode === 'defend' || this.defenders.size > 0, enemies, worth: (units, x, y, r) => this.sumValue(w, units, x, y, r),
-      bunkers: () => this.knownEnemyBunkers(w),
+      bunkers: () => this.knownEnemyBunkers(w), fight: (place, at) => this.fightNear(w, enemies, friends, totalValue, place, at),
     };
     const together = this.team.request;
     const asked = this.team.plan(w, now);
@@ -355,7 +357,9 @@ export class AIController {
       waits = true;
     }
     this.call(w);
-    this.manageGuns(w, army, friends, enemies, guarded, goal, waits, haven, cx, cy);
+    // Howitzers shoot far enough to stay at a place they were asked to defend
+    const front = asked && this.team.request?.kind !== 'attack' ? { ...goal, x: asked.at.x, y: asked.at.y } : goal;
+    this.manageGuns(w, army, friends, enemies, guarded, front, waits, haven, cx, cy);
     if (this.teamsOut(w) >= this.p.garrisonFrom) this.manageGarrisons(w, main, enemies, myBunkers);
     if (this.p.useStim) this.useStim(w, main, theirs);
     if (this.p.focusFire && this.mode !== 'retreat') this.focusFire(w, main, enemies, goal);
@@ -830,6 +834,50 @@ export class AIController {
     return v;
   }
 
+  /** Whether this army, with the partner's soldiers there, would have less than `odds` times the strength of the enemies around a spot. */
+  private outmatched(w: World, enemies: Unit[], friends: Unit[], mine: number, x: number, y: number, odds: number): boolean {
+    return mine + this.sumValue(w, friends, x, y, AI_RADIUS.army) < this.enemyForce(w, enemies, x, y, AI_RADIUS.enemies) * odds;
+  }
+
+  /**
+   * Where to help close to a place that a partner asked this army to defend: the middle of the enemies who shoot at that partner's soldiers and
+   * buildings around there. It is the place itself when the army is needed there more, and null when nobody shoots or the fight is lost already. Once
+   * the army takes part (`now` is where), its own soldiers keep the fight going too.
+   */
+  private fightNear(
+    w: World, enemies: Unit[], friends: Unit[], mine: number, place: { x: number; y: number }, now: { x: number; y: number } | null,
+  ): { x: number; y: number } | null {
+    let n = 0;
+    let post = 0; // those who shoot at the building the army stands beside
+    let x = 0;
+    let y = 0;
+    for (const e of enemies) {
+      const hit = e.inRange && e.type !== UT.Howitzer ? w.targetOf(e) : null;
+      if (!hit || !w.allied(hit.owner, this.player) || (hit.owner === this.player && !now)) continue;
+      const d = hypot(hit.x - place.x, hit.y - place.y);
+      if (d > AI_PARTNER.helpRadius) continue;
+      n++;
+      if (e.targetIsStruct && d < AI_PARTNER.postRadius) post++;
+      x += e.x;
+      y += e.y;
+    }
+    if (n < AI_PARTNER.helpFrom) return null;
+    x /= n;
+    y /= n;
+    if (!now && this.outmatched(w, enemies, friends, mine, x, y, post > n / 2 ? AI_PARTNER.sally : this.p.retreatRatio)) return null;
+    let there = 0;
+    let here = 0;
+    for (const e of enemies) {
+      const [toFight, toPlace] = [hypot(e.x - x, e.y - y), hypot(e.x - place.x, e.y - place.y)];
+      if (Math.min(toFight, toPlace) > AI_RADIUS.threat) continue;
+      if (toFight < toPlace) there += this.value(w, e);
+      else here += this.value(w, e);
+    }
+    if (there <= here * AI_PARTNER.placeFirst) return place;
+    // a fight that drifts a little is still the same place
+    return now && hypot(x - now.x, y - now.y) < AI_DEFEND.fightGrid ? now : { x, y };
+  }
+
   /** Where a partner is fighting close to our army, or null. `mine` is what we could bring. */
   private partnerFight(w: World, enemies: Unit[], friends: Unit[], mine: number, cx: number, cy: number): { x: number; y: number } | null {
     if (!enemies.length) return null;
@@ -851,7 +899,7 @@ export class AIController {
     // A human is followed anywhere. Two computer players would drag each other into an enemy base, one fight at a time.
     if (w.partners(this.player).some((p) => !p.isAI)) return { x, y };
     // Too late to help: the pair would only lose two armies instead of one.
-    if (mine + this.sumValue(w, friends, x, y, AI_RADIUS.army) < this.enemyForce(w, enemies, x, y, AI_RADIUS.enemies) * this.p.retreatRatio) return null;
+    if (this.outmatched(w, enemies, friends, mine, x, y, this.p.retreatRatio)) return null;
     let ours = Infinity;
     let theirs = Infinity;
     for (const s of w.structures) if (s.alive && s.type === ST.Bunker && w.allied(s.owner, this.player)) ours = Math.min(ours, hypot(s.x - x, s.y - y));

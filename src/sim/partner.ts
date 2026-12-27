@@ -17,6 +17,8 @@ interface Request {
   /** On the way with enough soldiers, and arrived. */
   started: boolean;
   there: boolean;
+  /** The fight close to the place where it helps now, and the tick it goes back when it sees no more of it. */
+  fight: { x: number; y: number; until: number } | null;
   /** Its own strength at the best moment of the attack. */
   best: number;
   /** The tick it stops trying to join the partner's army first. */
@@ -25,7 +27,7 @@ interface Request {
   said: Set<string>;
 }
 
-/** Where the army goes for the partner now. `struct` is the bunker to attack at `at`, or -1 when there is none. */
+/** Where the army goes for the partner now. `at` is the place the partner meant, and `struct` the bunker to attack there, or -1 when there is none. */
 interface Plan {
   x: number;
   y: number;
@@ -84,6 +86,8 @@ export interface Situation {
   threat: number;
   helping: boolean;
   strength: number;
+  /** Where to help the partner in a fight close to a place, or null. `now` is where the army helps already. The place itself when it is needed there more. */
+  fight(place: { x: number; y: number }, now: { x: number; y: number } | null): { x: number; y: number } | null;
   /** The enemies it can see, and how strong a number of units is within a radius of a spot. */
   enemies: readonly Unit[];
   worth(units: readonly Unit[], x: number, y: number, radius: number): number;
@@ -130,7 +134,7 @@ export class Teamwork {
     }
     const { kind, x, y, struct } = news;
     const time = kind === 'attack' ? AI_PARTNER.attackFor : AI_PARTNER.travelFor;
-    this.request = { kind, x, y, struct, implied: false, until: w.tick + time * SIM_HZ, started: false, there: false, best: 0, meetUntil: Infinity, said: new Set() };
+    this.request = { kind, x, y, struct, implied: false, until: w.tick + time * SIM_HZ, started: false, there: false, fight: null, best: 0, meetUntil: Infinity, said: new Set() };
     this.restUntil = 0;
     return true;
   }
@@ -149,7 +153,13 @@ export class Teamwork {
     }
     // it does not walk out of an attack of its own that is already being fought
     if (!r && s.mode === 'attack' && s.target && hypot(s.x - s.target.x, s.y - s.target.y) < AI_RADIUS.enemies && s.worth(s.enemies, s.target.x, s.target.y, AI_RADIUS.enemies) > 0) return;
-    this.request = { kind: 'attack', x: going.x, y: going.y, struct: Math.max(-1, going.id), implied: true, until, started: false, there: false, best: 0, meetUntil: Infinity, said: new Set() };
+    this.request = { kind: 'attack', x: going.x, y: going.y, struct: Math.max(-1, going.id), implied: true, until, started: false, there: false, fight: null, best: 0, meetUntil: Infinity, said: new Set() };
+  }
+
+  /** Whether it was asked to defend a place this close. */
+  guards(b: { x: number; y: number }): boolean {
+    const r = this.request;
+    return r !== null && r.kind !== 'attack' && hypot(b.x - r.x, b.y - r.y) <= AI_PARTNER.helpRadius;
   }
 
   /** True once when it has to pull back: the partner asked for that, or their attack together is lost. */
@@ -203,16 +213,23 @@ export class Teamwork {
       this.answer(w, r, 'busy');
       return null;
     }
+    // to defend a place is also to help the partner in a fight close to it. Then the army goes back
+    if (r.kind !== 'attack') {
+      const fight = s.fight(r, r.fight);
+      if (fight === r || (!fight && r.fight && w.tick >= r.fight.until)) r.fight = null;
+      else if (fight) r.fight = { x: fight.x, y: fight.y, until: w.tick + AI_PARTNER.helpHold * SIM_HZ };
+    }
+    const to = r.fight ?? r;
     const soldiers = s.army.filter((u) => u.type !== UT.Howitzer);
-    const close = soldiers.filter((u) => hypot(u.x - r.x, u.y - r.y) < AI_PARTNER.thereRadius).length;
+    const close = soldiers.filter((u) => hypot(u.x - to.x, u.y - to.y) < AI_PARTNER.thereRadius).length;
     if (!r.there && close > 0 && close >= soldiers.length * AI_PARTNER.thereShare) {
       r.there = true;
       if (r.kind !== 'attack') r.until = w.tick + (r.kind === 'defend' ? AI_PARTNER.defendFor : AI_PARTNER.lookFor) * SIM_HZ;
     }
     if (r.kind !== 'attack') {
-      if (r.there && enemies > 1) r.until = Math.max(r.until, w.tick + AI_PARTNER.calm * SIM_HZ);
+      if (r.there && (r.fight || enemies > 1)) r.until = Math.max(r.until, w.tick + AI_PARTNER.calm * SIM_HZ);
       this.answer(w, r, 'going');
-      return { x: r.x, y: r.y, struct: -1, at: r };
+      return { x: to.x, y: to.y, struct: -1, at: r };
     }
     if (r.struct < 0) {
       // the spot was only a rough hint: take the bunker next to it, or be done when nothing is left there

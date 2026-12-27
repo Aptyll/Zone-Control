@@ -244,6 +244,66 @@ describe('a computer partner', () => {
     expect(armyAt(w, 1, bunkerOf(w, 0).x, bunkerOf(w, 0).y)).toBeLessThan(30);
   });
 
+  describe('at a place it was asked to defend', () => {
+    const place = { x: 62.5, y: 162.5 };
+    /** The partner's army has come there from its corner, and `fight` starts one between the player and an enemy so far away, in the direction of the middle. */
+    const guard = () => {
+      const w = make();
+      const b = w.addStructure(0, ST.Bunker, place.x, place.y, true);
+      for (const s of w.structures) s.makesUnits = false;
+      const at = (d: number): [number, number] => [place.x + d * Math.SQRT1_2, place.y - d * Math.SQRT1_2];
+      squad(w, 1, 24, ...at(-25));
+      const ai = new AIController(1, 'normal');
+      signal(w, 0, 'defend', place.x, place.y);
+      play(w, 10, [ai]);
+      const attack = (player: number, units: number[], [x, y]: [number, number]) => w.issue({ t: 'move', player, units, x, y, attack: true });
+      const fight = (d: number, mine: number, theirs: number) => {
+        attack(0, squad(w, 0, mine, ...at(d)), at(d + 13));
+        attack(2, squad(w, 2, theirs, ...at(d + 13)), at(d));
+      };
+      const enemies = (player = 2) => w.units.filter((u) => u.alive && u.owner === player && u.type !== UT.Builder).length;
+      const shooting = () => w.units.filter((u) => u.alive && u.owner === 1 && u.inRange).length;
+      return { w, ai, b, at, attack, fight, enemies, shooting, from: () => armyAt(w, 1, place.x, place.y) };
+    };
+
+    it('helps the player in a fight close to it, and goes back', () => {
+      const { w, ai, fight, enemies, shooting, from } = guard();
+      expect(from()).toBeLessThan(12);
+      fight(22, 12, 18);
+      play(w, 6, [ai]);
+      expect(shooting()).toBeGreaterThan(3);
+      play(w, 10, [ai]);
+      expect(enemies()).toBe(0);
+      play(w, 8, [ai]);
+      expect(from()).toBeLessThan(12);
+    });
+
+    it('leaves a fight far away alone, and one it would lose', () => {
+      for (const [d, foes] of [[45, 18], [22, 60]]) {
+        const { w, ai, fight, from } = guard();
+        fight(d, 12, foes);
+        play(w, 4, [ai]);
+        expect(from()).toBeLessThan(12);
+      }
+    });
+
+    it('goes out to enemies who shoot at the bunker from the other side', () => {
+      const { w, ai, b, at, enemies } = guard();
+      w.issue({ t: 'attack', player: 2, units: squad(w, 2, 15, ...at(18)), target: b.id, isStruct: true });
+      play(w, 15, [ai]);
+      expect(enemies()).toBe(0);
+    });
+
+    it('stays while more enemies are at the place itself', () => {
+      const { w, ai, attack, fight, enemies, from } = guard();
+      attack(4, squad(w, 4, 14, place.x - 18, place.y), [place.x, place.y]);
+      fight(26, 5, 7);
+      play(w, 4, [ai]);
+      expect(enemies(2)).toBeGreaterThan(0);
+      expect(from()).toBeLessThan(12);
+    });
+  });
+
   it('gathers first when it has next to no army, then goes', () => {
     const w = make();
     const ai = new AIController(1, 'normal');
