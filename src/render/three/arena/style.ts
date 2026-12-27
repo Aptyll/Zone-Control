@@ -158,12 +158,12 @@ export const ARENA = {
    */
   damage: { stages: [0.75, 0.5, 0.25], every: [0.3, 0.17, 0.12], flameEvery: 0.05 },
   /** Burnt wreckage: how fine the blotches of soot are, and how dark and light they get. It does not shine. `ash` is how much
-   * color the fire takes out of the paint, because dark yellow would read as brown rust. */
-  soot: { scale: 1.3, dark: 0.35, light: 1.0, ash: 0.75 },
+   * color the fire takes out of the paint, because dark yellow would read as brown rust. `dust` is the pale ash that lies on whatever faces up. */
+  soot: { scale: 1.8, dark: 0.62, light: 0.95, ash: 0.3, dust: '#16181c' },
   /**
    * A building coming down: the walls give way at `burst` seconds, the wreck lies there cooling and then sinks into the
    * floor by `depth` during the last `sink` of its `seconds`. It lies low because units can walk there at once. `tone` is how dark
    * it burns, `paint` how much of its team color is left, `char` how long that takes.
    */
-  collapse: { burst: 0.14, seconds: 14, sink: 2.2, depth: 1.5, tone: 0.42, paint: 0.14, char: 0.6 },
+  collapse: { burst: 0.14, seconds: 14, sink: 2.2, depth: 1.5, tone: 0.6, paint: 0.4, char: 0.6 },
 } as const;
