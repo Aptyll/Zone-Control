@@ -298,7 +298,8 @@ export const STEPS: StepDef[] = [
       const at: Anchor[] = b?.alive ? [{ kind: 'point', x: b.x, y: b.y, r: b.half + 1, tone: 'go' }] : [];
       return c.host.bunkersSelected() ? at : [...at, tab(2)];
     },
-    camera: { along: () => null },
+    // the new bunker stays in the picture, so that the player sees it go up, and then both lines to the meeting point
+    camera: { along: (c) => newBunkerOrdered(c.world, c.tw.human, c.tw.homeBunker) },
     done: (c) => c.acted('rally'),
     success: () => 'New soldiers walk there by themselves from now on.',
   },

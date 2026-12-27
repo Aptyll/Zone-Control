@@ -23,6 +23,11 @@ const SECONDS = { show: 2.4, first: 4.5, down: 1.2, deaf: 0.4 };
 const FIRST_MATCHES = 3;
 /** The rest of the arena is hidden again after this share of the way down, when it is out of the picture. */
 const HIDE_AT = 0.7;
+/**
+ * The match screen comes in from this share of the way down on, and is complete when the camera is there. Before that the whole
+ * arena is still in the picture, and the console would lie on the corner that the player is looking for.
+ */
+const HUD_AT = 0.4;
 /** Offer to start without the models after this many seconds. Simple shapes turn into them later. */
 const OFFER_SKIP_AFTER = 10;
 /** Room for the edge of the arena, in world units, and how wide what is seen of it is. */
@@ -287,7 +292,6 @@ export class Intro {
     this.home = { x: cam.x, y: cam.y, zoom: cam.zoom };
     this.look(this.from);
     this.el.classList.add('leaving');
-    this.hud.classList.replace('opening', 'arriving');
   }
 
   private descend(): void {
@@ -300,6 +304,7 @@ export class Intro {
       else this.look(this.home);
       return this.stop();
     }
+    if (t >= HUD_AT) this.hud.classList.replace('opening', 'arriving');
     const { from, home: to } = this;
     const zoom = from.zoom * (to.zoom / from.zoom) ** ease(t);
     // the same spot of the arena stays under the same spot of the window all the way, as when zooming with the wheel

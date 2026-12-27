@@ -37,6 +37,8 @@ export interface TipCtx {
   readonly goal?: Goal | null;
   /** Armies lost in a row without an enemy bunker falling. */
   readonly losses: number;
+  /** An enemy bunker that was repaired after the player's army had shot at it. They have seen both. */
+  readonly mended?: Structure | null;
 }
 
 /** The picture in front of a tip, so that it can be guessed before it is read. `foe`: in the color of an enemy. */
@@ -150,6 +152,10 @@ function nearestBunker(c: TipCtx): Structure | null {
 const roomAtHome = (c: TipCtx) => !c.w.structures.some((s) => s.alive && s.owner === c.me && underFire(s, c.w.tick)) &&
   c.w.structures.some((s) => s.alive && s.built && s.owner === c.me && s.type === ST.Bunker && !c.w.garrisonOf(s).length && isAt(c, c.me, s));
 
+/** A bunker of the player's that was damaged in a fight that is over, while the Builder has nothing to do. */
+const worn = (c: TipCtx) => (!c.w.players[c.me].autoRepair && c.w.units.some((u) => u.alive && u.owner === c.me && u.type === UT.Builder && u.order === Order.Idle)
+  ? c.w.structures.find((s) => s.alive && s.built && s.owner === c.me && s.type === ST.Bunker && s.hp < s.maxHp * TIPS.worn && !underFire(s, c.w.tick)) : undefined);
+
 /** The crystal closest to home that the player can see. */
 const crystal = (c: TipCtx) => c.w.crystals.find((k) => c.w.fog.isVisible(c.me, k.x, k.y));
 
@@ -233,6 +239,12 @@ export const TIP_LIST: TipDef[] = [
     text: () => 'An enemy builds a <b>new bunker</b>: it flashes on the minimap. Press {army} {attack} and {LMB} click it while it is weak.',
   },
   {
+    // a test player found out by chance that all their work on it was gone
+    id: 'mended', about: { show: 'builder', foe: true }, seconds: 14, timely: () => true,
+    ready: (c) => !!c.mended?.alive, done: () => false, pings: (c) => (c.mended ? [lit(c.mended)] : []),
+    text: () => 'An enemy Builder <b>repaired the bunker</b> you shot at. Stay until it falls, or shoot the Builder first.',
+  },
+  {
     id: 'partner', about: 'partner', seconds: 14,
     ready: (c) => c.w.partners(c.me).length > 0 && c.w.time >= TIPS.partnerAt, done: () => false, glow: '.team.own, .mate.on',
     text: (c) => `<b>${c.host.name(c.w.partners(c.me)[0].id)}</b> is your partner, and you win together. Attack side by side: you are twice as strong.`,
@@ -272,6 +284,12 @@ export const TIP_LIST: TipDef[] = [
     id: 'inside', about: { show: 'bunker' }, seconds: 20,
     ready: (c) => c.did('attacked') && roomAtHome(c), still: roomAtHome, done: (c) => c.did('garrison'),
     text: (c) => `Press {army}, then {RMB} right-click <b>your bunker</b>: ${c.w.garrisonCapacity(c.me)} soldiers go inside and shoot out, safe while it stands.`,
+  },
+  {
+    id: 'repair', about: { sign: 'repair' }, seconds: 25,
+    ready: (c) => !!worn(c), still: (c) => !!worn(c), done: (c) => c.did('repair') || c.w.players[c.me].autoRepair,
+    pings: (c) => { const s = worn(c); return s ? [lit(s)] : []; },
+    text: () => 'Press {builder} {repair} and {LMB} click your <b>damaged bunker</b>. {RMB} right-click Repair, and it always happens by itself.',
   },
   {
     id: 'bunker', about: { show: 'bunker' }, seconds: 45, timely: () => true,
@@ -396,6 +414,9 @@ export class TipEngine {
   private goal: Goal | null = null;
   /** Until when, in game seconds, `now` comes back to it. */
   private patience = 0;
+  /** The least health at which the player's army left each enemy bunker. */
+  private low = new Map<number, number>();
+  private mended: Structure | null = null;
 
   constructor(private host: TipHost, private skipBasics = false, private list = TIP_LIST) {
     this.learned = load();
@@ -430,6 +451,7 @@ export class TipEngine {
       return;
     }
     if (w.players[this.host.human].bunkerCount > 1) this.acted.add('bunker');
+    this.watchRepairs(w);
     const lost = this.fights.update(w);
     if (lost && timesRead(`tip.loss.${lost.why}`) < TIPS.reads) [this.loss, this.lostAt] = [lost, this.clock];
     if (w.time > this.patience) this.goal = null;
@@ -474,6 +496,19 @@ export class TipEngine {
       this.loss = null;
     }
     this.fresh.clear();
+  }
+
+  private watchRepairs(w: World): void {
+    const me = this.host.human;
+    for (const s of w.structures) {
+      if (!s.alive || !s.built || s.type !== ST.Bunker || w.allied(s.owner, me) || w.structVisibilityFor(me, s) !== 1) continue;
+      const health = s.hp / s.maxHp;
+      const low = this.low.get(s.id) ?? 1;
+      if (low <= TIPS.mended.hurt && health >= low + TIPS.mended.by) {
+        this.mended = s;
+        this.low.delete(s.id);
+      } else if (health < low && isAt(this.ctx(w), me, s)) this.low.set(s.id, health);
+    }
   }
 
   /** What the current tip waits for, and how many there are. */
@@ -545,7 +580,7 @@ export class TipEngine {
   }
 
   private ctx(w: World): TipCtx {
-    return { w, me: this.host.human, host: this.host, did: (n) => this.acted.has(n), just: (n) => this.fresh.has(n), loss: this.loss, told: this.told, goal: this.goal, losses: this.fights.setbacks };
+    return { w, me: this.host.human, host: this.host, did: (n) => this.acted.has(n), just: (n) => this.fresh.has(n), loss: this.loss, told: this.told, goal: this.goal, losses: this.fights.setbacks, mended: this.mended };
   }
 }
 

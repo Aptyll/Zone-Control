@@ -1,4 +1,4 @@
-import { SIM_HZ, STRUCT_STATS, TUTORIAL, UT } from '../config';
+import { BUILD, SIM_HZ, STRUCT_STATS, TUTORIAL, UT } from '../config';
 import { Order, type SimEvent } from '../sim/entities';
 import type { World } from '../sim/world';
 import type { TutorialWorld } from './setup';
@@ -164,7 +164,9 @@ export class TutorialDirector {
       if (s.built) s.hp = s.maxHp;
       // training buildings go up fast, but only while the Builder is at work
       else if (s.progress < 0.99 && w.units.some((u) => u.alive && (u.buildSite === s.id || (u.order === Order.Repair && u.targetIsStruct && u.target === s.id)))) {
-        s.progress = Math.min(0.99, s.progress + (TUTORIAL.buildSpeed - 1) / (STRUCT_STATS[s.type].buildTime * SIM_HZ));
+        const more = (TUTORIAL.buildSpeed - 1) / (STRUCT_STATS[s.type].buildTime * SIM_HZ);
+        s.progress = Math.min(0.99, s.progress + more);
+        s.hp = Math.min(s.maxHp, s.hp + s.maxHp * (1 - BUILD.constructionStartHpFrac) * more); // else it looks as if somebody had shot at it
       }
     }
     const eb = w.structById(this.tw.enemyBunker);

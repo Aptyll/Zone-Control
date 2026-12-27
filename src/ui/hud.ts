@@ -457,7 +457,7 @@ export class Hud {
 
   private updateTips(dt: number): void {
     const on = tipsSetting.value && !this.g.scenario?.hidesTips && !this.g.replay && !this.end.told;
-    if (on && !this.g.paused && !this.g.intro?.showing) this.tips.update(dt, this.g.world, this.news.told);
+    if (on && !this.g.paused && !this.g.intro?.on) this.tips.update(dt, this.g.world, this.news.told);
     const tip = on ? this.tips.current : null;
     this.el.hint.classList.toggle('hidden', !tip);
     if (tip !== this.tipShown) {
