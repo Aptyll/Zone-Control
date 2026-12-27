@@ -28,7 +28,7 @@
     inset calc(-1 * var(--thin)) calc(-1 * var(--thin)) 0 var(--lo);
 }
 /* rows of small ones have no room for a light each, so there is one behind all of them */
-#sel-body:is(.rows, .tight):not(:has(> .sums)) { --tint: var(--flow), radial-gradient(ellipse 58% 86% at 50% 48%, #48525c, #353d46a0 50%, #1b202500); }
+#sel-body:is(.rows, .tight):not(:has(> .sums)) { --tint: var(--flow), radial-gradient(ellipse 58% 86% at 50% 48%, #465969, #33404ba0 50%, #1b202500); }
 /* how wide a picture is, and where the words beside it begin. The width of a place is in pixels, because Safari compares the conditions below with the wrong size without it */
 #sel-body > * { --win: calc(var(--u) - 8px); --words: calc(var(--win) + 14px); position: relative; width: calc(var(--wide) / var(--columns)); }
 /* something else was picked: its picture and its words are there at once and settle in a moment */
@@ -42,16 +42,32 @@
 .portrait, .still {
   --soft: 50px; --end: 0px; --out: 90deg; --begin: 0px;
   position: absolute; left: var(--half); top: var(--half); bottom: var(--half); width: calc(var(--words) - 2px); box-sizing: border-box; padding-right: calc(var(--words) - 2px - var(--win));
-  overflow: hidden; display: grid; place-content: start center;
-  background: linear-gradient(var(--tongue), color-mix(in srgb, var(--tongue), transparent) 12px, transparent 36px), radial-gradient(ellipse 66% 92% at 36% 26%, #4b5661, #2e353d 54%, #1b2025);
+  overflow: hidden; display: grid; place-content: start center; justify-items: center;
+  background: linear-gradient(var(--tongue), color-mix(in srgb, var(--tongue), transparent) 12px, transparent 36px),
+    radial-gradient(ellipse 42% 60% at 62% 30%, var(--spot)), radial-gradient(ellipse 66% 92% at 36% 26%, var(--studio2), var(--studio3) 54%, #1b2025);
   clip-path: polygon(0 0, 100% 0, 100% 100%, var(--bl) 100%, 0 calc(100% - var(--bl)));
   mask: linear-gradient(var(--out), transparent, #000 var(--begin), #000 calc(100% - var(--end) - var(--soft)), #000c calc(100% - var(--end) - 0.68 * var(--soft)), #0004 calc(100% - var(--end) - 0.3 * var(--soft)), transparent calc(100% - var(--end))) no-repeat;
 }
 /* a building stands in the middle and has no shoulders to cut, so only its light runs out */
 [data-picture] { --soft: 30px; }
-:is(.portrait, .still) > canvas { display: block; grid-area: 1 / 1; }
+:is(.portrait, .still) > canvas { display: block; grid-area: 1 / 1; position: relative; }
 /* the column is as wide as the place. Otherwise the picture's own pixels make it, and in a small window it has fewer than its width here says */
-.crew > .portrait, .works > .still { grid-template-columns: 100%; justify-items: center; }
+.crew > .portrait, .works > .still { grid-template-columns: 100%; }
+/*
+ * On the wall behind a soldier is the floor of the tile that makes them, and behind a bunker the one it stands on: squares,
+ * arrows, hexagons or rings around the face. So who belongs to which tile can be seen without a word. The lines are so faint
+ * that one finds them at the second look, and they end before they touch a helmet, or they would look like antennas on it.
+ */
+:is([data-face='0'], [data-ring='0']) { --wall: url(walls/grid.svg) calc(46% - 1.5px) calc(27% - 8.5px); }
+:is([data-face='1'], [data-ring='1']) { --wall: url(walls/chevrons.svg) calc(46% + 33px) 4px repeat-y; }
+:is([data-face='2'], [data-ring='2']) { --wall: url(walls/hexagons.svg) calc(46% - 1.3px) calc(27% - 12.7px); }
+:is([data-face='3'], [data-ring='3']) { --wall: url(walls/rings.svg) calc(46% - 7.4px) calc(27% - 42.8px) no-repeat; }
+:is(.portrait, .still) { --hole: radial-gradient(ellipse 27% 32% at 46% 28%, transparent 88%, #000 150%); --reach: radial-gradient(ellipse 56% 92% at 50% 26%, #000 50%, transparent); }
+.portrait[data-ring] { --hole: linear-gradient(#000 0 0); }
+:is(.portrait, .still):is([data-face], [data-ring])::before {
+  content: ''; grid-area: 1 / 1; width: 222px; height: 148px; background: var(--wall, none);
+  mask: var(--hole) intersect, var(--reach) intersect, linear-gradient(transparent, #000 13px);
+}
 :is(.one > .portrait:hover, .pick:hover > .portrait) > canvas { filter: brightness(1.15); }
 /* a building stands in the lower half of its picture. There is some air on both sides of it */
 #sel-body { --pic: 134px; --up: -17px; --mast: 0.83; }
@@ -62,6 +78,7 @@
 /* a mast fills its picture from top to bottom. It is shown smaller, on the same ground as the others */
 .tall > canvas { width: calc(var(--mast) * var(--pic)); height: calc(var(--mast) * var(--pic)); translate: 0 calc(var(--up) + (0.964 - 0.966 * var(--mast)) * var(--pic)); }
 /* a building that is not finished comes out of the dark from the ground up. No line where it ends: a bright one looked like a mark for the selected one */
+.site > .portrait[data-ring] { --hole: radial-gradient(ellipse 27% 40% at 50% 40%, transparent 80%, #000 130%); }
 .site > :is(.portrait, .still) > canvas { --to: calc(12% + 64% * var(--done)); mask: linear-gradient(to top, #000 var(--to), #0004 calc(var(--to) + 12px)); }
 /* every slab starts with a name on the same line */
 .sel-name, .pick-name { position: absolute; left: var(--words); right: 12px; top: 9px; white-space: nowrap; overflow: hidden; font: 700 20px/26px var(--font); color: #eef2f6; font-variant-numeric: tabular-nums; }
@@ -99,10 +116,11 @@
 /* no room beside the picture: the words stand below the face, with the health under them, and what is behind them runs out into the plate */
 @container pick (max-width: 280px) {
   .pick > .portrait { width: auto; right: 0; padding: 0; background: none; mask: none; }
-  /* everybody stands in a light of their own, which ends before the next one's begins */
-  #sel-body:not(.rows, .tight) > .pick::before {
-    content: ''; position: absolute; inset: var(--half) 0 30px; pointer-events: none; opacity: var(--lamp, 1);
-    background: radial-gradient(ellipse 47% 76% at 50% 36%, #57636f, #38414a 52%, #20262b00);
+  /* everybody stands in a light of their own, which ends before the next one's begins. (An element and no ::before, which Firefox does not style by the size of its own box) */
+  #sel-body:not(.rows, .tight) > .pick > .lamp {
+    position: absolute; inset: var(--half) 0 30px; pointer-events: none; opacity: var(--lamp, 1);
+    background: radial-gradient(ellipse 32% 40% at 71% 27%, var(--spot)), radial-gradient(ellipse 47% 76% at 50% 36%, var(--studio2), var(--studio3) 52%, #20262b00);
+    mask: linear-gradient(transparent, #000 18px); /* the tabs above throw a shadow on it, and below the open one is no edge */
   }
   /*
    * The shoulders run out into the dark before that, and all of them are gone where the names begin. (Until 2026-12-26 each
@@ -118,6 +136,10 @@
       linear-gradient(#000 46%, #0007 60%, transparent 74%);
   }
   .crew > .portrait > canvas { width: 100% !important; height: auto !important; margin-top: calc((222px - var(--broad)) / 5); }
+  .crew > .portrait::before { width: 100%; height: auto; aspect-ratio: 1.5; margin-top: calc((222px - var(--broad)) / 5); }
+  /* a building does not cover what is behind its name */
+  .post > .portrait { grid-template-columns: 100%; --reach: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent) intersect, linear-gradient(#000 50px, transparent 96px); }
+  .post > .portrait::before { width: 100%; }
   .pick .pick-name { display: flex; justify-content: center; gap: 6px; left: 4px; right: 4px; top: auto; bottom: 16px; line-height: 26px; }
   .pick .name { font-size: 16px; font-weight: 600; }
   .post .pick-name:has(small:not(:empty)) i { display: none; }
@@ -137,7 +159,8 @@
 }
 @container pick (max-width: 90px) { .crew .pick-name small { display: none; } }
 
-/* many buildings: rows of small ones */
+/* many buildings: rows of small ones, with no room for the wall behind them */
+:is(.rows, .tight) .portrait::before { display: none; }
 .rows .pick > .portrait { width: 76px; right: auto; }
 .rows .pick .pick-name { display: grid; justify-content: start; gap: 0; left: 78px; right: 6px; top: 12px; bottom: auto; line-height: 17px; }
 .rows .pick .name { font-size: var(--small); }
@@ -253,6 +276,7 @@
 /* the line between the two is as thin as the one between the words and the numbers of a soldier */
 .sums + .sums { background: linear-gradient(#ffffff1a 0 0) 0 0 / 100% var(--thin) no-repeat; }
 .sums > .still { width: min(128px, var(--left) - 76px); padding: 0; --soft: 46px; }
+.sums > .still::before { display: none; }
 /* the numbers count, and the name only says whose they are */
 .sums > .sel-name { left: calc(var(--left) - 88px); right: auto; top: 14px; font: 600 16px/22px var(--font); color: #aeb8c2; }
 .sums > .numbers { position: absolute; left: var(--left); right: 6px; top: 12px; bottom: auto; }

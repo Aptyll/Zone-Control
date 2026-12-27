@@ -17,6 +17,8 @@ The game's normal look since 2026-12-24, picked by Noah from three training-simu
 | Third | Brute | Hexagons |
 | Center | Sniper | Range circles and a cross |
 
+The same four patterns stand behind the soldiers and bunkers in the unit display (`src/ui/walls/`) and on the landing page (`src/landing/floor-*.svg`). Change one and you have to change it there, too.
+
 Each ring is also one small step lighter than the one outside it. Every tile carries a quiet symbol of the unit it makes. It is lighter than the tile's lit edge, because it is the rule a new player has to learn. The same symbol is on the roof of a bunker built there.
 
 - **Held tile:** a thin line in the owner's color around a tile with a bunker on it. If two players have a bunker on one tile, the older bunker keeps the line.

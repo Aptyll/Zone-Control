@@ -329,7 +329,7 @@ export class SelectionPanel {
         attrs: `data-type="${types[0]}"`, face: `<span class="portrait" data-face="${types[0]}" ${who(types[0], `<br>${WHERE}`)}></span>`,
         who: CREW, note: goodFor(w, units[0]), left: '<canvas class="roster"></canvas>', numbers: numbersOf(types[0]),
       })
-      : types.map((t) => `<div class="pick crew" role="button" data-type="${t}" ${who(t, PICK)}><span class="portrait" data-face="${t}"></span>
+      : types.map((t) => `<div class="pick crew" role="button" data-type="${t}" ${who(t, PICK)}><i class="lamp"></i><span class="portrait" data-face="${t}"></span>
         <span class="pick-name">${CREW}</span><canvas class="roster"></canvas><div class="bar"><i></i></div></div>`).join('')), types.length);
     const crews = types.map((type) => {
       const squad = squads.get(type)!;
@@ -517,7 +517,7 @@ export class SelectionPanel {
       // what tells them apart leads. All of them are bunkers, and the picture says so too, so that word is small and goes first where room is short
       const short = bunker ? `${UNIT_STATS[unit].name}<i>bunker</i>` : rows < 2 ? called(s) : shortName(s.type);
       return `<div class="pick post" role="button" data-struct="${s.id}" ${tip(cardHead(elite(s, called(s))) + (bunker ? `Makes ${UNIT_STATS[unit].plural}, because of its tile` : STRUCT_STATS[s.type].blurb) + PICK.replace('these', 'this one').replace('them', 'it'))}>
-        ${place('portrait', looks(s), '', nameOf(s))}<span class="pick-name"><span class="name">${short}${s.elite ? icon('elite') : ''}</span><small></small></span><canvas class="life"></canvas>${bunker ? '<span class="sel-seats"></span>' : ''}<div class="bar"><i></i></div></div>`;
+        <i class="lamp"></i>${place('portrait', looks(s), '', nameOf(s))}<span class="pick-name"><span class="name">${short}${s.elite ? icon('elite') : ''}</span><small></small></span><canvas class="life"></canvas>${bunker ? '<span class="sel-seats"></span>' : ''}<div class="bar"><i></i></div></div>`;
     }).join(''), Math.ceil(all.length / rows), rows);
     for (const s of all) {
       const e = this.one(`[data-struct="${s.id}"]`)!;
