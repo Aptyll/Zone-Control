@@ -18,7 +18,7 @@ const columnOf = (slot: number) => slot % COLUMNS;
 /** The numbers below are for the small keys of a narrow window. On the usual ones everything is larger by this. */
 const LARGER = 87 / 76;
 /** Height of a picture and how far it is pushed up, in HUD pixels, so that its subject stands between the upper edge and the name. */
-const FRAME: Partial<Record<PictureName, [height: number, up: number]>> = { bunker: [52, 9], elite: [52, 9], depot: [52, 5], sensor: [41, -3], shield: [56, 9], turret: [56, 11], howitzer: [54, 2], worker: [43, 0], nuke: [54, 4] };
+const FRAME: Partial<Record<PictureName, [height: number, up: number, left?: number]>> = { bunker: [50, 8, -3], elite: [50, 8, -3], depot: [48, 4, -4], sensor: [41, -3], shield: [52, 7, -4], turret: [52, 9, -4], howitzer: [47, 0, -6], worker: [43, 0], nuke: [51, 3, -4] };
 /** The same beside a mark in the corner, for what would stand below it: smaller, lower and further to the left. */
 const BESIDE: Partial<Record<PictureName, [height: number, up: number, left: number]>> = { turret: [48, 5, 6] };
 /** How wide the grid of a sign is, in HUD pixels, and where nothing stands below the names of a row. */
