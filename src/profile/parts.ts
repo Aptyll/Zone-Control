@@ -64,7 +64,7 @@ addPart('honors', 10, (host, { game, menu }) => {
   const best = milestonesOf(game.recorder?.id ?? '').reverse().sort((a, b) => METALS.indexOf(b.metal) - METALS.indexOf(a.metal));
   const more = best.length - SHOWN;
   host.innerHTML = best.slice(0, SHOWN).map((x) => `<button class="end-honor" data-tip="${x.goal}">${medal(x, 48)}<b>${inTwo(x.name).join('<br>')}</b></button>`).join('')
-    + (more > 0 ? `<button class="end-honor more" data-tip="See all of them">+${more}</button>` : '');
+    + (more > 0 ? `<button class="end-honor more" data-tip="See all of them">${more} more</button>` : '');
   host.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
     game.audio?.click();
     menu.open('profile', 'milestones');

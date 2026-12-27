@@ -1,4 +1,4 @@
-import { repaint, sheet } from './portraits';
+import { type Decal, redecorate, repaint, sheet } from './portraits';
 
 /**
  * Soldiers and buildings in the unit display show what a battle has done to them: scratches first, then gouges, soot and
@@ -100,6 +100,14 @@ export class Scars {
     if (!h) return;
     h.to = Math.max(battered(health), worn) * SCARS.steps;
     if (h.shown === null) this.paint(who, h, Math.round(h.to));
+  }
+
+  /** Paints something else on somebody's armor, below the marks. */
+  decorate(who: number, decal: Decal | null): void {
+    const h = this.all.get(who);
+    if (!h || !redecorate(h.still, decal)) return;
+    if (h.shown) this.paint(who, h, h.shown);
+    else this.changed(who);
   }
 
   /** Call every frame. One picture at a time comes closer to what it should show. */

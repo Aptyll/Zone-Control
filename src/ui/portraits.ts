@@ -33,12 +33,14 @@ export const isFilled = (c: HTMLCanvasElement): boolean => filled.has(c);
 
 /** Where the rendered picture is, in public/forge. `skin` is one of the collection, for units. */
 export const portraitFile = (name: PictureName, skin = ''): string => `${FOLDERS[name]}/portraits/${skin ? `skins/${name}-${skin}` : name}.webp`;
+/** Whether a skin has armor of its own, and not only paint. */
+export const hasArmor = (skin: string): boolean => Object.hasOwn(SPECIALS, skin);
 /** The map that lets a soldier turn their head, see living.ts. Only skins with armor of their own need another one. A Howitzer has none. */
 export const turnFile = (name: PictureName, skin = ''): string | null =>
-  name === 'howitzer' || !showsSoldier(name) ? null : `units/portraits/turn/${Object.hasOwn(SPECIALS, skin) ? `${name}-${skin}` : name}.webp`;
+  name === 'howitzer' || !showsSoldier(name) ? null : `units/portraits/turn/${hasArmor(skin) ? `${name}-${skin}` : name}.webp`;
 
 /** What a battle leaves on a soldier or a building, see scars.ts. Again one file for each kind of armor. */
-export const scarsFile = (name: PictureName, skin = ''): string => `${FOLDERS[name]}/portraits/scars/${Object.hasOwn(SPECIALS, skin) ? `${name}-${skin}` : name}.webp`;
+export const scarsFile = (name: PictureName, skin = ''): string => `${FOLDERS[name]}/portraits/scars/${hasArmor(skin) ? `${name}-${skin}` : name}.webp`;
 
 /** A picture from public/forge, decoded. */
 export function sheet(file: string): Promise<HTMLImageElement> {
@@ -135,24 +137,53 @@ function withSign(src: HTMLCanvasElement, key: string, ring: number): HTMLCanvas
   return c;
 }
 
-/** Of each picture its painted sheet, by its name in `painted`, the tile whose sign it has, and what draws it into its canvas. */
-const drawn = new WeakMap<HTMLCanvasElement, { key: string; ring: number; draw: (src: HTMLCanvasElement, sign: boolean) => void }>();
+/** Something that is painted on the armor of a soldier (decals.ts). Two with the same `id` look the same. */
+export interface Decal { id: string; paint: (g: CanvasRenderingContext2D) => void }
+/** The last decal of each sheet, and the sheet with it. */
+const decorated = new Map<string, { id: string; sheet: HTMLCanvasElement }>();
+function withDecal(src: HTMLCanvasElement, key: string, decal: Decal | null): HTMLCanvasElement {
+  if (!decal) return src;
+  const last = decorated.get(key);
+  if (last?.id === decal.id) return last.sheet;
+  const c = last?.sheet ?? Object.assign(document.createElement('canvas'), { width: src.width, height: src.height });
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  g.clearRect(0, 0, c.width, c.height);
+  g.drawImage(src, 0, 0);
+  decal.paint(g);
+  decorated.set(key, { id: decal.id, sheet: c });
+  return c;
+}
+
+/** Of each picture its painted sheet, by its name in `painted`, the tile whose sign it has, its decal, and what draws it into its canvas. */
+const drawn = new WeakMap<HTMLCanvasElement, { key: string; ring: number; decal: Decal | null; draw: (src: HTMLCanvasElement, sign: boolean) => void }>();
 /** Draws a picture again, with what `change` makes of its painted sheet, or as it was without one. False as long as that sheet has not arrived. */
 export function repaint(c: HTMLCanvasElement, change: ((sheet: HTMLCanvasElement) => HTMLCanvasElement) | null): boolean {
   const d = drawn.get(c);
   const src = d && painted.get(d.key);
   if (!src) return false;
-  if (change) d.draw(change(withSign(src, d.key, d.ring)), false);
-  else d.draw(src, true);
+  const all = withDecal(src, d.key, d.decal);
+  if (change) d.draw(change(withSign(all, d.key, d.ring)), false);
+  else d.draw(all, true);
   return true;
 }
 
+/** Paints something else on the armor in a picture. False if it is there already. */
+export function redecorate(c: HTMLCanvasElement, decal: Decal | null): boolean {
+  const d = drawn.get(c);
+  if (!d || d.decal?.id === decal?.id) return false;
+  d.decal = decal;
+  return repaint(c, null);
+}
+
+interface PictureOptions { ring?: number; skin?: string; wide?: number; trim?: boolean; decal?: Decal | null }
+
 /**
  * A picture in a player color, `size` HUD pixels high and as wide, or `wide` times that: then a soldier shows both shoulders.
- * A bunker has the sign of its tile `ring` on the roof, and a unit may wear a `skin`. With `trim`, the air around it is left out and
- * all of it is as large as fits: a mast and a nuke stand higher in their pictures than a bunker. The canvas is empty until its file has loaded.
+ * A bunker has the sign of its tile `ring` on the roof, and a unit may wear a `skin` and have a `decal` on it. With `trim`, the air around
+ * it is left out and all of it is as large as fits: a mast and a nuke stand higher in their pictures than a bunker. The canvas is empty
+ * until its file has loaded.
  */
-export function picture(name: PictureName, color: string, size: number, { ring = -1, skin = '', wide = 1, trim = false } = {}): HTMLCanvasElement {
+export function picture(name: PictureName, color: string, size: number, { ring = -1, skin = '', wide = 1, trim = false, decal = null }: PictureOptions = {}): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = Math.round(size * wide * sharpness());
   c.height = Math.round(size * sharpness());
@@ -173,14 +204,11 @@ export function picture(name: PictureName, color: string, size: number, { ring =
   };
   const file = portraitFile(name, skin);
   const key = `${file}${color}`;
-  drawn.set(c, { key, ring, draw });
-  const ready = painted.get(key);
-  if (ready) draw(ready);
-  else {
+  drawn.set(c, { key, ring, decal, draw });
+  if (!repaint(c, null)) {
     void sheet(file).then((img) => {
-      const p = painted.get(key) ?? paint(img, color);
-      painted.set(key, p);
-      draw(p);
+      if (!painted.has(key)) painted.set(key, paint(img, color));
+      repaint(c, null);
     }, () => {});
   }
   return c;
