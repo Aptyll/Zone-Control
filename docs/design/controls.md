@@ -165,7 +165,7 @@ In an online match the Esc menu has "Share control with" the partner, off at fir
 
 ## Testing
 
-`node tools/controls-e2e.cjs <url> [part ...]` plays with real mouse and key events in a browser and checks what each control does. The part `speed` fails when an answer takes more than one frame, and `signals` plays with a partner. `names` gives everybody a name of 16 wide letters. Its key presses never reach the browser's own shortcuts: `tools/real-keys.cjs` sends real ones to a window on a virtual screen. `node tools/hotkeys.cjs` presses every key once.
+`node tools/controls-e2e.cjs <url> [part ...]` plays with real mouse and key events in a browser and checks what each control does. The part `speed` fails when an answer takes more than one frame, and `signals` plays with a partner. `names` gives everybody a name of 16 wide letters, and `fits` looks for words that are cut or touch each other, in eight windows. Its key presses never reach the browser's own shortcuts: `tools/real-keys.cjs` sends real ones to a window on a virtual screen. `node tools/hotkeys.cjs` presses every key once.
 
 `node tools/online-e2e.cjs` plays one online match with two browsers as partners: signals and shared control.
 

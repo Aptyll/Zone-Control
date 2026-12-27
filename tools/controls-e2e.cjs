@@ -574,6 +574,76 @@ const PARTS = {
     }
   },
 
+  /** No word of the match screen is cut, touches another one or leaves the window, in small windows and with every interface size. */
+  async fits({ page }) {
+    /** Every such word. Each line of text has its own box, whatever element it is in. */
+    const crowded = () => page.evaluate(() => {
+      const hud = document.getElementById('hud');
+      const k = hud.getBoundingClientRect().width / hud.clientWidth; // the numbers below are pixels of the HUD
+      const seen = (e) => { for (; e !== document.body; e = e.parentElement) { const c = getComputedStyle(e); if (c.display === 'none' || c.visibility === 'hidden' || +c.opacity < 0.05) return false; } return true; };
+      const cuts = (e) => { for (; e !== hud; e = e.parentElement) if (/hidden|clip/.test(getComputedStyle(e).overflowX)) return e.getBoundingClientRect(); return hud.getBoundingClientRect(); };
+      const words = [];
+      const texts = document.createTreeWalker(hud, NodeFilter.SHOW_TEXT);
+      for (let n = texts.nextNode(); n; n = texts.nextNode()) {
+        const of = n.parentElement;
+        if (!n.data.trim() || of.closest('#menu, #overlay, #intro, #tooltip, .fade') || !seen(of)) continue;
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        const box = cuts(of);
+        for (const { left, right, top, bottom } of range.getClientRects()) if (right - left > 1) words.push({ says: n.data.trim(), of, left, right, top, bottom, box });
+      }
+      const bad = words.filter((a) => a.right > a.box.right + k || a.left < a.box.left - k).map((a) => `"${a.says}" is cut`);
+      words.forEach((a, i) => words.slice(i + 1).forEach((b) => {
+        const together = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        if (a.of === b.of || b.says.startsWith('/') || together < 0.45 * Math.min(a.bottom - a.top, b.bottom - b.top)) return;
+        const oneLine = a.of.contains(b.of) || b.of.contains(a.of) || !!a.of.closest('p, .sel-note, .sel-who, .pick-name')?.contains(b.of);
+        const gap = (Math.max(a.left, b.left) - Math.min(a.right, b.right)) / k;
+        if (gap < (oneLine ? -2 : 3)) bad.push(`"${a.says}" and "${b.says}" have ${gap.toFixed(1)} between them`);
+      }));
+      return { of: words.length, bad: [...new Set(bad)] };
+    });
+    // more than a hundred soldiers of all kinds, a Howitzer for the fifth tab, and more bunkers than have room for their names
+    await page.evaluate(() => {
+      const w = window.game.world;
+      w.players[0].supplyCap = 200;
+      for (const [x, y] of [[87.5, 62.5], [62.5, 87.5], [87.5, 87.5], [112.5, 112.5], [87.5, 12.5], [12.5, 87.5]]) w.addStructure(0, 0, x, y, true);
+      [44, 28, 26, 18].forEach((many, type) => { for (let i = 0; i < many; i++) w.spawnUnit(0, type, 90 + (i % 12) * 2, 30 + type * 10 + Math.floor(i / 12) * 2); });
+      w.spawnUnit(0, 4, 100, 100);
+      window.game.speed = 0;
+    });
+    const pick = (types, bunkers = 0) => page.evaluate(([of, n]) => {
+      const g = window.game, w = g.world;
+      g.clearSelection();
+      for (const u of w.units) if (u.alive && u.owner === 0 && of.includes(u.type)) g.selection.add(u.id);
+      for (const s of w.structures.filter((q) => q.alive && q.owner === 0).slice(0, n)) g.selStructs.add(s.id);
+      g.hud.onSelectionChange();
+    }, [types, bunkers]);
+    const shown = {
+      'one kind': () => pick([0]), 'two kinds': () => pick([0, 1]), 'the whole army': () => pick([0, 1, 2, 3]), 'a Howitzer, too': () => pick([0, 1, 2, 3, 4]), 'the Builder': () => page.keyboard.press('3'),
+      'a bunker': () => pick([], 1), 'three bunkers': () => pick([], 3), 'all bunkers': () => pick([], 9), 'the upgrades': () => page.keyboard.press('4'),
+    };
+    const size = async (value) => {
+      await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+      if (!(await page.locator('.match-rows').count())) await page.keyboard.press('Escape');
+      await page.click('[data-do="settings"]'); await page.click('[data-section="display"]'); await page.click(`[data-value="${value}"]`); await page.click('.set-done'); await page.keyboard.press('Escape');
+    };
+    let now = 'auto';
+    for (const [width, height, ui] of [[800, 600, 'auto'], [960, 560, 'auto'], [1024, 768, 'auto'], [1280, 600, 'auto'], [1920, 1080, '0.85'], [1920, 1080, '1.5'], [1512, 982, '1.5'], [1280, 720, '1.25']]) {
+      if (ui !== now) await size(ui);
+      now = ui;
+      await page.setViewportSize({ width, height });
+      const found = {};
+      let words = 0;
+      for (const [what, show] of Object.entries(shown)) {
+        await show(); await page.waitForTimeout(260);
+        const { of, bad } = await crowded();
+        words += of;
+        if (bad.length) found[what] = bad;
+      }
+      check(`${width}x${height}, interface size ${ui}: every word has its room`, words > 200 && !Object.keys(found).length, { words, found });
+    }
+  },
+
   /** The player's bunkers are gone, and the partner fights on. */
   async fallen({ page, press, st, click }) {
     const fall = (player) => page.evaluate((p) => { const w = window.game.world; for (const x of w.structures) if (x.alive && x.owner === p && x.type === 0) w.damageStruct(x, 1e6, 4); }, player);

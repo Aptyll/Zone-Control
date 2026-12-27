@@ -372,3 +372,9 @@ The Builder has to come close before it can call one, and that can take ten seco
 ## Checking a change
 
 `HUD=1 node tools/arena-shot.cjs http://localhost:5199 out start pause help end lost army builder bunkercard upgrades`, with `MODE=teams` for four pairs and `W=1280 H=720` for a small window. Look at it in Firefox and in Safari's engine too: `tools/other-browsers.mjs` opens both. And look at it at several sizes, because the HUD is scaled: 1366 by 768 (0.85), 1600 by 900 (1), 2560 by 1440 (1.25) and the smallest one, 816 by 600. The full screens tighten below 880 pixels of height and again below 700, so that the main button stays in view.
+
+**No word is cut and none touches another one**, in every window from 800 by 600 on and with every interface size. `node tools/controls-e2e.cjs <url> fits` looks for it: nine selections in eight windows, and in each the box of every word next to the edge that would cut it and next to the other words on its line, which have to be 3 pixels away. So run it after changing a word or a width. What it found on 2026-12-27 shows what gives way first:
+
+- **Beside a portrait the count stays longest.** The number of elites goes first, then the gap gets smaller, and five kinds in the smallest window have no names, because the faces say who they are.
+- **Numbers with a word below them get columns as wide as their words.** With equal columns "healing" touched "speed" and "armor" stood alone.
+- **A line that names several soldiers is whole**, and the picture beside it gets less wide.

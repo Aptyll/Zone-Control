@@ -157,7 +157,10 @@
   .pick .name { font-size: var(--small); }
   .pick .name i { display: none; }
 }
-@container pick (max-width: 90px) { .crew .pick-name small { display: none; } }
+/* the name comes before how many of them are elite, and it is never cut */
+@container pick (max-width: 120px) { .crew .pick-name small { display: none; } }
+@container pick (max-width: 100px) { .crew .pick-name { gap: 3px; left: 0; right: 0; letter-spacing: -0.3px; } }
+@container pick (max-width: 76px) { .crew .name { display: none; } } /* five kinds in a very small window: the face says who it is */
 
 /* many buildings: rows of small ones, with no room for the wall behind them */
 :is(.rows, .tight) .portrait::before { display: none; }
@@ -254,9 +257,11 @@
   .num > .sel-seats + b { display: block; }
   .num em { letter-spacing: -0.3px; }
 }
-/* five numbers take the whole width, and fewer stand in the same places */
+/* five numbers take the whole width with equal gaps between their words, and fewer stand in five equal places */
 @container one (max-width: 540px) {
   .num { min-width: 20%; padding-right: 5px; }
+  .numbers:has(> :nth-child(5)) { justify-content: space-between; }
+  .numbers:has(> :nth-child(5)) > .num { min-width: 0; padding: 0; }
   .sel-note > :is(.rule, :not(:last-child)) { display: none; }
   /* a bunker has the longest name. What it is doing stands below that, where it has no other words */
   .sel-who:has(+ .sel-note:empty, + .sel-note > .rule) > .doing { position: absolute; left: 0; top: 26px; font: 600 var(--small)/15px var(--font); }
@@ -267,6 +272,8 @@
 }
 /* the same for all soldiers, and among the upgrades */
 @container one (max-width: 440px) { .num[data-stat='healing'] { display: none; } .one .num { min-width: 25%; } }
+/* the longest line is "Loses to Raiders, Brutes, Snipers". It is whole, and the picture is a little less wide */
+@container one (max-width: 340px) { .one > * { --win: 95px; --words: 107px; } }
 
 /*
  * What the upgrades add up to: a row for the soldiers and one for the base, like their keys, and in it the numbers in the
@@ -279,15 +286,16 @@
 .sums > .still::before { display: none; }
 /* the numbers count, and the name only says whose they are */
 .sums > .sel-name { left: calc(var(--left) - 88px); right: auto; top: 14px; font: 600 16px/22px var(--font); color: #aeb8c2; }
-.sums > .numbers { position: absolute; left: var(--left); right: 6px; top: 12px; bottom: auto; }
-.sums .num { min-width: 0; width: 20%; padding: 0; }
+.sums > .numbers { position: absolute; left: var(--left); right: 14px; top: 12px; bottom: auto; display: grid; grid-template-columns: 40fr 53fr 48fr 48fr 39px; } /* as wide as their words, so that the gaps are equal */
+.sums .num { min-width: 0; padding: 0; white-space: nowrap; }
 .num.none b { color: #77818c; }
 .num.next b { color: var(--good); }
 .num.next em { color: #eef2f6; }
 /* no room for both: the pictures say who it is */
-@container hud (max-width: 1000px) {
-  .sums { --left: 68px; }
-  .sums > .still { width: 70px; --soft: 26px; }
+@container hud (max-width: 1100px) {
+  .sums { --left: 57px; }
+  .sums > .still { width: 52px; --soft: 16px; }
   .sums > .sel-name { display: none; }
+  .sums > .numbers { right: 6px; grid-template-columns: 40fr 53fr 38fr 48fr 39px; }
   .sums .num b { font-size: 16px; }
 }
