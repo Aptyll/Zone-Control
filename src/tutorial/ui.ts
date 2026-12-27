@@ -11,9 +11,9 @@ import { icon, UNIT_ICONS, type IconName } from '../ui/icons';
 
 /** Turns step text tokens into keys, and a button of the mouse is one, too: {1} {A} {Alt} {LMB} {RMB}. `lit`: to be pressed now. */
 export function renderTokens(text: string, lit = false): string {
-  return text.replace(/\{(\w+)\}/g, (_m, k: string) => {
+  return text.replace(/\{(\w+)\}/g, (_m, k: string, at: number) => {
     const action = lessonAction(k);
-    return `<kbd class="tut-key${lit ? ' next' : ''}"${action ? ` data-action="${action}"` : ''}>${MOUSE[k] ?? lessonKey(k)}</kbd>`;
+    return `<kbd class="tut-key${lit ? ' next' : ''}${at ? ' tut-inner' : ''}"${action ? ` data-action="${action}"` : ''}>${MOUSE[k] ?? lessonKey(k)}</kbd>`;
   });
 }
 
