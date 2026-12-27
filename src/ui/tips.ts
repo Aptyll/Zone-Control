@@ -410,7 +410,7 @@ export class TipEngine {
   }
 
   /** The current tip waits for the player: it is one of the first steps, or they have begun to follow it. */
-  private get waits(): boolean {
+  get waits(): boolean {
     return this.followed || !!this.current?.def.basic;
   }
 

@@ -214,8 +214,12 @@ function plateIn({ at: [x, y], from, to, cut }: Corner, rim: number): Point[] {
   return [[x - from[0] * long, y - from[1] * long], [x + to[0] * long, y + to[1] * long], [x, y]];
 }
 
-/** A part that begins to move is still where it was in its first frame, so one look is not enough. */
-const LOOKS = 3;
+/**
+ * For so many frames it looks at its parts after a change. A part that begins to move is still where it was until the browser
+ * has started its animation, which takes a few frames on a busy or a fast screen. With three looks the steel sometimes stood
+ * there empty for a moment.
+ */
+const LOOKS = 12;
 
 export class Steel {
   private readonly canvas = document.createElement('canvas');
