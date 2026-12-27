@@ -16,13 +16,18 @@ export const number = (n: number, largest = n): string =>
 /** The name of a building where there is little room, and on its key: "Cache", "Turret". */
 export const shortName = (type: StructType): string => STRUCT_STATS[type].name.replace(/^(Supply|Sentry) | Tower$/g, '');
 
-/** What a message is about, and what else it says: up to the first colon, or up to the end of the first sentence. A name can have a full stop too, and then the sentence goes on. */
+/** What a message is about, and what else it says: up to the first colon, or up to the end of the first sentence. */
 export function headline(text: string): [main: string, rest: string] {
-  const words = text.split(' ');
-  const goesOn = (i: number): boolean => i === 0 || /^[a-z]/.test(words[i + 1] ?? '');
-  const end = words.findIndex((word, i) => word.endsWith(':') || (word.endsWith('.') && !goesOn(i))) + 1 || words.length;
-  return [words.slice(0, end).join(' '), words.slice(end).join(' ')];
+  const end = text.search(/[.:!] /) + 1 || text.length;
+  return [text.slice(0, end), text.slice(end + 1)];
 }
+
+/** A player in a message. It is a mark and not the name itself, so that `withNames` can color it, and a name may have any letters in it. */
+export const named = (id: number): string => `@${id}`;
+
+/** Puts the players' names into a text for the page, each in the color of its player. */
+export const withNames = (html: string, name: (id: number) => string, color: readonly string[]): string =>
+  html.replace(/@(\d)/g, (_mark, id: string) => `<i style="color: ${color[+id]}">${escapeHtml(name(+id))}</i>`);
 
 /**
  * A name in one line, or in two where it is longer than that, as even as its words allow. (A text that the browser wraps

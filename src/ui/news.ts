@@ -1,12 +1,12 @@
 import { wornBy } from '../collection/look';
 import { ST, UT, type StructType, type UnitType } from '../config';
 import type { Game } from '../game';
-import { TEAM_HUD as TEAM } from '../render/palette';
+import { TEAM_HUD as TEAM, TEAM_INK } from '../render/palette';
 import { withKeys } from '../settings/keys';
 import { uiScale } from '../settings/uiScale';
 import type { SignalKind, Structure } from '../sim/entities';
 import { signalIcon } from '../team/wheel';
-import { escapeHtml, headline } from './format';
+import { escapeHtml, headline, withNames } from './format';
 import { icon, type IconName, STEEL } from './icons';
 import { markRead, timesRead } from './learned';
 import { picture, showsSoldier, structPicture, unitPicture, type PictureName } from './portraits';
@@ -92,14 +92,18 @@ export class Message {
   private does = document.createElement('small');
   private wide = 0;
   private timers: number[] = [];
+  private press?: Press;
+  private still?: () => boolean;
 
-  /** Keys in the `text` stand there as in `withKeys`. */
-  constructor(readonly text: string, readonly kind: NoticeKind, face?: Face, private press?: Press, private still?: () => boolean) {
+  /** Keys in the `text` stand there as in `withKeys`, and players as in `named`. */
+  constructor(readonly text: string, readonly kind: NoticeKind, name: (player: number) => string, { face, press, still }: About = {}) {
+    this.press = press;
+    this.still = still;
     this.root.className = `notice slab ${kind}`;
     if (face) this.root.append(drawFace(face));
-    const [main, rest] = headline(text).map((part) => withKeys(escapeHtml(part)));
+    const [main, rest] = headline(text).map((part) => withNames(withKeys(escapeHtml(part)), name, TEAM_INK));
     // news have a heading and a line below it, like a tip. An answer is one line, and so is what somebody says
-    this.words.innerHTML = rest && !main.endsWith(':') ? `<strong>${main.slice(0, -1)}<span>.</span></strong><br> ${rest}` : `<strong>${main}</strong> ${rest}`;
+    this.words.innerHTML = `<strong>${main.replace(/\.$/, '<span>.</span>')}</strong>${rest && !main.endsWith(':') ? '<br>' : ''} ${rest}`;
     this.root.append(this.words, this.count, this.does);
     this.cap();
   }
@@ -183,22 +187,22 @@ export class News {
   reach = 0;
   private reply: Message | null = null;
 
-  /** `sees` tells whether the player has a place in view. */
-  constructor(private top: HTMLElement, private low: HTMLElement, private sees: (at: Place) => boolean) {
+  /** `sees` tells whether the player has a place in view, `name` what somebody is called. */
+  constructor(private top: HTMLElement, private low: HTMLElement, private sees: (at: Place) => boolean, private name: (player: number) => string) {
     new ResizeObserver(() => {
       this.reach = top.childElementCount ? top.offsetTop + top.offsetHeight : 0;
     }).observe(top);
   }
 
-  show(text: string, kind: NoticeKind, { face, at, press, still }: About): void {
+  show(text: string, kind: NoticeKind, about: About): void {
     this.list = this.list.filter((m) => !m.gone);
-    const place = at && !this.sees(at) ? at : undefined;
+    const place = about.at && !this.sees(about.at) ? about.at : undefined;
     const same = this.list.find((m) => m.text === text);
     if (same) {
       same.say(place);
       return this.fit();
     }
-    const m = new Message(text, kind, face, press, still);
+    const m = new Message(text, kind, this.name, about);
     m.say(place);
     this.list.unshift(m);
     this.top.prepend(m.root);
@@ -218,7 +222,7 @@ export class News {
 
   answer(text: string, kind: NoticeKind): void {
     if (this.reply && !this.reply.gone && this.reply.text === text) return this.reply.stay();
-    this.reply = new Message(text, kind);
+    this.reply = new Message(text, kind, this.name);
     this.reply.root.className = `reply ${kind}`;
     this.reply.stay();
     this.low.replaceChildren(this.reply.root);

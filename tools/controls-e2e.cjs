@@ -797,6 +797,22 @@ const PARTS = {
     check('trouble nobody has looked at stays longer', s.shows.length === 1 && s.shows[0].cap === 'Space', s);
     await press(' '); await page.waitForTimeout(100); s = await look();
     check('and goes once it has been seen', !s.shows.length && s.at[0] === far[0], s);
+
+    // an enemy's nuke, once on soldiers of the player and once on bare ground
+    const nuke = async (soldiers) => {
+      await quiet();
+      await page.evaluate((n) => {
+        const w = window.game.world, [x, y] = [150, 60];
+        for (let i = 0; i < n; i++) w.spawnUnit(0, 0, x + (i % 4) * 1.5, y + Math.floor(i / 4) * 1.5);
+        w.detonate(2, x, y);
+      }, soldiers);
+      await page.waitForTimeout(120);
+      return page.evaluate(() => { const e = document.querySelector('.notice'); return { text: e.innerText.replace(/\s+/g, ' ').trim(), kind: e.className, name: getComputedStyle(e.querySelector('i')).color }; });
+    };
+    const hurt = await nuke(7), missed = await nuke(0);
+    check('a nuke on the player says what it cost, in red', /used a nuke! You lost 7 soldiers/.test(hurt.text) && /\bbad\b/.test(hurt.kind), hurt);
+    check('one that hit nothing of theirs is only news', /used a nuke! ?Space ?look$/.test(missed.text) && /\bbig\b/.test(missed.kind), missed);
+    check('and the name is in the color of the player', hurt.name === missed.name && hurt.name !== 'rgb(238, 242, 246)', hurt);
   },
 
   async tips({ page, press }) {

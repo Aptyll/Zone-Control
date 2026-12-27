@@ -29,6 +29,7 @@ import { Camp, type Stage } from './menu/stage';
 import type { OnlineMatch } from './net/session';
 import { report } from './report';
 import { called } from './ui/doing';
+import { named } from './ui/format';
 import type { Hud } from './ui/hud';
 import type { LoadingScreen } from './ui/loading';
 import { aboutNuke, aboutPlayer, aboutSoldier, aboutStructure, sign } from './ui/news';
@@ -561,6 +562,14 @@ export class Game {
     return true;
   }
 
+  /** How many soldiers an enemy's nuke cost the player, and whether it hit anything of their side at all. */
+  private hurtBy({ owner, x, y }: { owner: number; x: number; y: number }): { lost: number; hit: boolean } {
+    const { world: w } = this;
+    const ours = (o: { owner: number; x: number; y: number }, more = 0) => w.allied(o.owner, this.human) && Math.hypot(o.x - x, o.y - y) <= NUKE.radius + more;
+    const fell = w.events.filter((e) => e.t === 'death' && e.killer === owner && ours(e)) as { owner: number }[];
+    return { lost: fell.filter((e) => this.mine(e.owner)).length, hit: fell.length > 0 || w.structures.some((s) => s.lastHitTick === w.tick && ours(s, s.half)) };
+  }
+
   /** What somebody of the team earned with a bunker, a Howitzer, a Builder, a turret or a crystal. As in the original, partners see each other's. */
   private showEarned(x: number, y: number, by: number, amount: number): void {
     if (by < 0 || amount <= 0 || !(this.replay?.eye === EVERYONE || this.world.allied(by, this.human)) || !this.isVisibleAt(x, y)) return;
@@ -571,7 +580,7 @@ export class Game {
   private toViewer(ev: World['events'][number]): boolean {
     switch (ev.t) {
       case 'eliminated':
-        this.hud?.notice(`${this.playerName(ev.player)} is out`, 'big', { face: aboutPlayer(this, ev.player) });
+        this.hud?.notice(`${named(ev.player)} is out`, 'big', { face: aboutPlayer(this, ev.player) });
         return false;
       case 'command': case 'share': case 'gift': case 'signal': case 'say': case 'error': case 'expert': case 'underAttack': case 'gameOver':
         return false;
@@ -719,12 +728,13 @@ export class Game {
         break;
       case 'command': {
         if (ev.player === me || !this.world.allied(ev.player, me)) break;
-        const name = this.playerName(ev.player);
+        const name = named(ev.player);
         const { players } = this.world;
         this.clearSelection();
         if (ev.by === me) {
-          const now = players[me].alive ? 'You command both armies now, and all their minerals' : `You command ${name}'s army now`;
-          this.hud?.notice(players[ev.player].isAI ? now : `${name} left. ${now}`, 'big', { face: aboutPlayer(this, ev.player) });
+          const both = players[me].alive;
+          const now = both ? 'You command both armies now. Their minerals are yours too' : `You command ${name}'s army now`;
+          this.hud?.notice(players[ev.player].isAI ? now : `${name} left. Their army ${both ? 'and minerals are' : 'is'} yours now`, 'big', { face: aboutPlayer(this, ev.player) });
           this.audio?.command();
           if (!players[me].alive) this.selectArmy(); // it is the only one now, and this shows it
           this.hud?.onCommand();
@@ -732,14 +742,14 @@ export class Game {
         break;
       }
       case 'share':
-        if (ev.player === me) this.hud?.notice(ev.on ? `${this.playerName(this.sharePartner)} can command your army too now` : 'Only you command your army again', 'good', { face: aboutPlayer(this, this.sharePartner) });
-        else if (this.world.allied(ev.player, me)) this.hud?.notice(`${this.playerName(ev.player)} ${ev.on ? 'shares control. You can command their army too' : 'no longer shares control'}`, 'good', { face: aboutPlayer(this, ev.player) });
+        if (ev.player === me) this.hud?.notice(ev.on ? `${named(this.sharePartner)} can command your army too now` : 'Only you command your army again', 'good', { face: aboutPlayer(this, this.sharePartner) });
+        else if (this.world.allied(ev.player, me)) this.hud?.notice(`${named(ev.player)} ${ev.on ? 'shares control. You can command their army too' : 'no longer shares control'}`, 'good', { face: aboutPlayer(this, ev.player) });
         this.hud?.sharingChanged();
         break;
       case 'gift':
         if (ev.to === me || ev.from === me) this.audio?.gift();
-        if (ev.to === me) this.hud?.notice(`${this.playerName(ev.from)} sent you ${ev.amount} minerals`, 'good', { face: aboutPlayer(this, ev.from) });
-        else if (ev.from === me) this.hud?.notice(`Sent ${ev.amount} minerals to ${this.playerName(ev.to)}`, 'good', { face: aboutPlayer(this, ev.to) });
+        if (ev.to === me) this.hud?.notice(`${named(ev.from)} sent you ${ev.amount} minerals`, 'good', { face: aboutPlayer(this, ev.from) });
+        else if (ev.from === me) this.hud?.notice(`Sent ${ev.amount} minerals to ${named(ev.to)}`, 'good', { face: aboutPlayer(this, ev.to) });
         break;
       case 'signal': {
         if (!this.world.allied(ev.from, me) || this.hud?.lobby.mutes(ev.from)) break;
@@ -752,13 +762,13 @@ export class Game {
       case 'say': {
         if (!this.world.allied(ev.from, me)) break;
         const text = this.signals.say(ev.from, ev.line, me);
-        if (text) this.hud?.notice(`${this.playerName(ev.from)}: ${text}`, 'info', { key: `say${ev.line}`, face: aboutPlayer(this, ev.from) });
+        if (text) this.hud?.notice(`${named(ev.from)}: ${text}`, 'info', { key: `say${ev.line}`, face: aboutPlayer(this, ev.from) });
         break;
       }
       case 'eliminated': {
         const partner = ev.player !== me && this.world.allied(ev.player, me);
         if (ev.player !== me) {
-          this.hud?.notice(`${this.playerName(ev.player)} has been eliminated${partner && ev.shared > 0 ? `. You get ${ev.shared} minerals` : ''}`, partner ? 'bad' : 'big', { face: aboutPlayer(this, ev.player) });
+          this.hud?.notice(`${named(ev.player)} has been eliminated${partner && ev.shared > 0 ? `. You get ${ev.shared} minerals` : ''}`, partner ? 'bad' : 'big', { face: aboutPlayer(this, ev.player) });
           if (my(ev.player) && this.fallen) this.hud?.onFall();
         } else if (!this.fallen) {
           this.hud?.notice('Your own bunkers are gone. You still command the army of your partner', 'bad', { face: aboutPlayer(this, me) });
@@ -782,9 +792,12 @@ export class Game {
         }
         if (this.onScreen(ev.x, ev.y)) fx.shake = Math.max(fx.shake, 1);
         if (this.replay || this.world.allied(ev.owner, me)) {
-          const whose = my(ev.owner) ? 'Your' : `${this.playerName(ev.owner)}'s`;
+          const whose = my(ev.owner) ? 'Your' : `${named(ev.owner)}'s`;
           this.hud?.notice(`${whose} nuke hit. ${ev.kills} ${ev.kills === 1 ? 'kill' : 'kills'}, +${ev.minerals} minerals`, 'good', { face: aboutNuke(ev.owner), at: ev });
-        } else this.hud?.notice(`${this.playerName(ev.owner)} used a nuke!`, 'bad', { face: aboutNuke(ev.owner), at: ev });
+        } else {
+          const { lost, hit } = this.hurtBy(ev);
+          this.hud?.notice(`${named(ev.owner)} used a nuke!${lost ? ` You lost ${lost} ${lost === 1 ? 'soldier' : 'soldiers'}` : ''}`, hit ? 'bad' : 'big', { face: aboutNuke(ev.owner), at: ev });
+        }
         if (my(ev.owner)) this.nukeRewards.push({ x: ev.x, y: ev.y, sum: 0, label: null });
         else this.pings.push({ x: ev.x, y: ev.y, age: 0, color: this.world.allied(ev.owner, me) ? TEAM[ev.owner] : DANGER });
         this.audio?.nukeBlast(this.onScreen(ev.x, ev.y));
