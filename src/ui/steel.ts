@@ -19,6 +19,8 @@ const LOOK = {
   light: { from: -300, to: 40, wide: 2, shades: [[0, '#69737e'], [0.22, '#4a525b'], [0.6, '#30363d'], [1, '#22272c']] },
   /** Fine lines, as if it was brushed from left to right, and the upright bars between two parts from top to bottom. */
   grain: { width: 512, height: 256, strength: 0.045 },
+  /** The same on the keys, which are larger pieces of it (`--grain` in style.css). */
+  keys: 0.07,
   /** How bright an edge is that faces the light, and how dark one that faces away. From the outside in, one pixel each: a bar at the right or at the lower side lies in the shade. */
   edges: [{ light: 0.32, dark: 0.7 }, { light: 0.1, dark: 0.58 }, { light: 0, dark: 0.5 }, { light: 0, dark: 0.42 }, { light: 0, dark: 0.34 }],
   /** The edge around a part that is set into it. It faces the other way. */
@@ -164,6 +166,8 @@ export function inset(line: readonly Point[], by: number): Point[] {
 const NAMES: Record<string, string> = { '1,0': 'tl', '0,1': 'tr', '-1,0': 'br', '0,-1': 'bl' };
 const nameOf = (c: Corner): string => NAMES[String(c.to.map(Math.round))];
 
+const mix = (a: number, b: number, k: number): number => a + (b - a) * k;
+
 let brushed: HTMLCanvasElement | null = null;
 /** A piece of brushed steel, white and black on nothing. It can be put side by side. */
 function grain(): HTMLCanvasElement {
@@ -175,17 +179,31 @@ function grain(): HTMLCanvasElement {
   let seed = 7;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let y = 0; y < height; y++) {
-    // one line, that gets a little stronger and weaker on its way
-    const base = random();
-    const waves = [1 + Math.floor(random() * 2), 3 + Math.floor(random() * 4), 7 + Math.floor(random() * 8)].map((n) => ({ n, at: random() * 2 * Math.PI }));
+    // scratches that begin and end somewhere in this line: long ones, and shorter ones among them. Without an end they were the lines of an old screen
+    const scratches = [[5, 1.5], [17, 0.9]].map(([many, strong]) => ({ many, strong, at: Array.from({ length: many }, () => random() - 0.5) }));
     for (let x = 0; x < width; x++) {
-      const wave = waves.reduce((sum, w, i) => sum + Math.sin((x / width) * 2 * Math.PI * w.n + w.at) / (4 + 2 * i), 0);
-      const v = Math.max(-1, Math.min(1, 1.8 * (base - 0.5) + 0.7 * wave));
+      const v = Math.max(-1, Math.min(1, scratches.reduce((sum, { many, strong, at }) => {
+        const k = (x / width) * many;
+        const part = k % 1;
+        return sum + strong * mix(at[Math.floor(k)], at[(Math.floor(k) + 1) % many], part * part * (3 - 2 * part));
+      }, 0.3 * (random() - 0.5))));
       image.data.set([v > 0 ? 255 : 0, v > 0 ? 255 : 0, v > 0 ? 255 : 0, 255 * Math.abs(v)], 4 * (y * width + x));
     }
   }
   g.putImageData(image, 0, 0);
   return brushed;
+}
+
+/** Gives this steel to the keys, too. It takes a moment, and until then they are smooth. */
+let given = false;
+function giveKeys(): void {
+  if (given) return;
+  given = true;
+  const tile = Object.assign(document.createElement('canvas'), { width: LOOK.grain.width, height: LOOK.grain.height });
+  const g = tile.getContext('2d')!;
+  g.globalAlpha = LOOK.keys;
+  g.drawImage(grain(), 0, 0);
+  tile.toBlob((picture) => picture && document.documentElement.style.setProperty('--grain', `url("${URL.createObjectURL(picture)}")`));
 }
 
 function trace(g: CanvasRenderingContext2D, lines: ReadonlyArray<readonly Point[]>): void {
@@ -242,6 +260,7 @@ export class Steel {
     for (const e of [this.canvas, this.solid]) e.dataset.side = side;
     root.prepend(this.canvas, this.solid);
     for (const type of ['pointerdown', 'mousedown'] as const) this.solid.addEventListener(type, (e) => this.pass(e));
+    giveKeys();
   }
 
   /** After the size of the HUD changed. */

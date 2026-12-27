@@ -89,7 +89,7 @@ export function mountControls(host: HTMLElement, first: Selected = 'army', drawn
     const id = own ?? actionFor('global', key);
     const a = ACTIONS.find((x) => x.id === id);
     const [name, does] = FIXED[code] ?? [width < 1 || (!a && !/^(Key|Digit)/.test(code)) ? '' : keyLabel(key), a ? wordOf(a) : ''];
-    const kind = own ? ' own' : a || does ? ' always' : '';
+    const kind = own ? ' own raised' : a || does ? ' always raised' : '';
     return `<div class="slab kb-cap${kind}" data-code="${code}" style="--w:${width}"${a ? ` data-tip="${escape(a.label)}"` : ''}><b>${escape(name)}</b>${own ? `<i data-sign="${actionSign(a!)}"></i>` : ''}${does ? `<span>${escape(does)}</span>` : ''}</div>`;
   };
 
@@ -106,7 +106,7 @@ export function mountControls(host: HTMLElement, first: Selected = 'army', drawn
       <div class="slab flat kb-board">
         <div class="kb-keys" role="img" aria-label="${escape(l.name)}: ${escape(ACTIONS.filter((a) => a.in.some((p) => l.places.includes(p))).map((a) => `${keyLabel(keyFor(a.id))} ${a.label}`).join(', '))}">
           <div class="kb-block">${BLOCK.map((r) => `<div class="kb-row">${r.map(cap).join('')}</div>`).join('')}</div>
-          <div class="kb-side">${views.length ? `<p class="kb-views">${views.map((a) => `<b class="slab">${escape(keyLabel(keyFor(a.id)))}</b>`).join('')}<span>Camera spots</span></p>` : ''}${SIDE.map((code) => cap([code])).join('')}</div>
+          <div class="kb-side">${views.length ? `<p class="kb-views">${views.map((a) => `<b class="slab raised">${escape(keyLabel(keyFor(a.id)))}</b>`).join('')}<span>Camera spots</span></p>` : ''}${SIDE.map((code) => cap([code])).join('')}</div>
         </div>
         ${others.length ? `<p class="kb-else">${others.map((a) => `${withKeys(`{${a.id}}`)}<span>${escape(wordOf(a))}</span>`).join('')}</p>` : ''}
       </div>

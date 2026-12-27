@@ -152,7 +152,7 @@ canvas#game { position: fixed; inset: 0; display: block; }
 .slab {
   --tl: 0px; --tr: 0px; --br: 0px; --bl: 0px; --out: calc(-1 * var(--half));
   --tint: linear-gradient(color-mix(in srgb, var(--mood, var(--you)) var(--lit), transparent) 0 0);
-  --open: var(--half);
+  --open: var(--half); --bevel: 0px; --brush: none; --gleam: transparent;
   position: relative; isolation: isolate; background: var(--seam); box-shadow: 0 0 0 var(--half) var(--seam);
   clip-path: polygon(
     calc(var(--tl) * 1.24 + var(--out)) var(--out), calc(100% - var(--tr) * 1.24 - var(--out)) var(--out), calc(100% - var(--out)) calc(var(--tr) * 1.24 + var(--out)), calc(100% - var(--out)) calc(100% - var(--br) * 1.24 - var(--out)),
@@ -166,9 +166,9 @@ canvas#game { position: fixed; inset: 0; display: block; }
   content: ''; z-index: -1; pointer-events: none; box-shadow: inset var(--thin) var(--thin) 0 var(--hi), inset calc(-1 * var(--thin)) calc(-1 * var(--thin)) 0 var(--lo);
   /* the cut corners have an edge, too */
   background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.16) calc(var(--tl) * 0.707 + 1px), transparent 0) 0 0 / calc(var(--tl) + 2px) calc(var(--tl) + 2px) no-repeat,
-    linear-gradient(225deg, rgba(255, 255, 255, 0.07) calc(var(--tr) * 0.707 + 1px), transparent 0) 100% 0 / calc(var(--tr) + 2px) calc(var(--tr) + 2px) no-repeat,
-    var(--tint), linear-gradient(168deg, var(--f1), var(--f2) 58%, var(--f3));
+    linear-gradient(135deg, rgba(255, 255, 255, 0.16) calc(var(--tl) * 0.707 + 1px + min(var(--tl), var(--bevel))), transparent 0) 0 0 / calc(var(--tl) + 8px) calc(var(--tl) + 8px) no-repeat,
+    linear-gradient(225deg, rgba(255, 255, 255, 0.07) calc(var(--tr) * 0.707 + 1px + min(var(--tr), var(--bevel))), transparent 0) 100% 0 / calc(var(--tr) + 8px) calc(var(--tr) + 8px) no-repeat,
+    var(--brush), radial-gradient(120% 110% at 12% -10%, var(--gleam), transparent 62%), var(--tint), linear-gradient(168deg, var(--f1), var(--f2) 58%, var(--f3));
 }
 /* the outer corners of a group, by name */
 .slab[data-cut~='tl'] { --tl: var(--cut); }
@@ -197,13 +197,20 @@ button.slab { padding: 0; border: 0; border-radius: 0; color: inherit; }
 /* what can be pressed is lighter than what only shows something */
 :where(button, [role='button']).slab { --f1: #343d46; --f2: #2a3239; --f3: #232a30; --hi: rgba(255, 255, 255, 0.2); }
 /* and a key stands out: light on its upper edge, and a dark side below */
-:where(button).slab { --lo: rgba(0, 0, 0, 0.38); --deep: var(--thick); }
-:where(button).slab::before {
-  box-shadow: inset 0 var(--thin) 0 var(--hi), inset var(--thin) 0 0 color-mix(in srgb, var(--hi) 35%, transparent),
-    inset 0 calc(-1 * var(--deep)) 0 var(--lo), inset calc(-1 * var(--thin)) 0 0 color-mix(in srgb, var(--lo) 65%, transparent);
+:where(button, .raised).slab {
+  --lo: rgba(0, 0, 0, 0.38); --bevel: 2.5px; --gleam: rgba(214, 230, 245, 0.17); --veil: transparent;
+  --brush: linear-gradient(var(--hi) 0 0) 0 0 / 100% var(--thin) no-repeat, linear-gradient(var(--veil) 0 0), var(--grain, none) calc(var(--g2, 0px) + var(--g4, 0px)) calc(var(--g3, 0px) + var(--g5, 0px)) / calc(512 * var(--dot)) calc(256 * var(--dot));
 }
+:where(button, .raised).slab::before {
+  box-sizing: border-box; border: var(--bevel) solid; background-origin: border-box; box-shadow: none;
+  border-color: color-mix(in srgb, var(--hi) 60%, transparent) color-mix(in srgb, var(--lo) 42%, transparent) color-mix(in srgb, var(--lo) 90%, transparent) color-mix(in srgb, var(--hi) 24%, transparent);
+}
+:where(button, .raised).slab:nth-child(2n) { --g2: -170px; }
+:where(button, .raised).slab:nth-child(3n) { --g3: -91px; }
+:where(button, .raised).slab:nth-child(4n) { --g4: -75px; }
+:where(button, .raised).slab:nth-child(5n) { --g5: -43px; }
 :is(button, [role='button']).slab:hover { --f1: var(--over1, #414b55); --f2: var(--over2, #353e46); --f3: var(--over3, #2d353c); transition-duration: var(--quick); }
-:is(button, [role='button']).slab:is(:active, .pressed) { --f1: #0f1214; --f2: #121518; --f3: #171a1e; --hi: rgba(0, 0, 0, 0.5); --lo: rgba(255, 255, 255, 0.09); --deep: var(--thin); transition-duration: 0s; }
+:is(button, [role='button']).slab:is(:active, .pressed) { --f1: #0f1214; --f2: #121518; --f3: #171a1e; --hi: rgba(0, 0, 0, 0.5); --lo: rgba(255, 255, 255, 0.09); --gleam: transparent; transition-duration: 0s; }
 .slab.on { --lit: 15%; --ring: var(--you); }
 /* trouble makes the whole face red, with two pulses when it begins: a tab (tabs.css) stays red, a message (news.css) goes dark again */
 @keyframes trouble { 0%, 50% { --lit: 90%; } 25% { --lit: 40%; } }
@@ -223,9 +230,9 @@ button.slab { padding: 0; border: 0; border-radius: 0; color: inherit; }
 /* a button that says in words what it does */
 button.slab.words { display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px 0 12px; color: var(--text); font: 700 16px/1 var(--font); white-space: nowrap; }
 /* tabs on a panel are flat and dark, and the open one is a part of it: the same plate, no seam in between, light in the player's color from above, and a line of it on its upper edge */
-button.slab.leaf { color: #aeb8c2; --f1: #1c2126; --f2: #1a1e23; --f3: #171b1f; --hi: rgba(255, 255, 255, 0.07); --lo: rgba(0, 0, 0, 0.3); --deep: var(--thin); --over1: #2a3138; --over2: #252b31; --over3: #1f2429; }
+button.slab.leaf { color: #aeb8c2; --f1: #262d34; --f2: #21272d; --f3: #1c2126; --hi: rgba(255, 255, 255, 0.14); --lo: rgba(0, 0, 0, 0.34); --gleam: rgba(214, 230, 245, 0.09); --veil: rgba(33, 39, 45, 0.4); --over1: #333c45; --over2: #2c343c; --over3: #262d34; }
 button.slab.leaf.on {
-  --open: calc(-1 * var(--half)); --f1: var(--lead1); --f2: var(--lead2); --f3: #1f2429; --hi: rgba(255, 255, 255, 0.1); --lo: transparent; --lit: 0%; --ring: none;
+  --open: calc(-1 * var(--half)); --f1: var(--lead1); --f2: var(--lead2); --f3: #1f2429; --hi: rgba(255, 255, 255, 0.1); --lo: transparent; --lit: 0%; --ring: none; --bevel: 0px; --brush: none; --gleam: transparent;
   --tint: linear-gradient(var(--you) 0 0) 0 0 / 100% var(--thick) no-repeat; color: #fff;
 }
 /* a switch is a channel cut into the plate, and a piece of steel in it slides to the other end */

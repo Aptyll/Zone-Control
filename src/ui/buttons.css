@@ -52,7 +52,7 @@
 .cmd.slab { color: #818b96; }
 .cmd.slab.able { color: #eef2f6; }
 .cmd:where(.able) { --f1: #3b4650; --f2: #303a43; --f3: #283139; --hi: rgba(255, 255, 255, 0.22); --over1: #47535f; --over2: #3a4650; --over3: #323c45; }
-.cmd:where(:not(.able)) { --f1: #1d2327; --f2: #1a1f24; --f3: #181c21; --hi: rgba(255, 255, 255, 0.06); --lo: rgba(0, 0, 0, 0.3); --deep: var(--thin); --over1: #242b30; --over2: #20262b; --over3: #1d2227; }
+.cmd:where(:not(.able)) { --f1: #1d2327; --f2: #1a1f24; --f3: #181c21; --hi: rgba(255, 255, 255, 0.06); --lo: rgba(0, 0, 0, 0.3); --bevel: var(--thin); --brush: none; --gleam: transparent; --over1: #242b30; --over2: #20262b; --over3: #1d2227; }
 .cmd:where(.poor, .waiting) { --f1: #283138; --f2: #242b32; --f3: #20272d; --hi: rgba(255, 255, 255, 0.11); --over1: #313b43; --over2: #2b343b; --over3: #262e34; }
 .cmd-face { position: absolute; left: var(--half); right: var(--half); top: var(--half); height: var(--pic); overflow: hidden; }
 .cmd:not(.able) .cmd-face { filter: grayscale(1); opacity: 0.36; }
