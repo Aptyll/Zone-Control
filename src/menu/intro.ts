@@ -10,6 +10,7 @@ import { screenShake } from '../settings/list';
 import { uiScale } from '../settings/uiScale';
 import { Living } from '../ui/living';
 import { Steel } from '../ui/steel';
+import { cutWord } from './cut';
 import { LEVEL_TEXT, MODE_TEXT } from './home';
 import { WORD_HTML } from './word';
 
@@ -31,12 +32,12 @@ const RIM = 3;
 const ROOM = { above: 150, below: 24, beside: 250 };
 /**
  * The plate of a team, in HUD pixels: how high it is, how much of its width each player has, and how high the soldiers on it
- * are. The player's own is larger. `apart`: how far from the arena they are, and `edge`: at least how far from the edge of
- * the window, with the steel around them.
+ * are. `apart`: how far from the arena they are, and `edge`: at least how far from the edge of the window, with the steel
+ * around them.
  */
-const PLATE = { own: { high: 184, wide: 170, soldier: 172 }, others: { high: 156, wide: 145, soldier: 146 }, apart: 24, edge: 20 };
-/** Somebody's own picture, beside their name. A name with more letters than this is smaller and may take two lines. */
-const FACE = 30;
+const PLATE = { high: 174, wide: 160, soldier: 162, apart: 24, edge: 20 };
+/** Somebody's own picture, in the upper corner beside their soldier. A name with more letters than this is smaller and may take two lines. */
+const FACE = 32;
 const LONG = 9;
 /** The arena comes this much closer while it shows, most of it in about this many seconds. */
 const NEARER = { by: 0.05, seconds: 1.4 };
@@ -148,8 +149,11 @@ export class Intro {
     const w = game.world;
     const against = game.online ? 'Online match' : `${LEVEL_TEXT[game.options.difficulty][0]} opponents`;
     this.el.innerHTML = `${WORD_HTML}<button class="slab words" hidden>Play now with simple graphics</button>`;
-    this.el.querySelector('h1')!.textContent = MODE_TEXT[w.mode][0].toUpperCase();
-    this.el.querySelector('.word-why')!.textContent = this.known ? against : 'Destroy every enemy bunker';
+    const mode = MODE_TEXT[w.mode][0];
+    // whoever is new reads what to do first, and then with whom
+    this.el.classList.toggle('goal', !this.known);
+    cutWord(this.el.querySelector('h1')!, (this.known ? mode : 'Destroy every enemy bunker').toUpperCase());
+    this.el.querySelector('.word-why')!.textContent = this.known ? against : this.sides();
     this.el.querySelector('button')!.addEventListener('click', () => {
       game.skipWait = true;
       this.skipped = true;
@@ -162,15 +166,25 @@ export class Intro {
       const middle = (axis: 0 | 1) => players.reduce((sum, p) => sum + w.starts[p][axis], 0) / players.length;
       const [x, y] = [middle(0), middle(1)];
       const own = w.allied(players[0], game.human);
-      const size = own ? PLATE.own : PLATE.others;
       const el = document.createElement('div');
       el.className = `intro-team ${x < MAP.size / 2 ? 'left' : 'right'}${own ? ' own' : ''}`;
       el.innerHTML = '<div class="slab"><i class="within"></i></div>';
-      el.style.setProperty('--high', `${size.high}px`);
+      el.style.setProperty('--high', `${PLATE.high}px`);
+      el.style.setProperty('--players', String(players.length));
       this.el.append(el);
-      for (const p of players) el.firstElementChild!.append(this.player(p, size.soldier));
-      return { el, steel: new Steel(el, 'left', '.slab', 0), wide: size.wide * players.length, players, x, y };
+      for (const p of players) el.firstElementChild!.append(this.player(p, PLATE.soldier));
+      return { el, steel: new Steel(el, 'left', '.slab', 0), wide: PLATE.wide * players.length, players, x, y };
     });
+  }
+
+  /** Who fights whom, in one sentence. */
+  private sides(): string {
+    const { game } = this;
+    const { players } = game.world;
+    const partners = players.filter((p) => p.id !== game.human && game.world.allied(p.id, game.human)).map((p) => game.hud!.playerName(p.id));
+    const teams = new Set(players.map((p) => p.team)).size - 1;
+    const many = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'][teams];
+    return partners.length ? `You and ${partners.join(' and ')} against ${many} other team${teams === 1 ? '' : 's'}` : `You against ${many} other${teams === 1 ? '' : 's'}`;
   }
 
   /** Somebody who plays: their soldier, with the name below. */
@@ -189,7 +203,7 @@ export class Intro {
     name.classList.toggle('long', name.textContent.length > LONG);
     el.querySelector('small')!.textContent = me ? playerName() : game.world.allied(player, game.human) ? 'Your partner' : person || !game.online ? '' : 'AI';
     // a person has chosen a picture. That of a computer player is the soldier, who is there already
-    if (person) el.querySelector('p')!.prepend(playerFace(game, player, FACE));
+    if (person) el.append(playerFace(game, player, FACE));
     return el;
   }
 
