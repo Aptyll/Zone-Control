@@ -34,6 +34,11 @@
      */
     #boot-board { position: absolute; left: 2.35%; top: 2.67%; width: 95.29%; height: 93.32%; display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr); }
     #boot-board i { background: #050609; opacity: 0.88; transition: opacity 0.5s; animation: boot 2.7s infinite; }
+    /* the rim of the arena runs across the four tiles in the corners, and stays in one piece in the dark */
+    #boot-board i:first-child { clip-path: polygon(38% 0, 100% 0, 100% 100%, 0 100%, 0 38%); }
+    #boot-board i:nth-child(8) { clip-path: polygon(0 0, 62% 0, 100% 38%, 100% 100%, 0 100%); }
+    #boot-board i:nth-child(57) { clip-path: polygon(0 0, 100% 0, 100% 100%, 38% 100%, 0 62%); }
+    #boot-board i:last-child { clip-path: polygon(0 0, 100% 0, 100% 62%, 62% 100%, 0 100%); }
     /* out of sight it must not go on: half of the style work of every match was this, 0.7 ms a frame */
     #boot.gone #boot-board i { animation-play-state: paused; }
     #boot.counting #boot-board i { animation-name: boot-faint; }

@@ -26,13 +26,14 @@ body.tut-active #scoreboard { display: none; }
 .tut-card.on { --ring: var(--good); --mood: var(--good); --lit: 8%; }
 .tut-face { flex: none; position: relative; display: grid; width: 116px; }
 .tut-face .notice-face { width: auto; margin: var(--half) 0 var(--half) var(--half); }
-.tut-face [data-of='soldier'] canvas { left: 50%; translate: -50%; }
+/* he stands on the lower edge, however tall the card is */
+.tut-face [data-of='soldier'] canvas { left: 50%; top: auto; bottom: 0; translate: -50%; }
 .tut-face .notice-face .icon { width: 60px; height: 60px; }
 .tut-card.on .tut-face::after { content: ''; position: absolute; right: 10px; bottom: 10px; width: 34px; height: 26px; background: var(--good); clip-path: polygon(0 50%, 16% 32%, 38% 58%, 84% 0, 100% 18%, 38% 100%); animation: tutTick 0.2s var(--ease); }
 @keyframes tutTick { from { scale: 1.8; opacity: 0; } }
 
 .tut-words { flex: 1; display: grid; align-content: center; gap: 12px; padding: 14px 20px 22px 18px; }
-.tut-text { margin: 0; font: 600 20px/25px var(--font); color: #dbe2ea; text-wrap: pretty; animation: settleIn 0.12s ease-out; }
+.tut-text { margin: 0; font: 600 20px/26px var(--font); color: #dbe2ea; text-wrap: pretty; animation: settleIn 0.12s ease-out; }
 .tut-text b { color: #fff; font-weight: 700; }
 .tut-text.warn { color: #f0ce84; }
 /* four small tiles, from the dark edge of the map to its bright middle */
@@ -62,9 +63,10 @@ body.tut-active #scoreboard { display: none; }
 .tut-link:hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
 
 /* the keys in the words of a lesson. A button of the mouse is one of them */
-.tut-key { min-width: 26px; margin-right: 4px; padding: 0 7px; font: 700 16px/24px var(--font); vertical-align: 1px; }
+.tut-key { min-width: 26px; margin-right: 4px; padding: 1px 7px 0; font: 700 16px/23px var(--font); vertical-align: 1px; }
 .tut-key .icon { display: inline-block; width: 20px; height: 20px; margin: 0 -3px; vertical-align: -5px; }
-.tut-text .tut-key { margin-right: 0; line-height: 23px; }
+.tut-text .tut-key { margin-right: 0; padding-top: 2px; line-height: 21px; }
+.tut-tasks .tut-inner { margin-left: 4px; }
 .tut-card [data-action]:not(.next):hover { background: var(--key-hover); }
 .tut-task.done .tut-key { color: transparent; background: none; border-color: #333c45; position: relative; }
 .tut-task.done .tut-key::after { content: ''; position: absolute; inset: 0; margin: auto; width: 13px; height: 10px; background: var(--good); clip-path: polygon(0 50%, 16% 32%, 38% 58%, 84% 0, 100% 18%, 38% 100%); }
@@ -80,5 +82,5 @@ body.tut-active #scoreboard { display: none; }
 /* The last card. It stands where a match has its results, and most of it is styled there (menu/end.css). */
 .tut-recap { --row: 26px; }
 .tut-recap td > .icon { display: inline-block; width: 19px; height: 19px; margin-right: 9px; vertical-align: -4px; color: #a7b2be; }
-.tut-recap .tut-key { box-sizing: border-box; min-width: 28px; margin: 0 0 0 4px; padding: 0 4px; line-height: 20px; text-align: center; }
+.tut-recap .tut-key { box-sizing: border-box; min-width: 28px; margin: 0 0 0 4px; padding: 1px 4px 0; line-height: 19px; text-align: center; }
 .tut-recap .tut-key .icon { width: 18px; height: 18px; vertical-align: -4px; }

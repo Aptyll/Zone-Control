@@ -51,7 +51,7 @@ export interface About {
  * files. Anything else stands in the middle of it, with some air on all sides: this is the room it has.
  */
 const PLACES = {
-  news: { fills: 60, stands: [52, 38] }, tip: { fills: 80, stands: [62, 46] }, lesson: { fills: 132, stands: [98, 98] },
+  news: { fills: 60, stands: [52, 38] }, tip: { fills: 80, stands: [62, 46] }, lesson: { fills: 138, stands: [98, 98] },
 } as const;
 export type PicturePlace = keyof typeof PLACES;
 /** Real seconds a message stays. Trouble in a place that the player has not looked at since is told for longer. */

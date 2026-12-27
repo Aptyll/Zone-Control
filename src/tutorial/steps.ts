@@ -157,7 +157,7 @@ export const STEPS: StepDef[] = [
     text: 'Enemies! With this order your soldiers fight everything <b>on the way</b>.',
     tasks: [ARMY, ATTACKING, { label: '{LMB} Left-click near them', done: (c) => c.acted('attack') }],
     army: 'Press {A} first, then {LMB} left-click.',
-    nudge: (c) => selectArmyFirst(c) ?? (c.acted('move') ? 'That only walks there. Press {A} first, then {LMB} left-click, and they shoot on the way.' : null),
+    nudge: (c) => selectArmyFirst(c) ?? (c.acted('move') ? 'That only walks there.<br>Press {A} first, then {LMB} left-click, and they shoot on the way.' : null),
     enter: (c) => {
       spawnSquad(c.world, c.tw);
       c.mem.squads = 1;
@@ -170,7 +170,7 @@ export const STEPS: StepDef[] = [
     },
     anchors: (c) => [...enemyAnchor(c), ...armyFirst(c, attackButton(c))],
     done: (c) => c.acted('attack') || countCombat(c.world, ENEMY) === 0,
-    success: () => '{A} and a click is your main order. Use it whenever enemies might be near.',
+    success: () => '{A} and a click is your main order.<br>Use it whenever enemies might be near.',
   },
   {
     id: 'fight',
@@ -200,7 +200,7 @@ export const STEPS: StepDef[] = [
       c.mem.crystal = placeCrystal(c.world);
       c.mem.lookFrom = c.host.camera();
     },
-    nudge: (c) => (c.t > TUTORIAL.lookHint ? 'The “Crystal” arrow shows the way. Hold the mouse at that edge of the screen.' : null),
+    nudge: (c) => (c.t > TUTORIAL.lookHint ? 'The “Crystal” arrow shows the way.<br>Hold the mouse at that edge of the screen.' : null),
     anchors: crystalAnchor,
     done: (c) => {
       if (c.saw('crystal')) return true; // the army was faster than the camera
@@ -208,7 +208,7 @@ export const STEPS: StepDef[] = [
       const moved = Math.abs(at.x - c.mem.lookFrom.x) + Math.abs(at.y - c.mem.lookFrom.y);
       return moved >= TUTORIAL.lookDistance && c.host.inView(...TUTORIAL.crystalSpot);
     },
-    success: (c) => (c.saw('crystal') ? 'Your soldiers found it already.' : 'There it is.') + ' Press {1} twice to jump back to your army at any time.',
+    success: (c) => (c.saw('crystal') ? 'Your soldiers found it already.<br>' : 'There it is. ') + 'Press {1} twice to jump back to your army at any time.',
   },
   {
     id: 'crystal',
@@ -276,7 +276,7 @@ export const STEPS: StepDef[] = [
     success: (c) => {
       const at = newBunkerOrdered(c.world, c.tw.human, c.tw.homeBunker);
       const ring = at ? ringAt(at.x, at.y) : 0;
-      return `Your Builder is on the way. This tile has the ${UNIT_STATS[RING_SPAWN[ring]].name} symbol, so this bunker makes ${UNIT_STATS[RING_SPAWN[ring]].plural}.`;
+      return `Your Builder is on the way.<br>This tile has the ${UNIT_STATS[RING_SPAWN[ring]].name} symbol, so this bunker makes ${UNIT_STATS[RING_SPAWN[ring]].plural}.`;
     },
   },
   {
@@ -308,7 +308,7 @@ export const STEPS: StepDef[] = [
     chapter: 'Win together',
     about: (c) => ({ show: c.mem.nukeAt ? 'nuke' : 'builder' }),
     text: (c) => (c.mem.nukeAt
-      ? 'A big enemy squad, close together. Everyone starts with <b>one nuke</b>: use yours.'
+      ? 'A big enemy squad, close together.<br>Everyone starts with <b>one nuke</b>: use yours.'
       : 'Your Builder is finishing the bunker. Next up: something bigger.'),
     nudge: (c) => {
       if (c.mem.nukeMissed) return 'That missed. Here is another one: click inside the red circle.';
@@ -360,7 +360,7 @@ export const STEPS: StepDef[] = [
     nudge: (c) => {
       if (c.acted('signal')) return `${c.host.playerName(PARTNER)} sees that spot now. Next, the enemy bunker.`;
       const tried = ['emptyClick', 'move', 'attack', 'focus'].some((a) => c.acted(a));
-      return tried || c.t > TUTORIAL.callHint ? 'Keep {Alt} down while you click. Or click the rifle above the minimap first, then the bunker.' : null;
+      return tried || c.t > TUTORIAL.callHint ? 'Keep {Alt} down while you click.<br>Or click the rifle above the minimap first, then the bunker.' : null;
     },
     enter: (c) => {
       c.world.players[c.tw.human].nukes = 0; // the bunker is for the army
@@ -388,7 +388,7 @@ export const STEPS: StepDef[] = [
       ATTACKING,
       { label: '{LMB} Click beside the bunker', done: (c) => c.acted('attack') },
     ],
-    nudge: (c) => (c.acted('attack') && c.acted('focus') ? 'They only shoot the bunker now. Press {A} and click the ground beside it to fight the soldiers first.' : null),
+    nudge: (c) => (c.acted('attack') && c.acted('focus') ? 'They only shoot the bunker now.<br>Press {A} and click the ground beside it to fight the soldiers first.' : null),
     enter: (c) => {
       const eb = c.world.structById(c.tw.enemyBunker);
       if (eb?.alive) {
