@@ -100,15 +100,34 @@ describe('tips', () => {
   it('waits until the news has been told, but finishes what it said', () => {
     const w = make();
     const t = engine();
-    for (let i = 0; i < 50; i++) t.update(0.1, w, true);
+    for (let i = 0; i < 50; i++) t.update(0.1, w, 'news');
     expect(t.current).toBe(null);
     pass(t, w, 0.2);
     expect(t.current?.def.id).toBe('army');
     t.onAction('focus');
-    t.update(0.1, w, true);
+    t.update(0.1, w, 'news');
     expect(t.current?.def.id).toBe('army');
     t.update(0.1, w);
     expect(t.current?.def.id).toBe('focus');
+  });
+
+  it('makes way for bad news with calm advice, and comes back to it', () => {
+    const w = make();
+    const calm = { id: 'calm', about: { show: 'trooper' }, text: () => 'Some advice that takes a while to read.', ready: () => true, done: () => false, seconds: 60 } as unknown as TipDef;
+    const t = new TipEngine({ human: 0, name, selected: () => 0 }, false, [calm]);
+    t.update(TIPS.pause, w);
+    expect(t.current?.def.id).toBe('calm');
+    t.update(0.1, w, 'news');
+    expect(t.current?.def.id).toBe('calm');
+    t.update(0.1, w, 'bad');
+    expect(t.current).toBe(null);
+    pass(t, w, TIPS.gap + 0.2);
+    expect(t.current?.def.id).toBe('calm');
+    // what helps in the middle of a battle stays
+    const now = new TipEngine({ human: 0, name, selected: () => 0 }, false, [{ ...calm, battle: () => true }]);
+    now.update(TIPS.pause, w);
+    now.update(0.1, w, 'bad');
+    expect(now.current?.def.id).toBe('calm');
   });
 
   it('says how to answer an attack only while it goes on', () => {

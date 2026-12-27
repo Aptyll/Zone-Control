@@ -1,10 +1,11 @@
 import './intro.css';
-import { MAP, UT, type UnitType } from '../config';
+import { MAP, ST, UT, type UnitType } from '../config';
 import { playerFace } from '../collection';
 import { livingSoldier } from '../collection/look';
 import type { Game } from '../game';
 import { allMatches } from '../profile/matches';
 import { playerName } from '../profile/profile';
+import { FEEDBACK } from '../render/feedback';
 import { TEAM, TEAM_INK } from '../render/palette';
 import { screenShake } from '../settings/list';
 import { uiScale } from '../settings/uiScale';
@@ -46,15 +47,33 @@ const PLATE = { high: 232, wide: [250, 372], apart: 24, edge: 20, between: 40 };
  * it is wider than the plate. Two of a kind would be one picture twice, so the partner is another kind.
  */
 const SOLDIER = { alone: 236, front: 300, behind: 236 };
-/** Somebody's own picture, in the upper corner beside their soldier. A name with more letters than this is smaller and may take two lines. */
+/** Somebody's own picture, beside their name. A name with more letters than this is smaller and may take two lines. */
 const FACE = 32;
 const LONG = 9;
 /** The arena comes this much closer while it shows, most of it in about this many seconds. */
 const NEARER = { by: 0.05, seconds: 1.4 };
 /** The soldiers look to the middle of the arena from this second on. */
 const LOOK_AT = 0.7;
+/**
+ * The arena is dark at first, and each team brings the light to its own corner: when the player's does, when the first of the
+ * others, and how long it is from one to the next. In the first matches the bunkers to destroy are marked with it, one `mark`
+ * after the other, and there is time to look at each. From so far away a mark is `wide` times as large as in the match.
+ */
+const LIGHT = { own: 0.15, others: 0.4, apart: 0.14 };
+const LIGHT_FIRST = { own: 0.3, others: 1, apart: 0.45, mark: 0.16, wide: 1.3 };
+/** After a first opening it stands above the bunkers of the player and their partner for this many seconds whose they are. */
+const NAMED = { seconds: 5, fade: 0.25 };
+
+/** Four corners around a square, like the mark on the target of an attack. */
+const CORNERS = (() => {
+  const l = 1 - 2 * FEEDBACK.corner;
+  const d = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => `M${x * l} ${y}L${x} ${y} ${x} ${y * l}`).join('');
+  return `<path d="${d}"/><path d="${d}"/>`;
+})();
 
 interface Look { x: number; y: number; zoom: number }
+/** Words over a bunker. */
+export interface NamedBunker { x: number; y: number; look: number; text: string; color: string }
 
 const ease = (t: number): number => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
 
@@ -70,6 +89,12 @@ export class Intro {
   private hold = 0;
   private skipped = false;
   private teams: Array<{ el: HTMLElement; steel: Steel; wide: number; players: number[]; x: number; y: number }> = [];
+  /** The bunkers to destroy, marked like the target of an attack. */
+  private marks: Array<{ el: SVGElement; x: number; y: number; half: number }> = [];
+  /** One of the first matches: more to read, and more help. */
+  private first = false;
+  /** Seconds that are left for the names over the bunkers. */
+  private named = 0;
   private readonly living = new Living(() => this.game.view.name === 'three');
   private from: Look = { x: 0, y: 0, zoom: 1 };
   private home: Look = this.from;
@@ -106,8 +131,9 @@ export class Intro {
     this.phase = 'show';
     this.seconds = 0;
     this.skipped = false;
+    this.first = allMatches().filter((m) => m.result !== 'left').length < FIRST_MATCHES;
     // online the match does not wait, so nobody loses more of it than the others
-    this.hold = this.known || this.game.online ? SECONDS.show : SECONDS.first;
+    this.hold = this.first && !this.game.online ? SECONDS.first : SECONDS.show;
     this.build();
     this.el.hidden = false;
     this.el.classList.remove('leaving');
@@ -119,14 +145,32 @@ export class Intro {
   cut(): void {
     if (!this.on) return;
     this.game.resetCamera();
+    this.land();
+  }
+
+  /** The camera is at the player's bunker. */
+  private land(): void {
     this.stop();
+    if (this.first) this.named = NAMED.seconds;
+  }
+
+  /** Whose bunker is whose, in words that stand above them for a moment once the camera has come down, and how clear those are. */
+  get names(): { alpha: number; bunkers: NamedBunker[] } {
+    const { game, named } = this;
+    if (named <= 0 || game.scenic) return { alpha: 0, bunkers: [] };
+    const { world: w, human } = game;
+    const bunkers = w.structures.filter((s) => s.alive && s.type === ST.Bunker && w.allied(s.owner, human)).map((s) => (
+      { x: s.x, y: s.y, look: s.look, text: s.owner === human ? 'Your bunker' : `${game.shortName(s.owner)}'s bunker`, color: TEAM_INK[s.owner] }));
+    return { alpha: Math.min(1, named / NAMED.fade, (NAMED.seconds - named) / NAMED.fade), bunkers };
   }
 
   stop(): void {
     this.phase = 'off';
+    this.named = 0;
     this.el.hidden = true;
     this.el.innerHTML = '';
     this.teams = [];
+    this.marks = [];
     this.living.clear();
     this.hud.classList.remove('opening', 'arriving');
   }
@@ -145,10 +189,6 @@ export class Intro {
     }
   }
 
-  private get known(): boolean {
-    return allMatches().filter((m) => m.result !== 'left').length >= FIRST_MATCHES;
-  }
-
   private get loading(): boolean {
     const { view, skipWait, online } = this.game;
     return (!view.ready && !skipWait) || online?.horizon === 0;
@@ -161,9 +201,9 @@ export class Intro {
     this.el.innerHTML = `${WORD_HTML}<button class="slab words" hidden>Play now with simple graphics</button>`;
     const mode = MODE_TEXT[w.mode][0];
     // whoever is new reads what to do first, and then with whom
-    this.el.classList.toggle('goal', !this.known);
-    cutWord(this.el.querySelector('h1')!, (this.known ? mode : 'Destroy every enemy bunker').toUpperCase());
-    this.el.querySelector('.word-why')!.textContent = this.known ? against : this.sides();
+    this.el.classList.toggle('goal', this.first);
+    cutWord(this.el.querySelector('h1')!, (this.first ? 'Destroy every enemy bunker' : mode).toUpperCase());
+    this.el.querySelector('.word-why')!.textContent = this.first ? this.sides() : against;
     this.el.querySelector('button')!.addEventListener('click', () => {
       game.skipWait = true;
       this.skipped = true;
@@ -189,6 +229,39 @@ export class Intro {
       }
       return { el, steel: new Steel(el, 'left', '.slab', 0), wide: PLATE.wide[Math.min(players.length, 2) - 1], players, x, y };
     });
+    this.light();
+  }
+
+  /** The player's own corner is lit first, then the others in turn, clockwise. Every team comes in with its light. */
+  private light(): void {
+    const { world: w } = this.game;
+    const when = this.first ? LIGHT_FIRST : LIGHT;
+    const middle = MAP.size / 2;
+    const own = this.teams.find((t) => t.el.classList.contains('own'))!;
+    const way = (t: { x: number; y: number }) => Math.atan2(t.y - middle, t.x - middle);
+    const turn = (t: { x: number; y: number }) => (way(t) - way(own) + 2 * Math.PI) % (2 * Math.PI);
+    this.marks = [];
+    [...this.teams].sort((a, b) => turn(a) - turn(b)).forEach((team, i) => {
+      const late = i === 0 ? when.own : when.others + (i - 1) * when.apart;
+      team.el.style.setProperty('--late', `${late}s`);
+      this.el.insertAdjacentHTML('afterbegin', `<i class="intro-dark ${team.x < middle ? 'left' : 'right'} ${team.y < middle ? 'top' : 'bottom'}" style="--late: ${late}s"></i>`);
+      if (i === 0 || !this.first) return;
+      const bunkers = w.structures.filter((s) => s.type === ST.Bunker && team.players.includes(s.owner));
+      bunkers.forEach((s, k) => {
+        this.el.insertAdjacentHTML('beforeend', `<svg class="intro-mark" viewBox="-1 -1 2 2" preserveAspectRatio="none" style="--late: ${late + (k + 1) * LIGHT_FIRST.mark}s">${CORNERS}</svg>`);
+        this.marks.push({ el: this.el.lastElementChild as SVGElement, x: s.x, y: s.y, half: (s.look + FEEDBACK.buildingGap) * LIGHT_FIRST.wide });
+      });
+    });
+  }
+
+  /** The marks stay around their bunkers while the arena comes closer. */
+  private placeMarks(): void {
+    const { cam } = this.game;
+    const ui = uiScale();
+    for (const { el, x, y, half } of this.marks) {
+      const [w, h] = [(half * cam.zoom) / ui, (half * cam.zoom * cam.ky) / ui];
+      el.style.cssText = `--late: ${el.style.getPropertyValue('--late')}; left: ${cam.sx(x) / ui - w}px; top: ${cam.sy(y) / ui - h}px; width: ${2 * w}px; height: ${2 * h}px`;
+    }
   }
 
   /** Who fights whom, in one sentence. */
@@ -217,12 +290,13 @@ export class Intro {
     name.classList.toggle('long', name.textContent.length > LONG);
     el.querySelector('small')!.textContent = me ? playerName() : game.world.allied(player, game.human) ? 'Your partner' : person || !game.online ? '' : 'AI';
     // a person has chosen a picture. That of a computer player is the soldier, who is there already
-    if (person) el.append(playerFace(game, player, FACE));
+    if (person) el.querySelector('p')!.prepend(playerFace(game, player, FACE));
     return el;
   }
 
   /** Every frame, after the input and before the picture is drawn. */
   update(dt: number): void {
+    if (!this.game.paused) this.named = Math.max(0, this.named - dt);
     if (!this.on) return;
     if (!this.game.paused) this.seconds += dt;
     if (this.showing) {
@@ -230,6 +304,7 @@ export class Intro {
       this.place(still);
       const far = screenShake.value ? NEARER.by * Math.exp(-this.seconds / NEARER.seconds) : 0;
       this.look({ ...still, y: MAP.size / 2 + (still.y - MAP.size / 2) / (1 - far), zoom: still.zoom * (1 - far) });
+      this.placeMarks();
       this.showProgress();
       if (!this.loading && (this.skipped || this.seconds >= this.hold)) this.leave();
     } else this.descend();
@@ -259,6 +334,7 @@ export class Intro {
     const beside = (cam.w / 2 - (MAP.size / 2 + EDGE) * zoom) / ui - PLATE.apart;
     const onScreen = (v: number) => ((v - center) * zoom * cam.ky + cam.h / 2) / ui;
     const [top, bottom] = [onScreen(-RIM), onScreen(MAP.size + RIM)];
+    this.el.style.setProperty('--middle', `${onScreen(MAP.size / 2)}px`);
     const big = Math.min(1, (bottom - top - PLATE.between) / 2 / PLATE.high);
     for (const { el, steel, wide, y } of this.teams) {
       const room = beside - PLATE.edge;
@@ -302,7 +378,7 @@ export class Intro {
       // the player already looks somewhere else, so only the zoom goes on to where it was heading
       if (moved) cam.zoomSmoothly(this.home.zoom / cam.zoom, cam.w / 2, cam.h / 2);
       else this.look(this.home);
-      return this.stop();
+      return this.land();
     }
     if (t >= HUD_AT) this.hud.classList.replace('opening', 'arriving');
     const { from, home: to } = this;

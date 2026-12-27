@@ -443,8 +443,11 @@ export class TipEngine {
     else if (ev.t === 'death' && ev.owner === me && ev.type !== UT.Builder) this.onAction('loss1');
   }
 
-  /** Call several times per second. dt is in real seconds. While `news` is told nothing new comes up, because nobody reads two things at once. */
-  update(dt: number, w: World, news = false): void {
+  /**
+   * Call several times per second. dt is in real seconds. While `news` is told nothing new comes up, because nobody reads two
+   * things at once. When it is `bad`, as after a nuke, calm advice even makes way for it: nobody buys range then.
+   */
+  update(dt: number, w: World, news: 'bad' | 'news' | null = null): void {
     this.clock += dt;
     if (!w.players[this.host.human].alive) {
       this.current = null;
@@ -470,6 +473,7 @@ export class TipEngine {
         this.end(true);
       }
     }
+    if (news === 'bad' && this.current && !this.current.def.urgent && !this.current.def.battle?.(c)) this.makeWay();
     if (news || this.current?.def.urgent) return;
     c = this.ctx(w); // one that just ended took its goal along
     const battle = inBattle(c);
@@ -477,11 +481,7 @@ export class TipEngine {
     const may = (d: TipDef) => (this.current ? !!d.urgent : this.clock >= this.ended + this.room(d, c)) && this.fits(d, c) && calm(d);
     const next = this.list.find((d) => (d.urgent || d.timely?.(c)) && may(d)) ?? this.list.find(may);
     if (!next) return;
-    if (this.current) {
-      const { def, read } = this.current;
-      if (this.shown >= read && !this.waits) this.finish('read');
-      else this.used.delete((this.aside = def.id)); // it comes back
-    }
+    if (this.current) this.makeWay();
     const text = next.text(c);
     this.current = { def: next, text, about: typeof next.about === 'function' ? next.about(c) : next.about, trouble: !!next.trouble?.(c), id: `tip.${next.id}${next.id === 'loss' ? `.${c.loss!.why}` : ''}`, read: readingTime(text) };
     this.shown = 0;
@@ -541,6 +541,14 @@ export class TipEngine {
   private room(d: TipDef, c: TipCtx): number {
     if (d.urgent) return 0;
     return this.soon || d.basic || d.id === this.aside || d.timely?.(c) ? TIPS.gap : TIPS.pause;
+  }
+
+  /** Something more important comes. If the current one was not read yet, it comes back. */
+  private makeWay(): void {
+    const { def, read } = this.current!;
+    if (this.shown >= read && !this.waits) return this.finish('read');
+    this.used.delete((this.aside = def.id));
+    this.end(true);
   }
 
   private end(soon: boolean): void {

@@ -23,14 +23,30 @@
 #intro > button { position: absolute; left: 50%; top: calc(50% + 63px); translate: -50% -50%; height: 48px; padding: 0 24px; filter: drop-shadow(var(--drop)); }
 #intro > button[hidden] { display: none; }
 
+/* the arena is dark until its teams are there. One quarter for each, with a soft edge to the next: at every place of it the two together are as dark as one */
+.intro-dark { --soft: 12cqw; --half: calc(var(--soft) / 2); --ramp: #000 calc(100% - var(--soft)), rgba(0, 0, 0, 0.85) calc(100% - 0.75 * var(--soft)), rgba(0, 0, 0, 0.65) calc(100% - var(--half)), rgba(0, 0, 0, 0.36) calc(100% - 0.25 * var(--soft)), transparent; position: absolute; background: #050608; opacity: 0; animation: lightOn 0.5s var(--late) ease-out backwards; mask-composite: intersect; }
+.intro-dark.left { left: 0; right: calc(50% - var(--half)); }
+.intro-dark.right { right: 0; left: calc(50% - var(--half)); }
+.intro-dark.top { top: 0; height: calc(var(--middle) + var(--half)); }
+.intro-dark.bottom { bottom: 0; top: calc(var(--middle) - var(--half)); }
+.intro-dark.left.top { mask-image: linear-gradient(to right, var(--ramp)), linear-gradient(to bottom, var(--ramp)); }
+.intro-dark.right.top { mask-image: linear-gradient(to left, var(--ramp)), linear-gradient(to bottom, var(--ramp)); }
+.intro-dark.left.bottom { mask-image: linear-gradient(to right, var(--ramp)), linear-gradient(to top, var(--ramp)); }
+.intro-dark.right.bottom { mask-image: linear-gradient(to left, var(--ramp)), linear-gradient(to top, var(--ramp)); }
+@keyframes lightOn { from { opacity: 0.74; } }
+/* what there is to destroy: the mark on the target of an attack (render/feedback.ts) closes in on every enemy bunker */
+.intro-mark { position: absolute; overflow: visible; fill: none; animation: markIn 0.4s var(--late) var(--ease) backwards; }
+.intro-mark path { vector-effect: non-scaling-stroke; stroke: rgba(3, 6, 10, 0.6); stroke-width: 5.5px; }
+.intro-mark path + path { stroke: #ff5a5a; stroke-width: 2.8px; }
+@keyframes markIn { from { opacity: 0; scale: 2.6; } }
+
 /* everybody beside their corner, on plates of steel like the console (ui/steel.ts), each team from its side */
 .intro-team {
   --from: -40px; --around: calc(var(--rim) + 2px);
-  position: absolute; width: calc(var(--wide) + 2 * var(--around)); padding: var(--around); animation: teamIn 0.45s 0.4s var(--ease) backwards;
+  position: absolute; width: calc(var(--wide) + 2 * var(--around)); padding: var(--around); animation: teamIn 0.45s var(--late) var(--ease) backwards;
 }
 .intro-team.left { left: calc(var(--beside) - var(--wide) - 2 * var(--around)); }
 .intro-team.right { --from: 40px; right: calc(var(--beside) - var(--wide) - 2 * var(--around)); }
-.intro-team.own { animation-delay: 0.2s; }
 @keyframes teamIn { from { opacity: 0; translate: var(--from) 0; } }
 .intro-team > .slab { --f1: #1a1f24; --f2: #1a1f24; --f3: #1a1f24; position: relative; height: var(--high); overflow: hidden; }
 /* a light behind them with a little of their color */
@@ -49,12 +65,10 @@
 .intro-team.right .intro-player { --turn: -1; }
 .intro-team.right[data-count='2'] .intro-player:first-of-type { --at: 18%; }
 .intro-team.right[data-count='2'] .intro-player:last-of-type { --at: 58%; }
-/* somebody's own picture, in the corner on their side */
-.intro-player > :last-child:not(p) { position: absolute; z-index: 2; left: 9px; top: 9px; }
-.intro-team.left[data-count='2'] .intro-player:first-of-type > :last-child:not(p), .intro-team.right .intro-player:last-of-type > :last-child:not(p) { left: auto; right: 9px; }
-/* the names, each below its soldier */
-.intro-player p { z-index: 2; position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 0 6px 10px; text-align: center; font: 600 var(--small)/16px var(--font); color: #a9b3bf; }
+/* the names, each below its soldier. People have their own picture beside it */
+.intro-player p { z-index: 2; position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 0 6px 10px; display: flex; justify-content: center; align-items: center; gap: 9px; text-align: center; font: 600 var(--small)/16px var(--font); color: #a9b3bf; }
 .intro-team[data-count='2'] .intro-player p { width: 50%; }
+.intro-player p > :last-child { min-width: 0; }
 .intro-team.left[data-count='2'] .intro-player:first-of-type p, .intro-team.right[data-count='2'] .intro-player:last-of-type p { left: 50%; }
 .intro-team b.long { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; font-size: 16px; line-height: 17px; }
 .intro-player :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -65,4 +79,4 @@
 .intro-team.cramped { --near: calc(0.78 * var(--big)); }
 .intro-team.cramped[data-count='2'] .intro-player:last-of-type { --down: calc(30px * var(--big)); }
 .intro-team.cramped[data-count='2'] .intro-player:first-of-type { --down: calc(16px * var(--big)); }
-.intro-team.cramped .intro-player > :last-child:not(p) { display: none; }
+.intro-team.cramped .intro-player p > :not(:last-child) { display: none; }

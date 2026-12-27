@@ -250,9 +250,10 @@ export class News {
     if (wider) this.fit();
   }
 
-  /** Something is being told at the top of the screen. */
-  get told(): boolean {
-    return this.list.some((m) => !m.gone);
+  /** What is being told at the top of the screen: something `bad`, any other news, or nothing. */
+  get told(): 'bad' | 'news' | null {
+    const told = this.list.filter((m) => !m.gone);
+    return told.some((m) => m.kind === 'bad') ? 'bad' : told.length ? 'news' : null;
   }
 
   clear(): void {

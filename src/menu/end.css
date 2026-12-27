@@ -13,8 +13,9 @@
 @keyframes endBar { from { transform: translateY(var(--from)); } }
 
 #overlay .word { --late: 0.3s; top: 13cqh; transition: translate 0.45s var(--ease), scale 0.45s var(--ease); }
-/* those who won often stand right behind the sentence, so it has a soft shade of its own, like an answer in the match */
-#overlay .word-why { top: calc(13cqh + var(--word) + 8px); width: fit-content; margin: 0 auto; padding: 6px 56px; background: radial-gradient(closest-side, rgba(6, 8, 11, 0.62) 45%, transparent); transition: translate 0.45s var(--ease); animation: fadeIn 0.5s 0.5s backwards; }
+/* those who won often stand right behind the word and its sentence, so there is a dark place for the two of them. It moves with the word */
+#overlay .word h1::before { content: ''; position: absolute; z-index: -1; inset: -95% -46% -150%; background: radial-gradient(closest-side, rgba(5, 6, 9, 0.88) 38%, rgba(5, 6, 9, 0.6) 62%, transparent); }
+#overlay .word-why { top: calc(13cqh + var(--word) + 8px); padding: 6px 0; transition: translate 0.45s var(--ease); animation: fadeIn 0.5s 0.5s backwards; }
 #overlay.lost .word::before { background: linear-gradient(90deg, transparent, var(--line-strong)); }
 #overlay.lost .word::after { background: linear-gradient(270deg, transparent, var(--line-strong)); }
 /* it makes room for the results */

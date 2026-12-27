@@ -100,13 +100,15 @@ It uses only what the player's side could see, so it never leaks what the fog hi
 
 **The goal** is said where a new player learns the game, not in the HUD: in the first step of the tutorial, on the "How to play" page, over the arena when one of the first three matches opens ([menus.md](menus.md#the-opening-of-a-match)), and in one tip in the opening seconds that flashes the enemies' bunkers on the minimap. Those are on the map from the start (Noah, 2026-12-26), so a new player always sees whom to attack and where. The line at the top of the screen that repeated it all match long is gone (Noah, 2026-12-25: "redundant for good players").
 
+**Whose bunker is whose** is said when the camera has come down in one of the first three matches: "Your bunker" and "Aqua's bunker" stand above the two for five seconds ([menus.md](menus.md#the-opening-of-a-match)).
+
 **Rest the mouse on something** (`src/ui/hover.ts`): floor symbols say which soldiers a bunker there makes, and the card is called after them ("Raider tile"); buildings (except the one that is selected, about which the console talks), crystals, the watchtower and the corner bay each explain themselves in a sentence. Enemy soldiers say how strong they are in soldiers the player knows: "10 of them fight like 13 of your Troopers". A click shows all their numbers. An explanation comes three times (`TIPS.reads`), then it is known, and never while an enemy is in view or the player's own soldiers shoot there, because nobody reads during a fight. How strong an enemy is never stops, but in a fight each kind says it once in two minutes. A card comes to a mouse that went there and rests, not to one that has just given an order, and goes as soon as the view or the soldier moves on. While placing, a warning appears for a bunker close to enemies and for a nuke that would hit your own side.
 
 **Results after a defeat:** who took your last bunker and when, then one tip for next time that fits what happened in the match (`matchLesson`).
 
 Rules for tips:
 
-- At most one on screen. An urgent one takes the place of a calmer one, which can come back.
+- At most one on screen. An urgent one takes the place of a calmer one, which can come back. So does bad news: when a nuke hits, advice about upgrades makes way until it has been told.
 - A picture of what it is about stands in front (`about`), so that a tip can be guessed before it is read. An enemy's bunker has an enemy's color.
 - Say what to press and what it brings, and nothing else. Best is one line, about 60 letters. Two lines are the most, which is 105 letters, or a heading with 60 under it, and tests check it. Until 2026-12-25 many tips had three or four, and nobody reads that in a fight.
 - Name the keys in the order they are pressed, side by side and without commas: `{army} {attack}`. The mouse is one of them: `{LMB} click`, `{RMB} right-click`. The one to press next lights up, in the tip and on the screen ([hud.md](../visuals/hud.md#slabs)).

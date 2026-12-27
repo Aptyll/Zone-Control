@@ -3,7 +3,7 @@
 /* they rise and sink together with the panel (selection.css), and so does all that stands on them */
 :is(#tabs, #groups, #low) { transition: bottom var(--settle) var(--ease), translate var(--settle) var(--ease), opacity var(--settle); }
 .tab { flex: none; display: flex; align-items: baseline; gap: 5px; width: var(--u); height: var(--tab); pointer-events: auto; text-align: left; white-space: nowrap; container: tab / inline-size; }
-.tab.slab { padding-left: 24px; color: #aeb8c2; --f1: #242a30; --f2: #1f242a; --f3: #1a1f23; --over1: #2e353c; --over2: #282e34; --over3: #22282d; }
+.tab.slab { padding-left: 26px; color: #aeb8c2; --f1: #242a30; --f2: #1f242a; --f3: #1a1f23; --over1: #2e353c; --over2: #282e34; --over3: #22282d; }
 /* the only color on the face of a tab is red, also while it fades. It glows from above, or covers all of it (below) */
 .tab.slab { --wash: linear-gradient(color-mix(in srgb, #a3322d var(--lit), transparent), transparent); --tint: var(--wash); }
 /* the key keeps clear of the corner that is cut off the first tab, and its number stays where it is when it lights up */
@@ -63,7 +63,7 @@
 .tab.on[data-mood='alarm'] { --wash: linear-gradient(var(--red1), var(--red2) 62%, transparent); }
 .tab[data-tab='5'][data-mood='none'] { display: none; }
 
-/* narrow: first without the icon, because the word says more, then without the word. (The 28 pixels in front of them do not count here) */
+/* narrow: first without the icon, because the word says more, then without the word. (The 30 pixels in front of them do not count here) */
 @container tab (max-width: 120px) { .tab.part > .name { display: none; } .tab.part > small { margin-left: 0; } }
 @container tab (min-width: 90.1px) and (max-width: 118px) { .tab:not(.part) > .ico { display: none; } }
 @container tab (max-width: 118px) { #hud .tab > kbd.next { padding: 5px 5px 4px 6px; } } /* a lit key would touch the first letter there */
