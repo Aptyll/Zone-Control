@@ -1,5 +1,6 @@
-import { MODES, type Mode } from '../config';
+import { BUILD, MODES, type Mode } from '../config';
 import { healthBars, teamColors } from '../settings/list';
+import type { Structure } from '../sim/entities';
 
 /**
  * The Canvas 2D fallback's version of the Light Lines floor. The three.js one is painted in
@@ -66,11 +67,21 @@ export const healthColor = (f: number): string => (f > 0.6 ? HEALTH.high : f > 0
 /** Whether a unit at this share of its health gets a bar, by the player's setting. */
 export const barShown = (f: number): boolean => (healthBars.value === 'damaged' ? f < 1 : healthBars.value === 'always');
 
+type Health = Pick<Structure, 'hp' | 'maxHp' | 'built' | 'progress'>;
+/** What a building has of the health it would have if nobody had shot at it. A site is weak by design and grows stronger with the work. */
+export const soundness = (s: Health): number =>
+  s.hp / (s.maxHp * (s.built ? 1 : BUILD.constructionStartHpFrac + (1 - BUILD.constructionStartHpFrac) * s.progress));
+
+/** Below this a building site was hit. The work adds health in small steps, so it is never exactly one. */
+const SOUND = 0.99;
+
 /**
- * Whether a building gets a bar: when it is hurt, whatever the setting says, because losing one decides matches, and
- * when it is selected or pointed at. A full bar on everything else says nothing.
+ * Whether a building gets a health bar: when it is hurt, whatever the setting says, because losing one decides matches,
+ * and when it is selected or pointed at. A full bar on everything else says nothing. A building site has the pale bar of
+ * the work below it, which says the same as long as nobody shoots at it. Two bars at once, and nobody knew which was which.
  */
-export const buildingBarShown = (f: number, marked: boolean, built: boolean): boolean => f < 1 || marked || (built && healthBars.value === 'always');
+export const buildingBarShown = (s: Health, marked: boolean): boolean =>
+  s.built ? s.hp < s.maxHp || marked || healthBars.value === 'always' : soundness(s) < SOUND;
 
 /** Paint looks calmer on the board than its color says, because of the light there. The HUD uses it the way it looks there. */
 export function calm(hex: string, gray = 0.35, light = 0.9): string {

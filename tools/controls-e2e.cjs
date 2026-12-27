@@ -482,11 +482,19 @@ const PARTS = {
       const g = window.game, w = g.world, foe = (type) => w.spawnUnit(4, type, 104, 96);
       g.effects.texts.length = 0;
       w.killUnit(foe(0), 1); w.killUnit(foe(4), 1); w.killUnit(foe(4), 2); // a soldier, a Howitzer, and one that an enemy earned
+      w.killUnit(foe(4), 0);
       w.detonate(1, 104, 90);
-      return new Promise((done) => setTimeout(() => done({ texts: g.effects.texts.map((t) => [t.text, t.color]), notice: document.getElementById('notices').textContent }), 120));
+      return new Promise((done) => setTimeout(() => done({ texts: g.effects.texts.map((t) => [t.who, t.text, t.color]), notice: document.getElementById('notices').textContent }), 120));
     });
-    check('the team sees what a partner earned with a big kill, in their color, but not every soldier', JSON.stringify(paid.texts) === '[["+750","#85e6ff"]]', paid);
+    check('the team sees what a partner earned with a big kill, in their color and with their name, but not every soldier', JSON.stringify(paid.texts) === '[["Aqua","+750","#85e6ff"],["","+750","#38b6ff"]]', paid);
     check('and what their nuke earned', /Aqua's nuke hit\. \d+ kills, \+\d+ minerals/.test(paid.notice), paid);
+    const falls = (id) => page.evaluate((p) => {
+      const { world: w } = window.game;
+      for (const s of w.structures) if (s.alive && s.owner === p && s.type === 0) w.damageStruct(s, 1e9, 0);
+      return new Promise((done) => setTimeout(() => done([...document.querySelectorAll('.notice')].map((n) => n.innerText).join('|')), 250));
+    }, id);
+    const five = await falls(4);
+    check('when an enemy is out, it says how many are left', /eliminated[\s\S]*5 enemies left/.test(five), five);
     const send = page.locator('[data-do="send"]');
     await page.keyboard.press('Escape');
     const early = await send.count();

@@ -1,6 +1,7 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
-import { BUILD, RING_SPAWN, ST, STRUCT_STATS } from '../../../config';
+import { RING_SPAWN, ST, STRUCT_STATS } from '../../../config';
 import type { Structure } from '../../../sim/entities';
+import { soundness } from '../../palette';
 import { rnd, type FxKit } from '../combat/kit';
 import { SHEET } from '../combat/puffs';
 import { STYLE3D as S } from '../style';
@@ -107,7 +108,7 @@ export class BuildingLife {
     const k = s.look / PLANS[s.type].half;
     site.drop += dt;
     // an unfinished building is weaker by design, so it only burns when it has less health than its progress gives it
-    const health = s.hp / (s.maxHp * (s.built ? 1 : BUILD.constructionStartHpFrac + (1 - BUILD.constructionStartHpFrac) * s.progress));
+    const health = soundness(s);
     // a Howitzer comes up through its lift, which the map draws
     if (s.type !== ST.GunSite && (!s.built || site.shown < 1)) {
       const was = site.shown;

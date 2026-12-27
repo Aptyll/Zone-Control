@@ -771,13 +771,13 @@ export class ThreeView implements WorldView {
       this.decals.add(DECAL.Corners, s.x, 0.049, s.y, rr + px, BLACK, 0.55 * tone, 2 * FEEDBACK.corner + px / rr, (line + 2 * px) / (rr + px));
       this.decals.add(DECAL.Corners, s.x, 0.05, s.y, rr, rgb(FEEDBACK[mark.kind]), tone, 2 * FEEDBACK.corner, line / rr);
     }
-    if (!s.built) this.bars.add(s.x, 0, s.y + s.look + 0.7, wide, thick, s.progress, 0, rgb(hb.progress), 1);
+    if (!s.built) this.bars.add(s.x, 0, s.y + s.look + 0.7, wide, thick, s.progress, 0, rgb(hb.progress), live ? 1 : 0.5);
     const f = Math.max(0, Math.min(1, s.hp / s.maxHp));
     // (kept up to date without a bar too, so that the first hit shows what it took)
     const before = Math.max(f, (this.lostBuilding.get(s.id) ?? f) - hb.drain * this.frameDt);
     if (live) this.lostBuilding.set(s.id, before);
     else this.lostBuilding.delete(s.id); // what it lost out of sight is not a hit
-    if (buildingBarShown(f, !!mark, s.built)) {
+    if (buildingBarShown(s, !!mark)) {
       this.bars.add(s.x, top + 1.2, s.y - s.look, wide, thick, f, before, rgb(healthColor(f)), live ? 1 : 0.5, true, hb.building.sections);
     }
   }

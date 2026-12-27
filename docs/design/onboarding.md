@@ -283,6 +283,9 @@ Open: the partner does most of the killing, a bunker at 4% was repaired in a min
 | "Second ring: Raiders": "What ring? I see squares" | The card of a tile is called "Raider tile", and a bunker that is being placed says "Makes Raiders" |
 | "+5 supply": nobody knew the word until the seventh minute | "Your army has room for 5 more" |
 | "Aqua: Pull back" from the computer partner was taken for an order | "Aqua: Pulling back" |
+| One took "+500" over a bunker for their own for 14 minutes, although it went to Aqua. The two blues look alike | "Aqua +500", and smaller than the player's own numbers |
+| "No idea how far I am from winning" | "Amber has been eliminated / 5 enemies left" |
+| A building site had two bars, and both had to guess which one was the work and which the health | One pale bar. The health bar comes when somebody shoots at it |
 | Cards came up over their fights by themselves, because the mouse still lay where they had clicked. "10 of them fight like 8 of your Troopers" was one of the best sentences for one of them, and in the way half a minute later | [One move, one card](../visuals/hud.md#messages), and in a fight once in two minutes for each kind of enemy |
 
 **Soldiers inside a bunker** were never mentioned before 2026-12-25, although the first four places are free. **[Measured]** by the match pacing thread in small scenes, 60 attackers against 30 defenders at a bunker: 39 attackers are left with nobody inside, 32 with two inside (as many as with 38 defenders outside) and 27 with four inside (as many as with 42). So one inside is worth about three or four outside. The tip `inside` says so in the quiet after an attack, because during one there is no time to read it. Not tested with players yet.

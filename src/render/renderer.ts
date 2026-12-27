@@ -351,7 +351,7 @@ export class Renderer {
       ctx.fillStyle = '#e8f0ff';
       ctx.fillRect(sx - hs, sy + hs + 0.4 * z, w * s.progress, Math.max(3, 0.35 * z));
     }
-    if (!opts.site && buildingBarShown(s.hp / s.maxHp, !!opts.mark, s.built)) {
+    if (!opts.site && buildingBarShown(s, !!opts.mark)) {
       this.healthBar(sx, sy - hs - Math.max(6, 0.7 * z), 2 * hs, Math.max(3, 0.4 * z), s.hp / s.maxHp, col);
     }
     ctx.globalAlpha = 1;
