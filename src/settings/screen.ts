@@ -72,9 +72,10 @@ function switchButton(get: () => boolean, set: (on: boolean) => void): { el: HTM
   b.type = 'button';
   b.className = 'set-switch';
   b.setAttribute('role', 'switch');
-  b.innerHTML = '<i></i><span></span>';
+  b.innerHTML = '<i class="flip"></i><span></span>';
   const sync = () => {
     b.setAttribute('aria-checked', String(get()));
+    b.firstElementChild!.classList.toggle('on', get());
     b.lastElementChild!.textContent = get() ? 'On' : 'Off';
   };
   b.addEventListener('click', () => set(!get()));

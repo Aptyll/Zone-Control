@@ -39,6 +39,10 @@ export interface Cell {
   blocked?: string;
   /** What has to be there first, in a word or two. It stands on the button with a lock, in the place of the price. */
   locked?: string;
+  /** That word is the place where it can be had: its sign, instead of the lock. */
+  from?: 'upgrade';
+  /** Not an order but a switch, and whether it is on. */
+  flip?: boolean;
   tone?: 'danger' | 'on' | 'done';
   /** What it needs is there now: the note is good news. */
   ready?: boolean;
@@ -201,7 +205,7 @@ export class CommandCard {
         },
       },
       {
-        slot: 9, key: 'N', label: 'Nuke', tone: 'danger', picture: 'nuke', locked: p.nukes || p.nukeArm ? undefined : 'Upgrades', ...this.nuke(),
+        slot: 9, key: 'N', label: 'Nuke', tone: 'danger', picture: 'nuke', locked: p.nukes || p.nukeArm ? undefined : 'Upgrades', from: 'upgrade', ...this.nuke(),
         tip: `Then left-click a target. The Builder walks into range and it goes off${NUKE.warning > 0 ? ` after ${NUKE.warning} seconds` : ' at once'}. Kills all soldiers in the middle and hits <b>your own side too</b>.${p.nukes ? ` Everyone starts with one; another costs ${NUKE.cost} in the upgrades ({upgrades} {buyNuke}).` : ''}`,
         blocked: p.nukes ? '' : p.nukeArm ? w.buyNukeError(g.focus) : `No nuke. Buy one for ${NUKE.cost}: {upgrades} {buyNuke}`, ...this.aim({ kind: 'nuke' }),
       },
@@ -336,7 +340,7 @@ export class CommandCard {
     const g = this.g;
     const on = g.world.players[g.focus].expert;
     return {
-      slot: 16, key: 'K', bound: cardKey('upgrades', 'K'), label: 'Expert', note: on ? 'on' : 'off', tone: on ? 'done' : undefined,
+      slot: 16, key: 'K', bound: cardKey('upgrades', 'K'), label: 'Expert', flip: on, tone: on ? 'done' : undefined,
       tip: `For experienced players. Supply caches and elite bunkers no longer need ${BUILD.depotNeedsBunkers} bunkers, and you may build on the tile kept free for a Howitzer. Most players do better with a second bunker first. Cannot be switched off. Starts on by itself after ${EXPERT.afterMatches} matches.`,
       run: () => { if (!on) g.act({ t: 'expert', player: g.focus }); },
     };

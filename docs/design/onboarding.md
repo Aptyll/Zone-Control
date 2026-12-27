@@ -249,7 +249,7 @@ Repeated after PR 81 (smarter computer players, a partner that joins in), again 
 | A right-click pulled the Builder off the new bunker, which was never finished | It goes back by itself, and a hint says to press 2 first |
 | The nuke lesson took place on top of the player's new bunker | It picks a free spot |
 | Clicked the pictures of keys, and found no outline on some buttons | Pictures of keys work, and every button a step needs is outlined |
-| Took "Expert, free" for a gift | Not in the tutorial. In a match it now says "off" or "on", and the message says what changed |
+| Took "Expert, free" for a gift | Not in the tutorial. In a match it is a switch now, like those in the settings, and the message says what changed |
 | First armies died at an enemy corner, and the tip to wait came when the fight was lost | `gather` comes before the first attack, and `plan` says to fight around the middle first |
 | "Your army is as big as it may get" at 43 of 55 soldiers; "send minerals" right after getting some | Tips go away once they are not true any more. No `send` tip after a gift |
 | Called the partner and attacked before it was there | The tip says to wait until that army arrives |

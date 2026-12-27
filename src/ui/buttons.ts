@@ -41,7 +41,8 @@ interface Presses {
 
 const price = (c: Cell) => (c.cost === undefined ? '' : `<i class="gem"></i>${c.cost}`);
 /** What stands below the name. */
-const foot = (c: Cell) => (c.tone === 'done' ? icon('check') : c.locked ? icon('lock') + c.locked : c.note ?? price(c));
+const flip = (on: boolean) => `<i class="flip${on ? ' on' : ''}"></i>`;
+const foot = (c: Cell) => (c.flip !== undefined ? flip(c.flip) : c.tone === 'done' ? icon('check') : c.locked ? icon(c.from ?? 'lock') + c.locked : c.note ?? price(c));
 const keyOf = (c: Cell) => (c.mouse ? icon('rightClick') : keyLabel(c.bound ?? c.key));
 
 function tip(c: Cell): string {

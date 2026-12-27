@@ -3,9 +3,8 @@
 /* they rise and sink together with the panel (selection.css), and so does all that stands on them */
 :is(#tabs, #groups, #low) { transition: bottom var(--settle) var(--ease), translate var(--settle) var(--ease), opacity var(--settle); }
 .tab { flex: none; display: flex; align-items: baseline; gap: 5px; width: var(--u); height: var(--tab); pointer-events: auto; text-align: left; white-space: nowrap; container: tab / inline-size; }
-.tab.slab { padding-left: 26px; color: #aeb8c2; --f1: #242a30; --f2: #1f242a; --f3: #1a1f23; --over1: #2e353c; --over2: #282e34; --over3: #22282d; }
-/* the only color on the face of a tab is red, also while it fades. It glows from above, or covers all of it (below) */
-.tab.slab { --wash: linear-gradient(color-mix(in srgb, #a3322d var(--lit), transparent), transparent); --tint: var(--wash); }
+/* apart from the player's own color on the open one, the only color on the face of a tab is red, also while it fades. It glows from above, or covers all of it (below) */
+.tab.slab { padding-left: 26px; --wash: linear-gradient(color-mix(in srgb, #a3322d var(--lit), transparent), transparent); --tint: var(--wash); }
 /* the key keeps clear of the corner that is cut off the first tab, and its number stays where it is when it lights up */
 .tab > kbd { left: 9px; top: 6px; }
 #hud .tab > kbd.next { padding: 5px 7px 4px 8px; }
@@ -23,17 +22,14 @@
 .tab > :is(b, small):empty { display: none; }
 .tab b:empty + .name { font-size: 16px; line-height: 43px; color: #d5dce4; }
 /*
- * The open one is the tongue of the panel below: the same plate, no seam in between, and a line in the player's color on
- * its upper edge, which runs across when it opens, and once more when it is pressed again. So it lights up at once and
- * never goes dark like a key. The others step back.
+ * The open one is the tongue of the panel below: the same plate, no seam in between, light in the player's color from above,
+ * and a line of it on its upper edge, which runs across when it opens, and once more when it is pressed again. So it lights
+ * up at once and never goes dark like a key. The others are flat and dark (`.leaf` in style.css, like the settings).
  */
 @property --lead { syntax: '<percentage>'; inherits: true; initial-value: 100%; }
 @keyframes lead { from { --lead: 0%; } }
 @keyframes again { from { --lead: 0%; } }
-.tab.on, button.tab.on:is(:active, .pressed) { --f1: #2d353d; --f2: #252c32; --f3: #1f2429; --hi: rgba(255, 255, 255, 0.1); --lo: transparent; }
-.tab.on {
-  --open: calc(-1 * var(--half)); --over1: #323a42; --over2: #283036; --over3: #1f2429; --lit: 0%; --ring: none;
-}
+.tab.slab.leaf.on { --f3: var(--tongue); }
 /* the line is worked out where it runs, not on the tab: what is inherited is already a fixed length */
 .tab.on::before { --tint: linear-gradient(var(--you) 0 0) 0 0 / var(--lead) var(--thick) no-repeat, var(--wash), linear-gradient(transparent 30%, var(--tongue)); animation: lead 0.18s var(--ease); }
 .tab.on.pressed::before { animation: lead 0.18s var(--ease), again 0.18s var(--ease); }

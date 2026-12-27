@@ -6,7 +6,7 @@ import { cardSign, STEEL } from '../src/ui/icons';
 import { SHEET } from '../src/ui/steelSigns';
 
 /** The keys of each view that show what they do. The others show the thing they build. */
-const ORDERS: Partial<Record<CardView, string>> = { army: 'MSHPAZD', builder: 'MSR', bunker: 'MYSDTCVG', building: 'BG', upgrades: 'K', destroy: 'ZB' };
+const ORDERS: Partial<Record<CardView, string>> = { army: 'MSHPAZD', builder: 'MSR', bunker: 'MYSDTCVG', building: 'BG', destroy: 'ZB' };
 
 describe('the signs of the order keys', () => {
   it('are there for every order and every upgrade', () => {

@@ -88,8 +88,8 @@ const theirs = (owner: number) => `${NAME}<span class="owner" style="color: ${TE
 const LIFE = '<div class="sel-life"><canvas class="life"></canvas><span class="hp"><b></b><small></small></span></div>';
 /** While a Builder works, the line says how far that is. Its own health is a number, and only once it is hurt. */
 const WORK = '<div class="sel-life"><canvas class="life"></canvas></div>';
-/** What such a line shows: health, or how far something is, in the color `work`. */
-interface Bar { share: number; sections: number; work?: string }
+/** What such a line shows: health, or how far something is (`work`). */
+interface Bar { share: number; sections: number; work?: boolean }
 /** The name of a kind of soldier behind their number, and how many of them are elite. */
 const CREW = '<b></b><span class="name"></span><small data-tip="Elite: from an elite bunker, and much stronger"></small>';
 
@@ -126,21 +126,22 @@ function fights(w: World, { owner, type }: Unit): Fight[] {
   return facts.filter(({ whom }) => whom);
 }
 
+/**
+ * What a player has to find out about a bunker and about the Builder. It stands below the name until they have read it a few
+ * times, here or, for a bunker, in the card beside one on the board (hover.ts).
+ */
+const RULES: Readonly<Record<string, string>> = { [`struct${ST.Bunker}`]: 'Its tile decides which soldiers', [`unit${UT.Builder}`]: 'Repairs buildings and Howitzers' };
+const rule = (id: string, about: string, sign = ''): string => (timesRead(id) >= TIPS.reads ? '' : `<span class="rule" data-rule="${id}" ${tip(about)}>${sign}${RULES[id]}</span>`);
+/** For so many seconds it has to stand there before that counts. */
+const readIn = (id: string): number => TIPS.noticed + RULES[id].length / TIPS.letters;
+
+const tileRule = (s: Structure): string => (s.elite ? ''
+  : rule(`struct${ST.Bunker}`, `From the edge of the board to the middle:<br>${RING_SPAWN.map((u) => `${icon(UNIT_ICONS[u])}<b>${UNIT_STATS[u].plural}</b>`).join('<br>')}`, icon(UNIT_ICONS[RING_SPAWN[s.ring]])));
+
 /** What a kind of soldier is good for, as the small line below its name. */
 const goodFor = (w: World, u: Unit): string => (u.type === UT.Builder
-  ? `<span ${tip('Right-click a building or a Howitzer of your team to repair it')}>Repairs buildings and Howitzers</span>`
+  ? rule(`unit${UT.Builder}`, 'Right-click a building or a Howitzer of your team to repair it')
   : fights(w, u).map(({ lead, whom, why }) => `<span ${tip(why)}><b>${lead}</b> ${whom}</span>`).join(''));
-
-/**
- * The one rule about bunkers that a player has to find out. It stands below the name until they have read it a few times, here or
- * in the card beside a bunker on the board (hover.ts).
- */
-const RULE = `struct${ST.Bunker}`;
-const RULE_WORDS = 'Its tile decides which soldiers';
-const rule = (s: Structure): string => (s.elite || timesRead(RULE) >= TIPS.reads ? ''
-  : `<span class="rule" ${tip(`From the edge of the board to the middle:<br>${RING_SPAWN.map((u) => `${icon(UNIT_ICONS[u])}<b>${UNIT_STATS[u].plural}</b>`).join('<br>')}`)}>${icon(UNIT_ICONS[RING_SPAWN[s.ring]])}${RULE_WORDS}</span>`);
-/** For so many seconds it has to stand there before that counts. */
-const RULE_READ = TIPS.noticed + RULE_WORDS.length / TIPS.letters;
 
 /** What the strokes on the armor of these soldiers are, once there are some. */
 const strokes = (g: Game, owner: number, type: UnitType): string =>
@@ -201,10 +202,12 @@ export class SelectionPanel {
     this.order = order;
     if (this.root.classList.contains('hidden')) return;
     this.living.frame(dt);
-    if (this.reading < RULE_READ && this.one('.rule')?.clientWidth) {
-      this.reading += dt;
-      if (this.reading >= RULE_READ) markRead(RULE);
-    }
+    const there = this.one('.rule');
+    if (!there?.clientWidth) return;
+    const id = there.dataset.rule!;
+    const before = this.reading;
+    this.reading += dt;
+    if (before < readIn(id) && this.reading >= readIn(id)) markRead(id);
   }
 
   private lookTo(to: Readonly<Spot>): void {
@@ -375,7 +378,7 @@ export class SelectionPanel {
     this.state(u, UNIT_STATS[u.type].name, most, told
       ? { line, why: waits ? CAN_BUILD : why, share: null, warn: waits }
       : { line: sumUp(g, u), why: fights(w, u).map(({ lead, whom }) => `${lead} ${whom}`).join('. '), share: null, warn: false },
-    told ? more : 0, job ? { share: job.share, sections: job.repairs && !('look' in job.repairs) ? 1 : SECTIONS, work: job.repairs ? undefined : TEAM[u.owner] } : undefined);
+    told ? more : 0, job ? { share: job.share, sections: job.repairs && !('look' in job.repairs) ? 1 : SECTIONS, work: !job.repairs } : undefined);
     const rank = rankOf(u.kills);
     this.record(u.kills, rank === rankOf(0) ? '' : rank); // everybody begins as a recruit
     if (!job) return this.updateFacts([u]);
@@ -469,7 +472,7 @@ export class SelectionPanel {
       const { line, why = '' } = purpose(s);
       return about({
         face: place('portrait', looks(s), cardHead(elite(s, called(s))) + WHERE_IT_IS, nameOf(s)), who: mine ? OWN : theirs(s.owner),
-        note: !mine ? DOING : s.type === ST.Bunker ? rule(s) : `<span ${why && tip(why)}>${line}</span>`, // what a bunker is good for is what it is doing
+        note: !mine ? DOING : s.type === ST.Bunker ? tileRule(s) : `<span ${why && tip(why)}>${line}</span>`, // what a bunker is good for is what it is doing
         left: LIFE, numbers: numbers.filter(Boolean).join(''),
       });
     });
@@ -548,7 +551,7 @@ export class SelectionPanel {
     const grown = building && !thing.built ? thing.progress : null;
     this.living.hurt(nameOf(thing), grown === null ? share : 1, building ? 0 : veteran(thing.kills));
     if (!building) this.living.decorate(nameOf(thing), hitsOf(this.g, thing.owner, thing.type));
-    this.life(slab.querySelector('.life')!, working ?? { share: grown ?? share, sections: building ? SECTIONS : 1, work: grown === null ? undefined : TEAM[thing.owner] });
+    this.life(slab.querySelector('.life')!, working ?? { share: grown ?? share, sections: building ? SECTIONS : 1, work: grown !== null });
     if (working) return;
     const e = slab.querySelector<HTMLElement>('.hp');
     if (!e) return fillBar(slab, grown ?? share, grown === null ? undefined : 'work');

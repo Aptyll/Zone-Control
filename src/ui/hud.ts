@@ -34,7 +34,7 @@ import { Steel } from './steel';
 import { Bought } from './bought';
 import { ReplayBar } from '../replay/bar';
 import { TeamHud } from '../team/hud';
-import { SIGNAL_WORDS } from '../team/signals';
+import { SIGNAL_WORDS, type Block } from '../team/signals';
 import { Counter, cardHead, quoted } from './parts';
 import { TipEngine, forgetTips, nextKey, type Subject } from './tips';
 import { Tooltip } from './tooltip';
@@ -432,6 +432,11 @@ export class Hud {
     return !!at;
   }
 
+  /** Where the parts of the console stand, in window pixels. */
+  get consoles(): Block[] {
+    return this.steel.flatMap((s) => s.taken);
+  }
+
   /** How far down the news reaches, in HUD pixels. */
   get newsReach(): number {
     return this.news.reach;
@@ -744,6 +749,7 @@ export class Hud {
     const count = sum((q) => q.supplyUsed);
     used.textContent = String(count);
     most.textContent = `/${room}`;
+    this.el.supply.dataset.all = `${count}/${room}`;
     this.el.supply.classList.toggle('full', count >= room);
     this.el.supply.style.setProperty('--digits', String(String(room).length));
     this.board.update();

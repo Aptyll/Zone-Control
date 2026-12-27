@@ -6,12 +6,12 @@
 /* it comes up from the edge of the screen with the tabs on it, and goes back there. (Above the controls of a replay it is just there) */
 #selpanel { transition: translate var(--settle) var(--ease), opacity var(--settle); }
 #hud:not(.replaying) > #selpanel.hidden { display: block !important; visibility: hidden; translate: 0 100%; transition: translate var(--settle) var(--ease), visibility var(--settle); }
-/* it lies deeper than the tabs: those that are not open throw a shadow on it, and the open one is as low as the panel and goes on into it */
+/* it lies deeper than the tabs: those that are not open throw a narrow shadow on it, above all words, and the open one is as low as the panel and goes on into it */
 #selpanel::after {
   --left: calc(var(--at) * var(--u)); --right: calc((var(--at) + 1) * var(--u));
-  content: ''; position: absolute; z-index: 1; left: 0; right: 0; top: var(--half); height: 16px; pointer-events: none;
-  background: linear-gradient(rgba(0, 0, 0, 0.52), rgba(0, 0, 0, 0.18) 45%, transparent);
-  mask: linear-gradient(90deg, #000 var(--left), #0000 calc(var(--left) + 12px) calc(var(--right) - 12px), #000 var(--right));
+  content: ''; position: absolute; z-index: 1; left: 0; right: 0; top: var(--half); height: 6px; pointer-events: none;
+  background: linear-gradient(rgba(0, 0, 0, 0.45), transparent);
+  mask: linear-gradient(90deg, #000 var(--left), #0000 0 var(--right), #000 0);
 }
 #sel-body {
   /* below the open tab it begins in the tone that the tab ends with, so the two are one plate. In three pieces, because it runs out to the sides, too. They meet on whole pixels */
@@ -183,7 +183,7 @@
 .status.warn { color: var(--warn); }
 .status + small:not(:empty) { margin-left: 6px; }
 .meter { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--seam); }
-.meter i { display: block; height: 100%; background: var(--you); }
+.meter i { display: block; height: 100%; background: var(--work); }
 /* a few small words to know about it, close below the name */
 .sel-note { top: 34px; font: 600 var(--small)/15px var(--font); color: #c6cfda; }
 .sel-note b { font-weight: 600; color: var(--muted); }
