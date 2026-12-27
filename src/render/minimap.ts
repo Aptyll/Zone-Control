@@ -43,8 +43,8 @@ export interface MinimapView {
   pings: readonly Ping[];
   signals: readonly SignalMark[];
   orders: readonly Marker[];
-  /** A new bunker is looking for its place. */
-  placing: boolean;
+  /** The player may be choosing a tile for a bunker. */
+  choosing: boolean;
 }
 
 /** The look. Sizes are HUD pixels, times are seconds. Guide: docs/visuals/hud.md. */
@@ -55,7 +55,7 @@ const S = {
   /** The light of the arena: from the upper left over everything, and on the upper and left edge of every tile. */
   light: ['rgba(255, 255, 255, 0.05)', 'rgba(255, 255, 255, 0)', 'rgba(0, 0, 0, 0.12)'],
   edge: 'rgba(255, 255, 255, 0.075)',
-  /** The soldiers a tile makes. They show only while a new bunker is looking for its place, and take this many seconds to come and go. */
+  /** The soldiers a tile makes. They show only while the player may be choosing one, and take this many seconds to come and go. */
   symbol: { size: 13, color: '#dce7f4', strength: 0.62, seconds: 0.2 },
   /** The players' colors here: calmer than on the board, and lighter, so that any two of them are as easy to tell apart. */
   player: { gray: 0.34, light: 1.03 },
@@ -409,7 +409,7 @@ export class Minimap {
     const past = time - this.liveAt;
     if (this.liveAt < 0 || past < 0 || past >= 1 / LIVE_HZ) {
       const step = past / S.symbol.seconds;
-      this.symbols = this.liveAt < 0 || past < 0 ? 0 : view.placing ? Math.min(1, this.symbols + step) : Math.max(0, this.symbols - step);
+      this.symbols = this.liveAt < 0 || past < 0 ? 0 : view.choosing ? Math.min(1, this.symbols + step) : Math.max(0, this.symbols - step);
       this.liveAt = time;
       this.drawLive(world, view, time);
     }
