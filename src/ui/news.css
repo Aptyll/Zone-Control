@@ -27,6 +27,7 @@
 /* what to press now, and what that does: the same at the end of every message and of the help with an order */
 .notice > small, #modebar small { flex: none; margin-left: auto; font: 600 var(--small)/20px var(--font); color: #c6cfda; white-space: nowrap; }
 :is(.notice, #modebar) small > kbd { margin-right: 6px; padding: 0 7px; font: inherit; font-weight: 700; }
+#modebar small { margin-bottom: 1px; } /* on one line with the sentence before it */
 .notice > :empty { display: none; }
 /*
  * A new one comes out of the edge and pushes the others down, and goes back in there, or behind the one that hangs above it.
@@ -100,7 +101,7 @@
 /* where the lid is narrower than its four tabs should be, the words need the room, and the number stands at the top right anyway */
 @container hud (max-width: 1200px) { #hint-count { display: none; } }
 /* what comes after a key does not touch it */
-#low kbd { margin-right: 2px; }
+#low kbd { margin: 0 2px; }
 #hint { padding-right: 44px; }
 #hint button { pointer-events: auto; }
 #hint-close { position: absolute; right: 8px; top: calc(50% - 14px); display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: var(--muted); }

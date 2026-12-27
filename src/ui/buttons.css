@@ -59,6 +59,8 @@
 .cmd-face .sign { inset: 0 0 auto; margin: 0 auto; translate: none; }
 /* a key that a tip asks for is a light tile, so the wide signs of the upgrades make room for it */
 .cmd[data-up]:has(> .next) .sign { left: 10px; }
+/* the tip of its bullet would touch the plate with the level */
+.cmd[data-up='range'] .sign { left: -4px; }
 /* and as small as it is here it needs more light than in the unit display */
 .cmd-face > canvas:not(.sign) { filter: brightness(1.2); }
 
@@ -99,6 +101,8 @@
 .cmd em:empty { display: none; }
 /* something else has to be there first */
 .cmd em .icon { width: 11px; height: 11px; margin: 0 2px 0 -2px; }
+/* "2 bunkers" is as wide as a small key */
+#hud.slim .cmd.blocked > em { letter-spacing: -0.3px; word-spacing: -1px; }
 .cmd.done em .icon { width: 14px; height: 14px; margin: 0; color: var(--good); }
 
 /* no order of this row has a price: the sign is larger, and both stand in the middle */

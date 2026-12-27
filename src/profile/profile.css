@@ -208,7 +208,8 @@ button.milestone:hover > .icon { color: #fff; }
 .graph-plot:focus-visible { outline: 1px solid var(--line-strong); outline-offset: 4px; }
 .graph svg { display: block; }
 .graph text { fill: var(--muted); font: 500 14px var(--font); font-variant-numeric: tabular-nums; }
-.graph .grid, .graph-small .grid { stroke: var(--line); stroke-width: 1; }
+.graph .grid { stroke: var(--line); stroke-width: 1; }
+.graph-small { border-bottom: var(--thin) solid var(--line); } /* not drawn in the picture, which is stretched: it would be blurred */
 .graph .line { stroke-width: 1.75; opacity: 0.8; }
 .graph .line.own { stroke-width: 2.5; opacity: 1; }
 /* four lines in so little room are a tangle, so the others are only what the player's own stands in front of */

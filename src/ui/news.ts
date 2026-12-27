@@ -3,7 +3,7 @@ import { ST, UT, type StructType, type UnitType } from '../config';
 import type { Game } from '../game';
 import { TEAM_HUD as TEAM, TEAM_INK } from '../render/palette';
 import { withKeys } from '../settings/keys';
-import { uiScale } from '../settings/uiScale';
+import { enoughDots, uiScale } from '../settings/uiScale';
 import type { SignalKind, Structure } from '../sim/entities';
 import { signalIcon } from '../team/wheel';
 import { escapeHtml, headline, withNames } from './format';
@@ -126,8 +126,11 @@ export class Message {
     root.style.minWidth = words.style.width = '';
     const written = document.createRange();
     written.selectNodeContents(words);
-    words.style.width = `${Math.ceil(written.getBoundingClientRect().width / uiScale())}px`;
-    this.wide = Math.max(this.wide, root.offsetWidth);
+    // an even number of pixels of the screen: it hangs from the middle, and its edges are to be sharp
+    const k = uiScale();
+    const even = (width: number) => enoughDots(width / k, (k * window.devicePixelRatio) / 2);
+    words.style.width = `${even(written.getBoundingClientRect().width)}px`;
+    this.wide = Math.max(this.wide, even(root.getBoundingClientRect().width));
     root.style.minWidth = `${this.wide}px`;
   }
 

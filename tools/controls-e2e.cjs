@@ -545,6 +545,35 @@ const PARTS = {
     fits('the results have all scores', await within('.end-teams td', ':has(> .end-teams)'), 20);
   },
 
+  /** No word touches the edge of its key. "2 bunkers" and "Base armor" are the longest, and in some windows they did. */
+  async words({ page }) {
+    /** The word with the least room beside it, and how much that is, in pixels of the HUD. */
+    const tightest = (keys, words) => page.evaluate(([keys, words]) => {
+      const k = parseFloat(document.getElementById('hud').style.getPropertyValue('--ui'));
+      const range = document.createRange();
+      const all = [...document.querySelectorAll(keys)].flatMap((key) => {
+        const box = key.getBoundingClientRect();
+        return [...key.querySelectorAll(words)].map((e) => {
+          range.selectNodeContents(e);
+          const at = range.getBoundingClientRect();
+          return { says: e.textContent, room: at.width ? Math.min(at.left - box.left, box.right - at.right) / k : Infinity };
+        });
+      });
+      return { of: all.length, ...all.sort((a, b) => a.room - b.room)[0] };
+    }, [keys, words]);
+    const free = (where, t) => check(`${where}: no word touches the edge of its key`, t.of > 4 && t.room > 2, t); // one pixel of that is the seam
+    for (const [width, height] of [[1920, 1080], [1280, 720], [960, 560]]) {
+      await page.setViewportSize({ width, height });
+      for (const [tab, orders] of [['2', 'bunkers'], ['3', 'the Builder'], ['4', 'the upgrades']]) {
+        await page.keyboard.press(tab); await page.waitForTimeout(150);
+        free(`${width}x${height}, ${orders}`, await tightest('#cmdcard .cmd:not(.hidden)', '.cmd-name, em'));
+      }
+      await page.keyboard.press('F1'); await page.waitForTimeout(150);
+      free(`${width}x${height}, the picture of the controls`, await tightest('.kb-cap', 'span'));
+      await page.keyboard.press('F1'); await page.waitForTimeout(150);
+    }
+  },
+
   /** The player's bunkers are gone, and the partner fights on. */
   async fallen({ page, press, st, click }) {
     const fall = (player) => page.evaluate((p) => { const w = window.game.world; for (const x of w.structures) if (x.alive && x.owner === p && x.type === 0) w.damageStruct(x, 1e6, 4); }, player);

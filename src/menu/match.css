@@ -15,7 +15,7 @@
 #hud#hud.has-live.has-live > #notices { visibility: visible; opacity: 1; }
 
 /* its parts, with a bar of steel between them. Around them is room for the shadow of the steel */
-.match-card { --air: 24px; grid-template-columns: minmax(0, 1fr); transition: opacity var(--settle); animation: settleIn 0.12s ease-out; position: relative; isolation: isolate; display: grid; gap: var(--rim); width: calc(340px + 2 * var(--air)); padding: var(--air); }
+.match-card { --air: 24px; grid-template-columns: minmax(0, 1fr); transition: opacity var(--settle); animation: settleIn 0.12s ease-out; position: relative; isolation: isolate; display: grid; gap: var(--rim); width: calc(380px + 2 * var(--air)); padding: var(--air); }
 .match-card header { padding: 12px 18px 13px; }
 .match-card h2 { margin: 0; font: 700 24px/28px var(--font); color: #fff; }
 .match-card header p { display: flex; justify-content: space-between; margin: 0; font: 500 16px/20px var(--font); color: var(--muted); }
@@ -36,10 +36,8 @@
 .match-card .match-row.slab:has(small) { height: 60px; }
 .match-row[aria-disabled='true'] { --f1: #191d21; --f2: #16191c; --f3: #131619; --hi: rgba(255, 255, 255, 0.06); --deep: var(--thin); --over1: #191d21; --over2: #16191c; --over3: #131619; color: #77818c; }
 .match-row[aria-disabled='true'] .gem { filter: grayscale(1); opacity: 0.5; }
-.match-card .match-quick > .slab { gap: 10px; padding: 0 14px 0 15px; font-size: 16px; }
+.match-card .match-quick > .slab { font-size: 16px; }
 
-/* wider than the menu, so that its words stand clear of the key in the corner */
-.match-card:is(.leave, .restart) { width: calc(380px + 2 * var(--air)); }
 .match-ask { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
 .match-card .match-ask > .slab { height: 50px; font-size: 20px; }
 .match-card.controls .match-ask { grid-auto-flow: row; grid-template-columns: 200px 1fr 1fr; }
@@ -47,7 +45,7 @@
 /* ---------- the picture of the controls (controls.css) ---------- */
 /* its keys get lower with the window, until all of it fits */
 .match-card.controls {
-  --air: clamp(8px, (100cqw - 1132px) / 2, 24px); width: min(1180px, 100cqw); padding: var(--above, 24px) var(--air);
+  --air: clamp(8px, (100cqw - 1132px) / 2, 24px); width: min(1260px, 100cqw); padding: var(--above, 24px) var(--air);
   --tall: round(clamp(40px, (100cqh - var(--rest, 400px)) / 5, 62px), var(--dot));
 }
 @container hud (max-height: 680px) {

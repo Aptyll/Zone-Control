@@ -3,13 +3,13 @@
  * as the orders in a match and have the same signs, those that always work are darker, and the rest is flat.
  */
 .kb { container: kb / inline-size; display: grid; text-align: left; font: 500 16px/20px var(--font); color: var(--muted); }
-.kb-head { display: flex; }
+.kb-head { position: relative; z-index: 1; display: flex; } /* above the board, so that the open one goes on into it */
 .kb-head > header { flex: 1; display: flex; align-items: center; gap: 16px; padding: 0 16px; }
 .kb .kb-head h2 { margin: 0; font: 700 24px/1 var(--font); color: #fff; }
 .kb > * p { margin: 0; }
 .kb .kb-more p, .kb-head > header p { font: inherit; }
 .kb-layers { display: flex; }
-.kb-layers button { display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 18px 0 26px; font: 700 20px/1 var(--font); }
+.kb-layers button { display: flex; align-items: center; gap: 8px; width: calc-size(max-content, round(up, size, var(--dot))); height: 46px; padding: 0 18px 0 26px; font: 700 20px/1 var(--font); }
 .kb-layers i { width: 24px; height: 24px; }
 .kb i > .sign { display: block; margin: -3.5px; }
 .kb-layers i > .sign { margin: -3px; }
@@ -27,7 +27,8 @@
 .kb-cap.slab.down { --f1: color-mix(in srgb, var(--you) 78%, #fff); --f2: var(--you); --f3: color-mix(in srgb, var(--you) 84%, #000); --lit: 0%; color: #0b0e13; }
 .kb-cap b { position: absolute; left: 6px; top: 5px; font: 700 var(--small)/15px var(--font); }
 .kb-cap.always b { color: #c6cfda; }
-.kb-cap span { position: absolute; left: 6px; right: 0; bottom: 6px; font: 600 min(var(--small), 14px)/13px var(--font); } /* "Howitzers" just fits */
+/* "Base repair" just fits */
+.kb-cap span { position: absolute; left: 6px; right: 0; bottom: 6px; font: 600 clamp(12px, 1.13cqw, min(var(--small), 14px))/13px var(--font); white-space: nowrap; }
 .kb-cap i { position: absolute; left: 0; right: 0; top: 13px; display: grid; justify-content: center; }
 .kb-cap.own span { left: 0; right: 0; text-align: center; }
 .kb-cap.down b { color: inherit; }
@@ -61,7 +62,7 @@
 .kb-combos span { color: #e4eaf0; white-space: nowrap; }
 
 @container kb (max-width: 1020px) {
-  .kb-cap span { font-size: 12px; white-space: nowrap; }
+  .kb-cap.own span { letter-spacing: -0.2px; }
   .kb-more { grid-template-columns: 1.1fr 1fr; }
 }
 @container kb (max-width: 960px) {
@@ -71,7 +72,7 @@
 @container hud (max-height: 680px) {
   #match-menu :is(.kb-board, .kb-more) { padding-top: 10px; padding-bottom: 10px; }
   #match-menu .kb-cap i { left: auto; right: 5px; top: 5px; scale: 0.82; transform-origin: 100% 0; }
-  #match-menu .kb-cap.own span { left: 6px; right: 0; text-align: left; }
+  #match-menu .kb-cap.own span { left: 6px; right: 0; text-align: left; font-size: clamp(12px, 1.08cqw, min(var(--small), 14px)); }
 }
 @container hud (max-height: 600px) {
   #match-menu .kb-cap i { top: 3px; scale: 0.62; }

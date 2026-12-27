@@ -1,4 +1,4 @@
-import { uiScale } from '../settings/uiScale';
+import { enoughDots, uiScale, wholeDots } from '../settings/uiScale';
 
 /** Room between a tooltip and what it explains, and to the edge of the window, in HUD pixels. */
 const GAP = 12;
@@ -150,15 +150,20 @@ export class Tooltip {
     // measured at the left edge, where nothing squeezes it
     box.style.left = '0';
     box.style.width = box.style.maxWidth = width ? `${width}px` : '';
+    plate.style.height = '';
     const k = uiScale();
-    if (!width) box.style.width = `${Math.ceil(written(plate) / k)}px`;
-    const w = box.offsetWidth;
-    const h = box.offsetHeight;
+    // its edges lie on whole pixels of the screen, wherever its words end
+    const dots = k * window.devicePixelRatio;
+    const whole = (v: number) => wholeDots(v, dots);
+    const w = width || enoughDots(written(plate) / k, dots);
+    if (!width) box.style.width = `${w}px`;
+    const h = enoughDots(box.getBoundingClientRect().height / k, dots);
+    plate.style.height = `${h}px`;
     const [x, y] = spot(w, h);
     // one as wide as a box ends where that ends, also at the edge of the window
     box.classList.toggle('edge', width > 0 && x + w > window.innerWidth / k - 1);
-    box.style.left = `${width ? x : Math.max(GAP, Math.min(window.innerWidth / k - w - GAP, x))}px`;
-    box.style.top = `${Math.max(GAP, Math.min(window.innerHeight / k - h - GAP, y))}px`;
+    box.style.left = `${whole(width ? x : Math.max(GAP, Math.min(window.innerWidth / k - w - GAP, x)))}px`;
+    box.style.top = `${whole(Math.max(GAP, Math.min(window.innerHeight / k - h - GAP, y)))}px`;
   }
 }
 

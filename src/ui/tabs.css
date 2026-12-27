@@ -16,11 +16,9 @@
 .tab > :is(.name, small) { font: 600 var(--small)/41px var(--font); }
 /* whoever is not with them yet stands at the right end, so that nothing moves when somebody comes. So does what the Builder is doing: quiet, until it asks for something */
 .tab > small { margin: 0 11px 0 auto; color: var(--muted); }
-.tab:is(.long, .part) > small { margin-right: 6px; } /* a hundred and more, or "of 54" */
-#hud.shrunk .tab.part > small { margin-left: 0; }
-#hud.shrunk .tab.part > .name { display: none; } /* the words are larger there, so "29 Army of 40" does not fit, and the sign says who they are */
-/* "149 of 154" says enough without the name */
-.tab.part.long > .name { display: none; }
+/* "12 of 80" takes the place of the name and is read in one go. The sign says who they are */
+.tab.part > .name { display: none; }
+.tab.part > small { margin-left: 0; }
 /* no number: the name takes its place */
 .tab > :is(b, small):empty { display: none; }
 .tab b:empty + .name { font-size: 16px; line-height: 43px; color: #d5dce4; }
@@ -64,7 +62,6 @@
 .tab[data-tab='5'][data-mood='none'] { display: none; }
 
 /* narrow: first without the icon, because the word says more, then without the word. (The 30 pixels in front of them do not count here) */
-@container tab (max-width: 120px) { .tab.part > .name { display: none; } .tab.part > small { margin-left: 0; } }
 @container tab (min-width: 90.1px) and (max-width: 118px) { .tab:not(.part) > .ico { display: none; } }
 @container tab (max-width: 118px) { #hud .tab > kbd.next { padding: 5px 5px 4px 6px; } } /* a lit key would touch the first letter there */
 @container tab (max-width: 90px) { .tab > .name { display: none; } }
