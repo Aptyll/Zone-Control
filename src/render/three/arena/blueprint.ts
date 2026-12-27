@@ -34,8 +34,8 @@ export interface Blueprint {
   half: number;
   /** Top of the roof, where health bars sit. */
   roof: number;
-  /** Loose pieces, each modeled around its `pivot`, the point it turns on, on the side that faces +z. */
-  pieces: Record<string, { pivot: Spot; make: () => BufferGeometry }>;
+  /** Loose pieces, each modeled around its `pivot`, the point it turns on, on the side that faces +z. `close` asks for more detail, if there is any. */
+  pieces: Record<string, { pivot: Spot; make: (close?: boolean) => BufferGeometry }>;
   /** Pieces in the order they are put on. */
   order: Slot[];
   /** Where smoke and flames come out. Smoke starts at the back so it drifts off the roof. */

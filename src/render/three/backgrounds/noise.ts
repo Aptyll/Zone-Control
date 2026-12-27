@@ -4,11 +4,12 @@ const SIZE = 512;
 
 /**
  * Clouds, heaps and ridges as one picture that can be laid side by side without a seam. The graphics card draws it
- * once, so a sky costs a few looks at this picture per pixel in place of hundreds of steps of math.
+ * once, so a sky costs a few looks at this picture per pixel in place of hundreds of steps of math. `anisotropy` keeps it
+ * sharp on surfaces that are seen at a flat angle.
  */
-export function noisePicture(gl: WebGLRenderer): Texture {
+export function noisePicture(gl: WebGLRenderer, anisotropy = 8): Texture {
   const target = new WebGLRenderTarget(SIZE, SIZE, {
-    wrapS: RepeatWrapping, wrapT: RepeatWrapping, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: false, anisotropy: 8,
+    wrapS: RepeatWrapping, wrapT: RepeatWrapping, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: false, anisotropy,
   });
   const quad = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({
     depthTest: false,

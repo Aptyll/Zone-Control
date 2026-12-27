@@ -72,6 +72,21 @@ export const ARENA = {
     enamel: { rough: 0.3, falls: 0.085 },
     /** The sign on a roof is let into the paint: how far its edge reaches, as a share of the sign, and how bright and how dark its two sides are. */
     inlay: { edge: 0.014, lit: 0.5, dark: 0.55 },
+    /**
+     * Only for a look from low down and close by (see closeup.ts). `longest` is the longest side of a triangle and `cell` the
+     * width of a cell of the grid that shade is measured in, in units of the model. Paint is gone within `reach` of an
+     * edge, in a ragged line (`rag`); `soft` and `fine` are how often the picture of clouds for that repeats per unit. What
+     * shows there is `bare` steel with this `metal` and `polish` (roughness), `worn` of the way: less on dark frames. `uneven` is how much the
+     * roughness of paint changes from place to place, `spots` how dark and light it gets, `shade` how much a hollow keeps out
+     * of the light from around.
+     */
+    close: {
+      longest: 0.8, cell: 0.11, reach: 0.026, soft: 0.11, fine: 0.9, rag: { from: 0.62, to: 0.8, pull: 0.3 }, bare: '#737b85', metal: 0.7, polish: 0.5,
+      worn: { dark: 0.2, light: 0.75 }, scratches: 0.5, uneven: 0.32, spots: [0.86, 1.12], dirt: 0.45, shade: 0.9,
+      /** The room behind the door and its lamp. `dark` is what little light there is everywhere, `door` what comes in from outside. */
+      hall: { lamp: 0.035, dark: 0.0025, door: 0.02, tint: [0.86, 0.94, 1.06] },
+      bulb: '#aab4c4',
+    },
   },
   /**
    * Dark contact patch under a figure. It fades from `near` to `far` between two zoom levels (pixels per

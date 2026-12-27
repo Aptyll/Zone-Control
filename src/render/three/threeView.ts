@@ -507,6 +507,7 @@ export class ThreeView implements WorldView {
     this.applyQuality(cam);
     this.calmPaint(cam);
     const dt = (this.frameDt = Math.min(0.1, Math.max(0, this.time - this.lastTime)));
+    if (this.map instanceof ArenaMap) this.map.closeUp(cam.shot !== null);
     if (!FORGE) this.lightMaterials(); // the studio draws with the same shaders
     if (this.room?.update(this.time, dt, cam.w, cam.h)) {
       this.lastTime = this.time;
