@@ -262,9 +262,8 @@ export class Intro {
       el.style.setProperty('--wide', `${Math.floor(Math.min(wide, room))}px`);
       el.style.setProperty('--beside', `${beside}px`);
       el.classList.toggle('cramped', room < wide);
-      // beside its bunkers, and no higher or lower than the arena
-      const half = el.offsetHeight / 2;
-      el.style.top = `${Math.max(top + half, Math.min(bottom - half, onScreen(y))) - half}px`;
+      // beside its corner, level with the edge of the arena, so that all of them stand in one frame
+      el.style.top = `${y < MAP.size / 2 ? top : bottom - el.offsetHeight}px`;
       steel.reset();
     }
   }

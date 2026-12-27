@@ -139,6 +139,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-27: In the opening of a free for all the four plates stand level with the edge of the arena, like those of teams. Two of them hung 48 pixels lower and higher than their neighbors at 1920x1080, because each stood at the height of its bunker. Found when `menu-e2e` failed on it, which now looks at the plates.
 - 2026-12-27: Without a nuke its key says "Upgrades" with a lock instead of "none", and pressing it names the two keys that buy one. The arrow beside a partner's far away signal is longer than wide. The message about lowered graphics is five words shorter. Leftovers of a fresh critic (played by Claude).
 - 2026-12-27: Long names of players are cut where they stand, and no longer push scores and numbers off the screen, off the partner's card or out of the results, nor break the frame of the Esc menu. The unit display never cuts off "your partner" or "enemy". A mistake, found by looking at every place with names of 16 letters. A new part of `controls-e2e` (`names`) looks for it.
 - 2026-12-27: A tip that tells a player to wait counts beside its words (31/50), and comes back with the keys to press once there is enough. Tips are shorter, name the enemy, and draw the mouse as one of the keys. A fresh critic (played by Claude) had found that the advice stops one step before the key.
