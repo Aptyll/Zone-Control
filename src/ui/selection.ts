@@ -1,4 +1,4 @@
-import { RING_NAMES, RING_SPAWN, SENSOR, SHIELD, SIEGE, SIM_HZ, ST, STRUCT_STATS, TILE, TURRET, U, UNIT_STATS, UPGRADE_EFFECTS, UT, statsOf, type UnitType } from '../config';
+import { RING_NAMES, RING_SPAWN, SENSOR, SHIELD, SIEGE, SIM_HZ, ST, STRUCT_STATS, TILE, TIPS, TURRET, U, UNIT_STATS, UPGRADE_EFFECTS, UT, statsOf, type UnitType } from '../config';
 import { hitsOf, livingSoldier } from '../collection/look';
 import type { Game } from '../game';
 import type { Marker, Spot } from '../render/feedback';
@@ -10,9 +10,10 @@ import { Order, type Structure, type Unit } from '../sim/entities';
 import type { World } from '../sim/world';
 import { called, doing, inOrder, jobOf, looks, purpose, shortName, supplyOf, timeLeft, workOf, type Work } from './doing';
 import { escapeHtml, number } from './format';
-import { icon, type SteelName } from './icons';
+import { icon, UNIT_ICONS, type SteelName } from './icons';
+import { markRead, timesRead } from './learned';
 import { Living } from './living';
-import { cardHead, fillBar, markup, quoted, text } from './parts';
+import { cardHead, fillBar, levelOf, markup, quoted, text } from './parts';
 import { picture, scarsFile, type PictureName } from './portraits';
 import { rankOf } from './ranks';
 import { drawLife, drawSquad, inTens, markCanvas, markSize, oneLine } from './roster';
@@ -85,6 +86,10 @@ const OWN = `${NAME}<span class="doing">${DOING}<span class="meter"><i></i></spa
 /** Of somebody else's one asks first whose it is. What it is doing, or what it means for the player, stands below the name. */
 const theirs = (owner: number) => `${NAME}<span class="owner" style="color: ${TEAM_INK[owner]}"></span>`;
 const LIFE = '<div class="sel-life"><canvas class="life"></canvas><span class="hp"><b></b><small></small></span></div>';
+/** While a Builder works, the line says how far that is. Its own health is a number, and only once it is hurt. */
+const WORK = '<div class="sel-life"><canvas class="life"></canvas></div>';
+/** What such a line shows: health, or how far something is, in the color `work`. */
+interface Bar { share: number; sections: number; work?: string }
 /** The name of a kind of soldier behind their number, and how many of them are elite. */
 const CREW = '<b></b><span class="name"></span><small data-tip="Elite: from an elite bunker, and much stronger"></small>';
 
@@ -99,7 +104,7 @@ const numbersOf = (type: UnitType) => [
 ].join('');
 
 /** Whom a kind of soldier beats or who beats it, in words, and `why` in numbers for the card at the mouse. */
-interface Fight { kind: 'good' | 'weak'; lead: string; whom: string; why: string }
+interface Fight { lead: string; whom: string; why: string }
 function fights(w: World, { owner, type }: Unit): Fight[] {
   const { good, buildings, weak } = matchups(w, owner, type);
   const name = (t: UnitType) => UNIT_STATS[t].plural;
@@ -107,20 +112,32 @@ function fights(w: World, { owner, type }: Unit): Fight[] {
     ...(good.length ? [`With the same upgrades, 10 ${name(type)} fight like ${good.map((m) => `${m.n} ${name(m.type)}`).join(', ').replace(/, (?=[^,]+$)/, ' or ')}`] : []),
     ...(buildings ? ['Their shots do extra damage to buildings'] : []),
   ];
-  const soldiers = good.length > 2 ? 'everything' : good.map((m) => name(m.type)).join(', ');
-  // where there is little room, the last word is left out (see selection.css)
-  const both = buildings && good.length < 3 ? (soldiers ? `${soldiers}<i>, buildings</i>` : 'buildings') : soldiers;
-  const all: Fight[] = [
-    { kind: 'good', lead: 'Good vs', whom: both, why: strong.join('. ') },
-    { kind: 'weak', lead: 'Weak vs', whom: weak.map((m) => name(m.type)).join(', '), why: `With the same upgrades, ${weak.map((m, i) => `10 ${name(m.type)} ${i ? 'like' : 'fight like'} ${m.n}${i ? '' : ` ${name(type)}`}`).join(', ')}` },
+  // with the sign of their tile, so that one learns which is which. The comma is for where there is no room for signs
+  const all = (kinds: ReadonlyArray<{ type: UnitType }>) => kinds.map((m) => icon(UNIT_ICONS[m.type]) + name(m.type)).join('<i>,</i> ');
+  // that some are good against buildings, too, is in the card at the mouse: the line has no room for it
+  const beats = good.length > 2 ? 'everything' : all(good) || (buildings ? 'buildings' : '');
+  const facts: Fight[] = [
+    { lead: 'Good vs', whom: beats, why: strong.join('. ') },
+    { lead: 'Weak vs', whom: all(weak), why: `With the same upgrades, ${weak.map((m, i) => `10 ${name(m.type)} ${i ? 'like' : 'fight like'} ${m.n}${i ? '' : ` ${name(type)}`}`).join(', ')}` },
   ];
-  return all.filter(({ whom }) => whom);
+  return facts.filter(({ whom }) => whom);
 }
 
 /** What a kind of soldier is good for, as the small line below its name. */
 const goodFor = (w: World, u: Unit): string => (u.type === UT.Builder
   ? `<span ${tip('Right-click a building or a Howitzer of your team to repair it')}>Repairs buildings and Howitzers</span>`
-  : fights(w, u).map(({ kind, lead, whom, why }) => `<span ${tip(why)}><b class="${kind}">${lead}</b> ${whom}</span>`).join(''));
+  : fights(w, u).map(({ lead, whom, why }) => `<span ${tip(why)}><b>${lead}</b> ${whom}</span>`).join(''));
+
+/**
+ * The one rule about bunkers that a player has to find out. It stands below the name until they have read it a few times, here or
+ * in the card beside a bunker on the board (hover.ts).
+ */
+const RULE = `struct${ST.Bunker}`;
+const RULE_WORDS = 'Its tile decides which soldiers';
+const rule = (s: Structure): string => (s.elite || timesRead(RULE) >= TIPS.reads ? ''
+  : `<span class="rule" ${tip(RING_NAMES.map((ring, i) => `${icon(UNIT_ICONS[RING_SPAWN[i]])}<b>${ring}</b>: ${UNIT_STATS[RING_SPAWN[i]].plural}`).join('<br>'))}>${icon(UNIT_ICONS[RING_SPAWN[s.ring]])}${RULE_WORDS}</span>`);
+/** For so many seconds it has to stand there before that counts. */
+const RULE_READ = TIPS.noticed + RULE_WORDS.length / TIPS.letters;
 
 /** What the strokes on the armor of these soldiers are, once there are some. */
 const strokes = (g: Game, owner: number, type: UnitType): string =>
@@ -145,6 +162,8 @@ export class SelectionPanel {
   private living = new Living(() => this.g.view.name === 'three');
   /** The mark of the last order, see `frame`. */
   private order: Marker | undefined;
+  /** For how many seconds `rule` has been there. */
+  private reading = 0;
 
   /** `upgrade`: the one under the mouse, an empty text without one, or null while the orders of something else are shown. */
   constructor(private g: Game, private root: HTMLElement, private wear: Wear, private tabs: () => number, private upgrade: () => string | null, private fillIcons: (root: HTMLElement) => void) {
@@ -177,7 +196,12 @@ export class SelectionPanel {
     const [order] = this.g.effects.markers;
     if (order && order !== this.order) this.lookTo(order.at);
     this.order = order;
-    if (!this.root.classList.contains('hidden')) this.living.frame(dt);
+    if (this.root.classList.contains('hidden')) return;
+    this.living.frame(dt);
+    if (this.reading < RULE_READ && this.one('.rule')?.clientWidth) {
+      this.reading += dt;
+      if (this.reading >= RULE_READ) markRead(RULE);
+    }
   }
 
   private lookTo(to: Readonly<Spot>): void {
@@ -223,6 +247,7 @@ export class SelectionPanel {
     const key = `${owner} ${what} ${this.tabs()} ${Object.values(this.g.skins[owner] ?? {})}`;
     if (key === this.built) return;
     this.built = key;
+    this.reading = 0;
     const stood = this.chosen ? null : this.crews();
     this.body.innerHTML = html();
     this.body.classList.toggle('fresh', this.chosen); // what the player just picked settles in
@@ -337,20 +362,23 @@ export class SelectionPanel {
     const job = told && u.type === UT.Builder ? jobOf(u, w) : null;
     this.show(`unit ${u.id} ${u.type} ${mine} ${told} ${job?.key}`, u.owner, () => about({
       face: `<span class="portrait" data-face="${u.type}" ${tip(`${cardHead(UNIT_STATS[u.type].name)}${UNIT_STATS[u.type].blurb}${strokes(g, u.owner, u.type)}<br>${WHERE_IT_IS}`)}></span>`,
-      who: mine ? OWN : theirs(u.owner), note: !mine ? DOING : job ? '' : goodFor(w, u), left: LIFE,
-      numbers: job ? stat('job', job.name, '', '', job.now && job.name) + stat('more', 'more orders', '') : numbersOf(u.type),
+      who: mine ? OWN : theirs(u.owner), note: !mine ? DOING : job ? '' : goodFor(w, u), left: job ? WORK : LIFE,
+      numbers: job ? stat('job', job.name, '', '', job.now && job.name) + stat('health', 'health', 'What the Builder has left') : numbersOf(u.type),
       last: job ? `<div class="works">${place('still', job, '', job.repairs ? nameOf(job.repairs) : '')}</div>` : '',
     }));
     const { line, why, more } = doing(u, w);
     const waits = own && u.type === UT.Builder && u.order === Order.Idle && worthBuilding(w.players[u.owner]);
-    this.state(u, UNIT_STATS[u.type].name, w.maxHp(u.owner, u.type, u.elite), told
+    const most = w.maxHp(u.owner, u.type, u.elite);
+    this.state(u, UNIT_STATS[u.type].name, most, told
       ? { line, why: waits ? CAN_BUILD : why, share: null, warn: waits }
-      : { line: sumUp(g, u), why: fights(w, u).map(({ lead, whom }) => `${lead} ${whom}`).join('. '), share: null, warn: false }, told && !job ? more : 0);
+      : { line: sumUp(g, u), why: fights(w, u).map(({ lead, whom }) => `${lead} ${whom}`).join('. '), share: null, warn: false },
+    told ? more : 0, job ? { share: job.share, sections: job.repairs && !('look' in job.repairs) ? 1 : SECTIONS, work: job.repairs ? undefined : TEAM[u.owner] } : undefined);
     const rank = rankOf(u.kills);
     this.record(u.kills, rank === rankOf(0) ? '' : rank); // everybody begins as a recruit
     if (!job) return this.updateFacts([u]);
     this.say('job', job.now || job.name);
-    this.say('more', more ? `+${more}` : '');
+    this.say('health', u.hp < most ? number(Math.ceil(u.hp)) : '', `, of ${number(most)}`);
+    this.one('[data-stat="health"]')!.dataset.level = levelOf(u.hp / most);
     // what is built comes out of the ground, and what is repaired loses the marks of the battle
     if (job.repairs) this.living.hurt(nameOf(job.repairs), job.share);
     else this.site(this.one('.works')!, job.share);
@@ -439,12 +467,13 @@ export class SelectionPanel {
       const { line, why = '' } = purpose(s);
       return about({
         face: place('portrait', looks(s), cardHead(elite(s, called(s))) + WHERE_IT_IS, nameOf(s)), who: mine ? OWN : theirs(s.owner),
-        note: !mine ? DOING : s.type === ST.Bunker ? '' : `<span ${why && tip(why)}>${line}</span>`, // what a bunker is good for is what it is doing
+        note: !mine ? DOING : s.type === ST.Bunker ? rule(s) : `<span ${why && tip(why)}>${line}</span>`, // what a bunker is good for is what it is doing
         left: LIFE, numbers: numbers.filter(Boolean).join(''),
       });
     });
     const work = own ? workOf(s, w) : { line: s.built ? '' : 'Under construction', share: null, warn: false };
     this.state(s, called(s), s.maxHp, mine || work.line ? work : { ...work, ...purpose(s) });
+    this.one('.rule')?.classList.toggle('hidden', work.line !== purpose(s).line); // what else it does has longer words
     this.record(s.kills);
     this.site(this.one('.one')!, s.built ? null : s.progress);
     this.setIfAny('armor', armor);
@@ -512,13 +541,14 @@ export class SelectionPanel {
    * number when there is only one. The picture shows what a battle did to it. A building under construction is not hurt, so
    * there the bar is how far it has come.
    */
-  private health(slab: HTMLElement, thing: Unit | Structure, max: number): void {
+  private health(slab: HTMLElement, thing: Unit | Structure, max: number, working?: Bar): void {
     const share = thing.hp / max;
     const building = 'look' in thing;
     const grown = building && !thing.built ? thing.progress : null;
     this.living.hurt(nameOf(thing), grown === null ? share : 1, building ? 0 : veteran(thing.kills));
     if (!building) this.living.decorate(nameOf(thing), hitsOf(this.g, thing.owner, thing.type));
-    this.life(slab.querySelector('.life')!, grown ?? share, building ? SECTIONS : 1, grown === null ? undefined : TEAM[thing.owner]);
+    this.life(slab.querySelector('.life')!, working ?? { share: grown ?? share, sections: building ? SECTIONS : 1, work: grown === null ? undefined : TEAM[thing.owner] });
+    if (working) return;
     const e = slab.querySelector<HTMLElement>('.hp');
     if (!e) return fillBar(slab, grown ?? share, grown === null ? undefined : 'work');
     const [left, most] = [e.firstElementChild as HTMLElement, number(max)];
@@ -527,18 +557,18 @@ export class SelectionPanel {
     left.style.minWidth = `${most.length - 0.6}ch`; // the bar beside it does not move when it gets shorter
   }
 
-  /** The bar that is above one thing on the battlefield. With `work` it is how far that has come, in this color. */
-  private life(canvas: HTMLCanvasElement, share: number, sections: number, work: string | undefined): void {
+  /** The bar that is above one thing on the battlefield. */
+  private life(canvas: HTMLCanvasElement, { share, sections, work }: Bar): void {
     const key = `${canvas.clientWidth} ${sharpness()} ${Math.ceil(share * 320)} ${work}`;
     if (!canvas.clientWidth || this.drawn.get(canvas) === key) return;
     this.drawn.set(canvas, key);
     drawLife(canvas, share, sections, sharpness(), work);
   }
 
-  /** Name, health and current work of the one thing that is shown. `more`: how many orders wait. */
-  private state(thing: Unit | Structure, name: string, max: number, { line, why = '', share, warn }: Work, more = 0): void {
+  /** Name, health and current work of the one thing that is shown. `more`: how many orders wait. `working`: what its line shows instead of its health. */
+  private state(thing: Unit | Structure, name: string, max: number, { line, why = '', share, warn }: Work, more = 0, working?: Bar): void {
     text(this.one('.names b'), elite(thing, name));
-    this.health(this.one('.one')!, thing, max);
+    this.health(this.one('.one')!, thing, max, working);
     const status = this.one('.status')!;
     text(status, line);
     status.classList.toggle('warn', warn);
