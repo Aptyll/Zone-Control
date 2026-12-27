@@ -10,20 +10,26 @@ describe('places in the list of scores', () => {
     expect(new Ranking().update(0, ranks(10, 40, 20))).toEqual([1, 2, 0]);
   });
 
-  it('does not move while two pass each other with every kill', () => {
+  it('puts whoever passes somebody above them at once, by however little', () => {
     const r = new Ranking();
     r.update(0, ranks(1000, 990));
-    for (let t = 1; t < 60; t++) expect(r.update(t, t % 3 < 2 ? ranks(1000, 1020) : ranks(1030, 1020)), String(t)).toEqual([0, 1]);
+    expect(r.update(1, ranks(1000, 1001))).toEqual([1, 0]);
   });
 
-  it('changes places once somebody stays ahead, by however little', () => {
+  it('lets the same two rest before they change places again', () => {
     const r = new Ranking();
     r.update(0, ranks(1000, 990));
-    expect(r.update(1, ranks(1000, 1001))).toEqual([0, 1]);
-    expect(r.update(2.9, ranks(1000, 1001))).toEqual([0, 1]);
-    expect(r.update(3, ranks(1000, 1001))).toEqual([1, 0]);
-    expect(r.update(4, ranks(1002, 1001))).toEqual([1, 0]);
-    expect(r.update(6, ranks(1002, 1001))).toEqual([0, 1]);
+    r.update(1, ranks(1000, 1001));
+    expect(r.update(3.9, ranks(1002, 1001))).toEqual([1, 0]);
+    expect(r.update(4, ranks(1002, 1001))).toEqual([0, 1]);
+  });
+
+  it('moves nobody while two are level', () => {
+    const r = new Ranking();
+    r.update(0, ranks(1000, 990));
+    expect(r.update(10, ranks(1000, 1000))).toEqual([0, 1]);
+    r.update(20, ranks(1000, 1001));
+    expect(r.update(30, ranks(1001, 1001))).toEqual([1, 0]);
   });
 
   it('brings one from the last to the first place in one go, and whoever is out to the end', () => {

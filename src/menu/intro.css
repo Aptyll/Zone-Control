@@ -43,7 +43,7 @@
 .intro-player > div { position: absolute; left: var(--at); top: var(--down); display: grid; translate: -50% 0; scale: calc(var(--turn) * var(--near, var(--big))) var(--near, var(--big)); transform-origin: 50% 0; }
 .intro-player canvas { grid-area: 1 / 1; }
 .intro-team[data-count='2'] .intro-player:first-of-type { --at: 82%; --down: 0px; }
-.intro-team[data-count='2'] .intro-player:first-of-type > div { filter: brightness(0.66); }
+.intro-team[data-count='2'] .intro-player:first-of-type > div { filter: brightness(0.84); }
 .intro-team[data-count='2'] .intro-player:last-of-type { --at: 42%; --down: 4px; }
 .intro-team[data-count='2'] .intro-player:last-of-type > div { filter: drop-shadow(0 0 8px rgba(0, 0, 0, 0.55)); }
 .intro-team.right .intro-player { --turn: -1; }

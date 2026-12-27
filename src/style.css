@@ -49,7 +49,7 @@
   --res-h: 28px;
   --ui: 1;
   /* under words and signs that stand on the battlefield without a slab: dark right beside the letters, so that orange words stay readable on an orange roof, and fading out from there. Without the blur it looks like subtitles */
-  --legible: 1px 1px 0 #05070a, -1px 1px 0 #05070a, 1px -1px 0 #05070a, -1px -1px 0 #05070a, 0 1.3px 0 #05070a, 0 -1.3px 0 #05070a, 1.3px 0 0 #05070a, -1.3px 0 0 #05070a, 0 0 4px #05070a, 0 0 9px rgba(4, 6, 9, 0.88), 0 0 14px rgba(4, 6, 9, 0.6);
+  --legible: 1px 1px 0 #05070a, -1px 1px 0 #05070a, 1px -1px 0 #05070a, -1px -1px 0 #05070a, 0 1.3px 0 #05070a, 0 -1.3px 0 #05070a, 1.3px 0 0 #05070a, -1.3px 0 0 #05070a, 0 0 3px #05070a, 0 0 4px #05070a, 0 0 6px #05070a, 0 0 10px rgba(4, 6, 9, 0.9), 0 0 16px rgba(4, 6, 9, 0.6);
   /* slabs lie a little above the board, and their shadow falls to the right like the soldiers' (sun in arena/style.ts). As a filter, which counts the blur half as wide */
   --drop: 9px 5px 4.5px rgba(0, 0, 0, 0.6);
   --legible-sign: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000) drop-shadow(0 0 5px rgba(0, 0, 0, 0.8));

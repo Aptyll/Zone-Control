@@ -34,6 +34,9 @@ describe('the letters of the titles', () => {
     const t = piecesOf('T');
     for (let x = RIDGE; x <= 80 - RIDGE; x++) expect(steelAt(t, x, RIDGE).high).toBeCloseTo(RIDGE);
     for (let y = RIDGE; y <= HIGH - RIDGE; y++) expect(steelAt(t, 40, y).high).toBeCloseTo(RIDGE);
+    // nor down the foot of a Y, which begins where its arms meet
+    const y = piecesOf('Y');
+    for (let at = 55; at <= HIGH - RIDGE; at++) expect(steelAt(y, 45, at).high).toBeCloseTo(RIDGE);
     // and around an O, whose line is closed
     const o = piecesOf('O');
     for (let y = 30; y < 70; y++) expect(steelAt(o, RIDGE, y).high).toBeCloseTo(RIDGE);
