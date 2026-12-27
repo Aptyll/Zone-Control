@@ -1,6 +1,8 @@
 """Portraits for the console: head and shoulders of each unit on a clear background, ready to be tinted in the browser.
 python portrait.py [unit ...] [--res 384] [--spp 96] [--out folder]   (writes public/forge/units/portraits/<unit>.webp)
 With --wear ivory,tiger or --wear all it renders the units in these skins instead (skins/<unit>-<skin>.webp), see wear.py.
+With --large it renders those for the opening and the end of a match on a screen with many pixels, twice as large (large/<unit>.webp):
+the standard look and each armor of its own. The browser makes the other skins out of these (src/ui/sharpen.ts).
 
 The file holds two pictures side by side, each half as wide again as it is high: left the unit in neutral paint with
 transparency, right how much each pixel takes the player color. What the paint only mirrors keeps the color of the lamp,
@@ -311,11 +313,15 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('units', nargs='*'); ap.add_argument('--res', type=int, default=384)
     ap.add_argument('--spp', type=int, default=96); ap.add_argument('--out', default=OUT)
-    ap.add_argument('--wear', default=''); ap.add_argument('--missing', action='store_true')
+    ap.add_argument('--wear', default=''); ap.add_argument('--missing', action='store_true'); ap.add_argument('--large', action='store_true')
     a = ap.parse_args()
     units, skins = a.units or list(SHOTS), a.wear.split(',') if a.wear else []
     finishes = wear.table()['finishes'] if skins else {}
-    if not skins:
+    if a.large:  # nobody meets a Builder there
+        jobs = [(unit, unit, SHOTS[unit], None, f'large/{unit}.webp') for unit in units if unit in ARMOR]
+        jobs += [(unit, *ARMOR[unit], None, f'large/{unit}-{ARMOR[unit][0]}.webp') for unit in units if unit in ARMOR]
+        a.res *= 2
+    elif not skins:
         jobs = [(unit, unit, SHOTS[unit], None, f'{unit}.webp') for unit in units]
     else:
         jobs = [(unit, unit, SHOTS[unit], f, f'skins/{unit}-{name}.webp') for name, f in finishes.items() if name in skins or skins == ['all'] for unit in units]

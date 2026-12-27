@@ -27,9 +27,9 @@ export const structPicture = (type: StructType, elite = false): PictureName => (
 
 const sheets = new Map<string, Promise<HTMLImageElement>>();
 const painted = new Map<string, HTMLCanvasElement>();
-const filled = new WeakSet<HTMLCanvasElement>();
-/** Whether a picture has arrived in its canvas, see `picture`. */
-export const isFilled = (c: HTMLCanvasElement): boolean => filled.has(c);
+const times = new WeakMap<HTMLCanvasElement, number>();
+/** How often something was painted into the canvas of a picture. As long as nothing has arrived there, it is 0. */
+export const timesPainted = (c: HTMLCanvasElement): number => times.get(c) ?? 0;
 
 /** Where the rendered picture is, in public/forge. `skin` is one of the collection, for units. */
 export const portraitFile = (name: PictureName, skin = ''): string => `${FOLDERS[name]}/portraits/${skin ? `skins/${name}-${skin}` : name}.webp`;
@@ -38,6 +38,15 @@ export const hasArmor = (skin: string): boolean => Object.hasOwn(SPECIALS, skin)
 /** The map that lets a soldier turn their head, see living.ts. Only skins with armor of their own need another one. A Howitzer has none. */
 export const turnFile = (name: PictureName, skin = ''): string | null =>
   name === 'howitzer' || !showsSoldier(name) ? null : `units/portraits/turn/${hasArmor(skin) ? `${name}-${skin}` : name}.webp`;
+
+/**
+ * The soldiers in the opening and at the end of a match have more pixels on a 4K screen or a MacBook than the picture for the
+ * console. From `size` HUD pixels and `dots` pixels of the screen on, one that is twice as large takes its place as soon as it
+ * has loaded. In the console every hit paints a picture again, so there it stays small.
+ */
+const LARGE = { size: 200, dots: 352 };
+const isLarge = (name: PictureName, size: number): boolean => showsSoldier(name) && name !== 'builder' && size >= LARGE.size && size * sharpness() > LARGE.dots;
+export const largeFile = (name: PictureName, skin = ''): string => `units/portraits/large/${hasArmor(skin) ? `${name}-${skin}` : name}.webp`;
 
 /** What a battle leaves on a soldier or a building, see scars.ts. Again one file for each kind of armor. */
 export const scarsFile = (name: PictureName, skin = ''): string => `${FOLDERS[name]}/portraits/scars/${hasArmor(skin) ? `${name}-${skin}` : name}.webp`;
@@ -55,8 +64,33 @@ export function sheet(file: string): Promise<HTMLImageElement> {
   return p;
 }
 
+const sharpened = new Map<string, Promise<ImageBitmap>>();
+/** The large sheet of a unit. A skin that is only paint gets its edges and lines from that of the standard look, away from the game's own thread. */
+function largeSheet(name: PictureName, skin: string): Promise<HTMLImageElement | ImageBitmap> {
+  const large = largeFile(name, skin);
+  if (!skin || hasArmor(skin)) return sheet(large);
+  const small = portraitFile(name, skin);
+  let p = sharpened.get(small);
+  if (!p) {
+    p = new Promise((done, fail) => {
+      const worker = new Worker(new URL('./sharpenWorker.ts', import.meta.url), { type: 'module' });
+      const end = (picture: ImageBitmap | null) => {
+        worker.terminate();
+        if (picture) done(picture);
+        else fail(new Error(`${small} stays small`));
+      };
+      worker.onmessage = (e: MessageEvent<ImageBitmap | null>) => end(e.data);
+      worker.onerror = () => end(null);
+      worker.postMessage([small, large].map((file) => new URL(forgeUrl(file), location.href).href));
+    });
+    sharpened.set(small, p);
+    p.catch(() => sharpened.delete(small));
+  }
+  return p;
+}
+
 /** The sheet holds the picture in neutral paint on the left and, on the right, how much each pixel takes the player color. */
-function paint(img: HTMLImageElement, color: string): HTMLCanvasElement {
+function paint(img: HTMLImageElement | ImageBitmap, color: string): HTMLCanvasElement {
   const [w, h] = [img.width / 2, img.height];
   const c = document.createElement('canvas');
   c.width = w;
@@ -71,9 +105,10 @@ function paint(img: HTMLImageElement, color: string): HTMLCanvasElement {
   g.clearRect(0, 0, w, h);
   g.drawImage(img, 0, 0, w, h, 0, 0, w, h);
   const look = g.getImageData(0, 0, w, h);
+  const { data } = look;
   for (let i = 0; i < mask.length; i += 4) {
     const k = mask[i] / 255;
-    for (let n = 0; n < 3; n++) look.data[i + n] *= 1 - k + (k * tint[n]) / 255;
+    if (k) for (let n = 0; n < 3; n++) data[i + n] *= 1 - k + (k * tint[n]) / 255;
   }
   g.putImageData(look, 0, 0);
   return c;
@@ -83,6 +118,12 @@ function paint(img: HTMLImageElement, color: string): HTMLCanvasElement {
 export function preloadPortraits(skins: Skins = {}): void {
   const files = [...Object.keys(FOLDERS).map((name) => portraitFile(name as PictureName)), ...Object.entries(skins).map(([unit, skin]) => portraitFile(unit as PictureName, skin))];
   for (const file of files) void sheet(file).catch(() => {});
+}
+
+/** The same for the large sheet of a soldier, if the screen has the pixels for it at this size. */
+export function preloadLarge(type: UnitType, size: number): void {
+  const name = unitPicture(type);
+  if (isLarge(name, size)) void sheet(largeFile(name)).catch(() => {});
 }
 
 /** The roof in the pictures of a bunker: its middle and the size of the sign on it, as shares of the picture, and how flat it looks from there. */
@@ -154,25 +195,44 @@ function withDecal(src: HTMLCanvasElement, key: string, decal: Decal | null): HT
   return c;
 }
 
-/** Of each picture its painted sheet, by its name in `painted`, the tile whose sign it has, its decal, and what draws it into its canvas. */
-const drawn = new WeakMap<HTMLCanvasElement, { key: string; ring: number; decal: Decal | null; draw: (src: HTMLCanvasElement, sign: boolean) => void }>();
-/** Draws a picture again, with what `change` makes of its painted sheet, or as it was without one. False as long as that sheet has not arrived. */
-export function repaint(c: HTMLCanvasElement, change: ((sheet: HTMLCanvasElement) => HTMLCanvasElement) | null): boolean {
-  const d = drawn.get(c);
-  const src = d && painted.get(d.key);
+/** What somebody makes of a painted sheet before it is drawn. */
+type Change = (sheet: HTMLCanvasElement) => HTMLCanvasElement;
+interface Drawn {
+  /** Its painted sheet, by the name in `painted`, and whether that is the large one. */
+  key: string;
+  large: boolean;
+  /** The tile whose sign it has. */
+  ring: number;
+  decal: Decal | null;
+  change: Change | null;
+  draw: (src: HTMLCanvasElement, sign: boolean) => void;
+}
+const drawn = new WeakMap<HTMLCanvasElement, Drawn>();
+
+/** Draws a picture as it is now. False as long as its sheet has not arrived. */
+function show(d: Drawn): boolean {
+  const src = painted.get(d.key);
   if (!src) return false;
   const all = withDecal(src, d.key, d.decal);
-  if (change) d.draw(change(withSign(all, d.key, d.ring)), false);
+  if (d.change) d.draw(d.change(withSign(all, d.key, d.ring)), false);
   else d.draw(all, true);
   return true;
 }
 
-/** Paints something else on the armor in a picture. False if it is there already. */
-export function redecorate(c: HTMLCanvasElement, decal: Decal | null): boolean {
+/** From now on a picture is drawn with what `change` makes of its painted sheet, or without a change. False as long as that sheet has not arrived. */
+export function repaint(c: HTMLCanvasElement, change: Change | null): boolean {
   const d = drawn.get(c);
-  if (!d || d.decal?.id === decal?.id) return false;
+  if (!d) return false;
+  d.change = change;
+  return show(d);
+}
+
+/** Paints something else on the armor in a picture. */
+export function redecorate(c: HTMLCanvasElement, decal: Decal | null): void {
+  const d = drawn.get(c);
+  if (!d || d.decal?.id === decal?.id) return;
   d.decal = decal;
-  return repaint(c, null);
+  show(d);
 }
 
 interface PictureOptions { ring?: number; skin?: string; wide?: number; trim?: boolean; decal?: Decal | null }
@@ -199,18 +259,28 @@ export function picture(name: PictureName, color: string, size: number, { ring =
     const k = Math.min(c.width / w, c.height / h);
     const [x, y] = [(c.width - w * k) / 2, (c.height - h * k) / 2];
     g.drawImage(src, sx, sy, w, h, x, y, w * k, h * k);
-    if (sign && ring >= 0) paintSign(g, ring, x - sx * k, y - sy * k, src.height * k);
-    filled.add(c);
+    if (sign && d.ring >= 0) paintSign(g, d.ring, x - sx * k, y - sy * k, src.height * k);
+    times.set(c, timesPainted(c) + 1);
+  };
+  const d: Drawn = { key: '', large: false, ring, decal, change: null, draw };
+  drawn.set(c, d);
+  /** Draws it with this sheet, now or once it has arrived, but not with the small one if the large one was faster. */
+  const use = (large: boolean, sheetName: string, load: () => Promise<HTMLImageElement | ImageBitmap>) => {
+    const key = `${sheetName}${color}`;
+    const here = () => {
+      Object.assign(d, { key, large });
+      show(d);
+    };
+    if (painted.has(key)) return here();
+    void load().then((img) => {
+      if (d.large && !large) return;
+      if (!painted.has(key)) painted.set(key, paint(img, color));
+      here();
+    }, () => {});
   };
   const file = portraitFile(name, skin);
-  const key = `${file}${color}`;
-  drawn.set(c, { key, ring, decal, draw });
-  if (!repaint(c, null)) {
-    void sheet(file).then((img) => {
-      if (!painted.has(key)) painted.set(key, paint(img, color));
-      repaint(c, null);
-    }, () => {});
-  }
+  if (isLarge(name, size)) use(true, `large ${file}`, () => largeSheet(name, skin));
+  if (!d.large) use(false, file, () => sheet(file));
   return c;
 }
 

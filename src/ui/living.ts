@@ -1,6 +1,6 @@
 import { quality } from '../render/quality';
 import { screenShake } from '../settings/list';
-import { type Decal, isFilled, sheet } from './portraits';
+import { type Decal, sheet, timesPainted } from './portraits';
 import { Scars } from './scars';
 
 /**
@@ -201,8 +201,8 @@ interface Alive {
   out: ImageBitmapRenderingContext;
   /** What was drawn last. */
   drawn: { yaw: number; pitch: number; breath: number } | null;
-  /** The still picture was painted again since then. */
-  stale: boolean;
+  /** How often the still picture had been painted then. */
+  times: number;
   /** So that not everybody breathes at once. */
   late: number;
 }
@@ -213,7 +213,7 @@ export class Living {
   private gazes = new Map<number, Gaze>();
   private guard = new Guard();
   private clock = 0;
-  private scars = new Scars((who) => this.repainted(who));
+  private scars = new Scars();
 
   /** `fast`: whether a graphics card draws the match. */
   constructor(private fast: () => boolean) {}
@@ -241,7 +241,7 @@ export class Living {
     moving.width = still.width;
     moving.height = still.height;
     moving.style.cssText = still.style.cssText;
-    const a: Alive = { still, turn: null, gaze, moving, out, drawn: null, stale: false, late: who * 1.3 };
+    const a: Alive = { still, turn: null, gaze, moving, out, drawn: null, times: 0, late: who * 1.3 };
     this.alive.set(who, a);
     sheet(map).then((turn) => (a.turn = turn), () => {});
   }
@@ -259,13 +259,6 @@ export class Living {
   /** This is what they have painted on their armor. */
   decorate(who: number, decal: Decal | null): void {
     this.scars.decorate(who, decal);
-  }
-
-  private repainted(who: number): void {
-    const a = this.alive.get(who);
-    if (!a) return;
-    bender?.forget(a.still);
-    a.stale = true;
   }
 
   /** Whether they may move: only where a graphics card draws the match, or it would cost more than it gives. */
@@ -295,18 +288,20 @@ export class Living {
     this.guard.step(dt, [...this.alive.values()].map((a) => a.gaze));
     for (const a of this.alive.values()) {
       const { gaze, turn } = a;
-      if (!turn || !isFilled(a.still)) continue;
+      const times = timesPainted(a.still);
+      if (!turn || !times) continue;
       const breath = (LIVE.rise * (1 - Math.cos(((this.clock + a.late) * 2 * Math.PI) / LIVE.breath))) / 2;
       const size = a.still.height;
       const moved = a.drawn && size * (Math.abs(breath - a.drawn.breath) + (Math.hypot(gaze.yaw - a.drawn.yaw, gaze.pitch - a.drawn.pitch) * Math.PI) / 180 / 3);
-      if (moved !== null && moved < LIVE.step && !a.stale) continue;
+      if (moved !== null && moved < LIVE.step && times === a.times) continue;
+      if (times !== a.times) bender.forget(a.still);
       a.out.transferFromImageBitmap(bender.draw(a.still, turn, gaze.yaw, gaze.pitch, breath));
       if (!a.drawn) {
         a.still.after(a.moving);
         a.still.style.visibility = 'hidden';
       }
       a.drawn = { yaw: gaze.yaw, pitch: gaze.pitch, breath };
-      a.stale = false;
+      a.times = times;
     }
   }
 

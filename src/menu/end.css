@@ -38,10 +38,10 @@
 /* the player in front, over the whole width because their picture ends at the elbows, and the partner behind their shoulder, in the light of a studio */
 .end-card > .end-middle { height: calc(var(--tall) + var(--raise)); }
 .end-heroes { overflow: hidden; background: linear-gradient(#232a30, #232a3000 40px), radial-gradient(ellipse 62% 66% at 50% 26%, color-mix(in srgb, var(--you) 16%, #58646f), #343c45 54%, #1a1f24); }
-.end-heroes > span { --big: 1; position: absolute; left: 50%; top: 12px; display: grid; translate: -50% 0; scale: var(--big); transform-origin: 50% 0; }
+.end-heroes > span { position: absolute; left: 50%; top: 12px; display: grid; translate: -50% 0; }
 .end-heroes canvas { grid-area: 1 / 1; }
 .end-heroes[data-count='2'] > :last-child { left: 46%; top: 34px; }
-.end-heroes[data-count='2'] > :first-child { left: 82%; top: 6px; scale: calc(0.84 * var(--big)); filter: brightness(0.66); }
+.end-heroes[data-count='2'] > :first-child { left: 82%; top: 6px; filter: brightness(0.66); }
 #overlay.lost .end-heroes { filter: saturate(0.4) brightness(0.6); }
 
 /* the match in four numbers, and how the armies grew */
@@ -160,6 +160,5 @@
 }
 @container hud (max-height: 660px) {
   .end-card { --raise: 44px; }
-  .end-heroes > span { --big: 0.92; }
   .end-heroes[data-count='2'] > :last-child { left: 50%; }
 }

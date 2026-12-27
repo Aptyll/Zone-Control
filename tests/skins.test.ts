@@ -6,9 +6,11 @@ import { MAX_PLAYERS, UT } from '../src/config';
 import { FINISHES, FINISH_ROWS, PATTERNS, finishOf, rowOf, type Finish } from '../src/render/three/forge/skins/finishes';
 import { SPECIALS, skinNumber, specialOf } from '../src/render/three/forge/skins/specials';
 import { UNIT_OF, Wardrobe } from '../src/render/three/forge/skins/wardrobe';
-import { portraitFile, turnFile, WIDE } from '../src/ui/portraits';
+import { largeFile, portraitFile, turnFile, WIDE } from '../src/ui/portraits';
 
 const all = Object.entries(FINISHES) as Array<[string, Finish]>;
+/** Width and height of a picture with transparency. */
+const size = (file: string) => [24, 27].map((at) => readFileSync(`public/forge/${file}`).readUIntLE(at, 3) + 1);
 
 describe('finishes', () => {
   it('row 0 is the standard look, also for a finish this version does not know', () => {
@@ -34,10 +36,17 @@ describe('portraits', () => {
   it('are wide enough for both shoulders', () => {
     const files = ITEMS.flatMap((i) => (i.slot.startsWith('skin.') ? [portraitFile(unitOf(i.slot)!, i.finish)] : []));
     for (const file of files) {
-      const webp = readFileSync(`public/forge/${file}`);
-      const [width, height] = [24, 27].map((at) => webp.readUIntLE(at, 3) + 1); // where a picture with transparency has its size
+      const [width, height] = size(file);
       expect(width / 2 / height, `${file}: the picture and the mask are each half as wide again as they are high`).toBeCloseTo(WIDE);
     }
+  });
+
+  it('are there twice as large for sharp screens, in the standard look and in each armor of its own', () => {
+    const units = SKIN_UNITS.filter((u) => u !== 'builder'); // is not in the opening or among the results
+    const looks: Array<[SkinUnit, string?]> = [...units.map((u): [SkinUnit] => [u]), ...Object.entries(SPECIALS).map(([skin, unit]): [SkinUnit, string] => [unit, skin])];
+    expect(looks.map((l) => largeFile(...l)).filter((file) => !existsSync(`public/forge/${file}`)), 'render them: python portrait.py --large in art/forge/units').toEqual([]);
+    for (const l of looks) expect(size(largeFile(...l)), largeFile(...l)).toEqual(size(portraitFile(...l)).map((v) => 2 * v));
+    expect(largeFile('trooper', 'ivory')).toBe(largeFile('trooper')); // the browser makes it out of that one
   });
 
   it('can turn their heads, also in armor of their own', () => {
