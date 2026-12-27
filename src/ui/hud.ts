@@ -39,6 +39,7 @@ import { SIGNAL_WORDS } from '../team/signals';
 import { Counter, cardHead, quoted } from './parts';
 import { TipEngine, forgetTips, nextKey, type Subject } from './tips';
 import { Tooltip } from './tooltip';
+import { Wear } from './wear';
 
 /** The sign for every `data-icon`: by its name, units by their type, buildings by theirs. */
 const SIGNS: Record<string, SteelName> = {
@@ -103,6 +104,8 @@ export class Hud {
   match!: MatchMenu;
   /** The end of a match, in the overlay. */
   end!: EndScreen;
+  /** What the match has left on everybody's soldiers. */
+  readonly wear = new Wear();
   board!: Scoreboard;
   team!: TeamHud;
   /** The controls of a replay. */
@@ -200,7 +203,7 @@ export class Hud {
     });
     quality.onLowered = () => this.notice('Graphics lowered to keep the match smooth. You can change this in the settings', 'info', { face: sign('settings', '#c3ccd6') });
     this.card = new CommandCard(this.g, () => this.upgradesOpen, (msg) => this.answer(msg));
-    this.selection = new SelectionPanel(this.g, this.el.selpanel, () => this.tabs.shown, () => (this.upgradesOpen ? this.buttons.pointed : null), (e) => this.fillIcons(e));
+    this.selection = new SelectionPanel(this.g, this.el.selpanel, this.wear, () => this.tabs.shown, () => (this.upgradesOpen ? this.buttons.pointed : null), (e) => this.fillIcons(e));
     this.tabs = new GroupTabs(this.g, this.el.tabs, this.el.groups, () => this.group(), (id, e) => this.g.input.group(id, e), (e) => this.fillIcons(e));
     this.el.selpanel.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
@@ -730,6 +733,7 @@ export class Hud {
     this.replay.update();
     this.match.update();
     this.team.update(since);
+    this.wear.look(w);
     this.renderConsole();
     this.updateTips(since);
     this.hover.update(since);

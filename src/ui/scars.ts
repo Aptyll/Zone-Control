@@ -94,11 +94,11 @@ export class Scars {
     marks(file).then((m) => (h.marks = m), () => {});
   }
 
-  /** `health` is the share of it that those in the picture have left, on average. */
-  set(who: number, health: number): void {
+  /** `health` is the share of it that those in the picture have left, on average. `worn`: they have at least this share of all marks, see wear.ts. */
+  set(who: number, health: number, worn: number): void {
     const h = this.all.get(who);
     if (!h) return;
-    h.to = battered(health) * SCARS.steps;
+    h.to = Math.max(battered(health), worn) * SCARS.steps;
     if (h.shown === null) this.paint(who, h, Math.round(h.to));
   }
 
