@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import './tutorial.css';
-import { keyFor, lessonAction, lessonKey } from '../settings/keys';
+import { keyFor, lessonAction, lessonKey, MOUSE } from '../settings/keys';
 import type { TutorialDirector } from './director';
 import { RING_SPAWN, UT } from '../config';
 import { endButton, mainButton, type EndCard } from '../menu/end';
@@ -9,16 +9,11 @@ import { findMilestone } from '../profile/milestones';
 import type { Subject } from '../ui/tips';
 import { icon, UNIT_ICONS, type IconName } from '../ui/icons';
 
-const BUTTONS: Record<string, string> = {
-  LMB: `<span role="img" aria-label="Left mouse button">${icon('leftClick')}</span>`,
-  RMB: `<span role="img" aria-label="Right mouse button">${icon('rightClick')}</span>`,
-};
-
 /** Turns step text tokens into keys, and a button of the mouse is one, too: {1} {A} {Alt} {LMB} {RMB}. `lit`: to be pressed now. */
 export function renderTokens(text: string, lit = false): string {
   return text.replace(/\{(\w+)\}/g, (_m, k: string) => {
     const action = lessonAction(k);
-    return `<kbd class="tut-key${lit ? ' next' : ''}"${action ? ` data-action="${action}"` : ''}>${BUTTONS[k] ?? lessonKey(k)}</kbd>`;
+    return `<kbd class="tut-key${lit ? ' next' : ''}"${action ? ` data-action="${action}"` : ''}>${MOUSE[k] ?? lessonKey(k)}</kbd>`;
   });
 }
 

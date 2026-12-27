@@ -39,17 +39,18 @@ Built in `src/menu/` ([menus.md](menus.md)).
 
 | Tip | Appears when | Closes when |
 | --- | --- | --- |
-| What happened (`loss`) | A fight was clearly lost; see below | After 14 s |
+| What happened (`loss`) | A fight was clearly lost; see below | After 14 s, or as soon as there is what it says to wait for |
+| What that said to wait for is there (`now`) | Within two game minutes after such a report: the army is full and stands around, or there are enough minerals | The player attacks, or the minerals are spent |
 | Under attack | The player's base is hit | The player attacks |
 | Shooting only the bunker (`focus`) | The army was ordered onto a bunker itself | After 14 s |
 | Select the army, then attack | Match start (not after the tutorial) | Done |
 | Upgrade | Enough minerals for the first level | An upgrade is bought |
 | Where the enemies are (`goal`) | 0:06; their corners flash on the minimap | After 14 s |
-| Wait for a bigger army (`gather`) | In the first 80 game seconds, with less than 60% of a full army | It has grown |
+| Wait for a bigger army (`gather`) | In the first 80 game seconds, with less than 60% of a full army | It is full |
 | Go and get the nearest enemy bunker (`first`) | Only on Easy: full army in the first 8 game minutes, not at an enemy bunker yet | A bunker fell |
 | Fight around the middle first (`plan`) | Not on Easy: from 70 game seconds, with one bunker | After 16 s |
 | Your one nuke | A big enemy crowd is in sight, away from the player's own army | A nuke lands |
-| Army full | Supply is at the cap | Soldiers fall again |
+| Army full (`full`) | Supply is at the cap, and most of the soldiers stand around | The player attacks |
 | Your partner | Team mode, 0:25 | After 14 s |
 | Call your partner (`signal`) | The team has seen an enemy bunker and the army is big enough | A signal is given |
 | Crystal | One is in sight; it flashes on the minimap | One is collected |
@@ -66,20 +67,22 @@ Built in `src/menu/` ([menus.md](menus.md)).
 
 **Why did I lose those soldiers?** (`FightWatch` in `src/ui/coach.ts`, numbers in `COACH`.) After a fight that went badly, **a heading says what to do next**, and one line under it what happened. It was the other way around until 2026-12-25: "You lost 25 soldiers at home" stood there in bold and "press 3, B" in thin letters, but in a fight most people read only the bold ones, and the past is no help. The two lines have about 50 and 60 letters, and a test checks every one of them.
 
-**It never asks for what the player cannot do right now.** Keys are only named for what there are minerals for (`affords`, `buy`). Otherwise it says how much to save: "Save 225 minerals for a Sentry Turret". A critic had seen "press 3, B" above a purse with 80 minerals.
+**It never asks for what the player cannot do right now.** Keys are only named for what there are minerals for (`affords`, `buy`). Otherwise it says how much to save: "Save 225 minerals for a Turret". A critic had seen "press 3, B" above a purse with 80 minerals.
+
+**What has to be waited for is counted beside the words, and the tip comes back when it is there.** "Go again with 50 soldiers" has 31/50 at its right end, with the same sign and numbers as at the top right of the screen (`needs`). That tip is long gone when the army is back: in nine computer matches that took between 32 and 151 seconds, unless the next fight came first **[Measured]**. So a second one comes then, `now`, and says what to press: "Attack with all 50 soldiers: 1 A. Then click an enemy bunker on the minimap", and those bunkers flash. After "Save 225 minerals for a Turret" it says "Build a Turret: 3 B". It does not come to somebody whose army is already on its way, who closed the first one, or later than two game minutes after it. Until 2026-12-27 the advice stopped one step before the key, and "Save 225 minerals" still stood there with 230.
 
 First come the causes anybody would point at: a nuke, your own nuke, a Howitzer or a turret that did at least half of the killing, soldiers that walked, soldiers that shot only a building. Otherwise it counts, from the shots, the two things that decide a fight ([balance-testing.md](balance-testing.md#what-decides-a-real-fight)): how many soldiers of each side were shooting at the same time, and how good each of them was. It names the bigger one.
 
-**Both numbers of a report are about the same two sides.** Where a partner fought along, its soldiers are in the losses as well as in the kills: "You and Aqua lost 65 soldiers, they lost 71". An army that is gone although the fight went well hears so: "A close fight", or "You won this fight" from 1.4 kills for each loss (`goodTrade`). That is no trouble, so its picture is one of the player's own soldiers and not red. It sounds like the end of a fight, so it waits for that: until nobody has shot for three seconds, or for 80 seconds, twice as long as a report on a fight that goes badly. Until 2026-12-27 "A close fight" could come while the enemies still ran, which a first-time player (played by Claude) found wrong. Until 2026-12-25 it said "You lost 38 soldiers, they lost 71. An even fight", because the partner's losses were missing. The line also gave how many were shooting on average, "About 7 against 2", and somebody who read it for the first time asked who the 7 were and how 2 can lose 12. Now it says the same in words.
+**Both numbers of a report are about the same two sides.** Where a partner fought along, its soldiers are in the losses as well as in the kills: "You and Aqua lost 65, Crimson lost 71". The enemies have a name when one player did at least three quarters of their shooting. Otherwise it is "they". An army that is gone although the fight went well hears so: "A close fight", or "You won this fight" from 1.4 kills for each loss (`goodTrade`). That is no trouble, so its picture is one of the player's own soldiers and not red. It sounds like the end of a fight, so it waits for that: until nobody has shot for three seconds, or for 80 seconds, twice as long as a report on a fight that goes badly. Until 2026-12-27 "A close fight" could come while the enemies still ran, which a first-time player (played by Claude) found wrong. Until 2026-12-25 it said "You lost 38 soldiers, they lost 71. An even fight", because the partner's losses were missing. The line also gave how many were shooting on average, "About 7 against 2", and somebody who read it for the first time asked who the 7 were and how 2 can lose 12. Now it says the same in words.
 
 | When | The heading: what to do next | The line: why |
 | --- | --- | --- |
-| More of them than of the player's side were shooting at the same time | "Wait until you have 50 soldiers, then attack". With a full army "Call Aqua to help", or "Attack where fewer enemies stand" | "You lost 20 soldiers, they lost 6: more of them were shooting" |
+| More of them than of the player's side were shooting at the same time | "Wait until you have 50 soldiers, then attack". With a full army "Call Aqua to help", or "Attack where fewer enemies stand" | "You lost 20 soldiers, Crimson lost 6" |
 | A second team did at least a quarter of the shooting | "Let the two teams fight each other first" | "You lost 38 soldiers between them" |
-| Next to a bunker of the player's side | "Build a Sentry Turret", with its keys, or how much to save for it | "You lost 25 soldiers at home. A turret fights like 12" |
-| At most 40% of the player's soldiers were ever there together | "Gather your whole army first, then attack" | "never more than 8 of them fought at once" |
+| Next to a bunker of the player's side | "Build a Turret", with its keys, or how much to save for it | "You lost 25 at home. A Turret fights like 12" |
+| At most 40% of the player's soldiers were ever there together | "Gather your whole army first, then attack" | "Only 8 of your 24 soldiers fought at the same time" |
 | Next to an enemy bunker | "Come back with 50 soldiers", or "Strike while they fight somebody else" | "You lost 30 soldiers at Crimson's bunker" |
-| Better soldiers | "Build your next bunker closer to the middle", because every ring makes better soldiers than the one around it (it said "on a Brute tile" before, and nobody knows what that is). Or an elite bunker, or more damage, whichever makes the most difference | "Crimson's Brutes beat your Troopers: 10 of them match 14" |
+| Better soldiers | "Build your next bunker closer to the middle", because every ring makes better soldiers than the one around it (it said "on a Brute tile" before, and nobody knows what that is). Or an elite bunker, or more damage, whichever makes the most difference | "10 of Crimson's Brutes match 14 Troopers" |
 
 It uses only what the player's side could see, so it never leaks what the fog hides. The picture beside the words shows who did it, in their color, so a new player knows whose army that was before reading anything. When nobody saw them, it is one of the player's own soldiers. It says nothing when neither cause is clear, and names each cause at most twice in a match (`sayTimes`) and in three explanations altogether. After one there is none for 75 seconds (`quietSeconds`), which is about the time an army takes to come back. **[Measured]** 2026-12-25, 12 matches of the scripted beginner (`tools/beginner.ts` plays the same way): checked against all shots around the place, it names the bigger cause in 78 of 90 sentences. The rule of thumb before it, which counted soldiers standing near the first one to die, did in 60 of 150, and gave the same advice up to nine times in a match. Its numbers were set again for [the front row](movement.md#the-front-row): in two matches of computer players it names a cause for 85% of the badly lost fights, and it is the bigger one in 78% of them (75% and 69% before). Whether the advice helps people is not tested yet.
 
@@ -94,7 +97,8 @@ Rules for tips:
 - At most one on screen. An urgent one takes the place of a calmer one, which can come back.
 - A picture of what it is about stands in front (`about`), so that a tip can be guessed before it is read. An enemy's bunker has an enemy's color.
 - Say what to press and what it brings, and nothing else. Best is one line, about 60 letters. Two lines are the most, which is 105 letters, or a heading with 60 under it, and tests check it. Until 2026-12-25 many tips had three or four, and nobody reads that in a fight.
-- Name the keys in the order they are pressed. The one to press next lights up, in the tip and on the screen ([hud.md](../visuals/hud.md#slabs)).
+- Name the keys in the order they are pressed, side by side and without commas: `{army} {attack}`. The mouse is one of them: `{LMB} click`, `{RMB} right-click`. The one to press next lights up, in the tip and on the screen ([hud.md](../visuals/hud.md#slabs)).
+- What there has to be enough of first goes into `needs` and is counted beside the words. Those have less room then, about 48 letters in a line.
 - A tip that is no longer true goes away (`still`): "You have minerals to spend" once they are spent.
 - Never over the minimap, the selection panel, the command grid or the center of the screen.
 - Name keys with the tokens from `src/settings/keys.ts`, so they follow the player's own hotkeys.

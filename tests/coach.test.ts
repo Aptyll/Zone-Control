@@ -30,8 +30,9 @@ const charge = (w: World, units: Unit[], x: number, y: number) => w.issue({ t: '
 /** A heading and one line, so it can be read in a fight, and the heading is never about the past. Every explanation in these tests goes through here. */
 function brief(loss: Loss): Loss {
   const [now, why] = withKeys(loss.text).split('</strong>').map((t) => t.replace(/<[^>]+>/g, '').trim());
-  expect(now.length, now).toBeLessThanOrEqual(56);
-  expect(why.length, why).toBeLessThanOrEqual(66);
+  // what has to be waited for is counted beside the words
+  expect(now.length, now).toBeLessThanOrEqual(loss.goal ? 46 : 56);
+  expect(why.length, why).toBeLessThanOrEqual(loss.goal ? 54 : 66);
   expect(now).not.toMatch(/lost|killed|beat /);
   return loss;
 }
@@ -78,8 +79,8 @@ function witness(w: World, kill: () => void): Loss | null {
 }
 const report = (w: World, kill: () => void): string | null => witness(w, kill)?.text ?? null;
 
-/** The two numbers in "You lost 20 soldiers, they lost 6". */
-const losses = (text: string) => /lost (\d+) soldiers, they lost (\d+)/.exec(text)!.slice(1).map(Number);
+/** The two numbers in "You lost 20 soldiers, Crimson lost 6". */
+const losses = (text: string) => /lost (\d+) soldiers, \w+ lost (\d+)/.exec(text)!.slice(1).map(Number);
 
 /** A shot of player 2 that lands beside the squad at (70, 100). */
 const SHOT = { t: 'hit', x: 75, y: 102, owner: 2, type: UT.Howitzer, arc: true, sx: 90, sy: 90, target: -1, struct: false, turret: false, unit: 0, splash: 3, instant: true } as SimEvent;
@@ -99,7 +100,7 @@ describe('why a fight was lost', () => {
     const w = board();
     const mine = squad(w, 0, 14, 70, 100);
     w.issue({ t: 'move', player: 0, units: mine.map((u) => u.id), x: 20, y: 100, attack: false });
-    expect(report(w, () => mine.slice(0, 12).forEach((u) => w.killUnit(u, 2)))).toMatch(/^<strong>Press {army}, {attack}.*12 soldiers who walked/);
+    expect(report(w, () => mine.slice(0, 12).forEach((u) => w.killUnit(u, 2)))).toMatch(/shoot on the way: {army} {attack} {LMB}<.*12 soldiers who walked/);
   });
 
   it('notices soldiers told to shoot only the building', () => {
@@ -107,11 +108,11 @@ describe('why a fight was lost', () => {
     const mine = squad(w, 0, 14, 70, 100);
     const b = w.structures.find((x) => x.owner === 2 && x.type === ST.Bunker)!;
     w.issue({ t: 'attack', player: 0, units: mine.map((u) => u.id), target: b.id, isStruct: true });
-    expect(report(w, () => mine.slice(0, 12).forEach((u) => w.killUnit(u, 2)))).toMatch(/click the ground.*12 soldiers who shot only the building/);
+    expect(report(w, () => mine.slice(0, 12).forEach((u) => w.killUnit(u, 2)))).toMatch(/^<strong>Click the ground.*12 soldiers who shot only the building/);
   });
 
   it('names a Howitzer or a turret that did most of the killing', () => {
-    for (const [ev, word] of [[SHOT, 'Howitzer'], [TURRET_SHOT, 'Sentry Turret']] as const) {
+    for (const [ev, word] of [[SHOT, 'Howitzer'], [TURRET_SHOT, 'Turret']] as const) {
       const w = board();
       const mine = squad(w, 0, 14, 70, 100);
       expect(report(w, () => { w.events.push(ev); mine.slice(0, 12).forEach((u) => w.killUnit(u, 2)); })).toMatch(new RegExp(`${word}.*<.*It killed 12`));
@@ -121,7 +122,7 @@ describe('why a fight was lost', () => {
   it('says that more enemies were shooting, and what that cost both sides', () => {
     const w = board();
     const [text, ...more] = battle(w, squad(w, 0, 20, X, Y), squad(w, 2, 34, FAR, Y));
-    expect(text).toMatch(/^<strong>Wait until you have 50 soldiers, then attack<\/strong> You lost 20 soldiers, they lost \d+: more of them were shooting\.$/);
+    expect(text).toMatch(new RegExp(`^<strong>Wait until you have 50 soldiers, then attack</strong> You lost 20 soldiers, ${FOE} lost \\d+\\.$`));
     expect(losses(text)[1]).toBe(34 - w.units.filter((u) => u.alive && u.owner === 2).length);
     expect(more).toEqual([]);
   });
@@ -138,13 +139,13 @@ describe('why a fight was lost', () => {
 
   it('names stronger soldiers: their kind, elites or upgrades, whichever matters most', () => {
     const w = board();
-    expect(battle(w, squad(w, 0, 20, X, Y), squad(w, 2, 20, FAR, Y, UT.Brute))[0]).toMatch(new RegExp(`closer to the middle<.*${FOE}'s Brutes beat your Troopers: 10 of them match <b>1[2-4]</b>`));
+    expect(battle(w, squad(w, 0, 20, X, Y), squad(w, 2, 20, FAR, Y, UT.Brute))[0]).toMatch(new RegExp(`closer to the middle<.*10 of ${FOE}'s Brutes match <b>1[2-4]</b> Troopers\\.`));
     const v = board();
-    expect(battle(v, squad(v, 0, 20, X, Y), squad(v, 2, 20, FAR, Y, UT.Trooper, true))[0]).toMatch(new RegExp(`one can be elite<.*${FOE}'s elite Troopers beat your Troopers: 10 of them match <b>1[2-4]</b>`));
+    expect(battle(v, squad(v, 0, 20, X, Y), squad(v, 2, 20, FAR, Y, UT.Trooper, true))[0]).toMatch(new RegExp(`one can be elite<.*10 of ${FOE}'s elite Troopers match <b>1[2-4]</b> of yours`));
     const u = board();
     Object.assign(u.players[2].upgrades, { weapons: 6, armor: 6 });
     (u as unknown as { recomputeDerived(p: number): void }).recomputeDerived(2);
-    expect(battle(u, squad(u, 0, 20, X, Y), squad(u, 2, 20, FAR, Y))[0]).toMatch(new RegExp(`{up-weapons}<.*${FOE}'s Troopers beat yours: 10 of them match <b>1[2-4]</b>`));
+    expect(battle(u, squad(u, 0, 20, X, Y), squad(u, 2, 20, FAR, Y))[0]).toMatch(new RegExp(`{up-weapons}<.*10 of ${FOE}'s Troopers match <b>1[2-4]</b> of yours`));
   });
 
   it('only names keys for what the player can pay for right now', () => {
@@ -157,7 +158,7 @@ describe('why a fight was lost', () => {
       return battle(w, squad(w, 0, 20, X, Y), squad(w, 2, 20, FAR, Y))[0];
     };
     expect(upgraded(0)).toMatch(/^<strong>Save 275 minerals to upgrade your damage</);
-    expect(upgraded(275)).toMatch(/{upgrades}, then {up-weapons}</);
+    expect(upgraded(275)).toMatch(/{upgrades} {up-weapons}</);
     const elites = (minerals: number) => {
       const w = board();
       w.players[0].minerals = minerals;
@@ -168,14 +169,14 @@ describe('why a fight was lost', () => {
       return battle(w, squad(w, 0, 20, X, Y), squad(w, 2, 20, FAR, Y, UT.Trooper, true))[0];
     };
     expect(elites(STRUCT_ORDERS.elite.cost - 500)).toMatch(/^<strong>Save [\d,]+ minerals to make a bunker elite</);
-    expect(elites(STRUCT_ORDERS.elite.cost)).toMatch(/{bunkers}, then {elite}</);
+    expect(elites(STRUCT_ORDERS.elite.cost)).toMatch(/{bunkers} {elite}</);
   });
 
   it('notices soldiers that came one after another', () => {
     const w = board();
     const mine = [0, 1, 2, 3].flatMap((i) => squad(w, 0, 6, X - i * 22, Y));
     const [text] = battle(w, mine, squad(w, 2, 24, FAR, Y));
-    expect(text).toMatch(/^<strong>Gather your whole army first.*never more than/);
+    expect(text).toMatch(/^<strong>Gather your whole army first.*Only <b>\d+<\/b> of your \d+ soldiers/);
     expect(Number(/<b>(\d+)<\/b>/.exec(text)![1])).toBeLessThan(12);
   });
 
@@ -196,8 +197,8 @@ describe('why a fight was lost', () => {
       return watch(w, 25)[0];
     };
     const { cost } = STRUCT_STATS[ST.Turret];
-    expect(at(0)).toMatch(new RegExp(`^<strong>Save ${cost} minerals for a Sentry Turret<.*at home`));
-    expect(at(cost)).toMatch(/^<strong>Build a Sentry Turret: {builder}, then {.*at home/);
+    expect(at(0)).toMatch(new RegExp(`^<strong>Save ${cost} minerals for a Turret<.*at home`));
+    expect(at(cost)).toMatch(/^<strong>Build a Turret: {builder} {.*at home/);
   });
 
   it('says who did it, for the picture', () => {
@@ -234,7 +235,7 @@ describe('why a fight was lost', () => {
     const ours = squad(w, 0, 14, 70, 100);
     const theirs = squad(w, 2, 14, 74, 106);
     const loss = witness(w, () => ours.forEach((u, i) => { w.killUnit(u, 2); w.killUnit(theirs[i], 0); }))!;
-    expect(loss.text).toMatch(/A close fight.*You lost 14 soldiers, they lost 14\./);
+    expect(loss.text).toMatch(/A close fight.*You lost 14 soldiers, they lost 14\./); // nobody fired here, so nobody knows their name
     expect(loss.fair).toBe(true);
     const v = board();
     const [lost] = follow(v, 30, (charge(v, squad(v, 0, 20, X, Y), FAR, Y), charge(v, squad(v, 2, 34, FAR, Y), X, Y), undefined));

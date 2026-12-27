@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CONTROLS, GARRISON, MODES, NUKE, SIM_HZ, ST, STRUCT_STATS, TIPS, TRADE, UPGRADES, UT } from '../src/config';
-import type { Unit } from '../src/sim/entities';
+import { Order, type Unit } from '../src/sim/entities';
 import { World } from '../src/sim/world';
 import { withKeys } from '../src/settings/keys';
-import { matchLesson } from '../src/ui/coach';
+import { matchLesson, type Goal } from '../src/ui/coach';
 import { forgetRead } from '../src/ui/learned';
 import { nextKey, TIP_LIST, TipEngine, type TipDef } from '../src/ui/tips';
 
@@ -184,6 +184,86 @@ describe('tips', () => {
     expect(said).toEqual([...Array(TIPS.reads).fill(true), false]);
   });
 
+  /** Somebody who was just told why a fight was lost, and what to wait for. */
+  const told = (goal: Goal | undefined, w = make()) => {
+    const t = engine(true);
+    const fights = (t as unknown as { fights: { update(): unknown } }).fights;
+    const loss = { why: 'small', text: '<strong>Wait</strong> You were too few.', by: null, fair: false, goal };
+    fights.update = () => loss;
+    t.update(0.1, w);
+    fights.update = () => null;
+    expect(t.current?.def.id).toBe('loss');
+    return { w, t, me: w.players[0] };
+  };
+  /** Lets this many seconds go by and tells which tips came, after the one about the lost fight. */
+  const come = (t: TipEngine, w: World, seconds: number) => {
+    const ids: string[] = [];
+    for (let i = 0; i < seconds * 10; i++) {
+      w.tick += SIM_HZ / 10;
+      t.update(0.1, w);
+      if (t.current && t.current.def.id !== 'loss' && t.current.def.id !== ids.at(-1)) ids.push(t.current.def.id);
+    }
+    return ids;
+  };
+
+  it('counts what a tip waits for, and comes back with the keys once the army is there', () => {
+    const later = make();
+    later.tick = TIPS.planUntil * SIM_HZ;
+    const { w, t, me } = told({ of: 'soldiers', need: 50 }, later);
+    me.supplyUsed = 31;
+    expect(t.count(w)).toEqual({ of: 'soldiers', need: 50, have: 31 });
+    expect(come(t, w, 40)).not.toContain('now');
+    squad(w, 0, 50, 60, 60);
+    me.supplyUsed = 50;
+    t.update(0.1, w);
+    expect(t.current?.def.id).toBe('now');
+    expect(t.current?.text).toMatch(/all 50 soldiers: {army} {attack}<.*{LMB} click an <b>enemy bunker<\/b> on the minimap/);
+    expect(t.pings(w)).toHaveLength(6); // where the enemies started is no secret
+    expect(t.count(w)).toBeNull();
+    t.onAction('attack');
+    expect(come(t, w, 60)).not.toContain('now'); // followed, and never said again
+  });
+
+  it('sends a full army into the middle in the first minutes, unless the others are easy', () => {
+    const w = make();
+    const now = TIP_LIST.find((d) => d.id === 'now')!;
+    const c = (easy: boolean) => ({ w, me: 0, host: { human: 0, easy, name, selected: () => 0 }, did: () => false, just: () => false, loss: null, goal: { of: 'soldiers', need: 50 } as const, losses: 0 });
+    expect(now.text(c(false))).toContain('the <b>middle</b> of the minimap');
+    expect(now.pings!(c(false))).toHaveLength(1);
+    expect(now.text(c(true))).toContain('enemy bunker');
+  });
+
+  it('does not come back while the army is on its way, much later, or to somebody who closed it', () => {
+    const army = (w: World, order: 0 | 2) => { for (const u of squad(w, 0, 50, 60, 60)) u.order = order; w.players[0].supplyUsed = 50; };
+    const away = told({ of: 'soldiers', need: 50 });
+    army(away.w, Order.AttackMove);
+    expect(come(away.t, away.w, 30)).not.toContain('now');
+    const late = told({ of: 'soldiers', need: 50 });
+    late.w.tick += 200 * SIM_HZ;
+    army(late.w, Order.Idle);
+    expect(come(late.t, late.w, 30)).not.toContain('now');
+    const closed = told({ of: 'soldiers', need: 50 });
+    closed.t.dismiss();
+    army(closed.w, Order.Idle);
+    expect(come(closed.t, closed.w, 30)).not.toContain('now');
+  });
+
+  it('says what to press when there are enough minerals, and lets it be once they are spent', () => {
+    const goal: Goal = { of: 'minerals', need: 225, about: { show: 'turret' }, then: '<strong>Build a Turret</strong> It shoots.' };
+    const { w, t, me } = told(goal);
+    me.minerals = 224.9;
+    t.update(0.1, w);
+    expect(t.count(w)?.have).toBe(224);
+    me.minerals = 230;
+    t.update(0.1, w);
+    expect([t.current?.text, t.current?.about]).toEqual([goal.then, goal.about]);
+    me.minerals = 5;
+    t.update(0.1, w);
+    expect(t.current).toBeNull();
+    me.minerals = 230;
+    expect(come(t, w, 20)).not.toContain('now');
+  });
+
   it('takes back a tip that is no longer true, and says it again when it is', () => {
     const w = make();
     const me = w.players[0];
@@ -343,8 +423,10 @@ describe('tips', () => {
     const c = { w: make(), me: 0, host: { human: 0, name, selected: () => 0 }, did: () => false, just: () => false, loss: null, losses: 1 };
     for (const d of TIP_LIST) {
       const [first, line] = withKeys(d.text(c)).split('</strong>').map((t) => t.replace(/<[^>]+>/g, '').trim());
-      expect(first.length, d.id).toBeLessThanOrEqual(line ? 56 : d.label ? 60 : 105);
-      expect(line?.length ?? 0, d.id).toBeLessThanOrEqual(66);
+      // what has to be waited for is counted beside the words
+      const counts = !!d.needs?.(c);
+      expect(first.length, d.id).toBeLessThanOrEqual(line ? (counts ? 46 : 56) : d.label ? 60 : counts ? 98 : 105);
+      expect(line?.length ?? 0, d.id).toBeLessThanOrEqual(counts ? 54 : 66);
     }
   });
 

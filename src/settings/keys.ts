@@ -1,4 +1,5 @@
 import { STRUCT_STATS, ST, UPGRADES } from '../config';
+import { icon } from '../ui/icons';
 import { savedValue, saveValue } from './store';
 
 /**
@@ -232,10 +233,22 @@ export function fillKeys(keys: unknown): void {
   commit();
 }
 
-export const kbd = (id: string): string => `<kbd data-does="${id}">${keyLabel(keyFor(id))}</kbd>`;
-/** Puts keycaps into a text: `Press {army}`, or `{Ctrl} + {own1}` with one that nobody can change. No line starts with the comma or colon after a key. */
+/** The buttons of the mouse stand among the keys: the one to press is lit. */
+export const MOUSE: Record<string, string> = {
+  LMB: `<span role="img" aria-label="Left mouse button">${icon('leftClick')}</span>`,
+  RMB: `<span role="img" aria-label="Right mouse button">${icon('rightClick')}</span>`,
+};
+
+export const kbd = (id: string): string => `<kbd data-does="${id}">${MOUSE[id] ?? keyLabel(keyFor(id))}</kbd>`;
+/**
+ * Puts keycaps into a text: `Press {army}`, `{army} {attack}` one after the other, `{Ctrl} + {own1}` with one that nobody can
+ * change, or `{LMB} click` with the mouse. No line ends between the keys, or before the click, comma or colon after them.
+ */
 export const withKeys = (text: string): string =>
-  text.replace(/\{([\w-]+)\}([.,:;!?)]?)/g, (_m, id: string, after: string) => (after ? `<span class="held">${kbd(id)}${after}</span>` : kbd(id)));
+  text.replace(/(\{[\w-]+\}(?: \{[\w-]+\})*)( (?:right-)?click|[.,:;!?)])?/gi, (_m, keys: string, after = '') => {
+    const drawn = keys.replace(/\{([\w-]+)\}/g, (_k, id: string) => kbd(id));
+    return after || keys.includes(' ') ? `<span class="held">${drawn}${after}</span>` : drawn;
+  });
 
 /** Which button of the command card gives an order: the view it is in, and the original's key for it. */
 export function buttonOf(id: string): { view: Place; key: string } | null {

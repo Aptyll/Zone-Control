@@ -3,7 +3,8 @@ import type { Game } from '../game';
 import type { Mode } from '../input/input';
 import { cardKey } from '../settings/keys';
 import type { StructOrder, Structure } from '../sim/entities';
-import { orderKey, shortName } from './doing';
+import { orderKey } from './doing';
+import { shortName } from './format';
 import { structPicture, type PictureName } from './portraits';
 
 /** Upgrades that show the thing they are about. As a sign, the turret was a mushroom on legs to test players, and its picture was among their favorites. */

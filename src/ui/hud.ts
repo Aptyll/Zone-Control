@@ -18,7 +18,8 @@ import { findMatch } from '../profile/matches';
 import { tutorialDone } from '../tutorial';
 import { OrderButtons } from './buttons';
 import { CommandCard, type Cell } from './card';
-import { fmtTime } from './format';
+import { shortName } from '../match/names';
+import { fmtTime, number } from './format';
 import { HoverCard } from './hover';
 import { RESOURCE_ICONS, STEEL, UNIT_ICONS, icon, type IconName, type SteelName } from './icons';
 import { preloadPortraits } from './portraits';
@@ -150,14 +151,14 @@ export class Hud {
         <div id="answer"></div>
         <div id="lid"><div>
           <div id="modebar" class="slab lid-words hidden"></div>
-          <div id="hint" class="slab lid-words hidden"><button id="hint-close" data-tip="Got it">${icon('no')}</button><button id="hint-off" class="link-btn">Turn off tips</button></div>
+          <div id="hint" class="slab lid-words hidden"><span id="hint-count"></span><button id="hint-close" data-tip="Got it">${icon('no')}</button><button id="hint-off" class="link-btn">Turn off tips</button></div>
         </div></div>
       </div>
       <div id="cmdcard" data-tips></div>
       <div id="overlay" class="hidden"></div>
       <div id="tooltip" class="hidden"><div class="slab" data-cut="tl tr br bl"></div></div>
     `);
-    for (const id of ['clock', 'minerals', 'supply', 'tabs', 'groups', 'notices', 'answer', 'modebar', 'hint', 'selpanel', 'cmdcard', 'overlay']) {
+    for (const id of ['clock', 'minerals', 'supply', 'tabs', 'groups', 'notices', 'answer', 'modebar', 'hint', 'hint-count', 'selpanel', 'cmdcard', 'overlay']) {
       this.el[id] = document.getElementById(id)!;
     }
     this.purse = new Counter(this.el.minerals);
@@ -452,7 +453,7 @@ export class Hud {
 
   private newTips(skipBasics = tutorialDone()): TipEngine {
     const g = this.g;
-    return new TipEngine({ human: g.human, easy: g.options.difficulty === 'easy', name: (p) => this.playerName(p), selected: () => g.selectedArmy().length }, skipBasics);
+    return new TipEngine({ human: g.human, easy: g.options.difficulty === 'easy', name: (p) => shortName(this.playerName(p)), selected: () => g.selectedArmy().length }, skipBasics);
   }
 
   private updateTips(dt: number): void {
@@ -474,11 +475,26 @@ export class Hud {
     if (tip && this.el.hint.matches(':hover')) this.tips.followed = true; // on its way to a button of the tip, which must not go away under the mouse
     this.el.hint.classList.toggle('read', !!tip && this.tipFor > tip.read && !this.tips.waits);
     this.showGlow();
+    if (tip) this.showCount();
     const every = tip && this.tipFor > tip.read ? TIPS.pingLater : TIPS.pingEvery;
     if (tip && this.tipFor >= 0 && Math.floor(this.tipFor / every) !== Math.floor((this.tipFor - dt) / every)) {
       for (const p of this.tips.pings(this.g.world)) this.g.pings.push({ ...p, age: 0 });
     }
     this.tipFor += dt;
+  }
+
+  /** What a tip waits for, beside its words: the same sign and numbers as at the top right of the screen. */
+  private showCount(): void {
+    const box = this.el['hint-count'];
+    const what = this.tips.count(this.g.world);
+    const of = what ? `${what.of} ${what.need}` : '';
+    if (box.dataset.of !== of) {
+      box.dataset.of = of;
+      box.innerHTML = what ? `${what.of === 'minerals' ? RESOURCE_ICONS.minerals : '<span data-icon="u0" data-steel="24"></span>'}<b></b><i>/${number(what.need)}</i>` : '';
+      this.fillIcons(box);
+    }
+    const n = what && number(what.have);
+    if (n && box.querySelector('b')!.textContent !== n) box.querySelector('b')!.textContent = n;
   }
 
   /** The picture in front of a tip, or of a lesson of the tutorial. */
@@ -549,15 +565,15 @@ export class Hud {
     const color = TEAM[this.g.human];
     const say = (id: IconName, name: string, text: string): Prompt => ({ id, face: sign(id, color), name, text });
     switch (m.kind) {
-      case 'move': return say('move', 'Move', 'click a spot. Or just right-click it.');
-      case 'attack': return say('attack', 'Attack', 'click the ground or a bunker on the minimap.');
-      case 'patrol': return say('patrol', 'Patrol', 'click a spot. They walk there and back.');
-      case 'rally': return say('rally', 'Rally', 'click where new soldiers should go.');
-      case 'load': return say('load', 'Load', 'click a soldier to send it inside.');
-      case 'repair': return say('repair', 'Repair', 'click a building or a Howitzer.');
-      case 'nuke': return { ...say('nuke', 'Nuke', 'click a target. It hits your own side, too.'), face: aboutNuke(this.g.human) };
-      case 'build': return { id: 'build', face: aboutBuilding(m.struct, this.g.human), name: STRUCT_STATS[m.struct].name, text: `click where it is green.${m.struct === ST.Turret ? '' : ' {Shift} for several.'}` };
-      case 'signal': return { id: 'signal', face: aboutSignal(m.signal === 'auto' ? 'look' : m.signal, this.g.human), name: m.signal === 'auto' ? 'Signal' : SIGNAL_WORDS[m.signal], text: 'click the ground or the minimap.' };
+      case 'move': return say('move', 'Move', '{LMB} click a spot. Or just {RMB} right-click it.');
+      case 'attack': return say('attack', 'Attack', '{LMB} click the ground or a bunker on the minimap.');
+      case 'patrol': return say('patrol', 'Patrol', '{LMB} click a spot. They walk there and back.');
+      case 'rally': return say('rally', 'Rally', '{LMB} click where new soldiers should go.');
+      case 'load': return say('load', 'Load', '{LMB} click a soldier to send it inside.');
+      case 'repair': return say('repair', 'Repair', '{LMB} click a building or a Howitzer.');
+      case 'nuke': return { ...say('nuke', 'Nuke', '{LMB} click a target. It hits your own side, too.'), face: aboutNuke(this.g.human) };
+      case 'build': return { id: 'build', face: aboutBuilding(m.struct, this.g.human), name: STRUCT_STATS[m.struct].name, text: `{LMB} click where it is green.${m.struct === ST.Turret ? '' : ' {Shift} for several.'}` };
+      case 'signal': return { id: 'signal', face: aboutSignal(m.signal === 'auto' ? 'look' : m.signal, this.g.human), name: m.signal === 'auto' ? 'Signal' : SIGNAL_WORDS[m.signal], text: '{LMB} click the ground or the minimap.' };
       default: return null;
     }
   }

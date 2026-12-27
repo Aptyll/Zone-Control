@@ -3,7 +3,7 @@ import type { StructType } from '../config';
 import { ACTIONS, ALT, SPOTS, actionFor, keyFor, keyLabel, onKeysChange, withKeys, type Action, type Place } from '../settings/keys';
 import { keyAt, onLayoutChange } from '../settings/layout';
 import { forgeUrl } from '../render/three/forge/url';
-import { shortName } from '../ui/doing';
+import { shortName } from '../ui/format';
 import { actionSign, type SteelName } from '../ui/icons';
 import { steelSign } from '../ui/steelSigns';
 

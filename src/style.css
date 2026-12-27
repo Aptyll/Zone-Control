@@ -251,6 +251,8 @@ kbd {
 }
 /* in a sentence it stands at the height of the letters */
 :is(p, #tooltip > *, #tooltip .muted, .held) > kbd { position: relative; top: -1px; }
+/* a button of the mouse is one of the keys (`withKeys`) */
+kbd > span > .icon { display: inline-block; width: 1.25em; height: 1.25em; margin: 0 -0.15em; vertical-align: -0.25em; }
 .held { white-space: nowrap; }
 .muted { color: var(--muted); }
 .small { font-size: 14px; }
