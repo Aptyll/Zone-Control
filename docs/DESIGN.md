@@ -139,6 +139,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-27: At the end of a match the camera leaves room for the soldiers around the last bunker, so the winners are in the picture. The row of rewards in the results stands in line with the three parts above it, with one named medal instead of three, and in the small graph the player's own army stands out. From a fresh critic (played by Claude), and checked on two matches that were played to their real end.
 - 2026-12-27: An enemy's nuke is told in large letters, with the name of its owner in their color and how many soldiers it cost the player, and it is red only when it hit the player's side. All messages show players in their colors now. From a fresh critic (played by Claude), who found the alarm weaker than the order keys.
 - 2026-12-27: On usual laptops (1366x768, 1536x864) the orders have the large keys that only big screens had, so their letters are a seventh larger and the board ends as high as the clock. Small words shrink less there, too. A fresh critic had measured prices seven pixels high (played by Claude).
 - 2026-12-27: Tips that do not help in a battle wait for its end, and the line below a heading about stronger soldiers says why the heading helps: "Tiles there make Brutes: 10 match 13 Troopers." From a fresh critic (played by Claude).

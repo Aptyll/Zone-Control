@@ -57,6 +57,7 @@ addPart('honors', 30, (host, { game, menu }) => {
   game.recorder?.update(); // the match may have ended in this very frame
   const r = lastReward();
   if (!r || r.id !== game.recorder?.id || !(r.pay.time || r.pay.win)) return;
+  host.classList.add('end-way');
   host.innerHTML = `<div class="end-level"><div><b></b><small data-tip="${r.pay.time} for playing${r.pay.win ? `, ${r.pay.win} for winning` : ''}">+${r.pay.time + r.pay.win} points</small><i class="level-bar"><i></i></i></div></div>`;
   const [name, bar] = [host.querySelector('b')!, host.querySelector<HTMLElement>('.level-bar i')!];
   const { el: button, stop } = crateButton(game, menu, 'slab words');
@@ -114,6 +115,7 @@ addPart('honors', 20, (host, { game }) => {
     buttons[i].prepend(pictureEl(item.id, 48));
   });
   draw();
+  host.classList.add('end-pick');
   host.append(...buttons);
   return onCollectionChange(draw);
 });

@@ -44,7 +44,7 @@ addPart('home', 20, (host, { menu }) => {
 });
 
 const METALS: Metal[] = ['bronze', 'steel', 'gold'];
-const SHOWN = 3; // milestones on the end screen, the best ones first
+const SHOWN = 3; // milestones on the end screen, the best one first and with its name
 
 /** How the armies grew, as the way to everything else about this match. */
 addPart('end', 10, (host, { game, menu }) => {
@@ -63,8 +63,10 @@ addPart('honors', 10, (host, { game, menu }) => {
   game.recorder?.update();
   const best = milestonesOf(game.recorder?.id ?? '').reverse().sort((a, b) => METALS.indexOf(b.metal) - METALS.indexOf(a.metal));
   const more = best.length - SHOWN;
-  host.innerHTML = best.slice(0, SHOWN).map((x) => `<button class="end-honor" data-tip="${x.goal}">${medal(x, 48)}<b>${inTwo(x.name).join('<br>')}</b></button>`).join('')
-    + (more > 0 ? `<button class="end-honor more" data-tip="See all of them">${more} more</button>` : '');
+  host.classList.add('end-medals');
+  host.innerHTML = best.slice(0, SHOWN).map((x, i) => (i ? `<button class="end-honor" aria-label="${x.name}" data-tip="${x.name}. ${x.goal}">${medal(x, 40)}</button>`
+    : `<button class="end-honor" data-tip="${x.goal}">${medal(x, 48)}<b>${inTwo(x.name).join('<br>')}</b></button>`)).join('')
+    + (more > 0 ? `<button class="end-honor more" data-tip="${more} more. See all of them">+${more}</button>` : '');
   host.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
     game.audio?.click();
     menu.open('profile', 'milestones');

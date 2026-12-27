@@ -13,7 +13,8 @@
 @keyframes endBar { from { transform: translateY(var(--from)); } }
 
 #overlay .word { --late: 0.3s; top: 13cqh; transition: translate 0.45s var(--ease), scale 0.45s var(--ease); }
-#overlay .word-why { top: calc(13cqh + var(--word) + 14px); transition: translate 0.45s var(--ease); animation: fadeIn 0.5s 0.5s backwards; }
+/* those who won often stand right behind the sentence, so it has a soft shade of its own, like an answer in the match */
+#overlay .word-why { top: calc(13cqh + var(--word) + 8px); width: fit-content; margin: 0 auto; padding: 6px 56px; background: radial-gradient(closest-side, rgba(6, 8, 11, 0.62) 45%, transparent); transition: translate 0.45s var(--ease); animation: fadeIn 0.5s 0.5s backwards; }
 #overlay.lost .word::before { background: linear-gradient(90deg, transparent, var(--line-strong)); }
 #overlay.lost .word::after { background: linear-gradient(270deg, transparent, var(--line-strong)); }
 /* it makes room for the results */
@@ -22,14 +23,14 @@
 
 /* the results, on the lower edge of the screen. The steel around their parts is drawn by ui/steel.ts */
 .end-card {
-  --tall: 224px; --raise: 72px; --span: min(1120px, 100cqw - 8px); --pad: 24px;
+  --tall: 224px; --raise: 72px; --span: min(1120px, 100cqw - 8px); --pad: 24px; --side: 18px;
   position: absolute; z-index: 1; bottom: 0; left: round(calc((100cqw - var(--span)) / 2), var(--dot)); width: var(--span); box-sizing: border-box; padding: 0 var(--pad);
   display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 8fr) minmax(0, 7fr); gap: var(--rim); align-items: end;
   animation: endIn 0.4s var(--ease);
 }
 @keyframes endIn { from { opacity: 0; translate: 0 60px; } }
 .end-card > section { height: var(--tall); font: 600 16px/20px var(--font); color: #c6cfda; }
-.end-card > section:not(.end-middle) { --f1: #1f2429; --f2: #1c2125; --f3: #191d21; --hi: rgba(255, 255, 255, 0.05); --lo: rgba(255, 255, 255, 0.05); padding: 14px 18px 12px; }
+.end-card > section:not(.end-middle) { --f1: #1f2429; --f2: #1c2125; --f3: #191d21; --hi: rgba(255, 255, 255, 0.05); --lo: rgba(255, 255, 255, 0.05); padding: 14px var(--side) 12px; }
 
 /* the player in front, over the whole width because their picture ends at the elbows, and the partner behind their shoulder, in the light of a studio */
 .end-card > .end-middle { height: calc(var(--tall) + var(--raise)); }
@@ -94,15 +95,21 @@
 .end-teams.single tr > td { vertical-align: middle; }
 .end-teams.single tr > .end-name > i { top: 6px; }
 
-/* what the match has earned, in a row of its own: medals, a new picture, and the way to the next level with the crates that wait */
-.end-card > .end-below { --f1: #1f2429; --f2: #1c2125; --f3: #191d21; --hi: rgba(255, 255, 255, 0.05); --lo: rgba(255, 255, 255, 0.05); grid-column: 1 / -1; height: 72px; padding: 0 18px; }
+/*
+ * What the match has earned, in a row of its own and in line with the three parts above it: medals on the left, the way to the
+ * next level in the middle, and on the right what there is to pick up, a new picture and the crates that wait.
+ */
+.end-card > .end-below, .end-honors, .end-way, .tut-parts > div, .end-level { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; }
+.end-card > section.end-below { height: 72px; padding: 0; }
 .end-card > .end-below:not(:has(.end-honor, .end-level)) { display: none; }
-.end-honors { height: 100%; display: flex; align-items: center; justify-content: center; gap: 24px; }
-.end-honors > div { flex: none; display: flex; align-items: center; gap: 18px; }
-.end-honors > div:empty { display: none; }
-.end-honors > div:has(.end-level) { flex: 0 1 480px; min-width: 0; }
-.end-honor { display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; color: #c6cfda; font: 600 16px/18px var(--font); text-align: left; }
+.end-honors > * { grid-row: 1; }
+.end-medals, .end-pick { display: flex; align-items: center; gap: 8px; padding-left: var(--side); }
+.end-honors > .end-way { grid-column: 2 / -1; }
+.end-pick { grid-column: 3; justify-self: start; z-index: 1; } /* the way to the next level reaches below it */
+.end-honor { flex: none; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; color: #c6cfda; font: 600 16px/18px var(--font); text-align: left; }
 .end-honor > b { font-weight: 600; white-space: nowrap; }
+/* the best one has its name beside it, the others show theirs to the mouse */
+.end-medals > :first-child { margin-right: 6px; }
 /* what a click does */
 .end-honor > b > small { display: block; font: inherit; color: var(--you-ink); }
 .end-honor:hover > b > small { color: #fff; }
@@ -117,13 +124,14 @@
 .end-honor.more { color: var(--muted); }
 @keyframes honorIn { from { scale: 1.7; } }
 .end-picture[aria-pressed='true'] { --edge: var(--you); }
-.end-level { flex: 1; display: flex; align-items: center; gap: 20px; font: 600 16px/1 var(--font); }
-.end-level > div { flex: 1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 9px 12px; }
+.end-level { font: 600 16px/1 var(--font); }
+.end-level > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 9px 12px; padding: 0 var(--side); }
 .end-level b { color: #fff; }
+.end-level > b { justify-self: center; }
 .end-level small { font: inherit; color: var(--muted); }
 .end-level > div > i { width: 100%; height: 5px; border-radius: 0; background: #0b0d10; }
 .end-level > div > i > i { border-radius: 0; }
-.end-level button.slab { flex: none; height: 40px; padding: 0 16px 0 12px; animation: fadeIn 0.4s; }
+.end-level button.slab { grid-column: 2; justify-self: end; height: 40px; margin-right: var(--side); padding: 0 16px 0 12px; animation: fadeIn 0.4s; }
 .end-level button[hidden], .end-level b:has(+ [hidden]) { display: none; }
 .end-level button .icon { width: 20px; height: 20px; color: var(--you-ink); }
 
@@ -143,9 +151,9 @@
 
 /* a narrow window has no room for what the list already says, and a low one shows less of the soldiers */
 @container hud (max-width: 1100px) {
-  .end-card { --pad: 12px; }
-  .end-card > section:not(.end-middle) { padding: 14px 12px 12px; }
-  .lesson > span:first-child, .end-level small { display: none; }
+  .end-card { --pad: 12px; --side: 12px; }
+  .lesson > span:first-child, .end-level small, .end-level button .icon { display: none; }
+  .end-level button.slab { padding: 0 12px; }
 }
 @container hud (max-height: 660px) {
   .end-card { --raise: 44px; }

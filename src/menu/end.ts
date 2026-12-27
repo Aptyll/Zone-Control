@@ -1,10 +1,11 @@
 import './end.css';
-import { SIM_HZ, UT, type Difficulty, type UnitType } from '../config';
+import { SIM_HZ, TILE, UT, type Difficulty, type UnitType } from '../config';
 import { onCollectionChange, playerFace } from '../collection';
 import { livingSoldier } from '../collection/look';
 import type { Game } from '../game';
 import { mainSoldier } from '../profile/stats';
 import { TEAM, TEAM_INK } from '../render/palette';
+import type { Unit } from '../sim/entities';
 import { withKeys } from '../settings/keys';
 import { screenShake } from '../settings/list';
 import { matchLesson } from '../ui/coach';
@@ -29,8 +30,12 @@ const SECONDS = {
   /** The numbers count up. */
   count: 0.8,
 };
-/** The camera goes there in about this many seconds, closer than a match starts, and further than this share of the window it jumps. */
-const CAMERA = { glide: 0.3, near: 1.2, jump: 1.2 };
+/**
+ * The camera goes there in about this many seconds, closer than a match starts, and further than this share of the window it
+ * jumps. It leaves the wreck in the middle for the soldiers around it, `crowd` tiles far, by half the way to them and at most
+ * by these shares of the window: so those who did it are in the picture.
+ */
+const CAMERA = { glide: 0.3, near: 1.2, jump: 1.2, crowd: 1.1, aside: { x: 0.18, y: 0.08 } };
 
 /** The players' pictures in the list, and the soldiers in the middle, in HUD pixels. The style sheet can show them smaller. */
 const FACE = 32;
@@ -92,7 +97,8 @@ export class EndScreen {
   told = false;
   private winner = -1;
   private falls: Fall[] = [];
-  private place: Fall | null = null;
+  /** What the camera looks at. */
+  private place: { x: number; y: number } | null = null;
   /** Until when clicks do nothing, in seconds. */
   private settled = 0;
   /** The numbers have arrived where they belong. */
@@ -157,7 +163,7 @@ export class EndScreen {
     this.card = () => this.match();
     if (this.phase === 'finale') return; // the match was decided meanwhile, the results will say so
     const team = w.players[me].team;
-    this.place = (asked ? undefined : [...this.falls].reverse().find((f) => winner >= 0 || f.team === team)) ?? null;
+    this.place = this.scene(asked ? undefined : [...this.falls].reverse().find((f) => winner >= 0 || f.team === team));
     if (first && this.place) this.finale(won, this.why(won, false));
     else this.results(asked ? 0 : SECONDS.settle);
   }
@@ -167,7 +173,7 @@ export class EndScreen {
     this.game.audio?.victory();
     this.told = true;
     this.card = () => card;
-    this.place = this.falls.at(-1) ?? null;
+    this.place = this.scene(this.falls.at(-1));
     if (this.place) this.finale(true, card.why);
     else this.results(SECONDS.settle);
   }
@@ -221,13 +227,31 @@ export class EndScreen {
     this.open('finale', won, won ? WORD.won : WORD.lost, why);
   }
 
-  /** The place stays in the middle, a little closer than usual. */
+  /** The last bunker and those who destroyed it. */
+  private scene(wreck: Fall | undefined): { x: number; y: number } | null {
+    if (!wreck) return null;
+    const { cam, world: w } = this.game;
+    const { x, y, team } = wreck;
+    const crowd = w.units.filter((u) => u.alive && u.type !== UT.Builder && w.players[u.owner].team !== team && Math.hypot(u.x - x, u.y - y) < CAMERA.crowd * TILE);
+    const toward = (at: number, of: (u: Unit) => number, room: number) => {
+      const way = crowd.reduce((sum, u) => sum + of(u) - at, 0) / Math.max(1, crowd.length) / 2;
+      return at + Math.max(-room, Math.min(room, way));
+    };
+    return { x: toward(x, (u) => u.x, (CAMERA.aside.x * cam.w) / this.zoom), y: toward(y, (u) => u.y, (CAMERA.aside.y * cam.h) / this.zoom / cam.ky) };
+  }
+
+  /** A little closer than usual. */
+  private get zoom(): number {
+    const { cam } = this.game;
+    return Math.max(cam.zoom, Math.min(cam.maxZoom, cam.startZoom * CAMERA.near));
+  }
+
+  /** The place stays in the middle. */
   private look(dt: number): void {
     if (!this.place) return;
     const { cam } = this.game;
     const share = screenShake.value ? 1 - Math.exp(-dt / CAMERA.glide) : 1;
-    const zoom = Math.max(cam.zoom, Math.min(cam.maxZoom, cam.startZoom * CAMERA.near));
-    cam.zoom += (zoom - cam.zoom) * share;
+    cam.zoom += (this.zoom - cam.zoom) * share;
     cam.approach(this.place.x, this.place.y, share);
   }
 
