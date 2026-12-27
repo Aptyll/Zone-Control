@@ -9,7 +9,7 @@ import { allMatches } from './profile/matches';
 import { DANGER, TEAM, TEAM_LIGHT, setPalette } from './render/palette';
 import { quality } from './render/quality';
 import { createView, type WorldView } from './render/view';
-import { Input } from './input/input';
+import { Input, aimsAt } from './input/input';
 import { Order, SHARED_ORDERS, type SignalKind, type Structure, type Unit } from './sim/entities';
 import { OwnGroups, places } from './input/groups';
 import { route } from './input/route';
@@ -1446,6 +1446,7 @@ export class Game {
       orders: this.effects.markers,
       signals: this.signals.list,
       // somebody with only the Builder in hand looks for a place before they press a key
+      aimed: aimsAt(this.input.mode),
       choosing: (this.input.mode.kind === 'build' && this.input.mode.struct === ST.Bunker) || (this.selectionHasBuilder() && !this.selectionHasArmy()),
     };
     this.minimap.draw(w, this.cam, view, r.time);

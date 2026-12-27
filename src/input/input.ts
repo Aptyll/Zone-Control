@@ -25,6 +25,12 @@ export type Mode =
   /** Points the partner at a spot. `auto` goes by what is there. */
   | { kind: 'signal'; signal: SignalKind | 'auto' };
 
+/** Whose bunkers an order is for that waits for its target. */
+export function aimsAt(m: Mode): 'foes' | 'friends' | null {
+  const kind = m.kind === 'signal' ? m.signal : m.kind;
+  return kind === 'attack' ? 'foes' : kind === 'defend' ? 'friends' : null;
+}
+
 /** Who has to stay selected while an order waits. The order ends with them. */
 const NEEDS: Record<Mode['kind'], (g: Game) => boolean> = {
   normal: () => true,

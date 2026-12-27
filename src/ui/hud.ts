@@ -550,7 +550,7 @@ export class Hud {
     const say = (id: IconName, name: string, text: string): Prompt => ({ id, face: sign(id, color), name, text });
     switch (m.kind) {
       case 'move': return say('move', 'Move', 'click a spot. Or just right-click it.');
-      case 'attack': return say('attack', 'Attack', 'click the ground or the minimap.');
+      case 'attack': return say('attack', 'Attack', 'click the ground or a bunker on the minimap.');
       case 'patrol': return say('patrol', 'Patrol', 'click a spot. They walk there and back.');
       case 'rally': return say('rally', 'Rally', 'click where new soldiers should go.');
       case 'load': return say('load', 'Load', 'click a soldier to send it inside.');

@@ -139,6 +139,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-27: While an attack waits for its click, the enemies' bunkers stand out on the minimap and everything else gets darker, because a beginner (played by Claude) did not know where to attack. The same for the two signals to the partner.
 - 2026-12-27: In the opening of a match every team stands together, one soldier in front and the other a step behind, larger than before, and everybody looks at the arena.
 - 2026-12-27: The big words of a match (the goal in the opening, Victory, Defeat) have an alphabet of our own instead of Orbitron: every corner is cut at 45 degrees like everything else in the game, in brushed steel, larger than before. After a defeat the letters are battered.
 - 2026-12-27: The first tips of a new player ("Press 1 to select them all") no longer turn pale after eight seconds while they wait to be followed. The steel around the console follows its parts also when the browser starts their movement late.
