@@ -6,7 +6,7 @@ import { TEAM_HUD } from '../render/palette';
 import { Order, type SimEvent, type Structure } from '../sim/entities';
 import type { World } from '../sim/world';
 import { FightWatch, affords, type Culprit, type Goal, type Loss, type Need } from './coach';
-import { number } from './format';
+import { lettersIn, number } from './format';
 import type { IconName } from './icons';
 import { markRead, timesRead } from './learned';
 import type { PictureName } from './portraits';
@@ -363,7 +363,7 @@ export interface ShownTip {
 }
 
 /** How long somebody in a match takes to read this. A key is one letter. */
-const readingTime = (text: string): number => TIPS.noticed + text.replace(/<[^>]+>/g, '').replace(/\{[^}]+\}/g, 'K').length / TIPS.letters;
+const readingTime = (text: string): number => TIPS.noticed + lettersIn(text) / TIPS.letters;
 
 /** Which of a tip's keys is the one to press now: the first after the last that has done its work. -1 when only the mouse is left. */
 export function nextKey(keys: readonly string[], isDone: (key: string) => boolean): number {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DT, NUKE, SIM_HZ, ST, TUTORIAL, UT } from '../src/config';
+import { DT, NUKE, SIM_HZ, ST, TIPS, TUTORIAL, UT } from '../src/config';
 import { Camera } from '../src/render/camera';
 import { World } from '../src/sim/world';
 import { signalHeight } from '../src/team/draw';
@@ -7,6 +7,7 @@ import { TutorialDirector, type TutorialHost } from '../src/tutorial/director';
 import { SAFE } from '../src/tutorial/draw';
 import { frame } from '../src/tutorial/frame';
 import { ENEMY, PARTNER, centroid, setupTutorialWorld, type TutorialWorld } from '../src/tutorial/setup';
+import { lettersIn } from '../src/ui/format';
 
 /** A stand-in for the game UI: tests flip these flags the way key presses would. */
 class FakeHost implements TutorialHost {
@@ -151,8 +152,8 @@ describe('tutorial step triggers', () => {
     expect(army(w, ENEMY).every((id) => w.fog.isVisible(0, w.units[id].x, w.units[id].y))).toBe(true);
     const before = gap();
     d.onAction('attack');
-    run(r, TUTORIAL.successPause + 1);
-    expect(d.step?.id).toBe('fight');
+    waitFor(r, 'fight');
+    run(r, 1);
     expect(gap()).toBeLessThan(before - 3);
   });
 
@@ -369,6 +370,41 @@ describe('tutorial safety', () => {
     waitFor(r, 'move');
     r.d.onAction('emptyClick');
     expect(r.d.nudge()).toContain('{RMB}');
+  });
+
+  it('a lesson that is done stays as long as it takes to read, and whoever has read it goes on at once', () => {
+    const r = rig();
+    while (r.d.step?.id !== 'nuke') r.d.skip();
+    run(r, 0.2);
+    r.w.detonate(0, r.d.mem.nukeAt!.x, r.d.mem.nukeAt!.y);
+    run(r, 0.1);
+    expect(r.d.phase).toBe('success');
+    run(r, lettersIn(r.d.successText) / TIPS.letters - 0.5); // the camera stays, so nobody misses the blast
+    expect(r.d.step?.id).toBe('nuke');
+    run(r, 1);
+    expect(r.d.step?.id).toBe('call');
+    const quick = rig();
+    quick.d.onAction('button');
+    run(quick, 0.1);
+    expect(quick.d.phase).toBe('success');
+    quick.d.skip();
+    expect(quick.d.step?.id).toBe('select');
+    expect(quick.d.log.map((l) => [l.id, l.skipped])).toEqual([['goal', false]]);
+  });
+
+  it('the fight does not wait until a text is read, and every kill in it counts', () => {
+    const r = rig();
+    while (r.d.step?.id !== 'attack') r.d.skip();
+    run(r, 0.2);
+    r.d.onAction('attack');
+    run(r, 0.1);
+    const [first, ...others] = army(r.w, ENEMY);
+    r.w.killUnit(r.w.units[first], 0); // before its lesson has begun
+    run(r, TUTORIAL.successPause);
+    expect([r.d.step?.id, r.d.phase]).toEqual(['fight', 'active']);
+    for (const id of others) r.w.killUnit(r.w.units[id], 0);
+    run(r, 0.1);
+    expect(r.d.successText).toContain(`+${r.w.players[0].stats.mineralsEarned} minerals`);
   });
 
   it('there is no nuke before its lesson', () => {

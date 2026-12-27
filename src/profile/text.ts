@@ -59,7 +59,7 @@ export function momentText(d: Pick<MatchDetails, 'me' | 'moments'>, moment: Matc
   const who = names[moment.player];
   const me = moment.player === d.me;
   const whose = me ? 'your' : `${who}'s`;
-  if (moment.t === 'nuke') return moment.kills ? `${who} nuked ${count(moment.kills, 'soldier')}` : `${me ? 'Your' : whose} nuke hit nobody`;
+  if (moment.t === 'nuke') return moment.kills ? `${who} nuked ${count(moment.kills, 'soldier')}` : `${me ? 'Your' : whose} nuke killed nobody`;
   const by = moment.by >= 0 ? names[moment.by] : null;
   if (moment.t === 'out') return by ? `${by} knocked ${me ? 'you' : who} out` : `${who} ${me ? 'were' : 'was'} knocked out`;
   if (d.moments.some((o) => o.t === 'out' && o.player === moment.player && Math.abs(o.at - moment.at) < 0.2)) return null;

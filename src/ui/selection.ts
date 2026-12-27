@@ -463,7 +463,7 @@ export class SelectionPanel {
         stat('armor', 'armor', ARMOR),
         gun && stat('damage', 'damage', 'Damage of one shot. It shoots very fast') + stat('range', 'range', RANGE),
         stat('repair', 'repair', 'Health it gets back every second, from upgrades'),
-        stat('prize', 'reward', 'Minerals you get for destroying it', '<i class="gem"></i>'),
+        stat('prize', 'reward', 'Minerals for whoever lands the last hit', '<i class="gem"></i>'),
         bunker && stat('inside', 'inside', 'Soldiers inside shoot out and cannot be hit. Select some and right-click the bunker', '<span class="sel-seats"></span>'),
       ];
       const { line, why = '' } = purpose(s);

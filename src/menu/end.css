@@ -46,7 +46,7 @@
 
 /* the match in four numbers, and how the armies grew */
 .end-left { display: flex; flex-direction: column; gap: 14px; }
-.end-own { display: grid; grid-template-columns: repeat(4, 1fr); font: 600 var(--small)/16px var(--font); color: var(--muted); }
+.end-own { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; font: 600 var(--small)/16px var(--font); color: var(--muted); }
 .end-own b { display: block; font: 700 24px/26px var(--font); font-variant-numeric: tabular-nums; color: #fff; }
 .lesson { margin: 0; font: 500 16px/20px var(--font); color: #c6cfda; text-wrap: pretty; }
 .lesson + .lesson { margin-top: 10px; }
@@ -68,7 +68,8 @@
 /* everybody, in the order they finished */
 .end-list { width: 100%; border-collapse: collapse; font: 600 16px/20px var(--font); font-variant-numeric: tabular-nums; }
 .end-list caption { padding: 0 0 5px 2px; text-align: left; font: 600 var(--small)/16px var(--font); color: var(--muted); }
-.end-list caption b { float: right; color: #c6cfda; }
+.end-list caption b { margin-left: 12px; color: #c6cfda; }
+.end-list caption i { float: right; font-style: normal; }
 .end-list tbody { border-top: 1px solid #2c333a; }
 .end-list td { padding: 0; height: var(--row, 21px); white-space: nowrap; }
 .end-list td:last-child { text-align: right; color: #dbe2ea; }

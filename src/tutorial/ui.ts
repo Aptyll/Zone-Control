@@ -21,7 +21,7 @@ export function renderTokens(text: string, lit = false): string {
 const RECAP: Array<[string, IconName, string]> = [
   ['{1}', UNIT_ICONS[UT.Trooper], 'Army'],
   ['{A} {LMB}', 'attack', 'Attack'],
-  ['{2} {RMB}', 'rally', 'Meeting point'],
+  ['{2} {RMB}', 'rally', 'Rally point'],
   ['{3} {Z}', 'bunker', 'New bunker'],
   ['{4} {W}', 'upgrade', 'Upgrades'],
   ['{3} {N}', 'nuke', 'Nuke'],
@@ -77,6 +77,7 @@ export class TutorialUi {
   private strip: HTMLElement;
   private tasks: HTMLElement;
   private ok: HTMLElement;
+  private skip: HTMLElement;
   private line: HTMLElement;
   private shown: Record<string, string> = {};
   private glowing: Element[] = [];
@@ -101,10 +102,10 @@ export class TutorialUi {
     host.append(this.root);
     document.body.classList.add('tut-active');
     const find = (name: string) => this.root.querySelector<HTMLElement>(`.${name}`)!;
-    [this.card, this.face, this.text, this.strip, this.tasks, this.ok, this.line] = ['tut-card', 'tut-face', 'tut-text', 'tut-strip', 'tut-tasks', 'tut-ok', 'tut-line'].map(find);
+    [this.card, this.face, this.text, this.strip, this.tasks, this.ok, this.skip, this.line] = ['tut-card', 'tut-face', 'tut-text', 'tut-strip', 'tut-tasks', 'tut-ok', 'tut-skip', 'tut-line'].map(find);
     this.ok.addEventListener('click', () => this.cb.onButton());
-    find('tut-skip').addEventListener('click', (e) => {
-      (e.currentTarget as HTMLElement).blur();
+    this.skip.addEventListener('click', () => {
+      this.skip.blur();
       this.cb.onSkip();
     });
     find('tut-exit').addEventListener('click', () => this.cb.onExit());
@@ -138,6 +139,7 @@ export class TutorialUi {
       this.ok.textContent = button;
       this.ok.classList.toggle('hidden', !button);
     });
+    this.fill(this.skip, active ? 'Skip step' : 'Next', (says) => { this.skip.textContent = says; });
     this.strip.classList.toggle('hidden', !step?.strip);
     const at = d.index + (active ? 0 : 1);
     this.fill(this.line, String(at), () => {

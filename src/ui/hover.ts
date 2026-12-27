@@ -50,7 +50,7 @@ export function describeAt(g: Game, x: number, y: number): Card | null {
   if (c) return { id: 'crystal', html: `${cardHead(CRYSTALS[c.kind].name, '', `<i class="gem"></i>+${CRYSTALS[c.kind].value}`)}Walk a soldier over it to pick it up.`, of: around(c.x, c.y, 1) };
   const mid = MAP.size / 2;
   if (Math.hypot(x - mid, y - mid) < 3) {
-    return { id: 'watchtower', html: `${cardHead('Watchtower')}Stand soldiers within ${Math.round(WATCHTOWER.captureRadius)} steps, without enemies near, and you see the whole center.`, of: around(mid, mid, 3) };
+    return { id: 'watchtower', html: `${cardHead('Watchtower')}Whoever has a soldier within ${Math.round(WATCHTOWER.captureRadius)} steps of it sees the whole center.`, of: around(mid, mid, 3) };
   }
   if (bayAt(x, y) >= 0) return { id: 'bay', html: `${cardHead('Corner bay')}Nobody can walk or build here. Upgrades are on key ${kbd('upgrades')}.` };
   const tx = (Math.floor(x / TILE) + 0.5) * TILE;

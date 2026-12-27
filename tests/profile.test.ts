@@ -114,7 +114,7 @@ describe('match details', () => {
     expect(text({ t: 'bunker', at: 10, player: 1, by: 2 })).toBe('Crimson destroyed your bunker');
     expect(text({ t: 'bunker', at: 10, player: 3, by: -1 })).toBe('Rose lost a bunker');
     expect(text({ t: 'nuke', at: 10, player: 2, kills: 1 })).toBe('Crimson nuked 1 soldier');
-    expect(text({ t: 'nuke', at: 10, player: 1, kills: 0 })).toBe('Your nuke hit nobody');
+    expect(text({ t: 'nuke', at: 10, player: 1, kills: 0 })).toBe('Your nuke killed nobody'); // it may have hit a bunker
     expect(text({ t: 'out', at: 10, player: 1, by: -1 })).toBe('You were knocked out');
   });
 });

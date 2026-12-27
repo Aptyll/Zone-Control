@@ -22,6 +22,9 @@ export function headline(text: string): [main: string, rest: string] {
   return [text.slice(0, end), text.slice(end + 1)];
 }
 
+/** How many letters somebody has to read, for how long it stays. A key is one, and tags are none. */
+export const lettersIn = (text: string): number => text.replace(/<[^>]+>/g, '').replace(/\{[^}]+\}/g, 'K').length;
+
 /** A player in a message. It is a mark and not the name itself, so that `withNames` can color it, and a name may have any letters in it. */
 export const named = (id: number): string => `@${id}`;
 

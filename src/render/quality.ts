@@ -7,6 +7,8 @@ export type QualityLevel = (typeof QUALITY)[number];
 
 const LOWEST = QUALITY.length - 1;
 const NAMED = { high: 0, medium: 2, low: LOWEST } as const;
+/** The levels as the player reads them. */
+const CALLED = ['High', 'a bit below High', 'Medium', 'a bit below Medium', 'Low'];
 /** After this many days, automatic tries one step better, because a slow visit may have had other reasons. */
 const RETRY_DAYS = 7;
 const SAVED = 'graphicsAuto';
@@ -37,12 +39,9 @@ function found(): Found | null {
  * Automatic, which starts at High and steps down only while a match runs slowly. What each level changes is in `QUALITY`.
  */
 class Quality {
-  /** Called the first time automatic lowers the picture in a visit. */
-  onLowered: (() => void) | null = null;
   /** The level for this page only, from ?quality= or the performance test. */
   private forced: number | null = null;
   private governor: Governor;
-  private told = false;
 
   constructor() {
     const asked = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('quality');
@@ -70,6 +69,11 @@ class Quality {
     return `${this.look.name}${auto ? ', automatic' : ''}`;
   }
 
+  /** Where automatic has stepped down to, in words, or null while it shows the full picture. Nobody is told during a match: it stands in the settings. */
+  get lowered(): string | null {
+    return graphicsQuality.value === 'auto' && this.governor.level ? CALLED[this.governor.level] : null;
+  }
+
   /** Keeps one level during the performance test, so that results compare. Returns a function that lets go. */
   hold(): () => void {
     const before = this.forced;
@@ -88,10 +92,6 @@ class Quality {
     this.governor.add(gap);
     if (this.governor.level === level && this.governor.futile === futile) return;
     saveValue(SAVED, { level: this.governor.level, futile: this.governor.futile, day: today() } satisfies Found);
-    if (this.governor.level > level && !this.told) {
-      this.told = true;
-      this.onLowered?.();
-    }
   }
 }
 
