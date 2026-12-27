@@ -139,6 +139,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-27: The end of a match: two partners who both made mostly Troopers no longer stand there as twins, the partner is the kind of soldier that comes next for them.
 - 2026-12-27: The smallest words of the match HUD ("armor", "Weak vs", the names on the tabs, the results) are a pixel larger and a step lighter. A fresh critic called them too small, on a laptop most of all. Decided by Claude.
 - 2026-12-27: The minimap shows which soldiers every free tile would make as soon as the Builder alone is selected, and no longer only after the key of a bunker was pressed. A fresh critic had asked the map that question, and a test player had found the rule late. Decided by Claude under "Focus on improving the new user experience".
 - 2026-12-27: A partner's signals are easier to read. *Defend here* is a castle's wall (the helmet behind a wall was read as a padlock), the arrow of *On my way* points where the pin points instead of always to the right, and a signal at the edge of the screen is the same upright badge as everywhere with a small arrow beside it, no longer a bent one. The tutorial's pointer looks the same way. From a fresh critic's list. Decided by Claude.

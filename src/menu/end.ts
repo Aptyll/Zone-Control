@@ -274,13 +274,18 @@ export class EndScreen {
     this.steel = new Steel(this.el.querySelector<HTMLElement>('.end-card')!, 'middle', '.slab', 90);
   }
 
-  /** The player and their partners, each as the kind of soldier that did the most for them. They look like those who are left, and like what it took. */
+  /**
+   * The player and their partners, each as the kind of soldier that did the most for them. They look like those who are left, and
+   * like what it took. Two of a kind are one picture twice, so the partner is then the kind that comes next.
+   */
   private heroes(): EndCard['heroes'] {
     const { world: w, human: me, hud } = this.game;
+    let taken = -1;
     return [w.players[me], ...w.partners(me)].slice(0, 2).map((p) => {
       const left = w.units.filter((u) => u.alive && u.owner === p.id && u.type !== UT.Builder).map((u) => u.hp / w.maxHp(u.owner, u.type, u.elite));
       const health = left.reduce((sum, h) => sum + h, 0) / Math.max(1, left.length);
-      const type = mainSoldier(p.stats.made) ?? UT.Trooper;
+      const type = mainSoldier(p.stats.made.map((n, kind) => (kind === taken ? 0 : n))) ?? mainSoldier(p.stats.made) ?? UT.Trooper;
+      taken = type;
       return [p.id, type, health, Math.max(SCRATCHED, hud!.wear.of(p.id, type))];
     });
   }
