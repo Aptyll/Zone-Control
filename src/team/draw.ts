@@ -60,13 +60,13 @@ export const overBunker = (half: number, zoom: number): number => over(half * S.
 export const signalHeight = (half: number, zoom: number): number => (overBunker(half, zoom) + ABOVE) * uiScale();
 
 /**
- * Signs on a 24 x 24 grid, drawn as lines unless `solid`. Attack is the rifle of the player's own orders (ui/icons.ts) in one color,
- * and defend the wall they hold a place with, but a castle's: with a helmet behind it, it was a padlock at this size. Never the
- * crosshair or a shield: those are the Snipers and the Brutes, on every tile and bunker.
+ * Signs on a 24 x 24 grid, drawn as lines unless `solid`. Attack is a rifle like that of the player's own orders (ui/icons.ts), with a
+ * longer barrel and fewer parts: here it is ten pixels high. Defend is the wall they hold a place with, but a castle's: with a helmet
+ * behind it, it was a padlock at this size. Never the crosshair or a shield: those are the Snipers and the Brutes, on every tile and bunker.
  */
 export const SIGNAL_ICONS: Record<SignalKind, { d: string; solid?: boolean }> = {
   look: { d: 'M12 4v9M12 19v.1' },
-  attack: { d: 'M1.24 18.37L5.27 13.45 4.53 12.51 6.1 11.28 4.5 9.23 9.7 5.16 11.31 7.21 12.25 6.47 12.74 7.1 18.73 2.43 20.33 4.47 14.34 9.15 15.58 10.73 14.63 11.47 17.3 17 14.15 19.46 11.48 13.93 7.85 16.76 7.98 16.92 8.25 20.52 4.94 23.1z', solid: true },
+  attack: { d: 'M-0.5 16.9L4.1 13.3 3.7 12.7 10.2 7.6 11 8.6 20.1 1.5 21.9 3.8 12.8 10.9 13.5 11.8 12.7 12.4 17.1 16.2 13.9 18.7 9.6 14.8 6.9 16.9 4.3 23.1z', solid: true },
   defend: { d: 'M2 3.6H7V8.4H9.5V3.6H14.5V8.4H17V3.6H22V12.4H2zM2 13.9H11.25V20.4H2zM12.75 13.9H22V20.4H12.75z', solid: true },
   going: { d: 'M3.5 12h15M12.5 5.5L19 12l-6.5 6.5' },
   retreat: { d: 'M18.5 19v-6.5a5.5 5.5 0 0 0-11 0V18M3.5 14l4 4.5 4-4.5' },

@@ -397,15 +397,24 @@ describe('signals on screen', () => {
     expect(m.say(1, 'busy', 0)).toBe('I have to defend first'); // nothing left to put it on: a notice says it
   });
 
-  it('tell what somebody just answered, for the line about them, until its words are gone', () => {
+  it('tell whether somebody says something, so that the line about them does not say it twice', () => {
     const m = new SignalMarks();
-    m.add(at(0, 'retreat', 50, 50), 0);
-    expect(m.said(1)).toBeNull();
+    m.add(at(0, 'attack', 50, 50), 0);
+    expect([m.speaks(0), m.speaks(1)]).toEqual([true, false]);
     m.say(1, 'gathering', 0);
-    expect([m.said(1), m.said(0)]).toEqual(['I need more soldiers first', null]);
-    m.update(m.list[0].words);
-    expect(m.said(1)).toBeNull();
-    expect(m.list.length).toBe(1); // the badge stands a little longer
+    expect([m.speaks(1), m.speaks(1, 'defend')]).toEqual([true, false]);
+    m.add(at(1, 'defend', 150, 50), 0);
+    expect(m.speaks(1, 'defend')).toBe(true);
+    m.update(20);
+    expect([m.speaks(0), m.speaks(1)]).toEqual([false, false]);
+  });
+
+  it('go together with their words where the sign alone says too little', () => {
+    const m = new SignalMarks();
+    m.add(at(1, 'retreat', 50, 50), 0);
+    expect(m.list[0].words).toBe(m.list[0].until);
+    m.add(at(1, 'defend', 150, 50), 0);
+    expect(m.list[1].words).toBeLessThan(m.list[1].until);
   });
 
   it('say it in words until those were read, and again when somebody answers', () => {

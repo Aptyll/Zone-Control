@@ -100,7 +100,8 @@ export class SignalMarks {
     }
     const old = (m: SignalMark) => m.from === s.from && (close(m, T.replace) || (PLANS.includes(s.kind) && PLANS.includes(m.kind)));
     this.list = this.list.filter((m) => !old(m));
-    this.list.push({ from: s.from, kind: s.kind, x: s.x, y: s.y, on, age: 0, words: T.words, until: s.from === me ? T.own : T.partner, reply: null, edge: null });
+    const brief = s.kind === 'retreat'; // a fresh critic could not read its sign alone, so it goes together with its words
+    this.list.push({ from: s.from, kind: s.kind, x: s.x, y: s.y, on, age: 0, words: brief ? T.own : T.words, until: s.from === me || brief ? T.own : T.partner, reply: null, edge: null });
     if (this.list.length > T.most) this.list.shift();
   }
 
@@ -112,9 +113,9 @@ export class SignalMarks {
     return null;
   }
 
-  /** What this player just answered, as long as the words stand on the board. */
-  said(from: number): string | null {
-    return this.newest((m) => m.reply?.from === from && m.age < m.words)?.reply?.text ?? null;
+  /** Something this player says stands on the board: an answer or a signal, of this kind if it is given. */
+  speaks(from: number, kind?: SignalKind): boolean {
+    return this.list.some((m) => (kind ? m.from === from && m.kind === kind : m.from === from || m.reply?.from === from));
   }
 
   /** The signal whose badge at the edge of the screen is at this spot. */
