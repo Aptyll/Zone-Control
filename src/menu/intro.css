@@ -12,9 +12,9 @@
 #hud.arriving > :is(#resources, #scoreboard, #mates) { --from: 0 -20px; animation-delay: 0.42s; }
 @keyframes hudIn { from { translate: var(--from); opacity: 0; } }
 
-#intro { --word: min(60px, 6cqw); --top: 38px; }
+#intro { --word: min(72px, 7cqw); --top: 30px; }
 /* whoever is new reads the goal there, which has more letters */
-#intro.goal { --word: min(36px, 2.9cqw); --top: 52px; }
+#intro.goal { --word: min(51px, 3.6cqw); --top: 42px; }
 #intro .word { --late: 0.15s; top: var(--top); }
 #intro .word-why { top: calc(var(--top) + var(--word) + 12px); animation: fadeIn 0.5s 0.35s backwards; }
 /* how much of the models has arrived: the lines beside the word grow with it */

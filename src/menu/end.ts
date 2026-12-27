@@ -209,7 +209,7 @@ export class EndScreen {
     this.seconds = 0;
     this.el.className = `screen end-${phase}${won ? '' : ' lost'}`;
     const word = this.el.querySelector('h1')!;
-    if (word.textContent !== title) cutWord(word, title);
+    if (word.textContent !== title) cutWord(word, title, !won);
     this.el.querySelector('.word-why')!.innerHTML = why;
   }
 
