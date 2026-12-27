@@ -1,12 +1,18 @@
-import { BackSide, Color, Matrix4, Mesh, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry, Vector3, type Texture, type WebGLRenderer } from 'three';
+import {
+  BackSide, Color, Matrix4, Mesh, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry, Vector3,
+  type BufferGeometry, type Texture, type WebGLRenderer,
+} from 'three';
 import { MAP, RING_SPAWN, ST } from '../../../config';
 import { WATCHTOWER_RADIUS, ringAt } from '../../../sim/map';
 import type { Camera } from '../../camera';
+import { noisePicture } from '../backgrounds/noise';
 import { DISH_Y, LIFT_DEPTH, PLANS, depotUpgradeGeometry, towerGeometry } from './buildings';
 import { BUNKER, barrelGeometry, bunkerGeometry, eliteGeometry, shutterGeometry } from './bunker';
+import { scarClose } from './bunkerClose';
+import { refine, shade, shadowBy } from './closeup';
 import { Floor, symbolAtlas } from './floor';
 import { GhostLayer } from './ghosts';
-import { PieceLayer, apronLayer, crystalGeometry, pieceMaterial, scarGeometry } from './pieces';
+import { CLOSE, charred, PieceLayer, apronLayer, crystalGeometry, pieceMaterial, scarGeometry } from './pieces';
 import { RigLayer } from './rig';
 import { ARENA } from './style';
 
@@ -85,6 +91,8 @@ export class ArenaMap {
   private tower: PieceLayer;
   private crystals: PieceLayer[];
   private layers: PieceLayer[];
+  /** Layers that have another shape for a look from close by. It is made when the first one of them is seen like that. */
+  private closer: Map<PieceLayer, { usual: BufferGeometry; make: () => BufferGeometry; close?: BufferGeometry }>;
 
   /** `team` holds the color of each corner in linear RGB. */
   constructor(private gl: WebGLRenderer, scene: Scene, team: ReadonlyArray<readonly number[]>) {
@@ -102,12 +110,33 @@ export class ArenaMap {
     this.tower = new PieceLayer(towerGeometry(WATCHTOWER_RADIUS), mat, 1);
     this.crystals = [1, 3, 5].map((n) => new PieceLayer(crystalGeometry(n), mat, 64));
     this.layers = [this.bunkers, this.barrels, ...Object.values(this.rigs), ...Object.values(this.ghosts), this.scars, this.aprons, this.shutters, this.depotUpgrades, this.elites, this.tower, ...this.crystals];
+    const bunker = this.rigs[ST.Bunker], fine = (shape: BufferGeometry) => shade(refine(shape));
+    this.closer = new Map(([
+      [this.bunkers, () => shadowBy(shade(bunkerGeometry(true)), bunkerGeometry())], [bunker, () => bunker.closeUp()], [this.barrels, () => fine(barrelGeometry())],
+      [this.elites, () => fine(eliteGeometry())], [this.shutters, () => fine(shutterGeometry())], [this.scars, () => fine(scarClose())],
+    ] as Array<[PieceLayer, () => BufferGeometry]>).map(([layer, make]) => [layer, { usual: layer.mesh.geometry, make }]));
     scene.add(this.floor.mesh, ...this.layers.map((l) => l.mesh));
   }
 
   /** New corner colors, when a match with other teams starts. */
   setCorners(team: ReadonlyArray<readonly number[]>): void {
     this.floor.setCorners(team);
+  }
+
+  /** Draws bunkers with everything that only shows from close by, or without. */
+  closeUp(on: boolean): void {
+    if (on === (CLOSE.uClose.value === 1)) return;
+    CLOSE.uClose.value = on ? 1 : 0;
+    CLOSE.uNoise.value ??= noisePicture(this.gl, 1);
+    for (const layer of this.closer.keys()) this.reshape(layer);
+  }
+
+  /** Gives a layer its shape for the present look, unless nothing of it is there. */
+  private reshape(layer: PieceLayer): void {
+    const shapes = this.closer.get(layer), on = CLOSE.uClose.value === 1;
+    if (!shapes || (on && !shapes.close && layer.empty)) return;
+    if (on) shapes.close ??= shapes.make();
+    layer.reshape(on ? shapes.close! : shapes.usual);
   }
 
   /** Color that the far end of the board sinks into when it is seen from low down. */
@@ -178,7 +207,7 @@ export class ArenaMap {
 
   /** A burnt hole in a building's armor. */
   addScar(matrix: Matrix4, tone: number): void {
-    this.scars.place(matrix, NEUTRAL, tone);
+    this.scars.place(matrix, NEUTRAL, tone, 0, 1, CLOSE.uClose.value && charred(0, 1));
   }
 
   /** A gun sticking out of a bunker's slit. `y` is its height. */
@@ -203,6 +232,9 @@ export class ArenaMap {
 
   end(_time: number, cam: Camera): void {
     this.floor.end(1 / (cam.zoom * this.gl.getPixelRatio()), cam.shot);
-    for (const l of this.layers) l.end();
+    for (const l of this.layers) {
+      if (CLOSE.uClose.value && !l.empty && !this.closer.get(l)?.close) this.reshape(l);
+      l.end();
+    }
   }
 }
