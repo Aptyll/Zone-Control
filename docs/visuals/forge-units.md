@@ -8,7 +8,7 @@ The designs are original to Zone Control. References were used for craft (readab
 |---|---|---|
 | Trooper | Pale helmet ridge, one painted and one bare metal shoulder, long rifle | Helmet, left shoulder, whole pack lid |
 | Raider | Swept delta wing pack with two jets, running blades | Wing tops, helmet |
-| Brute | Wide painted back with twin stacks, big tilted shield, arm cannon | Shield face, both shoulder decks and slabs, hatch, cannon arm |
+| Brute | Wide painted back with twin stacks, big tilted shield, arm cannon | Shield face, both shoulder decks and slabs, hatch, helmet, cannon arm |
 | Sniper | A kite: pointed cowl, mantle narrowing to a tail, very long rifle | Cowl, mantle |
 | Builder | Bulky backpack with a white cross, drawn 1.3 times larger | Helmet, shoulders |
 
@@ -21,6 +21,24 @@ The designs are original to Zone Control. References were used for craft (readab
 A special skin such as the Knight (`knight.py`) is built the same way. Its script says which unit it moves like, and takes bones, clips and named points from there, so only its shapes and textures are exported ([skins.md](skins.md#special-skins)). To see a model before exporting it: `python preview.py knight out.png --view hero,back,game --clip run --t 0,.5`.
 
 Each body part is rigid and follows one bone. Bone matrices are stored per frame in a texture and read in the vertex shader, so an army of one type is one draw call plus its shadow. There are three levels of detail, chosen by zoom and a triangle budget.
+
+## Heads
+
+**One head for every distance** (2026-12-27). The soldiers in the arena have the heads of their [portraits](#portraits). Before that a head was a helmet with a dark bar in it, which is enough from above. But the same models also stand large in the collection, in an opened crate and behind the main menu, and there a critic noticed that they and their portraits had different heads. Only the heads and their glass were changed, in one pull request, so it can be taken back alone. The coordinator's call while Noah was away.
+
+- **One script for both.** `kit.py` builds every head three times: finely for a picture (`fine`), coarser for the game, and coarser again for the game from afar (`lod`). `parts(close, near, far)` says into how many parts something round is divided. Bolts, extra plates, painted signs and the frames of the visors are left out from afar. A plate of the game has few edges, so it gets more rows from bottom to top than it seems to need, and a sign finds its height corner by corner: with less, the round helmets came through them in jagged lines.
+- **What the game does differently, and why** (`if B.fine == 1`). The Trooper's head stands a little higher, because its collar hid half of the face from the height of the camera. The Brute's is a third larger, or it drowns between the shoulders. The Raider's side blades are lower: from in front they stood up like the ears of an animal. The Builder's hat has no ribs: from above they made it a striped ball, in steel and in paint. The rear plates of the Trooper's and the Sniper's helmets are painted instead of bare, because from above the helmet says whose soldier it is.
+- **Glass is a dark mirror** (`glass` in `style.ts`): nearly black in every skin, so a soldier has a face in ivory and in bronze, too. In it lies one thin, pale line, the horizon of a hall that is not there. It shows even under the brim of a helmet, where nothing else would light the pane, and takes half of the player's color. It breaks where two panes meet and moves when the head turns, as in a real mirror. In one thing it is not real: it keeps its height on the pane from wherever the camera looks (`hang`). With a horizon at a fixed height the same soldier had a line in one menu, and in the next one, seen from a little further above, only bright corners. A broad or bright line looked like teeth. As the camera pulls back it fades away, because in a crowd it would sparkle.
+- **From the camera of a match the soldiers look as before**, on purpose. The one difference to see is the Brute's: a painted helmet with a white crest where a gray lid was.
+- Judge a head in the collection, at the height of its eyes, and then once more from above among others.
+
+| Triangles | Close up | At play zoom | From afar |
+|---|---|---|---|
+| Trooper | 14,342 (was 13,166) | 2,908 (was 2,878) | 988 (was 978) |
+| Raider | 13,362 (was 12,730) | 2,854 (was 2,858) | 970 (was 970) |
+| Brute | 19,292 (was 17,352) | 3,478 (was 3,326) | 1,182 (was 1,130) |
+| Sniper | 10,272 (was 9,168) | 2,400 (was 2,396) | 816 (was 814) |
+| Builder | 9,532 (was 8,756) | 2,298 (was 2,178) | 780 (was 740) |
 
 ## Motion
 
@@ -43,12 +61,12 @@ Every number is in `style.ts`. All of it is view-only: the simulation never know
 What makes them look good at 148 pixels, from many tries:
 
 - **Worn steel, not plastic.** A critic called the first ones toys: wide round edges, one smooth paint and a thick varnish. So now a soldier wears satin plates over a dark steel body (`shell`), edges are tight (`SHARP`), and the armor has what only a closer look shows: seams, screws and vents (`panels.py`), paint that is gone along the corners and in a few scratches, bare metal under it, darker hollows and a little dirt that runs down (`closeup.py`). Stop before it looks like scrap: cold gray metal and never brown, because nothing here may look rusty.
-- **A face.** People look for eyes first, so every picture is a head, close up, and the first thing in it is what the soldier looks through. The models of the game have only a glowing slit there, which is enough from above. Up close each gets a real one (`if B.fine == 1: … else: …` in its script): a dark visor over a light jaw for the Trooper, a pane like a beak for the Raider, a heavy helmet with a jaw for the Brute, two lenses for the Sniper, a visor under the hat for the Builder. The parts for that are `facets`, `visor`, `lens`, `plate` and `studs` in `kit.py`. A visor cut out of flat panes (`facets`) reads as glass at any size, because the line in it breaks where the panes meet. A smooth one with a line across looked like a mouth at the size of a button. The Brute's head is also much larger than in the game (`head`), where it drowns between the shoulders. Those of the Trooper and the Builder sit a little higher (`lift`), so that the collar does not hide the jaw, and get more light from the viewer's side (`fill`).
+- **A face.** People look for eyes first, so every picture is a head, close up, and the first thing in it is what the soldier looks through. It is the same one that the [models in the game](#heads) have, built finer: a dark visor over a light jaw for the Trooper, a pane like a beak for the Raider, a heavy helmet with a jaw for the Brute, a lens and a scope for the Sniper, a visor under the hat for the Builder. The parts for that are `facets`, `visor`, `lens`, `plate` and `studs` in `kit.py`. A visor cut out of flat panes (`facets`) reads as glass at any size, because the line in it breaks where the panes meet. A smooth one with a line across looked like a mouth at the size of a button. The Brute's head is even larger than in the game (`head`). Those of the Trooper and the Builder sit a little higher (`lift`), so that the collar does not hide the jaw, and get more light from the viewer's side (`fill`).
 - **Glass mirrors the hall**: nearly black, with one sharp bright line where the horizon is (`PANE`). With a bright ceiling above that line it was half a pale pane, and no longer glass. It mirrors it as if nothing stood in the way, or the brim of a helmet would leave the pane black. It takes a little of the player's color.
 - **One side of a face is lit**, by one warm lamp hanging beside it, and the other is not, but for a cool edge (`FACE`). Light from the front made toys of them, and a lamp that hung too close burned the near shoulder white. A vehicle and buildings have the lamp above them (`WHOLE`). The lamps hang relative to the picture and grow with it.
 - **Polished metal needs something to mirror**, so it sees a bright band that lights nothing else (`MIRROR`).
 - **Highlights stay white.** What the paint only mirrors is left out of the mask, so it keeps the color of the lamp instead of the player's. Without that the paint looks like plastic.
-- **Finer models.** The units are built again with three times the segments and round bevels (`fine` in `kit.py`), so a helmet is round and every edge catches the light. The models in the game stay as they are.
+- **Finer models.** The units are built again with three times the segments and round bevels (`fine` in `kit.py`), so a helmet is round and every edge catches the light. None of that is in the game.
 - **No brown.** Exhausts and tires are brown up close, which looks rusty, so they turn gray (`FINISH`, and `howitzer()`).
 - **The face stands in the upper half**, because the name covers the lower quarter.
 - **The game paints on two places**: the number on the Trooper's helmet, and a stroke for each destroyed building on four kinds of soldiers ([hud.md](hud.md#the-selection-panel)). Their positions are in `src/ui/decals.ts`, in pixels of a picture 320 high. After a new pose or crop they have to be measured again, or the strokes hang in the air.
