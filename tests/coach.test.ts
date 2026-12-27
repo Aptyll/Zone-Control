@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COACH, MODES, ST, STRUCT_ORDERS, STRUCT_STATS, UT, type UnitType } from '../src/config';
-import type { SimEvent, Unit } from '../src/sim/entities';
+import { Order, type SimEvent, type Unit } from '../src/sim/entities';
 import { World } from '../src/sim/world';
 import { withKeys } from '../src/settings/keys';
 import { FightWatch, type Loss } from '../src/ui/coach';
@@ -239,6 +239,28 @@ describe('why a fight was lost', () => {
     const v = board();
     const [lost] = follow(v, 30, (charge(v, squad(v, 0, 20, X, Y), FAR, Y), charge(v, squad(v, 2, 34, FAR, Y), X, Y), undefined));
     expect(lost.fair).toBe(false);
+  });
+
+  it('waits for the end of an even fight, but not of one that goes badly', () => {
+    const end = COACH.fightSeconds + 15;
+    /** One of the player's soldiers dies every second while it walks, and an enemy too if it is `even`. When something is said. */
+    const said = (even: boolean): number | undefined => {
+      const w = board();
+      const f = new FightWatch(0, name);
+      const start = w.time;
+      for (let s = 0; s < end + 10; s++) {
+        if (s < end) {
+          const [mine] = squad(w, 0, 1, 70, 100);
+          mine.order = Order.Move;
+          w.killUnit(mine, 2);
+          if (even) w.killUnit(squad(w, 2, 1, 74, 100)[0], 0);
+        }
+        if (follow(w, 1, f).length) return w.time - start;
+      }
+      return undefined;
+    };
+    expect(said(true)).toBeGreaterThan(end);
+    expect(said(false)).toBeLessThan(end);
   });
 
   it('counts the partner on one side when it counts what both killed on the other', () => {

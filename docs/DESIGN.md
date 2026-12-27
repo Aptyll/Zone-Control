@@ -139,6 +139,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-27: "A close fight" and "You won this fight" wait until the shooting is over. They sound like an end, and came after 40 seconds even when the fight went on.
 - 2026-12-27: The results of a match are easier to read across: names and scores on one line, two of a team close together with their place and end said once, the player's four numbers in equal columns.
 - 2026-12-27: The open tab of the match console runs into what it opened without a line between them, and among the upgrades and in rows of buildings the light stands behind the pictures.
 - 2026-12-27: While an attack waits for its click, the enemies' bunkers stand out on the minimap and everything else gets darker, because a beginner (played by Claude) did not know where to attack. The same for the two signals to the partner.
