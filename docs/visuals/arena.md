@@ -147,6 +147,7 @@ Behind the main menu, in the Collection, in the films of the landing page and in
 - It is one material with a switch in it (`CLOSE`). With a second material the browser would have to compile more at the start of a match.
 - The usual shape still throws the shadow (`shadowBy`), which saves half of the cost.
 - The other buildings and the watchtower keep their usual shape. It only gets round edges, wear and shade, with `shade(refine(shape))`. A piece that is not in `closer` is drawn as in a match.
+- Tried in a match: at the zoom people play at, the detail only makes bunkers darker and busier. It looks better from the closest zoom alone, so matches do not have it.
 - Look at it from all sides, whole, closed, with soldiers inside, burning, half built and falling apart. The films of the landing page show most of that.
 
 ## The board's edge

@@ -52,7 +52,7 @@ pair() { # <name> <old file> <new file> [second]
 for name in "${films[@]}"; do
   git show "HEAD:$media/$name.mp4" > "$work/compare/old.mp4"
   length=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$work/compare/old.mp4")
-  for part in 1 3 5 7; do pair "$name-$part" "$work/compare/old.mp4" "$media/$name.mp4" "$(echo "$length * $part / 8" | bc -l)"; done
+  for part in 1 3 5 7; do pair "$name-$part" "$work/compare/old.mp4" "$media/$name.mp4" "$(awk "BEGIN { print $length * $part / 8 }")"; done
   rm "$work/compare/old.mp4"
 done
 for file in $(git diff --name-only -- "$media/*.jpg" public/share.jpg); do
