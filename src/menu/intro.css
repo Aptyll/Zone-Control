@@ -32,22 +32,33 @@
 .intro-team.right { --from: 40px; right: calc(var(--beside) - var(--wide) - 2 * var(--around)); }
 .intro-team.own { animation-delay: 0.2s; }
 @keyframes teamIn { from { opacity: 0; translate: var(--from) 0; } }
-.intro-team > .slab { --f1: #1a1f24; --f2: #1a1f24; --f3: #1a1f24; height: var(--high); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); overflow: hidden; }
-/* the player's own has the line of an open tab */
-.intro-team .within { z-index: 1; pointer-events: none; }
-.intro-team.own .within { background: linear-gradient(var(--you) 0 0) 0 0 / 100% var(--thick) no-repeat; }
-/* everybody stands in a light of their own, and the shoulders run out into the dark before the next one begins */
-.intro-player { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-items: end; background: radial-gradient(ellipse 56% 62% at 50% 34%, #5a6672, #343c45 56%, #1a1f2400); }
-.intro-player > div { --side: calc(50% - var(--wide) / var(--players) / 2); position: absolute; left: 50%; top: 6px; translate: -50% 0; display: grid; mask: linear-gradient(90deg, transparent calc(var(--side) + 3px), #0006 calc(var(--side) + 16px), #000 calc(var(--side) + 38px), #000 calc(100% - var(--side) - 38px), #0006 calc(100% - var(--side) - 16px), transparent calc(100% - var(--side) - 3px)); }
+.intro-team > .slab { --f1: #1a1f24; --f2: #1a1f24; --f3: #1a1f24; position: relative; height: var(--high); overflow: hidden; }
+/* a light behind them with a little of their color */
+.intro-team .stage { background: radial-gradient(ellipse 58% 70% at 50% 28%, color-mix(in srgb, var(--team) 18%, #58646f), #343c45 54%, #1a1f24); }
+/* dark behind the names. The player's own plate has the line of an open tab */
+.intro-team .dark { z-index: 1; background: linear-gradient(transparent 56%, rgba(11, 13, 16, 0.92) 86%); }
+.intro-team.own .dark { background: linear-gradient(var(--you) 0 0) 0 0 / 100% var(--thick) no-repeat, linear-gradient(transparent 50%, rgba(11, 13, 16, 0.92) 80%); }
+/* two who belong together: one in front, the other a step behind. All look to the arena, so on its other side everything is the other way round */
+.intro-player { --at: 50%; --name: 0%; position: absolute; inset: 0; }
+/* the picture of a soldier ends at the elbows. The side toward the other one fades, or it would be cut off straight there */
+.intro-player > div { --turn: 1; position: absolute; left: var(--at); top: 14px; translate: -50% 0; scale: calc(var(--turn) * var(--big)) var(--big); display: grid; transform-origin: 50% 0; mask: linear-gradient(90deg, #000 87%, transparent 99%); }
 .intro-player canvas { grid-area: 1 / 1; }
-/* somebody's own picture */
-.intro-player > :last-child:not(p) { position: absolute; z-index: 2; right: 9px; top: 9px; }
-/* dark below the names, over the whole plate */
-.intro-player p { z-index: 1; position: relative; margin: 0; padding: 34px 6px 8px; display: flex; justify-content: center; background: linear-gradient(transparent, rgba(11, 13, 16, 0.94) 62%); font: 600 var(--small)/16px var(--font); color: #a9b3bf; }
-.intro-player p > span { min-width: 0; text-align: center; }
+.intro-team[data-count='2'] .intro-player:first-of-type { --at: 78%; }
+.intro-team[data-count='2'] .intro-player:first-of-type > div { top: 4px; scale: calc(0.84 * var(--turn) * var(--big)) calc(0.84 * var(--big)); filter: brightness(0.7); mask: linear-gradient(#000 52%, transparent 74%); }
+.intro-team[data-count='2'] .intro-player:last-of-type { --at: 36%; }
+.intro-team.right[data-count='2'] .intro-player:first-of-type { --at: 22%; }
+.intro-team.right[data-count='2'] .intro-player:last-of-type { --at: 64%; }
+.intro-team.right .intro-player > div { --turn: -1; }
+/* somebody's own picture, in the corner on their side */
+.intro-player > :last-child:not(p) { position: absolute; z-index: 2; left: 9px; top: 9px; }
+.intro-team.left[data-count='2'] .intro-player:first-of-type > :last-child:not(p), .intro-team.right .intro-player:last-of-type > :last-child:not(p) { left: auto; right: 9px; }
+/* the names, each below its soldier */
+.intro-player p { z-index: 2; position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 0 6px 10px; text-align: center; font: 600 var(--small)/16px var(--font); color: #a9b3bf; }
+.intro-team[data-count='2'] .intro-player p { width: 50%; }
+.intro-team.left[data-count='2'] .intro-player:first-of-type p, .intro-team.right[data-count='2'] .intro-player:last-of-type p { left: 50%; }
 .intro-team b.long { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; font-size: 16px; line-height: 17px; }
 .intro-player :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.intro-player b { font: 700 20px/22px var(--font); color: var(--ink); }
+.intro-player b { font: 700 24px/26px var(--font); color: var(--ink); }
 .intro-player small { font: inherit; }
 .intro-player small:empty { display: none; }
 /* a window that is almost as high as wide */
