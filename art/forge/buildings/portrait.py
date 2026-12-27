@@ -103,7 +103,9 @@ def grounded(im):
     return Image.fromarray(a.clip(0, 255).astype(np.uint8))
 
 
-def model(s, path, size):
+def model(s, path, size, tint='#ffffff'):
+    """A building out of its shape, in worn steel. In white paint it can be tinted in the browser. `size`: how much of it the picture shows.
+    Returns what switches its material over."""
     at, normal, color, kind = load(path)
     n = len(at)
     me = bpy.data.meshes.new('building')
@@ -112,7 +114,7 @@ def model(s, path, size):
     lamp = np.isin(kind, (TEAM_LIGHT, METER))
     armor = np.isin(kind, (PLAIN, PAINT)) & (color.max(1) > HOLE)
     lit = np.isin(kind, (LIGHT, SLIT)) | lamp  # it is dark behind the slits
-    look = np.where(paint[:, None], .62, color)
+    look = np.where(paint[:, None], [.62 * v for v in materials.lin(tint)[:3]], color)
     look[lit] = 0
     glow = np.zeros_like(color)
     glow[kind == LIGHT] = color[kind == LIGHT]

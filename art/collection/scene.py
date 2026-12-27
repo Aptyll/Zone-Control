@@ -1,7 +1,7 @@
 """What all profile pictures share: the lamps, the dark background, the camera, and light that is painted in last.
 
-They are one set. The subject stands in a dark room: a narrow lamp from the front, a strong edge from behind, and a
-patch of lit smoke with thin inlaid lines, like those of the arena floor. What differs is in the table of each picture.
+They are one set. The subject stands in a dark room: a lamp from the front, strong edges from behind, and a patch of lit
+smoke with thin inlaid lines, like those of the arena floor. What differs is in the table of each picture.
 """
 import math, os, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -16,30 +16,39 @@ import portrait, preview
 DARK = (14, 17, 23)  # the background, away from the light
 LINE = 21  # how much lighter an inlaid line is
 SUN, FLAME, SKY = (1, .93, .83), (1, .66, .38), (.70, .83, 1)  # colors of the lamps
-CENTER = Vector((0, 0, 1.4))  # what the lamps point at: the head of a soldier
+CENTER = Vector((0, 0, 1.4))  # where a badge, or a part of a soldier alone, hangs
+LIT, EDGE, NEAR = 1400, (1650, 700), 190  # of the lamps in studio(): at the upper left, behind on the right and on the left, near the viewer
 
 
-def lamps(s, key=SUN, rim=SKY, front=520, back=900, size=1, side=1):
-    """A narrow lamp from the front and strong edges from behind. size: how much larger than a soldier the subject is.
-    side: -1 puts the lamp in front on the other side."""
+def lamps(s, rim=SKY, front=520, back=900):
+    """The light of the badges and the crystal: a narrow lamp from the front and strong edges from behind."""
     w = s.world = bpy.data.worlds.new('w')
     w.use_nodes = True
     bg = w.node_tree.nodes['Background']
     bg.inputs[0].default_value = (.30, .36, .46, 1)
     bg.inputs[1].default_value = .13
 
-    def area(at, spread, power, col):
+    def area(at, size, power, col):
         l = bpy.data.lights.new('a', 'AREA')
-        l.energy, l.color, l.size = power * size * size, col, spread * size
+        l.energy, l.color, l.size = power, col, size
         o = bpy.data.objects.new('a', l)
-        o.location = Vector((at[0], at[1] * side, at[2])) * size
-        o.rotation_euler = (CENTER * size - o.location).to_track_quat('-Z', 'Y').to_euler()
+        o.location = Vector(at)
+        o.rotation_euler = (CENTER - o.location).to_track_quat('-Z', 'Y').to_euler()
         s.collection.objects.link(o)
-    area((2.4, -3.8, 3.8), .9, front, key)
+    area((2.4, -3.8, 3.8), .9, front, SUN)
     area((3.6, 2.8, 1.2), 3.0, 30, (.60, .74, 1))  # soft fill
     area((-3.0, 2.6, 2.6), 1.2, back, rim)
     area((-2.8, -2.8, 2.8), .9, back * .55, rim)
     area((-1.2, .2, 5.0), 1.2, back * .35, rim)
+
+
+def studio(s, at, S, key=SUN, rim=SKY, front=1, back=1, near=1):
+    """The light of soldiers and buildings. It is that of the console portraits (portrait.py) in the colors of a picture: a lamp at the
+    upper left, strong edges from behind on both sides, and a little from the viewer. front, back, near: how much of each."""
+    lit, right, left, close = portrait.FACE['lamps']
+    lit, right, left, close = dict(lit, power=LIT * front, color=key), dict(right, power=EDGE[0] * back, color=rim), dict(left, power=EDGE[1] * back, color=rim), dict(close, power=NEAR * near)
+    s.view_settings.look, s.view_settings.exposure = portrait.LOOK, .1
+    portrait.lights(s, at, S['width'], S['az'], S['el'], dict(lamps=[lit, right, left, close], hall=portrait.FACE['hall']))
 
 
 def lamp(at, power, col, size=.12):
@@ -158,24 +167,23 @@ def fire(im, at, along, length, width, seed=3, core=(1, .88, .66), edge=(1, .47,
     u = ((x - at[0]) * d[0] + (y - at[1]) * d[1]) / length
     v = (-(x - at[0]) * d[1] + (y - at[1]) * d[0]) / width
     w = np.clip(1 - np.abs(u - .35) / .65, 0, 1) ** .8 * (1 + .9 * (smoke(im.width, seed, 8) - .5))
-    out = u > -.05
+    out = np.clip(1 + u / .08, 0, 1)
     body = np.exp(-(v / np.maximum(.55 * w, .02)) ** 2) * out * np.clip(1.05 - u, 0, 1)
     hot = np.exp(-(v / np.maximum(.24 * w, .01)) ** 2) * out * np.clip(.8 - u, 0, 1)
     air = np.exp(-((u - .25) ** 2 / .8 + v ** 2 / 3.2))
     return add(im, (body * 1.3 + air * .28)[..., None] * np.array(edge) + (hot * 3.5)[..., None] * np.array(core))
 
 
-def lens(im, at, r, col=(1, .40, .24)):
-    """Light in a lens of radius `r`: a hot middle, a soft halo and a thin streak to both sides."""
+def lens(im, at, r, col=(1, .22, .11)):
+    """Light behind a lens of radius `r`: it fills the glass, is brighter in the middle and hardly reaches past the rim."""
     x, y = grid(im.width)
-    u, v = (x - at[0]) / r, (y - at[1]) / r
-    d = np.hypot(u, v)
-    light = 1.4 * np.exp(-(d / .6) ** 2) + .26 * np.exp(-(d / 2.6) ** 2) + .5 * np.exp(-(v / .09) ** 2 - np.abs(u) / 2.2)
-    return add(im, light[..., None] * np.array(col) + 1.3 * np.exp(-(d / .32) ** 2)[..., None])
+    d = np.hypot(x - at[0], y - at[1]) / r
+    light = .9 * np.clip(1.15 - d, 0, 1) + 1.6 * np.exp(-(d / .38) ** 2) + .16 * np.exp(-(d / 2.2) ** 2)
+    return add(im, light[..., None] * np.array(col) + .7 * np.exp(-(d / .22) ** 2)[..., None])
 
 
 def sparks(im, at, count, reach, toward=0, open=360, fall=.25, seed=1, col=(1, .70, .36)):
-    """Short bright streaks that fly off `at` and fall. toward, open: the middle and the width of the fan, in degrees."""
+    """Thin streaks that fly off `at` and fall, bright in front and fading behind. toward, open: the middle and the width of the fan, in degrees."""
     n, k = im.width, 2
     layer = Image.new('L', (n * k, n * k))
     d = ImageDraw.Draw(layer)
@@ -184,9 +192,11 @@ def sparks(im, at, count, reach, toward=0, open=360, fall=.25, seed=1, col=(1, .
         a = math.radians(toward + open * (r.random() - .5))
         way = np.array((math.cos(a), math.sin(a)))
         q = reach * r.random() ** .7
-        p = np.array(at) + q * way + (0, fall * q * q / reach)
-        e = p + (.012 + .05 * r.random() * q / reach) * (way + (0, 2 * fall * q / reach))
-        d.line([tuple(p * n * k), tuple(e * n * k)], int(255 * r.uniform(.35, 1)), max(1, round(n * k * r.uniform(.0025, .006))))
+        long, light, thick = .3 + .5 * r.random(), r.uniform(.35, 1), r.uniform(.0018, .0042)
+        path = [np.array(at) + v * way + (0, fall * v * v / reach) for v in q * np.linspace(1 - long, 1, 9)]
+        for i, (p, e) in enumerate(zip(path, path[1:])):
+            t = (i + 1) / 8
+            d.line([tuple(p * n * k), tuple(e * n * k)], int(255 * light * t * t), max(1, round(n * k * thick * (.5 + .5 * t))))
     sharp = layer.resize((n, n), Image.LANCZOS)
     a, g = (np.asarray(i, np.float32)[..., None] / 255 for i in (sharp, sharp.filter(ImageFilter.GaussianBlur(n * .012))))
     return add(im, (a * 2.2 + g * 1.6) * np.array(col))

@@ -41,14 +41,14 @@ def stretched(g, at, scale, turn=(0, 0, 0)):
     return m.outputs[0]
 
 
-def used(mats, engraved=True, patterned=lambda name: False):
-    """Makes the armor among these materials look used. `engraved`: with seams, screws and vents. `patterned`: says which materials have the pattern of a skin."""
+def used(mats, engraved=1, patterned=lambda name: False):
+    """Makes the armor among these materials look used. `engraved`: how strong its seams, screws and vents are. `patterned`: says which materials have the pattern of a skin."""
     im = engraving() if engraved else None
     for m in mats:
         name = m.name.split('.')[0]
         if name not in ARMOR:
             continue
-        ch, cut = CH[m.name], PATTERNED if patterned(name) else PLAIN
+        ch, cut = CH[m.name], {k: v * engraved for k, v in (PATTERNED if patterned(name) else PLAIN).items()}
         b, g = ch['bsdf'].node, G(m.node_tree)
         at = g.n('ShaderNodeAttribute', attribute_name='bindpos').outputs['Vector']
         was = {name: b.inputs[name].links[0].from_socket for name in ('Base Color', 'Metallic', 'Roughness', 'Normal')}
