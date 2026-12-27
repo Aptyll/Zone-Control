@@ -3,6 +3,7 @@ import { UT } from '../config';
 import { cratesWaiting, myPicture, onCollectionChange, pictureEl, playerLevel } from '../collection';
 import { addPart } from '../menu/pages';
 import { ink } from '../render/palette';
+import { inTwo } from '../ui/format';
 import { icon } from '../ui/icons';
 import { portrait } from '../ui/portraits';
 import { armyShape, smallGraph } from './graph';
@@ -62,7 +63,7 @@ addPart('honors', 10, (host, { game, menu }) => {
   game.recorder?.update();
   const best = milestonesOf(game.recorder?.id ?? '').reverse().sort((a, b) => METALS.indexOf(b.metal) - METALS.indexOf(a.metal));
   const more = best.length - SHOWN;
-  host.innerHTML = best.slice(0, SHOWN).map((x) => `<button class="end-honor" data-tip="${x.goal}">${medal(x, 48)}<b>${x.name}</b></button>`).join('')
+  host.innerHTML = best.slice(0, SHOWN).map((x) => `<button class="end-honor" data-tip="${x.goal}">${medal(x, 48)}<b>${inTwo(x.name).join('<br>')}</b></button>`).join('')
     + (more > 0 ? `<button class="end-honor more" data-tip="See all of them">+${more}</button>` : '');
   host.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
     game.audio?.click();

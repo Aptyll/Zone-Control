@@ -22,7 +22,7 @@
 
 /* the results, on the lower edge of the screen. The steel around their parts is drawn by ui/steel.ts */
 .end-card {
-  --tall: 214px; --raise: 72px; --span: min(1120px, 100cqw - 8px); --pad: 24px;
+  --tall: 224px; --raise: 72px; --span: min(1120px, 100cqw - 8px); --pad: 24px;
   position: absolute; z-index: 1; bottom: 0; left: round(calc((100cqw - var(--span)) / 2), var(--dot)); width: var(--span); box-sizing: border-box; padding: 0 var(--pad);
   display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 8fr) minmax(0, 7fr); gap: var(--rim); align-items: end;
   animation: endIn 0.4s var(--ease);
@@ -42,7 +42,7 @@
 
 /* the match in four numbers, and how the armies grew */
 .end-left { display: flex; flex-direction: column; gap: 14px; }
-.end-own { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; font: 600 var(--small)/16px var(--font); color: var(--muted); }
+.end-own { display: grid; grid-template-columns: repeat(4, 1fr); font: 600 var(--small)/16px var(--font); color: var(--muted); }
 .end-own b { display: block; font: 700 24px/26px var(--font); font-variant-numeric: tabular-nums; color: #fff; }
 .lesson { margin: 0; font: 500 16px/20px var(--font); color: #c6cfda; text-wrap: pretty; }
 .lesson + .lesson { margin-top: 10px; }
@@ -68,15 +68,26 @@
 .end-list tbody { border-top: 1px solid #2c333a; }
 .end-list td { padding: 0; height: var(--row, 21px); white-space: nowrap; }
 .end-list td:last-child { text-align: right; color: #dbe2ea; }
-.end-name + td { font-size: var(--small); color: #77818c; }
-.end-name { --rim: 1px; --edge: color-mix(in srgb, var(--team) 80%, #14171b); color: var(--ink); }
-.end-name i { display: inline-block; width: 19px; height: 19px; margin-right: 8px; vertical-align: -4px; }
-.end-name i > * { width: 100%; height: 100%; }
-.end-teams [rowspan] { width: 28px; font: 700 20px var(--font); color: #fff; }
+/* two who belong together stand close, with some air above and below the two of them */
+.end-teams { --row: 22px; --face: 18px; line-height: 19px; }
+.end-teams tr:first-child > td { vertical-align: bottom; }
+.end-teams tr:last-child > td { vertical-align: top; }
+.end-teams tr:first-child > [rowspan] { vertical-align: middle; }
+.end-teams td:last-child { color: #b9c3cd; }
+.end-teams .me > td:last-child { font-weight: 700; color: #fff; }
+.end-place { width: 28px; font: 700 20px var(--font); color: #fff; }
+.end-fate { font-size: var(--small); color: #77818c; }
+/* the face stands beside the name without being a part of the line, or it would push the name below the score */
+.end-name { --rim: 1px; --edge: color-mix(in srgb, var(--team) 80%, #14171b); position: relative; color: var(--ink); }
+.end-list .end-name { padding-left: calc(var(--face) + 8px); }
+.end-name i { position: absolute; left: 0; bottom: 0; width: var(--face); height: var(--face); }
+.end-teams tr:last-child > .end-name > i { top: 0; }
+.end-name i > * { display: block; width: 100%; height: 100%; }
 
 /* only one player in each team */
-.end-teams.single { --row: 38px; }
-.end-teams.single .end-name i { width: 30px; height: 30px; margin-right: 10px; vertical-align: -10px; }
+.end-teams.single { --row: 42px; --face: 30px; }
+.end-teams.single tr > td { vertical-align: middle; }
+.end-teams.single tr > .end-name > i { top: 6px; }
 
 /* what the match has earned, in a row of its own: medals, a new picture, and the way to the next level with the crates that wait */
 .end-card > .end-below { --f1: #1f2429; --f2: #1c2125; --f3: #191d21; --hi: rgba(255, 255, 255, 0.05); --lo: rgba(255, 255, 255, 0.05); grid-column: 1 / -1; height: 72px; padding: 0 18px; }
@@ -86,7 +97,7 @@
 .end-honors > div:empty { display: none; }
 .end-honors > div:has(.end-level) { flex: 0 1 480px; min-width: 0; }
 .end-honor { display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; color: #c6cfda; font: 600 16px/18px var(--font); text-align: left; }
-.end-honor > b { max-width: 84px; font-weight: 600; text-wrap: balance; }
+.end-honor > b { font-weight: 600; white-space: nowrap; }
 /* what a click does */
 .end-honor > b > small { display: block; font: inherit; color: var(--you-ink); }
 .end-honor:hover > b > small { color: #fff; }
@@ -100,7 +111,6 @@
 .end-honor.end-picture { --late: 0.9s; }
 .end-honor.more { color: var(--muted); }
 @keyframes honorIn { from { scale: 1.7; } }
-.end-picture > b { max-width: none; white-space: nowrap; }
 .end-picture[aria-pressed='true'] { --edge: var(--you); }
 .end-level { flex: 1; display: flex; align-items: center; gap: 20px; font: 600 16px/1 var(--font); }
 .end-level > div { flex: 1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 9px 12px; }
