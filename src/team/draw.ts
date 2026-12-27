@@ -15,7 +15,7 @@ export const SIGNAL_STYLE = {
   badge: 19, // half its width, with its line
   tip: 1.75, // from its middle to the tip that points at the spot, in half widths of its body
   tipSpread: 0.46, // half the angle that the tip takes of the badge
-  away: { from: 1.42, to: 1.96, half: 0.46 }, // the arrow beside a badge whose spot is out of sight, in half widths: how far from its middle, and how wide
+  away: { from: 1.4, to: 2.3, half: 0.33 }, // the arrow beside a badge whose spot is out of sight, in half widths: how far from its middle, and how wide. Longer than wide, or it says no direction
   body: { top: '#262d34', bottom: '#0e1216' },
   edge: 0.15, // the line in the player's color, in half widths
   rim: 1.5, // the dark line around that one
