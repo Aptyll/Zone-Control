@@ -139,6 +139,7 @@ From [visuals/art-direction.md](visuals/art-direction.md). The current look stay
 
 Add one line per change: date, what changed, why, and who decided.
 
+- 2026-12-27: Messages at the top of a match are a heading and one line below it, like the tips, instead of one text that broke in its middle. Most are narrower than before. "You are behind" and "Expert rules are on" name the keys that are free now, Elite and Cache, and have a picture. Found while looking at two whole matches again.
 - 2026-12-27: In the opening of a free for all the four plates stand level with the edge of the arena, like those of teams. Two of them hung 48 pixels lower and higher than their neighbors at 1920x1080, because each stood at the height of its bunker. Found when `menu-e2e` failed on it, which now looks at the plates.
 - 2026-12-27: Without a nuke its key says "Upgrades" with a lock instead of "none", and pressing it names the two keys that buy one. The arrow beside a partner's far away signal is longer than wide. The message about lowered graphics is five words shorter. Leftovers of a fresh critic (played by Claude).
 - 2026-12-27: Long names of players are cut where they stand, and no longer push scores and numbers off the screen, off the partner's card or out of the results, nor break the frame of the Esc menu. The unit display never cuts off "your partner" or "enemy". A mistake, found by looking at every place with names of 16 letters. A new part of `controls-e2e` (`names`) looks for it.

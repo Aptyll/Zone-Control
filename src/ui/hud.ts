@@ -551,7 +551,7 @@ export class Hud {
     this.towerMine = mine;
     if (++this.towerTold > TOWER_NEWS) return;
     const still = () => this.towerMine === mine && this.towerFor < TOWER_OVER;
-    this.notice(mine ? 'You hold the watchtower: you see the whole center' : 'You lost the watchtower', mine ? 'good' : 'info', { face: sign('tower', mine ? TEAM[this.g.human] : '#c3ccd6'), still });
+    this.notice(mine ? 'You hold the watchtower. You see the whole center' : 'You lost the watchtower', mine ? 'good' : 'info', { face: sign('tower', mine ? TEAM[this.g.human] : '#c3ccd6'), still });
   }
 
   onModeChange(): void {

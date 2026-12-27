@@ -16,10 +16,11 @@ export const number = (n: number, largest = n): string =>
 /** The name of a building where there is little room, and on its key: "Cache", "Turret". */
 export const shortName = (type: StructType): string => STRUCT_STATS[type].name.replace(/^(Supply|Sentry) | Tower$/g, '');
 
-/** What a message is about, and what else it says: up to the first colon, or up to the first full stop after more than one word, because a name can have one. */
+/** What a message is about, and what else it says: up to the first colon, or up to the end of the first sentence. A name can have a full stop too, and then the sentence goes on. */
 export function headline(text: string): [main: string, rest: string] {
   const words = text.split(' ');
-  const end = words.findIndex((word, i) => word.endsWith(':') || (i > 0 && word.endsWith('.'))) + 1 || words.length;
+  const goesOn = (i: number): boolean => i === 0 || /^[a-z]/.test(words[i + 1] ?? '');
+  const end = words.findIndex((word, i) => word.endsWith(':') || (word.endsWith('.') && !goesOn(i))) + 1 || words.length;
   return [words.slice(0, end).join(' '), words.slice(end).join(' ')];
 }
 

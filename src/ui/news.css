@@ -15,9 +15,11 @@
 /* what happened is bold, and the rest of it is not: so one look is enough */
 .notice p { flex: none; max-width: 330px; margin: 0; text-wrap: balance; font-weight: 500; color: #cbd3dc; }
 .notice strong { font-weight: 700; color: #eef2f6; }
+.notice strong > span, .reply br { display: none; }
 #notices > :first-child { --tl: var(--hang); --tr: var(--hang); }
 #notices > :is(:last-child, :has(+ .fade)) { --br: var(--cut); --bl: var(--cut); }
-.notice.big { min-height: 58px; font-size: 20px; line-height: 23px; }
+.notice.big { min-height: 58px; }
+.notice.big strong { font-size: 20px; line-height: 23px; }
 .notice b { opacity: 0.6; font-variant-numeric: tabular-nums; }
 /* what to press now, and what that does: the same at the end of every message and of the help with an order */
 .notice > small, #modebar small { flex: none; margin-left: auto; font: 600 var(--small)/20px var(--font); color: #c6cfda; white-space: nowrap; }

@@ -31,7 +31,7 @@ import { report } from './report';
 import { called } from './ui/doing';
 import type { Hud } from './ui/hud';
 import type { LoadingScreen } from './ui/loading';
-import { aboutNuke, aboutPlayer, aboutSoldier, aboutStructure } from './ui/news';
+import { aboutNuke, aboutPlayer, aboutSoldier, aboutStructure, sign } from './ui/news';
 import type { MatchRecorder } from './profile/recorder';
 import type { Sfx, Spot } from './audio/sfx';
 import { SPACE } from './audio/style';
@@ -673,7 +673,7 @@ export class Game {
       case 'structOrder':
         if (my(ev.owner) && ev.done) {
           const s = this.world.structures[ev.id];
-          this.hud?.notice({ elite: `Elite ${called(s)} ready`, retire: `${called(s)} retired: +5 supply, no more soldiers`, unretire: `${called(s)} back in service`, depot: 'Supply cache expanded: +5 supply' }[ev.order], 'good', { face: aboutStructure(s), at: s });
+          this.hud?.notice({ elite: `Elite ${called(s)} ready`, retire: `${called(s)} retired. +5 supply, no more soldiers`, unretire: `${called(s)} back in service`, depot: 'Supply cache expanded. +5 supply' }[ev.order], 'good', { face: aboutStructure(s), at: s });
           if (ev.order === 'elite') this.audio?.elite();
           else this.audio?.built();
           if (ev.order !== 'retire') fx.flourish(s.x, s.y, TEAM_LIGHT[ev.owner]);
@@ -686,17 +686,17 @@ export class Game {
         }
         break;
       case 'expert':
-        if (my(ev.owner)) this.hud?.notice(ev.help ? 'You are behind: supply caches and elite bunkers no longer need 2 bunkers' : 'Expert rules are on: supply caches and elite bunkers no longer need 2 bunkers', 'good');
+        if (my(ev.owner)) this.hud?.notice(`${ev.help ? 'You are behind' : 'Expert rules are on'}. Elite and Cache no longer need 2 bunkers`, 'good', { face: sign('unlock', '#c3ccd6') });
         break;
       case 'nukeBought':
         if (my(ev.owner)) {
-          this.hud?.notice(`Nuke on its way: ready in ${NUKE.armTime} seconds`, 'good', { face: aboutNuke(ev.owner) });
+          this.hud?.notice(`Nuke on its way. Ready in ${NUKE.armTime} seconds`, 'good', { face: aboutNuke(ev.owner) });
           this.audio?.order();
         }
         break;
       case 'nukeReady':
         if (my(ev.owner)) {
-          this.hud?.notice('Nuke ready. Press {builder}, then {nuke}', 'good', { face: aboutNuke(ev.owner) });
+          this.hud?.notice('Nuke ready. Press {builder} {nuke}', 'good', { face: aboutNuke(ev.owner) });
           this.audio?.nukeReady();
         }
         break;
@@ -733,7 +733,7 @@ export class Game {
       }
       case 'share':
         if (ev.player === me) this.hud?.notice(ev.on ? `${this.playerName(this.sharePartner)} can command your army too now` : 'Only you command your army again', 'good', { face: aboutPlayer(this, this.sharePartner) });
-        else if (this.world.allied(ev.player, me)) this.hud?.notice(`${this.playerName(ev.player)} ${ev.on ? 'shares control: you can command their army too' : 'no longer shares control'}`, 'good', { face: aboutPlayer(this, ev.player) });
+        else if (this.world.allied(ev.player, me)) this.hud?.notice(`${this.playerName(ev.player)} ${ev.on ? 'shares control. You can command their army too' : 'no longer shares control'}`, 'good', { face: aboutPlayer(this, ev.player) });
         this.hud?.sharingChanged();
         break;
       case 'gift':
@@ -758,7 +758,7 @@ export class Game {
       case 'eliminated': {
         const partner = ev.player !== me && this.world.allied(ev.player, me);
         if (ev.player !== me) {
-          this.hud?.notice(`${this.playerName(ev.player)} has been eliminated${partner && ev.shared > 0 ? ` and left you ${ev.shared} minerals` : ''}`, partner ? 'bad' : 'big', { face: aboutPlayer(this, ev.player) });
+          this.hud?.notice(`${this.playerName(ev.player)} has been eliminated${partner && ev.shared > 0 ? `. You get ${ev.shared} minerals` : ''}`, partner ? 'bad' : 'big', { face: aboutPlayer(this, ev.player) });
           if (my(ev.player) && this.fallen) this.hud?.onFall();
         } else if (!this.fallen) {
           this.hud?.notice('Your own bunkers are gone. You still command the army of your partner', 'bad', { face: aboutPlayer(this, me) });
@@ -783,7 +783,7 @@ export class Game {
         if (this.onScreen(ev.x, ev.y)) fx.shake = Math.max(fx.shake, 1);
         if (this.replay || this.world.allied(ev.owner, me)) {
           const whose = my(ev.owner) ? 'Your' : `${this.playerName(ev.owner)}'s`;
-          this.hud?.notice(`${whose} nuke hit: ${ev.kills} ${ev.kills === 1 ? 'kill' : 'kills'}, +${ev.minerals} minerals`, 'good', { face: aboutNuke(ev.owner), at: ev });
+          this.hud?.notice(`${whose} nuke hit. ${ev.kills} ${ev.kills === 1 ? 'kill' : 'kills'}, +${ev.minerals} minerals`, 'good', { face: aboutNuke(ev.owner), at: ev });
         } else this.hud?.notice(`${this.playerName(ev.owner)} used a nuke!`, 'bad', { face: aboutNuke(ev.owner), at: ev });
         if (my(ev.owner)) this.nukeRewards.push({ x: ev.x, y: ev.y, sum: 0, label: null });
         else this.pings.push({ x: ev.x, y: ev.y, age: 0, color: this.world.allied(ev.owner, me) ? TEAM[ev.owner] : DANGER });

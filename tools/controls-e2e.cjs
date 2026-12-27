@@ -459,7 +459,7 @@ const PARTS = {
       return new Promise((done) => setTimeout(() => done({ texts: g.effects.texts.map((t) => [t.text, t.color]), notice: document.getElementById('notices').textContent }), 120));
     });
     check('the team sees what a partner earned with a big kill, in their color, but not every soldier', JSON.stringify(paid.texts) === '[["+750","#85e6ff"]]', paid);
-    check('and what their nuke earned', /Aqua's nuke hit: \d+ kills, \+\d+ minerals/.test(paid.notice), paid);
+    check('and what their nuke earned', /Aqua's nuke hit\. \d+ kills, \+\d+ minerals/.test(paid.notice), paid);
     const send = page.locator('[data-do="send"]');
     await page.keyboard.press('Escape');
     const early = await send.count();
