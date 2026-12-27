@@ -442,10 +442,15 @@ const PARTS = {
     });
     await page.waitForTimeout(1200); s = await line();
     check('it says whom they fight', s.shown === 'mate on' && /^Aqua\d+Fighting \w+$/.test(s.text), s);
-    await page.evaluate(() => { const { cam, signals } = window.game; signals.add({ from: 1, kind: 'attack', x: cam.wx(-0.6 * cam.w), y: cam.wy(-0.6 * cam.h) }, 0, null); });
+    await page.evaluate(() => { const { cam, signals } = window.game; signals.add({ from: 0, kind: 'attack', x: cam.wx(-0.6 * cam.w), y: cam.wy(-0.6 * cam.h) }, 0, null); });
     await page.waitForTimeout(150);
     const under = await page.evaluate(() => ({ badge: window.game.signals.list[0].edge.y - 19, line: document.querySelector('.mate.on').getBoundingClientRect().bottom }));
     check('a badge that waits in the corner hangs below that line', under.badge > under.line, under);
+    const heard = () => page.evaluate(() => document.querySelector('.mate').className);
+    await page.evaluate(() => window.game.signals.add({ from: 1, kind: 'attack', x: 100, y: 88 }, 0, null)); await page.waitForTimeout(200);
+    const quiet = await heard();
+    await page.evaluate(() => window.game.signals.clear()); await page.waitForTimeout(400);
+    check('the line is silent while the partner says something on the board, and comes back', quiet === 'mate' && (await heard()) === 'mate on', [quiet, await heard()]);
     await page.hover('.mate'); await page.waitForTimeout(300); s = await line(); // the first tooltip waits a moment
     check('the mouse on it shows both partners side by side', /You.*Aqua.*Soldiers.*Minerals/.test(s.tip), s);
     await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(80);
